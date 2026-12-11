@@ -45,10 +45,16 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class SceneShell {
 	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/saiyan/white.png");
-	/** The crystal: one flat light blue (the reference's shell). */
-	public static final int CRYSTAL = 0x9CE6FF;
+	/** The crystal as it reads: the reference's glowing light blue (sampled from its shards: cores 0x88E2F5, body 0x44ACE8). */
+	public static final int CRYSTAL = 0x78E6FF;
+	/**
+	 * What the shell is painted in the skin: a deep saturated blue. On it goes a fullbright additive pass of {@link #GLOW} over exactly the
+	 * covered texels -- uniform, so it outweighs the model's face shading: lit faces read ~0x78E6FF, shaded sides ~0x6CC2FF, flat and glowing.
+	 */
+	private static final int PAINT = 0x1E5A80;
+	private static final int GLOW = 0x5A8CC0;
 	/** As the skin texture's ABGR. */
-	private static final int CRYSTAL_ABGR = 0xFF000000 | ((CRYSTAL & 0xFF) << 16) | (CRYSTAL & 0xFF00) | ((CRYSTAL >> 16) & 0xFF);
+	private static final int PAINT_ABGR = abgr(PAINT), GLOW_ABGR = abgr(GLOW);
 	/** The tallest thing the sweep reaches (the hair's tips), blocks from the feet. */
 	private static final float TOP = 2.5f;
 	/** A shard's life once it breaks off, ticks. */
@@ -66,6 +72,10 @@ public final class SceneShell {
 	private static int serial;
 
 	private SceneShell() {
+	}
+
+	private static int abgr(int rgb) {
+		return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
 	}
 
 	public static void initialize() {
@@ -118,6 +128,12 @@ public final class SceneShell {
 		return t >= 0f && t < B_CRACK + B_SWEEP + 6 && MASKS.containsKey(p.getUUID());
 	}
 
+	/** The shell still covers p's head (the hair's skin-tone scalp patch stays off, or it would show through as skin). */
+	public static boolean coversHead(AbstractClientPlayer p, float partial) {
+		float t = SaiyanSceneFx.shellTime(p, partial);
+		return t >= 0f && on(t) && t < breakAt(1.5f, 0L) - 6f && MASKS.containsKey(p.getUUID());
+	}
+
 	// ---------------------------------------------------------------- the painted skin
 
 	/** From the player renderer: the skin to draw {@code p} in now, or null for their own. */
@@ -143,11 +159,11 @@ public final class SceneShell {
 		return m.id;
 	}
 
-	/** One player's painted skin. */
+	/** One player's painted skin and its glow mask (the covered texels, for the additive glow passes). */
 	private static final class Mask {
-		final ResourceLocation source, id;
+		final ResourceLocation source, id, glowId;
 		final int[] skin;
-		final DynamicTexture tex;
+		final DynamicTexture tex, glow;
 		int painted = Integer.MIN_VALUE;
 
 		Mask(ResourceLocation source, int[] skin) {
@@ -157,6 +173,9 @@ public final class SceneShell {
 			tex = new DynamicTexture(new NativeImage(64, 64, true));
 			id = ProjectHeroMod.id("saiyan_shell/skin_" + n);
 			Minecraft.getInstance().getTextureManager().register(id, tex);
+			glow = new DynamicTexture(new NativeImage(64, 64, true));
+			glowId = ProjectHeroMod.id("saiyan_shell/glow_" + n);
+			Minecraft.getInstance().getTextureManager().register(glowId, glow);
 		}
 
 		/** Repaints for scene time t (once a tick): covered texels blue, cleared ones the skin. */
@@ -166,26 +185,31 @@ public final class SceneShell {
 				return;
 			}
 			painted = tick;
-			NativeImage img = tex.getPixels();
-			if (img == null) {
+			NativeImage img = tex.getPixels(), gl = glow.getPixels();
+			if (img == null || gl == null) {
 				return;
 			}
 			for (int i = 0; i < 64 * 64; i++) {
 				img.setPixelRGBA(i & 63, i >> 6, skin[i]);
+				gl.setPixelRGBA(i & 63, i >> 6, 0);
 			}
 			eachTexel(slim, (pi, f, u, v, height, base, over) -> {
 				if (t < breakAt(height, base)) {
-					img.setPixelRGBA(base & 63, base >> 6, CRYSTAL_ABGR);
+					img.setPixelRGBA(base & 63, base >> 6, PAINT_ABGR);
+					gl.setPixelRGBA(base & 63, base >> 6, GLOW_ABGR);
 					if ((skin[over] >>> 24) != 0) {
-						img.setPixelRGBA(over & 63, over >> 6, CRYSTAL_ABGR);
+						img.setPixelRGBA(over & 63, over >> 6, PAINT_ABGR);
+						gl.setPixelRGBA(over & 63, over >> 6, GLOW_ABGR);
 					}
 				}
 			});
 			tex.upload();
+			glow.upload();
 		}
 
 		void release() {
 			Minecraft.getInstance().getTextureManager().release(id);
+			Minecraft.getInstance().getTextureManager().release(glowId);
 		}
 	}
 
@@ -253,17 +277,56 @@ public final class SceneShell {
 
 	// ---------------------------------------------------------------- the glow and the shards
 
-	/** From SaiyanLayer (through SaiyanSceneFx.shell): the shards flying off as the texels clear. */
+	/** A colour scaled to brightness k (an additive pass's strength), as ARGB. */
+	private static int dim(int rgb, float k) {
+		k = Mth.clamp(k, 0f, 1f);
+		return 0xFF000000 | ((int) (((rgb >> 16) & 0xFF) * k) << 16) | ((int) (((rgb >> 8) & 0xFF) * k) << 8) | (int) ((rgb & 0xFF) * k);
+	}
+
+	/**
+	 * From SaiyanLayer (through SaiyanSceneFx.shell): the glow -- a fullbright additive pass over exactly the covered texels on the model's
+	 * own geometry (no depth writes, so no z-fighting), plus a soft halo of two slightly larger additive copies, pulsing gently while whole --
+	 * and the shards flying off as the texels clear.
+	 */
 	static void render(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, PlayerModel<?> model, float t) {
 		if (!on(t)) {
 			return;
 		}
 		ModelPart[] parts = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg };
+		Mask m = MASKS.get(player.getUUID());
+		if (m != null && t < B_CRACK + B_SWEEP) {
+			float pulse = t < B_CRACK ? 0.9f + 0.1f * Mth.sin(t * 0.22f) : 1f;
+			VertexConsumer glow = buffers.getBuffer(RenderType.eyes(m.glowId));
+			// the skin's overlay layer too (hat, jacket, sleeves, trousers): its texels are painted as well
+			ModelPart[] layers = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg, model.hat, model.jacket,
+					model.rightSleeve, model.leftSleeve, model.rightPants, model.leftPants };
+			for (ModelPart part : layers) {
+				if (part.visible) {
+					part.render(pose, glow, 0xF000F0, OverlayTexture.NO_OVERLAY, dim(0xFFFFFF, pulse));
+				}
+			}
+			// the halo: the same covered texels, a little larger and faint (scaled about each part's pivot)
+			float[][] halo = { { 1.07f, 0.34f }, { 1.15f, 0.16f } };
+			for (float[] h : halo) {
+				for (ModelPart part : parts) { // the base parts only: the halo is the silhouette, not the layers
+					if (part.visible) {
+						float sx = part.xScale, sy = part.yScale, sz = part.zScale;
+						part.xScale = sx * h[0];
+						part.yScale = sy * h[0];
+						part.zScale = sz * h[0];
+						part.render(pose, glow, 0xF000F0, OverlayTexture.NO_OVERLAY, dim(0xFFFFFF, h[1] * pulse));
+						part.xScale = sx;
+						part.yScale = sy;
+						part.zScale = sz;
+					}
+				}
+			}
+		}
 		if (t < B_CRACK) {
 			return;
 		}
 		boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+		VertexConsumer vc = buffers.getBuffer(RenderType.eyes(WHITE)); // the shards glow (additive, fullbright) and fade
 		Matrix4f[] mats = new Matrix4f[parts.length];
 		Matrix3f[] norms = new Matrix3f[parts.length];
 		for (int i = 0; i < parts.length; i++) {
@@ -283,7 +346,7 @@ public final class SceneShell {
 
 	private static final Vector3f V = new Vector3f(), N = new Vector3f();
 
-	/** One texel's shard: off its face, falling, shrinking, a white glint first. In pixels, in the part's space. */
+	/** One texel's shard: off its face, falling, shrinking, a white glint first, glowing and fading. In pixels, in the part's space. */
 	private static void shard(VertexConsumer vc, Matrix4f m, Matrix3f nm, int[] p, int ox, int w, int f, int u, int v, float age, int cell) {
 		float x0 = ox, y0 = p[5], z0 = p[6], x1 = ox + w, y1 = p[5] + p[7], z1 = p[6] + p[8];
 		float k = age / SHARD;
@@ -306,7 +369,7 @@ public final class SceneShell {
 				plane = f == 2 ? z1 + out : z0 - out;
 			}
 		}
-		int rgb = age < 3f ? SceneDraw.mix(0xFFFFFF, CRYSTAL, age / 3f) : CRYSTAL;
+		int rgb = age < 3f ? SceneDraw.mix(0xFFFFFF, 0x88E2F5, age / 3f) : 0x88E2F5;
 		float[][] c;
 		switch (f) {
 			case 0, 3 -> c = new float[][] { { plane, b - half, a - half }, { plane, b + half, a - half }, { plane, b + half, a + half }, { plane, b - half, a + half } };
@@ -314,10 +377,13 @@ public final class SceneShell {
 			default -> c = new float[][] { { a - half, b - half, plane }, { a - half, b + half, plane }, { a + half, b + half, plane }, { a + half, b - half, plane } };
 		}
 		nm.transform(f == 0 ? 1 : f == 3 ? -1 : 0, f == 1 ? -1 : f == 4 ? 1 : 0, f == 2 ? 1 : f == 5 ? -1 : 0, N);
-		int argb = 0xFF000000 | rgb;
-		for (float[] q : c) {
-			m.transformPosition(q[0] * PX, (q[1] + drop) * PX, q[2] * PX, V);
-			vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, OverlayTexture.NO_OVERLAY, 0xF000F0, N.x, N.y, N.z);
+		int argb = dim(rgb, 1f - k * k);
+		for (int side = 0; side < 2; side++) { // both windings: seen from either side
+			for (int j = 0; j < 4; j++) {
+				float[] q = c[side == 0 ? j : 3 - j];
+				m.transformPosition(q[0] * PX, (q[1] + drop) * PX, q[2] * PX, V);
+				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, OverlayTexture.NO_OVERLAY, 0xF000F0, N.x, N.y, N.z);
+			}
 		}
 	}
 }
