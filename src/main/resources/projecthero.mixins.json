@@ -97,6 +97,7 @@
 		"LivingEntityFrostMixin",
 		"LivingEntityPunisherMarkMixin",
 		"RogueWeakenedMixin",
+		"RogueMemoryAdvancementMixin",
 		"TitansTogetherDamageMixin",
 		"GambitDuoDamageMixin",
 		"LivingEntityThorStormMixin",

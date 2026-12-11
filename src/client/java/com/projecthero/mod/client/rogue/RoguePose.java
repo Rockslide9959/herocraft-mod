@@ -104,6 +104,39 @@ public final class RoguePose {
 				.at(2).ra(0.2f, 0, 0.4f).la(-0.9f, 0.2f, 0).elbows(1.8f, 0.9f).body(0, -0.45f).rl(0.2f, 0, 0).ll(-0.2f, 0, 0).squat(0.8f)
 				.at(4).ra(AIM, 0, 0).la(0.4f, 0, -0.35f).elbows(0, 0.7f).body(0.1f, 0.5f).rl(0.35f, 0, 0.05f).ll(-0.35f, 0, 0).squat(1.2f)
 				.at(14).ra(AIM, 0, 0).body(0.08f, 0.45f));
+		// v0.18.5 moveset rework
+		CLIPS.put("grapple", new MutantClip() // gloves on: up to the chest, then a shot-put heave where she looks (10)
+				.at(0).ra(AIM, -0.1f, 0).la(AIM, 0.1f, 0).elbows(0.05f, 0.05f).body(0.3f, 0).squat(1.4f)
+				.at(5).ra(-1.9f, -0.2f, 0).la(-1.9f, 0.2f, 0).elbows(0.9f, 0.9f).body(-0.1f, -0.5f).rl(0.3f, 0, 0.1f).ll(-0.3f, 0, -0.1f).squat(2.4f)
+				.at(9).ra(-1.5f, 0, 0.6f).la(-1.2f, 0, -0.3f).elbows(1.4f, 1.2f).body(-0.2f, -0.9f).squat(2.8f)
+				.at(11).ra(-2.2f, -0.4f, 0).la(-1.8f, 0.3f, 0).elbows(0.05f, 0.2f).body(0.4f, 0.8f).rl(0.6f, 0, 0.1f).ll(-0.6f, 0, -0.1f).squat(1.8f)
+				.at(18).ra(-0.3f, 0, 0.1f).la(-0.3f, 0, -0.1f).elbows(0.3f, 0.3f).body(0.05f, 0).rl(0, 0, 0.05f).ll(0, 0, -0.05f).squat(0.3f));
+		CLIPS.put("nova", new MutantClip() // gloves off, arms thrown wide, head back as everything bleeds into her
+				.at(0).ra(-0.6f, -0.3f, 0).la(-0.6f, 0.3f, 0).elbows(1.0f, 1.0f).squat(1.6f)
+				.at(5).ra(-0.2f, 0, 1.45f).la(-0.2f, 0, -1.45f).elbows(0.15f, 0.15f).body(-0.25f, 0).head(-0.55f, 0).squat(0.6f)
+				.at(30).ra(-0.3f, 0, 1.55f).la(-0.3f, 0, -1.55f).body(-0.3f, 0).head(-0.7f, 0)
+				.at(56).ra(-0.25f, 0, 1.4f).la(-0.25f, 0, -1.4f).body(-0.2f, 0).head(-0.5f, 0)
+				.at(60).ra(-0.4f, 0, 0.3f).la(-0.4f, 0, -0.3f).elbows(0.6f, 0.6f).body(0.1f, 0).head(0.2f, 0).squat(0.8f));
+		CLIPS.put("surge_rise", CLIPS.get("rise"));
+		CLIPS.put("surge", new MutantClip() // hanging in the air, arms out, every psyche around her
+				.at(0).ra(-1.5f, -0.2f, 0).la(-1.5f, 0.2f, 0).elbows(0.5f, 0.5f).rl(0.15f, 0, 0.03f).ll(-0.3f, 0, -0.03f).knees(0.3f, 1.1f)
+				.at(4).ra(AIM, 0, 0.2f).la(-0.3f, 0, -1.2f).elbows(0, 0.2f).body(0.1f, 0.3f).rl(0.2f, 0, 0.05f).ll(-0.2f, 0, -0.05f).knees(0.4f, 0.8f)
+				.at(8).ra(-0.3f, 0, 1.2f).la(AIM, 0, -0.2f).elbows(0.2f, 0).body(0.1f, -0.3f)
+				.at(12).ra(AIM, 0, 0.2f).la(-0.3f, 0, -1.2f).elbows(0, 0.2f).body(0.1f, 0.3f)
+				.at(16).ra(-0.3f, 0, 1.2f).la(AIM, 0, -0.2f).elbows(0.2f, 0).body(0.1f, -0.3f));
+		CLIPS.put("roll", new MutantClip() // tucked tight for the tumble
+				.at(0).ra(-1.2f, -0.3f, 0.2f).la(-1.2f, 0.3f, -0.2f).elbows(1.6f, 1.6f).body(0.5f, 0).head(0.5f, 0).knees(1.4f, 1.4f).rl(-1.2f, 0, 0).ll(-1.2f, 0, 0).squat(2f)
+				.at(6).ra(-0.8f, -0.2f, 0.1f).la(-0.9f, 0.4f, 0).elbows(1.7f, 1.7f).body(0.1f, 0).head(0, 0).knees(0.3f, 0.3f).rl(0.1f, 0, 0).ll(-0.1f, 0, 0).squat(0.8f));
+		CLIPS.put("liftoff", new MutantClip() // one fist up, she leaves the ground
+				.at(0).ra(0.3f, 0, 0.3f).la(0.3f, 0, -0.3f).elbows(0.8f, 0.8f).body(0.4f, 0).squat(3.2f)
+				.at(3).ra(-3.05f, -0.05f, 0).la(0.25f, 0, -0.2f).elbows(0.05f, 0.4f).body(-0.05f, 0).head(-0.6f, 0).rl(0.05f, 0, 0.03f).ll(-0.3f, 0, -0.03f).knees(0.1f, 0.9f).squat(0)
+				.at(12).ra(-3.1f, -0.05f, 0).ll(-0.4f, 0, -0.03f).knees(0.2f, 1.1f));
+		CLIPS.put("wreck", new MutantClip() // both hands up under the chunk, then a two-handed throw (12)
+				.at(0).ra(0.2f, 0, 0.3f).la(0.2f, 0, -0.3f).elbows(1.0f, 1.0f).body(0.6f, 0).squat(3.4f)
+				.at(5).ra(-2.4f, 0, 0.35f).la(-2.4f, 0, -0.35f).elbows(0.5f, 0.5f).body(0.1f, 0).squat(1.2f)
+				.at(10).ra(-3.1f, 0, 0.3f).la(-3.1f, 0, -0.3f).elbows(0.9f, 0.9f).body(-0.3f, 0).head(-0.2f, 0).squat(0.8f)
+				.at(13).ra(-1.4f, -0.2f, 0.1f).la(-1.4f, 0.2f, -0.1f).elbows(0.05f, 0.05f).body(0.5f, 0).head(0.1f, 0).rl(0.5f, 0, 0.1f).ll(-0.5f, 0, -0.1f).squat(2.2f)
+				.at(20).ra(-0.3f, 0, 0.1f).la(-0.3f, 0, -0.1f).elbows(0.3f, 0.3f).body(0.05f, 0).rl(0, 0, 0.05f).ll(0, 0, -0.05f).squat(0.3f));
 		CLIPS.put("gloves", new MutantClip() // one hand tugs at the other
 				.at(0).ra(-0.6f, -0.3f, 0).la(-0.6f, 0.3f, 0).elbows(1.0f, 1.0f)
 				.at(3).ra(-0.95f, -0.55f, 0).la(-0.75f, 0.6f, 0).elbows(1.1f, 1.0f).head(0.45f, 0)
@@ -143,6 +176,12 @@ public final class RoguePose {
 				f(13, -11, 26, 10, 0.33f, 0.17f, -0.8f, 0, 0, 0, 0, -0.6f, 0) });
 		ARMS.put("stolen", new float[][] { rest, f(2, 10, -6, 0, -0.1f, -0.05f, 0.25f, 0, 0, 0, 0, -0.6f, 0), f(4, -12, 14, -20, 0.1f, 0.16f, -0.55f, 0, 0, 0, 0, -0.6f, 0),
 				f(14, -11, 13, -18, 0.1f, 0.14f, -0.45f, 0, 0, 0, 0, -0.6f, 0) });
+		ARMS.put("grapple", ARMS.get("slam_ground"));
+		ARMS.put("nova", new float[][] { rest, f(5, -10, -40, 30, 0.3f, 0.1f, 0.1f, -10, 40, -30, -0.3f, 0.1f, 0.1f),
+				f(56, -12, -44, 32, 0.32f, 0.12f, 0.1f, -12, 44, -32, -0.32f, 0.12f, 0.1f), f(60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.6f, 0) });
+		ARMS.put("liftoff", new float[][] { rest, f(3, -50, 8, 0, 0, 0.45f, -0.15f, 0, 0, 0, 0, -0.6f, 0), f(12, -52, 8, 0, 0, 0.5f, -0.1f, 0, 0, 0, 0, -0.6f, 0) });
+		ARMS.put("wreck", new float[][] { rest, f(10, -55, 8, 0, 0, 0.5f, -0.1f, -55, 8, 0, 0, 0.5f, -0.1f),
+				f(13, 10, 16, 0, 0.15f, -0.1f, -0.6f, 10, 16, 0, 0.15f, -0.1f, -0.6f), f(20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.6f, 0) });
 		ARMS.put("gloves", new float[][] { rest, f(3, -18, 34, 20, 0.22f, 0.12f, -0.05f, -14, 34, 10, 0.22f, 0.02f, -0.1f),
 				f(7, -22, 16, 10, 0.02f, 0.18f, 0, -14, 34, 10, 0.22f, 0.02f, -0.1f), f(10, -5, 5, 0, 0, 0.02f, 0, 0, 10, 0, 0, -0.5f, 0) });
 	}
@@ -189,7 +228,7 @@ public final class RoguePose {
 			t.changed = now;
 			t.from = t.weight > 0.01f ? t.shown : null;
 			t.fromWeight = t.weight;
-			t.turnFrom = t.turn;
+			t.turnFrom = t.turn > 300f ? t.turn - 360f : t.turn; // a finished roll is upright again
 		}
 		return t;
 	}
@@ -216,7 +255,7 @@ public final class RoguePose {
 			return;
 		}
 		boolean whole = switch (t.move) {
-			case "rise", "turn", "dive", "dash", "drain", "slam_ground" -> true;
+			case "rise", "turn", "dive", "dash", "drain", "slam_ground", "grapple", "nova", "surge_rise", "surge", "roll", "liftoff", "wreck" -> true;
 			default -> false;
 		};
 		float legs = whole ? 1f : Rogue.isFlying(p) ? 0.35f : 1f - Mth.clamp(p.walkAnimation.speed(partial) * 2f, 0f, 1f);
@@ -246,6 +285,7 @@ public final class RoguePose {
 			case "turn" -> 165f * Mth.clamp(age / 6f, 0f, 1f);
 			case "dive" -> 165f;
 			case "dash" -> (82f + p.getViewXRot(partial)) * Mth.clamp((age - 1f) / 2.5f, 0f, 1f);
+			case "roll" -> 360f * Mth.clamp(age / (float) com.projecthero.mod.rogue.RogueConfig.ROLL_TICKS, 0f, 1f);
 			default -> 0f;
 		};
 		t.turn = Mth.lerp(Mth.clamp(dt / (t.move.equals("land") ? 1.5f : 4f), 0f, 1f), t.turnFrom, to);

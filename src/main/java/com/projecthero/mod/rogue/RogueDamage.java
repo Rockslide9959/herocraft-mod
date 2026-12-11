@@ -37,6 +37,9 @@ public final class RogueDamage {
 		}
 		p.heal(RogueConfig.BARE_HEAL);
 		RogueMoves.drainStream(p, victim, 4);
+		if (RogueMoves.move(p).isEmpty()) { // her moves fill the meter themselves
+			RogueAbsorb.touch(p, victim, RogueConfig.FILL_PUNCH);
+		}
 	}
 
 	static float reduced(ServerPlayer p, DamageSource source, float amount) {
@@ -51,7 +54,11 @@ public final class RogueDamage {
 		if (source.getEntity() != null && RogueMoves.holding(p) == source.getEntity() && !(source.getEntity() instanceof ServerPlayer)) {
 			return false; // a mob in her grip can't hit back
 		}
+		if (RogueMoves.untouchable(p)) {
+			return false; // mid Brawler Roll
+		}
 		float left = reduced(p, source, amount);
+		RogueMoves.struck(p, left);
 		if (left <= 0f) {
 			p.resetFallDistance();
 			return false;

@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.18.5 (Way Big): F3+B draws a giant alien's whole body that can really be hit (green, like Tusk's lying body), the head fin turned
- * with his head. The white box inside it, round his feet, is only what blocks see.
+ * and tipped with his head. The white box inside it, round his feet, is only what blocks see.
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class OmnitrixHitBodyRenderMixin {
@@ -37,8 +37,10 @@ public abstract class OmnitrixHitBodyRenderMixin {
 		for (AlienHitBody.Part part : parts) {
 			if (part.turns()) {
 				pose.pushPose();
+				pose.translate(0, part.pivotY(), 0);
 				pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, p.yHeadRotO, p.yHeadRot)));
-				LevelRenderer.renderLineBox(pose, lines, part.box(), 0.2f, 1f, 0.35f, 1f);
+				pose.mulPose(Axis.XP.rotationDegrees(p.getViewXRot(partial)));
+				LevelRenderer.renderLineBox(pose, lines, part.box().move(0, -part.pivotY(), 0), 0.2f, 1f, 0.35f, 1f);
 				pose.popPose();
 			} else {
 				LevelRenderer.renderLineBox(pose, lines, part.box(), 0.2f, 1f, 0.35f, 1f);

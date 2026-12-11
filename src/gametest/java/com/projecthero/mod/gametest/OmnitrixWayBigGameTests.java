@@ -85,6 +85,17 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** Puts {@code p} at x y z facing -z (back at Way Big, who faces +z). A living thing looks where its HEAD points, so set that too. */
+	private static void facingBack(ServerPlayer p, double x, double y, double z) {
+		p.moveTo(x, y, z, 180f, 0f);
+		p.setYRot(180f);
+		p.yRotO = 180f;
+		p.setYHeadRot(180f); // a living thing looks where its head points
+		p.yHeadRotO = 180f;
+		p.setXRot(0f);
+		p.xRotO = 0f;
+	}
+
 	private static void tap(ServerPlayer p, AbilitySlot slot, boolean shift) {
 		p.setShiftKeyDown(shift);
 		AbilityRouter.handleInput(p, slot.number(), true);
@@ -217,17 +228,26 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		Zombie shooter = zombie(helper, 3.5, 2, 6.5);
 		Vec3 from = p.position().add(0, 50, 40), to = p.position().add(0, 50, -40);
 		EntityHitResult shot = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, from, to, new AABB(from, to).inflate(1), e -> e == p);
-		helper.assertTrue(shot != null && shot.getEntity() == p && shot.getLocation().z > p.getZ() + 15, "a shot at his chest lands on his chest");
+		helper.assertTrue(shot != null && shot.getEntity() == p, "a shot at his chest finds him");
+		// (that overload reports his position, not the strike: the strike is where his box clips the path)
+		helper.assertTrue(p.getBoundingBox().inflate(0.3).clip(from, to).map(v -> v.z > p.getZ() + 15).orElse(false), "and lands on his chest");
 		helper.assertTrue(p.getBoundingBox().distanceToSqr(p.position().add(0, 50, 18)) < 9, "a sword 2 blocks from his chest is in reach (server check)");
 		helper.assertTrue(shooter.isWithinMeleeAttackRange(p), "a zombie beside his leg, 5 blocks from his feet, can hit him");
 		// the head fin rises 30 blocks over his head: a shot at it lands (and counts as the fin), a shot beside it does not
 		Vec3 finFrom = p.position().add(40, 115, 0), finTo = p.position().add(-40, 115, 0);
 		EntityHitResult fin = ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, finFrom, finTo, new AABB(finFrom, finTo).inflate(1), e -> e == p);
-		helper.assertTrue(fin != null && fin.getEntity() == p && fin.getLocation().y > p.getY() + 100, "a shot at the head fin lands on it");
+		helper.assertTrue(fin != null && fin.getEntity() == p && p.getBoundingBox().inflate(0.3).clip(finFrom, finTo).map(v -> v.y > p.getY() + 100).orElse(false),
+				"a shot at the head fin lands on it");
 		Vec3 besideFrom = finFrom.add(0, 0, 20), besideTo = finTo.add(0, 0, 20);
 		helper.assertTrue(ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, besideFrom, besideTo, new AABB(besideFrom, besideTo).inflate(1),
 				e -> e == p) == null, "a shot 20 blocks beside the fin misses");
 		helper.assertFalse(p.isPushable(), "the mobs standing inside his body don't shove him about");
+		// the fin tips with his head: looking 60 degrees down, its middle swings about 34 blocks out in front, 96 up
+		Vec3 tipped = p.position().add(0, 96, 33.6);
+		helper.assertTrue(p.getBoundingBox().distanceToSqr(tipped) > 50, "looking ahead, nothing of him is out there");
+		p.setXRot(60f);
+		helper.assertTrue(p.getBoundingBox().distanceToSqr(tipped) < 2, "looking down, the fin is: " + p.getBoundingBox().distanceToSqr(tipped));
+		p.setXRot(0f);
 		// from between his feet: through him to what it was aimed at
 		Vec3 in = p.position().add(4, 1, 0), out = p.position().add(4, 1, 3);
 		helper.assertTrue(ProjectileUtil.getEntityHitResult(helper.getLevel(), shooter, in, out, new AABB(in, out).inflate(1), e -> e == p) == null,
@@ -262,40 +282,53 @@ public class OmnitrixWayBigGameTests implements FabricGameTest {
 		var magic = helper.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
 				.getHolderOrThrow(DamageTypes.MAGIC);
 		float low = kit.incomingDamage(p, new DamageSource(magic, p.position().add(0, 3, 0)), 10f);
-		float high = kit.incomingDamage(p, new DamageSource(magic, p.position().add(0, 95, 0)), 10f);
-		helper.assertTrue(low == 10f && high == 20f, "the head fin: a blow from above his shoulders doubles (" + low + ", " + high + ")");
+		float high = kit.incomingDamage(p, new DamageSource(magic, p.position().add(0, 110, 0)), 10f);
+		helper.assertTrue(low == 10f && high == 20f, "the head fin: a blow at the fin doubles (" + low + ", " + high + ")");
 		helper.succeed();
 	}
 
 	/**
-	 * v0.17.2 (audit: the fin almost never fired): a shot's source position is where it strikes -- his shins -- so what counts is who threw
-	 * it and how it came in. A shooter up at his head, or a shot falling on him from overhead, is on the fin; a flat shot from the ground and
-	 * a zombie at his feet are not. Compact, the fin is 12.3 blocks up.
+	 * v0.18.5 (user: hitting Way Big's fin, the big fin on top of his head, deals 2x damage): only a hit that LANDS on the fin doubles. A
+	 * player aiming at the fin from up there: 2x; aiming at his chest: 1x. A shot striking the fin: 2x; striking his chest, or shot by an
+	 * archer up high but landing on his shins: 1x. A zombie at his feet: 1x; a mob up at the fin: 2x. Compact, the fin is 15-20 blocks up.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theHeadFinCountsWhereTheBlowCameFromNotWhereTheShotLanded(GameTestHelper helper) {
+	public void onlyAHitThatLandsOnTheHeadFinDoesDoubleDamage(GameTestHelper helper) {
 		ServerPlayer p = wayBig(helper);
 		AlienKit kit = Aliens.kit(WayBigKit.ID);
+		var src = helper.getLevel().damageSources();
+		// a player punching: up at the fin, facing it (he faces +z, the fin reaches 10 blocks forward of his centre)
+		ServerPlayer puncher = mock(helper, 3.5, 2, 1.5);
+		facingBack(puncher, p.getX(), p.getY() + 115, p.getZ() + 12);
+		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 20f, "a punch on the fin: 2x");
+		facingBack(puncher, p.getX(), p.getY() + 50, p.getZ() + 18);
+		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 10f, "a punch on his chest: 1x");
+		// shots: where they strike
 		Zombie archer = zombie(helper, 3.5, 2, 6.5);
 		Arrow arrow = new Arrow(EntityType.ARROW, helper.getLevel());
-		arrow.moveTo(p.getX(), p.getY() + 3, p.getZ());
-		// a flat shot from the ground, the archer level with his feet
+		arrow.moveTo(p.getX(), p.getY() + 115, p.getZ() + 12);
+		arrow.setDeltaMovement(0, 0, -3);
+		helper.assertTrue(kit.incomingDamage(p, src.arrow(arrow, archer), 10f) == 20f, "a shot striking the fin: 2x");
+		arrow.moveTo(p.getX(), p.getY() + 50, p.getZ() + 18);
+		helper.assertTrue(kit.incomingDamage(p, src.arrow(arrow, archer), 10f) == 10f, "a shot striking his chest: 1x");
+		archer.moveTo(archer.getX(), p.getY() + 115, archer.getZ());
+		arrow.moveTo(p.getX(), p.getY() + 3, p.getZ() + 3);
 		arrow.setDeltaMovement(0, -0.1, -2);
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().arrow(arrow, archer), 10f) == 10f, "a flat shot on his shins is no fin hit");
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().mobAttack(archer), 10f) == 10f, "nor a zombie at his feet");
-		// the same shot landing in the same place, shot from up at his head
-		archer.moveTo(archer.getX(), p.getY() + 90, archer.getZ());
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().arrow(arrow, archer), 10f) == 20f, "shot from up at his head: on the fin");
-		// a shot dropping out of the sky, from no shooter at all
-		arrow.setDeltaMovement(0.2, -2, 0);
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().arrow(arrow, null), 10f) == 20f, "falling straight down on him: on the fin");
-		arrow.setDeltaMovement(1.6, -1.2, 0);
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().arrow(arrow, null), 10f) == 10f, "a shot at a shallow slant is not");
-		// Compact, his shoulders are 12.3 blocks up
+		helper.assertTrue(kit.incomingDamage(p, src.arrow(arrow, archer), 10f) == 10f, "shot from up high but landing on his shins: 1x");
+		arrow.moveTo(p.getX() + 22, p.getY() + 115, p.getZ());
+		arrow.setDeltaMovement(0, 0, -3);
+		helper.assertTrue(kit.incomingDamage(p, src.arrow(arrow, archer), 10f) == 10f, "a shot passing 22 blocks beside the fin: no fin hit");
+		// mobs: a zombie at his feet, and one up at the fin
+		Zombie low = zombie(helper, 3.5, 2, 4.5);
+		helper.assertTrue(kit.incomingDamage(p, src.mobAttack(low), 10f) == 10f, "a zombie at his feet: 1x");
+		low.moveTo(p.getX(), p.getY() + 110, p.getZ() + 2);
+		helper.assertTrue(kit.incomingDamage(p, src.mobAttack(low), 10f) == 20f, "a mob up at the fin: 2x");
+		// Compact: the fin is 15-20 blocks up
 		tap(p, AbilitySlot.SLOT_5, false);
-		archer.moveTo(archer.getX(), p.getY() + 13, archer.getZ());
-		arrow.setDeltaMovement(0, -0.1, -2);
-		helper.assertTrue(kit.incomingDamage(p, helper.getLevel().damageSources().arrow(arrow, archer), 10f) == 20f, "Compact: a shooter 13 blocks up is above his shoulders");
+		facingBack(puncher, p.getX(), p.getY() + 17, p.getZ() + 3);
+		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 20f, "Compact: a punch on the fin 17 blocks up: 2x");
+		facingBack(puncher, p.getX(), p.getY() + 8, p.getZ() + 4);
+		helper.assertTrue(kit.incomingDamage(p, src.playerAttack(puncher), 10f) == 10f, "Compact: a punch on his chest: 1x");
 		helper.succeed();
 	}
 
