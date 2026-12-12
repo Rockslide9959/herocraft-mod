@@ -473,4 +473,23 @@ public class StormbreakerGameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+
+	/** v0.18.7 (user): the Bifrost rune marks last 5 minutes (were 20) -- a saved mark one step short of that goes on the next ticks. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
+	public void bifrostRuneMarksLastFiveMinutes(GameTestHelper helper) {
+		helper.assertTrue(com.projecthero.mod.stormbreaker.BifrostEntities.MARK_TICKS == 20 * 60 * 5, "the mark lasts 5 minutes");
+		helper.assertTrue(com.projecthero.mod.stormbreaker.BifrostEntities.MARK_GLOW_TICKS < com.projecthero.mod.stormbreaker.BifrostEntities.MARK_TICKS, "the glow ends long before the mark");
+		com.projecthero.mod.stormbreaker.BifrostEntities.Mark mark = new com.projecthero.mod.stormbreaker.BifrostEntities.Mark(com.projecthero.mod.stormbreaker.BifrostEntities.MARK, helper.getLevel());
+		Vec3 at = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
+		mark.moveTo(at.x, at.y, at.z);
+		net.minecraft.nbt.CompoundTag tag = mark.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+		tag.putInt("MarkAge", com.projecthero.mod.stormbreaker.BifrostEntities.MARK_TICKS - 3);
+		mark.load(tag);
+		helper.getLevel().addFreshEntity(mark);
+		helper.runAfterDelay(1, () -> helper.assertTrue(mark.isAlive(), "still there one step before 5 minutes"));
+		helper.runAfterDelay(8, () -> {
+			helper.assertTrue(mark.isRemoved(), "gone at 5 minutes");
+			helper.succeed();
+		});
+	}
 }

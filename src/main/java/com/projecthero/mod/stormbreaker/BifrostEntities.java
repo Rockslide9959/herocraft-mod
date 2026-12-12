@@ -21,12 +21,12 @@ import net.minecraft.world.phys.AABB;
  *   <li>{@link Beam} -- the rainbow bridge itself: a swirling column of colour crashing down out of the sky onto the
  *   arrival point (and lingering, then pulling up, where the travellers left). Never saved.</li>
  *   <li>{@link Mark} -- the rune circle the bridge burns into the ground at both ends: it glows white-gold at first, then
- *   cools to a scorched pattern that stays for {@link #MARK_TICKS} (saved with the world, so it outlasts a relog).</li>
+ *   cools to a scorched pattern that stays for {@link #MARK_TICKS} (5 minutes since v0.18.7; saved with the world, so it outlasts a relog).</li>
  * </ul>
  */
 public final class BifrostEntities {
 	public static final int BEAM_TICKS = 34;
-	public static final int MARK_TICKS = 20 * 60 * 20; // 20 minutes
+	public static final int MARK_TICKS = 20 * 60 * 5; // 5 minutes (v0.18.7, user; was 20)
 	public static final int MARK_GLOW_TICKS = 160;
 
 	public static final EntityType<Beam> BEAM = Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id("bifrost_beam"),
