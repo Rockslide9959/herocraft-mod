@@ -341,8 +341,9 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * v0.18.5: no venting for 3 s after a gain, then 2.5 a second. Step sizes per tick (CI ticks at its own rate): every tick
-	 * inside the wait loses nothing, every tick past it loses 2.5 / 20.
+	 * v0.18.5: no venting for 3 s after a gain, then 2.5 a second. Measured as a step size per game tick, not an elapsed total.
+	 * The mock gets its Quirk tick from both the server's player tick and {@link #pump} (one per game tick wins, in either
+	 * order), so a single sample can see 0 or 2 vent steps: the rate is read over a 40-tick window, allowing one tick of jitter.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
 	public void v0185VentWaitsThreeSecondsThenTwoAndAHalfASecond(GameTestHelper helper) {
@@ -350,39 +351,44 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
 		helper.assertTrue(HellflameConfig.heat().ventDelayTicks == 60 && HellflameConfig.heat().ventPerSecond == 2.5f, "the defaults: 3 s, 2.5/s");
 		Quirks.setMeter(p, 50f);
-		HellflameMoves.heat(p, 1f);
+		float gained = HellflameMoves.heat(p, 1f);
 		long gainAt = helper.getLevel().getGameTime();
-		float[] prev = { Quirks.meter(p) };
 		float[] worstWait = { 0f };
-		int[] ventTicks = { 0 };
-		boolean[] bad = { false };
-		String[] why = { "" };
+		long[] a = { -1L, -1L };
+		float[] m = { 0f, 0f };
 		pump(helper, p);
 		helper.onEachTick(() -> {
 			long age = helper.getLevel().getGameTime() - gainAt;
-			float m = Quirks.meter(p);
-			float step = prev[0] - m;
-			prev[0] = m;
+			float now = Quirks.meter(p);
 			if (age >= 1 && age <= 58) {
-				worstWait[0] = Math.max(worstWait[0], Math.abs(step));
-			} else if (age >= 62 && age <= 100) {
-				ventTicks[0]++;
-				if (Math.abs(step - 2.5f / 20f) > 0.001f) {
-					bad[0] = true;
-					why[0] = "age " + age + " step " + step;
+				worstWait[0] = Math.max(worstWait[0], Math.abs(gained - now));
+			} else if (age >= 65 && age <= 105) {
+				if (a[0] < 0) {
+					a[0] = age;
+					m[0] = now;
 				}
+				a[1] = age;
+				m[1] = now;
 			}
 		});
 		helper.runAfterDelay(110, () -> {
-			helper.assertTrue(worstWait[0] < 0.0001f, "nothing vented inside the 3 s wait, worst step " + worstWait[0]);
-			helper.assertTrue(ventTicks[0] > 20, "sampled the vent, " + ventTicks[0] + " ticks");
-			helper.assertFalse(bad[0], "every vent tick is 2.5/20: " + why[0]);
+			helper.assertTrue(worstWait[0] < 0.0001f, "nothing vented inside the 3 s wait, worst " + worstWait[0]);
+			ventRate(helper, a, m, "after the 3 s wait");
 			helper.succeed();
 		});
 	}
 
+	/** The per-tick vent between the two samples is 2.5 / 20, give or take one tick's step over the window. */
+	private static void ventRate(GameTestHelper helper, long[] a, float[] m, String what) {
+		long ticks = a[1] - a[0];
+		helper.assertTrue(ticks >= 30, what + ": sampled " + ticks + " ticks of venting");
+		float perTick = (m[0] - m[1]) / ticks;
+		float step = 2.5f / 20f;
+		helper.assertTrue(Math.abs(perTick - step) <= step / ticks + 0.0005f, what + ": vents " + perTick + " a tick, expected " + step);
+	}
+
 	/** v0.18.5: a gain inside the 3 s wait starts it over. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 180)
 	public void v0185AGainDuringTheWaitRestartsIt(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
@@ -390,30 +396,37 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		HellflameMoves.heat(p, 1f);
 		long firstAt = helper.getLevel().getGameTime();
 		long[] secondAt = { 0L };
-		float[] prev = { Quirks.meter(p) };
+		float[] gained = { 0f };
 		float[] worstWait = { 0f };
-		float[] lastStep = { 0f };
+		long[] a = { -1L, -1L };
+		float[] m = { 0f, 0f };
 		pump(helper, p);
 		helper.onEachTick(() -> {
 			long t = helper.getLevel().getGameTime();
-			if (t - firstAt == 40) {
-				HellflameMoves.heat(p, 1f); // a gain 2 s in
-				secondAt[0] = t;
-				prev[0] = Quirks.meter(p);
+			if (secondAt[0] == 0L) {
+				if (t - firstAt >= 40) {
+					gained[0] = HellflameMoves.heat(p, 1f); // a gain 2 s in
+					secondAt[0] = t;
+				}
 				return;
 			}
-			float m = Quirks.meter(p);
-			float step = prev[0] - m;
-			prev[0] = m;
-			if (secondAt[0] != 0L && t - secondAt[0] >= 1 && t - secondAt[0] <= 58) {
-				worstWait[0] = Math.max(worstWait[0], Math.abs(step));
+			long age = t - secondAt[0];
+			float now = Quirks.meter(p);
+			if (age >= 1 && age <= 58) {
+				worstWait[0] = Math.max(worstWait[0], Math.abs(gained[0] - now));
+			} else if (age >= 65 && age <= 105) {
+				if (a[0] < 0) {
+					a[0] = age;
+					m[0] = now;
+				}
+				a[1] = age;
+				m[1] = now;
 			}
-			lastStep[0] = step;
 		});
-		helper.runAfterDelay(130, () -> {
+		helper.runAfterDelay(155, () -> {
 			helper.assertTrue(secondAt[0] != 0L, "the second gain landed");
 			helper.assertTrue(worstWait[0] < 0.0001f, "no venting for 3 s after the second gain (past the first one's 3 s), worst " + worstWait[0]);
-			helper.assertTrue(Math.abs(lastStep[0] - 2.5f / 20f) < 0.001f, "then it vents at 2.5/s, step " + lastStep[0]);
+			ventRate(helper, a, m, "after the second gain's 3 s");
 			helper.succeed();
 		});
 	}
