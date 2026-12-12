@@ -224,9 +224,9 @@ public final class UltronLineupFilmHarness implements ClientModInitializer {
 		axis = dist < 0.1 ? new Vec3(0, 0, -1) : axis.normalize();
 		Vec3 perp = new Vec3(-axis.z, 0, axis.x);
 		double scale = Math.max(1.0, (s != null ? s.getBbHeight() : 2.0) / 2.2);
-		double across = Math.max(side * scale, dist * 0.85);
+		double across = Math.max(side * 0.6 * scale, dist * 0.62);
 		Vec3 mid = twoShot ? sp.add(pp).scale(0.5) : sp;
-		eye = mid.add(perp.scale(across)).add(0, up * scale, 0).add(axis.scale(-back));
+		eye = mid.add(perp.scale(across)).add(0, up * 0.6 * scale, 0).add(axis.scale(-back * 0.6));
 		look = null;
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 	}
@@ -313,7 +313,7 @@ public final class UltronLineupFilmHarness implements ClientModInitializer {
 
 	private static UltronPylonEntity spawnPylon(ServerPlayer p, Vec3 at) {
 		UltronPylonEntity py = spawn(p, UltronEntityTypes.PYLON, at, false);
-		py.configure(base, 200.0, false);
+		py.configure(BlockPos.containing(at).below(), 200.0, false);
 		setData(py, "DATA_BORN", 0L); // already risen
 		return py;
 	}
@@ -554,11 +554,15 @@ public final class UltronLineupFilmHarness implements ClientModInitializer {
 			row.add(new Object[] { "Heavy", (java.util.function.Function<Vec3, Mob>) at -> spawn(p, UltronEntityTypes.HEAVY, at, false), 3.4 });
 			row.add(new Object[] { "Sniper Frame", (java.util.function.Function<Vec3, Mob>) at -> spawn(p, UltronEntityTypes.SNIPER, at, false), 2.4 });
 			row.add(new Object[] { "Lancer", (java.util.function.Function<Vec3, Mob>) at -> spawn(p, UltronEntityTypes.LANCER, at, false), 2.6 });
-			row.add(new Object[] { "Hijacker", (java.util.function.Function<Vec3, Mob>) at -> spawn(p, UltronEntityTypes.HIJACKER, at, false), 2.4 });
+			row.add(new Object[] { "Hijacker", (java.util.function.Function<Vec3, Mob>) at -> {
+				UltronHijackerEntity h = spawn(p, UltronEntityTypes.HIJACKER, at, false);
+				setData(h, "DATA_CLOAKED", false);
+				return h;
+			}, 2.4 });
 			row.add(new Object[] { "Relay Pylon", (java.util.function.Function<Vec3, Mob>) at -> spawnPylon(p, at), 3.4 });
 			lineup(p, "units", row);
 		});
-		at(T + 24, () -> camFixed(nx(0, 2.2, 13.5), nx(0, 1.6, 0)));
+		at(T + 24, () -> camFixed(nx(0, 1.7, 10.5), nx(0, 1.3, 0)));
 		at(T + 40, () -> {
 			System.out.println("[LINEUPCAM] units|" + eye.x + "|" + eye.y + "|" + eye.z + "|" + fixedLook.x + "|" + fixedLook.y + "|" + fixedLook.z);
 			shot("lineup_units_raw");
@@ -857,7 +861,7 @@ public final class UltronLineupFilmHarness implements ClientModInitializer {
 			}, 6.0 });
 			lineup(p, "bosses", row);
 		});
-		at(T + 26, () -> camFixed(nx(0, 4.0, 26), nx(0, 3.4, 0)));
+		at(T + 26, () -> camFixed(nx(0, 3.2, 21), nx(0, 2.8, 0)));
 		at(T + 44, () -> {
 			System.out.println("[LINEUPCAM] bosses|" + eye.x + "|" + eye.y + "|" + eye.z + "|" + fixedLook.x + "|" + fixedLook.y + "|" + fixedLook.z);
 			shot("lineup_bosses_raw");
