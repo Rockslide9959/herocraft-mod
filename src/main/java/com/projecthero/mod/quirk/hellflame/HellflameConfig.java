@@ -54,6 +54,9 @@ public final class HellflameConfig {
 			.reset(1, "v0.16.7 Quirk revamp -- Body Heat drives Fire Jet Flight, Prominence Burn and Plus Ultra", "heat")
 			// v0.17.1 Quirks revamp: at 100 he pushes past it for 5 s first, then the burnout is 8 s (was 6)
 			.reset(2, "v0.17.1 Quirks revamp -- the Overheat burnout after the push past 100 is 8 s", "heat.overheatTicks")
+			// v0.18.5 heat retune: flight builds no Heat, the vent waits 3 s after the last gain and runs at 2.5/s
+			.reset(3, "v0.18.5 Body Heat retune -- no flight Heat, venting 3 s after the last gain at 2.5/s", "heat.ventPerSecond", "heat.ventDelayTicks",
+					"heat.flightHoverPerSecond", "heat.flightPerSecond", "heat.flightSprintPerSecond")
 			.build();
 
 	private static HeatFile file = new HeatFile();
@@ -66,9 +69,10 @@ public final class HellflameConfig {
 
 	/** Body Heat, per second unless the name says ticks (raw: x {@link HellflameMeter#BUILD}). */
 	public static final class Heat {
-		/** Heat lost a second once no fire has burned for {@link #ventDelayTicks}. */
-		public float ventPerSecond = 4.0f;
-		public int ventDelayTicks = 30;
+		/** Heat lost a second once he has gained no Heat for {@link #ventDelayTicks} (v0.18.5: 2.5, was 4). */
+		public float ventPerSecond = 2.5f;
+		/** v0.18.5: venting starts this long after the last Heat GAINED (3 s; was 1.5 s after any fire). */
+		public int ventDelayTicks = 60;
 		/** In water or rain he cools this many times faster. */
 		public float wetMultiplier = 2.5f;
 		/** The Overheat burnout (after the push past 100): no fire moves for this long while the Heat drains to {@link #overheatRecoverTo}. */
@@ -76,10 +80,10 @@ public final class HellflameConfig {
 		public float overheatRecoverTo = 40.0f;
 		/** Burning up from the inside while burnt out: damage a second. */
 		public float overheatDamagePerSecond = 1.0f;
-		/** Fire Jet Flight: Heat a second hovering / flying / sprint-flying. */
-		public float flightHoverPerSecond = 2.4f;
-		public float flightPerSecond = 3.6f;
-		public float flightSprintPerSecond = 5.0f;
+		/** Fire Jet Flight: Heat a second hovering / flying / sprint-flying (v0.18.5: none, was 2.4 / 3.6 / 5.0). */
+		public float flightHoverPerSecond = 0f;
+		public float flightPerSecond = 0f;
+		public float flightSprintPerSecond = 0f;
 		/** Flame Cloak: Heat a second while it burns. */
 		public float cloakPerSecond = 2.4f;
 		/** Unused since v0.17.1 (the beam is Hellblast now: {@link HellflameConfig#HELLBLAST_HEAT_PER_SECOND}); kept so old files still read. */

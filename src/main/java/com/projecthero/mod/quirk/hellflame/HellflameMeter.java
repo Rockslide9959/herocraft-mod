@@ -11,13 +11,19 @@ import com.projecthero.mod.quirk.meter.QuirkMeterSpec;
  * (+15% headroom).
  *
  * <p>Pacing (the user: heat must not "build up too quick"): every heat gain x{@link #BUILD}. The kit build's heavy-use
- * script -- sprint flight the whole time plus an attack every 2 s through all twelve costed moves (the new Flashfire Fist,
- * Jet Burst, Flame Wave, a full Hellblast and the Flame Cloak included) -- reaches Inferno after about 50 s; the 4/s vent is
- * unchanged (Inferno to Blaze in about 11.5 s).
+ * script -- an attack every 2 s through all twelve costed moves (the new Flashfire Fist, Jet Burst, Flame Wave, a full
+ * Hellblast and the Flame Cloak included), no venting -- reaches Inferno after about 36 s (v0.18.5; was about 33 s with
+ * sprint flight heating him too).
+ *
+ * <p>v0.18.5 (user: "make moves generate more heat and make the heat bar only start to dissipate 3 seconds after heat was
+ * gained and make it dissipate slower please. Also make flight not generate heat"): every move's Heat x{@link #MOVE_HEAT}
+ * (effectively 0.18 -&gt; 0.27), flight builds none, the vent waits 3 s after the last gain and runs at 2.5/s (was 4/s).
  */
 public final class HellflameMeter {
 	public static final float BUILD = 0.18f; // v0.17.1 (user: "make the heat generate a bit faster"): was 0.12
 	public static final float RECOVER = 1.0f;
+	/** v0.18.5: every move's Heat (and the Cloak and Hellblast per second) x1.5 on top of {@link #BUILD}. Applied in {@link HellflameMoves#heat}. */
+	public static final float MOVE_HEAT = 1.5f;
 	/** v0.17.1: Hell Spider: Mesh, then the Hellflame Pillar within 2 s (it erupts under the trapped) = x1.5. */
 	public static QuirkCombos.Route MESH_PILLAR;
 
@@ -36,20 +42,19 @@ public final class HellflameMeter {
 				.suitBuild(HellflameConfig.SUIT_BUILD)
 				.heavyUse(h -> h
 						.sustained(HellflameConfig.heat().flightSprintPerSecond)
-						.move(HellflameConfig.SPIDER_HEAT, HellflameConfig.SPIDER_COOLDOWN)
-						.move(HellflameConfig.JET_HEAT, HellflameConfig.JET_COOLDOWN)
-						.move(HellflameConfig.BARRAGE_HEAT_PER_JAB * HellflameConfig.BARRAGE_JABS, HellflameConfig.BARRAGE_COOLDOWN)
-						.move(HellflameConfig.PILLAR_HEAT, HellflameConfig.PILLAR_COOLDOWN)
-						.move(HellflameConfig.VANISH_HEAT, HellflameConfig.VANISH_COOLDOWN)
-						.move(HellflameConfig.WALL_HEAT, HellflameConfig.WALL_COOLDOWN)
-						.move(HellflameConfig.MESH_HEAT, HellflameConfig.MESH_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.SPIDER_HEAT), HellflameConfig.SPIDER_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.JET_HEAT), HellflameConfig.JET_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.BARRAGE_HEAT_PER_JAB * HellflameConfig.BARRAGE_JABS), HellflameConfig.BARRAGE_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.PILLAR_HEAT), HellflameConfig.PILLAR_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.VANISH_HEAT), HellflameConfig.VANISH_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.WALL_HEAT), HellflameConfig.WALL_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.MESH_HEAT), HellflameConfig.MESH_COOLDOWN)
 						// v0.17.1 kit build: the new moves join the rotation (a full three-punch Fist, a full-charge Hellblast, a whole Cloak)
-						.move(HellflameConfig.FIST_HEAT * 3, HellflameConfig.FIST_COOLDOWN)
-						.move(HellflameConfig.BURST_HEAT, HellflameConfig.BURST_COOLDOWN)
-						.move(HellflameConfig.WAVE_HEAT, HellflameConfig.WAVE_COOLDOWN)
-						.move(HellflameConfig.HELLBLAST_HEAT_PER_SECOND * (HellflameConfig.HELLBLAST_BASE_TICKS + HellflameConfig.HELLBLAST_MAX_CHARGE) / 20f,
-								HellflameConfig.HELLBLAST_COOLDOWN)
-						.move(HellflameConfig.heat().cloakPerSecond * HellflameConfig.CLOAK_TICKS / 20f, HellflameConfig.CLOAK_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.FIST_HEAT * 3), HellflameConfig.FIST_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.BURST_HEAT), HellflameConfig.BURST_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.WAVE_HEAT), HellflameConfig.WAVE_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.HELLBLAST_HEAT_PER_SECOND * (HellflameConfig.HELLBLAST_BASE_TICKS + HellflameConfig.HELLBLAST_MAX_CHARGE) / 20f), HellflameConfig.HELLBLAST_COOLDOWN)
+						.move(MOVE_HEAT * (HellflameConfig.heat().cloakPerSecond * HellflameConfig.CLOAK_TICKS / 20f), HellflameConfig.CLOAK_COOLDOWN)
 						.recovery(HellflameConfig.heat().ventPerSecond, HellflameConfig.heat().ventDelayTicks))
 				.register();
 	}
