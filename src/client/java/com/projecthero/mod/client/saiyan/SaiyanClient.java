@@ -43,6 +43,7 @@ public final class SaiyanClient {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SaiyanLoopSounds.reset();
 			SaiyanLookScreen.reset();
+			com.projecthero.mod.client.saiyan.kit.SaiyanIdlePose.reset();
 			hTicks = -1;
 		});
 	}
