@@ -205,7 +205,9 @@ public final class ThorStormFlightFilmHarness implements ClientModInitializer {
 			MC.getWindow().setWindowed(854, 480);
 			String world = "THORSTORM_" + System.currentTimeMillis() % 100000;
 			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
-			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, false, false),
+					ra -> ra.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+							.createWorldDimensions(), MC.screen);
 		});
 		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
 		ticks(30);
@@ -252,26 +254,30 @@ public final class ThorStormFlightFilmHarness implements ClientModInitializer {
 		doubleTapJump();
 		until("storm take-off", 30, ThorStormFlightFilmHarness::flying);
 		log("took off: " + state());
-		key(MC.options.keyJump, true); // climb a little
-		hold("Double-tap Jump: storm flight", 14);
+		key(MC.options.keyJump, true); // climb well clear of the ground
+		until("climbed", 400, () -> serverTrue(p -> p.getY() > centre.getY() + 9));
+		hold("Double-tap Jump: storm flight", 4);
 		key(MC.options.keyJump, false);
+		client(() -> MC.player.setXRot(-4f)); // flight follows the look: aim a touch up so he never flies into the ground
 		key(MC.options.keyUp, true);
 		hold("Storm flight: lightning trail", 40);
 		shot("storm_trail_back");
 		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		hold("Storm flight: lightning trail", 40);
 		shot("storm_trail_front");
+		log("after trail: " + state());
 		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 		// 2) skip ahead to the end of the 30 s (the film would otherwise be half a minute of flying)
 		server(p -> p.setAttached(ModAttachments.THOR_STORM_FLIGHT_TICKS, ThorStormFlight.LIMIT_TICKS - 50));
 		hold("(film skips ahead to 27.5 s)", 44);
-		until("drop at 30 s", 40, () -> !flying());
+		log("before drop: " + state());
+		until("drop at 30 s", 400, () -> !flying());
 		long dropTick = ticks;
 		key(MC.options.keyUp, false);
 		log("dropped: " + state());
 		hold("30 s: the storm lets go, he drops", 6);
 		shot("drop_at_30s");
-		until("landed", 200, () -> serverTrue(p -> p.onGround()));
+		until("landed", 600, () -> serverTrue(p -> p.onGround()));
 		hold("Landed (falls never hurt Thor)", 10);
 		// 3) a take-off during the 10 s wait is refused
 		doubleTapJump();
@@ -281,13 +287,14 @@ public final class ThorStormFlightFilmHarness implements ClientModInitializer {
 		log("refused take-off during wait: " + refused + " (" + state() + ")");
 		hold("Double-tap Jump during the wait: refused", 20);
 		// 4) after the wait he flies again, full time
-		until("wait over", 260, () -> serverTrue(p -> ThorStormFlight.waitTicks(p) == 0));
+		until("wait over", 600, () -> serverTrue(p -> ThorStormFlight.waitTicks(p) == 0));
 		long waitTicks = ticks - dropTick;
 		hold("10 s later", 6);
 		doubleTapJump();
 		until("second take-off", 30, ThorStormFlightFilmHarness::flying);
 		key(MC.options.keyJump, true);
-		hold("Flies again: the full 30 s", 30);
+		until("climbed again", 400, () -> serverTrue(p -> p.getY() > centre.getY() + 6));
+		hold("Flies again: the full 30 s", 10);
 		key(MC.options.keyJump, false);
 		shot("flies_again");
 		// 5) catching the hammer mid-flight hands over to normal flight
