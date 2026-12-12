@@ -1680,8 +1680,10 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			return;
 		}
 
-		// Thor: double-tap jump while airborne + holding Mjolnir.
-		if (!player.onGround() && ThorPowers.wieldsThorWeapon(player)) {
+		// Thor: double-tap jump while airborne + holding Mjolnir. v0.18.5: or with no weapon in hand (the limited storm flight,
+		// ThorStormFlight; the server decides whether the 10 s wait refuses it), and always to land a Thor flight.
+		if (!player.onGround() && (ThorPowers.wieldsThorWeapon(player) || ThorPowers.isFlying(player)
+				|| com.projecthero.mod.power.ThorStormFlight.eligible(player))) {
 			ticksSinceJumpPress = Integer.MAX_VALUE;
 			ClientPlayNetworking.send(new ThorActionPayload(ThorActionPayload.Action.TOGGLE_FLIGHT));
 			return;

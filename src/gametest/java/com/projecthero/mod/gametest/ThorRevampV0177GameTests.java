@@ -229,9 +229,13 @@ public class ThorRevampV0177GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "thor_v0177_flight")
 	public void unarmedCannotFly(GameTestHelper helper) {
+		// v0.18.5: empty hands now give the limited storm flight (ThorStormFlightGameTests); landing it starts its 10 s wait, which a
+		// weapon in hand ignores
 		ServerPlayer p = thor(helper, null, null);
 		ThorPowers.toggleFlight(p);
-		helper.assertFalse(ThorPowers.isFlying(p), "no flight with empty hands");
+		helper.assertTrue(ThorPowers.isFlying(p) && com.projecthero.mod.power.ThorStormFlight.active(p), "empty hands: the storm flight");
+		ThorPowers.toggleFlight(p);
+		helper.assertFalse(ThorPowers.isFlying(p), "landed");
 		p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.MJOLNIR));
 		ThorPowers.toggleFlight(p);
 		helper.assertTrue(ThorPowers.isFlying(p), "Mjolnir in hand flies");

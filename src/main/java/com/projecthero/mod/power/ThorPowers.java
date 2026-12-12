@@ -436,7 +436,12 @@ public final class ThorPowers {
 			return;
 		}
 
-		if (!Worthiness.isWorthy(player) || !isHoldingThorWeapon(player)) {
+		if (!Worthiness.isWorthy(player)) {
+			return;
+		}
+		if (!isHoldingThorWeapon(player)) {
+			// v0.18.5: no weapon in hand -- the limited storm flight (30 s, then a 10 s wait; ThorStormFlight)
+			ThorStormFlight.tryTakeOff(player);
 			return;
 		}
 		if (!StormEnergy.has(player, 1.0f)) {
@@ -444,6 +449,11 @@ public final class ThorPowers {
 			return;
 		}
 
+		setFlying(player, true);
+	}
+
+	/** v0.18.5: starts Thor flight with no checks (the storm flight's take-off, {@link ThorStormFlight#tryTakeOff}). */
+	static void startFlight(ServerPlayer player) {
 		setFlying(player, true);
 	}
 
@@ -462,6 +472,9 @@ public final class ThorPowers {
 			// the grace timer itself expiring all end up here, so none of them can leave a stale
 			// countdown that silently reactivates flight later (see requirements 27/28/33).
 			player.setAttached(ModAttachments.HAMMERLESS_FLIGHT_TICKS, 0);
+		}
+		if (!flying) {
+			ThorStormFlight.onFlightEnded(player); // v0.18.5: any end of a storm flight starts its 10 s wait
 		}
 
 		if (player.getAbilities().instabuild) {
@@ -513,9 +526,24 @@ public final class ThorPowers {
 					// again) rather than lingering at whatever value they stopped at.
 					player.setAttached(ModAttachments.HAMMERLESS_FLIGHT_TICKS, 0);
 				}
-				boolean grace = !holding && player.getAttachedOrElse(ModAttachments.HAMMERLESS_FLIGHT_TICKS, 0) > 0;
+				// v0.18.5: a weapon back in hand mid storm flight -> normal hammer flight, no limit
+				if (holding && ThorStormFlight.active(player)) {
+					ThorStormFlight.handOff(player);
+				}
+				boolean storm = !holding && ThorStormFlight.active(player);
+				boolean grace = !holding && !storm && player.getAttachedOrElse(ModAttachments.HAMMERLESS_FLIGHT_TICKS, 0) > 0;
 
-				if (!holding && !grace) {
+				if (storm) {
+					// v0.18.5: storm flight -- the 30 s are the limit (no Storm Energy drain); touching down ends it like any flight
+					if (player.onGround() && cooldowns(player).isReady(ThorAbility.FLIGHT, player.level().getGameTime())
+							&& com.projecthero.mod.flight.FlightLanding.descending(player)) {
+						setFlying(player, false);
+					} else if (!ThorStormFlight.tick(player)) {
+						setFlying(player, false); // 30 s spent: he drops
+					} else {
+						player.getAbilities().flying = true;
+					}
+				} else if (!holding && !grace) {
 					// No hammer, and no (or expired) grace: flight ends, ordinary gravity takes over.
 					setFlying(player, false);
 				} else if (player.onGround() && cooldowns(player).isReady(ThorAbility.FLIGHT, player.level().getGameTime())
