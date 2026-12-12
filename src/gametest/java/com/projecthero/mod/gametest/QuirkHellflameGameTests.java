@@ -192,7 +192,7 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
 		Quirks.setMeter(p, 0f);
 		HellflameMoves.hellSpider(p);
-		near(helper, Quirks.meter(p), HellflameConfig.SPIDER_HEAT * HellflameMeter.BUILD, "Hell Spider's Heat (paced)");
+		near(helper, Quirks.meter(p), HellflameConfig.SPIDER_HEAT * HellflameMeter.BUILD * HellflameMeter.MOVE_HEAT, "Hell Spider's Heat (paced)");
 		HellflameMoves.coolForTest(p);
 		Quirks.setMeter(p, 50f);
 		float before = Quirks.meter(p);
@@ -307,6 +307,144 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ---------------------------------------------------------------- v0.18.5 Body Heat retune
+
+	/** v0.18.5: every move builds 1.5x the Heat it did (the old pacing was a flat x0.18). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void v0185MovesBuildHalfAgainTheOldHeat(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
+		float old = 0.18f;
+		Quirks.setMeter(p, 0f);
+		HellflameMoves.hellSpider(p);
+		near(helper, Quirks.meter(p), HellflameConfig.SPIDER_HEAT * old * 1.5f, "Hell Spider: 1.5x the old Heat");
+		Quirks.setMeter(p, 0f);
+		HellflameMoves.heat(p, HellflameConfig.HELLBLAST_HEAT_PER_SECOND / 20f);
+		near(helper, Quirks.meter(p), HellflameConfig.HELLBLAST_HEAT_PER_SECOND / 20f * old * 1.5f, "a Hellblast tick: 1.5x the old Heat");
+		Quirks.setMeter(p, 0f);
+		HellflameMoves.heat(p, HellflameConfig.heat().cloakPerSecond / 20f);
+		near(helper, Quirks.meter(p), HellflameConfig.heat().cloakPerSecond / 20f * old * 1.5f, "a Cloak tick: 1.5x the old Heat");
+		helper.succeed();
+	}
+
+	/** v0.18.5: Fire Jet Flight builds no Heat at any speed (the file's rates are all 0, and a zero gain holds no vent). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void v0185FlightBuildsNoHeat(GameTestHelper helper) {
+		helper.assertTrue(HellflameMoves.flightHeatPerTick(0.0) == 0f && HellflameMoves.flightHeatPerTick(0.5) == 0f
+				&& HellflameMoves.flightHeatPerTick(1.5) == 0f, "hover / fly / sprint-fly: 0 Heat");
+		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
+		Quirks.setMeter(p, 30f);
+		HellflameMoves.coolForTest(p);
+		HellflameMoves.heat(p, 0f);
+		helper.assertTrue(Quirks.meter(p) == 30f, "a zero gain adds nothing");
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.5: no venting for 3 s after a gain, then 2.5 a second. Measured as a step size per game tick, not an elapsed total.
+	 * The mock gets its Quirk tick from both the server's player tick and {@link #pump} (one per game tick wins, in either
+	 * order), so a single sample can see 0 or 2 vent steps: the rate is read over a 40-tick window, allowing one tick of jitter.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
+	public void v0185VentWaitsThreeSecondsThenTwoAndAHalfASecond(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
+		helper.assertTrue(HellflameConfig.heat().ventDelayTicks == 60 && HellflameConfig.heat().ventPerSecond == 2.5f, "the defaults: 3 s, 2.5/s");
+		Quirks.setMeter(p, 50f);
+		float gained = HellflameMoves.heat(p, 1f);
+		long gainAt = helper.getLevel().getGameTime();
+		float[] worstWait = { 0f };
+		long[] a = { -1L, -1L };
+		float[] m = { 0f, 0f };
+		pump(helper, p);
+		helper.onEachTick(() -> {
+			long age = helper.getLevel().getGameTime() - gainAt;
+			float now = Quirks.meter(p);
+			if (age >= 1 && age <= 58) {
+				worstWait[0] = Math.max(worstWait[0], Math.abs(gained - now));
+			} else if (age >= 65 && age <= 105) {
+				if (a[0] < 0) {
+					a[0] = age;
+					m[0] = now;
+				}
+				a[1] = age;
+				m[1] = now;
+			}
+		});
+		helper.runAfterDelay(110, () -> {
+			helper.assertTrue(worstWait[0] < 0.0001f, "nothing vented inside the 3 s wait, worst " + worstWait[0]);
+			ventRate(helper, a, m, "after the 3 s wait");
+			helper.succeed();
+		});
+	}
+
+	/** The per-tick vent between the two samples is 2.5 / 20, give or take one tick's step over the window. */
+	private static void ventRate(GameTestHelper helper, long[] a, float[] m, String what) {
+		long ticks = a[1] - a[0];
+		helper.assertTrue(ticks >= 30, what + ": sampled " + ticks + " ticks of venting");
+		float perTick = (m[0] - m[1]) / ticks;
+		float step = 2.5f / 20f;
+		helper.assertTrue(Math.abs(perTick - step) <= step / ticks + 0.0005f, what + ": vents " + perTick + " a tick, expected " + step);
+	}
+
+	/** v0.18.5: a gain inside the 3 s wait starts it over. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 180)
+	public void v0185AGainDuringTheWaitRestartsIt(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = endeavor(helper, 4.5, 2.0, 1.5);
+		Quirks.setMeter(p, 50f);
+		HellflameMoves.heat(p, 1f);
+		long firstAt = helper.getLevel().getGameTime();
+		long[] secondAt = { 0L };
+		float[] gained = { 0f };
+		float[] worstWait = { 0f };
+		long[] a = { -1L, -1L };
+		float[] m = { 0f, 0f };
+		pump(helper, p);
+		helper.onEachTick(() -> {
+			long t = helper.getLevel().getGameTime();
+			if (secondAt[0] == 0L) {
+				if (t - firstAt >= 40) {
+					gained[0] = HellflameMoves.heat(p, 1f); // a gain 2 s in
+					secondAt[0] = t;
+				}
+				return;
+			}
+			long age = t - secondAt[0];
+			float now = Quirks.meter(p);
+			if (age >= 1 && age <= 58) {
+				worstWait[0] = Math.max(worstWait[0], Math.abs(gained[0] - now));
+			} else if (age >= 65 && age <= 105) {
+				if (a[0] < 0) {
+					a[0] = age;
+					m[0] = now;
+				}
+				a[1] = age;
+				m[1] = now;
+			}
+		});
+		helper.runAfterDelay(155, () -> {
+			helper.assertTrue(secondAt[0] != 0L, "the second gain landed");
+			helper.assertTrue(worstWait[0] < 0.0001f, "no venting for 3 s after the second gain (past the first one's 3 s), worst " + worstWait[0]);
+			ventRate(helper, a, m, "after the second gain's 3 s");
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.5: an old (v2) file picks up the new vent and flight numbers; a server's own Cloak rate stays. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void v0185AnOldHeatFileMigrates(GameTestHelper helper) {
+		var c = HellflameConfig.SPEC.fromJson("{\"configVersion\":2,\"heat\":{\"ventPerSecond\":4.0,\"ventDelayTicks\":30,"
+				+ "\"flightHoverPerSecond\":2.4,\"flightPerSecond\":3.6,\"flightSprintPerSecond\":5.0,\"cloakPerSecond\":3.0}}");
+		helper.assertTrue(c.heat.ventPerSecond == 2.5f && c.heat.ventDelayTicks == 60, "vent: 2.5/s after 3 s, got " + c.heat.ventPerSecond + " / " + c.heat.ventDelayTicks);
+		helper.assertTrue(c.heat.flightHoverPerSecond == 0f && c.heat.flightPerSecond == 0f && c.heat.flightSprintPerSecond == 0f, "flight: no Heat");
+		helper.assertTrue(c.heat.cloakPerSecond == 3.0f, "an untouched field the server set stays");
+		helper.assertTrue(c.configVersion == HellflameConfig.SPEC.currentVersion() && c.configVersion >= 3, "stamped v" + c.configVersion);
+		var now = HellflameConfig.SPEC.fromJson("{\"configVersion\":" + HellflameConfig.SPEC.currentVersion() + ",\"heat\":{\"ventPerSecond\":3.0}}");
+		helper.assertTrue(now.heat.ventPerSecond == 3.0f, "a current file keeps the server's own vent");
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- X: Jet Burst / Shift+X: Jet Burn / hold X: Fire Jet Flight
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
@@ -326,7 +464,7 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 			helper.assertTrue(!HellflameMoves.flying(q) && !Quirks.ready(q, HellflameConfig.BURST), "tapped: a Jet Burst, no flight");
 		});
 		helper.runAfterDelay(45, () -> {
-			helper.assertTrue(Quirks.meter(p) > 0.1f, "the flight heats him, gently, got " + Quirks.meter(p));
+			helper.assertTrue(Quirks.meter(p) == 0f, "v0.18.5: flight builds no Heat, got " + Quirks.meter(p));
 			QuirkAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
 			helper.assertFalse(HellflameMoves.flying(p), "releasing X ends the flight");
 			helper.assertFalse(p.getAbilities().mayfly, "mayfly handed back");
@@ -344,7 +482,7 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		HellflameMoves.jetBurst(p);
 		helper.assertTrue(HellflameMoves.bursting(p) && p.getDeltaMovement().z > 1.0, "thrust along the look: " + p.getDeltaMovement());
 		helper.assertTrue(taken(z, 100) == 0f, "no damage");
-		near(helper, Quirks.meter(p), HellflameConfig.BURST_HEAT * HellflameMeter.BUILD, "+6 Heat, paced");
+		near(helper, Quirks.meter(p), HellflameConfig.BURST_HEAT * HellflameMeter.BUILD * HellflameMeter.MOVE_HEAT, "+6 Heat, paced");
 		helper.assertTrue(!Quirks.ready(p, HellflameConfig.BURST), "cooldown");
 		helper.succeed();
 	}
@@ -612,7 +750,7 @@ public class QuirkHellflameGameTests implements FabricGameTest {
 		helper.assertTrue(HellflameMoves.forge(p), "it cooked one");
 		helper.assertTrue(p.getOffhandItem().getCount() == 1, "one beef used");
 		helper.assertTrue(p.getInventory().countItem(Items.COOKED_BEEF) == 1, "a steak");
-		near(helper, Quirks.meter(p), HellflameConfig.FORGE_HEAT * HellflameMeter.BUILD, "4 Heat (paced)");
+		near(helper, Quirks.meter(p), HellflameConfig.FORGE_HEAT * HellflameMeter.BUILD * HellflameMeter.MOVE_HEAT, "4 Heat (paced)");
 		p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.STICK));
 		helper.assertTrue(!HellflameMoves.forgeWants(p, InteractionHand.OFF_HAND), "a stick does not smelt: the use goes through");
 		p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.RAW_IRON));

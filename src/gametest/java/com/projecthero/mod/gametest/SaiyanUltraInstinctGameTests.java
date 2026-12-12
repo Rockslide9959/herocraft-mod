@@ -99,11 +99,12 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	public void entryKiIsTheLowerV0182Price(GameTestHelper helper) {
 		// v0.18.5: halved with the 100 Ki bar (were 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9 x4), and neither ape costs Ki (Golden was 36).
 		// Ultra Instinct enters for 0 (v0.18.5 user: -Sign- leaves Ki as it is, Mastered fills it). The Kaioken rework: every step says 3 (Kaioken is always entered at x2 for 3; Z moves between steps for free), x10 and x20 last.
-		float[] now = { 0f, 3f, 3f, 3f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 0f, 0f, 0f, 0f, 3f, 3f };
+		// v0.18.5 (user: "Drain only, moves free too"): every form now enters for 0, skips too
+		float[] now = new float[SaiyanForm.values().length];
 		for (SaiyanForm f : SaiyanForm.values()) {
 			helper.assertTrue(Math.abs(f.entryKi - now[f.ordinal()]) < 1.0e-4f, f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
 		}
-		helper.assertTrue(SaiyanConfig.SKIP_KI == 6f, "skipping costs 6 more, was " + SaiyanConfig.SKIP_KI);
+		helper.assertTrue(SaiyanConfig.SKIP_KI == 0f, "skipping costs nothing, was " + SaiyanConfig.SKIP_KI);
 		helper.assertTrue(SaiyanConfig.SSG_HEAL_EVERY == 25, "God heals 1 HP every 1.25 s, was every " + SaiyanConfig.SSG_HEAL_EVERY + " ticks");
 		helper.succeed();
 	}
@@ -298,7 +299,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			Saiyan.setCharging(p, true);
 			helper.assertTrue(Saiyan.chargeRate(p) == 0f, "pressing V again doesn't skip that");
 			Saiyan.setCharging(p, false);
-			helper.assertTrue(Math.abs(ki - Saiyan.ki(p) - SaiyanUltraInstinct.DODGE_KI) < 0.01f, "for 1.5 Ki: " + (ki - Saiyan.ki(p)));
+			helper.assertTrue(Math.abs(ki - Saiyan.ki(p)) < 0.01f, "for no Ki (v0.18.5): " + (ki - Saiyan.ki(p)));
 		});
 		helper.runAfterDelay(1 + 4 * gap, () -> {
 			SaiyanUltraInstinct.forceRoll(0f);
@@ -317,14 +318,14 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		});
 	}
 
-	/** A beam that hits every tick: no damage, 1.5 Ki (v0.18.5, was 3) for each 6 ticks of it, one sidestep at most, then Exhausted. */
+	/** A beam that hits every tick: no damage and no Ki (v0.18.5: dodges are free), one sidestep at most; the drain runs the bar out, then Exhausted. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void masteredDodgesABeamUntilItsKiRunsOut(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = bigZombie(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
-		Saiyan.setKi(p, 5f); // three dodges, with the form's own drain (v0.18.5: everything halved, so the same three)
+		Saiyan.setKi(p, 3f); // the form's own drain (2.25 a second) empties it in about 27 ticks
 		float hp = p.getHealth();
 		int[] paid = { 0 };
 		int[] steps = { 0 };
@@ -332,6 +333,15 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		boolean[] done = { false };
 		helper.onEachTick(() -> {
 			if (done[0]) {
+				return;
+			}
+			// v0.18.5: dodges are free, so the drain (in the server tick) is what empties the bar and ends Mastered, before this runs
+			if (Saiyan.ki(p) <= 0f || Saiyan.form(p) != SaiyanForm.MASTERED_UI) {
+				Saiyan.tick(p);
+				helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "out of Ki: Base and Exhausted");
+				helper.assertTrue(paid[0] == 0 && steps[0] <= 1, paid[0] + " paid dodges and " + steps[0] + " sidesteps");
+				done[0] = true;
+				helper.succeed();
 				return;
 			}
 			Vec3 at = p.position();
@@ -345,19 +355,12 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			if (cost > 0.001f) {
 				long now = helper.getLevel().getGameTime();
 				helper.assertTrue(now - lastPaid[0] >= SaiyanUltraInstinct.DODGE_GAP, "paid again after " + (now - lastPaid[0]));
-				helper.assertTrue(cost <= SaiyanUltraInstinct.DODGE_KI + 0.01f, "1.5 Ki at most: " + cost);
+				helper.fail("a dodge took " + cost + " Ki");
 				lastPaid[0] = now;
 				paid[0]++;
 			}
 			// a sidestep, not the auto-counter's blink behind the zombie (that one lands right at it)
 			steps[0] += p.position().distanceTo(at) > 0.3 && p.distanceTo(z) > 3.0f ? 1 : 0;
-			if (Saiyan.ki(p) <= 0f) {
-				Saiyan.tick(p);
-				helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "out of Ki: Base and Exhausted");
-				helper.assertTrue(paid[0] == 3 && steps[0] <= 1, paid[0] + " dodges and " + steps[0] + " sidesteps");
-				done[0] = true;
-				helper.succeed();
-			}
 		});
 	}
 

@@ -88,7 +88,7 @@ public final class SaiyanMod {
 			return;
 		}
 		if (payload.action() == SaiyanActionPayload.Action.SET_LOOK) { // v0.18.3: looks only, so allowed while suppressed too
-			Saiyan.setLook(p, (payload.arg() & 1) != 0, (payload.arg() & 2) != 0);
+			Saiyan.setLook(p, payload.arg()); // v0.18.5: every look bit (hair, tail, SSJ4 fur / sash / wristbands, idle poses)
 			return;
 		}
 		if (PowerSuppression.refuse(p, payload.action())) {

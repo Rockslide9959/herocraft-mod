@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  *   {@link #UNLOCK_HITS} hits there without dying. Healing above {@link #RESET_HEALTH_SHARE}, the fight ending or dying starts it
  *   over. The Guidebook only hints at it. A save that found it before v0.18.2 keeps it.</li>
  *   <li><b>The auto-dodge</b>: {@link #DODGE_SIGN} of melee swings and projectiles in -Sign-; {@link #DODGE_MASTERED} of everything a
- *   creature aims at them in Mastered, for {@link #DODGE_KI} Ki each (out of Ki is how Mastered loses). Hits in the
+ *   creature aims at them in Mastered, free (v0.18.5; its drain running the bar out is how Mastered ends). Hits in the
  *   {@link #DODGE_GAP} ticks after a dodge are part of it. 500 dodges in -Sign- unlock Mastered (v0.18.5; was 100).</li>
  *   <li>v0.18.5: <b>the counter is automatic</b> in both: a dodged blow is answered by itself
  *   ({@code SaiyanKitSignature.autoCounter}). And twelve dodge poses, picked by where the blow comes from and how high
@@ -48,7 +48,7 @@ public final class SaiyanUltraInstinct {
 	public static final float DODGE_SIGN = 0.85f;
 	public static final float DODGE_MASTERED = 1.0f; // v0.18.2 (user): "Make Mui 100% dodge chance please" (was 95%)
 	/** Ki a dodge costs in Mastered. */
-	public static final float DODGE_KI = 1.5f; // v0.18.5: halved with the Ki bar (was 3 of 200)
+	public static final float DODGE_KI = 0f; // v0.18.5 (user: "Drain only, moves free too"): dodges are free. Before: 1.5f; v0.18.5: halved with the Ki bar (was 3 of 200)
 	/** And how long it stops a Ki charge for. */
 	public static final int CHARGE_BREAK = 20;
 	/** Everything dodgeable within this long of a dodge misses too, as part of the same one. */
@@ -219,7 +219,7 @@ public final class SaiyanUltraInstinct {
 		}
 		LAST_DODGE.put(p.getUUID(), now);
 		if (mastered && !p.getAbilities().instabuild) {
-			Saiyan.setKi(p, Saiyan.ki(p) - DODGE_KI); // at 0 the next tick exhausts them
+			Saiyan.setKi(p, Saiyan.ki(p) - DODGE_KI); // v0.18.5: DODGE_KI is 0 (dodges are free); the drain ends Mastered
 			SaiyanState n = Saiyan.state(p).copy();
 			n.chargeSince = now + CHARGE_BREAK; // or charging (even tapped between hits) would outrun the dodges
 			Saiyan.save(p, n);

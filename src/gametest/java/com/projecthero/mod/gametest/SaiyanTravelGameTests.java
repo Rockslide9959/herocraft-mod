@@ -324,4 +324,30 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		helper.assertTrue(!Saiyan.hairOff(p) && !Saiyan.tailWrapped(p), "and back");
 		helper.succeed();
 	}
+
+	/** v0.18.5 (user): the SSJ4 fur / sash / wristbands and the idle poses switch on their own, are saved, and reach every client. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ssj4LookAndIdlePosesSaveAndSync(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(Saiyan.lookBits(p) == 0, "everything on at first: " + Saiyan.lookBits(p));
+		int bits = Saiyan.LOOK_FUR_OFF | Saiyan.LOOK_BANDS_OFF | Saiyan.LOOK_POSES_OFF;
+		Saiyan.setLook(p, bits);
+		helper.assertTrue(Saiyan.lookBits(p) == bits, "fur, wristbands and poses off, sash on: " + Saiyan.lookBits(p));
+		Saiyan.setLook(p, true, false);
+		helper.assertTrue(Saiyan.lookBits(p) == (bits | Saiyan.LOOK_HAIR_OFF), "the old two-choice call keeps the new ones");
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(Saiyan.lookBits(p) == (bits | Saiyan.LOOK_HAIR_OFF), "death keeps them");
+		var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+		com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.encode(buf,
+				new com.projecthero.mod.saiyan.network.SaiyanActionPayload(com.projecthero.mod.saiyan.network.SaiyanActionPayload.Action.SET_LOOK, 63));
+		helper.assertTrue(com.projecthero.mod.saiyan.network.SaiyanActionPayload.CODEC.decode(buf).arg() == 63, "all six bits survive the packet");
+		var json = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, Saiyan.state(p)).getOrThrow();
+		var loaded = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+		ServerPlayer other = helper.makeMockServerPlayerInLevel();
+		other.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, loaded);
+		helper.assertTrue(Saiyan.lookBits(other) == (bits | Saiyan.LOOK_HAIR_OFF), "the saved and synced state carries them: " + Saiyan.lookBits(other));
+		Saiyan.setLook(p, 0);
+		helper.assertTrue(Saiyan.lookBits(p) == 0, "and all back on");
+		helper.succeed();
+	}
 }

@@ -8,6 +8,7 @@ import org.lwjgl.glfw.GLFW;
 
 import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,34 +23,45 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * v0.18.3 (user: "with Saiyan pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want
- * the saiyan tail to wrap around your waist, please do this well"): the Saiyan Look menu. Two choices, each a sliding two-way switch:
- * <b>Saiyan Hair</b> On / Off and <b>Tail</b> Loose / Wrapped (round the waist). A click (or 1 / 2) takes effect at once: the server
- * saves it for good and syncs it to every client, and until that echo arrives the local player is drawn with the new choice
- * ({@link #hairOff} / {@link #tailWrapped}), so the preview and the world never lag. The left well is a live 3D preview of the player
- * that turns slowly (drag it to turn it yourself), so the tail at the back can be seen. Saiyan gold on the form wheel's dark panel;
- * every line of prose is word-wrapped to its column (the TooltipWrap rule). N, Esc or Done closes it. Doesn't pause.
+ * the saiyan tail to wrap around your waist, please do this well"): the Saiyan Look menu. v0.18.5 (user: "make the ss4 red fur and
+ * wastband and armband toggleable in the N menu"; the idle poses "toggleable in the N menu"): six choices, each a sliding two-way
+ * switch on one row: <b>Saiyan Hair</b> On / Off, <b>Tail</b> Loose / Wrapped, <b>SSJ4 Fur</b>, <b>SSJ4 Sash</b>, <b>SSJ4
+ * Wristbands</b> and <b>Idle Poses</b> On / Off. The row under the mouse (or the last one changed) has its description wrapped in the
+ * box below the switches (the TooltipWrap rule). A click (or 1-6) takes effect at once: the server saves it for good and syncs it to
+ * every client ({@link Saiyan#lookBits}), and until that echo arrives the local player is drawn with the new choice, so the preview
+ * and the world never lag. The left well is a live 3D preview of the player that turns slowly (drag it to turn it yourself). Saiyan
+ * gold on the form wheel's dark panel. N, Esc or Done closes it. Doesn't pause.
  */
 public final class SaiyanLookScreen extends Screen {
 	private static final int GOLD = 0xFFFFD84A, GOLD_DIM = 0xFF7A6220, TEXT = 0xFFF4ECD8, TEXT_DIM = 0xFFB8AC90, WARN = 0xFFFFA866;
 	private static final int PANEL_TOP = 0xF4141009, PANEL_BOTTOM = 0xF4080604, EDGE = 0xFF4A3C1E, WELL = 0x50000000;
 	private static final int TRACK = 0xFF0C0A07, TRACK_EDGE = 0xFF3A3020, KNOB_TOP = 0xFFFFE27A, KNOB_BOTTOM = 0xFFD9A62A;
-	private static final int SWITCH_H = 18;
+	private static final int SWITCH_H = 14, ROW_H = 21;
 	/** A choice the server hasn't echoed yet is drawn for at most this long (ms). */
 	private static final long PENDING_MS = 3000L;
 	/** The N press that opened the menu can repeat while still held: ignored for this long (ms). */
 	private static final long OPEN_GRACE_MS = 300L;
 
-	/** The local player's choices not yet echoed by the server (null = none), and when each was made. */
-	private static Boolean pendingHair, pendingTail;
-	private static long pendingHairAt, pendingTailAt;
+	/** One switch: its lang id, its look bit (set = the second side), and its two side label suffixes. */
+	private record Choice(String id, int bit, String first, String second) {
+	}
 
-	private int panelW, panelH, left, top, wellW, rightX, rightW;
-	private int hairY, tailY, footerY, wellBottom;
-	/** Most description lines shown under a switch. */
-	private static final int DESC_LINES = 4;
-	private List<FormattedCharSequence> hairDesc = List.of(), tailDesc = List.of(), footer = List.of();
-	private final float[] knob = { -1f, -1f };
-	private final float[] hover = new float[4];
+	private static final Choice[] CHOICES = { new Choice("hair", Saiyan.LOOK_HAIR_OFF, "on", "off"),
+			new Choice("tail", Saiyan.LOOK_TAIL_WRAP, "loose", "wrapped"), new Choice("ssj4_fur", Saiyan.LOOK_FUR_OFF, "on", "off"),
+			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off"),
+			new Choice("poses", Saiyan.LOOK_POSES_OFF, "on", "off") };
+
+	/** The local player's look bits not yet echoed by the server: which bits are pending, their values, and when each was set. */
+	private static int pendingMask, pendingBits;
+	private static final long[] pendingAt = new long[CHOICES.length];
+
+	private int panelW, panelH, left, top, wellW, rightX, rightW, switchW;
+	private int rowsY, descY, footerY, wellBottom;
+	private List<FormattedCharSequence> footer = List.of();
+	private final float[] knob = new float[CHOICES.length];
+	private final float[] hover = new float[CHOICES.length];
+	/** The row whose description shows (hovered, else the last changed). */
+	private int focus;
 	private float spin = 20f;
 	private boolean dragging;
 	private double dragLastX;
@@ -57,34 +69,58 @@ public final class SaiyanLookScreen extends Screen {
 
 	public SaiyanLookScreen() {
 		super(Component.translatable("screen.projecthero.saiyan_look"));
+		java.util.Arrays.fill(knob, -1f);
 	}
 
 	// ------------------------------------------------------------------ what the renderers read
 
-	/** Hair off for {@code p}: the server's choice, or the local player's own unechoed one. */
-	public static boolean hairOff(Player p) {
-		boolean server = Saiyan.hairOff(p);
-		if (pendingHair != null && isLocal(p)) {
-			if (pendingHair == server || net.minecraft.Util.getMillis() - pendingHairAt > PENDING_MS) {
-				pendingHair = null;
-			} else {
-				return pendingHair;
+	/** The look bits for {@code p}: the server's, with the local player's own unechoed choices over them. */
+	public static int lookBits(Player p) {
+		int server = Saiyan.lookBits(p);
+		if (pendingMask == 0 || !isLocal(p)) {
+			return server;
+		}
+		long now = net.minecraft.Util.getMillis();
+		for (int i = 0; i < CHOICES.length; i++) {
+			int bit = CHOICES[i].bit;
+			if ((pendingMask & bit) != 0 && ((server & bit) == (pendingBits & bit) || now - pendingAt[i] > PENDING_MS)) {
+				pendingMask &= ~bit;
 			}
 		}
-		return server;
+		return (server & ~pendingMask) | (pendingBits & pendingMask);
+	}
+
+	/** One look bit for {@code p} (see {@link #lookBits}). */
+	public static boolean look(Player p, int bit) {
+		return (lookBits(p) & bit) != 0;
+	}
+
+	/** Hair off for {@code p}: the server's choice, or the local player's own unechoed one. */
+	public static boolean hairOff(Player p) {
+		return look(p, Saiyan.LOOK_HAIR_OFF);
 	}
 
 	/** The tail coiled round the waist for {@code p} (the server's choice, or the local player's unechoed one). */
 	public static boolean tailWrapped(Player p) {
-		boolean server = Saiyan.tailWrapped(p);
-		if (pendingTail != null && isLocal(p)) {
-			if (pendingTail == server || net.minecraft.Util.getMillis() - pendingTailAt > PENDING_MS) {
-				pendingTail = null;
-			} else {
-				return pendingTail;
-			}
-		}
-		return server;
+		return look(p, Saiyan.LOOK_TAIL_WRAP);
+	}
+
+	/** v0.18.5: Super Saiyan 4's red fur / waist sash / wristbands drawn for {@code p}. */
+	public static boolean ssj4Fur(Player p) {
+		return !look(p, Saiyan.LOOK_FUR_OFF);
+	}
+
+	public static boolean ssj4Sash(Player p) {
+		return !look(p, Saiyan.LOOK_SASH_OFF);
+	}
+
+	public static boolean ssj4Bands(Player p) {
+		return !look(p, Saiyan.LOOK_BANDS_OFF);
+	}
+
+	/** v0.18.5: the idle poses play for {@code p}. */
+	public static boolean idlePoses(Player p) {
+		return !look(p, Saiyan.LOOK_POSES_OFF);
 	}
 
 	private static boolean isLocal(Player p) {
@@ -94,8 +130,8 @@ public final class SaiyanLookScreen extends Screen {
 
 	/** On disconnect. */
 	public static void reset() {
-		pendingHair = null;
-		pendingTail = null;
+		pendingMask = 0;
+		pendingBits = 0;
 	}
 
 	// ------------------------------------------------------------------ layout
@@ -103,20 +139,19 @@ public final class SaiyanLookScreen extends Screen {
 	@Override
 	protected void init() {
 		openedAt = net.minecraft.Util.getMillis();
-		panelW = Math.min(this.width - 16, 330);
-		panelH = Math.min(this.height - 36, 214);
+		panelW = Math.min(this.width - 16, 360);
+		panelH = Math.min(this.height - 36, 236);
 		left = (this.width - panelW) / 2;
 		top = Math.max(6, (this.height - 30 - panelH) / 2);
 		wellW = Mth.clamp(panelW / 3, 76, 112);
 		rightX = left + 10 + wellW + 12;
 		rightW = left + panelW - 12 - rightX;
-		hairDesc = this.font.split(Component.translatable("screen.projecthero.saiyan_look.hair.desc"), rightW);
-		tailDesc = this.font.split(Component.translatable("screen.projecthero.saiyan_look.tail.desc"), rightW);
+		switchW = Mth.clamp(rightW / 2, 70, 110);
 		footer = this.font.split(Component.translatable("screen.projecthero.saiyan_look.footer"), panelW - 20);
 		footerY = top + panelH - 7 - 10 * Math.min(2, footer.size());
 		wellBottom = footerY - 7;
-		hairY = top + 28;
-		tailY = hairY + 12 + SWITCH_H + 4 + Math.min(DESC_LINES, hairDesc.size()) * 10 + 8;
+		rowsY = top + 27;
+		descY = rowsY + CHOICES.length * ROW_H + 4;
 		int bw = Math.min(120, panelW - 20);
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
 				.bounds(this.width / 2 - bw / 2, Math.min(this.height - 24, top + panelH + 6), bw, 20).build());
@@ -127,50 +162,59 @@ public final class SaiyanLookScreen extends Screen {
 		return false;
 	}
 
-	// ------------------------------------------------------------------ the two choices
+	// ------------------------------------------------------------------ the choices
 
-	private static boolean currentHairOff() {
+	private static boolean current(int which) {
 		LocalPlayer p = Minecraft.getInstance().player;
-		return p != null && hairOff(p);
+		return p != null && look(p, CHOICES[which].bit);
 	}
 
-	private static boolean currentWrapped() {
-		LocalPlayer p = Minecraft.getInstance().player;
-		return p != null && tailWrapped(p);
-	}
-
-	/** Switch {@code which} (0 = hair, 1 = tail) to its {@code second} side (Off / Wrapped) or its first (On / Loose). */
+	/** Switch {@code which} to its {@code second} side (Off / Wrapped) or its first (On / Loose). */
 	private void choose(int which, boolean second) {
-		boolean hairOff = currentHairOff(), wrapped = currentWrapped();
-		if (which == 0) {
-			if (hairOff == second) {
-				return;
-			}
-			hairOff = second;
-			pendingHair = second;
-			pendingHairAt = net.minecraft.Util.getMillis();
-		} else {
-			if (wrapped == second) {
-				return;
-			}
-			wrapped = second;
-			pendingTail = second;
-			pendingTailAt = net.minecraft.Util.getMillis();
+		LocalPlayer p = Minecraft.getInstance().player;
+		if (p == null) {
+			return;
 		}
-		SaiyanClient.sendLook(hairOff, wrapped);
+		focus = which;
+		int bit = CHOICES[which].bit;
+		int bits = lookBits(p);
+		if (((bits & bit) != 0) == second) {
+			return;
+		}
+		bits = second ? bits | bit : bits & ~bit;
+		pendingMask |= bit;
+		pendingBits = second ? pendingBits | bit : pendingBits & ~bit;
+		pendingAt[which] = net.minecraft.Util.getMillis();
+		SaiyanClient.sendLook(bits);
 		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
 				net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, second ? 1.1f : 0.95f));
 	}
 
-	/** {0 = hair, 1 = tail, side 0/1} under the mouse, or null. */
-	private int[] switchAt(double mx, double my) {
-		for (int which = 0; which < 2; which++) {
-			int y = (which == 0 ? hairY : tailY) + 12;
-			if (my >= y && my < y + SWITCH_H && mx >= rightX && mx < rightX + rightW) {
-				return new int[] { which, mx >= rightX + rightW / 2.0 ? 1 : 0 };
-			}
+	private int switchX() {
+		return rightX + rightW - switchW;
+	}
+
+	/** The row under the mouse (-1: none). */
+	private int rowAt(double mx, double my) {
+		if (mx < rightX || mx >= rightX + rightW || my < rowsY - 3) {
+			return -1;
 		}
-		return null;
+		int row = (int) ((my - (rowsY - 3)) / ROW_H);
+		return row < CHOICES.length ? row : -1;
+	}
+
+	/** {row, side 0/1} of the switch under the mouse, or null. */
+	private int[] switchAt(double mx, double my) {
+		int row = rowAt(mx, my);
+		if (row < 0) {
+			return null;
+		}
+		int sy = rowsY + row * ROW_H;
+		int sx = switchX();
+		if (my < sy - 1 || my >= sy + SWITCH_H + 1 || mx < sx) {
+			return null;
+		}
+		return new int[] { row, mx >= sx + switchW / 2.0 ? 1 : 0 };
 	}
 
 	private boolean inWell(double mx, double my) {
@@ -183,10 +227,15 @@ public final class SaiyanLookScreen extends Screen {
 	public boolean mouseClicked(double mx, double my, int button) {
 		if (button == 0) {
 			int[] hit = switchAt(mx, my);
+			int row = rowAt(mx, my);
 			if (hit != null) {
 				// clicking the side already chosen flips it too, so the switch also works as a toggle
-				boolean now = hit[0] == 0 ? currentHairOff() : currentWrapped();
+				boolean now = current(hit[0]);
 				choose(hit[0], (hit[1] == 1) == now ? !now : hit[1] == 1);
+				return true;
+			}
+			if (row >= 0) { // the label flips it too
+				choose(row, !current(row));
 				return true;
 			}
 			if (inWell(mx, my)) {
@@ -222,13 +271,11 @@ public final class SaiyanLookScreen extends Screen {
 			}
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_1 || key == GLFW.GLFW_KEY_KP_1) {
-			choose(0, !currentHairOff());
-			return true;
-		}
-		if (key == GLFW.GLFW_KEY_2 || key == GLFW.GLFW_KEY_KP_2) {
-			choose(1, !currentWrapped());
-			return true;
+		for (int i = 0; i < CHOICES.length; i++) {
+			if (key == GLFW.GLFW_KEY_1 + i || key == GLFW.GLFW_KEY_KP_1 + i) {
+				choose(i, !current(i));
+				return true;
+			}
 		}
 		return super.keyPressed(key, scan, modifiers);
 	}
@@ -261,27 +308,15 @@ public final class SaiyanLookScreen extends Screen {
 		g.drawCenteredString(this.font, this.title, left + panelW / 2, top + 6, GOLD);
 		drawPreview(g);
 
-		LocalPlayer p = Minecraft.getInstance().player;
 		int[] hit = switchAt(mouseX, mouseY);
-		drawChoice(g, 0, hairY, "hair", currentHairOff(), hairDesc, hit, dt);
-		drawChoice(g, 1, tailY, "tail", currentWrapped(), tailDesc, hit, dt);
-		// a note under the tail choice when it can't show the choice right now
-		String note = null;
-		if (p != null && !Saiyan.hasTail(p)) {
-			note = "screen.projecthero.saiyan_look.tail.lost";
-		} else if (p != null && SaiyanFx.form(p).ape()) {
-			note = "screen.projecthero.saiyan_look.tail.ape";
+		int row = rowAt(mouseX, mouseY);
+		if (row >= 0) {
+			focus = row;
 		}
-		int ny = tailY + 12 + SWITCH_H + 4 + Math.min(DESC_LINES, tailDesc.size()) * 10 + 2;
-		if (note != null) {
-			for (FormattedCharSequence line : this.font.split(Component.translatable(note), rightW)) {
-				if (ny + 9 > wellBottom) {
-					break;
-				}
-				g.drawString(this.font, line, rightX, ny, WARN, false);
-				ny += 10;
-			}
+		for (int i = 0; i < CHOICES.length; i++) {
+			drawChoice(g, i, rowsY + i * ROW_H, current(i), hit, row == i, dt);
 		}
+		drawDescription(g);
 		// the key line along the bottom of the panel
 		int fy = footerY;
 		g.fill(left + 10, fy - 4, left + panelW - 10, fy - 3, 0x40FFD84A);
@@ -291,29 +326,70 @@ public final class SaiyanLookScreen extends Screen {
 		}
 	}
 
-	/** One labelled two-way switch with its key chip and wrapped description. */
-	private void drawChoice(GuiGraphics g, int which, int y, String id, boolean second, List<FormattedCharSequence> desc, int[] hit, float dt) {
-		// the label, and its key chip on the right
-		g.drawString(this.font, Component.translatable("screen.projecthero.saiyan_look." + id), rightX, y, GOLD, false);
-		String keyLabel = Integer.toString(which + 1);
-		int kx = rightX + rightW - 11;
-		g.fill(kx - 1, y - 2, kx + 11, y + 9, GOLD_DIM);
-		g.fill(kx, y - 1, kx + 10, y + 8, 0xFF1A150D);
-		g.drawString(this.font, keyLabel, kx + 5 - this.font.width(keyLabel) / 2, y, TEXT, false);
-
-		int sy = y + 12, half = rightW / 2;
-		// the track
-		g.fill(rightX - 1, sy - 1, rightX + rightW + 1, sy + SWITCH_H + 1, TRACK_EDGE);
-		g.fill(rightX, sy, rightX + rightW, sy + SWITCH_H, TRACK);
-		// hover glow on either side
-		for (int side = 0; side < 2; side++) {
-			int h = which * 2 + side;
-			boolean on = hit != null && hit[0] == which && hit[1] == side;
-			hover[h] += ((on ? 1f : 0f) - hover[h]) * Math.min(1f, dt * 14f);
-			if (hover[h] > 0.02f) {
-				int a = Math.round(hover[h] * 0x30);
-				g.fill(rightX + side * half, sy, rightX + (side == 0 ? half : rightW), sy + SWITCH_H, a << 24 | 0xFFE9A0);
+	/** The focused row's description, then any note about why it can't show right now, wrapped to the column. */
+	private void drawDescription(GuiGraphics g) {
+		Choice c = CHOICES[focus];
+		g.fill(rightX, descY - 3, rightX + rightW, descY - 2, 0x30FFD84A);
+		int y = descY + 1;
+		for (FormattedCharSequence line : this.font.split(Component.translatable("screen.projecthero.saiyan_look." + c.id + ".desc"), rightW)) {
+			if (y + 9 > wellBottom) {
+				return;
 			}
+			g.drawString(this.font, line, rightX, y, TEXT_DIM, false);
+			y += 10;
+		}
+		String note = note(c);
+		if (note == null) {
+			return;
+		}
+		y += 2;
+		for (FormattedCharSequence line : this.font.split(Component.translatable(note), rightW)) {
+			if (y + 9 > wellBottom) {
+				return;
+			}
+			g.drawString(this.font, line, rightX, y, WARN, false);
+			y += 10;
+		}
+	}
+
+	/** Why the focused choice doesn't show on the player right now (null: it does). */
+	private static String note(Choice c) {
+		LocalPlayer p = Minecraft.getInstance().player;
+		if (p == null) {
+			return null;
+		}
+		SaiyanForm form = SaiyanFx.form(p);
+		if (c.bit == Saiyan.LOOK_TAIL_WRAP) {
+			return !Saiyan.hasTail(p) ? "screen.projecthero.saiyan_look.tail.lost" : form.ape() ? "screen.projecthero.saiyan_look.tail.ape" : null;
+		}
+		if ((c.bit == Saiyan.LOOK_FUR_OFF || c.bit == Saiyan.LOOK_SASH_OFF || c.bit == Saiyan.LOOK_BANDS_OFF) && form != SaiyanForm.SSJ4) {
+			return "screen.projecthero.saiyan_look.ssj4_only";
+		}
+		return null;
+	}
+
+	/** One row: the label with its key chip, and a compact two-way switch on the right. */
+	private void drawChoice(GuiGraphics g, int which, int y, boolean second, int[] hit, boolean rowHovered, float dt) {
+		Choice c = CHOICES[which];
+		int sx = switchX();
+		// the key chip, then the label (cut to the room left of the switch)
+		String keyLabel = Integer.toString(which + 1);
+		g.fill(rightX - 1, y + 1, rightX + 11, y + 13, rowHovered || focus == which ? GOLD : GOLD_DIM);
+		g.fill(rightX, y + 2, rightX + 10, y + 12, 0xFF1A150D);
+		g.drawString(this.font, keyLabel, rightX + 5 - this.font.width(keyLabel) / 2, y + 3, TEXT, false);
+		String label = this.font.plainSubstrByWidth(Component.translatable("screen.projecthero.saiyan_look." + c.id).getString(), sx - rightX - 18);
+		g.drawString(this.font, label, rightX + 15, y + 3, GOLD, false);
+
+		int half = switchW / 2;
+		// the track
+		g.fill(sx - 1, y - 1, sx + switchW + 1, y + SWITCH_H + 1, TRACK_EDGE);
+		g.fill(sx, y, sx + switchW, y + SWITCH_H, TRACK);
+		// hover glow on the side under the mouse
+		boolean on = hit != null && hit[0] == which;
+		hover[which] += ((on ? 1f : 0f) - hover[which]) * Math.min(1f, dt * 14f);
+		if (hover[which] > 0.02f && hit != null && hit[0] == which) {
+			int a = Math.round(hover[which] * 0x30);
+			g.fill(sx + hit[1] * half, y, sx + (hit[1] == 0 ? half : switchW), y + SWITCH_H, a << 24 | 0xFFE9A0);
 		}
 		// the gold knob slides to the chosen side
 		float target = second ? 1f : 0f;
@@ -321,23 +397,18 @@ public final class SaiyanLookScreen extends Screen {
 			knob[which] = target;
 		}
 		knob[which] += (target - knob[which]) * Math.min(1f, dt * 16f);
-		int kx0 = rightX + 1 + Math.round(knob[which] * (rightW - half));
+		int kx0 = sx + 1 + Math.round(knob[which] * (switchW - half));
 		int kw = half - 1;
-		g.fillGradient(kx0, sy + 1, kx0 + kw, sy + SWITCH_H - 1, KNOB_TOP, KNOB_BOTTOM);
-		g.fill(kx0, sy + 1, kx0 + kw, sy + 2, 0x80FFFFFF);
+		g.fillGradient(kx0, y + 1, kx0 + kw, y + SWITCH_H - 1, KNOB_TOP, KNOB_BOTTOM);
+		g.fill(kx0, y + 1, kx0 + kw, y + 2, 0x80FFFFFF);
 		// the two side labels: dark on the knob, dim off it
-		String[] sides = which == 0 ? new String[] { "on", "off" } : new String[] { "loose", "wrapped" };
+		String[] sides = { c.first, c.second };
 		for (int side = 0; side < 2; side++) {
-			Component label = Component.translatable("screen.projecthero.saiyan_look." + id + "." + sides[side]);
-			int cx = rightX + side * half + (side == 0 ? half : rightW - half) / 2;
+			Component sideLabel = Component.translatable("screen.projecthero.saiyan_look." + c.id + "." + sides[side]);
+			int cx = sx + side * half + (side == 0 ? half : switchW - half) / 2;
 			boolean chosen = (side == 1) == second;
-			String text = this.font.plainSubstrByWidth(label.getString(), half - 6);
-			g.drawString(this.font, text, cx - this.font.width(text) / 2, sy + (SWITCH_H - 8) / 2, chosen ? 0xFF2A1E06 : TEXT_DIM, false);
-		}
-		// the description, wrapped to the column
-		int dy = sy + SWITCH_H + 4;
-		for (int i = 0; i < Math.min(DESC_LINES, desc.size()); i++) {
-			g.drawString(this.font, desc.get(i), rightX, dy + i * 10, TEXT_DIM, false);
+			String text = this.font.plainSubstrByWidth(sideLabel.getString(), half - 4);
+			g.drawString(this.font, text, cx - this.font.width(text) / 2, y + (SWITCH_H - 8) / 2, chosen ? 0xFF2A1E06 : TEXT_DIM, false);
 		}
 	}
 

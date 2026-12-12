@@ -6,7 +6,7 @@ import java.util.Locale;
  * v0.18.2 Saiyan forms: every form, its numbers and its colours. Shared by the server and the client.
  *
  * <p><b>Power %</b> ({@link #power}) is the one strength number: it places every move inside that move's fixed damage and
- * knockback range ({@link Saiyan#powered}). {@link #tough} is how much less damage it takes. {@link #entryKi} is paid on entering, {@link #drain} is Ki a second while it lasts,
+ * knockback range ({@link Saiyan#powered}). {@link #tough} is how much less damage it takes. {@link #entryKi} is 0 for every form since v0.18.5 (user: "Drain only, moves free too": transforming is free), {@link #drain} is Ki a second while it lasts,
  * {@link #burn} health a second (never below 1 heart, never a kill).
  * v0.18.5 (user: "great ape and golden great ape shouldnt use ki for their transformations"): both apes cost and drain no Ki; their
  * own timers end them.
@@ -20,28 +20,28 @@ public enum SaiyanForm {
 	// v0.18.5 Kaioken rework (user: "build the kaioken rework please"): ONE Kaioken form, always entered at x2 (3 Ki); Z raises it a step,
 	// holding Z lowers it (SaiyanKaioken). The steps are these constants: kaioken_1/2/3 keep their old keys as x2/x3/x4 (so old saves in
 	// Kaioken II or III load at x3 or x4), and x10 / x20 are appended at the end of the enum so no ordinal moves.
-	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 3f, 1f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
-	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 3f, 2f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
-	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 3f, 3f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
-	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 6f, 0.5f, 0f, 0xFFFFD84A, 0xFFFFE066),
+	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 0f, 1f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
+	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 0f, 2f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
+	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 0f, 3f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
+	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 0f, 0.5f, 0f, 0xFFFFD84A, 0xFFFFE066),
 	/** Full Power Super Saiyan: replaces SSJ once it is mastered. */
-	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 3f, 0.125f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
-	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 9f, 0.75f, 0f, 0xFFFFDC50, 0xFFFFE566),
-	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 15f, 1.125f, 0f, 0xFFFFD23C, 0xFFFFD84A),
-	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 15f, 1.25f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
+	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 0f, 0.125f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
+	SSJ2("ssj2", Line.SUPER, 0.45f, 0.50f, 0f, 0.75f, 0f, 0xFFFFDC50, 0xFFFFE566),
+	SSJ3("ssj3", Line.SUPER, 0.60f, 0.60f, 0f, 1.125f, 0f, 0xFFFFD23C, 0xFFFFD84A),
+	SSJ4("ssj4", Line.PRIMAL, 0.65f, 0.65f, 0f, 1.25f, 0f, 0xFF1C1A1A, 0xFFFF4A32),
 	/** Super Saiyan God. v0.18.5: unlocked by the Ritual Beacon cutscene (saiyan.scene.GodRitual). */
-	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 12f, 1.25f, 0f, 0xFFD8304A, 0xFFFF5A46),
+	SSG("ssg", Line.DIVINE, 0.70f, 0.70f, 0f, 1.25f, 0f, 0xFFD8304A, 0xFFFF5A46),
 	/** Super Saiyan Blue. v0.18.5: unlocked by the awakening cutscene (saiyan.scene.BlueAwakening). */
-	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 4.5f, 1.5f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
-	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 4.5f, 2f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
+	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 0f, 1.5f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
+	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 0f, 2f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 0f, 2f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
 	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 0f, 2.25f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
 	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
 	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 0f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A),
 	/** v0.18.5 Kaioken x10: 10 minutes at x4 unlocks it. */
-	KAIOKEN_10("kaioken_10", Line.KAIOKEN, 0.45f, 0.25f, 3f, 5f, 2.5f, 0xFF1C1A1A, 0xFFFF1010),
+	KAIOKEN_10("kaioken_10", Line.KAIOKEN, 0.45f, 0.25f, 0f, 5f, 2.5f, 0xFF1C1A1A, 0xFFFF1010),
 	/** v0.18.5 Kaioken x20: 10 minutes at x10 unlocks it. */
-	KAIOKEN_20("kaioken_20", Line.KAIOKEN, 0.55f, 0.25f, 3f, 8f, 4f, 0xFF1C1A1A, 0xFFFF0000);
+	KAIOKEN_20("kaioken_20", Line.KAIOKEN, 0.55f, 0.25f, 0f, 8f, 4f, 0xFF1C1A1A, 0xFFFF0000);
 
 	/** v0.18.5: the Kaioken steps, bottom to top (x2, x3, x4, x10, x20). */
 	public static final SaiyanForm[] KAIOKEN_STEPS = { KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 };

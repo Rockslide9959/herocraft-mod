@@ -75,8 +75,8 @@ import net.minecraft.world.phys.Vec3;
  * {@link HellflameKit#handle} calls the public moves once their cooldown is ready; the gametests call them directly.
  * Sessions hold entity ids, never entities, and are dropped by {@link #forget} / {@link #clearSessionState}.
  *
- * <p><b>Body Heat</b> ({@link #heat}): every flame he throws heats him (paced, {@link HellflameMeter#BUILD}); it vents once
- * no fire has burned for a moment (faster wet). Kindle 0-39 x0.85, Blaze 40-79 x1.0 (hot hands, the flame beard), Inferno
+ * <p><b>Body Heat</b> ({@link #heat}): every flame he throws heats him (paced, {@link HellflameMeter#BUILD} x
+ * {@link HellflameMeter#MOVE_HEAT}); it vents 3 s after the last Heat he gained (faster wet). Flight builds none (v0.18.5). Kindle 0-39 x0.85, Blaze 40-79 x1.0 (hot hands, the flame beard), Inferno
  * 80-100 x1.3 (he takes 0.5 a second, snow and ice melt round him). At 100 he pushes past it -- the Overheat, 5 s at x1.5 and
  * 1 HP a second -- then burns out: 8 s with no fire and Slowness while the Heat drains to 40. Heat Vent (V) works through
  * all of it. After the Prominence Burn ultimate he is <b>burnt out</b>: 10 s, the Heat pinned at 100, nothing works.
@@ -87,6 +87,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class HellflameMoves {
 	static final class Session {
+		/** v0.18.5: the last tick he GAINED Heat (venting waits {@link HellflameConfig.Heat#ventDelayTicks} after it). */
 		long lastFireAt = Long.MIN_VALUE / 2;
 		boolean legacyChecked;
 		// tap / hold keys: the tick a plain press went down (-1: none) and whether its hold move started
@@ -231,11 +232,16 @@ public final class HellflameMoves {
 	// ================================================================ Body Heat / Overheat / burnout
 
 	/**
-	 * Adds Body Heat from a fire move (raw, paced by {@link HellflameMeter#BUILD}; venting pauses). At 100 he pushes past it
-	 * (the Overheat: {@link QuirkMeters#pushPast}); burnt out or in the ultimate the Heat is pinned. Returns the Heat.
+	 * Adds Body Heat from a fire move (raw, x{@link HellflameMeter#MOVE_HEAT}, paced by {@link HellflameMeter#BUILD}). A real gain
+	 * restarts the 3 s wait before venting (v0.18.5: a zero gain, like flight, does not). At 100 he pushes past it (the Overheat:
+	 * {@link QuirkMeters#pushPast}); burnt out or in the ultimate the Heat is pinned. Returns the Heat.
 	 */
 	public static float heat(ServerPlayer p, float amount) {
 		Session s = session(p);
+		amount *= HellflameMeter.MOVE_HEAT;
+		if (amount <= 0f) {
+			return Quirks.meter(p);
+		}
 		s.lastFireAt = now(p);
 		if (s.burnoutUntil > now(p) || s.promAt != 0L || QuirkMeters.beyond(p)) {
 			return Quirks.meter(p);
@@ -531,7 +537,6 @@ public final class HellflameMoves {
 		QuirkFx.cone(level, p.position().add(0, 0.2, 0), new Vec3(0, -1, 0)).colours(0xFFF4C0, 0xFF4A10).size(1.2f).length(2.2f).life(10).spawn();
 		flightTrails(p);
 		sound(p, HellflameSounds.JET, 1.0f, 0.8f);
-		s.lastFireAt = now(p);
 		return true;
 	}
 
@@ -836,7 +841,6 @@ public final class HellflameMoves {
 		s.charge = true;
 		s.chargeAt = now(p);
 		s.released = false;
-		s.lastFireAt = now(p);
 		Quirks.setVal(p, Hellflame.V_CHARGE, now(p));
 		Quirks.setAnim(p, Hellflame.ANIM_HELLBLAST);
 		QuirkSounds.play(p.serverLevel(), p.position(), QuirkSounds.CHARGE_UP, 0.9f, 0.8f);
@@ -906,7 +910,6 @@ public final class HellflameMoves {
 	}
 
 	private static void chargeTick(ServerPlayer p, Session s, long now) {
-		s.lastFireAt = now;
 		long age = now - s.chargeAt;
 		if (age >= HellflameConfig.HELLBLAST_MAX_CHARGE || (s.released && age >= HellflameConfig.HELLBLAST_MIN_CHARGE)) {
 			fireBeam(p, s);
@@ -1310,7 +1313,6 @@ public final class HellflameMoves {
 		QuirkFx.blast(level, p.position().add(0, 1.0, 0)).colours(0xFFFFFF, 0xFF6A10).size(1.8f).life(12).flags(QuirkFx.F_NO_RING | QuirkFx.F_NO_SMOKE)
 				.spawn();
 		sound(p, HellflameSounds.ROAR, 1.4f, 0.7f);
-		s.lastFireAt = now(p);
 		return true;
 	}
 
@@ -1835,7 +1837,7 @@ public final class HellflameMoves {
 		pillarTick(p, s, now);
 		vanishTick(p, s, now);
 		HellflameConfig.Heat h = HellflameConfig.heat();
-		if (!Quirks.overloaded(p) && !QuirkMeters.beyond(p) && now - s.lastFireAt > h.ventDelayTicks && Quirks.meter(p) > 0f) {
+		if (!Quirks.overloaded(p) && !QuirkMeters.beyond(p) && now - s.lastFireAt >= h.ventDelayTicks && Quirks.meter(p) > 0f) {
 			Quirks.addMeterPaced(p, -h.ventPerSecond / 20f * (wet(p) ? h.wetMultiplier : 1f));
 		}
 	}

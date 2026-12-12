@@ -160,9 +160,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		old.put(SaiyanForm.MASTERED_UI, new float[] { 9f, 4.5f });
 		for (var e : old.entrySet()) {
 			SaiyanForm f = e.getKey();
-			if (!f.ultra()) { // v0.18.5 (user): Ultra Instinct now enters for nothing
-				near(helper, f.entryKi, e.getValue()[0] / 2f, EPS, f + " entry");
-			}
+			near(helper, f.entryKi, 0, EPS, f + " entry (v0.18.5, user: transforming is free)");
 			near(helper, f.drain, e.getValue()[1] / 2f, EPS, f + " drain");
 			near(helper, SaiyanConfig.KI_MAX / f.drain, 200f / e.getValue()[1], 0.01, f + ": seconds from a full bar to empty");
 		}
@@ -246,10 +244,10 @@ public class SaiyanGameTests implements FabricGameTest {
 	public void hClimbsKaiokenFromTheStart(GameTestHelper helper) {
 		// v0.18.5 Kaioken rework: one Kaioken form, always entered at x2 for 3 Ki; Z (not H) moves between the steps
 		ServerPlayer p = saiyan(helper);
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 3, EPS, "asking for x4 from Base still enters at x2's price");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 0, EPS, "Kaioken is free to enter (v0.18.5)");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.SSJ) && !SaiyanForms.enter(p, SaiyanForm.SSG), "the rest is locked");
 		helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_1, "H: Kaioken x2, was " + Saiyan.form(p));
-		near(helper, Saiyan.ki(p), 97, EPS, "3 Ki");
+		near(helper, Saiyan.ki(p), 100, EPS, "no Ki spent");
 		helper.assertTrue(!SaiyanForms.pressNext(p), "H goes no higher: Z raises the step");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.KAIOKEN_3), "nor does the wheel");
 		helper.assertTrue(SaiyanForms.wheel(p).stream().filter(f -> f.line == SaiyanForm.Line.KAIOKEN).toList().equals(java.util.List.of(SaiyanForm.KAIOKEN_1)),
@@ -270,7 +268,7 @@ public class SaiyanGameTests implements FabricGameTest {
 			near(helper, f.drain, want[i][2], EPS, f + " Ki a second");
 			near(helper, f.burn, want[i][3], EPS, f + " health a second");
 			near(helper, SaiyanConfig.KAIOKEN_SPEED[i], 0.1 * (i + 1), EPS, f + " speed");
-			near(helper, f.entryKi, 3, EPS, f + " entry");
+			near(helper, f.entryKi, 0, EPS, f + " entry");
 		}
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_20);
 		Saiyan.setKi(p, 50f);
@@ -329,7 +327,8 @@ public class SaiyanGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void aSkipIsNeverCheaperThanTheClimb(GameTestHelper helper) {
+	public void everyFormEntersFreeAndLeavesKiAsItIs(GameTestHelper helper) {
+		// v0.18.5 (user: "Drain only, moves free too"): every form, skips included, is free; Ki only drains while a form lasts
 		ServerPlayer p = saiyan(helper);
 		for (boolean mastered : new boolean[] { false, true }) {
 			SaiyanForms.unlockAll(p, true);
@@ -343,17 +342,23 @@ public class SaiyanGameTests implements FabricGameTest {
 			SaiyanForm[][] lines = { { SaiyanForm.KAIOKEN_1 }, { first, SaiyanForm.SSJ2, SaiyanForm.SSJ3 },
 					{ SaiyanForm.SSJ4 }, { SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN } };
 			for (SaiyanForm[] line : lines) {
-				float climb = 0f;
 				for (SaiyanForm f : line) {
-					climb += f.entryKi;
 					SaiyanForms.set(p, SaiyanForm.BASE);
-					helper.assertTrue(SaiyanForms.cost(p, f) >= climb - EPS, f + " costs " + SaiyanForms.cost(p, f) + " from Base, the climb " + climb);
+					helper.assertTrue(SaiyanForms.cost(p, f) == 0f, f + " costs " + SaiyanForms.cost(p, f) + " from Base");
+					Saiyan.setKi(p, 40f);
+					helper.assertTrue(SaiyanForms.enter(p, f) && Saiyan.form(p) == f, "enters " + f + ", is " + Saiyan.form(p));
+					near(helper, Saiyan.ki(p), 40, EPS, f + " leaves Ki as it is");
 				}
 			}
 		}
 		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) != null && SaiyanForms.refusal(p, SaiyanForm.MASTERED_UI) != null,
 				"Ultra Instinct can't be skipped to");
-		helper.succeed();
+		SaiyanForms.set(p, SaiyanForm.BASE);
+		Saiyan.setKi(p, 0.5f);
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.SSJ) != null && !SaiyanForms.enter(p, SaiyanForm.SSJ), "an empty bar can't take a draining form");
+		Saiyan.setKi(p, 40f);
+		SaiyanForms.enter(p, SaiyanForm.SSJ2);
+		kiStep(helper, p, 1, -0.75f / 20f, "and the form still drains", helper::succeed);
 	}
 
 	/**

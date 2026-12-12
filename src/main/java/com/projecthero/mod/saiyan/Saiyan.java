@@ -255,15 +255,47 @@ public final class Saiyan {
 		return s != null && s.has(SaiyanState.TAIL_WRAP);
 	}
 
-	/** v0.18.3: the Saiyan Look menu's two choices, kept for good (relog, death) and synced to every client with the rest of the state. */
-	public static void setLook(ServerPlayer player, boolean hairOff, boolean tailWrapped) {
+	/**
+	 * The Saiyan Look menu's choices as bits (the SET_LOOK payload's argument). v0.18.3: hair off, tail wrapped. v0.18.5 (user): Super
+	 * Saiyan 4's red fur, waist sash and wristbands off, and the idle poses off. Every one is "on" (unset) by default.
+	 */
+	public static final int LOOK_HAIR_OFF = 1, LOOK_TAIL_WRAP = 2, LOOK_FUR_OFF = 4, LOOK_SASH_OFF = 8, LOOK_BANDS_OFF = 16, LOOK_POSES_OFF = 32;
+	private static final String[] LOOK_KEYS = { SaiyanState.HAIR_OFF, SaiyanState.TAIL_WRAP, SaiyanState.SSJ4_FUR_OFF, SaiyanState.SSJ4_SASH_OFF,
+			SaiyanState.SSJ4_BANDS_OFF, SaiyanState.POSES_OFF };
+
+	/** The look bits saved for this player (0 = everything as it comes). Client-safe. */
+	public static int lookBits(Player player) {
+		SaiyanState s = peek(player);
+		int bits = 0;
+		for (int i = 0; s != null && i < LOOK_KEYS.length; i++) {
+			if (s.has(LOOK_KEYS[i])) {
+				bits |= 1 << i;
+			}
+		}
+		return bits;
+	}
+
+	/** One look bit set for this player. Client-safe. */
+	public static boolean look(Player player, int bit) {
+		return (lookBits(player) & bit) != 0;
+	}
+
+	/** v0.18.3: the Saiyan Look menu's choices, kept for good (relog, death) and synced to every client with the rest of the state. */
+	public static void setLook(ServerPlayer player, int bits) {
 		SaiyanState n = state(player).copy();
-		if (n.has(SaiyanState.HAIR_OFF) == hairOff && n.has(SaiyanState.TAIL_WRAP) == tailWrapped) {
+		if (lookBits(player) == (bits & ((1 << LOOK_KEYS.length) - 1))) {
 			return;
 		}
-		flag(n, SaiyanState.HAIR_OFF, hairOff);
-		flag(n, SaiyanState.TAIL_WRAP, tailWrapped);
+		for (int i = 0; i < LOOK_KEYS.length; i++) {
+			flag(n, LOOK_KEYS[i], (bits & (1 << i)) != 0);
+		}
 		save(player, n);
+	}
+
+	/** The two v0.18.3 choices, keeping the rest. */
+	public static void setLook(ServerPlayer player, boolean hairOff, boolean tailWrapped) {
+		int bits = lookBits(player) & ~(LOOK_HAIR_OFF | LOOK_TAIL_WRAP);
+		setLook(player, bits | (hairOff ? LOOK_HAIR_OFF : 0) | (tailWrapped ? LOOK_TAIL_WRAP : 0));
 	}
 
 	private static void flag(SaiyanState s, String key, boolean on) {

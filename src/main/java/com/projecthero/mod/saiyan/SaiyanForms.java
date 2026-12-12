@@ -28,7 +28,7 @@ import net.minecraft.world.entity.player.Player;
  * each costs.
  * <ul>
  *   <li>From Base, H starts the line last picked on the wheel; before any pick that is Kaioken, then Super once it is unlocked.</li>
- *   <li>A form's price is the entry Ki of every form climbed to reach it, plus {@link SaiyanConfig#SKIP_KI} for each one the
+ *   <li>v0.18.5: every price below is 0 (transforming is free; forms only drain). A form's price is the entry Ki of every form climbed to reach it, plus {@link SaiyanConfig#SKIP_KI} for each one the
  *   wheel skips that isn't mastered, so a skip is never cheaper than climbing. Another line is priced as if from Base. Stepping
  *   back down a line is free, with no shockwave and no invulnerability.</li>
  *   <li>Ultra Instinct can't be skipped to: -Sign- from Blue (or Blue Kaioken) under 30% health, Mastered from -Sign-.</li>
@@ -150,7 +150,10 @@ public final class SaiyanForms {
 		return from != SaiyanForm.BASE && from.line == to.line && to.ordinal() < from.ordinal() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.SSB_KAIOKEN);
 	}
 
-	/** The Ki it takes to go from the current form to {@code to}. */
+	/**
+	 * The Ki it takes to go from the current form to {@code to}. v0.18.5 (user: "Drain only, moves free too"): always 0, since every
+	 * {@link SaiyanForm#entryKi} and {@link SaiyanConfig#SKIP_KI} is 0; the pricing is kept so a cost could come back as a number.
+	 */
 	public static float cost(Player p, SaiyanForm to) {
 		SaiyanForm from = Saiyan.form(p);
 		to = kaiokenEntry(from, to);
@@ -238,13 +241,13 @@ public final class SaiyanForms {
 				return why;
 			}
 		}
-		float cost = cost(p, to);
 		if (kiFloor(to) > 0f) {
-			return null; // the floor fills the bar back up, so it is never refused for Ki
+			return null; // the floor fills the bar back up
 		}
-		// 1 Ki must be left, or the form would end the moment it began
-		if (cost > 0f && !p.getAbilities().instabuild && Saiyan.ki(p) < cost + 1f) {
-			return Component.translatable("message.projecthero.saiyan.form_ki", Component.translatable(to.nameKey()), Math.round(cost));
+		// v0.18.5 (user: "Drain only, moves free too"): transforming costs no Ki. Only an empty bar refuses a draining form, or it would
+		// end the moment it began and lock them out
+		if (to.drain > 0f && !p.getAbilities().instabuild && Saiyan.ki(p) < 1f) {
+			return Component.translatable("message.projecthero.saiyan.form_empty");
 		}
 		return null;
 	}
@@ -330,9 +333,7 @@ public final class SaiyanForms {
 		boolean down = stepDown(Saiyan.form(p), to);
 		float floor = kiFloor(to) * Saiyan.kiMax(p);
 		if (floor > 0f) {
-			Saiyan.setKi(p, Math.max(floor, Saiyan.ki(p) - cost(p, to)));
-		} else if (!Saiyan.spendKi(p, cost(p, to))) {
-			return false;
+			Saiyan.setKi(p, Math.max(floor, Saiyan.ki(p))); // Mastered fills the bar; nothing else touches Ki on entry (v0.18.5)
 		}
 		set(p, to);
 		if (to == SaiyanForm.KAIOKEN_3 && !has(p, K3)) {

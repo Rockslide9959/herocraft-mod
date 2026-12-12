@@ -59,7 +59,7 @@ public final class SaiyanConfig {
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
 	/** Extra Ki for each unmastered form the wheel skips, on top of the climb's own price. */
-	public static final float SKIP_KI = 6f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost"); v0.18.5: 12 halved with the bar
+	public static final float SKIP_KI = 0f; // v0.18.5 (user): transforming is free, skips too. Before: v0.18.2: was 20 (user: "lower the initial transforming ki cost"); v0.18.5: 12 halved with the bar
 	/**
 	 * v0.18.5 (user): entering -Sign- leaves Ki as it is (was: topped up to 55%); entering Mastered fills the bar (was 60%). Shares of the
 	 * current maximum (Zenkai included).

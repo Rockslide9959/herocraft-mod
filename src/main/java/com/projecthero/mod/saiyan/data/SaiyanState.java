@@ -24,6 +24,9 @@ public final class SaiyanState {
 	public static final String HAIR_OFF = "hair_off";
 	/** v0.18.3: the N menu -- the tail coiled round the waist like a belt (looks only; it still counts as a tail). */
 	public static final String TAIL_WRAP = "tail_wrap";
+	/** v0.18.5 N menu: Super Saiyan 4's red fur, waist sash and wristbands each switched off (on when absent), and the idle poses off. */
+	public static final String SSJ4_FUR_OFF = "ssj4_fur_off", SSJ4_SASH_OFF = "ssj4_sash_off", SSJ4_BANDS_OFF = "ssj4_bands_off",
+			POSES_OFF = "idle_poses_off";
 
 	public boolean hasPower;
 	public float ki;

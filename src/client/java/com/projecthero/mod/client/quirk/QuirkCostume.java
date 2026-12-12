@@ -215,6 +215,10 @@ public final class QuirkCostume {
 		if (outfit != null) {
 			return tex(com.projecthero.mod.saiyan.item.SaiyanOutfitItem.texture(outfit, slim(entity)));
 		}
+		// v0.18.5: the Potara fusion suit (Vegito's), clothes only, over the fused skin and hair
+		if (com.projecthero.mod.saiyan.potara.PotaraSuitItem.wornIn(entity, slot)) {
+			return tex(com.projecthero.mod.saiyan.potara.PotaraSuitItem.texture(slim(entity)));
+		}
 		Quirk q = QuirkSuits.wornIn(entity, slot);
 		return q == null ? null : tex(q, slim(entity));
 	}
@@ -363,7 +367,8 @@ public final class QuirkCostume {
 				&& !com.projecthero.mod.gambit.item.GambitSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.CapBattleSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)
-				&& !com.projecthero.mod.saiyan.item.SaiyanOutfitItem.anyWorn(entity)) {
+				&& !com.projecthero.mod.saiyan.item.SaiyanOutfitItem.anyWorn(entity)
+				&& !com.projecthero.mod.saiyan.potara.PotaraSuitItem.anyWorn(entity)) {
 			return;
 		}
 		beginUndead(entity);

@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.2 Potara fusion, the user's pick: "You and a squadmate each wear one earring and stand close. You fuse into one stronger warrior
- * for 60 s: both health bars added together, about +30% power, and a mix of both players' skins. The player who wore it first is in
+ * for 60 s [v0.18.5: 5 minutes]: both health bars added together, about +30% power, and a mix of both players' skins. The player who wore it first is in
  * control, and the other rides along watching. Afterwards you split and both get a cooldown."
  *
  * <p>All server-side. Two Saiyans with an earring on, within {@link PotaraConfig#RANGE} blocks in one dimension, fuse: the one who put
@@ -45,7 +45,8 @@ import net.minecraft.world.phys.Vec3;
  * <b>partner</b>, becomes a spectator with the camera locked to the controller (hidden, can't be hurt, no collision, inventory left
  * alone). Their old game mode is kept in an entity tag too, so a crash or a disconnect never leaves them a spectator. The controller's
  * max health grows by the partner's (a transient modifier), and the partner's current health is added; Power % gains
- * {@link PotaraConfig#POWER_BONUS} ({@code Saiyan.power}). It ends after 60 s, when the fused body would die (both halves are left at
+ * {@link PotaraConfig#POWER_BONUS} ({@code Saiyan.power}). The fused body wears the Vegito suit with diamond protection, the controller's own armour kept safe ({@link PotaraSuit}). It ends
+ * after {@link PotaraConfig#SECONDS} seconds, when the fused body would die (both halves are left at
  * {@link PotaraConfig#BEATEN_HEALTH}), or if either leaves the server or the dimension. On the split the health left is shared by max
  * health, the partner reappears beside the controller, both earrings are used up and both wait {@link PotaraConfig#COOLDOWN_MINUTES}
  * minutes. Every change is sent whole to every client ({@link PotaraSyncPayload}) for the skin, the name and the HUD clock.
@@ -71,6 +72,7 @@ public final class Potara {
 
 	public static void initialize() {
 		PotaraEarringItem.register();
+		PotaraSuit.initialize(); // v0.18.5: the fused body wears the Vegito suit
 		PayloadTypeRegistry.playS2C().register(PotaraSyncPayload.TYPE, PotaraSyncPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(Potara::tick);
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !saveFromDeath(entity));
@@ -83,6 +85,7 @@ public final class Potara {
 		});
 		ServerPlayerEvents.JOIN.register(player -> {
 			restoreLeftover(player);
+			PotaraSuit.audit(player, ACTIVE.containsKey(player.getUUID())); // v0.18.5: armour kept through a crash goes back
 			ServerPlayNetworking.send(player, payload());
 		});
 	}
@@ -149,6 +152,10 @@ public final class Potara {
 				q.setCamera(c); // sneaking out of the spectator camera is not allowed while fused
 			}
 		}
+		// v0.18.5: the suit stays on the fused body and nowhere else; kept armour goes back to anyone not fused
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			PotaraSuit.audit(p, ACTIVE.containsKey(p.getUUID()));
+		}
 		// wearers: who put theirs on first, and any two close enough
 		List<ServerPlayer> ready = new ArrayList<>();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -210,12 +217,21 @@ public final class Potara {
 			max.addTransientModifier(new AttributeModifier(HEALTH_ID, qMax, AttributeModifier.Operation.ADD_VALUE));
 		}
 		c.setHealth(Math.min(c.getMaxHealth(), c.getHealth() + qHealth));
+		PotaraSuit.suitUp(c); // v0.18.5: their armour kept, the suit on
 		flash((ServerLevel) c.level(), c.position(), 1.0f);
 		Component msg = Component.translatable("message.projecthero.potara.fused", f.name).withStyle(ChatFormatting.GOLD);
 		c.displayClientMessage(msg, true);
 		q.displayClientMessage(msg, true);
 		sync(server);
 		return f;
+	}
+
+	/** Test hook: moves a running fusion's end to {@code gameTime} (the tick ends it once the clock reaches it). */
+	public static void endAt(UUID controller, long gameTime) {
+		Fusion f = ACTIVE.get(controller);
+		if (f != null) {
+			ACTIVE.put(controller, new Fusion(f.controller, f.partner, f.name, f.start, gameTime, f.controllerMax, f.partnerMax));
+		}
 	}
 
 	/** Ends the fusion this player is in, either half (disconnect, dimension change). */
@@ -244,6 +260,7 @@ public final class Potara {
 			if (max != null) {
 				max.removeModifier(HEALTH_ID);
 			}
+			PotaraSuit.suitDown(c); // v0.18.5: the suit off, their own armour back
 			c.setHealth(beaten ? PotaraConfig.BEATEN_HEALTH : Math.max(1f, Math.min(c.getMaxHealth(), total * share)));
 			useUp(c);
 			COOLDOWN.put(c.getUUID(), c.level().getGameTime() + PotaraConfig.COOLDOWN_TICKS);

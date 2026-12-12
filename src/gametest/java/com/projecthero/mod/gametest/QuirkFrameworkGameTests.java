@@ -376,6 +376,14 @@ public class QuirkFrameworkGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/**
+	 * v0.18.5 (user: "make the heat bar only start to dissipate 3 seconds after heat was gained and make it dissipate slower"):
+	 * Hellflame vents 2.5/s after a 3 s wait, so Inferno to Blaze takes 19 s on purpose; Heat Vent (V) is still the quick dump.
+	 */
+	private static int recoveryCeilingSeconds(Quirk q) {
+		return "hellflame".equals(q.id) ? 20 : 15;
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
 	public void restingBringsEveryMeterBackToSafeQuickly(GameTestHelper helper) {
 		double x = 0.5;
@@ -384,7 +392,8 @@ public class QuirkFrameworkGameTests implements FabricGameTest {
 			ServerPlayer p = holder(helper, q, x, 4.5);
 			x += 1.0;
 			int t = recovery(p, s, 40 * 20);
-			helper.assertTrue(t >= 0 && t <= 15 * 20, q.id + ": from the danger zone back to safe took " + (t / 20f) + " s (max 15)");
+			int max = recoveryCeilingSeconds(q);
+			helper.assertTrue(t >= 0 && t <= max * 20, q.id + ": from the danger zone back to safe took " + (t / 20f) + " s (max " + max + ")");
 			Quirks.revoke(p);
 		}
 		helper.succeed();

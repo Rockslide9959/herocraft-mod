@@ -73,5 +73,5 @@ How they are built:
 - The new beams (10x Kamehameha, Final Flash) call `BeamClash.report` every live tick, and their renderers check `BeamClashClient.hides`.
 - The HUD move boxes and the wheel descriptions show the form's Shift+Z move. Each new move gets a Guidebook line on its form's page and a
   wrapped tooltip.
-- Ki: none of these cost Ki (moves never do; only forms do).
+- Ki: none of these cost Ki. v0.18.5 (user: "Drain only, moves free too"): forms are free to enter as well; Ki only drains while a form lasts, so it is purely how long you can stay transformed. Mastered dodges are free too.
 
