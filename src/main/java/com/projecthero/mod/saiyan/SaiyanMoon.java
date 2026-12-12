@@ -20,8 +20,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2: the tail and the full moon. A Saiyan with a tail who looks at a full moon for 3 s becomes a Great Ape for 60 s; from
- * Full Power Super Saiyan, with 60 Ki, a Golden one for 45 s (surviving all of it unlocks Super Saiyan 4). Shift+H while looking
+ * v0.18.2: the tail and the full moon. A Saiyan with a tail who looks at a full moon for 3 s  becomes a Great Ape (v0.18.5: for 3 minutes,
+ * and no ape costs or drains Ki; Golden comes only through the Power Ball). Shift+H while looking
  * resists. The ape's body and moves are behind {@link SaiyanApeBridge}: nothing here starts while that is off, or with
  * {@code saiyanGreatApe} false in the config.
  *

@@ -25,16 +25,20 @@ public final class SaiyanConfig {
 	public static final float HUNGER_MULT = 1.25f;
 
 	// ---------------------------------------------------------------- Ki
-	/** Before Zenkai's bonus. */
-	public static final float KI_MAX = 200f;
-	public static final float KI_REGEN = 4f;
-	/** V held: Ki a second in all, natural regen included (100 in 8 s). */
-	public static final float CHARGE_RATE = 12.5f;
+	/**
+	 * Before Zenkai's bonus. v0.18.5 (user: "i want the ki bar to be 100 instead of 200 and it can then be raised to 200 via zenkai boosts"):
+	 * every Ki number was halved with it (forms' entry and drain, regen, charge, Battle Hunger, skips, dodges), so every form lasts as long
+	 * as before. Zenkai is unchanged (+{@link #ZENKAI_STEP} up to +{@link #ZENKAI_MAX}), so 200 at most.
+	 */
+	public static final float KI_MAX = 100f;
+	public static final float KI_REGEN = 2f;
+	/** V held: Ki a second in all, natural regen included (50 in 8 s). */
+	public static final float CHARGE_RATE = 6.25f;
 	/** v0.18.2 (user): "when player wears this armour their ki should regen and be charged 30% faster": a full Goku / Vegeta outfit set
 	 *  (top, trousers, boots, mixed is fine) multiplies {@link #KI_REGEN} and {@link #CHARGE_RATE} by this. */
 	public static final float OUTFIT_KI_BONUS = 1.3f;
-	public static final float HUNGER_KI = 2f;
-	public static final float HUNGER_FINISH_KI = 4f;
+	public static final float HUNGER_KI = 1f;
+	public static final float HUNGER_FINISH_KI = 2f;
 	/** While transformed, Battle Hunger pays at most once in this long: every hit paying would outrun any form's drain. */
 	public static final int HUNGER_FORM_GAP = 2 * S;
 
@@ -55,7 +59,7 @@ public final class SaiyanConfig {
 	public static final int ENTRY_INVULNERABLE_GAP = 10 * S;
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
 	/** Extra Ki for each unmastered form the wheel skips, on top of the climb's own price. */
-	public static final float SKIP_KI = 12f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost")
+	public static final float SKIP_KI = 6f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost"); v0.18.5: 12 halved with the bar
 	/** v0.18.2 (user): entering Ultra Instinct -Sign- / Mastered Ultra Instinct tops the Ki bar up to at least this share of the maximum. */
 	public static final float UI_SIGN_KI_FLOOR = 0.55f, MASTERED_UI_KI_FLOOR = 0.60f;
 	/** Kaioken's burn stops here and never kills. */
@@ -83,7 +87,7 @@ public final class SaiyanConfig {
 	// ---------------------------------------------------------------- unlocks
 	public static final float SSJ_UNLOCK_HEALTH = 0.25f;
 	public static final double SSJ_LOSS_RANGE = 16.0;
-	public static final float AWAKEN_KI = 100f;
+	public static final float AWAKEN_KI = 50f; // v0.18.5: halved with the bar (was 100 of 200)
 	/** v0.18.5: time as a Saiyan (any form) before Super Saiyan can awaken. */
 	public static final long SSJ_SAIYAN_TICKS = 15L * MIN;
 	/** v0.18.5 (user, "1 minute"): time in Super Saiyan before its kills count toward Full Power; then {@link #FULL_KILLS} kills in it. */
@@ -148,6 +152,8 @@ public final class SaiyanConfig {
 	/** The Power Ball minigame: a loss means no change and this wait. */
 	public static final int POWER_BALL_COOLDOWN = 15 * S;
 	public static final int POWER_BALL_HITS = 3;
+	/** v0.18.5 (user): the thrown Power Ball's health. Shot down before it bursts, the change is off and the cooldown above starts. */
+	public static final float POWER_BALL_HP = 50f;
 	/** Golden: this many Great Ape changes (plus Full Power and Super Saiyan 3); SSJ4: the Golden change after this many. */
 	public static final int GOLDEN_APES = 5;
 	public static final int SSJ4_GOLDENS = 5;

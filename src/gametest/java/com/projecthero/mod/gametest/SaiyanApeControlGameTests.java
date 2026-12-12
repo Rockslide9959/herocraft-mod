@@ -165,4 +165,47 @@ public class SaiyanApeControlGameTests implements FabricGameTest {
 			helper.succeed();
 		});
 	}
+	/** v0.18.5 (user: "make the power ball shootable"): the ball climbs as a real entity; its thrower can't hurt it, anyone else can. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 320)
+	public void shootingThePowerBallDownCallsOffTheChange(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		net.minecraft.world.entity.monster.Husk shooter = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.HUSK, new Vec3(1.5, 2.0, 1.5));
+		helper.assertTrue(SaiyanApeControl.playScene(p, 0), "the Power Ball");
+		helper.runAfterDelay(SaiyanScenes.A_THROW + 20, () -> {
+			java.util.List<com.projecthero.mod.saiyan.ape.PowerBallEntity> balls = p.level().getEntitiesOfClass(
+					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(60));
+			helper.assertTrue(balls.size() == 1, "one ball in the air: " + balls.size());
+			com.projecthero.mod.saiyan.ape.PowerBallEntity ball = balls.get(0);
+			helper.assertTrue(ball.getY() > p.getY() + 3, "it is climbing: " + (ball.getY() - p.getY()));
+			helper.assertFalse(ball.hurt(p.damageSources().playerAttack(p), 100f), "its thrower can't hurt it");
+			helper.assertTrue(ball.health() == SaiyanConfig.POWER_BALL_HP, "untouched: " + ball.health());
+			helper.assertFalse(ball.hurt(p.damageSources().generic(), 100f), "nor can nobody (no attacker)");
+			helper.assertTrue(ball.hurt(p.damageSources().mobAttack(shooter), 20f) && !ball.isRemoved(), "a hit wears it down");
+			helper.assertTrue(ball.hurt(p.damageSources().mobAttack(shooter), SaiyanConfig.POWER_BALL_HP) && ball.isRemoved(), "shot down");
+			helper.assertFalse(Cinematics.playing(p), "the cutscene is over");
+			helper.assertTrue(Saiyan.cooldownRemaining(p, SaiyanApeControl.TRY) > 0, "the fizzle wait started");
+		});
+		helper.runAfterDelay(SaiyanScenes.A_GROW + 10, () -> {
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && !SaiyanApe.INSTANCE.isApe(p), "no change");
+			helper.assertTrue(SaiyanForms.clockOf(p, SaiyanForms.APE_N) == 0L, "nothing counted");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 320)
+	public void theBallIsGoneOnceItBursts(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(SaiyanApeControl.playScene(p, 0), "the Power Ball");
+		helper.runAfterDelay(SaiyanScenes.A_BURST - 4, () -> {
+			java.util.List<com.projecthero.mod.saiyan.ape.PowerBallEntity> balls = p.level().getEntitiesOfClass(
+					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80));
+			helper.assertTrue(balls.size() == 1 && balls.get(0).getY() > p.getY() + 30, "about 40 blocks up just before the burst");
+		});
+		helper.runAfterDelay(SaiyanScenes.A_BURST + 4, () -> {
+			helper.assertTrue(p.level().getEntitiesOfClass(com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80)).isEmpty(),
+					"it burst: nothing left to shoot");
+			Cinematics.stop(p);
+			helper.succeed();
+		});
+	}
 }

@@ -48,7 +48,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** -Sign- raises Ki to 55%, Mastered to 60%; neither ever lowers it (above the floor only the 9 entry Ki goes). */
+	/** -Sign- raises Ki to 55%, Mastered to 60%; neither ever lowers it (above the floor only the 4.5 entry Ki goes; v0.18.5 halved). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void ultraFormsTopKiUpToTheirFloor(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
@@ -64,12 +64,12 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(Saiyan.ki(p) - 0.60f * max) < 0.01f, "10 -> 60%: " + Saiyan.ki(p));
 		SaiyanForms.set(p, SaiyanForm.SSJ);
 		SaiyanForms.clearExhaustion(p);
-		Saiyan.setKi(p, 190f);
-		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Super Saiyan on 190 Ki");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 181f) < 0.01f, "above the floor only the entry cost goes: " + Saiyan.ki(p));
-		Saiyan.setKi(p, 195f);
+		Saiyan.setKi(p, 95f);
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Super Saiyan on 95 Ki");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 90.5f) < 0.01f, "above the floor only the entry cost goes: " + Saiyan.ki(p));
+		Saiyan.setKi(p, 97f);
 		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.MASTERED_UI), "Mastered");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 186f) < 0.01f, "the same for Mastered: " + Saiyan.ki(p));
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 92.5f) < 0.01f, "the same for Mastered: " + Saiyan.ki(p));
 		helper.succeed();
 	}
 
@@ -275,7 +275,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			Saiyan.setCharging(p, true);
 			helper.assertTrue(Saiyan.chargeRate(p) == 0f, "pressing V again doesn't skip that");
 			Saiyan.setCharging(p, false);
-			helper.assertTrue(Math.abs(ki - Saiyan.ki(p) - SaiyanUltraInstinct.DODGE_KI) < 0.01f, "for 3 Ki: " + (ki - Saiyan.ki(p)));
+			helper.assertTrue(Math.abs(ki - Saiyan.ki(p) - SaiyanUltraInstinct.DODGE_KI) < 0.01f, "for 1.5 Ki: " + (ki - Saiyan.ki(p)));
 		});
 		helper.runAfterDelay(1 + 4 * gap, () -> {
 			SaiyanUltraInstinct.forceRoll(0f);
@@ -294,14 +294,14 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		});
 	}
 
-	/** A beam that hits every tick: no damage, 3 Ki for each 6 ticks of it, one sidestep at most, then Exhausted. */
+	/** A beam that hits every tick: no damage, 1.5 Ki (v0.18.5, was 3) for each 6 ticks of it, one sidestep at most, then Exhausted. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void masteredDodgesABeamUntilItsKiRunsOut(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = bigZombie(helper);
 		SaiyanForms.unlockAll(p, true);
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
-		Saiyan.setKi(p, 10f); // three dodges, with the form's own drain
+		Saiyan.setKi(p, 5f); // three dodges, with the form's own drain (v0.18.5: everything halved, so the same three)
 		float hp = p.getHealth();
 		int[] paid = { 0 };
 		int[] steps = { 0 };
@@ -322,7 +322,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			if (cost > 0.001f) {
 				long now = helper.getLevel().getGameTime();
 				helper.assertTrue(now - lastPaid[0] >= SaiyanUltraInstinct.DODGE_GAP, "paid again after " + (now - lastPaid[0]));
-				helper.assertTrue(cost <= SaiyanUltraInstinct.DODGE_KI + 0.01f, "3 Ki at most: " + cost);
+				helper.assertTrue(cost <= SaiyanUltraInstinct.DODGE_KI + 0.01f, "1.5 Ki at most: " + cost);
 				lastPaid[0] = now;
 				paid[0]++;
 			}

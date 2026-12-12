@@ -97,15 +97,17 @@ public final class SaiyanScenes {
 	 * the heartbeat), 5 the change (the ape grows), 6 the roar at the moon. Golden goes on: 7 the moon turns gold, 8 the fur flares gold.
 	 * Super Saiyan 4 goes further: 9 the beast clutches and shrinks, 10 Super Saiyan 4.
 	 */
-	public static final int A_BALL = 0, A_THROW = 60, A_BURST = 110, A_GAZE = 150, A_GROW = 200, A_ROAR = 272, A_END = 330, A_GOLD = 330,
-			A_GOLD_FLASH = 380, A_GOLD_END = 450, A_SHRINK = 450, A_SSJ4 = 500, A_SSJ4_END = 600;
-	/** The artificial moon: this far ahead of the player and this high, at most this big. */
-	public static final double A_MOON_AHEAD = 20.0, A_MOON_UP = 22.0, A_MOON_RADIUS = 5.0;
+	// v0.18.5 (user: "make the power ball shootable but if you do that make the power ball raise higher in the sky"): the ball now climbs
+	// for 4 s (A_THROW to A_BURST) to 40 blocks up, a real entity (PowerBallEntity) that can be shot down on the way; later shots moved 30 ticks.
+	public static final int A_BALL = 0, A_THROW = 60, A_BURST = 140, A_GAZE = 180, A_GROW = 230, A_ROAR = 302, A_END = 360, A_GOLD = 360,
+			A_GOLD_FLASH = 410, A_GOLD_END = 480, A_SHRINK = 480, A_SSJ4 = 530, A_SSJ4_END = 630;
+	/** The artificial moon: this far ahead of the player and this high, at most this big (bigger now that it is twice as far up). */
+	public static final double A_MOON_AHEAD = 20.0, A_MOON_UP = 40.0, A_MOON_RADIUS = 8.0;
 
 	private static CameraKey[] apeKeys() {
 		return new CameraKey[] { CameraKey.at(A_BALL, 3.0, 1.2, 35f, 1.6), CameraKey.at(A_THROW - 1, 2.6, 1.0, 45f, 1.7),
-				CameraKey.at(A_THROW, 5.0, -0.2, 160f, 3.5).cut(), CameraKey.at(A_BURST - 1, 5.5, -0.2, 170f, 9.0),
-				CameraKey.at(A_BURST, 6.5, 1.2, 180f, 5.0).cut(), CameraKey.at(A_GAZE - 1, 7.5, 1.0, 176f, 5.5),
+				CameraKey.at(A_THROW, 5.0, -0.2, 160f, 3.5).cut(), CameraKey.at(A_BURST - 1, 5.0, -0.4, 172f, 9.5),
+				CameraKey.at(A_BURST, 6.5, 0.6, 180f, 9.5).cut(), CameraKey.at(A_GAZE - 1, 7.5, 0.6, 176f, 10.0),
 				CameraKey.close(A_GAZE, 0f).cut(), CameraKey.close(A_GROW - 1, 12f).shake(0.12f),
 				CameraKey.at(A_GROW, 9.0, 1.0, 30f, 1.8).cut().shake(0.3f), CameraKey.at(A_ROAR - 1, 14.0, 4.0, 55f, 4.5).shake(0.5f),
 				CameraKey.at(A_ROAR, 12.0, -0.5, 10f, 7.0).cut().shake(0.8f), CameraKey.at(A_END - 1, 16.0, 2.0, 20f, 6.0).shake(0.2f) };
@@ -147,6 +149,26 @@ public final class SaiyanScenes {
 	public static Vec3 moon(Vec3 anchor, float yaw) {
 		double a = Math.toRadians(yaw);
 		return anchor.add(-Math.sin(a) * A_MOON_AHEAD, A_MOON_UP, Math.cos(a) * A_MOON_AHEAD);
+	}
+
+	/** The Power Ball in the raised right hand of a scene anchored at {@code anchor} facing {@code yaw}. */
+	public static Vec3 hand(Vec3 anchor, float yaw) {
+		double a = Math.toRadians(yaw);
+		Vec3 f = new Vec3(-Math.sin(a), 0, Math.cos(a));
+		Vec3 right = new Vec3(-f.z, 0, f.x);
+		return anchor.add(f.scale(0.35)).add(right.scale(-0.35)).add(0, 2.15, 0);
+	}
+
+	/** 0..1 of the way up at scene tick {@code t} (eased out: it leaves the hand fast and slows as it nears the top). */
+	public static double rise(float t) {
+		double k = Math.max(0.0, Math.min(1.0, (t - (A_THROW + 4)) / (double) (A_BURST - A_THROW - 4)));
+		return 1.0 - (1.0 - k) * (1.0 - k);
+	}
+
+	/** Where the thrown Power Ball is at scene tick {@code t}: the server's entity and the client's trail both follow it. */
+	public static Vec3 ball(Vec3 anchor, float yaw, float t) {
+		double k = rise(t);
+		return hand(anchor, yaw).lerp(moon(anchor, yaw), k).add(0, Math.sin(k * Math.PI) * 4, 0);
 	}
 
 	/** Loads the class (registers every script). */

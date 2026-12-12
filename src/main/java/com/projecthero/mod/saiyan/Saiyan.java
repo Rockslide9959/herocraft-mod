@@ -46,7 +46,7 @@ import org.joml.Vector3f;
  * <ul>
  *   <li><b>The body</b>: 40 max health, faster, knockback resistance, a 2-block jump, Regeneration I, no fall damage at all
  *   (v0.18.3, {@link SaiyanDamage}), hunger 25% faster.</li>
- *   <li><b>Ki</b> (200, up to 300 with Zenkai): +2 a second in Base and Full Power Super Saiyan; V charges it; every other form
+ *   <li><b>Ki</b> (100, up to 200 with Zenkai; v0.18.5, was 200 and 300): +2 a second in Base and Full Power Super Saiyan; V charges it; every other form
  *   drains it, and at 0 the Saiyan drops to Base, Exhausted.</li>
  *   <li><b>Power %</b> ({@link #powered}): the only thing that scales a move's damage, inside that move's fixed range.</li>
  *   <li><b>Battle Hunger</b>: melee hits give Ki. <b>Zenkai</b>: surviving a near death raises max Ki for good.</li>
@@ -162,7 +162,7 @@ public final class Saiyan {
 		return s == null ? 0f : s.ki;
 	}
 
-	/** 200, plus what Zenkai has earned. */
+	/** 100, plus what Zenkai has earned (kept as it was from older saves: +100 is the 200 maximum). */
 	public static float kiMax(Player player) {
 		SaiyanState s = peek(player);
 		return SaiyanConfig.KI_MAX + (s == null ? 0L : s.get(ZENKAI));
@@ -398,7 +398,7 @@ public final class Saiyan {
 		}
 	}
 
-	/** Battle Hunger: a melee hit gives 2 Ki, a combo finisher 4. Transformed, at most once every 2 s. */
+	/** Battle Hunger: a melee hit gives 1 Ki, a combo finisher 2. Transformed, at most once every 2 s. */
 	public static void battleHunger(ServerPlayer player, boolean finisher) {
 		SaiyanForm f = form(player);
 		if (f.ape()) {

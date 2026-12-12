@@ -73,7 +73,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		helper.assertTrue(left.is(Items.GLASS_BOTTLE), "the bottle comes back");
 		helper.assertTrue(!com.projecthero.mod.kryptonian.Kryptonian.hasPower(p), "it replaced the Kryptonian (one Primary)");
 		helper.assertTrue(HeroTiers.holdsHero(p, Saiyan.KEY), "HeroTiers knows the key");
-		helper.assertTrue(Saiyan.ki(p) == 200f && Saiyan.form(p) == SaiyanForm.BASE && Saiyan.hasTail(p), "200 Ki, Base, a tail");
+		helper.assertTrue(Saiyan.ki(p) == 100f && Saiyan.form(p) == SaiyanForm.BASE && Saiyan.hasTail(p), "100 Ki (v0.18.5: the bar halved), Base, a tail");
 		SaiyanForms.unlock(p, SaiyanForms.SSJ, null);
 		Saiyan.revoke(p);
 		helper.assertTrue(!Saiyan.hasPower(p) && SaiyanForms.has(p, SaiyanForms.SSJ), "revoked; what was earned is kept");
@@ -122,12 +122,74 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void kiComesBackInBaseAndDrainsInAForm(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		Saiyan.setKi(p, 100f);
-		kiStep(helper, p, 1, 0.2f, "Base: +4 a second", () -> {
+		Saiyan.setKi(p, 50f); // v0.18.5: every Ki rate halved with the bar
+		kiStep(helper, p, 1, 0.1f, "Base: +2 a second", () -> {
 			SaiyanForms.set(p, SaiyanForm.SSJ2);
 		});
-		kiStep(helper, p, 4, -0.075f, "Super Saiyan 2: -1.5 a second", () -> SaiyanForms.set(p, SaiyanForm.SSJ_FULL));
-		kiStep(helper, p, 7, 0.1875f, "Full Power: +4 -0.25 a second", helper::succeed);
+		kiStep(helper, p, 4, -0.0375f, "Super Saiyan 2: -0.75 a second", () -> SaiyanForms.set(p, SaiyanForm.SSJ_FULL));
+		kiStep(helper, p, 7, 0.09375f, "Full Power: +2 -0.125 a second", helper::succeed);
+	}
+
+	/** v0.18.5 (user: "i want the ki bar to be 100 instead of 200 and it can then be raised to 200 via zenkai boosts"). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void theKiBarIs100AndZenkaiTakesItTo200(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(Saiyan.kiMax(p) == 100f, "100 with no Zenkai: " + Saiyan.kiMax(p));
+		Saiyan.setZenkai(p, SaiyanConfig.ZENKAI_MAX);
+		helper.assertTrue(Saiyan.kiMax(p) == 200f, "200 with the full +100: " + Saiyan.kiMax(p));
+		Saiyan.setZenkai(p, 500);
+		helper.assertTrue(Saiyan.kiMax(p) == 200f, "never past 200");
+		helper.assertTrue(SaiyanConfig.ZENKAI_STEP == 5 && SaiyanConfig.ZENKAI_MAX == 100, "Zenkai itself unchanged: +5 a time, up to +100");
+		helper.succeed();
+	}
+
+	/** Every form's entry and drain are half what they were (the old 200-bar numbers below), so a full bar lasts exactly as long. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void halfTheDrainOnHalfTheBarLastsAsLong(GameTestHelper helper) {
+		java.util.Map<SaiyanForm, float[]> old = new java.util.EnumMap<>(SaiyanForm.class); // entry, drain on the 200 bar
+		old.put(SaiyanForm.KAIOKEN_1, new float[] { 6f, 2f });
+		old.put(SaiyanForm.KAIOKEN_2, new float[] { 12f, 4f });
+		old.put(SaiyanForm.KAIOKEN_3, new float[] { 18f, 6f });
+		old.put(SaiyanForm.SSJ, new float[] { 12f, 1f });
+		old.put(SaiyanForm.SSJ_FULL, new float[] { 6f, 0.25f });
+		old.put(SaiyanForm.SSJ2, new float[] { 18f, 1.5f });
+		old.put(SaiyanForm.SSJ3, new float[] { 30f, 2.25f });
+		old.put(SaiyanForm.SSJ4, new float[] { 30f, 2.5f });
+		old.put(SaiyanForm.SSG, new float[] { 24f, 2.5f });
+		old.put(SaiyanForm.SSB, new float[] { 9f, 3f });
+		old.put(SaiyanForm.SSB_KAIOKEN, new float[] { 9f, 4f });
+		old.put(SaiyanForm.UI_SIGN, new float[] { 9f, 4f });
+		old.put(SaiyanForm.MASTERED_UI, new float[] { 9f, 4.5f });
+		for (var e : old.entrySet()) {
+			SaiyanForm f = e.getKey();
+			near(helper, f.entryKi, e.getValue()[0] / 2f, EPS, f + " entry");
+			near(helper, f.drain, e.getValue()[1] / 2f, EPS, f + " drain");
+			near(helper, SaiyanConfig.KI_MAX / f.drain, 200f / e.getValue()[1], 0.01, f + ": seconds from a full bar to empty");
+		}
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ2);
+		Saiyan.setKi(p, 50f);
+		kiStep(helper, p, 1, -0.75f / 20f, "Super Saiyan 2 really drains 0.75 a second", helper::succeed);
+	}
+
+	/** An old save's Zenkai bonus is kept as it is (not halved): +100 is straight to the new 200 maximum. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void anOldSavesZenkaiIsKept(GameTestHelper helper) {
+		JsonObject old = new JsonObject();
+		old.addProperty("has_power", true);
+		old.addProperty("ki", 300f);
+		JsonObject progress = new JsonObject();
+		progress.addProperty(Saiyan.ZENKAI, 100L);
+		old.add("progress", progress);
+		SaiyanState s = SaiyanState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+		helper.assertTrue(s.get(Saiyan.ZENKAI) == 100L, "the bonus loads as +100");
+		ServerPlayer p = player(helper);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, s);
+		helper.assertTrue(Saiyan.kiMax(p) == 200f, "a 200 bar: " + Saiyan.kiMax(p));
+		helper.runAfterDelay(2, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(Saiyan.ki(p) <= 200f, "an old 300 Ki is cut to the new top: " + Saiyan.ki(p));
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
@@ -136,7 +198,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		Saiyan.setKi(p, 50f);
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		helper.assertTrue(Saiyan.charging(p) && Saiyan.kiRegen(p) == 0f, "V held: charging");
-		helper.assertTrue(Saiyan.chargeRate(p) == 12.5f, "100 Ki in 8 s, was " + Saiyan.chargeRate(p));
+		helper.assertTrue(Saiyan.chargeRate(p) == 6.25f, "50 Ki in 8 s (v0.18.5: half of the 100 bar), was " + Saiyan.chargeRate(p));
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		helper.assertTrue(SaiyanKit.running(p) == null, "no moves meanwhile");
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
@@ -147,14 +209,14 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void battleHungerPaysLessOftenInAForm(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		Saiyan.setKi(p, 100f);
+		Saiyan.setKi(p, 50f);
 		Saiyan.battleHunger(p, false);
 		Saiyan.battleHunger(p, true);
-		near(helper, Saiyan.ki(p), 106, EPS, "+2 and +4 in Base");
+		near(helper, Saiyan.ki(p), 53, EPS, "+1 and +2 in Base (v0.18.5: halved)");
 		SaiyanForms.set(p, SaiyanForm.SSJ);
 		Saiyan.battleHunger(p, false);
 		Saiyan.battleHunger(p, true);
-		near(helper, Saiyan.ki(p), 108, EPS, "once every 2 s in a form");
+		near(helper, Saiyan.ki(p), 54, EPS, "once every 2 s in a form");
 		helper.succeed();
 	}
 
@@ -167,8 +229,8 @@ public class SaiyanGameTests implements FabricGameTest {
 			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "back to Base, was " + Saiyan.form(p));
 			helper.assertTrue(SaiyanForms.exhaustedTicks(p) > SaiyanConfig.EXHAUSTED - 5, "15 s: " + SaiyanForms.exhaustedTicks(p));
 			helper.assertTrue(p.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && p.hasEffect(MobEffects.WEAKNESS), "slow and weak");
-			helper.assertTrue(Saiyan.kiRegen(p) == 2f, "half the regen");
-			Saiyan.setKi(p, 200f);
+			helper.assertTrue(Saiyan.kiRegen(p) == 1f, "half the regen");
+			Saiyan.setKi(p, 100f);
 			helper.assertTrue(!SaiyanForms.pressNext(p), "can't transform");
 			SaiyanForms.clearExhaustion(p);
 			helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1) && SaiyanForms.lockoutTicks(p) > 0, "v0.18.3: past the 15 s, the 30 s lockout still refuses");
@@ -183,17 +245,17 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hClimbsKaiokenFromTheStart(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 60, EPS, "straight to III: 36 and 12 for each skipped (v0.18.2: was 60 + 20 each)");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 30, EPS, "straight to III: 18 and 6 for each skipped (v0.18.5: halved with the bar)");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.SSJ) && !SaiyanForms.enter(p, SaiyanForm.SSG), "the rest is locked");
 		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3 }) {
 			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == f, "H: " + f + ", was " + Saiyan.form(p));
 		}
-		near(helper, Saiyan.ki(p), 164, EPS, "6, 12 and 18 Ki");
+		near(helper, Saiyan.ki(p), 82, EPS, "3, 6 and 9 Ki");
 		helper.assertTrue(!SaiyanForms.pressNext(p), "the top of the line");
 		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "back down");
-		near(helper, Saiyan.ki(p), 164, EPS, "for free");
+		near(helper, Saiyan.ki(p), 82, EPS, "for free");
 		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "Shift+H: Base");
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 36, EPS, "mastered: no surcharge");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 18, EPS, "mastered: no surcharge");
 		helper.succeed();
 	}
 
@@ -225,16 +287,19 @@ public class SaiyanGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** The user's numbers: about 25 s of Mastered Ultra Instinct from 200 Ki, about 45 s from 300, after the normal climb. */
+	/**
+	 * The user's numbers: about 33 s of Mastered Ultra Instinct from a full bar after the normal climb. v0.18.5: the bar is 100 and every
+	 * price and drain halved, so a bar with no Zenkai lasts as long as before; Zenkai still adds its full +100 (a 200 bar), now worth more.
+	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void masteredUltraInstinctLastsAsAgreed(GameTestHelper helper) {
-		int[][] want = { { 0, 31, 36 }, { 100, 53, 58 } }; // v0.18.2: the lower entry prices leave 149 / 249 Ki at 4.5 a second
+		int[][] want = { { 0, 31, 36 }, { 100, 75, 80 } }; // v0.18.5: 74.5 / 174.5 Ki left at 2.25 a second
 		for (int[] w : want) {
 			ServerPlayer p = saiyan(helper);
 			SaiyanForms.unlockAll(p, true);
 			Saiyan.setZenkai(p, w[0]);
 			Saiyan.setKi(p, Saiyan.kiMax(p));
-			helper.assertTrue(Saiyan.kiMax(p) == 200f + w[0], "Zenkai raises the bar: " + Saiyan.kiMax(p));
+			helper.assertTrue(Saiyan.kiMax(p) == 100f + w[0], "Zenkai raises the bar: " + Saiyan.kiMax(p));
 			helper.assertTrue(SaiyanForms.pick(p, SaiyanForm.SSG) && SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.SSB, "God, then Blue");
 			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSB_KAIOKEN, "healthy: H goes to Blue Kaioken");
 			p.setHealth(10f);
@@ -242,7 +307,7 @@ public class SaiyanGameTests implements FabricGameTest {
 			p.setHealth(40f);
 			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI, "then Mastered, at any health");
 			float secs = Saiyan.ki(p) / Saiyan.kiDrain(p);
-			helper.assertTrue(secs >= w[1] && secs <= w[2], (200 + w[0]) + " Ki: " + secs + " s");
+			helper.assertTrue(secs >= w[1] && secs <= w[2], (100 + w[0]) + " Ki: " + secs + " s");
 			SaiyanForms.powerDown(p);
 			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSG, "H remembers the line picked on the wheel");
 		}
@@ -452,9 +517,9 @@ public class SaiyanGameTests implements FabricGameTest {
 		hit(p, z, 2f);
 		helper.assertTrue(p.isAlive() && p.getHealth() < 4f, "under 10% health: " + p.getHealth());
 		helper.onEachTick(() -> Saiyan.tick(p));
-		helper.runAfterDelay(20, () -> helper.assertTrue(Saiyan.kiMax(p) == 200f, "not during the fight"));
+		helper.runAfterDelay(20, () -> helper.assertTrue(Saiyan.kiMax(p) == 100f, "not during the fight"));
 		helper.runAfterDelay(SaiyanConfig.COMBAT_OVER + 10, () -> {
-			helper.assertTrue(Saiyan.kiMax(p) == 205f, "+5 max Ki once it is over: " + Saiyan.kiMax(p));
+			helper.assertTrue(Saiyan.kiMax(p) == 105f, "+5 max Ki once it is over: " + Saiyan.kiMax(p));
 			helper.assertTrue(Saiyan.state(p).get(Saiyan.ZENKAI_AT) > helper.getLevel().getGameTime() + SaiyanConfig.ZENKAI_COOLDOWN - 100, "10 min cooldown");
 			helper.succeed();
 		});
@@ -522,7 +587,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		Saiyan.clearTransient(p);
 		helper.assertTrue(Saiyan.form(p) == SaiyanForm.SSJ3, "a new dimension keeps the form");
 		Saiyan.onPlayerRespawn(p);
-		helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && Saiyan.ki(p) == 220f && SaiyanForms.has(p, SaiyanForms.SSJ3), "Base, full Ki, unlocks kept");
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && Saiyan.ki(p) == 120f && SaiyanForms.has(p, SaiyanForms.SSJ3), "Base, full Ki, unlocks kept");
 		helper.succeed();
 	}
 

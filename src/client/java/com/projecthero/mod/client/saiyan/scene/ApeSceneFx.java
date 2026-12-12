@@ -103,10 +103,7 @@ public final class ApeSceneFx implements CinematicFx {
 				level.addParticle(ParticleTypes.END_ROD, h.x + d.x, h.y + d.y, h.z + d.z, -d.x * 0.08, -d.y * 0.08, -d.z * 0.08);
 			}
 		}
-		if (t >= A_THROW && t < A_BURST) {
-			Vec3 b = ball(s, t, 1f);
-			level.addParticle(ParticleTypes.END_ROD, b.x, b.y, b.z, 0, -0.02, 0);
-		}
+		// v0.18.5: once thrown, the ball is a real entity (PowerBallEntity) with its own renderer and trail
 		Entity o = owner(s);
 		if (o != null && t >= A_GAZE + 20 && t < A_GROW + 10 && t % 2 == 0) {
 			// red eyes
@@ -135,13 +132,6 @@ public final class ApeSceneFx implements CinematicFx {
 		}
 	}
 
-	private Vec3 ball(Playing s, float t, float partial) {
-		Vec3 h = hand(s, partial);
-		Vec3 m = moon(s.anchor, s.yaw);
-		float k = ramp(t, A_THROW + 4, A_BURST);
-		return h.lerp(m, k).add(0, Math.sin(k * Math.PI) * 4, 0);
-	}
-
 	@Override
 	public void world(WorldRenderContext ctx, Playing s, float t) {
 		if (ctx.consumers() == null) {
@@ -155,15 +145,14 @@ public final class ApeSceneFx implements CinematicFx {
 			g.sphere(h, r * 1.8, 1.0, 0x9FC0FF, 0.25f, 12, 0.1f, t);
 			g.sphere(h, r, 1.0, 0xF4F8FF, 0.9f, 12, 0f, t);
 		} else if (t < A_BURST) {
-			Vec3 b = ball(s, t, partial);
-			g.sphere(b, 0.6, 1.0, 0x9FC0FF, 0.3f, 12, 0.1f, t);
-			g.sphere(b, 0.35, 1.0, 0xF4F8FF, 0.95f, 12, 0f, t);
+			// v0.18.5: in flight it is the PowerBallEntity (PowerBallRenderer draws it for everyone)
 		} else {
 			Vec3 m = moon(s.anchor, s.yaw);
 			float grow = ramp(t, A_BURST, A_BURST + 18);
 			float fade = 1f - ramp(t, length() - 24, length());
 			double r = Mth.lerp(grow, 0.4, A_MOON_RADIUS);
 			int c = moonColour(t);
+			g.sphere(m, r * 2.4, 1.0, c, 0.06f * fade, 20, 0f, t); // v0.18.5: a wider halo, now that it hangs 40 blocks up
 			g.sphere(m, r * 1.6, 1.0, c, 0.12f * fade, 20, 0f, t);
 			g.sphere(m, r * 1.25, 1.0, c, 0.2f * fade, 20, 0f, t);
 			g.sphere(m, r, 1.0, c, 0.85f * fade, 24, 0f, t);

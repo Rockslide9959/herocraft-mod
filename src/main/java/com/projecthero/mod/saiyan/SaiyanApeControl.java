@@ -409,6 +409,18 @@ public final class SaiyanApeControl {
 		playScene(p, stage(p));
 	}
 
+	/**
+	 * v0.18.5 (user): the thrown Power Ball was shot down before it burst. The cutscene ends (camera back, nothing changed, no Golden or
+	 * Super Saiyan 4 progress) and the minigame's fizzle wait starts.
+	 */
+	public static void ballShot(ServerPlayer p) {
+		if (Cinematics.playing(p)) {
+			Cinematics.stop(p);
+		}
+		Saiyan.startCooldown(p, TRY, SaiyanConfig.POWER_BALL_COOLDOWN);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.ape.shot_down").withStyle(ChatFormatting.RED), true);
+	}
+
 	/** The Power Ball cutscene (also the test command): 0 Great Ape, 1 on to Golden, 2 on to Super Saiyan 4. */
 	public static boolean playScene(ServerPlayer p, int stage) {
 		CinematicScript script = stage >= 2 ? SaiyanScenes.APE_SSJ4 : stage == 1 ? SaiyanScenes.APE_GOLD : SaiyanScenes.APE;
@@ -417,12 +429,23 @@ public final class SaiyanApeControl {
 		Vec3 anchor = ground(p);
 		float yaw = p.getYRot();
 		boolean[] grown = { false }, gold = { false }, four = { false };
+		com.projecthero.mod.saiyan.ape.PowerBallEntity[] ball = { null };
 		return Cinematics.play(p, script, anchor, yaw, anchor, 0f, null, new Cinematics.Director() {
 			@Override
 			public void tick(ServerPlayer pl, int t) {
 				ServerLevel level = pl.serverLevel();
 				if (t == SaiyanScenes.A_THROW + 4) {
 					level.playSound(null, pl.getX(), pl.getY(), pl.getZ(), SaiyanSounds.TRANSFORM_BURST, SoundSource.PLAYERS, 1.0f, 1.6f);
+				}
+				// v0.18.5 (user): the ball on its way up is a real entity anyone can shoot down (PowerBallEntity.shatter -> ballShot)
+				if (t == SaiyanScenes.A_THROW && ball[0] == null) {
+					ball[0] = com.projecthero.mod.saiyan.ape.PowerBallEntity.create(pl, SaiyanScenes.ball(anchor, yaw, t));
+					level.addFreshEntity(ball[0]);
+				} else if (t > SaiyanScenes.A_THROW && t < SaiyanScenes.A_BURST && ball[0] != null && !ball[0].isRemoved()) {
+					ball[0].follow(SaiyanScenes.ball(anchor, yaw, t));
+				}
+				if (t == SaiyanScenes.A_BURST && ball[0] != null) {
+					ball[0].discard(); // it bursts into the moon: too late to stop it now
 				}
 				if (t == SaiyanScenes.A_BURST) {
 					Vec3 m = SaiyanScenes.moon(anchor, yaw);
@@ -459,6 +482,9 @@ public final class SaiyanApeControl {
 
 			@Override
 			public void abort(ServerPlayer pl, Cinematics.Reason why) {
+				if (ball[0] != null && !ball[0].isRemoved()) {
+					ball[0].discard();
+				}
 				// cut short after the change: what it reached is kept (like the Blue awakening)
 				if (pl == null || !pl.isAlive() || !grown[0]) {
 					return;

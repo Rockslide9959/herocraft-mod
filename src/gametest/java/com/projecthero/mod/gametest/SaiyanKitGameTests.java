@@ -126,7 +126,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	public void noTargetCostsNothingAndMovesWorkWithoutKi(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanKit.press(p, SaiyanKit.DRAGON_THROW, true);
-		helper.assertTrue(Saiyan.ki(p) == 200f && SaiyanKit.cooldownRemaining(p, SaiyanKit.DRAGON_THROW) == 0, "nobody there: it is free");
+		helper.assertTrue(Saiyan.ki(p) == com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX && SaiyanKit.cooldownRemaining(p, SaiyanKit.DRAGON_THROW) == 0, "nobody there: it is free");
 		for (String id : new String[] { SaiyanKit.KI_BLAST, SaiyanKit.BEAM, SaiyanKit.EXPLOSION, SaiyanKit.KIAI, SaiyanKit.BREAKER, SaiyanKit.FLARE, SaiyanKit.AFTERIMAGE, SaiyanKit.SPIRIT_BOMB }) {
 			Saiyan.setKi(p, 0f);
 			SaiyanKit.press(p, id, true);
@@ -169,7 +169,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	public void fullKamehamehaIs30Damage(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 4.5);
-		float[] low = { 200f };
+		float[] low = { com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX };
 		float[] over = { 0f };
 		helper.onEachTick(() -> {
 			low[0] = Math.min(low[0], Saiyan.ki(p));
@@ -178,11 +178,11 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			}
 		});
 		SaiyanKit.press(p, SaiyanKit.BEAM, true);
-		near(helper, Saiyan.ki(p), 200, EPS, "no Ki to start");
+		near(helper, Saiyan.ki(p), com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX, EPS, "no Ki to start");
 		helper.assertTrue(SaiyanKit.busy(p), "busy while charging");
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + 1, () -> {
 			helper.assertTrue(taken(z) == 0f && SaiyanKit.charge(p) >= 0.999f, "fully charged, nothing hit yet: " + SaiyanKit.charge(p));
-			helper.assertTrue(low[0] == 200f, "none for the charge: " + low[0]);
+			helper.assertTrue(low[0] == com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX, "none for the charge: " + low[0]);
 			SaiyanKit.press(p, SaiyanKit.BEAM, false);
 		});
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_MAX + 18, () -> {
