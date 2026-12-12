@@ -187,6 +187,7 @@ public final class SpinHorseFilmHarness implements ClientModInitializer {
 			GameRules g = p.serverLevel().getGameRules();
 			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
 			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(GameRules.RULE_SPAWN_CHUNK_RADIUS).set(0, p.server); // (she is left at spawn: spawn chunks would never sleep)
 			p.serverLevel().setDayTime(5000);
 			BlockPos c = p.blockPosition();
 			int y = p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
@@ -258,6 +259,10 @@ public final class SpinHorseFilmHarness implements ClientModInitializer {
 		ticks(25);
 		shot("same_horse_arrives");
 		until("mounted", 200, () -> serverTrue(SpinHorseFilmHarness::mounted));
+		ticks(10);
+		boolean[] seen = new boolean[1];
+		client(() -> seen[0] = MC.player.getVehicle() != null && MC.player.getVehicle().distanceTo(MC.player) < 3.0);
+		log("client sees the horse under him: " + seen[0]);
 		server(p -> p.displayClientMessage(Component.literal("Silver Bullet came back: the same horse"), true));
 		ticks(40);
 		recording = false;

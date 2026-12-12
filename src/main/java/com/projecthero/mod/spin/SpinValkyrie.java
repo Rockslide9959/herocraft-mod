@@ -197,8 +197,11 @@ public final class SpinValkyrie {
 				horse.dropLeash(true, true);
 			}
 			if (horse.distanceTo(player) > SpinConfig.VALKYRIE_FETCH_DISTANCE) {
-				Vec3 at = behind(player, level);
-				horse.teleportTo(at.x, at.y, at.z);
+				horse = relocate(horse, level, behind(player, level), player.getYRot());
+				if (horse == null) {
+					Spin.say(player, "message.projecthero.spin.valkyrie_lost", ChatFormatting.RED, QuestHorses.name(player));
+					return false;
+				}
 			}
 		}
 		return run(player, horse, running);
@@ -229,6 +232,32 @@ public final class SpinValkyrie {
 		return moved instanceof AbstractHorse h && h.isAlive() ? h : null;
 	}
 
+	/**
+	 * v0.18.5: the horse moved a long way within its level, the way vanilla moves one between dimensions: the old entity goes and an exact
+	 * copy (same UUID, gear, name, health) comes in at {@code at}. A plain teleport left watching clients holding a frozen copy of her back
+	 * where she was (in chunks they no longer had), so he rode an invisible horse; a fresh entity is sent to them cleanly. Falls back to the
+	 * old body (teleported) if the copy can't be made.
+	 */
+	private static AbstractHorse relocate(AbstractHorse horse, ServerLevel level, Vec3 at, float yaw) {
+		horse.ejectPassengers();
+		if (horse.isLeashed()) {
+			horse.dropLeash(true, true);
+		}
+		Entity made = horse.getType().create(level);
+		if (!(made instanceof AbstractHorse copy)) {
+			horse.teleportTo(at.x, at.y, at.z);
+			return horse;
+		}
+		copy.restoreFrom(horse);
+		copy.moveTo(at.x, at.y, at.z, yaw, 0f);
+		copy.setDeltaMovement(Vec3.ZERO);
+		horse.remove(Entity.RemovalReason.CHANGED_DIMENSION); // (not a death, not a discard: no drops, no records touched)
+		if (!level.addFreshEntity(copy)) { // (her UUID is free again: the old body is gone)
+			return null;
+		}
+		return copy;
+	}
+
 	/** v0.18.5: a whistle while a sent-away horse is still running off: it turns round and is his again. */
 	private static AbstractHorse takeBackLeaving(ServerPlayer player) {
 		Leave leave = LEAVING.get(player.getUUID());
@@ -249,9 +278,8 @@ public final class SpinValkyrie {
 		if (level.getEntity(e.horse) instanceof AbstractHorse h && h.isAlive()) {
 			// its old body is still here (it was unloaded while running off): that is the horse
 			h.removeTag(SpinConfig.VALKYRIE_LEAVING_TAG);
-			h.teleportTo(at.x, at.y, at.z);
 			QuestHorses.adopt(player, h);
-			return h;
+			return relocate(h, level, at, player.getYRot());
 		}
 		Entity made = EntityType.create(e.stash.copy(), level).orElse(null);
 		if (!(made instanceof AbstractHorse h)) {
@@ -310,8 +338,7 @@ public final class SpinValkyrie {
 				if (horse.isLeashed()) {
 					horse.dropLeash(true, true);
 				}
-				Vec3 at = behind(player, here);
-				horse.teleportTo(at.x, at.y, at.z);
+				horse = relocate(horse, here, behind(player, here), player.getYRot());
 			}
 			if (horse == null) {
 				Spin.say(player, "message.projecthero.spin.valkyrie_lost", ChatFormatting.RED, QuestHorses.name(player));
