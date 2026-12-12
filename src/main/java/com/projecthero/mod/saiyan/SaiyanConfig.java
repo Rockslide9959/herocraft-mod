@@ -60,8 +60,13 @@ public final class SaiyanConfig {
 	public static final double ENTRY_SHOCK_RADIUS = 4.0;
 	/** Extra Ki for each unmastered form the wheel skips, on top of the climb's own price. */
 	public static final float SKIP_KI = 6f; // v0.18.2: was 20 (user: "lower the initial transforming ki cost"); v0.18.5: 12 halved with the bar
-	/** v0.18.2 (user): entering Ultra Instinct -Sign- / Mastered Ultra Instinct tops the Ki bar up to at least this share of the maximum. */
-	public static final float UI_SIGN_KI_FLOOR = 0.55f, MASTERED_UI_KI_FLOOR = 0.60f;
+	/**
+	 * v0.18.5 (user): entering -Sign- leaves Ki as it is (was: topped up to 55%); entering Mastered fills the bar (was 60%). Shares of the
+	 * current maximum (Zenkai included).
+	 */
+	public static final float UI_SIGN_KI_FLOOR = 0f, MASTERED_UI_KI_FLOOR = 1.0f;
+	/** v0.18.5 (user): Ultra Instinct (-Sign- or Mastered) can only be entered with at least this share of the Ki bar. Not spent. */
+	public static final float UI_KI = 0.30f;
 	/** Kaioken's burn stops here and never kills. */
 	public static final float BURN_FLOOR = 2f;
 	public static final int BURN_EVERY = 10;
@@ -116,7 +121,8 @@ public final class SaiyanConfig {
 	public static final float SSB_HEALTH = 0.50f;
 	public static final double WITHER_RANGE = 64.0;
 	public static final int MASTERED_DODGES = 500; // v0.18.5 (user; was 100)
-	public static final float UI_HEALTH = 0.30f;
+	/** v0.18.5 (user): Ultra Instinct (-Sign- or Mastered) can only be entered at or below this share of max health (was under 30%). */
+	public static final float UI_HEALTH = 0.38f;
 	// v0.18.5: the God ritual (5 helpers within 20 blocks of a Ritual Beacon) lives in saiyan.scene.GodRitual; its gates in SaiyanUnlocks.
 
 	// ---------------------------------------------------------------- Zenkai

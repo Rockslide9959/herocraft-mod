@@ -34,8 +34,8 @@ public enum SaiyanForm {
 	/** Super Saiyan Blue. v0.18.5: unlocked by the awakening cutscene (saiyan.scene.BlueAwakening). */
 	SSB("ssb", Line.DIVINE, 0.80f, 0.80f, 4.5f, 1.5f, 0f, 0xFF4AC8FF, 0xFF5AD2FF),
 	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 4.5f, 2f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
-	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 4.5f, 2f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
-	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 4.5f, 2.25f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
+	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 0f, 2f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
+	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 0f, 2.25f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
 	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
 	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 0f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A),
 	/** v0.18.5 Kaioken x10: 10 minutes at x4 unlocks it. */

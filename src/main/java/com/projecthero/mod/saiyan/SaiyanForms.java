@@ -157,7 +157,7 @@ public final class SaiyanForms {
 		if (to == SaiyanForm.BASE || to == from || stepDown(from, to)) {
 			return 0f;
 		}
-		if (to.ultra() || from.ultra() && to == SaiyanForm.SSB_KAIOKEN) {
+		if (to.ultra() || from.ultra() && to == SaiyanForm.SSB_KAIOKEN) { // (v0.18.5: both ultra forms enter for 0)
 			return to.entryKi;
 		}
 		List<SaiyanForm> steps = ladder(p, to.line);
@@ -227,14 +227,16 @@ public final class SaiyanForms {
 		if (to == SaiyanForm.SSJ4 && !Saiyan.hasTail(p)) {
 			return Component.translatable("message.projecthero.saiyan.need_tail");
 		}
-		// v0.18.2 (user): -Sign- no longer needs Blue first; from any form (or Base) under 30% health
-		if (to == SaiyanForm.UI_SIGN && from != SaiyanForm.MASTERED_UI) {
-			if (p.getHealth() >= p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
-				return Component.translatable("message.projecthero.saiyan.ui_health");
-			}
-		}
 		if (to == SaiyanForm.MASTERED_UI && from != SaiyanForm.UI_SIGN) {
 			return Component.translatable("message.projecthero.saiyan.mui_from_sign");
+		}
+		// v0.18.2 (user): -Sign- no longer needs Blue first, from any form (or Base). v0.18.5 (user): -Sign- and Mastered both need you at
+		// or under 38% health and at least 30% of your Ki bar (not spent). Only to get in: healing up later doesn't end it.
+		if (to.ultra()) {
+			Component why = uiEntryRefusal(p);
+			if (why != null) {
+				return why;
+			}
 		}
 		float cost = cost(p, to);
 		if (kiFloor(to) > 0f) {
@@ -247,14 +249,24 @@ public final class SaiyanForms {
 		return null;
 	}
 
+	/** v0.18.5 (user): why Ultra Instinct can't be entered right now (health over 38% or under 30% Ki), or null. Client-safe. */
+	public static Component uiEntryRefusal(Player p) {
+		if (p.getHealth() > p.getMaxHealth() * SaiyanConfig.UI_HEALTH + 1.0e-4f) {
+			return Component.translatable("message.projecthero.saiyan.ui_health");
+		}
+		if (!p.getAbilities().instabuild && Saiyan.ki(p) < Saiyan.kiMax(p) * SaiyanConfig.UI_KI - 1.0e-4f) {
+			return Component.translatable("message.projecthero.saiyan.ui_ki");
+		}
+		return null;
+	}
+
 	// ---------------------------------------------------------------- H
 
 	/** The form a tap of H goes for (null at the top of the line). Client-safe. */
 	public static SaiyanForm next(Player p) {
 		SaiyanForm f = Saiyan.form(p);
-		// v0.18.2 (user): under 30% health H goes for -Sign- from Base or any form, once it is unlocked
-		if (f != SaiyanForm.UI_SIGN && f != SaiyanForm.MASTERED_UI && !f.ape() && unlocked(p, SaiyanForm.UI_SIGN)
-				&& p.getHealth() < p.getMaxHealth() * SaiyanConfig.UI_HEALTH) {
+		// v0.18.2 (user): when low, H goes for -Sign- from Base or any form, once it is unlocked (v0.18.5: at or under 38% health, 30% Ki)
+		if (f != SaiyanForm.UI_SIGN && f != SaiyanForm.MASTERED_UI && !f.ape() && unlocked(p, SaiyanForm.UI_SIGN) && uiEntryRefusal(p) == null) {
 			return SaiyanForm.UI_SIGN;
 		}
 		if (f == SaiyanForm.BASE) {
@@ -341,7 +353,7 @@ public final class SaiyanForms {
 		if (s.form == to) {
 			return;
 		}
-		SaiyanUltraInstinct.formChanged(p); // v0.18.5: a new transformation may take an Energy Cell again
+		SaiyanUltraInstinct.formChanged(p, to); // v0.18.5: a new transformation may take an Energy Cell again
 		SaiyanState n = s.copy();
 		n.form = to;
 		n.formSince = p.level().getGameTime();

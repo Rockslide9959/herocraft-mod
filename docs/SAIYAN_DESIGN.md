@@ -55,8 +55,8 @@ it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% he
 | God | 70% | 70% | 12 | 1.25 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
 | Blue | 80% | 80% | 4.5 | 1.5 | piercing volley, wider Kamehameha, cooldowns -15% |
 | Blue Kaioken | 90% | 80% | 4.5 | 2 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
-| UI -Sign- | 75% | 60% | 4.5 | 2 | 85% dodge; Ki filled to at least 55% on entry |
-| Mastered UI | 100% | 80% | 4.5 | 2.25 | Ki filled to at least 60% on entry; 100% dodge (1.5 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| UI -Sign- | 75% | 60% | 0 | 2 | 85% dodge; Ki left as it is on entry (v0.18.5) |
+| Mastered UI | 100% | 80% | 0 | 2.25 | Ki filled to the full bar on entry (v0.18.5); 100% dodge (1.5 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
 - **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
   /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
@@ -489,3 +489,10 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
 - Shift+Z = Kaioken Kamehameha: +15% damage and +0.2 width per step above x2, edge in the step's aura red, 1 heart a step (4 at most).
 - HUD: a red `x2`..`x20` tag right of the Ki meter, pulsing faster at higher steps (`SaiyanHud`). Flight: x10/x20 use the x4 speeds.
 - Ultra Instinct takes one Energy Cell per transformation (`SaiyanUltraInstinct.cellRefusal/cellTaken`, reset when the form changes).
+
+## Ultra Instinct entry (v0.18.5, user)
+
+- -Sign- and Mastered need health at or under 38% (`UI_HEALTH`) and Ki at or over 30% of the current max (`UI_KI`, Zenkai included, not spent),
+  every way in (H, wheel, the H auto-pick). Entry only: healing afterwards does not end it. `SaiyanForms.uiEntryRefusal`.
+- -Sign- leaves Ki as it is (floor 0, entry 0); Mastered fills the bar (floor 1.0).
+- One Energy Cell per stretch of UI: -Sign- into Mastered is the same stretch; leaving UI resets it (`SaiyanUltraInstinct.formChanged`).
