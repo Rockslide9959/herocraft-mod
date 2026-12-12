@@ -1,0 +1,267 @@
+// v0.18.5 Potara suit stills harness (self-driving, self-closing; watchdog 4 min). Use film.sh. Never commit it inside src.
+// The partner is a Fabric FakePlayer registered in the player list's UUID map only (so Potara's tick finds it), never in the list itself.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.potara.Potara;
+import com.projecthero.mod.saiyan.potara.PotaraEarringItem;
+import com.projecthero.mod.saiyan.potara.PotaraSuit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class PotaraFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camAt, camTo;
+	/** Forces the skin model: null = own, true = Alex (slim), false = Steve (wide). */
+	public static volatile Boolean slim;
+	private static File out;
+	private static Vec3 base;
+	private static FakePlayer partner;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("potarafilm.flag"))) {
+			return;
+		}
+		out = new File("potarafilm_out");
+		out.mkdirs();
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> mc.options.pauseOnLostFocus = false);
+		thread(() -> {
+			Thread.sleep(240_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread(() -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(2500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log("" + e);
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		var s = Minecraft.getInstance().getSingleplayerServer();
+		return s.submit(() -> f.apply(s.getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void on(Consumer<ServerPlayer> f) {
+		server(p -> {
+			f.accept(p);
+			return 0;
+		});
+	}
+
+	private static void ticks(int n) throws Exception {
+		long until = server(p -> p.serverLevel().getGameTime()) + n;
+		while (server(p -> p.serverLevel().getGameTime()) < until) {
+			Thread.sleep(10);
+		}
+	}
+
+	private static void still(String name) throws Exception {
+		Thread.sleep(400);
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		})).join();
+		Thread.sleep(300);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void registerPartner(ServerPlayer p) throws Exception {
+		partner = FakePlayer.get(p.serverLevel(), new GameProfile(UUID.nameUUIDFromBytes("potara-film".getBytes()), "Kakarot"));
+		partner.moveTo(p.getX() + 1.5, p.getY(), p.getZ(), 0f, 0f);
+		var f = PlayerList.class.getDeclaredField("playersByUUID");
+		f.setAccessible(true);
+		((Map<UUID, ServerPlayer>) f.get(p.server.getPlayerList())).put(partner.getUUID(), partner);
+	}
+
+	private static String armour(ServerPlayer p) {
+		return "armour=" + p.getArmorValue() + " toughness=" + p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS)
+				+ " chest=" + p.getItemBySlot(EquipmentSlot.CHEST) + " legs=" + p.getItemBySlot(EquipmentSlot.LEGS) + " feet="
+				+ p.getItemBySlot(EquipmentSlot.FEET) + " head=" + p.getItemBySlot(EquipmentSlot.HEAD) + " stash=" + PotaraSuit.hasStash(p);
+	}
+
+	private static void views(String prefix) throws Exception {
+		Vec3[] cams = { new Vec3(0.25, 1.25, 2.9), new Vec3(-0.25, 1.25, -2.9), new Vec3(2.9, 1.25, 0.1), new Vec3(-2.9, 1.25, -0.1) };
+		String[] names = { "front", "back", "side_left", "side_right" };
+		for (int i = 0; i < cams.length; i++) {
+			camAt = base.add(cams[i]);
+			camTo = base.add(0, 1.0, 0);
+			ticks(4);
+			still(prefix + "_" + names[i]);
+		}
+	}
+
+	private static void inventory(String name) throws Exception {
+		Minecraft mc = Minecraft.getInstance();
+		camAt = camTo = null;
+		mc.submit(() -> {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false;
+			mc.setScreen(new InventoryScreen(mc.player));
+		}).join();
+		ticks(10);
+		still(name);
+		mc.submit(() -> {
+			mc.setScreen(null);
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		}).join();
+	}
+
+	private static void dress(ServerPlayer p) {
+		ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
+		chest.enchant(p.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION), 4);
+		chest.setDamageValue(200);
+		chest.set(DataComponents.CUSTOM_NAME, Component.literal("Lucky Chest"));
+		p.setItemSlot(EquipmentSlot.CHEST, chest);
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(PotaraEarringItem.EARRING));
+	}
+
+	private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(2000);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel("potarafilm_" + System.currentTimeMillis(),
+				new LevelSettings("potarafilm", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+				new WorldOptions(1L, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen));
+		while (mc.player == null || mc.level == null) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(4000);
+		mc.submit(() -> {
+			mc.options.fov().set(75);
+			mc.options.gamma().set(1.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.hideGui = true;
+			mc.options.guiScale().set(3);
+			mc.resizeDisplay();
+		}).join();
+		base = server(p -> {
+			for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				p.serverLevel().getGameRules().getRule(r).set(false, p.server);
+			}
+			p.serverLevel().setDayTime(1000);
+			p.getInventory().clearContent();
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1, 0, false, false, false));
+			log("saiyan " + Saiyan.grant(p));
+			return p.position();
+		});
+		Thread.sleep(1000);
+		mc.submit(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)).join();
+		for (boolean sl : new boolean[] { false, true }) {
+			slim = sl;
+			String k = sl ? "slim" : "wide";
+			on(p -> {
+				dress(p);
+				p.connection.teleport(base.x, base.y, base.z, 0, 0);
+				p.setYHeadRot(0);
+				p.setYBodyRot(0);
+			});
+			ticks(10);
+			log(k + " before: " + server(PotaraFilmHarness::armour));
+			views(k + "_1_before");
+			if (!sl) {
+				inventory("wide_1_before_inventory");
+			}
+			on(p -> {
+				try {
+					registerPartner(p);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+				Potara.fuse(p, partner);
+				p.connection.teleport(base.x, base.y, base.z, 0, 0);
+				p.setYHeadRot(0);
+				p.setYBodyRot(0);
+			});
+			ticks(10);
+			log(k + " fused: " + server(PotaraFilmHarness::armour) + " fused=" + server(p -> Potara.controlling(p) != null));
+			views(k + "_2_fused");
+			if (!sl) {
+				inventory("wide_2_fused_inventory");
+				// try to take the suit off the way a command would: it is back on the next tick
+				on(p -> p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY));
+				ticks(3);
+				log("after a clear: " + server(PotaraFilmHarness::armour));
+			}
+			on(p -> Potara.endAt(p.getUUID(), p.serverLevel().getGameTime()));
+			ticks(10);
+			log(k + " after: " + server(PotaraFilmHarness::armour) + " fused=" + server(p -> Potara.controlling(p) != null));
+			on(p -> {
+				p.connection.teleport(base.x, base.y, base.z, 0, 0);
+				p.setYHeadRot(0);
+				p.setYBodyRot(0);
+			});
+			ticks(5);
+			views(k + "_3_after");
+			if (!sl) {
+				inventory("wide_3_after_inventory");
+			}
+			on(p -> Potara.clearSessionState()); // the cooldown, so the second pass can fuse again
+		}
+	}
+}

@@ -96,7 +96,7 @@ public class PotaraEarringItem extends ArmorItem {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.potara_earring.desc").withStyle(ChatFormatting.GOLD));
-		tooltip.add(Component.translatable("item.projecthero.potara_earring.desc2", PotaraConfig.SECONDS, Math.round(PotaraConfig.POWER_BONUS * 100f),
+		tooltip.add(Component.translatable("item.projecthero.potara_earring.desc2", PotaraConfig.SECONDS / 60, Math.round(PotaraConfig.POWER_BONUS * 100f),
 				PotaraConfig.COOLDOWN_MINUTES).withStyle(ChatFormatting.GRAY));
 	}
 }

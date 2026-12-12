@@ -140,11 +140,13 @@ public final class TransformArmourLock {
 
 	/**
 	 * Is this the kind of thing the rule takes off: an {@link ArmorItem} (vanilla or modded armour, the turtle shell). Elytra, pumpkins and
-	 * heads aren't armour items; the Potara Earring is, but it's jewellery, so it stays.
+	 * heads aren't armour items; the Potara Earring is, but it's jewellery, so it stays, and the Potara fusion suit belongs to the fusion
+	 * ({@code PotaraSuit} puts it on and takes it off), so no transformation ever takes it off.
 	 */
 	public static boolean lockable(ItemStack stack) {
 		return !stack.isEmpty() && stack.getItem() instanceof ArmorItem
-				&& !(stack.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraEarringItem);
+				&& !(stack.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraEarringItem)
+				&& !(stack.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraSuitItem); // v0.18.5: the fusion's suit is the fusion's own
 	}
 
 	/** Client side: any power's own costume (the client doesn't know which power the server picked). */
