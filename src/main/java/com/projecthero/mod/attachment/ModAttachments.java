@@ -105,6 +105,25 @@ public final class ModAttachments {
 					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
 
 	/**
+	 * v0.18.5: whether this Thor is in his limited "storm flight" (flying without Mjolnir / Stormbreaker in hand, see
+	 * {@link com.projecthero.mod.power.ThorStormFlight}). Synced to everyone so every viewer draws the lightning trail. Not persisted.
+	 */
+	public static final AttachmentType<Boolean> THOR_STORM_FLIGHT = AttachmentRegistry.create(
+			ProjectHeroMod.id("thor_storm_flight"),
+			builder -> builder.initializer(() -> false)
+					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
+
+	/** v0.18.5: ticks flown in the current storm flight (server only, never synced: no client timer, no HUD). */
+	public static final AttachmentType<Integer> THOR_STORM_FLIGHT_TICKS = AttachmentRegistry.create(
+			ProjectHeroMod.id("thor_storm_flight_ticks"),
+			builder -> builder.initializer(() -> 0));
+
+	/** v0.18.5: the game time storm flight can start again (server only). 0 = ready. */
+	public static final AttachmentType<Long> THOR_STORM_FLIGHT_READY = AttachmentRegistry.create(
+			ProjectHeroMod.id("thor_storm_flight_ready"),
+			builder -> builder.initializer(() -> 0L));
+
+	/**
 	 * The {@link com.projecthero.mod.item.ModDataComponents#HAMMER_ID} of the Mjolnir this player has
 	 * bound, or absent. This -- not what is in their hands -- is the single source of truth for
 	 * whether they have the Power of Thor (see {@link com.projecthero.mod.power.ThorPassives}) and for

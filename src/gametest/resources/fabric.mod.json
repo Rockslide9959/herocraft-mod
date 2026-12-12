@@ -104,6 +104,7 @@
       "com.projecthero.mod.gametest.WeaponComboGameTests",
       "com.projecthero.mod.gametest.ThorV0161GameTests",
       "com.projecthero.mod.gametest.ThorRevampV0177GameTests",
+      "com.projecthero.mod.gametest.ThorStormFlightGameTests",
       "com.projecthero.mod.gametest.ThorThrowHandsV0177GameTests",
       "com.projecthero.mod.gametest.ThorAcquireV0177GameTests",
       "com.projecthero.mod.gametest.ShazamJourneyV0177GameTests",

@@ -1237,6 +1237,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.thor.flight");
 			para(lines, "projecthero.guide.thor.flight.body");
+			para(lines, "projecthero.guide.thor.flight.storm"); // v0.18.5: the limited weapon-less storm flight
 			para(lines, "projecthero.guide.thor.flight.landing"); // v0.17.1: hammer-first landing
 			blank(lines);
 			head(lines, "projecthero.guide.thor.armour");

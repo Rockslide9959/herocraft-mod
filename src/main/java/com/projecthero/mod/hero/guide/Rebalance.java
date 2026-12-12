@@ -16,15 +16,16 @@ public final class Rebalance {
 	public static final Set<String> BALANCED = Set.of(
 			"projecthero.guide.super_soldier",
 			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
-			"projecthero.guide.iron_man",
+			"projecthero.guide.iron_man");
 			// v0.18.3: Cyborg is back in progress (new skin, user)
-			"projecthero.guide.thor");
+			// v0.18.5: Thor is back in progress (the weapon-less storm flight, user)
 
 	/**
 	 * Powers being worked on right now. v0.18.2 (user: "if i make a change to a power it should go to in progress"): a change the
 	 * user asks for to a power's moves, numbers or mechanics moves its chapter here, out of {@link #BALANCED}, until they sign it off.
 	 */
 	public static final Set<String> IN_PROGRESS = Set.of(
+			"projecthero.guide.thor", // v0.18.5 (user): limited flight without the hammer
 			"projecthero.guide.max_steel",
 			"projecthero.guide.hulk", // v0.17.7 (user): Hulk revamp in progress
 			// v0.18.2 (user): Saiyan, Wolverine, the new Stands, the Miraculous, Power Rangers, Arthur and the others being worked on

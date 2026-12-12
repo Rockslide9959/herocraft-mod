@@ -109,6 +109,13 @@ public final class ThorFlightTrail {
 				continue;
 			}
 			ArrayDeque<double[]> d = e.getValue();
+			boolean storm = com.projecthero.mod.power.ThorStormFlight.active(p);
+			if (storm && ThorPowers.isFlying(p)) {
+				if (vc == null) {
+					vc = ThorDraw.buffer(context.consumers());
+				}
+				bodyArcs(vc, pose, centre(p, partial).subtract(cam), now, p.getId());
+			}
 			if (d.size() < 2) {
 				continue;
 			}
@@ -149,6 +156,50 @@ public final class ThorFlightTrail {
 			float grow = (float) Mth.clamp((length - MIN_LENGTH) / 1.2, 0.0, 1.0);
 			strip(vc, pose, pts, ages, SOFT_HALF_WIDTH, SOFT, SOFT_ALPHA * grow);
 			strip(vc, pose, pts, ages, CORE_HALF_WIDTH, CORE, CORE_ALPHA * grow);
+			if (storm) {
+				stormTrail(vc, pose, pts, now, p.getId(), grow);
+			}
+		}
+	}
+
+	/**
+	 * v0.18.5 storm flight (flying without a weapon, {@code ThorStormFlight}): a crackling blue-white bolt along the streak, re-shaped
+	 * every other tick, with short forks snapping off it. The server adds the sparks and the crackle sound.
+	 */
+	private static void stormTrail(VertexConsumer vc, PoseStack.Pose pose, Vec3[] pts, double now, int id, float grow) {
+		double seed = Math.floor(now / 2.0) * 3.17 + id * 11.3;
+		int segs = Math.min(pts.length - 1, LIFE);
+		java.util.List<Vec3> path = new java.util.ArrayList<>();
+		for (int i = 0; i < segs; i++) {
+			Vec3[] part = ThorDraw.jagged(pts[i], pts[i + 1], 3, 0.22, seed + i * 5.1);
+			for (int k = i == 0 ? 0 : 1; k < part.length; k++) {
+				path.add(part[k]);
+			}
+		}
+		if (path.size() < 2) {
+			return;
+		}
+		Vec3[] bolt = path.toArray(new Vec3[0]);
+		ThorDraw.bolt(vc, pose, bolt, 0.55f, 0.85f * grow);
+		// forks: two short arcs off random nodes of the bolt
+		for (int f = 0; f < 2; f++) {
+			double h = ThorDraw.hash(seed + f * 31.7);
+			Vec3 from = bolt[Math.min(bolt.length - 1, (int) (h * bolt.length))];
+			Vec3 off = new Vec3(ThorDraw.hash(seed + f * 7.3) - 0.5, ThorDraw.hash(seed + f * 9.1) - 0.5, ThorDraw.hash(seed + f * 4.7) - 0.5)
+					.normalize().scale(0.45 + 0.4 * ThorDraw.hash(seed + f * 2.9));
+			ThorDraw.bolt(vc, pose, ThorDraw.jagged(from, from.add(off), 3, 0.12, seed + f * 13.0), 0.32f, 0.75f * grow);
+		}
+	}
+
+	/** v0.18.5 storm flight: two tiny arcs crackling over his body, so it reads even while he hovers. */
+	private static void bodyArcs(VertexConsumer vc, PoseStack.Pose pose, Vec3 body, double now, int id) {
+		double seed = Math.floor(now / 2.0) * 5.71 + id * 3.9;
+		for (int f = 0; f < 2; f++) {
+			Vec3 a = body.add((ThorDraw.hash(seed + f) - 0.5) * 0.6, (ThorDraw.hash(seed + f * 2.3) - 0.5) * 1.3,
+					(ThorDraw.hash(seed + f * 3.7) - 0.5) * 0.6);
+			Vec3 b = body.add((ThorDraw.hash(seed + f * 4.1) - 0.5) * 0.8, (ThorDraw.hash(seed + f * 5.3) - 0.5) * 1.5,
+					(ThorDraw.hash(seed + f * 6.7) - 0.5) * 0.8);
+			ThorDraw.bolt(vc, pose, ThorDraw.jagged(a, b, 4, 0.12, seed + f * 17.0), 0.28f, 0.7f);
 		}
 	}
 
