@@ -76,11 +76,12 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	/** v0.18.2 entry Ki, about 40% lower: one step each, so a change shows exactly which form moved. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void entryKiIsTheLowerV0182Price(GameTestHelper helper) {
-		int[] now = { 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9, 9, 9, 9, 0, 36 };
+		// v0.18.5: halved with the 100 Ki bar (were 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9 x4), and neither ape costs Ki (Golden was 36)
+		float[] now = { 0f, 3f, 6f, 9f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 4.5f, 4.5f, 0f, 0f };
 		for (SaiyanForm f : SaiyanForm.values()) {
-			helper.assertTrue(Math.round(f.entryKi) == now[f.ordinal()], f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
+			helper.assertTrue(Math.abs(f.entryKi - now[f.ordinal()]) < 1.0e-4f, f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
 		}
-		helper.assertTrue(SaiyanConfig.SKIP_KI == 12f, "skipping costs 12 more, was " + SaiyanConfig.SKIP_KI);
+		helper.assertTrue(SaiyanConfig.SKIP_KI == 6f, "skipping costs 6 more, was " + SaiyanConfig.SKIP_KI);
 		helper.assertTrue(SaiyanConfig.SSG_HEAL_EVERY == 25, "God heals 1 HP every 1.25 s, was every " + SaiyanConfig.SSG_HEAL_EVERY + " ticks");
 		helper.succeed();
 	}
