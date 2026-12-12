@@ -33,7 +33,7 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void everyFormPutsItsOwnMovesOnZ(GameTestHelper helper) {
 		Object[][] want = { { SaiyanForm.BASE, SaiyanKit.SPIRIT_BOMB, SaiyanKitSignature.POWER_POLE },
-				{ SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_KAME, SaiyanKitSignature.KAIOKEN_ATTACK },
+				{ SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_RAISE, SaiyanKitSignature.KAIOKEN_KAME }, // v0.18.5 Kaioken rework
 				{ SaiyanForm.SSJ, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
 				{ SaiyanForm.SSJ_FULL, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
 				{ SaiyanForm.SSJ2, SaiyanKitSignature.LIGHTNING_KAME, SaiyanKitSignature.LIGHTNING },
@@ -69,15 +69,37 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void kaiokenAttackStreaksThroughTheLine(GameTestHelper helper) {
+		// v0.18.5 Kaioken rework: a Z tap raises Kaioken a step and fires the streak at the new step's Power
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_1);
 		Zombie a = target(helper, 0, 2), b = target(helper, 0, 4), aside = target(helper, 3, 3);
-		SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_ATTACK, true);
+		SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, true);
+		SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, false);
+		helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "up to x3: " + com.projecthero.mod.saiyan.Saiyan.form(p));
 		helper.runAfterDelay(10, () -> {
-			double want = at(SaiyanKitSignature.KAIOKEN_ATTACK_DMG, SaiyanForm.KAIOKEN_1.power);
+			double want = at(SaiyanKitSignature.KAIOKEN_ATTACK_DMG, SaiyanForm.KAIOKEN_2.power);
 			near(helper, taken(a), want, EPS, "the first");
 			near(helper, taken(b), want, EPS, "the second");
 			near(helper, taken(aside), 0, EPS, "not the one aside");
-			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.KAIOKEN_ATTACK) > 0, "cooling down");
+			int cd = SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.KAIOKEN_RAISE);
+			helper.assertTrue(cd > 0 && cd <= SaiyanKitSignature.KAIOKEN_RAISE_CD, "a 1 s cooldown: " + cd);
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.5 Kaioken rework: holding Z steps down one, with no attack. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void holdingZStepsKaiokenDown(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
+		Zombie a = target(helper, 0, 2);
+		SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, true);
+		helper.onEachTick(() -> SaiyanKit.tick(p));
+		helper.runAfterDelay(com.projecthero.mod.saiyan.SaiyanConfig.KAIOKEN_HOLD + 4, () -> {
+			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "down to x3: " + com.projecthero.mod.saiyan.Saiyan.form(p));
+			SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, false);
+			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "letting go after a hold doesn't raise it again");
+		});
+		helper.runAfterDelay(com.projecthero.mod.saiyan.SaiyanConfig.KAIOKEN_HOLD + 10, () -> {
+			near(helper, taken(a), 0, EPS, "no attack on the way down");
 			helper.succeed();
 		});
 	}

@@ -66,6 +66,8 @@ public final class SaiyanUltraInstinct {
 	private static final Map<UUID, Long> LAST_STEP = new ConcurrentHashMap<>();
 	/** v0.18.5: the last dodge pose, so the next is a different one. */
 	private static final Map<UUID, Integer> LAST_POSE = new ConcurrentHashMap<>();
+	/** v0.18.5 (user): the Ultra Instinct form an Energy Cell was taken in; one cell per transformation. */
+	private static final Map<UUID, SaiyanForm> CELL_TAKEN = new ConcurrentHashMap<>();
 	/** Tests: a fixed roll (0..1) instead of the random one; null = random. */
 	private static Float forcedRoll;
 
@@ -77,6 +79,7 @@ public final class SaiyanUltraInstinct {
 		LAST_DODGE.clear();
 		LAST_STEP.clear();
 		LAST_POSE.clear();
+		CELL_TAKEN.clear();
 		forcedRoll = null;
 		forcedPose = null;
 	}
@@ -86,6 +89,31 @@ public final class SaiyanUltraInstinct {
 		LAST_DODGE.remove(id);
 		LAST_STEP.remove(id);
 		LAST_POSE.remove(id);
+		CELL_TAKEN.remove(id);
+	}
+
+	// ---------------------------------------------------------------- Energy Cells
+
+	/** Why an Energy Cell is refused right now (a second one in the same Ultra Instinct), or null. */
+	public static net.minecraft.network.chat.Component cellRefusal(Player p) {
+		SaiyanForm f = Saiyan.form(p);
+		return f.ultra() && CELL_TAKEN.get(p.getUUID()) == f
+				? net.minecraft.network.chat.Component.translatable("message.projecthero.saiyan.ultra.one_cell")
+						.withStyle(net.minecraft.ChatFormatting.RED)
+				: null;
+	}
+
+	/** The form changed: the cell count starts again (one per Ultra Instinct transformation). */
+	static void formChanged(Player p) {
+		CELL_TAKEN.remove(p.getUUID());
+	}
+
+	/** An Energy Cell refilled this player's Ki: in Ultra Instinct that uses up this transformation's cell. */
+	public static void cellTaken(Player p) {
+		SaiyanForm f = Saiyan.form(p);
+		if (f.ultra()) {
+			CELL_TAKEN.put(p.getUUID(), f);
+		}
 	}
 
 	/** Test hook: every dodge roll returns {@code roll} (null for random again). */
@@ -116,6 +144,10 @@ public final class SaiyanUltraInstinct {
 	}
 
 	static void tick(ServerPlayer p) {
+		SaiyanForm taken = CELL_TAKEN.get(p.getUUID());
+		if (taken != null && taken != Saiyan.form(p)) {
+			CELL_TAKEN.remove(p.getUUID()); // left that Ultra Instinct: the next one may take a cell again
+		}
 		float share = p.getHealth() / p.getMaxHealth();
 		if (!trialOpen(p) || !Saiyan.strongFoe(p) || share > RESET_HEALTH_SHARE) {
 			PROGRESS.remove(p.getUUID());

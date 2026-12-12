@@ -129,6 +129,13 @@ public final class SaiyanHud {
 		int kiColour = s.charging && pulse ? 0xFFFFFF : form == SaiyanForm.BASE ? 0xFFE066 : form.auraColor & 0xFFFFFF;
 		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.ki"), ki, kiColour, String.valueOf(Math.round(s.ki)),
 				ki < 0.15f ? VanillaHud.RED : VanillaHud.WHITE);
+		if (form.kaiokenLevel() > 0) {
+			// v0.18.5 Kaioken rework: the step beside the Ki bar, pulsing faster the higher it goes
+			float t = p.tickCount + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+			float beat = 0.5f + 0.5f * net.minecraft.util.Mth.sin(t * (0.12f + 0.1f * form.kaiokenLevel()));
+			int r = 0x90 + Math.round(0x6F * beat), gb = Math.round(0x30 * beat);
+			g.drawString(font, "x" + form.kaiokenTimes(), x0 + WIDTH + 3, by - 2, 0xFF000000 | (r << 16) | (gb << 8) | gb, true);
+		}
 		// the form and its Power %, or a clock
 		by -= 11;
 		// v0.18.5: an ape needs no Ki, so a Ki-out lockout still running under it stays off its HUD (the ape clock shows instead)

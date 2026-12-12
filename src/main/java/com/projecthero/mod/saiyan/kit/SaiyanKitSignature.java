@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *   form            Z (ultimate)                 dmg       cd      Shift+Z (strong)            dmg        cd
  *   Base            Spirit Bomb (SaiyanSpiritBomb)                  Power Pole Strike            22-44      10 s
- *   Kaioken I-III   Kaioken Kamehameha           36-72*    20 s    Kaioken Attack               22-44      10 s
+ *   Kaioken x2-x20  Raise Kaioken + Kaioken Attack 22-44  1 s     Kaioken Kamehameha           36-72*     20 s   (v0.18.5 rework: Z tap raises, Z hold lowers)
  *   SSJ / Full      Super Kamehameha             45-90*    25 s    Meteor Smash                 26-52      12 s
  *   SSJ2            Lightning Kamehameha         48-96     25 s    Lightning Strike             28-56      12 s
  *   SSJ3            Dragon Fist                  45-90     20 s    Meteor Combination           27-54      12 s
@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
  *   Blue Kaioken    Kaioken x20 Kamehameha       70-140    30 s    Blue Kaioken Rush            14-28 x3   12 s
  *   UI -Sign-       Silver Kamehameha            50-100    25 s    Blitz                        18-36      12 s
  *   Mastered UI     Silver Dragon Flash          50-100    20 s    Blitz (Mastered)             24-48      8 s
- *   * Kaioken: +15% a level past I and costs 2 HP a level; Full Power +15%; Kaioken x20 costs 8 HP (never below 1 heart).
+ *   * Kaioken: +15% a step past x2 and costs 2 HP a step (at most 8); Full Power +15%; Kaioken x20 costs 8 HP (never below 1 heart).
  * </pre>
  * A beam's damage is its total on someone who stays in it the whole time, in pulses every 0.5 s; charged beams start at 35% of it.
  * Every beam runs through the Kamehameha's code ({@link SaiyanKitKi#tickBeam}) with its own {@link Beam}, so they all clash
@@ -56,7 +56,10 @@ public final class SaiyanKitSignature {
 	public static final String POWER_POLE = "power_pole", KAIOKEN_ATTACK = "kaioken_attack", METEOR_SMASH = "meteor_smash",
 			LIGHTNING = "lightning_strike", METEOR_COMBO = "meteor_combination", DRAGON_EXPLOSION = "dragon_fist_explosion", GOD_PULSE = "god_pulse",
 			METEOR_CRASH = "meteor_crash", BLUE_RUSH = "blue_kaioken_rush", BLITZ = "blitz", BLITZ_MASTERED = "blitz_mastered";
-	public static final String[] ULTIMATES = { KAIOKEN_KAME, SUPER_KAME, LIGHTNING_KAME, DRAGON_FIST, TEN_X, GOD_KAME, BLUE_SURGE, KAIOKEN_X20,
+	/** v0.18.5 Kaioken rework: Z in Kaioken (SaiyanKaioken). */
+	public static final String KAIOKEN_RAISE = "kaioken_raise";
+	public static final int KAIOKEN_RAISE_CD = 20;
+	public static final String[] ULTIMATES = { KAIOKEN_RAISE, KAIOKEN_KAME, SUPER_KAME, LIGHTNING_KAME, DRAGON_FIST, TEN_X, GOD_KAME, BLUE_SURGE, KAIOKEN_X20,
 			SILVER_KAME, SILVER_DRAGON };
 	public static final String[] STRONG = { POWER_POLE, KAIOKEN_ATTACK, METEOR_SMASH, LIGHTNING, METEOR_COMBO, DRAGON_EXPLOSION, GOD_PULSE,
 			METEOR_CRASH, BLUE_RUSH, BLITZ, BLITZ_MASTERED };
@@ -165,7 +168,7 @@ public final class SaiyanKitSignature {
 	/** Z in this form: its ultimate (Base: the Spirit Bomb; the apes: none of these). */
 	public static String ultimateFor(SaiyanForm f) {
 		return switch (f) {
-			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> KAIOKEN_KAME;
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_RAISE; // v0.18.5 rework
 			case SSJ, SSJ_FULL -> SUPER_KAME;
 			case SSJ2 -> LIGHTNING_KAME;
 			case SSJ3 -> DRAGON_FIST;
@@ -182,7 +185,7 @@ public final class SaiyanKitSignature {
 	/** Shift+Z in this form: its strong move. */
 	public static String strongFor(SaiyanForm f) {
 		return switch (f) {
-			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> KAIOKEN_ATTACK;
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_KAME; // v0.18.5 rework: was Z
 			case SSJ, SSJ_FULL -> METEOR_SMASH;
 			case SSJ2 -> LIGHTNING;
 			case SSJ3 -> METEOR_COMBO;
@@ -208,6 +211,7 @@ public final class SaiyanKitSignature {
 	public static int maxCooldown(String id) {
 		return switch (id) {
 			case KAIOKEN_KAME -> KAIOKEN_KAME_CD;
+			case KAIOKEN_RAISE -> KAIOKEN_RAISE_CD;
 			case SUPER_KAME -> SUPER_KAME_CD;
 			case LIGHTNING_KAME -> LIGHTNING_KAME_CD;
 			case DRAGON_FIST -> DRAGON_FIST_CD;
@@ -290,7 +294,7 @@ public final class SaiyanKitSignature {
 		}
 		switch (id) {
 			case POWER_POLE -> powerPole(p);
-			case KAIOKEN_ATTACK -> kaiokenAttack(p);
+			case KAIOKEN_ATTACK -> kaiokenAttack(p, KAIOKEN_ATTACK);
 			case METEOR_SMASH -> meteorSmash(p);
 			case LIGHTNING -> lightning(p);
 			case METEOR_COMBO -> meteorCombo(p);
@@ -377,9 +381,9 @@ public final class SaiyanKitSignature {
 
 	// ---------------------------------------------------------------- Kaioken, Shift+Z: Kaioken Attack
 
-	/** A red streak 10 blocks straight ahead, through everyone in the line, each hit once. */
-	private static void kaiokenAttack(ServerPlayer p) {
-		cooldown(p, KAIOKEN_ATTACK);
+	/** A red streak 10 blocks straight ahead, through everyone in the line, each hit once (at the current step's Power). */
+	static void kaiokenAttack(ServerPlayer p, String id) {
+		cooldown(p, id);
 		Vec3 from = p.position();
 		Vec3 look = p.getLookAngle();
 		Vec3 dir = new Vec3(look.x, Math.max(-0.4, Math.min(0.4, look.y)), look.z).normalize();
@@ -398,7 +402,7 @@ public final class SaiyanKitSignature {
 				impact(p, e, 1.2f);
 			}
 		}
-		begin(p, KAIOKEN_ATTACK, true);
+		begin(p, id, true);
 		anim(p, ANIM_DASH);
 		ghost(p, from, to, KAIOKEN_COLOR);
 		p.teleportTo(to.x, to.y, to.z);

@@ -38,7 +38,7 @@ import net.minecraft.world.entity.player.Player;
 public final class SaiyanForms {
 	// progress keys: unlocked forms (K3: Kaioken III has been used)
 	public static final String SSJ = "ssj", FULL = "full", SSJ2 = "ssj2", SSJ3 = "ssj3", SSJ4 = "ssj4", SSG = "ssg", SSB = "ssb", K3 = "k3",
-			UI = SaiyanState.UI, MUI = "mui", BK = "bk";
+			UI = SaiyanState.UI, MUI = "mui", BK = "bk", K10 = "k10", K20 = "k20";
 	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
 	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh",
 			LOCKOUT = "uilock"; // no transforming until this game time (v0.18.2 Ultra Instinct ran dry; v0.18.3 any form)
@@ -46,11 +46,12 @@ public final class SaiyanForms {
 	 * v0.18.5: time as a Saiyan (toward Super Saiyan), kills in Super Saiyan (toward Full Power), time in Blue (toward Blue Kaioken); the
 	 * flicker (until, form ordinal + 1, cooldown until); M185: old saves' Blue Kaioken carried over once.
 	 */
+	public static final String T_K4 = "tk4", T_K10 = "tk10"; // v0.18.5 Kaioken rework: time at x4 (toward x10) and at x10 (toward x20)
 	public static final String T_SAIYAN = "ts", KILLS = "kssj", T_SSB = "tb", FLICKER = "flk", FLICKER_FORM = "flkf", FLICKER_CD = "flkcd", M185 = "m185";
 	/** v0.18.5: Great Apes so far, Golden ones so far (both kept for good), and the Great Ape on the wheel (after the first). */
 	public static final String APE_N = "apen", GOLD_N = "goldn", APE_WHEEL = "apew";
-	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI, BK, APE_WHEEL };
-	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE, T_SAIYAN, KILLS, T_SSB, FLICKER, FLICKER_FORM, FLICKER_CD, APE_N, GOLD_N };
+	private static final String[] UNLOCKS = { SSJ, FULL, SSJ2, SSJ3, SSJ4, SSG, SSB, K3, UI, MUI, BK, APE_WHEEL, K10, K20 };
+	private static final String[] CLOCKS = { T_SSJ, T_SSJ2, T_SSG, DODGES, LINE, T_SAIYAN, KILLS, T_SSB, FLICKER, FLICKER_FORM, FLICKER_CD, APE_N, GOLD_N, T_K4, T_K10 };
 
 	/** v0.18.5: when this player began charging at full Ki, for the flicker (no worlds or entities held). */
 	private static final Map<UUID, Long> AT_MAX = new ConcurrentHashMap<>();
@@ -64,11 +65,13 @@ public final class SaiyanForms {
 	static void clearSessionState() {
 		SHIELDED.clear();
 		AT_MAX.clear();
+		com.projecthero.mod.saiyan.kit.SaiyanKaioken.clearSessionState();
 	}
 
 	static void forget(UUID id) {
 		SHIELDED.remove(id);
 		AT_MAX.remove(id);
+		com.projecthero.mod.saiyan.kit.SaiyanKaioken.forget(id);
 	}
 
 	// ---------------------------------------------------------------- what is unlocked (client-safe)
@@ -82,6 +85,8 @@ public final class SaiyanForms {
 	public static boolean unlocked(Player p, SaiyanForm f) {
 		return switch (f) {
 			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> true;
+			case KAIOKEN_10 -> has(p, K10); // v0.18.5: 10 min at x4
+			case KAIOKEN_20 -> has(p, K10) && has(p, K20); // v0.18.5: 10 min at x10
 			case SSJ -> has(p, SSJ) && !has(p, FULL);
 			case SSJ_FULL -> has(p, FULL);
 			case SSJ2 -> has(p, SSJ2);
@@ -116,7 +121,7 @@ public final class SaiyanForms {
 	/** A line's forms, bottom to top, as this player climbs it (Ultra Instinct apart). */
 	private static List<SaiyanForm> ladder(Player p, SaiyanForm.Line line) {
 		return switch (line) {
-			case KAIOKEN -> List.of(SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3);
+			case KAIOKEN -> List.of(SaiyanForm.KAIOKEN_1); // v0.18.5: one form, entered at x2; Z raises the step (SaiyanKaioken)
 			case SUPER -> List.of(has(p, FULL) ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSJ3);
 			case PRIMAL -> List.of(SaiyanForm.SSJ4);
 			case DIVINE -> List.of(SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN);
@@ -128,7 +133,7 @@ public final class SaiyanForms {
 	public static List<SaiyanForm> wheel(Player p) {
 		List<SaiyanForm> out = new ArrayList<>();
 		for (SaiyanForm f : SaiyanForm.values()) {
-			if (unlocked(p, f)) {
+			if (unlocked(p, f) && (f.line != SaiyanForm.Line.KAIOKEN || f == SaiyanForm.KAIOKEN_1)) { // v0.18.5: one Kaioken on the wheel
 				out.add(f);
 			}
 		}
@@ -136,6 +141,11 @@ public final class SaiyanForms {
 	}
 
 	/** Going back down the same line (the enum's order: -Sign- hits softer than Blue but comes after it). -Sign- to Blue Kaioken is paid for. */
+	/** v0.18.5 Kaioken rework: Kaioken is always entered at x2, whichever step was asked for; only Z moves between the steps. */
+	private static SaiyanForm kaiokenEntry(SaiyanForm from, SaiyanForm to) {
+		return to.line == SaiyanForm.Line.KAIOKEN && from.line != SaiyanForm.Line.KAIOKEN ? SaiyanForm.KAIOKEN_1 : to;
+	}
+
 	private static boolean stepDown(SaiyanForm from, SaiyanForm to) {
 		return from != SaiyanForm.BASE && from.line == to.line && to.ordinal() < from.ordinal() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.SSB_KAIOKEN);
 	}
@@ -143,6 +153,7 @@ public final class SaiyanForms {
 	/** The Ki it takes to go from the current form to {@code to}. */
 	public static float cost(Player p, SaiyanForm to) {
 		SaiyanForm from = Saiyan.form(p);
+		to = kaiokenEntry(from, to);
 		if (to == SaiyanForm.BASE || to == from || stepDown(from, to)) {
 			return 0f;
 		}
@@ -191,7 +202,7 @@ public final class SaiyanForms {
 		if (!Saiyan.hasPower(p) || !p.isAlive() || p.isSpectator() || from.ape()) {
 			return Component.translatable("message.projecthero.saiyan.cant");
 		}
-		if (to == from) {
+		if (to == from || to.line == SaiyanForm.Line.KAIOKEN && from.line == SaiyanForm.Line.KAIOKEN) { // v0.18.5: Z moves between the steps
 			return Component.translatable("message.projecthero.saiyan.already_form", Component.translatable(to.nameKey()));
 		}
 		if (!unlocked(p, to)) {
@@ -297,7 +308,8 @@ public final class SaiyanForms {
 	}
 
 	/** Pays for and enters {@code to}, or says why not. */
-	public static boolean enter(ServerPlayer p, SaiyanForm to) {
+	public static boolean enter(ServerPlayer p, SaiyanForm asked) {
+		SaiyanForm to = kaiokenEntry(Saiyan.form(p), asked);
 		Component why = refusal(p, to);
 		if (why != null) {
 			Saiyan.say(p, why.copy().withStyle(ChatFormatting.GRAY));
@@ -329,6 +341,7 @@ public final class SaiyanForms {
 		if (s.form == to) {
 			return;
 		}
+		SaiyanUltraInstinct.formChanged(p); // v0.18.5: a new transformation may take an Energy Cell again
 		SaiyanState n = s.copy();
 		n.form = to;
 		n.formSince = p.level().getGameTime();
@@ -500,6 +513,11 @@ public final class SaiyanForms {
 	/** The locked forms worth showing next, in climbing order: each line's next step, then Ultra Instinct. Apes and SSJ4 apart. */
 	public static List<SaiyanForm> nextLocked(Player p) {
 		List<SaiyanForm> out = new ArrayList<>();
+		if (!has(p, K10)) { // v0.18.5 Kaioken rework: the next step's progress
+			out.add(SaiyanForm.KAIOKEN_10);
+		} else if (!has(p, K20)) {
+			out.add(SaiyanForm.KAIOKEN_20);
+		}
 		if (!has(p, SSJ)) {
 			out.add(SaiyanForm.SSJ);
 			apes(p, out);
@@ -558,6 +576,8 @@ public final class SaiyanForms {
 			case SSG -> Component.translatable(has(p, SSJ3) ? k + ".ready" : k);
 			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
 			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
+			case KAIOKEN_10 -> Component.translatable(k, left(p, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS));
+			case KAIOKEN_20 -> Component.translatable(has(p, K10) ? k : k + ".locked", left(p, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS));
 			case MASTERED_UI -> Component.translatable(k, clockOf(p, DODGES), SaiyanConfig.MASTERED_DODGES);
 			case GOLDEN_GREAT_APE -> Component.translatable(k, Math.min(clockOf(p, APE_N), SaiyanConfig.GOLDEN_APES), SaiyanConfig.GOLDEN_APES);
 			case SSJ4 -> Component.translatable(goldenReady(p) ? k : k + ".locked", Math.min(clockOf(p, GOLD_N), SaiyanConfig.SSJ4_GOLDENS), SaiyanConfig.SSJ4_GOLDENS);
@@ -739,6 +759,16 @@ public final class SaiyanForms {
 					unlock(p, SSJ3, SaiyanForm.SSJ3);
 				}
 			}
+			case KAIOKEN_3 -> { // v0.18.5 Kaioken rework: 10 min at x4 opens x10
+				if (!s.has(K10) && count(s, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS) >= SaiyanConfig.KAIOKEN_X10_TICKS) {
+					unlock(p, K10, SaiyanForm.KAIOKEN_10);
+				}
+			}
+			case KAIOKEN_10 -> { // ...and 10 min at x10 opens x20
+				if (!s.has(K20) && count(s, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS) >= SaiyanConfig.KAIOKEN_X20_TICKS) {
+					unlock(p, K20, SaiyanForm.KAIOKEN_20);
+				}
+			}
 			case SSB -> {
 				if (!s.has(BK) && count(s, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS) >= SaiyanConfig.SSB_KAIOKEN_TICKS) {
 					unlock(p, BK, SaiyanForm.SSB_KAIOKEN);
@@ -769,6 +799,8 @@ public final class SaiyanForms {
 			case UI_SIGN -> UI;
 			case MASTERED_UI -> MUI;
 			case GREAT_APE -> APE_WHEEL;
+			case KAIOKEN_10 -> K10;
+			case KAIOKEN_20 -> K20;
 			default -> null;
 		};
 	}

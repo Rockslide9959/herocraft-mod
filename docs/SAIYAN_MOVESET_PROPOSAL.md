@@ -7,7 +7,7 @@ SSJ4's Shift+G is back to the normal Kamehameha (their Dragon Fist and 10x Kameh
 `SaiyanSignatureGameTests`. The form drains stay as they are.
 
 **How damage works:** each move has a fixed range, written "lo to hi". The form's **Power %** puts the hit inside that range
-(damage = lo + (hi − lo) × Power). The Power values are: Base 0, Kaioken 15/25/35, SSJ 30, Full Power 35, SSJ2 45, SSJ3 60, SSJ4 65, God 70,
+(damage = lo + (hi − lo) × Power). The Power values are: Base 0, Kaioken 15/25/35/45/55 (x2/x3/x4/x10/x20), SSJ 30, Full Power 35, SSJ2 45, SSJ3 60, SSJ4 65, God 70,
 Blue 80, Blue Kaioken 90, UI Sign 75, Mastered UI 100, Great Ape 50, Golden Ape 65.
 
 **The rule:** each form swaps **one key, Shift+Z (the Solar Flare)**, for its own signature move. H, N and X never change. G (Ki
@@ -39,7 +39,7 @@ is the Silver Dragon Flash). Moves without a damage figure are the base kit's, s
 | Form | Click | R | Shift+R | G | Shift+G | Z / Shift+Z | Passives already in |
 |---|---|---|---|---|---|---|---|
 | Base | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / Solar Flare | Ki regen 4/s |
-| Kaioken I–III | Combo | **Rush, 6 hits, 30% shorter cooldown** | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Kaioken Attack** | 10/20/30% faster |
+| Kaioken x2–x20 | Combo | **Rush, 6 hits, 30% shorter cooldown** | Meteor | Ki Volley | Kamehameha | **Raise Kaioken** (tap Z: up a step + Kaioken Attack; hold Z: down) / **Kaioken Kamehameha** | 10/20/30/40/50% faster |
 | Super Saiyan | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Meteor Smash** | 50% KB resist, faster blasts |
 | Full Power SSJ | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Meteor Smash** | + Ki refills in form |
 | SSJ2 | Combo | Rush | Meteor | Ki Volley | Kamehameha | Spirit Bomb / **Lightning Strike** | melee chain lightning, 15% crit |
@@ -57,7 +57,7 @@ is the Silver Dragon Flash). Moves without a damage figure are the base kit's, s
 
 | Form | Move | What it does | Range | At that form | Cooldown |
 |---|---|---|---|---|---|
-| Kaioken I–III | **Kaioken Attack** | A red streak: dash 10 blocks straight through every enemy in the line, hitting each once | 22–44 | 25 / 28 / 30 | 10 s |
+| Kaioken x2–x20 | **Kaioken Attack** (v0.18.5: fired by every Z tap with the step up, not Shift+Z) | A red streak: dash 10 blocks straight through every enemy in the line, hitting each once | 22–44 | at the step's Power | 1 s (the Z cooldown) |
 | SSJ, Full Power | **Meteor Smash** | Leap at the targeted enemy (up to 12 blocks), double-fist hammer down, small shockwave (3 blocks, half damage) | 26–52 | 34 / 35 | 12 s |
 | SSJ2 | **Lightning Strike** | Points up: a bolt hits the targeted enemy (up to 24 blocks), then jumps to 3 more within 5 blocks at half damage | 28–56 | 41 (20 chained) | 12 s |
 | SSJ3 | **Dragon Fist** | Dash punch; a golden dragon bursts out and pierces everyone along 16 blocks | 40–80 | 64 | 20 s |

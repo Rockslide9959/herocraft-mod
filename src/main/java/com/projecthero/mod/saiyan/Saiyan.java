@@ -555,7 +555,7 @@ public final class Saiyan {
 		reconcile(player);
 	}
 
-	static DustParticleOptions dust(int argb, float size) {
+	public static DustParticleOptions dust(int argb, float size) {
 		return new DustParticleOptions(new Vector3f(((argb >> 16) & 0xFF) / 255f, ((argb >> 8) & 0xFF) / 255f, (argb & 0xFF) / 255f), size);
 	}
 

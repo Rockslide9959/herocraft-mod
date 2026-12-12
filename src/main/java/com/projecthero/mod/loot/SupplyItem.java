@@ -107,10 +107,16 @@ public class SupplyItem extends Item {
 		return stack;
 	}
 
+	/** v0.18.5 (user): Ultra Instinct takes only one Energy Cell per transformation. */
+	private static Component saiyanCellRefusal(ServerPlayer player) {
+		return com.projecthero.mod.saiyan.Saiyan.hasPower(player)
+				? com.projecthero.mod.saiyan.SaiyanUltraInstinct.cellRefusal(player) : null;
+	}
+
 	/** A cheap check before the animation starts (only where the answer is known up front). */
 	private Component refusalAtStart(ServerPlayer player) {
 		return switch (kind) {
-			case ENERGY_CELL -> EnergyCellTargets.first(player) == null ? noMeter() : null;
+			case ENERGY_CELL -> EnergyCellTargets.first(player) == null ? noMeter() : saiyanCellRefusal(player);
 			case MED_KIT -> needsMedKit(player) ? null : Component.translatable("item.projecthero.med_kit.refused").withStyle(ChatFormatting.RED);
 			default -> null;
 		};
@@ -120,12 +126,19 @@ public class SupplyItem extends Item {
 	public Component applyEffect(ServerPlayer player) {
 		switch (kind) {
 			case ENERGY_CELL -> {
+				Component ui = saiyanCellRefusal(player);
+				if (ui != null) {
+					return ui;
+				}
 				EnergyCellTargets.Result r = EnergyCellTargets.apply(player, ENERGY_FRACTION);
 				if (r == EnergyCellTargets.Result.NO_METER) {
 					return noMeter();
 				}
 				if (r == EnergyCellTargets.Result.ALREADY_FULL) {
 					return Component.translatable("item.projecthero.energy_cell.full").withStyle(ChatFormatting.RED);
+				}
+				if (com.projecthero.mod.saiyan.Saiyan.hasPower(player)) {
+					com.projecthero.mod.saiyan.SaiyanUltraInstinct.cellTaken(player);
 				}
 				return null;
 			}

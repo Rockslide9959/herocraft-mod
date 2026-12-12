@@ -293,6 +293,9 @@ final class SaiyanKitKi {
 	/** v0.18.5: the beam's outer colour (the Kamehameha's is its own colour). */
 	private static int edge(Run r, SaiyanForm f) {
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		if (b != null && SaiyanKitSignature.KAIOKEN_KAME.equals(r.id) && f.kaiokenLevel() > 0) {
+			return f.auraColor & 0xFFFFFF; // v0.18.5: the red edge deepens with the step (it widens with it below)
+		}
 		return b == null ? kameColor(f) : b.edge();
 	}
 
@@ -478,7 +481,7 @@ final class SaiyanKitKi {
 		r.fireTicks = fireTicks(r);
 		SaiyanKitSignature.Beam spec = SaiyanKitSignature.beamOf(r.id);
 		if (spec != null && spec.hp() > 0f && !p.getAbilities().instabuild) {
-			float cost = spec.hp() * (SaiyanKitSignature.KAIOKEN_KAME.equals(spec.id()) ? Math.max(1, Saiyan.form(p).kaiokenLevel()) : 1);
+			float cost = SaiyanKitSignature.KAIOKEN_KAME.equals(spec.id()) ? Math.min(8f, spec.hp() * Math.max(1, Saiyan.form(p).kaiokenLevel())) : spec.hp(); // v0.18.5: 8 at most (x20)
 			p.setHealth(Math.max(2f, p.getHealth() - cost)); // like Kaioken: never below a heart, never a kill
 		}
 		if (spec != null && spec.homing()) {

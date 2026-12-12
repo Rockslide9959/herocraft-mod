@@ -67,7 +67,12 @@ public final class SaiyanConfig {
 	public static final int BURN_EVERY = 10;
 	/** How long the transformation burst plays (the client's animation). */
 	public static final int TRANSFORM_BURST_TICKS = 16;
-	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30 };
+	/** v0.18.5 Kaioken rework: x2, x3, x4, x10, x20. */
+	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30, 0.40, 0.50 };
+	/** v0.18.5 Kaioken rework: time at x4 opens x10, time at x10 opens x20. */
+	public static final long KAIOKEN_X10_TICKS = 10L * MIN, KAIOKEN_X20_TICKS = 10L * MIN;
+	/** v0.18.5 Kaioken rework: Z held this long steps Kaioken down instead of raising it. */
+	public static final int KAIOKEN_HOLD = 8;
 	public static final double SSJ_KNOCKBACK_RESIST = 0.50;
 	public static final double SSJ4_ARMOR = 8.0;
 	public static final int SSJ4_HEAL_EVERY = 2 * S;

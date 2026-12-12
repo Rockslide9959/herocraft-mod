@@ -223,6 +223,10 @@ public final class SaiyanKit {
 
 	/** A key went down ({@code down}) or up for move {@code id}. */
 	public static void press(ServerPlayer p, String id, boolean down) {
+		if (SaiyanKitSignature.KAIOKEN_RAISE.equals(id)) {
+			SaiyanKaioken.press(p, down); // v0.18.5: tap raises, hold lowers
+			return;
+		}
 		if (SPIRIT_BOMB.equals(id) && (!down || RUNS.get(p.getUUID()) == null)) {
 			SaiyanSpiritBomb.press(p, down);
 			return;
@@ -268,6 +272,7 @@ public final class SaiyanKit {
 	/** Every server tick for every Saiyan. */
 	public static void tick(ServerPlayer p) {
 		SaiyanSpiritBomb.tick(p);
+		SaiyanKaioken.tick(p);
 		tickKit(p);
 	}
 
@@ -702,7 +707,7 @@ public final class SaiyanKit {
 	/** The Ki colour of the form: blasts and beams. */
 	public static int kiColor(SaiyanForm f) {
 		return switch (f) {
-			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, GREAT_APE, GOLDEN_GREAT_APE -> 0x4FB6FF;
+			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20, GREAT_APE, GOLDEN_GREAT_APE -> 0x4FB6FF;
 			case SSJ, SSJ_FULL, SSJ2, SSJ3 -> 0x8FE0FF;
 			case SSJ4 -> 0xFF4A32;
 			case SSG -> 0xFF7A3C;

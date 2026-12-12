@@ -76,8 +76,9 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	/** v0.18.2 entry Ki, about 40% lower: one step each, so a change shows exactly which form moved. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void entryKiIsTheLowerV0182Price(GameTestHelper helper) {
-		// v0.18.5: halved with the 100 Ki bar (were 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9 x4), and neither ape costs Ki (Golden was 36)
-		float[] now = { 0f, 3f, 6f, 9f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 4.5f, 4.5f, 0f, 0f };
+		// v0.18.5: halved with the 100 Ki bar (were 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9 x4), and neither ape costs Ki (Golden was 36).
+		// The Kaioken rework: every step says 3 (Kaioken is always entered at x2 for 3; Z moves between steps for free), x10 and x20 last.
+		float[] now = { 0f, 3f, 3f, 3f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 4.5f, 4.5f, 0f, 0f, 3f, 3f };
 		for (SaiyanForm f : SaiyanForm.values()) {
 			helper.assertTrue(Math.abs(f.entryKi - now[f.ordinal()]) < 1.0e-4f, f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
 		}
@@ -453,5 +454,31 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0 && SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "free again once it runs out");
 			helper.succeed();
 		});
+	}
+
+	/** v0.18.5 (user): one Energy Cell per Ultra Instinct transformation; a second is refused and kept; re-entering allows one again. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraInstinctTakesOneEnergyCell(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
+		net.minecraft.world.item.ItemStack cells = new net.minecraft.world.item.ItemStack(com.projecthero.mod.loot.LootItems.ENERGY_CELL, 3);
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cells);
+		Saiyan.setKi(p, 10f);
+		cells.finishUsingItem(p.level(), p);
+		helper.assertTrue(cells.getCount() == 2 && Saiyan.ki(p) > 40f, "the first cell works: " + Saiyan.ki(p) + " Ki, " + cells.getCount() + " left");
+		Saiyan.setKi(p, 10f);
+		cells.finishUsingItem(p.level(), p);
+		helper.assertTrue(cells.getCount() == 2 && Saiyan.ki(p) < 11f, "the second is refused and kept: " + Saiyan.ki(p) + " Ki, " + cells.getCount() + " left");
+		helper.assertTrue(SaiyanUltraInstinct.cellRefusal(p) != null, "with the message");
+		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+		cells.finishUsingItem(p.level(), p);
+		helper.assertTrue(cells.getCount() == 1, "Mastered is a new transformation: one more");
+		SaiyanForms.set(p, SaiyanForm.BASE);
+		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
+		Saiyan.setKi(p, 10f);
+		cells.finishUsingItem(p.level(), p);
+		helper.assertTrue(cells.getCount() == 0 && Saiyan.ki(p) > 40f, "leaving and coming back allows one again");
+		helper.succeed();
 	}
 }

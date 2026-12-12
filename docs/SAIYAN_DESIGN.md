@@ -46,7 +46,7 @@ it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% he
 | Form | Power | Less damage | Entry Ki | Ki/s | Extra |
 |---|---|---|---|---|---|
 | Base | 0% | 25% | - | - | |
-| Kaioken I / II / III | 15 / 25 / 35% | 25% | 3 / 6 / 9 | 1 / 2 / 3 | 0.5 / 1 / 1.5 HP/s (never under 1 heart), speed +10/20/30%, 6-hit Rush, -30% Rush cooldown |
+| Kaioken x2 / x3 / x4 / x10 / x20 | 15 / 25 / 35 / 45 / 55% | 25% | 3 (enter at x2) | 1 / 2 / 3 / 5 / 8 | 0.5 / 1 / 1.5 / 2.5 / 4 HP/s (never under 1 heart), speed +10/20/30/40/50%, 6-hit Rush, -30% Rush cooldown |
 | Super Saiyan | 30% | 40% | 6 | 0.5 | 50% knockback resistance, blasts 25% faster |
 | Full Power | 35% | 45% | 3 | 0.125 | the same, and Ki regen |
 | Super Saiyan 2 | 45% | 50% | 9 | 0.75 | lightning to 3 enemies (40%), 15% crit |
@@ -161,7 +161,7 @@ Films: `sh scratchpad/v0182/saiyan_forms/film.sh`, in `docs/screenshots/v0.18.2/
 
 Blocks a second, final: walking bonuses do not stack. Cruise is 15 in every form. The numbers live in `flight/FlightSpeeds` (`FLIGHT_SPEEDS.md`).
 
-| | Base | Kaioken I / II / III | SSJ | Full | SSJ2 | SSJ3 | SSJ4 | God | -Sign- | Blue | Blue Kaioken | Mastered |
+| | Base | Kaioken x2 / x3 / x4 (x10, x20 as x4) | SSJ | Full | SSJ2 | SSJ3 | SSJ4 | God | -Sign- | Blue | Blue Kaioken | Mastered |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Sprint | 45 | 47 / 49 / 51 | 49 | 50 | 53 | 56 | 59 | 62 | 63 | 65 | 68 | 70 |
 | Boost | 65 | 68 / 71 / 74 | 71 | 74 | 78 | 84 | 89 | 94 | 96 | 100 | 105 | 110 |
@@ -301,7 +301,7 @@ User: "the auras need to be upgraded to look better", "ssg and ssb should have a
 "by default is brown but changes colour with the form". Visuals only.
 
 - **Look ids**: `saiyan/SaiyanLook` (one per form, ids = `SaiyanForm.key`; holds the tail colour). A form wears `SaiyanForm.look()`.
-  Kaioken I-III is a level burning red outside whatever look is on; Super Saiyan Blue Kaioken has it built in.
+  Kaioken (x2 to x20) is a level burning red outside whatever look is on; Super Saiyan Blue Kaioken has it built in.
 - **Aura numbers**: `client/saiyan/aura/SaiyanAuraStyle`, one per look (colours, tongue shapes, height, speed, sway, bolts, embers).
   Base: white, only when charging. Super Saiyan: sharp gold that closes over the head; Full Power paler and calmer; 2 tighter, faster, with
   lightning; 3 huge, more lightning. 4: heavy crimson. God and Blue: loose real fire. Ultra Instinct: thin slow wisps, silver when mastered.
@@ -477,3 +477,15 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
 - **FOV:** the hand pass uses a fixed field of view, so FOV 70 and 110 look the same (checked on film, wide and slim arms).
 - **Removed:** round 2's elbow fold (`kameFpElbow`) and the old cupped hold no longer drive the Kamehameha.
 - **Points:** the right-handed constants at the top of `SaiyanKameFpArms`, mirrored for a left-hander.
+
+## Kaioken rework (v0.18.5, user)
+
+- One Kaioken form on the wheel and the H line (`SaiyanForms.wheel`/ladder show only `KAIOKEN_1`); it always starts at x2 for 3 Ki.
+- The steps are form constants `KAIOKEN_1/2/3/10/20` (x2/x3/x4/x10/x20, `SaiyanForm.KAIOKEN_STEPS`). The old keys `kaioken_2/3` stay, so a save that was in Kaioken II/III loads at x3/x4.
+  10 and 20 sit at the end of the enum so the ordinals used by the wheel payload and the flicker stay put.
+- `SaiyanKaioken`: Z tap (released before `KAIOKEN_HOLD` = 8 ticks) = Raise Kaioken (up a step + `kaiokenAttack`, 1 s cooldown, at x20 only the attack);
+  hold Z = step down, no attack. A locked step says why (`message.projecthero.saiyan.kaioken.locked`).
+- Unlocks: x2/x3/x4 from the start; x10 after 10 min at x4 (`tk4` clock, `k10`), x20 after 10 min at x10 (`tk10`, `k20`).
+- Shift+Z = Kaioken Kamehameha: +15% damage and +0.2 width per step above x2, edge in the step's aura red, 1 heart a step (4 at most).
+- HUD: a red `x2`..`x20` tag right of the Ki meter, pulsing faster at higher steps (`SaiyanHud`). Flight: x10/x20 use the x4 speeds.
+- Ultra Instinct takes one Energy Cell per transformation (`SaiyanUltraInstinct.cellRefusal/cellTaken`, reset when the form changes).

@@ -17,9 +17,12 @@ import java.util.Locale;
 public enum SaiyanForm {
 	BASE("base", Line.NONE, 0f, 0.25f, 0f, 0f, 0f, 0xFF1C1A1A, 0xFFEFF4FF),
 	// v0.18.5 (user): the Ki bar went from 200 to 100, so every entry and drain below is half what it was; each form lasts as long.
+	// v0.18.5 Kaioken rework (user: "build the kaioken rework please"): ONE Kaioken form, always entered at x2 (3 Ki); Z raises it a step,
+	// holding Z lowers it (SaiyanKaioken). The steps are these constants: kaioken_1/2/3 keep their old keys as x2/x3/x4 (so old saves in
+	// Kaioken II or III load at x3 or x4), and x10 / x20 are appended at the end of the enum so no ordinal moves.
 	KAIOKEN_1("kaioken_1", Line.KAIOKEN, 0.15f, 0.25f, 3f, 1f, 0.5f, 0xFF1C1A1A, 0xFFFF5A4A),
-	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 6f, 2f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
-	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 9f, 3f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
+	KAIOKEN_2("kaioken_2", Line.KAIOKEN, 0.25f, 0.25f, 3f, 2f, 1f, 0xFF1C1A1A, 0xFFFF3A2E),
+	KAIOKEN_3("kaioken_3", Line.KAIOKEN, 0.35f, 0.25f, 3f, 3f, 1.5f, 0xFF1C1A1A, 0xFFFF1E1E),
 	SSJ("ssj", Line.SUPER, 0.30f, 0.40f, 6f, 0.5f, 0f, 0xFFFFD84A, 0xFFFFE066),
 	/** Full Power Super Saiyan: replaces SSJ once it is mastered. */
 	SSJ_FULL("ssj_full", Line.SUPER, 0.35f, 0.45f, 3f, 0.125f, 0f, 0xFFFFE27A, 0xFFFFEE9A),
@@ -34,7 +37,15 @@ public enum SaiyanForm {
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 4.5f, 2f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
 	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 4.5f, 2.25f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
 	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
-	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 0f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
+	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 0f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A),
+	/** v0.18.5 Kaioken x10: 10 minutes at x4 unlocks it. */
+	KAIOKEN_10("kaioken_10", Line.KAIOKEN, 0.45f, 0.25f, 3f, 5f, 2.5f, 0xFF1C1A1A, 0xFFFF1010),
+	/** v0.18.5 Kaioken x20: 10 minutes at x10 unlocks it. */
+	KAIOKEN_20("kaioken_20", Line.KAIOKEN, 0.55f, 0.25f, 3f, 8f, 4f, 0xFF1C1A1A, 0xFFFF0000);
+
+	/** v0.18.5: the Kaioken steps, bottom to top (x2, x3, x4, x10, x20). */
+	public static final SaiyanForm[] KAIOKEN_STEPS = { KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 };
+	private static final int[] KAIOKEN_TIMES = { 2, 3, 4, 10, 20 };
 
 	/** The old name of the silver form, for code written before v0.18.2. */
 	public static final SaiyanForm ULTRA = MASTERED_UI;
@@ -77,9 +88,20 @@ public enum SaiyanForm {
 		return burn > 0f;
 	}
 
-	/** 1..3 for Kaioken I-III, 0 otherwise. */
+	/** 1..5 for the Kaioken steps x2, x3, x4, x10, x20; 0 otherwise. */
 	public int kaiokenLevel() {
-		return line == Line.KAIOKEN ? ordinal() - KAIOKEN_1.ordinal() + 1 : 0;
+		for (int i = 0; i < KAIOKEN_STEPS.length; i++) {
+			if (KAIOKEN_STEPS[i] == this) {
+				return i + 1;
+			}
+		}
+		return 0;
+	}
+
+	/** The Kaioken multiplier of this step (2, 3, 4, 10, 20; 0 outside Kaioken). */
+	public int kaiokenTimes() {
+		int l = kaiokenLevel();
+		return l == 0 ? 0 : KAIOKEN_TIMES[l - 1];
 	}
 
 	/** Super Saiyan or Full Power Super Saiyan. */

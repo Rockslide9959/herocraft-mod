@@ -147,9 +147,7 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void halfTheDrainOnHalfTheBarLastsAsLong(GameTestHelper helper) {
 		java.util.Map<SaiyanForm, float[]> old = new java.util.EnumMap<>(SaiyanForm.class); // entry, drain on the 200 bar
-		old.put(SaiyanForm.KAIOKEN_1, new float[] { 6f, 2f });
-		old.put(SaiyanForm.KAIOKEN_2, new float[] { 12f, 4f });
-		old.put(SaiyanForm.KAIOKEN_3, new float[] { 18f, 6f });
+		old.put(SaiyanForm.KAIOKEN_1, new float[] { 6f, 2f }); // (x3 / x4 now enter at x2's price: the Kaioken rework, see kaiokenStepsDrainAndBurn)
 		old.put(SaiyanForm.SSJ, new float[] { 12f, 1f });
 		old.put(SaiyanForm.SSJ_FULL, new float[] { 6f, 0.25f });
 		old.put(SaiyanForm.SSJ2, new float[] { 18f, 1.5f });
@@ -244,18 +242,83 @@ public class SaiyanGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hClimbsKaiokenFromTheStart(GameTestHelper helper) {
+		// v0.18.5 Kaioken rework: one Kaioken form, always entered at x2 for 3 Ki; Z (not H) moves between the steps
 		ServerPlayer p = saiyan(helper);
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 30, EPS, "straight to III: 18 and 6 for each skipped (v0.18.5: halved with the bar)");
+		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 3, EPS, "asking for x4 from Base still enters at x2's price");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.SSJ) && !SaiyanForms.enter(p, SaiyanForm.SSG), "the rest is locked");
-		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3 }) {
-			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == f, "H: " + f + ", was " + Saiyan.form(p));
-		}
-		near(helper, Saiyan.ki(p), 82, EPS, "3, 6 and 9 Ki");
-		helper.assertTrue(!SaiyanForms.pressNext(p), "the top of the line");
-		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1), "back down");
-		near(helper, Saiyan.ki(p), 82, EPS, "for free");
+		helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_1, "H: Kaioken x2, was " + Saiyan.form(p));
+		near(helper, Saiyan.ki(p), 97, EPS, "3 Ki");
+		helper.assertTrue(!SaiyanForms.pressNext(p), "H goes no higher: Z raises the step");
+		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.KAIOKEN_3), "nor does the wheel");
+		helper.assertTrue(SaiyanForms.wheel(p).stream().filter(f -> f.line == SaiyanForm.Line.KAIOKEN).toList().equals(java.util.List.of(SaiyanForm.KAIOKEN_1)),
+				"one Kaioken on the wheel: " + SaiyanForms.wheel(p));
 		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "Shift+H: Base");
-		near(helper, SaiyanForms.cost(p, SaiyanForm.KAIOKEN_3), 18, EPS, "mastered: no surcharge");
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.KAIOKEN_3) && Saiyan.form(p) == SaiyanForm.KAIOKEN_1, "an old x4 pick lands on x2");
+		helper.succeed();
+	}
+
+	/** v0.18.5 Kaioken rework: each step's Power, speed, drain and burn (the user's table). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void kaiokenStepsDrainAndBurn(GameTestHelper helper) {
+		float[][] want = { { 2, .15f, 1, .5f }, { 3, .25f, 2, 1 }, { 4, .35f, 3, 1.5f }, { 10, .45f, 5, 2.5f }, { 20, .55f, 8, 4 } };
+		for (int i = 0; i < want.length; i++) {
+			SaiyanForm f = SaiyanForm.KAIOKEN_STEPS[i];
+			helper.assertTrue(f.kaiokenTimes() == (int) want[i][0], f + " is x" + f.kaiokenTimes());
+			near(helper, f.power, want[i][1], EPS, f + " power");
+			near(helper, f.drain, want[i][2], EPS, f + " Ki a second");
+			near(helper, f.burn, want[i][3], EPS, f + " health a second");
+			near(helper, SaiyanConfig.KAIOKEN_SPEED[i], 0.1 * (i + 1), EPS, f + " speed");
+			near(helper, f.entryKi, 3, EPS, f + " entry");
+		}
+		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_20);
+		Saiyan.setKi(p, 50f);
+		kiStep(helper, p, 1, -8f / 20f, "x20 really drains 8 a second", helper::succeed);
+	}
+
+	/** v0.18.5 Kaioken rework: x10 waits for 10 minutes at x4, x20 for 10 minutes at x10. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void kaiokenX10WaitsForTenMinutesAtX4(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
+		helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10) && !SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "locked at first");
+		helper.assertTrue(!com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_3, "Z at x4 says why and stays");
+		edit(p, s -> s.progress.put(SaiyanForms.T_K4, (long) SaiyanConfig.KAIOKEN_X10_TICKS - 2));
+		helper.runAfterDelay(1, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "not a tick early");
+		});
+		helper.runAfterDelay(4, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "10 minutes at x4 opens x10");
+			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "x20 still waits");
+			helper.assertTrue(com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_10, "Z climbs to x10");
+			edit(p, s -> s.progress.put(SaiyanForms.T_K10, (long) SaiyanConfig.KAIOKEN_X20_TICKS - 2));
+		});
+		helper.runAfterDelay(8, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "10 minutes at x10 opens x20");
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.5 Kaioken rework: a save from inside Kaioken III loads at x4 (the old keys stay). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void anOldKaioken3SaveLoadsAtX4(GameTestHelper helper) {
+		JsonObject old = new JsonObject();
+		old.addProperty("has_power", true);
+		old.addProperty("ki", 80f);
+		old.addProperty("form", "kaioken_3");
+		JsonObject progress = new JsonObject();
+		progress.addProperty(SaiyanForms.K3, 1L);
+		old.add("progress", progress);
+		SaiyanState s = SaiyanState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+		helper.assertTrue(s.form == SaiyanForm.KAIOKEN_3 && s.form.kaiokenTimes() == 4, "kaioken_3 is x4: " + s.form);
+		JsonObject two = old.deepCopy();
+		two.addProperty("form", "kaioken_2");
+		helper.assertTrue(SaiyanState.CODEC.parse(JsonOps.INSTANCE, two).getOrThrow().form.kaiokenTimes() == 3, "kaioken_2 is x3");
+		ServerPlayer p = player(helper);
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, s);
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.KAIOKEN_3, "in Kaioken x4");
+		helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "the old K3 key opens nothing new");
 		helper.succeed();
 	}
 
@@ -271,7 +334,7 @@ public class SaiyanGameTests implements FabricGameTest {
 				});
 			}
 			SaiyanForm first = mastered ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ;
-			SaiyanForm[][] lines = { { SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2, SaiyanForm.KAIOKEN_3 }, { first, SaiyanForm.SSJ2, SaiyanForm.SSJ3 },
+			SaiyanForm[][] lines = { { SaiyanForm.KAIOKEN_1 }, { first, SaiyanForm.SSJ2, SaiyanForm.SSJ3 },
 					{ SaiyanForm.SSJ4 }, { SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN } };
 			for (SaiyanForm[] line : lines) {
 				float climb = 0f;

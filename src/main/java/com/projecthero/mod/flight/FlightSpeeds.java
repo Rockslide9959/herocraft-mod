@@ -118,7 +118,7 @@ public enum FlightSpeeds {
 		return switch (form) {
 			case KAIOKEN_1 -> SAIYAN_KAIOKEN_1;
 			case KAIOKEN_2 -> SAIYAN_KAIOKEN_2;
-			case KAIOKEN_3 -> SAIYAN_KAIOKEN_3;
+			case KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> SAIYAN_KAIOKEN_3; // v0.18.5: the higher steps fly like x4
 			case SSJ -> SAIYAN_SSJ;
 			case SSJ_FULL -> SAIYAN_SSJ_FULL;
 			case SSJ2 -> SAIYAN_SSJ2;
