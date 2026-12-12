@@ -571,6 +571,11 @@ public final class SpinValkyrie {
 		}
 	}
 
+	/** The running call ends where she is (for the tests). */
+	public static void endCall(ServerPlayer player) {
+		CALLS.remove(player.getUUID());
+	}
+
 	/** She is coming right now (for the tests). */
 	public static boolean galloping(ServerPlayer player) {
 		return CALLS.containsKey(player.getUUID());

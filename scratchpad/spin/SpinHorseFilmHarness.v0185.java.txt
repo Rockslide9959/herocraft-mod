@@ -1,0 +1,266 @@
+// v0.18.5 Spin same-horse film harness (self-driving, self-closing, 3 min limit). To use: node scratchpad/spin/spin_horse_film_v0185.js on,
+// write run/spinhorse.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient.
+// `node scratchpad/spin/spin_saddle_film_v0185.js off` before committing; `... post` turns the frames into an MP4 + frame sheet.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.spin.Spin;
+import com.projecthero.mod.spin.SpinAbilityManager;
+import com.projecthero.mod.spin.SpinValkyrie;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/spin/SpinHorseFilmHarness.v0185.java.txt. */
+public final class SpinHorseFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile File film;
+	private static volatile int ticks;
+	private static volatile boolean recording;
+	private static int frame;
+	private static BlockPos centre;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("spinhorse.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (recording && film != null && mc.level != null) {
+				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "spinhorse-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			recording = false;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "spinhorse-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static boolean serverTrue(java.util.function.Predicate<ServerPlayer> fn) {
+		boolean[] b = new boolean[1];
+		server(p -> b[0] = fn.test(p));
+		return b[0];
+	}
+
+	private static void shot(String name) {
+		ticks(1);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(2);
+	}
+
+	private static void caption(String s) {
+		server(p -> p.displayClientMessage(Component.literal(s), true));
+	}
+
+	/** The real Shift key, as the player would press it (the client sends it to the server). */
+	private static void shift(boolean down) {
+		client(() -> MC.options.keyShift.setDown(down));
+	}
+
+	private static void pad(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		BlockPos c = centre;
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY() - 3, c.getZ() - 20, c.getX() + 20, c.getY() - 1, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+		}
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY(), c.getZ() - 20, c.getX() + 20, c.getY() + 12, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+		}
+	}
+
+	private static boolean mounted(ServerPlayer p) {
+		return p.getVehicle() != null && p.getVehicle() == SpinValkyrie.find(p);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(854, 480);
+			String world = "SPINSADDLE_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(5000);
+			BlockPos c = p.blockPosition();
+			int y = p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+			centre = new BlockPos(c.getX(), y, c.getZ());
+			pad(p);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.getInventory().clearContent();
+			Spin.grant(p);
+			p.connection.teleport(centre.getX() + 0.5, centre.getY(), centre.getZ() + 0.5, 0f, 15f);
+			Spin.clearCooldowns(p);
+		});
+		ticks(40);
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.getToasts().clear();
+		});
+		// whistle her up, name her, ride off
+		server(p -> com.projecthero.mod.spin.SpinMoves.use(p, SpinAbilityManager.VALKYRIE));
+		until("in her saddle", 400, () -> serverTrue(SpinHorseFilmHarness::mounted));
+		server(p -> p.getVehicle().setCustomName(Component.literal("Silver Bullet")));
+		java.util.UUID[] id = new java.util.UUID[1];
+		server(p -> id[0] = p.getVehicle().getUUID());
+		film = new File(new File(out, "horse"), "screenshots");
+		film.mkdirs();
+		frame = 0;
+		recording = true;
+		caption("Silver Bullet. Leaving her here...");
+		ticks(30);
+		shot("named_horse");
+		server(p -> p.stopRiding());
+		ticks(10);
+		recording = false;
+		// travel 800 blocks away, far past render distance, and wait for her chunk to sleep
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			int x = centre.getX() + 800, z = centre.getZ();
+			l.getChunk(x >> 4, z >> 4);
+			int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			centre = new BlockPos(x, y, z);
+			pad(p);
+			p.connection.teleport(x + 0.5, y, z + 0.5, 0f, 15f);
+		});
+		until("her chunk asleep", 2400, () -> serverTrue(p -> {
+			for (ServerLevel l : p.server.getAllLevels()) {
+				if (l.getEntity(id[0]) != null) {
+					return false;
+				}
+			}
+			return true;
+		}));
+		log("her chunk is asleep, 800 blocks away");
+		ticks(40);
+		client(() -> MC.gui.getChat().clearMessages(false));
+		frame = 0;
+		film = new File(new File(out, "call"), "screenshots");
+		film.mkdirs();
+		recording = true;
+		caption("800 blocks away. Shift+X...");
+		ticks(30);
+		server(p -> {
+			Spin.clearCooldowns(p);
+			com.projecthero.mod.spin.SpinMoves.use(p, SpinAbilityManager.VALKYRIE);
+		});
+		until("she arrives", 400, () -> serverTrue(p -> SpinValkyrie.find(p) != null));
+		boolean same = serverTrue(p -> SpinValkyrie.find(p).getUUID().equals(id[0]));
+		log("arrived: same UUID=" + same);
+		ticks(25);
+		shot("same_horse_arrives");
+		until("mounted", 200, () -> serverTrue(SpinHorseFilmHarness::mounted));
+		server(p -> p.displayClientMessage(Component.literal("Silver Bullet came back: the same horse"), true));
+		ticks(40);
+		recording = false;
+		log("RESULT same=" + same);
+	}
+}

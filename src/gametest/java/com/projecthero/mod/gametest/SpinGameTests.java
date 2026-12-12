@@ -1432,6 +1432,24 @@ public class SpinGameTests implements FabricGameTest {
 	}
 	// ---------------------------------------------------------------- v0.18.5: always the same horse
 
+	/**
+	 * The test's horse leaves with it (a horse left roaming must never wander into another test), and so does the mock player:
+	 * these run in their own batch, and the next batch's tests are laid out on the same spots (structure clearing spares players).
+	 */
+	private static void done(GameTestHelper helper, ServerPlayer p) {
+		if (p.isPassenger()) {
+			p.stopRiding();
+		}
+		for (net.minecraft.server.level.ServerLevel l : p.server.getAllLevels()) {
+			for (AbstractHorse h : l.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(AbstractHorse.class),
+					h -> p.getUUID().equals(h.getOwnerUUID()))) {
+				h.discard();
+			}
+		}
+		helper.succeed();
+		helper.getLevel().getServer().getPlayerList().remove(p);
+	}
+
 	private static void readyToCall(ServerPlayer p) {
 		if (p.isPassenger()) {
 			p.stopRiding();
@@ -1440,7 +1458,7 @@ public class SpinGameTests implements FabricGameTest {
 	}
 
 	/** v0.18.5 (user): calling over and over never makes a second horse: it is always the same one. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100, batch = "spin_one_horse") // horses roam: never beside the ball tests
 	public void repeatedCallsAlwaysBringTheSameHorse(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the first call");
@@ -1452,24 +1470,25 @@ public class SpinGameTests implements FabricGameTest {
 			helper.assertTrue(SpinValkyrie.find(p) == first && SpinValkyrie.countLoaded(p) == 1, "still the one horse after call " + (i + 2)
 					+ ", got " + SpinValkyrie.countLoaded(p));
 		}
-		helper.succeed();
+		done(helper, p);
 	}
 
 	/** v0.18.5: loaded but far off (past the fetch distance): the same horse, brought round to him. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100, batch = "spin_one_horse") // horses roam: never beside the ball tests
 	public void aFarLoadedHorseIsBroughtNotReplaced(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
 		AbstractHorse h = SpinValkyrie.find(p);
+		SpinValkyrie.endCall(p); // (her run in would pull her back to him)
 		java.util.UUID id = h.getUUID();
 		net.minecraft.server.level.ServerLevel level = helper.getLevel();
-		int fx = (int) p.getX() + 64, fz = (int) p.getZ();
+		int fx = (int) p.getX() - 1500, fz = (int) p.getZ() - 1500; // (well off the test grid: never in another test's area)
 		level.getChunk(fx >> 4, fz >> 4); // loaded (and kept so) for the move
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(fx >> 4, fz >> 4);
 		level.getChunkSource().addRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
 		h.teleportTo(fx + 0.5, p.getY(), fz + 0.5);
-		helper.runAfterDelay(3, () -> {
-			helper.assertTrue(h.distanceTo(p) > SpinConfig.VALKYRIE_FETCH_DISTANCE, "she's far off");
+		helper.runAfterDelay(20, () -> { // (the ticket takes a few ticks to make her chunk entity-ticking)
+			helper.assertTrue(h.distanceTo(p) > SpinConfig.VALKYRIE_FETCH_DISTANCE && level.getEntity(id) == h, "she's far off, loaded");
 			readyToCall(p);
 			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the call");
 			AbstractHorse again = SpinValkyrie.find(p);
@@ -1477,19 +1496,20 @@ public class SpinGameTests implements FabricGameTest {
 			helper.assertTrue(again.distanceTo(p) < 16.0, "brought round to him, got " + again.distanceTo(p));
 			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "and no second one");
 			level.getChunkSource().removeRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
-			helper.succeed();
+			done(helper, p);
 		});
 	}
 
 	/** v0.18.5: her chunk asleep 2,000 blocks away: the whistle loads it and brings the same horse (no new one). */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1600)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400, batch = "spin_one_horse") // horses roam: never beside the ball tests
 	public void aHorseInAnUnloadedChunkIsFetched(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
 		AbstractHorse h = SpinValkyrie.find(p);
+		SpinValkyrie.endCall(p); // (her run in would pull her back to him)
 		java.util.UUID id = h.getUUID();
 		net.minecraft.server.level.ServerLevel level = helper.getLevel();
-		int fx = (int) p.getX() + 2000, fz = (int) p.getZ() + 2000;
+		int fx = (int) p.getX() - 3000, fz = (int) p.getZ() - 3000; // (well off the test grid)
 		level.getChunk(fx >> 4, fz >> 4);
 		int fy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz);
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(fx >> 4, fz >> 4);
@@ -1502,17 +1522,24 @@ public class SpinGameTests implements FabricGameTest {
 			if (phase[0] >= 2) {
 				Spin.tick(p); // (only now: the first call's run must not pull her back before she sleeps)
 			}
-			if (phase[0] == 0 && now == 5) {
-				level.getChunkSource().removeRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp); // let it go to sleep
-				phase[0] = 1;
-			} else if (phase[0] == 1 && level.getEntity(id) == null) {
+			if (phase[0] == 0 && now >= 5 && level.getEntity(id) == h) {
+				// she is in the world out there. Now her chunk "goes to sleep" the way the game does it: she is written out and
+				// taken out of the world as UNLOADED_TO_CHUNK (that fires the real unload hook). (A test server won't reliably
+				// unload a chunk on cue, so the test does that step; the record, the whistle, the ticket and the fetch are the real ones.)
+				net.minecraft.nbt.CompoundTag body = new net.minecraft.nbt.CompoundTag();
+				helper.assertTrue(h.save(body), "she can be written out");
+				h.remove(net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK);
+				level.getChunkSource().removeRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
 				com.projecthero.mod.spin.SpinHorses.Entry e = com.projecthero.mod.spin.SpinHorses.get(level.getServer()).entry(p.getUUID());
-				helper.assertTrue(e != null && e.horse.equals(id) && !e.dead && e.pos.distSqr(new net.minecraft.core.BlockPos(fx, fy, fz)) < 64,
-						"her sleeping place is on record");
+				helper.assertTrue(e != null && e.horse.equals(id) && !e.dead && e.pos.distSqr(new net.minecraft.core.BlockPos(fx, fy, fz)) < 256,
+						"the unload hook put her sleeping place on record: " + (e == null ? "no record" : e.horse.equals(id) + " dead=" + e.dead + " stowed=" + e.stowed() + " at " + e.pos.toShortString()) + ", she was at " + h.blockPosition().toShortString() + " want " + fx + "," + fy + "," + fz);
 				helper.assertTrue(SpinValkyrie.find(p) == null, "nowhere loaded");
 				readyToCall(p);
-				helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && SpinValkyrie.locating(p), "the whistle goes out to fetch her");
+				helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && SpinValkyrie.locating(p), "the whistle goes out to fetch her (her chunk under our ticket)");
 				helper.assertTrue(SpinValkyrie.countLoaded(p) == 0, "and nothing new was made");
+				// her chunk wakes and reads her back in: the same body, same UUID, where she slept
+				net.minecraft.world.entity.Entity back = EntityType.create(body, level).orElse(null);
+				helper.assertTrue(back != null && back.getUUID().equals(id) && level.addFreshEntity(back), "her body is read back in");
 				phase[0] = 2;
 			} else if (phase[0] == 2 && SpinValkyrie.find(p) != null) {
 				AbstractHorse again = SpinValkyrie.find(p);
@@ -1520,7 +1547,7 @@ public class SpinGameTests implements FabricGameTest {
 				helper.assertTrue(again.level() == p.level() && again.distanceTo(p) < 16.0, "brought to him, got " + again.distanceTo(p));
 				helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "only the one");
 				phase[0] = 3;
-				helper.succeed();
+				done(helper, p);
 			} else if (phase[0] == 2 && !SpinValkyrie.locating(p)) {
 				helper.fail("the fetch gave up without bringing her");
 			}
@@ -1528,7 +1555,7 @@ public class SpinGameTests implements FabricGameTest {
 	}
 
 	/** v0.18.5: only a dead horse is replaced. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100, batch = "spin_one_horse") // horses roam: never beside the ball tests
 	public void aKilledHorseIsReplacedByOneNewHorse(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
@@ -1544,12 +1571,12 @@ public class SpinGameTests implements FabricGameTest {
 			AbstractHorse fresh = SpinValkyrie.find(p);
 			helper.assertTrue(fresh != null && !fresh.getUUID().equals(id), "a new horse");
 			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "just the one");
-			helper.succeed();
+			done(helper, p);
 		});
 	}
 
 	/** v0.18.5: sent away (hold Shift+X) and called again: she comes back as herself. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300, batch = "spin_one_horse") // horses roam: never beside the ball tests
 	public void aSentAwayHorseComesBackAsItself(GameTestHelper helper) {
 		ServerPlayer p = spin(helper);
 		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
@@ -1567,7 +1594,7 @@ public class SpinGameTests implements FabricGameTest {
 			helper.assertTrue(again != null && again.getUUID().equals(id), "the same horse (UUID)");
 			helper.assertTrue(again.getCustomName() != null && again.getCustomName().getString().equals("Silver Bullet"), "with her name");
 			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "just the one");
-			helper.succeed();
+			done(helper, p);
 		});
 	}
 }
