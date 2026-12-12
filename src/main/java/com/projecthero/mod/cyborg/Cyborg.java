@@ -173,6 +173,12 @@ public final class Cyborg {
 
 	// ---------------------------------------------------------------- the core
 
+	/** A Power Core amount for messages: "8", "2.4" (v0.18.5: the -20% costs have tenths). */
+	public static String coreText(float v) {
+		float r = Math.round(v * 10f) / 10f;
+		return r == (int) r ? Integer.toString((int) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
+	}
+
 	public static boolean spendCore(ServerPlayer player, float cost) {
 		if (cost <= 0f) {
 			return true;

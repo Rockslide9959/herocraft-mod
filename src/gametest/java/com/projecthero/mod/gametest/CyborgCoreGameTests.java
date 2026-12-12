@@ -80,4 +80,21 @@ public class CyborgCoreGameTests implements FabricGameTest {
 			helper.succeed();
 		});
 	}
+	/** v0.18.5 (user): every Cyborg move costs 20% less (old cost x 0.8). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void movesCostTwentyPercentLess(GameTestHelper helper) {
+		float[][] oldNew = { { 10f, CyborgConfig.BURST_COST }, { 5f, CyborgConfig.PUNCH_COST }, { 10f, CyborgConfig.MISSILE_COST },
+				{ 3f, CyborgConfig.CANNON_QUICK_COST }, { 6f, CyborgConfig.LASER_COST_PER_SECOND }, { 5f, CyborgConfig.MEDICAL_COST_PER_SECOND } };
+		for (float[] c : oldNew) {
+			helper.assertTrue(Math.abs(c[1] - c[0] * 0.8f) < 1.0e-3f, "old " + c[0] + " -> " + c[0] * 0.8f + ", got " + c[1]);
+		}
+		ServerPlayer p = cyborg(helper, 3.5, 2.0, 3.5);
+		Cyborg.setCore(p, 50f);
+		CyborgAbilities.burst(p);
+		helper.assertTrue(Math.abs(Cyborg.core(p) - (50f - 8f)) < 1.0e-3f, "Sonic Burst spends 8 (was 10), core " + Cyborg.core(p));
+		Cyborg.setCore(p, 50f);
+		CyborgAbilities.missiles(p);
+		helper.assertTrue(Math.abs(Cyborg.core(p) - (50f - 8f)) < 1.0e-3f, "Missile Barrage spends 8 (was 10), core " + Cyborg.core(p));
+		helper.succeed();
+	}
 }
