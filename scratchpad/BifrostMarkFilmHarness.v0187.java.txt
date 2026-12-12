@@ -1,0 +1,138 @@
+// TEMP-HARNESS copy (v0.18.7 Bifrost mark 5-minute film). To use: put back as src/client/java/com/projecthero/mod/client/BifrostMarkFilmHarness.java, add it to the client entrypoints in fabric.mod.json, touch run/bifrostmark.flag, node scratchpad/low_graphics_options.js run/options.txt, ./gradlew runClient. Shots land in run/screenshots/bmark_*.png. Remove it again afterwards.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.projecthero.mod.stormbreaker.BifrostEntities;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * TEMP-HARNESS (v0.18.7, not shipped): films a Bifrost rune mark over its 5-minute life. Flat world, the player 6 blocks off
+ * looking down at it. The mark is respawned with a saved age (MarkAge) for each frame instead of waiting real minutes, so
+ * the frame label = the mark's age. Enabled by run/bifrostmark.flag; writes run/screenshots/bmark_*.png and quits.
+ */
+public final class BifrostMarkFilmHarness implements ClientModInitializer {
+	private static boolean created;
+	private static int wait, t = -1;
+	private static int frame;
+	private static boolean done;
+	private static BifrostEntities.Mark mark;
+	// ages to film: the glow (live, ticking), then stepped ages through the scorch and the fade, then past the end
+	private static final int[] AGES;
+	static {
+		java.util.List<Integer> a = new java.util.ArrayList<>();
+		for (int i = 0; i <= 160; i += 8) a.add(i);
+		for (int i = 400; i <= 4800; i += 400) a.add(i);
+		for (int i = 4860; i <= 6000; i += 60) a.add(i);
+		AGES = a.stream().mapToInt(Integer::intValue).toArray();
+	}
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("bifrostmark.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(BifrostMarkFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[BMARK] WATCHDOG: halting");
+			Runtime.getRuntime().halt(3);
+		}, "bmark-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		wait++;
+		if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+			created = true;
+			GameRules rules = new GameRules();
+			rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+			LevelSettings s = new LevelSettings("BMARK_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+					Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+							.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			return;
+		}
+		if (done) {
+			if (mc.level != null) {
+				mc.stop();
+			}
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (mc.player == null || srv == null || srv.getPlayerList().getPlayers().isEmpty()) {
+			return;
+		}
+		t++;
+		mc.options.hideGui = true;
+		if (t == 1) {
+			srv.execute(() -> {
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				p.serverLevel().setDayTime(6000);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.teleportTo(p.serverLevel(), 0.5, -60 + 4.5, -5.5, 0f, 40f);
+			});
+		}
+		if (t < 80) {
+			return; // let chunks and the camera settle
+		}
+		mc.player.setYRot(0f);
+		mc.player.setXRot(40f);
+		// one step per 6 client ticks: (re)spawn the mark at this age, let the age sync, shoot
+		int step = (t - 80) / 6, sub = (t - 80) % 6;
+		if (step >= AGES.length + 2) {
+			done = true;
+			return;
+		}
+		int age = step < AGES.length ? AGES[step] : 6000 + 2;
+		if (sub == 0) {
+			srv.execute(() -> {
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				if (mark != null) {
+					mark.discard();
+				}
+				BifrostEntities.Mark m = new BifrostEntities.Mark(BifrostEntities.MARK, p.serverLevel());
+				m.moveTo(0.5, -60.0, 0.5, 0f, 0f);
+				CompoundTag tag = m.saveWithoutId(new CompoundTag());
+				tag.putInt("MarkAge", Math.max(0, age - 1));
+				m.load(tag);
+				p.serverLevel().addFreshEntity(m);
+				mark = m;
+				System.out.println("[BMARK] age " + age + " -> alive after spawn tick? " + m.isAlive());
+			});
+		}
+		if (sub == 5) {
+			String name = String.format("bmark_%03d_age%05d", frame++, age);
+			new File(mc.gameDirectory, "screenshots").mkdirs();
+			Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {
+			});
+			System.out.println("[BMARK] shot " + name + " markAlive=" + (mark != null && mark.isAlive()));
+		}
+	}
+}
