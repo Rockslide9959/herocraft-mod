@@ -8,6 +8,8 @@ import java.util.Locale;
  * <p><b>Power %</b> ({@link #power}) is the one strength number: it places every move inside that move's fixed damage and
  * knockback range ({@link Saiyan#powered}). {@link #tough} is how much less damage it takes. {@link #entryKi} is paid on entering, {@link #drain} is Ki a second while it lasts,
  * {@link #burn} health a second (never below 1 heart, never a kill).
+ * v0.18.5 (user: "great ape and golden great ape shouldnt use ki for their transformations"): both apes cost and drain no Ki; their
+ * own timers end them.
  *
  * <p>{@link #key} is the stable id: saves, lang names ({@code projecthero.saiyan.form.<key>}), commands and the aura styles all use
  * it. Never rename one.
@@ -30,8 +32,8 @@ public enum SaiyanForm {
 	SSB_KAIOKEN("ssb_kaioken", Line.DIVINE, 0.90f, 0.80f, 9f, 4f, 1.5f, 0xFF4AC8FF, 0xFFFF3A3A),
 	UI_SIGN("ui_sign", Line.DIVINE, 0.75f, 0.60f, 9f, 4f, 0f, 0xFF2A2C34, 0xFFC8DCFF),
 	MASTERED_UI("mastered_ui", Line.DIVINE, 1.00f, 0.80f, 9f, 4.5f, 0f, 0xFFD8DEE8, 0xFFE8F0FF),
-	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0.5f, 0f, 0xFF4A3020, 0xFFC89060),
-	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 36f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
+	GREAT_APE("great_ape", Line.APE, 0.50f, 0.50f, 0f, 0f, 0f, 0xFF4A3020, 0xFFC89060),
+	GOLDEN_GREAT_APE("golden_great_ape", Line.APE, 0.65f, 0.65f, 0f, 0f, 0f, 0xFFFFD84A, 0xFFFFD84A);
 
 	/** The old name of the silver form, for code written before v0.18.2. */
 	public static final SaiyanForm ULTRA = MASTERED_UI;

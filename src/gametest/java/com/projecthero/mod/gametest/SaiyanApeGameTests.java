@@ -258,6 +258,34 @@ public class SaiyanApeGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.5 (user: "great ape and golden great ape shouldnt use ki for their transformations"): no Ki to change, none drained after. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
+	public void theGreatApeNeedsAndDrainsNoKi(GameTestHelper helper) {
+		apeWithoutKi(helper, SaiyanForm.GREAT_APE);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApe", timeoutTicks = 200)
+	public void theGoldenGreatApeNeedsAndDrainsNoKi(GameTestHelper helper) {
+		apeWithoutKi(helper, SaiyanForm.GOLDEN_GREAT_APE);
+	}
+
+	private static void apeWithoutKi(GameTestHelper helper, SaiyanForm form) {
+		helper.assertTrue(form.entryKi == 0f && form.drain == 0f, form.key + " costs " + form.entryKi + " Ki and drains " + form.drain);
+		ServerPlayer p = mock(helper);
+		helper.assertTrue(Saiyan.grant(p), "a Saiyan");
+		Saiyan.setKi(p, 0f);
+		helper.assertTrue(SaiyanMoon.transform(p, form) && Saiyan.form(p) == form && APE.isApe(p), "changes with 0 Ki");
+		helper.assertTrue(Saiyan.ki(p) == 0f && Saiyan.kiDrain(p) == 0f, "paid nothing, drains nothing");
+		helper.runAfterDelay(GROWN, () -> Saiyan.setKi(p, 50f));
+		helper.runAfterDelay(GROWN + 40, () -> {
+			helper.assertTrue(Saiyan.form(p) == form && APE.isApe(p), "still an ape: " + Saiyan.form(p).key);
+			helper.assertTrue(Math.abs(Saiyan.ki(p) - 50f) < 0.01f, "Ki didn't drop in 2 s: " + Saiyan.ki(p));
+			APE.exit(p, true);
+			p.discard();
+			helper.succeed();
+		});
+	}
+
 	private static void slash(ServerPlayer p, Zombie z, net.minecraft.world.item.Item with, float damage) {
 		z.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(with));
 		p.invulnerableTime = 0;

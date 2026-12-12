@@ -79,7 +79,7 @@ Saiyan (`T_SAIYAN`), then under 25% health in a boss fight, or a pet or squadmat
 then charge (V) a whole minute without a break in SSJ2. God (v0.18.5): needs SSJ3, then the Ritual Beacon cutscene (the Divine Ki Core was removed). Blue (v0.18.5):
 30 min in God, then a stronger foe hits you to half health in God (the awakening cutscene, see below). Blue Kaioken: 15 min in Blue (`BK`; a save that had
 it under the old Blue + Kaioken III rule keeps it, `M185`). -Sign-: the secret trial below, now 20 s at or under 25% (5 hits kept). Mastered: 500 dodges in -Sign-.
-**The apes (v0.18.5 phase 3).** Every ape lasts 3 minutes; the Great Ape drains half a Ki a second (Ki-out never ends an ape). The full moon
+**The apes (v0.18.5 phase 3).** Every ape lasts 3 minutes; neither ape uses Ki (no entry cost, no drain, and the Ki-out lockout never blocks the moon or the Power Ball; changed in v0.18.5 at the user's request). The full moon
 only brings the Great Ape from Base (Golden from the moon is gone), and the first one can't be resisted. Its end puts the Great Ape on the form wheel (`apew`).
 Picking it opens the Power Ball minigame (client: `PowerBallScreen`, a moon/Power Ball running round a ring, Space on the mark 3 times, faster each hit, one miss
 = a 15 s wait) and a win plays the Power Ball cutscene (`SaiyanScenes.APE`: the ball in the hand, thrown up, bursts into a moon, red eyes, the growth, the roar).

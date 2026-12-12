@@ -73,8 +73,8 @@ public final class SaiyanMoon {
 	private static SaiyanForm target(Player p) {
 		SaiyanForm f = Saiyan.form(p);
 		SaiyanForm to = f == SaiyanForm.BASE ? SaiyanForm.GREAT_APE : null; // v0.18.5: Golden only through the Power Ball
-		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 || Saiyan.ki(p) < to.entryKi || SaiyanForms.exhaustedTicks(p) > 0
-				|| SaiyanForms.lockoutTicks(p) > 0 ? null : to; // v0.18.3: the Ki-out lockout stops the moon too
+		// v0.18.5 (user): an ape needs no Ki, so neither the Ki bar nor the Ki-out lockout/exhaustion stops the moon; only its cooldown does
+		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 ? null : to;
 	}
 
 	private static String cooldown(SaiyanForm ape) {
@@ -128,10 +128,10 @@ public final class SaiyanMoon {
 		}
 	}
 
-	/** Becomes the ape now (the moon, or the command). False without room or Ki, or with the ape switched off. */
+	/** Becomes the ape now (the moon, or the command). False without room, or with the ape switched off. Free: an ape costs no Ki (v0.18.5). */
 	public static boolean transform(ServerPlayer p, SaiyanForm to) {
 		SaiyanApeBridge.Impl ape = SaiyanApeBridge.get();
-		if (to == null || !to.ape() || !SaiyanApeBridge.enabled() || Saiyan.form(p).ape() || SaiyanKit.busy(p) || !ape.canEnter(p) || !Saiyan.spendKi(p, to.entryKi)) {
+		if (to == null || !to.ape() || !SaiyanApeBridge.enabled() || Saiyan.form(p).ape() || SaiyanKit.busy(p) || !ape.canEnter(p)) {
 			return false;
 		}
 		Saiyan.setCharging(p, false);

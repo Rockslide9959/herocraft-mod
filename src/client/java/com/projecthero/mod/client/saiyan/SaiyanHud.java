@@ -131,8 +131,9 @@ public final class SaiyanHud {
 				ki < 0.15f ? VanillaHud.RED : VanillaHud.WHITE);
 		// the form and its Power %, or a clock
 		by -= 11;
-		int exhausted = SaiyanForms.exhaustedTicks(p);
-		int lockout = SaiyanForms.lockoutTicks(p); // out of Ki in a form: no forms for 30 s (v0.18.3), 1:30 after -Sign-, 3:00 after Mastered
+		// v0.18.5: an ape needs no Ki, so a Ki-out lockout still running under it stays off its HUD (the ape clock shows instead)
+		int exhausted = form.ape() ? 0 : SaiyanForms.exhaustedTicks(p);
+		int lockout = form.ape() ? 0 : SaiyanForms.lockoutTicks(p); // out of Ki in a form: no forms for 30 s (v0.18.3), 1:30 after -Sign-, 3:00 after Mastered
 		int flicker = SaiyanForms.flickerTicks(p); // v0.18.5: a flicker shows its form with the time it has left
 		String title = Component.translatable(lockout > 0 ? "hud.projecthero.saiyan.lockout" : exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
 		if (flicker > 0 && lockout <= 0 && exhausted <= 0) {

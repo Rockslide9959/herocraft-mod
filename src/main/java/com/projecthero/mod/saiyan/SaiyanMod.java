@@ -243,7 +243,6 @@ public final class SaiyanMod {
 		}
 		SaiyanMoon.end(p, true, false);
 		if (f.ape()) {
-			Saiyan.setKi(p, Math.max(Saiyan.ki(p), f.entryKi));
 			return SaiyanMoon.transform(p, f) ? "Form: " + f.key : "The Great Ape is switched off, or there is no room here";
 		}
 		SaiyanForms.clearExhaustion(p);

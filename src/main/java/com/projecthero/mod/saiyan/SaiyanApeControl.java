@@ -382,7 +382,7 @@ public final class SaiyanApeControl {
 		if (!Saiyan.hasTail(p)) {
 			return "message.projecthero.saiyan.ape.no_tail";
 		}
-		if (Saiyan.form(p).ape() || SaiyanForms.exhaustedTicks(p) > 0 || SaiyanForms.lockoutTicks(p) > 0) {
+		if (Saiyan.form(p).ape()) { // v0.18.5 (user): an ape needs no Ki, so the Ki-out lockout and exhaustion don't stop the Power Ball
 			return "message.projecthero.saiyan.ape.not_now";
 		}
 		if (Saiyan.cooldownRemaining(p, TRY) > 0 || Saiyan.cooldownRemaining(p, stage(p) > 0 ? SaiyanMoon.GOLDEN_APE : SaiyanMoon.APE) > 0) {

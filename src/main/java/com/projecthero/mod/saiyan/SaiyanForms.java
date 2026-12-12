@@ -200,6 +200,11 @@ public final class SaiyanForms {
 		if (from.ultra() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.MASTERED_UI)) {
 			return Component.translatable("message.projecthero.saiyan.ui_locked");
 		}
+		if (to == SaiyanForm.GREAT_APE) {
+			// v0.18.5 (user): an ape needs no Ki, so the Ki-out lockout and exhaustion don't apply; the Power Ball has its own rules
+			String why = SaiyanApeControl.blocked(p);
+			return why == null ? null : Component.translatable(why);
+		}
 		int lockout = lockoutTicks(p);
 		if (lockout > 0) {
 			return Component.translatable("message.projecthero.saiyan.lockout", clock(lockout));
@@ -210,10 +215,6 @@ public final class SaiyanForms {
 		}
 		if (to == SaiyanForm.SSJ4 && !Saiyan.hasTail(p)) {
 			return Component.translatable("message.projecthero.saiyan.need_tail");
-		}
-		if (to == SaiyanForm.GREAT_APE) {
-			String why = SaiyanApeControl.blocked(p); // v0.18.5: the Power Ball
-			return why == null ? null : Component.translatable(why);
 		}
 		// v0.18.2 (user): -Sign- no longer needs Blue first; from any form (or Base) under 30% health
 		if (to == SaiyanForm.UI_SIGN && from != SaiyanForm.MASTERED_UI) {
@@ -409,7 +410,7 @@ public final class SaiyanForms {
 	static void exhaust(ServerPlayer p) {
 		SaiyanForm was = Saiyan.form(p);
 		if (was.ape()) {
-			return; // v0.18.5: the ape drains Ki to nothing and stays until its time is up
+			return; // v0.18.5: an ape drains no Ki and stays until its time is up
 		}
 		set(p, SaiyanForm.BASE);
 		SaiyanState n = Saiyan.state(p).copy();
