@@ -247,7 +247,7 @@ public final class SaiyanMod {
 			return SaiyanMoon.transform(p, f) ? "Form: " + f.key : "The Great Ape is switched off, or there is no room here";
 		}
 		SaiyanForms.clearExhaustion(p);
-		Saiyan.setKi(p, Math.max(Saiyan.ki(p), 20f));
+		Saiyan.setKi(p, Math.max(Saiyan.ki(p), 10f)); // v0.18.5: 10 of the 100 bar
 		SaiyanForms.set(p, f);
 		if (f != SaiyanForm.BASE) {
 			SaiyanForms.burst(p, f);

@@ -32,13 +32,13 @@ public class SaiyanOutfitGameTests implements FabricGameTest {
 		p.setItemSlot(EquipmentSlot.FEET, feet == null ? ItemStack.EMPTY : piece(feet));
 	}
 
-	/** Wears {@code set} at tick {@code at}, then puts the Ki one tick adds (from 100) into {@code out}. */
+	/** Wears {@code set} at tick {@code at}, then puts the Ki one tick adds (from 50, under the 100 bar) into {@code out}. */
 	private static void step(GameTestHelper helper, ServerPlayer p, int at, String[] set, float[] out, int slot) {
 		float[] before = { 0f };
 		helper.runAfterDelay(at, () -> {
 			wear(p, set[0], set[1], set[2]);
 			Saiyan.tick(p);
-			Saiyan.setKi(p, 100f);
+			Saiyan.setKi(p, 50f);
 			before[0] = Saiyan.ki(p);
 		});
 		helper.runAfterDelay(at + 1, () -> {

@@ -60,7 +60,7 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		helper.runAfterDelay(SaiyanKitConfig.BLINK_WINDUP + 2, () -> {
 			helper.assertTrue(p.getZ() - from.z > 2.5 && p.getBoundingBox().maxZ <= helper.absoluteVec(new Vec3(0, 0, 6)).z + 1.0e-3, "up to the wall: " + p.position().subtract(from));
 			helper.assertTrue(p.level().noCollision(p), "not inside a block");
-			near(helper, Saiyan.ki(p), 200, 0.01, "no Ki");
+			near(helper, Saiyan.ki(p), 100, 0.01, "no Ki");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BLINK) > 100, "8 s cooldown");
 			helper.succeed();
 		});

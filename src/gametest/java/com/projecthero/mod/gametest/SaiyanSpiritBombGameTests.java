@@ -35,7 +35,7 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
 		SaiyanState s = new SaiyanState();
 		s.hasPower = true;
-		s.ki = 200f;
+		s.ki = 100f; // v0.18.5: the full bar
 		p.setAttached(ModAttachments.SAIYAN_STATE, s);
 		p.setAttached(SpiritBombState.TYPE, SpiritBombState.NONE);
 		helper.onEachTick(() -> SaiyanSpiritBomb.tick(p));
@@ -86,7 +86,7 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.RISE, "Z starts the rise");
 		helper.assertTrue(Math.abs(SaiyanSpiritBomb.hoverY(p) - (startY + SaiyanSpiritBomb.RISE_HEIGHT)) < 1.0e-6, "the hover height: " + SaiyanSpiritBomb.hoverY(p));
 		helper.assertTrue(SaiyanSpiritBomb.busy(p), "rooted while rising");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 200f) < 0.01f, "no Ki: " + Saiyan.ki(p));
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - 100f) < 0.01f, "no Ki: " + Saiyan.ki(p));
 		helper.assertTrue(p.getAbilities().mayfly, "held in the air without a flight kick");
 		helper.runAfterDelay(SaiyanSpiritBomb.RISE_TICKS / 2, () -> {
 			double up = p.getY() - startY;
