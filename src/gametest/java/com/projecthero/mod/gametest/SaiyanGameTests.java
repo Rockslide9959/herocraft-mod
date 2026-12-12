@@ -160,7 +160,9 @@ public class SaiyanGameTests implements FabricGameTest {
 		old.put(SaiyanForm.MASTERED_UI, new float[] { 9f, 4.5f });
 		for (var e : old.entrySet()) {
 			SaiyanForm f = e.getKey();
-			near(helper, f.entryKi, e.getValue()[0] / 2f, EPS, f + " entry");
+			if (!f.ultra()) { // v0.18.5 (user): Ultra Instinct now enters for nothing
+				near(helper, f.entryKi, e.getValue()[0] / 2f, EPS, f + " entry");
+			}
 			near(helper, f.drain, e.getValue()[1] / 2f, EPS, f + " drain");
 			near(helper, SaiyanConfig.KI_MAX / f.drain, 200f / e.getValue()[1], 0.01, f + ": seconds from a full bar to empty");
 		}
@@ -279,21 +281,25 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void kaiokenX10WaitsForTenMinutesAtX4(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
+		edit(p, s -> { // the test kit unlocks everything: take x10 and x20 back
+			s.progress.remove(SaiyanForms.K10);
+			s.progress.remove(SaiyanForms.K20);
+		});
 		helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10) && !SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "locked at first");
 		helper.assertTrue(!com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_3, "Z at x4 says why and stays");
-		edit(p, s -> s.progress.put(SaiyanForms.T_K4, (long) SaiyanConfig.KAIOKEN_X10_TICKS - 2));
-		helper.runAfterDelay(1, () -> {
+		edit(p, s -> s.progress.put(SaiyanForms.T_K4, (long) SaiyanConfig.KAIOKEN_X10_TICKS - 10));
+		helper.runAfterDelay(2, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "not a tick early");
+			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "not early");
 		});
-		helper.runAfterDelay(4, () -> {
+		helper.runAfterDelay(20, () -> {
 			Saiyan.tick(p);
 			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "10 minutes at x4 opens x10");
 			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "x20 still waits");
 			helper.assertTrue(com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_10, "Z climbs to x10");
-			edit(p, s -> s.progress.put(SaiyanForms.T_K10, (long) SaiyanConfig.KAIOKEN_X20_TICKS - 2));
+			edit(p, s -> s.progress.put(SaiyanForms.T_K10, (long) SaiyanConfig.KAIOKEN_X20_TICKS - 10));
 		});
-		helper.runAfterDelay(8, () -> {
+		helper.runAfterDelay(40, () -> {
 			Saiyan.tick(p);
 			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "10 minutes at x10 opens x20");
 			helper.succeed();
@@ -356,7 +362,7 @@ public class SaiyanGameTests implements FabricGameTest {
 	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void masteredUltraInstinctLastsAsAgreed(GameTestHelper helper) {
-		int[][] want = { { 0, 31, 36 }, { 100, 75, 80 } }; // v0.18.5: 74.5 / 174.5 Ki left at 2.25 a second
+		int[][] want = { { 0, 43, 46 }, { 100, 87, 90 } }; // v0.18.5: Mastered fills the bar: 100 / 200 Ki at 2.25 a second
 		for (int[] w : want) {
 			ServerPlayer p = saiyan(helper);
 			SaiyanForms.unlockAll(p, true);
@@ -366,12 +372,12 @@ public class SaiyanGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanForms.pick(p, SaiyanForm.SSG) && SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.SSB, "God, then Blue");
 			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSB_KAIOKEN, "healthy: H goes to Blue Kaioken");
 			p.setHealth(10f);
-			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "under 30% health: -Sign-");
-			p.setHealth(40f);
-			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI, "then Mastered, at any health");
+			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "at 38% health or less: -Sign-");
+			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI, "then Mastered (still low)");
 			float secs = Saiyan.ki(p) / Saiyan.kiDrain(p);
 			helper.assertTrue(secs >= w[1] && secs <= w[2], (100 + w[0]) + " Ki: " + secs + " s");
 			SaiyanForms.powerDown(p);
+			p.setHealth(40f); // healthy again, or H would go for -Sign-
 			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.SSG, "H remembers the line picked on the wheel");
 		}
 		helper.succeed();

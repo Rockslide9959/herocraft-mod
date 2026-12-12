@@ -50,7 +50,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void comboIsFourPunchesThenAFinisher(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
-		Saiyan.setKi(p, 100f);
+		Saiyan.setKi(p, 50f); // v0.18.5: room on the 100 bar
 		Zombie z = target(helper, 0, 2);
 		for (int i = 0; i < 5; i++) {
 			int k = i;
@@ -60,7 +60,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 				SaiyanKit.attack(p);
 				SaiyanKit.attack(p); // too fast: ignored
 				near(helper, taken(z) - before, k < 4 ? 7 : 11, EPS, "hit " + (k + 1));
-				near(helper, Saiyan.ki(p) - ki, k < 4 ? 2 : 4, EPS, "Battle Hunger on hit " + (k + 1));
+				near(helper, Saiyan.ki(p) - ki, k < 4 ? 1 : 2, EPS, "Battle Hunger (v0.18.5: halved) on hit " + (k + 1));
 				if (k == 4) {
 					helper.assertTrue(z.getDeltaMovement().z > 1.0, "the finisher knocks back: " + z.getDeltaMovement());
 					helper.assertTrue(SaiyanKit.comboStep(p) == 0, "the combo starts over");
@@ -323,7 +323,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper);
 		Zombie z = target(helper, 0, 4);
 		SaiyanKit.press(p, SaiyanKit.BLINK, true);
-		near(helper, Saiyan.ki(p), 200, EPS, "no Ki");
+		near(helper, Saiyan.ki(p), com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX, EPS, "no Ki");
 		helper.runAfterDelay(SaiyanKitConfig.BLINK_WINDUP + 3, () -> {
 			Vec3 d = p.position().subtract(z.position());
 			helper.assertTrue(d.z > 0.8 && d.z < 2.0 && Math.abs(d.x) < 0.3, "behind it: " + d);

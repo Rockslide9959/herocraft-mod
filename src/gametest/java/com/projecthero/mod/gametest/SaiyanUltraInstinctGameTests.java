@@ -41,35 +41,56 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 			p.setHealth(p.getMaxHealth());
 			helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) != null, "full health: no -Sign- from " + f);
 			p.setHealth(p.getMaxHealth() * 0.25f);
-			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.UI_SIGN, "H under 30% goes for -Sign- from " + f + ", was " + SaiyanForms.next(p));
+			Saiyan.setKi(p, 150f); // v0.18.5: H only goes for -Sign- with 30% Ki or more
+			helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.UI_SIGN, "H at 38% or less goes for -Sign- from " + f + ", was " + SaiyanForms.next(p));
 			Saiyan.setKi(p, 150f);
 			helper.assertTrue(SaiyanForms.pressNext(p) && Saiyan.form(p) == SaiyanForm.UI_SIGN, "-Sign- from " + f + ", now " + Saiyan.form(p));
 		}
 		helper.succeed();
 	}
 
-	/** -Sign- raises Ki to 55%, Mastered to 60%; neither ever lowers it (above the floor only the 4.5 entry Ki goes; v0.18.5 halved). */
+	/** v0.18.5 (user): -Sign- leaves Ki as it is; Mastered fills the bar (Zenkai included). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void ultraFormsTopKiUpToTheirFloor(GameTestHelper helper) {
+	public void signKeepsKiAndMasteredFillsIt(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlockAll(p, true);
-		float max = Saiyan.kiMax(p);
-		p.setHealth(p.getMaxHealth() * 0.25f);
-		Saiyan.setKi(p, 5f); // less than the entry cost: still allowed, the floor fills it
-		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) == null, "never refused for Ki");
-		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Base on 5 Ki");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 0.55f * max) < 0.01f, "5 -> 55%: " + Saiyan.ki(p));
-		Saiyan.setKi(p, 10f);
+		Saiyan.setZenkai(p, 50);
+		p.setHealth(p.getMaxHealth() * SaiyanConfig.UI_HEALTH);
+		Saiyan.setKi(p, Saiyan.kiMax(p) * SaiyanConfig.UI_KI);
+		float ki = Saiyan.ki(p);
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN) == null, "38% health and 30% Ki: allowed, " + SaiyanForms.refusal(p, SaiyanForm.UI_SIGN));
+		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- at exactly 38% health and 30% Ki");
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - ki) < 0.01f, "Ki unchanged: " + ki + " -> " + Saiyan.ki(p));
 		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.MASTERED_UI), "Mastered from -Sign-");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 0.60f * max) < 0.01f, "10 -> 60%: " + Saiyan.ki(p));
-		SaiyanForms.set(p, SaiyanForm.SSJ);
-		SaiyanForms.clearExhaustion(p);
-		Saiyan.setKi(p, 95f);
-		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.UI_SIGN), "-Sign- from Super Saiyan on 95 Ki");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 90.5f) < 0.01f, "above the floor only the entry cost goes: " + Saiyan.ki(p));
-		Saiyan.setKi(p, 97f);
-		helper.assertTrue(SaiyanForms.enter(p, SaiyanForm.MASTERED_UI), "Mastered");
-		helper.assertTrue(Math.abs(Saiyan.ki(p) - 92.5f) < 0.01f, "the same for Mastered: " + Saiyan.ki(p));
+		helper.assertTrue(Math.abs(Saiyan.ki(p) - Saiyan.kiMax(p)) < 0.01f, "a full bar: " + Saiyan.ki(p) + " of " + Saiyan.kiMax(p));
+		helper.assertTrue(Saiyan.kiMax(p) == 150f, "Zenkai counts in the maximum");
+		p.setHealth(p.getMaxHealth());
+		Saiyan.tick(p);
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.MASTERED_UI, "healing up later doesn't end it");
+		helper.succeed();
+	}
+
+	/** v0.18.5 (user): Ultra Instinct needs 38% health or less and 30% Ki or more, however it is asked for. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraInstinctNeedsLowHealthAndAThirdOfKi(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		Saiyan.setKi(p, Saiyan.kiMax(p));
+		p.setHealth(p.getMaxHealth() * 0.5f);
+		helper.assertTrue(SaiyanForms.next(p) != SaiyanForm.UI_SIGN, "H at 50% health doesn't go for -Sign-");
+		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.UI_SIGN) && Saiyan.form(p) == SaiyanForm.BASE, "refused at 50% health");
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN).getString().contains("38%"), "the message says why: "
+				+ SaiyanForms.refusal(p, SaiyanForm.UI_SIGN).getString());
+		p.setHealth(p.getMaxHealth() * 0.25f);
+		Saiyan.setKi(p, Saiyan.kiMax(p) * 0.2f);
+		helper.assertTrue(SaiyanForms.next(p) != SaiyanForm.UI_SIGN, "nor on 20% Ki");
+		helper.assertTrue(!SaiyanForms.pick(p, SaiyanForm.UI_SIGN) && Saiyan.form(p) == SaiyanForm.BASE, "the wheel is refused on 20% Ki");
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.UI_SIGN).getString().contains("30%"), "the message says why: "
+				+ SaiyanForms.refusal(p, SaiyanForm.UI_SIGN).getString());
+		Saiyan.setKi(p, Saiyan.kiMax(p) * 0.3f);
+		helper.assertTrue(SaiyanForms.next(p) == SaiyanForm.UI_SIGN && SaiyanForms.pressNext(p), "30% Ki at a quarter health: H goes into -Sign-");
+		Saiyan.setKi(p, Saiyan.kiMax(p) * 0.2f);
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.MASTERED_UI) != null, "Mastered needs the 30% too");
 		helper.succeed();
 	}
 
@@ -77,8 +98,8 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void entryKiIsTheLowerV0182Price(GameTestHelper helper) {
 		// v0.18.5: halved with the 100 Ki bar (were 0, 6, 12, 18, 12, 6, 18, 30, 30, 24, 9 x4), and neither ape costs Ki (Golden was 36).
-		// The Kaioken rework: every step says 3 (Kaioken is always entered at x2 for 3; Z moves between steps for free), x10 and x20 last.
-		float[] now = { 0f, 3f, 3f, 3f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 4.5f, 4.5f, 0f, 0f, 3f, 3f };
+		// Ultra Instinct enters for 0 (v0.18.5 user: -Sign- leaves Ki as it is, Mastered fills it). The Kaioken rework: every step says 3 (Kaioken is always entered at x2 for 3; Z moves between steps for free), x10 and x20 last.
+		float[] now = { 0f, 3f, 3f, 3f, 6f, 3f, 9f, 15f, 15f, 12f, 4.5f, 4.5f, 0f, 0f, 0f, 0f, 3f, 3f };
 		for (SaiyanForm f : SaiyanForm.values()) {
 			helper.assertTrue(Math.abs(f.entryKi - now[f.ordinal()]) < 1.0e-4f, f + " costs " + f.entryKi + ", expected " + now[f.ordinal()]);
 		}
@@ -328,7 +349,8 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 				lastPaid[0] = now;
 				paid[0]++;
 			}
-			steps[0] += p.position().distanceTo(at) > 0.3 ? 1 : 0;
+			// a sidestep, not the auto-counter's blink behind the zombie (that one lands right at it)
+			steps[0] += p.position().distanceTo(at) > 0.3 && p.distanceTo(z) > 3.0f ? 1 : 0;
 			if (Saiyan.ki(p) <= 0f) {
 				Saiyan.tick(p);
 				helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "out of Ki: Base and Exhausted");
@@ -364,11 +386,11 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		SaiyanForms.unlockAll(p, true);
 		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN }) {
 			SaiyanForms.set(p, f);
-			helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.UI_SIGN) == 9f, "-Sign- costs 9 from " + f);
+			helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.UI_SIGN) == 0f, "-Sign- costs nothing (v0.18.5: it leaves Ki as it is) from " + f);
 		}
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
 		helper.assertTrue(SaiyanForms.cost(p, SaiyanForm.SSB) == 0f, "and Blue a step back down");
-		int[] less = { 25, 25, 25, 25, 40, 45, 50, 60, 65, 70, 80, 80, 60, 80, 50, 65 };
+		int[] less = { 25, 25, 25, 25, 40, 45, 50, 60, 65, 70, 80, 80, 60, 80, 50, 65, 25, 25 }; // v0.18.5: Kaioken x10 / x20 last
 		for (SaiyanForm f : SaiyanForm.values()) {
 			helper.assertTrue(Math.round(f.tough * 100f) == less[f.ordinal()], f + " takes " + f.tough + " less");
 			if (f.ape()) {
@@ -456,7 +478,7 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.5 (user): one Energy Cell per Ultra Instinct transformation; a second is refused and kept; re-entering allows one again. */
+	/** v0.18.5 (user): one Energy Cell per stretch of Ultra Instinct (-Sign- into Mastered included); a second is refused and kept. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void ultraInstinctTakesOneEnergyCell(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
@@ -472,13 +494,14 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.assertTrue(cells.getCount() == 2 && Saiyan.ki(p) < 11f, "the second is refused and kept: " + Saiyan.ki(p) + " Ki, " + cells.getCount() + " left");
 		helper.assertTrue(SaiyanUltraInstinct.cellRefusal(p) != null, "with the message");
 		SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+		Saiyan.setKi(p, 10f);
 		cells.finishUsingItem(p.level(), p);
-		helper.assertTrue(cells.getCount() == 1, "Mastered is a new transformation: one more");
+		helper.assertTrue(cells.getCount() == 2 && Saiyan.ki(p) < 11f, "-Sign- into Mastered is the same stretch of Ultra Instinct: still refused");
 		SaiyanForms.set(p, SaiyanForm.BASE);
 		SaiyanForms.set(p, SaiyanForm.UI_SIGN);
 		Saiyan.setKi(p, 10f);
 		cells.finishUsingItem(p.level(), p);
-		helper.assertTrue(cells.getCount() == 0 && Saiyan.ki(p) > 40f, "leaving and coming back allows one again");
+		helper.assertTrue(cells.getCount() == 1 && Saiyan.ki(p) > 40f, "leaving and coming back allows one again");
 		helper.succeed();
 	}
 }

@@ -173,7 +173,7 @@ public class SaiyanApeControlGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanApeControl.playScene(p, 0), "the Power Ball");
 		helper.runAfterDelay(SaiyanScenes.A_THROW + 20, () -> {
 			java.util.List<com.projecthero.mod.saiyan.ape.PowerBallEntity> balls = p.level().getEntitiesOfClass(
-					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(60));
+					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(60), b -> p.getUUID().equals(b.ownerId())) /* its own: the batch runs side by side */;
 			helper.assertTrue(balls.size() == 1, "one ball in the air: " + balls.size());
 			com.projecthero.mod.saiyan.ape.PowerBallEntity ball = balls.get(0);
 			helper.assertTrue(ball.getY() > p.getY() + 3, "it is climbing: " + (ball.getY() - p.getY()));
@@ -198,11 +198,11 @@ public class SaiyanApeControlGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanApeControl.playScene(p, 0), "the Power Ball");
 		helper.runAfterDelay(SaiyanScenes.A_BURST - 4, () -> {
 			java.util.List<com.projecthero.mod.saiyan.ape.PowerBallEntity> balls = p.level().getEntitiesOfClass(
-					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80));
+					com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80), b -> p.getUUID().equals(b.ownerId())) /* its own: the batch runs side by side */;
 			helper.assertTrue(balls.size() == 1 && balls.get(0).getY() > p.getY() + 30, "about 40 blocks up just before the burst");
 		});
 		helper.runAfterDelay(SaiyanScenes.A_BURST + 4, () -> {
-			helper.assertTrue(p.level().getEntitiesOfClass(com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80)).isEmpty(),
+			helper.assertTrue(p.level().getEntitiesOfClass(com.projecthero.mod.saiyan.ape.PowerBallEntity.class, p.getBoundingBox().inflate(80), b -> p.getUUID().equals(b.ownerId())) /* its own: the batch runs side by side */.isEmpty(),
 					"it burst: nothing left to shoot");
 			Cinematics.stop(p);
 			helper.succeed();
