@@ -136,6 +136,24 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.5 (user: "Drain only, moves free too"): pressing and letting go of every move, in Base and in Blue, leaves Ki as it is. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void everyMoveLeavesKiAsItIs(GameTestHelper helper) {
+		for (SaiyanForm form : new SaiyanForm[] { SaiyanForm.BASE, SaiyanForm.SSB, SaiyanForm.KAIOKEN_1 }) {
+			ServerPlayer p = saiyan(helper, form);
+			target(helper, 0, 3);
+			for (String id : SaiyanKit.IDS) {
+				SaiyanKit.resetCooldowns(p);
+				Saiyan.setKi(p, 50f);
+				SaiyanKit.press(p, id, true);
+				SaiyanKit.press(p, id, false);
+				near(helper, Saiyan.ki(p), 50, EPS, id + " in " + form + " leaves Ki as it is");
+				SaiyanKit.cancel(p);
+			}
+		}
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- G
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 120)

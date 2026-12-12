@@ -31,7 +31,7 @@ Spirit Bomb goes past 1000 (left as it is).
 
 ## Ki
 
-Only forms spend it: entering, skipping, drains, Mastered's dodges (user, 2026-12). Moves, flight and the Great Ape's moves are free and work
+**Drain only (v0.18.5, user picked "Drain only, moves free too")**: entering a form, skipping on the wheel, moves and Mastered's dodges cost nothing; only a form's drain spends Ki, so Ki is purely how long you can stay transformed. A draining form is refused only on an empty bar (under 1 Ki, `message.projecthero.saiyan.form_empty`), or it would end at once and lock them out. The UI 30% Ki / 38% health entry rule and Mastered's full refill stay. (Before: only forms spent it: entering, skipping, drains, Mastered's dodges, user 2026-12.) Moves, flight and the Great Ape's moves are free and work
 at 0. 100, up to 200 with Zenkai (v0.18.5, user: the bar was 200/300; every Ki number below was halved with it, so forms last as long; Zenkai kept at +5 up to +100, and old saves keep their bonus as it was). +2 a second in Base and Full Power only. V charges 6.25 a second in all. At 0 in
 a form: Base and Exhausted for 15 s (Slowness I, Weakness I, half regen, the panting pose), and (v0.18.3, user) no transforming at all
 for 30 s, 1 min 30 s after -Sign-, 3 min after Mastered (`SaiyanConfig.KI_OUT_LOCKOUT`, `UI_SIGN_LOCKOUT`, `MASTERED_UI_LOCKOUT`; the HUD
@@ -43,26 +43,26 @@ it used to be under 20 blocks, or in flight and moves). **Zenkai**: under 10% he
 
 ## Forms
 
-| Form | Power | Less damage | Entry Ki | Ki/s | Extra |
+| Form | Power | Less damage | Entry Ki (v0.18.5: all 0, the old price in brackets) | Ki/s | Extra |
 |---|---|---|---|---|---|
 | Base | 0% | 25% | - | - | |
-| Kaioken x2 / x3 / x4 / x10 / x20 | 15 / 25 / 35 / 45 / 55% | 25% | 3 (enter at x2) | 1 / 2 / 3 / 5 / 8 | 0.5 / 1 / 1.5 / 2.5 / 4 HP/s (never under 1 heart), speed +10/20/30/40/50%, 6-hit Rush, -30% Rush cooldown |
-| Super Saiyan | 30% | 40% | 6 | 0.5 | 50% knockback resistance, blasts 25% faster |
-| Full Power | 35% | 45% | 3 | 0.125 | the same, and Ki regen |
-| Super Saiyan 2 | 45% | 50% | 9 | 0.75 | lightning to 3 enemies (40%), 15% crit |
-| Super Saiyan 3 | 60% | 60% | 15 | 1.125 | Dragon Fist |
-| Super Saiyan 4 | 65% | 65% | 15 | 1.25 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
-| God | 70% | 70% | 12 | 1.25 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
-| Blue | 80% | 80% | 4.5 | 1.5 | piercing volley, wider Kamehameha, cooldowns -15% |
-| Blue Kaioken | 90% | 80% | 4.5 | 2 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
+| Kaioken x2 / x3 / x4 / x10 / x20 | 15 / 25 / 35 / 45 / 55% | 25% | 0 (3; enter at x2) | 1 / 2 / 3 / 5 / 8 | 0.5 / 1 / 1.5 / 2.5 / 4 HP/s (never under 1 heart), speed +10/20/30/40/50%, 6-hit Rush, -30% Rush cooldown |
+| Super Saiyan | 30% | 40% | 0 (6) | 0.5 | 50% knockback resistance, blasts 25% faster |
+| Full Power | 35% | 45% | 0 (3) | 0.125 | the same, and Ki regen |
+| Super Saiyan 2 | 45% | 50% | 0 (9) | 0.75 | lightning to 3 enemies (40%), 15% crit |
+| Super Saiyan 3 | 60% | 60% | 0 (15) | 1.125 | Dragon Fist |
+| Super Saiyan 4 | 65% | 65% | 0 (15) | 1.25 | tail needed; claws, 10x Kamehameha, +8 armour, 1 HP per 2 s near an enemy |
+| God | 70% | 70% | 0 (12) | 1.25 | Ki attacks ignore 40% armour, 1 HP per 1.25 s, hidden from mobs past 16 blocks |
+| Blue | 80% | 80% | 0 (4.5) | 1.5 | piercing volley, wider Kamehameha, cooldowns -15% |
+| Blue Kaioken | 90% | 80% | 0 (4.5) | 2 | 1.5 HP/s, cooldowns -40%, speed +30%, no healing |
 | UI -Sign- | 75% | 60% | 0 | 2 | 85% dodge; Ki left as it is on entry (v0.18.5) |
-| Mastered UI | 100% | 80% | 0 | 2.25 | Ki filled to the full bar on entry (v0.18.5); 100% dodge (1.5 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
+| Mastered UI | 100% | 80% | 0 | 2.25 | Ki filled to the full bar on entry (v0.18.5); 100% dodge (free since v0.18.5; was 1.5 Ki each) with a counter punch, 8-hit flurry, Silver Dragon Flash |
 
 - **Less damage** (user: S tier; Base about a Stand or Super Soldier, Blue = Thor, both UIs near unbeatable): everything but the void and
   /kill, before armour, in `PlayerSaiyanToughnessMixin` (`actuallyHurt`, so once a hit even when rules re-issue it). Great Ape 50%,
   Golden 65%. Kaioken's burn isn't a hit and isn't cut. History: the v0.18.2 retune lowered these to 10/20/22/27/35/38/45/50/40/60/60,
   apes 30/38; v0.18.3 puts the Dec 8 values back (user compared Saiyan with Thor and Kryptonian, 80% flat each) for a playtest. Damage may be buffed later.
-- **Price** = the entry Ki of every form climbed, +6 for each one skipped that isn't mastered (v0.18.5; was 12) (Kaioken I/II once III was used, Full
+- **Price** (v0.18.5: always 0; `SKIP_KI` is 0 too) = the entry Ki of every form climbed, +6 for each one skipped that isn't mastered (v0.18.5; was 12) (Kaioken I/II once III was used, Full
   Power, SSJ2 once SSJ3 is unlocked, God once Blue is). Another line is priced from Base. Stepping down a line is free, no burst.
 - v0.18.2 (user: "lower the initial transforming ki cost"): every entry cost about 40% lower (was 10/20/30, 20, 10, 30, 50, 50, 40,
   15 x4, Golden Ape 60; skip +20). The drain is unchanged. -Sign- and Mastered set Ki to at least 55% / 60% of the bar on entry (never
