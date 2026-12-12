@@ -148,6 +148,8 @@ public final class SaiyanConfig {
 	/** The Power Ball minigame: a loss means no change and this wait. */
 	public static final int POWER_BALL_COOLDOWN = 15 * S;
 	public static final int POWER_BALL_HITS = 3;
+	/** v0.18.5 (user): the thrown Power Ball's health. Shot down before it bursts, the change is off and the cooldown above starts. */
+	public static final float POWER_BALL_HP = 50f;
 	/** Golden: this many Great Ape changes (plus Full Power and Super Saiyan 3); SSJ4: the Golden change after this many. */
 	public static final int GOLDEN_APES = 5;
 	public static final int SSJ4_GOLDENS = 5;

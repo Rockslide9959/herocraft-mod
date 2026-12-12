@@ -173,6 +173,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.saiyan.SaiyanClient.initialize(); // HUD, the H forms, flight
 		com.projecthero.mod.client.cinematic.CinematicClient.initialize(); // v0.18.5: the shared cinematic camera system
 		com.projecthero.mod.client.saiyan.scene.ApeSceneFx.initialize(); // v0.18.5: the Power Ball cutscene
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(com.projecthero.mod.saiyan.ape.PowerBallEntity.TYPE,
+				com.projecthero.mod.client.saiyan.scene.PowerBallRenderer::new); // v0.18.5: the thrown Power Ball, which can be shot down
 		com.projecthero.mod.client.saiyan.ape.ApeControlClient.initialize(); // v0.18.5: the Great Ape's fight for control
 		com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.initialize(); // v0.18.5: the God ritual and Blue awakening cutscenes
 		com.projecthero.mod.client.spin.SpinClient.initialize(); // v0.17.3: the Spin -- HUD, Golden Rectangle, balls, effects

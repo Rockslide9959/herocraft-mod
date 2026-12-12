@@ -46,6 +46,7 @@ public final class SaiyanMod {
 		com.projecthero.mod.saiyan.scene.BlueAwakening.initialize();
 		com.projecthero.mod.saiyan.scene.SceneSounds.initialize(); // v0.18.5: the cutscenes' clips
 		SaiyanApeControl.initialize(); // v0.18.5: the ape's fight for control
+		com.projecthero.mod.saiyan.ape.PowerBallEntity.initialize(); // v0.18.5: the thrown Power Ball, which can be shot down
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
