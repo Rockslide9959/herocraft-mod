@@ -99,9 +99,9 @@ public final class SaiyanClient {
 		}
 	}
 
-	/** v0.18.3: the Saiyan Look menu's choices (the server saves and syncs them). */
-	static void sendLook(boolean hairOff, boolean tailWrapped) {
-		send(SaiyanActionPayload.Action.SET_LOOK, (hairOff ? 1 : 0) | (tailWrapped ? 2 : 0));
+	/** v0.18.3: the Saiyan Look menu's choices as {@link Saiyan#lookBits} (the server saves and syncs them). */
+	static void sendLook(int bits) {
+		send(SaiyanActionPayload.Action.SET_LOOK, bits);
 	}
 
 	/** Double-tap jump in the air as a Saiyan: take off / drop out of flight (the server re-checks). */

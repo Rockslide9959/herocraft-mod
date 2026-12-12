@@ -35,10 +35,21 @@ import net.minecraft.world.entity.player.Player;
  * outlines cleared by {@code scratchpad/ssj4_fur_mask_v0185.js} from the unmasked torso/arm
  * bake in {@code scratchpad/ssj4_fur_src/}. Drawn on the wide (4 px) arm model; {@code ssj4_fur_slim.png} is the same with the
  * third column of every 4-wide arm face dropped (the sides keep their depth).
+ *
+ * <p>v0.18.5 (user: "make the ss4 red fur and wastband and armband toggleable in the N menu"): the overlay is split into the red fur,
+ * the waist sash (and yellow belt line) and the wristbands ({@code scratchpad/ssj4_fur_split_v0185.js}); each is drawn only while
+ * its N-menu switch is on ({@link SaiyanLookScreen#ssj4Fur} and the rest, synced for every player). With the fur off the chestplate
+ * shows again.
  */
 public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	public static final ResourceLocation WIDE = ProjectHeroMod.id("textures/entity/saiyan/ssj4_fur.png");
 	public static final ResourceLocation SLIM = ProjectHeroMod.id("textures/entity/saiyan/ssj4_fur_slim.png");
+	/** v0.18.5: the three parts, wide and slim. */
+	private static final ResourceLocation FUR_W = ProjectHeroMod.id("textures/entity/saiyan/ssj4_fur_red.png"),
+			FUR_S = ProjectHeroMod.id("textures/entity/saiyan/ssj4_fur_red_slim.png"),
+			SASH_W = ProjectHeroMod.id("textures/entity/saiyan/ssj4_sash.png"), SASH_S = ProjectHeroMod.id("textures/entity/saiyan/ssj4_sash_slim.png"),
+			BANDS_W = ProjectHeroMod.id("textures/entity/saiyan/ssj4_bands.png"),
+			BANDS_S = ProjectHeroMod.id("textures/entity/saiyan/ssj4_bands_slim.png");
 	/** How far the fur stands off the skin, in pixels: just over the vanilla outer layer (0.25). */
 	private static final float FUR = 0.32f;
 
@@ -56,9 +67,9 @@ public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel
 		return entity instanceof AbstractClientPlayer p && !p.isInvisible() && !p.isSpectator() && SaiyanFx.form(p) == SaiyanForm.SSJ4;
 	}
 
-	/** The chest armour piece isn't drawn (visual only). */
+	/** The chest armour piece isn't drawn (visual only) -- only while the fur itself is on (v0.18.5). */
 	public static boolean hidesChest(LivingEntity entity) {
-		return active(entity);
+		return active(entity) && SaiyanLookScreen.ssj4Fur((Player) entity);
 	}
 
 	/** From the model mixin (setupAnim TAIL): note which of the torso / arms show. Nothing of his own is hidden. */
@@ -79,8 +90,8 @@ public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel
 		return player.getSkin().model() == PlayerSkin.Model.SLIM;
 	}
 
-	private static ResourceLocation texture(AbstractClientPlayer player) {
-		return slim(player) ? SLIM : WIDE;
+	private static ResourceLocation texture(AbstractClientPlayer player, ResourceLocation wide, ResourceLocation slim) {
+		return slim(player) ? slim : wide;
 	}
 
 	/** The puffed-out fur model for this arm width, built once. */
@@ -107,17 +118,31 @@ public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel
 		posed = null; // read once: no player held between frames
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
 		PlayerModel<AbstractClientPlayer> fur = fur(player);
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(texture(player)));
 		int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
-		if (body) {
+		boolean red = SaiyanLookScreen.ssj4Fur(player), sash = SaiyanLookScreen.ssj4Sash(player), bands = SaiyanLookScreen.ssj4Bands(player);
+		if (red) {
+			drawAll(fur, model, pose, buffers.getBuffer(RenderType.entityTranslucent(texture(player, FUR_W, FUR_S))), light, overlay, true, true);
+		}
+		if (sash && body) {
+			drawAll(fur, model, pose, buffers.getBuffer(RenderType.entityTranslucent(texture(player, SASH_W, SASH_S))), light, overlay, true, false);
+		}
+		if (bands) {
+			drawAll(fur, model, pose, buffers.getBuffer(RenderType.entityTranslucent(texture(player, BANDS_W, BANDS_S))), light, overlay, false, true);
+		}
+	}
+
+	/** The torso and/or arms (as they show) of the fur model, in one texture. */
+	private static void drawAll(PlayerModel<AbstractClientPlayer> fur, PlayerModel<AbstractClientPlayer> model, PoseStack pose, VertexConsumer vc,
+			int light, int overlay, boolean torso, boolean arms) {
+		if (torso && body) {
 			draw(fur.body, model.body, pose, vc, light, overlay);
 			draw(fur.jacket, model.body, pose, vc, light, overlay);
 		}
-		if (leftArm) {
+		if (arms && leftArm) {
 			draw(fur.leftArm, model.leftArm, pose, vc, light, overlay);
 			draw(fur.leftSleeve, model.leftArm, pose, vc, light, overlay);
 		}
-		if (rightArm) {
+		if (arms && rightArm) {
 			draw(fur.rightArm, model.rightArm, pose, vc, light, overlay);
 			draw(fur.rightSleeve, model.rightArm, pose, vc, light, overlay);
 		}
@@ -131,9 +156,15 @@ public class SaiyanSsj4Fur extends RenderLayer<AbstractClientPlayer, PlayerModel
 		}
 		posed = null;
 		PlayerModel<AbstractClientPlayer> fur = fur(player);
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(texture(player)));
-		draw(right ? fur.rightArm : fur.leftArm, arm, pose, vc, light, OverlayTexture.NO_OVERLAY);
-		draw(right ? fur.rightSleeve : fur.leftSleeve, arm, pose, vc, light, OverlayTexture.NO_OVERLAY);
+		// v0.18.5: the same parts as in third person (the sash never reaches the arm)
+		for (int part = 0; part < 2; part++) {
+			if (part == 0 ? !SaiyanLookScreen.ssj4Fur(player) : !SaiyanLookScreen.ssj4Bands(player)) {
+				continue;
+			}
+			VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(part == 0 ? texture(player, FUR_W, FUR_S) : texture(player, BANDS_W, BANDS_S)));
+			draw(right ? fur.rightArm : fur.leftArm, arm, pose, vc, light, OverlayTexture.NO_OVERLAY);
+			draw(right ? fur.rightSleeve : fur.leftSleeve, arm, pose, vc, light, OverlayTexture.NO_OVERLAY);
+		}
 	}
 
 	/** One fur part, posed like the player's own part. */
