@@ -19,13 +19,20 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.animal.horse.Variant;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -47,6 +54,13 @@ import net.minecraft.world.phys.Vec3;
  * A stray copy of her that loads in later (she was in an unloaded chunk when a new one came, or was leaving when he logged off)
  * is sent away ({@link #onLoad}); every call also sends away any other loaded Valkyrie of his ({@link #sweepStrays}).
  * {@link #CALLS} and {@link #LEAVING} hold horses; {@code ServerStateReset} clears them (via {@link Spin#clearSessionState}).
+ *
+ * <p><b>v0.18.5 (user): always the same horse.</b> "dont keep spawning in new horses, you must always call the same horse to your
+ * location unless that horse died, never spawn in a duplicate horse". {@link SpinHorses} records where the horse is. A whistle
+ * fetches that horse wherever it is: loaded anywhere in his dimension (as before), in an unloaded chunk (that chunk is loaded under
+ * {@link #HORSE_TICKET} and the horse brought over, like the Micro-Repeaters' far sentries), or in another dimension (it is brought
+ * across: same UUID, same gear). A sent-away horse is kept whole and comes back as itself. A new horse only comes once the horse's
+ * death was recorded, or its chunk has loaded and it is confirmed not there. {@link #LOCATING} holds UUIDs only.
  */
 public final class SpinValkyrie {
 	/** A call running: the horse, ticks left, the best distance so far and when it last got better. */
@@ -60,17 +74,30 @@ public final class SpinValkyrie {
 	private static final Map<UUID, Call> CALLS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Leave> LEAVING = new ConcurrentHashMap<>();
 
+	/** A far horse being fetched: its chunk is loading under {@link #HORSE_TICKET}. UUIDs and positions only. */
+	private record Locating(UUID horse, ResourceKey<Level> dimension, BlockPos pos, long since) {
+	}
+
+	private static final Map<UUID, Locating> LOCATING = new ConcurrentHashMap<>();
+
+	/** Ticks a far horse's chunk has to load and the horse to turn up before the whistle gives up (nothing new is made). */
+	public static final int LOCATE_TICKS = 120;
+	/** Our own ticket on a far horse's chunk (radius 2: entity-ticking, so the horse loads) while it is being fetched. */
+	public static final TicketType<ChunkPos> HORSE_TICKET = TicketType.create("projecthero_spin_horse", java.util.Comparator.comparingLong(ChunkPos::toLong), 200);
+
 	private SpinValkyrie() {
 	}
 
 	static void clearSessionState() {
 		CALLS.clear();
 		LEAVING.clear();
+		LOCATING.clear();
 	}
 
 	/** He left: a horse still running off goes now; a call ends. */
 	static void forget(UUID id) {
 		CALLS.remove(id);
+		LOCATING.remove(id);
 		Leave leave = LEAVING.remove(id);
 		if (leave != null && !leave.horse.isRemoved()) {
 			leave.horse.discard();
@@ -126,18 +153,43 @@ public final class SpinValkyrie {
 			Spin.say(player, "message.projecthero.spin.valkyrie_riding", ChatFormatting.GRAY, QuestHorses.name(player));
 			return false;
 		}
+		if (LOCATING.containsKey(player.getUUID())) {
+			Spin.say(player, "message.projecthero.spin.valkyrie_far", ChatFormatting.GOLD, QuestHorses.name(player));
+			return false; // already on its way from far off
+		}
 		ServerLevel level = (ServerLevel) player.level();
 		AbstractHorse horse = find(player);
+		if (horse == null) {
+			horse = takeBackLeaving(player);
+		}
 		if (horse != null && horse.level() != level) {
-			QuestHorses.stow(horse);
-			horse.discard(); // she can't cross dimensions on her own: a fresh Valkyrie comes instead (still only one)
-			horse = null;
+			horse = bringAcross(player, horse, level); // v0.18.5: the same horse crosses over (vanilla's portal move keeps its UUID)
+			if (horse == null) {
+				Spin.say(player, "message.projecthero.spin.valkyrie_lost", ChatFormatting.RED, QuestHorses.name(player));
+				return false;
+			}
 		}
 		boolean running = horse != null;
 		if (horse == null) {
-			horse = spawn(player, level);
+			// v0.18.5: not loaded anywhere. Fetch the recorded horse; only a recorded death (or a confirmed loss) makes a new one
+			SpinHorses.Entry e = SpinHorses.get(player.server).entryFor(player.getUUID(), Spin.state(player).valkyrie);
+			if (e != null && e.dead) {
+				long wait = e.deadAt + SpinConfig.VALKYRIE_DEAD_COOLDOWN - level.getGameTime();
+				if (wait > 0) { // (it died while he was offline)
+					Spin.say(player, "message.projecthero.spin.valkyrie_dead", ChatFormatting.RED, QuestHorses.name(player), (wait + 19) / 20);
+					return false;
+				}
+			} else if (e != null && e.stowed()) {
+				horse = unstash(player, level, e);
+				running = horse != null;
+			} else if (e != null) {
+				return locate(player, e);
+			}
 			if (horse == null) {
-				return false;
+				horse = spawn(player, level);
+				if (horse == null) {
+					return false;
+				}
 			}
 		} else {
 			horse.ejectPassengers();
@@ -149,15 +201,151 @@ public final class SpinValkyrie {
 				horse.teleportTo(at.x, at.y, at.z);
 			}
 		}
+		return run(player, horse, running);
+	}
+
+	/** The horse is here (or on its way in): the run to him, the mount at the end. */
+	private static boolean run(ServerPlayer player, AbstractHorse horse, boolean running) {
 		lockOldArmour(player, horse);
 		sweepStrays(player, horse);
 		reach(horse);
 		Spin.sound(player, SpinSounds.WHISTLE, 0.9f, 1.0f);
 		double d = horse.distanceTo(player);
 		CALLS.put(player.getUUID(), new Call(horse, new int[] { SpinConfig.VALKYRIE_GALLOP_TICKS }, new double[] { d }, new int[] { 0 }));
+		SpinHorses.get(player.server).track(player.getUUID(), horse);
 		player.displayClientMessage(Component.translatable(running ? "message.projecthero.spin.valkyrie_running" : "message.projecthero.spin.valkyrie_called", QuestHorses.name(player))
 				.withStyle(ChatFormatting.GOLD), true);
 		return true;
+	}
+
+	/** v0.18.5: the horse from another dimension, brought round behind him. Null if the move failed. */
+	private static AbstractHorse bringAcross(ServerPlayer player, AbstractHorse horse, ServerLevel level) {
+		horse.ejectPassengers();
+		if (horse.isLeashed()) {
+			horse.dropLeash(true, true);
+		}
+		Vec3 at = behind(player, level);
+		Entity moved = horse.changeDimension(new DimensionTransition(level, at, Vec3.ZERO, player.getYRot(), 0f, DimensionTransition.DO_NOTHING));
+		return moved instanceof AbstractHorse h && h.isAlive() ? h : null;
+	}
+
+	/** v0.18.5: a whistle while a sent-away horse is still running off: it turns round and is his again. */
+	private static AbstractHorse takeBackLeaving(ServerPlayer player) {
+		Leave leave = LEAVING.get(player.getUUID());
+		if (leave == null || leave.horse.isRemoved() || !leave.horse.isAlive()
+				|| !leave.horse.getUUID().toString().equals(Spin.state(player).valkyrie)) {
+			return null;
+		}
+		LEAVING.remove(player.getUUID());
+		leave.horse.removeTag(SpinConfig.VALKYRIE_LEAVING_TAG);
+		leave.horse.getNavigation().stop();
+		QuestHorses.adopt(player, leave.horse);
+		return leave.horse;
+	}
+
+	/** v0.18.5: the sent-away horse back in the world as itself (same UUID, looks, stats, name and gear). Null if it can't be. */
+	private static AbstractHorse unstash(ServerPlayer player, ServerLevel level, SpinHorses.Entry e) {
+		Vec3 at = behind(player, level);
+		if (level.getEntity(e.horse) instanceof AbstractHorse h && h.isAlive()) {
+			// its old body is still here (it was unloaded while running off): that is the horse
+			h.removeTag(SpinConfig.VALKYRIE_LEAVING_TAG);
+			h.teleportTo(at.x, at.y, at.z);
+			QuestHorses.adopt(player, h);
+			return h;
+		}
+		Entity made = EntityType.create(e.stash.copy(), level).orElse(null);
+		if (!(made instanceof AbstractHorse h)) {
+			SpinHorses.get(player.server).forget(player.getUUID());
+			return null;
+		}
+		h.removeTag(SpinConfig.VALKYRIE_LEAVING_TAG);
+		h.moveTo(at.x, at.y, at.z, player.getYRot(), 0f);
+		h.setDeltaMovement(Vec3.ZERO);
+		QuestHorses.adopt(player, h); // before it joins: QuestHorses.onLoad keeps only the current body
+		if (!level.addFreshEntity(h)) {
+			return null;
+		}
+		return h;
+	}
+
+	/** v0.18.5: the horse is in an unloaded chunk (maybe another dimension): load it under our ticket and fetch it ({@link #tickLocating}). */
+	private static boolean locate(ServerPlayer player, SpinHorses.Entry e) {
+		ServerLevel there = player.server.getLevel(e.dimension);
+		if (there == null) {
+			// its dimension is gone (a removed datapack or mod): so is the horse
+			SpinHorses.get(player.server).forget(player.getUUID());
+			return whistle(player);
+		}
+		ChunkPos cp = new ChunkPos(e.pos);
+		there.getChunkSource().addRegionTicket(HORSE_TICKET, cp, 2, cp);
+		LOCATING.put(player.getUUID(), new Locating(e.horse, e.dimension, e.pos, player.level().getGameTime()));
+		Spin.sound(player, SpinSounds.WHISTLE, 0.9f, 1.0f);
+		player.displayClientMessage(Component.translatable("message.projecthero.spin.valkyrie_far", QuestHorses.name(player)).withStyle(ChatFormatting.GOLD), true);
+		return true;
+	}
+
+	/** A far horse's chunk loading: the horse turns up and is brought round behind him, or is confirmed gone (then, and only then, a new one). */
+	private static void tickLocating(ServerPlayer player) {
+		Locating loc = LOCATING.get(player.getUUID());
+		if (loc == null) {
+			return;
+		}
+		ServerLevel there = player.server.getLevel(loc.dimension());
+		ChunkPos cp = new ChunkPos(loc.pos());
+		long waited = player.level().getGameTime() - loc.since();
+		Entity ent = there == null ? null : there.getEntity(loc.horse());
+		if (ent instanceof AbstractHorse h && h.isAlive()) {
+			LOCATING.remove(player.getUUID());
+			there.getChunkSource().removeRegionTicket(HORSE_TICKET, cp, 2, cp);
+			if (!player.isAlive()) {
+				return;
+			}
+			ServerLevel here = player.serverLevel();
+			AbstractHorse horse = h;
+			horse.removeTag(SpinConfig.VALKYRIE_LEAVING_TAG);
+			if (horse.level() != here) {
+				horse = bringAcross(player, horse, here);
+			} else {
+				horse.ejectPassengers();
+				if (horse.isLeashed()) {
+					horse.dropLeash(true, true);
+				}
+				Vec3 at = behind(player, here);
+				horse.teleportTo(at.x, at.y, at.z);
+			}
+			if (horse == null) {
+				Spin.say(player, "message.projecthero.spin.valkyrie_lost", ChatFormatting.RED, QuestHorses.name(player));
+				return;
+			}
+			run(player, horse, true);
+			return;
+		}
+		if (there != null && waited >= 10 && there.areEntitiesLoaded(cp.toLong())) {
+			// the chunk and its creatures are in and the horse is not: it is gone for good -- one new horse
+			LOCATING.remove(player.getUUID());
+			there.getChunkSource().removeRegionTicket(HORSE_TICKET, cp, 2, cp);
+			SpinHorses.get(player.server).forget(player.getUUID());
+			AbstractHorse fresh = player.isAlive() ? spawn(player, player.serverLevel()) : null;
+			if (fresh != null) {
+				run(player, fresh, false);
+			}
+			return;
+		}
+		if (there != null && waited % 40 == 39) {
+			there.getChunkSource().addRegionTicket(HORSE_TICKET, cp, 2, cp); // keep the chunk while we wait
+		}
+		if (there == null || waited >= LOCATE_TICKS) {
+			LOCATING.remove(player.getUUID());
+			if (there != null) {
+				there.getChunkSource().removeRegionTicket(HORSE_TICKET, cp, 2, cp);
+			}
+			Spin.say(player, "message.projecthero.spin.valkyrie_lost", ChatFormatting.RED, QuestHorses.name(player));
+		}
+	}
+
+	/** A far horse is being fetched right now (for the tests). */
+	public static boolean locating(ServerPlayer player) {
+		return LOCATING.containsKey(player.getUUID());
 	}
 
 	/**
@@ -177,13 +365,18 @@ public final class SpinValkyrie {
 	private static void sweepStrays(ServerPlayer player, AbstractHorse keep) {
 		for (ServerLevel level : player.server.getAllLevels()) {
 			for (AbstractHorse h : level.getEntities(EntityTypeTest.forClass(AbstractHorse.class),
-					h -> h != keep && (h.getTags().contains(SpinConfig.VALKYRIE_TAG) || QuestHorses.isHis(player, h)) && player.getUUID().equals(h.getOwnerUUID()))) {
+					h -> h != keep && !carriesGoods(h) && (h.getTags().contains(SpinConfig.VALKYRIE_TAG) || QuestHorses.isHis(player, h)) && player.getUUID().equals(h.getOwnerUUID()))) {
 				Leave leave = LEAVING.get(player.getUUID());
 				if (leave == null || leave.horse != h) {
 					h.discard();
 				}
 			}
 		}
+	}
+
+	/** v0.18.5: a donkey or mule with a chest on is never cleared away as a stray (its chest may hold things). */
+	public static boolean carriesGoods(Entity e) {
+		return e instanceof AbstractChestedHorse c && c.hasChest();
 	}
 
 	/** She plans her path far enough to reach him from {@link SpinConfig#VALKYRIE_FOLLOW_RANGE} away. */
@@ -264,10 +457,14 @@ public final class SpinValkyrie {
 		}
 		horse.ejectPassengers();
 		QuestHorses.stow(horse);
+		// v0.18.5 (user): the next call brings this same horse back, so keep it whole (UUID, looks, stats, name, gear)
+		CompoundTag whole = new CompoundTag();
+		if (horse.save(whole)) {
+			whole.remove("Passengers");
+			SpinHorses.get(player.server).stash(player.getUUID(), horse, whole);
+		}
 		horse.addTag(SpinConfig.VALKYRIE_LEAVING_TAG);
-		// she is no longer his current Valkyrie: the next call brings a new one
 		SpinState n = Spin.state(player).copy();
-		n.valkyrie = "";
 		n.abilityReadyAt.put(SpinAbilityManager.VALKYRIE, Spin.now(player) + SpinConfig.VALKYRIE_DISMISS_COOLDOWN);
 		Spin.save(player, n);
 		if (horse.level() != player.level()) {
@@ -311,6 +508,13 @@ public final class SpinValkyrie {
 	/** Her run in and the mount; a dismissed horse running off. */
 	static void tick(ServerPlayer player) {
 		tickLeave(player);
+		tickLocating(player);
+		if (player.tickCount % 20 == 0) {
+			AbstractHorse mine = find(player);
+			if (mine != null) {
+				SpinHorses.get(player.server).track(player.getUUID(), mine); // v0.18.5: where it is, for a far whistle
+			}
+		}
 		Call call = CALLS.get(player.getUUID());
 		if (call == null) {
 			return;
@@ -374,9 +578,11 @@ public final class SpinValkyrie {
 
 	/** Valkyrie died: 60 s before he can whistle again, and the next whistle brings a new horse. */
 	static void onDeath(AbstractHorse horse) {
-		if (!isValkyrie(horse) || horse.getServer() == null || horse.getOwnerUUID() == null) {
-			return;
+		if (!isValkyrie(horse) || horse.getServer() == null || horse.getOwnerUUID() == null || horse.getTags().contains(SpinConfig.VALKYRIE_LEAVING_TAG)) {
+			return; // (a sent-away body running off is not the horse: the horse itself is kept in SpinHorses)
 		}
+		// v0.18.5: the death is recorded here, owner online or not -- never guessed from "can't find it"
+		SpinHorses.get(horse.getServer()).markDead(horse.getOwnerUUID(), horse.getUUID(), horse.level().getGameTime());
 		ServerPlayer owner = horse.getServer().getPlayerList().getPlayer(horse.getOwnerUUID());
 		if (owner == null || !horse.getUUID().toString().equals(Spin.state(owner).valkyrie)) {
 			return;
@@ -396,17 +602,34 @@ public final class SpinValkyrie {
 		}
 		if (e.getTags().contains(SpinConfig.VALKYRIE_LEAVING_TAG)) {
 			Leave leave = LEAVING.get(h.getOwnerUUID());
-			if (leave == null || leave.horse != h) {
+			if ((leave == null || leave.horse != h) && !carriesGoods(h)) {
 				e.discard();
 			}
 			return;
 		}
+		ServerPlayer owner = e.getServer().getPlayerList().getPlayer(h.getOwnerUUID());
+		if (owner != null && e.getUUID().toString().equals(Spin.state(owner).valkyrie)) {
+			SpinHorses.get(e.getServer()).track(owner.getUUID(), h);
+		} else {
+			SpinHorses.get(e.getServer()).trackIfRecorded(h.getOwnerUUID(), h);
+		}
 		if (QuestHorses.isQuestHorse(e)) {
 			return; // QuestHorses.onLoad decides
 		}
-		ServerPlayer owner = e.getServer().getPlayerList().getPlayer(h.getOwnerUUID());
-		if (owner != null && Spin.hasPower(owner) && !e.getUUID().toString().equals(Spin.state(owner).valkyrie)) {
+		if (owner != null && Spin.hasPower(owner) && !e.getUUID().toString().equals(Spin.state(owner).valkyrie) && !carriesGoods(h)) {
 			e.discard();
+		}
+	}
+
+	/** v0.18.5: its chunk is going to sleep: remember where (owner online or not). */
+	static void onUnload(Entity e) {
+		if (!isValkyrie(e) || e.getServer() == null || !(e instanceof AbstractHorse h) || h.getOwnerUUID() == null
+				|| e.getTags().contains(SpinConfig.VALKYRIE_LEAVING_TAG)) {
+			return;
+		}
+		Entity.RemovalReason why = e.getRemovalReason();
+		if (why == Entity.RemovalReason.UNLOADED_TO_CHUNK || why == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+			SpinHorses.get(e.getServer()).trackIfRecorded(h.getOwnerUUID(), h);
 		}
 	}
 }

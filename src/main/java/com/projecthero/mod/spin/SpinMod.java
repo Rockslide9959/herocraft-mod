@@ -51,6 +51,8 @@ public final class SpinMod {
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof net.minecraft.world.entity.item.ItemEntity item) {
 				SpinBalls.onItemEntityGone(item); // a destroyed ball comes back after 30 s
+			} else if (entity instanceof AbstractHorse) {
+				SpinValkyrie.onUnload(entity); // v0.18.5: where the horse went to sleep, for a far whistle
 			}
 		});
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Spin.clearTransient(player));

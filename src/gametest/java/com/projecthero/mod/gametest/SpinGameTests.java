@@ -1430,4 +1430,144 @@ public class SpinGameTests implements FabricGameTest {
 			}
 		});
 	}
+	// ---------------------------------------------------------------- v0.18.5: always the same horse
+
+	private static void readyToCall(ServerPlayer p) {
+		if (p.isPassenger()) {
+			p.stopRiding();
+		}
+		Spin.clearCooldowns(p);
+	}
+
+	/** v0.18.5 (user): calling over and over never makes a second horse: it is always the same one. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void repeatedCallsAlwaysBringTheSameHorse(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the first call");
+		AbstractHorse first = SpinValkyrie.find(p);
+		helper.assertTrue(first != null, "she came");
+		for (int i = 0; i < 4; i++) {
+			readyToCall(p);
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "call " + (i + 2));
+			helper.assertTrue(SpinValkyrie.find(p) == first && SpinValkyrie.countLoaded(p) == 1, "still the one horse after call " + (i + 2)
+					+ ", got " + SpinValkyrie.countLoaded(p));
+		}
+		helper.succeed();
+	}
+
+	/** v0.18.5: loaded but far off (past the fetch distance): the same horse, brought round to him. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void aFarLoadedHorseIsBroughtNotReplaced(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
+		AbstractHorse h = SpinValkyrie.find(p);
+		java.util.UUID id = h.getUUID();
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		int fx = (int) p.getX() + 64, fz = (int) p.getZ();
+		level.getChunk(fx >> 4, fz >> 4); // loaded (and kept so) for the move
+		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(fx >> 4, fz >> 4);
+		level.getChunkSource().addRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
+		h.teleportTo(fx + 0.5, p.getY(), fz + 0.5);
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(h.distanceTo(p) > SpinConfig.VALKYRIE_FETCH_DISTANCE, "she's far off");
+			readyToCall(p);
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the call");
+			AbstractHorse again = SpinValkyrie.find(p);
+			helper.assertTrue(again != null && again.getUUID().equals(id), "the same horse (UUID)");
+			helper.assertTrue(again.distanceTo(p) < 16.0, "brought round to him, got " + again.distanceTo(p));
+			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "and no second one");
+			level.getChunkSource().removeRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.5: her chunk asleep 2,000 blocks away: the whistle loads it and brings the same horse (no new one). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 1600)
+	public void aHorseInAnUnloadedChunkIsFetched(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
+		AbstractHorse h = SpinValkyrie.find(p);
+		java.util.UUID id = h.getUUID();
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		int fx = (int) p.getX() + 2000, fz = (int) p.getZ() + 2000;
+		level.getChunk(fx >> 4, fz >> 4);
+		int fy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz);
+		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(fx >> 4, fz >> 4);
+		level.getChunkSource().addRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp);
+		h.teleportTo(fx + 0.5, fy, fz + 0.5);
+		int[] t = { 0 };
+		int[] phase = { 0 };
+		helper.onEachTick(() -> {
+			int now = t[0]++;
+			if (phase[0] >= 2) {
+				Spin.tick(p); // (only now: the first call's run must not pull her back before she sleeps)
+			}
+			if (phase[0] == 0 && now == 5) {
+				level.getChunkSource().removeRegionTicket(SpinValkyrie.HORSE_TICKET, cp, 2, cp); // let it go to sleep
+				phase[0] = 1;
+			} else if (phase[0] == 1 && level.getEntity(id) == null) {
+				com.projecthero.mod.spin.SpinHorses.Entry e = com.projecthero.mod.spin.SpinHorses.get(level.getServer()).entry(p.getUUID());
+				helper.assertTrue(e != null && e.horse.equals(id) && !e.dead && e.pos.distSqr(new net.minecraft.core.BlockPos(fx, fy, fz)) < 64,
+						"her sleeping place is on record");
+				helper.assertTrue(SpinValkyrie.find(p) == null, "nowhere loaded");
+				readyToCall(p);
+				helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE) && SpinValkyrie.locating(p), "the whistle goes out to fetch her");
+				helper.assertTrue(SpinValkyrie.countLoaded(p) == 0, "and nothing new was made");
+				phase[0] = 2;
+			} else if (phase[0] == 2 && SpinValkyrie.find(p) != null) {
+				AbstractHorse again = SpinValkyrie.find(p);
+				helper.assertTrue(again.getUUID().equals(id), "the same horse (UUID)");
+				helper.assertTrue(again.level() == p.level() && again.distanceTo(p) < 16.0, "brought to him, got " + again.distanceTo(p));
+				helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "only the one");
+				phase[0] = 3;
+				helper.succeed();
+			} else if (phase[0] == 2 && !SpinValkyrie.locating(p)) {
+				helper.fail("the fetch gave up without bringing her");
+			}
+		});
+	}
+
+	/** v0.18.5: only a dead horse is replaced. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void aKilledHorseIsReplacedByOneNewHorse(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
+		AbstractHorse h = SpinValkyrie.find(p);
+		java.util.UUID id = h.getUUID();
+		h.kill();
+		helper.runAfterDelay(5, () -> {
+			com.projecthero.mod.spin.SpinHorses.Entry e = com.projecthero.mod.spin.SpinHorses.get(helper.getLevel().getServer()).entry(p.getUUID());
+			helper.assertTrue(e != null && e.horse.equals(id) && e.dead, "her death is on record");
+			helper.assertTrue(!SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the 60 s wait first");
+			readyToCall(p);
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "then the call");
+			AbstractHorse fresh = SpinValkyrie.find(p);
+			helper.assertTrue(fresh != null && !fresh.getUUID().equals(id), "a new horse");
+			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "just the one");
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.5: sent away (hold Shift+X) and called again: she comes back as herself. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void aSentAwayHorseComesBackAsItself(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "she comes");
+		AbstractHorse h = SpinValkyrie.find(p);
+		java.util.UUID id = h.getUUID();
+		h.setCustomName(net.minecraft.network.chat.Component.literal("Silver Bullet"));
+		readyToCall(p);
+		helper.assertTrue(SpinValkyrie.dismiss(p), "sent away");
+		ticker(helper, p);
+		helper.runAfterDelay(SpinConfig.VALKYRIE_LEAVE_TICKS + 10, () -> {
+			helper.assertTrue(h.isRemoved() && SpinValkyrie.countLoaded(p) == 0, "she ran off and is gone");
+			readyToCall(p);
+			helper.assertTrue(SpinMoves.use(p, SpinAbilityManager.VALKYRIE), "the call");
+			AbstractHorse again = SpinValkyrie.find(p);
+			helper.assertTrue(again != null && again.getUUID().equals(id), "the same horse (UUID)");
+			helper.assertTrue(again.getCustomName() != null && again.getCustomName().getString().equals("Silver Bullet"), "with her name");
+			helper.assertTrue(SpinValkyrie.countLoaded(p) == 1, "just the one");
+			helper.succeed();
+		});
+	}
 }

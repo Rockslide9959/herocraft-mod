@@ -239,6 +239,17 @@ public final class QuestHorses extends SavedData {
 		return horse;
 	}
 
+	/** v0.18.5: this body (back from being sent away, or turned round) is the horse again. */
+	public static void adopt(ServerPlayer player, AbstractHorse horse) {
+		QuestHorses q = get(player.server);
+		Rec r = q.horses.get(player.getUUID());
+		if (r != null && r.soul.equals(soulOf(horse))) {
+			r.uuid = horse.getUUID().toString();
+			r.dead = false;
+			q.setDirty();
+		}
+	}
+
 	/** He learned the Spin: the whistle is for this horse. */
 	public static void onGranted(ServerPlayer player) {
 		Rec r = get(player.server).horses.get(player.getUUID());
@@ -293,7 +304,7 @@ public final class QuestHorses extends SavedData {
 		Rec r = recOf(e);
 		if (r == null) {
 			clearTags((AbstractHorse) e);
-		} else if (!r.uuid.equals(e.getUUID().toString())) {
+		} else if (!r.uuid.equals(e.getUUID().toString()) && !com.projecthero.mod.spin.SpinValkyrie.carriesGoods(e)) {
 			e.discard();
 		}
 	}
