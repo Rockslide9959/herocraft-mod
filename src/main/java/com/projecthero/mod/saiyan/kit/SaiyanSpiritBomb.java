@@ -335,6 +335,12 @@ public final class SaiyanSpiritBomb {
 			fizzle(p, b);
 			return;
 		}
+		// v0.18.5 (user: "When holding the spirit bomb players can ... choose a form to transform into without throwing the spirit bomb ...
+		// unless they turn into a great ape or something"): any form keeps it held, charge and all; an ape or a cutscene ends it
+		if (Saiyan.form(p).ape() || com.projecthero.mod.cinematic.Cinematics.playing(p)) {
+			fizzle(p, b);
+			return;
+		}
 		float hp = p.getHealth();
 		if (b.phase != THROW && b.lastHealth - hp >= HIT_HARD) {
 			fizzle(p, b);
@@ -497,6 +503,19 @@ public final class SaiyanSpiritBomb {
 		b.phaseStart = now;
 		save(p, new SpiritBombState(THROW, now, 0f, 0f, now, now + SaiyanKit.cooldownFor(p, SaiyanKit.SPIRIT_BOMB)));
 		level.playSound(null, from.x, from.y, from.z, SaiyanSounds.SPIRIT_BOMB_THROW, SoundSource.PLAYERS, 0.9f, 1.0f);
+	}
+
+	/**
+	 * v0.18.5: a change the bomb can't be held through (the Power Ball minigame opening, a Great Ape, a cutscene) breaks it off: it
+	 * fizzles, half the cooldown. True if there was one.
+	 */
+	public static boolean endForChange(ServerPlayer p) {
+		Bomb b = ACTIVE.get(p.getUUID());
+		if (b == null || b.phase == THROW) {
+			return false;
+		}
+		fizzle(p, b);
+		return true;
 	}
 
 	/** Let go before enough gathered: nothing thrown, a short cooldown. */

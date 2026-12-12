@@ -233,6 +233,41 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 		});
 	}
 
+	/**
+	 * v0.18.5 (user: "When holding the spirit bomb players can ... choose a form to transform into without throwing the spirit bomb ... unless
+	 * they turn into a great ape"): entering a form keeps it held with its charge; becoming a Great Ape (or the Power Ball minigame) ends it.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 120)
+	public void spiritbombStaysHeldThroughAFormChangeButNotAnApe(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		com.projecthero.mod.saiyan.SaiyanForms.unlockAll(p, true);
+		SaiyanSpiritBomb.press(p, true);
+		float[] held = { 0f };
+		helper.runAfterDelay(SaiyanSpiritBomb.RISE_TICKS + 6, () -> {
+			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.CHARGE, "charging");
+			SaiyanSpiritBomb.forceChargeForTest(p, 0.6f);
+			held[0] = SaiyanSpiritBomb.charge(p);
+			helper.assertTrue(com.projecthero.mod.saiyan.SaiyanForms.pick(p, com.projecthero.mod.saiyan.SaiyanForm.SSJ_FULL), "the wheel pick goes through: " + com.projecthero.mod.saiyan.SaiyanForms.refusal(p, com.projecthero.mod.saiyan.SaiyanForm.SSJ_FULL));
+			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == com.projecthero.mod.saiyan.SaiyanForm.SSJ_FULL, "Full Power Super Saiyan");
+			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.CHARGE && Math.abs(SaiyanSpiritBomb.charge(p) - held[0]) < 1.0e-4f,
+					"still held with the same charge: " + SaiyanSpiritBomb.charge(p));
+		});
+		helper.runAfterDelay(SaiyanSpiritBomb.RISE_TICKS + 10, () -> {
+			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.CHARGE && SaiyanSpiritBomb.charge(p) >= held[0],
+					"a few ticks on it is still up and gathering: " + SaiyanSpiritBomb.charge(p));
+			helper.assertTrue(SaiyanSpiritBomb.boost(p) > 1f, "and the form multiplies it");
+			com.projecthero.mod.saiyan.SaiyanMoon.setTail(p, true);
+			helper.assertTrue(com.projecthero.mod.saiyan.SaiyanApeControl.playScene(p, 0), "the Power Ball cutscene (the Great Ape change) starts");
+		});
+		helper.runAfterDelay(SaiyanSpiritBomb.RISE_TICKS + 13, () -> {
+			helper.assertTrue(SaiyanSpiritBomb.phase(p) == SaiyanSpiritBomb.NONE, "the Great Ape change breaks it off");
+			int cd = SaiyanSpiritBomb.cooldownRemaining(p);
+			helper.assertTrue(Math.abs(cd - SaiyanSpiritBomb.FIZZLE_COOLDOWN) <= 4, "it fizzled (half the cooldown): " + cd);
+			helper.assertTrue(!SaiyanSpiritBomb.endForChange(p), "nothing left to end");
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 120)
 	public void spiritbombFizzlesWhenHitHard(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);

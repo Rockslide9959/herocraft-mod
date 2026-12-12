@@ -647,7 +647,14 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		if (client.screen != null) {
 			// A menu opened while a slot key was held -- release any that are "down" so a channelled
 			// ability (Thor's beam, a flamethrower) doesn't stay stuck on server-side.
+			// v0.18.5 (user): holding the Spirit Bomb and opening the Saiyan form wheel must not let go of it (the release threw it). The key
+			// stays "down" here, so closing the wheel with it still held changes nothing and letting go of it meanwhile throws it on close.
+			boolean keepBomb = client.screen instanceof com.projecthero.mod.client.saiyan.SaiyanFormWheelScreen
+					&& com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.busy(client.player);
 			for (int i = 0; i < 6; i++) {
+				if (slotWasDown[i] && keepBomb) {
+					continue;
+				}
 				if (slotWasDown[i]) {
 					slotWasDown[i] = false;
 					// v0.11.2: slot 6 (C) opening the construct wheel is the one case where this cleanup

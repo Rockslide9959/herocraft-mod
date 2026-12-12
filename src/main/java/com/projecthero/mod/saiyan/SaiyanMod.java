@@ -103,7 +103,13 @@ public final class SaiyanMod {
 			}
 			case TOGGLE_FLIGHT -> SaiyanFlight.toggle(p);
 			case APE_TAP -> SaiyanApeControl.tap(p, payload.arg() == 1);
-			case POWER_BALL -> SaiyanApeControl.powerBall(p, payload.arg() == 1);
+			case POWER_BALL -> {
+				if (payload.arg() == 2) {
+					com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.endForChange(p); // v0.18.5: the minigame opened while holding the Spirit Bomb
+				} else {
+					SaiyanApeControl.powerBall(p, payload.arg() == 1);
+				}
+			}
 			default -> {
 			}
 		}

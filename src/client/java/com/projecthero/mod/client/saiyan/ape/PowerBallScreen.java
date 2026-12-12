@@ -191,6 +191,10 @@ public final class PowerBallScreen extends Screen {
 			mc.setScreen(null);
 			return;
 		}
+		if (com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.busy(mc.player)) {
+			// v0.18.5 (user): picking the Great Ape ends a held Spirit Bomb (it fizzles) before the minigame
+			ClientPlayNetworking.send(new SaiyanActionPayload(SaiyanActionPayload.Action.POWER_BALL, 2));
+		}
 		mc.setScreen(new PowerBallScreen(SaiyanApeControl.stage(mc.player)));
 	}
 }
