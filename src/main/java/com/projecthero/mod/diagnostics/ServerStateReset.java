@@ -257,6 +257,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.saiyan.potara.Potara.clearSessionState(); // v0.18.2: Potara fusions, first-worn times, cooldowns (UUID-keyed)
 		com.projecthero.mod.saiyan.ape.SaiyanApe.clearSessionState(); // v0.18.2: Great Ape runs (players)
 		com.projecthero.mod.spin.SpinMod.clearSessionState(); // v0.17.3: Spin -- marked creatures, Valkyrie calls, strikes, witnesses
+		com.projecthero.mod.hero.SaddleShift.clearSessionState(); // v0.18.5: Tusk / Spin saddle Shift presses (UUID-keyed)
 		com.projecthero.mod.starfire.StarfireMod.clearSessionState(); // v0.17.3: Starfire -- runs (grabbed / carried creatures), bolts, homing bolts, lights
 		com.projecthero.mod.raven.RavenMod.clearSessionState(); // v0.17.3: Raven -- holds, thrown/lifted creatures, debris, pending block restores
 		com.projecthero.mod.beastboy.BeastBoyMod.clearSessionState(); // v0.17.3: Beast Boy -- bleeds, fears, holds, fed ocelots, flight

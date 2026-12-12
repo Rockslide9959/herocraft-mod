@@ -1381,4 +1381,53 @@ public class SpinGameTests implements FabricGameTest {
 				&& e2.getEntity() == p), "the thrower is never hit");
 		helper.succeed();
 	}
+	// ---------------------------------------------------------------- v0.18.5
+
+	/**
+	 * v0.18.5 (user, like Tusk): on any horse a Shift used for a Shift+key move never dismounts him, Shift held 1 s alone does, and a
+	 * quick tap alone does on release. Mock players aren't ticked, so each tick asks the rule the way {@code SaddleShiftMixin} does.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void saddleShiftOnlyDismountsWhenNotUsedForAMove(GameTestHelper helper) {
+		ServerPlayer p = spin(helper);
+		Horse h = EntityType.HORSE.create(helper.getLevel());
+		h.moveTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+		h.setTamed(true);
+		h.setNoAi(true);
+		helper.getLevel().addFreshEntity(h);
+		helper.assertTrue(p.startRiding(h, true) && p.getVehicle() == h, "on a plain horse");
+		helper.assertTrue(com.projecthero.mod.hero.SaddleShift.applies(p), "the saddle rule covers a Spin user on any horse");
+		int[] t = { 0 };
+		helper.onEachTick(() -> {
+			int now = t[0]++;
+			if (p.isPassenger() && com.projecthero.mod.hero.SaddleShift.applies(p) && com.projecthero.mod.hero.SaddleShift.dismounts(p)) {
+				p.stopRiding();
+			}
+			switch (now) {
+				case 2 -> p.setShiftKeyDown(true);
+				case 5 -> { // Shift+V while Shift is down: the press was for a move
+					SpinAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
+					SpinAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
+				}
+				case 40 -> helper.assertTrue(p.getVehicle() == h, "Shift held 38 ticks, used for Shift+V: still mounted");
+				case 41 -> p.setShiftKeyDown(false);
+				case 44 -> helper.assertTrue(p.getVehicle() == h, "letting go of a used Shift doesn't dismount");
+				case 50 -> p.setShiftKeyDown(true);
+				case 60 -> helper.assertTrue(p.getVehicle() == h, "half a second of Shift alone: still mounted");
+				case 75 -> {
+					helper.assertTrue(!p.isPassenger(), "Shift held 1 s with no move dismounts");
+					p.setShiftKeyDown(false);
+				}
+				case 80 -> helper.assertTrue(p.startRiding(h, true), "back on");
+				case 82 -> p.setShiftKeyDown(true);
+				case 85 -> p.setShiftKeyDown(false);
+				case 88 -> {
+					helper.assertTrue(!p.isPassenger(), "a quick tap of Shift alone dismounts on release");
+					helper.succeed();
+				}
+				default -> {
+				}
+			}
+		});
+	}
 }

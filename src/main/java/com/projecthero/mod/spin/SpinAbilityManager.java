@@ -127,6 +127,10 @@ public final class SpinAbilityManager {
 			return;
 		}
 		held[i] = null;
+		if (player.isShiftKeyDown()) {
+			// v0.18.5 (user, like Tusk): on a horse this Shift was the Shift+key modifier, so it won't get him off (SaddleShift)
+			com.projecthero.mod.hero.SaddleShift.markUsed(player);
+		}
 		if (!player.isAlive() || player.isSpectator()) {
 			return;
 		}

@@ -172,7 +172,7 @@
 		"TuskCrawlPoseMixin",
 		"TuskBodyBoxMixin",
 		"TuskBodyMeleeMixin",
-		"TuskSaddleMixin",
+		"SaddleShiftMixin",
 		"TuskSpinChargeMixin",
 		"TuskFinaleFlightKickMixin",
 		"UndeadCrawlPoseMixin",

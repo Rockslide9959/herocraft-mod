@@ -121,8 +121,6 @@ public final class Tusk {
 
 	/** X went down at this game time and is still held. */
 	private static final Map<UUID, Long> X_DOWN = new ConcurrentHashMap<>();
-	/** In the saddle with Shift down: since when, and whether a Shift move was used ({@link #dismounts}). */
-	private static final Map<UUID, long[]> SADDLE = new ConcurrentHashMap<>();
 	/** The awakening: ticks Shift has been held. */
 	private static final Map<UUID, Integer> SKIPPING = new ConcurrentHashMap<>();
 
@@ -135,7 +133,7 @@ public final class Tusk {
 	static void clearSessionState() {
 		RIDDEN.clear();
 		X_DOWN.clear();
-		SADDLE.clear();
+		com.projecthero.mod.hero.SaddleShift.clearSessionState(); // v0.18.5: the saddle rule moved to SaddleShift (also cleared in ServerStateReset)
 		SKIPPING.clear();
 		LAST_POS.clear();
 		TuskMoves.clearSessionState();
@@ -144,7 +142,7 @@ public final class Tusk {
 	static void forget(UUID id) {
 		RIDDEN.remove(id);
 		X_DOWN.remove(id);
-		SADDLE.remove(id);
+		com.projecthero.mod.hero.SaddleShift.forget(id);
 		SKIPPING.remove(id);
 		LAST_POS.remove(id);
 		TuskMoves.forget(id);
@@ -289,9 +287,8 @@ public final class Tusk {
 			}
 			return;
 		}
-		if (shift && p.isPassenger()) {
-			long now = p.level().getGameTime();
-			SADDLE.compute(p.getUUID(), (k, v) -> new long[] { v == null ? now : v[0], 1L }); // this Shift was for a move, not to get down
+		if (shift) {
+			com.projecthero.mod.hero.SaddleShift.markUsed(p); // in the saddle this Shift was for a move, not to get down
 		}
 		if (busy(p)) {
 			return;
@@ -397,24 +394,11 @@ public final class Tusk {
 
 	/**
 	 * In the saddle, Shift is also the Shift+key modifier (Golden Spin, the tea). So Shift only gets him down when it was not used for a
-	 * move: a short tap does it on release, holding it does it after a second. Asked once a tick by {@code TuskSaddleMixin} (server).
+	 * move: a short tap does it on release, holding it does it after a second. v0.18.5: the rule lives in
+	 * {@link com.projecthero.mod.hero.SaddleShift} (shared with the Spin), asked once a tick by {@code SaddleShiftMixin} (server).
 	 */
 	public static boolean dismounts(ServerPlayer p) {
-		long now = p.level().getGameTime();
-		long[] s = SADDLE.get(p.getUUID());
-		if (p.isShiftKeyDown()) {
-			if (s == null) {
-				SADDLE.put(p.getUUID(), new long[] { now, 0L });
-				return false;
-			}
-			if (s[1] == 0L && now - s[0] >= 20) {
-				SADDLE.remove(p.getUUID());
-				return true;
-			}
-			return false;
-		}
-		SADDLE.remove(p.getUUID());
-		return s != null && s[1] == 0L && now - s[0] < 20;
+		return com.projecthero.mod.hero.SaddleShift.dismounts(p);
 	}
 
 	private static ServerLevel level(ServerPlayer p) {
