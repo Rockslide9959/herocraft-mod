@@ -1,0 +1,302 @@
+// v0.18.5 Thor storm-flight film harness (self-driving, self-closing, 3 min limit). node scratchpad/thor_storm_flight/thor_storm_film_v0185.js on,
+// write run/thorstorm.flag = "<out dir>", node scratchpad/low_graphics_options.js run/options.txt, ./gradlew runClient; then `... off` and `... post`.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.item.ModItems;
+import com.projecthero.mod.power.ThorPowers;
+import com.projecthero.mod.power.ThorStormFlight;
+import com.projecthero.mod.worthiness.Worthiness;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/hellflame/ThorStormFlightFilmHarness.v0185.java.txt. */
+public final class ThorStormFlightFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile File film;
+	private static volatile int ticks;
+	private static volatile boolean recording;
+	private static int frame;
+	private static BlockPos centre;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("thorstorm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			if (recording && film != null && mc.level != null) {
+				Screenshot.grab(film, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(180_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "thorstorm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			recording = false;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "thorstorm-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static boolean serverTrue(java.util.function.Predicate<ServerPlayer> fn) {
+		boolean[] b = new boolean[1];
+		server(p -> b[0] = fn.test(p));
+		return b[0];
+	}
+
+	private static void shot(String name) {
+		ticks(1);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(2);
+	}
+
+	private static void caption(String s) {
+		server(p -> p.displayClientMessage(Component.literal(s), true));
+	}
+
+	/** The real Shift key, as the player would press it (the client sends it to the server). */
+	private static void shift(boolean down) {
+		client(() -> MC.options.keyShift.setDown(down));
+	}
+
+	private static void pad(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		BlockPos c = centre;
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY() - 3, c.getZ() - 20, c.getX() + 20, c.getY() - 1, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+		}
+		for (BlockPos q : BlockPos.betweenClosed(c.getX() - 20, c.getY(), c.getZ() - 20, c.getX() + 20, c.getY() + 12, c.getZ() + 20)) {
+			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+		}
+	}
+
+	private static String state() {
+		String[] s = new String[1];
+		server(p -> s[0] = ThorPowers.isFlying(p) ? (ThorStormFlight.active(p) ? "storm flight " + String.format("%.1f s", ThorStormFlight.flownTicks(p) / 20f) : "hammer flight")
+				: ("on foot" + (ThorStormFlight.waitTicks(p) > 0 ? ", wait " + String.format("%.1f s", ThorStormFlight.waitTicks(p) / 20f) : "")));
+		return s[0];
+	}
+
+	/** Waits {@code n} ticks, captioning the label and the live server state every 4 ticks (the caption is the harness's, not the mod's). */
+	private static void hold(String label, int n) {
+		for (int i = 0; i < n; i += 4) {
+			caption(label + "   [" + state() + "]");
+			ticks(4);
+		}
+	}
+
+	private static void key(net.minecraft.client.KeyMapping k, boolean down) {
+		client(() -> k.setDown(down));
+	}
+
+	/** A real double-tap of Jump, as the player would press it (the client's own double-tap handler sends the take-off). */
+	private static void doubleTapJump() {
+		key(MC.options.keyJump, true);
+		ticks(2);
+		key(MC.options.keyJump, false);
+		ticks(3);
+		key(MC.options.keyJump, true);
+		ticks(2);
+		key(MC.options.keyJump, false);
+	}
+
+	private static boolean flying() {
+		return serverTrue(ThorPowers::isFlying);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 40);
+		client(() -> {
+			MC.getWindow().setWindowed(854, 480);
+			String world = "THORSTORM_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1823L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(30);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.guiScale().set(2);
+			MC.resizeDisplay();
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setWeatherParameters(6000, 0, false, false);
+			p.serverLevel().setDayTime(13500); // dusk, so the lightning reads
+			BlockPos c = p.blockPosition();
+			int y = p.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+			centre = new BlockPos(c.getX(), y, c.getZ());
+			pad(p);
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.getInventory().clearContent();
+			ItemStack hammer = new ItemStack(ModItems.MJOLNIR);
+			p.setItemInHand(InteractionHand.MAIN_HAND, hammer);
+			Worthiness.ascend(p, hammer); // a real Thor, bound to a real hammer
+			p.getInventory().setItem(8, p.getMainHandItem().copy()); // the hammer goes to the last hotbar slot: empty hands
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			p.getInventory().selected = 0;
+			p.connection.teleport(centre.getX() + 0.5, centre.getY(), centre.getZ() + 0.5, 0f, 10f);
+		});
+		ticks(40);
+		client(() -> {
+			MC.gui.getChat().clearMessages(false);
+			MC.getToasts().clear();
+			MC.player.getInventory().selected = 0;
+		});
+		film = new File(new File(out, "storm"), "screenshots");
+		film.mkdirs();
+		frame = 0;
+		recording = true;
+		hold("Thor, no hammer in hand", 16);
+		// 1) take off with empty hands: double-tap Jump
+		doubleTapJump();
+		until("storm take-off", 30, ThorStormFlightFilmHarness::flying);
+		log("took off: " + state());
+		key(MC.options.keyJump, true); // climb a little
+		hold("Double-tap Jump: storm flight", 14);
+		key(MC.options.keyJump, false);
+		key(MC.options.keyUp, true);
+		hold("Storm flight: lightning trail", 40);
+		shot("storm_trail_back");
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		hold("Storm flight: lightning trail", 40);
+		shot("storm_trail_front");
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		// 2) skip ahead to the end of the 30 s (the film would otherwise be half a minute of flying)
+		server(p -> p.setAttached(ModAttachments.THOR_STORM_FLIGHT_TICKS, ThorStormFlight.LIMIT_TICKS - 50));
+		hold("(film skips ahead to 27.5 s)", 44);
+		until("drop at 30 s", 40, () -> !flying());
+		long dropTick = ticks;
+		key(MC.options.keyUp, false);
+		log("dropped: " + state());
+		hold("30 s: the storm lets go, he drops", 6);
+		shot("drop_at_30s");
+		until("landed", 200, () -> serverTrue(p -> p.onGround()));
+		hold("Landed (falls never hurt Thor)", 10);
+		// 3) a take-off during the 10 s wait is refused
+		doubleTapJump();
+		hold("Double-tap Jump during the wait: refused", 6);
+		shot("refused_takeoff");
+		boolean refused = !flying();
+		log("refused take-off during wait: " + refused + " (" + state() + ")");
+		hold("Double-tap Jump during the wait: refused", 20);
+		// 4) after the wait he flies again, full time
+		until("wait over", 260, () -> serverTrue(p -> ThorStormFlight.waitTicks(p) == 0));
+		long waitTicks = ticks - dropTick;
+		hold("10 s later", 6);
+		doubleTapJump();
+		until("second take-off", 30, ThorStormFlightFilmHarness::flying);
+		key(MC.options.keyJump, true);
+		hold("Flies again: the full 30 s", 30);
+		key(MC.options.keyJump, false);
+		shot("flies_again");
+		// 5) catching the hammer mid-flight hands over to normal flight
+		client(() -> MC.player.getInventory().selected = 8);
+		server(p -> p.getInventory().selected = 8);
+		hold("Mjolnir in hand: normal flight, no limit", 30);
+		shot("hammer_handoff");
+		boolean handoff = serverTrue(p -> ThorPowers.isFlying(p) && !ThorStormFlight.active(p));
+		recording = false;
+		log("RESULT refused=" + refused + " clientTicksDropToReady=" + waitTicks + " handoff=" + handoff);
+	}
+}

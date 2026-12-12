@@ -11,6 +11,34 @@ Z God of Thunder's Wrath (hold 5 s), V Hammer Volley, Shift+V Thunderclap, C Cha
 selector (v0.15.3), double-tap Jump flight.
 Storm Call (`ThorPowers.stormCall`) is still in the code but not on any key since v0.6.22. There is no Thor Parry.
 
+## v0.18.5: storm flight -- limited flight without a weapon -- `power/ThorStormFlight`
+
+User: "give thor powers limited flight without the hammer, give him a lightning trail when he flies, he can fly about 30 seconds before he
+falls to the ground and he has to wait 10 seconds before he can fly again, dont have a bar or visual timer or anything just make it work please".
+
+- **Who:** `ThorState.hasKit` and no Mjolnir / Stormbreaker in hand (thrown, put away, never owned). A scripted throw (`ThorThrown`)
+  still counts as held. Hammer flight is unchanged.
+- **Take-off:** the same double-tap Jump in the air as hammer flight (`ThorPowers.toggleFlight` -> `ThorStormFlight.tryTakeOff`). The
+  client's double-tap gate also sends for `ThorStormFlight.eligible` and for any Thor flight (so a weapon-less flight can always land).
+  No new key, no H/N.
+- **It is ordinary Thor flight** (`FLYING`, so `FlightSpeeds.THOR` cruise / sprint / boost, poses, landing styles); only the limit
+  differs. **No Storm Energy drain** while storm-flying: the 30 s are the limit.
+- **Limit:** `LIMIT_TICKS` 600 (30 s), counted on the server per flying tick (`THOR_STORM_FLIGHT_TICKS`, unsynced). Then flight shuts off
+  and he drops. Thor never takes fall damage (`ThorPassives.onAllowDamage`), so the drop does not hurt.
+- **Wait:** any end of a storm flight (run out, landed, toggled off, an ultimate / leap taking over, Erased -- all through
+  `setFlying(false)` -> `ThorStormFlight.onFlightEnded`) sets `THOR_STORM_FLIGHT_READY` = now + `COOLDOWN_TICKS` 200 (10 s). After it the
+  full 30 s again (landing early does not keep the rest). A take-off during the wait is refused with a tiny spark fizzle.
+- **Weapon caught mid-flight:** `ThorStormFlight.handOff` -> normal hammer flight, no limit, no wait.
+- **No HUD, timer or text.** The clock and wait are server-only attachments; the one synced flag `THOR_STORM_FLIGHT` (all players) only
+  drives the trail. Not persisted; no static state (nothing for `ServerStateReset`).
+- **Trail:** server -- electric sparks (+ an end-rod mote) streaming behind him every other tick and a soft high lightning-impact crackle every
+  22 ticks; a spark burst + crackle when it ends. Client `thor/ThorFlightTrail` -- on top of the faint streak, a crackling blue-white
+  `ThorDraw.bolt` along the streak (re-shaped every 2 ticks) with two short forks, and two small arcs over his body (so it reads while
+  hovering). Not drawn for your own body in first person.
+- The existing 15 s grace after a mid-flight throw (`HAMMERLESS_FLIGHT_TICKS`, with its HUD warning) is unchanged and separate.
+- Tests: `ThorStormFlightGameTests` (batches `thor_storm_flight_*`); `ThorRevampV0177GameTests.unarmedCannotFly` now expects the storm
+  flight. Film: `docs/screenshots/v0.18.5/thor_flight/`. Guidebook: `projecthero.guide.thor.flight.storm`; Thor moved to Rebalance IN_PROGRESS.
+
 ## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`
 
 User: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2" -- the PlanetMinecraft skins
@@ -62,7 +90,7 @@ weapon, or bound to Mjolnir, or bound to a Stormbreaker).
 ### States (`ThorState.of`: both weapons = TWIN, else Mjolnir, else Stormbreaker, else UNARMED)
 | State | Melee | Flight speed | Perk | Drawback |
 |---|---|---|---|---|
-| Unarmed: Warrior of Asgard | fist 24 at 1.8 swings/s | none (double-tap jump does nothing) | every cooldown x0.75 | short range |
+| Unarmed: Warrior of Asgard | fist 24 at 1.8 swings/s | v0.18.5: the 30 s storm flight (`ThorStormFlight`) | every cooldown x0.75 | short range |
 | Mjolnir: Storm Caller | 24 | 0.080 (fastest; was one shared 0.069) | lightning stuns (Slowness X 0.8 s, mob path stopped; bosses immune); Storm Call x1.5 long | lowest single-target damage |
 | Stormbreaker: Executioner | 26 (slow item swing) | 0.052 | ability hits use an armour-ignoring source (indirect magic) and do x1.25 under 30% health | slow swings, slow flight |
 | Both: Twin Gods | 27 | 0.066 | the highest damage | every Storm Energy cost x2; `Bifrost.canUse` is false |
