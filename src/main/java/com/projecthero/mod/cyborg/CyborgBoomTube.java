@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
  * type X / Y / Z and open a Boom Tube there in the world he is in, or use one of three saved waypoints -- and unlike the
  * Bifrost a Boom Tube crosses worlds, so a waypoint in the Nether or the End works from anywhere. The server re-checks
  * everything ({@link #travelTo}): he still has the power, the cooldown ({@link CyborgConfig#BOOM_COOLDOWN 60 s}), the
- * Power Core ({@link CyborgConfig#BOOM_COST 10}), the world border and build height, and a safe landing (the Bifrost's
+ * Power Core ({@link CyborgConfig#BOOM_COST 8}), the world border and build height, and a safe landing (the Bifrost's
  * {@link Bifrost#findSafeLanding}) -- a failure costs nothing. Squadmates within {@link CyborgConfig#BOOM_SQUAD_RADIUS}
  * blocks come too (one can sneak to stay behind); a Boom Tube opens at both ends.
  */

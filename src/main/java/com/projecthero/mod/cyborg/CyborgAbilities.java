@@ -220,7 +220,7 @@ public final class CyborgAbilities {
 			return false;
 		}
 		if (!Cyborg.spendCore(p, cost)) {
-			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) Math.ceil(cost), (int) Math.floor(Cyborg.core(p)));
+			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, Cyborg.coreText(cost), (int) Math.floor(Cyborg.core(p)));
 			return false;
 		}
 		return true;
@@ -331,7 +331,7 @@ public final class CyborgAbilities {
 			return;
 		}
 		if (Cyborg.core(p) + 1.0e-3f < CyborgConfig.CANNON_QUICK_COST) {
-			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.CANNON_QUICK_COST,
+			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, Cyborg.coreText(CyborgConfig.CANNON_QUICK_COST),
 					(int) Math.floor(Cyborg.core(p)));
 			return;
 		}
@@ -961,7 +961,7 @@ public final class CyborgAbilities {
 			return;
 		}
 		if (Cyborg.core(p) < CyborgConfig.LASER_COST_PER_SECOND / 4f) {
-			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, (int) CyborgConfig.LASER_COST_PER_SECOND,
+			Cyborg.say(p, "message.projecthero.cyborg.low_core", ChatFormatting.AQUA, Cyborg.coreText(CyborgConfig.LASER_COST_PER_SECOND),
 					(int) Math.floor(Cyborg.core(p)));
 			return;
 		}

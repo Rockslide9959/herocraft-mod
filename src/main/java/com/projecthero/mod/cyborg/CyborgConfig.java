@@ -60,12 +60,12 @@ public final class CyborgConfig {
 	public static final float CANNON_MIN_DAMAGE = 15f;
 	public static final float CANNON_MAX_DAMAGE = 15f;
 	public static final double CANNON_RANGE = 40.0;
-	public static final float CANNON_COST = 5f;
+	public static final float CANNON_COST = 4f; // v0.18.5 (user): -20%
 	public static final int CANNON_COOLDOWN = 10;
 	/** v0.17.7 revamp: let go of R before this many ticks for the quick blast; held to a full charge it is the charged beam. */
 	public static final int CANNON_TAP_TICKS = 6;
 	public static final float CANNON_QUICK_DAMAGE = 8f;
-	public static final float CANNON_QUICK_COST = 3f;
+	public static final float CANNON_QUICK_COST = 2.4f; // v0.18.5 (user): -20%
 	/** The charged beam: this much damage, it stays drawn (and in a beam clash) this long. */
 	public static final float CANNON_CHARGED_DAMAGE = 20f;
 	public static final int CANNON_BEAM_TICKS = 10;
@@ -76,24 +76,24 @@ public final class CyborgConfig {
 	public static final double BURST_RANGE = 6.0;
 	/** cos of the cone's half-angle (about 50 degrees). */
 	public static final double BURST_CONE = 0.64;
-	public static final float BURST_COST = 10f;
+	public static final float BURST_COST = 8f; // v0.18.5 (user): -20%
 	public static final int BURST_COOLDOWN = 120;
 
 	// ---------------------------------------------------------------- G: Hydraulic Punch / Shift+G: Arm Saw
 	/** v0.16.5 balance pass (user): 24 damage, 5 Power Core. */
 	public static final float PUNCH_DAMAGE = 24f;
-	public static final float PUNCH_COST = 5f;
+	public static final float PUNCH_COST = 4f; // v0.18.5 (user): -20%
 	public static final double PUNCH_RANGE = 4.0;
 	public static final int PUNCH_COOLDOWN = 120;
 	/** Shift+G Arm Saw: a buzzsaw on the forearm for 8 s, +10 melee, every hit breaks a raised shield. */
 	public static final int SAW_TICKS = 160;
 	public static final double SAW_BONUS = 10.0;
-	public static final float SAW_COST = 5f;
+	public static final float SAW_COST = 4f; // v0.18.5 (user): -20%
 	public static final int SAW_COOLDOWN = 300;
 	/** v0.17.7 revamp: Shift+G Piston Slam -- both fists into the ground, a shockwave ring. */
 	public static final float SLAM_DAMAGE = 18f;
 	public static final double SLAM_RADIUS = 5.0;
-	public static final float SLAM_COST = 10f;
+	public static final float SLAM_COST = 8f; // v0.18.5 (user): -20%
 	public static final int SLAM_COOLDOWN = 160;
 	/** The ring's speed, blocks a tick (it reaches {@link #SLAM_RADIUS} in a few ticks). */
 	public static final double SLAM_RING_SPEED = 0.8;
@@ -106,7 +106,7 @@ public final class CyborgConfig {
 	public static final int DASH_COOLDOWN = 80;
 	/** v0.16.5 balance pass (user): 50 blocks, 2 Power Core, now on Shift+X. */
 	public static final double GRAPPLE_RANGE = 50.0;
-	public static final float GRAPPLE_COST = 2f;
+	public static final float GRAPPLE_COST = 1.6f; // v0.18.5 (user): -20%
 	public static final int GRAPPLE_COOLDOWN = 100;
 	/** The jetpack building onto his back at take-off (and folding away on landing), a voxel at a time. */
 	public static final int JETPACK_BUILD_TICKS = 8;
@@ -120,7 +120,7 @@ public final class CyborgConfig {
 	public static final double MISSILE_SPEED = 1.3;
 	public static final double MISSILE_RANGE = 40.0;
 	public static final int MISSILE_LIFE = 60;
-	public static final float MISSILE_COST = 10f;
+	public static final float MISSILE_COST = 8f; // v0.18.5 (user): -20%
 	public static final int MISSILE_COOLDOWN = 160;
 	public static final double SCAN_RANGE = 32.0;
 	public static final int SCAN_TICKS = 200;
@@ -141,7 +141,7 @@ public final class CyborgConfig {
 		return spec == null ? LASER_DAMAGE_FALLBACK : spec.laserDamage();
 	}
 	public static final double LASER_RANGE = 24.0;
-	public static final float LASER_COST_PER_SECOND = 6f;
+	public static final float LASER_COST_PER_SECOND = 4.8f; // v0.18.5 (user): -20%
 	public static final int LASER_MAX_TICKS = 100;
 	public static final int LASER_COOLDOWN = 60;
 	/** Seconds of burn on what it cuts. */
@@ -151,16 +151,16 @@ public final class CyborgConfig {
 	// ---------------------------------------------------------------- V: Circuit Link / Shift+V: the Boom Tube menu
 	/** v0.16.5 (user: "works with redstone"): aim at a redstone part up to 32 blocks away and work it, or power it. */
 	public static final double LINK_RANGE = 32.0;
-	public static final float LINK_COST = 2f;
+	public static final float LINK_COST = 1.6f; // v0.18.5 (user): -20%
 	public static final int LINK_COOLDOWN = 8;
 	/** A tap powers the block for this long; holding V keeps it powered. */
 	public static final int LINK_PULSE_TICKS = 30;
 	/** Holding V keeps the power on for this many Power Core a second. */
-	public static final float LINK_HOLD_COST_PER_SECOND = 1f;
+	public static final float LINK_HOLD_COST_PER_SECOND = 0.8f; // v0.18.5 (user): -20%
 	public static final int LINK_MAX_HOLD_TICKS = 1200;
 	/** The Boom Tube menu (like the Bifrost): typed coordinates or one of three waypoints, any dimension. */
 	public static final double BOOM_SQUAD_RADIUS = 6.0;
-	public static final float BOOM_COST = 10f;
+	public static final float BOOM_COST = 8f; // v0.18.5 (user): -20%
 	public static final int BOOM_COOLDOWN = 1200;
 	/** v0.17.1: how long a Boom Tube stays open to walk through (10 s). */
 	public static final int BOOM_OPEN_TICKS = 200;
@@ -193,11 +193,11 @@ public final class CyborgConfig {
 	public static final int TOOL_FORM_TICKS = 10;
 	/** Welding Torch: durability mended a second on the held / worn item, its Power Core a second, ticks to cook one food item. */
 	public static final int TORCH_REPAIR_PER_SECOND = 8;
-	public static final float TORCH_COST_PER_SECOND = 2f;
+	public static final float TORCH_COST_PER_SECOND = 1.6f; // v0.18.5 (user): -20%
 	public static final int TORCH_COOK_TICKS = 60;
 	/** Medical Arm: health a second on the player you look at (within range) or yourself, and its Power Core a second. */
 	public static final float MEDICAL_HEAL_PER_SECOND = 2f;
-	public static final float MEDICAL_COST_PER_SECOND = 5f;
+	public static final float MEDICAL_COST_PER_SECOND = 4f; // v0.18.5 (user): -20%
 	public static final double MEDICAL_RANGE = 8.0;
 	/** Arm Saw: chops like this tier of axe; Arm Drill: digs like this tier of pickaxe and shovel. */
 	public static final float DRILL_SPEED = 9f;
