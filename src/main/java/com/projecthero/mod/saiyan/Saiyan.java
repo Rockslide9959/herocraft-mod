@@ -257,7 +257,8 @@ public final class Saiyan {
 
 	/**
 	 * The Saiyan Look menu's choices as bits (the SET_LOOK payload's argument). v0.18.3: hair off, tail wrapped. v0.18.5 (user): Super
-	 * Saiyan 4's red fur, waist sash and wristbands off, and the idle poses off. Every one is "on" (unset) by default.
+	 * Saiyan 4's red fur, waist sash and wristbands off. Every one is "on" (unset) by default. LOOK_POSES_OFF was the idle poses
+	 * switch (removed in v0.18.5): the bit and its save key stay so old saves still load, and nothing reads them.
 	 */
 	public static final int LOOK_HAIR_OFF = 1, LOOK_TAIL_WRAP = 2, LOOK_FUR_OFF = 4, LOOK_SASH_OFF = 8, LOOK_BANDS_OFF = 16, LOOK_POSES_OFF = 32;
 	private static final String[] LOOK_KEYS = { SaiyanState.HAIR_OFF, SaiyanState.TAIL_WRAP, SaiyanState.SSJ4_FUR_OFF, SaiyanState.SSJ4_SASH_OFF,

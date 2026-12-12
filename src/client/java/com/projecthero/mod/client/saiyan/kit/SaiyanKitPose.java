@@ -664,7 +664,6 @@ public final class SaiyanKitPose {
 		float k = SaiyanKitClient.chargeStance(player, partial);
 		if (k <= 0.01f) {
 			spent(player, model, t, partial, left);
-			SaiyanIdlePose.apply(player, model, t, partial); // v0.18.5: the form's idle stance (it stays out of Exhausted itself)
 			return;
 		}
 		float surge = chargeSurge(SaiyanKitClient.chargeAge(player, partial));

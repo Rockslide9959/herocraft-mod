@@ -24,10 +24,10 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.18.3 (user: "with Saiyan pressing N opens a menu to choose whether you want the saiyan hair to be on or off and also if u want
  * the saiyan tail to wrap around your waist, please do this well"): the Saiyan Look menu. v0.18.5 (user: "make the ss4 red fur and
- * wastband and armband toggleable in the N menu"; the idle poses "toggleable in the N menu"): six choices, each a sliding two-way
+ * wastband and armband toggleable in the N menu"; the idle poses were removed again: "they look bad and i dont like it"): five choices, each a sliding two-way
  * switch on one row: <b>Saiyan Hair</b> On / Off, <b>Tail</b> Loose / Wrapped, <b>SSJ4 Fur</b>, <b>SSJ4 Sash</b>, <b>SSJ4
- * Wristbands</b> and <b>Idle Poses</b> On / Off. The row under the mouse (or the last one changed) has its description wrapped in the
- * box below the switches (the TooltipWrap rule). A click (or 1-6) takes effect at once: the server saves it for good and syncs it to
+ * Wristbands</b> On / Off. The row under the mouse (or the last one changed) has its description wrapped in the
+ * box below the switches (the TooltipWrap rule). A click (or 1-5) takes effect at once: the server saves it for good and syncs it to
  * every client ({@link Saiyan#lookBits}), and until that echo arrives the local player is drawn with the new choice, so the preview
  * and the world never lag. The left well is a live 3D preview of the player that turns slowly (drag it to turn it yourself). Saiyan
  * gold on the form wheel's dark panel. N, Esc or Done closes it. Doesn't pause.
@@ -48,8 +48,7 @@ public final class SaiyanLookScreen extends Screen {
 
 	private static final Choice[] CHOICES = { new Choice("hair", Saiyan.LOOK_HAIR_OFF, "on", "off"),
 			new Choice("tail", Saiyan.LOOK_TAIL_WRAP, "loose", "wrapped"), new Choice("ssj4_fur", Saiyan.LOOK_FUR_OFF, "on", "off"),
-			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off"),
-			new Choice("poses", Saiyan.LOOK_POSES_OFF, "on", "off") };
+			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off") };
 
 	/** The local player's look bits not yet echoed by the server: which bits are pending, their values, and when each was set. */
 	private static int pendingMask, pendingBits;
@@ -116,11 +115,6 @@ public final class SaiyanLookScreen extends Screen {
 
 	public static boolean ssj4Bands(Player p) {
 		return !look(p, Saiyan.LOOK_BANDS_OFF);
-	}
-
-	/** v0.18.5: the idle poses play for {@code p}. */
-	public static boolean idlePoses(Player p) {
-		return !look(p, Saiyan.LOOK_POSES_OFF);
 	}
 
 	private static boolean isLocal(Player p) {
