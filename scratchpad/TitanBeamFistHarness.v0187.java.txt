@@ -1,0 +1,170 @@
+// TEMP-HARNESS copy (v0.18.7 Titan body hit-boxes, power follow-up). To use: put it back (minus these comment lines) as
+// src/client/java/com/projecthero/mod/client/TitanBeamFistHarness.java, add it to the client entrypoints in fabric.mod.json, write
+// run/titanbeam.flag, node scratchpad/low_graphics_options.js run/options.txt, runClient --args="--width 960 --height 540".
+// Frames: run/screenshots/thbeam_*.png and run/screenshots/film_beam/. Remove all of it afterwards.
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.kryptonian.Kryptonian;
+import com.projecthero.mod.kryptonian.KryptonianAbilities;
+import com.projecthero.mod.titan.TitanBody;
+import com.projecthero.mod.titan.entity.TitanEntity;
+import com.projecthero.mod.titan.entity.TitanEntityTypes;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): Kryptonian Heat Vision held on the Titan's right fist, outside its movement box, with F3+B on. */
+public final class TitanBeamFistHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int t = -1;
+	private static volatile TitanEntity titan;
+	private static Vec3 titanAt;
+	private static String film;
+	private static int frame;
+	private static float hp0;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("titanbeam.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(TitanBeamFistHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "titanbeam-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+					try {
+						fn.accept(p);
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+					return;
+				}
+			});
+		}
+	}
+
+	/** Hold the Titan still facing +Z and put the player 9 blocks out from its right fist, aiming at it. */
+	private static void aim(ServerPlayer p, double side, double up) {
+		titan.setYRot(0f);
+		titan.yBodyRot = 0f;
+		titan.yBodyRotO = 0f;
+		titan.setYHeadRot(0f);
+		titan.setDeltaMovement(Vec3.ZERO);
+		titan.setPos(titanAt.x, titanAt.y, titanAt.z);
+		TitanBody.Box fist = titan.bodyBoxes()[TitanBody.Part.FIST_R.ordinal()];
+		Vec3 out = fist.center().subtract(titan.position());
+		out = new Vec3(out.x, 0, out.z).normalize();
+		Vec3 eye = fist.center().add(out.scale(side)).add(0, up, 2.5);
+		Vec3 d = fist.center().subtract(eye);
+		float yaw = (float) (Math.atan2(d.z, d.x) * 180.0 / Math.PI) - 90.0f;
+		float pitch = (float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180.0 / Math.PI);
+		p.teleportTo(p.serverLevel(), eye.x, eye.y - p.getEyeHeight(), eye.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!createdWorld && mc.screen instanceof TitleScreen) {
+				createdWorld = true;
+				LevelSettings s = new LevelSettings("TitanBeam" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+						Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, WorldOptions.defaultWithRandomSeed(),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+								.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+						mc.screen);
+			}
+			return;
+		}
+		t++;
+		if (t == 100) {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(8);
+			mc.getEntityRenderDispatcher().setRenderHitBoxes(true);
+			new java.io.File(mc.gameDirectory, "screenshots/film_beam").mkdirs();
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				Kryptonian.grant(p);
+				Vec3 base = Vec3.atBottomCenterOf(p.blockPosition());
+				int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) base.x, (int) base.z + 30);
+				titanAt = new Vec3(base.x, gy, base.z + 30);
+				TitanEntity e = TitanEntityTypes.TITAN.create(level);
+				e.moveTo(titanAt.x, titanAt.y, titanAt.z, 0f, 0f);
+				level.addFreshEntity(e);
+				titan = e;
+			});
+		}
+		if (t > 102 && t < 200 && titan != null) {
+			server(mc, p -> aim(p, 10.0, 3.0));
+		}
+		if (t == 130) {
+			server(mc, p -> {
+				hp0 = titan.getHealth();
+				System.out.println("[HARNESS] fist outside movement box: " + !titan.getBoundingBox().contains(titan.bodyBoxes()[TitanBody.Part.FIST_R.ordinal()].center())
+						+ " titan hp " + hp0);
+				KryptonianAbilities.startHeatVision(p);
+			});
+			film = "film_beam";
+			frame = 0;
+		}
+		if (t == 146 || t == 156) {
+			Screenshot.grab(mc.gameDirectory, "thbeam_fist_" + t + ".png", mc.getMainRenderTarget(), c -> {
+			});
+		}
+		if (t == 170) {
+			server(mc, p -> {
+				KryptonianAbilities.stopHeatVision(p);
+				System.out.println("[HARNESS] titan hp " + hp0 + " -> " + titan.getHealth());
+			});
+			film = null;
+		}
+		if (film != null && t % 2 == 0) {
+			Screenshot.grab(mc.gameDirectory, film + "/f" + String.format("%03d", frame++) + ".png", mc.getMainRenderTarget(), c -> {
+			});
+		}
+		if (t == 180) {
+			mc.stop();
+		}
+	}
+}

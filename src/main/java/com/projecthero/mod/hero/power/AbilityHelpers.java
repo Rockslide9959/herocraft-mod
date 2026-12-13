@@ -99,11 +99,8 @@ public final class AbilityHelpers {
 	 * aim point rather than exactly on the block it is standing on.
 	 */
 	public static double distanceSqToBox(Entity e, Vec3 center) {
-		net.minecraft.world.phys.AABB b = e.getBoundingBox();
-		double dx = Math.max(Math.max(b.minX - center.x, center.x - b.maxX), 0.0);
-		double dy = Math.max(Math.max(b.minY - center.y, center.y - b.maxY), 0.0);
-		double dz = Math.max(Math.max(b.minZ - center.z, center.z - b.maxZ), 0.0);
-		return dx * dx + dy * dy + dz * dz;
+		// v0.18.7: the box's own distanceToSqr (same number for a plain box), so a hit body -- the Titan's posed body, Way Big's -- counts
+		return e.getBoundingBox().distanceToSqr(center);
 	}
 
 	/**
