@@ -251,7 +251,7 @@ public final class Symbiote {
 		if (s.hasSymbiote) {
 			return false;
 		}
-		// v0.16.1: projectheroUniquePowers -- one host at a time while the gamerule is on
+		// v0.16.1 gate; v0.18.7: the Symbiote is UniquePowers.EXEMPT (any number of hosts), so this only enforces the Omnitrix lock
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return false;
 		}

@@ -3,6 +3,7 @@ package com.projecthero.mod.hero;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -33,8 +34,8 @@ import net.minecraft.world.level.GameRules;
 
 /**
  * v0.16.1: the {@code projectheroUniquePowers} gamerule (default off). While it is on, each Hero-Tier power
- * ({@link PowerGrants#HERO_TIER_KEYS}: every Primary hero plus the Symbiote) can be held by only one player at a time;
- * the mutations are never restricted. A few powers allow more holders at once ({@link #maxHolders}): v0.18.2, two Saiyans,
+ * ({@link PowerGrants#HERO_TIER_KEYS}: every Primary hero) can be held by only one player at a time; the mutations are
+ * never restricted, and neither is anything in {@link #EXEMPT} (v0.18.7: the Symbiote, any number of hosts). A few powers allow more holders at once ({@link #maxHolders}): v0.18.2, two Saiyans,
  * so the Potara earrings still have someone to fuse with.
  *
  * <h2>How it stays in sync</h2>
@@ -58,6 +59,14 @@ public final class UniquePowers {
 	private static final int SCAN_INTERVAL = 20;
 	/** Minimum ticks between two refusal messages to one player (a Mjolnir on the ground is touched every tick). */
 	private static final int MESSAGE_COOLDOWN = 20;
+
+	/**
+	 * v0.18.7 (user: "there should be multiple symbiote holders even with unique powers turned on"): Hero-Tier keys the
+	 * rule never restricts. They are not tracked at all -- never refused, never recorded, never listed -- so every
+	 * acquisition path (touching a free Symbiote, the bond minigame, vials, the Black Suit, Agent Venom, operator grants)
+	 * lets any number of players hold one at once without each needing its own check removed.
+	 */
+	public static final Set<String> EXEMPT = Set.of("symbiote");
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final ThreadLocal<Boolean> FORCED = ThreadLocal.withInitial(() -> false);
@@ -91,9 +100,14 @@ public final class UniquePowers {
 
 	// ---------------------------------------------------------------- queries
 
-	/** Whether {@code key} is a power this rule restricts (Hero-Tier heroes and the Symbiote, never a mutation). */
+	/** Whether {@code key} is a power this rule restricts (Hero-Tier heroes; never a mutation or an {@link #EXEMPT} power). */
 	public static boolean isTracked(String key) {
-		return PowerGrants.HERO_TIER_KEYS.contains(key);
+		return PowerGrants.HERO_TIER_KEYS.contains(key) && !EXEMPT.contains(key);
+	}
+
+	/** The powers this rule restricts, for the command's suggestions and error text. */
+	public static List<String> trackedKeys() {
+		return PowerGrants.HERO_TIER_KEYS.stream().filter(UniquePowers::isTracked).toList();
 	}
 
 	/**
@@ -220,7 +234,9 @@ public final class UniquePowers {
 		UniquePowersData data = UniquePowersData.get(server);
 		String name = player.getGameProfile().getName();
 		for (String key : PowerGrants.HERO_TIER_KEYS) {
-			if (key.equals(claiming) || holds(player, key)) {
+			if (!isTracked(key)) {
+				data.remove(key, player.getUUID()); // v0.18.7: drops a claim saved before the power was exempt
+			} else if (key.equals(claiming) || holds(player, key)) {
 				data.add(key, player.getUUID(), name);
 			} else {
 				data.remove(key, player.getUUID());
@@ -234,7 +250,7 @@ public final class UniquePowers {
 			return;
 		}
 		for (String key : UniquePowersData.get(server).takePendingRevokes(player.getUUID())) {
-			if (holds(player, key)) {
+			if (isTracked(key) && holds(player, key)) {
 				PowerGrants.revokeHeroTier(player, key);
 				player.sendSystemMessage(Component.translatable("message.projecthero.unique_powers.released",
 						Component.translatable("projecthero.hero_tier." + key)).withStyle(ChatFormatting.GOLD));
@@ -274,7 +290,7 @@ public final class UniquePowers {
 				.then(Commands.literal("list").executes(UniquePowers::list))
 				.then(Commands.literal("release")
 						.then(Commands.argument("power", StringArgumentType.word())
-								.suggests((c, b) -> SharedSuggestionProvider.suggest(PowerGrants.HERO_TIER_KEYS, b))
+								.suggests((c, b) -> SharedSuggestionProvider.suggest(trackedKeys(), b))
 								.executes(UniquePowers::releaseCommand)));
 	}
 
@@ -289,6 +305,9 @@ public final class UniquePowers {
 				.append(Component.literal("  (/gamerule " + RULE_NAME + ")").withStyle(ChatFormatting.DARK_GRAY)), false);
 		int n = 0;
 		for (Map.Entry<String, java.util.LinkedHashMap<UUID, String>> e : UniquePowersData.get(server).all().entrySet()) {
+			if (!isTracked(e.getKey())) {
+				continue; // v0.18.7: an exempt power (the Symbiote) is never shown as claimed
+			}
 			List<String> names = new ArrayList<>();
 			for (Map.Entry<UUID, String> h : e.getValue().entrySet()) {
 				boolean online = server.getPlayerList().getPlayer(h.getKey()) != null;
@@ -308,7 +327,8 @@ public final class UniquePowers {
 	private static int releaseCommand(CommandContext<CommandSourceStack> c) {
 		String key = StringArgumentType.getString(c, "power");
 		if (!isTracked(key)) {
-			c.getSource().sendFailure(Component.literal("Unknown hero power (" + String.join(", ", PowerGrants.HERO_TIER_KEYS) + ")"));
+			c.getSource().sendFailure(Component.literal(EXEMPT.contains(key) ? key + " is never unique: any number of players may hold it"
+					: "Unknown hero power (" + String.join(", ", trackedKeys()) + ")"));
 			return 0;
 		}
 		int n = release(c.getSource().getServer(), key);

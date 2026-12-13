@@ -361,7 +361,7 @@ public final class SymbioteBondGame {
 			fail(player, s, now);
 			return;
 		}
-		// v0.16.1: projectheroUniquePowers -- someone else bonded during the game: nothing is used up
+		// v0.16.1 gate (v0.18.7: Symbiote exempt from UniquePowers, so only the Omnitrix lock refuses): nothing is used up
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			release(player, s);
 			return;

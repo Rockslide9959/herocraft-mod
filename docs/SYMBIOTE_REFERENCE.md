@@ -1187,3 +1187,24 @@ retry cooldown, a real win after real time bonds and consumes the entity, Esc is
 reset by a player, saved), persistent kinds never tick, the crowd cap and a host dying in a crowd frees nothing.
 `SymbioteGameTests.symbioteHostBuffsAndKeepsTheMob` now asserts a host is NOT persistence-required;
 `HulkGameTests.theBondingMarkerMovesSmoothly` samples at 0.1-tick steps (the marker's speed now varies).
+
+## v0.18.7 -- any number of hosts, even with unique powers on
+
+User: "there should be multiple symbiote holders even with unique powers turned on".
+
+- `UniquePowers.EXEMPT = Set.of("symbiote")`: `isTracked("symbiote")` is false, so `blockingHolder` / `refuse` never
+  block it. One place covers every path: touching a free Symbiote and the bond minigame (`SymbioteBonding`,
+  `SymbioteBondGame`), vials, `Symbiote.grant` (the Black Suit, Agent Venom and every other host variant go through
+  it), `/projecthero power grant symbiote` and secondary Symbiote bonding.
+- The `refuse(player, "symbiote")` calls stay in place: they still enforce the Omnitrix lock.
+- `reconcile` drops any `symbiote` entry from `UniquePowersData` (claims saved before 0.18.7 included), so the
+  Symbiote no longer shows in `/projecthero uniquepowers list`. `release symbiote` answers that it is never unique, and
+  the suggestions only list tracked powers.
+- One-host audit: no global host UUID, static "current host" or world-saved claim existed outside `UniquePowersData`.
+  Every Symbiote static map is keyed by entity id per player. `SymbioteSpawnState` only records which structure sites
+  have spawned their one Symbiote (per site, not per host), so it doesn't limit hosts. Bonding never makes another
+  host lose theirs.
+- Guidebook: `projecthero.guide.symbiote.s.get.many` under "How to get it", and the Unique Hero Powers page now names
+  the Symbiote as never limited.
+- Gametest: `UniquePowersV0161GameTests.ruleOnAllowsManySymbioteHosts` (rule on, three hosts by free Symbiote, vial
+  and grant, past a stale saved claim; a second Hulk is still refused).
