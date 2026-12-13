@@ -252,11 +252,19 @@ public final class SaiyanTailRenderer {
 	/** The torso box (pixels): half its width and half its depth. */
 	private static final float HALF_X = 4f, HALF_Z = 2f;
 	/** The belt's height on the torso (pixels, down from the neck): the first turn, and how far lower the overlapping second pass runs. */
-	private static final float BELT_Y = 10.25f, BELT_Y_UNDER_BAG = 11.0f, BELT_DROP = 0.7f;
-	/** Clear of the torso (pixels): the skin's outer layer (outfits); worn leggings; a worn chestplate (the outer armour layer). */
-	private static final float GAP_SKIN = 0.35f, GAP_LEGS = 0.55f, GAP_CHEST = 1.05f;
+	private static final float BELT_Y = 10.0f, BELT_Y_UNDER_BAG = 10.9f, BELT_DROP = 1.15f; // v0.18.7: = SECOND_DROP (was 0.7)
+	/** Where the surface the belt rests on is, out from the torso (pixels): the skin's outer layer (outfits); worn leggings; a worn chestplate. */
+	private static final float GAP_SKIN = 0.25f, GAP_LEGS = 0.5f, GAP_CHEST = 1.0f;
+	/**
+	 * v0.18.7 (user: "make the saiyan tail wrap closer to the players body please, theres like gaps between the tail and the body"): how
+	 * much of the tube's radius stands proud of that surface. The rest sinks into the torso box, where it can't be seen, so the belt
+	 * reads as pulled tight against the body (it used to float its whole radius plus 0.1 px out, and the second pass 1.3 px further).
+	 */
+	private static final float PROUD = 0.7f;
+	/** The second pass: this much further out than the first (pixels) and this much lower, so it lies beside it, not stacked on it. */
+	private static final float SECOND_OUT = 0.35f, SECOND_DROP = 1.15f;
 	/** Tube radius when wrapped (pixels): even like a belt, thinning a little to the tucked tip. */
-	private static final float RW_ROOT = 1.0f, RW_NECK = 0.74f, RW_TIP = 0.8f;
+	private static final float RW_ROOT = 0.85f, RW_NECK = 0.68f, RW_TIP = 0.76f; // v0.18.7: thinner (was 1.0, 0.74, 0.8)
 	/** Points on the belt path, the root included, and how far (pixels) the second pass runs on past the root before the tip tucks. */
 	private static final int WRAP_POINTS = 30;
 	private static final float WRAP_EXTRA = 3.5f;
@@ -290,8 +298,8 @@ public final class SaiyanTailRenderer {
 		} else if (!p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty()) {
 			gap += GAP_LEGS;
 		}
-		float d0 = RW_ROOT + gap;
-		float[][] first = loop(d0), second = loop(d0 + 1.75f * RW_NECK), tucked = loop(d0 - 0.45f);
+		float d0 = PROUD * RW_ROOT + gap;
+		float[][] first = loop(d0), second = loop(d0 + SECOND_OUT), tucked = loop(d0 - 0.4f);
 		float perimeter0 = first[2][first[2].length - 1];
 		float total = perimeter0 + WRAP_EXTRA;
 		Vector3f[] out = new Vector3f[WRAP_POINTS];
