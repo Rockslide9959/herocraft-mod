@@ -668,7 +668,7 @@ public class SaiyanGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void keysRouteToTheMoves(GameTestHelper helper) {
 		String[][] want = { { SaiyanKit.RUSH, SaiyanKit.DRAGON_THROW }, { SaiyanKit.KI_BLAST, SaiyanKit.EXPLOSION }, { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE },
-				{ SaiyanKit.SPIRIT_BOMB, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE }, { SaiyanAbilityManager.CHARGE, SaiyanKit.FLARE },
+				{ com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE, com.projecthero.mod.saiyan.kit.SaiyanKitSupers.AFTERIMAGE_STRIKE }, /* v0.18.7: hold Z = Spirit Bomb */ { SaiyanAbilityManager.CHARGE, SaiyanKit.FLARE },
 				{ SaiyanKit.KIAI, SaiyanKit.BREAKER } };
 		AbilitySlot[] slots = { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4, AbilitySlot.SLOT_5, AbilitySlot.SLOT_6 };
 		for (int i = 0; i < slots.length; i++) {

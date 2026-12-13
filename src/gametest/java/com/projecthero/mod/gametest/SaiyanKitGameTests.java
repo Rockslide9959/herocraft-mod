@@ -203,7 +203,8 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			helper.assertTrue(low[0] == com.projecthero.mod.saiyan.SaiyanConfig.KI_MAX, "none for the charge: " + low[0]);
 			SaiyanKit.press(p, SaiyanKit.BEAM, false);
 		});
-		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_MAX + 18, () -> {
+		// v0.18.7: released at 2.5 s it fires for beamFireTicks(51) (about 4.3 s): look just after it ends, so the cooldown has barely run
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKit.beamFireTicks(SaiyanKitConfig.BEAM_FULL_CHARGE + 1) + 18, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ends");
 			helper.assertTrue(over[0] < 0.05f, "released at full: " + over[0]);
 			// v0.18.7: released at 2.5 s it fires a little past 4 s, a tenth of its 30 every half second
