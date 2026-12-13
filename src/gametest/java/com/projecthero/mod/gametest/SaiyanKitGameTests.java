@@ -231,6 +231,47 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + 1, () -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
 	}
 
+	/**
+	 * v0.18.7 (user: "only make them 30% slower while charging and firing instead of basically stuck in place"): at every sampled step of
+	 * the charge and the fire the Saiyan's movement speed is 70% of what it was (ratios, not totals), the flight-side check agrees, and once
+	 * the beam ends (or is cancelled) it is back to 100% with no modifier left.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 260)
+	public void beamsMoveAt70PercentWhileChargingAndFiring(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		double base = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		helper.assertTrue(SaiyanKitConfig.BEAM_MOVE == 0.7, "30% slower");
+		java.util.function.Consumer<String> at70 = what -> {
+			double k = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) / base;
+			helper.assertTrue(SaiyanKit.running(p) != null, what + ": the beam is still going");
+			helper.assertTrue(Math.abs(k - 0.7) < 0.01 && SaiyanKit.beamSlowed(p), what + ": 70% of the usual speed, was " + k);
+		};
+		SaiyanKit.press(p, SaiyanKit.BEAM, true);
+		for (int t : new int[] { 2, 10, 20 }) {
+			helper.runAfterDelay(t, () -> at70.accept("charging, tick " + t));
+		}
+		int release = SaiyanKitConfig.BEAM_MIN_CAST + 1;
+		helper.runAfterDelay(release, () -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
+		int fire = SaiyanKit.beamFireTicks(release);
+		for (int t : new int[] { release + 3, release + fire / 2, release + fire - 5 }) {
+			helper.runAfterDelay(t, () -> at70.accept("firing, tick " + t));
+		}
+		helper.runAfterDelay(release + fire + 10, () -> {
+			helper.assertTrue(SaiyanKit.running(p) == null, "the beam ended");
+			double k = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) / base;
+			helper.assertTrue(Math.abs(k - 1.0) < 1.0e-6 && !SaiyanKit.beamSlowed(p), "full speed again, was " + k);
+			SaiyanKit.resetCooldowns(p);
+			SaiyanKit.press(p, SaiyanKit.BEAM, true);
+		});
+		helper.runAfterDelay(release + fire + 15, () -> {
+			at70.accept("a second charge");
+			SaiyanKit.cancel(p);
+			helper.assertTrue(!SaiyanKit.beamSlowed(p)
+					&& Math.abs(p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) / base - 1.0) < 1.0e-6, "cancelled: the slowdown comes off");
+			helper.succeed();
+		});
+	}
+
 	// ---------------------------------------------------------------- v0.18.3: hold G, tap G, Shift+G
 
 	/** Held past full, the Kamehameha's overcharge climbs in equal steps (1/150 a tick) and it fires on its own at 10 s. */
