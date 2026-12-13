@@ -1,0 +1,277 @@
+// v0.18.7 Arc Reactor recipe film harness: crafting table with the new grid, JEI recipe view, the Iron Man Guidebook page.
+// To use: copy to src/client/java/com/projecthero/mod/client/ArcRecipeHarness.java, add it to fabric.mod.json client
+// entrypoints, add JEI as modLocalRuntime, write run/arc.flag = <out dir>. Remove all of that before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/ArcRecipeHarness.v0187.java.txt. */
+public final class ArcRecipeHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("arc.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(ArcRecipeHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "arc-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			try {
+				prev.run();
+				r.run();
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] step failed: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(960, 540);
+				mc.execute(ArcRecipeHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+		}
+		if (t == 46) {
+			buildPlan(mc);
+		}
+		if (t < 60) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (PLAN.size() > 0) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, x * s);
+			fy.setDouble(mc.mouseHandler, y * s);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static Object call(Object target, String name, Object... args) {
+		for (Method m : target.getClass().getDeclaredMethods()) {
+			if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+				try {
+					m.setAccessible(true);
+					return m.invoke(target, args);
+				} catch (Exception e) {
+					System.out.println("[HARNESS] call " + name + " failed: " + e);
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void fill(ServerPlayer p, Item[] grid) {
+		if (p.containerMenu instanceof CraftingMenu menu) {
+			for (int i = 0; i < 9; i++) {
+				menu.getSlot(1 + i).set(new ItemStack(grid[i]));
+			}
+			menu.broadcastChanges();
+			System.out.println("[HARNESS] result=" + menu.getSlot(0).getItem());
+		} else {
+			System.out.println("[HARNESS] no crafting menu: " + p.containerMenu);
+		}
+	}
+
+	private static void jeiShowArc() {
+		try {
+			mezz.jei.api.runtime.IJeiRuntime rt = com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin.runtime;
+			if (rt == null) {
+				System.out.println("[HARNESS] JEI runtime missing");
+				return;
+			}
+			var focus = rt.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
+					mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(IronManItems.ARC_REACTOR));
+			rt.getRecipesGui().show(focus);
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] JEI show failed: " + e);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		BlockPos[] table = new BlockPos[1];
+		Item[] grid = { Items.IRON_BLOCK, Items.LAPIS_LAZULI, Items.IRON_BLOCK, Items.AMETHYST_SHARD, Items.DIAMOND, Items.REDSTONE_BLOCK,
+				Items.IRON_BLOCK, Items.COPPER_BLOCK, Items.IRON_BLOCK };
+		Item[] old = { Items.IRON_INGOT, Items.COPPER_INGOT, Items.IRON_INGOT, Items.COPPER_INGOT, Items.REDSTONE_BLOCK, Items.COPPER_INGOT,
+				Items.IRON_INGOT, Items.COPPER_INGOT, Items.IRON_INGOT };
+		int t = 4;
+		at(t, () -> server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			table[0] = p.blockPosition().relative(p.getDirection(), 2);
+			p.serverLevel().setBlockAndUpdate(table[0], Blocks.CRAFTING_TABLE.defaultBlockState());
+			BlockPos pos = table[0];
+			p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new CraftingMenu(id, inv, ContainerLevelAccess.create(pl.level(), pos)),
+					Component.translatable("container.crafting")));
+		}));
+		at(t + 6, () -> server(mc, p -> fill(p, grid)));
+		at(t + 14, () -> {
+			int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+			mouse(mc, (w - 176) / 2 + 124 + 8, (h - 166) / 2 + 35 + 8);
+		});
+		at(t + 20, () -> shot(mc, "01_crafting_table_new_grid"));
+		at(t + 24, () -> server(mc, p -> fill(p, old)));
+		at(t + 30, () -> mouse(mc, 4, 4));
+		at(t + 34, () -> shot(mc, "02_crafting_table_old_grid_nothing"));
+		at(t + 38, () -> server(mc, p -> {
+			if (p.containerMenu instanceof CraftingMenu menu) {
+				for (int i = 1; i <= 9; i++) {
+					menu.getSlot(i).set(ItemStack.EMPTY);
+				}
+			}
+			p.closeContainer();
+		}));
+		at(t + 46, ArcRecipeHarness::jeiShowArc);
+		at(t + 50, () -> mouse(mc, 4, 4));
+		at(t + 60, () -> shot(mc, "03_jei_arc_reactor"));
+		at(t + 64, () -> mc.setScreen(null));
+		at(t + 70, () -> {
+			HeroPackGuideScreen.open();
+			mouse(mc, 4, 4);
+		});
+		at(t + 76, () -> {
+			List<HeroPackGuide.Chapter> all = HeroPackGuide.chapters();
+			int ch = -1;
+			for (int i = 0; i < all.size(); i++) {
+				if (all.get(i).title().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+						&& tc.getKey().equals("projecthero.guide.iron_man")) {
+					ch = i;
+				}
+			}
+			System.out.println("[HARNESS] iron man chapter=" + ch);
+			if (mc.screen instanceof HeroPackGuideScreen s) {
+				call(s, "openChapter", ch, -1);
+			}
+		});
+		at(t + 86, () -> shot(mc, "04_guidebook_iron_man"));
+		at(t + 90, () -> {
+			if (mc.screen instanceof HeroPackGuideScreen s) {
+				call(s, "turn", 1);
+			}
+		});
+		at(t + 98, () -> shot(mc, "05_guidebook_iron_man_p2"));
+		at(t + 102, () -> mc.setScreen(null));
+		at(t + 104, () -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("ARC_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(17051L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
