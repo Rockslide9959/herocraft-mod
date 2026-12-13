@@ -586,3 +586,6 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   wears it), colour by form (SSJ3 = his own much bigger, spikier fan swept far back; SSJ4 = GT's fuller flame with long back
   spikes down to the neck and a strand at each temple, near-black with a red-brown sheen): Kaioken (and Vegeta himself) black, SSJ/SSJ2/Full Power gold, SSJ3 gold (no long mane),
   SSJ4 the dark red-sheen ramp, God red, Blue blue, UI Sign dark, Mastered silver. Colour crossfades over 6 ticks on a form change.
+  Hairline (user: it looked like it grew from above the ears): every Vegeta shape (`vegetaScalp`) starts at Goku's height, the
+  scalp shell down to the temples (templeY 4) and the sides to the ear (side 1.5), the back to the nape, with thin sideburns and low
+  side/back locks sweeping up into the flame; the forehead and widow's peak stay bare.

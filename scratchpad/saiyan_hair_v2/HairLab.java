@@ -138,8 +138,8 @@ public class HairLab {
 	/**
 	 * v0.18.7 Vegeta (reshaped after the user: "The hair is too tall. Make the shape of the hair more similar to the reference images"):
 	 * one cohesive flame about a head tall above the hairline -- wide at the temples, the sides fanned out in a V, every tip leaning back,
-	 * a few big spikes rather than many thin ones. A bare high forehead under a deep widow's peak, bare temples, a wide fan at the back
-	 * that never hangs down the neck.
+	 * a few big spikes rather than many thin ones. A bare high forehead under a deep widow's peak, a wide fan at the back that never
+	 * hangs down the neck; the hairline itself is {@link #vegetaScalp}'s.
 	 */
 	static void vegetaShape(Style s) {
 		// the front: off the peak, arcing up and well back (no fringe)
@@ -163,9 +163,10 @@ public class HairLab {
 			l.broad = v(1, 0, 0);
 			l.tone = .5;
 		}
+		vegetaScalp(s);
 		s.hairline = 7.0;
-		s.templeY = 6.4;
-		s.side = 4.2;
+		s.templeY = 4.0; // v0.18.7 (user): the hairline starts where Goku's does, at the temples
+		s.side = 1.5; // and down the sides to the ear, like Goku's
 		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
@@ -195,9 +196,10 @@ public class HairLab {
 		s.k(0, 4.4, -4.1, 0, 9.6, -14.4, 0, 0, -.5, 2.6, 2.0);
 		s.m(2.3, 4.5, -3.9, 6.6, 7.6, -13.4, .6, -.2, -.4, 2.3, 1.8, .4);
 		vegetaPeak(s);
+		vegetaScalp(s);
 		s.hairline = 7.0;
-		s.templeY = 6.4;
-		s.side = 4.2;
+		s.templeY = 4.0; // v0.18.7 (user): the hairline starts where Goku's does, at the temples
+		s.side = 1.5; // and down the sides to the ear, like Goku's
 		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
@@ -224,12 +226,32 @@ public class HairLab {
 		Lock a = s.k(3.7, 6.8, 3.0, 4.5, 2.4, 3.6, .4, 0, .4, 1.2, .8), b = s.k(-3.7, 6.8, 3.0, -4.5, 2.8, 3.6, -.4, 0, .4, 1.2, .8);
 		a.broad = b.broad = v(0, 0, 1);
 		vegetaPeak(s);
+		vegetaScalp(s);
 		s.hairline = 7.0;
-		s.templeY = 6.4;
-		s.side = 4.2;
+		s.templeY = 4.0; // v0.18.7 (user): the hairline starts where Goku's does, at the temples
+		s.side = 1.5; // and down the sides to the ear, like Goku's
 		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
+	}
+
+	/**
+	 * v0.18.7 (user: "vegetas hair starts too high up on the players head, it look like it starts growing out from above his ears. make it
+	 * start down at the same place where gokus hair starts"): the scalp shell comes down to Goku's height (templeY 4, sides 1.5, nape 0) and
+	 * these locks grow out of it low on the sides and the back, sweeping up and back into the flame, so it reads as one mass growing from
+	 * the scalp instead of a cap sitting on top. A thin sideburn in front of each ear; the forehead and widow's peak stay bare.
+	 */
+	static void vegetaScalp(Style s) {
+		// in front of the ear: a thin sideburn rising into the temple flare
+		Lock a = s.k(4.15, 3.6, 3.0, 4.5, 7.4, 1.6, .2, 0, .2, 1.1, .7), b = s.k(-4.15, 3.8, 3.0, -4.5, 7.6, 1.6, -.2, 0, .2, 1.1, .7);
+		a.broad = b.broad = v(0, 0, 1);
+		// above and behind the ear: low side locks swept up and back into the side flares
+		s.m(4.05, 3.0, 1.0, 4.6, 8.0, -2.6, .15, -.2, .2, 1.5, .8, .3);
+		s.m(4.05, 2.4, -1.6, 4.6, 7.2, -5.0, .15, -.2, -.2, 1.6, .9, -.3);
+		// the back, from the nape up into the back fan
+		s.m(2.6, .9, -4.1, 4.2, 6.4, -6.6, .3, 0, -.4, 1.9, 1.3, .3);
+		s.k(0, .7, -4.2, 0, 6.6, -7.2, 0, 0, -.4, 2.1, 1.4);
+		s.m(3.9, 1.4, -3.2, 4.9, 5.6, -5.6, .3, 0, -.3, 1.5, 1.1, -.2);
 	}
 
 	/** Vegeta's widow's peak: a few short strands up off a deep M hairline. */
