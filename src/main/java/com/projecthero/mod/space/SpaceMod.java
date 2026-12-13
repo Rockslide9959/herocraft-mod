@@ -62,6 +62,7 @@ public final class SpaceMod {
 		com.projecthero.mod.space.rocket.Rockets.initialize(); // v0.18.2: the rocket, its pad, parts and fuel
 		com.projecthero.mod.space.mars.MarsMod.initialize(); // v0.18.2: Mars and the Trials of Ares
 		com.projecthero.mod.space.belt.BeltWorm.initialize(); // v0.18.2: the Voidmaw, the asteroid belt's space worm
+		com.projecthero.mod.space.viltrum.ViltrumMod.initialize(); // v0.18.7: Planet Viltrum, the Star Chart, the Imperial Arena
 		if (!TRAVEL_OPEN) {
 			return;
 		}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FPF",
+    "PCP",
+    "FPF"
+  ],
+  "key": {
+    "F": {
+      "item": "projecthero:coordinate_fragment"
+    },
+    "P": {
+      "item": "projecthero:viltrumite_plating"
+    },
+    "C": {
+      "item": "minecraft:recovery_compass"
+    }
+  },
+  "result": {
+    "id": "projecthero:viltrum_star_chart",
+    "count": 1
+  }
+}

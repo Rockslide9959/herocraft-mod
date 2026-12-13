@@ -73,6 +73,7 @@ public final class SpaceClient {
 		MoonClient.initialize(); // v0.18.2
 		MarsRegionClient.initialize(); // v0.18.2: Mars's regions
 		com.projecthero.mod.client.space.suit.SpaceSuitClient.initialize(); // v0.18.2: the Space Suit and the Oxygen Filler
+		com.projecthero.mod.client.space.viltrum.ViltrumClient.initialize(); // v0.18.7: Planet Viltrum
 	}
 
 	/** True for a moment after the server announced a seamless dimension change: the loading screen is skipped. */

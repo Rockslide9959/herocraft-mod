@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
  *   Mars           (2400, 600, -1600)          110        160
  *   Ringed giant   (5200, 600, 2200)           420         -        storm cube 480 (its corners clear the ring band); ring r 700..900
  *   Icy moon       (6250, 620, 1650)            70        110
+ *   Viltrum        (-6400, 610, 4200)          120        170       v0.18.7; landing needs the Viltrum Star Chart
  *   Asteroid belt  annulus r 3400..4000 round the origin, Y 380..820 (real blocks, SpaceChunkGenerator)
  * </pre>
  * From the Earth window (|x|,|z| up to 1024 at Y 8): the Moon is 460-1600 blocks away (about a minute at 15 b/s), Mars about
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SpaceBodies {
 	public enum Kind {
-		MOON, MARS, GIANT, ICY_MOON
+		MOON, MARS, GIANT, ICY_MOON, VILTRUM
 	}
 
 	/**
@@ -56,7 +57,9 @@ public final class SpaceBodies {
 	/** The storm cube is 480, not the old sphere's 520: spinning, its corners sweep r 679 in the ring plane, clear of the band's pull (688). */
 	public static final Body GIANT = new Body(Kind.GIANT, "giant", 420, 480, null, 0xE8C890);
 	public static final Body ICY_MOON = new Body(Kind.ICY_MOON, "icy_moon", 70, 110, SpaceDimensions.ICY_MOON, 0xBFE6FF);
-	public static final List<Body> ALL = List.of(MOON, MARS, GIANT, ICY_MOON);
+	/** v0.18.7: Planet Viltrum, far out past the belt. Landing needs the Viltrum Star Chart ({@code ViltrumUnlock}). */
+	public static final Body VILTRUM = new Body(Kind.VILTRUM, "viltrum", 120, 170, SpaceDimensions.VILTRUM, 0xC8302A);
+	public static final List<Body> ALL = List.of(MOON, MARS, GIANT, ICY_MOON, VILTRUM);
 
 	public static final double MOON_ORBIT_RADIUS = 300;
 	public static final double MOON_ORBIT_Y = 520;
@@ -64,6 +67,8 @@ public final class SpaceBodies {
 	public static final Vec3 MARS_CENTRE = new Vec3(2400, 600, -1600);
 	public static final Vec3 GIANT_CENTRE = new Vec3(5200, 600, 2200);
 	public static final Vec3 ICY_MOON_CENTRE = new Vec3(6250, 620, 1650);
+	/** v0.18.7: about 7,600 blocks from the Earth window, well outside the belt (r 4000) and far from the giant. */
+	public static final Vec3 VILTRUM_CENTRE = new Vec3(-6400, 610, 4200);
 
 	/** The ringed giant's walkable ring band (real blocks): radius and half-thickness round the giant's equator. */
 	public static final double RING_INNER = 700, RING_OUTER = 900, RING_HALF_THICKNESS = 4;
@@ -117,6 +122,7 @@ public final class SpaceBodies {
 			case MARS -> MARS_CENTRE;
 			case GIANT -> GIANT_CENTRE;
 			case ICY_MOON -> ICY_MOON_CENTRE;
+			case VILTRUM -> VILTRUM_CENTRE;
 		};
 	}
 

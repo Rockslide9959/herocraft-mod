@@ -40,6 +40,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
 		superSoldierSerum(registration);
+		// v0.18.7: the way to Viltrum
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUMITE_PLATING),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.viltrumite_plating"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.COORDINATE_FRAGMENT),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.coordinate_fragment"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUM_STAR_CHART),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.viltrum_star_chart"));
 		// v0.18.2: the Mars Rover's parts and the Sandworm's things, with their Guidebook pages
 		registration.addItemStackInfo(java.util.stream.Stream.of("rover_wheel", "rover_motor", "rover_battery", "rover_canopy", "rover_beacon").map(n -> new ItemStack(
 				net.minecraft.core.registries.BuiltInRegistries.ITEM.get(com.projecthero.mod.ProjectHeroMod.id(n)))).toList(),

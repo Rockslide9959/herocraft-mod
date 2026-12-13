@@ -15,7 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** v0.18.2: the flight computer: pick a place, see the fuel and who has air for outside, launch. Doesn't pause the game. */
 public class RocketScreen extends Screen {
-	private static final int W = 300, H = 196, PAD = 10, LIST = 158, ROW = 32;
+	private static final int W = 300, H = 222, PAD = 10, LIST = 158, ROW = 32;
 	private static final int BACK = 0xF41D2950, INNER = 0xFF141B3B, EDGE = 0xFFE2A12E, CREAM = 0xFFEBDFBD, FAINT = 0xFF8FA0C8, GREEN = 0xFF8FE08A, RED = 0xFFFF7A5C, GOLD = 0xFFF0BF4C;
 
 	private RocketNet.Info info;
@@ -33,6 +33,11 @@ public class RocketScreen extends Screen {
 
 	private RocketEntity rocket() {
 		return minecraft != null && minecraft.level != null && minecraft.level.getEntity(info.rocket()) instanceof RocketEntity r ? r : null;
+	}
+
+	/** v0.18.7: Viltrum before the Viltrum Star Chart: "Unknown coordinates", can't be picked. */
+	private boolean locked(Place p) {
+		return p == Place.VILTRUM && !com.projecthero.mod.space.viltrum.ViltrumUnlock.known(minecraft.player);
 	}
 
 	private Place here() {
@@ -87,7 +92,7 @@ public class RocketScreen extends Screen {
 		if (here() != null && mx >= left() + PAD && mx < left() + PAD + LIST) {
 			for (Place p : Place.values()) {
 				int y = rowY(p.ordinal());
-				if (my >= y && my < y + ROW && p != here() && info.pilot()) {
+				if (my >= y && my < y + ROW && p != here() && info.pilot() && !locked(p)) {
 					pick = p;
 					minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f));
 					tick();
@@ -128,9 +133,19 @@ public class RocketScreen extends Screen {
 		g.drawString(font, Component.translatable("screen.projecthero.rocket.where"), x, top() + 28, FAINT, false);
 		for (Place p : Place.values()) {
 			int y = rowY(p.ordinal());
-			boolean hover = mx >= x && mx < x + LIST && my >= y && my < y + ROW && p != here, chosen = p == pick;
-			g.fill(x, y, x + LIST, y + ROW, chosen ? EDGE : hover ? FAINT : 0xFF283A68);
+			boolean lock = locked(p);
+			boolean hover = mx >= x && mx < x + LIST && my >= y && my < y + ROW && p != here && !lock, chosen = p == pick;
+			g.fill(x, y, x + LIST, y + ROW, chosen ? EDGE : hover ? FAINT : lock ? 0xFF4A2228 : 0xFF283A68);
 			g.fill(x + 1, y + 1, x + LIST - 1, y + ROW - 1, chosen ? 0xFF2F3F74 : INNER);
+			if (lock) {
+				// v0.18.7: an unknown world -- a dark cube with a question mark, no distance, no fuel
+				g.fill(x + 6, y + 6, x + 26, y + 26, 0xFF2A1416);
+				g.fill(x + 6, y + 6, x + 21, y + 26, 0xFF4A1E1E);
+				g.drawString(font, "?", x + 13, y + 12, RED, false);
+				g.drawString(font, Component.translatable("screen.projecthero.rocket.unknown_world"), x + 34, y + 6, FAINT, false);
+				g.drawString(font, Component.translatable("screen.projecthero.rocket.unknown_coords"), x + 34, y + 18, RED, false);
+				continue;
+			}
 			planet(g, x + 6, y + 6, p);
 			g.drawString(font, Component.translatable(p.langKey()), x + 34, y + 6, p == here ? FAINT : CREAM, false);
 			if (p == here) {
@@ -180,6 +195,7 @@ public class RocketScreen extends Screen {
 			case MOON -> 0xFF9A9A9A;
 			case MARS -> 0xFFB0482A;
 			case ICY_MOON -> 0xFFEFFBFF;
+			case VILTRUM -> 0xFF2A1A1A;
 		};
 		g.fill(x, y, x + 20, y + 20, dark);
 		g.fill(x, y, x + 15, y + 20, c);

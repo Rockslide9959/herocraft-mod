@@ -172,6 +172,7 @@ public final class SpaceSky {
 				case MARS -> SpaceTextures.MARS;
 				case GIANT -> SpaceTextures.GIANT;
 				case ICY_MOON -> SpaceTextures.ICY;
+				case VILTRUM -> SpaceTextures.VILTRUM;
 			};
 			if (r < 0.35f) {
 				int col = b.colour();

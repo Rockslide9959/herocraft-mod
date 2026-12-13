@@ -81,6 +81,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.armor.TransformArmourLock.clearSessionState(); // v0.18.2: who was last told their armour is locked (UUIDs)
 		com.projecthero.mod.server.ServerRules.clearSessionState(); // v0.18.2: border/lock message clocks, lock test clock + op overrides
 		com.projecthero.mod.space.belt.BeltWorm.clearSessionState(); // v0.18.2: Voidmaw death spots (spawn cooldown)
+		com.projecthero.mod.space.viltrum.ViltrumArena.clearSessionState(); // v0.18.7: the Imperial Arena's duel in progress (fighter UUIDs)
 		com.projecthero.mod.squad.SquadKnockdown.clearSessionState(); // v0.17.5: squad knockdowns (boss bars hold players)
 		com.projecthero.mod.loot.LootMod.clearSessionState(); // v0.17.5: Med Kit heal timers
 		com.projecthero.mod.ironman.suit.MicroRepeaterCall.clearSessionState(); // v0.17.7: gametest situation overrides
