@@ -1,7 +1,7 @@
 // v0.18.7: installs / removes the Saiyan charge-pose + Great Ape surge film harness (and its camera mixin) for one run.
-//   node scratchpad/saiyan_charge_ape_harness_v0187.js install | remove
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js install | remove [HarnessName CamMixinName]
 const fs = require('fs');
-const NAME = 'SaiyanChargeApeFilmHarness', MIXIN = 'SaiyanChargeApeCamMixin';
+const NAME = process.argv[3] || 'SaiyanChargeApeFilmHarness', MIXIN = process.argv[4] || 'SaiyanChargeApeCamMixin';
 const javaPath = 'src/client/java/com/projecthero/mod/client/' + NAME + '.java';
 const mixinPath = 'src/client/java/com/projecthero/mod/client/mixin/' + MIXIN + '.java';
 const modJson = 'src/main/resources/fabric.mod.json', mixJson = 'src/client/resources/projecthero.client.mixins.json';
