@@ -39,10 +39,14 @@ Right-click the Arc Reactor item (`com.projecthero.mod.ironman.item.ArcReactorIt
 **Arc Reactor** (normal crafting table):
 
 ```
-A C A     A = Amethyst Shard   C = Copper Ingot
-G D G     G = Gold Ingot       D = Diamond
-A R A     R = Redstone Block           -> 1x Arc Reactor
+B L B     B = Iron Block       L = Lapis Lazuli
+A D R     A = Amethyst Shard   D = Diamond
+B C B     R = Redstone Block   C = Copper Block   -> 1x Arc Reactor Mk1
 ```
+
+v0.18.7 (user): moved from a day-one craft (4 iron ingots + 4 copper ingots round a redstone block) to a mid-game one,
+so Iron Man is harder to get. Only this recipe changed (the Ultron Beacon still takes an Arc Reactor). Test:
+`IronManEraOneCoreGameTests.theArcReactorMk1TakesTheMidGameRecipe` crafts the new grid and checks the old one no longer does.
 
 **Reactor Core** — the machine power core (so the player's original Arc Reactor stays specifically
 the thing that unlocked Tony Stark):
@@ -2449,7 +2453,7 @@ Tests: `IronManComicV0161GameTests`.
   the Mk III, Mk IV and Mk V have `manualFlight` (v0.16.7 (user): the Hydro and the Stealth fly too); Mk I scale 1.0; Mk IV land walk -25% + lower jumps (v0.17.7, see "Mark 4 Hydro moveset"). `IronManSuit.eraOne()`.
 * **Costs.** The Mk VI Suitcase (mark_2) is now an `armorSet` (cost tier 3, micro-thruster signature, ~140.3) so it costs
   more than the Mk V Stealth (139.0); Centurion / Space / Hulkbuster moved one tier up (~142.4 / ~157.7 / ~165.4).
-  Arc Reactor Mk1 recipe: 4 iron, 4 copper, a redstone block.
+  Arc Reactor Mk1 recipe: 4 iron, 4 copper, a redstone block (v0.18.7: replaced, see section 3 -- 4 iron blocks, lapis, amethyst, diamond, redstone block, copper block).
 * **Energy (Era I only).** `IronManEnergy` is real for `IronManEraOne.SUITS` (later suits keep the always-full shim):
   `energy` / `stackEnergy` / `setEnergy` / `drain` / `drainRunning` / `brownedOut`; `stampStack` keeps `SUIT_ENERGY` on Era I
   stacks; `spend` / `has` stay no-ops for every suit (legacy helpers reused by Era I moves never double-charge). Router:

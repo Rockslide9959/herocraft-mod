@@ -165,8 +165,14 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		}
 		String reactor = lang("item.projecthero.arc_reactor");
 		h.assertTrue(reactor == null || "Arc Reactor Mk1".equals(reactor), "the Arc Reactor Mk1, got " + reactor);
-		// the Arc Reactor Mk1 is iron + copper + redstone
-		var recipe = h.getLevel().getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id("arc_reactor"));
+		h.succeed();
+	}
+
+	/** v0.18.7 (user): the Arc Reactor Mk1 is a mid-game craft now -- B L B / A D R / B C B -- and the old ingot grid no longer makes it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theArcReactorMk1TakesTheMidGameRecipe(GameTestHelper h) {
+		net.minecraft.server.level.ServerLevel level = h.getLevel();
+		var recipe = level.getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id("arc_reactor"));
 		h.assertTrue(recipe.isPresent(), "Arc Reactor recipe");
 		java.util.Set<net.minecraft.world.item.Item> in = new java.util.HashSet<>();
 		for (var ing : recipe.get().value().getIngredients()) {
@@ -174,9 +180,29 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 				in.add(s.getItem());
 			}
 		}
-		h.assertTrue(in.contains(Items.IRON_INGOT) && in.contains(Items.COPPER_INGOT) && in.contains(Items.REDSTONE_BLOCK)
-				&& in.size() == 3, "iron, copper and redstone only: " + in);
+		h.assertTrue(in.equals(java.util.Set.of(Items.IRON_BLOCK, Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.DIAMOND,
+				Items.REDSTONE_BLOCK, Items.COPPER_BLOCK)), "iron blocks, lapis, amethyst, diamond, redstone block, copper block: " + in);
+		net.minecraft.world.item.Item[] grid = { Items.IRON_BLOCK, Items.LAPIS_LAZULI, Items.IRON_BLOCK,
+				Items.AMETHYST_SHARD, Items.DIAMOND, Items.REDSTONE_BLOCK,
+				Items.IRON_BLOCK, Items.COPPER_BLOCK, Items.IRON_BLOCK };
+		ItemStack made = craft(level, grid);
+		h.assertTrue(made.is(IronManItems.ARC_REACTOR) && made.getCount() == 1, "the new grid makes one Arc Reactor Mk1, got " + made);
+		net.minecraft.world.item.Item[] old = { Items.IRON_INGOT, Items.COPPER_INGOT, Items.IRON_INGOT,
+				Items.COPPER_INGOT, Items.REDSTONE_BLOCK, Items.COPPER_INGOT,
+				Items.IRON_INGOT, Items.COPPER_INGOT, Items.IRON_INGOT };
+		ItemStack oldMade = craft(level, old);
+		h.assertFalse(oldMade.is(IronManItems.ARC_REACTOR), "the old iron/copper ingot grid no longer makes it, got " + oldMade);
 		h.succeed();
+	}
+
+	private static ItemStack craft(net.minecraft.server.level.ServerLevel level, net.minecraft.world.item.Item[] grid) {
+		java.util.List<ItemStack> stacks = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.Item i : grid) {
+			stacks.add(new ItemStack(i));
+		}
+		var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, stacks);
+		return level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+				.map(r -> r.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
 	}
 
 	// ------------------------------------------------------------------ the reactor

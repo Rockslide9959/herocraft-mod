@@ -2608,7 +2608,7 @@
   "projecthero.guide.iron_man.tier": "Primary Power — Tony Stark",
   "projecthero.guide.iron_man.body": "Craft an Arc Reactor and right-click it to become Tony Stark. Tony Stark grants the knowledge to build and operate advanced Iron Man technology — the Stark Workbench, Stark components, and the Iron Man suit progression. Without the Tony Stark power, Stark technology simply does not respond: the Workbench will not open, and Iron Man armour is ejected from unauthorized wearers.",
   "projecthero.guide.iron_man.progression": "Progression",
-  "projecthero.guide.iron_man.step.arc_reactor": "Craft the Arc Reactor Mk1 (Iron, Copper, Redstone Block)",
+  "projecthero.guide.iron_man.step.arc_reactor": "Craft the Arc Reactor Mk1 (Iron Blocks, Copper Block, Redstone Block, Diamond, Amethyst, Lapis)",
   "projecthero.guide.iron_man.step.tony_stark": "Right-click it: gain Tony Stark",
   "projecthero.guide.iron_man.step.fabricator": "Build the Stark Workbench (Iron Blocks, Pistons, Crafting Table, Reactor Core, Diamond)",
   "projecthero.guide.iron_man.step.mark_iii": "Develop the Mk III Classic",

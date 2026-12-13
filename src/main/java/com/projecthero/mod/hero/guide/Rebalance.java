@@ -14,9 +14,9 @@ public final class Rebalance {
 
 	/** Add a chapter key here when the user signs a power off as balanced. */
 	public static final Set<String> BALANCED = Set.of(
-			"projecthero.guide.super_soldier",
+			"projecthero.guide.super_soldier");
 			// v0.17.7 (user): "Add Iron Man and Cyborg to the completed balanced section please aswell as thor, shazam and spin" (Spin is back in progress since v0.18.2)
-			"projecthero.guide.iron_man");
+			// v0.18.7: Iron Man is back in progress (the pricier Arc Reactor Mk1 recipe, user)
 			// v0.18.3: Cyborg is back in progress (new skin, user)
 			// v0.18.5: Thor is back in progress (the weapon-less storm flight, user)
 
@@ -25,6 +25,7 @@ public final class Rebalance {
 	 * user asks for to a power's moves, numbers or mechanics moves its chapter here, out of {@link #BALANCED}, until they sign it off.
 	 */
 	public static final Set<String> IN_PROGRESS = Set.of(
+			"projecthero.guide.iron_man", // v0.18.7 (user): the Arc Reactor Mk1 costs iron blocks, a diamond, amethyst, lapis and copper
 			"projecthero.guide.thor", // v0.18.5 (user): limited flight without the hammer
 			"projecthero.guide.max_steel",
 			"projecthero.guide.hulk", // v0.17.7 (user): Hulk revamp in progress
