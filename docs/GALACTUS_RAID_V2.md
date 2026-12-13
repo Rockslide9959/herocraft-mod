@@ -224,6 +224,9 @@ then the **fall home**: a reverse star-streak tunnel ends on the overworld beaco
   sent back to where you were lifted from (a saved per-player return point, like the Speed Force realm).
 - **Server stop**: the event saves its stage. On load, a mid-cutscene save resumes at the start of that stage, the orbit
   instance is rebuilt from its seed, and anyone stranded in orbit with no event is sent home.
+- **World border (v0.18.7 fix)**: the orbit never has a world border (`HeroBorders.borderless`, like space and the other
+  instance dimensions). Before, it copied the Overworld's vanilla `/worldborder`, and since the arenas sit at x = 20,000+
+  a server with a smaller border killed every raider the moment they were lifted ("left the confines of this world").
 
 ## 13. Project rules
 - **Threat table**: the Surfer and Galactus (every stage, including island picks) target from `BossThreat` and switch

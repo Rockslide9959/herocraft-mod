@@ -44,7 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * <li>The Overworld's border <em>is</em> vanilla's {@code /worldborder} (saved in level.dat): {@code /heroborder set overworld}
  * just sets it, and dimensions without an entry keep following it as before.</li>
  * <li>{@code projecthero:space} never has a border: it is reset to the vanilla maximum on start and after every Overworld
- * change, so space travel and rocket flight always work.</li>
+ * change, so space travel and rocket flight always work. Since v0.18.7 the same goes for the mod's instance/arena
+ * dimensions ({@link #borderless}), whose arenas sit far from 0,0.</li>
  * <li>Clients get the right border for the dimension they're in ({@code ServerRulesLevelInfoMixin}), and are re-sent it after
  * an Overworld change (vanilla broadcasts that one to everyone).</li>
  * <li>Players can't stay past the edge: walking and flying are stopped by vanilla's collision, and anything that gets them
