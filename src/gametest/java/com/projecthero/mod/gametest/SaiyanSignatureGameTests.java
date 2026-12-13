@@ -165,13 +165,19 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 
 	/**
 	 * v0.18.7 (user: "make the range 50 blocks"): both Dragon Fists reach a target 45 blocks away and refuse one 55 away (no cast, no
-	 * cooldown). Up above the 8x8 barrier cage so nothing but air lies between them.
+	 * cooldown). Up above the 8x8 barrier cage, looking straight up: a sideways 45-block lane crossed the neighbouring tests' builds on CI
+	 * (no line of sight, so no lock-on), while the column over this test's own footprint holds nothing but air.
 	 */
-	private static Zombie farTarget(GameTestHelper helper, ServerPlayer p, double dz) {
-		Zombie t = target(helper, 0, dz);
-		double up = 30.0;
-		p.moveTo(p.getX(), p.getY() + up, p.getZ(), 0f, 0f);
-		t.moveTo(t.getX(), t.getY() + up, t.getZ(), 180f, 0f);
+	private static Zombie farTarget(GameTestHelper helper, ServerPlayer p, double d) {
+		p.moveTo(p.getX(), p.getY() + 30.0, p.getZ(), 0f, -90f);
+		p.setYHeadRot(0f);
+		return overhead(helper, p, d);
+	}
+
+	/** A target {@code d} blocks straight above the player's eyes (its feet, the near end). */
+	private static Zombie overhead(GameTestHelper helper, ServerPlayer p, double d) {
+		Zombie t = target(helper, 0, 0);
+		t.moveTo(p.getX(), p.getEyeY() + d, p.getZ(), 180f, 0f);
 		return t;
 	}
 
@@ -183,8 +189,7 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_FIST, true);
 		helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_FIST) == 0,
 				"55 blocks: out of reach, no cast and no cooldown");
-		Zombie near45 = target(helper, 0, 45);
-		near45.moveTo(near45.getX(), p.getY(), near45.getZ(), 180f, 0f);
+		Zombie near45 = overhead(helper, p, 45);
 		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_FIST, true);
 		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_FIST) > 0, "45 blocks: it fires");
 		helper.runAfterDelay(14, () -> {
@@ -202,8 +207,7 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_EXPLOSION) == 0,
 				"55 blocks: out of reach, no cast and no cooldown");
 		far.discard();
-		Zombie near45 = target(helper, 0, 45);
-		near45.moveTo(near45.getX(), p.getY(), near45.getZ(), 180f, 0f);
+		Zombie near45 = overhead(helper, p, 45);
 		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_EXPLOSION, true);
 		helper.runAfterDelay(14, () -> {
 			helper.assertTrue(taken(near45) > 0, "the red dragon hits at 45 blocks: " + taken(near45));
