@@ -274,9 +274,9 @@ public class SaiyanGameTests implements FabricGameTest {
 		kiStep(helper, p, 1, -8f / 20f, "x20 really drains 8 a second", helper::succeed);
 	}
 
-	/** v0.18.5 Kaioken rework: x10 waits for 10 minutes at x4, x20 for 10 minutes at x10. */
+	/** v0.18.5 Kaioken rework: x10 waits for time at x4, x20 for time at x10 (v0.18.7: 3 minutes each, were 10). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void kaiokenX10WaitsForTenMinutesAtX4(GameTestHelper helper) {
+	public void kaiokenX10WaitsForThreeMinutesInX4(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
 		edit(p, s -> { // the test kit unlocks everything: take x10 and x20 back
 			s.progress.remove(SaiyanForms.K10);
@@ -291,14 +291,81 @@ public class SaiyanGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(20, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "10 minutes at x4 opens x10");
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10), "3 minutes at x4 opens x10");
 			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "x20 still waits");
 			helper.assertTrue(com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(p) && Saiyan.form(p) == SaiyanForm.KAIOKEN_10, "Z climbs to x10");
 			edit(p, s -> s.progress.put(SaiyanForms.T_K10, (long) SaiyanConfig.KAIOKEN_X20_TICKS - 10));
 		});
 		helper.runAfterDelay(40, () -> {
 			Saiyan.tick(p);
-			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "10 minutes at x10 opens x20");
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "3 minutes at x10 opens x20");
+			helper.succeed();
+		});
+	}
+
+	/** Ticks a clock gained: exactly 0, or one a game tick (the mark may fall either side of a tick's own count). */
+	private static boolean ok(long got, long want) {
+		return want == 0L ? got == 0L : got >= want && got <= want + 1L;
+	}
+
+	/**
+	 * v0.18.7 (user: "kaioken x4 for 3 minutes ... kaioken x10 for 3 minutes"): each tick in x4 adds one tick to x10's clock and none to
+	 * x20's; each tick in x10 the other way round; x2, x3, Base and other forms add to neither. Step sizes, not totals. Players who
+	 * already have x10 / x20 keep them, and the requirement reads "m:ss / 3:00 in Kaioken x4".
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void onlyTimeInTheExactKaiokenStepCounts(GameTestHelper helper) {
+		helper.assertTrue(SaiyanConfig.KAIOKEN_X10_TICKS == 3L * 60L * 20L && SaiyanConfig.KAIOKEN_X20_TICKS == 3L * 60L * 20L, "3 minutes each");
+		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
+		edit(p, s -> {
+			s.progress.remove(SaiyanForms.K10);
+			s.progress.remove(SaiyanForms.K20);
+			s.progress.put(SaiyanForms.T_K4, 84L * 20L);
+			s.progress.remove(SaiyanForms.T_K10);
+		});
+		helper.assertTrue(SaiyanForms.requirement(p, SaiyanForm.KAIOKEN_10).getString().equals("1:24 / 3:00 in Kaioken x4"),
+				"the progress line: " + SaiyanForms.requirement(p, SaiyanForm.KAIOKEN_10).getString());
+		// each phase: set the form, then 10 game ticks (ticked by hand too; Saiyan.tick counts once a game tick), then the clocks' steps
+		Object[][] phases = { { SaiyanForm.KAIOKEN_3, 10L, 0L }, { SaiyanForm.KAIOKEN_1, 0L, 0L }, { SaiyanForm.KAIOKEN_2, 0L, 0L },
+				{ SaiyanForm.BASE, 0L, 0L }, { SaiyanForm.SSJ, 0L, 0L }, { SaiyanForm.KAIOKEN_10, 0L, 10L } };
+		long[] mark = new long[2];
+		int step = 14;
+		for (int i = 0; i < phases.length; i++) {
+			SaiyanForm f = (SaiyanForm) phases[i][0];
+			long want4 = (Long) phases[i][1], want10 = (Long) phases[i][2];
+			int t0 = 2 + i * step;
+			helper.runAfterDelay(t0, () -> {
+				if (f == SaiyanForm.KAIOKEN_10) {
+					edit(p, s -> s.progress.put(SaiyanForms.K10, 1L));
+				}
+				SaiyanForms.set(p, f);
+				Saiyan.setKi(p, Saiyan.kiMax(p));
+			});
+			helper.runAfterDelay(t0 + 1, () -> {
+				mark[0] = SaiyanForms.clockOf(p, SaiyanForms.T_K4);
+				mark[1] = SaiyanForms.clockOf(p, SaiyanForms.T_K10);
+			});
+			for (int k = 2; k <= 11; k++) {
+				helper.runAfterDelay(t0 + k, () -> Saiyan.tick(p));
+			}
+			helper.runAfterDelay(t0 + 11, () -> {
+				long d4 = SaiyanForms.clockOf(p, SaiyanForms.T_K4) - mark[0], d10 = SaiyanForms.clockOf(p, SaiyanForms.T_K10) - mark[1];
+				helper.assertTrue(Saiyan.form(p) == f, "still " + f + ": " + Saiyan.form(p));
+				// one per game tick: 10, or 11 when the mark fell before that tick's own count
+				helper.assertTrue(ok(d4, want4) && ok(d10, want10), "10 ticks in " + f + ": x10's clock +" + d4 + " (want " + want4 + "), x20's +" + d10 + " (want " + want10 + ")");
+			});
+		}
+		helper.runAfterDelay(2 + phases.length * step, () -> {
+			helper.assertTrue(!SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "x20 not yet");
+			// unlocked under the old rule: kept, whatever the clocks say
+			edit(p, s -> {
+				s.progress.put(SaiyanForms.K20, 1L);
+				s.progress.put(SaiyanForms.T_K10, 0L);
+			});
+		});
+		helper.runAfterDelay(4 + phases.length * step, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_10) && SaiyanForms.unlocked(p, SaiyanForm.KAIOKEN_20), "already unlocked: kept");
 			helper.succeed();
 		});
 	}

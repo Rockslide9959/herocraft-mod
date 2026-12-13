@@ -511,7 +511,7 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
   10 and 20 sit at the end of the enum so the ordinals used by the wheel payload and the flicker stay put.
 - `SaiyanKaioken`: Z tap (released before `KAIOKEN_HOLD` = 8 ticks) = Raise Kaioken (up a step + `kaiokenAttack`, 1 s cooldown, at x20 only the attack);
   hold Z = step down, no attack. A locked step says why (`message.projecthero.saiyan.kaioken.locked`).
-- Unlocks: x2/x3/x4 from the start; x10 after 10 min at x4 (`tk4` clock, `k10`), x20 after 10 min at x10 (`tk10`, `k20`).
+- Unlocks: x2/x3/x4 from the start; x10 after 3 min in x4 (`tk4` clock, `k10`), x20 after 3 min in x10 (`tk10`, `k20`); v0.18.7 (user) cut both from 10 min. Only that exact step counts; the clocks are saved progress, so they add up across sessions and survive death and relogs. Progress reads "1:24 / 3:00 in Kaioken x4" on the form wheel panel, the Forms tab and the locked-step message. Blue Kaioken is its own form (15 min in Blue) with no x10/x20 steps: unchanged.
 - Shift+Z = Kaioken Kamehameha: +15% damage and +0.2 width per step above x2, edge in the step's aura red, 1 heart a step (4 at most).
 - HUD: a red `x2`..`x20` tag right of the Ki meter, pulsing faster at higher steps (`SaiyanHud`). Flight: x10/x20 use the x4 speeds.
 - Ultra Instinct takes one Energy Cell per transformation (`SaiyanUltraInstinct.cellRefusal/cellTaken`, reset when the form changes).

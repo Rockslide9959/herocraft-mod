@@ -85,8 +85,8 @@ public final class SaiyanForms {
 	public static boolean unlocked(Player p, SaiyanForm f) {
 		return switch (f) {
 			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> true;
-			case KAIOKEN_10 -> has(p, K10); // v0.18.5: 10 min at x4
-			case KAIOKEN_20 -> has(p, K10) && has(p, K20); // v0.18.5: 10 min at x10
+			case KAIOKEN_10 -> has(p, K10); // v0.18.5: time at x4 (v0.18.7: 3 min)
+			case KAIOKEN_20 -> has(p, K10) && has(p, K20); // v0.18.5: time at x10 (v0.18.7: 3 min)
 			case SSJ -> has(p, SSJ) && !has(p, FULL);
 			case SSJ_FULL -> has(p, FULL);
 			case SSJ2 -> has(p, SSJ2);
@@ -582,6 +582,12 @@ public final class SaiyanForms {
 		return left <= 0L ? Component.translatable("screen.projecthero.saiyan.req.done") : Component.translatable("screen.projecthero.saiyan.req.left", clock((int) Math.min(Integer.MAX_VALUE, left)));
 	}
 
+	/** v0.18.7: time spent so far toward {@code goal}, rounded down (m:ss). */
+	private static String spent(Player p, String clockKey, long goal) {
+		int s = (int) (Math.min(goal, clockOf(p, clockKey)) / 20L);
+		return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+	}
+
 	/** What {@code f} still needs, with the progress so far (time left, kills 37/100...). */
 	public static Component requirement(Player p, SaiyanForm f) {
 		String k = "screen.projecthero.saiyan.req." + f.key;
@@ -593,8 +599,10 @@ public final class SaiyanForms {
 			case SSG -> Component.translatable(has(p, SSJ3) ? k + ".ready" : k);
 			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
 			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
-			case KAIOKEN_10 -> Component.translatable(k, left(p, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS));
-			case KAIOKEN_20 -> Component.translatable(has(p, K10) ? k : k + ".locked", left(p, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS));
+			// v0.18.7: "1:24 / 3:00 in Kaioken x4"
+			case KAIOKEN_10 -> Component.translatable(k, spent(p, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS), clock((int) SaiyanConfig.KAIOKEN_X10_TICKS));
+			case KAIOKEN_20 -> Component.translatable(has(p, K10) ? k : k + ".locked", spent(p, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS),
+					clock((int) SaiyanConfig.KAIOKEN_X20_TICKS));
 			case MASTERED_UI -> Component.translatable(k, clockOf(p, DODGES), SaiyanConfig.MASTERED_DODGES);
 			case GOLDEN_GREAT_APE -> Component.translatable(k, Math.min(clockOf(p, APE_N), SaiyanConfig.GOLDEN_APES), SaiyanConfig.GOLDEN_APES);
 			case SSJ4 -> Component.translatable(goldenReady(p) ? k : k + ".locked", Math.min(clockOf(p, GOLD_N), SaiyanConfig.SSJ4_GOLDENS), SaiyanConfig.SSJ4_GOLDENS);
@@ -776,12 +784,12 @@ public final class SaiyanForms {
 					unlock(p, SSJ3, SaiyanForm.SSJ3);
 				}
 			}
-			case KAIOKEN_3 -> { // v0.18.5 Kaioken rework: 10 min at x4 opens x10
+			case KAIOKEN_3 -> { // v0.18.5 Kaioken rework: time at x4 opens x10 (v0.18.7: 3 min)
 				if (!s.has(K10) && count(s, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS) >= SaiyanConfig.KAIOKEN_X10_TICKS) {
 					unlock(p, K10, SaiyanForm.KAIOKEN_10);
 				}
 			}
-			case KAIOKEN_10 -> { // ...and 10 min at x10 opens x20
+			case KAIOKEN_10 -> { // ...and time at x10 opens x20
 				if (!s.has(K20) && count(s, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS) >= SaiyanConfig.KAIOKEN_X20_TICKS) {
 					unlock(p, K20, SaiyanForm.KAIOKEN_20);
 				}

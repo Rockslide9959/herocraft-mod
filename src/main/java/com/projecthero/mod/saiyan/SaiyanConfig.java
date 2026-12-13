@@ -74,8 +74,12 @@ public final class SaiyanConfig {
 	public static final int TRANSFORM_BURST_TICKS = 16;
 	/** v0.18.5 Kaioken rework: x2, x3, x4, x10, x20. */
 	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30, 0.40, 0.50 };
-	/** v0.18.5 Kaioken rework: time at x4 opens x10, time at x10 opens x20. */
-	public static final long KAIOKEN_X10_TICKS = 10L * MIN, KAIOKEN_X20_TICKS = 10L * MIN;
+	/**
+	 * v0.18.5 Kaioken rework: time at x4 opens x10, time at x10 opens x20. v0.18.7 (user: "to unlock kaioken x10 player must be in kaioken
+	 * x4 for 3 minutes and to unlock kaioken x20 player must be in kaioken x10 for 3 minutes"): 3 min each (were 10). Only time in that
+	 * exact step counts; it adds up across sessions in the saved progress (tk4 / tk10), so deaths and relogs keep it.
+	 */
+	public static final long KAIOKEN_X10_TICKS = 3L * MIN, KAIOKEN_X20_TICKS = 3L * MIN;
 	/** v0.18.5 Kaioken rework: Z held this long steps Kaioken down instead of raising it. */
 	public static final int KAIOKEN_HOLD = 8;
 	public static final double SSJ_KNOCKBACK_RESIST = 0.50;
