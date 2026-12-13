@@ -285,6 +285,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.spider.SpiderWebLineRenderer.initialize();
 		com.projecthero.mod.client.spider.SpiderWrapRenderer.initialize(); // v0.16.1: the Web Shot cocoon
 		com.projecthero.mod.client.spider.SpiderStruggleClient.initialize(); // v0.16.4: struggle out of a cocoon (alternate A / D)
+		com.projecthero.mod.client.spider.SpiderTetheredClient.initialize(); // v0.18.7: webbed mid-flight by a Spider-Man: 20% slower + tugged
 		com.projecthero.mod.client.spider.FirstPersonWebAnchor.initialize(); // v0.16.1: first-person web lines leave the drawn wrist
 		// v0.16.1: the ledge perch (and its pose editor) was removed -- tidy away the pose files the editor wrote
 		for (String f : new String[] {"projecthero_perch_pose.json", "projecthero_perch_pose_export.txt"}) {

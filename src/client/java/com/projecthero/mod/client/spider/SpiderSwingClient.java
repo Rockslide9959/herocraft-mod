@@ -55,7 +55,8 @@ public final class SpiderSwingClient {
 			wasSwinging = false;
 			return;
 		}
-		Vec3 anchor = new Vec3(state.anchorX, state.anchorY, state.anchorZ);
+		// v0.18.7: a line stuck to a flyer swings from its body, wherever it is this tick
+		Vec3 anchor = com.projecthero.mod.spider.SpiderFlyerTether.anchor(player, state, 1.0f);
 		double distance = anchor.distanceTo(player.getEyePosition());
 		if (!wasSwinging) {
 			// A fresh line starts at whatever length the server measured it at.
@@ -82,6 +83,10 @@ public final class SpiderSwingClient {
 		int input = SpiderSwingInput.pack(
 				player.input.up, player.input.down, player.input.left, player.input.right,
 				player.input.jumping, player.input.shiftKeyDown);
+		// v0.18.7: on a line stuck to a flyer Sneak reels in too (closing the gap is the point; paying out never helps)
+		if (com.projecthero.mod.spider.SpiderFlyerTether.isTethering(player) && SpiderSwingInput.sneak(input)) {
+			input = (input | SpiderSwingInput.JUMP) & ~SpiderSwingInput.SNEAK;
+		}
 
 		// v0.16.1: the upside-down hang -- Jump climbs the line (shorter), Sneak lowers him (longer); he hangs straight
 		// down from the anchor by his feet (the body is drawn inverted, so the top of his box is where his feet are)

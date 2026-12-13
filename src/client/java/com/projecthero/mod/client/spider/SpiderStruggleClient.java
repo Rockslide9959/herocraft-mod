@@ -84,8 +84,15 @@ public final class SpiderStruggleClient {
 			slipUntil = now + 220L;
 		} else if (p.good() == SpiderStruggle.HELD_KEEPALIVE) {
 			heldUntil = now + 600L; // v0.17.7: still held by a tractor beam (the server repeats this while it holds you)
+		} else if (p.good() == SpiderStruggle.TETHER_KEEPALIVE) {
+			tetherUntil = now + 600L; // v0.18.7: Spider-Man's web line holds you mid-flight (repeated while it does)
+		} else if (p.good() == SpiderStruggle.TETHER_ENDED) {
+			tetherUntil = 0L; // v0.18.7: the line came off (you landed, he let go): the bar goes, no "Broke free!"
+			serverProgress = 0.0f;
+			shown = 0.0f;
 		} else if (p.good() == 2) {
 			heldUntil = 0L;
+			tetherUntil = 0L;
 			freedUntil = now + 1200L;
 			serverProgress = 0.0f;
 			shown = 0.0f;
@@ -95,9 +102,19 @@ public final class SpiderStruggleClient {
 	/** v0.17.7: held by something other than a cocoon (the Iron Man Tractor Beam) until this time -- the server keeps it alive. */
 	private static long heldUntil;
 
+	/** v0.18.7: webbed mid-flight by a Spider-Man's swing line until this time -- the server keeps it alive. */
+	private static long tetherUntil;
+
 	private static boolean cocooned(Minecraft mc) {
 		return mc.player != null && mc.level != null && mc.player.isAlive()
-				&& (SpiderWrap.isWrapped(mc.player) || Util.getMillis() < heldUntil); // v0.17.7: or a tractor beam holds you
+				&& (SpiderWrap.isWrapped(mc.player) || Util.getMillis() < heldUntil // v0.17.7: or a tractor beam holds you
+						|| Util.getMillis() < tetherUntil); // v0.18.7: or a web line while you fly
+	}
+
+	/** v0.18.7: held only by a flyer web line (no cocoon, no tractor beam): you keep flying, only A / D are taken. */
+	private static boolean tetherOnly(Minecraft mc) {
+		return mc.player != null && Util.getMillis() < tetherUntil && !SpiderWrap.isWrapped(mc.player)
+				&& Util.getMillis() >= heldUntil;
 	}
 
 	// ---------------------------------------------------------------- input
@@ -118,8 +135,19 @@ public final class SpiderStruggleClient {
 			rightWas = physical(mc, mc.options.keyRight);
 		}
 		poll(mc);
-		// held in place anyway: nothing that reads the movement keys may act on them while he struggles
 		var o = mc.options;
+		if (tetherOnly(mc)) {
+			// v0.18.7: webbed mid-flight -- keep flying (W / S / Jump / Sneak / Sprint still work), A / D only mash
+			for (KeyMapping k : new KeyMapping[] { o.keyLeft, o.keyRight }) {
+				while (k.consumeClick()) {
+					// drained
+				}
+				k.setDown(false);
+			}
+			mc.player.xxa = 0.0f;
+			return;
+		}
+		// held in place anyway: nothing that reads the movement keys may act on them while he struggles
 		for (KeyMapping k : new KeyMapping[] { o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint }) {
 			while (k.consumeClick()) {
 				// drained
@@ -217,7 +245,9 @@ public final class SpiderStruggleClient {
 		shown += (serverProgress - shown) * Math.min(1.0f, dt / 60.0f);
 
 		// line 1: "Struggle! Alternate [A] [D]"
-		Component title = Component.translatable("hud.projecthero.spider.struggle.title").withStyle(ChatFormatting.BOLD);
+		boolean tether = tetherOnly(mc); // v0.18.7: "Webbed! Mash [A] [D]"
+		Component title = Component.translatable(tether ? "hud.projecthero.spider.tether.title" : "hud.projecthero.spider.struggle.title")
+				.withStyle(ChatFormatting.BOLD);
 		Component leftName = mc.options.keyLeft.getTranslatedKeyMessage();
 		Component rightName = mc.options.keyRight.getTranslatedKeyMessage();
 		int tw = mc.font.width(title);
@@ -250,7 +280,8 @@ public final class SpiderStruggleClient {
 
 		// the hint, wrapped (TooltipWrap rule: UI text never sprawls)
 		int ly = by + BAR_H + 4;
-		for (FormattedCharSequence line : mc.font.split(Component.translatable("hud.projecthero.spider.struggle.hint"), HINT_WIDTH)) {
+		for (FormattedCharSequence line : mc.font.split(Component.translatable(
+				tether ? "hud.projecthero.spider.tether.hint" : "hud.projecthero.spider.struggle.hint"), HINT_WIDTH)) {
 			g.drawCenteredString(mc.font, line, cx, ly, 0xFFB0B0B8);
 			ly += 9;
 		}

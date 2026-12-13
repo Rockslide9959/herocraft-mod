@@ -1241,3 +1241,44 @@ Spider-Man is a City-tier power (melee 11-14, abilities 11-15, ultimate 25-30). 
 `SpiderManConfig.MAX_HIT` = 30: the webbed x1.4 / cocoon x1.6 bonus (`SpiderPassives`), the Perfect Dodge counter (x2) and the
 stealth ambush (+50%) never take one of his hits past 30. Toughness unchanged: Resistance II (40% off) unsuited, Resistance I
 plus the 15-armour black suit with it on. Test: `SpiderManGameTests.cityTierDamageAndCap`.
+
+## v0.18.7 -- webbing a flyer (`SpiderFlyerTether`)
+
+User: "if spider-man holds right click and is looking at a player or entity that is flying he shoots a web and the web sticks
+to him and he can swing from the player and get pulled midair; the player the web is stuck on can break the web, make a
+minigame to break it". Picks: mash-to-snap minigame, players + flying mobs + flying bosses, flyer only 20% slower (user cut
+my 35%), Shift reels in.
+
+- **Input:** the normal Web Swing (hold right-click, empty hand). `SpiderMoves.swingStart` asks `SpiderFlyerTether.tryFire`
+  first; with no flyer under the crosshair the block swing runs exactly as before.
+- **Aim:** nearest entity on the look ray out to 40 blocks (`RANGE`), boxes 0.6 bigger for aim assist, never through a wall.
+  A grounded mob in the way blocks it (block swing instead). Dragon parts resolve to the Dragon.
+- **"Flying" (`isFlying`):** never on the ground / in water / riding. Players: elytra, vanilla/creative flight, or any power
+  flight read generically as 2+ blocks clear of the ground and not falling (a jump never gets that high); a swinging
+  Spider-Man is not a flyer. Mobs: `FlyingMob`, `FlyingAnimal`, vex, blaze, allay, bat, Wither, Dragon, no-gravity mobs,
+  and modded mobs with a flying navigation. Bosses (`SpiderWebs.isBoss`): when 1.5+ blocks clear of the ground.
+- **The swing:** the ordinary one. The synced `SpiderManState` line is set up as usual; the new synced attachment
+  `SPIDER_TETHER_TARGET` (entity id, -1 none, written only at start/end) tells every client to read the anchor from the
+  flyer's body each tick (`SpiderFlyerTether.anchor`, used by `SpiderSwingClient`, `SpiderWebLineRenderer`,
+  `SpiderSwingPose`). Rope physics are unchanged, so as the flyer pulls away the taut line drags him along. Sneak reels in
+  on a tethered line (mapped to the Jump reel); letting go releases with the normal swing momentum. The web drain is the
+  normal swing drain, so running dry ends it. `SpiderSwing.serverTick` skips its block-solidity / rope-distance checks
+  while tethered.
+- **The flyer:** keeps flying but each tick a fifth of the horizontal ground it covered is taken back (`slowStep`), so its
+  own AI / elytra / flight keeps steering: exactly 20% less ground per step. While the line is taut past the length it
+  went on at it is tugged toward him (mob 0.03/block, cap 0.12/tick; bosses feel 35%; players 0.015, cap 0.05). Mobs get
+  this on the server; players on their own client (`SpiderTetheredClient`), which owns their movement.
+- **Break minigame (players):** a `SpiderStruggle.Hold` -- the cocoon struggle bar, alternate A / D. Gain x1.3 (about
+  3.5 s of steady 8-a-second mashing), x1.2 while Spider-Man moves faster than 0.55 blocks/tick (a bit over 4 s). The
+  client shows "Webbed! Mash [A] [D]" (sync code `TETHER_KEEPALIVE` = 4, every 5 ticks) and only blocks A / D, so the
+  flyer keeps flying. `TETHER_ENDED` = 5 clears the bar without the "Broke free!" flash.
+- **Mobs/bosses:** no minigame; snap after 80-120 ticks (bosses 40-60) or on a hard yank (2.5+ blocks in one tick). A boss
+  adds 6 threat for Spider-Man to its shared threat table (reached through each boss's public `threat()`).
+- **Ends:** the flyer lands (or touches water / mounts), Spider-Man lets go, either is knocked down (snap) or dies / logs
+  out, they change dimension, 60+ blocks apart (snap), web reserve empty. A snap plays a leash-break + wool-break and web
+  particles at the flyer and mid-line; he drops off with his momentum.
+- **No friendly fire:** `Squads.sparesFromHarm` -- squadmates are safe unless the squad switched friendly fire on.
+- **State:** `SpiderFlyerTether.TETHERS` (players + entities) is cleared in `ServerStateReset`; an entry whose Spider-Man
+  or flyer is removed is dropped next tick; `SpiderMan.clearTransient` drops his line too.
+- **Gametests:** `SpiderFlyerTetherGameTests` (aim at a flying mob tethers; a grounded mob does not and the block swing
+  still fires; 80% per-step ratio; mashing tears it; mob timer; landing ends it).

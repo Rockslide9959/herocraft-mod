@@ -246,6 +246,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.spider.SpiderFreerun.initialize(); // v0.16.2: Wall Run + swing tricks
 		com.projecthero.mod.spider.SpiderWrap.initialize(); // v0.16.1: the Web Shot cocoon on a stuck target
 		com.projecthero.mod.spider.SpiderStruggle.initialize(); // v0.16.4: cocooned players struggle free (alternate A / D)
+		com.projecthero.mod.spider.SpiderFlyerTether.initialize(); // v0.18.7: web a flyer and swing from it (it mashes to break free)
 		com.projecthero.mod.spider.SpiderCobwebs.initialize(); // v0.16.1: his cobwebs drop nothing when broken
 		com.projecthero.mod.spider.SpiderSounds.initialize();
 		com.projecthero.mod.maxsteel.MaxSteelDamage.initialize();

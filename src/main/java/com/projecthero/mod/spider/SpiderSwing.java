@@ -138,6 +138,7 @@ public final class SpiderSwing {
 	public static void detach(ServerPlayer player, boolean playSound) {
 		SpiderManState s = SpiderMan.state(player);
 		grantFloatTolerance(player, false);
+		SpiderFlyerTether.onDetach(player); // v0.18.7: a line stuck to a flyer comes off with the swing
 		if (!s.swinging) {
 			return;
 		}
@@ -189,14 +190,16 @@ public final class SpiderSwing {
 		}
 		Vec3 anchor = new Vec3(s.anchorX, s.anchorY, s.anchorZ);
 		double dist = anchor.distanceTo(player.getEyePosition());
+		// v0.18.7: a line stuck to a flyer moves with it -- SpiderFlyerTether owns its distance and end rules
+		boolean tethered = SpiderFlyerTether.isTethering(player);
 		// v0.16.2: an upside-down hang may be lowered far further than a swing line is long (to the ground)
 		double maxDist = SpiderMoves.hangingUpsideDown(player) ? SpiderMoves.HANG_MAX_LENGTH + 8.0 : MAX_ROPE + 12.0;
-		if (dist > maxDist) {
+		if (!tethered && dist > maxDist) {
 			detach(player, false);
 			return;
 		}
 		// A real anchor whose block has been removed should not keep holding a web up.
-		if (!s.artificialAnchor && player.tickCount % 10 == 0 && !anchorStillSolid(player, anchor)
+		if (!tethered && !s.artificialAnchor && player.tickCount % 10 == 0 && !anchorStillSolid(player, anchor)
 				&& !com.projecthero.mod.spider.web.WebStructures.onWeb(player.level(), anchor)) { // v0.16.1: or a web
 			detach(player, true);
 			return;
