@@ -34,6 +34,8 @@ public final class BlueBeetleMod {
 		BlueBeetleEntityTypes.initialize();
 		BlueBeetleDamage.initialize();
 		BlueBeetleAbilities.registerCamoBreakers();
+		// v0.18.7: a squad knockdown ends Khaji-Da Unleashed (the takeover) at once
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(BlueBeetleAbilities::knockedDown);
 		PayloadTypeRegistry.playC2S().register(BlueBeetleActionPayload.TYPE, BlueBeetleActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(BlueBeetleActionPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();

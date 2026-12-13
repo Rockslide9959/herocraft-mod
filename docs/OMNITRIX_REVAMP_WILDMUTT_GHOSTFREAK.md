@@ -184,3 +184,8 @@ base pose instead of snapping.
 - **G3.** Haunt goes away (folded into True Form's opening burst). OK, or keep Haunt elsewhere?
 - **G4.** True Form sun damage of 3/s: harsh enough to be a real risk at noon (a full 20 s would be 60). Intended, or cap it
   (e.g. auto-revert to normal form when below 6 HP in sunlight)?
+
+## Ghostfreak and the squad knockdown (v0.18.7)
+
+A possessed player who is knocked down in a squad is released at once (`GhostfreakKit.releaseVictim`, Ghostfreak's usual
+cooldown), and a knocked-down player can't be possessed.

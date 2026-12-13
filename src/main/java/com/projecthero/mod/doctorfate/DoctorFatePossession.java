@@ -83,7 +83,7 @@ public final class DoctorFatePossession {
 			return;
 		}
 		if (s.helmetOn && s.helmetChangeAt == 0L && s.dominion >= DoctorFateConfig.DOMINION_MAX) {
-			if (inSpawnProtection(p)) {
+			if (inSpawnProtection(p) || com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)) { // v0.18.7: not while knocked down either
 				s.dominion = DoctorFateConfig.DOMINION_MAX - 1f;
 				return;
 			}

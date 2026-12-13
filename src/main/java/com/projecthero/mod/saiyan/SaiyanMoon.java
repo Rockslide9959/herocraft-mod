@@ -109,7 +109,7 @@ public final class SaiyanMoon {
 			return;
 		}
 		UUID id = p.getUUID();
-		if (!SaiyanApeBridge.enabled() || !HeroConfig.get().saiyanGreatApe || p.isSpectator() || now < RESIST_UNTIL.getOrDefault(id, 0L) || !tempted(p)) {
+		if (!SaiyanApeBridge.enabled() || !HeroConfig.get().saiyanGreatApe || p.isSpectator() || com.projecthero.mod.squad.SquadKnockdown.isKnocked(p) || now < RESIST_UNTIL.getOrDefault(id, 0L) || !tempted(p)) {
 			LOOKING.remove(id);
 			return;
 		}
@@ -131,6 +131,9 @@ public final class SaiyanMoon {
 	/** Becomes the ape now (the moon, or the command). False without room, or with the ape switched off. Free: an ape costs no Ki (v0.18.5). */
 	public static boolean transform(ServerPlayer p, SaiyanForm to) {
 		SaiyanApeBridge.Impl ape = SaiyanApeBridge.get();
+		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)) {
+			return false; // v0.18.7: no ape while knocked down (the moon, the Power Ball, the command)
+		}
 		if (to == null || !to.ape() || !SaiyanApeBridge.enabled() || Saiyan.form(p).ape() || SaiyanKit.busy(p) || !ape.canEnter(p)) {
 			return false;
 		}

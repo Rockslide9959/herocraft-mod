@@ -840,6 +840,20 @@ public final class BlueBeetleAbilities {
 		KhajiDa.speak(p, KhajiDa.Topic.UNLEASHED);
 	}
 
+	/**
+	 * v0.18.7 (user: downed players drop out of every lose-control power): a squad knockdown ends Khaji-Da Unleashed through
+	 * {@link #endUnleashed}, as its time running out would (energy to 0, the slow regen after it, the usual cooldown already
+	 * started when it began). The suit stays on -- only the takeover is a lost-control state -- and no move keeps running. No new
+	 * Unleashed while knocked (the power keys are dropped, {@code SquadKnockdownPayloadMixin}).
+	 */
+	public static void knockedDown(ServerPlayer p) {
+		if (BlueBeetle.unleashed(p) || BlueBeetle.state(p).unleashedUntil != 0L) {
+			endUnleashed(p, false);
+		}
+		KhajiDaTakeover.stop(p);
+		stopBlast(p);
+	}
+
 	/** The takeover is over (time up, or nothing left to fight); {@code speak}: Khaji-Da's usual parting line. */
 	static void endUnleashed(ServerPlayer p, boolean speak) {
 		KhajiDaTakeover.stop(p);

@@ -1,0 +1,307 @@
+// TEMP-HARNESS copy (v0.18.7 downed takeovers: a Great Ape knocked down shrinks back to Base and crawls, then is revived in Base;
+// before/after stills of a Hulk takeover and Khaji-Da Unleashed being knocked down). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install DownedFilmHarness DownedFilmCamMixin
+//   write run/downedfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove DownedFilmHarness DownedFilmCamMixin
+// Closes itself; a watchdog halts the JVM after 5 minutes. The knockdown's "nobody left standing" grace is lifted by reflection
+// (single player has no squadmate); the revive is SquadKnockdown.revive, exactly what a squadmate's hold ends in.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.bluebeetle.BlueBeetle;
+import com.projecthero.mod.bluebeetle.BlueBeetleAbilities;
+import com.projecthero.mod.bluebeetle.BlueBeetleConfig;
+import com.projecthero.mod.hulk.Hulk;
+import com.projecthero.mod.hulk.HulkControl;
+import com.projecthero.mod.hulk.data.HulkState;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanMoon;
+import com.projecthero.mod.squad.SquadKnockdown;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/downedfilm.flag = "<out dir>". */
+public final class DownedFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 2;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("downedfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(DownedFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "downedfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	/** Knock down, with the single-player "nobody left standing" grace lifted (no squadmate in a one-player world). */
+	private static void knock(ServerPlayer p) {
+		SquadKnockdown.knock(p);
+		try {
+			java.lang.reflect.Field f = SquadKnockdown.class.getDeclaredField("KNOCKED_PLAYERS");
+			f.setAccessible(true);
+			Object k = ((java.util.Map<?, ?>) f.get(null)).get(p.getUUID());
+			java.lang.reflect.Field g = k.getClass().getDeclaredField("noReviverGrace");
+			g.setAccessible(true);
+			g.setInt(k, 1_000_000);
+		} catch (ReflectiveOperationException e) {
+			System.out.println("[HARNESS] grace failed " + e);
+		}
+		System.out.println("[HARNESS] knocked; form=" + Saiyan.form(p) + " hulk=" + Hulk.isHulk(p) + " rampage=" + HulkControl.rampaging(p)
+				+ " unleashed=" + BlueBeetle.unleashed(p) + " scale=" + p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE));
+	}
+
+	private static void log(ServerPlayer p, String what) {
+		System.out.println("[HARNESS] " + what + ": knocked=" + SquadKnockdown.isKnocked(p) + " form=" + Saiyan.form(p) + " hulk=" + Hulk.isHulk(p)
+				+ " unleashed=" + BlueBeetle.unleashed(p) + " scale=" + p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE)
+				+ " bb=" + p.getBbHeight() + " pose=" + p.getPose());
+	}
+
+	private static void plan(Minecraft mc) {
+		Vec3 b = Vec3.atBottomCenterOf(base);
+		// ---- the Great Ape
+		at(0, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camPos = b.add(9.0, 5.0, -9.0);
+			camLook = b.add(0, 3.0, 0);
+			server(mc, p -> {
+				Saiyan.grant(p);
+				Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF);
+				home(p);
+			});
+		});
+		at(10, () -> server(mc, p -> System.out.println("[HARNESS] ape=" + SaiyanMoon.transform(p, SaiyanForm.GREAT_APE))));
+		at(60, () -> record("ape", 60, 2));
+		at(100, () -> server(mc, p -> log(p, "ape before")));
+		at(100, () -> shot(mc, "01_ape_before_knockdown"));
+		at(104, () -> server(mc, DownedFilmHarness::knock));
+		at(140, () -> server(mc, p -> log(p, "ape knocked")));
+		at(140, () -> shot(mc, "02_ape_knocked_wide"));
+		at(150, () -> {
+			camPos = b.add(3.2, 1.6, -3.2);
+			camLook = b.add(0, 0.3, 0);
+		});
+		at(156, () -> shot(mc, "03_ape_knocked_crawling_base"));
+		at(200, () -> server(mc, p -> SquadKnockdown.revive(p, null)));
+		at(214, () -> server(mc, p -> log(p, "ape revived")));
+		at(214, () -> {
+			camPos = b.add(3.6, 2.0, -3.6);
+			camLook = b.add(0, 1.0, 0);
+		});
+		at(222, () -> shot(mc, "04_ape_revived_base"));
+		at(240, () -> rec = null);
+		// ---- the Hulk takeover
+		at(250, () -> {
+			camPos = null;
+			camLook = null;
+			camRel = new Vec3(7.0, 3.0, -7.0);
+			camY = 2.5;
+			server(mc, p -> {
+				Saiyan.revoke(p);
+				home(p);
+				System.out.println("[HARNESS] hulk grant=" + Hulk.grant(p));
+				Hulk.tryTransform(p);
+			});
+		});
+		at(300, () -> server(mc, p -> HulkControl.startRampage(p, HulkState.RAMPAGE_TAKEOVER)));
+		at(318, () -> server(mc, p -> log(p, "hulk before")));
+		at(318, () -> shot(mc, "05_hulk_takeover_before_knockdown"));
+		at(322, () -> server(mc, DownedFilmHarness::knock));
+		at(380, () -> {
+			camRel = new Vec3(3.0, 1.4, -3.0);
+			camY = 0.3;
+		});
+		at(390, () -> server(mc, p -> log(p, "hulk knocked")));
+		at(390, () -> shot(mc, "06_hulk_knocked_banner_crawling"));
+		at(400, () -> server(mc, p -> SquadKnockdown.revive(p, null)));
+		// ---- Khaji-Da Unleashed
+		at(410, () -> {
+			camRel = new Vec3(3.5, 1.5, -3.5);
+			camY = 1.0;
+			server(mc, p -> {
+				Hulk.revoke(p);
+				home(p);
+				System.out.println("[HARNESS] beetle grant=" + BlueBeetle.grant(p));
+				BlueBeetle.suitUp(p);
+			});
+		});
+		at(500, () -> server(mc, p -> {
+			BlueBeetle.setEnergy(p, BlueBeetleConfig.ENERGY_MAX);
+			BlueBeetleAbilities.unleash(p);
+		}));
+		at(512, () -> server(mc, p -> log(p, "beetle before")));
+		at(512, () -> shot(mc, "07_khaji_da_unleashed_before_knockdown"));
+		at(516, () -> server(mc, DownedFilmHarness::knock));
+		at(540, () -> {
+			camRel = new Vec3(3.0, 1.4, -3.0);
+			camY = 0.3;
+		});
+		at(548, () -> server(mc, p -> log(p, "beetle knocked")));
+		at(548, () -> shot(mc, "08_khaji_da_knocked_crawling"));
+		at(556, () -> server(mc, p -> SquadKnockdown.revive(p, null)));
+		at(570, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(DownedFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, DownedFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("DOWNEDFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

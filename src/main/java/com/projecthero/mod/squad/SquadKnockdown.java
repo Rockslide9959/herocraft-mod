@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -147,6 +148,33 @@ public final class SquadKnockdown {
 	public static final AttachmentType<Saved> SAVED = AttachmentRegistry.create(ProjectHeroMod.id("squad_knocked_saved"),
 			builder -> builder.persistent(Saved.CODEC));
 
+	// ---------------------------------------------------------------- the knocked-down event
+
+	/**
+	 * v0.18.7 (user: "for the powers where players lose control of themselves when they get downed they should go back down into
+	 * their base form"): fired once, on the server, the moment a player is knocked down (a fresh knockdown and a resumed one),
+	 * after they are in {@link #KNOCKED_PLAYERS} (so {@link #isKnocked} is already true) and before the 1 health, the crawl and
+	 * the rest are put on them. Every power that takes the body away from its player (an AI driving it, a forced rampage, a giant
+	 * form that can't be left) registers here from its own setup and ends that state through its own normal end path, so a
+	 * downed player is back in base form, in control, at normal size, and the crawl pose and 0.6-block box apply to the base
+	 * body. Each of those powers also refuses to start again while {@link #isKnocked}. One listener throwing never stops the
+	 * knockdown or the other listeners.
+	 */
+	@FunctionalInterface
+	public interface KnockedDown {
+		void onKnockedDown(ServerPlayer player);
+	}
+
+	public static final Event<KnockedDown> KNOCKED_DOWN = EventFactory.createArrayBacked(KnockedDown.class, listeners -> player -> {
+		for (KnockedDown l : listeners) {
+			try {
+				l.onKnockedDown(player);
+			} catch (RuntimeException e) {
+				ProjectHeroMod.LOGGER.error("A knocked-down listener failed for {}", player.getGameProfile().getName(), e);
+			}
+		}
+	});
+
 	// ---------------------------------------------------------------- state
 
 	/** One live knockdown. */
@@ -239,6 +267,13 @@ public final class SquadKnockdown {
 				return InteractionResult.CONSUME; // the server decides; CONSUME sends the packet without swinging the arm
 			}
 			return player instanceof ServerPlayer sp && target instanceof ServerPlayer st ? holdRevive(sp, st) : InteractionResult.PASS;
+		});
+
+		// the Void cannot keep a body that is down (the other lose-control powers register from their own setup)
+		KNOCKED_DOWN.register(p -> {
+			if (com.projecthero.mod.sentry.Sentry.inTakeover(p)) {
+				com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.DIED);
+			}
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(SquadKnockdown::tick);
@@ -384,20 +419,28 @@ public final class SquadKnockdown {
 
 	/** {@code ALLOW_DEATH}, last phase: a killing blow on a squad member with a squadmate standing knocks them down instead. */
 	private static boolean allowDeath(LivingEntity entity, DamageSource source, float amount) {
-		if (!(entity instanceof ServerPlayer p) || p.isSpectator() || KNOCKED_PLAYERS.containsKey(p.getUUID())) {
-			return true; // a knocked player dying (/kill, the void, bleeding out) just dies
-		}
-		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || source.is(BLED_OUT)) {
-			return true; // /kill, the void, serum rejection: nothing to crawl away from
-		}
-		if (com.projecthero.mod.galactus.orbit.GalactusOrbit.totemWillSave(p, source)) {
-			return true; // vanilla fires the held totem right after this hook
-		}
-		if (!hasStandingSquadmate(p)) {
-			return true; // nobody to pick you up
+		if (!(entity instanceof ServerPlayer p) || !wouldKnock(p, source)) {
+			return true;
 		}
 		knock(p);
 		return false;
+	}
+
+	/**
+	 * Would a killing blow from {@code source} knock {@code p} down (rather than kill them)? v0.18.7: public so a takeover's own
+	 * death hold (Nabu's possession) can step aside for the knockdown.
+	 */
+	public static boolean wouldKnock(ServerPlayer p, DamageSource source) {
+		if (p.isSpectator() || KNOCKED_PLAYERS.containsKey(p.getUUID())) {
+			return false; // a knocked player dying (/kill, the void, bleeding out) just dies
+		}
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || source.is(BLED_OUT)) {
+			return false; // /kill, the void, serum rejection: nothing to crawl away from
+		}
+		if (com.projecthero.mod.galactus.orbit.GalactusOrbit.totemWillSave(p, source)) {
+			return false; // vanilla fires the held totem right after this hook
+		}
+		return hasStandingSquadmate(p); // nobody to pick you up = a death
 	}
 
 	private static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
@@ -459,6 +502,8 @@ public final class SquadKnockdown {
 	private static void start(ServerPlayer p, Knock k, boolean fresh) {
 		KNOCKED_PLAYERS.put(p.getUUID(), k);
 		p.setAttached(KNOCKED, true);
+		// v0.18.7: every lose-control power lets go and drops back to base form first (Great Ape, Hulk, Khaji-Da, ...)
+		KNOCKED_DOWN.invoker().onKnockedDown(p);
 		p.setHealth(KNOCKED_HEALTH);
 		p.setAbsorptionAmount(0.0f);
 		p.clearFire();
@@ -471,10 +516,6 @@ public final class SquadKnockdown {
 		if (p.getAbilities().flying && !p.isCreative()) {
 			p.getAbilities().flying = false;
 			p.onUpdateAbilities();
-		}
-		// the Void cannot keep a body that is down
-		if (com.projecthero.mod.sentry.Sentry.inTakeover(p)) {
-			com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.DIED);
 		}
 		AttributeInstance jump = p.getAttribute(Attributes.JUMP_STRENGTH);
 		if (jump != null) {

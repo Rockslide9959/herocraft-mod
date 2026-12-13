@@ -26,6 +26,8 @@ public final class DarkShadowMod {
 		DarkShadowSounds.initialize();
 		QuirkKits.register(Quirk.DARK_SHADOW, new DarkShadowKit());
 		DarkShadowMeter.register(); // v0.17.1 framework: Shadow bands + pacing
+		// v0.18.7: a squad knockdown calms a Berserk Dark Shadow and ends Black Body
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(DarkShadowMoves::knockedDown);
 		// v0.16.7 (user): N hides / calls out Dark Shadow (the client sends it only for a holder with no mutation selected)
 		PayloadTypeRegistry.playC2S().register(DarkShadowHidePayload.TYPE, DarkShadowHidePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DarkShadowHidePayload.TYPE, (payload, context) -> {

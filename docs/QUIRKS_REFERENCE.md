@@ -159,3 +159,8 @@ Numbers only (keys, cooldowns, animations and move sets unchanged), in each kit'
 - **Left alone (utility chip)**: ZG Touch 2, Explosion Stun Grenade 2 and landing blast 6, Dark Shadow grab contact 2.
 - **Toughness**: Overhaul Fusion armour 12 -> 14, toughness 6 -> 8; Dark Shadow Black Ankh armour 4-10 -> 6-14, toughness
   3 -> 8 (`DarkShadowConfig` file v3 resets just those keys and the changed hits). Hellflame's Flame Cloak +2 armour is unchanged.
+
+## Dark Shadow and the squad knockdown (v0.18.7)
+
+A squad knockdown (`DarkShadowMoves.knockedDown`) calms a Berserk Dark Shadow (`endBerserk`), ends Abyssal Black Body and drops
+its scale. While knocked the Shadow meter holds and it can't go Berserk. See `SQUAD_KNOCKDOWN_REFERENCE.md`.

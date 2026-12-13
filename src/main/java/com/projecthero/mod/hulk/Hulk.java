@@ -537,6 +537,9 @@ public final class Hulk {
 		if (!s.hasPower || s.hulk) {
 			return;
 		}
+		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(player)) {
+			return; // v0.18.7: no Hulk while knocked down (a bleed-out lifts the knockdown first, so the death change still works)
+		}
 		// v0.13.12 (Phase 5): not from inside a Titan, and not in All Might's Power Form (the growths would stack)
 		if (com.projecthero.mod.titanshifter.TitanShifter.phase(player).insideForm()
 				|| com.projecthero.mod.allmight.AllMight.isFullPower(player)) {
@@ -625,6 +628,44 @@ public final class Hulk {
 			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HulkConfig.EXHAUSTED_TICKS, 0, false, true, true));
 		}
 		revertFx(player);
+	}
+
+	/**
+	 * v0.18.7 (user: "for the powers where players lose control of themselves when they get downed they should go back down into
+	 * their base form"): a squad knockdown ({@code SquadKnockdown.KNOCKED_DOWN}). A Hulk changes back to Banner through
+	 * {@link #revert} -- the rampage, takeover or mind rampage ends with it, World Breaker stops (Burnout and its cooldown still
+	 * count), the grab and any charge let go, and he eases down to Banner's size. A Hulk who came out by choice puts hold-H on its
+	 * usual {@link HulkConfig#WILLING_COOLDOWN_TICKS} cooldown, exactly as an H change back would. Banner's own warning and a
+	 * half-held hold-H are dropped. While knocked nothing of the Hulk runs ({@link #tick}): no warning, no rampage, no forced change.
+	 */
+	public static void knockedDown(ServerPlayer player) {
+		HulkState s = state(player);
+		if (!s.hasPower || s.dying()) {
+			return; // the death fall has its own change back
+		}
+		HulkGrab.release(player);
+		HulkAbilities.endCharge(player);
+		HulkControl.clear(player.getUUID());
+		if (s.hulk) {
+			boolean willing = !s.combat.unwilling;
+			long now = player.level().getGameTime();
+			revert(player, false);
+			if (willing) {
+				HulkState n = state(player).copy();
+				n.rules.holdCooldownUntil = Math.max(n.rules.holdCooldownUntil, now + HulkConfig.WILLING_COOLDOWN_TICKS);
+				save(player, n);
+			}
+			return;
+		}
+		HulkState n = state(player).copy();
+		HulkControl.clearRampage(n);
+		n.combat.strainStart = 0L;
+		n.combat.control = 100.0f;
+		n.rules.warnLen = 0;
+		n.rules.warnPos = 0;
+		n.wild.pending = 0;
+		n.wild.warnBanner = false;
+		save(player, n);
 	}
 
 	private static float healthRatio(ServerPlayer player) {
@@ -925,6 +966,9 @@ public final class Hulk {
 		if (s.dying()) {
 			tickDeath(level, player, s, now);
 			return;
+		}
+		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(player)) {
+			return; // v0.18.7: knocked down -- no rampage, warning, forced change or Banner's clock (the size above still eases)
 		}
 		HulkControl.preTick(player); // v0.16.4: aimed before the moves' impacts land
 		HulkAbilities.tick(player);

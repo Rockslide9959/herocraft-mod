@@ -62,3 +62,36 @@ the Locator Bar. `SquadKnockdownHudPayload` goes every tick to the knocked playe
 - A power death save that triggers on the bleed-out itself is allowed to save you (the save had its chance at the fatal
   hit too; if it was on cooldown then and is ready now, it wins).
 - Squad friendly fire on does not let squadmates finish a knocked player (knocked players take no damage at all).
+
+## Lose-control powers end on a knockdown (v0.18.7)
+
+User: "for the powers where players lose control of themselves when they get downed they should go back down into their base form,
+for exmaple when a great ape gets downed he keeps rampaging and just becomes immortal".
+
+**One hook:** `SquadKnockdown.KNOCKED_DOWN` (Fabric event, `KnockedDown#onKnockedDown(ServerPlayer)`), fired from `start()` for a
+fresh knockdown and a resumed one, right after the player is in `KNOCKED_PLAYERS` (so `isKnocked` is already true) and before the
+1 health, crawl and the rest. Each power registers from its own setup and ends its state through its own end path; a listener
+that throws is logged and skipped. Scale modifiers come off through those paths, so the vanilla crawl box (0.6) is measured on the
+base body (the ape and the Hulk ease down over about a second while already crawling).
+
+| Power | Listener | What happens | Guard while knocked |
+|---|---|---|---|
+| Saiyan Great Ape / Golden Great Ape | `SaiyanApeControl.knockedDown` (SaiyanMod) | Power Ball cutscene cut, charge and kit move cancelled, `SaiyanMoon.end(p, false, false)`: shrinks back, form Base, the ape's usual cooldown, Chain Break / rampage HUD off | `SaiyanMoon.transform` refuses; the moon stops counting |
+| Hulk (rampage, takeover, mind rampage, World Breaker) | `Hulk.knockedDown` (HulkDamage) | `Hulk.revert(p, false)` (World Breaker stops, grab/charge let go, rampage cleared); a willing Hulk gets the usual hold-H cooldown, as an H change back would; as Banner his warning / half-held hold-H drop | `Hulk.tick` returns early (no warning, rampage, Banner's clock); `Hulk.transform` refuses |
+| Blue Beetle Khaji-Da Unleashed | `BlueBeetleAbilities.knockedDown` (BlueBeetleMod) | `endUnleashed` (energy 0, slow regen after, the cooldown that started with it); suit stays on | power keys are dropped |
+| Dark Shadow Berserk / Abyssal Black Body | `DarkShadowMoves.knockedDown` (DarkShadowMod) | `endBerserk` (meter settles), `blackBodyEnd`, `stopAll` (scale off) | `DarkShadowMoves.tick` returns before the meter: Shadow holds, no Berserk |
+| Doctor Fate, Nabu's possession | lambda in `DoctorFateDamage` | `DoctorFatePossession.end` (helmet falls, 60 s lockout, Dominion 70) | possession won't start (`DoctorFatePossession.tick`) |
+| Ghostfreak possessing a player | `GhostfreakKit::releaseVictim` | Ghostfreak slips out (his usual cooldown) | a knocked player can't be possessed |
+| Sentry, the Void | lambda in `SquadKnockdown.initialize` | `VoidTakeover.end(DIED)` (was inline in `start`) | power keys are dropped |
+
+**Death saves vs. the knockdown.** Nabu's possession held a dying Fate at 1 HP in the DEFAULT phase, so a possessed Fate could never
+be knocked down. `DoctorFateDamage.allowDeath` now steps aside when `SquadKnockdown.wouldKnock(p, source)` (a squadmate is standing):
+the LATE knockdown catches the blow and ends the possession. Alone, the user's "player cant die in this state" still stands.
+The Hulk's own death save turns a dying Hulk into the downed Banner sequence before any knockdown (unchanged); a Great Ape, Khaji-Da
+and Dark Shadow have no death save, so outside a squad they die normally (gametest `aGreatApeWithNoSquadDiesNormally`).
+
+Checked and left alone (the player keeps control): Symbiote Let It Take Over / Monster form, Wolverine Berserker Rage, Titan
+Shifter / Emergency Titan (already `forceEnd` in the main death hook), Ghost Rider, Moon Knight Fracture, Wildmutt / Benwolf
+frenzies, Alien X, Omnitrix aliens in general (the failsafe reverts them before any knockdown).
+
+Tests: `DownedTakeoverGameTests` (Great Ape, Hulk takeover, Khaji-Da, solo ape death).
