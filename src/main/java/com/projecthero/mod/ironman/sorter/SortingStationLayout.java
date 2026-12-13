@@ -60,7 +60,63 @@ public final class SortingStationLayout {
 	public static final int BTN_GAP = 4;
 	public static final int BTN_Y = BAND_Y + 45;
 
+	// ---- v0.18.7: the Search view, drawn over the store (its slots hide while it is open) ----
+	/** The Search / Store tab at the right end of the title row. */
+	public static final int TAB_X = 128;
+	public static final int TAB_Y = 4;
+	public static final int TAB_W = 42;
+	public static final int TAB_H = 12;
+	/** The search box, then the 1 / 16 / Stack amount toggles, along the store's top row. */
+	public static final int SEARCH_X = STORE_X;
+	public static final int SEARCH_Y = STORE_Y;
+	public static final int SEARCH_W = 95;
+	public static final int SEARCH_H = 12;
+	public static final int AMOUNT_Y = STORE_Y;
+	public static final int AMOUNT_H = 12;
+	/** Widths of the 1, 16 and Stack toggles, right-aligned to the store's right edge, 2 px apart. */
+	public static final int[] AMOUNT_W = { 13, 17, 31 };
+	/** Results: a 9 x 5 grid of 18 px cells under the search row (item top-left coordinates). */
+	public static final int RESULTS_X = STORE_X;
+	public static final int RESULTS_Y = STORE_Y + 16;
+	public static final int RESULT_COLS = 9;
+	public static final int RESULT_ROWS = 5;
+	/** A thin scrollbar in the gap between the grid and the column divider. */
+	public static final int SCROLL_X = STORE_X + 9 * 18 + 2;
+	public static final int SCROLL_W = 2;
+
 	private SortingStationLayout() {
+	}
+
+	public static Rect searchTab() {
+		return new Rect(TAB_X, TAB_Y, TAB_W, TAB_H);
+	}
+
+	public static Rect searchBox() {
+		return new Rect(SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H);
+	}
+
+	/** Amount toggle {@code i}: 0 = 1, 1 = 16, 2 = a stack. */
+	public static Rect amountButton(int i) {
+		int right = STORE_X + 9 * 18 - 1;
+		int x = right;
+		for (int k = AMOUNT_W.length - 1; k >= i; k--) {
+			x -= AMOUNT_W[k] + (k == AMOUNT_W.length - 1 ? 0 : 2);
+		}
+		return new Rect(x, AMOUNT_Y, AMOUNT_W[i], AMOUNT_H);
+	}
+
+	/** Result cell {@code i} on the visible page (item top-left). */
+	public static int[] resultCell(int i) {
+		return new int[] { RESULTS_X + (i % RESULT_COLS) * 18, RESULTS_Y + (i / RESULT_COLS) * 18 };
+	}
+
+	/** The whole results grid, cell borders included. */
+	public static Rect results() {
+		return new Rect(RESULTS_X - 1, RESULTS_Y - 1, RESULT_COLS * 18, RESULT_ROWS * 18);
+	}
+
+	public static Rect scrollbar() {
+		return new Rect(SCROLL_X, RESULTS_Y - 1, SCROLL_W, RESULT_ROWS * 18);
 	}
 
 	public static Rect panel() {

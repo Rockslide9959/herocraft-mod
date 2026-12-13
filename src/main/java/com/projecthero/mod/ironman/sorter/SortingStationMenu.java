@@ -43,6 +43,14 @@ public class SortingStationMenu extends AbstractContainerMenu {
 	/** Server side. */
 	public SortingStationMenu(int syncId, Inventory playerInv, SortingStationBlockEntity be, ContainerData data) {
 		this(syncId, playerInv, be, be.supply(), data, ContainerLevelAccess.create(be.getLevel(), be.getBlockPos()));
+		this.pos = be.getBlockPos().immutable();
+	}
+
+	/** v0.18.7: the station's position (the search packets name it). */
+	private BlockPos pos = BlockPos.ZERO;
+
+	public BlockPos pos() {
+		return pos;
 	}
 
 	/** Client side (extended screen handler, given the block pos). */
@@ -50,6 +58,7 @@ public class SortingStationMenu extends AbstractContainerMenu {
 		this(syncId, playerInv, resolve(playerInv, pos), new SimpleContainer(SortingStationBlockEntity.SUPPLY_SLOTS),
 				new SimpleContainerData(SortingStationBlockEntity.DATA_COUNT),
 				ContainerLevelAccess.create(playerInv.player.level(), pos));
+		this.pos = pos.immutable();
 	}
 
 	private SortingStationMenu(int syncId, Inventory playerInv, Container container, Container supply, ContainerData data,
@@ -64,7 +73,7 @@ public class SortingStationMenu extends AbstractContainerMenu {
 		// v0.14.29: every position comes from SortingStationLayout, the same numbers the screen draws with
 		for (int i = 0; i < SortingStationBlockEntity.SIZE; i++) {
 			int[] xy = SortingStationLayout.storeSlot(i);
-			addSlot(new Slot(container, i, xy[0], xy[1]));
+			addSlot(new StoreSlot(this, container, i, xy[0], xy[1]));
 		}
 		for (int i = 0; i < SortingStationBlockEntity.SUPPLY_SLOTS; i++) {
 			boolean sign = i < SortingStationBlockEntity.SIGN_SLOTS;
@@ -128,6 +137,50 @@ public class SortingStationMenu extends AbstractContainerMenu {
 	/** v0.14.21: unlabelled chests with no free face for a sign. */
 	public int noSignFace() {
 		return data.get(9);
+	}
+
+	/** v0.18.7: the station this menu is bound to (server side; null for a stale client-side menu). */
+	public SortingStationBlockEntity station() {
+		return container instanceof SortingStationBlockEntity be ? be : null;
+	}
+
+	/** v0.18.7: the bot is on a fetch trip (or a fetch-only job is running). */
+	public boolean fetching() {
+		return data.get(10) != 0;
+	}
+
+	/** v0.18.7: fetch jobs waiting (including the one in progress). */
+	public int fetchQueued() {
+		return data.get(11);
+	}
+
+	/**
+	 * v0.18.7, client only: while the Search view covers the store, its slots are inactive so they are neither drawn
+	 * nor clickable. The server never sets this.
+	 */
+	private boolean storeHidden;
+
+	public void setStoreHidden(boolean hidden) {
+		this.storeHidden = hidden;
+	}
+
+	public boolean storeHidden() {
+		return storeHidden;
+	}
+
+	/** v0.18.7: a store slot that hides while the Search view is open. */
+	public static class StoreSlot extends Slot {
+		private final SortingStationMenu menu;
+
+		public StoreSlot(SortingStationMenu menu, Container container, int index, int x, int y) {
+			super(container, index, x, y);
+			this.menu = menu;
+		}
+
+		@Override
+		public boolean isActive() {
+			return !menu.storeHidden;
+		}
 	}
 
 	/** v0.14.21: a supply slot -- signs only, or chests only. */

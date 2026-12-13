@@ -294,6 +294,9 @@ public final class SortPlan {
 			if (mutable.distSqr(center) > r2 || mutable.equals(center)) {
 				continue;
 			}
+			if (!level.isLoaded(mutable)) {
+				continue; // v0.18.7: never load a chunk just to look into it (the search index scans too)
+			}
 			BlockState state = level.getBlockState(mutable);
 			if (!(state.getBlock() instanceof ChestBlock) && !(state.getBlock() instanceof BarrelBlock)) {
 				continue;

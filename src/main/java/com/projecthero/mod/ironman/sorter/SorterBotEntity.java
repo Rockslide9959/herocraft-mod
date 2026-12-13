@@ -82,7 +82,12 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 	 * (opens it, merges its split stacks, picks the load up) and {@code RETURN} (flying home to despawn). A Tidy loop
 	 * is FETCH -> COLLECT_LEG -> COLLECT -> OUTBOUND -> DEPOSIT -> FETCH ..., chest to chest without going home.
 	 */
-	private enum Phase { SPAWN, FETCH, COLLECT_LEG, COLLECT, OUTBOUND, DEPOSIT, HOMEBOUND, RETURN, DESPAWN }
+	/**
+	 * v0.18.7 fetch adds two: {@code GRAB_LEG} (flying to the chest holding what the player asked for) and {@code GRAB}
+	 * (opens it, takes the amount); then {@code HOMEBOUND} brings it into the station. A fetch is checked first at every
+	 * {@code FETCH}, so it cuts in between a Sort's or Tidy's trips.
+	 */
+	private enum Phase { SPAWN, FETCH, COLLECT_LEG, COLLECT, GRAB_LEG, GRAB, OUTBOUND, DEPOSIT, HOMEBOUND, RETURN, DESPAWN }
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -92,6 +97,8 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 	private SortPlan.Target target;
 	private SortingStationBlockEntity.TidyLoad tidyLoad;
 	private boolean barrelOpenedByUs;
+	/** v0.18.7: the current trip is a fetch (its homecoming delivers into the station). */
+	private boolean fetchTrip;
 
 	private Vec3 legFrom = Vec3.ZERO;
 	private Vec3 legTo = Vec3.ZERO;
@@ -190,12 +197,24 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 				}
 			}
 			case FETCH -> {
-				if (be.isTidying()) {
+				if (phaseTick == 1 && be.hasFetchWork() && startFetchTrip(be)) {
+					// v0.18.7: a fetch cuts in before the next Sort / Tidy trip
+				} else if (be.isFetchOnly()) {
+					if (phaseTick == 1) {
+						goHome(be);
+					}
+				} else if (be.isTidying()) {
 					tickTidyFetch(be);
 				} else {
 					tickFetch(server, be);
 				}
 			}
+			case GRAB_LEG -> {
+				if (advanceLeg()) {
+					enter(Phase.GRAB);
+				}
+			}
+			case GRAB -> tickGrab(server, be);
 			case COLLECT_LEG -> {
 				if (advanceLeg()) {
 					enter(Phase.COLLECT);
@@ -215,7 +234,13 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 			case DEPOSIT -> tickDeposit(server, be);
 			case HOMEBOUND -> {
 				if (advanceLeg()) {
-					be.returnCarried(); // whatever a full chest refused
+					if (fetchTrip) {
+						be.deliverFetch(); // v0.18.7: the fetched goods go into the station's slots
+						fetchTrip = false;
+						server.playSound(null, getX(), getY(), getZ(), SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4f, 1.2f);
+					} else {
+						be.returnCarried(); // whatever a full chest refused
+					}
 					showCargo(ItemStack.EMPTY);
 					enter(Phase.FETCH);
 				}
@@ -328,6 +353,55 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 		}
 	}
 
+	// ------------------------------------------------------------------ fetch (v0.18.7)
+
+	private boolean startFetchTrip(SortingStationBlockEntity be) {
+		SortPlan.Target source = be.nextFetchSource();
+		if (source == null) {
+			return false;
+		}
+		target = source;
+		fetchTrip = true;
+		startLeg(source.approach());
+		enter(Phase.GRAB_LEG);
+		return true;
+	}
+
+	private void tickGrab(ServerLevel server, SortingStationBlockEntity be) {
+		if (phaseTick == 1) {
+			setAnim(ANIM_PICKUP);
+			faceTowards(target.center());
+			openLid(server);
+		} else if (phaseTick == 4) {
+			if (be.collectFetch(target) > 0) {
+				showCargo(be.firstCarried());
+				server.playSound(null, getX(), getY(), getZ(), SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.35f, 1.6f);
+			}
+		} else if (phaseTick == DEPOSIT_TICKS - 1) {
+			closeLid(server);
+		} else if (phaseTick >= DEPOSIT_TICKS) {
+			if (be.carried().isEmpty() && be.isTidying()) {
+				be.deliverFetch(); // nothing picked up: clears the trip, the Tidy carries on from here
+				fetchTrip = false;
+				enter(Phase.FETCH);
+				return;
+			}
+			startLeg(be.dockPoint());
+			enter(Phase.HOMEBOUND);
+		}
+	}
+
+	/** Nothing left to fetch on a fetch-only job: fly home and fold away. */
+	private void goHome(SortingStationBlockEntity be) {
+		Vec3 dock = be.dockPoint();
+		if (position().distanceToSqr(dock) < 0.01) {
+			enter(Phase.DESPAWN);
+		} else {
+			startLeg(dock);
+			enter(Phase.RETURN);
+		}
+	}
+
 	// ------------------------------------------------------------------ flying
 
 	private void startLeg(Vec3 to) {
@@ -402,7 +476,7 @@ public class SorterBotEntity extends Entity implements GeoEntity {
 			return;
 		}
 		if (level() instanceof ServerLevel server) {
-			if ((phase == Phase.DEPOSIT || phase == Phase.COLLECT) && target != null) {
+			if ((phase == Phase.DEPOSIT || phase == Phase.COLLECT || phase == Phase.GRAB) && target != null) {
 				closeLid(server);
 			}
 			poof(server);

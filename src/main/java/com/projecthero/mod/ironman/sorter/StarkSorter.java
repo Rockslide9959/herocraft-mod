@@ -45,6 +45,7 @@ public final class StarkSorter {
 					tooltip.add(Component.translatable("item.projecthero.stark_sorting_station.desc1").withStyle(ChatFormatting.GRAY));
 					tooltip.add(Component.translatable("item.projecthero.stark_sorting_station.desc2").withStyle(ChatFormatting.DARK_AQUA));
 					tooltip.add(Component.translatable("item.projecthero.stark_sorting_station.desc3").withStyle(ChatFormatting.DARK_AQUA));
+					tooltip.add(Component.translatable("item.projecthero.stark_sorting_station.desc4").withStyle(ChatFormatting.DARK_AQUA));
 				}
 			});
 
@@ -71,6 +72,7 @@ public final class StarkSorter {
 
 	/** Referencing this class registers everything above. */
 	public static void initialize() {
+		SorterNet.register(); // v0.18.7: search index + fetch packets
 	}
 
 	private static Item registerItem(String path, Item item) {
