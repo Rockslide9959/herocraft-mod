@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/challenge_dais_top",
+    "bottom": "projecthero:block/challenge_dais_side",
+    "side": "projecthero:block/challenge_dais_side"
+  }
+}

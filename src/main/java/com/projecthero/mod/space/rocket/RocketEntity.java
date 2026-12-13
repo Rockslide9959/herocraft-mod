@@ -727,6 +727,9 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 				aboard.add(sp);
 			}
 		}
+		if (!com.projecthero.mod.space.viltrum.ViltrumMod.mayFlyTo(pilot, to)) {
+			return Component.translatable("message.projecthero.viltrum.locked"); // v0.18.7: the pilot needs the Viltrum Star Chart
+		}
 		for (ServerPlayer sp : aboard) {
 			for (var dim : List.of(to.dimension(), SpaceDimensions.SPACE)) {
 				if (com.projecthero.mod.server.DimensionLocks.lockedUntil(getServer(), dim) != null && !com.projecthero.mod.server.DimensionLocks.bypasses(sp)) {

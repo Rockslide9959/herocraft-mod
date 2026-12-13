@@ -62,13 +62,14 @@ public final class SpaceMod {
 		com.projecthero.mod.space.rocket.Rockets.initialize(); // v0.18.2: the rocket, its pad, parts and fuel
 		com.projecthero.mod.space.mars.MarsMod.initialize(); // v0.18.2: Mars and the Trials of Ares
 		com.projecthero.mod.space.belt.BeltWorm.initialize(); // v0.18.2: the Voidmaw, the asteroid belt's space worm
+		com.projecthero.mod.space.viltrum.ViltrumMod.initialize(); // v0.18.7: Planet Viltrum, the Star Chart, the Imperial Arena
 		if (!TRAVEL_OPEN) {
 			return;
 		}
 		CommandRegistrationCallback.EVENT.register((dispatcher, ctx, env) -> dispatcher.register(Commands.literal("phspace")
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.argument("place", StringArgumentType.word())
-						.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] { "moon", "mars", "icy_moon", "giant", "ring", "belt",
+						.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] { "moon", "mars", "icy_moon", "viltrum", "giant", "ring", "belt",
 								"space", "climb", "earth", "storm", "calm" }, b))
 						.executes(c -> {
 							ServerPlayer p = c.getSource().getPlayerOrException();
@@ -92,8 +93,9 @@ public final class SpaceMod {
 		ServerLevel space = server.getLevel(SpaceDimensions.SPACE);
 		Vec3 at;
 		switch (place) {
-			case "moon", "mars", "icy_moon" -> {
-				SpaceBodies.Body b = place.equals("moon") ? SpaceBodies.MOON : place.equals("mars") ? SpaceBodies.MARS : SpaceBodies.ICY_MOON;
+			case "moon", "mars", "icy_moon", "viltrum" -> {
+				SpaceBodies.Body b = place.equals("moon") ? SpaceBodies.MOON : place.equals("mars") ? SpaceBodies.MARS
+						: place.equals("viltrum") ? SpaceBodies.VILTRUM : SpaceBodies.ICY_MOON;
 				Vec3 c = b.centre(t);
 				at = c.add(0, b.atmosphere() + 60, 0);
 			}

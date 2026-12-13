@@ -1,0 +1,6 @@
+{
+  "type": "projecthero:imperial_arena",
+  "biomes": "#projecthero:space/imperial_arena",
+  "step": "surface_structures",
+  "spawn_overrides": {}
+}

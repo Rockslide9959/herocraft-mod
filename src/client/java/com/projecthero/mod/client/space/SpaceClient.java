@@ -55,8 +55,10 @@ public final class SpaceClient {
 		DimensionRenderingRegistry.registerSkyRenderer(SpaceDimensions.MOON, SpaceClient::renderMoon);
 		DimensionRenderingRegistry.registerSkyRenderer(SpaceDimensions.MARS, SpaceClient::renderMars);
 		DimensionRenderingRegistry.registerSkyRenderer(SpaceDimensions.ICY_MOON, SpaceClient::renderIcy);
+		DimensionRenderingRegistry.registerDimensionEffects(SpaceDimensions.VILTRUM_EFFECTS, new Effects(0.86f, 0.44f, 0.24f, true)); // v0.18.7
+		DimensionRenderingRegistry.registerSkyRenderer(SpaceDimensions.VILTRUM, SpaceClient::renderViltrum);
 		for (var dim : new net.minecraft.resources.ResourceKey[] { SpaceDimensions.SPACE, SpaceDimensions.MOON, SpaceDimensions.MARS,
-				SpaceDimensions.ICY_MOON }) {
+				SpaceDimensions.ICY_MOON, SpaceDimensions.VILTRUM }) {
 			@SuppressWarnings("unchecked")
 			net.minecraft.resources.ResourceKey<Level> k = (net.minecraft.resources.ResourceKey<Level>) dim;
 			DimensionRenderingRegistry.registerCloudRenderer(k, ctx -> {
@@ -73,6 +75,7 @@ public final class SpaceClient {
 		MoonClient.initialize(); // v0.18.2
 		MarsRegionClient.initialize(); // v0.18.2: Mars's regions
 		com.projecthero.mod.client.space.suit.SpaceSuitClient.initialize(); // v0.18.2: the Space Suit and the Oxygen Filler
+		com.projecthero.mod.client.space.viltrum.ViltrumClient.initialize(); // v0.18.7: Planet Viltrum
 	}
 
 	/** True for a moment after the server announced a seamless dimension change: the loading screen is skipped. */
@@ -172,6 +175,26 @@ public final class SpaceClient {
 		SpaceSky.fixedBody(view, phobos, (float) Math.toRadians(0.9), SpaceTextures.MOON, t * 0.0002f, sun, 1f, false, false);
 		SpaceSky.fixedBody(view, deimos, (float) Math.toRadians(0.45), SpaceTextures.MOON, t * 0.0001f, sun, 1f, false, false);
 		MarsWeatherClient.skyOverlay(view, day); // phase 2: the dust storm veil
+		SpaceSky.end();
+	}
+
+	/**
+	 * v0.18.7 Viltrum: a hazy orange sky, paler and thicker at the horizon, deep red-black at night; a big dull sun in the haze; a pale
+	 * crimson moon; stars only at night.
+	 */
+	static void renderViltrum(WorldRenderContext ctx) {
+		Matrix4f view = new Matrix4f(ctx.positionMatrix()), proj = new Matrix4f(ctx.projectionMatrix());
+		float pt = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
+		Vector3f sun = SpaceSky.sunDir(timeOfDay(pt));
+		float t = time(ctx);
+		float day = Mth.clamp(sun.y * 2.5f + 0.35f, 0f, 1f);
+		SpaceSky.begin();
+		SpaceSky.dome(view, Mth.lerp(day, 0.05f, 0.80f), Mth.lerp(day, 0.012f, 0.36f), Mth.lerp(day, 0.012f, 0.16f), 1,
+				Mth.lerp(day, 0.12f, 0.96f), Mth.lerp(day, 0.03f, 0.62f), Mth.lerp(day, 0.02f, 0.32f), 1);
+		SpaceSky.backdrop(view, proj, t, (1 - day) * 0.7f, (1 - day) * 0.35f);
+		SpaceSky.sun(view, sun, 6f, 22f, 1.25f, 0.82f, 0.5f, 0.9f);
+		Vector3f moon = new Vector3f(-sun.x, -sun.y * 0.8f + 0.25f, -sun.z + 0.3f).normalize();
+		SpaceSky.fixedBody(view, moon, (float) Math.toRadians(2.2), SpaceTextures.MARS, t * 0.00008f, sun, 1f, false, false);
 		SpaceSky.end();
 	}
 

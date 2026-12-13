@@ -15,7 +15,9 @@ import net.minecraft.world.phys.Vec3;
 public final class RocketMath {
 	/** Where a rocket can go. The ordinal is saved and sent. */
 	public enum Place {
-		EARTH("earth", 0x6FB4FF), MOON("moon", 0xD8D8D8), MARS("mars", 0xE0663A), ICY_MOON("icy_moon", 0xBFE6FF);
+		EARTH("earth", 0x6FB4FF), MOON("moon", 0xD8D8D8), MARS("mars", 0xE0663A), ICY_MOON("icy_moon", 0xBFE6FF),
+		/** v0.18.7: locked ("Unknown coordinates") until the Viltrum Star Chart unlocks it ({@code ViltrumUnlock}). */
+		VILTRUM("viltrum", 0xC8302A);
 
 		public final String id;
 		public final int colour;
@@ -31,6 +33,7 @@ public final class RocketMath {
 				case MOON -> SpaceDimensions.MOON;
 				case MARS -> SpaceDimensions.MARS;
 				case ICY_MOON -> SpaceDimensions.ICY_MOON;
+				case VILTRUM -> SpaceDimensions.VILTRUM;
 			};
 		}
 
@@ -65,8 +68,12 @@ public final class RocketMath {
 	public static final int COUNTDOWN = 200, IGNITION = 140, CRUISE = 150, DESCENT = 170;
 	/** A pilot may skip once this far into the climb (clear of the pad), and lands from this late in the descent. */
 	public static final int SKIP_FROM = 60, SKIP_TO = DESCENT - 75;
-	/** Fuel for one leg, [from][to] by {@link Place}. A full tank is a trip to the icy moon and back. */
-	private static final int[][] LEG = { { 5, 20, 35, 50 }, { 20, 0, 25, 40 }, { 35, 25, 0, 25 }, { 50, 40, 25, 0 } };
+	/**
+	 * Fuel for one leg, [from][to] by {@link Place}. A full tank is a trip to the icy moon and back. v0.18.7: Viltrum costs what the icy moon
+	 * does from Earth (a full tank there and home), 45 from the Moon, 40 from Mars, 50 from the icy moon.
+	 */
+	private static final int[][] LEG = { { 5, 20, 35, 50, 50 }, { 20, 0, 25, 40, 45 }, { 35, 25, 0, 25, 40 }, { 50, 40, 25, 0, 50 },
+			{ 50, 45, 40, 50, 0 } };
 
 	private RocketMath() {
 	}
@@ -91,6 +98,7 @@ public final class RocketMath {
 			case MOON -> SpaceBodies.MOON.centre(time);
 			case MARS -> SpaceBodies.MARS.centre(time);
 			case ICY_MOON -> SpaceBodies.ICY_MOON.centre(time);
+			case VILTRUM -> SpaceBodies.VILTRUM.centre(time);
 		};
 	}
 

@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
  *   projecthero:moon       0.17     none    4 overworld days   Y 1000
  *   projecthero:mars       0.38     none    1 overworld day    Y 1000
  *   projecthero:icy_moon   0.13     none    2 overworld days   Y 1000
+ *   projecthero:viltrum    1.4      yes     1 overworld day    Y 1000   (v0.18.7, unlocked by the Viltrum Star Chart)
  *   (*) non-fliers drift; the ringed giant's ring band pulls at 0.15 so it can be walked (SpaceBodies#inRingZone)
  * </pre>
  */
@@ -25,18 +26,26 @@ public final class SpaceDimensions {
 	public static final ResourceKey<Level> MOON = key("moon");
 	public static final ResourceKey<Level> MARS = key("mars");
 	public static final ResourceKey<Level> ICY_MOON = key("icy_moon");
+	/** v0.18.7: Planet Viltrum (docs/VILTRUM_PLANET_REFERENCE.md): heavy, breathable, unlocked by the Viltrum Star Chart. */
+	public static final ResourceKey<Level> VILTRUM = key("viltrum");
 
 	/** The dimension-effects ids (the client registers a sky renderer per id). Same paths as the dimensions. */
 	public static final ResourceLocation SPACE_EFFECTS = ProjectHeroMod.id("space");
 	public static final ResourceLocation MOON_EFFECTS = ProjectHeroMod.id("moon");
 	public static final ResourceLocation MARS_EFFECTS = ProjectHeroMod.id("mars");
 	public static final ResourceLocation ICY_MOON_EFFECTS = ProjectHeroMod.id("icy_moon");
+	public static final ResourceLocation VILTRUM_EFFECTS = ProjectHeroMod.id("viltrum");
 
 	public static final double MOON_GRAVITY = 0.17;
 	public static final double MARS_GRAVITY = 0.38;
 	/** v0.18.2: the Trials of Ares: lighter than Earth, heavy enough to fight in. */
 	public static final double TRIALS_GRAVITY = 0.7;
 	public static final double ICY_MOON_GRAVITY = 0.13;
+	/**
+	 * v0.18.7: Viltrum is heavy (1.4 x Earth): lower jumps, faster falls, heavier arrows. Flight powers that use vanilla flight are
+	 * untouched (flying ignores gravity); see {@code SpaceGravityMixin} for the rest.
+	 */
+	public static final double VILTRUM_GRAVITY = 1.4;
 	/** The pull inside the ringed giant's ring band, so the ice chunks can be walked on. */
 	public static final double RING_GRAVITY = 0.15;
 
@@ -61,9 +70,9 @@ public final class SpaceDimensions {
 		return dim == SPACE;
 	}
 
-	/** A landable surface dimension (Moon, Mars, the icy moon). */
+	/** A landable surface dimension (Moon, Mars, the icy moon, Viltrum). */
 	public static boolean isPlanet(ResourceKey<Level> dim) {
-		return dim == MOON || dim == MARS || dim == ICY_MOON;
+		return dim == MOON || dim == MARS || dim == ICY_MOON || dim == VILTRUM;
 	}
 
 	/** Any of the four new dimensions. */
@@ -94,6 +103,9 @@ public final class SpaceDimensions {
 		if (dim == ICY_MOON) {
 			return ICY_MOON_GRAVITY;
 		}
+		if (dim == VILTRUM) {
+			return VILTRUM_GRAVITY;
+		}
 		return 1.0;
 	}
 
@@ -116,6 +128,9 @@ public final class SpaceDimensions {
 	 * none at Y 3,000), none in space and on every planet (Mars' air is too thin to breathe).
 	 */
 	public static float airThinness(ResourceKey<Level> dim, double y) {
+		if (dim == VILTRUM) {
+			return 0f; // v0.18.7: Viltrum's air is thick and breathable
+		}
 		if (isSpaceRelated(dim)) {
 			return 1f;
 		}

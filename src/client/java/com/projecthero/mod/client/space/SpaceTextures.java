@@ -17,7 +17,7 @@ import net.minecraft.util.Mth;
  * glowing-edge face.
  */
 public final class SpaceTextures {
-	public static ResourceLocation EARTH, EARTH_NIGHT, CLOUDS, MOON, MARS, GIANT, ICY, RING, GLOW, MILKY_WAY, FRAME;
+	public static ResourceLocation EARTH, EARTH_NIGHT, CLOUDS, MOON, MARS, GIANT, ICY, RING, GLOW, MILKY_WAY, FRAME, VILTRUM;
 	private static boolean made;
 
 	/**
@@ -50,6 +50,7 @@ public final class SpaceTextures {
 		MARS = regPixel(mc, "mars", cubeAtlas(mars(256, 128), 32, false));
 		GIANT = regPixel(mc, "giant", cubeAtlas(giant(256, 128), 64, false));
 		ICY = regPixel(mc, "icy", cubeAtlas(icy(256, 128), 32, false));
+		VILTRUM = regPixel(mc, "viltrum", cubeAtlas(viltrum(256, 128), 32, false)); // v0.18.7
 		FRAME = reg(mc, "frame", frame(64));
 		RING = reg(mc, "ring", ring(256, 8));
 		GLOW = reg(mc, "glow", glow(128));
@@ -260,6 +261,29 @@ public final class SpaceTextures {
 					r = 240; g = 236; b = 232;
 				}
 				img.setPixelRGBA(x, y, abgr(r, g, b, 255));
+			}
+		}
+		return img;
+	}
+
+	/** v0.18.7 Viltrum: crimson plains, dark-stone highlands, black canyon scars and a faint orange haze at the poles. */
+	private static NativeImage viltrum(int w, int h) {
+		NativeImage img = new NativeImage(w, h, true);
+		for (int y = 0; y < h; y++) {
+			double lat = Math.abs(y / (double) h - 0.5) * 2;
+			for (int x = 0; x < w; x++) {
+				double u = x / (double) w, v = y / (double) h;
+				double n = fbm(u, v * 0.5, 4, 5, 501);
+				double high = Mth.clamp((fbm(u, v * 0.5, 3, 3, 502) - 0.52) * 5, 0, 1);
+				double scar = Math.abs(fbm(u, v * 0.5, 6, 3, 503) - 0.5) < 0.025 ? 1 : 0;
+				int r = (int) (170 + n * 55 - high * 105), g = (int) (40 + n * 22 - high * 18), b = (int) (32 + n * 14 - high * 6);
+				if (scar > 0) {
+					r = 45; g = 16; b = 16;
+				}
+				if (lat > 0.84 - n * 0.08) {
+					r = (int) Mth.lerp(0.6, r, 236); g = (int) Mth.lerp(0.6, g, 130); b = (int) Mth.lerp(0.6, b, 60);
+				}
+				img.setPixelRGBA(x, y, abgr(Mth.clamp(r, 0, 255), Mth.clamp(g, 0, 255), Mth.clamp(b, 0, 255), 255));
 			}
 		}
 		return img;

@@ -25,6 +25,7 @@
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.EclipseToadGameTests",
       "com.projecthero.mod.gametest.RocketGameTests",
+      "com.projecthero.mod.gametest.ViltrumGameTests",
       "com.projecthero.mod.gametest.LootProgressionGameTests",
       "com.projecthero.mod.gametest.GearTierGameTests",
       "com.projecthero.mod.gametest.BackpackGameTests",

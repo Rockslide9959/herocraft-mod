@@ -138,6 +138,10 @@ public final class SpaceTravel {
 				return;
 			}
 			SpaceBodies.Body land = SpaceBodies.landingAt(pos, now);
+			if (land == SpaceBodies.VILTRUM && !com.projecthero.mod.space.viltrum.ViltrumUnlock.isUnlocked(p)) {
+				refuse(p, pos, land, now); // v0.18.7: Viltrum's sky turns back anyone without the Star Chart
+				return;
+			}
 			if (land != null) {
 				Vec3 c = land.centre(now);
 				double[] spot = SpaceMath.arrivalSpot(pos.x - c.x, pos.z - c.z);
@@ -164,6 +168,21 @@ public final class SpaceTravel {
 			// a landing hurts like its speed, not its height (the server keeps the fall distance for players)
 			double g = SpaceDimensions.gravityFactor(dim);
 			p.fallDistance = SpaceMath.cappedFallDistance(p.fallDistance, -vel.y, g);
+		}
+	}
+
+	/** v0.18.7: pushed back out of a body's air, with a message (Viltrum without the Star Chart). */
+	private static void refuse(ServerPlayer p, Vec3 pos, SpaceBodies.Body b, long now) {
+		Vec3 out = pos.subtract(b.centre(now)).normalize();
+		p.setDeltaMovement(out.scale(STORM_PUSH));
+		p.hurtMarked = true;
+		p.connection.send(new ClientboundSetEntityMotionPacket(p));
+		if (p.level() instanceof ServerLevel sl) {
+			sl.sendParticles(ParticleTypes.CRIMSON_SPORE, pos.x, pos.y, pos.z, 16, 1.5, 1.5, 1.5, 0.05);
+		}
+		if (now - LAST_STORM_MSG.getOrDefault(p.getUUID(), Long.MIN_VALUE / 2) > 60) {
+			LAST_STORM_MSG.put(p.getUUID(), now);
+			p.displayClientMessage(Component.translatable("message.projecthero.viltrum.sky_refuses").withStyle(ChatFormatting.RED), true);
 		}
 	}
 
