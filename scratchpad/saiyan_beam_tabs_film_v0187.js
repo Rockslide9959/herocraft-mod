@@ -12,7 +12,7 @@ for (const f of menus) fs.copyFileSync(path.join(shots, f), path.join(tabs, f));
 sheet(path.join(tabs, 'imenu_tabs_sheet.png'), 2, 0.6, ['imenu_moves_top', 'imenu_moves_controls', 'imenu_forms_top', 'imenu_forms_kaioken',
 	'imenu_forms_ultra', 'imenu_forms_ape'].map(n => path.join(shots, n + '.png')).filter(fs.existsSync));
 // the beam takes: a frame every 2 ticks (0.1 s). Sheet rows: the tap at 0, 0.75, 1.5 (fires), 2.5, 4.5, 5.6 s; the hold at 0, 2.5, 5, 10 (fires), 13.5, 17 s
-const frames = n => fs.readdirSync(path.join(src, n)).filter(f => /^f\d{4}\.png$/.test(f)).sort().map(f => path.join(src, n, f));
+const frames = n => fs.readdirSync(path.join(src, n, 'screenshots')).filter(f => /^f\d{4}\.png$/.test(f)).sort().map(f => path.join(src, n, 'screenshots', f));
 const tap = frames('kame_tap'), full = frames('kame_full');
 const pick = (list, secs) => secs.map(t => list[Math.min(list.length - 1, Math.round(t * 10))]);
 sheet(path.join(beam, 'kame_tap_vs_full_sheet.png'), 6, 0.4, [...pick(tap, [0, 0.75, 1.6, 2.5, 4.5, 5.6]), ...pick(full, [0, 2.5, 5, 10.1, 13.5, 17.0])]);

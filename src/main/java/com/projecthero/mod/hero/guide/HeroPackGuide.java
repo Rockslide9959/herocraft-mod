@@ -275,9 +275,7 @@ public final class HeroPackGuide {
 			for (Object[] group : SAIYAN_FORM_GROUPS) {
 				String section = (String) group[0];
 				com.projecthero.mod.saiyan.SaiyanForm[] forms = (com.projecthero.mod.saiyan.SaiyanForm[]) group[1];
-				if (section == null) {
-					lines.add(Component.translatable(forms[0].nameKey()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-				} else {
+				if (section != null) { // (Base has no section of its own: its form line is the heading)
 					head(lines, "projecthero.guide.saiyan." + section);
 					para(lines, "projecthero.guide.saiyan." + section + ".body");
 				}
@@ -300,7 +298,12 @@ public final class HeroPackGuide {
 					}
 					shown = ids;
 					for (String[] row : moves) {
-						saiyanRow(lines, row[0], row[1], !com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM.equals(row[1]));
+						if (f.ape()) { // the ape moves are described in the ape section above
+							lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+									.append(Component.translatable("projecthero.saiyan.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
+						} else {
+							saiyanRow(lines, row[0], row[1], !com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM.equals(row[1]));
+						}
 					}
 				}
 				blank(lines);
