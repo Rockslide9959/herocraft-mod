@@ -28,8 +28,13 @@ public class TitanBodyHitboxGameTests implements FabricGameTest {
 	private static final double OLD_HALF = TitanEntity.REACH_WIDTH / 2.0;
 
 	private static TitanEntity titan(GameTestHelper helper) {
+		return titan(helper, 2.0);
+	}
+
+	/** {@code y} above the test's floor: 30 puts it clear of the barrier cage, for tests whose rays also trace blocks. */
+	private static TitanEntity titan(GameTestHelper helper, double y) {
 		TitanEntity titan = TitanEntityTypes.TITAN.create(helper.getLevel());
-		Vec3 at = helper.absoluteVec(new Vec3(4.5, 2.0, 4.5));
+		Vec3 at = helper.absoluteVec(new Vec3(4.5, y, 4.5));
 		titan.moveTo(at.x, at.y, at.z, 0.0f, 0.0f);
 		titan.yBodyRot = 0.0f;
 		titan.yHeadRot = 0.0f;
@@ -151,6 +156,64 @@ public class TitanBodyHitboxGameTests implements FabricGameTest {
 			helper.succeed();
 		} finally {
 			titan.discard();
+		}
+	}
+
+	/**
+	 * v0.18.7 follow-up: powers' own hit tests reach the body too, through the Titan's bounding box ({@code TitanBodyBox}). A beam
+	 * (Laser Vision's raycast), Vision's custom-clip beam ({@code VisionMoves.along}), the shared AoE helper ({@code AbilityHelpers.living},
+	 * behind every power's enemiesAround), and the raw {@code getBoundingBox().inflate(r).clip / intersects} checks the other ~70 call sites
+	 * make -- each aimed at a fist or the head, outside the 4.4-block movement box.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void powersHitTheFistAndHeadOutsideTheMovementBox(GameTestHelper helper) {
+		TitanEntity titan = titan(helper, 30.0);
+		net.minecraft.server.level.ServerPlayer sp = helper.makeMockServerPlayerInLevel();
+		try {
+			AABB move = new AABB(titan.getX() - TitanEntity.BODY_WIDTH / 2, titan.getY(), titan.getZ() - TitanEntity.BODY_WIDTH / 2,
+					titan.getX() + TitanEntity.BODY_WIDTH / 2, titan.getY() + 18.0, titan.getZ() + TitanEntity.BODY_WIDTH / 2);
+			TitanBody.Box fist = box(titan, TitanBody.Part.FIST_R);
+			TitanBody.Box head = box(titan, TitanBody.Part.HEAD);
+			helper.assertFalse(move.inflate(1.0).contains(fist.center()), "the fist sits outside the movement box");
+			helper.assertTrue(titan.getBoundingBox() instanceof com.projecthero.mod.titan.TitanBodyBox, "the Titan's box is its body box");
+			Vec3 out = fist.center().subtract(titan.position());
+			Vec3[] ray = rayAt(fist.center(), out);
+			// 1. a beam: Laser Vision's Heat Vision (and most aimed powers) -- AbilityHelpers.raycastEntity
+			Vec3 eye = ray[0];
+			Vec3 d = fist.center().subtract(eye);
+			sp.moveTo(eye.x, eye.y - sp.getEyeHeight(), eye.z, (float) (Math.atan2(d.z, d.x) * 180.0 / Math.PI) - 90.0f,
+					(float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180.0 / Math.PI));
+			sp.yRotO = sp.getYRot(); // the view-vector ray reads last tick's rotation
+			sp.xRotO = sp.getXRot();
+			sp.setYHeadRot(sp.getYRot());
+			sp.yHeadRotO = sp.getYRot();
+			LivingEntity beam = com.projecthero.mod.hero.power.AbilityHelpers.raycastEntity(sp, 20.0);
+			helper.assertTrue(beam == titan, "Heat Vision's beam aimed at the fist hits the Titan, got " + beam);
+			// 2. a custom-clip beam: Vision's beam, its own getBoundingBox().inflate(r).clip(...) test
+			try {
+				java.lang.reflect.Method along = com.projecthero.mod.vision.VisionMoves.class.getDeclaredMethod("along",
+						net.minecraft.server.level.ServerPlayer.class, Vec3.class, Vec3.class, double.class);
+				along.setAccessible(true);
+				@SuppressWarnings("unchecked")
+				java.util.List<LivingEntity> hit = (java.util.List<LivingEntity>) along.invoke(null, sp, ray[0], ray[1], 0.3);
+				helper.assertTrue(hit.contains(titan), "Vision's beam through the fist hits the Titan, got " + hit);
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError("VisionMoves.along", e);
+			}
+			// 3. an area power: the shared AoE helper, centred on the fist
+			var around = com.projecthero.mod.hero.power.AbilityHelpers.living(helper.getLevel(), fist.center(), 1.0, e -> e == titan);
+			helper.assertTrue(around.contains(titan), "a 1-block blast on the fist catches the Titan");
+			// 4. the raw checks melee arcs and projectiles use: a short punch ray into the head, a small box on the fist
+			Vec3[] punch = rayAt(head.center(), new Vec3(0, 0, 1));
+			Vec3 from = head.center().add(0, 0, head.hz() + 2.0);
+			helper.assertTrue(titan.getBoundingBox().inflate(0.6).clip(from, head.center()).isPresent(), "a punch ray at the head meets the body box");
+			helper.assertTrue(titan.getBoundingBox().intersects(AABB.ofSize(fist.center(), 0.5, 0.5, 0.5)), "a small box on the fist touches the body");
+			helper.assertTrue(titan.getBoundingBox().distanceToSqr(fist.center()) < 1.0e-6, "the reach check measures to the fist");
+			helper.assertFalse(titan.getBoundingBox().intersects(AABB.ofSize(punch[0], 0.5, 0.5, 0.5)), "empty air in front of the face isn't the body");
+			helper.succeed();
+		} finally {
+			titan.discard();
+			sp.discard();
 		}
 	}
 }

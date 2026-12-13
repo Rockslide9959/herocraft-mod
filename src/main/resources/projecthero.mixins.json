@@ -223,8 +223,7 @@
 		"TrialsSetBlockMixin",
 		"TrialsChunkSaveMixin",
 		"TrialsPlayerMixin",
-		"TitanBodyRayMixin",
-		"TitanBodyReachMixin"
+		"TitanBodyBoxMixin"
 	],
 	"client": [],
 	"server": [],

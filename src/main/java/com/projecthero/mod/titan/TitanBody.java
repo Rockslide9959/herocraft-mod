@@ -120,6 +120,49 @@ public final class TitanBody {
 			return Optional.of(from.add(dir.scale(tmin)));
 		}
 
+		/** v0.18.7: does the box grown by {@code grow} overlap the world box {@code b}? (separating axes: the box's three and the world's three) */
+		public boolean intersects(double x0, double y0, double z0, double x1, double y1, double z1, double grow) {
+			double ex = Math.max(0, hx + grow), ey = Math.max(0, hy + grow), ez = Math.max(0, hz + grow);
+			double bx = (x1 - x0) / 2, by = (y1 - y0) / 2, bz = (z1 - z0) / 2;
+			Vec3 d = new Vec3((x0 + x1) / 2 - center.x, (y0 + y1) / 2 - center.y, (z0 + z1) / 2 - center.z);
+			// world axes
+			if (Math.abs(d.x) > bx + Math.abs(ax.x) * ex + Math.abs(ay.x) * ey + Math.abs(az.x) * ez) {
+				return false;
+			}
+			if (Math.abs(d.y) > by + Math.abs(ax.y) * ex + Math.abs(ay.y) * ey + Math.abs(az.y) * ez) {
+				return false;
+			}
+			if (Math.abs(d.z) > bz + Math.abs(ax.z) * ex + Math.abs(ay.z) * ey + Math.abs(az.z) * ez) {
+				return false;
+			}
+			// the box's own axes
+			Vec3[] axes = {ax, ay, az};
+			double[] h = {ex, ey, ez};
+			for (int i = 0; i < 3; i++) {
+				Vec3 u = axes[i];
+				double r = Math.abs(u.x) * bx + Math.abs(u.y) * by + Math.abs(u.z) * bz;
+				if (Math.abs(d.dot(u)) > h[i] + r) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/** v0.18.7: squared distance from {@code p} to the box grown by {@code grow} (0 inside). */
+		public double distanceToSqr(Vec3 p, double grow) {
+			Vec3 d = p.subtract(center);
+			double out = 0;
+			Vec3[] axes = {ax, ay, az};
+			double[] h = {hx + grow, hy + grow, hz + grow};
+			for (int i = 0; i < 3; i++) {
+				double l = Math.abs(d.dot(axes[i])) - Math.max(0, h[i]);
+				if (l > 0) {
+					out += l * l;
+				}
+			}
+			return out;
+		}
+
 		/** The eight corners (for drawing and for bounds). */
 		public Vec3[] corners() {
 			Vec3[] out = new Vec3[8];

@@ -127,22 +127,21 @@ chains, claws, rags left out). Rest sizes, blocks (w x h x d):
   The neck follows the look yaw/pitch with the renderer's weights. The controller's 4-tick blend and the hurt flinch
   are not modelled (a box can be a few degrees off for those 4 ticks). Walk-cycle phase is tracked per side, so on a
   laggy connection the leg boxes can be slightly out of step with the drawn legs.
-- **Ray tests**: `TitanBodyRayMixin` wraps both of vanilla's `ProjectileUtil.getEntityHitResult` searches: the
-  crosshair pick (melee and look-aim powers) and the projectile search (arrows, tridents, thrown items, projectile
-  powers). Vanilla's loop skips Titans; `TitanBodyRays.pick` then tests their body boxes (Titans found around the
-  search box grown by `BODY_REACH_MARGIN` 12, so a ray through only a fist or the head still finds it). The hit is
-  the Titan itself, so armour, the threat table, Smite and every power's living-entity check are unchanged. These
-  are not separate part entities, so there are no extra entity ids to sync.
-- **Reach**: `TitanBodyReachMixin` makes the server's attack/interact reach check measure to `reachBounds()`
-  (vanilla box + all body boxes), so hitting a fist out past the vanilla box isn't rejected as too far.
+- **Every hit test**: the Titan's bounding box is a `TitanBodyBox` (`TitanBodyBoxMixin`; the same trick as Way Big's
+  `AlienHitBody.Box`). Its min/max are the 4.4 x 18 movement box, which blocks, collision, suffocation and terrain read.
+  Its `clip`, `intersects` and `distanceToSqr` also test the posed body boxes, and `inflate` keeps them. That covers
+  vanilla's crosshair pick (melee), the server's reach check, arrows, tridents and thrown items, and every power's own beam /
+  melee / box check (`getBoundingBox().inflate(r).clip(...)` / `.intersects(...)`, about 70 call sites) with no change
+  to any of them. The Titan is a `BigHitboxes.Big`, so area searches near only a fist or the head still find it.
+  `contains` stays the movement box (as Way Big's does). The hit is the Titan itself, so armour, the threat table,
+  Smite, the 80% cap and every power's living-entity check are unchanged. No part entities, so no extra ids to sync.
+  The Titan isn't pushable (players brushing its arm boxes would otherwise be shoved, or shove it).
 - **Unchanged**: every move's reach, sweep, crush ring, grab hold point and corridor carving use `REACH_WIDTH` (the
-  old 5.54), so no gameplay number moved. Area attacks from powers still test the vanilla box. Powers that do their own
-  `getBoundingBox().clip` instead of `ProjectileUtil` (about 36 call sites) still meet the (narrower) vanilla box;
-  `TitanEntity.clipBody` is there for them. The boulder and the grab never ray-test the Titan's own body (its own
-  projectile filter excludes its owner, and the boxes are not entities, so nothing collides with them).
+  old 5.54), so no gameplay number moved. The boulder never hits the Titan that threw it (`canHitEntity`).
 - **Debug**: with F3+B the boxes are drawn over the model (head red, torso yellow, arms cyan, legs green).
 - Test: `TitanBodyHitboxGameTests` (arrow and crosshair rays hit the head and both fists, which sit outside the old
-  box; shots into the old box's empty corners miss; the fist box follows the Punch wind-up and strike).
+  box; shots into the old box's empty corners miss; the fist box follows the Punch wind-up and strike; Laser Vision's
+  beam, Ladybug's yo-yo-style clip test and a power area search reach the fist / head outside the movement box).
 - Screenshots: `docs/screenshots/v0.18.7/titan_hitboxes/`.
 
 ## Config keys added in v0.14.4
