@@ -75,6 +75,39 @@ public class ServerRulesGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/**
+	 * v0.18.7 bug: on a server with a vanilla /worldborder smaller than 40,000 the Galactus orbit copied it, its arena (x = 20,000
+	 * and up) was outside, and every raider teleported there died of border damage at once. The orbit and the other instance
+	 * dimensions never take the Overworld's border; the planets still do. Plain WorldBorders stand in for the levels.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void serverBorderNeverCoversInstanceArenas(GameTestHelper h) {
+		WorldBorder ow = new WorldBorder();
+		ow.setCenter(0, 0);
+		ow.setSize(10000); // a typical SMP border
+		for (int slot = 0; slot < 4; slot++) {
+			WorldBorder orbit = new WorldBorder();
+			HeroBorders.applyTo(com.projecthero.mod.galactus.orbit.GalactusOrbit.DIMENSION, 1.0, null, orbit, ow);
+			BlockPos o = com.projecthero.mod.galactus.orbit.GalactusOrbit.origin(slot);
+			int r = com.projecthero.mod.galactus.orbit.GalactusOrbit.HALF;
+			h.assertTrue(orbit.isWithinBounds(o) && orbit.isWithinBounds(o.offset(r, 0, r)) && orbit.isWithinBounds(o.offset(-r, 0, -r)),
+					"orbit slot " + slot + " arena is inside the orbit's border (size " + orbit.getSize() + ")");
+			h.assertTrue(orbit.getDistanceToBorder(o.getX(), o.getZ()) > 0, "no border damage at the arena centre");
+		}
+		h.assertFalse(HeroBorders.allowed(com.projecthero.mod.galactus.orbit.GalactusOrbit.DIMENSION), "/heroborder refuses the orbit");
+		h.assertTrue(HeroBorders.borderless(com.projecthero.mod.space.mars.trials.place.TrialsPlan.TRIALS)
+				&& HeroBorders.borderless(com.projecthero.mod.hulk.HulkMind.DIMENSION)
+				&& HeroBorders.borderless(com.projecthero.mod.speedforce.SpeedForceRealm.DIMENSION)
+				&& HeroBorders.borderless(com.projecthero.mod.blackpanther.plane.PlaneRealm.DIMENSION)
+				&& HeroBorders.borderless(com.projecthero.mod.shazam.journey.EternityRealm.DIMENSION)
+				&& HeroBorders.borderless(com.projecthero.mod.omnitrix.alien.alienx.AlienXCouncil.DIMENSION), "every instance dimension is borderless");
+		WorldBorder moon = new WorldBorder();
+		HeroBorders.applyTo(SpaceDimensions.MOON, 1.0, null, moon, ow);
+		h.assertTrue(Math.abs(moon.getSize() - 10000) < 1e-6, "the Moon still follows the Overworld");
+		h.assertTrue(HeroBorders.allowed(SpaceDimensions.MOON) && !HeroBorders.borderless(Level.NETHER), "planets and the Nether keep borders");
+		h.succeed();
+	}
+
 	/** A locked dimension refuses everyone's teleport (they stay where they are), ops too, and lets an op with /herolock bypass through. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void serverLockRefusesNonOps(GameTestHelper h) {

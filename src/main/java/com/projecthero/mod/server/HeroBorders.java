@@ -2,8 +2,10 @@ package com.projecthero.mod.server;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.space.SpaceDimensions;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -15,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -80,17 +83,33 @@ public final class HeroBorders {
 		applying = false;
 	}
 
-	/** Every dimension may have one, except space. */
-	public static boolean allowed(ResourceKey<Level> dim) {
-		return dim != SpaceDimensions.SPACE;
+	/**
+	 * v0.18.7 fix: the mod's own instance/arena dimensions. Each puts its arenas in slots far from 0,0 (the Galactus orbit at
+	 * x = 20,000 and up, the Trials 4,096 apart, the Hulk mind 2,000 apart, ...), so they must never copy the Overworld's
+	 * vanilla {@code /worldborder}: on a server with a smaller border every player teleported there landed outside it and was
+	 * killed by border damage within a second (the Galactus raid's orbit stage). Players only reach these through the mod's
+	 * own events, and each keeps them inside its arena itself.
+	 */
+	private static final Set<ResourceLocation> INSTANCE_DIMENSIONS = Set.of(ProjectHeroMod.id("galactus_orbit"),
+			ProjectHeroMod.id("ancestral_plane"), ProjectHeroMod.id("hulk_mind"), ProjectHeroMod.id("celestial_council"),
+			ProjectHeroMod.id("rock_of_eternity"), ProjectHeroMod.id("trials"), ProjectHeroMod.id("speed_force"));
+
+	/** Never has a border: space (rockets) and the mod's instance/arena dimensions. */
+	public static boolean borderless(ResourceKey<Level> dim) {
+		return dim == SpaceDimensions.SPACE || INSTANCE_DIMENSIONS.contains(dim.location());
 	}
 
-	/** This level's border comes from us, not the Overworld (its own entry, or space). Never the Overworld. */
+	/** Every dimension may have one, except space and the instance dimensions. */
+	public static boolean allowed(ResourceKey<Level> dim) {
+		return !borderless(dim);
+	}
+
+	/** This level's border comes from us, not the Overworld (its own entry, or a borderless one). Never the Overworld. */
 	public static boolean overrides(ServerLevel level) {
 		if (level.dimension() == Level.OVERWORLD) {
 			return false;
 		}
-		return level.dimension() == SpaceDimensions.SPACE || ServerRulesData.get(level.getServer()).border(level.dimension().location()) != null;
+		return borderless(level.dimension()) || ServerRulesData.get(level.getServer()).border(level.dimension().location()) != null;
 	}
 
 	/** A border players are kept inside: an entry here, or the Overworld's when it's smaller than the default. */
@@ -98,7 +117,7 @@ public final class HeroBorders {
 		if (level.dimension() == Level.OVERWORLD) {
 			return level.getWorldBorder().getSize() < MAX_SIZE - 1;
 		}
-		return level.dimension() != SpaceDimensions.SPACE && ServerRulesData.get(level.getServer()).border(level.dimension().location()) != null;
+		return !borderless(level.dimension()) && ServerRulesData.get(level.getServer()).border(level.dimension().location()) != null;
 	}
 
 	/** The border {@code level} has, in its own coordinates (a vanilla one for the Overworld), or null. */
@@ -141,12 +160,15 @@ public final class HeroBorders {
 		resync = true;
 	}
 
-	/** One non-Overworld level: its entry, the maximum (space), or the Overworld's border as vanilla would have it. */
+	/** One non-Overworld level: its entry, the maximum (borderless), or the Overworld's border as vanilla would have it. */
 	static void apply(MinecraftServer server, ServerLevel level) {
-		WorldBorder wb = level.getWorldBorder();
-		double scale = level.dimensionType().coordinateScale();
-		ServerRulesData.Border b = ServerRulesData.get(server).border(level.dimension().location());
-		if (level.dimension() == SpaceDimensions.SPACE) {
+		applyTo(level.dimension(), level.dimensionType().coordinateScale(), ServerRulesData.get(server).border(level.dimension().location()),
+				level.getWorldBorder(), server.overworld().getWorldBorder());
+	}
+
+	/** {@link #apply} on plain values (gametests: GameTestServer has no datapack dimensions). */
+	public static void applyTo(ResourceKey<Level> dim, double scale, ServerRulesData.Border b, WorldBorder wb, WorldBorder ow) {
+		if (borderless(dim)) {
 			wb.setCenter(0, 0);
 			wb.setSize(MAX_SIZE);
 		} else if (b != null) {
@@ -154,7 +176,6 @@ public final class HeroBorders {
 			wb.setCenter(b.centerX() * scale, b.centerZ() * scale);
 			wb.setSize(b.size());
 		} else {
-			WorldBorder ow = server.overworld().getWorldBorder();
 			wb.setCenter(ow.getCenterX(), ow.getCenterZ());
 			if (ow.getLerpRemainingTime() > 0) {
 				wb.lerpSizeBetween(ow.getSize(), ow.getLerpTarget(), ow.getLerpRemainingTime());
