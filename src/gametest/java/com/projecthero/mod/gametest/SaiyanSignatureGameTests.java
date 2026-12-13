@@ -9,6 +9,7 @@ import static com.projecthero.mod.gametest.SaiyanTestKit.target;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.saiyan.SaiyanAbilityManager;
 import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
 import com.projecthero.mod.saiyan.SaiyanUltraInstinct;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
 import com.projecthero.mod.saiyan.kit.SaiyanKitSignature;
@@ -145,14 +146,19 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void tenXKamehamehaFiresAtOnceAtFullPower(GameTestHelper helper) {
+	/** v0.18.7 (user): the 10x Kamehameha is no longer instant: it charges and times like every other beam. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void tenXKamehamehaChargesLikeTheRest(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ4);
 		Zombie z = target(helper, 0, 3);
 		SaiyanKit.press(p, SaiyanKitSignature.TEN_X, true);
-		helper.runAfterDelay(3, () -> helper.assertTrue(SaiyanKit.charge(p) >= 1f, "no charging: full at once"));
-		helper.runAfterDelay(SaiyanKitSignature.TEN_X_BEAM.fire() + 8, () -> {
-			near(helper, taken(z), at(SaiyanKitSignature.TEN_X_BEAM.damage(), SaiyanForm.SSJ4.power), 0.2, "every pulse at full");
+		helper.runAfterDelay(3, () -> SaiyanKit.press(p, SaiyanKitSignature.TEN_X, false));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST - 6, () -> {
+			helper.assertTrue(SaiyanKit.firingTicks(p) == 0 && SaiyanKitSignature.TEN_X.equals(SaiyanKit.running(p)), "charging, not instant");
+			near(helper, taken(z), 0, EPS, "nothing yet");
+		});
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + SaiyanKitConfig.BEAM_FIRE_MIN + 12, () -> {
+			near(helper, taken(z), at(SaiyanKitSignature.TEN_X_BEAM.damage(), SaiyanForm.SSJ4.power), 0.2, "a tap: its whole damage over 4 s");
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ended");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.TEN_X) > 0 && SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) == 0,
 					"its own cooldown, not the Kamehameha's");
@@ -177,12 +183,13 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		Zombie z = target(helper, 0, 3);
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.SUPER_KAME_BEAM;
 		SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, true);
-		helper.runAfterDelay(b.charge() + 2, () -> {
-			helper.assertTrue(SaiyanKit.charge(p) >= 1f, "full after 2 s");
+		helper.runAfterDelay(10, () -> SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, false)); // v0.18.7: let go early, it charges on
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST - 3, () -> {
+			helper.assertTrue(SaiyanKit.firingTicks(p) == 0 && SaiyanKitSignature.SUPER_KAME.equals(SaiyanKit.running(p)), "still charging");
 			near(helper, taken(z), 0, EPS, "nothing while charging");
-			SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, false);
 		});
-		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + 3, () -> helper.assertTrue(SaiyanKit.charge(p) >= 1f, "full by 1.5 s"));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + SaiyanKitConfig.BEAM_FIRE_MIN + 12, () -> {
 			near(helper, taken(z), at(b.damage(), SaiyanForm.SSJ.power), 0.2, "the whole Super Kamehameha");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.SUPER_KAME) > 0, "its own cooldown");
 			helper.succeed();
@@ -195,7 +202,10 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		helper.assertTrue(SaiyanKitSignature.KAIOKEN_X20_BEAM.damage()[1] > SaiyanKitSignature.GOD_KAME_BEAM.damage()[1]
 				&& SaiyanKitSignature.KAIOKEN_X20_BEAM.damage()[1] > SaiyanKitSignature.BLUE_SURGE_BEAM.damage()[1], "Kaioken x20 is the strongest");
 		helper.assertTrue(!SaiyanKitSignature.GOD_KAME_BEAM.walls(), "the God Kamehameha passes through blocks");
-		helper.assertTrue(SaiyanKitSignature.BLUE_SURGE_BEAM.fire() >= 120, "the Surge sweeps for 6 s");
+		for (SaiyanForm f : SaiyanForm.values()) { // v0.18.7: every form beam is at full glow by the 1.5 s minimum
+			SaiyanKitSignature.Beam fb = SaiyanKitSignature.formBeam(f);
+			helper.assertTrue(fb == null || fb.charge() > 0 && fb.charge() <= SaiyanKitConfig.BEAM_MIN_CAST, "a tap is a full charge: " + f);
+		}
 		helper.succeed();
 	}
 

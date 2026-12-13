@@ -206,8 +206,8 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_FULL_CHARGE + SaiyanKitConfig.BEAM_FIRE_MAX + 18, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null, "it ends");
 			helper.assertTrue(over[0] < 0.05f, "released at full: " + over[0]);
-			// v0.18.5: 10 s of beam from a full charge, a tenth of its 30 every half second
-			int pulses = SaiyanKit.beamPulses(SaiyanKitConfig.BEAM_FIRE_MAX);
+			// v0.18.7: released at 2.5 s it fires a little past 4 s, a tenth of its 30 every half second
+			int pulses = SaiyanKit.beamPulses(SaiyanKit.beamFireTicks(SaiyanKitConfig.BEAM_FULL_CHARGE + 1));
 			near(helper, taken(z), 30 * SaiyanKitConfig.BEAM_PULSE_SHARE * pulses * SaiyanKit.beamOverMult(over[0]), 0.2, "damage");
 			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKit.BEAM) > SaiyanKitConfig.BEAM_COOLDOWN - 30, "18 s cooldown, started when the beam ended");
 			helper.succeed();
@@ -227,7 +227,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			}
 		});
 		SaiyanKit.press(p, SaiyanKit.BEAM, true);
-		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CHARGE + 1, () -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + 1, () -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
 	}
 
 	// ---------------------------------------------------------------- v0.18.3: hold G, tap G, Shift+G
@@ -243,6 +243,11 @@ public class SaiyanKitGameTests implements FabricGameTest {
 			float step = (SaiyanKit.overcharge(p) - a[0]) / 30f;
 			near(helper, step, 1.0 / (SaiyanKitConfig.BEAM_MAX_TOTAL - SaiyanKitConfig.BEAM_FULL_CHARGE), 1.0e-3, "overcharge per tick");
 			helper.assertTrue(SaiyanKit.running(p) != null && SaiyanKit.busy(p), "still charging while held");
+		});
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL - 4, () -> helper.assertTrue(SaiyanKit.chargingBeam(p), "still charging just before 10 s"));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL + 4, () -> {
+			helper.assertTrue(SaiyanKit.BEAM.equals(SaiyanKit.running(p)) && !SaiyanKit.chargingBeam(p), "fired on its own at 10 s");
+			helper.assertTrue(SaiyanKit.firingTicks(p) == SaiyanKitConfig.BEAM_FIRE_MAX, "a full 10 s charge fires 7 s: " + SaiyanKit.firingTicks(p));
 		});
 		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL + SaiyanKitConfig.BEAM_FIRE_MAX + 15, () -> {
 			helper.assertTrue(SaiyanKit.running(p) == null, "fired on its own at 10 s and ended, the key still held");

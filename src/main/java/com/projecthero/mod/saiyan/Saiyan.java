@@ -260,9 +260,10 @@ public final class Saiyan {
 	 * Saiyan 4's red fur, waist sash and wristbands off. Every one is "on" (unset) by default. LOOK_POSES_OFF was the idle poses
 	 * switch (removed in v0.18.5): the bit and its save key stay so old saves still load, and nothing reads them.
 	 */
-	public static final int LOOK_HAIR_OFF = 1, LOOK_TAIL_WRAP = 2, LOOK_FUR_OFF = 4, LOOK_SASH_OFF = 8, LOOK_BANDS_OFF = 16, LOOK_POSES_OFF = 32;
+	public static final int LOOK_HAIR_OFF = 1, LOOK_TAIL_WRAP = 2, LOOK_FUR_OFF = 4, LOOK_SASH_OFF = 8, LOOK_BANDS_OFF = 16, LOOK_POSES_OFF = 32,
+			LOOK_AURA_OFF = 64; // v0.18.7 (user): the form / Ki-charge aura hidden (looks only; beams and attack effects stay)
 	private static final String[] LOOK_KEYS = { SaiyanState.HAIR_OFF, SaiyanState.TAIL_WRAP, SaiyanState.SSJ4_FUR_OFF, SaiyanState.SSJ4_SASH_OFF,
-			SaiyanState.SSJ4_BANDS_OFF, SaiyanState.POSES_OFF };
+			SaiyanState.SSJ4_BANDS_OFF, SaiyanState.POSES_OFF, SaiyanState.AURA_OFF };
 
 	/** The look bits saved for this player (0 = everything as it comes). Client-safe. */
 	public static int lookBits(Player player) {

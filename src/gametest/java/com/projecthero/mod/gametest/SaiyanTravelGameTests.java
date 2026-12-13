@@ -346,6 +346,15 @@ public class SaiyanTravelGameTests implements FabricGameTest {
 		ServerPlayer other = helper.makeMockServerPlayerInLevel();
 		other.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, loaded);
 		helper.assertTrue(Saiyan.lookBits(other) == (bits | Saiyan.LOOK_HAIR_OFF), "the saved and synced state carries them: " + Saiyan.lookBits(other));
+		// v0.18.7: the aura switch, on its own, kept and carried like the rest
+		Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF);
+		helper.assertTrue(Saiyan.look(p, Saiyan.LOOK_AURA_OFF) && Saiyan.lookBits(p) == Saiyan.LOOK_AURA_OFF, "aura off alone: " + Saiyan.lookBits(p));
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(Saiyan.look(p, Saiyan.LOOK_AURA_OFF), "death keeps the aura off");
+		var json2 = com.projecthero.mod.saiyan.data.SaiyanState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, Saiyan.state(p)).getOrThrow();
+		other.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE,
+				com.projecthero.mod.saiyan.data.SaiyanState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json2).getOrThrow());
+		helper.assertTrue(Saiyan.look(other, Saiyan.LOOK_AURA_OFF), "the saved and synced state carries the aura switch");
 		Saiyan.setLook(p, 0);
 		helper.assertTrue(Saiyan.lookBits(p) == 0, "and all back on");
 		helper.succeed();

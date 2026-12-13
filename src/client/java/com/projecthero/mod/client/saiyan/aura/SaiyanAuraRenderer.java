@@ -211,6 +211,9 @@ public final class SaiyanAuraRenderer {
 		from = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.auraFrom(player);
 		fromMix = from == null ? 1f : com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.auraFromMix(player, partial);
 		if (big <= 1.01f) {
+			if (!com.projecthero.mod.client.saiyan.SaiyanLookScreen.aura(player)) {
+				return; // v0.18.7 (user): the aura switched off in the N menu (a cutscene's giant aura still plays)
+			}
 			draw(pose, buffers, player, partial, ageInTicks);
 			return;
 		}
