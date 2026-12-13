@@ -1512,6 +1512,9 @@ public final class DarkShadowMoves {
 			return;
 		}
 
+		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)) {
+			return; // v0.18.7: knocked down -- the meter holds, no Berserk, no moves
+		}
 		if (DarkShadow.on(p, DarkShadow.V_BERSERK)) {
 			berserkTick(p, light);
 			return;
@@ -1596,6 +1599,23 @@ public final class DarkShadowMoves {
 				Quirks.setVal(p, k, 0L);
 			}
 		}
+	}
+
+	/**
+	 * v0.18.7 (user: downed players drop out of every lose-control power): a squad knockdown calms a Berserk Dark Shadow through
+	 * {@link #endBerserk} (the meter settles as it would in light) and ends Abyssal Black Body through {@link #blackBodyEnd}, so a
+	 * knocked holder is back to a normal-sized body and in control. While knocked the meter holds and nothing can go Berserk
+	 * ({@link #tick}).
+	 */
+	public static void knockedDown(ServerPlayer p) {
+		if (!DarkShadow.is(p)) {
+			return;
+		}
+		if (DarkShadow.on(p, DarkShadow.V_BERSERK)) {
+			endBerserk(p);
+		}
+		blackBodyEnd(p);
+		stopAll(p);
 	}
 
 	/** Everything ends (overload, revoke, death, Erased). Berserk keeps its flag (the overload is the Berserk). */

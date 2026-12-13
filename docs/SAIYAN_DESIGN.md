@@ -589,3 +589,11 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   Hairline (user: it looked like it grew from above the ears): every Vegeta shape (`vegetaScalp`) starts at Goku's height, the
   scalp shell down to the temples (templeY 4) and the sides to the ear (side 1.5), the back to the nape, with thin sideburns and low
   side/back locks sweeping up into the flame; the forehead and widow's peak stay bare.
+
+## Great Ape and the squad knockdown (v0.18.7)
+
+User: "when a great ape gets downed he keeps rampaging and just becomes immortal". A squad knockdown
+(`SquadKnockdown.KNOCKED_DOWN` -> `SaiyanApeControl.knockedDown`) ends the ape the way its time running out does
+(`SaiyanMoon.end(p, false, false)`): Chain Break / rampage stop, the body shrinks back over `ApeConfig.SHRINK_TICKS`, form Base,
+the ape's normal cooldown. A Power Ball cutscene still playing is cut first. While knocked `SaiyanMoon.transform` refuses and the
+moon stops counting. Revived, the player is in Base and can change again under the usual rules.

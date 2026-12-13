@@ -342,6 +342,8 @@ public final class GhostfreakKit extends AlienKit {
 			}
 		});
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> releaseVictim(player));
+		// v0.18.7: and one who is knocked down in a squad (a knocked body is nobody's to drive; Ghostfreak's usual cooldown)
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(GhostfreakKit::releaseVictim);
 		// and while possessed, their own hands do nothing (the client already takes no keys; this is the server's word on it)
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
 				&& possessorOf(sp) != null ? InteractionResult.FAIL : InteractionResult.PASS);
@@ -844,6 +846,7 @@ public final class GhostfreakKit extends AlienKit {
 		if (player) {
 			if (!(target instanceof ServerPlayer victim) || victim.gameMode.isCreative() || victim.gameMode.getGameModeForPlayer() == GameType.SPECTATOR || !victim.isAlive()
 					|| possessorOf(victim) != null || com.projecthero.mod.hulk.Hulk.isHulk(victim)
+					|| com.projecthero.mod.squad.SquadKnockdown.isKnocked(victim) // v0.18.7
 					|| (com.projecthero.mod.squad.Squads.sparesFromHarm(p, victim))) {
 				p.displayClientMessage(Component.translatable("message.projecthero.omnitrix.ghostfreak.cant_possess_player").withStyle(ChatFormatting.GRAY), true);
 				return false;

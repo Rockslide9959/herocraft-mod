@@ -30,6 +30,12 @@ public final class DoctorFateDamage {
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(DoctorFateDamage::allowDamage);
 		ServerLivingEntityEvents.ALLOW_DEATH.register(DoctorFateDamage::allowDeath);
+		// v0.18.7: a squad knockdown ends Nabu's possession through its own end (helmet off, 60 s lockout, Dominion 70)
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(p -> {
+			if (DoctorFate.possessed(p)) {
+				DoctorFatePossession.end(p);
+			}
+		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && DoctorFate.hasPower(p)) {
 				DoctorFateBargains.onHurt(p);
@@ -56,6 +62,12 @@ public final class DoctorFateDamage {
 	 */
 	public static boolean allowDeath(LivingEntity entity, DamageSource source, float amount) {
 		if (!(entity instanceof ServerPlayer p) || !DoctorFate.hasPower(p) || source.is(DamageTypes.GENERIC_KILL)) {
+			return true;
+		}
+		if (DoctorFate.possessed(p) && com.projecthero.mod.squad.SquadKnockdown.wouldKnock(p, source)) {
+			// v0.18.7 (user: downed players drop out of every takeover): with a squadmate standing, the killing blow is a knockdown --
+			// Nabu lets go (KNOCKED_DOWN ends the possession) instead of holding the body at 1 health. Alone, the user's "can't die
+			// in this state" stands.
 			return true;
 		}
 		if (DoctorFate.possessed(p) || DoctorFateBargains.pending(p) == com.projecthero.mod.doctorfate.data.FateState.Bargain.DEATHS_DOOR
