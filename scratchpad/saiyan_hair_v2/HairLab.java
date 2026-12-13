@@ -134,37 +134,37 @@ public class HairLab {
 	}
 
 	/**
-	 * v0.18.7 Vegeta: a bare brow with a sharp widow's peak, then one tall flame standing straight up off the whole head -- the front
-	 * swept up and a little back, the crown tallest, the back and sides upswept too (nothing falls), short at the nape and temples.
+	 * v0.18.7 Vegeta (reshaped after the user: "The hair is too tall. Make the shape of the hair more similar to the reference images"):
+	 * one cohesive flame about a head tall above the hairline -- wide at the temples, the sides fanned out in a V, every tip leaning back,
+	 * a few big spikes rather than many thin ones. A bare high forehead under a deep widow's peak, bare temples, a wide fan at the back
+	 * that never hangs down the neck.
 	 */
 	static void vegetaShape(Style s) {
-		// the front: rooted on the hairline, climbing up and back off the brow (no fringe)
-		s.k(0, 7.9, 3.4, .2, 16.8, -1.4, 0, 0, .5, 2.2, 1.7);
-		s.m(1.8, 7.8, 3.2, 2.4, 15.2, -1.2, .2, 0, .5, 2.0, 1.6, .7);
-		s.m(3.3, 7.5, 2.6, 4.1, 13.6, -1.4, .3, 0, .4, 1.7, 1.4, -.6);
-		// the sides: close to the head, standing up
-		s.m(3.9, 6.6, 0, 4.8, 12.6, -1.9, .3, 0, 0, 1.7, 1.4, .8);
-		s.m(4.0, 5.6, -1.8, 4.7, 10.6, -3.3, .3, 0, -.2, 1.5, 1.3, -.7);
-		// the crown: the tallest point, a little behind the middle
-		s.k(0, 8, -.8, 0, 19.2, -2.4, 0, 0, .3, 2.8, 2.2);
-		s.m(1.9, 7.9, -1.6, 3.0, 16.8, -3.4, .3, 0, .1, 2.3, 1.9, -.8);
-		// the back: upswept, never down the neck
-		s.k(0, 6.6, -4.0, .2, 15.4, -5.6, 0, 0, -.5, 2.4, 2.0);
-		s.m(2.6, 6.4, -3.6, 4.0, 14.0, -5.2, .4, 0, -.5, 2.1, 1.8, .9);
-		s.k(0, 4.2, -4.2, -.2, 11.2, -6.4, 0, 0, -.7, 2.2, 1.8);
-		s.m(2.4, 4.4, -4.0, 3.7, 11.4, -6.0, .4, 0, -.7, 1.9, 1.6, -.8);
-		s.m(1.6, 2.6, -4.2, 2.4, 7.8, -5.8, .2, 0, -.5, 1.5, 1.3, .6);
-		// the widow's peak: thin strands up off an M-shaped hairline, low in the middle, high at the temples
-		double[][] peak = { { 0, 5.7 }, { .9, 6.2 }, { -.9, 6.2 }, { 1.9, 6.8 }, { -1.9, 6.8 }, { 3.0, 7.2 }, { -3.0, 7.2 } };
+		// the front: off the peak, arcing up and well back (no fringe)
+		s.k(0, 7.4, 3.3, 0, 15.2, -3.6, 0, .2, .7, 2.8, 2.2);
+		s.m(2.1, 7.3, 2.9, 2.4, 13.8, -3.4, .4, 0, .6, 2.5, 2.0, .5);
+		// the V: the temples flaring out and up, then a lower flare beside them
+		s.m(3.7, 6.7, 1.2, 6.8, 11.0, -2.4, .9, -.4, .3, 2.5, 1.9, -.5);
+		s.m(4.0, 6.0, -1.0, 6.7, 8.8, -3.8, .7, -.4, 0, 2.2, 1.7, .4);
+		// the crown: the tallest point (about 1.1 heads above the hairline), leaning back
+		s.k(0, 8, -.8, 0, 16.0, -5.4, 0, .3, .4, 3.2, 2.5);
+		s.m(2.1, 7.9, -1.4, 3.2, 14.6, -5.6, .5, .2, .3, 2.8, 2.2, -.6);
+		// the back: a wide fan of big spikes swept back and out, the lowest still above the nape
+		s.k(0, 6.4, -3.8, 0, 13.2, -8.0, 0, .2, -.3, 2.8, 2.2);
+		s.m(2.9, 6.2, -3.3, 5.6, 11.6, -6.8, .6, 0, -.4, 2.6, 2.0, .5);
+		s.m(2.3, 4.5, -3.9, 5.6, 8.6, -7.0, .6, -.2, -.4, 2.3, 1.8, -.4);
+		s.k(0, 4.4, -4.1, 0, 9.2, -8.2, 0, 0, -.5, 2.4, 1.9);
+		// the widow's peak: a few short strands up off a deep M hairline
+		double[][] peak = { { 0, 5.6 }, { 1.3, 6.4 }, { -1.3, 6.4 }, { 2.7, 7.0 }, { -2.7, 7.0 } };
 		for (double[] q : peak) {
-			Lock l = s.k(q[0], q[1], 4.25, q[0] * 1.1, q[1] + 4.6, 2.4, 0, 0, .7, 1.05, .6);
+			Lock l = s.k(q[0], q[1], 4.25, q[0] * 1.15, q[1] + 3.4, 2.6, 0, 0, .6, 1.25, .65);
 			l.broad = v(1, 0, 0);
 			l.tone = .5;
 		}
 		s.hairline = 7.0;
-		s.templeY = 5.6;
-		s.side = 2.6;
-		s.nape = 2.2;
+		s.templeY = 6.4;
+		s.side = 4.2;
+		s.nape = 3.4;
 		s.bare = true;
 		s.peak = true;
 	}
