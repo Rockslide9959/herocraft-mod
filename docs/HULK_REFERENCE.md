@@ -274,3 +274,12 @@ never saw it: a Hulk in a squad was the one player who just died.
   That is the anti-loop rule. Cleared on respawn; clamped on login like the hold cooldown.
 - Tests: `HulkDownedGameTests` (melee, explosion, magic, wither, thrown, sonic boom, fall, /kill, void, spent Banner in a
   squad -> knocked).
+
+## Squad knockdown (v0.18.7)
+
+Being knocked down in a squad (`SquadKnockdown.KNOCKED_DOWN` -> `Hulk.knockedDown`) changes a Hulk back to Banner through
+`Hulk.revert(p, false)`: any rampage, takeover or mind rampage ends, World Breaker stops (Burnout and its cooldown still count),
+grabs and charges let go and he eases down to Banner's size. A Hulk who came out by choice gets the usual hold-H cooldown, as an H
+change back would. While knocked `Hulk.tick` stops after the size easing (no warning, rampage or Banner's clock) and
+`Hulk.transform` refuses; a bleed-out lifts the knockdown first, so Banner's death change still works then. See
+`SQUAD_KNOCKDOWN_REFERENCE.md`.

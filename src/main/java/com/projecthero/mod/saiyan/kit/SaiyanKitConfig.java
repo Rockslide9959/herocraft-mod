@@ -112,8 +112,12 @@ public final class SaiyanKitConfig {
 	public static final float BEAM_OVER_MULT = 3f;
 	/** ...and it grows this much wider by then. */
 	public static final double BEAM_OVER_WIDTH = 0.3;
-	/** Walking speed while charging the Kamehameha on the ground (a share; in the air the Saiyan hovers). */
-	public static final double BEAM_CHARGE_WALK = 0.3;
+	/**
+	 * Movement speed while charging and firing any Saiyan beam, as a share of the usual (in the air without flight the Saiyan hovers).
+	 * v0.18.7 (user: "only make them 30% slower while charging and firing instead of basically stuck in place"): 0.7 for walking and
+	 * flight, charge and fire alike (was 0.3 walking while charging and next to nothing while firing).
+	 */
+	public static final double BEAM_MOVE = 0.7;
 	/**
 	 * v0.18.7 (user): every beam fires {@link #BEAM_FIRE_MIN} ticks (4 s) when it was held {@link #BEAM_MIN_CAST} or less, up to
 	 * {@link #BEAM_FIRE_MAX} (7 s) held to {@link #BEAM_MAX_TOTAL}, in a straight line between (v0.18.5 was 6-10 s by the charge; the form

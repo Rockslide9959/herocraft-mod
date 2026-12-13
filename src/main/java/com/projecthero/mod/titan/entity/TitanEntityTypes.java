@@ -30,7 +30,7 @@ public final class TitanEntityTypes {
 
 	public static final EntityType<TitanEntity> TITAN = register("titan",
 			EntityType.Builder.<TitanEntity>of(TitanEntity::new, MobCategory.MONSTER)
-					.sized(0.6f * TitanEntity.SCALE, 1.95f * TitanEntity.SCALE)
+					.sized(TitanEntity.BODY_WIDTH, 1.95f * TitanEntity.SCALE) // v0.18.7: fitted to hips/legs (was 0.6 x SCALE)
 					.eyeHeight(1.74f * TitanEntity.SCALE)
 					// A giant boss has to stay visible (and its boss bar accurate) from far across a field.
 					.clientTrackingRange(24)

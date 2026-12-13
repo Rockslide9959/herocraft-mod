@@ -518,6 +518,30 @@ public final class SaiyanApeControl {
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.ape.shot_down").withStyle(ChatFormatting.RED), true);
 	}
 
+	/**
+	 * v0.18.7 (user: "when a great ape gets downed he keeps rampaging and just becomes immortal"): a squad knockdown
+	 * ({@code SquadKnockdown.KNOCKED_DOWN}) ends the ape the way its time running out does -- the Chain Break and the rampage stop,
+	 * the body shrinks back to normal size over {@code ApeConfig.SHRINK_TICKS}, the form goes to Base and the ape's usual cooldown
+	 * starts. A Power Ball cutscene still playing is cut short first. The charge and any running Saiyan move end too. While knocked
+	 * no ape can start again ({@link SaiyanMoon#transform} refuses, the moon stops counting).
+	 */
+	public static void knockedDown(ServerPlayer p) {
+		if (!Saiyan.hasPower(p)) {
+			return;
+		}
+		String scene = Cinematics.scene(p);
+		if (scene != null && (scene.equals(SaiyanScenes.APE.id) || scene.equals(SaiyanScenes.APE_GOLD.id) || scene.equals(SaiyanScenes.APE_SSJ4.id))) {
+			Cinematics.stop(p);
+		}
+		Saiyan.setCharging(p, false);
+		SaiyanKit.cancel(p);
+		if (Saiyan.form(p).ape()) {
+			SaiyanMoon.end(p, false, false);
+		}
+		FIGHTS.remove(p.getUUID());
+		send(p, ApeControlPayload.off());
+	}
+
 	/** The Power Ball cutscene (also the test command): 0 Great Ape, 1 on to Golden, 2 on to Super Saiyan 4. */
 	public static boolean playScene(ServerPlayer p, int stage) {
 		CinematicScript script = stage >= 2 ? SaiyanScenes.APE_SSJ4 : stage == 1 ? SaiyanScenes.APE_GOLD : SaiyanScenes.APE;

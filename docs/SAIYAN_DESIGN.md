@@ -27,7 +27,8 @@ A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% 
 Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
 16-32, Destructo Disc 14-28, full Spirit Bomb 500-1000 (v0.18.3, user: was 100-200; half with no life around, bosses take all of it, no cap).
 Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value. A Potara fusion's +30% Power isn't clamped, so a fused Mastered
-Spirit Bomb goes past 1000 (left as it is).
+Spirit Bomb goes past 1000 (left as it is). Spirit Bomb cooldown: 3 min (`SaiyanSpiritBomb.COOLDOWN` 3600; v0.18.7, user: "increase the
+cooldown on spirit bomb to 3 minutes", was 60 s), a fizzle half (90 s), let go too early 2 s. A compiled-in constant, so existing worlds get it.
 
 ## Ki
 
@@ -443,9 +444,14 @@ the first-person arm did not match the game for the off arm).
   (`BEAM_FULL_CHARGE` 50) after the key went down, for 30 to 60. Keep holding up to 10 s (`BEAM_MAX_TOTAL` 200, from the key going down)
   and `SaiyanKitKi.overMult` raises the damage smoothly from 1x to 3x (`BEAM_OVER_MULT`, so 90 to 180). The beam also gets up to 30%
   wider (`BEAM_OVER_WIDTH`). No extra Ki (kit moves cost none). At 10 s it fires on its own; otherwise it fires on release.
-  - While charging you walk at 30% (`BEAM_CHARGE_WALK`, a transient MOVEMENT_SPEED modifier, so the client's own movement obeys it).
-    `SaiyanKit.end` always removes it.
-  - In the air you hover (vertical speed damped, at most -0.02).
+  - While charging and firing you move at 70% (`BEAM_MOVE`; v0.18.7, user: "only make them 30% slower while charging and firing
+    instead of basically stuck in place"; was 30% walking while charging and a 15%-a-tick velocity cut while firing). One transient
+    MOVEMENT_SPEED modifier (-0.3, ADD_MULTIPLIED_TOTAL, so sprinting is 70% of a sprint), which the client's own walking obeys; Saiyan
+    flight (`DirectionalFlight`) is scaled by the same 0.7 while `SaiyanKitKi.beamSlowed` (the modifier, synced). `SaiyanKit.end`
+    removes it (beam end, cancel, death / world change via `Saiyan.clearTransient`), and any kit tick with no move running drops a stray one.
+  - In the air without flight you hover (`beamMove`: fall held to 0.02 a tick, sideways drift is the client's own reported movement).
+  - Aim follows the look every tick; `BeamClash.report` and the clash renderer are untouched. Still rooted on purpose: the Spirit Bomb
+    (not a beam: gathering then a throw). The Great Ape's Mouth Blast is 30% slower too (`SaiyanApe.hold`, was 85%).
   - A tap never starts the Kamehameha, so it never burns its cooldown. Holding while the Kamehameha is cooling down shows the cooldown
     message, and letting go then fires nothing. Cooldown (18 s) is unchanged.
   - The client ball keeps swelling past full charge (`SaiyanKitClient.beamOver`: up to +50% third person, +40% first person).
@@ -531,7 +537,7 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
 - Every Saiyan beam (Kamehameha, Kaioken, Super, Lightning, 10x, God, Blue Surge, Kaioken x20, Silver) runs one clock in
   `SaiyanKitKi.tickBeam`: at least `BEAM_MIN_CAST` 30 ticks from the key going down (let go sooner and it keeps charging), fires on its
   own at `BEAM_MAX_TOTAL` 200, fire time `beamFireTicks(held)` 80 -> 140 in a straight line (was: Kamehameha 6-10 s by charge, form
-  beams fixed 2-6 s, 10x instant, form beams auto-fired 3 s after full). All of them now walk slowly and hover while charging.
+  beams fixed 2-6 s, 10x instant, form beams auto-fired 3 s after full). All of them move at 70% while charging and firing (v0.18.7) and hover when airborne without flight.
 - Damage. Kamehameha unchanged per pulse (30-60 x share x 1..3 overcharge x 10% a pulse): tap ~18-36 in all (8 pulses), full 10 s
   ~126-252 (14 pulses of 9-18). Form beams: their listed damage is now the total of a tap (8 pulses); held past 1.5 s each pulse climbs
   to `FORM_BEAM_OVER_MULT` 2x and the beam 30% wider, so a full 10 s is 3.5x the listed damage (Kaioken x20: 17.5 a pulse tap, 35 full).
@@ -589,3 +595,11 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   Hairline (user: it looked like it grew from above the ears): every Vegeta shape (`vegetaScalp`) starts at Goku's height, the
   scalp shell down to the temples (templeY 4) and the sides to the ear (side 1.5), the back to the nape, with thin sideburns and low
   side/back locks sweeping up into the flame; the forehead and widow's peak stay bare.
+
+## Great Ape and the squad knockdown (v0.18.7)
+
+User: "when a great ape gets downed he keeps rampaging and just becomes immortal". A squad knockdown
+(`SquadKnockdown.KNOCKED_DOWN` -> `SaiyanApeControl.knockedDown`) ends the ape the way its time running out does
+(`SaiyanMoon.end(p, false, false)`): Chain Break / rampage stop, the body shrinks back over `ApeConfig.SHRINK_TICKS`, form Base,
+the ape's normal cooldown. A Power Ball cutscene still playing is cut first. While knocked `SaiyanMoon.transform` refuses and the
+moon stops counting. Revived, the player is in Base and can change again under the usual rules.

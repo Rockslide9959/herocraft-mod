@@ -36,6 +36,8 @@ public final class HulkDamage {
 		// slow change back, and Banner gets up spent (Hulk#tryDeathSave)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && Hulk.tryDeathSave(p, source)));
+		// v0.18.7: a squad knockdown changes a Hulk back to Banner and ends any rampage or takeover
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(Hulk::knockedDown);
 		// v0.13.14: a squad-mate right-clicks the Hulk to climb onto his back (one rider at a time)
 		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer rider && entity instanceof ServerPlayer hulk

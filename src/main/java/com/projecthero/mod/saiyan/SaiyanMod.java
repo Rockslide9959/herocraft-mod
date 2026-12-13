@@ -46,6 +46,7 @@ public final class SaiyanMod {
 		com.projecthero.mod.saiyan.scene.BlueAwakening.initialize();
 		com.projecthero.mod.saiyan.scene.SceneSounds.initialize(); // v0.18.5: the cutscenes' clips
 		SaiyanApeControl.initialize(); // v0.18.5: the ape's fight for control
+		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(SaiyanApeControl::knockedDown); // v0.18.7: downed = back to Base
 		com.projecthero.mod.saiyan.trial.VegetaTrial.initialize(); // v0.18.7: Saiyan Blood -> Vegeta's trial
 		com.projecthero.mod.saiyan.ape.PowerBallEntity.initialize(); // v0.18.5: the thrown Power Ball, which can be shot down
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);

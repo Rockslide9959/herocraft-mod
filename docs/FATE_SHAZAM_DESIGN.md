@@ -483,3 +483,9 @@ cave, the chat answer -> power + transform -> home turned back, the button answe
 
 ## Build split
 Two parallel worktree agents (FATE, SHAZAM), alongside the four Titans agents. Lang text in `scratchpad/<feature>/lang_*.json`.
+
+## Possession and the squad knockdown (v0.18.7)
+
+With a squadmate standing, a killing blow on a possessed Fate is a knockdown (`DoctorFateDamage.allowDeath` steps aside when
+`SquadKnockdown.wouldKnock`), and the knockdown ends the possession through `DoctorFatePossession.end` (helmet falls, 60 s lockout,
+Dominion 70). Possession can't start while knocked. Alone, a possessed Fate still can't die (user rule).

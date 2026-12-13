@@ -308,6 +308,11 @@ public final class SaiyanKit {
 		};
 	}
 
+	/** v0.18.7: a beam's 30% slowdown is on (client-safe; {@code DirectionalFlight} scales Saiyan flight by it). */
+	public static boolean beamSlowed(Player p) {
+		return SaiyanKitKi.beamSlowed(p);
+	}
+
 	/** A move holds the player (rooted / channelling). */
 	public static boolean busy(Player p) {
 		Run r = RUNS.get(p.getUUID());
@@ -394,7 +399,11 @@ public final class SaiyanKit {
 		long now = p.level().getGameTime();
 		Long last = TICKED.put(p.getUUID(), now);
 		Run r = RUNS.get(p.getUUID());
-		if (last != null && last == now || r == null) {
+		if (r == null) {
+			SaiyanKitKi.walkFree(p); // v0.18.7: never a beam slowdown left behind without its beam
+			return;
+		}
+		if (last != null && last == now) {
 			return;
 		}
 		if (!p.isAlive() || p.isSpectator() || !Saiyan.hasPower(p)) {
@@ -443,7 +452,7 @@ public final class SaiyanKit {
 
 	static void end(ServerPlayer p, Run r) {
 		RUNS.remove(p.getUUID(), r);
-		SaiyanKitKi.walkFree(p); // v0.18.3: the Kamehameha's charging walk
+		SaiyanKitKi.walkFree(p); // v0.18.3: the beams' slowdown (v0.18.7: 70%, charge and fire)
 	}
 
 	/**
