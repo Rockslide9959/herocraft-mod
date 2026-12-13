@@ -19,6 +19,8 @@ import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_DRINK_END;
 import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_FLASH;
 import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_LINE;
 import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_LINE_END;
+import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_LINE2;
+import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_LINE2_END;
 import static com.projecthero.mod.saiyan.trial.VegetaScenes.W_TOSS;
 
 import java.util.List;
@@ -79,7 +81,8 @@ public final class VegetaTrialFx {
 	private static final List<Line> INTRO_LINES = List.of(new Line(I_LINE1, I_LINE1_END, true, "subtitle.projecthero.vegeta.not_worthy"),
 			new Line(I_LINE2, I_LINE2_END, false, "subtitle.projecthero.vegeta.i_am_worthy"),
 			new Line(I_LINE3, I_END - 4, true, "subtitle.projecthero.vegeta.prove_it"));
-	private static final List<Line> WIN_LINES = List.of(new Line(W_LINE, W_LINE_END, true, "subtitle.projecthero.vegeta.not_bad"));
+	private static final List<Line> WIN_LINES = List.of(new Line(W_LINE, W_LINE_END, true, "subtitle.projecthero.vegeta.not_bad"),
+			new Line(W_LINE2, W_LINE2_END, true, "subtitle.projecthero.vegeta.new_vegeta"));
 	private static final List<Line> FAIL_LINES = List.of(new Line(F_LINE, F_LINE_END, true, "subtitle.projecthero.vegeta.pathetic"));
 
 	/** The lines and the flash for the owner's screen. */

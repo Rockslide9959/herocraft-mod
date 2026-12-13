@@ -537,12 +537,13 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   layout (IPI / TAB / .D.) so the recipe book and JEI show it; `matches` counts the ring. JEI adds an info note.
 - **Drinking starts Vegeta's trial** (`saiyan/trial/VegetaTrial`, scenes in `VegetaScenes`, client `VegetaTrialFx`). 12 ticks of the
   vanilla drink, then the intro cinematic: flash, Vegeta grabs the wrist ("...You're not worthy."), "I am worthy!", blitz with
-  afterimages, the bottle leaves the inventory into his hand, "Then prove it. Land 50 damage on me in 20 seconds...".
-- **Fight:** two boss bars (damage X/50, time left). Vegeta never attacks; short dashes near home, blitzes back in past 7 blocks;
-  40% blink-dodge per landing hit; 10-tick hit cooldown; only the trial player's hits (by `source.getEntity()`) count; he never loses
+  afterimages, the bottle leaves the inventory into his hand, "Then prove it. Land 75 damage on me in 20 seconds...".
+- **Fight:** two boss bars (damage X/75, time left). Vegeta never attacks; short dashes near home, blitzes back in past 7 blocks;
+  60% blink-dodge per landing hit (user: 50 -> 75 damage, 40% -> 60% dodge); 10-tick hit cooldown; only the trial player's hits (by `source.getEntity()`) count; he never loses
   health (`hurt` returns false, dealt damage is tracked in the Trial).
 - **Win:** "Hmph. Not bad... for a low-class warrior. Fine. Drink it." He tosses the bottle, a drink scene, then
-  `SaiyanBloodItem.drink` (the normal one-Primary grant + glass bottle; a refused grant returns the Saiyan Blood).
+  `SaiyanBloodItem.drink` (the normal one-Primary grant + glass bottle; a refused grant returns the Saiyan Blood). After the drink he says "...come find me on
+  New Vegeta. Don't keep me waiting." (a planet coming later; text only) and leaves with a flash.
 - **Fail** (time up): "Pathetic. Come back when you're a real warrior. This blood stays with me." He keeps it and vanishes.
 - **Edge cases:** refused (bottle kept) in water/lava, mid-air, riding, gliding or with no open spot 3.5 blocks out in 8 directions;
   one trial per player (drinking again = busy); cut short before the snatch costs nothing; death, logout, dimension change or
@@ -551,5 +552,6 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   without a trial.
 - **Vegeta:** player-model mob (slim, PlanetMinecraft skin, see VegetaRenderer javadoc), base form, black Vegeta hair, no aura.
 - **Hair Style** (N menu, bit `LOOK_HAIR_VEGETA` = 128, key `hair_veg`): `veg_*.bin` from `scratchpad/saiyan_hair_v2/HairLab.java`
-  (`vegetaShape`): one shape for every form, colour by form: Base/Kaioken black, SSJ/SSJ2/Full Power gold, SSJ3 gold (no long mane),
+  (`vegetaShape`): one shape for every form, shown on players only while transformed (Base = their own hair; the trial Vegeta always
+  wears it), colour by form: Kaioken (and Vegeta himself) black, SSJ/SSJ2/Full Power gold, SSJ3 gold (no long mane),
   SSJ4 the dark red-sheen ramp, God red, Blue blue, UI Sign dark, Mastered silver. Colour crossfades over 6 ticks on a form change.

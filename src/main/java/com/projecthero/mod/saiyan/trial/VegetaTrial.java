@@ -52,8 +52,8 @@ import net.minecraft.world.phys.Vec3;
  * Saiyan: with the bottle at their lips, Vegeta appears, grabs their wrist ("You? A Saiyan?..."), speed-blitzes them and snatches the
  * bottle, and makes them prove it: land {@link #GOAL} damage on him in {@link #FIGHT_TICKS} (20 s). Two boss bars show the damage and the
  * clock. He never attacks; he holds his ground round a home spot with short dashes and speed blitzes (afterimages), blitzing back near
- * the player if they run off, and {@link #DODGE} (40%) of the hits that would land are blink-dodged. Win: a grudging word, the bottle
- * tossed back, the drink, and the power granted the normal way ({@link SaiyanBloodItem#drink}). Lose: "Pathetic." and he leaves with
+ * the player if they run off, and {@link #DODGE} (60%) of the hits that would land are blink-dodged. Win: a grudging word, the bottle
+ * tossed back, the drink, "come find me on New Vegeta", and the power granted the normal way ({@link SaiyanBloodItem#drink}). Lose: "Pathetic." and he leaves with
  * the bottle -- craft another.
  *
  * <p>Rules (decided for the user, listed in the v0.18.7 report): one trial a player; only the trial player's hits count (melee,
@@ -64,9 +64,9 @@ import net.minecraft.world.phys.Vec3;
  * are static scratch state, cleared by {@code ServerStateReset} ({@link #clearSessionState}).
  */
 public final class VegetaTrial {
-	public static final float GOAL = 50f;
+	public static final float GOAL = 75f; // v0.18.7 (user): was 50
 	public static final int FIGHT_TICKS = 400;
-	public static final float DODGE = 0.4f;
+	public static final float DODGE = 0.6f; // v0.18.7 (user): was 40%
 	/** Like a mob's own hurt time: one counted hit (or dodge) at most this often. */
 	public static final int HIT_COOLDOWN = 10;
 	/** How far out he blitzes back in when the player runs off. */
@@ -444,7 +444,7 @@ public final class VegetaTrial {
 		land(p, t, v, amount, source.getSourcePosition() != null ? source.getSourcePosition() : p.position(), source);
 	}
 
-	/** A hit that would land: 40% blink-dodged, otherwise counted. True = dodged. */
+	/** A hit that would land: 60% blink-dodged, otherwise counted. True = dodged. */
 	private static boolean land(ServerPlayer p, Trial t, VegetaEntity v, float amount, Vec3 from, DamageSource source) {
 		ServerLevel level = p.serverLevel();
 		if (p.getRandom().nextFloat() < DODGE) {

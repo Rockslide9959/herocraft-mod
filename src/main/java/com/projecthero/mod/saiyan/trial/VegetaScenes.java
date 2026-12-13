@@ -59,7 +59,8 @@ public final class VegetaScenes {
 	// ---------------------------------------------------------------- 2. won: a grudging word, the bottle tossed back, the drink
 
 	/** LINE his line; TOSS the bottle leaves his hand, CATCH it lands in theirs; DRINK..DRINK_END they drink; FLASH he leaves; END the power. */
-	public static final int W_LINE = 10, W_LINE_END = 72, W_TOSS = 76, W_CATCH = 90, W_DRINK = 96, W_DRINK_END = 134, W_FLASH = 140, W_END = 164;
+	public static final int W_LINE = 10, W_LINE_END = 72, W_TOSS = 76, W_CATCH = 90, W_DRINK = 96, W_DRINK_END = 134, W_LINE2 = 146,
+			W_LINE2_END = 222, W_FLASH = 228, W_END = 252;
 
 	public static final CinematicScript WIN = CinematicScript.register(new CinematicScript("vegeta_win", W_END) {
 		{
@@ -67,7 +68,10 @@ public final class VegetaScenes {
 					CameraKey.at(W_LINE, 2.4, 1.62, 160f, 1.62).cut(), CameraKey.at(W_LINE_END + 2, 2.2, 1.62, 168f, 1.62),
 					CameraKey.at(W_TOSS - 2, 5.2, 1.5, 90f, 1.2).cut(), CameraKey.at(W_DRINK - 1, 5.0, 1.5, 85f, 1.2),
 					CameraKey.at(W_DRINK, 2.3, 1.45, 30f, 1.5).cut(), CameraKey.at(W_DRINK_END, 2.0, 1.45, 22f, 1.5),
-					CameraKey.at(W_DRINK_END + 1, 4.5, 1.7, 40f, 1.4).cut().shake(0.2f), CameraKey.at(W_END, 4.8, 1.8, 45f, 1.4));
+					CameraKey.at(W_DRINK_END + 1, 4.5, 1.7, 40f, 1.4).cut().shake(0.2f), CameraKey.at(W_LINE2 - 1, 4.7, 1.75, 44f, 1.4),
+					// v0.18.7 (user): after the drink, "come find me on New Vegeta", then he leaves
+					CameraKey.at(W_LINE2, 2.4, 1.62, 152f, 1.62).cut(), CameraKey.at(W_LINE2_END + 2, 2.2, 1.62, 162f, 1.62),
+					CameraKey.at(W_FLASH - 2, 5.0, 1.8, 60f, 1.3).cut().shake(0.25f), CameraKey.at(W_END, 5.4, 2.0, 55f, 1.3));
 		}
 
 		@Override
@@ -77,7 +81,7 @@ public final class VegetaScenes {
 
 		@Override
 		public Vec3 focus(float t, float extra, float yaw) {
-			return t >= W_LINE && t < W_TOSS - 2 ? at(yaw, STAND_FORWARD, 0) : Vec3.ZERO;
+			return t >= W_LINE && t < W_TOSS - 2 || t >= W_LINE2 && t < W_FLASH - 2 ? at(yaw, STAND_FORWARD, 0) : Vec3.ZERO;
 		}
 	});
 

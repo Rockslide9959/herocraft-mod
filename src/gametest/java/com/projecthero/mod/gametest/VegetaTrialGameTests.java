@@ -31,8 +31,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.7: Saiyan Blood's new recipe (the Golden Apple in the centre, the ring in any order) and Vegeta's trial: the bottle taken in
- * the intro, refusals (no safe spot, a second trial), the win (50 damage: the power and the glass bottle), the loss (time up: the
- * bottle gone, no power; dying too), the 40% dodge as a ratio over many hits, and only the trial player's hits counting.
+ * the intro, refusals (no safe spot, a second trial), the win (75 damage: the power and the glass bottle), the loss (time up: the
+ * bottle gone, no power; dying too), the 60% dodge as a ratio over many hits, and only the trial player's hits counting.
  */
 public class VegetaTrialGameTests implements FabricGameTest {
 	/** A stone floor across the test (y 1) with air over it, and a player on it at the near edge facing +z. */
@@ -141,7 +141,7 @@ public class VegetaTrialGameTests implements FabricGameTest {
 		for (int i = 0; i < 100 && VegetaTrial.dealt(p) < VegetaTrial.GOAL; i++) {
 			VegetaTrial.landForTest(p, 12.5f);
 		}
-		helper.assertTrue(VegetaTrial.dealt(p) >= VegetaTrial.GOAL && !Saiyan.hasPower(p), "50 counted, not granted yet (the scene first)");
+		helper.assertTrue(VegetaTrial.dealt(p) >= VegetaTrial.GOAL && !Saiyan.hasPower(p), "75 counted, not granted yet (the scene first)");
 		helper.succeedWhen(() -> {
 			helper.assertTrue(Saiyan.hasPower(p), "won: a Saiyan");
 			helper.assertTrue(!VegetaTrial.active(p), "the trial is over");
@@ -175,7 +175,7 @@ public class VegetaTrialGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void fortyPercentOfHitsAreDodged(GameTestHelper helper) {
+	public void sixtyPercentOfHitsAreDodged(GameTestHelper helper) {
 		ServerPlayer p = onFloor(helper);
 		helper.assertTrue(VegetaTrial.startFightForTest(p), "the fight starts");
 		int n = 2000, dodged = 0;
@@ -185,7 +185,7 @@ public class VegetaTrialGameTests implements FabricGameTest {
 			}
 		}
 		float ratio = dodged / (float) n;
-		helper.assertTrue(ratio > 0.36f && ratio < 0.44f, "about 40% dodged: " + ratio);
+		helper.assertTrue(ratio > 0.56f && ratio < 0.64f, "about 60% dodged: " + ratio);
 		helper.assertTrue(VegetaTrial.dodges(p) + VegetaTrial.hits(p) == n, "every hit is a dodge or counted");
 		helper.succeed();
 	}

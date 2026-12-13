@@ -122,7 +122,16 @@ public final class SaiyanHairRenderer {
 	private static String wanted(Player p) {
 		SaiyanLook scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.hairLook(p); // v0.18.5: the Blue awakening's hair
 		SaiyanLook look = scene != null ? scene : SaiyanFx.look(p);
-		return Saiyan.hasPower(p) && !com.projecthero.mod.client.saiyan.SaiyanLookScreen.hairOff(p) && !SaiyanFx.form(p).ape() ? model(look, vegeta(p)) : null;
+		if (!Saiyan.hasPower(p) || com.projecthero.mod.client.saiyan.SaiyanLookScreen.hairOff(p) || SaiyanFx.form(p).ape()) {
+			return null;
+		}
+		boolean veg = vegeta(p);
+		// v0.18.7 (user: "only make the vegeta hair visible when transformed please for the player"): in Base the player's own hair shows;
+		// any form (Kaioken too, black) grows it in, powering down draws it back in
+		if (veg && scene == null && SaiyanFx.form(p) == com.projecthero.mod.saiyan.SaiyanForm.BASE) {
+			return null;
+		}
+		return model(look, veg);
 	}
 
 	public static void tick(Minecraft mc) {
