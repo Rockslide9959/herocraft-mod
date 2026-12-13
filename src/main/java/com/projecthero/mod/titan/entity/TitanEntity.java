@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.projecthero.mod.event.EventBossBar;
 import com.projecthero.mod.event.entity.RaidUndead;
+import com.projecthero.mod.titan.TitanBody;
 import com.projecthero.mod.titan.TitanConfig;
 import com.projecthero.mod.titan.TitanTerrain;
 
@@ -33,6 +34,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -68,6 +70,19 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	/** Height 18 / vanilla zombie height 1.95 -- see {@code TitanConfig.Stats#heightBlocks}'s javadoc
 	 *  for why this is a compile-time constant rather than a live-reconfigurable one. */
 	public static final float SCALE = 18.0f / 1.95f;
+	/**
+	 * v0.18.7: the frame width every move's reach, sweep, crush ring, grab hold point and corridor carving is measured
+	 * from. It is the old vanilla-box width (zombie 0.6 x {@link #SCALE}); the box itself is now narrower
+	 * ({@link #BODY_WIDTH}) and the body's real shape is the posed hit-boxes ({@link #bodyBoxes}), so no gameplay number
+	 * moved when the box shrank.
+	 */
+	public static final double REACH_WIDTH = 0.6 * SCALE;
+	/**
+	 * v0.18.7: the vanilla box (movement, terrain, area attacks) is fitted to the hips and legs: 4.4 blocks, the depth of
+	 * the hips and thighs (was 5.54, the full zombie frame, which stuck out past the legs at every corner). Arms, fists,
+	 * head and the hunched chest are covered by the posed body boxes.
+	 */
+	public static final float BODY_WIDTH = 4.4f;
 
 	private enum Attack { NONE, PUNCH, SWEEP, STOMP, SLAM, SHOCKWAVE, GRAB, BOULDER, CHARGE, LEAP, ROAR }
 
@@ -151,6 +166,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	// v0.14.4 animation sync -- server side
 	private int animSeq;
 	private int animTicksLeft;
+	private int serverAnimStart;
 	// ...and client side (plain fields, only ever written on the client copy of the entity)
 	private Anim clientAnim = Anim.NONE;
 	private int clientAnimStart;
@@ -192,6 +208,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		animSeq = (animSeq + 1) & 0x7FFFFF;
 		entityData.set(DATA_ANIM, anim.ordinal() | (animSeq << 8));
 		animTicksLeft = duration;
+		serverAnimStart = tickCount;
 	}
 
 	private void tickAnim() {
@@ -395,7 +412,9 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 
 	@Override
 	public EntityDimensions getDefaultDimensions(Pose pose) {
-		return super.getDefaultDimensions(pose).scale(SCALE);
+		// v0.18.7: absolute, like the entity type's size. This used to be super (the type's already-scaled size) scaled by
+		// SCALE again, which only never bit because nothing refreshed the Titan's dimensions.
+		return EntityDimensions.scalable(BODY_WIDTH, 1.95f * SCALE).withEyeHeight(1.74f * SCALE);
 	}
 
 	@Override
@@ -473,7 +492,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		if (tickCount % 5 != 0) {
 			return;
 		}
-		double w = getBbWidth();
+		double w = REACH_WIDTH;
 		double h = getBbHeight();
 		for (int i = 0; i < 3; i++) {
 			double ox = (server.random.nextDouble() - 0.5) * w;
@@ -524,7 +543,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	private void tickThreat(ServerLevel server) {
 		var cfg = TitanConfig.aggro();
 		if (tickCount % 10 == 0) {
-			double range = cfg.proximityRange + getBbWidth() * 0.5;
+			double range = cfg.proximityRange + REACH_WIDTH * 0.5;
 			for (ServerPlayer p : server.players()) {
 				if (!isValidTarget(p)) {
 					continue;
@@ -615,7 +634,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		if (meleeCooldown > 0 || activeAttack != Attack.NONE || grabbedPlayer != null) {
 			return;
 		}
-		double reach = TitanConfig.attacks().meleeRange + getBbWidth() * 0.5;
+		double reach = TitanConfig.attacks().meleeRange + REACH_WIDTH * 0.5;
 		LivingEntity target = getTarget();
 		Player victim = null;
 		if (isValidTarget(target) && inSwatReach(target, reach)) {
@@ -650,7 +669,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	}
 
 	private void doSwat(ServerLevel server) {
-		double reach = TitanConfig.attacks().meleeRange + getBbWidth() * 0.5;
+		double reach = TitanConfig.attacks().meleeRange + REACH_WIDTH * 0.5;
 		boolean hitAny = false;
 		for (LivingEntity le : nearbyLiving(reach)) {
 			if (!inSwatReach(le, reach)) {
@@ -794,7 +813,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			return;
 		}
 		dir = dir.normalize();
-		int width = (int) Math.ceil(getBbWidth()) + 2;
+		int width = (int) Math.ceil(REACH_WIDTH) + 2;
 		Vec3 from = position().add(0, 0.5, 0);
 		Vec3 to = from.add(dir.scale(width + 3.0));
 		TitanTerrain.carveCorridor(server, from, to, width, Math.min(12, (int) Math.ceil(getBbHeight())));
@@ -835,8 +854,8 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		if (delta.x * delta.x + delta.z * delta.z < 0.003) {
 			return;
 		}
-		server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.1, getZ(), 8, getBbWidth() * 0.3, 0.05,
-				getBbWidth() * 0.3, 0.02);
+		server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.1, getZ(), 8, REACH_WIDTH * 0.3, 0.05,
+				REACH_WIDTH * 0.3, 0.02);
 		server.playSound(null, blockPosition(), SoundEvents.GENERIC_BIG_FALL, SoundSource.HOSTILE, 2.5f, 0.5f);
 	}
 
@@ -1131,7 +1150,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		double cy = getY();
 		double cz = getZ();
 		double h = getBbHeight();
-		double w = getBbWidth();
+		double w = REACH_WIDTH;
 		double progress = 1.0 - remaining / (double) WINDUP_TICKS;
 		Vec3 aim = target != null && target.isAlive()
 				? new Vec3(target.getX() - cx, 0, target.getZ() - cz)
@@ -1284,7 +1303,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		attackResolved = true;
 		Vec3 facing = Vec3.directionFromRotation(0, getYRot());
 		Vec3 center = position();
-		double reach = TitanConfig.attacks().sweepRange + getBbWidth() * 0.5;
+		double reach = TitanConfig.attacks().sweepRange + REACH_WIDTH * 0.5;
 		for (LivingEntity le : nearbyLiving(reach)) {
 			Vec3 flat = new Vec3(le.getX() - center.x, 0, le.getZ() - center.z);
 			if (flat.lengthSqr() > 1.0e-4 && flat.normalize().dot(facing) < 0.0) {
@@ -1295,9 +1314,9 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			le.setDeltaMovement(push.x * 2.6, 0.55, push.z * 2.6);
 			le.hurtMarked = true;
 		}
-		server.sendParticles(ParticleTypes.SWEEP_ATTACK, getX() + facing.x * getBbWidth() * 0.6,
-				getY() + getBbHeight() * 0.5, getZ() + facing.z * getBbWidth() * 0.6,
-				8, getBbWidth() * 0.6, 0.4, getBbWidth() * 0.6, 0.0);
+		server.sendParticles(ParticleTypes.SWEEP_ATTACK, getX() + facing.x * REACH_WIDTH * 0.6,
+				getY() + getBbHeight() * 0.5, getZ() + facing.z * REACH_WIDTH * 0.6,
+				8, REACH_WIDTH * 0.6, 0.4, REACH_WIDTH * 0.6, 0.0);
 		server.playSound(null, blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 2.6f, 0.4f);
 	}
 
@@ -1326,7 +1345,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		server.sendParticles(new net.minecraft.core.particles.DustParticleOptions(
 						new org.joml.Vector3f(1.0f, 0.82f, 0.15f), 2.6f),
-				getX(), getY() + 1.0, getZ(), 40, getBbWidth() * 0.5, 0.6, getBbWidth() * 0.5, 0.1);
+				getX(), getY() + 1.0, getZ(), 40, REACH_WIDTH * 0.5, 0.6, REACH_WIDTH * 0.5, 0.1);
 		server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3.0f, 0.5f);
 	}
 
@@ -1343,7 +1362,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		server.sendParticles(ParticleTypes.EXPLOSION, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		server.sendParticles(new net.minecraft.core.particles.DustParticleOptions(
 						new org.joml.Vector3f(1.0f, 0.82f, 0.15f), 2.6f),
-				getX(), getY() + 0.5, getZ(), 30, getBbWidth() * 0.5, 0.4, getBbWidth() * 0.5, 0.08);
+				getX(), getY() + 0.5, getZ(), 30, REACH_WIDTH * 0.5, 0.4, REACH_WIDTH * 0.5, 0.08);
 		server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.6f);
 	}
 
@@ -1360,7 +1379,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		server.sendParticles(new net.minecraft.core.particles.DustParticleOptions(
 						new org.joml.Vector3f(1.0f, 0.82f, 0.15f), 2.6f),
-				getX(), getY() + 0.5, getZ(), 40, getBbWidth() * 0.5, 0.5, getBbWidth() * 0.5, 0.1);
+				getX(), getY() + 0.5, getZ(), 40, REACH_WIDTH * 0.5, 0.5, REACH_WIDTH * 0.5, 0.1);
 		server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.0f, 0.4f);
 	}
 
@@ -1392,8 +1411,8 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		// (in front and to the right, just under shoulder height) -- the old spot was inside its own body.
 		Vec3 look = Vec3.directionFromRotation(0, yBodyRot);
 		Vec3 side = new Vec3(-look.z, 0, look.x);
-		Vec3 hold = position().add(0, getBbHeight() * 0.62, 0).add(look.scale(getBbWidth() * 1.05))
-				.add(side.scale(getBbWidth() * 0.5));
+		Vec3 hold = position().add(0, getBbHeight() * 0.62, 0).add(look.scale(REACH_WIDTH * 1.05))
+				.add(side.scale(REACH_WIDTH * 0.5));
 		player.teleportTo(hold.x, hold.y, hold.z);
 		player.setDeltaMovement(Vec3.ZERO);
 		player.fallDistance = 0;
@@ -1479,7 +1498,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		TitanBoulderEntity boulder = new TitanBoulderEntity(server, this, TitanBoulderEntity.itemForGround(ground));
 		// v0.14.4: released from above the head and a little forward, where the throw animation's hands are.
 		Vec3 from = position().add(0, getBbHeight() * 0.8, 0)
-				.add(Vec3.directionFromRotation(0, yBodyRot).scale(getBbWidth() * 0.5));
+				.add(Vec3.directionFromRotation(0, yBodyRot).scale(REACH_WIDTH * 0.5));
 		// Lead the target's current velocity a little -- a simple, dodgeable prediction.
 		Vec3 aim = target.position().add(target.getDeltaMovement().scale(8)).subtract(from);
 		double dist = aim.length();
@@ -1514,13 +1533,13 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		setDeltaMovement(chargeDirection.x * speed, getDeltaMovement().y, chargeDirection.z * speed);
 		hasImpulse = true;
 		chargeDistanceLeft -= speed;
-		TitanTerrain.breakAlongPath(server, position(), position().add(chargeDirection.scale(2)), getBbWidth());
+		TitanTerrain.breakAlongPath(server, position(), position().add(chargeDirection.scale(2)), REACH_WIDTH);
 		if (server.getGameTime() % 3 == 0) {
-			server.sendParticles(ParticleTypes.CLOUD, getX(), getY(), getZ(), 3, getBbWidth() * 0.3, 0.1, getBbWidth() * 0.3, 0.0);
+			server.sendParticles(ParticleTypes.CLOUD, getX(), getY(), getZ(), 3, REACH_WIDTH * 0.3, 0.1, REACH_WIDTH * 0.3, 0.0);
 		}
 
 		boolean hitSomething = false;
-		for (LivingEntity le : nearbyLiving(getBbWidth() * 0.6 + 1.0)) {
+		for (LivingEntity le : nearbyLiving(REACH_WIDTH * 0.6 + 1.0)) {
 			le.hurt(damageSources().mobAttack(this), scaleForPlayer(le, TitanConfig.attacks().chargeDamage));
 			double throwDist = TitanConfig.attacks().chargeThrowMin
 					+ getRandom().nextDouble() * (TitanConfig.attacks().chargeThrowMax - TitanConfig.attacks().chargeThrowMin);
@@ -1585,16 +1604,16 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			faceDirection(flat);
 			setAnim(Anim.LEAP_AIR, 0);
 			server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.5f);
-			server.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.5, getZ(), 3, getBbWidth() * 0.4, 0.2,
-					getBbWidth() * 0.4, 0.0);
-			server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.2, getZ(), 30, getBbWidth() * 0.6, 0.1,
-					getBbWidth() * 0.6, 0.08);
+			server.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.5, getZ(), 3, REACH_WIDTH * 0.4, 0.2,
+					REACH_WIDTH * 0.4, 0.0);
+			server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.2, getZ(), 30, REACH_WIDTH * 0.6, 0.1,
+					REACH_WIDTH * 0.6, 0.08);
 		}
 		if (leapPhase == 1) {
 			leapTick++;
 			fallDistance = 0;
 			if (leapTick % 3 == 0) {
-				leapWarningRing(server, leapTo, getBbWidth() * 0.5 + atk.leapCrushRadius);
+				leapWarningRing(server, leapTo, REACH_WIDTH * 0.5 + atk.leapCrushRadius);
 			}
 			if (leapTick > leapFlightTicks / 2 && onGround() && getDeltaMovement().y <= 0.0) {
 				leapLand(server); // came down early (a hill in the way) -- land here
@@ -1664,7 +1683,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		leapPhase = 2;
 		setDeltaMovement(0, getDeltaMovement().y, 0);
 		ringCenter = position();
-		ringRadius = getBbWidth() * 0.5 + atk.leapCrushRadius;
+		ringRadius = REACH_WIDTH * 0.5 + atk.leapCrushRadius;
 		ringHit.clear();
 		for (LivingEntity le : nearbyLiving(atk.leapCrushRadius + 1.0)) {
 			double dx = le.getX() - getX();
@@ -1685,7 +1704,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 		server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1, 0, 0, 0, 0);
 		server.sendParticles(new net.minecraft.core.particles.DustParticleOptions(
 						new org.joml.Vector3f(1.0f, 0.82f, 0.15f), 2.6f),
-				getX(), getY() + 0.5, getZ(), 40, getBbWidth() * 0.6, 0.4, getBbWidth() * 0.6, 0.1);
+				getX(), getY() + 0.5, getZ(), 40, REACH_WIDTH * 0.6, 0.4, REACH_WIDTH * 0.6, 0.1);
 		server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.5f, 0.35f);
 		server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.5f, 0.6f);
 	}
@@ -1719,7 +1738,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			server.playSound(null, blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 4.0f, 0.55f);
 			server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
 			Vec3 mouth = position().add(0, getBbHeight() * 0.9, 0)
-					.add(Vec3.directionFromRotation(0, yBodyRot).scale(getBbWidth() * 0.5));
+					.add(Vec3.directionFromRotation(0, yBodyRot).scale(REACH_WIDTH * 0.5));
 			server.sendParticles(ParticleTypes.SONIC_BOOM, mouth.x, mouth.y, mouth.z, 1, 0, 0, 0, 0);
 			for (LivingEntity le : inRange) {
 				le.hurt(damageSources().mobAttack(this), scaleForPlayer(le, atk.roarDamage));
@@ -1729,7 +1748,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			summonMinions(server, inRange);
 		}
 		if (roarTick % 5 == 1) {
-			double stop = getBbWidth() * 0.5 + 4.0;
+			double stop = REACH_WIDTH * 0.5 + 4.0;
 			for (LivingEntity le : inRange) {
 				Vec3 to = new Vec3(getX() - le.getX(), 0, getZ() - le.getZ());
 				double d = to.length();
@@ -1832,6 +1851,153 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	 * face-first) -- the body stays until it has finished. Was 30 ticks and no animation.
 	 */
 	public static final int DEATH_TICKS = 90;
+	// ---------------- v0.18.7 body hit-boxes ----------------
+
+	/** How far (blocks) a posed body box can reach outside the vanilla box: the search margin for ray tests. */
+	public static final double BODY_REACH_MARGIN = 12.0;
+
+	private String locoClip;
+	private int locoStart;
+	private boolean locoRunning;
+	private TitanBody.Box[] bodyBoxes;
+	private int bodyTick = Integer.MIN_VALUE;
+	private double bodyX, bodyY, bodyZ;
+	private float bodyYawKey, bodyHeadKey, bodyPitchKey;
+
+	/** The synced animation and the tick it started, on whichever side this is. */
+	private Anim sideAnim() {
+		return level().isClientSide() ? clientAnim : currentAnim();
+	}
+
+	private int sideAnimStart() {
+		return level().isClientSide() ? clientAnimStart : serverAnimStart;
+	}
+
+	/**
+	 * Which loop the main controller is on when no move is playing (idle / walk / run by the actual speed, with the
+	 * renderer's thresholds) and when it started, so the leg boxes follow the gait the client draws. Both sides.
+	 */
+	private void trackLocomotion() {
+		Anim a = sideAnim();
+		if ((a != Anim.NONE && a != Anim.SWAT) || isDeadOrDying()) {
+			locoClip = null;
+			return;
+		}
+		double dx = getX() - xo;
+		double dz = getZ() - zo;
+		double speed = Math.sqrt(dx * dx + dz * dz);
+		locoRunning = locoRunning ? speed > WALK_BELOW : speed > RUN_ABOVE;
+		String clip = speed > 0.025 ? (locoRunning ? "run" : "walk") : "idle";
+		if (!clip.equals(locoClip)) {
+			locoClip = clip;
+			locoStart = tickCount;
+		}
+	}
+
+	/**
+	 * The body's 14 posed hit-boxes this tick (head, chest, belly, hips, upper arms, forearms, fists, thighs, shins),
+	 * from the same model and clips the client draws ({@link TitanBody}). Every ray test that goes through
+	 * {@code ProjectileUtil} -- the crosshair, arrows and other projectiles, and most powers' aim -- meets these instead
+	 * of the vanilla box ({@code TitanBodyRayMixin}). Null only if the model files couldn't be read.
+	 */
+	public TitanBody.Box[] bodyBoxes() {
+		if (bodyBoxes != null && bodyTick == tickCount && bodyX == getX() && bodyY == getY() && bodyZ == getZ()
+				&& bodyYawKey == yBodyRot && bodyHeadKey == yHeadRot && bodyPitchKey == getXRot()) {
+			return bodyBoxes;
+		}
+		Anim a = isDeadOrDying() ? Anim.DEATH : sideAnim();
+		int since = tickCount - sideAnimStart();
+		TitanBody.Layer main;
+		TitanBody.Layer overlay = null;
+		if (a == Anim.NONE || a == Anim.SWAT) {
+			String clip = locoClip == null ? "idle" : locoClip;
+			main = new TitanBody.Layer(clip, Math.max(0, tickCount - locoStart - ANIM_TRANSITION) / 20.0);
+			if (a == Anim.SWAT) {
+				double t = Math.max(0, since - UPPER_TRANSITION) / 20.0;
+				if (t <= TitanBody.clipLength("swat")) {
+					overlay = new TitanBody.Layer("swat", t);
+				}
+			}
+		} else {
+			double t = Math.max(0, since - ANIM_TRANSITION) / 20.0;
+			String clip = a.name().toLowerCase(java.util.Locale.ROOT);
+			if (a == Anim.CHARGE && t >= TitanBody.clipLength("charge")) {
+				t -= TitanBody.clipLength("charge");
+				clip = "charge_run";
+			}
+			main = new TitanBody.Layer(clip, t);
+		}
+		float w = switch (a) {
+			case NONE, SWAT -> 1.0f;
+			case PUNCH, GRAB, BOULDER, SWEEP, STOMP, SLAM, SHOCKWAVE, CHARGE -> 0.45f;
+			default -> 0.0f;
+		};
+		double yaw = net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(yHeadRot - yBodyRot), -60.0f, 60.0f) * w;
+		double pitch = net.minecraft.util.Mth.clamp(getXRot(), -35.0f, 30.0f) * w;
+		bodyBoxes = TitanBody.pose(main, overlay, yaw, pitch, position(), yBodyRot);
+		bodyTick = tickCount;
+		bodyX = getX();
+		bodyY = getY();
+		bodyZ = getZ();
+		bodyYawKey = yBodyRot;
+		bodyHeadKey = yHeadRot;
+		bodyPitchKey = getXRot();
+		return bodyBoxes;
+	}
+
+	/** The box (vanilla box plus every posed body box) a player's reach is checked against. */
+	public AABB reachBounds() {
+		AABB out = getBoundingBox();
+		TitanBody.Box[] boxes = bodyBoxes();
+		if (boxes != null) {
+			for (TitanBody.Box b : boxes) {
+				out = out.minmax(b.bounds());
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The nearest body box the segment {@code from -> to} meets (grown by {@code inflate}) and where it enters, or
+	 * null. {@code startInside} counts a segment starting inside a box as a hit at {@code from}, like vanilla's
+	 * crosshair pick. Falls back to the vanilla box if the model couldn't be read.
+	 */
+	public BodyHit clipBody(Vec3 from, Vec3 to, double inflate, boolean startInside) {
+		TitanBody.Box[] boxes = bodyBoxes();
+		if (boxes == null) {
+			AABB box = getBoundingBox().inflate(inflate);
+			if (startInside && box.contains(from)) {
+				return new BodyHit(null, from, 0.0);
+			}
+			return box.clip(from, to).map(v -> new BodyHit(null, v, from.distanceToSqr(v))).orElse(null);
+		}
+		BodyHit best = null;
+		for (TitanBody.Box b : boxes) {
+			if (startInside && b.contains(from, inflate)) {
+				return new BodyHit(b.part(), from, 0.0);
+			}
+			var hit = b.clip(from, to, inflate);
+			if (hit.isPresent()) {
+				double d = from.distanceToSqr(hit.get());
+				if (best == null || d < best.distanceSqr()) {
+					best = new BodyHit(b.part(), hit.get(), d);
+				}
+			}
+		}
+		return best;
+	}
+
+	/** A ray meeting the body: which part (null = the vanilla-box fallback), where, and how far (squared). */
+	public record BodyHit(TitanBody.Part part, Vec3 location, double distanceSqr) {
+	}
+
+	/** Test hook: play {@code anim} as if it started {@code ticksAgo} ticks ago (no duration, no attack logic). */
+	public void debugPose(Anim anim, int ticksAgo) {
+		setAnim(anim, 0);
+		serverAnimStart = tickCount - ticksAgo;
+		bodyTick = Integer.MIN_VALUE;
+	}
+
 	/** Clip tick at which the falling body hits the ground (generator constant DEATH_IMPACT). */
 	public static final int DEATH_IMPACT_CLIP_TICK = 62;
 
@@ -1911,6 +2077,7 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 	@Override
 	public void tick() {
 		super.tick();
+		trackLocomotion();
 		if (deathTicks < 0) {
 			return;
 		}
@@ -1919,8 +2086,8 @@ public class TitanEntity extends RaidUndead implements GeoEntity {
 			Vec3 dir = fallDirection();
 			if (elapsed == 26 + ANIM_TRANSITION) {
 				// knees hit the ground
-				server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 30, getBbWidth() * 0.5, 0.2,
-						getBbWidth() * 0.5, 0.05);
+				server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 30, REACH_WIDTH * 0.5, 0.2,
+						REACH_WIDTH * 0.5, 0.05);
 				server.playSound(null, blockPosition(), SoundEvents.GENERIC_BIG_FALL, SoundSource.HOSTILE, 3.0f, 0.4f);
 			}
 			if (elapsed == DEATH_IMPACT_CLIP_TICK + ANIM_TRANSITION) {

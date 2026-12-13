@@ -76,6 +76,16 @@ public class TitanBoulderEntity extends ThrowableItemProjectile {
 		}
 	}
 
+	/**
+	 * v0.18.7: never the Titan that threw it. Its body boxes (raised hands, head) can sit on the rock's path as it leaves,
+	 * and vanilla lets a projectile hit its owner once it has cleared the owner's (now narrower) vanilla box -- the rock
+	 * would burst in its own hands.
+	 */
+	@Override
+	protected boolean canHitEntity(Entity entity) {
+		return entity != getOwner() && super.canHitEntity(entity);
+	}
+
 	@Override
 	protected void onHitEntity(EntityHitResult result) {
 		super.onHitEntity(result);

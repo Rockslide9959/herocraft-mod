@@ -1,4 +1,4 @@
-# The Titan (world boss) — reference (v0.14.20)
+# The Titan (world boss) — reference (v0.18.7)
 
 Not the Titan Shifter hero power (see `TITANSHIFTER_REFERENCE.md`). A very rare Overworld wilderness boss.
 Package `com.projecthero.mod.titan` (`TitanConfig`, `TitanThreat`, `TitanSpawner`, `TitanTerrain`,
@@ -74,7 +74,8 @@ and the rib cavity glow (`titan_glowmask.png`, `AutoGlowingGeoLayer`).
   fails if a strike keyframe is off its tick or a clip outlasts the server's animation.
 - **Scale**: the model is authored in model pixels; `TitanRenderer.MODEL_SCALE` (5.8277, printed by the generator)
   makes the rest pose exactly the 18-block hit-box height. Hit-box, `SCALE` and every gameplay number are
-  unchanged. It is wider than the hit-box (~16 blocks arm to arm); the hit-box is the same pillar as before.
+  unchanged. It is wider than its vanilla box (~16 blocks arm to arm); since v0.18.7 hits land on the posed body boxes
+  (see "Body hit-boxes" below), not the vanilla box.
 - **Sync**: unchanged -- `TitanEntity.Anim` in `DATA_ANIM` (ordinal + bump counter). `DEATH` was appended.
 - **Controllers** (`TitanEntity.registerControllers`): `main` plays the synced clip (restarted whenever a new one
   arrives, even the same move twice), otherwise `idle` / `walk` / `run` by the actual horizontal speed (run
@@ -104,6 +105,45 @@ and the rib cavity glow (`titan_glowmask.png`, `AutoGlowingGeoLayer`).
   `src/client/java/com/projecthero/mod/client/TitanV01420DebugHarness.java`, call `init()` from
   `onInitializeClient`, run `runClient` with `PROJECTHERO_TITAN_DEBUG=1`, optionally
   `PROJECTHERO_TITAN_ONLY=idle,walk,roar,...`) tours every clip and screenshots it into `run/screenshots`.
+
+## Body hit-boxes (v0.18.7)
+
+The vanilla box is only the movement/terrain box now: **4.4 x 18** (`BODY_WIDTH`; was 5.54 x 18, the full zombie
+frame, whose corners stuck out past the legs). What a player can hit is 14 oriented boxes posed every tick
+(`TitanBody`, `TitanEntity.bodyBoxes()`), each the bounds of its bones' plain cubes in the bone's own frame (spikes,
+chains, claws, rags left out). Rest sizes, blocks (w x h x d):
+
+| Part | Size | | Part | Size |
+|---|---|---|---|---|
+| head (+ jaw) | 4.4 x 4.7 x 4.3 | | upper arm (each) | 3.4 x 5.1 x 3.5 |
+| chest (+ hump, neck) | 7.6 x 7.3 x 6.4 | | forearm (each) | 3.7 x 3.8 x 3.6 |
+| belly | 6.4 x 3.1 x 5.0 | | fist (hand + fingers) | 3.2 x 3.5 x 3.4 |
+| hips | 6.1 x 2.2 x 4.3 | | thigh / shin (+ foot) | 3.9 x 3.9 x 3.9 / 3.1 x 4.2 x 6.0 |
+
+- **Posing**: the boxes come from `geo/titan.geo.json` and `animations/titan.animation.json` (the files the client
+  draws), evaluated with the generator's own forward kinematics and keyframe easings, on both sides. Clip and time are
+  the renderer's: the synced `Anim` (clip tick = ticks since it started - `ANIM_TRANSITION`; Charge runs on into
+  `charge_run`), otherwise idle / walk / run by actual speed (same thresholds), and the Swat overlaid on the upper body.
+  The neck follows the look yaw/pitch with the renderer's weights. The controller's 4-tick blend and the hurt flinch
+  are not modelled (a box can be a few degrees off for those 4 ticks). Walk-cycle phase is tracked per side, so on a
+  laggy connection the leg boxes can be slightly out of step with the drawn legs.
+- **Ray tests**: `TitanBodyRayMixin` wraps both of vanilla's `ProjectileUtil.getEntityHitResult` searches: the
+  crosshair pick (melee and look-aim powers) and the projectile search (arrows, tridents, thrown items, projectile
+  powers). Vanilla's loop skips Titans; `TitanBodyRays.pick` then tests their body boxes (Titans found around the
+  search box grown by `BODY_REACH_MARGIN` 12, so a ray through only a fist or the head still finds it). The hit is
+  the Titan itself, so armour, the threat table, Smite and every power's living-entity check are unchanged. These
+  are not separate part entities, so there are no extra entity ids to sync.
+- **Reach**: `TitanBodyReachMixin` makes the server's attack/interact reach check measure to `reachBounds()`
+  (vanilla box + all body boxes), so hitting a fist out past the vanilla box isn't rejected as too far.
+- **Unchanged**: every move's reach, sweep, crush ring, grab hold point and corridor carving use `REACH_WIDTH` (the
+  old 5.54), so no gameplay number moved. Area attacks from powers still test the vanilla box. Powers that do their own
+  `getBoundingBox().clip` instead of `ProjectileUtil` (about 36 call sites) still meet the (narrower) vanilla box;
+  `TitanEntity.clipBody` is there for them. The boulder and the grab never ray-test the Titan's own body (its own
+  projectile filter excludes its owner, and the boxes are not entities, so nothing collides with them).
+- **Debug**: with F3+B the boxes are drawn over the model (head red, torso yellow, arms cyan, legs green).
+- Test: `TitanBodyHitboxGameTests` (arrow and crosshair rays hit the head and both fists, which sit outside the old
+  box; shots into the old box's empty corners miss; the fist box follows the Punch wind-up and strike).
+- Screenshots: `docs/screenshots/v0.18.7/titan_hitboxes/`.
 
 ## Config keys added in v0.14.4
 
