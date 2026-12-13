@@ -33,7 +33,7 @@ public final class VegetaScenes {
 			keys(CameraKey.at(0, 3.0, 1.5, 28f, 1.55), CameraKey.at(I_FLASH - 1, 2.8, 1.5, 34f, 1.55),
 					CameraKey.at(I_FLASH, 4.2, 1.3, 62f, 1.35).cut().shake(0.35f), CameraKey.at(I_LINE1 - 1, 4.0, 1.3, 58f, 1.35),
 					CameraKey.at(I_LINE1, 2.3, 1.62, -40f, 1.62).cut(), CameraKey.at(I_LINE1_END + 5, 2.1, 1.62, -48f, 1.62),
-					CameraKey.at(I_LINE2, 2.3, 1.55, 58f, 1.55).cut(), CameraKey.at(I_BLITZ - 1, 2.0, 1.55, 50f, 1.55),
+					CameraKey.at(I_LINE2, 2.4, 1.55, -32f, 1.55).cut(), CameraKey.at(I_BLITZ - 1, 2.1, 1.55, -40f, 1.55),
 					CameraKey.at(I_BLITZ, 6.5, 2.4, 25f, 1.1).cut().shake(0.3f), CameraKey.at(I_LINE3 - 1, 6.0, 2.2, 32f, 1.1),
 					CameraKey.at(I_LINE3, 2.6, 0.9, 205f, 1.75).cut(), CameraKey.at(I_END - 10, 2.3, 1.0, 195f, 1.7),
 					CameraKey.at(I_END, 4.0, 2.0, 160f, 1.4));

@@ -45,6 +45,11 @@ public class VegetaRenderer extends HumanoidMobRenderer<VegetaEntity, VegetaRend
 	}
 
 	@Override
+	protected boolean shouldShowName(VegetaEntity entity) {
+		return false; // no name tag under the crosshair: the trial bar names him
+	}
+
+	@Override
 	protected void scale(VegetaEntity entity, PoseStack pose, float partial) {
 		pose.scale(0.9375f, 0.9375f, 0.9375f); // a player's size
 	}

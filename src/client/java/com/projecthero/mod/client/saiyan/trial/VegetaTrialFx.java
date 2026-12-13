@@ -69,6 +69,7 @@ public final class VegetaTrialFx {
 		CinematicClient.register(VegetaScenes.INTRO.id, new Intro());
 		CinematicClient.register(VegetaScenes.WIN.id, new Win());
 		CinematicClient.register(VegetaScenes.FAIL.id, new Fail());
+		CinematicClient.actor(e -> e instanceof com.projecthero.mod.saiyan.trial.VegetaEntity); // his close-ups put the lens right by him
 	}
 
 	/** One spoken line: from..to ticks, the speaker (true = Vegeta) and its lang key. */

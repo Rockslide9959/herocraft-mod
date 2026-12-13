@@ -166,11 +166,30 @@ public final class CinematicClient {
 	 * v0.18.5: {@code e} stands between the cutscene camera (at x, y, z) and its owner, so it is not drawn (CinematicClearViewMixin):
 	 * a mob thrown into the shot must not fill the frame.
 	 */
+	/**
+	 * v0.18.7: entities a scene is about (Vegeta in his trial close-ups) are never hidden by {@link #blocksView}, however near the lens.
+	 */
+	private static final java.util.List<java.util.function.Predicate<net.minecraft.world.entity.Entity>> ACTORS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	public static void actor(java.util.function.Predicate<net.minecraft.world.entity.Entity> isActor) {
+		ACTORS.add(isActor);
+	}
+
 	public static boolean blocksView(net.minecraft.world.entity.Entity e, double x, double y, double z) {
 		Playing s = mine();
 		Minecraft mc = Minecraft.getInstance();
 		if (s == null || mc.player == null || e == mc.player || e.getId() == s.owner) {
 			return false;
+		}
+		for (int id : s.ids) {
+			if (e.getId() == id) {
+				return false;
+			}
+		}
+		for (java.util.function.Predicate<net.minecraft.world.entity.Entity> act : ACTORS) {
+			if (act.test(e)) {
+				return false;
+			}
 		}
 		Vec3 cam = new Vec3(x, y, z), target = mc.player.position().add(0, mc.player.getBbHeight() * 0.55, 0);
 		double reach = cam.distanceTo(target);
