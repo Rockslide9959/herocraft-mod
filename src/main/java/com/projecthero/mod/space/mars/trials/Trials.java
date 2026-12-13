@@ -906,6 +906,7 @@ public final class Trials {
 	// ---------------------------------------------------------------- getting out
 
 	private static void win(ServerPlayer p, TrialTeam t) {
+		com.projecthero.mod.viltrumite.ViltrumClears.safeRecord(p, com.projecthero.mod.viltrumite.ViltrumClears.Planet.MARS); // v0.18.7: the Viltrumite invasion trigger
 		boolean first = !MarsFreedom.isFree(p);
 		p.setAttached(MarsFreedom.WINS, MarsFreedom.wins(p) + 1);
 		List<ItemStack> prize = TrialRewards.roll(p, first, t.champion);

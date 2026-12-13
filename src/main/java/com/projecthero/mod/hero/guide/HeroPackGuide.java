@@ -703,6 +703,11 @@ public final class HeroPackGuide {
 		return gambitChapterIndex() + 1;
 	}
 
+	/** v0.18.7 the Viltrumite invasion: right after Rogue, last so no index moves. */
+	public static int viltrumInvasionChapterIndex() {
+		return rogueChapterIndex() + 1;
+	}
+
 	public static Chapter rogueChapter() {
 		return chapters().get(rogueChapterIndex());
 	}
@@ -3024,6 +3029,16 @@ public final class HeroPackGuide {
 		// v0.18.2: Gambit (gambitChapterIndex), right after the X-Gene; filed under Mutants
 		out.add(buildGambitChapter());
 		out.add(buildRogueChapter()); // rogueChapterIndex
+		// v0.18.7: the Viltrumite invasion (viltrumInvasionChapterIndex), after Rogue so no index moves; filed under Events
+		out.add(chapter("projecthero.guide.viltrum_invasion", lines -> {
+			para(lines, "projecthero.guide.viltrum_invasion.body");
+			for (String section : new String[]{"trigger", "scout", "invasion", "outposts", "pressure", "soldiers", "bosses", "finale", "endings",
+					"viltrum", "rewards", "commands"}) {
+				blank(lines);
+				head(lines, "projecthero.guide.viltrum_invasion." + section);
+				para(lines, "projecthero.guide.viltrum_invasion." + section + ".body");
+			}
+		}));
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3163,6 +3178,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == viltrumInvasionChapterIndex()) {
+			return "projecthero:viltrumite_core"; // v0.18.7
 		}
 		if (chapterIndex == rogueChapterIndex()) {
 			return "projecthero:rogue_suit_chestplate";
@@ -3425,6 +3443,7 @@ public final class HeroPackGuide {
 				{ CH_SENTINEL_PURGE }, { CH_ULTRON }, { CH_ULTRON_CONTAGION }, { CH_FROST_GIANTS }, { CH_GALACTUS }, { CH_CRIME } }) {
 			events.add(new IndexEntry(all.get(row[0]).title(), 2, row[0]));
 		}
+		events.add(new IndexEntry(all.get(viltrumInvasionChapterIndex()).title(), 2, viltrumInvasionChapterIndex())); // v0.18.7
 		sub(events, "projecthero.guide.sub.bosses");
 		for (int ch : new int[] { CH_TITAN, CH_ABYSSAL_BEHEMOTH, CH_OATHBREAKER, CH_CARNAGE }) {
 			events.add(new IndexEntry(all.get(ch).title(), 2, ch));

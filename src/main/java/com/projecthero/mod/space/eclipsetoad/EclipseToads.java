@@ -187,6 +187,7 @@ public final class EclipseToads {
 
 	/** One fighter's share: {@code gameplay/eclipse_toad}, experience, and the Moonfolk's thanks. */
 	static void reward(ServerPlayer p) {
+		com.projecthero.mod.viltrumite.ViltrumClears.safeRecord(p, com.projecthero.mod.viltrumite.ViltrumClears.Planet.MOON); // v0.18.7: the Viltrumite invasion trigger
 		var table = p.server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("gameplay/eclipse_toad")));
 		for (ItemStack s : table.getRandomItems(new LootParams.Builder(p.serverLevel()).withParameter(LootContextParams.ORIGIN, p.position())
 				.withParameter(LootContextParams.THIS_ENTITY, p).create(LootContextParamSets.GIFT))) {

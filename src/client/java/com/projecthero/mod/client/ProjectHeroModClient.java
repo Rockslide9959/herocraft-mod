@@ -178,6 +178,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.saiyan.ape.ApeControlClient.initialize(); // v0.18.5: the Great Ape's fight for control
 		com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.initialize(); // v0.18.5: the God ritual and Blue awakening cutscenes
 		com.projecthero.mod.client.saiyan.trial.VegetaTrialFx.initialize(); // v0.18.7: Vegeta, his Saiyan Blood trial cutscenes
+		com.projecthero.mod.client.viltrumite.ViltrumClient.initialize(); // v0.18.7: the Viltrumite invasion
 		com.projecthero.mod.client.spin.SpinClient.initialize(); // v0.17.3: the Spin -- HUD, Golden Rectangle, balls, effects
 		com.projecthero.mod.client.starfire.StarfireClient.initialize(); // v0.17.3: Starfire -- HUD gauge, glow overlays, eye beams, bolts, fx
 		com.projecthero.mod.client.titans.TitansTogetherHud.initialize(); // v0.17.3: the Titans Together badge

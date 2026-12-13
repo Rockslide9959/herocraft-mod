@@ -305,6 +305,7 @@ public final class AresArena {
 
 	/** One fighter's share of a beaten Colossus: their own roll of {@code entities/ares_colossus} (the Core included) and its experience. */
 	public static void reward(ServerPlayer p) {
+		com.projecthero.mod.viltrumite.ViltrumClears.safeRecord(p, com.projecthero.mod.viltrumite.ViltrumClears.Planet.MARS); // v0.18.7: the Viltrumite invasion trigger
 		var table = p.server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, AresColossusEntity.LOOT));
 		LootParams params = new LootParams.Builder(p.serverLevel())
 				.withParameter(LootContextParams.THIS_ENTITY, p)

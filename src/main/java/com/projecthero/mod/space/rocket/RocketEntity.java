@@ -474,6 +474,9 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 			}
 		});
 		n.moving = false;
+		if (next == Phase.CRUISE && to() == Place.EARTH) {
+			com.projecthero.mod.viltrumite.ViltrumScout.homeward(riders); // v0.18.7: the shadow that follows an informed crew home
+		}
 	}
 
 	private void land(ServerLevel level, RocketData.Record r) {
@@ -491,6 +494,15 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 				p.removeAttached(Rockets.TICKET);
 				p.fallDistance = 0;
 			}
+		}
+		if (here == Place.EARTH) { // v0.18.7: the Viltrumite scout comes 60 s after an informed crew lands home
+			List<ServerPlayer> home = new ArrayList<>();
+			for (UUID id : crew) {
+				if (getServer().getPlayerList().getPlayer(id) instanceof ServerPlayer p) {
+					home.add(p);
+				}
+			}
+			com.projecthero.mod.viltrumite.ViltrumScout.landed(level, home);
 		}
 		launcher = null;
 		crew.clear();

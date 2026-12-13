@@ -3,6 +3,9 @@
   "values": [
     "projecthero:omnitrix_containment_pod",
     "projecthero:star_forge",
-    "#projecthero:space_needs_diamond_tool"
+    "#projecthero:space_needs_diamond_tool",
+    "projecthero:viltrumite_hull",
+    "projecthero:viltrumite_hull_lit",
+    "projecthero:viltrumite_core"
   ]
 }

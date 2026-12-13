@@ -142,6 +142,7 @@ public final class MarsWorm {
 
 	/** One fighter's share: {@code gameplay/sandworm}, experience, and the blade for their first worm. */
 	static void reward(ServerPlayer p, boolean first) {
+		com.projecthero.mod.viltrumite.ViltrumClears.safeRecord(p, com.projecthero.mod.viltrumite.ViltrumClears.Planet.MARS); // v0.18.7: the Viltrumite invasion trigger
 		var table = p.server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("gameplay/sandworm")));
 		List<ItemStack> loot = new java.util.ArrayList<>(table.getRandomItems(
 				new LootParams.Builder(p.serverLevel()).withParameter(LootContextParams.ORIGIN, p.position()).withParameter(LootContextParams.THIS_ENTITY, p).create(LootContextParamSets.GIFT)));

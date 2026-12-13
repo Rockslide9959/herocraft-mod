@@ -248,6 +248,7 @@ public final class BeltWorm {
 
 	/** One fighter's share: the loot table, some of the ore it swallowed, experience and the advancement. */
 	static void reward(ServerPlayer p, Vec3 at, int swallowed) {
+		com.projecthero.mod.viltrumite.ViltrumClears.safeRecord(p, com.projecthero.mod.viltrumite.ViltrumClears.Planet.BELT); // v0.18.7: the Viltrumite invasion trigger
 		List<ItemStack> loot = loot(p.serverLevel(), at, p);
 		int extra = Math.min(24, swallowed / 4);
 		if (extra > 0) {
