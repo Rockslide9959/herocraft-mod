@@ -2564,8 +2564,8 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.saiyan.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
-			// v0.18.2: the core, every form, then every key
-			for (String section : new String[]{"getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "ritual_beacon", "outfits", "potara", "tail", "changing", "signature", "kaioken", "ssj", "ssj2", "ssj3", "flicker",
+			// v0.18.2: the core, every form, then every key (v0.18.7: "trial" -- Vegeta's trial after the new Saiyan Blood recipe)
+			for (String section : new String[]{"getting", "trial", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "ritual_beacon", "outfits", "potara", "tail", "changing", "signature", "kaioken", "ssj", "ssj2", "ssj3", "flicker",
 					"ssg", "ssb", "ssb_kaioken", "calm", "ultra", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");

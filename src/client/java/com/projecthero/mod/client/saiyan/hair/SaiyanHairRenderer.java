@@ -2,7 +2,6 @@ package com.projecthero.mod.client.saiyan.hair;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -53,13 +52,41 @@ public final class SaiyanHairRenderer {
 	private record Mesh(float[] xyz, int[] rgb, byte[] part, byte[] face) {
 	}
 
-	private static final Map<SaiyanLook, Mesh> MESHES = new EnumMap<>(SaiyanLook.class);
+	private static final Map<String, Mesh> MESHES = new HashMap<>();
 	private static final Mesh NONE = new Mesh(new float[0], new int[0], new byte[0], new byte[0]);
 
 	private SaiyanHairRenderer() {
 	}
 
-	/** The model a look wears, or null for the player's own hair. */
+	/**
+	 * v0.18.7: the model {@code look} wears in a hair style. Vegeta's ({@code vegeta}) is ONE upswept shape in every form (the user: his
+	 * hair stays the same regardless of form), coloured like the Goku-style hair of that form, and black in Base and Kaioken (where the
+	 * Goku style shows the player's own hair). Super Saiyan 3 keeps Vegeta's shape in SSJ3's gold (no long mane), Super Saiyan 4 his
+	 * shape in SSJ4's black with the red sheen (the red body fur is drawn by {@code SaiyanSsj4Fur} as before). Null = his own hair.
+	 */
+	public static String model(SaiyanLook look, boolean vegeta) {
+		if (!vegeta) {
+			return model(look);
+		}
+		return "veg_" + switch (look) {
+			case SSJ, SSJ_FULL_POWER -> "ssj";
+			case SSJ2 -> "ssj2";
+			case SSJ3 -> "ssj3";
+			case SSJ4 -> "ssj4";
+			case SSG -> "ssg";
+			case SSB, SSB_KAIOKEN -> "ssb";
+			case UI_SIGN -> "ui_sign";
+			case UI_MASTERED -> "ui";
+			default -> "base";
+		};
+	}
+
+	/** v0.18.7: Vegeta's hair for {@code p} (the N menu's Hair Style row; the server's choice or the local player's unechoed one). */
+	public static boolean vegeta(Player p) {
+		return com.projecthero.mod.client.saiyan.SaiyanLookScreen.look(p, Saiyan.LOOK_HAIR_VEGETA);
+	}
+
+	/** The Goku-style model a look wears, or null for the player's own hair. */
 	private static String model(SaiyanLook look) {
 		return switch (look) {
 			case SSJ, SSJ_FULL_POWER -> "ssj";
@@ -76,21 +103,26 @@ public final class SaiyanHairRenderer {
 
 	// ---------------------------------------------------------------- growing in and out (client tick)
 
-	/** Numbers and a look only. {@code look} null = his own hair. */
+	/** Numbers and a model name only. {@code model} null = his own hair. */
 	private static final class State {
-		SaiyanLook look;
+		String model;
+		/** v0.18.7: Vegeta's one shape changing colour: the old palette's model, fading out over 6 ticks. */
+		String from;
+		float mixO = 1f, mix = 1f;
 		float grownO, grown;
 		boolean shrinking;
 	}
+
+	private static final float RECOLOUR = 1f / 6f;
 
 	private static final Map<UUID, State> STATES = new HashMap<>();
 	/** Set by PlayerModelMixin just before the layers draw that player: another suit covers his head. */
 	private static boolean suited;
 
-	private static SaiyanLook wanted(Player p) {
+	private static String wanted(Player p) {
 		SaiyanLook scene = com.projecthero.mod.client.saiyan.scene.SaiyanSceneFx.hairLook(p); // v0.18.5: the Blue awakening's hair
 		SaiyanLook look = scene != null ? scene : SaiyanFx.look(p);
-		return Saiyan.hasPower(p) && !com.projecthero.mod.client.saiyan.SaiyanLookScreen.hairOff(p) && !SaiyanFx.form(p).ape() && model(look) != null ? look : null;
+		return Saiyan.hasPower(p) && !com.projecthero.mod.client.saiyan.SaiyanLookScreen.hairOff(p) && !SaiyanFx.form(p).ape() ? model(look, vegeta(p)) : null;
 	}
 
 	public static void tick(Minecraft mc) {
@@ -99,24 +131,28 @@ public final class SaiyanHairRenderer {
 			return;
 		}
 		for (Player p : mc.level.players()) {
-			SaiyanLook want = wanted(p);
+			String want = wanted(p);
 			State s = STATES.get(p.getUUID());
 			if (s == null) {
 				s = new State();
-				s.look = want;
+				s.model = want;
 				s.grown = s.grownO = 1f;
 				STATES.put(p.getUUID(), s);
 				continue;
 			}
 			s.grownO = s.grown;
+			s.mixO = s.mix;
+			s.mix = Math.min(1f, s.mix + RECOLOUR);
 			s.shrinking = false;
-			if (want != s.look) {
-				// the old hair draws in, then the new grows out (the same model, only a new name: nothing to see)
-				boolean same = want != null && s.look != null && model(want).equals(model(s.look));
-				if (same) {
-					s.look = want;
-				} else if (s.look == null || s.grown <= 0.21f) {
-					s.look = want;
+			if (!java.util.Objects.equals(want, s.model)) {
+				// the old hair draws in, then the new grows out; v0.18.7: Vegeta's one shape only changes colour, fading across
+				boolean recolour = want != null && s.model != null && want.startsWith("veg_") && s.model.startsWith("veg_") && s.grown >= 1f;
+				if (recolour) {
+					s.from = s.model;
+					s.model = want;
+					s.mix = s.mixO = 0f;
+				} else if (s.model == null || s.grown <= 0.21f) {
+					s.model = want;
 					s.grown = s.grownO = 0f;
 				} else {
 					s.grown -= 0.2f;
@@ -134,10 +170,10 @@ public final class SaiyanHairRenderer {
 		SaiyanScalp.clear();
 	}
 
-	/** The look whose hair shows on him now, or null. */
-	private static SaiyanLook shown(Player p) {
+	/** The model whose hair shows on him now, or null. */
+	private static String shown(Player p) {
 		State s = STATES.get(p.getUUID());
-		return s == null || suited || p.isInvisible() || p.isSpectator() || !Saiyan.hasPower(p) || headgear(p) ? null : s.look;
+		return s == null || suited || p.isInvisible() || p.isSpectator() || !Saiyan.hasPower(p) || headgear(p) ? null : s.model;
 	}
 
 	/** Something worn over the head. The Green Lantern suit has no helmet, and a Spider-Man mask can be pulled off. */
@@ -184,12 +220,12 @@ public final class SaiyanHairRenderer {
 	/** The head's top and half its width, model units. */
 	private static final float SCALP = -0.5f, SIDE = 0.25f;
 
-	private static Mesh mesh(SaiyanLook look) {
-		return MESHES.computeIfAbsent(look, l -> {
+	private static Mesh mesh(String model) {
+		return MESHES.computeIfAbsent(model, l -> {
 			try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(
-					SaiyanHairRenderer.class.getResourceAsStream("/assets/projecthero/saiyan_hair/" + model(l) + ".bin")))) {
+					SaiyanHairRenderer.class.getResourceAsStream("/assets/projecthero/saiyan_hair/" + l + ".bin")))) {
 				int n = in.readInt();
-				float[] squash = squash(model(l));
+				float[] squash = squash(l);
 				Mesh m = new Mesh(new float[n * 12], new int[n], new byte[n], new byte[n]);
 				for (int i = 0; i < n; i++) {
 					for (int k = 0; k < 12; k++) {
@@ -228,7 +264,7 @@ public final class SaiyanHairRenderer {
 
 	/** From SaiyanLayer. */
 	public static void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, PlayerModel<?> model, float partial, float age) {
-		SaiyanLook look = shown(p);
+		String look = shown(p);
 		if (look == null || !model.head.visible) {
 			return;
 		}
@@ -247,7 +283,12 @@ public final class SaiyanHairRenderer {
 		float k = 1f - Mth.lerp(partial, st.grownO, st.grown);
 		float grow = st.shrinking ? 1f - k : 1f - k * k * k + 0.5f * k * k * (1f - k); // quick out, a little past full length, then back
 		Mesh mesh = mesh(look);
-		boolean dark = look == SaiyanLook.SSJ4 || look == SaiyanLook.UI_SIGN;
+		Mesh from = st.from == null || st.mix >= 1f ? null : mesh(st.from);
+		if (from != null && from.rgb.length != mesh.rgb.length) {
+			from = null;
+		}
+		float mix = Mth.lerp(partial, st.mixO, st.mix);
+		boolean dark = dark(look) && (from == null || dark(st.from));
 		int lit = dark ? light : LightTexture.pack(Math.max(LightTexture.block(light), 13), Math.max(LightTexture.sky(light), 13));
 		ModelPart head = model.head;
 		pose.pushPose();
@@ -294,7 +335,7 @@ public final class SaiyanHairRenderer {
 				}
 			}
 			Matrix4f m = parts[part];
-			int rgb = mesh.rgb[i], quadLight = lit;
+			int rgb = from == null ? mesh.rgb[i] : lerpRgb(from.rgb[i], mesh.rgb[i], mix), quadLight = lit;
 			if (shellT >= 0f) {
 				int c = com.projecthero.mod.client.saiyan.scene.SceneShell.hairColour(shellT, 1.5f - (xyz[o + 1] + xyz[o + 4] + xyz[o + 7] + xyz[o + 10]) / 4f, i,
 						mesh.face[i]);
@@ -318,6 +359,50 @@ public final class SaiyanHairRenderer {
 				at.transformPosition(x, y, z, V);
 				// the shading is painted into the colours; one upward normal keeps the game's own lighting flat over it
 				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, hurt, quadLight, normal.x, normal.y, normal.z);
+			}
+		}
+		pose.popPose();
+	}
+
+	/** v0.18.7: the black and near-black hairs are lit by the world; the rest glow a little. */
+	private static boolean dark(String model) {
+		return switch (model) {
+			case "ssj4", "ui_sign", "veg_base", "veg_ssj4", "veg_ui_sign" -> true;
+			default -> false;
+		};
+	}
+
+	private static int lerpRgb(int a, int b, float t) {
+		int r = Math.round(Mth.lerp(t, a >> 16 & 255, b >> 16 & 255)), g = Math.round(Mth.lerp(t, a >> 8 & 255, b >> 8 & 255));
+		return r << 16 | g << 8 | Math.round(Mth.lerp(t, a & 255, b & 255));
+	}
+
+	/**
+	 * v0.18.7: Vegeta's hair on a mob's head (the Vegeta of the Saiyan Blood trial): the same model the players wear, on the model's
+	 * head, lit by the world, no growing and no culling.
+	 */
+	public static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, int overlay, ModelPart head, String modelName) {
+		renderOn(pose, buffers, light, overlay, head, modelName, 0xFFFFFF, 255);
+	}
+
+	/** The same, multiplied by {@code tint} at {@code alpha} (under 255: see-through, the afterimages). */
+	public static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, int overlay, ModelPart head, String modelName, int tint, int alpha) {
+		Mesh mesh = mesh(modelName);
+		if (mesh == NONE || !head.visible) {
+			return;
+		}
+		pose.pushPose();
+		head.translateAndRotate(pose);
+		Matrix4f up = new Matrix4f(pose.last().pose());
+		Vector3f normal = pose.last().transformNormal(0f, -1f, 0f, new Vector3f());
+		VertexConsumer vc = buffers.getBuffer(alpha < 255 ? RenderType.entityTranslucent(WHITE) : RenderType.entityCutoutNoCull(WHITE));
+		float[] xyz = mesh.xyz;
+		for (int i = 0; i < mesh.rgb.length; i++) {
+			int c = mesh.rgb[i];
+			int argb = alpha << 24 | ((c >> 16 & 255) * (tint >> 16 & 255) / 255) << 16 | ((c >> 8 & 255) * (tint >> 8 & 255) / 255) << 8 | (c & 255) * (tint & 255) / 255;
+			for (int o = i * 12, e = o + 12; o < e; o += 3) {
+				up.transformPosition(xyz[o], xyz[o + 1], xyz[o + 2], V);
+				vc.addVertex(V.x, V.y, V.z, argb, 0.5f, 0.5f, overlay, light, normal.x, normal.y, normal.z);
 			}
 		}
 		pose.popPose();

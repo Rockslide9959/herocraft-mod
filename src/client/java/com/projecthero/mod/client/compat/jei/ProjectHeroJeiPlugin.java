@@ -206,6 +206,10 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.heart_shaped_herb_soup2"));
 		// v0.18.2: Wolverine -- bone claws first, then the chamber
 		xGene(registration);
+		// v0.18.7: Saiyan Blood -- its recipe page is the example layout (a ShapedRecipe underneath); the note says the ring is any order, and the trial
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.saiyan.item.SaiyanItems.SAIYAN_BLOOD),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.saiyan_blood"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.saiyan_blood.trial"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.item.WolverineItems.ADAMANTIUM_SERUM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),

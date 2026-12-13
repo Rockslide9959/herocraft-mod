@@ -66,11 +66,10 @@ public class SaiyanGameTests implements FabricGameTest {
 	public void bloodGrantsThePowerAsTheOnePrimary(GameTestHelper helper) {
 		ServerPlayer p = player(helper);
 		com.projecthero.mod.kryptonian.Kryptonian.grant(p);
-		ItemStack blood = new ItemStack(SaiyanItems.SAIYAN_BLOOD);
-		p.setItemInHand(InteractionHand.MAIN_HAND, blood);
-		ItemStack left = blood.finishUsingItem(p.level(), p);
+		// v0.18.7: drinking now goes through Vegeta's trial first; drink() is the grant at the end of a won trial
+		helper.assertTrue(com.projecthero.mod.saiyan.item.SaiyanBloodItem.drink(p), "the grant after the trial");
 		helper.assertTrue(Saiyan.hasPower(p), "drinking Saiyan Blood makes a Saiyan");
-		helper.assertTrue(left.is(Items.GLASS_BOTTLE), "the bottle comes back");
+		helper.assertTrue(p.getInventory().contains(new ItemStack(Items.GLASS_BOTTLE)), "the bottle comes back");
 		helper.assertTrue(!com.projecthero.mod.kryptonian.Kryptonian.hasPower(p), "it replaced the Kryptonian (one Primary)");
 		helper.assertTrue(HeroTiers.holdsHero(p, Saiyan.KEY), "HeroTiers knows the key");
 		helper.assertTrue(Saiyan.ki(p) == 100f && Saiyan.form(p) == SaiyanForm.BASE && Saiyan.hasTail(p), "100 Ki (v0.18.5: the bar halved), Base, a tail");

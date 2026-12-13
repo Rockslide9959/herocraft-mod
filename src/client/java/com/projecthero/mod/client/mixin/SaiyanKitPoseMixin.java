@@ -25,6 +25,7 @@ public abstract class SaiyanKitPoseMixin {
 			float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player) {
 			SaiyanKitPose.apply(player, (HumanoidModel<?>) (Object) this);
+			com.projecthero.mod.client.saiyan.trial.VegetaTrialFx.pose(player, (HumanoidModel<?>) (Object) this); // v0.18.7: the trial scenes
 		}
 	}
 }

@@ -118,7 +118,55 @@ public class HairLab {
 		s = new Style("ui", "Mastered Ultra Instinct", 0x5F6A80, 0x8C98AE, 0xB4BFD0, 0xD6DEE8, 0xEEF3F8, 0xFFFFFF);
 		baseShape(s, 2);
 		a.add(s);
+		// v0.18.7: Vegeta's hair, ONE shape in every palette (user: "his hair stays the same regardless of form")
+		int[][] vr = { { 0x07070A, 0x0E0E14, 0x18181F, 0x24242E, 0x363642, 0x55556A }, GOLD,
+				{ 0x8E5A08, 0xC58A12, 0xEFB91E, 0xFFDD38, 0xFFF07E, 0xFFFDDC }, { 0x8F5208, 0xBE7A12, 0xE6A41E, 0xFFCB34, 0xFFE36A, 0xFFF6BE },
+				{ 0x100C12, 0x19131B, 0x261C26, 0x372731, 0x4E333C, 0x6B4049 }, { 0x5E0A1E, 0x8E1230, 0xBE1E40, 0xE2345A, 0xF7607C, 0xFFA3AE },
+				{ 0x0B4A86, 0x1272BC, 0x1E9BE2, 0x3CC4F8, 0x82E4FF, 0xDCFAFF }, { 0x0C0E16, 0x171B28, 0x262D40, 0x3D4860, 0x72829E, 0xBCCBE0 },
+				{ 0x5F6A80, 0x8C98AE, 0xB4BFD0, 0xD6DEE8, 0xEEF3F8, 0xFFFFFF } };
+		String[] vn = { "base", "ssj", "ssj2", "ssj3", "ssj4", "ssg", "ssb", "ui_sign", "ui" };
+		for (int i = 0; i < vn.length; i++) {
+			s = new Style("veg_" + vn[i], "Vegeta (" + vn[i] + ")", vr[i]);
+			vegetaShape(s);
+			a.add(s);
+		}
 		return a;
+	}
+
+	/**
+	 * v0.18.7 Vegeta: a bare brow with a sharp widow's peak, then one tall flame standing straight up off the whole head -- the front
+	 * swept up and a little back, the crown tallest, the back and sides upswept too (nothing falls), short at the nape and temples.
+	 */
+	static void vegetaShape(Style s) {
+		// the front: rooted on the hairline, climbing up and back off the brow (no fringe)
+		s.k(0, 7.9, 3.4, .2, 16.8, -1.4, 0, 0, .5, 2.2, 1.7);
+		s.m(1.8, 7.8, 3.2, 2.4, 15.2, -1.2, .2, 0, .5, 2.0, 1.6, .7);
+		s.m(3.3, 7.5, 2.6, 4.1, 13.6, -1.4, .3, 0, .4, 1.7, 1.4, -.6);
+		// the sides: close to the head, standing up
+		s.m(3.9, 6.6, 0, 4.8, 12.6, -1.9, .3, 0, 0, 1.7, 1.4, .8);
+		s.m(4.0, 5.6, -1.8, 4.7, 10.6, -3.3, .3, 0, -.2, 1.5, 1.3, -.7);
+		// the crown: the tallest point, a little behind the middle
+		s.k(0, 8, -.8, 0, 19.2, -2.4, 0, 0, .3, 2.8, 2.2);
+		s.m(1.9, 7.9, -1.6, 3.0, 16.8, -3.4, .3, 0, .1, 2.3, 1.9, -.8);
+		// the back: upswept, never down the neck
+		s.k(0, 6.6, -4.0, .2, 15.4, -5.6, 0, 0, -.5, 2.4, 2.0);
+		s.m(2.6, 6.4, -3.6, 4.0, 14.0, -5.2, .4, 0, -.5, 2.1, 1.8, .9);
+		s.k(0, 4.2, -4.2, -.2, 11.2, -6.4, 0, 0, -.7, 2.2, 1.8);
+		s.m(2.4, 4.4, -4.0, 3.7, 11.4, -6.0, .4, 0, -.7, 1.9, 1.6, -.8);
+		s.m(1.6, 2.6, -4.2, 2.4, 7.8, -5.8, .2, 0, -.5, 1.5, 1.3, .6);
+		// the widow's peak: thin strands up off an M-shaped hairline, low in the middle, high at the temples
+		double[][] peak = { { 0, 5.7 }, { .9, 6.2 }, { -.9, 6.2 }, { 1.9, 6.8 }, { -1.9, 6.8 }, { 3.0, 7.2 }, { -3.0, 7.2 } };
+		for (double[] q : peak) {
+			Lock l = s.k(q[0], q[1], 4.25, q[0] * 1.1, q[1] + 4.6, 2.4, 0, 0, .7, 1.05, .6);
+			l.broad = v(1, 0, 0);
+			l.tone = .5;
+		}
+		s.hairline = 7.0;
+		s.templeY = 5.6;
+		s.side = 2.6;
+		s.nape = 2.2;
+		s.bare = true;
+		s.peak = true;
 	}
 
 	/** Goku's Super Saiyan: one flame standing on the head, swept up and a little back, a heavy fringe. */

@@ -37,6 +37,9 @@ public final class SaiyanItems {
 	public static void initialize() {
 		SAIYAN_BLOOD = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("saiyan_blood"),
 				new SaiyanBloodItem(new Item.Properties().rarity(Rarity.EPIC)));
+		// v0.18.7: the Golden Apple in the centre, the ring in any order (SaiyanBloodRecipe)
+		SaiyanBloodRecipe.SERIALIZER = Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, ProjectHeroMod.id("saiyan_blood"),
+				new SaiyanBloodRecipe.Serializer());
 		KI_BEACON = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("ki_beacon"), new KiBeaconBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD)
 				.strength(50f, 3600000f).sound(SoundType.LODESTONE).lightLevel(s -> 12).noOcclusion().pushReaction(PushReaction.BLOCK)));
 		BlockItem beacon = new BlockItem(KI_BEACON, new Item.Properties().rarity(Rarity.RARE)) {

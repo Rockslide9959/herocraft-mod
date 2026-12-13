@@ -253,6 +253,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.undead.UndeadMod.clearSessionState(); // v0.17.3
 		com.projecthero.mod.saiyan.SaiyanMod.clearSessionState(); // v0.17.3
 		com.projecthero.mod.cinematic.Cinematics.clearStatics(); // v0.18.5: running cutscenes (UUID-keyed)
+		com.projecthero.mod.saiyan.trial.VegetaTrial.clearSessionState(); // v0.18.7: Vegeta's Saiyan Blood trials (UUIDs, boss bars)
 		com.projecthero.mod.saiyan.scene.BlueAwakening.clearStatics(); // v0.18.5: boss damage ledgers, waiting Blue awakenings (UUID-keyed)
 		com.projecthero.mod.saiyan.potara.Potara.clearSessionState(); // v0.18.2: Potara fusions, first-worn times, cooldowns (UUID-keyed)
 		com.projecthero.mod.saiyan.ape.SaiyanApe.clearSessionState(); // v0.18.2: Great Ape runs (players)

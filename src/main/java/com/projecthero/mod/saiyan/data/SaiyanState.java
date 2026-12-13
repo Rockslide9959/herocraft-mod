@@ -29,6 +29,8 @@ public final class SaiyanState {
 			POSES_OFF = "idle_poses_off";
 	/** v0.18.7 N menu (user: "add the ability to turn off auras in the N menu for saiyans"): the body aura switched off (on when absent). */
 	public static final String AURA_OFF = "aura_off";
+	/** v0.18.7 N menu: the hair style -- Vegeta's upswept flame instead of the Goku-style hairs (absent = Goku). */
+	public static final String HAIR_VEGETA = "hair_veg";
 
 	public boolean hasPower;
 	public float ki;

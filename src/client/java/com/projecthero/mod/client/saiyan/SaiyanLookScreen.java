@@ -30,7 +30,8 @@ import net.minecraft.world.entity.player.Player;
  * box below the switches (the TooltipWrap rule). A click (or 1-5) takes effect at once: the server saves it for good and syncs it to
  * every client ({@link Saiyan#lookBits}), and until that echo arrives the local player is drawn with the new choice, so the preview
  * and the world never lag. The left well is a live 3D preview of the player that turns slowly (drag it to turn it yourself). Saiyan
- * gold on the form wheel's dark panel. N, Esc or Done closes it. Doesn't pause.
+ * gold on the form wheel's dark panel. N, Esc or Done closes it. Doesn't pause. v0.18.7: a <b>Hair Style</b> row (Goku / Vegeta): Vegeta's
+ * upswept hair, one shape in every form, coloured by the form like the Goku hair ({@link Saiyan#LOOK_HAIR_VEGETA}).
  */
 public final class SaiyanLookScreen extends Screen {
 	private static final int GOLD = 0xFFFFD84A, GOLD_DIM = 0xFF7A6220, TEXT = 0xFFF4ECD8, TEXT_DIM = 0xFFB8AC90, WARN = 0xFFFFA866;
@@ -49,7 +50,8 @@ public final class SaiyanLookScreen extends Screen {
 	private static final Choice[] CHOICES = { new Choice("hair", Saiyan.LOOK_HAIR_OFF, "on", "off"),
 			new Choice("tail", Saiyan.LOOK_TAIL_WRAP, "loose", "wrapped"), new Choice("ssj4_fur", Saiyan.LOOK_FUR_OFF, "on", "off"),
 			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off"),
-			new Choice("aura", Saiyan.LOOK_AURA_OFF, "on", "off") }; // v0.18.7
+			new Choice("aura", Saiyan.LOOK_AURA_OFF, "on", "off"), // v0.18.7
+			new Choice("hair_style", Saiyan.LOOK_HAIR_VEGETA, "goku", "vegeta") }; // v0.18.7: Vegeta's hair, every form
 
 	/** The local player's look bits not yet echoed by the server: which bits are pending, their values, and when each was set. */
 	private static int pendingMask, pendingBits;
@@ -140,7 +142,7 @@ public final class SaiyanLookScreen extends Screen {
 	protected void init() {
 		openedAt = net.minecraft.Util.getMillis();
 		panelW = Math.min(this.width - 16, 360);
-		panelH = Math.min(this.height - 36, 236);
+		panelH = Math.min(this.height - 36, 258); // v0.18.7: room for the 7th row (Hair Style) and its description
 		left = (this.width - panelW) / 2;
 		top = Math.max(6, (this.height - 30 - panelH) / 2);
 		wellW = Mth.clamp(panelW / 3, 76, 112);
@@ -361,6 +363,9 @@ public final class SaiyanLookScreen extends Screen {
 		SaiyanForm form = SaiyanFx.form(p);
 		if (c.bit == Saiyan.LOOK_TAIL_WRAP) {
 			return !Saiyan.hasTail(p) ? "screen.projecthero.saiyan_look.tail.lost" : form.ape() ? "screen.projecthero.saiyan_look.tail.ape" : null;
+		}
+		if (c.bit == Saiyan.LOOK_HAIR_VEGETA && hairOff(p)) {
+			return "screen.projecthero.saiyan_look.hair_style.hair_off";
 		}
 		if ((c.bit == Saiyan.LOOK_FUR_OFF || c.bit == Saiyan.LOOK_SASH_OFF || c.bit == Saiyan.LOOK_BANDS_OFF) && form != SaiyanForm.SSJ4) {
 			return "screen.projecthero.saiyan_look.ssj4_only";

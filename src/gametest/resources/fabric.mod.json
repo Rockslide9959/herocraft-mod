@@ -330,6 +330,7 @@
       "com.projecthero.mod.gametest.BlackPantherPlaneV0177GameTests",
       "com.projecthero.mod.gametest.LevelTimeScaleV0177GameTests",
       "com.projecthero.mod.gametest.SaiyanGameTests",
+      "com.projecthero.mod.gametest.VegetaTrialGameTests",
       "com.projecthero.mod.gametest.SaiyanCutsceneGameTests",
       "com.projecthero.mod.gametest.SaiyanTravelGameTests",
       "com.projecthero.mod.gametest.SaiyanApeGameTests",
