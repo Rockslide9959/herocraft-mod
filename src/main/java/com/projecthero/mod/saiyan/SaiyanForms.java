@@ -85,8 +85,8 @@ public final class SaiyanForms {
 	public static boolean unlocked(Player p, SaiyanForm f) {
 		return switch (f) {
 			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> true;
-			case KAIOKEN_10 -> has(p, K10); // v0.18.5: time at x4 (v0.18.7: 3 min)
-			case KAIOKEN_20 -> has(p, K10) && has(p, K20); // v0.18.5: time at x10 (v0.18.7: 3 min)
+			case KAIOKEN_10 -> has(p, K10); // v0.18.5: time at x4 (v0.18.7: 1:30)
+			case KAIOKEN_20 -> has(p, K10) && has(p, K20); // v0.18.5: time at x10 (v0.18.7: 1:30)
 			case SSJ -> has(p, SSJ) && !has(p, FULL);
 			case SSJ_FULL -> has(p, FULL);
 			case SSJ2 -> has(p, SSJ2);
@@ -599,7 +599,7 @@ public final class SaiyanForms {
 			case SSG -> Component.translatable(has(p, SSJ3) ? k + ".ready" : k);
 			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
 			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
-			// v0.18.7: "1:24 / 3:00 in Kaioken x4"
+			// v0.18.7: "0:42 / 1:30 in Kaioken x4"
 			case KAIOKEN_10 -> Component.translatable(k, spent(p, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS), clock((int) SaiyanConfig.KAIOKEN_X10_TICKS));
 			case KAIOKEN_20 -> Component.translatable(has(p, K10) ? k : k + ".locked", spent(p, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS),
 					clock((int) SaiyanConfig.KAIOKEN_X20_TICKS));
@@ -784,7 +784,7 @@ public final class SaiyanForms {
 					unlock(p, SSJ3, SaiyanForm.SSJ3);
 				}
 			}
-			case KAIOKEN_3 -> { // v0.18.5 Kaioken rework: time at x4 opens x10 (v0.18.7: 3 min)
+			case KAIOKEN_3 -> { // v0.18.5 Kaioken rework: time at x4 opens x10 (v0.18.7: 1:30)
 				if (!s.has(K10) && count(s, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS) >= SaiyanConfig.KAIOKEN_X10_TICKS) {
 					unlock(p, K10, SaiyanForm.KAIOKEN_10);
 				}

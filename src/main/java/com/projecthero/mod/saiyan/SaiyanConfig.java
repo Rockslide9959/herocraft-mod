@@ -76,10 +76,11 @@ public final class SaiyanConfig {
 	public static final double[] KAIOKEN_SPEED = { 0.10, 0.20, 0.30, 0.40, 0.50 };
 	/**
 	 * v0.18.5 Kaioken rework: time at x4 opens x10, time at x10 opens x20. v0.18.7 (user: "to unlock kaioken x10 player must be in kaioken
-	 * x4 for 3 minutes and to unlock kaioken x20 player must be in kaioken x10 for 3 minutes"): 3 min each (were 10). Only time in that
+	 * x4 for 3 minutes and to unlock kaioken x20 player must be in kaioken x10 for 3 minutes"): 3 min each (were 10); then (user: "kaioken x4 for 1 minute 30 seconds ... kaioken x10 for
+	 * 1 minute 30 seconds"): 1:30 each. Compiled-in constants, not a config file, so every world gets the new goal at once. Only time in that
 	 * exact step counts; it adds up across sessions in the saved progress (tk4 / tk10), so deaths and relogs keep it.
 	 */
-	public static final long KAIOKEN_X10_TICKS = 3L * MIN, KAIOKEN_X20_TICKS = 3L * MIN;
+	public static final long KAIOKEN_X10_TICKS = 90L * S, KAIOKEN_X20_TICKS = 90L * S;
 	/** v0.18.5 Kaioken rework: Z held this long steps Kaioken down instead of raising it. */
 	public static final int KAIOKEN_HOLD = 8;
 	public static final double SSJ_KNOCKBACK_RESIST = 0.50;

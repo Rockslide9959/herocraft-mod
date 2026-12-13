@@ -1,4 +1,4 @@
-// TEMP-HARNESS copy (v0.18.7 Saiyan: Forms-tab still of the Kaioken x10 / x20 time progress, 1:24 / 3:00 in Kaioken x4).
+// TEMP-HARNESS copy (v0.18.7 Saiyan: Forms-tab still of the Kaioken x10 / x20 time progress, 0:42 / 1:30 in Kaioken x4).
 //   node scratchpad/saiyan_charge_ape_harness_v0187.js install SaiyanKaiokenTabHarness SaiyanKaiokenTabCamMixin
 //   write run/saiyankaioken.flag = "<absolute out dir>"
 //   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
@@ -158,7 +158,7 @@ public final class SaiyanKaiokenTabHarness implements ClientModInitializer {
 			com.projecthero.mod.saiyan.data.SaiyanState n = Saiyan.state(p).copy();
 			n.progress.remove(SaiyanForms.K10);
 			n.progress.remove(SaiyanForms.K20);
-			n.progress.put(SaiyanForms.T_K4, 84L * 20L);
+			n.progress.put(SaiyanForms.T_K4, 42L * 20L);
 			n.progress.remove(SaiyanForms.T_K10);
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, n);
 		}));
@@ -167,7 +167,7 @@ public final class SaiyanKaiokenTabHarness implements ClientModInitializer {
 		at(44, () -> server(mc, p -> {
 			com.projecthero.mod.saiyan.data.SaiyanState n = Saiyan.state(p).copy();
 			n.progress.put(SaiyanForms.K10, 1L);
-			n.progress.put(SaiyanForms.T_K10, 135L * 20L);
+			n.progress.put(SaiyanForms.T_K10, 67L * 20L);
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.SAIYAN_STATE, n);
 		}));
 		at(50, () -> menu(mc, "Kaioken x20"));
