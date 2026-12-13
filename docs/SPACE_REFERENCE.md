@@ -432,7 +432,10 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
 - **The boots**: `SpaceSuit.magnetised` (a block within 1.3 under the feet, in space or on the ring) makes `zeroG` false and gravity 0.6.
 - **The look**: `SpaceGearMesh` draws `assets/projecthero/space_gear/*.json`, free quads hung on the player model's parts by
   `SpaceSuitRenderer`. Both are generated: `node scratchpad/space_gear_v0182/suit.js` (suit), `filler.js` (block model, moving parts,
-  icons, recipes), `sounds.js`. Don't edit the results by hand.
+  icons, recipes), `sounds.js`. Don't edit the results by hand. v0.18.7 refit (the suit was too bulky): it hugs the body like armour.
+  Helmet 9.8 px wide with 0.7 px bevels (clears the hat layer's corners), 1.3 px over the head; ear pods 5.75 px out; chest box 1 px proud;
+  air pack, tanks and jets 3.9 px behind the back at most; sleeves 0.36, leg shell 0.34, boots 0.5 px over the skin. Film harness:
+  `scratchpad/SuitFitFilmHarness.v0187.java.txt`.
 - **The Oxygen Filler**: 4 tanks + fuel, 24 s a tank, 3 tanks of air stored. Redstone = 1 tank, coal or charcoal = 4, blocks x9, only where
   `airAt` finds air (Earth, Moon villages). Cryo Ice, Frozen Methane, Helium-3 Canister = 1 each, anywhere. Hoppers take out only full tanks.
   `fillWearer` is the suited right-click.

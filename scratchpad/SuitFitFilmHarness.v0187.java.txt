@@ -1,0 +1,408 @@
+// v0.18.7 Space Suit refit film harness (self-driving, self-closing; watchdog 9 min). To use: copy to
+// src/client/java/com/projecthero/mod/client/SuitFitFilmHarness.java, add "com.projecthero.mod.client.SuitFitFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/suitfit.flag = "look" or "look move", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Output: run/space_suit_out. Remove both before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.SpaceMod;
+import com.projecthero.mod.space.filler.OxygenFiller;
+import com.projecthero.mod.space.filler.OxygenFillerBlock;
+import com.projecthero.mod.space.filler.OxygenFillerBlockEntity;
+import com.projecthero.mod.space.item.OxygenTankItem;
+import com.projecthero.mod.space.suit.SpaceSuit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/SuitFitFilmHarness.v0187.java.txt. */
+public final class SuitFitFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, frame, t;
+	private static final File OUT = new File("space_suit_out");
+	private static String modes;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static final List<Integer> AT = new ArrayList<>();
+	private static String filming;
+	private static final List<Entity> CAST = new ArrayList<>();
+	private static int nextId = -5000;
+
+	@Override
+	public void onInitializeClient() {
+		try {
+			if (!Files.exists(Path.of("suitfit.flag"))) {
+				return;
+			}
+			modes = Files.readString(Path.of("suitfit.flag"));
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		OUT.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SuitFitFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "suitfit-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				e.printStackTrace();
+			}
+		});
+	}
+
+	static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(OUT, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " at " + mc.player.position() + " v " + mc.player.getDeltaMovement() + " fuel " + SpaceSuit.state(mc.player).fuel()
+				+ " ground " + mc.player.onGround() + " magnet " + SpaceSuit.magnetised(mc.player));
+	}
+
+	/** {@code after} ticks after the step before. */
+	static void then(int after, Runnable r) {
+		AT.add(t += after);
+		PLAN.add(r);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SuitFitFilmHarness::createWorld);
+			}
+			return;
+		}
+		int tk = ++inWorldTicks;
+		if (filming != null && tk % 2 == 0) {
+			File dir = new File(OUT, "film_" + filming);
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%03d.png", frame++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+		if (tk == 40) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.fov().set(60);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.broadcastOptions();
+			server(p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(24000L + 3500);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+				p.getInventory().clearContent();
+			});
+			if (modes.contains("look")) {
+				look(mc);
+			}
+			if (modes.contains("views")) {
+				views(mc);
+			}
+			if (modes.contains("move")) {
+				move(mc);
+			}
+			then(20, () -> System.out.println("[HARNESS] done"));
+			then(30, () -> Runtime.getRuntime().halt(0));
+		}
+		if (tk > 60) {
+			for (int i = 0; i < AT.size(); i++) {
+				if (AT.get(i) == tk - 61) {
+					try {
+						PLAN.get(i).run();
+					} catch (Throwable e) {
+						e.printStackTrace();
+					}
+				}
+			}
+		}
+	}
+
+	static void wear(LivingEntity e) {
+		e.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SpaceItems.SPACE_HELMET));
+		e.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SpaceSuit.CHESTPLATE));
+		e.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SpaceSuit.LEGGINGS));
+		e.setItemSlot(EquipmentSlot.FEET, new ItemStack(SpaceSuit.BOOTS));
+	}
+
+	/** A stand-in player with the plain wide or slim skin. */
+	static RemotePlayer actor(Minecraft mc, boolean slim, double x, double z, float yaw) {
+		PlayerSkin skin = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/" + (slim ? "slim/alex.png" : "wide/steve.png")), null, null, null,
+				slim ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, true);
+		RemotePlayer a = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "Actor")) {
+			@Override
+			public PlayerSkin getSkin() {
+				return skin;
+			}
+
+			@Override
+			public boolean isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart part) {
+				return true;
+			}
+
+			@Override
+			public boolean shouldShowName() {
+				return false;
+			}
+		};
+		wear(a);
+		a.setId(nextId--);
+		a.moveTo(x, -60, z, yaw, 0);
+		a.setYBodyRot(yaw);
+		a.yBodyRotO = yaw;
+		a.setYHeadRot(yaw);
+		a.yHeadRotO = yaw;
+		mc.level.addEntity(a);
+		CAST.add(a);
+		return a;
+	}
+
+	static void clearCast() {
+		CAST.forEach(Entity::discard);
+		CAST.clear();
+	}
+
+	static void cam(double x, double eye, double z, float yaw, float pitch) {
+		server(p -> {
+			p.getAbilities().mayfly = p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(x, eye - 1.62, z, yaw, pitch);
+		});
+	}
+
+	private static void look(Minecraft mc) {
+		// the camera looks south (yaw 0) at the cast; an actor at yaw 180 faces it
+		then(0, () -> {
+			mc.options.hideGui = true;
+			cam(0.5, -58.6, 0.5, 0, 4);
+			for (int i = 0; i < 4; i++) {
+				actor(mc, false, 2.6 - i * 1.4, 4.6, new float[] { 180, 135, 90, 0 }[i]);
+			}
+		});
+		then(40, () -> shot("suit_wide"));
+		then(4, () -> {
+			clearCast();
+			for (int i = 0; i < 4; i++) {
+				actor(mc, true, 2.6 - i * 1.4, 4.6, new float[] { 180, 225, 270, 0 }[i]);
+			}
+		});
+		then(30, () -> shot("suit_slim"));
+		then(4, () -> {
+			clearCast();
+			actor(mc, false, 1.1, 2.5, 160);
+			actor(mc, true, -0.1, 2.5, 20);
+			cam(0.5, -58.5, 0.5, 0, 4);
+		});
+		then(30, () -> shot("suit_close"));
+		then(4, () -> {
+			clearCast();
+			cam(0.5, -58.4, 0.5, 0, 8);
+			RemotePlayer a = actor(mc, false, 3.2, 5, 140);
+			a.setPose(Pose.CROUCHING);
+			a = actor(mc, true, 1.7, 5, 20);
+			a.setPose(Pose.CROUCHING);
+			a = actor(mc, false, 0, 4.6, 110);
+			a.setPose(Pose.SWIMMING);
+			a = actor(mc, false, -2.2, 5, 150);
+			Entity boat = EntityType.BOAT.create(mc.level);
+			boat.setId(nextId--);
+			boat.moveTo(-2.2, -60, 5, 150, 0);
+			mc.level.addEntity(boat);
+			CAST.add(boat);
+			a.startRiding(boat, true);
+		});
+		then(40, () -> shot("suit_poses"));
+		then(4, () -> {
+			clearCast();
+			actor(mc, false, 2, 4.4, 30).setAttached(SpaceSuit.THRUST, SpaceSuit.UP);
+			actor(mc, false, 0.5, 4.4, 320).setAttached(SpaceSuit.THRUST, SpaceSuit.MOVE);
+			actor(mc, true, -1, 4.4, 20).setAttached(SpaceSuit.THRUST, SpaceSuit.BRAKE);
+		});
+		then(20, () -> shot("suit_jets"));
+		then(4, () -> {
+			clearCast();
+			RemotePlayer a = actor(mc, false, 2, 4.4, 200);
+			a.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+			a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+			a = actor(mc, true, 0.5, 4.4, 160);
+			a.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			a.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+			a.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+			a = actor(mc, true, -1, 4.4, 160);
+			a.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+		});
+		then(20, () -> shot("suit_mixed"));
+		// the suit turning, as a film
+		then(4, () -> {
+			clearCast();
+			cam(0.5, -58.7, 0.5, 0, 6);
+			actor(mc, false, 1.3, 3.2, 180);
+			actor(mc, true, -0.3, 3.2, 180);
+			film("suit_turn");
+		});
+		for (int i = 1; i <= 120; i++) {
+			float yaw = 180 + i * 3;
+			then(1, () -> CAST.forEach(e -> {
+				e.setYRot(yaw);
+				e.setYBodyRot(yaw);
+				e.setYHeadRot(yaw);
+			}));
+		}
+		then(2, () -> {
+			filming = null;
+			clearCast();
+			mc.options.hideGui = false;
+			server(SuitFitFilmHarness::wear);
+		});
+		then(20, () -> {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.player.setXRot(20);
+		});
+		then(20, () -> shot("suit_first_person"));
+		then(2, () -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+		then(3, () -> shot("suit_first_person_swing"));
+	}
+
+	static void film(String name) {
+		filming = name;
+		frame = 0;
+	}
+
+	/** Walking, crouch-walking, then rising and flying on the jets: a wide and a slim actor side by side, filmed from the side. */
+	private static void move(Minecraft mc) {
+		RemotePlayer[] a = new RemotePlayer[2];
+		double[] x = { 2.2, 3.4 };
+		double[] y = { -60, -60 };
+		then(4, () -> {
+			clearCast();
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			cam(0.5, -58.85, 1.2, 0, -6);
+		});
+		then(20, () -> {
+			a[0] = actor(mc, false, x[0], 4.4, 90);
+			a[1] = actor(mc, true, x[1], 4.4, 90);
+		});
+		then(6, () -> film("suit_move"));
+		for (int i = 0; i < 40; i++) {
+			then(1, () -> step(a, x, y, -0.09, 0, 90, false, 0));
+		}
+		for (int i = 0; i < 36; i++) {
+			then(1, () -> step(a, x, y, -0.04, 0, 90, true, 0));
+		}
+		for (int i = 0; i < 10; i++) {
+			then(1, () -> step(a, x, y, 0, 0, 180, false, 0));
+		}
+		for (int i = 0; i < 34; i++) {
+			then(1, () -> step(a, x, y, 0, 0.022, 180, false, SpaceSuit.UP));
+		}
+		for (int i = 0; i < 34; i++) {
+			then(1, () -> step(a, x, y, 0.07, 0, 270, false, SpaceSuit.MOVE));
+		}
+		then(2, () -> {
+			filming = null;
+			clearCast();
+		});
+	}
+
+	/** One actor at a time, close: front, 3/4, side and back, wide then slim. */
+	private static void views(Minecraft mc) {
+		String[] names = { "front", "34", "side", "back" };
+		float[] yaws = { 180, 145, 90, 0 };
+		then(4, () -> {
+			clearCast();
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			cam(0.5, -58.75, 0.5, 0, 2);
+		});
+		for (boolean slim : new boolean[] { false, true }) {
+			for (int i = 0; i < 4; i++) {
+				float yaw = slim ? 360 - yaws[i] : yaws[i];
+				String n = "view_" + (slim ? "slim_" : "wide_") + names[i];
+				then(20, () -> {
+					clearCast();
+					actor(mc, slim, 0.5, 3.1, yaw);
+				});
+				then(16, () -> shot(n));
+			}
+		}
+		then(2, SuitFitFilmHarness::clearCast);
+	}
+
+	static void step(RemotePlayer[] a, double[] x, double[] y, double dx, double dy, float yaw, boolean crouch, int thrust) {
+		for (int k = 0; k < a.length; k++) {
+			x[k] += dx;
+			y[k] += dy;
+			RemotePlayer p = a[k];
+			p.setShiftKeyDown(crouch);
+			p.setPose(crouch ? Pose.CROUCHING : Pose.STANDING);
+			p.setAttached(SpaceSuit.THRUST, thrust);
+			p.lerpTo(x[k], y[k], p.getZ(), yaw, 0, 1);
+			p.lerpHeadTo(yaw, 1);
+			p.setYBodyRot(yaw);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.getWindow().setWindowed(1024, 576);
+		LevelSettings settings = new LevelSettings("GEAR_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(),
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(5175L, true, false),
+				reg -> reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}
