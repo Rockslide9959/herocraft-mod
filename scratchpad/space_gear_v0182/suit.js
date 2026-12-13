@@ -3,6 +3,8 @@
 // v0.18.7: refitted to hug the player (was a bulky shell): helmet 11 -> 9.8 px wide (vanilla helmet 10), crown 2.1 -> 1.3 px over the head,
 // ear pods 6.9 -> 5.75 px out, chest box 1.9 -> 1 px proud, air pack + tanks 5.5 -> 3.9 px behind the back, smaller jets, arm/leg/boot
 // shells 0.15-0.3 px closer. Every piece clears the skin's outer layer (0.5 px) and the hat layer (0.5 px) inside the helmet.
+// v0.18.7 skin look: body, arms, legs and boots are now flat pixel-art layers (one cell per skin pixel, 0.3-0.45 px over the skin, like a
+// skin outer layer). Only the helmet and the back pack (tanks, jets, shoulder thrusters) and the neck ring stay 3D.
 'use strict';
 const path = require('path'), os = require('os');
 const { Mesh, D, cl, hash, render, skinBox, sheet, kit } = require('./mesh.js');
@@ -81,30 +83,61 @@ const GLASS = new Set([0, 1, 2, 8, 9]);
 	}
 }
 
+// ---- v0.18.7 skin look: body, arms, legs and boots are one thin box each (0.3-0.45 px over the skin, like a skin's outer layer),
+// painted as crisp pixel art, one cell per skin pixel. Only the helmet and the life-support pack (tanks, jets, shoulder thrusters) stay 3D.
+const SP = { W: [228, 222, 208], w: [206, 200, 186], s: [172, 168, 158], k: [60, 62, 68], t: [47, 128, 120], T: [32, 92, 86], c: [206, 120, 78], C: [150, 82, 52],
+	l: [130, 86, 54], L: [92, 60, 38], g: [152, 156, 160], G: [70, 73, 80], r: [236, 66, 44], y: [104, 226, 214], a: [250, 182, 72], n: [32, 42, 80], o: [246, 212, 116], x: [0, 0, 0, 0] };
+// rows: one string per skin-pixel row. Painted at one texel per cell, so the cells stay square-edged however the box is stretched
+function skin(rows, pal = SP) {
+	const s = seed++, f = (x, y) => { const ch = rows[y][x], c = pal[ch]; if (!c) throw new Error('no colour ' + ch); if (c[3] === 0) return c; return mul(c, (1 + (hash(x, y, s) - 0.5) * 0.07) * (x === 0 || x === rows[0].length - 1 ? 0.94 : 1)); };
+	f.cells = [rows[0].length, rows.length]; return f;
+}
+const fill = (ch, w, h) => skin(Array(h).fill(ch.repeat(w)));
+// a glow cell on a box face, just proud of it: face 'n'|'s'|'e'|'w', cell (cx, cy) of a cells grid (nx, ny)
+function lamp(part, b, face, nx, ny, cx, cy, m, key) {
+	const [x0, y0, z0, x1, y1, z1] = b, d = 0.02, Y0 = y0 + (y1 - y0) * cy / ny, Y1 = y0 + (y1 - y0) * (cy + 1) / ny;
+	const along = (a, c, i) => a + (c - a) * i / nx;
+	if (face === 'n') M.box(part, [along(x0, x1, cx), Y0, z0 - d, along(x0, x1, cx + 1), Y1, z0], { all: null, n: m }, { layer: 'glow', key });
+	if (face === 's') M.box(part, [along(x1, x0, cx + 1), Y0, z1, along(x1, x0, cx), Y1, z1 + d], { all: null, s: m }, { layer: 'glow', key });
+	if (face === 'w') M.box(part, [x0 - d, Y0, along(z1, z0, cx + 1), x0, Y1, along(z1, z0, cx)], { all: null, w: m }, { layer: 'glow', key });
+	if (face === 'e') M.box(part, [x1, Y0, along(z0, z1, cx), x1 + d, Y1, along(z0, z1, cx + 1)], { all: null, e: m }, { layer: 'glow', key });
+}
+
 // ---- body
 {
-	const L = 0.5, b = [-4 - L, -0.35, -2 - L, 4 + L, 12.2, 2 + L];
-	const strap = (x, y, W, H) => { // the leather harness, a canvas zip flap down the middle
-		const c = Math.min(x, W - 1 - x); if (y < H * 0.62 && c >= 3 && c <= 5) return mul(LEATHER, (c === 3 ? 1.15 : c === 5 ? 0.72 : 0.95) * (y % 6 === 2 && c === 4 ? 1.7 : 1));
-		if (y >= H * 0.78 && y < H * 0.78 + 4) { const r = y - Math.ceil(H * 0.78); return mul(LEATHER, [1.2, 0.95, 0.9, 0.65][cl(r, 0, 3)]); } return null;
-	};
-	M.box('body', b, { n: canvas({ q: 6, fold: true, deco: strap }), s: canvas({ q: 6, deco: (x, y, W, H) => y >= H * 0.78 && y < H * 0.78 + 4 ? mul(LEATHER, 0.9) : null }), e: canvas({ q: 6, deco: (x, y, W, H) => y >= H * 0.78 && y < H * 0.78 + 4 ? mul(LEATHER, 0.85) : null }), w: canvas({ q: 6, deco: (x, y, W, H) => y >= H * 0.78 && y < H * 0.78 + 4 ? mul(LEATHER, 0.85) : null }), u: canvas({ q: 0 }), d: canvas({ q: 0 }) });
-	// neck ring
+	const L = 0.3, b = [-4 - L, -L, -2 - L, 4 + L, 12 + L, 2 + L];
+	M.box('body', b, {
+		n: skin(['wWccccWw',
+			'WlWWWWlW',
+			'WlGGGGlW',
+			'WlryaGlW',
+			'WlggggLW',
+			'WlWWWWlW',
+			'tTttttTt',
+			'WlWsWWlW',
+			'wlWsWWlw',
+			'LLLccLLL',
+			'WWWsWWWW',
+			'swwswwws']),
+		s: skin(['wWccccWw',
+			'WlWWWWlW',
+			'WlWWWWlW',
+			'WlWWWWlW',
+			'WlWWWWlW',
+			'WlWWWWlW',
+			'tTttttTt',
+			'WlWWWWlW',
+			'wlWWWWlw',
+			'LLLLLLLL',
+			'WWWWWWWW',
+			'swwwwwws']),
+		e: skin(['wWWw', 'WWWW', 'WWsW', 'WWsW', 'WWsW', 'WWsW', 'tttt', 'WWsW', 'wWsw', 'LLLL', 'WWWW', 'swws']),
+		w: skin(['wWWw', 'WsWW', 'WsWW', 'WsWW', 'WsWW', 'WsWW', 'tttt', 'WsWW', 'wsWw', 'LLLL', 'WWWW', 'swws']),
+		u: skin(['cccccccc', 'cWWWWWWc', 'cWWWWWWc', 'cccccccc']), d: fill('w', 8, 4)
+	});
+	lamp('body', b, 'n', 8, 12, 2, 3, RED, 'red'); lamp('body', b, 'n', 8, 12, 3, 3, CYAN, 'cyan'); lamp('body', b, 'n', 8, 12, 4, 3, AMBER, 'amber');
+	// neck ring under the helmet
 	M.loft('body', [ring(-0.75, 0.86), ring(-0.75, 0.91), ring(0.5, 0.94)].map(r => r.map(p => [p[0], p[1], p[2] * 0.6])), (i, r) => r ? copper() : dark());
-	// belt buckle
-	M.box('body', [-1.1, 9.25, -2.9, 1.1, 11.0, -2.45], copper());
-	// chest pack: iron case, dial, switches, lamps
-	const face = (x, y, W, H) => {
-		const m = art(['.kkkk..nnnn', 'kwwwrk.nggn', 'kwwrwk.nngn', 'kwrwwk.nnnn', '.kkkk..'], { k: [40, 42, 46], w: [236, 230, 210], r: [196, 48, 36], s: [226, 222, 208], n: [28, 46, 50], g: [110, 214, 190] }, 0, 1)(x, y); return m || null; };
-	M.box('body', [-2.9, 2.7, -3.5, 2.9, 7.0, -2.4], { all: iron(), n: iron({ rivet: false, deco: face }), u: white(), d: dark() });
-	M.box('body', [-3.1, 6.7, -3.65, 3.1, 7.3, -2.4], copper());
-	M.box('body', [1.8, 5.65, -3.72, 2.35, 6.2, -3.45], RED, { layer: 'glow', key: 'red' }); M.box('body', [0.9, 5.65, -3.72, 1.45, 6.2, -3.45], CYAN, { layer: 'glow', key: 'cyan' }); M.box('body', [0.0, 5.65, -3.72, 0.55, 6.2, -3.45], AMBER, { layer: 'glow', key: 'amber' });
-	// hoses: pack to collar, and one down to the hip port
-	const hose = ribs([84, 87, 94], 2), H = { key: 'hose', sides: 6 };
-	for (const s of [-1, 1]) { M.tube('body', [[2.0, 3.1, -3.1], [2.5, 2.1, -3.35], [3.2, 1.3, -3.3], [3.5, 0.4, -2.85]].map(p => [p[0] * s, p[1], p[2]]), 0.42, hose, H); M.tube('body', [[3.5, 0.75, -3.1], [3.52, 0.1, -2.7]].map(p => [p[0] * s, p[1], p[2]]), 0.6, copper(), { sides: 6 }); }
-	M.tube('body', [[-2.6, 6.4, -3.05], [-3.5, 7.4, -3.3], [-3.8, 8.8, -3.25], [-3.5, 10.2, -2.85]], 0.42, hose, H); M.tube('body', [[-3.5, 9.9, -2.95], [-3.45, 10.6, -2.45]], 0.62, copper(), { sides: 6 });
-	// left breast: the mission patch on a leather tab
-	M.box('body', [2.95, 4.3, -2.85, 4.45, 6.3, -2.48], { all: leather(), n: leather({ deco: art(['nnn', 'nyn', 'nnt', 'tnn'], { n: [34, 44, 78], y: [246, 214, 120], t: TEAL }, 0, 0) }) });
 
 	// ---- the life-support pack and its jets
 	const pb = [-3.8, -0.3, 2.4, 3.8, 9.9, 4.5];
@@ -127,36 +160,28 @@ const GLASS = new Set([0, 1, 2, 8, 9]);
 	M.box('body', [-0.7, 1.0, 4.4, 0.7, 4.6, 4.95], dark()); M.box('body', [-0.4, 1.4, 4.85, 0.4, 2.2, 5.15], RED, { layer: 'glow', key: 'red' }); M.box('body', [-0.4, 2.6, 4.85, 0.4, 4.2, 5.1], CYAN, { layer: 'glow', key: 'cyan' });
 }
 
-// ---- arms (right arm space; mirrored for the left). wide: x -3..1, slim: x -2..1
-const PATCH = ['..nnnnn..', '.nnnnnsn.', 'nnyynnnnn', 'nyynnrnnn', 'nyynrrrnn', 'nyynnwnnn', 'nnyyynynn', '.nnnnnnn.', '..nnnnn..'], PPAL = { n: [30, 40, 76], s: [240, 240, 250], y: [246, 212, 116], r: [206, 74, 50], w: [240, 236, 224] };
+// ---- arms (right arm space; mirrored for the left). wide: x -3..1, slim: x -2..1. One box, a skin sleeve
+const ARM = ['WWWW', 'WWWW', 'WWWW', 'tttt', 'WWWW', 'WWWW', 'wwww', 'WWWW', 'WWWW', 'cccc', 'gggg', 'gsgs'];
 for (const slim of [false, true]) for (const side of ['right', 'left']) {
-	const part = side + '_arm' + (slim ? '_slim' : ''), w = slim ? 3 : 4, r = side === 'right', x0 = r ? 1 - w : -1, x1 = x0 + w;
-	const B = (y0, y1, i, iz = i) => [x0 - i, y0, -2 - iz, x1 + i, y1, 2 + iz], K = n => ({ key: 'arm' + n + (slim ? 's' : 'w') });
-	M.box(part, B(-2.4, 7.2, 0.36), canvas({ q: 7, fold: true }), K('s'));
-	M.box(part, B(-1.7, 0.7, 0.56), { all: canvas({ q: 0 }), d: ribs() }, K('cap')); M.box(part, B(-2.55, -1.7, 0.56), canvas({ q: 0, c: [232, 225, 208] }), { ...K('capt'), taper: { u: [0.82, 0.82], d: [1, 1] } });
-	M.box(part, B(0.7, 1.15, 0.46), ribs(), K('r1')); M.box(part, B(3.4, 5.1, 0.5), ribs(), K('r2'));
-	M.box(part, B(2.35, 2.95, 0.43), flat(TEAL), K('st'));
-	M.box(part, B(6.5, 7.5, 0.6), copper(), K('cu')); M.box(part, B(7.5, 10.4, 0.45), { all: canvas({ q: 0, c: [176, 172, 164], deco: (x, y, W, H) => y >= H - 3 && x % 2 === 1 ? [120, 116, 110] : null }), d: dark() }, K('gl')); M.box(part, B(8.2, 8.85, 0.54), leather(), K('kn'));
-	const X = r ? [x0 - 0.78, x0 - 0.58] : [x1 + 0.58, x1 + 0.78];
-	if (!r) M.box(part, [X[0], -2.5, -2.25, X[1], 2.0, 2.25], { all: flat([30, 40, 76]), e: (x, y) => { const c = PATCH[y] && PATCH[y][x]; return c && c !== '.' ? PPAL[c] : [0, 0, 0, 0]; }, n: null, s: null, u: null, d: null });
-	else { M.box(part, [X[0] - 0.05, 5.05, -1.4, X[1] + 0.2, 6.5, 1.4], iron()); M.box(part, [X[0] - 0.25, 5.3, -1.0, X[0] - 0.05, 6.2, 0.3], CYAN, { layer: 'glow', key: 'cyan' }); M.box(part, [X[0] - 0.25, 5.3, 0.6, X[0] - 0.05, 6.2, 1.0], AMBER, { layer: 'glow', key: 'amber' }); }
+	const part = side + '_arm' + (slim ? '_slim' : ''), w = slim ? 3 : 4, r = side === 'right', x0 = r ? 1 - w : -1, x1 = x0 + w, L = 0.3;
+	const b = [x0 - L, -2 - L, -2 - L, x1 + L, 10 + L, 2 + L], cut = rows => rows.map(q => q.slice(0, w));
+	const patch = ['WWWW', 'WnoW', 'WnnW', ...ARM.slice(3)], gadget = [...ARM.slice(0, 5), 'GyaG', 'GGGG', ...ARM.slice(7)];
+	const outer = skin(r ? gadget : patch), inner = skin(ARM);
+	M.box(part, b, { n: skin(cut(ARM)), s: skin(cut(ARM)), w: r ? outer : inner, e: r ? inner : outer, u: skin(cut(['wWWw', 'WWWW', 'WWWW', 'wWWw'])), d: fill('s', w, 4) });
+	if (r) { lamp(part, b, 'w', 4, 12, 1, 5, CYAN, 'cyan'); lamp(part, b, 'w', 4, 12, 2, 5, AMBER, 'amber'); }
 }
 
-// ---- legs + boots (x -2..2, y 0..12)
+// ---- legs + boots (x -2..2, y 0..12). The legs stop flush at the top so they never fight the body's hem
+const LEG = ['WWWW', 'WWWW', 'tttt', 'WWWW', 'WWWW', 'WWWW', 'WWWW', 'WWWW', 'WWWW', 'WWWW', 'WWWW', 'wwww'];
 for (const side of ['right', 'left']) {
-	const r = side === 'right', e = r ? 0 : 0.03, B = (y0, y1, i, o = {}) => [-2 - i + e, y0, -2 - i + e, 2 + i - e, y1, 2 + i - e], leg = side + '_leg', K = n => ({ key: 'leg' + n });
-	M.box(leg, B(-0.2, 9.5, 0.34), canvas({ q: 7, off: 3, fold: true }), K('s'));
-	M.box(leg, B(0.5, 1.9, 0.46), ribs(), K('r')); M.box(leg, B(6.0, 7.0, 0.46), ribs(), K('r2')); M.box(leg, B(2.5, 3.1, 0.41), flat(TEAL), K('st'));
-	M.box(leg, [-1.7, 4.2, -2.85, 1.7, 6.5, -2.25], leather(), { key: 'knee', taper: { u: [0.8, 1], d: [0.8, 1] } });
-	if (r) { M.box(leg, [-2.95, 2.9, -1.4, -2.3, 5.9, 1.4], canvas({ q: 0 }), {}); M.box(leg, [-3.08, 2.7, -1.52, -2.3, 3.7, 1.52], leather()); }
-	else { M.box(leg, [2.3, 3.2, -0.75, 2.85, 5.8, 0.75], dark()); M.box(leg, [2.42, 2.6, -0.38, 2.75, 3.2, 0.38], iron()); }
-	const boot = side + '_boot', sh = leather({ c: [104, 70, 48] });
-	M.box(boot, B(6.9, 7.8, 0.6), copper(), K('b0')); M.box(boot, B(7.8, 10.6, 0.5), { all: canvas({ q: 5, c: [206, 198, 180] }) }, K('b1'));
-	M.box(boot, B(8.6, 9.3, 0.58), sh, K('b2'));
-	M.box(boot, [-2.55 + e, 9.7, -3.0 + e, 2.55 - e, 11.2, 2.55 - e], sh, { key: 'b3' }); M.box(boot, [-2.4 + e, 9.5, -3.2 + e, 2.4 - e, 11.2, -2.0], copper({ rivet: true }), { key: 'b4', taper: { u: [0.86, 0.8], d: [1, 1] } });
-	M.box(boot, [-2.7 + e, 11.15, -3.35 + e, 2.7 - e, 11.98, 2.7 - e], dark(), { key: 'sole' });
-	for (const s of [-1, 1]) { const q = s < 0 ? [-2.86, 11.35, -2.0, -2.66, 11.7, 2.0] : [2.66, 11.35, -2.0, 2.86, 11.7, 2.0]; M.box(boot, q, RED, { layer: 'glow', key: 'mag' }); }
-	M.box(boot, [-1.1, 8.0, 2.45, 1.1, 10.4, 3.0], dark({ rivet: true }), { key: 'b5' });
+	const r = side === 'right', e = r ? 0 : 0.03, leg = side + '_leg', boot = side + '_boot';
+	const lb = [-2.28 + e, 0, -2.28 + e, 2.28 - e, 12.28, 2.28 - e];
+	const knee = LEG.map((q, i) => i === 4 ? 'WggW' : i === 5 ? 'WssW' : q), hip = (r ? ['WllW', 'WLLW'] : ['WggW', 'WsgW']).concat(LEG.slice(2));
+	M.box(leg, lb, { n: skin(knee), s: skin(LEG), w: skin(r ? hip : LEG), e: skin(r ? LEG : hip), u: fill('W', 4, 4), d: fill('w', 4, 4) });
+	const bb = [-2.42 + e, 7, -2.42 + e, 2.42 - e, 12.42, 2.42 - e];
+	M.box(boot, bb, { n: skin(['cccc', 'WWWW', 'WWWW', 'ssss', 'GGGG']), s: skin(['cccc', 'WWWW', 'WggW', 'ssss', 'GGGG']), e: skin(['cccc', 'WWWW', 'WWWW', 'ssss', 'GrrG']), w: skin(['cccc', 'WWWW', 'WWWW', 'ssss', 'GrrG']),
+		u: fill('c', 4, 4), d: skin(['GGGG', 'GkkG', 'GkkG', 'GGGG']) });
+	for (const f of ['e', 'w']) for (const cx of [1, 2]) lamp(boot, bb, f, 4, 5, cx, 4, RED, 'mag');
 }
 M.save(path.join(A, 'textures/entity/space_suit.png'), path.join(A, 'space_gear/space_suit.json'));
 

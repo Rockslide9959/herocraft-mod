@@ -11,7 +11,7 @@ const tag = process.argv[2] || 'after';
 const root = process.cwd();
 const base = path.join(root, 'run', 'space_suit_out');
 const shots = path.join(base, 'screenshots');
-const out = path.join(root, 'docs', 'screenshots', 'v0.18.7', 'space_suit');
+const out = path.join(root, 'docs', 'screenshots', 'v0.18.7', process.env.SUIT_DIR || 'space_suit'); // SUIT_DIR=space_suit_skin for the skin-look round
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(shots, f), path.join(out, tag + '_' + f));

@@ -1,0 +1,176 @@
+// TEMP-HARNESS copy (v0.18.7 Galactus orbit border death). To use: put back as src/client/java/com/projecthero/mod/client/GalactusSpaceFixHarness.java, add it to the client entrypoints in fabric.mod.json, touch run/galactusfix.flag, node scratchpad/low_graphics_options.js run/options.txt, ./gradlew runClient. Shots: run/screenshots/gfix_*.png.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.projecthero.mod.galactus.orbit.GalactusOrbit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * TEMP-HARNESS (v0.18.7, not shipped): the Galactus orbit border death. Survival, Normal, a vanilla /worldborder of 10,000
+ * (like the user's server), start the raid, advance it until the player is lifted to the orbit, then log health / border
+ * every second and take shots. Last, the "before" demo: put the Overworld's border back on the orbit (what the old code did)
+ * and show the player going down. Enabled by run/galactusfix.flag; writes run/screenshots/gfix_*.png and quits.
+ */
+public final class GalactusSpaceFixHarness implements ClientModInitializer {
+	private static boolean created, done;
+	private static int wait, t = -1, advances, orbitT = -1, shot;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("galactusfix.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(GalactusSpaceFixHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[GFIX] WATCHDOG: halting");
+			Runtime.getRuntime().halt(3);
+		}, "gfix-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void cmd(MinecraftServer srv, ServerPlayer p, String c) {
+		srv.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
+	}
+
+	private static void shoot(Minecraft mc, String label) {
+		String name = String.format("gfix_%02d_%s", shot++, label);
+		new File(mc.gameDirectory, "screenshots").mkdirs();
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {
+		});
+		System.out.println("[GFIX] shot " + name);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		wait++;
+		if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+			created = true;
+			GameRules rules = new GameRules();
+			rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+			rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+			LevelSettings s = new LevelSettings("GFIX_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false,
+					Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+							.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			return;
+		}
+		if (done) {
+			if (mc.level != null) {
+				mc.stop();
+			}
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (mc.player == null || srv == null || srv.getPlayerList().getPlayers().isEmpty()) {
+			return;
+		}
+		t++;
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) {
+			mc.setScreen(null);
+		}
+		if (t == 40) {
+			srv.execute(() -> {
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				p.serverLevel().setDayTime(6000);
+				cmd(srv, p, "worldborder set 10000");
+				cmd(srv, p, "projecthero raid start galactus");
+				WorldBorder ow = srv.overworld().getWorldBorder();
+				System.out.println("[GFIX] overworld border size=" + ow.getSize() + " orbit border size="
+						+ srv.getLevel(GalactusOrbit.DIMENSION).getWorldBorder().getSize());
+			});
+		}
+		if (t < 100) {
+			return;
+		}
+		boolean inOrbit = mc.level.dimension() == GalactusOrbit.DIMENSION;
+		if (!inOrbit && orbitT < 0) {
+			if (t % 60 == 0 && advances < 30) {
+				advances++;
+				srv.execute(() -> {
+					ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+					cmd(srv, p, "projecthero raid advance galactus");
+					System.out.println("[GFIX] advance #" + advances + " level=" + p.level().dimension().location() + " hp=" + p.getHealth());
+				});
+			}
+			if (t == 160) {
+				shoot(mc, "overworld_raid");
+			}
+			if (advances >= 30 && t % 60 == 59) {
+				System.out.println("[GFIX] FAILED: never reached the orbit");
+				done = true;
+			}
+			return;
+		}
+		if (orbitT < 0) {
+			orbitT = 0;
+			System.out.println("[GFIX] ARRIVED in orbit at t=" + t);
+		}
+		orbitT++;
+		mc.options.keyShift.setDown(orbitT < 200); // hold Sneak = skip the cutscene
+		if (orbitT % 20 == 0) {
+			int at = orbitT;
+			srv.execute(() -> {
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				ServerLevel l = p.serverLevel();
+				WorldBorder wb = l.getWorldBorder();
+				System.out.println("[GFIX] orbit+" + at + " dim=" + l.dimension().location() + " pos=" + p.blockPosition().toShortString()
+						+ " hp=" + p.getHealth() + " alive=" + p.isAlive() + " borderSize=" + wb.getSize() + " inside=" + wb.isWithinBounds(p.blockPosition())
+						+ " distToBorder=" + Math.round(wb.getDistanceToBorder(p)) + " owBorder=" + srv.overworld().getWorldBorder().getSize());
+			});
+		}
+		if (orbitT == 10 || orbitT == 40 || orbitT == 100 || orbitT == 220 || orbitT == 320) {
+			shoot(mc, "orbit_fixed_" + orbitT);
+		}
+		// the "before" demo: the orbit takes the Overworld's border again, exactly as the old HeroBorders.apply did
+		if (orbitT == 340) {
+			srv.execute(() -> {
+				WorldBorder orbit = srv.getLevel(GalactusOrbit.DIMENSION).getWorldBorder();
+				WorldBorder ow = srv.overworld().getWorldBorder();
+				orbit.setCenter(ow.getCenterX(), ow.getCenterZ());
+				orbit.setSize(ow.getSize());
+				System.out.println("[GFIX] BEFORE-DEMO: orbit border set to the Overworld's (" + ow.getSize() + ")");
+			});
+		}
+		if (orbitT == 350 || orbitT == 365 || orbitT == 400) {
+			shoot(mc, "before_demo_" + orbitT);
+		}
+		if (orbitT > 340 && orbitT % 5 == 0 && orbitT <= 400) {
+			int at = orbitT;
+			srv.execute(() -> {
+				ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+				System.out.println("[GFIX] before-demo+" + (at - 340) + " hp=" + p.getHealth() + " alive=" + p.isAlive()
+						+ " lastDamage=" + (p.getLastDamageSource() == null ? "-" : p.getLastDamageSource().getMsgId()));
+			});
+		}
+		if (orbitT >= 410) {
+			done = true;
+		}
+	}
+}

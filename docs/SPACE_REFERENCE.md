@@ -434,7 +434,9 @@ For players without powers. Code: `space/suit`, `space/filler`, `client/space/su
   `SpaceSuitRenderer`. Both are generated: `node scratchpad/space_gear_v0182/suit.js` (suit), `filler.js` (block model, moving parts,
   icons, recipes), `sounds.js`. Don't edit the results by hand. v0.18.7 refit (the suit was too bulky): it hugs the body like armour.
   Helmet 9.8 px wide with 0.7 px bevels (clears the hat layer's corners), 1.3 px over the head; ear pods 5.75 px out; chest box 1 px proud;
-  air pack, tanks and jets 3.9 px behind the back at most; sleeves 0.36, leg shell 0.34, boots 0.5 px over the skin. Film harness:
+  air pack, tanks and jets 3.9 px behind the back at most. Then the skin look (user ask, same update): body, sleeves, legs and boots
+  are one thin box each (0.3, legs 0.28, boots 0.42 px over the skin) painted as pixel art, one texel per skin pixel (`skin()` rows in
+  suit.js, `cells` in mesh.js). Only the helmet, the neck ring and the back pack (tanks, jets, shoulder thrusters) stay 3D. Film harness:
   `scratchpad/SuitFitFilmHarness.v0187.java.txt`.
 - **The Oxygen Filler**: 4 tanks + fuel, 24 s a tank, 3 tanks of air stored. Redstone = 1 tank, coal or charcoal = 4, blocks x9, only where
   `airAt` finds air (Earth, Moon villages). Cryo Ice, Frozen Methane, Helium-3 Canister = 1 each, anywhere. Hoppers take out only full tanks.
