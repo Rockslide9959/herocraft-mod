@@ -166,7 +166,7 @@ public final class SpiderSwingPose {
 		float leanT = 0f, rollT = 0f, legR = 0f, legL = 0f, spread = 0f, curl = 0f, freeX = 0f, freeZ = 0f;
 		float cannonT = 0f, twoT = 0f, upT = 0f, fastT = 0f, peekT = 0f, gripT = 0f, pullT = 0f;
 		if (swinging) {
-			Vec3 anchor = new Vec3(st.anchorX, st.anchorY, st.anchorZ);
+			Vec3 anchor = com.projecthero.mod.spider.SpiderFlyerTether.anchor(player, st, partial); // v0.18.7: or a flyer's body
 			Vec3 shoulder = pos.add(0, 1.35, 0);
 			Vec3 rope = anchor.subtract(shoulder);
 			double len = Math.max(1.0e-3, rope.length());

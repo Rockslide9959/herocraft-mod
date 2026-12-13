@@ -1,0 +1,433 @@
+// TEMP-HARNESS copy (v0.18.7 Spider-Man webs a flyer: A = he webs a flying phantom with the real hold-right-click input, swings
+// from it, reels in with Sneak, and the phantom snaps the line; B = the webbed flyer's view (a mock Spider-Man hangs off the local
+// player), the "Webbed! Mash [A] [D]" bar filling until the line tears). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install TetherFilmHarness TetherFilmCamMixin
+//   write run/tetherfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove TetherFilmHarness TetherFilmCamMixin
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.hero.ExperimentalPowers;
+import com.projecthero.mod.hero.Powers;
+import com.projecthero.mod.network.SpiderStrugglePayload;
+import com.projecthero.mod.spider.SpiderFlyerTether;
+import com.projecthero.mod.spider.SpiderMan;
+import com.projecthero.mod.spider.SpiderStruggle;
+
+import io.netty.channel.embedded.EmbeddedChannel;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/tetherfilm.flag = "<out dir>". */
+public final class TetherFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 1;
+	/** Scene A: the phantom flies on a scripted path from this tick (s) while > 0. */
+	private static volatile int phantomFrom = -1;
+	private static volatile int phantomId = -1;
+	private static boolean sideCam;
+	/** Scene B: the mock Spider-Man hangs off the flyer while > 0; falls from fallFrom. */
+	private static volatile ServerPlayer mock;
+	private static volatile int hangFrom = -1, fallFrom = -1;
+	private static volatile Vec3 fallAt;
+	private static int mashFrom = -1, mashKey;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("tetherfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(TetherFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "tetherfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+					if (p != mock) {
+						try {
+							fn.accept(p);
+						} catch (Throwable e) {
+							System.out.println("[HARNESS] error: " + e);
+							e.printStackTrace();
+						}
+						return;
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		ExperimentalPowers.grant(p, Powers.byKey(SpiderMan.SPIDER_ADHESION_KEY));
+		SpiderMan.evolveFromAdhesion(p);
+		SpiderMan.setWebReserve(p, 200.0f);
+		base = p.blockPosition();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, -90f, -30f);
+	}
+
+	private static Phantom phantom(ServerLevel level) {
+		return phantomId >= 0 && level.getEntity(phantomId) instanceof Phantom ph ? ph : null;
+	}
+
+	// ---------------------------------------------------------------- scene A: Spider-Man webs a flying phantom
+
+	private static int planA(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				Phantom ph = EntityType.PHANTOM.create(level);
+				ph.setPhantomSize(3);
+				ph.setNoAi(true);
+				ph.setNoGravity(true);
+				ph.setInvulnerable(true);
+				ph.moveTo(base.getX() + 7.5, base.getY() + 9.0, base.getZ() + 0.5, -90f, 0f);
+				level.addFreshEntity(ph);
+				phantomId = ph.getId();
+				System.out.println("[HARNESS] phantom " + phantomId);
+			});
+		});
+		// aim at it: a side view from the start
+		at(t + 6, () -> {
+			sideCam = true;
+			Phantom ph = clientPhantom(mc);
+			if (ph != null) {
+				Vec3 d = ph.position().add(0, ph.getBbHeight() * 0.6, 0).subtract(mc.player.getEyePosition());
+				mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+				mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+			}
+		});
+		at(t + 8, () -> record("film_a", t + 8));
+		at(t + 14, () -> mc.options.keyUse.setDown(true)); // the real input: hold right-click
+		at(t + 16, () -> phantomFrom = t + 16);
+		at(t + 30, () -> shot(mc, "a_webbed_phantom_side"));
+		at(t + 50, () -> mc.options.keyShift.setDown(true)); // Sneak reels in on a tethered line
+		at(t + 66, () -> shot(mc, "a_reeling_in"));
+		at(t + 78, () -> mc.options.keyShift.setDown(false));
+		at(t + 90, () -> shot(mc, "a_swinging_under_it"));
+		at(t + 150, () -> mc.options.keyUse.setDown(false));
+		at(t + 175, () -> {
+			rec = null;
+			phantomFrom = -1;
+			sideCam = false;
+			camPos = null;
+			camLook = null;
+			server(mc, p -> {
+				Phantom ph = phantom(p.serverLevel());
+				if (ph != null) {
+					ph.discard();
+				}
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, -90f, 0f);
+			});
+		});
+		return t + 185;
+	}
+
+	private static Phantom clientPhantom(Minecraft mc) {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof Phantom ph) {
+				return ph;
+			}
+		}
+		return null;
+	}
+
+	// ---------------------------------------------------------------- scene B: the flyer's view, mash to break free
+
+	private static ServerPlayer makeMock(MinecraftServer srv, ServerLevel level) {
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "Spidey"), false);
+		ServerPlayer sp = new ServerPlayer(srv, level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(conn);
+		srv.getPlayerList().placeNewPlayer(conn, sp, cookie);
+		return sp;
+	}
+
+	private static int planB(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camY = 1.2;
+			camRel = new Vec3(0, 2.4, 5.5); // behind and above the flyer, looking forward-down at the line
+			server(mc, p -> {
+				// the local player becomes the flyer: no Spider-Man power here, creative-style flight in survival
+				SpiderMan.revoke(p);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 14.0, base.getZ() + 0.5, 0f, 10f);
+				ServerPlayer sp = makeMock(p.server, p.serverLevel());
+				ExperimentalPowers.grant(sp, Powers.byKey(SpiderMan.SPIDER_ADHESION_KEY));
+				SpiderMan.evolveFromAdhesion(sp);
+				SpiderMan.setWebReserve(sp, 200.0f);
+				sp.moveTo(base.getX() + 0.5, base.getY() + 6.0, base.getZ() - 3.5, 0f, -40f);
+				mock = sp;
+				System.out.println("[HARNESS] mock spider " + sp.getId());
+			});
+		});
+		at(t + 12, () -> {
+			mc.player.getAbilities().flying = true;
+			mc.options.keyUp.setDown(true); // fly forward (south)
+		});
+		at(t + 14, () -> record("film_b", t + 14));
+		at(t + 18, () -> server(mc, p -> {
+			hangFrom = t + 18;
+			placeMock(p, 0);
+			System.out.println("[HARNESS] tether " + SpiderFlyerTether.start(mock, p));
+		}));
+		at(t + 32, () -> shot(mc, "b_hud_webbed_prompt"));
+		at(t + 40, () -> mashFrom = t + 40);
+		at(t + 64, () -> shot(mc, "b_hud_mid_mash"));
+		return t + 40;
+	}
+
+	/** The mock Spider-Man hangs 7 below and 4 behind the flyer, swinging side to side. */
+	private static void placeMock(ServerPlayer flyer, int k) {
+		ServerPlayer sp = mock;
+		if (sp == null) {
+			return;
+		}
+		double sway = Math.sin(k * 0.12) * 3.0;
+		Vec3 at = flyer.position().add(sway, -7.0 + Math.abs(Math.cos(k * 0.12)) * 0.8, -4.0);
+		sp.moveTo(at.x, at.y, at.z, 0f, -50f);
+		sp.setYHeadRot(0f);
+	}
+
+	private static void tickScenes(Minecraft mc, int s) {
+		if (phantomFrom >= 0 && s >= phantomFrom) {
+			int k = s - phantomFrom;
+			server(mc, p -> {
+				Phantom ph = phantom(p.serverLevel());
+				if (ph == null) {
+					return;
+				}
+				// its own flight: 0.75 a tick east, curving north, with a slow bob (the line takes 20% of the ground back)
+				double turn = Math.min(1.0, Math.max(0.0, (k - 40) / 60.0)) * 0.9;
+				Vec3 dir = new Vec3(Math.cos(turn), 0, -Math.sin(turn));
+				Vec3 step = dir.scale(0.75).add(0, Math.sin(k * 0.15) * 0.06, 0);
+				ph.setPos(ph.position().add(step));
+				float yaw = (float) Math.toDegrees(Math.atan2(-dir.x, dir.z));
+				ph.setYRot(yaw);
+				ph.setYHeadRot(yaw);
+				ph.yBodyRot = yaw;
+				ph.clearFire();
+			});
+		}
+		if (sideCam && mc.player != null) {
+			Phantom ph = clientPhantom(mc);
+			if (ph != null) {
+				Vec3 a = mc.player.position(), b = ph.position();
+				Vec3 mid = a.add(b).scale(0.5).add(0, 0.5, 0);
+				Vec3 d = b.subtract(a);
+				Vec3 flat = new Vec3(d.x, 0, d.z);
+				Vec3 side = flat.lengthSqr() < 1.0e-3 ? new Vec3(0, 0, 1) : new Vec3(-flat.z, 0, flat.x).normalize();
+				double len = Math.max(9.0, d.length() * 1.05 + 4.0);
+				camPos = mid.add(side.scale(len)).add(0, 2.0, 0);
+				camLook = mid;
+			}
+		}
+		if (hangFrom >= 0 && s >= hangFrom && mock != null) {
+			int k = s - hangFrom;
+			if (fallFrom < 0) {
+				server(mc, p -> placeMock(p, k));
+			} else if (s - fallFrom < 30 && fallAt != null) {
+				int f = s - fallFrom;
+				Vec3 at = fallAt.add(f * 0.25, -0.04 * f * f, f * 0.3);
+				server(mc, p -> mock.moveTo(at.x, at.y, at.z, 0f, 20f));
+			}
+		}
+		if (mashFrom >= 0 && s >= mashFrom && (s - mashFrom) % 2 == 0 && s - mashFrom < 120) {
+			if (SpiderFlyerTether.isTethering(mock) || s - mashFrom < 4) {
+				mashKey = mashKey == SpiderStruggle.LEFT ? SpiderStruggle.RIGHT : SpiderStruggle.LEFT;
+				ClientPlayNetworking.send(new SpiderStrugglePayload(mashKey));
+				flash(mashKey);
+			} else if (fallFrom < 0) {
+				fallFrom = s;
+				fallAt = mock.position();
+				shot(mc, "b_hud_broke_free");
+				System.out.println("[HARNESS] broke free at s=" + s);
+				at(s + 40, () -> {
+					rec = null;
+					System.out.println("[HARNESS] done");
+					Runtime.getRuntime().halt(0);
+				});
+			}
+		}
+	}
+
+	/** Light the keycap of the key just "pressed" (SpiderStruggleClient reads the physical keyboard, which a harness cannot press). */
+	private static void flash(int key) {
+		try {
+			Class<?> c = Class.forName("com.projecthero.mod.client.spider.SpiderStruggleClient");
+			java.lang.reflect.Field f = c.getDeclaredField(key == SpiderStruggle.LEFT ? "leftFlashUntil" : "rightFlashUntil");
+			f.setAccessible(true);
+			f.setLong(null, net.minecraft.Util.getMillis() + 90L);
+			java.lang.reflect.Field l = c.getDeclaredField("lastSent");
+			l.setAccessible(true);
+			l.setInt(null, key);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] flash failed " + e);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(TetherFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, TetherFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			int n = planA(mc, 0);
+			planB(mc, n);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		tickScenes(mc, s);
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("TETHERFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

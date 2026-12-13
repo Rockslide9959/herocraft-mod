@@ -27,7 +27,8 @@ A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% 
 Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
 16-32, Destructo Disc 14-28, full Spirit Bomb 500-1000 (v0.18.3, user: was 100-200; half with no life around, bosses take all of it, no cap).
 Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value. A Potara fusion's +30% Power isn't clamped, so a fused Mastered
-Spirit Bomb goes past 1000 (left as it is).
+Spirit Bomb goes past 1000 (left as it is). Spirit Bomb cooldown: 3 min (`SaiyanSpiritBomb.COOLDOWN` 3600; v0.18.7, user: "increase the
+cooldown on spirit bomb to 3 minutes", was 60 s), a fizzle half (90 s), let go too early 2 s. A compiled-in constant, so existing worlds get it.
 
 ## Ki
 

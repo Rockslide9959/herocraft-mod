@@ -90,7 +90,8 @@ public final class SaiyanSpiritBomb {
 	public static final int FULL_HOLD_TICKS = 20;
 	public static final int THROW_TICKS = 10;
 	public static final double SPEED = 1.0, RANGE = 80.0;
-	public static final int COOLDOWN = 1200, FIZZLE_COOLDOWN = COOLDOWN / 2, CANCEL_COOLDOWN = 40;
+	/** v0.18.7 (user: "increase the cooldown on spirit bomb to 3 minutes"): 3 min (was 60 s); a fizzle is still half (90 s). */
+	public static final int COOLDOWN = 3 * 60 * 20, FIZZLE_COOLDOWN = COOLDOWN / 2, CANCEL_COOLDOWN = 40;
 	/** Health lost in one tick that breaks the charge. */
 	public static final float HIT_HARD = 6f;
 	/** The bowl's depth as a share of the radius. */

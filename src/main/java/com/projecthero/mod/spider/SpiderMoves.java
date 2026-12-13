@@ -1397,7 +1397,8 @@ public final class SpiderMoves {
 		if (!SpiderMan.hasPower(player) || !player.getMainHandItem().isEmpty() || player.isSpectator()) {
 			return false;
 		}
-		boolean ok = SpiderSwing.fire(player);
+		// v0.18.7: a flyer under the crosshair takes the web instead of a block -- he swings from it
+		boolean ok = SpiderFlyerTether.tryFire(player) || SpiderSwing.fire(player);
 		if (ok) {
 			thwip(player, 1.0f);
 		}

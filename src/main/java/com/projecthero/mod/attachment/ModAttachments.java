@@ -353,6 +353,16 @@ public final class ModAttachments {
 									AttachmentSyncPredicate.all()));
 
 	/**
+	 * v0.18.7: the entity id of the flyer this Spider-Man's swing line is stuck to ({@link com.projecthero.mod.spider.SpiderFlyerTether}),
+	 * -1 for none. Synced to everyone so every viewer draws the line to the flyer's body and the flyer's own client knows it is
+	 * webbed; written only when the line goes on and comes off. Not saved.
+	 */
+	public static final AttachmentType<Integer> SPIDER_TETHER_TARGET = AttachmentRegistry.create(
+			ProjectHeroMod.id("spider_tether_target"),
+			builder -> builder.initializer(() -> -1)
+					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
+
+	/**
 	 * Per-tick scratch state for the surface-adhesion engine (which face is held, how long a hold has
 	 * survived with nothing in reach, whether a transition just happened). Neither persisted nor
 	 * synced: it is rewritten every tick and is worth neither disk nor bandwidth. Kept as an

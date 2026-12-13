@@ -66,12 +66,24 @@ public final class SpiderStruggle {
 		boolean holds(ServerPlayer player);
 
 		void breakOut(ServerPlayer player);
+
+		/** v0.18.7: how much each good press counts for this hold (1 = the cocoon's; the flyer web line is quicker to tear). */
+		default float gainScale(ServerPlayer player) {
+			return 1.0f;
+		}
 	}
 
 	/** The extra holds (registered once at mod init: code, never worlds or entities, so nothing to clear on a world switch). */
 	private static final java.util.List<Hold> HOLDS = new java.util.concurrent.CopyOnWriteArrayList<>();
 	/** The sync payload's {@code good} for "held by an extra hold, nothing changed" (the client shows the bar while these arrive). */
 	public static final int HELD_KEEPALIVE = 3;
+	/**
+	 * v0.18.7: the sync payload's {@code good} for "held by Spider-Man's web line while flying" ({@link SpiderFlyerTether}): the
+	 * client shows the "Webbed!" bar and only blocks A / D (the flyer keeps flying with the other keys).
+	 */
+	public static final int TETHER_KEEPALIVE = 4;
+	/** v0.18.7: the web line came off some other way than the struggle (landed, let go...): the bar goes at once. */
+	public static final int TETHER_ENDED = 5;
 
 	private SpiderStruggle() {
 	}
@@ -103,6 +115,33 @@ public final class SpiderStruggle {
 			return;
 		}
 		send(player, progress(player), HELD_KEEPALIVE);
+	}
+
+	/** v0.18.7: Spider-Man's line to this flying player still holds -- keep the "Webbed!" bar up (every few ticks). */
+	public static void keepAliveTether(ServerPlayer player) {
+		if (!cfg().enabled) {
+			return;
+		}
+		send(player, progress(player), TETHER_KEEPALIVE);
+	}
+
+	/** v0.18.7: the line to this player is gone; {@code torn} when it snapped (the "Free!" flash), else the bar just goes. */
+	public static void tetherEnded(ServerPlayer player, boolean torn) {
+		STATES.remove(player.getUUID());
+		send(player, 0.0f, torn ? 2 : TETHER_ENDED);
+	}
+
+	/** v0.18.7: the gain scale of whichever hold has this player (1 for a cocoon). */
+	private static float gainScale(ServerPlayer player) {
+		if (SpiderWrap.isWrapped(player)) {
+			return 1.0f;
+		}
+		for (Hold h : HOLDS) {
+			if (h.holds(player)) {
+				return h.gainScale(player);
+			}
+		}
+		return 1.0f;
 	}
 
 	public static void initialize() {
@@ -150,7 +189,7 @@ public final class SpiderStruggle {
 			s.progress = Math.max(0.0f, s.progress - c.slipPenalty);
 			good = -1;
 		} else {
-			s.progress += c.gainPerPress;
+			s.progress += c.gainPerPress * gainScale(player);
 			s.lastGoodTick = now;
 			good = 1;
 		}

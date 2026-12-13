@@ -85,7 +85,7 @@ public final class SpiderWebLineRenderer {
 			if (state == null || !state.swinging) {
 				continue;
 			}
-			Vec3 anchor = new Vec3(state.anchorX, state.anchorY, state.anchorZ);
+			Vec3 anchor = com.projecthero.mod.spider.SpiderFlyerTether.anchor(player, state, partial); // v0.18.7: or a flyer's body
 			swingingNow.add(player.getId());
 			Vec3 hand = com.projecthero.mod.spider.SpiderMoves.hangingUpsideDown(player)
 					// v0.16.1 the upside-down hang: the line is tied on at his feet (the top of his box, the body being flipped)

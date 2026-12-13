@@ -218,6 +218,7 @@ public final class SpiderMan {
 	 */
 	public static void clearTransient(ServerPlayer player) {
 		SpiderSwing.clearFlightGrant(player);
+		SpiderFlyerTether.onDetach(player); // v0.18.7: a line stuck to a flyer never survives death / logout / dimension change
 		SpiderCombat.clear(player);
 		SpiderMoves.clear(player); // v0.16.1: key holds, combos, stances, Weave Mode, anchor A
 		// Symbiote becomes inactive on death / logout / dimension change (the bond is kept) -- no stuck
