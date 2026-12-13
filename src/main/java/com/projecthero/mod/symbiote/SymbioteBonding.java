@@ -37,7 +37,7 @@ public final class SymbioteBonding {
 					.withStyle(ChatFormatting.GRAY), true);
 			return;
 		}
-		// v0.16.1: projectheroUniquePowers -- the Symbiote already has a host
+		// v0.16.1 gate; v0.18.7: Symbiote is UniquePowers.EXEMPT, so only the Omnitrix lock can refuse here
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return;
 		}
@@ -68,7 +68,7 @@ public final class SymbioteBonding {
 					.withStyle(ChatFormatting.GRAY), true);
 			return false;
 		}
-		// v0.16.1: projectheroUniquePowers -- the vial is kept
+		// v0.16.1 gate (v0.18.7: Symbiote exempt from UniquePowers; the Omnitrix lock) -- the vial is kept
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return false;
 		}
@@ -82,7 +82,7 @@ public final class SymbioteBonding {
 	}
 
 	private static void completeBond(ServerPlayer player, double fxX, double fxY, double fxZ) {
-		// v0.16.1: projectheroUniquePowers -- checked before the purge below touches anything
+		// v0.16.1 gate (v0.18.7: Symbiote exempt from UniquePowers; the Omnitrix lock) -- checked before the purge below
 		if (com.projecthero.mod.hero.UniquePowers.refuse(player, "symbiote")) {
 			return;
 		}

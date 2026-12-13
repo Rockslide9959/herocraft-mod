@@ -210,4 +210,50 @@ public class UniquePowersV0161GameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+
+	/**
+	 * v0.18.7 (user: "there should be multiple symbiote holders even with unique powers turned on"): with the rule on, three
+	 * players all bond a Symbiote -- touching a free one, a vial and a direct grant -- and all stay bonded, even past a
+	 * claim saved before the exemption; nobody is recorded or blocked. Another unique power is still refused for a second
+	 * player.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+	public void ruleOnAllowsManySymbioteHosts(GameTestHelper helper) {
+		MinecraftServer server = begin(helper, true);
+		try {
+			// a claim from an older save (when the Symbiote was still unique) must not block anyone
+			UniquePowersData.get(server).add("symbiote", java.util.UUID.randomUUID(), "OldHost");
+			helper.assertFalse(UniquePowers.isTracked("symbiote"), "the Symbiote is exempt");
+			helper.assertTrue(UniquePowers.isTracked("hulk"), "other powers are still tracked");
+			ServerPlayer a = player(helper);
+			ServerPlayer b = player(helper);
+			ServerPlayer c = player(helper);
+			com.projecthero.mod.symbiote.entity.SymbioteEntity blob =
+					com.projecthero.mod.symbiote.entity.SymbioteEntityTypes.SYMBIOTE.create(helper.getLevel());
+			blob.moveTo(helper.absoluteVec(Vec3.ZERO));
+			helper.getLevel().addFreshEntity(blob);
+			com.projecthero.mod.symbiote.SymbioteBonding.bondNow(a, blob);
+			helper.assertTrue(com.projecthero.mod.symbiote.Symbiote.hasSymbiote(a), "first host bonds (free Symbiote)");
+			helper.assertTrue(UniquePowers.blockingHolder(b, "symbiote") == null, "a host never blocks a second");
+			helper.assertFalse(UniquePowers.refuse(b, "symbiote"), "the gate lets the second through");
+			com.projecthero.mod.symbiote.SymbioteBonding.bondFromVialNow(b);
+			helper.assertTrue(com.projecthero.mod.symbiote.Symbiote.hasSymbiote(b), "second host bonds (vial)");
+			helper.assertTrue(PowerGrants.grantHero(c, "symbiote").ok(), "third host bonds (grant)");
+			UniquePowers.reconcile(a, null);
+			UniquePowers.reconcile(b, null);
+			UniquePowers.reconcile(c, null);
+			helper.assertTrue(com.projecthero.mod.symbiote.Symbiote.hasSymbiote(a)
+					&& com.projecthero.mod.symbiote.Symbiote.hasSymbiote(b)
+					&& com.projecthero.mod.symbiote.Symbiote.hasSymbiote(c), "all three stay bonded");
+			helper.assertFalse(UniquePowersData.get(server).holders("symbiote").containsKey(a.getUUID()), "hosts are not recorded as claims");
+			// every other power stays unique
+			helper.assertTrue(PowerGrants.grantHero(a, "hulk").ok(), "first Hulk");
+			helper.assertFalse(PowerGrants.grantHero(b, "hulk").ok(), "a second Hulk is still refused");
+			helper.assertFalse(com.projecthero.mod.hulk.Hulk.hasPower(b), "and gets nothing");
+			helper.assertTrue(com.projecthero.mod.symbiote.Symbiote.hasSymbiote(a), "the Hulk host keeps the Symbiote (Secondary)");
+		} finally {
+			end(server);
+		}
+		helper.succeed();
+	}
 }

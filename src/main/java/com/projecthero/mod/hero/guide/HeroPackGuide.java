@@ -828,6 +828,8 @@ public final class HeroPackGuide {
 		lines.add(Component.translatable("projecthero.guide.symbiote.s.get.purge").withStyle(ChatFormatting.DARK_GRAY));
 		// v0.17.7: wild Symbiotes dissolve when nobody is around, and a crowded area stops freeing new ones
 		lines.add(Component.translatable("projecthero.guide.symbiote.s.get.wild").withStyle(ChatFormatting.DARK_GRAY));
+		// v0.18.7: the Symbiote is never unique -- any number of players can be bonded at once, gamerule or not
+		lines.add(Component.translatable("projecthero.guide.symbiote.s.get.many").withStyle(ChatFormatting.DARK_GRAY));
 		blank(lines);
 	}
 
