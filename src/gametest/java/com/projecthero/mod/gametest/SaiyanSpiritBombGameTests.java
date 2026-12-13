@@ -211,7 +211,7 @@ public class SaiyanSpiritBombGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 120)
 	public void spiritbombThrowStartsTheCooldown(GameTestHelper helper) {
-		helper.assertTrue(SaiyanSpiritBomb.COOLDOWN == 1200, "a minute");
+		helper.assertTrue(SaiyanSpiritBomb.COOLDOWN == 3600 && SaiyanSpiritBomb.FIZZLE_COOLDOWN == 1800, "3 minutes (v0.18.7), a fizzle half");
 		ServerPlayer p = saiyan(helper);
 		p.setXRot(-60f); // up and away: out over the sky, nowhere near another test
 		SaiyanSpiritBomb.press(p, true);
