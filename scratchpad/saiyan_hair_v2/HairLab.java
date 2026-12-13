@@ -166,7 +166,7 @@ public class HairLab {
 		s.hairline = 7.0;
 		s.templeY = 6.4;
 		s.side = 4.2;
-		s.nape = 3.4;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
 	}
@@ -198,7 +198,7 @@ public class HairLab {
 		s.hairline = 7.0;
 		s.templeY = 6.4;
 		s.side = 4.2;
-		s.nape = 3.4;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
 	}
@@ -227,7 +227,7 @@ public class HairLab {
 		s.hairline = 7.0;
 		s.templeY = 6.4;
 		s.side = 4.2;
-		s.nape = 1.4;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
 	}
@@ -448,7 +448,9 @@ public class HairLab {
 					if (p[2] > 4) low = ax > 3 ? s.bare ? s.hairline - .5 : s.templeY + 1 : s.peak && ax < 1 ? s.hairline - 1.5 : s.peak && ax < 2 ? s.hairline - .5 : s.hairline;
 					else if (p[2] > 2) low = s.templeY;
 					else if (p[2] > 1) low = s.side + 1;
-					else if (p[2] > -2) low = s.side + .5;
+					else if (p[2] > -1 || s.nape > 1) low = s.side + .5;
+					// v0.18.7: a hairline at the nape steps down behind the ears instead of a ledge
+					else if (p[2] > -2) low = (s.side + .5 + s.nape) / 2;
 					else low = s.nape;
 					if (p[1] < low) continue;
 					best.putIfAbsent(key(x, y, z), new double[] { 1, -1, .05, 0, 0 });
