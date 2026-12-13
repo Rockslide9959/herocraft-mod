@@ -27,10 +27,11 @@ function film(dirs, name) {
 film(['intro'], 'intro_cutscene');
 film(['fight_win', 'win'], 'trial_won');
 film(['fight_fail', 'fail'], 'trial_failed');
+film(['transform'], 'vegeta_transform');
 const shots = path.join(src, 'screenshots');
 for (const f of fs.readdirSync(shots).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(shots, f), path.join(outDir, f));
 const hair = [];
-for (const form of ['base', 'ssj', 'ssb']) for (const v of ['front', 'side', 'back', 'three_quarter']) {
+for (const form of ['base', 'ssj', 'ssj3', 'ssj4', 'ssb']) for (const v of ['front', 'side', 'back', 'three_quarter']) {
 	const f = path.join(shots, `hair_${form}_${v}.png`);
 	if (fs.existsSync(f)) hair.push(f);
 }

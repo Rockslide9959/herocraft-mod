@@ -61,8 +61,8 @@ public final class SaiyanHairRenderer {
 	/**
 	 * v0.18.7: the model {@code look} wears in a hair style. Vegeta's ({@code vegeta}) is ONE upswept shape in every form (the user: his
 	 * hair stays the same regardless of form), coloured like the Goku-style hair of that form, and black in Base and Kaioken (where the
-	 * Goku style shows the player's own hair). Super Saiyan 3 keeps Vegeta's shape in SSJ3's gold (no long mane), Super Saiyan 4 his
-	 * shape in SSJ4's black with the red sheen (the red body fur is drawn by {@code SaiyanSsj4Fur} as before). Null = his own hair.
+	 * Goku style shows the player's own hair). Super Saiyan 3 is his own bigger, spikier flame fanned far back in gold (no long mane), Super
+	 * Saiyan 4 GT's fuller flame with long back spikes to the neck and temple strands, near-black with a red-brown sheen (the red body fur is drawn by {@code SaiyanSsj4Fur} as before). Null = his own hair.
 	 */
 	public static String model(SaiyanLook look, boolean vegeta) {
 		if (!vegeta) {

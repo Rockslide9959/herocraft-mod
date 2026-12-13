@@ -249,7 +249,7 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 			});
 		});
 		int s = t + 10;
-		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.SSJ, SaiyanForm.SSB };
+		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSB };
 		for (SaiyanForm f : forms) {
 			int b = s;
 			at(b, () -> server(mc, p -> {
@@ -295,7 +295,23 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 		at(s + 54, () -> mouse(mc, 4, 4));
 		at(s + 66, () -> shot(mc, "look_menu_hair_style"));
 		at(s + 68, () -> mc.setScreen(null));
-		return s + 74;
+		// v0.18.7: Base -> SSJ -> SSJ3 with Vegeta's hair (aura on)
+		int r = s + 74;
+		at(r, () -> {
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA);
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p);
+			});
+			camY = 1.45;
+			camRel = new Vec3(2.2, 0.35, -2.2);
+		});
+		at(r + 20, () -> record("transform", r + 20, 2));
+		at(r + 40, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ)));
+		at(r + 90, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ3)));
+		at(r + 150, () -> rec = null);
+		return r + 154;
 	}
 
 	private static int planTrial(Minecraft mc, int t) {
