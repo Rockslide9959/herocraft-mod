@@ -25,8 +25,8 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		TOGGLE_HAIR,
 		/** v0.18.3: the Saiyan Look menu -- {@code arg} bit 0 = the Saiyan hair off, bit 1 = the tail wrapped round the waist. */
 		SET_LOOK,
-		/** v0.18.5: a tap in the ape's fight for control -- {@code arg} 1 = on the heartbeat, 0 = off it. */
-		APE_TAP,
+		/** v0.18.7: a pull in the ape's Chain Break -- {@code arg} 0 = A (left arm), 1 = D (right arm). */
+		APE_PULL,
 		/** v0.18.5: the Power Ball minigame's result -- {@code arg} 1 = won (the change), 0 = lost. */
 		POWER_BALL
 	}

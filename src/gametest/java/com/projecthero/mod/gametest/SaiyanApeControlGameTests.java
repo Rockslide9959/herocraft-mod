@@ -59,59 +59,141 @@ public class SaiyanApeControlGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.7 (easier): three good taps and the surge running out still hold on (grip GRIP_KEEP or more when time is up). */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 500)
-	public void aFewGoodTapsHoldOnWhenTheSurgeRunsOut(GameTestHelper helper) {
+	private static void endApe(ServerPlayer p) {
+		SaiyanMoon.setTail(p, false);
+		SaiyanApe.INSTANCE.exit(p, true);
+	}
+
+	/**
+	 * v0.18.7 Chain Break, the win path: a steady player pulling A, D, A, D... four times a second, and waiting out every warning and
+	 * red lock, breaks all three chains well inside the 12 s and keeps control.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 480)
+	public void pullingInTurnAndWaitingOutTheLockBreaksAllThreeChains(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
-		helper.runAfterDelay(GROWN, () -> SaiyanApeControl.surgeNow(p));
-		for (int i = 1; i <= 3; i++) {
-			helper.runAfterDelay(GROWN + i * SaiyanConfig.SURGE_BEAT, () -> SaiyanApeControl.tap(p, true));
+		int[] side = { 0 }, pulls = { 0 };
+		helper.runAfterDelay(GROWN, () -> {
+			SaiyanApeControl.surgeNow(p);
+			helper.assertTrue(SaiyanApeControl.surging(p) && SaiyanApeControl.chains(p) == 0 && SaiyanApeControl.strain(p) == 0f, "a surge starts with three whole chains");
+		});
+		for (int i = 1; i < SaiyanConfig.SURGE_TICKS; i++) {
+			int at = i;
+			helper.runAfterDelay(GROWN + at, () -> {
+				if (at % 5 == 0 && SaiyanApeControl.surging(p) && SaiyanApeControl.lock(p) == 0) {
+					SaiyanApeControl.pull(p, side[0]);
+					side[0] ^= 1;
+					pulls[0]++;
+				}
+			});
 		}
-		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS - 4, () -> helper.assertTrue(SaiyanApeControl.surging(p)
-				&& SaiyanApeControl.grip(p) >= SaiyanConfig.GRIP_KEEP && SaiyanApeControl.grip(p) < 100f, "still fighting, above the keep line"));
-		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS + 6, () -> {
-			helper.assertTrue(!SaiyanApeControl.surging(p) && !SaiyanApeControl.lost(p), "time up over the keep line: held on");
-			SaiyanMoon.setTail(p, false);
-			SaiyanApe.INSTANCE.exit(p, true);
+		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS + 4, () -> {
+			helper.assertTrue(!SaiyanApeControl.surging(p) && !SaiyanApeControl.lost(p), "all three chains broken: held on");
+			helper.assertTrue(SaiyanApeControl.chains(p) == SaiyanConfig.CHAINS, "three chains: " + SaiyanApeControl.chains(p));
+			int need = SaiyanConfig.CHAINS * (int) Math.ceil(100f / SaiyanConfig.CHAIN_PULL);
+			helper.assertTrue(pulls[0] == need, "it took " + need + " pulls, no more: " + pulls[0]);
+			endApe(p);
 			helper.succeed();
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 300)
-	public void tapsOnTheHeartbeatHoldOnAndMissesLoseControl(GameTestHelper helper) {
+	/** The lose path: no pulls, the 12 s run out, and the beast has the body (the old rampage); later pulls do nothing. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 420)
+	public void chainsLeftWhenTimeRunsOutLoseControl(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
+		helper.runAfterDelay(GROWN, () -> SaiyanApeControl.surgeNow(p));
+		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS - 4, () -> helper.assertTrue(SaiyanApeControl.surging(p) && !SaiyanApeControl.lost(p),
+				"still fighting just before the time is up"));
+		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS + 4, () -> {
+			helper.assertTrue(SaiyanApeControl.lost(p) && !SaiyanApeControl.surging(p), "time up with chains left: control lost");
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.GREAT_APE, "the ape stays (it rampages until its time is up)");
+			SaiyanApeControl.pull(p, 0);
+			helper.assertTrue(SaiyanApeControl.strain(p) == 0f, "pulls after it's lost do nothing");
+			endApe(p);
+			helper.succeed();
+		});
+	}
+
+	/** Step sizes: the other arm adds CHAIN_PULL, the same arm nothing, a second press in the gap nothing, a full bar breaks a chain. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 300)
+	public void eachPullInTurnStrainsTheChainByOneStep(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
+		float step = SaiyanConfig.CHAIN_PULL;
 		helper.runAfterDelay(GROWN, () -> {
 			SaiyanApeControl.surgeNow(p);
-			helper.assertTrue(SaiyanApeControl.surging(p) && SaiyanApeControl.grip(p) == SaiyanConfig.GRIP_START, "a surge starts at GRIP_START (60 since v0.18.7)");
-			float g = SaiyanApeControl.grip(p);
-			SaiyanApeControl.tap(p, true);
-			helper.assertTrue(Math.abs(SaiyanApeControl.grip(p) - g - SaiyanConfig.GRIP_HIT) < 0.01f, "a tap on the beat pulls it back by " + SaiyanConfig.GRIP_HIT);
-			g = SaiyanApeControl.grip(p);
-			SaiyanApeControl.tap(p, true);
-			helper.assertTrue(SaiyanApeControl.grip(p) == g, "one tap a heartbeat: the second in the same beat does nothing");
+			SaiyanApeControl.lockIn(p, 200); // no lock in the way
+			SaiyanApeControl.pull(p, 0);
+			helper.assertTrue(SaiyanApeControl.strain(p) == step, "the left arm: one step, " + SaiyanApeControl.strain(p));
+			SaiyanApeControl.pull(p, 1);
+			helper.assertTrue(SaiyanApeControl.strain(p) == step, "a second press in the same tick counts once");
 		});
-		// wrong taps every half beat: the beast wins
-		for (int i = 1; i <= 14; i++) {
-			helper.runAfterDelay(GROWN + i * (SaiyanConfig.SURGE_BEAT / 2 + 1), () -> {
-				if (SaiyanApeControl.surging(p)) {
-					float g = SaiyanApeControl.grip(p);
-					SaiyanApeControl.tap(p, false);
-					helper.assertTrue(SaiyanApeControl.grip(p) <= g - SaiyanConfig.GRIP_MISS + 0.01f || SaiyanApeControl.grip(p) == 0f, "a miss slips");
-				}
-			});
+		helper.runAfterDelay(GROWN + 4, () -> {
+			SaiyanApeControl.pull(p, 0);
+			helper.assertTrue(SaiyanApeControl.strain(p) == step, "the same arm twice: nothing");
+		});
+		helper.runAfterDelay(GROWN + 8, () -> {
+			SaiyanApeControl.pull(p, 1);
+			helper.assertTrue(SaiyanApeControl.strain(p) == 2 * step, "the other arm: one more step, " + SaiyanApeControl.strain(p));
+		});
+		int steps = (int) Math.ceil(100f / step);
+		for (int i = 2; i < steps; i++) {
+			int n = i;
+			helper.runAfterDelay(GROWN + 8 + 4 * (n - 1), () -> SaiyanApeControl.pull(p, n % 2));
 		}
-		helper.runAfterDelay(GROWN + 15 * (SaiyanConfig.SURGE_BEAT / 2 + 1) + 4, () -> {
-			helper.assertTrue(SaiyanApeControl.lost(p) && !SaiyanApeControl.surging(p), "the grip ran out: control lost");
-			helper.assertTrue(Saiyan.form(p) == SaiyanForm.GREAT_APE, "the ape stays (it rampages until its time is up)");
-			SaiyanApeControl.surgeNow(p); // the test hook resets it, so a held surge can be checked too
-			for (int i = 0; i < 20 && SaiyanApeControl.surging(p); i++) { // all in one tick
-				SaiyanApeControl.tap(p, true);
-			}
-			helper.assertTrue(SaiyanApeControl.grip(p) <= SaiyanConfig.GRIP_START + SaiyanConfig.GRIP_HIT + 0.01f, "taps in one tick count once");
-			SaiyanMoon.setTail(p, false);
-			SaiyanApe.INSTANCE.exit(p, true);
+		helper.runAfterDelay(GROWN + 8 + 4 * steps, () -> {
+			helper.assertTrue(SaiyanApeControl.chains(p) == 1 && SaiyanApeControl.strain(p) == 0f && SaiyanApeControl.surging(p),
+					steps + " steps: the first chain shatters and the next starts slack (" + SaiyanApeControl.chains(p) + ", " + SaiyanApeControl.strain(p) + ")");
+			endApe(p);
+			helper.succeed();
+		});
+	}
+
+	/**
+	 * The red lock: a pull in the warning counts, a pull in the first LOCK_GRACE ticks of red still counts (lag), a pull after that snaps
+	 * the chain back CHAIN_SNAP and keeps the lock red LOCK_EXTEND longer.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 300)
+	public void pullingWhileTheLockIsRedSnapsTheChainBack(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
+		float step = SaiyanConfig.CHAIN_PULL;
+		int warn = SaiyanConfig.LOCK_WARN, grace = SaiyanConfig.LOCK_GRACE;
+		helper.runAfterDelay(GROWN, () -> {
+			SaiyanApeControl.surgeNow(p);
+			SaiyanApeControl.lockIn(p, 200);
+			SaiyanApeControl.pull(p, 0);
+		});
+		helper.runAfterDelay(GROWN + 4, () -> SaiyanApeControl.pull(p, 1));
+		helper.runAfterDelay(GROWN + 8, () -> {
+			helper.assertTrue(SaiyanApeControl.strain(p) == 2 * step, "two steps in");
+			SaiyanApeControl.lockIn(p, 2);
+		});
+		helper.runAfterDelay(GROWN + 8 + 2 + 1, () -> {
+			helper.assertTrue(SaiyanApeControl.lock(p) == 1, "the warning");
+			SaiyanApeControl.pull(p, 0);
+			helper.assertTrue(SaiyanApeControl.strain(p) == 3 * step, "a pull in the warning still counts");
+		});
+		int red = GROWN + 8 + 2 + warn;
+		helper.runAfterDelay(red + grace - 1, () -> {
+			helper.assertTrue(SaiyanApeControl.lock(p) == 2, "red");
+			SaiyanApeControl.pull(p, 1);
+			helper.assertTrue(SaiyanApeControl.strain(p) == 4 * step, "inside the lag grace it still counts");
+		});
+		helper.runAfterDelay(red + grace + 3, () -> {
+			float before = SaiyanApeControl.strain(p);
+			SaiyanApeControl.pull(p, 0);
+			helper.assertTrue(Math.abs(before - SaiyanApeControl.strain(p) - SaiyanConfig.CHAIN_SNAP) < 0.01f,
+					"pulling on the red lock snaps it back " + SaiyanConfig.CHAIN_SNAP + ": " + before + " -> " + SaiyanApeControl.strain(p));
+			helper.assertTrue(SaiyanApeControl.chains(p) == 0, "it never undoes a broken chain");
+		});
+		// the red was due to end at red + LOCK_RED; the snap at red + grace + 3 keeps it red until then + LOCK_EXTEND
+		helper.runAfterDelay(red + SaiyanConfig.LOCK_RED + 1, () -> helper.assertTrue(
+				grace + 3 + SaiyanConfig.LOCK_EXTEND <= SaiyanConfig.LOCK_RED + 1 || SaiyanApeControl.lock(p) == 2, "the snap keeps the lock red a little longer"));
+		helper.runAfterDelay(red + grace + 3 + SaiyanConfig.LOCK_EXTEND + 2, () -> {
+			helper.assertTrue(SaiyanApeControl.lock(p) != 2, "then it calms");
+			endApe(p);
 			helper.succeed();
 		});
 	}

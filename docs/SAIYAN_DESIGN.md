@@ -87,12 +87,19 @@ Golden: 5 Great Apes (`apen`) + Full Power + SSJ3, then the Great Ape picked whi
 flares). After the first Golden, a Great Ape can hold Shift+V 20 s to turn Golden. SSJ4: the 6th Golden Power Ball (5 in `goldn`) goes on again (`APE_SSJ4`: the beast
 shrinks back into Super Saiyan 4). Surviving a Golden no longer unlocks SSJ4. Counts are kept for good. A scene cut short after the change keeps what it reached.
 
-**The fight for control (`SaiyanApeControl`).** Right after the change (after the cutscene) and every 45 s: a 12 s tug-of-war on a grip (0..100, from 50). The
-beast pulls 0.25 a tick; a Space tap on the heartbeat (16 ticks apart, ±3 judged on the client) +9, off it -6, one a beat. 100 = held; 0, or under 50 at the end =
-control lost: the server drives the ape (Hulk rampage aim + launchSelf walk, its own stomp/pound/blast/leap moves) at the nearest living thing within 40 blocks,
-players and pets included, until its 3 minutes are up, no second try. Players within 64 get a warning. Client (`ApeControlClient`): blood-red throbbing edges, a
-pale moon at the top, the rope under it with the Saiyan's face vs the beast's red-eyed face, ape heartbeat/chest-beat/roar sounds; lost = "CONTROL LOST" + time left,
-forced third person, keys dead.
+**The fight for control (`SaiyanApeControl`).** Right after the change (after the cutscene) and every 60 s the beast surges. v0.18.7 Chain Break (user: "having it
+be based on audio isnt good, make it something else ape themed"; picked Chain Break, Easy) replaced the v0.18.5 Space-on-the-heartbeat tug-of-war: 3 chains on the
+beast's wrists to break in 12 s. The client sends every left/right (A/D) press (`APE_PULL`, arg 0/1); the server judges it: the other arm from the last pull +18
+strain (6 pulls a chain), the same arm nothing, presses under 2 ticks apart count once. A padlock on the chain warns for 8 ticks (0.4 s), then is red for 12; calm
+spells are 30-55 ticks (the first 30 into the surge, and at least 10 after each break). A pull while red (past a 3-tick lag grace) snaps the chain back 34 and keeps
+the lock red 8 more ticks; it never undoes a broken chain. All 3 = held on; time up first = control lost: the server drives the ape (Hulk rampage aim + launchSelf walk,
+its own stomp/pound/blast/leap moves) at the nearest living thing within 40 blocks, players and pets included, until its 3 minutes are up, no second try. Players within
+64 get a warning. Tuned in a simulation (careful player, 3-3.5 presses/s with human reaction and lag: ~90% wins; ignoring the lock ~20-40%). Client
+(`ApeControlClient`): blood-red throbbing edges and the pale moon as before; under them the two furred fists in iron cuffs with the 3 chains strung between them (the live
+one sags less as it tightens and shakes; broken ones hang as stubs, shattering into flying links), the padlock sliding along it (dark iron, amber flashing "!" + "Ease
+off!", red glow + "STOP!"), the strain bar, the two key caps (the next arm bobs, both crossed red on the lock), "Chains broken: n / 3" and a time bar. Readable with the
+sound off: chain rattles, growls, roars and the chest-beat are flavour only. Movement keys are dropped during the surge; lost = "CONTROL LOST" + time left, forced
+third person, keys dead.
 
 **Ape moves (v0.18.5).** Z = Mouth Blast (moved from Shift+G): hold to charge, let go to fire; the beam reports to BeamClash every live tick, so it clashes with Kamehamehas and other beams. 30-60 by Power (Great Ape 45, Golden 49.5 in its gold colour, plus the gold explosion 19.8 within 5), 12 s. Shift+Z = Ape Stomp: both feet, 18-36 by Power within 3 blocks (27 / 29.7), then a shockwave ring rolls out to 12 blocks over 0.6 s and hits everyone on the ground once for 75% of that (20.25 / 22.3), knockback 1.6, lift 0.6, Slowness II 2 s; 10 s. R Stomp, C Ground Pound, X Leap and V Chest Beat are unchanged. Shift+G is free.
 

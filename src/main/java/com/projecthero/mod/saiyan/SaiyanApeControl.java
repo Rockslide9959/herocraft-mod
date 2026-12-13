@@ -31,10 +31,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.5 (user): the Great Ape's fight for control, its rampage, and the Power Ball.
  * <ul>
- *   <li><b>The fight</b> -- right after the change, then every {@link SaiyanConfig#SURGE_EVERY}, the beast's instinct surges: a
- *       tug-of-war on the grip (0..100, from {@link SaiyanConfig#GRIP_START}). The beast pulls it down every tick; a tap of Space on
- *       the heartbeat pulls it back ({@link #tap}: the client judges the timing, the server rate-limits it). 100 = the Saiyan holds
- *       on; 0, or under {@link SaiyanConfig#GRIP_KEEP} when {@link SaiyanConfig#SURGE_TICKS} are up = control lost. The ape stands while it fights itself.</li>
+ *   <li><b>The fight</b> -- right after the change, then every {@link SaiyanConfig#SURGE_EVERY}, the beast's instinct surges. v0.18.7
+ *       (user: not based on audio; picked Chain Break): {@link SaiyanConfig#CHAINS} chains on its wrists to break in
+ *       {@link SaiyanConfig#SURGE_TICKS}. The client sends each A / D press ({@link #pull}); the server judges it: the other arm from
+ *       the last pull adds {@link SaiyanConfig#CHAIN_PULL} strain, the same arm adds nothing, and a pull while the chain's lock glows
+ *       red (after a {@link SaiyanConfig#LOCK_WARN}-tick warning, with {@link SaiyanConfig#LOCK_GRACE} ticks of lag allowed) snaps it
+ *       back {@link SaiyanConfig#CHAIN_SNAP}. All chains broken = the Saiyan holds on; time up first = control lost. The ape stands
+ *       while it fights itself (its client drops the movement keys).</li>
  *   <li><b>The rampage</b> -- lost control is lost until the ape's time is up, with no second try (user). The server drives the
  *       body like a rampaging Hulk (aims with {@link HulkRampageAI#aim}, walks with {@code launchSelf}) and uses the ape's own moves
  *       on the nearest living thing -- players and pets too, so everyone near is warned. The owner's camera stays on the ape.</li>
@@ -53,8 +56,14 @@ public final class SaiyanApeControl {
 	private static final class Fight {
 		long nextSurge = Long.MIN_VALUE;
 		long surgeAt = -1L;
-		float grip = SaiyanConfig.GRIP_START;
-		long lastTap = -1000L; // never Long.MIN_VALUE: now - lastTap would overflow
+		// v0.18.7 Chain Break
+		int chain;
+		float strain;
+		int side = -1;
+		long lastPull = -1000L; // never Long.MIN_VALUE: now - lastPull would overflow
+		/** The lock's next warning starts at this tick, glows red at {@code warnAt + LOCK_WARN}, and calms at {@link #redEnd}. */
+		long warnAt, redEnd;
+		int lockShown = -1;
 		boolean lost;
 		int target = -1;
 		long nextMove;
@@ -140,11 +149,16 @@ public final class SaiyanApeControl {
 				startSurge(p, f, now);
 			}
 		} else {
-			f.grip = Math.max(0f, f.grip - SaiyanConfig.GRIP_PULL);
-			long age = now - f.surgeAt;
-			if (f.grip >= 100f || age >= SaiyanConfig.SURGE_TICKS && f.grip >= SaiyanConfig.GRIP_KEEP) {
-				holdOn(p, f, now);
-			} else if (f.grip <= 0f || age >= SaiyanConfig.SURGE_TICKS) {
+			if (now >= f.redEnd) {
+				f.warnAt = now + calm(p);
+				f.redEnd = f.warnAt + SaiyanConfig.LOCK_WARN + SaiyanConfig.LOCK_RED;
+			}
+			int lock = lock(f, now);
+			if (lock != f.lockShown) {
+				f.lockShown = lock;
+				f.dirty = true;
+			}
+			if (now - f.surgeAt >= SaiyanConfig.SURGE_TICKS) {
 				lose(p, f);
 			}
 		}
@@ -154,28 +168,84 @@ public final class SaiyanApeControl {
 		}
 	}
 
+	private static int calm(ServerPlayer p) {
+		return SaiyanConfig.LOCK_CALM_MIN + p.getRandom().nextInt(SaiyanConfig.LOCK_CALM_MAX - SaiyanConfig.LOCK_CALM_MIN + 1);
+	}
+
+	/** 0 calm, 1 the warning, 2 red. */
+	private static int lock(Fight f, long now) {
+		long redAt = f.warnAt + SaiyanConfig.LOCK_WARN;
+		return now < f.warnAt ? 0 : now < redAt ? 1 : now < f.redEnd ? 2 : 0;
+	}
+
+	private static int lockAge(Fight f, long now) {
+		long redAt = f.warnAt + SaiyanConfig.LOCK_WARN;
+		return (int) Math.max(0L, switch (lock(f, now)) {
+			case 1 -> now - f.warnAt;
+			case 2 -> now - redAt;
+			default -> 0L; // the client only times the warning and the red
+		});
+	}
+
 	private static void startSurge(ServerPlayer p, Fight f, long now) {
 		f.surgeAt = now;
-		f.grip = SaiyanConfig.GRIP_START;
-		f.lastTap = -1000L;
+		f.chain = 0;
+		f.strain = 0f;
+		f.side = -1;
+		f.lastPull = -1000L;
+		f.warnAt = now + SaiyanConfig.LOCK_FIRST;
+		f.redEnd = f.warnAt + SaiyanConfig.LOCK_WARN + SaiyanConfig.LOCK_RED;
+		f.lockShown = 0;
 		f.dirty = true;
 		ServerLevel level = p.serverLevel();
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 2.2f, 0.5f);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 2.0f, 0.5f);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.ape.surge").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
 	}
 
-	/** A Space tap in a surge: {@code onBeat} as the client judged it. At most one a heartbeat. */
-	public static void tap(ServerPlayer p, boolean onBeat) {
+	/**
+	 * v0.18.7 Chain Break: an A ({@code side} 0) or D (1) press in a surge. The other arm from the last pull strains the chain; the same
+	 * arm does nothing; a pull while the lock glows red (past the lag grace) snaps it back and keeps the lock red a little longer.
+	 * Presses closer than {@link SaiyanConfig#CHAIN_PRESS_GAP} ticks count once, so a burst of packets can't stack.
+	 */
+	public static void pull(ServerPlayer p, int side) {
 		Fight f = FIGHTS.get(p.getUUID());
 		long now = p.level().getGameTime();
-		if (f == null || f.lost || f.surgeAt < 0L || now - f.lastTap < SaiyanConfig.SURGE_BEAT / 2) {
+		if (f == null || f.lost || f.surgeAt < 0L || now - f.lastPull < SaiyanConfig.CHAIN_PRESS_GAP) {
 			return;
 		}
-		f.lastTap = now;
-		f.grip = Math.max(0f, Math.min(100f, f.grip + (onBeat ? SaiyanConfig.GRIP_HIT : -SaiyanConfig.GRIP_MISS)));
+		ServerLevel level = p.serverLevel();
+		if (lock(f, now) == 2 && now - (f.warnAt + SaiyanConfig.LOCK_WARN) >= SaiyanConfig.LOCK_GRACE) {
+			f.lastPull = now;
+			f.strain = Math.max(0f, f.strain - SaiyanConfig.CHAIN_SNAP);
+			f.redEnd = Math.max(f.redEnd, now + SaiyanConfig.LOCK_EXTEND);
+			f.side = -1;
+			f.dirty = true;
+			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_FALL, SoundSource.PLAYERS, 1.6f, 0.5f);
+			return;
+		}
+		if (side == f.side) {
+			return; // the same arm twice: the chain doesn't give
+		}
+		f.lastPull = now;
+		f.side = side;
+		f.strain += SaiyanConfig.CHAIN_PULL;
 		f.dirty = true;
-		if (f.grip >= 100f) {
-			holdOn(p, f, now); // a full rope holds at once (before the next tick's pull)
+		if (f.strain >= 100f) {
+			f.chain++;
+			f.strain = 0f;
+			f.side = -1;
+			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_BREAK, SoundSource.PLAYERS, 2.5f, 0.5f);
+			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.7f, 0.6f);
+			level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM,
+					new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHAIN)), p.getX(), p.getY() + p.getBbHeight() * 0.55, p.getZ(),
+					24, p.getBbWidth() * 0.6, 0.4, p.getBbWidth() * 0.6, 0.15);
+			if (f.chain >= SaiyanConfig.CHAINS) {
+				holdOn(p, f, now);
+			} else if (lock(f, now) == 0 && f.warnAt < now + 10L) {
+				f.warnAt = now + 10L; // a breath after each chain before the lock can warn
+				f.redEnd = f.warnAt + SaiyanConfig.LOCK_WARN + SaiyanConfig.LOCK_RED;
+			}
 		}
 	}
 
@@ -183,7 +253,9 @@ public final class SaiyanApeControl {
 		f.surgeAt = -1L;
 		f.nextSurge = now + SaiyanConfig.SURGE_EVERY;
 		f.dirty = true;
-		p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 0.6f);
+		ServerLevel level = p.serverLevel();
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 0.6f);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), com.projecthero.mod.saiyan.ape.ApeSounds.CHEST, SoundSource.PLAYERS, 1.6f, 0.9f);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.ape.held").withStyle(ChatFormatting.GOLD), true);
 	}
 
@@ -207,7 +279,9 @@ public final class SaiyanApeControl {
 	private static void sync(ServerPlayer p, Fight f, long now) {
 		f.dirty = false;
 		f.lastSync = now;
-		send(p, new ApeControlPayload(true, f.grip, f.surgeAt < 0L ? -1 : (int) (now - f.surgeAt), f.lost, f.lost ? f.target : -1));
+		boolean on = f.surgeAt >= 0L;
+		send(p, new ApeControlPayload(true, on ? (int) (now - f.surgeAt) : -1, f.lost, f.lost ? f.target : -1, f.chain, f.strain, f.side,
+				on ? lock(f, now) : 0, on ? lockAge(f, now) : 0));
 	}
 
 	private static void send(ServerPlayer p, ApeControlPayload payload) {
@@ -228,9 +302,22 @@ public final class SaiyanApeControl {
 		return f != null && f.lost;
 	}
 
-	public static float grip(Player p) {
+	/** Chains broken in the current (or last) surge. */
+	public static int chains(Player p) {
 		Fight f = FIGHTS.get(p.getUUID());
-		return f == null ? 0f : f.grip;
+		return f == null ? 0 : f.chain;
+	}
+
+	/** The strain on the chain being pulled, 0..100. */
+	public static float strain(Player p) {
+		Fight f = FIGHTS.get(p.getUUID());
+		return f == null ? 0f : f.strain;
+	}
+
+	/** The lock right now: 0 calm, 1 warning, 2 red (0 outside a surge). */
+	public static int lock(Player p) {
+		Fight f = FIGHTS.get(p.getUUID());
+		return f == null || f.surgeAt < 0L ? 0 : lock(f, p.level().getGameTime());
 	}
 
 	/** Tests: the next surge now. */
@@ -238,6 +325,16 @@ public final class SaiyanApeControl {
 		Fight f = FIGHTS.computeIfAbsent(p.getUUID(), k -> new Fight());
 		f.lost = false;
 		startSurge(p, f, p.level().getGameTime());
+	}
+
+	/** Tests: the lock's next warning starts {@code inTicks} from now (it glows red {@link SaiyanConfig#LOCK_WARN} later). */
+	public static void lockIn(ServerPlayer p, int inTicks) {
+		Fight f = FIGHTS.get(p.getUUID());
+		if (f != null && f.surgeAt >= 0L) {
+			f.warnAt = p.level().getGameTime() + inTicks;
+			f.redEnd = f.warnAt + SaiyanConfig.LOCK_WARN + SaiyanConfig.LOCK_RED;
+			f.dirty = true;
+		}
 	}
 
 	// ---------------------------------------------------------------- the rampage

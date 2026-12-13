@@ -147,21 +147,21 @@ public final class SaiyanConfig {
 	public static final int APE_COOLDOWN = 5 * MIN;
 	public static final int GOLDEN_APE_TICKS = 3 * MIN;
 	public static final int GOLDEN_APE_COOLDOWN = 10 * MIN;
-	// v0.18.5 the fight for control (SaiyanApeControl): the beast surges right after the change, then every SURGE_EVERY; each surge is a
-	// tug-of-war on the grip (0..100, starts at GRIP_START): the beast pulls it down every tick, a tap on the heartbeat pulls it back, an
-	// off-beat tap slips. 100 = held on; 0, or under GRIP_KEEP when the surge is up = control lost (it rampages until its time is up).
-	// v0.18.7 (user: "make the minigame to control the great ape easier"): every 60 s (was 45), 15 s long (was 12), the beat window
-	// +-5 ticks (was 3), starts at 60 (was 50), the beast pulls 0.15/tick (was 0.25), a hit +12 (was 9), a miss -4 (was 6), and a
-	// surge that runs out keeps control at 35 or more (was 50). Perfect taps hold on in 5 beats (was 10 of the 15).
+	// v0.18.5 the fight for control (SaiyanApeControl): the beast surges right after the change, then every SURGE_EVERY.
+	// v0.18.7 (user: "having it be based on audio isnt good, make it something else ape themed"; picked Chain Break, Easy): each surge
+	// is CHAINS chains on the beast's wrists to break in SURGE_TICKS. A and D in turn strain the left arm, then the right: each press on
+	// the other side from the last adds CHAIN_PULL to the chain's strain (100 breaks it; the same side twice adds nothing). A lock on
+	// the chain flashes a warning for LOCK_WARN ticks, then glows red for LOCK_RED; a press while it's red (LOCK_GRACE ticks of lag
+	// allowed) snaps the chain back CHAIN_SNAP and keeps the lock red LOCK_EXTEND more ticks. Calm spells last LOCK_CALM_MIN..MAX.
+	// Tuned in a simulation of a careful player (3-3.5 presses a second, human reaction and lag): wins ~90%; ignoring the lock ~30%.
 	public static final int SURGE_FIRST = 2 * S;
 	public static final int SURGE_EVERY = 60 * S;
-	public static final int SURGE_TICKS = 15 * S;
-	/** Heartbeats are this many ticks apart; a tap within {@link #SURGE_WINDOW} of one is on the beat. */
-	public static final int SURGE_BEAT = 16;
-	public static final int SURGE_WINDOW = 5;
-	public static final float GRIP_START = 60f, GRIP_PULL = 0.15f, GRIP_HIT = 12f, GRIP_MISS = 4f;
-	/** When a surge's time is up, a grip this high or more still holds on. */
-	public static final float GRIP_KEEP = 35f;
+	public static final int SURGE_TICKS = 12 * S;
+	public static final int CHAINS = 3;
+	public static final float CHAIN_PULL = 18f, CHAIN_SNAP = 34f;
+	public static final int LOCK_FIRST = 30, LOCK_CALM_MIN = 30, LOCK_CALM_MAX = 55, LOCK_WARN = 8, LOCK_RED = 12, LOCK_GRACE = 3, LOCK_EXTEND = 8;
+	/** Presses closer together than this (ticks) count once. */
+	public static final int CHAIN_PRESS_GAP = 2;
 	/** A rampaging ape hunts anything alive this close (players and pets included). */
 	public static final double APE_RAMPAGE_RANGE = 40.0;
 	public static final double APE_WARN_RANGE = 64.0;
