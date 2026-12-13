@@ -536,6 +536,10 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
 - Teleports land only on a free, harmless spot (no blocks, lava or fire), fall back to `SaiyanKitMelee.besideFor`, else stay put; with
   no target nothing fires and no cooldown starts. Health costs never take the Saiyan below 1 heart. Divine Palm ignores all armour
   via `SaiyanKit.ignoreArmour` (a flag set only around its one hit). `Z_DOWN` (key timing) is cleared with the other key state.
+- **Dragon Fist range (user: "make the range 50 blocks").** Dragon Fist (SSJ3 tap Z) and Dragon Fist Explosion (SSJ4 tap Z) reach 50 blocks
+  (were 16 / 12). On the press they lock on to the creature under the crosshair, or the nearest one close to the look, within 50 and in
+  sight (`SaiyanKitMelee.crosshairTarget`); none = `no_target`, no cooldown. The short dash punch is unchanged (no teleport); after it
+  the dragon flies from the fist at the locked target, piercing everyone on the way (Explosion: bursts on the first one), stopped by walls.
 
 ## v0.18.7: harder to get (recipe, Vegeta's trial, Vegeta hair)
 

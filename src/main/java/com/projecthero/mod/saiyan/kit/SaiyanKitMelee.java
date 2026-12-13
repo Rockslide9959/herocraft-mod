@@ -247,8 +247,13 @@ final class SaiyanKitMelee {
 
 	/** Super Saiyan 3's Dragon Fist ({@code SaiyanKitSignature}): a dragon of {@code rgb} bursts from the fist and pierces everyone along {@code reach}. */
 	static void dragonFist(ServerPlayer p, LivingEntity held, float damage, float owed, double reach, int rgb) {
+		dragonFist(p, held, damage, owed, reach, rgb, p.getLookAngle());
+	}
+
+	/** The same, flying along {@code dir} (v0.18.7: at the locked target). */
+	static void dragonFist(ServerPlayer p, LivingEntity held, float damage, float owed, double reach, int rgb, Vec3 dir) {
 		Vec3 from = p.getEyePosition().add(0, -0.3, 0);
-		Vec3 far = from.add(p.getLookAngle().scale(reach));
+		Vec3 far = from.add(dir.scale(reach));
 		BlockHitResult wall = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 		Vec3 end = wall.getType() == HitResult.Type.MISS ? far : wall.getLocation();
 		fx(p, SaiyanKitFxPayload.DRAGON, p.getId(), from, end, (float) SaiyanKitConfig.DRAGON_WIDTH, rgb, 16);

@@ -239,7 +239,7 @@ public final class ApeControlClient {
 		moon(g, w / 2, 26, 0.6f + 0.2f * throb);
 		Component prompt = Component.translatable("hud.projecthero.saiyan.ape.surge", mc.options.keyLeft.getTranslatedKeyMessage(),
 				mc.options.keyRight.getTranslatedKeyMessage());
-		int lines = wrapped(g, font, prompt, w / 2, 46, Math.min(280, w - 40), 0xFFFFE0C0);
+		int lines = wrapped(g, font, prompt, w / 2, 46, Math.min(360, w - 40), 0xFFFFE0C0);
 
 		// ---- the arms and the chains
 		int span = Math.min(220, w - 120);
@@ -296,7 +296,7 @@ public final class ApeControlClient {
 			float k = 1f - (snap ? sinceSnap : sinceShatter) / 24f;
 			int alpha = Math.max(8, (int) (255 * k));
 			Component c = Component.translatable(snap ? "hud.projecthero.saiyan.ape.snap" : "hud.projecthero.saiyan.ape.shatter");
-			wrapped(g, font, c, cx, top - 10 - (int) ((1f - k) * 4), Math.min(280, w - 40), (alpha << 24) | (snap ? 0xFF5040 : 0xFFD24A));
+			wrapped(g, font, c, cx, tY + 16 - (int) ((1f - k) * 4), Math.min(160, w - 40), (alpha << 24) | (snap ? 0xFF5040 : 0xFFD24A));
 		}
 	}
 

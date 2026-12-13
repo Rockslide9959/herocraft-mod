@@ -163,6 +163,54 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		});
 	}
 
+	/**
+	 * v0.18.7 (user: "make the range 50 blocks"): both Dragon Fists reach a target 45 blocks away and refuse one 55 away (no cast, no
+	 * cooldown). Up above the 8x8 barrier cage so nothing but air lies between them.
+	 */
+	private static Zombie farTarget(GameTestHelper helper, ServerPlayer p, double dz) {
+		Zombie t = target(helper, 0, dz);
+		double up = 30.0;
+		p.moveTo(p.getX(), p.getY() + up, p.getZ(), 0f, 0f);
+		t.moveTo(t.getX(), t.getY() + up, t.getZ(), 180f, 0f);
+		return t;
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void dragonFistsReach45BlocksButNot55(GameTestHelper helper) {
+		helper.assertTrue(SaiyanKitSignature.DRAGON_FIST_REACH == 50.0 && SaiyanKitSignature.DRAGON_EXPLOSION_REACH == 50.0, "both reach 50 blocks");
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ3);
+		Zombie far = farTarget(helper, p, 55);
+		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_FIST, true);
+		helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_FIST) == 0,
+				"55 blocks: out of reach, no cast and no cooldown");
+		Zombie near45 = target(helper, 0, 45);
+		near45.moveTo(near45.getX(), p.getY(), near45.getZ(), 180f, 0f);
+		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_FIST, true);
+		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_FIST) > 0, "45 blocks: it fires");
+		helper.runAfterDelay(14, () -> {
+			helper.assertTrue(taken(near45) > 0, "the golden dragon hits at 45 blocks: " + taken(near45));
+			helper.assertTrue(taken(far) == 0f, "and nothing past 50: " + taken(far));
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void dragonFistExplosionReaches45BlocksButNot55(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ4);
+		Zombie far = farTarget(helper, p, 55);
+		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_EXPLOSION, true);
+		helper.assertTrue(SaiyanKit.running(p) == null && SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.DRAGON_EXPLOSION) == 0,
+				"55 blocks: out of reach, no cast and no cooldown");
+		far.discard();
+		Zombie near45 = target(helper, 0, 45);
+		near45.moveTo(near45.getX(), p.getY(), near45.getZ(), 180f, 0f);
+		SaiyanKit.press(p, SaiyanKitSignature.DRAGON_EXPLOSION, true);
+		helper.runAfterDelay(14, () -> {
+			helper.assertTrue(taken(near45) > 0, "the red dragon hits at 45 blocks: " + taken(near45));
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void supersKeepEachFormsTier(GameTestHelper helper) {
 		helper.assertTrue(SaiyanKitSupers.X20_BURST_DMG[1] == 140f && SaiyanKitSupers.SILVER_IMPACT_DMG[1] >= 100f, "the top tier reaches 140");

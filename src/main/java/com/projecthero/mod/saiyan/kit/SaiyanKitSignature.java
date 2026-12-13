@@ -182,7 +182,8 @@ public final class SaiyanKitSignature {
 			DRAGON_EXPLOSION_CD = 300, GOD_PULSE_CD = 300, METEOR_CRASH_CD = 240, BLUE_RUSH_CD = 240, BLITZ_CD = 240, BLITZ_MASTERED_CD = 160;
 	public static final double POWER_POLE_REACH = 15.0, POWER_POLE_WIDTH = 1.0, POWER_POLE_SPLASH = 2.5, KAIOKEN_ATTACK_REACH = 10.0,
 			KAIOKEN_ATTACK_WIDTH = 1.0, METEOR_SMASH_REACH = 12.0, METEOR_SMASH_SPLASH = 3.0, LIGHTNING_REACH = 24.0, LIGHTNING_JUMP = 5.0,
-			METEOR_COMBO_REACH = 12.0, DRAGON_FIST_REACH = 16.0, DRAGON_EXPLOSION_REACH = 12.0, DRAGON_EXPLOSION_RADIUS = 4.0,
+			METEOR_COMBO_REACH = 12.0, DRAGON_FIST_REACH = 50.0, DRAGON_EXPLOSION_REACH = 50.0, // v0.18.7 (user: "make the range 50 blocks"; were 16 / 12)
+			 DRAGON_EXPLOSION_RADIUS = 4.0,
 			GOD_PULSE_RADIUS = 8.0, METEOR_CRASH_REACH = 6.0, BLUE_RUSH_REACH = 12.0, SILVER_DRAGON_REACH = 20.0;
 	public static final int LIGHTNING_JUMPS = 3, BLUE_RUSH_STRIKES = 3, BLUE_RUSH_GAP = 4, METEOR_COMBO_HITS = 6, SILVER_DRAGON_HITS = 8;
 	public static final float GOD_PULSE_HEAL = 4f;
@@ -598,9 +599,20 @@ public final class SaiyanKitSignature {
 
 	// ---------------------------------------------------------------- SSJ3 Z: Dragon Fist; SSJ4 Shift+Z: Dragon Fist Explosion
 
+	/**
+	 * v0.18.7 (user: "increase the range for the dragon fist moves, make the range 50 blocks"): both Dragon Fists lock on to the creature
+	 * under the crosshair (or the nearest one close to the look) up to {@link #DRAGON_FIST_REACH} away, through no wall; with none there
+	 * is nothing to fire at, so no cooldown. The dragon then flies at that target from wherever the dash ends.
+	 */
 	private static void dragonFist(ServerPlayer p, String id) {
+		LivingEntity t = SaiyanKitMelee.crosshairTarget(p, DRAGON_EXPLOSION.equals(id) ? DRAGON_EXPLOSION_REACH : DRAGON_FIST_REACH);
+		if (t == null) {
+			say(p, "message.projecthero.saiyan.kit.no_target");
+			return;
+		}
 		cooldown(p, id);
 		Run r = begin(p, id, true);
+		r.target = t;
 		r.dir = p.getLookAngle();
 		anim(p, ANIM_DRAGON_FIST);
 		fx(p, SaiyanKitFxPayload.TRAIL, p.getId(), Vec3.ZERO, Vec3.ZERO, 1f, DRAGON_EXPLOSION.equals(id) ? DRAGON_RED : DRAGON_GOLD, 10);
@@ -617,9 +629,9 @@ public final class SaiyanKitSignature {
 		AbilityHelpers.launchSelf(p, Vec3.ZERO);
 		if (age == 5) {
 			if (DRAGON_FIST.equals(r.id)) {
-				SaiyanKitMelee.dragonFist(p, null, damage(p, DRAGON_FIST_DMG), 0f, DRAGON_FIST_REACH, DRAGON_GOLD);
+				SaiyanKitMelee.dragonFist(p, null, damage(p, DRAGON_FIST_DMG), 0f, DRAGON_FIST_REACH, DRAGON_GOLD, aimAt(p, r.target));
 			} else {
-				dragonExplosion(p);
+				dragonExplosion(p, aimAt(p, r.target));
 			}
 		}
 		if (age >= 10) {
@@ -628,10 +640,18 @@ public final class SaiyanKitSignature {
 		}
 	}
 
-	/** Super Saiyan 4: a red dragon punches out to the first enemy (or 12 blocks) and bursts there, hurting everyone round it. */
-	private static void dragonExplosion(ServerPlayer p) {
+	/** The way from the fist to the locked target (the look if it is gone). */
+	private static Vec3 aimAt(ServerPlayer p, LivingEntity t) {
+		if (t == null || !t.isAlive() || t.level() != p.level()) {
+			return p.getLookAngle();
+		}
+		Vec3 d = centre(t).subtract(p.getEyePosition().add(0, -0.3, 0));
+		return d.lengthSqr() < 1.0e-4 ? p.getLookAngle() : d.normalize();
+	}
+
+	/** Super Saiyan 4: a red dragon punches out to the first enemy (or 50 blocks) and bursts there, hurting everyone round it. */
+	private static void dragonExplosion(ServerPlayer p, Vec3 look) {
 		Vec3 from = p.getEyePosition().add(0, -0.3, 0);
-		Vec3 look = p.getLookAngle();
 		Vec3 far = from.add(look.scale(DRAGON_EXPLOSION_REACH));
 		var wall = p.level().clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 		Vec3 end = wall.getType() == HitResult.Type.MISS ? far : wall.getLocation();
