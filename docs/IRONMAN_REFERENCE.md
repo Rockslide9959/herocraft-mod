@@ -538,6 +538,43 @@ reshuffling chests while it runs. GameTests: `StarkSorterGameTests` (`sorterTidy
   `sorterTidyConsolidatesALoneStack`, `sorterOverflowChestIsAllowed`, `sorterNeverFilesIntoAnotherCategorysChest`,
   `sorterTidyIsIdempotent`, `sorterSortThenTidyIsStable`, `sorterLabelsChestsWithSigns`,
   `sorterReportsMissingSigns`, `sorterPlacesAChestFromTheSupply`, `sorterPlacesAFirstChestBesideTheStation`.
+
+### v0.18.7: Search and fetch
+
+- **Search tab** (title row, `SortingStationLayout.searchTab`): swaps the store for a search view drawn over the same
+  area -- a search box, the **1 / 16 / Stack** amount toggles, and a 9 x 5 result grid (mouse-wheel scroll, thin
+  scrollbar in the gap before the divider). The store slots are `SortingStationMenu.StoreSlot`s whose `isActive()` is
+  false while the view is open (client-only flag), so they are neither drawn nor clickable. The supply column's needs
+  area shows the **fetch queue** and the last fetch note instead; the band status reads "Fetching Iron Ingot x16...".
+- **Index** (`SorterIndex.build`, server only): every item in the `SortPlan.scan` containers (same 10-block set the
+  bot sorts into) grouped by item + components, with chest total, station total ("In station") and up to 6 spots
+  (station first, then biggest piles; a container's custom name if it has one, else Chest / Double chest / Barrel +
+  coordinates; "+N more"). Capped at 1500 items. `SortPlan.scan` now skips positions in unloaded chunks and the index
+  skips a double chest with an unloaded half, so it never loads a chunk. Cached for 10 ticks per station.
+- **Packets** (`SorterNet`): `SyncPayload` S2C (index + queue + note), `RequestPayload` C2S (on screen open, on
+  switching to Search, every 5 s while searching), `FetchPayload` C2S (item prototype + mode 0-3). The server
+  checks the player's open menu is this station's and `stillValid` (`SorterNet.stationFor`) and the mode is in range;
+  the client never reads a chest. Pushed to every viewer when the queue changes or a load lands.
+- **Matching** (client): case-insensitive substring of the display name; `@word` = mod id or mod name, `#word` = any
+  item tag id containing it. Words combine (AND).
+- **Fetch** (`SortingStationBlockEntity.enqueueFetch`): click = the toggle's amount (default a stack), Shift-click =
+  all. The amount is capped at what the chests hold when queued. One queue per station, max 8 jobs
+  (`MAX_FETCH_QUEUE`). Idle station -> a **fetch-only job** (`fetchOnly`) launches the bot; during a Sort or Tidy the
+  bot checks the queue first at every `FETCH` phase, so a fetch cuts in between trips. A Sort/Tidy press during a
+  fetch-only job is refused ("busy fetching"); a fetch queued while a job is wrapping up gets its own trip from
+  `finish()`.
+- **Bot**: `FETCH` -> `GRAB_LEG` (to the nearest container holding the item) -> `GRAB` (lid opens, `collectFetch`
+  moves up to the remaining amount, at most 4 stacks and never more than `roomFor` the station can take, chest ->
+  `carried`) -> `HOMEBOUND` (`deliverFetch`: `carried` -> `items`) -> `FETCH` ... several chests in turn for "all".
+  Same custody as sorting: nothing is copied; a lost bot's `carried` goes into the station (where it was headed);
+  breaking the station drops `carried`. Fetched slots are marked (`fetchedSlots`) so a Sort running alongside never
+  files them back; the marks clear when the job ends (a later Sort does file them, as it empties the station).
+- **Station full**: only what fits is fetched; the job ends with "Station full: fetched 23 of 64 Iron Ingot."
+  (chat). Item gone from the chests meanwhile -> "Only found N of M". Success -> "Fetched 16 Iron Ingot." on the
+  action bar. Fetch jobs are not saved (like sort jobs); a reload returns anything in transit to the station.
+- GameTests: `sorterSearchCountsAcrossTwoChests`, `sorterFetchSixteenMovesExactlySixteen`,
+  `sorterFetchAllEmptiesBothChests`, `sorterFetchIntoAFullStationIsPartial`, `sorterFetchReturnsCargoWhenTheBotIsLost`,
+  `sorterFetchedGoodsSurviveARunningSort`; layout `sortingStationSearchViewFits`.
 ## 15c. Block models: Fabricator + Suit Platform (v0.14.21)
 
 All assets come from `scratchpad/gen_v01421_ironman_blocks.js` (re-run it after any change; with a directory argument

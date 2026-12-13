@@ -14,5 +14,8 @@ public final class StarkSorterClient {
 	public static void initialize() {
 		MenuScreens.register(StarkSorter.STATION_MENU, SortingStationScreen::new);
 		EntityRendererRegistry.register(StarkSorter.BOT, SorterBotRenderer::new);
+		// v0.18.7: the search index / fetch queue for the open station screen
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				com.projecthero.mod.ironman.sorter.SorterNet.SyncPayload.TYPE, (payload, context) -> SorterSearchClient.accept(payload));
 	}
 }

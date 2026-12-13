@@ -134,6 +134,46 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	/** Test hook: restricts the scan (game tests stay inside their own structure). */
 	private Predicate<BlockPos> scanFilter;
 
+	// ---- fetch (v0.18.7) ----
+	/** Fetch amounts sent by the screen: one, sixteen, a stack, everything in the chests. */
+	public static final int FETCH_ONE = 0;
+	public static final int FETCH_SIXTEEN = 1;
+	public static final int FETCH_STACK = 2;
+	public static final int FETCH_ALL = 3;
+	/** Most fetch jobs waiting at once (one queue per station, shared by everyone using it). */
+	public static final int MAX_FETCH_QUEUE = 8;
+	/** Most stacks the bot carries home in one fetch trip. */
+	public static final int MAX_FETCH_STACKS = 4;
+	/** How long (ticks) a built search index is reused before a request rebuilds it. */
+	private static final int INDEX_TTL = 10;
+
+	/** One fetch job: bring {@code amount} of {@code proto} from the chests into the station. */
+	public static final class FetchJob {
+		final ItemStack proto;
+		final int amount;
+		final UUID requester;
+		int fetched;
+		/** The station ran out of room for it. */
+		boolean full;
+
+		FetchJob(ItemStack proto, int amount, UUID requester) {
+			this.proto = proto;
+			this.amount = amount;
+			this.requester = requester;
+		}
+	}
+
+	private final java.util.ArrayDeque<FetchJob> fetchQueue = new java.util.ArrayDeque<>();
+	/** Station slots holding goods fetched during the current job: a Sort running alongside never files them away. */
+	private final BitSet fetchedSlots = new BitSet(SIZE);
+	/** The running job only exists to fetch (no Sort / Tidy). */
+	private boolean fetchOnly;
+	/** The bot is on a fetch trip right now (flying to the chest, or home with the goods). */
+	private boolean fetchTrip;
+	private Component fetchNote = Component.empty();
+	private List<SorterIndex.Entry> indexCache;
+	private long indexTime;
+
 	// ---- what the room needs (v0.14.21), synced to the screen ----
 	private int needChests;
 	private int needSigns;
@@ -156,6 +196,8 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 				case 7 -> needSigns;
 				case 8 -> needChests;
 				case 9 -> noSignFace;
+				case 10 -> isFetching() ? 1 : 0;
+				case 11 -> fetchQueue.size();
 				default -> 0;
 			};
 		}
@@ -171,9 +213,9 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	};
 	/**
 	 * Synced slots: running, done, total, containers, mode (1 = Tidy), chests short, signs short, signs needed,
-	 * chests needed, chests with no free face for a sign.
+	 * chests needed, chests with no free face for a sign; v0.18.7: fetching now, fetch jobs queued.
 	 */
-	public static final int DATA_COUNT = 10;
+	public static final int DATA_COUNT = 12;
 
 	/** One trip: where it goes and how many station slots it emptied. */
 	public record Load(SortPlan.Target target, int slotsEmptied) {
@@ -267,6 +309,17 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		int n = 0;
 		for (ItemStack s : items) {
 			if (!s.isEmpty()) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** Non-empty slots a Sort may file away (v0.18.7: not the ones holding goods fetched during this job). */
+	private int sortableSlots() {
+		int n = 0;
+		for (int i = 0; i < SIZE; i++) {
+			if (!items.get(i).isEmpty() && !fetchedSlots.get(i)) {
 				n++;
 			}
 		}
@@ -594,6 +647,9 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		if (!(level instanceof ServerLevel server)) {
 			return Component.empty();
 		}
+		if (running && fetchOnly) {
+			return Component.translatable("message.projecthero.stark_sorting_station.busy_fetching").withStyle(ChatFormatting.GOLD);
+		}
 		if (running) {
 			return Component.translatable("message.projecthero.stark_sorting_station.already_running", done, total)
 					.withStyle(ChatFormatting.GOLD);
@@ -686,6 +742,9 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 	public Component startTidy(ServerPlayer requester) {
 		if (!(level instanceof ServerLevel server)) {
 			return Component.empty();
+		}
+		if (running && fetchOnly) {
+			return Component.translatable("message.projecthero.stark_sorting_station.busy_fetching").withStyle(ChatFormatting.GOLD);
 		}
 		if (running) {
 			return Component.translatable("message.projecthero.stark_sorting_station.already_running", done, total)
@@ -875,7 +934,7 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		returnCarried();
 		for (int slot = 0; slot < SIZE; slot++) {
 			ItemStack stack = items.get(slot);
-			if (stack.isEmpty() || unsortable.get(slot)) {
+			if (stack.isEmpty() || unsortable.get(slot) || fetchedSlots.get(slot)) {
 				continue;
 			}
 			SortPlan.Target dest = plan.destinationFor(level, stack);
@@ -901,7 +960,7 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 			}
 			for (int j = slot + 1; j < SIZE && carried.size() < MAX_LOAD_STACKS; j++) {
 				ItemStack other = items.get(j);
-				if (other.isEmpty() || unsortable.get(j) || !dest.equals(plan.destinationFor(level, other))) {
+				if (other.isEmpty() || unsortable.get(j) || fetchedSlots.get(j) || !dest.equals(plan.destinationFor(level, other))) {
 					continue;
 				}
 				int more = sim.insert(other.copy());
@@ -915,7 +974,7 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 				}
 			}
 			pendingSlots = emptied;
-			total = Math.max(total, done + nonEmptySlots() + emptied);
+			total = Math.max(total, done + sortableSlots() + emptied);
 			setChanged();
 			return new Load(dest, emptied);
 		}
@@ -986,18 +1045,35 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 
 	/** The bot is home with nothing left to do: end the job and tell whoever pressed the button how it went. */
 	public void finish() {
+		finishJob();
+		// v0.18.7: a fetch queued while the job was wrapping up (the bot already heading home) gets its own trip
+		if (!running && !fetchQueue.isEmpty() && level instanceof ServerLevel server) {
+			if (!launchFetchOnly(server, fetchQueue.peek().requester)) {
+				fetchQueue.clear();
+			}
+		}
+		syncViewers();
+	}
+
+	private void finishJob() {
 		returnCarried();
 		boolean wasRunning = running;
+		boolean wasFetchOnly = fetchOnly;
 		int stuck = countMisplaced();
+		int left = sortableSlots();
 		if (plan != null) {
 			designations.clear();
 			designations.putAll(plan.designations());
 		}
 		running = false;
 		tidying = false;
+		fetchOnly = false;
+		fetchTrip = false;
+		fetchedSlots.clear();
 		botId = null;
 		plan = null;
 		serviced.clear();
+		indexCache = null;
 		setChanged();
 		if (!wasRunning || !(level instanceof ServerLevel server)) {
 			return;
@@ -1005,8 +1081,8 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		refreshNeeds();
 		server.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.5f, 1.8f);
 		ServerPlayer player = requester == null ? null : server.getServer().getPlayerList().getPlayer(requester);
-		if (player == null) {
-			return;
+		if (player == null || wasFetchOnly) {
+			return; // a fetch-only job reports per fetch (endFetchJob)
 		}
 		if (!sortJob) {
 			player.sendSystemMessage(Component.translatable("message.projecthero.stark_sorting_station.tidy_done", done)
@@ -1014,7 +1090,6 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		} else {
 			player.sendSystemMessage(Component.translatable("message.projecthero.stark_sorting_station.done", done)
 					.withStyle(ChatFormatting.GREEN));
-			int left = nonEmptySlots();
 			if (left > 0) {
 				player.sendSystemMessage(Component.translatable("message.projecthero.stark_sorting_station.leftover", left)
 						.withStyle(ChatFormatting.GOLD));
@@ -1037,6 +1112,321 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		}
 	}
 
+	// ------------------------------------------------------------------ search + fetch (v0.18.7)
+
+	/** The bot is fetching right now: on a fetch trip, or running a fetch-only job. */
+	public boolean isFetching() {
+		return running && (fetchTrip || fetchOnly);
+	}
+
+	/** The running job only exists to fetch. */
+	public boolean isFetchOnly() {
+		return running && fetchOnly;
+	}
+
+	public boolean hasFetchWork() {
+		return !fetchQueue.isEmpty();
+	}
+
+	public int fetchQueueSize() {
+		return fetchQueue.size();
+	}
+
+	/** The last fetch result shown on the screen ("Fetched 16 Iron Ingot", "Station full: fetched 23 of 64"). */
+	public Component fetchNote() {
+		return fetchNote;
+	}
+
+	/** Exactly how many of {@code proto} the station's 54 slots can still take (existing stacks, then empty slots). */
+	public int roomFor(ItemStack proto) {
+		int max = Math.min(getMaxStackSize(proto), proto.getMaxStackSize());
+		int room = 0;
+		for (ItemStack s : items) {
+			if (s.isEmpty()) {
+				room += max;
+			} else if (ItemStack.isSameItemSameComponents(s, proto)) {
+				room += Math.max(0, max - s.getCount());
+			}
+		}
+		return room;
+	}
+
+	/** How many of {@code proto} the containers in range hold (loaded chunks only). */
+	public int countInChests(ItemStack proto) {
+		if (!(level instanceof ServerLevel server)) {
+			return 0;
+		}
+		int n = 0;
+		for (SortPlan.Target t : scan(server)) {
+			Container c = SorterIndex.loaded(server, t) ? t.resolve(server) : null;
+			if (c != null) {
+				n += SorterIndex.count(c, proto);
+			}
+		}
+		return n;
+	}
+
+	/** The search index (rebuilt at most every {@value #INDEX_TTL} ticks, or sooner after a fetch). */
+	public List<SorterIndex.Entry> index() {
+		if (!(level instanceof ServerLevel server)) {
+			return List.of();
+		}
+		long now = server.getGameTime();
+		if (indexCache == null || now - indexTime >= INDEX_TTL || now < indexTime) {
+			indexCache = SorterIndex.build(server, this, scan(server));
+			indexTime = now;
+		}
+		return indexCache;
+	}
+
+	/** The fetch queue as the screen shows it. */
+	public List<SorterIndex.QueueLine> queueLines() {
+		List<SorterIndex.QueueLine> out = new ArrayList<>();
+		for (FetchJob j : fetchQueue) {
+			out.add(new SorterIndex.QueueLine(j.proto.copy(), j.amount, j.fetched));
+		}
+		return out;
+	}
+
+	private SorterNet.SyncPayload syncPayload() {
+		return new SorterNet.SyncPayload(worldPosition, index(), queueLines(), fetchNote);
+	}
+
+	/** Send the index, queue and note to {@code player}. */
+	public void sendSync(ServerPlayer player) {
+		if (player != null && level instanceof ServerLevel) {
+			net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, syncPayload());
+		}
+	}
+
+	/** Push the index, queue and note to everyone who has this station's screen open. */
+	public void syncViewers() {
+		if (!(level instanceof ServerLevel server) || viewers <= 0) {
+			return;
+		}
+		SorterNet.SyncPayload payload = null;
+		for (ServerPlayer sp : server.players()) {
+			if (sp.containerMenu instanceof SortingStationMenu menu && menu.station() == this) {
+				if (payload == null) {
+					payload = syncPayload();
+				}
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp, payload);
+			}
+		}
+	}
+
+	/**
+	 * Queue a fetch: bring {@code proto} (count ignored) from the chests into the station -- one, sixteen, a stack, or
+	 * everything ({@code FETCH_*}), capped at what the chests hold right now. Starts a fetch-only job if the bot is
+	 * idle; during a Sort or Tidy the bot does it before its next trip. Returns a chat line for a refusal, else empty.
+	 */
+	public Component enqueueFetch(ServerPlayer player, ItemStack proto, int mode) {
+		if (!(level instanceof ServerLevel server) || proto.isEmpty() || mode < FETCH_ONE || mode > FETCH_ALL) {
+			return Component.empty();
+		}
+		ItemStack key = proto.copyWithCount(1);
+		if (fetchQueue.size() >= MAX_FETCH_QUEUE) {
+			return Component.translatable("message.projecthero.stark_sorting_station.fetch_queue_full", MAX_FETCH_QUEUE)
+					.withStyle(ChatFormatting.GOLD);
+		}
+		int inChests = countInChests(key);
+		if (inChests <= 0) {
+			return Component.translatable("message.projecthero.stark_sorting_station.fetch_none", key.getHoverName())
+					.withStyle(ChatFormatting.GOLD);
+		}
+		if (roomFor(key) <= 0) {
+			return Component.translatable("message.projecthero.stark_sorting_station.fetch_no_room", key.getHoverName())
+					.withStyle(ChatFormatting.GOLD);
+		}
+		int want = switch (mode) {
+			case FETCH_ONE -> 1;
+			case FETCH_SIXTEEN -> 16;
+			case FETCH_STACK -> key.getMaxStackSize();
+			default -> inChests;
+		};
+		UUID who = player == null ? null : player.getUUID();
+		fetchQueue.add(new FetchJob(key, Math.min(want, inChests), who));
+		if (!running && !launchFetchOnly(server, who)) {
+			fetchQueue.clear();
+			return Component.empty();
+		}
+		syncViewers();
+		return Component.empty();
+	}
+
+	private boolean launchFetchOnly(ServerLevel server, UUID who) {
+		ServerPlayer p = who == null ? null : server.getServer().getPlayerList().getPlayer(who);
+		plan = null;
+		beginJob(true, p);
+		this.requester = who;
+		fetchOnly = true;
+		fetchTrip = false;
+		if (!launch(server)) {
+			fetchOnly = false;
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * The bot's next fetch trip: the nearest container holding the front job's item, while the station has room for
+	 * it. Jobs that are done, out of room, or whose item is gone from the chests end here (with a note). Null when
+	 * the queue is empty. Nothing moves yet: see {@link #collectFetch}.
+	 */
+	public SortPlan.Target nextFetchSource() {
+		if (!(level instanceof ServerLevel server)) {
+			return null;
+		}
+		while (!fetchQueue.isEmpty()) {
+			FetchJob job = fetchQueue.peek();
+			if (job.fetched < job.amount) {
+				if (roomFor(job.proto) <= 0) {
+					job.full = true;
+				} else {
+					for (SortPlan.Target t : scan(server)) {
+						Container c = SorterIndex.loaded(server, t) ? t.resolve(server) : null;
+						if (c != null && SorterIndex.count(c, job.proto) > 0) {
+							fetchTrip = true;
+							return t;
+						}
+					}
+				}
+			}
+			fetchQueue.poll();
+			endFetchJob(server, job);
+		}
+		fetchTrip = false;
+		return null;
+	}
+
+	/**
+	 * The bot is at {@code source} with the lid open: move up to the front job's remaining amount from the chest into
+	 * {@link #carried} -- never more than the station has room for, and at most {@value #MAX_FETCH_STACKS} stacks.
+	 * Re-checked live, so a chest emptied since the trip was planned just yields a smaller (or empty) load. Returns
+	 * the number of items picked up.
+	 */
+	public int collectFetch(SortPlan.Target source) {
+		FetchJob job = fetchQueue.peek();
+		if (job == null || level == null || source == null) {
+			return 0;
+		}
+		returnCarried(); // (nothing should be in transit at the start of a fetch trip)
+		Container c = SorterIndex.loaded(level, source) ? source.resolve(level) : null;
+		if (c == null) {
+			return 0;
+		}
+		int room = roomFor(job.proto);
+		if (room <= 0) {
+			job.full = true;
+			return 0;
+		}
+		int want = Math.min(job.amount - job.fetched, Math.min(room, MAX_FETCH_STACKS * job.proto.getMaxStackSize()));
+		int taken = 0;
+		for (int i = 0; i < c.getContainerSize() && taken < want; i++) {
+			ItemStack s = c.getItem(i);
+			if (s.isEmpty() || !ItemStack.isSameItemSameComponents(s, job.proto)) {
+				continue;
+			}
+			int n = Math.min(s.getCount(), want - taken);
+			carried.add(s.split(n));
+			taken += n;
+			if (s.isEmpty()) {
+				c.setItem(i, ItemStack.EMPTY);
+			}
+		}
+		if (taken > 0) {
+			c.setChanged();
+			indexCache = null;
+		}
+		setChanged();
+		return taken;
+	}
+
+	/**
+	 * The bot is home from a fetch trip: put what it carried into the station's slots (marked, so a Sort running
+	 * alongside leaves them alone) and count it toward the front job. Anything that no longer fits (a player filled
+	 * the station meanwhile) goes back like any other homecoming. Returns the number of items delivered.
+	 */
+	public int deliverFetch() {
+		FetchJob job = fetchQueue.peek();
+		int delivered = 0;
+		for (ItemStack s : carried) {
+			delivered += insertFetched(s);
+		}
+		carried.removeIf(ItemStack::isEmpty);
+		if (job != null) {
+			job.fetched += delivered;
+			if (!carried.isEmpty()) {
+				job.full = true;
+			}
+		}
+		returnCarried();
+		fetchTrip = false;
+		indexCache = null;
+		needsDirty = true;
+		setChanged();
+		syncViewers();
+		return delivered;
+	}
+
+	/** Insert into the station's slots (same stacks first, then empty slots), marking each slot used. */
+	private int insertFetched(ItemStack stack) {
+		int moved = 0;
+		int max = Math.min(getMaxStackSize(stack), stack.getMaxStackSize());
+		for (int i = 0; i < SIZE && !stack.isEmpty(); i++) {
+			ItemStack there = items.get(i);
+			if (!there.isEmpty() && ItemStack.isSameItemSameComponents(there, stack) && there.getCount() < max) {
+				int add = Math.min(stack.getCount(), max - there.getCount());
+				there.grow(add);
+				stack.shrink(add);
+				moved += add;
+				fetchedSlots.set(i);
+			}
+		}
+		for (int i = 0; i < SIZE && !stack.isEmpty(); i++) {
+			if (items.get(i).isEmpty()) {
+				int add = Math.min(stack.getCount(), max);
+				items.set(i, stack.split(add));
+				moved += add;
+				fetchedSlots.set(i);
+			}
+		}
+		return moved;
+	}
+
+	/** A fetch job is over: note how it went for the screen, and tell whoever asked. */
+	private void endFetchJob(ServerLevel server, FetchJob job) {
+		Component name = job.proto.getHoverName();
+		boolean all = job.fetched >= job.amount;
+		Component note;
+		if (all) {
+			note = Component.translatable("message.projecthero.stark_sorting_station.fetch_done", job.fetched, name)
+					.withStyle(ChatFormatting.GREEN);
+		} else if (job.full) {
+			note = Component.translatable("message.projecthero.stark_sorting_station.fetch_full", job.fetched, job.amount, name)
+					.withStyle(ChatFormatting.GOLD);
+		} else {
+			note = Component.translatable("message.projecthero.stark_sorting_station.fetch_short", job.fetched, job.amount, name)
+					.withStyle(ChatFormatting.GOLD);
+		}
+		fetchNote = note;
+		ServerPlayer p = job.requester == null ? null : server.getServer().getPlayerList().getPlayer(job.requester);
+		if (p != null) {
+			if (all) {
+				p.displayClientMessage(note, true);
+			} else {
+				p.sendSystemMessage(note);
+			}
+		}
+		syncViewers();
+	}
+
+	/** Test hook: the front fetch job's progress, or -1 when the queue is empty. */
+	public int frontFetchedForTests() {
+		FetchJob job = fetchQueue.peek();
+		return job == null ? -1 : job.fetched;
+	}
+
 	/** Called when the block is broken: stop the job; the block drops {@link #items}, {@link #carried} and the supply. */
 	public void onBroken() {
 		if (level instanceof ServerLevel server && botId != null) {
@@ -1049,6 +1439,10 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		tidying = false;
 		botId = null;
 		plan = null;
+		fetchQueue.clear();
+		fetchOnly = false;
+		fetchTrip = false;
+		fetchedSlots.clear();
 	}
 
 	/** Everything the station is responsible for: its slots plus anything in transit. */
@@ -1083,13 +1477,19 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 		Entity bot = be.botId == null ? null : server.getEntity(be.botId);
 		if (bot == null || bot.isRemoved()) {
 			if (++be.missingBotTicks >= LOST_BOT_TICKS) {
-				be.returnCarried();
+				be.returnCarried(); // fetched goods in transit land in the station, which is where they were going
 				be.running = false;
 				be.tidying = false;
 				be.botId = null;
 				be.plan = null;
 				be.needsDirty = true;
+				be.fetchQueue.clear();
+				be.fetchOnly = false;
+				be.fetchTrip = false;
+				be.fetchedSlots.clear();
+				be.indexCache = null;
 				be.setChanged();
+				be.syncViewers();
 				ServerPlayer player = be.requester == null ? null : server.getServer().getPlayerList().getPlayer(be.requester);
 				if (player != null) {
 					player.sendSystemMessage(Component.translatable("message.projecthero.stark_sorting_station.lost")
@@ -1139,6 +1539,7 @@ public class SortingStationBlockEntity extends BlockEntity implements Container,
 			stack.setCount(stack.getMaxStackSize());
 		}
 		unsortable.clear(slot); // a player (or hopper) changed it: worth another look
+		fetchedSlots.clear(slot);
 		needsDirty = true;
 		setChanged();
 	}

@@ -8,6 +8,7 @@ import java.util.Map;
 import com.projecthero.mod.ironman.sorter.SortCategory;
 import com.projecthero.mod.ironman.sorter.SortPlan;
 import com.projecthero.mod.ironman.sorter.SorterBotEntity;
+import com.projecthero.mod.ironman.sorter.SorterIndex;
 import com.projecthero.mod.ironman.sorter.SortingStationBlockEntity;
 import com.projecthero.mod.ironman.sorter.StarkSorter;
 import com.projecthero.mod.ironman.sorter.Stash;
@@ -989,5 +990,133 @@ public class StarkSorterGameTests implements FabricGameTest {
 		driveJob(h, be);
 		h.assertTrue(be.isEmpty(), "the bread was filed into it");
 		h.succeed();
+	}
+
+	// ------------------------------------------------------------------ search + fetch (v0.18.7)
+
+	private static int countOf(Container c, Item item) {
+		return tallyAll(c).getOrDefault(item, 0);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sorterSearchCountsAcrossTwoChests(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		chest(h, new BlockPos(5, 1, 1), s(Items.IRON_INGOT, 40), s(Items.BREAD, 3));
+		chest(h, new BlockPos(5, 1, 4), s(Items.IRON_INGOT, 64), s(Items.IRON_INGOT, 6));
+		be.setItem(0, s(Items.IRON_INGOT, 5));
+		List<SorterIndex.Entry> index = be.index();
+		SorterIndex.Entry iron = index.stream().filter(e -> e.proto().is(Items.IRON_INGOT)).findFirst().orElse(null);
+		h.assertTrue(iron != null, "iron is in the index");
+		h.assertTrue(iron.inChests() == 110, "110 iron across the two chests, got " + iron.inChests());
+		h.assertTrue(iron.inStation() == 5, "5 iron in the station, got " + iron.inStation());
+		h.assertTrue(iron.spots().size() == 3, "station + two chests, got " + iron.spots());
+		h.assertTrue(iron.spots().get(0).kind() == SorterIndex.KIND_STATION, "the station is listed first");
+		h.assertTrue(iron.spots().get(1).count() == 70 && iron.spots().get(1).pos().equals(h.absolutePos(new BlockPos(5, 1, 4))),
+				"then the biggest pile: " + iron.spots());
+		h.assertTrue(iron.spots().get(2).count() == 40, "then the smaller one: " + iron.spots());
+		SorterIndex.Entry bread = index.stream().filter(e -> e.proto().is(Items.BREAD)).findFirst().orElse(null);
+		h.assertTrue(bread != null && bread.inChests() == 3 && bread.inStation() == 0, "bread counted once: " + bread);
+		h.assertTrue(be.countInChests(new ItemStack(Items.IRON_INGOT)) == 110, "countInChests agrees");
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+	public void sorterFetchSixteenMovesExactlySixteen(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		Container c = chest(h, new BlockPos(5, 1, 4), s(Items.IRON_INGOT, 64), s(Items.BREAD, 10));
+		Component refused = be.enqueueFetch(null, new ItemStack(Items.IRON_INGOT), SortingStationBlockEntity.FETCH_SIXTEEN);
+		h.assertTrue(refused.getString().isEmpty(), "queued: " + refused.getString());
+		h.assertTrue(be.isRunning() && be.isFetchOnly(), "a fetch-only job launched the bot");
+		h.succeedWhen(() -> {
+			h.assertTrue(!be.isRunning(), "still fetching");
+			h.assertTrue(be.carried().isEmpty(), "nothing in transit");
+			h.assertTrue(countOf(be, Items.IRON_INGOT) == 16, "exactly 16 in the station, got " + countOf(be, Items.IRON_INGOT));
+			h.assertTrue(countOf(c, Items.IRON_INGOT) == 48, "48 left in the chest, got " + countOf(c, Items.IRON_INGOT));
+			h.assertTrue(countOf(c, Items.BREAD) == 10 && countOf(be, Items.BREAD) == 0, "the bread was not touched");
+			h.assertTrue(key(be.fetchNote()).endsWith("fetch_done"), "note says done: " + key(be.fetchNote()));
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void sorterFetchAllEmptiesBothChests(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		Container a = chest(h, new BlockPos(5, 1, 1), s(Items.IRON_INGOT, 64), s(Items.COBBLESTONE, 64), s(Items.IRON_INGOT, 36));
+		Container b = chest(h, new BlockPos(1, 1, 5), s(Items.IRON_INGOT, 50));
+		be.enqueueFetch(null, new ItemStack(Items.IRON_INGOT), SortingStationBlockEntity.FETCH_ALL);
+		h.succeedWhen(() -> {
+			h.assertTrue(!be.isRunning(), "still fetching");
+			h.assertTrue(countOf(be, Items.IRON_INGOT) == 150, "all 150 in the station, got " + countOf(be, Items.IRON_INGOT));
+			h.assertTrue(countOf(a, Items.IRON_INGOT) == 0 && countOf(b, Items.IRON_INGOT) == 0, "both chests emptied of iron");
+			h.assertTrue(countOf(a, Items.COBBLESTONE) == 64, "the cobblestone stayed");
+			h.assertTrue(be.carried().isEmpty(), "nothing in transit");
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+	public void sorterFetchIntoAFullStationIsPartial(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		Container c = chest(h, new BlockPos(5, 1, 4), s(Items.IRON_INGOT, 64));
+		for (int i = 0; i < SortingStationBlockEntity.SIZE - 1; i++) {
+			be.setItem(i, s(Items.COBBLESTONE, 64));
+		}
+		be.setItem(SortingStationBlockEntity.SIZE - 1, s(Items.IRON_INGOT, 41));
+		h.assertTrue(be.roomFor(new ItemStack(Items.IRON_INGOT)) == 23, "room for 23 more iron");
+		be.enqueueFetch(null, new ItemStack(Items.IRON_INGOT), SortingStationBlockEntity.FETCH_STACK);
+		h.succeedWhen(() -> {
+			h.assertTrue(!be.isRunning(), "still fetching");
+			h.assertTrue(countOf(be, Items.IRON_INGOT) == 64, "the station took what fit (41 + 23), got " + countOf(be, Items.IRON_INGOT));
+			h.assertTrue(countOf(c, Items.IRON_INGOT) == 41, "the rest stayed in the chest, got " + countOf(c, Items.IRON_INGOT));
+			h.assertTrue(countOf(be, Items.COBBLESTONE) == 53 * 64, "the station's own stacks untouched");
+			h.assertTrue(key(be.fetchNote()).endsWith("fetch_full"), "note says the station is full: " + key(be.fetchNote()));
+			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, h.getBounds().inflate(4)).isEmpty(), "nothing dropped");
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void sorterFetchReturnsCargoWhenTheBotIsLost(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		Container c = chest(h, new BlockPos(5, 1, 5), s(Items.IRON_INGOT, 64), s(Items.IRON_INGOT, 20));
+		be.enqueueFetch(null, new ItemStack(Items.IRON_INGOT), SortingStationBlockEntity.FETCH_ALL);
+		SortPlan.Target src = be.nextFetchSource();
+		h.assertTrue(src != null && be.collectFetch(src) == 84 && !be.carried().isEmpty(), "a fetch load is in transit");
+		h.assertTrue(countOf(c, Items.IRON_INGOT) == 0, "the chest gave it up");
+		h.getLevel().getEntity(be.botId()).discard();
+		h.succeedWhen(() -> {
+			h.assertTrue(!be.isRunning(), "the station gives up on a vanished bot");
+			h.assertTrue(be.carried().isEmpty() && !be.hasFetchWork(), "nothing in transit, queue cleared");
+			h.assertTrue(countOf(be, Items.IRON_INGOT) == 84, "the cargo is in the station: " + countOf(be, Items.IRON_INGOT));
+			h.assertTrue(countOf(c, Items.IRON_INGOT) == 0, "and not back in the chest (no copy)");
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2400)
+	public void sorterFetchedGoodsSurviveARunningSort(GameTestHelper h) {
+		BlockPos st = new BlockPos(1, 1, 1);
+		SortingStationBlockEntity be = station(h, st);
+		List<Container> chests = List.of(chest(h, new BlockPos(6, 1, 1), s(Items.IRON_INGOT, 32)), chest(h, new BlockPos(6, 1, 4)),
+				chest(h, new BlockPos(1, 1, 6)), chest(h, new BlockPos(4, 1, 6)));
+		be.setItem(0, s(Items.COBBLESTONE, 64));
+		be.setItem(1, s(Items.OAK_LOG, 32));
+		be.setItem(2, s(Items.BREAD, 16));
+		be.startSort(null);
+		h.assertTrue(be.isRunning(), "the sort is running");
+		be.enqueueFetch(null, new ItemStack(Items.IRON_INGOT), SortingStationBlockEntity.FETCH_SIXTEEN);
+		h.assertTrue(be.hasFetchWork(), "the fetch is queued behind the running sort");
+		h.succeedWhen(() -> {
+			h.assertTrue(!be.isRunning(), "still working (" + be.done() + "/" + be.total() + ")");
+			h.assertTrue(countOf(be, Items.IRON_INGOT) == 16, "the fetched iron stayed in the station, got " + countOf(be, Items.IRON_INGOT));
+			h.assertTrue(countOf(be, Items.COBBLESTONE) == 0 && countOf(be, Items.OAK_LOG) == 0 && countOf(be, Items.BREAD) == 0,
+					"the sort still filed everything else");
+			int ironInChests = 0;
+			for (Container c : chests) {
+				ironInChests += countOf(c, Items.IRON_INGOT);
+			}
+			h.assertTrue(ironInChests == 16, "16 iron left in the chests, got " + ironInChests);
+		});
 	}
 }

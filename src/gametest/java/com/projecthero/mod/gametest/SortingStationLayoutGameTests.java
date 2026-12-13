@@ -152,4 +152,40 @@ public class SortingStationLayoutGameTests implements FabricGameTest {
 				"the title fits the left column");
 		h.succeed();
 	}
+
+	/** v0.18.7: the Search view sits exactly over the store, and its labels fit their buttons. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sortingStationSearchViewFits(GameTestHelper h) {
+		Rect store = new Rect(SortingStationLayout.STORE_X - 1, SortingStationLayout.STORE_Y - 1, 9 * 18, SortingStationLayout.ROWS * 18);
+		Rect tab = SortingStationLayout.searchTab();
+		Rect box = SortingStationLayout.searchBox();
+		Rect grid = SortingStationLayout.results();
+		Rect bar = SortingStationLayout.scrollbar();
+		h.assertTrue(SortingStationLayout.TITLE_X + w(t("container.projecthero.stark_sorting_station")) + 2 <= tab.x(), "title ends before the tab");
+		h.assertTrue(tab.right() <= SortingStationLayout.MAIN_W - 4 && tab.bottom() < SortingStationLayout.STORE_Y - 1, "tab in the title row");
+		for (String k : new String[] { "tab_search", "tab_store" }) {
+			h.assertTrue(w(t(K + k)) <= tab.w() - 4, "tab label '" + t(K + k) + "' fits");
+		}
+		Rect prev = box;
+		String[] amounts = { "amount_one", "amount_sixteen", "amount_stack" };
+		for (int i = 0; i < 3; i++) {
+			Rect b = SortingStationLayout.amountButton(i);
+			h.assertTrue(b.x() >= prev.right() + 1, "amount " + i + " right of the previous control: " + b + " vs " + prev);
+			h.assertTrue(b.right() <= store.right() && b.y() >= store.y(), "amount " + i + " inside the store area");
+			h.assertTrue(w(t(K + amounts[i])) <= b.w() - 2, "amount label '" + t(K + amounts[i]) + "' fits");
+			h.assertTrue(!b.overlaps(grid), "amount " + i + " above the grid");
+			prev = b;
+		}
+		h.assertTrue(box.x() >= store.x() && !box.overlaps(grid), "search box above the grid");
+		h.assertTrue(grid.x() >= store.x() && grid.right() <= store.right() && grid.bottom() <= store.bottom(), "grid inside the store area");
+		h.assertTrue(bar.x() >= grid.right() && bar.right() < SortingStationLayout.MAIN_W, "scrollbar between the grid and the divider");
+		// the right column's fetch lines wrap; the status fits the band
+		int sw = SortingStationLayout.SIDE_TEXT_W;
+		h.assertTrue(lines(f(K + "fetching", "Netherite Ingot", 9999), sw) <= SortingStationLayout.STATUS_LINES, "fetch status fits the band");
+		int queueH = (lines(t(K + "queue"), sw) + lines(t(K + "queue_empty"), sw)
+				+ lines(f("message.projecthero.stark_sorting_station.fetch_full", 999, 999, "Iron Ingot"), sw)) * 10 + 6;
+		Rect needs = SortingStationLayout.needs();
+		h.assertTrue(SortingStationLayout.NEEDS_Y + queueH - 4 <= needs.bottom(), "queue heading + empty line + a note fit (" + queueH + " px)");
+		h.succeed();
+	}
 }
