@@ -140,6 +140,16 @@ public class VegetaRenderer extends HumanoidMobRenderer<VegetaEntity, VegetaRend
 			leftArm.zRot = v.arms[5];
 			rightSleeve.copyFrom(rightArm);
 			leftSleeve.copyFrom(leftArm);
+			// v0.18.7: feet planted, never a walk cycle (he only ever glides, blinks and blitzes); the blitz trails his legs back
+			boolean blitz = v.armPose() == VegetaEntity.POSE_BLITZ;
+			rightLeg.xRot = blitz ? 0.30f : 0.04f;
+			rightLeg.yRot = blitz ? 0f : 0.10f;
+			rightLeg.zRot = blitz ? 0.06f : 0.07f;
+			leftLeg.xRot = blitz ? 0.62f : -0.04f;
+			leftLeg.yRot = blitz ? 0f : -0.10f;
+			leftLeg.zRot = blitz ? -0.06f : -0.07f;
+			rightPants.copyFrom(rightLeg);
+			leftPants.copyFrom(leftLeg);
 			hat.visible = false; // the hair model sits over the painted hair
 		}
 	}

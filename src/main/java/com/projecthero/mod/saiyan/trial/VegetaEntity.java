@@ -83,6 +83,17 @@ public class VegetaEntity extends PathfinderMob {
 		// moved only by the trial; no walking animation (a dash is a glide)
 	}
 
+	/**
+	 * v0.18.7 (user: "vegetas legs keep moving as if hes running"): a landed hit's damage event (the red flash) makes vanilla kick the
+	 * walk cycle ({@code walkAnimation.setSpeed(1.5f)}), which only ever decays in {@link #travel} -- and he has no travel, so his legs
+	 * stayed in a stride for the rest of the trial and its scenes. Keep the flash, drop the kick.
+	 */
+	@Override
+	public void handleDamageEvent(DamageSource source) {
+		super.handleDamageEvent(source);
+		walkAnimation.setSpeed(0f);
+	}
+
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		if (level().isClientSide() || isRemoved()) {
