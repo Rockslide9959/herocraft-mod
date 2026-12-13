@@ -69,7 +69,7 @@ public final class SpaceMod {
 		CommandRegistrationCallback.EVENT.register((dispatcher, ctx, env) -> dispatcher.register(Commands.literal("phspace")
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.argument("place", StringArgumentType.word())
-						.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] { "moon", "mars", "icy_moon", "giant", "ring", "belt",
+						.suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] { "moon", "mars", "icy_moon", "viltrum", "giant", "ring", "belt",
 								"space", "climb", "earth", "storm", "calm" }, b))
 						.executes(c -> {
 							ServerPlayer p = c.getSource().getPlayerOrException();
@@ -93,8 +93,9 @@ public final class SpaceMod {
 		ServerLevel space = server.getLevel(SpaceDimensions.SPACE);
 		Vec3 at;
 		switch (place) {
-			case "moon", "mars", "icy_moon" -> {
-				SpaceBodies.Body b = place.equals("moon") ? SpaceBodies.MOON : place.equals("mars") ? SpaceBodies.MARS : SpaceBodies.ICY_MOON;
+			case "moon", "mars", "icy_moon", "viltrum" -> {
+				SpaceBodies.Body b = place.equals("moon") ? SpaceBodies.MOON : place.equals("mars") ? SpaceBodies.MARS
+						: place.equals("viltrum") ? SpaceBodies.VILTRUM : SpaceBodies.ICY_MOON;
 				Vec3 c = b.centre(t);
 				at = c.add(0, b.atmosphere() + 60, 0);
 			}

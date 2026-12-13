@@ -1,0 +1,12 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:imperial_arena",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "projecthero:imperial_arena",
+    "salt": 0
+  }
+}

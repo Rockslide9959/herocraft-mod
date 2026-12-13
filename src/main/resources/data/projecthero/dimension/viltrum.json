@@ -1,0 +1,10 @@
+{
+  "type": "projecthero:viltrum",
+  "generator": {
+    "type": "projecthero:viltrum",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "projecthero:viltrum"
+    }
+  }
+}

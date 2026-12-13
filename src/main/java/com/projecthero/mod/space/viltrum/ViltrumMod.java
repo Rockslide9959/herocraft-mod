@@ -22,8 +22,13 @@ public final class ViltrumMod {
 	}
 
 	public static void initialize() {
+		ViltrumBlocks.initialize();
 		ViltrumItems.initialize();
 		ViltrumNet.initialize();
+		ImperialArenaStructure.register();
+		net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.CHUNK_GENERATOR, com.projecthero.mod.ProjectHeroMod.id("viltrum"),
+				ViltrumChunkGenerator.CODEC);
+		ViltrumSpawns.initialize();
 		touch(ViltrumUnlock.UNLOCKED);
 		ServerTickEvents.END_SERVER_TICK.register(ViltrumMod::tick);
 		CommandRegistrationCallback.EVENT.register((d, ctx, env) -> d.register(Commands.literal("phviltrum").requires(s -> s.hasPermission(2))

@@ -84,6 +84,11 @@ public abstract class SpaceFogMixin {
 			RenderSystem.setShaderFogStart(Mth.lerp(deep, Mth.lerp(storm, farPlaneDistance * 0.15f, 0f), farPlaneDistance * 0.6f));
 			RenderSystem.setShaderFogEnd(Mth.lerp(deep, end, farPlaneDistance));
 			return;
+		} else if (dim == SpaceDimensions.VILTRUM) {
+			// v0.18.7: Viltrum's thick orange haze
+			RenderSystem.setShaderFogStart(farPlaneDistance * 0.18f);
+			RenderSystem.setShaderFogEnd(farPlaneDistance * 0.95f);
+			return;
 		} else if (SpaceDimensions.isSpaceRelated(dim)) {
 			thin = 1f;
 		} else {
