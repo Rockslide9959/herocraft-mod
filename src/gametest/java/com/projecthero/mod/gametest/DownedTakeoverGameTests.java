@@ -81,6 +81,18 @@ public class DownedTakeoverGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** Mock players are not ticked: run vanilla's pose update (the knockdown forces the crawl pose there), then read the box. */
+	private static float crawlBox(ServerPlayer p) {
+		try {
+			java.lang.reflect.Method m = net.minecraft.world.entity.player.Player.class.getDeclaredMethod("updatePlayerPose");
+			m.setAccessible(true);
+			m.invoke(p);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		return p.getBbHeight();
+	}
+
 	private static double scale(ServerPlayer p) {
 		return p.getAttributeValue(Attributes.SCALE);
 	}
@@ -106,7 +118,7 @@ public class DownedTakeoverGameTests implements FabricGameTest {
 		helper.runAfterDelay(ApeConfig.GROW_TICKS + 6, () -> helper.succeedWhen(() -> {
 			helper.assertTrue(SaiyanApe.state(ape) == null, "the ape's body is gone");
 			helper.assertTrue(Math.abs(scale(ape) - 1.0) < 1.0e-3, "normal size: " + scale(ape));
-			helper.assertTrue(ape.getBbHeight() < 1.0f, "and the 0.6-block crawl box: " + ape.getBbHeight());
+			helper.assertTrue(crawlBox(ape) < 1.0f, "and the 0.6-block crawl box: " + ape.getBbHeight());
 			SquadKnockdown.revive(ape, mate);
 			helper.assertTrue(!SquadKnockdown.isKnocked(ape) && Saiyan.form(ape) == SaiyanForm.BASE, "revived, still in Base");
 			SaiyanApe.INSTANCE.exit(ape, true);
@@ -137,7 +149,7 @@ public class DownedTakeoverGameTests implements FabricGameTest {
 		helper.onEachTick(() -> Hulk.tick(hulk));
 		helper.succeedWhen(() -> {
 			helper.assertTrue(Math.abs(scale(hulk) - 1.0) < 1.0e-3, "Banner's size: " + scale(hulk));
-			helper.assertTrue(hulk.getBbHeight() < 1.0f, "the crawl box: " + hulk.getBbHeight());
+			helper.assertTrue(crawlBox(hulk) < 1.0f, "the crawl box: " + hulk.getBbHeight());
 			helper.assertFalse(HulkControl.rampaging(hulk) || Hulk.isHulk(hulk), "nothing came back while knocked");
 			SquadKnockdown.revive(hulk, mate);
 			helper.assertTrue(!SquadKnockdown.isKnocked(hulk) && !Hulk.isHulk(hulk), "revived as Banner");
