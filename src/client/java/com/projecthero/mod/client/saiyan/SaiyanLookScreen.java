@@ -48,7 +48,8 @@ public final class SaiyanLookScreen extends Screen {
 
 	private static final Choice[] CHOICES = { new Choice("hair", Saiyan.LOOK_HAIR_OFF, "on", "off"),
 			new Choice("tail", Saiyan.LOOK_TAIL_WRAP, "loose", "wrapped"), new Choice("ssj4_fur", Saiyan.LOOK_FUR_OFF, "on", "off"),
-			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off") };
+			new Choice("ssj4_sash", Saiyan.LOOK_SASH_OFF, "on", "off"), new Choice("ssj4_bands", Saiyan.LOOK_BANDS_OFF, "on", "off"),
+			new Choice("aura", Saiyan.LOOK_AURA_OFF, "on", "off") }; // v0.18.7
 
 	/** The local player's look bits not yet echoed by the server: which bits are pending, their values, and when each was set. */
 	private static int pendingMask, pendingBits;
@@ -92,6 +93,11 @@ public final class SaiyanLookScreen extends Screen {
 	/** One look bit for {@code p} (see {@link #lookBits}). */
 	public static boolean look(Player p, int bit) {
 		return (lookBits(p) & bit) != 0;
+	}
+
+	/** v0.18.7: the body aura (form and Ki charge) shown for {@code p}. */
+	public static boolean aura(Player p) {
+		return !look(p, Saiyan.LOOK_AURA_OFF);
 	}
 
 	/** Hair off for {@code p}: the server's choice, or the local player's own unechoed one. */

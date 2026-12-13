@@ -66,7 +66,8 @@ public final class SaiyanAuraParticles {
 			BlockPos head = BlockPos.containing(p.getX(), p.getEyeY(), p.getZ());
 			float daylight = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f) * level.getBrightness(LightLayer.SKY, head) / 15f;
 			SaiyanAuraRenderer.tickLevel(p, ground, daylight);
-			if (active && !p.isInvisible()) {
+			// v0.18.7: the aura switched off in the N menu takes its sparks and lifted debris with it
+			if (active && !p.isInvisible() && com.projecthero.mod.client.saiyan.SaiyanLookScreen.aura(p)) {
 				tick(mc, level, p, ground, p == mc.player && mc.options.getCameraType() == CameraType.FIRST_PERSON);
 			}
 		}

@@ -27,6 +27,8 @@ public final class SaiyanState {
 	/** v0.18.5 N menu: Super Saiyan 4's red fur, waist sash and wristbands each switched off (on when absent), and (unused since the idle poses were removed; kept so old saves load) the idle poses off. */
 	public static final String SSJ4_FUR_OFF = "ssj4_fur_off", SSJ4_SASH_OFF = "ssj4_sash_off", SSJ4_BANDS_OFF = "ssj4_bands_off",
 			POSES_OFF = "idle_poses_off";
+	/** v0.18.7 N menu (user: "add the ability to turn off auras in the N menu for saiyans"): the body aura switched off (on when absent). */
+	public static final String AURA_OFF = "aura_off";
 
 	public boolean hasPower;
 	public float ki;

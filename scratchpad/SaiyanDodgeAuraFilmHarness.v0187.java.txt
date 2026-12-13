@@ -1,0 +1,324 @@
+// TEMP-HARNESS copy (v0.18.7: the N-menu aura switch on / off in Base charging, Super Saiyan and Mastered Ultra Instinct, then every one
+// of the twelve Ultra Instinct dodges, side-on and at 3/4 round a fixed spot, each labelled on screen). To use (from the checkout root):
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js install SaiyanDodgeAuraFilmHarness SaiyanDodgeAuraCamMixin
+//   write run/saiyandodge.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js remove SaiyanDodgeAuraFilmHarness SaiyanDodgeAuraCamMixin
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
+import com.projecthero.mod.saiyan.SaiyanUltraInstinct;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/saiyandodge.flag = "<out dir>". */
+public final class SaiyanDodgeAuraFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel, anchor;
+	private static volatile String label = "";
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN;
+
+	private static final String[] NAMES = { "Slip Left", "Slip Right", "Lean Back", "Duck", "Slide Left", "Slide Right", "Step Left", "Step Right",
+			"Pivot", "Glide Back", "Rise", "Shoulder Roll" };
+	private static final String[] KEYS = { "slip_left", "slip_right", "lean_back", "duck", "slide_left", "slide_right", "step_left", "step_right",
+			"pivot", "glide_back", "rise", "shoulder_roll" };
+	/** The ticks into each dodge its peak is held (between its in and out). */
+	private static final int[] PEAK = { 5, 5, 6, 5, 6, 6, 5, 5, 6, 7, 5, 5 };
+	// the player faces north (-z); offsets round the fixed spot's waist
+	private static final Vec3 SIDE = new Vec3(3.2, 0.0, 0), QUARTER = new Vec3(2.3, 0.8, -2.3), AURA_CAM = new Vec3(2.6, 0.4, -3.4);
+
+	/** A see-through screen that only draws the label (screens draw even with the HUD hidden). */
+	private static final class Label extends Screen {
+		Label() {
+			super(Component.empty());
+		}
+
+		@Override
+		public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mx, int my, float pt) {
+			if (!label.isEmpty()) {
+				g.pose().pushPose();
+				g.pose().translate(this.width / 2f, 12f, 0f);
+				g.pose().scale(2f, 2f, 1f);
+				g.drawCenteredString(this.font, label, 0, 0, 0xFFFFFFFF);
+				g.pose().popPose();
+			}
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyandodge.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanDodgeAuraFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "saiyandodge-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		Saiyan.grant(p);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanMoon.setTail(p, true);
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void dodge(ServerPlayer p, int i) {
+		int id = SaiyanKit.ANIM_DODGE_FIRST + i;
+		home(p);
+		Vec3 from = p.position();
+		Vec3 to = null;
+		try {
+			var m = SaiyanUltraInstinct.class.getDeclaredMethod("stepFor", ServerPlayer.class, int.class);
+			m.setAccessible(true);
+			to = (Vec3) m.invoke(null, p, id);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] stepFor: " + e);
+		}
+		if (to != null) {
+			p.teleportTo(to.x, to.y, to.z);
+			anchor = from.add(to).scale(0.5); // the camera centred on the step
+		} else {
+			anchor = from;
+		}
+		SaiyanKit.dodgePose(p, id);
+		if (to != null) {
+			SaiyanKit.ghost(p, from, to, SaiyanUltraInstinct.SILVER);
+		}
+		System.out.println("[HARNESS] dodge " + NAMES[i] + " id " + id + " step " + (to != null));
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		mc.setScreen(new Label());
+		int s = 0;
+		// ---- the aura switch: Base charging, Super Saiyan, Mastered Ultra Instinct; on, then off
+		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.SSJ, SaiyanForm.MASTERED_UI };
+		for (SaiyanForm f : forms) {
+			int b = s;
+			at(b, () -> {
+				camRel = AURA_CAM;
+				server(mc, p -> {
+					Saiyan.setLook(p, 0);
+					SaiyanForms.set(p, f);
+					Saiyan.setKi(p, Saiyan.kiMax(p) * 0.4f);
+					home(p);
+					if (f == SaiyanForm.BASE) {
+						Saiyan.setCharging(p, true);
+					}
+				});
+			});
+			at(b + 2, () -> label = f.key + (f == SaiyanForm.BASE ? " charging" : "") + " - aura ON");
+			at(b + 40, () -> shot(mc, "aura_" + f.key + "_on"));
+			at(b + 42, () -> server(mc, p -> Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF)));
+			at(b + 44, () -> label = f.key + (f == SaiyanForm.BASE ? " charging" : "") + " - aura OFF");
+			at(b + 70, () -> shot(mc, "aura_" + f.key + "_off"));
+			at(b + 72, () -> server(mc, p -> {
+				Saiyan.setCharging(p, false);
+				Saiyan.setLook(p, 0);
+			}));
+			s += 80;
+		}
+		// ---- the twelve dodges, Mastered Ultra Instinct, each side-on then at 3/4, round the fixed spot
+		at(s, () -> server(mc, p -> {
+			SaiyanForms.set(p, SaiyanForm.MASTERED_UI);
+			Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF); // the poses, not the flames
+			Saiyan.setKi(p, Saiyan.kiMax(p));
+			home(p);
+			anchor = new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+		}));
+		s += 30;
+		for (int i = 0; i < NAMES.length; i++) {
+			int d = i;
+			for (int v = 0; v < 2; v++) {
+				int b = s;
+				Vec3 cam = v == 0 ? SIDE : QUARTER;
+				String view = v == 0 ? "side" : "quarter";
+				at(b, () -> {
+					camRel = cam;
+					label = (d + 1) + ". " + NAMES[d] + (cam == SIDE ? "  (side)" : "  (3/4)");
+					server(mc, SaiyanDodgeAuraFilmHarness::home);
+				});
+				at(b + 4, () -> record("dodge_" + String.format("%02d", d + 1) + "_" + KEYS[d] + "_" + view, b + 4));
+				at(b + 8, () -> server(mc, p -> dodge(p, d)));
+				at(b + 8 + PEAK[d], () -> shot(mc, "peak_" + String.format("%02d", d + 1) + "_" + KEYS[d] + "_" + view));
+				at(b + 30, () -> rec = null);
+				s += 32;
+			}
+		}
+		at(s + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SaiyanDodgeAuraFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SaiyanDodgeAuraFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SAIYANDODGE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
