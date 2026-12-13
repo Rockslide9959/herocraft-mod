@@ -564,5 +564,6 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
 - **Vegeta:** player-model mob (slim, PlanetMinecraft skin, see VegetaRenderer javadoc), base form, black Vegeta hair, no aura.
 - **Hair Style** (N menu, bit `LOOK_HAIR_VEGETA` = 128, key `hair_veg`): `veg_*.bin` from `scratchpad/saiyan_hair_v2/HairLab.java`
   (`vegetaShape`): one shape for every form, shown on players only while transformed (Base = their own hair; the trial Vegeta always
-  wears it), colour by form: Kaioken (and Vegeta himself) black, SSJ/SSJ2/Full Power gold, SSJ3 gold (no long mane),
+  wears it), colour by form (SSJ3 = his own much bigger, spikier fan swept far back; SSJ4 = GT's fuller flame with long back
+  spikes down to the neck and a strand at each temple, near-black with a red-brown sheen): Kaioken (and Vegeta himself) black, SSJ/SSJ2/Full Power gold, SSJ3 gold (no long mane),
   SSJ4 the dark red-sheen ramp, God red, Blue blue, UI Sign dark, Mastered silver. Colour crossfades over 6 ticks on a form change.

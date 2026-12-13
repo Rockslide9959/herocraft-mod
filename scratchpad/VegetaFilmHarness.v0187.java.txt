@@ -235,10 +235,37 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 	}
 
 	private static final Vec3 FRONT = new Vec3(0, 0.15, -2.0), SIDE = new Vec3(2.0, 0.15, 0), BACK = new Vec3(0, 0.25, 2.0),
-			QUARTER = new Vec3(1.45, 0.45, -1.45);
+			QUARTER = new Vec3(1.45, 0.45, -1.45), BACK_QUARTER = new Vec3(1.45, 0.45, 1.45);
+
+	/** v0.18.7: a skin with long black hair down the back of the head (base + hat layer), from scratchpad/dark_hair_skin_v0187.js. */
+	private static void darkSkin(Minecraft mc, boolean slim) {
+		try {
+			File f = new File(out, slim ? "skin_dark_slim.png" : "skin_dark_wide.png");
+			if (!f.exists()) {
+				return;
+			}
+			com.mojang.blaze3d.platform.NativeImage img;
+			try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+				img = com.mojang.blaze3d.platform.NativeImage.read(in);
+			}
+			net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "harness_dark_" + (slim ? "slim" : "wide"));
+			mc.getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(img));
+			net.minecraft.client.resources.PlayerSkin skin = new net.minecraft.client.resources.PlayerSkin(id, null, null, null,
+					slim ? net.minecraft.client.resources.PlayerSkin.Model.SLIM : net.minecraft.client.resources.PlayerSkin.Model.WIDE, true);
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			java.lang.reflect.Field fl = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			fl.setAccessible(true);
+			java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin> sup = () -> skin;
+			fl.set(info, sup);
+			System.out.println("[HARNESS] dark skin " + (slim ? "slim" : "wide"));
+		} catch (Exception e) {
+			System.out.println("[HARNESS] dark skin failed " + e);
+		}
+	}
 
 	private static int planHair(Minecraft mc, int t) {
 		at(t, () -> {
+			darkSkin(mc, false);
 			mc.options.hideGui = true;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			server(mc, p -> {
@@ -249,15 +276,15 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 			});
 		});
 		int s = t + 10;
-		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.SSJ, SaiyanForm.SSB };
+		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSB };
 		for (SaiyanForm f : forms) {
 			int b = s;
 			at(b, () -> server(mc, p -> {
 				SaiyanForms.set(p, f);
 				home(p);
 			}));
-			Vec3[] views = { FRONT, SIDE, BACK, QUARTER };
-			String[] vn = { "front", "side", "back", "three_quarter" };
+			Vec3[] views = { FRONT, SIDE, BACK, QUARTER, BACK_QUARTER };
+			String[] vn = { "front", "side", "back", "three_quarter", "back_quarter" };
 			for (int i = 0; i < views.length; i++) {
 				Vec3 v = views[i];
 				String n = "hair_" + f.key + "_" + vn[i];
@@ -267,8 +294,27 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 				});
 				at(b + 34 + i * 6, () -> shot(mc, n));
 			}
-			s += 60;
+			s += 66;
 		}
+		// v0.18.7: the slim model, from behind
+		at(s, () -> darkSkin(mc, true));
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSJ4 }) {
+			int b = s;
+			at(b, () -> server(mc, p -> {
+				SaiyanForms.set(p, f);
+				home(p);
+			}));
+			at(b + 30, () -> {
+				camY = 1.55;
+				camRel = BACK;
+			});
+			at(b + 34, () -> shot(mc, "hair_slim_" + f.key + "_back"));
+			at(b + 36, () -> camRel = BACK_QUARTER);
+			at(b + 40, () -> shot(mc, "hair_slim_" + f.key + "_back_quarter"));
+			s += 44;
+		}
+		at(s, () -> darkSkin(mc, false));
+		s += 2;
 		// with the aura on, and the Goku hair beside it for comparison
 		at(s, () -> server(mc, p -> Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA)));
 		at(s + 2, () -> camRel = new Vec3(2.6, 0.6, -2.6));
@@ -295,7 +341,23 @@ public final class VegetaFilmHarness implements ClientModInitializer {
 		at(s + 54, () -> mouse(mc, 4, 4));
 		at(s + 66, () -> shot(mc, "look_menu_hair_style"));
 		at(s + 68, () -> mc.setScreen(null));
-		return s + 74;
+		// v0.18.7: Base -> SSJ -> SSJ3 with Vegeta's hair (aura on)
+		int r = s + 74;
+		at(r, () -> {
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA);
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p);
+			});
+			camY = 1.45;
+			camRel = new Vec3(2.2, 0.35, -2.2);
+		});
+		at(r + 20, () -> record("transform", r + 20, 2));
+		at(r + 40, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ)));
+		at(r + 90, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ3)));
+		at(r + 150, () -> rec = null);
+		return r + 154;
 	}
 
 	private static int planTrial(Minecraft mc, int t) {

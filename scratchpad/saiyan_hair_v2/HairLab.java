@@ -121,13 +121,15 @@ public class HairLab {
 		// v0.18.7: Vegeta's hair, ONE shape in every palette (user: "his hair stays the same regardless of form")
 		int[][] vr = { { 0x07070A, 0x0E0E14, 0x18181F, 0x24242E, 0x363642, 0x55556A }, GOLD,
 				{ 0x8E5A08, 0xC58A12, 0xEFB91E, 0xFFDD38, 0xFFF07E, 0xFFFDDC }, { 0x8F5208, 0xBE7A12, 0xE6A41E, 0xFFCB34, 0xFFE36A, 0xFFF6BE },
-				{ 0x100C12, 0x19131B, 0x261C26, 0x372731, 0x4E333C, 0x6B4049 }, { 0x5E0A1E, 0x8E1230, 0xBE1E40, 0xE2345A, 0xF7607C, 0xFFA3AE },
+				{ 0x0E0807, 0x190D0C, 0x281311, 0x3C1B17, 0x58261F, 0x7C372B }, { 0x5E0A1E, 0x8E1230, 0xBE1E40, 0xE2345A, 0xF7607C, 0xFFA3AE },
 				{ 0x0B4A86, 0x1272BC, 0x1E9BE2, 0x3CC4F8, 0x82E4FF, 0xDCFAFF }, { 0x0C0E16, 0x171B28, 0x262D40, 0x3D4860, 0x72829E, 0xBCCBE0 },
 				{ 0x5F6A80, 0x8C98AE, 0xB4BFD0, 0xD6DEE8, 0xEEF3F8, 0xFFFFFF } };
 		String[] vn = { "base", "ssj", "ssj2", "ssj3", "ssj4", "ssg", "ssb", "ui_sign", "ui" };
 		for (int i = 0; i < vn.length; i++) {
 			s = new Style("veg_" + vn[i], "Vegeta (" + vn[i] + ")", vr[i]);
-			vegetaShape(s);
+			if (vn[i].equals("ssj3")) vegetaSsj3Shape(s); // v0.18.7: his own bigger, spikier SSJ3
+			else if (vn[i].equals("ssj4")) vegetaSsj4Shape(s); // v0.18.7: GT's fuller SSJ4 with the long back spikes
+			else vegetaShape(s);
 			a.add(s);
 		}
 		return a;
@@ -164,9 +166,80 @@ public class HairLab {
 		s.hairline = 7.0;
 		s.templeY = 6.4;
 		s.side = 4.2;
-		s.nape = 3.4;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
 		s.bare = true;
 		s.peak = true;
+	}
+
+	/**
+	 * v0.18.7 (user: "for super saiyan 3 with vegetas hair ... his hair basically just gets bigger and gets spikier"): Vegeta's own SSJ3 --
+	 * his flame grown into a huge fan of long, sharp spikes sweeping up and far back, about twice the head's width, reaching a head-length
+	 * behind it. The widow's peak and the bare forehead stay; no long mane.
+	 */
+	static void vegetaSsj3Shape(Style s) {
+		// the front: off the peak, up and back
+		s.k(0, 7.4, 3.3, 0, 19.0, -4.6, 0, .4, 1.0, 3.0, 2.4);
+		s.m(2.1, 7.3, 2.9, 3.6, 17.6, -4.4, .5, 0, .8, 2.7, 2.2, .6);
+		// the sides: a sunburst of spikes fanning out and back
+		s.m(3.6, 6.8, 1.2, 8.8, 14.8, -3.8, 1.2, -.3, .3, 2.6, 2.0, -.6);
+		s.m(3.9, 6.0, -.8, 10.2, 10.6, -5.8, 1.0, -.4, 0, 2.4, 1.9, .5);
+		s.m(3.9, 4.8, -2.4, 9.4, 6.8, -8.2, .8, -.2, -.4, 2.1, 1.7, -.4);
+		// the crown: the tallest, leaning well back
+		s.k(0, 8, -.8, 0, 20.4, -8.4, 0, .4, .4, 3.4, 2.7);
+		s.m(2.1, 7.9, -1.4, 5.4, 19.2, -9.2, .6, .3, .2, 3.0, 2.4, -.6);
+		s.m(3.0, 7.6, -2.4, 9.2, 17.2, -9.8, 1.0, .2, 0, 2.8, 2.2, .5);
+		// the back: a wide fan reaching far behind the head
+		s.k(0, 6.4, -3.8, 0, 15.4, -14.2, 0, .4, -.4, 3.0, 2.4);
+		s.m(2.9, 6.2, -3.3, 7.4, 14.6, -13.2, .8, .2, -.4, 2.8, 2.2, .6);
+		s.m(3.6, 5.2, -3.0, 10.4, 11.6, -11.4, 1.0, 0, -.4, 2.5, 2.0, -.5);
+		s.k(0, 4.4, -4.1, 0, 9.6, -14.4, 0, 0, -.5, 2.6, 2.0);
+		s.m(2.3, 4.5, -3.9, 6.6, 7.6, -13.4, .6, -.2, -.4, 2.3, 1.8, .4);
+		vegetaPeak(s);
+		s.hairline = 7.0;
+		s.templeY = 6.4;
+		s.side = 4.2;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
+		s.bare = true;
+		s.peak = true;
+	}
+
+	/**
+	 * v0.18.7 (user: "tweak vegetas super saiyan 4 hair a little"): GT's SSJ4 Vegeta -- his flame a little fuller and longer, long spikes
+	 * at the back reaching down to the neck, and a strand at each temple. Coloured near-black with a red-brown sheen.
+	 */
+	static void vegetaSsj4Shape(Style s) {
+		s.k(0, 7.4, 3.3, 0, 16.4, -3.8, 0, .2, .8, 2.9, 2.3);
+		s.m(2.1, 7.3, 2.9, 2.6, 14.6, -3.6, .3, 0, .6, 2.6, 2.1, .5);
+		s.m(3.6, 6.7, 1.2, 5.6, 11.8, -2.8, .4, -.4, .3, 2.3, 1.9, -.5);
+		s.m(3.9, 6.0, -1.0, 5.4, 9.2, -4.4, .3, -.4, 0, 2.0, 1.7, .4);
+		s.k(0, 8, -.8, 0, 17.4, -6.2, 0, .3, .4, 3.3, 2.6);
+		s.m(2.1, 7.9, -1.4, 3.2, 15.4, -6.4, .4, .2, .3, 2.8, 2.3, -.6);
+		s.k(0, 6.4, -3.8, 0, 13.6, -8.8, 0, .2, -.3, 2.9, 2.3);
+		s.m(2.9, 6.2, -3.3, 5.2, 12.2, -7.6, .4, 0, -.4, 2.6, 2.1, .5);
+		// the long back spikes, reaching down toward the neck and shoulders
+		s.k(0, 4.2, -4.1, 0, -2.4, -7.0, 0, .6, -.8, 2.6, 2.0);
+		s.m(2.5, 4.4, -3.9, 4.8, -1.4, -6.4, .5, .5, -.7, 2.3, 1.8, .4);
+		s.m(3.7, 5.0, -2.4, 6.0, 1.0, -5.0, .5, .4, -.4, 2.0, 1.6, -.4);
+		// a strand down each temple, in front of the ear
+		Lock a = s.k(3.7, 6.8, 3.0, 4.5, 2.4, 3.6, .4, 0, .4, 1.2, .8), b = s.k(-3.7, 6.8, 3.0, -4.5, 2.8, 3.6, -.4, 0, .4, 1.2, .8);
+		a.broad = b.broad = v(0, 0, 1);
+		vegetaPeak(s);
+		s.hairline = 7.0;
+		s.templeY = 6.4;
+		s.side = 4.2;
+		s.nape = 0; // v0.18.7 (user): the hair covers the back of the head down to the nape
+		s.bare = true;
+		s.peak = true;
+	}
+
+	/** Vegeta's widow's peak: a few short strands up off a deep M hairline. */
+	static void vegetaPeak(Style s) {
+		double[][] peak = { { 0, 5.6 }, { 1.3, 6.4 }, { -1.3, 6.4 }, { 2.7, 7.0 }, { -2.7, 7.0 } };
+		for (double[] q : peak) {
+			Lock l = s.k(q[0], q[1], 4.25, q[0] * 1.15, q[1] + 3.4, 2.6, 0, 0, .6, 1.25, .65);
+			l.broad = v(1, 0, 0);
+			l.tone = .5;
+		}
 	}
 
 	/** Goku's Super Saiyan: one flame standing on the head, swept up and a little back, a heavy fringe. */
@@ -375,7 +448,9 @@ public class HairLab {
 					if (p[2] > 4) low = ax > 3 ? s.bare ? s.hairline - .5 : s.templeY + 1 : s.peak && ax < 1 ? s.hairline - 1.5 : s.peak && ax < 2 ? s.hairline - .5 : s.hairline;
 					else if (p[2] > 2) low = s.templeY;
 					else if (p[2] > 1) low = s.side + 1;
-					else if (p[2] > -2) low = s.side + .5;
+					else if (p[2] > -1 || s.nape > 1) low = s.side + .5;
+					// v0.18.7: a hairline at the nape steps down behind the ears instead of a ledge
+					else if (p[2] > -2) low = (s.side + .5 + s.nape) / 2;
 					else low = s.nape;
 					if (p[1] < low) continue;
 					best.putIfAbsent(key(x, y, z), new double[] { 1, -1, .05, 0, 0 });
