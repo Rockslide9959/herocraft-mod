@@ -299,7 +299,8 @@ public class GuidebookStabilityGameTests implements FabricGameTest {
 				ironMan = i;
 			}
 		}
-		helper.assertTrue(ironMan >= 0 && "balanced".equals(listedUnder.get(ironMan)), "Iron Man is Balanced (v0.17.7, user)");
+		// v0.18.7: Iron Man went back to In progress (the pricier Arc Reactor Mk1 recipe, a change to the power)
+		helper.assertTrue(ironMan >= 0 && "in_progress".equals(listedUnder.get(ironMan)), "Iron Man is In progress (v0.18.7, Arc Reactor recipe)");
 		int maxSteel = -1;
 		for (int i = 0; i < all.size(); i++) {
 			if ("projecthero.guide.max_steel".equals(HeroPackGuide.titleKey(i))) {
