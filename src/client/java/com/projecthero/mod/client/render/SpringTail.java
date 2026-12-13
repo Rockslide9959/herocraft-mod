@@ -46,6 +46,12 @@ public final class SpringTail {
 	public final Vec3[] prev;
 	public final Vec3[] last;
 	public boolean init;
+	/**
+	 * v0.18.7: the body's forward pitch for the simulation's frame, degrees (a flight lean or a swim: the renderer's X rotation about the
+	 * feet, {@code -pitch}), and a shift in that pitched frame after it (blocks; vanilla's swim pose moves the body). 0 = upright, as
+	 * before, so a tail that never sets them (Spidermonkey) is unchanged. The keep rules then work against the leaned body.
+	 */
+	public float pitch, offY, offZ;
 
 	/** Rest direction for link {@code i} (1..n) given the parent joint's current model-space position. */
 	@FunctionalInterface
@@ -106,6 +112,33 @@ public final class SpringTail {
 		return new Vec3(0, 3.2f + rootY * c - rootZ * s, rootY * s + rootZ * c);
 	}
 
+	/** {@link #toWorld} in this tail's (pitched) frame. */
+	public Vec3 world(Player p, Vec3 base, float yaw, double mx, double my, double mz) {
+		if (pitch == 0f && offY == 0f && offZ == 0f) {
+			return toWorld(p, base, yaw, mx, my, mz);
+		}
+		double s = scale(p);
+		double x = -mx / 16.0 * s, y = -(my / 16.0 - 1.501) * s + offY, z = mz / 16.0 * s + offZ;
+		double l = Math.toRadians(pitch), cl = Math.cos(l), sl = Math.sin(l);
+		double y2 = y * cl + z * sl, z2 = -y * sl + z * cl;
+		double a = Math.toRadians(180.0 - yaw), c = Math.cos(a), sn = Math.sin(a);
+		return base.add(x * c + z2 * sn, y2, -x * sn + z2 * c);
+	}
+
+	/** {@link #toModel} in this tail's (pitched) frame. */
+	public Vec3 model(Player p, Vec3 base, float yaw, Vec3 w) {
+		if (pitch == 0f && offY == 0f && offZ == 0f) {
+			return toModel(p, base, yaw, w);
+		}
+		double s = scale(p);
+		Vec3 d = w.subtract(base);
+		double a = Math.toRadians(180.0 - yaw), c = Math.cos(a), sn = Math.sin(a);
+		double x = d.x * c - d.z * sn, z2 = d.x * sn + d.z * c, y2 = d.y;
+		double l = Math.toRadians(pitch), cl = Math.cos(l), sl = Math.sin(l);
+		double y = y2 * cl - z2 * sl - offY, z = y2 * sl + z2 * cl - offZ;
+		return new Vec3(-x / s * 16.0, (-y / s + 1.501) * 16.0, z / s * 16.0);
+	}
+
 	// ---------------------------------------------------------------- the reaction rules
 
 	/**
@@ -151,7 +184,7 @@ public final class SpringTail {
 			float[] d = rest[i - 1];
 			Vec3 dir = new Vec3(d[0], d[1], d[2]).normalize().scale(len[i - 1]);
 			at = at.add(dir);
-			pos[i] = toWorld(p, base, yaw, at.x, at.y, at.z);
+			pos[i] = world(p, base, yaw, at.x, at.y, at.z);
 		}
 		for (int i = 0; i <= n; i++) {
 			prev[i] = pos[i];
@@ -170,7 +203,7 @@ public final class SpringTail {
 	 * @param spring how hard each link springs toward its rest direction this tick (0..1)
 	 */
 	public void tick(Player p, float yaw, Vec3 base, Vec3 rm, float[][] rest, boolean ride, boolean loose, float spring, Aim aim, Keep keep) {
-		Vec3 root = toWorld(p, base, yaw, rm.x, rm.y, rm.z);
+		Vec3 root = world(p, base, yaw, rm.x, rm.y, rm.z);
 		double s = scale(p) / 16.0;
 		if (stale(root)) {
 			restart(p, base, yaw, rm, root, rest);
@@ -195,13 +228,13 @@ public final class SpringTail {
 		}
 		Level level = p.level();
 		for (int iter = 0; iter < 3; iter++) {
-			Vec3 parentModel = toModel(p, base, yaw, pos[0]);
+			Vec3 parentModel = model(p, base, yaw, pos[0]);
 			for (int i = 1; i <= n; i++) {
 				if (iter == 0) {
 					// spring toward the rest shape, built on the parent link where it is now
 					Vec3 dir = aim.dir(i, parentModel);
 					Vec3 targetModel = parentModel.add(dir.scale(len[i - 1]));
-					Vec3 target = toWorld(p, base, yaw, targetModel.x, targetModel.y, targetModel.z);
+					Vec3 target = world(p, base, yaw, targetModel.x, targetModel.y, targetModel.z);
 					pos[i] = pos[i].add(target.subtract(pos[i]).scale(spring));
 				}
 				// keep the link's length
@@ -210,14 +243,14 @@ public final class SpringTail {
 				double want = len[i - 1] * s;
 				pos[i] = l < 1e-6 ? pos[i - 1].add(0, -want, 0) : pos[i - 1].add(d.scale(want / l));
 				// never inside the body
-				Vec3 m = toModel(p, base, yaw, pos[i]);
+				Vec3 m = model(p, base, yaw, pos[i]);
 				Vec3 kept = keep.keep(i, m);
 				if (kept != null) {
-					pos[i] = toWorld(p, base, yaw, kept.x, kept.y, kept.z);
+					pos[i] = world(p, base, yaw, kept.x, kept.y, kept.z);
 				}
 				// never through a block
 				pos[i] = outOfBlocks(level, pos[i], pos[i - 1]);
-				parentModel = toModel(p, base, yaw, pos[i]);
+				parentModel = model(p, base, yaw, pos[i]);
 			}
 		}
 	}

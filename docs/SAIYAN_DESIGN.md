@@ -233,6 +233,25 @@ Hair height (v0.18.2 play-test, "theyre bigger than the players head"): `SaiyanH
 about God's 7 px above the scalp and 1.5 px past each side of the head; SSJ3/SSJ4 a little. God and Ultra Instinct untouched.
 Footage: `docs/screenshots/v0173/saiyan_tail_v2/`.
 
+**v0.18.7 idle poses + flight** (user: "give the tail multiple idle poses when unwrapped and also when the player is flying the tail does this
+awkward pose, please fix that"). `client/saiyan/SaiyanTailPoses` gives the loose tail its rest shapes; the spring chain is unchanged.
+- **Idle set** (standing, hovering): **hook** (the old curl), **S-curve** (a lazy S rolling slowly sideways), **droop** (low, with a quick
+  tip flick every ~2.6 s), **alert** (raised question mark), **swish** (low, a big slow side-to-side). Each player holds one 4-9 s, then
+  blends to another over 1.5 s; the order, holds and sway phase come from a seed off the UUID, so two Saiyans never move in step.
+  Riding, only hook and alert (they stay up off the mount).
+- **Walking** blends to the old trailing walk shape; **sprinting** swings it wider and adds a quick swish. **Hurt**: a tuck down behind the
+  legs and a stiffer spring for the hurt flash.
+- **Airborne** (flying, falling, gliding, swimming): a trail along the wind (opposite the travel, smoothed, from the position change so
+  other players' tails get it too), out of the back first, waving across faster and wider with the speed. It takes over from the idle set
+  as the speed rises: hovering is the idle set, slow flight part-trailing, fast flight fully trailing over the legs.
+- **The awkward flight pose** was the old loose rule: any flight made the spring soft and gravity 3x, so a hovering tail hung straight
+  down between the legs, and the chain ran in the upright body's frame while the body leaned, so the keep rule guarded the wrong place.
+  Now `SpringTail.pitch/offY/offZ` put the chain in the leaned body's frame (`FlightPoseHelper.lean`, vanilla's swim rotation and
+  shift); zero for Spidermonkey, so his tail is unchanged. Flying or swimming, the keep margin grows toward the feet (+0.22 px per px below
+  y 12) for the flight feel's leg swing. The loose physics is no longer used; the chain rides with the root while flying.
+- Wrapped is unchanged; the Great Ape draws its own tail. No new static maps (the cycle lives in the per-player state).
+  `SaiyanTailRenderer.filmPose` is a film-harness pin only. Footage: `docs/screenshots/v0.18.7/saiyan_tail_poses/`.
+
 ## Hair (v0.17.3: stashed; v0.18.2 has new hair, see "looks" below)
 
 User: "remove the Super Saiyan hair from the mod for now, keep it stashed". Files and restore steps: `scratchpad/saiyan_hair_stash/README.md`.

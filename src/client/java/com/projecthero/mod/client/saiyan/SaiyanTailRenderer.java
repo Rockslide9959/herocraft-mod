@@ -69,6 +69,8 @@ public final class SaiyanTailRenderer {
 		/** v0.18.3: 0 = loose .. 1 = wrapped round the waist, eased each tick (and last tick's, for the partial tick). */
 		float wrap, wrapO;
 		boolean wrapInit;
+		/** v0.18.7: the idle-pose cycle and the airborne wind ({@link SaiyanTailPoses}). */
+		SaiyanTailPoses.Cycle cycle;
 	}
 
 	private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
@@ -132,15 +134,83 @@ public final class SaiyanTailRenderer {
 		float walk = SpringTail.walk(p);
 		float phase = SpringTail.phase(p);
 		float age = p.tickCount;
-		// Spidermonkey's loose rule (falling fast, gliding; his web swings -> the Saiyan's flight): streaming behind him
-		boolean loose = p.getDeltaMovement().y < -0.6 || p.isFallFlying() || Saiyan.isFlying(p);
-		st.tail.tick(p, yaw, base, rm, SpringTail.MONKEY_IDLE, false, loose, loose ? 0.07f : 0.32f,
-				(i, parentModel) -> SpringTail.restDir(SpringTail.MONKEY_IDLE, SpringTail.MONKEY_WALK, i, SEGMENTS, walk, phase, age),
+		if (st.cycle == null) {
+			st.cycle = new SaiyanTailPoses.Cycle(p.getUUID());
+		}
+		SaiyanTailPoses.Cycle cy = st.cycle;
+		boolean riding = p.isPassenger();
+		cy.tick(riding);
+		if (filmPose >= 0) {
+			cy.pin(filmPose);
+		}
+		// v0.18.7: the chain runs in the body's own frame: leaned into a flight, laid out swimming (vanilla's swim rotation and shift),
+		// so the keep rules hold it clear of the legs and back in those poses too
+		boolean flying = Saiyan.isFlying(p) && !riding;
+		float pitch = flying ? com.projecthero.mod.client.FlightPoseHelper.lean(p, 1f) : 0f;
+		float swim = p.getSwimAmount(1f);
+		st.tail.offY = 0f;
+		st.tail.offZ = 0f;
+		if (swim > 0f && !p.isFallFlying()) {
+			pitch += swim * (p.isInWater() ? 90f + p.getXRot() : 90f);
+			if (p.isVisuallySwimming()) {
+				st.tail.offY = -1f;
+				st.tail.offZ = 0.3f;
+			}
+		}
+		st.tail.pitch = pitch;
+		// the wind: travel this tick (from the position, so other players' tails work too), smoothed; airborne only
+		Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
+		if (v.lengthSqr() > 25.0) {
+			v = Vec3.ZERO; // a teleport
+		}
+		cy.vel = cy.vel.lerp(v, 0.35);
+		double speed = cy.vel.length();
+		float windTarget;
+		if (riding || p.onGround() && !flying) {
+			windTarget = 0f;
+		} else if (flying || p.isFallFlying()) {
+			windTarget = smooth((float) (speed - 0.12) / 0.5f); // hovering = the idle set; slow flight part-trailing; fast = trailing
+		} else if (p.isInWater()) {
+			windTarget = smooth((float) (speed - 0.06) / 0.22f);
+		} else {
+			windTarget = smooth((float) (speed - 0.45) / 0.6f); // falling fast streams it out
+		}
+		cy.wind += (windTarget - cy.wind) * 0.2f;
+		float windW = cy.wind;
+		float fast = smooth((float) (speed - 0.4) / 1.2f);
+		Vec3 wind = null;
+		if (windW > 0.001f && speed > 1e-4) {
+			Vec3 m0 = st.tail.model(p, base, yaw, base), m1 = st.tail.model(p, base, yaw, base.subtract(cy.vel.normalize()));
+			wind = m1.subtract(m0).normalize();
+		}
+		final Vec3 fw = wind;
+		float sprint = p.isSprinting() && !flying ? 1f : 0f;
+		float hurt = p.hurtTime > 0 ? p.hurtTime / 10f : 0f;
+		float spring = Mth.lerp(windW, 0.32f, 0.24f);
+		spring = Mth.lerp(hurt, spring, 0.5f);
+		boolean airborneLegs = flying || swim > 0f;
+		st.tail.tick(p, yaw, base, rm, SaiyanTailPoses.POSES[cy.cur].dirs(), flying, false, spring,
+				(i, parentModel) -> SaiyanTailPoses.dir(cy, i, SEGMENTS, age, walk, phase, sprint, hurt, fw, windW, fast),
 				(i, m) -> {
-					Vec3 k = SpringTail.keepBehind(m, BEHIND);
+					Vec3 k = airborneLegs ? keepOffLegs(m) : SpringTail.keepBehind(m, BEHIND);
 					Vec3 off = keepOffBag(p, k == null ? m : k);
 					return off != null ? off : k;
 				});
+	}
+
+	/** v0.18.7 film harness: blend to and hold idle pose i (0..4), or -1 for the normal cycle. Client-only, never set in play. */
+	public static int filmPose = -1;
+
+	/**
+	 * v0.18.7: flying or swimming the legs swing a little in the flight feel, so the tail keeps a wider margin behind them, growing
+	 * toward the feet (the back stays {@link #BEHIND}).
+	 */
+	private static Vec3 keepOffLegs(Vec3 m) {
+		float behind = BEHIND + Math.max(0f, (float) m.y - 12f) * 0.22f;
+		if (m.z < behind && m.y > -4 && m.y < 26 && Math.abs(m.x) < 6.5) {
+			return new Vec3(m.x, m.y, behind);
+		}
+		return null;
 	}
 
 	/** v0.17.5: the root's height on the back (px): lower under a worn backpack. */
