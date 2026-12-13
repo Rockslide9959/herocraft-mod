@@ -1,0 +1,403 @@
+// v0.18.7 Planet Viltrum film harness (self-driving, self-closing, 14 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/ViltrumFilmHarness.java, add "com.projecthero.mod.client.ViltrumFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/viltrum.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/viltrum_film_v0187.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.space.rocket.RocketCamera;
+import com.projecthero.mod.space.SpaceBodies;
+import com.projecthero.mod.space.SpaceDimensions;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.rocket.RocketEntity;
+import com.projecthero.mod.space.rocket.RocketLanding;
+import com.projecthero.mod.space.rocket.RocketMath.Phase;
+import com.projecthero.mod.space.rocket.RocketMath.Place;
+import com.projecthero.mod.space.rocket.RocketNet;
+import com.projecthero.mod.space.rocket.Rockets;
+import com.projecthero.mod.space.viltrum.ViltrumArena;
+import com.projecthero.mod.space.viltrum.ViltrumChunkGenerator;
+import com.projecthero.mod.space.viltrum.ViltrumItems;
+import com.projecthero.mod.space.viltrum.ViltrumTerrain;
+import com.projecthero.mod.space.viltrum.ViltrumUnlock;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/ViltrumFilmHarness.v0187.java.txt. */
+public final class ViltrumFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static BlockPos pad;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("viltrum.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "viltrum-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "viltrum-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** Into another dimension, then the camera spot. */
+	private static void go(ServerPlayer p, ServerLevel l, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.teleportTo(l, eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	private static Phase phase() {
+		RocketEntity r = RocketCamera.mine();
+		return r == null ? null : r.phase();
+	}
+
+	private static RocketEntity body(ServerPlayer p) {
+		return p.serverLevel().getEntitiesOfClass(RocketEntity.class, p.getBoundingBox().inflate(40)).get(0);
+	}
+
+	private static ServerLevel viltrum(ServerPlayer p) {
+		return p.server.getLevel(SpaceDimensions.VILTRUM);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "VILTRUM_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(10);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(4500);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ViltrumUnlock.lock(p);
+			ServerLevel l = p.serverLevel();
+			BlockPos s = l.getSharedSpawnPos();
+			for (int d = 0; d < 400 && pad == null; d += 5) {
+				for (int i = 0; i < Math.max(1, d / 3); i++) {
+					double a = i * Math.PI * 2 / Math.max(1, d / 3);
+					int x = s.getX() + (int) (Math.cos(a) * d), z = s.getZ() + (int) (Math.sin(a) * d);
+					l.getChunk(x >> 4, z >> 4);
+					BlockPos b = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+					if (RocketLanding.good(l, b, 0, true)) {
+						pad = b;
+						break;
+					}
+				}
+			}
+			log("pad " + pad);
+			for (int k = 0; k < 25; k++) {
+				l.setBlockAndUpdate(pad.offset(k % 5 - 2, 0, k / 5 - 2), Rockets.LAUNCH_PAD.defaultBlockState());
+			}
+			look(p, Vec3.atBottomCenterOf(pad).add(-9, 7, -15), Vec3.atBottomCenterOf(pad).add(0, 4, 0));
+		});
+		ticks(120);
+		for (int i = 0; i < 4; i++) {
+			int k = i;
+			server(p -> {
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Rockets.PARTS[k]));
+				p.serverLevel().getBlockState(pad).useItemOn(p.getMainHandItem(), p.serverLevel(), p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false));
+				p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			});
+			ticks(28);
+		}
+		ticks(20);
+		// 1. the rocket menu, locked
+		board();
+		shot("rocket_menu_locked");
+		client(() -> MC.setScreen(null));
+		server(p -> {
+			p.stopRiding();
+			p.setGameMode(GameType.CREATIVE);
+			look(p, Vec3.atBottomCenterOf(pad).add(-8, 3, -12), Vec3.atBottomCenterOf(pad).add(0, 5, 0));
+		});
+		ticks(30);
+		// 2. the Star Chart
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			ItemStack chart = new ItemStack(ViltrumItems.VILTRUM_STAR_CHART);
+			p.setItemInHand(InteractionHand.MAIN_HAND, chart);
+			chart.getItem().use(p.serverLevel(), p, InteractionHand.MAIN_HAND);
+			log("chart used: unlocked " + ViltrumUnlock.isUnlocked(p));
+		});
+		film("star_chart_use");
+		ticks(20);
+		shot("star_chart_use_1");
+		ticks(25);
+		shot("star_chart_use_2");
+		ticks(45);
+		filming = null;
+		shot("star_chart_after");
+		server(p -> p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+		// 3. the menu again, unlocked; fly to Viltrum
+		board();
+		shot("rocket_menu_unlocked");
+		client(() -> {
+			MC.setScreen(null);
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		ticks(10);
+		client(() -> ClientPlayNetworking.send(new RocketNet.Action(RocketCamera.mine().getId(), RocketNet.Action.LAUNCH, Place.VILTRUM.ordinal())));
+		until("countdown", 400, () -> phase() == Phase.COUNTDOWN);
+		until("liftoff", 400, () -> phase() == Phase.ASCENT);
+		until("cruise", 900, () -> phase() == Phase.CRUISE);
+		film("arrival_viltrum");
+		until("descent", 1200, () -> phase() == Phase.DESCENT);
+		until("landed", 900, () -> phase() == Phase.PARKED);
+		ticks(40);
+		filming = null;
+		Vec3[] rocket = new Vec3[1];
+		server(p -> {
+			RocketEntity r = body(p);
+			rocket[0] = r.position();
+			log("landed in " + p.level().dimension().location() + " at " + r.position() + " fuel " + r.fuel());
+			p.setGameMode(GameType.CREATIVE);
+			p.stopRiding();
+			look(p, r.position().add(12, 5, 16), r.position().add(0, 5, 0));
+		});
+		client(() -> MC.options.hideGui = true);
+		ticks(80);
+		shot("viltrum_landed");
+		// 4. the surface
+		server(p -> look(p, new Vec3(30, 128, 60), new Vec3(-60, 78, -200)));
+		ticks(140);
+		shot("viltrum_surface_road");
+		server(p -> look(p, new Vec3(-20, 120, -40), new Vec3(-200, 80, 60)));
+		ticks(140);
+		shot("viltrum_surface_west");
+		// 5. the arena
+		server(p -> look(p, new Vec3(70, 140, -265), new Vec3(0, 84, -360)));
+		ticks(160);
+		shot("arena_wide");
+		server(p -> look(p, new Vec3(0, 96, -318), new Vec3(0, 92, -395)));
+		ticks(80);
+		shot("arena_inside_throne");
+		server(p -> look(p, new Vec3(7, 89.5, -351), Vec3.atCenterOf(ViltrumArena.DAIS)));
+		ticks(60);
+		shot("arena_dais");
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.teleportTo(viltrum(p), 0.5, 86, -356.5, 180, 30);
+		});
+		ticks(30);
+		server(p -> ViltrumArena.challenge(p.serverLevel(), p));
+		ticks(10);
+		shot("arena_dais_throne_empty");
+		server(p -> p.setGameMode(GameType.CREATIVE));
+		client(() -> MC.options.hideGui = true);
+		// 6. a city
+		ViltrumTerrain.City[] city = new ViltrumTerrain.City[1];
+		server(p -> {
+			ViltrumTerrain t = ViltrumChunkGenerator.of(viltrum(p));
+			city[0] = t == null ? null : t.nearestCity(0, 0, 3000);
+			log("city " + city[0]);
+		});
+		if (city[0] != null) {
+			ViltrumTerrain.City c = city[0];
+			server(p -> look(p, new Vec3(c.x() + 85, c.y() + 50, c.z() + 85), new Vec3(c.x(), c.y() + 10, c.z())));
+			ticks(160);
+			shot("city_wide");
+			server(p -> look(p, new Vec3(c.x() + 30, c.y() + 4, c.z() + 6), new Vec3(c.x(), c.y() + 14, c.z())));
+			ticks(80);
+			shot("city_street");
+			server(p -> look(p, new Vec3(c.x() - 50, c.y() + 20, c.z() - 40), new Vec3(c.x(), c.y() + 12, c.z())));
+			ticks(80);
+			shot("city_spires");
+		}
+		// 7. the planet from space
+		server(p -> {
+			Vec3 v = SpaceBodies.VILTRUM_CENTRE;
+			go(p, p.server.getLevel(SpaceDimensions.SPACE), v.add(260, 90, 340), v);
+		});
+		ticks(120);
+		shot("viltrum_from_space");
+		server(p -> look(p, SpaceBodies.VILTRUM_CENTRE.add(-150, -40, 220), SpaceBodies.VILTRUM_CENTRE));
+		ticks(60);
+		shot("viltrum_from_space_2");
+	}
+
+	/** Fuel, board as pilot; the rocket menu opens. */
+	private static void board() {
+		server(p -> {
+			RocketEntity r = body(p);
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SpaceItems.HELIUM3_CANISTER, 4));
+			for (int i = 0; i < 4; i++) {
+				r.interact(p, InteractionHand.MAIN_HAND);
+			}
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			p.getInventory().setItem(5, new ItemStack(Rockets.FUEL_ITEM, 3));
+			p.setGameMode(GameType.SURVIVAL);
+			r.interact(p, InteractionHand.MAIN_HAND);
+			log("aboard " + r.getPassengers().size() + " fuel " + r.fuel());
+		});
+		until("boarded", 100, () -> phase() == Phase.PARKED);
+		ticks(15);
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.gui.getChat().clearMessages(true);
+			log("screen " + MC.screen);
+		});
+		ticks(5);
+	}
+}
