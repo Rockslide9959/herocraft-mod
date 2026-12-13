@@ -33,15 +33,19 @@ import net.minecraft.world.phys.Vec3;
  *   SSJ / Full      Super Kamehameha             45-90*    25 s    Meteor Smash                 26-52      12 s
  *   SSJ2            Lightning Kamehameha         48-96     25 s    Lightning Strike             28-56      12 s
  *   SSJ3            Dragon Fist                  45-90     20 s    Meteor Combination           27-54      12 s
- *   SSJ4            10x Kamehameha               45-90     25 s    Dragon Fist Explosion        30-60 +15-30 splash  15 s
+ *   SSJ4            10x Kamehameha               45-90     25 s    Dragon Fist Explosion        30-60 +15-30 splash  15 s   (v0.18.7: charges like the rest)
  *   God             God Kamehameha               50-100    25 s    God Ki Pulse                 20-40      15 s
- *   Blue            Blue Kamehameha Surge (6 s)  60-120    30 s    Meteor Crash                 28-56      12 s
+ *   Blue            Blue Kamehameha Surge        60-120    30 s    Meteor Crash                 28-56      12 s
  *   Blue Kaioken    Kaioken x20 Kamehameha       70-140    30 s    Blue Kaioken Rush            14-28 x3   12 s
  *   UI -Sign-       Silver Kamehameha            50-100    25 s    Blitz                        18-36      12 s
  *   Mastered UI     Silver Dragon Flash          50-100    20 s    Blitz (Mastered)             24-48      8 s
  *   * Kaioken: +15% a step past x2 and costs 2 HP a step (at most 8); Full Power +15%; Kaioken x20 costs 8 HP (never below 1 heart).
  * </pre>
- * A beam's damage is its total on someone who stays in it the whole time, in pulses every 0.5 s; charged beams start at 35% of it.
+ * A beam's damage is its total on someone who stays in it for a tap's 4 s, in pulses every 0.5 s.
+ * v0.18.7 (user: "make all the beam attacks function similarly"): every beam times like the Kamehameha. Hold the key: it charges
+ * 1.5 s at the least (let go sooner and it keeps charging), fires on its own at 10 s, and fires 4 s (held 1.5 s) to 7 s (held 10 s):
+ * 8 to 14 pulses. Held past 1.5 s each pulse climbs smoothly to 2x at 10 s and the beam grows 30% wider, so a full 10 s charge deals
+ * 3.5x the listed damage. {@link #beamFor} picks the beam hold G fires in each form (the Kamehameha for now).
  * Every beam runs through the Kamehameha's code ({@link SaiyanKitKi#tickBeam}) with its own {@link Beam}, so they all clash
  * ({@code BeamClash.report} every live tick). Ultra Instinct's counter is automatic now ({@link SaiyanUltraInstinct}).
  */
@@ -73,22 +77,24 @@ public final class SaiyanKitSignature {
 
 	// ---------------------------------------------------------------- the beams
 	/**
-	 * A Z beam. {@code charge} 0 fires at once; otherwise hold Z (full in {@code charge} ticks) and let go. {@code width} is the
-	 * half-width at full charge; {@code edge} the outer colour; {@code hp} health it costs as it fires; {@code walls} false = it goes
-	 * through blocks; {@code chain} lightning jumps a pulse; {@code homing} it turns after its target.
+	 * A form beam. Hold the key: the glow is full in {@code charge} ticks (1.5 s or less, so a tap is always at full), and the timing is
+	 * the Kamehameha's (v0.18.7, {@link SaiyanKitConfig#BEAM_MIN_CAST}). {@code width} is the half-width at full charge; {@code edge} the
+	 * outer colour; {@code hp} health it costs as it fires; {@code walls} false = it goes through blocks; {@code chain} lightning jumps a
+	 * pulse; {@code homing} it turns after its target. v0.18.7: the fixed fire time is gone (every beam fires 4-7 s by how long it was held).
 	 */
-	public record Beam(String id, float[] damage, int charge, int fire, double width, double range, int rgb, int edge, float hp, boolean walls,
+	public record Beam(String id, float[] damage, int charge, double width, double range, int rgb, int edge, float hp, boolean walls,
 			int chain, boolean homing) {
 	}
 
-	public static final Beam KAIOKEN_KAME_BEAM = new Beam(KAIOKEN_KAME, new float[] { 36f, 72f }, 30, 40, 1.2, 40, 0x6FC4FF, 0xFF3030, 2f, true, 0, false);
-	public static final Beam SUPER_KAME_BEAM = new Beam(SUPER_KAME, new float[] { 45f, 90f }, 40, 50, 1.8, 40, 0x8FE0FF, 0xFFD84A, 0f, true, 0, false);
-	public static final Beam LIGHTNING_KAME_BEAM = new Beam(LIGHTNING_KAME, new float[] { 48f, 96f }, 40, 50, 1.6, 40, 0x8FE0FF, 0xE8F6FF, 0f, true, 4, false);
-	public static final Beam TEN_X_BEAM = new Beam(TEN_X, new float[] { 45f, 90f }, 0, 40, 1.76, 40, 0xFF4A32, 0xFF9A3C, 0f, true, 0, false);
-	public static final Beam GOD_KAME_BEAM = new Beam(GOD_KAME, new float[] { 50f, 100f }, 40, 50, 1.6, 45, 0xFF3C50, 0xFFD84A, 0f, false, 0, false);
-	public static final Beam BLUE_SURGE_BEAM = new Beam(BLUE_SURGE, new float[] { 60f, 120f }, 20, 120, 1.5, 40, 0x3AB4FF, 0xC8F0FF, 0f, true, 0, false);
-	public static final Beam KAIOKEN_X20_BEAM = new Beam(KAIOKEN_X20, new float[] { 70f, 140f }, 40, 50, 2.0, 45, 0x3AB4FF, 0xFF2A2A, 8f, true, 0, false);
-	public static final Beam SILVER_KAME_BEAM = new Beam(SILVER_KAME, new float[] { 50f, 100f }, 30, 50, 1.4, 40, 0xDCE6F5, 0xFFFFFF, 0f, true, 0, true);
+	// v0.18.7: charge 40 -> 30 (full by the 1.5 s minimum), the 10x Kamehameha 0 (instant) -> 30, the fixed fire times (2-6 s) gone
+	public static final Beam KAIOKEN_KAME_BEAM = new Beam(KAIOKEN_KAME, new float[] { 36f, 72f }, 30, 1.2, 40, 0x6FC4FF, 0xFF3030, 2f, true, 0, false);
+	public static final Beam SUPER_KAME_BEAM = new Beam(SUPER_KAME, new float[] { 45f, 90f }, 30, 1.8, 40, 0x8FE0FF, 0xFFD84A, 0f, true, 0, false);
+	public static final Beam LIGHTNING_KAME_BEAM = new Beam(LIGHTNING_KAME, new float[] { 48f, 96f }, 30, 1.6, 40, 0x8FE0FF, 0xE8F6FF, 0f, true, 4, false);
+	public static final Beam TEN_X_BEAM = new Beam(TEN_X, new float[] { 45f, 90f }, 30, 1.76, 40, 0xFF4A32, 0xFF9A3C, 0f, true, 0, false);
+	public static final Beam GOD_KAME_BEAM = new Beam(GOD_KAME, new float[] { 50f, 100f }, 30, 1.6, 45, 0xFF3C50, 0xFFD84A, 0f, false, 0, false);
+	public static final Beam BLUE_SURGE_BEAM = new Beam(BLUE_SURGE, new float[] { 60f, 120f }, 20, 1.5, 40, 0x3AB4FF, 0xC8F0FF, 0f, true, 0, false);
+	public static final Beam KAIOKEN_X20_BEAM = new Beam(KAIOKEN_X20, new float[] { 70f, 140f }, 30, 2.0, 45, 0x3AB4FF, 0xFF2A2A, 8f, true, 0, false);
+	public static final Beam SILVER_KAME_BEAM = new Beam(SILVER_KAME, new float[] { 50f, 100f }, 30, 1.4, 40, 0xDCE6F5, 0xFFFFFF, 0f, true, 0, true);
 	private static final Beam[] BEAMS = { KAIOKEN_KAME_BEAM, SUPER_KAME_BEAM, LIGHTNING_KAME_BEAM, TEN_X_BEAM, GOD_KAME_BEAM, BLUE_SURGE_BEAM,
 			KAIOKEN_X20_BEAM, SILVER_KAME_BEAM };
 	/** Kaioken Kamehameha: +15% damage and +0.2 half-width a Kaioken level past I. Full Power's Super Kamehameha: +15%. */
@@ -135,6 +141,21 @@ public final class SaiyanKitSignature {
 
 	public static boolean beam(String id) {
 		return beamOf(id) != null;
+	}
+
+	/** v0.18.7: the form's own beam (its Z or Shift+Z beam today), or null for a form without one. */
+	public static Beam formBeam(SaiyanForm f) {
+		Beam z = beamOf(ultimateFor(f));
+		return z != null ? z : beamOf(strongFor(f));
+	}
+
+	/**
+	 * v0.18.7: the move id hold G fires in form {@code f}. Today every form fires the regular Kamehameha ({@link SaiyanKit#BEAM}).
+	 * When the form beams move to hold G, return {@code formBeam(f).id()} here (falling back to {@code BEAM}); the timing, slow walk,
+	 * hover, clash report and block breaking are already shared.
+	 */
+	public static String beamFor(SaiyanForm f) {
+		return SaiyanKit.BEAM;
 	}
 
 	// ---------------------------------------------------------------- the other numbers (damage at 0% and 100% Power, cooldowns in ticks)

@@ -48,8 +48,44 @@ public final class PowerInfoScreen extends Screen {
 	}
 
 	public PowerInfoScreen(boolean secondaryTab) {
+		this(secondaryTab, 0);
+	}
+
+	/** v0.18.7: a Saiyan's page has two tabs: 0 Moves (the always-on kit), 1 Forms (every form and its own moves). */
+	private final int saiyanTab;
+	/** v0.18.7: this page is the Saiyan's (set while the lines are built), so it shows the Moves / Forms tabs. */
+	private boolean saiyanPage;
+
+	public PowerInfoScreen(boolean secondaryTab, int saiyanTab) {
 		super(Component.translatable("screen.projecthero.power_info"));
 		this.secondaryTab = secondaryTab;
+		this.saiyanTab = saiyanTab;
+	}
+
+	/** Harness / tests: which Saiyan tab this is (0 Moves, 1 Forms). */
+	public int saiyanTab() {
+		return saiyanTab;
+	}
+
+	/**
+	 * v0.18.7 (user: "In the I menu have 2 different tabs, 1 for the moves and passives and abilities and stuff and 1 for the forms and
+	 * the forms moves and stuff"): the Moves / Forms tab buttons, the same style as the v0.17.6 Primary / Secondary ones. They sit where
+	 * the title was; with the Primary / Secondary tabs already there, they go either side of Done instead.
+	 */
+	private void addSaiyanTabs() {
+		boolean top = !twoPowers(Minecraft.getInstance().player);
+		int w = top ? 90 : 70;
+		int x = this.width / 2;
+		int y = top ? 10 : this.height - 28;
+		int lx = top ? x - w - 2 : x - 60 - 4 - w, rx = top ? x + 2 : x + 64;
+		Button moves = Button.builder(Component.translatable("screen.projecthero.power_info.tab.saiyan_moves"),
+				b -> Minecraft.getInstance().setScreen(new PowerInfoScreen(false, 0))).bounds(lx, y, w, 20).build();
+		Button forms = Button.builder(Component.translatable("screen.projecthero.power_info.tab.saiyan_forms"),
+				b -> Minecraft.getInstance().setScreen(new PowerInfoScreen(false, 1))).bounds(rx, y, w, 20).build();
+		moves.active = saiyanTab != 0;
+		forms.active = saiyanTab != 1;
+		addRenderableWidget(moves);
+		addRenderableWidget(forms);
 	}
 
 	/**
@@ -146,6 +182,9 @@ public final class PowerInfoScreen extends Screen {
 		page.hideHud();
 		page.scroll().set(0);
 		buildBody();
+		if (saiyanPage) {
+			addSaiyanTabs();
+		}
 	}
 
 	/** Rebuilds the lines; the scroll position is kept (re-clamped to the new length). */
@@ -157,6 +196,7 @@ public final class PowerInfoScreen extends Screen {
 	private void buildLines() {
 		body.clear();
 		liveQuirk = false;
+		saiyanPage = false;
 
 		int wrapW = this.right - this.left;
 
@@ -220,6 +260,12 @@ public final class PowerInfoScreen extends Screen {
 		}
 
 		com.projecthero.mod.hero.guide.HeroPackGuide.Chapter heroChapter = heroTierChapter();
+		if (heroChapter != null && heroChapter == com.projecthero.mod.hero.guide.HeroPackGuide.saiyanChapter()) {
+			// v0.18.7: the Saiyan's page is split into a Moves tab and a Forms tab (the Guidebook keeps the whole chapter)
+			saiyanPage = true;
+			heroChapter = saiyanTab == 1 ? com.projecthero.mod.hero.guide.HeroPackGuide.saiyanFormsTab(Minecraft.getInstance().player)
+					: com.projecthero.mod.hero.guide.HeroPackGuide.saiyanMovesTab();
+		}
 		if (heroChapter != null) {
 			this.heading = net.minecraft.network.chat.Component.empty().append(heroChapter.title())
 					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
@@ -705,7 +751,7 @@ public final class PowerInfoScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
 		super.render(g, mouseX, mouseY, partial);
-		if (!twoPowers(Minecraft.getInstance().player)) { // v0.17.6: the Primary / Secondary tabs sit where the title was
+		if (!twoPowers(Minecraft.getInstance().player) && !saiyanPage) { // v0.17.6: the Primary / Secondary tabs sit where the title was (v0.18.7: and the Saiyan's)
 			g.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
 		}
 		page.render(g, this.font, this.heading, mouseX, mouseY);

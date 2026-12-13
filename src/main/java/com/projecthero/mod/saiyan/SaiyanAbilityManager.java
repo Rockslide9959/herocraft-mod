@@ -153,7 +153,7 @@ public final class SaiyanAbilityManager {
 			if (held != null && SaiyanKit.KI_BLAST.equals(held[i])) {
 				// held: the Kamehameha (on cooldown it says so, and letting go then fires nothing)
 				boolean ok = canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player) && SaiyanKit.holdBeam(player);
-				held[i] = ok ? SaiyanKit.BEAM : null;
+				held[i] = ok ? SaiyanKit.running(player) : null; // v0.18.7: the beam beamFor picked, so letting go of G reaches it
 			}
 		}
 		Long down = X_DOWN.get(player.getUUID());

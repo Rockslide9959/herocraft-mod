@@ -15,8 +15,10 @@ package com.projecthero.mod.saiyan.kit;
  *                                         the crash; whoever it crashes into 9-18
  *   G tap          Ki Blast Volley        4-8 a blast, 6 blasts                      6 s
  *   G hold         Kamehameha             a pulse every 0.5 s of 3-6 (at full charge),18 s
- *                                         up to 3x held to 10 s. It fires 6 s, 10 s from a full charge
- *                                         (12-20 pulses: 1.2x-2x the old 30-60 total)
+ *                                         up to 3x held to 10 s. v0.18.7 (user): it charges 1.5 s at the
+ *                                         least (let go sooner and it keeps charging), fires on its own at
+ *                                         10 s, and fires 4 s (1.5 s held) to 7 s (10 s held): 8-14 pulses,
+ *                                         a tap about 18-36 in all, a full 10 s charge about 126-252
  *   G hold, X      Instant Kamehameha     teleport beside the target (30 blocks), fire at once   (shares the Kamehameha's)
  *   Shift+G        Ki Explosion           15-30, 6 x 20 box                          8 s
  *   X tap          Instant Transmission   -                                          8 s
@@ -99,10 +101,12 @@ public final class SaiyanKitConfig {
 	public static final float BEAM_MIN_SHARE = 0.35f;
 	/** v0.18.3: 2.5 s to full (was 3 s). */
 	public static final int BEAM_FULL_CHARGE = 50;
-	public static final int BEAM_MIN_CHARGE = 8;
-	/** Held at full charge this long, a form's Z beam fires on its own (the Kamehameha uses {@link #BEAM_MAX_TOTAL}). */
-	public static final int BEAM_MAX_HOLD = 60;
-	/** v0.18.3: the Kamehameha may be held this long from the key going down (10 s), then it fires on its own. */
+	/**
+	 * v0.18.7 (user: "make all the beam attacks function similarly"): every Saiyan beam (the Kamehameha and every form beam) charges at
+	 * least this long from the key going down (1.5 s). Let go sooner and it keeps charging until then, then fires.
+	 */
+	public static final int BEAM_MIN_CAST = 30;
+	/** v0.18.3: a beam may be held this long from the key going down (10 s), then it fires on its own. v0.18.7: every beam. */
 	public static final int BEAM_MAX_TOTAL = 200;
 	/** ...and from full charge to then its damage climbs smoothly to this many times. No Ki for holding. */
 	public static final float BEAM_OVER_MULT = 3f;
@@ -110,10 +114,14 @@ public final class SaiyanKitConfig {
 	public static final double BEAM_OVER_WIDTH = 0.3;
 	/** Walking speed while charging the Kamehameha on the ground (a share; in the air the Saiyan hovers). */
 	public static final double BEAM_CHARGE_WALK = 0.3;
-	/** v0.18.5 (user): the Kamehameha fires for 6 s at the least, 10 s from a full charge (in between by the charge). */
-	public static final int BEAM_FIRE_MIN = 120, BEAM_FIRE_MAX = 200;
-	/** The forms' Z beams fire this long unless they say otherwise. */
-	public static final int BEAM_FIRE_TICKS = 50;
+	/**
+	 * v0.18.7 (user): every beam fires {@link #BEAM_FIRE_MIN} ticks (4 s) when it was held {@link #BEAM_MIN_CAST} or less, up to
+	 * {@link #BEAM_FIRE_MAX} (7 s) held to {@link #BEAM_MAX_TOTAL}, in a straight line between (v0.18.5 was 6-10 s by the charge; the form
+	 * beams had their own fixed 2-6 s).
+	 */
+	public static final int BEAM_FIRE_MIN = 80, BEAM_FIRE_MAX = 140;
+	/** v0.18.7: a form beam's damage is its total over a tap's 8 pulses; held to 10 s each pulse climbs smoothly to this many times. */
+	public static final float FORM_BEAM_OVER_MULT = 2f;
 	/** 10 ticks apart, so a player takes all of them too. */
 	public static final int BEAM_PULSE_EVERY = 10;
 	/** v0.18.5: each Kamehameha pulse is this share of {@link #BEAM} (at its charge and overcharge): 12 pulses at 6 s = 1.2x, 20 at 10 s = 2x. */

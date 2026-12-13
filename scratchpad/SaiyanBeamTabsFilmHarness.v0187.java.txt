@@ -1,0 +1,325 @@
+// TEMP-HARNESS copy (v0.18.7: the Saiyan I menu's Moves / Forms tabs, then a tapped Kamehameha (let go at 0.15 s: it charges on to
+// 1.5 s and fires 4 s) against one held the full 10 s (fires on its own, 7 s), side-on, labelled with the clock). To use (checkout root):
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js install SaiyanBeamTabsFilmHarness SaiyanBeamTabsCamMixin
+//   write run/saiyanbeam.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js remove SaiyanBeamTabsFilmHarness SaiyanBeamTabsCamMixin
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.PowerInfoScreen;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/saiyanbeam.flag = "<out dir>". */
+public final class SaiyanBeamTabsFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel, anchor;
+	private static volatile String label = "", label2 = "";
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recN;
+	/** The take running: its start tick, its name, when G was let go (-1: held). */
+	private static int takeFrom = -1, letGo = -1;
+	private static String takeName = "";
+	private static int firedAt = -1;
+	// the player faces north (-z): the camera off to the east, looking at a spot 6 blocks ahead of them
+	private static final Vec3 SIDE = new Vec3(11.0, 2.2, 1.0);
+
+	/** A see-through screen that only draws the labels (screens draw even with the HUD hidden). */
+	private static final class Label extends Screen {
+		Label() {
+			super(Component.empty());
+		}
+
+		@Override
+		public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mx, int my, float pt) {
+			draw(g, label, 10, 2f);
+			draw(g, label2, 32, 1.5f);
+		}
+
+		private void draw(GuiGraphics g, String s, float y, float sc) {
+			if (!s.isEmpty()) {
+				g.pose().pushPose();
+				g.pose().translate(this.width / 2f, y, 0f);
+				g.pose().scale(sc, sc, 1f);
+				g.drawCenteredString(this.font, s, 0, 0, 0xFFFFFFFF);
+				g.pose().popPose();
+			}
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyanbeam.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanBeamTabsFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "saiyanbeam-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static ServerPlayer serverPlayer(Minecraft mc) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		return srv == null || srv.getPlayerList().getPlayers().isEmpty() ? null : srv.getPlayerList().getPlayers().get(0);
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		Saiyan.grant(p); // no forms unlocked: the Forms tab shows what each still needs
+		SaiyanMoon.setTail(p, true);
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void menu(Minecraft mc, int tab, String find, String name) {
+		PowerInfoScreen s = new PowerInfoScreen(false, tab);
+		mc.setScreen(s);
+		if (find != null && !s.scrollTo(find)) {
+			System.out.println("[HARNESS] not found: " + find);
+		}
+	}
+
+	private static void take(Minecraft mc, int b, String name, int releaseAfter, int length) {
+		at(b, () -> server(mc, p -> {
+			SaiyanKit.resetCooldowns(p);
+			SaiyanForms.set(p, SaiyanForm.BASE);
+			home(p);
+		}));
+		at(b + 10, () -> {
+			takeFrom = b + 10;
+			takeName = name;
+			letGo = releaseAfter >= 0 ? b + 10 + releaseAfter : -1;
+			firedAt = -1;
+			rec = new File(out, name);
+			rec.mkdirs();
+			recN = 0;
+			server(mc, p -> SaiyanKit.press(p, SaiyanKit.BEAM, true));
+		});
+		if (releaseAfter >= 0) {
+			at(b + 10 + releaseAfter, () -> server(mc, p -> SaiyanKit.press(p, SaiyanKit.BEAM, false)));
+		}
+		at(b + 10 + length, () -> {
+			rec = null;
+			takeFrom = -1;
+			server(mc, p -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
+		});
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		int s = 0;
+		// ---- the I menu: Moves tab (top, then its controls), Forms tab (top, Super Saiyan 2, Ultra Instinct, the apes)
+		at(s, () -> menu(mc, 0, null, "moves_top"));
+		at(s + 20, () -> shot(mc, "imenu_moves_top"));
+		at(s + 22, () -> menu(mc, 0, "Controls", "moves_controls"));
+		at(s + 40, () -> shot(mc, "imenu_moves_controls"));
+		at(s + 42, () -> menu(mc, 1, null, "forms_top"));
+		at(s + 60, () -> shot(mc, "imenu_forms_top"));
+		at(s + 62, () -> menu(mc, 1, "Kaioken x2", "forms_kaioken"));
+		at(s + 80, () -> shot(mc, "imenu_forms_kaioken"));
+		at(s + 82, () -> menu(mc, 1, "Ultra Instinct -Sign-", "forms_ui"));
+		at(s + 100, () -> shot(mc, "imenu_forms_ultra"));
+		at(s + 102, () -> menu(mc, 1, "Golden Great Ape", "forms_ape"));
+		at(s + 120, () -> shot(mc, "imenu_forms_ape"));
+		at(s + 124, () -> {
+			mc.setScreen(new Label());
+			camRel = SIDE;
+		});
+		s += 130;
+		// ---- a tap (let go at 0.15 s) and a full 10 s hold, side-on
+		take(mc, s, "kame_tap", 3, 30 + 80 + 24);
+		s += 10 + 30 + 80 + 30;
+		take(mc, s, "kame_full", -1, 200 + 140 + 24);
+		s += 10 + 200 + 140 + 30;
+		at(s, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SaiyanBeamTabsFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SaiyanBeamTabsFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (base != null) {
+			anchor = new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - 6.0);
+		}
+		if (takeFrom >= 0) {
+			ServerPlayer sp = serverPlayer(mc);
+			int fire = sp == null ? 0 : SaiyanKit.firingTicks(sp);
+			boolean charging = sp != null && SaiyanKit.chargingBeam(sp);
+			if (fire > 0 && firedAt < 0) {
+				firedAt = s;
+			}
+			float clock = (s - takeFrom) / 20f;
+			boolean held = letGo < 0 || s < letGo;
+			label = (letGo >= 0 ? "TAP G (let go at " + String.format(Locale.ROOT, "%.2f", (letGo - takeFrom) / 20f) + " s)" : "HOLD G the full 10 s")
+					+ "   t = " + String.format(Locale.ROOT, "%.1f", clock) + " s";
+			if (charging) {
+				label2 = (held ? "G held" : "G let go") + " - charging";
+			} else if (fire > 0) {
+				label2 = "FIRING " + String.format(Locale.ROOT, "%.1f", (s - firedAt) / 20f) + " / " + String.format(Locale.ROOT, "%.0f", fire / 20f) + " s"
+						+ "  (fired at " + String.format(Locale.ROOT, "%.1f", (firedAt - takeFrom) / 20f) + " s)";
+			} else {
+				label2 = firedAt >= 0 ? "done: fired " + String.format(Locale.ROOT, "%.1f", (s - firedAt) / 20f) + " s ago" : "";
+			}
+		}
+		if (rec != null && (s - takeFrom) % 2 == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SAIYANBEAM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

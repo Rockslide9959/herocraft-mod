@@ -135,33 +135,52 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.5 (user): at least 6 s of beam, 10 s from a full charge, in even steps; a pulse each half second. */
+	/**
+	 * v0.18.7 (user): held 1.5 s or less a beam fires 4 s, held 10 s it fires 7 s, in even steps between (and no further either way);
+	 * a pulse each half second.
+	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void kamehamehaFiresSixToTenSeconds(GameTestHelper helper) {
-		helper.assertTrue(SaiyanKit.kameFireTicks(0f) == 120 && SaiyanKit.kameFireTicks(1f) == 200, "6 s to 10 s");
-		int a = SaiyanKit.kameFireTicks(0.25f), b = SaiyanKit.kameFireTicks(0.5f), c = SaiyanKit.kameFireTicks(0.75f);
-		helper.assertTrue(b - a == 20 && c - b == 20, "even steps with the charge: " + a + " " + b + " " + c);
-		helper.assertTrue(SaiyanKit.beamPulses(SaiyanKit.kameFireTicks(1f)) - SaiyanKit.beamPulses(SaiyanKit.kameFireTicks(0f)) == 8, "a pulse every half second");
+	public void beamsFireFourToSevenSecondsByTheHold(GameTestHelper helper) {
+		int lo = SaiyanKitConfig.BEAM_MIN_CAST, hi = SaiyanKitConfig.BEAM_MAX_TOTAL;
+		helper.assertTrue(lo == 30 && hi == 200, "1.5 s to 10 s");
+		helper.assertTrue(SaiyanKit.beamFireTicks(lo) == 80 && SaiyanKit.beamFireTicks(hi) == 140, "4 s to 7 s");
+		helper.assertTrue(SaiyanKit.beamFireTicks(0) == 80 && SaiyanKit.beamFireTicks(lo - 10) == 80, "a tap still fires the whole 4 s");
+		helper.assertTrue(SaiyanKit.beamFireTicks(hi + 100) == 140, "no longer than 7 s");
+		int step = (hi - lo) / 2, a = SaiyanKit.beamFireTicks(lo), b = SaiyanKit.beamFireTicks(lo + step), c = SaiyanKit.beamFireTicks(hi);
+		helper.assertTrue(b - a == 30 && c - b == 30, "even steps with the hold: " + a + " " + b + " " + c);
+		helper.assertTrue(SaiyanKit.beamPulses(140) - SaiyanKit.beamPulses(80) == 6, "a pulse every half second: 8 to 14");
 		helper.succeed();
 	}
 
+	/** v0.18.7 (user): let go of G before 1.5 s and the Kamehameha keeps charging until then, then fires the whole 4 s. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 260)
-	public void aBarelyChargedKamehamehaStillLastsSixSeconds(GameTestHelper helper) {
+	public void aTappedKamehamehaChargesTo1point5sThenFires4s(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		SaiyanKit.press(p, SaiyanKit.BEAM, true);
-		float[] c = new float[1];
-		int release = SaiyanKitConfig.BEAM_MIN_CHARGE + 1;
-		helper.runAfterDelay(release, () -> {
-			c[0] = SaiyanKit.charge(p);
-			SaiyanKit.press(p, SaiyanKit.BEAM, false);
+		int min = SaiyanKitConfig.BEAM_MIN_CAST;
+		helper.runAfterDelay(5, () -> SaiyanKit.press(p, SaiyanKit.BEAM, false));
+		helper.runAfterDelay(min - 6, () -> helper.assertTrue(SaiyanKit.chargingBeam(p), "let go, but still charging"));
+		helper.runAfterDelay(min + 4, () -> {
+			helper.assertTrue(SaiyanKit.BEAM.equals(SaiyanKit.running(p)) && !SaiyanKit.chargingBeam(p), "fired at 1.5 s");
+			helper.assertTrue(SaiyanKit.firingTicks(p) == SaiyanKitConfig.BEAM_FIRE_MIN, "for 4 s: " + SaiyanKit.firingTicks(p));
 		});
-		helper.runAfterDelay(release + 110, () -> helper.assertTrue(SaiyanKit.BEAM.equals(SaiyanKit.running(p)), "still firing at 5.5 s"));
-		helper.runAfterDelay(release + 125, () -> {
-			int fire = SaiyanKit.kameFireTicks(c[0]);
-			helper.assertTrue(fire >= 120, "at least 6 s: " + fire);
+		helper.runAfterDelay(min + SaiyanKitConfig.BEAM_FIRE_MIN - 6, () -> helper.assertTrue(SaiyanKit.BEAM.equals(SaiyanKit.running(p)), "still firing"));
+		helper.runAfterDelay(min + SaiyanKitConfig.BEAM_FIRE_MIN + 12, () -> {
+			helper.assertTrue(SaiyanKit.running(p) == null, "and over");
+			helper.succeed();
 		});
-		helper.runAfterDelay(release + 220, () -> {
-			helper.assertTrue(SaiyanKit.running(p) == null, "over by 11 s");
+	}
+
+	/** v0.18.7 (user: "make all the beam attacks function similarly"): a form beam held fires on its own at 10 s, for 7 s. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 420)
+	public void formBeamsAlsoAutoFireAt10sFor7s(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ);
+		SaiyanKit.press(p, SaiyanKitSignature.SUPER_KAME, true);
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL - 4, () -> helper.assertTrue(SaiyanKit.firingTicks(p) == 0
+				&& SaiyanKitSignature.SUPER_KAME.equals(SaiyanKit.running(p)), "still charging just before 10 s"));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MAX_TOTAL + 4, () -> {
+			helper.assertTrue(SaiyanKit.firingTicks(p) == SaiyanKitConfig.BEAM_FIRE_MAX, "fired on its own, for 7 s: " + SaiyanKit.firingTicks(p));
+			near(helper, SaiyanKit.formBeamOverMult(1f), SaiyanKitConfig.FORM_BEAM_OVER_MULT, 1.0e-4, "each pulse at its strongest");
 			helper.succeed();
 		});
 	}
@@ -271,8 +290,8 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 		Zombie z = target(helper, 3, 3); // 45 degrees off the look: a straight beam misses it
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.SILVER_KAME_BEAM;
 		SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, true);
-		helper.runAfterDelay(b.charge() + 2, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false));
-		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+		helper.runAfterDelay(10, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false)); // v0.18.7: a tap, so 4 s
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + SaiyanKitConfig.BEAM_FIRE_MIN + 12, () -> {
 			double all = at(b.damage(), SaiyanForm.UI_SIGN.power);
 			helper.assertTrue(taken(z) > all * 0.5 && taken(z) <= all + EPS, "it curved round to them: " + taken(z) + " of " + all);
 			helper.succeed();
@@ -286,14 +305,14 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.SILVER_KAME_BEAM;
 		float[] before = new float[1];
 		SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, true);
-		helper.runAfterDelay(b.charge() + 2, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false));
-		helper.runAfterDelay(b.charge() + 16, () -> {
+		helper.runAfterDelay(10, () -> SaiyanKit.press(p, SaiyanKitSignature.SILVER_KAME, false));
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + 16, () -> {
 			helper.assertTrue(taken(z) > 0f, "hit straight ahead first");
 			Vec3 side = helper.absoluteVec(new Vec3(3.5 - 3, 2.0, 1.5 + 3));
 			z.teleportTo(side.x, side.y, side.z); // it sidesteps
 			before[0] = taken(z);
 		});
-		helper.runAfterDelay(b.charge() + b.fire() + 12, () -> {
+		helper.runAfterDelay(SaiyanKitConfig.BEAM_MIN_CAST + SaiyanKitConfig.BEAM_FIRE_MIN + 12, () -> {
 			helper.assertTrue(taken(z) > before[0], "the beam swung after it: " + before[0] + " -> " + taken(z));
 			helper.succeed();
 		});

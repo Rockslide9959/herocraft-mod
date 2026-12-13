@@ -9,7 +9,7 @@ const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 9824516
 class Mesh {
 	constructor(size) { this.size = size; this.px = Buffer.alloc(size * size * 4); this.quads = []; this.shelf = { x: 0, y: 0, h: 0 }; this.cache = new Map(); }
 	patch(w, h, paint, key) {
-		const W = Math.max(1, Math.round(w * D)), H = Math.max(1, Math.round(h * D));
+		const W = paint.cells ? paint.cells[0] : Math.max(1, Math.round(w * D)), H = paint.cells ? paint.cells[1] : Math.max(1, Math.round(h * D)); // cells: a pixel-art painter, one texel per cell
 		const k = key ? key + '|' + W + 'x' + H : null;
 		if (k && this.cache.has(k)) return this.cache.get(k);
 		const s = this.shelf;
@@ -66,7 +66,7 @@ class Mesh {
 }
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 function rot(p, r, c) { let [x, y, z] = sub(p, c); for (const [ax, d] of [[0, r[0]], [1, r[1]], [2, r[2]]]) { const a = d * Math.PI / 180, s = Math.sin(a), k = Math.cos(a); if (ax === 0) [y, z] = [y * k - z * s, y * s + z * k]; else if (ax === 1) [x, z] = [x * k + z * s, -x * s + z * k]; else [x, y] = [x * k - y * s, x * s + y * k]; } return [x + c[0], y + c[1], z + c[2]]; }
-const shade = (m, k) => k === 1 ? m : (x, y, W, H) => { const c = m(x, y, W, H); return [c[0] * k, c[1] * k, c[2] * k, ...c.slice(3)]; };
+const shade = (m, k) => { if (k === 1) return m; const f = (x, y, W, H) => { const c = m(x, y, W, H); return [c[0] * k, c[1] * k, c[2] * k, ...c.slice(3)]; }; f.cells = m.cells; return f; };
 
 // ---- renderer. Model space: +y down, -z front. items: [{quads, tex:{w,h,px}, m: point=>point}]
 function render(items, W, H, yaw, pitch, scale, cx, cy, bg) {
