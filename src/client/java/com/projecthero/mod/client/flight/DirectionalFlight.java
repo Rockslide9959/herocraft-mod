@@ -180,7 +180,8 @@ public final class DirectionalFlight {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.ADAM_WARLOCK.bps(sprint, boost));
 		}
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
-			return DirectionalFlightModel.kryptonian(FlightSpeeds.saiyan(com.projecthero.mod.saiyan.Saiyan.form(player)).bps(sprint, boost));
+			double beam = com.projecthero.mod.saiyan.kit.SaiyanKit.beamSlowed(player) ? com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_MOVE : 1.0; // v0.18.7: 70% in a beam
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.saiyan(com.projecthero.mod.saiyan.Saiyan.form(player)).bps(sprint, boost) * beam);
 		}
 		if (com.projecthero.mod.starfire.Starfire.isFlying(player)) {
 			// Joy up to x1.4, Fury down to x0.7

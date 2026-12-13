@@ -545,7 +545,7 @@ public final class SaiyanApe implements SaiyanApeBridge.Impl {
 		switch (move) {
 			case MOVE_STOMP_RIGHT, MOVE_STOMP_LEFT -> hold(p, 0.6, true);
 			case MOVE_STOMP_BOTH, MOVE_POUND, MOVE_CHEST -> hold(p, 1.0, true);
-			case MOVE_CHARGE, MOVE_FIRE -> hold(p, 0.85, true);
+			case MOVE_CHARGE, MOVE_FIRE -> hold(p, 1.0 - com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_MOVE, true); // v0.18.7: the Mouth Blast 30% slower (was 85%)
 			default -> hold(p, 0.0, false);
 		}
 	}

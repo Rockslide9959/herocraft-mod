@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.titan.TitanBody;
 import com.projecthero.mod.titan.entity.TitanBoulderEntity;
 import com.projecthero.mod.titan.entity.TitanEntity;
 
@@ -63,6 +64,49 @@ public class TitanRenderer extends GeoEntityRenderer<TitanEntity> {
 		super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
 		if (!isReRender) {
 			poseStack.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
+		}
+	}
+
+	/**
+	 * v0.18.7: with hit-boxes shown (F3+B) the posed body boxes are drawn over the model -- head red, torso yellow,
+	 * arms cyan, legs green -- on top of vanilla's white box, which is now only the movement box.
+	 */
+	@Override
+	public void render(TitanEntity entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
+			int packedLight) {
+		super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+		if (!entityRenderDispatcher.shouldRenderHitBoxes() || entity.isInvisible()) {
+			return;
+		}
+		TitanBody.Box[] boxes = entity.bodyBoxes();
+		if (boxes == null) {
+			return;
+		}
+		VertexConsumer lines = bufferSource.getBuffer(RenderType.lines());
+		PoseStack.Pose pose = poseStack.last();
+		net.minecraft.world.phys.Vec3 origin = entity.position();
+		for (TitanBody.Box box : boxes) {
+			int rgb = switch (box.part()) {
+				case HEAD -> 0xFF4040;
+				case CHEST, BELLY, HIPS -> 0xFFD020;
+				case ARM_R, FOREARM_R, FIST_R, ARM_L, FOREARM_L, FIST_L -> 0x30E0FF;
+				default -> 0x50FF60;
+			};
+			net.minecraft.world.phys.Vec3[] c = box.corners();
+			for (int i = 0; i < 8; i++) {
+				for (int bit = 1; bit <= 4; bit <<= 1) {
+					int j = i | bit;
+					if (j == i) {
+						continue;
+					}
+					net.minecraft.world.phys.Vec3 a = c[i].subtract(origin), b = c[j].subtract(origin);
+					net.minecraft.world.phys.Vec3 n = b.subtract(a).normalize();
+					lines.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF, 255)
+							.setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
+					lines.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF, 255)
+							.setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
+				}
+			}
 		}
 	}
 

@@ -1,0 +1,305 @@
+// TEMP-HARNESS copy (v0.18.7 Titan body hit-boxes). To use: put it back as
+// src/client/java/com/projecthero/mod/client/TitanHitboxFilmHarness.java, add it to the client entrypoints in fabric.mod.json, write
+// run/titanhitbox.flag (any text), node scratchpad/low_graphics_options.js run/options.txt, runClient --args="--width 960 --height 540",
+// then node scratchpad/titan_hitbox_film_v0187.js. Remove all of it afterwards.
+
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.projecthero.mod.titan.entity.TitanEntity;
+import com.projecthero.mod.titan.entity.TitanEntityTypes;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped): the Titan boss's body hit-boxes with F3+B on, front / side / back at rest and mid
+ * Punch / Ground Slam / Grab; the same views "before" (the old single 5.54-block box, drawn by this harness, hit-boxes
+ * off); and two films (walk, punch) as frames every 2 ticks. Output: run/screenshots/thb_*.png and
+ * run/screenshots/film_*.
+ */
+public final class TitanHitboxFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static volatile TitanEntity titan;
+	private static Vec3 titanAt;
+	private static final float TITAN_YAW = 0.0f; // faces +Z
+	private static volatile boolean oldBox;
+	private static volatile boolean holdYaw = true;
+	private static String film;
+	private static int frame;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("titanhitbox.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(TitanHitboxFilmHarness::tick);
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (!oldBox || mc.level == null) {
+				return;
+			}
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof TitanEntity tt) {
+					double h = TitanEntity.REACH_WIDTH / 2.0;
+					Vec3 c = ctx.camera().getPosition();
+					Vec3 p = tt.getPosition(ctx.tickCounter().getGameTimeDeltaPartialTick(true));
+					AABB box = new AABB(p.x - h, p.y, p.z - h, p.x + h, p.y + 18.0, p.z + h).move(-c.x, -c.y, -c.z);
+					PoseStack ps = ctx.matrixStack();
+					LevelRenderer.renderLineBox(ps, ctx.consumers().getBuffer(RenderType.lines()), box, 1f, 1f, 1f, 1f);
+				}
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "titanhitbox-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+					try {
+						fn.accept(p);
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+					return;
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(mc.gameDirectory, "thb_" + name + ".png", mc.getMainRenderTarget(), c -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		Runnable prev = AT.get(t);
+		AT.put(t, prev == null ? r : () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	private static void view(Minecraft mc, Vec3 from, Vec3 to) {
+		server(mc, p -> {
+			Vec3 d = to.subtract(from);
+			float yaw = (float) (Math.atan2(d.z, d.x) * 180.0 / Math.PI) - 90.0f;
+			float pitch = (float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180.0 / Math.PI);
+			p.teleportTo(p.serverLevel(), from.x, from.y, from.z, yaw, pitch);
+		});
+	}
+
+	/** Camera relative to the Titan (it faces +Z): right / up / forward offsets, looking at its centre line. */
+	private static void cam(Minecraft mc, double right, double up, double fwd, double lookUp) {
+		Vec3 c = titan == null ? titanAt : titan.position();
+		view(mc, c.add(-right, up, fwd), c.add(0, lookUp, 0));
+	}
+
+	private static void resetTitan(Minecraft mc) {
+		server(mc, p -> {
+			titan.setDeltaMovement(Vec3.ZERO);
+			titan.moveTo(titanAt.x, titanAt.y, titanAt.z, TITAN_YAW, 0.0f);
+			titan.setYHeadRot(TITAN_YAW);
+			titan.yBodyRot = TITAN_YAW;
+			titan.getMoveControl().setWantedPosition(titanAt.x, titanAt.y, titanAt.z, 0.0);
+			titan.debugPlayAnim(TitanEntity.Anim.NONE, 0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!createdWorld && mc.screen instanceof TitleScreen) {
+				createdWorld = true;
+				LevelSettings settings = new LevelSettings("TitanHitbox" + System.currentTimeMillis() % 100000,
+						GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, WorldOptions.defaultWithRandomSeed(),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+								.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+						mc.screen);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (holdYaw && titan != null) {
+			server(mc, p -> {
+				titan.setYRot(TITAN_YAW);
+				titan.yBodyRot = TITAN_YAW;
+				titan.yBodyRotO = TITAN_YAW;
+				titan.setYHeadRot(TITAN_YAW);
+				titan.yRotO = TITAN_YAW;
+				titan.setDeltaMovement(Vec3.ZERO);
+				titan.setPos(titanAt.x, titanAt.y, titanAt.z);
+				titan.getMoveControl().setWantedPosition(titanAt.x, titanAt.y, titanAt.z, 0.0);
+			});
+		}
+		if (inWorldTicks == 100) {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.renderDistance().set(8);
+			new java.io.File(mc.gameDirectory, "screenshots/film_walk").mkdirs();
+			new java.io.File(mc.gameDirectory, "screenshots/film_punch").mkdirs();
+			mc.getEntityRenderDispatcher().setRenderHitBoxes(true);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				Vec3 base = Vec3.atBottomCenterOf(p.blockPosition());
+				int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+						(int) Math.floor(base.x), (int) Math.floor(base.z + 30));
+				titanAt = new Vec3(base.x, gy, base.z + 30);
+				TitanEntity e = TitanEntityTypes.TITAN.create(level);
+				e.moveTo(titanAt.x, titanAt.y, titanAt.z, TITAN_YAW, 0.0f);
+				e.setYHeadRot(TITAN_YAW);
+				e.yBodyRot = TITAN_YAW;
+				level.addFreshEntity(e);
+				titan = e;
+				System.out.println("[HARNESS] titan at " + titanAt + " box " + e.getBbWidth() + " x " + e.getBbHeight());
+			});
+			t0 = inWorldTicks;
+			buildScript(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+		}
+		if (film != null) {
+			Screenshot.grab(mc.gameDirectory, film + "/f" + String.format("%03d", frame++) + ".png", mc.getMainRenderTarget(), c -> {
+			});
+		}
+	}
+
+	private static void views(Minecraft mc, int s, String tag) {
+		at(s, () -> cam(mc, 0, 9, 30, 8));
+		at(s + 12, () -> shot(mc, tag + "_1front"));
+		at(s + 14, () -> cam(mc, 32, 9, 0, 8));
+		at(s + 26, () -> shot(mc, tag + "_2side"));
+		at(s + 28, () -> cam(mc, 0, 9, -30, 8));
+		at(s + 40, () -> shot(mc, tag + "_3back"));
+		at(s + 42, () -> cam(mc, 20, 10, 24, 8));
+		at(s + 54, () -> shot(mc, tag + "_4three_quarter"));
+	}
+
+	private static void filmEvery2(int from, int to, String name) {
+		for (int k = from; k <= to; k += 2) {
+			final int kk = k;
+			at(k, () -> film = name);
+			at(k + 1, () -> film = null);
+		}
+		at(from, () -> frame = 0);
+	}
+
+	private static void buildScript(Minecraft mc) {
+		int t = 20;
+		// after: body boxes over the model (vanilla white box = movement box)
+		views(mc, t, "after_idle");
+		t += 60;
+		// before: the old single box, hit-boxes off
+		at(t, () -> {
+			oldBox = true;
+			mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+		});
+		views(mc, t, "before_idle");
+		t += 60;
+		at(t, () -> {
+			oldBox = false;
+			mc.getEntityRenderDispatcher().setRenderHitBoxes(true);
+		});
+		// moves, held on their strike frame (clip tick 36 = 40 ticks in): front 3/4 and side
+		for (String[] mv : new String[][] {{"PUNCH", "punch"}, {"SLAM", "slam"}, {"GRAB", "grab"}}) {
+			final int s = t;
+			for (int k = 0; k <= 44; k++) {
+				at(s + k, () -> cam(mc, 20, 10, 24, 8));
+			}
+			at(s + 2, () -> server(mc, p -> titan.debugPlayAnim(TitanEntity.Anim.valueOf(mv[0]), 0)));
+			at(s + 34, () -> shot(mc, mv[1] + "_1windup"));
+			at(s + 46, () -> shot(mc, mv[1] + "_2strike_3q"));
+			for (int k = 47; k <= 52; k++) {
+				at(s + k, () -> cam(mc, 32, 9, 0, 8));
+			}
+			at(s + 52, () -> shot(mc, mv[1] + "_3held_side"));
+			at(s + 54, () -> resetTitan(mc));
+			t = s + 70;
+		}
+		// film 1: the walk, side-on camera riding along
+		{
+			final int s = t;
+			at(s, () -> {
+				holdYaw = false;
+				server(mc, p -> titan.getMoveControl().setWantedPosition(titanAt.x, titanAt.y, titanAt.z + 200, 1.0));
+			});
+			for (int i = 1; i <= 90; i++) {
+				at(s + i, () -> server(mc, p -> titan.getMoveControl().setWantedPosition(titanAt.x, titanAt.y, titanAt.z + 200, 1.0)));
+				if (i > 12) {
+					at(s + i, () -> cam(mc, 30, 9, 3, 8));
+				}
+			}
+			filmEvery2(s + 20, s + 88, "film_walk");
+			at(s + 92, () -> {
+				holdYaw = true;
+				resetTitan(mc);
+			});
+			t = s + 110;
+		}
+		// film 2: a punch from a front 3/4 view
+		{
+			final int s = t;
+			for (int k = -6; k <= 70; k++) {
+				at(s + k, () -> cam(mc, 20, 10, 24, 8));
+			}
+			at(s, () -> server(mc, p -> titan.debugPlayAnim(TitanEntity.Anim.PUNCH, 70)));
+			filmEvery2(s, s + 70, "film_punch");
+			t = s + 80;
+		}
+		at(t + 10, () -> mc.stop());
+	}
+}

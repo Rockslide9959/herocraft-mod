@@ -406,17 +406,12 @@ final class SaiyanKitKi {
 				r.charge = r.stage / (float) full;
 			}
 			boolean kame = BEAM.equals(r.id);
-			// v0.18.3: walks slowly on the ground and hovers in the air (v0.18.7: every beam); held past full the Kamehameha's damage
+			// v0.18.3: walks slower on the ground and hovers in the air (v0.18.7: every beam, at 70%); held past full the Kamehameha's damage
 			// climbs to 3x at 10 s, a form beam's (v0.18.7) from 1.5 s to 2x at 10 s
 			long down = age + r.heldBefore; // ticks since the key went down
 			int from = kame ? full : SaiyanKitConfig.BEAM_MIN_CAST;
 			r.over = Math.max(0f, Math.min(1f, (down - from) / (float) (SaiyanKitConfig.BEAM_MAX_TOTAL - from)));
-			walkSlow(p);
-			if (!p.onGround() && !p.isInWater()) {
-				Vec3 v = p.getDeltaMovement();
-				p.setDeltaMovement(v.x * 0.6, Math.max(-0.02, v.y * 0.5), v.z * 0.6);
-				p.hurtMarked = true;
-			}
+			beamMove(p);
 			boolean instant = r.instant;
 			// v0.18.7 (user): let go before 1.5 s and it keeps charging until then; at 10 s held it fires on its own
 			if (instant || !r.held && down >= SaiyanKitConfig.BEAM_MIN_CAST || down >= SaiyanKitConfig.BEAM_MAX_TOTAL) {
@@ -435,7 +430,7 @@ final class SaiyanKitKi {
 		double range = range(r, form, r.charge);
 		int rgb = colour(r, form);
 		float push = beamPower(p, r.charge) * (BEAM.equals(r.id) ? 1f : 1.25f);
-		slow(p, 0.15, 0.6);
+		beamMove(p); // v0.18.7: firing moves at 70% too (was 15% a tick: stuck in place)
 		if (BeamClash.locked(p)) {
 			r.fired++; // locked in a clash: its clock stops until that is settled
 			BeamClash.report(p, from, look, range, push, rgb);
@@ -514,7 +509,7 @@ final class SaiyanKitKi {
 		double range = range(r, form, r.charge);
 		int rgb = colour(r, form);
 		float push = beamPower(p, r.charge) * 1.25f;
-		slow(p, 0.15, 0.6);
+		beamMove(p); // v0.18.7: firing moves at 70% too (was 15% a tick: stuck in place)
 		Vec3[] path = silverTip(p, r, from, look, range);
 		int n = path.length - 1;
 		Vec3 tail = path[n - 1], tip = path[n];
@@ -639,9 +634,19 @@ final class SaiyanKitKi {
 		}
 	}
 
-	private static void slow(ServerPlayer p, double h, double v) {
-		p.setDeltaMovement(p.getDeltaMovement().multiply(h, v, h));
-		p.hurtMarked = true;
+	/**
+	 * v0.18.7 (user): every tick of a beam's charge and fire. Walking (sprint included) and Saiyan flight go at {@link SaiyanKitConfig#BEAM_MOVE}
+	 * (the walk modifier; {@code DirectionalFlight} scales the flight by it while the modifier is on). Airborne without flight he hovers:
+	 * the fall is held to 0.02 a tick, the sideways drift is the client's own (its reported movement, so the server's stale velocity
+	 * never pins him).
+	 */
+	private static void beamMove(ServerPlayer p) {
+		walkSlow(p);
+		if (!p.onGround() && !p.isInWater() && !p.getAbilities().flying && !Saiyan.isFlying(p)) {
+			Vec3 k = p.getKnownMovement();
+			p.setDeltaMovement(k.x, Math.max(-0.02, k.y * 0.5), k.z);
+			p.hurtMarked = true;
+		}
 	}
 
 	/** Breaks the weak blocks in the beam's way (with mobGriefing on) and returns where it finally stops. */
@@ -682,20 +687,26 @@ final class SaiyanKitKi {
 		end(p, r);
 	}
 
-	// ---------------------------------------------------------------- the Kamehameha's charging walk (v0.18.3)
+	// ---------------------------------------------------------------- the beams' slowdown (v0.18.3; v0.18.7: 70%, charge and fire)
 
 	private static final net.minecraft.resources.ResourceLocation WALK_ID = com.projecthero.mod.ProjectHeroMod.id("saiyan_kame_walk");
 
-	/** Walking at {@link SaiyanKitConfig#BEAM_CHARGE_WALK} of the usual speed (an attribute, so the client's own movement obeys it). */
+	/** Moving at {@link SaiyanKitConfig#BEAM_MOVE} of the usual speed (an attribute, so the client's own movement obeys it). */
 	private static void walkSlow(ServerPlayer p) {
 		net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
 		if (a != null && !a.hasModifier(WALK_ID)) {
-			a.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(WALK_ID, SaiyanKitConfig.BEAM_CHARGE_WALK - 1.0,
+			a.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(WALK_ID, SaiyanKitConfig.BEAM_MOVE - 1.0,
 					net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 
-	/** Back to the usual speed (every move's end). */
+	/** The beam slowdown is on (it syncs with the attributes, so this is client-safe: the client's flight reads it). */
+	public static boolean beamSlowed(net.minecraft.world.entity.player.Player p) {
+		net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		return a != null && a.hasModifier(WALK_ID);
+	}
+
+	/** Back to the usual speed (every move's end, and any tick with no move running). */
 	static void walkFree(ServerPlayer p) {
 		net.minecraft.world.entity.ai.attributes.AttributeInstance a = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
 		if (a != null && a.hasModifier(WALK_ID)) {
