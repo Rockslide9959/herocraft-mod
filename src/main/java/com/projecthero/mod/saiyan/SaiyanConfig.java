@@ -147,16 +147,21 @@ public final class SaiyanConfig {
 	public static final int APE_COOLDOWN = 5 * MIN;
 	public static final int GOLDEN_APE_TICKS = 3 * MIN;
 	public static final int GOLDEN_APE_COOLDOWN = 10 * MIN;
-	// v0.18.5 the fight for control (SaiyanApeControl): the beast surges right after the change, then every 45 s; each surge is a 12 s
-	// tug-of-war on the grip (0..100, starts at 50): the beast pulls it down every tick, a tap on the heartbeat pulls it back, an
-	// off-beat tap slips. 100 = held on; 0, or under half when the 12 s are up = control lost (it rampages until its time is up).
+	// v0.18.5 the fight for control (SaiyanApeControl): the beast surges right after the change, then every SURGE_EVERY; each surge is a
+	// tug-of-war on the grip (0..100, starts at GRIP_START): the beast pulls it down every tick, a tap on the heartbeat pulls it back, an
+	// off-beat tap slips. 100 = held on; 0, or under GRIP_KEEP when the surge is up = control lost (it rampages until its time is up).
+	// v0.18.7 (user: "make the minigame to control the great ape easier"): every 60 s (was 45), 15 s long (was 12), the beat window
+	// +-5 ticks (was 3), starts at 60 (was 50), the beast pulls 0.15/tick (was 0.25), a hit +12 (was 9), a miss -4 (was 6), and a
+	// surge that runs out keeps control at 35 or more (was 50). Perfect taps hold on in 5 beats (was 10 of the 15).
 	public static final int SURGE_FIRST = 2 * S;
-	public static final int SURGE_EVERY = 45 * S;
-	public static final int SURGE_TICKS = 12 * S;
+	public static final int SURGE_EVERY = 60 * S;
+	public static final int SURGE_TICKS = 15 * S;
 	/** Heartbeats are this many ticks apart; a tap within {@link #SURGE_WINDOW} of one is on the beat. */
 	public static final int SURGE_BEAT = 16;
-	public static final int SURGE_WINDOW = 3;
-	public static final float GRIP_START = 50f, GRIP_PULL = 0.25f, GRIP_HIT = 9f, GRIP_MISS = 6f;
+	public static final int SURGE_WINDOW = 5;
+	public static final float GRIP_START = 60f, GRIP_PULL = 0.15f, GRIP_HIT = 12f, GRIP_MISS = 4f;
+	/** When a surge's time is up, a grip this high or more still holds on. */
+	public static final float GRIP_KEEP = 35f;
 	/** A rampaging ape hunts anything alive this close (players and pets included). */
 	public static final double APE_RAMPAGE_RANGE = 40.0;
 	public static final double APE_WARN_RANGE = 64.0;

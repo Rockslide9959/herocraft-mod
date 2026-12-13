@@ -59,13 +59,32 @@ public class SaiyanApeControlGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.7 (easier): three good taps and the surge running out still hold on (grip GRIP_KEEP or more when time is up). */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 500)
+	public void aFewGoodTapsHoldOnWhenTheSurgeRunsOut(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper);
+		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
+		helper.runAfterDelay(GROWN, () -> SaiyanApeControl.surgeNow(p));
+		for (int i = 1; i <= 3; i++) {
+			helper.runAfterDelay(GROWN + i * SaiyanConfig.SURGE_BEAT, () -> SaiyanApeControl.tap(p, true));
+		}
+		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS - 4, () -> helper.assertTrue(SaiyanApeControl.surging(p)
+				&& SaiyanApeControl.grip(p) >= SaiyanConfig.GRIP_KEEP && SaiyanApeControl.grip(p) < 100f, "still fighting, above the keep line"));
+		helper.runAfterDelay(GROWN + SaiyanConfig.SURGE_TICKS + 6, () -> {
+			helper.assertTrue(!SaiyanApeControl.surging(p) && !SaiyanApeControl.lost(p), "time up over the keep line: held on");
+			SaiyanMoon.setTail(p, false);
+			SaiyanApe.INSTANCE.exit(p, true);
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 300)
 	public void tapsOnTheHeartbeatHoldOnAndMissesLoseControl(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(SaiyanMoon.transform(p, SaiyanForm.GREAT_APE), "the change");
 		helper.runAfterDelay(GROWN, () -> {
 			SaiyanApeControl.surgeNow(p);
-			helper.assertTrue(SaiyanApeControl.surging(p) && SaiyanApeControl.grip(p) == SaiyanConfig.GRIP_START, "a surge starts at half grip");
+			helper.assertTrue(SaiyanApeControl.surging(p) && SaiyanApeControl.grip(p) == SaiyanConfig.GRIP_START, "a surge starts at GRIP_START (60 since v0.18.7)");
 			float g = SaiyanApeControl.grip(p);
 			SaiyanApeControl.tap(p, true);
 			helper.assertTrue(Math.abs(SaiyanApeControl.grip(p) - g - SaiyanConfig.GRIP_HIT) < 0.01f, "a tap on the beat pulls it back by " + SaiyanConfig.GRIP_HIT);

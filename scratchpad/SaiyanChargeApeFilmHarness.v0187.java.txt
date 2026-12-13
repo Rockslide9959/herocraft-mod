@@ -1,0 +1,306 @@
+// TEMP-HARNESS copy (v0.18.7 Saiyan: the Ki-charge pose per form from the side, front, back and the user's high 3/4 rear view, standing,
+// walking and hovering, plus the Great Ape's easier fight for control, tapped on the heartbeat). To use:
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js install
+//   write run/saiyancharge.flag = "<absolute out dir>" (second line "pose" = skip the Great Ape part)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/saiyan_charge_ape_harness_v0187.js remove
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanApeControl;
+import com.projecthero.mod.saiyan.SaiyanFlight;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanMoon;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/saiyancharge.flag = "<out dir>". */
+public final class SaiyanChargeApeFilmHarness implements ClientModInitializer {
+	/** Read by the camera mixin: an offset from the player (null = the normal camera). */
+	public static volatile Vec3 camRel;
+	private static boolean createdWorld, poseOnly;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN;
+	private static boolean tapping;
+	private static int lastTapAge = -100;
+
+	private static final SaiyanForm[] FORMS = { SaiyanForm.BASE, SaiyanForm.SSJ, SaiyanForm.MASTERED_UI };
+	private static final Vec3 SIDE = new Vec3(3.4, 0.2, 0), FRONT = new Vec3(0, 0.2, -3.4), BACK = new Vec3(0, 0.4, 3.4),
+			HIGH = new Vec3(1.2, 2.6, 2.8);
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("saiyancharge.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(flag).trim().split("\\R");
+			out = new File(l[0].trim());
+			poseOnly = l.length > 1 && l[1].trim().equals("pose");
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SaiyanChargeApeFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "saiyancharge-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		Saiyan.grant(p);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanMoon.setTail(p, true);
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		int s = 0;
+		for (SaiyanForm f : FORMS) {
+			int b = s;
+			String k = f.key;
+			at(b, () -> server(mc, p -> {
+				Saiyan.setCharging(p, false);
+				SaiyanFlight.stop(p);
+				SaiyanForms.set(p, f);
+				Saiyan.setKi(p, Saiyan.kiMax(p) * 0.3f);
+				home(p);
+			}));
+			at(b + 20, () -> server(mc, p -> Saiyan.setCharging(p, true)));
+			// the one-off surge plays over the first 16 ticks; the held pose after it
+			at(b + 21, () -> {
+				camRel = HIGH;
+				record("charge_" + k, b + 21);
+			});
+			at(b + 70, () -> rec = null);
+			at(b + 72, () -> camRel = SIDE);
+			at(b + 76, () -> shot(mc, k + "_stand_side"));
+			at(b + 78, () -> camRel = FRONT);
+			at(b + 82, () -> shot(mc, k + "_stand_front"));
+			at(b + 84, () -> camRel = BACK);
+			at(b + 88, () -> shot(mc, k + "_stand_back"));
+			at(b + 90, () -> camRel = HIGH);
+			at(b + 94, () -> shot(mc, k + "_stand_high"));
+			// walking while charging
+			at(b + 96, () -> {
+				camRel = SIDE;
+				mc.options.keyUp.setDown(true);
+			});
+			at(b + 110, () -> shot(mc, k + "_walk_side"));
+			at(b + 116, () -> shot(mc, k + "_walk_side2"));
+			at(b + 120, () -> mc.options.keyUp.setDown(false));
+			// hovering while charging
+			at(b + 124, () -> server(mc, p -> {
+				Saiyan.setCharging(p, false);
+				home(p);
+				SaiyanFlight.start(p);
+				p.connection.teleport(p.getX(), p.getY() + 2.5, p.getZ(), 180f, 5f);
+			}));
+			at(b + 140, () -> server(mc, p -> Saiyan.setCharging(p, true)));
+			at(b + 170, () -> camRel = SIDE);
+			at(b + 174, () -> shot(mc, k + "_hover_side"));
+			at(b + 176, () -> camRel = HIGH);
+			at(b + 180, () -> shot(mc, k + "_hover_high"));
+			at(b + 182, () -> camRel = FRONT);
+			at(b + 186, () -> shot(mc, k + "_hover_front"));
+			s += 200;
+		}
+		at(s, () -> server(mc, p -> {
+			Saiyan.setCharging(p, false);
+			SaiyanFlight.stop(p);
+			SaiyanForms.set(p, SaiyanForm.BASE);
+			home(p);
+		}));
+		if (poseOnly) {
+			at(s + 10, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
+		// ---- the Great Ape: change, the first surge comes after it has grown; tap Space on each heartbeat, first person with the HUD
+		int a = s + 20;
+		at(a, () -> {
+			camRel = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> System.out.println("[HARNESS] ape " + SaiyanMoon.transform(p, SaiyanForm.GREAT_APE)));
+		});
+		at(a + 60, () -> {
+			record("ape_surge", a + 60);
+			tapping = true;
+		});
+		at(a + 300, () -> {
+			rec = null;
+			tapping = false;
+			server(mc, p -> System.out.println("[HARNESS] after surge lost=" + SaiyanApeControl.lost(p) + " surging=" + SaiyanApeControl.surging(p)
+					+ " grip=" + SaiyanApeControl.grip(p)));
+		});
+		at(a + 310, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SaiyanChargeApeFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			server(mc, SaiyanChargeApeFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (tapping) {
+			int age = com.projecthero.mod.client.saiyan.ape.ApeControlClient.surgeAge();
+			if (age >= 0 && age % 16 == 0 && age != lastTapAge && age > 0) {
+				lastTapAge = age;
+				KeyMapping.click(mc.options.keyJump.getDefaultKey());
+				System.out.println("[HARNESS] tap at surge age " + age);
+			}
+			if (age == 40) {
+				shot(mc, "ape_surge_hud");
+			}
+		}
+		if (rec != null && (s - recFrom) % 2 == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SAIYANCHARGE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

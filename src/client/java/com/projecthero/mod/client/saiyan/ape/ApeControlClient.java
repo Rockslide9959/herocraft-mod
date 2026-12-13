@@ -46,6 +46,8 @@ public final class ApeControlClient {
 	private static long surgeStart = -1L;
 	private static long lastBeat = -100L, feedbackAt = -100L;
 	private static boolean feedbackHit;
+	/** v0.18.7: the heartbeat (nearest beat index) last tapped; only the first tap of each beat counts, so mashing can't win. */
+	private static int tappedBeat = Integer.MIN_VALUE;
 	private static CameraType savedCamera;
 
 	private ApeControlClient() {
@@ -125,6 +127,11 @@ public final class ApeControlClient {
 				}
 			}
 			while (mc.options.keyJump.consumeClick()) {
+				int beat = Math.floorDiv(a + SaiyanConfig.SURGE_BEAT / 2, SaiyanConfig.SURGE_BEAT);
+				if (beat == tappedBeat) {
+					continue; // a second tap on the same heartbeat does nothing
+				}
+				tappedBeat = beat;
 				int off = Math.floorMod(a, SaiyanConfig.SURGE_BEAT);
 				boolean hit = Math.min(off, SaiyanConfig.SURGE_BEAT - off) <= SaiyanConfig.SURGE_WINDOW;
 				feedbackAt = ticks;
@@ -136,6 +143,7 @@ public final class ApeControlClient {
 			}
 		} else {
 			lastBeat = -100L;
+			tappedBeat = Integer.MIN_VALUE;
 		}
 		if (lost()) {
 			if (savedCamera == null) {

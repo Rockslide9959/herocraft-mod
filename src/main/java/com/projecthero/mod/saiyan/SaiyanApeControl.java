@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>The fight</b> -- right after the change, then every {@link SaiyanConfig#SURGE_EVERY}, the beast's instinct surges: a
  *       tug-of-war on the grip (0..100, from {@link SaiyanConfig#GRIP_START}). The beast pulls it down every tick; a tap of Space on
  *       the heartbeat pulls it back ({@link #tap}: the client judges the timing, the server rate-limits it). 100 = the Saiyan holds
- *       on; 0, or under half when {@link SaiyanConfig#SURGE_TICKS} are up = control lost. The ape stands while it fights itself.</li>
+ *       on; 0, or under {@link SaiyanConfig#GRIP_KEEP} when {@link SaiyanConfig#SURGE_TICKS} are up = control lost. The ape stands while it fights itself.</li>
  *   <li><b>The rampage</b> -- lost control is lost until the ape's time is up, with no second try (user). The server drives the
  *       body like a rampaging Hulk (aims with {@link HulkRampageAI#aim}, walks with {@code launchSelf}) and uses the ape's own moves
  *       on the nearest living thing -- players and pets too, so everyone near is warned. The owner's camera stays on the ape.</li>
@@ -142,7 +142,7 @@ public final class SaiyanApeControl {
 		} else {
 			f.grip = Math.max(0f, f.grip - SaiyanConfig.GRIP_PULL);
 			long age = now - f.surgeAt;
-			if (f.grip >= 100f || age >= SaiyanConfig.SURGE_TICKS && f.grip >= 50f) {
+			if (f.grip >= 100f || age >= SaiyanConfig.SURGE_TICKS && f.grip >= SaiyanConfig.GRIP_KEEP) {
 				holdOn(p, f, now);
 			} else if (f.grip <= 0f || age >= SaiyanConfig.SURGE_TICKS) {
 				lose(p, f);

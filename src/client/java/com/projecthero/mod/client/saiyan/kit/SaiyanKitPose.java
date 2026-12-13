@@ -844,7 +844,29 @@ public final class SaiyanKitPose {
 			m[14] = -p[11];
 			p = m;
 		}
+		// v0.18.7 (user: "the charging animation for saiyans has the lower body and upper body disconnected"): the crouch column is
+		// vanilla's sneak offsets, whose legs go 4 px back to meet hips that vanilla's 0.5 rad lean (pivoted at the neck) swings back.
+		// HipBend leans about the hips and keeps them where they were, so those 4 px put the legs behind the torso, split at the waist
+		// (2.2 px in the Ki charge's 0.55 crouch). Here the crouch only lowers the upper body onto the hips and the legs stay under them.
+		float crouch = p.length > QuirkKeyframes.CROUCH ? p[QuirkKeyframes.CROUCH] : 0f;
+		if (p.length > QuirkKeyframes.CROUCH) {
+			p = java.util.Arrays.copyOf(p, QuirkKeyframes.COLS);
+		}
 		QuirkKeyframes.apply(model, p, w);
+		sink(model, w * crouch);
+	}
+
+	/** A crouch of weight {@code w} that keeps the legs under the hips: the torso, head and arms come down onto them. */
+	static void sink(HumanoidModel<?> model, float w) {
+		if (w <= 0.001f || model.crouching) {
+			return;
+		}
+		float d = 3.2f * w;
+		model.body.y += d;
+		model.head.y += d;
+		model.rightArm.y += d;
+		model.leftArm.y += d;
+		model.hat.copyFrom(model.head);
 	}
 
 	/** Mastered Ultra Instinct's eight-hit flurry, in ticks. */
