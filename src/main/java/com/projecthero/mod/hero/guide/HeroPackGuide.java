@@ -204,6 +204,173 @@ public final class HeroPackGuide {
 		return chapters().get(CH_SAIYAN);
 	}
 
+	/** v0.18.7: the Saiyan sections about the always-on kit (the I menu's Moves tab); the rest are the Forms tab's. */
+	private static final String[] SAIYAN_KIT_SECTIONS = { "getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission",
+			"beacon", "ritual_beacon", "outfits", "potara", "tail" };
+
+	/** v0.18.7: a control row that belongs to a form (Z, Shift+Z, Ultra Instinct's counter), shown on the Forms tab instead. */
+	private static boolean saiyanFormRow(String[] row) {
+		return row[0].contains("Z") || row[0].startsWith("Ultra Instinct");
+	}
+
+	/**
+	 * v0.18.7 (user: "In the I menu have 2 different tabs, 1 for the moves and passives and abilities and stuff and 1 for the forms and
+	 * the forms moves and stuff"): the Moves tab -- the core, passives, Ki and every key that works in every form.
+	 */
+	public static Chapter saiyanMovesTab() {
+		return chapter("projecthero.guide.saiyan.tab.moves", lines -> {
+			lines.add(Component.translatable("projecthero.guide.saiyan.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.saiyan.body");
+			blank(lines);
+			for (String section : SAIYAN_KIT_SECTIONS) {
+				head(lines, "projecthero.guide.saiyan." + section);
+				para(lines, "projecthero.guide.saiyan." + section + ".body");
+				blank(lines);
+			}
+			head(lines, "projecthero.guide.saiyan.controls");
+			for (String[] row : SAIYAN_CONTROLS) {
+				if (!saiyanFormRow(row)) {
+					saiyanRow(lines, row[0], row[1], true);
+				}
+			}
+			lines.add(Component.literal(" Z / Shift+Z  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.guide.saiyan.tab.form_moves").withStyle(ChatFormatting.WHITE)));
+			para(lines, "projecthero.guide.saiyan.tab.form_moves.desc");
+			blank(lines);
+			head(lines, "projecthero.guide.saiyan.commands");
+			para(lines, "projecthero.guide.saiyan.commands.body");
+		});
+	}
+
+	/** v0.18.7: the Forms tab's groups: a guide section and the forms it covers, in the order they unlock. */
+	private static final Object[][] SAIYAN_FORM_GROUPS = {
+			{ null, new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.BASE } },
+			{ "kaioken", com.projecthero.mod.saiyan.SaiyanForm.KAIOKEN_STEPS },
+			{ "ssj", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSJ, com.projecthero.mod.saiyan.SaiyanForm.SSJ_FULL } },
+			{ "ssj2", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSJ2 } },
+			{ "ssj3", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSJ3 } },
+			{ "ssg", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSG } },
+			{ "ssb", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSB } },
+			{ "ssb_kaioken", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSB_KAIOKEN } },
+			{ "ultra", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.UI_SIGN, com.projecthero.mod.saiyan.SaiyanForm.MASTERED_UI } },
+			{ "moon", new com.projecthero.mod.saiyan.SaiyanForm[0] },
+			{ "ape", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.GREAT_APE, com.projecthero.mod.saiyan.SaiyanForm.GOLDEN_GREAT_APE } },
+			{ "ssj4", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSJ4 } },
+			{ "flicker", new com.projecthero.mod.saiyan.SaiyanForm[0] },
+			{ "calm", new com.projecthero.mod.saiyan.SaiyanForm[0] } };
+
+	/**
+	 * v0.18.7: the Forms tab -- every form with how to unlock it (your own progress when {@code p} is given), its numbers, and the moves
+	 * it gives: hold G (the beam {@code SaiyanKitSignature.beamFor} picks), Z and Shift+Z. Built fresh each time (progress is live).
+	 */
+	public static Chapter saiyanFormsTab(net.minecraft.world.entity.player.Player p) {
+		return chapter("projecthero.guide.saiyan.tab.forms", lines -> {
+			para(lines, "projecthero.guide.saiyan.tab.forms.intro");
+			blank(lines);
+			for (String section : new String[] { "changing", "signature" }) {
+				head(lines, "projecthero.guide.saiyan." + section);
+				para(lines, "projecthero.guide.saiyan." + section + ".body");
+				blank(lines);
+			}
+			for (Object[] group : SAIYAN_FORM_GROUPS) {
+				String section = (String) group[0];
+				com.projecthero.mod.saiyan.SaiyanForm[] forms = (com.projecthero.mod.saiyan.SaiyanForm[]) group[1];
+				if (section == null) {
+					lines.add(Component.translatable(forms[0].nameKey()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+				} else {
+					head(lines, "projecthero.guide.saiyan." + section);
+					para(lines, "projecthero.guide.saiyan." + section + ".body");
+				}
+				String[] shown = null;
+				for (int i = 0; i < forms.length; i++) {
+					com.projecthero.mod.saiyan.SaiyanForm f = forms[i];
+					saiyanFormLine(lines, p, f);
+					String[][] moves = saiyanFormMoves(f);
+					String[] ids = new String[moves.length];
+					for (int m = 0; m < moves.length; m++) {
+						ids[m] = moves[m][1];
+					}
+					boolean last = i == forms.length - 1;
+					boolean sameAsNext = !last && java.util.Arrays.equals(ids, saiyanFormIds(forms[i + 1]));
+					if (sameAsNext) {
+						continue; // the steps share their moves: listed once, after the last
+					}
+					if (shown != null && java.util.Arrays.equals(ids, shown)) {
+						continue;
+					}
+					shown = ids;
+					for (String[] row : moves) {
+						saiyanRow(lines, row[0], row[1], !com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM.equals(row[1]));
+					}
+				}
+				blank(lines);
+			}
+		});
+	}
+
+	/** v0.18.7: one form's name, unlocked or what it still needs, and its numbers. */
+	private static void saiyanFormLine(List<Component> lines, net.minecraft.world.entity.player.Player p, com.projecthero.mod.saiyan.SaiyanForm f) {
+		net.minecraft.network.chat.MutableComponent name = Component.literal(" ").append(Component.translatable(f.nameKey())).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
+		if (p != null && f != com.projecthero.mod.saiyan.SaiyanForm.BASE) {
+			boolean has = com.projecthero.mod.saiyan.SaiyanForms.unlocked(p, f);
+			name.append(Component.literal("  ").append(Component.translatable(has ? "projecthero.guide.saiyan.tab.unlocked" : "projecthero.guide.saiyan.tab.locked"))
+					.withStyle(has ? ChatFormatting.GREEN : ChatFormatting.RED));
+		}
+		lines.add(name);
+		Component stats = Component.translatable("projecthero.guide.saiyan.tab.stats", Math.round(f.power * 100f), Math.round(f.tough * 100f), num(f.drain));
+		if (f.burn > 0f) {
+			stats = Component.empty().append(stats).append(Component.translatable("projecthero.guide.saiyan.tab.burn", num(f.burn)));
+		}
+		lines.add(Component.empty().append(stats).withStyle(ChatFormatting.GRAY));
+		// what it still needs, with your progress (the Kaioken steps x2-x4 come with Kaioken itself: its section says how)
+		boolean step = f.kaiokenLevel() > 0 && f.kaiokenLevel() <= 3;
+		if (p != null && f != com.projecthero.mod.saiyan.SaiyanForm.BASE && !step && !com.projecthero.mod.saiyan.SaiyanForms.unlocked(p, f)) {
+			lines.add(Component.translatable("projecthero.guide.saiyan.tab.unlock", com.projecthero.mod.saiyan.SaiyanForms.requirement(p, f)).withStyle(ChatFormatting.DARK_AQUA));
+		}
+	}
+
+	private static String num(float v) {
+		return v == Math.round(v) ? Integer.toString(Math.round(v)) : String.format(java.util.Locale.ROOT, "%.3f", v).replaceAll("0+$", "");
+	}
+
+	/** v0.18.7: {key label, move id} for every move a form gives (the apes have their own keys). */
+	private static String[][] saiyanFormMoves(com.projecthero.mod.saiyan.SaiyanForm f) {
+		if (f.ape()) {
+			return new String[][] { { "R", "ape_stomp" }, { "Z", "ape_blast" }, { "Shift+Z", "ape_quake" }, { "X", "ape_leap" }, { "V", "ape_beat" },
+					{ "C", "ape_pound" } };
+		}
+		List<String[]> out = new ArrayList<>();
+		out.add(new String[] { "Hold G", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(f) });
+		out.add(new String[] { f == com.projecthero.mod.saiyan.SaiyanForm.BASE ? "Hold Z" : "Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.ultimateFor(f) });
+		out.add(new String[] { "Shift+Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.strongFor(f) });
+		if (f.ultra()) {
+			out.add(new String[] { "Ultra Instinct", "auto_counter" });
+		}
+		return out.toArray(new String[0][]);
+	}
+
+	private static String[] saiyanFormIds(com.projecthero.mod.saiyan.SaiyanForm f) {
+		String[][] moves = saiyanFormMoves(f);
+		String[] ids = new String[moves.length];
+		for (int m = 0; m < moves.length; m++) {
+			ids[m] = moves[m][1];
+		}
+		return ids;
+	}
+
+	/** A key row: the key in gold, the move's name, and (when {@code desc}) its description; else a pointer to the Moves tab. */
+	private static void saiyanRow(List<Component> lines, String key, String id, boolean desc) {
+		net.minecraft.network.chat.MutableComponent row = Component.literal(" " + key + "  ").withStyle(ChatFormatting.GOLD)
+				.append(Component.translatable("projecthero.saiyan.ability." + id).withStyle(ChatFormatting.WHITE));
+		if (!desc) {
+			row.append(Component.translatable("projecthero.guide.saiyan.tab.see_moves").withStyle(ChatFormatting.DARK_GRAY));
+		}
+		lines.add(row);
+		if (desc) {
+			para(lines, "projecthero.saiyan.ability." + id + ".desc");
+		}
+	}
+
 	/**
 	 * v0.17.3 the Spin: the chapter's control rows {key, ability id}; each shows {@code projecthero.spin.ability.<id>} and its
 	 * {@code .desc}.

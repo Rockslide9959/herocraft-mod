@@ -103,6 +103,8 @@ public final class SaiyanKit {
 		float over;
 		/** v0.18.3 Kamehameha: ticks G was already held when the Run began. */
 		int heldBefore;
+		/** v0.18.7: ticks from the key going down to the beam firing (sets how long it fires). */
+		int cast;
 		/** v0.18.5: how long the beam fires (set as it fires). */
 		int fireTicks;
 		/** v0.18.5 Instant Kamehameha: fire on the next tick. */
@@ -333,11 +335,23 @@ public final class SaiyanKit {
 		return r == null ? 0f : r.over;
 	}
 
-	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} past full (1 to 3). */
-	/** v0.18.5: how long the Kamehameha fires at {@code charge} (6 s to 10 s), for the tests and the HUD. */
-	public static int kameFireTicks(float charge) {
-		return SaiyanKitKi.kameFireTicks(charge);
+	/** v0.18.7: how long any Saiyan beam fires when it was held {@code held} ticks (4 s at 1.5 s or less, 7 s at 10 s). */
+	public static int beamFireTicks(int held) {
+		return SaiyanKitKi.beamFireTicks(held);
 	}
+
+	/** v0.18.7: the fire time of the beam firing now (0: none firing). */
+	public static int firingTicks(Player p) {
+		Run r = RUNS.get(p.getUUID());
+		return r == null || r.fired < 0 ? 0 : r.fireTicks;
+	}
+
+	/** v0.18.7: a form beam's damage multiplier held {@code over} (0..1) of the way from 1.5 s to 10 s (1 to 2). */
+	public static float formBeamOverMult(float over) {
+		return SaiyanKitKi.formOverMult(over);
+	}
+
+	/** v0.18.3: the Kamehameha's damage multiplier held {@code over} past full (1 to 3). */
 
 	/** v0.18.5: how many pulses a beam that fires {@code fire} ticks gives. */
 	public static int beamPulses(int fire) {
@@ -440,9 +454,10 @@ public final class SaiyanKit {
 		if (!p.isAlive() || p.isSpectator() || busy(p)) {
 			return false;
 		}
-		int cd = cooldownRemaining(p, BEAM);
+		String id = SaiyanKitSignature.beamFor(Saiyan.form(p)); // v0.18.7: one place picks the beam hold G fires in each form
+		int cd = cooldownRemaining(p, id);
 		if (cd > 0) {
-			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + BEAM),
+			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + id),
 					String.format(Locale.ROOT, "%.1f", cd / 20.0f));
 			return false;
 		}
@@ -450,7 +465,7 @@ public final class SaiyanKit {
 		if (cur != null) {
 			end(p, cur);
 		}
-		SaiyanKitKi.beamStart(p, BEAM, SaiyanKitConfig.KAME_HOLD_TICKS);
+		SaiyanKitKi.beamStart(p, id, SaiyanKitConfig.KAME_HOLD_TICKS);
 		return true;
 	}
 

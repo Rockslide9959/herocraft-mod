@@ -496,3 +496,23 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
   every way in (H, wheel, the H auto-pick). Entry only: healing afterwards does not end it. `SaiyanForms.uiEntryRefusal`.
 - -Sign- leaves Ki as it is (floor 0, entry 0); Mastered fills the bar (floor 1.0).
 - One Energy Cell per stretch of UI: -Sign- into Mastered is the same stretch; leaving UI resets it (`SaiyanUltraInstinct.formChanged`).
+
+## v0.18.7: one beam timing, I-menu tabs
+
+User: "Press and hold G to start casting ... if the player lets go it keeps charging until 1.5 s, then fires for 4 s ... keep holding,
+up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks function similarly".
+
+- Every Saiyan beam (Kamehameha, Kaioken, Super, Lightning, 10x, God, Blue Surge, Kaioken x20, Silver) runs one clock in
+  `SaiyanKitKi.tickBeam`: at least `BEAM_MIN_CAST` 30 ticks from the key going down (let go sooner and it keeps charging), fires on its
+  own at `BEAM_MAX_TOTAL` 200, fire time `beamFireTicks(held)` 80 -> 140 in a straight line (was: Kamehameha 6-10 s by charge, form
+  beams fixed 2-6 s, 10x instant, form beams auto-fired 3 s after full). All of them now walk slowly and hover while charging.
+- Damage. Kamehameha unchanged per pulse (30-60 x share x 1..3 overcharge x 10% a pulse): tap ~18-36 in all (8 pulses), full 10 s
+  ~126-252 (14 pulses of 9-18). Form beams: their listed damage is now the total of a tap (8 pulses); held past 1.5 s each pulse climbs
+  to `FORM_BEAM_OVER_MULT` 2x and the beam 30% wider, so a full 10 s is 3.5x the listed damage (Kaioken x20: 17.5 a pulse tap, 35 full).
+  Every form beam's glow is full by 1.5 s (`charge` 40 -> 30), so a tap is never under-charged.
+- `SaiyanKitSignature.beamFor(form)` picks the beam hold G fires (the Kamehameha for now); `formBeam(form)` is each form's own beam.
+  Moving the form beams to hold G is one line in `beamFor`.
+- I menu (`PowerInfoScreen`): a Saiyan gets Moves / Forms tabs (same buttons as the v0.17.6 Primary / Secondary tabs; beside Done when
+  those are showing). Moves = `HeroPackGuide.saiyanMovesTab()`: core sections + every key but Z/Shift+Z. Forms =
+  `saiyanFormsTab(player)`: per form unlocked/locked, live requirement, Power / toughness / drain / burn, and its Hold G / Z / Shift+Z
+  (moves shared by steps listed once). The Guidebook keeps the whole chapter.

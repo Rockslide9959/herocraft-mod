@@ -595,7 +595,7 @@ public final class SaiyanKitClient {
 	/** v0.17.4: how long the Kamehameha fires (ticks). */
 	static int beamFireTicks(Player p) {
 		BeamState s = BEAMS.get(p.getId());
-		return s == null || s.fireTicks() <= 0 ? com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_FIRE_TICKS : s.fireTicks();
+		return s == null || s.fireTicks() <= 0 ? com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_FIRE_MIN : s.fireTicks();
 	}
 
 	/** v0.18.3: the colour of this player's Kamehameha (the form's). */

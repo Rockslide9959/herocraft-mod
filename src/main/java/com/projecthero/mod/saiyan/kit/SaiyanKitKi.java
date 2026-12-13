@@ -273,7 +273,7 @@ final class SaiyanKitKi {
 		if (b == null) {
 			return beamWidth(f, c) * (1.0 + SaiyanKitConfig.BEAM_OVER_WIDTH * r.over);
 		}
-		double w = b.width();
+		double w = b.width() * (1.0 + SaiyanKitConfig.BEAM_OVER_WIDTH * r.over); // v0.18.7: held longer, wider (like the Kamehameha)
 		if (SaiyanKitSignature.KAIOKEN_KAME.equals(r.id)) {
 			w += SaiyanKitSignature.KAIOKEN_KAME_WIDEN * Math.max(0, f.kaiokenLevel() - 1);
 		}
@@ -304,15 +304,18 @@ final class SaiyanKitKi {
 		return b == null ? SaiyanKitConfig.BEAM_FULL_CHARGE : Math.max(1, b.charge());
 	}
 
-	/** v0.18.5 (user): the Kamehameha fires {@link SaiyanKitConfig#BEAM_FIRE_MIN} ticks at no charge to {@link SaiyanKitConfig#BEAM_FIRE_MAX} at full. */
-	public static int kameFireTicks(float charge) {
-		float c = Math.max(0f, Math.min(1f, charge));
-		return Math.round(SaiyanKitConfig.BEAM_FIRE_MIN + (SaiyanKitConfig.BEAM_FIRE_MAX - SaiyanKitConfig.BEAM_FIRE_MIN) * c);
+	/**
+	 * v0.18.7 (user): every beam fires {@link SaiyanKitConfig#BEAM_FIRE_MIN} ticks (4 s) held {@link SaiyanKitConfig#BEAM_MIN_CAST} (1.5 s)
+	 * or less, {@link SaiyanKitConfig#BEAM_FIRE_MAX} (7 s) held to {@link SaiyanKitConfig#BEAM_MAX_TOTAL} (10 s), in a straight line between.
+	 */
+	public static int beamFireTicks(int held) {
+		int lo = SaiyanKitConfig.BEAM_MIN_CAST, hi = SaiyanKitConfig.BEAM_MAX_TOTAL;
+		float t = (Math.max(lo, Math.min(hi, held)) - lo) / (float) (hi - lo);
+		return Math.round(SaiyanKitConfig.BEAM_FIRE_MIN + (SaiyanKitConfig.BEAM_FIRE_MAX - SaiyanKitConfig.BEAM_FIRE_MIN) * t);
 	}
 
 	private static int fireTicks(Run r) {
-		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
-		return b == null ? kameFireTicks(r.charge) : b.fire();
+		return beamFireTicks(r.cast);
 	}
 
 	/** The beam's whole damage on someone in it from start to end. */
@@ -327,16 +330,22 @@ final class SaiyanKitKi {
 			mult = SaiyanKitSignature.FULL_POWER_KAME;
 		}
 		float share = b != null && b.charge() <= 0 ? 1f : SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge;
-		return damage(p, range) * share * overMult(r.over) * mult;
+		return damage(p, range) * share * (b == null ? overMult(r.over) : formOverMult(r.over)) * mult;
 	}
 
 	/**
 	 * One pulse of the beam on someone: the Kamehameha's is {@link SaiyanKitConfig#BEAM_PULSE_SHARE} of its damage (the longer it fires, the more
-	 * pulses); a Z beam's is its damage split over its pulses.
+	 * pulses); v0.18.7: a form beam's is its damage split over a tap's 8 pulses (4 s), so a tap deals its listed damage and a longer hold
+	 * fires longer and harder.
 	 */
 	static float pulseDamage(Player p, Run r) {
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
-		return b == null ? damageOf(p, r) * SaiyanKitConfig.BEAM_PULSE_SHARE : damageOf(p, r) / pulses(b.fire());
+		return b == null ? damageOf(p, r) * SaiyanKitConfig.BEAM_PULSE_SHARE : damageOf(p, r) / pulses(SaiyanKitConfig.BEAM_FIRE_MIN);
+	}
+
+	/** v0.18.7: a form beam's multiplier held {@code over} (0..1) of the way from 1.5 s to 10 s: 1 rising to {@link SaiyanKitConfig#FORM_BEAM_OVER_MULT}. */
+	public static float formOverMult(float over) {
+		return 1f + (SaiyanKitConfig.FORM_BEAM_OVER_MULT - 1f) * Math.max(0f, Math.min(1f, over));
 	}
 
 	/** How many pulses a beam that fires {@code fire} ticks gives (on fire ticks 1, 11, 21...). */
@@ -397,23 +406,21 @@ final class SaiyanKitKi {
 				r.charge = r.stage / (float) full;
 			}
 			boolean kame = BEAM.equals(r.id);
-			// v0.18.3: the Kamehameha walks slowly on the ground and hovers in the air; held past full its damage climbs to 3x at 10 s
-			int last = full + SaiyanKitConfig.BEAM_MAX_HOLD;
-			if (kame) {
-				long down = age + r.heldBefore; // ticks since the key went down
-				last = SaiyanKitConfig.BEAM_MAX_TOTAL - r.heldBefore;
-				r.over = Math.max(0f, Math.min(1f, (down - full) / (float) (SaiyanKitConfig.BEAM_MAX_TOTAL - full)));
-				walkSlow(p);
-				if (!p.onGround() && !p.isInWater()) {
-					Vec3 v = p.getDeltaMovement();
-					p.setDeltaMovement(v.x * 0.6, Math.max(-0.02, v.y * 0.5), v.z * 0.6);
-					p.hurtMarked = true;
-				}
-			} else {
-				slow(p, 0.45, 1.0);
+			// v0.18.3: walks slowly on the ground and hovers in the air (v0.18.7: every beam); held past full the Kamehameha's damage
+			// climbs to 3x at 10 s, a form beam's (v0.18.7) from 1.5 s to 2x at 10 s
+			long down = age + r.heldBefore; // ticks since the key went down
+			int from = kame ? full : SaiyanKitConfig.BEAM_MIN_CAST;
+			r.over = Math.max(0f, Math.min(1f, (down - from) / (float) (SaiyanKitConfig.BEAM_MAX_TOTAL - from)));
+			walkSlow(p);
+			if (!p.onGround() && !p.isInWater()) {
+				Vec3 v = p.getDeltaMovement();
+				p.setDeltaMovement(v.x * 0.6, Math.max(-0.02, v.y * 0.5), v.z * 0.6);
+				p.hurtMarked = true;
 			}
 			boolean instant = r.instant;
-			if (instant || !r.held && age >= SaiyanKitConfig.BEAM_MIN_CHARGE || age >= last) {
+			// v0.18.7 (user): let go before 1.5 s and it keeps charging until then; at 10 s held it fires on its own
+			if (instant || !r.held && down >= SaiyanKitConfig.BEAM_MIN_CAST || down >= SaiyanKitConfig.BEAM_MAX_TOTAL) {
+				r.cast = (int) Math.min(down, SaiyanKitConfig.BEAM_MAX_TOTAL);
 				fire(p, r, now, form, instant);
 			}
 			return;
