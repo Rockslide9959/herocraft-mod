@@ -24,7 +24,8 @@ import net.minecraft.world.entity.player.Player;
  *   G  Ki Blast Volley (hold: Kamehameha; X while charging: Instant Kamehameha)   Shift+G  Ki Explosion
  *   X  Instant Transmission (hold: its menu)   Shift+X  Afterimage
  *   C  Kiai Burst             Shift+C  Earth Breaker
- *   Z  the form's ultimate (Base: Spirit Bomb, hold)   Shift+Z  the form's strong move (SaiyanKitSignature)
+ *   Z tap  the form's single-target super   hold Z  its area super (Base: Spirit Bomb)   Shift+Z  its teleport super (v0.18.7, SaiyanKitSupers)
+ *   hold G the form's beam (SaiyanKitSignature.beamFor: the Kamehameha in Base, SSJ3 and Mastered UI)
  *   V  Charge Ki (hold)       Shift+V  Solar Flare
  *   H  next form / wheel (hold) / Shift: power down; N the hair -- {@code SaiyanActionPayload}, not a slot
  *   As a Great Ape: R stomp, C ground pound, Z mouth blast (hold), Shift+Z Ape Stomp, X leap, V chest beat (Shift+V: Golden charge).
@@ -44,6 +45,13 @@ public final class SaiyanAbilityManager {
 	/** v0.18.3: G went down at this game time and is still down: a tap fires the volley on release, a hold starts the Kamehameha. */
 	private static final Map<UUID, Long> G_DOWN = new ConcurrentHashMap<>();
 
+	/** v0.18.7: Z went down at this game time and is still down: a tap fires the form's single-target super, a hold its area super. */
+	private static final Map<UUID, Long> Z_DOWN = new ConcurrentHashMap<>();
+	/** v0.18.7: Z is down and has not yet been decided (tap or hold). */
+	private static final String Z_PENDING = "z_pending";
+	/** v0.18.7: Z held this long (ticks) is the hold: the area super (Base: the Spirit Bomb starts gathering). */
+	public static final int Z_HOLD_TICKS = 6;
+
 	private SaiyanAbilityManager() {
 	}
 
@@ -51,12 +59,14 @@ public final class SaiyanAbilityManager {
 		HELD.clear();
 		X_DOWN.clear();
 		G_DOWN.clear();
+		Z_DOWN.clear();
 	}
 
 	static void forget(UUID id) {
 		HELD.remove(id);
 		X_DOWN.remove(id);
 		G_DOWN.remove(id);
+		Z_DOWN.remove(id);
 	}
 
 	public static boolean hasContext(ServerPlayer player) {
@@ -93,6 +103,11 @@ public final class SaiyanAbilityManager {
 				// let go before the hold counted: the volley (the Kamehameha never started, so its cooldown is untouched)
 				if (G_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
 					SaiyanKit.press(player, id, true);
+				}
+			} else if (Z_PENDING.equals(id)) {
+				// v0.18.7: let go before the hold counted: the form's Z tap (Kaioken: raise a step and the Kaioken Attack)
+				if (Z_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
+					zTap(player);
 				}
 			} else if (SaiyanKit.BLINK.equals(id)) {
 				if (X_DOWN.remove(player.getUUID()) != null && canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player)) {
@@ -139,12 +154,15 @@ public final class SaiyanAbilityManager {
 			X_DOWN.put(player.getUUID(), player.level().getGameTime());
 		} else if (SaiyanKit.KI_BLAST.equals(id)) {
 			G_DOWN.put(player.getUUID(), player.level().getGameTime());
+		} else if (slot == AbilitySlot.SLOT_4 && !shift) {
+			Z_DOWN.put(player.getUUID(), player.level().getGameTime()); // v0.18.7: tap or hold, decided on release or in tick
+			held[i] = Z_PENDING;
 		} else {
 			SaiyanKit.press(player, id, true);
 		}
 	}
 
-	static void tick(ServerPlayer player) {
+	public static void tick(ServerPlayer player) {
 		Long g = G_DOWN.get(player.getUUID());
 		if (g != null && Math.abs(player.level().getGameTime() - g) >= SaiyanKitConfig.KAME_HOLD_TICKS) {
 			G_DOWN.remove(player.getUUID());
@@ -154,6 +172,21 @@ public final class SaiyanAbilityManager {
 				// held: the Kamehameha (on cooldown it says so, and letting go then fires nothing)
 				boolean ok = canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player) && SaiyanKit.holdBeam(player);
 				held[i] = ok ? SaiyanKit.running(player) : null; // v0.18.7: the beam beamFor picked, so letting go of G reaches it
+			}
+		}
+		Long z = Z_DOWN.get(player.getUUID());
+		if (z != null && Math.abs(player.level().getGameTime() - z) >= Z_HOLD_TICKS) {
+			Z_DOWN.remove(player.getUUID());
+			String[] held = HELD.get(player.getUUID());
+			int i = AbilitySlot.SLOT_4.ordinal();
+			if (held != null && Z_PENDING.equals(held[i])) {
+				// v0.18.7 held: the form's area super (on cooldown it says so); the Spirit Bomb gathers until Z is let go
+				String id = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(Saiyan.form(player));
+				boolean ok = canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player);
+				if (ok) {
+					SaiyanKit.press(player, id, true);
+				}
+				held[i] = ok ? id : null;
 			}
 		}
 		Long down = X_DOWN.get(player.getUUID());
@@ -178,14 +211,34 @@ public final class SaiyanAbilityManager {
 		}
 	}
 
-	/** v0.18.5: the moves on a key in this form: Z is the form's ultimate (Base: the Spirit Bomb), Shift+Z its strong move. */
+	/** v0.18.7: the moves on a key in this form: Z tapped is the form's single-target super, Shift+Z its teleport (Z held: {@link #heldOf}). */
 	public static String[] idsOf(SaiyanForm form, AbilitySlot slot) {
 		String[] ids = idsOf(slot);
 		if (slot == AbilitySlot.SLOT_4) {
-			ids[0] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.ultimateFor(form);
-			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.strongFor(form);
+			ids[0] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(form);
+			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(form);
 		}
 		return ids;
+	}
+
+	/** v0.18.7: the move a key gives when held in this form (G: the form's beam, Z: its area super, X: the travel menu), or null. */
+	public static String heldOf(SaiyanForm form, AbilitySlot slot) {
+		return switch (slot) {
+			case SLOT_2 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(form);
+			case SLOT_4 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(form);
+			case SLOT_3 -> SaiyanKit.TRANSMIT;
+			default -> null;
+		};
+	}
+
+	/** v0.18.7: Z tapped: Kaioken raises a step and fires the Kaioken Attack; every other form fires its single-target super. */
+	private static void zTap(ServerPlayer player) {
+		SaiyanForm f = Saiyan.form(player);
+		if (f.line == SaiyanForm.Line.KAIOKEN) {
+			com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(player);
+		} else {
+			SaiyanKit.press(player, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f), true);
+		}
 	}
 
 	/** The moves on a key in Base: plain, then Shift. */
@@ -194,7 +247,7 @@ public final class SaiyanAbilityManager {
 			case SLOT_1 -> new String[] { SaiyanKit.RUSH, SaiyanKit.DRAGON_THROW };
 			case SLOT_2 -> new String[] { SaiyanKit.KI_BLAST, SaiyanKit.EXPLOSION }; // v0.18.3: hold G = Kamehameha
 			case SLOT_3 -> new String[] { SaiyanKit.BLINK, SaiyanKit.AFTERIMAGE };
-			case SLOT_4 -> new String[] { SaiyanKit.SPIRIT_BOMB, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE };
+			case SLOT_4 -> new String[] { com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE, com.projecthero.mod.saiyan.kit.SaiyanKitSupers.AFTERIMAGE_STRIKE }; // v0.18.7: hold Z = Spirit Bomb
 			case SLOT_5 -> new String[] { CHARGE, SaiyanKit.FLARE };
 			case SLOT_6 -> new String[] { SaiyanKit.KIAI, SaiyanKit.BREAKER };
 			default -> new String[0];

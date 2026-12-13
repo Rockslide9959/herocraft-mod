@@ -96,8 +96,8 @@ public class SaiyanMovesetGameTests implements FabricGameTest {
 				&& SaiyanKitSignature.BLITZ_MASTERED_DMG[1] > SaiyanKitSignature.BLITZ_DMG[1], "more damage");
 		helper.assertTrue(SaiyanKitSignature.maxCooldown(SaiyanKitSignature.BLITZ_MASTERED) < SaiyanKitSignature.maxCooldown(SaiyanKitSignature.BLITZ),
 				"a shorter cooldown");
-		helper.assertTrue(SaiyanKitSignature.BLITZ_MASTERED.equals(SaiyanKitSignature.strongFor(SaiyanForm.MASTERED_UI))
-				&& SaiyanKitSignature.BLITZ.equals(SaiyanKitSignature.strongFor(SaiyanForm.UI_SIGN)), "Shift+Z in both Ultra Instincts");
+		helper.assertTrue(SaiyanKitSignature.BLITZ_MASTERED.equals(SaiyanKitSignature.aoeFor(SaiyanForm.MASTERED_UI))
+				&& SaiyanKitSignature.BLITZ.equals(SaiyanKitSignature.teleportFor(SaiyanForm.UI_SIGN)), "v0.18.7: hold Z in Mastered, Shift+Z in -Sign-");
 		helper.succeed();
 	}
 

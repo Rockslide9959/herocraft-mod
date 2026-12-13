@@ -469,10 +469,10 @@ public final class SaiyanKit {
 		return true;
 	}
 
-	/** v0.18.5: a Kamehameha is charging (G held, not fired yet): X then is the Instant Kamehameha. */
+	/** v0.18.5: a Kamehameha is charging (G held, not fired yet): X then is the Instant Kamehameha. v0.18.7: any form's hold-G beam. */
 	public static boolean chargingBeam(Player p) {
 		Run r = RUNS.get(p.getUUID());
-		return r != null && BEAM.equals(r.id) && r.fired < 0;
+		return r != null && (BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) && r.fired < 0;
 	}
 
 	/**
@@ -482,7 +482,7 @@ public final class SaiyanKit {
 	 */
 	public static boolean instantKame(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
-		if (r == null || !BEAM.equals(r.id) || r.fired >= 0) {
+		if (r == null || !(BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) || r.fired >= 0) {
 			return false;
 		}
 		ServerLevel level = level(p);
@@ -771,6 +771,9 @@ public final class SaiyanKit {
 		return SaiyanKitMelee.harmless(level, feet, air);
 	}
 
+	/** v0.18.7 Divine Palm: the hit landing now ignores all of the target's armour. */
+	static boolean ignoreArmour;
+
 	/** A counter punch is landing: it doesn't feed Battle Hunger, or the dodges would pay for themselves. */
 	private static boolean countering;
 
@@ -828,10 +831,10 @@ public final class SaiyanKit {
 			d *= 1f - SaiyanKitConfig.WEAKNESS_MELEE;
 		}
 		Vec3 at = centre(t);
-		AttributeInstance armor = !melee && form == SaiyanForm.SSG ? t.getAttribute(Attributes.ARMOR) : null;
+		AttributeInstance armor = ignoreArmour || !melee && form == SaiyanForm.SSG ? t.getAttribute(Attributes.ARMOR) : null;
 		if (armor != null) {
-			armor.addOrUpdateTransientModifier(
-					new AttributeModifier(PIERCE_ID, -SaiyanConfig.SSG_ARMOR_IGNORE, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			armor.addOrUpdateTransientModifier(new AttributeModifier(PIERCE_ID, ignoreArmour ? -1.0 : -SaiyanConfig.SSG_ARMOR_IGNORE,
+					AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 		float before = t.getHealth() + t.getAbsorptionAmount();
 		boolean dealt = AbilityHelpers.hurtBurst(p, t, p.level().damageSources().playerAttack(p), d);

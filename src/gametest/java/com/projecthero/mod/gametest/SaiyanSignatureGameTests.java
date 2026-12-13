@@ -13,6 +13,7 @@ import com.projecthero.mod.saiyan.kit.SaiyanKitConfig;
 import com.projecthero.mod.saiyan.SaiyanUltraInstinct;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
 import com.projecthero.mod.saiyan.kit.SaiyanKitSignature;
+import com.projecthero.mod.saiyan.kit.SaiyanKitSupers;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
@@ -31,24 +32,32 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		return range[0] + (range[1] - range[0]) * power;
 	}
 
+	/** v0.18.7 (user-approved): every form's three supers on Z (tap, hold, Shift) and its beam on hold G. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void everyFormPutsItsOwnMovesOnZ(GameTestHelper helper) {
-		Object[][] want = { { SaiyanForm.BASE, SaiyanKit.SPIRIT_BOMB, SaiyanKitSignature.POWER_POLE },
-				{ SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_RAISE, SaiyanKitSignature.KAIOKEN_KAME }, // v0.18.5 Kaioken rework
-				{ SaiyanForm.SSJ, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
-				{ SaiyanForm.SSJ_FULL, SaiyanKitSignature.SUPER_KAME, SaiyanKitSignature.METEOR_SMASH },
-				{ SaiyanForm.SSJ2, SaiyanKitSignature.LIGHTNING_KAME, SaiyanKitSignature.LIGHTNING },
-				{ SaiyanForm.SSJ3, SaiyanKitSignature.DRAGON_FIST, SaiyanKitSignature.METEOR_COMBO },
-				{ SaiyanForm.SSJ4, SaiyanKitSignature.TEN_X, SaiyanKitSignature.DRAGON_EXPLOSION },
-				{ SaiyanForm.SSG, SaiyanKitSignature.GOD_KAME, SaiyanKitSignature.GOD_PULSE },
-				{ SaiyanForm.SSB, SaiyanKitSignature.BLUE_SURGE, SaiyanKitSignature.METEOR_CRASH },
-				{ SaiyanForm.SSB_KAIOKEN, SaiyanKitSignature.KAIOKEN_X20, SaiyanKitSignature.BLUE_RUSH },
-				{ SaiyanForm.UI_SIGN, SaiyanKitSignature.SILVER_KAME, SaiyanKitSignature.BLITZ },
-				{ SaiyanForm.MASTERED_UI, SaiyanKitSignature.SILVER_DRAGON, SaiyanKitSignature.BLITZ_MASTERED } };
+		Object[][] want = { // form, Z tap, hold Z, Shift+Z, hold G
+				{ SaiyanForm.BASE, SaiyanKitSignature.POWER_POLE, SaiyanKit.SPIRIT_BOMB, SaiyanKitSupers.AFTERIMAGE_STRIKE, SaiyanKit.BEAM },
+				{ SaiyanForm.KAIOKEN_2, SaiyanKitSignature.KAIOKEN_RAISE, SaiyanKitSupers.KAIOKEN_BURST, SaiyanKitSupers.KAIOKEN_BLINK, SaiyanKitSignature.KAIOKEN_KAME },
+				{ SaiyanForm.SSJ, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSupers.EXPLOSIVE_WAVE, SaiyanKitSupers.IT_SMASH, SaiyanKitSignature.SUPER_KAME },
+				{ SaiyanForm.SSJ_FULL, SaiyanKitSignature.METEOR_SMASH, SaiyanKitSupers.EXPLOSIVE_WAVE, SaiyanKitSupers.IT_SMASH, SaiyanKitSignature.SUPER_KAME },
+				{ SaiyanForm.SSJ2, SaiyanKitSupers.THUNDER_KNEE, SaiyanKitSignature.LIGHTNING, SaiyanKitSupers.LIGHTNING_BLINK, SaiyanKitSignature.LIGHTNING_KAME },
+				{ SaiyanForm.SSJ3, SaiyanKitSignature.DRAGON_FIST, SaiyanKitSupers.KI_STORM, SaiyanKitSignature.METEOR_COMBO, SaiyanKit.BEAM },
+				{ SaiyanForm.SSJ4, SaiyanKitSignature.DRAGON_EXPLOSION, SaiyanKitSupers.RED_ERUPTION, SaiyanKitSupers.PRIMAL_BLITZ, SaiyanKitSignature.TEN_X },
+				{ SaiyanForm.SSG, SaiyanKitSupers.DIVINE_PALM, SaiyanKitSignature.GOD_PULSE, SaiyanKitSupers.GOD_SPEED, SaiyanKitSignature.GOD_KAME },
+				{ SaiyanForm.SSB, SaiyanKitSignature.METEOR_CRASH, SaiyanKitSupers.BLUE_NOVA, SaiyanKitSupers.BLUE_BARRAGE, SaiyanKitSignature.BLUE_SURGE },
+				{ SaiyanForm.SSB_KAIOKEN, SaiyanKitSignature.BLUE_RUSH, SaiyanKitSupers.X20_BURST, SaiyanKitSupers.X20_FLASH, SaiyanKitSignature.KAIOKEN_X20 },
+				{ SaiyanForm.UI_SIGN, SaiyanKitSupers.SILVER_PALM, SaiyanKitSupers.SILVER_SHOCKWAVE, SaiyanKitSignature.BLITZ, SaiyanKitSignature.SILVER_KAME },
+				{ SaiyanForm.MASTERED_UI, SaiyanKitSupers.SILVER_IMPACT, SaiyanKitSignature.BLITZ_MASTERED, SaiyanKitSignature.SILVER_DRAGON, SaiyanKit.BEAM } };
 		for (Object[] w : want) {
-			String[] ids = SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_4);
-			helper.assertTrue(w[1].equals(ids[0]), "Z in " + w[0] + ": " + ids[0]);
-			helper.assertTrue(w[2].equals(ids[1]), "Shift+Z in " + w[0] + ": " + ids[1]);
+			SaiyanForm f = (SaiyanForm) w[0];
+			String[] ids = SaiyanAbilityManager.idsOf(f, AbilitySlot.SLOT_4);
+			helper.assertTrue(w[1].equals(ids[0]), "Z tap in " + f + ": " + ids[0]);
+			helper.assertTrue(w[2].equals(SaiyanAbilityManager.heldOf(f, AbilitySlot.SLOT_4)), "hold Z in " + f);
+			helper.assertTrue(w[3].equals(ids[1]), "Shift+Z in " + f + ": " + ids[1]);
+			helper.assertTrue(w[4].equals(SaiyanKitSignature.beamFor(f)) && w[4].equals(SaiyanAbilityManager.heldOf(f, AbilitySlot.SLOT_2)), "hold G in " + f);
+			helper.assertTrue(SaiyanKit.AFTERIMAGE.equals(SaiyanAbilityManager.idsOf(f, AbilitySlot.SLOT_3)[1]), "Afterimage stays on Shift+X");
+			helper.assertTrue(SaiyanKitSignature.is((String) w[1]) || SaiyanKit.SPIRIT_BOMB.equals(w[1]), "a known move");
+			helper.assertTrue(SaiyanKit.maxCooldown((String) w[2]) > 1 && SaiyanKit.maxCooldown((String) w[3]) > 1, "each has its cooldown: " + f);
 			helper.assertTrue(SaiyanKit.KI_BLAST.equals(SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_2)[0]), "G stays the volley");
 			helper.assertTrue(SaiyanKit.FLARE.equals(SaiyanAbilityManager.idsOf((SaiyanForm) w[0], AbilitySlot.SLOT_5)[1]), "Shift+V is the Solar Flare");
 		}
@@ -87,22 +96,80 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.5 Kaioken rework: holding Z steps down one, with no attack. */
+	/** v0.18.7: a Z tap through the key manager still raises Kaioken a step (and fires the Kaioken Attack). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void holdingZStepsKaiokenDown(GameTestHelper helper) {
+	public void aZTapStillRaisesKaioken(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_1);
+		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
+		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
+		helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "up to x3: " + com.projecthero.mod.saiyan.Saiyan.form(p));
+		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSignature.KAIOKEN_RAISE) > 0, "the Kaioken Attack fired");
+		helper.succeed();
+	}
+
+	/** v0.18.7: holding Z in Kaioken is the Kaioken Burst, not a step down; stepping down is on the form wheel. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void holdingZInKaiokenIsTheBurstAndTheWheelStepsDown(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper, SaiyanForm.KAIOKEN_3);
-		Zombie a = target(helper, 0, 2);
-		SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, true);
-		helper.onEachTick(() -> SaiyanKit.tick(p));
-		helper.runAfterDelay(com.projecthero.mod.saiyan.SaiyanConfig.KAIOKEN_HOLD + 4, () -> {
-			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "down to x3: " + com.projecthero.mod.saiyan.Saiyan.form(p));
-			SaiyanKit.press(p, SaiyanKitSignature.KAIOKEN_RAISE, false);
-			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_2, "letting go after a hold doesn't raise it again");
-		});
-		helper.runAfterDelay(com.projecthero.mod.saiyan.SaiyanConfig.KAIOKEN_HOLD + 10, () -> {
-			near(helper, taken(a), 0, EPS, "no attack on the way down");
+		helper.assertTrue(com.projecthero.mod.saiyan.SaiyanForms.wheel(p).containsAll(java.util.List.of(SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_2))
+				&& !com.projecthero.mod.saiyan.SaiyanForms.wheel(p).contains(SaiyanForm.KAIOKEN_3)
+				&& !com.projecthero.mod.saiyan.SaiyanForms.wheel(p).contains(SaiyanForm.KAIOKEN_10), "the lower steps are on the wheel: " + com.projecthero.mod.saiyan.SaiyanForms.wheel(p));
+		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_4, true);
+		helper.onEachTick(() -> SaiyanAbilityManager.tick(p));
+		helper.runAfterDelay(SaiyanAbilityManager.Z_HOLD_TICKS + 2, () -> {
+			SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
+			helper.assertTrue(com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_3, "still x4: " + com.projecthero.mod.saiyan.Saiyan.form(p));
+			helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSupers.KAIOKEN_BURST) > 0, "the Kaioken Burst fired");
+			helper.assertTrue(com.projecthero.mod.saiyan.SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1) && com.projecthero.mod.saiyan.Saiyan.form(p) == SaiyanForm.KAIOKEN_1,
+					"the wheel's x2 steps down: " + com.projecthero.mod.saiyan.Saiyan.form(p));
+			helper.assertTrue(!com.projecthero.mod.saiyan.SaiyanForms.enter(p, SaiyanForm.KAIOKEN_3), "but never up");
 			helper.succeed();
 		});
+	}
+
+	/** v0.18.7: the new supers land with each form's damage; teleports fail safely with no target. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void explosiveWaveHitsEveryoneRound(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ);
+		Zombie a = target(helper, 0, 3), b = target(helper, 3, 0);
+		SaiyanKit.press(p, SaiyanKitSupers.EXPLOSIVE_WAVE, true);
+		helper.runAfterDelay(4, () -> {
+			double want = at(SaiyanKitSupers.EXPLOSIVE_WAVE_DMG, SaiyanForm.SSJ.power);
+			near(helper, taken(a), want, EPS, "in front");
+			near(helper, taken(b), want, EPS, "aside");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void teleportSupersNeedATarget(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSJ);
+		net.minecraft.world.phys.Vec3 at = p.position();
+		SaiyanKit.press(p, SaiyanKitSupers.IT_SMASH, true);
+		helper.assertTrue(p.position().distanceTo(at) < 0.01, "stays put");
+		helper.assertTrue(SaiyanKit.cooldownRemaining(p, SaiyanKitSupers.IT_SMASH) == 0, "no cooldown spent");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void godSpeedStrikeBlinksBehindAndHits(GameTestHelper helper) {
+		ServerPlayer p = saiyan(helper, SaiyanForm.SSG);
+		Zombie t = target(helper, 0, 5);
+		SaiyanKit.press(p, SaiyanKitSupers.GOD_SPEED, true);
+		helper.runAfterDelay(10, () -> {
+			helper.assertTrue(taken(t) > 0, "it landed: " + taken(t));
+			helper.assertTrue(SaiyanKit.running(p) == null, "it ended");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void supersKeepEachFormsTier(GameTestHelper helper) {
+		helper.assertTrue(SaiyanKitSupers.X20_BURST_DMG[1] == 140f && SaiyanKitSupers.SILVER_IMPACT_DMG[1] >= 100f, "the top tier reaches 140");
+		helper.assertTrue(SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[0] == 26f && SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] == 52f, "SSJ is 26 to 52");
+		helper.assertTrue(SaiyanKitSupers.DIVINE_PALM_DMG[1] > SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] && SaiyanKitSupers.BLUE_NOVA_DMG[1] >= SaiyanKitSupers.DIVINE_PALM_DMG[1],
+				"the tiers climb");
+		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)

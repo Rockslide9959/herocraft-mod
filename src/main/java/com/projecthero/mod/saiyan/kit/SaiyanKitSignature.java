@@ -25,27 +25,30 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.5 (user-approved Goku-style kit): every form but the apes has an <b>ultimate on Z</b> and a <b>strong move on Shift+Z</b>.
+ * v0.18.7 (user-approved): every form but the apes has <b>three supers on Z</b> and <b>its own beam on hold G</b>. Z tapped is a
+ * single-target strike ({@link #tapFor}), Z held an area blast ({@link #aoeFor}), Shift+Z a teleport strike ({@link #teleportFor});
+ * hold G fires {@link #beamFor}. The new supers live in {@link SaiyanKitSupers} (its table has their numbers); these are the kept ones.
  * <pre>
- *   form            Z (ultimate)                 dmg       cd      Shift+Z (strong)            dmg        cd
- *   Base            Spirit Bomb (SaiyanSpiritBomb)                  Power Pole Strike            22-44      10 s
- *   Kaioken x2-x20  Raise Kaioken + Kaioken Attack 22-44  1 s     Kaioken Kamehameha           36-72*     20 s   (v0.18.5 rework: Z tap raises, Z hold lowers)
- *   SSJ / Full      Super Kamehameha             45-90*    25 s    Meteor Smash                 26-52      12 s
- *   SSJ2            Lightning Kamehameha         48-96     25 s    Lightning Strike             28-56      12 s
- *   SSJ3            Dragon Fist                  45-90     20 s    Meteor Combination           27-54      12 s
- *   SSJ4            10x Kamehameha               45-90     25 s    Dragon Fist Explosion        30-60 +15-30 splash  15 s   (v0.18.7: charges like the rest)
- *   God             God Kamehameha               50-100    25 s    God Ki Pulse                 20-40      15 s
- *   Blue            Blue Kamehameha Surge        60-120    30 s    Meteor Crash                 28-56      12 s
- *   Blue Kaioken    Kaioken x20 Kamehameha       70-140    30 s    Blue Kaioken Rush            14-28 x3   12 s
- *   UI -Sign-       Silver Kamehameha            50-100    25 s    Blitz                        18-36      12 s
- *   Mastered UI     Silver Dragon Flash          50-100    20 s    Blitz (Mastered)             24-48      8 s
- *   * Kaioken: +15% a step past x2 and costs 2 HP a step (at most 8); Full Power +15%; Kaioken x20 costs 8 HP (never below 1 heart).
+ *   form          tap Z                          hold Z                    Shift+Z                     hold G (beam: dmg, cd)
+ *   Base          Power Pole Strike 22-44 10 s   Spirit Bomb               Afterimage Strike*          Kamehameha
+ *   Kaioken       Raise Kaioken + Attack 22-44 1 s Kaioken Burst*          Kaioken Blink Rush*         Kaioken Kamehameha 36-72** 20 s
+ *   SSJ / Full    Meteor Smash 26-52 12 s        Explosive Wave*           Instant Transmission Smash* Super Kamehameha 45-90** 25 s
+ *   SSJ2          Thunder Knee*                  Lightning Strike 28-56 12 s Lightning Blink*          Lightning Kamehameha 48-96 25 s
+ *   SSJ3          Dragon Fist 45-90 20 s         Super Ki Storm*           Meteor Combination 27-54 12 s (blinks round)  Kamehameha
+ *   SSJ4          Dragon Fist Explosion 30-60 15 s Red Ki Eruption*        Primal Blitz*               10x Kamehameha 45-90 25 s
+ *   God           Divine Palm*                   God Ki Pulse 20-40 15 s   God Speed Strike*           God Kamehameha 50-100 25 s
+ *   Blue          Meteor Crash 28-56 12 s        Blue Ki Nova*             Blue Blink Barrage*         Blue Kamehameha Surge 60-120 30 s
+ *   Blue Kaioken  Blue Kaioken Rush 14-28 x3 12 s Kaioken x20 Burst*       x20 Flash Strike*           Kaioken x20 Kamehameha 70-140** 30 s
+ *   UI -Sign-     Silver Palm*                   Silver Shockwave*         Blitz 18-36 12 s            Silver Kamehameha 50-100 25 s
+ *   Mastered UI   Silver Impact*                 Blitz (Mastered) 24-48 8 s Silver Dragon Flash 50-100 20 s  Kamehameha
+ *   * new in v0.18.7 (SaiyanKitSupers). ** Kaioken: +15% a step past x2 and costs 2 HP a step (at most 8); Full Power +15%;
+ *     Kaioken x20 costs 8 HP (never below 1 heart). Kaioken steps down on the form wheel (hold H) now, not hold Z.
  * </pre>
  * A beam's damage is its total on someone who stays in it for a tap's 4 s, in pulses every 0.5 s.
  * v0.18.7 (user: "make all the beam attacks function similarly"): every beam times like the Kamehameha. Hold the key: it charges
  * 1.5 s at the least (let go sooner and it keeps charging), fires on its own at 10 s, and fires 4 s (held 1.5 s) to 7 s (held 10 s):
  * 8 to 14 pulses. Held past 1.5 s each pulse climbs smoothly to 2x at 10 s and the beam grows 30% wider, so a full 10 s charge deals
- * 3.5x the listed damage. {@link #beamFor} picks the beam hold G fires in each form (the Kamehameha for now).
+ * 3.5x the listed damage. {@link #beamFor} picks the beam hold G fires in each form; X while it charges is the Instant Kamehameha with any of them.
  * Every beam runs through the Kamehameha's code ({@link SaiyanKitKi#tickBeam}) with its own {@link Beam}, so they all clash
  * ({@code BeamClash.report} every live tick). Ultra Instinct's counter is automatic now ({@link SaiyanUltraInstinct}).
  */
@@ -67,7 +70,7 @@ public final class SaiyanKitSignature {
 			SILVER_KAME, SILVER_DRAGON };
 	public static final String[] STRONG = { POWER_POLE, KAIOKEN_ATTACK, METEOR_SMASH, LIGHTNING, METEOR_COMBO, DRAGON_EXPLOSION, GOD_PULSE,
 			METEOR_CRASH, BLUE_RUSH, BLITZ, BLITZ_MASTERED };
-	public static final String[] IDS = concat(ULTIMATES, STRONG);
+	public static final String[] IDS = concat(concat(ULTIMATES, STRONG), SaiyanKitSupers.IDS);
 
 	private static String[] concat(String[] a, String[] b) {
 		String[] out = java.util.Arrays.copyOf(a, a.length + b.length);
@@ -143,19 +146,28 @@ public final class SaiyanKitSignature {
 		return beamOf(id) != null;
 	}
 
-	/** v0.18.7: the form's own beam (its Z or Shift+Z beam today), or null for a form without one. */
+	/** v0.18.7: the form's own beam (fired by hold G), or null for a form without one (Base, SSJ3, Mastered UI and the apes). */
 	public static Beam formBeam(SaiyanForm f) {
-		Beam z = beamOf(ultimateFor(f));
-		return z != null ? z : beamOf(strongFor(f));
+		return beamOf(beamFor(f));
 	}
 
 	/**
-	 * v0.18.7: the move id hold G fires in form {@code f}. Today every form fires the regular Kamehameha ({@link SaiyanKit#BEAM}).
-	 * When the form beams move to hold G, return {@code formBeam(f).id()} here (falling back to {@code BEAM}); the timing, slow walk,
-	 * hover, clash report and block breaking are already shared.
+	 * v0.18.7 (user-approved): hold G fires the form's own beam in place of the regular Kamehameha, with the shared timing (1.5 s at the
+	 * least, 10 s auto-fire, 4-7 s of beam), slow walk, hover, clash report and block breaking. Base, SSJ3 and Mastered UI keep the
+	 * regular Kamehameha ({@link SaiyanKit#BEAM}).
 	 */
 	public static String beamFor(SaiyanForm f) {
-		return SaiyanKit.BEAM;
+		return switch (f) {
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_KAME;
+			case SSJ, SSJ_FULL -> SUPER_KAME;
+			case SSJ2 -> LIGHTNING_KAME;
+			case SSJ4 -> TEN_X;
+			case SSG -> GOD_KAME;
+			case SSB -> BLUE_SURGE;
+			case SSB_KAIOKEN -> KAIOKEN_X20;
+			case UI_SIGN -> SILVER_KAME;
+			default -> SaiyanKit.BEAM;
+		};
 	}
 
 	// ---------------------------------------------------------------- the other numbers (damage at 0% and 100% Power, cooldowns in ticks)
@@ -186,37 +198,54 @@ public final class SaiyanKitSignature {
 	public static final int COUNTER_GAP = 12, COUNTER_MASTERED_GAP = 10;
 	public static final int KAIOKEN_COLOR = 0xFF3030, GOD_COLOR = 0xFF3C50, POLE_COLOR = 0xC8102E, DRAGON_GOLD = 0xFFC832, DRAGON_RED = 0xFF3A22;
 
-	/** Z in this form: its ultimate (Base: the Spirit Bomb; the apes: none of these). */
-	public static String ultimateFor(SaiyanForm f) {
+	/** v0.18.7 (user-approved): Z tapped in this form: its single-target super (Kaioken: Raise Kaioken + the Kaioken Attack). */
+	public static String tapFor(SaiyanForm f) {
 		return switch (f) {
-			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_RAISE; // v0.18.5 rework
-			case SSJ, SSJ_FULL -> SUPER_KAME;
-			case SSJ2 -> LIGHTNING_KAME;
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_RAISE;
+			case SSJ, SSJ_FULL -> METEOR_SMASH;
+			case SSJ2 -> SaiyanKitSupers.THUNDER_KNEE;
 			case SSJ3 -> DRAGON_FIST;
-			case SSJ4 -> TEN_X;
-			case SSG -> GOD_KAME;
-			case SSB -> BLUE_SURGE;
-			case SSB_KAIOKEN -> KAIOKEN_X20;
-			case UI_SIGN -> SILVER_KAME;
-			case MASTERED_UI -> SILVER_DRAGON;
+			case SSJ4 -> DRAGON_EXPLOSION;
+			case SSG -> SaiyanKitSupers.DIVINE_PALM;
+			case SSB -> METEOR_CRASH;
+			case SSB_KAIOKEN -> BLUE_RUSH;
+			case UI_SIGN -> SaiyanKitSupers.SILVER_PALM;
+			case MASTERED_UI -> SaiyanKitSupers.SILVER_IMPACT;
+			default -> POWER_POLE;
+		};
+	}
+
+	/** v0.18.7: Z held in this form: its area super (Base: the Spirit Bomb, still held to gather and let go to throw). */
+	public static String aoeFor(SaiyanForm f) {
+		return switch (f) {
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> SaiyanKitSupers.KAIOKEN_BURST;
+			case SSJ, SSJ_FULL -> SaiyanKitSupers.EXPLOSIVE_WAVE;
+			case SSJ2 -> LIGHTNING;
+			case SSJ3 -> SaiyanKitSupers.KI_STORM;
+			case SSJ4 -> SaiyanKitSupers.RED_ERUPTION;
+			case SSG -> GOD_PULSE;
+			case SSB -> SaiyanKitSupers.BLUE_NOVA;
+			case SSB_KAIOKEN -> SaiyanKitSupers.X20_BURST;
+			case UI_SIGN -> SaiyanKitSupers.SILVER_SHOCKWAVE;
+			case MASTERED_UI -> BLITZ_MASTERED;
 			default -> SPIRIT_BOMB;
 		};
 	}
 
-	/** Shift+Z in this form: its strong move. */
-	public static String strongFor(SaiyanForm f) {
+	/** v0.18.7: Shift+Z in this form: its teleport super. */
+	public static String teleportFor(SaiyanForm f) {
 		return switch (f) {
-			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> KAIOKEN_KAME; // v0.18.5 rework: was Z
-			case SSJ, SSJ_FULL -> METEOR_SMASH;
-			case SSJ2 -> LIGHTNING;
+			case KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> SaiyanKitSupers.KAIOKEN_BLINK;
+			case SSJ, SSJ_FULL -> SaiyanKitSupers.IT_SMASH;
+			case SSJ2 -> SaiyanKitSupers.LIGHTNING_BLINK;
 			case SSJ3 -> METEOR_COMBO;
-			case SSJ4 -> DRAGON_EXPLOSION;
-			case SSG -> GOD_PULSE;
-			case SSB -> METEOR_CRASH;
-			case SSB_KAIOKEN -> BLUE_RUSH;
+			case SSJ4 -> SaiyanKitSupers.PRIMAL_BLITZ;
+			case SSG -> SaiyanKitSupers.GOD_SPEED;
+			case SSB -> SaiyanKitSupers.BLUE_BARRAGE;
+			case SSB_KAIOKEN -> SaiyanKitSupers.X20_FLASH;
 			case UI_SIGN -> BLITZ;
-			case MASTERED_UI -> BLITZ_MASTERED;
-			default -> POWER_POLE;
+			case MASTERED_UI -> SILVER_DRAGON;
+			default -> SaiyanKitSupers.AFTERIMAGE_STRIKE;
 		};
 	}
 
@@ -253,7 +282,7 @@ public final class SaiyanKitSignature {
 			case BLUE_RUSH -> BLUE_RUSH_CD;
 			case BLITZ -> BLITZ_CD;
 			case BLITZ_MASTERED -> BLITZ_MASTERED_CD;
-			default -> 1;
+			default -> SaiyanKitSupers.maxCooldown(id); // v0.18.7
 		};
 	}
 
@@ -326,8 +355,7 @@ public final class SaiyanKitSignature {
 			case BLUE_RUSH -> blueRush(p);
 			case SILVER_DRAGON -> silverDragon(p);
 			case BLITZ, BLITZ_MASTERED -> blitz(p, id);
-			default -> {
-			}
+			default -> SaiyanKitSupers.press(p, id); // v0.18.7: the new supers
 		}
 	}
 
@@ -346,7 +374,7 @@ public final class SaiyanKitSignature {
 			case BLUE_RUSH -> tickBlueRush(p, r, age);
 			case SILVER_DRAGON -> tickSilverDragon(p, r, age);
 			default -> {
-				return false;
+				return SaiyanKitSupers.tick(p, r, age);
 			}
 		}
 		return true;
@@ -540,6 +568,9 @@ public final class SaiyanKitSignature {
 		}
 		if (age >= 2 && age % 2 == 0 && r.stage < METEOR_COMBO_HITS) {
 			int n = r.stage++;
+			if (n > 0) { // v0.18.7: a teleport combo, each blow from a new side (blinks round the target, never into a block or lava)
+				SaiyanKitSupers.hop(p, t, Vec3.directionFromRotation(0f, p.getYRot() + 180f + n * 137f), hitColor(Saiyan.form(p)));
+			}
 			anim(p, new int[] { ANIM_JAB_R, ANIM_JAB_L, ANIM_KICK, ANIM_HOOK, ANIM_JAB_R, ANIM_CLAW_FINISH }[n % 6]);
 			t.invulnerableTime = 0;
 			if (strike(p, t, p.position(), damage(p, METEOR_COMBO_HIT), 0.0, 0.0, true)) {
@@ -961,7 +992,7 @@ public final class SaiyanKitSignature {
 	// ---------------------------------------------------------------- helpers
 
 	/** Blinks to {@code t}'s side along {@code away} (flat; it falls back to staying put), facing them. Returns where he stands. */
-	private static Vec3 blinkBeside(ServerPlayer p, LivingEntity t, Vec3 away, int rgb) {
+	static Vec3 blinkBeside(ServerPlayer p, LivingEntity t, Vec3 away, int rgb) {
 		Vec3 from = p.position();
 		away = new Vec3(away.x, 0, away.z);
 		away = away.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : away.normalize();

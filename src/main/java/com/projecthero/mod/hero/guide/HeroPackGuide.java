@@ -189,13 +189,18 @@ public final class HeroPackGuide {
 	public static final String[][] SAIYAN_CONTROLS = { { "Left click", "combo" }, { "R", "rush" }, { "Shift+R", "dragon_throw" }, { "Tap G", "ki_blast" },
 			{ "Hold G", "beam" }, { "X while charging G", "instant_kamehameha" }, { "Shift+G", "ki_explosion" }, { "X", "blink" }, { "Hold X", "transmit" },
 			{ "Shift+X", "afterimage" }, { "C", "kiai" }, { "Shift+C", "breaker" },
-			// v0.18.5: Z = each form's ultimate, Shift+Z its strong move
-			{ "Hold Z Base", "spirit_bomb" }, { "Shift+Z Base", "power_pole" }, { "Z Kaioken", "kaioken_kamehameha" }, { "Shift+Z Kaioken", "kaioken_attack" },
-			{ "Z SSJ", "super_kamehameha" }, { "Shift+Z SSJ", "meteor_smash" }, { "Z SSJ2", "lightning_kamehameha" }, { "Shift+Z SSJ2", "lightning_strike" },
-			{ "Z SSJ3", "dragon_fist" }, { "Shift+Z SSJ3", "meteor_combination" }, { "Z SSJ4", "ten_x_kamehameha" }, { "Shift+Z SSJ4", "dragon_fist_explosion" },
-			{ "Z God", "god_kamehameha" }, { "Shift+Z God", "god_pulse" }, { "Z Blue", "blue_kamehameha_surge" }, { "Shift+Z Blue", "meteor_crash" },
-			{ "Z Blue Kaioken", "kaioken_x20_kamehameha" }, { "Shift+Z Blue Kaioken", "blue_kaioken_rush" }, { "Z UI Sign", "silver_kamehameha" },
-			{ "Shift+Z UI Sign", "blitz" }, { "Z Mastered UI", "silver_dragon_flash" }, { "Shift+Z Mastered UI", "blitz_mastered" },
+			// v0.18.7 (user-approved): tap Z single-target, hold Z area, Shift+Z teleport, hold G the form beam
+			{ "Tap Z Base", "power_pole" }, { "Hold Z Base", "spirit_bomb" }, { "Shift+Z Base", "afterimage_strike" },
+			{ "Tap Z Kaioken", "kaioken_raise" }, { "Hold Z Kaioken", "kaioken_burst" }, { "Shift+Z Kaioken", "kaioken_blink_rush" }, { "Hold G Kaioken", "kaioken_kamehameha" }, { "Kaioken", "kaioken_attack" },
+			{ "Tap Z SSJ", "meteor_smash" }, { "Hold Z SSJ", "explosive_wave" }, { "Shift+Z SSJ", "instant_transmission_smash" }, { "Hold G SSJ", "super_kamehameha" },
+			{ "Tap Z SSJ2", "thunder_knee" }, { "Hold Z SSJ2", "lightning_strike" }, { "Shift+Z SSJ2", "lightning_blink" }, { "Hold G SSJ2", "lightning_kamehameha" },
+			{ "Tap Z SSJ3", "dragon_fist" }, { "Hold Z SSJ3", "super_ki_storm" }, { "Shift+Z SSJ3", "meteor_combination" },
+			{ "Tap Z SSJ4", "dragon_fist_explosion" }, { "Hold Z SSJ4", "red_ki_eruption" }, { "Shift+Z SSJ4", "primal_blitz" }, { "Hold G SSJ4", "ten_x_kamehameha" },
+			{ "Tap Z God", "divine_palm" }, { "Hold Z God", "god_pulse" }, { "Shift+Z God", "god_speed_strike" }, { "Hold G God", "god_kamehameha" },
+			{ "Tap Z Blue", "meteor_crash" }, { "Hold Z Blue", "blue_ki_nova" }, { "Shift+Z Blue", "blue_blink_barrage" }, { "Hold G Blue", "blue_kamehameha_surge" },
+			{ "Tap Z Blue Kaioken", "blue_kaioken_rush" }, { "Hold Z Blue Kaioken", "kaioken_x20_burst" }, { "Shift+Z Blue Kaioken", "x20_flash_strike" }, { "Hold G Blue Kaioken", "kaioken_x20_kamehameha" },
+			{ "Tap Z UI Sign", "silver_palm" }, { "Hold Z UI Sign", "silver_shockwave" }, { "Shift+Z UI Sign", "blitz" }, { "Hold G UI Sign", "silver_kamehameha" },
+			{ "Tap Z Mastered UI", "silver_impact" }, { "Hold Z Mastered UI", "blitz_mastered" }, { "Shift+Z Mastered UI", "silver_dragon_flash" },
 			{ "Ultra Instinct", "auto_counter" }, { "Hold V", "charge" }, { "Shift+V", "flare" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
 			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
@@ -210,7 +215,7 @@ public final class HeroPackGuide {
 
 	/** v0.18.7: a control row that belongs to a form (Z, Shift+Z, Ultra Instinct's counter), shown on the Forms tab instead. */
 	private static boolean saiyanFormRow(String[] row) {
-		return row[0].contains("Z") || row[0].startsWith("Ultra Instinct");
+		return row[0].contains("Z") || row[0].startsWith("Hold G ") || row[0].equals("Kaioken") || row[0].startsWith("Ultra Instinct");
 	}
 
 	/**
@@ -344,8 +349,10 @@ public final class HeroPackGuide {
 		}
 		List<String[]> out = new ArrayList<>();
 		out.add(new String[] { "Hold G", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(f) });
-		out.add(new String[] { f == com.projecthero.mod.saiyan.SaiyanForm.BASE ? "Hold Z" : "Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.ultimateFor(f) });
-		out.add(new String[] { "Shift+Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.strongFor(f) });
+		// v0.18.7: Z tap single-target, Z held area, Shift+Z teleport
+		out.add(new String[] { "Tap Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f) });
+		out.add(new String[] { "Hold Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(f) });
+		out.add(new String[] { "Shift+Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(f) });
 		if (f.ultra()) {
 			out.add(new String[] { "Ultra Instinct", "auto_counter" });
 		}

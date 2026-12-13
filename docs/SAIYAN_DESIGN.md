@@ -516,3 +516,16 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   those are showing). Moves = `HeroPackGuide.saiyanMovesTab()`: core sections + every key but Z/Shift+Z. Forms =
   `saiyanFormsTab(player)`: per form unlocked/locked, live requirement, Power / toughness / drain / burn, and its Hold G / Z / Shift+Z
   (moves shared by steps listed once). The Guidebook keeps the whole chapter.
+
+## v0.18.7: three supers per form on Z, form beams on hold G (user-approved)
+
+- **Hold G** fires the form's own beam with the shared timing (1.5 s minimum, 10 s auto-fire, 4-7 s of beam): Kaioken Kamehameha,
+  Super (SSJ/Full), Lightning (SSJ2), 10x (SSJ4), God, Blue Surge, Kaioken x20 (Blue Kaioken), Silver (UI Sign, keeps homing).
+  Base, SSJ3 and Mastered UI keep the Kamehameha. X while charging is the Instant Kamehameha with any of them.
+- **Z tap** = single-target super, **hold Z** (6 ticks) = area super, **Shift+Z** = teleport super. Afterimage stays on Shift+X.
+  The full table with numbers is in `SaiyanKitSignature` (kept moves) and `SaiyanKitSupers` (the 19 new ones).
+- **Kaioken:** Z tap still raises a step + Kaioken Attack. Hold Z is the Kaioken Burst now, so stepping down moved to the H form wheel
+  (all lower steps show there while in Kaioken; the wheel never offers a higher step). Shift+H powers down.
+- Teleports land only on a free, harmless spot (no blocks, lava or fire), fall back to `SaiyanKitMelee.besideFor`, else stay put; with
+  no target nothing fires and no cooldown starts. Health costs never take the Saiyan below 1 heart. Divine Palm ignores all armour
+  via `SaiyanKit.ignoreArmour` (a flag set only around its one hit). `Z_DOWN` (key timing) is cleared with the other key state.

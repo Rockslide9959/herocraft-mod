@@ -133,7 +133,10 @@ public final class SaiyanForms {
 	public static List<SaiyanForm> wheel(Player p) {
 		List<SaiyanForm> out = new ArrayList<>();
 		for (SaiyanForm f : SaiyanForm.values()) {
-			if (unlocked(p, f) && (f.line != SaiyanForm.Line.KAIOKEN || f == SaiyanForm.KAIOKEN_1)) { // v0.18.5: one Kaioken on the wheel
+			// v0.18.5: one Kaioken on the wheel. v0.18.7 (user-approved): in Kaioken every lower step is on it too, to step down
+			SaiyanForm cur = Saiyan.form(p);
+			boolean lower = cur.line == SaiyanForm.Line.KAIOKEN && f.line == SaiyanForm.Line.KAIOKEN && f.kaiokenLevel() < cur.kaiokenLevel();
+			if (unlocked(p, f) && (f.line != SaiyanForm.Line.KAIOKEN || f == SaiyanForm.KAIOKEN_1 || lower)) {
 				out.add(f);
 			}
 		}
@@ -205,7 +208,8 @@ public final class SaiyanForms {
 		if (!Saiyan.hasPower(p) || !p.isAlive() || p.isSpectator() || from.ape()) {
 			return Component.translatable("message.projecthero.saiyan.cant");
 		}
-		if (to == from || to.line == SaiyanForm.Line.KAIOKEN && from.line == SaiyanForm.Line.KAIOKEN) { // v0.18.5: Z moves between the steps
+		// v0.18.5: Z raises the step; v0.18.7: a lower step may be picked on the wheel (stepping down), never a higher one
+		if (to == from || to.line == SaiyanForm.Line.KAIOKEN && from.line == SaiyanForm.Line.KAIOKEN && to.kaiokenLevel() >= from.kaiokenLevel()) {
 			return Component.translatable("message.projecthero.saiyan.already_form", Component.translatable(to.nameKey()));
 		}
 		if (!unlocked(p, to)) {
