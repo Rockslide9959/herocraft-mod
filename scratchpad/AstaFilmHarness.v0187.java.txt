@@ -64,7 +64,7 @@ public final class AstaFilmHarness implements ClientModInitializer {
 	private static BlockPos base, tower, altar;
 	private static File out, rec;
 	/** run/astafilm.flag line 2 = "quick": only the refusal and the first-person sword stills. */
-	private static boolean quick, moves;
+	private static boolean quick, moves, stillsOnly;
 	/** run/astafilm.flag line 3 = a comma list of form names to film (moves mode); empty = all. */
 	private static String only = "";
 	private static int recFrom, recN, recEvery = 2;
@@ -86,6 +86,7 @@ public final class AstaFilmHarness implements ClientModInitializer {
 			quick = lines.length > 1 && lines[1].trim().equals("quick");
 			moves = lines.length > 1 && lines[1].trim().equals("moves");
 			only = lines.length > 2 ? lines[2].trim() : "";
+			stillsOnly = lines.length > 3 && lines[3].trim().equals("stills");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -668,7 +669,21 @@ public final class AstaFilmHarness implements ClientModInitializer {
 				at(f0 + 22 + i * 8, () -> shot(mc, "form_" + n + "_" + vn[k]));
 			}
 			s = f0 + 22 + views.length * 8 + 4;
-			for (Object[] m : MOVES) {
+			{ // round 5: a short idle clip, three-quarter then first person
+				int i0 = s;
+				at(i0, () -> {
+					camY = 1.1;
+					camRel = new Vec3(-2.2, 0.4, -2.4);
+				});
+				at(i0 + 4, () -> record("idle_" + n, i0 + 4, 2));
+				at(i0 + 44, () -> {
+					camRel = null;
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+				});
+				at(i0 + 84, () -> rec = null);
+				s = i0 + 90;
+			}
+			for (Object[] m : (stillsOnly ? new Object[0][] : MOVES)) {
 				String id = (String) m[0], mn = (String) m[1];
 				int d = (Integer) m[2];
 				int m0 = s;
@@ -789,6 +804,28 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		if (orbit >= 0 && tower != null) {
 			orbit += Math.PI * 2 / 180;
 			camPos = Vec3.atCenterOf(tower).add(Math.sin(orbit) * 42, 20, Math.cos(orbit) * 42);
+		}
+		if (s % 10 == 0) { // round 5: what is drawn right by the camera
+			try {
+				java.lang.reflect.Field fl = mc.particleEngine.getClass().getDeclaredField("particles");
+				fl.setAccessible(true);
+				Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+				for (Object q : ((java.util.Map<?, ?>) fl.get(mc.particleEngine)).values()) {
+					for (Object o : (java.util.Collection<?>) q) {
+						net.minecraft.client.particle.Particle pa = (net.minecraft.client.particle.Particle) o;
+						net.minecraft.world.phys.AABB bb = pa.getBoundingBox();
+						Vec3 c = bb.getCenter();
+						if (c.distanceTo(cam) < 3.0) {
+							System.out.println("[PARTICLE] s=" + s + " " + pa.getClass().getName() + " d=" + String.format("%.2f", c.distanceTo(cam)) + " dy=" + String.format("%.2f", c.y - mc.player.getY()));
+						}
+					}
+				}
+				if (s % 40 == 0) {
+					System.out.println("[EFFECTS] " + mc.player.getActiveEffects());
+				}
+			} catch (Exception e) {
+				System.out.println("[PARTICLE] " + e);
+			}
 		}
 		List<Runnable> todo = AT.remove(s);
 		if (todo != null) {

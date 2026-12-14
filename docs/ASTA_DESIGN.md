@@ -132,6 +132,7 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   - Black Form wings are solid: a bar and five 1-px feathers (`asta_wing.png`, opaque), no holes.
   - Devil Union: cleaner black body with a red vein down each limb (no specks), outward horns, feathered wings, the sword in his hand,
     and the body clips (chop, raise, spin, swing) per move.
+    At rest he holds it ready: right arm a little forward, blade up and out ahead of the fist (set by direction in the arm bone, AstaUnionRenderer UNION_BLADE / UNION_FACE), so it reads from the front, side and back.
 
 ## Commands
 

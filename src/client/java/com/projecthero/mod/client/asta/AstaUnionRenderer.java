@@ -52,21 +52,22 @@ public class AstaUnionRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 				float size = w == com.projecthero.mod.asta.AstaSword.SLAYER ? 1.7f : 1.4f;
 				pose.pushPose();
 				software.bernie.geckolib.util.RenderUtil.translateToPivotPoint(pose, bone);
-				pose.translate(-1f / 16f, -10.5f / 16f, 0f); // the fist
-				pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UNION_SWORD_TILT));
-				pose.translate(0f, -0.40f * size, 0f);
-				pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90f));
-				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-135f));
-				pose.scale(size, size, size);
-				net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(getCurrentEntity(), stack,
-						net.minecraft.world.item.ItemDisplayContext.NONE, false, pose, buffers, getCurrentEntity().level(), light, overlay, getCurrentEntity().getId());
+				pose.translate(FIST_X / 16f, -10.5f / 16f, 0f); // the fist
+				// round 5: the blade set by direction (as in his other forms), not by wrist turns: out of the fist ahead of him and up
+				AstaPose.drawSword(getCurrentEntity(), stack, w, new org.joml.Vector3f(UNION_BLADE), new org.joml.Vector3f(UNION_FACE), size, pose, buffers, light);
 				pose.popPose();
 			}
 		});
 	}
 
-	/** Down along the arm turned this far about the wrist: the blade ahead of the fist. */
-	static final float UNION_SWORD_TILT = 0f; // round 3: along the arm (the Oathbreaker grip); a wrist turn here laid it out sideways
+	/**
+	 * Round 5: the Union sword in the arm bone's own space (GeckoLib: -Z ahead of him, +Y up the arm, +X out from his right side). The blade
+	 * leaves the fist ahead and up, a little out; its flat faces half out, half forward, so it reads from the front and the side alike.
+	 */
+	static final org.joml.Vector3f UNION_BLADE = new org.joml.Vector3f(0.28f, 0.55f, -0.79f).normalize();
+	static final org.joml.Vector3f UNION_FACE = new org.joml.Vector3f(0.75f, 0f, 0.66f).normalize();
+	/** The fist across the arm from its pivot, in pixels (the arm's middle). */
+	static final float FIST_X = 1f;
 
 	public static void rebuild(EntityRendererProvider.Context ctx) {
 		instance = new AstaUnionRenderer(ctx);

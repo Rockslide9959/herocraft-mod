@@ -336,7 +336,7 @@ public final class AstaPose {
 	 * The item drawn with its blade (the square's diagonal, handle low-left to tip high-right) along {@code b}, its flat facing {@code n},
 	 * held by the grip near the handle.
 	 */
-	private static void drawSword(Player p, ItemStack stack, AstaSword w, Vector3f b, Vector3f n, float size, PoseStack pose, MultiBufferSource buffers,
+	static void drawSword(Player p, ItemStack stack, AstaSword w, Vector3f b, Vector3f n, float size, PoseStack pose, MultiBufferSource buffers,
 			int light) {
 		Vector3f bb = new Vector3f(b).normalize();
 		Vector3f nn = new Vector3f(n).sub(new Vector3f(bb).mul(n.dot(bb)));

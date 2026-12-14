@@ -326,7 +326,7 @@ const devil = {
 	'animation.grimoire_devil.death': clip(2.0, 'hold', { body: { rotation: [[0, [0, 0, 0]], [0.6, [-15, 0, 0]], [2.0, [-80, 0, 0]]] }, head: { rotation: [[0, [0, 0, 0]], [2.0, [-30, 0, 0]]] }, right_wing: { rotation: [[0, [0, 0, 0]], [2.0, [0, 30, 40]]] }, left_wing: { rotation: [[0, [0, 0, 0]], [2.0, [0, -30, -40]]] } })
 };
 const union = {
-	'animation.devil_union.idle': clip(2.4, true, { body: { rotation: wave(2.4, 1.5, 0, 0) }, ...wingIdle(2.4) }),
+	'animation.devil_union.idle': clip(2.4, true, { body: { rotation: wave(2.4, 1.5, 0, 0) }, ...wingIdle(2.4), right_arm: { rotation: [[0, [-28, 0, 8]], [1.2, [-31, 0, 9]], [2.4, [-28, 0, 8]]] }, left_arm: { rotation: wave(2.4, -3, 0, 2) } }), // round 5: the sword held out ready
 	'animation.devil_union.walk': clip(0.8, true, { ...walk(0.8, 36), ...wingIdle(0.8) }),
 	'animation.devil_union.fly': clip(0.6, true, { right_leg: { rotation: [[0, [25, 0, 0]], [0.6, [25, 0, 0]]] }, left_leg: { rotation: [[0, [35, 0, 0]], [0.6, [35, 0, 0]]] }, body: { rotation: [[0, [15, 0, 0]], [0.6, [15, 0, 0]]] }, right_arm: { rotation: [[0, [20, 0, 10]], [0.6, [20, 0, 10]]] }, left_arm: { rotation: [[0, [20, 0, -10]], [0.6, [20, 0, -10]]] }, ...wingFlap(0.6) }),
 	'animation.devil_union.attack': clip(0.5, true, swing('right', 0.5)),
