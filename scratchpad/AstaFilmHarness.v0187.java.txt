@@ -1,0 +1,584 @@
+// TEMP-HARNESS copy (v0.18.7 Asta: the Lost Grimoire Tower, the grimoire refusing then accepting, the Devil fight, each sword, each form,
+// the supers, and the Inner Devil). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install AstaFilmHarness AstaFilmCamMixin
+//   write run/astafilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove AstaFilmHarness AstaFilmCamMixin
+//   node scratchpad/asta_film_v0187.js "<out dir>"
+// Closes itself; a watchdog halts the JVM after 9 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.asta.Asta;
+import com.projecthero.mod.asta.AstaAbilityManager;
+import com.projecthero.mod.asta.AstaConfig;
+import com.projecthero.mod.asta.AstaForm;
+import com.projecthero.mod.asta.AstaGrimoire;
+import com.projecthero.mod.asta.AstaHeart;
+import com.projecthero.mod.asta.AstaItems;
+import com.projecthero.mod.asta.AstaMoves;
+import com.projecthero.mod.asta.AstaSword;
+import com.projecthero.mod.asta.entity.GrimoireDevil;
+import com.projecthero.mod.asta.worldgen.GrimoireTowerPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/astafilm.flag = "<out dir>". */
+public final class AstaFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base, tower, altar;
+	private static File out, rec;
+	private static int recFrom, recN, recEvery = 2;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	/** The camera: an offset from the player ({@link #camRel}, looking at the player + camY), or a fixed spot looking at camLook. */
+	public static volatile Vec3 camRel, camPos, camLook;
+	public static volatile double camY = 1.2;
+	private static double orbit = -1;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("astafilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(AstaFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "astafilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void say(ServerPlayer p, String s) {
+		p.sendSystemMessage(Component.literal(s));
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+		base = p.blockPosition();
+		home(p);
+	}
+
+	/** Facing north (-z). */
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	/** An iron golem standing still {@code dist} blocks in front (north), to take the hits. */
+	private static void dummy(ServerPlayer p, double dist) {
+		for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(80))) {
+			g.discard();
+		}
+		IronGolem g = EntityType.IRON_GOLEM.create(p.serverLevel());
+		g.setNoAi(true);
+		g.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - dist, 0f, 0f);
+		g.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(2000);
+		g.setHealth(2000);
+		p.serverLevel().addFreshEntity(g);
+	}
+
+	private static void use(Minecraft mc, String move) {
+		server(mc, p -> {
+			Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+			Asta.clearCooldowns(p);
+			AstaMoves.use(p, move);
+		});
+	}
+
+	// ---------------------------------------------------------------- 1: the tower (built 60 blocks east, on the flat ground)
+	private static int planTower(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			tower = base.offset(60, 0, 0);
+			for (int cx = (tower.getX() - 24) >> 4; cx <= (tower.getX() + 24) >> 4; cx++) {
+				for (int cz = (tower.getZ() - 16) >> 4; cz <= (tower.getZ() + 16) >> 4; cz++) {
+					level.setChunkForced(cx, cz, true);
+				}
+			}
+			GrimoireTowerPiece piece = new GrimoireTowerPiece(tower.getX(), tower.getY() - 1, tower.getZ());
+			BoundingBox box = piece.getBoundingBox();
+			piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), RandomSource.create(7L), box,
+					new ChunkPos(tower), tower);
+			for (int y = box.maxY(); y >= box.minY(); y--) {
+				BlockPos q = new BlockPos(tower.getX(), y, tower.getZ());
+				for (int dx = -2; dx <= 2 && altar == null; dx++) {
+					for (int dz = -2; dz <= 2 && altar == null; dz++) {
+						if (level.getBlockState(q.offset(dx, 0, dz)).is(AstaItems.GRIMOIRE_ALTAR)) {
+							altar = q.offset(dx, 0, dz);
+						}
+					}
+				}
+				if (altar != null) {
+					break;
+				}
+			}
+			say(p, "Tower built, altar at " + altar);
+			p.connection.teleport(tower.getX() + 0.5, tower.getY() + 4, tower.getZ() + 40.5, 180f, 0f);
+		}));
+		// the outside: an orbit, then stills
+		at(t + 40, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			orbit = 0;
+			camLook = Vec3.atCenterOf(tower).add(0, 18, 0);
+			record("tower_orbit", t + 40, 2);
+		});
+		at(t + 40 + 180, () -> {
+			rec = null;
+			orbit = -1;
+		});
+		int s = t + 230;
+		Vec3[] views = { new Vec3(-30, 10, 26), new Vec3(34, 22, 0), new Vec3(0, 50, 30) };
+		String[] vn = { "tower_outside_door", "tower_outside_east", "tower_dome_above" };
+		for (int i = 0; i < views.length; i++) {
+			int k = i;
+			at(s + i * 12, () -> camPos = Vec3.atCenterOf(tower).add(views[k]));
+			at(s + i * 12 + 8, () -> shot(mc, vn[k]));
+		}
+		// inside: floor by floor, first person
+		int in = s + 40;
+		at(in, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		for (int f = 0; f < 5; f++) {
+			int ff = f;
+			at(in + 2 + f * 20, () -> server(mc, p -> p.connection.teleport(tower.getX() + 4.5, tower.getY() + 1 + ff * 7, tower.getZ() + 0.5, 90f, 5f)));
+			at(in + 2 + f * 20 + 16, () -> shot(mc, "tower_floor_" + ff));
+		}
+		int top = in + 110;
+		at(top, () -> server(mc, p -> p.connection.teleport(altar.getX() + 0.5, altar.getY(), altar.getZ() + 3.5, 180f, 25f)));
+		at(top + 16, () -> shot(mc, "tower_altar_top"));
+		return top + 20;
+	}
+
+	// ---------------------------------------------------------------- 2: the grimoire refuses a powered player, then wakes the Devil
+	private static int planGrimoire(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = false;
+			server(mc, p -> {
+				com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.vision.Vision.grant(p));
+				say(p, "With Vision's power: right-click the grimoire");
+				AstaGrimoire.offer(p, altar);
+			});
+		});
+		at(t + 14, () -> shot(mc, "grimoire_refuses_powered"));
+		at(t + 20, () -> server(mc, p -> {
+			com.projecthero.mod.vision.Vision.revoke(p);
+			mc.gui.getChat().clearMessages(false);
+			say(p, "Powerless now: right-click the grimoire");
+		}));
+		at(t + 30, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camY = 1.4;
+			camRel = new Vec3(5.5, 2.5, 5.5);
+			record("grimoire_devil_wakes", t + 30, 2);
+		});
+		at(t + 32, () -> server(mc, p -> AstaGrimoire.offer(p, altar)));
+		at(t + 50, () -> shot(mc, "grimoire_devil_wakes"));
+		at(t + 130, () -> shot(mc, "grimoire_devil_fight"));
+		at(t + 200, () -> camRel = new Vec3(-6, 3, 6));
+		at(t + 240, () -> shot(mc, "grimoire_devil_fight_2"));
+		at(t + 280, () -> server(mc, p -> {
+			for (GrimoireDevil d : p.serverLevel().getEntitiesOfClass(GrimoireDevil.class, p.getBoundingBox().inflate(40))) {
+				d.setHealth(d.getMaxHealth() * 0.45f); // phase 2: the roar and the curse ring
+				d.hurt(p.damageSources().playerAttack(p), 1f);
+			}
+		}));
+		at(t + 340, () -> shot(mc, "grimoire_devil_phase2"));
+		at(t + 380, () -> server(mc, p -> {
+			for (GrimoireDevil d : p.serverLevel().getEntitiesOfClass(GrimoireDevil.class, p.getBoundingBox().inflate(40))) {
+				d.hurt(p.damageSources().playerAttack(p), Float.MAX_VALUE);
+			}
+		}));
+		at(t + 400, () -> shot(mc, "grimoire_devil_falls"));
+		at(t + 430, () -> {
+			rec = null;
+			shot(mc, "grimoire_you_are_asta");
+		});
+		return t + 440;
+	}
+
+	// ---------------------------------------------------------------- 3: the swords (side view at the golem)
+	private static final Vec3 SIDE_CAM = new Vec3(6.5, 1.6, -4.5);
+
+	private static int planSwords(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			if (!Asta.hasPower(p)) {
+				Asta.grant(p);
+			}
+			Asta.unlockKatana(p);
+			Asta.setMastery(p, AstaConfig.FULL_MASTERY);
+			home(p);
+			dummy(p, 3.2);
+		}));
+		at(t + 2, () -> {
+			camY = 1.2;
+			camPos = null;
+			camLook = null;
+			camRel = SIDE_CAM;
+		});
+		int s = t + 10;
+		AstaSword[] swords = { AstaSword.SLAYER, AstaSword.DWELLER, AstaSword.DESTROYER, AstaSword.KATANA };
+		for (AstaSword w : swords) {
+			int w0 = s;
+			String n = w.name().toLowerCase(java.util.Locale.ROOT);
+			at(w0, () -> server(mc, p -> {
+				Asta.setSword(p, w);
+				home(p);
+			}));
+			at(w0 + 6, () -> record("sword_" + n, w0 + 6, 2));
+			at(w0 + 8, () -> use(mc, AstaAbilityManager.COMBO));
+			at(w0 + 16, () -> shot(mc, "sword_" + n + "_combo"));
+			at(w0 + 22, () -> use(mc, AstaAbilityManager.COMBO));
+			at(w0 + 36, () -> use(mc, AstaAbilityManager.COMBO));
+			at(w0 + 52, () -> use(mc, AstaAbilityManager.SLASH));
+			at(w0 + 58, () -> shot(mc, "sword_" + n + "_slash"));
+			at(w0 + 80, () -> rec = null);
+			s += 86;
+		}
+		// the first-person view of each sword
+		int fp = s;
+		at(fp, () -> {
+			camRel = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		for (int i = 0; i < swords.length; i++) {
+			AstaSword w = swords[i];
+			at(fp + 2 + i * 10, () -> server(mc, p -> Asta.setSword(p, w)));
+			at(fp + 9 + i * 10, () -> shot(mc, "sword_" + w.name().toLowerCase(java.util.Locale.ROOT) + "_first_person"));
+		}
+		return fp + 48;
+	}
+
+	// ---------------------------------------------------------------- 4: the forms (turntable stills + a short clip each)
+	private static int planForms(Minecraft mc, int t) {
+		Vec3[] views = { new Vec3(0, 0.3, -3.0), new Vec3(2.2, 0.6, -2.2), new Vec3(0, 0.4, 3.0), new Vec3(-2.6, 0.4, 0.4) };
+		String[] vn = { "front", "three_quarter", "back", "side" };
+		int s = t;
+		at(s, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = false;
+			server(mc, p -> {
+				Asta.unlockDevilUnion(p);
+				Asta.setMastery(p, AstaConfig.MASTERY_MAX);
+				Asta.setSword(p, AstaSword.SLAYER);
+				for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(80))) {
+					g.discard();
+				}
+			});
+		});
+		s += 4;
+		for (AstaForm f : AstaForm.values()) {
+			int f0 = s;
+			String n = f.name().toLowerCase(java.util.Locale.ROOT);
+			at(f0, () -> server(mc, p -> {
+				Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+				Asta.setForm(p, f);
+				home(p);
+			}));
+			for (int i = 0; i < views.length; i++) {
+				int k = i;
+				at(f0 + 14 + i * 8, () -> {
+					camY = 1.0;
+					camRel = views[k];
+				});
+				at(f0 + 20 + i * 8, () -> shot(mc, "form_" + n + "_" + vn[k]));
+			}
+			int c = f0 + 20 + views.length * 8;
+			// a short clip: Base and partial leap, full and Union fly
+			at(c, () -> {
+				camRel = new Vec3(7, 3, 4);
+				record("form_" + n, c, 2);
+			});
+			at(c + 2, () -> use(mc, AstaAbilityManager.LEAP));
+			at(c + 24, () -> server(mc, p -> {
+				if (Asta.isFlying(p)) {
+					p.setDeltaMovement(p.getLookAngle().scale(0.9).add(0, 0.25, 0));
+					p.hurtMarked = true;
+				}
+			}));
+			at(c + 30, () -> shot(mc, "form_" + n + "_in_the_air"));
+			at(c + 60, () -> {
+				rec = null;
+				server(mc, p -> {
+					if (Asta.isFlying(p)) {
+						AstaMoves.use(p, AstaAbilityManager.LEAP); // land
+					}
+				});
+			});
+			s = c + 80;
+		}
+		return s;
+	}
+
+	// ---------------------------------------------------------------- 5: the supers per form (Z tap, hold Z, Shift+Z)
+	private static int planSupers(Minecraft mc, int t) {
+		int s = t;
+		AstaForm[] forms = { AstaForm.BASE, AstaForm.BLACK_FULL, AstaForm.DEVIL_UNION };
+		String[][] moves = { { AstaAbilityManager.CLEAVE, "z_tap" }, { AstaAbilityManager.RUSH, "z_hold" }, { AstaAbilityManager.BLINK, "shift_z" } };
+		for (AstaForm f : forms) {
+			for (String[] m : moves) {
+				int m0 = s;
+				String n = f.name().toLowerCase(java.util.Locale.ROOT) + "_" + m[1];
+				at(m0, () -> server(mc, p -> {
+					Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+					Asta.setForm(p, f);
+					home(p);
+					p.setYRot(180f);
+					dummy(p, m[0].equals(AstaAbilityManager.BLINK) ? 12 : 4.5);
+					for (int i = 0; i < 3; i++) { // a small crowd for the area supers
+						net.minecraft.world.entity.monster.Zombie z = EntityType.ZOMBIE.create(p.serverLevel());
+						z.setNoAi(true);
+						z.moveTo(base.getX() + 0.5 + (i - 1) * 3.5, base.getY(), base.getZ() + 0.5 - 3 + (i == 1 ? -3 : 0), 0f, 0f);
+						p.serverLevel().addFreshEntity(z);
+					}
+				}));
+				at(m0 + 4, () -> {
+					camY = 1.2;
+					camRel = new Vec3(8, 4, -5);
+					record("super_" + n, m0 + 4, 2);
+				});
+				at(m0 + 8, () -> server(mc, p -> {
+					// the blink needs the golem in the crosshair
+					p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+				}));
+				at(m0 + 10, () -> use(mc, m[0]));
+				at(m0 + 16, () -> shot(mc, "super_" + n + "_a"));
+				at(m0 + 30, () -> shot(mc, "super_" + n + "_b"));
+				at(m0 + 70, () -> {
+					rec = null;
+					server(mc, p -> {
+						for (net.minecraft.world.entity.monster.Zombie z : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,
+								p.getBoundingBox().inflate(40))) {
+							z.discard();
+						}
+					});
+				});
+				s += 76;
+			}
+		}
+		return s;
+	}
+
+	// ---------------------------------------------------------------- 6: the Inner Devil fight
+	private static int planHeart(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			Asta.setForm(p, AstaForm.BASE);
+			// a fresh Asta with the training but no Union yet
+			Asta.revoke(p);
+			Asta.grant(p);
+			Asta.setMastery(p, AstaConfig.DEVIL_MASTERY);
+			Asta.pickForm(p, AstaForm.DEVIL_UNION);
+		}));
+		at(t + 40, () -> {
+			camY = 1.4;
+			camRel = new Vec3(6, 3.5, 6);
+			record("inner_devil", t + 40, 2);
+		});
+		at(t + 60, () -> shot(mc, "inner_devil_arena"));
+		at(t + 120, () -> server(mc, p -> {
+			Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+			Asta.clearCooldowns(p);
+			AstaMoves.use(p, AstaAbilityManager.SLASH);
+		}));
+		at(t + 150, () -> shot(mc, "inner_devil_fight"));
+		at(t + 200, () -> server(mc, p -> {
+			for (GrimoireDevil d : p.serverLevel().getEntitiesOfClass(GrimoireDevil.class, p.getBoundingBox().inflate(40))) {
+				d.hurt(p.damageSources().playerAttack(p), Float.MAX_VALUE);
+			}
+		}));
+		at(t + 230, () -> shot(mc, "inner_devil_won"));
+		at(t + 260, () -> {
+			rec = null;
+			server(mc, p -> Asta.pickForm(p, AstaForm.DEVIL_UNION));
+		});
+		at(t + 280, () -> shot(mc, "devil_union_unlocked"));
+		// the HUD and the I-page
+		at(t + 290, () -> {
+			camRel = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false;
+		});
+		at(t + 300, () -> shot(mc, "hud_union"));
+		at(t + 304, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen()));
+		at(t + 316, () -> shot(mc, "ipage_moves"));
+		at(t + 318, () -> {
+			if (mc.screen != null) {
+				mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_DOWN, 0, 0);
+			}
+		});
+		at(t + 326, () -> shot(mc, "ipage_moves_2"));
+		at(t + 330, () -> mc.setScreen(null));
+		at(t + 334, () -> server(mc, p -> Asta.setForm(p, AstaForm.BASE)));
+		at(t + 338, () -> mc.setScreen(new com.projecthero.mod.client.asta.AstaFormWheelScreen()));
+		at(t + 350, () -> shot(mc, "form_wheel"));
+		at(t + 354, () -> mc.setScreen(null));
+		return t + 360;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = planTower(mc, 0);
+		t = planGrimoire(mc, t);
+		t = planSwords(mc, t);
+		t = planForms(mc, t);
+		t = planSupers(mc, t);
+		t = planHeart(mc, t);
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] plan length " + t + " ticks");
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(AstaFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, AstaFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		if (orbit >= 0 && tower != null) {
+			orbit += Math.PI * 2 / 180;
+			camPos = Vec3.atCenterOf(tower).add(Math.sin(orbit) * 42, 20, Math.cos(orbit) * 42);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ASTA_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
