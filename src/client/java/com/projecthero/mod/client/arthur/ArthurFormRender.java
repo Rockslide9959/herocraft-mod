@@ -62,14 +62,22 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		return slim(player) ? SKIN_SLIM : SKIN;
 	}
 
-	/** He is drawn in Arthur's skin outright: in the form, the change finished. Client-safe. */
-	public static boolean skinShows(Player player) {
-		return Arthur.inForm(player) && Arthur.formChange(player, 0f) >= 1f;
+	/**
+	 * v0.18.7: the I page's "Arthur Skin: Hidden" -- the player keeps their own skin, arm and worn armour in the form; the knight's skin,
+	 * the transform, the seal glow and the waist cloth are not drawn. Excalibur, the beams and the HUD don't read this.
+	 */
+	public static boolean hidden(Player player) {
+		return Arthur.skinHidden(player);
 	}
 
-	/** A change into or out of the form is playing. */
+	/** He is drawn in Arthur's skin outright: in the form, the change finished. Client-safe. */
+	public static boolean skinShows(Player player) {
+		return Arthur.inForm(player) && Arthur.formChange(player, 0f) >= 1f && !hidden(player);
+	}
+
+	/** A change into or out of the form is playing (and drawn: not with the skin hidden). */
 	public static boolean changing(Player player) {
-		return Arthur.hasPower(player) && Arthur.formChange(player, 0f) < 1f;
+		return Arthur.hasPower(player) && Arthur.formChange(player, 0f) < 1f && !hidden(player);
 	}
 
 	/** From {@code PlayerModelMixin}: the wearer's own second layer is drawn texel by texel here while a change plays. */
@@ -79,7 +87,7 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 
 	/** From {@code HumanoidArmorLayerMixin}: worn armour would cover the knight's. */
 	public static boolean hidesArmour(Player player) {
-		return Arthur.inForm(player) || changing(player);
+		return (Arthur.inForm(player) && !hidden(player)) || changing(player);
 	}
 
 	/**

@@ -20,6 +20,12 @@ public final class ArthurState {
 	public boolean form;
 	/** v0.18.5: when the form last changed (the armour-forming / dissolving transform plays from here; 0 = never). */
 	public long formChangeAt;
+	/**
+	 * v0.18.7 (user: "add an option to hide the arthur pendragon skin"): the form keeps the player's own skin, worn armour and arm (no
+	 * knight's skin, waist cloth, transform or seal glow). Looks only: the moves, Excalibur, the beams and the HUD are unchanged. A
+	 * preference, so it survives revoking and re-granting the power.
+	 */
+	public boolean skinHidden;
 	/** 0..100. */
 	public float mana;
 	/** 0..13 open seals. */
@@ -86,6 +92,7 @@ public final class ArthurState {
 		t.putBoolean("has_power", hasPower);
 		t.putBoolean("form", form);
 		t.putLong("form_change_at", formChangeAt);
+		t.putBoolean("skin_hidden", skinHidden);
 		t.putFloat("mana", mana);
 		t.putInt("seals", seals);
 		t.putFloat("resolve", resolve);
@@ -124,6 +131,7 @@ public final class ArthurState {
 		s.hasPower = t.getBoolean("has_power");
 		s.form = t.getBoolean("form");
 		s.formChangeAt = t.getLong("form_change_at");
+		s.skinHidden = t.getBoolean("skin_hidden");
 		s.mana = t.getFloat("mana");
 		s.seals = t.getInt("seals");
 		s.resolve = t.getFloat("resolve");

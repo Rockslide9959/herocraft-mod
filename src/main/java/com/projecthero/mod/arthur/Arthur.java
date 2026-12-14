@@ -119,6 +119,26 @@ public final class Arthur {
 		return s != null && s.hasPower && s.form;
 	}
 
+	/** v0.18.7: the Arthur Pendragon skin is hidden (the player's own look shows in the form). Client-safe. */
+	public static boolean skinHidden(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.skinHidden;
+	}
+
+	/**
+	 * v0.18.7: hides or shows the Arthur Pendragon skin (the I page's button, {@code ArthurActionPayload.SKIN_HIDE / SKIN_SHOW}). Saved
+	 * and synced to every client at once. Works with or without the power (it is a preference). False if nothing changed.
+	 */
+	public static boolean setSkinHidden(ServerPlayer player, boolean hidden) {
+		if (state(player).skinHidden == hidden) {
+			return false;
+		}
+		ArthurState n = state(player).copy();
+		n.skinHidden = hidden;
+		save(player, n);
+		return true;
+	}
+
 	/**
 	 * v0.18.5: how far into the current form change he is, 0..1 (1 = settled, in or out of the form). The client draws the armour
 	 * forming / dissolving with it. Client-safe.
@@ -387,6 +407,7 @@ public final class Arthur {
 		HeroTiers.claimPrimary(player, KEY);
 		ArthurState s = new ArthurState();
 		s.hasPower = true;
+		s.skinHidden = old.skinHidden; // v0.18.7: a look preference
 		s.mana = ArthurConfig.MANA_MAX;
 		s.air = true;
 		// v0.18.5: drawing the sword transforms him straight away (H changes back and forth afterwards)
@@ -411,7 +432,9 @@ public final class Arthur {
 
 	public static void revoke(ServerPlayer player) {
 		clearTransient(player);
-		save(player, new ArthurState());
+		ArthurState fresh = new ArthurState();
+		fresh.skinHidden = state(player).skinHidden; // v0.18.7: a look preference
+		save(player, fresh);
 		reconcile(player);
 		removeExcalibur(player, 0);
 		forget(player.getUUID());

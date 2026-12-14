@@ -155,6 +155,11 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
   his movement, turning, falling and a little ambient wind, kicked by the legs and clamped clear of them row by row. The side panel
   is hidden with an elytra on; both are hidden while gliding. It replaces the v0.18.2 painted suit (`ArthurSuitLayer`) and the cape.
   The assets come from `scratchpad/arthur/make_arthur_form.js`.
+- **v0.18.7: hide the skin** (user: "add an option to hide the arthur pendragon skin"). An **Arthur Skin: Shown / Hidden** button
+  on his I page (next to Done; no new key). `ArthurState.skinHidden` (saved, synced to everyone, kept through revoke / re-grant),
+  set by `ArthurActionPayload.SKIN_HIDE / SKIN_SHOW` (never refused by power suppression). Hidden: no knight's skin, no first-person
+  gauntlet, no transform, no seal glow, no waist cloth, and worn armour shows again (`ArthurFormRender.hidden`). Excalibur, Invisible
+  Air, the beams, the HUD, the moves and the server's transform wind / sounds are unchanged.
 - (v0.18.2, replaced) **Suit**: a painted second-skin knight armour and a long deep blue cape (`scratchpad/arthur/make_arthur_suit.js`
   still paints Excalibur and the stone; its suit/cape outputs are unused).
 - **Excalibur**: a JSON handheld model (32x32 texture): gold cross-guard, blue grip, silver blade with a blue fuller; with Invisible
