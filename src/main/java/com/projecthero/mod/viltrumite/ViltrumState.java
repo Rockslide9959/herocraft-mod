@@ -21,11 +21,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * v0.18.7: everything the Viltrumite invasion keeps with the world ({@code data/projecthero_viltrum.dat}, on the overworld): the
+ * v0.18.7: everything the Viltrumite invasion keeps with the world ({@code data/projecthero_viltrum_invasion.dat}, on the overworld): the
  * planet clears and who Viltrum has been told about, the scout, and the invasion itself with its outposts. One per world.
  */
 public final class ViltrumState extends SavedData {
-	public static final String FILE_ID = "projecthero_viltrum";
+	public static final String FILE_ID = "projecthero_viltrum_invasion"; // not "projecthero_viltrum": that is the planet unlock (ViltrumUnlock)
 	private static final SavedData.Factory<ViltrumState> FACTORY = new SavedData.Factory<>(ViltrumState::new, ViltrumState::load, null);
 
 	public enum Scout {

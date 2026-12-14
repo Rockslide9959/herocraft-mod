@@ -213,6 +213,7 @@ public class ViltrumInvasionGameTests implements FabricGameTest {
 	public void thraggArenaStarterScalesAndReportsTheWin(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		clean(level);
+		helper.assertTrue(com.projecthero.mod.space.viltrum.ViltrumArena.duelStarter() != null, "the arena has a duel starter: Thragg");
 		ServerPlayer a = helper.makeMockServerPlayerInLevel(), b = helper.makeMockServerPlayerInLevel();
 		BlockPos centre = helper.absolutePos(new BlockPos(4, 2, 4));
 		ViltrumiteBossEntity t = ThraggDuel.start(level, centre, List.of(a, b));

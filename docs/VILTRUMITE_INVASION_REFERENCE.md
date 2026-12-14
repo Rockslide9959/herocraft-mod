@@ -15,7 +15,7 @@ package only plugs into the arena through `ArenaLink`.
    riders only). `RocketEntity.land()` on Earth calls `landed()` -> INCOMING at +60 s. Arrival: scout boss 9 ahead / 5 up, cinematic
    `viltrum_scout` (215 ticks, three subtitle lines), then FIGHT with a 3:00 timer bar. Timer out -> `escape` (he flies off, chat line)
    -> `ViltrumInvasion.start`. Killed -> NONE, `nextScoutAt = now + 7 days` (the next scout goes to an informed player then).
-3. **Invasion** (`ViltrumInvasion`, stage ACTIVE). Own SavedData (`projecthero_viltrum`, overworld), not `EventInstance` (that is
+3. **Invasion** (`ViltrumInvasion`, stage ACTIVE). Own SavedData (`projecthero_viltrum_invasion`, overworld; `projecthero_viltrum` is the planet unlock), not `EventInstance` (that is
    position-bound with abandon rules). One per world.
    - Day clock: `dayRate(p) = (0.6 + 0.8 p/100) / 24000` days a tick, paused on Peaceful.
    - Pressure: starts 5, `+ (1.2 + totalRadius/100)` a day, core -8, named boss -12, finale at day 30 or 100.
