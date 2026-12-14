@@ -861,6 +861,14 @@ public final class HeroPackGuide {
 			default -> Component.empty();
 		};
 	}
+	/** v0.18.7 Asta (Black Clover): right after Luffy, last so no index moves. */
+	public static int astaChapterIndex() {
+		return luffyChapterIndex() + 1;
+	}
+
+	public static Chapter astaChapter() {
+		return chapters().get(astaChapterIndex());
+	}
 
 	public static Chapter rogueChapter() {
 		return chapters().get(rogueChapterIndex());
@@ -3206,6 +3214,8 @@ public final class HeroPackGuide {
 		}));
 		// v0.18.7: Luffy (luffyChapterIndex), after Doctor Doom so no index moves; filed under Other Heroes
 		out.add(buildLuffyChapter());
+		// v0.18.7: Asta (astaChapterIndex), after Luffy so no index moves; filed under Other Heroes
+		out.add(AstaGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3348,6 +3358,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == luffyChapterIndex()) {
 			return "projecthero:gum_gum_fruit"; // v0.18.7
+		}
+		if (chapterIndex == astaChapterIndex()) {
+			return "projecthero:five_leaf_grimoire"; // v0.18.7
 		}
 		if (chapterIndex == doctorDoomChapterIndex()) {
 			return "projecthero:shard_of_dooms_mask"; // v0.18.7
@@ -3589,6 +3602,7 @@ public final class HeroPackGuide {
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.spin"), 2, CH_SPIN)); // v0.17.3: next to Stands
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.undead"), 2, CH_UNDEAD)); // v0.17.3
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.saiyan"), 2, CH_SAIYAN)); // v0.17.3
+		other.add(new IndexEntry(Component.translatable("projecthero.guide.asta"), 2, astaChapterIndex())); // v0.18.7: Asta (Black Clover)
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.arthur"), 2, arthurChapterIndex())); // v0.18.2: Arthur Pendragon (Fate)
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.luffy"), 2, luffyChapterIndex())); // v0.18.7: Luffy (the Gum-Gum Fruit)
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.dino_charge"), 2, dinoChargeChapterIndex())); // v0.18.2: Power Rangers Dino Charge

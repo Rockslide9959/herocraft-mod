@@ -296,6 +296,11 @@ public final class PowerInfoScreen extends Screen {
 			saiyanPage = true;
 			heroChapter = saiyanTab == 1 ? com.projecthero.mod.hero.guide.HeroPackGuide.saiyanFormsTab(Minecraft.getInstance().player)
 					: com.projecthero.mod.hero.guide.HeroPackGuide.saiyanMovesTab();
+		} else if (heroChapter != null && heroChapter == com.projecthero.mod.hero.guide.HeroPackGuide.astaChapter()) {
+			// v0.18.7: Asta's page uses the same Moves / Forms tabs
+			saiyanPage = true;
+			heroChapter = saiyanTab == 1 ? com.projecthero.mod.hero.guide.AstaGuide.formsTab(Minecraft.getInstance().player)
+					: com.projecthero.mod.hero.guide.AstaGuide.movesTab(Minecraft.getInstance().player);
 		}
 		if (heroChapter != null) {
 			this.heading = net.minecraft.network.chat.Component.empty().append(heroChapter.title())
@@ -634,6 +639,9 @@ public final class PowerInfoScreen extends Screen {
 		}
 		if (com.projecthero.mod.sentry.Sentry.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.sentryChapter(); // v0.17.5
+		}
+		if (com.projecthero.mod.asta.Asta.hasPower(mc.player)) {
+			return com.projecthero.mod.hero.guide.HeroPackGuide.astaChapter(); // v0.18.7
 		}
 		if (com.projecthero.mod.arthur.Arthur.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.arthurChapter(); // v0.18.2

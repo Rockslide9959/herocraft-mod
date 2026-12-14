@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "has_grimoire=false": {
+   "model": "projecthero:block/grimoire_altar"
+  },
+  "has_grimoire=true": {
+   "model": "projecthero:block/grimoire_altar_full"
+  }
+ }
+}

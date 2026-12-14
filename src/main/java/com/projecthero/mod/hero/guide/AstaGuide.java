@@ -1,0 +1,158 @@
+package com.projecthero.mod.hero.guide;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.projecthero.mod.asta.Asta;
+import com.projecthero.mod.asta.AstaConfig;
+import com.projecthero.mod.asta.AstaForm;
+import com.projecthero.mod.asta.data.AstaState;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * v0.18.7 Asta's Guidebook chapter ({@link HeroPackGuide#astaChapterIndex}) and the I menu's two tabs (Moves, Forms), built here so the
+ * shared guide file only gains a few lines. Text lives in {@code assets/projecthero_asta/lang/en_us.json}.
+ */
+public final class AstaGuide {
+	/** {key label, move id} in the HUD's order; each shows the move's name in the three tiers and {@code projecthero.asta.move.<id>.desc}. */
+	public static final String[][] CONTROLS = { { "R", "combo" }, { "Shift+R", "thrust" }, { "G", "slash" }, { "Hold G", "return" },
+			{ "Shift+G", "toss" }, { "Z", "cleave" }, { "Hold Z", "rush" }, { "Shift+Z", "blink" }, { "X", "leap" }, { "Shift+X", "dodge" },
+			{ "C", "parry" }, { "Shift+C", "smash" }, { "V", "switch" }, { "Shift+V", "cleanse" } };
+	static final String[] TOWER = { "tower", "floors", "guards", "archivist", "grimoire", "devil" };
+	static final String[] KIT = { "tough", "anti_magic", "parry", "stamina", "training", "swords", "slayer", "dweller", "destroyer", "katana" };
+	static final String[] FORMS = { "base", "partial", "full", "union", "inner" };
+
+	private AstaGuide() {
+	}
+
+	public static HeroPackGuide.Chapter chapter() {
+		List<Component> lines = new ArrayList<>();
+		lines.add(Component.translatable("projecthero.guide.asta.tier").withStyle(ChatFormatting.GOLD));
+		para(lines, "projecthero.guide.asta.body");
+		blank(lines);
+		sections(lines, TOWER);
+		sections(lines, KIT);
+		sections(lines, FORMS);
+		controls(lines, null);
+		head(lines, "projecthero.guide.asta.commands");
+		para(lines, "projecthero.guide.asta.commands.body");
+		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta"), lines);
+	}
+
+	/** The I menu's Moves tab: the kit, the swords, training (with his progress) and every key. */
+	public static HeroPackGuide.Chapter movesTab(Player p) {
+		List<Component> lines = new ArrayList<>();
+		lines.add(Component.translatable("projecthero.guide.asta.tier").withStyle(ChatFormatting.GOLD));
+		para(lines, "projecthero.guide.asta.body");
+		blank(lines);
+		progress(lines, p);
+		sections(lines, KIT);
+		controls(lines, p == null ? null : Asta.form(p));
+		head(lines, "projecthero.guide.asta.commands");
+		para(lines, "projecthero.guide.asta.commands.body");
+		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta.tab.moves"), lines);
+	}
+
+	/** The I menu's Forms tab: each form, how it unlocks (his own progress) and what its moves become. */
+	public static HeroPackGuide.Chapter formsTab(Player p) {
+		List<Component> lines = new ArrayList<>();
+		para(lines, "projecthero.guide.asta.tab.forms.intro");
+		blank(lines);
+		progress(lines, p);
+		for (AstaForm f : AstaForm.values()) {
+			boolean open = p == null || Asta.unlocked(p, f);
+			lines.add(Component.translatable(f.nameKey()).withStyle(f == AstaForm.DEVIL_UNION ? ChatFormatting.RED : ChatFormatting.GOLD, ChatFormatting.BOLD)
+					.append(Component.literal("  ")).append(Component.translatable(open ? "projecthero.guide.asta.unlocked" : "projecthero.guide.asta.locked")
+							.withStyle(open ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)));
+			String key = switch (f) {
+				case BASE -> "base";
+				case BLACK_PARTIAL -> "partial";
+				case BLACK_FULL -> "full";
+				case DEVIL_UNION -> "union";
+			};
+			para(lines, "projecthero.guide.asta." + key + ".body");
+			// v0.18.7 (user: A tier, Devil Union a lower S tier): the form's damage cut, all hits and magic hits
+			float all = com.projecthero.mod.asta.AstaDamage.tierFactor(f), magic = all * com.projecthero.mod.asta.AstaDamage.magicFactor(f);
+			lines.add(Component.translatable("projecthero.guide.asta.form_tough", Math.round((1f - all) * 100f), Math.round((1f - magic) * 100f))
+					.withStyle(ChatFormatting.AQUA));
+			if (f == AstaForm.DEVIL_UNION) {
+				para(lines, "projecthero.guide.asta.inner.body");
+			}
+			List<Component> moves = new ArrayList<>();
+			for (String[] row : CONTROLS) {
+				moves.add(Component.literal(row[0] + ": ").withStyle(ChatFormatting.YELLOW).append(moveName(row[1], f).copy().withStyle(ChatFormatting.WHITE)));
+			}
+			Component joined = Component.empty();
+			for (int i = 0; i < moves.size(); i++) {
+				if (i > 0) {
+					((net.minecraft.network.chat.MutableComponent) joined).append(Component.literal("  ").withStyle(ChatFormatting.DARK_GRAY));
+				}
+				((net.minecraft.network.chat.MutableComponent) joined).append(moves.get(i));
+			}
+			lines.add(joined);
+			blank(lines);
+		}
+		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta.tab.forms"), lines);
+	}
+
+	public static Component moveName(String id, AstaForm f) {
+		if ("leap".equals(id) && f == AstaForm.BLACK_FULL) {
+			return Component.translatable("projecthero.asta.move.leap.fly");
+		}
+		return Component.translatable("projecthero.asta.move." + id + "." + f.tier());
+	}
+
+	private static void progress(List<Component> lines, Player p) {
+		AstaState s = p == null ? null : Asta.peek(p);
+		if (s == null || !s.hasPower) {
+			return;
+		}
+		head(lines, "projecthero.guide.asta.progress");
+		lines.add(Component.translatable("projecthero.guide.asta.progress.mastery", s.mastery, AstaConfig.MASTERY_MAX).withStyle(ChatFormatting.WHITE));
+		int[] at = { AstaConfig.PARTIAL_MASTERY, AstaConfig.KATANA_MASTERY, AstaConfig.FULL_MASTERY, AstaConfig.DEVIL_MASTERY };
+		String[] what = { "partial", "katana", "full", "inner" };
+		for (int i = 0; i < at.length; i++) {
+			boolean done = i == 3 ? s.devilUnion : s.mastery >= at[i] || (i == 1 && s.katana);
+			lines.add(Component.literal(done ? " \u2714 " : " \u2022 ").withStyle(done ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)
+					.append(Component.translatable("projecthero.guide.asta.progress." + what[i], at[i]).withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
+		}
+		blank(lines);
+	}
+
+	private static void controls(List<Component> lines, AstaForm form) {
+		head(lines, "projecthero.guide.asta.controls");
+		for (String[] row : CONTROLS) {
+			Component names = form != null ? moveName(row[1], form)
+					: moveName(row[1], AstaForm.BASE).copy().append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY))
+							.append(moveName(row[1], AstaForm.BLACK_PARTIAL)).append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY))
+							.append(moveName(row[1], AstaForm.DEVIL_UNION));
+			lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD).append(names.copy().withStyle(ChatFormatting.WHITE)));
+			para(lines, "projecthero.asta.move." + row[1] + ".desc");
+		}
+		lines.add(Component.literal(" H  ").withStyle(ChatFormatting.GOLD).append(Component.translatable("projecthero.guide.asta.h").withStyle(ChatFormatting.WHITE)));
+		blank(lines);
+	}
+
+	private static void sections(List<Component> lines, String[] keys) {
+		for (String k : keys) {
+			head(lines, "projecthero.guide.asta." + k);
+			para(lines, "projecthero.guide.asta." + k + ".body");
+			blank(lines);
+		}
+	}
+
+	private static void para(List<Component> lines, String key) {
+		lines.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+	}
+
+	private static void head(List<Component> lines, String key) {
+		lines.add(Component.translatable(key).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+	}
+
+	private static void blank(List<Component> lines) {
+		lines.add(Component.empty());
+	}
+}

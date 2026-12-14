@@ -41,6 +41,9 @@ public enum FlightSpeeds {
 	MAX_STEEL(17, 45, 65, 0x2F8CFF),
 	BLUE_BEETLE(17, 45, 65, 0x3FA0FF),
 	ROGUE(17, 45, 65, 0xF2C230),
+	/** v0.18.7 Asta: Black Asta (both wings) and Devil Union. */
+	ASTA_BLACK(17, 42, 60, 0x2A2530),
+	ASTA_UNION(17, 50, 74, 0xD01E2E),
 
 	FALCON(16, 36, 50, 0xFF6A3C),
 	CYBORG(16, 36, 50, 0x66D0FF),
@@ -164,6 +167,11 @@ public enum FlightSpeeds {
 	 * The flight this player is flying right now, or null (on foot, a creative flight, a glide, a held thrust). Works on both sides, in
 	 * the order of {@code client.flight.DirectionalFlight#tune}.
 	 */
+	/** v0.18.7 Asta's flight by form. */
+	public static FlightSpeeds asta(Player p) {
+		return com.projecthero.mod.asta.Asta.inUnion(p) ? ASTA_UNION : ASTA_BLACK;
+	}
+
 	public static FlightSpeeds of(Player p) {
 		if (p == null || p.isPassenger() || p.isSpectator() || p.isFallFlying()) {
 			return null;
@@ -197,6 +205,9 @@ public enum FlightSpeeds {
 		}
 		if (com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(p)) {
 			return ADAM_WARLOCK;
+		}
+		if (com.projecthero.mod.asta.Asta.isFlying(p)) {
+			return asta(p);
 		}
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(p)) {
 			return saiyan(com.projecthero.mod.saiyan.Saiyan.form(p));

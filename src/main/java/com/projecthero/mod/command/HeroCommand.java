@@ -509,6 +509,7 @@ public final class HeroCommand {
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
+			case "asta" -> com.projecthero.mod.asta.Asta.revoke(target); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				if (com.projecthero.mod.hero.HeroTiers.holdsHero(target, hero)) {

@@ -150,6 +150,7 @@ public final class ModCreativeTab {
 				if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("adam_warlock")) {
 					com.projecthero.mod.adamwarlock.AdamWarlockPod.addToCreativeTab(output); // v0.18.2: Adam Warlock -- the Sovereign Birthing Pod
 				}
+				com.projecthero.mod.asta.AstaItems.addToCreativeTab(output); // v0.18.7: Asta -- the five-leaf grimoire, the altar, the swords
 				if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("arthur")) {
 					com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(output); // v0.18.2: Arthur -- the Sword in the Stone, Excalibur
 				}

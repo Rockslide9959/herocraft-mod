@@ -209,6 +209,10 @@ public class HardLightConstructEntity extends Entity {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
+		if (!level().isClientSide() && com.projecthero.mod.combat.AntiMagic.pierces(source)) {
+			discard(); // v0.18.7: anti-magic cuts a hard-light construct apart
+			return true;
+		}
 		return false;
 	}
 

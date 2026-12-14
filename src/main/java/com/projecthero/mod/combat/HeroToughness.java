@@ -50,6 +50,7 @@ public final class HeroToughness {
 			new Rule("sentry", com.projecthero.mod.sentry.Sentry::hasPower),
 			new Rule("ghost_rider", com.projecthero.mod.ghostrider.GhostRider::hasPower),
 			new Rule("doctor_fate", com.projecthero.mod.doctorfate.DoctorFate::hasPower),
+			new Rule("asta", com.projecthero.mod.asta.Asta::hasPower), // v0.18.7
 			// free fliers
 			new Rule("undead", com.projecthero.mod.undead.Undead::hasPower), // double-tap flight, any time
 			new Rule("max_steel_flight", p -> com.projecthero.mod.maxsteel.MaxSteel.isTransformed(p)

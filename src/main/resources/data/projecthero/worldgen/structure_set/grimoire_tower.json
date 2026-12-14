@@ -1,0 +1,12 @@
+{
+  "structures": [
+    { "structure": "projecthero:grimoire_tower", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1857204613,
+    "spacing": 48,
+    "separation": 20,
+    "frequency": 0.6
+  }
+}

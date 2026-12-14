@@ -262,6 +262,64 @@ public class ArthurGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7 (user): the Trial of the Stone -- three presses in the gold, each step rises the sword, and the third draws Caliburn. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void stoneTrialThreeHitsDrawCaliburn(GameTestHelper helper) {
+		BlockPos rel = new BlockPos(3, 2, 3);
+		helper.setBlock(rel.below(), Blocks.STONE);
+		helper.setBlock(rel, ArthurItems.SWORD_IN_STONE.defaultBlockState());
+		BlockPos abs = helper.absolutePos(rel);
+		ServerPlayer p = mock(helper, 2, 2);
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.start(p, abs), "an empty hand grips the hilt");
+		ServerPlayer q = mock(helper, 4, 4);
+		helper.assertFalse(com.projecthero.mod.arthur.StoneTrial.start(q, abs), "the stone is busy while he tries");
+		float lastWidth = 2f;
+		for (int i = 0; i < com.projecthero.mod.arthur.StoneTrial.STEPS; i++) {
+			var a = com.projecthero.mod.arthur.StoneTrial.attempt(p);
+			helper.assertTrue(a != null && a.step == i, "step " + i);
+			helper.assertTrue(a.width < lastWidth, "the gold narrows each step");
+			lastWidth = a.width;
+			helper.assertFalse(Arthur.hasPower(p), "no power before the last hit");
+			com.projecthero.mod.arthur.StoneTrial.press(p, com.projecthero.mod.arthur.StoneTrial.aim(p, true));
+			if (i < com.projecthero.mod.arthur.StoneTrial.STEPS - 1) {
+				helper.assertTrue(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.RISE) == i + 1, "the sword rises a step");
+			}
+		}
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.attempt(p) == null, "the trial is over");
+		helper.assertTrue(Arthur.hasPower(p), "three in a row make him Arthur");
+		helper.assertTrue(Arthur.stage(p) == ArthurState.CALIBURN && holds(p, ArthurItems.CALIBURN), "the stone gives Caliburn");
+		helper.assertTrue(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.PULLED), "the stone is left empty");
+		p.discard();
+		q.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: a miss -- the sword sinks back, nothing is granted, and he waits 10 s before he can grip it again. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void stoneTrialMissWaitsAndGrantsNothing(GameTestHelper helper) {
+		BlockPos rel = new BlockPos(3, 2, 3);
+		helper.setBlock(rel.below(), Blocks.STONE);
+		helper.setBlock(rel, ArthurItems.SWORD_IN_STONE.defaultBlockState());
+		BlockPos abs = helper.absolutePos(rel);
+		ServerPlayer p = mock(helper, 2, 2);
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.start(p, abs), "he grips the hilt");
+		com.projecthero.mod.arthur.StoneTrial.press(p, com.projecthero.mod.arthur.StoneTrial.aim(p, true));
+		helper.assertTrue(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.RISE) == 1, "one step up");
+		com.projecthero.mod.arthur.StoneTrial.press(p, com.projecthero.mod.arthur.StoneTrial.aim(p, false));
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.attempt(p) == null, "a miss ends the trial");
+		helper.assertFalse(Arthur.hasPower(p), "a miss grants nothing");
+		helper.assertTrue(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.RISE) == 0, "the sword sinks back");
+		helper.assertFalse(helper.getBlockState(rel).getValue(ArthurItems.SwordInStoneBlock.PULLED), "the sword stays in the stone");
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.onCooldown(p), "he has to wait");
+		helper.assertFalse(com.projecthero.mod.arthur.StoneTrial.start(p, abs), "no new try while waiting");
+		ServerPlayer q = mock(helper, 4, 4);
+		helper.assertTrue(com.projecthero.mod.arthur.StoneTrial.start(q, abs), "someone else may try straight away");
+		helper.assertFalse(com.projecthero.mod.arthur.StoneTrial.onCooldown(q), "his wait is his own");
+		p.discard();
+		q.discard();
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void swordInTheStoneGrantsOnce(GameTestHelper helper) {
 		BlockPos rel = new BlockPos(3, 2, 3);

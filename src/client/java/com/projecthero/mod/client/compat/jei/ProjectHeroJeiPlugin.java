@@ -48,6 +48,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
+		// v0.18.7 Asta: where the five-leaf grimoire is and who it opens for
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.GRIMOIRE_ALTAR_ITEM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));
 		// v0.18.7 Arthur Pendragon: the Fate unlock order (stone -> Caliburn -> fragments in a lake -> Excalibur)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.SWORD_IN_STONE_ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.sword_in_the_stone"));

@@ -1,6 +1,22 @@
 {
   "variants": {
-    "pulled=false": { "model": "projecthero:block/sword_in_the_stone" },
-    "pulled=true": { "model": "projecthero:block/sword_in_the_stone_pulled" }
+    "pulled=false,rise=0": {
+      "model": "projecthero:block/sword_in_the_stone"
+    },
+    "pulled=false,rise=1": {
+      "model": "projecthero:block/sword_in_the_stone_rise1"
+    },
+    "pulled=false,rise=2": {
+      "model": "projecthero:block/sword_in_the_stone_rise2"
+    },
+    "pulled=true,rise=0": {
+      "model": "projecthero:block/sword_in_the_stone_pulled"
+    },
+    "pulled=true,rise=1": {
+      "model": "projecthero:block/sword_in_the_stone_pulled"
+    },
+    "pulled=true,rise=2": {
+      "model": "projecthero:block/sword_in_the_stone_pulled"
+    }
   }
 }

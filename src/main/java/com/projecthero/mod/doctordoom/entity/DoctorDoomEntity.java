@@ -287,6 +287,9 @@ public class DoctorDoomEntity extends Monster {
 		if (transitioning() || beaten) {
 			return false;
 		}
+		if (shieldUp() && com.projecthero.mod.combat.AntiMagic.pierces(source)) {
+			breakShield(level); // v0.18.7: anti-magic (Asta) cuts the sorcery shield down and the hit lands
+		}
 		if (shieldUp()) {
 			shieldHp -= amount;
 			threat.record(source, amount);

@@ -109,7 +109,7 @@ public final class DoctorFateDamage {
 			return true;
 		}
 		boolean fate = DoctorFate.hasPower(victim);
-		boolean warded = DoctorFateSpells.inWard(victim);
+		boolean warded = DoctorFateSpells.inWard(victim) && !com.projecthero.mod.combat.AntiMagic.pierces(source); // v0.18.7: anti-magic ignores wards
 		if (!fate && !warded) {
 			return true;
 		}
@@ -119,7 +119,7 @@ public final class DoctorFateDamage {
 			if (helmet && source.is(DamageTypes.WITHER)) {
 				return false;
 			}
-			if (DoctorFate.shieldUp(victim)) {
+			if (DoctorFate.shieldUp(victim) && !com.projecthero.mod.combat.AntiMagic.pierces(source)) {
 				Vec3 from = source.getSourcePosition();
 				if (from == null && source.getEntity() != null) {
 					from = source.getEntity().position();
