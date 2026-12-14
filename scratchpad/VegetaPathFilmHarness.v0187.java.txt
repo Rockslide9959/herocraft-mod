@@ -1,0 +1,482 @@
+// TEMP-HARNESS copy (v0.18.7 the Vegeta path: the path screen after Vegeta's trial, Galick Gun, Final Flash, Big Bang Attack, Blue Evolved,
+// Ultra Ego (with its Ego meter), and the Prince's controlled Great Ape). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install VegetaPathFilmHarness VegetaPathCamMixin
+//   write run/vegetapathfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove VegetaPathFilmHarness VegetaPathCamMixin
+// Closes itself; a watchdog halts the JVM after 9 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.GrantChooserScreen;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanPath;
+import com.projecthero.mod.saiyan.SaiyanUltraEgo;
+import com.projecthero.mod.saiyan.kit.SaiyanKit;
+import com.projecthero.mod.saiyan.kit.VegetaKit;
+import com.projecthero.mod.saiyan.trial.VegetaEntity;
+import com.projecthero.mod.saiyan.trial.VegetaTrial;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/vegetapathfilm.flag = "<out dir>". */
+public final class VegetaPathFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 2;
+	private static int phaseWatch, fightAt;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("vegetapathfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(VegetaPathFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "vegetapathfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		home(p);
+	}
+
+	/** Facing north (-z). */
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	/** An iron golem standing still {@code dist} blocks in front (north), to take the hits. */
+	private static void dummy(ServerPlayer p, double dist) {
+		for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(80))) {
+			g.discard();
+		}
+		IronGolem g = EntityType.IRON_GOLEM.create(p.serverLevel());
+		g.setNoAi(true);
+		g.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - dist, 0f, 0f);
+		g.setYHeadRot(0f);
+		g.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+		g.setHealth(1000);
+		p.serverLevel().addFreshEntity(g);
+	}
+
+	// ---------------------------------------------------------------- 1: the trial won, then the path screen
+	private static int planTrial(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				Saiyan.revoke(p);
+				home(p);
+				p.getInventory().clearContent();
+				p.getInventory().selected = 0;
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+				p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 999999, 3, false, false));
+				System.out.println("[HARNESS] trial " + VegetaTrial.startFightForTest(p));
+			});
+			phaseWatch = 1;
+			fightAt = t;
+		});
+		return t;
+	}
+
+	private static void tickTrial(Minecraft mc, int s) {
+		if (phaseWatch == 0 || phaseWatch >= 4) {
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		ServerPlayer p = srv == null || srv.getPlayerList().getPlayers().isEmpty() ? null : srv.getPlayerList().getPlayers().get(0);
+		if (p == null) {
+			return;
+		}
+		VegetaTrial.Phase ph = VegetaTrial.phase(p);
+		if (phaseWatch == 1 && ph == VegetaTrial.Phase.WIN) {
+			phaseWatch = 2;
+			System.out.println("[HARNESS] won at " + s);
+			record("trial_win_to_path", s, 2);
+		}
+		if (phaseWatch >= 1 && phaseWatch <= 2 && mc.screen instanceof GrantChooserScreen) {
+			phaseWatch = 4;
+			System.out.println("[HARNESS] path screen at " + s + " saiyan=" + Saiyan.hasPower(p));
+			pathScreen(mc, s);
+			return;
+		}
+		if (phaseWatch == 1 && s - fightAt > 900) {
+			// fallback: never won -- open the question directly so the rest still films
+			phaseWatch = 2;
+			System.out.println("[HARNESS] trial not won, offering directly");
+			server(mc, pl -> {
+				Saiyan.grant(pl);
+				SaiyanPath.offer(pl);
+			});
+		}
+		if (phaseWatch == 1 && s % 10 == 0) {
+			server(mc, pl -> {
+				VegetaEntity v = VegetaTrial.vegeta(pl);
+				if (v == null) {
+					return;
+				}
+				Vec3 d = v.position().subtract(pl.position());
+				float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+				pl.connection.teleport(pl.getX(), pl.getY(), pl.getZ(), yaw, 5f);
+				pl.swing(InteractionHand.MAIN_HAND, true);
+				pl.attack(v);
+			});
+		}
+	}
+
+	private static int next;
+
+	private static void pathScreen(Minecraft mc, int s) {
+		at(s + 4, () -> rec = null);
+		at(s + 10, () -> shot(mc, "path_01_screen"));
+		at(s + 14, () -> {
+			if (mc.screen != null) {
+				mc.screen.keyPressed(GLFW.GLFW_KEY_2, 0, 0); // the Prince's card
+			}
+		});
+		at(s + 24, () -> shot(mc, "path_02_chosen_chat"));
+		at(s + 44, () -> server(mc, p -> System.out.println("[HARNESS] path vegeta=" + SaiyanPath.vegeta(p))));
+		int n = planMoves(mc, s + 50);
+		n = planForms(mc, n);
+		n = planApe(mc, n);
+		at(n, () -> {
+			rec = null;
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	// ---------------------------------------------------------------- 2: the moves
+	private static final Vec3 SIDE_CAM = new Vec3(6.5, 1.2, -5.5);
+
+	private static int planMoves(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				if (!SaiyanPath.vegeta(p)) {
+					SaiyanPath.set(p, true);
+				}
+				SaiyanForms.unlockAll(p, true);
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				p.getInventory().clearContent();
+				home(p);
+				dummy(p, 14);
+			});
+			camY = 1.2;
+			camRel = SIDE_CAM;
+		});
+		// the Galick Gun: charge 2 s, fire
+		int g = t + 20;
+		at(g, () -> record("galick_gun", g, 2));
+		at(g + 2, () -> server(mc, p -> SaiyanKit.press(p, SaiyanKit.GALICK, true)));
+		at(g + 24, () -> shot(mc, "galick_charge"));
+		at(g + 42, () -> server(mc, p -> SaiyanKit.press(p, SaiyanKit.GALICK, false)));
+		at(g + 60, () -> shot(mc, "galick_fire"));
+		at(g + 60, () -> {
+			camRel = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		at(g + 66, () -> shot(mc, "galick_fire_first_person"));
+		at(g + 70, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camRel = SIDE_CAM;
+		});
+		at(g + 150, () -> rec = null);
+		// the Final Flash: arms wide, 3 s at least, the palms forward
+		int f = g + 160;
+		at(f, () -> server(mc, p -> {
+			SaiyanKit.resetCooldowns(p);
+			home(p);
+			dummy(p, 16);
+		}));
+		at(f + 4, () -> {
+			camRel = new Vec3(7.5, 1.5, -7.0);
+			record("final_flash", f + 4, 2);
+		});
+		at(f + 6, () -> server(mc, p -> {
+			SaiyanKit.press(p, VegetaKit.FINAL_FLASH, true);
+			SaiyanKit.press(p, VegetaKit.FINAL_FLASH, false);
+		}));
+		at(f + 36, () -> shot(mc, "final_flash_charge_arms_wide"));
+		at(f + 76, () -> shot(mc, "final_flash_fire"));
+		at(f + 78, () -> camRel = new Vec3(-2.5, 1.0, 3.5));
+		at(f + 84, () -> shot(mc, "final_flash_fire_behind"));
+		at(f + 86, () -> camRel = new Vec3(7.5, 1.5, -7.0));
+		at(f + 180, () -> rec = null);
+		// the Big Bang Attack (Super Saiyan 3)
+		int b = f + 190;
+		at(b, () -> server(mc, p -> {
+			SaiyanKit.resetCooldowns(p);
+			SaiyanForms.set(p, SaiyanForm.SSJ3);
+			home(p);
+			dummy(p, 12);
+		}));
+		at(b + 40, () -> {
+			camRel = new Vec3(6.0, 1.5, -6.0);
+			record("big_bang_attack", b + 40, 1);
+		});
+		at(b + 44, () -> server(mc, p -> {
+			SaiyanKit.press(p, VegetaKit.BIG_BANG, true);
+			SaiyanKit.press(p, VegetaKit.BIG_BANG, false);
+		}));
+		at(b + 47, () -> shot(mc, "big_bang_palm"));
+		at(b + 52, () -> shot(mc, "big_bang_burst"));
+		at(b + 90, () -> rec = null);
+		return b + 96;
+	}
+
+	// ---------------------------------------------------------------- 3: Blue Evolved and Ultra Ego
+	private static int planForms(Minecraft mc, int t) {
+		Vec3[] views = { new Vec3(0, 0.15, -2.6), new Vec3(1.9, 0.45, -1.9), new Vec3(0, 0.25, 2.6) };
+		String[] vn = { "front", "three_quarter", "back" };
+		int s = t;
+		for (SaiyanForm form : new SaiyanForm[] { SaiyanForm.SSB, SaiyanForm.SSB_EVOLVED, SaiyanForm.ULTRA_EGO }) {
+			int b = s;
+			at(b, () -> {
+				mc.options.hideGui = true;
+				camY = 1.2;
+				camRel = new Vec3(3.0, 0.6, -3.0);
+				record("form_" + form.key, b, 2);
+				server(mc, p -> {
+					SaiyanKit.resetCooldowns(p);
+					SaiyanForms.set(p, SaiyanForm.BASE);
+					home(p);
+				});
+			});
+			at(b + 10, () -> server(mc, p -> SaiyanForms.set(p, form)));
+			at(b + 80, () -> rec = null);
+			for (int i = 0; i < views.length; i++) {
+				Vec3 v = views[i];
+				String n = "form_" + form.key + "_" + vn[i];
+				at(b + 82 + i * 6, () -> {
+					camY = 1.5;
+					camRel = v;
+				});
+				at(b + 86 + i * 6, () -> shot(mc, n));
+			}
+			s += 104;
+		}
+		// Ultra Ego's Ego meter on the HUD: take some hits (stacks), then the beam
+		at(s, () -> {
+			mc.options.hideGui = false;
+			camRel = new Vec3(3.0, 0.8, -3.0);
+			server(mc, p -> SaiyanUltraEgo.add(p, 6));
+		});
+		at(s + 6, () -> shot(mc, "ultra_ego_hud_six_stacks"));
+		int e = s + 10;
+		at(e, () -> server(mc, p -> dummy(p, 14)));
+		at(e + 2, () -> {
+			camRel = SIDE_CAM;
+			record("ultra_ego_galick", e + 2, 2);
+		});
+		at(e + 4, () -> server(mc, p -> SaiyanKit.press(p, VegetaKit.EGO_GALICK, true)));
+		at(e + 40, () -> server(mc, p -> SaiyanKit.press(p, VegetaKit.EGO_GALICK, false)));
+		at(e + 60, () -> shot(mc, "ultra_ego_destruction_galick"));
+		at(e + 130, () -> rec = null);
+		// Blue Evolved's beam
+		int c = e + 136;
+		at(c, () -> server(mc, p -> {
+			SaiyanKit.resetCooldowns(p);
+			SaiyanForms.set(p, SaiyanForm.SSB_EVOLVED);
+			home(p);
+		}));
+		at(c + 30, () -> record("blue_evolved_cannon", c + 30, 2));
+		at(c + 32, () -> server(mc, p -> SaiyanKit.press(p, VegetaKit.EVOLVED_CANNON, true)));
+		at(c + 68, () -> server(mc, p -> SaiyanKit.press(p, VegetaKit.EVOLVED_CANNON, false)));
+		at(c + 88, () -> shot(mc, "blue_evolved_cannon"));
+		at(c + 150, () -> rec = null);
+		return c + 156;
+	}
+
+	// ---------------------------------------------------------------- 4: the Prince's Great Ape: no Chain Break
+	private static int planApe(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = false;
+			camRel = null;
+			camPos = camLook = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(80))) {
+					g.discard();
+				}
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p);
+				p.serverLevel().setDayTime(18000L);
+			});
+		});
+		at(t + 20, () -> server(mc, p -> System.out.println("[HARNESS] ape " + com.projecthero.mod.saiyan.SaiyanMoon.transform(p, SaiyanForm.GREAT_APE))));
+		at(t + 22, () -> {
+			camY = 6.0;
+			camRel = new Vec3(14.0, 4.0, -14.0);
+			record("great_ape_controlled", t + 22, 3);
+		});
+		at(t + 120, () -> shot(mc, "great_ape_grown"));
+		// past when Kakarot's first surge would start (grow + 2 s): still calm, the HUD shows no chains
+		at(t + 200, () -> shot(mc, "great_ape_no_chain_break"));
+		at(t + 210, () -> server(mc, p -> System.out.println("[HARNESS] surging=" + com.projecthero.mod.saiyan.SaiyanApeControl.surging(p) + " form=" + Saiyan.form(p))));
+		at(t + 320, () -> {
+			rec = null;
+			shot(mc, "great_ape_still_in_control");
+		});
+		return t + 326;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(VegetaPathFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, VegetaPathFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			planTrial(mc, 0);
+		}
+		if (s % 10 == 0 && phaseWatch >= 4 && !(mc.screen instanceof GrantChooserScreen)) {
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		tickTrial(mc, s);
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("VEGETAPATH_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
