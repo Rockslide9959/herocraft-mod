@@ -1,0 +1,185 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.projecthero.mod.viltrumite.ViltrumiteEntity;
+import com.projecthero.mod.viltrumite.ViltrumiteMod;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (v0.18.7, not shipped): Viltrumite flight. A no-AI invulnerable husk "You" stands in for the hunted player (the script
+ * moves it); the camera follows from behind and the action bar shows the live act, speed and chase ramp. run/vflight.flag; frames in
+ * run/film_flight/screenshots. Scenes: cruise in, flee -> chase, Dash Strike, Flyby, fighting on at 10% health.
+ */
+public final class ViltrumFlightFilmHarness implements ClientModInitializer {
+	private static boolean created, done;
+	private static int wait, t = -1, frame;
+	private static Husk you;
+	private static ViltrumiteEntity v;
+	private static Vec3 youAt = new Vec3(0.5, -58.0, 0.5);
+	private static Vec3 cam = new Vec3(0.5, -55.0, -12);
+	private static final int END = 640;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("vflight.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(ViltrumFlightFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[VFLIGHT] WATCHDOG: halting");
+			Runtime.getRuntime().halt(3);
+		}, "vflight-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		wait++;
+		if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+			created = true;
+			GameRules rules = new GameRules();
+			rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+			rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+			LevelSettings s = new LevelSettings("VFLIGHT_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+					Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+					reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+							.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			return;
+		}
+		if (done) {
+			if (mc.level != null) {
+				mc.stop();
+			}
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (mc.player == null || srv == null || srv.getPlayerList().getPlayers().isEmpty()) {
+			return;
+		}
+		t++;
+		final int now = t;
+		srv.execute(() -> serverStep(srv, now));
+		mc.player.setYRot(0f);
+		mc.player.setXRot(14f);
+		if (t >= 90 && t % 2 == 0) {
+			File dir = new File(mc.gameDirectory, "film_flight");
+			dir.mkdirs();
+			Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), c -> {
+			});
+		}
+		if (t >= END) {
+			done = true;
+		}
+	}
+
+	private static String scene(int now) {
+		if (now < 200) {
+			return "Closing in at cruise";
+		}
+		if (now < 330) {
+			return "You fly off: it speeds up to chase";
+		}
+		if (now < 410) {
+			return "Dash Strike";
+		}
+		if (now < 500) {
+			return "Flyby";
+		}
+		return "10% health: still fighting";
+	}
+
+	private static void serverStep(MinecraftServer srv, int now) {
+		ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+		ServerLevel l = p.serverLevel();
+		p.getAbilities().flying = true;
+		p.getAbilities().invulnerable = true;
+		if (now == 1) {
+			l.setDayTime(6000);
+			p.onUpdateAbilities();
+		}
+		if (now == 60) {
+			you = EntityType.HUSK.create(l);
+			you.setNoAi(true);
+			you.setInvulnerable(true);
+			you.setNoGravity(true);
+			you.setCustomName(Component.literal("You"));
+			you.setCustomNameVisible(true);
+			you.setPersistenceRequired();
+			you.moveTo(youAt.x, youAt.y, youAt.z, 180f, 0f);
+			l.addFreshEntity(you);
+			v = ViltrumiteMod.VILTRUMITE.create(l);
+			v.moveTo(youAt.x, youAt.y + 2, youAt.z + 11, 180f, 0f);
+			v.finalizeSpawn(l, l.getCurrentDifficultyAt(v.blockPosition()), MobSpawnType.COMMAND, null);
+			v.setPersistenceRequired();
+			l.addFreshEntity(v);
+		}
+		if (v != null && v.isAlive()) {
+			// the script moves "you"
+			if (now >= 200 && now < 330) {
+				youAt = youAt.add(0.55, 0.01, 0); // flying away at normal creative-flight speed (11 b/s)
+			}
+			if (now == 335) {
+				youAt = v.position().add(9, 0, 0); // mid range for the Dash Strike
+			}
+			if (now == 345) {
+				v.dashStrikeForTest();
+			}
+			if (now == 415) {
+				youAt = v.position().add(12, 0, 0);
+			}
+			if (now == 425) {
+				v.flybyForTest();
+			}
+			if (now >= 500) {
+				v.setHealth(v.getMaxHealth() * 0.1f);
+			}
+			you.teleportTo(youAt.x, youAt.y, youAt.z);
+			you.setDeltaMovement(0, 0, 0);
+			if (v.getTarget() != you) {
+				v.setTarget(you);
+			}
+			if (now % 4 == 0) {
+				p.displayClientMessage(Component.literal(String.format("%s   |   %s  %.1f b/s  ramp %.0f%%  HP %.0f%%", scene(now),
+						v.actForTest(), v.getDeltaMovement().length() * 20, v.chaseRamp() * 100, 100 * v.getHealth() / v.getMaxHealth())), true);
+			}
+		}
+		// the camera: behind and above the pair, easing after them
+		if (now >= 40) {
+			Vec3 mid = v != null ? youAt.add(v.position()).scale(0.5) : youAt;
+			Vec3 want = new Vec3(mid.x, youAt.y + 4.5, Math.min(youAt.z, v != null ? v.getZ() : youAt.z) - 13);
+			cam = now < 60 ? want : cam.lerp(want, 0.12);
+			p.teleportTo(l, cam.x, cam.y, cam.z, 0f, 14f);
+		}
+	}
+}
