@@ -52,7 +52,7 @@ public class RocketRenderer extends GeoEntityRenderer<RocketEntity> {
 		return switch (e.phase()) {
 			case PARKED -> 0;
 			case COUNTDOWN -> 0;
-			case ASCENT -> Mth.clamp((t - 18) / 30, 0, 1);
+			case ASCENT -> Mth.clamp((t - 45) / 40, 0, 1); // v0.18.7: the slower minute-long climb is clear of the pad later
 			case CRUISE -> 1;
 			case DESCENT -> 1 - Mth.clamp((t - (RocketMath.DESCENT - 70)) / 30, 0, 1);
 		};
@@ -149,7 +149,7 @@ public class RocketRenderer extends GeoEntityRenderer<RocketEntity> {
 			pose.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), h.toVector3f()));
 			pose.translate(0, -6.5, 0);
 			light = LightTexture.pack(6, 13);
-		} else if (e.phase() == Phase.COUNTDOWN && thrust > 0 || e.phase() == Phase.ASCENT && e.phaseTick() < 50) {
+		} else if (e.phase() == Phase.COUNTDOWN && thrust > 0 || e.phase() == Phase.ASCENT && e.phaseTick() < 100) {
 			float a = e.tickCount + pt;
 			pose.translate(0.025 * thrust * Mth.sin(a * 5.1f), 0, 0.025 * thrust * Mth.cos(a * 4.3f)); // it rattles
 		}

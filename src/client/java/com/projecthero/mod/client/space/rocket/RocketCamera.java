@@ -93,30 +93,78 @@ public final class RocketCamera {
 			case COUNTDOWN -> t < 70 ? orbit(player.level(), at, front + 0.75 - t * 0.004, 12.5, 1.6, 7.4)
 					: t < RocketMath.IGNITION - 8 ? orbit(player.level(), at, front - 0.35 + t * 0.0012, 7.5, 8.2, 8.6)
 							: t < RocketMath.COUNTDOWN - 22 ? shake(r, orbit(player.level(), at, front + 0.55, 10.5, 2.2, 2.6), pt, 1) : shake(r, ground(r, at), pt, 0.7);
-			case ASCENT -> {
-				double up = at.y - r.ground().y;
-				if (up < 85) {
-					yield shake(r, ground(r, at), pt, Math.max(0, 1 - up / 85));
-				}
-				double k = Mth.clamp((t - 60) / (RocketMath.ascentTicks(r.from()) - 60.0), 0, 1), a = front + 0.5 + k * 1.1;
-				// first from above, the ground falling away; then level, black sky behind
-				yield shake(r, aim(at.add(-Math.sin(a) * (9 + 7 * k), Mth.lerp(k, 21, 5), Math.cos(a) * (9 + 7 * k)), at.add(0, Mth.lerp(k, 5, 6.5), 0)), pt, 0.35);
-			}
-			case CRUISE -> {
-				Vec3 h = r.heading(), side = h.cross(Math.abs(h.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = side.cross(h);
-				double k = Mth.clamp(t / RocketMath.CRUISE, 0, 1), a = Mth.lerp(k * k * (3 - 2 * k), 1.25, 0.28), d = Mth.lerp(k, 17, 20);
-				Vec3 mid = at.add(0, 6.5, 0), eye = mid.subtract(h.scale(Math.cos(a) * d)).add(side.scale(Math.sin(a) * d)).add(up.scale(3 + 2 * k));
-				yield aim(eye, mid.add(h.scale(2 + 22 * k)).add(up.scale(2 * k)));
-			}
-			case DESCENT -> {
-				if (t < RocketMath.DESCENT - 78) {
-					double k = t / (RocketMath.DESCENT - 78), a = front - 0.9 + k * 0.5;
-					yield shake(r, aim(at.add(-Math.sin(a) * 12, 20 - 4 * k, Math.cos(a) * 12), at.add(0, 4, 0)), pt, 0.25);
-				}
-				yield shake(r, ground(r, at), pt, Mth.clamp((t - RocketMath.DESCENT + 60) / 60, 0, 1) * 0.6);
-			}
+			case ASCENT -> ascent(r, at, t, front, pt);
+			case CRUISE -> cruise(r, at, t);
+			case DESCENT -> descent(r, at, t, front, pt);
 			default -> null;
 		};
+	}
+
+	/*
+	 * v0.18.7: the minute-long film. Liftoff to touchdown is RocketMath.FLIGHT ticks, cut into shots by fractions of each phase, so a planet
+	 * launch (a shorter climb, a longer cruise) cuts at the same beats. The F5 views (free look, cockpit) are unchanged.
+	 */
+
+	/** The climb: the tripod; from above, the ground falling away; from below, the sky going black; then it pulls away from us. */
+	private static double[] ascent(RocketEntity r, Vec3 at, double t, double front, float pt) {
+		double up = at.y - r.ground().y, len = RocketMath.ascentTicks(r.from());
+		if (up < 85) {
+			return shake(r, ground(r, at), pt, Math.max(0, 1 - up / 85));
+		}
+		double f = t / len;
+		Vec3 side = new Vec3(Math.cos(front), 0, Math.sin(front));
+		if (f < 0.62) {
+			double k = Mth.clamp((f - 0.36) / 0.26, 0, 1), a = front + 0.5 + k * 0.9;
+			return shake(r, aim(at.add(-Math.sin(a) * (9 + 5 * k), Mth.lerp(k, 21, 13), Math.cos(a) * (9 + 5 * k)), at.add(0, Mth.lerp(k, 4, 5.5), 0)), pt, 0.35);
+		}
+		if (f < 0.84) { // below and beside, looking up the hull into a sky that turns black
+			double k = (f - 0.62) / 0.22;
+			return shake(r, aim(at.add(side.scale(9 - 2 * k)).add(0, -5 - 2 * k, 0), at.add(0, 15 + 6 * k, 0)), pt, 0.45);
+		}
+		double k = (f - 0.84) / 0.16; // it outruns the camera
+		return shake(r, aim(at.add(side.scale(-8 - 4 * k)).add(0, -7 - 40 * k * k, 0), at.add(0, 7, 0)), pt, 0.3 * (1 - k));
+	}
+
+	/** The cruise: away from home, round it among the stars, down the engine, a wide shot with the destination behind, then the approach. */
+	private static double[] cruise(RocketEntity r, Vec3 at, double t) {
+		Vec3 h = r.heading(), side = h.cross(Math.abs(h.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = side.cross(h);
+		double len = RocketMath.cruiseTicks(r.from()), f = Mth.clamp(t / len, 0, 1);
+		Vec3 mid = at.add(0, 6.5, 0);
+		if (f < 0.16) { // ahead of the nose, looking back: it comes on, slowly closing
+			double k = f / 0.16, e = k * k * (3 - 2 * k);
+			return aim(mid.add(h.scale(30 - 12 * e)).add(side.scale(9 - 3 * e)).add(up.scale(4 - 2 * e)), mid.subtract(h.scale(1.5)));
+		}
+		if (f < 0.40) { // the long haul: round it, stars streaming past
+			double k = (f - 0.16) / 0.24, a = Math.PI * (0.35 + 1.1 * k), d = 18 - 3 * Math.sin(k * Math.PI);
+			Vec3 eye = mid.add(side.scale(Math.cos(a) * d)).add(h.scale(Math.sin(a) * d * 0.8)).add(up.scale(4 + 3 * Math.sin(k * Math.PI)));
+			return aim(eye, mid.add(h.scale(1.5)));
+		}
+		if (f < 0.56) { // down by the engine, along the hull to the nose and what lies ahead
+			double k = (f - 0.40) / 0.16;
+			return aim(mid.subtract(h.scale(13.5 - 2 * k)).add(side.scale(3.2)).subtract(up.scale(2.6)), mid.add(h.scale(60)).add(side.scale(-1)).add(up.scale(1.5)));
+		}
+		if (f < 0.76) { // wide, off to one side: the rocket small at the left, the way ahead (and what lies there) filling the frame
+			double k = (f - 0.56) / 0.20;
+			Vec3 eye = mid.add(side.scale(30 - 4 * k)).add(up.scale(7)).subtract(h.scale(8 - 6 * k));
+			return aim(eye, mid.add(h.scale(22 + 6 * k)));
+		}
+		double k = (f - 0.76) / 0.24, a = Mth.lerp(k * k * (3 - 2 * k), 0.95, 0.26), d = Mth.lerp(k, 17, 20); // over the shoulder: it grows ahead
+		Vec3 eye = mid.subtract(h.scale(Math.cos(a) * d)).add(side.scale(Math.sin(a) * d)).add(up.scale(3 + 2 * k));
+		return aim(eye, mid.add(h.scale(10 + 14 * k)).add(up.scale(2 * k)));
+	}
+
+	/** The descent: from above, the ground coming up; alongside as the burn lights; then the tripod for the touchdown. */
+	private static double[] descent(RocketEntity r, Vec3 at, double t, double front, float pt) {
+		double land = RocketMath.DESCENT;
+		if (t < land * 0.47) {
+			double k = t / (land * 0.47), a = front - 0.9 + k * 0.6;
+			return shake(r, aim(at.add(-Math.sin(a) * 12, 21 - 5 * k, Math.cos(a) * 12), at.add(0, 4, 0)), pt, 0.25);
+		}
+		if (t < land - 70) {
+			double k = (t - land * 0.47) / (land * 0.53 - 70);
+			return shake(r, orbit(r.level(), at, front + 2.2 - k * 0.7, 16 - 2 * k, 9 - 3 * k, 6), pt, 0.4);
+		}
+		return shake(r, ground(r, at), pt, Mth.clamp((t - land + 60) / 60, 0, 1) * 0.6);
 	}
 
 	private static double[] orbit(Level level, Vec3 at, double angle, double d, double height, double lookAt) {

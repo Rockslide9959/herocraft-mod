@@ -66,6 +66,9 @@ public class RocketGameTests implements FabricGameTest {
 				last = y;
 			}
 			h.assertTrue(RocketMath.ascent(p, 10) < 2, "a slow start from " + p);
+			h.assertTrue(RocketMath.ascentTicks(p) + RocketMath.cruiseTicks(p) + RocketMath.DESCENT == RocketMath.FLIGHT && RocketMath.FLIGHT == 1200,
+					"liftoff to touchdown is a minute from " + p);
+			h.assertTrue(RocketMath.cruiseTicks(p) > RocketMath.ascentTicks(p), "most of the minute is the cruise from " + p);
 			h.assertTrue(RocketMath.descent(p, RocketMath.DESCENT) == 0 && RocketMath.descent(p, RocketMath.DESCENT - 1) < 0.05, "a soft landing on " + p);
 			h.assertTrue(RocketMath.descent(p, RocketMath.SKIP_TO) > 12, "a skip still comes in from above " + p);
 			for (Place q : Place.values()) {
@@ -75,6 +78,13 @@ public class RocketGameTests implements FabricGameTest {
 						Vec3[] line = RocketMath.cruiseLine(p, q, time, RocketMath.sun(k / 8f));
 						h.assertTrue(line[0].distanceTo(RocketMath.centre(q, time)) > line[1].distanceTo(RocketMath.centre(q, time)), "the cruise closes in on " + q);
 						h.assertTrue(Math.abs(line[0].y) < 2040 && Math.abs(line[1].y) < 2040, "a synced BlockPos can hold it: " + line[0]);
+						// v0.18.7: the minute-long flight -- a long run in, at a steady step (no jumps)
+						double length = line[0].distanceTo(line[1]), step = 0;
+						for (int t = 1; t <= RocketMath.cruiseTicks(p); t++) {
+							step = Math.max(step, (RocketMath.cruise(p, t) - RocketMath.cruise(p, t - 1)) * length);
+						}
+						h.assertTrue(step < 12, p + " to " + q + ": the cruise never jumps, step " + step);
+						h.assertTrue(length > 700, p + " to " + q + ": the cruise starts far out, " + length);
 					}
 				}
 			}

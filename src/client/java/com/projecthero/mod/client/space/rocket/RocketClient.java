@@ -142,6 +142,9 @@ public final class RocketClient {
 		}
 		Engine.ensure(mc, r);
 		if (r.phase() == Phase.CRUISE) {
+			if (r == RocketCamera.mine() && RocketCamera.outside()) {
+				stream(mc, r);
+			}
 			return;
 		}
 		RandomSource q = r.getRandom();
@@ -180,6 +183,21 @@ public final class RocketClient {
 			if (i % 2 == 0 && (r != RocketCamera.mine() || RocketCamera.outside())) { // never across the cockpit window
 				add(mc, ParticleTypes.FLAME, r.getX() + q.nextGaussian() * 0.4, r.getY() - q.nextDouble() * 5, r.getZ() + q.nextGaussian() * 0.4, 0, -0.3, 0);
 			}
+		}
+	}
+
+	/**
+	 * v0.18.7: the long cruise needs a sense of speed against stars that never move: specks of dust hang still in a tube ahead of the nose
+	 * and the rocket flies through them, so they stream past every shot.
+	 */
+	private static void stream(Minecraft mc, RocketEntity r) {
+		RandomSource q = r.getRandom();
+		Vec3 h = r.heading(), side = h.cross(Math.abs(h.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = side.cross(h);
+		Vec3 mid = r.position().add(0, 6.5, 0);
+		for (int i = 0; i < 5; i++) {
+			double a = q.nextDouble() * Math.PI * 2, d = 5 + q.nextDouble() * 28;
+			Vec3 p = mid.add(h.scale(30 + q.nextDouble() * 70)).add(side.scale(Math.cos(a) * d)).add(up.scale(Math.sin(a) * d));
+			add(mc, ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
 		}
 	}
 
@@ -251,7 +269,7 @@ public final class RocketClient {
 			g.blit(COCKPIT, 0, 0, w, h, 0, 0, 320, 180, 320, 180);
 		}
 		float t = r.phaseTick() + pt, black = newWorld(r) ? 1 : 1 - Mth.clamp((cut + pt - 4) / 10, 0, 1);
-		int end = r.phase() == Phase.ASCENT ? RocketMath.ascentTicks(r.from()) : r.phase() == Phase.CRUISE ? RocketMath.CRUISE : Integer.MAX_VALUE;
+		int end = r.phase() == Phase.ASCENT ? RocketMath.ascentTicks(r.from()) : r.phase() == Phase.CRUISE ? RocketMath.cruiseTicks(r.from()) : Integer.MAX_VALUE;
 		black = Math.max(black, Mth.clamp((t - end + 9) / 8, 0, 1));
 		if (black > 0) {
 			g.fill(0, 0, w, h, (int) (black * 255) << 24);
