@@ -8,20 +8,40 @@ Code: `luffy/` (`Luffy` API + tick, `LuffyGear`, `LuffyConfig`, `LuffyMoves` tab
 `mixin/PlayerLuffyMixin` (toughness at `actuallyHurt`, meat at `Player.eat`). Client: `client/luffy/` (`LuffyClient` H,
 `LuffyHud`, `LuffyGearWheelScreen`, `LuffyLimbs` pose, `LuffyTintLayer`). Tests: `gametest/LuffyGameTests`.
 
-## Look (no character art)
+## Look (v0.18.7 rework: solid, aimed, no character art)
 
-The power does **not** draw or ship Luffy's likeness: no character skin, no straw hat, no copied form models. Every Gear uses the
-player's **own skin**:
-- Base: the player model; limbs stretch with `ElasticityClient.stretchArm` (aimed along the punch's pitch, out fast, a beat, snap back).
-- Gear 2: a pink translucent tint over the skin + steam (cloud + pink dust).
-- Gear 3: the stretched limb made fat (girth up to 4x) for the giant fist / foot.
-- Gear 4: the player model reshaped (no GeckoLib yet): Boundman bulky (body 1.6x, arms 1.7x, scale +35%, bounces on the spot),
-  Snakeman lean with black arms and curving punches, Tankman round (body 2.4x/2.8x, scale +25%). Smoke particles.
-- Gear 5: a white glowing tint, wobbly cartoon sway, cloud wisps and white ash.
-- Armament Haki blackens the arms.
+The user's feedback on the first build: the arms didn't reach where he aimed, the move animations were weak, and the Gears were
+see-through. The rework:
 
-The brief asked for a borrowed skin and custom GeckoLib bodies for Gear 4/5. Those were left out on purpose (see the session report);
-the reshaped player model stands in. A GeckoLib body per form can be added later on the Great Ape pattern (`client/saiyan/ape`).
+- **Limbs = the Elasticity renderer.** `LuffyLook` (server) feeds the same synced `p17.*` channels the Elasticity mutation uses.
+  `ElasticityHandlers.registerVisuals` falls back to it for a non-Elasticity player. The channels are length, start tick, draw mode,
+  the aim vector from the shoulder (or hip) to the exact point the blow lands, girth and the giant fist.
+  `ElasticityClient.applyLimbs` then draws it: extend in 3 ticks, hold, wobbling snap-back. The same limb shows in third person and in
+  the first-person body.
+- **Shared additions to Elasticity:**
+  - `ARM_LEG` / `ARM_LEG_HOLD` (legs aimed from the hip)
+  - `p17.arm_girth` (thick limbs)
+  - the left arm aimed too for two-arm modes
+  - `MutationVisuals.sync` (no 4-tick lag)
+  A gametest checks that the hand and the foot end on their target.
+- **Poses:** `client/luffy/LuffyPoses` (`luffy.*` in the mutation pose library) give every move a wind-up, extend, impact and
+  snap-back. Punches and palms have one variant per wind-up length (`.w2`..`.w10`), so the strike frame lands on the server's hit
+  tick. The limb goes out after the wind-up; the blow lands as it arrives.
+- **Moves:**
+  - Gear 3 blows the limb up (bite pose), then it goes out 2.4-3.4x thick with the giant skin-textured fist.
+  - Slams hold the limb up high (`ARM_HOLD`/`LEG_HOLD`) through the wind-up, then bring it down on the aimed spot.
+  - The Whip sweeps one stretched leg round him.
+  - Rocket, Swing and dashes keep the hands gripped on the anchor as he flies.
+  - The guards are the Elasticity balloon body (solid).
+  - Ground Grab's hands hold the lifted ground; Lightning Grab's arm holds the bolt.
+- **Solid Gears** (`LuffyTintLayer`): an opaque recolour of the player's own skin (read back once, cached per skin and style), drawn
+  over the body with a cutout render type. Nothing translucent.
+  - Gear 2: flushed pink-red, steam as particles.
+  - Boundman: red-brown with black arms. Snakeman: plum with black arms. Tankman: orange.
+  - Gear 5: white, the clothes in light shades, the hat layer turned into a white cloud of hair.
+  - Armament: black arms.
+- **Bodies** (`LuffyLimbs`, before the stretch so it still ends on target): Boundman bulky, Snakeman lean, Tankman round, Gear 5 sway.
+  They are player-model reshapes, not GeckoLib.
 
 ## Getting it
 
@@ -61,7 +81,14 @@ Keys: R / Shift+R, G (tap) / hold G / Shift+G, X / Shift+X, C / Shift+C, tap Z /
 through armour), Shift+V = Observation (hostiles glow, 25% dodge). Hold = 6 ticks. The full table with names is in `LuffyMoves`
 (numbers per move: damage, reach, radius, cost, cooldown, hits, knockback, limb size, flags).
 
-Damage matches Thor: 22-30 ordinary, 45-60 areas/big hitters, cap 60; Gear 5 supers 70-100, cap 100 (`LuffyMoves.cap`). Every blow
+Damage (v0.18.7 rework, the user's A-tier ranges; `LuffyMoves.Band` per move):
+- regular 15-24
+- area 11-18
+- strong 22-28
+- ultimate up to 60 by the move
+
+Multi-blow moves are banded on the total one target takes. Gear 5 may go up to 1.25x a band's top, never past 60. The cap is 60 in
+every Gear. Tankman's Release is 28-50. The `everyMoveInItsBand` gametest checks the table. Every blow
 goes through `LuffyKit.hit` -> `HeroTargets.canHarm` (squadmates, pets never hit) -> `AbilityHelpers.hurtBurst`, so the bosses' own
 per-hit caps and the threat table still apply.
 

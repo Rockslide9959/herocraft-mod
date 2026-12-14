@@ -12,7 +12,8 @@ import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.power.AbilityHelpers;
 import com.projecthero.mod.luffy.LuffyMoves.Kind;
 import com.projecthero.mod.luffy.LuffyMoves.Move;
-import com.projecthero.mod.luffy.network.LuffyFxPayload;
+import com.projecthero.mod.hero.power.p17.ElasticityHandlers;
+import com.projecthero.mod.hero.visual.MutationVisuals;
 
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -81,6 +82,7 @@ public final class LuffyKit {
 	static void endAll(ServerPlayer p) {
 		TASKS.remove(p.getUUID());
 		removeDisplays(p);
+		LuffyLook.retract(p);
 	}
 
 	/** A move is still running (no new move starts until it ends). */
@@ -299,68 +301,110 @@ public final class LuffyKit {
 		return e.position().add(0, e.getBbHeight() * 0.5, 0);
 	}
 
-	// ---------------------------------------------------------------- the stretched limb (client draws it)
+	// ---------------------------------------------------------------- the stretched limb (the Elasticity renderer draws it)
 
-	static void fx(ServerPlayer p, int limb, double length, float girth, int ticks, Move m) {
-		int style = 0;
-		if (m != null) {
-			if (m.has(LuffyMoves.CURVE)) {
-				style |= LuffyFxPayload.CURVE;
-			}
-			if (m.has(LuffyMoves.FIRE)) {
-				style |= LuffyFxPayload.FIRE;
-			}
-			if (m.has(LuffyMoves.LIGHTNING)) {
-				style |= LuffyFxPayload.LIGHTNING;
-			}
+	/**
+	 * v0.18.7 rework: the limb goes out to {@code at} -- the exact point the blow lands -- through {@link LuffyLook} (the Elasticity
+	 * channels), a leg for {@code FOOT} moves, both arms for {@code both}. Gear 3's giant limbs are thick and carry the big fist.
+	 */
+	static void limb(ServerPlayer p, Move m, Vec3 at, boolean both, int ticks) {
+		float girth = girthOf(m);
+		float hammer = hammerOf(m);
+		int mode;
+		if (m.has(LuffyMoves.FOOT)) {
+			mode = LuffyLook.LEG;
+		} else if (both) {
+			mode = ElasticityHandlers.ARM_BOTH;
+		} else if (hammer > 0f) {
+			mode = ElasticityHandlers.ARM_HAMMER;
+		} else {
+			mode = ElasticityHandlers.ARM_RIGHT;
 		}
-		if (Luffy.armament(p) || Luffy.gear(p) == LuffyGear.SNAKEMAN) {
-			style |= LuffyFxPayload.BLACK;
-		}
-		LuffyFxPayload pay = new LuffyFxPayload(p.getId(), limb, (float) length, girth, ticks, style, p.getXRot());
-		ServerPlayNetworking.send(p, pay);
-		for (ServerPlayer viewer : PlayerLookup.tracking(p)) {
-			if (viewer != p) {
-				ServerPlayNetworking.send(viewer, pay);
-			}
+		LuffyLook.stretch(p, at, mode, ticks, girth, hammer);
+		// the stretch itself: a rubbery twang
+		sound(p, p.getEyePosition(), m.scale() >= 3f ? SoundEvents.PUFFER_FISH_BLOW_UP : SoundEvents.SLIME_SQUISH, 1.0f, m.scale() >= 3f ? 0.6f : 1.3f);
+		if (Luffy.gear(p) == LuffyGear.GEAR2) {
+			// Gear 2's steam off the limb (particles, not a see-through body)
+			AbilityHelpers.line(p.serverLevel(), shoulderOrHip(p, m), at, ParticleTypes.CLOUD, 0.6);
 		}
 	}
+
+	private static Vec3 shoulderOrHip(ServerPlayer p, Move m) {
+		return m.has(LuffyMoves.FOOT) ? LuffyLook.hip(p) : LuffyLook.shoulder(p, true);
+	}
+
+	/** How thick the stretched limb is drawn: 1 normally, Gear 3's giant limbs up to 3.4x. */
+	static float girthOf(Move m) {
+		if (m.scale() <= 1.6f) {
+			return 1f;
+		}
+		return Math.min(3.4f, 1f + (m.scale() - 1f) * 0.5f);
+	}
+
+	/** The giant fist on the end (the Elasticity Hammer Fist's): Gear 3's giants, Gear 4's Kong blows, Gear 5's Bajrang Gun. */
+	static float hammerOf(Move m) {
+		if (m.has(LuffyMoves.FOOT) || m.scale() < 3f) {
+			return 0f;
+		}
+		return Math.min(3f, 1f + (m.scale() - 3f) * 0.3f);
+	}
+
+	/** v0.18.7: the move's body pose ({@code luffy.*} in {@code LuffyPoses}, drawn by the shared mutation pose library). */
+	static void pose(ServerPlayer p, String id) {
+		MutationVisuals.play(p, "luffy." + id);
+	}
+
+	/** The wind-up before the limb goes out: quick in Gear 2 and Snakeman, long for the giants. */
+	static int windOf(Move m) {
+		if (m.gear() == LuffyGear.GEAR2 || m.gear() == LuffyGear.SNAKEMAN) {
+			return 2;
+		}
+		if (m.scale() >= 4f) {
+			return 7; // Gear 3 blows the limb up first
+		}
+		return m.scale() >= 2f ? 5 : 3;
+	}
+
+	/** Ticks for the limb to reach full stretch (the Elasticity extend). */
+	static final int EXTEND = 3;
 
 	static void sound(ServerPlayer p, Vec3 at, SoundEvent s, float vol, float pitch) {
 		p.serverLevel().playSound(null, at.x, at.y, at.z, s, SoundSource.PLAYERS, vol, pitch);
 	}
 
-	private static int limbOf(Move m, ServerPlayer p) {
-		if (m.has(LuffyMoves.FOOT)) {
-			return p.tickCount % 2 == 0 ? LuffyFxPayload.RIGHT_LEG : LuffyFxPayload.LEFT_LEG;
-		}
-		return p.tickCount % 2 == 0 ? LuffyFxPayload.RIGHT_ARM : LuffyFxPayload.LEFT_ARM;
-	}
-
 	// ---------------------------------------------------------------- the kinds
 
-	/** A stretched punch / kick: the limb shoots out (a tick of travel per 4 blocks), hits, snaps back. */
+	/**
+	 * A stretched punch / kick: the wind-up pose (arm drawn back, body turned away; Gear 3 blows the limb up first), then the limb
+	 * goes out to the exact point the blow lands -- the target, or where the look line meets a block -- hits as it arrives, and
+	 * snaps back with the Elasticity wobble.
+	 */
 	static void punch(ServerPlayer p, Move m) {
-		LivingEntity t = target(p, m, m.range());
-		Vec3 eye = p.getEyePosition();
-		Vec3 end = t != null ? centre(t) : reach(p, m.range());
-		double len = end.distanceTo(eye);
-		int travel = Math.max(1, (int) Math.ceil(len / (p.isSprinting() || Luffy.gear(p) == LuffyGear.GEAR2 ? 8.0 : 5.0)));
-		fx(p, limbOf(m, p), len, m.scale(), travel + 6, m);
-		sound(p, eye, m.scale() >= 3f ? SoundEvents.PUFFER_FISH_BLOW_UP : SoundEvents.SLIME_SQUISH, 1.0f, m.scale() >= 3f ? 0.6f : 1.3f);
-		later(p, travel, q -> {
-			Vec3 at = t != null && t.isAlive() ? centre(t) : end;
-			if (t != null) {
-				hit(q, t, m, m.damage(), q.position());
-			}
-			if (m.radius() > 0) {
-				for (LivingEntity e : around(q, at, m.radius())) {
-					if (e != t) {
-						hit(q, e, m, m.damage() * 0.6f, at);
+		String pose = m.has(LuffyMoves.FOOT) ? (m.has(LuffyMoves.LIFT) ? "stamp" : "kick")
+				: m.scale() >= 4f ? "giant_punch" : m.has(LuffyMoves.TWIST) ? "rifle" : "pistol";
+		int wind = windOf(m);
+		pose(p, pose + ".w" + wind);
+		if (m.scale() >= 4f) {
+			sound(p, p.getEyePosition(), SoundEvents.PUFFER_FISH_BLOW_UP, 1.2f, 0.5f); // biting the thumb, blowing the bone up
+		}
+		later(p, wind, q -> {
+			LivingEntity t = target(q, m, m.range());
+			Vec3 end = t != null ? centre(t) : reach(q, m.range());
+			limb(q, m, end, false, 20);
+			later(q, EXTEND, r -> {
+				Vec3 at = t != null && t.isAlive() ? centre(t) : end;
+				if (t != null && t.isAlive() && t.distanceToSqr(r) < (m.range() + 3) * (m.range() + 3)) {
+					hit(r, t, m, m.damage(), r.position());
+				}
+				if (m.radius() > 0) {
+					for (LivingEntity e : around(r, at, m.radius())) {
+						if (e != t) {
+							hit(r, e, m, m.damage() * 0.6f, at);
+						}
 					}
 				}
-			}
-			impactFx(q, at, m);
+				impactFx(r, at, m);
+			});
 		});
 	}
 
@@ -379,11 +423,29 @@ public final class LuffyKit {
 	static void gatling(ServerPlayer p, Move m) {
 		int hits = m.hits();
 		int ticks = Math.max(4, hits <= 8 ? hits : (hits + 1) / 2 + 2);
-		fx(p, m.has(LuffyMoves.FOOT) ? LuffyFxPayload.RIGHT_LEG : LuffyFxPayload.GATLING, m.range(), m.scale(), ticks + 4, m);
+		// the wind-up (both fists drawn back), then both arms dart in and out, out of step, toward the aimed point
+		pose(p, m.has(LuffyMoves.FOOT) ? "gatling_kick" : "gatling");
+		int wind = 3;
+		for (int i = 0; i < ticks; i++) {
+			int tick = i;
+			later(p, wind + i, q -> {
+				LivingEntity t = target(q, m, m.range());
+				Vec3 at = t != null ? centre(t) : reach(q, m.range() * 0.8);
+				if (m.has(LuffyMoves.FOOT)) {
+					// a kick gatling: the leg jabs again and again
+					if (tick % 2 == 0) {
+						LuffyLook.stretch(q, at, LuffyLook.LEG, 4, girthOf(m), 0f);
+					}
+				} else {
+					LuffyLook.stretch(q, at, ElasticityHandlers.ARM_GATLING, 4, girthOf(m), 0f);
+				}
+			});
+		}
+		later(p, wind + ticks + 1, LuffyLook::retract);
 		int per = Math.max(1, (int) Math.ceil(hits / (double) ticks));
 		int[] left = { hits };
 		for (int i = 0; i < ticks; i++) {
-			later(p, i + 1, q -> {
+			later(p, wind + i + 1, q -> {
 				int n = Math.min(per, left[0]);
 				left[0] -= n;
 				for (int k = 0; k < n; k++) {
@@ -412,31 +474,47 @@ public final class LuffyKit {
 
 	/** Both palms, short and heavy: everything in front is thrown. */
 	static void bazooka(ServerPlayer p, Move m) {
-		LivingEntity t = target(p, m, m.range());
-		Vec3 eye = p.getEyePosition();
-		Vec3 end = t != null ? centre(t) : reach(p, m.range());
-		double len = end.distanceTo(eye);
-		fx(p, LuffyFxPayload.BOTH_ARMS, len, m.scale(), 14, m);
-		sound(p, eye, SoundEvents.SLIME_SQUISH, 1.0f, 0.7f);
-		later(p, 6, q -> {
-			Vec3 at = t != null && t.isAlive() ? centre(t) : end;
-			if (t != null) {
-				hit(q, t, m, m.damage(), q.position());
-			}
-			for (LivingEntity e : around(q, at, m.radius())) {
-				if (e != t) {
-					hit(q, e, m, m.damage() * 0.6f, q.position());
+		// both arms thrown far back behind him, then both palms shoot out together to the point
+		int wind = windOf(m) + 3;
+		pose(p, "bazooka.w" + wind);
+		later(p, wind, q -> {
+			LivingEntity t = target(q, m, m.range());
+			Vec3 end = t != null ? centre(t) : reach(q, m.range());
+			limb(q, m, end, true, 20);
+			later(q, EXTEND, r -> {
+				Vec3 at = t != null && t.isAlive() ? centre(t) : end;
+				if (t != null && t.isAlive()) {
+					hit(r, t, m, m.damage(), r.position());
 				}
-			}
-			impactFx(q, at, m);
+				for (LivingEntity e : around(r, at, m.radius())) {
+					if (e != t) {
+						hit(r, e, m, m.damage() * 0.6f, r.position());
+					}
+				}
+				impactFx(r, at, m);
+			});
 		});
 	}
 
-	/** A leg sweep all round him. */
+	/** A leg sweep all round him: the leg stretched out, swept round through a full turn of the body. */
 	static void whip(ServerPlayer p, Move m) {
-		fx(p, LuffyFxPayload.RIGHT_LEG, m.radius(), m.scale(), 10, m);
+		pose(p, "whip");
 		sound(p, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 1.2f, 0.7f);
-		later(p, 3, q -> {
+		float yaw0 = p.yBodyRot;
+		for (int i = 0; i <= 6; i++) {
+			float a = (yaw0 + 90f - i * 45f) * Mth.DEG_TO_RAD; // from his right side, round the front, to his left and behind
+			boolean first = i == 0;
+			later(p, 2 + i, q -> {
+				Vec3 c = LuffyLook.hip(q);
+				Vec3 at = c.add(-Mth.sin(a) * m.radius() * 0.8, -0.3, Mth.cos(a) * m.radius() * 0.8);
+				if (first) {
+					LuffyLook.stretch(q, at, LuffyLook.LEG, 16, girthOf(m), 0f);
+				} else {
+					LuffyLook.steer(q, at);
+				}
+			});
+		}
+		later(p, 5, q -> {
 			Vec3 c = q.position().add(0, 0.6, 0);
 			area(q, m, c, m.radius(), m.damage());
 			ServerLevel level = q.serverLevel();
@@ -451,7 +529,16 @@ public final class LuffyKit {
 	static void slam(ServerPlayer p, Move m) {
 		Vec3 aim = m.range() <= 0 ? p.position() : groundAt(p, reach(p, m.range()));
 		int wind = m.scale() >= 6f ? 16 : 10;
-		fx(p, m.has(LuffyMoves.FOOT) ? LuffyFxPayload.RIGHT_LEG : LuffyFxPayload.RIGHT_ARM, Math.max(2.0, aim.distanceTo(p.getEyePosition())), m.scale(), wind + 8, m);
+		// the limb goes up high and stays there through the wind-up, then comes down on the aimed spot
+		boolean foot = m.has(LuffyMoves.FOOT);
+		pose(p, (foot ? "axe" : "slam") + ".w" + wind);
+		Vec3 flat = new Vec3(p.getLookAngle().x, 0, p.getLookAngle().z).normalize();
+		Vec3 high = p.position().add(0, 3.0 + Math.min(10.0, m.scale() * 1.4), 0).subtract(flat.scale(0.6));
+		LuffyLook.stretch(p, high, foot ? LuffyLook.LEG_HOLD : ElasticityHandlers.ARM_HOLD, wind + 1, girthOf(m), 0f);
+		if (m.range() > 0) {
+			later(p, wind, q -> limb(q, m, aim.add(0, 0.3, 0), false, 18));
+		}
+		wind += m.range() > 0 ? EXTEND : 0;
 		ServerLevel level = p.serverLevel();
 		sound(p, p.position(), m.scale() >= 4f ? SoundEvents.PUFFER_FISH_BLOW_UP : SoundEvents.SLIME_SQUISH, 1.6f, 0.5f);
 		level.sendParticles(ParticleTypes.CLOUD, aim.x, aim.y + 0.2, aim.z, 20, m.radius() * 0.4, 0.1, m.radius() * 0.4, 0.02);
@@ -493,7 +580,16 @@ public final class LuffyKit {
 
 	/** A storm of blows on everything in a wide area ahead. */
 	static void storm(ServerPlayer p, Move m) {
-		fx(p, LuffyFxPayload.GATLING, m.range(), m.scale(), m.hits() * 2 + 6, m);
+		pose(p, "storm");
+		for (int i = 0; i < m.hits() * 2; i++) {
+			later(p, 2 + i, q -> {
+				// the flurry spreads over the area: each jab to a different point of it
+				Vec3 c = q.getEyePosition().add(q.getLookAngle().scale(m.range() * 0.6));
+				Vec3 r = c.add((q.getRandom().nextDouble() - 0.5) * m.radius(), (q.getRandom().nextDouble() - 0.5) * 1.6, (q.getRandom().nextDouble() - 0.5) * m.radius());
+				LuffyLook.stretch(q, r, ElasticityHandlers.ARM_GATLING, 4, girthOf(m), 0f);
+			});
+		}
+		later(p, 3 + m.hits() * 2, LuffyLook::retract);
 		for (int i = 0; i < m.hits(); i++) {
 			later(p, 2 + i * 2, q -> {
 				Vec3 c = q.getEyePosition().add(q.getLookAngle().scale(m.range() * 0.6));
@@ -521,16 +617,24 @@ public final class LuffyKit {
 			to = r.subtract(p.getLookAngle().scale(1.0));
 		}
 		to = safeSpot(p, to);
-		Vec3 from = p.position();
-		ServerLevel level = p.serverLevel();
-		AbilityHelpers.line(level, from.add(0, 1, 0), to.add(0, 1, 0), m.has(LuffyMoves.LIGHTNING) ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CLOUD, 2.0);
-		p.teleportTo(to.x, to.y, to.z);
-		p.resetFallDistance();
-		sound(p, to, SoundEvents.SLIME_JUMP, 1.4f, 0.6f);
+		Vec3 dest = to;
 		LivingEntity target = t;
-		fx(p, LuffyFxPayload.BOTH_ARMS, 2.5, m.scale(), 10, m);
-		later(p, 3, q -> {
+		// both arms shoot out to the spot and grab it, then he is pulled through the air after them and strikes
+		pose(p, "rocket");
+		Vec3 grab = target != null ? centre(target) : dest.add(0, 1.2, 0);
+		later(p, 2, q -> limb(q, new Move(m.id(), m.gear(), m.slot(), m.band(), m.kind(), 0, 0, 0, 0, 0, 0, 0, 1f, m.flags() & ~LuffyMoves.FOOT), grab, true, 10));
+		later(p, 2 + EXTEND, q -> {
+			Vec3 from = q.position();
+			AbilityHelpers.line(q.serverLevel(), from.add(0, 1, 0), dest.add(0, 1, 0), m.has(LuffyMoves.LIGHTNING) ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CLOUD, 2.0);
+			q.teleportTo(dest.x, dest.y, dest.z);
+			q.resetFallDistance();
+			LuffyLook.retract(q);
+			sound(q, dest, SoundEvents.SLIME_JUMP, 1.4f, 0.6f);
+			pose(q, m.has(LuffyMoves.FOOT) ? "kick.w2" : "bazooka_hit");
+		});
+		later(p, 2 + EXTEND + 2, q -> {
 			Vec3 at = target != null && target.isAlive() ? centre(target) : q.getEyePosition().add(q.getLookAngle().scale(2.0));
+			limb(q, m, at, !m.has(LuffyMoves.FOOT), 12);
 			if (target != null) {
 				hit(q, target, m, m.damage(), q.position());
 			}
@@ -560,8 +664,11 @@ public final class LuffyKit {
 	static void rocket(ServerPlayer p, Move m) {
 		LivingEntity t = target(p, m, m.range());
 		Vec3 eye = p.getEyePosition();
+		pose(p, "rocket");
 		if (t != null) {
-			fx(p, LuffyFxPayload.BOTH_ARMS, centre(t).distanceTo(eye), m.scale(), 12, m);
+			// both hands grab it, he is pulled in after them
+			LuffyLook.stretch(p, centre(t), ElasticityHandlers.ARM_HOLD_BOTH, 6, girthOf(m), 0f);
+			later(p, 5, LuffyLook::retract);
 			Vec3 dir = centre(t).subtract(eye).normalize();
 			AbilityHelpers.launchSelf(p, dir.scale(2.2).add(0, 0.25, 0));
 			later(p, 5, q -> {
@@ -579,11 +686,20 @@ public final class LuffyKit {
 			Luffy.edit(p, n -> n.readyAt.remove(m.id())); // nothing to grab: no cooldown (the stamina is gone)
 			return;
 		}
-		fx(p, LuffyFxPayload.BOTH_ARMS, end.distanceTo(eye), 1f, 10, m);
+		// both hands go out and grip the block; the arms stay locked on it (shortening) as he is slung after them
+		LuffyLook.stretch(p, end, ElasticityHandlers.ARM_HOLD_BOTH, 4, 1f, 0f);
 		sound(p, eye, SoundEvents.SLIME_SQUISH, 1.0f, 0.6f);
 		Vec3 dir = end.subtract(eye).normalize();
 		double dist = end.distanceTo(eye);
-		AbilityHelpers.launchSelf(p, dir.scale(Math.min(3.2, 1.2 + dist * 0.09)).add(0, 0.35, 0));
+		later(p, EXTEND, q -> AbilityHelpers.launchSelf(q, dir.scale(Math.min(3.2, 1.2 + dist * 0.09)).add(0, 0.35, 0)));
+		for (int i = EXTEND + 1; i <= EXTEND + 8; i++) {
+			later(p, i, q -> {
+				if (q.position().add(0, 1.4, 0).distanceTo(end) > 1.5) {
+					LuffyLook.stretch(q, end, ElasticityHandlers.ARM_HOLD_BOTH, 3, 1f, 0f);
+				}
+			});
+		}
+		later(p, EXTEND + 9, LuffyLook::retract);
 		LuffyDamage.noFallFor(p, 60);
 		// anything he passes on the way is hit
 		for (int i = 1; i <= 8; i++) {
@@ -607,11 +723,17 @@ public final class LuffyKit {
 			return;
 		}
 		Vec3 anchor = bhr.getLocation();
-		fx(p, LuffyFxPayload.RIGHT_ARM, anchor.distanceTo(eye), 1f, 16, m);
+		// the arm shoots up to the block and holds it through the swing (the hand stays on the anchor)
+		pose(p, "swing");
+		LuffyLook.stretch(p, anchor, ElasticityHandlers.ARM_HOLD, 4, 1f, 0f);
 		sound(p, eye, SoundEvents.SLIME_SQUISH, 1.0f, 0.8f);
 		Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
 		double d = anchor.distanceTo(eye);
-		AbilityHelpers.launchSelf(p, flat.scale(Math.min(2.4, 0.9 + d * 0.08)).add(0, 0.9, 0));
+		later(p, EXTEND, q -> AbilityHelpers.launchSelf(q, flat.scale(Math.min(2.4, 0.9 + d * 0.08)).add(0, 0.9, 0)));
+		for (int i = EXTEND + 1; i <= EXTEND + 12; i++) {
+			later(p, i, q -> LuffyLook.stretch(q, anchor, ElasticityHandlers.ARM_HOLD, 3, 1f, 0f));
+		}
+		later(p, EXTEND + 13, LuffyLook::retract);
 		LuffyDamage.noFallFor(p, 80);
 	}
 
@@ -620,6 +742,7 @@ public final class LuffyKit {
 		Vec3 flat = new Vec3(p.getLookAngle().x, 0, p.getLookAngle().z).normalize();
 		Vec3 to = safeSpot(p, p.position().add(flat.scale(m.range())));
 		ServerLevel level = p.serverLevel();
+		pose(p, "blink");
 		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
 		p.teleportTo(to.x, to.y, to.z);
 		level.sendParticles(ParticleTypes.CLOUD, to.x, to.y + 1, to.z, 20, 0.3, 0.6, 0.3, 0.05);
@@ -637,11 +760,16 @@ public final class LuffyKit {
 		ServerLevel level = p.serverLevel();
 		Vec3 c = p.position().add(0, 1, 0);
 		if (m.kind() == Kind.GUARD) {
+			// the rubber balloon body (the Elasticity Rubber Shield's: solid, inflated, the arms out on its sides)
+			LuffyLook.balloon(p, m.hits());
+			pose(p, "balloon");
 			sound(p, c, SoundEvents.PUFFER_FISH_BLOW_UP, 1.4f, 0.8f);
 			level.sendParticles(ParticleTypes.POOF, c.x, c.y, c.z, 20, 0.8, 0.8, 0.8, 0.05);
 		} else if (m.kind() == Kind.ABSORB) {
+			pose(p, "absorb");
 			sound(p, c, SoundEvents.PUFFER_FISH_BLOW_UP, 1.6f, 0.5f);
 		} else {
+			pose(p, "brace");
 			sound(p, c, SoundEvents.ANVIL_PLACE, 0.6f, 0.6f);
 		}
 		later(p, m.hits(), Luffy::reconcile);
@@ -651,8 +779,8 @@ public final class LuffyKit {
 	static void release(ServerPlayer p, Move m) {
 		float stored = Luffy.state(p).absorbed;
 		Luffy.edit(p, n -> n.absorbed = 0f);
-		float dmg = Math.min(LuffyMoves.cap(m.gear()), Math.max(10f, stored));
-		Move shot = new Move(m.id(), m.gear(), m.slot(), Kind.BAZOOKA, dmg, m.range(), m.radius(), 0f, 0, 1, m.knock(), m.scale(), m.flags());
+		float dmg = Math.min(LuffyConfig.RELEASE_MAX, Math.max(LuffyConfig.RELEASE_MIN, stored));
+		Move shot = new Move(m.id(), m.gear(), m.slot(), m.band(), Kind.BAZOOKA, dmg, m.range(), m.radius(), 0f, 0, 1, m.knock(), m.scale(), m.flags());
 		bazooka(p, shot);
 		p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1, p.getZ(), 40, 0.6, 0.6, 0.6, 0.1);
 	}
@@ -660,6 +788,7 @@ public final class LuffyKit {
 	/** A huge bouncing leap. */
 	static void leap(ServerPlayer p, Move m) {
 		Vec3 look = p.getLookAngle();
+		pose(p, "leap");
 		AbilityHelpers.launchSelf(p, new Vec3(look.x * 1.6, 1.6, look.z * 1.6));
 		LuffyDamage.noFallFor(p, 100);
 		sound(p, p.position(), SoundEvents.SLIME_JUMP, 1.6f, 0.5f);
@@ -671,6 +800,7 @@ public final class LuffyKit {
 		Vec3 flat = new Vec3(p.getLookAngle().x, 0, p.getLookAngle().z).normalize();
 		double speed = m.range() / Math.max(1, m.hits());
 		List<LivingEntity> done = new ArrayList<>();
+		pose(p, Luffy.gear(p) == LuffyGear.SNAKEMAN ? "slither" : "roll");
 		sound(p, p.position(), SoundEvents.SLIME_SQUISH, 1.2f, 0.6f);
 		for (int i = 0; i < m.hits(); i++) {
 			later(p, i + 1, q -> {
@@ -692,7 +822,9 @@ public final class LuffyKit {
 			n.guardId = m.id();
 		});
 		Vec3 look = p.getLookAngle();
-		Vec3 side = new Vec3(-look.z, 0, look.x).normalize().scale(p.getRandom().nextBoolean() ? 1 : -1);
+		boolean right = p.getRandom().nextBoolean();
+		pose(p, right ? "dodge_right" : "dodge_left");
+		Vec3 side = new Vec3(-look.z, 0, look.x).normalize().scale(right ? -1 : 1);
 		AbilityHelpers.launchSelf(p, side.scale(m.range() * 0.25).add(0, 0.25, 0));
 		p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 10, 0.3, 0.5, 0.3, 0.03);
 		sound(p, p.position(), SoundEvents.SLIME_SQUISH_SMALL, 1.0f, 1.6f);
@@ -731,7 +863,17 @@ public final class LuffyKit {
 			}
 		}
 		sound(p, start, SoundEvents.ROOTED_DIRT_BREAK, 2.0f, 0.5f);
-		fx(p, LuffyFxPayload.BOTH_ARMS, 4.0, 2f, 30, m);
+		// both hands dig into the ground in front and hold it as it lifts, then throw it at the spot
+		pose(p, "ground_grab");
+		LuffyLook.stretch(p, start.add(flat.scale(1.5)).add(0, -0.2, 0), ElasticityHandlers.ARM_HOLD_BOTH, 4, 1.3f, 0f);
+		for (int t = 1; t <= 20; t++) {
+			int tt = t;
+			later(p, t, q -> {
+				Vec3 hold = start.add(flat.scale(1.5)).add(0, tt <= 12 ? -0.2 + tt * 0.45 : 5.2, 0);
+				LuffyLook.stretch(q, tt <= 12 ? hold : hold.lerp(aim, (tt - 12) / 8.0), ElasticityHandlers.ARM_HOLD_BOTH, 3, 1.3f, 0f);
+			});
+		}
+		later(p, 21, LuffyLook::retract);
 		// lift for 12 ticks, swing over for 8, then slam
 		for (int t = 1; t <= 20; t++) {
 			int tt = t;
@@ -752,7 +894,7 @@ public final class LuffyKit {
 			removeDisplays(q);
 			area(q, m, aim.add(0, 0.5, 0), m.radius(), m.damage());
 			shockwave(q, aim, m.radius());
-			impactFx(q, aim.add(0, 0.5, 0), new Move(m.id(), m.gear(), m.slot(), m.kind(), 0, 0, 0, 0, 0, 0, 0, 6f, 0));
+			impactFx(q, aim.add(0, 0.5, 0), new Move(m.id(), m.gear(), m.slot(), m.band(), m.kind(), 0, 0, 0, 0, 0, 0, 0, 6f, 0));
 		});
 	}
 
@@ -791,10 +933,17 @@ public final class LuffyKit {
 			sky.setVisualOnly(true);
 			level.addFreshEntity(sky);
 		}
-		fx(p, LuffyFxPayload.RIGHT_ARM, 3.0, 1.2f, 20, m);
+		// the arm reaches up into the bolt and holds it, then throws it down the look line
+		pose(p, "lightning_grab");
+		Vec3 bolt0 = p.position().add(0, 6.0, 0);
+		LuffyLook.stretch(p, bolt0, ElasticityHandlers.ARM_HOLD, 4, 1.2f, 0f);
+		for (int i = 1; i < 10; i++) {
+			later(p, i, q -> LuffyLook.stretch(q, bolt0, ElasticityHandlers.ARM_HOLD, 3, 1.2f, 0f));
+		}
 		later(p, 10, q -> {
 			Vec3 eye = q.getEyePosition();
 			Vec3 end = reach(q, m.range());
+			LuffyLook.stretch(q, end, ElasticityHandlers.ARM_RIGHT, 18, 1.2f, 0f);
 			AbilityHelpers.line(q.serverLevel(), eye, end, ParticleTypes.ELECTRIC_SPARK, 4.0);
 			AbilityHelpers.line(q.serverLevel(), eye, end, ParticleTypes.END_ROD, 1.5);
 			// everything along the line

@@ -4,7 +4,6 @@ import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.luffy.Luffy;
 import com.projecthero.mod.luffy.LuffyGear;
 import com.projecthero.mod.luffy.network.LuffyActionPayload;
-import com.projecthero.mod.luffy.network.LuffyFxPayload;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -29,9 +28,9 @@ public final class LuffyClient {
 	}
 
 	public static void initialize() {
+		LuffyPoses.register(); // v0.18.7 rework: the move poses
 		HudRenderCallback.EVENT.register(LuffyHud::render);
 		ClientTickEvents.END_CLIENT_TICK.register(LuffyClient::tick);
-		ClientPlayNetworking.registerGlobalReceiver(LuffyFxPayload.TYPE, (payload, context) -> context.client().execute(() -> LuffyLimbs.accept(payload)));
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer pr) {
 				helper.register(new LuffyTintLayer(pr));
@@ -39,6 +38,7 @@ public final class LuffyClient {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			LuffyLimbs.reset();
+			LuffyTintLayer.reset();
 			hTicks = -1;
 		});
 	}

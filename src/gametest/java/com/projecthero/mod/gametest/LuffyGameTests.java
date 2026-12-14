@@ -136,11 +136,9 @@ public class LuffyGameTests implements FabricGameTest {
 	public void damageCapsForEveryMove(GameTestHelper helper) {
 		ServerPlayer p = luffy(helper, 2, 2);
 		for (LuffyMoves.Move m : LuffyMoves.all()) {
-			float cap = LuffyMoves.cap(m.gear());
-			helper.assertTrue(LuffyKit.damage(p, m, m.damage()) <= cap, m.id() + " stays under its cap");
-			helper.assertTrue(m.damage() <= (m.gear() == LuffyGear.GEAR5 ? 100f : 60f), m.id() + " is in the Thor bands");
+			helper.assertTrue(LuffyKit.damage(p, m, m.damage()) <= LuffyMoves.cap(m.gear()), m.id() + " stays under its cap");
 		}
-		helper.assertTrue(LuffyMoves.cap(LuffyGear.GEAR5) == 100f && LuffyMoves.cap(LuffyGear.GEAR3) == 60f, "caps: 60, Gear 5 100");
+		helper.assertTrue(LuffyMoves.cap(LuffyGear.GEAR5) == 60f && LuffyMoves.cap(LuffyGear.GEAR3) == 60f, "the cap is 60 in every Gear");
 		// Armament Haki: a 20% step on a small hit, still capped on a big one
 		LuffyMoves.Move pistol = LuffyMoves.of(LuffyGear.BASE, "r");
 		float plain = LuffyKit.damage(p, pistol, pistol.damage());
@@ -148,10 +146,64 @@ public class LuffyGameTests implements FabricGameTest {
 		float haki = LuffyKit.damage(p, pistol, pistol.damage());
 		helper.assertTrue(Math.abs(haki / plain - LuffyConfig.ARMAMENT_MULT) < 1e-3, "Armament is a 20% step");
 		LuffyMoves.Move bajrang = LuffyMoves.of(LuffyGear.GEAR5, "hz");
-		helper.assertTrue(LuffyKit.damage(p, bajrang, bajrang.damage()) <= 100f, "Bajrang Gun with Haki still caps at 100");
-		LuffyMoves.Move magnum = LuffyMoves.of(LuffyGear.GEAR3, "hz");
-		helper.assertTrue(LuffyKit.damage(p, magnum, magnum.damage()) <= 60f, "Grizzly Magnum with Haki still caps at 60");
+		helper.assertTrue(LuffyKit.damage(p, bajrang, bajrang.damage()) <= 60f, "Bajrang Gun with Haki still caps at 60");
 		p.discard();
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.7 rework (user: "his arms dont stretch to where hes actually aiming"): a Luffy stretch goes out on the Elasticity channels,
+	 * and the arm (shoulder + aim vector) ends exactly on the point it was sent to; a leg starts at the hip.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void limbEndsOnItsTarget(GameTestHelper helper) {
+		ServerPlayer p = luffy(helper, 2, 2);
+		Vec3 target = p.position().add(3.0, 1.2, 4.0);
+		com.projecthero.mod.luffy.LuffyLook.stretch(p, target, com.projecthero.mod.hero.power.p17.ElasticityHandlers.ARM_RIGHT, 20, 1f, 0f);
+		var s = com.projecthero.mod.hero.visual.MutationVisuals.state(p);
+		helper.assertTrue(s.has("p17.arm") && s.has("p17.arm_aim"), "the Elasticity arm channels are on");
+		Vec3 aim = new Vec3(s.value("p17.aim_dx", 0f), s.value("p17.aim_dy", 0f), s.value("p17.aim_dz", 0f));
+		Vec3 hand = com.projecthero.mod.luffy.LuffyLook.shoulder(p, true).add(aim);
+		helper.assertTrue(hand.distanceTo(target) < 0.03, "the hand ends on the target (off by " + hand.distanceTo(target) + ")");
+		helper.assertTrue(Math.abs(s.value("p17.arm_len", 0f) - aim.length() / p.getScale()) < 0.03, "the arm is as long as the reach");
+		com.projecthero.mod.luffy.LuffyLook.stretch(p, target, com.projecthero.mod.luffy.LuffyLook.LEG, 20, 1f, 0f);
+		Vec3 foot = com.projecthero.mod.luffy.LuffyLook.hip(p).add(com.projecthero.mod.luffy.LuffyLook.limb(p).aim());
+		helper.assertTrue(foot.distanceTo(target) < 0.03, "the kick ends on the target");
+		com.projecthero.mod.luffy.LuffyLook.retract(p);
+		helper.assertFalse(com.projecthero.mod.hero.visual.MutationVisuals.state(p).has("p17.arm"), "pulled back in");
+		p.discard();
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.7 rework (user: "he also does way too much damage"): every move inside its A-tier band (regular 15-24, area 11-18, strong
+	 * 22-28, ultimate up to 60), Gear 5 at most a little over the top (never past 60); multi-blow moves on their total.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyMoveInItsBand(GameTestHelper helper) {
+		int banded = 0;
+		for (LuffyMoves.Move m : LuffyMoves.all()) {
+			LuffyMoves.Band b = m.band();
+			if (b == LuffyMoves.Band.NONE) {
+				helper.assertTrue(m.damage() == 0f, m.id() + " does no damage");
+				continue;
+			}
+			if (m.kind() == LuffyMoves.Kind.RELEASE) {
+				helper.assertTrue(LuffyConfig.RELEASE_MIN >= b.min && LuffyConfig.RELEASE_MAX <= b.top(m.gear()), m.id() + " (stored damage) in its band");
+				banded++;
+				continue;
+			}
+			float total = m.total();
+			helper.assertTrue(total >= b.min - 1e-3f, m.id() + " " + total + " is at least " + b.min + " (" + b + ")");
+			helper.assertTrue(total <= b.top(m.gear()) + 1e-3f, m.id() + " " + total + " is at most " + b.top(m.gear()) + " (" + b + ")");
+			helper.assertTrue(m.damage() <= 60f, m.id() + " never past 60 a blow");
+			banded++;
+		}
+		helper.assertTrue(banded >= 60, "most moves hit (" + banded + ")");
+		helper.assertTrue(LuffyMoves.Band.REGULAR.min == 15f && LuffyMoves.Band.REGULAR.max == 24f, "regular 15-24");
+		helper.assertTrue(LuffyMoves.Band.AOE.min == 11f && LuffyMoves.Band.AOE.max == 18f, "areas 11-18");
+		helper.assertTrue(LuffyMoves.Band.STRONG.min == 22f && LuffyMoves.Band.STRONG.max == 28f, "strong 22-28");
+		helper.assertTrue(LuffyMoves.Band.ULTIMATE.top(LuffyGear.GEAR5) <= 60f, "Gear 5 ultimates never past 60");
 		helper.succeed();
 	}
 

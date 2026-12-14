@@ -751,7 +751,11 @@ public final class HeroPackGuide {
 	private static void luffyGearMoves(List<Component> lines, com.projecthero.mod.luffy.LuffyGear gear) {
 		for (com.projecthero.mod.luffy.LuffyMoves.Move m : com.projecthero.mod.luffy.LuffyMoves.of(gear)) {
 			lines.add(Component.literal(" " + com.projecthero.mod.luffy.LuffyMoves.slotKey(m.slot()) + "  ").withStyle(ChatFormatting.GOLD)
-					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
+					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE))
+					// v0.18.7 rework: the move's damage (every blow on one target), in the A-tier bands
+					.append(m.total() > 0f || m.kind() == com.projecthero.mod.luffy.LuffyMoves.Kind.RELEASE ? Component.literal("  ").append(Component.translatable("projecthero.luffy.dmg",
+							m.kind() == com.projecthero.mod.luffy.LuffyMoves.Kind.RELEASE ? Math.round(com.projecthero.mod.luffy.LuffyConfig.RELEASE_MIN) + "-" + Math.round(com.projecthero.mod.luffy.LuffyConfig.RELEASE_MAX)
+									: String.valueOf(Math.round(m.total())))).withStyle(ChatFormatting.DARK_AQUA) : Component.empty()));
 			para(lines, m.descKey());
 		}
 	}

@@ -95,7 +95,7 @@ public final class SuperSoldierDamage {
 		}
 		REENTRANT.set(true);
 		try {
-			entity.hurt(source, changed);
+			entity.hurt(source, com.projecthero.mod.combat.HeroToughness.preDifficulty(entity, source, changed)); // v0.18.7: scaled once
 		} finally {
 			REENTRANT.set(false);
 		}

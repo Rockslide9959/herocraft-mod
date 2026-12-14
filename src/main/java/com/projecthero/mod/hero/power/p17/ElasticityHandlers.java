@@ -188,6 +188,20 @@ public final class ElasticityHandlers {
 	public static final int ARM_HOLD = 3;
 	public static final int ARM_HOLD_BOTH = 4;
 	public static final int ARM_GATLING = 5;
+	/** v0.18.7: a stretched leg (right), aimed at its end point -- Luffy's kicks and stamps. */
+	public static final int ARM_LEG = 6;
+	/** v0.18.7: a stretched leg held out (a slam's raised leg) until renewed or let go. */
+	public static final int ARM_LEG_HOLD = 7;
+
+	/** v0.18.7: a leg mode (drawn from the hip, not an arm). */
+	public static boolean legMode(int mode) {
+		return mode == ARM_LEG || mode == ARM_LEG_HOLD;
+	}
+
+	/** A mode that stays out while renewed (no timed snap-back). */
+	public static boolean heldMode(int mode) {
+		return mode == ARM_HOLD || mode == ARM_HOLD_BOTH || mode == ARM_GATLING || mode == ARM_LEG_HOLD;
+	}
 
 	private ElasticityHandlers() {
 	}
@@ -1800,15 +1814,17 @@ public final class ElasticityHandlers {
 	// ================================================================ synced visuals + HUD (called from RevampBatchE)
 
 	public static void registerVisuals() {
-		MutationVisuals.registerFlag("p17.arm", ElasticityHandlers::armStretched);
-		MutationVisuals.registerValue("p17.arm_len", ElasticityHandlers::armLength);
-		MutationVisuals.registerValue("p17.arm_t", ElasticityHandlers::armStart);
-		MutationVisuals.registerValue("p17.arm_mode", ElasticityHandlers::armMode);
-		MutationVisuals.registerValue("p17.hammer_size", p -> armStretched(p) ? resAny(p, "hammer_size") : 0.0);
+		// v0.18.7: Luffy's limbs come through the same channels (LuffyLook), so the one renderer draws both powers
+		MutationVisuals.registerFlag("p17.arm", p -> armStretched(p) || luffy(p) != null);
+		MutationVisuals.registerValue("p17.arm_len", p -> armStretched(p) ? armLength(p) : luffy(p) != null ? luffy(p).len() : 0.0);
+		MutationVisuals.registerValue("p17.arm_t", p -> armStretched(p) ? armStart(p) : luffy(p) != null ? luffy(p).t() : 0.0);
+		MutationVisuals.registerValue("p17.arm_mode", p -> armStretched(p) ? armMode(p) : luffy(p) != null ? luffy(p).mode() + 1.0 : 0.0);
+		MutationVisuals.registerValue("p17.hammer_size", p -> armStretched(p) ? resAny(p, "hammer_size") : luffy(p) != null ? luffy(p).hammer() : 0.0);
+		MutationVisuals.registerValue("p17.arm_girth", p -> !armStretched(p) && luffy(p) != null && luffy(p).girth() != 1f ? luffy(p).girth() : 0.0);
 		MutationVisuals.registerValue("p17.coil", p -> coil(p) / 100.0);
 		MutationVisuals.registerValue("p17.coil_kind", p -> owns(p) ? resAny(p, "coil_kind") : 0.0);
 		MutationVisuals.registerFlag("p17.coiling", p -> owns(p) && resAny(p, "coil_kind") > 0.5f);
-		MutationVisuals.registerFlag("p17.balloon", ElasticityHandlers::shielding);
+		MutationVisuals.registerFlag("p17.balloon", p -> shielding(p) || com.projecthero.mod.luffy.LuffyLook.ballooned(p));
 		MutationVisuals.registerFlag("p17.canopy", ElasticityHandlers::gliding);
 		MutationVisuals.registerFlag("p17.ball", ElasticityHandlers::balled);
 		MutationVisuals.registerFlag("p17.gatling", ElasticityHandlers::gatling);
@@ -1818,10 +1834,10 @@ public final class ElasticityHandlers {
 		MutationVisuals.registerValue("p17.wrap", ElasticityHandlers::wrapId);
 		MutationVisuals.registerFlag("p17.gear2", ElasticityHandlers::gear2);
 		// v0.16.5 Long Reach: the arm reaches to what it grabs
-		MutationVisuals.registerFlag("p17.arm_aim", p -> armAim(p) != null);
-		MutationVisuals.registerValue("p17.aim_dx", p -> armAim(p) == null ? 0.0 : armAim(p).x);
-		MutationVisuals.registerValue("p17.aim_dy", p -> armAim(p) == null ? 0.0 : armAim(p).y);
-		MutationVisuals.registerValue("p17.aim_dz", p -> armAim(p) == null ? 0.0 : armAim(p).z);
+		MutationVisuals.registerFlag("p17.arm_aim", p -> aimOf(p) != null);
+		MutationVisuals.registerValue("p17.aim_dx", p -> aimOf(p) == null ? 0.0 : aimOf(p).x);
+		MutationVisuals.registerValue("p17.aim_dy", p -> aimOf(p) == null ? 0.0 : aimOf(p).y);
+		MutationVisuals.registerValue("p17.aim_dz", p -> aimOf(p) == null ? 0.0 : aimOf(p).z);
 		// v0.16.5 Slingshot: the locked anchor (the arms grip it) and the no-drag flight
 		MutationVisuals.registerValue("p17.sling_ax", p -> slingAnchorOf(p) == null ? 0.0 : slingAnchorOf(p).x);
 		MutationVisuals.registerValue("p17.sling_ay", p -> slingAnchorOf(p) == null ? 0.0 : slingAnchorOf(p).y);
@@ -1830,6 +1846,21 @@ public final class ElasticityHandlers {
 		MutationVisuals.registerFlag("p17.sling_fly", ElasticityHandlers::slingFlying);
 		MutationVisuals.registerValue("p17.sling_vx", p -> slingFlying(p) ? resAny(p, "sling_vx") - SLING_V_SHIFT : 0.0);
 		MutationVisuals.registerValue("p17.sling_vz", p -> slingFlying(p) ? resAny(p, "sling_vz") - SLING_V_SHIFT : 0.0);
+	}
+
+	/** v0.18.7: Luffy's stretched limb when this player is no Elasticity user (the one renderer draws both). */
+	private static com.projecthero.mod.luffy.LuffyLook.Limb luffy(Player p) {
+		return owns(p) ? null : com.projecthero.mod.luffy.LuffyLook.limb(p);
+	}
+
+	/** The arm's aim: Long Reach's, or Luffy's (shoulder to the exact point the blow lands). */
+	private static Vec3 aimOf(Player p) {
+		Vec3 a = armAim(p);
+		if (a != null) {
+			return a;
+		}
+		com.projecthero.mod.luffy.LuffyLook.Limb l = luffy(p);
+		return l == null ? null : l.aim();
 	}
 
 	public static void registerMeters() {

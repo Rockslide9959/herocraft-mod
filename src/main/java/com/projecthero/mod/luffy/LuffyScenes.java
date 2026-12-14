@@ -3,7 +3,6 @@ package com.projecthero.mod.luffy;
 import com.projecthero.mod.cinematic.CameraKey;
 import com.projecthero.mod.cinematic.CinematicScript;
 import com.projecthero.mod.cinematic.Cinematics;
-import com.projecthero.mod.luffy.network.LuffyFxPayload;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -90,9 +89,13 @@ public final class LuffyScenes {
 				}
 				if (t == 26) {
 					level.playSound(null, c.x, c.y, c.z, SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.4f, 0.5f);
-					for (int limb : new int[] { LuffyFxPayload.RIGHT_ARM, LuffyFxPayload.LEFT_ARM, LuffyFxPayload.RIGHT_LEG, LuffyFxPayload.LEFT_LEG }) {
-						sendStretch(q, limb, 3.5f, 30);
-					}
+					// v0.18.7: the arms stretch out like rubber (the Elasticity renderer), then a leg
+					net.minecraft.world.phys.Vec3 fwd = net.minecraft.world.phys.Vec3.directionFromRotation(0f, q.getYRot());
+					LuffyLook.stretch(q, q.position().add(0, 1.3, 0).add(fwd.scale(3.5)), com.projecthero.mod.hero.power.p17.ElasticityHandlers.ARM_BOTH, 16, 1f, 0f);
+				}
+				if (t == 34) {
+					net.minecraft.world.phys.Vec3 fwd = net.minecraft.world.phys.Vec3.directionFromRotation(0f, q.getYRot());
+					LuffyLook.stretch(q, q.position().add(0, 0.1, 0).add(fwd.scale(2.8)), LuffyLook.LEG, 16, 1f, 0f);
 				}
 				if (t == 40) {
 					level.playSound(null, c.x, c.y, c.z, SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 1.4f, 0.6f);
@@ -119,15 +122,6 @@ public final class LuffyScenes {
 		return Cinematics.play(p, EAT, anchor, p.getYRot(), anchor.add(0, 1.4, 0), 0f, null, d);
 	}
 
-	static void sendStretch(ServerPlayer p, int limb, float length, int ticks) {
-		LuffyFxPayload pay = new LuffyFxPayload(p.getId(), limb, length, 1f, ticks, 0, 0f);
-		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, pay);
-		for (ServerPlayer v : net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(p)) {
-			if (v != p) {
-				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(v, pay);
-			}
-		}
-	}
 
 	/** The near-death in Gear 4: the drums. False if it can't start (already in a scene, already awakened). */
 	public static boolean awaken(ServerPlayer p) {

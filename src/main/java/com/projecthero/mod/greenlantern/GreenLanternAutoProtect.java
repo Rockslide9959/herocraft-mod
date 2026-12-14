@@ -213,7 +213,7 @@ public final class GreenLanternAutoProtect {
 		if (reduced < amount) {
 			REENTRANT.set(true);
 			try {
-				player.hurt(source, reduced);
+				player.hurt(source, com.projecthero.mod.combat.HeroToughness.preDifficulty(player, source, reduced)); // v0.18.7: scaled once
 			} finally {
 				REENTRANT.set(false);
 			}
