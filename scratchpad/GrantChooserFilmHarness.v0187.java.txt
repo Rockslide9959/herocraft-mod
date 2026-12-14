@@ -1,0 +1,233 @@
+// TEMP-HARNESS copy (v0.18.7 grant chooser: /projecthero power grant titan_shifter opens the Titan menu, Escape keeps it
+// waiting, /projecthero power choose reopens it, a pick makes the Female Titan; the named-variant form gives the Beast Titan).
+//   node scratchpad/vegeta_film_harness_v0187.js install GrantChooserFilmHarness GrantChooserFilmCamMixin
+//   write run/grantfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove GrantChooserFilmHarness GrantChooserFilmCamMixin
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.GrantChooserScreen;
+import com.projecthero.mod.titanshifter.TitanShifter;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/grantfilm.flag = "<out dir>". */
+public final class GrantChooserFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static boolean keepChat;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("grantfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(GrantChooserFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "grantfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " screen=" + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()));
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, x * s);
+			fy.setDouble(mc.mouseHandler, y * s);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static void cmd(Minecraft mc, String c) {
+		System.out.println("[HARNESS] /" + c);
+		mc.player.connection.sendCommand(c);
+	}
+
+	private static void plan(Minecraft mc) {
+		// 1. the user's command: the Titan menu pops up
+		at(0, () -> { keepChat = true; mc.gui.getChat().clearMessages(false); });
+		at(2, () -> cmd(mc, "projecthero power grant titan_shifter"));
+		at(14, () -> mouse(mc, 4, 4));
+		at(24, () -> shot(mc, "01_menu_after_grant_command"));
+		at(26, () -> mouse(mc, mc.getWindow().getGuiScaledWidth() / 2 + 60, mc.getWindow().getGuiScaledHeight() / 2 - 10));
+		at(32, () -> shot(mc, "02_menu_hover"));
+		// 2. Escape: the choice waits (still the stand-in Attack Titan); /projecthero power choose reopens it
+		at(36, () -> { if (mc.screen != null) mc.screen.onClose(); });
+		at(46, () -> shot(mc, "03_closed_choice_waiting"));
+		at(50, () -> cmd(mc, "projecthero power choose"));
+		at(62, () -> mouse(mc, 4, 4));
+		at(70, () -> shot(mc, "04_menu_reopened"));
+		// 3. pick the Female Titan (card 3)
+		at(74, () -> {
+			if (mc.screen instanceof GrantChooserScreen s) {
+				s.pick(2);
+			} else {
+				System.out.println("[HARNESS] no chooser open: " + mc.screen);
+			}
+		});
+		at(90, () -> shot(mc, "05_after_pick_chat"));
+		at(92, () -> { keepChat = false; mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(14, 4, -20); camY = 6.0; });
+		at(94, () -> server(mc, p -> System.out.println("[HARNESS] type=" + TitanShifter.selectedType(p).id + " transform=" + TitanShifter.transform(p))));
+		at(170, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(16, 2, -22); camY = 6.0; });
+		at(200, () -> shot(mc, "06_female_titan"));
+		at(204, () -> server(mc, p -> TitanShifter.requestToggle(p)));
+		// 4. the named-variant form: no menu, the Beast Titan
+		at(300, () -> { camRel = null; mc.options.setCameraType(CameraType.FIRST_PERSON); keepChat = true; mc.gui.getChat().clearMessages(false); });
+		at(302, () -> cmd(mc, "projecthero power grant titan_shifter @s beast"));
+		at(320, () -> shot(mc, "07_named_variant_chat"));
+		at(322, () -> { keepChat = false; mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(14, 4, -20); camY = 6.0; });
+		at(324, () -> server(mc, p -> System.out.println("[HARNESS] type=" + TitanShifter.selectedType(p).id + " transform=" + TitanShifter.transform(p))));
+		at(400, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(16, 2, -22); camY = 6.0; });
+		at(430, () -> shot(mc, "08_beast_titan"));
+		at(436, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(GrantChooserFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+			server(mc, GrantChooserFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+			if (!keepChat) {
+				mc.gui.getChat().clearMessages(false);
+			}
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("GRANTFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

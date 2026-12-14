@@ -279,10 +279,43 @@ public final class TitanShifter {
 		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 20, 0.5, 0.9, 0.5, 0.05);
 		player.displayClientMessage(Component.translatable("message.projecthero.titan_shifter.unlocked")
 				.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-		player.displayClientMessage(Component.translatable("message.projecthero.titan_shifter.chosen",
-				Component.translatable(type.nameKey())).withStyle(ChatFormatting.GOLD), false);
+		// v0.18.7: an operator's grant with the Titan still to pick (GrantChoices) holds the Attack Titan quietly -- the
+		// "Your Titan" line and an immediate transform wait for the pick (applyGrantChoice)
+		boolean choosing = com.projecthero.mod.hero.GrantChoices.pending(player, KEY);
+		if (!choosing) {
+			player.displayClientMessage(Component.translatable("message.projecthero.titan_shifter.chosen",
+					Component.translatable(type.nameKey())).withStyle(ChatFormatting.GOLD), false);
+		}
 		player.displayClientMessage(Component.translatable("message.projecthero.titan_shifter.unlocked_hint")
 				.withStyle(ChatFormatting.YELLOW), false);
+		if (!choosing && TitanShifterConfig.transformation().serumTransformsImmediately) {
+			transform(player);
+		}
+		return true;
+	}
+
+	/**
+	 * v0.18.7: the pick from an operator's grant (GrantChoices / TitanGrantChooser). The shifter becomes {@code type} with a
+	 * full set of its charges, as a fresh shifter of that Titan would. Only in human form (false keeps the choice pending).
+	 */
+	public static boolean applyGrantChoice(ServerPlayer player, TitanType type) {
+		TitanShifterState s = state(player);
+		if (!s.unlocked) {
+			return false;
+		}
+		if (s.phase() != TitanPhase.HUMAN) {
+			say(player, "message.projecthero.titan_shifter.pick_not_now", ChatFormatting.GRAY);
+			return false;
+		}
+		TitanShifterState n = s.copy();
+		n.typeId = type.id;
+		TitanCharges.fill(n);
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 2.0f, 0.6f);
+		level.sendParticles(YELLOW_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.5, 0.9, 0.5, 0.2);
+		player.displayClientMessage(Component.translatable("message.projecthero.titan_shifter.chosen",
+				Component.translatable(type.nameKey())).withStyle(ChatFormatting.GOLD), false);
 		if (TitanShifterConfig.transformation().serumTransformsImmediately) {
 			transform(player);
 		}
@@ -344,6 +377,9 @@ public final class TitanShifter {
 			ok = false;
 		}
 		PENDING_PICK.remove(player.getUUID());
+		if (ok) {
+			com.projecthero.mod.hero.GrantChoices.clearPending(player, KEY); // v0.18.7: a serum pick answers an operator's grant too
+		}
 		if (ok && !serum.isEmpty() && !player.getAbilities().instabuild) {
 			serum.shrink(1);
 		}
@@ -369,6 +405,7 @@ public final class TitanShifter {
 	/** Admin / power suppressor: remove the power and any active Titan. */
 	public static void revoke(ServerPlayer player) {
 		forceEnd(player, false);
+		com.projecthero.mod.hero.GrantChoices.clearPending(player, KEY); // v0.18.7
 		TitanShifterState s = state(player).copy();
 		s.unlocked = false;
 		s.phase = TitanPhase.HUMAN.name();

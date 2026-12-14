@@ -73,6 +73,8 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(TitanRoarSensePayload.TYPE, TitanRoarSensePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(WildmuttPingPayload.TYPE, WildmuttPingPayload.CODEC); // v0.17.2 Wildmutt's roar ping
 		PayloadTypeRegistry.playS2C().register(TitanPickerPayload.TYPE, TitanPickerPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(GrantChooserPayload.TYPE, GrantChooserPayload.CODEC); // v0.18.7 grant chooser
+		PayloadTypeRegistry.playC2S().register(GrantChoicePayload.TYPE, GrantChoicePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SpiderClimbGrabPayload.TYPE, SpiderClimbGrabPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SpiderWebStrandPayload.TYPE, SpiderWebStrandPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SpiderWebAlarmPayload.TYPE, SpiderWebAlarmPayload.CODEC); // v0.16.1
@@ -303,6 +305,10 @@ public final class ModNetworking {
 				case PICK_BEAST -> com.projecthero.mod.titanshifter.TitanShifter.choose(p, com.projecthero.mod.titanshifter.TitanType.BEAST_TITAN);
 			}
 		});
+
+		// v0.18.7: the grant chooser's pick -- GrantChoices only makes a choice that is pending for this player
+		ServerPlayNetworking.registerGlobalReceiver(GrantChoicePayload.TYPE, (payload, context) ->
+				com.projecthero.mod.hero.GrantChoices.choose(context.player(), payload.power(), payload.option()));
 
 		// All Might: H (Base Form / Power Form). Server re-validates power, cooldown, OFA and state.
 		ServerPlayNetworking.registerGlobalReceiver(AllMightActionPayload.TYPE, (payload, context) -> {

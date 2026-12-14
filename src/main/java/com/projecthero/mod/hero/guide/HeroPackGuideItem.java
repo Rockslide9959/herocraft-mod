@@ -29,6 +29,9 @@ public class HeroPackGuideItem extends Item {
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		if (level.isClientSide()) {
 			clientOpener.run();
+		} else if (player.isShiftKeyDown() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+			// v0.18.7: sneak + use reopens a grant choice left unpicked (the chooser replaces the Guidebook on the client)
+			com.projecthero.mod.hero.GrantChoices.openAny(sp);
 		}
 		return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
 	}

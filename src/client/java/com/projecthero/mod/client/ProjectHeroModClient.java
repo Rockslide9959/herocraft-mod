@@ -457,6 +457,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				(payload, context) -> context.client().execute(() -> context.client().setScreen(
 						new com.projecthero.mod.client.titanshifter.TitanPickerScreen(payload.current()))));
 
+		com.projecthero.mod.client.gui.GrantChooserScreen.initialize(); // v0.18.7: the grant chooser (power grant titan_shifter)
 		com.projecthero.mod.client.wolverine.WolverineTrackClient.initialize(); // v0.18.2: Scent Track
 		com.projecthero.mod.client.wolverine.chamber.ChamberClient.initialize(); // v0.18.2: the Adamantium Chamber
 
