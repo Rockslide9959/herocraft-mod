@@ -167,3 +167,6 @@ User (the task): "For duplicates, reuse Ditto's copy entity approach where it fi
     - The copies hover beside and ahead of him, never behind, where the third-person camera is.
     - Overload has no blast sphere, which swallowed the close-in camera of a tiny alien.
     - His own sparks never spawn in his first-person view.
+
+### v0.18.7 -- no fall damage
+Buzzshock flies at will (hold Shift+X), so as Buzzshock he never takes fall damage, not only while flying or zipping (`HeroToughness`, rule `buzzshock`).

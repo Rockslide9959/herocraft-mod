@@ -225,9 +225,9 @@ public class SentryGameTests implements FabricGameTest {
 	public void damageTakenIsCut(GameTestHelper helper) {
 		ServerPlayer p = sentry(helper, 2, 2);
 		var src = p.damageSources().generic();
-		helper.assertTrue(Math.abs(SentryDamage.factor(p, src) - (1f - SentryConfig.SENTRY_RESIST)) < 1.0e-3f, "70% off as the Sentry");
+		helper.assertTrue(Math.abs(SentryDamage.factor(p, src) - (1f - SentryConfig.SENTRY_RESIST)) < 1.0e-3f, "v0.18.7: 80% off as the Sentry");
 		edit(p, s -> s.voidForm = true);
-		helper.assertTrue(Math.abs(SentryDamage.factor(p, src) - (1f - SentryConfig.VOID_RESIST)) < 1.0e-3f, "75% off in Void Form");
+		helper.assertTrue(Math.abs(SentryDamage.factor(p, src) - (1f - SentryConfig.VOID_RESIST)) < 1.0e-3f, "v0.18.7: 80% off in Void Form");
 		edit(p, s -> {
 			s.voidForm = false;
 			s.flying = true;

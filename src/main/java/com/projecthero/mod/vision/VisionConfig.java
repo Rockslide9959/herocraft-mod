@@ -13,8 +13,8 @@ public final class VisionConfig {
 	// ---------------------------------------------------------------- passives (the synthezoid body)
 	/** 20 + 25 = 45 health. */
 	public static final double HEALTH_BONUS = 25.0;
-	/** Off every hit. */
-	public static final float DAMAGE_RESIST = 0.30f;
+	/** Off every hit: v0.18.7 80%, as Thor (was 30%). */
+	public static final float DAMAGE_RESIST = com.projecthero.mod.combat.HeroToughness.DAMAGE_RESIST;
 	public static final double MELEE_BONUS = 6.0;
 	/** No hunger: the food bar is held here with no saturation (a slow self-repair, never starving). */
 	public static final int FOOD_LEVEL = 18;
@@ -131,7 +131,7 @@ public final class VisionConfig {
 
 	// ---------------------------------------------------------------- Shift+C: Diamond Density (toggle)
 	public static final float DENSITY_DRAIN_PER_SECOND = 3f;
-	/** Off every hit, on top of the passive (0.7 x 0.5 = 65% off in all). */
+	/** Off every hit, on top of the passive (v0.18.7: 0.2 x 0.5 = 90% off in all). */
 	public static final float DENSITY_RESIST = 0.5f;
 	public static final double DENSITY_MELEE = 6.0;
 	public static final double DENSITY_SLOW = -0.35;

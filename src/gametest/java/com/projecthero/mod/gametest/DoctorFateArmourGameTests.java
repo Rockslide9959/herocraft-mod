@@ -37,7 +37,7 @@ public class DoctorFateArmourGameTests implements FabricGameTest {
 		return p;
 	}
 
-	/** Magic ignores armour, so it shows the plain damage cut: helmet 60% off, Kent 0%. */
+	/** Magic ignores armour, so it shows the plain damage cut: helmet 80% off (v0.18.7), Kent 0%. */
 	private static float magicTaken(ServerPlayer p) {
 		p.setHealth(p.getMaxHealth());
 		p.invulnerableTime = 0;
@@ -50,8 +50,8 @@ public class DoctorFateArmourGameTests implements FabricGameTest {
 	public void helmetCutsSixtyPercentKentNone(GameTestHelper helper) {
 		ServerPlayer helmet = fate(helper, true);
 		float on = magicTaken(helmet);
-		helper.assertTrue(Math.abs(on - (1f - DoctorFateConfig.HELMET_RESIST)) < 0.02f && Math.abs(DoctorFateConfig.HELMET_RESIST - 0.60f) < 0.001f,
-				"helmet on: 60% off, took " + on + " of the hit");
+		helper.assertTrue(Math.abs(on - (1f - DoctorFateConfig.HELMET_RESIST)) < 0.02f && Math.abs(DoctorFateConfig.HELMET_RESIST - 0.80f) < 0.001f,
+				"v0.18.7 helmet on: 80% off, took " + on + " of the hit");
 		ServerPlayer kent = fate(helper, false);
 		float off = magicTaken(kent);
 		helper.assertTrue(Math.abs(off - 1f) < 0.02f, "Kent (helmet off): the whole hit, took " + off);
@@ -69,7 +69,7 @@ public class DoctorFateArmourGameTests implements FabricGameTest {
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR) - 20.0) < 0.01, "helmet on: 20 armour, got " + p.getAttributeValue(Attributes.ARMOR));
 		helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) - 8.0) < 0.01,
 				"helmet on: 8 toughness, got " + p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-		// armour + the 60% cut: an ordinary 10-damage melee hit barely lands (10 -> 4 -> ~0.96). A mob_attack source, not generic():
+		// armour + the 80% cut: an ordinary 10-damage melee hit barely lands (10 -> 2 -> ~0.5). A mob_attack source, not generic():
 		// vanilla's bypasses_armor tag includes generic (and magic), so a generic hit only ever shows the cut. No attacker entity, so
 		// no difficulty scaling either.
 		net.minecraft.world.damagesource.DamageSource melee = new net.minecraft.world.damagesource.DamageSource(p.level().registryAccess()

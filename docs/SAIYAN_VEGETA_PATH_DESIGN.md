@@ -58,6 +58,14 @@ SSJ1, SSJ2, SSJ3, SSJ4, God, Blue, **Blue Evolved**, **Ultra Ego**. Great Ape as
   still goes through the Power Ball, which is a summon minigame, not a control one.)
 - Switching path with the test command drops a form the new path doesn't allow back to Base and clears Ego stacks.
 
+## Super Saiyan 4 hair (v0.18.7)
+
+User: "vegetas super saiyan 4 hair is still suppose to have the front locks and the long back hair like gokus super saiyan 4 hair".
+`veg_ssj4` = Vegeta's GT flame (his widow's peak and the approved hairline untouched) + every Goku SSJ4 lock cube at or below y 11
+(half pixels, head 0-16) that he doesn't already fill, in his ramp: the temple locks past the chin and the long mane down the back.
+Built in `scratchpad/saiyan_hair_v2/HairLab.java` (`gokuSsj4Locks`). Trial Vegeta only wears `veg_base`, so it is unaffected.
+Stills: `docs/screenshots/v0.18.7/vegeta_ssj4_hair/`.
+
 ## Damage (v0.18.7, matched to Thor)
 
 At 100% Power the strikes sit near Thor's abilities (up to 30) and the areas, big hitters and form beams near his ultimates (45-60), the

@@ -3,6 +3,7 @@ package com.projecthero.mod.viltrumite;
 import java.util.List;
 import java.util.UUID;
 
+import com.projecthero.mod.beamclash.BeamClash;
 import com.projecthero.mod.cinematic.Cinematics;
 import com.projecthero.mod.event.boss.BossThreat;
 import com.projecthero.mod.hero.HeroTiers;
@@ -46,13 +47,14 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), opens on the <b>strongest-powered</b> player in range
  * ({@link #powerScore}) and then follows the shared threat table ({@link #threat}: whoever hurts it most clearly takes it), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
- * regenerates fast; low on health (a regular, not a boss) it flees, heals and comes back. Knocked-down players and players in a
+ * regenerates fast; it never flees, it fights to the end. It cruises a little slow, ramps into a faster chase (with a
+ * speed trail) when its target is far or pulling away, and has three telegraphed dashes ({@link #pickDash}). Knocked-down players and players in a
  * cutscene are never targets. The named ones ({@link ViltrumiteBossEntity}) add their own moves through {@link #pickMove}.
  */
 public class ViltrumiteEntity extends Monster {
 	/** Poses (client {@code ViltrumiteModel}). */
 	public static final int POSE_HOVER = 0, POSE_FLY = 1, POSE_PUNCH_R = 2, POSE_PUNCH_L = 3, POSE_GRAB = 4, POSE_THROW = 5, POSE_DIVE = 6,
-			POSE_CLAP_WIND = 7, POSE_CLAP = 8, POSE_SLAM = 9, POSE_CROSSED = 10, POSE_RISE = 11;
+			POSE_CLAP_WIND = 7, POSE_CLAP = 8, POSE_SLAM = 9, POSE_CROSSED = 10, POSE_RISE = 11, POSE_DASH_WIND = 12;
 	public static final int VARIANTS = 16;
 	/** Scoreboard tag on every Viltrumite the invasion made (cleared with it). */
 	public static final String TAG = "projecthero_viltrum";
@@ -61,7 +63,7 @@ public class ViltrumiteEntity extends Monster {
 	private static final EntityDataAccessor<Integer> POSE = SynchedEntityData.defineId(ViltrumiteEntity.class, EntityDataSerializers.INT);
 
 	protected enum Act {
-		NONE, COMBO, GRAB, DIVE_RISE, DIVE, CLAP_WIND, CLAP, SLAM_REST, SPECIAL
+		NONE, COMBO, GRAB, DIVE_RISE, DIVE, CLAP_WIND, CLAP, SLAM_REST, SPECIAL, DASH_WIND, DASH_STRIKE, FLYBY, FLYBY_TURN, SIDESTEP
 	}
 
 	protected Act act = Act.NONE;
@@ -70,7 +72,15 @@ public class ViltrumiteEntity extends Monster {
 	protected LivingEntity grabbed;
 	private LivingEntity thrown;
 	private int thrownT;
-	protected int dashT, dashCd, comboCd, grabCd, diveCd, clapCd;
+	protected int comboCd, grabCd, diveCd, clapCd;
+	/** v0.18.7 flight: the dash cooldowns, the chase ramp (0 cruise .. 1 full chase) and the gap it saw last tick. */
+	protected int dashStrikeCd = 40, flybyCd = 80, sidestepCd;
+	private float chaseRamp;
+	private double lastGap = -1;
+	/** The dash in flight: which one the wind-up leads to, its locked direction, whether the flyby hit landed. */
+	private Act dashNext = Act.DASH_STRIKE;
+	private Vec3 dashDir = Vec3.ZERO;
+	private boolean dashHit;
 	private int retargetT;
 	/**
 	 * v0.18.7: every Viltrumite (soldier, scout, named ones) runs the shared threat table: damage dealt to it is threat, the
@@ -78,8 +88,6 @@ public class ViltrumiteEntity extends Monster {
 	 * whoever passes the current target by 20%. The move in flight (grab, throw, combo, dive) finishes first, at most 5 s.
 	 */
 	protected final BossThreat threat = new BossThreat(this).range(64).filter(ViltrumiteEntity::validTarget).holdWhile(() -> act != Act.NONE);
-	protected boolean fleeing;
-	private int fleeT, fleeCd;
 	private int lastHurtTick = -1000;
 	/** Where it patrols when it has no one to fight (its outpost's core), and how far. */
 	protected BlockPos home;
@@ -203,6 +211,56 @@ public class ViltrumiteEntity extends Monster {
 		return getAttributeValue(Attributes.FLYING_SPEED);
 	}
 
+	/** Cruising / closing-in speed: 70% of the kind's speed (regular 0.385 b/t = 7.7 b/s, Thula 0.504, Kregg 0.35). */
+	public static final double CRUISE = 0.7;
+	/** Full chase speed: 130% of the kind's speed (regular 0.715 b/t = 14.3 b/s: beats normal creative-style flight, ~10.9 b/s). */
+	public static final double CHASE = 1.3;
+	/** Dash Strike / Flyby burst speed, blocks a tick. */
+	public static final double DASH_SPEED = 2.0;
+	/** The dash wind-up (the tell): ticks between the flash and the burst. */
+	public static final int DASH_WIND_TICKS = 8;
+	public static final int DASH_STRIKE_CD = 90, FLYBY_CD = 160, SIDESTEP_CD = 60;
+
+	public double cruiseSpeed() {
+		return speed() * CRUISE;
+	}
+
+	public double chaseSpeed() {
+		return speed() * CHASE;
+	}
+
+	/** The speed it is flying at towards its target right now: cruise, ramping up to chase. */
+	public double flySpeed() {
+		return cruiseSpeed() + (chaseSpeed() - cruiseSpeed()) * chaseRamp;
+	}
+
+	public float chaseRamp() {
+		return chaseRamp;
+	}
+
+	/**
+	 * The chase ramp: up (full in about a second) while the target is more than 12 away or the gap is growing, down again once
+	 * within 8. Returns the speed to fly at this tick.
+	 */
+	protected double updateChase(double gap) {
+		boolean pulling = lastGap >= 0 && gap > lastGap + 0.03 && gap > 6;
+		if (gap > 12 || pulling) {
+			chaseRamp = Math.min(1f, chaseRamp + 0.06f);
+		} else if (gap < 8) {
+			chaseRamp = Math.max(0f, chaseRamp - 0.1f);
+		}
+		lastGap = gap;
+		if (chaseRamp > 0.4f && level() instanceof ServerLevel sl) {
+			// the speed trail
+			Vec3 back = getDeltaMovement().lengthSqr() > 1.0e-4 ? getDeltaMovement().normalize().scale(-0.6) : Vec3.ZERO;
+			sl.sendParticles(ParticleTypes.CLOUD, getX() + back.x, getY() + 1.0 + back.y, getZ() + back.z, 2, 0.12, 0.12, 0.12, 0.0);
+			if (chaseRamp > 0.9f && tickCount % 2 == 0) {
+				sl.sendParticles(ParticleTypes.END_ROD, getX() + back.x, getY() + 1.0, getZ() + back.z, 1, 0.05, 0.05, 0.05, 0.0);
+			}
+		}
+		return flySpeed();
+	}
+
 	// ---------------------------------------------------------------- targets
 
 	/**
@@ -318,17 +376,9 @@ public class ViltrumiteEntity extends Monster {
 			tickAct(t);
 			return;
 		}
-		if (fleeing) {
-			tickFlee(t);
-			return;
-		}
-		if (canFlee() && getHealth() < getMaxHealth() * 0.25f && fleeCd <= 0 && t != null) {
-			fleeing = true;
-			fleeT = 0;
-			fleeCd = 1200;
-			return;
-		}
 		if (t == null) {
+			lastGap = -1;
+			chaseRamp = 0f;
 			idle();
 			return;
 		}
@@ -340,28 +390,22 @@ public class ViltrumiteEntity extends Monster {
 		return false;
 	}
 
-	protected boolean canFlee() {
-		return true;
-	}
-
 	private void tickCooldowns() {
-		dashCd--;
 		comboCd--;
 		grabCd--;
 		diveCd--;
 		clapCd--;
-		fleeCd--;
-		if (dashT > 0) {
-			dashT--;
-		}
+		dashStrikeCd--;
+		flybyCd--;
+		sidestepCd--;
 	}
 
-	/** Fast regeneration out of combat (5 s since the last hit): 1% of max health a second, 3% while fleeing. */
+	/** Fast regeneration out of combat (5 s since the last hit): 1% of max health a second. It never retreats to heal. */
 	private void regenerate() {
 		if (tickCount % 20 != 0 || getHealth() >= getMaxHealth() || tickCount - lastHurtTick < 100) {
 			return;
 		}
-		heal(getMaxHealth() * (fleeing ? 0.03f : 0.01f) * regenScale());
+		heal(getMaxHealth() * 0.01f * regenScale());
 	}
 
 	protected float regenScale() {
@@ -384,25 +428,16 @@ public class ViltrumiteEntity extends Monster {
 		}
 	}
 
-	/** Close in, hover near, dash when far, and start a move. */
+	/** Close in (cruise, ramping up into a chase when far or falling behind), hover near, dodge, and start a move. */
 	protected void chase(LivingEntity t) {
 		double dist = distanceTo(t);
 		face(t.getEyePosition());
-		if (dist > 12 && dashCd <= 0) {
-			dashT = 10;
-			dashCd = 50;
-			playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.2f, 0.6f);
-		}
-		if (dashT > 0) {
-			setPoseId(POSE_FLY);
-			steer(t.position().add(0, 1.0, 0), speed() * 3.0, 0.5);
-			if (level() instanceof ServerLevel sl) {
-				sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1, getZ(), 1, 0.1, 0.1, 0.1, 0.0);
-			}
-		} else {
-			setPoseId(dist > 6 ? POSE_FLY : POSE_HOVER);
-			Vec3 side = new Vec3(-(t.getZ() - getZ()), 0, t.getX() - getX()).normalize().scale(Math.sin(tickCount * 0.05) * 0.8);
-			steer(t.position().add(side).add(0, 0.4, 0).add(position().subtract(t.position()).normalize().scale(1.6)), speed(), 0.25);
+		double sp = updateChase(dist);
+		setPoseId(dist > 6 ? POSE_FLY : POSE_HOVER);
+		Vec3 side = new Vec3(-(t.getZ() - getZ()), 0, t.getX() - getX()).normalize().scale(Math.sin(tickCount * 0.05) * 0.8);
+		steer(t.position().add(side).add(0, 0.4, 0).add(position().subtract(t.position()).normalize().scale(1.6)), sp, chaseRamp > 0.5f ? 0.4 : 0.25);
+		if (watchForAttack(t)) {
+			return;
 		}
 		if (!pickMove(t, dist)) {
 			pickBasic(t, dist);
@@ -427,6 +462,8 @@ public class ViltrumiteEntity extends Monster {
 				start(Act.COMBO);
 				comboCd = 30;
 			}
+		} else if (pickDash(t, dist)) {
+			return;
 		} else if (dist < 14 && dist > 4 && diveCd <= 0 && random.nextInt(30) == 0) {
 			start(Act.DIVE_RISE);
 			diveCd = 220;
@@ -459,6 +496,10 @@ public class ViltrumiteEntity extends Monster {
 			case GRAB -> tickGrab(t);
 			case DIVE_RISE, DIVE -> tickDive(t);
 			case CLAP_WIND, CLAP -> tickClap(t, 9.0, 0.5);
+			case DASH_WIND -> tickDashWind(t);
+			case DASH_STRIKE -> tickDashStrike(t);
+			case FLYBY, FLYBY_TURN -> tickFlyby(t);
+			case SIDESTEP -> tickSidestep();
 			case SLAM_REST -> {
 				setDeltaMovement(getDeltaMovement().scale(0.5));
 				if (actT >= 10) {
@@ -720,22 +761,188 @@ public class ViltrumiteEntity extends Monster {
 		}
 	}
 
-	// ---------------------------------------------------------------- fleeing
+	// ---------------------------------------------------------------- dashes (v0.18.7)
 
-	private void tickFlee(LivingEntity t) {
-		fleeT++;
-		setPoseId(POSE_FLY);
-		if (t != null && distanceTo(t) < 40) {
-			Vec3 away = position().subtract(t.position()).multiply(1, 0, 1).normalize();
-			steer(position().add(away.scale(10)).add(0, 3, 0), speed() * 1.8, 0.3);
-			face(position().add(away));
+	/**
+	 * The two attack dashes, from the chase. <b>Dash Strike</b> (5..14 away): a burst straight at the target that ends in a punch.
+	 * <b>Flyby</b> (7..20 away): shoots past the target, hits them on the way through, turns and comes back at chase speed. Both are
+	 * telegraphed: {@link #DASH_WIND_TICKS} of the {@link #POSE_DASH_WIND} pose (braking, fist drawn back) with a flash, sparks and a
+	 * whoosh, and the direction locks when it goes, so a sidestep dodges it. The <b>Sidestep</b> ({@link #watchForAttack}) is its own
+	 * dodge. True when one started.
+	 */
+	protected boolean pickDash(LivingEntity t, double dist) {
+		if (dist > 5 && dist < 14 && dashStrikeCd <= 0 && random.nextInt(15) == 0) {
+			windUp(Act.DASH_STRIKE);
+			return true;
+		}
+		if (dist > 7 && dist < 20 && flybyCd <= 0 && random.nextInt(25) == 0) {
+			windUp(Act.FLYBY);
+			return true;
+		}
+		return false;
+	}
+
+	/** Starts the tell for {@code next} (DASH_STRIKE or FLYBY) and its cooldown. */
+	protected void windUp(Act next) {
+		dashNext = next;
+		if (next == Act.FLYBY) {
+			flybyCd = FLYBY_CD;
 		} else {
-			setDeltaMovement(getDeltaMovement().scale(0.8));
-			setPoseId(POSE_CROSSED);
+			dashStrikeCd = DASH_STRIKE_CD;
 		}
-		if (getHealth() >= getMaxHealth() * 0.75f || fleeT > 600) {
-			fleeing = false; // back into it
+		start(Act.DASH_WIND);
+		setPoseId(POSE_DASH_WIND);
+		playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
+		if (level() instanceof ServerLevel sl) {
+			sl.sendParticles(ParticleTypes.FLASH, getX(), getY() + 1.2, getZ(), 1, 0, 0, 0, 0);
+			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.2, getZ(), 14, 0.4, 0.5, 0.4, 0.15);
 		}
+	}
+
+	private void tickDashWind(LivingEntity t) {
+		setPoseId(POSE_DASH_WIND);
+		setDeltaMovement(getDeltaMovement().scale(0.6)); // it brakes: the tell
+		if (t == null) {
+			endAct();
+			return;
+		}
+		face(t.getEyePosition());
+		if (actT >= DASH_WIND_TICKS) {
+			// the flyby aims over the head so it skims past instead of ploughing into the ground behind
+			Vec3 aim = t.position().add(0, dashNext == Act.FLYBY ? t.getBbHeight() + 0.3 : t.getBbHeight() * 0.5, 0);
+			Vec3 to = aim.subtract(position().add(0, getBbHeight() * 0.5, 0));
+			Vec3 dir = to.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
+			if (dashNext == Act.FLYBY && dir.y < -0.35) {
+				dir = new Vec3(dir.x, -0.35, dir.z).normalize();
+			}
+			dashDir = dir;
+			dashHit = false;
+			start(dashNext);
+			setPoseId(POSE_FLY);
+			playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.6f, 0.5f);
+		}
+	}
+
+	private void dashTrail() {
+		if (level() instanceof ServerLevel sl) {
+			sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 3, 0.15, 0.15, 0.15, 0.0);
+			sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 1.0, getZ(), 1, 0.05, 0.05, 0.05, 0.0);
+		}
+	}
+
+	private void tickDashStrike(LivingEntity t) {
+		setPoseId(POSE_FLY);
+		setDeltaMovement(dashDir.scale(DASH_SPEED));
+		dashTrail();
+		if (t != null && distanceTo(t) < 2.2) {
+			hitWith(t, punch() * 1.25f, 1.4, 0.35);
+			setDeltaMovement(dashDir.scale(0.2));
+			endAct();
+			setPoseId(POSE_PUNCH_R);
+			return;
+		}
+		if (actT >= 12 || horizontalCollision || verticalCollision && actT > 2) {
+			setDeltaMovement(getDeltaMovement().scale(0.3));
+			endAct();
+		}
+	}
+
+	private void tickFlyby(LivingEntity t) {
+		setPoseId(POSE_FLY);
+		if (act == Act.FLYBY) {
+			setDeltaMovement(dashDir.scale(DASH_SPEED));
+			dashTrail();
+			if (t != null && !dashHit && distanceTo(t) < 2.6) {
+				dashHit = true;
+				hitWith(t, punch() * 0.9f, 0.7, 0.3);
+			}
+			boolean past = t == null || t.position().subtract(position()).dot(dashDir) < -4;
+			if (past || actT >= 20 || horizontalCollision || verticalCollision) {
+				act = Act.FLYBY_TURN;
+				actT = 0;
+			}
+			return;
+		}
+		// the turn: bleed the speed off, swing round, come back at full chase
+		if (t == null) {
+			endAct();
+			return;
+		}
+		face(t.getEyePosition());
+		chaseRamp = 1f;
+		steer(t.position().add(0, 1.0, 0), chaseSpeed(), 0.25);
+		if (actT >= 12) {
+			endAct();
+		}
+	}
+
+	/**
+	 * The Sidestep: when the target swings at it (within 6, looking at it) or points a beam at it, it dodges sideways -- 60% of the
+	 * time, at most once every {@link #SIDESTEP_CD} ticks. True when it dodged.
+	 */
+	protected boolean watchForAttack(LivingEntity t) {
+		if (sidestepCd > 0 || act != Act.NONE || t == null) {
+			return false;
+		}
+		boolean threatened = false;
+		if (t instanceof Player p && p.swinging && p.swingTime <= 1 && distanceTo(p) < 6) {
+			Vec3 to = position().add(0, 1.0, 0).subtract(p.getEyePosition()).normalize();
+			threatened = p.getViewVector(1f).dot(to) > 0.8;
+		}
+		if (!threatened && BeamClash.aimedAt(t, this, 2)) {
+			threatened = true;
+		}
+		if (!threatened) {
+			return false;
+		}
+		if (random.nextFloat() > 0.6f) {
+			sidestepCd = 10; // read it, didn't react this time
+			return false;
+		}
+		sidestep(t);
+		return true;
+	}
+
+	/** Dodges sideways from {@code t}. */
+	protected void sidestep(LivingEntity t) {
+		Vec3 to = t.position().subtract(position()).multiply(1, 0, 1);
+		Vec3 side = to.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : new Vec3(-to.z, 0, to.x).normalize();
+		dashDir = random.nextBoolean() ? side : side.scale(-1);
+		sidestepCd = SIDESTEP_CD;
+		start(Act.SIDESTEP);
+		playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.8f, 1.6f);
+		if (level() instanceof ServerLevel sl) {
+			sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 6, 0.2, 0.3, 0.2, 0.05);
+		}
+	}
+
+	private void tickSidestep() {
+		setPoseId(POSE_HOVER);
+		setDeltaMovement(dashDir.scale(actT <= 4 ? 1.3 : 0.4).add(0, 0.05, 0));
+		if (actT >= 6) {
+			endAct();
+		}
+	}
+
+	/** Test hooks. */
+	public void dashStrikeForTest() {
+		windUp(Act.DASH_STRIKE);
+	}
+
+	public void flybyForTest() {
+		windUp(Act.FLYBY);
+	}
+
+	public void sidestepForTest(LivingEntity t) {
+		sidestep(t);
+	}
+
+	public int dashStrikeCooldown() {
+		return dashStrikeCd;
+	}
+
+	public String actForTest() {
+		return act.name();
 	}
 
 	// ---------------------------------------------------------------- hurt

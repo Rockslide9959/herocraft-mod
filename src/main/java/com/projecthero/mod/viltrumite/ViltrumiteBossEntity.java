@@ -46,7 +46,7 @@ import org.joml.Vector3f;
  * breaker</b> (he rises 22 blocks, a red ring marks where he will land, radius 10). His health grows with the number of fighters
  * ({@link #scaleForFighters}).</li>
  * </ul>
- * Bosses never flee. One hit takes at most {@link ViltrumKind#hitCap} of their max health.
+ * Bosses fly and dash like the soldiers ({@link ViltrumiteEntity#pickDash}); nobody flees. One hit takes at most {@link ViltrumKind#hitCap} of their max health.
  */
 public class ViltrumiteBossEntity extends ViltrumiteEntity {
 	private static final int S_CHAIN = 1, S_QUAKE = 2, S_PINCER = 3, S_RAMPAGE = 4, S_SCREAM = 5, S_BREAKER = 6, S_SUMMON = 7;
@@ -127,11 +127,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 
 	public BlockPos arena() {
 		return arena;
-	}
-
-	@Override
-	protected boolean canFlee() {
-		return false;
 	}
 
 	// ---------------------------------------------------------------- Thragg's health
@@ -318,10 +313,15 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 			double a = tickCount * 0.04;
 			Vec3 spot = t.position().add(Math.cos(a) * 5, 7, Math.sin(a) * 5);
 			setPoseId(POSE_HOVER);
-			steer(spot, speed(), 0.2);
+			steer(spot, updateChase(distanceTo(t)), 0.2);
+			if (watchForAttack(t)) {
+				return;
+			}
 			if (!pickMove(t, distanceTo(t))) {
 				if (distanceTo(t) < 3.2) {
 					pickBasic(t, distanceTo(t));
+				} else {
+					pickDash(t, distanceTo(t));
 				}
 			}
 			return;

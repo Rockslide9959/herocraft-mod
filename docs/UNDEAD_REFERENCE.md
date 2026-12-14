@@ -35,3 +35,6 @@ sharpness and a crit). The Unluck Meteor (Shift+Z) is the ultimate.
 Toughness: unchanged. Undead grants no armour, resistance or extra health; its defence is the regeneration design (1 HP every 5 ticks,
 the part system, shattering instead of dying), which was left as it is. The shoulder sword still adds the sword's own damage to the 11-damage
 fist (a netherite sword: 19), never past the 30 cap.
+
+### v0.18.7 -- no fall damage
+Undead flies at will (double-tap Space, no cost), so under the free-flier rule he never takes fall damage while he holds the power (`HeroToughness`, rule `undead`): falls no longer land on his legs. See `HERO_TOUGHNESS_REFERENCE.md`.

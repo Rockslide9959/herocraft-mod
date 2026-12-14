@@ -243,6 +243,20 @@ public final class BeamClash {
 		return r != null && e.level().getGameTime() - r.at() <= ticks;
 	}
 
+	/** v0.18.7: is {@code owner}'s beam (reported within {@code ticks}) pointed at {@code target}, in reach and inside the aim cone? */
+	public static boolean aimedAt(LivingEntity owner, net.minecraft.world.entity.Entity target, int ticks) {
+		Report r = REPORTS.get(owner.getUUID());
+		if (r == null || owner.level().getGameTime() - r.at() > ticks || target.level() != owner.level()) {
+			return false;
+		}
+		Vec3 to = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(r.from());
+		double d = to.length();
+		if (d < 1.0e-3 || d > r.range() + REACH_MARGIN) {
+			return false;
+		}
+		return to.scale(1.0 / d).dot(r.dir()) > Math.cos(Math.toRadians(AIM_CONE_DEG));
+	}
+
 	public static boolean inClash(LivingEntity e) {
 		return clashOf(e) != null;
 	}

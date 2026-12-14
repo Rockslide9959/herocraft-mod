@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.17.5 Sentry: hits on him and kills by him.
  * <ul>
- *   <li>70% less damage taken (Void Form and the takeover 75%); no fall damage while flying, diving or in the takeover. Moveset 2:
+ *   <li>v0.18.7: 80% less damage taken, Void Form and the takeover too (was 70% / 75%); no fall damage ever. Moveset 2:
  *   halved again while A Million Suns charges, and -40% more under the Molecular Shield (which also deflects melee).</li>
  *   <li>Round 3 (user: "only make the players void bar increase when they use their powers"): heavy hits taken and kills no longer feed
  *   the Void. In the takeover a kill is still absorbed (it heals the body). Merged, the Umbral Shroud cuts hits by 40% more and
@@ -45,7 +45,8 @@ public final class SentryDamage {
 		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypes.LAVA) || source.is(DamageTypes.HOT_FLOOR)) {
 			return 0f;
 		}
-		if (source.is(DamageTypeTags.IS_FALL) && (Sentry.isFlying(victim) || SentryMoves.diving(victim) || Sentry.inTakeover(victim))) {
+		// v0.18.7 (user: "Make Sentry take no fall damage"): never, flying or not (was only while flying, diving or in the takeover)
+		if (source.is(DamageTypeTags.IS_FALL)) {
 			return 0f;
 		}
 		float f = 1f - (Sentry.voidForm(victim) ? SentryConfig.VOID_RESIST : SentryConfig.SENTRY_RESIST);

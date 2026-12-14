@@ -5,7 +5,8 @@ package com.projecthero.mod.viltrumite;
  * bosses -- Lucan and Vidor are a pair -- and Thragg). About Kryptonian level: a powerless player in netherite can only run.
  *
  * <p>{@code health} is the base max health (Thragg's grows with the number of fighters), {@code punch} one combo hit before armour,
- * {@code speed} the cruising flight speed in blocks a tick (dashes are about three times that), {@code hitCap} the most one hit can
+ * {@code speed} the base flight speed in blocks a tick (v0.18.7: it cruises at 70% of it and chases at up to 130%, see
+ * {@link ViltrumiteEntity#CRUISE}; Dash Strike / Flyby bursts are a flat {@link ViltrumiteEntity#DASH_SPEED}), {@code hitCap} the most one hit can
  * take off as a share of max health (bosses only: no one-shot cheese from the mod's heaviest hitters), {@code slim} the slim model.
  */
 public enum ViltrumKind {

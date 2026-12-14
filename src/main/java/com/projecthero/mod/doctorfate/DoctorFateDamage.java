@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.17.3 Doctor Fate: hits, both ways.
  * <ul>
- *   <li>Helmet on (or possessed): 60% off every hit (v0.18.3, was 30%) on top of the suit's diamond-level armour; Wither damage never lands (the effects themselves are cleared in the tick).</li>
+ *   <li>v0.18.7: helmet on (or possessed): 80% off every hit (v0.18.3 was 60%), on top of the suit's diamond-level armour; no fall damage. Helmet on (or possessed): Wither damage never lands (the effects themselves are cleared in the tick).</li>
  *   <li>Ankh Shield up: everything from the front is blocked (Kent's own shield, helmet off: 60% of it).</li>
  *   <li>Ward of Order: the caster and squadmates standing in it take 30% less.</li>
  *   <li>Death's door: a hit that leaves him at 3 hearts or fewer brings Nabu's offer ({@link DoctorFateBargains#onHurt}).</li>
@@ -78,8 +78,14 @@ public final class DoctorFateDamage {
 		return true;
 	}
 
-	/** v0.17.4 round 2 (user: "doctor fate shouldn't take fall damage"): with the helmet on (or going on), possessed, or in the lockout after. */
+	/**
+	 * v0.17.4 round 2 (user: "doctor fate shouldn't take fall damage"): with the helmet on (or going on), possessed, or in the lockout after.
+	 * v0.18.7: whenever he holds the power, helmet on or off (the S-tier rule, also in {@code HeroToughness}).
+	 */
 	public static boolean ignoresFalls(ServerPlayer p) {
+		if (DoctorFate.hasPower(p)) {
+			return true;
+		}
 		com.projecthero.mod.doctorfate.data.FateState s = DoctorFate.peek(p);
 		boolean helmet = s != null && s.hasPower && (s.helmetOn || s.helmetChangeAt > 0L);
 		return helmet || DoctorFate.possessed(p) || DoctorFate.lockoutTicksLeft(p) > 0;
@@ -128,7 +134,7 @@ public final class DoctorFateDamage {
 				}
 			}
 			if (helmet) {
-				mult *= 1f - DoctorFateConfig.HELMET_RESIST;
+				mult *= 1f - DoctorFateConfig.HELMET_RESIST; // v0.18.7: 80% (was 60%)
 			}
 		}
 		if (warded) {
