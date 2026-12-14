@@ -1,5 +1,6 @@
 package com.projecthero.mod.luffy;
 
+import com.projecthero.mod.combat.HeroToughness;
 import com.projecthero.mod.luffy.LuffyMoves.Kind;
 import com.projecthero.mod.luffy.LuffyMoves.Move;
 
@@ -27,8 +28,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@link #allowDamage}: no fall damage (he bounces), no lightning, arrows and bullets bounce off, the dodges, Observation
  *   Haki's dodge, Tankman's Absorb, and the Gear 4 near-death that awakens Gear 5.</li>
- *   <li>{@link #toughen} (from {@code PlayerLuffyMixin}, at {@code actuallyHurt} so once a hit): blunt and melee hits halved, sharp
- *   weapons (swords, axes, tridents) in full; the guards on top.</li>
+ *   <li>{@link #takenFactor}: A tier, 60% less damage (Gear 5 70%), registered with {@link HeroToughness} so the hit is cut once and
+ *   re-issued; sharp weapons count the same, armour still applies.</li>
  * </ul>
  * Underwater none of it works: the sea takes the fruit's power.
  */
@@ -38,6 +39,37 @@ public final class LuffyDamage {
 
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(LuffyDamage::allowDamage);
+		// v0.18.7 A tier (user): 60% less damage, Gear 5 70% (the "lower S tier"); one combined cut a hit through HeroToughness
+		HeroToughness.registerTier(Luffy.KEY, p -> takenFactor(p));
+	}
+
+	/**
+	 * The share of a hit the rubber body takes now: 0.4 (A tier), 0.3 in Gear 5, times Tankman's 0.7 and the Balloon's 0.5 / Brace's 0.6
+	 * stances -- all one factor, one re-issued hit, never below the S tier's 0.2. 1 (no cut) underwater or without the power.
+	 */
+	public static float takenFactor(Player p) {
+		if (!Luffy.hasPower(p) || Luffy.submerged(p)) {
+			return 1f;
+		}
+		LuffyGear g = Luffy.gear(p);
+		float k = g == LuffyGear.GEAR5 ? HeroToughness.LOWER_S_FACTOR : HeroToughness.A_TIER_FACTOR;
+		if (g == LuffyGear.TANKMAN) {
+			k *= 1f - LuffyConfig.TANK_CUT;
+		}
+		Move guard = Luffy.guard(p);
+		if (guard != null) {
+			if (guard.kind() == Kind.GUARD) {
+				k *= 0.5f;
+			} else if (guard.kind() == Kind.BRACE) {
+				k *= 0.6f;
+			}
+		}
+		return Math.max(HeroToughness.DAMAGE_TAKEN_FACTOR, k);
+	}
+
+	/** The Guidebook / I page number for a Gear: "60" or "70" (% less), before the stances. */
+	public static int lessPercent(LuffyGear g) {
+		return Math.round((1f - (g == LuffyGear.GEAR5 ? HeroToughness.LOWER_S_FACTOR : HeroToughness.A_TIER_FACTOR)) * 100f);
 	}
 
 	/** A move's launch: the fall is a bounce (rubber never takes fall damage anyway; this only clears the count). */
@@ -72,8 +104,8 @@ public final class LuffyDamage {
 		if (amount <= 0f || !(entity instanceof ServerPlayer p) || !Luffy.hasPower(p)) {
 			return true;
 		}
-		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-			return true;
+		if (HeroToughness.reissuing() || HeroToughness.bypasses(source)) {
+			return true; // the cut hit coming back (already checked once), or /kill and the void
 		}
 		if (LuffyScenes.playing(p)) {
 			return false; // the fruit's taste, the drums
@@ -118,7 +150,7 @@ public final class LuffyDamage {
 		}
 		// the awakening: the first near-death in Gear 4
 		LuffyGear g = Luffy.gear(p);
-		if (g.fourth && !Luffy.state(p).gear5 && p.getHealth() - toughen(p, source, amount) <= p.getMaxHealth() * LuffyConfig.AWAKEN_HEALTH) {
+		if (g.fourth && !Luffy.state(p).gear5 && p.getHealth() - amount * takenFactor(p) <= p.getMaxHealth() * LuffyConfig.AWAKEN_HEALTH) {
 			if (LuffyScenes.awaken(p)) {
 				return false;
 			}
@@ -140,30 +172,6 @@ public final class LuffyDamage {
 		Vec3 c = p.position().add(0, 1, 0);
 		p.serverLevel().sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 6, 0.3, 0.4, 0.3, 0.02);
 		p.serverLevel().playSound(null, c.x, c.y, c.z, SoundEvents.SLIME_SQUISH_SMALL, SoundSource.PLAYERS, 0.7f, 1.8f);
-	}
-
-	/** What a landed hit is worth to the rubber body. */
-	public static float toughen(Player p, DamageSource source, float amount) {
-		if (!Luffy.hasPower(p) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || Luffy.submerged(p)) {
-			return amount;
-		}
-		float k = 1f;
-		if (blunt(source)) {
-			k *= 1f - LuffyConfig.RUBBER_CUT;
-		}
-		LuffyGear g = Luffy.gear(p);
-		if (g == LuffyGear.TANKMAN) {
-			k *= 1f - LuffyConfig.TANK_CUT;
-		}
-		Move guard = Luffy.guard(p);
-		if (guard != null) {
-			if (guard.kind() == Kind.GUARD) {
-				k *= 0.5f;
-			} else if (guard.kind() == Kind.BRACE) {
-				k *= 0.6f;
-			}
-		}
-		return amount * k;
 	}
 
 	/** Small state edits from the damage path. */

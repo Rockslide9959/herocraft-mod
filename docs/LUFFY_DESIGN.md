@@ -1,9 +1,9 @@
-# Luffy, the Gum-Gum Fruit (v0.18.7)
+# Luffy, the Gomu Gomu no Mi (v0.18.7)
 
 A Hero-Tier power (replaces the Primary). Approved design from the coordinator session; this file is what was built.
 
 Code: `luffy/` (`Luffy` API + tick, `LuffyGear`, `LuffyConfig`, `LuffyMoves` table, `LuffyKit` move engine, `LuffyAbilityManager` keys,
-`LuffyDamage` rubber body, `LuffyScenes` eat + awakening, `LuffyItems` fruit/loot/boss drop, `LuffyMod` init + `tune luffy`),
+`LuffyDamage` rubber body, `LuffyScenes` eat + awakening, `LuffyItems` fruit + loot, `LuffyMod` init + `tune luffy`),
 `data/LuffyState` (one attachment, synced), `network/LuffyActionPayload` (H) and `LuffyFxPayload` (stretched limbs),
 `mixin/PlayerLuffyMixin` (toughness at `actuallyHurt`, meat at `Player.eat`). Client: `client/luffy/` (`LuffyClient` H,
 `LuffyHud`, `LuffyGearWheelScreen`, `LuffyLimbs` pose, `LuffyTintLayer`). Tests: `gametest/LuffyGameTests`.
@@ -25,19 +25,22 @@ the reshaped player model stands in. A GeckoLib body per form can be added later
 
 ## Getting it
 
-- `gum_gum_fruit` (purple with swirls, item texture drawn by `scratchpad/luffy/make_fruit.js`). Shipwreck treasure + buried treasure:
-  1 in 33 each. Big bosses: `BigBossKills.RECORDED` -> 1 in 5 for each credited player, dropped at their feet.
+- The **Gomu Gomu no Mi** (item id `gum_gum_fruit`, "The Gum-Gum Fruit" in the tooltip; purple with swirls, texture drawn by
+  `scratchpad/luffy/make_fruit.js`). Found ONLY in shipwreck treasure + buried treasure: 1 in 33 each (user: no boss drops).
 - Eating (32 ticks, like food) plays `luffy_eat` (3 s: bite, gag, limbs stretch) and then grants. Cut short = granted at once.
 - One per body: `ateFruit` survives revoke; a second fruit `kill()`s (totems don't save you).
 - `NOT_FROM_SERUMS` contains `luffy`.
 
 ## Body
 
-- Rubber (`LuffyDamage`): no fall damage (a bounce over 4 blocks; sneak to land flat), lightning immune, blunt/melee x0.5 (sharp =
-  sword/axe in the attacker's hand, or a trident), arrows and bullets bounce back (projectile damage cancelled, velocity reversed,
-  owner swapped). Balloon x0.5 more and throws melee attackers back; Brace x0.6; Tankman x0.7 always.
+- **Toughness (user: A tier, Gear 5 a lower S tier):** 60% less damage (take 0.4), Gear 5 70% (0.3); S tier (Thor and co.) stays 80% less (0.2).
+  `LuffyDamage.takenFactor` is registered with `combat/HeroToughness.registerTier`; HeroToughness cancels the hit in its late
+  `CUT_PHASE` and re-issues it once at that factor (armour still applies). Tankman x0.7, Balloon x0.5, Brace x0.6 multiply into the
+  same one factor, floored at 0.2. Sharp weapons count the same as any hit. `/kill`, the void and bypass damage are never cut.
+- Rubber (`LuffyDamage`): no fall damage (a bounce over 4 blocks; sneak to land flat), lightning immune, arrows and bullets bounce
+  back (projectile damage cancelled, velocity reversed, owner swapped). The Balloon throws melee attackers back.
 - Water: eyes under water = submerged: Base, no moves/Gears/Haki, sinks (-0.06/tick), 1 extra air a tick, Weakness. Waist deep
-  (fluid height >= 0.6): moves cost x1.5, hit x0.75, -30% speed. Every rubber passive is off underwater.
+  (fluid height >= 0.6): moves cost x1.5, hit x0.75, -30% speed. Every rubber passive and the damage cut are off underwater.
 - Stamina 100 (Meter). Base regen 1/s, resting (no move 3 s) 4/s. Meat (`ItemTags.MEAT`) +30. Gear drains: G2 1.25/s, G4 2.5/s,
   G5 4/s; Haki 0.5/s each. 0 in a Gear = back to Base.
 

@@ -16,7 +16,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -32,14 +31,11 @@ import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 
 /**
- * v0.18.7 Luffy: the Gum-Gum Fruit -- purple with swirls. In shipwreck treasure and buried-treasure chests (about 1 in 33 each) and
- * dropped by the big bosses ({@code BigBossKills}: 1 in 5 for each player credited with the win), so a world can hold several. Eating
- * it plays the scene and makes you Luffy (your Primary power); a second Devil Fruit kills you. Never from a random serum.
+ * v0.18.7 Luffy: the Gum-Gum Fruit -- purple with swirls. Shown as the Gomu Gomu no Mi. Found only in shipwreck treasure and buried-treasure chests
+ * (about 1 in 33 each; the user, v0.18.7: no boss drops), so a world can hold several. Eating it plays the scene and makes you Luffy (your Primary power); a second Devil Fruit kills you. Never from a random serum.
  */
 public final class LuffyItems {
 	public static Item GUM_GUM_FRUIT;
-	/** A credited big-boss win drops a fruit at the player's feet this often. */
-	public static final float BOSS_DROP_CHANCE = 0.2f;
 
 	private LuffyItems() {
 	}
@@ -57,19 +53,6 @@ public final class LuffyItems {
 						.add(EmptyLootItem.emptyItem().setWeight(32)));
 			}
 		});
-		com.projecthero.mod.event.boss.BigBossKills.RECORDED.register((player, bossId) -> {
-			if (player.getRandom().nextFloat() < BOSS_DROP_CHANCE) {
-				dropFor(player);
-			}
-		});
-	}
-
-	/** A fruit at the player's feet (a boss's drop). */
-	public static void dropFor(ServerPlayer player) {
-		ItemEntity e = new ItemEntity(player.level(), player.getX(), player.getY() + 0.5, player.getZ(), new ItemStack(GUM_GUM_FRUIT));
-		e.setDefaultPickUpDelay();
-		player.level().addFreshEntity(e);
-		player.displayClientMessage(Component.translatable("message.projecthero.luffy.fruit_drop").withStyle(ChatFormatting.LIGHT_PURPLE), false);
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
