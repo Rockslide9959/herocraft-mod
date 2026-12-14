@@ -1916,6 +1916,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.titan_shifter.progression");
 			para(lines, "projecthero.guide.titan_shifter.step.serum");
+			para(lines, "projecthero.guide.titan_shifter.step.command"); // v0.18.7: the operator grant's Titan menu
 			blank(lines);
 			head(lines, "projecthero.guide.titan_shifter.transform");
 			para(lines, "projecthero.guide.titan_shifter.transform.body");

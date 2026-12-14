@@ -31,6 +31,15 @@ public final class ModAttachments {
 			builder -> builder.persistent(Codec.STRING).copyOnDeath().initializer(() -> ""));
 
 	/**
+	 * v0.18.7: comma-separated power keys whose grant choice is still open (an operator granted Titan Shifting and the
+	 * player has not picked a Titan yet). Saved, so the menu comes back on the next join. See
+	 * {@link com.projecthero.mod.hero.GrantChoices}.
+	 */
+	public static final AttachmentType<String> GRANT_CHOICE_PENDING = AttachmentRegistry.create(
+			ProjectHeroMod.id("grant_choice_pending"),
+			builder -> builder.persistent(Codec.STRING).copyOnDeath().initializer(() -> ""));
+
+	/**
 	 * Hidden worthiness score. See {@link com.projecthero.mod.worthiness.Worthiness}. {@code copyOnDeath()}
 	 * is required here -- a player death/respawn creates a new player entity instance, and without it
 	 * this (like any Fabric attachment) silently resets to its initializer instead of carrying over.

@@ -554,6 +554,7 @@ public class ProjectHeroMod implements ModInitializer {
 			com.projecthero.mod.greenlantern.GreenLantern.onPlayerJoin(player);
 			com.projecthero.mod.wolverine.Wolverine.onPlayerJoin(player);
 			com.projecthero.mod.titanshifter.TitanShifter.onPlayerJoin(player);
+			com.projecthero.mod.hero.GrantChoices.onPlayerJoin(player); // v0.18.7: an unpicked grant choice reopens
 			com.projecthero.mod.symbiote.SymbioteVitalsManager.onPlayerJoin(player);
 			com.projecthero.mod.allmight.AllMight.onPlayerJoin(player);
 			com.projecthero.mod.hulk.Hulk.onPlayerJoin(player);

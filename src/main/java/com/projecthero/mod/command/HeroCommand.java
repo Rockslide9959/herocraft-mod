@@ -60,6 +60,11 @@ public final class HeroCommand {
 			SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
 					shownHeroKeys(), Powers.enabled().stream().map(Power::key)), builder);
 
+	/** v0.18.7: the options a power's grant choice offers (the Titans for titan_shifter), from {@code GrantChoices}. */
+	private static final SuggestionProvider<CommandSourceStack> GRANT_VARIANTS = (ctx, builder) ->
+			SharedSuggestionProvider.suggest(com.projecthero.mod.hero.GrantChoices.commandNames(
+					canonical(StringArgumentType.getString(ctx, "power"))), builder);
+
 	private static final SuggestionProvider<CommandSourceStack> POWER_KEYS_OR_ALL = (ctx, builder) ->
 			SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
 					java.util.stream.Stream.of("all"),
@@ -91,9 +96,21 @@ public final class HeroCommand {
 								.executes(c -> grant(c, self(c)))
 								.then(Commands.argument("player", EntityArgument.player())
 										.executes(c -> grant(c, EntityArgument.getPlayer(c, "player")))
+										// v0.18.7: name the grant choice instead of opening the menu (titan_shifter <player> female)
+										.then(Commands.argument("variant", StringArgumentType.word()).suggests(GRANT_VARIANTS)
+												.executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), false,
+														StringArgumentType.getString(c, "variant"))))
 										// v0.16.1: "force" ignores the projectheroUniquePowers gamerule
 										.then(Commands.literal("force")
-												.executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), true))))))
+												.executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), true))
+												.then(Commands.argument("variant", StringArgumentType.word()).suggests(GRANT_VARIANTS)
+														.executes(c -> grant(c, EntityArgument.getPlayer(c, "player"), true,
+																StringArgumentType.getString(c, "variant"))))))))
+				// v0.18.7: reopen a grant choice the player closed without picking (it also reopens on join)
+				.then(Commands.literal("choose")
+						.executes(c -> reopenChoice(c, self(c)))
+						.then(Commands.argument("player", EntityArgument.player())
+								.executes(c -> reopenChoice(c, EntityArgument.getPlayer(c, "player")))))
 				.then(Commands.literal("remove")
 						.then(Commands.argument("power", StringArgumentType.word()).suggests(POWER_KEYS_OR_ALL)
 								.executes(c -> revoke(c, self(c)))
@@ -232,9 +249,39 @@ public final class HeroCommand {
 	}
 
 	private static int grant(CommandContext<CommandSourceStack> c, ServerPlayer target, boolean force) {
+		return grant(c, target, force, null);
+	}
+
+	/** v0.18.7: the open grant choice reopens for {@code target}. */
+	private static int reopenChoice(CommandContext<CommandSourceStack> c, ServerPlayer target) {
+		if (!com.projecthero.mod.hero.GrantChoices.openAny(target)) {
+			c.getSource().sendFailure(Component.literal(target.getGameProfile().getName() + " has no choice waiting"));
+			return 0;
+		}
+		c.getSource().sendSuccess(() -> Component.literal("Reopened the choice for " + target.getGameProfile().getName()), false);
+		return 1;
+	}
+
+	/**
+	 * @param variant v0.18.7: the grant choice named on the command (e.g. a Titan), or null -- a power with a choice
+	 *                ({@code GrantChoices}) then opens its menu for the target
+	 */
+	private static int grant(CommandContext<CommandSourceStack> c, ServerPlayer target, boolean force, String variant) {
 		// v0.6.20: the bare form also accepts a Hero-Tier key, so "/heropower grant spider_man" routes
 		// to the same path as "/heropower grant hero spider_man".
 		String rawKey = canonical(StringArgumentType.getString(c, "power"));
+		// v0.18.7: a named variant is checked before anything is wiped
+		String option = null;
+		if (variant != null) {
+			option = com.projecthero.mod.hero.GrantChoices.resolve(rawKey, variant);
+			if (option == null) {
+				java.util.List<String> names = com.projecthero.mod.hero.GrantChoices.commandNames(rawKey);
+				c.getSource().sendFailure(Component.literal(names.isEmpty() ? rawKey + " has no choice to name"
+						: "Unknown choice '" + variant + "' for " + rawKey + " (" + String.join(", ", names) + ")"));
+				return 0;
+			}
+		}
+		final String chosen = option;
 		boolean heroKey = HERO_TIER_KEYS.contains(rawKey) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(rawKey); // v0.18.2: held back
 		Power power = heroKey ? null : resolve(c);
 		if (power == null && !heroKey) {
@@ -247,14 +294,14 @@ public final class HeroCommand {
 			return 0;
 		}
 		if (force && !heroKey) {
-			return com.projecthero.mod.hero.UniquePowers.forced(() -> grant(c, target, false));
+			return com.projecthero.mod.hero.UniquePowers.forced(() -> grant(c, target, false, variant));
 		}
 		// v0.16.1: projectheroUniquePowers -- refused before anything is wiped; "force" overrides
 		if (heroKey && !force && uniqueRefused(c, target, rawKey)) {
 			return 0;
 		}
 		if (heroKey && force) {
-			return com.projecthero.mod.hero.UniquePowers.forced(() -> grant(c, target, false));
+			return com.projecthero.mod.hero.UniquePowers.forced(() -> grant(c, target, false, variant));
 		}
 		// v0.17.5: a Secondary power (the Falcon gear) is added on top of what they hold -- nothing is wiped
 		if (heroKey && com.projecthero.mod.hero.PowerGrants.SECONDARY_KEYS.contains(rawKey)) {
@@ -269,7 +316,7 @@ public final class HeroCommand {
 		// on any Primary; revoke it with "revoke symbiote").
 		com.projecthero.mod.hero.HeroTiers.wipeAll(target);
 		if (heroKey) {
-			return grantHeroByKey(c, target, rawKey);
+			return grantHeroByKey(c, target, rawKey, chosen);
 		}
 		ExperimentalPowers.grant(target, power);
 		com.projecthero.mod.hero.PowerPassives.reconcileActive(target);
@@ -389,8 +436,15 @@ public final class HeroCommand {
 	}
 
 	private static int grantHeroByKey(CommandContext<CommandSourceStack> c, ServerPlayer target, String hero) {
+		return grantHeroByKey(c, target, hero, null);
+	}
+
+	private static int grantHeroByKey(CommandContext<CommandSourceStack> c, ServerPlayer target, String hero, String option) {
 		// v0.13.18: the grant itself lives in PowerGrants (shared with the random-power serums).
-		com.projecthero.mod.hero.PowerGrants.Result result = com.projecthero.mod.hero.PowerGrants.grantHero(target, hero);
+		// v0.18.7: a power with a grant choice (Titan Shifting) opens its menu, or takes the option the command named
+		com.projecthero.mod.hero.PowerGrants.Result result = com.projecthero.mod.hero.GrantChoices.has(hero)
+				? com.projecthero.mod.hero.GrantChoices.grantWithChoice(target, hero, option)
+				: com.projecthero.mod.hero.PowerGrants.grantHero(target, hero);
 		if (result.ok()) {
 			c.getSource().sendSuccess(result::message, true);
 			return 1;
