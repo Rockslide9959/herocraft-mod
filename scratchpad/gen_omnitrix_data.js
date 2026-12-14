@@ -46,9 +46,9 @@ shaped('containment_core', ['RER', 'AHA', 'RER'],
 shaped('omnitrix_containment_pod', ['TTT', 'ICI', 'OLO'],
 	{ T: 'minecraft:tinted_glass', I: 'minecraft:iron_block', C: 'projecthero:containment_core', O: 'minecraft:crying_obsidian', L: 'minecraft:lodestone' },
 	'projecthero:omnitrix_containment_pod');
-// the Meteor Scanner (mid-game): a compass, a diamond, an amethyst shard, 2 redstone, 4 iron
+// the Meteor Scanner (mid-game): a recovery compass, a diamond, an amethyst shard, 2 redstone, 4 iron
 shaped('meteor_scanner', ['IDI', 'RCR', 'IAI'],
-	{ I: 'minecraft:iron_ingot', D: 'minecraft:diamond', R: 'minecraft:redstone', C: 'minecraft:compass', A: 'minecraft:amethyst_shard' }, 'projecthero:meteor_scanner');
+	{ I: 'minecraft:iron_ingot', D: 'minecraft:diamond', R: 'minecraft:redstone', C: 'minecraft:recovery_compass', A: 'minecraft:amethyst_shard' }, 'projecthero:meteor_scanner');
 
 // ---------------------------------------------------------------- the pod block
 write(path.join(DATA, 'projecthero', 'loot_table', 'blocks', 'omnitrix_containment_pod.json'), {
