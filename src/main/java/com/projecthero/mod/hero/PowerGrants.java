@@ -35,6 +35,7 @@ public final class PowerGrants {
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"gambit", // v0.18.2: Gambit
 			"arthur", // v0.18.2: Arthur Pendragon
+			"luffy", // v0.18.7: Luffy (the Gum-Gum Fruit)
 			"sentry", // v0.17.5: Sentry & the Void
 			"falcon", "silver_surfer", // v0.17.1
 			"speed_force_speedster", // v0.17.1
@@ -98,6 +99,7 @@ public final class PowerGrants {
 			"adam_warlock", // v0.18.2: only the Sovereign Birthing Pod
 			"gambit", // v0.18.2: only the X-Gene
 			"arthur", // v0.18.2: only the Sword in the Stone
+			"luffy", // v0.18.7: only the Gum-Gum Fruit (shipwrecks, buried treasure, big bosses)
 			"sentry", // v0.17.5: only the Sentry Serum in The Vault's O.X.E. vat
 			"speed_force_speedster", // v0.17.1: the Speed Force takes a Speedster (the upgrade), never a serum
 			"omnitrix", // v0.17.1: the Omnitrix falls from the sky (a meteor), never from a serum
@@ -289,6 +291,10 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.arthur.Arthur.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " Arthur Pendragon" : name + " is already Arthur Pendragon"));
 			}
+			case "luffy" -> { // v0.18.7
+				boolean ok = com.projecthero.mod.luffy.Luffy.grant(target);
+				return new Result(ok, Component.literal(ok ? "Made " + name + " Luffy (Gum-Gum Fruit)" : name + " is already Luffy"));
+			}
 			case "vision" -> { // v0.17.3
 				boolean ok = com.projecthero.mod.vision.Vision.grant(target);
 				return new Result(ok, Component.literal(ok ? "Made " + name + " Vision" : name + " is already Vision"));
@@ -431,6 +437,7 @@ public final class PowerGrants {
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
+			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.revoke(target); // v0.17.1
 			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {

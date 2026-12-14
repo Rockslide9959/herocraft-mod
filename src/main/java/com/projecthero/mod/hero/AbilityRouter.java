@@ -320,6 +320,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.doctorfate.DoctorFateAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.7: Luffy, on the same terms
+		if (com.projecthero.mod.luffy.LuffyAbilityManager.hasContext(player)) {
+			com.projecthero.mod.luffy.LuffyAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.18.2: Arthur Pendragon, on the same terms
 		if (com.projecthero.mod.arthur.ArthurAbilityManager.hasContext(player)) {
 			com.projecthero.mod.arthur.ArthurAbilityManager.handle(player, slot, pressed);
@@ -542,6 +547,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.gambit.Gambit.tick(player); // v0.18.2: Gambit -- the Kinetic Charge bar, the moves, the pair rule with Rogue (everyone)
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
+		com.projecthero.mod.luffy.Luffy.tick(player); // v0.18.7: Luffy -- stamina, the Gears, Haki, the water, the moves
 		com.projecthero.mod.rogue.Rogue.tick(player); // v0.18.2: Rogue -- the moves, flight, what she stole, her bare skin
 		com.projecthero.mod.mutant.MutantMod.tick(player); // v0.18.2: the X-Gene awakening
 		com.projecthero.mod.sentry.Sentry.tick(player); // v0.17.5: Sentry -- Sun and Void, the moves, flight, the Void's takeover

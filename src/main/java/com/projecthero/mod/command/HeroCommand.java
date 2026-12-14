@@ -508,6 +508,7 @@ public final class HeroCommand {
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
+			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
 				// v0.16.6: only if they hold THAT Kwami (no jewel comes back)

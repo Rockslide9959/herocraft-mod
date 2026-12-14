@@ -78,6 +78,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
 				|| com.projecthero.mod.gambit.Gambit.hasPower(player) // v0.18.2: Gambit
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
+				|| com.projecthero.mod.luffy.Luffy.hasPower(player) // v0.18.7: Luffy (the Gum-Gum Fruit)
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
 				|| com.projecthero.mod.quirk.Quirks.hasPower(player) // v0.16.7: the seven Quirks
@@ -142,6 +143,7 @@ public final class HeroTiers {
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"gambit", // v0.18.2: Gambit
 			"arthur", // v0.18.2: Arthur Pendragon
+			"luffy", // v0.18.7: Luffy (the Gum-Gum Fruit)
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
 			"stand_star_platinum", // v0.17.2: a JoJo Stand (Star Platinum first)
@@ -191,6 +193,7 @@ public final class HeroTiers {
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.hasPower(player); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
+			case "luffy" -> com.projecthero.mod.luffy.Luffy.hasPower(player); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
 			// v0.16.6: the three Miraculous heroes share one state; each key is "holds that Kwami"
@@ -356,6 +359,11 @@ public final class HeroTiers {
 			case "arthur" -> { // v0.18.2
 				if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 					com.projecthero.mod.arthur.Arthur.revoke(player);
+				}
+			}
+			case "luffy" -> { // v0.18.7
+				if (com.projecthero.mod.luffy.Luffy.hasPower(player)) {
+					com.projecthero.mod.luffy.Luffy.revoke(player);
 				}
 			}
 			case "vision" -> { // v0.17.3
@@ -734,6 +742,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("arthur") && com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 			return true; // v0.18.2
+		}
+		if (!excludeHeroKeys.contains("luffy") && com.projecthero.mod.luffy.Luffy.hasPower(player)) {
+			return true; // v0.18.7
 		}
 		if (!excludeHeroKeys.contains("vision") && com.projecthero.mod.vision.Vision.hasPower(player)) {
 			return true; // v0.17.3

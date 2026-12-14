@@ -40,6 +40,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
 		superSoldierSerum(registration);
+		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
 		// v0.18.7 Arthur Pendragon: the Fate unlock order (stone -> Caliburn -> fragments in a lake -> Excalibur)
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.SWORD_IN_STONE_ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.sword_in_the_stone"));

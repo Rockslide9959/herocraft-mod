@@ -55,6 +55,8 @@ public final class PowerInfoScreen extends Screen {
 	private final int saiyanTab;
 	/** v0.18.7: this page is the Saiyan's (set while the lines are built), so it shows the Moves / Forms tabs. */
 	private boolean saiyanPage;
+	/** v0.18.7: the tabs are Luffy's (Moves / Gears). */
+	private boolean luffyPage;
 
 	public PowerInfoScreen(boolean secondaryTab, int saiyanTab) {
 		super(Component.translatable("screen.projecthero.power_info"));
@@ -78,9 +80,9 @@ public final class PowerInfoScreen extends Screen {
 		int x = this.width / 2;
 		int y = top ? 10 : this.height - 28;
 		int lx = top ? x - w - 2 : x - 60 - 4 - w, rx = top ? x + 2 : x + 64;
-		Button moves = Button.builder(Component.translatable("screen.projecthero.power_info.tab.saiyan_moves"),
+		Button moves = Button.builder(Component.translatable(luffyPage ? "screen.projecthero.power_info.tab.luffy_moves" : "screen.projecthero.power_info.tab.saiyan_moves"),
 				b -> Minecraft.getInstance().setScreen(new PowerInfoScreen(false, 0))).bounds(lx, y, w, 20).build();
-		Button forms = Button.builder(Component.translatable("screen.projecthero.power_info.tab.saiyan_forms"),
+		Button forms = Button.builder(Component.translatable(luffyPage ? "screen.projecthero.power_info.tab.luffy_forms" : "screen.projecthero.power_info.tab.saiyan_forms"),
 				b -> Minecraft.getInstance().setScreen(new PowerInfoScreen(false, 1))).bounds(rx, y, w, 20).build();
 		moves.active = saiyanTab != 0;
 		forms.active = saiyanTab != 1;
@@ -218,6 +220,7 @@ public final class PowerInfoScreen extends Screen {
 		body.clear();
 		liveQuirk = false;
 		saiyanPage = false;
+		luffyPage = false;
 
 		int wrapW = this.right - this.left;
 
@@ -281,6 +284,13 @@ public final class PowerInfoScreen extends Screen {
 		}
 
 		com.projecthero.mod.hero.guide.HeroPackGuide.Chapter heroChapter = heroTierChapter();
+		if (heroChapter != null && heroChapter == com.projecthero.mod.hero.guide.HeroPackGuide.luffyChapter()) {
+			// v0.18.7: Luffy's page has the same two tabs: Moves (the body, stamina, Haki, Base) and Gears (every Gear, progress, moves)
+			saiyanPage = true;
+			luffyPage = true;
+			heroChapter = saiyanTab == 1 ? com.projecthero.mod.hero.guide.HeroPackGuide.luffyGearsTab(Minecraft.getInstance().player)
+					: com.projecthero.mod.hero.guide.HeroPackGuide.luffyMovesTab();
+		}
 		if (heroChapter != null && heroChapter == com.projecthero.mod.hero.guide.HeroPackGuide.saiyanChapter()) {
 			// v0.18.7: the Saiyan's page is split into a Moves tab and a Forms tab (the Guidebook keeps the whole chapter)
 			saiyanPage = true;
@@ -627,6 +637,9 @@ public final class PowerInfoScreen extends Screen {
 		}
 		if (com.projecthero.mod.arthur.Arthur.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.arthurChapter(); // v0.18.2
+		}
+		if (com.projecthero.mod.luffy.Luffy.hasPower(mc.player)) {
+			return com.projecthero.mod.hero.guide.HeroPackGuide.luffyChapter(); // v0.18.7
 		}
 		if (com.projecthero.mod.vision.Vision.hasPower(mc.player)) {
 			return com.projecthero.mod.hero.guide.HeroPackGuide.visionChapter(); // v0.17.3

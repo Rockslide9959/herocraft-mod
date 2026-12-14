@@ -736,6 +736,125 @@ public final class HeroPackGuide {
 		return viltrumInvasionChapterIndex() + 1;
 	}
 
+	/** v0.18.7 Luffy (the Gum-Gum Fruit): right after Doctor Doom, last so no index moves. */
+	public static int luffyChapterIndex() {
+		return doctorDoomChapterIndex() + 1;
+	}
+
+	public static Chapter luffyChapter() {
+		return chapters().get(luffyChapterIndex());
+	}
+
+	/** v0.18.7 Luffy: the always-on sections (the I menu's Moves tab); the Gears tab has the rest. */
+	private static final String[] LUFFY_KIT_SECTIONS = { "getting", "one_fruit", "water", "rubber", "stamina", "haki", "damage" };
+
+	/** v0.18.7 Luffy: one Gear's moves, each key with its name and what it does. */
+	private static void luffyGearMoves(List<Component> lines, com.projecthero.mod.luffy.LuffyGear gear) {
+		for (com.projecthero.mod.luffy.LuffyMoves.Move m : com.projecthero.mod.luffy.LuffyMoves.of(gear)) {
+			lines.add(Component.literal(" " + com.projecthero.mod.luffy.LuffyMoves.slotKey(m.slot()) + "  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
+			para(lines, m.descKey());
+		}
+	}
+
+	private static void luffyHaki(List<Component> lines) {
+		for (String[] row : new String[][] { { "V", "armament" }, { "Shift+V", "observation" }, { "Hold V (Gear 5)", "conqueror" } }) {
+			lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
+					.append(Component.translatable("projecthero.luffy.move." + row[1]).withStyle(ChatFormatting.WHITE)));
+			para(lines, "projecthero.luffy.move." + row[1] + ".desc");
+		}
+	}
+
+	/** v0.18.7: the whole Guidebook chapter (docs/LUFFY_DESIGN.md). */
+	private static Chapter buildLuffyChapter() {
+		return chapter("projecthero.guide.luffy", lines -> {
+			lines.add(Component.translatable("projecthero.guide.luffy.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.luffy.body");
+			for (String s : new String[] { "getting", "one_fruit", "water", "rubber", "stamina", "gears", "gear4", "gear5", "haki", "damage" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.luffy." + s + "_head");
+				para(lines, "projecthero.guide.luffy." + s + "_text");
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.luffy.controls");
+			luffyHaki(lines);
+			for (com.projecthero.mod.luffy.LuffyGear g : com.projecthero.mod.luffy.LuffyGear.values()) {
+				blank(lines);
+				lines.add(Component.translatable("projecthero.guide.luffy.gear_moves", Component.translatable(g.nameKey()))
+						.withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(g.colour).withBold(true)));
+				para(lines, g.descKey());
+				luffyGearMoves(lines, g);
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.luffy.commands");
+			para(lines, "projecthero.guide.luffy.commands.body");
+		});
+	}
+
+	/** v0.18.7: the I menu's Moves tab -- the fruit, the body, stamina, Haki, the Base moves. */
+	public static Chapter luffyMovesTab() {
+		return chapter("projecthero.guide.luffy", lines -> {
+			lines.add(Component.translatable("projecthero.guide.luffy.tier").withStyle(ChatFormatting.GOLD));
+			para(lines, "projecthero.guide.luffy.body");
+			for (String s : LUFFY_KIT_SECTIONS) {
+				blank(lines);
+				head(lines, "projecthero.guide.luffy." + s + "_head");
+				para(lines, "projecthero.guide.luffy." + s + "_text");
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.luffy.controls");
+			luffyHaki(lines);
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.luffy.gear_moves", Component.translatable(com.projecthero.mod.luffy.LuffyGear.BASE.nameKey()))
+					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			luffyGearMoves(lines, com.projecthero.mod.luffy.LuffyGear.BASE);
+			blank(lines);
+			head(lines, "projecthero.guide.luffy.commands");
+			para(lines, "projecthero.guide.luffy.commands.body");
+		});
+	}
+
+	/** v0.18.7: the I menu's Gears tab -- every Gear, your unlock progress (when {@code p} is given) and its moves. Built fresh each time. */
+	public static Chapter luffyGearsTab(net.minecraft.world.entity.player.Player p) {
+		return chapter("projecthero.guide.luffy", lines -> {
+			for (String s : new String[] { "gears", "gear4", "gear5" }) {
+				head(lines, "projecthero.guide.luffy." + s + "_head");
+				para(lines, "projecthero.guide.luffy." + s + "_text");
+				blank(lines);
+			}
+			for (com.projecthero.mod.luffy.LuffyGear g : com.projecthero.mod.luffy.LuffyGear.values()) {
+				if (g == com.projecthero.mod.luffy.LuffyGear.BASE) {
+					continue;
+				}
+				lines.add(Component.translatable(g.nameKey()).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(g.colour).withBold(true)));
+				para(lines, g.descKey());
+				if (p != null) {
+					boolean open = com.projecthero.mod.luffy.Luffy.unlocked(p, g);
+					lines.add((open ? Component.translatable("projecthero.luffy.unlock." + (g.fifth ? "gear5" : g.fourth ? "gear4" : g == com.projecthero.mod.luffy.LuffyGear.GEAR3 ? "gear3" : "gear3"))
+							.withStyle(ChatFormatting.GREEN) : luffyProgress(p, g).copy().withStyle(ChatFormatting.RED)));
+				}
+				luffyGearMoves(lines, g);
+				blank(lines);
+			}
+		});
+	}
+
+	private static Component luffyProgress(net.minecraft.world.entity.player.Player p, com.projecthero.mod.luffy.LuffyGear g) {
+		com.projecthero.mod.luffy.data.LuffyState s = com.projecthero.mod.luffy.Luffy.peek(p);
+		if (s == null) {
+			return Component.empty();
+		}
+		return switch (g) {
+			case GEAR3 -> Component.translatable("screen.projecthero.luffy.progress.gear3", Math.min(s.gear2Uses, com.projecthero.mod.luffy.LuffyConfig.GEAR3_USES),
+					com.projecthero.mod.luffy.LuffyConfig.GEAR3_USES);
+			case BOUNDMAN, SNAKEMAN, TANKMAN -> s.gear3 ? Component.translatable("screen.projecthero.luffy.progress.gear4",
+					Math.min(s.gear3Uses, com.projecthero.mod.luffy.LuffyConfig.GEAR4_USES), com.projecthero.mod.luffy.LuffyConfig.GEAR4_USES)
+					: Component.translatable("screen.projecthero.luffy.progress.need_gear3");
+			case GEAR5 -> s.gear4 ? Component.translatable("screen.projecthero.luffy.progress.gear5") : Component.translatable("screen.projecthero.luffy.progress.need_gear4");
+			default -> Component.empty();
+		};
+	}
+
 	public static Chapter rogueChapter() {
 		return chapters().get(rogueChapterIndex());
 	}
@@ -3078,6 +3197,8 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.doctor_doom." + section + ".body");
 			}
 		}));
+		// v0.18.7: Luffy (luffyChapterIndex), after Doctor Doom so no index moves; filed under Other Heroes
+		out.add(buildLuffyChapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3217,6 +3338,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == luffyChapterIndex()) {
+			return "projecthero:gum_gum_fruit"; // v0.18.7
 		}
 		if (chapterIndex == doctorDoomChapterIndex()) {
 			return "projecthero:shard_of_dooms_mask"; // v0.18.7
@@ -3459,6 +3583,7 @@ public final class HeroPackGuide {
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.undead"), 2, CH_UNDEAD)); // v0.17.3
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.saiyan"), 2, CH_SAIYAN)); // v0.17.3
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.arthur"), 2, arthurChapterIndex())); // v0.18.2: Arthur Pendragon (Fate)
+		other.add(new IndexEntry(Component.translatable("projecthero.guide.luffy"), 2, luffyChapterIndex())); // v0.18.7: Luffy (the Gum-Gum Fruit)
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.dino_charge"), 2, dinoChargeChapterIndex())); // v0.18.2: Power Rangers Dino Charge
 		other.add(new IndexEntry(Component.translatable("projecthero.guide.power_armour"), 2, CH_POWER_ARMOUR)); // v0.17.5: a Secondary power
 		sub(other, "projecthero.guide.sub.mutations");
