@@ -781,6 +781,7 @@ public final class ViltrumInvasion {
 			}
 		}
 		st.bossesBeaten |= bit(k);
+		// TODO(v0.18.7 Doctor Doom): when k == CONQUEST, BigBossKills.record(p, "conquest") for each of b.fighters() online, once that class is on master
 		st.pressure = Math.max(0, st.pressure - BOSS_PRESSURE);
 		o.collapsing = true;
 		freeCrew(level, o);
@@ -802,6 +803,8 @@ public final class ViltrumInvasion {
 					p.drop(blood, false);
 				}
 				p.sendSystemMessage(Component.translatable("chat.projecthero.thragg.blood").withStyle(ChatFormatting.DARK_RED));
+				// TODO(v0.18.7 Doctor Doom): BigBossKills.record(p, "thragg") -- the Doom session owns that class; add the call once it is on
+				// master. This spot runs for Thragg's death on Earth and on Viltrum. Conquest gets the same call in bossDown.
 			}
 		}
 	}
