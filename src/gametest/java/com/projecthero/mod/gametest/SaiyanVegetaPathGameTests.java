@@ -9,6 +9,7 @@ import static com.projecthero.mod.gametest.SaiyanTestKit.target;
 import java.util.List;
 
 import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.hero.GrantChoices;
 import com.projecthero.mod.saiyan.Saiyan;
 import com.projecthero.mod.saiyan.SaiyanAbilityManager;
 import com.projecthero.mod.saiyan.SaiyanApeControl;
@@ -43,16 +44,19 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 	public void thePathIsChosenOnceOfferedAndSaved(GameTestHelper helper) {
 		ServerPlayer p = saiyan(helper);
 		helper.assertTrue(!SaiyanPath.vegeta(p) && !SaiyanPath.pending(p), "a new Saiyan is on Kakarot's path, nothing asked");
-		SaiyanPath.choose(p, SaiyanPath.VEGETA);
-		helper.assertTrue(!SaiyanPath.vegeta(p), "no answer is taken unless the question is open");
+		helper.assertTrue(GrantChoices.has(Saiyan.KEY), "the Saiyan grant comes with a choice");
+		helper.assertTrue(!GrantChoices.choose(p, Saiyan.KEY, "vegeta"), "no answer is taken unless the question is open");
 		SaiyanPath.offer(p);
-		helper.assertTrue(SaiyanPath.pending(p), "the question stays open until answered (a relog asks again)");
-		SaiyanPath.choose(p, SaiyanPath.VEGETA);
+		helper.assertTrue(SaiyanPath.pending(p), "the question stays open until answered (it reopens on join)");
+		helper.assertTrue(GrantChoices.choose(p, Saiyan.KEY, "prince"), "the Prince's path (by its alias)");
 		helper.assertTrue(SaiyanPath.vegeta(p) && !SaiyanPath.pending(p), "the Prince's path, saved");
 		helper.assertTrue(Saiyan.state(p).get(SaiyanState.HAIR_VEGETA) == 1L, "Vegeta's hair by default");
 		helper.assertTrue(Saiyan.state(p).copy().get(SaiyanPath.KEY) == SaiyanPath.VEGETA, "kept in the saved state");
-		SaiyanPath.choose(p, SaiyanPath.GOKU);
-		helper.assertTrue(SaiyanPath.vegeta(p), "and asked only once");
+		helper.assertTrue(!GrantChoices.choose(p, Saiyan.KEY, "goku") && SaiyanPath.vegeta(p), "and asked only once");
+		// the grant command's named option
+		ServerPlayer k = saiyan(helper);
+		GrantChoices.markPending(k, Saiyan.KEY);
+		helper.assertTrue(GrantChoices.choose(k, Saiyan.KEY, "goku") && !SaiyanPath.vegeta(k), "Kakarot's path when named");
 		helper.succeed();
 	}
 

@@ -5,17 +5,16 @@ client `saiyan/SaiyanPathScreen`. Tests: `SaiyanVegetaPathGameTests`. The genera
 
 ## Choosing the path
 
-- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`) a screen asks
-  **Kakarot's path** (Goku, the existing kit) or **the Prince's path** (Vegeta). `/projecthero power grant saiyan`
-  opens the same picker (`hero/PowerGrants`, the one Saiyan hook; `HeroCommand` untouched).
-- The screen can't be closed with Esc. If the player logs out with it open, it opens again on join (`pathq` flag).
+- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`) the shared **grant chooser**
+  (`hero/GrantChoices`, `SaiyanGrantChooser`) shows two cards: **Kakarot's path** (Goku, the existing kit) or **the Prince's path**
+  (Vegeta). `/projecthero power grant saiyan` opens the same cards (the chooser framework routes the command);
+  `/projecthero power grant saiyan <player> goku|vegeta` (aliases kakarot / prince) names it.
+- Until the player picks they are on Kakarot's path. The choice stays pending (saved) and reopens on join,
+  `/projecthero power choose`, or sneak + Guidebook. Once made it is not asked again.
 - Stored in `SaiyanState.progress["path"]` (1 = Vegeta, absent = Goku), synced with the state. No codec change.
   Saiyans from before this update are on Kakarot's path.
-- The choice is for good in survival. Test command: `/projecthero power tune saiyan path goku|vegeta|ask`
-  (`ask` reopens the picker).
+- Test command: `/projecthero power tune saiyan path goku|vegeta|ask` (`ask` reopens the cards).
 - Picking the Prince's path turns on Vegeta's hair (`HAIR_VEGETA`); it can be changed in the N looks menu.
-- If a grant-chooser screen (another session's work) lands later, the picker can move into it: the server side is
-  only `SaiyanPath.offer` / `SaiyanPath.choose`.
 
 ## The Prince's moves
 

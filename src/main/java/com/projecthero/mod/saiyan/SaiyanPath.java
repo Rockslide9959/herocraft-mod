@@ -1,10 +1,8 @@
 package com.projecthero.mod.saiyan;
 
+import com.projecthero.mod.hero.GrantChoices;
 import com.projecthero.mod.saiyan.data.SaiyanState;
 import com.projecthero.mod.saiyan.kit.SaiyanKit;
-import com.projecthero.mod.saiyan.network.SaiyanPathPayload;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -12,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.7 (user-approved): the Saiyan's path, picked once after Vegeta's trial (or the grant command) on {@code SaiyanPathScreen}.
+ * v0.18.7 (user-approved): the Saiyan's path, picked once after Vegeta's trial (or the grant command) on the shared grant chooser ({@link SaiyanGrantChooser}).
  * <ul>
  *   <li><b>Kakarot's path</b> (0, the default, so every older save stays Goku): the kit as it was.</li>
  *   <li><b>The Prince's path</b> (1): the Galick Gun on hold G, Final Flash on hold Z in Base, Dirty Fireworks on tap Z in Base, Big Bang
@@ -20,13 +18,13 @@ import net.minecraft.world.entity.player.Player;
  *   opens) and Ultra Ego (where Ultra Instinct opens); a Great Ape he controls from the start (no Chain Break); Vegeta's hair by default.
  *   Instant Transmission stays. Numbers: {@code kit/VegetaKit}, {@code SaiyanUltraEgo}, {@code docs/SAIYAN_VEGETA_PATH_DESIGN.md}.</li>
  * </ul>
- * Kept in {@link SaiyanState#progress} ({@link #KEY}; {@link #PENDING} while the question is open), so it saves, survives death and is
+ * Kept in {@link SaiyanState#progress} ({@link #KEY}; the open question is {@code GrantChoices}' pending flag), so it saves, survives death and is
  * synced to every client like the rest of the Saiyan state. Every unlock is shared: a form either path earns counts for its counterpart
- * ({@link #counterpart}). {@link #offer} is the one entry point that asks; a shared grant chooser can call it in place of its own screen.
+ * ({@link #counterpart}). {@link #offer} is the one entry point that asks.
  */
 public final class SaiyanPath {
 	/** Progress keys: the path (1 = Vegeta; absent or 0 = Goku) and "the question is still open". */
-	public static final String KEY = "path", PENDING = "pathq";
+	public static final String KEY = "path";
 	public static final int GOKU = 0, VEGETA = 1;
 
 	private SaiyanPath() {
@@ -36,12 +34,6 @@ public final class SaiyanPath {
 	public static boolean vegeta(Player p) {
 		SaiyanState s = p == null ? null : Saiyan.peek(p);
 		return s != null && s.get(KEY) == VEGETA;
-	}
-
-	/** The picker is waiting for an answer. Client-safe. */
-	public static boolean pending(Player p) {
-		SaiyanState s = Saiyan.peek(p);
-		return s != null && s.has(PENDING);
 	}
 
 	/** Whether a form belongs to this path: Kaioken, Blue Kaioken and both Ultra Instincts are Kakarot's; Blue Evolved and Ultra Ego the Prince's. */
@@ -85,7 +77,6 @@ public final class SaiyanPath {
 		} else {
 			n.progress.remove(KEY);
 		}
-		n.progress.remove(PENDING);
 		if (vegeta != was) {
 			if (vegeta) {
 				n.progress.put(SaiyanState.HAIR_VEGETA, 1L);
@@ -103,36 +94,25 @@ public final class SaiyanPath {
 		SaiyanUltraEgo.clear(p);
 	}
 
-	/** Asks the question: marks it open (a relog asks again) and opens the picker on the client. */
+	/**
+	 * Asks the question (after Vegeta's trial; the grant command goes through {@code GrantChoices} itself): the shared grant chooser's
+	 * cards ({@link SaiyanGrantChooser}). The choice stays pending, saved, and reopens on join until it is made.
+	 */
 	public static void offer(ServerPlayer p) {
 		if (!Saiyan.hasPower(p)) {
 			return;
 		}
-		SaiyanState n = Saiyan.state(p).copy();
-		n.progress.put(PENDING, 1L);
-		Saiyan.save(p, n);
-		send(p);
+		GrantChoices.markPending(p, Saiyan.KEY);
+		GrantChoices.open(p, Saiyan.KEY);
 	}
 
-	/** On joining: an open question opens the picker again. */
-	static void onJoin(ServerPlayer p) {
-		if (Saiyan.hasPower(p) && pending(p)) {
-			send(p);
-		}
+	/** The question is still open. */
+	public static boolean pending(ServerPlayer p) {
+		return GrantChoices.pending(p, Saiyan.KEY);
 	}
 
-	private static void send(ServerPlayer p) {
-		if (p.connection != null && ServerPlayNetworking.canSend(p, SaiyanPathPayload.TYPE)) {
-			ServerPlayNetworking.send(p, new SaiyanPathPayload(vegeta(p) ? VEGETA : GOKU));
-		}
-	}
-
-	/** The picker's answer ({@code SaiyanActionPayload.Action.SET_PATH}); only taken while the question is open. */
-	public static void choose(ServerPlayer p, int arg) {
-		if (!pending(p)) {
-			return;
-		}
-		boolean vegeta = arg == VEGETA;
+	/** The chooser's answer: sets the path and says so. */
+	static void chosen(ServerPlayer p, boolean vegeta) {
 		set(p, vegeta);
 		p.displayClientMessage(Component.translatable(vegeta ? "message.projecthero.saiyan.path.vegeta" : "message.projecthero.saiyan.path.goku")
 				.withStyle(vegeta ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD, ChatFormatting.BOLD), false);

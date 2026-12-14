@@ -106,11 +106,12 @@ public class GrantChooserV0187GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** Only powers with a registered choice take a variant; Saiyan has none today. */
+	/** Only powers with a registered choice take a variant: Titan Shifting and (v0.18.7) the Saiyan's path. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void onlyTitanShiftingHasAGrantChoiceToday(GameTestHelper helper) {
 		helper.assertTrue(GrantChoices.has(TitanShifter.KEY), "Titan Shifting has one");
-		helper.assertFalse(GrantChoices.has("saiyan"), "Saiyan has none yet");
+		helper.assertTrue(GrantChoices.has("saiyan") && GrantChoices.commandNames("saiyan").containsAll(java.util.List.of("goku", "vegeta")),
+				"v0.18.7: the Saiyan has one too (Kakarot's path or the Prince's)");
 		helper.assertTrue(GrantChoices.commandNames(TitanShifter.KEY).containsAll(java.util.List.of("attack", "armored", "female", "beast")),
 				"the four Titans are named");
 		helper.succeed();

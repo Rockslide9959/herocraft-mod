@@ -50,10 +50,8 @@ public final class SaiyanMod {
 		com.projecthero.mod.saiyan.trial.VegetaTrial.initialize(); // v0.18.7: Saiyan Blood -> Vegeta's trial
 		com.projecthero.mod.saiyan.ape.PowerBallEntity.initialize(); // v0.18.5: the thrown Power Ball, which can be shot down
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
-		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.saiyan.network.SaiyanPathPayload.TYPE, com.projecthero.mod.saiyan.network.SaiyanPathPayload.CODEC); // v0.18.7 path picker
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
-		ServerPlayerEvents.JOIN.register(SaiyanPath::onJoin); // v0.18.7: an unanswered path question asks again
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			if (!alive) { // not the way back from the End
 				Saiyan.onPlayerRespawn(newPlayer);
@@ -89,10 +87,6 @@ public final class SaiyanMod {
 		}
 		if (payload.action() == SaiyanActionPayload.Action.TOGGLE_HAIR) {
 			Saiyan.toggleHair(p);
-			return;
-		}
-		if (payload.action() == SaiyanActionPayload.Action.SET_PATH) { // v0.18.7: the path picker (only while its question is open)
-			SaiyanPath.choose(p, payload.arg());
 			return;
 		}
 		if (payload.action() == SaiyanActionPayload.Action.SET_LOOK) { // v0.18.3: looks only, so allowed while suppressed too

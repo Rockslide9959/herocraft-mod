@@ -40,7 +40,6 @@ public final class SaiyanClient {
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanLoopSounds::tick); // the aura and charge loops (SaiyanSounds)
 		ClientTickEvents.END_CLIENT_TICK.register(SaiyanClient::tick);
 		KiTransmissionScreen.initialize();
-		SaiyanPathScreen.initialize(); // v0.18.7: Kakarot's path or the Prince's
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SaiyanLoopSounds.reset();
 			SaiyanLookScreen.reset();

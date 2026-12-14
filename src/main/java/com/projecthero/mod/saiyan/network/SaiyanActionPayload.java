@@ -28,9 +28,7 @@ public record SaiyanActionPayload(Action action, int arg) implements CustomPacke
 		/** v0.18.7: a pull in the ape's Chain Break -- {@code arg} 0 = A (left arm), 1 = D (right arm). */
 		APE_PULL,
 		/** v0.18.5: the Power Ball minigame's result -- {@code arg} 1 = won (the change), 0 = lost. */
-		POWER_BALL,
-		/** v0.18.7: the path picker's answer -- {@code arg} 0 = Kakarot's path, 1 = the Prince's path (SaiyanPath). */
-		SET_PATH
+		POWER_BALL
 	}
 
 	public static final CustomPacketPayload.Type<SaiyanActionPayload> TYPE =
