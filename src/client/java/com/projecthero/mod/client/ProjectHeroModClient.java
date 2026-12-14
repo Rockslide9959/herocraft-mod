@@ -192,6 +192,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.gambit.GambitClient.initialize(); // v0.18.2: Gambit -- suit, cards, staff, HUD
 		com.projecthero.mod.client.rogue.RogueClient.initialize(); // v0.18.2: Rogue -- HUD, poses
 		com.projecthero.mod.client.adamwarlock.AdamWarlockClient.initialize(); // v0.18.2: Adam Warlock -- suit, cape, cocoon, HUD, beam
+		com.projecthero.mod.client.asta.AstaClient.initialize(); // v0.18.7: Asta -- HUD, H wheel, tower mobs, the Devil, Devil Union, horns/wings/grimoire
 		com.projecthero.mod.client.arthur.ArthurClient.initialize(); // v0.18.2: Arthur Pendragon -- suit, cape, HUD, beams, Invisible Air
 		net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.crime.WatchPosts.WATCH_POST,
 				net.minecraft.client.renderer.RenderType.cutout()); // v0.18.2: Village Watch Post (lantern glass)
@@ -1028,6 +1029,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.client.ghostrider.GhostRiderClient.ownsH(p)
 				|| com.projecthero.mod.client.cyborg.CyborgClient.ownsH(p)
 				|| com.projecthero.mod.client.arthur.ArthurClient.ownsH(p) // v0.18.5
+				|| com.projecthero.mod.client.asta.AstaClient.ownsH(p) // v0.18.7
 				|| com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(p)
 				|| com.projecthero.mod.client.bluebeetle.BlueBeetleClient.ownsH(p)
 				|| com.projecthero.mod.client.flash.FlashClient.ownsH(p)
@@ -1162,6 +1164,9 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.arthur.ArthurClient.ownsH(client.player)) {
 				// v0.18.5: H as Arthur Pendragon -- into the form / out of it (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.arthur.ArthurClient.pressH();
+			} else if (client.player != null && com.projecthero.mod.client.asta.AstaClient.ownsH(client.player)) {
+				// v0.18.7: H as Asta -- tap: the next form, hold: the form wheel (Shift+H still opens the power wheel).
+				com.projecthero.mod.client.asta.AstaClient.pressH();
 			} else if (client.player != null && com.projecthero.mod.client.saiyan.SaiyanClient.ownsH(client.player)) {
 				// v0.18.2: H as a Saiyan -- tap: the next form, hold: the form wheel, Shift: back to Base (in Base, the power wheel).
 				com.projecthero.mod.client.saiyan.SaiyanClient.pressH();

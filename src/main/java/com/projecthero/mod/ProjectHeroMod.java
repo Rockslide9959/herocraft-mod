@@ -185,6 +185,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.vision.VisionMod.initialize(); // v0.17.3: Vision -- the Synthezoid Cradle, damage, flight payload
 		com.projecthero.mod.gambit.GambitMod.initialize(); // v0.18.2: Gambit -- cards, suit, dodge, Royal Flush, the pair rule with Rogue
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.initialize(); // v0.18.2: Adam Warlock -- the Birthing Pod, damage + cocoon death save, flight payload
+		com.projecthero.mod.asta.AstaMod.initialize(); // v0.18.7: Asta -- the Lost Grimoire Tower, the grimoire, the Devil, the swords
 		com.projecthero.mod.arthur.ArthurMod.initialize(); // v0.18.2: Arthur Pendragon -- Excalibur, the Sword in the Stone, damage
 		com.projecthero.mod.rogue.RogueMod.initialize(); // v0.18.2: Rogue -- her suit, the steal list, damage, flight payload, her place in the Mutant pool
 		com.projecthero.mod.mutant.MutantMod.initialize(); // v0.18.2: the Mutants -- the X-Gene and its awakening scene

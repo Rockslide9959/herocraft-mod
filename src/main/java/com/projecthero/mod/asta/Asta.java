@@ -1,0 +1,845 @@
+package com.projecthero.mod.asta;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.asta.data.AstaAttachments;
+import com.projecthero.mod.asta.data.AstaState;
+import com.projecthero.mod.combat.AntiMagic;
+import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.hero.power.AbilityHelpers;
+import com.projecthero.mod.hero.power.PowerToggles;
+
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import org.joml.Vector3f;
+
+/**
+ * v0.18.7 Asta (Black Clover), the Five-Leaf Grimoire: the single server-side API of the power. Nothing else changes {@link AstaState}
+ * (except {@link AstaMoves}, through this class's helpers). Numbers are in {@link AstaConfig}; see {@code docs/ASTA_DESIGN.md}.
+ *
+ * <ul>
+ *   <li><b>A tier</b> (user, 2026-12-14): 60% less damage, 70% in Devil Union ({@link AstaDamage}), no fall damage ({@code HeroToughness}).</li>
+ *   <li><b>Anti-Magic</b>: his hits cut magic shields ({@link AntiMagic}); C slices spells; in a Black form magic hurts half as much again.</li>
+ *   <li><b>No mana</b>: Stamina (Meter) pays for the moves; training ({@link #train}) unlocks the forms and the katana.</li>
+ *   <li><b>The grimoire</b> floats at his hip; the swords are drawn from it (always exactly one in his inventory, {@link #auditSword}).</li>
+ * </ul>
+ */
+public final class Asta {
+	public static final String KEY = "asta";
+
+	private static final ResourceLocation HEALTH_ID = PowerToggles.id("asta_health");
+	private static final ResourceLocation SPEED_ID = PowerToggles.id("asta_speed");
+	private static final ResourceLocation STEP_ID = PowerToggles.id("asta_step");
+
+	/** Anti-magic black, the grimoire's dusty gold, Devil Union's red. */
+	public static final int BLACK = 0x15131A;
+	public static final int GOLD = 0xC8A85A;
+	public static final int RED = 0xD01E2E;
+	public static final int WHITE = 0xF2F0E8;
+
+	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_TRAIN = new ConcurrentHashMap<>();
+
+	private Asta() {
+	}
+
+	public static void clearSessionState() {
+		LAST_MESSAGE.clear();
+		LAST_TRAIN.clear();
+		AstaAbilityManager.clearSessionState();
+		AstaMoves.clearSessionState();
+	}
+
+	static void forget(UUID id) {
+		LAST_MESSAGE.remove(id);
+		LAST_TRAIN.remove(id);
+		AstaAbilityManager.forget(id);
+		AstaMoves.forget(id);
+	}
+
+	// ---------------------------------------------------------------- state (client and server)
+
+	public static AstaState state(ServerPlayer player) {
+		return player.getAttachedOrCreate(AstaAttachments.STATE);
+	}
+
+	static void save(ServerPlayer player, AstaState state) {
+		player.setAttached(AstaAttachments.STATE, state);
+	}
+
+	public static AstaState peek(Player player) {
+		return player.getAttachedOrElse(AstaAttachments.STATE, null);
+	}
+
+	public static boolean hasPower(Player player) {
+		AstaState s = peek(player);
+		return s != null && s.hasPower;
+	}
+
+	public static AstaForm form(Player player) {
+		AstaState s = peek(player);
+		return s == null || !s.hasPower ? AstaForm.BASE : AstaForm.of(s.form);
+	}
+
+	public static AstaSword sword(Player player) {
+		AstaState s = peek(player);
+		return s == null ? AstaSword.SLAYER : AstaSword.of(s.sword);
+	}
+
+	public static float stamina(Player player) {
+		AstaState s = peek(player);
+		return s == null ? 0f : s.stamina;
+	}
+
+	public static int mastery(Player player) {
+		AstaState s = peek(player);
+		return s == null ? 0 : s.mastery;
+	}
+
+	public static float stored(Player player) {
+		AstaState s = peek(player);
+		return s == null ? 0f : s.stored;
+	}
+
+	public static boolean isFlying(Player player) {
+		AstaState s = peek(player);
+		return s != null && s.hasPower && s.flying;
+	}
+
+	public static boolean parrying(Player player) {
+		AstaState s = peek(player);
+		return s != null && s.hasPower && s.parryUntil > now(player);
+	}
+
+	public static boolean inUnion(Player player) {
+		return hasPower(player) && form(player) == AstaForm.DEVIL_UNION;
+	}
+
+	static long now(Player player) {
+		return player.level().getGameTime();
+	}
+
+	/** Has this form been earned? Client-safe. */
+	public static boolean unlocked(Player player, AstaForm f) {
+		AstaState s = peek(player);
+		if (s == null || !s.hasPower) {
+			return false;
+		}
+		return switch (f) {
+			case BASE -> true;
+			case BLACK_PARTIAL -> s.mastery >= AstaConfig.PARTIAL_MASTERY;
+			case BLACK_FULL -> s.mastery >= AstaConfig.FULL_MASTERY;
+			case DEVIL_UNION -> s.devilUnion;
+		};
+	}
+
+	/** The katana has come out of the grimoire. Client-safe. */
+	public static boolean katanaUnlocked(Player player) {
+		AstaState s = peek(player);
+		return s != null && s.hasPower && s.katana;
+	}
+
+	/** He can be offered the Inner Devil fight (pick Devil Union on the wheel). Client-safe. */
+	public static boolean heartOpen(Player player) {
+		AstaState s = peek(player);
+		return s != null && s.hasPower && !s.devilUnion && s.mastery >= AstaConfig.DEVIL_MASTERY;
+	}
+
+	public static int cooldownRemaining(Player player, String id) {
+		AstaState s = peek(player);
+		if (s == null) {
+			return 0;
+		}
+		Long at = s.readyAt.get(id);
+		return at == null ? 0 : (int) Math.max(0L, at - now(player));
+	}
+
+	public static void startCooldown(ServerPlayer player, String id, int ticks) {
+		AstaState n = state(player).copy();
+		n.readyAt.put(id, now(player) + Math.max(1, Math.round(ticks * sword(player).cooldown)));
+		save(player, n);
+	}
+
+	public static void clearCooldowns(ServerPlayer player) {
+		AstaState n = state(player).copy();
+		n.readyAt.clear();
+		n.unionReadyAt = 0L;
+		n.heartReadyAt = 0L;
+		save(player, n);
+	}
+
+	// ---------------------------------------------------------------- small helpers
+
+	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
+		long now = now(player);
+		Long last = LAST_MESSAGE.get(player.getUUID());
+		if (last != null && now - last < 10 && now >= last) {
+			return;
+		}
+		LAST_MESSAGE.put(player.getUUID(), now);
+		player.displayClientMessage(Component.translatable(key, args).withStyle(colour), true);
+	}
+
+	static void sound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	static void sound(ServerLevel level, Vec3 at, SoundEvent sound, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	public static DustParticleOptions dust(int rgb, float size) {
+		return new DustParticleOptions(new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f), size);
+	}
+
+	/** The colour of his slashes in this form. */
+	public static int slashColour(AstaForm f) {
+		return switch (f) {
+			case BASE -> WHITE;
+			case BLACK_PARTIAL, BLACK_FULL -> BLACK;
+			case DEVIL_UNION -> RED;
+		};
+	}
+
+	// ---------------------------------------------------------------- stamina
+
+	/** Spends stamina if there is enough ("Out of stamina" otherwise). Creative never pays. */
+	public static boolean spend(ServerPlayer player, float amount) {
+		AstaState s = state(player);
+		if (!s.hasPower) {
+			return false;
+		}
+		if (player.getAbilities().instabuild || amount <= 0f) {
+			return true;
+		}
+		if (s.stamina + 1.0e-3f < amount) {
+			say(player, "message.projecthero.asta.no_stamina", ChatFormatting.GRAY);
+			return false;
+		}
+		AstaState n = s.copy();
+		n.stamina = Math.max(0f, s.stamina - amount);
+		save(player, n);
+		return true;
+	}
+
+	public static void setStamina(ServerPlayer player, float value) {
+		AstaState n = state(player).copy();
+		n.stamina = Math.max(0f, Math.min(AstaConfig.STAMINA_MAX, value));
+		save(player, n);
+	}
+
+	// ---------------------------------------------------------------- training
+
+	/** A boss for training: the {@code c:bosses} tag or 150+ max health. */
+	public static boolean isBoss(LivingEntity e) {
+		return e.getType().is(ConventionalEntityTypeTags.BOSSES) || e.getMaxHealth() >= 150f;
+	}
+
+	/** Training: sword hits and parries. At most one gain every {@link AstaConfig#MASTERY_GAP} ticks. */
+	public static void train(ServerPlayer player, int amount) {
+		AstaState s = state(player);
+		if (!s.hasPower || amount <= 0 || s.mastery >= AstaConfig.MASTERY_MAX) {
+			return;
+		}
+		long now = now(player);
+		Long last = LAST_TRAIN.get(player.getUUID());
+		if (last != null && now - last < AstaConfig.MASTERY_GAP && now >= last) {
+			return;
+		}
+		LAST_TRAIN.put(player.getUUID(), now);
+		setMastery(player, s.mastery + amount);
+	}
+
+	/** Sets the training (the tune command too) and announces each milestone once. */
+	public static void setMastery(ServerPlayer player, int value) {
+		AstaState n = state(player).copy();
+		n.mastery = Math.max(0, Math.min(AstaConfig.MASTERY_MAX, value));
+		if (n.mastery >= AstaConfig.KATANA_MASTERY && !n.katana) {
+			n.katana = true; // the Demon-Slayer Katana comes out of the grimoire
+		}
+		int reached = n.mastery >= AstaConfig.DEVIL_MASTERY ? 4 : n.mastery >= AstaConfig.FULL_MASTERY ? 3
+				: n.mastery >= AstaConfig.KATANA_MASTERY ? 2 : n.mastery >= AstaConfig.PARTIAL_MASTERY ? 1 : 0;
+		int was = n.milestone;
+		n.milestone = Math.max(n.milestone, reached);
+		save(player, n);
+		for (int m = was + 1; m <= reached; m++) {
+			String key = switch (m) {
+				case 1 -> "message.projecthero.asta.milestone.partial";
+				case 2 -> "message.projecthero.asta.milestone.katana";
+				case 3 -> "message.projecthero.asta.milestone.full";
+				default -> "message.projecthero.asta.milestone.devil";
+			};
+			player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+			sound(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 0.8f);
+		}
+	}
+
+	// ---------------------------------------------------------------- hits
+
+	/**
+	 * One of his moves hits {@code target} for {@code base} before the form and sword (squad rules and boss threat see him). Every one is an
+	 * anti-magic blow ({@link AntiMagic#strike}). Normal moves cap at 60; a Devil Union super ({@code superMove}) at 100. {@code flat}: the
+	 * number is already final (Devil Union supers).
+	 */
+	public static boolean hit(ServerPlayer player, LivingEntity target, float base, boolean superMove, boolean flat) {
+		if (target == null || target == player || !target.isAlive() || !HeroTargets.canHarm(player, target)) {
+			return false;
+		}
+		AstaForm f = form(player);
+		AstaSword w = sword(player);
+		float dmg = flat ? base : base * f.damage * w.damage;
+		float cap = superMove && f == AstaForm.DEVIL_UNION ? AstaConfig.UNION_SUPER_CAP : AstaConfig.CAP;
+		final float amount = Math.min(dmg, cap);
+		if (w == AstaSword.SLAYER && target instanceof Player victim && victim.isBlocking()) {
+			victim.disableShield(); // the greatsword breaks shields
+		}
+		boolean[] landed = { false };
+		float before = target.getHealth();
+		AntiMagic.strike(() -> landed[0] = AbilityHelpers.hurtBurst(player, target, player.damageSources().playerAttack(player), amount));
+		boolean dealt = landed[0] || target.getHealth() < before;
+		if (dealt) {
+			train(player, isBoss(target) ? AstaConfig.MASTERY_BOSS_HIT : AstaConfig.MASTERY_HIT);
+			if (w == AstaSword.DESTROYER) {
+				cleanse(player, 8.0, false);
+			}
+		}
+		return dealt;
+	}
+
+	public static boolean hit(ServerPlayer player, LivingEntity target, float base) {
+		return hit(player, target, base, false, false);
+	}
+
+	/**
+	 * Demon-Destroyer / Anti-Magic Cleanse: harmful effects off him and every ally within {@code radius}. {@code wide}: also strips
+	 * beneficial effects from enemies there and slices any spell in the air.
+	 */
+	public static int cleanse(ServerPlayer player, double radius, boolean wide) {
+		int n = 0;
+		ServerLevel level = (ServerLevel) player.level();
+		for (Player p : level.getEntitiesOfClass(Player.class, player.getBoundingBox().inflate(radius))) {
+			if (p != player && !com.projecthero.mod.squad.Squads.areAllies(player, p)) {
+				continue;
+			}
+			for (MobEffectInstance e : List.copyOf(p.getActiveEffects())) {
+				if (e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+					p.removeEffect(e.getEffect());
+					n++;
+				}
+			}
+		}
+		if (wide) {
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius),
+					t -> t != player && HeroTargets.canHarm(player, t))) {
+				for (MobEffectInstance fx : List.copyOf(e.getActiveEffects())) {
+					if (fx.getEffect().value().getCategory() == MobEffectCategory.BENEFICIAL) {
+						e.removeEffect(fx.getEffect());
+						n++;
+					}
+				}
+			}
+			for (Projectile pr : level.getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(radius), AntiMagic::isMagicProjectile)) {
+				slice(level, pr);
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** A spell cut apart: gone in a puff of black. */
+	public static void slice(ServerLevel level, Entity spell) {
+		Vec3 c = spell.position();
+		level.sendParticles(dust(BLACK, 1.4f), c.x, c.y, c.z, 10, 0.2, 0.2, 0.2, 0.0);
+		level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		spell.discard();
+	}
+
+	// ---------------------------------------------------------------- the power
+
+	/** Nothing at all: no Primary, no mutation, no Symbiote, no Falcon gear. The grimoire only opens for one like this. */
+	public static boolean powerless(ServerPlayer player) {
+		return !HeroTiers.hasAnyPower(player) && !com.projecthero.mod.falcon.Falcon.hasPower(player);
+	}
+
+	/** The command, or beating the Grimoire's Devil. False if he is already Asta (or someone else is, unique powers). */
+	public static boolean grant(ServerPlayer player) {
+		AstaState old = state(player);
+		if (old.hasPower || com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
+			return false;
+		}
+		HeroTiers.claimPrimary(player, KEY);
+		AstaState s = new AstaState();
+		s.hasPower = true;
+		s.stamina = AstaConfig.STAMINA_MAX;
+		s.formChangeAt = now(player);
+		save(player, s);
+		reconcile(player);
+		giveSword(player);
+		player.setHealth(player.getMaxHealth());
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.ENCHANTMENT_TABLE_USE, 1.0f, 0.6f);
+		sound(level, c, SoundEvents.WITHER_SHOOT, 0.4f, 0.5f);
+		level.sendParticles(dust(BLACK, 1.8f), c.x, c.y, c.z, 60, 0.6, 1.0, 0.6, 0.0);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.asta.title").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.asta.subtitle").withStyle(ChatFormatting.GOLD)));
+		player.displayClientMessage(Component.translatable("message.projecthero.asta.acquired").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+		player.displayClientMessage(Component.translatable("message.projecthero.asta.acquired_hint").withStyle(ChatFormatting.GRAY), false);
+		return true;
+	}
+
+	public static void revoke(ServerPlayer player) {
+		clearTransient(player);
+		save(player, new AstaState());
+		reconcile(player);
+		removeSwords(player, null);
+		forget(player.getUUID());
+	}
+
+	/** Death, a new world, leaving: the parry, the flight and the running moves end; a Black form drops back to Base. */
+	public static void clearTransient(ServerPlayer player) {
+		AstaState s = peek(player);
+		if (s == null || !s.hasPower) {
+			return;
+		}
+		AstaMoves.endAll(player);
+		stopFlight(player);
+		AstaState n = state(player).copy();
+		n.parryUntil = 0L;
+		n.flying = false;
+		if (n.form == AstaForm.DEVIL_UNION.ordinal()) {
+			n.unionUntil = 0L;
+			n.unionReadyAt = Math.max(n.unionReadyAt, now(player) + AstaConfig.UNION_COOLDOWN);
+		}
+		n.form = AstaForm.BASE.ordinal();
+		save(player, n);
+		reconcile(player);
+	}
+
+	public static void onPlayerJoin(ServerPlayer player) {
+		if (hasPower(player)) {
+			clearTransient(player);
+			reconcile(player);
+		}
+	}
+
+	public static void onPlayerRespawn(ServerPlayer player) {
+		if (!hasPower(player)) {
+			return;
+		}
+		clearTransient(player);
+		AstaState n = state(player).copy();
+		n.stamina = AstaConfig.STAMINA_MAX;
+		n.stored = 0f;
+		save(player, n);
+		reconcile(player);
+		auditSword(player);
+	}
+
+	public static void reconcile(ServerPlayer player) {
+		AstaState s = peek(player);
+		if (s == null || !s.hasPower) {
+			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
+			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
+			PowerToggles.clearModifier(player, Attributes.STEP_HEIGHT, STEP_ID);
+		} else {
+			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, AstaConfig.HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
+			double speed = AstaConfig.SPEED_BONUS + (AstaForm.of(s.form) == AstaForm.BLACK_FULL || AstaForm.of(s.form) == AstaForm.DEVIL_UNION
+					? AstaConfig.FULL_SPEED_BONUS : 0.0);
+			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID, speed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+			PowerToggles.modifier(player, Attributes.STEP_HEIGHT, STEP_ID, 0.5, AttributeModifier.Operation.ADD_VALUE);
+		}
+		if (player.getHealth() > player.getMaxHealth()) {
+			player.setHealth(player.getMaxHealth());
+		}
+	}
+
+	// ---------------------------------------------------------------- forms
+
+	/** H tapped: the next unlocked form after this one (Base after the last). Devil Union is only ever picked on the wheel. */
+	public static void nextForm(ServerPlayer player) {
+		AstaForm cur = form(player);
+		AstaForm[] all = AstaForm.values();
+		for (int i = 1; i <= all.length; i++) {
+			AstaForm f = all[(cur.ordinal() + i) % all.length];
+			if (f == AstaForm.DEVIL_UNION) {
+				continue;
+			}
+			if (unlocked(player, f)) {
+				pickForm(player, f);
+				return;
+			}
+		}
+	}
+
+	/** The wheel's pick (the server re-checks everything). False if refused. */
+	public static boolean pickForm(ServerPlayer player, AstaForm f) {
+		AstaState s = state(player);
+		if (!s.hasPower || f == AstaForm.of(s.form)) {
+			return false;
+		}
+		long now = now(player);
+		if (f == AstaForm.DEVIL_UNION && !s.devilUnion) {
+			if (s.mastery < AstaConfig.DEVIL_MASTERY) {
+				say(player, "message.projecthero.asta.union_locked", ChatFormatting.RED, AstaConfig.DEVIL_MASTERY);
+				return false;
+			}
+			if (s.heartReadyAt > now) {
+				say(player, "message.projecthero.asta.heart_wait", ChatFormatting.RED, (s.heartReadyAt - now + 19) / 20);
+				return false;
+			}
+			return AstaHeart.begin(player);
+		}
+		if (!unlocked(player, f)) {
+			say(player, "message.projecthero.asta.form_locked", ChatFormatting.RED);
+			return false;
+		}
+		if (f == AstaForm.DEVIL_UNION && s.unionReadyAt > now) {
+			say(player, "message.projecthero.asta.union_wait", ChatFormatting.RED, (s.unionReadyAt - now + 19) / 20);
+			return false;
+		}
+		if (f.black() && f != AstaForm.DEVIL_UNION && s.stamina < 20f && !player.getAbilities().instabuild) {
+			say(player, "message.projecthero.asta.no_stamina", ChatFormatting.GRAY);
+			return false;
+		}
+		setForm(player, f);
+		return true;
+	}
+
+	/** Puts him in {@code f} straight away (the tune command uses it too, skipping the unlocks). */
+	public static void setForm(ServerPlayer player, AstaForm f) {
+		AstaState s = state(player);
+		AstaForm was = AstaForm.of(s.form);
+		AstaState n = s.copy();
+		long now = now(player);
+		n.form = f.ordinal();
+		n.formChangeAt = now;
+		if (f == AstaForm.DEVIL_UNION) {
+			n.unionUntil = now + AstaConfig.UNION_TICKS;
+		} else if (was == AstaForm.DEVIL_UNION) {
+			n.unionUntil = 0L;
+			n.unionReadyAt = now + AstaConfig.UNION_COOLDOWN;
+		}
+		if (!f.flies()) {
+			n.flying = false;
+		}
+		save(player, n);
+		if (!f.flies()) {
+			stopFlight(player);
+		}
+		reconcile(player);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		int col = f == AstaForm.BASE ? GOLD : f == AstaForm.DEVIL_UNION ? RED : BLACK;
+		level.sendParticles(dust(col, 2.0f), c.x, c.y, c.z, f == AstaForm.BASE ? 20 : 60, 0.5, 0.9, 0.5, 0.0);
+		if (f.black()) {
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 20, 0.4, 0.8, 0.4, 0.02);
+			sound(level, c, SoundEvents.WITHER_AMBIENT, 0.5f, f == AstaForm.DEVIL_UNION ? 0.5f : 1.3f);
+		} else {
+			sound(level, c, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.8f);
+		}
+		if (f != was) {
+			player.displayClientMessage(Component.translatable("message.projecthero.asta.form", Component.translatable(f.nameKey()))
+					.withStyle(f == AstaForm.DEVIL_UNION ? ChatFormatting.RED : ChatFormatting.GRAY), true);
+		}
+	}
+
+	public static void unlockDevilUnion(ServerPlayer player) {
+		AstaState n = state(player).copy();
+		n.devilUnion = true;
+		n.mastery = Math.max(n.mastery, AstaConfig.DEVIL_MASTERY);
+		n.katana = n.katana || n.mastery >= AstaConfig.KATANA_MASTERY;
+		n.milestone = Math.max(n.milestone, 4);
+		save(player, n);
+	}
+
+	public static void unlockKatana(ServerPlayer player) {
+		AstaState n = state(player).copy();
+		n.katana = true;
+		save(player, n);
+	}
+
+	// ---------------------------------------------------------------- flight (Black Asta full, Devil Union)
+
+	public static void toggleFlight(ServerPlayer player) {
+		AstaState s = state(player);
+		if (s.flying) {
+			stopFlight(player);
+			return;
+		}
+		if (!AstaForm.of(s.form).flies() || player.isPassenger() || player.isFallFlying()) {
+			return;
+		}
+		AstaState n = s.copy();
+		n.flying = true;
+		save(player, n);
+		com.projecthero.mod.flight.FlightLanding.started(player, KEY);
+		if (!player.getAbilities().instabuild && !player.isSpectator()) {
+			player.getAbilities().mayfly = true;
+			player.getAbilities().flying = true;
+			player.onUpdateAbilities();
+		}
+		if (player.onGround()) {
+			AbilityHelpers.launchSelf(player, new Vec3(player.getDeltaMovement().x, 0.7, player.getDeltaMovement().z));
+		}
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position();
+		level.sendParticles(dust(slashColour(AstaForm.of(s.form)), 1.8f), c.x, c.y + 1.0, c.z, 24, 0.6, 0.3, 0.6, 0.0);
+		sound(level, c, SoundEvents.PHANTOM_FLAP, 1.0f, 0.6f);
+	}
+
+	public static void stopFlight(ServerPlayer player) {
+		AstaState s = peek(player);
+		boolean was = s != null && s.flying;
+		if (was) {
+			AstaState n = state(player).copy();
+			n.flying = false;
+			save(player, n);
+			com.projecthero.mod.flight.FlightLanding.ended(player, KEY);
+		}
+		if (was && !player.getAbilities().instabuild && !player.isSpectator()) {
+			player.getAbilities().mayfly = false;
+			player.getAbilities().flying = false;
+			player.onUpdateAbilities();
+			player.resetFallDistance();
+		}
+	}
+
+	// ---------------------------------------------------------------- the swords (items drawn from the grimoire)
+
+	private static List<ItemStack> allStacks(Player player) {
+		Inventory inv = player.getInventory();
+		List<ItemStack> out = new ArrayList<>(inv.items);
+		out.addAll(inv.offhand);
+		out.addAll(inv.armor);
+		return out;
+	}
+
+	public static int swordCount(Player player) {
+		int n = 0;
+		for (ItemStack st : allStacks(player)) {
+			if (AstaItems.isSword(st)) {
+				n += st.getCount();
+			}
+		}
+		return n;
+	}
+
+	/** Every Asta sword stack except one of {@code keep}'s type (null: all of them). */
+	private static void removeSwords(ServerPlayer player, AstaSword keep) {
+		Inventory inv = player.getInventory();
+		boolean kept = false;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack st = inv.getItem(i);
+			if (!AstaItems.isSword(st)) {
+				continue;
+			}
+			if (keep != null && !kept && st.is(AstaItems.sword(keep))) {
+				kept = true;
+				if (st.getCount() > 1) {
+					st.setCount(1);
+				}
+				continue;
+			}
+			inv.setItem(i, ItemStack.EMPTY);
+		}
+		inv.setChanged();
+	}
+
+	/** The current sword into his hand (or anywhere in his inventory) -- exactly one. */
+	static void giveSword(ServerPlayer player) {
+		AstaSword w = sword(player);
+		removeSwords(player, w);
+		if (swordCount(player) == 0) {
+			ItemStack stack = new ItemStack(AstaItems.sword(w));
+			Inventory inv = player.getInventory();
+			if (inv.getSelected().isEmpty()) {
+				inv.setItem(inv.selected, stack);
+			} else if (!inv.add(stack)) {
+				return; // a full inventory: the audit tries again
+			}
+			inv.setChanged();
+		}
+	}
+
+	/** Every second: exactly one Asta sword, of the drawn type. */
+	public static void auditSword(ServerPlayer player) {
+		if (!hasPower(player) || player.isSpectator()) {
+			return;
+		}
+		AstaSword w = sword(player);
+		boolean right = true;
+		int count = 0;
+		for (ItemStack st : allStacks(player)) {
+			if (AstaItems.isSword(st)) {
+				count += st.getCount();
+				right &= st.is(AstaItems.sword(w));
+			}
+		}
+		if (count != 1 || !right) {
+			giveSword(player);
+		}
+	}
+
+	/** V: the next sword he has (the katana only once it's unlocked). It takes the old one's slot. */
+	public static AstaSword switchSword(ServerPlayer player) {
+		AstaState s = state(player);
+		AstaSword next = AstaSword.of(s.sword);
+		for (int i = 1; i <= AstaSword.values().length; i++) {
+			AstaSword c = AstaSword.of((s.sword + i) % AstaSword.values().length);
+			if (c != AstaSword.KATANA || s.katana) {
+				next = c;
+				break;
+			}
+		}
+		setSword(player, next);
+		return next;
+	}
+
+	/** Draws {@code w} (the tune command may skip the katana's unlock). */
+	public static void setSword(ServerPlayer player, AstaSword w) {
+		AstaState n = state(player).copy();
+		n.sword = w.ordinal();
+		save(player, n);
+		Inventory inv = player.getInventory();
+		boolean placed = false;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			if (AstaItems.isSword(inv.getItem(i))) {
+				inv.setItem(i, placed ? ItemStack.EMPTY : new ItemStack(AstaItems.sword(w)));
+				placed = true;
+			}
+		}
+		if (!placed) {
+			giveSword(player);
+		}
+		inv.setChanged();
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		level.sendParticles(dust(BLACK, 1.2f), c.x, c.y, c.z, 14, 0.3, 0.5, 0.3, 0.0);
+		sound(level, c, SoundEvents.BOOK_PAGE_TURN, 1.0f, 1.2f);
+		sound(level, c, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.6f, 0.8f);
+		player.displayClientMessage(Component.translatable("message.projecthero.asta.sword", Component.translatable(w.nameKey()))
+				.withStyle(ChatFormatting.GRAY), true);
+	}
+
+	/** Moves draw the sword: if it's in the hotbar, it's selected. */
+	static void drawSword(ServerPlayer player) {
+		Inventory inv = player.getInventory();
+		if (AstaItems.isSword(inv.getSelected())) {
+			return;
+		}
+		for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+			if (AstaItems.isSword(inv.getItem(i))) {
+				inv.selected = i;
+				player.connection.send(new ClientboundSetCarriedItemPacket(i));
+				return;
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- the tick
+
+	public static void tick(ServerPlayer player) {
+		AstaState s = peek(player);
+		if (s == null || !s.hasPower) {
+			return;
+		}
+		long now = now(player);
+		AstaForm f = AstaForm.of(s.form);
+		boolean resend = player.tickCount % 5 == 0;
+		// stamina: the Black forms drain it, anti-magic flight a little more; Base and Devil Union recover it
+		float delta;
+		if (f == AstaForm.BLACK_PARTIAL || f == AstaForm.BLACK_FULL) {
+			delta = -f.drain / 20f;
+		} else {
+			delta = AstaConfig.STAMINA_REGEN / 20f;
+		}
+		if (s.flying) {
+			delta -= AstaConfig.FLIGHT_DRAIN / 20f;
+		}
+		if (player.getAbilities().instabuild) {
+			delta = Math.max(delta, 0f);
+		}
+		float stamina = Math.max(0f, Math.min(AstaConfig.STAMINA_MAX, s.stamina + delta));
+		if (stamina != s.stamina) {
+			s.stamina = stamina; // in place: re-sent every 5 ticks
+		}
+		if (resend) {
+			save(player, s.copy());
+		}
+		if ((f == AstaForm.BLACK_PARTIAL || f == AstaForm.BLACK_FULL) && s.stamina <= 0f) {
+			say(player, "message.projecthero.asta.form_spent", ChatFormatting.GRAY);
+			setForm(player, AstaForm.BASE);
+		}
+		if (f == AstaForm.DEVIL_UNION && s.unionUntil > 0L && now >= s.unionUntil) {
+			player.displayClientMessage(Component.translatable("message.projecthero.asta.union_end").withStyle(ChatFormatting.RED), true);
+			setForm(player, AstaForm.BASE);
+		}
+		// flight: ends on landing, when the form can't fly, or when the client dropped it
+		if (s.flying) {
+			if (!f.flies() || player.isSpectator() || player.isPassenger() || player.isFallFlying() || !player.isAlive()) {
+				stopFlight(player);
+			} else {
+				player.resetFallDistance();
+				if (!player.getAbilities().instabuild && (!player.getAbilities().mayfly || !player.getAbilities().flying)) {
+					if (player.getAbilities().mayfly && !player.getAbilities().flying && now - s.formChangeAt > 10) {
+						stopFlight(player);
+					} else {
+						player.getAbilities().mayfly = true;
+						player.getAbilities().flying = true;
+						player.onUpdateAbilities();
+					}
+				}
+				if (player.tickCount % 3 == 0) {
+					ServerLevel level = (ServerLevel) player.level();
+					Vec3 back = player.position().add(0, 1.2, 0).subtract(player.getLookAngle().multiply(0.5, 0, 0.5));
+					level.sendParticles(dust(slashColour(f), 1.0f), back.x, back.y, back.z, 2, 0.3, 0.2, 0.3, 0.0);
+				}
+			}
+		}
+		// the parry window: spells in front are sliced, everything else thrown back
+		if (s.parryUntil > now) {
+			AstaMoves.parryTick(player);
+		}
+		// the Black forms' look: a little black smoke off him
+		if (f.black() && player.tickCount % 4 == 0) {
+			ServerLevel level = (ServerLevel) player.level();
+			level.sendParticles(dust(f == AstaForm.DEVIL_UNION ? RED : BLACK, 0.9f), player.getX(), player.getY() + 1.0, player.getZ(), 1, 0.3, 0.6, 0.3, 0.0);
+		}
+		AstaMoves.tick(player);
+		if (player.tickCount % 20 == 0) {
+			reconcile(player);
+			auditSword(player);
+		}
+	}
+}

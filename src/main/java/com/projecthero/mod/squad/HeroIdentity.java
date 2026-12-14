@@ -104,6 +104,9 @@ public final class HeroIdentity {
 		if (com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 			return "projecthero.squad.identity.doctor_fate"; // v0.17.3
 		}
+		if (com.projecthero.mod.asta.Asta.hasPower(player)) {
+			return "projecthero.squad.identity.asta"; // v0.18.7
+		}
 		if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 			return "projecthero.squad.identity.arthur"; // v0.18.2
 		}

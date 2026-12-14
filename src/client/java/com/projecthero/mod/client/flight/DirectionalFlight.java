@@ -179,6 +179,9 @@ public final class DirectionalFlight {
 		if (com.projecthero.mod.adamwarlock.AdamWarlock.isFlying(player)) {
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.ADAM_WARLOCK.bps(sprint, boost));
 		}
+		if (com.projecthero.mod.asta.Asta.isFlying(player)) { // v0.18.7
+			return DirectionalFlightModel.kryptonian(FlightSpeeds.asta(player).bps(sprint, boost));
+		}
 		if (com.projecthero.mod.saiyan.Saiyan.isFlying(player)) {
 			double beam = com.projecthero.mod.saiyan.kit.SaiyanKit.beamSlowed(player) ? com.projecthero.mod.saiyan.kit.SaiyanKitConfig.BEAM_MOVE : 1.0; // v0.18.7: 70% in a beam
 			return DirectionalFlightModel.kryptonian(FlightSpeeds.saiyan(com.projecthero.mod.saiyan.Saiyan.form(player)).bps(sprint, boost) * beam);

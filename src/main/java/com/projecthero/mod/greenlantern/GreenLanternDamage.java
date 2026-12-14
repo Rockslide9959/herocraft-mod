@@ -54,8 +54,8 @@ public final class GreenLanternDamage {
 			return false;
 		}
 
-		if (!GreenLanternShield.isActive(player)) {
-			return true;
+		if (!GreenLanternShield.isActive(player) || com.projecthero.mod.combat.AntiMagic.pierces(source)) {
+			return true; // v0.18.7: anti-magic (Asta's swords) cuts straight through the construct shield
 		}
 		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !source.is(DamageTypeTags.IS_EXPLOSION)) {
 			return true;

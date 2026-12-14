@@ -196,6 +196,7 @@
 		"FalconFovMixin",
 		"EyeGuyFarSightFovMixin",
 		"SilverSurferSkinMixin",
+		"AstaPlayerRenderMixin",
     "PotaraSkinMixin",
     "SaiyanShellSkinMixin",
     "SaiyanShellLightMixin",

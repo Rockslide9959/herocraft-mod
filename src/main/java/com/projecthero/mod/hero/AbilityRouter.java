@@ -320,6 +320,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.doctorfate.DoctorFateAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.7: Asta, on the same terms
+		if (com.projecthero.mod.asta.AstaAbilityManager.hasContext(player)) {
+			com.projecthero.mod.asta.AstaAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.18.2: Arthur Pendragon, on the same terms
 		if (com.projecthero.mod.arthur.ArthurAbilityManager.hasContext(player)) {
 			com.projecthero.mod.arthur.ArthurAbilityManager.handle(player, slot, pressed);
@@ -541,6 +546,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.vision.Vision.tick(player); // v0.17.3: Vision -- the Mind Stone bar, the body, the toggles, flight, the moves
 		com.projecthero.mod.gambit.Gambit.tick(player); // v0.18.2: Gambit -- the Kinetic Charge bar, the moves, the pair rule with Rogue (everyone)
 		com.projecthero.mod.adamwarlock.AdamWarlock.tick(player); // v0.18.2: Adam Warlock -- both bars, the body, the cocoon, flight, the moves
+		com.projecthero.mod.asta.Asta.tick(player); // v0.18.7: Asta -- stamina, forms, swords, training, the moves
 		com.projecthero.mod.arthur.Arthur.tick(player); // v0.18.2: Arthur Pendragon -- mana, the 13 Seals, Excalibur, the passives, the moves
 		com.projecthero.mod.rogue.Rogue.tick(player); // v0.18.2: Rogue -- the moves, flight, what she stole, her bare skin
 		com.projecthero.mod.mutant.MutantMod.tick(player); // v0.18.2: the X-Gene awakening

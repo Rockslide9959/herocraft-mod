@@ -38,6 +38,7 @@ public final class Rebalance {
 			"projecthero.guide.adam_warlock",
 			"projecthero.guide.gambit",
 			"projecthero.guide.arthur",
+			"projecthero.guide.asta", // v0.18.7: new
 			"projecthero.guide.dino_charge",
 			"projecthero.guide.stand.the_world",
 			"projecthero.guide.stand.tusk",

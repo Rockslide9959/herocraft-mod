@@ -1,0 +1,173 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "minecraft:block/polished_blackstone",
+  "base": "minecraft:block/polished_blackstone",
+  "col": "minecraft:block/chiseled_polished_blackstone",
+  "book": "projecthero:block/grimoire_book",
+  "pages": "minecraft:block/white_terracotta"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    0,
+    1
+   ],
+   "to": [
+    15,
+    2,
+    15
+   ],
+   "faces": {
+    "north": {
+     "texture": "#base"
+    },
+    "south": {
+     "texture": "#base"
+    },
+    "east": {
+     "texture": "#base"
+    },
+    "west": {
+     "texture": "#base"
+    },
+    "up": {
+     "texture": "#base"
+    },
+    "down": {
+     "texture": "#base"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    2,
+    3
+   ],
+   "to": [
+    13,
+    10,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#col"
+    },
+    "south": {
+     "texture": "#col"
+    },
+    "east": {
+     "texture": "#col"
+    },
+    "west": {
+     "texture": "#col"
+    },
+    "up": {
+     "texture": "#col"
+    },
+    "down": {
+     "texture": "#col"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    10,
+    2
+   ],
+   "to": [
+    14,
+    12,
+    14
+   ],
+   "faces": {
+    "north": {
+     "texture": "#base"
+    },
+    "south": {
+     "texture": "#base"
+    },
+    "east": {
+     "texture": "#base"
+    },
+    "west": {
+     "texture": "#base"
+    },
+    "up": {
+     "texture": "#base"
+    },
+    "down": {
+     "texture": "#base"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    12,
+    5
+   ],
+   "to": [
+    12,
+    13.5,
+    11
+   ],
+   "rotation": {
+    "origin": [
+     8,
+     12,
+     8
+    ],
+    "axis": "y",
+    "angle": 22.5
+   },
+   "faces": {
+    "up": {
+     "texture": "#book"
+    },
+    "down": {
+     "texture": "#book"
+    },
+    "north": {
+     "texture": "#pages",
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#pages",
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#book",
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#pages",
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ]
+    }
+   }
+  }
+ ]
+}

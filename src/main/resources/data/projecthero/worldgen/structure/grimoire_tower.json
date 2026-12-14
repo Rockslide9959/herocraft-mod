@@ -1,0 +1,7 @@
+{
+  "type": "projecthero:grimoire_tower",
+  "biomes": "#projecthero:has_structure/grimoire_tower",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}
