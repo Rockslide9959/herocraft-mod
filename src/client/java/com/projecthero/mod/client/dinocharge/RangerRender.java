@@ -14,10 +14,9 @@ import com.projecthero.mod.client.miraculous.queenbee.QueenBeeRender;
 import com.projecthero.mod.client.render.OverlayStrips;
 import com.projecthero.mod.dinocharge.DinoCharge;
 import com.projecthero.mod.dinocharge.kit.RangerKit;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
-import com.projecthero.mod.miraculous.MiraculousConfig;
-import com.projecthero.mod.miraculous.data.MiraculousState;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.data.RangerState;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -57,12 +56,12 @@ public final class RangerRender {
 	private static final int FRAMES = 32;
 	public static final float BASE_INFLATE = 0.02f;
 
-	private static final Map<Kwami, ResourceLocation> SKIN = new EnumMap<>(Kwami.class);
-	private static final Map<Kwami, ResourceLocation[]> FRAMES_OF = new EnumMap<>(Kwami.class);
+	private static final Map<Energem, ResourceLocation> SKIN = new EnumMap<>(Energem.class);
+	private static final Map<Energem, ResourceLocation[]> FRAMES_OF = new EnumMap<>(Energem.class);
 	private static final PlayerModel<?>[][] MODELS = new PlayerModel<?>[2][3];
 
 	static {
-		for (Kwami k : Kwami.values()) {
+		for (Energem k : Energem.values()) {
 			if (k.ranger()) {
 				SKIN.put(k, ProjectHeroMod.id("textures/entity/dinocharge/" + k.heroKey + ".png"));
 			}
@@ -73,11 +72,11 @@ public final class RangerRender {
 	}
 
 	/** The skin's arm model: only Pink's is slim. */
-	public static boolean slim(Kwami k) {
-		return k == Kwami.PINK_ENERGEM;
+	public static boolean slim(Energem k) {
+		return k == Energem.PINK_ENERGEM;
 	}
 
-	public static ResourceLocation skin(Kwami k) {
+	public static ResourceLocation skin(Energem k) {
 		return SKIN.get(k);
 	}
 
@@ -113,15 +112,15 @@ public final class RangerRender {
 
 	/** How much of the suit shows, 0..1. */
 	public static float cover(Player player, float partial) {
-		MiraculousState s = Miraculous.peek(player);
+		RangerState s = Rangers.peek(player);
 		if (s == null || !s.hasPower || player.level() == null) {
 			return 0f;
 		}
-		Kwami k = Kwami.byId(s.kwami);
+		Energem k = Energem.byId(s.energem);
 		if (k == null || !k.ranger()) {
 			return 0f;
 		}
-		float total = MiraculousConfig.TRANSFORM_TICKS;
+		float total = Rangers.MORPH_TICKS;
 		float age = player.level().getGameTime() - s.formChangeAt + partial;
 		if (age < 0f && age > -40f) {
 			age = 0f;
@@ -184,7 +183,7 @@ public final class RangerRender {
 		return (h & 0xFFFF) / 65535f;
 	}
 
-	public static ResourceLocation texture(Kwami k, float cover) {
+	public static ResourceLocation texture(Energem k, float cover) {
 		ResourceLocation full = skin(k);
 		if (cover >= 0.999f) {
 			return full;
@@ -200,7 +199,7 @@ public final class RangerRender {
 		return f[Math.max(0, Math.min(FRAMES, Math.round(cover * FRAMES)))];
 	}
 
-	private static ResourceLocation[] build(ResourceLocation tex, Kwami k) {
+	private static ResourceLocation[] build(ResourceLocation tex, Energem k) {
 		Minecraft mc = Minecraft.getInstance();
 		Optional<Resource> res = mc.getResourceManager().getResource(tex);
 		if (res.isEmpty()) {
@@ -252,7 +251,7 @@ public final class RangerRender {
 
 	// ---------------------------------------------------------------- drawing
 
-	public static void renderSuit(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, Kwami k, float cover, boolean superCharge,
+	public static void renderSuit(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, Energem k, float cover, boolean superCharge,
 			float age) {
 		if (cover <= 0f) {
 			return;
@@ -277,7 +276,7 @@ public final class RangerRender {
 	}
 
 	/** First person: the suit's sleeve over the arm. */
-	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, Kwami k, float cover) {
+	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, Energem k, float cover) {
 		boolean slim = slim(k);
 		PlayerModel<LivingEntity> m = model(slim, 0);
 		PlayerModel<LivingEntity> o = model(slim, 1);
@@ -302,7 +301,7 @@ public final class RangerRender {
 	 * The Dino Com on the left wrist: a dark grey bracer with a silver face and the Energem set in it (glowing while morphed --
 	 * though then the suit covers it).
 	 */
-	public static void renderDinoCom(PoseStack pose, MultiBufferSource buffers, int light, ModelPart leftArm, Kwami k, boolean on) {
+	public static void renderDinoCom(PoseStack pose, MultiBufferSource buffers, int light, ModelPart leftArm, Energem k, boolean on) {
 		VertexConsumer vc = boxes(buffers);
 		pose.pushPose();
 		leftArm.translateAndRotate(pose);
@@ -320,7 +319,7 @@ public final class RangerRender {
 	}
 
 	/** A weapon in the right hand (the pose is at the fist, blade along -z). */
-	public static void renderWeapon(PoseStack pose, MultiBufferSource buffers, int light, Kwami k, int kind) {
+	public static void renderWeapon(PoseStack pose, MultiBufferSource buffers, int light, Energem k, int kind) {
 		VertexConsumer vc = boxes(buffers);
 		int c = k.color & 0xFFFFFF;
 		int glow = LightTexture.FULL_BRIGHT;
@@ -375,7 +374,7 @@ public final class RangerRender {
 
 	/** The weapon a Ranger is holding now (0 none). */
 	public static int weaponOf(Player p) {
-		MiraculousState s = Miraculous.peek(p);
+		RangerState s = Rangers.peek(p);
 		if (s == null || p.level() == null) {
 			return 0;
 		}

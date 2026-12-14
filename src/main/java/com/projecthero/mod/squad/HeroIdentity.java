@@ -139,6 +139,11 @@ public final class HeroIdentity {
 		if (kwami != null) {
 			return "projecthero.squad.identity." + kwami.heroKey;
 		}
+		// v0.18.7: a Dino Charge Ranger (their own core)
+		com.projecthero.mod.dinocharge.Energem energem = com.projecthero.mod.dinocharge.Rangers.energem(player);
+		if (energem != null) {
+			return "projecthero.squad.identity." + energem.heroKey;
+		}
 		// v0.16.7: a Quirk holder (by the hero name: Endeavor, Uravity...)
 		com.projecthero.mod.quirk.Quirk quirk = com.projecthero.mod.quirk.Quirks.quirk(player);
 		if (quirk != null) {

@@ -157,7 +157,7 @@ public final class SpawnCallings {
 		}
 		if (random.nextFloat() < MIRACULOUS_CHANCE) {
 			// v0.18.2: the Rangers' Energems only come from a Dino Charge Temple's Trial
-			Kwami[] all = java.util.Arrays.stream(Kwami.values()).filter(q -> !q.ranger()).toArray(Kwami[]::new);
+			Kwami[] all = Kwami.values();
 			Kwami k = all[random.nextInt(all.length)];
 			return new Offer(Kind.MIRACULOUS, k, now + OFFER_DELAY_TICKS, now + OFFER_DELAY_TICKS + OFFER_TICKS, false);
 		}

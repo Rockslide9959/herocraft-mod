@@ -16,10 +16,10 @@ import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.KwamiKit;
-import com.projecthero.mod.miraculous.Miraculous;
-import com.projecthero.mod.miraculous.data.MiraculousState;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.RangerKitApi;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.data.RangerState;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * Charge, Shift+Z the Ranger's own Zord Strike (a glowing energy Zord, {@link ZordStrikeEntity}). Every other key is the subclass's
  * ({@link #own}). Timed moves run through {@link #later} (a per-player task list, dropped on power-down / logout / reset).
  */
-public abstract class RangerKit implements KwamiKit {
+public abstract class RangerKit implements RangerKitApi {
 	// ---- shared ids
 	public static final String SABER = "dino_saber_combo";
 	public static final String BLAST = "dino_morpher_blast";
@@ -74,16 +74,16 @@ public abstract class RangerKit implements KwamiKit {
 	/** Hunter's Mark (any Ranger's hits do +20%): target UUID -> game time it ends. */
 	static final Map<UUID, Long> MARKED = new ConcurrentHashMap<>();
 
-	protected final Kwami ranger;
+	protected final Energem ranger;
 	private final Map<String, Integer> cooldowns = new HashMap<>();
 	private final String[][] ids = new String[6][];
 
-	protected RangerKit(Kwami ranger, String zordId, int zordCooldown) {
+	protected RangerKit(Energem ranger, String zordId, int zordCooldown) {
 		this.ranger = ranger;
 		ids[0] = new String[] { SABER, BLAST };
 		cooldowns.put(SABER, 30);
 		cooldowns.put(BLAST, 50);
-		cooldowns.put(SUPER, 20);
+		cooldowns.put(SUPER, com.projecthero.mod.dinocharge.DinoCharge.SUPER_TICKS + com.projecthero.mod.dinocharge.DinoCharge.SUPER_COOLDOWN_TICKS);
 		cooldowns.put(zordId, zordCooldown);
 		this.zordId = zordId;
 	}
@@ -136,7 +136,7 @@ public abstract class RangerKit implements KwamiKit {
 			}
 			case SLOT_4 -> {
 				if (shift) {
-					zordStrike(player);
+					zordStrike(player); // (Zords.handleKey turns a Shift+Z press into the tap / hold choice first)
 				} else {
 					own(player, slot, false);
 				}
@@ -166,12 +166,12 @@ public abstract class RangerKit implements KwamiKit {
 
 	/** Ready? If not, a short line with the seconds left. */
 	protected boolean ready(ServerPlayer p, String id) {
-		if (Miraculous.ready(p, id)) {
+		if (Rangers.ready(p, id)) {
 			return true;
 		}
-		Miraculous.say(p, "message.projecthero.dinocharge.cooldown", ChatFormatting.GRAY,
+		Rangers.say(p, "message.projecthero.dinocharge.cooldown", ChatFormatting.GRAY,
 				net.minecraft.network.chat.Component.translatable("projecthero.miraculous.ability." + id),
-				(int) Math.ceil(Miraculous.cooldownRemaining(p, id) / 20.0));
+				(int) Math.ceil(Rangers.cooldownRemaining(p, id) / 20.0));
 		return false;
 	}
 
@@ -181,17 +181,17 @@ public abstract class RangerKit implements KwamiKit {
 		if (DinoCharge.superCharged(p)) {
 			t = Math.round(t * DinoCharge.SUPER_COOLDOWN);
 		}
-		Miraculous.setCooldown(p, id, Math.max(1, t));
+		Rangers.setCooldown(p, id, Math.max(1, t));
 	}
 
 	protected void anim(ServerPlayer p, int id) {
-		Miraculous.setAnim(p, id);
+		Rangers.setAnim(p, id);
 	}
 
 	/** Shows a weapon in the hand for {@code ticks}. */
 	protected void weapon(ServerPlayer p, int kind, int ticks) {
 		long until = p.level().getGameTime() + ticks;
-		Miraculous.edit(p, n -> {
+		Rangers.edit(p, n -> {
 			n.vals.put(V_WEAPON, (long) kind);
 			n.vals.put(V_WEAPON_UNTIL, until);
 		});
@@ -225,7 +225,7 @@ public abstract class RangerKit implements KwamiKit {
 	}
 
 	protected static long val(Player p, String key) {
-		MiraculousState s = Miraculous.peek(p);
+		RangerState s = Rangers.peek(p);
 		return s == null ? 0L : s.val(key);
 	}
 
@@ -248,7 +248,7 @@ public abstract class RangerKit implements KwamiKit {
 	 */
 	protected void dash(ServerPlayer p, Vec3 dir, double speed, int ticks, Consumer<LivingEntity> onHit) {
 		Set<UUID> done = new HashSet<>();
-		Miraculous.safeLanding(p);
+		Rangers.safeLanding(p);
 		for (int t = 0; t < ticks; t++) {
 			later(p, t, q -> {
 				AbilityHelpers.launchSelf(q, new Vec3(dir.x * speed, Math.max(-0.2, q.getDeltaMovement().y * 0.5), dir.z * speed));
@@ -267,7 +267,7 @@ public abstract class RangerKit implements KwamiKit {
 	protected void leap(ServerPlayer p, double up, double fwd, Consumer<ServerPlayer> onLand) {
 		Vec3 d = flatLook(p);
 		AbilityHelpers.launchSelf(p, new Vec3(d.x * fwd, up, d.z * fwd));
-		Miraculous.safeLanding(p);
+		Rangers.safeLanding(p);
 		if (onLand == null) {
 			return;
 		}
@@ -347,16 +347,22 @@ public abstract class RangerKit implements KwamiKit {
 	}
 
 	private void superCharge(ServerPlayer p) {
-		if (val(p, DinoCharge.V_SUPER_USED) != 0L) {
-			Miraculous.say(p, "message.projecthero.dinocharge.super_used", ChatFormatting.GRAY);
+		// v0.18.7: 45 s, then a 3-minute cooldown (was once per morph and it started the forced power-down)
+		if (DinoCharge.superCharged(p)) {
+			Rangers.say(p, "message.projecthero.dinocharge.super_on_already", ChatFormatting.GOLD);
+			return;
+		}
+		if (!Rangers.ready(p, SUPER)) {
+			Rangers.say(p, "message.projecthero.dinocharge.super_cooldown", ChatFormatting.GRAY,
+					(int) Math.ceil(Rangers.cooldownRemaining(p, SUPER) / 20.0));
 			return;
 		}
 		long until = now(p) + DinoCharge.SUPER_TICKS;
-		Miraculous.edit(p, n -> {
+		long readyAt = until + DinoCharge.SUPER_COOLDOWN_TICKS;
+		Rangers.edit(p, n -> {
 			n.vals.put(DinoCharge.V_SUPER_UNTIL, until);
-			n.vals.put(DinoCharge.V_SUPER_USED, 1L);
+			n.abilityReadyAt.put(SUPER, readyAt);
 		});
-		Miraculous.startCountdown(p);
 		anim(p, ANIM_SUPER);
 		sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 1.3f);
 		sound(p, SoundEvents.TOTEM_USE, 0.5f, 1.6f);
@@ -366,11 +372,8 @@ public abstract class RangerKit implements KwamiKit {
 		p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.dinocharge.super_on").withStyle(ChatFormatting.GOLD), true);
 	}
 
-	private void zordStrike(ServerPlayer p) {
-		if (val(p, DinoCharge.V_ZORD_USED) != 0L) {
-			Miraculous.say(p, "message.projecthero.dinocharge.zord_used", ChatFormatting.GRAY);
-			return;
-		}
+	/** v0.18.7: Shift+Z tapped (let go before the Zord summon's 1 s hold): the glowing Zord Strike. Own cooldown, no countdown. */
+	public void zordStrike(ServerPlayer p) {
 		if (!ready(p, zordId)) {
 			return;
 		}
@@ -378,12 +381,14 @@ public abstract class RangerKit implements KwamiKit {
 		if (z == null) {
 			return;
 		}
-		Miraculous.setVal(p, DinoCharge.V_ZORD_USED, 1L);
 		cd(p, zordId);
-		Miraculous.startCountdown(p);
 		anim(p, ANIM_ZORD);
 		sound(p, SoundEvents.ENDER_DRAGON_GROWL, 0.6f, 1.4f);
 		sound(p, SoundEvents.BEACON_ACTIVATE, 0.9f, 1.2f);
+	}
+
+	public String zordId() {
+		return zordId;
 	}
 
 	// ---------------------------------------------------------------- lifecycle
@@ -391,7 +396,7 @@ public abstract class RangerKit implements KwamiKit {
 	@Override
 	public void tick(ServerPlayer player) {
 		List<Task> tasks = TASKS.get(player.getUUID());
-		boolean morphed = Miraculous.transformed(player) && player.isAlive();
+		boolean morphed = Rangers.transformed(player) && player.isAlive();
 		if (tasks != null) {
 			if (!morphed) {
 				TASKS.remove(player.getUUID());
@@ -439,7 +444,7 @@ public abstract class RangerKit implements KwamiKit {
 		}
 		int bond = Math.min(DinoCharge.BOND_MAX, n);
 		if (bond != (int) val(p, DinoCharge.V_BOND)) {
-			Miraculous.setVal(p, DinoCharge.V_BOND, bond);
+			Rangers.setVal(p, DinoCharge.V_BOND, bond);
 		}
 	}
 
@@ -467,6 +472,11 @@ public abstract class RangerKit implements KwamiKit {
 	@Override
 	public float modifyIncomingDamage(ServerPlayer player, DamageSource source, float amount) {
 		return amount;
+	}
+
+	/** v0.18.7: mark a creature for {@code ticks} (the Raptor's Megazord assist). */
+	public static void mark(LivingEntity e, int ticks) {
+		MARKED.put(e.getUUID(), e.level().getGameTime() + ticks);
 	}
 
 	/** Hunter's Mark: +20% from any Ranger while it lasts. */

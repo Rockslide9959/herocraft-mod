@@ -8,7 +8,7 @@ import org.joml.Vector3f;
 
 import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.dinocharge.Energem;
 import com.projecthero.mod.punisher.PunisherControl;
 import com.projecthero.mod.titanshifter.TitanCombat;
 
@@ -49,7 +49,7 @@ public final class RangerCombat {
 	}
 
 	/** The Ranger's colour as a dust particle. */
-	public static DustParticleOptions dust(Kwami k, float size) {
+	public static DustParticleOptions dust(Energem k, float size) {
 		int c = k.color;
 		return new DustParticleOptions(new Vector3f(((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f), size);
 	}
@@ -68,7 +68,7 @@ public final class RangerCombat {
 			bonus += 0.20f; // Green's Hunter's Mark
 		}
 		long now = owner.level().getGameTime();
-		com.projecthero.mod.miraculous.data.MiraculousState st = com.projecthero.mod.miraculous.Miraculous.peek(owner);
+		com.projecthero.mod.dinocharge.data.RangerState st = com.projecthero.mod.dinocharge.Rangers.peek(owner);
 		boolean stealth = st != null && st.val(V_STEALTH) > now;
 		if (stealth) {
 			bonus += 0.50f; // Black's Stealth Charger: the first hit out of hiding
@@ -83,7 +83,7 @@ public final class RangerCombat {
 			return false;
 		}
 		if (stealth) {
-			com.projecthero.mod.miraculous.Miraculous.setVal(owner, V_STEALTH, 0L);
+			com.projecthero.mod.dinocharge.Rangers.setVal(owner, V_STEALTH, 0L);
 			owner.removeEffect(MobEffects.INVISIBILITY);
 		}
 		if (flame) {
@@ -97,7 +97,7 @@ public final class RangerCombat {
 				AbilityHelpers.push(target, new Vec3(0.0, lift, 0.0));
 			}
 		}
-		Kwami k = DinoCharge.ranger(owner);
+		Energem k = DinoCharge.ranger(owner);
 		Vec3 c = target.position().add(0, target.getBbHeight() * 0.55, 0);
 		ServerLevel level = (ServerLevel) owner.level();
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 5, 0.25, 0.3, 0.25, 0.2);
@@ -172,7 +172,7 @@ public final class RangerCombat {
 
 	/** A puff of the Ranger's colour. */
 	public static void glow(ServerPlayer owner, Vec3 c, int count, double spread) {
-		Kwami k = DinoCharge.ranger(owner);
+		Energem k = DinoCharge.ranger(owner);
 		if (k == null) {
 			return;
 		}
@@ -181,7 +181,7 @@ public final class RangerCombat {
 
 	/** A line of the Ranger's colour. */
 	public static void trail(ServerPlayer owner, Vec3 a, Vec3 b) {
-		Kwami k = DinoCharge.ranger(owner);
+		Energem k = DinoCharge.ranger(owner);
 		if (k != null) {
 			AbilityHelpers.line((ServerLevel) owner.level(), a, b, dust(k, 1.2f), 3.0);
 		}
@@ -189,7 +189,7 @@ public final class RangerCombat {
 
 	/** A ring of the Ranger's colour on the ground. */
 	public static void ring(ServerPlayer owner, Vec3 c, double r) {
-		Kwami k = DinoCharge.ranger(owner);
+		Energem k = DinoCharge.ranger(owner);
 		if (k == null) {
 			return;
 		}

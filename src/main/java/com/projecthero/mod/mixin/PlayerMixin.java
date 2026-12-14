@@ -42,6 +42,11 @@ public abstract class PlayerMixin {
 		if (self.getVehicle() instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity hb && hb.holdsClimber(self)) {
 			cir.setReturnValue(false);
 		}
+		// v0.18.7: on a Zord / the Megazord Shift is the Shift+key modifier (Shift+V climbs off, Shift + hold Z sends it home)
+		if (self.getVehicle() instanceof com.projecthero.mod.dinocharge.zord.ZordEntity
+				|| self.getVehicle() instanceof com.projecthero.mod.dinocharge.zord.MegazordEntity) {
+			cir.setReturnValue(false);
+		}
 		// v0.18.2: nobody climbs out of a rocket in flight
 		if (com.projecthero.mod.space.rocket.Rockets.strappedIn(self)) {
 			cir.setReturnValue(false);

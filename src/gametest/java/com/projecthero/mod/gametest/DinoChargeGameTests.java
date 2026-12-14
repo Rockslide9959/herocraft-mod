@@ -11,12 +11,16 @@ import com.projecthero.mod.dinocharge.temple.EnergemAltarBlock;
 import com.projecthero.mod.dinocharge.temple.EnergemAltarBlockEntity;
 import com.projecthero.mod.dinocharge.trial.EnergemTrial;
 import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.RangerKitApi;
+import com.projecthero.mod.dinocharge.RangerKits;
+import com.projecthero.mod.dinocharge.RangerPhrases;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.data.RangerState;
 import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.KwamiKit;
 import com.projecthero.mod.miraculous.Miraculous;
-import com.projecthero.mod.miraculous.MiraculousKits;
-import com.projecthero.mod.miraculous.MiraculousPhrases;
-import com.projecthero.mod.miraculous.MiraculousSequence;
+import com.projecthero.mod.miraculous.data.MiraculousState;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -35,12 +39,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.2 Power Rangers Dino Charge: the wiring, the 90 s recharge, Super Charge, bonding, moves, the Zord, the temple, the Trial. */
+/**
+ * v0.18.2 Power Rangers Dino Charge: the wiring, Super Charge, bonding, moves, the Zord Strike, the temple, the Trial. v0.18.7: its own
+ * power (no Miraculous core), no countdown, Super Charge cooldown, and the move from an old Miraculous save.
+ */
 public class DinoChargeGameTests implements FabricGameTest {
-	private static final Kwami[] RANGERS = { Kwami.RED_ENERGEM, Kwami.BLACK_ENERGEM, Kwami.BLUE_ENERGEM, Kwami.GREEN_ENERGEM, Kwami.PINK_ENERGEM };
+	private static final Energem[] RANGERS = Energem.values();
 
 	@SuppressWarnings("removal")
-	private static ServerPlayer player(GameTestHelper helper) {
+	static ServerPlayer player(GameTestHelper helper) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
 		Vec3 at = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
@@ -57,12 +64,12 @@ public class DinoChargeGameTests implements FabricGameTest {
 	}
 
 	/** A morphed Ranger facing +Z, the morph finished. */
-	private static ServerPlayer ranger(GameTestHelper helper, Kwami k) {
+	static ServerPlayer ranger(GameTestHelper helper, Energem k) {
 		ServerPlayer p = player(helper);
-		helper.assertTrue(Miraculous.grant(p, k), k + " is granted");
-		Miraculous.transform(p);
+		helper.assertTrue(Rangers.grant(p, k), k + " is granted");
+		Rangers.transform(p);
 		long now = helper.getLevel().getGameTime();
-		Miraculous.edit(p, n -> n.formChangeAt = now - 200L);
+		Rangers.edit(p, n -> n.formChangeAt = now - 200L);
 		helper.assertTrue(DinoCharge.morphed(p), "morphed");
 		return p;
 	}
@@ -75,15 +82,16 @@ public class DinoChargeGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void theFiveRangersAreWired(GameTestHelper helper) {
-		for (Kwami k : RANGERS) {
-			helper.assertTrue(k.ranger(), k + " is a Ranger");
-			helper.assertTrue(MiraculousPhrases.match(k, "Dino Charger, ready! Energize!") == MiraculousPhrases.Spoken.TRANSFORM, "the call morphs " + k);
-			helper.assertTrue(MiraculousPhrases.match(k, "Energize!") == MiraculousPhrases.Spoken.TRANSFORM, "the short call");
-			helper.assertTrue(MiraculousPhrases.match(k, "Power down!") == MiraculousPhrases.Spoken.DETRANSFORM, "the way back");
-			helper.assertTrue(Miraculous.foodOf(k) == Items.AIR, "no food");
-			helper.assertTrue(MiraculousSequence.of(k) == null, "no long scene");
+		helper.assertTrue(RangerPhrases.match("Dino Charger, ready! Energize!") == RangerPhrases.Spoken.TRANSFORM, "the call morphs");
+		helper.assertTrue(RangerPhrases.match("Energize!") == RangerPhrases.Spoken.TRANSFORM, "the short call");
+		helper.assertTrue(RangerPhrases.match("Power down!") == RangerPhrases.Spoken.DETRANSFORM, "the way back");
+		helper.assertTrue(RangerPhrases.match("Megazord Formation!") == RangerPhrases.Spoken.MEGAZORD, "the Megazord call");
+		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
+			helper.assertTrue(Energem.byId(k.id) == null, k.id + ": no Energem left among the Kwami (v0.18.7)");
+		}
+		for (Energem k : RANGERS) {
 			helper.assertTrue(DinoChargeItems.energemOf(k) != null, "an Energem item");
-			KwamiKit kit = MiraculousKits.of(k);
+			RangerKitApi kit = RangerKits.of(k);
 			helper.assertTrue(kit instanceof RangerKit, "a Ranger kit");
 			for (AbilitySlot slot : new AbilitySlot[] { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_3, AbilitySlot.SLOT_4, AbilitySlot.SLOT_5,
 					AbilitySlot.SLOT_6 }) {
@@ -95,45 +103,74 @@ public class DinoChargeGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** User: the Chargers recharge after 90 seconds. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theChargerRechargesInNinetySeconds(GameTestHelper helper) {
-		ServerPlayer p = ranger(helper, Kwami.RED_ENERGEM);
-		long now = helper.getLevel().getGameTime();
-		Miraculous.detransform(p, false);
-		helper.assertTrue(Miraculous.state(p).hungry, "the Charger is spent");
-		helper.assertTrue(Miraculous.state(p).val(DinoCharge.V_RECHARGE_AT) - now == DinoCharge.RECHARGE_TICKS, "90 s to recharge");
-		Miraculous.transform(p);
-		helper.assertTrue(!Miraculous.transformed(p), "no morphing while it recharges");
-		Miraculous.edit(p, n -> {
-			n.vals.put(DinoCharge.V_RECHARGE_AT, now - 1L);
-			n.formChangeAt = now - 200L;
-		});
-		helper.assertTrue(DinoCharge.rechargeDone(p, Miraculous.state(p)), "the time is up");
-		helper.runAfterDelay(3, () -> {
-			if (Miraculous.state(p).hungry) {
-				Miraculous.tick(p); // (in case the mock player was not ticked)
-			}
-			helper.assertTrue(!Miraculous.state(p).hungry, "recharged by time, no food");
-			Miraculous.edit(p, n -> n.formChangeAt = helper.getLevel().getGameTime() - 200L);
-			Miraculous.transform(p);
-			helper.assertTrue(Miraculous.transformed(p), "and it morphs again");
+	/** v0.18.7 (user): "power rangers dont detransform unless they choose to" -- no countdown, no recharge; "Power down!" works. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theMorphHasNoTimer(GameTestHelper helper) {
+		ServerPlayer p = ranger(helper, Energem.RED_ENERGEM);
+		Rangers.edit(p, n -> n.formChangeAt = helper.getLevel().getGameTime() - 20L * 60 * 10); // ten minutes morphed
+		Rangers.tick(p);
+		helper.assertTrue(Rangers.transformed(p), "still morphed after ten minutes");
+		RangerKits.of(Energem.RED_ENERGEM).handle(p, AbilitySlot.SLOT_5, true, true); // Super Charge does not start a countdown either
+		helper.runAfterDelay(100, () -> {
+			Rangers.tick(p);
+			helper.assertTrue(Rangers.transformed(p), "no forced power-down");
+			Rangers.detransform(p);
+			helper.assertTrue(!Rangers.transformed(p), "Power down! works");
+			Rangers.edit(p, n -> n.formChangeAt = helper.getLevel().getGameTime() - 200L);
+			Rangers.transform(p);
+			helper.assertTrue(Rangers.transformed(p), "and it morphs again at once (no 90 s recharge)");
 			helper.succeed();
 		});
 	}
 
+	/** v0.18.7: an old save with a Ranger in the Miraculous state moves over on join with nothing lost. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void superChargeIsOnceAMorph(GameTestHelper helper) {
-		ServerPlayer p = ranger(helper, Kwami.GREEN_ENERGEM);
-		KwamiKit kit = MiraculousKits.of(Kwami.GREEN_ENERGEM);
+	public void anOldMiraculousSaveMigrates(GameTestHelper helper) {
+		ServerPlayer p = player(helper);
+		MiraculousState old = new MiraculousState();
+		old.hasPower = true;
+		old.kwami = Energem.BLUE_ENERGEM.id;
+		old.transformed = true;
+		old.vals.put(DinoCharge.V_BOND, 2L);
+		old.vals.put("dc_super_used", 1L);
+		old.abilityReadyAt.put("blue_stego_shield", 12345L);
+		p.setAttached(ModAttachments.MIRACULOUS_STATE, old);
+		p.removeAttached(ModAttachments.RANGER_STATE);
+		helper.assertTrue(Rangers.migrate(p), "it migrates");
+		RangerState s = Rangers.state(p);
+		helper.assertTrue(s.hasPower && Energem.BLUE_ENERGEM.id.equals(s.energem), "the same Ranger");
+		helper.assertTrue(s.transformed, "still morphed");
+		helper.assertTrue(s.val(DinoCharge.V_BOND) == 2L, "Team Bond kept");
+		helper.assertTrue(s.val("dc_super_used") == 0L, "the old once-a-morph flag dropped");
+		helper.assertTrue(s.abilityReadyAt.getOrDefault("blue_stego_shield", 0L) == 12345L, "cooldowns kept");
+		helper.assertTrue(!Miraculous.hasPower(p), "no Miraculous left behind");
+		helper.assertTrue(!Rangers.migrate(p), "and only once");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void superChargeHasItsOwnCooldown(GameTestHelper helper) {
+		ServerPlayer p = ranger(helper, Energem.GREEN_ENERGEM);
+		RangerKitApi kit = RangerKits.of(Energem.GREEN_ENERGEM);
 		helper.assertTrue(Math.abs(DinoCharge.damageScale(p) - 1f) < 1.0e-4f, "plain damage first");
+		long now = helper.getLevel().getGameTime();
 		kit.handle(p, AbilitySlot.SLOT_5, true, true);
 		helper.assertTrue(DinoCharge.superCharged(p), "Super Charge on");
 		helper.assertTrue(Math.abs(DinoCharge.damageScale(p) - DinoCharge.SUPER_DAMAGE) < 1.0e-4f, "+25%");
-		helper.assertTrue(Miraculous.countdownLeft(p) > 0, "it starts the countdown");
-		long until = Miraculous.state(p).val(DinoCharge.V_SUPER_UNTIL);
+		long until = Rangers.state(p).val(DinoCharge.V_SUPER_UNTIL);
+		helper.assertTrue(until - now == DinoCharge.SUPER_TICKS, "45 s");
 		kit.handle(p, AbilitySlot.SLOT_5, true, true);
-		helper.assertTrue(Miraculous.state(p).val(DinoCharge.V_SUPER_UNTIL) == until, "a second press does not restart it");
+		helper.assertTrue(Rangers.state(p).val(DinoCharge.V_SUPER_UNTIL) == until, "a second press does not restart it");
+		int cd = Rangers.cooldownRemaining(p, RangerKit.SUPER);
+		helper.assertTrue(cd == DinoCharge.SUPER_TICKS + DinoCharge.SUPER_COOLDOWN_TICKS, "then 3 minutes after it ends: " + cd);
+		// it ends: still on cooldown, so pressing again does nothing
+		Rangers.edit(p, n -> n.vals.put(DinoCharge.V_SUPER_UNTIL, helper.getLevel().getGameTime() - 1L));
+		kit.handle(p, AbilitySlot.SLOT_5, true, true);
+		helper.assertTrue(!DinoCharge.superCharged(p), "refused while it cools down");
+		// cooldown over: it comes again, in the same morph
+		Rangers.edit(p, n -> n.abilityReadyAt.put(RangerKit.SUPER, helper.getLevel().getGameTime() - 1L));
+		kit.handle(p, AbilitySlot.SLOT_5, true, true);
+		helper.assertTrue(DinoCharge.superCharged(p), "again after the cooldown, without powering down");
 		helper.succeed();
 	}
 
@@ -147,23 +184,23 @@ public class DinoChargeGameTests implements FabricGameTest {
 		helper.assertTrue(DinoCharge.ranger(p) == null, "refused while unbonded");
 		DinoChargeItems.bond(gem, p);
 		gem.getItem().use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
-		helper.assertTrue(DinoCharge.ranger(p) == Kwami.PINK_ENERGEM, "bonded: it answers");
+		helper.assertTrue(DinoCharge.ranger(p) == Energem.PINK_ENERGEM, "bonded: it answers");
 		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void instantMovesLand(GameTestHelper helper) {
-		Object[][] cases = { { Kwami.RED_ENERGEM, AbilitySlot.SLOT_4, false }, { Kwami.BLUE_ENERGEM, AbilitySlot.SLOT_2, false },
-				{ Kwami.BLACK_ENERGEM, AbilitySlot.SLOT_2, false }, { Kwami.PINK_ENERGEM, AbilitySlot.SLOT_2, false } };
+		Object[][] cases = { { Energem.RED_ENERGEM, AbilitySlot.SLOT_4, false }, { Energem.BLUE_ENERGEM, AbilitySlot.SLOT_2, false },
+				{ Energem.BLACK_ENERGEM, AbilitySlot.SLOT_2, false }, { Energem.PINK_ENERGEM, AbilitySlot.SLOT_2, false } };
 		for (Object[] c : cases) {
-			Kwami k = (Kwami) c[0];
+			Energem k = (Energem) c[0];
 			ServerPlayer p = ranger(helper, k);
 			Zombie z = zombie(helper, 2, 4);
 			float hp = z.getHealth();
-			MiraculousKits.of(k).handle(p, (AbilitySlot) c[1], true, (Boolean) c[2]);
+			RangerKits.of(k).handle(p, (AbilitySlot) c[1], true, (Boolean) c[2]);
 			helper.assertTrue(z.getHealth() < hp, k + " " + c[1] + " lands");
 			z.discard();
-			Miraculous.revoke(p);
+			Rangers.revoke(p);
 		}
 		helper.succeed();
 	}
@@ -171,25 +208,26 @@ public class DinoChargeGameTests implements FabricGameTest {
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hitsAreCappedAndBossesCappedHarder(GameTestHelper helper) {
 		helper.assertTrue(DinoCharge.MAX_HIT == 30f && DinoCharge.MAX_HIT_SUPER == 36f, "the City-tier caps");
-		ServerPlayer p = ranger(helper, Kwami.RED_ENERGEM);
+		ServerPlayer p = ranger(helper, Energem.RED_ENERGEM);
 		helper.assertTrue(DinoCharge.maxHit(p) == 30f, "30 normally");
-		MiraculousKits.of(Kwami.RED_ENERGEM).handle(p, AbilitySlot.SLOT_5, true, true);
+		RangerKits.of(Energem.RED_ENERGEM).handle(p, AbilitySlot.SLOT_5, true, true);
 		helper.assertTrue(DinoCharge.maxHit(p) == 36f, "36 in Super Charge");
 		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void theZordStrikeComesOnceAndHits(GameTestHelper helper) {
-		ServerPlayer p = ranger(helper, Kwami.PINK_ENERGEM);
+	public void theZordStrikeHitsAndCoolsDown(GameTestHelper helper) {
+		ServerPlayer p = ranger(helper, Energem.PINK_ENERGEM);
 		Zombie z = zombie(helper, 2, 5);
 		float hp = z.getHealth();
-		MiraculousKits.of(Kwami.PINK_ENERGEM).handle(p, AbilitySlot.SLOT_4, true, true);
+		((RangerKit) RangerKits.of(Energem.PINK_ENERGEM)).zordStrike(p);
 		var zords = helper.getLevel().getEntitiesOfClass(ZordStrikeEntity.class, p.getBoundingBox().inflate(6));
 		helper.assertTrue(zords.size() == 1 && zords.get(0).kind() == ZordStrikeEntity.Kind.TRICERA, "the Tricera Zord appears");
-		helper.assertTrue(Miraculous.countdownLeft(p) > 0, "the countdown starts");
-		MiraculousKits.of(Kwami.PINK_ENERGEM).handle(p, AbilitySlot.SLOT_4, true, true);
-		helper.assertTrue(helper.getLevel().getEntitiesOfClass(ZordStrikeEntity.class, p.getBoundingBox().inflate(6)).size() == 1, "only once a morph");
-		helper.runAfterDelay(12, () -> {
+		helper.assertTrue(ZordStrikeEntity.Kind.TRICERA.life() >= 40, "it stays twice as long (v0.18.7)");
+		((RangerKit) RangerKits.of(Energem.PINK_ENERGEM)).zordStrike(p);
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(ZordStrikeEntity.class, p.getBoundingBox().inflate(6)).size() == 1, "then a cooldown");
+		helper.assertTrue(Rangers.transformed(p), "and no countdown");
+		helper.runAfterDelay(20, () -> {
 			helper.assertTrue(z.getHealth() < hp, "the charge hits");
 			helper.succeed();
 		});
@@ -204,7 +242,7 @@ public class DinoChargeGameTests implements FabricGameTest {
 		DinoTemplePiece piece = DinoTemplePiece.buildAt(level, x, 120, z, false, 2);
 		BlockState altar = level.getBlockState(piece.altarPos());
 		helper.assertTrue(altar.getBlock() instanceof EnergemAltarBlock, "the altar is in the chamber");
-		helper.assertTrue(DinoTempleWorldgen.rangerOf(altar) == Kwami.BLUE_ENERGEM, "holding the rolled Energem");
+		helper.assertTrue(DinoTempleWorldgen.rangerOf(altar) == Energem.BLUE_ENERGEM, "holding the rolled Energem");
 		helper.assertTrue(level.getBlockEntity(piece.altarPos()) instanceof EnergemAltarBlockEntity be && be.entrance() != null, "it knows the doorway");
 		int sand = 0;
 		for (int dx = -9; dx <= 9; dx++) {
@@ -227,11 +265,11 @@ public class DinoChargeGameTests implements FabricGameTest {
 		BlockPos altar = helper.absolutePos(new BlockPos(5, 2, 5));
 		helper.getLevel().setBlock(altar, DinoTempleWorldgen.ALTAR.defaultBlockState().setValue(EnergemAltarBlock.COLOR, 2), 3);
 		EnergemAltarBlockEntity be = (EnergemAltarBlockEntity) helper.getLevel().getBlockEntity(altar);
-		helper.assertTrue(EnergemTrial.startQuest(p, helper.getLevel(), altar, Kwami.BLUE_ENERGEM, be) != null, "the quest starts");
+		helper.assertTrue(EnergemTrial.startQuest(p, helper.getLevel(), altar, Energem.BLUE_ENERGEM, be) != null, "the quest starts");
 		helper.assertTrue(!helper.getLevel().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(10)).isEmpty(), "the Messenger appears");
 		EnergemTrial.forceWin(p);
 		helper.runAfterDelay(5, () -> {
-			helper.assertTrue(DinoCharge.ranger(p) == Kwami.BLUE_ENERGEM, "the Energem bonds");
+			helper.assertTrue(DinoCharge.ranger(p) == Energem.BLUE_ENERGEM, "the Energem bonds");
 			helper.assertTrue(helper.getLevel().getBlockState(altar).getValue(EnergemAltarBlock.PHASE) == EnergemAltarBlock.EMPTY, "the altar is spent");
 			helper.assertTrue(EnergemTrial.questOf(p) == null, "the quest is over");
 			helper.succeed();
@@ -244,7 +282,7 @@ public class DinoChargeGameTests implements FabricGameTest {
 		BlockPos altar = helper.absolutePos(new BlockPos(5, 2, 5));
 		helper.getLevel().setBlock(altar, DinoTempleWorldgen.ALTAR.defaultBlockState().setValue(EnergemAltarBlock.COLOR, 0), 3);
 		EnergemAltarBlockEntity be = (EnergemAltarBlockEntity) helper.getLevel().getBlockEntity(altar);
-		helper.assertTrue(EnergemTrial.startQuest(p, helper.getLevel(), altar, Kwami.RED_ENERGEM, be) != null, "the quest starts");
+		helper.assertTrue(EnergemTrial.startQuest(p, helper.getLevel(), altar, Energem.RED_ENERGEM, be) != null, "the quest starts");
 		for (Villager v : helper.getLevel().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(10), v -> v.getTags().contains("projecthero_messenger"))) {
 			v.kill();
 		}

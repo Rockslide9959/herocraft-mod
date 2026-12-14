@@ -1,8 +1,8 @@
 package com.projecthero.mod.client.dinocharge;
 
 import com.projecthero.mod.dinocharge.kit.RangerKit;
-import com.projecthero.mod.miraculous.Miraculous;
-import com.projecthero.mod.miraculous.data.MiraculousState;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.data.RangerState;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -35,7 +35,7 @@ public final class RangerPose {
 	}
 
 	public static void apply(Player player, HumanoidModel<?> m) {
-		MiraculousState s = Miraculous.peek(player);
+		RangerState s = Rangers.peek(player);
 		if (s == null || player.level() == null || s.animId < 215 || s.animId > 229) {
 			return;
 		}

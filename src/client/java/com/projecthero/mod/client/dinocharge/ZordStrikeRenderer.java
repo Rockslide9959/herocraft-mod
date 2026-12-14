@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
-import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.dinocharge.Energem;
 
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +21,7 @@ import net.minecraft.util.Mth;
  * Para Zord is a sonic wave: the Parasaurolophus head and crest inside spreading rings.
  */
 public class ZordStrikeRenderer extends EntityRenderer<ZordStrikeEntity> {
-	private static final Kwami[] RANGER = { Kwami.RED_ENERGEM, Kwami.BLACK_ENERGEM, Kwami.BLUE_ENERGEM, Kwami.GREEN_ENERGEM, Kwami.PINK_ENERGEM };
+	private static final Energem[] RANGER = { Energem.RED_ENERGEM, Energem.BLACK_ENERGEM, Energem.BLUE_ENERGEM, Energem.GREEN_ENERGEM, Energem.PINK_ENERGEM };
 
 	public ZordStrikeRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx);
@@ -58,6 +58,28 @@ public class ZordStrikeRenderer extends EntityRenderer<ZordStrikeEntity> {
 		pose.pushPose();
 		pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, e.yRotO, e.getYRot())));
 		float run = age * 0.7f;
+		// v0.18.7: a pulsing glow shell round the body, and afterimages behind the charging Zords
+		float pulse = 0.5f + 0.5f * Mth.sin(age * 0.6f);
+		boolean charger = kind == ZordStrikeEntity.Kind.TREX || kind == ZordStrikeEntity.Kind.TRICERA || kind == ZordStrikeEntity.Kind.RAPTOR;
+		if (charger) {
+			for (int g = 2; g >= 1; g--) {
+				pose.pushPose();
+				pose.translate(0, 0, -1.3f * g);
+				drawKind(e, kind, vc, pose, rgb, (int) (a * (0.32f - 0.12f * g)), run - g * 0.9f, age);
+				pose.popPose();
+			}
+		}
+		drawKind(e, kind, vc, pose, rgb, a, run, age);
+		pose.pushPose();
+		float sh = 1.08f + 0.04f * pulse;
+		pose.scale(sh, sh, sh);
+		drawKind(e, kind, vc, pose, mix(rgb, 0xFFFFFF, 0.35f), (int) (a * (0.22f + 0.12f * pulse)), run, age);
+		pose.popPose();
+		pose.popPose();
+		super.render(e, yaw, partial, pose, buffers, light);
+	}
+
+	private static void drawKind(ZordStrikeEntity e, ZordStrikeEntity.Kind kind, VertexConsumer vc, PoseStack pose, int rgb, int a, float run, float age) {
 		switch (kind) {
 			case TREX -> trex(vc, pose, rgb, a, run, 1.15f);
 			case TRICERA -> tricera(vc, pose, rgb, a, run);
@@ -74,8 +96,6 @@ public class ZordStrikeRenderer extends EntityRenderer<ZordStrikeEntity> {
 				}
 			}
 		}
-		pose.popPose();
-		super.render(e, yaw, partial, pose, buffers, light);
 	}
 
 	private static int colour(ZordStrikeEntity.Kind kind) {

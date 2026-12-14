@@ -50,19 +50,28 @@ public final class MiraculousFx {
 	}
 
 	private static Vector3f colour(Kwami k, float whiten) {
-		float r = ((k.color >> 16) & 0xFF) / 255f;
-		float g = ((k.color >> 8) & 0xFF) / 255f;
-		float b = (k.color & 0xFF) / 255f;
+		return colour(k.color, whiten);
+	}
+
+	private static Vector3f colour(int color, float whiten) {
+		float r = ((color >> 16) & 0xFF) / 255f;
+		float g = ((color >> 8) & 0xFF) / 255f;
+		float b = (color & 0xFF) / 255f;
 		return new Vector3f(Mth.lerp(whiten, r, 1f), Mth.lerp(whiten, g, 1f), Mth.lerp(whiten, b, 1f));
 	}
 
 	private static void swirl(ClientLevel level, Player p, Kwami k, long age) {
+		swirl(level, p, k.color, age, MiraculousConfig.TRANSFORM_TICKS, MiraculousConfig.FLASH_TICK);
+	}
+
+	/** v0.18.7: the morph light, shared with the Dino Charge Rangers (their own core). */
+	public static void swirl(ClientLevel level, Player p, int color, long age, int total, int flashTick) {
 		RandomSource rnd = level.random;
-		float prog = age / (float) MiraculousConfig.TRANSFORM_TICKS;
+		float prog = age / (float) total;
 		double h = p.getBbHeight();
-		DustParticleOptions main = new DustParticleOptions(colour(k, 0f), 1.1f);
-		DustParticleOptions light = new DustParticleOptions(colour(k, 0.6f), 0.8f);
-		if (age < MiraculousConfig.FLASH_TICK) {
+		DustParticleOptions main = new DustParticleOptions(colour(color, 0f), 1.1f);
+		DustParticleOptions light = new DustParticleOptions(colour(color, 0.6f), 0.8f);
+		if (age < flashTick) {
 			for (int strand = 0; strand < 3; strand++) {
 				for (int sub = 0; sub < 3; sub++) {
 					double t = age + sub / 3.0;
@@ -82,17 +91,21 @@ public final class MiraculousFx {
 						p.getZ() + (rnd.nextDouble() - 0.5), 0, 0, 0);
 			}
 		}
-		if (age == MiraculousConfig.FLASH_TICK) {
-			burst(level, p, k, 60, false);
+		if (age == flashTick) {
+			burst(level, p, color, 60, false);
 		}
 	}
 
 	private static void burst(ClientLevel level, Player p, Kwami k, int count, boolean small) {
+		burst(level, p, k.color, count, small);
+	}
+
+	public static void burst(ClientLevel level, Player p, int color, int count, boolean small) {
 		RandomSource rnd = level.random;
 		double cy = p.getY() + p.getBbHeight() * 0.55;
 		level.addParticle(ParticleTypes.FLASH, p.getX(), cy, p.getZ(), 0, 0, 0);
-		DustParticleOptions main = new DustParticleOptions(colour(k, 0f), small ? 1.0f : 1.4f);
-		DustParticleOptions light = new DustParticleOptions(colour(k, 0.7f), 1.0f);
+		DustParticleOptions main = new DustParticleOptions(colour(color, 0f), small ? 1.0f : 1.4f);
+		DustParticleOptions light = new DustParticleOptions(colour(color, 0.7f), 1.0f);
 		for (int i = 0; i < count; i++) {
 			double a = rnd.nextDouble() * Math.PI * 2;
 			double up = (rnd.nextDouble() - 0.3) * p.getBbHeight();

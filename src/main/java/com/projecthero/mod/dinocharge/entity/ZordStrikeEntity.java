@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * from voxel boxes, {@code ZordStrikeRenderer}). Moves and hits on the server; never saved.
  *
  * <ul>
- * <li>T-Rex Stampede / Tricera Rampage: charges 24 blocks along the Ranger's look, everything in its path takes 28.</li>
+ * <li>T-Rex Stampede / Tricera Rampage: charges ~33 blocks along the Ranger's look, everything in its path takes 28.</li>
  * <li>Para Zord Echo: a travelling sonic wave (not a beam) 28 blocks out, 28 + Slowness and Nausea.</li>
  * <li>Stego Spike Storm: plants itself in front of the Ranger and rains spikes on everything within 8 for 2 s, 28 each.</li>
  * <li>Raptor Pack Hunt: 3 raptors (5 in Super Charge) hunt for 8 s, 28 shared across the pack's bites on each target.</li>
@@ -46,10 +46,11 @@ public class ZordStrikeEntity extends Entity {
 
 		public int life() {
 			return switch (this) {
-				case TREX, TRICERA -> 22;
-				case PARA -> 16;
-				case STEGO -> 44;
-				case RAPTOR -> 160;
+				// v0.18.7 (user): about twice as long on screen, the same damage per target
+				case TREX, TRICERA -> 44;
+				case PARA -> 32;
+				case STEGO -> 88;
+				case RAPTOR -> 320;
 			};
 		}
 	}
@@ -141,6 +142,8 @@ public class ZordStrikeEntity extends Entity {
 		}
 		ServerPlayer p = ownerPlayer();
 		if (p == null || !p.isAlive() || p.level() != level() || age > kind().life()) {
+			((ServerLevel) level()).sendParticles(RangerCombat.dust(energemColour(), 2.4f), getX(), getY() + 1.2, getZ(), 40, 1.2, 1.0, 1.2, 0);
+			((ServerLevel) level()).sendParticles(ParticleTypes.END_ROD, getX(), getY() + 1.2, getZ(), 12, 1.0, 0.8, 1.0, 0.08);
 			discard();
 			return;
 		}
@@ -153,7 +156,8 @@ public class ZordStrikeEntity extends Entity {
 	}
 
 	private void charge(ServerPlayer p) {
-		Vec3 next = position().add(dir.scale(1.15));
+		Vec3 next = position().add(dir.scale(0.75));
+		trailFx(1.2);
 		// climb one block steps, drop down small ledges
 		setPos(next.x, groundY(next), next.z);
 		if (age % 3 == 0) {
@@ -170,6 +174,42 @@ public class ZordStrikeEntity extends Entity {
 		}
 	}
 
+	/** v0.18.7: the Energem-coloured streak and ground dust behind a charging Zord. */
+	private void trailFx(double h) {
+		ServerLevel sl = (ServerLevel) level();
+		com.projecthero.mod.dinocharge.Energem e = energemColour();
+		Vec3 back = position().subtract(dir.scale(1.5));
+		sl.sendParticles(RangerCombat.dust(e, 2.0f), back.x, back.y + h, back.z, 6, 0.6, 0.5, 0.6, 0);
+		sl.sendParticles(ParticleTypes.END_ROD, back.x, back.y + h, back.z, 1, 0.4, 0.3, 0.4, 0.02);
+		var below = level().getBlockState(blockPosition().below());
+		if (!below.isAir() && age % 2 == 0) {
+			sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, below), getX(), getY() + 0.1, getZ(), 8, 0.8, 0.1, 0.8, 0.2);
+		}
+	}
+
+	/** v0.18.7: a ring of the Energem's colour. */
+	private void ringFx(double r, double y) {
+		ServerLevel sl = (ServerLevel) level();
+		com.projecthero.mod.dinocharge.Energem e = energemColour();
+		int n = (int) Math.max(10, r * 6);
+		for (int i = 0; i < n; i++) {
+			double a = Math.PI * 2 * i / n;
+			Vec3 side = new Vec3(-dir.z, 0, dir.x);
+			Vec3 p = kind() == Kind.PARA ? position().add(side.scale(Math.cos(a) * r)).add(0, y + Math.sin(a) * r * 0.6, 0)
+					: position().add(Math.cos(a) * r, y, Math.sin(a) * r);
+			sl.sendParticles(RangerCombat.dust(e, 1.5f), p.x, p.y, p.z, 1, 0, 0, 0, 0);
+		}
+	}
+
+	private com.projecthero.mod.dinocharge.Energem energemColour() {
+		for (com.projecthero.mod.dinocharge.Energem e : com.projecthero.mod.dinocharge.Energem.values()) {
+			if (e.zord == kind()) {
+				return e;
+			}
+		}
+		return com.projecthero.mod.dinocharge.Energem.RED_ENERGEM;
+	}
+
 	private double groundY(Vec3 at) {
 		var pos = net.minecraft.core.BlockPos.containing(at.x, at.y + 1.0, at.z);
 		for (int i = 0; i < 4; i++) {
@@ -183,8 +223,9 @@ public class ZordStrikeEntity extends Entity {
 	}
 
 	private void wave(ServerPlayer p) {
-		Vec3 next = position().add(dir.scale(1.8));
+		Vec3 next = position().add(dir.scale(1.0));
 		setPos(next.x, next.y, next.z);
+		ringFx(1.2 + age * 0.08, 0.8);
 		if (age % 2 == 0) {
 			((ServerLevel) level()).sendParticles(ParticleTypes.SONIC_BOOM, getX(), getY() + 0.8, getZ(), 1, 0, 0, 0, 0);
 		}
@@ -203,6 +244,9 @@ public class ZordStrikeEntity extends Entity {
 		if (age == 1) {
 			level().playSound(null, getX(), getY(), getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.7f, 0.9f);
 		}
+		if (age % 10 == 0) {
+			ringFx(Math.min(8.0, 2.0 + age * 0.1), 0.15);
+		}
 		if (age < 8) {
 			return; // it rears up
 		}
@@ -210,7 +254,7 @@ public class ZordStrikeEntity extends Entity {
 		for (int i = 0; i < 3; i++) {
 			double a = random.nextDouble() * Math.PI * 2;
 			double r = random.nextDouble() * 8;
-			sl.sendParticles(RangerCombat.dust(com.projecthero.mod.miraculous.Kwami.BLUE_ENERGEM, 1.6f), getX() + Math.cos(a) * r, getY() + 4,
+			sl.sendParticles(RangerCombat.dust(com.projecthero.mod.dinocharge.Energem.BLUE_ENERGEM, 1.6f), getX() + Math.cos(a) * r, getY() + 4,
 					getZ() + Math.sin(a) * r, 4, 0.05, 1.5, 0.05, 0);
 		}
 		if (age % 6 == 0) {

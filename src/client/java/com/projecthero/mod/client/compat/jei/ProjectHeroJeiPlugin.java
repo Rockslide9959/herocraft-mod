@@ -41,6 +41,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		lootInfo(registration);
 		superSoldierSerum(registration);
 		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
+		// v0.18.7: the Energems (Dino Charge is its own power: no timer, rideable Zords, the Megazord)
+		for (com.projecthero.mod.dinocharge.Energem e : com.projecthero.mod.dinocharge.Energem.values()) {
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.dinocharge.DinoChargeItems.energemOf(e)),
+					net.minecraft.network.chat.Component.translatable("jei.projecthero.energem.info"));
+		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
 		// v0.18.7 Asta: where the five-leaf grimoire is and who it opens for

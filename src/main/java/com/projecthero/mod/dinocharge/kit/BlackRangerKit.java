@@ -8,8 +8,8 @@ import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,7 +38,7 @@ public final class BlackRangerKit extends RangerKit {
 	private static final String V_GLIDE = "dc_glide_until";
 
 	public BlackRangerKit() {
-		super(Kwami.BLACK_ENERGEM, ZORD, 20 * 60);
+		super(Energem.BLACK_ENERGEM, ZORD, 20 * 60);
 		moves(AbilitySlot.SLOT_2, CHOPPER_CLEAVE, 50, CHOPPER_BOOMERANG, 140);
 		moves(AbilitySlot.SLOT_3, SKATE_DASH, 120, BOARD_GLIDE, 200);
 		moves(AbilitySlot.SLOT_4, SONIC_CALL, 200);
@@ -132,10 +132,10 @@ public final class BlackRangerKit extends RangerKit {
 		// two charges: the first dash is nearly free, the second starts the full cooldown
 		long n = val(p, V_SKATE_N);
 		if (n == 0L) {
-			Miraculous.setVal(p, V_SKATE_N, now(p) + 60);
-			Miraculous.setCooldown(p, SKATE_DASH, 8);
+			Rangers.setVal(p, V_SKATE_N, now(p) + 60);
+			Rangers.setCooldown(p, SKATE_DASH, 8);
 		} else {
-			Miraculous.setVal(p, V_SKATE_N, 0L);
+			Rangers.setVal(p, V_SKATE_N, 0L);
 			cd(p, SKATE_DASH);
 		}
 		anim(p, ANIM_DASH);
@@ -151,8 +151,8 @@ public final class BlackRangerKit extends RangerKit {
 		cd(p, BOARD_GLIDE);
 		anim(p, ANIM_LEAP);
 		sound(p, SoundEvents.ELYTRA_FLYING, 0.4f, 1.6f);
-		Miraculous.setVal(p, V_GLIDE, now(p) + 80);
-		Miraculous.safeLanding(p);
+		Rangers.setVal(p, V_GLIDE, now(p) + 80);
+		Rangers.safeLanding(p);
 		if (p.onGround()) {
 			AbilityHelpers.launchSelf(p, p.getDeltaMovement().add(0, 0.6, 0));
 		}
@@ -182,7 +182,7 @@ public final class BlackRangerKit extends RangerKit {
 		cd(p, STEALTH);
 		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1f, 1.2f);
 		p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 120, 0, false, false, true));
-		Miraculous.setVal(p, RangerCombat.V_STEALTH, now(p) + 120);
+		Rangers.setVal(p, RangerCombat.V_STEALTH, now(p) + 120);
 		level(p).sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1, p.getZ(), 20, 0.4, 0.8, 0.4, 0.02);
 		// mobs lose track
 		for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24), m -> m.getTarget() == p)) {
@@ -238,7 +238,7 @@ public final class BlackRangerKit extends RangerKit {
 		long n = val(p, V_SKATE_N);
 		if (n != 0L && n < now(p)) {
 			// the second charge timed out: the full cooldown starts
-			Miraculous.setVal(p, V_SKATE_N, 0L);
+			Rangers.setVal(p, V_SKATE_N, 0L);
 			cd(p, SKATE_DASH);
 		}
 		if (until(p, V_GLIDE)) {

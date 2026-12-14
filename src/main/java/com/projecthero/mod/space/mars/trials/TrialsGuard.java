@@ -184,6 +184,11 @@ public final class TrialsGuard {
 					com.projecthero.mod.miraculous.Miraculous.detransform(p, false);
 				}
 			}),
+			step("Dino Charge", p -> {
+				if (com.projecthero.mod.dinocharge.Rangers.transformed(p)) {
+					com.projecthero.mod.dinocharge.Rangers.detransform(p); // v0.18.7
+				}
+			}),
 			step("Stand", p -> {
 				if (com.projecthero.mod.stand.Stands.summoned(p)) {
 					com.projecthero.mod.stand.Stands.dismiss(p);

@@ -51,6 +51,8 @@ public final class MiraculousMod {
 				case TAKE_OFF -> {
 					if (Miraculous.hasPower(p)) {
 						Miraculous.takeOff(p);
+					} else if (com.projecthero.mod.dinocharge.Rangers.hasPower(p)) {
+						com.projecthero.mod.dinocharge.Rangers.takeOff(p); // v0.18.7: the Energem comes off the same way
 					}
 				}
 			}
@@ -66,7 +68,6 @@ public final class MiraculousMod {
 		com.projecthero.mod.miraculous.multimouse.MultimouseMod.initialize(); // v0.17.1
 		com.projecthero.mod.miraculous.queenbee.QueenBeeMod.initialize(); // v0.17.2
 		com.projecthero.mod.miraculous.ryuko.RyukoMod.initialize(); // v0.17.3
-		com.projecthero.mod.dinocharge.DinoCharge.initialize(); // v0.18.2: Power Rangers Dino Charge
 
 		// v0.16.6 (user): the transformation is spoken in chat ("Tikki, spots on!"). v0.16.7 (user): it goes out as the
 		// HERO saying it ("<Ladybug> Spots on!"), never under the player's own name -- chat is global

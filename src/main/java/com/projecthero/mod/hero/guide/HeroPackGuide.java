@@ -638,7 +638,6 @@ public final class HeroPackGuide {
 			case MULLO -> CH_MULTIMOUSE;
 			case POLLEN -> CH_QUEEN_BEE;
 			case LONGG -> CH_RYUKO;
-			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> dinoChargeChapterIndex(); // v0.18.2: one chapter for the team
 		});
 	}
 
@@ -3755,6 +3754,11 @@ public final class HeroPackGuide {
 		});
 	}
 
+	/** v0.18.7: the Dino Charge chapter (the I menu). */
+	public static Chapter dinoChargeChapterPage() {
+		return chapters().get(dinoChargeChapterIndex());
+	}
+
 	/** v0.18.2: the Power Rangers Dino Charge chapter (right after Arthur Pendragon). */
 	public static int dinoChargeChapterIndex() {
 		return arthurChapterIndex() + 1;
@@ -3762,7 +3766,7 @@ public final class HeroPackGuide {
 
 	/** v0.18.2: the Dino Charge chapter's shared sections, in order (heading key + {@code .body}). */
 	public static final java.util.List<String> DINO_CHARGE_SECTIONS = java.util.List.of("team", "temple", "trial_resonance", "trial_quest",
-			"morph", "countdown", "recharge", "super_charge", "zord_strike", "team_bond", "passives");
+			"morph", "no_timer", "super_charge", "zord_strike", "zord_summon", "zord_ride", "megazord", "team_bond", "passives");
 
 	/**
 	 * v0.18.2: Power Rangers Dino Charge (docs/DINO_CHARGE_DESIGN.md) -- the temple, the Energem Trial, morphing, the Charger, Super
@@ -3781,12 +3785,9 @@ public final class HeroPackGuide {
 			com.projecthero.mod.hero.AbilitySlot[] slots = { com.projecthero.mod.hero.AbilitySlot.SLOT_1, com.projecthero.mod.hero.AbilitySlot.SLOT_2,
 					com.projecthero.mod.hero.AbilitySlot.SLOT_3, com.projecthero.mod.hero.AbilitySlot.SLOT_4,
 					com.projecthero.mod.hero.AbilitySlot.SLOT_5, com.projecthero.mod.hero.AbilitySlot.SLOT_6 };
-			for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
-				if (!k.ranger()) {
-					continue;
-				}
+			for (com.projecthero.mod.dinocharge.Energem k : com.projecthero.mod.dinocharge.Energem.values()) {
 				head(lines, "projecthero.guide.dino_charge.controls." + k.heroKey);
-				com.projecthero.mod.miraculous.KwamiKit kit = com.projecthero.mod.miraculous.MiraculousKits.of(k);
+				com.projecthero.mod.dinocharge.RangerKitApi kit = com.projecthero.mod.dinocharge.RangerKits.of(k);
 				for (int i = 0; i < slots.length; i++) {
 					String[] ids = kit.idsOf(slots[i]);
 					for (int j = 0; j < Math.min(2, ids.length); j++) {
@@ -3795,8 +3796,23 @@ public final class HeroPackGuide {
 						para(lines, "projecthero.miraculous.ability." + ids[j] + ".desc");
 					}
 				}
+				// v0.18.7: riding this Ranger's Zord
+				lines.add(Component.translatable("projecthero.guide.dino_charge.zord_keys." + k.heroKey).withStyle(ChatFormatting.AQUA));
+				for (String move : com.projecthero.mod.dinocharge.zord.ZordMoves.guideIds(k.zord)) {
+					lines.add(Component.literal(" " + com.projecthero.mod.dinocharge.zord.ZordMoves.keyLabel(move) + "  ").withStyle(ChatFormatting.GOLD)
+							.append(Component.translatable("projecthero.dinocharge.zord_move." + move).withStyle(ChatFormatting.WHITE)));
+					para(lines, "projecthero.dinocharge.zord_move." + move + ".desc");
+				}
 				blank(lines);
 			}
+			// v0.18.7: the Megazord's keys
+			head(lines, "projecthero.guide.dino_charge.megazord_keys");
+			for (String move : com.projecthero.mod.dinocharge.zord.ZordMoves.megazordGuideIds()) {
+				lines.add(Component.literal(" " + com.projecthero.mod.dinocharge.zord.ZordMoves.keyLabel(move) + "  ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.dinocharge.zord_move." + move).withStyle(ChatFormatting.WHITE)));
+				para(lines, "projecthero.dinocharge.zord_move." + move + ".desc");
+			}
+			blank(lines);
 			head(lines, "projecthero.guide.dino_charge.commands");
 			para(lines, "projecthero.guide.dino_charge.commands.body");
 		});

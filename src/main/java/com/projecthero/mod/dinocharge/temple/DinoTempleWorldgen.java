@@ -1,7 +1,7 @@
 package com.projecthero.mod.dinocharge.temple;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.dinocharge.Energem;
 
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
@@ -31,7 +31,7 @@ public final class DinoTempleWorldgen {
 	public static BlockEntityType<EnergemAltarBlockEntity> ALTAR_BE;
 	public static Item ALTAR_ITEM;
 
-	private static final Kwami[] ORDER = { Kwami.RED_ENERGEM, Kwami.BLACK_ENERGEM, Kwami.BLUE_ENERGEM, Kwami.GREEN_ENERGEM, Kwami.PINK_ENERGEM };
+	private static final Energem[] ORDER = { Energem.RED_ENERGEM, Energem.BLACK_ENERGEM, Energem.BLUE_ENERGEM, Energem.GREEN_ENERGEM, Energem.PINK_ENERGEM };
 
 	private DinoTempleWorldgen() {
 	}
@@ -52,11 +52,11 @@ public final class DinoTempleWorldgen {
 	}
 
 	/** The Ranger an altar state holds. */
-	public static Kwami rangerOf(BlockState altar) {
+	public static Energem rangerOf(BlockState altar) {
 		return ORDER[altar.getValue(EnergemAltarBlock.COLOR)];
 	}
 
-	public static int indexOf(Kwami ranger) {
+	public static int indexOf(Energem ranger) {
 		for (int i = 0; i < ORDER.length; i++) {
 			if (ORDER[i] == ranger) {
 				return i;
@@ -65,7 +65,7 @@ public final class DinoTempleWorldgen {
 		return 0;
 	}
 
-	public static Kwami[] order() {
+	public static Energem[] order() {
 		return ORDER.clone();
 	}
 

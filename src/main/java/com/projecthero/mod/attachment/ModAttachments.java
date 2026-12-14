@@ -1008,6 +1008,15 @@ public final class ModAttachments {
 	 * v0.16.6: the Miraculous holders (Tikki / Plagg / Trixx) -- the power, the Kwami, the form, the Shift+Z countdown,
 	 * the hungry Kwami, the move timers and the kits' synced values. Persistent, kept through death and synced to every client.
 	 */
+	/** v0.18.7: a Dino Charge Ranger (their own core, was part of the Miraculous state). Persistent, kept through death, synced to all. */
+	public static final AttachmentType<com.projecthero.mod.dinocharge.data.RangerState> RANGER_STATE =
+			AttachmentRegistry.create(ProjectHeroMod.id("ranger_state"),
+					builder -> builder.persistent(com.projecthero.mod.dinocharge.data.RangerState.CODEC)
+							.copyOnDeath()
+							.initializer(com.projecthero.mod.dinocharge.data.RangerState::new)
+							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.dinocharge.data.RangerState.CODEC),
+									AttachmentSyncPredicate.all()));
+
 	public static final AttachmentType<com.projecthero.mod.miraculous.data.MiraculousState> MIRACULOUS_STATE =
 			AttachmentRegistry.create(ProjectHeroMod.id("miraculous_state"),
 					builder -> builder.persistent(com.projecthero.mod.miraculous.data.MiraculousState.CODEC)

@@ -82,6 +82,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.asta.Asta.hasPower(player) // v0.18.7: Asta
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
+				|| com.projecthero.mod.dinocharge.Rangers.hasPower(player) // v0.18.7: the Dino Charge Rangers (their own core)
 				|| com.projecthero.mod.quirk.Quirks.hasPower(player) // v0.16.7: the seven Quirks
 				|| com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1: the Omnitrix
 	}
@@ -210,11 +211,11 @@ public final class HeroTiers {
 			case "multimouse" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.MULLO); // v0.17.1
 			case "queen_bee" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.POLLEN); // v0.17.2
 			case "ryuko" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.LONGG); // v0.17.3
-			case "red_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.RED_ENERGEM); // v0.18.2
-			case "black_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.BLACK_ENERGEM); // v0.18.2
-			case "blue_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.BLUE_ENERGEM); // v0.18.2
-			case "green_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.GREEN_ENERGEM); // v0.18.2
-			case "pink_ranger" -> com.projecthero.mod.miraculous.Miraculous.holds(player, com.projecthero.mod.miraculous.Kwami.PINK_ENERGEM); // v0.18.2
+			case "red_ranger" -> com.projecthero.mod.dinocharge.Rangers.holds(player, com.projecthero.mod.dinocharge.Energem.RED_ENERGEM); // v0.18.2
+			case "black_ranger" -> com.projecthero.mod.dinocharge.Rangers.holds(player, com.projecthero.mod.dinocharge.Energem.BLACK_ENERGEM); // v0.18.2
+			case "blue_ranger" -> com.projecthero.mod.dinocharge.Rangers.holds(player, com.projecthero.mod.dinocharge.Energem.BLUE_ENERGEM); // v0.18.2
+			case "green_ranger" -> com.projecthero.mod.dinocharge.Rangers.holds(player, com.projecthero.mod.dinocharge.Energem.GREEN_ENERGEM); // v0.18.2
+			case "pink_ranger" -> com.projecthero.mod.dinocharge.Rangers.holds(player, com.projecthero.mod.dinocharge.Energem.PINK_ENERGEM); // v0.18.2
 			default -> {
 				com.projecthero.mod.quirk.Quirk q = key.startsWith("quirk_") ? com.projecthero.mod.quirk.Quirk.byHeroKey(key) : null;
 				yield q != null && com.projecthero.mod.quirk.Quirks.holds(player, q);
@@ -411,10 +412,17 @@ public final class HeroTiers {
 					com.projecthero.mod.omnitrix.Omnitrix.revoke(player);
 				}
 			}
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
 				com.projecthero.mod.miraculous.Kwami k = com.projecthero.mod.miraculous.Kwami.byHeroKey(key);
 				if (k != null && com.projecthero.mod.miraculous.Miraculous.holds(player, k)) {
 					com.projecthero.mod.miraculous.Miraculous.revoke(player);
+				}
+			}
+			case "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+				// v0.18.7: the Dino Charge Rangers have their own core
+				com.projecthero.mod.dinocharge.Energem e = com.projecthero.mod.dinocharge.Energem.byHeroKey(key);
+				if (e != null && com.projecthero.mod.dinocharge.Rangers.holds(player, e)) {
+					com.projecthero.mod.dinocharge.Rangers.revoke(player);
 				}
 			}
 			default -> {
@@ -785,6 +793,11 @@ public final class HeroTiers {
 		// v0.16.6: a Miraculous holder (whichever of the three keys their Kwami is)
 		com.projecthero.mod.miraculous.Kwami kwami = com.projecthero.mod.miraculous.Miraculous.kwami(player);
 		if (kwami != null && !excludeHeroKeys.contains(kwami.heroKey)) {
+			return true;
+		}
+		// v0.18.7: a Dino Charge Ranger
+		com.projecthero.mod.dinocharge.Energem energem = com.projecthero.mod.dinocharge.Rangers.energem(player);
+		if (energem != null && !excludeHeroKeys.contains(energem.heroKey)) {
 			return true;
 		}
 		// v0.16.7: a Quirk holder

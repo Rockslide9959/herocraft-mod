@@ -1,0 +1,39 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.TuskKnockFilmHarness;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the v0.18.7 Tusk finale knockdown film camera (a fixed spot, or an offset from the player). */
+@Mixin(value = Camera.class, priority = 2000)
+public abstract class TuskKnockFilmCamMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setPosition(Vec3 pos);
+
+	@Shadow
+	protected abstract void setRotation(float yRot, float xRot);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$tuskKnockCam(BlockGetter level, Entity entity, boolean isDetached, boolean reverse, float partialTick, CallbackInfo ci) {
+		Vec3[] c = TuskKnockFilmHarness.camera(partialTick);
+		if (c == null) {
+			return;
+		}
+		Vec3 d = c[1].subtract(c[0]);
+		this.detached = true;
+		setRotation((float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		setPosition(c[0]);
+	}
+}

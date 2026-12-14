@@ -71,6 +71,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				// v0.16.5: Ghost Rider is drawn the same way
 				|| com.projecthero.mod.client.ghostrider.GhostRiderRender.hidesSkinOverlay(player)
 				|| com.projecthero.mod.client.miraculous.MiraculousClient.hidesSkinOverlay(player)
+				|| com.projecthero.mod.client.dinocharge.RangerClient.hidesSkinOverlay(player) // v0.18.7
 				|| com.projecthero.mod.client.quirk.QuirkClient.hidesSkinOverlay(player)
 				|| com.projecthero.mod.client.blackpanther.BlackPantherRender.hidesSkinOverlay(player) // v0.17.3
 				|| com.projecthero.mod.client.bluebeetle.BlueBeetleRender.hidesSkinOverlay(player)

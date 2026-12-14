@@ -511,7 +511,12 @@ public final class HeroCommand {
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "asta" -> com.projecthero.mod.asta.Asta.revoke(target); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+			case "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+				if (com.projecthero.mod.hero.HeroTiers.holdsHero(target, hero)) {
+					com.projecthero.mod.dinocharge.Rangers.revoke(target); // v0.18.7
+				}
+			}
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
 				// v0.16.6: only if they hold THAT Kwami (no jewel comes back)
 				if (com.projecthero.mod.hero.HeroTiers.holdsHero(target, hero)) {
 					com.projecthero.mod.miraculous.Miraculous.revoke(target);

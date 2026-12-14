@@ -46,6 +46,7 @@ public abstract class HumanoidArmorLayerMixin {
 				|| com.projecthero.mod.client.ghostrider.GhostRiderRender.hidesSkinOverlay(player)
 				// v0.16.6: and the Miraculous suits
 				|| com.projecthero.mod.client.miraculous.MiraculousClient.hidesSkinOverlay(player)
+				|| com.projecthero.mod.client.dinocharge.RangerClient.hidesSkinOverlay(player) // v0.18.7
 				|| com.projecthero.mod.client.cyborg.CyborgRender.hidesSkinOverlay(player)
 				|| com.projecthero.mod.client.arthur.ArthurFormRender.hidesArmour(player) // v0.18.5 the Arthur Pendragon form
 				|| com.projecthero.mod.client.blackpanther.BlackPantherRender.hidesSkinOverlay(player) // v0.17.3

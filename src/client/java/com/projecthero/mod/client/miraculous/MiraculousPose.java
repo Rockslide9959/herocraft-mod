@@ -29,8 +29,13 @@ public final class MiraculousPose {
 		if (!s.transformed || s.animId != MiraculousState.ANIM_TRANSFORM) {
 			return;
 		}
+		applyAt(player, model, s.formChangeAt);
+	}
+
+	/** v0.18.7: the shared transformation pose from {@code formChangeAt} (the Dino Charge morph uses it too). */
+	public static void applyAt(Player player, HumanoidModel<?> model, long formChangeAt) {
 		Minecraft mc = Minecraft.getInstance();
-		float t = (float) (player.level().getGameTime() - s.formChangeAt) + mc.getTimer().getGameTimeDeltaPartialTick(false);
+		float t = (float) (player.level().getGameTime() - formChangeAt) + mc.getTimer().getGameTimeDeltaPartialTick(false);
 		int total = MiraculousConfig.TRANSFORM_TICKS;
 		if (t < 0f || t > total + EASE_OUT) {
 			return;
