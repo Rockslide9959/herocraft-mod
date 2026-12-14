@@ -5,7 +5,7 @@ Doctor Fate, make all these powers also not take fall damage, powers that can fr
 fall damage".
 
 Code: `combat/HeroToughness` (the 20% factor, `bypasses`, and the one `ALLOW_DAMAGE` listener holding the fall rules).
-Tests: `HeroToughnessGameTests`.
+Tests: `HeroToughnessGameTests`, `HeroToughnessDifficultyGameTests` (the cut ratio per difficulty).
 
 ## The 80% cut
 
@@ -32,6 +32,33 @@ Weaknesses that still go through unchanged:
   drop him), then he reforms on half his max health, no limit. By day the Half Spirit (60%, A tier) and the human (no cut) die
   normally, and the squad knockdown applies. `/kill` and the void always kill. The old v0.16.5 death save and lock until dawn are gone.
 - No other power deals bonus damage to any of the five (Judgement Mark's +25% is his on others; kryptonite is Kryptonian-only).
+
+## Difficulty: scaled once (v0.18.7 fix)
+
+`Player#hurt` scales a mob's hit by the difficulty (Easy `min(a/2+1, a)`, Normal x1, Hard x1.5) **before** `ALLOW_DAMAGE` sees it.
+A cancel-and-reissue cut calls `hurt` again, which would scale the cut share a second time. `HeroToughness.preDifficulty(entity,
+source, landed)` takes that scaling back off, so the re-issued hit lands as exactly `scaled hit x factor`. Only players and sources
+that `scalesWithDifficulty()` (mob hits) are touched. Every cancel-and-reissue cut on a player must send its amount through it (or its
+own copy of the same switch).
+
+| Path | Before the fix | Now |
+|---|---|---|
+| `HeroToughness.cut` (every `registerTier` power: Luffy, Asta, Ghost Rider's Half Spirit; Asta's Black Form magic cut) | not undone | `preDifficulty` |
+| `ThorPassives.onAllowDamage` (Thor) | not undone | `preDifficulty` |
+| `KryptonianDamage` (the 80% cut) | not undone | `preDifficulty` |
+| Sentry, Vision, Doctor Fate, Ghost Rider full Spirit, Raven, Spin, Starfire, Adam Warlock, Arthur, ... | already undone (own copy) | unchanged |
+
+Measured by `HeroToughnessDifficultyGameTests` (10-damage zombie hit, armour removed; health lost / vanilla's scaled hit):
+
+| Difficulty | A tier (Luffy, Asta, Half Spirit) before -> now | Thor / Kryptonian before -> now | Sentry, Vision (control) |
+|---|---|---|---|
+| Easy | 0.367 -> **0.400** | 0.200 -> 0.200 | 0.200 |
+| Normal | 0.400 -> 0.400 | 0.200 -> 0.200 | 0.200 |
+| Hard | 0.600 -> **0.400** | 0.300 -> **0.200** | 0.200 |
+
+(Thor/Kryptonian on Easy happened to come out right for a 10 hit: the second Easy scaling of a share under 2 is a no-op.)
+
+Look like the same pattern, not yet checked or routed through it (outside this fix): `SuperSoldierDamage` (30% cut) and `GreenLanternAutoProtect`.
 
 ## No fall damage
 

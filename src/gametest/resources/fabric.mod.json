@@ -461,6 +461,7 @@
       "com.projecthero.mod.gametest.DownedTakeoverGameTests",
       "com.projecthero.mod.gametest.TuskFinaleKnockdownGameTests",
       "com.projecthero.mod.gametest.HeroToughnessGameTests",
+      "com.projecthero.mod.gametest.HeroToughnessDifficultyGameTests",
       "com.projecthero.mod.gametest.SquadKickGameTests",
       "com.projecthero.mod.gametest.MarsRoverGameTests",
       "com.projecthero.mod.gametest.SpaceReplayGameTests",

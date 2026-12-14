@@ -221,7 +221,7 @@ public final class ThorPassives {
 		}
 		REDUCING.set(true);
 		try {
-			player.hurt(source, amount * DAMAGE_TAKEN_FACTOR);
+			player.hurt(source, com.projecthero.mod.combat.HeroToughness.preDifficulty(player, source, amount * DAMAGE_TAKEN_FACTOR)); // v0.18.7: scaled once
 		} finally {
 			REDUCING.set(false);
 		}

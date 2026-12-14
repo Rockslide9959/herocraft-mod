@@ -113,11 +113,29 @@ public final class HeroToughness {
 		}
 		REISSUING.set(true);
 		try {
-			entity.hurt(source, amount * factor);
+			entity.hurt(source, preDifficulty(entity, source, amount * factor));
 		} finally {
 			REISSUING.set(false);
 		}
 		return false;
+	}
+
+	/**
+	 * v0.18.7 fix: the amount to hand {@code hurt()} so a re-issued hit lands as {@code landed}. {@code Player#hurt} scales a mob's hit
+	 * by the difficulty (Easy {@code min(a/2+1, a)}, Hard x1.5) <em>before</em> ALLOW_DAMAGE sees it, and would scale the re-issued
+	 * amount a second time: on Hard every cut let in 1.5x what it should, on Easy a little less. This takes the scaling back off so it
+	 * lands once. Only players are scaled, and only sources that {@code scalesWithDifficulty()}; anything else comes back unchanged.
+	 * Every cancel-and-reissue cut on a player should send its amount through here ({@link #cut}, Thor, the Kryptonian).
+	 */
+	public static float preDifficulty(LivingEntity entity, DamageSource source, float landed) {
+		if (!(entity instanceof Player) || !source.scalesWithDifficulty()) {
+			return landed;
+		}
+		return switch (entity.level().getDifficulty()) {
+			case HARD -> landed / 1.5f;
+			case EASY -> landed > 2f ? 2f * (landed - 1f) : landed;
+			default -> landed;
+		};
 	}
 
 	private HeroToughness() {
