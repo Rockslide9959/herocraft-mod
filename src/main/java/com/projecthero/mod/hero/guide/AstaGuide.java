@@ -36,6 +36,14 @@ public final class AstaGuide {
 		sections(lines, TOWER);
 		sections(lines, KIT);
 		sections(lines, FORMS);
+		// v0.18.7 rework: what every move hits for, per form
+		head(lines, "projecthero.guide.asta.damage");
+		para(lines, "projecthero.guide.asta.damage.body");
+		for (AstaForm f : AstaForm.values()) {
+			lines.add(Component.translatable(f.nameKey()).withStyle(f == AstaForm.DEVIL_UNION ? ChatFormatting.RED : ChatFormatting.GOLD));
+			damage(lines, f);
+		}
+		blank(lines);
 		controls(lines, null);
 		head(lines, "projecthero.guide.asta.commands");
 		para(lines, "projecthero.guide.asta.commands.body");
@@ -78,6 +86,7 @@ public final class AstaGuide {
 			float all = com.projecthero.mod.asta.AstaDamage.tierFactor(f), magic = all * com.projecthero.mod.asta.AstaDamage.magicFactor(f);
 			lines.add(Component.translatable("projecthero.guide.asta.form_tough", Math.round((1f - all) * 100f), Math.round((1f - magic) * 100f))
 					.withStyle(ChatFormatting.AQUA));
+			damage(lines, f); // v0.18.7 rework
 			if (f == AstaForm.DEVIL_UNION) {
 				para(lines, "projecthero.guide.asta.inner.body");
 			}
@@ -96,6 +105,44 @@ public final class AstaGuide {
 			blank(lines);
 		}
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta.tab.forms"), lines);
+	}
+
+	/**
+	 * v0.18.7 rework (user: A tier, regular 15-24, area 11-18, strong 22-28, supers up to about 60; Devil Union a little above, never past 60):
+	 * one line per band, each move of {@code f} with what one use hits one target for ({@link com.projecthero.mod.asta.AstaDamageTable}).
+	 */
+	public static void damage(List<Component> lines, AstaForm f) {
+		for (com.projecthero.mod.asta.AstaDamageTable.Band b : com.projecthero.mod.asta.AstaDamageTable.Band.values()) {
+			float[] r = com.projecthero.mod.asta.AstaDamageTable.range(f, b);
+			if (r == null) {
+				continue;
+			}
+			net.minecraft.network.chat.MutableComponent line = Component.translatable(b.key(), Math.round(r[0]), Math.round(r[1]))
+					.withStyle(ChatFormatting.YELLOW).append(Component.literal(": "));
+			boolean any = false;
+			StringBuilder combo = new StringBuilder();
+			for (com.projecthero.mod.asta.AstaDamageTable.Row row : com.projecthero.mod.asta.AstaDamageTable.Row.values()) {
+				if (row.band != b || !row.has(f)) {
+					continue;
+				}
+				String n = Integer.toString(Math.round(row.total(f)));
+				if (row.move.equals("combo")) { // the three cuts as one entry, 15/16/18
+					combo.append(combo.length() == 0 ? "" : "/").append(n);
+					if (row != com.projecthero.mod.asta.AstaDamageTable.Row.COMBO_3) {
+						continue;
+					}
+					n = combo.toString();
+				}
+				if (any) {
+					line.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
+				}
+				line.append(moveName(row.move, f).copy().withStyle(ChatFormatting.WHITE)).append(Component.literal(" " + n).withStyle(ChatFormatting.AQUA));
+				any = true;
+			}
+			if (any) {
+				lines.add(line);
+			}
+		}
 	}
 
 	public static Component moveName(String id, AstaForm f) {

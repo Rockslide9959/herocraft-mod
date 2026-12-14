@@ -216,6 +216,19 @@ public final class Asta {
 		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
 	}
 
+	/**
+	 * v0.18.7 rework round 3: particles that hang on his own body go to everyone but him -- from his own eyes they were big squares over
+	 * the screen.
+	 */
+	public static void forOthers(ServerLevel level, ServerPlayer self, net.minecraft.core.particles.ParticleOptions o, double x, double y, double z, int n,
+			double dx, double dy, double dz, double speed) {
+		for (ServerPlayer p : level.players()) {
+			if (p != self) {
+				level.sendParticles(p, o, false, x, y, z, n, dx, dy, dz, speed);
+			}
+		}
+	}
+
 	public static DustParticleOptions dust(int rgb, float size) {
 		return new DustParticleOptions(new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f), size);
 	}
@@ -305,38 +318,54 @@ public final class Asta {
 	// ---------------------------------------------------------------- hits
 
 	/**
-	 * One of his moves hits {@code target} for {@code base} before the form and sword (squad rules and boss threat see him). Every one is an
-	 * anti-magic blow ({@link AntiMagic#strike}). Normal moves cap at 60; a Devil Union super ({@code superMove}) at 100. {@code flat}: the
-	 * number is already final (Devil Union supers).
+	 * v0.18.7 rework: one hit of a move ({@code cast}, from {@link AstaDamageTable}) on {@code target}. {@code amount} is this hit's share
+	 * before the sword; the cast never deals one target more than its row's number (the band), however many of its hits land. Every one is
+	 * an anti-magic blow ({@link AntiMagic#strike}); squad rules and boss caps see him as the attacker.
 	 */
-	public static boolean hit(ServerPlayer player, LivingEntity target, float base, boolean superMove, boolean flat) {
+	public static boolean hit(ServerPlayer player, LivingEntity target, float amount, AstaDamageTable.Cast cast) {
 		if (target == null || target == player || !target.isAlive() || !HeroTargets.canHarm(player, target)) {
 			return false;
 		}
-		AstaForm f = form(player);
 		AstaSword w = sword(player);
-		float dmg = flat ? base : base * f.damage * w.damage;
-		float cap = superMove && f == AstaForm.DEVIL_UNION ? AstaConfig.UNION_SUPER_CAP : AstaConfig.CAP;
-		final float amount = Math.min(dmg, cap);
+		final float dealt = Math.min(amount * AstaDamageTable.swordFactor(w), cast.left(target.getId()));
+		if (dealt < 0.05f) {
+			return false;
+		}
 		if (w == AstaSword.SLAYER && target instanceof Player victim && victim.isBlocking()) {
 			victim.disableShield(); // the greatsword breaks shields
 		}
 		boolean[] landed = { false };
 		float before = target.getHealth();
-		AntiMagic.strike(() -> landed[0] = AbilityHelpers.hurtBurst(player, target, player.damageSources().playerAttack(player), amount));
-		boolean dealt = landed[0] || target.getHealth() < before;
-		if (dealt) {
+		AntiMagic.strike(() -> landed[0] = AbilityHelpers.hurtBurst(player, target, player.damageSources().playerAttack(player), dealt));
+		boolean ok = landed[0] || target.getHealth() < before;
+		if (ok) {
+			cast.dealt(target.getId(), dealt);
+			if (hitListener != null) {
+				hitListener.accept(cast, dealt);
+			}
 			train(player, isBoss(target) ? AstaConfig.MASTERY_BOSS_HIT : AstaConfig.MASTERY_HIT);
 			if (w == AstaSword.DESTROYER) {
 				cleanse(player, 8.0, false);
 			}
 		}
-		return dealt;
+		return ok;
 	}
 
-	public static boolean hit(ServerPlayer player, LivingEntity target, float base) {
-		return hit(player, target, base, false, false);
+	/** A whole cast in one hit (single-hit moves). */
+	public static boolean hit(ServerPlayer player, LivingEntity target, AstaDamageTable.Cast cast) {
+		return hit(player, target, cast.cap, cast);
 	}
+
+	/** v0.18.7 rework: starts body clip {@code anim} ({@link AstaAnim}) on every client. */
+	public static void anim(ServerPlayer player, int anim) {
+		AstaState n = state(player).copy();
+		n.anim = anim;
+		n.animAt = player.level().getGameTime();
+		save(player, n);
+	}
+
+	/** Gametests: told about every hit that lands (cast, amount). Null in play. */
+	public static java.util.function.BiConsumer<AstaDamageTable.Cast, Float> hitListener;
 
 	/**
 	 * Demon-Destroyer / Anti-Magic Cleanse: harmful effects off him and every ally within {@code radius}. {@code wide}: also strips
@@ -823,7 +852,7 @@ public final class Asta {
 				if (player.tickCount % 3 == 0) {
 					ServerLevel level = (ServerLevel) player.level();
 					Vec3 back = player.position().add(0, 1.2, 0).subtract(player.getLookAngle().multiply(0.5, 0, 0.5));
-					level.sendParticles(dust(slashColour(f), 1.0f), back.x, back.y, back.z, 2, 0.3, 0.2, 0.3, 0.0);
+					forOthers(level, player, dust(slashColour(f), 1.0f), back.x, back.y, back.z, 2, 0.3, 0.2, 0.3, 0.0);
 				}
 			}
 		}
@@ -834,7 +863,7 @@ public final class Asta {
 		// the Black forms' look: a little black smoke off him
 		if (f.black() && player.tickCount % 4 == 0) {
 			ServerLevel level = (ServerLevel) player.level();
-			level.sendParticles(dust(f == AstaForm.DEVIL_UNION ? RED : BLACK, 0.9f), player.getX(), player.getY() + 0.8, player.getZ(), 1, 0.3, 0.35, 0.3, 0.0);
+			forOthers(level, player, dust(f == AstaForm.DEVIL_UNION ? RED : BLACK, 0.9f), player.getX(), player.getY() + 0.8, player.getZ(), 1, 0.3, 0.35, 0.3, 0.0);
 		}
 		AstaMoves.tick(player);
 		if (player.tickCount % 20 == 0) {

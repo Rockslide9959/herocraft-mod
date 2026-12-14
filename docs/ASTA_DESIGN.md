@@ -80,10 +80,10 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 
   | Form | Damage | What it adds |
   |---|---|---|
-  | Base | x1.0 | |
-  | Black Form (one wing) | x1.2 | one wing on his back, a horn, the black arm; X = wing dash (or leap) + about a second of hover, then a glide; no free flight |
-  | Black Form, evolved (two wings) | x1.4 | both wings, two horns, +15% speed, stronger anti-magic (magic 85% less), X = free flight. Same move names as the Black Form, stronger |
-  | Devil Union | x1.75 | 30 s, then a 3-minute cooldown; GeckoLib body; flight; supers capped at 100 |
+  | Base | low end of each band | |
+  | Black Form (one wing) | a step up | one wing on his back, a horn, the black arm; X = wing dash (or leap) + about a second of hover, then a glide; no free flight |
+  | Black Form, evolved (two wings) | another step | both wings, two horns, +15% speed, stronger anti-magic (magic 85% less), X = free flight. Same move names as the Black Form, stronger |
+  | Devil Union | top of each band, up to 15% over, never past 60 | 30 s, then a 3-minute cooldown; GeckoLib body; flight |
 
 - **Inner Devil** (`AstaHeart`):
   - Picking Union at 700+ training without the unlock pulls the player into `projecthero:asta_heart`. Each player gets a slot 1000 blocks apart along X, in a round blackstone arena.
@@ -100,10 +100,38 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   - C: parry and dodge
 
   The full table is in the Guidebook chapter / `AstaAbilityManager`.
-- **Damage**:
-  - Normal moves deal 22-30 and the big ones 45-60, capped at 60.
-  - Union supers deal 70-100 (Divider 95, Devil Flash 80), capped at 100.
+- **Damage** (v0.18.7 rework; user: "both powers do way too much damage", A-tier ranges):
+  - Bands: regular 15-24, area 11-18, strong 22-28, supers 30-60. Devil Union (lower S) may go to 15% over a band's top, never past 60.
+  - `AstaDamageTable` holds one row per move per form: the most ONE use deals ONE target. A `Cast` per use caps the total, so multi-hit
+    moves (hurricane, storm, flurry, aura ticks, wave + cut) share it instead of stacking. Sword nudge: Slayer x1.1, Katana x0.9, kept in band.
+  - Dweller's stored magic and the slash's carried magic only add a bonus up to the same cap. Form multipliers are gone.
+  - Gametests `everyMoveIsInsideItsBand` (the table, every sword, a 999 bonus) and `everyMoveLandsInsideItsBand` (plays the moves in all
+    four forms against a husk and checks every cast).
+
+  | Move | Band | Base | Black | Evolved | Union |
+  |---|---|---|---|---|---|
+  | Combo cuts 1/2/3 | regular | 15/16/18 | 16/17/19 | 17/18/21 | 19/20/24 |
+  | Thrust | regular | 18 | 20 | 21 | 24 |
+  | Slash | regular | 16 | 18 | 19 | 22 |
+  | Magic Return | strong | 22 | 24 | 25 | 28 |
+  | Toss / Sword Rain / Sword Storm | reg / area / area | 17 | 15 | 16 | 20 |
+  | Black Dash | regular | - | 17 | 18 | - |
+  | Parry counter | strong | 22 | 23 | 24 | 27 |
+  | Ground Smash / Meteorite | area / strong | 15 | 24 | 25 | 30 |
+  | Devil Aura | area | - | - | - | 16 |
+  | Cleave / Hurricane / Divider | super | 36 | 44 | 48 | 56 |
+  | Bull Rush / Meteor Storm / Annihilation | super | 42 | 46 | 50 | 60 |
+  | Blink / Devil Flash | super | 38 | 42 | 46 | 58 |
+
   - Boss caps apply, squadmates are never hit, and no blocks break.
+- **Look and feel** (v0.18.7 rework; user: see-through forms "bad", Luffy's animations "really weird"):
+  - Every move plays a body clip (`AstaAnim`, synced through `AstaState.anim`): wind-up, the cut, follow-through. `AstaPose` poses the
+    arms and torso and draws the sword at his hand along the cut in third AND first person (the item models' third-person scale is 0).
+  - The hit lands on the clip's hit tick, and the slash VFX is an `AstaSlash` crescent (black core, form-coloured edge) laid along the
+    swing's plane at the eye-line he aims down. Waves fly from where he cuts.
+  - Black Form wings are solid: a bar and five 1-px feathers (`asta_wing.png`, opaque), no holes.
+  - Devil Union: cleaner black body with a red vein down each limb (no specks), outward horns, feathered wings, the sword in his hand,
+    and the body clips (chop, raise, spin, swing) per move.
 
 ## Commands
 

@@ -47,6 +47,9 @@ public final class AstaState {
 	public long parriedAt;
 	/** The highest training milestone already announced (0 none, 1 partial, 2 katana, 3 full, 4 devil). */
 	public int milestone;
+	/** v0.18.7 rework: the body clip playing ({@code AstaAnim}) and when it started (every client draws it from these). */
+	public int anim;
+	public long animAt;
 	/** Move id -> game time it is ready again. */
 	public Map<String, Long> readyAt = new HashMap<>();
 
@@ -77,6 +80,8 @@ public final class AstaState {
 		t.putLong("combo_at", comboAt);
 		t.putLong("parried_at", parriedAt);
 		t.putInt("milestone", milestone);
+		t.putInt("anim", anim);
+		t.putLong("anim_at", animAt);
 		CompoundTag cds = new CompoundTag();
 		readyAt.forEach(cds::putLong);
 		t.put("ready_at", cds);
@@ -103,6 +108,8 @@ public final class AstaState {
 		s.comboAt = t.getLong("combo_at");
 		s.parriedAt = t.getLong("parried_at");
 		s.milestone = t.getInt("milestone");
+		s.anim = t.getInt("anim");
+		s.animAt = t.getLong("anim_at");
 		CompoundTag cds = t.getCompound("ready_at");
 		for (String k : cds.getAllKeys()) {
 			s.readyAt.put(k, cds.getLong(k));

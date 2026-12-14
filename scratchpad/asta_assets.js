@@ -208,11 +208,16 @@ function rig() {
 	bone('head', 'body', [0, 24, 0], [cube([-4, 24, -4], [8, 8, 8], 'head')]);
 	for (const s of [-1, 1]) {
 		const n = s < 0 ? 'right' : 'left';
-		bone(n + '_horn', 'head', [s * 3.2, 31, -1], [cube([s * 3.2 - 1, 31, -2], [2, 3, 2], 'horn')], [0, 0, -s * 25]);
-		bone(n + '_horn_tip', n + '_horn', [s * 3.2, 34, -1], [cube([s * 3.2 - 0.5, 34, -1.5], [1, 4, 1], 'horn_tip')], [-20, 0, -s * 20]);
+		bone(n + '_horn', 'head', [s * 3.2, 31, -1], [cube([s * 3.2 - 1, 31, -2], [2, 3, 2], 'horn')], [-10, 0, s * 28]); // v0.18.7 rework: outward (they crossed into an X)
+		bone(n + '_horn_tip', n + '_horn', [s * 3.2, 34, -1], [cube([s * 3.2 - 0.5, 34, -1.5], [1, 4, 1], 'horn_tip')], [-25, 0, -s * 12]);
 		bone(n + '_arm', 'body', [s * 5, 22, 0], [cube([s < 0 ? -8 : 4, 12, -2], [4, 12, 4], 'arm'),
 			cube([s < 0 ? -8 : 4, 10, -2], [1, 2, 1], 'claw'), cube([s < 0 ? -6.5 : 5.5, 10, -2], [1, 2, 1], 'claw'), cube([s < 0 ? -5 : 7, 10, -2], [1, 2, 1], 'claw')]);
-		bone(n + '_wing', 'body', [s * 1.5, 21, 2], [cube([s < 0 ? -17.5 : 1.5, 7, 2], [16, 16, 0], 'wing')], [0, s * 30, 0]);
+		{ // v0.18.7 rework: solid -- a bar along the top and five 1-px-thick feathers hanging from it, longest towards the tip
+			const cubes = [cube([s < 0 ? -17.5 : 1.5, 21, 2], [16, 2, 2], 'wing_bar')];
+			const L = [9, 12, 14, 15, 13];
+			for (let k = 0; k < 5; k++) { const x0 = s < 0 ? -1.5 - (k + 1) * 3.2 : 1.5 + k * 3.2; cubes.push(cube([x0, 21 - L[k], 2.5], [3.2, L[k], 1], 'wing_' + k)); }
+			bone(n + '_wing', 'body', [s * 1.5, 21, 2], cubes, [0, s * 30, 0]);
+		}
 		bone(n + '_leg', 'root', [s * 2, 12, 0], [cube([s < 0 ? -4 : 0, 0, -2], [4, 12, 4], 'leg')]);
 	}
 	return { bones, H: v + rowH };
@@ -246,6 +251,15 @@ function paintRig(R, W, H, union) {
 					return tex(B, i, j, 0.25);
 				case 'horn': case 'horn_tip': return tex(c.part === 'horn_tip' && j < 2 ? hex(0x6A6072) : HORN, i, j, 0.2);
 				case 'claw': return tex(hex(0x8A8090), i, j);
+				case 'wing_bar': return tex(j === 0 ? hex(0x3A3440) : hex(0x1E1A24), x, y, 0.2);
+				case 'wing_0': case 'wing_1': case 'wing_2': case 'wing_3': case 'wing_4': {
+					// a dark feather: a lighter quill down the middle, ragged lighter tip
+					if (f === 'top' || f === 'bottom') return tex(hex(0x18141C), x, y, 0.2);
+					if (j >= fh - 2) return tex((i + j) % 2 ? hex(0x2E2834) : hex(0x46404E), x, y, 0.15);
+					if ((f === 'front' || f === 'back') && i === Math.floor(fw / 2)) return tex(hex(0x332D3A), x, y, 0.1);
+					if (union && (f === 'front' || f === 'back') && i === 0 && j % 5 === 2) return g(hex(0x8A1420));
+					return tex(hex(0x141018), x, y, 0.3);
+				}
 				case 'wing': {
 					const xx = f === 'back' ? fw - 1 - i : i; // the same silhouette from both sides
 					const s = c.origin[0] < 0 ? fw - 1 - xx : xx; // x from the body outward
@@ -257,7 +271,9 @@ function paintRig(R, W, H, union) {
 				case 'cloth': return j > 4 && i % 2 ? null : tex(union ? hex(0x1A1A1E) : hex(0x2A0A10), i, j, 0.2);
 				default: {
 					// body, arms, legs: black with a red vein net (glows)
-					const vein = rnd(x, y, 3) < 0.07 || ((x * 3 + y * 5) % 17 === 0 && f !== 'top' && f !== 'bottom');
+					// v0.18.7 rework: thin glowing cracks that run down the limbs and across the chest (random specks read as noise)
+					const run = c.part === 'body' ? (j > 1 && j < 9 && (i === Math.floor(fw / 2) - 1 + ((j >> 1) % 2) || (j === 3 && i > 0 && i < fw - 1 && i % 3 !== 0))) : (i === Math.floor(fw / 2) && j > 1 && j % 4 !== 0);
+					const vein = union ? run && (f === 'front' || f === 'back') : run || rnd(x, y, 3) < 0.03;
 					if (vein && (f === 'front' || f === 'left' || f === 'right' || f === 'back')) return g(shade(VEINC, union ? 0.9 : 1));
 					if (c.part === 'body' && f === 'front' && union && j === 0) return tex(hex(0x3A3A40), i, j);
 					return tex(c.part === 'leg' && j > 8 ? B2 : B, x, y, 0.3);
@@ -313,7 +329,11 @@ const union = {
 	'animation.devil_union.idle': clip(2.4, true, { body: { rotation: wave(2.4, 1.5, 0, 0) }, ...wingIdle(2.4) }),
 	'animation.devil_union.walk': clip(0.8, true, { ...walk(0.8, 36), ...wingIdle(0.8) }),
 	'animation.devil_union.fly': clip(0.6, true, { right_leg: { rotation: [[0, [25, 0, 0]], [0.6, [25, 0, 0]]] }, left_leg: { rotation: [[0, [35, 0, 0]], [0.6, [35, 0, 0]]] }, body: { rotation: [[0, [15, 0, 0]], [0.6, [15, 0, 0]]] }, right_arm: { rotation: [[0, [20, 0, 10]], [0.6, [20, 0, 10]]] }, left_arm: { rotation: [[0, [20, 0, -10]], [0.6, [20, 0, -10]]] }, ...wingFlap(0.6) }),
-	'animation.devil_union.attack': clip(0.5, true, swing('right', 0.5))
+	'animation.devil_union.attack': clip(0.5, true, swing('right', 0.5)),
+	// v0.18.7 rework: an overhead two-handed chop, the sword raised, the arms out for the spin
+	'animation.devil_union.chop': clip(0.6, true, { right_arm: { rotation: [[0, [0, 0, 0]], [0.25, [-175, 0, 0]], [0.38, [-40, 0, 0]], [0.6, [-30, 0, 0]]] }, left_arm: { rotation: [[0, [0, 0, 0]], [0.25, [-175, 0, 0]], [0.38, [-40, 0, 0]], [0.6, [-30, 0, 0]]] }, body: { rotation: [[0, [0, 0, 0]], [0.25, [-12, 0, 0]], [0.38, [22, 0, 0]], [0.6, [18, 0, 0]]] }, ...wingFlap(0.6) }),
+	'animation.devil_union.raise': clip(0.8, true, { right_arm: { rotation: [[0, [-170, 0, 0]], [0.8, [-170, 0, 0]]] }, left_arm: { rotation: [[0, [-20, 0, -30]], [0.8, [-20, 0, -30]]] }, ...wingFlap(0.8) }),
+	'animation.devil_union.spin': clip(0.6, true, { right_arm: { rotation: [[0, [0, 0, 85]], [0.6, [0, 0, 85]]] }, left_arm: { rotation: [[0, [0, 0, -85]], [0.6, [0, 0, -85]]] }, ...wingFlap(0.6) })
 };
 fs.writeFileSync(A + 'animations/grimoire_devil.animation.json', JSON.stringify({ format_version: '1.8.0', animations: devil }, null, 1));
 fs.writeFileSync(A + 'animations/asta_devil_union.animation.json', JSON.stringify({ format_version: '1.8.0', animations: union }, null, 1));
@@ -390,8 +410,9 @@ sword('demon_slayer_katana', { blade: 0x2E2C34, edge: 0xE8E8F0, width: 2, guard:
 const MODELS = A + 'models/item/';
 fs.mkdirSync(MODELS, { recursive: true });
 const handheld = (id, s) => ({ parent: 'minecraft:item/handheld', textures: { layer0: 'projecthero:item/' + id }, display: {
-	thirdperson_righthand: { rotation: [0, -90, 55], translation: [0, 4 + s, 0.5], scale: [0.85 * s, 0.85 * s, 0.85] },
-	thirdperson_lefthand: { rotation: [0, 90, -55], translation: [0, 4 + s, 0.5], scale: [0.85 * s, 0.85 * s, 0.85] }
+	// v0.18.7 rework: AstaPose draws the sword at his hand along each cut, in both views; the game's own third-person sword is hidden
+	thirdperson_righthand: { rotation: [0, -90, 55], translation: [0, 4 + s, 0.5], scale: [0, 0, 0] },
+	thirdperson_lefthand: { rotation: [0, 90, -55], translation: [0, 4 + s, 0.5], scale: [0, 0, 0] }
 	// first person: no override -- vanilla handheld's own pose and size (bigger looked oversized in the v0.18.7 film)
 	} });
 fs.writeFileSync(MODELS + 'demon_slayer.json', JSON.stringify(handheld('demon_slayer', 2.0), null, 1));
@@ -415,4 +436,24 @@ fs.writeFileSync(BM + 'grimoire_altar_full.json', JSON.stringify(altar(true), nu
 fs.writeFileSync(BS + 'grimoire_altar.json', JSON.stringify({ variants: { 'has_grimoire=false': { model: 'projecthero:block/grimoire_altar' }, 'has_grimoire=true': { model: 'projecthero:block/grimoire_altar_full' } } }, null, 1));
 fs.writeFileSync(BM + 'grimoire_ash.json', JSON.stringify({ textures: { particle: 'minecraft:block/white_concrete_powder' } }, null, 1));
 fs.writeFileSync(BS + 'grimoire_ash.json', JSON.stringify({ variants: { '': { model: 'projecthero:block/grimoire_ash' } } }, null, 1));
+// ------------------------------------------------------------------ v0.18.7 rework: the slash (plain white, tinted by the renderer) and the
+// Black Form wing on the player (AstaLayer's boxes: a bar at (0,0) and five feathers at (k*8, 8)), fully opaque so it never reads see-through
+{
+	const s = canvas(16, 16);
+	rect(s, 0, 0, 16, 16, hex(0xFFFFFF));
+	save(s, TEX + 'slash.png');
+	seed = 41;
+	const w = canvas(64, 32);
+	rect(w, 0, 0, 64, 32, (i, j) => tex(hex(0x141018), i, j, 0.3));
+	rect(w, 0, 0, 36, 4, (i, j) => tex(j === 0 || j === 2 ? hex(0x3A3440) : hex(0x1E1A24), i, j, 0.2));
+	for (let k = 0; k < 5; k++) {
+		const u = k * 8;
+		for (let j = 8; j < 24; j++) {
+			set(w, u + 2, j, tex(hex(0x342E3C), u, j, 0.1)); // the quill, front
+			set(w, u + 6, j, tex(hex(0x342E3C), u, j, 0.1)); // and back
+		}
+		for (let i = 0; i < 8; i++) for (let j = 21; j < 24; j++) if ((i + j) % 2 === 0 || j === 23) set(w, u + i, j, tex(hex(0x4A4452), u + i, j, 0.15));
+	}
+	save(w, TEX + 'asta_wing.png');
+}
 console.log('done');

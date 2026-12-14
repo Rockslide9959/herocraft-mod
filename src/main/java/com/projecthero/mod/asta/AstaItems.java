@@ -56,6 +56,8 @@ public final class AstaItems {
 	public static EntityType<ArchivistBoss> ARCHIVIST;
 	public static EntityType<GrimoireDevil> GRIMOIRE_DEVIL;
 	public static EntityType<AstaSpellProjectile> SPELL;
+	/** v0.18.7 rework: the drawn anti-magic slashes (a picture only). */
+	public static EntityType<com.projecthero.mod.asta.entity.AstaSlash> SLASH;
 
 	private AstaItems() {
 	}
@@ -93,6 +95,9 @@ public final class AstaItems {
 		SPELL = Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id("tower_spell"),
 				EntityType.Builder.<AstaSpellProjectile>of(AstaSpellProjectile::new, MobCategory.MISC).sized(0.4f, 0.4f).clientTrackingRange(6)
 						.updateInterval(2).build("tower_spell"));
+		SLASH = Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id("asta_slash"),
+				EntityType.Builder.<com.projecthero.mod.asta.entity.AstaSlash>of(com.projecthero.mod.asta.entity.AstaSlash::new, MobCategory.MISC)
+						.sized(0.5f, 0.5f).noSave().noSummon().fireImmune().clientTrackingRange(8).updateInterval(1).build("asta_slash"));
 	}
 
 	private static Item sword(String id, double damage, double speed) {

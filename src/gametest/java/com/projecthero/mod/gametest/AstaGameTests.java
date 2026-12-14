@@ -3,6 +3,8 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.asta.Asta;
 import com.projecthero.mod.asta.AstaConfig;
 import com.projecthero.mod.asta.AstaDamage;
+import com.projecthero.mod.asta.AstaDamageTable;
+import com.projecthero.mod.asta.AstaMoves;
 import com.projecthero.mod.asta.AstaForm;
 import com.projecthero.mod.asta.AstaGrimoire;
 import com.projecthero.mod.asta.AstaItems;
@@ -25,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.18.7 Asta: the grimoire refuses a powered player and wakes the Devil for a powerless one; beating the Devil grants the power;
  * the A-tier 60% cut (70% in Devil Union, and the Black forms' extra magic cut, and bypass damage never cut); anti-magic going through the Archivist's
  * Page Shield; the katana and the forms locked until their training milestones; Devil Union locked until the Inner Devil falls; the
- * Guidebook chapter. Mock players aren't ticked, so the tests call the power's pieces directly; mocks are discarded at the end.
+ * Guidebook chapter; v0.18.7 rework: every move inside the user's A-tier damage bands, on paper and in play. Mock players aren't ticked, so the tests call the power's pieces directly; mocks are discarded at the end.
  */
 public class AstaGameTests implements FabricGameTest {
 	private static ServerPlayer mock(GameTestHelper helper, double x, double z) {
@@ -135,7 +137,7 @@ public class AstaGameTests implements FabricGameTest {
 		helper.assertFalse(a.hurt(level.damageSources().playerAttack(other), 20f), "the Page Shield turns an ordinary blow aside");
 		helper.assertTrue(a.getHealth() == a.getMaxHealth() && a.shielded(), "untouched, still shielded");
 		ServerPlayer p = asta(helper, 3, 4);
-		Asta.hit(p, a, 20f);
+		Asta.hit(p, a, AstaDamageTable.cast(p, AstaDamageTable.Row.COMBO_1));
 		helper.assertFalse(a.shielded(), "anti-magic tore the shield down");
 		helper.assertTrue(a.getHealth() < a.getMaxHealth(), "and the hit landed");
 		helper.assertFalse(AntiMagic.striking(), "the strike flag is cleared after the hit");
@@ -190,6 +192,95 @@ public class AstaGameTests implements FabricGameTest {
 		Asta.revoke(p);
 		p.discard();
 		helper.succeed();
+	}
+
+	/** v0.18.7 rework (user: "way too much damage"): every row of the table sits in its band, for every sword; Devil Union a little over at most, never past 60. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyMoveIsInsideItsBand(GameTestHelper helper) {
+		for (AstaDamageTable.Row r : AstaDamageTable.Row.values()) {
+			boolean any = false;
+			for (AstaForm f : AstaForm.values()) {
+				if (!r.has(f)) {
+					continue;
+				}
+				any = true;
+				float t = r.total(f);
+				float max = r.band.max(f);
+				helper.assertTrue(t >= r.band.lo && t <= max, r + " in " + f + " is " + t + ", outside " + r.band + " " + r.band.lo + "-" + max);
+				helper.assertTrue(max <= 60f, "nothing past 60");
+				helper.assertTrue(f == AstaForm.DEVIL_UNION || max == r.band.hi, "only Devil Union may go over a band's top");
+				for (AstaSword w : AstaSword.values()) {
+					float cap = new AstaDamageTable.Cast(r, f, w, 0f).cap;
+					helper.assertTrue(cap <= max && cap >= r.band.lo * 0.9f, r + " with " + w + " in " + f + " is " + cap);
+				}
+				helper.assertTrue(new AstaDamageTable.Cast(r, f, AstaSword.DWELLER, 999f).cap <= max, "stored magic never lifts a move out of its band");
+			}
+			helper.assertTrue(any, r + " belongs to some form");
+		}
+		helper.assertTrue(AstaDamageTable.Band.REGULAR.lo == 15f && AstaDamageTable.Band.REGULAR.hi == 24f && AstaDamageTable.Band.AOE.lo == 11f
+				&& AstaDamageTable.Band.AOE.hi == 18f && AstaDamageTable.Band.STRONG.lo == 22f && AstaDamageTable.Band.STRONG.hi == 28f
+				&& AstaDamageTable.Band.ULTIMATE.hi == 60f, "the user's bands");
+		helper.succeed();
+	}
+
+	private static final String[] PLAYED = { "combo", "combo", "combo", "thrust", "slash", "toss", "dodge", "smash", "cleave", "rush", "blink" };
+
+	/**
+	 * Every move, in every form, actually used on a tough dummy: no cast ever deals one target more than its row's number, and the number
+	 * is inside the band. The mock player isn't ticked, so the test ticks the power itself.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 5000)
+	public void everyMoveLandsInsideItsBand(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer p = asta(helper, 2.5, 4.5);
+		p.setGameMode(GameType.CREATIVE); // no stamina cost
+		Asta.setMastery(p, AstaConfig.MASTERY_MAX);
+		net.minecraft.world.entity.monster.Husk dummy = net.minecraft.world.entity.EntityType.HUSK.create(level);
+		dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000.0);
+		dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0.0);
+		dummy.setNoAi(true);
+		dummy.setHealth(1000f);
+		Vec3 dAt = helper.absoluteVec(new Vec3(5.5, 2.0, 4.5));
+		dummy.moveTo(dAt.x, dAt.y, dAt.z, 90f, 0f);
+		level.addFreshEntity(dummy);
+		java.util.Map<AstaDamageTable.Cast, Float> dealt = new java.util.IdentityHashMap<>();
+		Asta.hitListener = (cast, amount) -> dealt.merge(cast, amount, Float::sum);
+		AstaForm[] forms = AstaForm.values();
+		int slot = 100;
+		int[] tick = { 0 };
+		helper.onEachTick(() -> {
+			int t = tick[0]++;
+			if (t % slot == 0) {
+				int i = t / slot;
+				int fi = i / PLAYED.length, mi = i % PLAYED.length;
+				if (fi < forms.length) {
+					if (mi == 0) {
+						Asta.setForm(p, forms[fi]);
+					}
+					Asta.clearCooldowns(p);
+					Vec3 me = helper.absoluteVec(new Vec3(2.5, 2.0, 4.5));
+					p.teleportTo(level, me.x, me.y, me.z, -90f, 0f);
+					dummy.teleportTo(dAt.x, dAt.y, dAt.z);
+					dummy.setHealth(1000f);
+					AstaMoves.use(p, PLAYED[mi]);
+				}
+			}
+			Asta.tick(p);
+		});
+		helper.runAtTickTime(slot * PLAYED.length * forms.length + 20, () -> {
+			Asta.hitListener = null;
+			helper.assertTrue(dealt.size() >= forms.length * 6, "most of the moves landed on the dummy (" + dealt.size() + " casts)");
+			for (var e : dealt.entrySet()) {
+				AstaDamageTable.Cast c = e.getKey();
+				helper.assertTrue(e.getValue() <= c.cap + 0.01f, c.row + " in " + c.form + " dealt " + e.getValue() + " (cap " + c.cap + ")");
+				helper.assertTrue(c.cap <= c.row.band.max(c.form) && c.cap <= 60f, c.row + " cap " + c.cap + " is past its band");
+			}
+			dummy.discard();
+			Asta.setForm(p, AstaForm.BASE);
+			Asta.revoke(p);
+			p.discard();
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

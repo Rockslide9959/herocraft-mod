@@ -198,6 +198,8 @@
 		"EyeGuyFarSightFovMixin",
 		"SilverSurferSkinMixin",
 		"AstaPlayerRenderMixin",
+		"AstaPoseMixin",
+		"AstaHandsMixin",
     "PotaraSkinMixin",
     "SaiyanShellSkinMixin",
     "SaiyanShellLightMixin",

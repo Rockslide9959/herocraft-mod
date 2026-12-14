@@ -33,7 +33,40 @@ public class AstaUnionRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 	public AstaUnionRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new Model(), Animatable.INSTANCE);
 		addRenderLayer(new AutoGlowingGeoLayer<>(this));
+		// v0.18.7 rework: his drawn sword in the right hand, held out ahead of the fist when the arm hangs
+		addRenderLayer(new software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer<>(this) {
+			@Override
+			protected net.minecraft.world.item.ItemStack getStackForBone(software.bernie.geckolib.cache.object.GeoBone bone, Animatable a) {
+				return "right_arm".equals(bone.getName()) && getCurrentEntity() != null ? getCurrentEntity().getMainHandItem() : null;
+			}
+
+			@Override
+			public void renderForBone(com.mojang.blaze3d.vertex.PoseStack pose, Animatable a, software.bernie.geckolib.cache.object.GeoBone bone,
+					net.minecraft.client.renderer.RenderType type, net.minecraft.client.renderer.MultiBufferSource buffers, com.mojang.blaze3d.vertex.VertexConsumer vc,
+					float partial, int light, int overlay) {
+				net.minecraft.world.item.ItemStack stack = getStackForBone(bone, a);
+				com.projecthero.mod.asta.AstaSword w = stack == null ? null : AstaPose.sword(stack);
+				if (w == null) {
+					return;
+				}
+				float size = w == com.projecthero.mod.asta.AstaSword.SLAYER ? 1.7f : 1.4f;
+				pose.pushPose();
+				software.bernie.geckolib.util.RenderUtil.translateToPivotPoint(pose, bone);
+				pose.translate(-1f / 16f, -10.5f / 16f, 0f); // the fist
+				pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UNION_SWORD_TILT));
+				pose.translate(0f, -0.40f * size, 0f);
+				pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90f));
+				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-135f));
+				pose.scale(size, size, size);
+				net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(getCurrentEntity(), stack,
+						net.minecraft.world.item.ItemDisplayContext.NONE, false, pose, buffers, getCurrentEntity().level(), light, overlay, getCurrentEntity().getId());
+				pose.popPose();
+			}
+		});
 	}
+
+	/** Down along the arm turned this far about the wrist: the blade ahead of the fist. */
+	static final float UNION_SWORD_TILT = 0f; // round 3: along the arm (the Oathbreaker grip); a wrist turn here laid it out sideways
 
 	public static void rebuild(EntityRendererProvider.Context ctx) {
 		instance = new AstaUnionRenderer(ctx);
@@ -49,7 +82,12 @@ public class AstaUnionRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 		private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.devil_union.walk");
 		private static final RawAnimation FLY = RawAnimation.begin().thenLoop("animation.devil_union.fly");
 		private static final RawAnimation ATTACK = RawAnimation.begin().thenLoop("animation.devil_union.attack");
+		private static final RawAnimation CHOP = RawAnimation.begin().thenLoop("animation.devil_union.chop");
+		private static final RawAnimation RAISE = RawAnimation.begin().thenLoop("animation.devil_union.raise");
+		private static final RawAnimation SPIN = RawAnimation.begin().thenLoop("animation.devil_union.spin");
 		private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+		/** Entity id -> the clip start last played (a new move restarts its clip). Ids only. */
+		private static final java.util.Map<Integer, Long> STARTED = new java.util.HashMap<>();
 
 		private Animatable() {
 		}
@@ -67,6 +105,25 @@ public class AstaUnionRenderer extends GeoReplacedEntityRenderer<AbstractClientP
 		private PlayState main(AnimationState<Animatable> state) {
 			if (!(state.getData(DataTickets.ENTITY) instanceof Player p)) {
 				return PlayState.STOP;
+			}
+			// v0.18.7 rework: each move's clip ({@code AstaAnim}) as the body's own cut
+			com.projecthero.mod.asta.data.AstaState s = Asta.peek(p);
+			if (s != null && s.anim != com.projecthero.mod.asta.AstaAnim.NONE
+					&& p.level().getGameTime() - s.animAt < com.projecthero.mod.asta.AstaAnim.length(s.anim)) {
+				RawAnimation clip = switch (s.anim) {
+					case com.projecthero.mod.asta.AstaAnim.OVERHEAD, com.projecthero.mod.asta.AstaAnim.BIG_CHOP, com.projecthero.mod.asta.AstaAnim.PLUNGE -> CHOP;
+					case com.projecthero.mod.asta.AstaAnim.RAISE, com.projecthero.mod.asta.AstaAnim.GUARD -> RAISE;
+					case com.projecthero.mod.asta.AstaAnim.SPIN -> SPIN;
+					default -> ATTACK;
+				};
+				Long seen = STARTED.put(p.getId(), s.animAt);
+				if (seen == null || seen != s.animAt) {
+					state.getController().forceAnimationReset();
+				}
+				if (STARTED.size() > 256) {
+					STARTED.clear();
+				}
+				return state.setAndContinue(clip);
 			}
 			if (p.swinging) {
 				return state.setAndContinue(ATTACK);

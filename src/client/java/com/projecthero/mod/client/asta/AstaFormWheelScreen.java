@@ -200,7 +200,10 @@ public final class AstaFormWheelScreen extends Screen {
 		AstaForm shown = hovered >= 0 ? forms.get(hovered) : cur;
 		Component why = hovered < 0 || shown == cur ? null : refusal(p, shown);
 		text(g, Component.translatable(shown.nameKey()), cx, cy - 12, disc * 1.7f, 0.9f, colour(shown));
-		text(g, Component.translatable("screen.projecthero.asta.form_wheel.power", Math.round(shown.damage * 100f)), cx, cy, disc * 1.7f, 0.8f, TEXT);
+		float[] moves = com.projecthero.mod.asta.AstaDamageTable.range(shown, com.projecthero.mod.asta.AstaDamageTable.Band.REGULAR);
+		float[] supers = com.projecthero.mod.asta.AstaDamageTable.range(shown, com.projecthero.mod.asta.AstaDamageTable.Band.ULTIMATE);
+		text(g, Component.translatable("screen.projecthero.asta.form_wheel.power", Math.round(moves[0]), Math.round(moves[1]), Math.round(supers[1])), cx, cy,
+				disc * 1.7f, 0.8f, TEXT);
 		Component sub = hovered < 0 || shown == cur ? Component.translatable("screen.projecthero.asta.form_wheel.keep")
 				: shown == AstaForm.DEVIL_UNION && !Asta.peek(p).devilUnion && why == null ? Component.translatable("screen.projecthero.asta.form_wheel.inner")
 						: why != null ? Component.translatable("screen.projecthero.asta.form_wheel.locked") : Component.translatable("screen.projecthero.asta.form_wheel.go");

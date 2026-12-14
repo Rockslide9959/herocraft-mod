@@ -34,6 +34,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation PARTS = ProjectHeroMod.id("textures/entity/asta/asta_parts.png");
+	private static final ResourceLocation WING = ProjectHeroMod.id("textures/entity/asta/asta_wing.png");
 	private static ModelPart horn, wing;
 
 	public AstaLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -51,16 +52,30 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 				PartPose.offsetAndRotation(0f, -2f, 0f, -0.3f, 0f, 0f));
 		mid.addOrReplaceChild("tip", CubeListBuilder.create().texOffs(16, 0).addBox(-0.5f, -2.5f, -0.5f, 1, 3, 1),
 				PartPose.offsetAndRotation(0f, -1.8f, 0f, -0.35f, 0f, 0f));
-		root.addOrReplaceChild("wing", CubeListBuilder.create().texOffs(0, 16).addBox(0f, -14f, 0f, 16, 20, 0), PartPose.ZERO);
 		ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
 		horn = baked.getChild("horn");
-		wing = baked.getChild("wing");
+		// v0.18.7 rework (user: see-through forms looked bad): a solid wing -- a bar along the top, five 1-px feathers hanging from it,
+		// longest towards the tip, each fanned a little further back; its own fully opaque texture
+		MeshDefinition wm = new MeshDefinition();
+		PartDefinition w = wm.getRoot().addOrReplaceChild("wing", CubeListBuilder.create().texOffs(0, 0).addBox(0f, -2f, -1f, 16, 2, 2), PartPose.ZERO);
+		int[] len = { 9, 12, 14, 15, 13 };
+		for (int k = 0; k < 5; k++) {
+			w.addOrReplaceChild("feather" + k, CubeListBuilder.create().texOffs(k * 8, 8).addBox(-1.6f, 0f, -0.5f, 3.2f, len[k], 1f),
+					PartPose.offsetAndRotation(1.8f + k * 3.2f, -0.5f, 0.3f * k, 0.06f * k, 0f, -0.08f + 0.05f * k));
+		}
+		wing = LayerDefinition.create(wm, 64, 32).bakeRoot().getChild("wing");
 	}
 
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float limb, float limbAmount, float partial,
 			float age, float netYaw, float pitch) {
-		if (!Asta.hasPower(p) || p.isInvisible()) {
+		if (p.isInvisible()) {
+			return;
+		}
+		if (AstaPose.holds(p)) {
+			AstaPose.renderThirdPerson(p, getParentModel(), pose, buffers, light); // v0.18.7 rework: the sword along each cut
+		}
+		if (!Asta.hasPower(p)) {
 			return;
 		}
 		AstaForm f = Asta.form(p);
@@ -103,13 +118,14 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			float sx = side == 0 ? -1f : 1f;
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
-			pose.translate(sx * 1.2f / 16f, 3.5f / 16f, 2.2f / 16f);
+			pose.translate(sx * 1.2f / 16f, 1.5f / 16f, 2.2f / 16f);
 			float spread = (flying ? 0.35f : 0.85f) + beat * (flying ? 0.45f : 0.08f);
 			pose.mulPose(Axis.YP.rotation(sx > 0 ? -spread : Mth.PI + spread));
 			pose.mulPose(Axis.ZP.rotation(sx * 0f + (flying ? 0.1f : 0.25f) * (sx > 0 ? 1f : -1f)));
-			float s = both ? 1f : 0.85f;
+			float s = both ? 1f : 0.9f;
 			pose.scale(s, s, s);
-			wing.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+			pose.mulPose(Axis.ZP.rotation(-0.35f)); // the bar rises from the shoulder, feathers hang below
+			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
 			pose.popPose();
 		}
 	}

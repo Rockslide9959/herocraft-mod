@@ -64,7 +64,9 @@ public final class AstaFilmHarness implements ClientModInitializer {
 	private static BlockPos base, tower, altar;
 	private static File out, rec;
 	/** run/astafilm.flag line 2 = "quick": only the refusal and the first-person sword stills. */
-	private static boolean quick;
+	private static boolean quick, moves;
+	/** run/astafilm.flag line 3 = a comma list of form names to film (moves mode); empty = all. */
+	private static String only = "";
 	private static int recFrom, recN, recEvery = 2;
 	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
 	/** The camera: an offset from the player ({@link #camRel}, looking at the player + camY), or a fixed spot looking at camLook. */
@@ -82,6 +84,8 @@ public final class AstaFilmHarness implements ClientModInitializer {
 			String[] lines = Files.readString(flag).trim().split("\\R");
 			out = new File(lines[0].trim());
 			quick = lines.length > 1 && lines[1].trim().equals("quick");
+			moves = lines.length > 1 && lines[1].trim().equals("moves");
+			only = lines.length > 2 ? lines[2].trim() : "";
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -89,7 +93,7 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(AstaFilmHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(moves ? 1_200_000L : 540_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -586,7 +590,144 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	// ---------------------------------------------------------------- v0.18.7 rework: every move of every form, third person then first person
+	private static final Object[][] MOVES = {
+			{ AstaAbilityManager.COMBO, "combo", 48 }, { AstaAbilityManager.THRUST, "thrust", 24 }, { AstaAbilityManager.SLASH, "slash", 28 },
+			{ AstaAbilityManager.RETURN, "return", 30 }, { AstaAbilityManager.TOSS, "toss", 56 }, { AstaAbilityManager.LEAP, "leap", 30 },
+			{ AstaAbilityManager.DODGE, "dodge", 22 }, { AstaAbilityManager.PARRY, "parry", 24 }, { AstaAbilityManager.SMASH, "smash", 50 },
+			{ AstaAbilityManager.CLEANSE, "cleanse", 30 }, { AstaAbilityManager.CLEAVE, "cleave", 56 }, { AstaAbilityManager.RUSH, "rush", 74 },
+			{ AstaAbilityManager.BLINK, "blink", 54 } };
+
+	private static void fire(Minecraft mc, String move, int when) {
+		at(when, () -> server(mc, p -> {
+			home(p);
+			p.setYRot(180f);
+			p.setXRot(4f);
+			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 4f);
+		}));
+		at(when + 1, () -> use(mc, move));
+		if (move.equals(AstaAbilityManager.COMBO)) { // the three cuts of the chain
+			at(when + 14, () -> use(mc, move));
+			at(when + 28, () -> use(mc, move));
+		}
+	}
+
+	private static void crowd(ServerPlayer p) {
+		for (net.minecraft.world.entity.monster.Zombie z : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, p.getBoundingBox().inflate(40))) {
+			z.discard();
+		}
+		dummy(p, 3.4);
+		for (int i = 0; i < 2; i++) {
+			net.minecraft.world.entity.monster.Husk z = EntityType.HUSK.create(p.serverLevel());
+			z.setNoAi(true);
+			z.moveTo(base.getX() + 0.5 + (i == 0 ? -3 : 3), base.getY(), base.getZ() + 0.5 - 2.5, 0f, 0f);
+			z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+			z.setHealth(1000);
+			p.serverLevel().addFreshEntity(z);
+		}
+	}
+
+	private static int planMoves(Minecraft mc, int t) {
+		Vec3[] views = { new Vec3(0, 0.2, -2.6), new Vec3(-2.6, 0.2, 0), new Vec3(0, 0.3, 2.6) };
+		String[] vn = { "front", "side", "back" };
+		int s = t;
+		at(s, () -> server(mc, p -> {
+			if (!Asta.hasPower(p)) {
+				Asta.grant(p);
+			}
+			Asta.unlockKatana(p);
+			Asta.unlockDevilUnion(p);
+			Asta.setMastery(p, AstaConfig.MASTERY_MAX);
+			Asta.setSword(p, AstaSword.SLAYER);
+		}));
+		s += 6;
+		for (AstaForm f : AstaForm.values()) {
+			String n = f.name().toLowerCase(java.util.Locale.ROOT);
+			if (!only.isEmpty() && !java.util.Arrays.asList(only.split(",")).contains(n)) {
+				continue;
+			}
+			int f0 = s;
+			at(f0, () -> {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, p -> {
+					Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+					Asta.setForm(p, f);
+					home(p);
+					for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(80))) {
+						g.discard();
+					}
+				});
+			});
+			for (int i = 0; i < views.length; i++) { // stills: front, side, back, close
+				int k = i;
+				at(f0 + 16 + i * 8, () -> {
+					camY = 1.0;
+					camRel = views[k];
+					mc.gui.getChat().clearMessages(false);
+				});
+				at(f0 + 22 + i * 8, () -> shot(mc, "form_" + n + "_" + vn[k]));
+			}
+			s = f0 + 22 + views.length * 8 + 4;
+			for (Object[] m : MOVES) {
+				String id = (String) m[0], mn = (String) m[1];
+				int d = (Integer) m[2];
+				int m0 = s;
+				at(m0, () -> {
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					camY = 1.1;
+					camRel = new Vec3(3.4, 1.3, -1.5);
+					server(mc, p -> {
+						Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+						Asta.clearCooldowns(p);
+						if (Asta.form(p) != f) {
+							Asta.setForm(p, f);
+						}
+						crowd(p);
+					});
+					mc.gui.getChat().clearMessages(false);
+				});
+				at(m0 + 4, () -> record("move_" + n + "_" + mn, m0 + 4, 2));
+				fire(mc, id, m0 + 6);
+				int fp = m0 + 8 + d;
+				at(fp, () -> {
+					camRel = null;
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+					mc.gui.getChat().clearMessages(false);
+					server(mc, p -> {
+						Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+						Asta.clearCooldowns(p);
+						if (Asta.form(p) != f) {
+							Asta.setForm(p, f);
+						}
+						crowd(p);
+					});
+				});
+				fire(mc, id, fp + 4);
+				at(fp + 6 + d, () -> {
+					rec = null;
+					server(mc, p -> {
+						if (Asta.isFlying(p)) {
+							AstaMoves.use(p, AstaAbilityManager.LEAP);
+						}
+					});
+				});
+				s = fp + 10 + d;
+			}
+		}
+		return s;
+	}
+
 	private static void plan(Minecraft mc) {
+		if (moves) {
+			mc.options.hideGui = false;
+			int t = planMoves(mc, 0);
+			at(t + 4, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			System.out.println("[HARNESS] plan length " + t + " ticks");
+			return;
+		}
 		if (quick) {
 			mc.options.hideGui = false;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -640,6 +781,10 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		}
 		if (s % 10 == 0) {
 			mc.getToasts().clear();
+			if (moves) {
+				mc.gui.getChat().clearMessages(false);
+				mc.gui.clear(); // the title too
+			}
 		}
 		if (orbit >= 0 && tower != null) {
 			orbit += Math.PI * 2 / 180;
