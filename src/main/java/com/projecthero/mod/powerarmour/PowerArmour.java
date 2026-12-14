@@ -224,6 +224,7 @@ public final class PowerArmour {
 				|| com.projecthero.mod.maxsteel.MaxSteel.isTransformed(player)
 				|| com.projecthero.mod.shazam.Shazam.transformed(player)
 				|| com.projecthero.mod.miraculous.Miraculous.transformed(player)
+				|| com.projecthero.mod.dinocharge.Rangers.transformed(player) // v0.18.7
 				|| com.projecthero.mod.symbiote.Symbiote.isActive(player)
 				|| com.projecthero.mod.thorarmor.ThorArmor.isWearing(player);
 	}

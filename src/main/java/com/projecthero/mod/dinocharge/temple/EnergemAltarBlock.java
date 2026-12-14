@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.18.2: the Energem Altar at the heart of a Dino Charge Temple. {@link #COLOR}: which Energem it holds (Kwami order: red,
+ * v0.18.2: the Energem Altar at the heart of a Dino Charge Temple. {@link #COLOR}: which Energem it holds (Energem order: red,
  * black, blue, green, pink); {@link #PHASE}: 0 ready (the Energem floats and glows above it), 1 dark (three failed trials,
  * 5 minutes), 2 empty (taken: the temple is spent). Right-click: {@link EnergemTrial#tryStart}.
  */

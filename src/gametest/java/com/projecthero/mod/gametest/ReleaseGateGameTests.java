@@ -65,10 +65,8 @@ public class ReleaseGateGameTests implements FabricGameTest {
 			helper.assertFalse(Gambit.grant(p), "Gambit.grant refuses");
 			helper.assertFalse(AdamWarlock.grant(p), "AdamWarlock.grant refuses (the Birthing Pod)");
 			helper.assertFalse(Arthur.grant(p), "Arthur.grant refuses (the Sword in the Stone)");
-			for (Kwami k : Kwami.values()) {
-				if (k.ranger()) {
-					helper.assertFalse(Miraculous.grant(p, k), k + ": the Energem refuses");
-				}
+			for (com.projecthero.mod.dinocharge.Energem k : com.projecthero.mod.dinocharge.Energem.values()) {
+				helper.assertFalse(com.projecthero.mod.dinocharge.Rangers.grant(p, k), k + ": the Energem refuses");
 			}
 			List<String> pool = Mutants.candidates(p).stream().map(Mutants.Mutant::key).toList();
 			helper.assertFalse(pool.contains("rogue") || pool.contains("gambit"), "the X-Gene pool skips Rogue and Gambit: " + pool);

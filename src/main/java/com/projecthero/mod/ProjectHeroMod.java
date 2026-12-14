@@ -152,6 +152,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.stand.StandMod.initialize();
 		// v0.16.6: the Miraculous Kwamis -- Tikki / Ladybug, Plagg / Cat Noir, Trixx / Rena Rouge (core + three kits)
 		com.projecthero.mod.miraculous.MiraculousMod.initialize();
+		com.projecthero.mod.dinocharge.DinoCharge.initialize(); // v0.18.7: Power Rangers Dino Charge, its own power (was inside MiraculousMod)
 		// v0.16.7: the Quirks -- Hellflame, Overhaul, Engine, Dark Shadow, Erasure, Explosion, Zero Gravity (core + seven kits)
 		com.projecthero.mod.quirk.QuirkMod.initialize();
 		// v0.16.6: the spawn-in callings -- 5% the Green Lantern ring, else 5% a Miraculous, offered on a player's first spawn

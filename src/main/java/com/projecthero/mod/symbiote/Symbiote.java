@@ -199,6 +199,7 @@ public final class Symbiote {
 				|| com.projecthero.mod.blackpanther.BlackPanther.suited(player)
 				|| com.projecthero.mod.maxsteel.MaxSteel.isTransformed(player)
 				|| com.projecthero.mod.miraculous.Miraculous.transformed(player)
+				|| com.projecthero.mod.dinocharge.Rangers.transformed(player) // v0.18.7
 				|| com.projecthero.mod.thorarmor.ThorArmor.isWearing(player)
 				|| otherPowerSuitWorn(player);
 	}

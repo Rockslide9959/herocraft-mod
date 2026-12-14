@@ -247,7 +247,6 @@ public final class Miraculous {
 			case MULLO -> com.projecthero.mod.miraculous.item.MiraculousItems.CHEESE_WEDGE; // v0.17.1
 			case POLLEN -> net.minecraft.world.item.Items.HONEYCOMB; // v0.17.2
 			case LONGG -> net.minecraft.world.item.Items.COOKED_SALMON; // v0.17.3
-			case RED_ENERGEM, BLACK_ENERGEM, BLUE_ENERGEM, GREEN_ENERGEM, PINK_ENERGEM -> net.minecraft.world.item.Items.AIR; // v0.18.2: Rangers eat nothing (the Charger recharges)
 		};
 	}
 
@@ -267,9 +266,6 @@ public final class Miraculous {
 		Kwami k = kwami(player);
 		if (k == null || stack.isEmpty()) {
 			return false;
-		}
-		if (k.ranger()) {
-			return false; // v0.18.2: a Ranger's Charger recharges on its own
 		}
 		boolean favourite = stack.is(foodOf(k));
 		// v0.16.6 (user): 10 pieces of any other food will do instead of the favourite
@@ -412,9 +408,6 @@ public final class Miraculous {
 
 	/** A jewel / the command. False if refused (already holds this Kwami, UniquePowers). */
 	public static boolean grant(ServerPlayer player, Kwami kwami) {
-		if (kwami.ranger() && com.projecthero.mod.hero.ReleaseGate.hidesHero(kwami.heroKey)) {
-			return false; // v0.18.2: the Dino Charge Rangers are held back from the public release
-		}
 		MiraculousState s = state(player);
 		if (s.hasPower && kwami.id.equals(s.kwami)) {
 			return false;
@@ -424,6 +417,9 @@ public final class Miraculous {
 		}
 		if (s.hasPower) {
 			revoke(player);
+		}
+		if (com.projecthero.mod.dinocharge.Rangers.hasPower(player)) {
+			com.projecthero.mod.dinocharge.Rangers.revoke(player); // v0.18.7: one Primary power (the Rangers have their own core now)
 		}
 		HeroTiers.claimPrimary(player, kwami.heroKey);
 		MiraculousState n = new MiraculousState();
@@ -458,9 +454,6 @@ public final class Miraculous {
 		}
 		revoke(player);
 		ItemStack jewel = new ItemStack(com.projecthero.mod.miraculous.item.MiraculousItems.jewelOf(k));
-		if (k.ranger()) {
-			com.projecthero.mod.dinocharge.DinoChargeItems.bond(jewel, player); // v0.18.2: yours to put back on, no new Trial
-		}
 		if (!player.getInventory().add(jewel)) {
 			player.drop(jewel, false);
 		}
@@ -554,7 +547,7 @@ public final class Miraculous {
 	public static void toggleKwamiHidden(ServerPlayer player) {
 		MiraculousState s = state(player);
 		Kwami k = Kwami.byId(s.kwami);
-		if (!s.hasPower || k == null || k.ranger() || !player.isAlive() || player.isSpectator()) {
+		if (!s.hasPower || k == null || !player.isAlive() || player.isSpectator()) {
 			return;
 		}
 		if (s.transformed) {
@@ -589,12 +582,6 @@ public final class Miraculous {
 		}
 		// v0.16.7: Erased (Eraser Head) -- the phrase does nothing
 		if (com.projecthero.mod.hero.PowerSuppression.refuse(player)) {
-			return;
-		}
-		if (k.ranger() && s.hungry) {
-			// v0.18.2 (user): the Dino Charger recharges for 90 s after every power-down
-			say(player, "message.projecthero.dinocharge.recharging", ChatFormatting.GOLD,
-					com.projecthero.mod.dinocharge.DinoCharge.rechargeSecondsLeft(player));
 			return;
 		}
 		if (s.kwamiHidden) {
@@ -646,16 +633,13 @@ public final class Miraculous {
 			n.animStart = now;
 			n.vals.clear();
 			n.vecs.clear();
-			if (Kwami.byId(s.kwami) != null && Kwami.byId(s.kwami).ranger()) {
-				n.vals.put(com.projecthero.mod.dinocharge.DinoCharge.V_RECHARGE_AT, now + com.projecthero.mod.dinocharge.DinoCharge.RECHARGE_TICKS); // v0.18.2
-			}
 		});
 		MiraculousStats.reconcile(player);
 		KwamiCompanion.mood(player, KwamiEntity.MODE_POP_TIRED, MiraculousConfig.POP_TIRED_TICKS);
 		sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 0.9f);
 		sound(player, SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.7f);
 		Kwami k = Kwami.byId(s.kwami);
-		if (k != null && !exhausted && !k.ranger()) {
+		if (k != null && !exhausted) {
 			KwamiCompanion.say(player, "message.projecthero.miraculous.tired." + k.id);
 		}
 	}
@@ -682,15 +666,6 @@ public final class Miraculous {
 		}
 		if (player.tickCount % 20 == 0) {
 			MiraculousStats.reconcile(player);
-		}
-		// v0.18.2: a Ranger's Charger is recharged
-		if (s.hungry && !s.transformed && com.projecthero.mod.dinocharge.DinoCharge.rechargeDone(player, s)) {
-			edit(player, n -> {
-				n.hungry = false;
-				n.vals.remove(com.projecthero.mod.dinocharge.DinoCharge.V_RECHARGE_AT);
-			});
-			com.projecthero.mod.dinocharge.DinoCharge.onRecharged(player);
-			s = state(player);
 		}
 		// v0.16.6: the end of a meal
 		long eatUntil = s.val(V_EAT_UNTIL);
@@ -765,9 +740,7 @@ public final class Miraculous {
 			return;
 		}
 		long now = player.level().getGameTime();
-		boolean ranger = Kwami.byId(s.kwami) != null && Kwami.byId(s.kwami).ranger();
 		edit(player, n -> {
-			boolean wasMorphed = n.transformed;
 			n.hungry = n.hungry || n.transformed;
 			n.transformed = false;
 			n.formChangeAt = 0L;
@@ -776,11 +749,6 @@ public final class Miraculous {
 			n.abilityReadyAt.clear();
 			n.vals.clear();
 			n.vecs.clear();
-			if (ranger && n.hungry) {
-				// v0.18.2: dying morphed spends the Charger too (a fresh 90 s from the respawn)
-				n.vals.put(com.projecthero.mod.dinocharge.DinoCharge.V_RECHARGE_AT, now + (wasMorphed || s.val(com.projecthero.mod.dinocharge.DinoCharge.V_RECHARGE_AT) == 0L
-						? com.projecthero.mod.dinocharge.DinoCharge.RECHARGE_TICKS : Math.max(0L, s.val(com.projecthero.mod.dinocharge.DinoCharge.V_RECHARGE_AT) - now)));
-			}
 		});
 		MiraculousStats.reconcile(player);
 	}

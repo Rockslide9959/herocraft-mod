@@ -374,6 +374,11 @@ public final class AbilityRouter {
 			com.projecthero.mod.speedforce.SpeedForceAbilityManager.handle(player, slot, pressed);
 			return;
 		}
+		// v0.18.7: a Dino Charge Ranger (their own core), on the same terms
+		if (com.projecthero.mod.dinocharge.RangerAbilityManager.hasContext(player)) {
+			com.projecthero.mod.dinocharge.RangerAbilityManager.handle(player, slot, pressed);
+			return;
+		}
 		// v0.16.6: a Miraculous holder (Ladybug / Cat Noir / Rena Rouge), on the same terms
 		if (com.projecthero.mod.miraculous.MiraculousAbilityManager.hasContext(player)) {
 			com.projecthero.mod.miraculous.MiraculousAbilityManager.handle(player, slot, pressed);
@@ -518,6 +523,7 @@ public final class AbilityRouter {
 		com.projecthero.mod.stand.Stands.tick(player);
 		// v0.16.6: the Miraculous holders -- the countdown, the Kwami, the running moves
 		com.projecthero.mod.miraculous.Miraculous.tick(player);
+		com.projecthero.mod.dinocharge.Rangers.tick(player); // v0.18.7
 		// v0.16.7: the Quirk holders -- the meter, overload, the running moves
 		com.projecthero.mod.quirk.Quirks.tick(player);
 		// v0.16.5: Cyborg -- the Power Core, passives, the running moves, hacked machines

@@ -18,8 +18,8 @@ import com.projecthero.mod.dinocharge.temple.EnergemAltarBlock;
 import com.projecthero.mod.dinocharge.temple.EnergemAltarBlockEntity;
 import com.projecthero.mod.event.EventBossBar;
 import com.projecthero.mod.hero.UniquePowers;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -82,14 +82,14 @@ public final class EnergemTrial {
 		final UUID player;
 		final ResourceKey<Level> dim;
 		final BlockPos altar;
-		final Kwami ranger;
+		final Energem ranger;
 		final UUID messenger;
 		final List<UUID> vivix = new ArrayList<>();
 		final EventBossBar bar = new EventBossBar(UUID.randomUUID(), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS, false);
 		int age;
 		int wave;
 
-		Quest(UUID player, ResourceKey<Level> dim, BlockPos altar, Kwami ranger, UUID messenger) {
+		Quest(UUID player, ResourceKey<Level> dim, BlockPos altar, Energem ranger, UUID messenger) {
 			this.player = player;
 			this.dim = dim;
 			this.altar = altar;
@@ -205,12 +205,12 @@ public final class EnergemTrial {
 	}
 
 	private static @Nullable BlockState reroll(ServerPlayer p, ServerLevel level, BlockPos altar, BlockState state) {
-		Kwami k = DinoTempleWorldgen.rangerOf(state);
+		Energem k = DinoTempleWorldgen.rangerOf(state);
 		if (UniquePowers.blockingHolder(p, k.heroKey) == null) {
 			return state;
 		}
-		List<Kwami> free = new ArrayList<>();
-		for (Kwami o : DinoTempleWorldgen.order()) {
+		List<Energem> free = new ArrayList<>();
+		for (Energem o : DinoTempleWorldgen.order()) {
 			if (UniquePowers.blockingHolder(p, o.heroKey) == null) {
 				free.add(o);
 			}
@@ -251,7 +251,7 @@ public final class EnergemTrial {
 	// ---------------------------------------------------------------- part 2: the Messenger
 
 	/** Starts the Messenger quest (also the gametests' / commands' way in, skipping the minigame). */
-	public static @Nullable Quest startQuest(ServerPlayer p, ServerLevel level, BlockPos altar, Kwami ranger, @Nullable EnergemAltarBlockEntity be) {
+	public static @Nullable Quest startQuest(ServerPlayer p, ServerLevel level, BlockPos altar, Energem ranger, @Nullable EnergemAltarBlockEntity be) {
 		BlockPos spot = be != null && be.entrance() != null ? surface(level, be.entrance()) : open(level, altar.south(2));
 		Villager m = EntityType.VILLAGER.create(level);
 		if (m == null) {
@@ -422,7 +422,7 @@ public final class EnergemTrial {
 		level.playSound(null, p.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1.2f);
 		p.displayClientMessage(Component.translatable("message.projecthero.dinocharge.trial.won",
 				Component.translatable("projecthero.hero_tier." + q.ranger.heroKey)).withStyle(ChatFormatting.GOLD), false);
-		if (!Miraculous.grant(p, q.ranger)) {
+		if (!Rangers.grant(p, q.ranger)) {
 			// refused (unique powers, the Omnitrix): the Energem is still theirs, bonded, to use later
 			ItemStack gem = new ItemStack(DinoChargeItems.energemOf(q.ranger));
 			DinoChargeItems.bond(gem, p);

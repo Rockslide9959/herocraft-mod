@@ -1,5 +1,8 @@
 # Power Rangers Dino Charge -- design (v0.18.2, DESIGN ONLY, user picks in)
 
+> **v0.18.7 rework:** Dino Charge is its own power now (no Miraculous core), has no timer, and each Ranger rides a Zord that can
+> combine into the Megazord. Section 13 is current; sections 2-4 still describe the v0.18.2 countdown and recharge, which are gone.
+
 Status: **design, no code.** The user answered the first round of questions (2026-12-05); their picks are marked
 **(user)**. What's still open is at the bottom, each with a recommended answer.
 
@@ -215,3 +218,59 @@ the controls table from the kit's `idsOf`. A `GuidebookHint` the first time you 
 - Recharge, Super Charge time and Team Bond are text lines on the Miraculous HUD.
 - No first-person suit sleeve yet: the first-person arm shows the player's own skin.
 - No lectern hint book in the temple. The pedestal candle stays lit after the Energem is taken.
+
+## 13. v0.18.7 rework (user)
+
+User: "make power rangers their own power please instead of copying the miraculous please also make the megazords last longer
+please, also add a way for the power rangers to summon and ride their megazords ... also make the megazords and vfx and
+animations better". Answers: Rangers never power down on their own, only the Zords have cooldowns; each Ranger rides their own
+Zord and the team rides the Megazord; Zords last until dismissed.
+
+### Its own power
+- `dinocharge/`: `Rangers` (core), `RangerState` (attachment `projecthero:ranger_state`), `RangerKits`, `RangerStats`,
+  `RangerAbilityManager`, `RangerPhrases`, `RangerDamage`, `Energem`. The Energem entries are gone from `Kwami`.
+- Migration: `Rangers.migrate` on join moves an old Miraculous-state Ranger (same Energem, morphed flag, cooldowns, `dc_*` vals
+  such as Team Bond) and clears the Miraculous state. The old once-a-morph flags are dropped.
+- **No countdown, no recharge.** Morphed until "Power down!", downed or revoked. The 90 s Charger recharge only existed because
+  of the forced power-down, so it is gone; the 1 s toggle debounce stays.
+- Super Charge: 45 s, then a 3-minute cooldown counted from its end. Zord Strike: 60 s cooldown (x0.7 in Super Charge).
+- Own HUD (Meter style): Ranger name, Zord status tag, Super tag/meter, the Zord's health while riding, R G Z X C V boxes
+  (the Z box fills during Shift + hold Z, the V box during hold V). No H/N boxes.
+
+### Zord Strike (Shift+Z tap)
+- Lives doubled (T-Rex/Tricera 44 t at 0.75 b/t, Para 32 t at 1.0, Stego 88, Raptor 320); damage per target unchanged (28).
+- Trails, ground dust, rings and an end burst; the renderer adds afterimages and a pulsing glow shell.
+
+### Rideable Zords (`dinocharge/zord`)
+- Shift + hold Z (1 s): summon (bursts out of the ground 5 blocks ahead, the Ranger climbs on at 2.2 s), dismiss, or split
+  the Megazord. One `ZordEntity` type; the kind sets the model, size and stats. GeckoLib rigs by
+  `scratchpad/gen_dino_zords_v0187.js`.
+- Health: T-Rex 340, Para 260, Stego 400, Raptor 240, Tricera 360 (slow self-repair). The rider takes no damage; hits land on
+  the Zord. Owner and squadmates cannot hurt it.
+- Cooldowns: 2 min after a dismiss or power-down, 5 min when destroyed. Logout/dimension change: home, no cooldown.
+- Keys while riding (lang `projecthero.dinocharge.zord_move.<id>`): R quick hit, G signature, C charge, X jump (Para: fly
+  on/off), Shift+Z tap finisher, Shift+V climb off (right-click to climb on), hold V "Megazord Formation!".
+
+| Zord | R | G | C | X | Shift+Z |
+|---|---|---|---|---|---|
+| T-Rex | Chomp 24 | Dino Roar 22 cone 14 + slow | Stampede 26 | Stomp Leap 22 ring 6 | Super Stomp 55 r10 |
+| Para | Tail Sweep 22 | Sonic Screech beam 9/4 t, 2 s | Dive 26 | Flight | Sonic Thunder Dive 50 r8 |
+| Stego | Tail Spikes 24 | Plate Burst 26 r9 | Armoured Roll 24 | Quake Hop 18 r6 | Plate Storm Slam 55 r10 |
+| Raptor | Claws 22 | Pounce 28 + stun | Dash 22 | Raptor Leap | Cyclone Slash 4x12 + 50 |
+| Tricera | Gore 24 | Horn Drill 7 x5 | Charge 28 | Hop | Drill Rampage 55 |
+
+### The Megazord
+- Formation: 3+ Zords (yours + squad allies', one per kind) within 30 blocks; hold V while riding or say it. 6 s scene; the
+  caller pilots, the others ride on the shoulders/back. 900 HP (scaled by the Zords' health on the way in).
+- Pilot: R Sword Combo 3x30, G T-Rex Roar Beam (8 every 4 t for 2 s, BeamClash), X Stomp 36 r12, hold C Guard (front x0.3,
+  4 s max), Shift+Z Dino Charge Megazord Final Strike 85 along 25 blocks, Shift + hold Z split (no cooldown).
+- Riders' assists (R, 6 s): Red Fire Bolt, Black Sonic Slow, Blue Stego Shield (-25% for 8 s), Green Hunter's Mark, Pink Drill Strike.
+- Destroyed: every Zord in it on the 5-minute cooldown.
+
+### Rules kept
+- Thor's bands: Zord moves capped at 60, the Final Strike alone 85. Bosses: 10% of max health a hit, 15% finishers, 20% the
+  Final Strike, never knocked back. Squadmates never hit (`HeroTargets`).
+- No griefing: nothing in the Zords or the Megazord changes a block (particles only).
+- No static collections: Zord state lives in `RangerState` vals (`core_zord_ready_at`, `core_zord_out`, `core_zord_mz`) and on
+  the entities.
+- `/dinozord summon|demo|form|split|ready` (op): testing and filming (demo spawns your other four Zords).

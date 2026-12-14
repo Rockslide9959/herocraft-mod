@@ -143,6 +143,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		// v0.17.2: Stands -- the Stand in the world (Stand users only), HUD, menu, the time stop
 		com.projecthero.mod.client.stand.StandClient.initialize();
 		com.projecthero.mod.client.miraculous.MiraculousClient.initialize();
+		com.projecthero.mod.client.dinocharge.RangerClient.initialize(); // v0.18.7: Dino Charge, its own power
 		// v0.16.7: the Quirks
 		com.projecthero.mod.client.quirk.QuirkClient.initialize();
 		// v0.16.5: Cyborg -- the plates layer, HUD, cannon beam / Defense Matrix, Scan outlines
@@ -1227,6 +1228,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 							|| com.projecthero.mod.ghostrider.GhostRider.hasPower(client.player)
 							|| com.projecthero.mod.stand.Stands.hasPower(client.player)
 							|| com.projecthero.mod.miraculous.Miraculous.hasPower(client.player)
+							|| com.projecthero.mod.dinocharge.Rangers.hasPower(client.player)
 							|| com.projecthero.mod.cyborg.Cyborg.hasPower(client.player)
 							|| com.projecthero.mod.bluebeetle.BlueBeetle.hasPower(client.player)
 							|| com.projecthero.mod.sentry.Sentry.hasPower(client.player))) {
@@ -1444,7 +1446,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		}
 		// v0.16.7 (user): a Miraculous holder holding Shift+N for 5 s takes the Miraculous off (a countdown on the action bar)
 		if (down && client.player != null && Screen.hasShiftDown()
-				&& com.projecthero.mod.miraculous.Miraculous.hasPower(client.player) && !mutationSelected(client)) {
+				&& (com.projecthero.mod.miraculous.Miraculous.hasPower(client.player) || com.projecthero.mod.dinocharge.Rangers.hasPower(client.player))
+				&& !mutationSelected(client)) {
 			miraculousTakeOffHold++;
 			int need = com.projecthero.mod.miraculous.MiraculousConfig.TAKE_OFF_HOLD_TICKS;
 			// v0.16.7 (user): a filling bar above the hotbar, not a countdown (MiraculousHud draws it)

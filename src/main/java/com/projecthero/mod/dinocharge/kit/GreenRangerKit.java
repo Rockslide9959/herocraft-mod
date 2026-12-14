@@ -4,8 +4,8 @@ import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -39,7 +39,7 @@ public final class GreenRangerKit extends RangerKit {
 	private static final ResourceLocation STEP_ID = ProjectHeroMod.id("raptor_sprint_step");
 
 	public GreenRangerKit() {
-		super(Kwami.GREEN_ENERGEM, ZORD, 20 * 60);
+		super(Energem.GREEN_ENERGEM, ZORD, 20 * 60);
 		moves(AbilitySlot.SLOT_2, CLAW_FLURRY, 70, CLAW_LUNGE, 120);
 		moves(AbilitySlot.SLOT_3, RAPTOR_SPRINT, 10, RAPTOR_POUNCE, 120);
 		moves(AbilitySlot.SLOT_4, AFTERIMAGE, 160);
@@ -124,7 +124,7 @@ public final class GreenRangerKit extends RangerKit {
 		}
 		cd(p, RAPTOR_SPRINT);
 		boolean on = val(p, V_SPRINT) == 0L;
-		Miraculous.setVal(p, V_SPRINT, on ? 1L : 0L);
+		Rangers.setVal(p, V_SPRINT, on ? 1L : 0L);
 		step(p, on);
 		sound(p, SoundEvents.HORSE_GALLOP, 0.6f, 1.6f);
 		if (!on) {
@@ -152,7 +152,7 @@ public final class GreenRangerKit extends RangerKit {
 		sound(p, SoundEvents.RAVAGER_ROAR, 0.5f, 1.9f);
 		Vec3 v = com.projecthero.mod.hero.power.AbilityHelpers.ballisticLaunch(p.getLookAngle(), 14.0, p.onGround());
 		com.projecthero.mod.hero.power.AbilityHelpers.launchSelf(p, v);
-		Miraculous.safeLanding(p);
+		Rangers.safeLanding(p);
 		boolean[] landed = { false };
 		for (int t = 4; t < 50; t++) {
 			later(p, t, q -> {
@@ -184,7 +184,7 @@ public final class GreenRangerKit extends RangerKit {
 			level(p).sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y + 1, at.z, 1, 0, 0, 0, 0);
 		}
 		p.teleportTo(end.x, end.y, end.z);
-		Miraculous.safeLanding(p);
+		Rangers.safeLanding(p);
 	}
 
 	private void mark(ServerPlayer p) {
@@ -193,7 +193,7 @@ public final class GreenRangerKit extends RangerKit {
 		}
 		LivingEntity t = RangerCombat.aimed(p, 24.0);
 		if (t == null) {
-			Miraculous.say(p, "message.projecthero.dinocharge.no_target", net.minecraft.ChatFormatting.GRAY);
+			Rangers.say(p, "message.projecthero.dinocharge.no_target", net.minecraft.ChatFormatting.GRAY);
 			return;
 		}
 		cd(p, HUNTERS_MARK);
@@ -211,7 +211,7 @@ public final class GreenRangerKit extends RangerKit {
 		anim(p, ANIM_GUARD);
 		weapon(p, WEAPON_OWN, 10);
 		sound(p, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.8f, 1.6f);
-		Miraculous.setVal(p, V_PARRY, now(p) + 10);
+		Rangers.setVal(p, V_PARRY, now(p) + 10);
 	}
 
 	private void sidestep(ServerPlayer p) {
@@ -226,7 +226,7 @@ public final class GreenRangerKit extends RangerKit {
 		RangerCombat.glow(p, p.position().add(0, 1, 0), 10, 0.3);
 		p.teleportTo(end.x, end.y, end.z);
 		sound(p, SoundEvents.ENDERMAN_TELEPORT, 0.5f, 1.8f);
-		Miraculous.setVal(p, V_DODGE, now(p) + 20);
+		Rangers.setVal(p, V_DODGE, now(p) + 20);
 	}
 
 	@Override
@@ -235,7 +235,7 @@ public final class GreenRangerKit extends RangerKit {
 			return 0f;
 		}
 		if (until(p, V_PARRY) && source.getEntity() instanceof LivingEntity attacker && attacker != p) {
-			Miraculous.setVal(p, V_PARRY, 0L);
+			Rangers.setVal(p, V_PARRY, 0L);
 			anim(p, ANIM_THRUST);
 			sound(p, SoundEvents.ANVIL_PLACE, 0.5f, 2f);
 			level(p).sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 15, 0.4, 0.4, 0.4, 0.3);

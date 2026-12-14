@@ -1,0 +1,191 @@
+package com.projecthero.mod.gametest;
+
+import java.util.List;
+
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.zord.MegazordEntity;
+import com.projecthero.mod.dinocharge.zord.ZordCombat;
+import com.projecthero.mod.dinocharge.zord.ZordEntity;
+import com.projecthero.mod.dinocharge.zord.ZordMoves;
+import com.projecthero.mod.dinocharge.zord.Zords;
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.squad.Squad;
+import com.projecthero.mod.squad.SquadManager;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
+
+/**
+ * v0.18.7: the rideable Zords and the Megazord -- Shift + hold Z summons and mounts, a dismiss costs 2 minutes and a wreck 5, the
+ * Megazord forms only from three or more Zords and splits back into them. Step sizes, not elapsed totals.
+ */
+public class DinoZordGameTests implements FabricGameTest {
+	private static ZordEntity summoned(GameTestHelper helper, ServerPlayer p) {
+		ZordEntity z = Zords.summon(p);
+		helper.assertTrue(z != null, "the Zord comes");
+		helper.assertTrue(Zords.zordOf(p) == z, "it is theirs");
+		return z;
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void shiftHoldZSummonsAndMounts(GameTestHelper helper) {
+		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		long t0 = helper.getLevel().getGameTime();
+		// Shift + Z pressed: the hold starts, nothing comes yet
+		helper.assertTrue(Zords.handleKey(p, AbilitySlot.SLOT_4, true, true), "Shift+Z is taken by the hold");
+		helper.assertTrue(Rangers.state(p).val(Zords.V_ZHOLD) == t0, "the hold starts now");
+		helper.assertTrue(Zords.zordOf(p) == null, "not before the hold fills");
+		// fill the hold
+		Rangers.setVal(p, Zords.V_ZHOLD, t0 - Zords.HOLD_TICKS);
+		Zords.tick(p);
+		ZordEntity z = Zords.zordOf(p);
+		helper.assertTrue(z != null && z.kind() == Energem.RED_ENERGEM.zord, "the T-Rex Zord arrives");
+		helper.assertTrue(Rangers.state(p).val(Zords.V_ZHOLD) == -1L, "the hold is spent until Z is let go");
+		Zords.tick(p);
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(20)).size() == 1, "only one");
+		helper.assertTrue(z.state() == ZordEntity.STATE_ARRIVING, "it is arriving");
+		helper.runAfterDelay(ZordEntity.MOUNT_AT + 4, () -> {
+			helper.assertTrue(p.getVehicle() == z, "the Ranger climbs on");
+			helper.assertTrue(ZordEntity.ridden(p) == z, "riding it");
+			helper.assertTrue(z.getMaxHealth() == (float) ZordEntity.maxHealthOf(z.kind()), "its own health");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aDismissCostsTwoMinutesAWreckFive(GameTestHelper helper) {
+		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.BLUE_ENERGEM);
+		ZordEntity z = summoned(helper, p);
+		z.setState(ZordEntity.STATE_ACTIVE);
+		long now = helper.getLevel().getGameTime();
+		Zords.dismiss(z, true, false);
+		helper.assertTrue(z.state() == ZordEntity.STATE_DISMISSING, "it goes home");
+		helper.assertTrue(Zords.zordOf(p) == null, "no Zord out");
+		long readyAt = Rangers.state(p).val(Zords.V_READY);
+		helper.assertTrue(readyAt - now == Zords.DISMISS_COOLDOWN, "2 minutes: " + (readyAt - now));
+		helper.assertTrue(Zords.summon(p) == null, "not while it cools down");
+		// cooled down: a second Zord, wrecked this time
+		Rangers.edit(p, s -> s.vals.remove(Zords.V_READY));
+		ZordEntity z2 = summoned(helper, p);
+		z2.setState(ZordEntity.STATE_ACTIVE);
+		long now2 = helper.getLevel().getGameTime();
+		Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
+		z2.hurt(helper.getLevel().damageSources().mobAttack(zombie), 10000f);
+		helper.assertTrue(z2.state() == ZordEntity.STATE_WRECKED, "it is wrecked");
+		helper.assertTrue(Rangers.state(p).val(Zords.V_READY) - now2 == Zords.WRECK_COOLDOWN, "5 minutes");
+		helper.assertTrue(Zords.WRECK_COOLDOWN == 6000 && Zords.DISMISS_COOLDOWN == 2400, "the user's numbers");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ridersAreNeverHurtTheZordIs(GameTestHelper helper) {
+		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.GREEN_ENERGEM);
+		ZordEntity z = summoned(helper, p);
+		z.setState(ZordEntity.STATE_ACTIVE);
+		helper.assertTrue(Zords.mount(p, z), "climbs on");
+		Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
+		float hp = p.getHealth(), zhp = z.getHealth();
+		p.hurt(helper.getLevel().damageSources().mobAttack(zombie), 8f);
+		helper.assertTrue(p.getHealth() == hp, "the Ranger is not hurt");
+		helper.assertTrue(z.getHealth() < zhp, "the Zord takes it");
+		float before = z.getHealth();
+		z.hurt(helper.getLevel().damageSources().playerAttack(p), 50f);
+		helper.assertTrue(z.getHealth() == before, "its own Ranger cannot hurt it");
+		// Shift+V climbs off, a right-click (mount) back on
+		helper.assertTrue(Zords.handleKey(p, AbilitySlot.SLOT_5, true, true), "Shift+V is taken");
+		helper.assertTrue(p.getVehicle() == null, "climbed off");
+		helper.assertTrue(Zords.zordOf(p) == z && z.isActive(), "the Zord waits");
+		helper.assertTrue(Zords.mount(p, z), "and back on");
+		helper.succeed();
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void zordHitsFollowThorsBands(GameTestHelper helper) {
+		helper.assertTrue(ZordMoves.MAX_HIT == 60f && ZordMoves.MAX_HIT_FINAL > 70f && ZordMoves.MAX_HIT_FINAL <= 100f, "60, the Final Strike 70-100");
+		for (float[] row : new float[][] { ZordMoves.DAMAGE[0], ZordMoves.DAMAGE[1], ZordMoves.DAMAGE[2], ZordMoves.DAMAGE[3], ZordMoves.DAMAGE[4] }) {
+			for (float d : row) {
+				helper.assertTrue(d <= 60f, "every Zord move within 60");
+			}
+		}
+		helper.assertTrue(ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] >= 70f && ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] <= 100f, "only the Final Strike passes 60");
+		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
+		helper.assertTrue(ZordCombat.scaled(p, zombie, 500f, ZordCombat.TIER_MOVE) == 60f, "capped at 60");
+		helper.assertTrue(ZordCombat.scaled(p, zombie, 500f, ZordCombat.TIER_FINAL) == ZordMoves.MAX_HIT_FINAL, "the Final Strike's cap");
+		helper.succeed();
+	}
+
+	/** Three Rangers in a squad, each with their Zord out: one call forms the Megazord; two are not enough; a split gives them back. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theMegazordNeedsThreeAndSplits(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		ServerPlayer b = DinoChargeGameTests.ranger(helper, Energem.BLUE_ENERGEM);
+		ServerPlayer c = DinoChargeGameTests.ranger(helper, Energem.PINK_ENERGEM);
+		SquadManager squads = SquadManager.get(helper.getLevel().getServer());
+		Squad squad = squads.create("dz" + a.getUUID().toString().substring(0, 8), a.getUUID());
+		squads.addMember(squad, b.getUUID());
+		squads.addMember(squad, c.getUUID());
+		try {
+			ZordEntity za = summoned(helper, a);
+			ZordEntity zb = summoned(helper, b);
+			za.setState(ZordEntity.STATE_ACTIVE);
+			zb.setState(ZordEntity.STATE_ACTIVE);
+			Zords.callFormation(a);
+			helper.assertTrue(Zords.megazordOf(a) == null, "two Zords are not enough");
+			ZordEntity zc = summoned(helper, c);
+			zc.setState(ZordEntity.STATE_ACTIVE);
+			helper.assertTrue(Zords.formationCandidates(a, za).size() == 3, "three in range");
+			Zords.callFormation(a);
+			MegazordEntity mz = Zords.megazordOf(a);
+			helper.assertTrue(mz != null, "the Megazord forms");
+			helper.assertTrue(mz.isPilot(a), "the caller pilots");
+			helper.assertTrue(Zords.megazordOf(b) == mz && Zords.megazordOf(c) == mz, "the others are in it");
+			helper.assertTrue(Zords.zordOf(a) == null && za.state() == ZordEntity.STATE_MERGING, "the Zords merge into it");
+			helper.assertTrue(mz.members().size() == 3, "three members");
+			helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+				helper.assertTrue(mz.isActive(), "formed");
+				helper.assertTrue(a.getVehicle() == mz, "the pilot is aboard");
+				Zords.split(mz, true);
+				helper.assertTrue(mz.state() == MegazordEntity.STATE_SPLITTING, "it splits");
+				List<ServerPlayer> all = List.of(a, b, c);
+				for (ServerPlayer p : all) {
+					helper.assertTrue(Zords.zordOf(p) != null && Zords.megazordOf(p) == null, "each Ranger has their Zord back");
+				}
+				helper.assertTrue(Rangers.state(a).val(Zords.V_READY) <= helper.getLevel().getGameTime(), "no cooldown for a split");
+				squads.disband(squad);
+				helper.succeed();
+			});
+		} catch (RuntimeException e) {
+			squads.disband(squad);
+			throw e;
+		}
+	}
+
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void aDestroyedMegazordCostsEveryoneFiveMinutes(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.BLACK_ENERGEM);
+		ZordEntity mine = summoned(helper, a);
+		mine.setState(ZordEntity.STATE_ACTIVE);
+		helper.assertTrue(Zords.spawnDemoZords(a) == 4, "the four demo Zords");
+		for (ZordEntity z : helper.getLevel().getEntitiesOfClass(ZordEntity.class, a.getBoundingBox().inflate(40))) {
+			z.setState(ZordEntity.STATE_ACTIVE);
+		}
+		Zords.callFormation(a);
+		MegazordEntity mz = Zords.megazordOf(a);
+		helper.assertTrue(mz != null && mz.members().size() == 5, "all five");
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+			long now = helper.getLevel().getGameTime();
+			Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
+			mz.hurt(helper.getLevel().damageSources().mobAttack(zombie), 100000f);
+			helper.assertTrue(mz.state() == MegazordEntity.STATE_DESTROYED, "destroyed");
+			helper.assertTrue(Rangers.state(a).val(Zords.V_READY) - now == Zords.WRECK_COOLDOWN, "5 minutes");
+			helper.assertTrue(Zords.megazordOf(a) == null && Zords.zordOf(a) == null, "nothing left out");
+			helper.succeed();
+		});
+	}
+}

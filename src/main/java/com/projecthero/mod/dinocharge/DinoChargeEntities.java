@@ -3,6 +3,8 @@ package com.projecthero.mod.dinocharge;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.dinocharge.entity.VivixEntity;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
+import com.projecthero.mod.dinocharge.zord.MegazordEntity;
+import com.projecthero.mod.dinocharge.zord.ZordEntity;
 
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
@@ -25,11 +27,25 @@ public final class DinoChargeEntities {
 					.sized(0.6f, 1.95f).clientTrackingRange(8)
 					.build("vivix"));
 
+	/** v0.18.7: a Ranger's rideable Zord (one type; the kind is synced and sets the size). Never saved. */
+	public static final EntityType<ZordEntity> ZORD = register("zord",
+			EntityType.Builder.<ZordEntity>of(ZordEntity::new, MobCategory.MISC)
+					.sized(4.25f, 6.0f).noSave().noSummon().fireImmune().clientTrackingRange(12).updateInterval(1)
+					.build("zord"));
+
+	/** v0.18.7: the Dino Charge Megazord. Never saved. */
+	public static final EntityType<MegazordEntity> MEGAZORD = register("dino_megazord",
+			EntityType.Builder.<MegazordEntity>of(MegazordEntity::new, MobCategory.MISC)
+					.sized(5.5f, 19.5f).noSave().noSummon().fireImmune().clientTrackingRange(16).updateInterval(1)
+					.build("dino_megazord"));
+
 	private DinoChargeEntities() {
 	}
 
 	static void initialize() {
 		FabricDefaultAttributeRegistry.register(VIVIX, VivixEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(ZORD, ZordEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MEGAZORD, MegazordEntity.createAttributes());
 	}
 
 	private static <T extends Entity> EntityType<T> register(String path, EntityType<T> type) {

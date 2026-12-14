@@ -365,7 +365,14 @@ public final class PowerGrants {
 				boolean ok = com.projecthero.mod.ghostrider.GhostRider.grant(target);
 				return new Result(ok, Component.literal(ok ? "Bound " + name + " to the Spirit of Vengeance (Ghost Rider)" : name + " already carries the Spirit of Vengeance"));
 			}
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+			case "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+				// v0.18.7: a Dino Charge Ranger (their own core: the Energem bonds, no Trial)
+				com.projecthero.mod.dinocharge.Energem e = com.projecthero.mod.dinocharge.Energem.byHeroKey(hero);
+				boolean ok = com.projecthero.mod.dinocharge.Rangers.grant(target, e);
+				return new Result(ok, Component.literal(ok ? "Bonded " + name + " to the " + e.rangerName() + "'s Energem"
+						: name + " already holds that Energem"));
+			}
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
 				// v0.16.6: the Miraculous -- the jewel's Kwami pops out and introduces itself
 				com.projecthero.mod.miraculous.Kwami k = com.projecthero.mod.miraculous.Kwami.byHeroKey(hero);
 				boolean ok = com.projecthero.mod.miraculous.Miraculous.grant(target, k);
@@ -440,9 +447,14 @@ public final class PowerGrants {
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.revoke(target); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.revoke(target); // v0.17.1
-			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko", "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+			case "ladybug", "cat_noir", "rena_rouge", "hawk_moth", "carapace", "pegasus", "viperion", "multimouse", "queen_bee", "ryuko" -> {
 				if (HeroTiers.holdsHero(target, hero)) {
 					com.projecthero.mod.miraculous.Miraculous.revoke(target);
+				}
+			}
+			case "red_ranger", "black_ranger", "blue_ranger", "green_ranger", "pink_ranger" -> {
+				if (HeroTiers.holdsHero(target, hero)) {
+					com.projecthero.mod.dinocharge.Rangers.revoke(target); // v0.18.7
 				}
 			}
 			case "quirk_hellflame", "quirk_overhaul", "quirk_engine", "quirk_dark_shadow", "quirk_erasure", "quirk_explosion", "quirk_zero_gravity" -> {

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.miraculous.ryuko.RyukoLayer;
 import com.projecthero.mod.client.render.OverlayStrips;
 import com.projecthero.mod.dinocharge.DinoCharge;
-import com.projecthero.mod.miraculous.Kwami;
+import com.projecthero.mod.dinocharge.Energem;
 
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -24,11 +24,15 @@ public class RangerLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<A
 		if (player.isInvisible()) {
 			return;
 		}
-		Kwami k = DinoCharge.ranger(player);
+		Energem k = DinoCharge.ranger(player);
 		if (k == null) {
 			return;
 		}
 		float cover = RangerRender.cover(player, partialTick);
+		if (cover < 0.5f) {
+			// v0.18.7: the Dino Com on the left wrist while not morphed (it used to come from the Miraculous jewel layer)
+			RangerRender.renderDinoCom(pose, buffers, light, getParentModel().leftArm, k, com.projecthero.mod.dinocharge.Rangers.transformed(player));
+		}
 		if (cover <= 0f) {
 			return;
 		}

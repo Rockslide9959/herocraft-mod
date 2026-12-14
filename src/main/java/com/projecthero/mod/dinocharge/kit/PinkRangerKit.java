@@ -4,8 +4,8 @@ import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,7 +40,7 @@ public final class PinkRangerKit extends RangerKit {
 	private static final String V_FRILL_LEFT = "dc_frill_left";
 
 	public PinkRangerKit() {
-		super(Kwami.PINK_ENERGEM, ZORD, 20 * 60);
+		super(Energem.PINK_ENERGEM, ZORD, 20 * 60);
 		moves(AbilitySlot.SLOT_2, DRILL_THRUST, 60, DRILL_UPPERCUT, 120);
 		moves(AbilitySlot.SLOT_3, HORN_CHARGE, 100, DRILL_DIVE, 200);
 		moves(AbilitySlot.SLOT_4, DRILL_WHIRL, 200);
@@ -130,7 +130,7 @@ public final class PinkRangerKit extends RangerKit {
 		cd(p, DRILL_DIVE);
 		anim(p, ANIM_SPIN);
 		sound(p, SoundEvents.ROOTED_DIRT_BREAK, 1f, 0.7f);
-		Miraculous.setVal(p, V_DIVE, now(p) + 40);
+		Rangers.setVal(p, V_DIVE, now(p) + 40);
 		p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, false));
 		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 2, false, false, false));
 		later(p, 40, q -> {
@@ -138,7 +138,7 @@ public final class PinkRangerKit extends RangerKit {
 			anim(q, ANIM_LEAP);
 			sound(q, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.3f);
 			AbilityHelpers.launchSelf(q, q.getDeltaMovement().add(0, 0.7, 0));
-			Miraculous.safeLanding(q);
+			Rangers.safeLanding(q);
 			burst(q, q.position(), 3.0, 12f, 0.6, 0.8);
 		});
 	}
@@ -149,7 +149,7 @@ public final class PinkRangerKit extends RangerKit {
 		}
 		cd(p, DRILL_WHIRL);
 		weapon(p, WEAPON_OWN, 60);
-		Miraculous.setVal(p, V_WHIRL, now(p) + 60);
+		Rangers.setVal(p, V_WHIRL, now(p) + 60);
 		for (int t = 0; t < 60; t += 10) {
 			later(p, t, q -> {
 				anim(q, ANIM_SPIN);
@@ -197,7 +197,7 @@ public final class PinkRangerKit extends RangerKit {
 		cd(p, FRILL_GUARD);
 		anim(p, ANIM_GUARD);
 		sound(p, SoundEvents.ARMOR_EQUIP_DIAMOND.value(), 1f, 0.8f);
-		Miraculous.edit(p, n -> {
+		Rangers.edit(p, n -> {
 			n.vals.put(V_FRILL, now(p) + 120);
 			n.vals.put(V_FRILL_LEFT, 20L);
 		});
@@ -229,7 +229,7 @@ public final class PinkRangerKit extends RangerKit {
 			long left = val(p, V_FRILL_LEFT);
 			float soak = Math.min(left, amount);
 			long rest = left - (long) Math.ceil(soak);
-			Miraculous.edit(p, n -> {
+			Rangers.edit(p, n -> {
 				if (rest <= 0) {
 					n.vals.remove(V_FRILL);
 					n.vals.remove(V_FRILL_LEFT);

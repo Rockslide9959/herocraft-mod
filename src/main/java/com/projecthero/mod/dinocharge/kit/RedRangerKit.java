@@ -8,8 +8,8 @@ import com.projecthero.mod.dinocharge.DinoCharge;
 import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +33,7 @@ public final class RedRangerKit extends RangerKit {
 	public static final String FLAME_FIST = "red_flame_fist";
 
 	public RedRangerKit() {
-		super(Kwami.RED_ENERGEM, ZORD, 20 * 60);
+		super(Energem.RED_ENERGEM, ZORD, 20 * 60);
 		moves(AbilitySlot.SLOT_2, SMASHER_PUNCH, 60, SMASHER_CHOMP, 160);
 		moves(AbilitySlot.SLOT_3, TREX_CHARGE, 100, ROAR_LEAP, 140);
 		moves(AbilitySlot.SLOT_4, TREX_ROAR, 200);
@@ -178,7 +178,7 @@ public final class RedRangerKit extends RangerKit {
 				n++;
 			}
 		}
-		Miraculous.say(p, "message.projecthero.dinocharge.leaders_call", net.minecraft.ChatFormatting.RED, n);
+		Rangers.say(p, "message.projecthero.dinocharge.leaders_call", net.minecraft.ChatFormatting.RED, n);
 	}
 
 	private void spikeThrow(ServerPlayer p) {
@@ -215,7 +215,7 @@ public final class RedRangerKit extends RangerKit {
 		cd(p, FLAME_FIST);
 		anim(p, ANIM_PUNCH);
 		sound(p, SoundEvents.FIRECHARGE_USE, 1f, 0.9f);
-		Miraculous.setVal(p, RangerCombat.V_FLAME, now(p) + 120);
+		Rangers.setVal(p, RangerCombat.V_FLAME, now(p) + 120);
 	}
 
 	@Override

@@ -8,8 +8,8 @@ import com.projecthero.mod.dinocharge.DinoCharge;
 import com.projecthero.mod.dinocharge.RangerCombat;
 import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity;
 import com.projecthero.mod.hero.AbilitySlot;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,7 +45,7 @@ public final class BlueRangerKit extends RangerKit {
 	private static final String VEC_WALL_DIR = "dc_wall_dir";
 
 	public BlueRangerKit() {
-		super(Kwami.BLUE_ENERGEM, ZORD, 20 * 60);
+		super(Energem.BLUE_ENERGEM, ZORD, 20 * 60);
 		moves(AbilitySlot.SLOT_2, SHIELD_BASH, 70, SHIELD_THROW, 140);
 		moves(AbilitySlot.SLOT_3, STEGO_ROLL, 100, CAVE_CLIMB, 10);
 		moves(AbilitySlot.SLOT_4, STEGO_GUARD, 240);
@@ -55,7 +55,7 @@ public final class BlueRangerKit extends RangerKit {
 
 	/** CLIENT-SAFE: Cave Climb is on (CatNoirClimbMixin lets them climb any wall they touch). */
 	public static boolean climbing(Player p) {
-		return DinoCharge.morphed(p) && Miraculous.holds(p, Kwami.BLUE_ENERGEM) && val(p, V_CLIMB) != 0L;
+		return DinoCharge.morphed(p) && Rangers.holds(p, Energem.BLUE_ENERGEM) && val(p, V_CLIMB) != 0L;
 	}
 
 	@Override
@@ -97,7 +97,7 @@ public final class BlueRangerKit extends RangerKit {
 	@Override
 	protected void release(ServerPlayer p, AbilitySlot slot, boolean shift) {
 		if (slot == AbilitySlot.SLOT_4 && !shift && until(p, V_GUARD)) {
-			Miraculous.setVal(p, V_GUARD, 0L);
+			Rangers.setVal(p, V_GUARD, 0L);
 		}
 	}
 
@@ -163,7 +163,7 @@ public final class BlueRangerKit extends RangerKit {
 		}
 		cd(p, CAVE_CLIMB);
 		boolean on = val(p, V_CLIMB) == 0L;
-		Miraculous.setVal(p, V_CLIMB, on ? 1L : 0L);
+		Rangers.setVal(p, V_CLIMB, on ? 1L : 0L);
 		sound(p, SoundEvents.STONE_PLACE, 0.8f, on ? 1.2f : 0.8f);
 		p.displayClientMessage(net.minecraft.network.chat.Component.translatable(on ? "message.projecthero.dinocharge.climb_on"
 				: "message.projecthero.dinocharge.climb_off").withStyle(net.minecraft.ChatFormatting.BLUE), true);
@@ -177,7 +177,7 @@ public final class BlueRangerKit extends RangerKit {
 		anim(p, ANIM_GUARD);
 		weapon(p, WEAPON_OWN, 120);
 		sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1f, 0.8f);
-		Miraculous.setVal(p, V_GUARD, now(p) + 120);
+		Rangers.setVal(p, V_GUARD, now(p) + 120);
 	}
 
 	private void plateWall(ServerPlayer p) {
@@ -189,9 +189,9 @@ public final class BlueRangerKit extends RangerKit {
 		sound(p, SoundEvents.ANVIL_LAND, 0.7f, 0.6f);
 		Vec3 d = flatLook(p);
 		Vec3 at = p.position().add(d.scale(3));
-		Miraculous.setVal(p, V_WALL, now(p) + 200);
-		Miraculous.setVec(p, VEC_WALL, at);
-		Miraculous.setVec(p, VEC_WALL_DIR, d);
+		Rangers.setVal(p, V_WALL, now(p) + 200);
+		Rangers.setVec(p, VEC_WALL, at);
+		Rangers.setVec(p, VEC_WALL_DIR, d);
 	}
 
 	private void stomp(ServerPlayer p) {
@@ -246,9 +246,9 @@ public final class BlueRangerKit extends RangerKit {
 			RangerCombat.glow(p, p.getEyePosition().add(flatLook(p)), 3, 0.4);
 		}
 		if (until(p, V_WALL)) {
-			var s = Miraculous.peek(p);
-			Vec3 at = s == null ? null : Miraculous.vec(s, VEC_WALL);
-			Vec3 d = s == null ? null : Miraculous.vec(s, VEC_WALL_DIR);
+			var s = Rangers.peek(p);
+			Vec3 at = s == null ? null : Rangers.vec(s, VEC_WALL);
+			Vec3 d = s == null ? null : Rangers.vec(s, VEC_WALL_DIR);
 			if (at != null && d != null) {
 				wallTick(p, at, d);
 			}

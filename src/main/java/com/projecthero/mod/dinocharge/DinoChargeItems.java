@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.miraculous.Kwami;
-import com.projecthero.mod.miraculous.Miraculous;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
@@ -43,18 +43,18 @@ public final class DinoChargeItems {
 	}
 
 	static void initialize() {
-		RED_ENERGEM = register("red_energem", new EnergemItem(Kwami.RED_ENERGEM));
-		BLACK_ENERGEM = register("black_energem", new EnergemItem(Kwami.BLACK_ENERGEM));
-		BLUE_ENERGEM = register("blue_energem", new EnergemItem(Kwami.BLUE_ENERGEM));
-		GREEN_ENERGEM = register("green_energem", new EnergemItem(Kwami.GREEN_ENERGEM));
-		PINK_ENERGEM = register("pink_energem", new EnergemItem(Kwami.PINK_ENERGEM));
+		RED_ENERGEM = register("red_energem", new EnergemItem(Energem.RED_ENERGEM));
+		BLACK_ENERGEM = register("black_energem", new EnergemItem(Energem.BLACK_ENERGEM));
+		BLUE_ENERGEM = register("blue_energem", new EnergemItem(Energem.BLUE_ENERGEM));
+		GREEN_ENERGEM = register("green_energem", new EnergemItem(Energem.GREEN_ENERGEM));
+		PINK_ENERGEM = register("pink_energem", new EnergemItem(Energem.PINK_ENERGEM));
 	}
 
 	private static Item register(String path, Item item) {
 		return Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id(path), item);
 	}
 
-	public static Item energemOf(Kwami k) {
+	public static Item energemOf(Energem k) {
 		return switch (k) {
 			case RED_ENERGEM -> RED_ENERGEM;
 			case BLACK_ENERGEM -> BLACK_ENERGEM;
@@ -88,9 +88,9 @@ public final class DinoChargeItems {
 
 	/** One Energem. */
 	public static class EnergemItem extends Item {
-		public final Kwami ranger;
+		public final Energem ranger;
 
-		public EnergemItem(Kwami ranger) {
+		public EnergemItem(Energem ranger) {
 			super(new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant());
 			this.ranger = ranger;
 		}
@@ -103,7 +103,7 @@ public final class DinoChargeItems {
 		@Override
 		public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 			ItemStack stack = player.getItemInHand(hand);
-			if (Miraculous.holds(player, ranger)) {
+			if (Rangers.holds(player, ranger)) {
 				if (!level.isClientSide()) {
 					player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.already").withStyle(ChatFormatting.GRAY), true);
 				}
@@ -122,7 +122,7 @@ public final class DinoChargeItems {
 			if (com.projecthero.mod.hero.UniquePowers.refuse(sp, ranger.heroKey)) {
 				return InteractionResultHolder.fail(stack);
 			}
-			if (!Miraculous.grant(sp, ranger)) {
+			if (!Rangers.grant(sp, ranger)) {
 				return InteractionResultHolder.fail(stack);
 			}
 			if (!sp.getAbilities().instabuild) {

@@ -62,7 +62,7 @@ public final class KwamiCompanion {
 	/** The holder's Kwami, spawned beside them if missing (null without the power). */
 	public static @Nullable KwamiEntity ensure(ServerPlayer player) {
 		Kwami kwami = Miraculous.kwami(player);
-		if (kwami == null || kwami.ranger()) {
+		if (kwami == null) {
 			return null; // v0.18.2: a Ranger has no Kwami
 		}
 		MiraculousState st = Miraculous.peek(player);

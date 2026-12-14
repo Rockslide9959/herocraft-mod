@@ -1,0 +1,343 @@
+package com.projecthero.mod.dinocharge.zord;
+
+import com.projecthero.mod.beamclash.BeamClash;
+import com.projecthero.mod.dinocharge.DinoCharge;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.RangerCombat;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind;
+import com.projecthero.mod.hero.AbilitySlot;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.7: the Megazord's moves. Pilot: R sword combo (three slashes), G T-Rex roar beam (3 s, BeamClash), X stomp shockwave, hold C
+ * guard (front hits x0.3, up to 4 s), Shift+Z "Dino Charge Megazord Final Strike" (85, the one hit past Thor's 60), Shift + hold Z
+ * split. Riders: R their Zord's assist. Particles only -- no block is changed.
+ */
+public final class MegazordActions {
+	public static final int GUARD_MAX = 80;
+	public static final int BEAM_TICKS = 60;
+	public static final int FINAL_TICKS = 80;
+
+	private MegazordActions() {
+	}
+
+	static void handle(ServerPlayer player, MegazordEntity mz, AbilitySlot slot, boolean pressed, boolean shift) {
+		if (slot == AbilitySlot.SLOT_5 && pressed && shift) {
+			Zords.dismount(player);
+			return;
+		}
+		if (!mz.isActive()) {
+			return;
+		}
+		boolean pilot = mz.isPilot(player);
+		if (pilot && slot == AbilitySlot.SLOT_6) {
+			if (pressed) {
+				startGuard(player, mz);
+			} else {
+				endGuard(mz);
+			}
+			return;
+		}
+		if (!pressed) {
+			return;
+		}
+		if (!pilot) {
+			if (slot == AbilitySlot.SLOT_1) {
+				assist(player, mz);
+			}
+			return;
+		}
+		switch (slot) {
+			case SLOT_1 -> start(player, mz, ZordMoves.MZ_SWORD);
+			case SLOT_2 -> start(player, mz, ZordMoves.MZ_BEAM);
+			case SLOT_3 -> start(player, mz, ZordMoves.MZ_STOMP);
+			default -> {
+			}
+		}
+	}
+
+	private static boolean ready(ServerPlayer player, MegazordEntity mz, int move) {
+		int left = mz.cooldownLeft(move);
+		if (left > 0) {
+			player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.zord_cooldown",
+					Component.translatable("projecthero.dinocharge.zord_move." + ZordMoves.MZ_IDS[move]), (left + 19) / 20).withStyle(ChatFormatting.GRAY), true);
+			return false;
+		}
+		return true;
+	}
+
+	private static int cd(ServerPlayer player, int move) {
+		int c = ZordMoves.MZ_COOLDOWN[move];
+		return DinoCharge.superCharged(player) ? Math.round(c * DinoCharge.SUPER_COOLDOWN) : c;
+	}
+
+	private static void start(ServerPlayer player, MegazordEntity mz, int move) {
+		if (mz.runMove >= 0 || !ready(player, mz, move)) {
+			return;
+		}
+		mz.setCooldown(move, cd(player, move));
+		mz.runMove = move;
+		mz.runAge = 0;
+		mz.runHits.clear();
+		switch (move) {
+			case ZordMoves.MZ_SWORD -> mz.play("sword_combo");
+			case ZordMoves.MZ_BEAM -> {
+				mz.play("roar_beam");
+				mz.setFlag(MegazordEntity.FLAG_BEAM, true);
+				sound(mz, SoundEvents.ENDER_DRAGON_GROWL, 3.0f, 0.6f);
+			}
+			case ZordMoves.MZ_STOMP -> mz.play("stomp");
+			case ZordMoves.MZ_FINAL -> {
+				mz.play("final_strike");
+				mz.setFlag(MegazordEntity.FLAG_FINAL, true);
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** Shift+Z tap from the pilot. */
+	static void finalStrike(ServerPlayer pilot, MegazordEntity mz) {
+		if (!mz.isActive()) {
+			return;
+		}
+		if (mz.runMove < 0 && ready(pilot, mz, ZordMoves.MZ_FINAL)) {
+			start(pilot, mz, ZordMoves.MZ_FINAL);
+			pilot.serverLevel().getServer().getPlayerList().broadcastSystemMessage(
+					Component.translatable("message.projecthero.dinocharge.mz_final_call", pilot.getDisplayName()).withStyle(ChatFormatting.GOLD), false);
+		}
+	}
+
+	private static void startGuard(ServerPlayer player, MegazordEntity mz) {
+		if (mz.runMove >= 0 || mz.hasFlag(MegazordEntity.FLAG_GUARD) || !ready(player, mz, ZordMoves.MZ_GUARD)) {
+			return;
+		}
+		mz.setFlag(MegazordEntity.FLAG_GUARD, true);
+		mz.guardSince = mz.level().getGameTime();
+		sound(mz, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 2.0f, 0.6f);
+	}
+
+	private static void endGuard(MegazordEntity mz) {
+		if (mz.hasFlag(MegazordEntity.FLAG_GUARD)) {
+			mz.setFlag(MegazordEntity.FLAG_GUARD, false);
+			mz.setCooldown(ZordMoves.MZ_GUARD, ZordMoves.MZ_COOLDOWN[ZordMoves.MZ_GUARD]);
+		}
+	}
+
+	// ---------------------------------------------------------------- running
+
+	static void tickRunning(MegazordEntity mz) {
+		if (mz.hasFlag(MegazordEntity.FLAG_GUARD) && mz.level().getGameTime() - mz.guardSince > GUARD_MAX) {
+			endGuard(mz);
+		}
+		if (mz.runMove < 0) {
+			return;
+		}
+		ServerPlayer pilot = mz.getControllingPassenger() instanceof ServerPlayer p ? p : null;
+		if (pilot == null) {
+			stop(mz);
+			return;
+		}
+		int age = ++mz.runAge;
+		ServerLevel sl = pilot.serverLevel();
+		Energem red = Energem.RED_ENERGEM;
+		switch (mz.runMove) {
+			case ZordMoves.MZ_SWORD -> {
+				// three slashes, on the clip's beats (0.35 s, 0.8 s, 1.3 s)
+				if (age == 7 || age == 16 || age == 26) {
+					Vec3 c = mz.local(0, 8, 5);
+					for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(0, 6, 0), mz.forward(), 11, 70)) {
+						ZordCombat.hit(pilot, e, mz.position(), ZordMoves.MZ_DAMAGE[ZordMoves.MZ_SWORD], 1.6, 0.4, ZordCombat.TIER_MOVE, red);
+					}
+					sl.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 6, 3, 2, 3, 0);
+					ZordFx.line(sl, mz.local(-5, 10, 4), mz.local(5, 3, 8), Energem.RED_ENERGEM, 2.4f, 2.0);
+					sound(mz, SoundEvents.PLAYER_ATTACK_SWEEP, 2.5f, 0.5f);
+					ZordFx.shake(mz, 0.35f, 6, 30);
+				}
+				if (age >= 32) {
+					stop(mz);
+				}
+			}
+			case ZordMoves.MZ_BEAM -> {
+				// jaw open by 0.5 s; the beam runs 0.5 s - 2.6 s
+				if (age >= 10 && age <= 52) {
+					Vec3 from = mz.beamOrigin();
+					Vec3 dir = pilot.getLookAngle();
+					mz.setBeamDir(dir);
+					double range = 40;
+					BeamClash.report(pilot, from, dir, range, 1.6f, red.glow() & 0xFFFFFF);
+					Vec3 end = from.add(dir.scale(range));
+					ZordFx.line(sl, from, end, red, 2.6f, 1.0);
+					sl.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 6, 0.6, 0.6, 0.6, 0.05);
+					if (age % 4 == 0) {
+						for (LivingEntity e : ZordCombat.line(pilot, mz, from, end, 1.8)) {
+							ZordCombat.hit(pilot, e, from, ZordMoves.MZ_DAMAGE[ZordMoves.MZ_BEAM], 0.3, 0.0, ZordCombat.TIER_MOVE, red);
+							e.igniteForSeconds(3f);
+						}
+						ZordFx.shake(mz, 0.2f, 5, 24);
+					}
+				}
+				if (age >= BEAM_TICKS) {
+					stop(mz);
+				}
+			}
+			case ZordMoves.MZ_STOMP -> {
+				if (age == 14) {
+					Vec3 c = mz.position();
+					for (LivingEntity e : ZordCombat.around(pilot, mz, c, 12)) {
+						ZordCombat.hit(pilot, e, c, ZordMoves.MZ_DAMAGE[ZordMoves.MZ_STOMP], 2.0, 0.8, ZordCombat.TIER_MOVE, red);
+					}
+					sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 0.5, c.z, 1, 0, 0, 0, 0);
+					sound(mz, SoundEvents.GENERIC_EXPLODE.value(), 3.0f, 0.5f);
+					ZordFx.shake(mz, 0.9f, 18, 50);
+				}
+				if (age >= 14 && age <= 26 && (age - 14) % 4 == 0) {
+					ZordFx.wave(mz, mz.position(), 14, (age - 14) / 4, 4, red);
+				}
+				if (age >= 28) {
+					stop(mz);
+				}
+			}
+			case ZordMoves.MZ_FINAL -> finalTick(pilot, mz, sl, age);
+			default -> stop(mz);
+		}
+	}
+
+	private static void finalTick(ServerPlayer pilot, MegazordEntity mz, ServerLevel sl, int age) {
+		// glow charge 1.2 s - 2.75 s, the slash lands at 3.0 s
+		if (age >= 24 && age <= 55) {
+			Vec3 tip = mz.swordTip();
+			Vec3 hilt = mz.local(3.6, 9, 1);
+			for (Kind k : Kind.values()) {
+				if (mz.hasKind(k)) {
+					double a = age * 0.4 + k.ordinal() * Math.PI * 2 / 5;
+					Vec3 p = tip.add(Math.cos(a) * 2, Math.sin(a) * 2 + 2, 0);
+					sl.sendParticles(ZordFx.dust(Zords.energemOf(k), 2.8f), p.x, p.y, p.z, 2, 0.2, 0.2, 0.2, 0);
+				}
+			}
+			ZordFx.line(sl, hilt, tip, Energem.RED_ENERGEM, 2.0f, 2.0);
+			if (age % 10 == 4) {
+				sound(mz, SoundEvents.BEACON_POWER_SELECT, 2.5f, 0.6f + age * 0.01f);
+			}
+		}
+		if (age == 60) {
+			Vec3 from = mz.local(0, 1, 3);
+			Vec3 to = mz.local(0, 1, 28);
+			for (LivingEntity e : ZordCombat.line(pilot, mz, from, to, 3.5)) {
+				ZordCombat.hit(pilot, e, from, ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL], 3.0, 1.0, ZordCombat.TIER_FINAL, Energem.RED_ENERGEM);
+			}
+			for (int i = 0; i <= 25; i += 3) {
+				Vec3 p = mz.local(0, 1, 3 + i);
+				sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+				for (Kind k : Kind.values()) {
+					if (mz.hasKind(k)) {
+						sl.sendParticles(ZordFx.dust(Zords.energemOf(k), 3.0f), p.x, p.y + 1, p.z, 6, 1.2, 1.2, 1.2, 0);
+					}
+				}
+			}
+			sl.sendParticles(ParticleTypes.FLASH, mz.getX(), mz.getY() + 8, mz.getZ(), 2, 0, 0, 0, 0);
+			sound(mz, SoundEvents.GENERIC_EXPLODE.value(), 4.0f, 0.5f);
+			sound(mz, SoundEvents.LIGHTNING_BOLT_THUNDER, 3.0f, 0.8f);
+			ZordFx.shake(mz, 1.4f, 30, 70);
+		}
+		if (age >= FINAL_TICKS) {
+			stop(mz);
+		}
+	}
+
+	private static void stop(MegazordEntity mz) {
+		mz.runMove = -1;
+		mz.runHits.clear();
+		mz.setFlag(MegazordEntity.FLAG_BEAM, false);
+		mz.setFlag(MegazordEntity.FLAG_FINAL, false);
+	}
+
+	// ---------------------------------------------------------------- riders' assists
+
+	private static void assist(ServerPlayer rider, MegazordEntity mz) {
+		Kind k = mz.kindOf(rider);
+		if (k == null) {
+			return;
+		}
+		long now = rider.level().getGameTime();
+		long at = Rangers.state(rider).val(Zords.V_ASSIST);
+		if (at > now) {
+			Rangers.say(rider, "message.projecthero.dinocharge.zord_cooldown", ChatFormatting.GRAY,
+					Component.translatable("projecthero.dinocharge.zord_move.mz_assist_" + k.name().toLowerCase(java.util.Locale.ROOT)), (at - now + 19) / 20);
+			return;
+		}
+		Rangers.setVal(rider, Zords.V_ASSIST, now + cd(rider, ZordMoves.MZ_ASSIST));
+		mz.play("assist");
+		ServerLevel sl = rider.serverLevel();
+		Energem e = Zords.energemOf(k);
+		Vec3 from = rider.getEyePosition();
+		Vec3 dir = rider.getLookAngle();
+		float dmg = ZordMoves.MZ_DAMAGE[ZordMoves.MZ_ASSIST];
+		switch (k) {
+			case TREX -> {
+				// Fire Bolt: the first thing along the look, set alight
+				Vec3 end = from.add(dir.scale(32));
+				ZordFx.line(sl, from, end, e, 2.0f, 1.5);
+				for (LivingEntity t : ZordCombat.line(rider, mz, from, end, 1.2)) {
+					ZordCombat.hit(rider, t, from, dmg, 0.8, 0.2, ZordCombat.TIER_MOVE, e);
+					t.igniteForSeconds(5f);
+					break;
+				}
+				sound(mz, SoundEvents.BLAZE_SHOOT, 2.0f, 0.7f);
+			}
+			case PARA -> {
+				// Sonic Slow: a cone that slows and weakens
+				for (LivingEntity t : ZordCombat.cone(rider, mz, from, dir, 16, 35)) {
+					ZordCombat.hit(rider, t, from, dmg * 0.6f, 0.4, 0.0, ZordCombat.TIER_MOVE, e);
+					RangerCombat.effect(t, MobEffects.MOVEMENT_SLOWDOWN, 100, 2);
+					RangerCombat.effect(t, MobEffects.WEAKNESS, 100, 0);
+				}
+				sl.sendParticles(ParticleTypes.SONIC_BOOM, from.x + dir.x * 4, from.y + dir.y * 4, from.z + dir.z * 4, 1, 0, 0, 0, 0);
+				sound(mz, SoundEvents.WARDEN_SONIC_BOOM, 1.5f, 1.3f);
+			}
+			case STEGO -> {
+				// Stego Shield: the Megazord takes 25% less for 8 s
+				mz.setFlag(MegazordEntity.FLAG_SHIELD, true);
+				mz.shieldUntil = now + 160;
+				sound(mz, SoundEvents.BEACON_ACTIVATE, 2.0f, 1.2f);
+			}
+			case RAPTOR -> {
+				// Hunter's Mark: the creature you look at glows and takes +20% from every Ranger hit
+				Vec3 end = from.add(dir.scale(40));
+				for (LivingEntity t : ZordCombat.line(rider, mz, from, end, 1.5)) {
+					RangerCombat.effect(t, MobEffects.GLOWING, 200, 0);
+					com.projecthero.mod.dinocharge.kit.RangerKit.mark(t, 200);
+					ZordFx.burstAt(sl, t.position().add(0, t.getBbHeight(), 0), e, 20, 0.6);
+					break;
+				}
+				sound(mz, SoundEvents.ARROW_HIT_PLAYER, 2.0f, 0.8f);
+			}
+			case TRICERA -> {
+				// Drill Strike: a heavy armour-cracking blow on the first thing along the look
+				Vec3 end = from.add(dir.scale(24));
+				ZordFx.line(sl, from, end, e, 2.2f, 1.5);
+				for (LivingEntity t : ZordCombat.line(rider, mz, from, end, 1.2)) {
+					ZordCombat.hit(rider, t, from, dmg * 1.25f, 1.5, 0.3, ZordCombat.TIER_MOVE, e);
+					break;
+				}
+				sound(mz, SoundEvents.GRINDSTONE_USE, 2.0f, 0.5f);
+			}
+		}
+	}
+
+	private static void sound(MegazordEntity mz, SoundEvent s, float vol, float pitch) {
+		mz.level().playSound(null, mz.getX(), mz.getY() + 8, mz.getZ(), s, SoundSource.PLAYERS, vol, pitch);
+	}
+}
