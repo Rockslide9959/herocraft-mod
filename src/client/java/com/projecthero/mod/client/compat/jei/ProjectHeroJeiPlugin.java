@@ -40,6 +40,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
 		superSoldierSerum(registration);
+		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
 		// v0.18.7 Asta: where the five-leaf grimoire is and who it opens for
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));

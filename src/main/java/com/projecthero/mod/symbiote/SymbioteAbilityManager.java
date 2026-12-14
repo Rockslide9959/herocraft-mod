@@ -2022,7 +2022,8 @@ public final class SymbioteAbilityManager {
 		target.setNoGravity(false);
 		Vec3 m = mid(target);
 		AbilityHelpers.hurtBurst(player, target, target.getHealth() + target.getAbsorptionAmount() + 100.0f);
-		if (target.isAlive()) {
+		// v0.18.7: a squad knockdown that caught it (or would) is left to crawl -- kill() would skip it
+		if (target.isAlive() && !com.projecthero.mod.squad.SquadKnockdown.sparedFromFinish(target, player.damageSources().playerAttack(player))) {
 			target.kill();
 		}
 		SymbioteVitalsManager.gainBiomass(player, DEVOUR_BIOMASS);

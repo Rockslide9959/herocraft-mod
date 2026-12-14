@@ -275,6 +275,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.clearSessionState(); // v0.18.2: Adam Warlock -- confused mobs, portal timers, flight
 		com.projecthero.mod.asta.AstaMod.clearSessionState(); // v0.18.7: Asta -- move tasks / slash waves (display entities), holds, dodge/aura clocks, Inner Devil sessions
 		com.projecthero.mod.arthur.ArthurMod.clearSessionState(); // v0.18.2: Arthur Pendragon -- dash / smash bookkeeping (entity ids), message clocks
+		com.projecthero.mod.luffy.LuffyMod.clearSessionState(); // v0.18.7: Luffy -- running moves (they capture players), Ground Grab display ids, key holds
 		com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.clearSessionState(); // v0.17.3: casters, thrown bombs, craters (hold levels)
 		com.projecthero.mod.beamclash.BeamClash.clearSessionState(); // v0.17.3
 		com.projecthero.mod.hulk.Hulk.clearSessionState();

@@ -78,6 +78,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
 				|| com.projecthero.mod.gambit.Gambit.hasPower(player) // v0.18.2: Gambit
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
+				|| com.projecthero.mod.luffy.Luffy.hasPower(player) // v0.18.7: Luffy (the Gum-Gum Fruit)
 				|| com.projecthero.mod.asta.Asta.hasPower(player) // v0.18.7: Asta
 				|| com.projecthero.mod.sentry.Sentry.hasPower(player) // v0.17.5: Sentry
 				|| com.projecthero.mod.miraculous.Miraculous.hasPower(player) // v0.16.6: Ladybug / Cat Noir / Rena Rouge / Hawk Moth
@@ -143,6 +144,7 @@ public final class HeroTiers {
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"gambit", // v0.18.2: Gambit
 			"arthur", // v0.18.2: Arthur Pendragon
+			"luffy", // v0.18.7: Luffy (the Gum-Gum Fruit)
 			"asta", // v0.18.7: Asta (the five-leaf grimoire)
 			"sentry", // v0.17.5: Sentry & the Void
 			"omnitrix", // v0.17.1: Ben 10's watch (locks: see Omnitrix)
@@ -193,6 +195,7 @@ public final class HeroTiers {
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.hasPower(player); // v0.18.2
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
+			case "luffy" -> com.projecthero.mod.luffy.Luffy.hasPower(player); // v0.18.7
 			case "asta" -> com.projecthero.mod.asta.Asta.hasPower(player); // v0.18.7
 			case "sentry" -> com.projecthero.mod.sentry.Sentry.hasPower(player); // v0.17.5
 			case "omnitrix" -> com.projecthero.mod.omnitrix.Omnitrix.hasPower(player); // v0.17.1
@@ -359,6 +362,11 @@ public final class HeroTiers {
 			case "arthur" -> { // v0.18.2
 				if (com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 					com.projecthero.mod.arthur.Arthur.revoke(player);
+				}
+			}
+			case "luffy" -> { // v0.18.7
+				if (com.projecthero.mod.luffy.Luffy.hasPower(player)) {
+					com.projecthero.mod.luffy.Luffy.revoke(player);
 				}
 			}
 			case "asta" -> { // v0.18.7
@@ -742,6 +750,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("arthur") && com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 			return true; // v0.18.2
+		}
+		if (!excludeHeroKeys.contains("luffy") && com.projecthero.mod.luffy.Luffy.hasPower(player)) {
+			return true; // v0.18.7
 		}
 		if (!excludeHeroKeys.contains("asta") && com.projecthero.mod.asta.Asta.hasPower(player)) {
 			return true; // v0.18.7

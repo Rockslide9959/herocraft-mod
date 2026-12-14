@@ -1,14 +1,19 @@
 package com.projecthero.mod.combat;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -57,10 +62,75 @@ public final class HeroToughness {
 	// Left to their own rules on purpose: Feedback (his flight burns Charge; no fall damage while flying and until he lands) and
 	// Explosion (Propulsion burns Sweat; a blast under him breaks a fall only while he has the Sweat for it).
 
+	/** v0.18.7 A tier (Luffy, Asta): 60% less damage (take 40%). */
+	public static final float A_TIER_FACTOR = 0.4f;
+	/** v0.18.7 the "lower S tier" (Luffy's Gear 5): 70% less damage (take 30%). */
+	public static final float LOWER_S_FACTOR = 0.3f;
+
+	/**
+	 * v0.18.7 per-power, per-form toughness. A power registers a function giving the share of a hit the player still takes right now
+	 * (1 = no cut: not this power, or the cut is off). {@link #initialize}'s listener, in the late {@link #CUT_PHASE} (after every power's
+	 * own vetoes: immunities, dodges, bounces), cancels the hit and re-issues it times the smallest factor that applies -- one combined
+	 * cut a hit, never two stacked. {@link #bypasses} damage is never cut. Armour still applies to the re-issued hit. The powers that
+	 * already cut their own hits (Thor, Kryptonian, Sentry, Vision, Ghost Rider, Doctor Fate, Silver Surfer) stay on their own code.
+	 */
+	public record Tier(String power, ToDoubleFunction<Player> factor) {
+	}
+
+	private static final List<Tier> TIERS = new CopyOnWriteArrayList<>();
+	/** Runs after the default phase, so a power's own "no damage at all" rules are checked first. */
+	public static final ResourceLocation CUT_PHASE = ResourceLocation.fromNamespaceAndPath("projecthero", "toughness_cut");
+	/** True while the cut hit is being re-issued (a power's own listener should let it straight through). */
+	private static final ThreadLocal<Boolean> REISSUING = ThreadLocal.withInitial(() -> false);
+
+	/** Registers {@code power}'s toughness: {@code factor} gives the share taken now (1 = none). Call once, at init. */
+	public static void registerTier(String power, ToDoubleFunction<Player> factor) {
+		TIERS.removeIf(t -> t.power().equals(power));
+		TIERS.add(new Tier(power, factor));
+	}
+
+	/** The share of a hit {@code player} takes right now from the registered tiers: the smallest that applies, 1 when none does. */
+	public static float takenFactor(Player player) {
+		double best = 1.0;
+		for (Tier t : TIERS) {
+			double f = t.factor().applyAsDouble(player);
+			if (f > 0.0 && f < best) {
+				best = f;
+			}
+		}
+		return (float) best;
+	}
+
+	/** Is a cut hit being re-issued right now? Power listeners return {@code true} for it, so nothing is rolled twice. */
+	public static boolean reissuing() {
+		return REISSUING.get();
+	}
+
+	/** Cancel-and-reissue: {@code amount * factor} through the same source. Returns the ALLOW_DAMAGE answer for the original hit. */
+	public static boolean cut(LivingEntity entity, DamageSource source, float amount, float factor) {
+		if (REISSUING.get() || factor >= 1f || amount <= 0f || bypasses(source)) {
+			return true;
+		}
+		REISSUING.set(true);
+		try {
+			entity.hurt(source, amount * factor);
+		} finally {
+			REISSUING.set(false);
+		}
+		return false;
+	}
+
 	private HeroToughness() {
 	}
 
 	public static void initialize() {
+		ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(Event.DEFAULT_PHASE, CUT_PHASE);
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(CUT_PHASE, (entity, source, amount) -> {
+			if (!(entity instanceof Player p) || TIERS.isEmpty() || REISSUING.get()) {
+				return true;
+			}
+			return cut(entity, source, amount, takenFactor(p));
+		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && fallImmune(p)) {
 				p.resetFallDistance();

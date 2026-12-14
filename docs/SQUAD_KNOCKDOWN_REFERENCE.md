@@ -95,3 +95,24 @@ Shifter / Emergency Titan (already `forceEnd` in the main death hook), Ghost Rid
 frenzies, Alien X, Omnitrix aliens in general (the failsafe reverts them before any knockdown).
 
 Tests: `DownedTakeoverGameTests` (Great Ape, Hulk takeover, Khaji-Da, solo ape death).
+
+## Forced finishes respect the knockdown (v0.18.7)
+
+User: Tusk Act 4's Infinite Rotation killed a squadded player outright instead of knocking them down.
+
+`SquadKnockdown.sparedFromFinish(target, source)`: any move that finishes off whatever lived through its blow (`setHealth(0)` + `die`,
+or `kill()`) asks this first. True (leave them be) when the target is a knocked player, or a player some other death save kept up
+while a squadmate stands (they are knocked down there and then). False for mobs and for players with nobody standing.
+
+| Move | Was | Now |
+|---|---|---|
+| Tusk Infinite Rotation (`TuskFinale.finalPunch`) | owed damage, then `setHealth(0)` + `die` on anything still alive | guarded; and `hit` no longer strips a player's health to 0 itself for damage that didn't land (PvP off, armour): a player floors at 1 and the finish decides |
+| Tusk Spin Charge (`tickCharge`) | (knocked players already took no damage) | carried by a knocked victim, but its clock waits: the first tick is 5 s after the revive; bleeding out ends it with the death |
+| Alien X Unmake (`AlienXActions`) | `kill()` after the 1000-damage hit | guarded |
+| Symbiote Devour, both (`SymbioteAbilityManager`, `SymbioteMonsterMoves`) | `kill()` after the burst | guarded |
+
+Checked and fine: Spin Ball Breaker (150 through `Spin.hit` / `hurtBurst`, no finish), Wolverine claw cost / Raven Soul Restoration /
+Rogue friend drain (floored above 0), every entity's own `super.die`. Left alone: Doctor Doom's Throne World fall penalty
+(`fellOutOfWorld` damage, which the knockdown treats as the void on purpose).
+
+Tests: `TuskFinaleKnockdownGameTests` (squadded victim knocked + Spin Charge waits, solo victim dies, mob dies).

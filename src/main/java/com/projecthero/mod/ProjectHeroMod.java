@@ -187,6 +187,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.initialize(); // v0.18.2: Adam Warlock -- the Birthing Pod, damage + cocoon death save, flight payload
 		com.projecthero.mod.asta.AstaMod.initialize(); // v0.18.7: Asta -- the Lost Grimoire Tower, the grimoire, the Devil, the swords
 		com.projecthero.mod.arthur.ArthurMod.initialize(); // v0.18.2: Arthur Pendragon -- Excalibur, the Sword in the Stone, damage
+		com.projecthero.mod.luffy.LuffyMod.initialize(); // v0.18.7: Luffy -- the Gum-Gum Fruit, the rubber body, seven Gears
 		com.projecthero.mod.rogue.RogueMod.initialize(); // v0.18.2: Rogue -- her suit, the steal list, damage, flight payload, her place in the Mutant pool
 		com.projecthero.mod.mutant.MutantMod.initialize(); // v0.18.2: the Mutants -- the X-Gene and its awakening scene
 		com.projecthero.mod.worthy.WorthyMod.initialize(); // v0.17.7: Thor x Super Soldier -- lending Mjolnir / Stormbreaker, the lent-weapon kits

@@ -281,6 +281,8 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 			com.projecthero.mod.client.mutation.ElasticityClient.applyLimbs(player, (HumanoidModel<?>) (Object) this);
 			// v0.17.2 round 3: Upgrade's Stretch Fist and Stretch Grapple, the same real arm
 			com.projecthero.mod.client.omnitrix.alien.UpgradeClient.applyArm(player, (HumanoidModel<?>) (Object) this);
+			// v0.18.7: Luffy -- the rubber limbs and the Gear bodies
+			com.projecthero.mod.client.luffy.LuffyLimbs.apply(player, (HumanoidModel<?>) (Object) this);
 			// v0.14.5: Super Strength's superhero landing (moves bones, not just rotates them)
 			com.projecthero.mod.client.mutation.v0145.StrengthLandingPose.apply(player, (HumanoidModel<?>) (Object) this);
 			// v0.14.2: Max Steel armour up / power down / mode swap / Turbo Blast / Turbo Cannon

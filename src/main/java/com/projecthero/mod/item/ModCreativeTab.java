@@ -154,6 +154,7 @@ public final class ModCreativeTab {
 				if (!com.projecthero.mod.hero.ReleaseGate.hidesHero("arthur")) {
 					com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(output); // v0.18.2: Arthur -- the Sword in the Stone, Excalibur
 				}
+				com.projecthero.mod.luffy.LuffyItems.addToCreativeTab(output); // v0.18.7: the Gum-Gum Fruit
 				com.projecthero.mod.sentry.item.SentryItems.addToCreativeTab(output); // v0.17.5: the Sentry Serum and the O.X.E. vat
 				// v0.17.1 the Falcon: the Goggles, the EXO-7 Wing Pack and the Flight Suit
 				com.projecthero.mod.falcon.item.FalconItems.addToCreativeTab(output);
