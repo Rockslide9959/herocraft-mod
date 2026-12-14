@@ -106,6 +106,11 @@ public final class MutationVisuals {
 		if ((player.tickCount + player.getId()) % REFRESH_TICKS != 0) {
 			return;
 		}
+		sync(player);
+	}
+
+	/** v0.18.7: re-evaluates now (a move that starts a stretched limb needs it on the next frame, not up to 4 ticks later). */
+	public static void sync(ServerPlayer player) {
 		List<String> flags = new ArrayList<>();
 		for (var e : FLAGS.entrySet()) {
 			boolean on;

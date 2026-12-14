@@ -23,10 +23,13 @@ public final class LuffyConfig {
 	public static final float GEAR5_ENTRY = 40f;
 
 	// ---- damage
-	/** The per-hit cap (Thor's MAX_HIT). */
+	/** The per-hit cap (v0.18.7: the top of the A-tier ultimates). */
 	public static final float MAX_HIT = 60f;
-	/** Gear 5's cap (Ultra Instinct's). */
-	public static final float MAX_HIT_GEAR5 = 100f;
+	/** v0.18.7 rework: Gear 5 is the lower S tier and never past 60 either. */
+	public static final float MAX_HIT_GEAR5 = 60f;
+	/** Tankman's Cannonball Release: what Absorb stored, at least / at most this (an ultimate). */
+	public static final float RELEASE_MIN = 28f;
+	public static final float RELEASE_MAX = 50f;
 	/** Armament Haki: harder hits. */
 	public static final float ARMAMENT_MULT = 1.2f;
 	/** Armament Haki: this share of the hit ignores armour (dealt as magic). */

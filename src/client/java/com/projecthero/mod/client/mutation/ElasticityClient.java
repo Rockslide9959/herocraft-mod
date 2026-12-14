@@ -181,7 +181,7 @@ public final class ElasticityClient {
 	/** How far out (0..1) a stretch of {@code mode} is at {@code age}: out in 3 ticks, held, back over 5. */
 	static float extension(int mode, float age) {
 		float ext;
-		if (mode == ElasticityHandlers.ARM_HOLD || mode == ElasticityHandlers.ARM_HOLD_BOTH || mode == ElasticityHandlers.ARM_GATLING) {
+		if (ElasticityHandlers.heldMode(mode)) {
 			ext = Math.min(1.0f, age / 3.0f);
 		} else if (age < 3.0f) {
 			ext = age / 3.0f;
@@ -195,7 +195,7 @@ public final class ElasticityClient {
 
 	/** The rubbery wobble as an arm snaps back (0 while out). */
 	private static float wobble(int mode, float age) {
-		if (mode == ElasticityHandlers.ARM_HOLD || mode == ElasticityHandlers.ARM_HOLD_BOTH || mode == ElasticityHandlers.ARM_GATLING
+		if (ElasticityHandlers.heldMode(mode)
 				|| age < 9.0f || age > 22.0f) {
 			return 0.0f;
 		}
@@ -218,6 +218,23 @@ public final class ElasticityClient {
 		arm.x += along.x * shift;
 		arm.y += along.y * shift;
 		arm.z += along.z * shift;
+	}
+
+	/** v0.18.7: points a hanging limb (arm or leg, its cube running down from the pivot) along the world vector {@code d}. */
+	private static void aimPart(ModelPart part, Vec3 d, float bodyYaw) {
+		double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
+		float yawTo = (float) (Mth.atan2(d.z, d.x) * Mth.RAD_TO_DEG) - 90.0f;
+		float pitchTo = (float) -(Mth.atan2(d.y, horiz) * Mth.RAD_TO_DEG);
+		part.xRot = pitchTo * Mth.DEG_TO_RAD - Mth.HALF_PI;
+		part.yRot = Mth.wrapDegrees(yawTo - bodyYaw) * Mth.DEG_TO_RAD;
+		part.zRot = 0.0f;
+	}
+
+	/** v0.18.7: lengthens a leg (cube y 0..12 from the hip pivot) so its foot is {@code lengthPx} from the hip. */
+	public static void stretchLeg(ModelPart leg, float lengthPx, float girth) {
+		leg.yScale *= Math.max(0.2f, lengthPx / 12.0f);
+		leg.xScale *= girth;
+		leg.zScale *= girth;
 	}
 
 	/** From {@code HumanoidModelMixin} after the mutation poses: stretches / reshapes the limbs from the synced state. */
@@ -321,22 +338,42 @@ public final class ElasticityClient {
 
 		// v0.16.5 Long Reach (user: "make their arm actually reach out and grab it"): the right arm turns to the item / block
 		// it reaches for instead of stretching straight along the look
-		if (s.has("p17.arm_aim") && !s.has("p17.sling_anchor")) {
-			Vec3 d = new Vec3(s.value("p17.aim_dx", 0f), s.value("p17.aim_dy", 0f), s.value("p17.aim_dz", 0f));
-			double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
-			float yawTo = (float) (Mth.atan2(d.z, d.x) * Mth.RAD_TO_DEG) - 90.0f;
-			float pitchTo = (float) -(Mth.atan2(d.y, horiz) * Mth.RAD_TO_DEG);
-			float bodyYaw = Mth.rotLerp(partial(), p.yBodyRotO, p.yBodyRot);
-			m.rightArm.xRot = pitchTo * Mth.DEG_TO_RAD - Mth.HALF_PI;
-			m.rightArm.yRot = Mth.wrapDegrees(yawTo - bodyYaw) * Mth.DEG_TO_RAD;
-			m.rightArm.zRot = 0.0f;
-		}
-
 		// the stretched arms
 		float len = s.value("p17.arm_len", 0.0f);
 		float t0 = s.value("p17.arm_t", 0.0f) - 1.0f;
 		int mode = Math.round(s.value("p17.arm_mode", 0.0f)) - 1;
-		if (len > 0.05f && t0 >= 0.0f && mode >= 0 && !fp) {
+		// v0.18.7 (Luffy): a thicker limb (Gear 3's giant arm / leg), 1 when not sent
+		float girth = s.value("p17.arm_girth", 1.0f);
+
+		if (s.has("p17.arm_aim") && !s.has("p17.sling_anchor")) {
+			Vec3 d = new Vec3(s.value("p17.aim_dx", 0f), s.value("p17.aim_dy", 0f), s.value("p17.aim_dz", 0f));
+			float bodyYaw = Mth.rotLerp(partial(), p.yBodyRotO, p.yBodyRot);
+			if (ElasticityHandlers.legMode(mode)) {
+				// v0.18.7: the kick goes to the point it hits, from the hip
+				aimPart(m.rightLeg, d, bodyYaw);
+			} else {
+				aimPart(m.rightArm, d, bodyYaw);
+				if (mode == ElasticityHandlers.ARM_BOTH || mode == ElasticityHandlers.ARM_HOLD_BOTH) {
+					// v0.18.7: the left arm to the same point, from the left shoulder (10 px to the left of the right one)
+					float yr = bodyYaw * Mth.DEG_TO_RAD;
+					Vec3 side = new Vec3(-Mth.cos(yr), 0, -Mth.sin(yr)).scale(10.0 / 16.0 * p.getScale());
+					aimPart(m.leftArm, d.add(side), bodyYaw);
+				}
+			}
+		}
+
+		if (len > 0.05f && t0 >= 0.0f && ElasticityHandlers.legMode(mode) && !fp) {
+			// v0.18.7 (Luffy's kicks): the leg stretched along itself from the hip, the same extend / hold / wobble as the arms
+			float age = age(p, t0);
+			if (age < 400.0f) {
+				float ext = extension(mode, age);
+				float wob = wobble(mode, age);
+				if (ext > 0.01f || wob != 0.0f) {
+					float px = 12.0f + ext * Math.max(0.0f, len * 16.0f - 12.0f);
+					stretchLeg(m.rightLeg, px * (1.0f + wob * 0.6f), girth * (1.0f - wob));
+				}
+			}
+		} else if (len > 0.05f && t0 >= 0.0f && mode >= 0 && !fp) {
 			float age = age(p, t0);
 			if (age < 400.0f) {
 				float ext = extension(mode, age);
@@ -347,12 +384,14 @@ public final class ElasticityClient {
 					// the flurry: each arm darts in and out out of step with the other
 					float a = 0.5f + 0.5f * Mth.sin(t * 2.6f);
 					float b = 0.5f + 0.5f * Mth.sin(t * 2.6f + Mth.PI);
-					stretchArm(m.rightArm, 10.0f + a * (len * 16.0f - 10.0f), 1.0f);
-					stretchArm(m.leftArm, 10.0f + b * (len * 16.0f - 10.0f), 1.0f);
+					stretchArm(m.rightArm, 10.0f + a * (len * 16.0f - 10.0f), girth);
+					stretchArm(m.leftArm, 10.0f + b * (len * 16.0f - 10.0f), girth);
 				} else if (ext > 0.01f || wob != 0.0f) {
-					stretchArm(m.rightArm, px * (1.0f + wob * 0.6f), 1.0f - wob);
+					// v0.18.7: a giant arm swells as it goes out (Gear 3), normal girth at rest
+					float g = 1.0f + (girth - 1.0f) * ext;
+					stretchArm(m.rightArm, px * (1.0f + wob * 0.6f), g * (1.0f - wob));
 					if (both) {
-						stretchArm(m.leftArm, px * (1.0f - wob * 0.6f), 1.0f + wob);
+						stretchArm(m.leftArm, px * (1.0f - wob * 0.6f), g * (1.0f + wob));
 					}
 				}
 			}
@@ -389,7 +428,9 @@ public final class ElasticityClient {
 		if (s.has("p17.ball") || s.value("p17.shape", 0.0f) > 0.5f) {
 			return false;
 		}
-		return stretching(p, true) || stretching(p, false) || s.value("p17.coil_kind", 0.0f) > 0.5f || s.has("p17.balloon")
+		// v0.18.7: a stretched leg (Luffy's kicks) shows the body too
+		boolean leg = ElasticityHandlers.legMode(Math.round(s.value("p17.arm_mode", 0.0f)) - 1) && s.has("p17.arm");
+		return stretching(p, true) || stretching(p, false) || s.value("p17.coil_kind", 0.0f) > 0.5f || leg || s.has("p17.balloon")
 				|| s.has("p17.canopy") || s.has("p17.stilts");
 	}
 
@@ -402,8 +443,8 @@ public final class ElasticityClient {
 		float len = s.value("p17.arm_len", 0.0f);
 		float t0 = s.value("p17.arm_t", 0.0f) - 1.0f;
 		int mode = Math.round(s.value("p17.arm_mode", 0.0f)) - 1;
-		if (len <= 0.05f || t0 < 0.0f || mode < 0) {
-			return 0f;
+		if (len <= 0.05f || t0 < 0.0f || mode < 0 || ElasticityHandlers.legMode(mode)) {
+			return 0f; // v0.18.7: a stretched leg is not an arm
 		}
 		float age = age(p, t0);
 		float ext = extension(mode, age);

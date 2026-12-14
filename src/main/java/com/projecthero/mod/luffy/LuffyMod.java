@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.projecthero.mod.luffy.network.LuffyActionPayload;
-import com.projecthero.mod.luffy.network.LuffyFxPayload;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -34,7 +33,6 @@ public final class LuffyMod {
 		LuffyDamage.initialize();
 		LuffyScenes.initialize();
 		PayloadTypeRegistry.playC2S().register(LuffyActionPayload.TYPE, LuffyActionPayload.CODEC);
-		PayloadTypeRegistry.playS2C().register(LuffyFxPayload.TYPE, LuffyFxPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(LuffyActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
 			ServerPlayer p = context.player();
 			if (!Luffy.hasPower(p) || com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) {
