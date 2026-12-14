@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  * and swaying with the walk cycle when he moves, a slow idle sway standing), the same lag and swing when he turns or moves, loose and
  * streaming behind him when he falls fast, glides or flies, kept behind his back and legs and out of blocks. Crouching leans the root
  * with the body (Spidermonkey's rule; the old waist wrap is gone). Drawn as a smooth round tube ({@link TubeMesh}: a curve through
- * the links, 10-sided rings with real normals, a rounded tip) that tapers from the lower back to a slightly fuller fluffy tip,
+ * the links, 10-sided rings with real normals, a rounded tip) that keeps one even thickness from the lower back to a lighter fluffy tip (v0.18.7),
  * with a soft fur mottle in its colours.
  *
  * <p>The colour follows the form, eased over about a second ({@link SaiyanLook#tailColor}): brown in Base, then each form's own (Kaioken leaves it
@@ -59,8 +59,12 @@ public final class SaiyanTailRenderer {
 	private static final float ROOT_Y_UNDER_BAG = 11.6f;
 	/** No link nearer his front than this (pixels, model z): the back face (z 2) plus the tube's radius. */
 	private static final float BEHIND = 3.1f;
-	/** Tube radius (pixels): at the root, the thinnest point (just before the tip) and the fluffy tip. */
-	private static final float R_ROOT = 1.1f, R_NECK = 0.6f, R_TIP = 0.82f;
+	/**
+	 * Tube radius (pixels), the same from the root to the tip. v0.18.7 (user: "the saiyan tail isnt the same level of thickness
+	 * throughout the tail, close to the end it gets thinner and then bulkier again"): it used to taper from 1.1 to a 0.6 neck at 78%
+	 * and swell back to a 0.82 tip.
+	 */
+	private static final float R_LOOSE = 0.9f;
 	private static final class State {
 		final SpringTail tail = new SpringTail(LEN);
 		/** The eased colour (r, g, b) and the age it was last eased at. */
@@ -233,8 +237,8 @@ public final class SaiyanTailRenderer {
 		double yy = m.y - pivot;
 		double y = yy * c + m.z * s;
 		double z = -yy * s + m.z * c;
-		double front = outer + R_ROOT;
-		if (y < -3.0 || y > 10.0 + R_ROOT + 0.3 || z >= front) {
+		double front = outer + R_LOOSE;
+		if (y < -3.0 || y > 10.0 + R_LOOSE + 0.3 || z >= front) {
 			return null;
 		}
 		z = front;
@@ -243,15 +247,9 @@ public final class SaiyanTailRenderer {
 
 	// ---------------------------------------------------------------- drawing
 
-	/** Tube radius (pixels) at {@code t} (0 = root .. 1 = tip): tapering, then filling out into the fluffy tip. */
+	/** Tube radius (pixels) at {@code t} (0 = root .. 1 = tip): even all the way, the rounded cap included. */
 	static float radius(float t) {
-		if (t < 0.78f) {
-			float k = t / 0.78f;
-			k = k * k * (3f - 2f * k);
-			return Mth.lerp(k, R_ROOT, R_NECK);
-		}
-		float k = (t - 0.78f) / 0.22f;
-		return Mth.lerp(Mth.sin(k * Mth.HALF_PI), R_NECK, R_TIP);
+		return R_LOOSE;
 	}
 
 	/** From SaiyanLayer. */
@@ -333,8 +331,8 @@ public final class SaiyanTailRenderer {
 	private static final float PROUD = 0.7f;
 	/** The second pass: this much further out than the first (pixels) and this much lower, so it lies beside it, not stacked on it. */
 	private static final float SECOND_OUT = 0.35f, SECOND_DROP = 1.15f;
-	/** Tube radius when wrapped (pixels): even like a belt, thinning a little to the tucked tip. */
-	private static final float RW_ROOT = 0.85f, RW_NECK = 0.68f, RW_TIP = 0.76f; // v0.18.7: thinner (was 1.0, 0.74, 0.8)
+	/** Tube radius when wrapped (pixels): even like a belt, root to tucked tip (v0.18.7: was 0.85 thinning to 0.68, then 0.76). */
+	private static final float R_WRAP = 0.8f;
 	/** Points on the belt path, the root included, and how far (pixels) the second pass runs on past the root before the tip tucks. */
 	private static final int WRAP_POINTS = 30;
 	private static final float WRAP_EXTRA = 3.5f;
@@ -344,14 +342,9 @@ public final class SaiyanTailRenderer {
 		return SaiyanLookScreen.tailWrapped(p) && !SaiyanFx.form(p).ape();
 	}
 
-	/** Even like a belt, a little thinner to the tucked tip, which fills out into its tuft. */
+	/** Even like a belt, root to tucked tip. */
 	static float wrapRadius(float t) {
-		if (t < 0.85f) {
-			float k = t / 0.85f;
-			k = k * k * (3f - 2f * k);
-			return Mth.lerp(k, RW_ROOT, RW_NECK);
-		}
-		return Mth.lerp(Mth.sin((t - 0.85f) / 0.15f * Mth.HALF_PI), RW_NECK, RW_TIP);
+		return R_WRAP;
 	}
 
 	/**
@@ -368,7 +361,7 @@ public final class SaiyanTailRenderer {
 		} else if (!p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty()) {
 			gap += GAP_LEGS;
 		}
-		float d0 = PROUD * RW_ROOT + gap;
+		float d0 = PROUD * R_WRAP + gap;
 		float[][] first = loop(d0), second = loop(d0 + SECOND_OUT), tucked = loop(d0 - 0.4f);
 		float perimeter0 = first[2][first[2].length - 1];
 		float total = perimeter0 + WRAP_EXTRA;

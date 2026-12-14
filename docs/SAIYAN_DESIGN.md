@@ -257,6 +257,12 @@ awkward pose, please fix that"). `client/saiyan/SaiyanTailPoses` gives the loose
 - Wrapped is unchanged; the Great Ape draws its own tail. No new static maps (the cycle lives in the per-player state).
   `SaiyanTailRenderer.filmPose` is a film-harness pin only. Footage: `docs/screenshots/v0.18.7/saiyan_tail_poses/`.
 
+**v0.18.7 even thickness** (user: "the saiyan tail isnt the same level of thickness throughout the tail, close to the end it gets thinner
+and then bulkier again"). The tube radius was a curve: 1.1 px at the root down to a 0.6 px neck at 78% of the length, then back up to a 0.82 px
+tip (wrapped 0.85 -> 0.68 -> 0.76). Now one radius root to tip: `R_LOOSE` 0.9 px loose, `R_WRAP` 0.8 px wrapped (the blend between them stays
+even too). The tube is one mesh, so there are no joints to open; the rounded cap uses the same radius, the tip tuft is colour only.
+The Great Ape has its own GeckoLib tail (steady 7 -> 6 -> 5 px blocks), unchanged. Footage: `docs/screenshots/v0.18.7/saiyan_tail_thickness/`.
+
 ## Hair (v0.17.3: stashed; v0.18.2 has new hair, see "looks" below)
 
 User: "remove the Super Saiyan hair from the mod for now, keep it stashed". Files and restore steps: `scratchpad/saiyan_hair_stash/README.md`.

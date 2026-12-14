@@ -1,0 +1,301 @@
+// TEMP-HARNESS copy (v0.18.7 Saiyan tail even thickness: standing / swaying / wrapped from the side, back and three-quarter, tip
+// close-ups, SSJ + Kaioken colour stills, a flight still, and a sway clip). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install TailThickHarness TailFilmCamMixin
+//   (the cam mixin imports TailThickHarness: sed it to TailThickHarness after install)
+//   write run/tailfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove TailThickHarness TailFilmCamMixin
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.saiyan.SaiyanTailRenderer;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanFlight;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/tailfilm.flag = "<out dir>". */
+public final class TailThickHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 2;
+	private static boolean walk, sprint, crouch, flyLevel;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("tailfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(TailThickHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "tailfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 3, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 2, false, false));
+		base = p.blockPosition();
+		home(p, 0);
+	}
+
+	private static void home(ServerPlayer p, int up) {
+		p.connection.teleport(base.getX() + 0.5, base.getY() + up, base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static final Vec3 SIDE = new Vec3(2.6, 0.1, 0), BACK = new Vec3(0, 0.35, 2.6), QUARTER = new Vec3(2.0, 0.4, 1.8);
+
+	private static void angles(Minecraft mc, int t, String name) {
+		at(t, () -> camRel = SIDE);
+		at(t + 6, () -> shot(mc, name + "_side"));
+		at(t + 8, () -> camRel = BACK);
+		at(t + 14, () -> shot(mc, name + "_back"));
+		at(t + 16, () -> camRel = QUARTER);
+		at(t + 22, () -> shot(mc, name + "_quarter"));
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				Saiyan.grant(p);
+				SaiyanForms.unlockAll(p, true);
+				Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF);
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p, 0);
+			});
+			camY = 0.9;
+			camRel = QUARTER;
+			SaiyanTailRenderer.filmPose = 0;
+		});
+		// standing: the hook curl, settled
+		angles(mc, 60, "standing");
+		// tip close-ups (fixed spot behind and beside the tail)
+		at(86, () -> {
+			camRel = new Vec3(0.9, 0.0, 1.0);
+			camY = 0.95;
+		});
+		at(92, () -> shot(mc, "tip_closeup"));
+		at(94, () -> camRel = new Vec3(-0.25, 0.1, 1.25));
+		at(100, () -> shot(mc, "tip_closeup_back"));
+		// swaying: the swish pose (and the S-curve for a long side view)
+		at(104, () -> {
+			camY = 0.9;
+			SaiyanTailRenderer.filmPose = 4;
+		});
+		angles(mc, 150, "swaying");
+		at(176, () -> SaiyanTailRenderer.filmPose = 1);
+		angles(mc, 220, "scurve");
+		// the sway clip: quarter view, the swish then the natural cycle
+		at(250, () -> {
+			camRel = QUARTER;
+			SaiyanTailRenderer.filmPose = 4;
+		});
+		at(260, () -> record("sway", 260, 2));
+		at(380, () -> SaiyanTailRenderer.filmPose = 2);
+		at(480, () -> rec = null);
+		// wrapped
+		at(486, () -> server(mc, p -> Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF | Saiyan.LOOK_TAIL_WRAP)));
+		angles(mc, 520, "wrapped");
+		at(546, () -> camRel = new Vec3(0.9, 0.0, 0.9));
+		at(552, () -> shot(mc, "wrapped_closeup"));
+		// colours: Super Saiyan, Kaioken (loose)
+		at(556, () -> server(mc, p -> {
+			Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF);
+			SaiyanForms.set(p, SaiyanForm.SSJ);
+			SaiyanTailRenderer.filmPose = 0;
+		}));
+		at(560, () -> camRel = QUARTER);
+		at(600, () -> shot(mc, "ssj_quarter"));
+		at(602, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSB_KAIOKEN)));
+		at(640, () -> shot(mc, "ssb_kaioken_quarter"));
+		// flight, moving fast (side)
+		at(644, () -> {
+			SaiyanTailRenderer.filmPose = -1;
+			camRel = SIDE;
+			server(mc, p -> {
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p, 14);
+				SaiyanFlight.start(p);
+			});
+			flyLevel = true;
+		});
+		at(660, () -> {
+			walk = true;
+			sprint = true;
+		});
+		at(700, () -> shot(mc, "flight_fast_side"));
+		at(702, () -> camRel = QUARTER);
+		at(706, () -> shot(mc, "flight_fast_quarter"));
+		at(716, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(TailThickHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, TailThickHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		mc.options.keyUp.setDown(walk);
+		mc.options.keySprint.setDown(sprint);
+		mc.options.keyShift.setDown(crouch);
+		if (walk || flyLevel) {
+			mc.player.setYRot(180f);
+			mc.player.setXRot(0f);
+		}
+		if (sprint && walk) {
+			mc.player.setSprinting(true);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s % 20 == 0 && mc.player != null) {
+			System.out.println("[HARNESS] s=" + s + " flying=" + Saiyan.isFlying(mc.player) + " v=" + mc.player.getDeltaMovement()
+					+ " lean=" + FlightPoseHelper.lean(mc.player, 1f) + " hurt=" + mc.player.hurtTime);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("TAILFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
