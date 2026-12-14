@@ -22,6 +22,7 @@
       "com.projecthero.mod.gametest.MoonVillageGameTests",
       "com.projecthero.mod.space.mars.city.MarsCityGameTests",
       "com.projecthero.mod.viltrumite.ViltrumInvasionGameTests",
+      "com.projecthero.mod.viltrumite.ViltrumiteThreatGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.EclipseToadGameTests",
       "com.projecthero.mod.gametest.RocketGameTests",

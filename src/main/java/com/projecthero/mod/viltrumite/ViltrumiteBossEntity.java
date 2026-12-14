@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import com.projecthero.mod.event.boss.BossThreat;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -31,7 +30,7 @@ import org.joml.Vector3f;
 
 /**
  * v0.18.7: the named Viltrumites -- the scout, Anissa, Lucan and Vidor, Kregg, Thula, Conquest and Thragg. Each has its own skin, its
- * kind's numbers ({@link ViltrumKind}), a boss bar for everyone within 64 blocks, the shared {@link BossThreat} table (it switches
+ * kind's numbers ({@link ViltrumKind}), a boss bar for everyone within 64 blocks, the shared {@link com.projecthero.mod.event.boss.BossThreat} table (from {@link ViltrumiteEntity}) (it switches
  * targets to whoever hurts it most) and its signature moves on top of the soldier's combo, grab, dive and clap:
  *
  * <ul>
@@ -53,7 +52,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 	private static final int S_CHAIN = 1, S_QUAKE = 2, S_PINCER = 3, S_RAMPAGE = 4, S_SCREAM = 5, S_BREAKER = 6, S_SUMMON = 7;
 
 	private final ViltrumKind kind;
-	private final BossThreat threat = new BossThreat(this).range(64).holdWhile(() -> act != Act.NONE);
 	private final ServerBossEvent bar;
 	private final Set<UUID> fighters = new HashSet<>();
 	private int special, chainLeft, specialCd = 60, summonsLeft;
@@ -86,10 +84,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 	@Override
 	public ViltrumKind kind() {
 		return kind;
-	}
-
-	public BossThreat threat() {
-		return threat;
 	}
 
 	public Set<UUID> fighters() {
@@ -186,7 +180,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 			return true;
 		}
 		tickBar();
-		threat.tick(); // the shared table: whoever hurts it most becomes the target
 		if (tickCount % 20 == 0) {
 			if (arena != null && ThraggDuel.checkLost(this, arenaEmpty)) {
 				leave();
@@ -560,7 +553,6 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity {
 		}
 		boolean hurt = super.hurt(source, amount);
 		if (hurt) {
-			threat.record(source, amount);
 			if (source.getEntity() instanceof Player p) {
 				fighters.add(p.getUUID());
 			}

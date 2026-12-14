@@ -39,10 +39,18 @@ package only plugs into the arena through `ArenaLink`.
 `projecthero:viltrumite` (regular, player model, 16 skins: 0-7 wide men, 8-15 slim women; the variant is saved). Bosses each have
 their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thula`, `conquest`, `thragg`. Stats in `ViltrumKind`.
 
-- Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; targets the highest
-  `powerScore` (hero tier, hero powers, experimental, attack, health, armour); regen 1 %/s after 5 s unhurt; flees below 25 %
+- Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; flees below 25 %
   until 75 % or 30 s.
-- Bosses (`ViltrumiteBossEntity`): shared `BossThreat` (range 64, held while mid-move), boss bar, per-hit damage cap, never flee.
+- **Targeting (all of them, regulars, scout and named):** the shared `event/boss/BossThreat` table, an instance field on
+  `ViltrumiteEntity` (`threat()`), range 64, filter `validTarget` (no knocked-down, cutscene, creative/spectator players).
+  - Damage taken is threat (`hurt` -> `threat.record`; a target-less Viltrumite answers the first hit at once).
+  - Every second, each valid player within 48 gets a **power floor** `powerScore x 0.1` (`POWER_THREAT`; hero tier ~20,
+    netherite powerless ~5) via `BossThreat.atLeast` (raises, never lowers). That keeps "opens on the strongest hero".
+  - `acquire()` runs `threat.tick()` every tick (re-think every 10): switch when a challenger passes the target by 20%
+    (`SWITCH_MARGIN`), 1.5 s lockout after a switch, threat halves every 10 s. Empty table -> `strongest(48)` fallback.
+  - Held while `act != NONE` (grab, throw, combo, dive, clap) so a move finishes on its victim, but an unbroken hold lapses
+    after `BossThreat.MAX_HOLD_TICKS` (5 s; shared by every boss) so a boss chaining move into move still switches.
+- Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap, never flee.
   Anissa chain dives; Lucan+Vidor pincer, the survivor enrages (+35 % damage, +25 % speed); Kregg quake + grab drives into the
   ground; Thula hovers 7 up and dives; Conquest rampage + armour off at 50 %; Thragg scream, breaker (red ring, rise 22), summons
   2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 3200 x (1 + 0.65 per extra fighter), only grows.
@@ -68,4 +76,4 @@ boss <kind>`.
 ## Tests
 
 `src/gametest/java/com/projecthero/mod/viltrumite/ViltrumInvasionGameTests.java` (in the feature package to reach the
-package-private steps).
+package-private steps). `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap.

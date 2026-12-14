@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.projecthero.mod.cinematic.Cinematics;
+import com.projecthero.mod.event.boss.BossThreat;
 import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.squad.SquadKnockdown;
 
@@ -43,8 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * mob, so a player model (wide for men, slim for women) in the PlanetMinecraft uniform with one of sixteen painted faces
  * ({@link #variant}, saved; 0..7 men, 8..15 women). About Kryptonian level: a powerless player in netherite can only run.
  *
- * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), picks the <b>strongest-powered</b> player in range
- * ({@link #powerScore}), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
+ * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), opens on the <b>strongest-powered</b> player in range
+ * ({@link #powerScore}) and then follows the shared threat table ({@link #threat}: whoever hurts it most clearly takes it), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
  * regenerates fast; low on health (a regular, not a boss) it flees, heals and comes back. Knocked-down players and players in a
  * cutscene are never targets. The named ones ({@link ViltrumiteBossEntity}) add their own moves through {@link #pickMove}.
  */
@@ -71,6 +72,12 @@ public class ViltrumiteEntity extends Monster {
 	private int thrownT;
 	protected int dashT, dashCd, comboCd, grabCd, diveCd, clapCd;
 	private int retargetT;
+	/**
+	 * v0.18.7: every Viltrumite (soldier, scout, named ones) runs the shared threat table: damage dealt to it is threat, the
+	 * strongest-powered player within 48 gets a standing floor ({@link #powerThreat}) so it still opens on them, and it switches to
+	 * whoever passes the current target by 20%. The move in flight (grab, throw, combo, dive) finishes first, at most 5 s.
+	 */
+	protected final BossThreat threat = new BossThreat(this).range(64).filter(ViltrumiteEntity::validTarget).holdWhile(() -> act != Act.NONE);
 	protected boolean fleeing;
 	private int fleeT, fleeCd;
 	private int lastHurtTick = -1000;
@@ -250,22 +257,48 @@ public class ViltrumiteEntity extends Monster {
 		return best;
 	}
 
-	/** Who to fight now (bosses add their threat table). */
+	/** Threat a player's {@link #powerScore} is worth as a standing floor: a Hero-Tier hero (~200) about 20, a netherite player ~5. */
+	public static final float POWER_THREAT = 0.1f;
+
+	public BossThreat threat() {
+		return threat;
+	}
+
+	/** The standing floor {@code p}'s power gives them on this one's table. */
+	public static float powerThreat(Player p) {
+		return (float) (powerScore(p) * POWER_THREAT);
+	}
+
+	/** Puts {@code p}'s power floor on the table (players in range, every second; tests call it directly for mock players). */
+	public void notice(Player p) {
+		if (validTarget(p)) {
+			threat.atLeast(p, powerThreat(p));
+		}
+	}
+
+	/** Who to fight now: the threat table (power floors + damage taken), else the strongest-powered player in range. */
 	protected LivingEntity acquire() {
 		LivingEntity t = getTarget();
 		if (t != null && (!validTarget(t) || t.distanceToSqr(this) > 80 * 80 || t.level() != level())) {
-			t = null;
 			setTarget(null);
 		}
-		if (--retargetT <= 0 || t == null) {
-			retargetT = 100;
-			Player best = strongest(48);
-			if (best != null && (t == null || powerScore(best) > (t instanceof Player tp ? powerScore(tp) : 0) * 1.15)) {
-				setTarget(best);
-				t = best;
+		if (--retargetT <= 0) {
+			retargetT = 20;
+			for (Player p : level().players()) {
+				if (p.distanceToSqr(this) <= 48 * 48) {
+					notice(p);
+				}
 			}
 		}
-		return t;
+		threat.tick();
+		if (getTarget() == null) {
+			Player best = strongest(48);
+			if (best != null) {
+				setTarget(best);
+				threat.noteSwitched();
+			}
+		}
+		return getTarget();
 	}
 
 	// ---------------------------------------------------------------- the brain
@@ -715,8 +748,11 @@ public class ViltrumiteEntity extends Monster {
 		boolean hurt = super.hurt(source, amount);
 		if (hurt) {
 			lastHurtTick = tickCount;
-			if (source.getEntity() instanceof LivingEntity attacker && validTarget(attacker) && getTarget() == null) {
-				setTarget(attacker);
+			if (source.getEntity() instanceof LivingEntity attacker && validTarget(attacker)) {
+				threat.record(source, amount); // damage is threat; acquire() switches when someone clearly out-threatens the target
+				if (getTarget() == null) {
+					threat.applyNow();
+				}
 			}
 		}
 		return hurt;
@@ -780,5 +816,21 @@ public class ViltrumiteEntity extends Monster {
 	/** Moves {@code e} (a test helper): no wandering. */
 	public Entity grabbedForTest() {
 		return grabbed;
+	}
+
+	/** Test hook: as if a grab had just caught {@code e} (the move in flight the threat table must not interrupt). */
+	public void grabForTest(LivingEntity e) {
+		start(Act.GRAB);
+		actT = 2;
+		grabbed = e;
+	}
+
+	/** Test hook: the move ends. */
+	public void endActForTest() {
+		endAct();
+	}
+
+	public boolean busyForTest() {
+		return act != Act.NONE;
 	}
 }

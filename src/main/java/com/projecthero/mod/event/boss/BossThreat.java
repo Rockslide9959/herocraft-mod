@@ -50,6 +50,11 @@ public final class BossThreat {
 	public static final int RETHINK_TICKS = 10;
 	/** After switching, the boss stays on its new target at least this long (1.5 s). */
 	public static final int SWITCH_LOCKOUT_TICKS = 30;
+	/**
+	 * v0.18.7: {@link #holdWhile} keeps the target at most this long in one go (5 s). A boss that chains move into move (chain
+	 * dives, rampages) would otherwise never re-read the table; past this the table decides even mid-move.
+	 */
+	public static final int MAX_HOLD_TICKS = 100;
 	/** Even a tiny hit (a snowball-weight arrow, a 0.5-damage tick) is worth this much threat. */
 	public static final float MIN_THREAT_PER_HIT = 1.0f;
 	/** Entries below this are forgotten. */
@@ -75,6 +80,8 @@ public final class BossThreat {
 	private BooleanSupplier hold = () -> false;
 	private int lastSwitchTick = NEVER;
 	private int lastThinkTick = NEVER;
+	/** When the current unbroken hold began (NEVER when not holding). */
+	private int holdStartTick = NEVER;
 
 	public BossThreat(Mob boss) {
 		this.boss = boss;
@@ -147,6 +154,26 @@ public final class BossThreat {
 		}
 		e.threat = decayed(e, now) + Math.max(MIN_THREAT_PER_HIT, amount);
 		e.updatedTick = now;
+	}
+
+	/**
+	 * v0.18.7: raises {@code who}'s threat to at least {@code floor} (never lowers it). A mob with a standing preference (the
+	 * Viltrumites open on the strongest-powered player) keeps it as a floor that damage builds on top of.
+	 */
+	public void atLeast(LivingEntity who, float floor) {
+		if (who == null || who == boss || floor <= 0 || !BossTargets.isVictim(boss, who) || boss.level().isClientSide()) {
+			return;
+		}
+		int now = now();
+		Entry e = entries.get(who.getId());
+		if (e == null || e.entity != who) {
+			e = new Entry(who, now);
+			entries.put(who.getId(), e);
+		}
+		if (decayed(e, now) < floor) {
+			e.threat = floor;
+			e.updatedTick = now;
+		}
 	}
 
 	public float threatOf(LivingEntity entity) {
@@ -231,12 +258,33 @@ public final class BossThreat {
 		if (now - lastThinkTick < RETHINK_TICKS && now >= lastThinkTick) {
 			return null;
 		}
-		LivingEntity current = boss.getTarget();
-		if (current != null && current.isAlive() && isEligible(current) && hold.getAsBoolean()) {
+		if (holding()) {
 			return null; // re-think as soon as the attack in flight is over
 		}
 		lastThinkTick = now;
 		return applyNow();
+	}
+
+	/**
+	 * {@link #applyNow} unless the hold keeps the current target (an attack mid-swing, at most {@link #MAX_HOLD_TICKS} in a row).
+	 * Ignores the re-think interval and no-AI: what {@link #tick} does once it decides to think (tests use it directly).
+	 */
+	public LivingEntity rethink() {
+		return holding() ? null : applyNow();
+	}
+
+	/** True while the hold keeps the current (still valid) target; an unbroken hold lapses after {@link #MAX_HOLD_TICKS}. */
+	private boolean holding() {
+		LivingEntity current = boss.getTarget();
+		if (current == null || !current.isAlive() || !isEligible(current) || !hold.getAsBoolean()) {
+			holdStartTick = NEVER;
+			return false;
+		}
+		int now = now();
+		if (holdStartTick == NEVER || holdStartTick > now) {
+			holdStartTick = now;
+		}
+		return now - holdStartTick < MAX_HOLD_TICKS;
 	}
 
 	/** {@link #decide} right now, ignoring the re-think interval (tests, or a boss that needs an immediate answer). */
@@ -264,6 +312,7 @@ public final class BossThreat {
 		entries.clear();
 		lastSwitchTick = NEVER;
 		lastThinkTick = NEVER;
+		holdStartTick = NEVER;
 	}
 
 	/** Test hook: ages every entry by {@code ticks} (as if that much time had passed with no hits). */
@@ -273,5 +322,8 @@ public final class BossThreat {
 		}
 		lastSwitchTick -= ticks;
 		lastThinkTick -= ticks;
+		if (holdStartTick != NEVER) {
+			holdStartTick -= ticks;
+		}
 	}
 }
