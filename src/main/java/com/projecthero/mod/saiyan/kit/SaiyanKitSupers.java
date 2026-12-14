@@ -25,22 +25,24 @@ import net.minecraft.world.phys.Vec3;
  * beam is on hold G ({@link SaiyanKitSignature#beamFor}). This class holds the new ones; the kept ones live in {@link SaiyanKitSignature}.
  * <pre>
  *   form          Z tap (single)                   hold Z (area)                        Shift+Z (teleport)
- *   Base          Power Pole Strike 22-44   10 s   Spirit Bomb (hold, throw)            Afterimage Strike 22-44          10 s
- *   Kaioken       Raise Kaioken + Attack 22-44 1 s Kaioken Burst 24-48 r6       12 s    Kaioken Blink Rush 3 x 9-18      12 s
+ *   Base          Power Pole Strike 13-26   10 s   Spirit Bomb (hold, throw)            Afterimage Strike 13-26          10 s
+ *   Kaioken       Raise Kaioken + Attack 13-26 1 s Kaioken Burst 22.5-45 r6       12 s    Kaioken Blink Rush 3 x 4.5-9     12 s
  *                                                  (+15% and +0.5 r a step past x2, 1 heart a step, 4 at most)
- *   SSJ / Full    Meteor Smash 26-52        12 s   Explosive Wave 26-52 r7      12 s    Instant Transmission Smash 28-56 12 s
- *   SSJ2          Thunder Knee 30-60, 1 s stun 10 s Lightning Strike 28-56 +chain 12 s  Lightning Blink 28-56 +trail 14-28 12 s
- *   SSJ3          Dragon Fist 45-90         20 s   Super Ki Storm 32-64 r8      15 s    Meteor Combination (blinks round) 12 s
- *   SSJ4          Dragon Fist Explosion 30-60 15 s Red Ki Eruption 34-68 r8     15 s    Primal Blitz 4 x 9-18            12 s
- *   God           Divine Palm 40-80, no armour 12 s God Ki Pulse 20-40 +heal    15 s    God Speed Strike 36-72           12 s
- *   Blue          Meteor Crash 28-56        12 s   Blue Ki Nova 40-80 r8        15 s    Blue Blink Barrage 5 x 9-18      12 s
- *   Blue Kaioken  Blue Kaioken Rush 3 x 14-28 12 s Kaioken x20 Burst 70-140 r9  20 s    x20 Flash Strike 60-120          15 s
+ *   SSJ / Full    Meteor Smash 13-26        12 s   Explosive Wave 22.5-45 r7      12 s    Instant Transmission Smash 13.5-27 12 s
+ *   SSJ2          Thunder Knee 14-28, 1 s stun 10 s Lightning Strike 23-46 +chain 12 s  Lightning Blink 14-28 +trail 7-14 12 s
+ *   SSJ3          Dragon Fist 24-48         20 s   Super Ki Storm 24-48 r8      15 s    Meteor Combination (blinks round) 12 s
+ *   SSJ4          Dragon Fist Explosion 25-50 15 s Red Ki Eruption 25-50 r8     15 s    Primal Blitz 4 x 3.5-7           12 s
+ *   God           Divine Palm 26-52, no armour 12 s God Ki Pulse 26-52 +heal    15 s    God Speed Strike 26-52           12 s
+ *   Blue          Meteor Crash 15-30        12 s   Blue Ki Nova 27.5-55 r8        15 s    Blue Blink Barrage 5 x 3-6       12 s
+ *   Blue Kaioken  Blue Kaioken Rush 3 x 5-10  12 s Kaioken x20 Burst 30-60  r9  20 s    x20 Flash Strike 29-58           15 s
  *                                                  (4 hearts)                           (crit, 2 hearts)
- *   UI -Sign-     Silver Palm 40-80, launches 10 s Silver Shockwave 40-80 r7    15 s    Blitz 18-36                      12 s
- *   Mastered UI   Silver Impact 50-100      12 s   Blitz (Mastered) 24-48        8 s    Silver Dragon Flash 50-100       20 s
+ *   UI -Sign-     Silver Palm 40-80, launches 10 s Silver Shockwave 40-80 r7    15 s    Blitz 35-70                      12 s
+ *   Mastered UI   Silver Impact 50-100      12 s   Blitz (Mastered) 40-80        8 s    Silver Dragon Flash 50-100       20 s
  *                 (x1.5 on a foe under 40% health)
  * </pre>
- * Damage is at 0% / 100% Power ({@code Saiyan.powered}); every hit goes through {@link SaiyanKit#strike} (the normal hurt path, so boss
+ * v0.18.7 (user: "keep it matching thor"): at 100% Power the strikes sit near Thor's abilities (26-30) and the areas and big hitters near his
+ * ultimates (45-60), the lower forms below the higher; Ultra Instinct and Ultra Ego 70-100. No hit goes over {@code SaiyanKitConfig.MAX_HIT} 60
+ * (100 in those three forms). Damage is at 0% / 100% Power ({@code Saiyan.powered}); every hit goes through {@link SaiyanKit#strike} (the normal hurt path, so boss
  * threat tables see it). Health costs never take the Saiyan below a heart. A teleport never lands in a block or on lava or fire (it falls
  * back to a free spot beside the target, else stays put), and with no target nothing happens and no cooldown starts.
  */
@@ -61,20 +63,20 @@ public final class SaiyanKitSupers {
 			EGO_STRIKE, EGO_BURST, EGO_BLITZ };
 	/**
 	 * v0.18.7 Ultra Ego: Destruction Strike 50-100 (ignores all armour) 12 s; Ultra Ego Burst 45-90 r 8, costs 2 hearts and gives
-	 * {@code SaiyanUltraEgo.BURST_STACKS} stacks, 15 s; Ego Blitz 4 x 12-24 round the target, 12 s.
+	 * {@code SaiyanUltraEgo.BURST_STACKS} stacks, 15 s; Ego Blitz 4 x 10-20 round the target, 12 s.
 	 */
-	public static final float[] EGO_STRIKE_DMG = { 50f, 100f }, EGO_BURST_DMG = { 45f, 90f }, EGO_BLITZ_HIT = { 12f, 24f };
+	public static final float[] EGO_STRIKE_DMG = { 50f, 100f }, EGO_BURST_DMG = { 45f, 90f }, EGO_BLITZ_HIT = { 10f, 20f };
 	public static final int EGO_STRIKE_CD = 240, EGO_BURST_CD = 300, EGO_BLITZ_CD = 240, EGO_BLITZ_HITS = 4;
 	public static final double EGO_BURST_RADIUS = 8.0, EGO_STRIKE_REACH = 10.0, EGO_BLITZ_REACH = 20.0;
 	public static final float EGO_BURST_HP = 4f;
 	public static final int EGO_COLOR = 0x9A3CFF;
 
 	// ---------------------------------------------------------------- numbers (damage at 0% and 100% Power; cooldowns in ticks; radii in blocks)
-	public static final float[] AFTERIMAGE_STRIKE_DMG = { 22f, 44f }, KAIOKEN_BURST_DMG = { 24f, 48f }, KAIOKEN_BLINK_HIT = { 9f, 18f },
-			EXPLOSIVE_WAVE_DMG = { 26f, 52f }, IT_SMASH_DMG = { 28f, 56f }, THUNDER_KNEE_DMG = { 30f, 60f }, LIGHTNING_BLINK_DMG = { 28f, 56f },
-			LIGHTNING_BLINK_TRAIL = { 14f, 28f }, KI_STORM_DMG = { 32f, 64f }, RED_ERUPTION_DMG = { 34f, 68f }, PRIMAL_BLITZ_HIT = { 9f, 18f },
-			DIVINE_PALM_DMG = { 40f, 80f }, GOD_SPEED_DMG = { 36f, 72f }, BLUE_NOVA_DMG = { 40f, 80f }, BLUE_BARRAGE_HIT = { 9f, 18f },
-			X20_BURST_DMG = { 70f, 140f }, X20_FLASH_DMG = { 60f, 120f }, SILVER_PALM_DMG = { 40f, 80f }, SILVER_SHOCKWAVE_DMG = { 40f, 80f },
+	public static final float[] AFTERIMAGE_STRIKE_DMG = { 13f, 26f }, KAIOKEN_BURST_DMG = { 22.5f, 45f }, KAIOKEN_BLINK_HIT = { 4.5f, 9f },
+			EXPLOSIVE_WAVE_DMG = { 22.5f, 45f }, IT_SMASH_DMG = { 13.5f, 27f }, THUNDER_KNEE_DMG = { 14f, 28f }, LIGHTNING_BLINK_DMG = { 14f, 28f },
+			LIGHTNING_BLINK_TRAIL = { 7f, 14f }, KI_STORM_DMG = { 24f, 48f }, RED_ERUPTION_DMG = { 25f, 50f }, PRIMAL_BLITZ_HIT = { 3.5f, 7f },
+			DIVINE_PALM_DMG = { 26f, 52f }, GOD_SPEED_DMG = { 26f, 52f }, BLUE_NOVA_DMG = { 27.5f, 55f }, BLUE_BARRAGE_HIT = { 3f, 6f },
+			X20_BURST_DMG = { 30f, 60f }, X20_FLASH_DMG = { 29f, 58f }, SILVER_PALM_DMG = { 40f, 80f }, SILVER_SHOCKWAVE_DMG = { 40f, 80f },
 			SILVER_IMPACT_DMG = { 50f, 100f };
 	public static final int AFTERIMAGE_STRIKE_CD = 200, KAIOKEN_BURST_CD = 240, KAIOKEN_BLINK_CD = 240, EXPLOSIVE_WAVE_CD = 240, IT_SMASH_CD = 240,
 			THUNDER_KNEE_CD = 200, LIGHTNING_BLINK_CD = 240, KI_STORM_CD = 300, RED_ERUPTION_CD = 300, PRIMAL_BLITZ_CD = 240, DIVINE_PALM_CD = 240,

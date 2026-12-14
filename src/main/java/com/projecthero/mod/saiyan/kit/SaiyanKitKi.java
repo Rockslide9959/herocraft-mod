@@ -443,6 +443,16 @@ final class SaiyanKitKi {
 		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, b != null ? 0.85f : 1.0f);
 	}
 
+	/** v0.18.7: a beam's pulse; the Final Flash (like the Spirit Bomb) is past the per-hit cap. */
+	private static boolean beamStrike(Run r, ServerPlayer p, LivingEntity e, Vec3 from, float pulse, double knockback, double lift, boolean melee) {
+		uncapped = VegetaKit.FINAL_FLASH.equals(r.id);
+		try {
+			return strike(p, e, from, pulse, knockback, lift, melee);
+		} finally {
+			uncapped = false;
+		}
+	}
+
 	static void tickBeam(ServerPlayer p, Run r, long now) {
 		long age = now - r.start;
 		SaiyanForm form = Saiyan.form(p);
@@ -516,7 +526,7 @@ final class SaiyanKitKi {
 		float pulse = pulseDamage(p, r);
 		int most = pulses(r.fireTicks);
 		for (LivingEntity e : hit) {
-			if (r.pulses.getOrDefault(e.getId(), 0) < most && strike(p, e, from, pulse, 0.3, 0.0, false)) {
+			if (r.pulses.getOrDefault(e.getId(), 0) < most && beamStrike(r, p, e, from, pulse, 0.3, 0.0, false)) {
 				r.pulses.merge(e.getId(), 1, Integer::sum);
 			}
 		}
@@ -604,7 +614,7 @@ final class SaiyanKitKi {
 		float pulse = pulseDamage(p, r);
 		int most = pulses(r.fireTicks);
 		for (LivingEntity e : hit) {
-			if (r.pulses.getOrDefault(e.getId(), 0) < most && strike(p, e, path[Math.max(0, last - 1)], pulse, 0.3, 0.0, false)) {
+			if (r.pulses.getOrDefault(e.getId(), 0) < most && beamStrike(r, p, e, path[Math.max(0, last - 1)], pulse, 0.3, 0.0, false)) {
 				r.pulses.merge(e.getId(), 1, Integer::sum);
 			}
 		}

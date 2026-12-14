@@ -792,6 +792,8 @@ public final class SaiyanKit {
 
 	/** v0.18.7 Divine Palm: the hit landing now ignores all of the target's armour. */
 	static boolean ignoreArmour;
+	/** v0.18.7: this hit is past the per-hit cap (the Final Flash's pulses). */
+	static boolean uncapped;
 
 	/** A counter punch is landing: it doesn't feed Battle Hunger, or the dodges would pay for themselves. */
 	private static boolean countering;
@@ -849,6 +851,9 @@ public final class SaiyanKit {
 		if (melee && p.hasEffect(MobEffects.WEAKNESS)) {
 			d *= 1f - SaiyanKitConfig.WEAKNESS_MELEE;
 		}
+		if (!uncapped) {
+			d = Math.min(d, maxHit(form));
+		} // v0.18.7: Thor's 60 a hit (100 in the ultimate forms), after every bonus
 		Vec3 at = centre(t);
 		AttributeInstance armor = ignoreArmour || !melee && form == SaiyanForm.SSG ? t.getAttribute(Attributes.ARMOR) : null;
 		if (armor != null) {
@@ -893,8 +898,13 @@ public final class SaiyanKit {
 		near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(struck)));
 		for (LivingEntity e : near.subList(0, Math.min(SaiyanConfig.SSJ2_CHAIN, near.size()))) {
 			fx(p, SaiyanKitFxPayload.LIGHTNING, e.getId(), at, centre(e), 1f, 0x9FD8FF, 0);
-			AbilityHelpers.hurtBurst(p, e, p.level().damageSources().playerAttack(p), damage);
+			AbilityHelpers.hurtBurst(p, e, p.level().damageSources().playerAttack(p), Math.min(damage, maxHit(Saiyan.form(p))));
 		}
+	}
+
+	/** v0.18.7: the most one hit can do in {@code f} ({@link SaiyanKitConfig#MAX_HIT}, or the ultimate forms' 100). */
+	public static float maxHit(SaiyanForm f) {
+		return f.ultra() || f == SaiyanForm.ULTRA_EGO ? SaiyanKitConfig.MAX_HIT_ULTIMATE : SaiyanKitConfig.MAX_HIT;
 	}
 
 	/** Who stands in front, nearest first: within {@code range}, inside a cone ({@code minDot} of the look). */

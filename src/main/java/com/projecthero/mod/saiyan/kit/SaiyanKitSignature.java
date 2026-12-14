@@ -30,17 +30,17 @@ import net.minecraft.world.phys.Vec3;
  * hold G fires {@link #beamFor}. The new supers live in {@link SaiyanKitSupers} (its table has their numbers); these are the kept ones.
  * <pre>
  *   form          tap Z                          hold Z                    Shift+Z                     hold G (beam: dmg, cd)
- *   Base          Power Pole Strike 22-44 10 s   Spirit Bomb               Afterimage Strike*          Kamehameha
- *   Kaioken       Raise Kaioken + Attack 22-44 1 s Kaioken Burst*          Kaioken Blink Rush*         Kaioken Kamehameha 36-72** 20 s
- *   SSJ / Full    Meteor Smash 26-52 12 s        Explosive Wave*           Instant Transmission Smash* Super Kamehameha 45-90** 25 s
- *   SSJ2          Thunder Knee*                  Lightning Strike 28-56 12 s Lightning Blink*          Lightning Kamehameha 48-96 25 s
- *   SSJ3          Dragon Fist 45-90 20 s         Super Ki Storm*           Meteor Combination 27-54 12 s (blinks round)  Kamehameha
- *   SSJ4          Dragon Fist Explosion 30-60 15 s Red Ki Eruption*        Primal Blitz*               10x Kamehameha 45-90 25 s
- *   God           Divine Palm*                   God Ki Pulse 20-40 15 s   God Speed Strike*           God Kamehameha 50-100 25 s
- *   Blue          Meteor Crash 28-56 12 s        Blue Ki Nova*             Blue Blink Barrage*         Blue Kamehameha Surge 60-120 30 s
- *   Blue Kaioken  Blue Kaioken Rush 14-28 x3 12 s Kaioken x20 Burst*       x20 Flash Strike*           Kaioken x20 Kamehameha 70-140** 30 s
- *   UI -Sign-     Silver Palm*                   Silver Shockwave*         Blitz 18-36 12 s            Silver Kamehameha 50-100 25 s
- *   Mastered UI   Silver Impact*                 Blitz (Mastered) 24-48 8 s Silver Dragon Flash 50-100 20 s  Kamehameha
+ *   Base          Power Pole Strike 13-26 10 s   Spirit Bomb               Afterimage Strike*          Kamehameha
+ *   Kaioken       Raise Kaioken + Attack 13-26 1 s Kaioken Burst*          Kaioken Blink Rush*         Kaioken Kamehameha 24-48** 20 s
+ *   SSJ / Full    Meteor Smash 13-26 12 s        Explosive Wave*           Instant Transmission Smash* Super Kamehameha 24-48** 25 s
+ *   SSJ2          Thunder Knee*                  Lightning Strike 23-46 12 s Lightning Blink*          Lightning Kamehameha 25-50 25 s
+ *   SSJ3          Dragon Fist 24-48 20 s         Super Ki Storm*           Meteor Combination 27-54 12 s (blinks round)  Kamehameha
+ *   SSJ4          Dragon Fist Explosion 25-50 15 s Red Ki Eruption*        Primal Blitz*               10x Kamehameha 26-52 25 s
+ *   God           Divine Palm*                   God Ki Pulse 26-52 15 s   God Speed Strike*           God Kamehameha 27-54 25 s
+ *   Blue          Meteor Crash 15-30 12 s        Blue Ki Nova*             Blue Blink Barrage*         Blue Kamehameha Surge 28-56 30 s
+ *   Blue Kaioken  Blue Kaioken Rush 5-10 x3 12 s Kaioken x20 Burst*       x20 Flash Strike*           Kaioken x20 Kamehameha 30-60** 30 s
+ *   UI -Sign-     Silver Palm*                   Silver Shockwave*         Blitz 35-70 12 s            Silver Kamehameha 50-100 25 s
+ *   Mastered UI   Silver Impact*                 Blitz (Mastered) 40-80 8 s Silver Dragon Flash 50-100 20 s  Kamehameha
  *   * new in v0.18.7 (SaiyanKitSupers). ** Kaioken: +15% a step past x2 and costs 2 HP a step (at most 8); Full Power +15%;
  *     Kaioken x20 costs 8 HP (never below 1 heart). Kaioken steps down on the form wheel (hold H) now, not hold Z.
  * </pre>
@@ -100,13 +100,13 @@ public final class SaiyanKitSignature {
 	}
 
 	// v0.18.7: charge 40 -> 30 (full by the 1.5 s minimum), the 10x Kamehameha 0 (instant) -> 30, the fixed fire times (2-6 s) gone
-	public static final Beam KAIOKEN_KAME_BEAM = new Beam(KAIOKEN_KAME, new float[] { 36f, 72f }, 30, 1.2, 40, 0x6FC4FF, 0xFF3030, 2f, true, 0, false);
-	public static final Beam SUPER_KAME_BEAM = new Beam(SUPER_KAME, new float[] { 45f, 90f }, 30, 1.8, 40, 0x8FE0FF, 0xFFD84A, 0f, true, 0, false);
-	public static final Beam LIGHTNING_KAME_BEAM = new Beam(LIGHTNING_KAME, new float[] { 48f, 96f }, 30, 1.6, 40, 0x8FE0FF, 0xE8F6FF, 0f, true, 4, false);
-	public static final Beam TEN_X_BEAM = new Beam(TEN_X, new float[] { 45f, 90f }, 30, 1.76, 40, 0xFF4A32, 0xFF9A3C, 0f, true, 0, false);
-	public static final Beam GOD_KAME_BEAM = new Beam(GOD_KAME, new float[] { 50f, 100f }, 30, 1.6, 45, 0xFF3C50, 0xFFD84A, 0f, false, 0, false);
-	public static final Beam BLUE_SURGE_BEAM = new Beam(BLUE_SURGE, new float[] { 60f, 120f }, 20, 1.5, 40, 0x3AB4FF, 0xC8F0FF, 0f, true, 0, false);
-	public static final Beam KAIOKEN_X20_BEAM = new Beam(KAIOKEN_X20, new float[] { 70f, 140f }, 30, 2.0, 45, 0x3AB4FF, 0xFF2A2A, 8f, true, 0, false);
+	public static final Beam KAIOKEN_KAME_BEAM = new Beam(KAIOKEN_KAME, new float[] { 24f, 48f }, 30, 1.2, 40, 0x6FC4FF, 0xFF3030, 2f, true, 0, false);
+	public static final Beam SUPER_KAME_BEAM = new Beam(SUPER_KAME, new float[] { 24f, 48f }, 30, 1.8, 40, 0x8FE0FF, 0xFFD84A, 0f, true, 0, false);
+	public static final Beam LIGHTNING_KAME_BEAM = new Beam(LIGHTNING_KAME, new float[] { 25f, 50f }, 30, 1.6, 40, 0x8FE0FF, 0xE8F6FF, 0f, true, 4, false);
+	public static final Beam TEN_X_BEAM = new Beam(TEN_X, new float[] { 26f, 52f }, 30, 1.76, 40, 0xFF4A32, 0xFF9A3C, 0f, true, 0, false);
+	public static final Beam GOD_KAME_BEAM = new Beam(GOD_KAME, new float[] { 27f, 54f }, 30, 1.6, 45, 0xFF3C50, 0xFFD84A, 0f, false, 0, false);
+	public static final Beam BLUE_SURGE_BEAM = new Beam(BLUE_SURGE, new float[] { 28f, 56f }, 20, 1.5, 40, 0x3AB4FF, 0xC8F0FF, 0f, true, 0, false);
+	public static final Beam KAIOKEN_X20_BEAM = new Beam(KAIOKEN_X20, new float[] { 30f, 60f }, 30, 2.0, 45, 0x3AB4FF, 0xFF2A2A, 8f, true, 0, false);
 	public static final Beam SILVER_KAME_BEAM = new Beam(SILVER_KAME, new float[] { 50f, 100f }, 30, 1.4, 40, 0xDCE6F5, 0xFFFFFF, 0f, true, 0, true);
 	private static final Beam[] BEAMS = { KAIOKEN_KAME_BEAM, SUPER_KAME_BEAM, LIGHTNING_KAME_BEAM, TEN_X_BEAM, GOD_KAME_BEAM, BLUE_SURGE_BEAM,
 			KAIOKEN_X20_BEAM, SILVER_KAME_BEAM };
@@ -189,10 +189,10 @@ public final class SaiyanKitSignature {
 	}
 
 	// ---------------------------------------------------------------- the other numbers (damage at 0% and 100% Power, cooldowns in ticks)
-	public static final float[] POWER_POLE_DMG = { 22f, 44f }, KAIOKEN_ATTACK_DMG = { 22f, 44f }, METEOR_SMASH_DMG = { 26f, 52f },
-			LIGHTNING_DMG = { 28f, 56f }, METEOR_COMBO_HIT = { 2.5f, 5f }, METEOR_COMBO_BLAST = { 12f, 24f }, DRAGON_FIST_DMG = { 45f, 90f },
-			DRAGON_EXPLOSION_DMG = { 30f, 60f }, DRAGON_EXPLOSION_SPLASH = { 15f, 30f }, GOD_PULSE_DMG = { 20f, 40f }, METEOR_CRASH_DMG = { 28f, 56f },
-			BLUE_RUSH_DMG = { 14f, 28f }, SILVER_DRAGON_DMG = { 50f, 100f }, BLITZ_DMG = { 18f, 36f }, BLITZ_MASTERED_DMG = { 24f, 48f },
+	public static final float[] POWER_POLE_DMG = { 13f, 26f }, KAIOKEN_ATTACK_DMG = { 13f, 26f }, METEOR_SMASH_DMG = { 13f, 26f },
+			LIGHTNING_DMG = { 23f, 46f }, METEOR_COMBO_HIT = { 1.25f, 2.5f }, METEOR_COMBO_BLAST = { 6.5f, 13f }, DRAGON_FIST_DMG = { 24f, 48f },
+			DRAGON_EXPLOSION_DMG = { 25f, 50f }, DRAGON_EXPLOSION_SPLASH = { 12.5f, 25f }, GOD_PULSE_DMG = { 26f, 52f }, METEOR_CRASH_DMG = { 15f, 30f },
+			BLUE_RUSH_DMG = { 5f, 10f }, SILVER_DRAGON_DMG = { 50f, 100f }, BLITZ_DMG = { 35f, 70f }, BLITZ_MASTERED_DMG = { 40f, 80f },
 			COUNTER_DMG = { 16f, 32f };
 	public static final int KAIOKEN_KAME_CD = 400, SUPER_KAME_CD = 500, LIGHTNING_KAME_CD = 500, DRAGON_FIST_CD = 400, TEN_X_CD = 500,
 			GOD_KAME_CD = 500, BLUE_SURGE_CD = 600, KAIOKEN_X20_CD = 600, SILVER_KAME_CD = 500, SILVER_DRAGON_CD = 400;

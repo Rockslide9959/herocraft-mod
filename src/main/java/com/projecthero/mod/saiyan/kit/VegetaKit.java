@@ -19,17 +19,17 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *   Kakarot's                         the Prince's                         numbers
  *   hold G  Kamehameha (Base, SSJ3)   Galick Gun (purple; same numbers)    SaiyanKit.GALICK, the Kamehameha's code
- *   hold G  Super Kamehameha          Super Galick Gun                     45-90, 25 s (as the Super Kamehameha)
- *   hold G  Lightning Kamehameha      Lightning Galick Gun                 48-96 + lightning, 25 s
- *   hold G  10x Kamehameha (SSJ4)     Final Shine Attack (green)           45-90, 25 s
- *   hold G  God Kamehameha            God Galick Gun (through walls)       50-100, 25 s
- *   hold G  Blue Kamehameha Surge     Blue Galick Gun Surge                60-120, 30 s
- *   hold G  -                         Evolved Galick Cannon (Blue Evolved) 70-140, 30 s, no health cost
- *   hold G  -                         Destruction Galick Gun (Ultra Ego)   65-130, 25 s
+ *   hold G  Super Kamehameha          Super Galick Gun                     24-48, 25 s (as the Super Kamehameha)
+ *   hold G  Lightning Kamehameha      Lightning Galick Gun                 25-50 + lightning, 25 s
+ *   hold G  10x Kamehameha (SSJ4)     Final Shine Attack (green)           26-52, 25 s
+ *   hold G  God Kamehameha            God Galick Gun (through walls)       27-54, 25 s
+ *   hold G  Blue Kamehameha Surge     Blue Galick Gun Surge                28-56, 30 s
+ *   hold G  -                         Evolved Galick Cannon (Blue Evolved) 30-60, 30 s, no health cost
+ *   hold G  -                         Destruction Galick Gun (Ultra Ego)   50-100, 25 s
  *   hold Z  Spirit Bomb (Base)        Final Flash: 3 s charge at least     150-300 a tap (3.5x full), 3 min (the Spirit Bomb's)
- *   tap Z   Power Pole Strike (Base)  Dirty Fireworks                      22-44, 10 s, a target within 20: it bursts round them
- *   tap Z   Dragon Fist (SSJ3)        Big Bang Attack                      45-90 at the heart, r 6 (half at the edge), 20 s, reach 50
- *   tap Z   Dragon Fist Expl. (SSJ4)  Primal Big Bang                      30-60, r 7, 15 s, reach 50
+ *   tap Z   Power Pole Strike (Base)  Dirty Fireworks                      13-26, 10 s, a target within 20: it bursts round them
+ *   tap Z   Dragon Fist (SSJ3)        Big Bang Attack                      24-48 at the heart, r 6 (half at the edge), 20 s, reach 50
+ *   tap Z   Dragon Fist Expl. (SSJ4)  Primal Big Bang                      25-50, r 7, 15 s, reach 50
  *   Z keys  Blue Evolved              Blue's three (Meteor Crash, Blue Ki Nova, Blue Blink Barrage)
  *   Z keys  Ultra Ego                 Destruction Strike / Ultra Ego Burst / Ego Blitz (SaiyanKitSupers)
  * </pre>
@@ -56,13 +56,13 @@ public final class VegetaKit {
 	public static final int FLASH_RGB = 0xFFE84A, FLASH_EDGE = 0xFFFFD2, BANG_RGB = 0x8FD8FF, SHINE_RGB = 0x5AFF6A;
 
 	// ---------------------------------------------------------------- the beams (numbers as the ones they stand in for)
-	public static final Beam SUPER_GALICK_BEAM = new Beam(SUPER_GALICK, new float[] { 45f, 90f }, 30, 1.8, 40, GALICK_RGB, 0xFFD84A, 0f, true, 0, false);
-	public static final Beam LIGHTNING_GALICK_BEAM = new Beam(LIGHTNING_GALICK, new float[] { 48f, 96f }, 30, 1.6, 40, GALICK_RGB, 0xE8F6FF, 0f, true, 4, false);
-	public static final Beam FINAL_SHINE_BEAM = new Beam(FINAL_SHINE, new float[] { 45f, 90f }, 30, 1.76, 40, SHINE_RGB, 0xD2FFB4, 0f, true, 0, false);
-	public static final Beam GOD_GALICK_BEAM = new Beam(GOD_GALICK, new float[] { 50f, 100f }, 30, 1.6, 45, 0xFF3C78, GALICK_RGB, 0f, false, 0, false);
-	public static final Beam BLUE_GALICK_BEAM = new Beam(BLUE_GALICK, new float[] { 60f, 120f }, 20, 1.5, 40, 0x8A6CFF, 0x3AB4FF, 0f, true, 0, false);
-	public static final Beam EVOLVED_CANNON_BEAM = new Beam(EVOLVED_CANNON, new float[] { 70f, 140f }, 30, 2.0, 45, 0x2A4CE6, 0xB4C8FF, 0f, true, 0, false);
-	public static final Beam EGO_GALICK_BEAM = new Beam(EGO_GALICK, new float[] { 65f, 130f }, 30, 1.8, 45, 0x9A3CFF, 0xFF5AE0, 0f, true, 0, false);
+	public static final Beam SUPER_GALICK_BEAM = new Beam(SUPER_GALICK, new float[] { 24f, 48f }, 30, 1.8, 40, GALICK_RGB, 0xFFD84A, 0f, true, 0, false);
+	public static final Beam LIGHTNING_GALICK_BEAM = new Beam(LIGHTNING_GALICK, new float[] { 25f, 50f }, 30, 1.6, 40, GALICK_RGB, 0xE8F6FF, 0f, true, 4, false);
+	public static final Beam FINAL_SHINE_BEAM = new Beam(FINAL_SHINE, new float[] { 26f, 52f }, 30, 1.76, 40, SHINE_RGB, 0xD2FFB4, 0f, true, 0, false);
+	public static final Beam GOD_GALICK_BEAM = new Beam(GOD_GALICK, new float[] { 27f, 54f }, 30, 1.6, 45, 0xFF3C78, GALICK_RGB, 0f, false, 0, false);
+	public static final Beam BLUE_GALICK_BEAM = new Beam(BLUE_GALICK, new float[] { 28f, 56f }, 20, 1.5, 40, 0x8A6CFF, 0x3AB4FF, 0f, true, 0, false);
+	public static final Beam EVOLVED_CANNON_BEAM = new Beam(EVOLVED_CANNON, new float[] { 30f, 60f }, 30, 2.0, 45, 0x2A4CE6, 0xB4C8FF, 0f, true, 0, false);
+	public static final Beam EGO_GALICK_BEAM = new Beam(EGO_GALICK, new float[] { 50f, 100f }, 30, 1.8, 45, 0x9A3CFF, 0xFF5AE0, 0f, true, 0, false);
 	/** Final Flash: huge (3 half-width), 64 long, and at least 3 s of charge ({@link #FINAL_FLASH_CAST}). */
 	public static final int FINAL_FLASH_CAST = 60;
 	public static final Beam FINAL_FLASH_BEAM = new Beam(FINAL_FLASH, new float[] { 150f, 300f }, FINAL_FLASH_CAST, 3.0, 64, FLASH_RGB, FLASH_EDGE, 0f,
@@ -71,7 +71,7 @@ public final class VegetaKit {
 			EVOLVED_CANNON_BEAM, EGO_GALICK_BEAM, FINAL_FLASH_BEAM };
 
 	// ---------------------------------------------------------------- the other numbers (damage at 0% / 100% Power; cooldowns in ticks)
-	public static final float[] DIRTY_FIREWORKS_DMG = { 22f, 44f }, BIG_BANG_DMG = { 45f, 90f }, PRIMAL_BIG_BANG_DMG = { 30f, 60f };
+	public static final float[] DIRTY_FIREWORKS_DMG = { 13f, 26f }, BIG_BANG_DMG = { 24f, 48f }, PRIMAL_BIG_BANG_DMG = { 25f, 50f };
 	public static final int DIRTY_FIREWORKS_CD = 200, BIG_BANG_CD = 400, PRIMAL_BIG_BANG_CD = 300, SUPER_GALICK_CD = 500, LIGHTNING_GALICK_CD = 500,
 			FINAL_SHINE_CD = 500, GOD_GALICK_CD = 500, BLUE_GALICK_CD = 600, EVOLVED_CANNON_CD = 600, EGO_GALICK_CD = 500;
 	public static final double DIRTY_FIREWORKS_REACH = 20.0, DIRTY_FIREWORKS_RADIUS = 2.5, BIG_BANG_REACH = 50.0, BIG_BANG_RADIUS = 6.0,

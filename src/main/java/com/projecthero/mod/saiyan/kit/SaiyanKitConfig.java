@@ -37,6 +37,15 @@ public final class SaiyanKitConfig {
 	private SaiyanKitConfig() {
 	}
 
+	// ---------------------------------------------------------------- v0.18.7: the per-hit caps (user: "keep it matching thor")
+	/**
+	 * No single Saiyan hit goes over {@link #MAX_HIT} 60 (Thor's {@code ThorKit.MAX_HIT}), whatever stacks on it: Power past 100%
+	 * (Potara), the Kaioken steps, Super Saiyan 2's crit, God's armour pierce. Ultra Instinct -Sign-, Mastered Ultra Instinct and Ultra
+	 * Ego hit up to {@link #MAX_HIT_ULTIMATE} 100 ("they can be stronger but not too much stronger"). The Spirit Bomb and Final Flash
+	 * are their own (the user set them at 500-1000 / 150-300).
+	 */
+	public static final float MAX_HIT = 60f, MAX_HIT_ULTIMATE = 100f;
+
 	// ---------------------------------------------------------------- left click: the combo
 	public static final float[] PUNCH = { 7f, 14f };
 	public static final float[] FINISHER = { 11f, 22f };

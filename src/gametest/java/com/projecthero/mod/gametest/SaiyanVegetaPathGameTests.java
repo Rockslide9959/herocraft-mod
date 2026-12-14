@@ -182,4 +182,35 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 			helper.succeed();
 		});
 	}
+
+	/**
+	 * v0.18.7 (user: "keep it matching thor"): at 100% Power every super outside Ultra Instinct / Ultra Ego sits in Thor's bands (strikes up to
+	 * 30, areas and big hitters up to 60), the ultimate forms' 70-100; climbing forms still climbs; the per-hit caps are Thor's 60 and 100.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void saiyanDamageMatchesThorsBands(GameTestHelper helper) {
+		helper.assertTrue(SaiyanKit.maxHit(SaiyanForm.SSB_KAIOKEN) == com.projecthero.mod.power.ThorKit.MAX_HIT, "Thor's 60 a hit");
+		for (SaiyanForm f : List.of(SaiyanForm.UI_SIGN, SaiyanForm.MASTERED_UI, SaiyanForm.ULTRA_EGO)) {
+			helper.assertTrue(SaiyanKit.maxHit(f) == 100f, "100 a hit in " + f);
+		}
+		float[][] strikes = { com.projecthero.mod.saiyan.kit.SaiyanKitSignature.POWER_POLE_DMG, SaiyanKitSupers.AFTERIMAGE_STRIKE_DMG, SaiyanKitSupers.IT_SMASH_DMG,
+				SaiyanKitSupers.THUNDER_KNEE_DMG, SaiyanKitSupers.LIGHTNING_BLINK_DMG, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.METEOR_CRASH_DMG, VegetaKit.DIRTY_FIREWORKS_DMG };
+		for (float[] d : strikes) {
+			helper.assertTrue(d[1] <= 30f && d[0] * 2f == d[1], "a strike: " + d[0] + "-" + d[1]);
+		}
+		float[][] areas = { SaiyanKitSupers.EXPLOSIVE_WAVE_DMG, SaiyanKitSupers.KI_STORM_DMG, SaiyanKitSupers.RED_ERUPTION_DMG, SaiyanKitSupers.DIVINE_PALM_DMG,
+				SaiyanKitSupers.BLUE_NOVA_DMG, SaiyanKitSupers.X20_BURST_DMG };
+		for (int i = 0; i < areas.length; i++) {
+			helper.assertTrue(areas[i][1] >= 45f && areas[i][1] <= 60f, "an area in Thor's ultimate band: " + areas[i][1]);
+			helper.assertTrue(i == 0 || areas[i][1] >= areas[i - 1][1], "higher forms hit harder: " + areas[i][1]);
+		}
+		float[][] ultimate = { SaiyanKitSupers.SILVER_PALM_DMG, SaiyanKitSupers.SILVER_SHOCKWAVE_DMG, SaiyanKitSupers.SILVER_IMPACT_DMG,
+				com.projecthero.mod.saiyan.kit.SaiyanKitSignature.BLITZ_DMG, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.BLITZ_MASTERED_DMG,
+				SaiyanKitSupers.EGO_STRIKE_DMG, SaiyanKitSupers.EGO_BURST_DMG };
+		for (float[] d : ultimate) {
+			helper.assertTrue(d[1] >= 70f && d[1] <= 100f, "an ultimate form's super: " + d[1]);
+		}
+		helper.assertTrue(SaiyanKitSupers.EGO_BLITZ_HIT[1] * SaiyanKitSupers.EGO_BLITZ_HITS <= 100f, "Ego Blitz in all");
+		helper.succeed();
+	}
 }
