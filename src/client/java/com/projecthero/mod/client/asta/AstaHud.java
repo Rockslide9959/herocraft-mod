@@ -26,7 +26,7 @@ import net.minecraft.util.Mth;
  * v0.18.7 Asta's HUD, bottom-right, built from the game's own pieces:
  * <pre>
  *   Demon-Slayer  Stored 24  Union 0:18      tags (wrap onto more lines when they don't fit)
- *   ASTA - Black Asta
+ *   ASTA - Black Form
  *   Stamina [Meter =========-]  72            no mana: Stamina, the user's "Meter" style
  *   +----+----+----+----+----+----+           R G Z X C V: cooldowns; yellow while Shift shows the Shift moves
  * </pre>

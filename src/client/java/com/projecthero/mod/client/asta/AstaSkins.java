@@ -8,8 +8,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.7 Asta's skins, painted for the mod ({@code scratchpad/asta_assets.js}): Base in the Black Bull robe; Black Asta (partial) with
- * the black right arm; Black Asta (full) with both arms black and his hair streaked dark; the Devil Union skin is only seen as the
+ * v0.18.7 Asta's skins, painted for the mod ({@code scratchpad/asta_assets.js}): Base in the Black Bull robe; Black Form (one wing) with
+ * the black right arm; evolved Black Form (two wings) with both arms black and his hair streaked dark; the Devil Union skin is only seen as the
  * first-person arm (the body is the GeckoLib form, {@link AstaUnionRenderer}).
  */
 public final class AstaSkins {

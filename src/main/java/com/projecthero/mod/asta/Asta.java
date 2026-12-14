@@ -492,8 +492,8 @@ public final class Asta {
 		AstaForm[] all = AstaForm.values();
 		for (int i = 1; i <= all.length; i++) {
 			AstaForm f = all[(cur.ordinal() + i) % all.length];
-			if (f == AstaForm.DEVIL_UNION) {
-				continue;
+			if (f == AstaForm.DEVIL_UNION || (f == AstaForm.BLACK_PARTIAL && unlocked(player, AstaForm.BLACK_FULL))) {
+				continue; // Union only on the wheel; once evolved, the Black Form is the two-wing one
 			}
 			if (unlocked(player, f)) {
 				pickForm(player, f);
@@ -589,7 +589,7 @@ public final class Asta {
 		save(player, n);
 	}
 
-	// ---------------------------------------------------------------- flight (Black Asta full, Devil Union)
+	// ---------------------------------------------------------------- flight (evolved Black Form, Devil Union)
 
 	public static void toggleFlight(ServerPlayer player) {
 		AstaState s = state(player);

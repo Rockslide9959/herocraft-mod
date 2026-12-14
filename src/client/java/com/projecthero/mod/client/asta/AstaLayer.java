@@ -29,7 +29,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * v0.18.7 Asta's extras on the player model: the five-leaf grimoire floating at his left hip (every form but Devil Union, which has its
- * own body); in Black Asta (partial) one horn and one tattered black wing on his right; in the full form two horns and two wings that
+ * own body); in Black Form (one wing) one horn and one tattered black wing on his right; in the full form two horns and two wings that
  * spread and beat while he flies.
  */
 public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -96,7 +96,8 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.popPose();
 		}
 		// wings: one on his right (partial), two (full); they spread and beat in flight
-		boolean flying = Asta.isFlying(p);
+		// the one-wing Black Form beats its wing through the dash and the hover too
+		boolean flying = Asta.isFlying(p) || (f == AstaForm.BLACK_PARTIAL && !p.onGround());
 		float beat = flying ? Mth.sin(age * 0.45f) : Mth.sin(age * 0.06f) * 0.25f;
 		for (int side = 0; side < (both ? 2 : 1); side++) {
 			float sx = side == 0 ? -1f : 1f;

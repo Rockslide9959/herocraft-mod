@@ -47,7 +47,7 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 
 - **A tier** (user changed it 2026-12-14 from the S tier in the first brief): 60% less damage in Base and both Black forms, 70% ("lower S") in Devil Union (`AstaDamage`, the HeroToughness pattern).
   - Void, `/kill` and BYPASSES_INVULNERABILITY damage is never cut. Armour applies on top.
-  - The Black forms halve magic once more (one factor: 0.2 total).
+  - Registered on the shared `HeroToughness.registerTier("asta", ...)` cut. A magic hit in a Black Form is cut once more, in the same single re-issued hit: 0.2 taken in the one-wing Black Form, 0.15 in the evolved two-wing form and Devil Union.
   - No fall damage (`HeroToughness.FALL_IMMUNE`).
 - **Anti-Magic** (`combat/AntiMagic`, a registry other powers can join):
   - Asta's sword hits run inside `AntiMagic.strike`. While the flag is up, these shields let the hit through:
@@ -74,13 +74,15 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   | Destroyer | its cuts cleanse Asta and nearby squadmates |
   | Katana | +2 reach, shorter cooldowns |
 
-- **Forms** (H tap = next form, H hold = the wheel; Shift+H = the power wheel):
+- **Forms** (user, 2026-12-14: "base form, black form with 1 wing that can get evolved to black form with 2 wings and then finally devil union").
+  H tap = Base / Black Form, H hold = the wheel (three slices: Base, Black Form, Devil Union; the Black Form slice is the evolved one once trained). Shift+H = the power wheel.
+  Internal ids stay `black_partial` / `black_full` so saves keep working.
 
   | Form | Damage | What it adds |
   |---|---|---|
   | Base | x1.0 | |
-  | Black partial | x1.2 | one horn and one wing; the big X leap glides |
-  | Black full | x1.4 | two horns and two wings, +15% speed, X = flight |
+  | Black Form (one wing) | x1.2 | one wing on his back, a horn, the black arm; X = wing dash (or leap) + about a second of hover, then a glide; no free flight |
+  | Black Form, evolved (two wings) | x1.4 | both wings, two horns, +15% speed, stronger anti-magic (magic 85% less), X = free flight. Same move names as the Black Form, stronger |
   | Devil Union | x1.75 | 30 s, then a 3-minute cooldown; GeckoLib body; flight; supers capped at 100 |
 
 - **Inner Devil** (`AstaHeart`):

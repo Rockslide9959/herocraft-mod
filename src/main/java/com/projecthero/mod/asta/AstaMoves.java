@@ -639,19 +639,51 @@ public final class AstaMoves {
 			return true;
 		}
 		Vec3 look = player.getLookAngle();
-		double up = f == AstaForm.BLACK_PARTIAL ? 1.9 : 1.5;
-		double fwd = f == AstaForm.BLACK_PARTIAL ? 1.1 : 0.7;
+		if (f == AstaForm.BLACK_PARTIAL) {
+			return wingDash(player, look);
+		}
+		double up = 1.5;
+		double fwd = 0.7;
 		Vec3 h = new Vec3(look.x, 0, look.z);
 		h = h.lengthSqr() > 1.0e-4 ? h.normalize() : h;
 		AbilityHelpers.launchSelf(player, new Vec3(h.x * fwd, up, h.z * fwd));
 		ServerLevel level = level(player);
 		Vec3 c = player.position();
 		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 14, 0.4, 0.05, 0.4, 0.05);
-		if (f == AstaForm.BLACK_PARTIAL) {
-			level.sendParticles(Asta.dust(Asta.BLACK, 1.5f), c.x, c.y + 0.3, c.z, 20, 0.4, 0.2, 0.4, 0.0);
-			player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 50, 0, false, false, true)); // the black arm's glide
-		}
 		Asta.sound(player, SoundEvents.GOAT_LONG_JUMP, 1.0f, 0.8f);
+		return true;
+	}
+
+	/**
+	 * v0.18.7 (user: "black form with 1 wing"): the one-wing Black Form's X. One beat of the wing throws him the way he looks (a dash, or
+	 * a leap when he looks up), then he hangs in the air for a second on the beating wing before a slow glide down. No free flight.
+	 */
+	static boolean wingDash(ServerPlayer player, Vec3 look) {
+		Vec3 v = new Vec3(look.x * 1.7, Math.max(0.55, look.y * 1.4 + 0.45), look.z * 1.7);
+		AbilityHelpers.launchSelf(player, v);
+		ServerLevel level = level(player);
+		Vec3 c = player.position();
+		level.sendParticles(Asta.dust(Asta.BLACK, 1.6f), c.x, c.y + 1.0, c.z, 30, 0.5, 0.4, 0.5, 0.0);
+		level.sendParticles(ParticleTypes.SMOKE, c.x, c.y + 1.0, c.z, 12, 0.4, 0.3, 0.4, 0.02);
+		Asta.sound(player, SoundEvents.ENDER_DRAGON_FLAP, 0.9f, 1.3f);
+		// the hover: after the dash, about a second of near-still air, the wing beating
+		schedule(player, 10, (p, age) -> {
+			if (Asta.form(p) != AstaForm.BLACK_PARTIAL || p.onGround() || age > 22) {
+				if (!p.onGround() && Asta.form(p) == AstaForm.BLACK_PARTIAL) {
+					p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false, true));
+				}
+				return true;
+			}
+			Vec3 m = p.getDeltaMovement();
+			p.setDeltaMovement(m.x * 0.8, Math.max(m.y * 0.5, 0.0) + 0.01, m.z * 0.8);
+			p.hurtMarked = true;
+			p.resetFallDistance();
+			if (age % 5 == 0) {
+				Asta.sound(p, SoundEvents.ENDER_DRAGON_FLAP, 0.5f, 1.5f);
+				level(p).sendParticles(Asta.dust(Asta.BLACK, 1.2f), p.getX(), p.getY() + 1.1, p.getZ() + 0.0, 6, 0.4, 0.2, 0.4, 0.0);
+			}
+			return false;
+		});
 		return true;
 	}
 

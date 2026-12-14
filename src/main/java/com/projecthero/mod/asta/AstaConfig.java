@@ -9,7 +9,7 @@ public final class AstaConfig {
 	/** Extra max health (like the other tough fighters). */
 	public static final double HEALTH_BONUS = 20.0;
 	public static final double SPEED_BONUS = 0.15;
-	/** Black Asta (full) moves faster still. */
+	/** evolved Black Form (two wings) moves faster still. */
 	public static final double FULL_SPEED_BONUS = 0.15;
 	/** In a Black form, magic hits are cut a further 50% (one combined factor with the 60%: 0.4 x 0.5 = 0.2). */
 	public static final float BLACK_MAGIC_FACTOR = 0.5f;
@@ -17,6 +17,8 @@ public final class AstaConfig {
 	public static final float TAKEN_FACTOR = 0.4f;
 	/** Devil Union is "lower S": 70% less. */
 	public static final float UNION_TAKEN_FACTOR = 0.3f;
+	/** The evolved two-wing Black Form's stronger anti-magic: magic hits are cut a further 62.5% (0.4 x 0.375 = 0.15 taken). */
+	public static final float EVOLVED_MAGIC_FACTOR = 0.375f;
 
 	// ---------------------------------------------------------------- stamina
 	public static final float STAMINA_MAX = 100f;

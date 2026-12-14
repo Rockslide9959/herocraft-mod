@@ -14,7 +14,7 @@ import net.minecraft.nbt.CompoundTag;
  */
 public final class AstaState {
 	public boolean hasPower;
-	/** {@code AstaForm} ordinal: 0 Base, 1 Black Asta (partial), 2 Black Asta (full), 3 Devil Union. */
+	/** {@code AstaForm} ordinal: 0 Base, 1 Black Form (one wing), 2 evolved Black Form (two wings), 3 Devil Union. */
 	public int form;
 	/** When the form last changed (the change's burst of black). */
 	public long formChangeAt;

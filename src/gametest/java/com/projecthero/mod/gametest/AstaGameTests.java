@@ -102,9 +102,13 @@ public class AstaGameTests implements FabricGameTest {
 		Asta.setForm(p, AstaForm.BLACK_PARTIAL);
 		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.magic()) - 0.2f) < 1.0e-4f, "a Black form halves magic again (one factor)");
 		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.generic()) - 0.4f) < 1.0e-4f, "but not other damage");
+		Asta.setForm(p, AstaForm.BLACK_FULL);
+		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.magic()) - 0.15f) < 1.0e-4f, "the evolved two-wing form: stronger anti-magic");
+		helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - 0.4f) < 1.0e-4f, "the shared tier cut says 0.4");
 		Asta.unlockDevilUnion(p);
 		Asta.setForm(p, AstaForm.DEVIL_UNION);
 		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.generic()) - 0.3f) < 1.0e-4f, "Devil Union: 70% less");
+		helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - 0.3f) < 1.0e-4f, "the shared tier cut says 0.3");
 		helper.assertTrue(AstaDamage.factor(p, src.genericKill()) == 1f, "/kill is never cut");
 		helper.assertTrue(AstaDamage.factor(p, src.fellOutOfWorld()) == 1f, "the void is never cut");
 		Asta.setForm(p, AstaForm.BASE);
@@ -149,7 +153,7 @@ public class AstaGameTests implements FabricGameTest {
 		for (int i = 0; i < 6; i++) {
 			helper.assertTrue(Asta.switchSword(p) != AstaSword.KATANA, "V never draws a locked katana");
 		}
-		helper.assertFalse(Asta.unlocked(p, AstaForm.BLACK_PARTIAL), "Black Asta waits for training");
+		helper.assertFalse(Asta.unlocked(p, AstaForm.BLACK_PARTIAL), "the Black Form waits for training");
 		Asta.setMastery(p, AstaConfig.PARTIAL_MASTERY);
 		helper.assertTrue(Asta.unlocked(p, AstaForm.BLACK_PARTIAL) && !Asta.unlocked(p, AstaForm.BLACK_FULL), "partial first");
 		Asta.setMastery(p, AstaConfig.KATANA_MASTERY);
@@ -160,7 +164,11 @@ public class AstaGameTests implements FabricGameTest {
 		}
 		helper.assertTrue(drew, "and V draws it now");
 		Asta.setMastery(p, AstaConfig.FULL_MASTERY);
-		helper.assertTrue(Asta.unlocked(p, AstaForm.BLACK_FULL), "the full form later");
+		helper.assertTrue(Asta.unlocked(p, AstaForm.BLACK_FULL), "the Black Form evolves later");
+		Asta.setForm(p, AstaForm.BASE);
+		Asta.nextForm(p);
+		helper.assertTrue(Asta.form(p) == AstaForm.BLACK_FULL, "once evolved, tapping H goes to the two-wing Black Form");
+		Asta.setForm(p, AstaForm.BASE);
 		Asta.revoke(p);
 		p.discard();
 		helper.succeed();

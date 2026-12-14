@@ -18,7 +18,7 @@ import net.minecraft.world.entity.player.Player;
  * ({@code AstaActionPayload}), never a slot; N does nothing.
  *
  * <pre>
- *            Base                     Black Asta                Devil Union
+ *            Base                     Black Form                Devil Union
  *   R        Sword Combo (3 hits)     Black Combo               Union Combo
  *   Shift+R  Bull Thrust              Black Bull Thrust         Union Thrust
  *   G        Demon Slash              Black Slash               Union Slash Wave

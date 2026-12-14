@@ -25,7 +25,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
 /**
- * v0.18.7 Asta's form wheel (hold H, like the Saiyan's): Base, Black Asta (partial), Black Asta (full) and Devil Union round a ring.
+ * v0.18.7 Asta's form wheel (hold H, like the Saiyan's): Base, the Black Form (one wing, or two once evolved) and Devil Union round a ring.
  * Point and let go of H (or click). A locked form shows what it needs; Devil Union with enough training says it starts the Inner Devil
  * fight. The server re-checks everything. Doesn't pause.
  */
@@ -45,8 +45,14 @@ public final class AstaFormWheelScreen extends Screen {
 		super(Component.translatable("screen.projecthero.asta.form_wheel"));
 	}
 
+	/**
+	 * Three slices: Base, the Black Form and Devil Union. The Black Form slice is the one-wing form until training evolves it, then the
+	 * two-wing form (user: the evolved Black Form, not a separate path).
+	 */
 	static List<AstaForm> forms() {
-		return List.of(AstaForm.values());
+		LocalPlayer p = Minecraft.getInstance().player;
+		AstaForm black = p != null && Asta.unlocked(p, AstaForm.BLACK_FULL) ? AstaForm.BLACK_FULL : AstaForm.BLACK_PARTIAL;
+		return List.of(AstaForm.BASE, black, AstaForm.DEVIL_UNION);
 	}
 
 	/** The colour of a form's slice. */

@@ -74,6 +74,10 @@ public final class AstaGuide {
 				case DEVIL_UNION -> "union";
 			};
 			para(lines, "projecthero.guide.asta." + key + ".body");
+			// v0.18.7 (user: A tier, Devil Union a lower S tier): the form's damage cut, all hits and magic hits
+			float all = com.projecthero.mod.asta.AstaDamage.tierFactor(f), magic = all * com.projecthero.mod.asta.AstaDamage.magicFactor(f);
+			lines.add(Component.translatable("projecthero.guide.asta.form_tough", Math.round((1f - all) * 100f), Math.round((1f - magic) * 100f))
+					.withStyle(ChatFormatting.AQUA));
 			if (f == AstaForm.DEVIL_UNION) {
 				para(lines, "projecthero.guide.asta.inner.body");
 			}
