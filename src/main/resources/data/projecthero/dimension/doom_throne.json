@@ -1,0 +1,13 @@
+{
+  "type": "projecthero:doom_throne",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "projecthero:doom_throne",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

@@ -483,6 +483,7 @@ public class DoomsdayEvent extends EventInstance {
 				DoomsdayRewards.placeChest(level, chest, Math.max(1, winners.size()));
 			}
 			for (ServerPlayer p : winners) {
+				com.projecthero.mod.event.boss.BigBossKills.record(p, "doomsday"); // v0.18.7: counts toward Doctor Doom
 				DoomsdayRewards.grantClear(p);
 			}
 			ws.banished++;

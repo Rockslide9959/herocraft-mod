@@ -708,6 +708,11 @@ public final class HeroPackGuide {
 		return rogueChapterIndex() + 1;
 	}
 
+	/** v0.18.7 Doctor Doom and the Doomsday Clock: right after the Viltrumite invasion, last so no index moves. */
+	public static int doctorDoomChapterIndex() {
+		return viltrumInvasionChapterIndex() + 1;
+	}
+
 	public static Chapter rogueChapter() {
 		return chapters().get(rogueChapterIndex());
 	}
@@ -3039,6 +3044,16 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.guide.viltrum_invasion." + section + ".body");
 			}
 		}));
+		// v0.18.7: Doctor Doom and the Doomsday Clock (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
+		out.add(chapter("projecthero.guide.doctor_doom", lines -> {
+			para(lines, "projecthero.guide.doctor_doom.body");
+			for (String section : new String[] { "trigger", "clock", "rifts", "anchors", "embassy", "platform", "finale", "phase1", "phase2", "phase3",
+					"phase4", "phase5", "fair", "losing", "reward", "commands" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.doctor_doom." + section);
+				para(lines, "projecthero.guide.doctor_doom." + section + ".body");
+			}
+		}));
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3178,6 +3193,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == arthurChapterIndex()) {
 			return "projecthero:excalibur"; // v0.18.2
+		}
+		if (chapterIndex == doctorDoomChapterIndex()) {
+			return "projecthero:shard_of_dooms_mask"; // v0.18.7
 		}
 		if (chapterIndex == viltrumInvasionChapterIndex()) {
 			return "projecthero:viltrumite_core"; // v0.18.7
@@ -3444,6 +3462,7 @@ public final class HeroPackGuide {
 			events.add(new IndexEntry(all.get(row[0]).title(), 2, row[0]));
 		}
 		events.add(new IndexEntry(all.get(viltrumInvasionChapterIndex()).title(), 2, viltrumInvasionChapterIndex())); // v0.18.7
+		events.add(new IndexEntry(all.get(doctorDoomChapterIndex()).title(), 2, doctorDoomChapterIndex())); // v0.18.7 the Doomsday Clock
 		sub(events, "projecthero.guide.sub.bosses");
 		for (int ch : new int[] { CH_TITAN, CH_ABYSSAL_BEHEMOTH, CH_OATHBREAKER, CH_CARNAGE }) {
 			events.add(new IndexEntry(all.get(ch).title(), 2, ch));

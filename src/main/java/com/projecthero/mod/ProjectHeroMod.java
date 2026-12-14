@@ -322,6 +322,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.galactus.Galactus.initialize();
 		com.projecthero.mod.entity.BigHitboxes.initialize(); // v0.17.4: area searches find giant hit-boxes (Galactus parts)
 		com.projecthero.mod.doomsday.Doomsday.initialize(); // v0.17.2: Doomsday
+		com.projecthero.mod.doctordoom.DoctorDoom.initialize(); // v0.18.7: Doctor Doom + the Doomsday Clock (and the Big Boss tally)
 		com.projecthero.mod.event.entity.CursedZombieSpawns.initialize();
 		com.projecthero.mod.grave.GraveboundEffect.initialize();
 		com.projecthero.mod.grave.GraveboundEvents.initialize();
@@ -393,6 +394,7 @@ public class ProjectHeroMod implements ModInitializer {
 			com.projecthero.mod.frostgiant.FrostGiants.serverTick(server); // v0.16.1: the cold, Ymir, the natural trigger, the orphan sweep
 			com.projecthero.mod.galactus.Galactus.serverTick(server); // v0.16.1: converters, zones, the terrain revert, the cosmic signal
 			com.projecthero.mod.doomsday.Doomsday.serverTick(server); // v0.17.2: the natural casket impact
+			com.projecthero.mod.doctordoom.DoctorDoom.serverTick(server); // v0.18.7: the Doomsday Clock's scheduled start
 			com.projecthero.mod.oathbreaker.OathbreakerSummon.tick(server);
 			com.projecthero.mod.spider.SpiderWebs.tick(server);
 			com.projecthero.mod.spider.SpiderCobwebs.tick(server); // v0.16.1: his temporary real cobwebs (orphan-safe ledger)

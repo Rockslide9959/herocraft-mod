@@ -47,7 +47,8 @@ public final class RaidAdminCommand {
 			"ultron", // v0.15.12: the Ultron Uprising
 			"frost_giants", // v0.16.1: the Frost Giant Assault
 			"galactus", // v0.16.1: Galactus: The Devourer
-			"doomsday"); // v0.17.2: Doomsday
+			"doomsday", // v0.17.2: Doomsday
+			"doom"); // v0.18.7: Doctor Doom's Doomsday Clock
 	private static final SuggestionProvider<CommandSourceStack> RAID_KEYS =
 			(ctx, builder) -> SharedSuggestionProvider.suggest(RAIDS, builder);
 
@@ -80,8 +81,11 @@ public final class RaidAdminCommand {
 	private static int run(CommandContext<CommandSourceStack> c, Action action, String name) throws CommandSyntaxException {
 							String raid = StringArgumentType.getString(c, "raid");
 							if (!RAIDS.contains(raid)) {
-								c.getSource().sendFailure(Component.literal("Unknown raid (supervillain, gravebound, darkseid, zombie_horde, skeleton_horde, spider_horde, syndicate, carnage, sentinel_purge, ultron, frost_giants, galactus, doomsday)"));
+								c.getSource().sendFailure(Component.literal("Unknown raid (supervillain, gravebound, darkseid, zombie_horde, skeleton_horde, spider_horde, syndicate, carnage, sentinel_purge, ultron, frost_giants, galactus, doomsday, doom)"));
 								return 0;
+							}
+							if (raid.equals("doom")) {
+								return com.projecthero.mod.doctordoom.DoctorDoom.command(c, name);
 							}
 							if (raid.equals("doomsday")) {
 								return com.projecthero.mod.doomsday.Doomsday.command(c, name);

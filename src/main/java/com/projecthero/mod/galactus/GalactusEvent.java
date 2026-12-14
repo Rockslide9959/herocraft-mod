@@ -1799,6 +1799,7 @@ public class GalactusEvent extends EventInstance {
 			}
 			GalactusRewards.awardBoard(boardFor, winners, level.random, GalactusConfig.rewards().boardChance);
 			for (ServerPlayer p : winners) {
+				com.projecthero.mod.event.boss.BigBossKills.record(p, "galactus"); // v0.18.7: counts toward Doctor Doom
 				GalactusRewards.grantClear(p);
 				int shards = shardsOwed.getOrDefault(p.getUUID(), 0);
 				if (shards > 0) {

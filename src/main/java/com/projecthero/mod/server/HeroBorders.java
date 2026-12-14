@@ -93,7 +93,8 @@ public final class HeroBorders {
 	 */
 	private static final Set<ResourceLocation> INSTANCE_DIMENSIONS = Set.of(ProjectHeroMod.id("galactus_orbit"),
 			ProjectHeroMod.id("ancestral_plane"), ProjectHeroMod.id("hulk_mind"), ProjectHeroMod.id("celestial_council"),
-			ProjectHeroMod.id("rock_of_eternity"), ProjectHeroMod.id("trials"), ProjectHeroMod.id("speed_force"));
+			ProjectHeroMod.id("rock_of_eternity"), ProjectHeroMod.id("trials"), ProjectHeroMod.id("speed_force"),
+			ProjectHeroMod.id("doom_throne")); // v0.18.7: Doctor Doom's Throne World
 
 	/** Never has a border: space (rockets) and the mod's instance/arena dimensions. */
 	public static boolean borderless(ResourceKey<Level> dim) {

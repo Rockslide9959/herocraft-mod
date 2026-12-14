@@ -98,6 +98,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.frostgiant.item.FrostGiantItems.addToCreativeTab(output);
 				com.projecthero.mod.galactus.item.GalactusItems.addToCreativeTab(output); // v0.16.1
 				com.projecthero.mod.doomsday.DoomsdayItems.addToCreativeTab(output); // v0.17.2
+				com.projecthero.mod.doctordoom.DoomItems.addToCreativeTab(output); // v0.18.7
 				com.projecthero.mod.ultron.contagion.item.ContagionItems.addToCreativeTab(output); // v0.16.1
 				// Spider-Man: the Arachnid Mutagen that evolves Spider Adhesion into the Hero Class.
 				com.projecthero.mod.spider.item.SpiderItems.addToCreativeTab(output);
