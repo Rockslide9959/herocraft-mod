@@ -363,4 +363,29 @@ public class ShazamJourneyV0177GameTests implements FabricGameTest {
 				})
 				.run(() -> leave(helper, p));
 	}
+
+	/** v0.18.7: the cutscene holds can keep a player off the ground; on a server with allow-flight off that must not kick them. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = BATCH, timeoutTicks = 100)
+	public void noFlyingKickWhileTheJourneyHoldsYou(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(3.5, 2, 3.5));
+		Valor.set(p, Valor.MAX);
+		helper.assertTrue(maxFlyingTicks(p) == 80, "vanilla floating limit before the journey");
+		helper.assertTrue(ShazamJourney.beginAt(p, helper.absoluteVec(new Vec3(3.5, 2, 6.5)), 0f), "the journey begins");
+		helper.assertTrue(maxFlyingTicks(p) > 20 * 60 * 60, "no floating kick during the journey");
+		ShazamJourney.onDisconnect(p);
+		helper.assertTrue(maxFlyingTicks(p) == 80, "the limit is back once it ends");
+		leave(helper, p);
+		helper.succeed();
+	}
+
+	private static int maxFlyingTicks(ServerPlayer p) {
+		try {
+			java.lang.reflect.Method m = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredMethod("getMaximumFlyingTicks",
+					net.minecraft.world.entity.Entity.class);
+			m.setAccessible(true);
+			return (int) m.invoke(p.connection, p);
+		} catch (ReflectiveOperationException ex) {
+			throw new IllegalStateException("cannot read the floating limit", ex);
+		}
+	}
 }

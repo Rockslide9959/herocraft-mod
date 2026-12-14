@@ -176,6 +176,7 @@
 		"SaddleShiftMixin",
 		"TuskSpinChargeMixin",
 		"TuskFinaleFlightKickMixin",
+		"ShazamJourneyFlightKickMixin",
 		"UndeadCrawlPoseMixin",
 		"UndeadFlightKickMixin",
 		"UndeadShoulderSwordMixin",
