@@ -70,3 +70,6 @@ Passives: immune to fall, fire, drowning and suffocation, no hunger drain, Regen
 1. **Falcon skin:** I need to download the skin PNG from planetminecraft.com (the page you linked) to build the suit. OK to download it?
 2. **Where the Surfer board comes from:** Galactus's reward only, or also craftable (late-game)?
 3. **Falcon gear:** need the full set for the powers, or just the Wing Pack?
+
+### v0.18.7 -- S-tier toughness (Silver Surfer)
+The Surfer is one of the five S-tier powers; he already took 90% less (more than the 80% the others got) and no falls, so nothing changed. See `HERO_TOUGHNESS_REFERENCE.md`.

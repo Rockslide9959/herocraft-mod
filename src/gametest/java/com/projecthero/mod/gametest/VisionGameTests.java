@@ -123,7 +123,7 @@ public class VisionGameTests implements FabricGameTest {
 	public void synthezoidBody(GameTestHelper helper) {
 		ServerPlayer p = vision(helper, 1.5, 1.5);
 		helper.assertTrue(p.getMaxHealth() == 45f && p.getHealth() == 45f, "45 health, got " + p.getMaxHealth());
-		helper.assertTrue(close(VisionDamage.reduced(p, 10f), 7f), "30% off every hit");
+		helper.assertTrue(close(VisionDamage.reduced(p, 10f), 2f), "v0.18.7: 80% off every hit");
 		var src = p.damageSources();
 		helper.assertTrue(VisionDamage.immune(p, src.fall()) && VisionDamage.immune(p, src.drown()) && VisionDamage.immune(p, src.inWall())
 				&& VisionDamage.immune(p, src.wither()), "no fall, drowning, suffocation or wither damage");
@@ -243,7 +243,7 @@ public class VisionGameTests implements FabricGameTest {
 		helper.assertTrue(Vision.isFlying(p), "flying");
 		helper.assertTrue(VisionMoves.use(p, VisionAbilityManager.DENSITY) && Vision.dense(p), "Shift+C: Diamond Density");
 		helper.assertTrue(!Vision.isFlying(p), "too dense to fly: it drops him out of the sky");
-		helper.assertTrue(close(VisionDamage.reduced(p, 10f), 3.5f), "65% off in all");
+		helper.assertTrue(close(VisionDamage.reduced(p, 10f), 1f), "v0.18.7: 90% off in all");
 		helper.assertTrue(p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 1.0, "no knockback");
 		helper.assertTrue(close(p.getAttributeValue(Attributes.ATTACK_DAMAGE), 1.0 + VisionConfig.MELEE_BONUS + VisionConfig.DENSITY_MELEE),
 				"+6 melee on top of the +6");

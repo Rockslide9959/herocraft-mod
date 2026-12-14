@@ -12,7 +12,9 @@ public final class DoctorFateConfig {
 	/** Wearing the helmet: 40 health (+20). */
 	public static final double HELMET_HEALTH_BONUS = 20.0;
 	/** v0.18.3 (user compared him with Thor/Kryptonian at 80% and found him too squishy): 60% off every hit, helmet on or possessed (was 30%). Kent: 0%. */
-	public static final float HELMET_RESIST = 0.60f;
+	// v0.18.7 (user: "80% less damage ... Doctor Fate"): 80%, as Thor, helmet on or possessed -- the power's active state (with it off
+	// Kent has no powers at all, so he takes hits in full, as before).
+	public static final float HELMET_RESIST = com.projecthero.mod.combat.HeroToughness.DAMAGE_RESIST;
 	/**
 	 * v0.18.3 (user: the suit gives diamond-level armour): a full diamond set's +20 armour and +8 toughness while the suit is on (helmet
 	 * on, or possessed). Real armour can't be worn then ({@code TransformArmourLock} moves it to the inventory), so the two never stack.

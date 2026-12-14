@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * v0.17.3 Vision: his hits, both ways.
  * <ul>
- *   <li><b>Taken</b>: 30% off every hit, another 50% in Diamond Density (65% in all); no fall, drowning, suffocation or wither damage
+ *   <li><b>Taken</b>: v0.18.7: 80% off every hit (was 30%), another 50% in Diamond Density (90% in all); no fall, drowning, suffocation or wither damage
  *   (poison is cleared every tick); <b>nothing at all</b> lands while he is phased (Intangibility, a Phase Dash, the Density Dive's
  *   rush through a target) except {@code /kill} and the void.</li>
  *   <li><b>Dealt</b>: while intangible he can't hurt anything (his fists and any damage he'd cause pass through).</li>

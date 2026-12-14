@@ -46,7 +46,7 @@ Ultron's last body, the one Helen Cho's Regeneration Cradle grew from vibranium 
 | | |
 |---|---|
 | Health | 45 (+25) |
-| Damage resistance | 30% off every hit |
+| Damage resistance | 80% off every hit (v0.18.7, was 30%; Diamond Density makes it 90%) |
 | Melee | +6 |
 | Hunger | none: food stays at 18 with no saturation, so he self-repairs slowly like a well-fed player but never starves |
 | Breathing | never drowns, never runs out of air |
@@ -105,3 +105,6 @@ Hold Left-Alt for the move list (the shared overlay).
   boss's threat table counts it; he has no taunt.
 - **Balance**: between Doctor Fate (40 health, 30%) and Shazam (50 health, 35%, +10 melee): Vision's 45 / 30% / +6 melee
   with the strongest defensive toggles (Diamond Density, Intangibility) but no damage-boosting form.
+
+### v0.18.7 -- S-tier toughness
+80% off every hit (was 30%), the same as Thor; Diamond Density still halves what is left (90% in all). Falls were already off. See `HERO_TOUGHNESS_REFERENCE.md`.

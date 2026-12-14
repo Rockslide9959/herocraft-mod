@@ -164,3 +164,6 @@ Numbers only (keys, cooldowns, animations and move sets unchanged), in each kit'
 
 A squad knockdown (`DarkShadowMoves.knockedDown`) calms a Berserk Dark Shadow (`endBerserk`), ends Abyssal Black Body and drops
 its scale. While knocked the Shadow meter holds and it can't go Berserk. See `SQUAD_KNOCKDOWN_REFERENCE.md`.
+
+### v0.18.7 -- Hellflame takes no fall damage
+Endeavor flies at will (hold X, Fire Jet Flight, no Heat), so with the Quirk (not Erased) he never takes fall damage (`HeroToughness`, rule `hellflame`). Explosion keeps its own Sweat-gated fall break and Zero Gravity its Light Feet rule. See `HERO_TOUGHNESS_REFERENCE.md`.
