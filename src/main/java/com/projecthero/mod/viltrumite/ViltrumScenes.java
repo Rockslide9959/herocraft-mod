@@ -25,7 +25,7 @@ public final class ViltrumScenes {
 					CameraKey.at(LINE1, 2.9, 1.5, 180f, 1.55).cut(), CameraKey.at(LINE1_END + 3, 2.4, 1.5, 172f, 1.55),
 					CameraKey.at(LINE2, 6.0, 4.5, 8f, 1.0).cut(), CameraKey.at(LINE2_END + 3, 5.2, 4.0, 14f, 1.1),
 					CameraKey.at(LINE3, 2.6, 1.5, 164f, 1.55).cut(), CameraKey.at(PULL - 1, 2.2, 1.5, 170f, 1.55),
-					CameraKey.at(PULL, 12.0, 3.0, 92f, 0.5).cut().shake(0.15f), CameraKey.at(END, 13.0, 3.5, 100f, 0.5));
+					CameraKey.at(PULL, 3.0, 1.8, 168f, 1.5).shake(0.15f), CameraKey.at(END, 4.6, 2.6, 172f, 1.4));
 		}
 
 		@Override

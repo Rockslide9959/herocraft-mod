@@ -163,7 +163,8 @@ public final class ViltrumClient {
 		if (!shadow || mc.player == null) {
 			return;
 		}
-		if (!(mc.player.getVehicle() instanceof RocketEntity r)) {
+		RocketEntity r = mc.player.getVehicle() instanceof RocketEntity v ? v : com.projecthero.mod.client.space.rocket.RocketCamera.mine();
+		if (r == null) {
 			if (System.currentTimeMillis() - shadowSeenAt > 180_000) {
 				shadow = false; // stale
 			}
@@ -185,8 +186,18 @@ public final class ViltrumClient {
 		}
 		side = side.normalize();
 		// it hangs back, drifting from side to side, never quite keeping still
-		Vec3 at = rocket.subtract(heading.scale(22)).add(side.scale(Math.sin(t * 0.03) * 6)).add(0, 4 + Math.sin(t * 0.05) * 1.5, 0);
+		Vec3 behind = rocket.subtract(heading.scale(14)).add(side.scale(Math.sin(t * 0.03) * 5)).add(0, 3 + Math.sin(t * 0.05) * 1.5, 0);
 		Vec3 cam = ctx.camera().getPosition();
+		// the rocket camera looks at the rocket from all sorts of angles: keep the follower inside a 22-degree cone around that line
+		// (drawn in towards the rocket, never closer than 40% of the way), so the crew always gets to see it
+		Vec3 sight = rocket.subtract(cam).normalize();
+		Vec3 at = behind;
+		for (int i = 0; i < 12 && at.subtract(cam).normalize().dot(sight) < 0.927; i++) {
+			at = rocket.add(at.subtract(rocket).scale(0.88));
+			if (at.distanceTo(rocket) < behind.distanceTo(rocket) * 0.4) {
+				break;
+			}
+		}
 		PoseStack pose = ctx.matrixStack();
 		MultiBufferSource buffers = ctx.consumers();
 		if (pose == null || buffers == null) {
@@ -197,14 +208,14 @@ public final class ViltrumClient {
 		float yaw = (float) Math.toDegrees(Math.atan2(-heading.x, heading.z));
 		pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
 		pose.mulPose(Axis.XP.rotationDegrees(-70f)); // flying, head first
-		pose.scale(-0.8f, -0.8f, 0.8f);
+		pose.scale(-1.0f, -1.0f, 1.0f);
 		pose.translate(0, -1.501f, 0);
 		shadowModel.rightArm.xRot = -3.0f;
 		shadowModel.leftArm.xRot = 0.15f;
 		shadowModel.rightLeg.xRot = 0.05f;
 		shadowModel.leftLeg.xRot = 0f;
 		ResourceLocation tex = com.projecthero.mod.ProjectHeroMod.id("textures/entity/viltrumite/scout.png");
-		shadowModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), 0x000020, OverlayTexture.NO_OVERLAY, 0xE0101014);
+		shadowModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), 0x000020, OverlayTexture.NO_OVERLAY, 0xFF0C0C10); // solid dark: translucent washed out behind the atmosphere glass
 		pose.popPose();
 	}
 

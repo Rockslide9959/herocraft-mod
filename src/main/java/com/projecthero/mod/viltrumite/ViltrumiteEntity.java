@@ -505,8 +505,11 @@ public class ViltrumiteEntity extends Monster {
 			setDeltaMovement(new Vec3(0, 0.12, 0));
 			Vec3 look = Vec3.directionFromRotation(0, getYRot());
 			Vec3 at = position().add(look.scale(1.1)).add(0, 0.2, 0);
-			hold(grabbed, at);
-			return;
+			if (level().noCollision(grabbed, grabbed.getDimensions(grabbed.getPose()).makeBoundingBox(at))) {
+				hold(grabbed, at);
+				return;
+			}
+			actT = 24; // never hold anyone inside the ground or a wall: throw them now
 		}
 		setPoseId(POSE_THROW);
 		onGrabRelease(grabbed);

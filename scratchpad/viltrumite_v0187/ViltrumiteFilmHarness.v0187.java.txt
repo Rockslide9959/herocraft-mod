@@ -1,0 +1,605 @@
+// v0.18.7 Viltrumite invasion film harness (self-driving, self-closing, 20 min limit). Built on scratchpad/ViltrumFilmHarness.v0187.java.txt.
+// To use: copy to src/client/java/com/projecthero/mod/client/ViltrumiteFilmHarness.java, add
+// "com.projecthero.mod.client.ViltrumiteFilmHarness" to the client entrypoints in fabric.mod.json, write run/viltrumite.flag = "<out dir>",
+// run `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient.
+// Films: node scratchpad/viltrumite_v0187/film.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.space.rocket.RocketCamera;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.rocket.RocketEntity;
+import com.projecthero.mod.space.rocket.RocketLanding;
+import com.projecthero.mod.space.rocket.RocketMath.Phase;
+import com.projecthero.mod.space.rocket.RocketMath.Place;
+import com.projecthero.mod.space.rocket.RocketNet;
+import com.projecthero.mod.space.rocket.Rockets;
+import com.projecthero.mod.viltrumite.ViltrumClears;
+import com.projecthero.mod.viltrumite.ViltrumInvasion;
+import com.projecthero.mod.viltrumite.ViltrumKind;
+import com.projecthero.mod.viltrumite.ViltrumOutposts;
+import com.projecthero.mod.viltrumite.ViltrumState;
+import com.projecthero.mod.viltrumite.ViltrumiteBossEntity;
+import com.projecthero.mod.viltrumite.ViltrumiteEntity;
+import com.projecthero.mod.viltrumite.ViltrumiteMod;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/viltrumite_v0187/ViltrumiteFilmHarness.v0187.java.txt. */
+public final class ViltrumiteFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static BlockPos pad;
+	private static final List<Entity> spawned = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("viltrumite.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_200_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "viltrumite-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "viltrumite-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static boolean ask(java.util.function.Predicate<ServerPlayer> fn) {
+		boolean[] r = { false };
+		server(p -> r[0] = fn.test(p));
+		return r[0];
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** A floating camera (creative flight). */
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** Standing on the ground in survival, unhurtable, facing {@code to}: Viltrumites will go for this player. */
+	private static void bait(ServerPlayer p, Vec3 feet, Vec3 to) {
+		p.setGameMode(GameType.SURVIVAL);
+		p.getAbilities().invulnerable = true;
+		p.getAbilities().mayfly = false;
+		p.getAbilities().flying = false;
+		p.onUpdateAbilities();
+		Vec3 d = to.subtract(feet.add(0, 1.62, 0));
+		p.connection.teleport(feet.x, feet.y, feet.z, yaw(d), pitch(d));
+	}
+
+	private static Phase phase() {
+		RocketEntity r = RocketCamera.mine();
+		return r == null ? null : r.phase();
+	}
+
+	private static RocketEntity body(ServerPlayer p) {
+		return p.serverLevel().getEntitiesOfClass(RocketEntity.class, p.getBoundingBox().inflate(40)).get(0);
+	}
+
+	private static Vec3 ground(ServerLevel l, double x, double z) {
+		return new Vec3(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z)), z);
+	}
+
+	private static void clearSpawned() {
+		server(p -> {
+			for (Entity e : spawned) {
+				e.discard();
+			}
+			spawned.clear();
+		});
+	}
+
+	private static void segment(String name, Runnable r) {
+		log("segment " + name);
+		try {
+			r.run();
+		} catch (Throwable e) {
+			log("SEGMENT FAILED " + name + ": " + e);
+			e.printStackTrace();
+		}
+		filming = null;
+		try {
+			clearSpawned();
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "VILTRUMITE_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(10);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(4500);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			BlockPos s = l.getSharedSpawnPos();
+			for (int d = 0; d < 400 && pad == null; d += 5) {
+				for (int i = 0; i < Math.max(1, d / 3); i++) {
+					double a = i * Math.PI * 2 / Math.max(1, d / 3);
+					int x = s.getX() + (int) (Math.cos(a) * d), z = s.getZ() + (int) (Math.sin(a) * d);
+					l.getChunk(x >> 4, z >> 4);
+					BlockPos b = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+					if (RocketLanding.good(l, b, 0, true)) {
+						pad = b;
+						break;
+					}
+				}
+			}
+			log("pad " + pad);
+			look(p, Vec3.atBottomCenterOf(pad).add(-9, 7, -15), Vec3.atBottomCenterOf(pad).add(0, 4, 0));
+		});
+		ticks(120);
+		client(() -> {
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+
+		segment("lineup", ViltrumiteFilmHarness::lineup);
+		segment("rocket and scout", ViltrumiteFilmHarness::rocketAndScout);
+		segment("outpost", ViltrumiteFilmHarness::outpost);
+		segment("regulars", ViltrumiteFilmHarness::regulars);
+		for (ViltrumKind k : new ViltrumKind[] { ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST, ViltrumKind.THRAGG }) {
+			segment("boss " + k.id, () -> boss(k));
+		}
+	}
+
+	// ---------------------------------------------------------------- 1. the lineup stills
+
+	private static void lineup() {
+		Vec3[] base = new Vec3[1];
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			Vec3 c = Vec3.atBottomCenterOf(pad).add(0, 0, 14);
+			base[0] = c;
+			for (int i = 0; i < 16; i++) {
+				ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(l);
+				int row = i / 8, col = i % 8;
+				Vec3 at = ground(l, c.x + (col - 3.5) * 1.6, c.z + row * 3.2);
+				v.moveTo(at.x, at.y + 0.02, at.z, 180, 0);
+				v.setYHeadRot(180);
+				v.setYBodyRot(180);
+				v.setNoAi(true);
+				v.setVariant(i);
+				l.addFreshEntity(v);
+				spawned.add(v);
+			}
+			look(p, c.add(0, 2.4, -9), c.add(0, 1.1, 1.6));
+		});
+		ticks(60);
+		shot("viltrumites_lineup");
+		clearSpawned();
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			Vec3 c = base[0];
+			ViltrumKind[] ks = { ViltrumKind.SCOUT, ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.VIDOR, ViltrumKind.KREGG, ViltrumKind.THULA,
+					ViltrumKind.CONQUEST, ViltrumKind.THRAGG };
+			for (int i = 0; i < ks.length; i++) {
+				ViltrumiteBossEntity b = ViltrumiteMod.boss(ks[i]).create(l);
+				Vec3 at = ground(l, c.x + (i - 3.5) * 1.7, c.z);
+				b.moveTo(at.x, at.y + 0.02, at.z, 180, 0);
+				b.setYHeadRot(180);
+				b.setYBodyRot(180);
+				b.setNoAi(true);
+				l.addFreshEntity(b);
+				spawned.add(b);
+			}
+			look(p, c.add(0, 2.0, -8), c.add(0, 1.1, 0));
+		});
+		ticks(60);
+		shot("viltrumite_bosses_lineup");
+	}
+
+	// ---------------------------------------------------------------- 2. the rocket home, the shadow, the scout
+
+	private static void rocketAndScout() {
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (int k = 0; k < 25; k++) {
+				l.setBlockAndUpdate(pad.offset(k % 5 - 2, 0, k / 5 - 2), Rockets.LAUNCH_PAD.defaultBlockState());
+			}
+			look(p, Vec3.atBottomCenterOf(pad).add(-9, 7, -15), Vec3.atBottomCenterOf(pad).add(0, 4, 0));
+		});
+		ticks(40);
+		for (int i = 0; i < 4; i++) {
+			int k = i;
+			server(p -> {
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Rockets.PARTS[k]));
+				p.serverLevel().getBlockState(pad).useItemOn(p.getMainHandItem(), p.serverLevel(), p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false));
+				p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			});
+			ticks(28);
+		}
+		server(p -> {
+			ViltrumClears.record(p, ViltrumClears.Planet.MOON);
+			ViltrumClears.record(p, ViltrumClears.Planet.MARS);
+			log("informed " + ViltrumClears.informed(p.server, p.getUUID()));
+		});
+		// out to the Moon
+		board();
+		client(() -> {
+			MC.setScreen(null);
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		ticks(10);
+		client(() -> ClientPlayNetworking.send(new RocketNet.Action(RocketCamera.mine().getId(), RocketNet.Action.LAUNCH, Place.MOON.ordinal())));
+		until("countdown", 400, () -> phase() == Phase.COUNTDOWN);
+		until("cruise", 1300, () -> phase() == Phase.CRUISE);
+		until("descent", 1500, () -> phase() == Phase.DESCENT);
+		until("landed", 1200, () -> phase() == Phase.PARKED);
+		ticks(30);
+		server(p -> {
+			log("on " + p.level().dimension().location());
+			p.stopRiding();
+			p.setGameMode(GameType.CREATIVE);
+		});
+		ticks(20);
+		// and home: the shadow follows
+		board();
+		client(() -> {
+			MC.setScreen(null);
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		ticks(10);
+		client(() -> ClientPlayNetworking.send(new RocketNet.Action(RocketCamera.mine().getId(), RocketNet.Action.LAUNCH, Place.EARTH.ordinal())));
+		until("countdown home", 400, () -> phase() == Phase.COUNTDOWN);
+		until("cruise home", 1300, () -> phase() == Phase.CRUISE);
+		ticks(10);
+		server(p -> log("scout state after homeward: " + ViltrumState.get(p.server).scout));
+		film("rocket_shadow");
+		until("descent home", 1500, () -> phase() == Phase.DESCENT);
+		ticks(60);
+		filming = null;
+		until("landed home", 1200, () -> phase() == Phase.PARKED);
+		ticks(20);
+		Vec3[] spot = new Vec3[1];
+		server(p -> {
+			log("home in " + p.level().dimension().location() + ", scout " + ViltrumState.get(p.server).scout);
+			RocketEntity r = body(p);
+			p.stopRiding();
+			ServerLevel l = p.serverLevel();
+			Vec3 feet = ground(l, r.getX() + 6, r.getZ() + 6);
+			spot[0] = feet;
+			bait(p, feet, feet.add(10, 1.6, 0));
+		});
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		// one minute later he comes
+		until("scout soon", 1600, () -> ask(p -> {
+			ViltrumState st = ViltrumState.get(p.server);
+			return st.scout == ViltrumState.Scout.INCOMING && st.scoutAt - p.server.overworld().getGameTime() < 24;
+		}));
+		client(() -> MC.options.hideGui = false);
+		film("scout_cutscene");
+		until("scout fight", 200, () -> ask(p -> ViltrumState.get(p.server).scout == ViltrumState.Scout.FIGHT));
+		ticks(225);
+		filming = null;
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		film("scout_fight");
+		ticks(260);
+		// out of time: he leaves and the invasion begins
+		server(p -> ViltrumState.get(p.server).scoutAt = p.server.overworld().getGameTime() + 20);
+		ticks(160);
+		filming = null;
+		server(p -> log("stage " + ViltrumState.get(p.server).stage));
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	/** Fuel, board as pilot; the rocket menu opens. */
+	private static void board() {
+		server(p -> {
+			RocketEntity r = body(p);
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SpaceItems.HELIUM3_CANISTER, 4));
+			for (int i = 0; i < 4; i++) {
+				r.interact(p, InteractionHand.MAIN_HAND);
+			}
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			p.getInventory().setItem(5, new ItemStack(Rockets.FUEL_ITEM, 3));
+			p.setGameMode(GameType.SURVIVAL);
+			r.interact(p, InteractionHand.MAIN_HAND);
+			log("aboard " + r.getPassengers().size() + " fuel " + r.fuel());
+		});
+		until("boarded", 100, () -> phase() == Phase.PARKED);
+		ticks(15);
+	}
+
+	// ---------------------------------------------------------------- 3. an outpost lands, its territory grows
+
+	private static void outpost() {
+		BlockPos[] site = new BlockPos[1];
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			ViltrumState st = ViltrumState.get(l);
+			if (!st.stage.running()) {
+				ViltrumInvasion.start(l);
+			}
+			p.setGameMode(GameType.CREATIVE);
+			for (int i = 0; i < 40 && site[0] == null; i++) {
+				double a = i * 0.7, d = 30 + i * 2;
+				site[0] = ViltrumOutposts.siteAt(l, p.getBlockX() + (int) (Math.cos(a) * d), p.getBlockZ() + (int) (Math.sin(a) * d), false, st.outposts);
+			}
+			log("outpost site " + site[0]);
+			if (site[0] != null) {
+				Vec3 c = Vec3.atCenterOf(site[0]);
+				look(p, c.add(9, 6, 9), c.add(0, 2, 0));
+			}
+		});
+		if (site[0] == null) {
+			return;
+		}
+		ticks(60);
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.gui.getChat().clearMessages(true);
+		});
+		film("outpost_landing");
+		server(p -> ViltrumInvasion.landAt(p.serverLevel(), ViltrumState.get(p.server), site[0], null, false));
+		ticks(260);
+		filming = null;
+		shot("outpost_built_hud");
+		server(p -> {
+			ViltrumState st = ViltrumState.get(p.server);
+			st.day += 4;
+			st.setDirty();
+			Vec3 c = Vec3.atCenterOf(site[0]);
+			look(p, c.add(26, 30, 26), c);
+		});
+		ticks(100);
+		film("territory_day4");
+		ticks(80);
+		filming = null;
+		shot("territory_day4");
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			ViltrumState st = ViltrumState.get(l);
+			BlockPos f = null;
+			for (int i = 0; i < 40 && f == null; i++) {
+				double a = 3 + i * 0.7, d = 70 + i * 2;
+				f = ViltrumOutposts.siteAt(l, p.getBlockX() + (int) (Math.cos(a) * d), p.getBlockZ() + (int) (Math.sin(a) * d), true, st.outposts);
+			}
+			if (f != null) {
+				ViltrumState.Outpost o = ViltrumInvasion.landAt(l, st, f, null, true);
+				o.landedTick -= 40;
+				for (int i = 0; i < 20; i++) {
+					ViltrumOutposts.buildSome(l, o, 1000);
+				}
+				Vec3 c = Vec3.atCenterOf(f);
+				look(p, c.add(16, 12, 16), c.add(0, 4, 0));
+			}
+			log("fortified " + f);
+		});
+		client(() -> MC.options.hideGui = true);
+		ticks(80);
+		shot("outpost_fortified");
+	}
+
+	// ---------------------------------------------------------------- 4. regular Viltrumites fight
+
+	private static Vec3 arena;
+
+	private static void stage(ServerPlayer p) {
+		if (arena == null) {
+			ServerLevel l = p.serverLevel();
+			arena = ground(l, pad.getX() - 40.5, pad.getZ() + 20.5);
+		}
+		bait(p, arena, arena.add(0, 3, 10));
+	}
+
+	private static void regulars() {
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			stage(p);
+			ServerLevel l = p.serverLevel();
+			for (int i = 0; i < 2; i++) {
+				ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(l);
+				v.moveTo(arena.x + (i == 0 ? -4 : 4), arena.y + 4, arena.z + 12, 180, 0);
+				v.setVariant(i == 0 ? 2 : 11);
+				v.setTarget(p);
+				l.addFreshEntity(v);
+				spawned.add(v);
+			}
+		});
+		film("viltrumites_fight");
+		ticks(300);
+		filming = null;
+	}
+
+	// ---------------------------------------------------------------- 5. the bosses and Thragg
+
+	private static void boss(ViltrumKind k) {
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			stage(p);
+			ServerLevel l = p.serverLevel();
+			ViltrumiteBossEntity b = ViltrumInvasion.spawnNamed(l, k, arena.add(0, 4, 12));
+			b.setTarget(p);
+			spawned.add(b);
+			if (k == ViltrumKind.LUCAN) {
+				ViltrumiteBossEntity v = ViltrumInvasion.spawnNamed(l, ViltrumKind.VIDOR, arena.add(4, 4, 12));
+				v.setTarget(p);
+				spawned.add(v);
+			}
+		});
+		film(k == ViltrumKind.LUCAN ? "lucan_and_vidor" : k.id);
+		ticks(k == ViltrumKind.THRAGG ? 400 : k == ViltrumKind.CONQUEST ? 320 : 260);
+		if (k == ViltrumKind.CONQUEST || k == ViltrumKind.THRAGG) {
+			// past his half / into phase 2 and 3, so the later moves show
+			server(p -> {
+				for (Entity e : spawned) {
+					if (e instanceof ViltrumiteBossEntity b) {
+						b.setHealth(b.getMaxHealth() * 0.45f);
+					}
+				}
+			});
+			ticks(200);
+			if (k == ViltrumKind.THRAGG) {
+				server(p -> {
+					for (Entity e : spawned) {
+						if (e instanceof ViltrumiteBossEntity b && b.kind() == ViltrumKind.THRAGG) {
+							b.setHealth(b.getMaxHealth() * 0.3f);
+						}
+					}
+				});
+				ticks(200);
+			}
+		}
+		filming = null;
+	}
+}
