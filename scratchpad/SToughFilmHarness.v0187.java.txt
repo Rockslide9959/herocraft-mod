@@ -1,0 +1,255 @@
+// TEMP-HARNESS copy (v0.18.7 S-tier toughness stills: the I-page of Sentry, Vision, Ghost Rider and Doctor Fate paged down to the
+// defence lines, a 20-damage zombie hit on the Sentry with the hearts showing, and a 30-block fall). To use:
+//   node scratchpad/stough_film_harness_v0187.js install
+//   write run/stoughfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/stough_film_harness_v0187.js remove
+// Closes itself; a watchdog halts the JVM after 5 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/stoughfilm.flag = "<out dir>". */
+public final class SToughFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static Zombie zombie;
+	private static float fallStartHp;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("stoughfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SToughFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "stoughfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p, 0);
+		com.projecthero.mod.ghostrider.GhostRider.testDayTime = 18000L; // the Spirit only rises at night
+	}
+
+	private static void home(ServerPlayer p, int up) {
+		p.connection.teleport(base.getX() + 0.5, base.getY() + up, base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void say(ServerPlayer p, String s) {
+		p.sendSystemMessage(Component.literal(s));
+		System.out.println("[HARNESS] " + s);
+	}
+
+	/** Opens the I-page and shoots it paged down {@code pages} times from tick {@code t}. Returns the next free tick. */
+	private static int ipage(Minecraft mc, int t, String name, int pages) {
+		at(t, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen()));
+		for (int i = 0; i < pages; i++) {
+			int k = i;
+			at(t + 10 + i * 6, () -> shot(mc, name + "_ipage_" + k));
+			at(t + 13 + i * 6, () -> {
+				if (mc.screen != null) {
+					mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_DOWN, 0, 0);
+				}
+			});
+		}
+		int end = t + 10 + pages * 6;
+		at(end, () -> mc.setScreen(null));
+		return end + 4;
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.sentry.Sentry.grant(p)));
+		});
+		int t = ipage(mc, 30, "sentry", 9);
+		// the zombie hit: a 20-damage zombie blow, the hearts on screen
+		int hit = t + 6;
+		at(hit, () -> server(mc, p -> {
+			p.setHealth(p.getMaxHealth());
+			zombie = EntityType.ZOMBIE.create(p.serverLevel());
+			zombie.moveTo(p.getX(), p.getY(), p.getZ() - 2.5, 0f, 0f);
+			zombie.setNoAi(true);
+			p.serverLevel().addFreshEntity(zombie);
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, 10f);
+			say(p, "Sentry: " + p.getHealth() + " / " + p.getMaxHealth() + " health");
+		}));
+		at(hit + 10, () -> shot(mc, "sentry_hit_before"));
+		at(hit + 12, () -> server(mc, p -> {
+			float before = p.getHealth();
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().mobAttack(zombie), 20f);
+			float took = before - p.getHealth();
+			say(p, String.format("Zombie hit for 20 (Normal): the Sentry took %.1f = %.0f%%", took, took / 20f * 100f));
+		}));
+		at(hit + 20, () -> shot(mc, "sentry_hit_after"));
+		// a 30-block fall
+		at(hit + 24, () -> server(mc, p -> {
+			if (zombie != null) {
+				zombie.discard();
+			}
+			p.setHealth(p.getMaxHealth());
+			fallStartHp = p.getHealth();
+			home(p, 30);
+			say(p, "Dropping the Sentry from 30 blocks (not flying)");
+		}));
+		at(hit + 100, () -> server(mc, p -> say(p, String.format("Landed: took %.1f fall damage (on ground: %s)", fallStartHp - p.getHealth(), p.onGround()))));
+		at(hit + 108, () -> shot(mc, "sentry_fall_landed"));
+		// the other I-pages
+		int v = hit + 112;
+		at(v, () -> server(mc, p -> {
+			com.projecthero.mod.sentry.Sentry.revoke(p);
+			com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.vision.Vision.grant(p));
+			mc.gui.getChat().clearMessages(false);
+		}));
+		t = ipage(mc, v + 20, "vision", 6);
+		at(t, () -> server(mc, p -> {
+			com.projecthero.mod.vision.Vision.revoke(p);
+			com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.ghostrider.GhostRider.grant(p));
+			com.projecthero.mod.ghostrider.GhostRider.transform(p);
+		}));
+		t = ipage(mc, t + 60, "ghost_rider", 8);
+		at(t, () -> server(mc, p -> {
+			com.projecthero.mod.ghostrider.GhostRider.revoke(p);
+			com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.doctorfate.DoctorFate.grant(p));
+			com.projecthero.mod.doctorfate.DoctorFate.setHelmet(p, true);
+		}));
+		t = ipage(mc, t + 60, "doctor_fate", 10);
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SToughFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, SToughFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		mc.getToasts().clear();
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("STOUGH_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
