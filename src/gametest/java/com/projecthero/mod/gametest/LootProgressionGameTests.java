@@ -126,7 +126,7 @@ public class LootProgressionGameTests implements FabricGameTest {
 	public void locatorBindsToATier2FindAndRefusesAnEmptyTier(GameTestHelper helper) {
 		var access = helper.getLevel().registryAccess();
 		List<ResourceLocation> tier2 = LocatorSearch.members(access, 2);
-		helper.assertTrue(tier2.size() == 19, "all 19 old sites are tier 2, got " + tier2.size());
+		helper.assertTrue(tier2.size() == 20, "the 19 old sites + the Grimoire Tower (v0.18.7) are tier 2, got " + tier2.size());
 		helper.assertTrue(tier2.contains(ProjectHeroMod.id("government_site")) && !tier2.contains(ProjectHeroMod.id("city")),
 				"the sites are in, the City is not");
 		ServerPlayer p = mock(helper);

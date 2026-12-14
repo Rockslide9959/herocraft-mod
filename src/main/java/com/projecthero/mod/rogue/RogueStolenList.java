@@ -476,6 +476,16 @@ final class RogueStolenList {
 			ZeroGravityCombat.touchFx(lvl(p), at.add(0, 1, 0));
 			sound(p, SoundEvents.SHULKER_SHOOT, 1.4f);
 		}, give(fx(MobEffects.LEVITATION, 3, 2))));
+		// v0.18.7: Luffy -- a stretching Gum-Gum Pistol (a skin-coloured arm out to the hit)
+		hero("luffy", 0xE8B07A, 5, ray(14, 0.8, false, 14, (p, end) -> {
+			ribbon(p, hand(p), end, QuirkFx.RIBBON_CLOTH, 0xF0C090, 0xC08050, 0.3f);
+			sound(p, SoundEvents.SLIME_JUMP, 0.6f);
+		}, up(0.35)));
+		// v0.18.7: Asta -- a black anti-magic slash
+		hero("asta", 0x202020, 6, ray(12, 1.6, true, 18, (p, end) -> {
+			ribbon(p, hand(p), end, QuirkFx.RIBBON_SHADOW, 0x303030, 0x050505, 1.0f);
+			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f);
+		}, NOTHING));
 	}
 
 	private static Consumer<ServerPlayer> frost() {
