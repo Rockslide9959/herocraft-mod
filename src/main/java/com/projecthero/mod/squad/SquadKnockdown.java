@@ -443,6 +443,26 @@ public final class SquadKnockdown {
 		return hasStandingSquadmate(p); // nobody to pick you up = a death
 	}
 
+	/**
+	 * v0.18.7: a move that finishes off whatever lived through its blow ({@code setHealth(0)} + {@code die}, or {@code kill()}) asks this
+	 * first. True if {@code t} is a player the knockdown has taken (a knocked player is alive at 1 health and takes no damage, so the
+	 * finish would kill them outright) or would take: a player some other death save kept alive while a squadmate stands is knocked down
+	 * here instead. The move must then leave them be. False (finish as before) for mobs and for players with nobody to pick them up.
+	 */
+	public static boolean sparedFromFinish(LivingEntity t, DamageSource source) {
+		if (!(t instanceof ServerPlayer p)) {
+			return false;
+		}
+		if (KNOCKED_PLAYERS.containsKey(p.getUUID())) {
+			return true;
+		}
+		if (p.isAlive() && wouldKnock(p, source)) {
+			knock(p);
+			return true;
+		}
+		return false;
+	}
+
 	private static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
 		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(BLED_OUT)) {
 			return true;

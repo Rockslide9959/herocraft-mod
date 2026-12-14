@@ -193,8 +193,11 @@ public final class AlienXActions {
 				QuirkFx.blast(l, t.position().add(0, t.getBbHeight() * 0.5, 0)).colours(0xFFFFFF, 0x8A4DFF).size(Math.max(1.5f, t.getBbHeight())).life(16).spawn();
 				OmnitrixSfx.play(l, t.position(), AlienXKit.BANG_SOUND, 1.2f, 1.3f);
 				t.invulnerableTime = 0;
-				t.hurt(OmnitrixDamage.alienStrike(origin), Math.max(1000f, t.getMaxHealth() * 10f));
-				if (t.isAlive() && !(t instanceof Player pl && (pl.isCreative() || pl.isSpectator()))) {
+				var unmade = OmnitrixDamage.alienStrike(origin);
+				t.hurt(unmade, Math.max(1000f, t.getMaxHealth() * 10f));
+				// v0.18.7: a squad knockdown that caught it (or would) is left to crawl -- kill() would skip it
+				if (t.isAlive() && !(t instanceof Player pl && (pl.isCreative() || pl.isSpectator()))
+						&& !com.projecthero.mod.squad.SquadKnockdown.sparedFromFinish(t, unmade)) {
 					t.kill();
 				}
 				QuirkThreat.add(t, p, 10f);
