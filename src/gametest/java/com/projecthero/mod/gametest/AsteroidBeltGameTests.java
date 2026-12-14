@@ -1,5 +1,6 @@
 package com.projecthero.mod.gametest;
 
+import java.util.Comparator;
 import java.util.List;
 
 import com.projecthero.mod.space.SpaceBlocks;
@@ -11,12 +12,15 @@ import com.projecthero.mod.space.worldgen.SpaceRocks;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -155,7 +159,26 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 		// v0.18.2: a world with no players stops ticking entities 300 ticks after the last one left, so run alone (a CI re-run, a filter)
 		// the worm froze mid-hunt and never re-thought its target. Keep the level awake for the worm tests.
 		h.onEachTick(() -> h.getLevel().resetEmptyTime());
+		// v0.18.7: only the test's own chunks are force-loaded. With another test's mock player within DETECT the worm hunts toward
+		// it, slides out of those chunks a few ticks in and stops ticking (CI: 25 worm ticks in 400), so it never re-reads its
+		// threat table. Keep the chunks around it entity-ticking, as a player's own would be in play, with a ticket of our own type
+		// (never setChunkForced: forced chunks are not counted, so letting ours go would unload the neighbouring tests' areas).
+		h.getLevel().getChunkSource().addRegionTicket(WORM_TICKET, home(h), WORM_TICKET_DISTANCE, home(h));
 		return w;
+	}
+
+	/** Keeps the chunks round a test worm loaded and entity-ticking; only {@link #worm} / {@link #release} use it. */
+	private static final TicketType<ChunkPos> WORM_TICKET = TicketType.create("projecthero_test_voidmaw", Comparator.comparingLong(ChunkPos::toLong));
+	/** Region-ticket distance: chunks within {@code WORM_TICKET_DISTANCE - 2} (4 chunks, 64 blocks) of the worm's spawn tick entities. */
+	private static final int WORM_TICKET_DISTANCE = 6;
+
+	private static ChunkPos home(GameTestHelper h) {
+		return new ChunkPos(BlockPos.containing(h.absoluteVec(new Vec3(4, 4, 4))));
+	}
+
+	/** Lets go of the chunk ticket {@link #worm} took. */
+	private static void release(GameTestHelper h) {
+		h.getLevel().getChunkSource().removeRegionTicket(WORM_TICKET, home(h), WORM_TICKET_DISTANCE, home(h));
 	}
 
 	private static IronGolem golem(GameTestHelper h, int x, int z) {
@@ -178,6 +201,7 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 			h.assertTrue(w.captive() == null && w.captiveId() == -1, "hit hard, it lets go");
 			h.assertTrue(w.act() == VoidmawEntity.Act.STUNNED, "and is stunned");
 			w.discard();
+			release(h);
 			h.succeed();
 		});
 	}
@@ -191,6 +215,7 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 			h.assertTrue(w.captive() == null, "it lets go after the squeeze");
 			h.assertTrue(g.getHealth() < g.getMaxHealth() - VoidmawEntity.GRAB_DAMAGE, "the squeeze hurt: " + g.getHealth());
 			w.discard();
+			release(h);
 			h.succeed();
 		});
 	}
@@ -201,10 +226,13 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 		IronGolem a = golem(h, 1, 1), b = golem(h, 6, 6);
 		w.hurt(h.getLevel().damageSources().mobAttack(a), 6);
 		h.runAfterDelay(12, () -> w.hurt(h.getLevel().damageSources().mobAttack(b), 40));
-		h.runAfterDelay(14, () -> h.assertTrue(w.threat().strongest() == b, "the threat table ranks the bigger hitter first"));
+		h.runAfterDelay(14, () -> h.assertTrue(w.threat().strongest() == b,
+				"the threat table ranks the bigger hitter first: a=" + w.threat().threatOf(a) + " b=" + w.threat().threatOf(b)));
 		h.succeedWhen(() -> {
-			h.assertTrue(w.getTarget() == b, "it turns on whoever hurt it most");
+			h.assertTrue(w.getTarget() == b, "it turns on whoever hurt it most: target " + w.getTarget() + " (threat " + w.threat().threatOf(w.getTarget())
+					+ "), b " + w.threat().threatOf(b) + ", act " + w.act() + ", worm ticks " + w.tickCount);
 			w.discard();
+			release(h);
 		});
 	}
 
@@ -224,6 +252,7 @@ public class AsteroidBeltGameTests implements FabricGameTest {
 			h.assertTrue(w.isRemoved(), "it shatters and is gone");
 			h.assertTrue(w.parts().isEmpty(), "with all its hit-boxes");
 			BeltWorm.clearSessionState();
+			release(h);
 		});
 	}
 
