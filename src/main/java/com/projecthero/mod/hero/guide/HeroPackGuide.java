@@ -201,7 +201,15 @@ public final class HeroPackGuide {
 			{ "Tap Z Blue Kaioken", "blue_kaioken_rush" }, { "Hold Z Blue Kaioken", "kaioken_x20_burst" }, { "Shift+Z Blue Kaioken", "x20_flash_strike" }, { "Hold G Blue Kaioken", "kaioken_x20_kamehameha" },
 			{ "Tap Z UI Sign", "silver_palm" }, { "Hold Z UI Sign", "silver_shockwave" }, { "Shift+Z UI Sign", "blitz" }, { "Hold G UI Sign", "silver_kamehameha" },
 			{ "Tap Z Mastered UI", "silver_impact" }, { "Hold Z Mastered UI", "blitz_mastered" }, { "Shift+Z Mastered UI", "silver_dragon_flash" },
-			{ "Ultra Instinct", "auto_counter" }, { "Hold V", "charge" }, { "Shift+V", "flare" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
+			{ "Ultra Instinct", "auto_counter" },
+			// v0.18.7 Vegeta path ("the Prince's path", picked after Vegeta's trial): what changes; everything else is the same
+			{ "Prince: Hold G", "galick_gun" }, { "Prince: X while charging G", "instant_galick_gun" }, { "Tap Z Base (Prince)", "dirty_fireworks" },
+			{ "Hold Z Base (Prince)", "final_flash" }, { "Hold G SSJ (Prince)", "super_galick_gun" }, { "Hold G SSJ2 (Prince)", "lightning_galick_gun" },
+			{ "Tap Z SSJ3 (Prince)", "big_bang_attack" }, { "Tap Z SSJ4 (Prince)", "primal_big_bang" }, { "Hold G SSJ4 (Prince)", "final_shine_attack" },
+			{ "Hold G God (Prince)", "god_galick_gun" }, { "Hold G Blue (Prince)", "blue_galick_surge" },
+			{ "Tap Z Blue Evolved", "meteor_crash" }, { "Hold Z Blue Evolved", "blue_ki_nova" }, { "Shift+Z Blue Evolved", "blue_blink_barrage" }, { "Hold G Blue Evolved", "evolved_galick_cannon" },
+			{ "Tap Z Ultra Ego", "destruction_strike" }, { "Hold Z Ultra Ego", "ultra_ego_burst" }, { "Shift+Z Ultra Ego", "ego_blitz" }, { "Hold G Ultra Ego", "destruction_galick_gun" },
+			{ "Hold V", "charge" }, { "Shift+V", "flare" }, { "2x Space", "flight" }, { "2x Sprint", "boost" },
 			{ "N", "look" }, { "H", "next_form" }, { "Hold H", "form_wheel" }, { "Shift+H", "power_down" } };
 
 	/** The Saiyan (v0.17.3). */
@@ -210,7 +218,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.18.7: the Saiyan sections about the always-on kit (the I menu's Moves tab); the rest are the Forms tab's. */
-	private static final String[] SAIYAN_KIT_SECTIONS = { "getting", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission",
+	private static final String[] SAIYAN_KIT_SECTIONS = { "getting", "path", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission",
 			"beacon", "ritual_beacon", "outfits", "potara", "tail" };
 
 	/** v0.18.7: a control row that belongs to a form (Z, Shift+Z, Ultra Instinct's counter), shown on the Forms tab instead. */
@@ -258,6 +266,9 @@ public final class HeroPackGuide {
 			{ "ssb", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSB } },
 			{ "ssb_kaioken", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSB_KAIOKEN } },
 			{ "ultra", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.UI_SIGN, com.projecthero.mod.saiyan.SaiyanForm.MASTERED_UI } },
+			// v0.18.7: the Prince's path's two divine forms (in place of Blue Kaioken and Ultra Instinct)
+			{ "ssb_evolved", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSB_EVOLVED } },
+			{ "ultra_ego", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.ULTRA_EGO } },
 			{ "moon", new com.projecthero.mod.saiyan.SaiyanForm[0] },
 			{ "ape", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.GREAT_APE, com.projecthero.mod.saiyan.SaiyanForm.GOLDEN_GREAT_APE } },
 			{ "ssj4", new com.projecthero.mod.saiyan.SaiyanForm[] { com.projecthero.mod.saiyan.SaiyanForm.SSJ4 } },
@@ -269,8 +280,13 @@ public final class HeroPackGuide {
 	 * it gives: hold G (the beam {@code SaiyanKitSignature.beamFor} picks), Z and Shift+Z. Built fresh each time (progress is live).
 	 */
 	public static Chapter saiyanFormsTab(net.minecraft.world.entity.player.Player p) {
+		// v0.18.7: the path picks the forms shown and their moves (no player: both paths, each form with its own path's moves)
+		Boolean path = p == null ? null : com.projecthero.mod.saiyan.SaiyanPath.vegeta(p);
 		return chapter("projecthero.guide.saiyan.tab.forms", lines -> {
 			para(lines, "projecthero.guide.saiyan.tab.forms.intro");
+			if (path != null) {
+				para(lines, path ? "projecthero.guide.saiyan.tab.forms.prince" : "projecthero.guide.saiyan.tab.forms.kakarot");
+			}
 			blank(lines);
 			for (String section : new String[] { "changing", "signature" }) {
 				head(lines, "projecthero.guide.saiyan." + section);
@@ -279,7 +295,12 @@ public final class HeroPackGuide {
 			}
 			for (Object[] group : SAIYAN_FORM_GROUPS) {
 				String section = (String) group[0];
-				com.projecthero.mod.saiyan.SaiyanForm[] forms = (com.projecthero.mod.saiyan.SaiyanForm[]) group[1];
+				com.projecthero.mod.saiyan.SaiyanForm[] all = (com.projecthero.mod.saiyan.SaiyanForm[]) group[1];
+				com.projecthero.mod.saiyan.SaiyanForm[] forms = java.util.Arrays.stream(all)
+						.filter(f -> path == null || com.projecthero.mod.saiyan.SaiyanPath.allows(path, f)).toArray(com.projecthero.mod.saiyan.SaiyanForm[]::new);
+				if (all.length > 0 && forms.length == 0) {
+					continue; // the other path's form
+				}
 				if (section != null) { // (Base has no section of its own: its form line is the heading)
 					head(lines, "projecthero.guide.saiyan." + section);
 					para(lines, "projecthero.guide.saiyan." + section + ".body");
@@ -288,13 +309,14 @@ public final class HeroPackGuide {
 				for (int i = 0; i < forms.length; i++) {
 					com.projecthero.mod.saiyan.SaiyanForm f = forms[i];
 					saiyanFormLine(lines, p, f);
-					String[][] moves = saiyanFormMoves(f);
+					boolean veg = path != null ? path : !com.projecthero.mod.saiyan.SaiyanPath.allows(false, f);
+					String[][] moves = saiyanFormMoves(f, veg);
 					String[] ids = new String[moves.length];
 					for (int m = 0; m < moves.length; m++) {
 						ids[m] = moves[m][1];
 					}
 					boolean last = i == forms.length - 1;
-					boolean sameAsNext = !last && java.util.Arrays.equals(ids, saiyanFormIds(forms[i + 1]));
+					boolean sameAsNext = !last && java.util.Arrays.equals(ids, saiyanFormIds(forms[i + 1], veg));
 					if (sameAsNext) {
 						continue; // the steps share their moves: listed once, after the last
 					}
@@ -307,7 +329,8 @@ public final class HeroPackGuide {
 							lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 									.append(Component.translatable("projecthero.saiyan.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 						} else {
-							saiyanRow(lines, row[0], row[1], !com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM.equals(row[1]));
+							saiyanRow(lines, row[0], row[1], !com.projecthero.mod.saiyan.kit.SaiyanKit.BEAM.equals(row[1])
+									&& !com.projecthero.mod.saiyan.kit.SaiyanKit.GALICK.equals(row[1]));
 						}
 					}
 				}
@@ -342,25 +365,25 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.18.7: {key label, move id} for every move a form gives (the apes have their own keys). */
-	private static String[][] saiyanFormMoves(com.projecthero.mod.saiyan.SaiyanForm f) {
+	private static String[][] saiyanFormMoves(com.projecthero.mod.saiyan.SaiyanForm f, boolean vegeta) {
 		if (f.ape()) {
 			return new String[][] { { "R", "ape_stomp" }, { "Z", "ape_blast" }, { "Shift+Z", "ape_quake" }, { "X", "ape_leap" }, { "V", "ape_beat" },
 					{ "C", "ape_pound" } };
 		}
 		List<String[]> out = new ArrayList<>();
-		out.add(new String[] { "Hold G", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(f) });
+		out.add(new String[] { "Hold G", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(f, vegeta) });
 		// v0.18.7: Z tap single-target, Z held area, Shift+Z teleport
-		out.add(new String[] { "Tap Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f) });
-		out.add(new String[] { "Hold Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(f) });
-		out.add(new String[] { "Shift+Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(f) });
+		out.add(new String[] { "Tap Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f, vegeta) });
+		out.add(new String[] { "Hold Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(f, vegeta) });
+		out.add(new String[] { "Shift+Z", com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(f, vegeta) });
 		if (f.ultra()) {
 			out.add(new String[] { "Ultra Instinct", "auto_counter" });
 		}
 		return out.toArray(new String[0][]);
 	}
 
-	private static String[] saiyanFormIds(com.projecthero.mod.saiyan.SaiyanForm f) {
-		String[][] moves = saiyanFormMoves(f);
+	private static String[] saiyanFormIds(com.projecthero.mod.saiyan.SaiyanForm f, boolean vegeta) {
+		String[][] moves = saiyanFormMoves(f, vegeta);
 		String[] ids = new String[moves.length];
 		for (int m = 0; m < moves.length; m++) {
 			ids[m] = moves[m][1];
@@ -2579,8 +2602,8 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.saiyan.body");
 			blank(lines);
 			// v0.18.2: the core, every form, then every key (v0.18.7: "trial" -- Vegeta's trial after the new Saiyan Blood recipe)
-			for (String section : new String[]{"getting", "trial", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "ritual_beacon", "outfits", "potara", "tail", "changing", "signature", "kaioken", "ssj", "ssj2", "ssj3", "flicker",
-					"ssg", "ssb", "ssb_kaioken", "calm", "ultra", "moon", "ape", "ssj4"}) {
+			for (String section : new String[]{"getting", "trial", "path", "traits", "ki", "power", "hunger", "zenkai", "flight", "landing", "transmission", "beacon", "ritual_beacon", "outfits", "potara", "tail", "changing", "signature", "kaioken", "ssj", "ssj2", "ssj3", "flicker",
+					"ssg", "ssb", "ssb_kaioken", "calm", "ultra", "ssb_evolved", "ultra_ego", "moon", "ape", "ssj4"}) {
 				head(lines, "projecthero.guide.saiyan." + section);
 				para(lines, "projecthero.guide.saiyan." + section + ".body");
 				blank(lines);

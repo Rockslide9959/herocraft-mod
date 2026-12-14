@@ -215,7 +215,7 @@ public final class ViltrumClient {
 		shadowModel.rightLeg.xRot = 0.05f;
 		shadowModel.leftLeg.xRot = 0f;
 		ResourceLocation tex = com.projecthero.mod.ProjectHeroMod.id("textures/entity/viltrumite/scout.png");
-		shadowModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), 0x000020, OverlayTexture.NO_OVERLAY, 0xFF0C0C10); // solid dark: translucent washed out behind the atmosphere glass
+		shadowModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFF3A3446); // solid dark: translucent washed out behind the atmosphere glass. v0.18.7: a dim grey-violet, not black, so it still reads against the black of the long cruise
 		pose.popPose();
 	}
 

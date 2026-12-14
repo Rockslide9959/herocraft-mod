@@ -77,6 +77,8 @@ public final class SaiyanHairRenderer {
 			case SSB, SSB_KAIOKEN -> "ssb";
 			case UI_SIGN -> "ui_sign";
 			case UI_MASTERED -> "ui";
+			case SSB_EVOLVED -> "ssb_evolved"; // v0.18.7 Vegeta path: Blue's shape, deeper blue
+			case ULTRA_EGO -> "ultra_ego"; // magenta
 			default -> "base";
 		};
 	}
@@ -97,8 +99,32 @@ public final class SaiyanHairRenderer {
 			case SSB, SSB_KAIOKEN -> "ssb";
 			case UI_SIGN -> "ui_sign";
 			case UI_MASTERED -> "ui";
+			case SSB_EVOLVED -> "ssb_evolved";
+			case ULTRA_EGO -> "ultra_ego";
 			default -> null;
 		};
+	}
+
+	/**
+	 * v0.18.7 Vegeta path: the two forms with no model file of their own wear Blue's shape recoloured: {file, tint} or null. The shading
+	 * painted into the Blue colours is kept (brightness), only the colour changes.
+	 */
+	private static Object[] recolour(String model) {
+		return switch (model) {
+			case "ssb_evolved" -> new Object[] { "ssb", 0x2448E0 };
+			case "veg_ssb_evolved" -> new Object[] { "veg_ssb", 0x2448E0 };
+			case "ultra_ego" -> new Object[] { "ssb", 0xE040C8 };
+			case "veg_ultra_ego" -> new Object[] { "veg_ssb", 0xE040C8 };
+			default -> null;
+		};
+	}
+
+	private static int tinted(int rgb, int tint) {
+		float luma = ((rgb >> 16 & 255) * 0.3f + (rgb >> 8 & 255) * 0.59f + (rgb & 255) * 0.11f) / 255f;
+		float k = 0.35f + luma * 0.95f;
+		int r = Math.min(255, Math.round((tint >> 16 & 255) * k)), g = Math.min(255, Math.round((tint >> 8 & 255) * k)),
+				b = Math.min(255, Math.round((tint & 255) * k));
+		return rgb & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	// ---------------------------------------------------------------- growing in and out (client tick)
@@ -230,7 +256,9 @@ public final class SaiyanHairRenderer {
 	private static final float SCALP = -0.5f, SIDE = 0.25f;
 
 	private static Mesh mesh(String model) {
-		return MESHES.computeIfAbsent(model, l -> {
+		return MESHES.computeIfAbsent(model, name -> {
+			Object[] re = recolour(name);
+			String l = re != null ? (String) re[0] : name;
 			try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(
 					SaiyanHairRenderer.class.getResourceAsStream("/assets/projecthero/saiyan_hair/" + l + ".bin")))) {
 				int n = in.readInt();
@@ -241,7 +269,7 @@ public final class SaiyanHairRenderer {
 						// half pixels, y up and z forward -> model units, y down and z back
 						m.xyz[i * 12 + k] = in.readShort() / 32f * (k % 3 == 0 ? 1f : -1f);
 					}
-					m.rgb[i] = in.readInt();
+					m.rgb[i] = re != null ? tinted(in.readInt(), (Integer) re[1]) : in.readInt();
 					m.part[i] = in.readByte();
 					int o = i * 12;
 					if (squash != null && m.part[i] == 0) {

@@ -129,6 +129,8 @@ public enum FlightSpeeds {
 			case SSB_KAIOKEN -> SAIYAN_SSB_KAIOKEN;
 			case UI_SIGN -> SAIYAN_UI_SIGN;
 			case MASTERED_UI -> SAIYAN_MASTERED_UI;
+			case SSB_EVOLVED -> SAIYAN_SSB_KAIOKEN; // v0.18.7 Vegeta path: flies like Blue Kaioken
+			case ULTRA_EGO -> SAIYAN_MASTERED_UI;
 			default -> SAIYAN_BASE; // the Great Apes don't fly
 		};
 	}

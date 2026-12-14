@@ -448,6 +448,8 @@ public final class SaiyanKitPose {
 
 	/** The ball's place at the hip, in the torso's frame from the neck (px, +y down, -z forward), right-handed. */
 	private static final float KAME_HX = -3.4f, KAME_HY = 9.6f, KAME_HZ = -3.9f;
+	/** v0.18.7: the Galick Gun's ball: drawn back at the main side, chest high, behind the shoulder line; Final Flash's: in front of the chest. */
+	private static final float GALICK_HX = -5.4f, GALICK_HY = 5.2f, GALICK_HZ = 1.6f, FLASH_HX = 0f, FLASH_HY = 3.6f, FLASH_HZ = -8.6f;
 	/** Where the hands start the gather: together in front of the chest. */
 	private static final float KAME_GX = -0.6f, KAME_GY = 6.0f, KAME_GZ = -7.2f;
 	/** The torso's turn while charging (radians, + = the main shoulder back). */
@@ -476,6 +478,9 @@ public final class SaiyanKitPose {
 			return true; // the bare first-person hand has its own clip
 		}
 		float s = left ? -1f : 1f;
+		// v0.18.7 Vegeta path: 1 = the Galick Gun (both hands drawn back at the main side, chest high, more side-on); 2 = Final Flash (square
+		// on, both arms spread wide, then the palms slam together forward: the same thrust as the others)
+		int style = SaiyanKitClient.beamStyle(player);
 		float age = SaiyanKitClient.beamAge(player, partial);
 		float c = SaiyanKitClient.beamCharge(player, partial);
 		float fa = charging ? 0f : SaiyanKitClient.beamFireAge(player, partial);
@@ -504,7 +509,8 @@ public final class SaiyanKitPose {
 		float drop = gw * Mth.lerp(fk, 4.6f + 1.4f * c * Mth.clamp(lock, 0f, 1f), 3.8f) * (1f - 0.35f * walk) + 0.15f * shake * j2 * gw
 				- 0.5f * walk * Math.abs(Mth.cos(walkPhase));
 		org.joml.Vector3f hip = new org.joml.Vector3f(0f, 12f + drop, 0.6f * gw);
-		float twist = Mth.lerp(fk, KAME_TWIST * Mth.lerp(Mth.clamp(lock, 0f, 1f), 0.35f, 1f), -0.08f) + 0.025f * shake * j2;
+		float twistMax = style == 2 ? 0.06f : style == 1 ? KAME_TWIST * 1.12f : KAME_TWIST;
+		float twist = Mth.lerp(fk, twistMax * Mth.lerp(Mth.clamp(lock, 0f, 1f), 0.35f, 1f), -0.08f) + 0.025f * shake * j2;
 		float lean = Mth.lerp(fk, 0.3f + 0.06f * c, 0.22f) * Mth.lerp(gw, 0.6f, 1f) + 0.012f * shake * j1;
 		if (!charging && fa > 2f && fa < ft) {
 			lean -= 0.07f * smooth01((fa - 2f) / 3f); // rocked back by the push
@@ -550,7 +556,9 @@ public final class SaiyanKitPose {
 
 		// ---- the ball: gathered in front of the chest, swept back to the main hip, trembling
 		float k = charging ? Mth.clamp(lock, 0f, 1.15f) : 1f;
-		org.joml.Vector3f bt = new org.joml.Vector3f(Mth.lerp(k, KAME_GX, KAME_HX), Mth.lerp(k, KAME_GY, KAME_HY), Mth.lerp(k, KAME_GZ, KAME_HZ));
+		float hx = style == 1 ? GALICK_HX : style == 2 ? FLASH_HX : KAME_HX, hy = style == 1 ? GALICK_HY : style == 2 ? FLASH_HY : KAME_HY,
+				hz = style == 1 ? GALICK_HZ : style == 2 ? FLASH_HZ : KAME_HZ;
+		org.joml.Vector3f bt = new org.joml.Vector3f(Mth.lerp(k, KAME_GX, hx), Mth.lerp(k, KAME_GY, hy), Mth.lerp(k, KAME_GZ, hz));
 		bt.z += charging ? 0.7f * c : 0f;
 		bt.x += 0.2f * shake * j1;
 		bt.y += 0.2f * shake * j3;
@@ -571,10 +579,21 @@ public final class SaiyanKitPose {
 			boolean main = side < 0;
 			org.joml.Vector3f sh = torso.transform(new org.joml.Vector3f(side * 5f, 2f, 0f)).add(neck);
 			// charge: the main hand under the ball, the off hand over it, palms in; fire: both straight out, wrists together
-			org.joml.Vector3f cup = torso.transform(main ? new org.joml.Vector3f(-0.3f, 2.8f, 0.7f) : new org.joml.Vector3f(0.5f, -2.8f, -0.5f)).add(ball);
+			org.joml.Vector3f cup;
+			if (style == 2) {
+				// Final Flash: arms flung wide to the sides, palms out, a little forward and level with the shoulders
+				org.joml.Vector3f wide = torso.transform(new org.joml.Vector3f(side * 9.2f, 0.8f + 0.3f * shake * j3, -2.6f)).add(sh);
+				cup = new org.joml.Vector3f(torso.transform(new org.joml.Vector3f(side * 2.4f, 1.0f, -6.5f)).add(sh)).lerp(wide, Mth.clamp(k, 0f, 1f));
+			} else if (style == 1) {
+				// Galick Gun: the palms either side of the ball along the look, main hand behind it, off hand in front, at the main side
+				cup = torso.transform(main ? new org.joml.Vector3f(-0.5f, 0.6f, 1.5f) : new org.joml.Vector3f(0.6f, -0.5f, -1.3f)).add(ball);
+			} else {
+				cup = torso.transform(main ? new org.joml.Vector3f(-0.3f, 2.8f, 0.7f) : new org.joml.Vector3f(0.5f, -2.8f, -0.5f)).add(ball);
+			}
 			org.joml.Vector3f thrust = new org.joml.Vector3f(tx).mul(side * 0.9f).add(palms);
 			org.joml.Vector3f hand = cup.lerp(thrust, Mth.clamp(fk, 0f, 1f));
-			org.joml.Vector3f poleC = torso.transform(main ? new org.joml.Vector3f(-0.7f, -0.2f, 1f) : new org.joml.Vector3f(0.9f, 0.5f, -0.25f));
+			org.joml.Vector3f poleC = style == 2 ? torso.transform(new org.joml.Vector3f(side * 0.2f, 1f, 0.7f))
+					: torso.transform(main ? new org.joml.Vector3f(-0.7f, -0.2f, 1f) : new org.joml.Vector3f(0.9f, 0.5f, -0.25f));
 			org.joml.Vector3f poleF = new org.joml.Vector3f(side * 0.6f, 1f, 0.2f);
 			org.joml.Vector3f pole = poleC.lerp(poleF, Mth.clamp(fk, 0f, 1f)).normalize();
 			com.projecthero.mod.client.spider.SpiderPerch.Chain ch = com.projecthero.mod.client.spider.SpiderPerch.solve(sh, hand, 4f, 6f, pole, null, true);

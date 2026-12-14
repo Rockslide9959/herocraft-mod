@@ -146,7 +146,7 @@ public final class SaiyanAbilityManager {
 		if (Saiyan.charging(player)) {
 			return; // charging roots everything but H
 		}
-		String id = idsOf(Saiyan.form(player), slot)[shift ? 1 : 0];
+		String id = idsOf(Saiyan.form(player), slot, SaiyanPath.vegeta(player))[shift ? 1 : 0];
 		held[i] = id;
 		if (CHARGE.equals(id)) {
 			Saiyan.setCharging(player, true);
@@ -181,7 +181,7 @@ public final class SaiyanAbilityManager {
 			int i = AbilitySlot.SLOT_4.ordinal();
 			if (held != null && Z_PENDING.equals(held[i])) {
 				// v0.18.7 held: the form's area super (on cooldown it says so); the Spirit Bomb gathers until Z is let go
-				String id = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(Saiyan.form(player));
+				String id = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(Saiyan.form(player), SaiyanPath.vegeta(player));
 				boolean ok = canAct(player) && !Saiyan.form(player).ape() && !Saiyan.charging(player);
 				if (ok) {
 					SaiyanKit.press(player, id, true);
@@ -213,19 +213,38 @@ public final class SaiyanAbilityManager {
 
 	/** v0.18.7: the moves on a key in this form: Z tapped is the form's single-target super, Shift+Z its teleport (Z held: {@link #heldOf}). */
 	public static String[] idsOf(SaiyanForm form, AbilitySlot slot) {
+		return idsOf(form, slot, false);
+	}
+
+	/** v0.18.7: the same on a path (the Prince's swaps Kakarot's own moves, {@code VegetaKit}). */
+	public static String[] idsOf(SaiyanForm form, AbilitySlot slot, boolean vegeta) {
 		String[] ids = idsOf(slot);
 		if (slot == AbilitySlot.SLOT_4) {
-			ids[0] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(form);
-			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(form);
+			ids[0] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(form, vegeta);
+			ids[1] = com.projecthero.mod.saiyan.kit.SaiyanKitSignature.teleportFor(form, vegeta);
 		}
 		return ids;
 	}
 
+	/** v0.18.7: this player's moves on a key in their form and path (the HUD). */
+	public static String[] idsOf(Player player, SaiyanForm form, AbilitySlot slot) {
+		return idsOf(form, slot, SaiyanPath.vegeta(player));
+	}
+
 	/** v0.18.7: the move a key gives when held in this form (G: the form's beam, Z: its area super, X: the travel menu), or null. */
 	public static String heldOf(SaiyanForm form, AbilitySlot slot) {
+		return heldOf(form, slot, false);
+	}
+
+	/** v0.18.7: this player's held move on a key in their form and path (the HUD). */
+	public static String heldOf(Player player, SaiyanForm form, AbilitySlot slot) {
+		return heldOf(form, slot, SaiyanPath.vegeta(player));
+	}
+
+	public static String heldOf(SaiyanForm form, AbilitySlot slot, boolean vegeta) {
 		return switch (slot) {
-			case SLOT_2 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(form);
-			case SLOT_4 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(form);
+			case SLOT_2 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.beamFor(form, vegeta);
+			case SLOT_4 -> com.projecthero.mod.saiyan.kit.SaiyanKitSignature.aoeFor(form, vegeta);
 			case SLOT_3 -> SaiyanKit.TRANSMIT;
 			default -> null;
 		};
@@ -237,7 +256,7 @@ public final class SaiyanAbilityManager {
 		if (f.line == SaiyanForm.Line.KAIOKEN) {
 			com.projecthero.mod.saiyan.kit.SaiyanKaioken.raise(player);
 		} else {
-			SaiyanKit.press(player, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f), true);
+			SaiyanKit.press(player, com.projecthero.mod.saiyan.kit.SaiyanKitSignature.tapFor(f, SaiyanPath.vegeta(player)), true);
 		}
 	}
 
@@ -292,7 +311,7 @@ public final class SaiyanAbilityManager {
 
 	/** Ticks left on {@code id}'s cooldown. Client-safe. */
 	public static int cooldownRemaining(Player player, String id) {
-		return SaiyanKit.SPIRIT_BOMB.equals(id) ? SaiyanKit.cooldownRemaining(player, id) : Saiyan.cooldownRemaining(player, id);
+		return SaiyanKit.cooldownRemaining(player, id); // the Spirit Bomb keeps its own clock; every other move (the Prince's too) is in the state
 	}
 
 	public static int maxCooldown(String id) {

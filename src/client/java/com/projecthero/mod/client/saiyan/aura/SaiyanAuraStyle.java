@@ -51,6 +51,13 @@ record SaiyanAuraStyle(int[] shapes, int edge, int body, int hot, int count, flo
 	private static final SaiyanAuraStyle UI_MASTERED = new SaiyanAuraStyle(WISP, 0x8FA0DC, 0xE0E9FF, 0xFFFFFF, 84, 1.14f, 0.45f, 11.5f, 0.125f, 0.14f, 0.24f, 0.55f,
 			0.82f, 0.7f, 0, 20);
 
+	/** v0.18.7 Vegeta path: Blue Evolved -- a darker, deeper blue than Blue, bigger and rougher, with crackling arcs. */
+	private static final SaiyanAuraStyle SSB_EVOLVED = new SaiyanAuraStyle(HEAVY, 0x061C8A, 0x1C46D8, 0x9CC8FF, 126, 1.2f, 0.47f, 10.5f, 0.2f, 0.27f, 0.7f, 0.3f,
+			0.92f, 0.78f, 3, 24);
+	/** v0.18.7 Vegeta path: Ultra Ego -- a heavy violet fire that burns loose and straight up (destroyer Ki). */
+	private static final SaiyanAuraStyle ULTRA_EGO = new SaiyanAuraStyle(HEAVY, 0x3A0C78, 0x9A3CFF, 0xF2C8FF, 118, 1.16f, 0.48f, 10.5f, 0.17f, 0.2f, 0.55f, 0.18f,
+			0.9f, 0.75f, 0, 26);
+
 	/** v0.18.5: the Blue awakening's strain -- God's Ki forced past its limit burns the green of the user's reference clip. */
 	static final SaiyanAuraStyle STRAIN_GREEN = new SaiyanAuraStyle(FIRE, 0x1A8A2A, 0x5CF040, 0xEAFFB4, 112, 1.1f, 0.44f, 10f, 0.2f, 0.26f, 0.7f, 0.3f, 0.9f,
 			0.75f, 2, 22);
@@ -97,6 +104,8 @@ record SaiyanAuraStyle(int[] shapes, int edge, int body, int hot, int count, flo
 			case SSB, SSB_KAIOKEN -> SSB;
 			case UI_SIGN -> UI_SIGN;
 			case UI_MASTERED -> UI_MASTERED;
+			case SSB_EVOLVED -> SSB_EVOLVED;
+			case ULTRA_EGO -> ULTRA_EGO;
 		};
 	}
 

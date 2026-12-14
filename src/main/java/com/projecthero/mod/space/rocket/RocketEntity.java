@@ -157,7 +157,7 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 		return switch (phase()) {
 			case PARKED, COUNTDOWN -> ground;
 			case ASCENT -> ground.add(0, RocketMath.ascent(from(), tick), 0);
-			case CRUISE -> Vec3.atCenterOf(b).lerp(Vec3.atCenterOf(entityData.get(END)), RocketMath.cruise(tick));
+			case CRUISE -> Vec3.atCenterOf(b).lerp(Vec3.atCenterOf(entityData.get(END)), RocketMath.cruise(from(), tick));
 			case DESCENT -> ground.add(0, RocketMath.descent(to(), tick), 0);
 		};
 	}
@@ -286,7 +286,7 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 				}
 			}
 			case CRUISE -> {
-				if (t >= RocketMath.CRUISE) {
+				if (t >= RocketMath.cruiseTicks(from())) {
 					cross(Phase.DESCENT, 0);
 					return false;
 				}
@@ -414,7 +414,7 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 	/** Keeps the landing spot loaded while it flies. */
 	private static void hold(ServerLevel level, BlockPos at) {
 		if (level != null && at != null) {
-			level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(at), 3, at);
+			level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(at), 4, at); // v0.18.7: a wider ring, the minute gives it time
 		}
 	}
 
@@ -517,7 +517,7 @@ public class RocketEntity extends Entity implements GeoEntity, HasCustomInventor
 	/** Comes down on its own (a recall). */
 	void arriveEmpty(Place from, Place to) {
 		entityData.set(ROUTE, from.ordinal() | to.ordinal() << 4);
-		setPhase(Phase.DESCENT, 40);
+		setPhase(Phase.DESCENT, 70); // v0.18.7: about as high as it used to start at 40 of 170
 		setPos(at(t));
 	}
 

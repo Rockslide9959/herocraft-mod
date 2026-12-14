@@ -217,8 +217,9 @@ public class SaiyanSignatureGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void supersKeepEachFormsTier(GameTestHelper helper) {
-		helper.assertTrue(SaiyanKitSupers.X20_BURST_DMG[1] == 140f && SaiyanKitSupers.SILVER_IMPACT_DMG[1] >= 100f, "the top tier reaches 140");
-		helper.assertTrue(SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[0] == 26f && SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] == 52f, "SSJ is 26 to 52");
+		// v0.18.7 (user: "keep it matching thor"): the top non-ultimate tier reaches Thor's 60, Ultra Instinct up to 100
+		helper.assertTrue(SaiyanKitSupers.X20_BURST_DMG[1] == 60f && SaiyanKitSupers.SILVER_IMPACT_DMG[1] >= 70f && SaiyanKitSupers.SILVER_IMPACT_DMG[1] <= 100f, "the top tier reaches 60");
+		helper.assertTrue(SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[0] * 2f == SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] && SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] >= 45f, "SSJ halves at 0% and sits in Thor's band");
 		helper.assertTrue(SaiyanKitSupers.DIVINE_PALM_DMG[1] > SaiyanKitSupers.EXPLOSIVE_WAVE_DMG[1] && SaiyanKitSupers.BLUE_NOVA_DMG[1] >= SaiyanKitSupers.DIVINE_PALM_DMG[1],
 				"the tiers climb");
 		helper.succeed();

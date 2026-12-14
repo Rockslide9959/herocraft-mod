@@ -13,7 +13,15 @@ How players without a flying power get to space. Code: `space/rocket`, `client/s
 | `LaunchPadBlock` | `rocket_pad` (the Sky Fortress owns the id `launch_pad`). 25 lock into one painted pad |
 | `RocketCamera`, `RocketRenderer`, `RocketClient`, `RocketScreen` | The launch film, the model's moving parts, smoke/sound/HUD, the flight computer |
 
-**Phases:** PARKED, COUNTDOWN 200 ticks, ASCENT 160 (120 off a planet), CRUISE 150 in the space dimension, DESCENT 170.
+**Phases:** PARKED, COUNTDOWN 200 ticks, then the flight: liftoff to touchdown is always `FLIGHT` = 1200 ticks (v0.18.7, user: one minute).
+ASCENT 320 (260 off a planet), CRUISE in the space dimension = the rest (`cruiseTicks`: 580 / 640), DESCENT 300.
+
+**The film (v0.18.7):** `RocketCamera.ascent/cruise/descent` cut each phase into shots by fraction, so planet launches cut at the same beats.
+Climb: ground tripod, from above, from below as the sky turns black, it pulls away. Cruise: ahead looking back, an orbit round it, down by the
+engine, a still camera it streaks past, over the shoulder as the body grows. Descent: from above, alongside as the burn lights, the tripod.
+`RocketClient.stream` hangs END_ROD dust ahead of the nose so the cruise has speed. The cruise line (`RocketMath.cruiseLine`) starts
+`CRUISE_SPEED` x cruise ticks out, stretched level, stopped short of the belt, the giant and its ring, other bodies' air and the Earth
+(`openSpace`); if the sunlit side is blocked it swings round the body. The landing spot keeps a radius-4 ticket the whole flight.
 
 **Fuel:** tank 100. Earth to Moon 20, Mars 35, icy moon 50. Launching needs the leg plus the way home to Earth.
 

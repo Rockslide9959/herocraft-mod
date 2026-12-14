@@ -57,11 +57,18 @@ public final class SaiyanKit {
 	public static final String COMBO = "combo", RUSH = "rush", DRAGON_THROW = "dragon_throw", KI_BLAST = "ki_blast", BEAM = "beam", BLINK = "blink",
 			AFTERIMAGE = "afterimage", KIAI = "kiai", BREAKER = "breaker", SPIRIT_BOMB = "spirit_bomb", FLARE = "flare",
 			TRANSMIT = "transmit", EXPLOSION = "ki_explosion", INSTANT_KAME = "instant_kamehameha";
+	/** v0.18.7 Vegeta path: the Galick Gun, the Prince's hold G in Base and SSJ3 -- the Kamehameha's numbers and timing, purple ({@link VegetaKit}). */
+	public static final String GALICK = "galick_gun";
+
+	/** v0.18.7: the Kamehameha or the Galick Gun (the same move on the two paths). */
+	public static boolean kame(String id) {
+		return BEAM.equals(id) || GALICK.equals(id);
+	}
 	/** Every keyed move, in key order (for the HUD and the tests). v0.18.5: Meteor Strike, the Destructo Disc, Final Flash and the counter stance are gone. */
 	public static final String[] IDS = buildIds();
 
 	private static String[] buildIds() {
-		String[] core = { RUSH, DRAGON_THROW, KI_BLAST, BEAM, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE };
+		String[] core = { RUSH, DRAGON_THROW, KI_BLAST, BEAM, GALICK, EXPLOSION, BLINK, AFTERIMAGE, KIAI, BREAKER, SPIRIT_BOMB, FLARE };
 		String[] out = java.util.Arrays.copyOf(core, core.length + SaiyanKitSignature.IDS.length);
 		System.arraycopy(SaiyanKitSignature.IDS, 0, out, core.length, SaiyanKitSignature.IDS.length);
 		return out;
@@ -178,7 +185,7 @@ public final class SaiyanKit {
 	public static void cancel(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
 		if (r != null) {
-			if (BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) {
+			if (kame(r.id) || SaiyanKitSignature.beam(r.id)) {
 				SaiyanKitKi.beamEnd(p, r);
 			}
 			if (TRANSMIT.equals(r.id)) {
@@ -262,7 +269,7 @@ public final class SaiyanKit {
 			case AFTERIMAGE -> SaiyanKitMelee.afterimage(p);
 			case BREAKER -> SaiyanKitMelee.breaker(p);
 			case KI_BLAST -> SaiyanKitKi.volley(p);
-			case BEAM -> SaiyanKitKi.beamStart(p);
+			case BEAM, GALICK -> SaiyanKitKi.beamStart(p, id);
 			case EXPLOSION -> SaiyanKitKi.explosion(p);
 			case KIAI -> SaiyanKitKi.kiai(p);
 			case FLARE -> SaiyanKitKi.flare(p);
@@ -296,7 +303,7 @@ public final class SaiyanKit {
 			case RUSH -> SaiyanKitConfig.RUSH_COOLDOWN;
 			case DRAGON_THROW -> SaiyanKitConfig.THROW_COOLDOWN;
 			case KI_BLAST -> SaiyanKitConfig.BLAST_COOLDOWN;
-			case BEAM -> SaiyanKitConfig.BEAM_COOLDOWN;
+			case BEAM, GALICK -> SaiyanKitConfig.BEAM_COOLDOWN;
 			case EXPLOSION -> SaiyanKitConfig.EXPLOSION_COOLDOWN;
 			case BLINK -> SaiyanKitConfig.BLINK_COOLDOWN;
 			case AFTERIMAGE -> SaiyanKitConfig.AFTERIMAGE_COOLDOWN;
@@ -417,7 +424,7 @@ public final class SaiyanKit {
 			case BLINK -> SaiyanKitMelee.tickBlink(p, r, age);
 			case BREAKER -> SaiyanKitMelee.tickBreaker(p, r, age);
 			case KI_BLAST -> SaiyanKitKi.tickVolley(p, r, age);
-			case BEAM -> SaiyanKitKi.tickBeam(p, r, now);
+			case BEAM, GALICK -> SaiyanKitKi.tickBeam(p, r, now);
 			case EXPLOSION -> SaiyanKitKi.tickExplosion(p, r, age);
 			case KIAI -> SaiyanKitKi.tickKiai(p, r, age);
 			case TRANSMIT -> com.projecthero.mod.saiyan.beacon.KiTransmission.tick(p, age);
@@ -463,7 +470,7 @@ public final class SaiyanKit {
 		if (!p.isAlive() || p.isSpectator() || busy(p)) {
 			return false;
 		}
-		String id = SaiyanKitSignature.beamFor(Saiyan.form(p)); // v0.18.7: one place picks the beam hold G fires in each form
+		String id = SaiyanKitSignature.beamFor(Saiyan.form(p), com.projecthero.mod.saiyan.SaiyanPath.vegeta(p)); // v0.18.7: one place picks the beam hold G fires in each form (and path)
 		int cd = cooldownRemaining(p, id);
 		if (cd > 0) {
 			say(p, "message.projecthero.saiyan.kit.cooldown", Component.translatable("projecthero.saiyan.ability." + id),
@@ -481,7 +488,7 @@ public final class SaiyanKit {
 	/** v0.18.5: a Kamehameha is charging (G held, not fired yet): X then is the Instant Kamehameha. v0.18.7: any form's hold-G beam. */
 	public static boolean chargingBeam(Player p) {
 		Run r = RUNS.get(p.getUUID());
-		return r != null && (BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) && r.fired < 0;
+		return r != null && (kame(r.id) || SaiyanKitSignature.beam(r.id)) && r.fired < 0;
 	}
 
 	/**
@@ -491,7 +498,7 @@ public final class SaiyanKit {
 	 */
 	public static boolean instantKame(ServerPlayer p) {
 		Run r = RUNS.get(p.getUUID());
-		if (r == null || !(BEAM.equals(r.id) || SaiyanKitSignature.beam(r.id)) || r.fired >= 0) {
+		if (r == null || !(kame(r.id) || SaiyanKitSignature.beam(r.id)) || r.fired >= 0) {
 			return false;
 		}
 		ServerLevel level = level(p);
@@ -662,7 +669,8 @@ public final class SaiyanKit {
 
 	static int cooldownFor(Player p, String id) {
 		SaiyanForm f = Saiyan.form(p);
-		float mult = f == SaiyanForm.SSB ? SaiyanConfig.SSB_COOLDOWN : f == SaiyanForm.SSB_KAIOKEN ? SaiyanConfig.SSBK_COOLDOWN
+		// v0.18.7: Blue Evolved keeps Blue's -15%
+		float mult = f == SaiyanForm.SSB || f == SaiyanForm.SSB_EVOLVED ? SaiyanConfig.SSB_COOLDOWN : f == SaiyanForm.SSB_KAIOKEN ? SaiyanConfig.SSBK_COOLDOWN
 				: f.kaioken() && RUSH.equals(id) ? SaiyanKitConfig.RUSH_KAIOKEN_COOLDOWN : 1f;
 		return Math.round(maxCooldown(id) * mult);
 	}
@@ -737,6 +745,8 @@ public final class SaiyanKit {
 			case SSG -> 0xFF7A3C;
 			case SSB, SSB_KAIOKEN -> 0x3AB4FF;
 			case UI_SIGN, MASTERED_UI -> 0xDCE6F5;
+			case SSB_EVOLVED -> 0x2A4CE6; // v0.18.7 Vegeta path
+			case ULTRA_EGO -> 0xB45AFF;
 		};
 	}
 
@@ -782,6 +792,8 @@ public final class SaiyanKit {
 
 	/** v0.18.7 Divine Palm: the hit landing now ignores all of the target's armour. */
 	static boolean ignoreArmour;
+	/** v0.18.7: this hit is past the per-hit cap (the Final Flash's pulses). */
+	static boolean uncapped;
 
 	/** A counter punch is landing: it doesn't feed Battle Hunger, or the dodges would pay for themselves. */
 	private static boolean countering;
@@ -839,6 +851,9 @@ public final class SaiyanKit {
 		if (melee && p.hasEffect(MobEffects.WEAKNESS)) {
 			d *= 1f - SaiyanKitConfig.WEAKNESS_MELEE;
 		}
+		if (!uncapped) {
+			d = Math.min(d, maxHit(form));
+		} // v0.18.7: Thor's 60 a hit (100 in the ultimate forms), after every bonus
 		Vec3 at = centre(t);
 		AttributeInstance armor = ignoreArmour || !melee && form == SaiyanForm.SSG ? t.getAttribute(Attributes.ARMOR) : null;
 		if (armor != null) {
@@ -883,8 +898,13 @@ public final class SaiyanKit {
 		near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(struck)));
 		for (LivingEntity e : near.subList(0, Math.min(SaiyanConfig.SSJ2_CHAIN, near.size()))) {
 			fx(p, SaiyanKitFxPayload.LIGHTNING, e.getId(), at, centre(e), 1f, 0x9FD8FF, 0);
-			AbilityHelpers.hurtBurst(p, e, p.level().damageSources().playerAttack(p), damage);
+			AbilityHelpers.hurtBurst(p, e, p.level().damageSources().playerAttack(p), Math.min(damage, maxHit(Saiyan.form(p))));
 		}
+	}
+
+	/** v0.18.7: the most one hit can do in {@code f} ({@link SaiyanKitConfig#MAX_HIT}, or the ultimate forms' 100). */
+	public static float maxHit(SaiyanForm f) {
+		return f.ultra() || f == SaiyanForm.ULTRA_EGO ? SaiyanKitConfig.MAX_HIT_ULTIMATE : SaiyanKitConfig.MAX_HIT;
 	}
 
 	/** Who stands in front, nearest first: within {@code range}, inside a cone ({@code minDot} of the look). */

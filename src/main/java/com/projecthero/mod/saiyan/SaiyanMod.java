@@ -208,6 +208,20 @@ public final class SaiyanMod {
 							SaiyanForm f = SaiyanForm.byKey(StringArgumentType.getString(c, "form"));
 							return SaiyanForms.lock(p, f) ? "Locked " + f.key : f.key + " wasn't unlocked (or can't be locked)";
 						}))))
+				// v0.18.7 Vegeta path (op test tools): switch path at once, or open the picker again
+				.then(Commands.literal("path")
+						.then(Commands.literal("goku").executes(run((c, p) -> {
+							SaiyanPath.set(p, false);
+							return "Path: Kakarot's (Goku)";
+						})))
+						.then(Commands.literal("vegeta").executes(run((c, p) -> {
+							SaiyanPath.set(p, true);
+							return "Path: the Prince's (Vegeta)";
+						})))
+						.then(Commands.literal("ask").executes(run((c, p) -> {
+							SaiyanPath.offer(p);
+							return "Opened the path picker";
+						}))))
 				.then(Commands.literal("rest").executes(run((c, p) -> {
 					SaiyanForms.clearExhaustion(p);
 					com.projecthero.mod.saiyan.kit.SaiyanKit.resetCooldowns(p);
@@ -235,7 +249,7 @@ public final class SaiyanMod {
 					? "Playing the Super Saiyan Blue awakening (Blue is unlocked at its end)" : "Already in a cutscene";
 		}
 		SaiyanForms.lock(p, f); // so the burst and message play every time
-		if (f == SaiyanForm.SSB_KAIOKEN || f.ultra()) {
+		if (f == SaiyanForm.SSB_KAIOKEN || f.ultra() || f == SaiyanForm.SSB_EVOLVED || f == SaiyanForm.ULTRA_EGO) {
 			SaiyanForms.unlock(p, SaiyanForms.SSB, null);
 		}
 		if (f == SaiyanForm.MASTERED_UI) {

@@ -574,8 +574,8 @@ public final class VegetaTrial {
 			return;
 		}
 		end(p != null ? p.server : null, t, null, null);
-		if (p != null) {
-			SaiyanBloodItem.drink(p);
+		if (p != null && SaiyanBloodItem.drink(p)) {
+			com.projecthero.mod.saiyan.SaiyanPath.offer(p); // v0.18.7: Kakarot's path or the Prince's
 		}
 	}
 

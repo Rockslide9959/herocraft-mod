@@ -23,7 +23,11 @@ public enum SaiyanLook {
 	/** Blue flame inside a red one; the tail stays blue. */
 	SSB_KAIOKEN("ssb_kaioken", 0x35BDF8),
 	UI_SIGN("ui_sign", 0x7F90B4),
-	UI_MASTERED("mastered_ui", 0xDCE4EE);
+	UI_MASTERED("mastered_ui", 0xDCE4EE),
+	/** v0.18.7 Vegeta path: Blue Evolved's deeper blue. */
+	SSB_EVOLVED("ssb_evolved", 0x1E46C8),
+	/** v0.18.7 Vegeta path: Ultra Ego's purple. */
+	ULTRA_EGO("ultra_ego", 0x8A3CD8);
 
 	private static final SaiyanLook[] ALL = values();
 

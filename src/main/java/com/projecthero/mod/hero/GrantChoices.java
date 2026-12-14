@@ -30,7 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
  *
  * <p>Adding another power's choice (the planned Saiyan Goku / Vegeta path, for one) is one more {@link #register} call
  * with its option list and an {@code apply}: the payload, the screen, the pending state and the command are shared.
- * Today only Titan Shifting registers one; the Saiyan grant has nothing random to choose.
+ * Titan Shifting and the Saiyan (v0.18.7: Kakarot's path or the Prince's, also asked after Vegeta's trial) register one.
  */
 public final class GrantChoices {
 	/** One card: {@code id} is what the command and the payload use; the rest is shown. */
@@ -65,6 +65,7 @@ public final class GrantChoices {
 
 	static {
 		register(com.projecthero.mod.titanshifter.TitanShifter.KEY, new com.projecthero.mod.titanshifter.TitanGrantChooser());
+		register(com.projecthero.mod.saiyan.Saiyan.KEY, new com.projecthero.mod.saiyan.SaiyanGrantChooser()); // v0.18.7: Kakarot's path or the Prince's
 	}
 
 	private GrantChoices() {

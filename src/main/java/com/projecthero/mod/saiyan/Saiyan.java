@@ -149,7 +149,8 @@ public final class Saiyan {
 
 	/** The form's Power, 0..1. */
 	public static float power(Player player) {
-		return form(player).power + com.projecthero.mod.saiyan.potara.Potara.powerBonus(player); // v0.18.2: a Potara fusion, +30%
+		return form(player).power + com.projecthero.mod.saiyan.potara.Potara.powerBonus(player) // v0.18.2: a Potara fusion, +30%
+				+ SaiyanUltraEgo.bonus(player); // v0.18.7 Vegeta path: Ultra Ego's stacks
 	}
 
 	/** A move's value at the form's Power %: {@code at0} in Base, {@code at100} in Mastered Ultra Instinct. */
@@ -644,6 +645,7 @@ public final class Saiyan {
 			tickFight(player, now);
 			SaiyanForms.master(player);
 			SaiyanUltraInstinct.tick(player);
+			SaiyanUltraEgo.tick(player); // v0.18.7 Vegeta path
 			SaiyanMoon.tick(player);
 		}
 		if (player.tickCount % 20 == 0) {

@@ -145,7 +145,8 @@ public final class SaiyanApeControl {
 		if (f.lost) {
 			rampage(p, f, now);
 		} else if (f.surgeAt < 0L) {
-			if (now >= f.nextSurge && !com.projecthero.mod.saiyan.ape.SaiyanApe.growing(p)) {
+			// v0.18.7 Vegeta path (user: "Vegeta controls it straight away, with no control minigame"): the Prince's beast never surges
+			if (now >= f.nextSurge && !com.projecthero.mod.saiyan.ape.SaiyanApe.growing(p) && !SaiyanPath.vegeta(p)) {
 				startSurge(p, f, now);
 			}
 		} else {

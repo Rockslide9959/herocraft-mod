@@ -73,7 +73,9 @@ public final class SaiyanKitClient {
 	private static final Map<Integer, long[]> ANIMS = new HashMap<>();
 
 	/** v0.18.5: {@code edge} = the beam's rim colour (0 = none: Kaioken red, the Super's gold...), {@code pierce} = drawn through blocks (God). */
-	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks, float width, float range, int edge, boolean pierce) {
+	/** v0.18.7: {@code style} = the pose (0 the Kamehameha's, 1 the Galick Gun's, 2 Final Flash's; {@code VegetaKit.style}). */
+	private record BeamState(long start, float maxCharge, int rgb, long fired, float charge, int fireTicks, float width, float range, int edge, boolean pierce,
+			int style) {
 	}
 
 	/** {@code born}: when it was fired; {@code start}: when it last turned. */
@@ -188,12 +190,13 @@ public final class SaiyanKitClient {
 					ANIMS.put(p.entity(), new long[] { p.extra(), now });
 				}
 			}
-			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0, (float) p.a().x, 0f, (int) p.b().x, false));
+			case SaiyanKitFxPayload.BEAM_CHARGE -> BEAMS.put(p.entity(), new BeamState(now, p.f(), p.rgb(), -1L, 0f, 0, (float) p.a().x, 0f, (int) p.b().x, false,
+					(int) Math.round(p.b().y)));
 			case SaiyanKitFxPayload.BEAM_FIRE -> {
 				BeamState b = BEAMS.get(p.entity());
 				AIMS.remove(p.entity());
 				BEAMS.put(p.entity(), new BeamState(b == null ? now : b.start(), b == null ? 60f : b.maxCharge(), p.rgb(), now, p.f(), p.extra(),
-						(float) p.a().x, (float) p.a().y, (int) p.b().x, p.b().y > 0.5));
+						(float) p.a().x, (float) p.a().y, (int) p.b().x, p.b().y > 0.5, (int) Math.round(p.b().z)));
 				Entity shooter = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(p.entity());
 				if (shooter != null) {
 					Minecraft.getInstance().getSoundManager().play(new BeamLoop(shooter, 1.0f - 0.08f * p.f()));
@@ -579,6 +582,12 @@ public final class SaiyanKitClient {
 	static boolean beamCharging(Player p) {
 		BeamState s = BEAMS.get(p.getId());
 		return s != null && s.fired() < 0;
+	}
+
+	/** v0.18.7: the running beam's pose: 0 the Kamehameha's, 1 the Galick Gun's, 2 Final Flash's. */
+	public static int beamStyle(Player p) {
+		BeamState s = BEAMS.get(p.getId());
+		return s == null ? 0 : s.style();
 	}
 
 	static float beamAge(Player p, float partial) {
