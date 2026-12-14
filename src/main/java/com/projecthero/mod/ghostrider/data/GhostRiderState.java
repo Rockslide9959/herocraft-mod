@@ -60,10 +60,18 @@ public final class GhostRiderState {
 	/** Hellfire Rush is charging forward. */
 	public boolean rushing;
 	/**
-	 * v0.16.5 rework: he cheated death, and the Spirit won't let go (no H back) until the overworld's day time reaches this
-	 * value in the day window -- the next sunrise after the death (0 = no lock). Persistent, so it survives relogs.
+	 * v0.18.7 (user: "during the day let him use his powers and half transform and die"): the form is the Half Spirit (flaming
+	 * skull and burning hands over the human body) -- mortal, 70% strength, 60% damage cut. With {@link #transformed} false it
+	 * remembers which form he last left (the change back plays that form's flames going out).
 	 */
-	public long dayLockUntil;
+	public boolean half;
+	/** v0.18.7: the last change was between the Half Spirit and the full Spirit (the body folds on / off, the skull stays lit). */
+	public boolean halfShift;
+	/**
+	 * v0.18.7: a killing blow at night: he is a pillar of hellfire (can't act, can't be hit) until this game time, then reforms at
+	 * half health (0 = not). Old saves' {@code day_lock_until} (the v0.16.5 lock until dawn) is simply ignored on load.
+	 */
+	public long pillarUntil;
 
 	public GhostRiderState() {
 		this(false, false, 0L, false, 0f, 0f, 0, 0L, new HashMap<>(), false, 0L, List.of(), 0L, 0L, -1, false);
@@ -93,7 +101,9 @@ public final class GhostRiderState {
 	public GhostRiderState copy() {
 		GhostRiderState n = new GhostRiderState(hasPower, transformed, formChangeAt, bonded, hellfire, vengeance, animId, animStart,
 				abilityReadyAt, blasting, chainUntil, chainTarget, spinUntil, shieldUntil, stareTarget, rushing);
-		n.dayLockUntil = dayLockUntil;
+		n.half = half;
+		n.halfShift = halfShift;
+		n.pillarUntil = pillarUntil;
 		return n;
 	}
 
@@ -120,9 +130,13 @@ public final class GhostRiderState {
 
 	public static final Codec<GhostRiderState> CODEC = RecordCodecBuilder.create(i -> i.group(
 			BASE.forGetter(s -> s),
-			Codec.LONG.optionalFieldOf("day_lock_until", 0L).forGetter(s -> s.dayLockUntil)
-	).apply(i, (s, lock) -> {
-		s.dayLockUntil = lock;
+			Codec.BOOL.optionalFieldOf("half_spirit", false).forGetter(s -> s.half),
+			Codec.BOOL.optionalFieldOf("half_shift", false).forGetter(s -> s.halfShift),
+			Codec.LONG.optionalFieldOf("pillar_until", 0L).forGetter(s -> s.pillarUntil)
+	).apply(i, (s, half, shift, pillar) -> {
+		s.half = half;
+		s.halfShift = shift;
+		s.pillarUntil = pillar;
 		return s;
 	}));
 }

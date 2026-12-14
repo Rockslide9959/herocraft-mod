@@ -29,11 +29,11 @@ public abstract class GhostRiderFirstPersonArmMixin {
 			return;
 		}
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-		float progress = GhostRiderRender.progress(player, partial);
-		if (progress <= 0f) {
+		GhostRiderRender.Anim anim = GhostRiderRender.anim(player, partial);
+		if (anim.cover() <= 0f && anim.mask() != GhostRiderRender.UNION) {
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();
-		GhostRiderRender.renderArm(pose, buffers, light, arm, arm == model.rightArm, progress);
+		GhostRiderRender.renderArm(pose, buffers, light, arm, arm == model.rightArm, anim, player.tickCount + partial);
 	}
 }

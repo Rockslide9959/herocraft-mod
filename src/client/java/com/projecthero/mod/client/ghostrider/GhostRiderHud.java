@@ -23,8 +23,8 @@ import net.minecraft.network.chat.Component;
 /**
  * v0.17.3: the Ghost Rider HUD on the Minecraft-style look of the newest powers ({@link VanillaHud.Stack}, bottom-right):
  * <pre>
- *   bound till dawn                           red status tag after a cheated death
- *   GHOST RIDER
+ *   Half Spirit  Day: mortal                  v0.18.7: the form, and whether a killing blow kills him right now
+ *   GHOST RIDER                               (Night: immortal / Reforming 2s / H: full Spirit at night in the Half Spirit)
  *   Vengeance [Hairline ====---]  40          Vengeance (red)
  *   Hellfire  [Hairline ======-]  84          Hellfire (orange); both in the Hairline style they always had
  *   +----+----+----+----+----+----+           R G Z X C V: shown move's cooldown (sweep + seconds), the Shift move's as the
@@ -41,6 +41,34 @@ public final class GhostRiderHud {
 	private static final int VENGEANCE_TEXT = 0xFFFF5050;
 
 	private GhostRiderHud() {
+	}
+
+	private static final int FORM_FULL = 0xFFFF7A1A;
+	private static final int FORM_HALF = 0xFFFFC040;
+	private static final int FORM_HUMAN = 0xFFB0B0B0;
+	private static final int IMMORTAL = 0xFFFF5050;
+	private static final int MORTAL = 0xFFE2E2E2;
+
+	/** v0.18.7 (user): the form, and a day/night word saying whether he can die right now. */
+	static List<VanillaHud.Tag> statusTags(LocalPlayer p, GhostRiderState s) {
+		List<VanillaHud.Tag> tags = new ArrayList<>();
+		boolean night = GhostRider.night(p);
+		String form = !s.transformed ? "human" : s.half ? "half" : "full";
+		tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ghost_rider.form." + form).getString(),
+				!s.transformed ? FORM_HUMAN : s.half ? FORM_HALF : FORM_FULL));
+		if (s.pillarUntil > 0L) {
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ghost_rider.reforming",
+					VanillaHud.seconds(GhostRider.pillarTicksLeft(p))).getString(), IMMORTAL));
+		} else if (GhostRider.immortalNow(p)) {
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ghost_rider.night_immortal").getString(), IMMORTAL));
+		} else {
+			tags.add(new VanillaHud.Tag(Component.translatable(night ? "hud.projecthero.ghost_rider.night_mortal"
+					: "hud.projecthero.ghost_rider.day_mortal").getString(), MORTAL));
+			if (night && s.transformed && s.half) {
+				tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.ghost_rider.rise_hint").getString(), FORM_FULL));
+			}
+		}
+		return tags;
 	}
 
 	public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -90,9 +118,7 @@ public final class GhostRiderHud {
 		st.meter(Component.translatable("hud.projecthero.ghost_rider.vengeance"), s.vengeance / GhostRiderConfig.VENGEANCE_MAX, VENGEANCE,
 				String.valueOf(Math.round(s.vengeance)), VENGEANCE_TEXT, MutationMeters.Style.HAIRLINE);
 		st.title(Component.translatable("hud.projecthero.ghost_rider.title"), NAME);
-		if (s.dayLockUntil > 0L) {
-			st.tags(List.of(new VanillaHud.Tag(Component.translatable("hud.projecthero.ghost_rider.bound").getString(), VENGEANCE_TEXT)));
-		}
+		st.tags(statusTags(p, s));
 
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();

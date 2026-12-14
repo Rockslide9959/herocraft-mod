@@ -50,6 +50,11 @@ import org.joml.Matrix4f;
  * </ol>
  * Reverting runs it backwards. The wearer's own second layer goes texel by texel in step ({@link OverlayStrips} with
  * {@link #order}). The skull fire is the vanilla animated fire sprite; the eye sockets glow.
+ *
+ * <p><b>v0.18.7 the Half Spirit</b> (by day): only the skull and the hands ({@link #halfMask}) -- the wearer's own body and clothes
+ * stay, the second layer too except over the skull and hands -- with fire round both fists ({@link #renderHandFire}). Rising
+ * from the Half Spirit to the full one (H at night) folds the body on with the skull already lit; sunrise folds it off again
+ * ({@link #UNION} frames: the half mask always shown).
  */
 public final class GhostRiderRender {
 	public static final ResourceLocation SKIN = ProjectHeroMod.id("textures/entity/ghost_rider/ghost_rider.png");
@@ -62,8 +67,11 @@ public final class GhostRiderRender {
 	public static final float BURN_END = GhostRiderConfig.BURN_END;
 	public static final float ERUPT = GhostRiderConfig.ERUPT;
 
+	/** Frame sets: the whole Rider, the Half Spirit's skull and hands only, and the change between the two. */
+	public static final int WHOLE = 0, HALF_ONLY = 1, UNION = 2;
+
 	private static PlayerModel<LivingEntity> model;
-	private static ResourceLocation[] frames;
+	private static ResourceLocation[][] frames;
 
 	private GhostRiderRender() {
 	}
@@ -75,9 +83,24 @@ public final class GhostRiderRender {
 	 * @param skull how much the skull is burning: 0..1, briefly up to 1.5 as it erupts
 	 * @param fresh a change is running (the newest texels carry the crease / char)
 	 */
-	public record Anim(float cover, float skull, boolean fresh) {
-		static final Anim NONE = new Anim(0f, 0f, false);
-		static final Anim FULL = new Anim(1f, 1f, false);
+	public record Anim(float cover, float skull, boolean fresh, int mask) {
+		static final Anim NONE = new Anim(0f, 0f, false, WHOLE);
+		static final Anim FULL = new Anim(1f, 1f, false, WHOLE);
+		static final Anim HALF = new Anim(1f, 1f, false, HALF_ONLY);
+
+		public Anim(float cover, float skull, boolean fresh) {
+			this(cover, skull, fresh, WHOLE);
+		}
+
+		/** Is base texel ({@code u}, {@code v}) drawn as Ghost Rider at this frame? */
+		public boolean shows(int u, int v) {
+			return GhostRiderRender.shows(u, v, cover, mask);
+		}
+
+		/** The whole Rider at full cover: the plain skin, no frame needed. */
+		boolean whole() {
+			return mask == WHOLE && cover >= 0.999f;
+		}
 
 		public boolean anything() {
 			return cover > 0f || skull > 0f;
@@ -114,21 +137,120 @@ public final class GhostRiderRender {
 		if (age < 0f && age > -40f) {
 			age = 0f;
 		}
-		if (s.transformed) {
+		boolean idle = s.formChangeAt <= 0L || age < 0f;
+		if (s.transformed && !s.half) {
+			if (s.halfShift) {
+				// v0.18.7 Half -> full: the body folds on, the skull and hands already there
+				float total = SHIFT_TICKS;
+				if (idle || age >= total) {
+					return Anim.FULL;
+				}
+				return new Anim(FOLD_END * Mth.clamp(age / total, 0f, 1f), 1f, true, UNION);
+			}
 			float total = GhostRiderConfig.TRANSFORM_TICKS;
-			if (s.formChangeAt <= 0L || age >= total || age < 0f) {
+			if (idle || age >= total) {
 				return Anim.FULL;
 			}
 			float p = Mth.clamp(age / total, 0f, 1f);
 			return new Anim(p, skullFor(p), true);
 		}
+		if (s.transformed) {
+			if (s.halfShift) {
+				// v0.18.7 sunrise, full -> Half: the body unfolds, the skull and hands stay
+				float total = GhostRiderConfig.REVERT_TICKS;
+				if (idle || age >= total) {
+					return Anim.HALF;
+				}
+				return new Anim(FOLD_END * (1f - Mth.clamp(age / total, 0f, 1f)), 1f, true, UNION);
+			}
+			// v0.18.7 human -> Half: the same change, the skull and hands only
+			float total = GhostRiderConfig.TRANSFORM_TICKS;
+			if (idle || age >= total) {
+				return Anim.HALF;
+			}
+			float p = Mth.clamp(age / total, 0f, 1f);
+			return new Anim(p, skullFor(p), true, HALF_ONLY);
+		}
 		float total = GhostRiderConfig.REVERT_TICKS;
-		if (s.formChangeAt <= 0L || age >= total || age < 0f) {
+		if (idle || age >= total) {
 			return Anim.NONE;
 		}
 		// backwards: the fire goes out, the face comes back, the clothes unwrap toward the back
 		float p = 1f - Mth.clamp(age / total, 0f, 1f);
-		return new Anim(p, p > ERUPT ? (p - ERUPT) / (1f - ERUPT) : 0f, true);
+		return new Anim(p, p > ERUPT ? (p - ERUPT) / (1f - ERUPT) : 0f, true, s.half ? HALF_ONLY : WHOLE);
+	}
+
+	/** v0.18.7: how long the body takes to fold on or off between the Half Spirit and the full one. */
+	private static final float SHIFT_TICKS = 32f;
+
+	/** Is base texel ({@code u}, {@code v}) drawn as Ghost Rider at {@code cover} with frame set {@code mask}? */
+	public static boolean shows(int u, int v, float cover, int mask) {
+		float o = order(u, v);
+		if (o > 1.5f) {
+			return false;
+		}
+		return switch (mask) {
+			case HALF_ONLY -> o <= cover && halfMask(u, v);
+			case UNION -> o <= cover || halfMask(u, v);
+			default -> o <= cover;
+		};
+	}
+
+	private static boolean[] halfMasks;
+
+	/**
+	 * v0.18.7: the Half Spirit's texels -- the head (the skull) and both hands (the lowest 4 rows of each arm and the arm's bottom
+	 * face). Overlay texels map to the base texel under them, as in {@link #order}.
+	 */
+	public static boolean halfMask(int u, int v) {
+		if (halfMasks == null) {
+			boolean[] m = new boolean[64 * 64];
+			for (int y = 0; y < 64; y++) {
+				for (int x = 0; x < 64; x++) {
+					m[y * 64 + x] = computeHalf(x, y);
+				}
+			}
+			halfMasks = m;
+		}
+		return u >= 0 && v >= 0 && u < 64 && v < 64 && halfMasks[v * 64 + u];
+	}
+
+	/** Hands: right arm (40, 16) and left arm (32, 48), 4 wide and deep, 12 tall. */
+	private static final int[][] ARMS = { { 40, 16 }, { 32, 48 } };
+	private static final int HAND_ROWS = 4;
+
+	private static boolean computeHalf(int u, int v) {
+		int[] b = toBase(u, v);
+		u = b[0];
+		v = b[1];
+		if (v < 16 && u < 32) {
+			return true; // the head
+		}
+		for (int[] a : ARMS) {
+			int u0 = a[0], v0 = a[1];
+			if (u < u0 || u >= u0 + 16 || v < v0 || v >= v0 + 16) {
+				continue;
+			}
+			if (v < v0 + 4) {
+				return u >= u0 + 8 && u < u0 + 12; // the bottom face (the palm's end); the top face is the shoulder
+			}
+			return v >= v0 + 16 - HAND_ROWS;
+		}
+		return false;
+	}
+
+	/** Overlay regions -> the base texel under them. */
+	private static int[] toBase(int u, int v) {
+		if (v < 16 && u >= 32) {
+			u -= 32; // hat -> head
+		} else if (v >= 32 && v < 48) {
+			v -= 16; // jacket / right sleeve / right trousers -> body / right arm / right leg
+		} else if (v >= 48 && u < 16) {
+			u += 16; // left trousers -> left leg
+		} else if (v >= 48 && u >= 48) {
+			u -= 16; // left sleeve -> left arm
+		}
+		return new int[] { u, v };
 	}
 
 	public static float progress(Player player, float partial) {
@@ -226,10 +348,9 @@ public final class GhostRiderRender {
 	}
 
 	public static void render(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, Anim a, float ageInTicks) {
-		if (a.cover() > 0f) {
+		if (a.cover() > 0f || a.mask() == UNION) {
 			PlayerModel<LivingEntity> m = posed(parent);
-			boolean full = a.cover() >= 0.999f;
-			ResourceLocation tex = full ? SKIN : frame(a.cover());
+			ResourceLocation tex = a.whole() ? SKIN : frame(a.mask(), a.cover());
 			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 			if (a.skull() > 0f) {
 				// the burning eye sockets (the skull is whole by now)
@@ -240,11 +361,69 @@ public final class GhostRiderRender {
 		}
 		if (a.skull() > 0.01f) {
 			renderSkullFire(pose, buffers, parent.head, a.skull(), ageInTicks);
+			if (a.mask() != WHOLE) {
+				// v0.18.7 the Half Spirit's burning hands
+				float hands = Mth.clamp(a.skull(), 0f, 1f);
+				renderHandFire(pose, buffers, parent.rightArm, hands, ageInTicks, 0);
+				renderHandFire(pose, buffers, parent.leftArm, hands, ageInTicks, 3);
+			}
 		}
 	}
 
-	/** First person: the Ghost Rider arm over the arm vanilla just drew. */
+	/**
+	 * v0.18.7: fire licking up round one fist (arm space: the arm cube runs from y -0.125 at the shoulder to y 0.625 at the fist; -y is up).
+	 * Four short tongues round the hand and a cross of sheets off the knuckles, each on its own phase.
+	 */
+	public static void renderHandFire(PoseStack pose, MultiBufferSource buffers, ModelPart arm, float strength, float ageInTicks, int phase) {
+		TextureAtlasSprite fire0 = ModelBakery.FIRE_0.sprite();
+		TextureAtlasSprite fire1 = ModelBakery.FIRE_1.sprite();
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+		pose.pushPose();
+		arm.translateAndRotate(pose);
+		Matrix4f m = pose.last().pose();
+		PoseStack.Pose last = pose.last();
+		float s = Mth.clamp(strength, 0f, 1f);
+		float t = ageInTicks + phase * 5f;
+		// the arm cube spans x -0.1875..0.0625 (right) / -0.0625..0.1875 (left) round its pivot; use its middle
+		float cx = arm == null ? 0f : (arm.x < 0f ? -0.0625f : 0.0625f);
+		float r = 0.15f;
+		float base = 0.64f; // the fist's end
+		for (int i = 0; i < 4; i++) {
+			double a = Math.PI * 0.5 * i + Math.PI / 4;
+			float ox = cx + (float) Math.cos(a) * r;
+			float oz = (float) Math.sin(a) * r;
+			float tx = (float) -Math.sin(a) * 0.12f;
+			float tz = (float) Math.cos(a) * 0.12f;
+			float pulse = 0.8f + 0.2f * Mth.sin(t * 0.6f + i * 1.9f);
+			float h = 0.2f * pulse * s;
+			// tongues start at the wrist and lick up the forearm (-y)
+			float y0 = base;
+			float y1 = base - h - 0.1f; // up over the hand (its lowest quarter)
+			quad(vc, m, last, (i & 1) == 0 ? fire0 : fire1, ox - tx, y0, oz - tz, ox + tx, y0, oz + tz, ox * 1.25f + tx, y1, oz * 1.25f + tz,
+					ox * 1.25f - tx, y1, oz * 1.25f - tz);
+		}
+		float sway = 0.03f * Mth.sin(t * 0.3f);
+		float w = 0.17f;
+		float y0 = 0.68f;
+		float y1 = y0 - 0.36f * (0.85f + 0.15f * Mth.sin(t * 0.8f)) * s;
+		quad(vc, m, last, fire0, cx - w, y0, 0f, cx + w, y0, 0f, cx + w + sway, y1, sway, cx - w + sway, y1, sway);
+		quad(vc, m, last, fire1, cx, y0, -w, cx, y0, w, cx + sway, y1, w + sway, cx + sway, y1, -w + sway);
+		pose.popPose();
+	}
+
+	/** First person: the Ghost Rider arm over the arm vanilla just drew (v0.18.7: the Half Spirit's burning hand only). */
+	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, Anim a, float ageInTicks) {
+		renderArm(pose, buffers, light, arm, right, a.cover(), a.mask());
+		if (a.mask() != WHOLE && a.skull() > 0.01f) {
+			renderHandFire(pose, buffers, arm, Mth.clamp(a.skull(), 0f, 1f) * 0.8f, ageInTicks, right ? 0 : 3);
+		}
+	}
+
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, float progress) {
+		renderArm(pose, buffers, light, arm, right, progress, WHOLE);
+	}
+
+	private static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, float progress, int mask) {
 		PlayerModel<LivingEntity> m = model();
 		ModelPart a = right ? m.rightArm : m.leftArm;
 		ModelPart sleeve = right ? m.rightSleeve : m.leftSleeve;
@@ -252,8 +431,7 @@ public final class GhostRiderRender {
 		sleeve.copyFrom(arm);
 		a.visible = true;
 		sleeve.visible = true;
-		boolean full = progress >= 0.999f;
-		ResourceLocation tex = full ? SKIN : frame(progress);
+		ResourceLocation tex = mask == WHOLE && progress >= 0.999f ? SKIN : frame(mask, progress);
 		a.render(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, OverlayTexture.NO_OVERLAY);
 		sleeve.render(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, OverlayTexture.NO_OVERLAY);
 	}
@@ -329,7 +507,7 @@ public final class GhostRiderRender {
 
 	// ---------------------------------------------------------------- the frames of the change
 
-	private static ResourceLocation frame(float cover) {
+	private static ResourceLocation frame(int mask, float cover) {
 		if (frames == null) {
 			build();
 		}
@@ -337,7 +515,7 @@ public final class GhostRiderRender {
 			return SKIN;
 		}
 		int k = Math.max(0, Math.min(FRAMES, Math.round(cover * FRAMES)));
-		return frames[k];
+		return frames[Mth.clamp(mask, 0, frames.length - 1)][k];
 	}
 
 	/**
@@ -348,7 +526,7 @@ public final class GhostRiderRender {
 		Minecraft mc = Minecraft.getInstance();
 		Optional<Resource> res = mc.getResourceManager().getResource(SKIN);
 		if (res.isEmpty()) {
-			frames = new ResourceLocation[0];
+			frames = new ResourceLocation[0][];
 			return;
 		}
 		NativeImage src;
@@ -356,12 +534,13 @@ public final class GhostRiderRender {
 			src = NativeImage.read(in);
 		} catch (Exception e) {
 			ProjectHeroMod.LOGGER.warn("[ghost_rider] could not read the skin for the change", e);
-			frames = new ResourceLocation[0];
+			frames = new ResourceLocation[0][];
 			return;
 		}
 		int size = src.getWidth();
 		int scale = Math.max(1, size / 64);
-		frames = new ResourceLocation[FRAMES + 1];
+		frames = new ResourceLocation[3][FRAMES + 1];
+		for (int mask = WHOLE; mask <= UNION; mask++) {
 		for (int k = 0; k <= FRAMES; k++) {
 			float line = k / (float) FRAMES;
 			NativeImage img = new NativeImage(size, size, true);
@@ -369,11 +548,12 @@ public final class GhostRiderRender {
 				for (int x = 0; x < size; x++) {
 					int px = src.getPixelRGBA(x, y);
 					float o = order(x / scale, y / scale);
-					if (o > line || k == 0) {
+					boolean shown = mask == WHOLE ? o <= line && k > 0 : shows(x / scale, y / scale, k == 0 ? -1f : line, mask);
+					if (!shown) {
 						img.setPixelRGBA(x, y, 0);
 						continue;
 					}
-					float age = line - o;
+					float age = mask == UNION && halfMask(x / scale, y / scale) ? 1f : line - o;
 					boolean head = (y / scale) < 16;
 					if (k < FRAMES && age < (head ? 0.045f : 0.06f) && ((px >>> 24) & 0xFF) > 0) {
 						img.setPixelRGBA(x, y, head ? charred(px, x, y) : crease(px));
@@ -382,7 +562,8 @@ public final class GhostRiderRender {
 					}
 				}
 			}
-			frames[k] = mc.getTextureManager().register("projecthero_ghost_rider_change_" + k, new DynamicTexture(img));
+			frames[mask][k] = mc.getTextureManager().register("projecthero_ghost_rider_change_" + mask + "_" + k, new DynamicTexture(img));
+		}
 		}
 		src.close();
 	}

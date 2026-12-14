@@ -20,15 +20,17 @@ through vanilla). `/kill`, the void and anything tagged `BYPASSES_INVULNERABILIT
 | Sentry, Void Form / takeover | 75% | **80%** | | same |
 | Vision | 30% | **80%** | whenever he holds the power | Diamond Density x0.5 (90% in all); phased = nothing lands |
 | Doctor Fate | 60% (helmet) | **80%** | helmet on or possessed (Kent with the helmet off has no powers and takes hits in full, as before) | Ankh Shield blocks the front; Ward of Order x0.7 |
-| Ghost Rider | 0% (Soul Shield x0.5) | **80%** | transformed (the host keeps only fire and fall immunity) | Soul Shield halves what is left (90% in all) |
+| Ghost Rider | 0% (Soul Shield x0.5) | **80%** | the full Spirit (night). The host keeps only fire and fall immunity | Soul Shield halves what is left (90% in all) |
+| Ghost Rider, Half Spirit | (new) | **60%, A tier** | the Half Spirit (by day), through `HeroToughness.registerTier("ghost_rider", ...)` | Soul Shield halves what is left (80% in all) |
 | Silver Surfer | 90% | **90%, kept** (it was already bigger) | whenever he holds the power | Cosmic Barrier soaks from the front; phasing = nothing lands |
 
 Weaknesses that still go through unchanged:
 - All five: `/kill`, the void, `BYPASSES_INVULNERABILITY`.
 - Doctor Fate: Death's door / possession death holds as before; a squad knockdown still ends the possession.
-- Ghost Rider: by day he can't change (so no cut, as the human). The death save (`GhostRider.cheatDeath`, a killing blow leaves
-  him on 6 health, no cooldown) runs after the cut: the cut makes killing blows rarer, the save still catches the ones that land.
-  `/kill` and the void still kill him.
+- Ghost Rider (v0.18.7 day and night, see `docs/GHOST_RIDER_REFERENCE.md`): at night the full Spirit can't die. A killing blow
+  (after the cut) makes him a pillar of hellfire for 3 s (`GhostRider.hellfirePillar`: no hits land, no moves, monsters and bosses
+  drop him), then he reforms on half his max health, no limit. By day the Half Spirit (60%, A tier) and the human (no cut) die
+  normally, and the squad knockdown applies. `/kill` and the void always kill. The old v0.16.5 death save and lock until dawn are gone.
 - No other power deals bonus damage to any of the five (Judgement Mark's +25% is his on others; kryptonite is Kryptonian-only).
 
 ## No fall damage

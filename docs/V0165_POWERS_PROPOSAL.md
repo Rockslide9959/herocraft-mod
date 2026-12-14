@@ -101,6 +101,9 @@ Shared rules for all four (they match the current mod):
 
 ---
 
+> **v0.18.7:** the death rules changed. He is immortal only in the full Spirit at night (a hellfire pillar, then he reforms) and
+> mortal by day in the new Half Spirit. See `docs/GHOST_RIDER_REFERENCE.md`.
+
 ## 4. Teleportation Rework: Experimental (mutation)
 
 **What's wrong now:** it is switched off (`Powers.ENABLED`), it uses H and N (Bamf Strike and Swap), it has two overlapping portal moves (Portal and Portal Anchor), and the long cooldowns make it feel slow.
