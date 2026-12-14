@@ -391,9 +391,9 @@ const MODELS = A + 'models/item/';
 fs.mkdirSync(MODELS, { recursive: true });
 const handheld = (id, s) => ({ parent: 'minecraft:item/handheld', textures: { layer0: 'projecthero:item/' + id }, display: {
 	thirdperson_righthand: { rotation: [0, -90, 55], translation: [0, 4 + s, 0.5], scale: [0.85 * s, 0.85 * s, 0.85] },
-	thirdperson_lefthand: { rotation: [0, 90, -55], translation: [0, 4 + s, 0.5], scale: [0.85 * s, 0.85 * s, 0.85] },
-	firstperson_righthand: { rotation: [0, -90, 25], translation: [1.13, 3.2, 1.13], scale: [0.68 * Math.min(s, 1.4), 0.68 * Math.min(s, 1.4), 0.68] },
-	firstperson_lefthand: { rotation: [0, 90, -25], translation: [1.13, 3.2, 1.13], scale: [0.68 * Math.min(s, 1.4), 0.68 * Math.min(s, 1.4), 0.68] } } });
+	thirdperson_lefthand: { rotation: [0, 90, -55], translation: [0, 4 + s, 0.5], scale: [0.85 * s, 0.85 * s, 0.85] }
+	// first person: no override -- vanilla handheld's own pose and size (bigger looked oversized in the v0.18.7 film)
+	} });
 fs.writeFileSync(MODELS + 'demon_slayer.json', JSON.stringify(handheld('demon_slayer', 2.0), null, 1));
 fs.writeFileSync(MODELS + 'demon_dweller.json', JSON.stringify(handheld('demon_dweller', 1.35), null, 1));
 fs.writeFileSync(MODELS + 'demon_destroyer.json', JSON.stringify(handheld('demon_destroyer', 1.5), null, 1));

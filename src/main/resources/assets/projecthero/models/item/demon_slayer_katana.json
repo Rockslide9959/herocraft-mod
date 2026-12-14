@@ -37,40 +37,6 @@
     1.19,
     0.85
    ]
-  },
-  "firstperson_righthand": {
-   "rotation": [
-    0,
-    -90,
-    25
-   ],
-   "translation": [
-    1.13,
-    3.2,
-    1.13
-   ],
-   "scale": [
-    0.952,
-    0.952,
-    0.68
-   ]
-  },
-  "firstperson_lefthand": {
-   "rotation": [
-    0,
-    90,
-    -25
-   ],
-   "translation": [
-    1.13,
-    3.2,
-    1.13
-   ],
-   "scale": [
-    0.952,
-    0.952,
-    0.68
-   ]
   }
  }
 }

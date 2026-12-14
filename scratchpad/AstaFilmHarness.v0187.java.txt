@@ -63,6 +63,8 @@ public final class AstaFilmHarness implements ClientModInitializer {
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base, tower, altar;
 	private static File out, rec;
+	/** run/astafilm.flag line 2 = "quick": only the refusal and the first-person sword stills. */
+	private static boolean quick;
 	private static int recFrom, recN, recEvery = 2;
 	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
 	/** The camera: an offset from the player ({@link #camRel}, looking at the player + camY), or a fixed spot looking at camLook. */
@@ -77,7 +79,9 @@ public final class AstaFilmHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			quick = lines.length > 1 && lines[1].trim().equals("quick");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -248,14 +252,18 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		at(t, () -> {
 			mc.options.hideGui = false;
 			server(mc, p -> {
-				com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.vision.Vision.grant(p));
-				say(p, "With Vision's power: right-click the grimoire");
+				com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.luffy.Luffy.grant(p));
+				mc.gui.clear();
+				say(p, "With Luffy's power: right-click the grimoire");
 				AstaGrimoire.offer(p, altar);
 			});
 		});
-		at(t + 14, () -> shot(mc, "grimoire_refuses_powered"));
+		at(t + 14, () -> {
+			mc.gui.clear();
+			shot(mc, "grimoire_refuses_powered");
+		});
 		at(t + 20, () -> server(mc, p -> {
-			com.projecthero.mod.vision.Vision.revoke(p);
+			com.projecthero.mod.luffy.Luffy.revoke(p);
 			mc.gui.getChat().clearMessages(false);
 			say(p, "Powerless now: right-click the grimoire");
 		}));
@@ -287,6 +295,14 @@ public final class AstaFilmHarness implements ClientModInitializer {
 			rec = null;
 			shot(mc, "grimoire_you_are_asta");
 		});
+		// the tower's guards stay at the tower (they followed him out in the first film)
+		at(t + 436, () -> server(mc, p -> {
+			for (net.minecraft.world.entity.Mob m : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(200),
+					m -> !(m instanceof IronGolem))) {
+				m.discard();
+			}
+			mc.gui.getChat().clearMessages(false);
+		}));
 		return t + 440;
 	}
 
@@ -502,13 +518,81 @@ public final class AstaFilmHarness implements ClientModInitializer {
 		at(t + 326, () -> shot(mc, "ipage_moves_2"));
 		at(t + 330, () -> mc.setScreen(null));
 		at(t + 334, () -> server(mc, p -> Asta.setForm(p, AstaForm.BASE)));
+		at(t + 336, () -> {
+			com.projecthero.mod.client.asta.AstaFormWheelScreen.stayOpen = true;
+			com.projecthero.mod.client.asta.AstaFormWheelScreen.forceHover = 1;
+		});
 		at(t + 338, () -> mc.setScreen(new com.projecthero.mod.client.asta.AstaFormWheelScreen()));
 		at(t + 350, () -> shot(mc, "form_wheel"));
-		at(t + 354, () -> mc.setScreen(null));
-		return t + 360;
+		at(t + 352, () -> com.projecthero.mod.client.asta.AstaFormWheelScreen.forceHover = 2);
+		at(t + 358, () -> shot(mc, "form_wheel_union"));
+		at(t + 360, () -> {
+			com.projecthero.mod.client.asta.AstaFormWheelScreen.stayOpen = false;
+			com.projecthero.mod.client.asta.AstaFormWheelScreen.forceHover = -1;
+			mc.setScreen(null);
+		});
+		return t + 366;
+	}
+
+	private static void planQuick(Minecraft mc) {
+		at(0, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			tower = base.offset(30, 0, 0);
+			GrimoireTowerPiece piece = new GrimoireTowerPiece(tower.getX(), tower.getY() - 1, tower.getZ());
+			BoundingBox box = piece.getBoundingBox();
+			for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++) {
+				for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) {
+					level.setChunkForced(cx, cz, true);
+				}
+			}
+			piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), RandomSource.create(7L), box, new ChunkPos(tower), tower);
+			for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(tower).inflate(60))) {
+				m.discard(); // a quiet altar for the stills
+			}
+			for (int y = box.maxY(); y >= box.minY() && altar == null; y--) {
+				for (int dx = -2; dx <= 2 && altar == null; dx++) {
+					for (int dz = -2; dz <= 2 && altar == null; dz++) {
+						BlockPos q = new BlockPos(tower.getX() + dx, y, tower.getZ() + dz);
+						if (level.getBlockState(q).is(AstaItems.GRIMOIRE_ALTAR)) {
+							altar = q;
+						}
+					}
+				}
+			}
+			p.connection.teleport(altar.getX() + 0.5, altar.getY(), altar.getZ() + 2.5, 180f, 30f);
+			com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.luffy.Luffy.grant(p));
+		}));
+		// the Luffy title fades first, then the powered player reaches for the grimoire
+		at(120, () -> mc.gui.getChat().clearMessages(false));
+		at(122, () -> server(mc, p -> AstaGrimoire.offer(p, altar)));
+		at(130, () -> shot(mc, "grimoire_refuses_powered"));
+		at(140, () -> server(mc, p -> {
+			com.projecthero.mod.luffy.Luffy.revoke(p);
+			Asta.grant(p);
+			Asta.unlockKatana(p);
+			home(p);
+			dummy(p, 4);
+		}));
+		int s = 220;
+		AstaSword[] swords = { AstaSword.SLAYER, AstaSword.DWELLER, AstaSword.DESTROYER, AstaSword.KATANA };
+		for (int i = 0; i < swords.length; i++) {
+			AstaSword w = swords[i];
+			at(s + i * 40, () -> server(mc, p -> Asta.setSword(p, w)));
+			at(s + i * 40 + 34, () -> shot(mc, "sword_" + w.name().toLowerCase(java.util.Locale.ROOT) + "_first_person"));
+		}
+		at(s + 170, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
 	}
 
 	private static void plan(Minecraft mc) {
+		if (quick) {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			planQuick(mc);
+			return;
+		}
 		int t = planTower(mc, 0);
 		t = planGrimoire(mc, t);
 		t = planSwords(mc, t);

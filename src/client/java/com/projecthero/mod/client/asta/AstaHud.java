@@ -84,7 +84,7 @@ public final class AstaHud {
 		VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.asta.stamina"), Mth.clamp(s.stamina / AstaConfig.STAMINA_MAX, 0f, 1f),
 				col, String.valueOf(Math.round(s.stamina)), 0xFFF2F0E8);
 		int ty = by - 13;
-		String title = Component.translatable("hud.projecthero.asta.title", Component.translatable(form.nameKey())).getString();
+		String title = Component.translatable("hud.projecthero.asta.title", Component.translatable(form.nameKey() + ".short")).getString();
 		g.drawString(font, font.plainSubstrByWidth(title, WIDTH), x0, ty, form == AstaForm.DEVIL_UNION ? 0xFFFF5A50 : 0xFFE8D8A8, true);
 		List<Tag> tags = new ArrayList<>();
 		AstaSword sw = AstaSword.of(s.sword);
