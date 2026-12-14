@@ -26,6 +26,18 @@ public final class ArthurState {
 	 * preference, so it survives revoking and re-granting the power.
 	 */
 	public boolean skinHidden;
+	/**
+	 * v0.18.7 Fate unlock order (user's pick): {@link #CALIBURN} (the Sword in the Stone's sword, a limited kit) -> {@link #BROKEN} (it
+	 * shattered at 5 Seals; he carries the fragments) -> {@link #EXCALIBUR} (the Lady of the Lake's gift, the full kit) -> {@link #AVALON}
+	 * (the first Full Release: the scabbard). Saves from before v0.18.7 have no stage: they load as Excalibur, so nothing breaks.
+	 */
+	public int swordStage = EXCALIBUR;
+	/** v0.18.7: the Lady of the Lake's hand gives Excalibur at this time (0 = none due; the sword isn't handed over before it). */
+	public long swordDueAt;
+	/** v0.18.7 Avalon: the next killing blow it can turn aside is ready at this time (0 = ready). */
+	public long avalonReadyAt;
+	/** v0.18.7 Avalon: untouchable until this time, after it turned a killing blow aside. */
+	public long untouchableUntil;
 	/** 0..100. */
 	public float mana;
 	/** 0..13 open seals. */
@@ -80,6 +92,8 @@ public final class ArthurState {
 	/** Move id -> game time it is ready again. */
 	public Map<String, Long> abilityReadyAt = new HashMap<>();
 
+	public static final int CALIBURN = 0, BROKEN = 1, EXCALIBUR = 2, AVALON = 3;
+
 	public ArthurState() {
 	}
 
@@ -93,6 +107,10 @@ public final class ArthurState {
 		t.putBoolean("form", form);
 		t.putLong("form_change_at", formChangeAt);
 		t.putBoolean("skin_hidden", skinHidden);
+		t.putInt("sword_stage", swordStage);
+		t.putLong("sword_due_at", swordDueAt);
+		t.putLong("avalon_ready_at", avalonReadyAt);
+		t.putLong("untouchable_until", untouchableUntil);
 		t.putFloat("mana", mana);
 		t.putInt("seals", seals);
 		t.putFloat("resolve", resolve);
@@ -132,6 +150,10 @@ public final class ArthurState {
 		s.form = t.getBoolean("form");
 		s.formChangeAt = t.getLong("form_change_at");
 		s.skinHidden = t.getBoolean("skin_hidden");
+		s.swordStage = t.contains("sword_stage") ? Math.max(CALIBURN, Math.min(AVALON, t.getInt("sword_stage"))) : EXCALIBUR; // v0.18.7: old saves keep Excalibur
+		s.swordDueAt = t.getLong("sword_due_at");
+		s.avalonReadyAt = t.getLong("avalon_ready_at");
+		s.untouchableUntil = t.getLong("untouchable_until");
 		s.mana = t.getFloat("mana");
 		s.seals = t.getInt("seals");
 		s.resolve = t.getFloat("resolve");

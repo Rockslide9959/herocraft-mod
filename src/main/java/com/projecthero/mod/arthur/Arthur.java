@@ -15,6 +15,7 @@ import com.projecthero.mod.hero.power.PowerToggles;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -206,7 +207,7 @@ public final class Arthur {
 
 	/** v0.18.5 right click: holding Excalibur's guard up in the form. Client-safe. */
 	public static boolean guarding(Player player) {
-		return inForm(player) && player.isUsingItem() && player.getUseItem().is(ArthurItems.EXCALIBUR);
+		return inForm(player) && player.isUsingItem() && ArthurItems.isSword(player.getUseItem());
 	}
 
 	/** v0.18.5 Shift+G: Giant-Slayer winding up. Client-safe. */
@@ -375,6 +376,9 @@ public final class Arthur {
 		if (fullRelease(player)) {
 			amount *= ArthurConfig.FULL_RELEASE_MULT; // v0.18.5: the 13th seal's milestone
 		}
+		if (stage(player) == ArthurState.CALIBURN) {
+			amount *= ArthurConfig.CALIBURN_MULT; // v0.18.7: Caliburn is the lesser sword
+		}
 		return amount;
 	}
 
@@ -408,6 +412,7 @@ public final class Arthur {
 		ArthurState s = new ArthurState();
 		s.hasPower = true;
 		s.skinHidden = old.skinHidden; // v0.18.7: a look preference
+		s.swordStage = ArthurState.CALIBURN; // v0.18.7: the stone gives Caliburn (the Lady of the Lake gives Excalibur later)
 		s.mana = ArthurConfig.MANA_MAX;
 		s.air = true;
 		// v0.18.5: drawing the sword transforms him straight away (H changes back and forth afterwards)
@@ -479,6 +484,7 @@ public final class Arthur {
 		n.resolve = 0f;
 		n.fightUntil = 0L;
 		n.burstUntil = 0L;
+		n.untouchableUntil = 0L;
 		save(player, n);
 		reconcile(player);
 		auditExcalibur(player);
@@ -506,21 +512,36 @@ public final class Arthur {
 		return out;
 	}
 
+	/** v0.18.7: his sword stacks, Excalibur or Caliburn (the "always exactly one" rule counts both). */
 	public static int excaliburCount(Player player) {
 		int n = 0;
 		for (ItemStack st : allStacks(player)) {
-			if (ArthurItems.isExcalibur(st)) {
+			if (ArthurItems.isSword(st)) {
 				n += st.getCount();
 			}
 		}
 		return n;
 	}
 
+	/** v0.18.7: the sword his stage gives, or null (Caliburn broken; the Lady of the Lake hasn't handed Excalibur over yet). */
+	static net.minecraft.world.item.Item wantedSword(ServerPlayer player) {
+		ArthurState s = peek(player);
+		if (s == null || !s.hasPower) {
+			return null;
+		}
+		return switch (s.swordStage) {
+			case ArthurState.CALIBURN -> ArthurItems.CALIBURN;
+			case ArthurState.BROKEN -> null;
+			default -> s.swordDueAt > now(player) ? null : ArthurItems.EXCALIBUR;
+		};
+	}
+
 	static void giveExcalibur(ServerPlayer player) {
-		if (excaliburCount(player) > 0) {
+		net.minecraft.world.item.Item want = wantedSword(player);
+		if (want == null || excaliburCount(player) > 0) {
 			return;
 		}
-		ItemStack sword = new ItemStack(ArthurItems.EXCALIBUR);
+		ItemStack sword = new ItemStack(want);
 		Inventory inv = player.getInventory();
 		if (inv.getSelected().isEmpty()) {
 			inv.setItem(inv.selected, sword);
@@ -529,15 +550,16 @@ public final class Arthur {
 		}
 	}
 
-	/** Removes Excalibur stacks beyond the first {@code keep}. */
+	/** Removes his sword stacks beyond the first {@code keep} (v0.18.7: and any of the wrong kind for his stage). */
 	private static boolean removeExcalibur(ServerPlayer player, int keep) {
 		boolean removed = false;
 		Inventory inv = player.getInventory();
+		net.minecraft.world.item.Item want = wantedSword(player);
 		int kept = 0;
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			ItemStack st = inv.getItem(i);
-			if (ArthurItems.isExcalibur(st)) {
-				if (kept < keep) {
+			if (ArthurItems.isSword(st)) {
+				if (kept < keep && st.is(want)) {
 					kept++;
 				} else {
 					inv.setItem(i, ItemStack.EMPTY);
@@ -545,7 +567,8 @@ public final class Arthur {
 				}
 			}
 		}
-		if (ArthurItems.isExcalibur(player.containerMenu.getCarried()) && kept >= keep) {
+		ItemStack carried = player.containerMenu.getCarried();
+		if (ArthurItems.isSword(carried) && (kept >= keep || !carried.is(want))) {
 			player.containerMenu.setCarried(ItemStack.EMPTY);
 			removed = true;
 		}
@@ -558,24 +581,336 @@ public final class Arthur {
 	 */
 	public static void auditExcalibur(ServerPlayer player) {
 		if (hasPower(player)) {
-			if (excaliburCount(player) == 0 && !ArthurItems.isExcalibur(player.containerMenu.getCarried())) {
+			net.minecraft.world.item.Item want = wantedSword(player);
+			if (want == null) {
+				removeExcalibur(player, 0); // v0.18.7: Caliburn broken / Excalibur still in the Lady's hand
+				auditFragments(player);
+				return;
+			}
+			if (wrongSword(player, want)) {
+				removeExcalibur(player, 1); // v0.18.7: a Caliburn left over after the Lady's gift (or a tuned stage)
+			}
+			if (excaliburCount(player) == 0 && !player.containerMenu.getCarried().is(want)) {
 				giveExcalibur(player);
 			} else if (excaliburCount(player) > 1) {
 				removeExcalibur(player, 1);
+			}
+			if (want == ArthurItems.EXCALIBUR) {
+				removeFragments(player);
 			}
 		} else if (!player.gameMode.getGameModeForPlayer().isCreative() && excaliburCount(player) > 0) {
 			removeExcalibur(player, 0);
 		}
 	}
 
-	/** A sword move: if Excalibur is on the hotbar but not in hand, switch to it (the client follows). */
+	private static boolean wrongSword(ServerPlayer player, net.minecraft.world.item.Item want) {
+		for (ItemStack st : allStacks(player)) {
+			if (ArthurItems.isSword(st) && !st.is(want)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// ---------------------------------------------------------------- v0.18.7: Caliburn -> Excalibur -> Avalon
+
+	/** His sword stage ({@link ArthurState#CALIBURN} .. {@link ArthurState#AVALON}); -1 without the power. Client-safe. */
+	public static int stage(Player player) {
+		ArthurState s = peek(player);
+		return s == null || !s.hasPower ? -1 : s.swordStage;
+	}
+
+	/** He holds Avalon (the passive heal and the once-per-10-minutes save). Client-safe. */
+	public static boolean avalon(Player player) {
+		return stage(player) == ArthurState.AVALON;
+	}
+
+	/** Avalon's save is ready. Client-safe. */
+	public static boolean avalonReady(Player player) {
+		ArthurState s = peek(player);
+		return avalon(player) && s.avalonReadyAt <= now(player);
+	}
+
+	/** Untouchable after Avalon turned a killing blow aside. Client-safe. */
+	public static boolean untouchable(Player player) {
+		ArthurState s = peek(player);
+		return s != null && s.hasPower && s.untouchableUntil > now(player);
+	}
+
+	/** The move is allowed by his sword stage: none with Caliburn broken, and not the locked ones with Caliburn. Client-safe. */
+	public static boolean stageAllows(Player player, String id) {
+		int st = stage(player);
+		if (st == ArthurState.BROKEN) {
+			return false;
+		}
+		return st != ArthurState.CALIBURN || !ArthurConfig.CALIBURN_LOCKED.contains(id);
+	}
+
+	/** The refusal line for a move his stage stops, or null. */
+	static String stageRefusal(Player player, String id) {
+		if (stageAllows(player, id)) {
+			return null;
+		}
+		return stage(player) == ArthurState.BROKEN ? "message.projecthero.arthur.caliburn_broken_refuse" : "message.projecthero.arthur.caliburn_locked";
+	}
+
+	/**
+	 * Caliburn shatters (the 5th Seal opened, {@link ArthurSeals#openSeal}): a burst of gold shards and a crack, a title, and the
+	 * fragments in its place. Everything running stops. False if he isn't on Caliburn.
+	 */
+	public static boolean breakCaliburn(ServerPlayer player) {
+		if (stage(player) != ArthurState.CALIBURN) {
+			return false;
+		}
+		clearTransient(player);
+		Inventory inv = player.getInventory();
+		int slot = -1;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			if (ArthurItems.isCaliburn(inv.getItem(i))) {
+				slot = slot < 0 ? i : slot;
+				inv.setItem(i, ItemStack.EMPTY);
+			}
+		}
+		if (ArthurItems.isCaliburn(player.containerMenu.getCarried())) {
+			player.containerMenu.setCarried(ItemStack.EMPTY);
+		}
+		ArthurState n = state(player).copy();
+		n.swordStage = ArthurState.BROKEN;
+		save(player, n);
+		ItemStack shards = new ItemStack(ArthurItems.CALIBURN_FRAGMENTS);
+		if (slot >= 0 && inv.getItem(slot).isEmpty()) {
+			inv.setItem(slot, shards);
+		} else if (!inv.add(shards)) {
+			player.drop(shards, false);
+		}
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = ArthurMoves.handPos(player);
+		level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(ArthurItems.CALIBURN)), c.x, c.y, c.z,
+				40, 0.25, 0.25, 0.25, 0.25);
+		level.sendParticles(dust(GOLD, 1.4f), c.x, c.y, c.z, 40, 0.5, 0.5, 0.5, 0.0);
+		level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+		sound(level, c, SoundEvents.ITEM_BREAK, 1.2f, 0.6f);
+		sound(level, c, SoundEvents.GLASS_BREAK, 1.0f, 0.7f);
+		sound(level, c, SoundEvents.ANVIL_LAND, 0.6f, 0.5f);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.arthur.caliburn_breaks.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.arthur.caliburn_breaks.subtitle").withStyle(ChatFormatting.AQUA)));
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.caliburn_breaks").withStyle(ChatFormatting.GOLD), false);
+		return true;
+	}
+
+	/** Broken Caliburn: the fragments are never lost for good -- with none on him, none thrown near him and no scene playing, they come back. */
+	private static void auditFragments(ServerPlayer player) {
+		ArthurState s = state(player);
+		if (s.swordStage != ArthurState.BROKEN) {
+			return;
+		}
+		for (ItemStack st : allStacks(player)) {
+			if (ArthurItems.isFragments(st)) {
+				return;
+			}
+		}
+		if (ArthurItems.isFragments(player.containerMenu.getCarried()) || !thrownFragments(player).isEmpty()) {
+			return;
+		}
+		ItemStack shards = new ItemStack(ArthurItems.CALIBURN_FRAGMENTS);
+		if (!player.getInventory().add(shards)) {
+			player.drop(shards, false);
+		}
+	}
+
+	private static void removeFragments(ServerPlayer player) {
+		Inventory inv = player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			if (ArthurItems.isFragments(inv.getItem(i))) {
+				inv.setItem(i, ItemStack.EMPTY);
+			}
+		}
+	}
+
+	/** The fragments he threw (or any lying near him), as item entities within {@link ArthurConfig#FRAGMENT_RANGE}. */
+	static List<net.minecraft.world.entity.item.ItemEntity> thrownFragments(ServerPlayer player) {
+		return player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				player.getBoundingBox().inflate(ArthurConfig.FRAGMENT_RANGE),
+				e -> e.isAlive() && ArthurItems.isFragments(e.getItem()) && (e.getOwner() == null || e.getOwner() == player));
+	}
+
+	/** Twice a second while broken: fragments sinking in a lake or the sea call the Lady of the Lake. */
+	static void lakeCheck(ServerPlayer player) {
+		for (net.minecraft.world.entity.item.ItemEntity e : thrownFragments(player)) {
+			if (!e.isInWater()) {
+				continue;
+			}
+			BlockPos surface = lakeSurface(e.level(), e.blockPosition());
+			if (surface != null) {
+				ladyOfTheLake(player, e, surface);
+				return;
+			}
+		}
+	}
+
+	/**
+	 * The top water block above {@code pos} if it is part of a lake or the sea: at least {@link ArthurConfig#LAKE_MIN_SURFACE}
+	 * connected water sources on that level with open sky-side above (no water on top). Null otherwise. Public for the tests.
+	 */
+	public static BlockPos lakeSurface(net.minecraft.world.level.Level level, BlockPos pos) {
+		BlockPos p = pos;
+		if (!water(level, p)) {
+			p = p.below();
+			if (!water(level, p)) {
+				return null;
+			}
+		}
+		int up = 0;
+		while (water(level, p.above()) && up++ < 64) {
+			p = p.above();
+		}
+		java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+		java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+		queue.add(p);
+		seen.add(p);
+		int count = 0;
+		while (!queue.isEmpty() && seen.size() < 512) {
+			BlockPos q = queue.poll();
+			if (!level.getFluidState(q).isSource() || water(level, q.above())) {
+				continue;
+			}
+			if (++count >= ArthurConfig.LAKE_MIN_SURFACE) {
+				return p;
+			}
+			for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				BlockPos nq = q.relative(d);
+				if (seen.add(nq) && water(level, nq)) {
+					queue.add(nq);
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean water(net.minecraft.world.level.Level level, BlockPos p) {
+		return level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER);
+	}
+
+	/**
+	 * The Lady of the Lake answers: the fragments sink, a hand rises from the water holding Excalibur ({@link ArthurItems.LadyHandEntity})
+	 * and after {@link ArthurConfig#LADY_GIVE_AT} ticks the sword flies to him ({@link #tick} hands it over). Public for the tests.
+	 */
+	public static void ladyOfTheLake(ServerPlayer player, net.minecraft.world.entity.item.ItemEntity fragments, BlockPos surface) {
+		if (stage(player) != ArthurState.BROKEN) {
+			return;
+		}
+		if (fragments != null) {
+			fragments.discard();
+		}
+		removeFragments(player);
+		ArthurState n = state(player).copy();
+		n.swordStage = ArthurState.EXCALIBUR;
+		n.swordDueAt = now(player) + ArthurConfig.LADY_GIVE_AT;
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		ArthurItems.LadyHandEntity hand = new ArthurItems.LadyHandEntity(ArthurItems.LADY_HAND, level);
+		Vec3 at = Vec3.atBottomCenterOf(surface).add(0, 0.9, 0);
+		Vec3 to = player.position().subtract(at);
+		hand.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 0f);
+		hand.owner = player.getUUID();
+		level.addFreshEntity(hand);
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.lady_rises").withStyle(ChatFormatting.AQUA), false);
+	}
+
+	/** The Lady's hand has held the sword up long enough: Excalibur is his (the full kit). */
+	private static void receiveExcalibur(ServerPlayer player) {
+		ArthurState n = state(player).copy();
+		n.swordDueAt = 0L;
+		save(player, n);
+		giveExcalibur(player);
+		drawExcalibur(player);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.3f);
+		sound(level, c, SoundEvents.BELL_BLOCK, 1.0f, 0.9f);
+		level.sendParticles(dust(GOLD, 1.6f), c.x, c.y, c.z, 50, 0.5, 0.9, 0.5, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 30, 0.4, 0.8, 0.4, 0.05);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.arthur.excalibur_given.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.arthur.excalibur_given.subtitle").withStyle(ChatFormatting.AQUA)));
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.excalibur_given").withStyle(ChatFormatting.GOLD), false);
+	}
+
+	/** The first Full Release with Excalibur: Avalon, the scabbard, is his for good ({@link ArthurSeals#openSeal}). */
+	public static boolean unlockAvalon(ServerPlayer player) {
+		if (stage(player) != ArthurState.EXCALIBUR) {
+			return false;
+		}
+		ArthurState n = state(player).copy();
+		n.swordStage = ArthurState.AVALON;
+		n.avalonReadyAt = 0L;
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.BEACON_POWER_SELECT, 1.0f, 0.8f);
+		sound(level, c, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 0.5f);
+		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 50, 0.6, 1.0, 0.6, 0.06);
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.arthur.avalon.title").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
+		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.arthur.avalon.subtitle").withStyle(ChatFormatting.GOLD)));
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.avalon").withStyle(ChatFormatting.AQUA), false);
+		return true;
+	}
+
+	/**
+	 * Avalon turns a killing blow aside ({@code ArthurDamage}'s death hook): he is left on {@link ArthurConfig#AVALON_SAVE_HEALTH}
+	 * and untouchable for {@link ArthurConfig#AVALON_UNTOUCHABLE} ticks; then it waits {@link ArthurConfig#AVALON_COOLDOWN}. False
+	 * if it can't (no Avalon, or it isn't ready). Public for the tests.
+	 */
+	public static boolean avalonSave(ServerPlayer player) {
+		if (!avalonReady(player)) {
+			return false;
+		}
+		long now = now(player);
+		ArthurState n = state(player).copy();
+		n.avalonReadyAt = now + ArthurConfig.AVALON_COOLDOWN;
+		n.untouchableUntil = now + ArthurConfig.AVALON_UNTOUCHABLE;
+		save(player, n);
+		player.setHealth(Math.min(player.getMaxHealth(), ArthurConfig.AVALON_SAVE_HEALTH));
+		player.clearFire();
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		sound(level, c, SoundEvents.TOTEM_USE, 0.7f, 1.4f);
+		sound(level, c, SoundEvents.BELL_RESONATE, 1.0f, 1.5f);
+		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 60, 0.5, 1.0, 0.5, 0.08);
+		level.sendParticles(dust(WHITE_GOLD, 1.5f), c.x, c.y, c.z, 40, 0.6, 1.0, 0.6, 0.0);
+		player.displayClientMessage(Component.translatable("message.projecthero.arthur.avalon_save").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
+		return true;
+	}
+
+	/** The command's {@code tune arthur stage}: straight to a stage (the right sword, the fragments, Avalon ready). */
+	public static void setStage(ServerPlayer player, int stage) {
+		ArthurState n = state(player).copy();
+		n.swordStage = Math.max(ArthurState.CALIBURN, Math.min(ArthurState.AVALON, stage));
+		n.swordDueAt = 0L;
+		n.avalonReadyAt = 0L;
+		n.untouchableUntil = 0L;
+		save(player, n);
+		if (n.swordStage == ArthurState.BROKEN) {
+			auditExcalibur(player);
+		} else {
+			removeFragments(player);
+			auditExcalibur(player);
+		}
+	}
+
+	/** A sword move: if his sword is on the hotbar but not in hand, switch to it (the client follows). */
 	public static void drawExcalibur(ServerPlayer player) {
 		Inventory inv = player.getInventory();
-		if (ArthurItems.isExcalibur(inv.getSelected())) {
+		if (ArthurItems.isSword(inv.getSelected())) {
 			return;
 		}
 		for (int i = 0; i < Inventory.getSelectionSize(); i++) {
-			if (ArthurItems.isExcalibur(inv.getItem(i))) {
+			if (ArthurItems.isSword(inv.getItem(i))) {
 				inv.selected = i;
 				player.connection.send(new ClientboundSetCarriedItemPacket(i));
 				return;
@@ -714,6 +1049,25 @@ public final class Arthur {
 			s.mana = Math.min(ArthurConfig.MANA_MAX, s.mana + regen / 20f);
 		}
 		ArthurSeals.tick(player);
+		// v0.18.7: the Lady of the Lake hands Excalibur over; broken fragments in a lake; Avalon's heal and its ready again
+		s = state(player);
+		if (s.swordDueAt > 0L && now >= s.swordDueAt) {
+			receiveExcalibur(player);
+		}
+		if (s.swordStage == ArthurState.BROKEN && player.tickCount % 10 == 0) {
+			lakeCheck(player);
+		}
+		if (s.swordStage == ArthurState.AVALON) {
+			if (now % ArthurConfig.AVALON_HEAL_INTERVAL == 0 && player.getHealth() < player.getMaxHealth() && player.isAlive()) {
+				player.heal(ArthurConfig.AVALON_HEAL);
+			}
+			if (s.avalonReadyAt > 0L && now >= s.avalonReadyAt) {
+				ArthurState n = state(player).copy();
+				n.avalonReadyAt = 0L;
+				save(player, n);
+				player.displayClientMessage(Component.translatable("message.projecthero.arthur.avalon_ready").withStyle(ChatFormatting.AQUA), true);
+			}
+		}
 		if (player.tickCount % 20 == 0) {
 			reconcile(player);
 			auditExcalibur(player);

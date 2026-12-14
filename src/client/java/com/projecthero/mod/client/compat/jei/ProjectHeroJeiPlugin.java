@@ -40,6 +40,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
 		superSoldierSerum(registration);
+		// v0.18.7 Arthur Pendragon: the Fate unlock order (stone -> Caliburn -> fragments in a lake -> Excalibur)
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.SWORD_IN_STONE_ITEM),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.sword_in_the_stone"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.CALIBURN),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.caliburn"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.CALIBURN_FRAGMENTS),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.caliburn_fragments"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.arthur.ArthurItems.EXCALIBUR),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.excalibur"));
 		// v0.18.7: the way to Viltrum
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUMITE_PLATING),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.viltrumite_plating"));

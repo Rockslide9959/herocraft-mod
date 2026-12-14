@@ -49,10 +49,129 @@ public class ArthurGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** v0.18.7: the full kit (Excalibur stage), as the older tests expect; {@link #caliburn} is the fresh grant. */
 	private static ServerPlayer arthur(GameTestHelper helper, double x, double z) {
+		ServerPlayer p = caliburn(helper, x, z);
+		Arthur.setStage(p, ArthurState.EXCALIBUR);
+		return p;
+	}
+
+	private static ServerPlayer caliburn(GameTestHelper helper, double x, double z) {
 		ServerPlayer p = mock(helper, x, z);
 		helper.assertTrue(Arthur.grant(p), "the grant works");
 		return p;
+	}
+
+	private static boolean holds(ServerPlayer p, net.minecraft.world.item.Item item) {
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			if (p.getInventory().getItem(i).is(item)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** v0.18.7: the stone gives Caliburn and its limited kit; the 5th Seal breaks it into fragments. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void stoneGivesCaliburnAndTheFifthSealBreaksIt(GameTestHelper helper) {
+		ServerPlayer p = caliburn(helper, 2, 2);
+		helper.assertTrue(Arthur.stage(p) == ArthurState.CALIBURN, "the grant is the Caliburn stage");
+		helper.assertTrue(holds(p, ArthurItems.CALIBURN) && !holds(p, ArthurItems.EXCALIBUR), "Caliburn, not Excalibur");
+		helper.assertTrue(Arthur.excaliburCount(p) == 1, "exactly one sword");
+		for (String locked : ArthurConfig.CALIBURN_LOCKED) {
+			helper.assertFalse(ArthurAbilityManager.allowed(p, locked), locked + " is locked with Caliburn");
+		}
+		helper.assertTrue(ArthurAbilityManager.allowed(p, ArthurAbilityManager.LANCE), "Rhongomyniad works with Caliburn");
+		// Caliburn's hits are 75% of Excalibur's (step size, no other bonus)
+		helper.assertTrue(close(Arthur.bonus(p, null, 10f), 10f * ArthurConfig.CALIBURN_MULT), "Caliburn hits softer");
+		// a big fight: seals I..IV keep it, V breaks it
+		edit(p, s -> s.fightUntil = p.level().getGameTime() + 1000);
+		for (int i = 1; i < ArthurConfig.CALIBURN_BREAK_SEALS; i++) {
+			ArthurSeals.openSeal(p);
+			helper.assertTrue(Arthur.stage(p) == ArthurState.CALIBURN, "still Caliburn at " + i + " seals");
+		}
+		ArthurSeals.openSeal(p);
+		helper.assertTrue(Arthur.stage(p) == ArthurState.BROKEN, "the 5th Seal breaks Caliburn");
+		helper.assertTrue(Arthur.excaliburCount(p) == 0, "no sword left");
+		helper.assertTrue(holds(p, ArthurItems.CALIBURN_FRAGMENTS), "the fragments");
+		helper.assertFalse(ArthurAbilityManager.allowed(p, ArthurAbilityManager.LANCE), "every move is locked while broken");
+		Arthur.auditExcalibur(p);
+		helper.assertTrue(Arthur.excaliburCount(p) == 0, "the audit gives no sword back while broken");
+		// the stage saves and syncs
+		helper.assertTrue(ArthurState.fromTag(Arthur.state(p).toTag()).swordStage == ArthurState.BROKEN, "the stage is saved");
+		// lost fragments come back
+		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+			if (ArthurItems.isFragments(p.getInventory().getItem(i))) {
+				p.getInventory().setItem(i, ItemStack.EMPTY);
+			}
+		}
+		Arthur.auditExcalibur(p);
+		helper.assertTrue(holds(p, ArthurItems.CALIBURN_FRAGMENTS), "lost fragments come back");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: fragments in a 5x5 lake call the Lady of the Lake (Excalibur after the scene); a puddle does nothing. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void fragmentsInALakeGiveExcalibur(GameTestHelper helper) {
+		ServerPlayer p = caliburn(helper, 1, 1);
+		Arthur.setStage(p, ArthurState.BROKEN);
+		helper.assertTrue(holds(p, ArthurItems.CALIBURN_FRAGMENTS), "broken: the fragments");
+		// a 1x2 puddle is not a lake, a 6x6 pool is
+		helper.setBlock(new BlockPos(1, 1, 6), Blocks.WATER);
+		helper.setBlock(new BlockPos(2, 1, 6), Blocks.WATER);
+		helper.assertTrue(Arthur.lakeSurface(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 6))) == null, "a puddle is not a lake");
+		for (int x = 1; x <= 6; x++) {
+			for (int z = 1; z <= 6; z++) {
+				helper.setBlock(new BlockPos(x, 0, z), Blocks.WATER);
+			}
+		}
+		BlockPos centre = helper.absolutePos(new BlockPos(3, 0, 3));
+		helper.assertTrue(Arthur.lakeSurface(helper.getLevel(), centre) != null, "a 6x6 pool is a lake");
+		net.minecraft.world.entity.item.ItemEntity thrown = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), centre.getX() + 0.5,
+				centre.getY() + 0.5, centre.getZ() + 0.5, new ItemStack(ArthurItems.CALIBURN_FRAGMENTS));
+		Arthur.ladyOfTheLake(p, thrown, centre);
+		helper.assertTrue(Arthur.stage(p) == ArthurState.EXCALIBUR, "the Lady's gift: the Excalibur stage");
+		helper.assertFalse(holds(p, ArthurItems.CALIBURN_FRAGMENTS), "the fragments are gone");
+		helper.assertTrue(Arthur.excaliburCount(p) == 0, "the sword isn't handed over before the scene");
+		helper.assertFalse(helper.getLevel().getEntitiesOfClass(ArthurItems.LadyHandEntity.class, new net.minecraft.world.phys.AABB(centre).inflate(4)).isEmpty(),
+				"the hand rises");
+		edit(p, s -> s.swordDueAt = p.level().getGameTime()); // mock players aren't ticked: the scene's end, then the tick hands it over
+		Arthur.tick(p);
+		helper.assertTrue(holds(p, ArthurItems.EXCALIBUR) && !holds(p, ArthurItems.CALIBURN), "Excalibur is his");
+		helper.assertTrue(ArthurAbilityManager.allowed(p, ArthurAbilityManager.DRAGON), "the full kit");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: Avalon at the first Full Release; it turns one killing blow aside, then waits out its cooldown. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void avalonSavesOnceThenWaits(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		edit(p, s -> s.fightUntil = p.level().getGameTime() + 1000);
+		for (int i = 0; i < ArthurConfig.SEALS; i++) {
+			ArthurSeals.openSeal(p);
+		}
+		helper.assertTrue(Arthur.avalon(p), "the first Full Release gives Avalon");
+		helper.assertTrue(Arthur.avalonReady(p), "ready");
+		// a killing blow
+		p.setHealth(2f);
+		p.hurt(p.damageSources().generic(), 500f);
+		helper.assertTrue(p.isAlive() && p.getHealth() > 0f, "Avalon turned the killing blow aside");
+		helper.assertTrue(Arthur.untouchable(p), "untouchable");
+		helper.assertFalse(Arthur.avalonReady(p), "now on its cooldown");
+		helper.assertTrue(Arthur.state(p).avalonReadyAt - p.level().getGameTime() == ArthurConfig.AVALON_COOLDOWN, "10 minutes");
+		float hp = p.getHealth();
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5f);
+		helper.assertTrue(close(p.getHealth(), hp), "no hit lands while untouchable");
+		// the untouchable window ends: the next killing blow is a death
+		edit(p, s -> s.untouchableUntil = 0L);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 500f);
+		helper.assertTrue(p.isDeadOrDying(), "a second killing blow inside the cooldown kills");
+		p.discard();
+		helper.succeed();
 	}
 
 	private static void edit(ServerPlayer p, java.util.function.Consumer<ArthurState> change) {

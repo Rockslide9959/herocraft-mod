@@ -105,6 +105,11 @@ public final class ArthurMoves {
 
 	/** A press. True if the move went off. */
 	public static boolean use(ServerPlayer p, String id) {
+		String refusal = Arthur.stageRefusal(p, id); // v0.18.7: Caliburn's limited kit / Caliburn broken
+		if (refusal != null) {
+			Arthur.say(p, refusal, ChatFormatting.GRAY);
+			return false;
+		}
 		if (Arthur.cooldownRemaining(p, id) > 0) {
 			return false;
 		}
@@ -191,7 +196,7 @@ public final class ArthurMoves {
 
 	/** A left click with Excalibur in hand in the form ({@code ArthurActionPayload.COMBO}). Refused out of rhythm (the hit gap). */
 	public static boolean combo(ServerPlayer p) {
-		if (!Arthur.inForm(p) || !p.getMainHandItem().is(ArthurItems.EXCALIBUR) || p.isUsingItem()) {
+		if (!Arthur.inForm(p) || !ArthurItems.isSword(p.getMainHandItem()) || p.isUsingItem()) {
 			return false;
 		}
 		return use(p, ArthurAbilityManager.SLASH);

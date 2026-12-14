@@ -41,6 +41,7 @@ public final class ArthurDamage {
 
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(ArthurDamage::allowDamage);
+		ServerLivingEntityEvents.ALLOW_DEATH.register(ArthurDamage::allowDeath); // v0.18.7 Avalon
 	}
 
 	/** Magic Resistance applies to this source. Public for the tests. */
@@ -58,6 +59,20 @@ public final class ArthurDamage {
 		return amount * k;
 	}
 
+	/**
+	 * v0.18.7 Avalon: once per 10 minutes a killing blow is turned aside -- he is left on 5 hearts and untouchable for 4 s
+	 * ({@link Arthur#avalonSave}). Never against /kill or the void (they bypass invulnerability).
+	 */
+	public static boolean allowDeath(LivingEntity entity, DamageSource source, float amount) {
+		if (!(entity instanceof ServerPlayer p) || !Arthur.avalon(p)) {
+			return true;
+		}
+		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return true;
+		}
+		return !Arthur.avalonSave(p);
+	}
+
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
 		if (REENTRANT.get() || amount <= 0f) {
 			return true;
@@ -67,6 +82,9 @@ public final class ArthurDamage {
 		}
 		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
+		}
+		if (Arthur.untouchable(victim)) {
+			return false; // v0.18.7: Avalon just turned a killing blow aside
 		}
 		boolean projectile = source.getDirectEntity() instanceof Projectile;
 		// right click: the parry window takes the hit and answers it (a projectile is cut out of the air)

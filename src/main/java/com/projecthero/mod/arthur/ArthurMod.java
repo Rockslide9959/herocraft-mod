@@ -21,7 +21,7 @@ import net.minecraft.world.entity.item.ItemEntity;
  * v0.18.2 Arthur Pendragon: one entry point for the whole power, called once from {@code ProjectHeroMod.onInitialize}: Excalibur and
  * the Sword in the Stone, the damage rules, the lifecycle hooks, and a dropped Excalibur never becoming an item in the world (it comes
  * back to its king, {@link Arthur#auditExcalibur}); plus {@code /projecthero power tune arthur (mana <0-100> | seals <0-13> |
- * cooldowns)}. The per-player tick runs from {@code AbilityRouter.serverTick}. Static state is dropped by {@code ServerStateReset}
+ * cooldowns | stage (caliburn | broken | excalibur | avalon))} (v0.18.7: the stage). The per-player tick runs from {@code AbilityRouter.serverTick}. Static state is dropped by {@code ServerStateReset}
  * through {@link #clearSessionState}.
  */
 public final class ArthurMod {
@@ -33,7 +33,7 @@ public final class ArthurMod {
 		ArthurItems.initialize();
 		ArthurDamage.initialize();
 		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-			if (entity instanceof ItemEntity item && ArthurItems.isExcalibur(item.getItem())) {
+			if (entity instanceof ItemEntity item && ArthurItems.isSword(item.getItem())) { // v0.18.7: Caliburn too (the fragments stay: they go in a lake)
 				item.discard();
 			}
 		});
@@ -103,6 +103,12 @@ public final class ArthurMod {
 									c.getSource().sendSuccess(() -> Component.literal(v + " Seals open (they close again 30 s after the last big fight)"), false);
 									return 1;
 								})))
+				// v0.18.7 testing: straight to a sword stage
+				.then(Commands.literal("stage")
+						.then(stage("caliburn", com.projecthero.mod.arthur.data.ArthurState.CALIBURN))
+						.then(stage("broken", com.projecthero.mod.arthur.data.ArthurState.BROKEN))
+						.then(stage("excalibur", com.projecthero.mod.arthur.data.ArthurState.EXCALIBUR))
+						.then(stage("avalon", com.projecthero.mod.arthur.data.ArthurState.AVALON)))
 				.then(Commands.literal("cooldowns").executes(c -> {
 					ServerPlayer player = arthur(c.getSource());
 					if (player == null) {
@@ -112,6 +118,18 @@ public final class ArthurMod {
 					c.getSource().sendSuccess(() -> Component.literal("Arthur's cooldowns cleared"), false);
 					return 1;
 				}));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> stage(String name, int stage) {
+		return Commands.literal(name).executes(c -> {
+			ServerPlayer player = arthur(c.getSource());
+			if (player == null) {
+				return 0;
+			}
+			Arthur.setStage(player, stage);
+			c.getSource().sendSuccess(() -> Component.literal("Arthur's sword stage set to " + name), false);
+			return 1;
+		});
 	}
 
 	private static ServerPlayer arthur(CommandSourceStack source) throws CommandSyntaxException {

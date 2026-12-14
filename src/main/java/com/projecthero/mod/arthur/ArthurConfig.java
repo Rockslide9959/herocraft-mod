@@ -139,6 +139,30 @@ public final class ArthurConfig {
 	public static final double GIANT_SLAYER_WAVE = 10.0;
 	public static final int GIANT_SLAYER_COOLDOWN = 18 * S;
 
+	// ---------------------------------------------------------------- v0.18.7: Caliburn -> Excalibur -> Avalon (the Fate unlock order)
+	/** Caliburn shatters when this many Seals are open (the Gale milestone). */
+	public static final int CALIBURN_BREAK_SEALS = 5;
+	/** Caliburn's attack bonus over the gold tier: 1 + 0 + 8 = 9 attack damage (Excalibur 12). */
+	public static final int CALIBURN_DAMAGE_BONUS = 8;
+	/** Moves Caliburn can't do (the Excalibur beam needs 7 Seals anyway): the Red Dragon and Giant-Slayer. */
+	public static final java.util.Set<String> CALIBURN_LOCKED = java.util.Set.of("excalibur", "red_dragon", "giant_slayer");
+	/** Caliburn's sword moves deal this much of Excalibur's damage. */
+	public static final float CALIBURN_MULT = 0.75f;
+	/** The fragments need at least this many connected open water-source surface blocks (5x5): a lake or the sea. */
+	public static final int LAKE_MIN_SURFACE = 25;
+	/** How far (blocks) from him thrown fragments are watched. */
+	public static final double FRAGMENT_RANGE = 48.0;
+	/** The Lady of the Lake's scene: the hand rises (0-40), holds Excalibur up, the sword flies to him at {@link #LADY_GIVE_AT}, it sinks. */
+	public static final int LADY_SCENE_TICKS = 110;
+	public static final int LADY_GIVE_AT = 62;
+	/** Avalon heals this much every {@link #AVALON_HEAL_INTERVAL} ticks while hurt. */
+	public static final float AVALON_HEAL = 1f;
+	public static final int AVALON_HEAL_INTERVAL = 2 * S;
+	/** Avalon turns a killing blow aside once per 10 minutes: he is left on this much health and untouchable for 4 s. */
+	public static final int AVALON_COOLDOWN = 10 * 60 * S;
+	public static final int AVALON_UNTOUCHABLE = 4 * S;
+	public static final float AVALON_SAVE_HEALTH = 10f;
+
 	// ---------------------------------------------------------------- the 13 Seals' milestones (v0.18.5)
 	/** Blade of Light: the Knight's Combo +15% and a gold trail. */
 	public static final int SEALS_LIGHT = 3;

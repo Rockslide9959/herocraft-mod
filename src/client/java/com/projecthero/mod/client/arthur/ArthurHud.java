@@ -128,6 +128,22 @@ public final class ArthurHud {
 		if (Arthur.fullRelease(s.seals)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.full_release").getString(), 0xFFFFF2C0));
 		}
+		// v0.18.7 the sword stage: Caliburn (the limited kit) / broken (find a lake) / Avalon (ready, or how long until it is)
+		if (s.swordStage == ArthurState.CALIBURN) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.caliburn").getString(), 0xFFFFE08A));
+		} else if (s.swordStage == ArthurState.BROKEN) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.caliburn_broken").getString(), 0xFFFF9A60));
+		} else if (s.swordStage == ArthurState.AVALON) {
+			if (s.untouchableUntil > now) {
+				tags.add(new Tag(Component.translatable("hud.projecthero.arthur.untouchable", (s.untouchableUntil - now + 19) / 20).getString(), 0xFFFFFFFF));
+			} else if (s.avalonReadyAt > now) {
+				long secs = (s.avalonReadyAt - now + 19) / 20;
+				tags.add(new Tag(Component.translatable("hud.projecthero.arthur.avalon_wait", secs / 60 + ":" + String.format("%02d", secs % 60)).getString(),
+						VanillaHud.GREY));
+			} else {
+				tags.add(new Tag(Component.translatable("hud.projecthero.arthur.avalon_ready").getString(), 0xFFA8E0FF));
+			}
+		}
 		int top = ty;
 		if (!tags.isEmpty()) {
 			List<List<Tag>> lines = new ArrayList<>();

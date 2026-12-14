@@ -160,6 +160,25 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
   set by `ArthurActionPayload.SKIN_HIDE / SKIN_SHOW` (never refused by power suppression). Hidden: no knight's skin, no first-person
   gauntlet, no transform, no seal glow, no waist cloth, and worn armour shows again (`ArthurFormRender.hidden`). Excalibur, Invisible
   Air, the beams, the HUD, the moves and the server's transform wind / sounds are unchanged.
+- **v0.18.7: the Fate unlock order** (user's pick). `ArthurState.swordStage`: CALIBURN -> BROKEN -> EXCALIBUR -> AVALON.
+  Saves from before have no stage and load as EXCALIBUR (they keep their sword). `/projecthero power grant arthur` and the stone
+  give CALIBURN; `/projecthero power tune arthur stage <caliburn | broken | excalibur | avalon>` jumps there for testing.
+  - **Caliburn** (`ArthurItems.CaliburnItem`, a gold-tier `ExcaliburItem`: 9 attack, unbreakable, his alone, comes back like
+    Excalibur; combo and guard the same; flat 32x32 handheld from `scratchpad/arthur/gen_caliburn.js`). Locked
+    (`ArthurConfig.CALIBURN_LOCKED`, greyed on the HUD, refused with a line): the Excalibur beam (Shift+Z), the Sign of the Red
+    Dragon (C) and Giant-Slayer (Shift+G). His move damage x0.75 (`Arthur.bonus`). It never sees 7 Seals.
+  - **The break**: the 5th Seal opening (`ArthurSeals.openSeal` -> `Arthur.breakCaliburn`): shards of the item, gold dust, a
+    flash, item-break + glass + anvil, a title, a chat line; Caliburn Fragments in its slot. BROKEN: no sword, every move refused,
+    passives stay. Lost fragments come back (none on him and none lying within 48 blocks).
+  - **The Lady of the Lake**: fragments lying in water that's part of at least 25 connected water-source surface blocks (5x5;
+    `Arthur.lakeSurface`, checked twice a second, within 48 blocks). They sink; a `LadyHandEntity` (visual only, never saved,
+    `LadyHandRenderer`: a samite-sleeved arm on `lady_hand.png` holding the real Excalibur model) rises over 2 s, holds the
+    sword up, and at 3.1 s the sword flies to him in a gold trail (`swordDueAt` hands it over, so an unloaded scene can't lose
+    it); a title; it sinks.
+  - **Avalon**: the first Full Release (13 Seals) on the EXCALIBUR stage. Passive: +1 health every 2 s while hurt. Once per 10
+    minutes a killing blow (`ALLOW_DEATH`, not /kill or the void) is turned aside: 10 health, untouchable 4 s (`ALLOW_DAMAGE`
+    refuses every hit), a totem-like burst. HUD tag: Avalon ready / Avalon m:ss / Untouchable s. It runs before the squad
+    knockdown (that one is in the LATE phase), so a ready Avalon saves him first.
 - (v0.18.2, replaced) **Suit**: a painted second-skin knight armour and a long deep blue cape (`scratchpad/arthur/make_arthur_suit.js`
   still paints Excalibur and the stone; its suit/cape outputs are unused).
 - **Excalibur**: a JSON handheld model (32x32 texture): gold cross-guard, blue grip, silver blade with a blue fuller; with Invisible

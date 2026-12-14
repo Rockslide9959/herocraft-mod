@@ -22,7 +22,7 @@ public abstract class ExcaliburNotAShieldMixin {
 
 	@Inject(method = "isBlocking", at = @At("HEAD"), cancellable = true)
 	private void projecthero$excaliburIsNoShield(CallbackInfoReturnable<Boolean> cir) {
-		if (getUseItem().is(ArthurItems.EXCALIBUR)) {
+		if (ArthurItems.isSword(getUseItem())) {
 			cir.setReturnValue(false);
 		}
 	}

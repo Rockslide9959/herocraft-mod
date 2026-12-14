@@ -173,6 +173,13 @@ public final class ArthurSeals {
 			double a = i * Math.PI * 2 / 16;
 			level.sendParticles(Arthur.dust(Arthur.GOLD, 1.0f), c.x + Math.cos(a) * 1.1, c.y, c.z + Math.sin(a) * 1.1, 1, 0, 0, 0, 0);
 		}
+		// v0.18.7 the Fate unlock order: Caliburn shatters at the 5th Seal; the first Full Release with Excalibur gives Avalon
+		if (k >= ArthurConfig.CALIBURN_BREAK_SEALS && n.swordStage == ArthurState.CALIBURN) {
+			Arthur.breakCaliburn(player);
+		}
+		if (k >= ArthurConfig.SEALS && n.swordStage == ArthurState.EXCALIBUR && n.swordDueAt <= 0L) {
+			Arthur.unlockAvalon(player);
+		}
 		if (k == ArthurConfig.EXCALIBUR_SEALS) {
 			player.displayClientMessage(Component.translatable("message.projecthero.arthur.excalibur_ready").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), false);
 			Arthur.sound(level, c, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.4f);

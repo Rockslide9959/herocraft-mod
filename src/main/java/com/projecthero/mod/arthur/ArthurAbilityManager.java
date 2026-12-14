@@ -116,6 +116,9 @@ public final class ArthurAbilityManager {
 
 	/** Usable as far as the rules go: Excalibur needs 7 open seals; Invisible Air can't come back while the wind is released. Client-safe. */
 	public static boolean allowed(Player player, String id) {
+		if (!Arthur.stageAllows(player, id)) {
+			return false; // v0.18.7: Caliburn's limited kit, or Caliburn broken
+		}
 		if (EXCALIBUR.equals(id)) {
 			return Arthur.seals(player) >= ArthurConfig.EXCALIBUR_SEALS;
 		}

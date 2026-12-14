@@ -31,7 +31,7 @@ public abstract class ArthurComboAttackMixin {
 	@Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
 	private void projecthero$arthurCombo(CallbackInfoReturnable<Boolean> cir) {
 		LocalPlayer p = this.player;
-		if (p == null || !p.getMainHandItem().is(ArthurItems.EXCALIBUR) || !Arthur.inForm(p) || p.isUsingItem() || p.isSpectator()) {
+		if (p == null || !ArthurItems.isSword(p.getMainHandItem()) || !Arthur.inForm(p) || p.isUsingItem() || p.isSpectator()) {
 			return;
 		}
 		if (this.hitResult != null && this.hitResult.getType() == HitResult.Type.BLOCK) {

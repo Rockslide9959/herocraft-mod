@@ -56,6 +56,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class ArthurItems {
 	public static Item EXCALIBUR;
+	/** v0.18.7: the Sword in the Stone's sword (the first stage; it shatters at 5 Seals, {@link Arthur#breakCaliburn}). */
+	public static Item CALIBURN;
+	/** v0.18.7: what is left of Caliburn. Thrown into a lake or the sea, the Lady of the Lake answers ({@link Arthur#lakeCheck}). */
+	public static Item CALIBURN_FRAGMENTS;
+	/** v0.18.7: the Lady of the Lake's hand, a short scene (visual only, never saved). */
+	public static net.minecraft.world.entity.EntityType<LadyHandEntity> LADY_HAND;
 	public static Block SWORD_IN_STONE;
 	public static Item SWORD_IN_STONE_ITEM;
 
@@ -74,6 +80,27 @@ public final class ArthurItems {
 				new ExcaliburItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant().stacksTo(1)
 						.component(DataComponents.UNBREAKABLE, new Unbreakable(false))
 						.attributes(SwordItem.createAttributes(Tiers.NETHERITE, 7, -2.4f))));
+		// v0.18.7: 1 + 0 (gold) + 8 = 9 attack damage, 1.6 speed
+		CALIBURN = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("caliburn"),
+				new CaliburnItem(new Item.Properties().rarity(Rarity.RARE).fireResistant().stacksTo(1)
+						.component(DataComponents.UNBREAKABLE, new Unbreakable(false))
+						.attributes(SwordItem.createAttributes(Tiers.GOLD, ArthurConfig.CALIBURN_DAMAGE_BONUS, -2.4f))));
+		CALIBURN_FRAGMENTS = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("caliburn_fragments"),
+				new Item(new Item.Properties().rarity(Rarity.RARE).fireResistant().stacksTo(1)) {
+					@Override
+					public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
+						tooltip.add(Component.translatable("item.projecthero.caliburn_fragments.tip").withStyle(ChatFormatting.GOLD));
+						tooltip.add(Component.translatable("item.projecthero.caliburn_fragments.tip2").withStyle(ChatFormatting.GRAY));
+					}
+
+					@Override
+					public boolean isFoil(ItemStack stack) {
+						return true;
+					}
+				});
+		LADY_HAND = Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id("lady_of_the_lake_hand"),
+				net.minecraft.world.entity.EntityType.Builder.<LadyHandEntity>of(LadyHandEntity::new, net.minecraft.world.entity.MobCategory.MISC)
+						.sized(0.6f, 2.0f).clientTrackingRange(10).updateInterval(20).noSave().build("lady_of_the_lake_hand"));
 		SWORD_IN_STONE = Registry.register(BuiltInRegistries.BLOCK, ProjectHeroMod.id("sword_in_the_stone"),
 				new SwordInStoneBlock(BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(-1.0f, 3600000.0f)
 						.sound(SoundType.STONE).noOcclusion().lightLevel(s -> s.getValue(SwordInStoneBlock.PULLED) ? 0 : 6)));
@@ -98,11 +125,27 @@ public final class ArthurItems {
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(SWORD_IN_STONE_ITEM);
+		output.accept(CALIBURN);
+		output.accept(CALIBURN_FRAGMENTS);
 		output.accept(EXCALIBUR);
 	}
 
 	public static boolean isExcalibur(ItemStack stack) {
 		return EXCALIBUR != null && !stack.isEmpty() && stack.is(EXCALIBUR);
+	}
+
+	/** v0.18.7 */
+	public static boolean isCaliburn(ItemStack stack) {
+		return CALIBURN != null && !stack.isEmpty() && stack.is(CALIBURN);
+	}
+
+	/** v0.18.7: his sword, either one (the combo, the guard, the moves and the "his alone" rule take both). */
+	public static boolean isSword(ItemStack stack) {
+		return isExcalibur(stack) || isCaliburn(stack);
+	}
+
+	public static boolean isFragments(ItemStack stack) {
+		return CALIBURN_FRAGMENTS != null && !stack.isEmpty() && stack.is(CALIBURN_FRAGMENTS);
 	}
 
 	/**
@@ -138,6 +181,10 @@ public final class ArthurItems {
 	public static class ExcaliburItem extends SwordItem {
 		public ExcaliburItem(Item.Properties properties) {
 			super(Tiers.NETHERITE, properties);
+		}
+
+		protected ExcaliburItem(net.minecraft.world.item.Tier tier, Item.Properties properties) {
+			super(tier, properties);
 		}
 
 		@Override
@@ -177,6 +224,113 @@ public final class ArthurItems {
 		@Override
 		public int getUseDuration(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
 			return 72000;
+		}
+	}
+
+	/**
+	 * v0.18.7 Caliburn, the Sword of Selection: the sword in the stone. Golden, 9 attack damage, his alone and it comes back like
+	 * Excalibur; the combo and the guard work the same. The kit is limited while he holds it ({@link ArthurConfig#CALIBURN_LOCKED}).
+	 */
+	public static class CaliburnItem extends ExcaliburItem {
+		public CaliburnItem(Item.Properties properties) {
+			super(Tiers.GOLD, properties);
+		}
+
+		@Override
+		public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
+			tooltip.add(Component.translatable("item.projecthero.caliburn.tip").withStyle(ChatFormatting.GOLD));
+			tooltip.add(Component.translatable("item.projecthero.caliburn.tip2").withStyle(ChatFormatting.GRAY));
+		}
+	}
+
+	/**
+	 * v0.18.7: the Lady of the Lake's hand rising from the water with Excalibur ({@link Arthur#ladyOfTheLake}). Visual only: no
+	 * collision, never saved, gone after {@link ArthurConfig#LADY_SCENE_TICKS}. The sword itself is handed over by the state
+	 * ({@code swordDueAt}), so an unloaded scene never loses it. The look is {@code LadyHandRenderer}.
+	 */
+	public static class LadyHandEntity extends net.minecraft.world.entity.Entity {
+		private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> AGE = net.minecraft.network.syncher.SynchedEntityData
+				.defineId(LadyHandEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+		/** The king it rises for (the sword flies toward him). Server side. */
+		public java.util.UUID owner;
+
+		public LadyHandEntity(net.minecraft.world.entity.EntityType<? extends LadyHandEntity> type, Level level) {
+			super(type, level);
+			noPhysics = true;
+			setNoGravity(true);
+		}
+
+		@Override
+		protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+			builder.define(AGE, 0);
+		}
+
+		/** Ticks since it began (synced, so a late viewer sees the right moment). */
+		public int age() {
+			return entityData.get(AGE);
+		}
+
+		@Override
+		public void tick() {
+			super.tick();
+			if (level().isClientSide()) {
+				return;
+			}
+			int a = age() + 1;
+			entityData.set(AGE, a);
+			ServerLevel level = (ServerLevel) level();
+			Vec3 c = position();
+			if (a <= 40 && a % 2 == 0) {
+				level.sendParticles(ParticleTypes.SPLASH, c.x, c.y + 0.05, c.z, 8, 0.4, 0.0, 0.4, 0.1);
+				level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, c.x, c.y - 0.4, c.z, 3, 0.3, 0.2, 0.3, 0.05);
+			}
+			if (a == 1) {
+				level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.0f, 0.7f);
+				level.playSound(null, c.x, c.y, c.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0f, 0.6f);
+			}
+			if (a == 40) {
+				level.playSound(null, c.x, c.y, c.z, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 1.0f, 1.2f);
+				level.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 2.4, c.z, 20, 0.15, 0.6, 0.15, 0.02);
+			}
+			if (a > 40 && a < ArthurConfig.LADY_GIVE_AT && a % 3 == 0) {
+				level.sendParticles(Arthur.dust(Arthur.GOLD, 1.0f), c.x, c.y + 2.6, c.z, 3, 0.1, 0.5, 0.1, 0.0);
+			}
+			if (a == ArthurConfig.LADY_GIVE_AT) {
+				Player king = owner == null ? null : level.getPlayerByUUID(owner);
+				Vec3 from = c.add(0, 2.6, 0);
+				if (king != null) {
+					Vec3 to = king.position().add(0, 1.2, 0);
+					for (int i = 0; i <= 24; i++) {
+						Vec3 q = from.lerp(to, i / 24.0);
+						level.sendParticles(Arthur.dust(Arthur.GOLD, 1.2f), q.x, q.y, q.z, 2, 0.05, 0.05, 0.05, 0.0);
+					}
+				}
+				level.playSound(null, from.x, from.y, from.z, SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.0f, 1.0f);
+			}
+			if (a > 70 && a % 4 == 0) {
+				level.sendParticles(ParticleTypes.SPLASH, c.x, c.y + 0.05, c.z, 4, 0.3, 0.0, 0.3, 0.05);
+			}
+			if (a >= ArthurConfig.LADY_SCENE_TICKS) {
+				discard();
+			}
+		}
+
+		@Override
+		protected void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+		}
+
+		@Override
+		protected void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+		}
+
+		@Override
+		public boolean isPickable() {
+			return false;
+		}
+
+		@Override
+		public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+			return false;
 		}
 	}
 
