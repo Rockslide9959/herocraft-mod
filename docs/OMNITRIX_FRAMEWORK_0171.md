@@ -126,7 +126,7 @@ wearer back. Serums never roll it (`PowerGrants.NOT_FROM_SERUMS`).
   (3 s, slanted, batched forced trail) in green and white; it digs a radius-4 bowl lined with blackstone, basalt and magma,
   some fire on the rim, and leaves `OmnitrixPodEntity` at the bottom. 3 s later the pod hisses open; the first player to
   touch it (walk into it or right-click it) gets the watch.
-* **The Meteor Scanner** (`IDI / RCR / IAI`: iron, a diamond, redstone, a compass, an amethyst shard): drops the meteor
+* **The Meteor Scanner** (`IDI / RCR / IAI`: iron, a diamond, redstone, a recovery compass, an amethyst shard): drops the meteor
   within 50 blocks on open, dry, sky-lit ground; consumed; refuses while an Omnitrix meteor, or a pod still holding its watch, is within 160.
 * **Unique powers**: a falling meteor, a pod in its crater and a popped-off Omnitrix item count as a pseudo holder
   ("a loose Omnitrix", `OmnitrixWorld.LOOSE`) in the unique-powers table. With the gamerule on no new meteor falls and
