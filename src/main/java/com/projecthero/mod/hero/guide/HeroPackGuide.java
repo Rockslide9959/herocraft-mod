@@ -736,7 +736,7 @@ public final class HeroPackGuide {
 		return viltrumInvasionChapterIndex() + 1;
 	}
 
-	/** v0.18.7 Luffy (the Gum-Gum Fruit): right after Doctor Doom, last so no index moves. */
+	/** v0.18.7 Luffy (the Gomu Gomu no Mi): right after Doctor Doom, last so no index moves. */
 	public static int luffyChapterIndex() {
 		return doctorDoomChapterIndex() + 1;
 	}
@@ -755,6 +755,11 @@ public final class HeroPackGuide {
 					.append(Component.translatable(m.nameKey()).withStyle(ChatFormatting.WHITE)));
 			para(lines, m.descKey());
 		}
+	}
+
+	/** v0.18.7 (user: A tier, Gear 5 a lower S tier): the Gear's damage cut, one wrapped line. */
+	private static void luffyTough(List<Component> lines, com.projecthero.mod.luffy.LuffyGear g) {
+		lines.add(Component.translatable("projecthero.luffy.tough", com.projecthero.mod.luffy.LuffyDamage.lessPercent(g)).withStyle(ChatFormatting.AQUA));
 	}
 
 	private static void luffyHaki(List<Component> lines) {
@@ -783,6 +788,7 @@ public final class HeroPackGuide {
 				lines.add(Component.translatable("projecthero.guide.luffy.gear_moves", Component.translatable(g.nameKey()))
 						.withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(g.colour).withBold(true)));
 				para(lines, g.descKey());
+				luffyTough(lines, g);
 				luffyGearMoves(lines, g);
 			}
 			blank(lines);
@@ -807,6 +813,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.luffy.gear_moves", Component.translatable(com.projecthero.mod.luffy.LuffyGear.BASE.nameKey()))
 					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+			luffyTough(lines, com.projecthero.mod.luffy.LuffyGear.BASE);
 			luffyGearMoves(lines, com.projecthero.mod.luffy.LuffyGear.BASE);
 			blank(lines);
 			head(lines, "projecthero.guide.luffy.commands");
@@ -828,6 +835,7 @@ public final class HeroPackGuide {
 				}
 				lines.add(Component.translatable(g.nameKey()).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(g.colour).withBold(true)));
 				para(lines, g.descKey());
+				luffyTough(lines, g);
 				if (p != null) {
 					boolean open = com.projecthero.mod.luffy.Luffy.unlocked(p, g);
 					lines.add((open ? Component.translatable("projecthero.luffy.unlock." + (g.fifth ? "gear5" : g.fourth ? "gear4" : g == com.projecthero.mod.luffy.LuffyGear.GEAR3 ? "gear3" : "gear3"))

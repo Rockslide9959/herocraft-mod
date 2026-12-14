@@ -31,9 +31,7 @@ public final class LuffyConfig {
 	public static final float ARMAMENT_MULT = 1.2f;
 	/** Armament Haki: this share of the hit ignores armour (dealt as magic). */
 	public static final float ARMAMENT_PIERCE = 0.3f;
-	/** Rubber: blunt and melee hits taken are cut by this. */
-	public static final float RUBBER_CUT = 0.5f;
-	/** Gear 4 Tankman's body on top of rubber. */
+	/** Gear 4 Tankman: his taken factor times (1 - this), in the same one cut. */
 	public static final float TANK_CUT = 0.3f;
 	/** Observation Haki: chance to dodge a mob or player's hit / arrow. */
 	public static final float OBSERVATION_DODGE = 0.25f;
