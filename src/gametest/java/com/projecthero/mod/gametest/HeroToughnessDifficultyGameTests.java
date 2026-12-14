@@ -9,11 +9,17 @@ import com.projecthero.mod.asta.Asta;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.combat.HeroToughness;
 import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.greenlantern.GreenLantern;
+import com.projecthero.mod.greenlantern.GreenLanternAutoProtect;
+import com.projecthero.mod.greenlantern.GreenLanternConfig;
+import com.projecthero.mod.greenlantern.data.GreenLanternState;
 import com.projecthero.mod.hero.UniquePowers;
 import com.projecthero.mod.kryptonian.Kryptonian;
 import com.projecthero.mod.luffy.Luffy;
 import com.projecthero.mod.power.ThorPassives;
 import com.projecthero.mod.sentry.Sentry;
+import com.projecthero.mod.supersoldier.SuperSoldier;
+import com.projecthero.mod.supersoldier.SuperSoldierConfig;
 import com.projecthero.mod.vision.Vision;
 import com.projecthero.mod.worthiness.Worthiness;
 
@@ -33,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7 fix: a cut hit is re-issued through {@code Player#hurt}, which scales a mob's hit by the difficulty before the cut sees it and
  * would scale the re-issued share again (Hard: a 60% cut let in 0.6 of the hit, not 0.4). For every cancel-and-reissue tier -- the
- * shared {@link HeroToughness#cut} (Luffy, Asta, Ghost Rider's Half Spirit) and Thor's and the Kryptonian's own -- plus two powers that
+ * shared {@link HeroToughness#cut} (Luffy, Asta, Ghost Rider's Half Spirit) and the powers' own (Thor, the Kryptonian, Super Soldier's 30%, the Green Lantern's Blind-Side Guard) -- plus two powers that
  * already unscaled (Sentry, Vision) as a control, each difficulty asserts health lost / vanilla's scaled hit == the tier's factor.
  * Armour is taken off first (it applies to the re-issued hit and would hide the ratio). A plain player checks the vanilla formula itself (ratio 1). Ratios only; each difficulty is its own batch so nothing else runs on it.
  */
@@ -46,13 +52,55 @@ public class HeroToughnessDifficultyGameTests implements FabricGameTest {
 		p.setGameMode(GameType.SURVIVAL);
 		Vec3 at = helper.absoluteVec(new Vec3(x, 2.0, 5.5));
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
-		try { // a fresh mock player is spawn-protected
+		unprotect(p);
+		return p;
+	}
+
+	/** A fresh player is spawn-protected for 3 s. */
+	private static void unprotect(ServerPlayer p) {
+		try { 
 			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
 			f.setAccessible(true);
 			f.setInt(p, 0);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/**
+	 * A real survival player for the Green Lantern (the mock answers isCreative() true, and Auto-Protect never runs for creative), as
+	 * GreenLanternAutoProtectGameTests. Placed facing +Z with the zombie (z = 1) behind him: the Blind-Side Guard's 40% cut.
+	 */
+	private static ServerPlayer lantern(GameTestHelper helper) {
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+				new com.mojang.authlib.GameProfile(UUID.randomUUID(), "test-lantern"), false);
+		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getAbilities().invulnerable = false;
+		Vec3 at = helper.absoluteVec(new Vec3(6.5, 2.0, 4.5));
+		p.moveTo(at.x, at.y, at.z, 0f, 0f);
+		p.setYHeadRot(0f);
+		GreenLantern.bond(p);
+		GreenLanternState s = GreenLantern.state(p).copy();
+		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE * 0.5f;
+		s.autoProtectOff = 0;
+		GreenLantern.save(p, s);
+		GreenLanternAutoProtect.resetCooldowns(p);
+		unprotect(p);
 		return p;
 	}
 
@@ -101,6 +149,16 @@ public class HeroToughnessDifficultyGameTests implements FabricGameTest {
 				h.assertTrue(UniquePowers.forced(() -> Kryptonian.grant(p)), "Kryptonian granted");
 				return p;
 			}),
+			new Case("Super Soldier", SuperSoldierConfig.DAMAGE_TAKEN_FACTOR, h -> {
+				ServerPlayer p = mock(h, 3.5);
+				h.assertTrue(UniquePowers.forced(() -> SuperSoldier.grant(p)), "Super Soldier granted");
+				return p;
+			}),
+			new Case("Green Lantern Blind-Side Guard", 1f - GreenLanternConfig.AUTO_BLIND_REDUCTION, h -> {
+				ServerPlayer p = lantern(h);
+				h.assertTrue(GreenLantern.hasPower(p), "the ring is bonded");
+				return p;
+			}),
 			new Case("Sentry (control)", HeroToughness.DAMAGE_TAKEN_FACTOR, h -> {
 				ServerPlayer p = mock(h, 1.5);
 				h.assertTrue(UniquePowers.forced(() -> Sentry.grant(p)), "Sentry granted");
@@ -136,7 +194,11 @@ public class HeroToughnessDifficultyGameTests implements FabricGameTest {
 				if (Math.abs(ratio - c.factor()) > EPS) {
 					bad.add(String.format("%s took %.3f of the %s hit, want %.2f", c.who(), ratio, d, c.factor()));
 				}
-				p.discard();
+				if (server.getPlayerList().getPlayer(p.getUUID()) == p) {
+					server.getPlayerList().remove(p); // the Lantern was a real (connectionless) player
+				} else {
+					p.discard();
+				}
 			}
 			System.out.println(all);
 			helper.assertTrue(bad.isEmpty(), String.join("; ", bad));
