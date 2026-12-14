@@ -64,22 +64,22 @@ public class LadyHandRenderer extends EntityRenderer<ArthurItems.LadyHandEntity>
 		float out = out(age, partial);
 		float sway = Mth.sin((entity.tickCount + partial) * 0.12f) * 3f;
 		pose.pushPose();
-		// the arm is 16 model px (1 block) tall at 1x; drawn 1.6x so the whole arm and the fist stand clear of the water
-		float scale = 1.6f;
-		pose.translate(0.0, -1.7 + out * 1.7, 0.0);
+		// the arm is 16 model px (1 block) tall at 1x; drawn 2.2x so it reads from the shore and the fist stands well clear of the water
+		float scale = 2.2f;
+		pose.translate(0.0, (out - 1f) * scale * 1.05f, 0.0);
 		pose.mulPose(Axis.YP.rotationDegrees(180f - entity.getYRot()));
 		pose.mulPose(Axis.ZP.rotationDegrees(sway));
 		pose.pushPose();
-		pose.scale(-scale / 16f, -scale / 16f, scale / 16f); // model space is y-down
+		pose.scale(-scale, -scale, scale); // model space is y-down (ModelPart already divides by 16)
 		arm.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), light, OverlayTexture.NO_OVERLAY);
 		pose.popPose();
 		// Excalibur held upright in the fist until it is given away
 		if (age < ArthurConfig.LADY_GIVE_AT) {
 			pose.pushPose();
 			pose.translate(0.0, scale * 14f / 16f, 0.0);
-			pose.mulPose(Axis.YP.rotationDegrees(90f));
-			pose.scale(0.9f, 0.9f, 0.9f);
-			pose.translate(0.0, 0.62, 0.0);
+			pose.mulPose(Axis.YP.rotationDegrees(0f));
+			pose.scale(1.6f, 1.6f, 1.6f);
+			pose.translate(0.0, 0.38, 0.0);
 			Minecraft.getInstance().getItemRenderer().renderStatic(sword, ItemDisplayContext.NONE, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
 					OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
 			pose.popPose();
