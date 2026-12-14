@@ -71,6 +71,8 @@ final class SaiyanKitKi {
 		final float damage;
 		final int rgb;
 		final boolean pierce;
+		/** v0.18.7 Big Bang Attack: it bursts into a sphere this wide where it ends (0: a plain blast). */
+		double burst;
 		final Set<Integer> hit = new HashSet<>();
 		Vec3 pos;
 		Vec3 vel;
@@ -170,7 +172,40 @@ final class SaiyanKitKi {
 	}
 
 	private static void show(Shot s, int owner) {
-		fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT, owner, s.pos, s.vel, SaiyanKitConfig.BLAST_SIZE, s.rgb, s.id);
+		fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT, owner, s.pos, s.vel, s.burst > 0 ? VegetaKit.BIG_BANG_SIZE : SaiyanKitConfig.BLAST_SIZE, s.rgb, s.id);
+	}
+
+	/**
+	 * v0.18.7 Vegeta path, Big Bang Attack: one big, fast Ki ball from the main palm at {@code target} (steering after it), {@code reach}
+	 * blocks at most; it bursts into a sphere of {@code radius} where it ends ({@link #burst}).
+	 */
+	static void bigBang(ServerPlayer p, LivingEntity target, float damage, double radius, float size, int rgb, double speed, double reach) {
+		Vec3 from = handPos(p, 0);
+		Vec3 dir = centre(target).subtract(from);
+		dir = dir.lengthSqr() < 1.0e-4 ? p.getLookAngle() : dir.normalize();
+		Shot s = new Shot(nextShot++, p, from, dir.scale(speed), target, damage, rgb, false);
+		s.burst = radius;
+		s.life = (int) Math.ceil(reach / speed);
+		SHOTS.add(s);
+		fxAt(s.level, s.pos, SaiyanKitFxPayload.SHOT, p.getId(), s.pos, s.vel, size, s.rgb, s.id);
+	}
+
+	/** The Big Bang's sphere: everyone in it but the one already struck, from full at the heart to {@link VegetaKit#BURST_EDGE} at the edge. */
+	private static void burst(ServerPlayer owner, Shot s) {
+		Vec3 at = s.pos;
+		for (LivingEntity e : around(owner, at, s.burst)) {
+			if (s.hit.contains(e.getId()) || !HeroTargets.isHostile(owner, e)) {
+				continue;
+			}
+			double d = Math.sqrt(com.projecthero.mod.hero.power.AbilityHelpers.distanceSqToBox(e, at));
+			float share = 1f - (1f - VegetaKit.BURST_EDGE) * (float) Math.min(1.0, d / s.burst);
+			if (strike(owner, e, at, s.damage * share, 1.2, 0.4, false)) {
+				fx(owner, SaiyanKitFxPayload.IMPACT, e.getId(), centre(e), s.vel, 1.0f, s.rgb, 0);
+			}
+		}
+		fxAt(s.level, at, SaiyanKitFxPayload.SHOT_END, owner.getId(), at, Vec3.ZERO, 3.2f, s.rgb, -1);
+		fxAt(s.level, at, SaiyanKitFxPayload.DOME, owner.getId(), at, Vec3.ZERO, (float) s.burst, s.rgb, 0);
+		soundAt(s.level, at, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), 1.0f, 0.9f);
 	}
 
 	/** {@code vel} turned toward {@code want} by at most {@link SaiyanKitConfig#BLAST_TURN} degrees. */
@@ -231,7 +266,7 @@ final class SaiyanKitKi {
 					break;
 				}
 				s.hit.add(first.getId());
-				strike(owner, first, at.subtract(s.vel), s.damage, 0.25, 0.0, false);
+				strike(owner, first, at.subtract(s.vel), s.damage, s.burst > 0 ? 1.4 : 0.25, s.burst > 0 ? 0.4 : 0.0, false);
 				soundAt(s.level, at, SaiyanKitSounds.BLAST, 0.3f, 1.0f + owner.getRandom().nextFloat() * 0.15f);
 				if (!s.pierce) {
 					next = at;
@@ -242,6 +277,11 @@ final class SaiyanKitKi {
 			}
 			s.pos = next;
 			if (over || s.age >= s.life) {
+				if (s.burst > 0) {
+					burst(owner, s); // v0.18.7 Big Bang Attack
+					SHOTS.remove(s);
+					continue;
+				}
 				if (over && s.hit.isEmpty()) {
 					soundAt(s.level, s.pos, SaiyanKitSounds.BLAST, 0.25f, 1.1f);
 				}
@@ -287,7 +327,7 @@ final class SaiyanKitKi {
 
 	private static int colour(Run r, SaiyanForm f) {
 		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
-		return b == null ? kameColor(f) : b.rgb();
+		return b == null ? (GALICK.equals(r.id) ? VegetaKit.galickColor(f) : kameColor(f)) : b.rgb(); // v0.18.7: the Galick Gun is purple
 	}
 
 	/** v0.18.5: the beam's outer colour (the Kamehameha's is its own colour). */
@@ -296,7 +336,13 @@ final class SaiyanKitKi {
 		if (b != null && SaiyanKitSignature.KAIOKEN_KAME.equals(r.id) && f.kaiokenLevel() > 0) {
 			return f.auraColor & 0xFFFFFF; // v0.18.5: the red edge deepens with the step (it widens with it below)
 		}
-		return b == null ? kameColor(f) : b.edge();
+		return b == null ? (GALICK.equals(r.id) ? VegetaKit.GALICK_EDGE : kameColor(f)) : b.edge();
+	}
+
+	/** v0.18.7: ticks from the key going down before this beam can fire (Final Flash: longer). */
+	private static int minCast(Run r) {
+		SaiyanKitSignature.Beam b = SaiyanKitSignature.beamOf(r.id);
+		return b == null ? SaiyanKitConfig.BEAM_MIN_CAST : b.cast();
 	}
 
 	private static int fullCharge(String id) {
@@ -326,7 +372,7 @@ final class SaiyanKitKi {
 		SaiyanForm f = Saiyan.form(p);
 		if (SaiyanKitSignature.KAIOKEN_KAME.equals(r.id)) {
 			mult += SaiyanKitSignature.KAIOKEN_KAME_LEVEL * Math.max(0, f.kaiokenLevel() - 1);
-		} else if (SaiyanKitSignature.SUPER_KAME.equals(r.id) && f == SaiyanForm.SSJ_FULL) {
+		} else if ((SaiyanKitSignature.SUPER_KAME.equals(r.id) || VegetaKit.SUPER_GALICK.equals(r.id)) && f == SaiyanForm.SSJ_FULL) {
 			mult = SaiyanKitSignature.FULL_POWER_KAME;
 		}
 		float share = b != null && b.charge() <= 0 ? 1f : SaiyanKitConfig.BEAM_MIN_SHARE + (1f - SaiyanKitConfig.BEAM_MIN_SHARE) * r.charge;
@@ -391,7 +437,9 @@ final class SaiyanKitKi {
 			r.instant = true; // no charge: it fires on the next tick
 			return;
 		}
-		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), new Vec3(edge(r, f), 0, 0), fullCharge(id) - r.stage, colour(r, f), 0);
+		// v0.18.7: b.y = the pose (VegetaKit.style: the Kamehameha's, the Galick Gun's, Final Flash's)
+		fx(p, SaiyanKitFxPayload.BEAM_CHARGE, p.getId(), new Vec3(width(r, f, 1f), 0, 0), new Vec3(edge(r, f), VegetaKit.style(id), 0), fullCharge(id) - r.stage,
+				colour(r, f), 0);
 		sound(p, SaiyanKitSounds.BEAM_CHARGE, 0.55f, b != null ? 0.85f : 1.0f);
 	}
 
@@ -405,16 +453,17 @@ final class SaiyanKitKi {
 				r.stage++;
 				r.charge = r.stage / (float) full;
 			}
-			boolean kame = BEAM.equals(r.id);
+			boolean kame = kame(r.id); // v0.18.7: the Galick Gun times as the Kamehameha
 			// v0.18.3: walks slower on the ground and hovers in the air (v0.18.7: every beam, at 70%); held past full the Kamehameha's damage
 			// climbs to 3x at 10 s, a form beam's (v0.18.7) from 1.5 s to 2x at 10 s
 			long down = age + r.heldBefore; // ticks since the key went down
-			int from = kame ? full : SaiyanKitConfig.BEAM_MIN_CAST;
+			int cast = minCast(r); // v0.18.7: 1.5 s; Final Flash 3 s
+			int from = kame ? full : cast;
 			r.over = Math.max(0f, Math.min(1f, (down - from) / (float) (SaiyanKitConfig.BEAM_MAX_TOTAL - from)));
 			beamMove(p);
 			boolean instant = r.instant;
 			// v0.18.7 (user): let go before 1.5 s and it keeps charging until then; at 10 s held it fires on its own
-			if (instant || !r.held && down >= SaiyanKitConfig.BEAM_MIN_CAST || down >= SaiyanKitConfig.BEAM_MAX_TOTAL) {
+			if (instant || !r.held && down >= cast || down >= SaiyanKitConfig.BEAM_MAX_TOTAL) {
 				r.cast = (int) Math.min(down, SaiyanKitConfig.BEAM_MAX_TOTAL);
 				fire(p, r, now, form, instant);
 			}
@@ -429,7 +478,7 @@ final class SaiyanKitKi {
 		Vec3 look = p.getLookAngle();
 		double range = range(r, form, r.charge);
 		int rgb = colour(r, form);
-		float push = beamPower(p, r.charge) * (BEAM.equals(r.id) ? 1f : 1.25f);
+		float push = beamPower(p, r.charge) * (kame(r.id) ? 1f : VegetaKit.FINAL_FLASH.equals(r.id) ? 2f : 1.25f);
 		beamMove(p); // v0.18.7: firing moves at 70% too (was 15% a tick: stuck in place)
 		if (BeamClash.locked(p)) {
 			r.fired++; // locked in a clash: its clock stops until that is settled
@@ -492,8 +541,8 @@ final class SaiyanKitKi {
 			r.reach = 0;
 		}
 		anim(p, ANIM_KAME_FIRE);
-		fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0), new Vec3(edge(r, form), spec != null && !spec.walls() ? 1 : 0, 0), r.charge,
-				colour(r, form), r.fireTicks);
+		fx(p, SaiyanKitFxPayload.BEAM_FIRE, p.getId(), new Vec3(width(r, form, r.charge), range(r, form, r.charge), 0),
+				new Vec3(edge(r, form), spec != null && !spec.walls() ? 1 : 0, VegetaKit.style(r.id)), r.charge, colour(r, form), r.fireTicks); // v0.18.7: b.z = the pose
 		sound(p, SaiyanKitSounds.BEAM_FIRE, 0.8f, (instant ? 0.85f : spec != null ? 0.95f : 1.05f) - 0.1f * r.charge);
 	}
 

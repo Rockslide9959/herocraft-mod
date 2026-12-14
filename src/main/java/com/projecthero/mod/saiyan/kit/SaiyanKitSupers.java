@@ -54,8 +54,20 @@ public final class SaiyanKitSupers {
 			KI_STORM = "super_ki_storm", RED_ERUPTION = "red_ki_eruption", PRIMAL_BLITZ = "primal_blitz", DIVINE_PALM = "divine_palm",
 			GOD_SPEED = "god_speed_strike", BLUE_NOVA = "blue_ki_nova", BLUE_BARRAGE = "blue_blink_barrage", X20_BURST = "kaioken_x20_burst",
 			X20_FLASH = "x20_flash_strike", SILVER_PALM = "silver_palm", SILVER_SHOCKWAVE = "silver_shockwave", SILVER_IMPACT = "silver_impact";
+	/** v0.18.7 Vegeta path, Ultra Ego's three: tap Z, hold Z, Shift+Z. */
+	public static final String EGO_STRIKE = "destruction_strike", EGO_BURST = "ultra_ego_burst", EGO_BLITZ = "ego_blitz";
 	public static final String[] IDS = { AFTERIMAGE_STRIKE, KAIOKEN_BURST, KAIOKEN_BLINK, EXPLOSIVE_WAVE, IT_SMASH, THUNDER_KNEE, LIGHTNING_BLINK, KI_STORM,
-			RED_ERUPTION, PRIMAL_BLITZ, DIVINE_PALM, GOD_SPEED, BLUE_NOVA, BLUE_BARRAGE, X20_BURST, X20_FLASH, SILVER_PALM, SILVER_SHOCKWAVE, SILVER_IMPACT };
+			RED_ERUPTION, PRIMAL_BLITZ, DIVINE_PALM, GOD_SPEED, BLUE_NOVA, BLUE_BARRAGE, X20_BURST, X20_FLASH, SILVER_PALM, SILVER_SHOCKWAVE, SILVER_IMPACT,
+			EGO_STRIKE, EGO_BURST, EGO_BLITZ };
+	/**
+	 * v0.18.7 Ultra Ego: Destruction Strike 50-100 (ignores all armour) 12 s; Ultra Ego Burst 45-90 r 8, costs 2 hearts and gives
+	 * {@code SaiyanUltraEgo.BURST_STACKS} stacks, 15 s; Ego Blitz 4 x 12-24 round the target, 12 s.
+	 */
+	public static final float[] EGO_STRIKE_DMG = { 50f, 100f }, EGO_BURST_DMG = { 45f, 90f }, EGO_BLITZ_HIT = { 12f, 24f };
+	public static final int EGO_STRIKE_CD = 240, EGO_BURST_CD = 300, EGO_BLITZ_CD = 240, EGO_BLITZ_HITS = 4;
+	public static final double EGO_BURST_RADIUS = 8.0, EGO_STRIKE_REACH = 10.0, EGO_BLITZ_REACH = 20.0;
+	public static final float EGO_BURST_HP = 4f;
+	public static final int EGO_COLOR = 0x9A3CFF;
 
 	// ---------------------------------------------------------------- numbers (damage at 0% and 100% Power; cooldowns in ticks; radii in blocks)
 	public static final float[] AFTERIMAGE_STRIKE_DMG = { 22f, 44f }, KAIOKEN_BURST_DMG = { 24f, 48f }, KAIOKEN_BLINK_HIT = { 9f, 18f },
@@ -114,6 +126,9 @@ public final class SaiyanKitSupers {
 			case SILVER_PALM -> SILVER_PALM_CD;
 			case SILVER_SHOCKWAVE -> SILVER_SHOCKWAVE_CD;
 			case SILVER_IMPACT -> SILVER_IMPACT_CD;
+			case EGO_STRIKE -> EGO_STRIKE_CD;
+			case EGO_BURST -> EGO_BURST_CD;
+			case EGO_BLITZ -> EGO_BLITZ_CD;
 			default -> 1;
 		};
 	}
@@ -150,8 +165,13 @@ public final class SaiyanKitSupers {
 			}
 			case SILVER_SHOCKWAVE -> area(p, id, SILVER_SHOCKWAVE_RADIUS, damage(p, SILVER_SHOCKWAVE_DMG), SaiyanUltraInstinct.SILVER, 0.8, 0.2,
 					e -> e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SILVER_SHOCKWAVE_SLOW, 2), p));
-			case THUNDER_KNEE, DIVINE_PALM, SILVER_PALM, SILVER_IMPACT -> single(p, id);
-			case AFTERIMAGE_STRIKE, KAIOKEN_BLINK, IT_SMASH, LIGHTNING_BLINK, PRIMAL_BLITZ, GOD_SPEED, BLUE_BARRAGE, X20_FLASH -> blinkStart(p, id);
+			case EGO_BURST -> { // v0.18.7 Ultra Ego: pain into power
+				pay(p, EGO_BURST_HP);
+				area(p, id, EGO_BURST_RADIUS, damage(p, EGO_BURST_DMG), EGO_COLOR, 1.6, 0.5, null);
+				com.projecthero.mod.saiyan.SaiyanUltraEgo.add(p, com.projecthero.mod.saiyan.SaiyanUltraEgo.BURST_STACKS);
+			}
+			case THUNDER_KNEE, DIVINE_PALM, SILVER_PALM, SILVER_IMPACT, EGO_STRIKE -> single(p, id);
+			case AFTERIMAGE_STRIKE, KAIOKEN_BLINK, IT_SMASH, LIGHTNING_BLINK, PRIMAL_BLITZ, GOD_SPEED, BLUE_BARRAGE, X20_FLASH, EGO_BLITZ -> blinkStart(p, id);
 			default -> {
 			}
 		}
@@ -161,7 +181,7 @@ public final class SaiyanKitSupers {
 	static boolean tick(ServerPlayer p, Run r, long age) {
 		switch (r.id) {
 			case DIVINE_PALM -> tickDivinePalm(p, r, age);
-			case AFTERIMAGE_STRIKE, KAIOKEN_BLINK, IT_SMASH, LIGHTNING_BLINK, PRIMAL_BLITZ, GOD_SPEED, BLUE_BARRAGE, X20_FLASH -> tickBlink(p, r, age);
+			case AFTERIMAGE_STRIKE, KAIOKEN_BLINK, IT_SMASH, LIGHTNING_BLINK, PRIMAL_BLITZ, GOD_SPEED, BLUE_BARRAGE, X20_FLASH, EGO_BLITZ -> tickBlink(p, r, age);
 			default -> {
 				return false;
 			}
@@ -202,7 +222,7 @@ public final class SaiyanKitSupers {
 	// ---------------------------------------------------------------- Z tap: the single-target strikes
 
 	private static void single(ServerPlayer p, String id) {
-		double reach = SILVER_IMPACT.equals(id) ? SILVER_IMPACT_REACH : STRIKE_REACH;
+		double reach = SILVER_IMPACT.equals(id) ? SILVER_IMPACT_REACH : EGO_STRIKE.equals(id) ? EGO_STRIKE_REACH : STRIKE_REACH;
 		LivingEntity t = SaiyanKitSignature.target(p, reach);
 		if (t == null) {
 			say(p, "message.projecthero.saiyan.kit.no_target");
@@ -212,7 +232,8 @@ public final class SaiyanKitSupers {
 		Run r = begin(p, id, true);
 		r.target = t;
 		SaiyanForm f = Saiyan.form(p);
-		int rgb = SILVER_PALM.equals(id) || SILVER_IMPACT.equals(id) ? SaiyanUltraInstinct.SILVER : DIVINE_PALM.equals(id) ? SaiyanKitSignature.GOD_COLOR : 0xBFE6FF;
+		int rgb = SILVER_PALM.equals(id) || SILVER_IMPACT.equals(id) ? SaiyanUltraInstinct.SILVER : DIVINE_PALM.equals(id) ? SaiyanKitSignature.GOD_COLOR
+				: EGO_STRIKE.equals(id) ? EGO_COLOR : 0xBFE6FF;
 		if (t.distanceTo(p) > 2.6 + t.getBbWidth() * 0.5) {
 			hop(p, t, p.position().subtract(t.position()), rgb);
 		}
@@ -254,6 +275,20 @@ public final class SaiyanKitSupers {
 				Vec3 c = centre(t);
 				fxAt(level(p), c, SaiyanKitFxPayload.DOME, p.getId(), c, Vec3.ZERO, 3.5f, SaiyanUltraInstinct.SILVER, 1);
 				sound(p, SaiyanKitSounds.FINISHER, 0.9f, 1.1f);
+			}
+			case EGO_STRIKE -> { // v0.18.7 Ultra Ego: one blow of destruction that ignores all armour
+				anim(p, ANIM_RUSH_FINISH);
+				ignoreArmour = true;
+				try {
+					if (strike(p, t, p.position(), damage(p, EGO_STRIKE_DMG), 1.5, 0.5, true, true)) {
+						impact(p, t, 1.9f);
+					}
+				} finally {
+					ignoreArmour = false;
+				}
+				Vec3 c = centre(t);
+				fxAt(level(p), c, SaiyanKitFxPayload.SHOT_END, p.getId(), c, Vec3.ZERO, 2.6f, EGO_COLOR, -1);
+				sound(p, SaiyanKitSounds.FINISHER, 1.0f, 0.8f);
 			}
 			default -> {
 			}
@@ -301,6 +336,7 @@ public final class SaiyanKitSupers {
 			case LIGHTNING_BLINK -> LIGHTNING_BLINK_REACH;
 			case GOD_SPEED -> GOD_SPEED_REACH;
 			case X20_FLASH -> X20_FLASH_REACH;
+			case EGO_BLITZ -> EGO_BLITZ_REACH;
 			default -> BLINK_REACH;
 		};
 	}
@@ -310,6 +346,7 @@ public final class SaiyanKitSupers {
 			case KAIOKEN_BLINK -> KAIOKEN_BLINK_HITS;
 			case PRIMAL_BLITZ -> PRIMAL_BLITZ_HITS;
 			case BLUE_BARRAGE -> BLUE_BARRAGE_HITS;
+			case EGO_BLITZ -> EGO_BLITZ_HITS;
 			default -> 1;
 		};
 	}
@@ -322,6 +359,7 @@ public final class SaiyanKitSupers {
 			case GOD_SPEED -> SaiyanKitSignature.GOD_COLOR;
 			case BLUE_BARRAGE -> 0x5AB0FF;
 			case X20_FLASH -> 0xFF2A2A;
+			case EGO_BLITZ -> EGO_COLOR;
 			default -> hitColor(Saiyan.form(p));
 		};
 	}
@@ -364,7 +402,7 @@ public final class SaiyanKitSupers {
 			Vec3 back = t.getLookAngle().multiply(1, 0, 1).scale(-1);
 			Vec3 away = switch (r.id) {
 				case AFTERIMAGE_STRIKE, GOD_SPEED, X20_FLASH -> back; // behind them
-				case KAIOKEN_BLINK, PRIMAL_BLITZ, BLUE_BARRAGE -> Vec3.directionFromRotation(0f, p.getYRot() + 180f + n * (360f / hits));
+				case KAIOKEN_BLINK, PRIMAL_BLITZ, BLUE_BARRAGE, EGO_BLITZ -> Vec3.directionFromRotation(0f, p.getYRot() + 180f + n * (360f / hits));
 				default -> p.position().subtract(t.position());
 			};
 			Vec3 spot;
@@ -408,6 +446,7 @@ public final class SaiyanKitSupers {
 				case PRIMAL_BLITZ -> PRIMAL_BLITZ_HIT;
 				case GOD_SPEED -> GOD_SPEED_DMG;
 				case BLUE_BARRAGE -> BLUE_BARRAGE_HIT;
+				case EGO_BLITZ -> EGO_BLITZ_HIT;
 				default -> X20_FLASH_DMG;
 			});
 			double knock = IT_SMASH.equals(r.id) ? 0.0 : last ? 1.4 : 0.2;

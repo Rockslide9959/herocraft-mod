@@ -50,8 +50,10 @@ public final class SaiyanMod {
 		com.projecthero.mod.saiyan.trial.VegetaTrial.initialize(); // v0.18.7: Saiyan Blood -> Vegeta's trial
 		com.projecthero.mod.saiyan.ape.PowerBallEntity.initialize(); // v0.18.5: the thrown Power Ball, which can be shot down
 		PayloadTypeRegistry.playC2S().register(SaiyanActionPayload.TYPE, SaiyanActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.saiyan.network.SaiyanPathPayload.TYPE, com.projecthero.mod.saiyan.network.SaiyanPathPayload.CODEC); // v0.18.7 path picker
 		ServerPlayNetworking.registerGlobalReceiver(SaiyanActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayerEvents.JOIN.register(Saiyan::onPlayerJoin);
+		ServerPlayerEvents.JOIN.register(SaiyanPath::onJoin); // v0.18.7: an unanswered path question asks again
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			if (!alive) { // not the way back from the End
 				Saiyan.onPlayerRespawn(newPlayer);
@@ -87,6 +89,10 @@ public final class SaiyanMod {
 		}
 		if (payload.action() == SaiyanActionPayload.Action.TOGGLE_HAIR) {
 			Saiyan.toggleHair(p);
+			return;
+		}
+		if (payload.action() == SaiyanActionPayload.Action.SET_PATH) { // v0.18.7: the path picker (only while its question is open)
+			SaiyanPath.choose(p, payload.arg());
 			return;
 		}
 		if (payload.action() == SaiyanActionPayload.Action.SET_LOOK) { // v0.18.3: looks only, so allowed while suppressed too
@@ -208,6 +214,20 @@ public final class SaiyanMod {
 							SaiyanForm f = SaiyanForm.byKey(StringArgumentType.getString(c, "form"));
 							return SaiyanForms.lock(p, f) ? "Locked " + f.key : f.key + " wasn't unlocked (or can't be locked)";
 						}))))
+				// v0.18.7 Vegeta path (op test tools): switch path at once, or open the picker again
+				.then(Commands.literal("path")
+						.then(Commands.literal("goku").executes(run((c, p) -> {
+							SaiyanPath.set(p, false);
+							return "Path: Kakarot's (Goku)";
+						})))
+						.then(Commands.literal("vegeta").executes(run((c, p) -> {
+							SaiyanPath.set(p, true);
+							return "Path: the Prince's (Vegeta)";
+						})))
+						.then(Commands.literal("ask").executes(run((c, p) -> {
+							SaiyanPath.offer(p);
+							return "Opened the path picker";
+						}))))
 				.then(Commands.literal("rest").executes(run((c, p) -> {
 					SaiyanForms.clearExhaustion(p);
 					com.projecthero.mod.saiyan.kit.SaiyanKit.resetCooldowns(p);
@@ -235,7 +255,7 @@ public final class SaiyanMod {
 					? "Playing the Super Saiyan Blue awakening (Blue is unlocked at its end)" : "Already in a cutscene";
 		}
 		SaiyanForms.lock(p, f); // so the burst and message play every time
-		if (f == SaiyanForm.SSB_KAIOKEN || f.ultra()) {
+		if (f == SaiyanForm.SSB_KAIOKEN || f.ultra() || f == SaiyanForm.SSB_EVOLVED || f == SaiyanForm.ULTRA_EGO) {
 			SaiyanForms.unlock(p, SaiyanForms.SSB, null);
 		}
 		if (f == SaiyanForm.MASTERED_UI) {

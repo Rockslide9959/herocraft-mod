@@ -256,6 +256,9 @@ public final class PowerGrants {
 			}
 			case "saiyan" -> {
 				boolean ok = com.projecthero.mod.saiyan.Saiyan.grant(target);
+				if (ok) {
+					com.projecthero.mod.saiyan.SaiyanPath.offer(target); // v0.18.7: the path picker (Goku or Vegeta)
+				}
 				return new Result(ok, Component.literal(ok ? "Made " + name + " a Saiyan" : name + " is already a Saiyan"));
 			}
 			case "starfire" -> { // v0.17.3

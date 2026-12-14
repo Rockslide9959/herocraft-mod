@@ -79,6 +79,7 @@ public final class SaiyanDamage {
 		}
 		com.projecthero.mod.saiyan.beacon.KiTransmission.interrupt(victim);
 		Saiyan.onHurt(victim, attacker);
+		SaiyanUltraEgo.hit(victim, source); // v0.18.7 Vegeta path: every blow taken in Ultra Ego is a stack
 	}
 
 	/** The tail is cut off (by a heavy sword or axe blow, {@code SaiyanApe.onTailCut}): an ape ends with it. It grows back after a day. */

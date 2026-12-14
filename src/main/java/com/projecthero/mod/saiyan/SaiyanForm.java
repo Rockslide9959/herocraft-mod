@@ -41,7 +41,17 @@ public enum SaiyanForm {
 	/** v0.18.5 Kaioken x10: 10 minutes at x4 unlocks it. */
 	KAIOKEN_10("kaioken_10", Line.KAIOKEN, 0.45f, 0.25f, 0f, 5f, 2.5f, 0xFF1C1A1A, 0xFFFF1010),
 	/** v0.18.5 Kaioken x20: 10 minutes at x10 unlocks it. */
-	KAIOKEN_20("kaioken_20", Line.KAIOKEN, 0.55f, 0.25f, 0f, 8f, 4f, 0xFF1C1A1A, 0xFFFF0000);
+	KAIOKEN_20("kaioken_20", Line.KAIOKEN, 0.55f, 0.25f, 0f, 8f, 4f, 0xFF1C1A1A, 0xFFFF0000),
+	/**
+	 * v0.18.7 Vegeta path ({@link SaiyanPath}): Super Saiyan Blue Evolved -- a darker, deeper blue, tougher and harder-hitting than Blue,
+	 * no health drain. Opens where Blue Kaioken opens on Kakarot's path (15 min in Blue, the same {@code bk} unlock).
+	 */
+	SSB_EVOLVED("ssb_evolved", Line.DIVINE, 0.90f, 0.85f, 0f, 1.75f, 0f, 0xFF1C46C0, 0xFF2A4CE6),
+	/**
+	 * v0.18.7 Vegeta path: Ultra Ego, his ultimate. A purple aura, magenta hair and eyes. Every hit taken raises his Power
+	 * ({@link SaiyanUltraEgo}); it never auto-dodges. Opens where Ultra Instinct opens on Kakarot's path (the same {@code ui} unlock).
+	 */
+	ULTRA_EGO("ultra_ego", Line.DIVINE, 0.85f, 0.65f, 0f, 2f, 0f, 0xFFE23CC4, 0xFF9A3CFF);
 
 	/** v0.18.5: the Kaioken steps, bottom to top (x2, x3, x4, x10, x20). */
 	public static final SaiyanForm[] KAIOKEN_STEPS = { KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 };

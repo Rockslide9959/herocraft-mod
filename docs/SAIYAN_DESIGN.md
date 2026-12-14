@@ -2,6 +2,8 @@
 
 > **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
 
+> **v0.18.7:** the Vegeta path (Kakarot's path or the Prince's, picked after Vegeta's trial; Galick Gun, Final Flash, Big Bang Attack, Blue Evolved, Ultra Ego, no Kaioken/Ultra Instinct) is in [SAIYAN_VEGETA_PATH_DESIGN.md](SAIYAN_VEGETA_PATH_DESIGN.md).
+
 Numbers: `SaiyanConfig` (body, Ki, unlocks), `SaiyanForm` (each form), `kit/SaiyanKitConfig` and `kit/SaiyanSpiritBomb` (moves).
 Code: `Saiyan` (the API, the tick), `SaiyanForms` (H, the wheel, prices, unlocks), `SaiyanMoon` (tail, full moon), `SaiyanKit` +
 `SaiyanKitMelee` / `SaiyanKitKi` (moves), `SaiyanAbilityManager` (keys), `SaiyanDamage` (hits taken).

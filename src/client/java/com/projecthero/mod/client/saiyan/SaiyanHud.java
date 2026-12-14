@@ -124,6 +124,14 @@ public final class SaiyanHud {
 					charge >= 1f ? mult : Math.round(charge * 100f) + "%", boost > 1.001f ? 0xFFE066 : VanillaHud.WHITE);
 			by -= 11;
 		}
+		// v0.18.7 Vegeta path: Ultra Ego's stacks, a Meter over the Ki bar -- every hit taken adds one, each worth +3% power
+		if (form == SaiyanForm.ULTRA_EGO) {
+			int stacks = com.projecthero.mod.saiyan.SaiyanUltraEgo.stacks(p);
+			int pct = Math.round(stacks * com.projecthero.mod.saiyan.SaiyanUltraEgo.PER_STACK * 100f);
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.ego"), stacks / (float) com.projecthero.mod.saiyan.SaiyanUltraEgo.MAX,
+					stacks >= com.projecthero.mod.saiyan.SaiyanUltraEgo.MAX && pulse ? 0xFFFFFF : 0xD24AE6, "+" + pct + "%", stacks > 0 ? 0xF2A8FF : VanillaHud.WHITE);
+			by -= 11;
+		}
 		// Ki
 		float ki = s.ki / Saiyan.kiMax(p);
 		int kiColour = s.charging && pulse ? 0xFFFFFF : form == SaiyanForm.BASE ? 0xFFE066 : form.auraColor & 0xFFFFFF;
@@ -173,7 +181,7 @@ public final class SaiyanHud {
 		int top = tags(g, font, tags, x0, by - 2);
 
 		if (MoveListOverlay.held()) {
-			moveList(g, form, x0 + WIDTH, top - 4);
+			moveList(g, p, form, x0 + WIDTH, top - 4);
 		}
 	}
 
@@ -193,13 +201,13 @@ public final class SaiyanHud {
 		return top;
 	}
 
-	private static void moveList(GuiGraphics g, SaiyanForm form, int right, int bottom) {
+	private static void moveList(GuiGraphics g, LocalPlayer p, SaiyanForm form, int right, int bottom) {
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		for (AbilitySlot slot : SLOTS) {
-			String[] ids = ids(form, slot);
+			String[] ids = ids(p, form, slot);
 			if (ids[0] != null || ids[1] != null) {
 				// v0.18.7: the third column is the key held (G: the form beam, Z: the area super, X: travel)
-				String held = form.ape() ? null : SaiyanAbilityManager.heldOf(form, slot);
+				String held = form.ape() ? null : SaiyanAbilityManager.heldOf(p, form, slot);
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), name(ids[0]), ids[1] == null ? null : name(ids[1]),
 						held == null ? null : name(held)));
 			}
@@ -220,18 +228,18 @@ public final class SaiyanHud {
 	}
 
 	/** The moves on a key in this form: plain, Shift (null: none). */
-	private static String[] ids(SaiyanForm form, AbilitySlot slot) {
-		return form.ape() ? new String[] { SaiyanAbilityManager.apeMove(slot, false), SaiyanAbilityManager.apeMove(slot, true) } : SaiyanAbilityManager.idsOf(form, slot);
+	private static String[] ids(LocalPlayer p, SaiyanForm form, AbilitySlot slot) {
+		return form.ape() ? new String[] { SaiyanAbilityManager.apeMove(slot, false), SaiyanAbilityManager.apeMove(slot, true) } : SaiyanAbilityManager.idsOf(p, form, slot);
 	}
 
 	private static void keys(GuiGraphics g, LocalPlayer p, SaiyanState s, SaiyanForm form, boolean shift, int x0, int y0) {
 		VanillaHud.strip(g, x0, y0, SLOTS.length);
 		for (int i = 0; i < SLOTS.length; i++) {
 			AbilitySlot slot = SLOTS[i];
-			String[] ids = ids(form, slot);
+			String[] ids = ids(p, form, slot);
 			String shown = ids[shift ? 1 : 0], other = ids[shift ? 0 : 1];
 			if (!shift && !form.ape() && (slot == AbilitySlot.SLOT_2 || slot == AbilitySlot.SLOT_4)) {
-				other = SaiyanAbilityManager.heldOf(form, slot); // v0.18.7: G's / Z's small bar is the held move (form beam / area super)
+				other = SaiyanAbilityManager.heldOf(p, form, slot); // v0.18.7: G's / Z's small bar is the held move (form beam / area super)
 			}
 			int cd = shown == null ? 0 : SaiyanAbilityManager.cooldownRemaining(p, shown);
 			boolean usable = shown != null && (!s.charging || slot == AbilitySlot.SLOT_5);

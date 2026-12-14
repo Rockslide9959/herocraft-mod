@@ -83,6 +83,9 @@ public final class SaiyanForms {
 
 	/** This player has {@code f} (the tail, health and Ki are checked on entering). Full Power replaces Super Saiyan. */
 	public static boolean unlocked(Player p, SaiyanForm f) {
+		if (!SaiyanPath.allows(p, f)) {
+			return false; // v0.18.7: the other path's form (Kaioken / Blue Kaioken / UI for the Prince; Blue Evolved / Ultra Ego for Kakarot)
+		}
 		return switch (f) {
 			case BASE, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3 -> true;
 			case KAIOKEN_10 -> has(p, K10); // v0.18.5: time at x4 (v0.18.7: 1:30)
@@ -99,6 +102,8 @@ public final class SaiyanForms {
 			case MASTERED_UI -> has(p, MUI) && has(p, UI) && has(p, SSB);
 			case GREAT_APE -> has(p, APE_WHEEL); // v0.18.5: picking it plays the Power Ball minigame
 			case GOLDEN_GREAT_APE -> false;
+			case SSB_EVOLVED -> has(p, SSB) && has(p, BK); // v0.18.7 Vegeta path: where Blue Kaioken opens (15 min in Blue)
+			case ULTRA_EGO -> has(p, UI) && has(p, SSB); // v0.18.7 Vegeta path: where Ultra Instinct opens (the secret trial)
 		};
 	}
 
@@ -124,7 +129,8 @@ public final class SaiyanForms {
 			case KAIOKEN -> List.of(SaiyanForm.KAIOKEN_1); // v0.18.5: one form, entered at x2; Z raises the step (SaiyanKaioken)
 			case SUPER -> List.of(has(p, FULL) ? SaiyanForm.SSJ_FULL : SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSJ3);
 			case PRIMAL -> List.of(SaiyanForm.SSJ4);
-			case DIVINE -> List.of(SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN);
+			case DIVINE -> SaiyanPath.vegeta(p) ? List.of(SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_EVOLVED, SaiyanForm.ULTRA_EGO)
+					: List.of(SaiyanForm.SSG, SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN);
 			default -> List.of();
 		};
 	}
@@ -281,8 +287,13 @@ public final class SaiyanForms {
 			int pick = s == null ? -1 : (int) s.get(LINE) - 1;
 			SaiyanForm.Line line = pick >= 0 && pick < SaiyanForm.Line.values().length ? SaiyanForm.Line.values()[pick]
 					: has(p, SSJ) ? SaiyanForm.Line.SUPER : SaiyanForm.Line.KAIOKEN;
+			boolean vegeta = SaiyanPath.vegeta(p);
+			if (vegeta && line == SaiyanForm.Line.KAIOKEN) {
+				line = SaiyanForm.Line.SUPER; // v0.18.7: no Kaioken on the Prince's path
+			}
 			List<SaiyanForm> steps = ladder(p, line);
-			return steps.isEmpty() || !unlocked(p, steps.get(0)) ? SaiyanForm.KAIOKEN_1 : steps.get(0);
+			// v0.18.7: with nothing open, the Prince's H asks for Super Saiyan (and says what it still needs)
+			return steps.isEmpty() || !unlocked(p, steps.get(0)) ? (vegeta ? SaiyanForm.SSJ : SaiyanForm.KAIOKEN_1) : steps.get(0);
 		}
 		if (f == SaiyanForm.UI_SIGN) {
 			return SaiyanForm.MASTERED_UI;
@@ -476,13 +487,15 @@ public final class SaiyanForms {
 		}
 		n.progress.put(key, 1L);
 		Saiyan.save(p, n);
+		f = f == null ? null : SaiyanPath.counterpart(SaiyanPath.vegeta(p), f); // v0.18.7: the Prince hears of Blue Evolved / Ultra Ego, never Kaioken
 		if (f == null) {
 			return;
 		}
+		SaiyanForm shown = f;
 		sound(p, SaiyanSounds.KI_CHARGE_START, 0.8f, 1.2f);
 		p.serverLevel().sendParticles(Saiyan.dust(f.auraColor, 1.6f), p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.5, 0.9, 0.5, 0.0);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.unlocked", Component.translatable(f.nameKey()))
-				.withStyle(s -> s.withColor(f.auraColor & 0xFFFFFF).withBold(true)), false);
+				.withStyle(s -> s.withColor(shown.auraColor & 0xFFFFFF).withBold(true)), false);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.unlocked." + f.key).withStyle(ChatFormatting.GRAY), false);
 	}
 
@@ -530,7 +543,10 @@ public final class SaiyanForms {
 	/** The locked forms worth showing next, in climbing order: each line's next step, then Ultra Instinct. Apes and SSJ4 apart. */
 	public static List<SaiyanForm> nextLocked(Player p) {
 		List<SaiyanForm> out = new ArrayList<>();
-		if (!has(p, K10)) { // v0.18.5 Kaioken rework: the next step's progress
+		boolean vegeta = SaiyanPath.vegeta(p); // v0.18.7: the Prince's path has no Kaioken, and Blue Evolved / Ultra Ego for BK / UI
+		if (vegeta) {
+			// no Kaioken steps
+		} else if (!has(p, K10)) { // v0.18.5 Kaioken rework: the next step's progress
 			out.add(SaiyanForm.KAIOKEN_10);
 		} else if (!has(p, K20)) {
 			out.add(SaiyanForm.KAIOKEN_20);
@@ -554,11 +570,11 @@ public final class SaiyanForms {
 			out.add(SaiyanForm.SSB);
 		} else {
 			if (!has(p, BK)) {
-				out.add(SaiyanForm.SSB_KAIOKEN);
+				out.add(vegeta ? SaiyanForm.SSB_EVOLVED : SaiyanForm.SSB_KAIOKEN);
 			}
 			if (!has(p, UI)) {
-				out.add(SaiyanForm.UI_SIGN);
-			} else if (!has(p, MUI)) {
+				out.add(vegeta ? SaiyanForm.ULTRA_EGO : SaiyanForm.UI_SIGN);
+			} else if (!has(p, MUI) && !vegeta) {
 				out.add(SaiyanForm.MASTERED_UI);
 			}
 		}
@@ -598,7 +614,7 @@ public final class SaiyanForms {
 			case SSJ3 -> Component.translatable(k, left(p, T_SSJ2, SaiyanConfig.SSJ3_TICKS));
 			case SSG -> Component.translatable(has(p, SSJ3) ? k + ".ready" : k);
 			case SSB -> Component.translatable(k, left(p, T_SSG, SaiyanConfig.SSB_TICKS));
-			case SSB_KAIOKEN -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
+			case SSB_KAIOKEN, SSB_EVOLVED -> Component.translatable(k, left(p, T_SSB, SaiyanConfig.SSB_KAIOKEN_TICKS));
 			// v0.18.7: "0:42 / 1:30 in Kaioken x4"
 			case KAIOKEN_10 -> Component.translatable(k, spent(p, T_K4, SaiyanConfig.KAIOKEN_X10_TICKS), clock((int) SaiyanConfig.KAIOKEN_X10_TICKS));
 			case KAIOKEN_20 -> Component.translatable(has(p, K10) ? k : k + ".locked", spent(p, T_K10, SaiyanConfig.KAIOKEN_X20_TICKS),
@@ -820,8 +836,8 @@ public final class SaiyanForms {
 			case SSJ4 -> SSJ4;
 			case SSG -> SSG;
 			case SSB -> SSB;
-			case SSB_KAIOKEN -> BK;
-			case UI_SIGN -> UI;
+			case SSB_KAIOKEN, SSB_EVOLVED -> BK; // v0.18.7: Blue Evolved shares Blue Kaioken's unlock
+			case UI_SIGN, ULTRA_EGO -> UI; // ...and Ultra Ego Ultra Instinct's
 			case MASTERED_UI -> MUI;
 			case GREAT_APE -> APE_WHEEL;
 			case KAIOKEN_10 -> K10;
