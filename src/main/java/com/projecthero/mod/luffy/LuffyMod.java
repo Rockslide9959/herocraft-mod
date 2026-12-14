@@ -55,11 +55,13 @@ public final class LuffyMod {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			LuffyKit.endAll(handler.getPlayer());
 			Luffy.forget(handler.getPlayer().getUUID());
+			LuffyLook.forget(handler.getPlayer().getUUID());
 		});
 	}
 
 	public static void clearSessionState() {
 		Luffy.clearSessionState();
+		LuffyLook.clearSessionState(); // v0.18.7 rework: the stretched-limb channel
 	}
 
 	/** {@code /projecthero power tune luffy ...} (op only). */
