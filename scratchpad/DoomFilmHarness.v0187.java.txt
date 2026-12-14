@@ -54,6 +54,8 @@ public final class DoomFilmHarness implements ClientModInitializer {
 	private static BlockPos pad;
 	private static DoctorDoomEntity doom;
 	private static DoombotEntity bot;
+	/** Second line of the flag file "cape": only the cape film. */
+	private static boolean capeOnly;
 
 	@Override
 	public void onInitializeClient() {
@@ -62,7 +64,9 @@ public final class DoomFilmHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			out = new File(Files.readString(flag).trim());
+			String[] lines = Files.readString(flag).trim().split("\R");
+			out = new File(lines[0].trim());
+			capeOnly = lines.length > 1 && lines[1].trim().equals("cape");
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
@@ -260,6 +264,7 @@ public final class DoomFilmHarness implements ClientModInitializer {
 		server(p -> look(p, c.add(-1.2, 1.8, -4.2), c.add(0, 1.2, 0)));
 		ticks(20);
 		shot("doom_back_cape");
+		if (!capeOnly) {
 		server(p -> doom.debugSetPhase(p.serverLevel(), 4));
 		server(p -> look(p, c.add(0, 1.9, 2.6), c.add(0, 2.0, 0)));
 		ticks(20);
@@ -270,6 +275,7 @@ public final class DoomFilmHarness implements ClientModInitializer {
 		server(p -> doom.becomeGod(0.1f));
 		ticks(10);
 		shot("doom_god_emperor");
+		}
 		// ---- the cape in motion: a circuit, turns, a climb, then a billow
 		server(p -> {
 			doom.debugSetPhase(p.serverLevel(), 1);
@@ -308,6 +314,9 @@ public final class DoomFilmHarness implements ClientModInitializer {
 			ticks(1);
 		}
 		stop();
+		if (capeOnly) {
+			return;
+		}
 		server(p -> {
 			doom.discard();
 			// a Doombot

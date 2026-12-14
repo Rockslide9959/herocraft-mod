@@ -407,7 +407,8 @@ public class DoctorDoomEntity extends Monster {
 		}
 		// the phase thresholds
 		float fraction = getHealth() / getMaxHealth();
-		int want = Math.min(DoomTuning.phaseFor(fraction), allowGod ? 5 : 4);
+		// the floors leave him exactly on a threshold; float rounding may put the fraction a hair above it
+		int want = Math.min(DoomTuning.phaseFor(fraction - 1.0e-4f), allowGod ? 5 : 4);
 		if (!allowGod && phase() >= 4 && fraction <= DoomTuning.PHASE_AT[4] + 1.0e-4f) {
 			beginDefeat(level);
 			return;
@@ -1430,6 +1431,7 @@ public class DoctorDoomEntity extends Monster {
 	public void debugSetPhase(ServerLevel level, int p) {
 		entityData.set(PHASE, (byte) Mth.clamp(p, 1, 5));
 		setFlag(FLAG_CRACKED, p >= 4);
+		setFlag(FLAG_GOD, p >= 5);
 		float f = DoomTuning.PHASE_AT[Mth.clamp(p, 1, 5) - 1];
 		super.setHealth(getMaxHealth() * f);
 		startAction(IDLE);

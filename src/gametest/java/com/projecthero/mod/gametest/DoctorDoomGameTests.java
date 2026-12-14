@@ -126,6 +126,19 @@ public class DoctorDoomGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void restingOnAFloorStartsTheNextPhase(GameTestHelper helper) {
+		DoctorDoomEntity d = spawnDoom(helper, true, false, true);
+		d.debugSetPhase(helper.getLevel(), 3);
+		smash(helper.getLevel(), d);
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(d.action() == DoctorDoomEntity.TRANSITION && d.pendingPhase() == 4,
+					"held on the 35% floor he changes into phase 4 (action " + d.action() + ", pending " + d.pendingPhase() + ")");
+			d.discard();
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void earlyDoomNeverReachesPhaseFive(GameTestHelper helper) {
 		DoctorDoomEntity d = spawnDoom(helper, false, true, true);
