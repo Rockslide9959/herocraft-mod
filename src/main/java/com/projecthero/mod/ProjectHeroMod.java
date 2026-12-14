@@ -189,6 +189,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.rogue.RogueMod.initialize(); // v0.18.2: Rogue -- her suit, the steal list, damage, flight payload, her place in the Mutant pool
 		com.projecthero.mod.mutant.MutantMod.initialize(); // v0.18.2: the Mutants -- the X-Gene and its awakening scene
 		com.projecthero.mod.worthy.WorthyMod.initialize(); // v0.17.7: Thor x Super Soldier -- lending Mjolnir / Stormbreaker, the lent-weapon kits
+		com.projecthero.mod.combat.HeroToughness.initialize(); // v0.18.7: S-tier 80% cut factor + one no-fall-damage rule for the free fliers
 		com.projecthero.mod.sentry.SentryMod.initialize(); // v0.17.5: Sentry & the Void -- serum, vat, void matter, gamerule, payloads
 		com.projecthero.mod.beamclash.BeamClash.initialize(); // v0.17.3
 		com.projecthero.mod.saiyan.kit.SaiyanSpiritBomb.initialize(); // v0.17.3: the Spirit Bomb (Shift+Z)

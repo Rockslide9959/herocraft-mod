@@ -83,3 +83,6 @@ aim stays true, and a seven-colour ribbon that always faces the viewer streams f
 Static per-player maps (`RETURNS`, `LAST_TICK`) are cleared on revert and in `clearSessionState`. The sunlight and overload clocks
 are guarded against double ticks. Lang covers `projecthero.omnitrix.chromastone.<move>` + `.desc`, the guide entry, the role and
 passive/weakness lines, the action-bar messages and the HUD labels.
+
+### v0.18.7 -- no fall damage
+Chromastone flies at will (Light Flight), so as Chromastone he never takes fall damage (`HeroToughness`, rule `chromastone`).

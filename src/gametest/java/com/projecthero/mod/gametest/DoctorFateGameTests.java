@@ -165,7 +165,7 @@ public class DoctorFateGameTests implements FabricGameTest {
 			p.setHealth(40f);
 			p.invulnerableTime = 0;
 			p.hurt(p.damageSources().magic(), 10f);
-			helper.assertTrue(Math.abs(p.getHealth() - 36f) < 0.1f, "v0.18.3: 60% off a hit (10 -> 4), health " + p.getHealth());
+			helper.assertTrue(Math.abs(p.getHealth() - 38f) < 0.1f, "v0.18.7: 80% off a hit (10 -> 2), health " + p.getHealth());
 			p.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 1));
 			p.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 1));
 		});
@@ -649,7 +649,7 @@ public class DoctorFateGameTests implements FabricGameTest {
 		p.setHealth(20f);
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().fall(), 4f);
-		helper.assertTrue(p.getHealth() < 20f, "helmet off (no lockout): falls hurt as usual");
+		helper.assertTrue(Math.abs(p.getHealth() - 20f) < 0.01f, "v0.18.7: helmet off too, no fall damage while he holds the power");
 		p.discard();
 		helper.succeed();
 	}

@@ -61,8 +61,8 @@ public final class SentryConfig {
 	public static final double SENTRY_HEALTH_BONUS = 20.0;
 	public static final double VOID_HEALTH_BONUS = 20.0;
 	/** Damage taken is cut by this (Kryptonian: 80%). */
-	public static final float SENTRY_RESIST = 0.70f;
-	public static final float VOID_RESIST = 0.75f;
+	public static final float SENTRY_RESIST = com.projecthero.mod.combat.HeroToughness.DAMAGE_RESIST; // v0.18.7: 80%, as Thor (was 70%)
+	public static final float VOID_RESIST = com.projecthero.mod.combat.HeroToughness.DAMAGE_RESIST; // v0.18.7: 80% (was 75%)
 	public static final double SENTRY_MELEE_BONUS = 12.0;
 	public static final double VOID_MELEE_BONUS = 16.0;
 	public static final double SPEED_BONUS = 0.30;
