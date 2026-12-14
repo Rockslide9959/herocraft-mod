@@ -353,7 +353,8 @@ public final class ElasticityClient {
 				aimPart(m.rightLeg, d, bodyYaw);
 			} else {
 				aimPart(m.rightArm, d, bodyYaw);
-				if (mode == ElasticityHandlers.ARM_BOTH || mode == ElasticityHandlers.ARM_HOLD_BOTH) {
+				if (mode == ElasticityHandlers.ARM_BOTH || mode == ElasticityHandlers.ARM_HOLD_BOTH
+						|| (mode == ElasticityHandlers.ARM_GATLING && luffyLimb(p))) {
 					// v0.18.7: the left arm to the same point, from the left shoulder (10 px to the left of the right one)
 					float yr = bodyYaw * Mth.DEG_TO_RAD;
 					Vec3 side = new Vec3(-Mth.cos(yr), 0, -Mth.sin(yr)).scale(10.0 / 16.0 * p.getScale());
@@ -406,6 +407,11 @@ public final class ElasticityClient {
 		}
 	}
 
+
+	/** v0.18.7: Luffy's Gatling and Storm aim both arms at the point each jab lands (Elasticity's own barrage keeps its look). */
+	private static boolean luffyLimb(Player p) {
+		return com.projecthero.mod.luffy.Luffy.hasPower(p);
+	}
 	/**
 	 * Whether {@code p}'s right (or left) arm is stretched out right now -- first person then draws that real arm
 	 * ({@code ElasticityFirstPersonArmMixin}). Single-arm moves stretch the right arm; Double-Fist / held two-arm moves and
