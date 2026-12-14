@@ -64,6 +64,7 @@ public final class DinoFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camRel, camPos, camLook;
 	public static volatile double camY = 1.2;
 	private static final List<ZordEntity> STILLS = new ArrayList<>();
+	private static int now;
 
 	@Override
 	public void onInitializeClient() {
@@ -189,14 +190,20 @@ public final class DinoFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	/** Clears move m's cooldown now (ready next tick) and uses it two ticks later. */
 	private static void move(Minecraft mc, int m) {
 		server(mc, p -> {
 			ZordEntity z = Zords.zordOf(p);
 			if (z != null) {
 				z.setCooldown(m, 1);
-				ZordActions.use(p, z, m);
 			}
 		});
+		at(now + 2, () -> server(mc, p -> {
+			ZordEntity z = Zords.zordOf(p);
+			if (z != null) {
+				ZordActions.use(p, z, m);
+			}
+		}));
 	}
 
 	private static void forward(Minecraft mc, boolean on) {
@@ -206,17 +213,7 @@ public final class DinoFilmHarness implements ClientModInitializer {
 
 	// ---------------------------------------------------------------- 1: stills of the five Zords
 	private static int planStills(Minecraft mc, int t) {
-		at(t, () -> server(mc, p -> {
-			become(p, Energem.RED_ENERGEM);
-			ServerLevel sl = p.serverLevel();
-			int i = 0;
-			for (Kind k : Kind.values()) {
-				ZordEntity z = Zords.spawn(sl, p, k, new Vec3(base.getX() + 40 + i * 16, base.getY(), base.getZ() + 0.5), 180f);
-				z.setState(ZordEntity.STATE_ACTIVE);
-				STILLS.add(z);
-				i++;
-			}
-		}));
+		at(t, () -> server(mc, p -> become(p, Energem.RED_ENERGEM)));
 		at(t + 2, () -> {
 			mc.options.hideGui = true;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -225,7 +222,16 @@ public final class DinoFilmHarness implements ClientModInitializer {
 		String[] kn = { "trex", "para", "stego", "raptor", "tricera" };
 		for (int i = 0; i < 5; i++) {
 			int k = i;
-			Vec3 c = new Vec3(base.getX() + 40 + i * 16, base.getY() + 3, base.getZ() + 0.5);
+			Vec3 c = new Vec3(base.getX() + 0.5, base.getY() + 3, base.getZ() - 13.5);
+			at(s + k * 30 - 6, () -> server(mc, p -> {
+				for (ZordEntity z : STILLS) {
+					z.discard();
+				}
+				STILLS.clear();
+				ZordEntity z = Zords.spawn(p.serverLevel(), p, Kind.values()[k], new Vec3(c.x, base.getY(), c.z), 180f);
+				z.setState(ZordEntity.STATE_ACTIVE);
+				STILLS.add(z);
+			}));
 			Vec3[] views = { new Vec3(-5, 2, -11), new Vec3(12, 1, 0), new Vec3(5, 3, 11) };
 			String[] vn = { "front", "side", "back" };
 			for (int v = 0; v < 3; v++) {
@@ -238,6 +244,7 @@ public final class DinoFilmHarness implements ClientModInitializer {
 			}
 		}
 		int end = s + 150 + 4;
+		at(s - 8, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 12.5, 180f, 0f)));
 		at(end, () -> {
 			camPos = null;
 			camLook = null;
@@ -245,6 +252,7 @@ public final class DinoFilmHarness implements ClientModInitializer {
 				for (ZordEntity z : STILLS) {
 					z.discard();
 				}
+				STILLS.clear();
 			});
 		});
 		return end + 4;
@@ -471,6 +479,7 @@ public final class DinoFilmHarness implements ClientModInitializer {
 		if (s % 10 == 0) {
 			mc.getToasts().clear();
 		}
+		now = s;
 		List<Runnable> todo = AT.remove(s);
 		if (todo != null) {
 			todo.forEach(Runnable::run);
