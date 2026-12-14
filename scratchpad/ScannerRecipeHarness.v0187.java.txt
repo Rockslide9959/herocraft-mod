@@ -1,0 +1,181 @@
+// v0.18.7 Meteor Scanner recipe still: the JEI recipe view.
+// To use: copy to src/client/java/com/projecthero/mod/client/ScannerRecipeHarness.java, add it to fabric.mod.json client
+// entrypoints, add JEI as modLocalRuntime, write run/scanner.flag = <out dir>. Remove all of that before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/ScannerRecipeHarness.v0187.java.txt. */
+public final class ScannerRecipeHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("scanner.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(ScannerRecipeHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "scanner-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			try {
+				prev.run();
+				r.run();
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] step failed: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(960, 540);
+				mc.execute(ScannerRecipeHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+		}
+		if (t == 46) {
+			buildPlan(mc);
+		}
+		if (t < 60) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (PLAN.size() > 0) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, x * s);
+			fy.setDouble(mc.mouseHandler, y * s);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static void jeiShow() {
+		try {
+			mezz.jei.api.runtime.IJeiRuntime rt = com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin.runtime;
+			if (rt == null) {
+				System.out.println("[HARNESS] JEI runtime missing");
+				return;
+			}
+			var focus = rt.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
+					mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(com.projecthero.mod.omnitrix.item.OmnitrixItems.METEOR_SCANNER));
+			rt.getRecipesGui().show(focus);
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] JEI show failed: " + e);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		at(4, () -> server(mc, p -> p.setGameMode(GameType.SURVIVAL)));
+		at(30, ScannerRecipeHarness::jeiShow);
+		at(34, () -> mouse(mc, 4, 4));
+		at(60, () -> shot(mc, "meteor_scanner_recipe"));
+		at(70, () -> mc.setScreen(null));
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("SCAN_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(17051L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

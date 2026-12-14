@@ -86,7 +86,7 @@ public class DinoChargeGameTests implements FabricGameTest {
 		helper.assertTrue(RangerPhrases.match("Energize!") == RangerPhrases.Spoken.TRANSFORM, "the short call");
 		helper.assertTrue(RangerPhrases.match("Power down!") == RangerPhrases.Spoken.DETRANSFORM, "the way back");
 		helper.assertTrue(RangerPhrases.match("Megazord Formation!") == RangerPhrases.Spoken.MEGAZORD, "the Megazord call");
-		for (Energem k : Energem.values()) {
+		for (com.projecthero.mod.miraculous.Kwami k : com.projecthero.mod.miraculous.Kwami.values()) {
 			helper.assertTrue(Energem.byId(k.id) == null, k.id + ": no Energem left among the Kwami (v0.18.7)");
 		}
 		for (Energem k : RANGERS) {

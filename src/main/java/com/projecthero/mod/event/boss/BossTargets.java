@@ -50,7 +50,8 @@ public final class BossTargets {
 		}
 		if (target instanceof Player p) {
 			// v0.17.5: a knocked-down squad member is out of the fight -- no boss aims at them or keeps them in its threat table
-			return !p.getAbilities().invulnerable && !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p);
+			return !p.getAbilities().invulnerable && !com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)
+					&& !com.projecthero.mod.ghostrider.GhostRider.inPillar(p); // v0.18.7: a Ghost Rider reforming in his hellfire pillar
 		}
 		if (target instanceof Enemy) {
 			// the raid's own horde, other bosses, and wild monsters -- a player's Shadow Servant is not an Enemy

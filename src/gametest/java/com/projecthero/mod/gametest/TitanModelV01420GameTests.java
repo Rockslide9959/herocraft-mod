@@ -92,7 +92,9 @@ public class TitanModelV01420GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = TitanEntity.DEATH_TICKS + 40)
+	// v0.18.7: its own batch -- the collapsing body (posed hit-boxes since the Titan body-box change) reaches 16 blocks along its fall,
+	// into neighbouring tests, whose entity clean-up removed it mid-collapse on CI
+	@GameTest(template = EMPTY_STRUCTURE, batch = "titan_death_collapse", timeoutTicks = TitanEntity.DEATH_TICKS + 40)
 	public void deathCollapseKeepsTheBodyUntilItHasFallen(GameTestHelper helper) {
 		TitanEntity titan = TitanEntityTypes.TITAN.create(helper.getLevel());
 		titan.moveTo(helper.absoluteVec(new Vec3(1.5, 2.0, 1.5)));

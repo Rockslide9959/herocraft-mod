@@ -744,8 +744,8 @@ public final class Asta {
 		}
 		inv.setChanged();
 		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position().add(0, 1.0, 0);
-		level.sendParticles(dust(BLACK, 1.2f), c.x, c.y, c.z, 14, 0.3, 0.5, 0.3, 0.0);
+		Vec3 c = player.position().add(0, 0.7, 0); // at the hip, below his eyes (first person stays clear)
+		level.sendParticles(dust(BLACK, 1.0f), c.x, c.y, c.z, 12, 0.3, 0.25, 0.3, 0.0);
 		sound(level, c, SoundEvents.BOOK_PAGE_TURN, 1.0f, 1.2f);
 		sound(level, c, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.6f, 0.8f);
 		player.displayClientMessage(Component.translatable("message.projecthero.asta.sword", Component.translatable(w.nameKey()))
@@ -834,7 +834,7 @@ public final class Asta {
 		// the Black forms' look: a little black smoke off him
 		if (f.black() && player.tickCount % 4 == 0) {
 			ServerLevel level = (ServerLevel) player.level();
-			level.sendParticles(dust(f == AstaForm.DEVIL_UNION ? RED : BLACK, 0.9f), player.getX(), player.getY() + 1.0, player.getZ(), 1, 0.3, 0.6, 0.3, 0.0);
+			level.sendParticles(dust(f == AstaForm.DEVIL_UNION ? RED : BLACK, 0.9f), player.getX(), player.getY() + 0.8, player.getZ(), 1, 0.3, 0.35, 0.3, 0.0);
 		}
 		AstaMoves.tick(player);
 		if (player.tickCount % 20 == 0) {

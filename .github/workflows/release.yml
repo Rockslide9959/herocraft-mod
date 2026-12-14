@@ -112,9 +112,9 @@ jobs:
         with:
           cache-read-only: true
       - run: chmod +x ./gradlew
-      - run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
+      - run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
       - name: build the jars (tests run in the parallel "test" job)
-        run: ./gradlew build -x runGameTest --console=plain
+        run: ./gradlew build -x runGameTest -x remapSourcesJar --console=plain
       - uses: actions/upload-artifact@v7
         with:
           name: jars

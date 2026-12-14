@@ -50,8 +50,15 @@ public final class GhostRiderConfig {
 	public static final int OUT_OF_COMBAT_TICKS = 100;
 	/** ... and no hostile monster is this close. */
 	public static final double REVERT_HOSTILE_RANGE = 20.0;
-	/** A death he cheated leaves him on this much health. */
-	public static final float DEATH_SAVE_HEALTH = 6f;
+	/**
+	 * v0.18.7 (user: "at night he's immortal"): a killing blow on the full Spirit at night turns him into a pillar of hellfire for
+	 * this long (can't act, can't be hit, monsters lose him) ...
+	 */
+	public static final int PILLAR_TICKS = 60;
+	/** ... and he reforms with this share of his max health. */
+	public static final float REFORM_HEALTH_FRACTION = 0.5f;
+	/** v0.18.7: the Half Spirit (by day) hits at this share with every move, and his melee bonus is scaled the same. */
+	public static final float HALF_POWER = 0.7f;
 	/** The contract's blood price: max health lost until the first transformation (5 hearts). */
 	public static final double BLOOD_PRICE = 10.0;
 
@@ -130,8 +137,8 @@ public final class GhostRiderConfig {
 	public static final int PUNCH_BURN_SECONDS = 5;
 	/**
 	 * v0.16.5 (user): "he can't transform during the day, during the day he can use his moves but only at 60% strength".
-	 * As a human (day or night) his moves do this share of their damage; by day the Spirit can't rise, and sunrise sends
-	 * it back.
+	 * As a human (day or night) his moves do this share of their damage. v0.18.7: by day H raises the Half Spirit
+	 * ({@link #HALF_POWER}), and sunrise drops the full Spirit to it.
 	 */
 	public static final float HUMAN_POWER = 0.6f;
 

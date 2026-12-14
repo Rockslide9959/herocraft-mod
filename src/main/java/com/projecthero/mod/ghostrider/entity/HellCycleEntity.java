@@ -141,8 +141,9 @@ public class HellCycleEntity extends Mob {
 
 	@Override
 	protected float getRiddenSpeed(Player player) {
-		// the rider's sprint reaches both sides (the client simulates the bike, the server checks its moves)
-		return (float) (player.isSprinting() ? GhostRiderConfig.cycleSpeedFor(GhostRiderConfig.CYCLE_SPRINT_BPS)
+		// the rider's sprint reaches both sides (the client simulates the bike, the server checks its moves);
+		// v0.18.7 (user): the Half Spirit loses the top-speed boost (the full Spirit and the human, as before, keep it)
+		return (float) (player.isSprinting() && !com.projecthero.mod.ghostrider.GhostRider.halfSpirit(player) ? GhostRiderConfig.cycleSpeedFor(GhostRiderConfig.CYCLE_SPRINT_BPS)
 				: getAttributeValue(Attributes.MOVEMENT_SPEED));
 	}
 

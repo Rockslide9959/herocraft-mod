@@ -19,7 +19,7 @@ public final class AstaRenderers {
 		EntityRendererRegistry.register(AstaItems.ARCHIVIST, ctx -> new TowerMageRenderer<>(ctx, e -> TowerMageRenderer.ARCHIVIST));
 		EntityRendererRegistry.register(AstaItems.CURSED_GRIMOIRE, CursedGrimoireRenderer::new);
 		EntityRendererRegistry.register(AstaItems.GRIMOIRE_DEVIL, GrimoireDevilRenderer::new);
-		EntityRendererRegistry.register(AstaItems.SPELL, ctx -> new ThrownItemRenderer<>(ctx, 1.0f, true));
+		EntityRendererRegistry.register(AstaItems.SPELL, ctx -> new ThrownItemRenderer<>(ctx, 0.6f, true));
 		BlockRenderLayerMap.INSTANCE.putBlock(AstaItems.GRIMOIRE_ALTAR, RenderType.cutout());
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {

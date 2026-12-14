@@ -86,8 +86,8 @@ public final class GhostRiderCombat {
 			return false;
 		}
 		boolean boss = isBoss(target);
-		// v0.16.5 (user): as a human (by day) his moves hit at 60%
-		float dmg = damage * (GhostRider.transformed(owner) ? 1f : GhostRiderConfig.HUMAN_POWER);
+		// v0.16.5 (user): as a human his moves hit at 60%; v0.18.7: the Half Spirit (by day) at 70%, the full Spirit at 100%
+		float dmg = damage * GhostRider.powerFactor(owner);
 		if (boss) {
 			dmg = Math.min(dmg, target.getMaxHealth() * GhostRiderConfig.BOSS_MAX_FRACTION_PER_HIT);
 		}

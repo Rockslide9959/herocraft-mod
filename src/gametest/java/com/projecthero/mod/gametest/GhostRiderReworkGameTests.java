@@ -28,7 +28,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.16.5 Ghost Rider rework (the user's list): +11 melee, Regeneration III paid in Hellfire, Superman's sun rate for
- * Hellfire, double hunger, no turning back in combat or near monsters, the death he cheats and the lock until dawn, the
+ * Hellfire, double hunger, no turning back in combat or near monsters, v0.18.7 day and night (the hellfire pillar at night, the
+ * mortal Half Spirit by day, sunrise), the
  * Hellfire Blast as a projectile, and the bike's new keys and numbers. Mock players are not ticked by the server, so
  * time-based checks drive {@link GhostRider#tick} themselves. The revert test sits in its own batch: it looks 20 blocks
  * out for monsters, and other tests' zombies would be that close in the shared grid.
@@ -201,63 +202,145 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 		});
 	}
 
-	// ---------------------------------------------------------------- death
+	// ---------------------------------------------------------------- death (v0.18.7 day and night)
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void heCannotDieAndTheSpiritHoldsOnUntilDawn(GameTestHelper helper) {
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = GhostRiderConfig.PILLAR_TICKS + 40)
+	public void atNightAKillingBlowIsAPillarThenHeReforms(GameTestHelper helper) {
 		ServerPlayer p = rider(helper, 2.5, 2.0, 2.5);
-		long day = GhostRider.dayTime(p);
+		helper.assertTrue(GhostRider.fullSpirit(p) && GhostRider.immortalNow(p), "midnight, the full Spirit: immortal");
+		Zombie z = zombie(helper, 2.5, 2.0, 5.5);
+		z.setTarget(p);
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().generic(), 500f);
-		helper.assertTrue(p.isAlive() && !p.isDeadOrDying(), "transformed: a killing blow doesn't kill");
-		helper.assertTrue(Math.abs(p.getHealth() - GhostRiderConfig.DEATH_SAVE_HEALTH) < 0.01f, "left on 6 health, got " + p.getHealth());
-		long lock = GhostRider.state(p).dayLockUntil;
-		helper.assertTrue(lock == GhostRider.nextSunrise(day), "locked until the next sunrise: " + lock + " (day time " + day + ")");
-		helper.assertTrue("message.projecthero.ghost_rider.revert_locked".equals(GhostRider.revertRefusal(p)), "H can't turn him back");
-		GhostRider.tickDayLock(p, lock - 6000L); // the night before
-		helper.assertTrue(GhostRider.dayLocked(p), "still night: still locked");
-		GhostRider.tickDayLock(p, lock + 13000L); // sunset the next day... (night, still past the lock)
-		helper.assertTrue(GhostRider.dayLocked(p), "night: still locked");
-		GhostRider.tickDayLock(p, lock + 1000L);
-		helper.assertFalse(GhostRider.dayLocked(p), "morning: the lock lifts");
-		// the lock is persistent state (it survives a relog through the codec)
-		GhostRiderState locked = GhostRider.state(p).copy();
-		locked.dayLockUntil = 12345L;
-		var json = GhostRiderState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, locked).getOrThrow();
-		helper.assertTrue(GhostRiderState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow().dayLockUntil == 12345L,
-				"day_lock_until round-trips the codec");
+		helper.assertTrue(p.isAlive() && !p.isDeadOrDying(), "a killing blow at night doesn't kill");
+		helper.assertTrue(GhostRider.inPillar(p), "he is a pillar of hellfire");
+		helper.assertTrue(GhostRider.pillarTicksLeft(p) == GhostRiderConfig.PILLAR_TICKS, "for 3 s: " + GhostRider.pillarTicksLeft(p));
+		helper.assertTrue(z.getTarget() == null, "the monster drops him");
+		helper.assertFalse(com.projecthero.mod.event.boss.BossTargets.isVictim(z, p), "and no boss can pick him");
+		float held = p.getHealth();
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().mobAttack(z), 50f);
+		helper.assertTrue(p.getHealth() == held, "the pillar can't be hit");
+		GhostRider.toggleForm(p);
+		helper.assertTrue(GhostRider.inPillar(p) && GhostRider.fullSpirit(p), "nothing to change while reforming");
+		helper.runAfterDelay(GhostRiderConfig.PILLAR_TICKS + 2, () -> {
+			GhostRider.tick(p);
+			helper.assertFalse(GhostRider.inPillar(p), "the pillar burns out");
+			float want = p.getMaxHealth() * GhostRiderConfig.REFORM_HEALTH_FRACTION;
+			helper.assertTrue(Math.abs(p.getHealth() - want) < 0.01f, "reformed on half his max health: " + want + ", got " + p.getHealth());
+			helper.assertTrue(GhostRider.fullSpirit(p), "still the full Spirit");
+			// no limit at night: the next killing blow is a pillar again
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().generic(), 500f);
+			helper.assertTrue(p.isAlive() && GhostRider.inPillar(p), "and again");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theVoidAndKillStillKillAtNight(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 2.5, 2.0, 2.5);
+		p.hurt(p.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+		helper.assertTrue(p.isDeadOrDying() && !GhostRider.inPillar(p), "the void kills the full Spirit at night");
+		ServerPlayer q = rider(helper, 5.5, 2.0, 2.5);
+		q.hurt(q.damageSources().genericKill(), Float.MAX_VALUE);
+		helper.assertTrue(q.isDeadOrDying(), "/kill too");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theSpiritOnlyRisesAtNight(GameTestHelper helper) {
+	public void byDayTheHalfSpiritDies(GameTestHelper helper) {
 		ServerPlayer p = mock(helper, 2.5, 2.0, 2.5);
 		GhostRider.grant(p);
-		Zombie z = zombie(helper, 2.5, 2.0, 5.5);
-		// all in this one tick, so the borrowed noon never reaches another test
-		GhostRider.testDayTime = 6000L;
+		GhostRider.testDayTime = 6000L; // all in this one tick, so the borrowed noon never reaches another test
 		try {
 			GhostRider.toggleForm(p);
-			helper.assertFalse(GhostRider.transformed(p), "H in daylight: the Spirit stays down");
-			float hp = z.getHealth();
-			com.projecthero.mod.ghostrider.GhostRiderCombat.strike(p, z, p.position(), 10f, 0.0, 0.0, 0);
-			helper.assertTrue(Math.abs((hp - z.getHealth()) - 6f) < 0.6f, "a human's move hits at 60%: took " + (hp - z.getHealth()));
+			helper.assertTrue(GhostRider.halfSpirit(p), "H by day: the Half Spirit");
+			helper.assertFalse(GhostRider.immortalNow(p), "mortal by day");
 			p.invulnerableTime = 0;
 			p.hurt(p.damageSources().generic(), 500f);
-			helper.assertTrue(p.isAlive() && !GhostRider.transformed(p) && GhostRider.state(p).dayLockUntil == 0L,
-					"a daylight death: still saved, but he stays human");
-			// sunrise drives the Spirit back
-			GhostRider.testDayTime = 18000L;
-			GhostRider.transform(p);
-			GhostRiderState n = GhostRider.state(p).copy();
-			n.formChangeAt = helper.getLevel().getGameTime() - 400L;
-			p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
-			GhostRider.testDayTime = 6000L;
-			GhostRider.tick(p);
-			helper.assertFalse(GhostRider.transformed(p), "sunrise: back to human");
+			helper.assertTrue(p.isDeadOrDying() && !GhostRider.inPillar(p), "a killing blow by day kills");
 		} finally {
 			GhostRider.testDayTime = 18000L;
 		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theHalfSpiritHitsAtSeventyAndTakesForty(GameTestHelper helper) {
+		ServerPlayer p = mock(helper, 2.5, 2.0, 2.5);
+		GhostRider.grant(p);
+		double base = p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+		Zombie z = zombie(helper, 2.5, 2.0, 5.5);
+		GhostRider.testDayTime = 6000L;
+		try {
+			float hp = z.getHealth();
+			com.projecthero.mod.ghostrider.GhostRiderCombat.strike(p, z, p.position(), 10f, 0.0, 0.0, 0);
+			helper.assertTrue(Math.abs((hp - z.getHealth()) - 6f) < 0.6f, "a human's move hits at 60%: took " + (hp - z.getHealth()));
+			GhostRider.transform(p);
+			helper.assertTrue(GhostRider.halfSpirit(p), "by day the change is the Half Spirit");
+			z.setHealth(100f);
+			z.invulnerableTime = 0;
+			com.projecthero.mod.ghostrider.GhostRiderCombat.strike(p, z, p.position(), 10f, 0.0, 0.0, 0);
+			helper.assertTrue(Math.abs((100f - z.getHealth()) - 7f) < 0.6f, "the Half Spirit's move hits at 70%: took " + (100f - z.getHealth()));
+			helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_DAMAGE) - (base + 11.0 * GhostRiderConfig.HALF_POWER)) < 1.0e-4,
+					"+7.7 melee in the Half Spirit, got " + (p.getAttributeValue(Attributes.ATTACK_DAMAGE) - base));
+			helper.assertTrue(Math.abs(com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p) - com.projecthero.mod.combat.HeroToughness.A_TIER_FACTOR) < 1.0e-4f,
+					"the A-tier 60% cut: takes " + com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p));
+			helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - 0.4f) < 1.0e-4f, "registered with HeroToughness");
+			// a real hit: 10 generic (no difficulty scaling), 40% of it, then his built-in armour
+			p.setHealth(p.getMaxHealth());
+			p.invulnerableTime = 0;
+			float before = p.getHealth();
+			p.hurt(p.damageSources().generic(), 10f);
+			float expected = p.damageSources().generic().is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR) ? 4f
+					: net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, 4f, p.damageSources().generic(),
+							(float) p.getAttributeValue(Attributes.ARMOR), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+			helper.assertTrue(Math.abs((before - p.getHealth()) - expected) < 0.2f, "a hit lands at 40% (" + expected + " after armour), took "
+					+ (before - p.getHealth()));
+			// the bike: no top-speed boost in the Half Spirit
+			helper.assertTrue(GhostRider.powerFactor(p) == GhostRiderConfig.HALF_POWER, "70%");
+		} finally {
+			GhostRider.testDayTime = 18000L;
+		}
+		// at night the full Spirit: 100% and the 80% cut
+		GhostRider.toggleForm(p);
+		helper.assertTrue(GhostRider.fullSpirit(p), "H at night in the Half Spirit: the full Spirit rises");
+		helper.assertTrue(Math.abs(com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p) - 0.2f) < 1.0e-4f, "80% cut");
+		helper.assertTrue(com.projecthero.mod.combat.HeroToughness.takenFactor(p) == 1f, "(its own cut, not the A tier twice)");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sunriseDropsTheSpiritToTheHalfSpirit(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 2.5, 2.0, 2.5);
+		helper.assertTrue(GhostRider.fullSpirit(p), "the full Spirit at midnight");
+		GhostRider.testDayTime = 6000L;
+		try {
+			GhostRider.tick(p);
+			helper.assertTrue(GhostRider.halfSpirit(p), "sunrise: down to the Half Spirit, not human");
+			helper.assertFalse(GhostRider.immortalNow(p), "from now on he can die");
+			helper.assertTrue(GhostRider.state(p).halfShift, "the body unfolds, the skull stays");
+		} finally {
+			GhostRider.testDayTime = 18000L;
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void oldSavesWithTheDawnLockLoadCleanly(GameTestHelper helper) {
+		com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+		json.addProperty("has_power", true);
+		json.addProperty("transformed", true);
+		json.addProperty("day_lock_until", 48000L);
+		GhostRiderState s = GhostRiderState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+		helper.assertTrue(s.hasPower && s.transformed && !s.half && s.pillarUntil == 0L, "the v0.16.5 lock is ignored");
+		GhostRiderState n = s.copy();
+		n.half = true;
+		n.pillarUntil = 1234L;
+		var out = GhostRiderState.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, n).getOrThrow();
+		GhostRiderState back = GhostRiderState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, out).getOrThrow();
+		helper.assertTrue(back.half && back.pillarUntil == 1234L, "the new fields round-trip");
 		helper.succeed();
 	}
 
@@ -279,18 +362,13 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void aHumanDeathCallsTheSpiritOut(GameTestHelper helper) {
+	public void aHumanDiesAtNight(GameTestHelper helper) {
 		ServerPlayer p = mock(helper, 2.5, 2.0, 2.5);
 		GhostRider.grant(p);
 		helper.assertFalse(GhostRider.transformed(p), "human");
+		helper.assertFalse(GhostRider.immortalNow(p), "the human is mortal, night or day");
 		p.hurt(p.damageSources().generic(), 500f);
-		helper.assertTrue(p.isAlive() && !p.isDeadOrDying(), "human: a killing blow doesn't kill either");
-		helper.assertTrue(GhostRider.transformed(p), "the Spirit takes over");
-		helper.assertTrue(GhostRider.dayLocked(p), "and holds on until dawn");
-		ServerPlayer q = mock(helper, 5.5, 2.0, 2.5);
-		GhostRider.grant(q);
-		q.hurt(q.damageSources().genericKill(), Float.MAX_VALUE);
-		helper.assertTrue(q.isDeadOrDying(), "/kill still kills");
+		helper.assertTrue(p.isDeadOrDying() && !GhostRider.transformed(p), "v0.18.7: a killing blow kills the human (no more cheated deaths)");
 		helper.succeed();
 	}
 

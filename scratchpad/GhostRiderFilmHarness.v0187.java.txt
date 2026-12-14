@@ -1,0 +1,312 @@
+// TEMP-HARNESS copy (v0.18.7 Ghost Rider day and night: the Half Spirit stills, a day death, the night pillar + reform, the sunrise drop).
+//   node scratchpad/vegeta_film_harness_v0187.js install GhostRiderFilmHarness GhostRiderFilmCamMixin
+//   write run/grfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove GhostRiderFilmHarness GhostRiderFilmCamMixin
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ghostrider.GhostRider;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/grfilm.flag = "<out dir>". */
+public final class GhostRiderFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 2;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("grfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(GhostRiderFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "grfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static net.minecraft.world.entity.monster.Zombie zombie;
+
+	private static void spawnZombie(ServerPlayer p) {
+		if (zombie != null) {
+			zombie.discard();
+		}
+		zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(p.serverLevel());
+		zombie.moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 2.0, 0f, 0f);
+		zombie.setNoAi(true);
+		zombie.setPersistenceRequired();
+		p.serverLevel().addFreshEntity(zombie);
+		zombie.setTarget(p);
+	}
+
+	private static void lethal(ServerPlayer p) {
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().mobAttack(zombie), 1000f);
+		System.out.println("[HARNESS] lethal: alive=" + p.isAlive() + " dying=" + p.isDeadOrDying() + " pillar=" + GhostRider.inPillar(p)
+				+ " hp=" + p.getHealth() + " zombieTarget=" + (zombie.getTarget() != null));
+	}
+
+	private static void log(ServerPlayer p, String what) {
+		System.out.println("[HARNESS] " + what + ": transformed=" + GhostRider.transformed(p) + " half=" + GhostRider.halfSpirit(p)
+				+ " full=" + GhostRider.fullSpirit(p) + " pillar=" + GhostRider.inPillar(p) + " immortal=" + GhostRider.immortalNow(p)
+				+ " hp=" + p.getHealth() + "/" + p.getMaxHealth() + " day=" + GhostRider.dayTime(p));
+	}
+
+	private static void plan(Minecraft mc) {
+		// ---- the Half Spirit by day: the change, then front / side / back
+		at(0, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camRel = new Vec3(0.0, 0.4, -3.2);
+			camY = 1.2;
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				System.out.println("[HARNESS] grant=" + GhostRider.grant(p));
+				home(p);
+			});
+		});
+		at(20, () -> record("half_transform", 20, 2));
+		at(24, () -> server(mc, p -> {
+			GhostRider.toggleForm(p);
+			log(p, "H by day");
+		}));
+		at(130, () -> rec = null);
+		at(132, () -> shot(mc, "01_half_spirit_front"));
+		at(136, () -> camRel = new Vec3(3.2, 0.4, 0.0));
+		at(142, () -> shot(mc, "02_half_spirit_side"));
+		at(146, () -> camRel = new Vec3(0.0, 0.6, 3.2));
+		at(152, () -> shot(mc, "03_half_spirit_back"));
+		at(156, () -> {
+			camRel = new Vec3(0.0, 0.1, -1.6);
+			camY = 1.6;
+		});
+		at(162, () -> shot(mc, "04_half_spirit_skull_closeup"));
+		// ---- a day death: the Half Spirit dies
+		at(170, () -> {
+			camRel = new Vec3(3.6, 1.2, -2.6);
+			camY = 1.0;
+			server(mc, p -> {
+				spawnZombie(p);
+				log(p, "before day death");
+			});
+		});
+		at(180, () -> record("day_death", 180, 2));
+		at(190, () -> shot(mc, "05_day_half_spirit_before_the_blow"));
+		at(196, () -> server(mc, GhostRiderFilmHarness::lethal));
+		at(226, () -> shot(mc, "06_day_death_screen"));
+		at(232, () -> rec = null);
+		at(240, () -> {
+			if (mc.player != null) {
+				mc.player.respawn();
+			}
+		});
+		at(252, () -> mc.setScreen(null));
+		// ---- night: the full Spirit, a killing blow, the pillar, the reform
+		at(262, () -> server(mc, p -> {
+			home(p);
+			p.serverLevel().setDayTime(18000L);
+			GhostRider.toggleForm(p);
+			log(p, "H at night");
+		}));
+		at(270, () -> {
+			camRel = new Vec3(3.6, 1.2, -2.6);
+			camY = 1.0;
+		});
+		at(372, () -> server(mc, p -> {
+			p.setHealth(p.getMaxHealth());
+			spawnZombie(p);
+			log(p, "before night blow");
+		}));
+		at(380, () -> record("night_pillar_reform", 380, 2));
+		at(384, () -> shot(mc, "07_night_full_spirit_before_the_blow"));
+		at(390, () -> server(mc, GhostRiderFilmHarness::lethal));
+		at(406, () -> shot(mc, "08_night_hellfire_pillar"));
+		at(406, () -> server(mc, p -> log(p, "in the pillar")));
+		at(430, () -> server(mc, p -> {
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().mobAttack(zombie), 20f);
+			log(p, "hit in the pillar");
+		}));
+		at(458, () -> server(mc, p -> log(p, "reformed")));
+		at(460, () -> shot(mc, "09_night_reformed_half_health"));
+		at(476, () -> rec = null);
+		// ---- sunrise drops him to the Half Spirit
+		at(480, () -> {
+			camRel = new Vec3(0.0, 0.6, -3.4);
+			camY = 1.2;
+			server(mc, p -> {
+				if (zombie != null) {
+					zombie.discard();
+				}
+				p.setHealth(p.getMaxHealth());
+			});
+		});
+		at(486, () -> record("sunrise_drop", 486, 2));
+		at(490, () -> shot(mc, "10_night_full_spirit_before_sunrise"));
+		at(500, () -> server(mc, p -> p.serverLevel().setDayTime(24000L)));
+		at(508, () -> server(mc, p -> log(p, "after sunrise")));
+		at(540, () -> shot(mc, "11_sunrise_half_spirit"));
+		at(546, () -> rec = null);
+		at(560, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(GhostRiderFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.gamma().set(1.0);
+			mc.resizeDisplay();
+			server(mc, GhostRiderFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("GRFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

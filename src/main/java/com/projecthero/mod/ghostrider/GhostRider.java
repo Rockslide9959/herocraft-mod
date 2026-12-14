@@ -55,11 +55,21 @@ import org.joml.Vector3f;
  * <h2>v0.16.5 rework (the user's list)</h2>
  * Transformed: +11 melee, Regeneration III that costs 2 Hellfire a second (it stops when the Hellfire is gone), food
  * goes twice as fast. H only turns him back out of combat (nothing dealt or taken for
- * {@link GhostRiderConfig#OUT_OF_COMBAT_TICKS}) with no hostile monster within 20 blocks. And he can't die: a lethal hit
- * leaves him on 6 health -- forced into the Spirit if he was human -- and the Spirit then holds on until the next
- * sunrise ({@link GhostRiderState#dayLockUntil}). {@code /kill} and the void still kill. Later in the batch: a diamond
+ * {@link GhostRiderConfig#OUT_OF_COMBAT_TICKS}) with no hostile monster within 20 blocks. Later in the batch: a diamond
  * set's armour built in (+20 armour, +8 toughness) but no armour worn (the slots are kept empty, the elytra too), and
  * the living fear him ({@link GhostRiderFear}).
+ *
+ * <h2>v0.18.7 day and night (user: "at night hes immortal but during the day he can still die")</h2>
+ * <ul>
+ *   <li><b>Night, the full Spirit</b>: the burning skeleton, every move at 100%, the S-tier 80% cut. A killing blow can't kill
+ *       him: he becomes a pillar of hellfire for {@link GhostRiderConfig#PILLAR_TICKS} (can't act, can't be hit, monsters and
+ *       bosses lose him) and reforms on half his max health ({@link #hellfirePillar}). Only {@code /kill} and the void kill.</li>
+ *   <li><b>Day, the Half Spirit</b> ({@link GhostRiderState#half}): flaming skull and burning hands over the human body and
+ *       clothes; moves at {@link GhostRiderConfig#HALF_POWER}, no top-speed boost on the Hell Cycle, the A-tier 60% cut
+ *       ({@code HeroToughness.registerTier}); he dies like anyone (squad knockdown applies).</li>
+ *   <li><b>H</b>: human -> the Half Spirit by day, the full Spirit by night; Half -> full at night; either Spirit -> human
+ *       (out of combat). Sunrise drops the full Spirit to the Half Spirit. The human is as before (mortal, 60% moves).</li>
+ * </ul>
  */
 public final class GhostRider {
 	public static final String KEY = "ghost_rider";
@@ -69,6 +79,8 @@ public final class GhostRider {
 	private static final ResourceLocation ATTACK_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("ghost_rider_attack"));
 	private static final ResourceLocation ARMOR_ID = PowerToggles.id("ghost_rider_armor");
 	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("ghost_rider_toughness");
+	private static final ResourceLocation PILLAR_SPEED_ID = PowerToggles.id("ghost_rider_pillar_speed");
+	private static final ResourceLocation PILLAR_JUMP_ID = PowerToggles.id("ghost_rider_pillar_jump");
 
 	/** Hellfire orange and an ember red. */
 	public static final DustParticleOptions HELLFIRE = new DustParticleOptions(new Vector3f(1.0f, 0.45f, 0.05f), 1.4f);
@@ -165,10 +177,44 @@ public final class GhostRider {
 		return GhostRiderConfig.HELLFIRE_REGEN - (s.transformed ? GhostRiderConfig.REGEN_HELLFIRE_PER_SECOND : 0f);
 	}
 
-	/** The Spirit holds on until sunrise (a cheated death): H can't turn him back. Client-safe. */
-	public static boolean dayLocked(Player player) {
+	/** v0.18.7: the Half Spirit is out (by day). Client-safe. */
+	public static boolean halfSpirit(Player player) {
 		GhostRiderState s = peek(player);
-		return s != null && s.hasPower && s.dayLockUntil > 0L;
+		return s != null && s.hasPower && s.transformed && s.half;
+	}
+
+	/** v0.18.7: the full Spirit of Vengeance is out (by night). Client-safe. */
+	public static boolean fullSpirit(Player player) {
+		GhostRiderState s = peek(player);
+		return s != null && s.hasPower && s.transformed && !s.half;
+	}
+
+	/** v0.18.7: he is a pillar of hellfire, reforming after a killing blow at night. Client-safe. */
+	public static boolean inPillar(Player player) {
+		GhostRiderState s = peek(player);
+		return s != null && s.hasPower && s.pillarUntil > 0L;
+	}
+
+	/** Ticks of the pillar left (0 = none). Client-safe. */
+	public static int pillarTicksLeft(Player player) {
+		GhostRiderState s = peek(player);
+		return s == null || s.pillarUntil <= 0L ? 0 : (int) Math.max(0L, s.pillarUntil - player.level().getGameTime());
+	}
+
+	/** Night for this player: the server's (test-fixable) overworld clock, the synced level clock on a client. */
+	public static boolean night(Player player) {
+		long t = player instanceof ServerPlayer sp ? dayTime(sp) : player.level().getDayTime();
+		return !isDaytime(t);
+	}
+
+	/** v0.18.7: can a killing blow kill him right now? Only the full Spirit at night can't die (bar /kill and the void). Client-safe. */
+	public static boolean immortalNow(Player player) {
+		return fullSpirit(player) && night(player);
+	}
+
+	/** The share of a move's damage he deals in his current form: 100% full Spirit, 70% Half Spirit, 60% human. Client-safe. */
+	public static float powerFactor(Player player) {
+		return fullSpirit(player) ? 1f : halfSpirit(player) ? GhostRiderConfig.HALF_POWER : GhostRiderConfig.HUMAN_POWER;
 	}
 
 	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
@@ -287,6 +333,14 @@ public final class GhostRider {
 			return;
 		}
 		LAST_TOGGLE.put(player.getUUID(), now);
+		if (s.pillarUntil > 0L) {
+			return; // reforming: nothing to change
+		}
+		boolean night = !isDaytime(dayTime(player));
+		if (s.transformed && s.half && night) {
+			rise(player); // v0.18.7: nightfall -- the Half Spirit can burn up into the full Spirit
+			return;
+		}
 		if (s.transformed) {
 			String refusal = revertRefusal(player);
 			if (refusal != null) {
@@ -296,12 +350,11 @@ public final class GhostRider {
 			}
 			revert(player);
 		} else {
-			// v0.16.5 (user): the Spirit only rises at night
-			if (isDaytime(dayTime(player))) {
-				say(player, "message.projecthero.ghost_rider.day_no_transform", ChatFormatting.GOLD);
-				return;
-			}
+			// v0.18.7 (user): by day only the Half Spirit rises; at night the full Spirit
 			transform(player);
+			if (!night) {
+				say(player, "message.projecthero.ghost_rider.half_rises", ChatFormatting.GOLD);
+			}
 		}
 	}
 
@@ -328,9 +381,6 @@ public final class GhostRider {
 
 	/** Why H may not turn him back right now (a lang key), or null if it may. */
 	public static String revertRefusal(ServerPlayer player) {
-		if (dayLocked(player)) {
-			return "message.projecthero.ghost_rider.revert_locked";
-		}
 		if (inCombat(player)) {
 			return "message.projecthero.ghost_rider.revert_combat";
 		}
@@ -351,70 +401,124 @@ public final class GhostRider {
 		return testDayTime != null ? testDayTime : player.server.overworld().getDayTime();
 	}
 
-	/** The next sunrise after {@code dayTime} (day time 0 of the next day). */
-	public static long nextSunrise(long dayTime) {
-		return (Math.floorDiv(dayTime, 24000L) + 1L) * 24000L;
-	}
-
 	/** Is {@code dayTime} in the day window (sunrise to sunset)? */
 	public static boolean isDaytime(long dayTime) {
 		return Math.floorMod(dayTime, 24000L) < 12000L;
 	}
 
 	/**
-	 * The lock lifts at the first daytime at or after its sunrise (or at once if the clock was set back past the death,
-	 * e.g. {@code /time set day}). Public for the tests, which hand in the time instead of moving the world's clock.
+	 * v0.18.7 (user: "at night he can fully transform ... and not die"): a lethal hit (Fabric's {@code ALLOW_DEATH}) on the full
+	 * Spirit at night. He doesn't die: he collapses into a pillar of hellfire for {@link GhostRiderConfig#PILLAR_TICKS} -- can't act,
+	 * can't be hit, every monster and boss drops him -- then reforms on half his max health ({@link #tickPillar}). No limit a night.
+	 * True if the death was stopped. The Half Spirit, the human, {@code /kill}, the void and anything that bypasses invulnerability
+	 * still die (the squad knockdown, later in {@code ALLOW_DEATH}, then gets its say).
 	 */
-	public static void tickDayLock(ServerPlayer player, long dayTime) {
+	public static boolean hellfirePillar(ServerPlayer player, DamageSource source) {
 		GhostRiderState s = state(player);
-		if (s.dayLockUntil <= 0L || !isDaytime(dayTime)) {
-			return;
-		}
-		if (dayTime >= s.dayLockUntil || dayTime < s.dayLockUntil - 24000L) {
-			GhostRiderState n = s.copy();
-			n.dayLockUntil = 0L;
-			save(player, n);
-			player.displayClientMessage(Component.translatable("message.projecthero.ghost_rider.lock_lifted").withStyle(ChatFormatting.GOLD), true);
-		}
-	}
-
-	/**
-	 * A lethal hit (Fabric's {@code ALLOW_DEATH}): he doesn't die. Left on {@link GhostRiderConfig#DEATH_SAVE_HEALTH}, a
-	 * human is forced into the Spirit, and either way the Spirit holds on until the next sunrise. True if the death was
-	 * cheated. {@code /kill}, the void and anything that bypasses invulnerability still kill.
-	 */
-	public static boolean cheatDeath(ServerPlayer player, DamageSource source) {
-		GhostRiderState s = state(player);
-		if (!s.hasPower || player.isSpectator() || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)
-				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+		if (!s.hasPower || !s.transformed || s.half || player.isSpectator() || com.projecthero.mod.combat.HeroToughness.bypasses(source)
+				|| isDaytime(dayTime(player))) {
 			return false;
 		}
-		boolean wasHuman = !s.transformed;
-		// v0.16.5: by day the Spirit still keeps him alive, but it can't rise -- he stays human (and no lock)
-		boolean day = isDaytime(dayTime(player));
-		if (!day) {
-			GhostRiderState n = s.copy();
-			n.dayLockUntil = nextSunrise(dayTime(player));
-			save(player, n);
-			if (wasHuman) {
-				transform(player); // the Spirit takes over
-			}
-		}
-		player.setHealth(Math.min(player.getMaxHealth(), GhostRiderConfig.DEATH_SAVE_HEALTH));
+		long now = player.level().getGameTime();
+		GhostRiderState n = s.copy();
+		n.pillarUntil = now + GhostRiderConfig.PILLAR_TICKS;
+		n.blasting = false;
+		n.rushing = false;
+		n.chainUntil = 0L;
+		n.chainTarget = java.util.List.of();
+		n.spinUntil = 0L;
+		n.stareTarget = -1;
+		save(player, n);
+		GhostRiderAbilities.clear(player);
+		player.stopRiding();
+		player.setHealth(1f); // held up by the hellfire until he reforms
 		player.clearFire();
-		markCombat(player);
+		player.setDeltaMovement(Vec3.ZERO);
+		player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, GhostRiderConfig.PILLAR_TICKS + 5, 0, true, false, false));
+		reconcile(player);
+		dropTargets(player);
 		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position().add(0, 1.0, 0);
-		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 60, 0.4, 0.9, 0.4, 0.06);
-		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 30, 0.4, 0.9, 0.4, 0.04);
+		Vec3 c = player.position();
+		level.sendParticles(ParticleTypes.FLAME, c.x, c.y + 1.0, c.z, 120, 0.4, 1.2, 0.4, 0.12);
+		level.sendParticles(ParticleTypes.LAVA, c.x, c.y + 0.5, c.z, 20, 0.4, 0.3, 0.4, 0.0);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y + 1.5, c.z, 40, 0.4, 1.0, 0.4, 0.03);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.4f, 0.5f);
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.5f, 1.6f);
-		player.displayClientMessage(Component.translatable(day && wasHuman ? "message.projecthero.ghost_rider.death_cheated_day"
-				: wasHuman ? "message.projecthero.ghost_rider.death_taken" : "message.projecthero.ghost_rider.death_cheated")
+		player.displayClientMessage(Component.translatable("message.projecthero.ghost_rider.pillar")
 				.withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
 		return true;
 	}
 
+	/** Every monster (and pet) aimed at him lets go; bosses already skip him through {@code BossTargets}. */
+	private static void dropTargets(ServerPlayer player) {
+		for (Mob mob : player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64.0), m -> m.getTarget() == player)) {
+			mob.setTarget(null);
+			mob.setLastHurtByMob(null);
+			mob.setLastHurtByPlayer(null);
+		}
+	}
+
+	/** The pillar burning: he stays put, nothing sees him, and at the end he reforms on half health. Public for the tests. */
+	public static void tickPillar(ServerPlayer player, long now) {
+		GhostRiderState s = state(player);
+		if (s.pillarUntil <= 0L) {
+			return;
+		}
+		if (now >= s.pillarUntil || now < s.pillarUntil - GhostRiderConfig.PILLAR_TICKS - 20L) {
+			reform(player);
+			return;
+		}
+		player.setDeltaMovement(0.0, Math.min(0.0, player.getDeltaMovement().y), 0.0);
+		player.hurtMarked = true;
+		player.clearFire();
+		dropTargets(player);
+		if (now % 2 == 0) {
+			ServerLevel level = (ServerLevel) player.level();
+			Vec3 c = player.position();
+			level.sendParticles(ParticleTypes.FLAME, c.x, c.y + 1.4, c.z, 18, 0.28, 1.3, 0.28, 0.04);
+			level.sendParticles(HELLFIRE_BIG, c.x, c.y + 1.2, c.z, 8, 0.3, 1.1, 0.3, 0.0);
+			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y + 0.3, c.z, 4, 0.35, 0.1, 0.35, 0.02);
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y + 3.2, c.z, 2, 0.2, 0.3, 0.2, 0.02);
+		}
+		if (now % 10 == 0) {
+			player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_AMBIENT, SoundSource.PLAYERS, 1.6f, 0.6f);
+		}
+	}
+
+	/** Out of the pillar: back on half his max health, the full Spirit (or the Half Spirit, if the sun came up meanwhile). */
+	public static void reform(ServerPlayer player) {
+		GhostRiderState s = state(player);
+		if (s.pillarUntil <= 0L) {
+			return;
+		}
+		GhostRiderState n = s.copy();
+		n.pillarUntil = 0L;
+		n.animId = GhostRiderState.ANIM_NONE;
+		save(player, n);
+		MobEffectInstance inv = player.getEffect(MobEffects.INVISIBILITY);
+		if (inv != null && inv.isAmbient() && !inv.isVisible() && inv.getDuration() <= GhostRiderConfig.PILLAR_TICKS + 5) {
+			player.removeEffect(MobEffects.INVISIBILITY);
+		}
+		reconcile(player);
+		player.setHealth(Math.max(1f, player.getMaxHealth() * GhostRiderConfig.REFORM_HEALTH_FRACTION));
+		player.clearFire();
+		markCombat(player);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 90, 0.5, 1.0, 0.5, 0.15);
+		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 30, 0.4, 0.9, 0.4, 0.05);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.6f, 1.3f);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.2f, 0.6f);
+		player.displayClientMessage(Component.translatable("message.projecthero.ghost_rider.reformed").withStyle(ChatFormatting.GOLD), true);
+	}
+
+	/** H from human: the full Spirit at night, the Half Spirit by day (v0.18.7). */
 	public static void transform(ServerPlayer player) {
+		transform(player, isDaytime(dayTime(player)));
+	}
+
+	/** H from human into the given form ({@code half}: the Half Spirit). */
+	public static void transform(ServerPlayer player, boolean half) {
 		GhostRiderState s = state(player);
 		if (!s.hasPower || s.transformed) {
 			return;
@@ -422,6 +526,8 @@ public final class GhostRider {
 		long now = player.level().getGameTime();
 		GhostRiderState n = s.copy();
 		n.transformed = true;
+		n.half = half;
+		n.halfShift = false;
 		n.formChangeAt = now;
 		n.bonded = true; // the blood price is paid with the first change
 		n.animId = GhostRiderState.ANIM_TRANSFORM;
@@ -431,6 +537,50 @@ public final class GhostRider {
 		player.clearFire();
 		stripArmour(player, false);
 		GhostRiderAbilities.beginTransformFx(player);
+	}
+
+	/** v0.18.7: the Half Spirit burns up into the full Spirit (H at night): the body folds on, the skull stays lit. */
+	public static void rise(ServerPlayer player) {
+		GhostRiderState s = state(player);
+		if (!s.hasPower || !s.transformed || !s.half) {
+			return;
+		}
+		long now = player.level().getGameTime();
+		GhostRiderState n = s.copy();
+		n.half = false;
+		n.halfShift = true;
+		n.formChangeAt = now;
+		n.animId = GhostRiderState.ANIM_TRANSFORM;
+		n.animStart = now;
+		save(player, n);
+		reconcile(player);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 60, 0.4, 0.9, 0.4, 0.06);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.2f, 0.6f);
+		say(player, "message.projecthero.ghost_rider.full_rises", ChatFormatting.DARK_RED);
+	}
+
+	/** v0.18.7: sunrise drops the full Spirit to the Half Spirit (from now on he can die). */
+	public static void sink(ServerPlayer player) {
+		GhostRiderState s = state(player);
+		if (!s.hasPower || !s.transformed || s.half) {
+			return;
+		}
+		long now = player.level().getGameTime();
+		GhostRiderState n = s.copy();
+		n.half = true;
+		n.halfShift = true;
+		n.formChangeAt = now;
+		n.animId = GhostRiderState.ANIM_REVERT;
+		n.animStart = now;
+		save(player, n);
+		reconcile(player);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.0, 0);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 30, 0.3, 0.6, 0.3, 0.02);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0f, 0.8f);
+		say(player, "message.projecthero.ghost_rider.sunrise", ChatFormatting.GOLD);
 	}
 
 	public static void revert(ServerPlayer player) {
@@ -443,6 +593,8 @@ public final class GhostRider {
 		long now = player.level().getGameTime();
 		GhostRiderState n = state(player).copy();
 		n.transformed = false;
+		n.halfShift = false; // (half stays: the flames going out are that form's)
+		n.pillarUntil = 0L;
 		n.formChangeAt = now;
 		n.blasting = false;
 		n.chainUntil = 0L;
@@ -476,7 +628,9 @@ public final class GhostRider {
 		}
 		if (out) {
 			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, GhostRiderConfig.MAX_HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID, GhostRiderConfig.MELEE_BONUS, AttributeModifier.Operation.ADD_VALUE);
+			// v0.18.7: the Half Spirit's fists at 70% too
+			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID,
+					GhostRiderConfig.MELEE_BONUS * (s.half ? GhostRiderConfig.HALF_POWER : 1f), AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, GhostRiderConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, GhostRiderConfig.TOUGHNESS_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		} else {
@@ -485,6 +639,14 @@ public final class GhostRider {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
 			clearRegen(player);
+		}
+		// v0.18.7: in the hellfire pillar he can't move or jump
+		if (s != null && s.hasPower && s.pillarUntil > 0L) {
+			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, PILLAR_SPEED_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			PowerToggles.modifier(player, Attributes.JUMP_STRENGTH, PILLAR_JUMP_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		} else {
+			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, PILLAR_SPEED_ID);
+			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, PILLAR_JUMP_ID);
 		}
 		if (player.getHealth() > player.getMaxHealth()) {
 			player.setHealth(player.getMaxHealth());
@@ -497,10 +659,13 @@ public final class GhostRider {
 		if (!s.hasPower || !player.isAlive() || player.isSpectator()) {
 			return false;
 		}
+		if (s.pillarUntil > 0L) {
+			return false; // v0.18.7: reforming in the hellfire pillar
+		}
 		if (!s.transformed) {
 			return true; // v0.16.5: a human can use the moves, at 60% (GhostRiderCombat#strike)
 		}
-		if (player.level().getGameTime() - s.formChangeAt < GhostRiderConfig.TRANSFORM_TICKS - 10) {
+		if (!s.halfShift && player.level().getGameTime() - s.formChangeAt < GhostRiderConfig.TRANSFORM_TICKS - 10) {
 			return false; // still burning in
 		}
 		return true;
@@ -528,13 +693,14 @@ public final class GhostRider {
 			player.clearFire(); // hellfire can't burn its own host
 		}
 		tickHunger(player, s.transformed);
-		if (s.dayLockUntil > 0L && now % 20 == 0) {
-			tickDayLock(player, dayTime(player));
+		if (s.pillarUntil > 0L) {
+			tickPillar(player, now);
+			s = state(player);
 		}
-		// v0.16.5 (user): sunrise drives the Spirit back, whatever is going on
-		if (s.transformed && isDaytime(dayTime(player)) && now - s.formChangeAt > GhostRiderConfig.TRANSFORM_TICKS) {
-			revert(player);
-			say(player, "message.projecthero.ghost_rider.sunrise", ChatFormatting.GOLD);
+		// v0.18.7 (user): sunrise drops the full Spirit to the Half Spirit -- from then on he can die
+		if (s.transformed && !s.half && s.pillarUntil <= 0L && isDaytime(dayTime(player))
+				&& (s.halfShift || now - s.formChangeAt > GhostRiderConfig.TRANSFORM_TICKS)) {
+			sink(player);
 			s = state(player);
 		}
 		if (s.transformed) {
@@ -676,8 +842,12 @@ public final class GhostRider {
 		n.hellfire = Float.isNaN(n.hellfire) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.HELLFIRE_MAX, n.hellfire));
 		n.vengeance = Float.isNaN(n.vengeance) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.VENGEANCE_MAX, n.vengeance));
 		n.abilityReadyAt.entrySet().removeIf(e -> e.getValue() > now + GhostRiderConfig.WRATH_COOLDOWN + 20L);
+		n.halfShift = false;
 		save(player, n);
 		reconcile(player);
+		if (n.pillarUntil > 0L) {
+			reform(player); // logged out mid-pillar: he comes back reformed
+		}
 	}
 
 	public static void onPlayerRespawn(ServerPlayer player) {
@@ -698,7 +868,9 @@ public final class GhostRider {
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.hellfire = Math.max(n.hellfire, GhostRiderConfig.HELLFIRE_MAX * 0.5f);
 		n.vengeance = 0f;
-		n.dayLockUntil = 0L; // (only /kill or the void get this far)
+		n.half = false;
+		n.halfShift = false;
+		n.pillarUntil = 0L;
 		n.abilityReadyAt.clear();
 		save(player, n);
 		reconcile(player);

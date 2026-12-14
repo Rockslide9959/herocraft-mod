@@ -68,6 +68,9 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 		int n = 0;
 		for (var holder : registry.getTagOrEmpty(tier2)) {
 			String id = holder.unwrapKey().orElseThrow().location().getPath();
+			if (id.equals("grimoire_tower")) {
+				continue; // v0.18.7: Asta's Nether tower is a Locator find with its own Devil fight, not a guarded site with an annex
+			}
 			helper.assertTrue(SiteTheme.byId(id) != null, "a site upgrade theme for " + id);
 			n++;
 		}
