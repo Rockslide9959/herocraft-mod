@@ -3684,7 +3684,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.arthur.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.arthur.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "form", "excalibur", "seals", "milestones", "weakness", "passives", "mana" }) {
+			for (String section : new String[] { "getting", "form", "skin", "excalibur", "seals", "milestones", "weakness", "passives", "mana" }) {
 				head(lines, "projecthero.guide.arthur." + section + "_head");
 				para(lines, "projecthero.guide.arthur." + section + "_text");
 				blank(lines);

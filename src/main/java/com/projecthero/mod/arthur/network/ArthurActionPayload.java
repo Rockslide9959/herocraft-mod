@@ -10,12 +10,16 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * v0.18.5: client to server Arthur Pendragon requests that are not ability slots: H (into the form / out of it) and the left-click
- * Knight's Combo (sent instead of a vanilla attack while he holds Excalibur in the form).
+ * Knight's Combo (sent instead of a vanilla attack while he holds Excalibur in the form). v0.18.7: hide / show the Arthur Pendragon
+ * skin.
  */
 public record ArthurActionPayload(Action action) implements CustomPacketPayload {
 	public enum Action {
 		TOGGLE_FORM,
-		COMBO
+		COMBO,
+		/** v0.18.7: the I page's skin button (looks only; never refused by power suppression). */
+		SKIN_HIDE,
+		SKIN_SHOW
 	}
 
 	public static final CustomPacketPayload.Type<ArthurActionPayload> TYPE =

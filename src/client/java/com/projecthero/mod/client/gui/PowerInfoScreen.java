@@ -169,6 +169,21 @@ public final class PowerInfoScreen extends Screen {
 			addRenderableWidget(Button.builder(Component.translatable("screen.projecthero.symbiote_colours.open"),
 					b -> Minecraft.getInstance().setScreen(new SymbioteColourScreen(this)))
 					.bounds(this.width / 2 + 2, this.height - 28, 120, 20).build());
+		} else if (Minecraft.getInstance().player != null && com.projecthero.mod.arthur.Arthur.hasPower(Minecraft.getInstance().player)
+				&& !secondaryTab) {
+			// v0.18.7 (user: "add an option to hide the arthur pendragon skin"): Arthur's own page has the skin switch (no new key)
+			addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+					.bounds(this.width / 2 - 122, this.height - 28, 120, 20).build());
+			boolean[] hidden = { com.projecthero.mod.arthur.Arthur.skinHidden(Minecraft.getInstance().player) };
+			Button skin = Button.builder(arthurSkinLabel(hidden[0]), b -> {
+				hidden[0] = !hidden[0];
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.arthur.network.ArthurActionPayload(
+						hidden[0] ? com.projecthero.mod.arthur.network.ArthurActionPayload.Action.SKIN_HIDE
+								: com.projecthero.mod.arthur.network.ArthurActionPayload.Action.SKIN_SHOW));
+				b.setMessage(arthurSkinLabel(hidden[0]));
+			}).bounds(this.width / 2 + 2, this.height - 28, 120, 20).build();
+			skin.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.projecthero.arthur_skin.tooltip")));
+			addRenderableWidget(skin);
 		} else {
 			addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
 					.bounds(this.width / 2 - 60, this.height - 28, 120, 20).build());
@@ -185,6 +200,12 @@ public final class PowerInfoScreen extends Screen {
 		if (saiyanPage) {
 			addSaiyanTabs();
 		}
+	}
+
+	/** v0.18.7: "Arthur Skin: Shown / Hidden" on Arthur's page. */
+	private static Component arthurSkinLabel(boolean hidden) {
+		return Component.translatable("screen.projecthero.arthur_skin", Component.translatable(hidden ? "screen.projecthero.arthur_skin.hidden"
+				: "screen.projecthero.arthur_skin.shown"));
 	}
 
 	/** Rebuilds the lines; the scroll position is kept (re-clamped to the new length). */

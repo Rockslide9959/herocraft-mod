@@ -95,6 +95,35 @@ public class ArthurGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7: the hide-skin choice is off by default, saves, survives revoke / re-grant and goes over the sync codec intact. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hideSkinSavesAndSyncs(GameTestHelper helper) {
+		ServerPlayer p = arthur(helper, 2, 2);
+		helper.assertFalse(Arthur.skinHidden(p), "the skin shows by default");
+		helper.assertTrue(Arthur.setSkinHidden(p, true), "hiding it changes the state");
+		helper.assertFalse(Arthur.setSkinHidden(p, true), "hiding it twice changes nothing");
+		helper.assertTrue(Arthur.skinHidden(p), "hidden");
+		helper.assertTrue(Arthur.inForm(p) && Arthur.excaliburCount(p) == 1 && Arthur.invisibleAir(p), "the form, Excalibur and the wind are untouched");
+		// saved: the NBT round trip keeps it
+		helper.assertTrue(ArthurState.fromTag(Arthur.state(p).toTag()).skinHidden, "saved in the tag");
+		// synced: the attachment's network codec keeps it
+		var codec = net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(ArthurState.CODEC);
+		net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+				helper.getLevel().registryAccess());
+		codec.encode(buf, Arthur.state(p));
+		ArthurState synced = codec.decode(buf);
+		buf.release();
+		helper.assertTrue(synced.skinHidden && synced.hasPower && synced.form, "the sync codec carries it");
+		// a preference: revoking and re-granting keeps it
+		Arthur.revoke(p);
+		helper.assertTrue(Arthur.skinHidden(p), "kept through revoke");
+		helper.assertTrue(Arthur.grant(p), "re-grant");
+		helper.assertTrue(Arthur.skinHidden(p), "kept through re-grant");
+		helper.assertTrue(Arthur.setSkinHidden(p, false) && !Arthur.skinHidden(p), "shown again");
+		p.discard();
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void excaliburAlwaysExactlyOne(GameTestHelper helper) {
 		ServerPlayer p = arthur(helper, 2, 2);
