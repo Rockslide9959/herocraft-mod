@@ -334,16 +334,22 @@ public final class ArthurItems {
 		}
 	}
 
-	/** The Sword in the Stone: a mossy stone with Excalibur standing in it (or, pulled, just the slit). Unbreakable. */
+	/**
+	 * The Sword in the Stone: a mossy stone with the sword standing in it (or, pulled, just the slit). Unbreakable. v0.18.7: right-click
+	 * starts the Trial of the Stone ({@link StoneTrial}); {@code rise} shows the sword drawn part way.
+	 */
 	public static class SwordInStoneBlock extends Block {
 		public static final MapCodec<SwordInStoneBlock> CODEC = simpleCodec(SwordInStoneBlock::new);
 		public static final BooleanProperty PULLED = BooleanProperty.create("pulled");
+		/** v0.18.7: how far the Trial of the Stone has drawn the sword up (0-2; {@link StoneTrial}). */
+		public static final net.minecraft.world.level.block.state.properties.IntegerProperty RISE =
+				net.minecraft.world.level.block.state.properties.IntegerProperty.create("rise", 0, StoneTrial.STEPS - 1);
 		private static final VoxelShape STONE = Block.box(1, 0, 1, 15, 8, 15);
 		private static final VoxelShape WITH_SWORD = Shapes.or(STONE, Block.box(7, 8, 7, 9, 24, 9));
 
 		public SwordInStoneBlock(BlockBehaviour.Properties properties) {
 			super(properties);
-			registerDefaultState(stateDefinition.any().setValue(PULLED, false));
+			registerDefaultState(stateDefinition.any().setValue(PULLED, false).setValue(RISE, 0));
 		}
 
 		@Override
@@ -353,7 +359,7 @@ public final class ArthurItems {
 
 		@Override
 		protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-			builder.add(PULLED);
+			builder.add(PULLED, RISE);
 		}
 
 		@Override
@@ -382,7 +388,8 @@ public final class ArthurItems {
 			if (level.isClientSide()) {
 				return InteractionResult.SUCCESS;
 			}
-			pull((ServerPlayer) player, pos);
+			// v0.18.7 (user): the sword has to be won -- the Trial of the Stone ({@link StoneTrial}) ends in pull()
+			StoneTrial.use((ServerPlayer) player, pos);
 			return InteractionResult.CONSUME;
 		}
 	}

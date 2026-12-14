@@ -32,6 +32,7 @@ public final class ArthurMod {
 		com.projecthero.mod.arthur.data.ArthurAttachments.initialize();
 		ArthurItems.initialize();
 		ArthurDamage.initialize();
+		StoneTrial.initialize(); // v0.18.7: the Trial of the Stone
 		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
 			if (entity instanceof ItemEntity item && ArthurItems.isSword(item.getItem())) { // v0.18.7: Caliburn too (the fragments stay: they go in a lake)
 				item.discard();
@@ -73,6 +74,7 @@ public final class ArthurMod {
 
 	public static void clearSessionState() {
 		Arthur.clearSessionState();
+		StoneTrial.clear(); // v0.18.7: attempts and wait clocks
 	}
 
 	/** {@code /projecthero power tune arthur ...} (op only). */

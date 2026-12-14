@@ -40,6 +40,7 @@ public final class ArthurClient {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ArthurWaistClothLayer.clearAll());
 		HudRenderCallback.EVENT.register(ArthurHud::render);
+		StoneTrialClient.initialize(); // v0.18.7: the Trial of the Stone
 		WorldRenderEvents.AFTER_ENTITIES.register(ArthurBeamRenderer::render);
 		BlockRenderLayerMap.INSTANCE.putBlock(ArthurItems.SWORD_IN_STONE, RenderType.cutout());
 		ExcaliburRender.initialize(); // v0.18.5: the 3D sword, its GUI icon and the 5% wind blade

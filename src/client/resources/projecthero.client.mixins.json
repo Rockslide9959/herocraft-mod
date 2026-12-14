@@ -163,6 +163,7 @@
 		"SaiyanSsj4FurHandMixin",
 		"SaiyanSsj4ChestplateMixin",
 		"GambitPoseMixin",
+		"StoneGripPoseMixin",
 		"GambitArmMixin",
 		"GambitHandsMixin",
 		"GambitHeldItemMixin",
