@@ -79,6 +79,17 @@ the Resolve toward the next seal as a **Hairline** under them; the mana bar is a
   chunks in those biomes).
 - **Right-click it with an empty hand** and the sword comes out: a pillar of light, a bell, and you are **Arthur Pendragon**. The
   stone stays, empty, as a marker.
+- **v0.18.7: the Trial of the Stone** (user: "you need to beat a minigame to pull it out of the stone"; `StoneTrial`,
+  client `StoneTrialClient`). Right-click with an empty hand: you grip the hilt (two-handed pose, seen by everyone) and a
+  **Worthiness** bar (plain Meter) shows a gold zone and a marker sweeping back and forth. Right-click (the use key) while the
+  marker is in the gold: the sword rises a step out of the stone (block state `rise` 0-2), the stone cracks, a chime rings.
+  **3 hits in a row** win (the old pull: pillar of light, bell, Caliburn). Gold zone 26% / 19% / 13% of the bar, the marker's
+  round trip 50 / 40 / 32 ticks (the last gold is about 0.1 s wide). A **miss**: the sword sinks back with a dull clang, "The sword does not move. Not yet.", and that
+  player waits **10 s**. Walking more than 3.5 blocks off, taking damage, changing dimension or 30 s with no press lets go (no
+  wait). One player per stone at a time ("Someone else is trying the sword."). The server judges every press: the client sends the
+  marker it saw, and it counts only if the server's own marker matched it (within 0.08) in the last 6 ticks and it lies in the
+  gold. Primary replacement, the unique-powers gamerule and "serums never" are unchanged (checked when the trial starts and again at
+  the pull). `/projecthero power grant arthur` skips the trial. Risen models come from `scratchpad/arthur/gen_stone_rise.js`.
 - Like every Hero-Tier power it **replaces your Primary**. With the unique-powers gamerule on, the sword won't move for a second
   player while someone is Arthur. **Random serums never give it.**
 - Testing: `/projecthero power grant arthur <player>`, `/projecthero power tune arthur (mana <0-100> | seals <0-13> |
