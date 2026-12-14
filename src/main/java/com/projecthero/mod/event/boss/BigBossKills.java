@@ -69,7 +69,7 @@ public final class BigBossKills extends SavedData {
 
 	/** Every big-boss id this tracker knows (for the Guidebook / command listing); events add {@code galactus}, {@code doomsday}, {@code thragg}. */
 	public static final List<String> KNOWN = List.of("galactus", "darkseid", "doomsday", "titan", "oathbreaker", "ultron_prime", "ultron_omega",
-			"ares_colossus", "rulk", "king_laufey", "abyssal_behemoth", "thragg", "doctor_doom");
+			"ares_colossus", "rulk", "king_laufey", "abyssal_behemoth", "thragg", "conquest", "doctor_doom");
 
 	private static void hook(String entityPath, String bossId) {
 		HOOKED.put(ProjectHeroMod.id(entityPath), bossId);

@@ -64,7 +64,7 @@ public final class DoomFilmHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			String[] lines = Files.readString(flag).trim().split("\R");
+			String[] lines = Files.readString(flag).trim().split("\\R");
 			out = new File(lines[0].trim());
 			capeOnly = lines.length > 1 && lines[1].trim().equals("cape");
 		} catch (Exception e) {
