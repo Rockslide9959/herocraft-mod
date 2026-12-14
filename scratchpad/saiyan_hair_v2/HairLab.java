@@ -515,6 +515,28 @@ public class HairLab {
 		prune(s);
 	}
 
+	/**
+	 * v0.18.7 (user: "vegetas super saiyan 4 hair is still suppose to have the front locks and the long back hair like gokus super saiyan 4
+	 * hair"): Vegeta's SSJ4 takes Goku's SSJ4 locks from the hairline down -- the locks over the forehead, the temple strands past the chin
+	 * and the long wild mane down the back -- in Vegeta's colours (the same step of his ramp). His flame, widow's peak and hairline above
+	 * stay his own: only lock cubes at or below y 11 (half pixels; the head is 0-16) that he doesn't already fill, never Goku's scalp shell.
+	 */
+	static void gokuSsj4Locks(Style s) {
+		Style g = new Style("ssj4", "Super Saiyan 4", 0x100C12, 0x19131B, 0x261C26, 0x372731, 0x4E333C, 0x6B4049);
+		ssj4Shape(g);
+		carve(g);
+		int n = 0;
+		for (var en : g.vox.entrySet()) {
+			int[] c = un(en.getKey()), v = en.getValue();
+			if (v[1] < 0 || c[1] > 11 || s.vox.containsKey(en.getKey())) continue;
+			int step = 0;
+			for (int i = 0; i < 6; i++) if (g.ramp[i] == v[0]) step = i;
+			s.vox.put(en.getKey(), new int[] { s.ramp[step], 1000 + v[1] });
+			n++;
+		}
+		System.out.println("veg_ssj4 + Goku's SSJ4 locks: " + n + " cubes");
+	}
+
 	/** Drops loose specks. */
 	static void prune(Style s) {
 		Set<Long> left = new HashSet<>(s.vox.keySet());
@@ -732,6 +754,7 @@ public class HairLab {
 		for (Style s : styles()) {
 			if (!only.isEmpty() && !Arrays.asList(only.split(",")).contains(s.id)) continue;
 			carve(s);
+			if (s.id.equals("veg_ssj4")) gokuSsj4Locks(s);
 			List<Quad> q = quads(s);
 			System.out.println(s.id + " cubes " + s.vox.size() + " quads " + q.size());
 			export(s, q);

@@ -411,3 +411,6 @@ the active one lit (`MaxSteelHud`, lang `hud.projecthero.max_steel.mode_label`).
 Turbo Strength Mode has **Resistance I** again (it had it in v0.9.2; v0.9.4 dropped it for the crouch block alone). A
 3 s particle-free effect topped up by `MaxSteelPassives#strengthResistance` while the mode lasts and removed as soon as it
 ends; a stronger or longer Resistance from elsewhere is never touched. Test: `MaxSteelGameTests#strengthModeHasResistanceOne`.
+
+### v0.18.7 -- no fall damage in Flight mode
+While the suit is on in Flight mode Max Steel takes no fall damage (`HeroToughness`, rule `max_steel_flight`); every other mode still takes falls (after the old 2 s landing grace). Test: `HeroToughnessGameTests`.

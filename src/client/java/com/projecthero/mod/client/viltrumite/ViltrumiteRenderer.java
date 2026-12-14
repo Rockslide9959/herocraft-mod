@@ -73,6 +73,8 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 			lean = (float) Mth.clamp(speed * 60, 0, 80);
 		} else if (p == ViltrumiteEntity.POSE_RISE) {
 			lean = -8f;
+		} else if (p == ViltrumiteEntity.POSE_DASH_WIND) {
+			lean = -14f; // reared back before the burst
 		}
 		if (lean != 0f) {
 			pose.translate(0, 0.9, 0);
@@ -104,6 +106,7 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 				{ -0.4f, 0f, 0.6f, -0.4f, 0f, -0.6f }, // slam: braced
 				{ -1.15f, -0.78f, 0.10f, -1.15f, 0.78f, -0.10f }, // arms crossed
 				{ -3.0f, 0f, 0.05f, 0.2f, 0f, -0.2f }, // rise: fist up
+				{ 0.9f, 0.3f, 0.25f, -1.25f, 0.2f, -0.1f }, // dash wind-up: right fist drawn back, left arm out front
 		};
 
 		@Override

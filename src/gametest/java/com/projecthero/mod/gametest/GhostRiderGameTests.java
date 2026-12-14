@@ -381,8 +381,9 @@ public class GhostRiderGameTests implements FabricGameTest {
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().mobAttack(z), 8f);
 		float taken = hp - p.getHealth();
-		// HARD scales the zombie's 8 to 12 once; the shield halves that; then his built-in diamond armour (20 / 8) applies
-		float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, 6f, p.damageSources().mobAttack(z),
+		// HARD scales the zombie's 8 to 12 once; v0.18.7 the 80% cut and the shield's half leave 10% of that; then his built-in diamond
+		// armour (20 / 8) applies
+		float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, 12f * com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p), p.damageSources().mobAttack(z),
 				(float) p.getAttributeValue(Attributes.ARMOR), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
 		helper.assertTrue(Math.abs(taken - expected) < 0.3f, "a hit is halved (and scaled by the difficulty only once): " + expected
 				+ " after armour, took " + taken);

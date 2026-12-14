@@ -1,0 +1,61 @@
+# S-tier toughness and free-flier fall damage (v0.18.7)
+
+User: "i just want some of the other S tier powers to take 80% less damage such as Sentry/Void, Ghost Rider, Vision, Silver Surfer,
+Doctor Fate, make all these powers also not take fall damage, powers that can freely fly shouldnt take fall damage. Make Sentry take no
+fall damage".
+
+Code: `combat/HeroToughness` (the 20% factor, `bypasses`, and the one `ALLOW_DAMAGE` listener holding the fall rules).
+Tests: `HeroToughnessGameTests`.
+
+## The 80% cut
+
+`HeroToughness.DAMAGE_TAKEN_FACTOR = 0.2f`, the same as `ThorPassives.DAMAGE_TAKEN_FACTOR` and the Kryptonian's. Each power already
+cancels and re-issues its own hits (re-entrancy guard, difficulty scaling undone first), so each uses the factor as its **base** cut in
+place of the smaller one it had. Never two base cuts on one hit. Armour and Protection still apply on top (the re-issued hit goes
+through vanilla). `/kill`, the void and anything tagged `BYPASSES_INVULNERABILITY` are never cut.
+
+| Power | Before | Now | When | Kept on top (the power's own moves) |
+|---|---|---|---|---|
+| Sentry | 70% | **80%** | whenever he holds the power | A Million Suns charge x0.5, Molecular Shield x0.6, Umbral Shroud x0.6 (merged) |
+| Sentry, Void Form / takeover | 75% | **80%** | | same |
+| Vision | 30% | **80%** | whenever he holds the power | Diamond Density x0.5 (90% in all); phased = nothing lands |
+| Doctor Fate | 60% (helmet) | **80%** | helmet on or possessed (Kent with the helmet off has no powers and takes hits in full, as before) | Ankh Shield blocks the front; Ward of Order x0.7 |
+| Ghost Rider | 0% (Soul Shield x0.5) | **80%** | transformed (the host keeps only fire and fall immunity) | Soul Shield halves what is left (90% in all) |
+| Silver Surfer | 90% | **90%, kept** (it was already bigger) | whenever he holds the power | Cosmic Barrier soaks from the front; phasing = nothing lands |
+
+Weaknesses that still go through unchanged:
+- All five: `/kill`, the void, `BYPASSES_INVULNERABILITY`.
+- Doctor Fate: Death's door / possession death holds as before; a squad knockdown still ends the possession.
+- Ghost Rider: by day he can't change (so no cut, as the human). The death save (`GhostRider.cheatDeath`, a killing blow leaves
+  him on 6 health, no cooldown) runs after the cut: the cut makes killing blows rarer, the save still catches the ones that land.
+  `/kill` and the void still kill him.
+- No other power deals bonus damage to any of the five (Judgement Mark's +25% is his on others; kryptonite is Kryptonian-only).
+
+## No fall damage
+
+The five: Sentry (any time now, was only flying/diving/takeover), Ghost Rider (host or Rider), Doctor Fate (helmet on or off now),
+Vision and the Silver Surfer (already).
+
+Free fliers audit (flying at will counts; gliding, leaping or timed moves don't):
+
+| Power | Flies | Fall damage | Change |
+|---|---|---|---|
+| Thor, Kryptonian | always | none | left alone (their own code) |
+| Saiyan, Adam Warlock, Cyborg, Starfire, Raven, Shazam (transformed), Vision, Silver Surfer | always | none | already, left alone |
+| Iron Man (any suit), Nova (suited), Blue Beetle (suited), Falcon (in the gear) | the suit | none in the suit | already, left alone |
+| Rogue (awakened) | awakened | none awakened (FALL_RESIST 100%) | already, left alone |
+| Beast Boy flying / tiny forms | the form | none in the form | already, left alone |
+| Green Lantern | with charge | none while charged, unless the player switched Fall Cushion off | left alone (the user's own switch) |
+| Jetray, Stinkfly, Big Chill, Ghostfreak, Goop, Way Big | the alien | none | already, left alone |
+| **Undead** | double-tap, any time | was only after a launch | **none whenever held** (falls no longer break his legs) |
+| **Max Steel** | Flight mode | was a 2 s grace after Turbo Flight | **none while in Flight mode**; Base and the other modes still take falls |
+| **Super Soldier (Worthy)** | lent Mjolnir / Stormbreaker in hand | was only while flying | **none while a lent weapon is in hand** |
+| **Chromastone** | the alien (X) | was taken | **none as Chromastone** |
+| **Buzzshock** | the alien (hold Shift+X) | only while flying / zipping | **none as Buzzshock** |
+| **Hellflame (Endeavor)** | hold X, free | was taken | **none with the Quirk** (not while Erased) |
+| Feedback | hold Shift+X, burns Charge | none while flying and until he lands | left alone: resource-gated, already covered |
+| Explosion (Bakugo) | hold X, burns Sweat | a blast breaks the fall while he has the Sweat | left alone: the user's sweat rule |
+| Zero Gravity | Float Self drifts, meter-gated | Light Feet below the meter threshold | left alone |
+| Miraculous (Hawk Moth swarm flight, Queen Bee copter, Ryuko's special) | timed moves on cooldowns | reset during the move; safe landing after movement moves | left alone (not free flight) |
+| Symbiote wings, Geokinesis / Pyrokinesis timed flights | timed (6 s and the like) | none / timed | left alone |
+| Spider-Man, Moon Knight cape, Elytra | glide | taken | not included |

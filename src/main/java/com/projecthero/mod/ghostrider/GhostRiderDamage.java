@@ -22,7 +22,8 @@ import net.minecraft.world.entity.player.Player;
  *
  * <ul>
  *   <li>Fire and lava never hurt the host (transformed or not); transformed he can't drown either.</li>
- *   <li>Soul Shield: every hit is halved and a melee attacker is set alight.</li>
+ *   <li>v0.18.7: transformed, 80% less damage from everything else, as Thor; no fall damage (host or Rider) ({@code HeroToughness}).</li>
+ *   <li>Soul Shield: what is left of every hit is halved and a melee attacker is set alight.</li>
  *   <li>A creature under his Judgement Mark takes +25% from him.</li>
  *   <li>Guilt: any creature (or player) that hurts a Ghost Rider, a villager or a player earns 1 guilt, killing a villager
  *       or a player earns 5 (capped at 10, forgotten after 5 minutes without new sins). Guilt feeds Vengeance and the
@@ -170,12 +171,19 @@ public final class GhostRiderDamage {
 			player.clearFire();
 			return false;
 		}
+		if (source.is(DamageTypeTags.IS_FALL)) {
+			player.resetFallDistance();
+			return false; // v0.18.7: no fall damage, host or Rider
+		}
 		if (!GhostRider.transformed(player)) {
-			return true;
+			return true; // the host: only fire and falls (above)
 		}
 		if (source.is(DamageTypeTags.IS_DROWNING)) {
 			return false;
 		}
+		// v0.18.7 (user: "S tier powers to take 80% less damage such as ... Ghost Rider"): 20% of every hit while the Rider is out, as
+		// Thor; the Soul Shield halves what is left
+		float factor = com.projecthero.mod.combat.HeroToughness.DAMAGE_TAKEN_FACTOR;
 		if (GhostRider.shieldUp(player)) {
 			Entity attacker = source.getDirectEntity();
 			if (attacker instanceof LivingEntity le && le != player && le.distanceToSqr(player) < 36.0 && !le.fireImmune()) {
@@ -183,14 +191,23 @@ public final class GhostRiderDamage {
 				((ServerLevel) player.level()).sendParticles(ParticleTypes.FLAME, le.getX(), le.getY() + le.getBbHeight() * 0.5, le.getZ(),
 						10, 0.3, 0.4, 0.3, 0.04);
 			}
-			float reduced = amount * GhostRiderConfig.SHIELD_FACTOR;
-			if (reduced < 0.05f) {
-				return false;
-			}
-			reissue(player, source, reduced);
+			factor *= GhostRiderConfig.SHIELD_FACTOR;
+		}
+		float reduced = amount * factor;
+		if (reduced < 0.05f) {
 			return false;
 		}
-		return true;
+		reissue(player, source, reduced);
+		return false;
+	}
+
+	/** The share of a hit that still reaches a Ghost Rider (1 = untouched): for the tests. */
+	public static float takenFactor(ServerPlayer player) {
+		if (!GhostRider.hasPower(player) || !GhostRider.transformed(player)) {
+			return 1f;
+		}
+		float f = com.projecthero.mod.combat.HeroToughness.DAMAGE_TAKEN_FACTOR;
+		return GhostRider.shieldUp(player) ? f * GhostRiderConfig.SHIELD_FACTOR : f;
 	}
 
 	private static void reissue(LivingEntity entity, DamageSource source, float amount) {

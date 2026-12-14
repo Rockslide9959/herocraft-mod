@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.power.AbilityHelpers;
+import com.projecthero.mod.squad.SquadKnockdown;
 import com.projecthero.mod.stand.data.SpinCharge;
 import com.projecthero.mod.stand.data.StandState;
 import com.projecthero.mod.stand.data.TuskFinaleLook;
@@ -672,8 +673,10 @@ public final class TuskFinale {
 		t.hurt(src, amount);
 		t.setDeltaMovement(Vec3.ZERO);
 		float missing = amount - (before - (t.getHealth() + t.getAbsorptionAmount()));
-		if (missing > 0.01f && t.isAlive()) {
-			float room = Math.max(0f, t.getHealth() - (s.released ? 0f : 1f));
+		if (missing > 0.01f && t.isAlive() && !SquadKnockdown.isKnocked(t)) { // v0.18.7: a knocked-down player keeps their 1 health
+			// v0.18.7: a player is never taken to 0 here (that skipped every death check, the squad knockdown too): the rest is owed
+			// and the last punch's finish decides, knockdown or death
+			float room = Math.max(0f, t.getHealth() - (s.released && !(t instanceof Player) ? 0f : 1f));
 			float take = Math.min(room, missing);
 			if (take > 0f) {
 				t.setHealth(t.getHealth() - take);
@@ -699,7 +702,9 @@ public final class TuskFinale {
 			DamageSource src = p.damageSources().source(FINALE, p);
 			t.invulnerableTime = 0;
 			t.hurt(src, s.owed + t.getHealth() + t.getAbsorptionAmount());
-			if (t.isAlive()) {
+			// v0.18.7: a squad knockdown caught the blow (or would have): crawling, not dead. Only a mob some other hook kept up,
+			// or a player with nobody standing to pick them up, is finished off.
+			if (t.isAlive() && !SquadKnockdown.sparedFromFinish(t, src)) {
 				t.setHealth(0f);
 				t.die(src);
 			}
@@ -726,6 +731,7 @@ public final class TuskFinale {
 			}
 		}
 		if (t.isAlive()) {
+			// v0.18.7: a knocked-down victim carries it too, but its clock waits (tickCharge) until they are revived
 			t.setAttached(ModAttachments.SPIN_CHARGE, new SpinCharge(p.getUUID(), level.getGameTime() + CURSE_EVERY));
 			t.addEffect(new MobEffectInstance(SPIN_CHARGED, -1, 0, false, false, true));
 			if (t instanceof ServerPlayer sp) {
@@ -835,6 +841,14 @@ public final class TuskFinale {
 			return;
 		}
 		if (!e.isAlive() || HELD.containsKey(e.getUUID()) || !(e.level() instanceof ServerLevel level)) {
+			return;
+		}
+		if (SquadKnockdown.isKnocked(e)) {
+			// v0.18.7: knocked down, the Spin waits: the first tick comes 5 s after the revive (not lost, and never a kill while down)
+			e.setAttached(ModAttachments.SPIN_CHARGE, c.due(level.getGameTime() + CURSE_EVERY));
+			if (!e.hasEffect(SPIN_CHARGED)) {
+				e.addEffect(new MobEffectInstance(SPIN_CHARGED, -1, 0, false, false, true));
+			}
 			return;
 		}
 		if (!e.hasEffect(SPIN_CHARGED)) {

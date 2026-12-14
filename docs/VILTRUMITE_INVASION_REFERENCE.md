@@ -39,8 +39,31 @@ package only plugs into the arena through `ArenaLink`.
 `projecthero:viltrumite` (regular, player model, 16 skins: 0-7 wide men, 8-15 slim women; the variant is saved). Bosses each have
 their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thula`, `conquest`, `thragg`. Stats in `ViltrumKind`.
 
-- Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; flees below 25 %
-  until 75 % or 30 s.
+- Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
+  retreat is gone for every kind).
+- **Flight (all kinds, v0.18.7):** `FLYING_SPEED` = `ViltrumKind.speed` stays the base (enrage multiplies it). Cruise / closing in =
+  `CRUISE` 0.7 x base, full chase = `CHASE` 1.3 x base, in blocks a tick:
+
+  | kind | base | cruise | chase |
+  |---|---|---|---|
+  | Regular | 0.55 | 0.385 (7.7 b/s) | 0.715 (14.3 b/s) |
+  | Scout | 0.58 | 0.406 | 0.754 |
+  | Anissa | 0.64 | 0.448 | 0.832 |
+  | Lucan / Vidor | 0.60 | 0.42 | 0.78 |
+  | Kregg (slowest) | 0.50 | 0.35 | 0.65 |
+  | Thula (fastest) | 0.72 | 0.504 | 0.936 |
+  | Conquest | 0.60 | 0.42 | 0.78 |
+  | Thragg | 0.66 | 0.462 | 0.858 |
+
+  `updateChase(gap)`: the ramp goes up 0.06 a tick (full in ~17 ticks) while the gap is > 12 or growing (> +0.03 a tick, gap > 6),
+  down 0.1 a tick inside 8. Ramp > 0.4 = cloud trail, > 0.9 = end-rod sparks too. Creative-style flight (~10.9 b/s) gets caught;
+  sprint flight (~21.6 b/s) and the mod's fast fliers (Kryptonian, Speed Force) outrun even Thula.
+- **Dashes:** `pickDash` from the chase. Dash Strike (5..14 away, 1/15 a tick, cd 90): `DASH_WIND` 8 ticks (pose
+  `POSE_DASH_WIND` = 12, brakes, FLASH + sparks + low sweep), direction locked, `DASH_SPEED` 2.0 b/t for up to 12 ticks, punch
+  x1.25 within 2.2. Flyby (7..20, 1/25, cd 160): same tell, aims over the head (dir.y >= -0.35), one hit x0.9 within 2.6 on the
+  way, `FLYBY_TURN` 12 ticks back at chase speed. Sidestep (`watchForAttack`): the target swings within 6 looking at it, or
+  `BeamClash.aimedAt(target, it, 2)`; 60 % chance, cd 60 (10 after a miss), 1.3 b/t sideways for 4 ticks. Bosses get all three
+  (Thula from her hover too) on top of their own moves; any act holds the threat target as before.
 - **Targeting (all of them, regulars, scout and named):** the shared `event/boss/BossThreat` table, an instance field on
   `ViltrumiteEntity` (`threat()`), range 64, filter `validTarget` (no knocked-down, cutscene, creative/spectator players).
   - Damage taken is threat (`hurt` -> `threat.record`; a target-less Viltrumite answers the first hit at once).
@@ -50,7 +73,7 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
     (`SWITCH_MARGIN`), 1.5 s lockout after a switch, threat halves every 10 s. Empty table -> `strongest(48)` fallback.
   - Held while `act != NONE` (grab, throw, combo, dive, clap) so a move finishes on its victim, but an unbroken hold lapses
     after `BossThreat.MAX_HOLD_TICKS` (5 s; shared by every boss) so a boss chaining move into move still switches.
-- Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap, never flee.
+- Bosses (`ViltrumiteBossEntity`): the same table (inherited), boss bar, per-hit damage cap.
   Anissa chain dives; Lucan+Vidor pincer, the survivor enrages (+35 % damage, +25 % speed); Kregg quake + grab drives into the
   ground; Thula hovers 7 up and dives; Conquest rampage + armour off at 50 %; Thragg scream, breaker (red ring, rise 22), summons
   2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 3200 x (1 + 0.65 per extra fighter), only grows.
@@ -76,4 +99,4 @@ boss <kind>`.
 ## Tests
 
 `src/gametest/java/com/projecthero/mod/viltrumite/ViltrumInvasionGameTests.java` (in the feature package to reach the
-package-private steps). `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap.
+package-private steps). `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap. `ViltrumiteFlightGameTests`: fights on at 10 %, chase > cruise when far (and per kind), Dash Strike closes then cools down. `ViltrumiteThreatGameTests`: switch on out-damage, no switch mid-grab, the hold cap.

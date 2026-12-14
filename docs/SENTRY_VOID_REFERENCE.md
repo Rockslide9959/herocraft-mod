@@ -34,7 +34,7 @@ Where a table further down disagrees, this section wins (the moveset-2 tables ar
 |---|---|---|
 | H | Return | below 90 Void |
 | R / Shift+R / G / Shift+G / Z / Shift+Z / C / Shift+C / X | Tendril Lash / Erase / Shadow Pool / Swallow / Nightmare / Shadow Eclipse / Blot Out / Shadow Clones / Shadow Step | unchanged |
-| V | **Umbral Shroud** (`umbral_shroud`, new) | 160 ticks: damage taken x0.6 on top of the 75%, hostile projectiles within 3.5 discarded, a melee attacker within 5 gets Wither I + Darkness 3 s (mobs also Blindness); 400-tick cd (x0.75 merged); +1 Void |
+| V | **Umbral Shroud** (`umbral_shroud`, new) | 160 ticks: damage taken x0.6 on top of the 80%, hostile projectiles within 3.5 discarded, a melee attacker within 5 gets Wither I + Darkness 3 s (mobs also Blindness); 400-tick cd (x0.75 merged); +1 Void |
 | Shift+V | **Shadow Meld** (`shadow_meld`, new) | 120 ticks: Invisibility + Speed II, every Mob within 32 targeting him drops the target (re-checked every 10 ticks); a Void attack ends it; 600-tick cd (x0.75); +0.6 Void |
 
 The takeover's brain still picks only from `VOID_ATTACKS` (no utilities).
@@ -176,7 +176,7 @@ In practice: a night of fighting in the dark now takes well over 10 minutes to r
 | | Sentry | Merged with the Void / takeover |
 |---|---|---|
 | Max health | 40 (+20) | 40 (+20) |
-| Damage taken | -70% | -75% |
+| Damage taken | -80% (v0.18.7, was -70%) | -80% (v0.18.7, was -75%) |
 | Melee | +12 | +16 |
 | Speed | +30% | +30% |
 | Hits (`Sentry.hit`) | | x1.25 merged (not the takeover) |
@@ -424,3 +424,6 @@ Round 3: `SentryCalmTasks.SEEN` (UUID -> stat values) cleared from `Sentry.clear
 All session maps key by player UUID only (combo, gaze / Disassemble keys, Sunfall, the launched creature (an entity id), Tendril Lash's combo, dash hits, flight start / last landing, brains, zones store
 UUID + dimension key + Vec3 + an entity id); cleared by `SentryMod.clearSessionState` from `ServerStateReset`. The eaten world is SavedData, never
 static. Client caches (`SentrySuitTextures`: dissolve steps, capes) hold only textures and are released on every resource reload.
+
+### v0.18.7 -- S-tier toughness
+80% less damage taken as the Sentry and merged (was 70% / 75%), the same as Thor; no fall damage ever (was only while flying, diving or in the takeover). The move cuts (Suns charge, Molecular Shield, Umbral Shroud) still multiply on top. See `HERO_TOUGHNESS_REFERENCE.md`.

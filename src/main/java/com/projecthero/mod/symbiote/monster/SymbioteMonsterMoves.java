@@ -460,7 +460,8 @@ public final class SymbioteMonsterMoves {
 		prey.setNoGravity(false);
 		Vec3 at = mid(prey);
 		AbilityHelpers.hurtBurst(player, prey, prey.getHealth() + prey.getAbsorptionAmount() + 100.0f);
-		if (prey.isAlive()) {
+		// v0.18.7: a squad knockdown that caught it (or would) is left to crawl -- kill() would skip it
+		if (prey.isAlive() && !com.projecthero.mod.squad.SquadKnockdown.sparedFromFinish(prey, player.damageSources().playerAttack(player))) {
 			prey.kill();
 		}
 		SymbioteVitalsManager.gainBiomass(player, DEVOUR_BIOMASS);

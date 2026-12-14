@@ -1,0 +1,654 @@
+// TEMP-HARNESS copy (v0.18.7 Vegeta's trial: the Saiyan Blood recipe in a crafting table and JEI, the Vegeta hair in Base/SSJ/Blue from
+// four sides, the Saiyan Look menu row, the drink -> intro cutscene -> won fight -> win scene, then a failed trial). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install      (also adds JEI as modLocalRuntime)
+//   write run/vegssj4hair.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove
+// Closes itself; a watchdog halts the JVM after 8 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.saiyan.SaiyanLookScreen;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.item.SaiyanItems;
+import com.projecthero.mod.saiyan.trial.VegetaEntity;
+import com.projecthero.mod.saiyan.trial.VegetaTrial;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/vegssj4hair.flag = "<out dir>". */
+public final class VegetaSsj4HairHarness implements ClientModInitializer {
+	/** Read by the camera mixin: an offset from the player's feet + {@link #camY} (null = the normal camera). */
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	/** Or a fixed world position looking at a world point (wins over camRel). */
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld, trialOnly, hairOnly;
+	private static String beforeBin;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recFrom, recN, recEvery = 2;
+	/** Fight driving: 0 off, 1 = win (keep hitting), 2 = fail (a few hits). */
+	private static int fight, fightHits;
+	private static boolean fightCam;
+	private static int phaseWatch;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("vegssj4hair.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] l = Files.readString(flag).trim().split("\\R");
+			out = new File(l[0].trim());
+			trialOnly = l.length > 1 && l[1].trim().equals("trial");
+			hairOnly = true;
+			beforeBin = l.length > 2 ? l[2].trim() : null;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(VegetaSsj4HairHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "vegetafilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, x * s);
+			fy.setDouble(mc.mouseHandler, y * s);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f);
+	}
+
+	private static void fill(ServerPlayer p, Item[] grid) {
+		if (p.containerMenu instanceof CraftingMenu menu) {
+			for (int i = 0; i < 9; i++) {
+				menu.getSlot(1 + i).set(grid[i] == null ? ItemStack.EMPTY : new ItemStack(grid[i]));
+			}
+			menu.slotsChanged(null);
+			menu.broadcastChanges();
+			System.out.println("[HARNESS] result=" + menu.getSlot(0).getItem());
+		} else {
+			System.out.println("[HARNESS] no crafting menu: " + p.containerMenu);
+		}
+	}
+
+	private static void jeiShow() {
+		try {
+			mezz.jei.api.runtime.IJeiRuntime rt = com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin.runtime;
+			if (rt == null) {
+				System.out.println("[HARNESS] JEI runtime missing");
+				return;
+			}
+			var focus = rt.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
+					mezz.jei.api.constants.VanillaTypes.ITEM_STACK, new ItemStack(SaiyanItems.SAIYAN_BLOOD));
+			rt.getRecipesGui().show(focus);
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] JEI show failed: " + e);
+		}
+	}
+
+	private static final Item G = Items.GOLD_INGOT, P = Items.BLAZE_POWDER, A = Items.GOLDEN_APPLE, D = Items.DIAMOND, T = Items.GHAST_TEAR,
+			B = Items.GLASS_BOTTLE;
+
+	private static int planRecipe(Minecraft mc, int t) {
+		Item[][] grids = { { G, P, G, T, A, B, null, D, null }, { D, null, T, G, A, null, B, P, G },
+				{ A, G, P, null, T, G, D, B, null }, { Items.IRON_INGOT, A, Items.IRON_INGOT, P, B, P, null, D, null } };
+		String[] names = { "recipe_01_example", "recipe_02_shuffled", "recipe_03_apple_off_centre_nothing", "recipe_04_old_layout_nothing" };
+		at(t, () -> server(mc, p -> {
+			BlockPos pos = p.blockPosition().relative(p.getDirection(), 2);
+			p.serverLevel().setBlockAndUpdate(pos, Blocks.CRAFTING_TABLE.defaultBlockState());
+			p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new CraftingMenu(id, inv, ContainerLevelAccess.create(pl.level(), pos)),
+					Component.translatable("container.crafting")));
+		}));
+		for (int i = 0; i < grids.length; i++) {
+			Item[] g = grids[i];
+			String n = names[i];
+			int b = t + 8 + i * 14;
+			at(b, () -> server(mc, p -> fill(p, g)));
+			at(b + 4, () -> mouse(mc, 4, 4));
+			at(b + 10, () -> shot(mc, n));
+		}
+		int e = t + 8 + grids.length * 14;
+		at(e, () -> server(mc, p -> {
+			if (p.containerMenu instanceof CraftingMenu menu) {
+				for (int i = 1; i <= 9; i++) {
+					menu.getSlot(i).set(ItemStack.EMPTY);
+				}
+			}
+			p.closeContainer();
+		}));
+		at(e + 8, VegetaSsj4HairHarness::jeiShow);
+		at(e + 12, () -> mouse(mc, 4, 4));
+		at(e + 24, () -> shot(mc, "recipe_05_jei"));
+		at(e + 28, () -> mc.setScreen(null));
+		at(e + 30, () -> server(mc, p -> p.serverLevel().setBlockAndUpdate(p.blockPosition().relative(p.getDirection(), 2), Blocks.AIR.defaultBlockState())));
+		return e + 34;
+	}
+
+	private static final Vec3 FRONT = new Vec3(0, 0.15, -2.0), SIDE = new Vec3(2.0, 0.15, 0), BACK = new Vec3(0, 0.25, 2.0),
+			QUARTER = new Vec3(1.45, 0.45, -1.45), BACK_QUARTER = new Vec3(1.45, 0.45, 1.45);
+
+	/** v0.18.7: a skin with long black hair down the back of the head (base + hat layer), from scratchpad/dark_hair_skin_v0187.js. */
+	private static void darkSkin(Minecraft mc, boolean slim) {
+		try {
+			File f = new File(out, slim ? "skin_dark_slim.png" : "skin_dark_wide.png");
+			if (!f.exists()) {
+				return;
+			}
+			com.mojang.blaze3d.platform.NativeImage img;
+			try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+				img = com.mojang.blaze3d.platform.NativeImage.read(in);
+			}
+			net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "harness_dark_" + (slim ? "slim" : "wide"));
+			mc.getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(img));
+			net.minecraft.client.resources.PlayerSkin skin = new net.minecraft.client.resources.PlayerSkin(id, null, null, null,
+					slim ? net.minecraft.client.resources.PlayerSkin.Model.SLIM : net.minecraft.client.resources.PlayerSkin.Model.WIDE, true);
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			java.lang.reflect.Field fl = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			fl.setAccessible(true);
+			java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin> sup = () -> skin;
+			fl.set(info, sup);
+			System.out.println("[HARNESS] dark skin " + (slim ? "slim" : "wide"));
+		} catch (Exception e) {
+			System.out.println("[HARNESS] dark skin failed " + e);
+		}
+	}
+
+	private static int planHair(Minecraft mc, int t) {
+		at(t, () -> {
+			darkSkin(mc, false);
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				Saiyan.grant(p);
+				SaiyanForms.unlockAll(p, true);
+				Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA | Saiyan.LOOK_AURA_OFF);
+				home(p);
+			});
+		});
+		int s = t + 10;
+		SaiyanForm[] forms = { SaiyanForm.BASE, SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSB };
+		for (SaiyanForm f : forms) {
+			int b = s;
+			at(b, () -> server(mc, p -> {
+				SaiyanForms.set(p, f);
+				home(p);
+			}));
+			Vec3[] views = { FRONT, SIDE, BACK, QUARTER, BACK_QUARTER };
+			String[] vn = { "front", "side", "back", "three_quarter", "back_quarter" };
+			for (int i = 0; i < views.length; i++) {
+				Vec3 v = views[i];
+				String n = "hair_" + f.key + "_" + vn[i];
+				at(b + 30 + i * 6, () -> {
+					camY = 1.55;
+					camRel = v;
+				});
+				at(b + 34 + i * 6, () -> shot(mc, n));
+			}
+			s += 66;
+		}
+		// v0.18.7: the slim model, from behind
+		at(s, () -> darkSkin(mc, true));
+		for (SaiyanForm f : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSJ3, SaiyanForm.SSJ4 }) {
+			int b = s;
+			at(b, () -> server(mc, p -> {
+				SaiyanForms.set(p, f);
+				home(p);
+			}));
+			at(b + 30, () -> {
+				camY = 1.55;
+				camRel = BACK;
+			});
+			at(b + 34, () -> shot(mc, "hair_slim_" + f.key + "_back"));
+			at(b + 36, () -> camRel = BACK_QUARTER);
+			at(b + 40, () -> shot(mc, "hair_slim_" + f.key + "_back_quarter"));
+			s += 44;
+		}
+		at(s, () -> darkSkin(mc, false));
+		s += 2;
+		// with the aura on, and the Goku hair beside it for comparison
+		at(s, () -> server(mc, p -> Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA)));
+		at(s + 2, () -> camRel = new Vec3(2.6, 0.6, -2.6));
+		at(s + 20, () -> shot(mc, "hair_ssb_with_aura"));
+		at(s + 22, () -> server(mc, p -> {
+			Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF);
+			SaiyanForms.set(p, SaiyanForm.SSJ);
+		}));
+		at(s + 24, () -> {
+			camY = 1.55;
+			camRel = QUARTER;
+		});
+		at(s + 40, () -> shot(mc, "hair_goku_ssj_for_comparison"));
+		// the menu (Vegeta picked, Base)
+		at(s + 42, () -> server(mc, p -> {
+			Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA);
+			SaiyanForms.set(p, SaiyanForm.BASE);
+		}));
+		at(s + 50, () -> {
+			camRel = null;
+			mc.options.hideGui = false;
+			mc.setScreen(new SaiyanLookScreen());
+		});
+		at(s + 54, () -> mouse(mc, 4, 4));
+		at(s + 66, () -> shot(mc, "look_menu_hair_style"));
+		at(s + 68, () -> mc.setScreen(null));
+		// v0.18.7: Base -> SSJ -> SSJ3 with Vegeta's hair (aura on)
+		int r = s + 74;
+		at(r, () -> {
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA);
+				SaiyanForms.set(p, SaiyanForm.BASE);
+				home(p);
+			});
+			camY = 1.45;
+			camRel = new Vec3(2.2, 0.35, -2.2);
+		});
+		at(r + 20, () -> record("transform", r + 20, 2));
+		at(r + 40, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ)));
+		at(r + 90, () -> server(mc, p -> SaiyanForms.set(p, SaiyanForm.SSJ3)));
+		at(r + 150, () -> rec = null);
+		return r + 154;
+	}
+
+	private static int planTrial(Minecraft mc, int t) {
+		// a fresh human with the bottle, first person: raise it (the vanilla drink) -> the intro takes over at 12 ticks
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				Saiyan.revoke(p);
+				home(p);
+				p.getInventory().clearContent();
+				p.getInventory().selected = 0;
+				p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SaiyanItems.SAIYAN_BLOOD));
+				p.getInventory().setItem(1, new ItemStack(Items.NETHERITE_SWORD));
+				p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 999999, 1, false, false));
+			});
+		});
+		at(t + 20, () -> {
+			record("intro", t + 20, 2);
+			mc.options.keyUse.setDown(true);
+		});
+		at(t + 36, () -> mc.options.keyUse.setDown(false));
+		at(t + 120, () -> shot(mc, "intro_mid"));
+		// the fight starts when the intro ends (~214 ticks after the drink); watch the phase from here
+		at(t + 30, () -> phaseWatch = 1);
+		return t;
+	}
+
+	private static void tickTrial(Minecraft mc, int s) {
+		if (phaseWatch == 0) {
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		ServerPlayer p = srv == null || srv.getPlayerList().getPlayers().isEmpty() ? null : srv.getPlayerList().getPlayers().get(0);
+		if (p == null) {
+			return;
+		}
+		VegetaTrial.Phase ph = VegetaTrial.phase(p);
+		if (phaseWatch == 1 && ph == VegetaTrial.Phase.FIGHT) {
+			phaseWatch = 2;
+			System.out.println("[HARNESS] intro over at " + s);
+			record("fight_win", s, 2);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			fightCam = true;
+			fight = 1;
+			fightHits = 0;
+			at(s + 30, () -> shot(mc, "hud_fight"));
+		}
+		if (phaseWatch == 2 && ph == VegetaTrial.Phase.WIN) {
+			phaseWatch = 3;
+			fight = 0;
+			fightCam = false;
+			camPos = camLook = null;
+			System.out.println("[HARNESS] won at " + s);
+			record("win", s, 2);
+			at(s + 100, () -> shot(mc, "win_drink"));
+		}
+		if (phaseWatch == 3 && ph == null) {
+			phaseWatch = 4;
+			System.out.println("[HARNESS] win over, saiyan=" + Saiyan.hasPower(p) + " at " + s);
+			rec = null;
+			int b = s + 20;
+			// the failed trial: straight into the fight; Vegeta stills first
+			at(b - 10, () -> mc.gui.clear());
+			at(b, () -> server(mc, pl -> {
+				Saiyan.revoke(pl);
+				home(pl);
+				pl.getInventory().selected = 1;
+				System.out.println("[HARNESS] fail trial " + VegetaTrial.startFightForTest(pl));
+			}));
+			at(b + 6, () -> {
+				mc.options.hideGui = true;
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				vegCam(mc, 0, 2.4, 1.2);
+			});
+			at(b + 9, () -> shot(mc, "vegeta_front"));
+			at(b + 10, () -> vegCam(mc, 70, 2.4, 1.2));
+			at(b + 13, () -> shot(mc, "vegeta_three_quarter"));
+			at(b + 14, () -> vegCam(mc, 180, 2.4, 1.2));
+			at(b + 17, () -> shot(mc, "vegeta_back"));
+			at(b + 18, () -> vegCam(mc, 25, 1.3, 1.6));
+			at(b + 21, () -> shot(mc, "vegeta_face"));
+			at(b + 22, () -> {
+				camPos = camLook = null;
+				mc.options.hideGui = false;
+				record("fight_fail", b + 22, 2);
+				fightCam = true;
+				fight = 2;
+				fightHits = 0;
+			});
+			at(b + 90, () -> {
+				fight = 0;
+				server(mc, VegetaTrial::timeUpForTest);
+				phaseWatch = 5;
+			});
+		}
+		if (phaseWatch == 5 && ph == VegetaTrial.Phase.FAIL) {
+			phaseWatch = 6;
+			fightCam = false;
+			camPos = camLook = null;
+			record("fail", s, 2);
+			at(s + 30, () -> shot(mc, "fail_pathetic"));
+		}
+		if (phaseWatch == 6 && ph == null) {
+			phaseWatch = 7;
+			System.out.println("[HARNESS] fail over, saiyan=" + Saiyan.hasPower(p) + " at " + s);
+			at(s + 16, () -> {
+				rec = null;
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+		}
+		// drive the fight: face him and swing every 10 ticks (the fail run stops after 3 swings)
+		if (fight > 0 && s % 10 == 0 && (fight == 1 || fightHits < 3)) {
+			fightHits++;
+			server(mc, pl -> {
+				VegetaEntity v = VegetaTrial.vegeta(pl);
+				if (v == null) {
+					return;
+				}
+				Vec3 d = v.position().subtract(pl.position());
+				float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+				pl.connection.teleport(pl.getX(), pl.getY(), pl.getZ(), yaw, 5f);
+				pl.swing(InteractionHand.MAIN_HAND, true);
+				pl.attack(v);
+				System.out.println("[HARNESS] swing dealt=" + VegetaTrial.dealt(pl) + " hits=" + VegetaTrial.hits(pl) + " dodges=" + VegetaTrial.dodges(pl));
+			});
+		}
+		// the fight camera: from the side of the line between them, both in frame
+		if (fightCam && mc.player != null) {
+			VegetaEntity v = null;
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof VegetaEntity ve) {
+					v = ve;
+				}
+			}
+			if (v != null) {
+				Vec3 a = mc.player.position(), b = v.position();
+				Vec3 mid = a.add(b).scale(0.5).add(0, 1.0, 0);
+				Vec3 d = b.subtract(a);
+				Vec3 side = new Vec3(-d.z, 0, d.x).normalize();
+				double len = Math.max(3.5, d.length() * 1.1 + 2.5);
+				camPos = mid.add(side.scale(len)).add(0, 1.4, 0);
+				camLook = mid;
+			}
+		}
+	}
+
+	/** A still of Vegeta: the camera {@code dist} out at {@code deg} round from his front, looking at {@code h} up him. */
+	private static void vegCam(Minecraft mc, double deg, double dist, double h) {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof VegetaEntity v) {
+				double yaw = Math.toRadians(v.getYRot() + deg);
+				Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+				Vec3 look = v.position().add(0, h, 0);
+				camPos = look.add(fwd.scale(dist)).add(0, 0.2, 0);
+				camLook = look;
+			}
+		}
+	}
+
+	/** The hair views and the Vegeta stills only. */
+	/** v0.18.7: swaps the dev classpath copy of veg_ssj4.bin and drops the renderer's cached meshes. */
+	private static void useModel(String from) {
+		try {
+			java.net.URL u = com.projecthero.mod.client.saiyan.hair.SaiyanHairRenderer.class.getResource("/assets/projecthero/saiyan_hair/veg_ssj4.bin");
+			Path dst = Path.of(u.toURI());
+			Path keep = dst.resolveSibling("veg_ssj4.after.tmp");
+			if (!Files.exists(keep)) Files.copy(dst, keep);
+			Files.copy(from == null ? keep : Path.of(from), dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			if (from == null) Files.delete(keep);
+			java.lang.reflect.Field f = com.projecthero.mod.client.saiyan.hair.SaiyanHairRenderer.class.getDeclaredField("MESHES");
+			f.setAccessible(true);
+			((java.util.Map<?, ?>) f.get(null)).clear();
+			System.out.println("[HARNESS] model " + (from == null ? "after" : "before") + " at " + dst);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] model swap failed " + e);
+		}
+	}
+
+	private static void planHairOnly(Minecraft mc) {
+		at(0, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				Saiyan.grant(p);
+				SaiyanForms.unlockAll(p, true);
+				Saiyan.setLook(p, Saiyan.LOOK_HAIR_VEGETA | Saiyan.LOOK_AURA_OFF);
+				SaiyanForms.set(p, SaiyanForm.SSJ4);
+				home(p);
+			});
+		});
+		Vec3[] views = { FRONT, SIDE, BACK, QUARTER, BACK_QUARTER };
+		String[] vn = { "front", "side", "back", "three_quarter", "back_quarter" };
+		String[] runs = { "before", "after", "goku" };
+		int s = 10;
+		for (String run : runs) {
+			int b = s;
+			at(b, () -> {
+				if (run.equals("before")) useModel(beforeBin);
+				if (run.equals("after")) useModel(null);
+				if (run.equals("goku")) server(mc, p -> Saiyan.setLook(p, Saiyan.LOOK_AURA_OFF));
+				server(mc, VegetaSsj4HairHarness::home);
+			});
+			for (int i = 0; i < views.length; i++) {
+				Vec3 v = views[i];
+				String n = (run.equals("goku") ? "goku_ssj4_" : "vegeta_ssj4_" + run + "_") + vn[i];
+				at(b + 30 + i * 6, () -> {
+					camY = 1.45;
+					camRel = v;
+				});
+				at(b + 34 + i * 6, () -> shot(mc, n));
+			}
+			// a close look at the face and the front locks
+			at(b + 62, () -> {
+				camY = 1.6;
+				camRel = new Vec3(0.5, 0.05, -1.1);
+			});
+			at(b + 66, () -> shot(mc, (run.equals("goku") ? "goku_ssj4_" : "vegeta_ssj4_" + run + "_") + "face"));
+			s += 72;
+		}
+		int e = s;
+		at(e, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(VegetaSsj4HairHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, VegetaSsj4HairHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			if (hairOnly) {
+				planHairOnly(mc);
+			} else {
+				int n = trialOnly ? 0 : planRecipe(mc, 0);
+				n = trialOnly ? n : planHair(mc, n);
+				planTrial(mc, n);
+			}
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		tickTrial(mc, s);
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("VEGETAFILM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
