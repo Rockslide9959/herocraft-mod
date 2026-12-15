@@ -217,11 +217,7 @@ public final class VaultBuilder {
 		c.level.addFreshEntityWithPassengers(rc);
 	}
 
-	// ---------------------------------------------------------------- v0.17.7 alarm blocks (tech style)
-
-	private static void panel(HideoutCanvas c, int x, int y, int z, Direction facing) {
-		c.set(x, y, z, AlarmBlocks.PANEL.defaultBlockState().setValue(AlarmPanelBlock.FACING, facing));
-	}
+	// ---------------------------------------------------------------- lights and fields
 
 	private static void lamp(HideoutCanvas c, int x, int y, int z) {
 		c.alarmLamp(x, y, z);
@@ -366,15 +362,11 @@ public final class VaultBuilder {
 		guard(c, WARDEN, 3, 1, -9, Direction.NORTH, 6);
 		if (v2) {
 			// v0.17.7: Alarm Panel #1 in the post (and its runner), cameras on the walls, lamps, spawn points in the yard
-			panel(c, 5, 1, 1, Direction.WEST);
-			c.camera(2, 4, -7, Direction.NORTH);
-			c.camera(-7, 4, 3, Direction.WEST);
 			lamp(c, 0, 6, -4);
 			lamp(c, 0, 6, 4);
-			c.spawnPoint(-8, 1, -8);
-			c.spawnPoint(8, 1, -8);
-			c.spawnPoint(8, 1, 8);
-			guard(c, WARDEN, 3, 1, 3, Direction.WEST, 4, GuardRole.RUNNER);
+			guard(c, VaultGuards.Role.WARDEN, -8, 1, -8, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
+			guard(c, VaultGuards.Role.WARDEN, 8, 1, 8, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
+			guard(c, WARDEN, 3, 1, 3, Direction.WEST, 4, null);
 		}
 	}
 
@@ -456,19 +448,14 @@ public final class VaultBuilder {
 		guard(c, INMATE, -6, -9, 4, Direction.NORTH, 6);
 		guard(c, INMATE, 6, -9, -8, Direction.SOUTH, 6);
 		guard(c, WARDEN, 0, y0, 5, Direction.SOUTH, 8, GuardRole.SHIELD);
-		guard(c, WARDEN, -4, y0, 16, Direction.NORTH, 8, GuardRole.RUNNER);
+		guard(c, WARDEN, -4, y0, 16, Direction.NORTH, 8, null);
 		guard(c, GUNNER, 6, -9, 10, Direction.WEST, 6, GuardRole.SNIPER);
 		if (v2) {
 			// v0.17.7: Alarm Panel #2 at the foot of the guard tower, cameras on the tower, lamps, spawn points, a medic
-			panel(c, -3, y0, 0, Direction.WEST);
-			c.camera(0, -8, -3, Direction.NORTH);
-			c.camera(0, -8, 3, Direction.SOUTH);
 			lamp(c, -4, -4, 0);
 			lamp(c, 4, -4, 0);
 			lamp(c, 0, -4, 12);
-			c.spawnPoint(-3, y0, -16);
-			c.spawnPoint(3, y0, -16);
-			c.spawnPoint(3, y0, 16);
+			guard(c, VaultGuards.Role.WARDEN, 3, y0, -16, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 			guard(c, WARDEN, 2, y0, -14, Direction.SOUTH, 6, GuardRole.MEDIC);
 		}
 	}
@@ -546,15 +533,9 @@ public final class VaultBuilder {
 		for (int z = 10; z <= 22; z += 4) {
 			c.set(-7, F2 + 6, z, s(Blocks.SEA_LANTERN));
 		}
-		if (v2) {
-			// v0.17.7: the alarm framework's laser tripwires, set in the west wall: a knee beam (jump) and a head beam (crouch)
-			c.laser(LASERS.get(0).getX(), y0, LASERS.get(0).getZ(), Direction.EAST);
-			c.laser(LASERS.get(1).getX(), y0 + 1, LASERS.get(1).getZ(), Direction.EAST);
-			c.camera(-8, F2 + 5, 23, Direction.NORTH);
-		} else {
-			for (BlockPos l : LASERS) {
-				laser(c, l.getZ(), y0);
-			}
+		// v0.18.7: the laser trip-traps (they discharge along the wire; the v0.17.7 alarm lasers are gone)
+		for (BlockPos l : LASERS) {
+			laser(c, l.getZ(), y0);
 		}
 		// open the corridor's east side to the stair from floor 1 (the tunnel draws its own last step)
 		c.air(-5, y0, 21, -5, y0 + 3, 23);
@@ -606,7 +587,7 @@ public final class VaultBuilder {
 		c.set(10, y0 + 1, 17, s(Blocks.IRON_TRAPDOOR));
 
 		guard(c, WARDEN, -3, y0, 6, Direction.SOUTH, 5, GuardRole.SHIELD);
-		guard(c, WARDEN, -6, y0, 2, Direction.SOUTH, 5, GuardRole.RUNNER);
+		guard(c, WARDEN, -6, y0, 2, Direction.SOUTH, 5, null);
 		guard(c, WARDEN, 5, y0, -2, Direction.SOUTH, 8);
 		guard(c, WARDEN, 0, y0, -4, Direction.SOUTH, 6, GuardRole.MEDIC);
 		guard(c, GUNNER, -9, y0, -4, Direction.EAST, 8, GuardRole.SNIPER);
@@ -615,15 +596,11 @@ public final class VaultBuilder {
 		if (v2) {
 			// v0.17.7: Alarm Panel #3 in the turret hall, cameras in its corners, lamps, spawn points, and the Captain in the
 			// security office: his keycard opens the Blast Door from the gate landing into Maximum Security
-			panel(c, -11, y0, 3, Direction.EAST);
-			c.camera(-11, F2 + 5, -6, Direction.EAST);
-			c.camera(11, F2 + 5, 8, Direction.WEST);
 			lamp(c, -6, F2 + 7, 0);
 			lamp(c, 6, F2 + 7, 0);
 			lamp(c, 6, F2 + 6, 17);
-			c.spawnPoint(10, y0, 7);
-			c.spawnPoint(-10, y0, -5);
-			c.spawnPoint(0, y0, 7);
+			guard(c, VaultGuards.Role.WARDEN, 10, y0, 7, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
+			guard(c, VaultGuards.Role.WARDEN, 0, y0, 7, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 			guard(c, WARDEN, 4, y0, 15, Direction.NORTH, 4, GuardRole.CAPTAIN);
 		}
 	}
@@ -667,9 +644,8 @@ public final class VaultBuilder {
 
 	/**
 	 * Floor 2b, <b>Maximum Security</b> (y {@code F2}, north of the gate landing): the laser corridor (knee and head
-	 * beams from both walls, cameras each end, Alarm Panel #4), the laser grid (three rows of floor beams, one gap each,
-	 * swept by two cameras) and the hall -- eight power-fielded pods with their inmates, a catwalk over them, the Riot
-	 * Captain and his squad, Alarm Panel #5 -- whose far door is the Riot Captain's red field.
+	 * magma stripes, one safe tile each), the burning grid (three magma rows, one gap each) and the hall -- eight power-fielded pods with their inmates, a catwalk over them, the Riot
+	 * Captain and his squad -- whose far door is the Riot Captain's red field.
 	 */
 	private void maxSecurity(HideoutCanvas c) {
 		int y0 = F2 + 1;
@@ -684,15 +660,14 @@ public final class VaultBuilder {
 		int[][] beams = { { -15, 0, 0 }, { -17, 1, 0 }, { -19, 0, 1 }, { -21, 1, 1 }, { -22, 0, 0 } }; // z, head?, from east?
 		for (int[] b : beams) {
 			c.fill(-2, F2, b[0], 1, F2, b[0], s(Blocks.YELLOW_CONCRETE)); // a hazard stripe under each beam
-			if (b[2] == 0) {
-				c.laser(-3, y0 + b[1], b[0], Direction.EAST);
-			} else {
-				c.laser(2, y0 + b[1], b[0], Direction.WEST);
+			// v0.18.7: the alarm lasers are gone -- each stripe is a magma strip with one safe tile, alternating sides
+			int safe = b[2] == 0 ? 1 : -2;
+			for (int x = -2; x <= 1; x++) {
+				if (x != safe) {
+					c.set(x, F2, b[0], s(Blocks.MAGMA_BLOCK));
+				}
 			}
 		}
-		panel(c, 1, y0, -14, Direction.WEST);
-		c.camera(-2, y0 + 3, -13, Direction.NORTH);
-		c.camera(1, y0 + 3, -23, Direction.SOUTH);
 		lamp(c, 0, F2 + 5, -16);
 		lamp(c, -1, F2 + 5, -20);
 		c.air(-1, y0, -24, 0, y0 + 2, -24);
@@ -710,13 +685,11 @@ public final class VaultBuilder {
 		for (int[] r : rows) {
 			for (int x = -6; x <= 5; x++) {
 				if (x != r[1]) {
-					c.laser(x, F2, r[0], Direction.UP);
+					c.set(x, F2, r[0], s(Blocks.MAGMA_BLOCK)); // v0.18.7: the grid burns where the old floor beams ran
 				}
 			}
 			c.set(r[1], F2, r[0], s(Blocks.LIME_CONCRETE)); // the gap, marked (if you look for it)
 		}
-		c.camera(-6, y0 + 3, -33, Direction.SOUTH);
-		c.camera(5, y0 + 3, -33, Direction.SOUTH);
 		lamp(c, 0, F2 + 6, -29);
 		guard(c, WARDEN, -5, y0, -25, Direction.SOUTH, 3, GuardRole.SHIELD);
 
@@ -766,22 +739,16 @@ public final class VaultBuilder {
 		}
 		// a warning stripe before the far door (its frame and the red field go in last, see frames())
 		c.fill(-2, F2, -51, 1, F2, -51, s(VaultBlocks.TRACK));
-		panel(c, 4, y0, -35, Direction.NORTH);
-		c.camera(-6, y0 + 5, -35, Direction.NORTH);
-		c.camera(5, y0 + 5, -35, Direction.NORTH);
-		c.camera(-3, y0 + 5, -51, Direction.SOUTH);
 		for (int[] p : new int[][] { { -6, F2 + 8, -43 }, { 5, F2 + 8, -43 }, { 0, F2 + 8, -36 }, { 0, F2 + 8, -50 } }) {
 			lamp(c, p[0], p[1], p[2]);
 		}
-		c.spawnPoint(-5, y0, -38);
-		c.spawnPoint(5, y0, -38);
-		c.spawnPoint(-5, y0, -50);
-		c.spawnPoint(5, y0, -50);
+		guard(c, VaultGuards.Role.WARDEN, 5, y0, -38, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
+		guard(c, VaultGuards.Role.WARDEN, 5, y0, -50, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 		c.container(-6, y0, -50, s(Blocks.BARREL), HideoutCanvas.table("chests/vault_tier2"));
 		riotCaptain(c);
 		guard(c, WARDEN, -3, y0, -41, Direction.SOUTH, 6, GuardRole.SHIELD);
 		guard(c, WARDEN, 3, y0, -47, Direction.SOUTH, 6, GuardRole.MEDIC);
-		guard(c, WARDEN, -4, y0, -37, Direction.SOUTH, 5, GuardRole.RUNNER);
+		guard(c, WARDEN, -4, y0, -37, Direction.SOUTH, 5, null);
 		guard(c, GUNNER, 8, y0 + 4, -43, Direction.WEST, 2, GuardRole.SNIPER);
 		guard(c, GUNNER, -9, y0 + 4, -45, Direction.EAST, 2);
 	}
@@ -822,12 +789,9 @@ public final class VaultBuilder {
 		c.set(7, y0, -62, s(Blocks.BARREL));
 		c.set(7, y0 + 1, -62, s(Blocks.BARREL));
 		// the way out is west, through the blue field (frame + field drawn last, see frames())
-		panel(c, 7, y0, -58, Direction.WEST);
-		c.camera(7, y0 + 3, -53, Direction.WEST);
 		lamp(c, -3, F2 + 6, -58);
 		lamp(c, 3, F2 + 6, -58);
-		c.spawnPoint(-6, y0, -54);
-		c.spawnPoint(5, y0, -54);
+		guard(c, VaultGuards.Role.WARDEN, 5, y0, -54, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 		guard(c, WARDEN, -4, y0, -56, Direction.SOUTH, 5, GuardRole.SHIELD);
 		guard(c, GUNNER, 4, y0, -55, Direction.SOUTH, 5);
 	}
@@ -845,8 +809,6 @@ public final class VaultBuilder {
 			c.set(-23, F3 + 5, z, s(Blocks.SHROOMLIGHT));
 		}
 		lamp(c, -23, F3 + 5, -27);
-		c.camera(-22, F3 + 4, -13, Direction.NORTH);
-		c.spawnPoint(-23, F3 + 1, -30);
 		guard(c, GUNNER, -23, F3 + 1, -20, Direction.NORTH, 6);
 		// the passage west from the Control Room (interior x -24..-10, z -58..-57)
 		shell(c, -25, F2, -59, -9, F2 + 5, -56, VaultBuilder::controlWall);
@@ -895,10 +857,8 @@ public final class VaultBuilder {
 		if (v2) {
 			// v0.17.7: the way in is now the tunnel from the Control Room, through the north wall
 			c.air(-24, y0, -12, -22, y0 + 2, -12);
-			panel(c, -18, y0, -10, Direction.WEST);
 			lamp(c, -21, F3 + 6, -6);
-			c.spawnPoint(-24, y0, -9);
-			c.spawnPoint(-19, y0, 3);
+			guard(c, VaultGuards.Role.WARDEN, -24, y0, -9, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 		} else {
 			flights2to3(c);
 		}
@@ -983,10 +943,8 @@ public final class VaultBuilder {
 			lamp(c, -12, y0 + 3, 5);
 			lamp(c, 12, y0 + 3, 5);
 			lamp(c, 0, y0 + 3, -7);
-			c.spawnPoint(-10, y0, -5);
-			c.spawnPoint(10, y0, -5);
-			c.spawnPoint(-10, y0, 15);
-			c.spawnPoint(10, y0, 15);
+			guard(c, VaultGuards.Role.WARDEN, -10, y0, -5, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
+			guard(c, VaultGuards.Role.WARDEN, -10, y0, 15, Direction.NORTH, 8); // v0.18.7: a placed guard where an alarm wave used to arrive
 		}
 		boss(c);
 	}

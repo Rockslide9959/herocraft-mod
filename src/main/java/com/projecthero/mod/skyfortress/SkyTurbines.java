@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 import com.projecthero.mod.network.TitanShakePayload;
 import com.projecthero.mod.skyfortress.block.SkyFortressBlocks;
 import com.projecthero.mod.skyfortress.block.SkyTurbineBlock;
@@ -93,11 +91,11 @@ public final class SkyTurbines {
 
 	/** The search region of the fortress that holds {@code pos}. */
 	public static BoundingBox region(ServerLevel level, BlockPos pos) {
-		AlarmZone z = AlarmZones.find(level, pos);
+		com.projecthero.mod.alarm.AlarmKeycards.PlaceBox pb = com.projecthero.mod.alarm.AlarmKeycards.placeAt(level, pos);
 		int y0 = pos.getY() - DOWN;
 		int y1 = pos.getY() + UP;
-		if (z != null) {
-			BoundingBox b = z.box;
+		if (pb != null) {
+			BoundingBox b = pb.box();
 			return new BoundingBox(b.minX(), Math.max(b.minY(), y0), b.minZ(), b.maxX(), Math.min(b.maxY(), y1), b.maxZ());
 		}
 		return new BoundingBox(pos.getX() - RADIUS, y0, pos.getZ() - RADIUS, pos.getX() + RADIUS, y1, pos.getZ() + RADIUS);

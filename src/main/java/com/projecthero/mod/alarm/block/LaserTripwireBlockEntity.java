@@ -43,21 +43,4 @@ public class LaserTripwireBlockEntity extends SensorBlockEntity {
 		return Vec3.atCenterOf(pos).add(d.getStepX() * (length + 0.5), d.getStepY() * (length + 0.5), d.getStepZ() * (length + 0.5));
 	}
 
-	@Override
-	protected void sense(ServerLevel level, BlockPos pos, BlockState state) {
-		Direction d = state.getValue(LaserTripwireBlock.FACING);
-		int len = length(level, pos, d);
-		if (len <= 0) {
-			return;
-		}
-		Vec3 a = start(pos, d);
-		Vec3 b = end(pos, d, len);
-		AABB area = new AABB(a, b).inflate(0.5);
-		for (Player p : level.getEntitiesOfClass(Player.class, area, p -> p.isAlive() && !p.isSpectator() && !p.isCreative())) {
-			if (p.getBoundingBox().deflate(GRACE).clip(a, b).isPresent()) {
-				trip(level, pos, p);
-				return;
-			}
-		}
-	}
 }

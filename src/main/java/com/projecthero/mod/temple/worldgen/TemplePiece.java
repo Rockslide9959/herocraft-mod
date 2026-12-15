@@ -3,7 +3,6 @@ package com.projecthero.mod.temple.worldgen;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.projecthero.mod.alarm.AlarmZones;
 import com.projecthero.mod.hideout.worldgen.HideoutCanvas;
 import com.projecthero.mod.temple.TempleMod;
 
@@ -86,12 +85,9 @@ public class TemplePiece extends StructurePiece {
 		TempleBuilder.INSTANCE.build(canvas(level, chunkBox), new TemplePalette(desert));
 	}
 
-	/** Builds the whole temple in one go on a live level (gametests, the harness) and registers its alarm zone. */
+	/** Builds the whole temple in one go on a live level (gametests, the harness) */
 	public void buildAll(ServerLevel level) {
 		TempleBuilder.INSTANCE.build(canvas(level, getBoundingBox()), new TemplePalette(desert));
-		AlarmZones zones = AlarmZones.get(level);
-		zones.removeWithin(getBoundingBox());
-		zones.register(getBoundingBox(), TempleMod.ALARM_PROFILE);
 	}
 
 	/** World position of local {@code l}. */

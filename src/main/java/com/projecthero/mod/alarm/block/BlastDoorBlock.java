@@ -8,7 +8,6 @@ import java.util.Set;
 
 import com.mojang.serialization.MapCodec;
 import com.projecthero.mod.alarm.AlarmKeycards;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,10 +36,10 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.7: a <b>Blast Door</b> panel. Builders fill a doorway with them (each block is one panel; connected panels act
- * as one door). {@link #OPEN} panels have no shape and draw nothing. {@link #LOCKED} doors stay shut until the place's
- * Keycard is used on them (or an alarm wave is cleared); unlocked doors shut whenever their zone goes Alert and open
- * again when a reinforcement wave dies or the zone calms down. Unbreakable.
+ * A <b>Blast Door</b> panel (v0.17.7). Builders fill a doorway with them (connected panels act as one door).
+ * {@link #OPEN} panels have no shape and draw nothing. {@link #LOCKED} doors stay shut until the place's Keycard (from its
+ * Captain) is used on them. v0.18.7: no alarm -- unlocked doors are simply open (an old world's shut one opens on a
+ * right-click). Unbreakable.
  */
 public class BlastDoorBlock extends Block {
 	public static final MapCodec<BlastDoorBlock> CODEC = simpleCodec(BlastDoorBlock::new);
@@ -85,14 +84,6 @@ public class BlastDoorBlock extends Block {
 	}
 
 	@Override
-	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		super.onPlace(state, level, pos, old, moving);
-		if (level instanceof ServerLevel server && !old.is(this)) {
-			AlarmZones.noteBlock(server, pos, state);
-		}
-	}
-
-	@Override
 	protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
 		if (!AlarmKeycards.isKeycard(stack)) {
@@ -107,9 +98,29 @@ public class BlastDoorBlock extends Block {
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 		if (level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
-			AlarmKeycards.explainDoor(server, pos, state, sp);
+			if (state.getValue(LOCKED)) {
+				AlarmKeycards.explainDoor(server, pos, state, sp);
+			} else if (!state.getValue(OPEN)) {
+				openAll(server, pos); // v0.18.7: an unlocked door left shut by an old world's alarm just opens
+			}
 		}
 		return InteractionResult.sidedSuccess(level.isClientSide);
+	}
+
+	/** Unlocks and opens every panel connected to {@code pos}. True if any changed (plays the sound once). */
+	public static boolean openAll(ServerLevel level, BlockPos pos) {
+		boolean changed = false;
+		for (BlockPos p : connected(level, pos)) {
+			BlockState s = level.getBlockState(p);
+			if (s.getValue(LOCKED) || !s.getValue(OPEN)) {
+				setOpen(level, p, s.setValue(LOCKED, false), true);
+				changed = true;
+			}
+		}
+		if (changed) {
+			sound(level, pos, true);
+		}
+		return changed;
 	}
 
 	/** Sets one panel open / shut (no sound; callers play one per door). */

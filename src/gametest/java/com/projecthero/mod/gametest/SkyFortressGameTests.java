@@ -4,8 +4,6 @@ import java.util.List;
 
 import com.projecthero.mod.alarm.AlarmGuards;
 import com.projecthero.mod.alarm.AlarmKeycards;
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 import com.projecthero.mod.alarm.GuardRole;
 import com.projecthero.mod.alarm.block.AlarmBlocks;
 import com.projecthero.mod.alarm.block.BlastDoorBlock;
@@ -140,7 +138,7 @@ public class SkyFortressGameTests implements FabricGameTest {
 		}
 	}
 
-	/** The whole fortress: layout, alarm kit, roles, bosses, keycard, turbines and the shield, the vault and its artifact. */
+	/** The whole fortress: layout, roles, bosses, keycard, turbines and the shield, the vault and its artifact. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "sky_build", timeoutTicks = 400)
 	public void skyFortressBuildsAndClears(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -149,21 +147,12 @@ public class SkyFortressGameTests implements FabricGameTest {
 		SkyFortressPiece piece = new SkyFortressPiece(origin, Rotation.CLOCKWISE_90);
 		BoundingBox box = piece.getBoundingBox();
 		clear(level, box);
-		AlarmZones.get(level).removeWithin(box);
 		piece.buildAll(level);
-		AlarmZone zone = AlarmZones.get(level).register(box, SkyFortressMod.PROFILE);
 		ServerPlayer player = null;
 		try {
-			AlarmZones.scan(level, zone);
-			// the alarm kit
-			for (BlockPos l : SkyFortressBuilder.PANELS) {
-				helper.assertTrue(level.getBlockState(piece.world(l)).is(AlarmBlocks.PANEL), "an Alarm Panel at local " + l);
-			}
-			helper.assertTrue(zone.panels.size() == 4, "the zone knows its four panels (got " + zone.panels.size() + ")");
-			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.LAMP)) >= 8, "at least eight Alarm Lamps");
-			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.CAMERA)) >= 6, "at least six cameras");
-			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.LASER)) == 3, "three laser tripwires");
-			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.SPAWN_POINT)) >= 10, "reinforcement spawn points");
+			// v0.18.7: no alarm kit left
+			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.PANEL) || s.is(AlarmBlocks.CAMERA) || s.is(AlarmBlocks.LASER)
+					|| s.is(AlarmBlocks.SPAWN_POINT) || s.is(AlarmBlocks.LAMP)) == 0, "no alarm panels, cameras, lasers, lamps or wave points");
 			BlockPos door = piece.world(SkyFortressBuilder.BRIDGE_DOOR);
 			BlockState ds = level.getBlockState(door);
 			helper.assertTrue(ds.is(AlarmBlocks.BLAST_DOOR) && ds.getValue(BlastDoorBlock.LOCKED), "the bridge's flight-deck door is a locked Blast Door");
@@ -183,9 +172,9 @@ public class SkyFortressGameTests implements FabricGameTest {
 			// people
 			List<Mob> guards = level.getEntitiesOfClass(Mob.class, area(box), SkyFortressGuards::isGuard);
 			helper.assertTrue(guards.size() >= 18, "at least 18 guards (got " + guards.size() + ")");
-			helper.assertTrue(guards.stream().allMatch(m -> m.isPersistenceRequired() && AlarmGuards.isGuard(m)), "every guard is a persistent alarm guard");
+			helper.assertTrue(guards.stream().allMatch(m -> m.isPersistenceRequired() && AlarmGuards.isGuard(m)), "every guard is a persistent guard");
 			helper.assertTrue(guards.stream().filter(m -> AlarmGuards.hasRole(m, GuardRole.CAPTAIN)).count() == 1, "exactly one Captain");
-			for (GuardRole r : new GuardRole[] { GuardRole.RUNNER, GuardRole.MEDIC, GuardRole.SHIELD, GuardRole.SNIPER }) {
+			for (GuardRole r : new GuardRole[] { GuardRole.MEDIC, GuardRole.SHIELD, GuardRole.SNIPER }) {
 				helper.assertTrue(guards.stream().anyMatch(m -> AlarmGuards.hasRole(m, r)), "a " + r + " on board");
 			}
 			helper.assertTrue(level.getEntitiesOfClass(SkyPrisoner.class, area(box), SkyPrisoner::isAlive).size() == 4, "four prisoners");
@@ -203,7 +192,7 @@ public class SkyFortressGameTests implements FabricGameTest {
 			captain.kill();
 			ItemStack card = level.getEntitiesOfClass(ItemEntity.class, captain.getBoundingBox().inflate(4), e -> AlarmKeycards.isKeycard(e.getItem()))
 					.stream().map(ItemEntity::getItem).findFirst().orElse(ItemStack.EMPTY);
-			helper.assertTrue(!card.isEmpty() && Long.valueOf(zone.id).equals(AlarmKeycards.zoneOf(card)), "the Captain drops this fortress's keycard");
+			helper.assertTrue(!card.isEmpty() && AlarmKeycards.opens(card, door), "the Captain drops a keycard for this fortress");
 			AlarmKeycards.useOnDoor(level, door, card, player);
 			helper.assertTrue(level.getBlockState(door).getValue(BlastDoorBlock.OPEN), "the keycard opens the bridge door");
 
@@ -249,7 +238,6 @@ public class SkyFortressGameTests implements FabricGameTest {
 			if (player != null) {
 				leave(helper, player);
 			}
-			AlarmZones.get(level).remove(zone.id);
 			clear(level, box);
 		}
 		helper.succeed();
