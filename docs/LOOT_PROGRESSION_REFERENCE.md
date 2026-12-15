@@ -61,6 +61,32 @@ v0.17.5: the **Omnitrix Data Fragment** (`projecthero:omnitrix_data_fragment`, R
 `LootTableEvents.MODIFY` on the four main `vault_tier<N>` tables): one extra pool per open at 4% / 8% / 14% / 22% by tier
 (`OmnitrixConfig.FRAGMENT_VAULT_CHANCE`). See `docs/OMNITRIX_FRAMEWORK_0171.md` "Master Control: function mode and the code".
 
+### Underwater dungeons: richer vaults (v0.18.7)
+
+A Hero Vault opened inside a structure in **`#projecthero:underwater_dungeons`**
+(`data/projecthero/tags/worldgen/structure/underwater_dungeons.json`) rolls a bonus table on top of its normal tier table:
+`chests/vault_underwater_tier<N>` (code: `loot/UnderwaterVaults`, hooked in `HeroVault.open`; `HeroVault.roll(level, pos, player, tier, rich)`
+rolls without opening). Per open the bonus adds:
+
+- one extra Valuables roll and one extra Extras roll (golden apples / enchanted book), copied from `vault_tier<N>`;
+- extra independent chances: random serum 4% / 12% / 25% (tier 2 / 3 / 4), Celestial Core 15% / 40% (tier 3 / 4),
+  notched apple 2% / 6% / 15% (tier 2 / 3 / 4);
+- a guaranteed ocean pool (1 / 1-2 / 2 / 2-3 rolls): Heart of the Sea, trident, nautilus shells, prismarine shards and crystals, sponges;
+- **Deep Pearls** (`projecthero:deep_pearl`, Tier III material, Epic): 1 / 1-2 / 2-3 / 3-5. Recipes: 3 Deep Pearls + Vibranium Shard +
+  Hero Alloy Ingot -> Celestial Core; 8 Deep Pearls around a Nautilus Shell -> Heart of the Sea.
+
+The open shows bubbles + nautilus particles, a conduit sound and "%s opened! The deep gives up more." The vault item tooltip,
+the vaults' JEI page and the Guidebook (Loot chapter, "Underwater Dungeons") say "Underwater dungeons hold richer vaults".
+Generator: `scratchpad/gen_underwater_vaults_v0187.js` (re-run after editing `vault_tier<N>.json`). Tests: `UnderwaterVaultGameTests`.
+
+**How a structure joins:** add its id to the tag. Nothing else, no code:
+```json
+{"replace": false, "values": [{"id": "projecthero:atlantis", "required": false}]}
+```
+Use `"required": false` so a missing id can't break loading. The lookup is the alarm zones' start-box check
+(`StructureManager.getStructureAt` for each tag member), so the vault must be inside the structure's bounding box. Tests fake it per
+position with `UnderwaterVaults.TEST_RICH` (packed positions, cleared in `LootMod.clearSessionState`).
+
 ## Materials (gear tiers)
 
 | Id | Tier | Rarity | Notes |
@@ -70,6 +96,7 @@ v0.17.5: the **Omnitrix Data Fragment** (`projecthero:omnitrix_data_fragment`, R
 | `hero_alloy_ingot` | II | Uncommon | |
 | `vibranium_shard` | III | Rare | 4 -> 1 existing `vibranium_ingot` (`recipe/vibranium_ingot_from_shards`) |
 | `celestial_core` | IV | Epic | enchantment glint, stacks to 16, fire resistant |
+| `deep_pearl` | III | Epic | v0.18.7, underwater dungeon vaults only; stacks to 32; -> Celestial Core / Heart of the Sea |
 
 Class `LootMaterialItem(gearTier, props)`; tooltip = "Tier N material" + `item.projecthero.<id>.hint`.
 The existing Vibranium Ingot's recipes/uses are unchanged (it had no recipe producing it before; Ultron Contagion still drops it).

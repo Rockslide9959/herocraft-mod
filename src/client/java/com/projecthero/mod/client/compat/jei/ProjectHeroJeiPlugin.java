@@ -196,6 +196,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.loot.LootItems.SALVAGED_TECH,
 				com.projecthero.mod.loot.LootItems.HERO_ALLOY_SCRAP, com.projecthero.mod.loot.LootItems.HERO_ALLOY_INGOT,
 				com.projecthero.mod.loot.LootItems.VIBRANIUM_SHARD, com.projecthero.mod.loot.LootItems.CELESTIAL_CORE,
+				com.projecthero.mod.loot.LootItems.DEEP_PEARL,
 				com.projecthero.mod.loot.LootItems.ENERGY_CELL, com.projecthero.mod.loot.LootItems.COOLDOWN_STIM,
 				com.projecthero.mod.loot.LootItems.SUIT_REPAIR_KIT, com.projecthero.mod.loot.LootItems.MED_KIT }) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
@@ -206,7 +207,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			vaults.add(com.projecthero.mod.loot.LootItems.vaultStack(t));
 		}
 		registration.addItemStackInfo(vaults, net.minecraft.network.chat.Component.translatable("projecthero.guide.loot.vaults.body"),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.finds_where")); // v0.17.5 Tier 1 Finds
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.finds_where"), // v0.17.5 Tier 1 Finds
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.loot.deep.body")); // v0.18.7 underwater dungeons
 		java.util.List<ItemStack> locators = new java.util.ArrayList<>();
 		for (int t = 2; t <= 4; t++) {
 			locators.add(com.projecthero.mod.loot.LocatorItem.forTier(t));
