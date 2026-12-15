@@ -1,7 +1,6 @@
 package com.projecthero.mod.temple.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmDirector;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,9 +24,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.7: a <b>Ward Plate</b> -- a thin glyph tile in a temple floor that "wakes the guardians" when a survival player
- * treads on it ({@link AlarmDirector#raise}, {@link AlarmDirector.Cause#SENSOR}, wired to the nearest ward stone like any
- * sensor). <b>Sneaking</b> players step softly and never set it off; anyone else can just walk round it -- the glyph is
+ * v0.17.7: a <b>Ward Plate</b> -- a thin glyph tile in a temple floor that burns a survival player who treads on it
+ * ({@link #press}; v0.18.7 -- it was an alarm sensor until the alarm was removed). <b>Sneaking</b> players step softly and never set it off; anyone else can just walk round it -- the glyph is
  * plain to see. Clicks down for a second, then can fire again.
  */
 public class WardPlateBlock extends Block {
@@ -72,13 +70,26 @@ public class WardPlateBlock extends Block {
 		press(server, pos, state, p);
 	}
 
-	/** The plate clicks down and raises the alarm. Returns whether the zone went Alert. */
+	/** Magic damage of a ward burn. */
+	public static final float BURN = 4f;
+
+	/**
+	 * The plate clicks down and the ward burns whoever trod on it (v0.18.7, was an alarm sensor): {@link #BURN} magic
+	 * damage and Slowness II for 3 s. Returns true if someone was burnt.
+	 */
 	public static boolean press(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer culprit) {
 		level.setBlock(pos, state.setValue(PRESSED, true), 3);
 		level.scheduleTick(pos, state.getBlock(), 20);
 		level.playSound(null, pos, SoundEvents.STONE_PRESSURE_PLATE_CLICK_ON, SoundSource.BLOCKS, 1.0f, 0.5f);
 		level.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, 20, 0.3, 0.2, 0.3, 0.6);
-		return AlarmDirector.raise(level, pos, AlarmDirector.Cause.SENSOR, culprit);
+		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 24, 0.3, 0.6, 0.3, 0.04);
+		level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.8f, 0.6f);
+		if (culprit == null) {
+			return false;
+		}
+		culprit.hurt(level.damageSources().magic(), BURN);
+		culprit.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+		return true;
 	}
 
 	@Override

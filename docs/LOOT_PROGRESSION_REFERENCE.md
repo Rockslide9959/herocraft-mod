@@ -1,5 +1,8 @@
 # Loot & Progression framework (v0.17.5) — reference
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 The foundation the structures / gear / artifacts work builds on. Design: `docs/STRUCTURES_PROGRESSION_DESIGN.md`.
 Code: `com.projecthero.mod.loot` (server/common), `com.projecthero.mod.client.loot.LootClient` (client).
 Tests: `src/gametest/.../LootProgressionGameTests`. Asset generator: `scratchpad/gen_loot_foundation_v0175.js`,

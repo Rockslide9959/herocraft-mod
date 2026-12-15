@@ -21,8 +21,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.7: a Security Camera's moving head -- a small grey box on the wall bracket, swept by the same formula the server
- * checks ({@link SecurityCameraBlockEntity#yaw}), with a red LED and a faint red view wedge while it is live.
+ * The Security Camera prop's head -- a small grey box on the wall bracket, tilted down, still (v0.18.7: the alarm is gone,
+ * so it no longer sweeps or shows its red LED / view wedge).
  */
 public class SecurityCameraRenderer implements BlockEntityRenderer<SecurityCameraBlockEntity> {
 	private static final ResourceLocation TEX = ProjectHeroMod.id("textures/block/security_camera_head.png");
@@ -37,7 +37,7 @@ public class SecurityCameraRenderer implements BlockEntityRenderer<SecurityCamer
 			return;
 		}
 		Direction f = s.getValue(SecurityCameraBlock.FACING);
-		boolean live = s.getValue(SensorBlockEntity.LIVE);
+		boolean live = false; // v0.18.7: a still prop
 		float time = be.getLevel().getGameTime() + partial;
 		float yaw = live ? SecurityCameraBlockEntity.yaw(f, be.getBlockPos(), time) : f.toYRot();
 		pose.pushPose();

@@ -455,9 +455,8 @@ public final class OathbreakerKeepBuilder extends HideoutBuilder {
 		c.guard(OATHSWORN, -6, 1, 6, Direction.NORTH, 5);
 		c.guard(SQUIRE, -12, 1, 0, Direction.EAST, 4);
 		c.guard(KNIGHT, 5, 1, 12, Direction.NORTH, 5);
-		c.spawnPoint(-8, 1, -6);
-		c.spawnPoint(10, 1, 6);
-		c.spawnPoint(0, 1, -6);
+		c.guard(SQUIRE, -8, 1, -6, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(SQUIRE, 0, 1, -6, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 	}
 
 	private void keep(HideoutCanvas c) {
@@ -525,14 +524,12 @@ public final class OathbreakerKeepBuilder extends HideoutBuilder {
 		}
 		runZ(c, 9, 14, 8, 4, Blocks.SPRUCE_FENCE);
 		// Alarm Panel #1 (a rune ward stone) by the door, its runner, a medic, the hall's knights
-		CrawlWing.panel(c, THEME, -6, 1, 9, Direction.EAST);
 		CrawlWing.lampAt(c, THEME, -3, 6, 9);
 		CrawlWing.lampAt(c, THEME, 3, 6, 17);
-		c.guard(SQUIRE, -3, 1, 10, Direction.WEST, 4, GuardRole.RUNNER);
+		c.guard(SQUIRE, -3, 1, 10, Direction.WEST, 4, null);
 		c.guard(SQUIRE, 3, 1, 15, Direction.NORTH, 4, GuardRole.MEDIC);
 		c.guard(KNIGHT, -2, 1, 16, Direction.NORTH, 4);
-		c.spawnPoint(4, 1, 10);
-		c.spawnPoint(-3, 1, 16);
+		c.guard(SQUIRE, -3, 1, 16, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		// ---- the armoury
 		for (int x = -5; x <= -2; x++) {
 			rack(c, x, 8, 17);

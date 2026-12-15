@@ -267,14 +267,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_BIOMASS_ITEM),
 				new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_EGG_ITEM)),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.crimson_biomass"));
-		// v0.17.7: the alarm & stealth blocks and the Keycard
-		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.PANEL_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.LAMP_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.LASER_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT_ITEM, com.projecthero.mod.alarm.AlarmKeycards.KEYCARD }) {
+		// v0.17.7 Blast Door + Keycard (v0.18.7: the rest of the alarm blocks are gone from JEI with the alarm)
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR_ITEM,
+				com.projecthero.mod.alarm.AlarmKeycards.KEYCARD }) {
 			registration.addItemStackInfo(new ItemStack(i),
-					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm." + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()),
-					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm.system"));
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm." + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()));
 		}
 		// v0.17.5: The Vault (Tier 4) -- its three artifacts and its blocks
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.vaultdungeon.item.VaultItems.all()) {
@@ -286,8 +283,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				com.projecthero.mod.vaultdungeon.block.VaultBlocks.ALARM_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.CONSOLE_ITEM,
 				com.projecthero.mod.vaultdungeon.block.VaultBlocks.TRACK_ITEM,
 				// v0.17.7: the security field, the cell-block breaker, the Tier 2 sites' ward stone
-				com.projecthero.mod.vaultdungeon.block.VaultBlocks.BARRIER_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.BREAKER_ITEM,
-				com.projecthero.mod.loot.sites.SiteUpgrade.WARD_ITEM }) {
+				com.projecthero.mod.vaultdungeon.block.VaultBlocks.BARRIER_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.BREAKER_ITEM }) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"));
 		}
 		// v0.17.7: the Sky Fortress -- the pass, the parachute, Kestrel's Thruster and its blocks
@@ -424,6 +420,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		// v0.17.7 (user): the retired Iron Man portable-form items (old saves only: they turn back into their armour)
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.ironman.item.IronManItems.retiredFormItems()) {
+			legacy.add(new ItemStack(i));
+		}
+		// v0.18.7: the dead alarm blocks (old worlds only) and the retired site ward stone
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.PANEL_ITEM,
+				com.projecthero.mod.alarm.block.AlarmBlocks.LAMP_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA_ITEM,
+				com.projecthero.mod.alarm.block.AlarmBlocks.LASER_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT_ITEM,
+				com.projecthero.mod.loot.sites.SiteUpgrade.WARD_ITEM }) {
 			legacy.add(new ItemStack(i));
 		}
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);

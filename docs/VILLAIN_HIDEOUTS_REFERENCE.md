@@ -1,5 +1,8 @@
 # Villain Hideouts (v0.17.5, rebuilt v0.17.7, Tier 3) — reference
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 Design: `docs/STRUCTURES_PROGRESSION_DESIGN.md` §2. Loot hooks: `docs/LOOT_PROGRESSION_REFERENCE.md`.
 Code: `com.projecthero.mod.hideout` (server/common), `com.projecthero.mod.client.hideout` (client).
 Tests: `VillainHideoutGameTests`. Assets: `node scratchpad/gen_hideouts_v0175.js`; lang: `node scratchpad/lang_hideouts_v0175.js`

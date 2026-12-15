@@ -447,7 +447,7 @@ of the next tier -- nothing is locked, but the deeper you go the harder (and ric
   faction's raids nearby for 5 days**. Each hideout has its own artifact: Kingpin's Gilded Cane, the Ultron Cortex Shard,
   a Mother Box Fragment, the Hive Heart and Frostbrand.
 - **Tier 4 -- The Vault:** an underground super-prison. Fight down through the cell block and the security floor (laser
-  alarms, turrets, lockdown doors) to **Warden Kross**, a 900-health riot boss with a shield charge, baton shockwave,
+  traps, turrets, lockdown doors) to **Warden Kross**, a 900-health riot boss with a shield charge, baton shockwave,
   taser line and an enraged Lockdown. Rewards: **Celestial Cores**, the Warden's Keyring, the Cracked Mjolnir Shard and the
   Riot Capacitor.
 - **Gear tiers, for everyone (powers or not):**

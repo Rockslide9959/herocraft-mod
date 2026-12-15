@@ -2972,20 +2972,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.vaults");
 			para(lines, "projecthero.guide.loot.vaults.body");
-			// v0.17.7: the alarm & stealth system every guarded place runs (com.projecthero.mod.alarm)
-			blank(lines);
-			head(lines, "projecthero.guide.loot.alarms");
-			para(lines, "projecthero.guide.loot.alarms.body");
-			for (com.projecthero.mod.alarm.AlarmState st : com.projecthero.mod.alarm.AlarmState.values()) {
-				lines.add(Component.literal(" • ").withStyle(ChatFormatting.RED)
-						.append(Component.translatable("projecthero.guide.loot.alarm_state." + st.name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.GRAY)));
-			}
-			blank(lines);
-			head(lines, "projecthero.guide.loot.alarm_blocks");
-			for (String b : new String[] { "alarm_panel", "alarm_lamp", "blast_door", "security_camera", "laser_tripwire", "keycard" }) {
-				lines.add(Component.literal(" • ").withStyle(ChatFormatting.RED)
-						.append(Component.translatable("projecthero.guide.loot.alarm_block." + b).withStyle(ChatFormatting.GRAY)));
-			}
+			// v0.17.7 guard roles + keycards (v0.18.7: the alarm & stealth system and the Ghost bonus were removed)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.roles");
 			para(lines, "projecthero.guide.loot.roles.body");
@@ -2994,8 +2981,8 @@ public final class HeroPackGuide {
 						.append(Component.translatable("projecthero.guide.loot.role." + r.name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.GRAY)));
 			}
 			blank(lines);
-			head(lines, "projecthero.guide.loot.ghost");
-			para(lines, "projecthero.guide.loot.ghost.body");
+			head(lines, "projecthero.guide.loot.keycards");
+			para(lines, "projecthero.guide.loot.keycards.body");
 			blank(lines);
 			head(lines, "projecthero.guide.loot.materials");
 			para(lines, "projecthero.guide.loot.materials.body");
@@ -3061,7 +3048,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.hideouts.vault").withStyle(s -> s.withColor(0x5FE8E8).withBold(true)));
 			para(lines, "projecthero.guide.hideouts.vault.body");
 			// v0.17.7: two new floors (Maximum Security + the Riot Captain, the Warden's Control Room), Kross's phase 2, the alarm
-			for (String part : new String[] { "floors", "maxsec", "control", "kross", "lockdown", "phase2", "alarm", "clearing" }) {
+			for (String part : new String[] { "floors", "maxsec", "control", "kross", "lockdown", "phase2", "clearing" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.hideouts.vault." + part);
 				para(lines, "projecthero.guide.hideouts.vault." + part + ".body");

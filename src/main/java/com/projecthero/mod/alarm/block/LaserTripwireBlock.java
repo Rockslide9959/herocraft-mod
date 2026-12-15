@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -26,9 +25,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.7: a <b>Laser Tripwire</b> emitter -- a small box on a wall projecting a red beam along {@link #FACING}
- * ({@link LaserTripwireBlockEntity}); a player crossing it raises the zone's alarm. Dead once its wired panel is
- * sabotaged (no beam). Breaking a live emitter trips it.
+ * A switched-off <b>Laser Tripwire</b> emitter (v0.17.7 sensor; v0.18.7: decoration only, no beam). {@link #LIVE} is
+ * kept only so old worlds load the same block states; it always draws the dead emitter.
  */
 public class LaserTripwireBlock extends BaseEntityBlock {
 	public static final MapCodec<LaserTripwireBlock> CODEC = simpleCodec(LaserTripwireBlock::new);
@@ -48,7 +46,7 @@ public class LaserTripwireBlock extends BaseEntityBlock {
 
 	public LaserTripwireBlock(Properties props) {
 		super(props);
-		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIVE, true));
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIVE, false));
 	}
 
 	@Override
@@ -89,22 +87,5 @@ public class LaserTripwireBlock extends BaseEntityBlock {
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return new LaserTripwireBlockEntity(pos, state);
-	}
-
-	@Override
-	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		if (level.isClientSide) {
-			return null;
-		}
-		return createTickerHelper(type, AlarmBlocks.LASER_BE, (lvl, pos, st, be) -> be.serverTick((ServerLevel) lvl, pos, st));
-	}
-
-	@Override
-	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-		if (level instanceof ServerLevel server && state.getValue(LIVE) && !player.isCreative()
-				&& server.getBlockEntity(pos) instanceof SensorBlockEntity s) {
-			s.trip(server, pos, player);
-		}
-		return super.playerWillDestroy(level, pos, state, player);
 	}
 }

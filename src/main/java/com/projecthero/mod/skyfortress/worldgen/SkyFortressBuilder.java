@@ -357,21 +357,16 @@ public final class SkyFortressBuilder {
 		// turrets covering the engine door, alarm kit
 		c.set(-5, 6, -24, VaultBlocks.TURRET);
 		c.set(5, 6, -24, VaultBlocks.TURRET);
-		c.alarmPanel(14, 1, -26, Direction.WEST);
-		c.camera(-13, 5, P_HANGAR - 1, Direction.NORTH);
-		c.camera(13, 5, P_HANGAR - 1, Direction.NORTH);
 		c.alarmLamp(-7, 6, -30);
 		c.alarmLamp(7, 6, -30);
 		c.alarmLamp(0, 6, -23);
-		c.spawnPoint(-9, 1, BOW + 3);
-		c.spawnPoint(9, 1, BOW + 3);
-		c.spawnPoint(-9, 1, -23);
-		c.spawnPoint(9, 1, -23);
+		guard(c, Kind.TROOPER, -9, 1, BOW + 3, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
+		guard(c, Kind.TROOPER, -9, 1, -23, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		blastDoor(c, -1, 1, P_HANGAR, 1, 3, P_HANGAR, false);
 		guard(c, Kind.TROOPER, 0, 1, -25, Direction.NORTH, 5, GuardRole.SHIELD);
 		guard(c, Kind.TROOPER, -6, 1, -29, Direction.EAST, 6, null);
 		guard(c, Kind.TROOPER, 5, 1, -41, Direction.NORTH, 6, null);
-		guard(c, Kind.TROOPER, 11, 1, -28, Direction.WEST, 4, GuardRole.RUNNER);
+		guard(c, Kind.TROOPER, 11, 1, -28, Direction.WEST, 4, null);
 		guard(c, Kind.RIFLE, -13, 5, -32, Direction.EAST, 2, GuardRole.SNIPER);
 	}
 
@@ -450,17 +445,10 @@ public final class SkyFortressBuilder {
 		c.set(-6, 7, -11, Blocks.SEA_LANTERN);
 		c.set(6, 7, -11, Blocks.SEA_LANTERN);
 		// lasers: knee, head, knee
-		c.laser(-6, 1, -17, Direction.EAST);
-		c.laser(6, 2, -11, Direction.WEST);
-		c.laser(-6, 1, -4, Direction.EAST);
-		c.camera(0, 5, z0, Direction.SOUTH);
-		c.camera(-4, 5, z1, Direction.NORTH);
-		c.alarmPanel(-13, 1, -11, Direction.EAST);
 		c.alarmLamp(0, 6, -11);
 		c.alarmLamp(-10, 6, -11);
 		c.alarmLamp(10, 6, -11);
-		c.spawnPoint(11, 1, -11);
-		c.spawnPoint(-11, 1, -10);
+		guard(c, Kind.TROOPER, 11, 1, -11, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		blastDoor(c, -1, 1, P_ENGINE, 1, 3, P_ENGINE, false);
 		guard(c, Kind.TROOPER, 0, 1, -14, Direction.NORTH, 5, null);
 		guard(c, Kind.TROOPER, 3, 1, -8, Direction.WEST, 5, GuardRole.MEDIC);
@@ -549,14 +537,10 @@ public final class SkyFortressBuilder {
 		}
 		c.set(-2, 1, 6, Blocks.SMOOTH_QUARTZ);
 		c.set(2, 1, 6, Blocks.SMOOTH_QUARTZ);
-		c.alarmPanel(0, 1, 7, Direction.NORTH);
 		c.set(0, 1, 9, stair(Blocks.QUARTZ_STAIRS, Direction.SOUTH));
-		c.camera(5, 5, z0, Direction.SOUTH);
-		c.camera(-5, 5, z1, Direction.NORTH);
 		c.alarmLamp(0, 6, 3);
 		c.alarmLamp(0, 6, 11);
-		c.spawnPoint(-6, 1, 13);
-		c.spawnPoint(6, 1, 13);
+		guard(c, Kind.TROOPER, -6, 1, 13, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		// the stair-hall door: the energy shield in an emitter frame; side doors to the armory / barracks
 		for (int y = 1; y <= 3; y++) {
 			c.set(-2, y, P_CELL, Blocks.POLISHED_BLACKSTONE);
@@ -571,7 +555,7 @@ public final class SkyFortressBuilder {
 		c.air(-7, 1, P_CELL, -7, 2, P_CELL);
 		c.air(7, 1, P_CELL, 7, 2, P_CELL);
 		guard(c, Kind.TROOPER, 0, 1, 10, Direction.NORTH, 4, GuardRole.CAPTAIN);
-		guard(c, Kind.TROOPER, -5, 1, 12, Direction.EAST, 4, GuardRole.RUNNER);
+		guard(c, Kind.TROOPER, -5, 1, 12, Direction.EAST, 4, null);
 		guard(c, Kind.TROOPER, 4, 1, 2, Direction.NORTH, 4, GuardRole.SHIELD);
 		guard(c, Kind.GUNNER, 6, 1, 11, Direction.WEST, 4, null);
 		guard(c, Kind.TROOPER, -5, 1, 1, Direction.SOUTH, 4, null);
@@ -804,11 +788,9 @@ public final class SkyFortressBuilder {
 			c.set(x, top, 22, Blocks.SEA_LANTERN);
 			c.set(x, top, 28, Blocks.SEA_LANTERN);
 		}
-		c.alarmPanel(8, DECK + 1, 30, Direction.WEST);
 		c.alarmLamp(-5, top - 1, 25);
 		c.alarmLamp(5, top - 1, 25);
-		c.spawnPoint(-6, DECK + 1, 30);
-		c.spawnPoint(6, DECK + 1, 22);
+		guard(c, Kind.TROOPER, -6, DECK + 1, 30, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		blastDoor(c, -1, DECK + 1, z0, 1, DECK + 3, z0, true);
 		c.set(-2, DECK + 4, z0 - 1, Blocks.ORANGE_CONCRETE);
 		c.set(2, DECK + 4, z0 - 1, Blocks.ORANGE_CONCRETE);

@@ -138,17 +138,21 @@ public class VillainHideoutGameTests implements FabricGameTest {
 				}
 			}
 			helper.assertTrue(traps >= 2, faction + ": traps placed (got " + traps + ")");
-			// v0.17.7: the hideout is an alarm zone with panels, a keycard door and the guard roles
-			com.projecthero.mod.alarm.AlarmZone zone = com.projecthero.mod.alarm.AlarmZones.get(level).zoneAt(core);
-			helper.assertTrue(zone != null && zone.profileId.equals(com.projecthero.mod.hideout.HideoutAlarmProfiles.id(faction)), faction + ": an alarm zone over the hideout");
-			com.projecthero.mod.alarm.AlarmZones.scan(level, zone);
-			helper.assertTrue(zone.panels.size() >= 3, faction + ": three Alarm Panels (got " + zone.panels.size() + ")");
-			helper.assertTrue(zone.lamps.size() >= 6 && zone.spawns.size() >= 6, faction + ": lamps and spawn points (" + zone.lamps.size() + ", " + zone.spawns.size() + ")");
-			long locked = zone.doors.stream().filter(l -> level.getBlockState(BlockPos.of(l)).getValue(com.projecthero.mod.alarm.block.BlastDoorBlock.LOCKED)).count();
+			// a keycard door and the guard roles (v0.18.7: no alarm zone, panels, cameras or wave points)
+			int locked = 0, alarmKit = 0;
+			for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+				BlockState s = level.getBlockState(p);
+				if (s.is(com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR) && s.getValue(com.projecthero.mod.alarm.block.BlastDoorBlock.LOCKED)) {
+					locked++;
+				} else if (s.is(com.projecthero.mod.alarm.block.AlarmBlocks.PANEL) || s.is(com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA)
+						|| s.is(com.projecthero.mod.alarm.block.AlarmBlocks.LASER) || s.is(com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT)) {
+					alarmKit++;
+				}
+			}
 			helper.assertTrue(locked >= 3, faction + ": the keycard Blast Door (" + locked + " panels)");
+			helper.assertTrue(alarmKit == 0, faction + ": no alarm kit left (" + alarmKit + ")");
 			java.util.function.Function<com.projecthero.mod.alarm.GuardRole, Long> role = r -> guards.stream().filter(m -> com.projecthero.mod.alarm.AlarmGuards.hasRole(m, r)).count();
 			helper.assertTrue(role.apply(com.projecthero.mod.alarm.GuardRole.CAPTAIN) == 1, faction + ": exactly one Captain");
-			helper.assertTrue(role.apply(com.projecthero.mod.alarm.GuardRole.RUNNER) >= 2, faction + ": a runner outside and one inside");
 			helper.assertTrue(role.apply(com.projecthero.mod.alarm.GuardRole.SNIPER) >= 1 && role.apply(com.projecthero.mod.alarm.GuardRole.MEDIC) >= 1
 					&& role.apply(com.projecthero.mod.alarm.GuardRole.SHIELD) >= 1, faction + ": a sniper, a medic and a shield-bearer");
 
@@ -187,7 +191,6 @@ public class VillainHideoutGameTests implements FabricGameTest {
 		} finally {
 			clear(level, piece);
 			HideoutState.get(level).resetForTest();
-			com.projecthero.mod.alarm.AlarmZones.get(level).removeWithin(piece.getBoundingBox());
 			force(level, forced, false);
 		}
 		helper.succeed();
