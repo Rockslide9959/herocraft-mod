@@ -107,19 +107,51 @@ public final class HeroVault {
 			level.playSound(null, pos, SoundEvents.VAULT_INSERT_ITEM_FAIL, SoundSource.BLOCKS, 0.8f, 1.0f);
 			return new Opened(OpenResult.ALREADY_LOOTED, List.of());
 		}
-		Vec3 centre = Vec3.atCenterOf(pos);
 		LootTable table = level.getServer().reloadableRegistries().getLootTable(lootTable(tier));
-		LootParams params = new LootParams.Builder(level)
-				.withParameter(LootContextParams.ORIGIN, centre)
+		LootParams params = params(level, pos, player);
+		boolean rich = UnderwaterVaults.isRich(level, pos);
+		List<ItemStack> loot = roll(level, tier, rich, params);
+		vault.markLooted(player.getUUID());
+		eject(level, pos, state.getValue(HeroVaultBlock.FACING), tier, loot);
+		if (rich) {
+			// v0.18.7: a deep vault -- bubbles and a different line, so the bonus is visible
+			Direction f = state.getValue(HeroVaultBlock.FACING);
+			Vec3 door = Vec3.atCenterOf(pos).add(f.getStepX() * 0.7, 0.1, f.getStepZ() * 0.7);
+			level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, door.x, door.y, door.z, 30, 0.3, 0.3, 0.3, 0.05);
+			level.sendParticles(ParticleTypes.NAUTILUS, door.x, door.y + 0.3, door.z, 20, 0.4, 0.4, 0.4, 0.4);
+			level.playSound(null, pos, SoundEvents.CONDUIT_ACTIVATE, SoundSource.BLOCKS, 0.6f, 1.2f);
+		}
+		player.displayClientMessage(Component.translatable(rich ? "block.projecthero.hero_vault.opened_deep" : "block.projecthero.hero_vault.opened",
+				tierName(tier)).withStyle(s -> s.withColor(rich ? DEEP_COLOUR : trimColour(tier))), true);
+		return new Opened(OpenResult.OPENED, loot);
+	}
+
+	/** v0.18.7: the deep-sea teal used for the underwater bonus line (tooltip, JEI, open message). */
+	public static final int DEEP_COLOUR = 0x3FB8D8;
+
+	/**
+	 * One roll of a tier's loot, without opening anything: the normal tier table, plus
+	 * {@link UnderwaterVaults#bonusTable} when {@code rich}. {@link #open} uses it; tests call it directly.
+	 */
+	public static List<ItemStack> roll(ServerLevel level, BlockPos pos, ServerPlayer player, int tier, boolean rich) {
+		return roll(level, tier, rich, params(level, pos, player));
+	}
+
+	private static List<ItemStack> roll(ServerLevel level, int tier, boolean rich, LootParams params) {
+		var tables = level.getServer().reloadableRegistries();
+		List<ItemStack> loot = new java.util.ArrayList<>(tables.getLootTable(lootTable(tier)).getRandomItems(params, level.getRandom().nextLong()));
+		if (rich) {
+			loot.addAll(tables.getLootTable(UnderwaterVaults.bonusTable(tier)).getRandomItems(params, level.getRandom().nextLong()));
+		}
+		return loot;
+	}
+
+	private static LootParams params(ServerLevel level, BlockPos pos, ServerPlayer player) {
+		return new LootParams.Builder(level)
+				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
 				.withParameter(LootContextParams.THIS_ENTITY, player)
 				.withLuck(player.getLuck())
 				.create(LootContextParamSets.CHEST);
-		List<ItemStack> loot = table.getRandomItems(params, level.getRandom().nextLong());
-		vault.markLooted(player.getUUID());
-		eject(level, pos, state.getValue(HeroVaultBlock.FACING), tier, loot);
-		player.displayClientMessage(Component.translatable("block.projecthero.hero_vault.opened", tierName(tier))
-				.withStyle(s -> s.withColor(trimColour(tier))), true);
-		return new Opened(OpenResult.OPENED, loot);
 	}
 
 	private static void eject(ServerLevel level, BlockPos pos, Direction facing, int tier, List<ItemStack> loot) {

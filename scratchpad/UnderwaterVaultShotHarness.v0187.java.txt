@@ -1,0 +1,192 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.loot.HeroVault;
+import com.projecthero.mod.loot.LootItems;
+import com.projecthero.mod.loot.UnderwaterVaults;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * TEMP-HARNESS (not shipped, v0.18.7 underwater vaults): the Dungeon Vault + Deep Pearl tooltips, then a plain and a
+ * "deep" tier 4 vault opened side by side. Enabled by run/uwvault.flag = "<out dir>". Self-closing (watchdog 240 s).
+ * Install: copy to src/client/java/com/projecthero/mod/client/UnderwaterVaultShotHarness.java and add it to the "client"
+ * entrypoints in fabric.mod.json. Remove both before committing.
+ */
+public final class UnderwaterVaultShotHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("uwvault.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(UnderwaterVaultShotHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "uwvault-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(UnderwaterVaultShotHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 40) {
+			mc.options.guiScale().set(2);
+			mc.options.bobView().set(false);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+				base = p.blockPosition();
+				for (int x = -6; x <= 6; x++) {
+					for (int z = -2; z <= 8; z++) {
+						level.setBlock(base.offset(x, -1, z), Blocks.PRISMARINE_BRICKS.defaultBlockState(), 3);
+					}
+				}
+				HeroVault.place(level, base.offset(-2, 0, 4), 4, Direction.NORTH);
+				BlockPos deep = base.offset(2, 0, 4);
+				HeroVault.place(level, deep, 4, Direction.NORTH);
+				UnderwaterVaults.TEST_RICH.add(deep.asLong());
+			});
+		}
+		if (t == 60) {
+			mc.setScreen(new TipScreen(0));
+		}
+		if (t == 70) {
+			shot(mc, "01_vault_tooltip");
+			mc.setScreen(new TipScreen(1));
+		}
+		if (t == 80) {
+			shot(mc, "02_deep_pearl_tooltip");
+			mc.setScreen(null);
+			server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 30f));
+		}
+		if (t == 100) {
+			server(mc, p -> HeroVault.open(p.serverLevel(), base.offset(-2, 0, 4), p));
+		}
+		if (t == 112) {
+			shot(mc, "03_plain_vault_opened");
+			server(mc, p -> HeroVault.open(p.serverLevel(), base.offset(2, 0, 4), p));
+		}
+		if (t == 118) {
+			shot(mc, "04_deep_vault_opened");
+		}
+		if (t == 135) {
+			shot(mc, "05_both_vaults_loot");
+		}
+		if (t == 145) {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	static final class TipScreen extends Screen {
+		private final int page;
+
+		TipScreen(int page) {
+			super(Component.literal("uw"));
+			this.page = page;
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+			g.fill(0, 0, width, height, 0xFF1B1E24);
+			ItemStack tip = page == 0 ? LootItems.vaultStack(4) : new ItemStack(LootItems.DEEP_PEARL);
+			g.pose().pushPose();
+			g.pose().scale(2f, 2f, 1f);
+			g.renderItem(tip, 8, 8);
+			g.pose().popPose();
+			g.renderTooltip(font, Screen.getTooltipFromItem(minecraft, tip), tip.getTooltipImage(), 40, 30);
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("UWV_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.EASY, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

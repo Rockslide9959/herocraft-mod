@@ -2972,6 +2972,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.vaults");
 			para(lines, "projecthero.guide.loot.vaults.body");
+			// v0.18.7: underwater dungeons roll a bonus on top (com.projecthero.mod.loot.UnderwaterVaults)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.deep");
+			para(lines, "projecthero.guide.loot.deep.body");
 			// v0.17.7 guard roles + keycards (v0.18.7: the alarm & stealth system and the Ghost bonus were removed)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.roles");
