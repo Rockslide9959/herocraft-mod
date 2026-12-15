@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/abyssal_rig/vault_seal",
+    "side": "projecthero:block/abyssal_rig/plate",
+    "top": "projecthero:block/abyssal_rig/plate_top"
+  }
+}

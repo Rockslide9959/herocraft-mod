@@ -352,6 +352,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
+		com.projecthero.mod.abyssalrig.AbyssalRigMod.initialize(); // v0.18.7: underwater Tier 4 dungeon, the Abyssal Research Rig (Doctor Benthos)
 		com.projecthero.mod.space.SpaceMod.initialize(); // v0.17.7: space travel -- the Moon, Mars, the ringed giant, the belt
 		com.projecthero.mod.viltrumite.ViltrumiteMod.initialize(); // v0.18.7: the Viltrumite invasion (scout, outposts, bosses, Thragg)
 		com.projecthero.mod.server.ServerRules.initialize(); // v0.18.2 (user): per-dimension world borders + dimension locks

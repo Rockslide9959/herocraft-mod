@@ -311,6 +311,14 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: the Abyssal Research Rig -- its puzzle, trap and vault blocks and the Harpoon Launcher
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.abyssalrig.block.RigBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.abyssalrig.item.RigItems.ABYSSAL_HARPOON),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.abyssal_harpoon.hint"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
 		// v0.17.5: Sentry -- the serum (only from The Vault's O.X.E. vat) and the vat itself
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_SERUM),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_serum.hint"));
