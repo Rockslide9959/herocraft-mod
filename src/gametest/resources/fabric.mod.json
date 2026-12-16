@@ -35,6 +35,7 @@
       "com.projecthero.mod.gametest.TierOneFindsGameTests",
       "com.projecthero.mod.gametest.WorldPlacesGameTests",
       "com.projecthero.mod.gametest.VillainHideoutGameTests",
+      "com.projecthero.mod.gametest.CoralTempleGameTests",
       "com.projecthero.mod.gametest.AlarmGameTests",
       "com.projecthero.mod.gametest.AncientTempleGameTests",
       "com.projecthero.mod.gametest.SiteUpgradeGameTests",

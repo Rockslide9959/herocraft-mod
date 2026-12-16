@@ -1474,6 +1474,10 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.coral_temple");
+			para(lines, "projecthero.guide.structures.coral_temple.body");
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -3094,6 +3098,15 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; com.projecthero.mod.coraltemple) -- a sub-section too
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.coral_temple").withStyle(s -> s.withColor(com.projecthero.mod.coraltemple.CoralTempleMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.coral_temple.body");
+			for (String part : new String[] { "tide", "traps", "boss", "reward" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.coral_temple." + part);
+				para(lines, "projecthero.guide.hideouts.coral_temple." + part + ".body");
+			}
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back
