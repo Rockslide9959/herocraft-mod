@@ -1,5 +1,8 @@
 # The Vault (v0.17.5, two new floors + alarm v0.17.7, Tier 4 dungeon) — reference
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 ## v0.17.7: Maximum Security, the Warden's Control Room, the alarm, Kross phase 2
 
 Design: `docs/STRUCTURES_V0177_DESIGN.md` §2. Tests: `VaultSitesGameTests` (+ `VaultDungeonGameTests` updated for layout 2).

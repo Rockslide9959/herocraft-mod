@@ -22,7 +22,7 @@ public final class HideoutMod {
 		HideoutEntityTypes.initialize();
 		HideoutWorldgen.initialize();
 		NearHideoutCondition.initialize();
-		HideoutAlarmProfiles.register(); // v0.17.7: each hideout is an alarm zone
+		HideoutAlarmProfiles.register(); // each hideout is a guarded place (its Keycard); v0.18.7: no alarm
 		OathPatrols.initialize(); // v0.17.7: the Oathbreaker faction's night patrols (calmed by a cleared Keep)
 	}
 }

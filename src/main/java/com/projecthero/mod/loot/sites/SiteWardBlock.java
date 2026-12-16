@@ -1,7 +1,6 @@
 package com.projecthero.mod.loot.sites;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmDirector;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -20,8 +19,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /**
  * v0.17.7 Tier 2 Sites: a <b>ward stone</b> -- the old-world sites' (crypt, shrine, ice hut) answer to a security camera.
  * A tripwire hook hangs on it and a string crosses a doorway; when the string is touched (the hook powers the stone) it
- * raises the site's alarm as a sensor ({@link AlarmDirector.Cause#SENSOR}: nothing happens once the Alarm Panel it is
- * wired to is sabotaged). Shears cut the string quietly, as ever.
+ * chimes and its runes flare. v0.18.7: the alarm is gone, so that is all it does (new sites no longer place it). Shears cut the string quietly, as ever.
  */
 public class SiteWardBlock extends Block {
 	public static final MapCodec<SiteWardBlock> CODEC = simpleCodec(SiteWardBlock::new);
@@ -58,7 +56,7 @@ public class SiteWardBlock extends Block {
 		}
 	}
 
-	/** The string was touched: chime, runes flare, the alarm goes up (if the wired panel still lives). */
+	/** The string was touched: chime, runes flare. True if a player was near. */
 	public static boolean trip(ServerLevel level, BlockPos pos) {
 		ServerPlayer culprit = null;
 		double best = 16 * 16;
@@ -74,7 +72,7 @@ public class SiteWardBlock extends Block {
 		}
 		level.playSound(null, pos, SoundEvents.BELL_RESONATE, SoundSource.BLOCKS, 1.6f, 0.7f);
 		level.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 30, 0.5, 0.6, 0.5, 0.6);
-		return AlarmDirector.raise(level, pos, AlarmDirector.Cause.SENSOR, culprit);
+		return culprit != null; // v0.18.7: no alarm to raise -- just the chime and the runes
 	}
 
 	@Override

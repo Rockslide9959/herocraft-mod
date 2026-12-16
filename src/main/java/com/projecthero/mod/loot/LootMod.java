@@ -20,5 +20,6 @@ public final class LootMod {
 	/** Static per-session state (the Med Kit heal timers). Called from {@code ServerStateReset.clearAll}. */
 	public static void clearSessionState() {
 		MedKitHealing.clearSessionState();
+		UnderwaterVaults.TEST_RICH.clear();
 	}
 }
