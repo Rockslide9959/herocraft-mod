@@ -4,11 +4,8 @@ import java.util.List;
 
 import com.projecthero.mod.alarm.AlarmGuards;
 import com.projecthero.mod.alarm.AlarmKeycards;
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 import com.projecthero.mod.alarm.GuardRole;
 import com.projecthero.mod.alarm.block.AlarmBlocks;
-import com.projecthero.mod.alarm.block.AlarmPanelBlock;
 import com.projecthero.mod.alarm.block.BlastDoorBlock;
 import com.projecthero.mod.loot.HeroVault;
 import com.projecthero.mod.loot.sites.SiteAnnexPiece;
@@ -77,7 +74,6 @@ public class VaultSitesGameTests implements FabricGameTest {
 	}
 
 	private static void clearVault(ServerLevel level, VaultPiece piece) {
-		AlarmZones.get(level).removeWithin(piece.getBoundingBox());
 		BoundingBox b = piece.getBoundingBox();
 		AABB box = new AABB(b.minX(), b.minY() - 10, b.minZ(), b.maxX() + 1, b.maxY() + 1, b.maxZ() + 1).inflate(2);
 		for (Entity e : level.getEntitiesOfClass(Entity.class, box.inflate(8), e -> !(e instanceof Player))) {
@@ -118,24 +114,21 @@ public class VaultSitesGameTests implements FabricGameTest {
 			helper.assertTrue(piece.layout() == VaultBuilder.LAYOUT && VaultBuilder.LAYOUT == 2, "a new Vault is layout 2");
 			BoundingBox box = piece.getBoundingBox();
 			BlockPos breaker = piece.world(VaultBuilder.BREAKER);
-			AlarmZone zone = AlarmZones.get(level).zoneAt(breaker);
-			helper.assertTrue(zone != null && VaultSecurity.PROFILE.equals(zone.profileId), "The Vault is an alarm zone");
-			AlarmZones.scan(level, zone);
-			helper.assertTrue(zone.panels.size() == 7, "an Alarm Panel on every floor: 7 (got " + zone.panels.size() + ")");
-			helper.assertTrue(zone.lamps.size() >= 20 && zone.spawns.size() >= 20, "lamps and spawn points (" + zone.lamps.size() + ", " + zone.spawns.size() + ")");
+			// v0.18.7: no alarm kit left
+			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.PANEL) || s.is(AlarmBlocks.CAMERA) || s.is(AlarmBlocks.LASER)
+					|| s.is(AlarmBlocks.SPAWN_POINT) || s.is(AlarmBlocks.LAMP)) == 0, "no alarm panels, cameras, lasers, lamps or wave points");
+			helper.assertTrue(count(level, box, s -> s.is(Blocks.MAGMA_BLOCK)) >= 20, "the Maximum Security magma strips and grid");
 			BlockPos door = piece.world(VaultBuilder.MAXSEC_DOOR);
 			BlockState ds = level.getBlockState(door);
 			helper.assertTrue(ds.is(AlarmBlocks.BLAST_DOOR) && ds.getValue(BlastDoorBlock.LOCKED) && !ds.getValue(BlastDoorBlock.OPEN),
 					"a locked Blast Door into Maximum Security (" + ds + ")");
-			helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.CAMERA)) >= 14, "cameras on every floor");
 
 			List<Mob> guards = level.getEntitiesOfClass(Mob.class, AABB.of(box), AlarmGuards::isGuard);
 			java.util.function.Function<GuardRole, Long> role = r -> guards.stream().filter(m -> AlarmGuards.hasRole(m, r)).count();
 			helper.assertTrue(role.apply(GuardRole.CAPTAIN) == 1, "exactly one Captain (got " + role.apply(GuardRole.CAPTAIN) + ")");
-			helper.assertTrue(role.apply(GuardRole.RUNNER) >= 4, "a runner on the floors (got " + role.apply(GuardRole.RUNNER) + ")");
 			helper.assertTrue(role.apply(GuardRole.MEDIC) >= 4 && role.apply(GuardRole.SHIELD) >= 5 && role.apply(GuardRole.SNIPER) >= 3,
 					"medics, shield-bearers, snipers (" + role.apply(GuardRole.MEDIC) + ", " + role.apply(GuardRole.SHIELD) + ", " + role.apply(GuardRole.SNIPER) + ")");
-			helper.assertTrue(guards.stream().allMatch(VaultGuards::isGuard), "the alarm guards are Vault guards");
+			helper.assertTrue(guards.stream().allMatch(VaultGuards::isGuard), "the role guards are Vault guards");
 			List<RiotCaptainBoss> rcs = level.getEntitiesOfClass(RiotCaptainBoss.class, AABB.of(box), RiotCaptainBoss::isAlive);
 			helper.assertTrue(rcs.size() == 1, "exactly one Riot Captain (got " + rcs.size() + ")");
 			RiotCaptainBoss rc = rcs.get(0);
@@ -156,21 +149,17 @@ public class VaultSitesGameTests implements FabricGameTest {
 			BlockPos at = captain.blockPosition();
 			captain.kill();
 			ItemStack card = droppedKeycard(level, at);
-			helper.assertTrue(!card.isEmpty() && AlarmKeycards.zoneOf(card) == zone.id, "the Captain drops The Vault's keycard");
+			helper.assertTrue(!card.isEmpty() && AlarmKeycards.opens(card, door), "the Captain drops The Vault's keycard");
 			ServerPlayer p = mock(helper, Vec3.atCenterOf(door));
 			AlarmKeycards.useOnDoor(level, door, card, p);
 			helper.assertTrue(level.getBlockState(door).getValue(BlastDoorBlock.OPEN), "the keycard opens the Maximum Security door");
 
-			// the power cut: blue fields drop (pods included), the wing's panels die, the Control Room's lives
+			// the power cut: blue fields drop (pods included)
 			int dropped = VaultSecurity.shutDown(level, breaker, p);
 			helper.assertTrue(dropped >= 3 + 24, "the way down and the 8 pods' fields drop (got " + dropped + ")");
 			helper.assertTrue(level.getBlockState(piece.world(VaultBuilder.POWER_FIELD)).isAir(), "the way down is open");
 			helper.assertTrue(count(level, box, s -> s.is(VaultBlocks.BARRIER) && s.getValue(VaultBarrierBlock.KIND) == VaultBarrierBlock.Kind.POWER) == 0, "no blue field left");
 			helper.assertFalse(level.getBlockState(breaker).getValue(VaultBreakerBlock.POWERED), "the breaker is off");
-			BlockState hallPanel = level.getBlockState(piece.world(new BlockPos(4, VaultBuilder.F2 + 1, -35)));
-			BlockState ctrlPanel = level.getBlockState(piece.world(new BlockPos(7, VaultBuilder.F2 + 1, -58)));
-			helper.assertTrue(hallPanel.is(AlarmBlocks.PANEL) && hallPanel.getValue(AlarmPanelBlock.SABOTAGED), "the hall's panel dies with the power");
-			helper.assertTrue(ctrlPanel.is(AlarmBlocks.PANEL) && !ctrlPanel.getValue(AlarmPanelBlock.SABOTAGED), "the Control Room's own panel lives");
 			helper.assertTrue(VaultSecurity.shutDown(level, breaker, p) == 0, "a dead breaker does nothing");
 
 			// the Riot Captain's death drops his red field
@@ -311,10 +300,9 @@ public class VaultSitesGameTests implements FabricGameTest {
 		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
 			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
 		}
-		AlarmZones.get(level).removeWithin(new BoundingBox(at.getX() - 16, at.getY() - 10, at.getZ() - 16, at.getX() + 16, at.getY() + 10, at.getZ() + 16));
 	}
 
-	/** Every site: a zone, one panel, lamps, spawn points, a Captain whose keycard opens the locked door, a runner, sensors, Ghost. */
+	/** Every site: no alarm kit, a Captain whose keycard opens the locked vault-room door, the vault. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "site_alarm", timeoutTicks = 300)
 	public void everySiteHasZonePanelCaptainAndLockedVault(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -325,72 +313,31 @@ public class VaultSitesGameTests implements FabricGameTest {
 				BoundingBox box = piece.getBoundingBox();
 				BlockPos vault = piece.vaultPos();
 				helper.assertTrue(HeroVault.tierAt(level, vault) == 2, theme + ": a Site Vault (tier 2) at " + vault);
-				AlarmZone zone = AlarmZones.get(level).zoneAt(vault);
-				helper.assertTrue(zone != null && SiteUpgrade.profileId(theme).equals(zone.profileId), theme + ": the annex is an alarm zone");
-				AlarmZones.scan(level, zone);
-				helper.assertTrue(zone.panels.size() == 1 && zone.panels.contains(piece.panelPos().asLong()), theme + ": one Alarm Panel in the hall");
-				helper.assertTrue(zone.lamps.size() >= 3 && zone.spawns.size() >= 3, theme + ": lamps and spawn points");
+				helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.PANEL) || s.is(AlarmBlocks.CAMERA) || s.is(AlarmBlocks.SPAWN_POINT)
+						|| s.is(SiteUpgrade.WARD)) == 0, theme + ": v0.18.7, no alarm kit");
 				BlockPos door = piece.blastDoorPos();
 				BlockState ds = level.getBlockState(door);
 				helper.assertTrue(ds.is(AlarmBlocks.BLAST_DOOR) && ds.getValue(BlastDoorBlock.LOCKED) && !ds.getValue(BlastDoorBlock.OPEN), theme + ": the vault room is locked");
 				helper.assertTrue(BlastDoorBlock.connected(level, door).size() == 6, theme + ": a 2x3 Blast Door");
-				if (theme.oldWorld()) {
-					helper.assertTrue(count(level, box, s -> s.is(SiteUpgrade.WARD)) == 1, theme + ": a ward stone tripwire");
-				} else {
-					helper.assertTrue(count(level, box, s -> s.is(AlarmBlocks.CAMERA)) == 2, theme + ": two cameras");
-				}
 				List<Mob> guards = level.getEntitiesOfClass(Mob.class, AABB.of(box).inflate(2), SiteGuards::isGuard);
-				helper.assertTrue(guards.stream().allMatch(AlarmGuards::isGuard), theme + ": every guard is an alarm guard");
+				helper.assertTrue(guards.stream().allMatch(AlarmGuards::isGuard), theme + ": every guard is a guard of the place");
 				List<Mob> captains = guards.stream().filter(m -> AlarmGuards.hasRole(m, GuardRole.CAPTAIN)).toList();
 				helper.assertTrue(captains.size() == 1, theme + ": exactly one Captain (got " + captains.size() + ")");
-				helper.assertTrue(guards.stream().filter(m -> AlarmGuards.hasRole(m, GuardRole.RUNNER)).count() == 1, theme + ": one Alarm Runner");
 				helper.assertTrue(guards.size() == piece.totalGuards(), theme + ": " + piece.totalGuards() + " guards (got " + guards.size() + ")");
 				// the Captain's keycard opens the door
 				Mob captain = captains.get(0);
 				BlockPos cAt = captain.blockPosition();
 				captain.kill();
 				ItemStack card = droppedKeycard(level, cAt);
-				helper.assertTrue(!card.isEmpty() && AlarmKeycards.zoneOf(card) == zone.id, theme + ": the Captain drops this site's keycard");
+				helper.assertTrue(!card.isEmpty() && AlarmKeycards.opens(card, door), theme + ": the Captain drops this site's keycard");
 				ServerPlayer p = mock(helper, Vec3.atCenterOf(door));
 				AlarmKeycards.useOnDoor(level, door, card, p);
 				helper.assertTrue(level.getBlockState(door).getValue(BlastDoorBlock.OPEN), theme + ": the keycard opens the vault room");
-				// no alarm went off: the Ghost bonus on the Site Vault
 				helper.assertTrue(HeroVault.open(level, vault, p).result() == HeroVault.OpenResult.OPENED, theme + ": the vault opens");
-				helper.assertTrue(zone.ghosts.contains(p.getUUID()), theme + ": a quiet raid earns the Ghost bonus");
 				p.discard();
 			} finally {
 				wipeSite(helper);
 			}
-		}
-		helper.succeed();
-	}
-
-	/** A ward stone's tripwire raises the site's alarm; with the panel sabotaged it is dead. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "site_ward", timeoutTicks = 120)
-	public void wardStoneRaisesTheAlarm(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		SiteAnnexPiece piece = plinthAndBuild(helper, newAnnex(helper, SiteTheme.GRAVEYARD));
-		try {
-			AlarmZone zone = AlarmZones.get(level).zoneAt(piece.vaultPos());
-			AlarmZones.scan(level, zone);
-			BlockPos ward = null;
-			for (BlockPos q : BlockPos.betweenClosed(piece.getBoundingBox().minX(), piece.getBoundingBox().minY(), piece.getBoundingBox().minZ(),
-					piece.getBoundingBox().maxX(), piece.getBoundingBox().maxY(), piece.getBoundingBox().maxZ())) {
-				if (level.getBlockState(q).is(SiteUpgrade.WARD)) {
-					ward = q.immutable();
-				}
-			}
-			helper.assertTrue(ward != null, "the graveyard has a ward stone");
-			// sabotaged panel: the sensor is dead
-			BlockPos panel = piece.panelPos();
-			level.setBlockAndUpdate(panel, level.getBlockState(panel).setValue(AlarmPanelBlock.SABOTAGED, true));
-			helper.assertFalse(com.projecthero.mod.loot.sites.SiteWardBlock.trip(level, ward), "a ward wired to a dead panel does nothing");
-			level.setBlockAndUpdate(panel, level.getBlockState(panel).setValue(AlarmPanelBlock.SABOTAGED, false));
-			helper.assertTrue(com.projecthero.mod.loot.sites.SiteWardBlock.trip(level, ward), "the ward raises the alarm");
-			helper.assertTrue(zone.state == com.projecthero.mod.alarm.AlarmState.ALERT, "the site is on Alert");
-			com.projecthero.mod.alarm.AlarmDirector.calm(level, zone);
-		} finally {
-			wipeSite(helper);
 		}
 		helper.succeed();
 	}

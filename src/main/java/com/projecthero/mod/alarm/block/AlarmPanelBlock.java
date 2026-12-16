@@ -1,8 +1,6 @@
 package com.projecthero.mod.alarm.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmSabotage;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,10 +28,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.joml.Vector3f;
 
 /**
- * v0.17.7: an <b>Alarm Panel</b> -- the console a zone's Alarm Runner sprints to. A runner reaching it raises the alarm.
- * While the zone is Calm a player can <b>sabotage</b> it: hold right-click on it for 3 s ({@link AlarmSabotage}); it
- * sparks and goes dead ({@link #SABOTAGED}, for good), and every sensor wired to it (the sensors nearer to it than to any
- * other panel) shuts off. {@link #ALERT} only drives the look (red screen while the zone is Alert). Unbreakable.
+ * The old <b>Alarm Panel</b>, now a dead console (v0.18.7: the alarm is gone). It smokes and sparks now and then and
+ * does nothing else; breakable. {@link #SABOTAGED} / {@link #ALERT} are kept only so old worlds load the same block
+ * states (every state draws the dead screen).
  */
 public class AlarmPanelBlock extends HorizontalDirectionalBlock {
 	public static final MapCodec<AlarmPanelBlock> CODEC = simpleCodec(AlarmPanelBlock::new);
@@ -74,28 +71,12 @@ public class AlarmPanelBlock extends HorizontalDirectionalBlock {
 	}
 
 	@Override
-	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-		if (level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
-			AlarmSabotage.use(server, pos, state, sp);
-		}
-		return InteractionResult.sidedSuccess(level.isClientSide);
-	}
-
-	@Override
-	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		super.onPlace(state, level, pos, old, moving);
-		if (level instanceof ServerLevel server && !old.is(this)) {
-			AlarmZones.noteBlock(server, pos, state);
-		}
-	}
-
-	@Override
 	public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
 		Direction f = state.getValue(FACING);
 		double x = pos.getX() + 0.5 + f.getStepX() * 0.52;
 		double z = pos.getZ() + 0.5 + f.getStepZ() * 0.52;
 		double y = pos.getY() + 0.6;
-		if (state.getValue(SABOTAGED)) {
+		{ // v0.18.7: always a dead console
 			if (random.nextInt(5) == 0) {
 				level.addParticle(ParticleTypes.SMOKE, x, y, z, 0, 0.02, 0);
 			}
@@ -103,8 +84,6 @@ public class AlarmPanelBlock extends HorizontalDirectionalBlock {
 				level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.4, y, z + (random.nextDouble() - 0.5) * 0.4,
 						f.getStepX() * 0.1, 0.05, f.getStepZ() * 0.1);
 			}
-		} else if (state.getValue(ALERT) && random.nextInt(2) == 0) {
-			level.addParticle(new DustParticleOptions(new Vector3f(1f, 0.15f, 0.1f), 0.8f), x, y + 0.2, z, 0, 0, 0);
 		}
 	}
 }

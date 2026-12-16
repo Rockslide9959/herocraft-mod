@@ -98,11 +98,10 @@ public final class LaunchPadBuilder {
 		c.set(-6, 1, 7, Blocks.BARREL);
 		c.set(-7, 2, 7, Blocks.SPRUCE_PLANKS);
 		c.set(-7, 1, 6, Blocks.SPRUCE_PLANKS);
-		c.spawnPoint(-6, 1, 5);
-		c.spawnPoint(6, 1, -7);
+		guard(c, Kind.TROOPER, -6, 1, 5, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		guard(c, Kind.SERGEANT, SERGEANT.getX(), SERGEANT.getY(), SERGEANT.getZ(), Direction.NORTH, 5, null);
 		guard(c, Kind.TROOPER, -4, 1, -5, Direction.NORTH, 6, null);
-		guard(c, Kind.TROOPER, -5, 1, 4, Direction.EAST, 5, GuardRole.RUNNER);
+		guard(c, Kind.TROOPER, -5, 1, 4, Direction.EAST, 5, null);
 		guard(c, Kind.RIFLE, 8, 6, 0, Direction.WEST, 2, GuardRole.SNIPER);
 	}
 
@@ -118,12 +117,10 @@ public final class LaunchPadBuilder {
 		c.set(5, 3, 2, Blocks.GRAY_STAINED_GLASS);
 		c.air(5, 1, 0, 5, 2, 0);
 		c.set(5, 4, 0, Blocks.SEA_LANTERN);
-		c.alarmPanel(9, 1, 0, Direction.WEST);
 		c.set(9, 1, -2, Blocks.SMOOTH_QUARTZ);
 		c.set(9, 1, -3, Blocks.SMOOTH_QUARTZ);
 		c.container(9, 1, 3, Blocks.BARREL.defaultBlockState(), HideoutCanvas.table("chests/vault_tier2"));
 		c.set(7, 4, 0, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-		c.camera(4, 4, -3, Direction.WEST);
 		c.alarmLamp(7, 4, -5);
 		// roof rail for the sniper
 		for (int z = -4; z <= 4; z++) {

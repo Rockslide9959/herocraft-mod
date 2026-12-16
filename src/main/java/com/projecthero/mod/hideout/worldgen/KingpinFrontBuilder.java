@@ -311,7 +311,6 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 		}
 		// the side door's tripwire and siren box
 		c.set(10, 1, 9, Blocks.BARREL);
-		c.tripwireZ(3, 8, 1, 10);
 		c.guard(THUG, -4, 1, 3, Direction.NORTH, 6);
 		c.guard(THUG, 2, 1, 7, Direction.EAST, 6);
 		c.guard(THUG, 6, 1, 2, Direction.WEST, 6);
@@ -321,9 +320,7 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 		c.guard(SNIPER, 4, 7, 10, Direction.NORTH, 3, GuardRole.SNIPER);
 		c.alarmLamp(-5, 11, 4);
 		c.alarmLamp(5, 11, 8);
-		c.camera(10, 5, 11, Direction.NORTH);
-		c.spawnPoint(-8, 1, 6);
-		c.spawnPoint(9, 1, 0);
+		c.guard(THUG, -8, 1, 6, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 
 		// ------------------------------------------------ the upper office (over the shop, y 7..10)
 		for (int x = -8; x <= -4; x++) {
@@ -387,7 +384,6 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 		c.set(9, -7, 6, floor);
 		c.set(9, -7, 7, floor);
 		c.set(9, -7, 8, floor);
-		c.tripwireX(7, 9, -6, 7);
 		c.set(10, -6, 7, stone);
 
 		// ------------------------------------------------ the vault room (x -2..14, z 9..21, floor y -8)
@@ -414,9 +410,7 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 		c.set(7, -7, 20, Blocks.CHISELED_POLISHED_BLACKSTONE);
 		c.alarmLamp(-1, -3, 15);
 		c.alarmLamp(13, -3, 15);
-		c.camera(12, -4, 10, Direction.SOUTH);
-		c.spawnPoint(1, -7, 17);
-		c.spawnPoint(11, -7, 17);
+		c.guard(THUG, 1, -7, 17, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		// money pallets and gold stacks
 		for (int[] p : new int[][] { { 0, 15 }, { 1, 19 }, { 11, 15 }, { 12, 19 }, { 10, 19 } }) {
 			c.set(p[0], -7, p[1], Blocks.GREEN_WOOL);
@@ -470,12 +464,11 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 		c.fill(9, 2, 17, 9, 2, 18, pane(false));
 		c.fill(10, 2, 15, 12, 2, 15, pane(true));
 		c.air(9, 1, 19, 9, 2, 19);
-		c.alarmPanel(13, 1, 18, Direction.WEST);
 		c.set(13, 1, 16, Blocks.DARK_OAK_PLANKS);
 		c.set(13, 2, 16, Blocks.LANTERN);
 		c.alarmLamp(11, 4, 17);
 		c.alarmLamp(12, 5, 19);
-		c.guard(THUG, 11, 1, 18, Direction.WEST, 3, GuardRole.RUNNER);
+		c.guard(THUG, 11, 1, 18, Direction.WEST, 3, null);
 		// the water tower (x -10..-6, z 26..30): four legs, a platform at y 8 with the sniper, a tank above
 		for (int[] l : new int[][] { { -10, 26 }, { -6, 26 }, { -10, 30 }, { -6, 30 } }) {
 			c.fill(l[0], 1, l[1], l[0], 7, l[1], Blocks.DARK_OAK_FENCE.defaultBlockState());
@@ -510,11 +503,9 @@ public final class KingpinFrontBuilder extends HideoutBuilder {
 			c.fill(p[0], 1, p[1], p[0], 4, p[1], Blocks.IRON_BARS.defaultBlockState());
 			c.set(p[0], 5, p[1], Blocks.SEA_LANTERN);
 		}
-		c.camera(0, 4, 13, Direction.SOUTH);
 		c.alarmLamp(-4, 6, 12);
 		c.alarmLamp(4, 6, 12);
-		c.spawnPoint(-4, 1, 20);
-		c.spawnPoint(7, 1, 30);
+		c.guard(THUG, -4, 1, 20, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		c.guard(THUG, -3, 1, 24, Direction.EAST, 6);
 		c.guard(SHOTGUN, 8, 1, 26, Direction.WEST, 5, GuardRole.SHIELD);
 	}

@@ -197,13 +197,9 @@ public final class TempleBuilder {
 		return TempleGuards.spawn(c.level, role, at, c.yaw(facing), leash, ar);
 	}
 
+	/** A brazier light where the v0.17.7 temple hung an Alarm Lamp (v0.18.7: a shroomlight). */
 	private void lamp(HideoutCanvas c, int x, int y, int z) {
-		c.set(x, y, z, AlarmBlocks.LAMP.defaultBlockState().setValue(AlarmLampBlock.STYLE, AlarmStyle.ANCIENT));
-	}
-
-	private void panel(HideoutCanvas c, BlockPos l, Direction facing) {
-		c.set(l.getX(), l.getY(), l.getZ(), AlarmBlocks.PANEL.defaultBlockState().setValue(AlarmPanelBlock.FACING, facing)
-				.setValue(AlarmPanelBlock.STYLE, AlarmStyle.ANCIENT));
+		c.set(x, y, z, Blocks.SHROOMLIGHT.defaultBlockState());
 	}
 
 	private void gate(HideoutCanvas c, int x0, int y0, int z, int x1, int y1, TempleGateBlock.Group g) {
@@ -483,11 +479,9 @@ public final class TempleBuilder {
 		c.set(-3, -5, 14, p.light());
 		lamp(c, 3, -6, 9);
 		lamp(c, -3, -6, 9);
-		panel(c, PANELS[0], Direction.WEST);
-		c.spawnPoint(-4, -11, 14);
-		c.spawnPoint(4, -11, 9);
+		guard(c, TempleGuards.Role.ACOLYTE, -4, -11, 14, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		guard(c, TempleGuards.Role.GUARDIAN, 0, -11, 13, Direction.NORTH, 4, GuardRole.SHIELD);
-		guard(c, TempleGuards.Role.ACOLYTE, -4, -11, 11, Direction.EAST, 4, GuardRole.RUNNER);
+		guard(c, TempleGuards.Role.ACOLYTE, -4, -11, 11, Direction.EAST, 4, null);
 		guard(c, TempleGuards.Role.GUARDIAN, 3, -11, 14, Direction.NORTH, 4, null);
 	}
 
@@ -656,9 +650,7 @@ public final class TempleBuilder {
 				wardPlate(c, w[0], w[1], w[2]);
 			}
 		}
-		panel(c, PANELS[1], Direction.WEST);
-		c.spawnPoint(-10, -11, 54);
-		c.spawnPoint(10, -11, 79);
+		guard(c, TempleGuards.Role.ACOLYTE, -10, -11, 54, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 
 		// ---- the sniper's dais (north-east corner) with a ladder
 		c.fill(9, -11, 51, 12, -8, 54, a -> a[1] == -8 ? p.trim() : p.wall(c, a[0], a[1], a[2]));
@@ -772,12 +764,9 @@ public final class TempleBuilder {
 		}
 		lamp(c, -4, -13, 146);
 		lamp(c, 2, -13, 153);
-		panel(c, PANELS[2], Direction.EAST);
 		c.container(-7, -19, 154, Blocks.BARREL.defaultBlockState(), HideoutCanvas.table("chests/vault_tier3"));
-		c.spawnPoint(-5, -19, 145);
-		c.spawnPoint(-5, -19, 154);
-		c.spawnPoint(3, -19, 145);
-		c.spawnPoint(3, -19, 154);
+		guard(c, TempleGuards.Role.ACOLYTE, -5, -19, 145, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
+		guard(c, TempleGuards.Role.ACOLYTE, 3, -19, 145, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		for (int[] w : WARD_PLATES) {
 			if (w[2] > 143 && w[2] < 156) {
 				wardPlate(c, w[0], w[1], w[2]);
@@ -787,7 +776,7 @@ public final class TempleBuilder {
 		c.set(2, -16, 155, p.gold());
 		guard(c, TempleGuards.Role.GUARDIAN, 0, -19, 151, Direction.NORTH, 4, GuardRole.CAPTAIN);
 		guard(c, TempleGuards.Role.ACOLYTE, -4, -19, 152, Direction.NORTH, 4, GuardRole.MEDIC);
-		guard(c, TempleGuards.Role.ACOLYTE, 4, -19, 148, Direction.WEST, 4, GuardRole.RUNNER);
+		guard(c, TempleGuards.Role.ACOLYTE, 4, -19, 148, Direction.WEST, 4, null);
 		guard(c, TempleGuards.Role.ARCHER, 7, -15, 150, Direction.WEST, 2, GuardRole.SNIPER);
 		guard(c, TempleGuards.Role.GUARDIAN, -2, -19, 147, Direction.NORTH, 4, GuardRole.SHIELD);
 	}
@@ -857,8 +846,7 @@ public final class TempleBuilder {
 			c.set(j.getX(), j.getY(), j.getZ(), TempleBlocks.CANOPIC_JAR.defaultBlockState().setValue(CanopicJarBlock.HEAD, i));
 			c.set(j.getX(), j.getY() - 2, j.getZ(), p.gold());
 		}
-		c.spawnPoint(-8, -21, 160);
-		c.spawnPoint(8, -21, 160);
+		guard(c, TempleGuards.Role.ACOLYTE, -8, -21, 160, Direction.NORTH, 6, null); // v0.18.7: a placed guard where an alarm wave used to arrive
 		BlockPos h = c.at(KING_HOME.getX(), KING_HOME.getY(), KING_HOME.getZ());
 		if (c.inClip(h)) {
 			AnkhatepBoss b = TempleEntityTypes.ANKHATEP.create(c.level.getLevel());

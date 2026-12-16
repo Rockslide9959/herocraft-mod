@@ -1,0 +1,112 @@
+package com.projecthero.mod.atlantis;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.projecthero.mod.ProjectHeroMod;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/**
+ * v0.18.7: which Sunken Cities in this dimension have been cleared, keyed by each city's <b>anchor</b> (Charybdis's
+ * lair in the palace dome). An entry appears when Charybdis falls (or the vault seals give up on it);
+ * a dungeon nobody has beaten has no entry. Cleared stays cleared for good -- the dungeon is not reset, but every player
+ * still gets their own roll from each opened Dungeon Vault (the Hero Vault remembers who has looted it).
+ *
+ * <p>World storage ({@code data/projecthero_sunken_cities.dat}), not a static map: nothing for
+ * {@code ServerStateReset}.
+ */
+public final class AtlantisState extends SavedData {
+	private static final String FILE_ID = ProjectHeroMod.MOD_ID + "_sunken_cities";
+
+	public static final class Entry {
+		public final BlockPos anchor;
+		public long clearedAt;
+
+		Entry(BlockPos anchor, long clearedAt) {
+			this.anchor = anchor.immutable();
+			this.clearedAt = clearedAt;
+		}
+	}
+
+	private final Map<Long, Entry> entries = new LinkedHashMap<>();
+
+	private static final SavedData.Factory<AtlantisState> FACTORY = new SavedData.Factory<>(
+			AtlantisState::new, AtlantisState::load, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+
+	public static AtlantisState get(ServerLevel level) {
+		return level.getDataStorage().computeIfAbsent(FACTORY, FILE_ID);
+	}
+
+	public boolean cleared(BlockPos anchor) {
+		return anchor != null && entries.containsKey(anchor.asLong());
+	}
+
+	/** Marks the dungeon at {@code anchor} cleared. False if it already was. */
+	public boolean markCleared(BlockPos anchor, long now) {
+		if (entries.containsKey(anchor.asLong())) {
+			return false;
+		}
+		entries.put(anchor.asLong(), new Entry(anchor, now));
+		setDirty();
+		return true;
+	}
+
+	/** The nearest cleared dungeon anchor within {@code radius} (3D) of {@code pos}, or null. */
+	public Entry clearedNear(BlockPos pos, double radius) {
+		Entry best = null;
+		double bestSq = radius * radius;
+		for (Entry e : entries.values()) {
+			double d = e.anchor.distSqr(pos);
+			if (d <= bestSq) {
+				bestSq = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	public List<Entry> all() {
+		return Collections.unmodifiableList(new ArrayList<>(entries.values()));
+	}
+
+	/** Test seam: forget everything. */
+	public void resetForTest() {
+		entries.clear();
+		setDirty();
+	}
+
+	private static AtlantisState load(CompoundTag tag, HolderLookup.Provider registries) {
+		AtlantisState s = new AtlantisState();
+		ListTag list = tag.getList("Dungeons", Tag.TAG_COMPOUND);
+		for (int i = 0; i < list.size(); i++) {
+			CompoundTag t = list.getCompound(i);
+			Entry e = new Entry(BlockPos.of(t.getLong("Anchor")), t.getLong("ClearedAt"));
+			s.entries.put(e.anchor.asLong(), e);
+		}
+		return s;
+	}
+
+	@Override
+	public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+		ListTag list = new ListTag();
+		for (Entry e : entries.values()) {
+			CompoundTag t = new CompoundTag();
+			t.putLong("Anchor", e.anchor.asLong());
+			t.putLong("ClearedAt", e.clearedAt);
+			list.add(t);
+		}
+		tag.put("Dungeons", list);
+		return tag;
+	}
+}

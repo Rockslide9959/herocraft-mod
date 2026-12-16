@@ -261,7 +261,6 @@ public final class ApokolipsOutpostBuilder extends HideoutBuilder {
 		c.set(-2, BASE + 2, -6, Blocks.MAGMA_BLOCK);
 		c.set(2, BASE + 2, -6, Blocks.MAGMA_BLOCK);
 		c.set(4, BASE + 1, -3, bricks);
-		c.tripwireX(-3, 3, BASE + 1, -3);
 		for (int[] v : new int[][] { { -2, -1 }, { 2, -2 }, { -3, 1 }, { 3, -1 } }) {
 			c.vent(v[0], BASE, v[1], HideoutVentBlock.Kind.FIRE);
 		}
@@ -273,16 +272,13 @@ public final class ApokolipsOutpostBuilder extends HideoutBuilder {
 		c.guard(PARADEMON, 6, floorAt(6, -9) + 1, -9, Direction.NORTH, 6);
 		c.guard(PARADEMON, -7, floorAt(-7, 6) + 1, 6, Direction.NORTH, 6);
 		// v0.17.7 outer defences: Alarm Panel #1 inside the gate, the runner out in the crater, a camera over the gate
-		c.alarmPanel(-4, BASE + 1, -1, Direction.EAST);
-		c.guard(PARADEMON, 6, floorAt(6, -13) + 1, -13, Direction.WEST, 4, GuardRole.RUNNER);
+		c.guard(PARADEMON, 6, floorAt(6, -13) + 1, -13, Direction.WEST, 4, null);
 		c.guard(PARADEMON_ELITE, -8, floorAt(-8, -6) + 1, -6, Direction.NORTH, 4, GuardRole.SHIELD);
 		c.guard(PARADEMON, 8, floorAt(8, 4) + 1, 4, Direction.WEST, 5, GuardRole.MEDIC);
-		c.camera(3, BASE + 4, -6, Direction.NORTH);
-		c.camera(-3, BASE + 4, 6, Direction.SOUTH);
 		c.alarmLamp(-3, L1, -2);
 		c.alarmLamp(2, L1, -3);
 		for (int[] s : new int[][] { { 7, 7 }, { -9, 2 }, { 4, -12 }, { -6, 11 } }) {
-			c.spawnPoint(s[0], floorAt(s[0], s[1]) + 1, s[1]);
+			c.guard(PARADEMON, s[0], floorAt(s[0], s[1]) + 1, s[1], Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		}
 
 		// ------------------------------------------------ the barracks (floor L1)

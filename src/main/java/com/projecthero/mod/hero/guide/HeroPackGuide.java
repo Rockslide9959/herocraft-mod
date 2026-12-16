@@ -1476,6 +1476,9 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.structures.temple");
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
 			para(lines, "projecthero.guide.structures.leviathan");
+			// v0.18.7: the Sunken Atlantean City (Tier 4 dungeon; full guide in Villain Hideouts)
+			blank(lines);
+			para(lines, "projecthero.guide.structures.sunken_city");
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -2974,20 +2977,11 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.vaults");
 			para(lines, "projecthero.guide.loot.vaults.body");
-			// v0.17.7: the alarm & stealth system every guarded place runs (com.projecthero.mod.alarm)
+			// v0.18.7: underwater dungeons roll a bonus on top (com.projecthero.mod.loot.UnderwaterVaults)
 			blank(lines);
-			head(lines, "projecthero.guide.loot.alarms");
-			para(lines, "projecthero.guide.loot.alarms.body");
-			for (com.projecthero.mod.alarm.AlarmState st : com.projecthero.mod.alarm.AlarmState.values()) {
-				lines.add(Component.literal(" • ").withStyle(ChatFormatting.RED)
-						.append(Component.translatable("projecthero.guide.loot.alarm_state." + st.name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.GRAY)));
-			}
-			blank(lines);
-			head(lines, "projecthero.guide.loot.alarm_blocks");
-			for (String b : new String[] { "alarm_panel", "alarm_lamp", "blast_door", "security_camera", "laser_tripwire", "keycard" }) {
-				lines.add(Component.literal(" • ").withStyle(ChatFormatting.RED)
-						.append(Component.translatable("projecthero.guide.loot.alarm_block." + b).withStyle(ChatFormatting.GRAY)));
-			}
+			head(lines, "projecthero.guide.loot.deep");
+			para(lines, "projecthero.guide.loot.deep.body");
+			// v0.17.7 guard roles + keycards (v0.18.7: the alarm & stealth system and the Ghost bonus were removed)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.roles");
 			para(lines, "projecthero.guide.loot.roles.body");
@@ -2996,8 +2990,8 @@ public final class HeroPackGuide {
 						.append(Component.translatable("projecthero.guide.loot.role." + r.name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.GRAY)));
 			}
 			blank(lines);
-			head(lines, "projecthero.guide.loot.ghost");
-			para(lines, "projecthero.guide.loot.ghost.body");
+			head(lines, "projecthero.guide.loot.keycards");
+			para(lines, "projecthero.guide.loot.keycards.body");
 			blank(lines);
 			head(lines, "projecthero.guide.loot.materials");
 			para(lines, "projecthero.guide.loot.materials.body");
@@ -3028,6 +3022,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.leviathan");
 			para(lines, "projecthero.guide.loot.leviathan.body");
+			// v0.18.7: the Sunken Atlantean City (com.projecthero.mod.atlantis)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.sunken_city");
+			para(lines, "projecthero.guide.loot.sunken_city.body");
 		}));
 
 		// v0.17.5: Villain Hideouts (CH_HIDEOUTS) -- the five Tier 3 lairs, clearing, the raid calm, traps, bosses, artifacts
@@ -3067,7 +3065,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.hideouts.vault").withStyle(s -> s.withColor(0x5FE8E8).withBold(true)));
 			para(lines, "projecthero.guide.hideouts.vault.body");
 			// v0.17.7: two new floors (Maximum Security + the Riot Captain, the Warden's Control Room), Kross's phase 2, the alarm
-			for (String part : new String[] { "floors", "maxsec", "control", "kross", "lockdown", "phase2", "alarm", "clearing" }) {
+			for (String part : new String[] { "floors", "maxsec", "control", "kross", "lockdown", "phase2", "clearing" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.hideouts.vault." + part);
 				para(lines, "projecthero.guide.hideouts.vault." + part + ".body");
@@ -3111,6 +3109,17 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.leviathan.relic");
+			// v0.18.7: the Sunken Atlantean City (Tier 4) -- a sub-section like the temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.sunken_city").withStyle(s -> s.withColor(com.projecthero.mod.atlantis.AtlantisMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.sunken_city.body");
+			for (String part : new String[] { "air", "puzzle", "traps", "foes", "charybdis", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.sunken_city." + part);
+				para(lines, "projecthero.guide.hideouts.sunken_city." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.sunken_city.crown");
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

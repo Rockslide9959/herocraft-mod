@@ -271,8 +271,7 @@ public final class GraveboundCryptBuilder extends HideoutBuilder {
 			c.set(x, 6, -15, slab(Blocks.DARK_OAK_SLAB, false));
 		}
 		chainLantern(c, 0, 5, -15, 1, true);
-		c.spawnPoint(-12, 1, -12);
-		c.spawnPoint(12, 1, -10);
+		c.guard(RISEN, -12, 1, -12, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 	}
 
 	// ---------------------------------------------------------------- graves
@@ -465,13 +464,11 @@ public final class GraveboundCryptBuilder extends HideoutBuilder {
 		}
 		chainLantern(c, 0, roofY(0), 15, 2, true);
 		// Alarm Panel #1 (a carved ward stone) beside the altar, its runner, a medic, a shield-bearer at the door
-		CrawlWing.panel(c, THEME, -5, 1, 16, Direction.EAST);
-		c.guard(RISEN, -3, 1, 15, Direction.WEST, 4, GuardRole.RUNNER);
+		c.guard(RISEN, -3, 1, 15, Direction.WEST, 4, null);
 		c.guard(ACID, 3, 1, 14, Direction.NORTH, 5, GuardRole.MEDIC);
 		c.guard(RISEN_ARMOURED, 0, 1, 6, Direction.NORTH, 4, GuardRole.SHIELD);
 		c.guard(RISEN, -4, 1, 11, Direction.EAST, 5);
-		c.spawnPoint(4, 1, 7);
-		c.spawnPoint(-4, 1, 9);
+		c.guard(RISEN, 4, 1, 7, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		// graveyard watch
 		c.guard(RISEN, -8, 1, -6, Direction.NORTH, 6);
 		c.guard(RISEN, 9, 1, -2, Direction.WEST, 6);
@@ -566,9 +563,8 @@ public final class GraveboundCryptBuilder extends HideoutBuilder {
 		}
 		CrawlWing.lampAt(c, THEME, -6, OSS + 6, 33);
 		CrawlWing.lampAt(c, THEME, 6, OSS + 6, 33);
-		c.spawnPoint(-8, OSS + 1, 25);
-		c.spawnPoint(8, OSS + 1, 41);
-		c.spawnPoint(-4, OSS + 1, 36);
+		c.guard(RISEN, -8, OSS + 1, 25, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(RISEN, -4, OSS + 1, 36, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 
 		// side tombs (west: a Cursed Zombie guards a barrel -- its touch is the real Gravebound Curse; east: loot)
 		for (int side : new int[] { -1, 1 }) {

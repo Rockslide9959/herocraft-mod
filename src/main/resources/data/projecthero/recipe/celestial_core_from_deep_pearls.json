@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:deep_pearl"
+    },
+    {
+      "item": "projecthero:deep_pearl"
+    },
+    {
+      "item": "projecthero:deep_pearl"
+    },
+    {
+      "item": "projecthero:vibranium_shard"
+    },
+    {
+      "item": "projecthero:hero_alloy_ingot"
+    }
+  ],
+  "result": {
+    "id": "projecthero:celestial_core",
+    "count": 1
+  }
+}

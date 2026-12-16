@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /**
  * v0.17.5: a <b>laser tripwire</b> emitter. A tripwire hook hangs on its {@link #FACING} side and a red laser (client
  * dust, drawn along the wire) crosses the corridor. The first time anything powers it -- the wire snaps -- it fires once
- * ({@link #SPENT}): sirens, and a squad of riot wardens arrives ({@link VaultGuards#alarm}). Break it first and the
+ * ({@link #SPENT}): v0.18.7, a laser discharge along the wire ({@link #zap}; until v0.18.7 it called a squad). Break it first and the
  * trap is disarmed.
  */
 public class VaultAlarmBlock extends HorizontalDirectionalBlock {
@@ -60,8 +60,33 @@ public class VaultAlarmBlock extends HorizontalDirectionalBlock {
 		if (level instanceof ServerLevel server && !state.getValue(SPENT) && level.hasNeighborSignal(pos)
 				&& !com.projecthero.mod.vaultdungeon.VaultClearing.playersNear(server, pos, 16).stream().noneMatch(p -> p.gameMode.isSurvival())) {
 			level.setBlock(pos, state.setValue(SPENT, true), 3);
-			VaultGuards.alarm(server, pos);
+			zap(server, pos, state.getValue(FACING));
 		}
+	}
+
+	/** Damage of the laser's discharge. */
+	public static final float ZAP = 6f;
+
+	/**
+	 * v0.18.7 (the alarm is gone -- no more squad): the snapped laser discharges along the wire. Every survival player
+	 * within a block of the 4-block beam takes {@link #ZAP} damage and Slowness II for 3 s. Returns how many were hit.
+	 */
+	public static int zap(ServerLevel level, BlockPos pos, Direction facing) {
+		net.minecraft.world.phys.AABB beam = new net.minecraft.world.phys.AABB(pos).expandTowards(facing.getStepX() * 4, 0, facing.getStepZ() * 4).inflate(1.0, 1.0, 1.0);
+		level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_DEACTIVATE, net.minecraft.sounds.SoundSource.BLOCKS, 1.6f, 1.8f);
+		level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.8f);
+		for (int i = 1; i <= 4; i++) {
+			level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5 + facing.getStepX() * i, pos.getY() + 0.5,
+					pos.getZ() + 0.5 + facing.getStepZ() * i, 8, 0.2, 0.3, 0.2, 0.15);
+		}
+		int n = 0;
+		for (net.minecraft.server.level.ServerPlayer p : level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class, beam,
+				p -> p.gameMode.isSurvival() && p.isAlive())) {
+			p.hurt(level.damageSources().lightningBolt(), ZAP);
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+			n++;
+		}
+		return n;
 	}
 
 	@Override

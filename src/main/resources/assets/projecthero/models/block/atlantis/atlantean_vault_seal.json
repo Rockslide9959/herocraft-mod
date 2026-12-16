@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/atlantis/vault_seal_front",
+    "side": "projecthero:block/atlantis/vault_seal_side",
+    "top": "projecthero:block/atlantis/vault_seal_side"
+  }
+}

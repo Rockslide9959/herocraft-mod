@@ -1,7 +1,6 @@
 package com.projecthero.mod.temple.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmDirector;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,10 +23,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * v0.17.7: a <b>Ward Gong</b> -- the Ancient Temple's sensor (Temple Wards = the alarm framework, themed). A bronze gong
- * set into the wall; a tripwire hooked to it, a redstone signal, or anyone striking it booms it and "wakes the guardians":
- * {@link AlarmDirector#raise} with {@link AlarmDirector.Cause#SENSOR}, so it is wired to the zone's nearest ward stone
- * (Alarm Panel) and goes quiet once that panel is sabotaged. {@code facing} = the side the gong face looks out of.
+ * A <b>Ward Gong</b> (v0.17.7, the Ancient Temple's old alarm sensor). A bronze gong set into the wall; a redstone
+ * signal or anyone striking it booms it. v0.18.7: the alarm is gone, so the boom is all it does.
+ * {@code facing} = the side the gong face looks out of.
  */
 public class WardGongBlock extends HorizontalDirectionalBlock {
 	public static final MapCodec<WardGongBlock> CODEC = simpleCodec(WardGongBlock::new);
@@ -86,7 +84,7 @@ public class WardGongBlock extends HorizontalDirectionalBlock {
 		return InteractionResult.sidedSuccess(level.isClientSide());
 	}
 
-	/** The gong booms: deep bell + shockwave rings, and the zone's alarm is raised (if the gong's ward stone is live). */
+	/** The gong booms: deep bell + shockwave rings. */
 	public static boolean strike(ServerLevel level, BlockPos pos, BlockState state, Player culprit) {
 		Direction f = state.hasProperty(FACING) ? state.getValue(FACING) : Direction.NORTH;
 		double x = pos.getX() + 0.5 + f.getStepX() * 0.6;
@@ -96,6 +94,6 @@ public class WardGongBlock extends HorizontalDirectionalBlock {
 		level.playSound(null, pos, SoundEvents.BELL_RESONATE, SoundSource.BLOCKS, 2.0f, 0.6f);
 		level.sendParticles(ParticleTypes.NOTE, x, y + 0.5, z, 3, 0.3, 0.2, 0.3, 0.6);
 		level.sendParticles(ParticleTypes.SONIC_BOOM, x, y, z, 1, 0, 0, 0, 0);
-		return AlarmDirector.raise(level, pos, AlarmDirector.Cause.SENSOR, culprit);
+		return true; // v0.18.7: no alarm -- the gong is decoration
 	}
 }
