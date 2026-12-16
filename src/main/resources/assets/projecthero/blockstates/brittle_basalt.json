@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "stage=0": {
+      "model": "projecthero:block/hellgate/brittle_basalt"
+    },
+    "stage=1": {
+      "model": "projecthero:block/hellgate/brittle_basalt_shaking"
+    },
+    "stage=2": {
+      "model": "projecthero:block/hellgate/brittle_basalt"
+    }
+  }
+}

@@ -1,0 +1,100 @@
+# Mephisto's Hell Gate (v0.18.7, Tier 4 dungeon, Nether) — reference
+
+The Nether's Tier 4 dungeon and a Ghost Rider tie-in. Patterns from `docs/ANCIENT_TEMPLE_REFERENCE.md` /
+`docs/VAULT_DUNGEON_REFERENCE.md` (one code-built piece on `HideoutCanvas`, sealed vaults, gates opened by events), **no alarm
+system** (the alarm framework is being removed). Ghost Rider rules: `docs/GHOST_RIDER_REFERENCE.md`.
+Code: `com.projecthero.mod.hellgate` (+ `.block`, `.entity`, `.item`, `.worldgen`), client `com.projecthero.mod.client.hellgate`.
+Tests: `HellGateGameTests` (6). Assets: `node scratchpad/v0187/gen_hellgate_v0187.js` (skins, blocks, items, loot, structure JSON,
+tags) and `node scratchpad/v0187/gen_mephisto_v0187.js` (boss model, textures + glow masks, clips; checks clip timings against
+`MephistoBoss`).
+
+## Placement
+
+Structure `projecthero:hell_gate` (type `projecthero:hell_gate`, `HellGateStructure`), biomes `#projecthero:has_structure/hell_gate`
+(nether wastes, soul sand valley, crimson + warped forest, basalt deltas), step `surface_structures`. `random_spread` spacing 64 /
+separation 26 (Nether chunks are 8x overworld distance), **salt 1866603187** (unique: a salt clash broke CI before),
+`exclusion_zone` 10 chunks round `projecthero:grimoire_tower`. Start height: `getBaseColumn` scan y 31..90 for a solid floor with
+10 air above (skips the lava sea and ceilings). Random rotation. **The start chunk sits under the Gate's middle** (local z 64, `HellGateStructure.originFor`), not its
+front: vanilla only generates structure parts within 8 chunks of the start chunk and the Gate is ~165 blocks long (with the start
+at the front, the throne's back and the hoard never generated). `wholeGateFitsInsideTheStartChunksReach` checks every rotation.
+Signs are written through NBT (`loadCustomOnly`): `SignBlockEntity.setText` crashes chunk generation (no level yet). In `#projecthero:locator/tier4` (the Dungeon Locator).
+
+## Layout (`HellGateBuilder`, local coords, entrance local north, y 0 = floor, runs +z)
+
+Box x -22..17, y -7..23, z -18..146. Everything public on `HellGateBuilder` for tests; `HellGatePiece.world(local)`.
+
+| Part | z | What |
+|---|---|---|
+| Approach | -18..8 | blackstone foundation, lava moat, two towers, the gatehouse; the **Warning at the Gate** lectern (3,1,5) |
+| Gate courtyard | 8..30 | 24 Hellfire Vents in a grid (waves), soul-fire pits, pillars, demons |
+| The bridge | 31..48 | a lava lake crossed by Brittle Basalt; one zigzag path (`safe(x,z)`) is solid; one Soul-Chain Anchor |
+| Soul-cage galleries | 49..76 | balconies, hanging soul cages (two open, the Damned inside), a ramp, four anchors |
+| Hall of Contracts | 77..102 | bookshelves, the **Ledger of Debts** lectern (0,1,80), six debt lecterns, the six **Infernal Contracts** (±9,1,83/89/95) with signs, the Reckoning sign over the **throne gate** (z 103) |
+| Secret room | x -21..-14, z 86..92 | behind the **secret gate** (x -13), opened by the **Hidden Latch** (-13,2,86, beside a wither skull): a chest (`chests/hellgate_secret`, 35% Mephisto's Contract), a Tier 3 barrel, a sign |
+| Throne room | 103..136 | lava channels (x ±11), pillars, a dais and throne; **Mephisto** at (0,1,122) |
+| Hoard | 137..146 | the **vault gate** (z 137), three Infernal Vault Seals (-2/0/2,1,144) |
+
+## The contract puzzle
+
+The Year of Reckoning is `RECKONING = 1000`. Each contract's sign: "Contract of / <name> / Sealed: Year S / Term: T years". A debt is
+**due** when S + T ≤ 1000. `HellGateBuilder.puzzle(canvas)` rolls from the structure seed so exactly 3 of 6 are due (the
+`expired` blockstate property marks them). Right-click: **sign** (costs 2 HP, blood particles) → right-click: **burn**.
+
+- Burning a due contract: "A debt burns away. N left."
+- Burning one that is not due: every contract resets to unsigned, 6 magic damage + fire + knockback, ghast scream.
+- The last due one burned: the THRONE gates within 24 open.
+
+## Traps
+
+| Block | Behaviour |
+|---|---|
+| `hellfire_vent` | BE, 80-tick cycle offset by `(x+z)*10` (so jets roll across the courtyard in waves). Smoke from tick 0, glow at 40, jet at 56: 3 blocks up, 4 magic every 10 ticks + 4 s fire. Spares Hell mobs and Mephisto. Only runs with a player within 24. |
+| `soul_chain_anchor` (`facing`) | BE, scans every 4 ticks for a survival player within 9 with line of sight: soul-fire chain particles, 4 magic, Slowness III 2 s, pulled 0.75 towards it; 50-tick rest. |
+| `brittle_basalt` (`stage` 0-2) | A survival player on it → shakes (12 ticks) → falls away → reforms after 300 ticks. |
+
+## Foes (`HellGateGuards`, tag `projecthero.hellgate_guard`, player models)
+
+| Mob | Stats |
+|---|---|
+| Hell Demon (`hell_demon`, skins demon_a/b) | 40 HP, 6 armour, golden sword, sets you alight |
+| Demon Brute (`hell_demon` + Brute flag, `demon_brute` skin) | 70 HP, 10 armour, 9 damage, netherite axe, KB resist 0.5 |
+| Damned Soul (`damned_soul`, damned_a/b) | 28 HP, hits slow you and heal it 2 |
+
+About 24 placed through the fortress; Mephisto summons up to 4 more.
+
+## Mephisto (`MephistoBoss`, GeckoLib)
+
+1100 HP, 14 armour, 8 toughness, KB resist 1, speed 0.26 (0.32 in True Form), arena radius 18 round his home. Shared
+`BossThreat` (range 48) picks and switches targets. Wakes when a player comes in (awake line differs if a Ghost Rider is there).
+Boss bar `entity.projecthero.mephisto` → "Mephisto, True Form".
+
+| Move | Windup / length (ticks) | What |
+|---|---|---|
+| Hellfire Brand | 24 / 34 | brands the floor under every player within 24 plus 1 spare ring each (2 in True Form); 2.2-block circles erupt for 10 + fire |
+| Chains of Damnation | 16 / 30 | chains up to 3 players (5 in True Form) within 20: 7 damage, Slowness II, pulled in |
+| Soul Drain | 10 / 60 | every 10 ticks 2 indirect magic to everyone within 14, heals 4 each; 60 damage in the channel breaks it and staggers him (40) |
+| Summon the Damned | 30 / 40 | raises demons/damned up to 4 alive |
+| Claw | 10 / 18 | a melee rake |
+| True Form (rise) | snap 30 / 50 | at half HP once: fire nova (6 within 8), new texture `mephisto_true`, faster |
+
+### Ghost Rider tie-in
+
+- Damage from a Ghost Rider ×1.5 (full Spirit) / ×1.25 (half-transformed), and +50% threat.
+- **Penance Stare** on Mephisto: flat 40 damage (`PENANCE_DAMAGE`, not the usual boss cap) and a 60-tick stagger (he takes +50%
+  while staggered). Hooked in `GhostRiderAbilities.penanceDamage` / `tickStare`.
+- **Soul Drain backfires**: a Rider in range is not drained; Mephisto takes 8 instead.
+- Every Rider who hurt him gets a **Torn Contract** on his death (GR only: fills Hellfire + Vengeance, Regen II 5 s, 5-minute
+  cooldown in the stack's custom data).
+- Ghost Rider's own night-only immortality is unchanged.
+
+## Clearing and rewards
+
+Mephisto's death (`HellGateClearing.lordDefeated`): title "Hell Gate Cleared", the VAULT gates open, the three Infernal Vault
+Seals become **Tier 4 Hero Vaults** (`HeroVault.place(..., 4, facing)`, everyone gets their own roll), Valor counts him as a mini
+boss. Loot table `entities/mephisto`: always the **Chain of Damnation** (Legendary netherite whip-blade, +4 dmg; right-click lashes
+a burning chain 16 blocks: 6 damage + fire, pulls small targets to you or you to big ones, 4 s cooldown).
+
+## Static state
+
+`HellfireVentBlockEntity` / `SoulChainAnchorBlockEntity` keep no static collections of worlds or entities; nothing new for
+`ServerStateReset`.

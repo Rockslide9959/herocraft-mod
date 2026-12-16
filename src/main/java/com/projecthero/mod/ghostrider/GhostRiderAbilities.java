@@ -683,6 +683,9 @@ public final class GhostRiderAbilities {
 		float dmg = penanceDamage(p, target);
 		STARES.remove(p.getUUID());
 		GhostRiderCombat.strike(p, target, p.position(), dmg, 0.0, 0.0, 6);
+		if (target instanceof com.projecthero.mod.hellgate.entity.MephistoBoss lord) {
+			lord.penance(p); // v0.18.7: the Penance Stare staggers Mephisto
+		}
 		// all the Vengeance is spent (after the hit, which would otherwise feed some straight back)
 		GhostRiderState n = GhostRider.state(p).copy();
 		n.vengeance = 0f;
@@ -701,6 +704,9 @@ public final class GhostRiderAbilities {
 
 	/** How hard the Penance Stare burns {@code target} for this Ghost Rider (tests read it too). */
 	public static float penanceDamage(ServerPlayer p, LivingEntity target) {
+		if (target instanceof com.projecthero.mod.hellgate.entity.MephistoBoss) {
+			return com.projecthero.mod.hellgate.entity.MephistoBoss.PENANCE_DAMAGE; // v0.18.7: the Rider judges the one who sold him the Spirit
+		}
 		if (target.getType().is(EntityTypeTags.UNDEAD) || GhostRiderCombat.isBoss(target)) {
 			return GhostRiderConfig.STARE_FLAT;
 		}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/hellgate/hellfire_vent_top",
+    "bottom": "minecraft:block/polished_blackstone",
+    "side": "projecthero:block/hellgate/hellfire_vent_side"
+  }
+}

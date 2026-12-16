@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "group=throne": {
+      "model": "projecthero:block/hellgate/infernal_gate_throne"
+    },
+    "group=vault": {
+      "model": "projecthero:block/hellgate/infernal_gate_vault"
+    },
+    "group=secret": {
+      "model": "projecthero:block/hellgate/infernal_gate_secret"
+    }
+  }
+}

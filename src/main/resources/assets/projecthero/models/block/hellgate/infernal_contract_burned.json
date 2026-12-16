@@ -1,0 +1,221 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "projecthero:block/hellgate/contract_pedestal",
+    "ped": "projecthero:block/hellgate/contract_pedestal",
+    "scroll": "projecthero:block/hellgate/contract_burned"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        10,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ped"
+        },
+        "south": {
+          "texture": "#ped"
+        },
+        "east": {
+          "texture": "#ped"
+        },
+        "west": {
+          "texture": "#ped"
+        },
+        "up": {
+          "texture": "#ped"
+        },
+        "down": {
+          "texture": "#ped"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        10,
+        1
+      ],
+      "to": [
+        15,
+        11,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ped"
+        },
+        "south": {
+          "texture": "#ped"
+        },
+        "east": {
+          "texture": "#ped"
+        },
+        "west": {
+          "texture": "#ped"
+        },
+        "up": {
+          "texture": "#ped"
+        },
+        "down": {
+          "texture": "#ped"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        11,
+        4
+      ],
+      "to": [
+        13,
+        11.5,
+        12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#scroll"
+        },
+        "north": {
+          "texture": "#scroll"
+        },
+        "south": {
+          "texture": "#scroll"
+        },
+        "east": {
+          "texture": "#scroll"
+        },
+        "west": {
+          "texture": "#scroll"
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        11,
+        3
+      ],
+      "to": [
+        13.5,
+        12.5,
+        4.5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        },
+        "north": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        },
+        "east": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        },
+        "west": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        11,
+        11.5
+      ],
+      "to": [
+        13.5,
+        12.5,
+        13
+      ],
+      "faces": {
+        "up": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            14,
+            2,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#scroll",
+          "uv": [
+            0,
+            14,
+            2,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

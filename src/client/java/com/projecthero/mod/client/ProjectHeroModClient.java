@@ -166,9 +166,17 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.ArmourLockPayload.TYPE, (payload, context) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(payload.locked())); // v0.18.2: armour locked while transformed
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(false));
 		com.projecthero.mod.client.hideout.HideoutClient.initialize(); // v0.17.5: hideout mini-boss renderers, Cortex Shard reveal
+		com.projecthero.mod.client.prison.PrisonClient.initialize(); // v0.18.7: Supervillain Prison renderers
 		com.projecthero.mod.client.vaultdungeon.VaultDungeonClient.initialize(); // v0.17.5: The Vault's guards + Warden Kross (taser line)
 		com.projecthero.mod.client.skyfortress.SkyFortressClient.initialize(); // v0.17.7: Sky Fortress crew, Admiral Kestrel, missiles, shield layer
 		com.projecthero.mod.client.temple.TempleClient.initialize(); // v0.17.7: the Ancient Temple (temple mobs, Ankhatep, block layers)
+		com.projecthero.mod.client.coraltemple.CoralTempleClient.initialize(); // v0.18.7: Coral Temple cultists, guardians, the Tide Priestess, block layers
+		com.projecthero.mod.client.kree.KreeClient.initialize(); // v0.18.7: the Kree Warship (soldiers, Kal-Vorr, shield layer)
+		com.projecthero.mod.client.abyssalrig.AbyssalRigClient.initialize(); // v0.18.7: the Abyssal Research Rig (divers, specimens, Doctor Benthos, torpedoes)
+		com.projecthero.mod.client.leviathan.LeviathanClient.initialize(); // v0.18.7: Leviathan's Graveyard (cultists, the Bone Leviathan, spears)
+		com.projecthero.mod.client.ghostgalleon.GhostGalleonClient.initialize(); // v0.18.7: Ghost Galleon pirates + captain, gate/cannon layers
+		com.projecthero.mod.client.atlantis.AtlantisClient.initialize(); // v0.18.7: the Sunken Atlantean City (soldiers, Charybdis, block layers)
+		com.projecthero.mod.client.hellgate.HellGateClient.initialize(); // v0.18.7: Mephisto's Hell Gate (demons, the damned, Mephisto, block layers)
 		com.projecthero.mod.client.undead.UndeadClient.initialize(); // v0.17.3
 		com.projecthero.mod.client.undead.UndeadKitFx.initialize(); // v0.17.3 Undead kit: the meteor / vortex / rib effects packet
 		com.projecthero.mod.client.saiyan.SaiyanClient.initialize(); // HUD, the H forms, flight

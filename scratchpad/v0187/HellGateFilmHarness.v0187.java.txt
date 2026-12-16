@@ -1,0 +1,528 @@
+// v0.18.7 Mephisto's Hell Gate film harness (self-driving, self-closing, 12 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/HellGateFilmHarness.java, add "com.projecthero.mod.client.HellGateFilmHarness" to the
+// client entrypoints in fabric.mod.json, write run/hellgate.flag = "<out dir>", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient.
+// Films: node scratchpad/v0187/hellgate_film_v0187.js <out dir>. Remove both from src before committing.
+// It finds a REAL Hell Gate in a fresh world's Nether through worldgen (the tier-4 locator tag), so it checks placement too.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.datafixers.util.Pair;
+import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.hellgate.HellGateGuards;
+import com.projecthero.mod.hellgate.block.HellGateBlocks;
+import com.projecthero.mod.hellgate.block.HiddenLatchBlock;
+import com.projecthero.mod.hellgate.block.InfernalContractBlock;
+import com.projecthero.mod.hellgate.entity.MephistoBoss;
+import com.projecthero.mod.hellgate.item.HellGateItems;
+import com.projecthero.mod.hellgate.worldgen.HellGateBuilder;
+import com.projecthero.mod.hellgate.worldgen.HellGatePiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/HellGateFilmHarness.v0187.java.txt. */
+public final class HellGateFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static HellGatePiece piece;
+	private static MephistoBoss lord;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hellgate.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(720_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "hellgate-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "hellgate-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(20);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static <T> T ask(java.util.function.Function<ServerPlayer, T> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		return s.submit(() -> fn.apply(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void stop() {
+		filming = null;
+		ticks(2);
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** Local (fractional) point -> world. */
+	private static Vec3 L(double x, double y, double z) {
+		BlockPos b = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		BlockPos bx = piece.world(new BlockPos((int) Math.floor(x) + 1, (int) Math.floor(y), (int) Math.floor(z)));
+		BlockPos bz = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z) + 1));
+		double fx = x - Math.floor(x), fy = y - Math.floor(y), fz = z - Math.floor(z);
+		Vec3 base = Vec3.atLowerCornerOf(b).add(0.5, fy, 0.5);
+		Vec3 ex = Vec3.atLowerCornerOf(bx.subtract(b)), ez = Vec3.atLowerCornerOf(bz.subtract(b));
+		return base.add(ex.scale(fx - 0.5 + 0.5)).add(ez.scale(fz - 0.5 + 0.5)).subtract(ex.scale(0.5)).subtract(ez.scale(0.5));
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** A dolly: eye from a to b, looking from ta to tb, over n ticks. */
+	private static void dolly(Vec3 a, Vec3 b, Vec3 ta, Vec3 tb, int n) {
+		for (int i = 0; i <= n; i += 1) {
+			double t = (double) i / n;
+			double s = t * t * (3 - 2 * t);
+			Vec3 eye = a.lerp(b, s), to = ta.lerp(tb, s);
+			server(p -> look(p, eye, to));
+			ticks(1);
+		}
+	}
+
+	private static void watchLord(int n, double back, double up) {
+		for (int i = 0; i < n; i += 2) {
+			server(p -> {
+				if (lord == null || !lord.isAlive() && lord.deathTime > 55) {
+					return;
+				}
+				p.clearFire();
+				Vec3 eye = p.getEyePosition();
+				Vec3 d = lord.position().add(0, 2.0, 0).subtract(eye);
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), yaw(d), pitch(d));
+			});
+			ticks(2);
+		}
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "HELLGATE_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(66613L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(10);
+			MC.options.gamma().set(1.0);
+			MC.options.particles().set(net.minecraft.client.ParticleStatus.DECREASED);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+			MC.options.hideGui = true;
+			MC.levelRenderer.allChanged();
+		});
+		// ---- find a real Hell Gate in the Nether
+		BlockPos[] found = new BlockPos[1];
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.server.overworld().setDayTime(18000); // night: the Ghost Rider's full Spirit
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel nether = p.server.getLevel(Level.NETHER);
+			TagKey<Structure> tier4 = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath("projecthero", "locator/tier4"));
+			found[0] = nether.findNearestMapStructure(tier4, BlockPos.ZERO, 120, false);
+			log("hell gate at " + found[0]);
+			if (found[0] != null) {
+				p.teleportTo(nether, found[0].getX() + 0.5, 120, found[0].getZ() + 0.5, 0f, 60f);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+		});
+		if (found[0] == null) {
+			throw new IllegalStateException("no Hell Gate within 120 chunks");
+		}
+		ticks(60);
+		// the piece: from the start chunk's structure starts
+		until("piece", 1200, () -> ask(p -> {
+			ServerLevel l = p.serverLevel();
+			var chunk = l.getChunk(found[0].getX() >> 4, found[0].getZ() >> 4, ChunkStatus.FULL, true);
+			for (StructureStart start : chunk.getAllStarts().values()) {
+				for (StructurePiece sp : start.getPieces()) {
+					if (sp instanceof HellGatePiece hp) {
+						piece = hp;
+					}
+				}
+			}
+			return piece != null;
+		}));
+		log("piece origin " + piece.origin() + " rot " + piece.rotation());
+		server(p -> look(p, L(0, 30, -40), L(0, 2, 40)));
+		until("lord", 1600, () -> ask(p -> {
+			List<MephistoBoss> l = p.serverLevel().getEntitiesOfClass(MephistoBoss.class, new AABB(piece.lordHome()).inflate(30), Entity::isAlive);
+			if (!l.isEmpty()) {
+				lord = l.get(0);
+			}
+			return lord != null;
+		}));
+		server(p -> {
+			lord.setNoAi(true);
+			p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 99999, 0, false, false));
+		});
+		ticks(120);
+		// ================================================================ stills
+		server(p -> look(p, L(-30, 26, -34), L(0, 4, 50)));
+		ticks(60);
+		shot("hellgate_exterior_wide");
+		server(p -> look(p, L(0, 6, -16), L(0, 6, 0)));
+		ticks(30);
+		shot("hellgate_gatehouse");
+		server(p -> look(p, L(-14, 12, 9), L(4, 0, 26)));
+		ticks(40);
+		shot("hellgate_courtyard_vents");
+		server(p -> look(p, L(0, 9, 28), L(0, 0, 46)));
+		ticks(30);
+		shot("hellgate_bridge");
+		server(p -> look(p, L(0, 5, 51), L(0, 3, 72)));
+		ticks(30);
+		shot("hellgate_galleries");
+		server(p -> look(p, L(0, 4.5, 78), L(0, 2, 100)));
+		ticks(30);
+		shot("hellgate_hall_of_contracts");
+		server(p -> look(p, L(-5, 3, 89), L(-9, 1.5, 89)));
+		ticks(20);
+		shot("hellgate_contract_close");
+		server(p -> look(p, L(-15, 2.6, 92), L(-20, 1.5, 88)));
+		ticks(20);
+		shot("hellgate_secret_room");
+		server(p -> look(p, L(0, 8, 106), L(0, 2, 124)));
+		ticks(30);
+		shot("hellgate_throne_room");
+		// Mephisto: front, side, back, True Form
+		Vec3 home = Vec3.atBottomCenterOf(piece.lordHome());
+		server(p -> {
+			lord.setYRot(lordYaw());
+			lord.setYHeadRot(lordYaw());
+			lord.setYBodyRot(lordYaw());
+		});
+		Vec3 front = L(0, 3.0, 115.5), side = L(6.5, 3.2, 122), back = L(-2, 3.4, 128.5);
+		server(p -> look(p, front, home.add(0, 2.0, 0)));
+		ticks(30);
+		shot("mephisto_front");
+		server(p -> look(p, side, home.add(0, 2.0, 0)));
+		ticks(15);
+		shot("mephisto_side");
+		server(p -> look(p, back, home.add(0, 2.2, 0)));
+		ticks(15);
+		shot("mephisto_back");
+		server(p -> look(p, L(0, 3.4, 117.8), home.add(0, 2.4, 0)));
+		ticks(15);
+		shot("mephisto_close");
+		server(p -> look(p, L(2.6, 3.2, 118.6), home.add(0, 2.2, 0)));
+		ticks(10);
+		shot("mephisto_close_three_quarter");
+		server(p -> lord.setPhase(2));
+		server(p -> look(p, L(1.5, 3.3, 117.5), home.add(0, 2.2, 0)));
+		ticks(40);
+		shot("mephisto_true_form");
+		server(p -> lord.setPhase(1));
+		// the foes, lined up in the courtyard
+		Mob[] foes = new Mob[3];
+		server(p -> {
+			HellGateGuards.Role[] roles = { HellGateGuards.Role.DEMON, HellGateGuards.Role.BRUTE, HellGateGuards.Role.DAMNED };
+			float y = piece.rotation() == net.minecraft.world.level.block.Rotation.NONE ? 180f : 0f;
+			for (int i = 0; i < 3; i++) {
+				foes[i] = HellGateGuards.spawn(p.serverLevel(), roles[i], BlockPos.containing(L(-2 + i * 2, 1, 20)), 0f, 4);
+				foes[i].setNoAi(true);
+				Vec3 d = L(0, 1, 15).subtract(L(-2 + i * 2, 1, 20));
+				foes[i].setYRot(yaw(d));
+				foes[i].setYHeadRot(yaw(d));
+				foes[i].setYBodyRot(yaw(d));
+			}
+			look(p, L(0, 2.6, 16), L(0, 1.8, 20));
+		});
+		ticks(30);
+		shot("hellgate_foes");
+		server(p -> {
+			for (Mob m : foes) {
+				m.discard();
+			}
+		});
+		// ================================================================ the walkthrough
+		server(p -> look(p, L(0, 10, -24), L(0, 4, 10)));
+		ticks(20);
+		film("walkthrough");
+		dolly(L(0, 10, -24), L(0, 4, 2), L(0, 4, 10), L(0, 2, 24), 70);       // the gate over the moat
+		dolly(L(0, 4, 2), L(0, 3.5, 24), L(0, 2, 24), L(0, 1, 40), 90);       // the vent courtyard firing in waves
+		dolly(L(0, 3.5, 24), L(0, 3, 48), L(0, 1, 40), L(0, 2, 60), 90);      // over the brittle bridge
+		dolly(L(0, 3, 48), L(0, 3.5, 76), L(0, 2, 60), L(0, 2, 90), 90);      // the soul-cage galleries
+		dolly(L(0, 3.5, 76), L(0, 3, 86), L(0, 2, 90), L(-9, 1.5, 89), 50);   // into the hall, towards the contracts
+		// burn the due contracts one by one, then the throne door opens
+		server(p -> look(p, L(0, 3, 86), L(0, 3, 103)));
+		for (int k = 0; k < 6; k++) {
+			if (!piece.expired()[k]) {
+				continue;
+			}
+			BlockPos c = piece.contracts().get(k);
+			Vec3 cp = Vec3.atCenterOf(c);
+			Vec3 eye = cp.add(Vec3.atLowerCornerOf(piece.dir(net.minecraft.core.Direction.EAST).getNormal()).scale(c.getX() == piece.world(HellGateBuilder.CONTRACTS[0]).getX() ? 3 : -3)).add(0, 1.4, 0);
+			Vec3 mid = L(0, 3, HellGateBuilder.CONTRACTS[k].getZ());
+			server(p -> look(p, mid, cp));
+			ticks(12);
+			server(p -> InfernalContractBlock.interact(p.serverLevel(), c, p.serverLevel().getBlockState(c), p));
+			ticks(16);
+			server(p -> InfernalContractBlock.interact(p.serverLevel(), c, p.serverLevel().getBlockState(c), p));
+			ticks(20);
+		}
+		dolly(L(0, 3, 95), L(0, 3, 100), L(0, 3, 103), L(0, 3, 110), 30);
+		ticks(30);
+		// the secret latch
+		server(p -> look(p, L(-6, 2.8, 88), L(-13, 2, 88.5)));
+		ticks(10);
+		server(p -> HiddenLatchBlock.press(p.serverLevel(), piece.world(HellGateBuilder.LATCH), p));
+		ticks(40);
+		// through the throne door to Mephisto
+		dolly(L(0, 3.5, 98), L(0, 4, 112), L(0, 3, 110), L(0, 3, 122), 70);
+		ticks(20);
+		stop();
+		log("walkthrough filmed");
+		// ================================================================ the boss fight
+		server(p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 99999, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 99999, 4, false, false));
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
+			// clear the throne room's guards so the film shows him
+			for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(piece.lordHome()).inflate(24), m -> m.getTags().contains(HellGateGuards.TAG))) {
+				m.discard();
+			}
+			Vec3 at = L(0, 1, 112);
+			p.teleportTo(at.x, at.y, at.z);
+			lord.setNoAi(false);
+		});
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ticks(10);
+		film("boss_fight");
+		watchLord(30, 0, 0);
+		byte[] moves = { MephistoBoss.MOVE_BRAND, MephistoBoss.MOVE_CHAINS, MephistoBoss.MOVE_DRAIN, MephistoBoss.MOVE_SUMMON };
+		int[] lengths = { MephistoBoss.BRAND_TICKS, MephistoBoss.CHAINS_TICKS, MephistoBoss.DRAIN_TICKS, MephistoBoss.SUMMON_TICKS };
+		for (int i = 0; i < moves.length; i++) {
+			byte mv = moves[i];
+			server(p -> {
+				lord.awaken(p.serverLevel());
+				lord.setTarget(p);
+				lord.startMove(mv);
+			});
+			watchLord(lengths[i] + 16, 0, 0);
+			if (mv == MephistoBoss.MOVE_CHAINS) {
+				server(p -> {
+					Vec3 at = L(0, 1, 112);
+					p.teleportTo(at.x, at.y, at.z);
+				});
+			}
+		}
+		// up close: the claw
+		server(p -> {
+			Vec3 at = lord.position().add(p.position().subtract(lord.position()).normalize().scale(3.0));
+			p.teleportTo(at.x, lord.getY(), at.z);
+			lord.startMove(MephistoBoss.MOVE_CLAW);
+		});
+		watchLord(MephistoBoss.CLAW_TICKS + 10, 0, 0);
+		// half health: the True Form
+		server(p -> {
+			Vec3 at = L(0, 1, 113);
+			p.teleportTo(at.x, at.y, at.z);
+			lord.setHealth((float) (MephistoBoss.MAX_HEALTH * 0.5) + 4f);
+			lord.invulnerableTime = 0;
+			lord.hurt(p.serverLevel().damageSources().playerAttack(p), 10f);
+		});
+		watchLord(MephistoBoss.RISE_TICKS + 20, 0, 0);
+		// the Ghost Rider: transform, the Penance Stare's stagger, then the kill
+		server(p -> {
+			for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(piece.lordHome()).inflate(30), m -> m != lord && !(m instanceof MephistoBoss))) {
+				m.discard();
+			}
+			GhostRider.testDayTime = 18000L;
+			GhostRider.grant(p);
+			GhostRider.transform(p);
+		});
+		watchLord(50, 0, 0);
+		server(p -> {
+			lord.invulnerableTime = 0;
+			lord.hurt(p.serverLevel().damageSources().playerAttack(p), 30f);
+			lord.penance(p);
+		});
+		watchLord(70, 0, 0);
+		server(p -> lord.kill());
+		watchLord(MephistoBoss.DEATH_TICKS + 10, 0, 0);
+		// the hoard opens
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		server(p -> {
+			p.setGameMode(GameType.CREATIVE);
+			look(p, L(0, 3.5, 132), L(0, 1.5, 144));
+		});
+		ticks(50);
+		stop();
+		shot("hellgate_hoard_open");
+		server(p -> look(p, L(0, 2.6, 141.5), L(0, 1.2, 144)));
+		ticks(20);
+		shot("hellgate_tier4_vaults");
+		// the rewards in hand
+		client(() -> MC.options.hideGui = false);
+		server(p -> {
+			p.getInventory().clearContent();
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(HellGateItems.CHAIN_OF_DAMNATION));
+			p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(HellGateItems.TORN_CONTRACT));
+			look(p, L(0, 3, 128), L(0, 2, 136));
+		});
+		ticks(30);
+		shot("hellgate_rewards_in_hand");
+		server(p -> {
+			GhostRider.revoke(p);
+			GhostRider.testDayTime = null;
+		});
+	}
+
+	private static float lordYaw() {
+		Vec3 d = L(0, 1, 110).subtract(Vec3.atBottomCenterOf(piece.lordHome()));
+		return yaw(d);
+	}
+}

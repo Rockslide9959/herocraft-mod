@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/tide_wheel",
+    "side": "minecraft:block/prismarine_bricks",
+    "top": "minecraft:block/dark_prismarine"
+  }
+}

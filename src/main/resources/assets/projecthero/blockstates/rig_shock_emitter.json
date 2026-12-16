@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "live=false": {
+      "model": "projecthero:block/abyssal_rig/shock_emitter"
+    },
+    "live=true": {
+      "model": "projecthero:block/abyssal_rig/shock_emitter_live"
+    }
+  }
+}

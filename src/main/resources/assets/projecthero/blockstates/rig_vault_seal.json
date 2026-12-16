@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "projecthero:block/abyssal_rig/vault_seal"
+    },
+    "facing=east": {
+      "model": "projecthero:block/abyssal_rig/vault_seal",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "projecthero:block/abyssal_rig/vault_seal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "projecthero:block/abyssal_rig/vault_seal",
+      "y": 270
+    }
+  }
+}

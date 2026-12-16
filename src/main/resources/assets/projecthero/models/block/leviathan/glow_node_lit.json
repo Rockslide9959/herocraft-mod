@@ -1,0 +1,7 @@
+{
+  "parent": "projecthero:block/leviathan/glow_node",
+  "textures": {
+    "bulb": "projecthero:block/leviathan/glow_node_lit",
+    "particle": "projecthero:block/leviathan/glow_node_lit"
+  }
+}

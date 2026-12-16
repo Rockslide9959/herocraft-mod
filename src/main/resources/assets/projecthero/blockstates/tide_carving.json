@@ -1,0 +1,196 @@
+{
+  "variants": {
+    "facing=north,index=0,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_0_0",
+      "y": 0
+    },
+    "facing=east,index=0,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_0_0",
+      "y": 90
+    },
+    "facing=south,index=0,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_0_0",
+      "y": 180
+    },
+    "facing=west,index=0,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_0_0",
+      "y": 270
+    },
+    "facing=north,index=0,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_0_1",
+      "y": 0
+    },
+    "facing=east,index=0,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_0_1",
+      "y": 90
+    },
+    "facing=south,index=0,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_0_1",
+      "y": 180
+    },
+    "facing=west,index=0,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_0_1",
+      "y": 270
+    },
+    "facing=north,index=0,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_0_2",
+      "y": 0
+    },
+    "facing=east,index=0,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_0_2",
+      "y": 90
+    },
+    "facing=south,index=0,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_0_2",
+      "y": 180
+    },
+    "facing=west,index=0,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_0_2",
+      "y": 270
+    },
+    "facing=north,index=0,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_0_3",
+      "y": 0
+    },
+    "facing=east,index=0,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_0_3",
+      "y": 90
+    },
+    "facing=south,index=0,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_0_3",
+      "y": 180
+    },
+    "facing=west,index=0,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_0_3",
+      "y": 270
+    },
+    "facing=north,index=1,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_1_0",
+      "y": 0
+    },
+    "facing=east,index=1,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_1_0",
+      "y": 90
+    },
+    "facing=south,index=1,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_1_0",
+      "y": 180
+    },
+    "facing=west,index=1,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_1_0",
+      "y": 270
+    },
+    "facing=north,index=1,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_1_1",
+      "y": 0
+    },
+    "facing=east,index=1,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_1_1",
+      "y": 90
+    },
+    "facing=south,index=1,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_1_1",
+      "y": 180
+    },
+    "facing=west,index=1,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_1_1",
+      "y": 270
+    },
+    "facing=north,index=1,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_1_2",
+      "y": 0
+    },
+    "facing=east,index=1,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_1_2",
+      "y": 90
+    },
+    "facing=south,index=1,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_1_2",
+      "y": 180
+    },
+    "facing=west,index=1,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_1_2",
+      "y": 270
+    },
+    "facing=north,index=1,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_1_3",
+      "y": 0
+    },
+    "facing=east,index=1,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_1_3",
+      "y": 90
+    },
+    "facing=south,index=1,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_1_3",
+      "y": 180
+    },
+    "facing=west,index=1,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_1_3",
+      "y": 270
+    },
+    "facing=north,index=2,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_2_0",
+      "y": 0
+    },
+    "facing=east,index=2,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_2_0",
+      "y": 90
+    },
+    "facing=south,index=2,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_2_0",
+      "y": 180
+    },
+    "facing=west,index=2,setting=0": {
+      "model": "projecthero:block/atlantis/tide_carving_2_0",
+      "y": 270
+    },
+    "facing=north,index=2,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_2_1",
+      "y": 0
+    },
+    "facing=east,index=2,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_2_1",
+      "y": 90
+    },
+    "facing=south,index=2,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_2_1",
+      "y": 180
+    },
+    "facing=west,index=2,setting=1": {
+      "model": "projecthero:block/atlantis/tide_carving_2_1",
+      "y": 270
+    },
+    "facing=north,index=2,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_2_2",
+      "y": 0
+    },
+    "facing=east,index=2,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_2_2",
+      "y": 90
+    },
+    "facing=south,index=2,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_2_2",
+      "y": 180
+    },
+    "facing=west,index=2,setting=2": {
+      "model": "projecthero:block/atlantis/tide_carving_2_2",
+      "y": 270
+    },
+    "facing=north,index=2,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_2_3",
+      "y": 0
+    },
+    "facing=east,index=2,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_2_3",
+      "y": 90
+    },
+    "facing=south,index=2,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_2_3",
+      "y": 180
+    },
+    "facing=west,index=2,setting=3": {
+      "model": "projecthero:block/atlantis/tide_carving_2_3",
+      "y": 270
+    }
+  }
+}

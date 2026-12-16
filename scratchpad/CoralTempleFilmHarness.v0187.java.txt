@@ -1,0 +1,477 @@
+// v0.18.7 Coral Temple film harness (self-driving, self-closing, 14 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/CoralTempleFilmHarness.java, add "com.projecthero.mod.client.CoralTempleFilmHarness" to the
+// client entrypoints in fabric.mod.json, write run/coral.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/coral_temple_v0187/film.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.datafixers.util.Pair;
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.coraltemple.block.TideEngineBlockEntity;
+import com.projecthero.mod.coraltemple.entity.TidePriestess;
+import com.projecthero.mod.coraltemple.worldgen.CoralTempleBuilder;
+import com.projecthero.mod.coraltemple.worldgen.CoralTemplePiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/CoralTempleFilmHarness.v0187.java.txt. */
+public final class CoralTempleFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static CoralTemplePiece piece;
+	private static boolean bossOnly;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("coral.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			bossOnly = lines.length > 1 && lines[1].trim().equals("boss");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "coral-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "coral-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** A local temple point (x, y, z may be fractional) in the world, through the piece's rotation. */
+	private static Vec3 w(double x, double y, double z) {
+		BlockPos a = piece.world(new BlockPos(0, 0, 0));
+		BlockPos ex = piece.world(new BlockPos(1, 0, 0)).subtract(a);
+		BlockPos ez = piece.world(new BlockPos(0, 0, 1)).subtract(a);
+		return Vec3.atBottomCenterOf(a).add(ex.getX() * x + ez.getX() * z, y, ex.getZ() * x + ez.getZ() * z);
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	private static void lookLocal(ServerPlayer p, double ex, double ey, double ez, double tx, double ty, double tz) {
+		look(p, w(ex, ey, ez), w(tx, ty, tz));
+	}
+
+	/** Glides the camera through local waypoints {x, y, z, lookX, lookY, lookZ, ticks}. */
+	private static void glide(double[][] path) {
+		for (int i = 0; i + 1 < path.length; i++) {
+			double[] a = path[i], b = path[i + 1];
+			int n = (int) b[6];
+			for (int k = 1; k <= n; k++) {
+				double t = k / (double) n;
+				double s = t * t * (3 - 2 * t);
+				double[] m = new double[6];
+				for (int j = 0; j < 6; j++) {
+					m[j] = a[j] + (b[j] - a[j]) * s;
+				}
+				server(p -> lookLocal(p, m[0], m[1], m[2], m[3], m[4], m[5]));
+				ticks(1);
+			}
+		}
+	}
+
+	private static TidePriestess boss(ServerPlayer p) {
+		List<TidePriestess> l = p.serverLevel().getEntitiesOfClass(TidePriestess.class, new AABB(piece.world(CoralTempleBuilder.BOSS)).inflate(40));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	private static TideEngineBlockEntity engine(ServerPlayer p) {
+		return p.serverLevel().getBlockEntity(piece.world(CoralTempleBuilder.ENGINE)) instanceof TideEngineBlockEntity e ? e : null;
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "CORAL_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1871873L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(8);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			ResourceKey<Structure> key = ResourceKey.create(Registries.STRUCTURE, ProjectHeroMod.id("coral_temple"));
+			Holder<Structure> h = l.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(key);
+			Pair<BlockPos, Holder<Structure>> found = l.getChunkSource().getGenerator().findNearestMapStructure(l, HolderSet.direct(h), l.getSharedSpawnPos(), 100, false);
+			log("located " + (found == null ? null : found.getFirst()));
+			if (found == null) {
+				return;
+			}
+			ChunkPos cp = new ChunkPos(found.getFirst());
+			StructureStart st = l.getChunk(cp.x, cp.z).getStartForStructure(h.value());
+			log("start " + st + " pieces " + (st == null ? 0 : st.getPieces().size()));
+			if (st != null && !st.getPieces().isEmpty() && st.getPieces().get(0) instanceof CoralTemplePiece cpiece) {
+				piece = cpiece;
+			}
+		});
+		if (piece == null) {
+			throw new IllegalStateException("no coral temple found");
+		}
+		log("temple origin " + piece.origin() + " rot " + piece.rotation() + " box " + piece.getBoundingBox());
+		server(p -> {
+			p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, -1, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, -1, 0, false, false));
+			lookLocal(p, 0, 9, -34, 0, 3, 0);
+		});
+		// let the area generate and hold it loaded
+		ticks(100);
+		server(p -> {
+			var bb = piece.getBoundingBox();
+			for (int cx = (bb.minX() >> 4) - 1; cx <= (bb.maxX() >> 4) + 1; cx++) {
+				for (int cz = (bb.minZ() >> 4) - 1; cz <= (bb.maxZ() >> 4) + 1; cz++) {
+					p.serverLevel().setChunkForced(cx, cz, true);
+				}
+			}
+			p.serverLevel().getChunkSource().getGenerator();
+		});
+		ticks(160);
+		client(() -> MC.options.hideGui = true);
+		if (!bossOnly) {
+			scenes();
+		}
+		bossFight();
+	}
+
+	private static void scenes() {
+		// 1. outside
+		shot("exterior_front");
+		server(p -> lookLocal(p, -26, 14, -20, 0, 2, 8));
+		ticks(60);
+		shot("exterior_corner");
+		server(p -> lookLocal(p, 24, 22, 30, 0, 2, 20));
+		ticks(60);
+		shot("exterior_top");
+		// 2. inside
+		server(p -> lookLocal(p, 0, 3.2, -12, 0, 1.5, 10));
+		ticks(40);
+		shot("great_hall");
+		server(p -> lookLocal(p, -6, 3, -1, -13, 2.5, -1));
+		ticks(30);
+		shot("west_wing_tide_wheel");
+		server(p -> lookLocal(p, -11, 3.2, 7.4, -11, 1.5, 12));
+		ticks(30);
+		shot("secret_shrine");
+		server(p -> lookLocal(p, 0, -4, 9.5, 0, -5.5, 30));
+		ticks(30);
+		shot("antechamber_tide_chamber_flooded");
+		server(p -> {
+			TideEngineBlockEntity e = engine(p);
+			log("engine " + (e == null ? null : e.phase()));
+			if (e != null) {
+				e.forcePhase(p.serverLevel(), TideEngineBlockEntity.Phase.DRY);
+				e.addWheel();
+				e.addWheel();
+			}
+			lookLocal(p, 0, -4.2, 14.5, 0, -7.5, 30);
+		});
+		ticks(30);
+		shot("tide_chamber_drained_spikes_urchins");
+		server(p -> lookLocal(p, 9, -2.5, 42, 0, -6, 53));
+		ticks(30);
+		shot("sanctum_priestess_shrines");
+		server(p -> lookLocal(p, 0, -3.5, 61, 0, -6, 44));
+		ticks(30);
+		shot("sanctum_from_back");
+		server(p -> lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69));
+		ticks(30);
+		shot("tide_seal_sealed");
+		// 3. walkthrough film: reset the tide, glide in, watch it drain, walk the chamber, enter the sanctum
+		server(p -> {
+			p.setGameMode(GameType.SPECTATOR);
+			TideEngineBlockEntity e = engine(p);
+			if (e != null) {
+				e.forcePhase(p.serverLevel(), TideEngineBlockEntity.Phase.FLOODED);
+			}
+			lookLocal(p, 0, 10, -36, 0, 4, 0);
+		});
+		ticks(40);
+		film("walkthrough");
+		glide(new double[][] {
+				{ 0, 10, -36, 0, 4, 0, 0 },
+				{ 0, 3, -16, 0, 2, 0, 50 },
+				{ 0, 2.6, 6, 0, 0, 10, 60 },
+				{ 0, 1.5, 10, 0, -4, 11, 20 },
+				{ 0, -4, 10, 0, -5, 20, 25 },
+				{ 0, -4.2, 14.5, 0, -6.5, 30, 20 } });
+		server(p -> {
+			TideEngineBlockEntity e = engine(p);
+			if (e != null) {
+				e.forcePhase(p.serverLevel(), TideEngineBlockEntity.Phase.DRAINING);
+			}
+		});
+		ticks(80);
+		glide(new double[][] {
+				{ 0, -4.2, 14.5, 0, -6.5, 30, 0 },
+				{ 0, -5.6, 22, 0, -6, 34, 40 },
+				{ 0, -5.6, 33, 0, -6, 40, 35 },
+				{ 0, -5.6, 38, 0, -6, 50, 25 },
+				{ 6, -3, 42, 0, -6, 52, 40 } });
+		ticks(20);
+		filming = null;
+	}
+
+	private static net.minecraft.world.entity.animal.IronGolem golem(ServerPlayer p) {
+		List<net.minecraft.world.entity.animal.IronGolem> l = p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class,
+				new AABB(piece.world(CoralTempleBuilder.BOSS)).inflate(40));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	/** Boss action on the golem: she turns to it and starts the move. */
+	private static void act(byte action) {
+		server(p -> {
+			TidePriestess b = boss(p);
+			var g = golem(p);
+			if (b != null && g != null) {
+				b.threat().add(g, 40f);
+				b.setTarget(g);
+				b.start(action);
+			}
+		});
+	}
+
+	private static void cam(ServerPlayer p) {
+		lookLocal(p, 5, -3.4, 41.5, 0, -6.6, 50);
+	}
+
+	private static void bossFight() {
+		// 4. the boss fight: a fixed wide camera; a tough Iron Golem takes her on (the threat table turns her onto it)
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			p.setGameMode(GameType.CREATIVE); // creative: untargeted, but still gets her boss bar
+			cam(p);
+			var g = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(p.serverLevel());
+			Vec3 at = w(0, -7, 47.5);
+			g.moveTo(at.x, at.y, at.z, 0, 0);
+			g.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, -1, 3, false, false));
+			g.addEffect(new MobEffectInstance(MobEffects.REGENERATION, -1, 3, false, false));
+			g.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, -1, 1, false, false));
+			p.serverLevel().addFreshEntity(g);
+			TidePriestess b = boss(p);
+			log("boss " + b + " golem " + g);
+			if (b != null) {
+				g.setTarget(b);
+				b.threat().add(g, 40f);
+				b.setTarget(g);
+			}
+		});
+		ticks(20);
+		film("boss_fight");
+		ticks(40);
+		act(TidePriestess.ACTION_JET);
+		server(p -> cam(p));
+		ticks(40);
+		shot("boss_water_jets");
+		ticks(20);
+		act(TidePriestess.ACTION_CAGE);
+		server(p -> cam(p));
+		ticks(20);
+		shot("boss_coral_cage");
+		ticks(60);
+		act(TidePriestess.ACTION_WAVE);
+		server(p -> cam(p));
+		ticks(12);
+		shot("boss_tidal_wave");
+		ticks(40);
+		server(p -> {
+			TidePriestess b = boss(p);
+			if (b != null) {
+				b.setHealth(b.getMaxHealth() * 0.52f);
+				b.hurt(p.serverLevel().damageSources().generic(), 12f);
+			}
+		});
+		ticks(30);
+		act(TidePriestess.ACTION_SUMMON);
+		server(p -> cam(p));
+		ticks(40);
+		shot("boss_high_tide_summon");
+		ticks(30);
+		server(p -> {
+			TidePriestess b = boss(p);
+			if (b != null) {
+				b.rescanShrines(p.serverLevel());
+			}
+		});
+		act(TidePriestess.ACTION_HEAL);
+		server(p -> cam(p));
+		ticks(30);
+		shot("boss_shrine_heal");
+		ticks(20);
+		server(p -> {
+			for (BlockPos s : CoralTempleBuilder.SHRINES) {
+				p.serverLevel().destroyBlock(piece.world(s), false);
+			}
+		});
+		ticks(40);
+		server(p -> {
+			TidePriestess b = boss(p);
+			if (b != null) {
+				b.hurt(p.serverLevel().damageSources().generic(), 900f);
+			}
+		});
+		ticks(50);
+		shot("boss_defeated");
+		filming = null;
+		server(p -> {
+			p.setGameMode(GameType.CREATIVE);
+			lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69);
+		});
+		client(() -> MC.options.hideGui = true);
+		ticks(30);
+		shot("tide_vault_open");
+	}
+}

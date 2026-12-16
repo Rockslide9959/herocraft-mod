@@ -1,0 +1,7 @@
+{
+  "type": "projecthero:coral_temple",
+  "biomes": "#projecthero:coral_temple_biomes",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}
