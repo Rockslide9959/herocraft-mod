@@ -183,11 +183,11 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 		t = planStills(mc, t);
 		t = planWalk(mc, t);
 		t = planPuzzle(mc, t);
-		t = planFight(mc, t, IronjawBoss.class, "fight_ironjaw", new Vec3(-15, 0, 0), new Vec3(-12, 3, -2.5),
+		t = planFight(mc, t, IronjawBoss.class, "fight_ironjaw", new Vec3(-15, 0, 12), new Vec3(-15, 8, -3),
 				new byte[] { IronjawBoss.ACTION_POUND, IronjawBoss.ACTION_CHARGE, IronjawBoss.ACTION_WHIRL, IronjawBoss.ACTION_RUBBLE });
-		t = planFight(mc, t, LivewireBoss.class, "fight_livewire", new Vec3(19, 0, -3), new Vec3(13, 3.5, -4.5),
+		t = planFight(mc, t, LivewireBoss.class, "fight_livewire", new Vec3(19, 0, -3), new Vec3(21, 5, 8.5),
 				new byte[] { LivewireBoss.ACTION_ARC, LivewireBoss.ACTION_FIELD, LivewireBoss.ACTION_DASH, LivewireBoss.ACTION_SURGE });
-		t = planFight(mc, t, MesmeraBoss.class, "fight_mesmera", new Vec3(10, 6, 20), new Vec3(7, 9, 14.5),
+		t = planFight(mc, t, MesmeraBoss.class, "fight_mesmera", new Vec3(10, 6, 20), new Vec3(24, 10, 25),
 				new byte[] { MesmeraBoss.ACTION_LANCE, MesmeraBoss.ACTION_PUPPET, MesmeraBoss.ACTION_MIRROR, MesmeraBoss.ACTION_CRUSH });
 		t = planFight(mc, t, SubjectZeroBoss.class, "fight_subject_zero", new Vec3(1, -25, 3), new Vec3(1, -17, 7),
 				new byte[] { SubjectZeroBoss.ACTION_SLAM, SubjectZeroBoss.ACTION_WAVE, SubjectZeroBoss.ACTION_DRAIN, SubjectZeroBoss.ACTION_OVERLOAD });
@@ -211,13 +211,14 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			orbit = 0;
 			camLook = centre.add(0, -2, 0);
-			record("prison_orbit", t, 2);
+			mc.gui.getChat().clearMessages(false);
 		});
-		at(t + 200, () -> {
+		at(t + 30, () -> record("prison_orbit", t + 30, 2));
+		at(t + 230, () -> {
 			rec = null;
 			orbit = -1;
 		});
-		return t + 204;
+		return t + 234;
 	}
 
 	private static int planStills(Minecraft mc, int t) {
@@ -235,7 +236,7 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 				{ "shock_corridor", new Vec3(12, 2.5, -9), new Vec3(25, 0, -9) },
 				{ "generator_hall", new Vec3(13, 4, 8), new Vec3(21, 0, 0) },
 				{ "warden_office", new Vec3(7, 8.5, 25), new Vec3(22, 6, 18) },
-				{ "containment_bunker", new Vec3(-4, 3, 14), new Vec3(1, 1, 19) },
+				{ "containment_bunker", new Vec3(2, 3.5, 12), new Vec3(0, 1, 19) },
 				{ "pod_corridor", new Vec3(1, -23.5, 20), new Vec3(1, -24, 8) },
 				{ "containment_chamber", new Vec3(1, -16, 6.5), new Vec3(1, -25, -4) },
 				{ "evidence_vault_gate", new Vec3(1, -22, -6), new Vec3(1, -24, -14) },
@@ -246,14 +247,15 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 		for (int i = 0; i < views.length; i++) {
 			Object[] v = views[i];
 			Vec3 a = (Vec3) v[1], b = (Vec3) v[2];
-			at(s + i * 16, () -> {
+			int at0 = i == 0 ? s : s + 30 + i * 18;
+			at(at0, () -> {
 				camPos = w(a.x, a.y, a.z);
 				camLook = w(b.x, b.y, b.z);
 				server(mc, p -> tp(p, camPos.add(0, -1.6, 0), 0f, 0f)); // keep the chunks around the camera drawn
 			});
-			at(s + i * 16 + 12, () -> shot(mc, "prison_" + v[0]));
+			at(at0 + (i == 0 ? 26 : 14), () -> shot(mc, "prison_" + v[0]));
 		}
-		return s + views.length * 16 + 4;
+		return s + 30 + views.length * 18 + 4;
 	}
 
 	/** One straight glide (first person, spectator) recorded into the walkthrough. */
@@ -274,7 +276,7 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 			camPos = null;
 			camLook = null;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
-			record("prison_walkthrough", t + 2, 2);
+			record("prison_walkthrough", t + 4, 2);
 		});
 		int s = t + 2;
 		s = glide(mc, s, new Vec3(0, 4, -50), new Vec3(0, 0.5, -24), 70, 0f, 6f); // through the blown gate
@@ -287,8 +289,8 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 		s = glide(mc, s, new Vec3(1, 0.5, 14), new Vec3(1, 0.5, 21), 30, 0f, 15f); // the bunker gate
 		s = glide(mc, s, new Vec3(1, -1, 23), new Vec3(1, -24, 23), 60, 180f, 50f); // down the shaft
 		s = glide(mc, s, new Vec3(1, -25, 19), new Vec3(1, -25, 6), 60, 180f, 0f); // the pod corridor into the chamber
-		s = glide(mc, s, new Vec3(-23, 0.5, -3), new Vec3(-27.5, 0.5, -3), 30, 90f, 0f); // the poster
-		s = glide(mc, s, new Vec3(-29, -8.5, -3), new Vec3(-33.5, -8.5, -3), 40, 90f, 10f); // the tunnel to the stash
+		s = glide(mc, s, new Vec3(-23, 0, -3), new Vec3(-27.4, 0, -3), 30, 90f, 0f); // the poster
+		s = glide(mc, s, new Vec3(-29, -9, -3), new Vec3(-33.5, -9, -3), 40, 90f, 10f); // the tunnel to the stash
 		int end = s;
 		at(end, () -> {
 			gFrom = null;
@@ -300,9 +302,9 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 	private static int planPuzzle(Minecraft mc, int t) {
 		at(t, () -> {
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-			camPos = w(-5, 3.5, 13.5);
+			camPos = w(2.5, 3.5, 12.5);
 			camLook = w(0, 1, 19);
-			server(mc, p -> tp(p, w(-5, 2, 13.5), 0f, 0f));
+			server(mc, p -> tp(p, w(1, 0, 14), 0f, 0f));
 		});
 		at(t + 10, () -> record("power_puzzle", t + 10, 2));
 		at(t + 20, () -> server(mc, p -> PowerBreakerBlock.flip(p.serverLevel(), piece.world(PrisonBuilder.BREAKER_CELLS), p)));
@@ -407,6 +409,10 @@ public final class PrisonFilmHarness implements ClientModInitializer {
 		if (orbit >= 0 && centre != null) {
 			orbit += Math.PI * 2 / 200;
 			camPos = centre.add(Math.sin(orbit) * 70, 36, Math.cos(orbit) * 70);
+			if (s % 4 == 0) {
+				Vec3 cp = camPos;
+				server(mc, p -> tp(p, cp.add(0, -1.6, 0), 0f, 0f)); // keep the camera inside the loaded chunks
+			}
 		}
 		if (follow >= 0) {
 			Entity e = mc.level.getEntity(follow);

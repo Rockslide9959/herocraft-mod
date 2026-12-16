@@ -274,6 +274,7 @@ for (const egg of ['escaped_convict', 'rogue_guard', 'ironjaw', 'livewire', 'mes
 }
 
 // ---------------------------------------------------------------- skins (player model, 64x64)
+const DIGITS = { 0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['###', '..#', '###', '#..', '###'], 3: ['###', '..#', '.##', '..#', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'], 5: ['###', '#..', '###', '..#', '###'], 6: ['###', '#..', '###', '#.#', '###'], 7: ['###', '..#', '.#.', '.#.', '.#.'], 8: ['###', '#.#', '###', '#.#', '###'], 9: ['###', '#.#', '###', '..#', '###'] };
 const ORANGE = [226, 112, 36], ORANGE2 = [176, 80, 26];
 const TONES = { pale: [222, 184, 156], tan: [196, 150, 118], brown: [150, 102, 70], dark: [98, 66, 46] };
 /**
@@ -312,7 +313,7 @@ function person(o) {
     if (sleeves === 'none' && f === 'front' && y === 0 && (x <= 1 || x >= 6)) col = noisy(SK, x, y, 11, 8);
     if (o.collar && f === 'front' && y === 0 && x >= 2 && x <= 5) col = (x === 3 || x === 4) ? noisy(SK, x, y, 12, 8) : shade(o.shirt, 1.2);
     if (o.belt && y === 8 && f !== 'top' && f !== 'bottom') col = (f === 'front' && (x === 3 || x === 4)) ? [190, 170, 90] : o.belt;
-    if (o.number && f === 'back' && y >= 2 && y <= 5 && x >= 1 && x <= 6) { const on = hash(x, y, o.number) < 0.55; if (on) col = [26, 26, 28]; }
+    if (o.number && f === 'back' && y >= 2 && y <= 6) { const d = String(o.number % 100).padStart(2, '0'); const gx = x >= 1 && x <= 3 ? 0 : x >= 5 && x <= 7 ? 1 : -1; if (gx >= 0 && DIGITS[d[gx]][y - 2][x - (gx ? 5 : 1)] === '#') col = [26, 26, 28]; }
     if (o.number && f === 'front' && y === 2 && x >= 5 && x <= 6) col = [240, 240, 236]; // the name patch
     return col;
   });

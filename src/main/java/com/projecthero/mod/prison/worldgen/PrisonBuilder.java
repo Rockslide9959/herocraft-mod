@@ -103,11 +103,11 @@ public final class PrisonBuilder {
 	}
 
 	private static PrisonCanvas.Pick concrete(PrisonCanvas c) {
-		return (x, y, z) -> c.noise(x, y, z, 12) < 0.85 ? s(Blocks.LIGHT_GRAY_CONCRETE) : s(Blocks.GRAY_CONCRETE);
+		return (x, y, z) -> c.noise(x, y, z, 12) < 0.94 ? s(Blocks.LIGHT_GRAY_CONCRETE) : s(Blocks.GRAY_CONCRETE);
 	}
 
 	private static PrisonCanvas.Pick dark(PrisonCanvas c) {
-		return (x, y, z) -> c.noise(x, y, z, 13) < 0.8 ? s(Blocks.GRAY_CONCRETE) : s(Blocks.CYAN_TERRACOTTA);
+		return (x, y, z) -> c.noise(x, y, z, 13) < 0.92 ? s(Blocks.GRAY_CONCRETE) : s(Blocks.CYAN_TERRACOTTA);
 	}
 
 	private static PrisonCanvas.Pick ground(PrisonCanvas c) {
