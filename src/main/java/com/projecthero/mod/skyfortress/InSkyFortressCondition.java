@@ -49,6 +49,21 @@ public record InSkyFortressCondition() implements LootItemCondition {
 		}
 		BlockPos pos = BlockPos.containing(origin);
 		com.projecthero.mod.alarm.AlarmKeycards.PlaceBox pb = com.projecthero.mod.alarm.AlarmKeycards.placeAt(ctx.getLevel(), pos);
-		return pb != null && SkyFortressMod.PROFILE.equals(pb.place()) && SkyFortressClearing.guardianNear(ctx.getLevel(), pos) == null;
+		boolean inFortress = pb != null ? SkyFortressMod.PROFILE.equals(pb.place()) : fortressBlocksNear(ctx.getLevel(), pos);
+		return inFortress && SkyFortressClearing.guardianNear(ctx.getLevel(), pos) == null;
+	}
+
+	/**
+	 * v0.18.7: a fortress with no structure start (built by a command or a test) still counts when the deck's wind vents or
+	 * the bow's parachute crates stand within 16 blocks of the vault (the first vent is 13 away).
+	 */
+	private static boolean fortressBlocksNear(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
+		for (BlockPos q : BlockPos.betweenClosed(pos.offset(-16, -16, -16), pos.offset(16, 16, 16))) {
+			net.minecraft.world.level.block.state.BlockState s = level.getBlockState(q);
+			if (s.is(com.projecthero.mod.skyfortress.block.SkyFortressBlocks.WIND_VENT) || s.is(com.projecthero.mod.skyfortress.block.SkyFortressBlocks.PARACHUTE_CRATE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
