@@ -1,0 +1,506 @@
+// v0.18.7 Sunken Submarine Pen film harness (self-driving, self-closing, 14 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/SubPenFilmHarness.java, add "com.projecthero.mod.client.SubPenFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/subpen.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/v0187/sub_pen_films_v0187.js <out dir>. Remove both from src before committing.
+// It finds a real naturally generated Sub Pen with the locator search, so the films show worldgen too.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.datafixers.util.Pair;
+import com.projecthero.mod.subpen.SubPenGuards;
+import com.projecthero.mod.subpen.block.DepthChargeBlockEntity;
+import com.projecthero.mod.subpen.block.SubPenPumps;
+import com.projecthero.mod.subpen.block.TorpedoTubeBlockEntity;
+import com.projecthero.mod.subpen.block.ValveBlock;
+import com.projecthero.mod.subpen.entity.SubCommanderBoss;
+import com.projecthero.mod.subpen.worldgen.SubPenBuilder;
+import com.projecthero.mod.subpen.worldgen.SubPenPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/v0187/SubPenFilmHarness.v0187.java.txt. */
+public final class SubPenFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static SubPenPiece piece;
+	private static volatile int faceId = -1;
+	/** Second line of the flag: "rest" films only the exterior, the pumps and the boss. */
+	private static boolean rest;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("subpen.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			List<String> lines = Files.readAllLines(flag);
+			out = new File(lines.get(0).trim());
+			rest = lines.size() > 1 && lines.get(1).trim().equals("rest");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			int id = faceId;
+			if (id >= 0 && mc.level != null && mc.player != null) {
+				Entity e = mc.level.getEntity(id);
+				if (e != null) {
+					mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, e.position().add(0, e.getBbHeight() * 0.6, 0));
+				}
+			}
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "subpen-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "subpen-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** A local block of the pen, as a world block centre. */
+	private static Vec3 w(int x, int y, int z) {
+		return Vec3.atCenterOf(piece.world(new BlockPos(x, y, z)));
+	}
+
+	private static BlockPos wb(BlockPos local) {
+		return piece.world(local);
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		if (p.isCreative()) {
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		}
+	}
+
+	/** A slow dolly from one eye spot to another, looking at {@code to}, over {@code n} ticks. */
+	private static void dolly(Vec3 from, Vec3 toEye, Vec3 at, int n) {
+		for (int i = 0; i <= n; i += 1) {
+			double k = (double) i / n;
+			double e = k * k * (3 - 2 * k);
+			Vec3 eye = from.lerp(toEye, e);
+			server(p -> look(p, eye, at));
+			ticks(1);
+		}
+	}
+
+	private static void buffs(ServerPlayer p) {
+		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 20, 0, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, 20 * 60 * 20, 0, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60 * 20, 4, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 60 * 20, 2, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 20 * 60 * 20, 0, false, false));
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "SUBPEN_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(18074311L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(80);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(8);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+			MC.options.hideGui = true;
+		});
+		BlockPos[] found = new BlockPos[1];
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			Holder<Structure> h = l.registryAccess().registryOrThrow(Registries.STRUCTURE)
+					.getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath("projecthero", "sunken_sub_pen")));
+			long t0 = System.currentTimeMillis();
+			Pair<BlockPos, Holder<Structure>> r = l.getChunkSource().getGenerator().findNearestMapStructure(l, HolderSet.direct(h), l.getSharedSpawnPos(), 160, false);
+			log("locate took " + (System.currentTimeMillis() - t0) + " ms: " + (r == null ? "none" : r.getFirst()));
+			if (r != null) {
+				found[0] = r.getFirst();
+				buffs(p);
+				p.teleportTo(found[0].getX() + 0.5, 110, found[0].getZ() + 0.5);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+		});
+		if (found[0] == null) {
+			throw new IllegalStateException("no sub pen found");
+		}
+		ticks(200);
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			Holder<Structure> h = l.registryAccess().registryOrThrow(Registries.STRUCTURE)
+					.getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath("projecthero", "sunken_sub_pen")));
+			StructureStart start = l.getChunk(found[0]).getStartForStructure(h.value());
+			piece = (SubPenPiece) start.getPieces().get(0);
+			log("pen origin " + piece.origin() + " rot " + piece.rotation() + " box " + piece.getBoundingBox());
+			look(p, w(16, 14, -34), w(4, 0, 20));
+		});
+		ticks(200);
+		if (rest) {
+			server(p -> look(p, w(6, 5, -16), w(-11, 1, 2)));
+			ticks(60);
+			shot("01b_exterior_bay_doors");
+			server(p -> look(p, w(28, 4, -14), w(16, -3, -2)));
+			ticks(40);
+			shot("01c_exterior_trench");
+		} else {
+			stillsTrapsAndTour();
+		}
+		pumpsAndBoss();
+	}
+
+	private static void stillsTrapsAndTour() {
+		// ---------------------------------------------------------------- stills
+		record Spot(String name, int[] eye, int[] at) {
+		}
+		List<Spot> spots = List.of(
+				new Spot("01_exterior", new int[] { 30, 12, -30 }, new int[] { 4, -2, 14 }),
+				new Spot("02_entry_tunnel", new int[] { 16, -1, -9 }, new int[] { 16, -2, 4 }),
+				new Spot("03_dive_room_moon_pool", new int[] { 20, 4, 11 }, new int[] { 15, 0, 6 }),
+				new Spot("04_torpedo_bay", new int[] { 16, 5, 26 }, new int[] { 3, 1, 16 }),
+				new Spot("05_pump_room", new int[] { 19, 4, 15 }, new int[] { 23, 1, 18 }),
+				new Spot("06_depth_passage", new int[] { 9, 2, 27 }, new int[] { 9, 4, 34 }),
+				new Spot("07_control_room", new int[] { 15, 5, 45 }, new int[] { 1, 2, 37 }),
+				new Spot("08_pen_from_dock", new int[] { -1, 6, 40 }, new int[] { -14, 0, 18 }),
+				new Spot("09_pen_wide", new int[] { -3, 9, 4 }, new int[] { -16, -1, 30 }),
+				new Spot("10_inside_the_wreck", new int[] { -14, -1, 32 }, new int[] { -14, -1, 14 }),
+				new Spot("11_flooded_barracks", new int[] { 17, -2, 28 }, new int[] { 4, -6, 16 }),
+				new Spot("12_secret_armoury", new int[] { 13, -4, 34 }, new int[] { 6, -7, 30 }),
+				new Spot("13_command_bunker", new int[] { -4, 3, 47 }, new int[] { -13, -4, 57 }),
+				new Spot("14_strongbox", new int[] { -11, -2, 66 }, new int[] { -13, -5, 68 }));
+		for (Spot s : spots) {
+			server(p -> look(p, w(s.eye[0], s.eye[1], s.eye[2]), w(s.at[0], s.at[1], s.at[2])));
+			ticks(s == spots.get(0) ? 120 : 40);
+			shot(s.name);
+		}
+		// ---------------------------------------------------------------- walkthrough film
+		server(p -> look(p, w(16, 10, -30), w(16, -2, 0)));
+		ticks(40);
+		film("walkthrough");
+		dolly(w(16, 10, -30), w(16, 0, -10), w(16, -2, 2), 60);
+		dolly(w(16, -1, -9), w(16, -1, 4), w(16, 2, 9), 50);
+		dolly(w(16, 1, 6), w(18, 3, 10), w(6, 2, 7), 40);
+		dolly(w(16, 5, 26), w(12, 4, 24), w(3, 1, 16), 50);
+		dolly(w(19, 4, 15), w(20, 3, 19), w(23, 1, 17), 40);
+		dolly(w(9, 2, 27), w(9, 2, 33), w(9, 2, 40), 50);
+		dolly(w(15, 5, 45), w(9, 4, 45), w(0, 2, 37), 50);
+		dolly(w(-1, 6, 40), w(-2, 7, 24), w(-14, 0, 12), 70);
+		dolly(w(-14, -1, 33), w(-14, -1, 22), w(-14, -1, 12), 60);
+		dolly(w(17, -2, 28), w(12, -3, 27), w(4, -6, 16), 50);
+		dolly(w(13, -4, 34), w(11, -4, 32), w(6, -7, 30), 40);
+		dolly(w(-4, 3, 47), w(-6, 1, 50), w(-13, -4, 57), 60);
+		dolly(w(-11, -2, 66), w(-12, -2, 65), w(-13, -5, 68), 30);
+		filming = null;
+		// ---------------------------------------------------------------- traps film
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (Mob m : l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(200), SubPenGuards::isGuard)) {
+				if (!(m instanceof SubCommanderBoss)) {
+					m.setNoAi(true);
+				}
+			}
+		});
+		BlockPos tube = SubPenBuilder.TUBES.get(1);
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			BlockPos tw = wb(tube);
+			Direction f = l.getBlockState(tw).getValue(HorizontalDirectionalBlock.FACING);
+			Vec3 stand = Vec3.atBottomCenterOf(tw).add(f.getStepX() * 9, 0, f.getStepZ() * 9);
+			p.setGameMode(GameType.SURVIVAL);
+			buffs(p);
+			p.connection.teleport(stand.x, stand.y, stand.z, yaw(Vec3.atCenterOf(tw).subtract(stand)), 5);
+			log("tube " + tw + " facing " + f);
+		});
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		ticks(20);
+		film("traps");
+		server(p -> {
+			if (p.serverLevel().getBlockEntity(wb(tube)) instanceof TorpedoTubeBlockEntity be && be.fired() == 0) {
+				be.armNow(p.serverLevel());
+			}
+		});
+		ticks(60);
+		server(p -> log("torpedo fired " + ((TorpedoTubeBlockEntity) p.serverLevel().getBlockEntity(wb(tube))).fired() + " hp " + p.getHealth()));
+		ticks(20);
+		BlockPos rack = SubPenBuilder.CHARGES.get(0);
+		server(p -> {
+			Vec3 stand = Vec3.atBottomCenterOf(wb(rack.offset(0, -5, 2)));
+			p.connection.teleport(stand.x, stand.y, stand.z, yaw(w(9, 1, 34).subtract(stand)), 10);
+		});
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ticks(70);
+		server(p -> log("depth charges " + ((DepthChargeBlockEntity) p.serverLevel().getBlockEntity(wb(rack))).bursts()));
+		filming = null;
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	private static void pumpsAndBoss() {
+		// ---------------------------------------------------------------- pumps film
+		server(p -> {
+			p.setGameMode(GameType.CREATIVE);
+			look(p, w(17, -2, 28), w(5, -7, 17));
+		});
+		ticks(30);
+		film("pumps");
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			BlockPos v = wb(SubPenBuilder.VALVE_BAY);
+			ValveBlock.open(l, v, l.getBlockState(v));
+			BlockPos pump = wb(SubPenBuilder.PUMP_BARRACKS);
+			log("barracks pump: " + SubPenPumps.tryStart(l, pump, l.getBlockState(pump)).getString());
+		});
+		ticks(110);
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (BlockPos lv : List.of(SubPenBuilder.VALVE_BARRACKS, SubPenBuilder.VALVE_SUB)) {
+				BlockPos v = wb(lv);
+				ValveBlock.open(l, v, l.getBlockState(v));
+			}
+			look(p, w(-1, 7, 40), w(-14, -2, 18));
+		});
+		ticks(10);
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			BlockPos pump = wb(SubPenBuilder.PUMP_PEN);
+			log("pen pump: " + SubPenPumps.tryStart(l, pump, l.getBlockState(pump)).getString());
+		});
+		ticks(140);
+		server(p -> look(p, w(-14, -4, 36), w(-14, -4, 42)));
+		ticks(50);
+		filming = null;
+		shot("15_bulkhead_open");
+		server(p -> look(p, w(-1, 7, 40), w(-14, -3, 18)));
+		ticks(20);
+		shot("16_pen_drained");
+		// ---------------------------------------------------------------- boss film
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (Mob m : l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(200), SubPenGuards::isGuard)) {
+				if (!(m instanceof SubCommanderBoss)) {
+					m.discard();
+				}
+			}
+			Vec3 stand = w(-13, -5, 49).subtract(0, 0.5, 0);
+			p.setGameMode(GameType.SURVIVAL);
+			buffs(p);
+			p.connection.teleport(stand.x, stand.y, stand.z, 0, 0);
+			List<SubCommanderBoss> b = l.getEntitiesOfClass(SubCommanderBoss.class, p.getBoundingBox().inflate(40));
+			log("bosses " + b.size());
+			if (!b.isEmpty()) {
+				faceId = b.get(0).getId();
+				b.get(0).threat().add(p, 10f);
+				b.get(0).setTarget(p);
+			}
+		});
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			MC.gui.getChat().clearMessages(true);
+		});
+		ticks(20);
+		film("boss");
+		bossDo(b -> b.startHarpoon());
+		ticks(70);
+		bossDo(b -> b.startCharge());
+		ticks(80);
+		bossDo(b -> b.startSonar());
+		ticks(60);
+		server(p -> {
+			SubCommanderBoss b = boss(p);
+			if (b != null) {
+				b.setHealth(b.getMaxHealth() * 0.62f);
+				b.invulnerableTime = 0;
+				b.hurt(p.damageSources().playerAttack(p), 4f);
+			}
+		});
+		ticks(70);
+		server(p -> {
+			SubCommanderBoss b = boss(p);
+			if (b != null) {
+				b.setHealth(b.getMaxHealth() * 0.48f);
+				b.invulnerableTime = 0;
+				b.hurt(p.damageSources().playerAttack(p), 4f);
+			}
+		});
+		ticks(30);
+		bossDo(b -> b.startCharge());
+		ticks(80);
+		bossDo(b -> b.startHarpoon());
+		ticks(60);
+		shot("17_boss_battle_stations");
+		server(p -> {
+			SubCommanderBoss b = boss(p);
+			if (b != null) {
+				b.invulnerableTime = 0;
+				b.hurt(p.damageSources().playerAttack(p), 100000f);
+			}
+		});
+		ticks(70);
+		faceId = -1;
+		server(p -> {
+			p.setGameMode(GameType.CREATIVE);
+			look(p, w(-11, -2, 66), w(-13, -5, 68));
+		});
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		ticks(40);
+		filming = null;
+		shot("18_hero_vault_open");
+	}
+
+	private static SubCommanderBoss boss(ServerPlayer p) {
+		List<SubCommanderBoss> b = p.serverLevel().getEntitiesOfClass(SubCommanderBoss.class, p.getBoundingBox().inflate(40), Entity::isAlive);
+		return b.isEmpty() ? null : b.get(0);
+	}
+
+	private static void bossDo(Consumer<SubCommanderBoss> fn) {
+		server(p -> {
+			SubCommanderBoss b = boss(p);
+			if (b != null) {
+				b.threat().add(p, 5f);
+				b.setTarget(p);
+				fn.accept(b);
+				log("boss move " + b.move() + " hp " + b.getHealth() + " crew " + b.crewCalls() + " p2 " + b.phase2());
+			}
+		});
+	}
+}
