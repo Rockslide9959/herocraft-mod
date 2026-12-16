@@ -1474,6 +1474,7 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			com.projecthero.mod.prison.PrisonGuide.addStructureLine(lines); // v0.18.7
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -3094,6 +3095,7 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			com.projecthero.mod.prison.PrisonGuide.addSection(lines); // v0.18.7: the Supervillain Prison
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

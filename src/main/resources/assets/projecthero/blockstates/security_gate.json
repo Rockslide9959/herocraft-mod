@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "lock=security": {
+      "model": "projecthero:block/security_gate_security"
+    },
+    "lock=warden": {
+      "model": "projecthero:block/security_gate_warden"
+    },
+    "lock=containment": {
+      "model": "projecthero:block/security_gate_containment"
+    },
+    "lock=vault": {
+      "model": "projecthero:block/security_gate_vault"
+    }
+  }
+}

@@ -39,6 +39,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 	public void registerRecipes(IRecipeRegistration registration) {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
+		com.projecthero.mod.client.prison.PrisonJei.info(registration); // v0.18.7: Supervillain Prison items
 		superSoldierSerum(registration);
 		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
 		// v0.18.7: the Energems (Dino Charge is its own power: no timer, rideable Zords, the Megazord)

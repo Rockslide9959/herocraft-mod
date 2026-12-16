@@ -1,0 +1,442 @@
+// TEMP-HARNESS copy (v0.18.7 Supervillain Prison: an orbit, stills of every wing, a walkthrough, the power puzzle,
+// the three mini-boss fights and Subject Zero + the vault). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install PrisonFilmHarness PrisonFilmCamMixin
+//   write run/prisonfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove PrisonFilmHarness PrisonFilmCamMixin
+//   node scratchpad/prison_film_v0187.js "<out dir>"
+// Closes itself; a watchdog halts the JVM after 10 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.prison.block.PowerBreakerBlock;
+import com.projecthero.mod.prison.boss.IronjawBoss;
+import com.projecthero.mod.prison.boss.LivewireBoss;
+import com.projecthero.mod.prison.boss.MesmeraBoss;
+import com.projecthero.mod.prison.boss.PrisonBoss;
+import com.projecthero.mod.prison.boss.SubjectZeroBoss;
+import com.projecthero.mod.prison.worldgen.PrisonBuilder;
+import com.projecthero.mod.prison.worldgen.PrisonPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/prisonfilm.flag = "<out dir>". */
+public final class PrisonFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static PrisonPiece piece;
+	private static File out, rec;
+	private static int recFrom, recN, recEvery = 2;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	public static volatile Vec3 camRel, camPos, camLook;
+	public static volatile double camY = 1.2;
+	/** Client: keep the camera looking at this entity id (a boss). */
+	private static volatile int follow = -1;
+	private static double orbit = -1;
+	private static Vec3 centre;
+	/** The glide: from, to, start tick, length, yaw, pitch. */
+	private static Vec3 gFrom, gTo;
+	private static int gStart, gLen;
+	private static float gYaw, gPitch;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("prisonfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(PrisonFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "prisonfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void say(ServerPlayer p, String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static Vec3 w(double x, double y, double z) {
+		BlockPos b = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		return new Vec3(b.getX() + (x - Math.floor(x)) + 0.5, b.getY() + (y - Math.floor(y)), b.getZ() + (z - Math.floor(z)) + 0.5);
+	}
+
+	private static void tp(ServerPlayer p, Vec3 v, float yaw, float pitch) {
+		p.connection.teleport(v.x, v.y, v.z, yaw, pitch);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 999999, 0, false, false));
+		base = p.blockPosition();
+		// the prison 140 blocks east, its floor at y -11 so the deep level fits above the world floor
+		BlockPos origin = new BlockPos(base.getX() + 140, -10, base.getZ());
+		piece = new PrisonPiece(origin, Rotation.NONE);
+		BoundingBox b = piece.getBoundingBox();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				level.setChunkForced(cx, cz, true);
+			}
+		}
+		piece.buildAll(level);
+		centre = Vec3.atCenterOf(origin);
+		say(p, "prison built at " + origin);
+		p.setGameMode(GameType.SPECTATOR);
+		tp(p, w(0, 30, -70), 0f, 20f);
+	}
+
+	private static PrisonBoss boss(ServerPlayer p, Class<? extends PrisonBoss> cls) {
+		List<? extends PrisonBoss> l = p.serverLevel().getEntitiesOfClass(cls, net.minecraft.world.phys.AABB.of(piece.getBoundingBox()).inflate(8));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		t = planOrbit(mc, t);
+		t = planStills(mc, t);
+		t = planWalk(mc, t);
+		t = planPuzzle(mc, t);
+		t = planFight(mc, t, IronjawBoss.class, "fight_ironjaw", new Vec3(-15, 0, 0), new Vec3(-12, 3, -2.5),
+				new byte[] { IronjawBoss.ACTION_POUND, IronjawBoss.ACTION_CHARGE, IronjawBoss.ACTION_WHIRL, IronjawBoss.ACTION_RUBBLE });
+		t = planFight(mc, t, LivewireBoss.class, "fight_livewire", new Vec3(19, 0, -3), new Vec3(13, 3.5, -4.5),
+				new byte[] { LivewireBoss.ACTION_ARC, LivewireBoss.ACTION_FIELD, LivewireBoss.ACTION_DASH, LivewireBoss.ACTION_SURGE });
+		t = planFight(mc, t, MesmeraBoss.class, "fight_mesmera", new Vec3(10, 6, 20), new Vec3(7, 9, 14.5),
+				new byte[] { MesmeraBoss.ACTION_LANCE, MesmeraBoss.ACTION_PUPPET, MesmeraBoss.ACTION_MIRROR, MesmeraBoss.ACTION_CRUSH });
+		t = planFight(mc, t, SubjectZeroBoss.class, "fight_subject_zero", new Vec3(1, -25, 3), new Vec3(1, -17, 7),
+				new byte[] { SubjectZeroBoss.ACTION_SLAM, SubjectZeroBoss.ACTION_WAVE, SubjectZeroBoss.ACTION_DRAIN, SubjectZeroBoss.ACTION_OVERLOAD });
+		// the vault after Subject Zero
+		int v = t;
+		at(v, () -> {
+			follow = -1;
+			camPos = w(1, -22, -12);
+			camLook = w(1, -25, -19);
+		});
+		at(v + 20, () -> shot(mc, "vault_open"));
+		at(v + 40, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static int planOrbit(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			orbit = 0;
+			camLook = centre.add(0, -2, 0);
+			record("prison_orbit", t, 2);
+		});
+		at(t + 200, () -> {
+			rec = null;
+			orbit = -1;
+		});
+		return t + 204;
+	}
+
+	private static int planStills(Minecraft mc, int t) {
+		Object[][] views = {
+				{ "aerial", new Vec3(-45, 45, -60), new Vec3(0, 0, 0) },
+				{ "main_gate", new Vec3(-8, 4, -44), new Vec3(0, 3, -30) },
+				{ "watchtower", new Vec3(-20, 14, -20), new Vec3(-30, 14, -30) },
+				{ "yard", new Vec3(-4, 5, -26), new Vec3(-18, 0, -16) },
+				{ "mess_hall", new Vec3(6, 3, -26), new Vec3(18, 0, -18) },
+				{ "cell_block", new Vec3(-15, 3, -3), new Vec3(-15, 6, 14) },
+				{ "cell_block_tiers", new Vec3(-14, 12, 14), new Vec3(-15, 4, 0) },
+				{ "collapsed_catwalk", new Vec3(-17, 11, 0), new Vec3(-20.5, 9, 4) },
+				{ "cell_interior", new Vec3(-22.5, 1.6, -1), new Vec3(-26, 1, -3) },
+				{ "security_gate", new Vec3(0, 2, -5), new Vec3(4, 1.5, -5) },
+				{ "shock_corridor", new Vec3(12, 2.5, -9), new Vec3(25, 0, -9) },
+				{ "generator_hall", new Vec3(13, 4, 8), new Vec3(21, 0, 0) },
+				{ "warden_office", new Vec3(7, 8.5, 25), new Vec3(22, 6, 18) },
+				{ "containment_bunker", new Vec3(-4, 3, 14), new Vec3(1, 1, 19) },
+				{ "pod_corridor", new Vec3(1, -23.5, 20), new Vec3(1, -24, 8) },
+				{ "containment_chamber", new Vec3(1, -16, 6.5), new Vec3(1, -25, -4) },
+				{ "evidence_vault_gate", new Vec3(1, -22, -6), new Vec3(1, -24, -14) },
+				{ "tunnel_stash", new Vec3(-33.5, -7.6, -3), new Vec3(-35, -9, -3) },
+		};
+		int s = t;
+		at(s, () -> server(mc, p -> tp(p, centre.add(0, 40, 0), 0f, 90f)));
+		for (int i = 0; i < views.length; i++) {
+			Object[] v = views[i];
+			Vec3 a = (Vec3) v[1], b = (Vec3) v[2];
+			at(s + i * 16, () -> {
+				camPos = w(a.x, a.y, a.z);
+				camLook = w(b.x, b.y, b.z);
+				server(mc, p -> tp(p, camPos.add(0, -1.6, 0), 0f, 0f)); // keep the chunks around the camera drawn
+			});
+			at(s + i * 16 + 12, () -> shot(mc, "prison_" + v[0]));
+		}
+		return s + views.length * 16 + 4;
+	}
+
+	/** One straight glide (first person, spectator) recorded into the walkthrough. */
+	private static int glide(Minecraft mc, int t, Vec3 from, Vec3 to, int len, float yaw, float pitch) {
+		at(t, () -> {
+			gFrom = w(from.x, from.y, from.z);
+			gTo = w(to.x, to.y, to.z);
+			gStart = t;
+			gLen = len;
+			gYaw = yaw;
+			gPitch = pitch;
+		});
+		return t + len;
+	}
+
+	private static int planWalk(Minecraft mc, int t) {
+		at(t, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			record("prison_walkthrough", t + 2, 2);
+		});
+		int s = t + 2;
+		s = glide(mc, s, new Vec3(0, 4, -50), new Vec3(0, 0.5, -24), 70, 0f, 6f); // through the blown gate
+		s = glide(mc, s, new Vec3(-15, 0.5, -14), new Vec3(-15, 0.5, 9), 70, 0f, -8f); // into Cell Block A
+		s = glide(mc, s, new Vec3(-15, 4, 10), new Vec3(-15, 10.5, 17), 50, 180f, 18f); // up through the tiers, looking back
+		s = glide(mc, s, new Vec3(-18, 10, 16.5), new Vec3(-24, 10, 21), 36, 120f, 10f); // to the breaker room
+		s = glide(mc, s, new Vec3(5, 0.5, -9), new Vec3(25, 0.5, -9), 60, -90f, 12f); // the shock corridor
+		s = glide(mc, s, new Vec3(14, 0.5, 7), new Vec3(20, 0.5, 0), 40, -140f, 4f); // the generator hall
+		s = glide(mc, s, new Vec3(6, 6, 16), new Vec3(19, 6, 21), 50, -70f, 6f); // the Warden's office
+		s = glide(mc, s, new Vec3(1, 0.5, 14), new Vec3(1, 0.5, 21), 30, 0f, 15f); // the bunker gate
+		s = glide(mc, s, new Vec3(1, -1, 23), new Vec3(1, -24, 23), 60, 180f, 50f); // down the shaft
+		s = glide(mc, s, new Vec3(1, -25, 19), new Vec3(1, -25, 6), 60, 180f, 0f); // the pod corridor into the chamber
+		s = glide(mc, s, new Vec3(-23, 0.5, -3), new Vec3(-27.5, 0.5, -3), 30, 90f, 0f); // the poster
+		s = glide(mc, s, new Vec3(-29, -8.5, -3), new Vec3(-33.5, -8.5, -3), 40, 90f, 10f); // the tunnel to the stash
+		int end = s;
+		at(end, () -> {
+			gFrom = null;
+			rec = null;
+		});
+		return end + 4;
+	}
+
+	private static int planPuzzle(Minecraft mc, int t) {
+		at(t, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camPos = w(-5, 3.5, 13.5);
+			camLook = w(0, 1, 19);
+			server(mc, p -> tp(p, w(-5, 2, 13.5), 0f, 0f));
+		});
+		at(t + 10, () -> record("power_puzzle", t + 10, 2));
+		at(t + 20, () -> server(mc, p -> PowerBreakerBlock.flip(p.serverLevel(), piece.world(PrisonBuilder.BREAKER_CELLS), p)));
+		at(t + 40, () -> shot(mc, "puzzle_relay_1_of_3"));
+		at(t + 50, () -> server(mc, p -> PowerBreakerBlock.flip(p.serverLevel(), piece.world(PrisonBuilder.BREAKER_SECURITY), p)));
+		at(t + 70, () -> shot(mc, "puzzle_relay_2_of_3"));
+		at(t + 80, () -> server(mc, p -> PowerBreakerBlock.flip(p.serverLevel(), piece.world(PrisonBuilder.BREAKER_WARDEN), p)));
+		at(t + 100, () -> shot(mc, "puzzle_containment_unsealed"));
+		at(t + 120, () -> rec = null);
+		return t + 124;
+	}
+
+	private static int planFight(Minecraft mc, int t, Class<? extends PrisonBoss> cls, String name, Vec3 stand, Vec3 cam, byte[] moves) {
+		at(t, () -> server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			PrisonBoss b = boss(p, cls);
+			if (b == null) {
+				say(p, "no boss for " + name);
+				return;
+			}
+			tp(p, w(stand.x, stand.y, stand.z), 0f, 0f);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, b.position().add(0, 1.5, 0));
+			b.setTarget(p);
+			follow = b.getId();
+		}));
+		at(t + 2, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camPos = w(cam.x, cam.y, cam.z);
+		});
+		at(t + 6, () -> record(name, t + 6, 2));
+		int[] when = { 14, 64, 114, 184 };
+		for (int i = 0; i < moves.length; i++) {
+			byte m = moves[i];
+			int k = i;
+			if (i == 3) {
+				at(t + 160, () -> server(mc, p -> { // phase two
+					PrisonBoss b = boss(p, cls);
+					if (b != null) {
+						b.setHealth(b.getMaxHealth() * 0.48f);
+						b.hurt(p.damageSources().playerAttack(p), 1f);
+					}
+				}));
+				at(t + 172, () -> shot(mc, name + "_phase2"));
+			}
+			at(t + when[i], () -> server(mc, p -> {
+				PrisonBoss b = boss(p, cls);
+				if (b != null) {
+					b.setTarget(p);
+					b.start(m);
+				}
+			}));
+			at(t + when[i] + 12, () -> shot(mc, name + "_move" + (k + 1)));
+		}
+		at(t + 250, () -> server(mc, p -> {
+			PrisonBoss b = boss(p, cls);
+			if (b != null) {
+				b.hurt(p.damageSources().playerAttack(p), Float.MAX_VALUE);
+			}
+		}));
+		at(t + 262, () -> shot(mc, name + "_defeated"));
+		at(t + 280, () -> rec = null);
+		return t + 284;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(PrisonFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.resizeDisplay();
+			server(mc, PrisonFilmHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		int s = t - 160;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+			mc.gui.getChat().clearMessages(false);
+		}
+		if (orbit >= 0 && centre != null) {
+			orbit += Math.PI * 2 / 200;
+			camPos = centre.add(Math.sin(orbit) * 70, 36, Math.cos(orbit) * 70);
+		}
+		if (follow >= 0) {
+			Entity e = mc.level.getEntity(follow);
+			if (e != null) {
+				camLook = e.position().add(0, e.getBbHeight() * 0.6, 0);
+			}
+		}
+		if (gFrom != null) {
+			double f = Math.min(1.0, (s - gStart) / (double) gLen);
+			Vec3 v = gFrom.lerp(gTo, f);
+			server(mc, p -> tp(p, v, gYaw, gPitch));
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("PRISON_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
