@@ -27,8 +27,10 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 /**
- * v0.17.7: the alarm blocks -- Alarm Panel, Alarm Lamp, Blast Door, Security Camera, Laser Tripwire and the invisible
- * reinforcement spawn point -- and the lamp registry (other mods' / places' blocks that should light up on Alert).
+ * The v0.17.7 alarm blocks. v0.18.7: the alarm is gone; every id stays registered so old worlds load without holes --
+ * the Alarm Panel is a dead console, the Security Camera a still prop, the Laser Tripwire a switched-off emitter, the
+ * Alarm Lamp a plain redstone lamp, the spawn point removes itself. The <b>Blast Door</b> is the one live block: locked
+ * doors open with the place's Keycard. Only the Blast Door and the Keycard are in the creative tab.
  */
 public final class AlarmBlocks {
 	public static final EnumProperty<AlarmStyle> STYLE = EnumProperty.create("style", AlarmStyle.class);
@@ -50,16 +52,12 @@ public final class AlarmBlocks {
 	public static BlockEntityType<SecurityCameraBlockEntity> CAMERA_BE;
 	public static BlockEntityType<LaserTripwireBlockEntity> LASER_BE;
 
-	/** Block -> its "lit" property, for everything that lights on Alert (the Alarm Lamp, plus registered extras). */
-	private static final Map<Block, BooleanProperty> LAMPS = new LinkedHashMap<>();
-
 	private AlarmBlocks() {
 	}
 
 	public static void initialize() {
 		PANEL = block("alarm_panel", new AlarmPanelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-				.strength(-1.0f, 3600000.0f).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK).noLootTable()
-				.lightLevel(s -> s.getValue(AlarmPanelBlock.SABOTAGED) ? 0 : s.getValue(AlarmPanelBlock.ALERT) ? 9 : 5)));
+				.strength(3.0f, 6.0f).sound(SoundType.METAL).noLootTable())); // v0.18.7: a breakable dead console
 		LAMP = block("alarm_lamp", new AlarmLampBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
 				.strength(1.5f, 6.0f).sound(SoundType.GLASS).noLootTable().lightLevel(s -> s.getValue(AlarmLampBlock.LIT) ? 13 : 0)));
 		BLAST_DOOR = block("blast_door", new BlastDoorBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
@@ -70,7 +68,7 @@ public final class AlarmBlocks {
 				.strength(3.0f, 6.0f).sound(SoundType.METAL).noOcclusion().noLootTable()));
 		LASER = block("laser_tripwire", new LaserTripwireBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
 				.strength(3.0f, 6.0f).sound(SoundType.METAL).noOcclusion().noLootTable()
-				.lightLevel(s -> s.getValue(SensorBlockEntity.LIVE) ? 4 : 0)));
+				)); // v0.18.7: always off
 		SPAWN_POINT = block("alarm_spawn_point", new AlarmSpawnPointBlock(BlockBehaviour.Properties.of().noCollission()
 				.noOcclusion().replaceable().noLootTable().strength(-1.0f, 3600000.0f).pushReaction(PushReaction.DESTROY)));
 
@@ -86,38 +84,10 @@ public final class AlarmBlocks {
 		LASER_BE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ProjectHeroMod.id("laser_tripwire"),
 				FabricBlockEntityTypeBuilder.create(LaserTripwireBlockEntity::new, LASER).build());
 
-		registerLamp(LAMP, AlarmLampBlock.LIT);
-	}
-
-	/** Makes {@code block} light up (its {@code lit} property true) while its zone is Alert. */
-	public static synchronized void registerLamp(Block block, BooleanProperty lit) {
-		LAMPS.put(block, lit);
-	}
-
-	public static boolean isLamp(BlockState s) {
-		return LAMPS.containsKey(s.getBlock());
-	}
-
-	public static void setLampLit(ServerLevel level, BlockPos pos, boolean lit) {
-		BlockState s = level.getBlockState(pos);
-		BooleanProperty p = LAMPS.get(s.getBlock());
-		if (p != null && s.hasProperty(p) && s.getValue(p) != lit) {
-			level.setBlock(pos, s.setValue(p, lit), 3);
-		}
-	}
-
-	/** Blocks a zone files when it scans: panels, lamps, doors, spawn points. */
-	public static boolean isZoneBlock(BlockState s) {
-		return s.is(PANEL) || s.is(BLAST_DOOR) || s.is(SPAWN_POINT) || LAMPS.containsKey(s.getBlock());
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
-		output.accept(PANEL_ITEM);
-		output.accept(LAMP_ITEM);
 		output.accept(BLAST_DOOR_ITEM);
-		output.accept(CAMERA_ITEM);
-		output.accept(LASER_ITEM);
-		output.accept(SPAWN_POINT_ITEM);
 		output.accept(com.projecthero.mod.alarm.AlarmKeycards.KEYCARD);
 	}
 

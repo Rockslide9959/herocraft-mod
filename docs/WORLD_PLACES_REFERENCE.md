@@ -1,5 +1,8 @@
 # Small world places (v0.17.7) — reference
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 Design: `docs/STRUCTURES_V0177_DESIGN.md` §5 (and the Tier 1 finds part of §2). Builds on the v0.17.5 Tier 1 Finds
 (`docs/LOOT_PROGRESSION_REFERENCE.md`, "Tier 1 Finds"): same package, same `FindStructure` / `FindPiece` machinery.
 

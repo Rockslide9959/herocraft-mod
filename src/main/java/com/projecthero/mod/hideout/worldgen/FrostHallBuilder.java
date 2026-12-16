@@ -278,7 +278,6 @@ public final class FrostHallBuilder extends HideoutBuilder {
 		}
 		// the side door's war horn
 		c.set(9, 1, 7, Blocks.BARREL);
-		c.tripwireZ(2, 6, 1, 9);
 
 		// ------------------------------------------------ the dais and the throne
 		c.fill(-9, 1, 13, 9, 2, 19, stone);
@@ -306,7 +305,7 @@ public final class FrostHallBuilder extends HideoutBuilder {
 
 		// ------------------------------------------------ the household
 		c.guard(HOUND, -3, 1, -8, Direction.NORTH, 6);
-		c.guard(HOUND, 3, 1, -6, Direction.NORTH, 6, GuardRole.RUNNER);
+		c.guard(HOUND, 3, 1, -6, Direction.NORTH, 6, null);
 		c.guard(HOUND, -3, 1, -2, Direction.NORTH, 6);
 		c.guard(RAIDER, -7, 1, -3, Direction.EAST, 5, GuardRole.SHIELD);
 		c.guard(RAIDER, 7, 1, 3, Direction.WEST, 5);
@@ -314,13 +313,11 @@ public final class FrostHallBuilder extends HideoutBuilder {
 		c.guard(SHAMAN, 5, 1, -14, Direction.NORTH, 4, GuardRole.MEDIC);
 		c.guard(RAIDER, 0, 1, 9, Direction.NORTH, 6);
 		// v0.17.7 outer defences: the ward stone (Alarm Panel #1) in the vestibule, braziers that light on Alert
-		CrawlWing.panel(c, THEME, -9, 1, -17, Direction.EAST);
 		for (int[] p : new int[][] { { -9, -10 }, { 9, -10 }, { -9, 5 }, { 9, 5 } }) {
 			CrawlWing.lampAt(c, THEME, p[0], 1, p[1]);
 		}
-		c.spawnPoint(-4, 1, -12);
-		c.spawnPoint(4, 1, -12);
-		c.spawnPoint(0, 1, 8);
+		c.guard(HOUND, -4, 1, -12, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(HOUND, 0, 1, 8, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		watchtower(c, post, plank);
 
 		// ------------------------------------------------ v0.17.7: the Jarl's Barrow and its stairwell

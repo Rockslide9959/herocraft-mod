@@ -1,9 +1,6 @@
 package com.projecthero.mod.hideout.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmState;
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -93,10 +90,16 @@ public class OathBallistaBlock extends BaseEntityBlock {
 		return level.isClientSide() ? null : createTickerHelper(type, HideoutBlocks.BALLISTA_ENTITY, (l, p, s, be) -> be.serverTick((ServerLevel) l, p, s));
 	}
 
-	/** Whether a ballista at {@code pos} is manned right now (its zone is on guard, or it has no zone). */
+	/** Crew reach: a living guard this close mans the ballista. */
+	public static final double CREW_RANGE = 8.0;
+
+	/**
+	 * Whether a ballista at {@code pos} is manned right now. v0.18.7 (no alarm): while a living guard stands within
+	 * {@link #CREW_RANGE} -- kill the crew and it falls silent.
+	 */
 	public static boolean manned(ServerLevel level, BlockPos pos) {
-		AlarmZone z = AlarmZones.get(level).zoneAt(pos);
-		return z == null || z.state != AlarmState.CALM;
+		return !level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(pos).inflate(CREW_RANGE),
+				m -> m.isAlive() && com.projecthero.mod.alarm.AlarmGuards.isGuard(m)).isEmpty();
 	}
 
 	/** The nearest player in its field of fire, in sight, or null. */

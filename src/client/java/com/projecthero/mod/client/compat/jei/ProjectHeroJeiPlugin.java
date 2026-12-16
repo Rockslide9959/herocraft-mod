@@ -196,6 +196,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.loot.LootItems.SALVAGED_TECH,
 				com.projecthero.mod.loot.LootItems.HERO_ALLOY_SCRAP, com.projecthero.mod.loot.LootItems.HERO_ALLOY_INGOT,
 				com.projecthero.mod.loot.LootItems.VIBRANIUM_SHARD, com.projecthero.mod.loot.LootItems.CELESTIAL_CORE,
+				com.projecthero.mod.loot.LootItems.DEEP_PEARL,
 				com.projecthero.mod.loot.LootItems.ENERGY_CELL, com.projecthero.mod.loot.LootItems.COOLDOWN_STIM,
 				com.projecthero.mod.loot.LootItems.SUIT_REPAIR_KIT, com.projecthero.mod.loot.LootItems.MED_KIT }) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
@@ -206,7 +207,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			vaults.add(com.projecthero.mod.loot.LootItems.vaultStack(t));
 		}
 		registration.addItemStackInfo(vaults, net.minecraft.network.chat.Component.translatable("projecthero.guide.loot.vaults.body"),
-				net.minecraft.network.chat.Component.translatable("projecthero.jei.finds_where")); // v0.17.5 Tier 1 Finds
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.finds_where"), // v0.17.5 Tier 1 Finds
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.loot.deep.body")); // v0.18.7 underwater dungeons
 		java.util.List<ItemStack> locators = new java.util.ArrayList<>();
 		for (int t = 2; t <= 4; t++) {
 			locators.add(com.projecthero.mod.loot.LocatorItem.forTier(t));
@@ -243,6 +245,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.adamantium_chamber"));
+		// v0.18.7: the Ghost Galleon Wreck -- its reward, the puzzle page and its blocks
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.CURSED_DOUBLOON),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.doubloon"), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.reward"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.LOG_PAGE),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.CAPTAINS_LOCK_ITEM), new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.BARNACLED_GATE_ITEM)),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.puzzle"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.ROTTED_DECK_ITEM),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.LOOSE_CANNON_ITEM)), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.traps"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.FALSE_HULL_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.secret"));
 		// v0.17.5: the villain-hideout artifacts and the core
 		for (com.projecthero.mod.hideout.HideoutFaction f : com.projecthero.mod.hideout.HideoutFaction.values()) {
 			net.minecraft.world.item.Item artifact = switch (f) {
@@ -267,14 +278,11 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_BIOMASS_ITEM),
 				new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_EGG_ITEM)),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.crimson_biomass"));
-		// v0.17.7: the alarm & stealth blocks and the Keycard
-		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.PANEL_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.LAMP_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.LASER_ITEM,
-				com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT_ITEM, com.projecthero.mod.alarm.AlarmKeycards.KEYCARD }) {
+		// v0.17.7 Blast Door + Keycard (v0.18.7: the rest of the alarm blocks are gone from JEI with the alarm)
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR_ITEM,
+				com.projecthero.mod.alarm.AlarmKeycards.KEYCARD }) {
 			registration.addItemStackInfo(new ItemStack(i),
-					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm." + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()),
-					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm.system"));
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.alarm." + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()));
 		}
 		// v0.17.5: The Vault (Tier 4) -- its three artifacts and its blocks
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.vaultdungeon.item.VaultItems.all()) {
@@ -286,8 +294,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				com.projecthero.mod.vaultdungeon.block.VaultBlocks.ALARM_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.CONSOLE_ITEM,
 				com.projecthero.mod.vaultdungeon.block.VaultBlocks.TRACK_ITEM,
 				// v0.17.7: the security field, the cell-block breaker, the Tier 2 sites' ward stone
-				com.projecthero.mod.vaultdungeon.block.VaultBlocks.BARRIER_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.BREAKER_ITEM,
-				com.projecthero.mod.loot.sites.SiteUpgrade.WARD_ITEM }) {
+				com.projecthero.mod.vaultdungeon.block.VaultBlocks.BARRIER_ITEM, com.projecthero.mod.vaultdungeon.block.VaultBlocks.BREAKER_ITEM }) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"));
 		}
 		// v0.17.7: the Sky Fortress -- the pass, the parachute, Kestrel's Thruster and its blocks
@@ -320,6 +327,14 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.kree_warship"));
 		}
+		// v0.18.7: the Sunken Atlantean City -- its blocks and the Crown of the Deep
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.atlantis.block.AtlantisBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.atlantis"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.atlantis.item.AtlantisItems.CROWN_OF_THE_DEEP),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.crown_of_the_deep.hint"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.atlantis"));
 		// v0.17.5: Sentry -- the serum (only from The Vault's O.X.E. vat) and the vat itself
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_SERUM),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_serum.hint"));
@@ -433,6 +448,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		// v0.17.7 (user): the retired Iron Man portable-form items (old saves only: they turn back into their armour)
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.ironman.item.IronManItems.retiredFormItems()) {
+			legacy.add(new ItemStack(i));
+		}
+		// v0.18.7: the dead alarm blocks (old worlds only) and the retired site ward stone
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.PANEL_ITEM,
+				com.projecthero.mod.alarm.block.AlarmBlocks.LAMP_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA_ITEM,
+				com.projecthero.mod.alarm.block.AlarmBlocks.LASER_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT_ITEM,
+				com.projecthero.mod.loot.sites.SiteUpgrade.WARD_ITEM }) {
 			legacy.add(new ItemStack(i));
 		}
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);

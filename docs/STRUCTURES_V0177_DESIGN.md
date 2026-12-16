@@ -1,5 +1,8 @@
 # Structures & Dungeons, round 2 (v0.17.7) — design
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 User's picks (2026-11-23): current places are **too small / plain**, **too easy / boring**, and there should be **more
 places**. Add all of: Sky Fortress dungeon, Ancient Temple dungeon, new villain hideouts, small world places.
 **Alarm + stealth: yes. Elite variants: no. Runs: 10-15 minute crawls** (several wings / floors, a mid-boss, then the boss).

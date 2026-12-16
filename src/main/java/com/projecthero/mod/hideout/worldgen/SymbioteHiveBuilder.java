@@ -306,9 +306,8 @@ public final class SymbioteHiveBuilder extends HideoutBuilder {
 		c.guard(HOST_HUSK, 2, FLOOR + 1, 6, Direction.NORTH, 6);
 		c.guard(HOST_SPIDER, -3, FLOOR + 1, -7, Direction.SOUTH, 6);
 		// v0.17.7 outer defences: an overgrown console (Alarm Panel #1), its runner, a sniper on a biomass column
-		c.alarmPanel(-10, FLOOR + 1, 1, Direction.EAST);
 		c.set(-10, FLOOR + 2, 1, biomass);
-		c.guard(HOST_ZOMBIE, 8, FLOOR + 1, -6, Direction.WEST, 4, GuardRole.RUNNER);
+		c.guard(HOST_ZOMBIE, 8, FLOOR + 1, -6, Direction.WEST, 4, null);
 		c.fill(8, FLOOR + 1, 7, 9, FLOOR + 4, 8, biomass);
 		c.guard(HOST_SKELETON, 8, FLOOR + 5, 7, Direction.WEST, 1, GuardRole.SNIPER);
 		c.guard(HOST_ZOMBIE, -2, FLOOR + 1, 8, Direction.NORTH, 5, GuardRole.SHIELD);
@@ -317,12 +316,10 @@ public final class SymbioteHiveBuilder extends HideoutBuilder {
 			c.fill(p[0], FLOOR + 1, p[1], p[0], FLOOR + 3, p[1], biomass);
 			c.alarmLamp(p[0], FLOOR + 4, p[1]);
 		}
-		c.spawnPoint(-9, FLOOR + 1, 6);
-		c.spawnPoint(9, FLOOR + 1, -2);
-		c.spawnPoint(0, FLOOR + 1, -10);
+		c.guard(HOST_ZOMBIE, -9, FLOOR + 1, 6, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(HOST_ZOMBIE, 0, FLOOR + 1, -10, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 
 		// ------------------------------------------------ the nursery (east) and its strand alarm
-		c.tripwireZ(-1, 1, FLOOR + 1, 13);
 		for (int[] p : new int[][] { { 19, -3 }, { 23, 2 }, { 21, 4 }, { 24, -2 }, { 18, 3 } }) {
 			c.set(p[0], FLOOR + 1, p[1], HideoutBlocks.HIVE_POD.defaultBlockState());
 			if (c.noise(p[0], p[1], 13) < 0.5) {
@@ -344,7 +341,6 @@ public final class SymbioteHiveBuilder extends HideoutBuilder {
 		c.fill(-6, FLOOR + 1, 16, -5, FLOOR + 2, 17, HideoutBlocks.HIVE_POD.defaultBlockState());
 		c.fill(5, FLOOR + 1, 28, 6, FLOOR + 1, 29, HideoutBlocks.HIVE_POD.defaultBlockState());
 		c.alarmLamp(-6, FLOOR + 3, 16);
-		c.spawnPoint(5, FLOOR + 1, 18);
 		for (int[] p : new int[][] { { -6, 20 }, { 6, 24 }, { -5, 27 } }) {
 			c.set(p[0], FLOOR + 1, p[1], Blocks.BONE_BLOCK);
 			c.set(p[0], FLOOR + 2, p[1], Blocks.COBWEB);

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "gate=tides": {
+      "model": "projecthero:block/atlantis/floodgate_tides"
+    },
+    "gate=vault": {
+      "model": "projecthero:block/atlantis/floodgate_vault"
+    },
+    "gate=secret": {
+      "model": "projecthero:block/atlantis/floodgate_secret"
+    }
+  }
+}

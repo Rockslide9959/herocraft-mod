@@ -1,8 +1,7 @@
 package com.projecthero.mod.skyfortress;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.alarm.AlarmProfile;
-import com.projecthero.mod.alarm.AlarmProfiles;
+import com.projecthero.mod.alarm.GuardedPlaces;
 import com.projecthero.mod.skyfortress.block.SkyFortressBlocks;
 import com.projecthero.mod.skyfortress.item.ParachuteItem;
 import com.projecthero.mod.skyfortress.item.SkyFortressItems;
@@ -49,9 +48,8 @@ public final class SkyFortressMod {
 		SkyFortressEntityTypes.initialize();
 		SkyFortressWorldgen.initialize();
 		InSkyFortressCondition.initialize();
-		AlarmProfiles.register(new AlarmProfile(PROFILE, 4, COLOUR, Component.translatable("structure.projecthero.sky_fortress"),
-				SkyFortressGuards::reinforcement, SoundEvents.NOTE_BLOCK_BELL.value(), 0.5f));
-		AlarmProfiles.registerStructure(ProjectHeroMod.id("sky_fortress"), PROFILE);
+		GuardedPlaces.register(PROFILE, COLOUR, Component.translatable("structure.projecthero.sky_fortress")); // keycard place
+		GuardedPlaces.registerStructure(ProjectHeroMod.id("sky_fortress"), PROFILE);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			SkyFling.tick(server);
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {

@@ -46,6 +46,8 @@ public final class LootItems {
 	public static Item HERO_ALLOY_INGOT;
 	public static Item VIBRANIUM_SHARD;
 	public static Item CELESTIAL_CORE;
+	/** v0.18.7: Tier III-IV material only found in underwater dungeon vaults ({@link UnderwaterVaults}). */
+	public static Item DEEP_PEARL;
 
 	// hero supplies
 	public static Item ENERGY_CELL;
@@ -77,6 +79,8 @@ public final class LootItems {
 					@Override
 					public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 						tooltip.add(Component.translatable("block.projecthero.hero_vault.hint").withStyle(ChatFormatting.GRAY));
+						// v0.18.7: underwater dungeons roll a bonus on top (UnderwaterVaults)
+						tooltip.add(Component.translatable("block.projecthero.hero_vault.deep_hint").withStyle(s -> s.withColor(HeroVault.DEEP_COLOUR)));
 					}
 				});
 		HERO_VAULT_ITEM.registerBlocks(Item.BY_BLOCK, HERO_VAULT_ITEM);
@@ -89,6 +93,7 @@ public final class LootItems {
 		VIBRANIUM_SHARD = item("vibranium_shard", new LootMaterialItem(3, HeroRarity.props(HeroRarity.RARE).fireResistant()));
 		CELESTIAL_CORE = item("celestial_core", new LootMaterialItem(4, HeroRarity.props(HeroRarity.EPIC).fireResistant().stacksTo(16)
 				.component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
+		DEEP_PEARL = item("deep_pearl", new LootMaterialItem(3, HeroRarity.props(HeroRarity.EPIC).fireResistant().stacksTo(32)));
 
 		ENERGY_CELL = item("energy_cell", new SupplyItem(SupplyItem.Kind.ENERGY_CELL, HeroRarity.props(HeroRarity.UNCOMMON).stacksTo(16)));
 		COOLDOWN_STIM = item("cooldown_stim", new SupplyItem(SupplyItem.Kind.COOLDOWN_STIM, HeroRarity.props(HeroRarity.RARE).stacksTo(16)));
@@ -124,7 +129,7 @@ public final class LootItems {
 		for (int t = 1; t <= 4; t++) {
 			output.accept(vaultStack(t));
 		}
-		for (Item i : new Item[] { SALVAGED_TECH, HERO_ALLOY_SCRAP, HERO_ALLOY_INGOT, VIBRANIUM_SHARD, CELESTIAL_CORE,
+		for (Item i : new Item[] { SALVAGED_TECH, HERO_ALLOY_SCRAP, HERO_ALLOY_INGOT, VIBRANIUM_SHARD, CELESTIAL_CORE, DEEP_PEARL,
 				ENERGY_CELL, COOLDOWN_STIM, SUIT_REPAIR_KIT, MED_KIT }) {
 			output.accept(i);
 		}

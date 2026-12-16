@@ -358,9 +358,8 @@ public final class CarnageNestBuilder extends HideoutBuilder {
 		c.guard(THRALL_BRUTE, 4, floorAt(4, 14) + 1, 14, Direction.NORTH, 5);
 		c.guard(THRALL, -6, floorAt(-6, 4) + 1, 4, Direction.EAST, 5, GuardRole.SHIELD);
 		c.guard(BROODLING, 7, floorAt(7, 2) + 1, 2, Direction.WEST, 5);
-		c.spawnPoint(-12, floorAt(-12, -2) + 1, -2);
-		c.spawnPoint(11, floorAt(11, 15) + 1, 15);
-		c.spawnPoint(-3, floorAt(-3, -3) + 1, -3);
+		c.guard(THRALL, -12, floorAt(-12, -2) + 1, -2, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(THRALL, -3, floorAt(-3, -3) + 1, -3, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 	}
 
 	private void guardPost(HideoutCanvas c) {
@@ -388,14 +387,11 @@ public final class CarnageNestBuilder extends HideoutBuilder {
 		c.air(x1, 2, -11, x1, 3, -11);
 		overgrow(c, x0 + 1, 1, z0 + 1, x1 - 1, z1 - 1, 4, 45);
 		// inside: Alarm Panel #1 on the back wall, a desk and a dead monitor, a locker
-		c.alarmPanel(x0 + 1, 2, -11, Direction.EAST);
 		console(c, x0 + 3, 2, z1 - 1, Direction.NORTH);
 		c.fill(x0 + 1, 2, z0 + 1, x0 + 1, 3, z0 + 1, Blocks.IRON_BLOCK.defaultBlockState());
-		c.camera(x1, 5, z0, Direction.EAST);
-		c.camera(x1, 5, z1, Direction.EAST);
 		c.alarmLamp(x0 + 3, 6, -11);
 		c.alarmLamp(x1 - 1, 6, z1 - 1);
-		c.guard(THRALL_STALKER, x0 + 3, 2, -11, Direction.EAST, 4, GuardRole.RUNNER);
+		c.guard(THRALL_STALKER, x0 + 3, 2, -11, Direction.EAST, 4, null);
 		c.guard(THRALL, x1 + 2, 2, -10, Direction.NORTH, 4);
 	}
 
@@ -431,10 +427,8 @@ public final class CarnageNestBuilder extends HideoutBuilder {
 		eggCluster(c, x0 + 3, 1, z1 - 3);
 		c.container(x1 - 1, 2, z0 + 1, Blocks.BARREL.defaultBlockState(), HideoutCanvas.table("chests/vault_tier1"));
 		c.alarmLamp(x0 + 3, 7, z0 + 2);
-		c.camera(x0, 6, z0, Direction.WEST);
 		c.guard(THRALL, x0 + 3, 2, z0 + 3, Direction.WEST, 4);
 		c.guard(THRALL_SPITTER, x0 + 4, 2, z0 + 6, Direction.WEST, 4, GuardRole.MEDIC);
-		c.spawnPoint(x0 + 5, 2, z0 + 8);
 	}
 
 	private void watchtower(HideoutCanvas c) {
@@ -509,11 +503,9 @@ public final class CarnageNestBuilder extends HideoutBuilder {
 		c.vent(2, HATCH, 19, HideoutVentBlock.Kind.CRIMSON);
 		c.vent(0, HATCH, 22, HideoutVentBlock.Kind.CRIMSON);
 		c.set(2, HATCH + 1, 14, HideoutBlocks.CRIMSON_BIOMASS.defaultBlockState());
-		c.tripwireX(-1, 1, HATCH + 1, 14);
 		CrawlWing.lampAt(c, THEME, -4, HATCH + 5, 15);
 		CrawlWing.lampAt(c, THEME, 5, HATCH + 5, 19);
-		c.spawnPoint(-6, HATCH + 1, 18);
-		c.spawnPoint(6, HATCH + 1, 15);
+		c.guard(THRALL, -6, HATCH + 1, 18, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		c.guard(THRALL, -5, HATCH + 1, 20, Direction.NORTH, 5);
 		c.guard(THRALL, 4, HATCH + 1, 22, Direction.NORTH, 5);
 		c.guard(THRALL_SPITTER, -2, HATCH + 1, 24, Direction.NORTH, 5);

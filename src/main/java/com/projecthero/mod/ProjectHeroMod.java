@@ -187,6 +187,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.gambit.GambitMod.initialize(); // v0.18.2: Gambit -- cards, suit, dodge, Royal Flush, the pair rule with Rogue
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.initialize(); // v0.18.2: Adam Warlock -- the Birthing Pod, damage + cocoon death save, flight payload
 		com.projecthero.mod.asta.AstaMod.initialize(); // v0.18.7: Asta -- the Lost Grimoire Tower, the grimoire, the Devil, the swords
+		com.projecthero.mod.ghostgalleon.GhostGalleonMod.initialize(); // v0.18.7: Ghost Galleon Wreck (rare Tier 3 underwater dungeon)
 		com.projecthero.mod.arthur.ArthurMod.initialize(); // v0.18.2: Arthur Pendragon -- Excalibur, the Sword in the Stone, damage
 		com.projecthero.mod.luffy.LuffyMod.initialize(); // v0.18.7: Luffy -- the Gum-Gum Fruit, the rubber body, seven Gears
 		com.projecthero.mod.rogue.RogueMod.initialize(); // v0.18.2: Rogue -- her suit, the steal list, damage, flight payload, her place in the Mutant pool
@@ -353,6 +354,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
 		com.projecthero.mod.kree.KreeWarshipMod.initialize(); // v0.18.7: Tier 4 dungeon, the Kree Warship (End outer islands)
+		com.projecthero.mod.atlantis.AtlantisMod.initialize(); // v0.18.7: Tier 4 dungeon, the Sunken Atlantean City (Charybdis)
 		com.projecthero.mod.space.SpaceMod.initialize(); // v0.17.7: space travel -- the Moon, Mars, the ringed giant, the belt
 		com.projecthero.mod.viltrumite.ViltrumiteMod.initialize(); // v0.18.7: the Viltrumite invasion (scout, outposts, bosses, Thragg)
 		com.projecthero.mod.server.ServerRules.initialize(); // v0.18.2 (user): per-dimension world borders + dimension locks
