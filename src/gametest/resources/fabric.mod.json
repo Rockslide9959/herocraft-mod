@@ -40,6 +40,7 @@
       "com.projecthero.mod.gametest.SiteUpgradeGameTests",
       "com.projecthero.mod.gametest.VaultDungeonGameTests",
       "com.projecthero.mod.gametest.VaultSitesGameTests",
+      "com.projecthero.mod.gametest.SubPenGameTests",
       "com.projecthero.mod.gametest.EyeBeamInstantV0177GameTests",
       "com.projecthero.mod.gametest.SpeedForceArmsV0177GameTests",
       "com.projecthero.mod.gametest.SkyFortressGameTests",

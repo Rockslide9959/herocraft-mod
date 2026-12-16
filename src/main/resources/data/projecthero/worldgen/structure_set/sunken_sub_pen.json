@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:sunken_sub_pen",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1807431,
+    "spacing": 72,
+    "separation": 28
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "projecthero:salvage_merc",
+    "projecthero:salvage_gunner",
+    "projecthero:sub_commander"
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=north,line=barracks,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0"
+    },
+    "facing=north,line=barracks,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1"
+    },
+    "facing=north,line=barracks,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2"
+    },
+    "facing=north,line=pen,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0"
+    },
+    "facing=north,line=pen,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1"
+    },
+    "facing=north,line=pen,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2"
+    },
+    "facing=east,line=barracks,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 90
+    },
+    "facing=east,line=barracks,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 90
+    },
+    "facing=east,line=barracks,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 90
+    },
+    "facing=east,line=pen,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 90
+    },
+    "facing=east,line=pen,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 90
+    },
+    "facing=east,line=pen,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 90
+    },
+    "facing=south,line=barracks,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 180
+    },
+    "facing=south,line=barracks,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 180
+    },
+    "facing=south,line=barracks,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 180
+    },
+    "facing=south,line=pen,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 180
+    },
+    "facing=south,line=pen,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 180
+    },
+    "facing=south,line=pen,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 180
+    },
+    "facing=west,line=barracks,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 270
+    },
+    "facing=west,line=barracks,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 270
+    },
+    "facing=west,line=barracks,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 270
+    },
+    "facing=west,line=pen,phase=0": {
+      "model": "projecthero:block/sub_pen_pump_0",
+      "y": 270
+    },
+    "facing=west,line=pen,phase=1": {
+      "model": "projecthero:block/sub_pen_pump_1",
+      "y": 270
+    },
+    "facing=west,line=pen,phase=2": {
+      "model": "projecthero:block/sub_pen_pump_2",
+      "y": 270
+    }
+  }
+}

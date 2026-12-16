@@ -3094,6 +3094,17 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Sunken Submarine Pen (underwater Tier 3) -- a sub-section too (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.sub_pen").withStyle(s -> s.withColor(com.projecthero.mod.subpen.SubPenClearing.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.sub_pen.body");
+			for (String part : new String[] { "route", "puzzle", "traps", "crew", "varga", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.sub_pen." + part);
+				para(lines, "projecthero.guide.hideouts.sub_pen." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.sub_pen.artifact");
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

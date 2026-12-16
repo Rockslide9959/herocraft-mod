@@ -350,6 +350,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.armor.TransformArmourLock.initialize(); // v0.18.2: no armour while a transformation is active
 		com.projecthero.mod.hideout.HideoutMod.initialize(); // v0.17.5: Tier 3 villain hideouts
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
+		com.projecthero.mod.subpen.SubPenMod.initialize(); // v0.18.7: underwater Tier 3 dungeon, the Sunken Submarine Pen
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
 		com.projecthero.mod.space.SpaceMod.initialize(); // v0.17.7: space travel -- the Moon, Mars, the ringed giant, the belt

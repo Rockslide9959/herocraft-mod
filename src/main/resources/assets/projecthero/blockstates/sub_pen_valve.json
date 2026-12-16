@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,line=barracks,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed"
+    },
+    "facing=north,line=barracks,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open"
+    },
+    "facing=north,line=pen,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed"
+    },
+    "facing=north,line=pen,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open"
+    },
+    "facing=east,line=barracks,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 90
+    },
+    "facing=east,line=barracks,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 90
+    },
+    "facing=east,line=pen,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 90
+    },
+    "facing=east,line=pen,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 90
+    },
+    "facing=south,line=barracks,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 180
+    },
+    "facing=south,line=barracks,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 180
+    },
+    "facing=south,line=pen,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 180
+    },
+    "facing=south,line=pen,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 180
+    },
+    "facing=west,line=barracks,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 270
+    },
+    "facing=west,line=barracks,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 270
+    },
+    "facing=west,line=pen,open=false": {
+      "model": "projecthero:block/sub_pen_valve_closed",
+      "y": 270
+    },
+    "facing=west,line=pen,open=true": {
+      "model": "projecthero:block/sub_pen_valve_open",
+      "y": 270
+    }
+  }
+}

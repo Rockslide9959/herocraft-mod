@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/sub_pen_pump_front_1",
+    "side": "projecthero:block/sub_pen_pump_side",
+    "top": "projecthero:block/sub_pen_pump_top"
+  }
+}

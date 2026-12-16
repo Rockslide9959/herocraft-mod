@@ -48,6 +48,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		}
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.gum_gum_fruit"));
+		// v0.18.7: the Sonar Compass -- Commander Varga's drop in the Sunken Submarine Pen
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.subpen.SubPenMod.SONAR_COMPASS),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.sonar_compass"));
 		// v0.18.7 Asta: where the five-leaf grimoire is and who it opens for
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.asta.AstaItems.FIVE_LEAF_GRIMOIRE),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.five_leaf_grimoire"));

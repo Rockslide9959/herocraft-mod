@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/depth_charge_rack_top",
+    "bottom": "projecthero:block/depth_charge_rack_bottom",
+    "side": "projecthero:block/depth_charge_rack_side"
+  }
+}

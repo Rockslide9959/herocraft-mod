@@ -46,7 +46,13 @@ public enum SyndicateSkin {
 	/** v0.17.5 The Vault: Warden Kross -- charcoal greatcoat, red trim, peaked officer cap, scarred face (over {@code thug_a}). */
 	VAULT_WARDEN_KROSS("vault/warden_kross", false),
 	/** v0.17.7 The Vault: the Riot Captain -- the riot kit in white and gold, captain chevrons, a striped helmet (over {@code thug_c}). */
-	VAULT_RIOT_CAPTAIN("vault/riot_captain", false);
+	VAULT_RIOT_CAPTAIN("vault/riot_captain", false),
+	/** v0.18.7 Sunken Submarine Pen: a salvage mercenary -- orange/black dry suit, diving mask (over {@code thug_c}, {@code scratchpad/v0187/gen_sub_pen.js}). */
+	SUB_PEN_MERC("sub_pen/salvage_merc", false),
+	/** v0.18.7 Sunken Submarine Pen: a salvage gunner -- the merc dry suit with a grey harness and a blue mask. */
+	SUB_PEN_GUNNER("sub_pen/salvage_gunner", false),
+	/** v0.18.7 Sunken Submarine Pen: Commander Varga -- black wetsuit, a steel cyborg arm, a brass diving helmet with a red visor (over {@code thug_a}). */
+	SUB_PEN_COMMANDER("sub_pen/commander_varga", false);
 
 	private final ResourceLocation texture;
 	private final boolean slim;

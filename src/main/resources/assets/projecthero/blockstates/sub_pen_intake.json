@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "line=barracks": {
+      "model": "projecthero:block/sub_pen_intake"
+    },
+    "line=pen": {
+      "model": "projecthero:block/sub_pen_intake"
+    }
+  }
+}
