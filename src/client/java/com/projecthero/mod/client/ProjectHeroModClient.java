@@ -166,6 +166,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.ArmourLockPayload.TYPE, (payload, context) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(payload.locked())); // v0.18.2: armour locked while transformed
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(false));
 		com.projecthero.mod.client.hideout.HideoutClient.initialize(); // v0.17.5: hideout mini-boss renderers, Cortex Shard reveal
+		com.projecthero.mod.client.prison.PrisonClient.initialize(); // v0.18.7: Supervillain Prison renderers
 		com.projecthero.mod.client.vaultdungeon.VaultDungeonClient.initialize(); // v0.17.5: The Vault's guards + Warden Kross (taser line)
 		com.projecthero.mod.client.skyfortress.SkyFortressClient.initialize(); // v0.17.7: Sky Fortress crew, Admiral Kestrel, missiles, shield layer
 		com.projecthero.mod.client.temple.TempleClient.initialize(); // v0.17.7: the Ancient Temple (temple mobs, Ankhatep, block layers)

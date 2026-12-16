@@ -36,6 +36,7 @@
       "com.projecthero.mod.gametest.TierOneFindsGameTests",
       "com.projecthero.mod.gametest.WorldPlacesGameTests",
       "com.projecthero.mod.gametest.VillainHideoutGameTests",
+      "com.projecthero.mod.gametest.SupervillainPrisonGameTests",
       "com.projecthero.mod.gametest.GuardRoleGameTests",
       "com.projecthero.mod.gametest.AbyssalRigGameTests",
       "com.projecthero.mod.gametest.AncientTempleGameTests",
