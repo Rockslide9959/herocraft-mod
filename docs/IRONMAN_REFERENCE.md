@@ -5158,3 +5158,11 @@ body reactions shouldnt be that strong ... the players head shouldnt snap from p
   8.3 -> 3.9 rad, left-leg direction reversals 21 -> 5.
 * Films replaced: `bent_stand`, `bent_run`, `bent_fall`, `straight_stand` (+ `bent_stand_before_after.mp4`). The close-up, jump,
   first-person and other Straight films are still round 1.
+
+### v0.18.7 round 3 -- Straight is the default (user)
+
+User: "This is much better but I like the straight limbs much better. Add those to the game please". `RepeaterPoseSettings` now
+defaults to Straight (`repeaterBentLimbs = false`), and a new `repeaterLimbsVersion` (2) moves every saved setting from before this
+change to Straight once (a file without the key reads 0: it cannot tell "never touched" from "picked Bent", and Bent was the default
+then). Bent stays one click away on the Stark Gear screen's Limbs button; its tooltip and the Guidebook say Straight is the default.
+Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`, `straight_fall`, `straight_close`, `straight_fp`.

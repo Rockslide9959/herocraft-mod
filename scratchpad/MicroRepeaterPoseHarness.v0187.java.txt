@@ -65,7 +65,7 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			String[] fl = Files.readString(flag).trim().split(" "); out = new File(fl[0]); if (fl.length > 1) { MODE = fl[1]; } LITE = fl.length > 2 && fl[2].equals("lite");
+			String[] fl = Files.readString(flag).trim().split(" "); out = new File(fl[0]); if (fl.length > 1) { MODE = fl[1]; } LITE = fl.length > 2 && fl[2].equals("lite"); REST = fl.length > 2 && fl[2].equals("rest");
 		} catch (Exception e) {
 			out = new File("screenshots");
 		}
@@ -286,6 +286,7 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 
 	private static String MODE = "bent";
 	private static boolean LITE = false;
+	private static boolean REST = false;
 
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
@@ -293,6 +294,21 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(bent);
 		int t = 0;
 		int L = 150;
+		if (REST) { // round 3 films: the rest of the set in this mode (running, jumping, falling, fold close-ups, first person)
+			t = shoot(mc, t, "run", "a_sprint", "run", "follow_side", 0, 130);
+			t = shoot(mc, t, "run", "b_shield", "run", "follow_side", 1, 130);
+			t = shoot(mc, t, "run", "c_reach", "run", "follow_side", 2, 130);
+			t = shoot(mc, t, "jump", "a_tuck", "jump", "follow_jump", 0, 140);
+			t = shoot(mc, t, "jump", "b_spread", "jump", "follow_jump", 1, 140);
+			t = shoot(mc, t, "fall", "a", "fall", "follow_fall", -1, 150);
+			t = shoot(mc, t, "close", "a_gauntlet", "stand", "gauntlet", 2, L);
+			t = shoot(mc, t, "close", "b_boot", "stand", "boot", 2, 90);
+			t = shoot(mc, t, "close", "c_chest", "stand", "chest", 2, 110);
+			t = shoot(mc, t, "fp", "a", "stand", "fp", 0, L);
+			final int e = t;
+			at(e, () -> { System.out.println("[HARNESS] done"); Runtime.getRuntime().halt(0); });
+			return;
+		}
 		if (LITE) { // round 2 films: the standing calls (+ running and falling in Bent)
 			t = shoot(mc, t, "stand", "a_catch", "stand", "three", 0, L);
 			t = shoot(mc, t, "stand", "b_brace", "stand", "side", 1, L);
