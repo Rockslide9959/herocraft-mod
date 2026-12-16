@@ -1467,6 +1467,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.structures.sky_fortress");
 			para(lines, "projecthero.guide.structures.sky_fortress.body");
+			// v0.18.7: the Kree Warship (Tier 4; detailed in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.kree_warship");
+			para(lines, "projecthero.guide.structures.kree_warship.body");
 			// v0.17.7: the eight villain hideouts (three new: Gravebound Crypt, Carnage Nest, Oathbreaker Keep)
 			blank(lines);
 			head(lines, "projecthero.guide.structures.hideouts");
@@ -1474,11 +1478,23 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.coral_temple");
+			para(lines, "projecthero.guide.structures.coral_temple.body");
+			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.abyssal_rig");
+			para(lines, "projecthero.guide.structures.abyssal_rig.body");
+			com.projecthero.mod.prison.PrisonGuide.addStructureLine(lines); // v0.18.7
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
 			para(lines, "projecthero.guide.structures.leviathan");
 			// v0.18.7: the Sunken Atlantean City (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.sunken_city");
+			blank(lines);
+			// v0.18.7: Mephisto's Hell Gate (Tier 4 dungeon in the Nether; full guide in Villain Hideouts)
+			para(lines, "projecthero.guide.structures.hell_gate");
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -2965,9 +2981,24 @@ public final class HeroPackGuide {
 						.append(Component.translatable("projecthero.guide.loot.site." + site.id).withStyle(ChatFormatting.GRAY)));
 			}
 			blank(lines);
+			// v0.18.7: annex layouts (undercroft / tower / side wing) and each site's set piece
+			head(lines, "projecthero.guide.loot.sites.layouts");
+			para(lines, "projecthero.guide.loot.sites.layouts.body");
+			blank(lines);
+			head(lines, "projecthero.guide.loot.setpieces");
+			for (com.projecthero.mod.loot.sites.SiteTheme site : com.projecthero.mod.loot.sites.SiteTheme.values()) {
+				lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
+						.append(Component.translatable("projecthero.guide.loot.setpiece." + site.id).withStyle(ChatFormatting.GRAY)));
+			}
+			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
+					.append(Component.translatable("projecthero.guide.loot.setpiece.grimoire_tower").withStyle(ChatFormatting.GRAY)));
+			blank(lines);
 			// v0.17.7: the Sky Fortress, a Tier 4 dungeon (com.projecthero.mod.skyfortress)
 			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
 					.append(Component.translatable("projecthero.guide.loot.dungeon.sky_fortress").withStyle(ChatFormatting.GRAY)));
+			// v0.18.7: the Kree Warship, a Tier 4 dungeon in the End (com.projecthero.mod.kree)
+			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
+					.append(Component.translatable("projecthero.guide.loot.dungeon.kree_warship").withStyle(ChatFormatting.GRAY)));
 			blank(lines);
 			head(lines, "projecthero.guide.loot.rarity");
 			para(lines, "projecthero.guide.loot.rarity.body");
@@ -2992,6 +3023,17 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.keycards");
 			para(lines, "projecthero.guide.loot.keycards.body");
+			// v0.18.7: hideout puzzles, secret rooms and traps (com.projecthero.mod.hideout.puzzle)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.puzzles");
+			para(lines, "projecthero.guide.loot.puzzles.body");
+			for (String pz : new String[] { "levers", "lights", "plates", "target", "hidden" }) {
+				lines.add(Component.literal(" • ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.guide.loot.puzzle." + pz).withStyle(ChatFormatting.GRAY)));
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.loot.traps");
+			para(lines, "projecthero.guide.loot.traps.body");
 			blank(lines);
 			head(lines, "projecthero.guide.loot.materials");
 			para(lines, "projecthero.guide.loot.materials.body");
@@ -3018,6 +3060,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: the Abyssal Research Rig (com.projecthero.mod.abyssalrig)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.abyssal_rig");
+			para(lines, "projecthero.guide.loot.abyssal_rig.body");
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.leviathan");
@@ -3026,6 +3072,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.sunken_city");
 			para(lines, "projecthero.guide.loot.sunken_city.body");
+			// v0.18.7: Mephisto's Hell Gate, the Nether's Tier 4 dungeon (com.projecthero.mod.hellgate)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.hell_gate");
+			para(lines, "projecthero.guide.loot.hell_gate.body");
 		}));
 
 		// v0.17.5: Villain Hideouts (CH_HIDEOUTS) -- the five Tier 3 lairs, clearing, the raid calm, traps, bosses, artifacts
@@ -3109,6 +3159,36 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.sub_pen.artifact");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; com.projecthero.mod.coraltemple) -- a sub-section too
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.coral_temple").withStyle(s -> s.withColor(com.projecthero.mod.coraltemple.CoralTempleMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.coral_temple.body");
+			for (String part : new String[] { "tide", "traps", "boss", "reward" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.coral_temple." + part);
+				para(lines, "projecthero.guide.hideouts.coral_temple." + part + ".body");
+			}
+			// v0.18.7: the Kree Warship (Tier 4, the End) -- a sub-section like the temple's (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.kree").withStyle(s -> s.withColor(com.projecthero.mod.kree.KreeWarshipMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.kree.body");
+			for (String part : new String[] { "decks", "shields", "traps", "crew", "commander", "secret", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.kree." + part);
+				para(lines, "projecthero.guide.hideouts.kree." + part + ".body");
+			}
+			// v0.18.7: the Abyssal Research Rig (Tier 4, underwater) -- a sub-section like the Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.abyssal_rig").withStyle(s -> s.withColor(com.projecthero.mod.abyssalrig.RigPressure.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.body");
+			for (String part : new String[] { "layout", "doors", "traps", "foes", "benthos", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.abyssal_rig." + part);
+				para(lines, "projecthero.guide.hideouts.abyssal_rig." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.artifact");
+			com.projecthero.mod.prison.PrisonGuide.addSection(lines); // v0.18.7: the Supervillain Prison
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4) -- a sub-section like the Ancient Temple
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.leviathan").withStyle(s -> s.withColor(com.projecthero.mod.leviathan.LeviathanMod.COLOUR).withBold(true)));
@@ -3139,6 +3219,17 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.sunken_city.crown");
+			// v0.18.7: Mephisto's Hell Gate (Tier 4, Nether) -- a sub-section like the temple (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.hell_gate").withStyle(s -> s.withColor(com.projecthero.mod.hellgate.HellGateClearing.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.hell_gate.body");
+			for (String part : new String[] { "wings", "traps", "contracts", "foes", "mephisto", "rider", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.hell_gate." + part);
+				para(lines, "projecthero.guide.hideouts.hell_gate." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.hell_gate.artifact");
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

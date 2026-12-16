@@ -265,3 +265,23 @@ rotten flesh, knights iron nuggets / arrows.
   night, each survival player in the Keep's biomes has a 1 in 6 chance that a knight + arbalist + squire patrol rides out
   24-40 blocks away (not persistent, not guards; never on Peaceful, with mob spawning off, with knights already within 64,
   or in a cleared Keep's calm).
+
+## v0.18.7: puzzle wing, secret room, traps
+
+Code: `com.projecthero.mod.hideout.puzzle` (`PuzzleLockBlock`, `CrusherTrapBlock`, `PuzzleWing`, `PuzzleBlocks`), hooked from
+`CrawlWing.puzzleWing(...)` / `CrawlWing.traps(...)` (all 8 overworld builders) and `space/structure/SpacePuzzleWings` (the two
+space templates, run from `SpaceTemplatePiece.postProcess`). Tests: `HideoutPuzzleGameTests` + counts in `VillainHideoutGameTests.hideoutChecks`.
+
+- **Puzzle wing** (`PuzzleWing`, frame x -4..4, z 0..16): a puzzle room (z 8..15, door at x 4, z 12) and, behind a gate wall
+  (z 7, gate x -1..1, y 1..3), the **secret room** (z 1..6) with the bonus chest (`chests/hideout_secret`) and two tier-1 barrels.
+  The `puzzle_lock` block (unbreakable) watches the inputs every 4 ticks; when solved it clears the gate and plays a grind.
+  Overworld hideouts put the frame at `(ax-7, ay, az+10)`, west of the gauntlet; the gauntlet wall is cut at `(ax-2, az+22)`.
+- **Puzzles:** LEVERS (candles show the code), LIGHTS (lever i flips lamps i and i+1), PLATES (candle order 1-4, a wrong step
+  resets and the arrow slits shoot; players only, so mobs can't spoil it), TARGET (shoot the target over the gate; bow + arrows
+  in a barrel), HIDDEN (bookshelf walls, one is the lock with a button). Hint signs: `projecthero.puzzle.hint.<kind>.1-4`.
+- **Faction table** (`CrawlWing.puzzleOf` / `trapsOf`): Kingpin HIDDEN/crusher, Oathbreaker HIDDEN/crusher+fire, Ultron LIGHTS/
+  crusher+fire, Apokolips PLATES/fire+pit, Gravebound PLATES/pit, Symbiote TARGET/pit, Carnage TARGET/fire, Frost LEVERS/pit+crusher.
+  Space: Pirate Outpost LEVERS + pit (hatch in the hub floor), Crashed Ship LIGHTS + fire crossfire (hatch from the deck).
+- **Traps:** pits use the Ancient Temple's `crumbling_floor` (shakes, drops, re-forms after 20 s) over magma + dripstone, 2 deep
+  (kept within the builders' minY = ay-3) with a ladder out; fire = plate-triggered dispensers of fire charges; crushers =
+  `crusher_trap` rams in the ceiling (cycle 40 ticks, 8 down, 9 damage + Slowness II, staggered phases, only when a player is in 32).

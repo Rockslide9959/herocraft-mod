@@ -138,6 +138,28 @@ public class VillainHideoutGameTests implements FabricGameTest {
 				}
 			}
 			helper.assertTrue(traps >= 2, faction + ": traps placed (got " + traps + ")");
+			// v0.18.7: the puzzle wing (one lock, the secret room's bonus chest) and the faction's gauntlet traps
+			int locks = 0, secret = 0, crumbling = 0, crushers = 0;
+			for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+				BlockState s = level.getBlockState(p);
+				if (s.is(com.projecthero.mod.hideout.puzzle.PuzzleBlocks.PUZZLE_LOCK)) {
+					locks++;
+					helper.assertTrue(level.getBlockEntity(p) instanceof com.projecthero.mod.hideout.puzzle.PuzzleLockBlock.Entity e
+							&& e.kind == com.projecthero.mod.hideout.worldgen.CrawlWing.puzzleOf(faction).kind, faction + ": the lock knows its puzzle");
+				} else if (s.is(com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR)) {
+					crumbling++;
+				} else if (s.is(com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUSHER)) {
+					crushers++;
+				} else if (s.is(Blocks.CHEST) && level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity c
+						&& c.getLootTable() != null && c.getLootTable().location().getPath().equals("chests/hideout_secret")) {
+					secret++;
+				}
+			}
+			helper.assertTrue(locks == 1, faction + ": one puzzle lock (got " + locks + ")");
+			helper.assertTrue(secret == 1, faction + ": the secret room's bonus chest (got " + secret + ")");
+			java.util.EnumSet<com.projecthero.mod.hideout.worldgen.CrawlWing.Trap> want = com.projecthero.mod.hideout.worldgen.CrawlWing.trapsOf(faction);
+			helper.assertTrue(!want.contains(com.projecthero.mod.hideout.worldgen.CrawlWing.Trap.PIT) || crumbling >= 6, faction + ": the pit's crumbling floor (" + crumbling + ")");
+			helper.assertTrue(!want.contains(com.projecthero.mod.hideout.worldgen.CrawlWing.Trap.CRUSHER) || crushers >= 6, faction + ": the crushers (" + crushers + ")");
 			// a keycard door and the guard roles (v0.18.7: no alarm zone, panels, cameras or wave points)
 			int locked = 0, alarmKit = 0;
 			for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {

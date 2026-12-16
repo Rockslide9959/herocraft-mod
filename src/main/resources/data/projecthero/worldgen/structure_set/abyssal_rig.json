@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:abyssal_rig",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1871803,
+    "spacing": 200,
+    "separation": 80,
+    "exclusion_zone": {
+      "other_set": "minecraft:ocean_monuments",
+      "chunk_count": 5
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:hell_gate",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1866603187,
+    "spacing": 64,
+    "separation": 26,
+    "exclusion_zone": {
+      "other_set": "projecthero:grimoire_tower",
+      "chunk_count": 10
+    }
+  }
+}

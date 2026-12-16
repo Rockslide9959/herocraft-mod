@@ -157,7 +157,8 @@ public class GrimoireTowerPiece extends StructurePiece {
 						int storeyRel = rel % STOREY;
 						boolean window = (storeyRel == 3 || storeyRel == 4) && ((int) Math.round(a / (Math.PI / 3))) % 2 == 0
 								&& Math.abs(a / (Math.PI / 3) - Math.round(a / (Math.PI / 3))) < 0.08;
-						boolean door = rel >= 1 && rel <= 3 && Math.abs(dz) <= 1 && dx > 0;
+						boolean door = rel >= 1 && rel <= 3 && Math.abs(dz) <= 1 && dx > 0
+								|| variant() == 2 && rel >= 1 && rel <= 3 && Math.abs(dx) <= 1 && dz < 0; // v0.18.7: the north gate
 						boolean crumble = y > top - 10 && noise(x, y, z, 7) < (y - (top - 10)) / 14.0 * ruin;
 						if (window || door || crumble || (y > top && noise(x, y, z, 8) < 0.5)) {
 							s = air;
@@ -165,8 +166,7 @@ public class GrimoireTowerPiece extends StructurePiece {
 					} else if (!isWall && r < WALL - 0.4) {
 						// storey floors (inner disc) and the roof (whole)
 						if (rel > 0 && rel % STOREY == 0 && (r < RAMP_IN || y == top)) {
-							s = noise(x, y, z, 3) < 0.15 ? Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState()
-									: noise(x, y, z, 4) < 0.5 ? Blocks.POLISHED_BLACKSTONE.defaultBlockState() : Blocks.DEEPSLATE_TILES.defaultBlockState();
+							s = floorBlock(x, y, z); // v0.18.7: the floor material differs per variant
 						}
 					}
 					level.setBlock(c.set(x, y, z), s, 2);
@@ -234,6 +234,7 @@ public class GrimoireTowerPiece extends StructurePiece {
 					AstaItems.GRIMOIRE_ASH.defaultBlockState());
 		}
 		spawnGuards(level, box, c);
+		extras(level, box, c); // v0.18.7: the variant's extra room and the sealed archive
 	}
 
 	private void decorateFloor(WorldGenLevel level, BoundingBox box, BlockPos.MutableBlockPos c, int f) {
@@ -320,6 +321,140 @@ public class GrimoireTowerPiece extends StructurePiece {
 			}
 			mob.setPersistenceRequired();
 			level.addFreshEntityWithPassengers(mob);
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.7: layout variants + the sealed archive
+
+	/** v0.18.7 variants: 0 a crypt under the tower, 1 a scriptorium beside the door tunnel, 2 an ossuary crypt and a north gate. */
+	public int variant() {
+		return (int) Math.floorMod(seed >>> 23, 3L);
+	}
+
+	/** The floor block of a storey disc for this variant. */
+	private BlockState floorBlock(int x, int y, int z) {
+		double n = noise(x, y, z, 4);
+		if (noise(x, y, z, 3) < 0.15) {
+			return Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+		}
+		return switch (variant()) {
+			case 1 -> n < 0.5 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.RED_NETHER_BRICKS.defaultBlockState();
+			case 2 -> n < 0.5 ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.POLISHED_BASALT.defaultBlockState();
+			default -> n < 0.5 ? Blocks.POLISHED_BLACKSTONE.defaultBlockState() : Blocks.DEEPSLATE_TILES.defaultBlockState();
+		};
+	}
+
+	/** Where the sealed archive's chest stands (world). */
+	public BlockPos archiveChestPos() {
+		return variant() == 1 ? new BlockPos(cx + WALL + 7, groundY + 1, cz + 7) : new BlockPos(cx - 4, groundY - 6, cz);
+	}
+
+	private void extras(WorldGenLevel level, BoundingBox box, BlockPos.MutableBlockPos c) {
+		BlockState air = Blocks.AIR.defaultBlockState();
+		if (variant() == 1) {
+			// the scriptorium south of the door tunnel: x WALL+1..WALL+8, z 2..8, a doorway from the tunnel
+			int x0 = cx + WALL + 1, x1 = cx + WALL + 8, z0 = cz + 2, z1 = cz + 8;
+			for (int x = x0; x <= x1; x++) {
+				for (int z = z0; z <= z1; z++) {
+					boolean shell = x == x0 || x == x1 || z == z0 || z == z1;
+					for (int y = groundY - 3; y < groundY; y++) {
+						BlockState s = inChunk(box, x, z) ? level.getBlockState(c.set(x, y, z)) : null;
+						if (s != null && (s.isAir() || !s.getFluidState().isEmpty())) {
+							level.setBlock(c, Blocks.BLACKSTONE.defaultBlockState(), 2);
+						}
+					}
+					place(level, box, c, x, groundY, z, floorBlock(x, groundY, z));
+					for (int y = groundY + 1; y <= groundY + 4; y++) {
+						place(level, box, c, x, y, z, shell ? wall(x, y, z) : air);
+					}
+					place(level, box, c, x, groundY + 5, z, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+				}
+			}
+			for (int y = groundY + 1; y <= groundY + 2; y++) {
+				place(level, box, c, cx + WALL + 4, y, z0, air);
+			}
+			archive(level, box, c, (cx + WALL + 4), groundY + 1, cz + 5, false);
+		} else {
+			// a crypt under the ground floor (radius 6, 5 high), a ladder down beside the central pillar
+			int fy = groundY - 6;
+			for (int dx = -7; dx <= 7; dx++) {
+				for (int dz = -7; dz <= 7; dz++) {
+					double r = Math.sqrt(dx * dx + dz * dz);
+					if (r > 7.3) {
+						continue;
+					}
+					int x = cx + dx, z = cz + dz;
+					boolean shell = r > 6.3;
+					place(level, box, c, x, fy - 1, z, floorBlock(x, fy - 1, z));
+					for (int y = fy; y < groundY; y++) {
+						place(level, box, c, x, y, z, shell ? wall(x, y, z) : air);
+					}
+				}
+			}
+			for (int y = fy; y < groundY; y++) {
+				place(level, box, c, cx, y, cz, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+			}
+			for (int y = fy; y <= groundY; y++) {
+				place(level, box, c, cx + 1, y, cz, Blocks.LADDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+			}
+			archive(level, box, c, cx - 3, fy, cz, variant() == 2);
+			if (variant() == 2) {
+				// the north gate: a second doorway and a short cut through any rock in front of it
+				for (int dz = -WALL - 1; dz >= -WALL - 2; dz--) {
+					for (int dx = -1; dx <= 1; dx++) {
+						for (int y = groundY + 1; y <= groundY + 3; y++) {
+							place(level, box, c, cx + dx, y, cz + dz, air);
+						}
+					}
+				}
+				for (int dz = -WALL; dz <= -WALL + 1; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						for (int y = groundY + 1; y <= groundY + 3; y++) {
+							place(level, box, c, cx + dx, y, cz + dz, air);
+						}
+					}
+				}
+				place(level, box, c, cx, groundY + 4, cz - WALL, Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState());
+			}
+		}
+	}
+
+	/**
+	 * The sealed archive (the set piece), centred on (x, y, z) at floor level {@code y} (first air): a ring of chiseled
+	 * bookshelves, a reading table with an enchanting table, soul-fire braziers, the archive chest; {@code bones} dresses it
+	 * as an ossuary instead (skull niches, bone blocks).
+	 */
+	private void archive(WorldGenLevel level, BoundingBox box, BlockPos.MutableBlockPos c, int x, int y, int z, boolean bones) {
+		for (int dz = -2; dz <= 2; dz++) {
+			for (int h = 0; h <= 2; h++) {
+				place(level, box, c, x - 2, y + h, z + dz, bones ? (h == 1 ? Blocks.SKELETON_SKULL.defaultBlockState() : Blocks.BONE_BLOCK.defaultBlockState())
+						: Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+			}
+		}
+		place(level, box, c, x, y, z, Blocks.ENCHANTING_TABLE.defaultBlockState());
+		place(level, box, c, x + 1, y, z - 1, Blocks.SOUL_CAMPFIRE.defaultBlockState());
+		place(level, box, c, x + 1, y, z + 1, Blocks.SOUL_CAMPFIRE.defaultBlockState());
+		place(level, box, c, x, y, z - 2, Blocks.LECTERN.defaultBlockState());
+		place(level, box, c, x, y + 3, z, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		place(level, box, c, x + 2, y + 2, z + 2, AstaItems.GRIMOIRE_ASH.defaultBlockState());
+		BlockPos chest = archiveChestPos();
+		if (inChunk(box, chest.getX(), chest.getZ())) {
+			level.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST), 2);
+			if (level.getBlockEntity(chest) instanceof ChestBlockEntity be) {
+				be.setLootTable(BuiltInLootTables.BASTION_TREASURE, seed ^ 0xA2C41FEL);
+			}
+		}
+		// a Fallen Mage keeps the archive
+		int gx = x + 2, gz = z;
+		if (inChunk(box, gx, gz)) {
+			FallenMage m = AstaItems.FALLEN_MAGE.create(level.getLevel());
+			if (m != null) {
+				m.moveTo(gx + 0.5, y, gz + 0.5, -90f, 0f);
+				m.finalizeSpawn(level, level.getCurrentDifficultyAt(c.set(gx, y, gz)), MobSpawnType.STRUCTURE, null);
+				m.setKind(2);
+				m.setPersistenceRequired();
+				level.addFreshEntityWithPassengers(m);
+			}
 		}
 	}
 

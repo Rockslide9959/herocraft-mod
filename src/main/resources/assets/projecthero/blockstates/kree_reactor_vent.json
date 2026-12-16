@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "stage=idle": {
+      "model": "projecthero:block/kree/kree_reactor_vent"
+    },
+    "stage=warn": {
+      "model": "projecthero:block/kree/kree_reactor_vent_warn"
+    },
+    "stage=vent": {
+      "model": "projecthero:block/kree/kree_reactor_vent_vent"
+    }
+  }
+}

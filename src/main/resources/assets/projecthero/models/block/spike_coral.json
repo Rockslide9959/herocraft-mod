@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "projecthero:block/spike_coral"
+  },
+  "render_type": "minecraft:cutout"
+}

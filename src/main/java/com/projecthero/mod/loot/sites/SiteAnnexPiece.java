@@ -55,8 +55,8 @@ public class SiteAnnexPiece extends StructurePiece {
 	static final int PORCH = 8;
 	/** v0.17.7: how far the back wing reaches (local z -13). */
 	static final int BACK = 13;
-	/** v0.17.7: the layout every new annex gets; annexes saved before the "Layout" tag load as 1 (the v0.17.5 plan). */
-	public static final int LAYOUT = 2;
+	/** v0.17.7: the layout every new annex gets (v0.18.7: 3, the variants + set piece; 2 still builds the v0.17.7 annex); annexes saved before the "Layout" tag load as 1 (the v0.17.5 plan). */
+	public static final int LAYOUT = 3;
 
 	private final SiteTheme theme;
 	private final int cx;
@@ -67,7 +67,7 @@ public class SiteAnnexPiece extends StructurePiece {
 	private final int layout;
 
 	public SiteAnnexPiece(SiteTheme theme, int centerX, int floorY, int centerZ, int rotation, long seed) {
-		super(SiteUpgrade.ANNEX_PIECE, 0, box(centerX, floorY, centerZ, rotation, LAYOUT));
+		super(SiteUpgrade.ANNEX_PIECE, 0, box(centerX, floorY, centerZ, rotation, LAYOUT, variantOf(seed)));
 		this.theme = theme;
 		this.cx = centerX;
 		this.cz = centerZ;
@@ -109,10 +109,11 @@ public class SiteAnnexPiece extends StructurePiece {
 		return layout;
 	}
 
-	private static BoundingBox box(int cx, int floorY, int cz, int rotation, int layout) {
+	private static BoundingBox box(int cx, int floorY, int cz, int rotation, int layout, int variant) {
 		int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
 		int back = layout >= 2 ? BACK : HZ;
-		for (int[] c : new int[][] { { -HX, -back }, { HX, -back }, { -HX, PORCH }, { HX, PORCH } }) {
+		int west = layout >= 3 && variant == WING ? -16 : -HX;
+		for (int[] c : new int[][] { { west, -back }, { HX, -back }, { west, PORCH }, { HX, PORCH } }) {
 			int x = cx + rx(rotation, c[0], c[1]);
 			int z = cz + rz(rotation, c[0], c[1]);
 			x0 = Math.min(x0, x);
@@ -122,7 +123,9 @@ public class SiteAnnexPiece extends StructurePiece {
 		}
 		// minY = the floor block: a beard_thin site (the Dig Site) then levels the ground flush with the floor; the
 		// basement and footing below it are still written (writes are clipped by x / z only)
-		return new BoundingBox(x0, floorY - 1, z0, x1, floorY + 8, z1);
+		int lo = layout >= 3 && variant == DEEP ? floorY - 8 : floorY - 1;
+		int hi = layout >= 3 && variant == TOWER ? floorY + 11 : floorY + 8;
+		return new BoundingBox(x0, lo, z0, x1, hi, z1);
 	}
 
 	public SiteTheme theme() {
@@ -163,7 +166,7 @@ public class SiteAnnexPiece extends StructurePiece {
 
 	/** v0.17.7: guards in the whole annex -- the squad, the Captain and the back-room guard. */
 	public int totalGuards() {
-		return layout >= 2 ? squadV2() + 2 : guardCount();
+		return layout >= 3 ? squadV2() + 3 : layout >= 2 ? squadV2() + 2 : guardCount();
 	}
 
 	/** Layout 2's squad: {@link #guardCount()} plus one (v0.18.7, in place of the alarm waves), at most one per post. */
@@ -219,6 +222,9 @@ public class SiteAnnexPiece extends StructurePiece {
 	public void build(WorldGenLevel level, BoundingBox box) {
 		if (layout >= 2) {
 			buildV2(level, box);
+			if (layout >= 3) {
+				buildV3(level, box); // v0.18.7
+			}
 			return;
 		}
 		Palette p = Palette.of(theme.style);
@@ -399,6 +405,237 @@ public class SiteAnnexPiece extends StructurePiece {
 		}
 		guardAt(level, box, theme.captainKind(), 3, -2, com.projecthero.mod.alarm.GuardRole.CAPTAIN);
 		guardAt(level, box, theme.backRoomKind(), -3, -8, null);
+	}
+
+	// ---------------------------------------------------------------- v0.18.7: layout 3 (three variants + a set piece)
+
+	/** v0.18.7 layout-3 variants: an undercroft below the hall, an upper storey over it, or a side wing west of it. */
+	public static final int DEEP = 0, TOWER = 1, WING = 2;
+
+	/** The variant a seed picks. */
+	public static int variantOf(long seed) {
+		return (int) Math.floorMod(seed >>> 23, 3L);
+	}
+
+	/** This annex's variant ({@link #DEEP}, {@link #TOWER}, {@link #WING}), or -1 before layout 3. */
+	public int variant() {
+		return layout >= 3 ? variantOf(seed) : -1;
+	}
+
+	/** Local origin (x, y offset from the floor, z) of the set-piece room's centre; the room is x -4..4, z -3..3 round it. */
+	private int[] setPieceOrigin() {
+		return switch (variant()) {
+			case DEEP -> new int[] { -1, -6, 0 };
+			case TOWER -> new int[] { -1, 5, 0 };
+			default -> new int[] { -11, 0, 0 };
+		};
+	}
+
+	/** v0.18.7: the set-piece room's guard post (world feet). */
+	public BlockPos setPieceGuardPos() {
+		int[] o = setPieceOrigin();
+		return at(o[0] + 4, floorY + o[1], o[2] + 3);
+	}
+
+	private void buildV3(WorldGenLevel level, BoundingBox box) {
+		Palette p = Palette.of(theme.style);
+		int f = floorY;
+		floorPattern(level, box, p, f);
+		int[] o = setPieceOrigin();
+		switch (variant()) {
+			case DEEP -> undercroft(level, box, p, f);
+			case TOWER -> upperStorey(level, box, p, f);
+			default -> sideWing(level, box, p, f);
+		}
+		setPiece(level, box, p, o[0], f + o[1], o[2]);
+		if (theme == SiteTheme.DIG_SITE) { // the trench's suspicious sand gets the desert pyramid's finds
+			for (int dx = -4; dx <= 4; dx++) {
+				for (int dz = -3; dz <= 3; dz++) {
+					BlockPos sp = at(o[0] + dx, f + o[1] - 2, o[2] + dz);
+					if (inBox(box, sp.getX(), sp.getZ()) && level.getBlockEntity(sp) instanceof net.minecraft.world.level.block.entity.BrushableBlockEntity b) {
+						b.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.DESERT_PYRAMID_ARCHAEOLOGY, seed ^ sp.asLong());
+					}
+				}
+			}
+		}
+		// a stash barrel in the room's back corner and the room's guard
+		BlockPos stash = at(o[0] - 4, f + o[1], o[2] - 3);
+		if (inBox(box, stash.getX(), stash.getZ())) {
+			level.setBlock(stash, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP), 2);
+			if (level.getBlockEntity(stash) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity c) {
+				c.setLootTable(com.projecthero.mod.hideout.worldgen.HideoutCanvas.table("chests/vault_tier1"), seed ^ stash.asLong());
+			}
+		}
+		BlockPos g = setPieceGuardPos();
+		if (inBox(box, g.getX(), g.getZ())) {
+			SiteGuards.spawn(level, theme.roster.get(0), g, yawOf(dir(Direction.NORTH)), 8, true, null);
+		}
+	}
+
+	/** The hall floor's pattern: a checkerboard (deep), a border (tower) or a runner from the door (wing). */
+	private void floorPattern(WorldGenLevel level, BoundingBox box, Palette p, int f) {
+		for (int x = -HX + 1; x <= HX - 1; x++) {
+			for (int z = -HZ + 1; z <= HZ - 1; z++) {
+				boolean alt = switch (variant()) {
+					case DEEP -> ((x + z) & 1) == 0;
+					case TOWER -> Math.abs(x) == HX - 1 || Math.abs(z) == HZ - 1;
+					default -> Math.abs(x) <= 1;
+				};
+				if (alt) {
+					put(level, box, x, f - 1, z, p.lintel);
+				}
+			}
+		}
+	}
+
+	private static Block stairsOf(Style s) {
+		return switch (s) {
+			case CAMP, ICE -> Blocks.SPRUCE_STAIRS;
+			case TEMPLE -> Blocks.SANDSTONE_STAIRS;
+			case CRYPT -> Blocks.COBBLED_DEEPSLATE_STAIRS;
+			case LAB, INFESTED, STATION -> Blocks.POLISHED_ANDESITE_STAIRS;
+			default -> Blocks.STONE_BRICK_STAIRS;
+		};
+	}
+
+	/** DEEP: an undercroft under the hall (interior x -5..5, z -3..3, 4 high), stairs down along x 4 from the hall. */
+	private void undercroft(WorldGenLevel level, BoundingBox box, Palette p, int f) {
+		int fy = f - 6;
+		for (int x = -HX; x <= HX; x++) {
+			for (int z = -4; z <= 4; z++) {
+				boolean shell = Math.abs(x) == HX || Math.abs(z) == 4;
+				put(level, box, x, fy - 1, z, p.floor);
+				put(level, box, x, fy + 4, z, p.secure);
+				for (int y = fy; y <= fy + 3; y++) {
+					put(level, box, x, y, z, shell ? p.secure : AIR);
+				}
+			}
+		}
+		BlockState step = stairsOf(theme.style).defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.SOUTH);
+		for (int k = 0; k <= 5; k++) {
+			int z = 4 - k, y = f - 1 - k;
+			put(level, box, 4, y, z, step);
+			for (int a = y + 1; a <= Math.min(y + 3, f + 2); a++) {
+				put(level, box, 4, a, z, AIR);
+			}
+		}
+		// a rail along the stair hole in the hall
+		for (int z = 1; z <= 3; z++) {
+			put(level, box, 3, f, z, railOf(theme.style));
+		}
+		put(level, box, -3, fy + 4, 0, theme.oldWorld() ? Blocks.SHROOMLIGHT.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState());
+		put(level, box, 4, fy + 4, -2, theme.oldWorld() ? Blocks.SHROOMLIGHT.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState());
+	}
+
+	private static BlockState railOf(Style s) {
+		return switch (s) {
+			case CAMP, ICE -> Blocks.SPRUCE_FENCE.defaultBlockState();
+			case TEMPLE -> Blocks.SANDSTONE_WALL.defaultBlockState();
+			case CRYPT -> Blocks.STONE_BRICK_WALL.defaultBlockState();
+			default -> Blocks.IRON_BARS.defaultBlockState();
+		};
+	}
+
+	/** TOWER: an upper storey over the hall (interior x -5..5, z -4..4), a ladder up at (5, 1), a side door east. */
+	private void upperStorey(WorldGenLevel level, BoundingBox box, Palette p, int f) {
+		BlockState window = theme.window != null ? theme.window.defaultBlockState() : p.window;
+		int u = f + 5; // the upper floor's first air
+		for (int x = -HX; x <= HX; x++) {
+			for (int z = -HZ; z <= HZ; z++) {
+				boolean edgeX = Math.abs(x) == HX, edgeZ = Math.abs(z) == HZ;
+				put(level, box, x, u - 1, z, edgeX || edgeZ ? p.roof : p.floor);
+				for (int y = u; y <= u + 3; y++) {
+					put(level, box, x, y, z, edgeX && edgeZ ? p.pillar : edgeX || edgeZ ? wallBlock(p, x, y, z) : AIR);
+				}
+				put(level, box, x, u + 4, z, p.roof);
+				if ((edgeX || edgeZ) && p.parapet != null && ((x + z) & 1) == 0) {
+					put(level, box, x, u + 5, z, p.parapet);
+				}
+			}
+		}
+		if (window != null) {
+			for (int y = u + 1; y <= u + 2; y++) {
+				for (int z : new int[] { -2, 2 }) {
+					put(level, box, -HX, y, z, window);
+					put(level, box, HX, y, z, window);
+				}
+				put(level, box, -3, y, HZ, window);
+				put(level, box, 3, y, HZ, window);
+				put(level, box, 0, y, -HZ, window);
+			}
+		}
+		// the hall's ceiling lamp, under the new floor
+		put(level, box, 0, f + 4, -2, theme.oldWorld() ? Blocks.SHROOMLIGHT.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState());
+		for (int y = f; y <= u - 1; y++) {
+			put(level, box, 5, y, 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.WEST));
+		}
+		BlockState lamp = theme.oldWorld() ? Blocks.SHROOMLIGHT.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState();
+		put(level, box, -3, u + 4, -1, lamp);
+		put(level, box, 3, u + 4, 2, lamp);
+		// the side door (east wall, z -1)
+		put(level, box, HX, f, -1, AIR);
+		put(level, box, HX, f + 1, -1, AIR);
+		put(level, box, HX, f + 2, -1, p.lintel);
+	}
+
+	/** WING: a side wing west of the hall (interior x -15..-7, z -3..3) with its own outer door at (-11, 4); a wide front door. */
+	private void sideWing(WorldGenLevel level, BoundingBox box, Palette p, int f) {
+		BlockState window = theme.window != null ? theme.window.defaultBlockState() : p.window;
+		for (int x = -16; x <= -HX; x++) {
+			for (int z = -4; z <= 4; z++) {
+				boolean edge = x == -16 || x == -HX || Math.abs(z) == 4;
+				footing(level, box, x, z, f - 2, p.foundation, 14);
+				put(level, box, x, f - 1, z, p.floor);
+				for (int y = f; y <= f + 3; y++) {
+					if (x != -HX) {
+						put(level, box, x, y, z, edge ? ((x == -16 && Math.abs(z) == 4) ? p.pillar : wallBlock(p, x, y, z)) : AIR);
+					}
+				}
+				for (int y = f + 4; y <= f + 6; y++) {
+					if (x != -HX) {
+						put(level, box, x, y, z, y == f + 4 ? p.roof : AIR);
+					}
+				}
+				if (edge && x != -HX && p.parapet != null && ((x + z) & 1) == 0) {
+					put(level, box, x, f + 5, z, p.parapet);
+				}
+			}
+		}
+		if (window != null) {
+			for (int y = f + 1; y <= f + 2; y++) {
+				put(level, box, -13, y, 4, window);
+				put(level, box, -9, y, 4, window);
+				put(level, box, -11, y, -4, window);
+			}
+		}
+		// through the hall's west wall (clearing whatever furniture stood there) and the wing's outer door
+		for (int y = f; y <= f + 2; y++) {
+			put(level, box, -HX + 1, y, 1, AIR);
+		}
+		put(level, box, -HX, f, 1, AIR);
+		put(level, box, -HX, f + 1, 1, AIR);
+		put(level, box, -HX, f + 2, 1, p.lintel);
+		put(level, box, -11, f, 4, AIR); // the outer door faces the same way as the front door
+		put(level, box, -11, f + 1, 4, AIR);
+		put(level, box, -11, f + 2, 4, p.lintel);
+		BlockState lamp = theme.oldWorld() ? Blocks.SHROOMLIGHT.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState();
+		put(level, box, -11, f + 4, 0, lamp);
+		// the wide front door
+		for (int x = -1; x <= 1; x += 2) {
+			put(level, box, x, f, HZ, AIR);
+			put(level, box, x, f + 1, HZ, AIR);
+			put(level, box, x, f + 2, HZ, p.lintel);
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.7: the set pieces
+
+	/**
+	 * The site's set piece in the room round local (ox, fy, oz): x ox-4..ox+4, z oz-3..oz+3, floor first air fy, 4 high.
+	 * The back-left corner (stash) and front-right corner (guard) are left free.
+	 */
+	private void setPiece(WorldGenLevel level, BoundingBox box, Palette p, int ox, int fy, int oz) {
+		SetPieces.draw(theme, (dx, dy, dz, s) -> put(level, box, ox + dx, fy + dy, oz + dz, s), seed);
 	}
 
 	private void guardAt(WorldGenLevel level, BoundingBox box, SiteGuards.Kind kind, int lx, int lz, com.projecthero.mod.alarm.GuardRole role) {

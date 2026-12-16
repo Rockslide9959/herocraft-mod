@@ -1,0 +1,47 @@
+{
+  "textures": {
+    "side": "minecraft:block/piston_side",
+    "back": "minecraft:block/piston_bottom",
+    "face": "minecraft:block/piston_top",
+    "particle": "minecraft:block/piston_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#side",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#side",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#side",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#back",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#face"
+        }
+      }
+    }
+  ]
+}

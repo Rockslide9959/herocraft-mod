@@ -18,6 +18,7 @@ public final class HideoutMod {
 
 	public static void initialize() {
 		HideoutBlocks.initialize();
+		com.projecthero.mod.hideout.puzzle.PuzzleBlocks.initialize(); // v0.18.7 puzzle locks, crushers, crumbling floors
 		HideoutItems.initialize();
 		HideoutEntityTypes.initialize();
 		HideoutWorldgen.initialize();

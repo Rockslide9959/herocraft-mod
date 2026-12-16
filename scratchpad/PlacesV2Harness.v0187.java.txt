@@ -1,0 +1,576 @@
+// v0.18.7 places v2 film harness (Tier 2 site layouts + set pieces, Grimoire Tower variants, hideout puzzle wings + traps,
+// space hideouts). To use: copy to src/client/java/com/projecthero/mod/client/PlacesV2Harness.java, add
+// "com.projecthero.mod.client.PlacesV2Harness" to fabric.mod.json client entrypoints, write run/placesv2.flag = <out dir>,
+// run node scratchpad/low_graphics_options.js run/options.txt, then ./gradlew runClient. Remove both from src before committing.
+// Then: node scratchpad/places_v2_film_v0187.js <out dir>
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.asta.worldgen.GrimoireTowerPiece;
+import com.projecthero.mod.hideout.HideoutFaction;
+import com.projecthero.mod.hideout.HideoutState;
+import com.projecthero.mod.hideout.puzzle.PuzzleBlocks;
+import com.projecthero.mod.hideout.puzzle.PuzzleLockBlock;
+import com.projecthero.mod.hideout.worldgen.HideoutPiece;
+import com.projecthero.mod.loot.sites.SiteAnnexPiece;
+import com.projecthero.mod.loot.sites.SiteTheme;
+import com.projecthero.mod.loot.sites.SiteUpgrade;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/PlacesV2Harness.v0187.java.txt. */
+public final class PlacesV2Harness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+	private static boolean filmsOnly;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("placesv2.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] fl = Files.readString(flag).trim().split("\\R");
+			out = new File(fl[0].trim());
+			filmsOnly = fl.length > 1 && fl[1].trim().equals("films");
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(PlacesV2Harness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_500_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "placesv2-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc, String film, int n) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		new File(new File(out, film), "screenshots").mkdirs();
+		Screenshot.grab(new File(out, film), String.format("f%04d.png", n), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static void look(Minecraft mc, Vec3 cam, Vec3 at, boolean gui) {
+		mc.options.hideGui = !gui;
+		Vec3 d = at.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		server(mc, p -> {
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(cam.x, cam.y - 1.62, cam.z, yaw, pitch);
+		});
+	}
+
+	static void freezeNear(ServerPlayer p) {
+		for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(120))) {
+			m.setNoAi(true);
+		}
+	}
+
+	static void pad(ServerLevel level, BlockPos c, int r, int down, int up, BlockState top) {
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				for (int y = -down; y <= up; y++) {
+					level.setBlock(c.offset(x, y, z), y < 0 ? Blocks.STONE.defaultBlockState() : y == 0 ? top : Blocks.AIR.defaultBlockState(), 2 | 16);
+				}
+			}
+		}
+	}
+
+	/** A camera move: eye and look-at waypoints, {@code per} frames between each, filmed one frame a tick. Returns the end tick. */
+	static int film(Minecraft mc, int k, String name, Vec3[] eyes, Vec3[] looks, int per, Runnable[] events, int[] eventFrames) {
+		int n = 0;
+		for (int s = 0; s < eyes.length - 1; s++) {
+			for (int i = 0; i < per; i++) {
+				double t = i / (double) per;
+				Vec3 e = eyes[s].lerp(eyes[s + 1], t), l = looks[s].lerp(looks[s + 1], t);
+				final int fn = n;
+				at(k + n * 2, () -> look(mc, e, l, false));
+				at(k + n * 2 + 1, () -> frame(mc, name, fn));
+				n++;
+			}
+		}
+		if (events != null) {
+			for (int i = 0; i < events.length; i++) {
+				at(k + eventFrames[i] * 2, events[i]);
+			}
+		}
+		return k + n * 2 + 6;
+	}
+
+	static int variantFor(SiteTheme t) {
+		return switch (t) {
+			case GAMMA_LAB, KRYPTONITE_CRATER -> SiteAnnexPiece.DEEP;
+			case TOMB_OF_NABU, POWER_STATION -> SiteAnnexPiece.TOWER;
+			case NOVA_POD_SITE, VIGILANTE_SAFEHOUSE -> SiteAnnexPiece.WING;
+			default -> t.ordinal() % 3;
+		};
+	}
+
+	static long seedFor(SiteTheme t) {
+		long seed = 0x51717L * (t.ordinal() + 1);
+		while (SiteAnnexPiece.variantOf(seed) != variantFor(t)) {
+			seed += 1L << 23;
+		}
+		return seed;
+	}
+
+	static BlockPos siteCentre(SiteTheme t) {
+		return new BlockPos(400 + t.ordinal() * 72, 100, 0);
+	}
+
+	/** The set-piece room's centre, local to the annex (rotation 0: local = world offset). */
+	static Vec3 room(int variant) {
+		return switch (variant) {
+			case SiteAnnexPiece.DEEP -> new Vec3(-1, -6, 0);
+			case SiteAnnexPiece.TOWER -> new Vec3(-1, 5, 0);
+			default -> new Vec3(-11, 0, 0);
+		};
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(854, 480);
+				mc.execute(PlacesV2Harness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set(80);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 60, 0, false, false));
+			});
+			buildPlan(mc);
+		}
+		if (t < 50) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		int k = 1;
+		// ================================================================ the 19 Tier 2 sites
+		for (SiteTheme theme : SiteTheme.values()) {
+			if (filmsOnly) { // v2 re-film: the Gamma Lab walkthrough is already good
+				continue;
+			}
+			BlockPos c = siteCentre(theme);
+			Vec3 b = new Vec3(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+			int var = variantFor(theme);
+			String tag = "site_" + String.format("%02d", theme.ordinal() + 1) + "_" + theme.id + "_" + new String[] { "undercroft", "tower", "wing" }[var];
+			at(k, () -> look(mc, b.add(-12, 9, 20), b.add(0, 1, -3), false));
+			at(k + 30, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				BlockState top = switch (theme.style) {
+					case ICE -> Blocks.SNOW_BLOCK.defaultBlockState();
+					case TEMPLE -> Blocks.SAND.defaultBlockState();
+					default -> Blocks.GRASS_BLOCK.defaultBlockState();
+				};
+				pad(level, c, 26, 12, 18, top);
+				SiteUpgrade.buildAll(level, new SiteAnnexPiece(theme, c.getX(), c.getY() + 1, c.getZ(), 0, seedFor(theme)));
+			}));
+			at(k + 50, () -> server(mc, PlacesV2Harness::freezeNear));
+			Vec3 front = var == SiteAnnexPiece.WING ? b.add(-13, 6, 19) : b.add(-6, 6, 19);
+			Vec3 frontAt = var == SiteAnnexPiece.WING ? b.add(-6, 2, 0) : b.add(0, var == SiteAnnexPiece.TOWER ? 4 : 2, -2);
+			at(k + 60, () -> look(mc, front, frontAt, false));
+			at(k + 100, () -> shot(mc, tag + "_1_front"));
+			Vec3 side = var == SiteAnnexPiece.WING ? b.add(-30, 7, -8) : b.add(22, 7, -10);
+			Vec3 sideAt = var == SiteAnnexPiece.WING ? b.add(-9, 2, -2) : b.add(0, var == SiteAnnexPiece.TOWER ? 4 : 2, -4);
+			at(k + 104, () -> look(mc, side, sideAt, false));
+			at(k + 140, () -> shot(mc, tag + "_2_side"));
+			Vec3 r = b.add(room(var));
+			at(k + 144, () -> look(mc, r.add(4.0, 2.6, -2.0), r.add(-2.5, 0.3, 1.0), false));
+			at(k + 180, () -> shot(mc, tag + "_3_inside_set_piece"));
+			if (var == SiteAnnexPiece.DEEP) {
+				at(k + 184, () -> look(mc, b.add(1.0, 2.4, 4.0), b.add(4.0, -3.5, -0.5), false));
+				at(k + 214, () -> shot(mc, tag + "_4_stairs_down"));
+			} else if (var == SiteAnnexPiece.TOWER) {
+				at(k + 184, () -> look(mc, b.add(2.0, 2.0, 3.5), b.add(5.0, 4.5, 1.0), false));
+				at(k + 214, () -> shot(mc, tag + "_4_ladder_up"));
+			} else {
+				at(k + 184, () -> look(mc, b.add(-2.5, 2.2, 3.5), b.add(-8, 1.2, 0.5), false));
+				at(k + 214, () -> shot(mc, tag + "_4_doorway_to_wing"));
+			}
+			k += 220;
+		}
+		// walkthrough: the Gamma Lab's undercroft (door -> hall -> stairs -> containment cell)
+		{
+			BlockPos c = siteCentre(SiteTheme.GAMMA_LAB);
+			Vec3 b = new Vec3(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5);
+			at(k, () -> server(mc, p -> {
+				for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(c).inflate(30))) {
+					m.discard(); // the walkthrough shows the rooms, not a guard's back
+				}
+			}));
+			k = film(mc, k + 4, "walk_gamma_lab_undercroft",
+					new Vec3[] { b.add(0, 1.6, 12), b.add(0, 1.6, 5.5), b.add(2.0, 1.6, 4.0), b.add(4.0, 1.4, 4.5), b.add(4.0, -1.2, 2.0),
+							b.add(4.0, -3.9, -1.0), b.add(4.0, -4.4, -2.5), b.add(3.0, -4.4, -2.5) },
+					new Vec3[] { b.add(0, 1.4, 0), b.add(2, 1.0, 0), b.add(4, 0.5, 2), b.add(4, -2.5, 0), b.add(4, -4.5, -2),
+							b.add(3, -5.0, -3), b.add(-1, -5.0, -1.5), b.add(-1.5, -5.0, -1) },
+					12, null, null);
+		}
+		// ================================================================ the Grimoire Tower variants
+		int[] gx = new int[3];
+		for (int v = 0, cx = 3000; v < 3; cx += 80) {
+			long seed = ((long) cx * 341873128712L) ^ ((long) 3000 * 132897987541L) ^ 0x415354414C4CL;
+			if ((int) Math.floorMod(seed >>> 23, 3L) == v) {
+				gx[v++] = cx;
+			}
+		}
+		for (int v = 0; v < (filmsOnly ? 0 : 3); v++) {
+			final int cx = gx[v], cz = 3000, gy = 100, vv = v;
+			BlockPos c = new BlockPos(cx, gy, cz);
+			Vec3 b = new Vec3(cx + 0.5, gy, cz + 0.5);
+			String tag = "grimoire_tower_" + new String[] { "crypt", "scriptorium", "ossuary_north_gate" }[v];
+			at(k, () -> look(mc, b.add(32, 16, 14), b.add(0, 12, 0), false));
+			at(k + 30, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				pad(level, c, 30, 14, 60, Blocks.NETHERRACK.defaultBlockState());
+				GrimoireTowerPiece piece = new GrimoireTowerPiece(cx, gy, cz);
+				System.out.println("[HARNESS] grimoire variant " + piece.variant() + " want " + vv);
+				BoundingBox bb = piece.getBoundingBox();
+				piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.random, bb, new ChunkPos(c), c);
+			}));
+			at(k + 60, () -> server(mc, PlacesV2Harness::freezeNear));
+			at(k + 110, () -> shot(mc, tag + "_1_front"));
+			Vec3 side = v == 2 ? b.add(6, 8, -30) : b.add(-28, 14, 20);
+			Vec3 sideAt = b.add(0, v == 2 ? 3 : 12, v == 2 ? -9 : 0);
+			at(k + 114, () -> look(mc, side, sideAt, false));
+			at(k + 150, () -> shot(mc, tag + "_2_side"));
+			if (v == 1) {
+				at(k + 154, () -> look(mc, b.add(16.3, 3.2, 3.2), b.add(11.5, 1.0, 6.5), false));
+			} else {
+				at(k + 154, () -> look(mc, b.add(4.0, -3.4, 3.2), b.add(-3.0, -5.5, 0), false));
+			}
+			at(k + 190, () -> shot(mc, tag + "_3_inside_archive"));
+			k += 196;
+		}
+		// ================================================================ the 8 overworld hideouts: puzzle room, secret room, traps
+		HideoutFaction[] facs = HideoutFaction.values();
+		for (int i = 0; i < facs.length; i++) {
+			HideoutFaction f = facs[i];
+			if (filmsOnly && f != HideoutFaction.FROST && f != HideoutFaction.ULTRON) {
+				continue;
+			}
+			BlockPos origin = new BlockPos(6000 + i * 192, 60, 0);
+			final BlockPos[] found = new BlockPos[4]; // lock, chest, crusher, crumbling
+			final BoundingBox[] box = new BoundingBox[1];
+			at(k, () -> look(mc, Vec3.atCenterOf(origin).add(40, 30, 40), Vec3.atCenterOf(origin), false));
+			at(k + 30, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				HideoutState.get(level).resetForTest();
+				HideoutPiece piece = new HideoutPiece(f, origin, net.minecraft.world.level.block.Rotation.NONE);
+				piece.buildAll(level);
+				box[0] = piece.getBoundingBox();
+				BoundingBox bb = box[0];
+				for (BlockPos q : BlockPos.betweenClosed(bb.minX(), bb.minY() - 14, bb.minZ(), bb.maxX(), bb.maxY(), bb.maxZ())) {
+					BlockState s = level.getBlockState(q);
+					if (s.is(PuzzleBlocks.PUZZLE_LOCK)) {
+						found[0] = q.immutable();
+					} else if (s.is(Blocks.CHEST) && level.getBlockEntity(q) instanceof RandomizableContainerBlockEntity ch && ch.getLootTable() != null
+							&& ch.getLootTable().location().getPath().equals("chests/hideout_secret")) {
+						found[1] = q.immutable();
+					} else if (found[2] == null && s.is(PuzzleBlocks.CRUSHER)) {
+						found[2] = q.immutable();
+					} else if (found[3] == null && s.is(com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR)) {
+						found[3] = q.immutable();
+					}
+				}
+				System.out.println("[HARNESS] hideout " + f + " box " + bb + " lock " + found[0] + " chest " + found[1] + " crusher " + found[2] + " pit " + found[3]);
+			}));
+			at(k + 60, () -> server(mc, PlacesV2Harness::freezeNear));
+			at(k + 64, () -> {
+				BoundingBox bb = box[0];
+				if (bb != null) {
+					look(mc, new Vec3(bb.maxX() + 14, bb.maxY() + 12, bb.maxZ() + 14), Vec3.atCenterOf(bb.getCenter()), false);
+				}
+			});
+			String tag = "hideout_" + (i + 1) + "_" + f.structurePath();
+			at(k + 110, () -> shot(mc, tag + "_1_outside"));
+			// the puzzle room: frame origin = the bonus chest - (0, 1, 2) (rotation NONE)
+			at(k + 114, () -> {
+				if (found[1] != null) {
+					Vec3 o = Vec3.atLowerCornerOf(found[1].offset(0, -1, -2));
+					look(mc, o.add(3.3, 3.0, 14.6), o.add(-0.5, 1.6, 7.5), false);
+				}
+			});
+			at(k + 150, () -> shot(mc, tag + "_2_puzzle_room"));
+			if (!filmsOnly) at(k + 152, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				if (found[0] != null && level.getBlockEntity(found[0]) instanceof PuzzleLockBlock.Entity e) {
+					e.solve(level, found[0], level.getBlockState(found[0]));
+				}
+			}));
+			at(k + 156, () -> {
+				if (found[1] != null) {
+					Vec3 o = Vec3.atLowerCornerOf(found[1].offset(0, -1, -2));
+					look(mc, o.add(2.6, 2.7, 9.8), o.add(0.3, 1.0, 2.5), false);
+				}
+			});
+			at(k + 190, () -> shot(mc, tag + "_3_secret_room_open"));
+			at(k + 194, () -> {
+				if (found[2] != null) {
+					Vec3 cr = Vec3.atLowerCornerOf(found[2]);
+					look(mc, cr.add(0.5, -1.3, 6.0), cr.add(0.5, -2.2, 0.5), false);
+				} else if (found[3] != null) {
+					Vec3 pt = Vec3.atLowerCornerOf(found[3]);
+					look(mc, pt.add(0.5, 2.6, -4.0), pt.add(0.5, 0, 1.0), false);
+				}
+			});
+			at(k + 230, () -> shot(mc, tag + "_4_trap"));
+			if (found != null) {
+				at(k + 232, () -> {
+					if (found[2] != null && found[3] != null) {
+						Vec3 pt = Vec3.atLowerCornerOf(found[3]);
+						look(mc, pt.add(0.5, 2.6, -4.0), pt.add(0.5, 0, 1.0), false);
+					}
+				});
+				at(k + 266, () -> {
+					if (found[2] != null && found[3] != null) {
+						shot(mc, tag + "_5_pit");
+					}
+				});
+			}
+			// films: the Frost Giant Hall's puzzle opening, and the Ultron Forge's crushers
+			if (f == HideoutFaction.FROST || f == HideoutFaction.ULTRON) {
+				int start = k + 270;
+				if (f == HideoutFaction.FROST) {
+					at(start, () -> server(mc, p -> {
+						ServerLevel level = p.serverLevel();
+						HideoutState.get(level).resetForTest();
+						if (!filmsOnly) {
+							new HideoutPiece(f, origin, net.minecraft.world.level.block.Rotation.NONE).buildAll(level); // re-seal it
+						}
+						freezeNear(p);
+					}));
+					final int base = start + 20;
+					// waypoints are set when the frames run (the chest is found by then)
+					for (int n = 0; n < 72; n++) {
+						final int fn = n;
+						at(base + n * 2, () -> {
+							if (found[1] == null) {
+								return;
+							}
+							Vec3 o = Vec3.atLowerCornerOf(found[1].offset(0, -1, -2));
+							Vec3 e, l;
+							if (fn < 24) {
+								double t = fn / 24.0;
+								e = o.add(3.3, 3.0, 14.6).lerp(o.add(0.5, 2.4, 11.0), t);
+								l = o.add(-0.5, 1.6, 7.5);
+							} else if (fn < 36) {
+								e = o.add(0.5, 2.4, 11.0);
+								l = o.add(0.5, 2.0, 7.0);
+							} else {
+								double t = (fn - 36) / 36.0;
+								e = o.add(0.5, 2.4, 11.0).lerp(o.add(0.5, 2.0, 5.2), t);
+								l = o.add(0.5, 1.4, 7.0).lerp(o.add(0.3, 0.8, 1.5), t);
+							}
+							look(mc, e, l, false);
+						});
+						at(base + n * 2 + 1, () -> frame(mc, "film_frost_puzzle_secret_room", fn));
+					}
+					at(base + 26 * 2, () -> server(mc, p -> {
+						ServerLevel level = p.serverLevel();
+						if (found[0] != null && level.getBlockEntity(found[0]) instanceof PuzzleLockBlock.Entity e) {
+							e.solve(level, found[0], level.getBlockState(found[0]));
+						}
+					}));
+					k = base + 72 * 2 + 10;
+				} else {
+					at(start, () -> {
+						if (found[2] != null) {
+							Vec3 cr = Vec3.atLowerCornerOf(found[2]);
+							look(mc, cr.add(1.0, -1.1, 7.0), cr.add(0.5, -2.2, 0.0), false);
+						}
+					});
+					for (int n = 0; n < 90; n++) {
+						final int fn = n;
+						at(start + 20 + n, () -> frame(mc, "film_ultron_crushers", fn));
+					}
+					k = start + 120;
+				}
+			} else {
+				k += 272;
+			}
+		}
+		// ================================================================ the space hideouts (templates placed in the overworld)
+		String[] space = { "space/pirate_outpost", "space/crashed_ship" };
+		for (int i = 0; i < (filmsOnly ? 0 : space.length); i++) {
+			String path = space[i];
+			BlockPos tp = new BlockPos(8000 + i * 128, 80, 0);
+			final BlockPos[] found = new BlockPos[2];
+			final net.minecraft.core.Vec3i[] size = new net.minecraft.core.Vec3i[1];
+			at(k, () -> look(mc, Vec3.atCenterOf(tp).add(-20, 30, -20), Vec3.atCenterOf(tp).add(20, 0, 20), false));
+			at(k + 30, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				var tmpl = level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath("projecthero", path));
+				if (tmpl.isEmpty()) {
+					System.out.println("[HARNESS] no template " + path);
+					return;
+				}
+				StructurePlaceSettings s = new StructurePlaceSettings();
+				tmpl.get().placeInWorld(level, tp, tp, s, level.random, 2);
+				size[0] = tmpl.get().getSize();
+				BoundingBox bb = new BoundingBox(tp.getX() - 40, tp.getY() - 40, tp.getZ() - 40, tp.getX() + size[0].getX() + 40, tp.getY() + size[0].getY() + 40,
+						tp.getZ() + size[0].getZ() + 40);
+				com.projecthero.mod.space.structure.SpacePuzzleWings.build(level, bb, path, s, tp);
+				for (BlockPos q : BlockPos.betweenClosed(bb.minX(), bb.minY(), bb.minZ(), bb.maxX(), bb.maxY(), bb.maxZ())) {
+					BlockState st = level.getBlockState(q);
+					if (st.is(PuzzleBlocks.PUZZLE_LOCK)) {
+						found[0] = q.immutable();
+					} else if (st.is(Blocks.CHEST) && level.getBlockEntity(q) instanceof RandomizableContainerBlockEntity ch && ch.getLootTable() != null
+							&& ch.getLootTable().location().getPath().equals("chests/hideout_secret")) {
+						found[1] = q.immutable();
+					}
+				}
+				System.out.println("[HARNESS] space " + path + " size " + size[0] + " lock " + found[0] + " chest " + found[1]);
+				freezeNear(p);
+			}));
+			at(k + 40, () -> {
+				if (size[0] != null) {
+					Vec3 cen = Vec3.atLowerCornerOf(tp).add(size[0].getX() / 2.0, size[0].getY() / 2.0, size[0].getZ() / 2.0);
+					look(mc, cen.add(size[0].getX() * 0.9, size[0].getY() * 0.6, size[0].getZ() * 0.9), cen, false);
+				}
+			});
+			String tag = "space_" + path.substring(6);
+			at(k + 90, () -> shot(mc, tag + "_1_outside"));
+			at(k + 94, () -> {
+				if (found[1] != null) {
+					Vec3 o = Vec3.atLowerCornerOf(found[1].offset(0, -1, -2));
+					look(mc, o.add(3.3, 3.0, 14.6), o.add(-0.5, 1.6, 7.5), false);
+				}
+			});
+			at(k + 130, () -> shot(mc, tag + "_2_puzzle_room"));
+			at(k + 132, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				if (found[0] != null && level.getBlockEntity(found[0]) instanceof PuzzleLockBlock.Entity e) {
+					e.solve(level, found[0], level.getBlockState(found[0]));
+				}
+			}));
+			at(k + 136, () -> {
+				if (found[1] != null) {
+					Vec3 o = Vec3.atLowerCornerOf(found[1].offset(0, -1, -2));
+					look(mc, o.add(2.6, 2.7, 9.8), o.add(0.3, 1.0, 2.5), false);
+				}
+			});
+			at(k + 170, () -> shot(mc, tag + "_3_secret_room_open"));
+			k += 176;
+		}
+		at(k + 10, () -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("PLACESV2_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18077L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

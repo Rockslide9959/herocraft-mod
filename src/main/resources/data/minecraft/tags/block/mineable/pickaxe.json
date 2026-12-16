@@ -91,6 +91,11 @@
     "projecthero:viltrumite_hull",
     "projecthero:viltrumite_hull_lit",
     "projecthero:viltrumite_core",
+    "projecthero:kree_shield_generator",
+    "projecthero:kree_plasma_turret",
+    "projecthero:kree_loose_panel",
+    "projecthero:shock_floor",
+    "projecthero:rusted_grate",
     "projecthero:torpedo_tube",
     "projecthero:depth_charge_rack"
   ]

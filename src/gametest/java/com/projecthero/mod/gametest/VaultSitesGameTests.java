@@ -281,7 +281,7 @@ public class VaultSitesGameTests implements FabricGameTest {
 	private static SiteAnnexPiece plinthAndBuild(GameTestHelper helper, SiteAnnexPiece piece) {
 		ServerLevel level = helper.getLevel();
 		BlockPos at = siteCentre(helper);
-		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) {
 			level.setBlock(q, (q.getY() > at.getY() ? Blocks.AIR : q.getY() == at.getY() ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2);
 		}
 		SiteUpgrade.buildAll(level, piece);
@@ -297,7 +297,7 @@ public class VaultSitesGameTests implements FabricGameTest {
 		ServerLevel level = helper.getLevel();
 		BlockPos at = siteCentre(helper);
 		level.getEntitiesOfClass(Entity.class, new AABB(at).inflate(22), e -> !(e instanceof Player)).forEach(Entity::discard);
-		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) {
 			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
 		}
 	}

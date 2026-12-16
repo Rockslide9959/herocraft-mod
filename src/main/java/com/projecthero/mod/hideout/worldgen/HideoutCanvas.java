@@ -287,6 +287,60 @@ public final class HideoutCanvas {
 		}
 	}
 
+	/** v0.18.7: a dispenser loaded with fire charges, facing local {@code facing} (wire a pressure plate next to it). */
+	public void fireDispenser(int x, int y, int z, Direction facing) {
+		BlockPos p = at(x, y, z);
+		if (!clip.isInside(p)) {
+			return;
+		}
+		level.setBlock(p, Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, rot.rotate(facing)), 2);
+		if (level.getBlockEntity(p) instanceof DispenserBlockEntity d) {
+			d.setItem(0, new ItemStack(Items.FIRE_CHARGE, 16));
+			d.setItem(4, new ItemStack(Items.FIRE_CHARGE, 16));
+		}
+	}
+
+	/** v0.18.7: a piston crusher in the ceiling, {@code phase} ticks into its slam cycle. */
+	public void crusher(int x, int y, int z, int phase) {
+		BlockPos p = at(x, y, z);
+		if (!clip.isInside(p)) {
+			return;
+		}
+		level.setBlock(p, com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUSHER.defaultBlockState(), 2);
+		if (level.getBlockEntity(p) instanceof com.projecthero.mod.hideout.puzzle.CrusherTrapBlock.Entity e) {
+			e.phase = phase;
+			e.setChanged();
+		}
+	}
+
+	/** v0.18.7: this canvas as a {@link com.projecthero.mod.hideout.puzzle.PuzzleWing.Sink}. */
+	public com.projecthero.mod.hideout.puzzle.PuzzleWing.Sink sink() {
+		HideoutCanvas c = this;
+		return new com.projecthero.mod.hideout.puzzle.PuzzleWing.Sink() {
+			@Override
+			public void set(int x, int y, int z, BlockState state) {
+				c.set(x, y, z, state);
+			}
+
+			@Override
+			public BlockPos world(int x, int y, int z) {
+				return c.at(x, y, z);
+			}
+
+			@Override
+			public net.minecraft.world.level.block.entity.BlockEntity blockEntity(int x, int y, int z) {
+				BlockPos p = c.at(x, y, z);
+				return c.clip.isInside(p) ? c.level.getBlockEntity(p) : null;
+			}
+
+			@Override
+			public void container(int x, int y, int z, BlockState state, ResourceKey<LootTable> table) {
+				// the sink hands over states already turned into the canvas frame's local orientation
+				c.container(x, y, z, state, table);
+			}
+		};
+	}
+
 	// ---------------------------------------------------------------- v0.17.7 alarm blocks (v0.18.7: just lights and doors)
 
 	/** A ceiling / wall light where the v0.17.7 builds hung an Alarm Lamp (v0.18.7: a plain sea lantern). */

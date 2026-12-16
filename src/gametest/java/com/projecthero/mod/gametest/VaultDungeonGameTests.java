@@ -285,6 +285,8 @@ public class VaultDungeonGameTests implements FabricGameTest {
 			helper.assertFalse(level.getBlockState(alarm).getValue(VaultAlarmBlock.SPENT), "no player near: the alarm stays armed");
 		}
 		level.setBlockAndUpdate(alarm.north(), Blocks.AIR.defaultBlockState());
+		// re-arm it: another test's mock player within 16 may have set it off already, before this test's player stood on the wire
+		level.setBlockAndUpdate(alarm, VaultBlocks.ALARM.defaultBlockState().setValue(VaultAlarmBlock.FACING, Direction.EAST));
 		ServerPlayer p = mock(helper, Vec3.atBottomCenterOf(alarm.east(3)));
 		level.setBlockAndUpdate(alarm.north(), Blocks.REDSTONE_BLOCK.defaultBlockState());
 		helper.assertTrue(level.getBlockState(alarm).getValue(VaultAlarmBlock.SPENT), "a player near: it fires (signal=" + level.hasNeighborSignal(alarm) + " block=" + level.getBlockState(alarm) + " near=" + VaultClearing.playersNear(level, alarm, 16).size() + " players=" + level.players().size() + " p=" + p.position() + " alarm=" + alarm + " mode=" + p.gameMode.getGameModeForPlayer() + ")");

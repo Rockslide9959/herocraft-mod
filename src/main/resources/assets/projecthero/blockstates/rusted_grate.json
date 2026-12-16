@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "cracking=false": {
+      "model": "projecthero:block/rusted_grate"
+    },
+    "cracking=true": {
+      "model": "projecthero:block/rusted_grate"
+    }
+  }
+}

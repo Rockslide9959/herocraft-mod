@@ -350,12 +350,17 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.alarm.AlarmMod.initialize(); // v0.17.7: shared alarm & stealth framework
 		com.projecthero.mod.armor.TransformArmourLock.initialize(); // v0.18.2: no armour while a transformation is active
 		com.projecthero.mod.hideout.HideoutMod.initialize(); // v0.17.5: Tier 3 villain hideouts
+		com.projecthero.mod.prison.PrisonMod.initialize(); // v0.18.7: the Supervillain Prison (Tier 3 dungeon)
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
 		com.projecthero.mod.subpen.SubPenMod.initialize(); // v0.18.7: underwater Tier 3 dungeon, the Sunken Submarine Pen
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
+		com.projecthero.mod.coraltemple.CoralTempleMod.initialize(); // v0.18.7: underwater Tier 3 dungeon, the Coral Temple of the Tide
+		com.projecthero.mod.kree.KreeWarshipMod.initialize(); // v0.18.7: Tier 4 dungeon, the Kree Warship (End outer islands)
+		com.projecthero.mod.abyssalrig.AbyssalRigMod.initialize(); // v0.18.7: underwater Tier 4 dungeon, the Abyssal Research Rig (Doctor Benthos)
 		com.projecthero.mod.leviathan.LeviathanMod.initialize(); // v0.18.7: underwater Tier 4 dungeon, Leviathan's Graveyard (the Bone Leviathan)
 		com.projecthero.mod.atlantis.AtlantisMod.initialize(); // v0.18.7: Tier 4 dungeon, the Sunken Atlantean City (Charybdis)
+		com.projecthero.mod.hellgate.HellGateMod.initialize(); // v0.18.7: Tier 4 dungeon, Mephisto's Hell Gate (Nether)
 		com.projecthero.mod.space.SpaceMod.initialize(); // v0.17.7: space travel -- the Moon, Mars, the ringed giant, the belt
 		com.projecthero.mod.viltrumite.ViltrumiteMod.initialize(); // v0.18.7: the Viltrumite invasion (scout, outposts, bosses, Thragg)
 		com.projecthero.mod.server.ServerRules.initialize(); // v0.18.2 (user): per-dimension world borders + dimension locks

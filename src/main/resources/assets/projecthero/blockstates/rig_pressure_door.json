@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "channel=0": {
+      "model": "projecthero:block/abyssal_rig/pressure_door"
+    },
+    "channel=1": {
+      "model": "projecthero:block/abyssal_rig/pressure_door"
+    }
+  }
+}

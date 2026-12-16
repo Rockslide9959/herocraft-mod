@@ -115,10 +115,12 @@ public final class CrawlWing {
 
 		checkpoint(c, t, ax, ay, az);
 		gauntlet(c, t, ax, ay, az);
+		traps(c, t, ax, ay, az); // v0.18.7
 		quarters(c, t, ax, ay, az);
 		arena(c, t, ax, ay, az, core);
 		vaultRoom(c, t, ax, ay, az, core, vault);
 		stairwellCap(c, t, ax, ay, az);
+		puzzleWing(c, t, ax, ay, az); // v0.18.7: a puzzle and a secret room west of the gauntlet
 	}
 
 	private static void stairwellCap(HideoutCanvas c, CrawlTheme t, int ax, int ay, int az) {
@@ -277,6 +279,98 @@ public final class CrawlWing {
 			c.set(x, ay + 4, az + 62, t.light);
 		}
 		t.decor.vault(c, ax - 4, fy, az + VAULT_Z + 1, ax + 4, az + END_Z - 1);
+	}
+
+	// ---------------------------------------------------------------- v0.18.7: traps, the puzzle wing and its secret room
+
+	/** The traps each faction adds to its gauntlet (on top of the vents and the arrow crossfire). */
+	public enum Trap {
+		/** cracked tiles over a magma-and-dripstone pit (z 11..12, two deep, a ladder out). */
+		PIT,
+		/** fire-charge dispensers in both walls with plates between (z 16). */
+		FIRE,
+		/** a low ceiling with two rows of crushers slamming out of step (z 20..21). */
+		CRUSHER
+	}
+
+	/** v0.18.7: the puzzle in each faction's wing. */
+	public static com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle puzzleOf(com.projecthero.mod.hideout.HideoutFaction f) {
+		return switch (f) {
+			case KINGPIN, OATH -> com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle.HIDDEN;
+			case ULTRON -> com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle.LIGHTS;
+			case APOKOLIPS, GRAVE -> com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle.PLATES;
+			case SYMBIOTE, CARNAGE -> com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle.TARGET;
+			case FROST -> com.projecthero.mod.hideout.puzzle.PuzzleWing.Puzzle.LEVERS;
+		};
+	}
+
+	/** v0.18.7: the traps in each faction's gauntlet. */
+	public static java.util.EnumSet<Trap> trapsOf(com.projecthero.mod.hideout.HideoutFaction f) {
+		return switch (f) {
+			case KINGPIN -> java.util.EnumSet.of(Trap.CRUSHER);
+			case ULTRON, OATH -> java.util.EnumSet.of(Trap.CRUSHER, Trap.FIRE);
+			case APOKOLIPS -> java.util.EnumSet.of(Trap.FIRE, Trap.PIT);
+			case SYMBIOTE, GRAVE -> java.util.EnumSet.of(Trap.PIT);
+			case FROST -> java.util.EnumSet.of(Trap.PIT, Trap.CRUSHER);
+			case CARNAGE -> java.util.EnumSet.of(Trap.FIRE);
+		};
+	}
+
+	/** Local origin of the puzzle wing's frame for a crawl anchored at (ax, ay, az): west of the gauntlet. */
+	public static BlockPos puzzleOrigin(int ax, int ay, int az) {
+		return new BlockPos(ax - 7, ay, az + 10);
+	}
+
+	/** The wing's palette from the crawl theme. */
+	public static com.projecthero.mod.hideout.puzzle.PuzzleWing.Palette palette(CrawlTheme t) {
+		return new com.projecthero.mod.hideout.puzzle.PuzzleWing.Palette(t.wall, t.floor, t.trim, t.accent, t.light,
+				t.style == AlarmStyle.ANCIENT ? Blocks.SPRUCE_WALL_SIGN : Blocks.DARK_OAK_WALL_SIGN);
+	}
+
+	private static void puzzleWing(HideoutCanvas c, CrawlTheme t, int ax, int ay, int az) {
+		BlockPos o = puzzleOrigin(ax, ay, az);
+		com.projecthero.mod.hideout.puzzle.PuzzleWing.build(c.sink(), o.getX(), o.getY(), o.getZ(), net.minecraft.world.level.block.Rotation.NONE,
+				palette(t), puzzleOf(c.faction), c.seed ^ 0x5EC2E7L);
+		// through the gauntlet's west wall into the wing's door
+		int dz = o.getZ() + com.projecthero.mod.hideout.puzzle.PuzzleWing.DOOR_Z;
+		c.air(ax - 2, ay + 1, dz, ax - 2, ay + 2, dz);
+		c.set(ax - 2, ay + 3, dz, t.trim);
+	}
+
+	private static void traps(HideoutCanvas c, CrawlTheme t, int ax, int ay, int az) {
+		java.util.EnumSet<Trap> traps = trapsOf(c.faction);
+		if (traps.contains(Trap.PIT)) {
+			int z0 = az + 11;
+			c.fill(ax - 2, ay - 3, z0 - 1, ax + 2, ay - 1, z0 + 2, t.wall); // the crawl reaches down to ay - 3 at most
+			c.air(ax - 1, ay - 2, z0, ax + 1, ay - 1, z0 + 1);
+			c.fill(ax - 1, ay - 3, z0, ax + 1, ay - 3, z0 + 1, Blocks.MAGMA_BLOCK.defaultBlockState());
+			BlockState tip = Blocks.POINTED_DRIPSTONE.defaultBlockState()
+					.setValue(net.minecraft.world.level.block.PointedDripstoneBlock.TIP_DIRECTION, Direction.UP)
+					.setValue(net.minecraft.world.level.block.PointedDripstoneBlock.THICKNESS, net.minecraft.world.level.block.state.properties.DripstoneThickness.TIP);
+			c.set(ax - 1, ay - 2, z0, tip);
+			c.set(ax, ay - 2, z0 + 1, tip);
+			for (int y = ay - 2; y <= ay - 1; y++) {
+				c.set(ax + 1, y, z0 + 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.WEST));
+			}
+			c.fill(ax - 1, ay, z0, ax + 1, ay, z0 + 1, com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR.defaultBlockState());
+		}
+		if (traps.contains(Trap.FIRE)) {
+			int z = az + 16;
+			c.fireDispenser(ax - 2, ay + 1, z, Direction.EAST);
+			c.fireDispenser(ax + 2, ay + 1, z, Direction.WEST);
+			for (int x = ax - 1; x <= ax + 1; x++) {
+				c.set(x, ay + 1, z, Blocks.STONE_PRESSURE_PLATE);
+			}
+		}
+		if (traps.contains(Trap.CRUSHER)) {
+			for (int k = 0; k < 2; k++) {
+				int z = az + 20 + k;
+				c.fill(ax - 1, ay + 3, z, ax + 1, ay + 4, z, t.wall);
+				for (int x = ax - 1; x <= ax + 1; x++) {
+					c.crusher(x, ay + 3, z, k * (com.projecthero.mod.hideout.puzzle.CrusherTrapBlock.CYCLE / 2));
+				}
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- helpers
