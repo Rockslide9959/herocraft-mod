@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,power=0": {
+      "model": "projecthero:block/containment_relay_0",
+      "y": 0
+    },
+    "facing=north,power=1": {
+      "model": "projecthero:block/containment_relay_1",
+      "y": 0
+    },
+    "facing=north,power=2": {
+      "model": "projecthero:block/containment_relay_2",
+      "y": 0
+    },
+    "facing=north,power=3": {
+      "model": "projecthero:block/containment_relay_3",
+      "y": 0
+    },
+    "facing=east,power=0": {
+      "model": "projecthero:block/containment_relay_0",
+      "y": 90
+    },
+    "facing=east,power=1": {
+      "model": "projecthero:block/containment_relay_1",
+      "y": 90
+    },
+    "facing=east,power=2": {
+      "model": "projecthero:block/containment_relay_2",
+      "y": 90
+    },
+    "facing=east,power=3": {
+      "model": "projecthero:block/containment_relay_3",
+      "y": 90
+    },
+    "facing=south,power=0": {
+      "model": "projecthero:block/containment_relay_0",
+      "y": 180
+    },
+    "facing=south,power=1": {
+      "model": "projecthero:block/containment_relay_1",
+      "y": 180
+    },
+    "facing=south,power=2": {
+      "model": "projecthero:block/containment_relay_2",
+      "y": 180
+    },
+    "facing=south,power=3": {
+      "model": "projecthero:block/containment_relay_3",
+      "y": 180
+    },
+    "facing=west,power=0": {
+      "model": "projecthero:block/containment_relay_0",
+      "y": 270
+    },
+    "facing=west,power=1": {
+      "model": "projecthero:block/containment_relay_1",
+      "y": 270
+    },
+    "facing=west,power=2": {
+      "model": "projecthero:block/containment_relay_2",
+      "y": 270
+    },
+    "facing=west,power=3": {
+      "model": "projecthero:block/containment_relay_3",
+      "y": 270
+    }
+  }
+}

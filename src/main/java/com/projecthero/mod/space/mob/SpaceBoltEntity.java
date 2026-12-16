@@ -108,6 +108,9 @@ public class SpaceBoltEntity extends Projectile {
 		if (e instanceof SpaceHostile && getOwner() instanceof SpaceHostile) {
 			return false;
 		}
+		if (getTags().contains(com.projecthero.mod.kree.KreeShip.CREW_TAG) && e.getTags().contains(com.projecthero.mod.kree.KreeShip.CREW_TAG)) {
+			return false; // v0.18.7: Kree Warship fire passes its own crew
+		}
 		if (e instanceof Player p && p.isCreative()) {
 			return false;
 		}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/kree/kree_vault_seal_front",
+    "side": "projecthero:block/kree/kree_vault_seal_side",
+    "top": "projecthero:block/kree/kree_vault_seal_side"
+  }
+}

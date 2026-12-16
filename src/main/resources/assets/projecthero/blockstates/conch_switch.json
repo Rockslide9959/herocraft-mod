@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "sounded=false": {
+      "model": "projecthero:block/atlantis/conch_switch"
+    },
+    "sounded=true": {
+      "model": "projecthero:block/atlantis/conch_switch_sounded"
+    }
+  }
+}

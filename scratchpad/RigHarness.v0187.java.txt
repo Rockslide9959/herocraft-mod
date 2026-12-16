@@ -1,0 +1,489 @@
+// v0.18.7 Abyssal Research Rig film harness. To use: copy to src/client/java/com/projecthero/mod/client/RigHarness.java, add
+// "com.projecthero.mod.client.RigHarness" to fabric.mod.json client entrypoints, write run/rig.flag = <out dir>, run
+// node scratchpad/low_graphics_options.js run/options.txt, then ./gradlew runClient. Remove both from src before committing.
+// Output: <out>/screenshots/*.png stills, <out>/<film>/screenshots/fNNNN.png films -> node scratchpad/v0187/rig_films_v0187.js <out>
+// Self-closing (halts when the plan ends; watchdog 600 s).
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.abyssalrig.RigClearing;
+import com.projecthero.mod.abyssalrig.RigPressure;
+import com.projecthero.mod.abyssalrig.block.BallastValveBlock;
+import com.projecthero.mod.abyssalrig.block.ImplosionCoreBlockEntity;
+import com.projecthero.mod.abyssalrig.block.SecretHatchBlock;
+import com.projecthero.mod.abyssalrig.entity.DoctorBenthosBoss;
+import com.projecthero.mod.abyssalrig.worldgen.RigBuilder;
+import com.projecthero.mod.abyssalrig.worldgen.RigPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/RigHarness.v0187.java.txt. */
+public final class RigHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+	private static ServerPlayer diver;
+	private static Vec3 fightCam;
+	/** Second pass: only the boss fight (the first pass's camera was behind a specimen pod). */
+	static final boolean BOSS_ONLY = true;
+
+	/** The Water World preset: sand top at y -49, water from -48 to 41. */
+	static BlockPos O = new BlockPos(0, -48, 0); // set from the real sea floor before the build
+	static int DEPTH = 89;
+	static final double EYE = RigBuilder.DECK + 2.62; // standing eye height on the deck
+
+	record View(String name, double cx, double cy, double cz, double lx, double ly, double lz, boolean gui, int delay) {
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("rig.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(RigHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "rig-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+					if (p != diver) {
+						try {
+							fn.accept(p);
+						} catch (Throwable e) {
+							System.out.println("[HARNESS] error: " + e);
+							e.printStackTrace();
+						}
+						return;
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void frame(Minecraft mc, String film, int n) {
+		mc.getToasts().clear();
+		new File(out, film + "/screenshots").mkdirs();
+		Screenshot.grab(new File(out, film), String.format("f%04d.png", n), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static RigPiece piece() {
+		return new RigPiece(O, Rotation.NONE, DEPTH);
+	}
+
+	static void place(ServerPlayer p, Vec3 cam, Vec3 look) {
+		Vec3 d = look.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+		p.connection.teleport(cam.x, cam.y - 1.62, cam.z, yaw, pitch);
+	}
+
+	static Vec3 w(double x, double y, double z) {
+		return new Vec3(O.getX() + x, O.getY() + y, O.getZ() + z);
+	}
+
+	static void view(Minecraft mc, View v) {
+		mc.options.hideGui = !v.gui;
+		server(mc, p -> place(p, w(v.cx, v.cy, v.cz), w(v.lx, v.ly, v.lz)));
+	}
+
+	static void freezeAll(ServerPlayer p, boolean noAi) {
+		for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(O).inflate(160))) {
+			m.setNoAi(noAi);
+		}
+	}
+
+	static DoctorBenthosBoss boss(ServerPlayer p) {
+		var l = p.serverLevel().getEntitiesOfClass(DoctorBenthosBoss.class, new AABB(O).inflate(160));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	/** Every valve set to its gauge, both doors opened. */
+	static void solveDoors(ServerLevel level) {
+		RigPiece pc = piece();
+		BlockPos[][] valves = { RigBuilder.VALVES_A, RigBuilder.VALVES_B };
+		BlockPos[] gauges = { RigBuilder.GAUGE_A, RigBuilder.GAUGE_B };
+		for (int ch = 0; ch < 2; ch++) {
+			int g = pc.gaugeLevel(ch);
+			for (BlockPos v : valves[ch]) {
+				BlockPos at = pc.world(v);
+				level.setBlock(at, level.getBlockState(at).setValue(BallastValveBlock.LEVEL, g), 3);
+			}
+			System.out.println("[HARNESS] door " + ch + " opened " + RigPressure.check(level, pc.world(gauges[ch]), ch) + " panels");
+		}
+	}
+
+	/** A survival stand-in for Benthos to fight: a real (fake-connection) player, Resistance V so he never dies. */
+	static ServerPlayer makeDiver(ServerLevel level, Vec3 at) {
+		net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+				new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Diver"), false);
+		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
+		p.setGameMode(GameType.SURVIVAL);
+		p.teleportTo(level, at.x, at.y, at.z, 0f, 0f);
+		p.getAbilities().invulnerable = false;
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 600, 4, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 20 * 600, 0, false, false));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+		p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TURTLE_HELMET));
+		return p;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(854, 480);
+				mc.execute(RigHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set(80);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				p.server.getPlayerList().setViewDistance(8);
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 30, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 20 * 60 * 30, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, 20 * 60 * 30, 0, false, false));
+			});
+			buildPlan(mc);
+		}
+		if (t < 50) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	/** The walkthrough's waypoints (local): camera positions; it looks a few blocks ahead along the path. */
+	static final double[][] WALK = {
+			{ -10, 14, -62 }, { -4, 10, -48 }, { 0, 6, -34 }, { 0, 4, -24 }, { 0, 4.5, -21 }, { 0, EYE, -21 }, { 0, EYE, -17 },
+			{ 0, EYE, -10 }, { 0, EYE, -2 }, { -1, EYE, 3 }, { -8, EYE, 5 }, { -16, EYE, 7 }, { -16, EYE, 12 }, { -12, EYE, 16 },
+			{ -6, EYE, 9 }, { 2, EYE, 4 }, { 7, EYE, 4 }, { 7, EYE, 8 }, { 7, EYE + 1.5, 12 }, { 7, EYE + 1.5, 16 } };
+
+	static Vec3 along(double[][] path, double s) {
+		double left = s;
+		for (int i = 0; i < path.length - 1; i++) {
+			Vec3 a = new Vec3(path[i][0], path[i][1], path[i][2]);
+			Vec3 b = new Vec3(path[i + 1][0], path[i + 1][1], path[i + 1][2]);
+			double len = a.distanceTo(b);
+			if (left <= len) {
+				return a.lerp(b, len == 0 ? 0 : left / len);
+			}
+			left -= len;
+		}
+		double[] e = path[path.length - 1];
+		return new Vec3(e[0], e[1], e[2]);
+	}
+
+	static double length(double[][] path) {
+		double n = 0;
+		for (int i = 0; i < path.length - 1; i++) {
+			n += new Vec3(path[i][0], path[i][1], path[i][2]).distanceTo(new Vec3(path[i + 1][0], path[i + 1][1], path[i + 1][2]));
+		}
+		return n;
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		int k = 1;
+		at(k, () -> view(mc, new View("pre", -10, 14, -62, 0, 6, -20, false, 0)));
+		at(k + 30, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			int floor = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, 0, 0);
+			int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, 0, 0);
+			O = new BlockPos(0, floor, 0);
+			DEPTH = surface - floor;
+			System.out.println("[HARNESS] sea floor " + floor + ", surface " + surface + ", depth " + DEPTH);
+			piece().buildAll(level);
+			freezeAll(p, true);
+			System.out.println("[HARNESS] built; gauges " + piece().gaugeLevel(0) + "/" + piece().gaugeLevel(1));
+		}));
+		k += 80;
+		if (!BOSS_ONLY) {
+		// the walkthrough (doors shut at first: the camera passes through the panels, so open them here)
+		at(k, () -> server(mc, p -> solveDoors(p.serverLevel())));
+		k += 4;
+		double len = length(WALK);
+		int steps = (int) Math.ceil(len / 0.45);
+		at(k, () -> mc.options.hideGui = true);
+		for (int i = 0; i <= steps; i++) {
+			final double s = i * 0.45;
+			final int n = i;
+			at(k + i, () -> server(mc, p -> {
+				Vec3 cam = along(WALK, s);
+				Vec3 ahead = along(WALK, Math.min(len, s + 6));
+				if (ahead.distanceToSqr(cam) < 1) {
+					ahead = new Vec3(7, RigBuilder.DECK + 2, 24); // the end: look at Benthos
+				}
+				place(p, w(cam.x, cam.y, cam.z), w(ahead.x, ahead.y, ahead.z));
+			}));
+			if (i % 2 == 1) {
+				at(k + i + 1, () -> frame(mc, "walkthrough", n / 2));
+			}
+		}
+		k += steps + 30;
+		// the stills inside
+		at(k, () -> server(mc, p -> SecretHatchBlock.open(p.serverLevel(), piece().world(RigBuilder.SECRET_HATCH[0]))));
+		List<View> inside = List.of(
+				new View("02_airlock_moon_pool", 5.5, EYE, -15.5, 0, RigBuilder.DECK - 1, -21, false, 40),
+				new View("03_pressure_door_a", -3, EYE, -19, 1, RigBuilder.DECK + 1.5, -14, true, 30),
+				new View("04_junction_door_b", 0, EYE, -6, 6, RigBuilder.DECK + 2, 6, false, 30),
+				new View("05_specimen_hall", -7, RigBuilder.DECK + 4, 8, -17, RigBuilder.DECK + 2, 19, false, 40),
+				new View("06_secret_lab", -25.5, EYE, 12, -32, RigBuilder.DECK + 1.5, 16.5, false, 40),
+				new View("07_glass_tube", 10.5, EYE, 3, 23, RigBuilder.DECK + 1.5, 3, false, 30),
+				new View("08_labs", 25, EYE, -4, 37, RigBuilder.DECK + 1, 9, false, 30),
+				new View("09_flooded_lab", 25, 4.4, -4, 34, 2, 7, false, 50),
+				new View("09b_flooded_lab_live", 25, 4.4, -4, 34, 2, 7, false, 61),
+				new View("10_reactor_room", 7, RigBuilder.DECK + 5, 8, 7, RigBuilder.DECK + 1, 24, false, 40),
+				new View("10b_reactor_benthos", -4, RigBuilder.DECK + 4.5, 23, 7, RigBuilder.DECK + 1.8, 24, false, 30));
+		for (View v : inside) {
+			at(k, () -> view(mc, v));
+			at(k + v.delay, () -> shot(mc, v.name));
+			k += v.delay + 4;
+		}
+		// Benthos up close: the camera 5 blocks in front of his face
+		at(k, () -> {
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				DoctorBenthosBoss b = boss(p);
+				if (b != null) {
+					Vec3 f = Vec3.directionFromRotation(0, b.getYRot());
+					Vec3 eye = b.position().add(0, 2.4, 0);
+					p.getAbilities().flying = true;
+					place(p, eye.add(f.scale(5)).add(1.2, 0.6, 0), eye);
+				}
+			});
+		});
+		at(k + 30, () -> shot(mc, "11_doctor_benthos"));
+		k += 34;
+		// the glass tube implodes, seen from the sea outside the glass
+		at(k, () -> view(mc, new View("implosion", 16.5, RigBuilder.DECK + 2.5, -3.5, 16.5, RigBuilder.DECK + 1.5, 3, false, 0)));
+		at(k + 40, () -> server(mc, p -> {
+			if (p.serverLevel().getBlockEntity(piece().world(RigBuilder.STRAIN_SENSOR)) instanceof ImplosionCoreBlockEntity core) {
+				core.start(p.serverLevel());
+			}
+		}));
+		for (int i = 0; i < 70; i++) {
+			final int n = i;
+			at(k + 40 + i * 2, () -> frame(mc, "implosion", n));
+		}
+		at(k + 40 + 110, () -> server(mc, p -> {
+			if (p.serverLevel().getBlockEntity(piece().world(RigBuilder.STRAIN_SENSOR)) instanceof ImplosionCoreBlockEntity core) {
+				core.drain(p.serverLevel());
+			}
+		}));
+		k += 40 + 140 + 10;
+		}
+		// the boss fight: Benthos against a stand-in diver (Resistance V); the camera stays put 6 blocks in front of him and
+		// keeps turning to follow him
+		at(k, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) {
+				Vec3 f = Vec3.directionFromRotation(0, b.getYRot());
+				Vec3 right = new Vec3(-f.z, 0, f.x);
+				fightCam = b.position().add(f.scale(6)).add(right.scale(3)).add(0, 3.4, 0);
+				Vec3 d = b.position().add(f.scale(4)).add(right.scale(-2));
+				diver = makeDiver(level, d);
+				b.setNoAi(false);
+				b.threat().add(diver, 30f);
+				b.setTarget(diver);
+			}
+		}));
+		int f0 = k + 20;
+		at(k + 4, () -> mc.options.hideGui = false);
+		for (int i = 4; i < 20 + 400 + 90; i++) {
+			at(k + i, () -> server(mc, p -> {
+				DoctorBenthosBoss b = boss(p);
+				if (fightCam != null) {
+					place(p, fightCam, b != null ? b.position().add(0, 1.6, 0) : fightCam.add(0, -2, 1));
+				}
+			}));
+		}
+		at(f0 - 1, () -> mc.gui.getChat().clearMessages(false));
+		int[] moves = { 0, 50, 110, 175, 225, 290, 345, 400 };
+		at(f0 + moves[0], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null && diver != null) b.startHarpoon(diver);
+		}));
+		at(f0 + moves[1], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) b.startClaw();
+		}));
+		at(f0 + moves[2], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) b.startSonar();
+		}));
+		at(f0 + moves[3], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null && diver != null) b.startTorpedo(diver);
+		}));
+		at(f0 + moves[4], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) b.startSummon();
+		}));
+		at(f0 + moves[5], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) {
+				b.setHealth((float) (DoctorBenthosBoss.MAX_HEALTH * 0.5) + 2f);
+				b.hurt(p.serverLevel().damageSources().playerAttack(diver), 6f);
+			}
+		}));
+		at(f0 + moves[6], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) b.startSonar();
+		}));
+		at(f0 + moves[7], () -> server(mc, p -> {
+			DoctorBenthosBoss b = boss(p);
+			if (b != null) b.hurt(p.serverLevel().damageSources().genericKill(), 100000f);
+		}));
+		int frames = (400 + 90) / 2;
+		for (int i = 0; i < frames; i++) {
+			final int n = i;
+			at(f0 + i * 2, () -> frame(mc, "boss_fight", n));
+		}
+		k = f0 + frames * 2 + 10;
+		if (BOSS_ONLY) {
+			at(k + 10, () -> {
+			});
+			return;
+		}
+		// the Specimen Vaults, open
+		at(k, () -> server(mc, p -> freezeAll(p, true)));
+		at(k + 2, () -> view(mc, new View("12_specimen_vaults_open", 7, RigBuilder.DECK + 2.8, 25.5, 7, RigBuilder.DECK + 1.5, 30, true, 0)));
+		at(k + 40, () -> shot(mc, "12_specimen_vaults_open"));
+		k += 50;
+		// soak underwater so the water fog lifts (water vision grows over 30 s), then the exteriors
+		at(k, () -> view(mc, new View("soak", -10, 14, -62, 0, 6, -20, false, 0)));
+		k += 560;
+		List<View> outside = List.of(
+				new View("01_exterior_leg", -10, 14, -62, 0, 6, -20, false, 30),
+				new View("01b_exterior_hull", -22, 12, -34, 0, 6, -16, false, 40),
+				new View("01c_rig_wreck_top", 14, 40, -60, 0, 30, -76, false, 40));
+		for (View v : outside) {
+			at(k, () -> view(mc, v));
+			at(k + v.delay, () -> shot(mc, v.name));
+			k += v.delay + 4;
+		}
+		at(k + 10, () -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("RIG_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18707L, false, false),
+				reg -> {
+					var dims = reg.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
+					var water = reg.registryOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET).getHolderOrThrow(FlatLevelGeneratorPresets.WATER_WORLD).value().settings();
+					return dims.replaceOverworldGenerator(reg, new FlatLevelSource(water));
+				},
+				mc.screen);
+	}
+}

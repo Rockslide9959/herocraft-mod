@@ -75,8 +75,6 @@ public class VaultDungeonGameTests implements FabricGameTest {
 	}
 
 	private static void clear(ServerLevel level, VaultPiece piece) {
-		// v0.17.7: buildAll registers the alarm zone; never leave it behind over other tests' ground
-		com.projecthero.mod.alarm.AlarmZones.get(level).removeWithin(piece.getBoundingBox());
 		AABB box = area(piece).inflate(2);
 		for (Entity e : level.getEntitiesOfClass(Entity.class, box.inflate(8), e -> !(e instanceof Player))) {
 			e.discard();
@@ -127,10 +125,9 @@ public class VaultDungeonGameTests implements FabricGameTest {
 			helper.assertTrue(anchor.equals(kross.home()), "Kross is bound to his arena (" + kross.home() + " vs " + anchor + ")");
 			helper.assertTrue(kross.isPersistenceRequired(), "Kross never despawns");
 			helper.assertTrue(count(level, box, s -> s.is(VaultBlocks.TURRET)) == 4, "four turrets");
-			// v0.17.7 layout 2: the old laser alarms are the framework's laser tripwires now (2 + 5 in the corridor + 33 in the grid)
-			helper.assertTrue(count(level, box, s -> s.is(VaultBlocks.ALARM)) == 0, "no old laser alarms in a layout-2 Vault");
-			int lasers = count(level, box, s -> s.is(com.projecthero.mod.alarm.block.AlarmBlocks.LASER));
-			helper.assertTrue(lasers == 40, "40 laser tripwires (got " + lasers + ")");
+			// v0.18.7: the checkpoint's two laser trip-traps are back (the alarm's laser tripwires are gone)
+			helper.assertTrue(count(level, box, s -> s.is(VaultBlocks.ALARM)) == VaultBuilder.LASERS.size(), "the checkpoint's laser trip-traps");
+			helper.assertTrue(count(level, box, s -> s.is(com.projecthero.mod.alarm.block.AlarmBlocks.LASER)) == 0, "no alarm laser tripwires");
 			helper.assertTrue(count(level, box, s -> s.is(VaultBlocks.TRACK)) >= 6, "lockdown tracks at the arena doorways");
 			BlockPos console = piece.world(VaultBuilder.CONSOLE);
 			helper.assertTrue(level.getBlockState(console).is(VaultBlocks.CONSOLE), "the security console at " + console);
@@ -272,7 +269,7 @@ public class VaultDungeonGameTests implements FabricGameTest {
 
 	/** A laser snapped with a player near calls riot wardens; without one it doesn't fire. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "vault_laser", timeoutTicks = 100)
-	public void laserAlarmCallsWardens(GameTestHelper helper) {
+	public void laserTrapDischargesWithoutASquad(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // monsters live, mob hits land
 		BlockPos base = helper.absolutePos(new BlockPos(0, 1, 0));
@@ -291,9 +288,9 @@ public class VaultDungeonGameTests implements FabricGameTest {
 		ServerPlayer p = mock(helper, Vec3.atBottomCenterOf(alarm.east(3)));
 		level.setBlockAndUpdate(alarm.north(), Blocks.REDSTONE_BLOCK.defaultBlockState());
 		helper.assertTrue(level.getBlockState(alarm).getValue(VaultAlarmBlock.SPENT), "a player near: it fires (signal=" + level.hasNeighborSignal(alarm) + " block=" + level.getBlockState(alarm) + " near=" + VaultClearing.playersNear(level, alarm, 16).size() + " players=" + level.players().size() + " p=" + p.position() + " alarm=" + alarm + " mode=" + p.gameMode.getGameModeForPlayer() + ")");
+		helper.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "the discharge along the wire slows the player");
 		List<Mob> squad = level.getEntitiesOfClass(Mob.class, new AABB(alarm).inflate(12), VaultGuards::isGuard);
-		helper.assertTrue(squad.size() >= 2, "a riot squad arrives (got " + squad.size() + ")");
-		squad.forEach(Entity::discard);
+		helper.assertTrue(squad.isEmpty(), "v0.18.7: no riot squad (got " + squad.size() + ")");
 		p.discard();
 		helper.succeed();
 	}

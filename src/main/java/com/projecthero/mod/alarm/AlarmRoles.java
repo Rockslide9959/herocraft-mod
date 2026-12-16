@@ -1,6 +1,17 @@
 package com.projecthero.mod.alarm;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.projecthero.mod.alarm.network.SniperLaserPayload;
+
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -23,10 +34,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.7: what the {@link GuardRole}s do. Medic heals and Sniper shots run from the zone step ({@link #step}); the
- * Shield-bearer's frontal block and the Captain's +20% aura are applied to the incoming damage at the top of
- * {@code LivingEntity#hurt} ({@link #modifyIncoming}, from {@code LivingEntityAlarmDamageMixin}). The Runner is driven by
- * {@link AlarmDirector#runners}; the Captain's keycard drops from {@link AlarmMod}'s death hook.
+ * What the {@link GuardRole}s do. v0.18.7: the alarm is gone, so the roles run on their own -- {@link #tickLevel} every
+ * {@link #STEP} ticks finds the role guards within {@link #RANGE} of a player (Medic heals, Sniper aims and shoots) and
+ * sends each player the Sniper laser lines near them. The Shield-bearer's frontal block and the Captain's +20% aura are
+ * applied to the incoming damage at the top of {@code LivingEntity#hurt} ({@link #modifyIncoming}, from
+ * {@code LivingEntityAlarmDamageMixin}); the Captain's keycard drops from {@link AlarmMod}'s death hook.
+ *
+ * <p>Statics: {@link #AIM} (sniper UUID -> aim ticks) and {@link #LASERED} (player UUIDs) -- UUIDs only, pruned as
+ * snipers stop aiming, cleared by {@code ServerStateReset}.
  */
 public final class AlarmRoles {
 	public static final double CAPTAIN_AURA = 8.0;
@@ -41,33 +56,99 @@ public final class AlarmRoles {
 	public static final int SNIPER_AIM = 50;
 	public static final double SNIPER_RANGE = 40.0;
 	public static final int SNIPER_BRIGHT = 30;
+	/** Ticks between role steps. */
+	public static final int STEP = 2;
+	/** Role guards further than this from every player do nothing. */
+	public static final double RANGE = 48.0;
+
+	/** Sniper UUID -> ticks its laser has been on the current target. */
+	static final Map<UUID, Integer> AIM = new HashMap<>();
+	/** Players last sent a non-empty laser list (they get one empty list when it stops). */
+	static final Set<UUID> LASERED = new HashSet<>();
 
 	private AlarmRoles() {
 	}
 
-	static void step(ServerLevel level, AlarmZone z, List<ServerPlayer> players) {
-		boolean medicTick = level.getGameTime() % MEDIC_PERIOD == 0;
-		for (Mob g : z.guards) {
-			if (!g.isAlive()) {
+	/** ServerStateReset hook. */
+	public static void clear() {
+		AIM.clear();
+		LASERED.clear();
+	}
+
+	/** True for a player guards may aim at (alive, not creative or spectator). */
+	public static boolean targetable(Player p) {
+		return p.isAlive() && !p.isCreative() && !p.isSpectator();
+	}
+
+	/** Every role guard that acts on its own (Medic, Sniper) within {@link #RANGE} of a player in {@code level}. */
+	static Set<Mob> activeGuards(ServerLevel level) {
+		Set<Mob> out = new LinkedHashSet<>();
+		for (ServerPlayer p : level.players()) {
+			if (p.isSpectator()) {
 				continue;
 			}
+			out.addAll(level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(RANGE, 24, RANGE), m -> {
+				GuardRole r = AlarmGuards.roleOf(m);
+				return (r == GuardRole.MEDIC || r == GuardRole.SNIPER) && m.isAlive() && AlarmGuards.isGuard(m);
+			}));
+		}
+		return out;
+	}
+
+	/** END_WORLD_TICK. */
+	public static void tickLevel(ServerLevel level) {
+		long t = level.getGameTime();
+		if (t % STEP != 0 || level.players().isEmpty()) {
+			return;
+		}
+		boolean medicTick = t % MEDIC_PERIOD == 0;
+		List<Mob> snipers = new ArrayList<>();
+		for (Mob g : activeGuards(level)) {
 			GuardRole r = AlarmGuards.roleOf(g);
 			if (r == GuardRole.MEDIC && medicTick) {
-				heal(level, z, g);
+				heal(level, g);
 			} else if (r == GuardRole.SNIPER) {
-				snipe(level, z, g);
+				snipe(level, g);
+				snipers.add(g);
+			}
+		}
+		if (t % 4 == 0) {
+			syncLasers(level, snipers);
+		}
+	}
+
+	static void syncLasers(ServerLevel level, List<Mob> snipers) {
+		for (ServerPlayer p : level.players()) {
+			List<Integer> lasers = new ArrayList<>();
+			for (Mob s : snipers) {
+				if (lasers.size() >= 90 || s.distanceToSqr(p) > RANGE * RANGE) {
+					continue;
+				}
+				Player tgt = laserTarget(s);
+				if (tgt != null) {
+					lasers.add(s.getId());
+					lasers.add(tgt.getId());
+					lasers.add(aimOf(s) >= SNIPER_BRIGHT ? 1 : 0);
+				}
+			}
+			if (lasers.isEmpty() && !LASERED.remove(p.getUUID())) {
+				continue;
+			}
+			if (!lasers.isEmpty()) {
+				LASERED.add(p.getUUID());
+			}
+			if (ServerPlayNetworking.canSend(p, SniperLaserPayload.TYPE)) {
+				ServerPlayNetworking.send(p, new SniperLaserPayload(lasers));
 			}
 		}
 	}
 
 	/** The Medic heals the most-hurt guard (itself included) within {@link #MEDIC_RANGE}. Returns who, or null. */
-	public static Mob heal(ServerLevel level, AlarmZone z, Mob medic) {
+	public static Mob heal(ServerLevel level, Mob medic) {
 		Mob worst = null;
 		float worstFrac = 0.999f;
-		for (Mob g : z.guards) {
-			if (!g.isAlive() || g.distanceToSqr(medic) > MEDIC_RANGE * MEDIC_RANGE) {
-				continue;
-			}
+		for (Mob g : level.getEntitiesOfClass(Mob.class, medic.getBoundingBox().inflate(MEDIC_RANGE),
+				g -> g.isAlive() && AlarmGuards.isGuard(g) && g.distanceToSqr(medic) <= MEDIC_RANGE * MEDIC_RANGE)) {
 			float f = g.getHealth() / g.getMaxHealth();
 			if (f < worstFrac) {
 				worstFrac = f;
@@ -86,32 +167,33 @@ public final class AlarmRoles {
 	}
 
 	/** Aim time of a sniper (ticks its laser has been on the current target). */
-	public static int aimOf(AlarmZone z, Mob sniper) {
-		return z.aim.getOrDefault(sniper.getUUID(), 0);
+	public static int aimOf(Mob sniper) {
+		return AIM.getOrDefault(sniper.getUUID(), 0);
 	}
 
 	/** The target a sniper's laser points at (a targetable player in range it can see), or null. */
 	public static Player laserTarget(Mob sniper) {
-		if (sniper.getTarget() instanceof Player p && AlarmDirector.targetable(p) && sniper.distanceToSqr(p) <= SNIPER_RANGE * SNIPER_RANGE
+		if (sniper.getTarget() instanceof Player p && targetable(p) && sniper.distanceToSqr(p) <= SNIPER_RANGE * SNIPER_RANGE
 				&& sniper.getSensing().hasLineOfSight(p)) {
 			return p;
 		}
 		return null;
 	}
 
-	static void snipe(ServerLevel level, AlarmZone z, Mob sniper) {
+	/** One role step of a sniper: aim at its target, shoot every {@link #SNIPER_AIM} ticks. */
+	public static void snipe(ServerLevel level, Mob sniper) {
 		Player t = laserTarget(sniper);
 		if (t == null) {
-			z.aim.remove(sniper.getUUID());
+			AIM.remove(sniper.getUUID());
 			return;
 		}
 		sniper.getLookControl().setLookAt(t, 30f, 30f);
-		int aim = z.aim.getOrDefault(sniper.getUUID(), 0) + AlarmDirector.STEP;
+		int aim = AIM.getOrDefault(sniper.getUUID(), 0) + STEP;
 		if (aim >= SNIPER_AIM) {
 			shoot(level, sniper, t);
 			aim = 0;
 		}
-		z.aim.put(sniper.getUUID(), aim);
+		AIM.put(sniper.getUUID(), aim);
 	}
 
 	/** The sniper's heavy shot (an arrow at 3.2 blocks/tick, ~9 damage). */

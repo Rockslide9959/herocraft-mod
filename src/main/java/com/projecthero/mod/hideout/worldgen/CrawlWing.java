@@ -2,8 +2,7 @@ package com.projecthero.mod.hideout.worldgen;
 
 import com.projecthero.mod.alarm.GuardRole;
 import com.projecthero.mod.alarm.block.AlarmBlocks;
-import com.projecthero.mod.alarm.block.AlarmLampBlock;
-import com.projecthero.mod.alarm.block.AlarmPanelBlock;
+import com.projecthero.mod.alarm.block.AlarmStyle;
 import com.projecthero.mod.alarm.block.BlastDoorBlock;
 
 import net.minecraft.core.BlockPos;
@@ -135,17 +134,14 @@ public final class CrawlWing {
 				c.set(x, ay, z, (x == ax - 2 || x == ax + 2) ? t.trim : t.floor);
 			}
 		}
-		panel(c, t, ax - 4, ay + 1, az + 4, Direction.EAST);
 		lamp(c, t, ax - 2, ay + 6, az + 2);
 		lamp(c, t, ax + 2, ay + 6, az + 6);
 		c.set(ax, ay + 6, az + 4, t.light);
 		c.set(ax - 3, ay + 6, az + 7, t.light);
 		c.set(ax + 3, ay + 6, az + 1, t.light);
 		if (t.tech) {
-			c.camera(ax + 4, ay + 4, az, Direction.SOUTH);
 		}
-		c.spawnPoint(ax - 3, ay + 1, az + 7);
-		c.spawnPoint(ax + 3, ay + 1, az + 1);
+		c.guard(t.grunt, ax - 3, ay + 1, az + 7, Direction.NORTH, 4); // v0.18.7: a placed guard where an alarm wave used to arrive
 		t.decor.checkpoint(c, ax - 4, ay, az, ax + 4, az + 8);
 		c.guard(t.shield, ax, ay + 1, az + 6, Direction.NORTH, 4, GuardRole.SHIELD);
 		c.guard(t.grunt, ax + 3, ay + 1, az + 4, Direction.WEST, 4);
@@ -165,14 +161,7 @@ public final class CrawlWing {
 		lamp(c, t, ax, ay + 5, az + 13);
 		lamp(c, t, ax, ay + 5, az + 21);
 		if (t.tech) {
-			c.laser(ax - 1, ay + 1, az + 12, Direction.EAST); // knee height: jump it
-			c.laser(ax + 1, ay + 2, az + 16, Direction.WEST); // head height: crouch under it
-			c.laser(ax + 1, ay + 1, az + 20, Direction.WEST); // jump ...
-			c.laser(ax - 1, ay + 2, az + 21, Direction.EAST); // ... then crouch
-			c.camera(ax + 1, ay + 4, z1, Direction.NORTH);
 		} else {
-			c.tripwireX(ax - 1, ax + 1, ay + 1, az + 12);
-			c.tripwireX(ax - 1, ax + 1, ay + 1, az + 21);
 		}
 		c.vent(ax - 1, ay, az + 14, t.vent);
 		c.vent(ax + 1, ay, az + 14, t.vent);
@@ -217,8 +206,7 @@ public final class CrawlWing {
 		c.set(ax + 5, ay + 7, az + 30, t.light);
 		c.set(ax + 5, ay + 7, az + 34, t.light);
 		c.container(ax - 6, ay + 1, z0, Blocks.BARREL.defaultBlockState(), HideoutCanvas.table("chests/vault_tier2"));
-		c.spawnPoint(ax - 5, ay + 1, z0 + 1);
-		c.spawnPoint(ax - 5, ay + 1, z1 - 1);
+		c.guard(t.grunt, ax - 5, ay + 1, z0 + 1, Direction.NORTH, 4); // v0.18.7: a placed guard where an alarm wave used to arrive
 		t.decor.quarters(c, ax - 6, ay, z0, ax + 2, z1);
 		// the keycard Blast Door into the arena
 		door(c, t, ax - 1, ay + 1, az + ARENA_Z, ax + 1, ay + 3, az + ARENA_Z, true);
@@ -226,7 +214,7 @@ public final class CrawlWing {
 		c.set(ax + 2, ay + 4, az + ARENA_Z - 1, t.accent);
 		c.guard(t.captain, ax, ay + 1, az + 33, Direction.NORTH, 4, GuardRole.CAPTAIN);
 		c.guard(t.grunt, ax - 3, ay + 1, az + 34, Direction.NORTH, 4, GuardRole.MEDIC);
-		c.guard(t.runner, ax - 4, ay + 1, az + 30, Direction.EAST, 4, GuardRole.RUNNER);
+		c.guard(t.runner, ax - 4, ay + 1, az + 30, Direction.EAST, 4, null);
 		c.guard(t.sniper, ax + 5, ay + 4, az + 32, Direction.WEST, 2, GuardRole.SNIPER);
 	}
 
@@ -265,11 +253,8 @@ public final class CrawlWing {
 		}
 		lamp(c, t, ax, ay + 9, az + 49);
 		// Alarm Panel #3 at the back right, the spawn points in the corners
-		panel(c, t, x1, fy + 1, z1 - 1, Direction.WEST);
-		c.spawnPoint(x0 + 1, fy + 1, z0 + 4);
-		c.spawnPoint(x1 - 1, fy + 1, z0 + 4);
-		c.spawnPoint(x0 + 1, fy + 1, z1 - 2);
-		c.spawnPoint(x1 - 3, fy + 1, z1 - 2);
+		c.guard(t.grunt, x0 + 1, fy + 1, z0 + 4, Direction.NORTH, 4); // v0.18.7: a placed guard where an alarm wave used to arrive
+		c.guard(t.grunt, x0 + 1, fy + 1, z1 - 2, Direction.NORTH, 4); // v0.18.7: a placed guard where an alarm wave used to arrive
 		t.decor.arena(c, x0, fy, z0, x1, z1);
 		c.guard(t.elite, ax - 4, fy + 1, az + 50, Direction.NORTH, 6);
 		c.guard(t.elite, ax + 4, fy + 1, az + 50, Direction.NORTH, 6);
@@ -296,17 +281,19 @@ public final class CrawlWing {
 
 	// ---------------------------------------------------------------- helpers
 
+	/** A light where the v0.17.7 wing hung an Alarm Lamp (v0.18.7: a sea lantern for tech, a shroomlight otherwise). */
 	private static void lamp(HideoutCanvas c, CrawlTheme t, int x, int y, int z) {
-		c.set(x, y, z, AlarmBlocks.LAMP.defaultBlockState().setValue(AlarmLampBlock.STYLE, t.style));
+		c.set(x, y, z, (t.style == AlarmStyle.ANCIENT ? Blocks.SHROOMLIGHT : Blocks.SEA_LANTERN).defaultBlockState());
 	}
 
-	static void panel(HideoutCanvas c, CrawlTheme t, int x, int y, int z, Direction facing) {
-		c.set(x, y, z, AlarmBlocks.PANEL.defaultBlockState().setValue(AlarmPanelBlock.FACING, facing).setValue(AlarmPanelBlock.STYLE, t.style));
-	}
-
+	/** A Blast Door ({@code locked}: the Keycard door); v0.18.7: an unlocked one is just an open doorway. */
 	static void door(HideoutCanvas c, CrawlTheme t, int x0, int y0, int z0, int x1, int y1, int z1, boolean locked) {
-		c.fill(x0, y0, z0, x1, y1, z1, AlarmBlocks.BLAST_DOOR.defaultBlockState().setValue(BlastDoorBlock.LOCKED, locked)
-				.setValue(BlastDoorBlock.OPEN, !locked).setValue(BlastDoorBlock.STYLE, t.style));
+		if (!locked) {
+			c.air(x0, y0, z0, x1, y1, z1);
+			return;
+		}
+		c.fill(x0, y0, z0, x1, y1, z1, AlarmBlocks.BLAST_DOOR.defaultBlockState().setValue(BlastDoorBlock.LOCKED, true)
+				.setValue(BlastDoorBlock.OPEN, false).setValue(BlastDoorBlock.STYLE, t.style));
 	}
 
 	static void lampAt(HideoutCanvas c, CrawlTheme t, int x, int y, int z) {

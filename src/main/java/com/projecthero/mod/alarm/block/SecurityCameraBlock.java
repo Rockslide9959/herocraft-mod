@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -26,10 +25,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.7: a <b>Security Camera</b> -- a wall-mounted sensor whose head sweeps from side to side
- * ({@link SecurityCameraBlockEntity}); a player in its view for a second raises the zone's alarm. {@link #FACING} is the
- * way it looks out from the wall. Dead ({@link SensorBlockEntity#LIVE} false) once its wired panel is sabotaged.
- * Breaking a live camera trips it.
+ * A wall-mounted <b>Security Camera</b> prop (v0.17.7 sensor; v0.18.7: the alarm is gone, so it is decoration only --
+ * the head stays still and the LED is off). {@link #FACING} is the way it looks out from the wall. {@link #LIVE} is
+ * kept only so old worlds load the same block states.
  */
 public class SecurityCameraBlock extends BaseEntityBlock {
 	public static final MapCodec<SecurityCameraBlock> CODEC = simpleCodec(SecurityCameraBlock::new);
@@ -43,7 +41,7 @@ public class SecurityCameraBlock extends BaseEntityBlock {
 
 	public SecurityCameraBlock(Properties props) {
 		super(props);
-		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIVE, true));
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIVE, false));
 	}
 
 	@Override
@@ -90,23 +88,5 @@ public class SecurityCameraBlock extends BaseEntityBlock {
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return new SecurityCameraBlockEntity(pos, state);
-	}
-
-	@Override
-	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		if (level.isClientSide) {
-			return null;
-		}
-		return createTickerHelper(type, AlarmBlocks.CAMERA_BE,
-				(lvl, pos, st, be) -> be.serverTick((ServerLevel) lvl, pos, st));
-	}
-
-	@Override
-	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-		if (level instanceof ServerLevel server && state.getValue(LIVE) && !player.isCreative()
-				&& server.getBlockEntity(pos) instanceof SensorBlockEntity s) {
-			s.trip(server, pos, player);
-		}
-		return super.playerWillDestroy(level, pos, state, player);
 	}
 }

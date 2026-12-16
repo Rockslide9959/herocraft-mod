@@ -206,6 +206,7 @@ public final class Valor {
 		return e instanceof com.projecthero.mod.hideout.HideoutBoss
 				|| e instanceof com.projecthero.mod.temple.entity.AnkhatepBoss
 				|| e instanceof com.projecthero.mod.temple.entity.TombSentinelBoss
+				|| e instanceof com.projecthero.mod.kree.entity.KreeCommanderBoss // v0.18.7
 				|| e instanceof com.projecthero.mod.vaultdungeon.entity.WardenKrossBoss
 				|| e instanceof com.projecthero.mod.vaultdungeon.entity.RiotCaptainBoss;
 	}
