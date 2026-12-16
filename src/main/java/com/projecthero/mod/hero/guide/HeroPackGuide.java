@@ -1478,6 +1478,7 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			com.projecthero.mod.prison.PrisonGuide.addStructureLine(lines); // v0.18.7
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
 			para(lines, "projecthero.guide.structures.leviathan");
 			// v0.18.7: the Sunken Atlantean City (Tier 4 dungeon; full guide in Villain Hideouts)
@@ -3114,6 +3115,7 @@ public final class HeroPackGuide {
 				head(lines, "projecthero.guide.hideouts.kree." + part);
 				para(lines, "projecthero.guide.hideouts.kree." + part + ".body");
 			}
+			com.projecthero.mod.prison.PrisonGuide.addSection(lines); // v0.18.7: the Supervillain Prison
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4) -- a sub-section like the Ancient Temple
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.leviathan").withStyle(s -> s.withColor(com.projecthero.mod.leviathan.LeviathanMod.COLOUR).withBold(true)));

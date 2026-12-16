@@ -76,6 +76,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.loot.LootItems.addToCreativeTab(output);
 				com.projecthero.mod.gear.GearItems.addToCreativeTab(output); // v0.17.5: gear tiers I-IV
 				com.projecthero.mod.hideout.item.HideoutItems.addToCreativeTab(output); // v0.17.5: hideout artifacts
+				com.projecthero.mod.prison.PrisonItems.addToCreativeTab(output); // v0.18.7: Supervillain Prison
 				com.projecthero.mod.alarm.block.AlarmBlocks.addToCreativeTab(output); // v0.17.7: alarm blocks + keycard
 				com.projecthero.mod.vaultdungeon.item.VaultItems.addToCreativeTab(output); // v0.17.5: The Vault's artifacts + blocks
 				com.projecthero.mod.skyfortress.item.SkyFortressItems.addToCreativeTab(output); // v0.17.7: Sky Fortress items + blocks
