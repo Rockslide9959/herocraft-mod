@@ -170,6 +170,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.vaultdungeon.VaultDungeonClient.initialize(); // v0.17.5: The Vault's guards + Warden Kross (taser line)
 		com.projecthero.mod.client.skyfortress.SkyFortressClient.initialize(); // v0.17.7: Sky Fortress crew, Admiral Kestrel, missiles, shield layer
 		com.projecthero.mod.client.temple.TempleClient.initialize(); // v0.17.7: the Ancient Temple (temple mobs, Ankhatep, block layers)
+		com.projecthero.mod.client.coraltemple.CoralTempleClient.initialize(); // v0.18.7: Coral Temple cultists, guardians, the Tide Priestess, block layers
 		com.projecthero.mod.client.kree.KreeClient.initialize(); // v0.18.7: the Kree Warship (soldiers, Kal-Vorr, shield layer)
 		com.projecthero.mod.client.abyssalrig.AbyssalRigClient.initialize(); // v0.18.7: the Abyssal Research Rig (divers, specimens, Doctor Benthos, torpedoes)
 		com.projecthero.mod.client.leviathan.LeviathanClient.initialize(); // v0.18.7: Leviathan's Graveyard (cultists, the Bone Leviathan, spears)

@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,turned=false": {
+      "model": "projecthero:block/tide_wheel"
+    },
+    "facing=east,turned=false": {
+      "model": "projecthero:block/tide_wheel",
+      "y": 90
+    },
+    "facing=south,turned=false": {
+      "model": "projecthero:block/tide_wheel",
+      "y": 180
+    },
+    "facing=west,turned=false": {
+      "model": "projecthero:block/tide_wheel",
+      "y": 270
+    },
+    "facing=north,turned=true": {
+      "model": "projecthero:block/tide_wheel_turned"
+    },
+    "facing=east,turned=true": {
+      "model": "projecthero:block/tide_wheel_turned",
+      "y": 90
+    },
+    "facing=south,turned=true": {
+      "model": "projecthero:block/tide_wheel_turned",
+      "y": 180
+    },
+    "facing=west,turned=true": {
+      "model": "projecthero:block/tide_wheel_turned",
+      "y": 270
+    }
+  }
+}

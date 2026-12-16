@@ -279,6 +279,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_BIOMASS_ITEM),
 				new ItemStack(com.projecthero.mod.hideout.block.HideoutBlocks.CRIMSON_EGG_ITEM)),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.crimson_biomass"));
+		// v0.18.7: the Coral Temple of the Tide -- the Tide Charm and the temple blocks you can carry off
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.coraltemple.CoralTempleMod.TIDE_CHARM),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.hideouts.coral_temple.reward.body"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.coraltemple.block.CoralTempleBlocks.TIDE_SHRINE_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.jei.tide_shrine"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.coraltemple.block.CoralTempleBlocks.SPIKE_CORAL_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.jei.spike_coral"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.coraltemple.block.CoralTempleBlocks.URCHIN_TRAP_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.jei.urchin_trap"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.coraltemple.block.CoralTempleBlocks.TIDE_WHEEL_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.jei.tide_wheel"));
 		// v0.17.7 Blast Door + Keycard (v0.18.7: the rest of the alarm blocks are gone from JEI with the alarm)
 		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR_ITEM,
 				com.projecthero.mod.alarm.AlarmKeycards.KEYCARD }) {

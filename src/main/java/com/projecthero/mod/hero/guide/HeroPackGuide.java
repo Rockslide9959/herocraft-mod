@@ -1478,6 +1478,10 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.coral_temple");
+			para(lines, "projecthero.guide.structures.coral_temple.body");
 			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			head(lines, "projecthero.guide.structures.abyssal_rig");
@@ -3121,6 +3125,15 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Coral Temple of the Tide (underwater Tier 3; com.projecthero.mod.coraltemple) -- a sub-section too
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.coral_temple").withStyle(s -> s.withColor(com.projecthero.mod.coraltemple.CoralTempleMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.coral_temple.body");
+			for (String part : new String[] { "tide", "traps", "boss", "reward" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.coral_temple." + part);
+				para(lines, "projecthero.guide.hideouts.coral_temple." + part + ".body");
+			}
 			// v0.18.7: the Kree Warship (Tier 4, the End) -- a sub-section like the temple's (chapter counts unchanged)
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.kree").withStyle(s -> s.withColor(com.projecthero.mod.kree.KreeWarshipMod.COLOUR).withBold(true)));

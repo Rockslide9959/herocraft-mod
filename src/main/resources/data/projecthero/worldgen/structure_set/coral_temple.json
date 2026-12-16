@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:coral_temple",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1871873,
+    "spacing": 48,
+    "separation": 16
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "projecthero.jei.tide_shrine": "A pearl lantern from the Coral Temple's sanctum. While Tide Shrines stand near the Tide Priestess she can kneel and heal from them; break them (by hand is fine) to stop her.",
+  "projecthero.jei.spike_coral": "The Coral Temple's pit trap. Walking through it slows you and pricks for 2 every half second.",
+  "projecthero.jei.urchin_trap": "Fires a poisoned urchin spine at the first player within 9 blocks of its face, then rests for 1.5 seconds. Break it with a pickaxe to disarm it.",
+  "projecthero.jei.tide_wheel": "One in each side shrine of the Coral Temple. Turn both and the tide chamber stays dry for 30 seconds at a time and refills without its current."
+}
