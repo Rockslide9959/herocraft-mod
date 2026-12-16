@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,pages=0": {
+      "model": "projecthero:block/captains_lock_0",
+      "y": 0
+    },
+    "facing=north,pages=1": {
+      "model": "projecthero:block/captains_lock_1",
+      "y": 0
+    },
+    "facing=north,pages=2": {
+      "model": "projecthero:block/captains_lock_2",
+      "y": 0
+    },
+    "facing=north,pages=3": {
+      "model": "projecthero:block/captains_lock_3",
+      "y": 0
+    },
+    "facing=east,pages=0": {
+      "model": "projecthero:block/captains_lock_0",
+      "y": 90
+    },
+    "facing=east,pages=1": {
+      "model": "projecthero:block/captains_lock_1",
+      "y": 90
+    },
+    "facing=east,pages=2": {
+      "model": "projecthero:block/captains_lock_2",
+      "y": 90
+    },
+    "facing=east,pages=3": {
+      "model": "projecthero:block/captains_lock_3",
+      "y": 90
+    },
+    "facing=south,pages=0": {
+      "model": "projecthero:block/captains_lock_0",
+      "y": 180
+    },
+    "facing=south,pages=1": {
+      "model": "projecthero:block/captains_lock_1",
+      "y": 180
+    },
+    "facing=south,pages=2": {
+      "model": "projecthero:block/captains_lock_2",
+      "y": 180
+    },
+    "facing=south,pages=3": {
+      "model": "projecthero:block/captains_lock_3",
+      "y": 180
+    },
+    "facing=west,pages=0": {
+      "model": "projecthero:block/captains_lock_0",
+      "y": 270
+    },
+    "facing=west,pages=1": {
+      "model": "projecthero:block/captains_lock_1",
+      "y": 270
+    },
+    "facing=west,pages=2": {
+      "model": "projecthero:block/captains_lock_2",
+      "y": 270
+    },
+    "facing=west,pages=3": {
+      "model": "projecthero:block/captains_lock_3",
+      "y": 270
+    }
+  }
+}

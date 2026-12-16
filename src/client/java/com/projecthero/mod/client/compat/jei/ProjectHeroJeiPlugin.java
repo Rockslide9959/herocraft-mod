@@ -39,6 +39,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 	public void registerRecipes(IRecipeRegistration registration) {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
+		com.projecthero.mod.client.prison.PrisonJei.info(registration); // v0.18.7: Supervillain Prison items
 		superSoldierSerum(registration);
 		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
 		// v0.18.7: the Energems (Dino Charge is its own power: no timer, rideable Zords, the Megazord)
@@ -245,6 +246,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.adamantium_chamber"));
+		// v0.18.7: the Ghost Galleon Wreck -- its reward, the puzzle page and its blocks
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.CURSED_DOUBLOON),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.doubloon"), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.reward"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.LOG_PAGE),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.CAPTAINS_LOCK_ITEM), new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.BARNACLED_GATE_ITEM)),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.puzzle"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.ROTTED_DECK_ITEM),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.LOOSE_CANNON_ITEM)), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.traps"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.FALSE_HULL_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.secret"));
 		// v0.17.5: the villain-hideout artifacts and the core
 		for (com.projecthero.mod.hideout.HideoutFaction f : com.projecthero.mod.hideout.HideoutFaction.values()) {
 			net.minecraft.world.item.Item artifact = switch (f) {
@@ -309,6 +319,23 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: the Abyssal Research Rig -- its puzzle, trap and vault blocks and the Harpoon Launcher
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.abyssalrig.block.RigBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.abyssalrig.item.RigItems.ABYSSAL_HARPOON),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.abyssal_harpoon.hint"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
+		// v0.18.7: Leviathan's Graveyard -- its blocks and its relic, the Leviathan's Heart
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.leviathan.block.LeviathanBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.leviathan_graveyard"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.leviathan.item.LeviathanItems.LEVIATHAN_HEART),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.leviathan_heart.hint"),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.leviathan_heart.use"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.leviathan_graveyard"));
 		// v0.18.7: the Sunken Atlantean City -- its blocks and the Crown of the Deep
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.atlantis.block.AtlantisBlocks.infoItems()) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),

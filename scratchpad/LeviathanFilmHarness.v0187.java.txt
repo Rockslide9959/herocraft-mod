@@ -1,0 +1,475 @@
+// v0.18.7 Leviathan's Graveyard film harness (self-driving, self-closing, 14 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/LeviathanFilmHarness.java, add "com.projecthero.mod.client.LeviathanFilmHarness" to
+// the client entrypoints in fabric.mod.json, write run/leviathan.flag = "<out dir>", run
+// `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. It locates a naturally generated graveyard
+// (proves the worldgen), films a walkthrough and the boss. Films: node scratchpad/v0187/leviathan_film_v0187.js <out dir>.
+// Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.leviathan.LeviathanMod;
+import com.projecthero.mod.leviathan.block.GlowNodeBlock;
+import com.projecthero.mod.leviathan.entity.BoneLeviathanBoss;
+import com.projecthero.mod.leviathan.worldgen.GraveyardBuilder;
+import com.projecthero.mod.leviathan.worldgen.GraveyardPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/LeviathanFilmHarness.v0187.java.txt. */
+public final class LeviathanFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static GraveyardPiece piece;
+	private static BoneLeviathanBoss boss;
+	/** Second line of the flag file "fix": only the re-shot stills and the cleared title. */
+	private static boolean fixOnly;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("leviathan.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			fixOnly = lines.length > 1 && lines[1].trim().equals("fix");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "leviathan-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "leviathan-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void stop() {
+		filming = null;
+		ticks(2);
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** World position of a local graveyard point (block centre). */
+	private static Vec3 L(double x, double y, double z) {
+		BlockPos b = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		BlockPos o = piece.world(BlockPos.ZERO);
+		// fractional part rotated with the piece: use the axis of +x and +z in world
+		BlockPos ex = piece.world(new BlockPos(1, 0, 0)).subtract(o), ez = piece.world(new BlockPos(0, 0, 1)).subtract(o);
+		double fx = x - Math.floor(x), fz = z - Math.floor(z);
+		return new Vec3(b.getX() + 0.5 + (ex.getX() * fx + ez.getX() * fz), b.getY() + (y - Math.floor(y)), b.getZ() + 0.5 + (ex.getZ() * fx + ez.getZ() * fz));
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.setDeltaMovement(Vec3.ZERO);
+		if (p.isCreative() || p.isSpectator()) {
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		}
+	}
+
+	/** Camera from local eye to local target. */
+	private static void cam(double ex, double ey, double ez, double tx, double ty, double tz) {
+		server(p -> look(p, L(ex, ey, ez), L(tx, ty, tz)));
+	}
+
+	private static void vision(ServerPlayer p) {
+		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 999999, 0, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, 999999, 0, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 999999, 0, false, false));
+	}
+
+	/** A smooth camera path: local keyframes {eye x,y,z, target x,y,z}, {@code per} ticks between each. */
+	private static void path(double[][] keys, int per) {
+		for (int k = 0; k + 1 < keys.length; k++) {
+			double[] a = keys[k], b = keys[k + 1];
+			for (int i = 0; i < per; i += 2) {
+				double t = i / (double) per;
+				double s = t * t * (3 - 2 * t);
+				double[] m = new double[6];
+				for (int j = 0; j < 6; j++) {
+					m[j] = a[j] + (b[j] - a[j]) * s;
+				}
+				cam(m[0], m[1], m[2], m[3], m[4], m[5]);
+				ticks(2);
+			}
+		}
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "LEVI_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(18070401L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(8);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+			MC.options.hideGui = true;
+		});
+		// ---- find a naturally generated graveyard
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			GameRules g = l.getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			l.setDayTime(6000);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			vision(p);
+			TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, com.projecthero.mod.ProjectHeroMod.id("underwater_dungeons"));
+			var found = l.getChunkSource().getGenerator().findNearestMapStructure(l, net.minecraft.core.HolderSet.direct(
+					l.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(
+							net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, LeviathanMod.STRUCTURE_ID))), p.blockPosition(), 250, false);
+			if (found == null) {
+				throw new IllegalStateException("no graveyard within 250 chunks");
+			}
+			BlockPos at = found.getFirst();
+			log("graveyard near " + at + " (tag " + tag.location() + ")");
+			ChunkPos cp = new ChunkPos(at);
+			l.getChunk(cp.x, cp.z, ChunkStatus.STRUCTURE_STARTS, true);
+			StructureStart start = l.getChunk(cp.x, cp.z, ChunkStatus.STRUCTURE_STARTS, true).getStartForStructure(found.getSecond().value());
+			for (StructurePiece sp : start.getPieces()) {
+				if (sp instanceof GraveyardPiece gp) {
+					piece = gp;
+				}
+			}
+			log("origin " + piece.origin() + " rot " + piece.rotation());
+			p.setGameMode(GameType.SPECTATOR);
+			Vec3 c = Vec3.atCenterOf(piece.world(new BlockPos(0, 14, 54)));
+			p.connection.teleport(c.x, c.y, c.z, 0f, 60f);
+		});
+		ticks(200); // let the chunks around it generate and load
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (int dz = -16; dz <= 128; dz += 16) {
+				BlockPos b = piece.world(new BlockPos(0, 0, dz));
+				l.getChunk(b); // force full generation along the body
+			}
+		});
+		ticks(160);
+		if (fixOnly) {
+			fixShots();
+			return;
+		}
+		// ---- stills
+		cam(26, 14, -22, 0, -2, 40);
+		ticks(40);
+		shot("01_overview_from_the_skull");
+		cam(-30, 12, 54, 0, 0, 54);
+		ticks(30);
+		shot("02_ribcage_side");
+		cam(0, 4, -18, 0, 4, 2);
+		ticks(30);
+		shot("03_skull_maw");
+		cam(0, 4.5, 9, 0, 2.5, 18);
+		ticks(20);
+		shot("04_skull_chamber_litany");
+		cam(-4, 4.5, 15, 1, 5, 21);
+		ticks(20);
+		shot("05_mural");
+		cam(4, 10.5, 19, -1, 9.5, 15);
+		ticks(20);
+		shot("06_secret_chamber_vault");
+		cam(-3, 4, 23, 1, 2, 31);
+		ticks(20);
+		shot("07_neck_riptide_vents");
+		cam(0, 0, 37, 0, -1, 60);
+		ticks(20);
+		shot("08_rib_hall_nave");
+		cam(-6, 0, 40, -9, -2, 45);
+		ticks(20);
+		shot("09_west_cult_room");
+		cam(0, -2.5, 67, 0, -4, 77);
+		ticks(30);
+		shot("10_heart_cavern_boss");
+		cam(0, -4, 91, 0, -5.5, 95);
+		ticks(20);
+		shot("11_reliquary_seals");
+		cam(22, 6, 108, 0, 0, 90);
+		ticks(20);
+		shot("12_tail_and_flippers");
+		// ---- the walkthrough: down onto the skull, in through the maw, the chamber, the neck, the nave, the heart
+		film("walkthrough");
+		path(new double[][] {
+				{ 30, 15, -30, 0, 0, 20 },
+				{ 8, 8, -20, 0, 2, 0 },
+				{ 0, 3, -12, 0, 2, 4 },
+				{ 0, 2.5, 4, 0, 2.5, 12 },
+				{ 0, 4, 10, 0, 2.5, 16 },
+				{ -3, 4.5, 15, 2, 4.5, 21 },
+				{ 0, 3.5, 19, 0, 3, 28 },
+				{ 0, 3.5, 26, 0, 2.5, 34 },
+				{ 0, 3, 32, 0, -1, 40 },
+				{ 0, 0, 38, 0, -1, 50 },
+				{ 0, 0, 50, 0, -1, 62 },
+				{ 0, -1, 60, 0, -3, 70 },
+				{ 0, -3, 67, 0, -4, 77 },
+				{ 7, -2, 72, 0, -3, 77 },
+				{ 7, -2, 83, 0, -3, 77 },
+		}, 40);
+		stop();
+
+		// ---- the boss: survival, tough, in the heart cavern; then the death and the reliquary opening
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			boss = l.getEntitiesOfClass(BoneLeviathanBoss.class, new net.minecraft.world.phys.AABB(piece.bossHome()).inflate(12), e -> e.isAlive())
+					.stream().findFirst().orElseThrow();
+			p.setGameMode(GameType.SURVIVAL);
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 3, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 3, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, 999999, 4, false, false));
+			p.setHealth(p.getMaxHealth());
+			Vec3 eye = L(5, -4.3, 68);
+			look(p, eye, Vec3.atBottomCenterOf(piece.bossHome()).add(0, 4, 0));
+		});
+		client(() -> MC.options.hideGui = false);
+		ticks(10);
+		film("boss");
+		server(p -> {
+			boss.setTarget(p);
+			boss.awaken(p.serverLevel());
+		});
+		watch(70);
+		byte[] moves = { BoneLeviathanBoss.MOVE_VOLLEY, BoneLeviathanBoss.MOVE_LUNGE, BoneLeviathanBoss.MOVE_WHIRL, BoneLeviathanBoss.MOVE_SUMMON,
+				BoneLeviathanBoss.MOVE_BITE };
+		int[] lengths = { BoneLeviathanBoss.VOLLEY_TICKS + 20, BoneLeviathanBoss.LUNGE_TICKS + 20, BoneLeviathanBoss.WHIRL_WINDUP + BoneLeviathanBoss.WHIRL_RUN + 10,
+				BoneLeviathanBoss.SUMMON_TICKS + 30, BoneLeviathanBoss.BITE_TICKS + 20 };
+		for (int i = 0; i < moves.length; i++) {
+			byte m = moves[i];
+			server(p -> {
+				boss.setTarget(p);
+				if (m == BoneLeviathanBoss.MOVE_BITE) {
+					look(p, L(0, -4.3, 72.5), Vec3.atBottomCenterOf(piece.bossHome()).add(0, 4, 0));
+				}
+				boss.startMove(m);
+			});
+			watch(lengths[i]);
+			server(p -> look(p, L(5, -4.3, 68), Vec3.atBottomCenterOf(piece.bossHome()).add(0, 4, 0)));
+		}
+		// rage at half health
+		server(p -> {
+			boss.setHealth((float) (BoneLeviathanBoss.MAX_HEALTH * 0.5) + 3f);
+			boss.invulnerableTime = 0;
+			boss.hurt(p.serverLevel().damageSources().playerAttack(p), 10f);
+		});
+		watch(BoneLeviathanBoss.RAGE_TICKS + 30);
+		server(p -> {
+			boss.setTarget(p);
+			boss.startMove(BoneLeviathanBoss.MOVE_VOLLEY);
+		});
+		watch(BoneLeviathanBoss.VOLLEY_TICKS + 20);
+		server(p -> {
+			boss.setTarget(p);
+			boss.startMove(BoneLeviathanBoss.MOVE_WHIRL);
+		});
+		watch(BoneLeviathanBoss.WHIRL_WINDUP + BoneLeviathanBoss.WHIRL_RUN);
+		// the death
+		server(p -> boss.kill());
+		watch(BoneLeviathanBoss.DEATH_TICKS + 30);
+		stop();
+		client(() -> MC.options.hideGui = true);
+		server(p -> {
+			p.setGameMode(GameType.SPECTATOR);
+			vision(p);
+		});
+		cam(0, -4, 91, 0, -5.5, 95);
+		ticks(20);
+		shot("13_reliquary_opened_vaults");
+		// the litany solved: nodes lit and the hatch open
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			int[] lit = piece.litany();
+			for (int k : lit) {
+				GlowNodeBlock.touch(l, piece.nodes().get(k), null);
+			}
+		});
+		cam(0, 4.5, 9, 0, 2.5, 18);
+		ticks(20);
+		shot("14_litany_solved");
+		cam(3, 6, 18, 5, 8.5, 20);
+		ticks(15);
+		shot("15_hatch_open");
+	}
+
+	/** The re-shot stills (better camera spots) and the cleared title. */
+	private static void fixShots() {
+		cam(0, 6, -10, 0, 2, 2);
+		ticks(40);
+		shot("03_skull_maw");
+		cam(2.5, 10.4, 19, -1, 9.2, 14.5);
+		ticks(30);
+		shot("06_secret_chamber_vault");
+		cam(-0.5, 3.4, 23.5, 2, 1.5, 29);
+		ticks(30);
+		shot("07_neck_riptide_vents");
+		cam(16, 8, 112, 0, 0, 96);
+		ticks(120);
+		shot("12_tail_and_flippers");
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			boss = l.getEntitiesOfClass(BoneLeviathanBoss.class, new net.minecraft.world.phys.AABB(piece.bossHome()).inflate(12), e -> e.isAlive())
+					.stream().findFirst().orElseThrow();
+			p.setGameMode(GameType.SURVIVAL);
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 4, false, false));
+			look(p, L(5, -4.3, 68), Vec3.atBottomCenterOf(piece.bossHome()).add(0, 4, 0));
+		});
+		client(() -> MC.options.hideGui = false);
+		ticks(20);
+		server(p -> boss.kill());
+		ticks(30);
+		shot("16_cleared_title");
+	}
+
+	/** Keep looking at the boss for {@code n} ticks from where the player stands. */
+	private static void watch(int n) {
+		for (int i = 0; i < n; i += 2) {
+			server(p -> {
+				if (boss == null) {
+					return;
+				}
+				Vec3 eye = p.getEyePosition();
+				Vec3 d = boss.position().add(0, 4, 0).subtract(eye);
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), yaw(d), pitch(d));
+			});
+			ticks(2);
+		}
+	}
+
+	@SuppressWarnings("unused")
+	private static GraveyardBuilder builder() {
+		return GraveyardBuilder.INSTANCE;
+	}
+}

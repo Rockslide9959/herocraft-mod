@@ -76,10 +76,15 @@ public final class ModCreativeTab {
 				com.projecthero.mod.loot.LootItems.addToCreativeTab(output);
 				com.projecthero.mod.gear.GearItems.addToCreativeTab(output); // v0.17.5: gear tiers I-IV
 				com.projecthero.mod.hideout.item.HideoutItems.addToCreativeTab(output); // v0.17.5: hideout artifacts
+				com.projecthero.mod.prison.PrisonItems.addToCreativeTab(output); // v0.18.7: Supervillain Prison
 				com.projecthero.mod.alarm.block.AlarmBlocks.addToCreativeTab(output); // v0.17.7: alarm blocks + keycard
 				com.projecthero.mod.vaultdungeon.item.VaultItems.addToCreativeTab(output); // v0.17.5: The Vault's artifacts + blocks
 				com.projecthero.mod.skyfortress.item.SkyFortressItems.addToCreativeTab(output); // v0.17.7: Sky Fortress items + blocks
 				com.projecthero.mod.temple.item.TempleItems.addToCreativeTab(output); // v0.17.7: the Ancient Temple
+				com.projecthero.mod.abyssalrig.item.RigItems.addToCreativeTab(output); // v0.18.7: the Abyssal Research Rig
+				com.projecthero.mod.abyssalrig.block.RigBlocks.addToCreativeTab(output);
+				com.projecthero.mod.leviathan.item.LeviathanItems.addToCreativeTab(output); // v0.18.7: Leviathan's Graveyard
+				com.projecthero.mod.ghostgalleon.GalleonItems.addToCreativeTab(output); // v0.18.7: Ghost Galleon Wreck items + blocks
 				com.projecthero.mod.atlantis.item.AtlantisItems.addToCreativeTab(output); // v0.18.7: the Sunken Atlantean City
 				com.projecthero.mod.hero.device.ModDevices.addToCreativeTab(output);
 				// Iron Man has its own dedicated tab now (v0.6.19) — nothing Iron Man goes in here.

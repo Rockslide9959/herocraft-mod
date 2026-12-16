@@ -1474,6 +1474,13 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.abyssal_rig");
+			para(lines, "projecthero.guide.structures.abyssal_rig.body");
+			com.projecthero.mod.prison.PrisonGuide.addStructureLine(lines); // v0.18.7
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
+			para(lines, "projecthero.guide.structures.leviathan");
 			// v0.18.7: the Sunken Atlantean City (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.sunken_city");
@@ -3016,6 +3023,14 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: the Abyssal Research Rig (com.projecthero.mod.abyssalrig)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.abyssal_rig");
+			para(lines, "projecthero.guide.loot.abyssal_rig.body");
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.leviathan");
+			para(lines, "projecthero.guide.loot.leviathan.body");
 			// v0.18.7: the Sunken Atlantean City (com.projecthero.mod.atlantis)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.sunken_city");
@@ -3092,6 +3107,37 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Abyssal Research Rig (Tier 4, underwater) -- a sub-section like the Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.abyssal_rig").withStyle(s -> s.withColor(com.projecthero.mod.abyssalrig.RigPressure.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.body");
+			for (String part : new String[] { "layout", "doors", "traps", "foes", "benthos", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.abyssal_rig." + part);
+				para(lines, "projecthero.guide.hideouts.abyssal_rig." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.artifact");
+			com.projecthero.mod.prison.PrisonGuide.addSection(lines); // v0.18.7: the Supervillain Prison
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4) -- a sub-section like the Ancient Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.leviathan").withStyle(s -> s.withColor(com.projecthero.mod.leviathan.LeviathanMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.leviathan.body");
+			for (String part : new String[] { "layout", "litany", "currents", "foes", "boss", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.leviathan." + part);
+				para(lines, "projecthero.guide.hideouts.leviathan." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.leviathan.relic");
+			// v0.18.7: the Ghost Galleon Wreck (rare Tier 3 underwater dungeon) -- a sub-section too (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.galleon").withStyle(s -> s.withColor(com.projecthero.mod.ghostgalleon.GhostGalleonMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.galleon.body");
+			for (String part : new String[] { "decks", "air", "puzzle", "traps", "secret", "captain", "reward", "doubloon" }) {
+				blank(lines);
+				para(lines, "projecthero.guide.galleon." + part);
+			}
 			// v0.18.7: the Sunken Atlantean City (Tier 4) -- a sub-section like the temple
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.sunken_city").withStyle(s -> s.withColor(com.projecthero.mod.atlantis.AtlantisMod.COLOUR).withBold(true)));
