@@ -37,7 +37,7 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 		ServerLevel level = helper.getLevel();
 		BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3)).offset(0, LIFT, 0);
 		// v0.17.7: the back wing reaches 13 blocks behind the centre
-		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) { // v0.18.7: the side wing and upper storey
 			level.setBlock(q, (q.getY() > at.getY() ? Blocks.AIR : q.getY() == at.getY() ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2);
 		}
 		SiteAnnexPiece piece = new SiteAnnexPiece(theme, at.getX(), at.getY() + 1, at.getZ() - 1, rotation, 0x5175L * (theme.ordinal() + 3));
@@ -54,7 +54,7 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 		for (net.minecraft.world.entity.item.ItemEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(20))) {
 			e.discard();
 		}
-		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) {
 			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
 		}
 	}
@@ -95,7 +95,7 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 					theme + ": a locked Blast Door into the vault room (found " + door + ")");
 			List<Mob> guards = level.getEntitiesOfClass(Mob.class, AABB.of(piece.getBoundingBox()).inflate(2), SiteGuards::isGuard);
 			helper.assertTrue(guards.size() == piece.totalGuards(), theme + ": " + piece.totalGuards() + " guards (got " + guards.size() + ")");
-			helper.assertTrue(guards.size() >= 5 && guards.size() <= 8, theme + ": a squad of 3-6 plus the Captain and the back-room guard");
+			helper.assertTrue(guards.size() >= 5 && guards.size() <= 9, theme + ": a squad of 3-6 plus the Captain, the back-room guard and the set-piece guard");
 			helper.assertTrue(guards.stream().allMatch(Mob::isPersistenceRequired), theme + ": the guards don't despawn");
 			helper.assertTrue(guards.stream().noneMatch(m -> m.getType() == EntityType.ZOMBIE || m.getType() == EntityType.SKELETON
 					|| m.getType() == EntityType.STRAY || m.getType() == EntityType.DROWNED), theme + ": no daylight-burning vanilla undead");
@@ -120,6 +120,56 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 			helper.assertTrue(piece.doorPos().distManhattan(new BlockPos(mid.getX(), piece.doorPos().getY(), mid.getZ()))
 					< a.getCenter().atY(piece.doorPos().getY()).distManhattan(new BlockPos(mid.getX(), piece.doorPos().getY(), mid.getZ())),
 					theme + ": the door faces the site");
+		}
+		helper.succeed();
+	}
+
+	/** v0.18.7 layout 3: every variant builds its extra room, and the set-piece room has its guard and the site's theme blocks. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "site_annex_variants", timeoutTicks = 200)
+	public void everyLayoutVariantBuildsItsSetPieceRoom(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Object[][] cases = { { SiteTheme.GAMMA_LAB, SiteAnnexPiece.DEEP, Blocks.LIME_STAINED_GLASS },
+				{ SiteTheme.KRYPTONITE_CRATER, SiteAnnexPiece.TOWER, Blocks.GREEN_STAINED_GLASS },
+				{ SiteTheme.TOMB_OF_NABU, SiteAnnexPiece.WING, Blocks.ENCHANTING_TABLE } };
+		BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3)).offset(0, LIFT, 0);
+		for (Object[] cs : cases) {
+			SiteTheme theme = (SiteTheme) cs[0];
+			int want = (Integer) cs[1];
+			long seed = 1;
+			while (SiteAnnexPiece.variantOf(seed) != want) {
+				seed += 0x800000L;
+			}
+			for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) {
+				level.setBlock(q, (q.getY() > at.getY() ? Blocks.AIR : q.getY() == at.getY() ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2);
+			}
+			SiteAnnexPiece piece = new SiteAnnexPiece(theme, at.getX(), at.getY() + 1, at.getZ() - 1, 0, seed);
+			SiteUpgrade.buildAll(level, piece);
+			helper.assertTrue(piece.variant() == want, theme + ": variant " + want + " (got " + piece.variant() + ")");
+			BlockPos g = piece.setPieceGuardPos();
+			int dy = g.getY() - (at.getY() + 1);
+			int expectDy = want == SiteAnnexPiece.DEEP ? -6 : want == SiteAnnexPiece.TOWER ? 5 : 0;
+			helper.assertTrue(dy == expectDy, theme + ": the set-piece room sits " + expectDy + " from the hall floor (got " + dy + ")");
+			helper.assertTrue(level.getBlockState(g).isAir() && level.getBlockState(g.above()).isAir(), theme + ": room for the set-piece guard at " + g);
+			helper.assertTrue(!level.getEntitiesOfClass(Mob.class, new AABB(g).inflate(1.5), SiteGuards::isGuard).isEmpty(), theme + ": the set-piece room's guard");
+			boolean found = false;
+			for (BlockPos q : BlockPos.betweenClosed(g.offset(-9, -2, -7), g.offset(1, 4, 1))) {
+				if (level.getBlockState(q).is((net.minecraft.world.level.block.Block) cs[2])) {
+					found = true;
+					break;
+				}
+			}
+			helper.assertTrue(found, theme + ": its set piece (" + cs[2] + ") in the room");
+			List<Mob> guards = level.getEntitiesOfClass(Mob.class, AABB.of(piece.getBoundingBox()).inflate(2), SiteGuards::isGuard);
+			helper.assertTrue(guards.size() == piece.totalGuards(), theme + ": " + piece.totalGuards() + " guards (got " + guards.size() + ")");
+			for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(at).inflate(24))) {
+				m.discard();
+			}
+			for (net.minecraft.world.entity.item.ItemEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(24))) {
+				e.discard();
+			}
+		}
+		for (BlockPos q : BlockPos.betweenClosed(at.offset(-20, -10, -20), at.offset(20, 12, 20))) {
+			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
 		}
 		helper.succeed();
 	}

@@ -146,7 +146,7 @@ public class VillainHideoutGameTests implements FabricGameTest {
 					locks++;
 					helper.assertTrue(level.getBlockEntity(p) instanceof com.projecthero.mod.hideout.puzzle.PuzzleLockBlock.Entity e
 							&& e.kind == com.projecthero.mod.hideout.worldgen.CrawlWing.puzzleOf(faction).kind, faction + ": the lock knows its puzzle");
-				} else if (s.is(com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUMBLING_FLOOR)) {
+				} else if (s.is(com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR)) {
 					crumbling++;
 				} else if (s.is(com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUSHER)) {
 					crushers++;

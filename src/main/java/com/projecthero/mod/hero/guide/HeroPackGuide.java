@@ -2960,6 +2960,18 @@ public final class HeroPackGuide {
 						.append(Component.translatable("projecthero.guide.loot.site." + site.id).withStyle(ChatFormatting.GRAY)));
 			}
 			blank(lines);
+			// v0.18.7: annex layouts (undercroft / tower / side wing) and each site's set piece
+			head(lines, "projecthero.guide.loot.sites.layouts");
+			para(lines, "projecthero.guide.loot.sites.layouts.body");
+			blank(lines);
+			head(lines, "projecthero.guide.loot.setpieces");
+			for (com.projecthero.mod.loot.sites.SiteTheme site : com.projecthero.mod.loot.sites.SiteTheme.values()) {
+				lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
+						.append(Component.translatable("projecthero.guide.loot.setpiece." + site.id).withStyle(ChatFormatting.GRAY)));
+			}
+			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(2)))
+					.append(Component.translatable("projecthero.guide.loot.setpiece.grimoire_tower").withStyle(ChatFormatting.GRAY)));
+			blank(lines);
 			// v0.17.7: the Sky Fortress, a Tier 4 dungeon (com.projecthero.mod.skyfortress)
 			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
 					.append(Component.translatable("projecthero.guide.loot.dungeon.sky_fortress").withStyle(ChatFormatting.GRAY)));
@@ -2987,6 +2999,17 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.keycards");
 			para(lines, "projecthero.guide.loot.keycards.body");
+			// v0.18.7: hideout puzzles, secret rooms and traps (com.projecthero.mod.hideout.puzzle)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.puzzles");
+			para(lines, "projecthero.guide.loot.puzzles.body");
+			for (String pz : new String[] { "levers", "lights", "plates", "target", "hidden" }) {
+				lines.add(Component.literal(" • ").withStyle(ChatFormatting.GOLD)
+						.append(Component.translatable("projecthero.guide.loot.puzzle." + pz).withStyle(ChatFormatting.GRAY)));
+			}
+			blank(lines);
+			head(lines, "projecthero.guide.loot.traps");
+			para(lines, "projecthero.guide.loot.traps.body");
 			blank(lines);
 			head(lines, "projecthero.guide.loot.materials");
 			para(lines, "projecthero.guide.loot.materials.body");

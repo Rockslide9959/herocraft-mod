@@ -1,6 +1,5 @@
 package com.projecthero.mod.gametest;
 
-import com.projecthero.mod.hideout.puzzle.CrumblingFloorBlock;
 import com.projecthero.mod.hideout.puzzle.CrusherTrapBlock;
 import com.projecthero.mod.hideout.puzzle.PuzzleBlocks;
 import com.projecthero.mod.hideout.puzzle.PuzzleLockBlock;
@@ -29,7 +28,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * v0.18.7 hideout puzzles and traps: each puzzle kind stays shut until solved, then clears its gate; the secret room
- * holds the bonus chest; plates reset on a wrong step; the crumbling floor gives way under a player; a crusher hurts
+ * holds the bonus chest; plates reset on a wrong step (the pits reuse the Ancient Temple's crumbling floor, tested in AncientTempleGameTests); a crusher hurts
  * what stands under it. Each wing is built 30 blocks above its test (in its own batch) and cleared afterwards.
  */
 public class HideoutPuzzleGameTests implements FabricGameTest {
@@ -255,31 +254,6 @@ public class HideoutPuzzleGameTests implements FabricGameTest {
 			clear(level, origin(helper));
 		}
 		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, batch = "puzzle_traps", timeoutTicks = 100)
-	public void crumblingFloorGivesWayUnderAPlayer(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		BlockPos o = origin(helper);
-		clear(level, o);
-		ServerPlayer p = helper.makeMockServerPlayerInLevel();
-		p.setGameMode(GameType.SURVIVAL);
-		level.setBlock(o, PuzzleBlocks.CRUMBLING_FLOOR.defaultBlockState(), 2);
-		level.setBlock(o.east(), PuzzleBlocks.CRUMBLING_FLOOR.defaultBlockState(), 2);
-		p.moveTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5);
-		p.setShiftKeyDown(true);
-		PuzzleBlocks.CRUMBLING_FLOOR.stepOn(level, o, level.getBlockState(o), p);
-		helper.assertTrue(CrumblingFloorBlock.intact(level.getBlockState(o)), "sneaking over it is safe");
-		p.setShiftKeyDown(false);
-		PuzzleBlocks.CRUMBLING_FLOOR.stepOn(level, o, level.getBlockState(o), p);
-		helper.assertFalse(CrumblingFloorBlock.intact(level.getBlockState(o)), "walking onto it sets it crumbling");
-		helper.runAfterDelay(CrumblingFloorBlock.DELAY + 8, () -> {
-			helper.assertTrue(level.getBlockState(o).isAir(), "the tile has fallen");
-			helper.assertTrue(level.getBlockState(o.east()).isAir(), "and took the tile beside it");
-			p.discard();
-			clear(level, o);
-			helper.succeed();
-		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "puzzle_traps", timeoutTicks = 100)

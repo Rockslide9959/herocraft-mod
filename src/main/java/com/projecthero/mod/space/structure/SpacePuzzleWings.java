@@ -66,7 +66,7 @@ public final class SpacePuzzleWings {
 			for (int z = 9; z <= 10; z++) {
 				s.set(o.getX() + x, o.getY() - 2, o.getZ() + z, Blocks.MAGMA_BLOCK.defaultBlockState());
 				s.set(o.getX() + x, o.getY() - 1, o.getZ() + z, Blocks.AIR.defaultBlockState());
-				s.set(o.getX() + x, o.getY(), o.getZ() + z, PuzzleBlocks.CRUMBLING_FLOOR.defaultBlockState());
+				s.set(o.getX() + x, o.getY(), o.getZ() + z, com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR.defaultBlockState());
 			}
 		}
 		// the hatch: a trapdoor in the hub floor, a ladder down the wing's corner

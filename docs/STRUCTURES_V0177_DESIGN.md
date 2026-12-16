@@ -108,3 +108,20 @@ tooltips that wrap, gametests for each piece (listed in `src/gametest/resources/
 - **Wave 2 (on the framework):** (c) Sky Fortress, (d) Ancient Temple, (e) the 3 new hideouts, (f) The Vault's new floors +
   Tier 2 site rooms + Tier 1 find variants.
 Each piece is merged, compiled and copied to the test modpack + Drive as it lands.
+
+## v0.18.7: annex layout 3 (variants + set pieces)
+
+`SiteAnnexPiece.LAYOUT = 3`. Layout 2 annexes still build as before; layout 3 builds layout 2 and then `buildV3`:
+
+- **Variant** = `variantOf(seed)` = `floorMod(seed >>> 23, 3)`:
+  - `DEEP`: an undercroft under the hall (x -6..6, z -4..4, floor f-7), stairs down along x 4, a checker floor. Box down to f-8.
+  - `TOWER`: a second storey over the hall (floor f+4, walls to f+8, roof f+9), a ladder at (5, 1) and a side door at (6, -1),
+    a border floor. Box up to f+11.
+  - `WING`: a west wing (x -16..-6, z -4..4) through a doorway at (-6, 1), its own door at (-11, 4), a 3-wide front door and
+    a runner floor. Box out to x -16.
+- **Set piece** (`SetPieces.draw`, one per `SiteTheme`) in a 9x7 room in the new space, plus a stash barrel (tier 1) and one
+  extra guard (`setPieceGuardPos()`), so `totalGuards() = squadV2() + 3`.
+- **Grimoire Tower** (not a SiteTheme; Asta's Nether tower): `GrimoireTowerPiece.variant()` adds a crypt under the tower
+  (0), a scriptorium beside the door tunnel (1) or an ossuary crypt + a north gate (2), with the sealed archive (bastion-treasure
+  chest + Fallen Mage), and a different storey floor per variant.
+- Tests: `SiteUpgradeGameTests.everyLayoutVariantBuildsItsSetPieceRoom` (one theme per variant).

@@ -352,7 +352,7 @@ public final class CrawlWing {
 			for (int y = ay - 2; y <= ay - 1; y++) {
 				c.set(ax + 1, y, z0 + 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.WEST));
 			}
-			c.fill(ax - 1, ay, z0, ax + 1, ay, z0 + 1, com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUMBLING_FLOOR.defaultBlockState());
+			c.fill(ax - 1, ay, z0, ax + 1, ay, z0 + 1, com.projecthero.mod.temple.block.TempleBlocks.CRUMBLING_FLOOR.defaultBlockState());
 		}
 		if (traps.contains(Trap.FIRE)) {
 			int z = az + 16;
