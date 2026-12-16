@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:leviathan_graveyard",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1807401,
+    "spacing": 140,
+    "separation": 50
+  }
+}
