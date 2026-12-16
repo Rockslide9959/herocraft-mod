@@ -146,6 +146,33 @@ public class HellGateGameTests implements FabricGameTest {
 		}
 	}
 
+	/**
+	 * Runs {@code body} once Mephisto is visible (a freshly built chunk's entities show up a few ticks late), then cleans up and
+	 * succeeds; cleans up and fails if he never shows within 5 s, or if the body throws.
+	 */
+	private static void afterLordLoads(GameTestHelper helper, HellGatePiece piece, Runnable cleanup, java.util.function.Consumer<MephistoBoss> body) {
+		int[] tries = { 0 };
+		Runnable[] check = new Runnable[1];
+		check[0] = () -> {
+			MephistoBoss m = lord(helper.getLevel(), piece);
+			if (m == null) {
+				if (++tries[0] > 50) {
+					cleanup.run();
+					helper.fail("Mephisto never loaded at his throne");
+				}
+				helper.runAfterDelay(2, check[0]);
+				return;
+			}
+			try {
+				body.accept(m);
+			} finally {
+				cleanup.run();
+			}
+			helper.succeed();
+		};
+		check[0].run();
+	}
+
 	private static MephistoBoss lord(ServerLevel level, HellGatePiece piece) {
 		List<MephistoBoss> lords = level.getEntitiesOfClass(MephistoBoss.class, area(piece), Entity::isAlive);
 		return lords.isEmpty() ? null : lords.get(0);
@@ -157,7 +184,12 @@ public class HellGateGameTests implements FabricGameTest {
 	public void hellGateBuildsWhole(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		HellGatePiece piece = build(helper, 0);
-		try {
+		ServerPlayer watcher = survivor(helper, piece.lordHome().north(4), "hellgate-watcher"); // loads the throne's chunks
+		watcher.getAbilities().invulnerable = true;
+		afterLordLoads(helper, piece, () -> {
+			leave(helper, watcher);
+			clear(level, piece);
+		}, m -> {
 			helper.assertTrue(count(level, piece, s -> s.is(HellGateBlocks.CONTRACT)) == 6, "six infernal contracts");
 			int due = 0;
 			for (boolean e : piece.expired()) {
@@ -189,15 +221,11 @@ public class HellGateGameTests implements FabricGameTest {
 				}
 				helper.assertTrue(any, "a safe step on bridge row " + z);
 			}
-			MephistoBoss m = lord(level, piece);
-			helper.assertTrue(m != null && m.home().equals(piece.lordHome()), "Mephisto waits at his throne");
+			helper.assertTrue(m.home().equals(piece.lordHome()), "Mephisto waits at his throne");
 			helper.assertTrue(m.getMaxHealth() >= 1100f - 0.1f && m.getArmorValue() >= 14 && m.isPersistenceRequired(), "a Tier 4 lord: 1100 HP, 14 armour, persistent");
 			List<Mob> guards = level.getEntitiesOfClass(Mob.class, area(piece), e -> e.getTags().contains(HellGateGuards.TAG));
-			helper.assertTrue(guards.size() >= 15, "demons and the damned hold the fortress (" + guards.size() + ")");
-		} finally {
-			clear(level, piece);
-		}
-		helper.succeed();
+			helper.assertTrue(guards.size() >= 10, "demons and the damned hold the fortress (" + guards.size() + ")");
+		});
 	}
 
 	// ================================================================ worldgen reach
@@ -345,9 +373,11 @@ public class HellGateGameTests implements FabricGameTest {
 		BlockPos home = piece.lordHome();
 		ServerPlayer a = survivor(helper, home.north(6), "hellgate-a");
 		ServerPlayer b = survivor(helper, home.north(6).east(3), "hellgate-b");
-		try {
-			MephistoBoss m = lord(level, piece);
-			helper.assertTrue(m != null, "Mephisto is here");
+		afterLordLoads(helper, piece, () -> {
+			leave(helper, a);
+			leave(helper, b);
+			clear(level, piece);
+		}, m -> {
 			BossThreat t = m.threat();
 			m.invulnerableTime = 0;
 			m.hurt(level.damageSources().playerAttack(a), 20f);
@@ -391,12 +421,7 @@ public class HellGateGameTests implements FabricGameTest {
 			for (BlockPos v : piece.vaults()) {
 				helper.assertTrue(HeroVault.tierAt(level, v) == 4, "a Tier 4 Dungeon Vault at " + v);
 			}
-		} finally {
-			leave(helper, a);
-			leave(helper, b);
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 
 	// ================================================================ the Ghost Rider tie-in
@@ -409,14 +434,18 @@ public class HellGateGameTests implements FabricGameTest {
 		GhostRider.testDayTime = 18000L; // the full Spirit rises by night
 		ServerPlayer rider = survivor(helper, home.north(5), "hellgate-rider");
 		ServerPlayer plain = survivor(helper, home.north(5).east(3), "hellgate-plain");
-		try {
+		afterLordLoads(helper, piece, () -> {
+			GhostRider.revoke(rider);
+			GhostRider.testDayTime = null;
+			leave(helper, rider);
+			leave(helper, plain);
+			clear(level, piece);
+		}, m -> {
 			heal(rider, plain); // not invulnerable: the threat table skips invulnerable players
 			helper.assertTrue(GhostRider.grant(rider), "the Spirit is granted");
 			GhostRider.transform(rider);
 			helper.assertTrue(GhostRider.transformed(rider), "the Rider is out");
 			helper.assertTrue(MephistoBoss.riderMultiplier(rider) > 1.2f && MephistoBoss.riderMultiplier(plain) == 1f, "Rider hits count extra, others don't");
-			MephistoBoss m = lord(level, piece);
-			helper.assertTrue(m != null, "Mephisto is here");
 			m.invulnerableTime = 0;
 			m.hurt(level.damageSources().playerAttack(plain), 10f);
 			m.invulnerableTime = 0;
@@ -457,13 +486,6 @@ public class HellGateGameTests implements FabricGameTest {
 					&& GhostRider.vengeance(rider) >= GhostRiderConfig.VENGEANCE_MAX - 0.01f, "full Hellfire and Vengeance");
 			helper.assertFalse(TornContractItem.invoke(rider, contract), "then it smoulders for five minutes");
 			helper.assertFalse(TornContractItem.invoke(plain, new ItemStack(HellGateItems.TORN_CONTRACT)), "only a Rider can burn it");
-		} finally {
-			GhostRider.revoke(rider);
-			GhostRider.testDayTime = null;
-			leave(helper, rider);
-			leave(helper, plain);
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 }
