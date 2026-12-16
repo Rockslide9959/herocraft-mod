@@ -354,6 +354,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
 		com.projecthero.mod.skyfortress.SkyFortressMod.initialize(); // v0.17.7: Tier 4 dungeon, the Sky Fortress
 		com.projecthero.mod.temple.TempleMod.initialize(); // v0.17.7: Tier 4 dungeon, the Ancient Temple (Ankhatep)
+		com.projecthero.mod.kree.KreeWarshipMod.initialize(); // v0.18.7: Tier 4 dungeon, the Kree Warship (End outer islands)
 		com.projecthero.mod.abyssalrig.AbyssalRigMod.initialize(); // v0.18.7: underwater Tier 4 dungeon, the Abyssal Research Rig (Doctor Benthos)
 		com.projecthero.mod.leviathan.LeviathanMod.initialize(); // v0.18.7: underwater Tier 4 dungeon, Leviathan's Graveyard (the Bone Leviathan)
 		com.projecthero.mod.atlantis.AtlantisMod.initialize(); // v0.18.7: Tier 4 dungeon, the Sunken Atlantean City (Charybdis)

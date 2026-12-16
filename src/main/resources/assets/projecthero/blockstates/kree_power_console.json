@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "projecthero:block/kree/kree_power_console"
+    },
+    "powered=true": {
+      "model": "projecthero:block/kree/kree_power_console_on"
+    }
+  }
+}

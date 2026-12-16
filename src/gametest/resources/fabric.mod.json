@@ -40,6 +40,7 @@
       "com.projecthero.mod.gametest.GuardRoleGameTests",
       "com.projecthero.mod.gametest.AbyssalRigGameTests",
       "com.projecthero.mod.gametest.AncientTempleGameTests",
+      "com.projecthero.mod.gametest.KreeWarshipGameTests",
       "com.projecthero.mod.gametest.LeviathanGraveyardGameTests",
       "com.projecthero.mod.gametest.SunkenCityGameTests",
       "com.projecthero.mod.gametest.SiteUpgradeGameTests",

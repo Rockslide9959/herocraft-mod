@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:kree_warship",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1871807,
+    "spacing": 56,
+    "separation": 24,
+    "exclusion_zone": {
+      "other_set": "minecraft:end_cities",
+      "chunk_count": 6
+    }
+  }
+}

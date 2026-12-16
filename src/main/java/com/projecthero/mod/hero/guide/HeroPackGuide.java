@@ -1467,6 +1467,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.structures.sky_fortress");
 			para(lines, "projecthero.guide.structures.sky_fortress.body");
+			// v0.18.7: the Kree Warship (Tier 4; detailed in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.kree_warship");
+			para(lines, "projecthero.guide.structures.kree_warship.body");
 			// v0.17.7: the eight villain hideouts (three new: Gravebound Crypt, Carnage Nest, Oathbreaker Keep)
 			blank(lines);
 			head(lines, "projecthero.guide.structures.hideouts");
@@ -2973,6 +2977,9 @@ public final class HeroPackGuide {
 			// v0.17.7: the Sky Fortress, a Tier 4 dungeon (com.projecthero.mod.skyfortress)
 			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
 					.append(Component.translatable("projecthero.guide.loot.dungeon.sky_fortress").withStyle(ChatFormatting.GRAY)));
+			// v0.18.7: the Kree Warship, a Tier 4 dungeon in the End (com.projecthero.mod.kree)
+			lines.add(Component.literal(" • ").withStyle(s -> s.withColor(com.projecthero.mod.loot.HeroVault.trimColour(4)))
+					.append(Component.translatable("projecthero.guide.loot.dungeon.kree_warship").withStyle(ChatFormatting.GRAY)));
 			blank(lines);
 			head(lines, "projecthero.guide.loot.rarity");
 			para(lines, "projecthero.guide.loot.rarity.body");
@@ -3107,6 +3114,15 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Kree Warship (Tier 4, the End) -- a sub-section like the temple's (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.kree").withStyle(s -> s.withColor(com.projecthero.mod.kree.KreeWarshipMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.kree.body");
+			for (String part : new String[] { "decks", "shields", "traps", "crew", "commander", "secret", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.kree." + part);
+				para(lines, "projecthero.guide.hideouts.kree." + part + ".body");
+			}
 			// v0.18.7: the Abyssal Research Rig (Tier 4, underwater) -- a sub-section like the Temple
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.abyssal_rig").withStyle(s -> s.withColor(com.projecthero.mod.abyssalrig.RigPressure.COLOUR).withBold(true)));

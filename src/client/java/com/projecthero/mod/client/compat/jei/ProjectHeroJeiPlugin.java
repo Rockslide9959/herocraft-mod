@@ -319,6 +319,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: the Kree Warship -- its blocks, the Power Cell, the rifle and the Starforce Warhammer
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.kree.block.KreeBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.kree_warship"));
+		}
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.kree.item.KreeItems.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.kree_warship"));
+		}
 		// v0.18.7: the Abyssal Research Rig -- its puzzle, trap and vault blocks and the Harpoon Launcher
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.abyssalrig.block.RigBlocks.infoItems()) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
