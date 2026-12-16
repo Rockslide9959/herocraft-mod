@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "waterlogged=false": {
+      "model": "projecthero:block/barnacled_gate"
+    },
+    "waterlogged=true": {
+      "model": "projecthero:block/barnacled_gate"
+    }
+  }
+}

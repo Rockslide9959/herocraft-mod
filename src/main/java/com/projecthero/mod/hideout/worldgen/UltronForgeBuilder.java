@@ -212,15 +212,12 @@ public final class UltronForgeBuilder extends HideoutBuilder {
 			lamp(c, -4, 9, z, -4, 10, z);
 			lamp(c, 4, 9, z, 4, 10, z);
 		}
-		c.tripwireX(-3, 4, 1, -14); // the hook at x 4 hangs on the hall's east wall... (x 5)
 		c.guard(SENTINEL, -2, 1, -16, Direction.NORTH, 5);
 		c.guard(SENTINEL, 2, 1, -12, Direction.NORTH, 5);
 		// v0.17.7 outer defences: Alarm Panel #1 by the inner door, its runner, a camera over the blast door
-		c.alarmPanel(-4, 1, -13, Direction.EAST);
-		c.guard(SENTINEL, -3, 1, -15, Direction.EAST, 3, GuardRole.RUNNER);
-		c.camera(4, 4, -17, Direction.SOUTH);
+		c.guard(SENTINEL, -3, 1, -15, Direction.EAST, 3, null);
 		c.alarmLamp(0, 10, -14);
-		c.spawnPoint(3, 1, -15);
+		c.guard(SENTINEL, 3, 1, -15, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 
 		// ------------------------------------------------ the assembly hall (z -10..5)
 		for (int side : new int[] { -1, 1 }) {
@@ -264,11 +261,9 @@ public final class UltronForgeBuilder extends HideoutBuilder {
 		c.guard(HEAVY, 0, 1, 2, Direction.NORTH, 6);
 		c.guard(LANCER, -3, 1, -3, Direction.NORTH, 6, GuardRole.SNIPER);
 		c.guard(DRONE, 9, 1, -2, Direction.WEST, 5, GuardRole.MEDIC);
-		c.camera(-12, 6, -10, Direction.SOUTH);
 		c.alarmLamp(-10, 10, 4);
 		c.alarmLamp(10, 10, -8);
-		c.spawnPoint(-10, 1, -8);
-		c.spawnPoint(10, 1, 0);
+		c.guard(SENTINEL, 10, 1, 0, Direction.NORTH, 6); // v0.18.7: a placed guard where an alarm wave used to arrive
 		c.guard(SENTINEL, 11, 1, 3, Direction.WEST, 5);
 
 		// ------------------------------------------------ back wall (z 6) with the drone-bay door; bay / core-room wall (x -5)
@@ -302,7 +297,6 @@ public final class UltronForgeBuilder extends HideoutBuilder {
 			lamp(c, -9, 9, z, -9, 10, z);
 		}
 		// the tripwire at the far door into the core room
-		c.tripwireZ(14, 17, 1, -6);
 
 		// ------------------------------------------------ the core room (x -4..13, z 7..17)
 		c.fill(-4, 0, 7, 13, 0, 17, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
@@ -335,7 +329,6 @@ public final class UltronForgeBuilder extends HideoutBuilder {
 		c.guard(SENTINEL, 11, 1, 10, Direction.WEST, 4);
 		c.guard(HEAVY, 8, 1, 15, Direction.NORTH, 4, GuardRole.SHIELD);
 		c.alarmLamp(-2, 10, 9);
-		c.camera(12, 5, 7, Direction.SOUTH);
 
 		// ------------------------------------------------ v0.17.7: the roof turret nest (sniper perch)
 		c.fill(-2, 11, 6, 2, 11, 10, iron);
