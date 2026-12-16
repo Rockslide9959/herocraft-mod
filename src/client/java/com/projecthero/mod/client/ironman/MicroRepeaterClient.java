@@ -101,6 +101,21 @@ public final class MicroRepeaterClient {
 		MODEL_POINTS_AT.clear();
 		MODEL_ROT.clear();
 		stand = null;
+		MicroRepeaterPose.clear();
+	}
+
+	/**
+	 * v0.18.7: where part {@code p} of {@code player}'s call is drawn in the world right now (its flying / hovering panel), or null
+	 * when it is not out on its own (inside the walking suit, not yet in from far away, or already on the body). The body's
+	 * anticipation pose turns to it ({@link MicroRepeaterPose}).
+	 */
+	static Vec3 flyingPos(Player player, Part p, float partial) {
+		Live l = live(player, partial);
+		if (l == null) {
+			return null;
+		}
+		Frame fr = partFrame(player, l, p, partial);
+		return fr == null ? null : fr.pos();
 	}
 
 	// ======================================================================== geometry
@@ -245,6 +260,15 @@ public final class MicroRepeaterClient {
 		boolean main;
 		float start;
 		float score;
+		/**
+		 * v0.18.7 MK42 fold (user: "look at how the mk42 armour pieces folding into each other and unfold around or on the player"):
+		 * the hinges this plate's face swings on, applied in order (its own, then -- for the face opposite the panel -- the face it
+		 * folds onto), and its segment slide: folded, the plate sits {@code slide} px away (collapsed onto the first segment / toward
+		 * the centre) and {@code pop} px proud of its face, sliding out over the segment before it from {@code slideStart}.
+		 */
+		Hinge[] hinges = new Hinge[0];
+		Vector3f slide = new Vector3f();
+		float pop, slideStart, slideShare = 0.25f;
 
 		Plate(Face face) {
 			this.face = face;
@@ -361,8 +385,170 @@ public final class MicroRepeaterClient {
 			for (Plate pl : out) {
 				pl.start = 0f; // the faceplate is all panel
 			}
+			return out;
 		}
+		foldPlan(p, b, r, out, l, s, max);
 		return out;
+	}
+
+	/** One hinge: a line (origin, unit axis) a face swings about, {@code angle} rad when folded, opening over [start, start + share]. */
+	record Hinge(Vector3f origin, Vector3f axis, float angle, float start, float share, Vector3f inset) {
+	}
+
+	private static Vector3f normal(Face f) {
+		return new Vector3f(f.nx, f.ny, f.nz);
+	}
+
+	/** The plane coordinate of face {@code f} of the part's region. */
+	private static float planeCoord(Face f, float xa, float xb, Region r) {
+		return switch (f) {
+			case N -> r.z0();
+			case S -> r.z1();
+			case W -> xa;
+			case E -> xb;
+			case TOP -> r.y0();
+			case BOT -> r.y1();
+		};
+	}
+
+	/** The hinge where face {@code f} meets face {@code onto}: f folds 90 degrees inward, flat under {@code onto}. */
+	private static Hinge hinge(Face f, Face onto, float xa, float xb, Region r, float start, float share, float inset) {
+		Vector3f nf = normal(f), no = normal(onto);
+		Vector3f o = new Vector3f((xa + xb) / 2f, (r.y0() + r.y1()) / 2f, (r.z0() + r.z1()) / 2f);
+		for (Face g : new Face[] { f, onto }) {
+			float c = planeCoord(g, xa, xb, r);
+			if (g.nx != 0) {
+				o.x = c;
+			} else if (g.ny != 0) {
+				o.y = c;
+			} else {
+				o.z = c;
+			}
+		}
+		Vector3f axis = new Vector3f(nf).cross(new Vector3f(no).negate()).normalize();
+		return new Hinge(o, axis, (float) Math.PI / 2f, start, share, new Vector3f(no).mul(-inset));
+	}
+
+	/**
+	 * v0.18.7: the MK42 fold for part {@code p}. Folded (flying), every side face is swung flat under the main panel on its shared
+	 * edge and the face opposite the panel folds twice (onto a side face, which folds under the panel), so the part is a stack of
+	 * plates; the segments along the limb are telescoped onto the first one (gauntlet: onto the hand, boot: onto the sole, shoulder:
+	 * onto the cap, hip: onto the belt, helmet: onto the back of the head) and the chest / back plates bunch into the centre. On the
+	 * body the side faces swing round the limb first (nearest the latch first), then the segments slide out one over the next.
+	 */
+	private static void foldPlan(Part p, Box b, Region r, List<Plate> out, Vector3f latch, Sweep s, float maxScore) {
+		boolean torso = p == Part.CHEST || p == Part.BACK;
+		float xa = torso ? -4 : b.x0(), xb = torso ? 4 : b.x0() + b.w();
+		Face main = mainFace(p);
+		java.util.Set<Face> faces = java.util.EnumSet.noneOf(Face.class);
+		for (Face f : r.faces()) {
+			faces.add(f);
+		}
+		// adjacent faces, nearest the latch first
+		List<Face> adj = new ArrayList<>();
+		for (Face f : faces) {
+			if (f != main && Math.abs(f.nx * main.nx + f.ny * main.ny + f.nz * main.nz) < 0.5f) {
+				adj.add(f);
+			}
+		}
+		adj.sort(java.util.Comparator.comparingDouble(f -> faceCentre(f, xa, xb, r).distance(latch)));
+		java.util.Map<Face, Hinge> own = new java.util.EnumMap<>(Face.class);
+		for (int i = 0; i < adj.size(); i++) {
+			own.put(adj.get(i), hinge(adj.get(i), main, xa, xb, r, 0.02f + 0.09f * i, 0.34f, 0.45f));
+		}
+		Face opposite = null;
+		Face carrier = null;
+		for (Face f : faces) {
+			if (f != main && !own.containsKey(f)) {
+				opposite = f;
+			}
+		}
+		if (opposite != null) {
+			// the opposite face rides a side face (not the cap / sole) when there is one
+			for (Face f : adj) {
+				if (carrier == null || (carrier == Face.TOP || carrier == Face.BOT) && f != Face.TOP && f != Face.BOT) {
+					carrier = f;
+				}
+			}
+		}
+		// the helmet's side plates read as big flat slabs when they swing, so it only telescopes shut
+		boolean slideOnly = p == Part.HELMET;
+		for (Plate pl : out) {
+			Face f = pl.face;
+			if (slideOnly) {
+				// no hinges
+			} else if (own.containsKey(f)) {
+				pl.hinges = new Hinge[] { own.get(f) };
+			} else if (f == opposite && carrier != null) {
+				pl.hinges = new Hinge[] { hinge(f, carrier, xa, xb, r, 0.3f, 0.32f, 0.45f), own.get(carrier) };
+			}
+			Vector3f c = pl.centre();
+			Vector3f n = normal(f);
+			if (s.axis() != null) {
+				float along = Math.max(0f, axisCoord(c, s.axis()) - axisCoord(s.origin(), s.axis()));
+				float bn = Mth.clamp(along / s.length(), 0f, 1f);
+				pl.slide = new Vector3f(s.axis()).mul(-along * 0.88f);
+				pl.slide.sub(new Vector3f(n).mul(pl.slide.dot(n))); // within the face's own plane
+				pl.slideStart = 0.26f + 0.5f * bn;
+				pl.slideShare = 0.24f;
+				pl.pop = 0.2f + 0.45f * bn;
+			} else {
+				float sn = Mth.clamp(pl.score / maxScore, 0f, 1f);
+				Vector3f to = new Vector3f(latch).sub(c);
+				to.sub(new Vector3f(n).mul(to.dot(n)));
+				pl.slide = to.mul(0.78f);
+				pl.slideStart = 0.16f + 0.52f * sn;
+				pl.slideShare = 0.3f;
+				pl.pop = 0.15f + 0.4f * sn;
+			}
+		}
+	}
+
+	private static Vector3f faceCentre(Face f, float xa, float xb, Region r) {
+		Vector3f o = new Vector3f((xa + xb) / 2f, (r.y0() + r.y1()) / 2f, (r.z0() + r.z1()) / 2f);
+		float c = planeCoord(f, xa, xb, r);
+		if (f.nx != 0) {
+			o.x = c;
+		} else if (f.ny != 0) {
+			o.y = c;
+		} else {
+			o.z = c;
+		}
+		return o;
+	}
+
+	/** Plate corner {@code q} (px, bone frame, uninflated) at unfold {@code u}: slid / popped, then swung on its hinges. */
+	private static Vector3f folded(Plate pl, Vector3f q, float u) {
+		float es = smooth((u - pl.slideStart) / pl.slideShare);
+		Vector3f v = new Vector3f(q);
+		if (es < 1f) {
+			float k = 1f - es;
+			v.add(new Vector3f(pl.slide).mul(k)).add(pl.face.nx * pl.pop * k, pl.face.ny * pl.pop * k, pl.face.nz * pl.pop * k);
+		}
+		for (Hinge h : pl.hinges) {
+			if (h == null) {
+				continue;
+			}
+			float eh = smooth((u - h.start()) / h.share());
+			if (eh >= 1f) {
+				continue;
+			}
+			float ang = (1f - eh) * h.angle();
+			v.sub(h.origin()).rotateAxis(ang, h.axis().x, h.axis().y, h.axis().z).add(h.origin());
+			v.add(new Vector3f(h.inset()).mul(1f - eh));
+		}
+		return v;
+	}
+
+	/** How settled plate {@code pl} is at {@code u} (0 folded .. 1 in place), for its shading. */
+	private static float settled(Plate pl, float u) {
+		float e = smooth((u - pl.slideStart) / pl.slideShare);
+		for (Hinge h : pl.hinges) {
+			if (h != null) {
+				e = Math.min(e, smooth((u - h.start()) / h.share()));
+			}
+		}
+		return e;
 	}
 
 	private static float axisCoord(Vector3f v, Vector3f axis) {
@@ -460,6 +646,26 @@ public final class MicroRepeaterClient {
 		}
 		return !(player.getItemBySlot(p.slot).getItem() instanceof IronManArmorItem)
 				|| IronManSuitReveal.progress(player, p.slot, partial) >= 1f;
+	}
+
+	/**
+	 * v0.18.7: is the call still drawing a part of the piece worn in {@code slot}? The real piece is then not drawn
+	 * ({@code IronManAssemblyClient#apply}), so the hand-off from our parts to the real armour has no overlap.
+	 */
+	public static boolean stillDrawing(Player player, EquipmentSlot slot, float partial) {
+		if (!MicroRepeaterCall.active(player)) {
+			return false;
+		}
+		Live l = live(player, partial);
+		if (l == null || !l.state().worn(slot)) {
+			return false;
+		}
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			if (p.slot == slot && l.age() >= l.timing().arrive(p) && !takenOver(player, l, p, partial)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ======================================================================== on the body
@@ -634,16 +840,34 @@ public final class MicroRepeaterClient {
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(l.tex()));
 		PoseStack.Pose ps = pose.last();
 		float u = 1f - f;
+		// v0.18.7: on a bent arm / leg (JointedLimbs, only while the body itself is drawn) the forearm / shin plates bend with it
+		Bone bone = boneOf(p);
+		int limb = switch (bone) {
+			case RIGHT_ARM -> com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM;
+			case LEFT_ARM -> com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM;
+			case RIGHT_LEG -> com.projecthero.mod.client.render.JointedLimbs.RIGHT_LEG;
+			case LEFT_LEG -> com.projecthero.mod.client.render.JointedLimbs.LEFT_LEG;
+			default -> -1;
+		};
+		Quaternionf joint = limb < 0 ? null : com.projecthero.mod.client.render.JointedLimbs.joint(limb);
+		Bend bend = joint == null ? null
+				: new Bend(new Vector3f(b.cx(), com.projecthero.mod.client.render.JointedLimbs.jointY(limb), b.cz()), joint);
 		for (Plate pl : plates) {
-			float e = pl.main ? 1f : smooth((u - pl.start) / PLATE_SHARE);
-			if (e <= 0.001f) {
-				continue;
-			}
-			drawPlate(vc, ps, light, b, pl, e, false);
-			drawPlate(vc, ps, light, b, pl, e, true);
+			float e = settled(pl, u);
+			drawPlate(vc, ps, light, b, pl, u, e, false, bend);
+			drawPlate(vc, ps, light, b, pl, u, e, true, bend);
 		}
-		if (f > 0.02f) {
-			drawBacking(vc, ps, light, p, b, f);
+	}
+
+	/** v0.18.7: an elbow / knee bend to follow: points below {@code pivot.y} turn by {@code full} (a 1 px blend across the joint). */
+	record Bend(Vector3f pivot, Quaternionf full) {
+		Vector3f apply(Vector3f q) {
+			float k = Mth.clamp((q.y - pivot.y) / 1.0f + 0.5f, 0f, 1f);
+			if (k <= 0f) {
+				return q;
+			}
+			Quaternionf r = k >= 1f ? full : new Quaternionf().slerp(full, k);
+			return r.transform(new Vector3f(q).sub(pivot)).add(pivot);
 		}
 	}
 
@@ -683,33 +907,49 @@ public final class MicroRepeaterClient {
 		}
 	}
 
-	/** One plate at growth {@code e} (0..1) on the base or outer layer. */
-	private static void drawPlate(VertexConsumer vc, PoseStack.Pose ps, int light, Box b, Plate pl, float e, boolean outer) {
+	/**
+	 * One plate at unfold {@code u} on the base or outer layer: inflated in place, then moved by its fold (slide + hinges, as a rigid
+	 * offset of the in-place plate so the layers stay together), then bent with the limb. {@code e} = how settled (for the shade).
+	 */
+	private static void drawPlate(VertexConsumer vc, PoseStack.Pose ps, int light, Box b, Plate pl, float u, float e, boolean outer,
+			Bend bend) {
 		float g = outer ? b.outer() + 0.01f : BASE_INFLATE;
-		Vector3f[] c = new Vector3f[4];
-		for (int k = 0; k < 4; k++) {
-			c[k] = new Vector3f(pl.corners[k]);
-		}
-		if (e < 1f) {
-			if (pl.anchor < 0) {
-				Vector3f mid = pl.centre();
-				for (int k = 0; k < 4; k++) {
-					c[k] = new Vector3f(mid).lerp(pl.corners[k], e);
-				}
-			} else {
-				int a = pl.anchor, a1 = (a + 1) % 4, a2 = (a + 2) % 4, a3 = (a + 3) % 4;
-				c[a3] = new Vector3f(pl.corners[a]).lerp(pl.corners[a3], e);
-				c[a2] = new Vector3f(pl.corners[a1]).lerp(pl.corners[a2], e);
-			}
-		}
-		// a fresh plate stands a little proud and settles in
-		float pop = (1f - e) * 0.9f;
-		float shade = 0.72f + 0.28f * e;
+		float shade = 0.7f + 0.3f * e;
 		int col = (int) (255 * shade);
 		float[][] uv = outer ? pl.ouv : pl.uv;
+		Vector3f nrm = new Vector3f(pl.face.nx, pl.face.ny, pl.face.nz);
+		Vector3f n2 = folded(pl, new Vector3f(pl.centre()).add(nrm), u).sub(folded(pl, pl.centre(), u));
+		if (bend != null) {
+			Vector3f c0 = bend.apply(folded(pl, pl.centre(), u));
+			n2 = bend.apply(folded(pl, new Vector3f(pl.centre()).add(nrm), u)).sub(c0);
+		}
+		if (n2.lengthSquared() > 1e-6f) {
+			n2.normalize();
+		} else {
+			n2.set(nrm);
+		}
 		for (int k = 0; k < 4; k++) {
-			Vector3f q = inflate(b, c[k], g).add(pl.face.nx * pop, pl.face.ny * pop, pl.face.nz * pop);
+			Vector3f in = inflate(b, pl.corners[k], g);
+			// the inflation offset rides along with the plate; the fold moves the uninflated corner
+			Vector3f off = new Vector3f(in).sub(pl.corners[k]);
+			Vector3f moved = folded(pl, pl.corners[k], u);
+			Vector3f offMoved = folded(pl, new Vector3f(pl.corners[k]).add(off), u).sub(moved);
+			Vector3f q = moved.add(offMoved);
+			if (bend != null) {
+				q = bend.apply(q);
+			}
 			vc.addVertex(ps, q.x * PX, q.y * PX, q.z * PX).setColor(col, col, col, 255).setUv(uv[k][0], uv[k][1])
+					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(ps, n2.x, n2.y, n2.z);
+		}
+	}
+
+	/** The faceplate's plates: in place (no fold), on the base or outer layer. */
+	private static void drawPlateFlat(VertexConsumer vc, PoseStack.Pose ps, int light, Box b, Plate pl, boolean outer) {
+		float g = outer ? b.outer() + 0.01f : BASE_INFLATE;
+		float[][] uv = outer ? pl.ouv : pl.uv;
+		for (int k = 0; k < 4; k++) {
+			Vector3f q = inflate(b, pl.corners[k], g);
+			vc.addVertex(ps, q.x * PX, q.y * PX, q.z * PX).setColor(255, 255, 255, 255).setUv(uv[k][0], uv[k][1])
 					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(ps, pl.face.nx, pl.face.ny, pl.face.nz);
 		}
 	}
@@ -729,8 +969,8 @@ public final class MicroRepeaterClient {
 		float vis = 1f;
 		if (vis > 0.001f) {
 			for (Plate pl : plates) {
-				drawPlate(vc, ps, light, b, pl, vis, false);
-				drawPlate(vc, ps, light, b, pl, vis, true);
+				drawPlateFlat(vc, ps, light, b, pl, false);
+				drawPlateFlat(vc, ps, light, b, pl, true);
 			}
 		}
 		// the eyes: the suit's glowmask over the face, brightening once it is shut
@@ -849,7 +1089,23 @@ public final class MicroRepeaterClient {
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			ModelPart bone = part(model, boneOf(p));
 			Quaternionf q = new Quaternionf().rotationZYX(bone.zRot, bone.yRot, bone.xRot);
-			Vector3f l = faceCentre(p, box(boneOf(p), slim)).mul(PX);
+			Box bx = box(boneOf(p), slim);
+			Vector3f fcp = faceCentre(p, bx);
+			// v0.18.7: a part below a bent elbow / knee lands on the bent forearm / shin (JointedLimbs, set by this frame's pose)
+			int limb = switch (boneOf(p)) {
+				case RIGHT_ARM -> com.projecthero.mod.client.render.JointedLimbs.RIGHT_ARM;
+				case LEFT_ARM -> com.projecthero.mod.client.render.JointedLimbs.LEFT_ARM;
+				case RIGHT_LEG -> com.projecthero.mod.client.render.JointedLimbs.RIGHT_LEG;
+				case LEFT_LEG -> com.projecthero.mod.client.render.JointedLimbs.LEFT_LEG;
+				default -> -1;
+			};
+			Quaternionf joint = limb < 0 ? null : com.projecthero.mod.client.render.JointedLimbs.joint(limb);
+			if (joint != null && fcp.y > com.projecthero.mod.client.render.JointedLimbs.jointY(limb)) {
+				Vector3f pivot = new Vector3f(bx.cx(), com.projecthero.mod.client.render.JointedLimbs.jointY(limb), bx.cz());
+				fcp = joint.transform(new Vector3f(fcp).sub(pivot)).add(pivot);
+				q = new Quaternionf(q).mul(joint);
+			}
+			Vector3f l = fcp.mul(PX);
 			l.rotate(q);
 			l.add(bone.x * PX, bone.y * PX, bone.z * PX);
 			pts[p.ordinal()] = new Vec3(l.x, l.y, l.z);
@@ -1074,6 +1330,9 @@ public final class MicroRepeaterClient {
 			return;
 		}
 		hover(mc);
+		if (mc.player != null) {
+			MicroRepeaterPose.tickShake(mc.player); // v0.18.7: a small camera kick when a heavy part lands on you
+		}
 		for (AbstractClientPlayer player : level.players()) {
 			Live l = live(player, 0f);
 			if (l == null) {

@@ -164,6 +164,11 @@ public final class IronManAssemblyClient {
 		if (bit < 0 || player.level() == null) {
 			return true;
 		}
+		if (MicroRepeaterClient.stillDrawing(player, slot, partialTick)) {
+			// v0.18.7: the Micro-Repeaters layer still draws this piece (its real item waits a few ticks for a clock and would
+			// otherwise show here as a grey exploded shell around the unfolded parts, e.g. the helmet right as the call ends)
+			return false;
+		}
 		String name = bone.getName();
 		IronManSuitFx braceletFx = IronManSuitFx.of(player);
 		if (braceletFx.bracelet()) {

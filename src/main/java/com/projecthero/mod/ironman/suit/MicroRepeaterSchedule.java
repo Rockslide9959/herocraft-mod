@@ -359,6 +359,43 @@ public final class MicroRepeaterSchedule {
 		public float flightProgress(Part p, float age) {
 			return clamp01((age - launch(p)) / flight(p));
 		}
+
+		/**
+		 * v0.18.7 (user: "animations for which piece is flying to the player next"): the part that lands next after {@code age} (the
+		 * earliest {@link #arrive} still to come; ties go to the arrival order), or null once every part has landed. The body's
+		 * anticipation pose (client {@code MicroRepeaterPose}) turns to it and readies the limb it lands on.
+		 */
+		public Part next(float age) {
+			Part best = null;
+			for (Part p : order) {
+				if (arrive(p) > age && (best == null || arrive(p) < arrive(best))) {
+					best = p;
+				}
+			}
+			return best;
+		}
+
+		/** v0.18.7: ticks since {@code p} latched (negative before it lands) -- the impact reaction's clock. */
+		public float sinceLatch(Part p, float age) {
+			return age - arrive(p);
+		}
+	}
+
+	/**
+	 * v0.18.7 (user: "animations for the players body reacting to the suit attaching itself"): how hard part {@code p} hits the body
+	 * when it latches, 0..1 -- the chest and back plates shove the whole body hardest (Tony is knocked back / forward by them in the
+	 * Mark 42 clips), the helmet snaps the head, gauntlets and boots kick one limb, the faceplate is a small seal.
+	 */
+	public static float impactWeight(Part p) {
+		return switch (p) {
+			case CHEST -> 1.0f;
+			case BACK -> 0.9f;
+			case HELMET -> 0.6f;
+			case RIGHT_GAUNTLET, LEFT_GAUNTLET -> 0.6f;
+			case RIGHT_SHOULDER, LEFT_SHOULDER, RIGHT_HIP, LEFT_HIP -> 0.5f;
+			case RIGHT_BOOT, LEFT_BOOT -> 0.45f;
+			case FACEPLATE -> 0.3f;
+		};
 	}
 
 	public static float clamp01(float x) {

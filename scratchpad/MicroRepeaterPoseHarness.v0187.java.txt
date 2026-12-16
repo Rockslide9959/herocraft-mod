@@ -1,0 +1,419 @@
+// TEMP-HARNESS (v0.18.7 Micro-Repeaters body animations + MK42 fold). node scratchpad/v0187/repeater_pose_harness.js install; write run/mrpose.flag = "screenshots bent|straight";
+// node scratchpad/low_graphics_options.js run/options.txt; ./gradlew runClient; node scratchpad/v0187/repeater_pose_harness.js remove; node scratchpad/v0187/repeater_pose_films.js
+
+// ===== MicroRepeaterPoseHarness.java =====
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import com.projecthero.mod.ironman.IronManBlocks;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.era1.EraOneAttache;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock;
+import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/pstow.flag = "<out dir>". */
+public final class MicroRepeaterPoseHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base, plat;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float pitch = 10f, headYaw = 0f, bodyYaw = 0f;
+
+	public static volatile double[] camPose;
+	public static volatile double[] camAbs;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mrpose.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] fl = Files.readString(flag).trim().split(" "); out = new File(fl[0]); if (fl.length > 1) { MODE = fl[1]; }
+		} catch (Exception e) {
+			out = new File("screenshots");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MicroRepeaterPoseHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_200_000L); // hard limit: 5 min (the plan itself is ~1 min after load)
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "mrep-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void cam(float angle, float dist, float h, float lookH) {
+		double r = Math.toRadians(angle);
+		double dx = Math.sin(r) * dist, dz = Math.cos(r) * dist;
+		double ldx = -dx, ldy = lookH - h, ldz = -dz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camAbs = null;
+		camPose = new double[] { dx, h, dz, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	/** A fixed camera, coordinates relative to the block centre of {@code base} (feet level). */
+	private static void camFixed(double x, double y, double z, double lx, double ly, double lz) {
+		double ldx = lx - x, ldy = ly - y, ldz = lz - z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ldx, ldz));
+		float pt = (float) -Math.toDegrees(Math.atan2(ldy, Math.sqrt(ldx * ldx + ldz * ldz)));
+		camPose = null;
+		camAbs = new double[] { base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z, yaw, pt };
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+	}
+
+	private static void face(Minecraft mc) {
+		var p = mc.player;
+		p.setYRot(headYaw);
+		p.yRotO = headYaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+		p.yHeadRot = headYaw;
+		p.yHeadRotO = headYaw;
+		p.yBodyRot = bodyYaw;
+		p.yBodyRotO = bodyYaw;
+	}
+
+	private static void wear(ServerPlayer p, String suit) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.HELMET)));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.CHESTPLATE)));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.LEGGINGS)));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(IronManItems.armor(suit, ArmorItem.Type.BOOTS)));
+		TonyStark.setActiveSuit(p, suit);
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.8f);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		base = p.blockPosition();
+		plat = base.offset(0, 0, 6);
+		TonyStark.grant(p);
+		TonyStark.unlockTech(p, 99);
+		p.getInventory().clearContent();
+		// the platform two blocks in front of the player, its open side facing them
+		level.setBlockAndUpdate(plat, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState()
+				.setValue(IronManSuitPlatformBlock.FACING, Direction.NORTH));
+		if (level.getBlockEntity(plat) instanceof IronManSuitPlatformBlockEntity be) {
+			be.bindTo(p.getUUID());
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 10f);
+	}
+
+	private static IronManSuitPlatformBlockEntity platform(ServerPlayer p) {
+		return p.serverLevel().getBlockEntity(plat) instanceof IronManSuitPlatformBlockEntity be ? be : null;
+	}
+
+	/** Reset: no armour, a fresh suit racked on the platform, repeaters worn, standing at base facing the platform. */
+	private static void ready(ServerPlayer p, String suit) {
+		ServerLevel level = p.serverLevel();
+		for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(40), e -> e != p)) {
+			e.discard();
+		}
+		com.projecthero.mod.ironman.suit.MicroRepeaterCall.finishNow(p);
+		for (EquipmentSlot s : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
+			p.setItemSlot(s, ItemStack.EMPTY);
+		}
+		TonyStark.setActiveSuit(p, "");
+		p.getInventory().clearContent();
+		IronManSuitPlatformBlockEntity be = platform(p);
+		if (be != null) {
+			be.takeAllPieces();
+			for (ArmorItem.Type t : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) {
+				be.store(new ItemStack(IronManItems.armor(suit, t)));
+			}
+		}
+		com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, headYaw, pitch);
+	}
+
+	private static void call(ServerPlayer p, String suit, boolean far) {
+		if (far) {
+			com.projecthero.mod.ironman.suit.MicroRepeaterCall.start(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suit), platform(p), false);
+		} else {
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+		}
+		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+		System.out.println("[HARNESS] call " + suit + (far ? " far" : "") + ": " + (st == null ? "NOT STARTED" : "total " + st.timing().total()
+				+ " situation " + st.situation() + " order " + java.util.Arrays.toString(st.timing().order())));
+	}
+
+	private static void film(Minecraft mc, String tag, int from, int to) {
+		for (int s = from; s <= to; s++) {
+			final int n = s - from;
+			at(s, () -> shot(mc, String.format("mr_%s_%03d", tag, n)));
+		}
+	}
+
+	private static void keys(Minecraft mc, boolean up, boolean sprint, boolean jump) {
+		net.minecraft.client.KeyMapping.set(mc.options.keyUp.getDefaultKey(), up);
+		net.minecraft.client.KeyMapping.set(mc.options.keySprint.getDefaultKey(), sprint);
+		net.minecraft.client.KeyMapping.set(mc.options.keyJump.getDefaultKey(), jump);
+	}
+
+	/** v0.18.7: the pose variant to force (-1 = seed). */
+	private static void variant(int v) {
+		com.projecthero.mod.client.ironman.MicroRepeaterPose.forceVariant = v;
+	}
+
+	/**
+	 * One call. {@code motion}: stand / run / jump / fall; {@code view}: front / side / three / gauntlet / boot / chest / fp / follow.
+	 * Frames mr_<MODE>_<group>_<variant>_NNN. Returns the next free tick.
+	 */
+	private static int shoot(Minecraft mc, int t, String group, String sub, String motion, String view, int var, int len) {
+		final String tag = MODE + "_" + group + "_" + sub;
+		final boolean run = motion.equals("run"), jump = motion.equals("jump"), fall = motion.equals("fall");
+		at(t, () -> {
+			keys(mc, false, false, false);
+			variant(var);
+			pitch = view.equals("fp") ? 18f : 8f;
+			headYaw = run ? 90f : view.equals("fp") ? 20f : 0f;
+			bodyYaw = headYaw;
+			server(mc, p -> ready(p, "mark_6"));
+		});
+		Runnable camera = switch (view) {
+			case "front" -> () -> cam(15f, 2.8f, 1.5f, 1.0f);
+			case "side" -> () -> cam(-90f, 3.2f, 1.4f, 1.0f);
+			case "three" -> () -> cam(-35f, 3.0f, 1.6f, 1.0f);
+			case "gauntlet" -> () -> cam(-70f, 1.7f, 1.3f, 1.05f);
+			case "boot" -> () -> cam(-60f, 1.5f, 0.5f, 0.25f);
+			case "chest" -> () -> cam(10f, 1.6f, 1.45f, 1.2f);
+			case "follow_side" -> () -> cam(0f, 3.6f, 1.3f, 1.0f); // running -x: the camera to the south, side on
+			case "follow_fall" -> () -> cam(60f, 3.8f, 0.8f, 1.0f);
+			case "follow_jump" -> () -> cam(25f, 3.6f, 1.4f, 1.0f);
+			default -> () -> {
+				camPose = null;
+				camAbs = null;
+				mc.options.hideGui = true;
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+			};
+		};
+		at(t + 6, camera);
+		int callAt = t + 16;
+		if (run) {
+			at(callAt - 12, () -> keys(mc, true, true, false));
+			at(callAt + len - 4, () -> keys(mc, false, false, false));
+		}
+		if (jump) {
+			at(callAt - 8, () -> keys(mc, false, false, true));
+			at(callAt + 46, () -> keys(mc, false, false, false));
+		}
+		if (fall) {
+			at(callAt - 6, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 32, base.getZ() + 0.5, headYaw, pitch)));
+		}
+		at(callAt, () -> server(mc, p -> call(p, "mark_6", false)));
+		film(mc, tag, callAt - 4, callAt + len);
+		at(callAt + len + 2, () -> keys(mc, false, false, false));
+		return callAt + len + 10;
+	}
+
+	private static String MODE = "bent";
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		boolean bent = !"straight".equals(MODE);
+		com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(bent);
+		int t = 0;
+		int L = 150;
+		t = shoot(mc, t, "stand", "a_catch", "stand", "three", 0, L);
+		t = shoot(mc, t, "stand", "b_brace", "stand", "side", 1, L);
+		t = shoot(mc, t, "stand", "c_defiant", "stand", "front", 2, L);
+		t = shoot(mc, t, "run", "a_sprint", "run", "follow_side", 0, 130);
+		t = shoot(mc, t, "run", "b_shield", "run", "follow_side", 1, 130);
+		t = shoot(mc, t, "run", "c_reach", "run", "follow_side", 2, 130);
+		t = shoot(mc, t, "jump", "a_tuck", "jump", "follow_jump", 0, 140);
+		t = shoot(mc, t, "jump", "b_spread", "jump", "follow_jump", 1, 140);
+		t = shoot(mc, t, "fall", "a", "fall", "follow_fall", -1, 150);
+		t = shoot(mc, t, "close", "a_gauntlet", "stand", "gauntlet", 2, L);
+		t = shoot(mc, t, "close", "b_boot", "stand", "boot", 2, 90);
+		t = shoot(mc, t, "close", "c_chest", "stand", "chest", 2, 110);
+		if (bent) {
+			t = shoot(mc, t, "fp", "a", "stand", "fp", 0, L);
+		}
+		final int s = t;
+		at(s, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MicroRepeaterPoseHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(3);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, MicroRepeaterPoseHarness::stage);
+		}
+		if (t < 160 || base == null) {
+			return;
+		}
+		face(mc);
+		// stray keyboard input into the window (chat, the pause menu) must not cover a film or pause the world
+		if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
+				&& !(mc.screen instanceof com.projecthero.mod.client.gui.IronManSuitCallScreen)
+				&& !(mc.screen instanceof com.projecthero.mod.client.gui.StarkGearScreen)) {
+			mc.setScreen(null);
+		}
+		int s = t - 160;
+		if (s == 0) {
+			plan();
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("MREP_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
+
+// ===== mixin/MicroRepeaterPoseHarnessCameraMixin.java =====
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): the MicroRepeaterPoseHarness camera -- an offset off the player, or a fixed point. */
+@Mixin(Camera.class)
+public abstract class MicroRepeaterPoseHarnessCameraMixin {
+	@Shadow
+	private boolean detached;
+
+	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
+	protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void projecthero$mrepCam(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+		double[] a = com.projecthero.mod.client.MicroRepeaterPoseHarness.camAbs;
+		if (a != null) {
+			this.detached = true;
+			setPosition(a[0], a[1], a[2]);
+			setRotation((float) a[3], (float) a[4]);
+			return;
+		}
+		double[] c = com.projecthero.mod.client.MicroRepeaterPoseHarness.camPose;
+		if (c != null && entity != null) {
+			Vec3 p = entity.getPosition(partial);
+			this.detached = true;
+			setPosition(p.x + c[0], p.y + c[1], p.z + c[2]);
+			setRotation((float) c[3], (float) c[4]);
+		}
+	}
+}

@@ -192,7 +192,8 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 
 	@Override
 	protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-		g.drawString(font, IronManGui.fit(font, title, imageWidth - 16), titleLabelX, titleLabelY, IronManGui.CYAN, false);
+		// v0.18.7: the title leaves room for the limb-style toggle on the right of the bar
+		g.drawString(font, IronManGui.fit(font, title, imageWidth - 16 - LIMBS_MAX_W), titleLabelX, titleLabelY, IronManGui.CYAN, false);
 		int pad = StarkGearLayout.PAD;
 		// body slot labels
 		for (int i = 0; i < StarkGearLayout.BODY_SLOTS.length; i++) {
@@ -263,9 +264,52 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		return y;
 	}
 
+	// ---------------------------------------------------------------- v0.18.7 (user): the suit-call limb style toggle
+
+	/** Widest the header toggle may get (the title keeps the rest of the bar). */
+	private static final int LIMBS_MAX_W = 110;
+
+	private String limbsLabel() {
+		Component c = Component.translatable(com.projecthero.mod.client.ironman.RepeaterPoseSettings.bent()
+				? "screen.projecthero.stark_gear.limbs.bent" : "screen.projecthero.stark_gear.limbs.straight");
+		return IronManGui.fit(font, c, LIMBS_MAX_W - 8);
+	}
+
+	/** The header toggle's box: x, y, w, h (screen coordinates), right-aligned in the title bar. */
+	private int[] limbsBox() {
+		int w = font.width(limbsLabel()) + 8;
+		return new int[] { leftPos + imageWidth - 6 - w, topPos + 2, w, 11 };
+	}
+
+	private boolean overLimbs(double mx, double my) {
+		int[] b = limbsBox();
+		return mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3];
+	}
+
+	@Override
+	public boolean mouseClicked(double mx, double my, int button) {
+		if (button == 0 && overLimbs(mx, my)) {
+			com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(!com.projecthero.mod.client.ironman.RepeaterPoseSettings.bent());
+			if (minecraft != null) {
+				minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+						net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+			}
+			return true;
+		}
+		return super.mouseClicked(mx, my, button);
+	}
+
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
+		int[] lb = limbsBox();
+		boolean hot = overLimbs(mouseX, mouseY);
+		g.fill(lb[0], lb[1], lb[0] + lb[2], lb[1] + lb[3], IronManGui.alpha(0xFF0A2A40, hot ? 0.95f : 0.8f));
+		g.renderOutline(lb[0], lb[1], lb[2], lb[3], IronManGui.alpha(IronManGui.CYAN, hot ? 1f : 0.6f));
+		g.drawString(font, limbsLabel(), lb[0] + 4, lb[1] + 2, hot ? IronManGui.CYAN : IronManGui.TEXT, false);
+		if (hot) {
+			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.stark_gear.limbs.tip"), 180), mouseX, mouseY);
+		}
 		this.renderTooltip(g, mouseX, mouseY);
 		Slot gear = menu.slots.get(StarkGearMenu.GEAR_SLOT);
 		if (!gear.hasItem() && menu.getCarried().isEmpty() && isHovering(gear.x, gear.y, 16, 16, mouseX, mouseY)) {

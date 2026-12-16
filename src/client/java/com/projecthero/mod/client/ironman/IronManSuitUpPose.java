@@ -35,17 +35,25 @@ public final class IronManSuitUpPose {
 		if (player.level() == null) {
 			return;
 		}
+		// v0.18.7 (user): a Micro-Repeaters call has its own body language (stances by movement, anticipation of the next part,
+		// impacts) -- it owns the body for the call and its fade-out; flying mid-call it only adds reactions over the flight pose
+		boolean repeaters = MicroRepeaterPose.apply(player, model);
 		IronManSuitFx fx = IronManSuitFx.of(player);
 		if (fx == IronManSuitFx.EMPTY) {
 			return;
 		}
-		if (player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false)
-				&& com.projecthero.mod.ironman.suit.MicroRepeaterCall.active(player)) {
-			return; // v0.17.7 (user): flying mid-call -- the flight pose, not the arms-out call pose
-		}
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		long now = player.level().getGameTime();
 		boolean touched = false;
+		if (repeaters) {
+			float fa = fx.faceplateAge(now, partial);
+			if (fa >= 0f) {
+				float beat = (float) Math.sin(Math.PI * fa / IronManSuitFx.FACEPLATE_TICKS);
+				model.head.xRot += IronManFaceplate.isOpen(player) ? -0.16f * beat : 0.3f * beat;
+				model.hat.copyFrom(model.head);
+			}
+			return;
+		}
 
 		IronManSuitPoses.Sample s = IronManSuitPoses.sample(fx, now, partial);
 		if (s != null && s.weight() > 0.001f) {

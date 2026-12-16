@@ -5052,3 +5052,89 @@ can take damage while suiting up ... if player is far from the suit and falling 
   `aFallMidCallRushesTheFlightPartsPastTheTrip` (timetable maths).
 
 * **Boost effects follow the flight pose (user):** the Mk VI Flight Boost flames and its ribbon trail, and the Mk IV Hydro boost bubble wake, now come off the POSED boot soles and palms via `IronManFlightFxClient.posedNozzles` (the same limbs, lean, bank and bob as the drawn body and the shared jets); before they were placed from the look vector as if standing. Checked: the Mk III / Mk IX / shared sprint boost draw only the posed jets, the Mk VIII back thrusters already use the leaned body centre. Films `mk6_boost_*`.
+
+## v0.18.7 -- Micro-Repeaters: the body reacts, MK42 fold / unfold, Bent or Straight limbs (user)
+
+User: "watch these videos, these videos were the inspiration for the subdermal micro repeaters suit calling system ... add animations
+for the players body reacting to the suit attaching itself to the player, animations for which piece is flying to the player next,
+animations for if the player is calling the suit while falling or calling the suit while running or jumping or standing still ...
+multiple different variations ... work seamlessly with one another, make a version of the animations with bent limbs and one without
+... right now the player is kinda just frozen in one pose ... look at how the mk42 armour pieces folding into each other and unfold
+around or on the player". User's answers: both limb styles ship, picked by a client setting (default Bent); the player keeps control
+(the body layers reactions on what they are doing); only Micro-Repeater calls (Mk VI-IX) -- Gantry and the other suit-ups unchanged.
+
+**What the clips show** (the user's three Iron Man 3 clips; reference only, nothing from them is shipped or kept in the repo):
+* *Mark 42 test (workshop):* Tony summons with a raised fist; the gauntlet slams into his raised hand and throws the arm back, he
+  turns his head and looks at it and flexes the fingers; a shoulder piece twists his torso; he stands with his arms flung out wide
+  (a "W", palms up) as pieces hit both arms; leg pieces kick a leg up and spin him; the chest / back pieces knock him off balance
+  into a crouch, down onto a knee, and he gets back up. He always turns his head toward the piece about to hit.
+* *Malibu attack:* the suit wraps a flailing body piece by piece (arms out, body twisting); Tony staggers through dust hunched over,
+  a forearm up over his face, each piece shoving him; the gauntlet close-up shows the MK42 segments -- bands stacked at the hand
+  slide up the forearm one over the next; the faceplate closes last.
+* *Escape scene:* arm raised (still cuffed) for the gauntlet, which yanks him off his feet; later he walks toward the camera down a
+  corridor, arms held a little out, the back and leg pieces latching from behind with a jolt each step, never stopping.
+* *The MK42 fold:* every piece flies in compact -- its plates folded / telescoped into a small chunk -- and opens round the limb as
+  it lands: the sides swing round, then the segments slide out over each other.
+
+**Body animation** (client `client/ironman/MicroRepeaterPose`, hooked first in `IronManSuitUpPose.apply`, which keeps only the faceplate
+beat during these calls; the old arms-out receive pose is gone for them). Everything comes from the synced timetable (no new packets:
+`MicroRepeaterSchedule.Timing` already tells every client which part lands next and when) plus the player's own movement, layered over
+vanilla's animation so running / jumping / falling all keep working:
+* **Movement states** eased per player (exponential, 0.28 / tick, so no snaps): stand, run (from `walkAnimation.speed`), jump
+  (airborne, not falling), fall (dropping > 0.28 b/t or fall distance > 2), hover (airborne with the boots online), fly
+  (`IRON_MAN_FLYING`). Eased in over 6 ticks at the call start and out over 9 after the call ends (the last timetable is kept).
+* **Variations** (picked by the call's seed; combat never gets the chest-out stand): standing -- *catch* (arms out, forearms forward,
+  the MK42 test), *brace* (a guarded half crouch, fists up, the Malibu attack), *defiant* (chest out, arms a little back, the escape
+  walk); running -- *sprint* (bent pumping arms, leaning in), *shield* (hunched, left forearm up over the face), *reach* (arms held out
+  from the sides, a short swing); jumping -- *tuck* / *spread*; falling -- tumbling and flailing (windmilling arms, cycling legs) that
+  spreads into a starfish to catch the parts once they are in the air; hovering -- legs together, arms down and out; flying -- the
+  flight pose untouched, with reactions on top at ~half strength. Idle breathing keeps a held stance alive.
+* **Anticipation** (`Timing.next`): from 12 ticks (6 for a rescued part) before a part lands, the head turns to where it is drawn
+  (`MicroRepeaterClient.flyingPos`, over the shoulder at most, the torso takes the rest) and its limb gets ready: the arm points at an
+  incoming gauntlet with the hand open, the arm lifts out for a shoulder, the foot lifts into its boot (arms out for balance, the
+  other knee softens), the leg opens for a hip, the arms swing back and the chest pushes out for the chest plate, the body leans into
+  the back plate, the head looks then bows into the helmet and comes up for the faceplate. Later parts already in the window ready
+  their limbs at a third of the weight. Running keeps the run's legs (leg readying at a quarter).
+* **Impacts** (`MicroRepeaterSchedule.impactWeight`: chest 1.0, back 0.9, helmet / gauntlets 0.6, shoulders / hips 0.5, boots 0.45,
+  faceplate 0.3; x0.75 running, x1.15 airborne, x0.55 flying): a 1.2-tick rise then a damped swing back (overshoots slightly) over
+  18 ticks (faster for rushed / rescued parts). Chest: knocked back, hips dip, a step back, arms flung forward; back: shoved forward,
+  head snaps back; shoulder: that side pushed down, torso twists; gauntlet: the arm thrown back and the torso turns with it, then
+  (standing) the hand comes up in front and he looks at it; hip: the leg kicked out; boot: a stamp, the knee gives; helmet: the head
+  knocked forward. A servo tremor shakes the limb while it locks (latch + 40% of the unfold). Your own camera kicks a little on the
+  chest, back, helmet and gauntlets (`QuirkCameraFx.shake`, scaled by the vanilla Distortion Effects slider). When the faceplate is
+  done the body squares up (chest out, arms a touch out) and fades back to vanilla.
+* **Output:** torso pitch / yaw / roll about the hips (body, head and shoulders move with it, like vanilla's attack twist), a hip dip
+  (legs take it), head, arms with elbow flex, legs with knee flex.
+
+**Bent / Straight** (client setting `RepeaterPoseSettings`, `config/projecthero_ironman.json`, default Bent; the **Limbs** button at
+the top right of the Stark Gear screen, wrapped tooltip `screen.projecthero.stark_gear.limbs.tip`; it changes only your own view):
+every pose is written once with elbow / knee flex. Bent hands the flex to `JointedLimbs` (the shared mitred elbow / knee renderer --
+skin, sleeves and armour all bend). Straight folds it into the shoulder / hip angle (55% of an elbow, 50% of a knee) so the hand / foot
+lands about where the bent limb puts it, lifts the boot leg straight, and takes a dip with a straight-legged splay instead of bent
+knees.
+
+**MK42 fold / unfold** (`MicroRepeaterClient.foldPlan` / `folded`, replaces the plates growing out of an edge): each plate gets hinges
+and a segment slide. *Folded* (flying, and at the burst off the standing suit): every side face of the part is swung 90 degrees flat
+under the main panel on their shared edge (0.45 px inset per layer), the face opposite the panel folds twice (onto a side face, which
+folds under the panel), and the segments along the limb are telescoped onto the first one (88% of the way, each a little proud of
+the last so they stack): gauntlet onto the hand, boot onto the heel / sole, shoulder onto the cap, hip onto the belt, helmet onto the
+back of the head (the helmet has no hinges: its swinging side plates read as big grey slabs on film, so it only telescopes shut from the back); the chest / back plates bunch toward the reactor / spine. The part flies as a compact stack of real suit plates.
+*On the body*: the side faces swing round the limb first (nearest the latch first, 0.02 + 0.09 per face, each over 34% of the unfold;
+the opposite face from 30%), then the segments slide out one over the next (from 26% + 50% x how far along the limb, each over 24%;
+the chest / back from the centre out). Plates are shaded darker until they settle. The faceplate keeps its own settle and eye light.
+In Bent mode the plates below the elbow / knee bend with it (1 px blend across the joint), and a part flying to a bent forearm or
+shin aims for the bent spot (`recordModelPoints` applies the joint).
+
+**Hand-off fix:** a piece equipped by the call has no lock-on clock, so for 3 ticks `IronManSuitReveal.progress` reads 0 and the
+real armour drew it as a grey exploded shell round our unfolded parts (seen on the helmet right as the faceplate shut).
+`MicroRepeaterClient.stillDrawing` now makes `IronManAssemblyClient.apply` skip every bone of a piece the call still draws.
+
+**Tests:** `IronManMicroRepeaterGameTests.theNextPartStepsThroughTheLandingsAndTheChestHitsHardest` (every situation, rushed and
+rescued: the next part changes only on a landing tick, every part comes next once, the faceplate last, nothing after it; the chest
+hits hardest, then the back; the faceplate less than the helmet). The pose itself is client-only (filmed).
+
+**Films:** `docs/screenshots/v0.18.7/repeater_suitup/` (MP4 + frame sheet each, Bent and Straight): the three standing variations,
+the three running ones, both jumps, a fall, close-ups of the gauntlet / boot / chest fold-out, and first person. Harness
+`scratchpad/MicroRepeaterPoseHarness.v0187.java.txt` (installer `scratchpad/v0187/repeater_pose_harness.js`, flag
+`run/mrpose.flag` = "screenshots bent|straight"; `MicroRepeaterPose.forceVariant` picks the variation), encoder
+`scratchpad/v0187/repeater_pose_films.js`.

@@ -484,6 +484,62 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		return -1;
 	}
 
+	/**
+	 * v0.18.7 (user: animations for which piece flies in next, and the body reacting to each one): the body's anticipation follows
+	 * {@code Timing.next} and its impacts {@code impactWeight}. The next part steps through every part once in landing order, changes
+	 * only at a landing tick, ends with the faceplate, and the chest / back hit hardest -- in every situation, rushed and rescued too.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theNextPartStepsThroughTheLandingsAndTheChestHitsHardest(GameTestHelper h) {
+		for (int sit = 0; sit <= 3; sit++) {
+			for (int variant = 0; variant < 3; variant++) {
+				Part[] order = MicroRepeaterSchedule.situationalOrder(sit, variant);
+				boolean rush = variant == 1;
+				int rescue = variant == 2 ? 30 : -1;
+				MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(order, 20, MicroRepeaterSchedule.KIND_PLATFORM, 0, rush, rescue);
+				List<Part> seen = new java.util.ArrayList<>();
+				Part prev = null;
+				for (int age = 0; age <= t.total() + 2; age++) {
+					Part n = t.next(age);
+					if (n != prev) {
+						if (prev != null) {
+							// a step only happens on the tick the previous one landed (step size: one landing at a time)
+							h.assertTrue(t.arrive(prev) == age, "next changes only when " + prev + " lands (" + sit + "/" + variant + ")");
+							for (Part q : MicroRepeaterSchedule.PARTS) {
+								if (q != prev && t.arrive(q) == age && !seen.contains(q)) {
+									seen.add(q); // landed on the same tick as prev (a rescued part can share a tick)
+								}
+							}
+						}
+						if (n != null) {
+							h.assertFalse(seen.contains(n), n + " comes next only once");
+							seen.add(n);
+						}
+						prev = n;
+					}
+					if (n != null) {
+						h.assertTrue(t.arrive(n) > age && t.sinceLatch(n, age) < 0f, "next has not landed yet");
+					}
+				}
+				h.assertTrue(seen.size() == 12 && EnumSet.copyOf(seen).size() == 12, "every part is next once (" + sit + "/" + variant + ")");
+				h.assertTrue(seen.get(11) == Part.FACEPLATE, "the faceplate is the last part waited for");
+				h.assertTrue(t.next(t.total()) == null, "nothing comes after the faceplate");
+				for (int i = 1; i < 12; i++) {
+					h.assertTrue(t.arrive(seen.get(i)) >= t.arrive(seen.get(i - 1)), "landing order");
+				}
+			}
+		}
+		for (Part p : MicroRepeaterSchedule.PARTS) {
+			float w = MicroRepeaterSchedule.impactWeight(p);
+			h.assertTrue(w > 0f && w <= 1f, p + " hits with a weight in (0, 1]");
+			h.assertTrue(p == Part.CHEST || w < MicroRepeaterSchedule.impactWeight(Part.CHEST), "the chest hits hardest");
+			h.assertTrue(p == Part.CHEST || p == Part.BACK || w < MicroRepeaterSchedule.impactWeight(Part.BACK), "then the back");
+		}
+		h.assertTrue(MicroRepeaterSchedule.impactWeight(Part.FACEPLATE) < MicroRepeaterSchedule.impactWeight(Part.HELMET),
+				"the faceplate is a small seal after the helmet");
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void eachSituationHasItsOwnOrderFaceplateLast(GameTestHelper h) {
 		for (long seed = 0; seed < 2; seed++) {
