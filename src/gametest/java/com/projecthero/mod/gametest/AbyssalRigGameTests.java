@@ -1,6 +1,8 @@
 package com.projecthero.mod.gametest;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import com.projecthero.mod.abyssalrig.RigClearing;
@@ -26,8 +28,10 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
@@ -79,15 +83,68 @@ public class AbyssalRigGameTests implements FabricGameTest {
 		helper.getLevel().getServer().getPlayerList().remove(p);
 	}
 
-	/** Each test builds in its own slot (160 blocks apart) so its chunks and entity sections are fresh. */
-	private static RigPiece build(GameTestHelper helper, int slot) {
+	/** Keeps the chunks under a test rig loaded and entity-ticking; only {@link #tickets} uses it. */
+	private static final TicketType<ChunkPos> RIG_TICKET = TicketType.create("projecthero_test_abyssal_rig", Comparator.comparingLong(ChunkPos::toLong));
+
+	/**
+	 * Holds every chunk under the rig loaded and entity-ticking for the test: the rig stands 40-100 blocks from the test,
+	 * and a mob spawned into a chunk whose entity data has not loaded yet is invisible to entity lookups (on a busy CI
+	 * shard Benthos "was not there"). A ticket of our own type (never setChunkForced: letting forced chunks go can unload
+	 * the neighbouring tests' areas and hang shutdown).
+	 */
+	private static void tickets(ServerLevel level, RigPiece piece, boolean on) {
+		BoundingBox b = piece.getBoundingBox();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				ChunkPos c = new ChunkPos(cx, cz);
+				if (on) {
+					level.getChunkSource().addRegionTicket(RIG_TICKET, c, 2, c);
+				} else {
+					level.getChunkSource().removeRegionTicket(RIG_TICKET, c, 2, c);
+				}
+			}
+		}
+	}
+
+	private static boolean allTicking(ServerLevel level, RigPiece piece) {
+		BoundingBox b = piece.getBoundingBox();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				if (!level.isPositionEntityTicking(new BlockPos((cx << 4) + 8, b.minY(), (cz << 4) + 8))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Each test builds in its own slot (160 blocks apart) so its chunks and entity sections are fresh. The rig is built
+	 * once every chunk under it is entity-ticking, then {@code body} runs; the rig is cleared and the tickets let go after.
+	 */
+	private static void withRig(GameTestHelper helper, int slot, Consumer<RigPiece> body) {
 		ServerLevel level = helper.getLevel();
-		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
 		BlockPos origin = helper.absolutePos(new BlockPos(40 + slot * 160, 60, 60));
 		RigPiece piece = new RigPiece(origin, Rotation.NONE, DEPTH);
-		clear(level, piece);
-		piece.buildAll(level);
-		return piece;
+		tickets(level, piece, true);
+		awaitTicking(helper, level, piece, 0, body);
+	}
+
+	private static void awaitTicking(GameTestHelper helper, ServerLevel level, RigPiece piece, int waited, Consumer<RigPiece> body) {
+		if (!allTicking(level, piece) && waited < 300) {
+			helper.runAfterDelay(1, () -> awaitTicking(helper, level, piece, waited + 1, body));
+			return;
+		}
+		try {
+			level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+			clear(level, piece);
+			piece.buildAll(level);
+			body.accept(piece);
+		} finally {
+			clear(level, piece);
+			tickets(level, piece, false);
+		}
+		helper.succeed();
 	}
 
 	private static AABB area(RigPiece piece) {
@@ -129,8 +186,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_build", timeoutTicks = 400)
 	public void rigBuildsWhole(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		RigPiece piece = build(helper, 0);
-		try {
+		withRig(helper, 0, piece -> {
 			AABB box = area(piece);
 			helper.assertTrue(count(level, piece, s -> s.is(RigBlocks.VALVE) && s.getValue(BallastValveBlock.CHANNEL) == 0) == RigBuilder.VALVES_A.length, "line A's valves");
 			helper.assertTrue(count(level, piece, s -> s.is(RigBlocks.VALVE) && s.getValue(BallastValveBlock.CHANNEL) == 1) == RigBuilder.VALVES_B.length, "line B's valves");
@@ -159,10 +215,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 			helper.assertTrue(boss != null, "Doctor Benthos waits in the reactor");
 			helper.assertTrue(boss.home().equals(home) && boss.pods().size() == RigBuilder.PODS.length, "Benthos knows his home and pods");
 			helper.assertTrue(level.getEntitiesOfClass(DoctorBenthosBoss.class, box).size() == 1, "only one Benthos");
-		} finally {
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 
 	// ================================================================ the pressure doors
@@ -170,8 +223,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_doors", timeoutTicks = 400)
 	public void rigPressureDoorsNeedEveryValve(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		RigPiece piece = build(helper, 1);
-		try {
+		withRig(helper, 1, piece -> {
 			BlockPos[][] valves = { RigBuilder.VALVES_A, RigBuilder.VALVES_B };
 			BlockPos[] gauges = { RigBuilder.GAUGE_A, RigBuilder.GAUGE_B };
 			BlockPos[] doors = { RigBuilder.DOOR_A, RigBuilder.DOOR_B };
@@ -192,10 +244,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 				helper.assertTrue(RigPressure.check(level, gauge, ch) >= 6, "door " + ch + " opens when the line is equalised");
 				helper.assertTrue(level.getBlockState(door).isAir(), "door " + ch + " is open");
 			}
-		} finally {
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 
 	// ================================================================ the traps
@@ -203,8 +252,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_traps", timeoutTicks = 400)
 	public void rigTubeImplodesAndEmittersShock(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		RigPiece piece = build(helper, 2);
-		try {
+		withRig(helper, 2, piece -> {
 			ImplosionCoreBlockEntity core = (ImplosionCoreBlockEntity) level.getBlockEntity(piece.world(RigBuilder.STRAIN_SENSOR));
 			helper.assertTrue(core != null && core.phase() == ImplosionCoreBlockEntity.Phase.values()[0], "the tube starts idle");
 			List<BlockPos> inside = core.interior();
@@ -240,10 +288,7 @@ public class AbyssalRigGameTests implements FabricGameTest {
 			helper.assertTrue(hit == 1, "the pig, and only the pig, is shocked (" + hit + ")");
 			helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), "the shock hurts");
 			pig.discard();
-		} finally {
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 
 	// ================================================================ Doctor Benthos and the vaults
@@ -251,42 +296,41 @@ public class AbyssalRigGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "abyssal_rig_boss", timeoutTicks = 400)
 	public void rigBossThreatAndVaults(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		RigPiece piece = build(helper, 3);
-		ServerPlayer a = null, b = null;
-		try {
-			DoctorBenthosBoss boss = boss(level, piece);
-			helper.assertTrue(boss != null, "Benthos is there");
-			helper.assertTrue(boss.getMaxHealth() >= 1000 && boss.threat() != null, "a Tier 4 boss on the shared threat table");
-			BlockPos home = piece.bossHome();
-			a = survivor(helper, home.offset(-4, 0, -4));
-			b = survivor(helper, home.offset(4, 0, -4));
-			boss.hurt(level.damageSources().playerAttack(a), 8f);
-			boss.invulnerableTime = 0;
-			helper.assertTrue(boss.threat().threatOf(a) > 0, "the threat table records the first attacker");
-			boss.hurt(level.damageSources().playerAttack(b), 40f);
-			boss.invulnerableTime = 0;
-			helper.assertTrue(boss.threat().threatOf(b) > boss.threat().threatOf(a), "the bigger hitter has more threat");
-			helper.assertTrue(boss.threat().strongest() == b, "Benthos turns to the bigger threat");
+		withRig(helper, 3, piece -> {
+			ServerPlayer a = null, b = null;
+			try {
+				DoctorBenthosBoss boss = boss(level, piece);
+				helper.assertTrue(boss != null, "Benthos is there");
+				helper.assertTrue(boss.getMaxHealth() >= 1000 && boss.threat() != null, "a Tier 4 boss on the shared threat table");
+				BlockPos home = piece.bossHome();
+				a = survivor(helper, home.offset(-4, 0, -4));
+				b = survivor(helper, home.offset(4, 0, -4));
+				boss.hurt(level.damageSources().playerAttack(a), 8f);
+				boss.invulnerableTime = 0;
+				helper.assertTrue(boss.threat().threatOf(a) > 0, "the threat table records the first attacker");
+				boss.hurt(level.damageSources().playerAttack(b), 40f);
+				boss.invulnerableTime = 0;
+				helper.assertTrue(boss.threat().threatOf(b) > boss.threat().threatOf(a), "the bigger hitter has more threat");
+				helper.assertTrue(boss.threat().strongest() == b, "Benthos turns to the bigger threat");
 
-			// sealed while he lives
-			for (BlockPos v : piece.vaults()) {
-				helper.assertTrue(level.getBlockState(v).is(RigBlocks.VAULT_SEAL), "sealed while Benthos lives at " + v);
+				// sealed while he lives
+				for (BlockPos v : piece.vaults()) {
+					helper.assertTrue(level.getBlockState(v).is(RigBlocks.VAULT_SEAL), "sealed while Benthos lives at " + v);
+				}
+				boss.discard();
+				RigClearing.bossDefeated(level, home);
+				for (BlockPos v : piece.vaults()) {
+					helper.assertTrue(HeroVault.tierAt(level, v) == 4, "a Tier 4 Hero Vault at " + v);
+				}
+				helper.assertTrue(count(level, piece, s -> s.is(RigBlocks.VAULT_SEAL)) == 0, "no seals left");
+			} finally {
+				if (a != null) {
+					leave(helper, a);
+				}
+				if (b != null) {
+					leave(helper, b);
+				}
 			}
-			boss.discard();
-			RigClearing.bossDefeated(level, home);
-			for (BlockPos v : piece.vaults()) {
-				helper.assertTrue(HeroVault.tierAt(level, v) == 4, "a Tier 4 Hero Vault at " + v);
-			}
-			helper.assertTrue(count(level, piece, s -> s.is(RigBlocks.VAULT_SEAL)) == 0, "no seals left");
-		} finally {
-			if (a != null) {
-				leave(helper, a);
-			}
-			if (b != null) {
-				leave(helper, b);
-			}
-			clear(level, piece);
-		}
-		helper.succeed();
+		});
 	}
 }

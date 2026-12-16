@@ -50,11 +50,45 @@ import net.minecraft.world.phys.Vec3;
  * grates collapse, every villain switches to its top threat, enters phase two, and lands its moves.
  */
 public class SupervillainPrisonGameTests implements FabricGameTest {
+	/**
+	 * A survival player. Not vanilla's mock: that one always answers isCreative() true whatever its game mode, and the
+	 * shock floor and every villain move (rightly) leave creative players alone. Spawn protection is cleared too.
+	 */
 	private static ServerPlayer mock(GameTestHelper helper, Vec3 at) {
-		ServerPlayer p = helper.makeMockServerPlayerInLevel();
+		ServerLevel level = helper.getLevel();
+		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // mob hits scale to 0 on Peaceful
+		net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+				new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "prison-tester"), false);
+		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
 		p.setGameMode(GameType.SURVIVAL);
+		p.getAbilities().invulnerable = false;
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
+		p.setOnGround(true);
+		try { // a fresh player is spawn-protected for 60 ticks
+			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 		return p;
+	}
+
+	private static void leave(ServerPlayer p) {
+		p.server.getPlayerList().remove(p);
 	}
 
 	private static PrisonPiece piece(GameTestHelper helper) {
@@ -152,7 +186,7 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 		helper.assertTrue(!zero.get(0).isAlive(), "Subject Zero dies");
 		helper.assertTrue(level.getBlockState(piece.world(PrisonBuilder.VAULT_GATE)).isAir(), "the evidence vault gate opens");
 		helper.assertTrue(HeroVault.tierAt(level, piece.world(PrisonBuilder.VAULT)) == 3, "a Tier 3 Hero Vault waits inside");
-		p.discard();
+		leave(p);
 	}
 
 	// ---------------------------------------------------------------- the parts
@@ -190,7 +224,7 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 		use(level, p, con, new ItemStack(PrisonItems.WARDEN_KEYCARD));
 		helper.assertTrue(level.getBlockState(con).is(PrisonBlocks.GATE), "no card opens Containment");
 		level.setBlock(con, Blocks.AIR.defaultBlockState(), 3);
-		p.discard();
+		leave(p);
 		helper.succeed();
 	}
 
@@ -217,7 +251,7 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 		level.addFreshEntity(convict);
 		helper.assertTrue(!ShockFloorBlock.shock(level, floor, convict), "inmates know where to step");
 		convict.discard();
-		p.discard();
+		leave(p);
 		helper.succeed();
 	}
 
@@ -238,7 +272,9 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 
 	private static PrisonBoss spawn(GameTestHelper helper, EntityType<? extends PrisonBoss> type) {
 		ServerLevel level = helper.getLevel();
-		BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
+		// on the floor (y 0 here): the boss would fall to it, but a test player stays where it is put, and the ground moves
+		// (Subject Zero's shockwave) only hit someone within 1.5 blocks of the boss's height
+		BlockPos at = helper.absolutePos(new BlockPos(4, 0, 4));
 		PrisonBoss boss = type.create(level);
 		boss.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
 		level.addFreshEntity(boss);
@@ -261,8 +297,8 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 			boss.threat().applyNow();
 			helper.assertTrue(boss.getTarget() == b, type.getDescriptionId() + ": switches to the player who hurt it most");
 			boss.discard();
-			a.discard();
-			b.discard();
+			leave(a);
+			leave(b);
 		}
 		helper.succeed();
 	}
@@ -278,7 +314,7 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 			boss.hurt(level.damageSources().playerAttack(a), 6f);
 			helper.assertTrue(boss.phase2(), type.getDescriptionId() + ": below half health it enters phase two");
 			boss.discard();
-			a.discard();
+			leave(a);
 		}
 		helper.succeed();
 	}
@@ -294,7 +330,7 @@ public class SupervillainPrisonGameTests implements FabricGameTest {
 		helper.runAfterDelay(after, () -> {
 			helper.assertTrue(p.getHealth() < before, type.getDescriptionId() + " move " + action + " hits: " + before + " -> " + p.getHealth());
 			boss.discard();
-			p.discard();
+			leave(p);
 			helper.succeed();
 		});
 	}

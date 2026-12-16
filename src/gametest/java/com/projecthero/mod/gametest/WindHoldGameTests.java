@@ -318,7 +318,13 @@ public class WindHoldGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void twinTornadoesEndWithTheirOwnerMoves(GameTestHelper helper) {
 		ServerPlayer p = hero(helper);
+		// mid-structure, so both funnels (3.5 blocks either side) start inside the test's own loaded chunks: from x 2.5 one
+		// landed at x -1, and when that is a chunk the test does not hold (CI's random test spot) it never ticks to blow out
+		Vec3 mid = helper.absoluteVec(new Vec3(4.0, 2.0, 1.5));
+		p.moveTo(mid.x, mid.y, mid.z, 0.0f, 0.0f);
 		WindTornadoEntity[] ts = WindHandlers.twinTornadoes(p);
+		helper.assertTrue(helper.getLevel().isPositionEntityTicking(ts[0].blockPosition()) && helper.getLevel().isPositionEntityTicking(ts[1].blockPosition()),
+				"both funnels start where entities tick");
 		WindHandlers.endHoldMoves(p); // power switch / removal / logout
 		helper.runAfterDelay(2, () -> {
 			helper.assertTrue(ts[0].isRemoved() && ts[1].isRemoved(), "the funnels blow out");
