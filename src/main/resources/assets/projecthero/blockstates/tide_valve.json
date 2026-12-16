@@ -1,0 +1,772 @@
+{
+  "variants": {
+    "facing=north,index=0,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 0
+    },
+    "facing=north,index=0,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 0
+    },
+    "facing=north,index=0,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 0
+    },
+    "facing=north,index=0,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 0
+    },
+    "facing=east,index=0,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 90
+    },
+    "facing=east,index=0,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 90
+    },
+    "facing=east,index=0,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 90
+    },
+    "facing=east,index=0,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 90
+    },
+    "facing=south,index=0,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 180
+    },
+    "facing=south,index=0,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 180
+    },
+    "facing=south,index=0,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 180
+    },
+    "facing=south,index=0,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 180
+    },
+    "facing=west,index=0,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 270
+    },
+    "facing=west,index=0,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 270
+    },
+    "facing=west,index=0,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 270
+    },
+    "facing=west,index=0,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_0",
+      "y": 270
+    },
+    "facing=north,index=0,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 0
+    },
+    "facing=north,index=0,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 0
+    },
+    "facing=north,index=0,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 0
+    },
+    "facing=north,index=0,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 0
+    },
+    "facing=east,index=0,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 90
+    },
+    "facing=east,index=0,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 90
+    },
+    "facing=east,index=0,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 90
+    },
+    "facing=east,index=0,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 90
+    },
+    "facing=south,index=0,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 180
+    },
+    "facing=south,index=0,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 180
+    },
+    "facing=south,index=0,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 180
+    },
+    "facing=south,index=0,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 180
+    },
+    "facing=west,index=0,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 270
+    },
+    "facing=west,index=0,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 270
+    },
+    "facing=west,index=0,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 270
+    },
+    "facing=west,index=0,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_1",
+      "y": 270
+    },
+    "facing=north,index=0,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 0
+    },
+    "facing=north,index=0,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 0
+    },
+    "facing=north,index=0,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 0
+    },
+    "facing=north,index=0,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 0
+    },
+    "facing=east,index=0,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 90
+    },
+    "facing=east,index=0,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 90
+    },
+    "facing=east,index=0,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 90
+    },
+    "facing=east,index=0,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 90
+    },
+    "facing=south,index=0,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 180
+    },
+    "facing=south,index=0,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 180
+    },
+    "facing=south,index=0,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 180
+    },
+    "facing=south,index=0,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 180
+    },
+    "facing=west,index=0,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 270
+    },
+    "facing=west,index=0,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 270
+    },
+    "facing=west,index=0,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 270
+    },
+    "facing=west,index=0,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_2",
+      "y": 270
+    },
+    "facing=north,index=0,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 0
+    },
+    "facing=north,index=0,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 0
+    },
+    "facing=north,index=0,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 0
+    },
+    "facing=north,index=0,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 0
+    },
+    "facing=east,index=0,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 90
+    },
+    "facing=east,index=0,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 90
+    },
+    "facing=east,index=0,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 90
+    },
+    "facing=east,index=0,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 90
+    },
+    "facing=south,index=0,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 180
+    },
+    "facing=south,index=0,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 180
+    },
+    "facing=south,index=0,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 180
+    },
+    "facing=south,index=0,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 180
+    },
+    "facing=west,index=0,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 270
+    },
+    "facing=west,index=0,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 270
+    },
+    "facing=west,index=0,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 270
+    },
+    "facing=west,index=0,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_0_3",
+      "y": 270
+    },
+    "facing=north,index=1,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 0
+    },
+    "facing=north,index=1,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 0
+    },
+    "facing=north,index=1,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 0
+    },
+    "facing=north,index=1,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 0
+    },
+    "facing=east,index=1,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 90
+    },
+    "facing=east,index=1,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 90
+    },
+    "facing=east,index=1,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 90
+    },
+    "facing=east,index=1,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 90
+    },
+    "facing=south,index=1,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 180
+    },
+    "facing=south,index=1,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 180
+    },
+    "facing=south,index=1,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 180
+    },
+    "facing=south,index=1,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 180
+    },
+    "facing=west,index=1,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 270
+    },
+    "facing=west,index=1,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 270
+    },
+    "facing=west,index=1,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 270
+    },
+    "facing=west,index=1,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_0",
+      "y": 270
+    },
+    "facing=north,index=1,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 0
+    },
+    "facing=north,index=1,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 0
+    },
+    "facing=north,index=1,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 0
+    },
+    "facing=north,index=1,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 0
+    },
+    "facing=east,index=1,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 90
+    },
+    "facing=east,index=1,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 90
+    },
+    "facing=east,index=1,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 90
+    },
+    "facing=east,index=1,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 90
+    },
+    "facing=south,index=1,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 180
+    },
+    "facing=south,index=1,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 180
+    },
+    "facing=south,index=1,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 180
+    },
+    "facing=south,index=1,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 180
+    },
+    "facing=west,index=1,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 270
+    },
+    "facing=west,index=1,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 270
+    },
+    "facing=west,index=1,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 270
+    },
+    "facing=west,index=1,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_1",
+      "y": 270
+    },
+    "facing=north,index=1,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 0
+    },
+    "facing=north,index=1,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 0
+    },
+    "facing=north,index=1,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 0
+    },
+    "facing=north,index=1,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 0
+    },
+    "facing=east,index=1,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 90
+    },
+    "facing=east,index=1,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 90
+    },
+    "facing=east,index=1,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 90
+    },
+    "facing=east,index=1,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 90
+    },
+    "facing=south,index=1,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 180
+    },
+    "facing=south,index=1,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 180
+    },
+    "facing=south,index=1,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 180
+    },
+    "facing=south,index=1,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 180
+    },
+    "facing=west,index=1,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 270
+    },
+    "facing=west,index=1,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 270
+    },
+    "facing=west,index=1,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 270
+    },
+    "facing=west,index=1,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_2",
+      "y": 270
+    },
+    "facing=north,index=1,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 0
+    },
+    "facing=north,index=1,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 0
+    },
+    "facing=north,index=1,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 0
+    },
+    "facing=north,index=1,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 0
+    },
+    "facing=east,index=1,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 90
+    },
+    "facing=east,index=1,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 90
+    },
+    "facing=east,index=1,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 90
+    },
+    "facing=east,index=1,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 90
+    },
+    "facing=south,index=1,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 180
+    },
+    "facing=south,index=1,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 180
+    },
+    "facing=south,index=1,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 180
+    },
+    "facing=south,index=1,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 180
+    },
+    "facing=west,index=1,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 270
+    },
+    "facing=west,index=1,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 270
+    },
+    "facing=west,index=1,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 270
+    },
+    "facing=west,index=1,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_1_3",
+      "y": 270
+    },
+    "facing=north,index=2,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 0
+    },
+    "facing=north,index=2,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 0
+    },
+    "facing=north,index=2,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 0
+    },
+    "facing=north,index=2,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 0
+    },
+    "facing=east,index=2,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 90
+    },
+    "facing=east,index=2,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 90
+    },
+    "facing=east,index=2,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 90
+    },
+    "facing=east,index=2,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 90
+    },
+    "facing=south,index=2,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 180
+    },
+    "facing=south,index=2,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 180
+    },
+    "facing=south,index=2,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 180
+    },
+    "facing=south,index=2,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 180
+    },
+    "facing=west,index=2,setting=0,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 270
+    },
+    "facing=west,index=2,setting=0,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 270
+    },
+    "facing=west,index=2,setting=0,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 270
+    },
+    "facing=west,index=2,setting=0,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_0",
+      "y": 270
+    },
+    "facing=north,index=2,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 0
+    },
+    "facing=north,index=2,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 0
+    },
+    "facing=north,index=2,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 0
+    },
+    "facing=north,index=2,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 0
+    },
+    "facing=east,index=2,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 90
+    },
+    "facing=east,index=2,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 90
+    },
+    "facing=east,index=2,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 90
+    },
+    "facing=east,index=2,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 90
+    },
+    "facing=south,index=2,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 180
+    },
+    "facing=south,index=2,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 180
+    },
+    "facing=south,index=2,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 180
+    },
+    "facing=south,index=2,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 180
+    },
+    "facing=west,index=2,setting=1,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 270
+    },
+    "facing=west,index=2,setting=1,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 270
+    },
+    "facing=west,index=2,setting=1,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 270
+    },
+    "facing=west,index=2,setting=1,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_1",
+      "y": 270
+    },
+    "facing=north,index=2,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 0
+    },
+    "facing=north,index=2,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 0
+    },
+    "facing=north,index=2,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 0
+    },
+    "facing=north,index=2,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 0
+    },
+    "facing=east,index=2,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 90
+    },
+    "facing=east,index=2,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 90
+    },
+    "facing=east,index=2,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 90
+    },
+    "facing=east,index=2,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 90
+    },
+    "facing=south,index=2,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 180
+    },
+    "facing=south,index=2,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 180
+    },
+    "facing=south,index=2,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 180
+    },
+    "facing=south,index=2,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 180
+    },
+    "facing=west,index=2,setting=2,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 270
+    },
+    "facing=west,index=2,setting=2,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 270
+    },
+    "facing=west,index=2,setting=2,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 270
+    },
+    "facing=west,index=2,setting=2,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_2",
+      "y": 270
+    },
+    "facing=north,index=2,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 0
+    },
+    "facing=north,index=2,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 0
+    },
+    "facing=north,index=2,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 0
+    },
+    "facing=north,index=2,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 0
+    },
+    "facing=east,index=2,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 90
+    },
+    "facing=east,index=2,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 90
+    },
+    "facing=east,index=2,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 90
+    },
+    "facing=east,index=2,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 90
+    },
+    "facing=south,index=2,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 180
+    },
+    "facing=south,index=2,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 180
+    },
+    "facing=south,index=2,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 180
+    },
+    "facing=south,index=2,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 180
+    },
+    "facing=west,index=2,setting=3,target=0": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 270
+    },
+    "facing=west,index=2,setting=3,target=1": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 270
+    },
+    "facing=west,index=2,setting=3,target=2": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 270
+    },
+    "facing=west,index=2,setting=3,target=3": {
+      "model": "projecthero:block/atlantis/tide_valve_2_3",
+      "y": 270
+    }
+  }
+}

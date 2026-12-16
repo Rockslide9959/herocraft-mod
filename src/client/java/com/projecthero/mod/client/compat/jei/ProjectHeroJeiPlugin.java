@@ -311,6 +311,14 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: the Sunken Atlantean City -- its blocks and the Crown of the Deep
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.atlantis.block.AtlantisBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.atlantis"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.atlantis.item.AtlantisItems.CROWN_OF_THE_DEEP),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.crown_of_the_deep.hint"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.atlantis"));
 		// v0.17.5: Sentry -- the serum (only from The Vault's O.X.E. vat) and the vat itself
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_SERUM),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_serum.hint"));
