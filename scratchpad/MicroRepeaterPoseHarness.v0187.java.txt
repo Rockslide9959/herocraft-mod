@@ -65,7 +65,7 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			String[] fl = Files.readString(flag).trim().split(" "); out = new File(fl[0]); if (fl.length > 1) { MODE = fl[1]; }
+			String[] fl = Files.readString(flag).trim().split(" "); out = new File(fl[0]); if (fl.length > 1) { MODE = fl[1]; } LITE = fl.length > 2 && fl[2].equals("lite");
 		} catch (Exception e) {
 			out = new File("screenshots");
 		}
@@ -285,6 +285,7 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 	}
 
 	private static String MODE = "bent";
+	private static boolean LITE = false;
 
 	private static void plan() {
 		Minecraft mc = Minecraft.getInstance();
@@ -292,6 +293,20 @@ public final class MicroRepeaterPoseHarness implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(bent);
 		int t = 0;
 		int L = 150;
+		if (LITE) { // round 2 films: the standing calls (+ running and falling in Bent)
+			t = shoot(mc, t, "stand", "a_catch", "stand", "three", 0, L);
+			t = shoot(mc, t, "stand", "b_brace", "stand", "side", 1, L);
+			t = shoot(mc, t, "stand", "c_defiant", "stand", "front", 2, L);
+			if (bent) {
+				t = shoot(mc, t, "run", "a_sprint", "run", "follow_side", 0, 130);
+				t = shoot(mc, t, "run", "b_shield", "run", "follow_side", 1, 130);
+				t = shoot(mc, t, "run", "c_reach", "run", "follow_side", 2, 130);
+				t = shoot(mc, t, "fall", "a", "fall", "follow_fall", -1, 150);
+			}
+			final int e = t;
+			at(e, () -> { System.out.println("[HARNESS] done"); Runtime.getRuntime().halt(0); });
+			return;
+		}
 		t = shoot(mc, t, "stand", "a_catch", "stand", "three", 0, L);
 		t = shoot(mc, t, "stand", "b_brace", "stand", "side", 1, L);
 		t = shoot(mc, t, "stand", "c_defiant", "stand", "front", 2, L);

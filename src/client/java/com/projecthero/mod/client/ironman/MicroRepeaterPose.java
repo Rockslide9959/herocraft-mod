@@ -36,12 +36,12 @@ import net.minecraft.world.phys.Vec3;
  *       <i>shield</i> -- hunched, one forearm up over the face; <i>reach</i> -- arms held out, the corridor walk), jumping (<i>tuck</i>
  *       / <i>spread</i>), falling (tumbling and flailing, spreading out to catch the parts once they are in the air), hovering on the
  *       boot thrusters (legs together, arms down and out) and flying (the flight pose; only reactions on top).</li>
- *   <li><b>Anticipation</b>: the head (and a little of the torso) turns to the part that lands next and the limb it lands on gets
+ *   <li><b>Anticipation</b>: the head (and a little of the torso) smoothly watches each part fly in and the limb it lands on gets
  *       ready -- the arm reaches toward an incoming gauntlet, a foot lifts for its boot, the chest braces for the chest plate, the
  *       head bows for the helmet and comes up for the faceplate.</li>
  *   <li><b>Impact</b>: a jolt sized to the part ({@link MicroRepeaterSchedule#impactWeight}) -- the chest knocks the body back and
- *       dips it, the back shoves it forward, a gauntlet throws its arm back, a boot stamps -- a servo tremor in the limb while it
- *       locks, and a damped recovery back into the current stance. Standing, a gauntlet is looked at once it has wrapped on (the
+ *       dips it, the back shoves it forward, a gauntlet throws its arm back, a boot stamps (round 2: all small, no tremor) and
+ *       an eased settle back into the current stance. Standing, a gauntlet is looked at once it has wrapped on (the
  *       hand comes up, Tony checking it in the clip), and the finished suit squares its shoulders.</li>
  * </ol>
  * <b>Bent / Straight</b> ({@link RepeaterPoseSettings}): every pose is written once with elbow / knee flex; Bent hands it to
@@ -68,9 +68,21 @@ public final class MicroRepeaterPose {
 	/** How fast the movement weights follow the player (per tick, exponential). */
 	private static final float STATE_RATE = 0.28f;
 	/** Anticipation starts this long before a part lands (at most its flight); a rescued part's shorter. */
-	private static final float LEAD = 12f, LEAD_RESCUE = 6f;
+	private static final float LEAD = 16f, LEAD_RESCUE = 7f;
 	/** An impact rings this long. */
-	private static final float IMPACT_TICKS = 18f;
+	private static final float IMPACT_TICKS = 20f;
+	/**
+	 * v0.18.7 round 2 (user: "it looks like the character is dancing and shaking ... the body reactions should be more subtle"):
+	 * impacts at 35 % of round 1, limb readying at about half on a squared time ramp.
+	 */
+	private static final float IMPACT_SCALE = 0.35f, READY_SCALE = 0.5f;
+	/**
+	 * The head's watch ("the players head should watch every piece ... shouldnt snap from piece to piece"): a critically damped
+	 * spring (rad / tick natural rate) with a turn-rate cap, chasing the in-flight position of the next part every frame.
+	 */
+	private static final float LOOK_RATE = 0.28f, LOOK_MAX_TURN = 0.14f;
+	/** Neck limits; past the yaw limit the torso turns a little. */
+	private static final float NECK_YAW = 1.1f, NECK_PITCH = 0.8f;
 	/** Straight limbs: share of the elbow / knee flex folded into the shoulder / hip angle. */
 	private static final float STRAIGHT_ELBOW = 0.55f, STRAIGHT_KNEE = 0.5f;
 
@@ -96,6 +108,11 @@ public final class MicroRepeaterPose {
 		float endAge = -1f;
 		float fallTime;
 		int lastShake = Integer.MIN_VALUE;
+		/** The watching head: spring position / velocity (yaw, pitch; model space, rad) and the time it was last stepped. */
+		float lookYaw, lookPitch, lookVYaw, lookVPitch;
+		float lookT = Float.NaN;
+		/** The latest call age drawn (kept monotonic across small clock corrections). */
+		float lastAge = -Float.MAX_VALUE;
 	}
 
 	/** Two-layer accumulator: absolute targets (weighted) and additive offsets. */
@@ -144,6 +161,12 @@ public final class MicroRepeaterPose {
 			return false;
 		}
 		float age = now - tr.start + partial;
+		// a server time sync can set the client's clock back a tick or two: hold the pose rather than replay those ticks (a
+		// visible flick back and forth)
+		if (age < tr.lastAge && age > tr.lastAge - 40f) {
+			age = tr.lastAge;
+		}
+		tr.lastAge = age;
 		if (st == null && tr.endAge < 0f) {
 			tr.endAge = age;
 		}
@@ -310,6 +333,7 @@ public final class MicroRepeaterPose {
 		void compute() {
 			stances();
 			anticipation();
+			watch();
 			impacts();
 			finish();
 		}
@@ -394,14 +418,15 @@ public final class MicroRepeaterPose {
 			if (fw > 0.001f) {
 				float spread = smooth((age - firstLaunch()) / 10f) * 0.75f + smooth(tr.fallTime / 30f) * 0.25f;
 				float tumble = (1f - spread) * fw, star = spread * fw;
+				// round 2: a slow, loose flail (half the swing, about 60 % of the speed of round 1), not a windmill
 				float a = age;
-				arm(stance, 1, -1.4f + 0.9f * Mth.sin(a * 0.55f), 0f, 0.8f + 0.4f * Mth.sin(a * 0.4f), 0.6f + 0.5f * Mth.sin(a * 0.7f), tumble);
-				arm(stance, -1, -1.4f + 0.9f * Mth.sin(a * 0.55f + 3.1f), 0f, 0.8f + 0.4f * Mth.sin(a * 0.4f + 2f),
-						0.6f + 0.5f * Mth.sin(a * 0.7f + 2.5f), tumble);
-				leg(stance, 1, 0.35f * Mth.sin(a * 0.6f), 0.15f, 0.7f + 0.4f * Mth.sin(a * 0.6f + 1f), tumble);
-				leg(stance, -1, 0.35f * Mth.sin(a * 0.6f + 3f), 0.15f, 0.7f + 0.4f * Mth.sin(a * 0.6f + 4f), tumble);
-				add[TP] += 0.2f * Mth.sin(a * 0.3f) * tumble;
-				float flutter = 0.04f * Mth.sin(a * 1.9f);
+				arm(stance, 1, -1.3f + 0.45f * Mth.sin(a * 0.33f), 0f, 0.85f + 0.2f * Mth.sin(a * 0.25f), 0.6f + 0.25f * Mth.sin(a * 0.4f), tumble);
+				arm(stance, -1, -1.3f + 0.45f * Mth.sin(a * 0.33f + 3.1f), 0f, 0.85f + 0.2f * Mth.sin(a * 0.25f + 2f),
+						0.6f + 0.25f * Mth.sin(a * 0.4f + 2.5f), tumble);
+				leg(stance, 1, 0.18f * Mth.sin(a * 0.35f), 0.15f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 1f), tumble);
+				leg(stance, -1, 0.18f * Mth.sin(a * 0.35f + 3f), 0.15f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 4f), tumble);
+				add[TP] += 0.1f * Mth.sin(a * 0.2f) * tumble;
+				float flutter = 0.015f * Mth.sin(a * 0.9f);
 				for (int s = -1; s <= 1; s += 2) {
 					arm(stance, s, -0.35f + flutter * s, 0f, 1.45f, 0.45f, star);
 					leg(stance, s, 0.15f, 0.35f, 0.55f, star);
@@ -430,27 +455,26 @@ public final class MicroRepeaterPose {
 
 		// ------------------------------------------------ anticipation: which part comes next
 
+		/** How much the watching head gives way this frame (the helmet bow takes the head over). */
+		float lookGive = 1f;
+
 		void anticipation() {
-			Part next = t.next(age);
-			float lookW = 0f;
-			Vector3f lookSum = new Vector3f();
 			float limbs = 1f - 0.75f * tr.run; // running keeps its legs; arms still reach
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				float arrive = t.arrive(p);
 				float lead = Math.min(t.flight(p), t.rescued(p) ? LEAD_RESCUE : LEAD);
-				if (age < arrive - lead || age > arrive + 4f) {
+				if (age < arrive - lead || age > arrive + 8f) {
 					continue;
 				}
-				float a = smooth((age - (arrive - lead)) / lead) * (1f - smooth((age - arrive) / 4f));
+				float a = smooth((age - (arrive - lead)) / lead) * (1f - smooth((age - arrive) / 8f));
 				if (a <= 0.001f) {
 					continue;
 				}
 				Vector3f d = pieceDir(p);
-				float lw = a * (p == next ? 1f : 0.35f);
-				if (d != null) {
-					lookSum.add(new Vector3f(d).mul(lw));
-					lookW += lw;
-				}
+				float bowA = a; // the helmet's bow keeps its full timing; limbs are calmer
+				// calmer limbs, and a part far off still barely moves its limb (a squared ramp: purely time-based, so nothing jumps
+				// when the part before it lands and this one becomes "next")
+				a = a * a * READY_SCALE;
 				int s = side(p);
 				float airLegs = tr.stand + tr.jump + tr.hover + tr.fall * 0.6f;
 				switch (p) {
@@ -472,7 +496,7 @@ public final class MicroRepeaterPose {
 						ready.set(c + 1, 0f, a * 0.95f);
 						ready.set(c + 2, z, a * 0.95f);
 						ready.set(c + 3, 0.35f, a * 0.95f);
-						add[TY] += 0.18f * s * a;
+						add[TY] += 0.08f * s * a;
 					}
 					case RIGHT_SHOULDER, LEFT_SHOULDER -> {
 						arm(ready, s, -0.15f, 0f, 0.6f, 0.3f, a * 0.7f);
@@ -510,32 +534,74 @@ public final class MicroRepeaterPose {
 					}
 					case HELMET -> {
 						// look at it, then bow the head into it for the last few ticks
-						float bow = smooth((age - (arrive - 5f)) / 5f);
-						ready.set(HX, 0.35f, a * bow);
-						ready.set(HY, 0f, a * bow);
-						lookW *= 1f - 0.8f * bow * (p == next ? 1f : 0f);
+						// (a gentle nod now: 0.22 rad instead of 0.35)
+						float bow = smooth((age - (arrive - 6f)) / 6f);
+						ready.set(HX, 0.22f, bowA * bow * 0.8f);
+						lookGive = Math.min(lookGive, 1f - 0.8f * bowA * bow);
 					}
 					case FACEPLATE -> {
-						ready.set(HX, -0.12f, a * 0.8f);
-						ready.set(HY, 0f, a * 0.8f);
+						ready.set(HX, -0.08f, a * 0.8f);
 						for (int k = -1; k <= 1; k += 2) {
 							arm(ready, k, 0.05f, 0f, 0.25f, 0.18f, a * 0.4f);
 						}
 					}
 				}
 			}
-			// the head (and a touch of the torso) turn to what is coming
-			if (lookW > 0.001f && lookSum.lengthSquared() > 1e-6f) {
-				Vector3f d = lookSum.normalize();
-				float yaw = (float) Math.atan2(-d.x, -d.z);
-				float pitch = (float) Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z));
-				// over the shoulder at most: past that the torso turns too
-				float hy = Mth.clamp(yaw, -1.25f, 1.25f), hx = Mth.clamp(pitch, -0.9f, 0.9f);
-				float w = Math.min(1f, lookW) * (0.85f - 0.45f * tr.fly);
-				ready.set(HX, hx, w);
-				ready.set(HY, hy, w);
-				add[TY] += Mth.clamp(yaw - hy, -0.6f, 0.6f) * 0.6f * w + 0.15f * hy * w;
+		}
+
+		/**
+		 * The head watches the parts fly in: every frame it chases where the next part still in the air is drawn right now (a part
+		 * about to land hands over to the one after it a moment early, so the gaze is already gliding on), through a critically
+		 * damped spring with a turn-rate cap -- it never snaps, and two parts close together are glided between. With nothing in
+		 * the air it eases back to where the player is looking. Neck-limited; past the yaw limit the torso turns a little.
+		 */
+		void watch() {
+			Part target = null;
+			float best = Float.MAX_VALUE;
+			for (Part p : MicroRepeaterSchedule.PARTS) {
+				float arrive = t.arrive(p);
+				if (age >= t.launch(p) && age < arrive - 2.5f && arrive < best) {
+					best = arrive;
+					target = p;
+				}
 			}
+			float ty = base[HY], tx = base[HX];
+			if (target != null && tr.endAge < 0f) {
+				Vector3f d = pieceDir(target);
+				if (d != null) {
+					ty = Mth.clamp((float) Math.atan2(-d.x, -d.z), -NECK_YAW - 0.9f, NECK_YAW + 0.9f);
+					tx = Mth.clamp((float) Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)), -NECK_PITCH, NECK_PITCH);
+				}
+			}
+			// step the spring by the time since the last frame (several renders of one frame step it once)
+			float now = age;
+			// (the client's game time can step back a tick or two on a server time sync: that only pauses the spring -- a reset
+			// there snapped the head back to the player's own look)
+			if (Float.isNaN(tr.lookT) || now < tr.lookT - 40f) {
+				tr.lookYaw = base[HY];
+				tr.lookPitch = base[HX];
+				tr.lookVYaw = tr.lookVPitch = 0f;
+				tr.lookT = now;
+			}
+			float dt = Mth.clamp(now - tr.lookT, 0f, 3f);
+			tr.lookT = now;
+			while (dt > 1e-4f) {
+				float h = Math.min(0.5f, dt);
+				dt -= h;
+				float ey = Mth.wrapDegrees((ty - tr.lookYaw) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+				float ex = tx - tr.lookPitch;
+				tr.lookVYaw += (LOOK_RATE * LOOK_RATE * ey - 2f * LOOK_RATE * tr.lookVYaw) * h;
+				tr.lookVPitch += (LOOK_RATE * LOOK_RATE * ex - 2f * LOOK_RATE * tr.lookVPitch) * h;
+				tr.lookVYaw = Mth.clamp(tr.lookVYaw, -LOOK_MAX_TURN, LOOK_MAX_TURN);
+				tr.lookVPitch = Mth.clamp(tr.lookVPitch, -LOOK_MAX_TURN, LOOK_MAX_TURN);
+				tr.lookYaw += tr.lookVYaw * h;
+				tr.lookPitch += tr.lookVPitch * h;
+			}
+			float hy = Mth.clamp(tr.lookYaw, -NECK_YAW, NECK_YAW);
+			float w = (0.85f - 0.45f * tr.fly) * lookGive;
+			ready.set(HX, tr.lookPitch, w);
+			ready.set(HY, hy, w);
+			add[TY] += (Mth.clamp(tr.lookYaw - hy, -0.6f, 0.6f) * 0.5f + 0.1f * hy) * w;
 		}
 
 		/** Unit direction from the head to part {@code p} where it is drawn now (model space, y down), or null. */
@@ -563,16 +629,19 @@ public final class MicroRepeaterPose {
 
 		// ------------------------------------------------ impacts
 
-		/** A hit's response: a quick rise, then a damped swing back through rest (the recovery overshoots a touch). */
+		/**
+		 * A hit's response: a soft 2-tick rise, then an eased settle back to rest -- no swing through rest (round 1's damped
+		 * oscillation read as shaking).
+		 */
 		float shape(float x) {
 			if (x < 0f) {
 				return 0f;
 			}
-			if (x < 1.2f) {
-				return smooth(x / 1.2f);
+			if (x < 2f) {
+				return smooth(x / 2f);
 			}
-			float y = x - 1.2f;
-			return (float) (Math.exp(-y / 3.2f) * Math.cos(y * 0.8f));
+			float y = (x - 2f) / (IMPACT_TICKS - 2f);
+			return 1f - smooth(y);
 		}
 
 		void impacts() {
@@ -581,10 +650,12 @@ public final class MicroRepeaterPose {
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				float since = t.sinceLatch(p, age);
 				float speed = t.rescued(p) || t.rush ? 1.6f : 1f;
-				if (since < 0f || since * speed > IMPACT_TICKS) {
+				boolean glove = p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET;
+				// (a gauntlet's glance outlives its jolt: keep going till it has eased off, never cut it mid-move)
+				if (since < 0f || since * speed > IMPACT_TICKS && !(glove && since < 29f)) {
 					continue;
 				}
-				float k = MicroRepeaterSchedule.impactWeight(p) * mode;
+				float k = MicroRepeaterSchedule.impactWeight(p) * mode * IMPACT_SCALE;
 				float i = shape(since * speed) * k;
 				int s = side(p);
 				switch (p) {
@@ -619,11 +690,12 @@ public final class MicroRepeaterPose {
 						add[TY] += 0.22f * s * i;
 						// standing: then he looks at it, the hand up in front (checking it closed)
 						if (!t.rescued(p) && !t.rush) {
-							float look = Mth.sin((float) Math.PI * Mth.clamp((since - 5f) / 15f, 0f, 1f)) * tr.stand * 0.85f;
+							// (round 2: a slower, smaller glance -- the hand comes half way up, over 24 ticks)
+							float look = smooth(Mth.sin((float) Math.PI * Mth.clamp((since - 4f) / 24f, 0f, 1f))) * tr.stand * 0.5f;
 							if (look > 0.001f) {
-								arm(ready, s, -1.15f, -0.45f, 0.12f, 1.35f, look);
-								ready.set(HX, 0.45f, look);
-								ready.set(HY, 0.38f * s, look);
+								arm(ready, s, -1.0f, -0.35f, 0.12f, 1.2f, look);
+								ready.set(HX, 0.4f, look);
+								ready.set(HY, 0.32f * s, look);
 							}
 						}
 					}
@@ -645,24 +717,7 @@ public final class MicroRepeaterPose {
 					}
 					case FACEPLATE -> add[HX] += 0.22f * i;
 				}
-				// the servo tremor while it locks on
-				float lock = t.latch(p) + t.unfold(p) * 0.4f;
-				if (since < lock) {
-					float amp = 0.05f * MicroRepeaterSchedule.impactWeight(p) * (1f - since / lock);
-					float q = Mth.sin(age * 2.9f + p.ordinal() * 1.7f) * amp, q2 = Mth.sin(age * 3.7f + p.ordinal()) * amp;
-					switch (p) {
-						case RIGHT_GAUNTLET, LEFT_GAUNTLET, RIGHT_SHOULDER, LEFT_SHOULDER -> armAdd(s, q, 0f, q2, q * 0.6f);
-						case RIGHT_HIP, LEFT_HIP, RIGHT_BOOT, LEFT_BOOT -> legAdd(s, q, q2 * 0.5f, 0f);
-						case HELMET, FACEPLATE -> {
-							add[HX] += q;
-							add[HZ] += q2;
-						}
-						default -> {
-							add[TR] += q2 * 0.5f;
-							add[TP] += q * 0.5f;
-						}
-					}
-				}
+				// (round 1's servo tremor while a part locked on is gone: it read as the whole body shaking)
 			}
 		}
 
@@ -673,10 +728,10 @@ public final class MicroRepeaterPose {
 			if (w <= 0.001f) {
 				return;
 			}
-			add[TP] -= 0.1f * w;
-			add[HX] -= 0.08f * w;
+			add[TP] -= 0.06f * w;
+			add[HX] -= 0.05f * w;
 			for (int s = -1; s <= 1; s += 2) {
-				arm(ready, s, 0.06f, 0f, 0.22f, 0.3f, w * 0.6f * (1f - tr.run));
+				arm(ready, s, 0.06f, 0f, 0.22f, 0.3f, w * 0.4f * (1f - tr.run));
 			}
 		}
 
@@ -783,8 +838,9 @@ public final class MicroRepeaterPose {
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			if (tr.timing.arrive(p) == age) {
 				float w = MicroRepeaterSchedule.impactWeight(p);
-				if (w >= 0.6f) {
-					com.projecthero.mod.client.quirk.QuirkCameraFx.shake(w * w * 0.55f, 5);
+				// round 2: the chest and back only, about a third as strong (0.18 x weight squared, was 0.55 on four parts)
+				if (p == Part.CHEST || p == Part.BACK) {
+					com.projecthero.mod.client.quirk.QuirkCameraFx.shake(w * w * 0.18f, 4);
 				}
 			}
 		}

@@ -5138,3 +5138,23 @@ the three running ones, both jumps, a fall, close-ups of the gauntlet / boot / c
 `scratchpad/MicroRepeaterPoseHarness.v0187.java.txt` (installer `scratchpad/v0187/repeater_pose_harness.js`, flag
 `run/mrpose.flag` = "screenshots bent|straight"; `MicroRepeaterPose.forceVariant` picks the variation), encoder
 `scratchpad/v0187/repeater_pose_films.js`.
+
+### v0.18.7 round 2 -- calmer body, a head that watches (user)
+
+User: "the animations are good but it looks like the character is dancing and shaking, the players head should watch every piece and the
+body reactions shouldnt be that strong ... the players head shouldnt snap from piece to piece". `MicroRepeaterPose`:
+* **Watching head** (`watch()`): every frame the head chases the drawn in-flight position of the next part still in the air (a part
+  within 2.5 ticks of landing hands over to the one after it early), through a critically damped spring (0.28 rad/tick natural rate,
+  turn rate capped at 0.14 rad/tick). With nothing in the air it eases back to where the player looks. Neck limits 1.1 yaw / 0.8 pitch;
+  past the yaw limit the torso turns a little. The helmet nod (0.22 rad, was 0.35) takes the head over for its last 6 ticks.
+* **Impacts** x0.35 (`IMPACT_SCALE`), a 2-tick rise then an eased settle (round 1 swung through rest = the shaking); the servo tremor
+  is gone; the gauntlet glance is half-height and slower (24 ticks) and no longer cut off mid-move by the impact window.
+* **Limb readying** x0.5 on a squared time ramp (16-tick lead, was 12; release over 8 ticks, was 4). Round 1 switched weights the
+  instant a part became "next" -- a visible flick; now purely time-based.
+* **Falling** flail at half the swing and ~60 % of the speed. **Camera shake** chest / back only, 0.18 x weight^2 (was 0.55 on four parts).
+* The call age is kept monotonic per player: a server time sync can set the client clock back a tick, which replayed beats as a flick.
+* Measured on the standing catch call (model angles logged every tick): biggest head-yaw step per tick 1.23 -> 0.07 rad, head-pitch
+  1.11 -> 0.14, total head-yaw travel 19.5 -> 1.7 rad, torso pitch range 0.86 -> 0.18, torso yaw range 0.94 -> 0.07, right-arm travel
+  8.3 -> 3.9 rad, left-leg direction reversals 21 -> 5.
+* Films replaced: `bent_stand`, `bent_run`, `bent_fall`, `straight_stand` (+ `bent_stand_before_after.mp4`). The close-up, jump,
+  first-person and other Straight films are still round 1.
