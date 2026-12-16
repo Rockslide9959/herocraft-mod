@@ -19037,7 +19037,7 @@
   "projecthero.guide.hideouts.sunken_city.charybdis": "Charybdis, the Maelstrom",
   "projecthero.guide.hideouts.sunken_city.charybdis.body": "A sea beast in the palace's throne pit (1000 health). It switches to whoever hurts it most. Bite: a lunge at close range. Tidal Slam: rises and crashes down, a shockwave 8 blocks wide. Maelstrom: drags everyone within 14 blocks towards its mouth and drowns those at the core, so swim outwards. Call of the Deep: summons Guardians. At half health it roars and enrages: faster vortexes, red lights, soldiers join the call. No hit takes more than 15% of its health.",
   "projecthero.guide.hideouts.sunken_city.clearing": "Clearing it",
-  "projecthero.guide.hideouts.sunken_city.clearing.body": "Charybdis's death clears the city for good and opens the vault gate behind the throne: three Tier 4 Dungeon Vaults, everyone gets their own roll. The Sounding Conch in the coral-grown West Hall opens a secret treasury under its floor (a chest and a Tier 3 vault).",
+  "projecthero.guide.hideouts.sunken_city.clearing.body": "Charybdis's death clears the city for good and opens the vault gate behind the throne: three Tier 4 Dungeon Vaults, everyone gets their own roll, with the deep-sea bonus (underwater dungeon vaults roll extra). The Sounding Conch in the coral-grown West Hall opens a secret treasury under its floor (a chest and a Tier 3 vault).",
   "projecthero.guide.hideouts.sunken_city.crown": "The Crown of the Deep (always from Charybdis): worn, Conduit Power in water or rain and Dolphin's Grace while you swim.",
   "projecthero.jei.atlantis": "From the Sunken Atlantean City (Tier 4 dungeon, deep oceans)."
 }

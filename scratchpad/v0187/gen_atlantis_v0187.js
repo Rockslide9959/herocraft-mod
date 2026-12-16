@@ -620,4 +620,10 @@ json(path.join(D, 'tags/worldgen/biome/sunken_city_biomes.json'), { replace: fal
 	if (!tag.values.includes('projecthero:sunken_city')) tag.values.push('projecthero:sunken_city');
 	json(p, tag);
 }
+{ // the underwater-dungeon tag: its vaults roll the deep-sea bonus (UnderwaterVaults)
+	const p = path.join(D, 'tags/worldgen/structure/underwater_dungeons.json');
+	const tag = JSON.parse(fs.readFileSync(p, 'utf8'));
+	if (!tag.values.some(v => (v.id || v) === 'projecthero:sunken_city')) tag.values.push({ id: 'projecthero:sunken_city', required: false });
+	json(p, tag);
+}
 console.log('atlantis assets written');
