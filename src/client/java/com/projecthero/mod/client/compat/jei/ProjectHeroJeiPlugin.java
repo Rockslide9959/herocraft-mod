@@ -311,6 +311,16 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: Mephisto's Hell Gate -- its blocks and its two rewards
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.hellgate.block.HellGateBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.hellgate"));
+		}
+		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.hellgate.item.HellGateItems.CHAIN_OF_DAMNATION,
+				com.projecthero.mod.hellgate.item.HellGateItems.TORN_CONTRACT }) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.hellgate"));
+		}
 		// v0.17.5: Sentry -- the serum (only from The Vault's O.X.E. vat) and the vat itself
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.sentry.item.SentryItems.SENTRY_SERUM),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.sentry_serum.hint"));

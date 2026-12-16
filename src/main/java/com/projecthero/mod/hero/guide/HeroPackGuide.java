@@ -1474,6 +1474,8 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: Mephisto's Hell Gate (Tier 4 dungeon in the Nether; full guide in Villain Hideouts)
+			para(lines, "projecthero.guide.structures.hell_gate");
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -3022,6 +3024,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: Mephisto's Hell Gate, the Nether's Tier 4 dungeon (com.projecthero.mod.hellgate)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.hell_gate");
+			para(lines, "projecthero.guide.loot.hell_gate.body");
 		}));
 
 		// v0.17.5: Villain Hideouts (CH_HIDEOUTS) -- the five Tier 3 lairs, clearing, the raid calm, traps, bosses, artifacts
@@ -3094,6 +3100,17 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: Mephisto's Hell Gate (Tier 4, Nether) -- a sub-section like the temple (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.hell_gate").withStyle(s -> s.withColor(com.projecthero.mod.hellgate.HellGateClearing.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.hell_gate.body");
+			for (String part : new String[] { "wings", "traps", "contracts", "foes", "mephisto", "rider", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.hell_gate." + part);
+				para(lines, "projecthero.guide.hideouts.hell_gate." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.hell_gate.artifact");
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

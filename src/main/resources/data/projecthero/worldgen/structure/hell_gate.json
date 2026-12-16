@@ -1,0 +1,7 @@
+{
+  "type": "projecthero:hell_gate",
+  "biomes": "#projecthero:has_structure/hell_gate",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}

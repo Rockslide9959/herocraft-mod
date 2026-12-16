@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "projecthero:block/hellgate/brittle_basalt_shaking",
+    "side": "minecraft:block/basalt_side"
+  }
+}
