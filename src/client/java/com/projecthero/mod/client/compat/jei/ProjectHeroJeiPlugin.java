@@ -39,6 +39,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 	public void registerRecipes(IRecipeRegistration registration) {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
 		lootInfo(registration);
+		com.projecthero.mod.client.prison.PrisonJei.info(registration); // v0.18.7: Supervillain Prison items
 		superSoldierSerum(registration);
 		// v0.18.7 Luffy: where the Gum-Gum Fruit is found and what it does
 		// v0.18.7: the Energems (Dino Charge is its own power: no timer, rideable Zords, the Megazord)
@@ -318,6 +319,23 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: the Kree Warship -- its blocks, the Power Cell, the rifle and the Starforce Warhammer
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.kree.block.KreeBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.kree_warship"));
+		}
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.kree.item.KreeItems.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.kree_warship"));
+		}
+		// v0.18.7: the Abyssal Research Rig -- its puzzle, trap and vault blocks and the Harpoon Launcher
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.abyssalrig.block.RigBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.abyssalrig.item.RigItems.ABYSSAL_HARPOON),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.abyssal_harpoon.hint"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.abyssal_rig"));
 		// v0.18.7: Leviathan's Graveyard -- its blocks and its relic, the Leviathan's Heart
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.leviathan.block.LeviathanBlocks.infoItems()) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),

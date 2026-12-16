@@ -1,0 +1,19 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:supervillain_prison",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1807871,
+    "spacing": 160,
+    "separation": 64,
+    "frequency": 0.9,
+    "exclusion_zone": {
+      "other_set": "minecraft:ocean_monuments",
+      "chunk_count": 4
+    }
+  }
+}

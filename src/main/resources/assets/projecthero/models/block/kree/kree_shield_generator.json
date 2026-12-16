@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "projecthero:block/kree/kree_shield_generator",
+    "end": "projecthero:block/kree/kree_shield_generator_top"
+  }
+}

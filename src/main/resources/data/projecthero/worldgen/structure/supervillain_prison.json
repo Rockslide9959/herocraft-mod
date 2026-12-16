@@ -1,0 +1,7 @@
+{
+  "type": "projecthero:supervillain_prison",
+  "biomes": "#projecthero:prison/supervillain_prison",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}
