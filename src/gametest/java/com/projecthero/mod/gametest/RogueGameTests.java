@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.flight.FlightSpeeds;
+import com.projecthero.mod.hero.ExperimentalPowers;
 import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.hero.Power;
 import com.projecthero.mod.hero.PowerGrants;
 import com.projecthero.mod.hero.Powers;
@@ -51,8 +53,8 @@ public class RogueGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyPowerHasSomethingToSteal(GameTestHelper h) {
 		List<String> missing = new ArrayList<>();
-		for (String key : HeroTiers.HERO_KEYS) {
-			if (RogueSteal.byId("hero/" + key) == null) {
+		for (String key : HeroTiers.HERO_KEYS) { // v0.18.7: either stealable or technology (RogueSteal.TECH): every new hero is sorted
+			if (RogueSteal.byId("hero/" + key) == null && !RogueSteal.tech(key)) {
 				missing.add(key);
 			}
 		}
@@ -271,6 +273,49 @@ public class RogueGameTests implements FabricGameTest {
 		h.assertTrue(Mutants.isMutant(p) && Mutants.byKey("rogue") != null, "in the X-Gene's pool");
 		h.assertTrue(PowerGrants.HERO_TIER_KEYS.contains("rogue"), "the commands know her");
 		h.assertTrue(FlightSpeeds.ROGUE.bps(false, false) == 17 && FlightSpeeds.ROGUE.bps(true, false) == 45 && FlightSpeeds.ROGUE.bps(true, true) == 65, "her flight");
+		h.succeed();
+	}
+
+	/** v0.18.7: a suit has nothing in it to take. Filling an Iron Man's meter gives her no move, but he is still weakened. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void techGivesHerNothingButStillWeakens(GameTestHelper h) {
+		ServerPlayer p = rogue(h), tony = player(h);
+		h.assertTrue(TonyStark.grant(tony) && HeroTiers.holdsHero(tony, "iron_man"), "he is Iron Man");
+		h.assertTrue(RogueSteal.pool(tony).isEmpty() && RogueSteal.from(tony) == null, "nothing to take: " + RogueSteal.pool(tony));
+		h.assertTrue(RogueSteal.techHeld(tony).equals(List.of("iron_man")), "his tech: " + RogueSteal.techHeld(tony));
+		RogueMoves.steal(p, tony, 1f);
+		h.assertTrue(Rogue.peek(p).borrowed.isEmpty() && Rogue.held(p).isEmpty(), "no move borrowed: " + Rogue.peek(p).borrowed);
+		h.assertTrue(Rogue.outgoing(tony) < 1f, "but he hits weaker: x" + Rogue.outgoing(tony));
+		tony.setHealth(tony.getMaxHealth() * 0.2f);
+		RogueAbsorb.totalDrain(p, tony);
+		h.assertTrue(tony.isAlive() && tony.getHealth() <= 1f, "a Total Drain still knocks him out");
+		h.assertTrue(Rogue.psycheCount(p) == 0 && Rogue.peek(p).offer.isEmpty(), "and nothing to keep: " + Rogue.peek(p).offer);
+		h.succeed();
+	}
+
+	/** v0.18.7: Iron Man with a Mutation too: the Mutation is what she takes. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void techWithAMutationGivesTheMutation(GameTestHelper h) {
+		ServerPlayer p = rogue(h), tony = player(h);
+		h.assertTrue(TonyStark.grant(tony), "he is Iron Man");
+		Power mutation = Powers.mutations().stream().filter(m -> Powers.isEnabled(m) && RogueSteal.byId("power/" + m.key()) != null).findFirst().orElseThrow();
+		h.assertTrue(ExperimentalPowers.grant(tony, mutation) && HeroTiers.holdsHero(tony, "iron_man"), "and a mutant: " + mutation.key());
+		List<String> pool = RogueSteal.pool(tony).stream().map(RogueSteal.Stolen::id).toList();
+		h.assertTrue(pool.equals(List.of("power/" + mutation.key())), "only the mutation: " + pool);
+		RogueMoves.steal(p, tony, 1f);
+		h.assertTrue(Rogue.held(p).equals("power/" + mutation.key()), "she holds the mutation: " + Rogue.held(p));
+		h.assertTrue(Rogue.outgoing(tony) < 1f, "and he hits weaker");
+		h.succeed();
+	}
+
+	/** v0.18.7: tech only covers Hero-Tier powers, and a move taken from one before v0.18.7 still works. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void oldTechMovesStayWorking(GameTestHelper h) {
+		for (String key : RogueSteal.TECH) {
+			h.assertTrue(HeroTiers.HERO_KEYS.contains(key), key + " is a Hero-Tier power");
+		}
+		ServerPlayer p = rogue(h);
+		h.assertTrue(RogueSteal.keep(p, "hero/iron_man", "an old save") && Rogue.held(p).equals("hero/iron_man") && RogueSteal.usable(p), "an old psyche plays");
 		h.succeed();
 	}
 }

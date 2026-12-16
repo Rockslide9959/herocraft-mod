@@ -132,7 +132,7 @@ public final class RogueAbsorb {
 		}
 		Rogue.drained(p, e, e.getHealth() / Math.max(1f, e.getMaxHealth()));
 		RogueMemories.absorb(p, e);
-		RogueNet.flash(p, e, s.colour(), false);
+		RogueNet.flash(p, e, s == null ? Rogue.DRAIN : s.colour(), false); // null: all technology, nothing taken
 		Vec3 c = p.position().add(0, 1.2, 0);
 		p.serverLevel().sendParticles(MutantAwakening.dust(Rogue.DRAIN, 1.5f), c.x, c.y, c.z, 30, 0.4, 0.6, 0.4, 0);
 		Rogue.sound(p, SoundEvents.ILLUSIONER_PREPARE_MIRROR, 0.8f, 1.3f);
@@ -213,7 +213,8 @@ public final class RogueAbsorb {
 			}
 		}
 		String from = e.getName().getString();
-		int colour = RogueSteal.from(e).colour();
+		RogueSteal.Stolen first = RogueSteal.from(e);
+		int colour = first == null ? Rogue.DRAIN : first.colour();
 		if (!ids.isEmpty()) {
 			boolean full = st.psyches.size() >= RogueConfig.PSYCHE_SLOTS;
 			if (ids.size() == 1 && !full) {
@@ -227,6 +228,8 @@ public final class RogueAbsorb {
 				Rogue.say(p, full ? "message.projecthero.rogue.psyches_full" : "message.projecthero.rogue.choose", ChatFormatting.GOLD, RogueConfig.PSYCHE_SLOTS);
 				RogueNet.openWheel(p);
 			}
+		} else if (first == null) {
+			RogueSteal.sayTech(p, e); // v0.18.7: a suit has nothing in it to keep
 		} else {
 			Rogue.say(p, "message.projecthero.rogue.nothing_new", ChatFormatting.GRAY, e.getDisplayName());
 		}

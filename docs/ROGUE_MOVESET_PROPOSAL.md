@@ -43,6 +43,11 @@ Current kit: `docs/MUTANTS_REFERENCE.md` (Rogue section), numbers in `RogueConfi
   now gives a **random one per fill** instead of always the first. On a Total Drain she **chooses** (Discord option 3: both).
 - **Borrowed slots:** up to **3** borrowed moves at once (now: 1), each for 60 s (as now). A 4th replaces the oldest.
 - Boss moves keep their one use and the boss strength boost.
+- **v0.18.7: technology gives nothing.** Powers that live in a suit or gadget (Iron Man, Max Steel, Cyborg, Blue Beetle, the
+  Punisher, the five Power Rangers, the Omnitrix: `RogueSteal.TECH`) are left out of the pool. The meter still fills, hurts,
+  weakens and takes memories, and a Total Drain still knocks them out, but she gets no move ("Iron Man is technology: there's
+  nothing in them to take"). A Mutation on the same player is still hers. Magic items and Black Panther stay stealable.
+  Moves already borrowed or kept from these before v0.18.7 keep working.
 
 ### Memories (simple version of the Discord idea)
 Each fill also takes memories:

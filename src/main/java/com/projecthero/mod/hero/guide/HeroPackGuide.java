@@ -888,8 +888,8 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.rogue.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.rogue.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "awaken", "gloves", "absorb", "stealing", "players", "mobs", "bosses", "memories", "total",
-					"suit" }) { // v0.18.5: the Absorb Meter, memories and Total Drain
+			for (String section : new String[] { "getting", "awaken", "gloves", "absorb", "stealing", "players", "tech", "mobs", "bosses", "memories", "total",
+					"suit" }) { // v0.18.5: the Absorb Meter, memories and Total Drain; v0.18.7: tech
 				head(lines, "projecthero.guide.rogue." + section + "_head");
 				para(lines, "projecthero.guide.rogue." + section + "_text");
 				blank(lines);
