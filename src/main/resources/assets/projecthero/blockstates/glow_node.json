@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "projecthero:block/leviathan/glow_node"
+    },
+    "lit=true": {
+      "model": "projecthero:block/leviathan/glow_node_lit"
+    }
+  }
+}

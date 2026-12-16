@@ -1478,6 +1478,8 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
+			para(lines, "projecthero.guide.structures.leviathan");
 			// v0.18.7: the Sunken Atlantean City (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.sunken_city");
@@ -3023,6 +3025,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.leviathan");
+			para(lines, "projecthero.guide.loot.leviathan.body");
 			// v0.18.7: the Sunken Atlantean City (com.projecthero.mod.atlantis)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.sunken_city");
@@ -3108,6 +3114,17 @@ public final class HeroPackGuide {
 				head(lines, "projecthero.guide.hideouts.kree." + part);
 				para(lines, "projecthero.guide.hideouts.kree." + part + ".body");
 			}
+			// v0.18.7: Leviathan's Graveyard (underwater Tier 4) -- a sub-section like the Ancient Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.leviathan").withStyle(s -> s.withColor(com.projecthero.mod.leviathan.LeviathanMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.leviathan.body");
+			for (String part : new String[] { "layout", "litany", "currents", "foes", "boss", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.leviathan." + part);
+				para(lines, "projecthero.guide.hideouts.leviathan." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.leviathan.relic");
 			// v0.18.7: the Ghost Galleon Wreck (rare Tier 3 underwater dungeon) -- a sub-section too (chapter counts unchanged)
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.galleon").withStyle(s -> s.withColor(com.projecthero.mod.ghostgalleon.GhostGalleonMod.COLOUR).withBold(true)));

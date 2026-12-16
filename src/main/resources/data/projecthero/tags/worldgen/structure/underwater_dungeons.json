@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "projecthero:leviathan_graveyard",
     "projecthero:ghost_galleon",
     {
       "id": "projecthero:sunken_city",

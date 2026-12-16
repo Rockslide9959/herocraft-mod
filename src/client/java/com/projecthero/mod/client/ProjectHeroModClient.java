@@ -170,6 +170,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.skyfortress.SkyFortressClient.initialize(); // v0.17.7: Sky Fortress crew, Admiral Kestrel, missiles, shield layer
 		com.projecthero.mod.client.temple.TempleClient.initialize(); // v0.17.7: the Ancient Temple (temple mobs, Ankhatep, block layers)
 		com.projecthero.mod.client.kree.KreeClient.initialize(); // v0.18.7: the Kree Warship (soldiers, Kal-Vorr, shield layer)
+		com.projecthero.mod.client.leviathan.LeviathanClient.initialize(); // v0.18.7: Leviathan's Graveyard (cultists, the Bone Leviathan, spears)
 		com.projecthero.mod.client.ghostgalleon.GhostGalleonClient.initialize(); // v0.18.7: Ghost Galleon pirates + captain, gate/cannon layers
 		com.projecthero.mod.client.atlantis.AtlantisClient.initialize(); // v0.18.7: the Sunken Atlantean City (soldiers, Charybdis, block layers)
 		com.projecthero.mod.client.undead.UndeadClient.initialize(); // v0.17.3
