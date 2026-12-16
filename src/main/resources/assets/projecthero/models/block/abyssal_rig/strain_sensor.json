@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/abyssal_rig/strain_sensor",
+    "bottom": "projecthero:block/abyssal_rig/plate",
+    "side": "projecthero:block/abyssal_rig/plate"
+  }
+}

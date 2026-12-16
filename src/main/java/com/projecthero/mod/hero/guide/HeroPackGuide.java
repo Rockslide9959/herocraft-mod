@@ -1478,6 +1478,10 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.abyssal_rig");
+			para(lines, "projecthero.guide.structures.abyssal_rig.body");
 			com.projecthero.mod.prison.PrisonGuide.addStructureLine(lines); // v0.18.7
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4; full guide in Villain Hideouts)
 			para(lines, "projecthero.guide.structures.leviathan");
@@ -3026,6 +3030,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: the Abyssal Research Rig (com.projecthero.mod.abyssalrig)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.abyssal_rig");
+			para(lines, "projecthero.guide.loot.abyssal_rig.body");
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.leviathan");
@@ -3115,6 +3123,17 @@ public final class HeroPackGuide {
 				head(lines, "projecthero.guide.hideouts.kree." + part);
 				para(lines, "projecthero.guide.hideouts.kree." + part + ".body");
 			}
+			// v0.18.7: the Abyssal Research Rig (Tier 4, underwater) -- a sub-section like the Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.abyssal_rig").withStyle(s -> s.withColor(com.projecthero.mod.abyssalrig.RigPressure.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.body");
+			for (String part : new String[] { "layout", "doors", "traps", "foes", "benthos", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.abyssal_rig." + part);
+				para(lines, "projecthero.guide.hideouts.abyssal_rig." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.artifact");
 			com.projecthero.mod.prison.PrisonGuide.addSection(lines); // v0.18.7: the Supervillain Prison
 			// v0.18.7: Leviathan's Graveyard (underwater Tier 4) -- a sub-section like the Ancient Temple
 			blank(lines);
