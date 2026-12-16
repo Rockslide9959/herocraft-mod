@@ -51,7 +51,7 @@ She awakens after filling the meters of 10 kinds of mob, then **Totally Drains**
 
 **Gloves off:** +1.5 damage and 1.5 healing per punch; every touch slows 1 s and fills the target's meter. Squadmates, her pets and villagers touching her lose 1 a second, never below 4 health. This ignores squad friendly fire on purpose, but not creative mode or a server without PvP. Grabbing and stealing follow the normal friendly fire rules (`HeroTargets.canHarm`). **Gloves on:** no absorbing at all.
 
-**Absorb Meter:** per target, 0-100. Punch 12, R 15/15/25, G 25 a pulse, X 20, Nova 60 over 3 s, all times `RogueAbsorb.rate` (10% slower per psyche, floor 60%). Drains 5/s after 5 s. A fill: random move from `RogueSteal.pool`, extra 4/8/12 damage, a robbed player hits at 80/70/60% for 10 s, memories, the flash, and it counts as a drained kind. Three fills per 2 minutes per target.
+**Absorb Meter:** per target, 0-100. Punch 12, R 15/15/25, G 25 a pulse, X 20, Nova 60 over 3 s, all times `RogueAbsorb.rate` (10% slower per psyche, floor 60%). Drains 5/s after 5 s. A fill: random move from `RogueSteal.pool` (technology left out, v0.18.7), extra 4/8/12 damage, a robbed player hits at 80/70/60% for 10 s, memories, the flash, and it counts as a drained kind. Three fills per 2 minutes per target.
 
 **Stealing:** up to 3 borrowed moves for 60 s each (the oldest goes), `RogueState.selected` picks C. Up to 4 permanent psyches (they stay with the player like the awakening). A psyche boss move has no use limit but a 30 s cooldown.
 
@@ -63,16 +63,18 @@ She awakens after filling the meters of 10 kinds of mob, then **Totally Drains**
 
 **Commands:** `/projecthero power tune rogue awaken | cooldowns | steal <id>`.
 
-**Adding a Hero-Tier power?** Give it a `hero("<key>", ...)` line in `RogueStolenList` and a name `projecthero.rogue.stolen.hero.<key>`. `RogueGameTests` fails without the line.
+**Technology gives nothing (v0.18.7, the user's rule):** `RogueSteal.TECH` = Iron Man, Max Steel, Cyborg, Blue Beetle, the Punisher, the five Rangers, the Omnitrix. The power is in the suit or gadget, not the person, so `RogueSteal.pool` leaves them out. The meter still fills, hurts, weakens (`WEAKENED_FACTORS`) and takes memories; a Total Drain still knocks them out. A non-tech power on the same player (a Mutation) is still taken. All tech and nothing else: no move, no fallback, a grey `message.projecthero.rogue.tech`. Magic items (Green Lantern, the Miraculous, Doctor Fate, Arthur) and Black Panther stay stealable. Their `hero(...)` lines stay in `RogueStolenList` so moves borrowed or kept as psyches before v0.18.7 keep working; only new ones stop.
+
+**Adding a Hero-Tier power?** Give it a `hero("<key>", ...)` line in `RogueStolenList` and a name `projecthero.rogue.stolen.hero.<key>`, or put its key in `RogueSteal.TECH` if the power is a suit or gadget. `RogueGameTests` fails if it is neither.
 
 ### Players: Hero-Tier
 <!-- hero -->
 | Power | Stolen move |
 |---|---|
 | The Power of Thor | Chain Lightning |
-| Tony Stark (Iron Man) | Repulsor Blast |
+| Tony Stark (Iron Man) | nothing: technology (was Repulsor Blast) |
 | Spider-Man | Web Yank |
-| The Punisher | Burst Fire |
+| The Punisher | nothing: technology (was Burst Fire) |
 | Wolverine | Claw Flurry |
 | Rogue | Southern Haymaker |
 | Gambit | Kinetic Card |
@@ -90,21 +92,21 @@ She awakens after filling the meters of 10 kinds of mob, then **Totally Drains**
 | Green Lantern | Hard-Light Blast |
 | Kryptonian | Heat Vision |
 | Speed Force Speedster | Lightning Throw |
-| Cyborg | Sonic Cannon |
-| Blue Beetle | Plasma Cannon |
+| Cyborg | nothing: technology (was Sonic Cannon) |
+| Blue Beetle | nothing: technology (was Plasma Cannon) |
 | Starfire | Starbolts |
 | Raven | Dark Bolt |
 | Beast Boy | Beast Pounce |
 | Shazam | Living Lightning |
 | Doctor Fate | Bolt of Fate |
-| Max Steel | Turbo Cannon |
+| Max Steel | nothing: technology (was Turbo Cannon) |
 | Titan Shifter | Titan Stomp |
 | One For All | Detroit Smash |
 | Undead (Undead) | Blood Bullet |
 | Saiyan | Kamehameha |
 | Spin | Golden Spin |
 | Arthur Pendragon | Excalibur Beam |
-| Omnitrix | Pyro Blast |
+| Omnitrix | nothing: technology (was Pyro Blast) |
 | Stand (Star Platinum) | Stand Barrage |
 | Stand (The World) | Time Crawl |
 | Stand (Tusk) | Nail Shot |
@@ -119,11 +121,11 @@ She awakens after filling the meters of 10 kinds of mob, then **Totally Drains**
 | Multimouse | Mouse Flurry |
 | Queen Bee | Venom Sting |
 | Ryuko | Lightning Dragon |
-| Red Ranger | T-Rex Zord |
-| Black Ranger | Para Zord |
-| Blue Ranger | Stego Zord |
-| Green Ranger | Raptor Zord |
-| Pink Ranger | Tricera Zord |
+| Red Ranger | nothing: technology (was T-Rex Zord) |
+| Black Ranger | nothing: technology (was Para Zord) |
+| Blue Ranger | nothing: technology (was Stego Zord) |
+| Green Ranger | nothing: technology (was Raptor Zord) |
+| Pink Ranger | nothing: technology (was Tricera Zord) |
 | Hellflame (Endeavor) | Hellflame |
 | Overhaul (Overhaul) | Overhaul |
 | Engine (Ingenium) | Recipro Burst |

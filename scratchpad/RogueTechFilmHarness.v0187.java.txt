@@ -1,0 +1,252 @@
+// TEMP-HARNESS copy (v0.18.7 Rogue can't absorb technology: she fills an Iron Man's meter and gets "nothing to take", then he
+// also gets a Mutation and her next fill takes the Mutation).
+//   node scratchpad/vegeta_film_harness_v0187.js install RogueTechFilmHarness RogueTechFilmCamMixin
+//   write run/roguetechfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove RogueTechFilmHarness RogueTechFilmCamMixin
+// Closes itself; a watchdog halts the JVM after 5 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.hero.ExperimentalPowers;
+import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.hero.Power;
+import com.projecthero.mod.hero.Powers;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.maxsteel.MaxSteel;
+import com.projecthero.mod.rogue.Rogue;
+import com.projecthero.mod.rogue.RogueAbsorb;
+import com.projecthero.mod.rogue.RogueMoves;
+import com.projecthero.mod.rogue.RogueSteal;
+
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/roguetechfilm.flag = "<out dir>". */
+public final class RogueTechFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static ServerPlayer tony;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("roguetechfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(RogueTechFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "roguetechfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				ServerPlayer me = srv.getPlayerList().getPlayer(mc.player.getUUID());
+				if (me != null) {
+					try {
+						fn.accept(me);
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** A second player (like the gametests' mock player) to drain. */
+	private static ServerPlayer mock(ServerPlayer p, String name) {
+		ServerLevel level = p.serverLevel();
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
+		ServerPlayer v = new ServerPlayer(p.server, level, cookie.gameProfile(), cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(conn);
+		p.server.getPlayerList().placeNewPlayer(conn, v, cookie);
+		v.setGameMode(GameType.SURVIVAL);
+		v.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 3, false, false));
+		v.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 2, false, false));
+		v.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 2.0, 0f, 0f);
+		return v;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 10f);
+		Rogue.grant(p);
+		RogueMoves.use(p, RogueMoves.GLOVES);
+		tony = mock(p, "Tony");
+		TonyStark.grant(tony);
+		System.out.println("[HARNESS] rogue=" + Rogue.hasPower(p) + " bare=" + Rogue.bare(p) + " tony iron_man=" + HeroTiers.holdsHero(tony, "iron_man")
+				+ " pool=" + RogueSteal.pool(tony) + " tech=" + RogueSteal.techHeld(tony));
+	}
+
+	private static void plan(Minecraft mc) {
+		// 1. half a meter on Iron Man: the meter over his head
+		at(0, () -> server(mc, p -> RogueAbsorb.touch(p, tony, 50f)));
+		at(8, () -> shot(mc, "01_iron_man_meter_half"));
+		// 2. full: no move, the grey line; he is still weakened
+		at(12, () -> server(mc, p -> {
+			RogueAbsorb.touch(p, tony, 60f);
+			System.out.println("[HARNESS] after tech fill: borrowed=" + Rogue.peek(p).borrowed + " held='" + Rogue.held(p) + "' tonyOutgoing=" + Rogue.outgoing(tony)
+					+ " fills=" + RogueAbsorb.fills(p, tony));
+		}));
+		at(18, () -> shot(mc, "02_iron_man_nothing_to_take"));
+		at(19, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
+		at(29, () -> shot(mc, "03_iron_man_nothing_to_take_side"));
+		// 3. Tony also wakes a Mutation: the next fill takes it
+		at(40, () -> { camRel = null; mc.options.setCameraType(CameraType.FIRST_PERSON); });
+		at(42, () -> server(mc, p -> {
+			Power m = Powers.mutations().stream().filter(x -> Powers.isEnabled(x) && RogueSteal.byId("power/" + x.key()) != null).findFirst().orElseThrow();
+			boolean ok = ExperimentalPowers.grant(tony, m);
+			System.out.println("[HARNESS] tony mutation " + m.key() + " granted=" + ok + " iron_man=" + HeroTiers.holdsHero(tony, "iron_man") + " pool=" + RogueSteal.pool(tony));
+		}));
+		at(50, () -> server(mc, p -> {
+			RogueAbsorb.touch(p, tony, 110f);
+			System.out.println("[HARNESS] after mutation fill: borrowed=" + Rogue.peek(p).borrowed + " held='" + Rogue.held(p) + "'");
+		}));
+		at(56, () -> shot(mc, "04_mutation_taken"));
+		at(57, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
+		at(68, () -> shot(mc, "05_mutation_taken_side"));
+		at(72, () -> { camRel = null; mc.options.setCameraType(CameraType.FIRST_PERSON); });
+		// 4. Max Steel: technology too
+		at(80, () -> server(mc, p -> {
+			p.server.getPlayerList().remove(tony);
+			tony = mock(p, "Max");
+			MaxSteel.bond(tony);
+			System.out.println("[HARNESS] max steel=" + HeroTiers.holdsHero(tony, "max_steel") + " pool=" + RogueSteal.pool(tony));
+		}));
+		at(92, () -> server(mc, p -> {
+			RogueAbsorb.touch(p, tony, 110f);
+			System.out.println("[HARNESS] after max fill: borrowed=" + Rogue.peek(p).borrowed + " tonyOutgoing=" + Rogue.outgoing(tony));
+		}));
+		at(98, () -> shot(mc, "06_max_steel_nothing_to_take"));
+		at(110, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(RogueTechFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+			server(mc, RogueTechFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+			mc.gui.getChat().clearMessages(false);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ROGUETECH_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

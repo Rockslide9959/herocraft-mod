@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import com.projecthero.mod.attachment.ModAttachments;
@@ -29,6 +30,10 @@ import net.minecraft.world.entity.player.Player;
  * <p>v0.18.5: a victim with more than one power has a {@link #pool}; each filled Absorb Meter takes a random one into her
  * {@link RogueState#borrowed} slots (three, the oldest goes), a Total Drain lets her {@link #keep} one for good as a psyche. C plays the
  * {@link #selected} one.
+ *
+ * <p>v0.18.7 (the user's rule): she drains people, not machines. A power that lives in a suit or gadget ({@link #TECH}) gives her nothing:
+ * the meter still fills, hurts, weakens and shows her their memories, a Total Drain still knocks them out, but no move comes from it. A
+ * second, non-tech power (a Mutation, say) is still hers to take. Moves players borrowed or kept from these before stay working.
  */
 public final class RogueSteal {
 	/** The stolen move leaves her hand, and her pose ends. */
@@ -45,7 +50,44 @@ public final class RogueSteal {
 	/** EntityType path -> trait. */
 	static final Map<String, String> MOBS = new HashMap<>();
 
+	/**
+	 * v0.18.7 Hero-Tier powers that are technology, not the person: the suit, armour, gear, morpher or watch holds the power, so there is
+	 * nothing in the wearer for her to absorb. Magic items (Green Lantern's ring, the Miraculous, Fate's helmet, Arthur's sword) stay
+	 * stealable, and so does Black Panther (the herb is in his blood). Every Hero-Tier key is in RogueStolenList or here (a gametest asks).
+	 * Their RogueStolenList entries stay so moves taken before v0.18.7 keep working.
+	 */
+	public static final Set<String> TECH = Set.of("iron_man", "max_steel", "cyborg", "blue_beetle", "punisher", "red_ranger", "black_ranger", "blue_ranger",
+			"green_ranger", "pink_ranger", "omnitrix");
+
 	private RogueSteal() {
+	}
+
+	public static boolean tech(String heroKey) {
+		return TECH.contains(heroKey);
+	}
+
+	/** The tech powers ({@link #TECH}) a player victim holds; empty for anyone else. */
+	public static List<String> techHeld(LivingEntity victim) {
+		List<String> out = new ArrayList<>();
+		if (victim instanceof ServerPlayer v) {
+			for (String key : HeroTiers.HERO_KEYS) {
+				if (TECH.contains(key) && HeroTiers.holdsHero(v, key)) {
+					out.add(key);
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * "Iron Man is technology..." in grey, when everything a victim has is tech. In chat, not the action bar: chat wraps, and a long line
+	 * there ran under her HUD panel. The short name (the Guidebook's; the Rangers have no Guidebook name, theirs is short already).
+	 */
+	static void sayTech(ServerPlayer p, LivingEntity victim) {
+		List<String> tech = techHeld(victim);
+		Component what = tech.isEmpty() ? victim.getDisplayName()
+				: Component.translatable((tech.get(0).endsWith("_ranger") ? "projecthero.hero_tier." : "projecthero.guide.") + tech.get(0));
+		p.displayClientMessage(Component.translatable("message.projecthero.rogue.tech", what).withStyle(ChatFormatting.GRAY), false);
 	}
 
 	/** A Creeper explodes once. */
@@ -72,17 +114,24 @@ public final class RogueSteal {
 
 	// ---------------------------------------------------------------- who gives what
 
-	/** The first thing {@code victim} would give her. Never null. */
+	/** The first thing {@code victim} would give her. Null only for a player whose every power is technology ({@link #TECH}). */
 	public static Stolen from(LivingEntity victim) {
-		return pool(victim).get(0);
+		List<Stolen> pool = pool(victim);
+		return pool.isEmpty() ? null : pool.get(0);
 	}
 
-	/** Everything {@code victim} could give her, never empty: a player's every power, a boss's attack and its strength. */
+	/**
+	 * Everything {@code victim} could give her: a player's every power (tech left out), a boss's attack and its strength. Empty only for a
+	 * player who holds a tech power and nothing else: no fallback, a suit has nothing in it to take.
+	 */
 	public static List<Stolen> pool(LivingEntity victim) {
 		List<Stolen> out = new ArrayList<>();
 		if (victim instanceof ServerPlayer v) {
+			boolean tech = false;
 			for (String key : HeroTiers.HERO_KEYS) {
-				if (ALL.containsKey("hero/" + key) && HeroTiers.holdsHero(v, key)) {
+				if (TECH.contains(key)) {
+					tech |= HeroTiers.holdsHero(v, key);
+				} else if (ALL.containsKey("hero/" + key) && HeroTiers.holdsHero(v, key)) {
 					out.add(ALL.get("hero/" + key));
 				}
 			}
@@ -98,7 +147,7 @@ public final class RogueSteal {
 				}
 			}
 			out.remove(null);
-			if (out.isEmpty()) {
+			if (out.isEmpty() && !tech) {
 				out.add(ALL.get("mob/strength"));
 			}
 			return out;
@@ -126,9 +175,13 @@ public final class RogueSteal {
 
 	// ---------------------------------------------------------------- holding and using it
 
-	/** A filled meter: one thing from {@code victim}'s pool, at random. */
+	/** A filled meter: one thing from {@code victim}'s pool, at random. Null (and a grey message) when it is all technology. */
 	static Stolen take(ServerPlayer p, LivingEntity victim) {
 		List<Stolen> pool = pool(victim);
+		if (pool.isEmpty()) {
+			sayTech(p, victim);
+			return null;
+		}
 		Stolen s = pool.get(p.getRandom().nextInt(pool.size()));
 		give(p, s.id, victim.getName().getString());
 		Rogue.say(p, "message.projecthero.rogue.stole", ChatFormatting.GREEN, name(s.id), victim.getDisplayName());
