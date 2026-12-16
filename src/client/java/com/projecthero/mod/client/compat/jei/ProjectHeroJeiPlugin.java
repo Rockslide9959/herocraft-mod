@@ -319,6 +319,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.temple.item.TempleItems.BOUND_KINGS_ANKH),
 				net.minecraft.network.chat.Component.translatable("item.projecthero.bound_kings_ankh.hint"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.temple"));
+		// v0.18.7: Leviathan's Graveyard -- its blocks and its relic, the Leviathan's Heart
+		for (net.minecraft.world.item.Item i : com.projecthero.mod.leviathan.block.LeviathanBlocks.infoItems()) {
+			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.leviathan_graveyard"));
+		}
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.leviathan.item.LeviathanItems.LEVIATHAN_HEART),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.leviathan_heart.hint"),
+				net.minecraft.network.chat.Component.translatable("item.projecthero.leviathan_heart.use"),
+				net.minecraft.network.chat.Component.translatable("projecthero.jei.leviathan_graveyard"));
 		// v0.18.7: the Sunken Atlantean City -- its blocks and the Crown of the Deep
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.atlantis.block.AtlantisBlocks.infoItems()) {
 			registration.addItemStackInfo(new ItemStack(i), net.minecraft.network.chat.Component.translatable(i.getDescriptionId() + ".hint"),
