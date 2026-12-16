@@ -22,8 +22,8 @@ Box x/z -44..44, y -12..22. Everything public on `AtlantisBuilder` for tests; `A
 | Ring | r | What |
 |---|---|---|
 | City wall | 40..42 | prismarine-brick wall with sea lanterns, broken gaps; the **gatehouse** at z -43..-35 (iron doors at both ends: the **gate lock**, a flood chamber with trigger tiles) |
-| Streets | 24..40 | flooded avenues, ruined houses (underwater-ruin loot), three **collapsed towers** (each holds a **Tide Carving** low inside and a **Sentry Eye** above it), kelp and coral |
-| Terrace | 12..23 | raised one storey (S1 = 4), ramps at r 24..27; four **air domes** (glass, r 5) at (±25, ±25), the SE one (TRAP_DOME) a flood trap with 3x3 trigger tiles; Breath Coral |
+| Streets | 24..40 | flooded avenues, ruined houses (underwater-ruin loot), three **collapsed towers** (each holds a **Tide Carving** low inside and a **Sentry Eye** above it), kelp and coral; four **air domes** (glass, r 5, street level) at (±25, ±25) with a door, Breath Coral and a chest, the SE one (TRAP_DOME) a flood trap (3x3 trigger tiles, sluice in its roof) |
+| Terrace | 12..23 | raised one storey (S1 = 4), ramps at r 24..27 |
 | Palace | 0..12 | the domed palace: the **Hall of Tides** (north, three **Tide Valves** at z -17 + the Tidekeeper's Note lectern), the **palace floodgate** (5x4, z -12), the **throne pit** with Charybdis at (0, 7, 0), two **air bells** (r 3) at (±6, 4), the **vault floodgate** (3x3, z 12), three **sealed vaults** at (-3/0/3, 4, 18) |
 | West Hall | x -20..-13 | coral-grown hall; the **Sounding Conch** hidden in a coral bed at (-19, 4, 6) opens the 2x2 **secret hatch** (-17, 3, -3) into the treasury (chest `projecthero:chests/atlantis_treasury` + a Tier 3 HeroVault at (-16, 0, 0)) |
 | East Hall | x 13..20 | coral-grown hall with a Tier 3 barrel |
