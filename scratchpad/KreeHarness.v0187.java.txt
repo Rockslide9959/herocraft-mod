@@ -1,0 +1,417 @@
+// v0.18.7 Kree Warship harness. To use: copy to src/client/java/com/projecthero/mod/client/KreeHarness.java, add
+// "com.projecthero.mod.client.KreeHarness" to fabric.mod.json client entrypoints, write run/kree.flag = <out dir>, run
+// node scratchpad/low_graphics_options.js run/options.txt, then ./gradlew runClient. Remove both from src before committing.
+// Self-driving: makes a flat world, moves to the End, builds the ship on an end-stone island, shoots stills, films a
+// walkthrough and the boss fight, then halts (watchdog 10 min). Films: film_<name>_NNN.png -> scratchpad/v0187/kree_films.js
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.kree.block.EnergyShieldBlock;
+import com.projecthero.mod.kree.block.KreeBlocks;
+import com.projecthero.mod.kree.block.PowerConsoleBlock;
+import com.projecthero.mod.kree.block.ShieldGeneratorBlock;
+import com.projecthero.mod.kree.block.ShieldGroup;
+import com.projecthero.mod.kree.entity.KreeCommanderBoss;
+import com.projecthero.mod.kree.worldgen.KreeWarshipBuilder;
+import com.projecthero.mod.kree.worldgen.KreeWarshipPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/KreeHarness.v0187.java.txt. */
+public final class KreeHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	static final BlockPos O = new BlockPos(500, 64, 0);
+
+	record View(String name, double cx, double cy, double cz, double lx, double ly, double lz, boolean gui, int delay) {
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("kree.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(KreeHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "kree-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static KreeWarshipPiece piece() {
+		return new KreeWarshipPiece(O, Rotation.NONE);
+	}
+
+	static ServerLevel end(ServerPlayer p) {
+		return p.server.getLevel(Level.END);
+	}
+
+	static void place(Minecraft mc, Vec3 cam, Vec3 look) {
+		Vec3 d = look.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		server(mc, p -> {
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			p.connection.teleport(cam.x, cam.y - 1.62, cam.z, yaw, pitch);
+		});
+	}
+
+	static Vec3 local(double x, double y, double z) {
+		return new Vec3(O.getX() + x + 0.5, O.getY() + y, O.getZ() + z + 0.5);
+	}
+
+	static void view(Minecraft mc, View v) {
+		mc.options.hideGui = !v.gui;
+		place(mc, local(v.cx, v.cy, v.cz), local(v.lx, v.ly, v.lz));
+	}
+
+	/** An end-stone island under and around the ship: top at y -1 (local), rough edges, tapering underneath. */
+	static void island(ServerLevel level) {
+		BlockState es = Blocks.END_STONE.defaultBlockState();
+		for (int x = -60; x <= 60; x++) {
+			for (int z = -45; z <= 145; z++) {
+				double ex = x / 60.0, ez = (z - 50) / 95.0;
+				double r = Math.sqrt(ex * ex + ez * ez);
+				double wob = 0.06 * Math.sin(x * 0.37 + z * 0.21) + 0.05 * Math.cos(z * 0.43 - x * 0.17);
+				if (r > 0.98 + wob) {
+					continue;
+				}
+				int top = -1 + (int) Math.round(1.6 * Math.sin(x * 0.19) * Math.cos(z * 0.13));
+				int depth = (int) Math.round(30 * (1 - r) + 4);
+				for (int y = top - depth; y <= top; y++) {
+					level.setBlock(O.offset(x, y, z), es, 2 | 16);
+				}
+			}
+		}
+	}
+
+	static void freezeAll(ServerPlayer p, boolean noAi) {
+		for (Mob m : end(p).getEntitiesOfClass(Mob.class, new AABB(O).inflate(80, 40, 160).move(0, 0, 50))) {
+			m.setNoAi(noAi);
+		}
+	}
+
+	static KreeCommanderBoss boss(ServerPlayer p) {
+		var l = end(p).getEntitiesOfClass(KreeCommanderBoss.class, new AABB(O).inflate(60, 40, 160));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	static void openAll(ServerLevel level, ShieldGroup g) {
+		KreeWarshipPiece pc = piece();
+		BlockPos[] gens = g == ShieldGroup.ARMOURY ? KreeWarshipBuilder.ARMOURY_GENERATORS : g == ShieldGroup.BRIDGE ? KreeWarshipBuilder.BRIDGE_GENERATORS : new BlockPos[0];
+		for (BlockPos gp : pc.worldAll(gens)) {
+			BlockState s = level.getBlockState(gp);
+			if (s.is(KreeBlocks.GENERATOR)) {
+				ShieldGeneratorBlock.destroy(level, gp, s);
+			}
+		}
+		if (g == ShieldGroup.ENGINE) {
+			BlockPos c = pc.world(KreeWarshipBuilder.ENGINE_CONSOLE);
+			if (level.getBlockState(c).is(KreeBlocks.CONSOLE)) {
+				PowerConsoleBlock.power(level, c, level.getBlockState(c));
+			}
+		}
+		if (g == ShieldGroup.VAULT) {
+			EnergyShieldBlock.open(level, pc.world(KreeWarshipBuilder.VAULT_DOOR), g, 8);
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(854, 480);
+				mc.execute(KreeHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set(80);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.broadcastOptions(); // the server sends chunks to the client's view distance, not the option alone
+			server(mc, p -> {
+				ServerLevel ov = p.serverLevel();
+				ov.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				ov.getGameRules().getRule(GameRules.RULE_DOFIRETICK).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				p.server.getPlayerList().setViewDistance(8);
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 30, 0, false, false));
+				Vec3 c = local(0, 30, -60);
+				p.teleportTo(end(p), c.x, c.y, c.z, 0f, 20f);
+			});
+			buildPlan(mc);
+		}
+		if (t < 90) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		at(1, () -> server(mc, p -> {
+			ServerLevel level = end(p);
+			p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 30, 0, false, false));
+			island(level);
+			piece().buildAll(level);
+			freezeAll(p, true);
+			System.out.println("[HARNESS] built ship at " + O);
+		}));
+		int k = 40;
+		List<View> stills = List.of(
+				new View("01_exterior", -42, 15, -38, 0, 3, 40, false, 200),
+				new View("02_exterior_side", 58, 12, 20, 0, 3, 55, false, 100),
+				new View("03_breach", 0, 4, -26, 0, -4, 6, false, 50),
+				new View("04_hangar", -7, -3.2, 3, 6, -3, 20, false, 40),
+				new View("05_armoury", -6, -4.4, 29, 6, -4.4, 43, false, 40),
+				new View("06_gravity_shaft", 3, -4.4, 33, 9, 0, 39, false, 40),
+				new View("07_engine_core", -8, -3.0, 56, 6, -6, 74, false, 50),
+				new View("08_brig", -10, -12.4, 57, -6, -13.4, 72, false, 40),
+				new View("10_bridge", 0, -3.6, 83, 0, -4.4, 93, true, 50),
+				new View("12_crew_closeup", -1, -4.4, 11, -3, -4.6, 14, false, 30),
+				new View("13_commander_closeup", 1.5, -3.6, 88.6, 0, -3.8, 92, true, 40));
+		for (View v : stills) {
+			at(k, () -> view(mc, v));
+			at(k + v.delay, () -> shot(mc, v.name));
+			k += v.delay + 4;
+		}
+		// the engine vents mid-blast: wait until a vent is venting
+		at(k, () -> view(mc, new View("07b", -8, -3.0, 56, 6, -6, 74, false, 0)));
+		for (int i = 0; i < 6; i++) {
+			final int n = i;
+			at(k + 10 + i * 20, () -> shot(mc, "07b_engine_vents_" + n));
+		}
+		k += 10 + 120 + 4;
+		// the secret room: break the loose panel
+		at(k, () -> server(mc, p -> {
+			for (BlockPos lp : piece().worldAll(KreeWarshipBuilder.LOOSE_PANELS)) {
+				end(p).destroyBlock(lp, false);
+			}
+		}));
+		at(k + 2, () -> view(mc, new View("09", 1.5, -12.4, 73.5, 8, -14, 76, false, 0)));
+		at(k + 40, () -> shot(mc, "09_secret_room"));
+		k += 44;
+
+		// ---------------- the walkthrough: breach to bridge, the doors dropping as the camera comes to them
+		double[][] path = { { 0, 8, -32 }, { 0, 1, -18 }, { 0, -3.5, -6 }, { 0, -4.2, 6 }, { 0, -4.4, 20 }, { 0, -4.4, 27 }, { 0, -4.4, 36 }, { 2, -4.4, 42 },
+				{ 0, -4.4, 46 }, { 0, -4.4, 54 }, { -4, -3.8, 59 }, { -4, -3.8, 73 }, { 0, -4.4, 77 }, { 0, -4.4, 81 }, { 0, -4.0, 86 } };
+		int frames = 260;
+		double[] seg = new double[path.length];
+		double total = 0;
+		for (int i = 1; i < path.length; i++) {
+			total += Math.sqrt(Math.pow(path[i][0] - path[i - 1][0], 2) + Math.pow(path[i][1] - path[i - 1][1], 2) + Math.pow(path[i][2] - path[i - 1][2], 2));
+			seg[i] = total;
+		}
+		final double tot = total;
+		boolean[] opened = new boolean[4];
+		at(k, () -> place(mc, local(0, 8, -32), local(0, 1, -18)));
+		at(k, () -> server(mc, p -> {
+			for (Mob m : end(p).getEntitiesOfClass(Mob.class, new AABB(O).inflate(80, 40, 160))) {
+				if (!(m instanceof KreeCommanderBoss)) {
+					m.setNoAi(false); // the crew moves (the creative camera is never a target)
+				}
+			}
+		}));
+		for (int f = 0; f < frames; f++) {
+			final double s = tot * f / (frames - 1);
+			final int n = f;
+			at(k + 20 + f * 2, () -> {
+				Vec3 cam = along(path, seg, s);
+				Vec3 ahead = along(path, seg, Math.min(tot, s + 7));
+				if (s + 7 > tot) {
+					ahead = cam.add(0, -0.3, 6);
+				}
+				mc.options.hideGui = true;
+				place(mc, local(cam.x, cam.y, cam.z), local(ahead.x, ahead.y - 0.2, ahead.z));
+				double z = cam.z;
+				ShieldGroup[] doors = { ShieldGroup.ARMOURY, ShieldGroup.ENGINE, ShieldGroup.BRIDGE };
+				double[] at = { 21, 39, 74 };
+				for (int d = 0; d < 3; d++) {
+					if (!opened[d] && z >= at[d]) {
+						opened[d] = true;
+						ShieldGroup g = doors[d];
+						server(mc, p -> openAll(end(p), g));
+					}
+				}
+			});
+			at(k + 21 + f * 2, () -> shot(mc, String.format("film_walk_%03d", n)));
+		}
+		k += 21 + frames * 2 + 10;
+
+		// ---------------- the boss fight: an iron golem stands in for a player; he picks his own moves
+		at(k, () -> server(mc, p -> {
+			ServerLevel level = end(p);
+			freezeAll(p, true);
+			KreeCommanderBoss b = boss(p);
+			if (b == null) {
+				return;
+			}
+			IronGolem g = EntityType.IRON_GOLEM.create(level);
+			Vec3 gp = local(0, -6, 84);
+			g.moveTo(gp.x, gp.y, gp.z, 180f, 0f);
+			g.setNoAi(true);
+			g.setInvulnerable(true);
+			g.addTag("kree_film_target");
+			level.addFreshEntity(g);
+			b.setNoAi(false);
+			b.awaken(level);
+			b.setTarget(g);
+		}));
+		at(k + 2, () -> view(mc, new View("fight", 6, -2.6, 85.5, -0.5, -4.4, 90.5, true, 0)));
+		int fight = 330;
+		for (int i = 0; i < fight; i++) {
+			final int n = i;
+			at(k + 20 + i, () -> {
+				server(mc, p -> {
+					KreeCommanderBoss b = boss(p);
+					if (b != null && b.getTarget() == null) {
+						end(p).getEntitiesOfClass(IronGolem.class, new AABB(O).inflate(30, 30, 120)).stream().findFirst().ifPresent(b::setTarget);
+					}
+					if (b != null && n == 170) {
+						b.setHealth((float) (KreeCommanderBoss.MAX_HEALTH * 0.5) + 4f);
+						b.hurt(end(p).damageSources().generic(), 8f); // to half: the Starforce Surge
+					}
+				});
+				if (n % 2 == 0) {
+					shot(mc, String.format("film_boss_%03d", n / 2));
+				}
+			});
+		}
+		k += 20 + fight;
+		// the death: the strongroom opens
+		at(k, () -> server(mc, p -> {
+			KreeCommanderBoss b = boss(p);
+			if (b != null) {
+				b.kill();
+			}
+		}));
+		for (int i = 0; i < 40; i++) {
+			final int n = i;
+			at(k + 1 + i * 2, () -> shot(mc, String.format("film_boss_%03d", fight / 2 + n)));
+		}
+		k += 1 + 80 + 10;
+		at(k, () -> view(mc, new View("11", 0, -4.4, 100.5, 0, -5, 110, false, 0)));
+		at(k + 40, () -> shot(mc, "11_strongroom_open"));
+		at(k + 50, () -> {
+		});
+	}
+
+	static Vec3 along(double[][] path, double[] seg, double s) {
+		for (int i = 1; i < path.length; i++) {
+			if (s <= seg[i] || i == path.length - 1) {
+				double len = seg[i] - seg[i - 1];
+				double u = len <= 0 ? 0 : Math.max(0, Math.min(1, (s - seg[i - 1]) / len));
+				return new Vec3(path[i - 1][0] + (path[i][0] - path[i - 1][0]) * u, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * u,
+						path[i - 1][2] + (path[i][2] - path[i - 1][2]) * u);
+			}
+		}
+		return new Vec3(path[0][0], path[0][1], path[0][2]);
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("KREE_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18707L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

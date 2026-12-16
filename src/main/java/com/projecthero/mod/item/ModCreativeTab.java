@@ -80,6 +80,7 @@ public final class ModCreativeTab {
 				com.projecthero.mod.vaultdungeon.item.VaultItems.addToCreativeTab(output); // v0.17.5: The Vault's artifacts + blocks
 				com.projecthero.mod.skyfortress.item.SkyFortressItems.addToCreativeTab(output); // v0.17.7: Sky Fortress items + blocks
 				com.projecthero.mod.temple.item.TempleItems.addToCreativeTab(output); // v0.17.7: the Ancient Temple
+				com.projecthero.mod.kree.item.KreeItems.addToCreativeTab(output); // v0.18.7: the Kree Warship
 				com.projecthero.mod.hero.device.ModDevices.addToCreativeTab(output);
 				// Iron Man has its own dedicated tab now (v0.6.19) — nothing Iron Man goes in here.
 				// Zombie Raid: Grave Essence, artifacts, raid weapons, trophies, the Cursed Grave block.

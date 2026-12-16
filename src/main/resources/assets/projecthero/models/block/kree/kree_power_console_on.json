@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "projecthero:block/kree/kree_power_console_on",
+    "top": "projecthero:block/kree/kree_power_console_top",
+    "bottom": "projecthero:block/kree/kree_hull"
+  }
+}
