@@ -1,6 +1,11 @@
 {
   "replace": false,
   "values": [
-    "projecthero:abyssal_rig"
+    "projecthero:abyssal_rig",
+    "projecthero:ghost_galleon",
+    {
+      "id": "projecthero:sunken_city",
+      "required": false
+    }
   ]
 }

@@ -82,6 +82,8 @@ public final class ModCreativeTab {
 				com.projecthero.mod.temple.item.TempleItems.addToCreativeTab(output); // v0.17.7: the Ancient Temple
 				com.projecthero.mod.abyssalrig.item.RigItems.addToCreativeTab(output); // v0.18.7: the Abyssal Research Rig
 				com.projecthero.mod.abyssalrig.block.RigBlocks.addToCreativeTab(output);
+				com.projecthero.mod.ghostgalleon.GalleonItems.addToCreativeTab(output); // v0.18.7: Ghost Galleon Wreck items + blocks
+				com.projecthero.mod.atlantis.item.AtlantisItems.addToCreativeTab(output); // v0.18.7: the Sunken Atlantean City
 				com.projecthero.mod.hero.device.ModDevices.addToCreativeTab(output);
 				// Iron Man has its own dedicated tab now (v0.6.19) — nothing Iron Man goes in here.
 				// Zombie Raid: Grave Essence, artifacts, raid weapons, trophies, the Cursed Grave block.

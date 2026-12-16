@@ -1,0 +1,457 @@
+// TEMP-HARNESS copy (v0.18.7 Ghost Galleon Wreck: exterior orbit, a walkthrough of every deck, the log-page puzzle, both traps, the
+// captain's fight, a line-up of the crew and the item tooltips). To use:
+//   node scratchpad/vegeta_film_harness_v0187.js install GalleonFilmHarness GalleonFilmCamMixin
+//   write run/galleonfilm.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove GalleonFilmHarness GalleonFilmCamMixin
+//   node scratchpad/galleon_film_v0187.js "<out dir>"
+// Closes itself; a watchdog halts the JVM after 8 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ghostgalleon.GalleonEntityTypes;
+import com.projecthero.mod.ghostgalleon.GalleonItems;
+import com.projecthero.mod.ghostgalleon.block.CaptainsLockBlock;
+import com.projecthero.mod.ghostgalleon.block.RottedDeckBlock;
+import com.projecthero.mod.ghostgalleon.entity.GhostCaptainBoss;
+import com.projecthero.mod.ghostgalleon.entity.GhostPirate;
+import com.projecthero.mod.ghostgalleon.worldgen.GhostGalleonPiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.Drowned;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): films the v0.18.7 Ghost Galleon Wreck in a glass sea tank on a flat world. Enabled by run/galleonfilm.flag. */
+public final class GalleonFilmHarness implements ClientModInitializer {
+	/** The camera: a fixed spot looking at camLook (GalleonFilmCamMixin). */
+	public static volatile Vec3 camPos, camLook;
+
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out, rec;
+	private static int recN, recFrom, recEvery = 2, recUntil = -1;
+	private static BlockPos origin;
+	private static GhostGalleonPiece piece;
+	/** Camera path: segments of {from tick, to tick, from pos, to pos, from look, to look}. */
+	private static final List<Object[]> PATH = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("galleonfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(GalleonFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "galleonfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		script();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int from, int to) {
+		at(from, () -> {
+			rec = new File(out, name);
+			rec.mkdirs();
+			recN = 0;
+			recFrom = from;
+			recUntil = to;
+			System.out.println("[HARNESS] record " + name);
+		});
+	}
+
+	/** Local (piece) coordinates -> world, as a Vec3. */
+	private static Vec3 w(double x, double y, double z) {
+		return new Vec3(origin.getX() + x + 0.5, origin.getY() + y, origin.getZ() + z + 0.5);
+	}
+
+	private static void cam(int t, double px, double py, double pz, double lx, double ly, double lz) {
+		at(t, () -> {
+			camPos = w(px, py, pz);
+			camLook = w(lx, ly, lz);
+		});
+	}
+
+	/** A camera move from one view to another over [t0, t1] (eased). */
+	private static void move(int t0, int t1, double[] a, double[] b) {
+		PATH.add(new Object[] { t0, t1, a, b });
+	}
+
+	private static void tickPath(int t) {
+		for (Object[] seg : PATH) {
+			int t0 = (int) seg[0], t1 = (int) seg[1];
+			if (t >= t0 && t <= t1) {
+				double[] a = (double[]) seg[2], b = (double[]) seg[3];
+				double u = (t - t0) / (double) (t1 - t0);
+				u = u * u * (3 - 2 * u);
+				double[] v = new double[6];
+				for (int i = 0; i < 6; i++) {
+					v[i] = a[i] + (b[i] - a[i]) * u;
+				}
+				camPos = w(v[0], v[1], v[2]);
+				camLook = w(v[3], v[4], v[5]);
+			}
+		}
+	}
+
+	private static void script() {
+		int t = 120;
+		// ---- exterior orbit (camera outside the tank, in the air, looking through the glass)
+		record("exterior_orbit", t, t + 160);
+		for (int i = 0; i <= 160; i++) {
+			final double a = Math.toRadians(200 + i * 1.5);
+			at(t + i, () -> {
+				camPos = w(-4 + Math.sin(a) * 46, 22, Math.cos(a) * 46);
+				camLook = w(-4, 7, 0);
+			});
+		}
+		at(t + 20, () -> shot("01_exterior_port_bow"));
+		at(t + 100, () -> shot("01_exterior_stern"));
+		t += 175;
+		// ---- the walkthrough
+		int s = t;
+		record("walkthrough", s, s + 470);
+		double[][] k = {
+				{ 14, 20, -12, 0, 13, -3 }, // approach over the starboard rail
+				{ 4, 15, -7, 0, 12, -3 }, // the main deck by the hatch
+				{ 0, 14, -3.5, 0, 8, -3.2 }, // over the hatch
+				{ 0, 10.2, -2, 0, 10, -10 }, // the gun deck, looking forward
+				{ 0, 10.2, -10, 0, 9.5, -19 }, // the bow: page chest, the rotted patch, hung cannons
+				{ 2.5, 9, -18, 2.5, 3, -17 }, // the brig hatch
+				{ 0, 4.2, -19, 0, 3.4, -10 }, // the brig corridor, cells either side
+				{ 0, 3.4, -10.5, 0, 4, -4 }, // through the brig door
+				{ 0, 6.4, -6, 0, 6, 4 }, // the hold's air pocket
+				{ 0, 6.4, 7, -2, 3.5, 14 }, // the crate stacks, towards the portcullis
+				{ 0.5, 4.2, 11.5, -1.5, 3, 14 }, // the portcullis and the Captain's Lock
+				// jump cut
+				{ 0, 10.3, 12.5, 0.5, 12.5, 16 }, // the gun deck under the stern, the cabin hatch
+				{ 0.5, 13.7, 16.6, 0, 14.2, 21 }, // up into the dry cabin
+				{ 3, 15.3, 14.6, -0.5, 13.6, 19.5 } // the cabin and Captain Vane
+		};
+		int[] dur = { 45, 30, 35, 40, 30, 35, 35, 35, 35, 30, 0, 30, 40 };
+		int ct = s;
+		for (int i = 0; i < k.length - 1; i++) {
+			if (dur[i] == 0) {
+				ct += 4;
+				continue;
+			}
+			move(ct, ct + dur[i], k[i], k[i + 1]);
+			ct += dur[i];
+		}
+		at(s + 44, () -> shot("02_main_deck"));
+		at(s + 112, () -> shot("03_gun_deck"));
+		at(s + 145, () -> shot("04_gun_deck_bow"));
+		at(s + 215, () -> shot("05_brig"));
+		at(s + 286, () -> shot("06_hold_air_pocket"));
+		at(s + 350, () -> shot("07_portcullis_lock"));
+		at(s + 425, () -> shot("08_cabin_captain"));
+		t = s + 480;
+		// ---- the secret room
+		cam(t, -1, 7.2, -0.5, -4, 6.6, -0.5);
+		at(t + 6, () -> shot("09_false_hull"));
+		at(t + 8, () -> server(Minecraft.getInstance(), p -> p.serverLevel().destroyBlock(BlockPos.containing(w(-4, 6, -1)), false)));
+		at(t + 8, () -> server(Minecraft.getInstance(), p -> p.serverLevel().destroyBlock(BlockPos.containing(w(-4, 7, -1)), false)));
+		at(t + 9, () -> server(Minecraft.getInstance(), p -> p.serverLevel().destroyBlock(BlockPos.containing(w(-4, 6, 0)), false)));
+		at(t + 9, () -> server(Minecraft.getInstance(), p -> p.serverLevel().destroyBlock(BlockPos.containing(w(-4, 7, 0)), false)));
+		cam(t + 14, -1.5, 7.3, -0.5, -5.5, 6.4, -1.5);
+		at(t + 20, () -> shot("10_secret_room_open"));
+		cam(t + 22, -5.3, 7.6, 2.3, -5.5, 6.2, -3);
+		at(t + 28, () -> shot("11_secret_cargo_room"));
+		t += 36;
+		// ---- the puzzle
+		record("puzzle", t, t + 100);
+		cam(t, -0.5, 4.3, 12.2, -1.8, 3.2, 14);
+		for (int i = 0; i < 3; i++) {
+			at(t + 20 + i * 22, () -> server(Minecraft.getInstance(), p -> CaptainsLockBlock.insertPage(p.serverLevel(), piece.world(GhostGalleonPiece.LOCK), null)));
+		}
+		at(t + 18, () -> shot("12_lock_0_pages"));
+		at(t + 95, () -> shot("13_portcullis_up"));
+		t += 104;
+		cam(t, 0, 6.5, 15.2, 0, 5.3, 19.5);
+		at(t + 8, () -> shot("14_treasure_room_vault"));
+		t += 12;
+		// ---- the traps
+		record("trap_gun_deck", t, t + 70);
+		cam(t, 3.6, 10.6, -9.5, -0.2, 9.0, -14);
+		at(t + 14, () -> server(Minecraft.getInstance(), p -> RottedDeckBlock.trip(p.serverLevel(), piece.world(GhostGalleonPiece.GUN_DECK_ROT))));
+		at(t + 30, () -> shot("15_trap_collapse"));
+		t += 74;
+		record("trap_main_deck", t, t + 60);
+		cam(t, 7, 15.5, -2.5, 3, 12.5, -7);
+		at(t + 10, () -> server(Minecraft.getInstance(), p -> RottedDeckBlock.trip(p.serverLevel(), piece.world(GhostGalleonPiece.MAIN_DECK_ROT))));
+		t += 64;
+		// ---- the captain
+		int b = t;
+		at(b, () -> Minecraft.getInstance().options.hideGui = false);
+		at(b, () -> server(Minecraft.getInstance(), p -> {
+			ServerLevel level = p.serverLevel();
+			p.setGameMode(GameType.SURVIVAL);
+			p.removeEffect(MobEffects.INVISIBILITY);
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20000, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20000, 3, false, false));
+			Vec3 at = w(-1.5, 13, 16.2);
+			p.connection.teleport(at.x, at.y, at.z, 180f, 0f);
+			for (GhostCaptainBoss c : level.getEntitiesOfClass(GhostCaptainBoss.class, new AABB(BlockPos.containing(w(0, 13, 18))).inflate(40))) {
+				Vec3 h = w(0, 13, 19.5);
+				c.moveTo(h.x, h.y, h.z, 180f, 0f);
+				c.setTarget(p);
+			}
+			// the gun deck crew stays out of the shot
+			level.getEntitiesOfClass(GhostPirate.class, new AABB(BlockPos.containing(w(0, 10, 10))).inflate(12)).forEach(e -> e.discard());
+		}));
+		cam(b + 4, 0, 15.6, 15.2, 0, 15.4, 19.5);
+		at(b + 12, () -> shot("16_captain_closeup"));
+		record("boss_fight", b + 16, b + 16 + 380);
+		cam(b + 16, 3.6, 15.4, 14.6, -0.8, 13.8, 18.8);
+		boss(b + 30, GhostCaptainBoss.CUTLASS);
+		boss(b + 80, GhostCaptainBoss.CANNON);
+		boss(b + 140, GhostCaptainBoss.CURSE);
+		boss(b + 190, GhostCaptainBoss.SUMMON);
+		at(b + 250, () -> server(Minecraft.getInstance(), p -> forBoss(p, c -> c.setHealth(c.getMaxHealth() * 0.5f - 1f))));
+		boss(b + 320, GhostCaptainBoss.CUTLASS);
+		at(b + 92, () -> shot("17_cannon_call"));
+		at(b + 160, () -> shot("18_curse_of_drowning"));
+		at(b + 215, () -> shot("19_all_hands"));
+		at(b + 262, () -> shot("20_roar_phase2"));
+		t = b + 16 + 390;
+		// ---- the line-up and the tooltips
+		at(t, () -> Minecraft.getInstance().options.hideGui = true);
+		at(t, () -> server(Minecraft.getInstance(), p -> {
+			ServerLevel level = p.serverLevel();
+			p.setGameMode(GameType.SPECTATOR);
+			BlockPos base = BlockPos.containing(w(0, 0, -60));
+			for (int x = -6; x <= 6; x++) {
+				for (int z = -3; z <= 6; z++) {
+					level.setBlock(base.offset(x, 0, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+				}
+			}
+			Mob[] mobs = { GalleonEntityTypes.GHOST_PIRATE.create(level), GalleonEntityTypes.GHOST_PIRATE.create(level),
+					GalleonEntityTypes.GHOST_CAPTAIN.create(level), EntityType.DROWNED.create(level) };
+			for (int i = 0; i < mobs.length; i++) {
+				Mob m = mobs[i];
+				m.moveTo(base.getX() - 4.5 + i * 3, base.getY() + 1, base.getZ() + 0.5, 180f, 0f);
+				m.finalizeSpawn(level, level.getCurrentDifficultyAt(base), MobSpawnType.COMMAND, null);
+				if (m instanceof GhostPirate g) {
+					g.setVariant(i);
+				}
+				if (m instanceof Drowned d) {
+					d.setCustomName(Component.translatable("entity.projecthero.drowned_sailor"));
+					d.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.TRIDENT));
+				}
+				m.setNoAi(true);
+				m.setYHeadRot(180f);
+				m.setYBodyRot(180f);
+				level.addFreshEntity(m);
+			}
+		}));
+		cam(t + 10, 0, 2.6, -66.5, 0, 1.8, -60);
+		at(t + 20, () -> shot("21_crew_lineup"));
+		cam(t + 22, 4.5, 2.2, -62.5, 3, 1.9, -60);
+		at(t + 30, () -> shot("22_captain_skin"));
+		at(t + 34, () -> Minecraft.getInstance().setScreen(new TipScreen(new ItemStack(GalleonItems.CURSED_DOUBLOON))));
+		at(t + 44, () -> shot("23_doubloon_tooltip"));
+		at(t + 46, () -> Minecraft.getInstance().setScreen(new TipScreen(new ItemStack(GalleonItems.LOG_PAGE))));
+		at(t + 56, () -> shot("24_log_page_tooltip"));
+		at(t + 66, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void boss(int t, byte move) {
+		at(t, () -> server(Minecraft.getInstance(), p -> forBoss(p, c -> {
+			c.setTarget(p);
+			c.start(move);
+		})));
+	}
+
+	private static void forBoss(ServerPlayer p, Consumer<GhostCaptainBoss> fn) {
+		p.serverLevel().getEntitiesOfClass(GhostCaptainBoss.class, new AABB(BlockPos.containing(w(0, 13, 18))).inflate(40)).forEach(fn);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.options.renderDistance().set(6);
+				mc.execute(GalleonFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			mc.options.guiScale().set(2);
+			mc.options.bobView().set(false);
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				p.setGameMode(GameType.SPECTATOR);
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 40000, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40000, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 40000, 0, false, false));
+				origin = p.blockPosition().below().offset(0, 0, 0);
+				p.connection.teleport(origin.getX() + 0.5, origin.getY() + 34, origin.getZ() + 0.5, 0f, 90f);
+			});
+		}
+		if (t == 70) {
+			server(mc, p -> build(p.serverLevel()));
+		}
+		if (t == 115) {
+			System.out.println("[HARNESS] built, script starts");
+		}
+		if (t < 120) {
+			return;
+		}
+		tickPath(t);
+		List<Runnable> todo = AT.remove(t);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (rec != null) {
+			if (t > recUntil) {
+				rec = null;
+			} else if ((t - recFrom) % recEvery == 0) {
+				Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		}
+	}
+
+	/** The glass tank of sea water, then the wreck in it. */
+	private static void build(ServerLevel level) {
+		piece = new GhostGalleonPiece(origin, Rotation.NONE, origin.getY() + 27);
+		BoundingBox box = piece.getBoundingBox();
+		int top = origin.getY() + 26;
+		for (int x = box.minX() - 1; x <= box.maxX() + 1; x++) {
+			for (int z = box.minZ() - 1; z <= box.maxZ() + 1; z++) {
+				boolean wall = x == box.minX() - 1 || x == box.maxX() + 1 || z == box.minZ() - 1 || z == box.maxZ() + 1;
+				level.setBlock(new BlockPos(x, origin.getY(), z), Blocks.SAND.defaultBlockState(), 2 | 16);
+				for (int y = origin.getY() + 1; y <= top; y++) {
+					level.setBlock(new BlockPos(x, y, z), wall ? Blocks.BARRIER.defaultBlockState() : Blocks.WATER.defaultBlockState(), 2 | 16);
+				}
+			}
+		}
+		piece.buildAll(level);
+		System.out.println("[HARNESS] wreck built at " + origin + " box " + box);
+	}
+
+	static final class TipScreen extends Screen {
+		private final ItemStack tip;
+
+		TipScreen(ItemStack tip) {
+			super(Component.literal("tip"));
+			this.tip = tip;
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+			g.fill(0, 0, width, height, 0xFF1B1E24);
+			g.pose().pushPose();
+			g.pose().scale(2f, 2f, 1f);
+			g.renderItem(tip, 8, 8);
+			g.pose().popPose();
+			g.renderTooltip(font, Screen.getTooltipFromItem(minecraft, tip), tip.getTooltipImage(), 40, 30);
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("GALLEON_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
