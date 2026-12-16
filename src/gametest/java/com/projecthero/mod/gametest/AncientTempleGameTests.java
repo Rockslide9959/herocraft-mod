@@ -4,11 +4,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.alarm.AlarmDirector;
 import com.projecthero.mod.alarm.AlarmGuards;
-import com.projecthero.mod.alarm.AlarmState;
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 import com.projecthero.mod.alarm.GuardRole;
 import com.projecthero.mod.alarm.block.AlarmBlocks;
 import com.projecthero.mod.alarm.block.AlarmPanelBlock;
@@ -152,7 +148,6 @@ public class AncientTempleGameTests implements FabricGameTest {
 						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
 					}
 				});
-		AlarmZones.get(level).removeWithin(piece.getBoundingBox());
 	}
 
 	private static int count(ServerLevel level, TemplePiece piece, Predicate<BlockState> what) {
@@ -194,7 +189,7 @@ public class AncientTempleGameTests implements FabricGameTest {
 			for (TempleGateBlock.Group g : TempleGateBlock.Group.values()) {
 				helper.assertTrue(count(level, piece, s -> s.is(TempleBlocks.GATE) && s.getValue(TempleGateBlock.GATE) == g) == 9, "a 3x3 " + g + " gate");
 			}
-			helper.assertTrue(count(level, piece, s -> s.is(AlarmBlocks.PANEL) && s.getValue(AlarmPanelBlock.STYLE) == AlarmStyle.ANCIENT) == 3, "three ancient ward stones");
+			helper.assertTrue(count(level, piece, s -> s.is(AlarmBlocks.PANEL) || s.is(AlarmBlocks.SPAWN_POINT)) == 0, "v0.18.7: no alarm panels or wave points");
 			helper.assertTrue(count(level, piece, s -> s.is(AlarmBlocks.BLAST_DOOR) && s.getValue(BlastDoorBlock.LOCKED)) == 9, "the locked ancient Blast Door");
 			helper.assertTrue(count(level, piece, s -> s.is(Blocks.WATER)) >= 300, "the crypt is flooded");
 			for (int i = 0; i < TempleBuilder.URNS.length; i++) {
@@ -217,7 +212,7 @@ public class AncientTempleGameTests implements FabricGameTest {
 			// people and bosses
 			List<Mob> guards = level.getEntitiesOfClass(Mob.class, box, TempleGuards::isGuard);
 			helper.assertTrue(guards.size() >= 20, "at least 20 temple guards (got " + guards.size() + ")");
-			helper.assertTrue(guards.stream().allMatch(m -> AlarmGuards.isGuard(m) && m.isPersistenceRequired()), "all are persistent alarm guards");
+			helper.assertTrue(guards.stream().allMatch(m -> AlarmGuards.isGuard(m) && m.isPersistenceRequired()), "all are persistent guards");
 			helper.assertTrue(guards.stream().anyMatch(m -> m.getType() == TempleEntityTypes.GUARDIAN) && guards.stream().anyMatch(m -> m.getType() == TempleEntityTypes.REVENANT)
 					&& guards.stream().anyMatch(m -> m.getType() == TempleEntityTypes.ACOLYTE), "guardians, revenants and acolytes");
 			int[] roles = new int[GuardRole.values().length];
@@ -228,21 +223,16 @@ public class AncientTempleGameTests implements FabricGameTest {
 				}
 			}
 			helper.assertTrue(roles[GuardRole.CAPTAIN.ordinal()] == 1, "one Captain (" + roles[GuardRole.CAPTAIN.ordinal()] + ")");
-			helper.assertTrue(roles[GuardRole.RUNNER.ordinal()] >= 2 && roles[GuardRole.MEDIC.ordinal()] >= 2 && roles[GuardRole.SNIPER.ordinal()] >= 2
-					&& roles[GuardRole.SHIELD.ordinal()] >= 3, "runners, medics, snipers and shield-bearers");
+			helper.assertTrue(roles[GuardRole.MEDIC.ordinal()] >= 2 && roles[GuardRole.SNIPER.ordinal()] >= 2
+					&& roles[GuardRole.SHIELD.ordinal()] >= 3, "medics, snipers and shield-bearers");
 			helper.assertTrue(guards.stream().filter(m -> AlarmGuards.hasRole(m, GuardRole.SNIPER)).allMatch(m -> m.getMainHandItem().is(net.minecraft.world.item.Items.BOW)),
 					"snipers carry bows");
 			List<TombSentinelBoss> sentinels = level.getEntitiesOfClass(TombSentinelBoss.class, box, Entity::isAlive);
 			helper.assertTrue(sentinels.size() == 1 && piece.sentinelHome().equals(sentinels.get(0).home()), "one Tomb Sentinel bound to the crypt");
 			List<AnkhatepBoss> kings = level.getEntitiesOfClass(AnkhatepBoss.class, box, Entity::isAlive);
 			helper.assertTrue(kings.size() == 1 && piece.kingHome().equals(kings.get(0).home()), "one Ankhatep bound before his throne");
-			// the alarm zone and its wards
-			AlarmZone z = AlarmZones.get(level).zoneAt(w(piece, TempleBuilder.SEAL_WEIGHT));
-			helper.assertTrue(z != null && TempleMod.ALARM_PROFILE.equals(z.profileId) && z.tier() == 4, "a tier 4 ancient_temple alarm zone");
-			AlarmZones.scan(level, z);
-			helper.assertTrue(z.panels.size() == 3, "the zone knows its three ward stones (" + z.panels.size() + ")");
-			helper.assertTrue(z.spawns.size() >= 8, "and its spawn points (" + z.spawns.size() + ")");
-			helper.assertTrue(z.sensorLive(level, w(piece, TempleBuilder.GONG_DART_HALL)), "the dart hall gong is wired to a live ward stone");
+			// v0.18.7: no alarm zone -- the temple is only a guarded place (its Keycard's name)
+			helper.assertTrue(com.projecthero.mod.alarm.GuardedPlaces.get(TempleMod.ALARM_PROFILE) != null, "the temple is a guarded place");
 		} finally {
 			clear(level, piece);
 		}
@@ -339,25 +329,18 @@ public class AncientTempleGameTests implements FabricGameTest {
 		TemplePiece piece = build(helper, true, 2);
 		ServerPlayer p = survivor(helper, w(piece, new BlockPos(0, -11, 20)), true);
 		try {
-			AlarmZone z = AlarmZones.get(level).zoneAt(w(piece, new BlockPos(0, -11, 20)));
-			AlarmZones.scan(level, z);
-			// a ward plate under a walking player wakes the guardians; a sneaking one doesn't
+			// a ward plate under a walking player burns them (v0.18.7: no alarm); a sneaking one steps softly
 			int[] wp = TempleBuilder.WARD_PLATES[0];
 			BlockPos plate = w(piece, new BlockPos(wp[0], wp[1], wp[2]));
 			p.moveTo(Vec3.atBottomCenterOf(plate));
 			p.setShiftKeyDown(true);
 			level.getBlockState(plate).entityInside(level, plate, p);
-			helper.assertTrue(z.state != AlarmState.ALERT, "sneaking over a ward plate is safe");
+			helper.assertFalse(level.getBlockState(plate).getValue(WardPlateBlock.PRESSED), "sneaking over a ward plate is safe");
 			p.setShiftKeyDown(false);
-			helper.assertTrue(WardPlateBlock.press(level, plate, level.getBlockState(plate), p) && z.state == AlarmState.ALERT, "a ward plate raises the alarm");
+			helper.assertTrue(WardPlateBlock.press(level, plate, level.getBlockState(plate), p), "a ward plate burns whoever treads on it");
 			helper.assertTrue(level.getBlockState(w(piece, TempleBuilder.BLAST_DOOR)).is(AlarmBlocks.BLAST_DOOR), "the ward's blast door is there");
-			AlarmDirector.calm(level, z);
 			BlockPos gong = w(piece, TempleBuilder.GONG_DART_HALL);
-			helper.assertTrue(WardGongBlock.strike(level, gong, level.getBlockState(gong), p) && z.state == AlarmState.ALERT, "the gong raises the alarm");
-			AlarmDirector.calm(level, z);
-			for (Mob m : level.getEntitiesOfClass(Mob.class, area(piece), m -> m.getTags().contains(AlarmGuards.WAVE_TAG))) {
-				m.discard();
-			}
+			helper.assertTrue(WardGongBlock.strike(level, gong, level.getBlockState(gong), p), "the gong still booms (decoration)");
 
 			// dart traps: a knee trap sees a standing player in its line, a head trap misses a crouching one
 			int[] knee = TempleBuilder.DARTS[0];

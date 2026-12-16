@@ -156,11 +156,6 @@ public class SiteAnnexPiece extends StructurePiece {
 		return at(2, floorY, -HZ);
 	}
 
-	/** v0.17.7: the Alarm Panel in the hall (world). */
-	public BlockPos panelPos() {
-		return at(5, floorY, -2);
-	}
-
 	/** v0.17.7: the Captain's post at his desk (world). */
 	public BlockPos captainPost() {
 		return at(3, floorY, -2);
@@ -168,7 +163,12 @@ public class SiteAnnexPiece extends StructurePiece {
 
 	/** v0.17.7: guards in the whole annex -- the squad, the Captain and the back-room guard. */
 	public int totalGuards() {
-		return layout >= 2 ? guardCount() + 2 : guardCount();
+		return layout >= 2 ? squadV2() + 2 : guardCount();
+	}
+
+	/** Layout 2's squad: {@link #guardCount()} plus one (v0.18.7, in place of the alarm waves), at most one per post. */
+	public int squadV2() {
+		return Math.min(POSTS.length, guardCount() + 1);
 	}
 
 	/** The guards' posts (world feet positions), in spawn order; the first {@link #guardCount()} are used. */
@@ -297,16 +297,15 @@ public class SiteAnnexPiece extends StructurePiece {
 
 	/**
 	 * v0.17.7 layout: the same hall (furniture by {@link Style}) with a back wing behind it -- a themed back room
-	 * (west) and the vault room (east) behind a <b>locked Blast Door</b> -- an <b>Alarm Panel</b> in the hall, the
-	 * <b>Captain</b> at his desk (the keycard), an <b>Alarm Runner</b> on the porch, cameras (or a ward-stone tripwire in
-	 * the old-world styles), lamps and reinforcement points. Local x -6..6, z -13..5, porch to z 8.
+	 * (west) and the vault room (east) behind a <b>locked Blast Door</b> -- the <b>Captain</b> at his desk (the
+	 * keycard) and the squad (v0.18.7: the alarm panel, cameras, ward tripwire and wave points are gone; one more guard). Local x -6..6, z -13..5, porch to z 8.
 	 */
 	private void buildV2(WorldGenLevel level, BoundingBox box) {
 		Palette p = Palette.of(theme.style);
 		int f = floorY;
 		BlockState window = theme.window != null ? theme.window.defaultBlockState() : p.window;
 		com.projecthero.mod.alarm.block.AlarmStyle style = theme.oldWorld() ? com.projecthero.mod.alarm.block.AlarmStyle.ANCIENT
-				: com.projecthero.mod.alarm.block.AlarmStyle.TECH;
+				: com.projecthero.mod.alarm.block.AlarmStyle.TECH; // the Blast Door's look
 
 		// 1. ground: foundation under the building and porch, the floor, headroom cleared
 		for (int x = -HX; x <= HX; x++) {
@@ -362,7 +361,7 @@ public class SiteAnnexPiece extends StructurePiece {
 		put(level, box, -3, f + 1, -HZ, AIR);
 		put(level, box, -3, f + 2, -HZ, p.lintel);
 
-		// 3. the vault room behind its locked Blast Door (keycard from the Captain, or a cleared alarm wave)
+		// 3. the vault room behind its locked Blast Door (keycard from the Captain)
 		BlockState door = com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR.defaultBlockState()
 				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.LOCKED, true).setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.OPEN, false)
 				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.STYLE, style);
@@ -387,37 +386,16 @@ public class SiteAnnexPiece extends StructurePiece {
 				: Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
 		themeRoom(level, box, p, f);
 
-		// 5. the alarm: panel, lamps, cameras or a ward-stone tripwire, reinforcement points
-		put(level, box, 5, f, -2, com.projecthero.mod.alarm.block.AlarmBlocks.PANEL.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.AlarmPanelBlock.FACING, Direction.WEST)
-				.setValue(com.projecthero.mod.alarm.block.AlarmPanelBlock.STYLE, style));
-		BlockState lamp = com.projecthero.mod.alarm.block.AlarmBlocks.LAMP.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.AlarmLampBlock.STYLE, style);
+		// 5. lights where the v0.17.7 alarm lamps hung (v0.18.7: the panel, cameras, ward tripwire and wave points are gone)
+		BlockState lamp = (theme.oldWorld() ? Blocks.SHROOMLIGHT : Blocks.SEA_LANTERN).defaultBlockState();
 		put(level, box, 0, f + 4, -2, lamp);
 		put(level, box, 3, f + 4, -9, lamp);
 		put(level, box, -3, f + 4, -9, lamp);
-		if (theme.oldWorld()) {
-			// a string across the back room's doorway, its hook hung on a ward stone in the wall
-			put(level, box, -5, f, -HZ, SiteUpgrade.WARD.defaultBlockState());
-			BlockState hook = Blocks.TRIPWIRE_HOOK.defaultBlockState().setValue(net.minecraft.world.level.block.TripWireHookBlock.ATTACHED, true);
-			put(level, box, -4, f, -HZ, hook.setValue(net.minecraft.world.level.block.TripWireHookBlock.FACING, Direction.EAST));
-			put(level, box, -2, f, -HZ, hook.setValue(net.minecraft.world.level.block.TripWireHookBlock.FACING, Direction.WEST));
-			put(level, box, -3, f, -HZ, Blocks.TRIPWIRE.defaultBlockState().setValue(net.minecraft.world.level.block.TripWireBlock.ATTACHED, true)
-					.setValue(net.minecraft.world.level.block.TripWireBlock.EAST, true).setValue(net.minecraft.world.level.block.TripWireBlock.WEST, true));
-		} else {
-			BlockState cam = com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA.defaultBlockState();
-			put(level, box, -4, f + 3, HZ + 1, cam.setValue(com.projecthero.mod.alarm.block.SecurityCameraBlock.FACING, Direction.SOUTH));
-			put(level, box, -5, f + 3, HZ - 1, cam.setValue(com.projecthero.mod.alarm.block.SecurityCameraBlock.FACING, Direction.NORTH));
-		}
-		BlockState spawn = com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT.defaultBlockState();
-		put(level, box, -2, f, PORCH, spawn);
-		put(level, box, 2, f, PORCH, spawn);
-		put(level, box, -3, f, -10, spawn);
 
-		// 6. the guards: the squad (the first, on the porch, is the Alarm Runner), the Captain, the back-room guard
-		int n = guardCount();
-		for (int i = 0; i < n && i < POSTS.length; i++) {
-			guardAt(level, box, theme.roster.get(i), POSTS[i][0], POSTS[i][1], i == 0 ? com.projecthero.mod.alarm.GuardRole.RUNNER : null);
+		// 6. the guards: the squad (v0.18.7: one more, now there are no alarm waves), the Captain, the back-room guard
+		int n = squadV2();
+		for (int i = 0; i < n; i++) {
+			guardAt(level, box, theme.roster.get(i % theme.roster.size()), POSTS[i][0], POSTS[i][1], null);
 		}
 		guardAt(level, box, theme.captainKind(), 3, -2, com.projecthero.mod.alarm.GuardRole.CAPTAIN);
 		guardAt(level, box, theme.backRoomKind(), -3, -8, null);

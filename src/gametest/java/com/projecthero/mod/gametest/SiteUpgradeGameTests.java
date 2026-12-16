@@ -57,8 +57,6 @@ public class SiteUpgradeGameTests implements FabricGameTest {
 		for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -10, -16), at.offset(16, 10, 16))) {
 			level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
 		}
-		com.projecthero.mod.alarm.AlarmZones.get(level).removeWithin(new BoundingBox(at.getX() - 16, at.getY() - 10, at.getZ() - 16,
-				at.getX() + 16, at.getY() + 10, at.getZ() + 16));
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

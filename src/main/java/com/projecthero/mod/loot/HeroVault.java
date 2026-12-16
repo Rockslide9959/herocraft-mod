@@ -111,11 +111,6 @@ public final class HeroVault {
 		LootParams params = params(level, pos, player);
 		boolean rich = UnderwaterVaults.isRich(level, pos);
 		List<ItemStack> loot = roll(level, tier, rich, params);
-		if (com.projecthero.mod.alarm.AlarmGhost.claim(level, pos, player)) {
-			// v0.17.7 Ghost bonus: the place's alarm never went off -- one extra roll
-			loot = new java.util.ArrayList<>(loot);
-			loot.addAll(table.getRandomItems(params, level.getRandom().nextLong()));
-		}
 		vault.markLooted(player.getUUID());
 		eject(level, pos, state.getValue(HeroVaultBlock.FACING), tier, loot);
 		if (rich) {

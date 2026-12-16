@@ -18,9 +18,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.17.7: guard marks and sniper lasers in the world, for the viewer only (sent by the server to this player). A small
- * amber "?" floats over a guard whose suspicion meter is filling, a red "!" over an alerted one; each Sniper draws a thin
- * red line from its eyes to its target, brighter in the last second before it fires.
+ * Sniper laser sight lines in the world, for the viewer only (sent by the server to this player): a thin red line from
+ * each aiming Sniper's eyes to its target, brighter in the last second before it fires. (v0.18.7: the alarm's "?" / "!"
+ * guard marks are gone.)
  */
 public final class AlarmWorldRender {
 	private AlarmWorldRender() {
@@ -28,34 +28,13 @@ public final class AlarmWorldRender {
 
 	static void render(WorldRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null || ctx.consumers() == null || ctx.matrixStack() == null || AlarmClient.state() == null) {
+		if (mc.level == null || ctx.consumers() == null || ctx.matrixStack() == null) {
 			return;
 		}
 		float partial = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 		PoseStack pose = ctx.matrixStack();
 		Vec3 cam = ctx.camera().getPosition();
 		MultiBufferSource buffers = ctx.consumers();
-		Font font = mc.font;
-		for (Map.Entry<Integer, Integer> m : AlarmClient.marks().entrySet()) {
-			Entity e = mc.level.getEntity(m.getKey());
-			if (e == null || !e.isAlive()) {
-				continue;
-			}
-			boolean alert = m.getValue() == 2;
-			String text = alert ? "!" : "?";
-			int col = alert ? 0xFFFF3020 : 0xFFFFC030;
-			Vec3 at = e.getPosition(partial).add(0, e.getBbHeight() + 0.55, 0);
-			double d = at.distanceTo(cam);
-			pose.pushPose();
-			pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-			pose.mulPose(ctx.camera().rotation());
-			float sc = 0.045f * (float) Math.max(1.0, d / 16.0);
-			float bob = (float) Math.sin((mc.level.getGameTime() + partial) * 0.3) * 1.5f;
-			pose.scale(sc, -sc, sc);
-			Matrix4f mat = pose.last().pose();
-			font.drawInBatch(text, -font.width(text) / 2f, bob, col, false, mat, buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
-			pose.popPose();
-		}
 		if (AlarmClient.lasers().isEmpty()) {
 			return;
 		}

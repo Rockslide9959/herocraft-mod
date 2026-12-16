@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "projecthero:ghost_galleon"
+    "projecthero:ghost_galleon",
+    {
+      "id": "projecthero:sunken_city",
+      "required": false
+    }
   ]
 }
