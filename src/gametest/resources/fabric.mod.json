@@ -37,6 +37,7 @@
       "com.projecthero.mod.gametest.WorldPlacesGameTests",
       "com.projecthero.mod.gametest.VillainHideoutGameTests",
       "com.projecthero.mod.gametest.GuardRoleGameTests",
+      "com.projecthero.mod.gametest.HideoutPuzzleGameTests",
       "com.projecthero.mod.gametest.AncientTempleGameTests",
       "com.projecthero.mod.gametest.SiteUpgradeGameTests",
       "com.projecthero.mod.gametest.VaultDungeonGameTests",

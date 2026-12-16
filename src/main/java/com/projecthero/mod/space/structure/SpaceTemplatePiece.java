@@ -42,4 +42,12 @@ public final class SpaceTemplatePiece extends TemplateStructurePiece {
 	protected void handleDataMarker(String name, BlockPos pos, ServerLevelAccessor level, RandomSource random, BoundingBox box) {
 		// markers are real blocks (SpaceMarkerBlock), not data structure blocks
 	}
+
+	/** v0.18.7: the pirate outpost and the crashed ship add their puzzle wing after the template ({@link SpacePuzzleWings}). */
+	@Override
+	public void postProcess(net.minecraft.world.level.WorldGenLevel level, net.minecraft.world.level.StructureManager structureManager,
+			net.minecraft.world.level.chunk.ChunkGenerator generator, RandomSource random, BoundingBox box, net.minecraft.world.level.ChunkPos chunkPos, BlockPos pos) {
+		super.postProcess(level, structureManager, generator, random, box, chunkPos, pos);
+		SpacePuzzleWings.build(level, box, makeTemplateLocation().getPath(), placeSettings, templatePosition);
+	}
 }

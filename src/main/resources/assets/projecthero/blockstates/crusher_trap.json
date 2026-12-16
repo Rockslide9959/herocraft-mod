@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "extended=false": {
+      "model": "projecthero:block/crusher_trap"
+    },
+    "extended=true": {
+      "model": "projecthero:block/crusher_trap_extended"
+    }
+  }
+}

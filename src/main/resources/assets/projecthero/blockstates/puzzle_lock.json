@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "solved=false": {
+      "model": "projecthero:block/puzzle_lock"
+    },
+    "solved=true": {
+      "model": "projecthero:block/puzzle_lock"
+    }
+  }
+}
