@@ -79,11 +79,15 @@ public final class RogueSteal {
 		return out;
 	}
 
-	/** "Iron Man is technology..." in grey, when everything a victim has is tech. */
+	/**
+	 * "Iron Man is technology..." in grey, when everything a victim has is tech. In chat, not the action bar: chat wraps, and a long line
+	 * there ran under her HUD panel. The short name (the Guidebook's; the Rangers have no Guidebook name, theirs is short already).
+	 */
 	static void sayTech(ServerPlayer p, LivingEntity victim) {
 		List<String> tech = techHeld(victim);
-		Component what = tech.isEmpty() ? victim.getDisplayName() : Component.translatable("projecthero.hero_tier." + tech.get(0));
-		Rogue.say(p, "message.projecthero.rogue.tech", ChatFormatting.GRAY, what);
+		Component what = tech.isEmpty() ? victim.getDisplayName()
+				: Component.translatable((tech.get(0).endsWith("_ranger") ? "projecthero.hero_tier." : "projecthero.guide.") + tech.get(0));
+		p.displayClientMessage(Component.translatable("message.projecthero.rogue.tech", what).withStyle(ChatFormatting.GRAY), false);
 	}
 
 	/** A Creeper explodes once. */

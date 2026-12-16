@@ -22,6 +22,7 @@ import com.projecthero.mod.hero.HeroTiers;
 import com.projecthero.mod.hero.Power;
 import com.projecthero.mod.hero.Powers;
 import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.maxsteel.MaxSteel;
 import com.projecthero.mod.rogue.Rogue;
 import com.projecthero.mod.rogue.RogueAbsorb;
 import com.projecthero.mod.rogue.RogueMoves;
@@ -163,9 +164,9 @@ public final class RogueTechFilmHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] after tech fill: borrowed=" + Rogue.peek(p).borrowed + " held='" + Rogue.held(p) + "' tonyOutgoing=" + Rogue.outgoing(tony)
 					+ " fills=" + RogueAbsorb.fills(p, tony));
 		}));
-		at(20, () -> shot(mc, "02_iron_man_nothing_to_take"));
-		at(24, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
-		at(30, () -> shot(mc, "03_iron_man_nothing_to_take_side"));
+		at(18, () -> shot(mc, "02_iron_man_nothing_to_take"));
+		at(19, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
+		at(29, () -> shot(mc, "03_iron_man_nothing_to_take_side"));
 		// 3. Tony also wakes a Mutation: the next fill takes it
 		at(40, () -> { camRel = null; mc.options.setCameraType(CameraType.FIRST_PERSON); });
 		at(42, () -> server(mc, p -> {
@@ -177,12 +178,23 @@ public final class RogueTechFilmHarness implements ClientModInitializer {
 			RogueAbsorb.touch(p, tony, 110f);
 			System.out.println("[HARNESS] after mutation fill: borrowed=" + Rogue.peek(p).borrowed + " held='" + Rogue.held(p) + "'");
 		}));
-		at(58, () -> shot(mc, "04_mutation_taken"));
-		at(62, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
+		at(56, () -> shot(mc, "04_mutation_taken"));
+		at(57, () -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); camRel = new Vec3(3.5, 1.2, 2.0); camY = 1.2; });
 		at(68, () -> shot(mc, "05_mutation_taken_side"));
 		at(72, () -> { camRel = null; mc.options.setCameraType(CameraType.FIRST_PERSON); });
-		// 4. the Guidebook line (chat stand-in: the lang line)
-		at(90, () -> {
+		// 4. Max Steel: technology too
+		at(80, () -> server(mc, p -> {
+			p.server.getPlayerList().remove(tony);
+			tony = mock(p, "Max");
+			MaxSteel.bond(tony);
+			System.out.println("[HARNESS] max steel=" + HeroTiers.holdsHero(tony, "max_steel") + " pool=" + RogueSteal.pool(tony));
+		}));
+		at(92, () -> server(mc, p -> {
+			RogueAbsorb.touch(p, tony, 110f);
+			System.out.println("[HARNESS] after max fill: borrowed=" + Rogue.peek(p).borrowed + " tonyOutgoing=" + Rogue.outgoing(tony));
+		}));
+		at(98, () -> shot(mc, "06_max_steel_nothing_to_take"));
+		at(110, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});
