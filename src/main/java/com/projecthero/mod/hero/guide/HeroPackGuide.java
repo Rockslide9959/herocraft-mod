@@ -1474,6 +1474,10 @@ public final class HeroPackGuide {
 			// v0.17.7: the Ancient Temple (Tier 4 dungeon; full guide in Villain Hideouts)
 			blank(lines);
 			para(lines, "projecthero.guide.structures.temple");
+			// v0.18.7: the Abyssal Research Rig (Tier 4 underwater dungeon; full guide in Villain Hideouts)
+			blank(lines);
+			head(lines, "projecthero.guide.structures.abyssal_rig");
+			para(lines, "projecthero.guide.structures.abyssal_rig.body");
 		}));
 
 		out.add(chapter("projecthero.guide.devices", lines -> {
@@ -3013,6 +3017,10 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.temple");
 			para(lines, "projecthero.guide.loot.temple.body");
+			// v0.18.7: the Abyssal Research Rig (com.projecthero.mod.abyssalrig)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.abyssal_rig");
+			para(lines, "projecthero.guide.loot.abyssal_rig.body");
 		}));
 
 		// v0.17.5: Villain Hideouts (CH_HIDEOUTS) -- the five Tier 3 lairs, clearing, the raid calm, traps, bosses, artifacts
@@ -3085,6 +3093,17 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Abyssal Research Rig (Tier 4, underwater) -- a sub-section like the Temple
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.hideouts.abyssal_rig").withStyle(s -> s.withColor(com.projecthero.mod.abyssalrig.RigPressure.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.body");
+			for (String part : new String[] { "layout", "doors", "traps", "foes", "benthos", "clearing" }) {
+				blank(lines);
+				head(lines, "projecthero.guide.hideouts.abyssal_rig." + part);
+				para(lines, "projecthero.guide.hideouts.abyssal_rig." + part + ".body");
+			}
+			blank(lines);
+			para(lines, "projecthero.guide.hideouts.abyssal_rig.artifact");
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back

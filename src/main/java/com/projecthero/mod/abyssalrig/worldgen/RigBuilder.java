@@ -482,6 +482,9 @@ public final class RigBuilder {
 		for (int i = 0; i < 10; i++) {
 			int x = 25 + (int) (c.noise(i, 0, 401) * 15);
 			int z = -4 + (int) (c.noise(i, 1, 401) * 16);
+			if (java.util.Arrays.asList(SHOCK_EMITTERS).contains(new BlockPos(x, 2, z))) {
+				continue; // never over an emitter
+			}
 			c.set(x, 2, z, s(Blocks.SEA_PICKLE).setValue(SeaPickleBlock.PICKLES, 3).setValue(SeaPickleBlock.WATERLOGGED, true));
 		}
 		barrel(c, 40, 2, -5, 3);
