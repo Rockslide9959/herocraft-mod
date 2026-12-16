@@ -245,6 +245,15 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.liquid_adamantium"));
 		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.wolverine.chamber.AdamantiumChamber.ITEM),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.adamantium_chamber"));
+		// v0.18.7: the Ghost Galleon Wreck -- its reward, the puzzle page and its blocks
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.CURSED_DOUBLOON),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.doubloon"), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.reward"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonItems.LOG_PAGE),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.CAPTAINS_LOCK_ITEM), new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.BARNACLED_GATE_ITEM)),
+				net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.puzzle"));
+		registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.ROTTED_DECK_ITEM),
+				new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.LOOSE_CANNON_ITEM)), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.traps"));
+		registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ghostgalleon.GalleonBlocks.FALSE_HULL_ITEM), net.minecraft.network.chat.Component.translatable("projecthero.guide.galleon.secret"));
 		// v0.17.5: the villain-hideout artifacts and the core
 		for (com.projecthero.mod.hideout.HideoutFaction f : com.projecthero.mod.hideout.HideoutFaction.values()) {
 			net.minecraft.world.item.Item artifact = switch (f) {

@@ -1,0 +1,12 @@
+{
+  "structures": [
+    { "structure": "projecthero:ghost_galleon", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1907461338,
+    "spacing": 80,
+    "separation": 30,
+    "frequency": 0.8
+  }
+}

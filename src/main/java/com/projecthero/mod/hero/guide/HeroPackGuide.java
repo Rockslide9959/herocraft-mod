@@ -3098,6 +3098,14 @@ public final class HeroPackGuide {
 			}
 			blank(lines);
 			para(lines, "projecthero.guide.hideouts.temple.artifact");
+			// v0.18.7: the Ghost Galleon Wreck (rare Tier 3 underwater dungeon) -- a sub-section too (chapter counts unchanged)
+			blank(lines);
+			lines.add(Component.translatable("projecthero.guide.galleon").withStyle(s -> s.withColor(com.projecthero.mod.ghostgalleon.GhostGalleonMod.COLOUR).withBold(true)));
+			para(lines, "projecthero.guide.galleon.body");
+			for (String part : new String[] { "decks", "air", "puzzle", "traps", "secret", "captain", "reward", "doubloon" }) {
+				blank(lines);
+				para(lines, "projecthero.guide.galleon." + part);
+			}
 		}));
 
 		// v0.17.5: Sentry & the Void (CH_SENTRY) -- the two meters, both kits, the takeover and how to come back
