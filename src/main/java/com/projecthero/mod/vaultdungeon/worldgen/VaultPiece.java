@@ -87,14 +87,10 @@ public class VaultPiece extends StructurePiece {
 	}
 
 	/**
-	 * Builds the whole dungeon in one go on a live level (gametests, the harness), and -- with no structure start on a
-	 * live build -- registers its alarm zone by hand (a rebuild starts a fresh zone).
+	 * Builds the whole dungeon in one go on a live level (gametests, the harness).
 	 */
 	public void buildAll(ServerLevel level) {
 		VaultBuilder.INSTANCE.build(canvas(level, getBoundingBox()), layout);
-		com.projecthero.mod.alarm.AlarmZones zones = com.projecthero.mod.alarm.AlarmZones.get(level);
-		zones.removeWithin(getBoundingBox());
-		zones.register(getBoundingBox(), com.projecthero.mod.vaultdungeon.VaultSecurity.PROFILE);
 	}
 
 	/** World position of local {@code l}. */

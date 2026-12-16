@@ -287,44 +287,28 @@ public final class HideoutCanvas {
 		}
 	}
 
-	// ---------------------------------------------------------------- v0.17.7 alarm blocks
+	// ---------------------------------------------------------------- v0.17.7 alarm blocks (v0.18.7: just lights and doors)
 
-	/** An Alarm Panel whose screen faces local {@code facing}. */
-	public void alarmPanel(int x, int y, int z, Direction facing) {
-		set(x, y, z, com.projecthero.mod.alarm.block.AlarmBlocks.PANEL.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.AlarmPanelBlock.FACING, facing));
-	}
-
-	/** An Alarm Lamp (dark until the zone goes Alert). */
+	/** A ceiling / wall light where the v0.17.7 builds hung an Alarm Lamp (v0.18.7: a plain sea lantern). */
 	public void alarmLamp(int x, int y, int z) {
-		set(x, y, z, com.projecthero.mod.alarm.block.AlarmBlocks.LAMP.defaultBlockState());
+		set(x, y, z, Blocks.SEA_LANTERN.defaultBlockState());
 	}
 
-	/** Fills the local box with Blast Door panels; {@code locked} = needs the keycard. */
+	/**
+	 * A Blast Door filling the doorway. {@code locked}: shut until the place's Keycard opens it. v0.18.7: an unlocked door
+	 * would only ever stand open (no alarm shuts it), so the doorway is simply left open.
+	 */
 	public void blastDoor(int x0, int y0, int z0, int x1, int y1, int z1, boolean locked) {
+		if (!locked) {
+			air(x0, y0, z0, x1, y1, z1);
+			return;
+		}
 		fill(x0, y0, z0, x1, y1, z1, com.projecthero.mod.alarm.block.AlarmBlocks.BLAST_DOOR.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.LOCKED, locked)
-				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.OPEN, !locked));
+				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.LOCKED, true)
+				.setValue(com.projecthero.mod.alarm.block.BlastDoorBlock.OPEN, false));
 	}
 
-	/** A Security Camera on a wall, looking out along local {@code facing}. */
-	public void camera(int x, int y, int z, Direction facing) {
-		set(x, y, z, com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.SecurityCameraBlock.FACING, facing));
-	}
-
-	/** A Laser Tripwire emitter whose beam runs along local {@code facing}. */
-	public void laser(int x, int y, int z, Direction facing) {
-		set(x, y, z, com.projecthero.mod.alarm.block.AlarmBlocks.LASER.defaultBlockState()
-				.setValue(com.projecthero.mod.alarm.block.LaserTripwireBlock.FACING, facing));
-	}
-
-	/** An invisible reinforcement spawn point (feet position). */
-	public void spawnPoint(int x, int y, int z) {
-		set(x, y, z, com.projecthero.mod.alarm.block.AlarmBlocks.SPAWN_POINT);
-	}
-
-	/** A guard with an alarm {@code role} (Captain, Runner, Medic, Shield-bearer, Sniper). */
+	/** A guard with a {@code role} (Captain, Medic, Shield-bearer, Sniper; null = none). */
 	public Mob guard(HideoutGuards.Role kind, int x, int y, int z, Direction facing, int leash, com.projecthero.mod.alarm.GuardRole role) {
 		BlockPos p = at(x, y, z);
 		if (!clip.isInside(p)) {

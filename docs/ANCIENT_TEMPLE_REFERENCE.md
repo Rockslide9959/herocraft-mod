@@ -1,5 +1,8 @@
 # Ancient Temple (v0.17.7, Tier 4 dungeon) — reference
 
+> **v0.18.7:** the alarm system (zones, panels, cameras, lasers, waves, runners, Ghost bonus) was removed. Alarm text below is history; see `docs/ALARM_REFERENCE.md` for what replaced it.
+
+
 Design: `docs/STRUCTURES_V0177_DESIGN.md` §3. Alarm framework: `docs/ALARM_REFERENCE.md`. Patterns from
 `docs/VAULT_DUNGEON_REFERENCE.md` (one code-built piece on the hideouts' `HideoutCanvas`, sealed vaults, SavedData, loot gate).
 Code: `com.projecthero.mod.temple` (+ `.block`, `.entity`, `.item`, `.worldgen`), client `com.projecthero.mod.client.temple`.

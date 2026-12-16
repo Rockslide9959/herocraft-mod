@@ -91,6 +91,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.powerarmour.PowerArmourMod.clearSessionState(); // v0.17.5: Power Armour -- grips, charges, thrown mobs, beams
 		com.projecthero.mod.galactus.orbit.GalactusRaidStatics.clear(); // v0.17.2 Galactus raid v2 (debris, cutscene holds, orbit rules)
 		com.projecthero.mod.hero.power.EyeBeamHits.clear(); // v0.17.7 per-target eye-beam hit clocks
+		com.projecthero.mod.alarm.AlarmRoles.clear(); // v0.18.7 guard roles: sniper aim clocks + laser recipients (UUIDs only)
 		com.projecthero.mod.omnitrix.OmnitrixMod.clearSessionState(); // v0.17.1
 		com.projecthero.mod.darkseid.entity.BoomTubePortalEntity.clearSessionState(); // v0.17.1
 		// Moon Knight Phase 3-4 (R / X / G / Z static maps)

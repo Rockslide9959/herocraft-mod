@@ -1,8 +1,7 @@
 package com.projecthero.mod.temple;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.alarm.AlarmProfile;
-import com.projecthero.mod.alarm.AlarmProfiles;
+import com.projecthero.mod.alarm.GuardedPlaces;
 import com.projecthero.mod.temple.block.TempleBlocks;
 import com.projecthero.mod.temple.item.TempleItems;
 import com.projecthero.mod.temple.worldgen.TempleWorldgen;
@@ -46,9 +45,8 @@ public final class TempleMod {
 		TempleWorldgen.initialize();
 		NearTempleCondition.initialize();
 		TempleItems.registerEvents();
-		AlarmProfiles.register(new AlarmProfile(ALARM_PROFILE, 4, 0xE8C060, Component.translatable("structure.projecthero.ancient_temple"),
-				TempleGuards::reinforcement, SoundEvents.BELL_BLOCK, 0.5f));
-		AlarmProfiles.registerStructure(ProjectHeroMod.id("ancient_temple"), ALARM_PROFILE);
+		GuardedPlaces.register(ALARM_PROFILE, 0xE8C060, Component.translatable("structure.projecthero.ancient_temple")); // keycard place
+		GuardedPlaces.registerStructure(ProjectHeroMod.id("ancient_temple"), ALARM_PROFILE);
 		LootTableEvents.MODIFY.register((key, builder, source, registries) -> {
 			if (key.equals(TIER4_ARTIFACTS)) {
 				builder.withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
