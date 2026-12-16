@@ -55,6 +55,9 @@ public final class RigHarness implements ClientModInitializer {
 	private static final List<Runnable> PLAN = new ArrayList<>();
 	private static File out;
 	private static ServerPlayer diver;
+	private static Vec3 fightCam;
+	/** Second pass: only the boss fight (the first pass's camera was behind a specimen pod). */
+	static final boolean BOSS_ONLY = true;
 
 	/** The Water World preset: sand top at y -49, water from -48 to 41. */
 	static BlockPos O = new BlockPos(0, -48, 0); // set from the real sea floor before the build
@@ -299,6 +302,7 @@ public final class RigHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] built; gauges " + piece().gaugeLevel(0) + "/" + piece().gaugeLevel(1));
 		}));
 		k += 80;
+		if (!BOSS_ONLY) {
 		// the walkthrough (doors shut at first: the camera passes through the panels, so open them here)
 		at(k, () -> server(mc, p -> solveDoors(p.serverLevel())));
 		k += 4;
@@ -372,22 +376,34 @@ public final class RigHarness implements ClientModInitializer {
 			}
 		}));
 		k += 40 + 140 + 10;
-		// the boss fight: Benthos against a stand-in diver (Resistance V), the camera above the reactor's west side
+		}
+		// the boss fight: Benthos against a stand-in diver (Resistance V); the camera stays put 6 blocks in front of him and
+		// keeps turning to follow him
 		at(k, () -> server(mc, p -> {
 			ServerLevel level = p.serverLevel();
-			diver = makeDiver(level, w(13.5, RigBuilder.DECK + 1, 18.5));
 			DoctorBenthosBoss b = boss(p);
 			if (b != null) {
+				Vec3 f = Vec3.directionFromRotation(0, b.getYRot());
+				Vec3 right = new Vec3(-f.z, 0, f.x);
+				fightCam = b.position().add(f.scale(6)).add(right.scale(3)).add(0, 3.4, 0);
+				Vec3 d = b.position().add(f.scale(4)).add(right.scale(-2));
+				diver = makeDiver(level, d);
 				b.setNoAi(false);
 				b.threat().add(diver, 30f);
 				b.setTarget(diver);
 			}
 		}));
-		at(k + 4, () -> {
-			mc.options.hideGui = false;
-			server(mc, p -> place(p, w(-4.5, RigBuilder.DECK + 6, 21.5), w(9, RigBuilder.DECK + 1.2, 21.5)));
-		});
 		int f0 = k + 20;
+		at(k + 4, () -> mc.options.hideGui = false);
+		for (int i = 4; i < 20 + 400 + 90; i++) {
+			at(k + i, () -> server(mc, p -> {
+				DoctorBenthosBoss b = boss(p);
+				if (fightCam != null) {
+					place(p, fightCam, b != null ? b.position().add(0, 1.6, 0) : fightCam.add(0, -2, 1));
+				}
+			}));
+		}
+		at(f0 - 1, () -> mc.gui.getChat().clearMessages(false));
 		int[] moves = { 0, 50, 110, 175, 225, 290, 345, 400 };
 		at(f0 + moves[0], () -> server(mc, p -> {
 			DoctorBenthosBoss b = boss(p);
@@ -430,6 +446,11 @@ public final class RigHarness implements ClientModInitializer {
 			at(f0 + i * 2, () -> frame(mc, "boss_fight", n));
 		}
 		k = f0 + frames * 2 + 10;
+		if (BOSS_ONLY) {
+			at(k + 10, () -> {
+			});
+			return;
+		}
 		// the Specimen Vaults, open
 		at(k, () -> server(mc, p -> freezeAll(p, true)));
 		at(k + 2, () -> view(mc, new View("12_specimen_vaults_open", 7, RigBuilder.DECK + 2.8, 25.5, 7, RigBuilder.DECK + 1.5, 30, true, 0)));
