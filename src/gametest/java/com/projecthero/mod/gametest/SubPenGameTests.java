@@ -1,5 +1,6 @@
 package com.projecthero.mod.gametest;
 
+import java.util.Comparator;
 import java.util.List;
 
 import com.projecthero.mod.loot.HeroVault;
@@ -30,6 +31,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffects;
@@ -38,6 +40,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -126,6 +129,35 @@ public class SubPenGameTests implements FabricGameTest {
 		return n;
 	}
 
+	/** Keeps the chunks under a test pen loaded and entity-ticking; only {@link #forceChunks} uses it. */
+	private static final TicketType<ChunkPos> PEN_TICKET = TicketType.create("projecthero_test_sub_pen", Comparator.comparingLong(ChunkPos::toLong));
+
+	/**
+	 * Keeps every chunk under the pen loaded and entity-ticking for the test: the bunker end lies ~70 blocks from the
+	 * test, and a mob in an unloaded chunk is invisible to entity lookups (Varga would "not exist"). A ticket of our own
+	 * type (never setChunkForced: letting forced chunks go can unload the neighbouring tests' areas and hang shutdown).
+	 */
+	private static void forceChunks(ServerLevel level, SubPenPiece piece, boolean on) {
+		BoundingBox b = piece.getBoundingBox();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				ChunkPos c = new ChunkPos(cx, cz);
+				if (on) {
+					level.getChunkSource().addRegionTicket(PEN_TICKET, c, 2, c);
+				} else {
+					level.getChunkSource().removeRegionTicket(PEN_TICKET, c, 2, c);
+				}
+			}
+		}
+		if (on) {
+			for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+				for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+					level.getChunk(cx, cz);
+				}
+			}
+		}
+	}
+
 	/** A local box of the piece as a world AABB (inclusive corners). */
 	private static AABB local(SubPenPiece piece, int x0, int y0, int z0, int x1, int y1, int z1) {
 		BlockPos a = piece.world(new BlockPos(x0, y0, z0));
@@ -166,15 +198,42 @@ public class SubPenGameTests implements FabricGameTest {
 	}
 
 	/** The whole dungeon: layout, water / air, puzzle, boss, clearing. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "sub_pen_build", timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "sub_pen_build", timeoutTicks = 600)
 	public void subPenBuildsDrainsAndClears(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
 		SubPenState.get(level).resetForTest();
 		BlockPos origin = helper.absolutePos(new BlockPos(4, 60, 4));
 		SubPenPiece piece = new SubPenPiece(origin, Rotation.COUNTERCLOCKWISE_90);
+		forceChunks(level, piece, true);
+		// the tickets take hold over a few ticks (chunk entity data loads off-thread): build once every chunk under the pen
+		// is entity-ticking, so the crew and Varga are live the moment they spawn
+		awaitTicking(helper, level, piece, 0);
+	}
+
+	private static boolean allTicking(ServerLevel level, SubPenPiece piece) {
+		BoundingBox b = piece.getBoundingBox();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				if (!level.isPositionEntityTicking(new BlockPos((cx << 4) + 8, b.minY(), (cz << 4) + 8))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static void awaitTicking(GameTestHelper helper, ServerLevel level, SubPenPiece piece, int waited) {
+		if (!allTicking(level, piece) && waited < 200) {
+			helper.runAfterDelay(1, () -> awaitTicking(helper, level, piece, waited + 1));
+			return;
+		}
 		clear(level, piece);
 		piece.buildAll(level);
+		helper.runAfterDelay(2, () -> checkPen(helper, level, piece));
+	}
+
+	private static void checkPen(GameTestHelper helper, ServerLevel level, SubPenPiece piece) {
 		try {
 			AABB box = area(piece);
 			// puzzle pieces
@@ -258,6 +317,7 @@ public class SubPenGameTests implements FabricGameTest {
 			helper.succeed();
 		} finally {
 			clear(level, piece);
+			forceChunks(level, piece, false);
 		}
 	}
 

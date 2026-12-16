@@ -1,7 +1,6 @@
 package com.projecthero.mod.alarm.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -16,9 +15,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * v0.17.7: an invisible <b>reinforcement spawn point</b> -- builders put one at the feet position where alarm wave mobs
- * should appear (a side room, a hatch, a landing pad). No shape, no collision, draws nothing, replaceable. A zone
- * without any spawns its waves round its live panels, then its lamps, then 8-14 blocks from the intruders.
+ * The v0.17.7 alarm wave spawn point (invisible, no collision, replaceable). v0.18.7: no more waves; kept registered so
+ * old worlds load, and it removes itself on its first random tick.
  */
 public class AlarmSpawnPointBlock extends Block {
 	public static final MapCodec<AlarmSpawnPointBlock> CODEC = simpleCodec(AlarmSpawnPointBlock::new);
@@ -52,11 +50,14 @@ public class AlarmSpawnPointBlock extends Block {
 		return true;
 	}
 
+	/** v0.18.7: no more waves -- an old world's spawn point quietly turns to air. */
 	@Override
-	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		super.onPlace(state, level, pos, old, moving);
-		if (level instanceof ServerLevel server && !old.is(this)) {
-			AlarmZones.noteBlock(server, pos, state);
-		}
+	protected boolean isRandomlyTicking(BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+		level.removeBlock(pos, false);
 	}
 }

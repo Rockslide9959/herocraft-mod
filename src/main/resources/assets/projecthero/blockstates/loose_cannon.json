@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,hung=false,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 0
+    },
+    "facing=north,hung=false,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 0
+    },
+    "facing=north,hung=true,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 0
+    },
+    "facing=north,hung=true,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 0
+    },
+    "facing=east,hung=false,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 90
+    },
+    "facing=east,hung=false,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 90
+    },
+    "facing=east,hung=true,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 90
+    },
+    "facing=east,hung=true,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 90
+    },
+    "facing=south,hung=false,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 180
+    },
+    "facing=south,hung=false,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 180
+    },
+    "facing=south,hung=true,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 180
+    },
+    "facing=south,hung=true,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 180
+    },
+    "facing=west,hung=false,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 270
+    },
+    "facing=west,hung=false,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 270
+    },
+    "facing=west,hung=true,waterlogged=false": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 270
+    },
+    "facing=west,hung=true,waterlogged=true": {
+      "model": "projecthero:block/loose_cannon",
+      "y": 270
+    }
+  }
+}

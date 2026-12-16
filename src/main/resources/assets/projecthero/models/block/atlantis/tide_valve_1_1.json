@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "projecthero:block/atlantis/tide_valve_1_1",
+    "side": "projecthero:block/atlantis/tide_valve_side",
+    "top": "projecthero:block/atlantis/tide_valve_side"
+  }
+}

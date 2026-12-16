@@ -4,8 +4,6 @@ import java.util.Set;
 
 import com.mojang.serialization.MapCodec;
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.alarm.AlarmZone;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -19,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.17.7: loot condition {@code projecthero:in_sky_fortress} -- passes when the loot's origin lies inside a Sky Fortress
- * alarm zone ({@code AlarmZones}, profile {@link SkyFortressMod#PROFILE}) whose Admiral is no longer alive. The Tier 4
+ * structure registered as the guarded place {@link SkyFortressMod#PROFILE} whose Admiral is no longer alive. The Tier 4
  * vault's artifact pool for Kestrel's Thruster uses it, so the artifact only rolls from the Fortress Vault itself.
  * <pre>{"condition": "projecthero:in_sky_fortress"}</pre>
  */
@@ -50,7 +48,7 @@ public record InSkyFortressCondition() implements LootItemCondition {
 			return false;
 		}
 		BlockPos pos = BlockPos.containing(origin);
-		AlarmZone z = AlarmZones.get(ctx.getLevel()).zoneAt(pos);
-		return z != null && SkyFortressMod.PROFILE.equals(z.profileId) && SkyFortressClearing.guardianNear(ctx.getLevel(), pos) == null;
+		com.projecthero.mod.alarm.AlarmKeycards.PlaceBox pb = com.projecthero.mod.alarm.AlarmKeycards.placeAt(ctx.getLevel(), pos);
+		return pb != null && SkyFortressMod.PROFILE.equals(pb.place()) && SkyFortressClearing.guardianNear(ctx.getLevel(), pos) == null;
 	}
 }

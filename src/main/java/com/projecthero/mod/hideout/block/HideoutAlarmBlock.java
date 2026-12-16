@@ -19,8 +19,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 /**
  * v0.17.5: a hideout <b>alarm</b> -- a siren box (Syndicate, Ultron), a Boom Tube beacon (Apokolips), an egg pod
  * (Symbiote) or a war horn (Frost Giants). A tripwire hook is hung on it: the first time anything powers it (the tripwire
- * snaps) it goes off once ({@link #SPENT}) and calls a squad of guards in ({@link HideoutAlarms#trigger}). Break it first
- * and the trap is disarmed.
+ * snaps) it goes off once ({@link #SPENT}). v0.18.7: the alarm is gone -- it no longer calls a squad; new hideouts only
+ * use it as the Gravebound <b>Crypt Curse</b> trap ({@link HideoutAlarms#trigger}), the rest are old worlds' dead
+ * sirens. Break it first and the trap is disarmed.
  */
 public class HideoutAlarmBlock extends Block {
 	public static final MapCodec<HideoutAlarmBlock> CODEC = simpleCodec(HideoutAlarmBlock::new);
@@ -47,13 +48,7 @@ public class HideoutAlarmBlock extends Block {
 		super.neighborChanged(state, level, pos, neighbor, fromPos, moving);
 		if (level instanceof ServerLevel server && !state.getValue(SPENT) && level.hasNeighborSignal(pos)) {
 			level.setBlock(pos, state.setValue(SPENT, true), 3);
-			// v0.17.7: inside an alarm zone the tripwire is a sensor -- it raises the zone (waves replace the old squad)
-			net.minecraft.world.entity.player.Player culprit = server.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 12, false);
-			if (com.projecthero.mod.alarm.AlarmZones.find(server, pos) == null) {
-				HideoutAlarms.trigger(server, pos, state.getValue(FACTION));
-			} else {
-				com.projecthero.mod.alarm.AlarmDirector.raise(server, pos, com.projecthero.mod.alarm.AlarmDirector.Cause.SENSOR, culprit);
-			}
+			HideoutAlarms.trigger(server, pos, state.getValue(FACTION)); // v0.18.7: no squad -- a horn, or the Crypt Curse
 		}
 	}
 

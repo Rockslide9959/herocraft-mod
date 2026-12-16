@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
+    "projecthero:drowned_cultist",
+    "projecthero:bone_leviathan",
+    "projecthero:ghost_pirate",
+    "projecthero:ghost_captain",
     "projecthero:salvage_merc",
     "projecthero:salvage_gunner",
     "projecthero:sub_commander"

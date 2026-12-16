@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "projecthero:block/atlantis/flood_sluice",
+    "bottom": "projecthero:block/atlantis/flood_sluice",
+    "side": "projecthero:block/atlantis/flood_sluice_side"
+  }
+}

@@ -1,7 +1,6 @@
 package com.projecthero.mod.alarm.block;
 
 import com.mojang.serialization.MapCodec;
-import com.projecthero.mod.alarm.AlarmZones;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -19,8 +18,8 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import org.joml.Vector3f;
 
 /**
- * v0.17.7: an <b>Alarm Lamp</b> -- dark until its zone goes Alert, then {@link #LIT} red (tech) or a burning ward
- * brazier (ancient), light 13. Driven only by the zone ({@code AlarmDirector.syncBlocks}).
+ * The <b>Alarm Lamp</b> (v0.17.7: lit on Alert). v0.18.7: the alarm is gone, so it is a plain red (tech) or brazier
+ * (ancient) lamp, lit while it has a redstone signal.
  */
 public class AlarmLampBlock extends Block {
 	public static final MapCodec<AlarmLampBlock> CODEC = simpleCodec(AlarmLampBlock::new);
@@ -43,10 +42,18 @@ public class AlarmLampBlock extends Block {
 	}
 
 	@Override
-	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		super.onPlace(state, level, pos, old, moving);
-		if (level instanceof ServerLevel server && !old.is(this)) {
-			AlarmZones.noteBlock(server, pos, state);
+	public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+		return defaultBlockState().setValue(LIT, ctx.getLevel().hasNeighborSignal(ctx.getClickedPos()));
+	}
+
+	/** v0.18.7: a plain lamp -- lit while it has a redstone signal (like a Redstone Lamp). */
+	@Override
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from, boolean moving) {
+		if (!level.isClientSide) {
+			boolean powered = level.hasNeighborSignal(pos);
+			if (powered != state.getValue(LIT)) {
+				level.setBlock(pos, state.setValue(LIT, powered), 2);
+			}
 		}
 	}
 

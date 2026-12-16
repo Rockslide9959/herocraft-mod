@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "projecthero:block/atlantis/sentry_eye"
+    },
+    "lit=true": {
+      "model": "projecthero:block/atlantis/sentry_eye_lit"
+    }
+  }
+}

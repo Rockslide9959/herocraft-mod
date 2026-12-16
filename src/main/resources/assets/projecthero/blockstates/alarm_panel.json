@@ -1,10 +1,10 @@
 {
   "variants": {
     "alert=false,facing=north,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_idle"
+      "model": "projecthero:block/alarm_panel_tech_dead"
     },
     "alert=true,facing=north,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_alert"
+      "model": "projecthero:block/alarm_panel_tech_dead"
     },
     "alert=false,facing=north,sabotaged=true,style=tech": {
       "model": "projecthero:block/alarm_panel_tech_dead"
@@ -13,11 +13,11 @@
       "model": "projecthero:block/alarm_panel_tech_dead"
     },
     "alert=false,facing=east,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_idle",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 90
     },
     "alert=true,facing=east,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_alert",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 90
     },
     "alert=false,facing=east,sabotaged=true,style=tech": {
@@ -29,11 +29,11 @@
       "y": 90
     },
     "alert=false,facing=south,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_idle",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 180
     },
     "alert=true,facing=south,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_alert",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 180
     },
     "alert=false,facing=south,sabotaged=true,style=tech": {
@@ -45,11 +45,11 @@
       "y": 180
     },
     "alert=false,facing=west,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_idle",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 270
     },
     "alert=true,facing=west,sabotaged=false,style=tech": {
-      "model": "projecthero:block/alarm_panel_tech_alert",
+      "model": "projecthero:block/alarm_panel_tech_dead",
       "y": 270
     },
     "alert=false,facing=west,sabotaged=true,style=tech": {
@@ -61,10 +61,10 @@
       "y": 270
     },
     "alert=false,facing=north,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_idle"
+      "model": "projecthero:block/alarm_panel_ancient_dead"
     },
     "alert=true,facing=north,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_alert"
+      "model": "projecthero:block/alarm_panel_ancient_dead"
     },
     "alert=false,facing=north,sabotaged=true,style=ancient": {
       "model": "projecthero:block/alarm_panel_ancient_dead"
@@ -73,11 +73,11 @@
       "model": "projecthero:block/alarm_panel_ancient_dead"
     },
     "alert=false,facing=east,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_idle",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 90
     },
     "alert=true,facing=east,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_alert",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 90
     },
     "alert=false,facing=east,sabotaged=true,style=ancient": {
@@ -89,11 +89,11 @@
       "y": 90
     },
     "alert=false,facing=south,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_idle",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 180
     },
     "alert=true,facing=south,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_alert",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 180
     },
     "alert=false,facing=south,sabotaged=true,style=ancient": {
@@ -105,11 +105,11 @@
       "y": 180
     },
     "alert=false,facing=west,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_idle",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 270
     },
     "alert=true,facing=west,sabotaged=false,style=ancient": {
-      "model": "projecthero:block/alarm_panel_ancient_alert",
+      "model": "projecthero:block/alarm_panel_ancient_dead",
       "y": 270
     },
     "alert=false,facing=west,sabotaged=true,style=ancient": {
