@@ -348,7 +348,8 @@ public final class HeroPackGuide {
 					.withStyle(has ? ChatFormatting.GREEN : ChatFormatting.RED));
 		}
 		lines.add(name);
-		Component stats = Component.translatable("projecthero.guide.saiyan.tab.stats", Math.round(f.power * 100f), Math.round(f.tough * 100f), num(f.drain));
+		Component stats = Component.translatable("projecthero.guide.saiyan.tab.stats", Math.round(f.power * 100f),
+				f == com.projecthero.mod.saiyan.SaiyanForm.ULTRA_EGO ? com.projecthero.mod.saiyan.SaiyanUltraEgo.toughRange() : String.valueOf(Math.round(f.tough * 100f)), num(f.drain));
 		if (f.burn > 0f) {
 			stats = Component.empty().append(stats).append(Component.translatable("projecthero.guide.saiyan.tab.burn", num(f.burn)));
 		}

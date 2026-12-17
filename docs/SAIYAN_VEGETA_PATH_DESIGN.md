@@ -48,9 +48,11 @@ SSJ1, SSJ2, SSJ3, SSJ4, God, Blue, **Blue Evolved**, **Ultra Ego**. Great Ape as
   deep-blue aura with arcs. Unlocks the way Blue Kaioken does (15 min in Blue), same clock. Z keys = Blue's three
   (Meteor Crash, Blue Ki Nova, Blue Blink Barrage); hold G = **Evolved Galick Cannon** (30-60, widest, 30 s).
 - **Ultra Ego** (`ULTRA_EGO`), the ultimate: violet aura, magenta hair and eyes. Unlocks where Ultra Instinct does
-  for Goku (the secret "calm beyond anger" trial) once Blue is unlocked. 85% Power, shrugs off only 65%, drains 2 Ki/s.
-  **Never auto-dodges.** Every hit taken from someone else (at most one per 5 ticks) adds a stack: +3% Power each,
-  capped at 10 (+30%). After 4 s unhit they fade one a second. Stacks show as a **Meter** ("Ego") over the Ki bar.
+  for Goku (the secret "calm beyond anger" trial) once Blue is unlocked. 85% Power, shrugs off 70% bare, drains 2 Ki/s.
+  **Never auto-dodges.** Every hit taken from someone else (at most one per 5 ticks) adds a stack: +5% Power and +2% toughness each,
+  capped at 10 (+50% Power, 90% shrug-off; was +3% / +30% and a flat 65% before 2026-12-17, user). Toughness is
+  `SaiyanUltraEgo.tough` = 0.70 + 0.02 x stacks, capped 0.90, applied in `SaiyanDamage.toughen` (after difficulty scaling,
+  once a hit); the 100 per-hit cap still applies to his own hits after every bonus. After 4 s unhit they fade one a second. Stacks show as a **Meter** ("Ego") over the Ki bar.
   No low-health gate, no Energy Cell, can power down by hand. Moves: tap Z **Destruction Strike** (blink, 50-100
   through armour, 12 s), hold Z **Ultra Ego Burst** (pay 4 HP, r 8 blast 45-90, +3 stacks, 15 s), Shift+Z
   **Ego Blitz** (blink through 4 times, 10-20 each, 12 s), hold G **Destruction Galick Gun** (50-100, 25 s).
