@@ -1,9 +1,4 @@
 {
-  "fabric:load_conditions": [
-    {
-      "condition": "projecthero:preview_enabled"
-    }
-  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
     "has_leather": {
