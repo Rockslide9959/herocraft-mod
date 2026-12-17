@@ -74,7 +74,8 @@ public final class SaiyanMoon {
 		SaiyanForm f = Saiyan.form(p);
 		SaiyanForm to = f == SaiyanForm.BASE ? SaiyanForm.GREAT_APE : null; // v0.18.5: Golden only through the Power Ball
 		// v0.18.5 (user): an ape needs no Ki, so neither the Ki bar nor the Ki-out lockout/exhaustion stops the moon; only its cooldown does
-		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 ? null : to;
+		// v0.18.7: but the staged recovery after a top form does (the Great Ape comes back at 2 min)
+		return to == null || Saiyan.cooldownRemaining(p, cooldown(to)) > 0 || SaiyanForms.recoveryTicks(p, to) > 0 ? null : to;
 	}
 
 	private static String cooldown(SaiyanForm ape) {

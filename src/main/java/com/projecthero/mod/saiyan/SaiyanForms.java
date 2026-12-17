@@ -41,7 +41,8 @@ public final class SaiyanForms {
 			UI = SaiyanState.UI, MUI = "mui", BK = "bk", K10 = "k10", K20 = "k20";
 	/** Ticks spent in a form, auto-dodges in -Sign-, the line H starts (ordinal + 1), exhausted until. */
 	public static final String T_SSJ = "t1", T_SSJ2 = "t2", T_SSG = "tg", DODGES = "dodge", LINE = "line", EXHAUSTED = "exh",
-			LOCKOUT = "uilock"; // no transforming until this game time (v0.18.2 Ultra Instinct ran dry; v0.18.3 any form)
+			LOCKOUT = "uilock", // no transforming until this game time (v0.18.2 Ultra Instinct ran dry; v0.18.3 any form)
+			RECOVERY = "uistage"; // v0.18.7: the game time a top form (-Sign-, Mastered, Ultra Ego) ended; forms come back a stage a minute
 	/**
 	 * v0.18.5: time as a Saiyan (toward Super Saiyan), kills in Super Saiyan (toward Full Power), time in Blue (toward Blue Kaioken); the
 	 * flicker (until, form ordinal + 1, cooldown until); M185: old saves' Blue Kaioken carried over once.
@@ -193,11 +194,100 @@ public final class SaiyanForms {
 		return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
 	}
 
-	/** Ticks left of the no-transforming lockout after running out of Ki in a form (0: none). Client-safe. v0.18.3: every form, not only Ultra Instinct. */
+	/**
+	 * Ticks left of the no-transforming lockout after running out of Ki in a form (0: none). Client-safe. v0.18.3: every form. v0.18.7: only
+	 * the 30 s one after an ordinary form; the top forms have the staged {@link #recoveryTicks} instead.
+	 */
 	public static int lockoutTicks(Player p) {
 		SaiyanState s = Saiyan.peek(p);
 		return s == null || !s.hasPower ? 0
-				: (int) Math.max(0L, Math.min(SaiyanConfig.MASTERED_UI_LOCKOUT, s.get(LOCKOUT) - p.level().getGameTime()));
+				: (int) Math.max(0L, Math.min(SaiyanConfig.KI_OUT_LOCKOUT, s.get(LOCKOUT) - p.level().getGameTime()));
+	}
+
+	// ---------------------------------------------------------------- v0.18.7 the staged recovery after a top form
+
+	/**
+	 * v0.18.7 (user: "you should basically be put on a 5 minute cooldown after using them and as the timer goes on you should gain access to
+	 * more and more forms"): -Sign-, Mastered UI and Ultra Ego are the top forms. However one ends (Ki out, Ultra Ego's meter, Shift+H, a forced
+	 * reset), the Saiyan is Exhausted for 15 s and then forms come back a stage a minute ({@link #stageMinute}). Death and losing the power clear it.
+	 */
+	public static boolean topForm(SaiyanForm f) {
+		return f.ultra() || f == SaiyanForm.ULTRA_EGO;
+	}
+
+	/**
+	 * The minute of the recovery a form opens at: SSJ / Full Power 1, SSJ2 / SSJ3 2, SSJ4 / God 3, Blue / Blue Evolved / Blue Kaioken /
+	 * Kaioken 4, the top forms 5. The apes: the Great Ape with SSJ2 / SSJ3, the Golden one with SSJ4 / God (its strength sits there).
+	 */
+	public static int stageMinute(SaiyanForm f) {
+		return switch (f) {
+			case BASE -> 0;
+			case SSJ, SSJ_FULL -> 1;
+			case SSJ2, SSJ3, GREAT_APE -> 2;
+			case SSJ4, SSG, GOLDEN_GREAT_APE -> 3;
+			case SSB, SSB_EVOLVED, SSB_KAIOKEN, KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 -> 4;
+			case UI_SIGN, MASTERED_UI, ULTRA_EGO -> SaiyanConfig.RECOVERY_STAGES;
+		};
+	}
+
+	/** Ticks since the recovery began, or -1 with none running. Client-safe. */
+	public static int recoveryAge(Player p) {
+		SaiyanState s = Saiyan.peek(p);
+		if (s == null || !s.hasPower || !s.progress.containsKey(RECOVERY)) {
+			return -1;
+		}
+		long age = p.level().getGameTime() - s.get(RECOVERY);
+		if (age < 0L) {
+			age = 0L; // the clock went back (a new world): count from now
+		}
+		return age >= SaiyanConfig.RECOVERY ? -1 : (int) age;
+	}
+
+	/** Ticks left of the whole recovery (0: none). Client-safe. */
+	public static int recoveryTicks(Player p) {
+		int age = recoveryAge(p);
+		return age < 0 ? 0 : SaiyanConfig.RECOVERY - age;
+	}
+
+	/** The stages open now, 0 (Base only) to {@link SaiyanConfig#RECOVERY_STAGES} (all); all of them with no recovery running. Client-safe. */
+	public static int recoveryStage(Player p) {
+		int age = recoveryAge(p);
+		return age < 0 ? SaiyanConfig.RECOVERY_STAGES : Math.min(SaiyanConfig.RECOVERY_STAGES, age / SaiyanConfig.RECOVERY_STAGE);
+	}
+
+	/** Ticks until {@code f} opens again (0: open now). Client-safe. */
+	public static int recoveryTicks(Player p, SaiyanForm f) {
+		int age = recoveryAge(p);
+		return age < 0 ? 0 : Math.max(0, stageMinute(f) * SaiyanConfig.RECOVERY_STAGE - age);
+	}
+
+	/** Ticks until the next stage opens (0: none running). Client-safe. */
+	public static int nextStageTicks(Player p) {
+		int age = recoveryAge(p);
+		return age < 0 ? 0 : SaiyanConfig.RECOVERY_STAGE - age % SaiyanConfig.RECOVERY_STAGE;
+	}
+
+	/** A top form ended: Base, Exhausted for 15 s, and the staged recovery from now. */
+	static void recover(ServerPlayer p, SaiyanForm was) {
+		set(p, SaiyanForm.BASE);
+		long now = p.level().getGameTime();
+		SaiyanState n = Saiyan.state(p).copy();
+		n.progress.put(EXHAUSTED, now + SaiyanConfig.EXHAUSTED);
+		n.progress.put(RECOVERY, now);
+		n.progress.remove(LOCKOUT);
+		Saiyan.save(p, n);
+		p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SaiyanConfig.EXHAUSTED, 0, false, true));
+		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, SaiyanConfig.EXHAUSTED, 0, false, true));
+		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 0.9f);
+		sound(p, SaiyanSounds.EXHAUSTED, 0.7f, 1.0f);
+		p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 10, 0.4, 0.6, 0.4, 0.02);
+		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.recovery_start", Component.translatable(was.nameKey()),
+				clock(SaiyanConfig.RECOVERY)).withStyle(ChatFormatting.RED), true);
+	}
+
+	/** Death, a new body, losing the power: no recovery left running. */
+	public static void clearRecovery(SaiyanState n) {
+		n.progress.remove(RECOVERY);
 	}
 
 	/**
@@ -223,6 +313,10 @@ public final class SaiyanForms {
 		}
 		if (from.ultra() && !(from == SaiyanForm.UI_SIGN && to == SaiyanForm.MASTERED_UI)) {
 			return Component.translatable("message.projecthero.saiyan.ui_locked");
+		}
+		int waitFor = recoveryTicks(p, to); // v0.18.7: the staged recovery after a top form (the apes too)
+		if (waitFor > 0) {
+			return Component.translatable("message.projecthero.saiyan.recovery_locked", Component.translatable(to.nameKey()), clock(waitFor));
 		}
 		if (to == SaiyanForm.GREAT_APE) {
 			// v0.18.5 (user): an ape needs no Ki, so the Ki-out lockout and exhaustion don't apply; the Power Ball has its own rules
@@ -436,15 +530,19 @@ public final class SaiyanForms {
 			SaiyanMoon.end(p, false, false);
 			return true;
 		}
+		if (topForm(f)) {
+			recover(p, f); // v0.18.7: Shift+H out of Ultra Ego, or a forced reset out of any top form: Exhausted and the staged recovery
+			return true;
+		}
 		set(p, SaiyanForm.BASE);
 		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 1.0f);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.power_down").withStyle(ChatFormatting.GRAY), true);
 		return true;
 	}
 
-	/** v0.18.3: how long no form can be entered after running out of Ki in {@code form}. */
+	/** v0.18.3: how long no form can be entered after running out of Ki in {@code form}. v0.18.7: the top forms have the staged recovery instead. */
 	public static int lockoutAfter(SaiyanForm form) {
-		return form == SaiyanForm.MASTERED_UI ? SaiyanConfig.MASTERED_UI_LOCKOUT : form == SaiyanForm.UI_SIGN ? SaiyanConfig.UI_SIGN_LOCKOUT : SaiyanConfig.KI_OUT_LOCKOUT;
+		return topForm(form) ? SaiyanConfig.RECOVERY : SaiyanConfig.KI_OUT_LOCKOUT;
 	}
 
 	/** Out of Ki while transformed: Exhausted for 15 s, and no transforming for {@link #lockoutAfter} (v0.18.3: after every form). */
@@ -452,6 +550,10 @@ public final class SaiyanForms {
 		SaiyanForm was = Saiyan.form(p);
 		if (was.ape()) {
 			return; // v0.18.5: an ape drains no Ki and stays until its time is up
+		}
+		if (topForm(was)) {
+			recover(p, was); // v0.18.7
+			return;
 		}
 		set(p, SaiyanForm.BASE);
 		SaiyanState n = Saiyan.state(p).copy();
@@ -718,7 +820,7 @@ public final class SaiyanForms {
 		}
 		SaiyanForm to = flickerTarget(p);
 		boolean full = s.charging && now >= s.chargeSince && s.ki >= Saiyan.kiMax(p) - 0.5f;
-		if (to == null || !full || now < s.get(FLICKER_CD) || lockoutTicks(p) > 0 || exhaustedTicks(p) > 0) {
+		if (to == null || !full || now < s.get(FLICKER_CD) || lockoutTicks(p) > 0 || exhaustedTicks(p) > 0 || recoveryTicks(p, to) > 0) {
 			AT_MAX.remove(p.getUUID());
 			return;
 		}

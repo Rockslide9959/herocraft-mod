@@ -208,6 +208,51 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/**
+	 * v0.18.7 (user: "give it exhaustion aswell ... make it last as long as ultra instinct"): the Exhaustion meter takes as long as Mastered
+	 * UI's full Ki bar (max Ki / 2.25 a second): 889 ticks at 100 Ki, 1778 at 200; a tick short he stays, full he drops to Base, Exhausted,
+	 * with the staged recovery.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraEgoExhaustionLastsAsLongAsMasteredsKi(GameTestHelper helper) {
+		ServerPlayer p = prince(helper, SaiyanForm.ULTRA_EGO);
+		for (int bonus : new int[] { 0, 100 }) {
+			Saiyan.state(p).progress.put(Saiyan.ZENKAI, (long) bonus);
+			float ki = Saiyan.kiMax(p);
+			int mastered = Math.round(ki / SaiyanForm.MASTERED_UI.drain * 20f);
+			helper.assertTrue(SaiyanUltraEgo.strainMax(p) == mastered, ki + " Ki: " + SaiyanUltraEgo.strainMax(p) + " ticks, Mastered " + mastered);
+		}
+		helper.assertTrue(SaiyanUltraEgo.strainMax(p) == 1778, "200 Ki: 1778 ticks");
+		Saiyan.state(p).progress.put(Saiyan.ZENKAI, 0L);
+		helper.assertTrue(SaiyanUltraEgo.strainMax(p) == 889, "100 Ki: 889 ticks");
+		long now = p.level().getGameTime();
+		Saiyan.state(p).formSince = now - 889 + 1; // a tick short
+		helper.assertTrue(SaiyanUltraEgo.strain(p) == 888, "the meter is read off the form's start: " + SaiyanUltraEgo.strain(p));
+		SaiyanUltraEgo.tick(p);
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.ULTRA_EGO, "a tick short: still Ultra Ego");
+		Saiyan.state(p).formSince = now - 889;
+		SaiyanUltraEgo.tick(p);
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE && SaiyanForms.exhaustedTicks(p) > 0, "full: Base and Exhausted");
+		helper.assertTrue(SaiyanForms.recoveryTicks(p) == com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY && SaiyanForms.recoveryTicks(p, SaiyanForm.ULTRA_EGO) > 0,
+				"and the 5-minute staged recovery, Ultra Ego last");
+		helper.succeed();
+	}
+
+	/** v0.18.7: Shift+H still leaves Ultra Ego early, but starts the full Exhausted state and recovery; death clears it. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void shiftHOutOfUltraEgoStartsTheRecovery(GameTestHelper helper) {
+		ServerPlayer p = prince(helper, SaiyanForm.ULTRA_EGO);
+		helper.assertTrue(SaiyanForms.powerDownByHand(p) && Saiyan.form(p) == SaiyanForm.BASE, "Shift+H works in Ultra Ego");
+		helper.assertTrue(SaiyanForms.exhaustedTicks(p) > com.projecthero.mod.saiyan.SaiyanConfig.EXHAUSTED - 5, "Exhausted 15 s");
+		helper.assertTrue(SaiyanForms.recoveryTicks(p) == com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY && SaiyanForms.lockoutTicks(p) == 0, "the staged recovery");
+		SaiyanForms.clearExhaustion(p);
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.SSB_EVOLVED) != null && SaiyanForms.recoveryTicks(p, SaiyanForm.SSB_EVOLVED) == 4 * 1200,
+				"Blue Evolved in 4 minutes");
+		Saiyan.onPlayerRespawn(p);
+		helper.assertTrue(SaiyanForms.recoveryTicks(p) == 0, "death clears it");
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 260)
 	public void thePrincesGreatApeNeverSurges(GameTestHelper helper) {
 		ServerPlayer p = prince(helper, SaiyanForm.BASE);

@@ -1,0 +1,338 @@
+// v0.18.7 gate-OFF harness: the client runs as a public install (-Dprojecthero.releaseGate.off=true, no preview file; enabled() must be false),
+// then shoots /projecthero power grant ar suggestions, Arthur + Red Ranger granted, Guidebook categories/chapters and JEI for the five.
+// To use: copy to src/client/java/com/projecthero/mod/client/ReleaseGateHarness.java, add it to fabric.mod.json client entrypoints,
+// write run/gate.flag = <out dir>, add JEI as modLocalRuntime, JAVA_TOOL_OPTIONS=-Dprojecthero.releaseGate.off=true. Remove before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.hero.ReleaseGate;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/ReleaseGateHarness.v0187.java.txt. */
+public final class ReleaseGateHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("gate.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		new File(out, "screenshots").mkdirs();
+		System.out.println("[HARNESS] gate enabled()=" + ReleaseGate.enabled() + " dev=" + net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()
+				+ " previewFile=" + Files.exists(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(ReleaseGate.PREVIEW_FILE)));
+		System.out.println("[HARNESS] gate enabled()=" + ReleaseGate.enabled());
+		ClientTickEvents.END_CLIENT_TICK.register(ReleaseGateHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "gate-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			try {
+				prev.run();
+				r.run();
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] step failed: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(1280, 720);
+				mc.execute(ReleaseGateHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+		}
+		if (t == 46) {
+			buildPlan(mc);
+		}
+		if (t < 60) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (PLAN.size() > 0) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static Object call(Object target, String name, Object... args) {
+		try {
+			for (Method m : target.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					return m.invoke(target, args);
+				}
+			}
+			System.out.println("[HARNESS] no method " + name);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] " + name + " failed: " + e);
+		}
+		return null;
+	}
+
+	private static void mouseAway(Minecraft mc) {
+		try {
+			java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, 4);
+			fy.setDouble(mc.mouseHandler, 4);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static void jeiFilter(String text) {
+		try {
+			Class<?> plugin = Class.forName("com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin");
+			Object rt = plugin.getField("runtime").get(null);
+			if (rt == null) {
+				System.out.println("[HARNESS] JEI runtime missing");
+				return;
+			}
+			Object filter = rt.getClass().getMethod("getIngredientFilter").invoke(rt);
+			for (Method m : filter.getClass().getMethods()) {
+				if (m.getName().equals("setFilterText")) {
+					m.setAccessible(true);
+					m.invoke(filter, text);
+				}
+			}
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] JEI filter failed: " + e);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		String[] keys = { "rogue", "gambit", "adam_warlock", "arthur", "red_ranger" };
+		for (String k : keys) {
+			System.out.println("[HARNESS] hidesHero(" + k + ")=" + ReleaseGate.hidesHero(k));
+		}
+		int[] chapters = { HeroPackGuide.rogueChapterIndex(), HeroPackGuide.gambitChapterIndex(), HeroPackGuide.adamWarlockChapterIndex(),
+				HeroPackGuide.arthurChapterIndex(), HeroPackGuide.dinoChargeChapterIndex() };
+		int t = 10;
+		// 1. the command the user's tester typed: /projecthero power grant ar -> arthur suggested
+		at(t, () -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("")));
+		at(t + 2, () -> {
+			for (char c : "/projecthero power grant ar".toCharArray()) {
+				mc.screen.charTyped(c, 0);
+			}
+		});
+		at(t + 40, () -> shot(mc, "01_command_suggests_arthur"));
+		at(t + 42, () -> mc.setScreen(null));
+		t += 46;
+		// 2. grant Arthur through the real command, then a Ranger
+		at(t, () -> server(mc, p -> {
+			com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+			p.setGameMode(GameType.CREATIVE);
+			mc.getSingleplayerServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "projecthero power grant arthur");
+			System.out.println("[HARNESS] arthur held=" + com.projecthero.mod.hero.PowerGrants.holdsHeroTier(p, "arthur"));
+		}));
+		at(t + 40, () -> shot(mc, "02_arthur_granted"));
+		at(t + 42, () -> {
+			mc.setScreen(com.projecthero.mod.client.gui.PowerInfoScreen.create());
+			mouseAway(mc);
+		});
+		at(t + 52, () -> shot(mc, "03_arthur_imenu"));
+		at(t + 54, () -> mc.setScreen(null));
+		t += 60;
+		at(t, () -> server(mc, p -> {
+			com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+			mc.getSingleplayerServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "projecthero power grant red_ranger");
+			System.out.println("[HARNESS] red_ranger held=" + com.projecthero.mod.hero.PowerGrants.holdsHeroTier(p, "red_ranger"));
+		}));
+		at(t + 40, () -> shot(mc, "04_red_ranger_granted"));
+		at(t + 42, () -> {
+			mc.setScreen(com.projecthero.mod.client.gui.PowerInfoScreen.create());
+			mouseAway(mc);
+		});
+		at(t + 52, () -> shot(mc, "05_red_ranger_imenu"));
+		at(t + 54, () -> mc.setScreen(null));
+		t += 60;
+		at(t, () -> server(mc, p -> {
+			for (String k : keys) {
+				com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+				System.out.println("[HARNESS] grantHero " + k + " ok=" + com.projecthero.mod.hero.PowerGrants.grantHero(p, k, false).ok());
+			}
+			com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+			for (String r : new String[] { "rogue_suit_boots", "gambit_suit_helmet", "sovereign_birthing_pod" }) {
+				System.out.println("[HARNESS] recipe " + r + " loaded=" + p.server.getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id(r)).isPresent());
+			}
+		}));
+		t += 20;
+		// 3. the Guidebook: category pages list them, and each chapter opens
+		for (HeroPackGuide.Category cat : new HeroPackGuide.Category[] { HeroPackGuide.Category.MARVEL, HeroPackGuide.Category.MUTANTS,
+				HeroPackGuide.Category.OTHER }) {
+			String cn = cat.name().toLowerCase();
+			at(t, () -> {
+				HeroPackGuideScreen.open();
+				call(mc.screen, "openCategory", cat);
+				mouseAway(mc);
+			});
+			at(t + 10, () -> shot(mc, "06_guide_category_" + cn));
+			t += 14;
+		}
+		String[] names = { "rogue", "gambit", "adam_warlock", "arthur", "dino_charge" };
+		for (int i = 0; i < chapters.length; i++) {
+			int ch = chapters[i];
+			String n = names[i];
+			at(t, () -> {
+				HeroPackGuideScreen.open();
+				call(mc.screen, "openChapter", ch, 0);
+				mouseAway(mc);
+				System.out.println("[HARNESS] chapter " + n + " hidden=" + HeroPackGuide.hidden(ch));
+			});
+			at(t + 10, () -> shot(mc, "07_guide_chapter_" + n));
+			t += 14;
+		}
+		at(t, () -> mc.setScreen(null));
+		t += 4;
+		// 4. JEI: the items, found by name
+		String[][] searches = { { "rogue", "rogue" }, { "gambit", "gambit" }, { "birthing", "adam_warlock" }, { "excalibur", "arthur" },
+				{ "energem", "dino_charge" } };
+		for (String[] s : searches) {
+			at(t, () -> {
+				jeiFilter(s[0]);
+				mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+				mouseAway(mc);
+			});
+			at(t + 12, () -> shot(mc, "08_jei_" + s[1]));
+			at(t + 14, () -> mc.setScreen(null));
+			t += 18;
+		}
+		// 5. the creative inventory's search
+		at(t, () -> jeiFilter(""));
+		for (String q : new String[] { "excalibur", "energem", "birthing" }) {
+			at(t + 2, () -> {
+				try {
+					java.lang.reflect.Field sel = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+					sel.setAccessible(true);
+					sel.set(null, net.minecraft.world.item.CreativeModeTabs.searchTab());
+				} catch (Exception e) {
+					System.out.println("[HARNESS] selectedTab failed: " + e);
+				}
+				mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true));
+				mouseAway(mc);
+			});
+			at(t + 6, () -> {
+				try {
+					java.lang.reflect.Field sb = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("searchBox");
+					sb.setAccessible(true);
+					((net.minecraft.client.gui.components.EditBox) sb.get(mc.screen)).setValue(q);
+					call(mc.screen, "refreshSearchResults");
+				} catch (Exception e) {
+					System.out.println("[HARNESS] creative search failed: " + e);
+				}
+			});
+			at(t + 14, () -> shot(mc, "09_creative_search_" + q));
+			at(t + 16, () -> mc.setScreen(null));
+			t += 20;
+		}
+		at(t, () -> jeiFilter(""));
+		at(t + 4, () -> System.out.println("[HARNESS] done failures=" + HeroPackGuideScreen.failures));
+	}
+
+	static final class BuiltInRegistriesHolder {
+		static net.minecraft.world.item.CreativeModeTab firstModTab() {
+			for (var e : net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.entrySet()) {
+				if (e.getKey().location().getNamespace().equals(com.projecthero.mod.ProjectHeroMod.MOD_ID)) {
+					return e.getValue();
+				}
+			}
+			return null;
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("GATE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(17051L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

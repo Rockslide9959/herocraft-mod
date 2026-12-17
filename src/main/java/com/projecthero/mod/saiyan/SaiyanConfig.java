@@ -51,6 +51,12 @@ public final class SaiyanConfig {
 	public static final int UI_SIGN_LOCKOUT = 90 * S;
 	public static final int MASTERED_UI_LOCKOUT = 180 * S;
 	/**
+	 * v0.18.7 (user: "a 5 minute cooldown after using them and as the timer goes on you should gain access to more and more forms"): after
+	 * -Sign-, Mastered UI or Ultra Ego ends, the staged recovery ({@code SaiyanForms.stageMinute}) replaces the two lockouts above, which no
+	 * longer apply: a stage opens every {@link #RECOVERY_STAGE} ticks, the top forms with the last one.
+	 */
+	public static final int RECOVERY_STAGE = 60 * S, RECOVERY_STAGES = 5, RECOVERY = RECOVERY_STAGE * RECOVERY_STAGES;
+	/**
 	 * v0.18.3 (user): running out of Ki in any other form locks transforming for 30 s; -Sign- 1 min 30 s and Mastered 3 min (above, were 30 s
 	 * and 60 s). {@link #EXHAUSTED} (the panting, the slowness) stays 15 s: after it they move and fight normally but can't transform.
 	 */
