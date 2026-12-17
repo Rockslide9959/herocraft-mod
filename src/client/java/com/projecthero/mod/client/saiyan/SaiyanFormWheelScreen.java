@@ -200,6 +200,10 @@ public final class SaiyanFormWheelScreen extends Screen {
 			float room = Math.max(22f, Math.min(outer - inner - 4f, (float) (r * seg) - 4f));
 			int col = no ? 0xFF9A7A6A : f == cur ? GOLD : lerp(0xFFE8E0D0, 0xFFFFFFFF, he);
 			text(g, Component.translatable(f.shortKey()), fx, fy + 2.5f, room, 0.8f, fade(col, open));
+			int back = f == cur ? 0 : SaiyanForms.recoveryTicks(mc.player, f); // v0.18.7: the staged recovery, each slice's own time
+			if (back > 0) {
+				text(g, Component.literal(SaiyanForms.clock(back)), fx, fy + 10.5f, room, 0.7f, fade(0xFFE0A040, open));
+			}
 		}
 		// the middle: the hovered form (else the current one) and its price
 		SaiyanForm shown = hovered >= 0 ? forms.get(hovered) : cur;
@@ -235,7 +239,17 @@ public final class SaiyanFormWheelScreen extends Screen {
 
 		int y = Math.round(cy + outer + lift + 4);
 		g.fill(0, y - 3, this.width, this.height, fade(0xE0080604, open));
-		int lockout = SaiyanForms.lockoutTicks(mc.player); // v0.18.3: out of Ki in a form, no transforming for 30 s / 1:30 / 3:00
+		int lockout = SaiyanForms.lockoutTicks(mc.player); // v0.18.3: out of Ki in a form, no transforming for 30 s (v0.18.7: the top forms recover in stages)
+		int recovery = SaiyanForms.recoveryTicks(mc.player);
+		if (lockout <= 0 && recovery > 0) {
+			int stage = SaiyanForms.recoveryStage(mc.player);
+			Component rec = Component.translatable("screen.projecthero.saiyan.form_wheel.recovery", SaiyanHud.stageName(mc.player, stage, false),
+					SaiyanHud.stageName(mc.player, stage + 1, true), SaiyanForms.clock(SaiyanForms.nextStageTicks(mc.player)));
+			for (FormattedCharSequence row : this.font.split(rec, Math.min(340, this.width - 24))) {
+				g.drawString(this.font, row, Math.round(cx - this.font.width(row) / 2f), y, fade(0xFFE0A040, open), false);
+				y += 10;
+			}
+		}
 		if (lockout > 0) {
 			Component lock = Component.translatable("message.projecthero.saiyan.lockout", SaiyanForms.clock(lockout));
 			for (FormattedCharSequence row : this.font.split(lock, Math.min(340, this.width - 24))) {

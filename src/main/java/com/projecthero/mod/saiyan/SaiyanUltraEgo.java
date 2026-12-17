@@ -53,6 +53,25 @@ public final class SaiyanUltraEgo {
 		return Math.round(SaiyanForm.ULTRA_EGO.tough * 100f) + "-" + Math.round(TOUGH_MAX * 100f);
 	}
 
+	/**
+	 * v0.18.7 (user: "give it exhaustion aswell so that it works similar to ultra instinct exhaustion ... make it last as long as ultra
+	 * instinct"): the Exhaustion meter fills the whole time he is in Ultra Ego, in as long as Mastered UI's full Ki bar lasts (it fills the bar
+	 * on entry and drains {@link SaiyanForm#MASTERED_UI}'s 2.25 a second: 44.4 s at 100 Ki, 88.9 s at 200). Full, he drops to Base,
+	 * Exhausted, and the staged recovery ({@code SaiyanForms.recover}). Read off the form's start time, so it needs no saving. Client-safe.
+	 */
+	public static int strain(Player p) {
+		SaiyanState s = Saiyan.peek(p);
+		if (s == null || s.form != SaiyanForm.ULTRA_EGO || s.formSince == 0L) {
+			return 0;
+		}
+		return (int) Math.max(0L, Math.min(strainMax(p), p.level().getGameTime() - s.formSince));
+	}
+
+	/** Ticks the meter takes to fill: the max Ki bar over Mastered UI's drain. Client-safe. */
+	public static int strainMax(Player p) {
+		return Math.max(20, Math.round(Saiyan.kiMax(p) / SaiyanForm.MASTERED_UI.drain * 20f));
+	}
+
 	/** A landed blow on a Saiyan ({@code SaiyanDamage.afterDamage}). */
 	static void hit(ServerPlayer p, DamageSource source) {
 		if (Saiyan.form(p) != SaiyanForm.ULTRA_EGO || source.getEntity() == null || source.getEntity() == p) {
@@ -81,6 +100,10 @@ public final class SaiyanUltraEgo {
 	/** Every tick: the decay, and nothing left over outside the form. */
 	public static void tick(ServerPlayer p) {
 		SaiyanState s = Saiyan.state(p);
+		if (s.form == SaiyanForm.ULTRA_EGO && !p.getAbilities().instabuild && strain(p) >= strainMax(p)) {
+			com.projecthero.mod.saiyan.SaiyanForms.recover(p, SaiyanForm.ULTRA_EGO); // v0.18.7: the meter is full
+			s = Saiyan.state(p);
+		}
 		long stacks = s.get(STACKS);
 		if (stacks <= 0L) {
 			return;

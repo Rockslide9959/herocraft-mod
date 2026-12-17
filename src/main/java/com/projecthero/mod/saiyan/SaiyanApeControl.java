@@ -483,6 +483,10 @@ public final class SaiyanApeControl {
 		if (Saiyan.form(p).ape()) { // v0.18.5 (user): an ape needs no Ki, so the Ki-out lockout and exhaustion don't stop the Power Ball
 			return "message.projecthero.saiyan.ape.not_now";
 		}
+		// v0.18.7: the staged recovery after a top form: the Great Ape at 2 min, the Golden one at 3
+		if (SaiyanForms.recoveryTicks(p, stage(p) > 0 ? SaiyanForm.GOLDEN_GREAT_APE : SaiyanForm.GREAT_APE) > 0) {
+			return "message.projecthero.saiyan.ape.recovering";
+		}
 		if (Saiyan.cooldownRemaining(p, TRY) > 0 || Saiyan.cooldownRemaining(p, stage(p) > 0 ? SaiyanMoon.GOLDEN_APE : SaiyanMoon.APE) > 0) {
 			return "message.projecthero.saiyan.ape.cooldown";
 		}

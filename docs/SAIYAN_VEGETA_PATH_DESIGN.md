@@ -53,7 +53,10 @@ SSJ1, SSJ2, SSJ3, SSJ4, God, Blue, **Blue Evolved**, **Ultra Ego**. Great Ape as
   capped at 10 (+50% Power, 90% shrug-off; was +3% / +30% and a flat 65% before 2026-12-17, user). Toughness is
   `SaiyanUltraEgo.tough` = 0.70 + 0.02 x stacks, capped 0.90, applied in `SaiyanDamage.toughen` (after difficulty scaling,
   once a hit); the 100 per-hit cap still applies to his own hits after every bonus. After 4 s unhit they fade one a second. Stacks show as a **Meter** ("Ego") over the Ki bar.
-  No low-health gate, no Energy Cell, can power down by hand. Moves: tap Z **Destruction Strike** (blink, 50-100
+  No low-health gate, no Energy Cell. **Exhaustion meter (v0.18.7, user: "give it exhaustion ... make it last as long as ultra
+  instinct")**: fills for as long as Mastered UI's full Ki bar lasts (`SaiyanUltraEgo.strainMax` = max Ki / 2.25 x 20 ticks: 889 at
+  100 Ki, 1778 at 200), read off the form's start time; a **Meter** "Exhaustion" with the time left, under the Ego stacks. Full, or Ki
+  out, or **Shift+H** (still allowed): Base, Exhausted 15 s and the staged 5-minute recovery (SAIYAN_DESIGN.md, Ultra Instinct section). Moves: tap Z **Destruction Strike** (blink, 50-100
   through armour, 12 s), hold Z **Ultra Ego Burst** (pay 4 HP, r 8 blast 45-90, +3 stacks, 15 s), Shift+Z
   **Ego Blitz** (blink through 4 times, 10-20 each, 12 s), hold G **Destruction Galick Gun** (50-100, 25 s).
 - **Great Ape:** the Prince controls it straight away. No Chain Break surges, no rampage. (Summoning it from the wheel

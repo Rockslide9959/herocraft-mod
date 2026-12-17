@@ -433,20 +433,73 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		helper.assertTrue(!SaiyanForms.powerDownByHand(p) && Saiyan.form(p) == SaiyanForm.MASTERED_UI, "Shift+H refused in Mastered");
 		helper.assertTrue(!SaiyanForms.enter(p, SaiyanForm.UI_SIGN) && !SaiyanForms.pick(p, SaiyanForm.SSB), "Mastered can't step down");
 		helper.assertTrue(SaiyanForms.powerDown(p) && Saiyan.form(p) == SaiyanForm.BASE, "a forced reset (the Trials, the moon) still works");
-		helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0, "and leaves no lockout");
+		// v0.18.7: and starts the staged recovery, like running dry
+		helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0 && SaiyanForms.recoveryTicks(p) == SaiyanConfig.RECOVERY && SaiyanForms.exhaustedTicks(p) > 0,
+				"a forced reset: Exhausted and the 5-minute recovery");
 		helper.succeed();
 	}
 
-	/** -Sign- running out of Ki: Base, then no form at all (Kaioken included) for 1 min 30 s (v0.18.3, was 30 s). */
+	/** v0.18.7: -Sign- running out of Ki: Base, Exhausted, then the staged 5-minute recovery (was no form for 1 min 30 s). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void signRunningDryLocksFormsFor90Seconds(GameTestHelper helper) {
-		runsDry(helper, SaiyanForm.UI_SIGN, SaiyanConfig.UI_SIGN_LOCKOUT);
+	public void signRunningDryStartsTheStagedRecovery(GameTestHelper helper) {
+		runsDryStaged(helper, SaiyanForm.UI_SIGN);
 	}
 
-	/** Mastered running out of Ki: no form for 3 min (v0.18.3, was 60 s). */
+	/** v0.18.7: Mastered running out of Ki: the same staged recovery (was no form for 3 min). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void masteredRunningDryLocksFormsFor3Minutes(GameTestHelper helper) {
-		runsDry(helper, SaiyanForm.MASTERED_UI, SaiyanConfig.MASTERED_UI_LOCKOUT);
+	public void masteredRunningDryStartsTheStagedRecovery(GameTestHelper helper) {
+		runsDryStaged(helper, SaiyanForm.MASTERED_UI);
+	}
+
+	/**
+	 * v0.18.7 (user: "a 5 minute cooldown ... as the timer goes on you should gain access to more and more forms"): a stage a minute, checked
+	 * one tick either side of each minute: SSJ / Full Power 1, SSJ2 / SSJ3 / Great Ape 2, SSJ4 / God / Golden 3, Blue / Blue Kaioken / Kaioken 4,
+	 * -Sign- / Mastered 5. Death clears it.
+	 */
+	private static void runsDryStaged(GameTestHelper helper, SaiyanForm form) {
+		helper.assertTrue(SaiyanConfig.RECOVERY_STAGE == 1200 && SaiyanConfig.RECOVERY == 6000 && SaiyanConfig.EXHAUSTED == 300, "a stage a minute, 5 minutes, Exhausted 15 s");
+		ServerPlayer p = saiyan(helper);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanForms.set(p, form);
+		Saiyan.setKi(p, 0.01f);
+		helper.runAfterDelay(2, () -> {
+			Saiyan.tick(p);
+			helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "out of Ki: Base, was " + Saiyan.form(p));
+			helper.assertTrue(SaiyanForms.exhaustedTicks(p) > SaiyanConfig.EXHAUSTED - 5, "Exhausted 15 s");
+			helper.assertTrue(SaiyanForms.lockoutTicks(p) == 0, "no flat lockout: the staged one instead");
+			int left = SaiyanForms.recoveryTicks(p);
+			helper.assertTrue(left > SaiyanConfig.RECOVERY - 5 && left <= SaiyanConfig.RECOVERY, "5 minutes, got " + left);
+			SaiyanForms.clearExhaustion(p);
+			Saiyan.setKi(p, 200f);
+			SaiyanForm[][] stages = { {}, { SaiyanForm.SSJ, SaiyanForm.SSJ_FULL }, { SaiyanForm.SSJ2, SaiyanForm.SSJ3, SaiyanForm.GREAT_APE },
+					{ SaiyanForm.SSJ4, SaiyanForm.SSG, SaiyanForm.GOLDEN_GREAT_APE },
+					{ SaiyanForm.SSB, SaiyanForm.SSB_KAIOKEN, SaiyanForm.KAIOKEN_1, SaiyanForm.KAIOKEN_20 }, { SaiyanForm.UI_SIGN, SaiyanForm.MASTERED_UI, SaiyanForm.ULTRA_EGO } };
+			long now = p.level().getGameTime();
+			for (int m = 1; m <= SaiyanConfig.RECOVERY_STAGES; m++) {
+				Saiyan.state(p).progress.put(SaiyanForms.RECOVERY, now - m * SaiyanConfig.RECOVERY_STAGE + 1L); // a tick before minute m
+				helper.assertTrue(SaiyanForms.recoveryStage(p) == m - 1, "stage " + (m - 1) + " a tick before minute " + m);
+				for (SaiyanForm f : stages[m]) {
+					helper.assertTrue(SaiyanForms.recoveryTicks(p, f) == 1 && SaiyanForms.refusal(p, f) != null, f + " still waits a tick before minute " + m);
+				}
+				for (SaiyanForm f : stages[m - 1]) {
+					helper.assertTrue(SaiyanForms.recoveryTicks(p, f) == 0, f + " is back before minute " + m);
+				}
+				Saiyan.state(p).progress.put(SaiyanForms.RECOVERY, now - m * SaiyanConfig.RECOVERY_STAGE); // minute m
+				for (SaiyanForm f : stages[m]) {
+					helper.assertTrue(SaiyanForms.recoveryTicks(p, f) == 0, f + " is back at minute " + m);
+				}
+				helper.assertTrue(m == SaiyanConfig.RECOVERY_STAGES ? SaiyanForms.recoveryTicks(p) == 0 : SaiyanForms.nextStageTicks(p) == SaiyanConfig.RECOVERY_STAGE,
+						"the next stage a minute on");
+			}
+			Saiyan.state(p).progress.put(SaiyanForms.RECOVERY, now - SaiyanConfig.RECOVERY_STAGE + 1L);
+			helper.assertTrue(recoveryRefusal(p, SaiyanForm.SSJ_FULL) && !SaiyanForms.pressNext(p) && !SaiyanForms.enter(p, SaiyanForm.KAIOKEN_1),
+					"H, Super Saiyan and Kaioken refused early on");
+			Saiyan.state(p).progress.put(SaiyanForms.RECOVERY, now - SaiyanConfig.RECOVERY_STAGE);
+			helper.assertTrue(!recoveryRefusal(p, SaiyanForm.SSJ_FULL) && recoveryRefusal(p, SaiyanForm.KAIOKEN_1), "Full Power Super Saiyan at a minute, Kaioken not yet");
+			Saiyan.onPlayerRespawn(p);
+			helper.assertTrue(SaiyanForms.recoveryTicks(p) == 0 && SaiyanForms.recoveryStage(p) == SaiyanConfig.RECOVERY_STAGES, "death clears it");
+			helper.succeed();
+		});
 	}
 
 	/** v0.18.3 (user): any other form running out of Ki: no form for 30 s, while Exhausted itself stays 15 s. */
@@ -455,8 +508,15 @@ public class SaiyanUltraInstinctGameTests implements FabricGameTest {
 		runsDry(helper, SaiyanForm.SSJ2, SaiyanConfig.KI_OUT_LOCKOUT);
 	}
 
+	/** The refusal is the staged recovery's. */
+	static boolean recoveryRefusal(ServerPlayer p, SaiyanForm f) {
+		net.minecraft.network.chat.Component why = SaiyanForms.refusal(p, f);
+		return why != null && why.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+				&& t.getKey().equals("message.projecthero.saiyan.recovery_locked");
+	}
+
 	private static void runsDry(GameTestHelper helper, SaiyanForm form, int lockout) {
-		helper.assertTrue(SaiyanConfig.KI_OUT_LOCKOUT == 600 && SaiyanConfig.UI_SIGN_LOCKOUT == 1800 && SaiyanConfig.MASTERED_UI_LOCKOUT == 3600, "30 s, 1:30 and 3:00");
+		helper.assertTrue(SaiyanConfig.KI_OUT_LOCKOUT == 600, "30 s");
 		helper.assertTrue(SaiyanConfig.EXHAUSTED == 300, "Exhausted stays 15 s");
 		ServerPlayer p = saiyan(helper);
 		SaiyanForms.unlockAll(p, true);

@@ -124,7 +124,24 @@ public final class SaiyanHud {
 					charge >= 1f ? mult : Math.round(charge * 100f) + "%", boost > 1.001f ? 0xFFE066 : VanillaHud.WHITE);
 			by -= 11;
 		}
-		// v0.18.7 Vegeta path: Ultra Ego's stacks, a Meter over the Ki bar -- every hit taken adds one, each worth +3% power
+		// v0.18.7: the staged recovery after a top form, a Meter: the next stage's name, its minute filling, the time to it
+		int recovery = form.ape() ? 0 : SaiyanForms.recoveryTicks(p);
+		if (recovery > 0) {
+			int stage = SaiyanForms.recoveryStage(p), next = SaiyanForms.nextStageTicks(p);
+			float fill = 1f - next / (float) com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY_STAGE;
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.recovery_next", stageName(p, stage + 1, true)), fill,
+					0xE0A040, clock(next), VanillaHud.WHITE);
+			by -= 11;
+		}
+		// v0.18.7: Ultra Ego's Exhaustion, a Meter filling over as long as Mastered UI's full Ki bar lasts; full, he drops out
+		if (form == SaiyanForm.ULTRA_EGO && !p.getAbilities().instabuild) {
+			int strain = com.projecthero.mod.saiyan.SaiyanUltraEgo.strain(p), max = com.projecthero.mod.saiyan.SaiyanUltraEgo.strainMax(p);
+			float fill = strain / (float) max;
+			VanillaHud.meter(g, x0, by, WIDTH, Component.translatable("hud.projecthero.saiyan.ego_exhaustion"), fill,
+					fill > 0.8f && pulse ? 0xFFFFFF : fill > 0.8f ? 0xFF4A3A : 0xE0783C, clock(max - strain), fill > 0.8f ? VanillaHud.RED : VanillaHud.WHITE);
+			by -= 11;
+		}
+		// v0.18.7 Vegeta path: Ultra Ego's stacks, a Meter over the Ki bar -- every hit taken adds one, each worth +5% power
 		if (form == SaiyanForm.ULTRA_EGO) {
 			int stacks = com.projecthero.mod.saiyan.SaiyanUltraEgo.stacks(p);
 			int pct = Math.round(stacks * com.projecthero.mod.saiyan.SaiyanUltraEgo.PER_STACK * 100f);
@@ -151,6 +168,9 @@ public final class SaiyanHud {
 		int lockout = form.ape() ? 0 : SaiyanForms.lockoutTicks(p); // out of Ki in a form: no forms for 30 s (v0.18.3), 1:30 after -Sign-, 3:00 after Mastered
 		int flicker = SaiyanForms.flickerTicks(p); // v0.18.5: a flicker shows its form with the time it has left
 		String title = Component.translatable(lockout > 0 ? "hud.projecthero.saiyan.lockout" : exhausted > 0 ? "hud.projecthero.saiyan.exhausted" : form.nameKey()).getString();
+		if (lockout <= 0 && exhausted <= 0 && recovery > 0 && form == SaiyanForm.BASE) {
+			title = Component.translatable("hud.projecthero.saiyan.recovery_up_to", stageName(p, SaiyanForms.recoveryStage(p), false)).getString(); // v0.18.7
+		}
 		if (flicker > 0 && lockout <= 0 && exhausted <= 0) {
 			title = Component.translatable("hud.projecthero.saiyan.flicker", title).getString();
 		}
@@ -183,6 +203,19 @@ public final class SaiyanHud {
 		if (MoveListOverlay.held()) {
 			moveList(g, p, form, x0 + WIDTH, top - 4);
 		}
+	}
+
+	/**
+	 * v0.18.7: a recovery stage's short name: what it opens ({@code next}) or the highest form open with it. Stage 4 is Blue (and Kaioken on
+	 * Kakarot's path), stage 5 Ultra Instinct or, on the Prince's path, Ultra Ego.
+	 */
+	public static String stageName(net.minecraft.world.entity.player.Player p, int stage, boolean next) {
+		int s = Math.max(0, Math.min(com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY_STAGES, stage));
+		String key = "hud.projecthero.saiyan.stage." + (next ? "opens." : "") + s;
+		if (s == com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY_STAGES && com.projecthero.mod.saiyan.SaiyanPath.vegeta(p)) {
+			key += "_vegeta";
+		}
+		return Component.translatable(key).getString();
 	}
 
 	/** Wrapped to the HUD's width, the first line lowest. Returns the top. */
