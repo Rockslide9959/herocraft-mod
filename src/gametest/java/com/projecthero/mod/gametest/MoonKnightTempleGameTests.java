@@ -84,7 +84,7 @@ public class MoonKnightTempleGameTests implements FabricGameTest {
 				"a roof all around, a hole straight above");
 		BlockPos chest = piece.chestPos();
 		helper.assertTrue(chest.getY() < altar.getY() - 3, "the chest is in the hidden chamber below the hall");
-		helper.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && TempleOfKhonshuPiece.LOOT.equals(c.getLootTable()),
+		helper.assertTrue(TempleOfKhonshuPiece.LOOT.equals(com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(chest))),
 				"the chamber's chest rolls the temple loot table (always the Scarab)");
 		helper.assertTrue(level.getBlockState(chest.above()).isAir(), "the chest can be opened");
 

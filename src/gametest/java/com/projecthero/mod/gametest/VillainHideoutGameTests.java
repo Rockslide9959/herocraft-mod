@@ -150,8 +150,8 @@ public class VillainHideoutGameTests implements FabricGameTest {
 					crumbling++;
 				} else if (s.is(com.projecthero.mod.hideout.puzzle.PuzzleBlocks.CRUSHER)) {
 					crushers++;
-				} else if (s.is(Blocks.CHEST) && level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity c
-						&& c.getLootTable() != null && c.getLootTable().location().getPath().equals("chests/hideout_secret")) {
+				} else if (s.is(Blocks.CHEST) && "projecthero:chests/hideout_secret".equals(String.valueOf(com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(p)) == null ? null
+						: com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(p)).location()))) {
 					secret++;
 				}
 			}

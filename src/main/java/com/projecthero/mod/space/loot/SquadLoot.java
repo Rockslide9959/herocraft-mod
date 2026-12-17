@@ -106,6 +106,13 @@ public final class SquadLoot {
 		return data(be) != null;
 	}
 
+	/** The loot table this container rolls: the squad chest's own, or the vanilla one (null if neither). */
+	public static ResourceKey<LootTable> tableOf(BlockEntity be) {
+		SquadLootData d = data(be);
+		if (d != null) return d.table;
+		return be instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity c ? c.getLootTable() : null;
+	}
+
 	/** Explosions leave squad chests standing. */
 	public static boolean protectedAt(Level level, BlockPos pos) {
 		return level.isLoaded(pos) && isSquadChest(level.getBlockEntity(pos));

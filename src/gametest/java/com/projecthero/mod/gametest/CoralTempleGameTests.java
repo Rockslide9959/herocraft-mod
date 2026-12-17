@@ -157,8 +157,7 @@ public class CoralTempleGameTests implements FabricGameTest {
 				}
 			}
 			h.assertTrue(urchins >= 4, "urchin traps (got " + urchins + ")");
-			h.assertTrue(level.getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST)) instanceof RandomizableContainerBlockEntity c
-					&& c.getLootTable() != null, "the secret shrine's chest has its loot");
+			h.assertTrue(com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST))) != null, "the secret shrine's chest has its loot");
 			List<TidePriestess> bosses = level.getEntitiesOfClass(TidePriestess.class, box, TidePriestess::isAlive);
 			h.assertTrue(bosses.size() == 1, "exactly one Tide Priestess (got " + bosses.size() + ")");
 			h.assertTrue(piece.world(CoralTempleBuilder.BOSS).equals(bosses.get(0).home()), "she remembers her sanctum");

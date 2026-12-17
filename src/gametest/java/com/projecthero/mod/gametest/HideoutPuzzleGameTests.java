@@ -120,8 +120,8 @@ public class HideoutPuzzleGameTests implements FabricGameTest {
 	private static void basics(GameTestHelper helper, PuzzleWing.Built b) {
 		ServerLevel level = helper.getLevel();
 		helper.assertTrue(gateShut(level, b), "the gate starts shut");
-		helper.assertTrue(level.getBlockEntity(b.chest()) instanceof RandomizableContainerBlockEntity c
-				&& c.getLootTable() != null && c.getLootTable().location().getPath().equals("chests/hideout_secret"), "the secret room's bonus chest");
+		helper.assertTrue("projecthero:chests/hideout_secret".equals(String.valueOf(com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(b.chest())) == null ? null
+				: com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(b.chest())).location())), "the secret room's bonus chest");
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "puzzle_levers", timeoutTicks = 100)

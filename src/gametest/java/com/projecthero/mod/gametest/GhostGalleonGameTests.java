@@ -112,7 +112,8 @@ public class GhostGalleonGameTests implements FabricGameTest {
 	}
 
 	private static String tableOf(ServerLevel level, BlockPos p) {
-		return level.getBlockEntity(p) instanceof RandomizableContainerBlockEntity c && c.getLootTable() != null ? c.getLootTable().location().getPath() : "";
+		var t = com.projecthero.mod.space.loot.SquadLoot.tableOf(level.getBlockEntity(p));
+		return t != null ? t.location().getPath() : "";
 	}
 
 	/** The whole wreck: layout, wet and dry spots, puzzle pieces, traps, the vault, the crew and the captain; the tags. */
