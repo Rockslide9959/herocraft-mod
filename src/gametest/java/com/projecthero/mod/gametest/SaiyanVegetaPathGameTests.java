@@ -154,7 +154,7 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 		helper.runAfterDelay(2 * SaiyanUltraEgo.GAP + 2, () -> {
 			hit(p, z, 1f);
 			helper.assertTrue(SaiyanUltraEgo.stacks(p) == 3, "three hits, three stacks: " + SaiyanUltraEgo.stacks(p));
-			near(helper, Saiyan.power(p) - base, 3 * SaiyanUltraEgo.PER_STACK, 1.0e-4, "+3% Power a stack");
+			near(helper, Saiyan.power(p) - base, 3 * SaiyanUltraEgo.PER_STACK, 1.0e-4, "+5% Power a stack");
 			helper.assertTrue(p.getHealth() < hp, "every hit lands: he never dodges");
 			SaiyanUltraEgo.add(p, 50);
 			helper.assertTrue(SaiyanUltraEgo.stacks(p) == SaiyanUltraEgo.MAX, "capped at " + SaiyanUltraEgo.MAX);
@@ -168,6 +168,44 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 			helper.assertTrue(SaiyanUltraEgo.stacks(p) == 0, "gone outside the form");
 			helper.succeed();
 		});
+	}
+
+	/**
+	 * v0.18.7 (user: "a maximum of a 50% increase", "shrug off 70% of damage without stacks and 90% of damage with max stacks"): each stack is
+	 * +5% Power and +2% toughness, 10 at most; 70% bare, 80% at 5, 90% at 10. A 20 magic hit (past armour, not difficulty-scaled) lands as 6 bare
+	 * and 2 at 10 stacks.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void ultraEgoToughensAndHitsHarderWithStacks(GameTestHelper helper) {
+		ServerPlayer p = prince(helper, SaiyanForm.ULTRA_EGO);
+		helper.assertTrue(SaiyanUltraEgo.MAX == 10, "10 stacks at most");
+		near(helper, SaiyanUltraEgo.tough(p), 0.70f, 1.0e-4, "70% bare");
+		float hp = p.getMaxHealth();
+		p.setHealth(hp);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().magic(), 20f);
+		near(helper, hp - p.getHealth(), 6f, 0.01, "bare: 20 lands as 6");
+		helper.assertTrue(SaiyanUltraEgo.stacks(p) == 0, "a hit from no one is no stack");
+		float lastPower = Saiyan.power(p), lastTough = SaiyanUltraEgo.tough(p);
+		for (int i = 1; i <= SaiyanUltraEgo.MAX; i++) {
+			SaiyanUltraEgo.add(p, 1);
+			near(helper, Saiyan.power(p) - lastPower, 0.05f, 1.0e-4, "+5% Power for stack " + i);
+			near(helper, SaiyanUltraEgo.tough(p) - lastTough, 0.02f, 1.0e-4, "+2% toughness for stack " + i);
+			lastPower = Saiyan.power(p);
+			lastTough = SaiyanUltraEgo.tough(p);
+			if (i == 5) {
+				near(helper, lastTough, 0.80f, 1.0e-4, "80% at 5");
+			}
+		}
+		near(helper, lastTough, 0.90f, 1.0e-4, "90% at 10");
+		SaiyanUltraEgo.add(p, 5);
+		near(helper, Saiyan.power(p) - lastPower, 0f, 1.0e-4, "no Power past 10");
+		near(helper, SaiyanUltraEgo.tough(p), 0.90f, 1.0e-4, "still 90% past 10");
+		p.setHealth(hp);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().magic(), 20f);
+		near(helper, hp - p.getHealth(), 2f, 0.01, "10 stacks: 20 lands as 2");
+		helper.succeed();
 	}
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 260)
