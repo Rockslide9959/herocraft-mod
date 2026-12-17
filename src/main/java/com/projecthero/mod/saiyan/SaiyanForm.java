@@ -49,9 +49,10 @@ public enum SaiyanForm {
 	SSB_EVOLVED("ssb_evolved", Line.DIVINE, 0.90f, 0.85f, 0f, 1.75f, 0f, 0xFF1C46C0, 0xFF2A4CE6),
 	/**
 	 * v0.18.7 Vegeta path: Ultra Ego, his ultimate. A purple aura, magenta hair and eyes. Every hit taken raises his Power
-	 * ({@link SaiyanUltraEgo}); it never auto-dodges. Opens where Ultra Instinct opens on Kakarot's path (the same {@code ui} unlock).
+	 * ({@link SaiyanUltraEgo}); it never auto-dodges. Toughness 0.70 is the bare form: each stack adds 2%, 90% at 10
+	 * ({@link SaiyanUltraEgo#tough}). Opens where Ultra Instinct opens on Kakarot's path (the same {@code ui} unlock).
 	 */
-	ULTRA_EGO("ultra_ego", Line.DIVINE, 0.85f, 0.65f, 0f, 2f, 0f, 0xFFE23CC4, 0xFF9A3CFF);
+	ULTRA_EGO("ultra_ego", Line.DIVINE, 0.85f, 0.70f, 0f, 2f, 0f, 0xFFE23CC4, 0xFF9A3CFF);
 
 	/** v0.18.5: the Kaioken steps, bottom to top (x2, x3, x4, x10, x20). */
 	public static final SaiyanForm[] KAIOKEN_STEPS = { KAIOKEN_1, KAIOKEN_2, KAIOKEN_3, KAIOKEN_10, KAIOKEN_20 };

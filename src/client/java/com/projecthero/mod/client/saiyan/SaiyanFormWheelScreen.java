@@ -218,7 +218,8 @@ public final class SaiyanFormWheelScreen extends Screen {
 		}
 		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.power", Math.round(shown.power * 100f)), cx, cy + ty + 1, disc * 1.7f, 0.85f, fade(0xFFF4ECD8, open));
 		ty += 9;
-		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.tough", Math.round(shown.tough * 100f)), cx, cy + ty + 1, disc * 1.75f, 0.75f, fade(0xFFB8D8B0, open));
+		text(g, Component.translatable("screen.projecthero.saiyan.form_wheel.tough",
+				shown == SaiyanForm.ULTRA_EGO ? com.projecthero.mod.saiyan.SaiyanUltraEgo.toughRange() : String.valueOf(Math.round(shown.tough * 100f))), cx, cy + ty + 1, disc * 1.75f, 0.75f, fade(0xFFB8D8B0, open));
 		ty += 8;
 		int price = Math.round(SaiyanForms.cost(mc.player, shown));
 		Component sub = hovered < 0 || shown == cur ? Component.translatable("screen.projecthero.saiyan.form_wheel.keep")

@@ -25,6 +25,12 @@ public abstract class HellMob extends SyndicateThug {
 	private static final EntityDataAccessor<Byte> DATA_HELL_SKIN = SynchedEntityData.defineId(HellMob.class, EntityDataSerializers.BYTE);
 
 	/** The skins, {@code textures/entity/hellgate/<name>.png} (painted by {@code scratchpad/v0187/gen_hellgate_v0187.js}). */
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/hellgate/demon_a.png <- https://www.minecraftskins.com/skin/20205708/brute/
+	//   textures/entity/hellgate/demon_b.png <- https://www.minecraftskins.com/skin/24134629/demon-steve-brute/
+	//   textures/entity/hellgate/demon_brute.png <- https://www.minecraftskins.com/skin/17458751/crimson-noir-emperor/
+	//   textures/entity/hellgate/damned_a.png <- https://www.minecraftskins.com/skin/21029913/trapped-souls----ce/
+	//   textures/entity/hellgate/damned_b.png <- https://www.minecraftskins.com/skin/21786970/a-lost-soul---/
 	public enum Skin {
 		DEMON_A("demon_a"), DEMON_B("demon_b"), BRUTE("demon_brute"), DAMNED_A("damned_a"), DAMNED_B("damned_b");
 

@@ -1,0 +1,603 @@
+// v0.18.7 dungeon mob photo harness (look-only: front / side / back stills of every dungeon mob + one lineup per dungeon).
+// To use: copy to src/client/java/com/projecthero/mod/client/MobPhotoHarness.java, add
+// "com.projecthero.mod.client.MobPhotoHarness" to fabric.mod.json client entrypoints, write run/mobphoto.flag = <out dir>, run
+// node scratchpad/low_graphics_options.js run/options.txt, then ./gradlew runClient. Remove both from src before committing.
+// It builds a grey concrete studio (glass roof so undead don't burn), spawns each mob alone with AI off, shoots three angles,
+// then every dungeon's mobs side by side (writes lineup_<dungeon>.txt with each label's screen x), and quits itself.
+// Post: powershell -File scratchpad/v0187/mob_photo_sheets.ps1 <out dir>/screenshots <docs dir>
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.abyssalrig.RigEntityTypes;
+import com.projecthero.mod.abyssalrig.entity.RigDiver;
+import com.projecthero.mod.abyssalrig.entity.RigMutant;
+import com.projecthero.mod.atlantis.AtlantisEntityTypes;
+import com.projecthero.mod.atlantis.block.AtlantisBlocks;
+import com.projecthero.mod.atlantis.entity.AtlanteanSoldier;
+import com.projecthero.mod.coraltemple.entity.CoralTempleEntityTypes;
+import com.projecthero.mod.coraltemple.entity.TideCultist;
+import com.projecthero.mod.ghostgalleon.GalleonEntityTypes;
+import com.projecthero.mod.ghostgalleon.entity.GhostPirate;
+import com.projecthero.mod.hellgate.HellGateEntityTypes;
+import com.projecthero.mod.hellgate.entity.HellDemon;
+import com.projecthero.mod.hellgate.entity.HellMob;
+import com.projecthero.mod.hellgate.entity.MephistoBoss;
+import com.projecthero.mod.kree.KreeEntityTypes;
+import com.projecthero.mod.kree.entity.KreeSoldier;
+import com.projecthero.mod.leviathan.LeviathanEntityTypes;
+import com.projecthero.mod.leviathan.entity.DrownedCultist;
+import com.projecthero.mod.prison.PrisonEntities;
+import com.projecthero.mod.prison.mob.PrisonMob;
+import com.projecthero.mod.subpen.SubPenEntityTypes;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.Drowned;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/MobPhotoHarness.v0187.java.txt. */
+public final class MobPhotoHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick, lastServerTick = -1;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	static final BlockPos O = new BlockPos(0, 100, 0);
+	static final int R = 34; // studio half-width
+	static final double FOV = 40.0;
+	static volatile double curH = 2, curW = 1;
+
+	/** dungeon folder, file id, label, factory kind, framing height / width overrides (0 = from the hitbox). */
+	record Spec(String dungeon, String id, String label, String kind, double h, double w) {
+	}
+
+	static final List<Spec> SPECS = new ArrayList<>();
+
+	static void s(String d, String id, String label, String kind, double h, double w) {
+		SPECS.add(new Spec(d, id, label, kind, h, w));
+	}
+
+	static {
+		String d = "sunken_atlantean_city";
+		s(d, "soldier_a", "Atlantean Soldier A", "atl_a", 0, 0);
+		s(d, "soldier_b", "Atlantean Soldier B", "atl_b", 0, 0);
+		s(d, "tide_captain", "Tide Captain", "atl_captain", 0, 0);
+		s(d, "sentry_eye", "Sentry Eye (trap block)", "block:sentry_eye", 1.4, 1.4);
+		s(d, "charybdis", "Charybdis (boss)", "charybdis", 2.6, 5.4);
+		s(d, "charybdis_enraged", "Charybdis enraged (phase 2)", "charybdis2", 2.6, 5.4);
+		d = "leviathans_graveyard";
+		s(d, "drowned_cultist", "Drowned Cultist", "lev_cultist", 0, 0);
+		s(d, "bonemask", "Bonemask", "lev_bonemask", 0, 0);
+		s(d, "tide_priest", "Tide Priest", "lev_priest", 0, 0);
+		s(d, "bone_leviathan", "Bone Leviathan (boss)", "leviathan", 12.4, 7.4);
+		s(d, "bone_leviathan_heart", "Bone Leviathan heart awake (phase 2)", "leviathan2", 12.4, 7.4);
+		d = "abyssal_research_rig";
+		s(d, "diver_knife", "Mercenary Diver (knife)", "rig_knife", 0, 0);
+		s(d, "diver_harpoon", "Mercenary Diver (harpoon)", "rig_harpoon", 0, 0);
+		s(d, "diver_chief", "Dive Chief", "rig_chief", 0, 0);
+		s(d, "mutant_angler", "Mutant Specimen (angler)", "rig_angler", 0, 0);
+		s(d, "mutant_eel", "Mutant Specimen (eel)", "rig_eel", 0, 0);
+		s(d, "doctor_benthos", "Doctor Benthos (boss)", "benthos", 3.1, 2.0);
+		d = "ghost_galleon_wreck";
+		s(d, "ghost_pirate_a", "Ghost Pirate A", "ghost_a", 0, 0);
+		s(d, "ghost_pirate_b", "Ghost Pirate B", "ghost_b", 0, 0);
+		s(d, "drowned_sailor", "Drowned Sailor (vanilla drowned)", "galleon_sailor", 0, 0);
+		s(d, "captain_mordecai_vane", "Captain Mordecai Vane (boss)", "ghost_captain", 0, 0);
+		d = "coral_temple_of_the_tide";
+		s(d, "tide_cultist_sword", "Tide Cultist (acolyte, sword)", "coral_acolyte", 0, 0);
+		s(d, "tide_cultist_trident", "Tide Cultist (harpooner, trident)", "coral_harpooner", 0, 0);
+		s(d, "coral_guardian", "Coral Guardian", "coral_guardian", 1.3, 1.3);
+		s(d, "tide_priestess", "Tide Priestess (boss)", "priestess", 0, 0);
+		d = "sunken_submarine_pen";
+		s(d, "drowned_sailor", "Drowned Sailor", "sub_sailor", 0, 0);
+		s(d, "salvage_mercenary", "Salvage Mercenary", "sub_merc", 0, 0);
+		s(d, "salvage_gunner", "Salvage Gunner (pistol)", "sub_gunner", 0, 0);
+		s(d, "commander_varga", "Commander Varga (boss)", "sub_commander", 0, 0);
+		d = "mephistos_hell_gate";
+		s(d, "hell_demon_a", "Hell Demon A", "hell_demon_a", 0, 0);
+		s(d, "hell_demon_b", "Hell Demon B", "hell_demon_b", 0, 0);
+		s(d, "demon_brute", "Demon Brute", "hell_brute", 0, 0);
+		s(d, "damned_a", "The Damned A", "hell_damned_a", 0, 0);
+		s(d, "damned_b", "The Damned B", "hell_damned_b", 0, 0);
+		s(d, "mephisto", "Mephisto (boss)", "mephisto", 3.6, 2.0);
+		s(d, "mephisto_true_form", "Mephisto True Form (phase 2)", "mephisto2", 3.6, 2.0);
+		d = "supervillain_prison";
+		s(d, "convict_0", "Convict (face 1)", "pr_convict0", 0, 0);
+		s(d, "convict_1", "Convict (face 2)", "pr_convict1", 0, 0);
+		s(d, "convict_2", "Convict (face 3)", "pr_convict2", 0, 0);
+		s(d, "brawler", "Brawler", "pr_BRAWLER", 0, 0);
+		s(d, "lifer", "Lifer", "pr_LIFER", 0, 0);
+		s(d, "guard", "Rogue Guard", "pr_GUARD", 0, 0);
+		s(d, "riot_guard", "Riot Guard", "pr_RIOT", 0, 0);
+		s(d, "marksman", "Marksman", "pr_MARKSMAN", 0, 0);
+		s(d, "guard_captain", "Guard Captain", "pr_CAPTAIN", 0, 0);
+		s(d, "warden", "Warden", "pr_WARDEN", 0, 0);
+		s(d, "ironjaw", "Ironjaw (boss)", "ironjaw", 0, 0);
+		s(d, "livewire", "Livewire (boss)", "livewire", 0, 0);
+		s(d, "mesmera", "Mesmera (boss)", "mesmera", 0, 0);
+		s(d, "subject_zero", "Subject Zero (boss)", "subject_zero", 0, 0);
+		d = "kree_warship";
+		s(d, "kree_trooper_a", "Kree Trooper A (rifle)", "kree_ta", 0, 0);
+		s(d, "kree_trooper_b", "Kree Trooper B (rifle)", "kree_tb", 0, 0);
+		s(d, "kree_guard_a", "Kree Shield Guard A", "kree_ga", 0, 0);
+		s(d, "kree_guard_b", "Kree Shield Guard B", "kree_gb", 0, 0);
+		s(d, "commander_kal_vorr", "Commander Kal-Vorr (boss)", "kree_commander", 3.1, 1.6);
+		s(d, "commander_kal_vorr_surge", "Kal-Vorr surge (phase 2)", "kree_commander2", 3.1, 1.6);
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mobphoto.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		new File(out, "screenshots").mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MobPhotoHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_200_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "mobphoto-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static void teleport(ServerPlayer p, Vec3 cam, Vec3 look) {
+		Vec3 d = look.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.connection.teleport(cam.x, cam.y - p.getEyeHeight(), cam.z, yaw, pitch);
+	}
+
+	static double tanV() {
+		return Math.tan(Math.toRadians(FOV / 2));
+	}
+
+	static double aspect(Minecraft mc) {
+		return (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+	}
+
+	/** Camera distance that fits a box of height h and width w with a margin. */
+	static double fit(double h, double w, double aspect) {
+		return Math.max(h * 1.18 / 2 / tanV(), w * 1.18 / 2 / (tanV() * aspect)) + 0.4;
+	}
+
+	static void studio(ServerLevel level) {
+		BlockState wall = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+		for (int x = -R; x <= R; x++) {
+			for (int z = -R; z <= R; z++) {
+				level.setBlock(O.offset(x, -1, z), wall, 2 | 16);
+				level.setBlock(O.offset(x, 40, z), Blocks.GLASS.defaultBlockState(), 2 | 16);
+				boolean rim = Math.abs(x) == R || Math.abs(z) == R;
+				for (int y = 0; y < 40; y++) {
+					level.setBlock(O.offset(x, y, z), rim ? wall : Blocks.AIR.defaultBlockState(), 2 | 16);
+				}
+			}
+		}
+	}
+
+	static void clear(ServerLevel level) {
+		for (Entity e : level.getEntitiesOfClass(Entity.class, new AABB(O).inflate(R + 4, 60, R + 4), e -> !(e instanceof Player))) {
+			e.discard();
+		}
+		for (int x = -R + 1; x < R; x++) {
+			level.setBlock(O.offset(x, 0, 0), Blocks.AIR.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	static void nbt(Entity e, Consumer<CompoundTag> f) {
+		CompoundTag t = new CompoundTag();
+		e.saveWithoutId(t);
+		f.accept(t);
+		e.load(t);
+	}
+
+	static UUID uuidFor(int variant) {
+		while (true) {
+			UUID u = UUID.randomUUID();
+			if (Math.floorMod(u.hashCode(), 3) == variant) {
+				return u;
+			}
+		}
+	}
+
+	/** Creates, finalizes and configures one mob (not yet in the level). Null for a block spec. */
+	static Mob make(ServerLevel level, String kind, BlockPos pos) {
+		EntityType<? extends Mob> type = switch (kind) {
+			case "atl_a", "atl_b", "atl_captain" -> AtlantisEntityTypes.SOLDIER;
+			case "charybdis", "charybdis2" -> AtlantisEntityTypes.CHARYBDIS;
+			case "lev_cultist", "lev_bonemask", "lev_priest" -> LeviathanEntityTypes.CULTIST;
+			case "leviathan", "leviathan2" -> LeviathanEntityTypes.BONE_LEVIATHAN;
+			case "rig_knife", "rig_harpoon", "rig_chief" -> RigEntityTypes.DIVER;
+			case "rig_angler", "rig_eel" -> RigEntityTypes.MUTANT;
+			case "benthos" -> RigEntityTypes.DOCTOR_BENTHOS;
+			case "ghost_a", "ghost_b" -> GalleonEntityTypes.GHOST_PIRATE;
+			case "galleon_sailor" -> EntityType.DROWNED;
+			case "ghost_captain" -> GalleonEntityTypes.GHOST_CAPTAIN;
+			case "coral_acolyte", "coral_harpooner" -> CoralTempleEntityTypes.TIDE_CULTIST;
+			case "coral_guardian" -> CoralTempleEntityTypes.CORAL_GUARDIAN;
+			case "priestess" -> CoralTempleEntityTypes.TIDE_PRIESTESS;
+			case "sub_sailor" -> SubPenEntityTypes.DROWNED_SAILOR;
+			case "sub_merc" -> SubPenEntityTypes.SALVAGE_MERC;
+			case "sub_gunner" -> SubPenEntityTypes.SALVAGE_GUNNER;
+			case "sub_commander" -> SubPenEntityTypes.SUB_COMMANDER;
+			case "hell_demon_a", "hell_demon_b", "hell_brute" -> HellGateEntityTypes.DEMON;
+			case "hell_damned_a", "hell_damned_b" -> HellGateEntityTypes.DAMNED;
+			case "mephisto", "mephisto2" -> HellGateEntityTypes.MEPHISTO;
+			case "pr_convict0", "pr_convict1", "pr_convict2", "pr_BRAWLER", "pr_LIFER" -> PrisonEntities.INMATE;
+			case "pr_GUARD", "pr_RIOT", "pr_MARKSMAN", "pr_CAPTAIN", "pr_WARDEN" -> PrisonEntities.GUARD;
+			case "ironjaw" -> PrisonEntities.IRONJAW;
+			case "livewire" -> PrisonEntities.LIVEWIRE;
+			case "mesmera" -> PrisonEntities.MESMERA;
+			case "subject_zero" -> PrisonEntities.SUBJECT_ZERO;
+			case "kree_ta", "kree_tb", "kree_ga", "kree_gb" -> KreeEntityTypes.SOLDIER;
+			case "kree_commander", "kree_commander2" -> KreeEntityTypes.COMMANDER;
+			default -> null;
+		};
+		if (type == null) {
+			return null;
+		}
+		Mob m = type.create(level);
+		if (m == null) {
+			return null;
+		}
+		if (kind.startsWith("pr_convict")) {
+			m.setUUID(uuidFor(kind.charAt(kind.length() - 1) - '0'));
+		}
+		m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f);
+		m.setYHeadRot(0f);
+		m.setYBodyRot(0f);
+		m.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, m instanceof Zombie ? new Zombie.ZombieGroupData(false, false) : null);
+		switch (kind) {
+			case "atl_a" -> ((AtlanteanSoldier) m).setSkin(AtlanteanSoldier.Skin.SOLDIER_A);
+			case "atl_b" -> ((AtlanteanSoldier) m).setSkin(AtlanteanSoldier.Skin.SOLDIER_B);
+			case "atl_captain" -> ((AtlanteanSoldier) m).makeCaptain();
+			case "charybdis2" -> nbt(m, t -> t.putByte("BeastPhase", (byte) 2));
+			case "lev_cultist" -> ((DrownedCultist) m).setKind(DrownedCultist.Kind.CULTIST);
+			case "lev_bonemask" -> ((DrownedCultist) m).setKind(DrownedCultist.Kind.BONEMASK);
+			case "lev_priest" -> ((DrownedCultist) m).setKind(DrownedCultist.Kind.PRIEST);
+			case "leviathan2" -> nbt(m, t -> t.putByte("HeartPhase", (byte) 2));
+			case "rig_knife" -> ((RigDiver) m).setKind(RigDiver.Kind.KNIFE);
+			case "rig_harpoon" -> ((RigDiver) m).setKind(RigDiver.Kind.HARPOON);
+			case "rig_chief" -> ((RigDiver) m).setKind(RigDiver.Kind.CHIEF);
+			case "rig_angler" -> {
+				((RigMutant) m).setEel(false);
+				((RigMutant) m).setDormant(false);
+			}
+			case "rig_eel" -> {
+				((RigMutant) m).setEel(true);
+				((RigMutant) m).setDormant(false);
+			}
+			case "ghost_a" -> ((GhostPirate) m).setVariant(0);
+			case "ghost_b" -> ((GhostPirate) m).setVariant(1);
+			case "galleon_sailor" -> {
+				Drowned dr = (Drowned) m;
+				dr.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+				dr.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHAINMAIL_HELMET));
+				dr.setCustomName(Component.translatable("entity.projecthero.drowned_sailor"));
+			}
+			case "coral_acolyte" -> {
+				((TideCultist) m).setKind(TideCultist.Kind.ACOLYTE);
+				m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+			}
+			case "coral_harpooner" -> {
+				((TideCultist) m).setKind(TideCultist.Kind.HARPOONER);
+				m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+			}
+			case "hell_demon_a" -> ((HellMob) m).setHellSkin(HellMob.Skin.DEMON_A);
+			case "hell_demon_b" -> ((HellMob) m).setHellSkin(HellMob.Skin.DEMON_B);
+			case "hell_brute" -> ((HellDemon) m).makeBrute();
+			case "hell_damned_a" -> ((HellMob) m).setHellSkin(HellMob.Skin.DAMNED_A);
+			case "hell_damned_b" -> ((HellMob) m).setHellSkin(HellMob.Skin.DAMNED_B);
+			case "mephisto2" -> ((MephistoBoss) m).setPhase(2);
+			case "pr_convict0", "pr_convict1", "pr_convict2" -> ((PrisonMob) m).setKind(PrisonMob.Kind.CONVICT);
+			case "kree_ta" -> {
+				((KreeSoldier) m).setRole(KreeSoldier.Role.RIFLE);
+				nbt(m, t -> t.putByte("KreeSkin", (byte) KreeSoldier.Skin.TROOPER_A.ordinal()));
+			}
+			case "kree_tb" -> {
+				((KreeSoldier) m).setRole(KreeSoldier.Role.RIFLE);
+				nbt(m, t -> t.putByte("KreeSkin", (byte) KreeSoldier.Skin.TROOPER_B.ordinal()));
+			}
+			case "kree_ga" -> {
+				((KreeSoldier) m).setRole(KreeSoldier.Role.SHIELD);
+				nbt(m, t -> t.putByte("KreeSkin", (byte) KreeSoldier.Skin.GUARD_A.ordinal()));
+			}
+			case "kree_gb" -> {
+				((KreeSoldier) m).setRole(KreeSoldier.Role.SHIELD);
+				nbt(m, t -> t.putByte("KreeSkin", (byte) KreeSoldier.Skin.GUARD_B.ordinal()));
+			}
+			case "kree_commander2" -> nbt(m, t -> t.putByte("KreePhase", (byte) 2));
+			default -> {
+				if (kind.startsWith("pr_")) {
+					((PrisonMob) m).setKind(PrisonMob.Kind.valueOf(kind.substring(3)));
+				}
+			}
+		}
+		return m;
+	}
+
+	/** Spawns spec with its centre x blocks east of the studio centre, frozen, facing south (+Z, toward the front camera). Returns its framing [h, w]. */
+	static double[] place(ServerLevel level, Spec s, double x) {
+		BlockPos pos = O.offset((int) Math.round(x), 0, 0);
+		if (s.kind.startsWith("block:")) {
+			level.setBlock(pos, AtlantisBlocks.SENTRY_EYE.defaultBlockState(), 3);
+			return new double[] { Math.max(1.2, s.h), Math.max(1.2, s.w) };
+		}
+		Mob m = make(level, s.kind, pos);
+		if (m == null) {
+			System.out.println("[HARNESS] could not make " + s.kind);
+			return new double[] { 2, 1 };
+		}
+		boolean floaty = s.kind.equals("coral_guardian");
+		m.moveTo(O.getX() + 0.5 + x, O.getY() + (floaty ? 0.25 : 0), O.getZ() + 0.5, 0f, 0f);
+		m.setYHeadRot(0f);
+		m.setYBodyRot(0f);
+		m.setNoAi(true);
+		m.setNoGravity(true);
+		m.setInvulnerable(true);
+		m.setSilent(true);
+		m.setPersistenceRequired();
+		level.addFreshEntity(m);
+		double h = Math.max(s.h, m.getBbHeight() + (floaty ? 0.25 : 0));
+		double w = Math.max(s.w, Math.max(1.0, m.getBbWidth() + 0.4));
+		System.out.println("[HARNESS] placed " + s.id + " bb " + m.getBbWidth() + "x" + m.getBbHeight() + " frame " + h + "x" + w);
+		return new double[] { h, w };
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(960, 720);
+				mc.execute(MobPhotoHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set((int) FOV);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(6);
+			mc.options.ambientOcclusion().set(true);
+			mc.options.entityShadows().set(true);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.SPECTATOR);
+				p.server.getPlayerList().setViewDistance(6);
+			});
+			buildPlan(mc);
+		}
+		if (t < 50) {
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		int st = srv == null ? t : srv.getTickCount();
+		if (st == lastServerTick) {
+			return;
+		}
+		lastServerTick = st;
+		if (st % 200 == 0) {
+			System.out.println("[HARNESS] server tick " + st + " plan step " + planTick + "/" + PLAN.size());
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		int k = 1;
+		at(k, () -> server(mc, p -> teleport(p, Vec3.atCenterOf(O).add(0, 2, 10), Vec3.atCenterOf(O))));
+		at(k + 20, () -> server(mc, p -> studio(p.serverLevel())));
+		k += 100;
+		// optional run/mobphoto.only = <dungeon>[,<dungeon>...]: only those dungeons (stills + lineups), for re-shoots
+		String only = null;
+		try {
+			only = Files.exists(Path.of("mobphoto.only")) ? Files.readString(Path.of("mobphoto.only")).trim() : null;
+		} catch (Exception ex) {
+			only = null;
+		}
+		Map<String, Integer> index = new LinkedHashMap<>();
+		final List<String> onlyList = only == null ? null : List.of(only.split(","));
+		for (Spec s : SPECS) {
+			if (onlyList != null && !onlyList.contains(s.dungeon)) {
+				continue;
+			}
+			int n = index.merge(s.dungeon, 1, Integer::sum);
+			String base = s.dungeon + "__" + String.format("%02d", n) + "_" + s.id;
+			at(k, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				clear(level);
+				double[] f = place(level, s, 0);
+				curH = f[0];
+				curW = f[1];
+			}));
+			String[] views = { "front", "side", "back" };
+			for (int v = 0; v < 3; v++) {
+				final int vi = v;
+				int at0 = k + 6 + (v == 0 ? 0 : 32 + (v - 1) * 16);
+				at(at0, () -> {
+					double asp = aspect(mc);
+					double h = curH;
+					double w = vi == 1 ? Math.max(curW, h * 0.5) : curW;
+					double d = fit(h, w, asp);
+					Vec3 c = new Vec3(O.getX() + 0.5, O.getY() + h / 2, O.getZ() + 0.5);
+					Vec3 cam = switch (vi) {
+						case 0 -> c.add(0, 0, d);
+						case 1 -> c.add(d, 0, 0);
+						default -> c.add(0, 0, -d);
+					};
+					server(mc, p -> teleport(p, cam, c));
+				});
+				at(at0 + (v == 0 ? 30 : 12), () -> shot(mc, base + "_" + views[vi]));
+			}
+			k += 6 + 32 + 16 * 2 + 4;
+		}
+		// ---- lineups: one wide frame per dungeon, front view
+		at(k, () -> server(mc, p -> clear(p.serverLevel())));
+		at(k + 2, () -> mc.getWindow().setWindowed(1600, 640));
+		k += 40;
+		Map<String, List<Spec>> byDungeon = new LinkedHashMap<>();
+		for (Spec s : SPECS) {
+			if (onlyList != null && !onlyList.contains(s.dungeon)) {
+				continue;
+			}
+			byDungeon.computeIfAbsent(s.dungeon, x -> new ArrayList<>()).add(s);
+		}
+		for (var e : byDungeon.entrySet()) {
+			String dungeon = e.getKey();
+			List<Spec> list = e.getValue();
+			double[] xs = new double[list.size()];
+			double[] hw = new double[2];
+			at(k, () -> server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				clear(level);
+				// widths from a dry run of the framing numbers: humanoids 1.3, bigger ones their frame width + gap
+				double total = 0;
+				double[] widths = new double[list.size()];
+				for (int i = 0; i < list.size(); i++) {
+					Spec s = list.get(i);
+					widths[i] = Math.max(1.3, (s.w > 0 ? s.w : 1.0) + 0.5);
+					total += widths[i];
+				}
+				double x = -total / 2;
+				double maxH = 0;
+				for (int i = 0; i < list.size(); i++) {
+					xs[i] = x + widths[i] / 2;
+					x += widths[i];
+					double[] f = place(level, list.get(i), xs[i]);
+					maxH = Math.max(maxH, f[0]);
+				}
+				hw[0] = maxH;
+				hw[1] = total;
+			}));
+			at(k + 6, () -> {
+				double asp = aspect(mc);
+				double d = fit(hw[0], hw[1], asp);
+				Vec3 c = new Vec3(O.getX() + 0.5, O.getY() + hw[0] / 2, O.getZ() + 0.5);
+				server(mc, p -> teleport(p, c.add(0, 0, d), c));
+				StringBuilder sb = new StringBuilder();
+				double half = d * tanV() * asp;
+				for (int i = 0; i < list.size(); i++) {
+					double fx = 0.5 + (xs[i] - 0.0) / half / 2;
+					sb.append(list.get(i).label).append('|').append(String.format(java.util.Locale.ROOT, "%.4f", fx)).append('\n');
+				}
+				try {
+					Files.writeString(new File(out, "screenshots/lineup_" + dungeon + ".txt").toPath(), sb.toString());
+				} catch (Exception ex) {
+					System.out.println("[HARNESS] " + ex);
+				}
+			});
+			at(k + 46, () -> shot(mc, "lineup_" + dungeon));
+			k += 52;
+		}
+		at(k + 100, () -> { // let the last PNG finish writing before the halt
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("MOBPHOTO_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18707L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -81,3 +81,15 @@ ambient); swimming / underwater -> Dolphin's Grace (3 s). 3D crown model on the 
 ## Static state
 
 None added: `AtlantisState` is SavedData, boss minions are UUIDs on the entity. Nothing for `ServerStateReset`.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/atlantis/soldier_a.png` | https://www.minecraftskins.com/skin/18002234/atlantean-guard--atlantis-will-rise---ce-/ |
+| `textures/entity/atlantis/soldier_b.png` | https://www.minecraftskins.com/skin/18707396/undead-atlantean/ |
+| `textures/entity/atlantis/tide_captain.png` | https://www.minecraftskins.com/skin/14313308/knight-of-atlantis/ |

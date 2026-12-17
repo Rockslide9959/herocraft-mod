@@ -88,3 +88,15 @@ page, the lock and portcullis, the traps and the False Hull. Gametests: `GhostGa
 
 `scratchpad/gen_ghost_galleon_assets_v0187.js` paints the skins, glow layers, block textures and item icons (block textures are edits of
 vanilla dark oak / stripped dark oak). Films: `scratchpad/GalleonFilmHarness.v0187.java.txt` + `galleon_film_v0187.js`.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/ghost_galleon/ghost_pirate_a.png` | https://www.minecraftskins.com/skin/20619874/demon-pirate-ghost/ |
+| `textures/entity/ghost_galleon/ghost_pirate_b.png` | https://www.minecraftskins.com/skin/24285407/ghost-pirate--zqxp2-0-follower-palette-contest-/ |
+| `textures/entity/ghost_galleon/ghost_captain.png` | https://www.minecraftskins.com/skin/18829108/captain-dark-prismarine/ |

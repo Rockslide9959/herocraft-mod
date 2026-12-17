@@ -45,6 +45,10 @@ import net.minecraft.world.level.ServerLevelAccessor;
 public class RigDiver extends Drowned {
 	private static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(RigDiver.class, EntityDataSerializers.BYTE);
 
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/abyssal_rig/diver_a.png <- https://www.minecraftskins.com/skin/15071566/deap-sea-diver/
+	//   textures/entity/abyssal_rig/diver_b.png <- https://www.minecraftskins.com/skin/22213471/sea-strider/
+	//   textures/entity/abyssal_rig/diver_chief.png <- https://www.minecraftskins.com/skin/23798735/--deep-sea-diver--/
 	public enum Kind {
 		KNIFE("diver_a"), HARPOON("diver_b"), CHIEF("diver_chief");
 

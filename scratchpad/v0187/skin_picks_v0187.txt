@@ -1,0 +1,44 @@
+atlantis/soldier_a.png 18002234 wide
+atlantis/soldier_b.png 18707396 wide
+atlantis/tide_captain.png 14313308 wide
+leviathan/cultist_a.png 16853235 wide
+leviathan/bonemask.png 24065080 wide
+leviathan/tide_priest.png 23438758 wide
+abyssal_rig/diver_a.png 15071566 wide
+abyssal_rig/diver_b.png 22213471 wide
+abyssal_rig/diver_chief.png 23798735 wide
+abyssal_rig/mutant_angler.png 21251313 wide
+abyssal_rig/mutant_eel.png 22930265 wide
+ghost_galleon/ghost_pirate_a.png 20619874 wide glow
+ghost_galleon/ghost_pirate_b.png 24285407 wide glow
+ghost_galleon/ghost_captain.png 18829108 wide glow
+coral_temple/cultist_acolyte.png 22922033 wide
+coral_temple/cultist_harpooner.png 23523031 wide
+coral_temple/tide_priestess.png 14001943 slim
+sub_pen/drowned_sailor.png 23435408 wide
+syndicate/sub_pen/salvage_merc.png 22909750 wide
+syndicate/sub_pen/salvage_gunner.png 24456763 wide
+syndicate/sub_pen/commander_varga.png 15792416 wide
+hellgate/demon_a.png 20205708 wide
+hellgate/demon_b.png 24134629 wide
+hellgate/demon_brute.png 17458751 wide
+hellgate/damned_a.png 21029913 wide
+hellgate/damned_b.png 21786970 wide
+prison/convict_0.png 24160887 wide
+prison/convict_1.png 22174499 wide
+prison/convict_2.png 21571880 wide
+prison/brawler.png 15844678 wide
+prison/lifer.png 21510588 wide
+prison/guard.png 23518153 wide
+prison/riot.png 14348086 wide
+prison/marksman.png 22253426 wide
+prison/captain.png 23460634 wide
+prison/warden.png 21086630 wide
+prison/ironjaw.png 21594339 wide
+prison/livewire.png 20148433 wide
+prison/mesmera.png 16866805 wide
+prison/subject_zero.png 22301993 wide
+kree/trooper_a.png 22843683 wide glow
+kree/trooper_b.png 19942958 wide glow
+kree/guard_a.png 15563603 wide glow
+kree/guard_b.png 20351016 wide glow

@@ -107,3 +107,16 @@ Guidebook: the Sub Pen sub-section of the dungeons chapter. JEI: `projecthero.je
 - Pumps are the only puzzle; the bay doors stay welded (one clear route, no second way to flood or drain the pen).
 - No alarm code (the alarm system is being removed in v0.18.7).
 - No static state anywhere.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/sub_pen/drowned_sailor.png` | https://www.minecraftskins.com/skin/23435408/watery-grave/ |
+| `textures/entity/syndicate/sub_pen/salvage_merc.png` | https://www.minecraftskins.com/skin/22909750/wagner-mercenary/ |
+| `textures/entity/syndicate/sub_pen/salvage_gunner.png` | https://www.minecraftskins.com/skin/24456763/aquatic-assasin/ |
+| `textures/entity/syndicate/sub_pen/commander_varga.png` | https://www.minecraftskins.com/skin/15792416/anti-commander/ |

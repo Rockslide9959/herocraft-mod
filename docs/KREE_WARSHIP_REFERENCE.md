@@ -67,3 +67,16 @@ and frontal melee to 40%. All carry tag `projecthero.kree_crew`: ship fire, vent
 
 `scratchpad/v0187/gen_kree_warship.js` writes every texture, model, blockstate, skin, the commander geo/animations (checked
 against the Java tick constants) and the data files. `scratchpad/v0187/kree_lang.js` adds the en_us keys.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/kree/trooper_a.png` | https://www.minecraftskins.com/skin/22843683/starship-trooper/ |
+| `textures/entity/kree/trooper_b.png` | https://www.minecraftskins.com/skin/19942958/kree-warrior/ |
+| `textures/entity/kree/guard_a.png` | https://www.minecraftskins.com/skin/15563603/kree-soldier/ |
+| `textures/entity/kree/guard_b.png` | https://www.minecraftskins.com/skin/20351016/tell-karr-kree/ |

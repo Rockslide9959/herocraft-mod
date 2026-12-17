@@ -2,7 +2,7 @@
 
 > **v0.18.2:** the synthesised sound files described here are gone; their events play vanilla sounds now. See [SOUND_CLEANUP_V0182.md](SOUND_CLEANUP_V0182.md).
 
-> **v0.18.7:** the Vegeta path (Kakarot's path or the Prince's, picked after Vegeta's trial; Galick Gun, Final Flash, Big Bang Attack, Blue Evolved, Ultra Ego, no Kaioken/Ultra Instinct) is in [SAIYAN_VEGETA_PATH_DESIGN.md](SAIYAN_VEGETA_PATH_DESIGN.md).
+> **v0.18.7:** the Vegeta path (Kakarot's path or the Prince's, picked after Vegeta's trial; Galick Gun, Final Flash, Big Bang Attack, Blue Evolved, Ultra Ego, no Kaioken/Ultra Instinct) is in [SAIYAN_VEGETA_PATH_DESIGN.md](SAIYAN_VEGETA_PATH_DESIGN.md). Ultra Ego stacks: +5% Power and +2% toughness each, 10 max (+50% Power; shrugs off 70% bare, 90% at 10).
 
 > **v0.18.7 damage:** matched to Thor (user: "keep it matching thor as much as possible"). Supers and form beams at 100% Power: strikes up to 30, areas and big hitters 45-60, Ultra Instinct / Ultra Ego 70-100; per-hit cap 60 (100 in those forms), `SaiyanKitConfig.MAX_HIT`. Older numbers below are superseded by `SaiyanKitSupers` / `SaiyanKitSignature`. Spirit Bomb and Final Flash unchanged.
 

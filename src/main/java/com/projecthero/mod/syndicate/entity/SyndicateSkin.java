@@ -47,6 +47,10 @@ public enum SyndicateSkin {
 	VAULT_WARDEN_KROSS("vault/warden_kross", false),
 	/** v0.17.7 The Vault: the Riot Captain -- the riot kit in white and gold, captain chevrons, a striped helmet (over {@code thug_c}). */
 	VAULT_RIOT_CAPTAIN("vault/riot_captain", false),
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/syndicate/sub_pen/salvage_merc.png <- https://www.minecraftskins.com/skin/22909750/wagner-mercenary/
+	//   textures/entity/syndicate/sub_pen/salvage_gunner.png <- https://www.minecraftskins.com/skin/24456763/aquatic-assasin/
+	//   textures/entity/syndicate/sub_pen/commander_varga.png <- https://www.minecraftskins.com/skin/15792416/anti-commander/
 	/** v0.18.7 Sunken Submarine Pen: a salvage mercenary -- orange/black dry suit, diving mask (over {@code thug_c}, {@code scratchpad/v0187/gen_sub_pen.js}). */
 	SUB_PEN_MERC("sub_pen/salvage_merc", false),
 	/** v0.18.7 Sunken Submarine Pen: a salvage gunner -- the merc dry suit with a grey harness and a blue mask. */

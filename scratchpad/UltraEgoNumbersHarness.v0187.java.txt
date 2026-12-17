@@ -1,0 +1,240 @@
+// TEMP-HARNESS copy (v0.18.7 Ultra Ego numbers: +5% Power and +2% toughness a stack, 70% bare -> 90% at 10). Stills of the Ego meter at
+// 0 / 5 / 10 stacks, the form wheel, the I menu Forms tab and the Guidebook's Ultra Ego entry; logs a 20 magic hit at 0 and 10 stacks.
+//   node scratchpad/vegeta_film_harness_v0187.js install UltraEgoNumbersHarness UltraEgoNumbersCamMixin
+//   write run/ultraegonumbers.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove UltraEgoNumbersHarness UltraEgoNumbersCamMixin
+// Closes itself; a watchdog halts the JVM after 4 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.client.gui.PowerInfoScreen;
+import com.projecthero.mod.client.saiyan.SaiyanFormWheelScreen;
+import com.projecthero.mod.saiyan.Saiyan;
+import com.projecthero.mod.saiyan.SaiyanForm;
+import com.projecthero.mod.saiyan.SaiyanForms;
+import com.projecthero.mod.saiyan.SaiyanPath;
+import com.projecthero.mod.saiyan.SaiyanUltraEgo;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/ultraegonumbers.flag = "<out dir>". */
+public final class UltraEgoNumbersHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("ultraegonumbers.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(UltraEgoNumbersHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(240_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "ultraegonumbers-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		p.serverLevel().setDayTime(6000L);
+		p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		p.serverLevel().getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+		Saiyan.grant(p);
+		SaiyanPath.set(p, true);
+		SaiyanForms.unlockAll(p, true);
+		SaiyanForms.set(p, SaiyanForm.ULTRA_EGO);
+	}
+
+	/** A 20 magic hit (past armour, not difficulty-scaled), logged: 6 bare, 2 at 10 stacks. */
+	private static void probe(ServerPlayer p, String what) {
+		p.setHealth(p.getMaxHealth());
+		p.invulnerableTime = 0;
+		float before = p.getHealth();
+		p.hurt(p.damageSources().magic(), 20f);
+		System.out.println("[HARNESS] " + what + ": stacks=" + SaiyanUltraEgo.stacks(p) + " tough=" + SaiyanUltraEgo.tough(p) + " power=" + Saiyan.power(p)
+				+ " took=" + (before - p.getHealth()) + " of 20");
+		p.setHealth(p.getMaxHealth());
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camY = 1.1;
+			camRel = new Vec3(2.6, 0.5, -3.2);
+			server(mc, p -> probe(p, "bare"));
+		});
+		at(30, () -> shot(mc, "01_hud_0_stacks"));
+		at(32, () -> server(mc, p -> SaiyanUltraEgo.add(p, 5)));
+		at(44, () -> shot(mc, "02_hud_5_stacks"));
+		at(46, () -> server(mc, p -> SaiyanUltraEgo.add(p, 5)));
+		at(58, () -> shot(mc, "03_hud_10_stacks"));
+		at(60, () -> server(mc, p -> probe(p, "ten")));
+		at(64, () -> server(mc, p -> SaiyanUltraEgo.add(p, 10)));
+		// the form wheel on Ultra Ego (the current form, nothing hovered)
+		at(66, () -> {
+			SaiyanFormWheelScreen.stayOpen = true;
+			mc.setScreen(new SaiyanFormWheelScreen());
+		});
+		at(80, () -> shot(mc, "04_form_wheel_ultra_ego"));
+		// the I menu Forms tab, scrolled to Ultra Ego
+		at(84, () -> {
+			mc.setScreen(null);
+			SaiyanFormWheelScreen.stayOpen = false;
+			mc.setScreen(new PowerInfoScreen(false, 1));
+		});
+		at(92, () -> {
+			if (mc.screen instanceof PowerInfoScreen s) {
+				System.out.println("[HARNESS] forms tab scroll " + s.scrollTo("shrugs off 70-90"));
+			}
+		});
+		at(104, () -> shot(mc, "05_i_menu_forms_ultra_ego"));
+		// the Guidebook: search "ultra ego", then open the first hit
+		at(108, () -> {
+			mc.setScreen(null);
+			HeroPackGuideScreen.open();
+		});
+		at(116, () -> {
+			for (char ch : "ultra ego".toCharArray()) {
+				mc.screen.charTyped(ch, 0);
+			}
+		});
+		at(128, () -> shot(mc, "06_guide_search_ultra_ego"));
+		at(130, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0));
+		at(144, () -> shot(mc, "07_guide_ultra_ego_entry"));
+		at(146, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_DOWN, 0, 0));
+		at(158, () -> shot(mc, "08_guide_ultra_ego_entry_next"));
+		at(164, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(UltraEgoNumbersHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, UltraEgoNumbersHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ULTRAEGO_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -114,3 +114,15 @@ counts are unchanged. JEI info: Tide Charm, Tide Shrine, Spike Coral, Urchin Tra
 ## Statics
 
 None. `ServerStateReset` needs nothing: the cycle is in the engine's block entity, the boss state in the entity.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/coral_temple/cultist_acolyte.png` | https://www.minecraftskins.com/skin/22922033/cryogenic-cultist/ |
+| `textures/entity/coral_temple/cultist_harpooner.png` | https://www.minecraftskins.com/skin/23523031/unknown-cultist/ |
+| `textures/entity/coral_temple/tide_priestess.png` | https://www.minecraftskins.com/skin/14001943/--sea-witch-sybil--/ |

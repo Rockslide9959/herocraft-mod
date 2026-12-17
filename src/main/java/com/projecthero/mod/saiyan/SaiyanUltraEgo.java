@@ -17,7 +17,13 @@ public final class SaiyanUltraEgo {
 	/** Progress keys: the stacks now, the game time of the last stack-giving blow (or decay step). */
 	public static final String STACKS = "ego", LAST = "egot";
 	public static final int MAX = 10;
-	public static final float PER_STACK = 0.03f;
+	/** v0.18.7 (user: "a maximum of a 50% increase"): +5% Power a stack, +50% at {@link #MAX} (was +3%, +30%). */
+	public static final float PER_STACK = 0.05f;
+	/**
+	 * v0.18.7 (user: "shrug off 70% of damage without stacks and 90% of damage with max stacks"): the share of a hit Ultra Ego shrugs off
+	 * is {@link SaiyanForm#ULTRA_EGO}'s 0.70 plus {@link #TOUGH_PER_STACK} a stack, never past {@link #TOUGH_MAX}.
+	 */
+	public static final float TOUGH_PER_STACK = 0.02f, TOUGH_MAX = 0.90f;
 	/** Ticks between two stack-giving blows, ticks before they start to fall, ticks per stack lost. */
 	public static final int GAP = 5, HOLD = 80, DECAY = 20;
 	/** Ultra Ego Burst (hold Z): the stacks it gives. */
@@ -35,6 +41,16 @@ public final class SaiyanUltraEgo {
 	/** The extra Power % the stacks give. Client-safe. */
 	public static float bonus(Player p) {
 		return stacks(p) * PER_STACK;
+	}
+
+	/** The share of each hit shrugged off in Ultra Ego now: 70% bare, +2% a stack, 90% at 10 ({@code SaiyanDamage.toughen}). Client-safe. */
+	public static float tough(Player p) {
+		return Math.min(TOUGH_MAX, SaiyanForm.ULTRA_EGO.tough + stacks(p) * TOUGH_PER_STACK);
+	}
+
+	/** How the menus write Ultra Ego's toughness: "70-90". */
+	public static String toughRange() {
+		return Math.round(SaiyanForm.ULTRA_EGO.tough * 100f) + "-" + Math.round(TOUGH_MAX * 100f);
 	}
 
 	/** A landed blow on a Saiyan ({@code SaiyanDamage.afterDamage}). */

@@ -105,3 +105,17 @@ No beams (so no `BeamClash`). Death: 60-tick slump, then `RigClearing.bossDefeat
 `AbyssalRigGameTests` (own batches, built 60 blocks up): builds whole; doors need every valve; the tube implodes and
 drains and an emitter shocks a swimmer but not the crew; Benthos's threat table turns to the bigger hitter and his
 death leaves two Tier 4 vaults.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/abyssal_rig/diver_a.png` | https://www.minecraftskins.com/skin/15071566/deap-sea-diver/ |
+| `textures/entity/abyssal_rig/diver_b.png` | https://www.minecraftskins.com/skin/22213471/sea-strider/ |
+| `textures/entity/abyssal_rig/diver_chief.png` | https://www.minecraftskins.com/skin/23798735/--deep-sea-diver--/ |
+| `textures/entity/abyssal_rig/mutant_angler.png` | https://www.minecraftskins.com/skin/21251313/anglerfish--deep-sea-explorers-/ |
+| `textures/entity/abyssal_rig/mutant_eel.png` | https://www.minecraftskins.com/skin/22930265/green-eel/ |

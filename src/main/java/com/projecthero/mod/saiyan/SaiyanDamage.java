@@ -92,6 +92,11 @@ public final class SaiyanDamage {
 
 	/** What a landed hit is worth to a Saiyan in their form. From {@code Player.actuallyHurt}, which each hit reaches exactly once. */
 	public static float toughen(Player victim, DamageSource source, float amount) {
-		return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Saiyan.hasPower(victim) ? amount : amount * (1f - Saiyan.form(victim).tough);
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !Saiyan.hasPower(victim)) {
+			return amount;
+		}
+		SaiyanForm form = Saiyan.form(victim);
+		// v0.18.7: Ultra Ego toughens with its stacks (70% bare, 90% at 10). This runs after the difficulty scaling, once a hit, like every form.
+		return amount * (1f - (form == SaiyanForm.ULTRA_EGO ? SaiyanUltraEgo.tough(victim) : form.tough));
 	}
 }

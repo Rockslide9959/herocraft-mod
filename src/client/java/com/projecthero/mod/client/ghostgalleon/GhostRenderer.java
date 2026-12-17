@@ -25,6 +25,10 @@ import net.minecraft.world.entity.Mob;
  * drawn 1.2x and poses from his synced move ({@link GhostModel}); everyone bobs gently as they drift.
  */
 public class GhostRenderer<T extends Mob> extends HumanoidMobRenderer<T, PlayerModel<T>> {
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/ghost_galleon/ghost_pirate_a.png <- https://www.minecraftskins.com/skin/20619874/demon-pirate-ghost/
+	//   textures/entity/ghost_galleon/ghost_pirate_b.png <- https://www.minecraftskins.com/skin/24285407/ghost-pirate--zqxp2-0-follower-palette-contest-/
+	//   textures/entity/ghost_galleon/ghost_captain.png <- https://www.minecraftskins.com/skin/18829108/captain-dark-prismarine/
 	static final ResourceLocation[] PIRATE = { tex("ghost_pirate_a"), tex("ghost_pirate_b") };
 	static final ResourceLocation[] PIRATE_GLOW = { tex("ghost_pirate_a_glow"), tex("ghost_pirate_b_glow") };
 	static final ResourceLocation CAPTAIN = tex("ghost_captain");

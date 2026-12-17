@@ -18,6 +18,17 @@ import net.minecraft.resources.ResourceLocation;
  * wear her skin. Marksmen hold their crossbow up when they hunt, brawlers lead with both fists.
  */
 public class PrisonMobRenderer extends HumanoidMobRenderer<PrisonMob, PrisonMobRenderer.Model> {
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/prison/convict_0.png <- https://www.minecraftskins.com/skin/24160887/---prisoner---/
+	//   textures/entity/prison/convict_1.png <- https://www.minecraftskins.com/skin/22174499/the-coffee-class-inmate/
+	//   textures/entity/prison/convict_2.png <- https://www.minecraftskins.com/skin/21571880/prisoner-steve---xbox-360-default-skins/
+	//   textures/entity/prison/brawler.png <- https://www.minecraftskins.com/skin/15844678/boxer-3d/
+	//   textures/entity/prison/lifer.png <- https://www.minecraftskins.com/skin/21510588/weird-prison-member/
+	//   textures/entity/prison/guard.png <- https://www.minecraftskins.com/skin/23518153/policeman/
+	//   textures/entity/prison/riot.png <- https://www.minecraftskins.com/skin/14348086/swat/
+	//   textures/entity/prison/marksman.png <- https://www.minecraftskins.com/skin/22253426/u-s--tactical-police-team/
+	//   textures/entity/prison/captain.png <- https://www.minecraftskins.com/skin/23460634/united-states-of-america---new-jersey---state-police---trooper---law-enforcement/
+	//   textures/entity/prison/warden.png <- https://www.minecraftskins.com/skin/21086630/stanley-ferguson/
 	private static final ResourceLocation[] CONVICTS = { skin("convict_0"), skin("convict_1"), skin("convict_2") };
 	private static final ResourceLocation[] SKINS = new ResourceLocation[PrisonMob.Kind.values().length];
 
