@@ -485,7 +485,7 @@ public final class MobPhotoHarness implements ClientModInitializer {
 		at(k, () -> server(mc, p -> teleport(p, Vec3.atCenterOf(O).add(0, 2, 10), Vec3.atCenterOf(O))));
 		at(k + 20, () -> server(mc, p -> studio(p.serverLevel())));
 		k += 100;
-		// optional run/mobphoto.only = <dungeon>: no stills, only that dungeon's lineup (re-shoots)
+		// optional run/mobphoto.only = <dungeon>[,<dungeon>...]: only those dungeons (stills + lineups), for re-shoots
 		String only = null;
 		try {
 			only = Files.exists(Path.of("mobphoto.only")) ? Files.readString(Path.of("mobphoto.only")).trim() : null;
@@ -493,7 +493,11 @@ public final class MobPhotoHarness implements ClientModInitializer {
 			only = null;
 		}
 		Map<String, Integer> index = new LinkedHashMap<>();
-		for (Spec s : only != null ? List.<Spec>of() : SPECS) {
+		final List<String> onlyList = only == null ? null : List.of(only.split(","));
+		for (Spec s : SPECS) {
+			if (onlyList != null && !onlyList.contains(s.dungeon)) {
+				continue;
+			}
 			int n = index.merge(s.dungeon, 1, Integer::sum);
 			String base = s.dungeon + "__" + String.format("%02d", n) + "_" + s.id;
 			at(k, () -> server(mc, p -> {
@@ -530,7 +534,7 @@ public final class MobPhotoHarness implements ClientModInitializer {
 		k += 40;
 		Map<String, List<Spec>> byDungeon = new LinkedHashMap<>();
 		for (Spec s : SPECS) {
-			if (only != null && !only.equals(s.dungeon)) {
+			if (onlyList != null && !onlyList.contains(s.dungeon)) {
 				continue;
 			}
 			byDungeon.computeIfAbsent(s.dungeon, x -> new ArrayList<>()).add(s);

@@ -37,6 +37,10 @@ public class AtlanteanSoldier extends Drowned {
 	private static final EntityDataAccessor<Byte> DATA_SKIN = SynchedEntityData.defineId(AtlanteanSoldier.class, EntityDataSerializers.BYTE);
 	public static final String TAG = "projecthero.atlantis_guard";
 
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/atlantis/soldier_a.png <- https://www.minecraftskins.com/skin/18002234/atlantean-guard--atlantis-will-rise---ce-/
+	//   textures/entity/atlantis/soldier_b.png <- https://www.minecraftskins.com/skin/18707396/undead-atlantean/
+	//   textures/entity/atlantis/tide_captain.png <- https://www.minecraftskins.com/skin/14313308/knight-of-atlantis/
 	public enum Skin {
 		SOLDIER_A("soldier_a"), SOLDIER_B("soldier_b"), CAPTAIN("tide_captain");
 

@@ -80,3 +80,26 @@ richer. New items: Security Keycard, Warden's Keycard, **Shock Baton** (stun on 
 
 `SupervillainPrisonGameTests`: full build + puzzle + vault; keycards; shock floor; grate; threat switching; phase 2; one
 move per villain.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/prison/convict_0.png` | https://www.minecraftskins.com/skin/24160887/---prisoner---/ |
+| `textures/entity/prison/convict_1.png` | https://www.minecraftskins.com/skin/22174499/the-coffee-class-inmate/ |
+| `textures/entity/prison/convict_2.png` | https://www.minecraftskins.com/skin/21571880/prisoner-steve---xbox-360-default-skins/ |
+| `textures/entity/prison/brawler.png` | https://www.minecraftskins.com/skin/15844678/boxer-3d/ |
+| `textures/entity/prison/lifer.png` | https://www.minecraftskins.com/skin/21510588/weird-prison-member/ |
+| `textures/entity/prison/guard.png` | https://www.minecraftskins.com/skin/23518153/policeman/ |
+| `textures/entity/prison/riot.png` | https://www.minecraftskins.com/skin/14348086/swat/ |
+| `textures/entity/prison/marksman.png` | https://www.minecraftskins.com/skin/22253426/u-s--tactical-police-team/ |
+| `textures/entity/prison/captain.png` | https://www.minecraftskins.com/skin/23460634/united-states-of-america---new-jersey---state-police---trooper---law-enforcement/ |
+| `textures/entity/prison/warden.png` | https://www.minecraftskins.com/skin/21086630/stanley-ferguson/ |
+| `textures/entity/prison/ironjaw.png` | https://www.minecraftskins.com/skin/21594339/cell-operative-juggernaut--transparent-visor-/ |
+| `textures/entity/prison/livewire.png` | https://www.minecraftskins.com/skin/20148433/-l--electro-man--l-/ |
+| `textures/entity/prison/mesmera.png` | https://www.minecraftskins.com/skin/16866805/captain-mindseye/ |
+| `textures/entity/prison/subject_zero.png` | https://www.minecraftskins.com/skin/22301993/varkolyn-abomination/ |

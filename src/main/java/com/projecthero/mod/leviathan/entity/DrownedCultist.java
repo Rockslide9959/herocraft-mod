@@ -62,6 +62,10 @@ public class DrownedCultist extends SyndicateThug {
 	public static final int PRIEST_HEAL_INTERVAL = 100;
 	public static final float PRIEST_HEAL = 4.0f;
 
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/leviathan/cultist_a.png <- https://www.minecraftskins.com/skin/16853235/ocean-cultist-remastered/
+	//   textures/entity/leviathan/bonemask.png <- https://www.minecraftskins.com/skin/24065080/skull-face/
+	//   textures/entity/leviathan/tide_priest.png <- https://www.minecraftskins.com/skin/23438758/drowned-man--with-driftwood-crown-/
 	public enum Kind {
 		CULTIST("cultist_a", 34, 6, 5.5, 0.30), BONEMASK("bonemask", 46, 10, 7.0, 0.26), PRIEST("tide_priest", 30, 4, 4.0, 0.30);
 

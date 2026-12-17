@@ -45,6 +45,9 @@ import net.minecraft.world.level.ServerLevelAccessor;
  */
 public class RigMutant extends Drowned {
 	private static final EntityDataAccessor<Boolean> DATA_EEL = SynchedEntityData.defineId(RigMutant.class, EntityDataSerializers.BOOLEAN);
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/abyssal_rig/mutant_angler.png <- https://www.minecraftskins.com/skin/21251313/anglerfish--deep-sea-explorers-/
+	//   textures/entity/abyssal_rig/mutant_eel.png <- https://www.minecraftskins.com/skin/22930265/green-eel/
 	public static final ResourceLocation ANGLER = ProjectHeroMod.id("textures/entity/abyssal_rig/mutant_angler.png");
 	public static final ResourceLocation EEL = ProjectHeroMod.id("textures/entity/abyssal_rig/mutant_eel.png");
 	public static final float EEL_SHOCK = 2.0f;

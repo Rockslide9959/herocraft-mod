@@ -80,3 +80,15 @@ Two reliquary Tier 4 vaults, the secret-chamber Tier 4 vault, the Tier 3 cult-ro
 ## State
 
 `LeviathanState` (SavedData `projecthero_leviathan_graveyards`). No static collections, so nothing for `ServerStateReset`.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/leviathan/cultist_a.png` | https://www.minecraftskins.com/skin/16853235/ocean-cultist-remastered/ |
+| `textures/entity/leviathan/bonemask.png` | https://www.minecraftskins.com/skin/24065080/skull-face/ |
+| `textures/entity/leviathan/tide_priest.png` | https://www.minecraftskins.com/skin/23438758/drowned-man--with-driftwood-crown-/ |

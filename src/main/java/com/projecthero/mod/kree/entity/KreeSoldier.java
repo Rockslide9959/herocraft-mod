@@ -67,6 +67,11 @@ public class KreeSoldier extends Monster {
 	}
 
 	/** The soldier skins, {@code textures/entity/kree/<name>.png} (+ {@code _glow}), painted by {@code scratchpad/v0187/gen_kree_warship.js}. */
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/kree/trooper_a.png <- https://www.minecraftskins.com/skin/22843683/starship-trooper/
+	//   textures/entity/kree/trooper_b.png <- https://www.minecraftskins.com/skin/19942958/kree-warrior/
+	//   textures/entity/kree/guard_a.png <- https://www.minecraftskins.com/skin/15563603/kree-soldier/
+	//   textures/entity/kree/guard_b.png <- https://www.minecraftskins.com/skin/20351016/tell-karr-kree/
 	public enum Skin {
 		TROOPER_A("trooper_a"), TROOPER_B("trooper_b"), GUARD_A("guard_a"), GUARD_B("guard_b");
 

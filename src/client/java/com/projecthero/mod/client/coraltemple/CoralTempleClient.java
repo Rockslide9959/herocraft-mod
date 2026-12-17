@@ -45,6 +45,9 @@ public final class CoralTempleClient {
 
 	/** A Tide Cultist: the wide player model in its kind's skin; harpooners raise the trident to throw like a Drowned. */
 	public static final class CultistRenderer extends HumanoidMobRenderer<TideCultist, CultistRenderer.Model> {
+		// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+		//   textures/entity/coral_temple/cultist_acolyte.png <- https://www.minecraftskins.com/skin/22922033/cryogenic-cultist/
+		//   textures/entity/coral_temple/cultist_harpooner.png <- https://www.minecraftskins.com/skin/23523031/unknown-cultist/
 		private static final Map<TideCultist.Kind, ResourceLocation> SKINS = new EnumMap<>(TideCultist.Kind.class);
 
 		static {
@@ -113,6 +116,8 @@ public final class CoralTempleClient {
 
 	/** The Tide Priestess: slim arms, x1.25 (her SCALE attribute), posed from her action. */
 	public static final class PriestessRenderer extends HumanoidMobRenderer<TidePriestess, PriestessRenderer.Model> {
+		// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+		//   textures/entity/coral_temple/tide_priestess.png <- https://www.minecraftskins.com/skin/14001943/--sea-witch-sybil--/
 		private static final ResourceLocation SKIN = ProjectHeroMod.id("textures/entity/coral_temple/tide_priestess.png");
 
 		public PriestessRenderer(EntityRendererProvider.Context ctx) {

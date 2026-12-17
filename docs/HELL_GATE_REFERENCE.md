@@ -98,3 +98,17 @@ a burning chain 16 blocks: 6 damage + fire, pulls small targets to you or you to
 
 `HellfireVentBlockEntity` / `SoulChainAnchorBlockEntity` keep no static collections of worlds or entities; nothing new for
 `ServerStateReset`.
+
+## Skins (v0.18.7 retexture)
+
+The player-model mobs wear hand-made skins borrowed from The Skindex (they ship publicly, like every borrowed skin).
+Slim-armed skins on a wide model had their arms widened; `_glow` layers are built from each skin's bright head pixels
+(`scratchpad/v0187/install_skins_v0187.js`). Review stills: `docs/screenshots/v0.18.7/dungeon_mob_skins/`.
+
+| Texture | Source |
+|---|---|
+| `textures/entity/hellgate/demon_a.png` | https://www.minecraftskins.com/skin/20205708/brute/ |
+| `textures/entity/hellgate/demon_b.png` | https://www.minecraftskins.com/skin/24134629/demon-steve-brute/ |
+| `textures/entity/hellgate/demon_brute.png` | https://www.minecraftskins.com/skin/17458751/crimson-noir-emperor/ |
+| `textures/entity/hellgate/damned_a.png` | https://www.minecraftskins.com/skin/21029913/trapped-souls----ce/ |
+| `textures/entity/hellgate/damned_b.png` | https://www.minecraftskins.com/skin/21786970/a-lost-soul---/ |

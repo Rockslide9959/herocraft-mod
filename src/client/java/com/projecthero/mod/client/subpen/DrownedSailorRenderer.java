@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
  * waterlogged naval uniform, with its held trident / cutlass and any armour.
  */
 public class DrownedSailorRenderer extends HumanoidMobRenderer<DrownedSailor, PlayerModel<DrownedSailor>> {
+	// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+	//   textures/entity/sub_pen/drowned_sailor.png <- https://www.minecraftskins.com/skin/23435408/watery-grave/
 	public static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/sub_pen/drowned_sailor.png");
 
 	public DrownedSailorRenderer(EntityRendererProvider.Context ctx) {

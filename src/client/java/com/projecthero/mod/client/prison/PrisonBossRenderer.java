@@ -20,6 +20,11 @@ import net.minecraft.util.Mth;
  * v0.18.7: the prison's escaped villains on the player model (their size comes from the SCALE attribute), each posed
  * from its synced move: Ironjaw, Livewire, Mesmera and Subject Zero ({@code textures/entity/prison/<name>.png}).
  */
+// v0.18.7 borrowed skins (The Skindex, shipped publicly like every other skin; the _glow layers are made from them):
+//   textures/entity/prison/ironjaw.png <- https://www.minecraftskins.com/skin/21594339/cell-operative-juggernaut--transparent-visor-/
+//   textures/entity/prison/livewire.png <- https://www.minecraftskins.com/skin/20148433/-l--electro-man--l-/
+//   textures/entity/prison/mesmera.png <- https://www.minecraftskins.com/skin/16866805/captain-mindseye/
+//   textures/entity/prison/subject_zero.png <- https://www.minecraftskins.com/skin/22301993/varkolyn-abomination/
 public class PrisonBossRenderer<T extends PrisonBoss> extends HumanoidMobRenderer<T, PrisonBossRenderer.Model<T>> {
 	@FunctionalInterface
 	public interface Pose<T extends PrisonBoss> {
