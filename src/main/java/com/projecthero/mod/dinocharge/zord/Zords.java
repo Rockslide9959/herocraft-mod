@@ -65,6 +65,13 @@ public final class Zords {
 	public static final String V_ZHOLD = "dc_zhold";
 	public static final String V_VHOLD = "dc_vhold";
 	public static final String V_ASSIST = "dc_mz_assist_at";
+	/**
+	 * v0.18.7 review: when each Zord move ({@code core_zcd_<i>}) and Megazord move ({@code core_mzcd_<i>}) is ready again. The
+	 * cooldowns used to live only on the entities, so a split and a new formation (about 13 s) brought the 85-damage Final Strike
+	 * and every Zord finisher straight back; now they go onto the Ranger when the entity leaves and come back with the next one.
+	 */
+	public static final String V_ZCD = "core_zcd_";
+	public static final String V_MZCD = "core_mzcd_";
 
 	private Zords() {
 	}
@@ -316,6 +323,7 @@ public final class Zords {
 			return null;
 		}
 		Rangers.setVal(player, V_OUT, z.getId() + 1L);
+		restoreCooldowns(player, z);
 		sl.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("message.projecthero.dinocharge.zord_call", Rangers.rangerName(e),
 				Component.translatable("entity.projecthero.zord." + ZordEntity.modelId(e.zord))).withStyle(ChatFormatting.GOLD), false);
 		sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2f, 1.4f);
@@ -379,6 +387,7 @@ public final class Zords {
 	public static void dismiss(ZordEntity z, boolean cooldown, boolean instant) {
 		ServerPlayer owner = z.ownerPlayer();
 		if (owner != null && zordOf(owner) == z) {
+			keepCooldowns(owner, z);
 			Rangers.setVal(owner, V_OUT, 0L);
 			if (cooldown) {
 				setReady(owner, DISMISS_COOLDOWN);
@@ -401,6 +410,7 @@ public final class Zords {
 		z.setHealth(1f);
 		ServerPlayer owner = z.ownerPlayer();
 		if (owner != null && zordOf(owner) == z) {
+			keepCooldowns(owner, z);
 			Rangers.setVal(owner, V_OUT, 0L);
 			setReady(owner, WRECK_COOLDOWN);
 			Rangers.say(owner, "message.projecthero.dinocharge.zord_wrecked", ChatFormatting.RED, WRECK_COOLDOWN / 20);
@@ -411,6 +421,58 @@ public final class Zords {
 	static void setReady(ServerPlayer owner, int ticks) {
 		long at = owner.level().getGameTime() + ticks;
 		Rangers.edit(owner, n -> n.vals.put(V_READY, Math.max(n.val(V_READY), at)));
+	}
+
+	/** The Zord is leaving (home, wrecked, into the Megazord): its move cooldowns stay with its Ranger ({@link #V_ZCD}). */
+	public static void keepCooldowns(ServerPlayer owner, ZordEntity z) {
+		long now = owner.level().getGameTime();
+		Rangers.edit(owner, n -> {
+			for (int i = 0; i < ZordEntity.moveCount(); i++) {
+				long at = z.readyAt(i);
+				if (at > now) {
+					n.vals.put(V_ZCD + i, at);
+				} else {
+					n.vals.remove(V_ZCD + i);
+				}
+			}
+		});
+	}
+
+	/** The Megazord is going (split, destroyed, its pilot gone): its move cooldowns stay with the pilot ({@link #V_MZCD}). */
+	public static void keepCooldowns(ServerPlayer pilot, MegazordEntity mz) {
+		long now = pilot.level().getGameTime();
+		Rangers.edit(pilot, n -> {
+			for (int i = 0; i < MegazordEntity.moveCount(); i++) {
+				long at = mz.readyAt(i);
+				if (at > now) {
+					n.vals.put(V_MZCD + i, at);
+				} else {
+					n.vals.remove(V_MZCD + i);
+				}
+			}
+		});
+	}
+
+	static void restoreCooldowns(ServerPlayer owner, ZordEntity z) {
+		RangerState s = Rangers.state(owner);
+		long now = owner.level().getGameTime();
+		for (int i = 0; i < ZordEntity.moveCount(); i++) {
+			long at = s.val(V_ZCD + i);
+			if (at > now) {
+				z.setReadyAt(i, at);
+			}
+		}
+	}
+
+	static void restoreCooldowns(ServerPlayer pilot, MegazordEntity mz) {
+		RangerState s = Rangers.state(pilot);
+		long now = pilot.level().getGameTime();
+		for (int i = 0; i < MegazordEntity.moveCount(); i++) {
+			long at = s.val(V_MZCD + i);
+			if (at > now) {
+				mz.setReadyAt(i, at);
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- formation
@@ -478,10 +540,12 @@ public final class Zords {
 			members.add(new MegazordEntity.Member(z.ownerId(), z.kind(), z.getHealth() / z.getMaxHealth(), primary));
 		}
 		mz.setup(caller, members);
+		restoreCooldowns(caller, mz);
 		sl.addFreshEntity(mz);
 		for (ZordEntity z : team) {
 			ServerPlayer o = z.ownerPlayer();
 			if (o != null && zordOf(o) == z) {
+				keepCooldowns(o, z);
 				Rangers.setVal(o, V_OUT, 0L);
 				Rangers.setVal(o, V_MZ, mz.getId() + 1L);
 			}
@@ -500,6 +564,13 @@ public final class Zords {
 			return;
 		}
 		ServerLevel sl = (ServerLevel) mz.level();
+		ServerPlayer pilot = mz.pilot();
+		if (pilot != null) {
+			keepCooldowns(pilot, mz);
+		}
+		// v0.18.7 review: the Zords come back with the Megazord's damage (a split used to hand back healthy Zords, so splitting
+		// a nearly-destroyed Megazord dodged the 5-minute wreck cooldown and healed everyone)
+		float mzFrac = Math.max(0f, mz.getHealth() / mz.getMaxHealth());
 		List<ServerPlayer> riders = new ArrayList<>();
 		for (Entity p : mz.getPassengers()) {
 			if (p instanceof ServerPlayer sp) {
@@ -526,7 +597,8 @@ public final class Zords {
 				continue;
 			}
 			z.setState(ZordEntity.STATE_ACTIVE);
-			z.setHealth(Math.max(1f, z.getMaxHealth() * Math.max(0.1f, m.healthFraction())));
+			z.setHealth(Math.max(1f, z.getMaxHealth() * Math.max(0.1f, Math.min(m.healthFraction(), mzFrac))));
+			restoreCooldowns(owner, z);
 			ZordFx.burst(z, 40);
 			Rangers.edit(owner, s -> {
 				s.vals.remove(V_MZ);
@@ -546,6 +618,9 @@ public final class Zords {
 			return;
 		}
 		ServerLevel sl = (ServerLevel) mz.level();
+		if (mz.pilot() != null) {
+			keepCooldowns(mz.pilot(), mz);
+		}
 		mz.ejectPassengers();
 		for (MegazordEntity.Member m : mz.members()) {
 			ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(m.owner());
@@ -562,6 +637,9 @@ public final class Zords {
 	/** Leave the Megazord with nobody losing anything (logout of the pilot, dimension change): no cooldown, Zords not returned. */
 	static void dissolveMegazord(MegazordEntity mz) {
 		ServerLevel sl = (ServerLevel) mz.level();
+		if (mz.pilot() != null) {
+			keepCooldowns(mz.pilot(), mz);
+		}
 		mz.ejectPassengers();
 		for (MegazordEntity.Member m : mz.members()) {
 			ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(m.owner());

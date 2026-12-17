@@ -219,7 +219,7 @@ public final class MegazordActions {
 		// glow charge 1.2 s - 2.75 s, the slash lands at 3.0 s
 		if (age >= 24 && age <= 55) {
 			Vec3 tip = mz.swordTip();
-			Vec3 hilt = mz.local(3.6, 9, 1);
+			Vec3 hilt = mz.local(-3.6, 9, 1); // v0.18.7 review: the right hand (it glowed at the empty left one)
 			for (Kind k : Kind.values()) {
 				if (mz.hasKind(k)) {
 					double a = age * 0.4 + k.ordinal() * Math.PI * 2 / 5;

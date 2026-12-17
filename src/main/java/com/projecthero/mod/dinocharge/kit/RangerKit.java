@@ -424,6 +424,12 @@ public abstract class RangerKit implements RangerKitApi {
 		if (player.tickCount % 20 == 0) {
 			updateBond(player);
 		}
+		if (player.tickCount % 200 == 0) {
+			// v0.18.7 review: drop finished Hunter's Marks (a mark was only removed when that creature was hit again, so the map
+			// grew for the whole session)
+			long t = now(player);
+			MARKED.values().removeIf(until -> until < t);
+		}
 		if (DinoCharge.superCharged(player) && player.tickCount % 4 == 0) {
 			RangerCombat.glow(player, player.position().add(0, 1.0, 0), 2, 0.4);
 		}

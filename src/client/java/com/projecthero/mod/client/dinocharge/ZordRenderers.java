@@ -151,7 +151,7 @@ public final class ZordRenderers {
 			if (mz.hasFlag(MegazordEntity.FLAG_FINAL)) {
 				// the sword's Energem glow
 				Vec3 tip = mz.swordTip().subtract(mz.position());
-				Vec3 hilt = mz.local(3.6, 9, 1).subtract(mz.position());
+				Vec3 hilt = mz.local(-3.6, 9, 1).subtract(mz.position()); // v0.18.7 review: the right hand
 				float k = 0.6f + 0.4f * Mth.sin((mz.tickCount + partial) * 0.8f);
 				RecalFx.beam(pose, buffers, hilt, tip, 1.6f, 0xFFFFFF, 0xFFD040, k);
 			}

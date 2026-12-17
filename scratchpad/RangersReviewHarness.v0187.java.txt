@@ -1,0 +1,1118 @@
+// TEMP-HARNESS copy (v0.18.7 Power Rangers release review: every Ranger's suit, morph and twelve moves on the real keys, a
+// first-person clip each, every Zord's summon / ride / moves / dismiss / cooldown, the Megazord (hold V and the spoken phrase),
+// its moves, split and destruction, the Dino Charge Temple, the Energem Trial, the items and the Guidebook chapter).
+//   node scratchpad/vegeta_film_harness_v0187.js install RangersReviewHarness RangersReviewCamMixin
+//   write run/rangersreview.flag = "<absolute out dir>\n<rangers|zords>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove RangersReviewHarness RangersReviewCamMixin
+// Moves go through the real key bindings (R G X Z V C + Shift), so the client key loop, the server router and the
+// auto-repeat filter all run. Every move's damage to the golems is logged as "[HARNESS] dmg <move>: ...".
+// Closes itself; a watchdog halts the JVM after 16 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.projecthero.mod.dinocharge.DinoChargeItems;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.RangerKits;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind;
+import com.projecthero.mod.dinocharge.temple.DinoTemplePiece;
+import com.projecthero.mod.dinocharge.temple.EnergemAltarBlockEntity;
+import com.projecthero.mod.dinocharge.trial.EnergemTrial;
+import com.projecthero.mod.dinocharge.zord.MegazordEntity;
+import com.projecthero.mod.dinocharge.zord.ZordEntity;
+import com.projecthero.mod.dinocharge.zord.Zords;
+import com.projecthero.mod.hero.AbilitySlot;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/rangersreview.flag = "<out dir>\n<rangers|zords>". */
+public final class RangersReviewHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, rec;
+	private static String mode = "rangers";
+	private static int recFrom, recN, recEvery = 2;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	public static volatile Vec3 camRel, camPos, camLook;
+	public static volatile double camY = 1.2;
+	private static volatile String label;
+	private static final List<IronGolem> GOLEMS = new ArrayList<>();
+	private static final List<Vec3> GOLEM_AT = new ArrayList<>();
+	private static final List<ZordEntity> STILLS = new ArrayList<>();
+	private static final float GOLEM_HP = 280f;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("rangersreview.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			if (lines.length > 1) {
+				mode = lines[1].trim();
+			}
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(RangersReviewHarness::tick);
+		HudRenderCallback.EVENT.register((g, delta) -> {
+			String l = label;
+			if (l != null && !l.isEmpty()) {
+				Minecraft mc = Minecraft.getInstance();
+				int w = mc.font.width(l);
+				g.fill(4, 4, 12 + w, 18, 0xB0000000);
+				g.drawString(mc.font, l, 8, 7, 0xFFFFE070, true);
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(960_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "rangersreview-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// ---------------------------------------------------------------- plumbing
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = now;
+		recN = 0;
+		recEvery = every;
+		System.out.println("[HARNESS] rec " + name);
+	}
+
+	private static int now;
+
+	private static Object call(Object target, String name, Object... args) {
+		for (Method m : target.getClass().getDeclaredMethods()) {
+			if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+				try {
+					m.setAccessible(true);
+					return m.invoke(target, args);
+				} catch (Exception e) {
+					System.out.println("[HARNESS] call " + name + " failed: " + e);
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void mouse(Minecraft mc, double x, double y) {
+		try {
+			double s = mc.getWindow().getGuiScale();
+			Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, x * s);
+			fy.setDouble(mc.mouseHandler, y * s);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	// ---------------------------------------------------------------- keys (the real bindings)
+
+	private static InputConstants.Key bound(KeyMapping k) {
+		return KeyBindingHelper.getBoundKeyOf(k);
+	}
+
+	private static void key(KeyMapping k, boolean on) {
+		// straight on the mapping: C is also vanilla's Save Toolbar Activator, and KeyMapping.click / set go through the
+		// one-mapping-per-key MAP, so they pressed the activator instead (every C move logged 0 in the first film)
+		k.setDown(on);
+		if (!on) {
+			KeyMapping.set(bound(k), false);
+		}
+	}
+
+	private static KeyMapping slotKey(AbilitySlot s) {
+		return ModKeyBindings.ABILITY_SLOTS[s.ordinal()];
+	}
+
+	private static void shift(Minecraft mc, boolean on) {
+		KeyMapping.set(bound(mc.options.keyShift), on);
+		mc.options.keyShift.setDown(on);
+	}
+
+	/** A tap of {@code slot} (with Shift) starting at {@code t}: shift down, press 2 ticks later, let go 3 later. */
+	private static void tap(Minecraft mc, int t, AbilitySlot slot, boolean sh) {
+		hold(mc, t, slot, sh, 3);
+	}
+
+	private static void hold(Minecraft mc, int t, AbilitySlot slot, boolean sh, int ticks) {
+		if (sh) {
+			at(t, () -> shift(mc, true));
+		}
+		at(t + 2, () -> key(slotKey(slot), true));
+		at(t + 2 + ticks, () -> key(slotKey(slot), false));
+		if (sh) {
+			at(t + 3 + ticks, () -> shift(mc, false));
+		}
+	}
+
+	private static void forward(Minecraft mc, boolean on) {
+		KeyMapping.set(bound(mc.options.keyUp), on);
+		mc.options.keyUp.setDown(on);
+	}
+
+	private static void jump(Minecraft mc, boolean on) {
+		KeyMapping.set(bound(mc.options.keyJump), on);
+		mc.options.keyJump.setDown(on);
+	}
+
+	// ---------------------------------------------------------------- the stage
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 0, false, false));
+		base = p.blockPosition();
+		for (int cx = (base.getX() - 112) >> 4; cx <= (base.getX() + 112) >> 4; cx++) {
+			for (int cz = (base.getZ() - 112) >> 4; cz <= (base.getZ() + 112) >> 4; cz++) {
+				level.setChunkForced(cx, cz, true);
+			}
+		}
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		if (p.isPassenger()) {
+			return;
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	/** Golems standing still (not bosses: 280 health), relative to {@code at}. */
+	private static void dummies(ServerPlayer p, Vec3 at, double[][] spots) {
+		for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(160))) {
+			g.discard();
+		}
+		GOLEMS.clear();
+		GOLEM_AT.clear();
+		for (double[] s : spots) {
+			IronGolem g = EntityType.IRON_GOLEM.create(p.serverLevel());
+			g.setNoAi(true);
+			g.moveTo(at.x + s[0], at.y, at.z + s[1], 0f, 0f);
+			g.getAttribute(Attributes.MAX_HEALTH).setBaseValue(GOLEM_HP);
+			g.setHealth(GOLEM_HP);
+			p.serverLevel().addFreshEntity(g);
+			GOLEMS.add(g);
+			GOLEM_AT.add(new Vec3(at.x + s[0], at.y, at.z + s[1]));
+		}
+	}
+
+	private static final double[][] NEAR = { { 0, -3.5 }, { -2.5, -5.5 }, { 2.5, -5.5 }, { 0, -9 } };
+	private static final double[][] ZORD_SPOTS = { { 0, -12 }, { -4, -15 }, { 4, -15 }, { 0, -20 } };
+
+	/** Golems out of the camera's way (60 up: NoAI, so they hang there) for the suit stills. */
+	private static void hideGolems() {
+		for (IronGolem g : GOLEMS) {
+			if (g.isAlive()) {
+				g.teleportTo(g.getX(), g.getY() + 60, g.getZ());
+			}
+		}
+	}
+
+	/** Golems in front of the ridden Zord (it may have walked past their first spots), full health, on the ground. */
+	private static void golemsAhead(ServerPlayer p) {
+		golemsAhead(p, 1.0);
+	}
+
+	private static void golemsAhead(ServerPlayer p, double sc) {
+		net.minecraft.world.entity.Entity v = p.getVehicle() != null ? p.getVehicle() : p;
+		double yaw = Math.toRadians(v.getYRot());
+		Vec3 f = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), r = new Vec3(-f.z, 0, f.x);
+		double[][] at = { { 6, 0 }, { 9, -3 }, { 9, 3 }, { 13, 0 } };
+		for (int i = 0; i < GOLEMS.size() && i < at.length; i++) {
+			IronGolem g = GOLEMS.get(i);
+			if (g.isAlive()) {
+				Vec3 a = v.position().add(f.scale(at[i][0] * sc)).add(r.scale(at[i][1] * sc));
+				g.teleportTo(a.x, base.getY(), a.z);
+				g.setOnGround(true);
+				g.setHealth(GOLEM_HP);
+				g.setDeltaMovement(Vec3.ZERO);
+				g.setRemainingFireTicks(0);
+			}
+		}
+	}
+
+	/** Golems back where they stood, full health, still. */
+	private static void resetGolems() {
+		for (int i = 0; i < GOLEMS.size(); i++) {
+			IronGolem g = GOLEMS.get(i);
+			if (g.isAlive()) {
+				Vec3 a = GOLEM_AT.get(i);
+				g.teleportTo(a.x, a.y, a.z);
+				g.setOnGround(true); // NoAI: never moves, so onGround is never worked out (Tremor hits grounded targets only)
+				g.setHealth(GOLEM_HP);
+				g.setDeltaMovement(Vec3.ZERO);
+				g.clearFire();
+				g.removeAllEffects();
+			}
+		}
+	}
+
+	private static void logDamage(String what) {
+		StringBuilder sb = new StringBuilder("[HARNESS] dmg " + what + ":");
+		float total = 0f;
+		for (IronGolem g : GOLEMS) {
+			float d = g.isAlive() ? GOLEM_HP - g.getHealth() : GOLEM_HP;
+			total += d;
+			sb.append(String.format(" %.1f", d));
+		}
+		sb.append(String.format(" | total %.1f", total));
+		System.out.println(sb);
+	}
+
+	/** Be this Ranger with nothing out and nothing on cooldown; {@code morphed} or not. */
+	private static void become(ServerPlayer p, Energem e, boolean morphed) {
+		Zords.onLeave(p);
+		if (Rangers.hasPower(p) && Rangers.energem(p) != e) {
+			Rangers.revoke(p);
+		}
+		if (!Rangers.hasPower(p)) {
+			Rangers.grant(p, e);
+		}
+		long t = p.level().getGameTime();
+		if (morphed && !Rangers.transformed(p)) {
+			Rangers.edit(p, n -> n.formChangeAt = 0L);
+			Rangers.transform(p);
+		} else if (!morphed && Rangers.transformed(p)) {
+			Rangers.edit(p, n -> n.formChangeAt = 0L);
+			Rangers.detransform(p);
+		}
+		Rangers.edit(p, n -> {
+			n.formChangeAt = t - 200L;
+			n.vals.remove(Zords.V_READY);
+			n.abilityReadyAt.clear();
+			n.vals.keySet().removeIf(k -> k.startsWith(Zords.V_ZCD) || k.startsWith(Zords.V_MZCD));
+			n.animId = 0;
+		});
+	}
+
+	private static void clearCooldowns(ServerPlayer p) {
+		Rangers.edit(p, n -> n.abilityReadyAt.clear());
+	}
+
+	private static String move(Energem e, AbilitySlot slot, boolean sh) {
+		String[] ids = RangerKits.of(e).idsOf(slot);
+		if (ids.length == 0) {
+			return "?";
+		}
+		String id = ids[sh && ids.length > 1 ? 1 : 0];
+		return Component.translatable("projecthero.miraculous.ability." + id).getString();
+	}
+
+	private static String keyName(AbilitySlot slot, boolean sh) {
+		String k = switch (slot) {
+			case SLOT_1 -> "R";
+			case SLOT_2 -> "G";
+			case SLOT_3 -> "X";
+			case SLOT_4 -> "Z";
+			case SLOT_5 -> "V";
+			case SLOT_6 -> "C";
+			default -> "?";
+		};
+		return (sh ? "Shift+" : "") + k;
+	}
+
+	// ---------------------------------------------------------------- run 1: the Rangers on foot
+
+	private record Step(AbilitySlot slot, boolean shift, int len, int hold) {
+	}
+
+	private static List<Step> steps(Energem e) {
+		List<Step> s = new ArrayList<>();
+		s.add(new Step(AbilitySlot.SLOT_1, false, 40, 3));
+		s.add(new Step(AbilitySlot.SLOT_1, true, 40, 3));
+		s.add(new Step(AbilitySlot.SLOT_2, false, 40, 3));
+		s.add(new Step(AbilitySlot.SLOT_2, true, 50, 3));
+		s.add(new Step(AbilitySlot.SLOT_3, false, e == Energem.GREEN_ENERGEM ? 70 : 44, 3));
+		s.add(new Step(AbilitySlot.SLOT_3, true, e == Energem.BLACK_ENERGEM ? 96 : e == Energem.PINK_ENERGEM ? 76 : e == Energem.BLUE_ENERGEM ? 70 : 54, 3));
+		s.add(new Step(AbilitySlot.SLOT_4, false, e == Energem.PINK_ENERGEM ? 76 : 50, e == Energem.BLUE_ENERGEM ? 46 : 3));
+		s.add(new Step(AbilitySlot.SLOT_4, true, e == Energem.GREEN_ENERGEM ? 170 : 96, 3));
+		s.add(new Step(AbilitySlot.SLOT_5, false, e == Energem.BLUE_ENERGEM ? 70 : 50, 3));
+		s.add(new Step(AbilitySlot.SLOT_6, false, 44, 3));
+		s.add(new Step(AbilitySlot.SLOT_6, true, e == Energem.BLACK_ENERGEM ? 70 : 50, 3));
+		s.add(new Step(AbilitySlot.SLOT_5, true, 44, 3)); // Super Charge last, so the damage above is plain
+		s.add(new Step(AbilitySlot.SLOT_4, true, e == Energem.GREEN_ENERGEM ? 170 : 96, 3)); // the Super Zord Strike
+		return s;
+	}
+
+	private static int planRanger(Minecraft mc, int t, Energem e, String n) {
+		// ---- the morph, said in chat
+		at(t, () -> server(mc, p -> {
+			home(p);
+			become(p, e, false);
+			dummies(p, Vec3.atBottomCenterOf(base), NEAR);
+		}));
+		at(t + 6, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camPos = null;
+			camLook = null;
+			camRel = new Vec3(2.4, 0.5, -3.9);
+			camY = 1.1;
+			label = "say: \"Dino Charger, ready! Energize!\"";
+			record(n + "_morph", 2);
+		});
+		at(t + 12, () -> mc.player.connection.sendChat("Dino Charger, ready! Energize!"));
+		at(t + 70, () -> rec = null);
+		// ---- suit stills (front, side, back, three-quarter)
+		String[] vn = { "front", "side", "back", "three_quarter" };
+		Vec3[] views = { new Vec3(0, 1.3, -3.4), new Vec3(3.4, 1.2, 0), new Vec3(0, 1.5, 3.4), new Vec3(-2.5, 1.7, -2.5) };
+		int s0 = t + 74;
+		at(s0, () -> {
+			mc.options.hideGui = true;
+			label = null;
+			server(mc, p -> hideGolems());
+		});
+		for (int v = 0; v < 4; v++) {
+			int vv = v;
+			at(s0 + 2 + v * 10, () -> {
+				Vec3 c = Vec3.atBottomCenterOf(base);
+				camPos = c.add(views[vv]);
+				camLook = c.add(0, 1.0, 0);
+			});
+			at(s0 + 10 + v * 10, () -> shot(mc, n + "_suit_" + vn[vv]));
+		}
+		// ---- the thirteen moves on the real keys
+		int m = s0 + 46;
+		at(m, () -> {
+			camPos = null;
+			camLook = null;
+			camRel = new Vec3(5.5, 3.2, 6.5);
+			camY = 1.0;
+			mc.options.hideGui = false;
+			record(n + "_moves", 2);
+		});
+		int s = m + 2;
+		for (Step st : steps(e)) {
+			int ss = s;
+			String what = keyName(st.slot, st.shift) + "  " + move(e, st.slot, st.shift);
+			at(ss, () -> {
+				label = what;
+				server(mc, p -> {
+					home(p);
+					clearCooldowns(p);
+					resetGolems();
+				});
+				if (mc.player != null && !mc.player.isPassenger()) {
+					mc.player.setYRot(180f);
+					mc.player.setYHeadRot(180f);
+					mc.player.yBodyRot = 180f;
+					mc.player.setXRot(0f);
+				}
+			});
+			// special staging
+			if (e == Energem.BLUE_ENERGEM && st.slot == AbilitySlot.SLOT_3 && st.shift) {
+				// Cave Climb: a wall to the east, walk into it, then toggle it off
+				at(ss, () -> server(mc, p -> {
+					for (int dz = -2; dz <= 2; dz++) {
+						for (int dy = 0; dy < 7; dy++) {
+							p.level().setBlockAndUpdate(base.offset(2, dy, dz), Blocks.STONE.defaultBlockState());
+						}
+					}
+					p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, -90f, -40f);
+				}));
+				at(ss + 10, () -> forward(mc, true));
+				at(ss + 52, () -> forward(mc, false));
+				tap(mc, ss + 56, AbilitySlot.SLOT_3, true);
+				at(ss + st.len - 2, () -> server(mc, p -> {
+					for (int dz = -2; dz <= 2; dz++) {
+						for (int dy = 0; dy < 7; dy++) {
+							p.level().setBlockAndUpdate(base.offset(2, dy, dz), Blocks.AIR.defaultBlockState());
+						}
+					}
+					p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+				}));
+			}
+			if (e == Energem.PINK_ENERGEM && st.slot == AbilitySlot.SLOT_5 && !st.shift) {
+				// Tunnel Bore: stone to drill
+				at(ss, () -> server(mc, p -> {
+					for (int dx = -1; dx <= 1; dx++) {
+						for (int dy = 0; dy < 3; dy++) {
+							for (int dz = -2; dz >= -7; dz--) {
+								p.level().setBlockAndUpdate(base.offset(dx, dy, dz), Blocks.STONE.defaultBlockState());
+							}
+						}
+					}
+				}));
+				at(ss + st.len - 2, () -> server(mc, p -> {
+					for (int dx = -1; dx <= 1; dx++) {
+						for (int dy = 0; dy < 3; dy++) {
+							for (int dz = -2; dz >= -7; dz--) {
+								p.level().setBlockAndUpdate(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+							}
+						}
+					}
+				}));
+			}
+			hold(mc, ss + 2, st.slot, st.shift, st.hold);
+			if (e == Energem.BLACK_ENERGEM && st.slot == AbilitySlot.SLOT_3 && !st.shift) {
+				tap(mc, ss + 20, AbilitySlot.SLOT_3, false); // the second Skate Dash charge
+			}
+			if (e == Energem.GREEN_ENERGEM && st.slot == AbilitySlot.SLOT_3 && !st.shift) {
+				at(ss + 10, () -> forward(mc, true));
+				at(ss + 50, () -> forward(mc, false));
+				tap(mc, ss + 54, AbilitySlot.SLOT_3, false); // Raptor Sprint off
+			}
+			if (st.slot == AbilitySlot.SLOT_5 && st.shift) {
+				at(ss + 34, () -> {
+					server(mc, p -> hideGolems());
+					mc.options.hideGui = true;
+					Vec3 c = Vec3.atBottomCenterOf(base);
+					camPos = c.add(0, 1.3, -3.4);
+					camLook = c.add(0, 1.0, 0);
+				});
+				at(ss + 40, () -> shot(mc, n + "_suit_super_charge"));
+				at(ss + 42, () -> {
+					mc.options.hideGui = false;
+					camPos = null;
+					camLook = null;
+				});
+			}
+			at(ss + st.len - 1, () -> server(mc, p -> logDamage(n + " " + what)));
+			s += st.len;
+		}
+		at(s, () -> {
+			rec = null;
+			label = null;
+		});
+		at(s + 2, () -> shot(mc, n + "_hud"));
+		// ---- first person: Saber, G, Shift+R
+		int f = s + 6;
+		at(f, () -> {
+			camRel = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				home(p);
+				clearCooldowns(p);
+				resetGolems();
+			});
+			record(n + "_first_person", 2);
+		});
+		at(f + 4, () -> label = "R  " + move(e, AbilitySlot.SLOT_1, false));
+		tap(mc, f + 4, AbilitySlot.SLOT_1, false);
+		at(f + 40, () -> label = "G  " + move(e, AbilitySlot.SLOT_2, false));
+		tap(mc, f + 40, AbilitySlot.SLOT_2, false);
+		at(f + 76, () -> label = "Shift+R  " + move(e, AbilitySlot.SLOT_1, true));
+		tap(mc, f + 76, AbilitySlot.SLOT_1, true);
+		at(f + 116, () -> {
+			rec = null;
+			label = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		int end = f + 120;
+		if (e == Energem.RED_ENERGEM) {
+			at(end, () -> {
+				camRel = new Vec3(2.4, 0.5, -3.9);
+				camY = 1.1;
+				label = "say: \"Power down!\"";
+				server(mc, p -> {
+					home(p);
+					Rangers.edit(p, x -> x.formChangeAt = p.level().getGameTime() - 200L);
+				});
+				record("red_power_down", 2);
+			});
+			at(end + 4, () -> mc.player.connection.sendChat("Power down!"));
+			at(end + 44, () -> {
+				rec = null;
+				label = null;
+			});
+			end += 48;
+		}
+		return end;
+	}
+
+	// ---------------------------------------------------------------- run 2: Zords, the Megazord, the temple, trial, items, guide
+
+	private static int planStills(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> become(p, Energem.RED_ENERGEM, true)));
+		at(t + 2, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		int s = t + 30;
+		String[] kn = { "trex", "para", "stego", "raptor", "tricera" };
+		for (int i = 0; i < 5; i++) {
+			int k = i;
+			Vec3 c = new Vec3(base.getX() + 0.5, base.getY() + 3, base.getZ() - 13.5);
+			at(s + k * 40 - 6, () -> server(mc, p -> {
+				for (ZordEntity z : STILLS) {
+					z.discard();
+				}
+				STILLS.clear();
+				ZordEntity z = Zords.spawn(p.serverLevel(), p, Kind.values()[k], new Vec3(c.x, base.getY(), c.z), 180f);
+				z.setState(ZordEntity.STATE_ACTIVE);
+				STILLS.add(z);
+			}));
+			Vec3[] views = { new Vec3(-5, 2, -11), new Vec3(12, 1, 0), new Vec3(5, 3, 11), new Vec3(-9, 5, -8) };
+			String[] vn = { "front", "side", "back", "three_quarter" };
+			for (int v = 0; v < 4; v++) {
+				int vv = v;
+				at(s + (k * 4 + v) * 10, () -> {
+					camPos = c.add(views[vv]);
+					camLook = c;
+				});
+				at(s + (k * 4 + v) * 10 + 8, () -> shot(mc, "zord_" + kn[k] + "_" + vn[vv]));
+			}
+		}
+		int end = s + 200 + 4;
+		at(s - 8, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 14.5, 180f, 0f)));
+		at(end, () -> {
+			camPos = null;
+			camLook = null;
+			server(mc, p -> {
+				for (ZordEntity z : STILLS) {
+					z.discard();
+				}
+				STILLS.clear();
+			});
+		});
+		return end + 4;
+	}
+
+	private static void zordMove(Minecraft mc, int t, String n, String what, AbilitySlot slot, boolean sh, int len) {
+		at(t, () -> {
+			label = what;
+			server(mc, p -> golemsAhead(p));
+		});
+		tap(mc, t, slot, sh);
+		at(t + len - 1, () -> server(mc, p -> logDamage(n + " " + what)));
+	}
+
+	private static int planZord(Minecraft mc, int t, Energem e, String n) {
+		at(t, () -> server(mc, p -> {
+			home(p);
+			become(p, e, true);
+			dummies(p, Vec3.atBottomCenterOf(base), ZORD_SPOTS);
+		}));
+		at(t + 4, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camRel = new Vec3(10, 6, 12);
+			camY = 2.5;
+			label = "Shift + hold Z  summon the Zord";
+			record(n + "_summon", 2);
+		});
+		hold(mc, t + 6, AbilitySlot.SLOT_4, true, 26);
+		at(t + 96, () -> {
+			rec = null;
+			camRel = new Vec3(10, 7, 12);
+			camY = 1.0;
+			label = "W  riding";
+			record(n + "_ride_moves", 2);
+			forward(mc, true);
+		});
+		at(t + 120, () -> forward(mc, false));
+		int m = t + 126;
+		if (e == Energem.BLACK_ENERGEM) {
+			zordMove(mc, m, n, "X  take off", AbilitySlot.SLOT_3, false, 20);
+			at(m + 8, () -> {
+				mc.player.setXRot(-25f);
+				forward(mc, true);
+				jump(mc, true);
+			});
+			at(m + 28, () -> {
+				jump(mc, false);
+				mc.player.setXRot(15f);
+			});
+			at(m + 44, () -> forward(mc, false));
+			m += 50;
+		}
+		zordMove(mc, m, n, "R  " + Component.translatable("projecthero.dinocharge.zord_move." + com.projecthero.mod.dinocharge.zord.ZordMoves.id(e.zord, 0)).getString(),
+				AbilitySlot.SLOT_1, false, 30);
+		zordMove(mc, m + 30, n, "G  " + Component.translatable("projecthero.dinocharge.zord_move." + com.projecthero.mod.dinocharge.zord.ZordMoves.id(e.zord, 1)).getString(),
+				AbilitySlot.SLOT_2, false, 62);
+		zordMove(mc, m + 92, n, "C  " + Component.translatable("projecthero.dinocharge.zord_move." + com.projecthero.mod.dinocharge.zord.ZordMoves.id(e.zord, 2)).getString(),
+				AbilitySlot.SLOT_6, false, 52);
+		zordMove(mc, m + 144, n, "Shift+Z  " + Component.translatable("projecthero.dinocharge.zord_move." + com.projecthero.mod.dinocharge.zord.ZordMoves.id(e.zord, 4)).getString(),
+				AbilitySlot.SLOT_4, true, 96);
+		zordMove(mc, m + 240, n, "X  " + Component.translatable("projecthero.dinocharge.zord_move." + com.projecthero.mod.dinocharge.zord.ZordMoves.id(e.zord, 3)).getString(),
+				AbilitySlot.SLOT_3, false, 60);
+		int d = m + 302;
+		at(d, () -> {
+			rec = null;
+			label = null;
+		});
+		at(d + 2, () -> shot(mc, n + "_hud_riding"));
+		at(d + 4, () -> {
+			label = "Shift + hold Z  send it home";
+			record(n + "_dismiss", 2);
+		});
+		hold(mc, d + 4, AbilitySlot.SLOT_4, true, 26);
+		at(d + 70, () -> {
+			rec = null;
+			label = null;
+		});
+		at(d + 72, () -> shot(mc, n + "_hud_cooldown"));
+		hold(mc, d + 74, AbilitySlot.SLOT_4, true, 26);
+		at(d + 108, () -> shot(mc, n + "_cooldown_refused"));
+		return d + 112;
+	}
+
+	private static int planMegazord(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			home(p);
+			become(p, Energem.RED_ENERGEM, true);
+			ZordEntity z = Zords.summon(p);
+			if (z != null) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+				Zords.mount(p, z);
+			}
+		}));
+		at(t + 4, () -> server(mc, p -> {
+			System.out.println("[HARNESS] demo zords " + Zords.spawnDemoZords(p));
+			for (ZordEntity z : p.serverLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(40))) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+			}
+		}));
+		at(t + 30, () -> {
+			mc.options.hideGui = false;
+			camRel = new Vec3(24, 10, 28);
+			camY = -2;
+			label = "hold V  Megazord Formation!";
+			record("megazord_formation", 2);
+		});
+		hold(mc, t + 30, AbilitySlot.SLOT_5, false, 26);
+		at(t + 200, () -> {
+			rec = null;
+			label = null;
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				MegazordEntity mz = Zords.megazordOf(p);
+				if (mz != null) {
+					dummies(p, mz.position().add(0, 0, 0), new double[][] { { 0, -10 }, { -5, -14 }, { 5, -14 }, { 0, -20 } });
+				}
+			});
+		});
+		String[] vn = { "front", "side", "back", "three_quarter" };
+		Vec3[] views = { new Vec3(-8, 4, -30), new Vec3(30, 2, 0), new Vec3(8, 6, 30), new Vec3(-20, 12, -20) };
+		for (int v = 0; v < 4; v++) {
+			int vv = v;
+			at(t + 204 + v * 12, () -> server(mc, p -> {
+				MegazordEntity mz = Zords.megazordOf(p);
+				if (mz != null) {
+					Vec3 c = mz.position().add(0, 10, 0);
+					camPos = c.add(views[vv]);
+					camLook = c;
+				}
+			}));
+			at(t + 214 + v * 12, () -> shot(mc, "megazord_" + vn[vv]));
+		}
+		int m = t + 256;
+		at(m, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.hideGui = false;
+			camRel = new Vec3(22, 3, 26);
+			camY = -6;
+			mc.player.setXRot(8f);
+			label = "W  walk";
+			record("megazord_moves", 2);
+			forward(mc, true);
+		});
+		at(m + 30, () -> forward(mc, false));
+		megaMove(mc, m + 34, "R  Sword Combo", AbilitySlot.SLOT_1, false, 3, 44);
+		megaMove(mc, m + 78, "G  T-Rex Roar Beam", AbilitySlot.SLOT_2, false, 3, 70);
+		megaMove(mc, m + 148, "X  Stomp", AbilitySlot.SLOT_3, false, 3, 40);
+		megaMove(mc, m + 188, "hold C  Guard", AbilitySlot.SLOT_6, false, 40, 50);
+		megaMove(mc, m + 238, "Shift+Z  Final Strike", AbilitySlot.SLOT_4, true, 3, 96);
+		int sp = m + 336;
+		at(sp, () -> {
+			rec = null;
+			label = null;
+		});
+		at(sp + 2, () -> shot(mc, "megazord_hud"));
+		at(sp + 4, () -> {
+			label = "Shift + hold Z  split";
+			record("megazord_split", 2);
+		});
+		hold(mc, sp + 4, AbilitySlot.SLOT_4, true, 26);
+		at(sp + 90, () -> {
+			rec = null;
+			server(mc, p -> {
+				System.out.println("[HARNESS] after split: riding " + (p.getVehicle() == null ? "nothing" : p.getVehicle().getType()) + " zord "
+						+ (Zords.zordOf(p) != null) + " cd " + Zords.cooldownLeft(p));
+				System.out.println("[HARNESS] demo zords " + Zords.spawnDemoZords(p));
+				for (ZordEntity z : p.serverLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(40))) {
+					z.setState(ZordEntity.STATE_ACTIVE);
+				}
+			});
+		});
+		int ph = sp + 110;
+		at(ph, () -> {
+			camRel = new Vec3(-26, 12, 22);
+			camY = -2;
+			label = "say: \"Megazord Formation!\"";
+			record("megazord_formation_phrase", 2);
+		});
+		at(ph + 4, () -> mc.player.connection.sendChat("Megazord Formation!"));
+		at(ph + 160, () -> {
+			label = "the Megazord is destroyed";
+			server(mc, p -> {
+				MegazordEntity mz = Zords.megazordOf(p);
+				System.out.println("[HARNESS] phrase megazord " + (mz != null));
+				if (mz != null) {
+					mz.hurt(p.serverLevel().damageSources().magic(), 1.0e6f);
+				}
+			});
+		});
+		at(ph + 240, () -> {
+			rec = null;
+			label = null;
+		});
+		at(ph + 244, () -> shot(mc, "megazord_destroyed_hud"));
+		hold(mc, ph + 246, AbilitySlot.SLOT_4, true, 26);
+		at(ph + 280, () -> shot(mc, "megazord_destroyed_refused"));
+		return ph + 284;
+	}
+
+	private static void megaMove(Minecraft mc, int t, String what, AbilitySlot slot, boolean sh, int hold, int len) {
+		at(t, () -> {
+			label = what;
+			server(mc, p -> golemsAhead(p, 1.5));
+		});
+		hold(mc, t, slot, sh, hold);
+		at(t + len - 1, () -> server(mc, p -> logDamage("megazord " + what)));
+	}
+
+	private static BlockPos templeCentre, altar;
+
+	private static int planTemple(Minecraft mc, int t) {
+		at(t, () -> server(mc, p -> {
+			Zords.onLeave(p);
+			Rangers.revoke(p);
+			ServerLevel l = p.serverLevel();
+			int cx = base.getX() + 70, cz = base.getZ();
+			int gy = base.getY() + 16;
+			for (int x = cx - 15; x <= cx + 15; x++) {
+				for (int z = cz - 15; z <= cz + 15; z++) {
+					for (int y = base.getY(); y < gy; y++) {
+						l.setBlock(new BlockPos(x, y, z), Blocks.SAND.defaultBlockState(), 2);
+					}
+				}
+			}
+			DinoTemplePiece piece = DinoTemplePiece.buildAt(l, cx, gy - 1, cz, false, 0);
+			templeCentre = piece.center();
+			altar = piece.altarPos();
+			System.out.println("[HARNESS] temple centre " + templeCentre + " altar " + altar);
+			p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 999999, 0, false, false));
+			p.connection.teleport(cx + 0.5, gy + 2, cz + 20.5, 180f, 0f);
+		}));
+		at(t + 20, () -> {
+			mc.options.hideGui = true;
+			label = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		Vec3[][] shots = { { new Vec3(20, 12, 26), new Vec3(0, 4, 0) }, { new Vec3(-22, 7, -18), new Vec3(0, 3, 0) },
+				{ new Vec3(0, 3, 8), new Vec3(0, 1.5, -6) }, { new Vec3(5, -4, 5), new Vec3(-3, -6, -3) },
+				{ new Vec3(4, -10.5, 4), new Vec3(0, -12.5, 0) }, { new Vec3(-4, -11, -3), new Vec3(0, -12.5, 0) } };
+		String[] names = { "temple_outside", "temple_outside_2", "temple_entrance_hall", "temple_fossil_gallery", "temple_energem_chamber",
+				"temple_energem_chamber_2" };
+		for (int i = 0; i < shots.length; i++) {
+			int ii = i;
+			at(t + 40 + i * 14, () -> {
+				Vec3 c = Vec3.atBottomCenterOf(templeCentre);
+				camPos = c.add(shots[ii][0]);
+				camLook = c.add(shots[ii][1]);
+			});
+			at(t + 50 + i * 14, () -> shot(mc, names[ii]));
+		}
+		int tr = t + 40 + shots.length * 14 + 6;
+		at(tr, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				p.connection.teleport(altar.getX() + 0.5, altar.getY(), altar.getZ() + 2.5, 180f, 20f);
+			});
+		});
+		at(tr + 10, () -> server(mc, p -> EnergemTrial.tryStart(p, altar)));
+		at(tr + 16, () -> {
+			label = "the Energem Resonance (Space in the arc)";
+			record("trial_resonance", 2);
+		});
+		for (int i = 0; i < 4; i++) {
+			at(tr + 30 + i * 12, () -> {
+				if (mc.screen != null) {
+					mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE, 0, 0);
+				}
+			});
+		}
+		at(tr + 90, () -> {
+			rec = null;
+			shot(mc, "trial_resonance_still");
+		});
+		int q = tr + 96;
+		at(q, () -> {
+			mc.setScreen(null);
+			server(mc, p -> {
+				EnergemAltarBlockEntity be = p.level().getBlockEntity(altar) instanceof EnergemAltarBlockEntity b ? b : null;
+				Energem gem = com.projecthero.mod.dinocharge.temple.DinoTempleWorldgen.rangerOf(p.level().getBlockState(altar));
+				var quest = EnergemTrial.startQuest(p, p.serverLevel(), altar, gem, be);
+				System.out.println("[HARNESS] quest " + (quest != null) + " gem " + gem);
+				BlockPos door = templeCentre.offset(0, 1, 14);
+				p.connection.teleport(door.getX() + 0.5, door.getY() + 2, door.getZ() + 3.5, 180f, 10f);
+			});
+		});
+		at(q + 6, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			camRel = new Vec3(9, 7, 11);
+			camY = 1;
+			label = "protect the Messenger (Vivix waves)";
+			record("trial_quest", 2);
+		});
+		at(q + 230, () -> server(mc, EnergemTrial::forceWin));
+		at(q + 300, () -> {
+			rec = null;
+			label = null;
+		});
+		at(q + 302, () -> shot(mc, "trial_won"));
+		return q + 306;
+	}
+
+	private static int planItemsGuide(Minecraft mc, int t) {
+		at(t, () -> {
+			camRel = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				p.getInventory().clearContent();
+				p.getInventory().add(new ItemStack(DinoChargeItems.RED_ENERGEM));
+				p.getInventory().add(new ItemStack(DinoChargeItems.BLACK_ENERGEM));
+				p.getInventory().add(new ItemStack(DinoChargeItems.BLUE_ENERGEM));
+				p.getInventory().add(new ItemStack(DinoChargeItems.GREEN_ENERGEM));
+				p.getInventory().add(new ItemStack(DinoChargeItems.PINK_ENERGEM));
+				p.getInventory().add(new ItemStack(com.projecthero.mod.dinocharge.temple.DinoTempleWorldgen.ALTAR.asItem()));
+			});
+		});
+		at(t + 10, () -> mc.setScreen(new InventoryScreen(mc.player)));
+		at(t + 16, () -> {
+			int left = (mc.getWindow().getGuiScaledWidth() - 176) / 2, top = (mc.getWindow().getGuiScaledHeight() - 166) / 2;
+			mouse(mc, left + 8 + 8, top + 142 + 8);
+		});
+		at(t + 22, () -> shot(mc, "items_red_energem_tooltip"));
+		at(t + 24, () -> {
+			int left = (mc.getWindow().getGuiScaledWidth() - 176) / 2, top = (mc.getWindow().getGuiScaledHeight() - 166) / 2;
+			mouse(mc, left + 8 + 18 * 4 + 8, top + 142 + 8);
+		});
+		at(t + 30, () -> shot(mc, "items_pink_energem_tooltip"));
+		at(t + 34, () -> {
+			mc.setScreen(null);
+			com.projecthero.mod.client.gui.HeroPackGuideScreen.open();
+			mouse(mc, 2, 2);
+		});
+		at(t + 42, () -> {
+			if (mc.screen instanceof com.projecthero.mod.client.gui.HeroPackGuideScreen s) {
+				call(s, "openChapter", com.projecthero.mod.hero.guide.HeroPackGuide.dinoChargeChapterIndex(), -1);
+			}
+		});
+		for (int i = 0; i < 9; i++) {
+			int ii = i;
+			at(t + 50 + i * 8, () -> shot(mc, String.format("guide_%02d", ii + 1)));
+			at(t + 54 + i * 8, () -> {
+				if (mc.screen instanceof com.projecthero.mod.client.gui.HeroPackGuideScreen s) {
+					call(s, "turn", 1);
+				}
+			});
+		}
+		at(t + 130, () -> mc.setScreen(null));
+		return t + 134;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		if (mode.equals("zords")) {
+			t = planStills(mc, t);
+			t = planZord(mc, t, Energem.RED_ENERGEM, "trex");
+			t = planZord(mc, t, Energem.BLACK_ENERGEM, "para");
+			t = planZord(mc, t, Energem.BLUE_ENERGEM, "stego");
+			t = planZord(mc, t, Energem.GREEN_ENERGEM, "raptor");
+			t = planZord(mc, t, Energem.PINK_ENERGEM, "tricera");
+			t = planMegazord(mc, t);
+			t = planTemple(mc, t);
+			t = planItemsGuide(mc, t);
+		} else {
+			t = planRanger(mc, t, Energem.RED_ENERGEM, "red");
+			t = planRanger(mc, t, Energem.BLACK_ENERGEM, "black");
+			t = planRanger(mc, t, Energem.BLUE_ENERGEM, "blue");
+			t = planRanger(mc, t, Energem.GREEN_ENERGEM, "green");
+			t = planRanger(mc, t, Energem.PINK_ENERGEM, "pink");
+		}
+		int end = t;
+		at(end + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] plan length " + end + " ticks (" + mode + ")");
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(RangersReviewHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(10);
+			mc.resizeDisplay();
+			server(mc, RangersReviewHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		now = s;
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step error at " + s + ": " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			for (Field fl : KeyMapping.class.getDeclaredFields()) {
+				if (java.util.Map.class.isAssignableFrom(fl.getType()) && java.lang.reflect.Modifier.isStatic(fl.getModifiers())) {
+					fl.setAccessible(true);
+					java.util.Map<?, ?> m = (java.util.Map<?, ?>) fl.get(null);
+					for (var en : m.entrySet()) {
+						String k = String.valueOf(en.getKey());
+						if (k.equals("key.keyboard.c") || k.equals("key.keyboard.x")) {
+							System.out.println("[HARNESS] keymap " + fl.getName() + " " + k + " -> " + ((KeyMapping) en.getValue()).getName());
+						}
+					}
+				}
+			}
+		} catch (Exception ex) {
+			System.out.println("[HARNESS] keymap ? " + ex);
+		}
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("RNG_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

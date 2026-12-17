@@ -231,6 +231,19 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		entityData.set(READY[i], level().getGameTime() + Math.max(1, ticks));
 	}
 
+	/** The game time move {@code i} is ready again (kept on the pilot when it splits, {@link Zords#keepCooldowns}). */
+	public long readyAt(int i) {
+		return entityData.get(READY[i]);
+	}
+
+	public void setReadyAt(int i, long at) {
+		entityData.set(READY[i], at);
+	}
+
+	public static int moveCount() {
+		return READY.length;
+	}
+
 	// ---------------------------------------------------------------- geometry (from the rig: the model faces -Z)
 
 	public Vec3 local(double x, double y, double z) {
@@ -249,8 +262,9 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return local(0, 13.25, 2.75);
 	}
 
+	/** The sword is in the right hand (rig bone {@code sword} under {@code hand_right}, model x -58): local x is the left, so -3.63. */
 	public Vec3 swordTip() {
-		return local(3.63, 7.94, 8.13);
+		return local(-3.63, 7.94, 8.13);
 	}
 
 	public Vec3 chest() {

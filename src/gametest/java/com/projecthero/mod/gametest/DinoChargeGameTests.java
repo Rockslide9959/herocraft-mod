@@ -304,4 +304,22 @@ public class DinoChargeGameTests implements FabricGameTest {
 		helper.assertTrue(v.brute() && v.getMaxHealth() == 60f, "a Brute has 60");
 		helper.succeed();
 	}
+
+	/**
+	 * v0.18.7 review: a throw at eye height hits the creature's body. {@code RangerCombat.around} measured to the feet, so the Dino
+	 * Spike Throw and the Chopper Boomerang only hit when they passed within about 0.3 blocks of a creature's feet.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void eyeHeightThrowsHitTheBody(GameTestHelper helper) {
+		ServerPlayer p = ranger(helper, Energem.RED_ENERGEM);
+		Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+		z.setNoAi(true);
+		Vec3 chest = z.position().add(0.0, 1.6, 0.9); // the spear's path at eye height, 0.9 in front of it
+		helper.assertTrue(com.projecthero.mod.dinocharge.RangerCombat.around(p, chest, 1.3).contains(z), "the spear at chest height hits it");
+		helper.assertFalse(com.projecthero.mod.dinocharge.RangerCombat.around(p, z.position().add(0.0, 4.0, 0.0), 1.3).contains(z),
+				"but not when it flies 2 blocks over its head");
+		helper.assertTrue(com.projecthero.mod.dinocharge.RangerCombat.around(p, z.position().add(2.5, 0.0, 0.0), 3.0).contains(z),
+				"a ground burst still reaches 3 blocks");
+		helper.succeed();
+	}
 }

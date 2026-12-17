@@ -23,6 +23,8 @@ import net.minecraft.world.entity.monster.Zombie;
 /**
  * v0.18.7: the rideable Zords and the Megazord -- Shift + hold Z summons and mounts, a dismiss costs 2 minutes and a wreck 5, the
  * Megazord forms only from three or more Zords and splits back into them. Step sizes, not elapsed totals.
+ * v0.18.7 review: a formation drafts every Zord within 30 blocks, so each Megazord test runs in a batch of its own -- side by
+ * side they took the other tests' Zords (shiftHoldZSummonsAndMounts lost its T-Rex).
  */
 public class DinoZordGameTests implements FabricGameTest {
 	private static ZordEntity summoned(GameTestHelper helper, ServerPlayer p) {
@@ -121,7 +123,7 @@ public class DinoZordGameTests implements FabricGameTest {
 	}
 
 	/** Three Rangers in a squad, each with their Zord out: one call forms the Megazord; two are not enough; a split gives them back. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_1", timeoutTicks = 300)
 	public void theMegazordNeedsThreeAndSplits(GameTestHelper helper) {
 		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
 		ServerPlayer b = DinoChargeGameTests.ranger(helper, Energem.BLUE_ENERGEM);
@@ -166,7 +168,7 @@ public class DinoZordGameTests implements FabricGameTest {
 		}
 	}
 
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_2", timeoutTicks = 300)
 	public void aDestroyedMegazordCostsEveryoneFiveMinutes(GameTestHelper helper) {
 		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.BLACK_ENERGEM);
 		ZordEntity mine = summoned(helper, a);
@@ -185,6 +187,94 @@ public class DinoZordGameTests implements FabricGameTest {
 			helper.assertTrue(mz.state() == MegazordEntity.STATE_DESTROYED, "destroyed");
 			helper.assertTrue(Rangers.state(a).val(Zords.V_READY) - now == Zords.WRECK_COOLDOWN, "5 minutes");
 			helper.assertTrue(Zords.megazordOf(a) == null && Zords.zordOf(a) == null, "nothing left out");
+			helper.succeed();
+		});
+	}
+
+	/** Forms a demo Megazord for {@code a} (their Zord + the four demo Zords); call after their Zord is out and active. */
+	private static MegazordEntity demoMegazord(GameTestHelper helper, ServerPlayer a) {
+		helper.assertTrue(Zords.spawnDemoZords(a) == 4, "the four demo Zords");
+		for (ZordEntity z : helper.getLevel().getEntitiesOfClass(ZordEntity.class, a.getBoundingBox().inflate(40))) {
+			if (z.state() == ZordEntity.STATE_ARRIVING) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+			}
+		}
+		Zords.callFormation(a);
+		MegazordEntity mz = Zords.megazordOf(a);
+		helper.assertTrue(mz != null, "the Megazord forms");
+		return mz;
+	}
+
+	/**
+	 * v0.18.7 review: a split and a new formation must not bring the moves back. The cooldowns used to live only on the entities,
+	 * so splitting and forming again (about 13 s) reset the 85-damage Final Strike and every Zord finisher.
+	 */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_3", timeoutTicks = 400)
+	public void aSplitKeepsTheCooldowns(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		ZordEntity mine = summoned(helper, a);
+		mine.setState(ZordEntity.STATE_ACTIVE);
+		mine.setCooldown(ZordMoves.FINISHER, 600);
+		long finisherAt = mine.readyAt(ZordMoves.FINISHER);
+		MegazordEntity mz = demoMegazord(helper, a);
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+			helper.assertTrue(mz.isActive(), "formed");
+			mz.setCooldown(ZordMoves.MZ_FINAL, ZordMoves.MZ_COOLDOWN[ZordMoves.MZ_FINAL]);
+			long finalAt = mz.readyAt(ZordMoves.MZ_FINAL);
+			Zords.split(mz, true);
+			ZordEntity back = Zords.zordOf(a);
+			helper.assertTrue(back != null && back != mine, "a new T-Rex Zord after the split");
+			helper.assertTrue(back.readyAt(ZordMoves.FINISHER) == finisherAt, "the finisher is still cooling down");
+			back.setState(ZordEntity.STATE_ACTIVE);
+			MegazordEntity again = demoMegazord(helper, a);
+			helper.assertTrue(again != mz, "a second Megazord");
+			helper.assertTrue(again.readyAt(ZordMoves.MZ_FINAL) == finalAt, "the Final Strike is still cooling down");
+			helper.assertTrue(again.cooldownLeft(ZordMoves.MZ_FINAL) > 0, "not ready");
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.7 review: a split hands back Zords as hurt as the Megazord was (it used to heal them, and dodge the 5-minute wreck). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_4", timeoutTicks = 300)
+	public void aSplitBringsTheDamageBack(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.PINK_ENERGEM);
+		ZordEntity mine = summoned(helper, a);
+		mine.setState(ZordEntity.STATE_ACTIVE);
+		MegazordEntity mz = demoMegazord(helper, a);
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+			mz.setHealth(mz.getMaxHealth() * 0.2f);
+			Zords.split(mz, true);
+			ZordEntity back = Zords.zordOf(a);
+			helper.assertTrue(back != null, "the Zord comes back");
+			float frac = back.getHealth() / back.getMaxHealth();
+			helper.assertTrue(frac <= 0.21f && frac >= 0.19f, "with the Megazord's damage: " + frac);
+			helper.succeed();
+		});
+	}
+	/** v0.18.7 review: the Roar Beam (G) runs from the Megazord's head along the pilot's look and hurts what it crosses. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_5", timeoutTicks = 300)
+	public void theRoarBeamHitsAlongTheLook(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		ZordEntity mine = summoned(helper, a);
+		mine.setState(ZordEntity.STATE_ACTIVE);
+		MegazordEntity mz = demoMegazord(helper, a);
+		net.minecraft.world.entity.animal.IronGolem[] target = new net.minecraft.world.entity.animal.IronGolem[1];
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+			helper.assertTrue(mz.isActive() && mz.isPilot(a), "formed, piloted");
+			a.setXRot(35f);
+			helper.assertTrue(Zords.handleKey(a, AbilitySlot.SLOT_2, true, false), "G is the Megazord's");
+		});
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 12, () -> {
+			net.minecraft.world.phys.Vec3 at = mz.beamOrigin().add(a.getLookAngle().scale(14));
+			net.minecraft.world.entity.animal.IronGolem g = EntityType.IRON_GOLEM.create(helper.getLevel());
+			g.setNoAi(true);
+			g.moveTo(at.x, at.y - 1.3, at.z, 0f, 0f);
+			helper.getLevel().addFreshEntity(g);
+			target[0] = g;
+		});
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 44, () -> {
+			helper.assertTrue(target[0].getHealth() < target[0].getMaxHealth(), "the beam hurts what it crosses: " + target[0].getHealth());
+			target[0].discard();
 			helper.succeed();
 		});
 	}

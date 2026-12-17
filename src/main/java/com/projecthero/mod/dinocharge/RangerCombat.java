@@ -107,12 +107,24 @@ public final class RangerCombat {
 		return true;
 	}
 
-	/** Everything that may be hit within {@code r} of {@code c}, nearest first. */
+	/**
+	 * Everything that may be hit within {@code r} of {@code c} (measured to the nearest point of its body), nearest first.
+	 * v0.18.7 review: this measured to the creature's feet, so a throw at eye height (Dino Spike Throw, Chopper Boomerang)
+	 * only hit when it passed within about 0.3 blocks of the feet -- the Spike Throw did nothing to four golems in front of it.
+	 */
 	public static List<LivingEntity> around(ServerPlayer owner, Vec3 c, double r) {
-		List<LivingEntity> out = new ArrayList<>(owner.level().getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(r),
-				e -> canHit(owner, e) && e.distanceToSqr(c) <= r * r + 1.0));
+		List<LivingEntity> out = new ArrayList<>(owner.level().getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(r + 1.0),
+				e -> canHit(owner, e) && boxDistanceSqr(e.getBoundingBox(), c) <= r * r));
 		out.sort(Comparator.comparingDouble(e -> e.distanceToSqr(c)));
 		return out;
+	}
+
+	/** Squared distance from {@code c} to the nearest point of {@code box} (0 inside it). */
+	public static double boxDistanceSqr(AABB box, Vec3 c) {
+		double dx = Math.max(0.0, Math.max(box.minX - c.x, c.x - box.maxX));
+		double dy = Math.max(0.0, Math.max(box.minY - c.y, c.y - box.maxY));
+		double dz = Math.max(0.0, Math.max(box.minZ - c.z, c.z - box.maxZ));
+		return dx * dx + dy * dy + dz * dz;
 	}
 
 	/** Everything in a cone in front of the owner: {@code reach} blocks, {@code halfAngleDeg} each side. */

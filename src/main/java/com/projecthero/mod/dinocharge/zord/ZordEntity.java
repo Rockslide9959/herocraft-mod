@@ -268,6 +268,19 @@ public class ZordEntity extends Mob implements GeoEntity {
 		entityData.set(READY[i], level().getGameTime() + Math.max(1, ticks));
 	}
 
+	/** The game time move {@code i} is ready again (kept on the Ranger when the Zord leaves, {@link Zords#keepCooldowns}). */
+	public long readyAt(int i) {
+		return entityData.get(READY[i]);
+	}
+
+	public void setReadyAt(int i, long at) {
+		entityData.set(READY[i], at);
+	}
+
+	public static int moveCount() {
+		return READY.length;
+	}
+
 	/** The Para's sonic beam is live until this game time (the renderer draws it). */
 	public long beamUntil() {
 		return entityData.get(BEAM_UNTIL);
