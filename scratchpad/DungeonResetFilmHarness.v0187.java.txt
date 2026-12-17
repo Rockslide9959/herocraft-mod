@@ -1,0 +1,486 @@
+// v0.18.7 dungeon reset film harness (self-driving, self-closing, 12 min limit). To use: copy to
+// src/client/java/com/projecthero/mod/client/DungeonResetFilmHarness.java, add "com.projecthero.mod.client.DungeonResetFilmHarness" to the
+// client entrypoints in fabric.mod.json, write run/dungeon_reset.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/v0187/sub_pen_films_v0187.js-style script dungeon_reset_films_v0187.js <out dir>.
+// Remove both from src before committing.
+//
+// Story: a real worldgen Coral Temple. Turn both wheels, kill the Priestess, open the vault (you, then a second player "Friend":
+// each gets their own roll; a second try is refused), open the secret chest (yours, then Friend's own fill seen through a swapped
+// binding). Skip 3 days with /time add 72000. Friend waits on the approach ring, you watch from inside as a spectator (spectators
+// never block nor trigger), the reset runs: the Priestess reappears, the vault seals, the wheels unturn. Walk in: "stirs again".
+// Beat her again: the vault gives you a fresh roll, the chest a fresh fill.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.datafixers.util.Pair;
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.coraltemple.block.TideWheelBlock;
+import com.projecthero.mod.coraltemple.entity.TidePriestess;
+import com.projecthero.mod.coraltemple.worldgen.CoralTempleBuilder;
+import com.projecthero.mod.coraltemple.worldgen.CoralTemplePiece;
+import com.projecthero.mod.dungeon.DungeonReset;
+import com.projecthero.mod.dungeon.DungeonResetData;
+import com.projecthero.mod.loot.HeroVault;
+import com.projecthero.mod.space.loot.SquadLoot;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/DungeonResetFilmHarness.v0187.java.txt. */
+public final class DungeonResetFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static CoralTemplePiece piece;
+	private static ServerPlayer friend;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("dungeon_reset.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(720_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "reset-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "reset-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	private static Vec3 w(double x, double y, double z) {
+		BlockPos a = piece.world(new BlockPos(0, 0, 0));
+		BlockPos ex = piece.world(new BlockPos(1, 0, 0)).subtract(a);
+		BlockPos ez = piece.world(new BlockPos(0, 0, 1)).subtract(a);
+		return Vec3.atBottomCenterOf(a).add(ex.getX() * x + ez.getX() * z, y, ex.getZ() * x + ez.getZ() * z);
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	private static void lookLocal(ServerPlayer p, double ex, double ey, double ez, double tx, double ty, double tz) {
+		look(p, w(ex, ey, ez), w(tx, ty, tz));
+	}
+
+	private static TidePriestess boss(ServerPlayer p) {
+		List<TidePriestess> l = p.serverLevel().getEntitiesOfClass(TidePriestess.class, new AABB(piece.world(CoralTempleBuilder.BOSS)).inflate(40),
+				TidePriestess::isAlive);
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	private static void say(ServerPlayer p, String text, int colour) {
+		p.sendSystemMessage(Component.literal(text).withStyle(s -> s.withColor(colour)));
+	}
+
+	private static String items(List<ItemStack> l) {
+		StringBuilder sb = new StringBuilder();
+		for (ItemStack s : l) {
+			if (!s.isEmpty()) {
+				if (sb.length() > 0) {
+					sb.append(", ");
+				}
+				sb.append(s.getCount()).append("x ").append(s.getHoverName().getString());
+			}
+		}
+		return sb.length() == 0 ? "(nothing)" : sb.toString();
+	}
+
+	private static ServerPlayer makeFriend(ServerLevel level) {
+		net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+				new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("friend".getBytes()), "Friend"), false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+		net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, f, cookie);
+		f.setGameMode(GameType.SURVIVAL);
+		f.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, -1, 0, false, false));
+		f.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, -1, 4, false, false));
+		return f;
+	}
+
+	/** Shows the real player Friend's own fill of the chest by binding them to Friend's copy for one look (film only). */
+	@SuppressWarnings("unchecked")
+	private static void bindTo(RandomizableContainerBlockEntity be, java.util.UUID who, String key) {
+		try {
+			var d = SquadLoot.data(be);
+			java.lang.reflect.Field f = d.getClass().getDeclaredField("bound");
+			f.setAccessible(true);
+			((java.util.Map<java.util.UUID, String>) f.get(d)).put(who, key);
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static DungeonResetData.Entry entry(ServerPlayer p) {
+		return DungeonReset.entryAt(p.serverLevel(), piece.world(CoralTempleBuilder.SEAL));
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "RESET_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(1871873L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(8);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			p.serverLevel().setDayTime(6000);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			ResourceKey<Structure> key = ResourceKey.create(Registries.STRUCTURE, ProjectHeroMod.id("coral_temple"));
+			Holder<Structure> h = l.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(key);
+			Pair<BlockPos, Holder<Structure>> found = l.getChunkSource().getGenerator().findNearestMapStructure(l, HolderSet.direct(h), l.getSharedSpawnPos(), 100, false);
+			log("located " + (found == null ? null : found.getFirst()));
+			if (found == null) {
+				return;
+			}
+			ChunkPos cp = new ChunkPos(found.getFirst());
+			StructureStart st = l.getChunk(cp.x, cp.z).getStartForStructure(h.value());
+			if (st != null && !st.getPieces().isEmpty() && st.getPieces().get(0) instanceof CoralTemplePiece cpiece) {
+				piece = cpiece;
+			}
+		});
+		if (piece == null) {
+			throw new IllegalStateException("no coral temple found");
+		}
+		log("temple origin " + piece.origin() + " box " + piece.getBoundingBox());
+		server(p -> {
+			p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, -1, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, -1, 0, false, false));
+			lookLocal(p, 0, 9, -34, 0, 3, 0);
+		});
+		ticks(100);
+		server(p -> {
+			var bb = piece.getBoundingBox();
+			for (int cx = (bb.minX() >> 4) - 1; cx <= (bb.maxX() >> 4) + 1; cx++) {
+				for (int cz = (bb.minZ() >> 4) - 1; cz <= (bb.maxZ() >> 4) + 1; cz++) {
+					p.serverLevel().setChunkForced(cx, cz, true);
+				}
+			}
+		});
+		ticks(200);
+		client(() -> MC.options.hideGui = true);
+
+		// 1. the temple as found
+		server(p -> lookLocal(p, 0, -3.5, 61, 0, -6, 44));
+		ticks(40);
+		shot("01_before_priestess");
+		server(p -> lookLocal(p, -6, 3, -1, -13, 2.5, -1));
+		ticks(30);
+		shot("02_before_wheel");
+		// 2. beat it: both wheels, the Priestess
+		server(p -> {
+			for (BlockPos wl : new BlockPos[] {CoralTempleBuilder.WEST_WHEEL, CoralTempleBuilder.EAST_WHEEL}) {
+				BlockPos wp = piece.world(wl);
+				TideWheelBlock.turn(p.serverLevel(), wp, p.serverLevel().getBlockState(wp));
+			}
+		});
+		ticks(30);
+		shot("03_wheel_turned");
+		server(p -> {
+			lookLocal(p, 0, -3.5, 61, 0, -6, 44);
+			TidePriestess b = boss(p);
+			log("boss " + b);
+			if (b != null) {
+				b.hurt(p.serverLevel().damageSources().playerAttack(p), 100000f);
+			}
+		});
+		ticks(160);
+		server(p -> lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69));
+		ticks(30);
+		shot("04_vault_open");
+		// 3. per-player vault: you, then Friend, then you again
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			BlockPos seal = piece.world(CoralTempleBuilder.SEAL);
+			HeroVault.Opened mine = HeroVault.open(p.serverLevel(), seal, p);
+			say(p, "You rolled: " + items(mine.loot()), 0xF2C14E);
+			log("mine " + mine.result() + " " + items(mine.loot()));
+		});
+		ticks(25);
+		shot("05_vault_your_roll");
+		server(p -> {
+			friend = makeFriend(p.serverLevel());
+			Vec3 at = w(0, -6.5, 66);
+			friend.moveTo(at.x, at.y, at.z);
+			BlockPos seal = piece.world(CoralTempleBuilder.SEAL);
+			HeroVault.Opened theirs = HeroVault.open(p.serverLevel(), seal, friend);
+			say(p, "Friend rolled their own: " + items(theirs.loot()), 0x7FD8FF);
+			log("friend " + theirs.result() + " " + items(theirs.loot()));
+		});
+		ticks(25);
+		shot("06_vault_friend_roll");
+		server(p -> {
+			HeroVault.Opened again = HeroVault.open(p.serverLevel(), piece.world(CoralTempleBuilder.SEAL), p);
+			say(p, "You again: " + again.result(), 0xAAAAAA);
+		});
+		ticks(10);
+		shot("07_vault_already_looted");
+		// 4. per-player chest
+		server(p -> {
+			lookLocal(p, -11, 2.6, 9.5, -11, 1, 12);
+			if (p.serverLevel().getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST)) instanceof RandomizableContainerBlockEntity be) {
+				p.openMenu(be);
+			}
+		});
+		ticks(20);
+		shot("08_chest_your_fill");
+		server(p -> {
+			p.closeContainer();
+			if (p.serverLevel().getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST)) instanceof RandomizableContainerBlockEntity be) {
+				SquadLoot.open(be, friend);
+				bindTo(be, p.getUUID(), "player:" + friend.getUUID());
+				p.openMenu(be);
+				say(p, "Friend's own fill of the same chest:", 0x7FD8FF);
+			}
+		});
+		ticks(20);
+		shot("09_chest_friend_fill");
+		server(p -> {
+			p.closeContainer();
+			if (p.serverLevel().getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST)) instanceof RandomizableContainerBlockEntity be) {
+				bindTo(be, p.getUUID(), "player:" + p.getUUID());
+			}
+			DungeonResetData.Entry e = entry(p);
+			log("entry " + (e == null ? null : e.key() + " clock " + e.clockStart + " boss " + e.bossDown));
+		});
+		// 5. skip 3 days; Friend waits on the approach ring, you watch from inside as a spectator
+		server(p -> {
+			p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack(), "time add 72000");
+			for (int cx = (piece.getBoundingBox().minX() >> 4) - 1; cx <= (piece.getBoundingBox().maxX() >> 4) + 1; cx++) {
+				for (int cz = (piece.getBoundingBox().minZ() >> 4) - 1; cz <= (piece.getBoundingBox().maxZ() >> 4) + 1; cz++) {
+					p.serverLevel().setChunkForced(cx, cz, false);
+				}
+			}
+			var bb = piece.getBoundingBox();
+			friend.moveTo((bb.minX() + bb.maxX()) / 2.0, bb.maxY() + DungeonReset.MARGIN + 30, (bb.minZ() + bb.maxZ()) / 2.0);
+			p.setGameMode(GameType.SPECTATOR);
+			lookLocal(p, 0, -3.5, 61, 0, -6, 50);
+			say(p, "/time add 72000 -- three days later. Nobody inside, Friend on the way...", 0xC9A0FF);
+		});
+		client(() -> MC.options.hideGui = true);
+		ticks(10);
+		film("reset_moment");
+		int start = ticks;
+		final int[] resets = {0};
+		while (ticks - start < 900 && resets[0] == 0) {
+			server(p -> {
+				lookLocal(p, 0, -3.5, 61, 0, -6, 50);
+				DungeonResetData.Entry e = entry(p);
+				resets[0] = e == null ? 0 : e.resets;
+			});
+			ticks(5);
+		}
+		log("reset after " + (ticks - start) + " ticks, resets " + resets[0]);
+		ticks(50);
+		server(p -> lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69));
+		ticks(40);
+		filming = null;
+		// 6. after: walk in
+		server(p -> {
+			p.getServer().getPlayerList().remove(friend);
+			p.setGameMode(GameType.CREATIVE);
+			lookLocal(p, 0, -3.5, 61, 0, -6, 44);
+		});
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.FIRST_PERSON);
+			MC.gui.getChat().clearMessages(true);
+		});
+		ticks(40);
+		shot("10_stirs_again_priestess_back");
+		client(() -> MC.options.hideGui = true);
+		server(p -> lookLocal(p, -6, 3, -1, -13, 2.5, -1));
+		ticks(30);
+		shot("11_wheel_relocked");
+		server(p -> lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69));
+		ticks(30);
+		shot("12_vault_sealed_again");
+		// 7. beat her again: fresh roll, fresh fill
+		server(p -> {
+			lookLocal(p, 0, -3.5, 61, 0, -6, 44);
+			TidePriestess b = boss(p);
+			log("boss after reset " + b);
+			if (b != null) {
+				b.hurt(p.serverLevel().damageSources().playerAttack(p), 100000f);
+			}
+		});
+		ticks(160);
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.gui.getChat().clearMessages(true);
+		});
+		server(p -> {
+			lookLocal(p, 0, -4.5, 64.5, 0, -6.5, 69);
+			HeroVault.Opened mine = HeroVault.open(p.serverLevel(), piece.world(CoralTempleBuilder.SEAL), p);
+			say(p, "After the reset you roll again: " + mine.result() + " -- " + items(mine.loot()), 0xF2C14E);
+		});
+		ticks(25);
+		shot("13_vault_refilled");
+		server(p -> {
+			lookLocal(p, -11, 2.6, 9.5, -11, 1, 12);
+			if (p.serverLevel().getBlockEntity(piece.world(CoralTempleBuilder.SECRET_CHEST)) instanceof RandomizableContainerBlockEntity be) {
+				p.openMenu(be);
+			}
+		});
+		ticks(20);
+		shot("14_chest_refilled");
+		server(p -> p.closeContainer());
+		ticks(5);
+	}
+}

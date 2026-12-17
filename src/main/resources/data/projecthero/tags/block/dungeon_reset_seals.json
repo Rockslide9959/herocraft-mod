@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "projecthero:atlantean_vault_seal", "required": false},
+    {"id": "projecthero:reliquary_seal", "required": false},
+    {"id": "projecthero:rig_vault_seal", "required": false},
+    {"id": "projecthero:tide_seal", "required": false},
+    {"id": "projecthero:sub_pen_seal", "required": false},
+    {"id": "projecthero:infernal_vault_seal", "required": false},
+    {"id": "projecthero:kree_vault_seal", "required": false},
+    {"id": "projecthero:vault_seal", "required": false},
+    {"id": "projecthero:sky_vault_seal", "required": false},
+    {"id": "projecthero:temple_vault_seal", "required": false},
+    {"id": "projecthero:hideout_seal", "required": false}
+  ]
+}

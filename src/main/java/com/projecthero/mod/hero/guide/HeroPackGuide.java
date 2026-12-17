@@ -3012,6 +3012,14 @@ public final class HeroPackGuide {
 			blank(lines);
 			head(lines, "projecthero.guide.loot.deep");
 			para(lines, "projecthero.guide.loot.deep.body");
+			// v0.18.7: dungeon resets (com.projecthero.mod.dungeon, docs/DUNGEON_RESET_REFERENCE.md)
+			blank(lines);
+			head(lines, "projecthero.guide.loot.resets");
+			para(lines, "projecthero.guide.loot.resets.body");
+			for (String k : new String[] { "when", "back", "loot", "never", "rule" }) {
+				lines.add(Component.literal(" • ").withStyle(s -> s.withColor(0xC9A0FF))
+						.append(Component.translatable("projecthero.guide.loot.resets." + k).withStyle(ChatFormatting.GRAY)));
+			}
 			// v0.17.7 guard roles + keycards (v0.18.7: the alarm & stealth system and the Ghost bonus were removed)
 			blank(lines);
 			head(lines, "projecthero.guide.loot.roles");

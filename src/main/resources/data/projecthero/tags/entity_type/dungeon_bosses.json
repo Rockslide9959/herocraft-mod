@@ -1,0 +1,31 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "projecthero:charybdis", "required": false},
+    {"id": "projecthero:bone_leviathan", "required": false},
+    {"id": "projecthero:doctor_benthos", "required": false},
+    {"id": "projecthero:ghost_captain", "required": false},
+    {"id": "projecthero:tide_priestess", "required": false},
+    {"id": "projecthero:sub_commander", "required": false},
+    {"id": "projecthero:mephisto", "required": false},
+    {"id": "projecthero:subject_zero", "required": false},
+    {"id": "projecthero:ironjaw", "required": false},
+    {"id": "projecthero:livewire", "required": false},
+    {"id": "projecthero:mesmera", "required": false},
+    {"id": "projecthero:kree_commander", "required": false},
+    {"id": "projecthero:warden_kross", "required": false},
+    {"id": "projecthero:riot_captain", "required": false},
+    {"id": "projecthero:admiral_kestrel", "required": false},
+    {"id": "projecthero:deck_officer", "required": false},
+    {"id": "projecthero:ankhatep", "required": false},
+    {"id": "projecthero:tomb_sentinel", "required": false},
+    {"id": "projecthero:kingpin", "required": false},
+    {"id": "projecthero:forge_overseer", "required": false},
+    {"id": "projecthero:parademon_commander", "required": false},
+    {"id": "projecthero:hive_mother", "required": false},
+    {"id": "projecthero:frost_giant_jarl", "required": false},
+    {"id": "projecthero:crypt_lord", "required": false},
+    {"id": "projecthero:brood_spawn", "required": false},
+    {"id": "projecthero:oathbound_champion", "required": false}
+  ]
+}

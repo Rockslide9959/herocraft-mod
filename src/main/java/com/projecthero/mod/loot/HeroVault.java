@@ -105,6 +105,7 @@ public final class HeroVault {
 		if (vault.hasLooted(player.getUUID())) {
 			player.displayClientMessage(Component.translatable("block.projecthero.hero_vault.looted").withStyle(ChatFormatting.GRAY), true);
 			level.playSound(null, pos, SoundEvents.VAULT_INSERT_ITEM_FAIL, SoundSource.BLOCKS, 0.8f, 1.0f);
+			com.projecthero.mod.dungeon.DungeonReset.touch(level, pos, com.projecthero.mod.dungeon.DungeonReset.Touch.LOOT); // v0.18.7: an old save's looted vault starts its reset clock
 			return new Opened(OpenResult.ALREADY_LOOTED, List.of());
 		}
 		LootTable table = level.getServer().reloadableRegistries().getLootTable(lootTable(tier));
@@ -123,6 +124,7 @@ public final class HeroVault {
 		}
 		player.displayClientMessage(Component.translatable(rich ? "block.projecthero.hero_vault.opened_deep" : "block.projecthero.hero_vault.opened",
 				tierName(tier)).withStyle(s -> s.withColor(rich ? DEEP_COLOUR : trimColour(tier))), true);
+		com.projecthero.mod.dungeon.DungeonReset.touch(level, pos, com.projecthero.mod.dungeon.DungeonReset.Touch.LOOT); // v0.18.7: starts the dungeon's reset clock
 		return new Opened(OpenResult.OPENED, loot);
 	}
 

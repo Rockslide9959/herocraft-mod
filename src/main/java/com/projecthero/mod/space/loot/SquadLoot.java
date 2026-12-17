@@ -35,7 +35,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.5 (space replayable for every team): every vanilla chest and barrel in a space structure gives each squad its own loot,
- * Lootr-style. A player in no squad counts as a squad of one.
+ * Lootr-style. A player in no squad counts as a squad of one. v0.18.7: widened to every Project Hero structure chest (dungeons, hideouts,
+ * sites) for dungeon resets -- any {@code projecthero:chests/} table except {@code chests/finds/}; see docs/DUNGEON_RESET_REFERENCE.md.
  *
  * <ul>
  *   <li><b>Which containers:</b> a chest or barrel given a loot table under {@code projecthero:chests/space/} (structure templates, Moon
@@ -76,7 +77,20 @@ public final class SquadLoot {
 			return false;
 		}
 		String p = key.location().getPath();
-		return p.startsWith("chests/space/") || p.startsWith("chests/mars_");
+		// v0.18.7 (dungeon resets): every Project Hero structure chest, not just space ones -- hideouts, sites, dungeons.
+		// World finds (chests/finds/...) stay first-come, first-served.
+		return p.startsWith("chests/") && !p.startsWith("chests/finds/");
+	}
+
+	/** v0.18.7 dungeon resets: forget every squad's copy, so the next opener rolls fresh loot. True if it was a squad chest. */
+	public static boolean resetCopies(BlockEntity be) {
+		SquadLootData d = data(be);
+		if (d == null) {
+			return false;
+		}
+		d.clearRolls();
+		be.setChanged();
+		return true;
 	}
 
 	/** May this block entity become a squad chest (27 slots, a chest or a barrel)? */
@@ -117,6 +131,9 @@ public final class SquadLoot {
 		if (c == null) {
 			c = new SquadLootContainer(be, be.getContainerSize());
 			roll(be, d, key, c, p);
+			if (be.getLevel() instanceof ServerLevel sl) {
+				com.projecthero.mod.dungeon.DungeonReset.touch(sl, be.getBlockPos(), com.projecthero.mod.dungeon.DungeonReset.Touch.LOOT); // v0.18.7
+			}
 			d.copies.put(key, c);
 			be.setChanged();
 		}

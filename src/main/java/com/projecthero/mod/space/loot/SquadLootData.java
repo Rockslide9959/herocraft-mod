@@ -33,6 +33,12 @@ public final class SquadLootData {
 	}
 
 	/** How many copies have been rolled so far. */
+	/** v0.18.7 dungeon resets: every copy and every player's tie are forgotten. */
+	public void clearRolls() {
+		copies.clear();
+		bound.clear();
+	}
+
 	public int copies() {
 		return copies.size();
 	}

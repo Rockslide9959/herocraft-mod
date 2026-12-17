@@ -873,6 +873,9 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		int n = 0;
 		for (UUID id : riders) {
 			if (level.getPlayerByUUID(id) instanceof ServerPlayer p && p.distanceToSqr(this) < 96 * 96) {
+				if (p.getInventory().contains(s -> s.is(HellGateItems.TORN_CONTRACT))) {
+					continue; // v0.18.7 dungeon resets: one contract at a time -- a reset Mephisto doesn't hand out a second
+				}
 				ItemStack contract = new ItemStack(HellGateItems.TORN_CONTRACT);
 				if (!p.getInventory().add(contract)) {
 					level.addFreshEntity(new ItemEntity(level, p.getX(), p.getY() + 0.5, p.getZ(), contract));

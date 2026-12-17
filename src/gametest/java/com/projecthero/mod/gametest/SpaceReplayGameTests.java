@@ -221,7 +221,8 @@ public class SpaceReplayGameTests implements FabricGameTest {
 		be.setLootTable(dungeon, 7L);
 		h.assertTrue(be.getLootTable() == dungeon && !SquadLoot.isSquadChest(be), "and vanilla tables stay vanilla");
 		h.assertTrue(SquadLoot.isSquadTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/mars_city_home"))), "Mars city tables are squad tables");
-		h.assertFalse(SquadLoot.isSquadTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/vault_tier1"))), "Earth structures are not");
+		h.assertTrue(SquadLoot.isSquadTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/vault_tier1"))), "v0.18.7: Earth structure chests are too");
+		h.assertFalse(SquadLoot.isSquadTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id("chests/finds/rooftop_stash"))), "world finds are not");
 		h.succeed();
 	}
 

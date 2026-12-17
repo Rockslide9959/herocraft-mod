@@ -53,6 +53,12 @@ public abstract class SquadLootContainerMixin extends BaseContainerBlockEntity i
 
 	@Inject(method = "setLootTable(Lnet/minecraft/resources/ResourceKey;)V", at = @At("TAIL"))
 	private void projecthero$takeSpaceTable(ResourceKey<LootTable> key, CallbackInfo ci) {
+		if (key != null && SquadLoot.isSquadTable(key) && SquadLoot.canHold(this) && projecthero$squad == null && !projecthero$ownEmpty()) {
+			// v0.18.7: a chest a player keeps things in (an old, opened structure chest) stays an ordinary chest; a dungeon
+			// reset handing it its table again must not hide those items or add loot to them
+			lootTable = null;
+			return;
+		}
 		if (key != null && SquadLoot.isSquadTable(key) && SquadLoot.canHold(this)) {
 			if (projecthero$squad == null) {
 				projecthero$squad = new SquadLootData(key);
@@ -74,6 +80,17 @@ public abstract class SquadLootContainerMixin extends BaseContainerBlockEntity i
 
 	@Unique
 	private boolean projecthero$pending;
+
+	/** True when the block's own inventory holds nothing. */
+	@Unique
+	private boolean projecthero$ownEmpty() {
+		for (ItemStack s : getItems()) {
+			if (!s.isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	/** Sets the pending flag; returns what it was. */
 	@Unique

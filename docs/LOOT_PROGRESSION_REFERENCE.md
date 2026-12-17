@@ -305,3 +305,7 @@ the ward stone; old pieces keep layout 1) + `SiteUpgradeGameTests` (updated). Ha
   squad + 2 (5-8).
 - **Ghost bonus:** automatic on the Site Vault. `AlarmGhost.claim` now also needs the zone to have at least one Alarm Panel
   (after a scan), so an old, unguarded site (a registered structure with no alarm blocks) gives no Ghost bonus.
+
+## Dungeon resets (v0.18.7)
+
+Cleared dungeons, hideouts and sites come back after `projectheroDungeonResetDays` (default 3) in-game days, and every Project Hero structure chest (except `chests/finds/`) now rolls per player / squad. See `docs/DUNGEON_RESET_REFERENCE.md`.

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#projecthero:locator/tier2",
+    "#projecthero:locator/tier3",
+    "#projecthero:locator/tier4"
+  ]
+}

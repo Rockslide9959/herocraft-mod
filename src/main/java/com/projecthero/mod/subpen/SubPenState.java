@@ -80,6 +80,17 @@ public final class SubPenState extends SavedData {
 		return Collections.unmodifiableList(new ArrayList<>(entries.values()));
 	}
 
+	/** v0.18.7 dungeon resets: forgets every entry inside {@code box} (the dungeon came back). Returns how many. */
+	public int forgetIn(net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+		int before = entries.size();
+		entries.values().removeIf(e -> box.isInside(e.anchor));
+		int n = before - entries.size();
+		if (n > 0) {
+			setDirty();
+		}
+		return n;
+	}
+
 	/** Test seam: forget everything. */
 	public void resetForTest() {
 		entries.clear();
