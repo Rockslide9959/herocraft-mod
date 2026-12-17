@@ -41,18 +41,26 @@ import net.minecraft.world.item.ItemStack;
  * and from the test modpack too (its preview file was renamed to {@code projecthero-preview.txt.disabled}). To hold back another
  * power: add its hero key and Guidebook title key here, its creative-tab adder to {@link #GATED_ITEMS}, and
  * {@code projecthero:preview_enabled} to its recipes. To ship one: take it out of these lists and drop that load condition.
+ *
+ * <p>v0.18.7: ALL FIVE SHIPPED (user: "Unhide them for everyone" -- friends test from the jar on Google Drive, which has no
+ * preview file, so Arthur and the Rangers were unreachable for them). {@link #HELD_HERO_KEYS} and {@link #HELD_GUIDE_KEYS} are
+ * empty and the {@code preview_enabled} condition was taken off their recipes and advancements, so every install -- the test
+ * modpack, the Drive jar and the next public release -- has them, preview file or not. The gate itself stays, empty, so a future
+ * power can be held back the same way (see the paragraph above). The JVM flag {@code -Dprojecthero.releaseGate.off=true} makes
+ * {@link #enabled()} ignore the dev environment, to try a dev client the way a public install sees it.
  */
 public final class ReleaseGate {
 	/** The file in the config folder that turns the held-back features on (the test modpack has it). */
 	public static final String PREVIEW_FILE = "projecthero-preview.txt";
 
-	/** Hero-Tier keys held back: Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers. */
-	public static final Set<String> HELD_HERO_KEYS = Set.of("rogue", "gambit", "adam_warlock", "arthur", "red_ranger", "black_ranger",
-			"blue_ranger", "green_ranger", "pink_ranger");
+	/**
+	 * Hero-Tier keys held back. Empty since v0.18.7: Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge
+	 * Rangers (held back in v0.18.2-v0.18.6) now ship to everyone.
+	 */
+	public static final Set<String> HELD_HERO_KEYS = Set.of();
 
-	/** The Guidebook chapters (title keys) held back. */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.rogue", "projecthero.guide.gambit",
-			"projecthero.guide.adam_warlock", "projecthero.guide.arthur", "projecthero.guide.dino_charge");
+	/** The Guidebook chapters (title keys) held back. Empty since v0.18.7 (see {@link #HELD_HERO_KEYS}). */
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of();
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -77,7 +85,9 @@ public final class ReleaseGate {
 			boolean v;
 			try {
 				FabricLoader loader = FabricLoader.getInstance();
-				v = loader.isDevelopmentEnvironment() || java.nio.file.Files.exists(loader.getConfigDir().resolve(PREVIEW_FILE));
+				// v0.18.7: -Dprojecthero.releaseGate.off=true ignores the dev environment (try a dev client as a public install)
+				boolean dev = loader.isDevelopmentEnvironment() && !Boolean.getBoolean("projecthero.releaseGate.off");
+				v = dev || java.nio.file.Files.exists(loader.getConfigDir().resolve(PREVIEW_FILE));
 			} catch (RuntimeException e) {
 				v = false;
 			}
