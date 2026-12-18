@@ -27,8 +27,31 @@ No "form move": the user turned that down. Left click is the 5-hit combo; double
 
 ## Power %
 
+**v0.18.7 punch ladder** (user: "make ssb deal 15 damage per punch same as kryptonian"; they picked "shift the whole ladder"):
+`PUNCH` and `FINISHER` x 15/12.6, so Super Saiyan Blue (80%) punches exactly 15 (the Kryptonian's 1 + 14) and every form moves the same
+way. PUNCH = {25/3, 50/3} (was 7-14), FINISHER = {275/21, 550/21} (was 11-22); the second value is still twice the first (SSJ2's crit).
+The I menu / Guidebook Forms tab prints each form's punch and finisher (`HeroPackGuide.saiyanFormLine`).
+
+| Form | Power | Punch (was) | Finisher (was) |
+|---|---|---|---|
+| Base | 0% | 8.3 (7) | 13.1 (11) |
+| Super Saiyan | 30% | 10.8 (9.1) | 17.0 (14.3) |
+| Super Saiyan 2 | 45% | 12.1 (10.15) | 19.0 (15.95) |
+| Super Saiyan 3 | 60% | 13.3 (11.2) | 21.0 (17.6) |
+| Super Saiyan 4 | 65% | 13.8 (11.55) | 21.6 (18.15) |
+| Super Saiyan God | 70% | 14.2 (11.9) | 22.3 (18.7) |
+| Super Saiyan Blue | 80% | 15.0 (12.6) | 23.6 (19.8) |
+| Blue Evolved | 90% | 15.8 (13.3) | 24.9 (20.9) |
+| Ultra Instinct -Sign- | 75% | 14.6 (12.25) | 22.9 (19.25) |
+| Mastered Ultra Instinct | 100% | 16.7 (14) | 26.2 (22) |
+| Ultra Ego (no stacks) | 85% | 15.4 (12.95) | 24.2 (20.35) |
+| Ultra Ego (10 stacks, +50%) | 135% | 19.6 (16.45) | 30.8 (25.85) |
+
+Kaioken x1 / x10 / x20 9.6 / 12.1 / 12.9, Blue Kaioken 15.8 (by their Power). The apes have their own ranges (`SaiyanApe`). Nothing comes
+near the 60 / 100 caps (a fused Mastered UI finisher is 30.1, a 10-stack Ultra Ego one 30.8).
+
 A move's damage sits in a fixed range: Base is 0%, Mastered Ultra Instinct 100% (`Saiyan.powered`). Nothing multiplies it.
-Punch 7-14 (finisher 11-22), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
+Punch 8.3-16.7 (finisher 13.1-26.2; v0.18.7, was 7-14 / 11-22, see below), Rush 20-40 in all, Meteor 18-36, blast 4-8 each, full Kamehameha 30-60, Kiai 10-20, Earth Breaker
 16-32, Destructo Disc 14-28, full Spirit Bomb 500-1000 (v0.18.3, user: was 100-200; half with no life around, bosses take all of it, no cap).
 Knockback grows up to 60%. An SSJ2 crit is the punch's 100% value. A Potara fusion's +30% Power isn't clamped, so a fused Mastered
 Spirit Bomb goes past 1000 (left as it is). Spirit Bomb cooldown: 3 min (`SaiyanSpiritBomb.COOLDOWN` 3600; v0.18.7, user: "increase the

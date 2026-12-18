@@ -222,6 +222,52 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7 (user: "Make adam warlock deal 13 damage per punch"): a fully charged bare punch on an unarmoured zombie lands 13. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void punchLandsThirteen(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 4.5);
+		Zombie z = zombie(helper, 3.0, 4.5, 200);
+		z.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		helper.assertTrue(close(p.getAttributeValue(Attributes.ATTACK_DAMAGE), 13.0), "attack damage 13, got " + p.getAttributeValue(Attributes.ATTACK_DAMAGE));
+		try { // a fully charged swing (a mock player's attack timer does not run)
+			java.lang.reflect.Field f = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
+			f.setAccessible(true);
+			f.setInt(p, 100);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		look(p, z);
+		p.setOnGround(true);
+		float before = z.getHealth();
+		p.attack(z);
+		float dealt = before - z.getHealth();
+		AdamWarlock.revoke(p);
+		p.discard();
+		helper.assertTrue(close(dealt, 13.0), "a punch lands 13, got " + dealt);
+		helper.succeed();
+	}
+
+	/** v0.18.7 (user: "lower adam warlocks regeneration to regen 1"): 1 health on each 50th tick, nothing between (step sizes, not totals). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void regenerationIsRegenOne(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 1.5);
+		helper.assertTrue(AdamWarlockConfig.REGEN_INTERVAL == 50, "Regeneration I: every 50 ticks");
+		p.setHealth(20f);
+		p.tickCount = 100; // a 50th tick
+		float before = p.getHealth();
+		AdamWarlock.tickBody(p);
+		helper.assertTrue(close(p.getHealth() - before, 1f), "1 health on a 50th tick, got " + (p.getHealth() - before));
+		for (int t : new int[] { 120, 140, 160 }) { // 40th ticks (the old rate) and others: nothing
+			p.tickCount = t;
+			before = p.getHealth();
+			AdamWarlock.tickBody(p);
+			helper.assertTrue(close(p.getHealth() - before, 0f), "nothing on tick " + t + ", got " + (p.getHealth() - before));
+		}
+		AdamWarlock.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void perfectBodyAndEnergyAbsorption(GameTestHelper helper) {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);

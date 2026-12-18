@@ -49,8 +49,8 @@ import net.minecraft.world.level.Level;
  * </ul>
  */
 public class StormbreakerItem extends Item {
-	/** 1 base + 13 = 14 damage -- three more than Mjolnir's 11. */
-	public static final double ATTACK_DAMAGE_BONUS = 13.0;
+	/** v0.18.7 (user: "stormbreaker deal 11"): 1 base + 10 = 11 (was 14), two more than Mjolnir's 9. Thor: 15 + 11 = 26. */
+	public static final double ATTACK_DAMAGE_BONUS = 10.0;
 	/** 4.0 base - 3.1 = 0.9 attacks/second: a touch slower than Mjolnir's 1.1. */
 	public static final double ATTACK_SPEED_BONUS = -3.1;
 
@@ -81,6 +81,7 @@ public class StormbreakerItem extends Item {
 		tooltip.add(Component.translatable("item.projecthero.stormbreaker.ability.bifrost2").withStyle(ChatFormatting.DARK_GRAY));
 		tooltip.add(Component.translatable("item.projecthero.stormbreaker.ability.bifrost3").withStyle(ChatFormatting.DARK_GRAY));
 		tooltip.add(Component.translatable("item.projecthero.stormbreaker.thor_weapon").withStyle(ChatFormatting.AQUA));
+		tooltip.add(Component.translatable("item.projecthero.stormbreaker.thor_melee").withStyle(ChatFormatting.GRAY)); // v0.18.7: 15 + 11
 		tooltip.add(Component.translatable("item.projecthero.stormbreaker.worthy_only").withStyle(ChatFormatting.DARK_GRAY));
 		tooltip.add(ownershipLine(stack));
 	}
