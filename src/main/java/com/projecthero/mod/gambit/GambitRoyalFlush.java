@@ -22,8 +22,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * v0.18.2: Royal Flush opens for everyone who took part in beating Master Mold (the Sentinel Purge calls {@link #masterMoldBeaten}),
- * Gambit or not, alive or down, and it stays open for good. Anyone offline at that moment is written down and gets it when they join.
+ * v0.18.2: Royal Flush opened for everyone who took part in beating Master Mold (the Sentinel Purge calls {@link #masterMoldBeaten}).
+ * v0.18.7 (user: "Dont lock any moves for master mold or whatever let him have access to all his abilities all the time"): Royal Flush is
+ * open for every Gambit from the start and nothing reads this any more. The attachment and the pending list stay so old saves load; a
+ * Master Mold kill still writes it down, quietly.
  */
 public final class GambitRoyalFlush {
 	private GambitRoyalFlush() {
@@ -48,22 +50,12 @@ public final class GambitRoyalFlush {
 		}
 	}
 
-	/** False if it was open already. Tells them only if they are Gambit now (the others read it when they become him). */
+	/** False if it was written down already. v0.18.7: quiet (Royal Flush is open anyway). */
 	public static boolean unlock(ServerPlayer p) {
 		if (unlocked(p)) {
 			return false;
 		}
 		p.setAttached(GambitAttachments.ROYAL_FLUSH, true);
-		if (Gambit.hasPower(p)) {
-			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
-					Component.translatable("message.projecthero.gambit.royal_unlocked").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
-			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
-					Component.translatable("message.projecthero.gambit.royal_unlocked.sub").withStyle(ChatFormatting.GRAY)));
-			Gambit.sound(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
-			Gambit.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 1.4f);
-			GambitMoves.flare(p, 10, true);
-			p.serverLevel().sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1.2, p.getZ(), 16, 0.5, 0.6, 0.5, 0.06);
-		}
 		return true;
 	}
 

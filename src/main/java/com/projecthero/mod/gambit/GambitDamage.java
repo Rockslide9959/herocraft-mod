@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * v0.18.2 Gambit: the hits he takes. On the move he dodges 45% of the attacks and shots that come from a distance and 20% of those from
- * someone within 4 blocks; standing still he dodges nothing. Nothing hits him mid-vault. What lands is cut 10%, falls 75%. Explosions,
+ * someone within 4 blocks; standing still he dodges nothing. Nothing hits him mid-vault. What lands is cut 30%, falls too (v0.18.7: Super Soldier's). Explosions,
  * fire, magic and the like can't be dodged. (A changed hit is cancelled and re-issued, vanilla's difficulty scaling undone first.)
  */
 public final class GambitDamage {
@@ -22,6 +22,15 @@ public final class GambitDamage {
 
 	static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GambitDamage::allowDamage);
+		// v0.18.7: Super Soldier's combat timer, for the out-of-combat healing
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+			if (entity instanceof ServerPlayer victim && Gambit.hasPower(victim)) {
+				Gambit.markCombat(victim);
+			}
+			if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity && Gambit.hasPower(attacker)) {
+				Gambit.markCombat(attacker);
+			}
+		});
 	}
 
 	/** An attack somebody makes at him (a blow, an arrow), not a blast, a burn or a spell on the air. Public for the tests. */
@@ -49,7 +58,7 @@ public final class GambitDamage {
 			if (GambitMoves.softLanding(p)) {
 				return false;
 			}
-			reissue(p, source, amount * (1f - GambitConfig.FALL_REDUCTION));
+			reissue(p, source, amount * GambitConfig.DAMAGE_TAKEN); // v0.18.7: Super Soldier's (30% less, 3 more safe blocks); was 75% less
 			return false;
 		}
 		if (p.invulnerableTime > 10) {
@@ -60,7 +69,7 @@ public final class GambitDamage {
 			GambitMoves.dodged(p, source.getEntity());
 			return false;
 		}
-		reissue(p, source, amount * (1f - GambitConfig.DAMAGE_REDUCTION));
+		reissue(p, source, amount * GambitConfig.DAMAGE_TAKEN); // v0.18.7: Super Soldier's 30% less (was 10%)
 		return false;
 	}
 

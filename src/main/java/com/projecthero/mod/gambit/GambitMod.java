@@ -1,9 +1,8 @@
 package com.projecthero.mod.gambit;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.projecthero.mod.gambit.data.GambitAttachments;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.projecthero.mod.gambit.entity.GambitEntities;
 import com.projecthero.mod.gambit.item.GambitSuitItem;
 
@@ -58,17 +57,7 @@ public final class GambitMod {
 					c.getSource().sendSuccess(() -> Component.literal("Kinetic Charge set to " + Math.round(v)), false);
 					return 1;
 				})))
-				.then(Commands.literal("royal_flush").then(Commands.argument("unlocked", BoolArgumentType.bool()).executes(c -> {
-					ServerPlayer p = c.getSource().getPlayerOrException();
-					boolean on = BoolArgumentType.getBool(c, "unlocked");
-					if (on) {
-						GambitRoyalFlush.unlock(p);
-					} else {
-						p.setAttached(GambitAttachments.ROYAL_FLUSH, false);
-					}
-					c.getSource().sendSuccess(() -> Component.literal("Royal Flush " + (on ? "unlocked" : "locked")), false);
-					return 1;
-				})))
+				// v0.18.7: no royal_flush <true|false> any more, Royal Flush is always open
 				.then(Commands.literal("cooldowns").executes(c -> {
 					ServerPlayer p = c.getSource().getPlayerOrException();
 					Gambit.clearCooldowns(p);

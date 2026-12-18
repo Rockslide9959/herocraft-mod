@@ -41,8 +41,10 @@ final class GambitRenderers {
 			float t = e.tickCount + partial;
 			int mode = e.mode();
 			boolean gold = e.ace();
-			float size = mode == GambitCardEntity.ROYAL ? (gold ? 2.3f : 1.8f) : mode == GambitCardEntity.MINE ? 1.3f : mode == GambitCardEntity.HOMING ? 1.15f : 1.35f;
-			if (gold && mode != GambitCardEntity.ROYAL && mode != GambitCardEntity.FLARE) {
+			// v0.18.7: the Ace of Spades is the biggest card he throws, the Piercing Card a size up from a plain one
+			float size = mode == GambitCardEntity.BIG ? 3.2f : mode == GambitCardEntity.ROYAL ? (gold ? 2.3f : 1.8f) : mode == GambitCardEntity.MINE ? 1.3f
+					: mode == GambitCardEntity.HOMING ? 1.15f : mode == GambitCardEntity.PIERCE ? 1.7f : 1.35f;
+			if (gold && mode != GambitCardEntity.ROYAL && mode != GambitCardEntity.BIG && mode != GambitCardEntity.FLARE) {
 				size *= 1.3f;
 			}
 			if (mode == GambitCardEntity.FLARE) {
@@ -63,8 +65,9 @@ final class GambitRenderers {
 				pose.mulPose(Axis.YP.rotationDegrees(Mth.sin(t * 0.35f + e.getId()) * 50f));
 				GambitDraw.card(pose, buffers, e.face(), size, 0.5f + 0.5f * Mth.abs(Mth.sin(t * (left < 12f ? 1.1f : 0.35f))), gold);
 			} else {
-				pose.mulPose(Axis.XP.rotationDegrees(mode == GambitCardEntity.ROYAL ? -20f : -48f));
-				pose.mulPose(Axis.ZP.rotationDegrees((mode == GambitCardEntity.ROYAL ? 24f : 47f) * t + e.getId() * 40f));
+				boolean slow = mode == GambitCardEntity.ROYAL || mode == GambitCardEntity.BIG;
+				pose.mulPose(Axis.XP.rotationDegrees(slow ? -20f : -48f));
+				pose.mulPose(Axis.ZP.rotationDegrees((slow ? 24f : 47f) * t + e.getId() * 40f));
 				GambitDraw.card(pose, buffers, e.face(), size, 1f, gold);
 			}
 			pose.popPose();

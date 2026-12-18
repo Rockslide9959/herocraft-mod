@@ -74,13 +74,30 @@ public class GambitPropsLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
 						GambitDraw.card(pose, buffers, ROYAL[i], i == 4 ? 1.5f : 1.2f, 1f, i == 4);
 					}
 				}
+			} else if (s.move == GambitState.PIERCE && t < GambitConfig.PIERCE_RELEASE) { // v0.18.7: one heavier card, glowing hotter
+				finger(pose);
+				GambitDraw.card(pose, buffers, 38, 1.3f, 0.5f + 0.5f * Mth.clamp(t / 4f, 0f, 1f), false);
+				pose.translate(0f, 0.12f, 0f);
+				cross(pose, buffers, 0.18f + 0.1f * Mth.clamp(t / 4f, 0f, 1f), 0.7f);
+			} else if (s.move == GambitState.VOLLEY && t < GambitConfig.CARD_RELEASE + GambitConfig.VOLLEY_GAP * (GambitConfig.VOLLEY_CARDS - 1)
+					&& (t < GambitConfig.CARD_RELEASE || (t - GambitConfig.CARD_RELEASE) % GambitConfig.VOLLEY_GAP > 1f)) {
+				fan(pose, buffers, 0f); // the next card of the three
+			} else if (s.move == GambitState.ACE && t < GambitConfig.ACE_THROW) { // v0.18.7: the Ace of Spades, growing as it charges
+				float c = Mth.clamp(t / 10f, 0f, 1f);
+				finger(pose);
+				GambitDraw.card(pose, buffers, 39, 1.3f + 0.6f * c, 1f, true);
+				pose.translate(0f, 0.18f, 0f);
+				cross(pose, buffers, 0.2f + 0.25f * c, 0.5f + 0.4f * c);
+			} else if (s.move == GambitState.RING && t < GambitConfig.RING_RELEASE) {
+				finger(pose); // the other half of the deck
+				GambitDraw.card(pose, buffers, 12, 0.9f, 0.6f, false);
 			} else if (s.move == GambitState.CHARGE_ITEM && t < GambitConfig.ITEM_RELEASE) {
 				pose.translate(0f, 0.12f, -0.1f);
 				cross(pose, buffers, 0.3f + 0.12f * Mth.clamp(t / 6f, 0f, 1f), 0.85f * Mth.clamp(t / 3f, 0f, 1f));
 			} else if (s.move == GambitState.CHARGE_BLOCK && t < 12f) {
 				cross(pose, buffers, 0.16f, Mth.clamp(t / 3f, 0f, 1f) * Mth.clamp((12f - t) / 5f, 0f, 1f));
 			}
-		} else if (s.move == GambitState.PICKUP && t < GambitConfig.PICKUP_RELEASE) {
+		} else if (s.move == GambitState.PICKUP && t < GambitConfig.PICKUP_RELEASE || s.move == GambitState.RING && t < GambitConfig.RING_RELEASE) {
 			// the rest of the deck in the left hand, the springing cards arcing up out of it toward the right
 			finger(pose);
 			GambitDraw.card(pose, buffers, 51, 0.9f, 0.6f, false);

@@ -55,7 +55,7 @@ About Wolverine's strength: high damage, very hard to hit, fragile. Best at mid-
 | Z | 52 Pickup | Throws the whole deck, cards home in: up to 36 on one target |
 | X | Cajun Vault | Staff vault that leaves exploding cards behind |
 | V | Charge Object | Charges the held item (thrown, explodes) or the block he looks at (explodes). Uses up one of the item |
-| C | Royal Flush | Draws five glowing cards and throws them one after another: 40 in all. **Locked until he has helped beat Master Mold** (saved on the player for good) |
+| C | Royal Flush | Draws five glowing cards and throws them one after another: 40 in all. ~~Locked until he has helped beat Master Mold~~ (v0.18.7: open from the start, see GAMBIT_REFERENCE.md) |
 
 - **Lucky Draw (passive):** every tenth card is an Ace and does double damage.
 - The charged block respects `mobGriefing`/claims rules the way the mod's other block-breaking moves do, and never destroys containers, bedrock-like blocks or protected areas (*filled in*). No item duplication or loss beyond the one charged.
