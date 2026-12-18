@@ -286,11 +286,7 @@ public class HeroToughnessGameTests implements FabricGameTest {
 		for (net.minecraft.world.item.ArmorItem a : suits) {
 			helper.assertTrue(a.getDefense() == 0 && a.getToughness() == 0f && a.getMaterial().value().knockbackResistance() == 0f,
 					a + ": 0 armour / 0 toughness, got " + a.getDefense() + " / " + a.getToughness());
-			var mods = a.getDefaultInstance().getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
-					net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
-			for (var e : mods.modifiers()) {
-				helper.assertTrue(e.modifier().amount() == 0.0, a + ": no attribute bonus, has " + e.attribute() + " " + e.modifier().amount());
-			}
+			helper.assertTrue(a.getDefaultAttributeModifiers().modifiers().isEmpty(), a + ": no attribute modifiers at all");
 		}
 		helper.succeed();
 	}
