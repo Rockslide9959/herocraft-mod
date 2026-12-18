@@ -102,6 +102,9 @@ public abstract class PlayerRendererHandMixin {
 		if ("punisher".equals(piece.armorSetId())) {
 			return;
 		}
+		if ("rogue".equals(piece.armorSetId())) {
+			return; // v0.18.7: her sleeve is the costume skin's (QuirkFirstPersonArmMixin), gloves on or off
+		}
 		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();
 		boolean rightArm = arm == model.rightArm;
 		if (piece instanceof com.projecthero.mod.maxsteel.item.MaxSteelArmorItem) {
