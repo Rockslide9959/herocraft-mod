@@ -93,7 +93,7 @@ public final class BlackRangerKit extends RangerKit {
 		Vec3 c = p.getEyePosition().add(p.getLookAngle().scale(2));
 		level(p).sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y - 0.3, c.z, 2, 0.5, 0, 0.5, 0);
 		for (LivingEntity e : RangerCombat.cone(p, 4.0, 80.0)) {
-			RangerCombat.hit(p, e, p.position(), 14f, 0.8, 0.1);
+			RangerCombat.hit(p, e, p.position(), 15f, 0.8, 0.1);
 		}
 	}
 
@@ -118,7 +118,7 @@ public final class BlackRangerKit extends RangerKit {
 				level(q).sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0);
 				for (LivingEntity e : RangerCombat.around(q, at, 1.4)) {
 					if ((returning ? back : out).add(e.getUUID())) {
-						RangerCombat.hit(q, e, at, 12f, 0.4, 0.1);
+						RangerCombat.hit(q, e, at, 13f, 0.4, 0.1);
 					}
 				}
 			});
@@ -141,7 +141,7 @@ public final class BlackRangerKit extends RangerKit {
 		anim(p, ANIM_DASH);
 		sound(p, SoundEvents.MINECART_RIDING, 0.5f, 1.8f);
 		Vec3 d = flatLook(p);
-		dash(p, d, 1.0, 8, e -> RangerCombat.hit(p, e, p.position(), 8f, 0.8, 0.2));
+		dash(p, d, 1.0, 8, e -> RangerCombat.hit(p, e, p.position(), 10f, 0.8, 0.2));
 	}
 
 	private void glide(ServerPlayer p) {
@@ -171,7 +171,7 @@ public final class BlackRangerKit extends RangerKit {
 			level(p).sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 		}
 		for (LivingEntity e : RangerCombat.cone(p, 12.0, 30.0)) {
-			RangerCombat.hit(p, e, p.position(), 11f, 2.4, 0.4);
+			RangerCombat.hit(p, e, p.position(), 12f, 2.4, 0.4);
 		}
 	}
 
@@ -202,13 +202,13 @@ public final class BlackRangerKit extends RangerKit {
 		if (t == null) {
 			return;
 		}
-		RangerCombat.hit(p, t, p.position(), 11f, 0.4, 0.1);
+		RangerCombat.hit(p, t, p.position(), 13f, 0.4, 0.1);
 		later(p, 20, q -> {
 			if (t.isAlive()) {
 				sound(q, SoundEvents.NOTE_BLOCK_BASS.value(), 1f, 1.2f);
 				Vec3 c = t.position().add(0, t.getBbHeight() / 2, 0);
 				level(q).sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-				RangerCombat.hit(q, t, c, 5f, 0.2, 0.0);
+				RangerCombat.hit(q, t, c, 6f, 0.2, 0.0);
 			}
 		});
 	}

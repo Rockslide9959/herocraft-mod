@@ -110,7 +110,7 @@ public final class BlueRangerKit extends RangerKit {
 		weapon(p, WEAPON_OWN, 20);
 		sound(p, SoundEvents.SHIELD_BLOCK, 1f, 0.7f);
 		for (LivingEntity e : RangerCombat.cone(p, 3.5, 50.0)) {
-			if (RangerCombat.hit(p, e, p.position(), 13f, 1.2, 0.2)) {
+			if (RangerCombat.hit(p, e, p.position(), 14f, 1.2, 0.2)) {
 				RangerCombat.stun(e, 20);
 			}
 		}
@@ -139,7 +139,7 @@ public final class BlueRangerKit extends RangerKit {
 				Vec3 to = t.position().add(0, t.getBbHeight() / 2, 0);
 				RangerCombat.trail(q, from[0], to);
 				sound(q, SoundEvents.SHIELD_BLOCK, 0.8f, 1.2f);
-				RangerCombat.hit(q, t, from[0], 11f, 0.6, 0.1);
+				RangerCombat.hit(q, t, from[0], 12f, 0.6, 0.1);
 				done.add(t.getUUID());
 				from[0] = to;
 				next[0] = RangerCombat.around(q, to, 8.0).stream().filter(e -> !done.contains(e.getUUID())).findFirst().orElse(null);
@@ -154,7 +154,7 @@ public final class BlueRangerKit extends RangerKit {
 		cd(p, STEGO_ROLL);
 		anim(p, ANIM_SPIN);
 		sound(p, SoundEvents.ARMADILLO_ROLL, 1f, 0.8f);
-		dash(p, flatLook(p), 0.9, 11, e -> RangerCombat.hit(p, e, p.position(), 11f, 1.4, 0.3));
+		dash(p, flatLook(p), 0.9, 11, e -> RangerCombat.hit(p, e, p.position(), 13f, 1.4, 0.3));
 	}
 
 	private void climbToggle(ServerPlayer p) {
@@ -203,7 +203,7 @@ public final class BlueRangerKit extends RangerKit {
 		sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 0.9f);
 		level(p).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState()), p.getX(), p.getY() + 0.1,
 				p.getZ(), 40, 2, 0.1, 2, 0.1);
-		burst(p, p.position(), 4.0, 12f, 1.0, 0.5);
+		burst(p, p.position(), 4.0, 13f, 1.0, 0.5);
 	}
 
 	private void boulder(ServerPlayer p) {
@@ -227,11 +227,11 @@ public final class BlueRangerKit extends RangerKit {
 					level(q).sendParticles(stone, at.x, at.y, at.z, 40, 1, 0.5, 1, 0.2);
 					LivingEntity direct = RangerCombat.around(q, at, 1.6).stream().findFirst().orElse(null);
 					if (direct != null) {
-						RangerCombat.hit(q, direct, at, 14f, 1.0, 0.3);
+						RangerCombat.hit(q, direct, at, 15f, 1.0, 0.3);
 					}
 					for (LivingEntity e : RangerCombat.around(q, at, 3.0)) {
 						if (e != direct) {
-							RangerCombat.hit(q, e, at, 6f, 0.6, 0.2);
+							RangerCombat.hit(q, e, at, 7f, 0.6, 0.2);
 						}
 					}
 				}

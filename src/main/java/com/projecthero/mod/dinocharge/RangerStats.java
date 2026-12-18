@@ -10,12 +10,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * v0.18.7: the Ranger suit's stats (the City tier the Rangers had on the Miraculous core: +14 armour, +8 toughness, +12 max
+ * v0.18.7 balance (user: "Power Rangers should have resistance 1 and diamond level Armour when transformed"): natural diamond
+ * armour (+20 armour, +8 toughness, a full diamond set) and Resistance I (topped up, no particles) while morphed. The rest is the
+ * City tier the Rangers had on the Miraculous core: +12 max
  * health, +11 melee, +25% speed, +35% jump, Regeneration I), on their own modifier ids now. The Regeneration is topped up only
  * when it runs low (so its heal timer is never reset) and removed on power-down only if it is ours.
  */
 public final class RangerStats {
-	public static final double ARMOR = 14.0;
+	public static final double ARMOR = 20.0;
 	public static final double TOUGHNESS = 8.0;
 	public static final double HEALTH = 12.0;
 	public static final double MELEE = 11.0;
@@ -30,6 +32,9 @@ public final class RangerStats {
 	private static final ResourceLocation JUMP_ID = PowerToggles.id("ranger_jump");
 
 	private static final int REGEN_TICKS = 200;
+	/** Resistance I, topped up while morphed (ambient, no particles); removed on power-down only if it is ours. */
+	public static final int RESIST_TICKS = 60;
+	private static final int RESIST_TOP_UP_BELOW = 30;
 	private static final int REGEN_TOP_UP_BELOW = 60;
 
 	private RangerStats() {
@@ -47,7 +52,15 @@ public final class RangerStats {
 			if (regen == null || (regen.getAmplifier() == 0 && regen.getDuration() < REGEN_TOP_UP_BELOW)) {
 				player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, REGEN_TICKS, 0, true, false, true));
 			}
+			MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+			if (res == null || (res.getAmplifier() == 0 && res.isAmbient() && res.getDuration() < RESIST_TOP_UP_BELOW)) {
+				player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, RESIST_TICKS, 0, true, false, true));
+			}
 		} else {
+			MobEffectInstance res = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+			if (res != null && res.getAmplifier() == 0 && res.isAmbient() && res.getDuration() <= RESIST_TICKS) {
+				player.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+			}
 			MobEffectInstance regen = player.getEffect(MobEffects.REGENERATION);
 			if (regen != null && regen.getAmplifier() == 0 && regen.isAmbient() && regen.getDuration() <= REGEN_TICKS) {
 				player.removeEffect(MobEffects.REGENERATION);

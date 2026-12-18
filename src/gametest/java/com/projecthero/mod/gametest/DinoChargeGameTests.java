@@ -207,11 +207,11 @@ public class DinoChargeGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void hitsAreCappedAndBossesCappedHarder(GameTestHelper helper) {
-		helper.assertTrue(DinoCharge.MAX_HIT == 30f && DinoCharge.MAX_HIT_SUPER == 36f, "the City-tier caps");
+		helper.assertTrue(DinoCharge.MAX_HIT == 45f && DinoCharge.MAX_HIT_SUPER == 56f, "the v0.18.7 caps");
 		ServerPlayer p = ranger(helper, Energem.RED_ENERGEM);
-		helper.assertTrue(DinoCharge.maxHit(p) == 30f, "30 normally");
+		helper.assertTrue(DinoCharge.maxHit(p) == 45f, "45 normally");
 		RangerKits.of(Energem.RED_ENERGEM).handle(p, AbilitySlot.SLOT_5, true, true);
-		helper.assertTrue(DinoCharge.maxHit(p) == 36f, "36 in Super Charge");
+		helper.assertTrue(DinoCharge.maxHit(p) == 56f, "56 in Super Charge");
 		helper.succeed();
 	}
 
