@@ -35,8 +35,8 @@ import net.minecraft.world.level.Level;
  * knowing about: who the hammer answers to and what each of its abilities is bound to.
  */
 public class MjolnirItem extends Item {
-	/** v0.12.32: Mjolnir hits for exactly 11 (1 base + 10) -- the weapon of a god, not a tool. */
-	private static final double ATTACK_DAMAGE_BONUS = 10.0;
+	/** v0.18.7 (user: "make mjolnir deal 9 damage"): 1 base + 8 = 9 (was 11). Thor gets it on top of his 15 bare fists: 24. */
+	private static final double ATTACK_DAMAGE_BONUS = 8.0;
 	/** Base attack speed is 4.0; v0.13.4 raised the resulting speed 1.0 -> 1.1 attacks/second, so the
 	 * modifier is -2.9, not -3.0. Still a very heavy hammer, just very slightly less sluggish. */
 	private static final double ATTACK_SPEED_BONUS = -2.9;
@@ -80,6 +80,7 @@ public class MjolnirItem extends Item {
 		tooltip.add(Component.translatable("item.projecthero.mjolnir.flavor.line2").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
 		tooltip.add(Component.translatable("item.projecthero.mjolnir.flavor.line3").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
 		tooltip.add(Component.translatable("item.projecthero.mjolnir.lift_hint").withStyle(ChatFormatting.AQUA, ChatFormatting.ITALIC));
+		tooltip.add(Component.translatable("item.projecthero.mjolnir.thor_melee").withStyle(ChatFormatting.GRAY)); // v0.18.7: 15 + 9
 
 		tooltip.add(Component.empty());
 		tooltip.add(ownershipLine(stack));
