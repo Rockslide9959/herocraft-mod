@@ -785,6 +785,15 @@ public final class ViltrumInvasion {
 		t.scaleForFighters(Math.max(1, there.size()));
 		t.freeze(ViltrumScenes.ARRIVE_END + 2);
 		t.script(site, ViltrumScenes.THRAGG_LAND, ViltrumiteEntity.POSE_RISE, ViltrumiteEntity.POSE_CROSSED);
+		ServerPlayer mark = null; // he faces the strongest fighter as he comes down
+		for (ServerPlayer p : there) {
+			if (mark == null || ViltrumiteEntity.powerScore(p) > ViltrumiteEntity.powerScore(mark)) {
+				mark = p;
+			}
+		}
+		if (mark != null) {
+			t.scriptFace(mark.getEyePosition());
+		}
 		st.thraggId = t.getUUID();
 		st.waveMobs.clear();
 		for (int i = 0; i < 6; i++) {

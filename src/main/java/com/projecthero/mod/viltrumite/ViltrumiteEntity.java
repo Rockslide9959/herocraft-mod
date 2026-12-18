@@ -407,6 +407,8 @@ public class ViltrumiteEntity extends Monster {
 	private int leaveT;
 	/** A scripted flight while frozen: from, to, how long, how far along, the pose on the way and at the end. */
 	private Vec3 scriptFrom, scriptTo;
+	/** v0.18.8: while frozen it keeps facing this (Thragg looks at the one he came for), or null. */
+	private Vec3 scriptFace;
 	private int scriptLen, scriptT, scriptPose = POSE_FLY, restPose = POSE_CROSSED;
 	/** When the freeze ends: open with a Dash Strike at the strongest player (the scout after his speech). */
 	private boolean openWithDash;
@@ -435,6 +437,11 @@ public class ViltrumiteEntity extends Monster {
 		scriptT = 0;
 		scriptPose = flyPose;
 		restPose = rest;
+	}
+
+	/** While frozen, keep facing {@code at} (null: whatever way it was). */
+	public void scriptFace(Vec3 at) {
+		scriptFace = at;
 	}
 
 	/** The pose it holds while frozen with no flight left (a scene changes it as it goes). */
@@ -473,6 +480,12 @@ public class ViltrumiteEntity extends Monster {
 			return false;
 		}
 		frozenT--;
+		if (scriptFace != null) {
+			face(scriptFace);
+			if (frozenT <= 0) {
+				scriptFace = null;
+			}
+		}
 		if (scriptTo != null && scriptT < scriptLen) {
 			scriptT++;
 			float k = scriptT / (float) scriptLen;
@@ -626,12 +639,27 @@ public class ViltrumiteEntity extends Monster {
 		start(Act.RUSH);
 	}
 
+	/** v0.18.8: whoever a move let go of is never left inside blocks: up to the first free spot (at most 6 blocks), if they're in one. */
+	public static void unstick(LivingEntity e) {
+		if (e == null || !e.isAlive() || e.level().noCollision(e, e.getBoundingBox().deflate(0.05))) {
+			return;
+		}
+		for (int up = 1; up <= 6; up++) {
+			Vec3 at = e.position().add(0, up, 0);
+			if (e.level().noCollision(e, e.getDimensions(e.getPose()).makeBoundingBox(at).deflate(0.05))) {
+				hold(e, at);
+				return;
+			}
+		}
+	}
+
 	/** v0.18.8: {@code e} is in the air, three or more blocks clear of the ground under it. */
 	protected boolean airborne(LivingEntity e) {
 		return e != null && !e.onGround() && level().noCollision(e, e.getBoundingBox().expandTowards(0, -3, 0));
 	}
 
 	protected void endAct() {
+		unstick(grabbed);
 		act = Act.NONE;
 		actT = 0;
 		grabbed = null;
@@ -771,8 +799,16 @@ public class ViltrumiteEntity extends Monster {
 		playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
 	}
 
-	/** Pins {@code e} at {@code at} (players are moved by a teleport packet so they can't walk out of it). */
+	/**
+	 * Pins {@code e} at {@code at} (players are moved by a teleport packet so they can't walk out of it). v0.18.8: never into blocks --
+	 * a spot inside terrain leaves them where they are.
+	 */
 	protected static void hold(LivingEntity e, Vec3 at) {
+		if (!e.level().noCollision(e, e.getDimensions(e.getPose()).makeBoundingBox(at))) {
+			e.setDeltaMovement(Vec3.ZERO);
+			e.resetFallDistance();
+			return;
+		}
 		if (e instanceof ServerPlayer sp) {
 			sp.connection.teleport(at.x, at.y, at.z, sp.getYRot(), sp.getXRot());
 		} else {
@@ -817,6 +853,7 @@ public class ViltrumiteEntity extends Monster {
 		if (!(level() instanceof ServerLevel sl)) {
 			return;
 		}
+		unstick(e);
 		BlockPos hit = wall ? BlockPos.containing(e.position().add(e.getDeltaMovement().multiply(1, 0, 1).normalize().scale(0.8)).add(0, 0.5, 0))
 				: e.blockPosition().below();
 		net.minecraft.world.level.block.state.BlockState st = sl.getBlockState(hit);

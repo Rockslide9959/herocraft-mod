@@ -1148,10 +1148,12 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		}
 		// Thragg on Earth (the finale): the killing blow starts the defeat scene instead
 		if (kind == ViltrumKind.THRAGG && arena == null && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
-				&& level() instanceof ServerLevel sl && getUUID().equals(ViltrumState.get(sl).thraggId) && amount >= getHealth()
+				&& level() instanceof ServerLevel sl && getUUID().equals(ViltrumState.get(sl).thraggId)
+				&& amount * (source.getEntity() instanceof ServerPlayer sp && !powered(sp) ? POWERLESS_DAMAGE : 1f) >= getHealth()
 				&& !frozen() && !leaving()) {
 			if (source.getEntity() instanceof Player p) {
 				fighters.add(p.getUUID());
+				face(p.getEyePosition()); // he kneels facing whoever beat him
 			}
 			beginDefeat();
 			return true;

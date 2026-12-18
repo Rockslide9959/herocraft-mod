@@ -158,7 +158,8 @@ public final class ViltrumClient {
 			if (d < BEAM_FAR) {
 				// a red beam from the spire into the sky (a boss outpost's is thicker and darker); the core, once exposed, beams gold
 				int colour = z.exposed() ? 0xFFFFC040 : z.boss() ? 0xFFB00818 : 0xFFE02020;
-				float w = z.boss() ? 0.32f : 0.22f;
+				// thicker the farther off, so a beam on the horizon still reads (about 4x at 240 blocks)
+				float w = (z.boss() ? 0.36f : 0.26f) * (float) Math.max(1.0, d / 60.0);
 				pose.pushPose();
 				pose.translate(z.x() - cam.x, z.y() + 12 - cam.y, z.z() - cam.z);
 				BeaconRenderer.renderBeaconBeam(pose, buffers, BeaconRenderer.BEAM_LOCATION, partial, 1.0f, gameTime, 0, 320 - Math.max(0, z.y() + 12 - 64),

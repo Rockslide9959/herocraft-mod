@@ -65,11 +65,11 @@ public final class ViltrumScenes {
 	public static final CinematicScript THRAGG = CinematicScript.register(new CinematicScript("viltrum_thragg", ARRIVE_END) {
 		{
 			keys(CameraKey.at(0, 30.0, -50.0, 200f, 0.0).fov(10f), CameraKey.at(ESCORT_LAND, 26.0, -40.0, 196f, 0.0),
-					CameraKey.at(ESCORT_LAND + 1, 14.0, -6.0, 170f, 2.0).cut(), CameraKey.at(THRAGG_LAND - 10, 10.0, -3.0, 150f, 2.0),
+					CameraKey.at(ESCORT_LAND + 1, 14.0, 0.6, 170f, 2.0).cut(), CameraKey.at(THRAGG_LAND - 10, 10.0, 0.8, 150f, 2.0),
 					CameraKey.at(THRAGG_LAND, 9.0, 0.8, 160f, 2.0).shake(0.9f), CameraKey.at(THRAGG_LAND + 12, 8.0, 1.0, 165f, 2.2),
-					CameraKey.at(T_LINE1, 4.2, 0.2, 180f, 2.6).cut().fov(-6f), CameraKey.at(T_LINE1_END + 3, 3.8, 0.1, 176f, 2.6),
+					CameraKey.at(T_LINE1, 5.0, 0.7, 180f, 2.6).cut().fov(-6f), CameraKey.at(T_LINE1_END + 3, 4.6, 0.7, 176f, 2.6),
 					CameraKey.at(T_LINE2, 8.0, 5.5, 20f, 0.6).cut(), CameraKey.at(T_LINE2_END + 3, 7.2, 5.0, 26f, 0.8),
-					CameraKey.at(T_LINE3, 3.0, -0.4, 200f, 2.6).cut().fov(-10f), CameraKey.at(ARRIVE_END, 4.5, 0.6, 186f, 2.4));
+					CameraKey.at(T_LINE3, 4.2, 0.7, 200f, 2.6).cut().fov(-10f), CameraKey.at(ARRIVE_END, 5.4, 1.0, 186f, 2.4));
 		}
 
 		@Override
@@ -92,8 +92,8 @@ public final class ViltrumScenes {
 
 	public static final CinematicScript DOWN = CinematicScript.register(new CinematicScript("viltrum_thragg_down", DOWN_END) {
 		{
-			keys(CameraKey.at(0, 6.0, 1.5, 150f, 1.2), CameraKey.at(DOWN_LINE, 3.6, 0.4, 175f, 1.6).cut(), CameraKey.at(DOWN_LINE_END, 3.2, 0.4, 185f, 1.6),
-					CameraKey.at(DOWN_LINE_END + 1, 10.0, -3.0, 200f, 6.0).cut().fov(8f), CameraKey.at(DOWN_END, 12.0, -4.0, 210f, 9.0));
+			keys(CameraKey.at(0, 6.5, 1.8, 125f, 1.2), CameraKey.at(DOWN_LINE, 4.0, 0.7, 140f, 1.3).cut(), CameraKey.at(DOWN_LINE_END, 3.6, 0.7, 150f, 1.3),
+					CameraKey.at(DOWN_LINE_END + 1, 8.0, 0.6, 115f, 3.2).cut().fov(8f), CameraKey.at(DOWN_END, 9.5, 0.8, 105f, 4.0));
 		}
 
 		@Override
