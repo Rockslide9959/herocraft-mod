@@ -24,6 +24,7 @@ public final class GambitClient {
 		EntityRendererRegistry.register(GambitEntities.ITEM, GambitRenderers.Item::new);
 		EntityRendererRegistry.register(GambitEntities.BLOCK, GambitRenderers.Block::new);
 		HudRenderCallback.EVENT.register(GambitHud::render);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GambitSuitLayer.clearAll());
 	}
 
 	/** From {@code GambitArmMixin}: the sleeve and the props on the first-person arm. */

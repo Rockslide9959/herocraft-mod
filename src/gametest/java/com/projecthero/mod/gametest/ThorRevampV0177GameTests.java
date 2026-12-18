@@ -169,7 +169,7 @@ public class ThorRevampV0177GameTests implements FabricGameTest {
 		ThorKit.hit(p, z4, ThorKit.WRATH_FINAL, ThorKit.Kind.LIGHTNING);
 		helper.assertTrue(Math.abs(500f - z4.getHealth() - ThorKit.MAX_HIT) < 0.01f, "60 x 1.3 is still capped at 60 (got " + (500f - z4.getHealth()) + ")");
 		// melee per state (a mock player is never ticked: reconcile by hand)
-		double[] want = { 24, 24, 26, 27 };
+		double[] want = { 15, 24, 26, 27 }; // v0.18.7: fists 15, Mjolnir 15 + 9, Stormbreaker 15 + 11
 		net.minecraft.world.item.Item[][] hands = { { null, null }, { ModItems.MJOLNIR, null }, { ModItems.STORMBREAKER, null },
 				{ ModItems.STORMBREAKER, ModItems.MJOLNIR } };
 		for (int i = 0; i < 4; i++) {
@@ -181,7 +181,7 @@ public class ThorRevampV0177GameTests implements FabricGameTest {
 			ThorKit.reconcileMelee(m);
 			double dmg = m.getAttributeValue(Attributes.ATTACK_DAMAGE);
 			helper.assertTrue(Math.abs(dmg - want[i]) < 0.01, ThorState.of(m) + " melee " + want[i] + " (got " + dmg + ")");
-			helper.assertTrue(dmg >= 21 && dmg <= 28, "inside the Cosmic melee range");
+			helper.assertTrue(i == 0 || dmg >= 21 && dmg <= 28, "the weapons inside the Cosmic melee range");
 			m.discard();
 		}
 		helper.succeed();

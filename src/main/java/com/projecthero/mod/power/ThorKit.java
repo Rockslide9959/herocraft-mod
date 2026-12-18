@@ -191,8 +191,8 @@ public final class ThorKit {
 	private static final ResourceLocation GOD_KB_ID = ProjectHeroMod.id("thor_god_of_thunder_knockback");
 	private static final ResourceLocation SPRINT_ID = ProjectHeroMod.id("thor_storm_sprint");
 	private static final ResourceLocation INCARNATE_ID = ProjectHeroMod.id("thor_lightning_incarnate");
-	/** Mjolnir's base attack bonus (MjolnirItem.ATTACK_DAMAGE_BONUS, private there): 1 + 10 + 11 (Power of Thor) = 22. */
-	private static final double MJOLNIR_ITEM_BONUS = 10.0;
+	/** Mjolnir's base attack bonus (MjolnirItem.ATTACK_DAMAGE_BONUS, private there): v0.18.7 1 + 8 = 9, what anyone else swings it for. */
+	private static final double MJOLNIR_ITEM_BONUS = 8.0;
 
 	/** Re-entrancy guard: a God of Thunder chain bolt never chains again. */
 	private static final ThreadLocal<Boolean> CHAINING = ThreadLocal.withInitial(() -> false);
@@ -569,8 +569,8 @@ public final class ThorKit {
 	}
 
 	/**
-	 * Melee per state (Cosmic 21-28): bare fists 24 at {@link #UNARMED_ATTACK_SPEED}, Mjolnir 24, Stormbreaker 26 (slow), Twin
-	 * Gods 27 -- one transient modifier making up the difference from the item + the Power of Thor's +11. Anything else in the
+	 * Melee per state: v0.18.7 (user) bare fists 15 at {@link #UNARMED_ATTACK_SPEED} (the Kryptonian's punch), Mjolnir 24 (15 + its 9),
+	 * Stormbreaker 26 (15 + its 11, slow), Twin Gods 27 -- one transient modifier making up the difference from the item + the Power of Thor's +11. Anything else in the
 	 * main hand keeps its own damage (+11 as before).
 	 */
 	public static void reconcileMelee(ServerPlayer p) {

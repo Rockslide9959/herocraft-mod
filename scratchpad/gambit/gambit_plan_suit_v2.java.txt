@@ -1,0 +1,173 @@
+	// v0.18.7 Gambit suit v2 films: the PlanetMinecraft suit over the wearer's own skin (wide Steve / slim Alex) and the flowing coat.
+	private static String only = "";
+
+	private static boolean want(String name) {
+		return only.isEmpty() || java.util.Arrays.stream(only.split(",")).anyMatch(name::startsWith);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(5000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.CREATIVE);
+		base = p.blockPosition();
+		for (int x = -24; x <= 24; x++) {
+			for (int z = -24; z <= 30; z++) {
+				level.setBlock(base.offset(x, -1, z), (x + z) % 2 == 0 ? Blocks.POLISHED_ANDESITE.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState(), 3);
+				for (int y = 0; y < 12; y++) {
+					level.setBlock(base.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+				}
+			}
+		}
+		p.getInventory().clearContent();
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 8f);
+	}
+
+	private static void suit(ServerPlayer p, boolean on) {
+		p.getInventory().armor.set(3, on ? new net.minecraft.world.item.ItemStack(com.projecthero.mod.gambit.item.GambitSuitItem.HEAD) : net.minecraft.world.item.ItemStack.EMPTY);
+		p.getInventory().armor.set(2, on ? new net.minecraft.world.item.ItemStack(com.projecthero.mod.gambit.item.GambitSuitItem.COAT) : net.minecraft.world.item.ItemStack.EMPTY);
+		p.getInventory().armor.set(1, on ? new net.minecraft.world.item.ItemStack(com.projecthero.mod.gambit.item.GambitSuitItem.TROUSERS) : net.minecraft.world.item.ItemStack.EMPTY);
+		p.getInventory().armor.set(0, on ? new net.minecraft.world.item.ItemStack(com.projecthero.mod.gambit.item.GambitSuitItem.BOOTS) : net.minecraft.world.item.ItemStack.EMPTY);
+	}
+
+	private static void reset(ServerPlayer p, double x, double z) {
+		p.stopRiding();
+		for (net.minecraft.world.entity.Entity e : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new AABB(base).inflate(80))) {
+			e.discard();
+		}
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		suit(p, true);
+		p.connection.teleport(base.getX() + 0.5 + x, base.getY(), base.getZ() + 0.5 + z, 0f, 6f);
+	}
+
+	private static void film(int from, int to, String dir) {
+		at(from, () -> {
+			film0 = from;
+			filmEnd = to;
+			filmDir = dir;
+		});
+	}
+
+	// force the local player's skin (wide Steve / slim Alex) through PlayerInfo's skin supplier (from the Arthur uniform harness)
+	private static void skin(Minecraft mc, boolean slim) {
+		net.minecraft.client.resources.PlayerSkin forced = new net.minecraft.client.resources.PlayerSkin(
+				net.minecraft.resources.ResourceLocation.withDefaultNamespace(slim ? "textures/entity/player/slim/alex.png" : "textures/entity/player/wide/steve.png"),
+				null, null, null, slim ? net.minecraft.client.resources.PlayerSkin.Model.SLIM : net.minecraft.client.resources.PlayerSkin.Model.WIDE, true);
+		try {
+			net.minecraft.client.multiplayer.PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			for (java.lang.reflect.Field f : net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredFields()) {
+				if (java.util.function.Supplier.class.isAssignableFrom(f.getType())) {
+					f.setAccessible(true);
+					f.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> forced);
+				}
+			}
+			System.out.println("[HARNESS] skin " + (slim ? "slim" : "wide") + " -> " + mc.player.getSkin().model());
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] skin error " + e);
+		}
+	}
+
+	private static void clean(Minecraft mc) {
+		mc.gui.clear();
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+	}
+
+	private static void keys(Minecraft mc, boolean up, boolean sprint, boolean jump, boolean sneak) {
+		mc.options.keyUp.setDown(up);
+		mc.options.keySprint.setDown(sprint);
+		mc.options.keyJump.setDown(jump);
+		mc.options.keyShift.setDown(sneak);
+		if (mc.player != null) {
+			mc.player.setSprinting(sprint && up);
+		}
+	}
+
+	/** The stills of one fit: five turns round him, crouching, sitting in a boat, and first person. */
+	private static int stills(Minecraft mc, int t, boolean slim) {
+		String fit = slim ? "slim_alex" : "wide_steve";
+		final int a = t;
+		at(a, () -> skin(mc, slim));
+		at(a + 2, () -> server(mc, p -> reset(p, 0, 0)));
+		float[] sides = { 0f, 35f, 90f, 180f, 215f };
+		String[] views = { "front", "front_quarter", "side", "back", "back_quarter" };
+		for (int i = 0; i < sides.length; i++) {
+			final float s = sides[i];
+			final String n = fit + "_" + views[i];
+			at(a + 30 + i * 10, () -> {
+				clean(mc);
+				faceYaw = 0f;
+				facePitch = 0f;
+				cam3(s, 2.8f, 1.3f, 0f, 0.95f, true);
+			});
+			at(a + 37 + i * 10, () -> shot(mc, n));
+		}
+		at(a + 82, () -> keys(mc, false, false, false, true));
+		at(a + 84, () -> cam3(130f, 3.0f, 1.2f, 0f, 0.7f, true));
+		at(a + 92, () -> shot(mc, fit + "_crouch_side"));
+		at(a + 94, () -> cam3(200f, 3.0f, 1.2f, 0f, 0.7f, true));
+		at(a + 100, () -> shot(mc, fit + "_crouch_back"));
+		at(a + 102, () -> keys(mc, false, false, false, false));
+		at(a + 104, () -> server(mc, p -> {
+			net.minecraft.world.entity.vehicle.Boat b = new net.minecraft.world.entity.vehicle.Boat(EntityType.BOAT, p.serverLevel());
+			b.moveTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+			p.serverLevel().addFreshEntity(b);
+			p.startRiding(b, true);
+		}));
+		at(a + 112, () -> cam3(60f, 3.2f, 1.3f, 0f, 0.5f, true));
+		at(a + 120, () -> shot(mc, fit + "_sitting"));
+		at(a + 122, () -> server(mc, p -> reset(p, 0, 0)));
+		at(a + 130, () -> {
+			fp();
+			clean(mc);
+			facePitch = 35f;
+		});
+		at(a + 140, () -> shot(mc, fit + "_first_person"));
+		at(a + 142, () -> facePitch = 0f);
+		return a + 146;
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		int t = 0;
+		if (want("stills")) {
+			t = stills(mc, t, false);
+			t = stills(mc, t, true);
+		}
+		// ---- the coat in motion (wide Steve): stand, walk, sprint, a sprinting turn, jumps, a fall, a crouch-walk
+		if (want("coat")) {
+			final int a = t;
+			at(a, () -> skin(mc, false));
+			at(a + 2, () -> server(mc, p -> reset(p, -8, -20)));
+			at(a + 30, () -> {
+				clean(mc);
+				faceYaw = 0f;
+				facePitch = 0f;
+				cam3(125f, 3.4f, 1.3f, 0.4f, 0.85f, true);
+			});
+			int f = a + 36;
+			film(f, f + 230, "film_coat_flow");
+			at(f + 15, () -> keys(mc, true, false, false, false)); // walk
+			at(f + 50, () -> keys(mc, true, true, false, false)); // sprint
+			for (int i = 0; i < 20; i++) { // a sprinting turn to his right, 90 degrees over a second
+				final float y = -4.5f * (i + 1);
+				at(f + 85 + i, () -> faceYaw = y);
+			}
+			at(f + 86, () -> cam3(200f, 3.4f, 1.3f, 0.4f, 0.85f, true));
+			at(f + 112, () -> keys(mc, true, true, true, false)); // two sprint jumps
+			at(f + 115, () -> keys(mc, true, true, false, false));
+			at(f + 126, () -> keys(mc, true, true, true, false));
+			at(f + 129, () -> keys(mc, false, false, false, false));
+			at(f + 145, () -> server(mc, p -> p.connection.teleport(p.getX(), p.getY() + 9, p.getZ(), -90f, 0f))); // the fall
+			at(f + 180, () -> keys(mc, true, false, false, true)); // crouch-walk
+			at(f + 215, () -> keys(mc, false, false, false, false));
+			t = f + 236;
+		}
+		at(t + 10, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}

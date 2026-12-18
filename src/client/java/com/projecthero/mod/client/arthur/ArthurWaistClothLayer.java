@@ -27,27 +27,30 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.5 Arthur Pendragon's waist cloth (tassets), from the user's reference art: long dark-navy cloth with a white border hanging
- * from under the belt almost to the ankles, in two panels:
+ * Arthur Pendragon's waist cloth. v0.18.7 (user: "it should be on both sides ... make it look like the reference image"): a long
+ * royal-blue tabard skirt split at the front, like the Saber figure the user sent, hanging from under the belt to the ankles in three
+ * panels, all with gold edges and silver armoured faulds (hip plates) along the top:
  * <ul>
- *   <li><b>the front panel</b>, 5 px wide, a little to his right of centre, with the small gold-and-white emblem near its hem;</li>
- *   <li><b>the side panel</b>, from his left hip round the side and across the back, its trailing end cut away on a slant.</li>
+ *   <li><b>the front panel</b>, 5 px wide down the middle, with the white sigil near its hem;</li>
+ *   <li><b>the left and right panels</b>, one per side, each from the front of the hip round the side to the middle of the back
+ *   (white piping inside the gold), meeting at a narrow back split.</li>
  * </ul>
+ * The legs (the uniform's silver greaves) show through the two front splits between the front panel and the side panels.
  * Texture {@code waist_cloth.png} ({@code scratchpad/arthur/make_arthur_form.js}), two texels per model pixel.
  *
  * <p><b>How it moves.</b> Each panel is a short cloth simulation per player (real frame time, fixed 1/120 s steps): two damped
  * pendulums in the body's frame, the upper half and a looser lower half pulled after it (so the hem lags, overshoots and
  * ripples), driven toward where the wind of his movement pushes it (walking it trails a little, sprinting it streams back),
  * kicked sideways when he turns, lifted outward while he falls, plus a breath of ambient wind and a flutter that grows with speed.
- * The legs push it: a leg swinging forward kicks the front panel out (and a leg swinging back the side panel's back half), and
+ * The legs push it: a leg swinging forward kicks the front panel out (and a leg swinging back its own side's back half), and
  * every row of the cloth is then clamped clear of the posed legs (the rows under a clamped row hang from it), so it never cuts
  * through them -- walking, sprinting, crouching or in the saddle. Each panel is drawn as a smooth curved strip, both sides.
  *
- * <p>The side panel runs as close to the hip as the trouser layer allows (x 4.3), so it tucks under the hanging arm rather than
- * passing outside it.
+ * <p>The side panels run as close to the hip as the trouser layer allows (x 4.36), so they tuck under the hanging arms rather than
+ * passing outside them, and start at the side of the hip, clear of a leg swinging forward.
  *
- * <p>Shown only in the form (it unrolls from the belt with the forming armour); not with an elytra on (the side panel would cut
- * the wings; the front one stays) and not while gliding on one. Like every player layer it isn't drawn in first person.
+ * <p>Shown only in the form with the uniform on (it unrolls from the belt with the forming armour); not with an elytra on (the side
+ * panels would cut the wings; the front one stays) and not while gliding on one. Like every player layer it isn't drawn in first person.
  */
 public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/arthur/waist_cloth.png");
@@ -58,13 +61,18 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 	private static final int ROWS = 14;
 
 	/** The front panel: top edge from x0 to x1 at z (model pixels; +x is his left, -z his front), its length and texture rect. */
-	private static final float FRONT_X0 = -3.7f, FRONT_X1 = 1.3f, FRONT_Z = -2.55f, FRONT_LEN = 13.0f;
-	private static final float[] FRONT_UV = { 0f, 0f, 10f, 26f };
-	/** The side panel's top edge, (x, z) pairs from his left front hip round the side and across the back. */
-	private static final float[][] WRAP = { { 2.2f, -2.55f }, { 3.55f, -2.45f }, { 4.28f, -1.5f }, { 4.34f, 0f }, { 4.28f, 1.5f },
-			{ 3.55f, 2.5f }, { 2.0f, 2.62f }, { 0f, 2.65f }, { -2.0f, 2.62f }, { -3.4f, 2.5f } };
-	private static final float WRAP_LEN = 13.5f;
-	private static final float[] WRAP_UV = { 12f, 0f, 40f, 27f };
+	private static final float FRONT_X0 = -2.5f, FRONT_X1 = 2.5f, FRONT_Z = -2.55f, FRONT_LEN = 13.5f;
+	private static final float[] FRONT_UV = { 0f, 0f, 10f, 27f };
+	/**
+	 * The left panel's top edge, (x, z) pairs from the side of his left hip round to the middle of the back (the polyline runs
+	 * clockwise seen from above). The right panel is its mirror image, run back to front ({@link #mirror}).
+	 */
+	private static final float[][] LEFT = { { 4.36f, -1.9f }, { 4.42f, -0.6f }, { 4.42f, 0.7f }, { 4.3f, 1.65f }, { 3.6f, 2.5f },
+			{ 2.2f, 2.66f }, { 0.3f, 2.7f } };
+	private static final float[][] RIGHT = mirror(LEFT);
+	private static final float SIDE_LEN = 14.0f;
+	private static final float[] LEFT_UV = { 12f, 0f, 28f, 28f };
+	private static final float[] RIGHT_UV = { 30f, 0f, 46f, 28f };
 
 	/** Leg half-depth incl. the trouser layer and a margin, and how far the cloth keeps off it (model pixels). */
 	private static final float LEG_HALF = 2.3f, LEG_GAP = 0.18f;
@@ -82,6 +90,16 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 		SIMS.clear();
 	}
 
+	/** {@code pts} mirrored across the body's middle (x -> -x) and reversed, so it still runs clockwise seen from above. */
+	private static float[][] mirror(float[][] pts) {
+		float[][] out = new float[pts.length][];
+		for (int i = 0; i < pts.length; i++) {
+			float[] p = pts[pts.length - 1 - i];
+			out[i] = new float[] { -p[0], p[1] };
+		}
+		return out;
+	}
+
 	/** One panel's state: the upper and lower pendulum angles (x = toward his left, z = toward his back, radians) and their speeds. */
 	private static final class Panel {
 		final float[] up = new float[2], upV = new float[2], lo = new float[2], loV = new float[2];
@@ -89,7 +107,8 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 
 	private static final class Sim {
 		final Panel front = new Panel();
-		final Panel wrap = new Panel();
+		final Panel left = new Panel();
+		final Panel right = new Panel();
 		float lift, liftV;
 		long lastNanos = System.nanoTime();
 		float lastYaw = Float.NaN;
@@ -124,19 +143,25 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 		}
 		drawPanel(vc, pose, light, model, tops, normals, sim.front, sim.lift, FRONT_LEN * shown, FRONT_UV, shown, time, speed, true, 0f);
 		if (!elytra) {
-			int n = WRAP.length;
-			Vector3f[] wt = new Vector3f[n];
-			Vector3f[] wn = new Vector3f[n];
-			for (int i = 0; i < n; i++) {
-				wt[i] = new Vector3f(WRAP[i][0], ANCHOR_Y, WRAP[i][1]);
-				float[] a = WRAP[Math.max(0, i - 1)], b = WRAP[Math.min(n - 1, i + 1)];
-				// outward: the edge direction turned a quarter (the polyline runs clockwise seen from above, so outward is to its left)
-				float dx = b[0] - a[0], dz = b[1] - a[1];
-				Vector3f out = new Vector3f(dz, 0f, -dx).normalize();
-				wn[i] = out;
-			}
-			drawPanel(vc, pose, light, model, wt, wn, sim.wrap, sim.lift, WRAP_LEN * shown, WRAP_UV, shown, time, speed, false, 1.7f);
+			drawSide(vc, pose, light, model, LEFT, sim.left, sim.lift, SIDE_LEN * shown, LEFT_UV, shown, time, speed, 1.7f);
+			drawSide(vc, pose, light, model, RIGHT, sim.right, sim.lift, SIDE_LEN * shown, RIGHT_UV, shown, time, speed, 3.1f);
 		}
+	}
+
+	/** A side panel hanging from the polyline {@code edge} (body-local (x, z) pairs, clockwise seen from above). */
+	private static void drawSide(VertexConsumer vc, PoseStack pose, int light, PlayerModel<?> model, float[][] edge, Panel p, float lift,
+			float length, float[] uv, float shown, float time, float speed, float phase) {
+		int n = edge.length;
+		Vector3f[] tops = new Vector3f[n];
+		Vector3f[] normals = new Vector3f[n];
+		for (int i = 0; i < n; i++) {
+			tops[i] = new Vector3f(edge[i][0], ANCHOR_Y, edge[i][1]);
+			float[] a = edge[Math.max(0, i - 1)], b = edge[Math.min(n - 1, i + 1)];
+			// outward: the edge direction turned a quarter (the polyline runs clockwise seen from above, so outward is to its left)
+			float dx = b[0] - a[0], dz = b[1] - a[1];
+			normals[i] = new Vector3f(dz, 0f, -dx).normalize();
+		}
+		drawPanel(vc, pose, light, model, tops, normals, p, lift, length, uv, shown, time, speed, false, phase);
 	}
 
 	/** The cloth unrolls down from the belt as the armour line passes the waist (and rolls back up changing back). */
@@ -203,20 +228,22 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 		float turn = sim.yawRate * 0.06f;
 		float liftTarget = vy < -1.6 ? (float) Math.min(1.15, (-vy - 1.6) * 0.12) : 0f;
 
-		// the legs' kicks: forward swing pushes the front panel out, backward swing the back of the side panel
+		// the legs' kicks: forward swing pushes the front panel out, backward swing the back of that leg's own side panel
 		float rKick = model.rightLeg.xRot, lKick = model.leftLeg.xRot;
 		float frontReq = Math.max(0f, -Math.min(rKick, lKick)) + 0.08f; // forward is negative xRot
-		float backReq = Math.max(0f, Math.max(rKick, lKick)) * 0.85f;
+		float leftReq = Math.max(0f, lKick) * 0.85f, rightReq = Math.max(0f, rKick) * 0.85f;
 
 		for (float acc = dt; acc > 1e-5f; acc -= STEP) {
 			float h = Math.min(STEP, acc);
 			step(sim.front, tx + turn, tz, h);
-			step(sim.wrap, tx - turn, tz, h);
+			step(sim.left, tx - turn, tz, h);
+			step(sim.right, tx - turn, tz, h);
 			sim.liftV += (40f * (liftTarget - sim.lift) - 6f * sim.liftV) * h;
 			sim.lift += sim.liftV * h;
 			// the front panel's outward angle is -z: never less than the forward leg asks for
 			push(sim.front, 1, -1f, frontReq);
-			push(sim.wrap, 1, 1f, backReq);
+			push(sim.left, 1, 1f, leftReq);
+			push(sim.right, 1, 1f, rightReq);
 		}
 	}
 

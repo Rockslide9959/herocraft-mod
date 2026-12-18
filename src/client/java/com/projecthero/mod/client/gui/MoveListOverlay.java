@@ -164,11 +164,66 @@ public final class MoveListOverlay {
 	 * {@code hudRight}. Rows with no names are skipped.
 	 */
 	public static void draw(GuiGraphics g, int hudRight, int hudTop, List<Row> rows) {
+		draw(g, Integer.MIN_VALUE, hudRight, hudTop, rows);
+	}
+
+	/**
+	 * v0.18.7 (user: "fix all the known issues"): as {@link #draw(GuiGraphics, int, int, List)}, but a HUD that gives its left
+	 * edge never has the panel drawn over it. When the panel is too tall for the room above the HUD (a small window, or a big GUI
+	 * scale), it goes BESIDE the HUD instead: right edge {@link #GAP_ABOVE_HUD} px left of {@code hudLeft}, kept above the
+	 * hotbar, hearts and food bar where it would cross them, its rows re-wrapped to the room there (never under 100 px, the
+	 * TooltipWrap rule still holds). {@code hudLeft} {@link Integer#MIN_VALUE} = the old behaviour (clamped to the screen's top).
+	 */
+	public static void draw(GuiGraphics g, int hudLeft, int hudRight, int hudTop, List<Row> rows) {
 		if (rows.isEmpty()) {
 			return;
 		}
 		Font font = Minecraft.getInstance().font;
-		int maxW = maxWidth(g);
+		List<FormattedCharSequence> lines = lines(font, rows, maxWidth(g));
+		if (lines.isEmpty()) {
+			return;
+		}
+		int boxW = boxW(font, lines), boxH = boxH(lines);
+		int right = Math.min(g.guiWidth() - 2, hudRight);
+		int x = Math.max(2, right - boxW);
+		int y = Math.max(2, hudTop - GAP_ABOVE_HUD - boxH);
+		if (hudLeft != Integer.MIN_VALUE && hudTop - GAP_ABOVE_HUD - boxH < 2) {
+			// no room above: beside the HUD, on its left
+			int room = hudLeft - GAP_ABOVE_HUD - 2;
+			int maxW = Math.max(100, Math.min(maxWidth(g), room));
+			lines = lines(font, rows, maxW);
+			boxW = boxW(font, lines);
+			boxH = boxH(lines);
+			right = hudLeft - GAP_ABOVE_HUD;
+			x = Math.max(2, right - boxW);
+			int centre = g.guiWidth() / 2;
+			boolean crossesHotbar = x < centre + 91 + 4 && x + boxW > centre - 91 - 4;
+			int floor = crossesHotbar ? g.guiHeight() - 62 : g.guiHeight() - 2; // hotbar, XP, hearts, armour and food rows
+			y = Math.max(2, floor - boxH);
+		}
+		g.fill(x, y, x + boxW, y + boxH, BG);
+		g.renderOutline(x - 1, y - 1, boxW + 2, boxH + 2, BORDER);
+		int ly = y + PAD;
+		for (FormattedCharSequence l : lines) {
+			g.drawString(font, l, x + PAD, ly, NAME_COLOUR, false);
+			ly += LINE;
+		}
+	}
+
+	private static int boxW(Font font, List<FormattedCharSequence> lines) {
+		int w = 0;
+		for (FormattedCharSequence l : lines) {
+			w = Math.max(w, font.width(l));
+		}
+		return w + 2 * PAD;
+	}
+
+	private static int boxH(List<FormattedCharSequence> lines) {
+		return lines.size() * LINE + 2 * PAD - 1;
+	}
+
+	/** The rows as drawn lines, wrapped to {@code maxW} (continuations indented under the name). */
+	private static List<FormattedCharSequence> lines(Font font, List<Row> rows, int maxW) {
 		List<FormattedCharSequence> lines = new ArrayList<>();
 		for (Row r : rows) {
 			if (r == null || r.plain() == null) {
@@ -197,25 +252,7 @@ public final class MoveListOverlay {
 				lines.addAll(parts);
 			}
 		}
-		if (lines.isEmpty()) {
-			return;
-		}
-		int w = 0;
-		for (FormattedCharSequence l : lines) {
-			w = Math.max(w, font.width(l));
-		}
-		int boxW = w + 2 * PAD;
-		int boxH = lines.size() * LINE + 2 * PAD - 1;
-		int right = Math.min(g.guiWidth() - 2, hudRight);
-		int x = Math.max(2, right - boxW);
-		int y = Math.max(2, hudTop - GAP_ABOVE_HUD - boxH);
-		g.fill(x, y, x + boxW, y + boxH, BG);
-		g.renderOutline(x - 1, y - 1, boxW + 2, boxH + 2, BORDER);
-		int ly = y + PAD;
-		for (FormattedCharSequence l : lines) {
-			g.drawString(font, l, x + PAD, ly, NAME_COLOUR, false);
-			ly += LINE;
-		}
+		return lines;
 	}
 
 	/** Convenience: the hint shown under a HUD title when the list is hidden ("Alt: moves"), drawn by HUDs that want it. */
