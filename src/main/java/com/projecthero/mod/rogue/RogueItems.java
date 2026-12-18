@@ -53,6 +53,11 @@ public final class RogueItems {
 		public String armorSetId() {
 			return "rogue";
 		}
+
+		/** v0.18.7: no GeckoLib model -- the suit is a costume skin ({@code QuirkCostume}); the painted v0.18.2 geo with her hair no longer draws. */
+		@Override
+		public void createGeoRenderer(java.util.function.Consumer<software.bernie.geckolib.animatable.client.GeoRenderProvider> consumer) {
+		}
 	}
 
 	/** v0.18.7: the costume skin for a wide or slim wearer, gloves on or off. */
