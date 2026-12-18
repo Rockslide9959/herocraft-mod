@@ -151,3 +151,7 @@ grant), AbilityRouter (branch + serverTick), HeroCommand (revoke + error text), 
 PowerInfoScreen, HeroPackGuide (CH_KRYPTONIAN, CHAPTER_POWER_BASE +1, `HeroPackGameTests` count), client mixins json,
 FlightPoseHelper, HumanoidModelMixin, ProjectHeroModClient (init + double-tap), lang via
 `scratchpad/lang_v0148_kryptonian.js`, assets/data via `scratchpad/gen_kryptonian.js`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

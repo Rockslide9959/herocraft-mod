@@ -316,7 +316,7 @@ public abstract class RangerKit implements RangerKitApi {
 		}
 		cd(p, SABER);
 		weapon(p, WEAPON_SABER, 20);
-		float[] dmg = { 12f, 12f, 14f };
+		float[] dmg = { 13f, 13f, 15f }; // v0.18.7 balance: was 12 / 12 / 14
 		for (int i = 0; i < 3; i++) {
 			int swing = i;
 			later(p, 3 + 5 * i, q -> {
@@ -341,7 +341,7 @@ public abstract class RangerKit implements RangerKitApi {
 			later(p, i * 4, q -> {
 				anim(q, ANIM_BLAST);
 				sound(q, SoundEvents.FIREWORK_ROCKET_BLAST, 0.6f, 1.8f);
-				shot(q, 40.0, 11f, 0.3);
+				shot(q, 40.0, 12f, 0.3); // v0.18.7 balance: was 11
 			});
 		}
 	}

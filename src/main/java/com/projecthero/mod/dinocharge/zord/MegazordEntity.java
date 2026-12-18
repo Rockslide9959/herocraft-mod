@@ -54,7 +54,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class MegazordEntity extends Mob implements GeoEntity {
 	public static final int STATE_FORMING = 0, STATE_ACTIVE = 1, STATE_SPLITTING = 2, STATE_DESTROYED = 3;
 	public static final int FORM_TICKS = 120, SPLIT_TICKS = 40, DESTROY_TICKS = 60;
-	public static final double MAX_HEALTH = 900.0;
+	/** v0.18.7 balance: 1200, about twice an Armoured Titan for a team of three to five (was 900). */
+	public static final double MAX_HEALTH = 1200.0;
 
 	public static final int FLAG_GUARD = 1, FLAG_SHIELD = 2, FLAG_FINAL = 4, FLAG_BEAM = 8;
 	public static final String[] ACTIONS = { "sword_combo", "roar_beam", "stomp", "final_strike", "assist" };
@@ -101,7 +102,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return Mob.createMobAttributes()
 				.add(Attributes.MAX_HEALTH, MAX_HEALTH)
 				.add(Attributes.MOVEMENT_SPEED, 0.26)
-				.add(Attributes.ARMOR, 16.0)
+				.add(Attributes.ARMOR, 20.0) // v0.18.7 balance: past the Armoured Titan's 18 / 8 (was 16 / 10)
 				.add(Attributes.ARMOR_TOUGHNESS, 10.0)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
 				.add(Attributes.STEP_HEIGHT, 3.1)

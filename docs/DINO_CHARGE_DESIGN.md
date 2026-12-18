@@ -115,8 +115,8 @@ damage (max +20% with all five), shown as Energem dots on the HUD.
 | | Melee | Abilities | Ultimate | Per-hit cap |
 |---|---|---|---|---|
 | Miraculous (City) | 11-14 | 11-15 | 25-30 | 30 |
-| **Dino Charge** | 12-14 | 11-15 | 25-30 | 30 |
-| Dino Charge in Super Charge | 15-18 | 14-19 | 36 | 36 |
+| **Dino Charge** (v0.18.7 balance, section 14) | 13-15 | 12-15 (riposte 18) | Zord Strike 40 | 45 |
+| Dino Charge in Super Charge | 16-19 | 15-19 | 50 | 56 |
 | Thor (Cosmic) | 21-28 | 22-30 | 45-60 | 60 |
 
 Bosses: the Miraculous rule (at most 8% max health a hit, 15% from an ultimate, never knocked about). Every hit
@@ -245,7 +245,7 @@ Zord and the team rides the Megazord; Zords last until dismissed.
 - Shift + hold Z (1 s): summon (bursts out of the ground 5 blocks ahead, the Ranger climbs on at 2.2 s), dismiss, or split
   the Megazord. One `ZordEntity` type; the kind sets the model, size and stats. GeckoLib rigs by
   `scratchpad/gen_dino_zords_v0187.js`.
-- Health: T-Rex 340, Para 260, Stego 400, Raptor 240, Tricera 360 (slow self-repair). The rider takes no damage; hits land on
+- Health: T-Rex 400, Para 360, Stego 640, Raptor 360, Tricera 480 (slow self-repair; v0.18.7 balance, was 340/260/400/240/360). The rider takes no damage; hits land on
   the Zord. Owner and squadmates cannot hurt it.
 - Cooldowns: 2 min after a dismiss or power-down, 5 min when destroyed. Logout/dimension change: home, no cooldown.
 - Keys while riding (lang `projecthero.dinocharge.zord_move.<id>`): R quick hit, G signature, C charge, X jump (Para: fly
@@ -261,7 +261,7 @@ Zord and the team rides the Megazord; Zords last until dismissed.
 
 ### The Megazord
 - Formation: 3+ Zords (yours + squad allies', one per kind) within 30 blocks; hold V while riding or say it. 6 s scene; the
-  caller pilots, the others ride on the shoulders/back. 900 HP (scaled by the Zords' health on the way in).
+  caller pilots, the others ride on the shoulders/back. 1200 HP (v0.18.7 balance, was 900) (scaled by the Zords' health on the way in).
 - Pilot: R Sword Combo 3x30, G T-Rex Roar Beam (8 every 4 t for 2 s, BeamClash), X Stomp 36 r12, hold C Guard (front x0.3,
   4 s max), Shift+Z Dino Charge Megazord Final Strike 85 along 25 blocks, Shift + hold Z split (no cooldown).
 - Riders' assists (R, 6 s): Red Fire Bolt, Black Sonic Slow, Blue Stego Shield (-25% for 8 s), Green Hunter's Mark, Pink Drill Strike.
@@ -274,3 +274,50 @@ Zord and the team rides the Megazord; Zords last until dismissed.
 - No static collections: Zord state lives in `RangerState` vals (`core_zord_ready_at`, `core_zord_out`, `core_zord_mz`) and on
   the entities.
 - `/dinozord summon|demo|form|split|ready` (op): testing and filming (demo spawns your other four Zords).
+
+## 14. v0.18.7 balance (user)
+
+User: "The power rangers damage should be on par with miraculous and super soldier. [Zords] and Megazord should probably be on par
+with the titan shifter ability. Power Rangers should have resistance 1 and diamond level Armour when transformed and be unable to
+equip other armour."
+
+### What the comparison found (code, not docs)
+| Role | Miraculous (10 kits) | Super Soldier | Rangers before | Rangers now |
+|---|---|---|---|---|
+| Light / combo hit | ~12 (12-13) | ~7 (5-10) | 11-12 | 12-13 (Saber 13/13/15) |
+| Strong single | ~13.4 (11-15) | ~12.3 (10-15) | 13-14 | 14-15 |
+| AoE | ~11 (5-15) | ~10.5 | 11-12 | 12-13 |
+| Dash hit | ~12 | 12 | 8-12 | 10-13 |
+| Ranged | ~12 | 6 | 11-14 | 12-15 |
+| Ultimate | ~28 (TNT 30, Venom 28) | 45 a hit (Shield Storm), 65 a combo | Zord Strike 28 | Zord Strike 40 (Super 50) |
+| Per-hit cap | 30 | 65 | 30 / 36 | 45 / 56 |
+
+The Rangers were already level with Miraculous; Super Soldier is lower on light and ranged hits but far higher on its ultimate.
+"About the average of the two" would have cut most moves, so every role went to the top of the two ranges instead (no move got
+weaker), and the Zord Strike went to Super Soldier's ultimate level. Flame Fist (+3), Hunter's Mark (+20%), Stealth (+50%), Super
+Charge (+25%) and Team Bond (+5% each) are unchanged. Boss caps unchanged (8% a hit, 15% the Zord Strike).
+
+Per move (old -> new): Saber 12/12/14 -> 13/13/15; Morpher Blast 11x3 -> 12x3. Red: Smasher Punch 14->15, Chomp 11x3->12x3,
+T-Rex Charge 12->13, Roar Leap 12->13, Roar 11->12, Spike Throw 14->15. Black: Cleave 14->15, Boomerang 12+12->13+13, Skate
+Dash 8->10, Sonic Call 11->12, Echo Hit 11+5->13+6. Blue: Shield Bash 13->14, Shield Throw 11x3->12x3, Stego Roll 11->13,
+Primal Stomp 12->13, Boulder 14+6->15+7. Green: Flurry 11x4->12x4, Lunge 13->15, Pounce 12->13, Afterimage 12->13, Parry
+riposte 15->18. Pink: Drill Thrust 14->15 (+armour pierce), Uppercut 12->14, Horn Charge 12->13, Drill Dive 12->13, Drill Whirl
+5->6 per half second, Tremor 11->12. Zord Strike 28 -> 40 for every Ranger.
+
+### Zords and the Megazord vs the Titan Shifter
+The Titan's regular attacks are 13-15 (no cap, x0.6 vs players), its signatures 28, x1.5 in Rage / Crystal Fists; bodies 360-640
+health, 14-18 armour. The Zords already hit harder (moves 18-28, finishers 50-55; the Megazord 30 / 36 / Final 85), so their
+damage stays: a Zord is a summon on a 2-5 minute cooldown with no Rage or Hardening, and the Megazord needs three Rangers. What
+was below the Titan was the bodies, so those went up: Zord health = the Titan bodies (T-Rex = Attack 400, Stego = Armoured 640,
+Tricera = Beast 480, Para / Raptor = Female 360), Zord armour 16 / 6 (Attack Titan, was 10 / 6); the Megazord 1200 health (about
+two Armoured Titans, was 900) and 20 / 10 armour (was 16 / 10). Cooldowns unchanged.
+
+### Morphed defence
+- The shared `combat/HeroNaturalArmour` (registered as `dino_charge`, applied at once by `RangerStats.reconcile`): +20 armour (was 14)
+  and +8 toughness = a full diamond set, one modifier pair that never stacks with another power's. `RangerStats`: Resistance I (ambient, no particles, topped up
+  every second, removed on power-down only if it is ours -- a potion's Resistance stays).
+- Armour lock: `TransformArmourLock` source `dino_charge` = `Rangers::transformed` (the Rangers left the Miraculous core in the
+  rework, so they had silently lost the rule). Riding a Zord and the Megazord need the morph, so they count. Worn armour goes to
+  the inventory on the morph (drops if full) and back on after "Power down!". The suit is a render layer, not armour items, so
+  nothing stacks on top.
+- Tests: `DinoChargeBalanceGameTests`.

@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
  * v0.18.2: which transformations take armour off ({@link TransformArmourLock}), and the Guidebook pages that say so.
  *
  * <p>In: every power whose transformation gives a costume or a new body that isn't an armour item -- Nova's uniform, the Helmet of Fate,
- * every Miraculous (the Dino Charge Rangers morph through it too), Max Steel, Shazam, the Green Lantern ring suit, the bonded Symbiote,
+ * every Miraculous, the Dino Charge Rangers (own entry since v0.18.7), Max Steel, Shazam, the Green Lantern ring suit, the bonded Symbiote,
  * Omnitrix aliens, Moon Knight, the Black Panther suit, the Titan Shifter's Titan, the Great Ape, the Hulk, Ghost Rider, Blue Beetle,
  * All Might's Power Form, Beast Boy's animals and the Power Armour. Suits that ARE armour items (their own pieces stay on).
  *
@@ -61,5 +61,9 @@ public final class TransformArmourLockSources {
 		// v0.18.7 (user: "When in the Arthur form players shouldnt be able to equip armour if the Arthur uniform is turned on"): only
 		// with the uniform on (N); with it off the form wears armour as usual. Its Guidebook line is the form section's own text.
 		TransformArmourLock.register("arthur", com.projecthero.mod.arthur.Arthur::uniformShows);
+		// v0.18.7 (user: "Power Rangers should have resistance 1 and diamond level Armour when transformed and be unable to equip other
+		// armour"): the Rangers have been their own power since the rework (no longer Miraculous::transformed), so they need their own
+		// entry. Morphed covers riding a Zord and the Megazord (both need the morph). The suit is a render layer, not armour items.
+		TransformArmourLock.register("dino_charge", com.projecthero.mod.dinocharge.Rangers::transformed);
 	}
 }

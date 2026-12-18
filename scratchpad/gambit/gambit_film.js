@@ -1,9 +1,9 @@
 // v0.18.2: Gambit films (MP4 + frame sheet each) and stills -> docs/screenshots/v0.18.2/mutants/gambit/
-//   node scratchpad/gambit/gambit_film.js [run/gambit_out]
+//   node scratchpad/gambit/gambit_film.js [run/gambit_out] [out dir]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const src = path.join(process.argv[2] || 'run/gambit_out', 'screenshots');
-const out = 'docs/screenshots/v0.18.2/mutants/gambit';
+const out = process.argv[3] || 'docs/screenshots/v0.18.2/mutants/gambit'; // v0.18.7: [out dir]
 fs.mkdirSync(out, { recursive: true });
 for (const d of fs.readdirSync(src)) {
 	const full = path.join(src, d);

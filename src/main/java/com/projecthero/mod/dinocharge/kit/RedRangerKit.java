@@ -86,7 +86,7 @@ public final class RedRangerKit extends RangerKit {
 		weapon(p, WEAPON_OWN, 20);
 		sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1f, 0.8f);
 		Vec3 d = flatLook(p);
-		dash(p, d, 0.9, 4, e -> RangerCombat.hit(p, e, p.position(), 14f, 2.0, 0.3));
+		dash(p, d, 0.9, 4, e -> RangerCombat.hit(p, e, p.position(), 15f, 2.0, 0.3));
 	}
 
 	private void chomp(ServerPlayer p) {
@@ -107,7 +107,7 @@ public final class RedRangerKit extends RangerKit {
 				}
 				anim(q, ANIM_PUNCH);
 				sound(q, SoundEvents.EVOKER_FANGS_ATTACK, 0.9f, 1.2f);
-				RangerCombat.hit(q, t, q.position(), 11f, 0.0, 0.0);
+				RangerCombat.hit(q, t, q.position(), 12f, 0.0, 0.0);
 				if (n == 2 && !RangerCombat.isBoss(t)) {
 					Vec3 back = flatLook(q).scale(-1.4);
 					t.setDeltaMovement(back.x, 0.7, back.z);
@@ -124,7 +124,7 @@ public final class RedRangerKit extends RangerKit {
 		cd(p, TREX_CHARGE);
 		anim(p, ANIM_DASH);
 		sound(p, SoundEvents.RAVAGER_ROAR, 0.7f, 1.3f);
-		dash(p, flatLook(p), 1.0, 10, e -> RangerCombat.hit(p, e, p.position(), 12f, 1.6, 0.4));
+		dash(p, flatLook(p), 1.0, 10, e -> RangerCombat.hit(p, e, p.position(), 13f, 1.6, 0.4));
 	}
 
 	private void roarLeap(ServerPlayer p) {
@@ -137,7 +137,7 @@ public final class RedRangerKit extends RangerKit {
 		leap(p, 1.25, 0.6, q -> {
 			anim(q, ANIM_SLAM);
 			sound(q, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.2f);
-			burst(q, q.position(), 3.0, 12f, 1.2, 0.4);
+			burst(q, q.position(), 3.0, 13f, 1.2, 0.4);
 		});
 	}
 
@@ -155,7 +155,7 @@ public final class RedRangerKit extends RangerKit {
 			RangerCombat.glow(p, c, 3, 0.2 * i);
 		}
 		for (LivingEntity e : RangerCombat.cone(p, 8.0, 40.0)) {
-			if (RangerCombat.hit(p, e, p.position(), 11f, 1.0, 0.2)) {
+			if (RangerCombat.hit(p, e, p.position(), 12f, 1.0, 0.2)) {
 				RangerCombat.effect(e, MobEffects.WEAKNESS, 80, 0);
 				RangerCombat.effect(e, MobEffects.MOVEMENT_SLOWDOWN, 80, 0);
 			}
@@ -201,7 +201,7 @@ public final class RedRangerKit extends RangerKit {
 				level(q).sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0);
 				for (LivingEntity e : RangerCombat.around(q, at, 1.3)) {
 					if (hit.size() < 3 && hit.add(e.getUUID())) {
-						RangerCombat.hit(q, e, at, 14f, 0.5, 0.1);
+						RangerCombat.hit(q, e, at, 15f, 0.5, 0.1);
 					}
 				}
 			});

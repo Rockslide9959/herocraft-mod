@@ -108,3 +108,7 @@ Hold Left-Alt for the move list (the shared overlay).
 
 ### v0.18.7 -- S-tier toughness
 80% off every hit (was 30%), the same as Thor; Diamond Density still halves what is left (90% in all). Falls were already off. See `HERO_TOUGHNESS_REFERENCE.md`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

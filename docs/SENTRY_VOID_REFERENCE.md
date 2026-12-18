@@ -427,3 +427,7 @@ static. Client caches (`SentrySuitTextures`: dissolve steps, capes) hold only te
 
 ### v0.18.7 -- S-tier toughness
 80% less damage taken as the Sentry and merged (was 70% / 75%), the same as Thor; no fall damage ever (was only while flying, diving or in the takeover). The move cuts (Suns charge, Molecular Shield, Umbral Shroud) still multiply on top. See `HERO_TOUGHNESS_REFERENCE.md`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

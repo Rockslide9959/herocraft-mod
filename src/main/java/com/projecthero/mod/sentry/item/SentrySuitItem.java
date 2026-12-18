@@ -52,9 +52,11 @@ public class SentrySuitItem extends ArmorItem {
 
 	static void register() {
 		MATERIAL = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL, ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id("sentry_suit")),
-				new ArmorMaterial(Map.of(Type.BOOTS, 3, Type.LEGGINGS, 6, Type.CHESTPLATE, 8, Type.HELMET, 3, Type.BODY, 11), 15,
+				// v0.18.7 (user, S tier): cosmetic -- 0 armour, 0 toughness (was 8 / 6, 2.5 toughness); Sentry's body carries a diamond set's
+				// 20 / 8 (combat/HeroNaturalArmour). The suit keeps its Sun refill (+30%) and the slower Void.
+				new ArmorMaterial(Map.of(Type.BOOTS, 0, Type.LEGGINGS, 0, Type.CHESTPLATE, 0, Type.HELMET, 0, Type.BODY, 0), 15,
 						SoundEvents.ARMOR_EQUIP_GOLD, () -> Ingredient.of(Items.GOLD_INGOT), List.of(new ArmorMaterial.Layer(ProjectHeroMod.id("sentry_suit"))),
-						2.5f, 0f));
+						0f, 0f));
 		TOP = piece("sentry_suit_top", Type.CHESTPLATE);
 		TROUSERS = piece("sentry_suit_trousers", Type.LEGGINGS);
 	}
@@ -103,6 +105,7 @@ public class SentrySuitItem extends ArmorItem {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.sentry_suit.tooltip").withStyle(ChatFormatting.GOLD));
+		tooltip.add(Component.translatable("item.projecthero.s_tier_suit.cosmetic").withStyle(ChatFormatting.AQUA)); // v0.18.7 S tier
 		tooltip.add(Component.translatable("item.projecthero.sentry_suit.tooltip2").withStyle(ChatFormatting.GRAY));
 	}
 }

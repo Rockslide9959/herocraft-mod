@@ -162,7 +162,7 @@ public final class Sentry {
 		return k;
 	}
 
-	/** What the Sun gained a second is multiplied by: x1.5 in the suit. */
+	/** What the Sun gained a second is multiplied by: x1.3 in the suit (v0.18.7; was x1.5). */
 	public static float sunGainScale(Player player) {
 		return suitWorn(player) ? SentryConfig.SUIT_SUN_GAIN : 1f;
 	}
@@ -564,6 +564,7 @@ public final class Sentry {
 	// ---------------------------------------------------------------- stats
 
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		SentryState s = peek(player);
 		if (s == null || !s.hasPower) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);

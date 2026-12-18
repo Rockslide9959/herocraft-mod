@@ -95,7 +95,7 @@ public final class GreenRangerKit extends RangerKit {
 				anim(q, n % 2 == 0 ? ANIM_SLASH : ANIM_SLASH2);
 				sound(q, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.4f + n * 0.1f);
 				for (LivingEntity e : RangerCombat.cone(q, 3.5, 50.0)) {
-					RangerCombat.hit(q, e, q.position(), 11f, 0.2, 0.0);
+					RangerCombat.hit(q, e, q.position(), 12f, 0.2, 0.0);
 				}
 			});
 		}
@@ -113,7 +113,7 @@ public final class GreenRangerKit extends RangerKit {
 		boolean[] hit = { false };
 		dash(p, new Vec3(d.x, 0, d.z).normalize(), 1.6, 10, e -> {
 			if (!hit[0]) {
-				hit[0] = RangerCombat.hit(p, e, p.position(), 13f, 0.8, 0.1);
+				hit[0] = RangerCombat.hit(p, e, p.position(), 15f, 0.8, 0.1);
 			}
 		});
 	}
@@ -159,7 +159,7 @@ public final class GreenRangerKit extends RangerKit {
 				if (!landed[0] && q.onGround()) {
 					landed[0] = true;
 					anim(q, ANIM_SLAM);
-					burst(q, q.position(), 2.5, 12f, 0.6, 0.3);
+					burst(q, q.position(), 2.5, 13f, 0.6, 0.3);
 				}
 			});
 		}
@@ -176,7 +176,7 @@ public final class GreenRangerKit extends RangerKit {
 		Vec3 start = p.position();
 		Vec3 end = dashEnd(p, flatLook(p), 10.0);
 		for (LivingEntity e : RangerCombat.line(p, start.add(0, 1, 0), end.add(0, 1, 0), 1.2)) {
-			RangerCombat.hit(p, e, start, 12f, 0.4, 0.1);
+			RangerCombat.hit(p, e, start, 13f, 0.4, 0.1);
 		}
 		for (int i = 0; i <= 10; i++) {
 			Vec3 at = start.lerp(end, i / 10.0);
@@ -240,7 +240,7 @@ public final class GreenRangerKit extends RangerKit {
 			sound(p, SoundEvents.ANVIL_PLACE, 0.5f, 2f);
 			level(p).sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 15, 0.4, 0.4, 0.4, 0.3);
 			if (attacker.distanceToSqr(p) <= 36) {
-				RangerCombat.hit(p, attacker, p.position(), 15f, 1.0, 0.2);
+				RangerCombat.hit(p, attacker, p.position(), 18f, 1.0, 0.2);
 			}
 			return 0f;
 		}

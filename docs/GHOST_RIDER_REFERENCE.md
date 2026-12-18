@@ -56,3 +56,7 @@ Above the title: the form tag (Spirit / Half Spirit / Human), then Night: immort
 `GhostRiderReworkGameTests`: `atNightAKillingBlowIsAPillarThenHeReforms`, `theVoidAndKillStillKillAtNight`, `byDayTheHalfSpiritDies`,
 `theHalfSpiritHitsAtSeventyAndTakesForty`, `sunriseDropsTheSpiritToTheHalfSpirit`, `oldSavesWithTheDawnLockLoadCleanly`,
 `aHumanDiesAtNight`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

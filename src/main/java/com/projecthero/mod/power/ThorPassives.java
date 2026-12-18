@@ -108,6 +108,7 @@ public final class ThorPassives {
 	 * nothing.
 	 */
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		boolean shouldHave = hasPowerOfThor(player);
 
 		setModifier(player, Attributes.ATTACK_DAMAGE, STRENGTH_ID, STRENGTH_BONUS,

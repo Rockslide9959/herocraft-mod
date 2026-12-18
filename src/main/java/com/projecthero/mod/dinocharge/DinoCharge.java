@@ -36,14 +36,19 @@ public final class DinoCharge {
 	public static final double BOND_RANGE = 24.0;
 	public static final float BOND_STEP = 0.05f;
 	public static final int BOND_MAX = 4;
-	/** One hit's cap: 30 (City tier), 36 in Super Charge. */
-	public static final float MAX_HIT = 30f;
-	public static final float MAX_HIT_SUPER = 36f;
+	/**
+	 * One hit's cap. v0.18.7 balance (user: "on par with miraculous and super soldier"): 45, the Super Soldier Shield Storm's per-hit
+	 * ultimate, so the 40 Zord Strike fits (was 30); 56 in Super Charge (45 x 1.25, was 36).
+	 */
+	public static final float MAX_HIT = 45f;
+	public static final float MAX_HIT_SUPER = 56f;
 
 	private DinoCharge() {
 	}
 
 	public static void initialize() {
+		// v0.18.7 balance: the morph's natural diamond armour is the shared one (never stacks with another power's)
+		com.projecthero.mod.combat.HeroNaturalArmour.register("dino_charge", Rangers::transformed);
 		DinoChargeItems.initialize();
 		DinoChargeEntities.initialize();
 		com.projecthero.mod.dinocharge.temple.DinoTempleWorldgen.initialize();

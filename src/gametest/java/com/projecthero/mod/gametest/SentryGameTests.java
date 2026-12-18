@@ -1040,7 +1040,7 @@ public class SentryGameTests implements FabricGameTest {
 		float sunBefore = Sentry.state(p).sun;
 		Sentry.tickMeters(p);
 		float dSun = Sentry.state(p).sun - sunBefore;
-		helper.assertTrue(Math.abs(dSun - SentryConfig.SUN_DIRECT_PER_SECOND * SentryConfig.SUIT_SUN_GAIN) < 1.0e-3f, "sunlight x1.5: " + dSun);
+		helper.assertTrue(Math.abs(dSun - SentryConfig.SUN_DIRECT_PER_SECOND * SentryConfig.SUIT_SUN_GAIN) < 1.0e-3f, "sunlight x1.3 (v0.18.7): " + dSun);
 		Sentry.pinSun(p, Sentry.Sun.DARK);
 		before = Sentry.state(p).voidLevel;
 		Sentry.tickMeters(p);

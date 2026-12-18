@@ -46,6 +46,7 @@ public class SupermanSuitItem extends SuperheroArmorItem {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.superman_suit.tooltip").withStyle(ChatFormatting.GOLD));
+		tooltip.add(Component.translatable("item.projecthero.s_tier_suit.cosmetic").withStyle(ChatFormatting.AQUA)); // v0.18.7 S tier
 		if (getType() == Type.CHESTPLATE) {
 			tooltip.add(Component.translatable("item.projecthero.superman_suit_chestplate.tooltip").withStyle(ChatFormatting.GRAY));
 		} else if (getType() == Type.LEGGINGS) {
