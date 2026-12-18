@@ -244,6 +244,43 @@ public class GambitGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7 suit v2: the flat suit leaves the wearer's own head (face, hair) and skin showing, in both fits. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void suitLeavesTheWearersOwnSkin(GameTestHelper helper) {
+		for (boolean slim : new boolean[] { false, true }) {
+			String path = "/assets/projecthero/textures/entity/gambit/suit_" + (slim ? "slim" : "wide") + ".png";
+			java.awt.image.BufferedImage img;
+			try (java.io.InputStream in = GambitGameTests.class.getResourceAsStream(path)) {
+				helper.assertTrue(in != null, path + " ships");
+				img = javax.imageio.ImageIO.read(in);
+			} catch (java.io.IOException e) {
+				throw new net.minecraft.gametest.framework.GameTestAssertException(path + ": " + e);
+			}
+			int s = img.getWidth() / 64, head = 0, skin = 0, body = 0;
+			for (int y = 0; y < 64 * s; y++) {
+				for (int x = 0; x < 64 * s; x++) {
+					int argb = img.getRGB(x, y);
+					if ((argb >>> 24) == 0) {
+						continue;
+					}
+					if (y < 16 * s) {
+						head++;
+					} else {
+						body++;
+						int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+						if (r > 200 && g > 110 && b > 100 && r - b > 50) { // a skin tone
+							skin++;
+						}
+					}
+				}
+			}
+			helper.assertTrue(head == 0, (slim ? "slim" : "wide") + ": no head pixels (the wearer's face and hair show), found " + head);
+			helper.assertTrue(skin == 0, (slim ? "slim" : "wide") + ": no bare skin, found " + skin);
+			helper.assertTrue(body > 600, (slim ? "slim" : "wide") + ": the suit itself is there (" + body + " px)");
+		}
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void suitIsDiamondAndFillsTheBarFaster(GameTestHelper helper) {
 		GambitSuitItem[] suit = { GambitSuitItem.HEAD, GambitSuitItem.COAT, GambitSuitItem.TROUSERS, GambitSuitItem.BOOTS };
