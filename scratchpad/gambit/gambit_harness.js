@@ -3,6 +3,7 @@
 //   node scratchpad/gambit/gambit_harness.js install ; write run/gambit.flag: "gambit_out" then (second line) the segments wanted, empty = all
 //   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node scratchpad/gambit/gambit_film.js
 //   node scratchpad/gambit/gambit_harness.js remove
+// v0.18.7: install [plan file] (default gambit_plan.java.txt; the rework films use gambit_plan_v0187.java.txt)
 const fs = require('fs');
 const javaPath = 'src/client/java/com/projecthero/mod/client/GambitFilmHarness.java';
 const mixPath = 'src/client/java/com/projecthero/mod/client/mixin/GambitFilmHarnessCameraMixin.java';
@@ -23,7 +24,7 @@ const parts = fs.readFileSync('scratchpad/ArthurFilmHarness.v0182.java.txt', 'ut
 let j = parts[1].replace(/import com\.projecthero\.mod\.arthur[^\n]*\n/g, '').replace(/ArthurFilmHarness/g, 'GambitFilmHarness').replace(/arthur/g, 'gambit').replace(/ARTHUR/g, 'GAMBIT');
 const head = j.slice(0, j.indexOf('\tprivate static void stage('));
 const tail = j.slice(j.indexOf('\tprivate static void tick('));
-const mine = fs.readFileSync('scratchpad/gambit/gambit_plan.java.txt', 'utf8').replace(/\r\n/g, '\n');
+const mine = fs.readFileSync(process.argv[3] || 'scratchpad/gambit/gambit_plan.java.txt', 'utf8').replace(/\r\n/g, '\n');
 j = head + mine + '\n' + tail;
 j = j.replace('out = new File(Files.readString(flag).trim());', 'List<String> lines = Files.readAllLines(flag);\n\t\t\tout = new File(lines.get(0).trim());\n\t\t\tonly = lines.size() > 1 ? lines.get(1).trim() : "";');
 fs.writeFileSync(javaPath, j);
