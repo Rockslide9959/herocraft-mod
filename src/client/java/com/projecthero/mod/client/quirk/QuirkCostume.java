@@ -192,6 +192,11 @@ public final class QuirkCostume {
 		if (com.projecthero.mod.undead.item.UndeadSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.undead.item.UndeadSuitItem.texture(slim(entity)));
 		}
+		// v0.18.7: Rogue's suit (the PlanetMinecraft skin, no face or hair), gloves on or off
+		if (com.projecthero.mod.rogue.RogueItems.wornIn(entity, slot)) {
+			return tex(com.projecthero.mod.rogue.RogueItems.texture(slim(entity),
+					entity instanceof Player p && com.projecthero.mod.rogue.Rogue.bare(p)));
+		}
 		// v0.18.2: Gambit's suit; its coat, hair and plates are GambitSuitLayer
 		if (com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.gambit.item.GambitSuitItem.texture(slim(entity)));
@@ -365,6 +370,7 @@ public final class QuirkCostume {
 		if (!bird && !QuirkSuits.anyWorn(entity) && !com.projecthero.mod.undead.item.UndeadSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.spin.GyroSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.gambit.item.GambitSuitItem.anyWorn(entity)
+				&& !com.projecthero.mod.rogue.RogueItems.anyWorn(entity) // v0.18.7
 				&& !com.projecthero.mod.supersoldier.item.CapBattleSuitItem.anyWorn(entity)
 				&& !com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.anyWorn(entity)
 				&& !com.projecthero.mod.saiyan.item.SaiyanOutfitItem.anyWorn(entity)
