@@ -91,6 +91,9 @@ public class RocketScreen extends Screen {
 	public boolean mouseClicked(double mx, double my, int button) {
 		if (here() != null && mx >= left() + PAD && mx < left() + PAD + LIST) {
 			for (Place p : Place.values()) {
+				if (p == Place.VILTRUM && com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+					continue; // v0.18.7: held back from the public release (ReleaseGate)
+				}
 				int y = rowY(p.ordinal());
 				if (my >= y && my < y + ROW && p != here() && info.pilot() && !locked(p)) {
 					pick = p;
@@ -132,6 +135,9 @@ public class RocketScreen extends Screen {
 		g.drawString(font, at, left() + W - PAD - 4 - font.width(at), top() + 7, GOLD, false);
 		g.drawString(font, Component.translatable("screen.projecthero.rocket.where"), x, top() + 28, FAINT, false);
 		for (Place p : Place.values()) {
+			if (p == Place.VILTRUM && com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+				continue; // v0.18.7: held back from the public release (ReleaseGate)
+			}
 			int y = rowY(p.ordinal());
 			boolean lock = locked(p);
 			boolean hover = mx >= x && mx < x + LIST && my >= y && my < y + ROW && p != here && !lock, chosen = p == pick;

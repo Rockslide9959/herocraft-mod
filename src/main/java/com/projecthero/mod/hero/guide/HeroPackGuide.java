@@ -1399,6 +1399,8 @@ public final class HeroPackGuide {
 				: chapter == adamWarlockChapterIndex() ? "projecthero.guide.adam_warlock"
 				: chapter == arthurChapterIndex() ? "projecthero.guide.arthur"
 				: chapter == dinoChargeChapterIndex() ? "projecthero.guide.dino_charge"
+				: chapter == viltrumInvasionChapterIndex() ? "projecthero.guide.viltrum_invasion" // v0.18.7 held back
+				: chapter == doctorDoomChapterIndex() ? "projecthero.guide.doctor_doom" // v0.18.7 held back
 				: chapters != null ? titleKey(chapter) : null;
 		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(key);
 	}
@@ -4021,6 +4023,9 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.space.body");
 			blank(lines);
 			for (String section : SPACE_SECTIONS) {
+				if (VILTRUM_SPACE_SECTIONS.contains(section) && com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+					continue; // v0.18.7: Planet Viltrum is held back from the public release (ReleaseGate)
+				}
 				head(lines, "projecthero.guide.space." + section);
 				para(lines, "projecthero.guide.space." + section + ".body");
 				blank(lines);
@@ -4062,6 +4067,9 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.arthur.commands.body");
 		});
 	}
+
+	/** v0.18.7: the Space chapter's Planet Viltrum sections (left out while the Viltrumites are held back). */
+	public static final java.util.Set<String> VILTRUM_SPACE_SECTIONS = java.util.Set.of("viltrum", "viltrum_star_chart", "viltrum_cities", "imperial_arena");
 
 	/** v0.17.7: the Space chapter's sections, in order (each has a heading key and a {@code .body} key). */
 	public static final java.util.List<String> SPACE_SECTIONS = java.util.List.of("getting_there", "rocket", "rocket_flight", "rocket_home", "air", "life_support", "beds", "no_powers", "items", "space_suit", "jetpack", "oxygen_filler",

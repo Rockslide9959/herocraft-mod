@@ -77,6 +77,9 @@ public final class ViltrumClears {
 
 	/** Safe for any caller: never lets a tracker problem break a boss's reward. */
 	public static void safeRecord(ServerPlayer p, Planet planet) {
+		if (ViltrumiteMod.held()) {
+			return; // v0.18.7: held back from the public release -- planet clears never inform Viltrum
+		}
 		try {
 			record(p, planet);
 		} catch (RuntimeException e) {

@@ -52,7 +52,8 @@ public final class ViltrumScout {
 
 	/** The rocket hook: a crew bound for Earth (in the cruise). */
 	public static void homeward(List<ServerPlayer> riders) {
-		if (riders.isEmpty()) {
+		if (riders.isEmpty() || ViltrumiteMod.held()) { // v0.18.7: held back from the public release
+
 			return;
 		}
 		MinecraftServer server = riders.get(0).server;
@@ -79,6 +80,9 @@ public final class ViltrumScout {
 
 	/** The rocket hook: landed on Earth. */
 	public static void landed(ServerLevel level, List<ServerPlayer> crew) {
+		if (ViltrumiteMod.held()) {
+			return; // v0.18.7: held back from the public release
+		}
 		ViltrumState st = ViltrumState.get(level);
 		if (st.scout != ViltrumState.Scout.FOLLOWED) {
 			return;

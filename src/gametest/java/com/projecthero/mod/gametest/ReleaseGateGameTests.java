@@ -47,7 +47,10 @@ public class ReleaseGateGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void shippedPowersAreGrantableWithoutThePreviewFile(GameTestHelper helper) {
 		helper.assertTrue(ReleaseGate.HELD_HERO_KEYS.isEmpty(), "nothing is held back: " + ReleaseGate.HELD_HERO_KEYS);
-		helper.assertTrue(ReleaseGate.HELD_GUIDE_KEYS.isEmpty(), "no Guidebook chapter is held back: " + ReleaseGate.HELD_GUIDE_KEYS);
+		for (String k : List.of("projecthero.guide.rogue", "projecthero.guide.gambit", "projecthero.guide.adam_warlock", "projecthero.guide.arthur",
+				"projecthero.guide.dino_charge")) {
+			helper.assertFalse(ReleaseGate.HELD_GUIDE_KEYS.contains(k), k + " is not held back: " + ReleaseGate.HELD_GUIDE_KEYS);
+		}
 		ReleaseGate.forceForTests(false);
 		try {
 			for (String key : SHIPPED) {
@@ -137,6 +140,76 @@ public class ReleaseGateGameTests implements FabricGameTest {
 		} finally {
 			ReleaseGate.forceForTests(null);
 			tabContents(params);
+		}
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.7 release (user: ship everything "except Doctor Doom and his Doomsday Clock event and all the Viltrumite content"):
+	 * with the gate off (a public install) neither event can start, Viltrum can't be unlocked or seen, their items leave the
+	 * creative tabs and JEI, the Star Chart recipe carries the preview condition and their Guidebook chapters are hidden; with the
+	 * gate on (testers) all of it is back.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void doomAndViltrumitesAreHeldBack(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		int[] chapters = { HeroPackGuide.doctorDoomChapterIndex(), HeroPackGuide.viltrumInvasionChapterIndex() };
+		String[] titles = { HeroPackGuide.chapters().get(chapters[0]).title().getString(), HeroPackGuide.chapters().get(chapters[1]).title().getString() };
+		CreativeModeTab.ItemDisplayParameters params = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true,
+				level.registryAccess());
+		List<ItemStack> eventItems = ReleaseGate.featureItems();
+		helper.assertTrue(eventItems.size() >= 10, "Doom + Viltrumite items listed: " + eventItems.size());
+		ReleaseGate.forceForTests(false);
+		try {
+			helper.assertTrue(ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) && ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES),
+					"both features hide with the gate off");
+			helper.assertTrue(com.projecthero.mod.doctordoom.DoctorDoom.start(level.getServer().overworld(), null) == null,
+					"the Doomsday Clock can't start");
+			helper.assertFalse(com.projecthero.mod.viltrumite.ViltrumInvasion.start(level), "the Viltrumite invasion can't start");
+			ServerPlayer p = player(helper);
+			helper.assertTrue(com.projecthero.mod.space.viltrum.ViltrumUnlock.unlock(p) == 0, "Viltrum can't be unlocked");
+			helper.assertFalse(com.projecthero.mod.space.viltrum.ViltrumUnlock.isUnlocked(p), "Viltrum stays locked");
+			helper.assertFalse(com.projecthero.mod.space.SpaceBodies.present().contains(com.projecthero.mod.space.SpaceBodies.VILTRUM),
+					"Viltrum leaves the space sky");
+			helper.assertTrue(ReleaseGate.hiddenFeatureItems().size() == eventItems.size(), "JEI hides every Doom/Viltrumite item");
+			List<ItemStack> shown = tabContents(params);
+			for (ItemStack it : eventItems) {
+				helper.assertFalse(shown.stream().anyMatch(s -> s.is(it.getItem())), it.getItem() + " is out of the creative tabs");
+			}
+			for (int i = 0; i < chapters.length; i++) {
+				int ch = chapters[i];
+				helper.assertTrue(HeroPackGuide.hidden(ch), titles[i] + " is hidden");
+				for (HeroPackGuide.Category c : HeroPackGuide.Category.values()) {
+					for (HeroPackGuide.IndexEntry e : HeroPackGuide.categoryEntries(c)) {
+						helper.assertFalse(!e.isHeading() && e.chapterIndex() == ch, titles[i] + " is not linked from " + c);
+					}
+				}
+				helper.assertFalse(HeroPackGuide.search(titles[i]).stream().anyMatch(h -> h.chapter() == ch), "search doesn't find " + titles[i]);
+			}
+			helper.assertFalse(level.getServer().getCommands().getDispatcher().getRoot().getChild("phviltrum") != null
+					&& level.getServer().getCommands().getDispatcher().getRoot().getChild("phviltrum").canUse(level.getServer().createCommandSourceStack()),
+					"/phviltrum is unavailable");
+		} finally {
+			ReleaseGate.forceForTests(null);
+		}
+		ReleaseGate.forceForTests(true);
+		try {
+			helper.assertFalse(ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) || ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES),
+					"testers (preview file) keep both");
+			helper.assertTrue(ReleaseGate.hiddenFeatureItems().isEmpty(), "JEI hides nothing for testers");
+			helper.assertTrue(com.projecthero.mod.space.SpaceBodies.present().contains(com.projecthero.mod.space.SpaceBodies.VILTRUM), "testers see Viltrum");
+			for (int ch : chapters) {
+				helper.assertFalse(HeroPackGuide.hidden(ch), "chapter " + ch + " shows for testers");
+			}
+		} finally {
+			ReleaseGate.forceForTests(null);
+			tabContents(params);
+		}
+		try (java.io.InputStream in = ReleaseGateGameTests.class.getResourceAsStream("/data/projecthero/recipe/viltrum_star_chart.json")) {
+			helper.assertTrue(in != null && new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("projecthero:preview_enabled"),
+					"the Viltrum Star Chart recipe only loads for testers");
+		} catch (java.io.IOException e) {
+			helper.fail("viltrum_star_chart.json: " + e);
 		}
 		helper.succeed();
 	}

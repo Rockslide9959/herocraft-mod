@@ -43,6 +43,9 @@ public final class ViltrumUnlock {
 
 	/** Server: whether {@code p} (or their squad) has unlocked Viltrum. Operators in creative count too. */
 	public static boolean isUnlocked(ServerPlayer p) {
+		if (com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+			return false; // v0.18.7: Planet Viltrum is held back from the public release (ReleaseGate)
+		}
 		if (Boolean.TRUE.equals(p.getAttached(UNLOCKED))) {
 			return true;
 		}
@@ -52,13 +55,16 @@ public final class ViltrumUnlock {
 
 	/** Client or server: the synced flag only (the client's rocket screen). */
 	public static boolean known(Player p) {
-		return Boolean.TRUE.equals(p.getAttached(UNLOCKED));
+		return !com.projecthero.mod.viltrumite.ViltrumiteMod.held() && Boolean.TRUE.equals(p.getAttached(UNLOCKED));
 	}
 
 	/**
 	 * Unlocks Viltrum for {@code p} and their whole squad. Returns how many players newly got it (0 = everyone already had it).
 	 */
 	public static int unlock(ServerPlayer p) {
+		if (com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+			return 0; // v0.18.7: held back from the public release
+		}
 		int fresh = give(p) ? 1 : 0;
 		Squad s = SquadManager.get(p.server).squadOf(p.getUUID());
 		if (s != null) {

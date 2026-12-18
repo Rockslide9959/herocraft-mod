@@ -155,7 +155,7 @@ public final class SpaceSky {
 	/** The planets, far to near; a body too small to see as a cube shows as a coloured point of light. */
 	private static void planets(Matrix4f view, Vec3 cam, float time, Vector3f sun, float alpha) {
 		long t = (long) time;
-		List<SpaceBodies.Body> order = new ArrayList<>(SpaceBodies.ALL);
+		List<SpaceBodies.Body> order = new ArrayList<>(SpaceBodies.present()); // v0.18.7 ReleaseGate
 		order.sort(Comparator.comparingDouble((SpaceBodies.Body b) -> -b.centre(t).distanceToSqr(cam)));
 		for (SpaceBodies.Body b : order) {
 			Vec3 d = b.centre(t).subtract(cam);

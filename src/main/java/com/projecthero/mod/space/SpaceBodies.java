@@ -60,6 +60,12 @@ public final class SpaceBodies {
 	/** v0.18.7: Planet Viltrum, far out past the belt. Landing needs the Viltrum Star Chart ({@code ViltrumUnlock}). */
 	public static final Body VILTRUM = new Body(Kind.VILTRUM, "viltrum", 120, 170, SpaceDimensions.VILTRUM, 0xC8302A);
 	public static final List<Body> ALL = List.of(MOON, MARS, GIANT, ICY_MOON, VILTRUM);
+	private static final List<Body> WITHOUT_VILTRUM = List.of(MOON, MARS, GIANT, ICY_MOON);
+
+	/** v0.18.7: the bodies in this install's sky -- {@link #ALL} minus Viltrum while it is held back ({@code ReleaseGate}). */
+	public static List<Body> present() {
+		return com.projecthero.mod.viltrumite.ViltrumiteMod.held() ? WITHOUT_VILTRUM : ALL;
+	}
 
 	public static final double MOON_ORBIT_RADIUS = 300;
 	public static final double MOON_ORBIT_Y = 520;
@@ -138,7 +144,7 @@ public final class SpaceBodies {
 
 	/** The landable body whose atmosphere cube {@code pos} is inside, or null. */
 	public static Body landingAt(Vec3 pos, long gameTime) {
-		for (Body b : ALL) {
+		for (Body b : present()) { // v0.18.7: present(), not ALL (ReleaseGate)
 			if (b.landable() && insideCube(b, pos, gameTime, b.atmosphere())) {
 				return b;
 			}
@@ -155,7 +161,7 @@ public final class SpaceBodies {
 	public static Body nearest(Vec3 pos, long gameTime) {
 		Body best = null;
 		double bestD = Double.MAX_VALUE;
-		for (Body b : ALL) {
+		for (Body b : present()) { // v0.18.7: present(), not ALL (ReleaseGate)
 			double d = cubeDistance(b, pos, gameTime, b.radius());
 			if (d < bestD) {
 				bestD = d;

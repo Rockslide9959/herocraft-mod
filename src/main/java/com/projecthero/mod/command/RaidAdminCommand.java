@@ -50,7 +50,8 @@ public final class RaidAdminCommand {
 			"doomsday", // v0.17.2: Doomsday
 			"doom"); // v0.18.7: Doctor Doom's Doomsday Clock
 	private static final SuggestionProvider<CommandSourceStack> RAID_KEYS =
-			(ctx, builder) -> SharedSuggestionProvider.suggest(RAIDS, builder);
+			(ctx, builder) -> SharedSuggestionProvider.suggest(com.projecthero.mod.doctordoom.DoctorDoom.held()
+					? RAIDS.stream().filter(r -> !r.equals("doom")).toList() : RAIDS, builder); // v0.18.7: Doom held back (ReleaseGate)
 
 	private RaidAdminCommand() {
 	}

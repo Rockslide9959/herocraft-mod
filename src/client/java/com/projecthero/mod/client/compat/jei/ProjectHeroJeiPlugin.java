@@ -496,7 +496,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 			legacy.add(new ItemStack(i));
 		}
 		jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, legacy);
-		java.util.List<ItemStack> heldBack = com.projecthero.mod.hero.ReleaseGate.hiddenItems();
+		java.util.List<ItemStack> heldBack = new java.util.ArrayList<>(com.projecthero.mod.hero.ReleaseGate.hiddenItems());
+		heldBack.addAll(com.projecthero.mod.hero.ReleaseGate.hiddenFeatureItems()); // v0.18.7: Doctor Doom, the Viltrumites
 		if (!heldBack.isEmpty()) {
 			// v0.18.2: the items of powers held back from this release (ReleaseGate)
 			jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, heldBack);

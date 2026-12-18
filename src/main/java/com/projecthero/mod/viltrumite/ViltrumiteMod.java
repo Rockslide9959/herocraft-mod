@@ -80,15 +80,17 @@ public final class ViltrumiteMod {
 		VILTRUMITE_BLOOD = item("viltrumite_blood", new ViltrumiteBloodItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
 		SPAWN_EGG = item("viltrumite_spawn_egg", new SpawnEggItem(VILTRUMITE, 0xE8E6EC, 0x6F797A, new Item.Properties()));
 		ItemGroupEvents.modifyEntriesEvent(ModCreativeTab.SUPERHEROES_KEY).register(e -> {
-			e.accept(VILTRUMITE_BLOOD);
-			e.accept(SPAWN_EGG);
-			e.accept(HULL);
-			e.accept(HULL_LIT);
+			if (!held()) {
+				addToCreativeTab(e::accept); // v0.18.7: held back from the public release (ReleaseGate)
+			}
 		});
 
 		ViltrumNet.initialize();
 		ViltrumScenes.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (held()) {
+				return; // v0.18.7: held back from the public release -- no scout, no invasion
+			}
 			ViltrumScout.tick(server);
 			ViltrumInvasion.tick(server);
 		});
@@ -103,8 +105,25 @@ public final class ViltrumiteMod {
 				ViltrumInvasion.onCoreBroken(sl, pos);
 			}
 		});
-		CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> ViltrumCommand.register(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> {
+			if (!held()) {
+				ViltrumCommand.register(dispatcher); // v0.18.7: no /projecthero viltrum in a public install
+			}
+		});
 		ThraggDuel.initialize();
+	}
+
+	/** v0.18.7: the Viltrumites are held back from this release ({@code ReleaseGate.VILTRUMITES}) and the gate is off. */
+	public static boolean held() {
+		return com.projecthero.mod.hero.ReleaseGate.hidesFeature(com.projecthero.mod.hero.ReleaseGate.VILTRUMITES);
+	}
+
+	/** The Viltrumite items, in creative-tab order (the tab and {@code ReleaseGate}'s JEI list). */
+	public static void addToCreativeTab(java.util.function.Consumer<net.minecraft.world.level.ItemLike> out) {
+		out.accept(VILTRUMITE_BLOOD);
+		out.accept(SPAWN_EGG);
+		out.accept(HULL);
+		out.accept(HULL_LIT);
 	}
 
 	private static Block block(String path, Block b) {

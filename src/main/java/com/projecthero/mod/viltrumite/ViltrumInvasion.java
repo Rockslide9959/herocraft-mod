@@ -121,6 +121,9 @@ public final class ViltrumInvasion {
 	// ---------------------------------------------------------------- start and end
 
 	public static boolean start(ServerLevel any) {
+		if (ViltrumiteMod.held()) {
+			return false; // v0.18.7: held back from the public release
+		}
 		MinecraftServer server = any.getServer();
 		ViltrumState st = ViltrumState.get(server);
 		if (st.stage.running()) {

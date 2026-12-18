@@ -58,8 +58,16 @@ public final class DoctorDoom {
 		});
 	}
 
+	/** v0.18.7: Doctor Doom is held back from this release ({@code ReleaseGate.DOCTOR_DOOM}) and the gate is off. */
+	public static boolean held() {
+		return com.projecthero.mod.hero.ReleaseGate.hidesFeature(com.projecthero.mod.hero.ReleaseGate.DOCTOR_DOOM);
+	}
+
 	/** A squad's big-boss tally reached the threshold: schedule the clock. */
 	private static void onBigBoss(ServerPlayer player, String id) {
+		if (held()) {
+			return; // v0.18.7: held back from the public release -- the tally still counts, nothing is scheduled
+		}
 		MinecraftServer server = player.server;
 		if (!BigBossKills.reachedDoom(server, player.getUUID())) {
 			return;
@@ -79,8 +87,8 @@ public final class DoctorDoom {
 	}
 
 	public static void serverTick(MinecraftServer server) {
-		if (server.getTickCount() % 20 != 0) {
-			return;
+		if (server.getTickCount() % 20 != 0 || held()) {
+			return; // v0.18.7: held back from the public release -- a pending start just waits
 		}
 		DoomWorldState ws = DoomWorldState.get(server);
 		ServerLevel ow = server.overworld();
@@ -96,7 +104,7 @@ public final class DoctorDoom {
 
 	/** Starts the clock (centred on {@code earnedBy} if online in the Overworld, else world spawn). */
 	public static DoomClockEvent start(ServerLevel overworld, java.util.UUID earnedBy) {
-		if (DoomClockEvent.active(overworld.getServer()) != null) {
+		if (held() || DoomClockEvent.active(overworld.getServer()) != null) {
 			return null;
 		}
 		BlockPos centre = overworld.getSharedSpawnPos();
@@ -122,6 +130,10 @@ public final class DoctorDoom {
 	/** {@code /projecthero raid <verb> doom}. */
 	public static int command(CommandContext<CommandSourceStack> c, String verb) throws CommandSyntaxException {
 		MinecraftServer server = c.getSource().getServer();
+		if (held()) {
+			c.getSource().sendFailure(Component.literal("Unknown raid (Doctor Doom isn't in this release)."));
+			return 0; // v0.18.7: held back from the public release (ReleaseGate)
+		}
 		switch (verb) {
 			case "start" -> {
 				ServerPlayer player = c.getSource().getPlayerOrException();

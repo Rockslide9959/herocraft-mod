@@ -59,8 +59,25 @@ public final class ReleaseGate {
 	 */
 	public static final Set<String> HELD_HERO_KEYS = Set.of();
 
-	/** The Guidebook chapters (title keys) held back. Empty since v0.18.7 (see {@link #HELD_HERO_KEYS}). */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of();
+	/** Doctor Doom and his Doomsday Clock event (held back from the v0.18.7 release). */
+	public static final String DOCTOR_DOOM = "doctor_doom";
+	/** The Viltrumite invasion, its scout, outposts and bosses, and Planet Viltrum with its Star Chart (held back from v0.18.7). */
+	public static final String VILTRUMITES = "viltrumites";
+
+	/**
+	 * v0.18.7 release: whole events/bosses held back (user: ship everything "except Doctor Doom and his Doomsday Clock event and
+	 * all the Viltrumite content"). With the gate off: the Doomsday Clock never gets scheduled or started ({@code DoctorDoom}),
+	 * {@code /projecthero raid start doom} refuses; no planet clear ever informs Viltrum, the scout never comes and the
+	 * invasion never starts or ticks ({@code ViltrumClears}, {@code ViltrumScout}, {@code ViltrumInvasion}), the
+	 * {@code /projecthero viltrum} and {@code /phviltrum} commands are gone, Viltrum can't be unlocked, leaves the rocket's flight
+	 * computer and the space sky/HUD, and the Star Chart recipe doesn't load; their items leave the creative tabs and JEI
+	 * ({@link #hiddenFeatureItems}); their Guidebook chapters and the four Viltrum sections of the Space chapter are hidden.
+	 * Registries are untouched, so a world that already has any of it still loads.
+	 */
+	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES);
+
+	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion");
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -104,6 +121,33 @@ public final class ReleaseGate {
 	/** {@code heroKey} is one of the held-back powers and the gate is off. */
 	public static boolean hidesHero(@Nullable String heroKey) {
 		return heroKey != null && HELD_HERO_KEYS.contains(heroKey) && !enabled();
+	}
+
+	/** {@code feature} ({@link #DOCTOR_DOOM}, {@link #VILTRUMITES}) is held back and the gate is off. */
+	public static boolean hidesFeature(String feature) {
+		return HELD_FEATURES.contains(feature) && !enabled();
+	}
+
+	/** Every item of a gate-able event (Doom, Viltrumites), hidden or not. */
+	public static List<ItemStack> featureItems() {
+		return collectFeatures(true);
+	}
+
+	/** The items of the events hidden right now -- JEI removes these too. */
+	public static List<ItemStack> hiddenFeatureItems() {
+		return collectFeatures(false);
+	}
+
+	private static List<ItemStack> collectFeatures(boolean all) {
+		List<ItemStack> out = new ArrayList<>();
+		if (all || hidesFeature(DOCTOR_DOOM)) {
+			com.projecthero.mod.doctordoom.DoomItems.addToCreativeTab((stack, visibility) -> out.add(stack));
+		}
+		if (all || hidesFeature(VILTRUMITES)) {
+			com.projecthero.mod.viltrumite.ViltrumiteMod.addToCreativeTab(item -> out.add(new ItemStack(item)));
+			com.projecthero.mod.space.viltrum.ViltrumItems.addToCreativeTab(item -> out.add(new ItemStack(item)));
+		}
+		return out;
 	}
 
 	/** The Guidebook chapter with this title key is held back and the gate is off. */

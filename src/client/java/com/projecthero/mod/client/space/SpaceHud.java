@@ -153,7 +153,7 @@ public final class SpaceHud {
 		int w = g.guiWidth(), h = g.guiHeight();
 		double fov = Math.toRadians(mc.options.fov().get());
 		double f = (h / 2.0) / Math.tan(fov / 2);
-		for (SpaceBodies.Body b : SpaceBodies.ALL) {
+		for (SpaceBodies.Body b : SpaceBodies.present()) { // v0.18.7 ReleaseGate
 			Vec3 c = b.centre(t);
 			double bearing = Math.toRadians(SpaceMath.relativeBearing(pos, c, p.getViewYRot(pt)));
 			double elev = Math.toRadians(SpaceMath.elevation(pos, c)) + Math.toRadians(p.getViewXRot(pt));

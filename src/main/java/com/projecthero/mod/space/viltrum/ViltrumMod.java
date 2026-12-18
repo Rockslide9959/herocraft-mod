@@ -31,7 +31,7 @@ public final class ViltrumMod {
 		ViltrumSpawns.initialize();
 		touch(ViltrumUnlock.UNLOCKED);
 		ServerTickEvents.END_SERVER_TICK.register(ViltrumMod::tick);
-		CommandRegistrationCallback.EVENT.register((d, ctx, env) -> d.register(Commands.literal("phviltrum").requires(s -> s.hasPermission(2))
+		CommandRegistrationCallback.EVENT.register((d, ctx, env) -> d.register(Commands.literal("phviltrum").requires(s -> s.hasPermission(2) && !com.projecthero.mod.viltrumite.ViltrumiteMod.held()) // v0.18.7 gate
 				.then(Commands.literal("unlock").executes(c -> {
 					ServerPlayer p = c.getSource().getPlayerOrException();
 					int n = ViltrumUnlock.unlock(p);

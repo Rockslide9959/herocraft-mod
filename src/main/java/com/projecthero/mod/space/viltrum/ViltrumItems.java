@@ -32,10 +32,17 @@ public final class ViltrumItems {
 		COORDINATE_FRAGMENT = register("coordinate_fragment", new SpaceMaterialItem(new Item.Properties().rarity(Rarity.RARE).fireResistant(), "coordinate_fragment"));
 		VILTRUM_STAR_CHART = register("viltrum_star_chart", new ViltrumStarChartItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant()));
 		ItemGroupEvents.modifyEntriesEvent(com.projecthero.mod.space.SpaceItems.TAB_KEY).register(e -> {
-			e.accept(VILTRUMITE_PLATING);
-			e.accept(COORDINATE_FRAGMENT);
-			e.accept(VILTRUM_STAR_CHART);
+			if (!com.projecthero.mod.viltrumite.ViltrumiteMod.held()) {
+				addToCreativeTab(e::accept); // v0.18.7: held back from the public release (ReleaseGate)
+			}
 		});
+	}
+
+	/** The Planet Viltrum items, in creative-tab order (the tab and {@code ReleaseGate}'s JEI list). */
+	public static void addToCreativeTab(java.util.function.Consumer<net.minecraft.world.level.ItemLike> out) {
+		out.accept(VILTRUMITE_PLATING);
+		out.accept(COORDINATE_FRAGMENT);
+		out.accept(VILTRUM_STAR_CHART);
 	}
 
 	private static <T extends Item> T register(String path, T item) {
