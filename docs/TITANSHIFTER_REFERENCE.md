@@ -1,5 +1,26 @@
 # Titan Shifter — reference (v0.12.32)
 
+> **v0.18.7 -- low end of A tier (user: "buff titans damage to be on the lower spectrum of A tier like cyborgs powers"):** every
+> move damage default matched by role to Cyborg's kit (below Shazam's 17-20 / 40). Config v8 resets the damage keys only; health,
+> armour, cooldowns, charges and shifting are untouched. The Emergency Titan is still 0.6 of everything, players still take x0.6,
+> bosses still at most 6% a hit, Rage / Crystal Fists still +50% (so a signature in Rage is 45, Cyborg's Full Arsenal Nova).
+>
+> | Hit | Cyborg (same role) | Before | After |
+> |---|---|---|---|
+> | R punch / jab (x0.85) / Heavy Punch | Sonic Cannon 15, Punch 24 | 13 / 11 / 14 | 16 / 13.6 / 18 |
+> | Shift+R Kick / Elbow / Roundhouse | Punch 24, Slam 18 | 14 / 14 / 14 | 17 / 17 / 17 |
+> | Shift+R Fastball (a stone, x3 max) | Missile 5, Quick Cannon 8 | 11 | 12 |
+> | G Heavy Smash / Uppercut / Ground Pound / Axe Kick | Slam 18, Charged Cannon 20 | 15 / 15 / 15 / 15 | 18 / 18 / 18 / 18 |
+> | G Sweep Kick / Rock Scatter | Slam 18 | 12 / 12 | 15 / 15 |
+> | X Leap landing | Slam 18 | 12 | 15 |
+> | Z Stomp / Dropkick / Boulder Volley | Slam 18, Burst 24 | 13 / 15 / 13 | 16 / 18 / 15 (shrapnel half) |
+> | Shift+X Shoulder Charge / Boulder Throw (signatures) | Nova 30 (45 in Full Arsenal) | 28 / 28 | 30 / 30 (shrapnel 15) |
+> | N bite | Punch 24 | 15 | 18 |
+> | Human: Titan Arm / Crystal Blade / Steam Burst | Cannon 15, Quick Cannon 8 | 13 / 12 / 11 | 16 / 14 / 14 |
+> | Emergency Titan (x0.6) | - | punch 7.8, signature 16.8 | punch 9.6, signature 18 |
+>
+> Tests: `ConfigMigrationGameTests` (a v7 file's damage keys move to v8's, its other tuning stays).
+
 > **v0.17.7 -- City tier:** every Titan hit into the City ranges (melee 11-14, abilities 11-15, signatures 25-30) and
 > `TitanShifterConfig.MAX_HIT` 30 applied in `TitanCombat.scaled` after the type scale, Emergency factor and Rage / Crystal Fists,
 > before the 0.6 player factor and the 6% boss cap (the N bite is capped too). Config v7 resets the changed keys.
