@@ -122,6 +122,10 @@ public final class ArthurHud {
 		} else if (s.guardBrokenUntil > now) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.guard_broken", (s.guardBrokenUntil - now + 19) / 20).getString(), 0xFFFF7A50));
 		}
+		// v0.18.7: N switched the uniform off (the form's armour and shrug stay; real armour can be worn)
+		if (!Arthur.uniformOn(p)) {
+			tags.add(new Tag(Component.translatable("hud.projecthero.arthur.uniform_off").getString(), VanillaHud.GREY));
+		}
 		// v0.18.5 Shift+R: the Wind Blade charges
 		tags.add(new Tag(Component.translatable("hud.projecthero.arthur.wind_charges", s.windCharges, Arthur.windChargesMax(p)).getString(),
 				s.windCharges > 0 ? 0xFFDDEFFF : VanillaHud.GREY));
@@ -177,6 +181,10 @@ public final class ArthurHud {
 					Component.translatable("projecthero.arthur.ability." + ArthurAbilityManager.SLASH), null));
 			rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.arthur.key_rmb").getString(),
 					Component.translatable("projecthero.arthur.ability.guard"), null));
+			// v0.18.7 (the user's keys): H the form, N the uniform
+			rows.add(MoveListOverlay.Row.of("H", Component.translatable("hud.projecthero.arthur.key_form"), null));
+			rows.add(MoveListOverlay.Row.of("N", Component.translatable(Arthur.uniformOn(p) ? "hud.projecthero.arthur.key_uniform_on"
+					: "hud.projecthero.arthur.key_uniform_off"), null));
 			for (AbilitySlot slot : SLOTS) {
 				String[] ids = ArthurAbilityManager.idsOf(slot);
 				if (ids.length == 0) {

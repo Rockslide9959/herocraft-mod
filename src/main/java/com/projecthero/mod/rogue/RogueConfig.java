@@ -6,15 +6,14 @@ public final class RogueConfig {
 
 	// ---- the body: {Draining Touch, Awakened}
 	static final double[] HEALTH_BONUS = { 10, 20 };
-	static final double[] MELEE_BONUS = { 5, 12 };
+	/** v0.18.7: Awakened 12 sits between Shazam (16) and Vision (6), so it stays. */
+	public static final double[] MELEE_BONUS = { 5, 12 };
 	static final double[] SPEED_BONUS = { 0.0, 0.15 };
 	static final double[] KNOCKBACK_RESIST = { 0.2, 0.6 };
 	static final double[] JUMP_BONUS = { 0.0, 0.3 };
 	/** Off every hit. */
 	static final float[] RESIST = { 0.20f, 0.60f };
 	static final float[] FALL_RESIST = { 0.5f, 1f };
-	/** Haymaker and the slams before she awakens (what bone claws do next to adamantium). */
-	static final float TOUCH_FACTOR = 0.8f;
 
 	// ---- the second awakening
 	public static final int KINDS_NEEDED = 10;
@@ -23,7 +22,9 @@ public final class RogueConfig {
 	static final float BOSS_MIN_HEALTH = 150f;
 
 	// ---- R Southern Haymaker
-	static final float[] PUNCH_DAMAGE = { 8f, 8f, 14f };
+	/** {Draining Touch, Awakened} per punch. v0.18.7: Awakened matched to the A-tier powers (Shazam's Hercules Combo 17/17/19, Vision's
+	 * Density Punch 18); Draining Touch kept at its old 6.4 / 6.4 / 11.2 (it used to be 80% of the old Awakened 8 / 8 / 14). */
+	public static final float[][] PUNCH_DAMAGE = { { 6.4f, 6.4f, 11.2f }, { 17f, 17f, 19f } };
 	/** When each punch lands, and when the next may start. */
 	public static final int[] PUNCH_HIT = { 4, 4, 8 }, PUNCH_NEXT = { 9, 9, 18 };
 	static final double PUNCH_RANGE = 3.8;
@@ -49,11 +50,14 @@ public final class RogueConfig {
 	static final int DRAIN_COOLDOWN = 12 * S;
 	static final int WHIFF_COOLDOWN = S;
 	public static final int GRAPPLE_THROW_AT = 10, GRAPPLE_TICKS = 18;
-	static final float GRAPPLE_DAMAGE = 10f;
+	/** {Draining Touch, Awakened}. v0.18.7: Awakened 15 (Shazam's Titan's Grip 20, Vision's grip impact 10); Draining Touch kept at 8. */
+	public static final float[] GRAPPLE_DAMAGE = { 8f, 15f };
 	static final double[] GRAPPLE_THROW = { 1.2, 2.2 };
 
 	// ---- Z Meteor Slam
-	static final float SLAM_DAMAGE = 24f, SLAM_GROUND_DAMAGE = 12f, SLAM_SPLASH = 10f;
+	/** Ground Slam (Draining Touch) 12. Meteor Slam (Awakened) 24 stays in the strong band (22-28); v0.18.7: its splash 10 -> 15
+	 * (Shazam's Thunderhead Slam 18 / Quake 19, Vision's Pulse 12 / meteor 14). */
+	public static final float SLAM_DAMAGE = 24f, SLAM_GROUND_DAMAGE = 12f, SLAM_SPLASH = 15f;
 	static final double SLAM_RADIUS = 4.0;
 	public static final int RISE_TICKS = 16, TURN_TICKS = 6, DIVE_MAX = 40, LAND_TICKS = 16;
 	static final double RISE_SPEED = 0.95, DIVE_SPEED = 2.2;
@@ -66,12 +70,15 @@ public final class RogueConfig {
 	static final float NOVA_PULSE = 3f;
 	static final int NOVA_COOLDOWN = 90 * S;
 	public static final int SURGE_RISE = 12, SURGE_EVERY = 8, SURGE_MAX_MOVES = 6;
-	static final float SURGE_MOVE_FACTOR = 0.75f, SURGE_PUNCH = 40f, SURGE_SPLASH = 12f;
+	/** v0.18.7: the final dive 40 -> 50 and its shockwave 12 -> 18 (Shazam's ultimate 40 + chains, Vision's Unleashed beam). */
+	static final float SURGE_MOVE_FACTOR = 0.75f;
+	public static final float SURGE_PUNCH = 50f, SURGE_SPLASH = 18f;
 	static final double SURGE_RADIUS = 6.0;
 	static final int SURGE_COOLDOWN = 120 * S;
 
 	// ---- X Power Dive / Flying Punch
-	static final float[] DIVE_DAMAGE = { 9.6f, 16f };
+	/** v0.18.7: Flying Punch 16 -> 19 (Shazam's Mercury Blitz 16, Vision's Density Dive 22); Power Dive stays 9.6. */
+	public static final float[] DIVE_DAMAGE = { 9.6f, 19f };
 	public static final int DASH_WINDUP = 3, DASH_TICKS = 12;
 	static final double[] DASH_SPEED = { 1.0, 2.2 };
 	static final double DASH_REACH = 1.4;
@@ -87,12 +94,14 @@ public final class RogueConfig {
 	static final int ROLL_COOLDOWN = 4 * S;
 	public static final int LIFTOFF_TICKS = 12;
 	static final double LIFTOFF_SPEED = 1.5, LIFTOFF_RADIUS = 4.0;
-	static final float LIFTOFF_DAMAGE = 8f;
+	/** v0.18.7: 8 -> 14 (area band; Shazam's Thunderclap 16, Vision's Pulse 12). */
+	public static final float LIFTOFF_DAMAGE = 14f;
 	static final int LIFTOFF_COOLDOWN = 8 * S;
 
 	// ---- Shift+C Wrecking Throw
 	public static final int WRECK_TOSS_AT = 12;
-	static final float[] WRECK_DAMAGE = { 10f, 14f };
+	/** Everything within 3 blocks of where it lands. v0.18.7: Awakened 14 -> 16 (area band); Draining Touch stays 10. */
+	public static final float[] WRECK_DAMAGE = { 10f, 16f };
 	static final double[] WRECK_PERSON_THROW = { 1.6, 2.4 };
 	static final int WRECK_COOLDOWN = 8 * S;
 

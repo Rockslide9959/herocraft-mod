@@ -41,6 +41,10 @@ if (src) {
 	slim.save(path.join(OUT, 'form_slim.png'));
 }
 const slim = (() => { const r = PNG.read(path.join(OUT, 'form_slim.png')); return new Img(r.W, r.H, Buffer.from(r.px)); })();
+// v0.18.7 (user: "remove the normal skin parts of the model"): the form is a uniform drawn over the player's own skin, so the head
+// (face and hair, base and hat layers: u 0..63, v 0..15) is cleared and the player's own head shows. Idempotent.
+for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) slim.set(x, y, [0, 0, 0, 0]);
+slim.save(path.join(OUT, 'form_slim.png'));
 const wide = new Img(64, 64, Buffer.from(slim.d));
 const MAP = [0, 1, 1, 2]; // 3 -> 4 columns
 for (const [ox, oy] of [[40, 16], [40, 32], [32, 48], [48, 48]]) {

@@ -214,17 +214,17 @@ public class ArthurGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.18.7: the hide-skin choice is off by default, saves, survives revoke / re-grant and goes over the sync codec intact. */
+	/** v0.18.7: the N uniform is on by default; the choice saves, survives revoke / re-grant and goes over the sync codec intact. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void hideSkinSavesAndSyncs(GameTestHelper helper) {
+	public void uniformChoiceSavesAndSyncs(GameTestHelper helper) {
 		ServerPlayer p = arthur(helper, 2, 2);
-		helper.assertFalse(Arthur.skinHidden(p), "the skin shows by default");
-		helper.assertTrue(Arthur.setSkinHidden(p, true), "hiding it changes the state");
-		helper.assertFalse(Arthur.setSkinHidden(p, true), "hiding it twice changes nothing");
-		helper.assertTrue(Arthur.skinHidden(p), "hidden");
+		helper.assertTrue(Arthur.uniformOn(p), "the uniform is on by default");
+		helper.assertTrue(Arthur.setUniform(p, false), "switching it off changes the state");
+		helper.assertFalse(Arthur.setUniform(p, false), "switching it off twice changes nothing");
+		helper.assertFalse(Arthur.uniformOn(p), "off");
 		helper.assertTrue(Arthur.inForm(p) && Arthur.excaliburCount(p) == 1 && Arthur.invisibleAir(p), "the form, Excalibur and the wind are untouched");
 		// saved: the NBT round trip keeps it
-		helper.assertTrue(ArthurState.fromTag(Arthur.state(p).toTag()).skinHidden, "saved in the tag");
+		helper.assertTrue(ArthurState.fromTag(Arthur.state(p).toTag()).uniformOff, "saved in the tag");
 		// synced: the attachment's network codec keeps it
 		var codec = net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(ArthurState.CODEC);
 		net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
@@ -232,13 +232,13 @@ public class ArthurGameTests implements FabricGameTest {
 		codec.encode(buf, Arthur.state(p));
 		ArthurState synced = codec.decode(buf);
 		buf.release();
-		helper.assertTrue(synced.skinHidden && synced.hasPower && synced.form, "the sync codec carries it");
+		helper.assertTrue(synced.uniformOff && synced.hasPower && synced.form, "the sync codec carries it");
 		// a preference: revoking and re-granting keeps it
 		Arthur.revoke(p);
-		helper.assertTrue(Arthur.skinHidden(p), "kept through revoke");
+		helper.assertFalse(Arthur.uniformOn(p), "kept through revoke");
 		helper.assertTrue(Arthur.grant(p), "re-grant");
-		helper.assertTrue(Arthur.skinHidden(p), "kept through re-grant");
-		helper.assertTrue(Arthur.setSkinHidden(p, false) && !Arthur.skinHidden(p), "shown again");
+		helper.assertFalse(Arthur.uniformOn(p), "kept through re-grant");
+		helper.assertTrue(Arthur.setUniform(p, true) && Arthur.uniformOn(p), "on again");
 		p.discard();
 		helper.succeed();
 	}
@@ -343,7 +343,9 @@ public class ArthurGameTests implements FabricGameTest {
 		ServerPlayer p = arthur(helper, 2, 2);
 		float plain = ArthurDamage.reduced(p.damageSources().generic(), 10f);
 		float magic = ArthurDamage.reduced(p.damageSources().magic(), 10f);
-		helper.assertTrue(close(plain, 10f * (1f - ArthurConfig.DAMAGE_RESIST)), "15% off a plain hit, got " + plain);
+		helper.assertTrue(close(plain, 10f * (1f - ArthurConfig.DAMAGE_RESIST)), "15% off a plain hit out of the form, got " + plain);
+		float form = ArthurDamage.reduced(p.damageSources().generic(), 20f, true);
+		helper.assertTrue(close(form, 4f), "v0.18.7: in the form a 20 hit is shrugged down to 4, got " + form);
 		helper.assertTrue(close(magic, plain * (1f - ArthurConfig.MAGIC_RESIST)), "Magic Resistance halves magic on top, got " + magic);
 		helper.assertTrue(ArthurDamage.magical(p.damageSources().magic()), "magic counts");
 		helper.assertFalse(ArthurDamage.magical(p.damageSources().generic()), "a plain hit doesn't");
