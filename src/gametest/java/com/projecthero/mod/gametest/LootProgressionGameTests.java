@@ -139,7 +139,7 @@ public class LootProgressionGameTests implements FabricGameTest {
 				"a real search binds to a tier-2 structure or stays unbound (" + r + ")");
 
 		// a find from the tag binds like a lodestone compass
-		LocatorSearch.finder = (level, origin, tier) -> Optional.of(new LocatorSearch.Found(origin.offset(300, 0, 400), ProjectHeroMod.id("government_site")));
+		LocatorSearch.finder = (level, origin, tier, skip) -> Optional.of(new LocatorSearch.Found(origin.offset(300, 0, 400), ProjectHeroMod.id("government_site")));
 		try {
 			ItemStack loc = LocatorItem.forTier(2);
 			helper.assertTrue(LocatorItem.locate(p, loc) == LocatorItem.LocateResult.BOUND, "binds to the find");
@@ -157,7 +157,7 @@ public class LootProgressionGameTests implements FabricGameTest {
 		helper.assertTrue(LocatorSearch.members(access, 3).size() >= 5, "tier 3 holds the hideouts");
 		helper.assertTrue(LocatorSearch.members(access, 4).contains(ProjectHeroMod.id("the_vault")), "tier 4 holds The Vault");
 		// nothing in range: not found, the Locator stays unbound and kept
-		LocatorSearch.finder = (level, origin, tier) -> Optional.empty();
+		LocatorSearch.finder = (level, origin, tier, skip) -> Optional.empty();
 		try {
 			ItemStack hideout = LocatorItem.forTier(3);
 			LocatorItem.LocateResult none = LocatorItem.locate(p, hideout);

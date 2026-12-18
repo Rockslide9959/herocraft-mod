@@ -105,6 +105,11 @@ public class LocatorItem extends Item {
 		}
 		LocatorTarget t = target(stack);
 		if (t.isBound() && !sp.isShiftKeyDown()) {
+			// a Locator bound before claims existed (pre-0.18.8) claims its place the first time it's used, if it's still free
+			LocatorClaims claims = LocatorClaims.get(sp.server);
+			if (!claims.isClaimed(t.pos().orElseThrow())) {
+				claims.claim(t.pos().orElseThrow(), t.structure().orElseThrow());
+			}
 			int d = distance(stack, level, sp.getX(), sp.getZ());
 			Component name = structureName(t.structure().orElseThrow());
 			sp.displayClientMessage(d >= 0
@@ -117,24 +122,34 @@ public class LocatorItem extends Item {
 		return InteractionResultHolder.success(stack);
 	}
 
-	/** Searches from the player's position and binds the stack on a find. Messages the player either way. */
+	/**
+	 * Searches from the player's position and binds the stack on a find. Messages the player either way. v0.18.8: places
+	 * claimed by any Locator (this one's current place included) are skipped; the find is claimed, and a re-aimed Locator
+	 * frees the place it tracked before. Nothing found: the Locator keeps what it had.
+	 */
 	public static LocateResult locate(ServerPlayer player, ItemStack stack) {
 		ServerLevel level = player.serverLevel();
 		LocatorTarget t = target(stack);
+		LocatorClaims claims = LocatorClaims.get(player.server);
 		if (LocatorSearch.members(level.registryAccess(), t.tier()).isEmpty()) {
 			player.displayClientMessage(Component.translatable("item.projecthero.locator.none_exist", tierName(t.tier()))
 					.withStyle(ChatFormatting.RED), true);
 			return LocateResult.NONE_EXIST;
 		}
-		Optional<LocatorSearch.Found> found = LocatorSearch.finder.find(level, player.blockPosition(), t.tier());
+		Optional<LocatorSearch.Found> found = LocatorSearch.finder.find(level, player.blockPosition(), t.tier(),
+				pos -> claims.isClaimed(GlobalPos.of(level.dimension(), pos)));
 		if (found.isEmpty()) {
+			// chat, not the action bar: the line is long and the action bar never wraps
 			player.displayClientMessage(Component.translatable("item.projecthero.locator.not_found", tierName(t.tier()))
-					.withStyle(ChatFormatting.RED), true);
+					.withStyle(ChatFormatting.RED), false);
 			level.playSound(null, player.blockPosition(), SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.6f, 1.4f);
 			return LocateResult.NOT_FOUND;
 		}
 		LocatorSearch.Found f = found.get();
-		bind(stack, GlobalPos.of(level.dimension(), f.pos()), f.structure());
+		GlobalPos at = GlobalPos.of(level.dimension(), f.pos());
+		t.pos().ifPresent(claims::release);
+		claims.claim(at, f.structure());
+		bind(stack, at, f.structure());
 		int d = distance(stack, level, player.getX(), player.getZ());
 		player.displayClientMessage(Component.translatable("item.projecthero.locator.bound", structureName(f.structure()), d)
 				.withStyle(ChatFormatting.AQUA), true);
@@ -148,6 +163,11 @@ public class LocatorItem extends Item {
 		if (t.isBound()) {
 			tooltip.add(Component.translatable("item.projecthero.locator.target", structureName(t.structure().orElseThrow())
 					.withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GRAY));
+			GlobalPos at = t.pos().orElseThrow();
+			tooltip.add(Component.translatable("item.projecthero.locator.coords", at.pos().getX(), at.pos().getZ(),
+					com.projecthero.mod.speedforce.SpeedForceMemory.dimensionName(at.dimension().location().toString()))
+					.withStyle(ChatFormatting.GRAY));
+			tooltip.add(Component.translatable("item.projecthero.locator.claimed").withStyle(ChatFormatting.DARK_AQUA));
 			// the distance line is added on the client (it needs the reader's position): LootClient
 			tooltip.add(Component.translatable("item.projecthero.locator.hint_bound").withStyle(ChatFormatting.DARK_GRAY));
 		} else {

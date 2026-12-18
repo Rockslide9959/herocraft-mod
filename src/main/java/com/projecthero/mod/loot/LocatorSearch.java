@@ -3,6 +3,7 @@ package com.projecthero.mod.loot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import com.mojang.datafixers.util.Pair;
 import com.projecthero.mod.ProjectHeroMod;
@@ -34,7 +35,15 @@ public final class LocatorSearch {
 
 	@FunctionalInterface
 	public interface Finder {
-		Optional<Found> find(ServerLevel level, BlockPos origin, int tier);
+		/** {@code skip}: places to pass over (claimed by another Locator); the search goes on to the next nearest one. */
+		Optional<Found> find(ServerLevel level, BlockPos origin, int tier, Predicate<BlockPos> skip);
+	}
+
+	/** v0.18.8: the skip filter of the search running on this thread (read by LocatorClaimSkipMixin), or null. */
+	private static final ThreadLocal<Predicate<BlockPos>> SKIP = new ThreadLocal<>();
+
+	public static Predicate<BlockPos> skipping() {
+		return SKIP.get();
 	}
 
 	/**
@@ -59,8 +68,12 @@ public final class LocatorSearch {
 		return out;
 	}
 
-	/** The nearest structure of the tier's tag around {@code origin}, or empty (none in range / empty tag / structures off). */
-	public static Optional<Found> search(ServerLevel level, BlockPos origin, int tier) {
+	/**
+	 * The nearest structure of the tier's tag around {@code origin} that {@code skip} doesn't reject, or empty (none in
+	 * range / empty tag / structures off). Skipped starts are filtered inside the vanilla ring search, so it keeps going
+	 * out to the next one; a generator's own fixed answer (the Moon Maw, the Imperial Arena) is checked afterwards.
+	 */
+	public static Optional<Found> search(ServerLevel level, BlockPos origin, int tier, Predicate<BlockPos> skip) {
 		if (!level.getServer().getWorldData().worldGenOptions().generateStructures()) {
 			return Optional.empty();
 		}
@@ -69,11 +82,17 @@ public final class LocatorSearch {
 		if (set.isEmpty() || set.get().size() == 0) {
 			return Optional.empty();
 		}
-		Pair<BlockPos, Holder<Structure>> hit = level.getChunkSource().getGenerator()
-				.findNearestMapStructure(level, set.get(), origin, RADIUS_CHUNKS, false);
-		if (hit == null) {
+		Pair<BlockPos, Holder<Structure>> hit;
+		SKIP.set(skip);
+		try {
+			hit = level.getChunkSource().getGenerator().findNearestMapStructure(level, set.get(), origin, RADIUS_CHUNKS, false);
+		} finally {
+			SKIP.remove();
+		}
+		if (hit == null || skip.test(hit.getFirst())) {
 			return Optional.empty();
 		}
-		return hit.getSecond().unwrapKey().map(k -> new Found(hit.getFirst(), k.location()));
+		BlockPos at = hit.getFirst();
+		return hit.getSecond().unwrapKey().map(k -> new Found(at, k.location()));
 	}
 }

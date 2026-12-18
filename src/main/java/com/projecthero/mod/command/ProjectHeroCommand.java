@@ -91,6 +91,18 @@ public final class ProjectHeroCommand {
 		root.then(com.projecthero.mod.crime.Crimes.buildCommand());
 		// v0.16.2 City part B: /projecthero city status | repair | sweep | optout <r> | reset <r>
 		root.then(com.projecthero.mod.city.CityCommands.build());
+		// v0.18.8: /projecthero locatorclaims [clear] -- how many places Locators have claimed; clear frees them all (op only)
+		root.then(Commands.literal("locatorclaims")
+				.executes(ctx -> {
+					int n = com.projecthero.mod.loot.LocatorClaims.get(ctx.getSource().getServer()).count();
+					ctx.getSource().sendSuccess(() -> Component.translatable("commands.projecthero.locatorclaims.count", n), false);
+					return n;
+				})
+				.then(Commands.literal("clear").executes(ctx -> {
+					int n = com.projecthero.mod.loot.LocatorClaims.get(ctx.getSource().getServer()).clear();
+					ctx.getSource().sendSuccess(() -> Component.translatable("commands.projecthero.locatorclaims.cleared", n), true);
+					return n;
+				})));
 
 		dispatcher.register(root);
 		// v0.13.11: Hulk Phase 1 test commands (op-only; removed / locked down in Phase 4)
