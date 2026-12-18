@@ -22,7 +22,7 @@ public class AdamWarlockCapeLayer extends FlowingCapeLayer {
 
 	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
-		return AdamWarlockSuitLayer.suitShows(player) && !AdamWarlock.cocooned(player);
+		return AdamWarlockSuitLayer.tunicShows(player) && !AdamWarlock.cocooned(player); // v0.18.7: the Tunic's cape
 	}
 
 	@Override

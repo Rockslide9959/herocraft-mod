@@ -27,8 +27,137 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.2 Adam Warlock. Damage checks use ratios (other tests can leave the world on Hard). */
+/** v0.18.2 Adam Warlock (v0.18.7 A-tier rework). Damage checks use ratios (other tests can leave the world on Hard). */
 public class AdamWarlockGameTests implements FabricGameTest {
+	private static com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem[] suit() {
+		return new com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem[] { com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.CIRCLET,
+				com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.TUNIC, com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.LEGGINGS,
+				com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.BOOTS };
+	}
+
+	private static void wear(ServerPlayer p) {
+		var pieces = suit();
+		net.minecraft.world.entity.EquipmentSlot[] slots = { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+				net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(slots[i], new ItemStack(pieces[i]));
+		}
+	}
+
+	private static boolean within(float v, float a, float b) {
+		return v >= Math.min(a, b) - 3f && v <= Math.max(a, b) + 3f;
+	}
+
+	/** v0.18.7: every move sits in the A tier, between Cyborg's and Shazam's move of the same role (a 3 margin either side). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aTierNumbersSitWithCyborgAndShazam(GameTestHelper helper) {
+		helper.assertTrue(within((float) AdamWarlockConfig.MELEE_BONUS, (float) com.projecthero.mod.cyborg.CyborgConfig.MELEE_BONUS,
+				(float) com.projecthero.mod.shazam.ShazamConfig.MELEE_BONUS), "melee bonus");
+		helper.assertTrue(within(AdamWarlockConfig.BLAST_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.CANNON_MAX_DAMAGE,
+				com.projecthero.mod.shazam.ShazamConfig.ZEUS_DAMAGE), "Quantum Blast: light ranged");
+		helper.assertTrue(within(AdamWarlockConfig.BEAM_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.laserDamage(),
+				com.projecthero.mod.cyborg.CyborgConfig.laserDamage()), "Soul Gem Beam: a beam pulse");
+		helper.assertTrue(within(AdamWarlockConfig.STRIKE_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.PUNCH_DAMAGE,
+				com.projecthero.mod.shazam.ShazamConfig.GRIP_DAMAGE), "Cosmic Strike: strong hit");
+		helper.assertTrue(within(AdamWarlockConfig.NOVA_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.BURST_DAMAGE,
+				com.projecthero.mod.shazam.ShazamConfig.QUAKE_DAMAGE), "Cosmic Nova: AoE");
+		helper.assertTrue(within(AdamWarlockConfig.JUDGE_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.NOVA_DAMAGE,
+				com.projecthero.mod.shazam.ShazamConfig.ULT_DAMAGE), "Judgement: ultimate");
+		helper.assertTrue(within(AdamWarlockConfig.TELEPATHY_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.SLAM_DAMAGE,
+				com.projecthero.mod.shazam.ShazamConfig.WRATH_DAMAGE), "Telepathic Assault: debuff hit");
+		helper.assertTrue(AdamWarlockConfig.MAX_HIT <= com.projecthero.mod.shazam.ShazamConfig.MAX_HIT, "no hit over Shazam's cap");
+		for (float v : new float[] { AdamWarlockConfig.SIPHON_DAMAGE, AdamWarlockConfig.TRANSMUTE_DAMAGE, AdamWarlockConfig.BLAST_SPLASH }) {
+			helper.assertTrue(v <= 24f, "the other hits stay in the A band: " + v);
+		}
+		helper.succeed();
+	}
+
+	/** v0.18.7: the bolt and a beam pulse land their new numbers on a zombie (ratios). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void blastAndBeamLandTheirNumbers(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 4.5);
+		Zombie z = zombie(helper, 6.5, 4.5, 200);
+		look(p, z);
+		float before = z.getHealth();
+		helper.assertTrue(AdamWarlockMoves.fireBlast(p) >= 1, "the bolt hits");
+		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BLAST_DAMAGE), "16 from the bolt, got " + (before - z.getHealth()));
+		z.invulnerableTime = 0;
+		before = z.getHealth();
+		AdamWarlockMoves.beamHit(p, z);
+		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BEAM_DAMAGE), "8 from a beam pulse, got " + (before - z.getHealth()));
+		AdamWarlock.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: 60% off a hit (one cut), and diamond-level armour (20 / 8) from the power alone, gone with it. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void sixtyPercentShrugAndDiamondArmour(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 1.5);
+		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR), 20.0), "20 armour, got " + p.getAttributeValue(Attributes.ARMOR));
+		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 8.0), "8 toughness, got " + p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+		p.setHealth(p.getMaxHealth());
+		p.invulnerableTime = 0;
+		float before = p.getHealth();
+		p.hurt(p.damageSources().starve(), 10f); // ignores armour and difficulty: only the cut
+		float ratio = (before - p.getHealth()) / 10f;
+		helper.assertTrue(Math.abs(ratio - 0.4f) < 0.02f, "takes 40% of a hit, got " + ratio);
+		AdamWarlock.revoke(p);
+		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR), 0.0) && close(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 0.0),
+				"the armour goes with the power");
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: the four suit pieces are a look -- 0 armour on anyone, Adam Warlock keeps exactly his 20 / 8. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void suitPiecesGiveNoArmour(GameTestHelper helper) {
+		ServerPlayer plain = mock(helper, 1.5, 1.5);
+		wear(plain);
+		helper.assertTrue(com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.fullSet(plain), "the full set is on");
+		helper.assertTrue(close(plain.getAttributeValue(Attributes.ARMOR), 0.0) && close(plain.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 0.0)
+				&& close(plain.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0.0), "no armour, toughness or knockback resistance from the suit");
+		for (var piece : suit()) {
+			helper.assertTrue(!new ItemStack(piece).isDamageableItem() && !new ItemStack(piece).isEnchantable(), "a look: no durability, no enchanting");
+		}
+		ServerPlayer p = warlock(helper, 4.5, 4.5);
+		wear(p);
+		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR), 20.0) && close(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 8.0),
+				"on him still just the power's 20 / 8");
+		AdamWarlock.revoke(p);
+		p.discard();
+		plain.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.7: the full set makes every Cosmic Energy refill 30% bigger (the passive refill and absorbed hits). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void fullSuitRefillsEnergyFaster(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 1.5);
+		AdamWarlock.setStrain(p, 0f);
+		float[] got = new float[2];
+		float[] absorbed = new float[2];
+		for (int k = 0; k < 2; k++) {
+			if (k == 1) {
+				wear(p);
+			}
+			AdamWarlock.setEnergy(p, 0f);
+			long now = p.level().getGameTime();
+			for (int i = 0; i < 20; i++) {
+				AdamWarlock.tickBars(p, AdamWarlock.state(p), now + i);
+			}
+			got[k] = AdamWarlock.energy(p);
+			AdamWarlock.setEnergy(p, 0f);
+			AdamWarlock.absorb(p, 10f);
+			absorbed[k] = AdamWarlock.energy(p);
+		}
+		helper.assertTrue(Math.abs(got[0] - AdamWarlockConfig.ENERGY_REGEN) < 0.01f, "4 a second bare, got " + got[0]);
+		helper.assertTrue(Math.abs(got[1] / got[0] - 1.3f) < 0.01f, "30% faster in the suit, got " + got[1] / got[0]);
+		helper.assertTrue(Math.abs(absorbed[1] / absorbed[0] - 1.3f) < 0.01f, "absorbed hits too, got " + absorbed[1] / absorbed[0]);
+		AdamWarlock.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
 	private static ServerPlayer mock(GameTestHelper helper, double x, double z) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
@@ -95,8 +224,8 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);
 		helper.assertTrue(p.getMaxHealth() == 40f, "40 health, got " + p.getMaxHealth());
 		var src = p.damageSources();
-		helper.assertTrue(close(AdamWarlockDamage.reduced(src.generic(), 10f), 2.5f), "75% off an ordinary hit");
-		helper.assertTrue(close(AdamWarlockDamage.reduced(src.magic(), 10f), 1.25f), "energy hits are halved again");
+		helper.assertTrue(close(AdamWarlockDamage.reduced(src.generic(), 10f), 4f), "v0.18.7: 60% off an ordinary hit (A tier)");
+		helper.assertTrue(close(AdamWarlockDamage.reduced(src.magic(), 10f), 2f), "energy hits are halved again");
 		helper.assertTrue(close(AdamWarlockDamage.absorbed(src.generic(), 10f), 2.5f), "a quarter of a hit becomes energy");
 		helper.assertTrue(close(AdamWarlockDamage.absorbed(src.magic(), 10f), 7.5f), "energy hits refill three quarters");
 		AdamWarlock.setEnergy(p, 10f);
@@ -190,11 +319,11 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		int n = AdamWarlockMoves.novaBlast(p);
 		helper.assertTrue(n == 2, "the nova hits both, got " + n);
 		helper.assertTrue(near(ba - a.getHealth(), AdamWarlockConfig.NOVA_DAMAGE) && near(bb - b.getHealth(), AdamWarlockConfig.NOVA_DAMAGE),
-				"28 each");
+				"the nova's A-tier number each");
 		a.invulnerableTime = 0;
 		float before = a.getHealth();
 		helper.assertTrue(AdamWarlockMoves.strikeHit(p, a), "the strike lands");
-		helper.assertTrue(near(before - a.getHealth(), AdamWarlockConfig.STRIKE_DAMAGE), "26 from the strike");
+		helper.assertTrue(near(before - a.getHealth(), AdamWarlockConfig.STRIKE_DAMAGE), "the strike's A-tier number");
 		AdamWarlock.revoke(p);
 		p.discard();
 		helper.succeed();
@@ -207,7 +336,7 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		p.setHealth(10f);
 		AdamWarlock.setEnergy(p, 0f);
 		float dealt = AdamWarlockMoves.siphonHit(p, z);
-		helper.assertTrue(near(dealt, AdamWarlockConfig.SIPHON_DAMAGE), "26 armour-ignoring, got " + dealt);
+		helper.assertTrue(near(dealt, AdamWarlockConfig.SIPHON_DAMAGE), "the siphon's armour-ignoring number, got " + dealt);
 		helper.assertTrue(near(p.getHealth() - 10f, dealt * AdamWarlockConfig.SIPHON_HEAL_SHARE), "he heals half of it");
 		helper.assertTrue(close(AdamWarlock.energy(p), AdamWarlockConfig.SIPHON_ENERGY), "and gets 10 energy back");
 		AdamWarlock.revoke(p);
@@ -222,7 +351,7 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		look(p, z);
 		float before = z.getHealth();
 		helper.assertTrue(AdamWarlockMoves.telepathicWave(p) >= 1, "the wave hits the zombie");
-		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.TELEPATHY_DAMAGE), "16 damage");
+		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.TELEPATHY_DAMAGE), "the telepathy's A-tier number");
 		helper.assertTrue(AdamWarlockMoves.isConfused(p, z), "the zombie is confused");
 		AdamWarlock.revoke(p);
 		p.discard();

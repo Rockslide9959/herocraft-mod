@@ -22,7 +22,7 @@ public abstract class AdamWarlockFirstPersonArmMixin {
 			at = @At("TAIL"))
 	private void projecthero$adamWarlockArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm,
 			ModelPart sleeve, CallbackInfo ci) {
-		if (player != Minecraft.getInstance().player || !AdamWarlockSuitLayer.suitShows(player)) {
+		if (player != Minecraft.getInstance().player || !AdamWarlockSuitLayer.tunicShows(player)) {
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();

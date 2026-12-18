@@ -32,6 +32,8 @@ public final class AdamWarlockMod {
 		AdamWarlockPod.initialize();
 		AdamWarlockDamage.initialize();
 		PayloadTypeRegistry.playC2S().register(AdamWarlockActionPayload.TYPE, AdamWarlockActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.TYPE,
+				com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.CODEC); // v0.18.7: the bolt / portal effects
 		ServerPlayNetworking.registerGlobalReceiver(AdamWarlockActionPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
 			context.server().execute(() -> {

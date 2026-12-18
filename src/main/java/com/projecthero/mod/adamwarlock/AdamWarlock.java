@@ -38,7 +38,7 @@ import org.joml.Vector3f;
  * {@link AdamWarlockFlight}'s, the hits {@link AdamWarlockDamage}'s. See {@code docs/ADAM_WARLOCK_DESIGN.md}.
  *
  * <ul>
- *   <li><b>Passives</b>: 40 health, 75% off every hit, +20 melee, +20% speed, knockback resistance, regeneration; no hunger, no
+ *   <li><b>Passives</b>: 40 health, 60% off every hit, diamond-level armour (20 / 8), +12 melee, +20% speed, knockback resistance, regeneration; no hunger, no
  *   falls; immune to poison and wither (biological immortality) and to Nausea, Blindness and Darkness (psychic resistance).</li>
  *   <li><b>Cosmic Energy</b> (0..100) pays for the moves; refills on its own and from the hits he takes.</li>
  *   <li><b>Soul Strain</b> (0..100): the Soul Gem's toll. Strained at 50, the Magus stirs at 85, Soul Overload at 100.</li>
@@ -52,6 +52,9 @@ public final class AdamWarlock {
 	private static final ResourceLocation ATTACK_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("adam_warlock_attack"));
 	private static final ResourceLocation SPEED_ID = PowerToggles.id("adam_warlock_speed");
 	private static final ResourceLocation KNOCKBACK_ID = PowerToggles.id("adam_warlock_knockback");
+	/** v0.18.7: diamond-level armour from the power itself (nothing worn). */
+	private static final ResourceLocation ARMOR_ID = PowerToggles.id("adam_warlock_armor");
+	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("adam_warlock_toughness");
 	private static final ResourceLocation COCOON_SPEED_ID = PowerToggles.id("adam_warlock_cocoon_speed");
 	private static final ResourceLocation COCOON_JUMP_ID = PowerToggles.id("adam_warlock_cocoon_jump");
 
@@ -231,6 +234,25 @@ public final class AdamWarlock {
 		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
 	}
 
+	/** v0.18.7: the four golds a portal pair can take (both ends always the same, picked by the caster). */
+	private static final int[] PORTAL_COLOURS = { 0xFFC93A, 0xFF9E2C, 0xFFB08A, 0xFFE27A };
+
+	public static int portalColour(java.util.UUID owner) {
+		return PORTAL_COLOURS[Math.floorMod(owner.hashCode(), PORTAL_COLOURS.length)];
+	}
+
+	/** v0.18.7: tell every player watching {@code p} (and {@code p}) to draw an effect ({@code AdamWarlockFxPayload}). */
+	public static void fx(ServerPlayer p, int kind, Vec3 from, Vec3 to, int colour) {
+		var payload = new com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload(kind, from, to, colour);
+		java.util.Set<ServerPlayer> to2 = new java.util.HashSet<>(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(p));
+		to2.add(p);
+		for (ServerPlayer sp : to2) {
+			if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(sp, com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.TYPE)) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp, payload);
+			}
+		}
+	}
+
 	public static DustParticleOptions dust(int rgb, float size) {
 		return new DustParticleOptions(new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f), size);
 	}
@@ -287,8 +309,13 @@ public final class AdamWarlock {
 	public static void absorb(ServerPlayer player, float amount) {
 		AdamWarlockState s = state(player);
 		if (s.hasPower && amount > 0f) {
-			s.energy = Math.min(AdamWarlockConfig.ENERGY_MAX, s.energy + amount);
+			s.energy = Math.min(AdamWarlockConfig.ENERGY_MAX, s.energy + amount * energyMult(player));
 		}
+	}
+
+	/** v0.18.7: every Cosmic Energy refill (the passive refill, hits taken, Soul Siphon, soul kills) x1.3 in the full armour set. */
+	public static float energyMult(Player player) {
+		return com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.fullSet(player) ? AdamWarlockConfig.SUIT_ENERGY_MULT : 1f;
 	}
 
 	public static void setEnergy(ServerPlayer player, float value) {
@@ -596,6 +623,8 @@ public final class AdamWarlock {
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
+			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
+			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, COCOON_SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, COCOON_JUMP_ID);
 			if (player.getHealth() > player.getMaxHealth()) {
@@ -608,6 +637,8 @@ public final class AdamWarlock {
 		PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID, AdamWarlockConfig.SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 		PowerToggles.modifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, AdamWarlockConfig.KNOCKBACK_RESIST,
 				AttributeModifier.Operation.ADD_VALUE);
+		PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, AdamWarlockConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
+		PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, AdamWarlockConfig.TOUGHNESS_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		boolean sealed = s.cocoonKind != AdamWarlockState.COCOON_NONE && s.cocoonUntil > now(player);
 		if (sealed) {
 			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, COCOON_SPEED_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -650,7 +681,7 @@ public final class AdamWarlock {
 	/** Cosmic Energy refills (half while Strained, none while the beam drains it); Soul Strain falls once the gem has rested. */
 	public static void tickBars(ServerPlayer player, AdamWarlockState s, long now) {
 		if (!s.beam) {
-			float regen = AdamWarlockConfig.ENERGY_REGEN * (s.strain >= AdamWarlockConfig.STRAINED_AT ? 0.5f : 1f);
+			float regen = AdamWarlockConfig.ENERGY_REGEN * (s.strain >= AdamWarlockConfig.STRAINED_AT ? 0.5f : 1f) * energyMult(player);
 			s.energy = Math.min(AdamWarlockConfig.ENERGY_MAX, s.energy + regen / 20f);
 		}
 		if (s.strain > 0f && now - s.lastSoulAt >= AdamWarlockConfig.STRAIN_DECAY_DELAY && !s.beam && s.judgeStart <= 0L) {

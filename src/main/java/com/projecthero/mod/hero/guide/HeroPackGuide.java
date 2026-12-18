@@ -3998,7 +3998,7 @@ public final class HeroPackGuide {
 	}
 
 	/** v0.18.2: Adam Warlock's sections, in order (each a {@code _head} and a {@code _text} key). */
-	public static final java.util.List<String> ADAM_WARLOCK_SECTIONS = java.util.List.of("him", "getting", "body", "energy", "strain", "cocoon");
+	public static final java.util.List<String> ADAM_WARLOCK_SECTIONS = java.util.List.of("him", "getting", "body", "energy", "strain", "cocoon", "suit"); // v0.18.7: + the armour
 	/**
 	 * v0.17.7 space travel (docs/SPACE_DESIGN.md): how to get there, air and life support, gravity, the places and the new
 	 * items. Phase 2 (terrain, structures) and phase 3 (mobs, the Ares Colossus) add sections to {@link #SPACE_SECTIONS}.

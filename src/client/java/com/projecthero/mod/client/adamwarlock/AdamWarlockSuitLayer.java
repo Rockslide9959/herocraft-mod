@@ -20,7 +20,10 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+
+import com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem;
 
 /**
  * v0.18.2 Adam Warlock's look on every player with the power (the state is synced, so every viewer sees it): the user's PlanetMinecraft
@@ -30,12 +33,21 @@ import net.minecraft.world.entity.player.Player;
  * ({@link AdamWarlockGoldTintLayer}), with the Soul Gem on his brow glowing ({@code suit_glow.png}); it burns brighter while a Soul Gem move runs. As the Soul Strain
  * nears the Magus (85+) the whole suit darkens toward violet. The wearer's outer layer is hidden while it shows
  * ({@link #hidesSkinOverlay}); the cape is {@link AdamWarlockCapeLayer}, the cocoon {@link AdamWarlockCocoonLayer}.
+ *
+ * <p>v0.18.7 (user: "The armour should be craftable"): the suit comes from the four {@code AdamWarlockSuitItem} pieces, each drawing its
+ * own part -- the Circlet the gold head and the Soul Gem, the Tunic the body, arms and cape, the Leggings the legs down to the boot line
+ * ({@code suit_legs.png}), the Boots the red boots ({@code suit_boots.png}). Without them Adam Warlock shows his <b>own skin</b>, with
+ * the gold head tint and the Soul Gem (they are the power's). Anyone else can wear the pieces as a look.
  */
 public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	public static final ResourceLocation SUIT = tex("suit");
 	public static final ResourceLocation SUIT_SLIM = tex("suit_slim");
 	public static final ResourceLocation GLOW = tex("suit_glow");
 	public static final ResourceLocation GLOW_SLIM = tex("suit_glow_slim");
+	public static final ResourceLocation LEGS = tex("suit_legs");
+	public static final ResourceLocation LEGS_SLIM = tex("suit_legs_slim");
+	public static final ResourceLocation BOOTS = tex("suit_boots");
+	public static final ResourceLocation BOOTS_SLIM = tex("suit_boots_slim");
 
 	private static PlayerModel<AbstractClientPlayer> wide;
 	private static PlayerModel<AbstractClientPlayer> slim;
@@ -56,9 +68,14 @@ public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, Play
 		return slimArms ? slim : wide;
 	}
 
-	/** The suit is being drawn on {@code player}. */
+	/** v0.18.7: the gold head and the Soul Gem show on {@code player}: Adam Warlock himself, or anyone in the Circlet. */
 	public static boolean suitShows(Player player) {
-		return AdamWarlock.hasPower(player) && !player.isInvisible();
+		return !player.isInvisible() && (AdamWarlock.hasPower(player) || AdamWarlockSuitItem.wornIn(player, EquipmentSlot.HEAD));
+	}
+
+	/** v0.18.7: the Tunic is on (the body, arms and cape). */
+	public static boolean tunicShows(Player player) {
+		return !player.isInvisible() && AdamWarlockSuitItem.wornIn(player, EquipmentSlot.CHEST);
 	}
 
 	/** The suit's tint: white, darkening toward violet as the strain climbs past 50 (the Magus at 85). */
@@ -72,27 +89,57 @@ public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, Play
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (!suitShows(player)) {
+		if (player.isInvisible()) {
+			return;
+		}
+		boolean head = suitShows(player), chest = tunicShows(player), legs = AdamWarlockSuitItem.wornIn(player, EquipmentSlot.LEGS),
+				feet = AdamWarlockSuitItem.wornIn(player, EquipmentSlot.FEET);
+		if (!head && !chest && !legs && !feet) {
 			return;
 		}
 		boolean slimArms = player.getSkin().model() == PlayerSkin.Model.SLIM;
 		boolean gemHot = AdamWarlock.beaming(player) || AdamWarlock.judging(player);
-		renderOn(pose, buffers, light, getParentModel(), slimArms, tint(player), gemHot, ageInTicks + partialTick);
+		renderOn(pose, buffers, light, getParentModel(), slimArms, tint(player), gemHot, ageInTicks + partialTick, head, chest, legs, feet);
 	}
 
-	/** Draws the suit posed like {@code parent}, then the glowing gem and eyes. */
-	@SuppressWarnings({ "unchecked", "rawtypes" })
+	/** Draws the whole suit posed like {@code parent}, then the glowing gem (the Guidebook / I menu previews). */
 	public static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, boolean slimArms, int colour,
 			boolean gemHot, float time) {
+		renderOn(pose, buffers, light, parent, slimArms, colour, gemHot, time, true, true, true, true);
+	}
+
+	/** v0.18.7: the parts that show -- the gem ({@code head}), the body and arms, the legs, the boots. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	public static void renderOn(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, boolean slimArms, int colour,
+			boolean gemHot, float time, boolean head, boolean chest, boolean legs, boolean feet) {
 		PlayerModel<AbstractClientPlayer> m = suitModel(slimArms);
 		((HumanoidModel) parent).copyPropertiesTo(m);
 		copyLayers(m);
+		if (head || chest) {
+			m.setAllVisible(false);
+			m.head.visible = m.hat.visible = head;
+			m.body.visible = m.jacket.visible = chest;
+			m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = chest;
+			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, colour);
+		}
+		for (int i = 0; i < 2; i++) {
+			if (i == 0 ? !legs : !feet) {
+				continue;
+			}
+			m.setAllVisible(false);
+			m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = true;
+			ResourceLocation tex = i == 0 ? (slimArms ? LEGS_SLIM : LEGS) : (slimArms ? BOOTS_SLIM : BOOTS);
+			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY, colour);
+		}
+		if (head) {
+			float pulse = gemHot ? 1f : 0.7f + 0.3f * Mth.sin(time * 0.12f);
+			int glow = (Math.round(255 * pulse) << 24) | 0xFFFFFF;
+			m.setAllVisible(false);
+			m.head.visible = m.hat.visible = true;
+			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(slimArms ? GLOW_SLIM : GLOW)), LightTexture.FULL_BRIGHT,
+					OverlayTexture.NO_OVERLAY, glow);
+		}
 		m.setAllVisible(true);
-		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, colour);
-		float pulse = gemHot ? 1f : 0.7f + 0.3f * Mth.sin(time * 0.12f);
-		int glow = (Math.round(255 * pulse) << 24) | 0xFFFFFF;
-		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(slimArms ? GLOW_SLIM : GLOW)), LightTexture.FULL_BRIGHT,
-				OverlayTexture.NO_OVERLAY, glow);
 	}
 
 	private static void copyLayers(PlayerModel<AbstractClientPlayer> m) {
@@ -104,7 +151,7 @@ public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, Play
 		m.rightPants.copyFrom(m.rightLeg);
 	}
 
-	/** First person: the suited arm over the vanilla one. */
+	/** First person: the suited arm over the vanilla one (v0.18.7: the Tunic's). */
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, Player player, ModelPart arm, boolean right) {
 		boolean slimArms = player instanceof AbstractClientPlayer acp && acp.getSkin().model() == PlayerSkin.Model.SLIM;
 		PlayerModel<AbstractClientPlayer> m = suitModel(slimArms);
@@ -114,13 +161,13 @@ public class AdamWarlockSuitLayer extends RenderLayer<AbstractClientPlayer, Play
 		a.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(slimArms ? SUIT_SLIM : SUIT)), light, OverlayTexture.NO_OVERLAY, tint(player));
 	}
 
-	/** From {@code PlayerModelMixin}: while the suit shows, the wearer's jacket, sleeves and trousers are hidden (his hair is kept: {@link #showsWearerHat}). */
+	/** From {@code PlayerModelMixin}: while a body piece shows, the wearer's jacket, sleeves and trousers are hidden (his hair is kept: {@link #showsWearerHat}). */
 	public static boolean hidesSkinOverlay(Player player) {
-		return suitShows(player);
+		return !player.isInvisible() && AdamWarlockSuitItem.bodyWorn(player);
 	}
 
 	/** The suit has no head of its own (only the Soul Gem), so the wearer's hat layer -- his hair -- stays. */
 	public static boolean showsWearerHat(Player player) {
-		return suitShows(player);
+		return hidesSkinOverlay(player);
 	}
 }

@@ -11,13 +11,15 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * v0.18.2 Adam Warlock: the hits he takes.
  * <ul>
- *   <li>75% off every hit; no fall damage; <b>nothing</b> lands while he's sealed in the cocoon (except {@code /kill} and the
+ *   <li>60% off every hit (v0.18.7: the A tier, was 75%); no fall damage; <b>nothing</b> lands while he's sealed in the cocoon (except {@code /kill} and the
  *   void).</li>
  *   <li><b>Cosmic energy absorption</b>: a quarter of every hit (before his resistance) refills the Cosmic Energy bar; fire,
  *   lightning, magic and explosions are cut by another half and refill half the hit.</li>
  *   <li><b>The death save</b>: a lethal hit seals him in the cocoon instead, when it's ready ({@link AdamWarlock#cheatDeath}).</li>
  * </ul>
- * A changed hit is cancelled and re-issued behind a re-entrancy guard, vanilla's difficulty scaling undone first (Vision's pattern).
+ * A changed hit is cancelled and re-issued behind a re-entrancy guard, vanilla's difficulty scaling undone once first
+ * ({@code HeroToughness.preDifficulty}, v0.18.7; it was its own copy of the same switch). He is not on {@code HeroToughness.registerTier}:
+ * this one listener already gives one base cut a hit, and also feeds the Cosmic Energy bar and runs the cocoon rules.
  */
 public final class AdamWarlockDamage {
 	private static final ThreadLocal<Boolean> REENTRANT = ThreadLocal.withInitial(() -> false);
@@ -81,13 +83,7 @@ public final class AdamWarlockDamage {
 	}
 
 	private static void reissue(LivingEntity target, DamageSource source, float amount) {
-		if (source.scalesWithDifficulty()) {
-			amount = switch (target.level().getDifficulty()) {
-				case HARD -> amount / 1.5f;
-				case EASY -> amount >= 2f ? 2f * (amount - 1f) : amount;
-				default -> amount;
-			};
-		}
+		amount = com.projecthero.mod.combat.HeroToughness.preDifficulty(target, source, amount);
 		REENTRANT.set(true);
 		try {
 			target.hurt(source, amount);

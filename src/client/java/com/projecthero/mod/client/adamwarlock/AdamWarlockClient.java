@@ -18,6 +18,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 
 /**
  * v0.18.2 Adam Warlock: the client side, called once from {@code ProjectHeroModClient}: the suit layer, the cocoon, the cape, the HUD,
+ * the portal / blast effects ({@link AdamWarlockFx}, v0.18.7),
  * the Soul Gem Beam, the double-tap-Space flight request (sent from {@code ProjectHeroModClient.handleDoubleJump}) and Cosmic
  * Awareness' outlines (asked by {@code EntityGlowMixin}, the viewer's own view only). The suited first-person arm is
  * {@code AdamWarlockFirstPersonArmMixin}.
@@ -37,6 +38,8 @@ public final class AdamWarlockClient {
 		FlowingCapeLayer.register(AdamWarlockCapeLayer::new);
 		HudRenderCallback.EVENT.register(AdamWarlockHud::render);
 		WorldRenderEvents.AFTER_ENTITIES.register(AdamWarlockBeamRenderer::render);
+		AdamWarlockFx.initialize(); // v0.18.7: the portals, the Quantum Blast bolt and its impact
+		WorldRenderEvents.AFTER_ENTITIES.register(AdamWarlockFx::render);
 	}
 
 	/** Double-tap Space in the air as Adam Warlock: take off / land (the server re-checks). */

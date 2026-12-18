@@ -193,7 +193,7 @@ public final class AdamWarlockMoves {
 		return true;
 	}
 
-	/** The bolt: 24 to the first creature on the line, 12 to others within 2.5 of where it lands. Public for the tests. */
+	/** The bolt: 16 to the first creature on the line, 8 to others within 2.5 of where it lands. Public for the tests. */
 	public static int fireBlast(ServerPlayer p) {
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle();
@@ -211,11 +211,9 @@ public final class AdamWarlockMoves {
 		}
 		ServerLevel level = (ServerLevel) p.level();
 		Vec3 hand = AdamWarlock.handPos(p);
-		line(level, hand, impact, AdamWarlock.GOLD, 1.3f, 0.5);
-		line(level, hand, impact, AdamWarlock.GOLD_PALE, 0.6f, 1.1);
-		level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
-		level.sendParticles(AdamWarlock.dust(AdamWarlock.GOLD, 1.8f), impact.x, impact.y, impact.z, 24, 0.6, 0.6, 0.6, 0.0);
-		level.sendParticles(ParticleTypes.END_ROD, impact.x, impact.y, impact.z, 8, 0.3, 0.3, 0.3, 0.12);
+		// v0.18.7: the bolt, the hand flash and the impact burst + splash ring are drawn by the client (AdamWarlockFx); a few sparks here
+		AdamWarlock.fx(p, com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.BLAST, hand, impact, AdamWarlock.GOLD);
+		level.sendParticles(AdamWarlock.dust(AdamWarlock.GOLD, 1.4f), impact.x, impact.y, impact.z, 10, 0.5, 0.5, 0.5, 0.0);
 		AdamWarlock.sound(level, hand, SoundEvents.FIREWORK_ROCKET_BLAST, 0.7f, 0.7f);
 		AdamWarlock.sound(level, impact, SoundEvents.GENERIC_EXPLODE.value(), 0.35f, 1.6f);
 		return n;
@@ -654,7 +652,7 @@ public final class AdamWarlockMoves {
 		Vec3 a = portalEnd(s, 0);
 		Vec3 b = portalEnd(s, 1);
 		double yaw = Math.toRadians(s.portal.get(6));
-		if (now % 2 == 0) {
+		if (now % 4 == 0) { // v0.18.7: the portals themselves are drawn by the client (AdamWarlockFx); only a little dust here
 			ring(level, a, yaw, now);
 			ring(level, b, yaw, now);
 		}
@@ -665,15 +663,8 @@ public final class AdamWarlockMoves {
 
 	/** A standing gold oval facing along {@code yaw}, swirling. */
 	private static void ring(ServerLevel level, Vec3 feet, double yaw, long now) {
-		Vec3 side = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
 		Vec3 mid = feet.add(0, AdamWarlockConfig.PORTAL_HEIGHT / 2.0, 0);
-		int points = 20;
-		for (int i = 0; i < points; i++) {
-			double t = Math.PI * 2 * i / points + now * 0.15;
-			Vec3 at = mid.add(side.scale(Math.cos(t) * AdamWarlockConfig.PORTAL_HALF_WIDTH * 1.1)).add(0, Math.sin(t) * AdamWarlockConfig.PORTAL_HEIGHT * 0.5, 0);
-			level.sendParticles(AdamWarlock.dust(i % 3 == 0 ? AdamWarlock.GOLD_PALE : AdamWarlock.GOLD, 1.0f), at.x, at.y, at.z, 1, 0, 0, 0, 0.0);
-		}
-		level.sendParticles(ParticleTypes.PORTAL, mid.x, mid.y, mid.z, 3, 0.2, 0.5, 0.2, 0.3);
+		level.sendParticles(ParticleTypes.PORTAL, mid.x, mid.y, mid.z, 2, 0.2, 0.5, 0.2, 0.3);
 	}
 
 	/** Everything stepping into {@code from}'s doorway comes out of {@code to}'s (1 s before it can go back). Returns how many. */
@@ -693,6 +684,7 @@ public final class AdamWarlockMoves {
 			r.portalReuse.put(e.getUUID(), now + AdamWarlockConfig.PORTAL_REUSE);
 			Vec3 mid = e.position().add(0, e.getBbHeight() * 0.5, 0);
 			level.sendParticles(ParticleTypes.REVERSE_PORTAL, mid.x, mid.y, mid.z, 12, 0.2, 0.4, 0.2, 0.1);
+			AdamWarlock.fx(p, com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.PORTAL_PASS, from, to, AdamWarlock.portalColour(p.getUUID()));
 			if (e instanceof ServerPlayer sp) {
 				sp.teleportTo(out.x, out.y, out.z);
 				sp.resetFallDistance();

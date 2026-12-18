@@ -37,10 +37,12 @@ public final class AdamWarlockPod {
 		}
 		POD = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("sovereign_birthing_pod"),
 				new PodItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+		com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.register(); // v0.18.7: the cosmetic armour
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(POD);
+		com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.addToCreativeTab(output); // v0.18.7
 	}
 
 	/** {@code player} uses the pod in {@code hand}: the power, the cocoon. False (pod kept) if refused. Public for the tests. */

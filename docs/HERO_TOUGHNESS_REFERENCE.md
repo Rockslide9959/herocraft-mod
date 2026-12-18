@@ -23,6 +23,7 @@ through vanilla). `/kill`, the void and anything tagged `BYPASSES_INVULNERABILIT
 | Ghost Rider | 0% (Soul Shield x0.5) | **80%** | the full Spirit (night). The host keeps only fire and fall immunity | Soul Shield halves what is left (90% in all) |
 | Ghost Rider, Half Spirit | (new) | **60%, A tier** | the Half Spirit (by day), through `HeroToughness.registerTier("ghost_rider", ...)` | Soul Shield halves what is left (80% in all) |
 | Silver Surfer | 90% | **90%, kept** (it was already bigger) | whenever he holds the power | Cosmic Barrier soaks from the front; phasing = nothing lands |
+| Adam Warlock | 75% | **60%, A tier** (v0.18.7) | whenever he holds the power; his own `AdamWarlockDamage` cut (one base cut, `preDifficulty`), not `registerTier` | fire / lightning / magic / explosions x0.5 more (his cosmic absorption, kept); natural armour 20 / 8; the cocoon = nothing lands |
 
 Weaknesses that still go through unchanged:
 - All five: `/kill`, the void, `BYPASSES_INVULNERABILITY`.
@@ -48,7 +49,8 @@ own copy of the same switch). The same goes for any power's own partial cut, not
 | `KryptonianDamage` (the 80% cut) | not undone | `preDifficulty` |
 | `SuperSoldierDamage` (the 30% cut and any other factor on the same hit) | not undone | `preDifficulty` |
 | `GreenLanternAutoProtect` (Heat Shell / Blind-Side Guard re-issue) | not undone | `preDifficulty` |
-| Sentry, Vision, Doctor Fate, Ghost Rider full Spirit, Raven, Spin, Starfire, Adam Warlock, Arthur, ... | already undone (own copy) | unchanged |
+| `AdamWarlockDamage` (v0.18.7: 60%) | already undone (own copy) | `preDifficulty` (same result; one switch now), in `HeroToughnessDifficultyGameTests` |
+| Sentry, Vision, Doctor Fate, Ghost Rider full Spirit, Raven, Spin, Starfire, Arthur, ... | already undone (own copy) | unchanged |
 
 Measured by `HeroToughnessDifficultyGameTests` (10-damage zombie hit, armour removed; health lost / vanilla's scaled hit):
 

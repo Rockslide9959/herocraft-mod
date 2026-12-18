@@ -28,6 +28,7 @@ public abstract class QuirkSuitArmourMixin {
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.undead.item.UndeadSuitItem // v0.17.3: Undead's Suit too
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.spin.GyroSuitItem // v0.17.4: Gyro's suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.gambit.item.GambitSuitItem // v0.18.2: Gambit's suit
+				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem // v0.18.7: Adam Warlock's suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.sentry.item.SentrySuitItem // v0.17.5: the Sentry Suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.supersoldier.item.CapBattleSuitItem // v0.17.5: Cap's Battle Suit
 				|| entity.getItemBySlot(slot).getItem() instanceof com.projecthero.mod.saiyan.item.SaiyanOutfitItem // v0.18.2: Goku and Vegeta outfits
