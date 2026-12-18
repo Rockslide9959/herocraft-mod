@@ -3,7 +3,7 @@
   "category": "equipment",
   "pattern": [
     "LPL",
-    "B B"
+    "D D"
   ],
   "key": {
     "L": {
@@ -12,8 +12,8 @@
     "P": {
       "item": "minecraft:pink_dye"
     },
-    "B": {
-      "item": "minecraft:black_dye"
+    "D": {
+      "item": "minecraft:diamond"
     }
   },
   "result": {

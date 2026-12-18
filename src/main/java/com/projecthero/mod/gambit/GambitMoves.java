@@ -41,7 +41,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2 Gambit's six moves. A press plays the animation and books the strike for its strike frame ({@link #after}); {@link Run} is one
+ * v0.18.2 Gambit's six moves (v0.18.7: and a Shift move on each key). A press plays the animation and books the strike for its strike frame ({@link #after}); {@link Run} is one
  * player's bookkeeping, dropped on death, a world change, leaving and with the server.
  */
 public final class GambitMoves {
@@ -196,6 +196,11 @@ public final class GambitMoves {
 			case GambitState.CHARGE_ITEM -> 14;
 			case GambitState.CHARGE_BLOCK -> 10;
 			case GambitState.ROYAL -> GambitConfig.ROYAL_TICKS - 4;
+			case GambitState.PIERCE -> GambitConfig.PIERCE_RELEASE + 3;
+			case GambitState.VOLLEY -> GambitConfig.CARD_RELEASE + GambitConfig.VOLLEY_GAP * (GambitConfig.VOLLEY_CARDS - 1) + 2;
+			case GambitState.SWEEP -> 12;
+			case GambitState.RING -> 16;
+			case GambitState.ACE -> GambitConfig.ACE_THROW + 2;
 			case GambitState.AWAKEN -> 20;
 			default -> 0;
 		};
@@ -204,24 +209,45 @@ public final class GambitMoves {
 	// ================================================================ routing
 
 	public static boolean use(ServerPlayer p, String id, boolean shift) {
-		if (Gambit.cooldownRemaining(p, id) > 0 || busy(p) || Gambit.state(p).holdStart > 0L) {
+		String key = shift ? shiftOf(id) : id;
+		if (key == null || Gambit.cooldownRemaining(p, GambitAbilityManager.cooldownKey(key)) > 0 || busy(p) || Gambit.state(p).holdStart > 0L) {
 			return false;
 		}
-		return switch (id) {
+		return switch (key) {
 			case GambitAbilityManager.CARDS -> throwOne(p);
 			case GambitAbilityManager.STAFF -> staff(p);
 			case GambitAbilityManager.PICKUP -> pickup(p);
-			case GambitAbilityManager.VAULT -> vault(p);
-			case GambitAbilityManager.OBJECT -> object(p, shift);
+			case GambitAbilityManager.VAULT -> vault(p, false);
+			case GambitAbilityManager.OBJECT -> object(p, false);
 			case GambitAbilityManager.ROYAL -> royal(p);
+			// v0.18.7 the Shift moves
+			case GambitAbilityManager.PIERCE -> pierce(p);
+			case GambitAbilityManager.SWEEP -> sweep(p);
+			case GambitAbilityManager.RING -> ring(p);
+			case GambitAbilityManager.BACK_VAULT -> vault(p, true);
+			case GambitAbilityManager.BLOCK -> object(p, true);
+			case GambitAbilityManager.ACE -> ace(p);
 			default -> false;
+		};
+	}
+
+	/** v0.18.7: the Shift move of a key's plain move. */
+	private static String shiftOf(String id) {
+		return switch (id) {
+			case GambitAbilityManager.CARDS -> GambitAbilityManager.PIERCE;
+			case GambitAbilityManager.STAFF -> GambitAbilityManager.SWEEP;
+			case GambitAbilityManager.PICKUP -> GambitAbilityManager.RING;
+			case GambitAbilityManager.VAULT -> GambitAbilityManager.BACK_VAULT;
+			case GambitAbilityManager.OBJECT -> GambitAbilityManager.BLOCK;
+			case GambitAbilityManager.ROYAL -> GambitAbilityManager.ACE;
+			default -> null;
 		};
 	}
 
 	// ================================================================ R: Charged Cards
 
-	public static boolean startHold(ServerPlayer p) {
-		if (Gambit.cooldownRemaining(p, GambitAbilityManager.CARDS) > 0 || busy(p)) {
+	public static boolean startHold(ServerPlayer p, boolean shift) {
+		if (Gambit.cooldownRemaining(p, shift ? GambitAbilityManager.PIERCE : GambitAbilityManager.CARDS) > 0 || busy(p)) {
 			return false;
 		}
 		GambitState n = Gambit.state(p).copy();
@@ -231,7 +257,7 @@ public final class GambitMoves {
 		return true;
 	}
 
-	public static void releaseHold(ServerPlayer p) {
+	public static void releaseHold(ServerPlayer p, boolean shift) {
 		GambitState s = Gambit.state(p);
 		if (s.holdStart <= 0L) {
 			return;
@@ -243,7 +269,13 @@ public final class GambitMoves {
 		if (!p.isAlive() || !Gambit.hasPower(p)) {
 			return;
 		}
-		if (held >= GambitConfig.FAN_HOLD && Gambit.hasCharge(p, GambitConfig.FAN_COST)) {
+		if (shift) { // v0.18.7 Shift+R: the Card Volley held, the Piercing Card tapped (or with no charge for a volley)
+			if (held >= GambitConfig.FAN_HOLD && Gambit.hasCharge(p, GambitConfig.VOLLEY_COST)) {
+				volley(p);
+			} else {
+				pierce(p);
+			}
+		} else if (held >= GambitConfig.FAN_HOLD && Gambit.hasCharge(p, GambitConfig.FAN_COST)) {
 			fan(p);
 		} else {
 			throwOne(p); // too short for a fan, or no charge for one
@@ -274,6 +306,42 @@ public final class GambitMoves {
 			Gambit.sound(p, SoundEvents.BOOK_PAGE_TURN, 1.0f, 1.3f);
 			Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f, 1.4f);
 		});
+	}
+
+	/** v0.18.7 Shift+R tap: a slower, heavier card that goes through up to three creatures. Free. Public for the tests. */
+	public static boolean pierce(ServerPlayer p) {
+		Gambit.play(p, GambitState.PIERCE, 0);
+		Gambit.startCooldown(p, GambitAbilityManager.PIERCE, GambitConfig.PIERCE_COOLDOWN);
+		Gambit.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.6f, 1.8f);
+		after(p, GambitConfig.PIERCE_RELEASE, () -> {
+			card(p, p.getLookAngle(), GambitConfig.PIERCE_SPEED, GambitConfig.PIERCE_DAMAGE, GambitCardEntity.PIERCE, GambitConfig.PIERCE_LIFE, null, null)
+					.pierce(GambitConfig.PIERCE_TARGETS);
+			Gambit.sound(p, SoundEvents.TRIDENT_THROW.value(), 0.6f, 1.6f);
+			Gambit.sound(p, SoundEvents.BOOK_PAGE_TURN, 0.9f, 1.2f);
+		});
+		return true;
+	}
+
+	/** v0.18.7 Shift+R held: three cards, one after another, homing on what he aims at. 12 charge. Public for the tests. */
+	public static boolean volley(ServerPlayer p) {
+		if (!Gambit.spend(p, GambitConfig.VOLLEY_COST)) {
+			return false;
+		}
+		Gambit.play(p, GambitState.VOLLEY, 0);
+		Gambit.startCooldown(p, GambitAbilityManager.PIERCE, GambitConfig.VOLLEY_COOLDOWN);
+		LivingEntity aimed = AbilityHelpers.raycastEntity(p, GambitConfig.VOLLEY_RANGE);
+		LivingEntity target = aimed != null && HeroTargets.canHarm(p, aimed) ? aimed : null;
+		for (int i = 0; i < GambitConfig.VOLLEY_CARDS; i++) {
+			final int n = i;
+			after(p, GambitConfig.CARD_RELEASE + i * GambitConfig.VOLLEY_GAP, () -> {
+				boolean lock = target != null && target.isAlive();
+				card(p, p.getLookAngle(), GambitConfig.CARD_SPEED, GambitConfig.VOLLEY_DAMAGE, lock ? GambitCardEntity.HOMING : GambitCardEntity.FLY,
+						GambitConfig.CARD_LIFE, null, lock ? target : null);
+				Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.4f, 1.6f + 0.1f * n);
+				Gambit.sound(p, SoundEvents.BOOK_PAGE_TURN, 0.8f, 1.5f + 0.1f * n);
+			});
+		}
+		return true;
 	}
 
 	/** His look turned by {@code yaw} sideways and {@code pitch} up, in degrees, as he sees it. */
@@ -388,6 +456,40 @@ public final class GambitMoves {
 		return n;
 	}
 
+	// ================================================================ Shift+G: Staff Sweep
+
+	private static boolean sweep(ServerPlayer p) {
+		Gambit.play(p, GambitState.SWEEP, 0);
+		Gambit.startCooldown(p, GambitAbilityManager.SWEEP, GambitConfig.SWEEP_COOLDOWN);
+		Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 0.8f);
+		after(p, 3, () -> Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.0f));
+		after(p, GambitConfig.SWEEP_HIT, () -> sweepHit(p));
+		return true;
+	}
+
+	/** v0.18.7 Shift+G lands: the staff spun all the way round, everyone within reach. Public for the tests. */
+	public static int sweepHit(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		Vec3 mid = p.position().add(0, 0.9, 0);
+		int n = 0;
+		for (LivingEntity e : AbilityHelpers.enemiesAround(p, mid, GambitConfig.SWEEP_RADIUS)) {
+			if (p.hasLineOfSight(e) && cardHit(p, e, GambitConfig.SWEEP_DAMAGE, null)) {
+				n++;
+				throwBack(p, e, GambitConfig.SWEEP_KNOCKBACK, 0.3);
+				Vec3 c = e.position().add(0, e.getBbHeight() * 0.6, 0);
+				level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+				level.sendParticles(Gambit.dust(Gambit.PINK, 1.1f), c.x, c.y, c.z, 6, 0.2, 0.2, 0.2, 0);
+				Gambit.sound(level, c, SoundEvents.BAMBOO_WOOD_HIT, 0.9f, 0.9f);
+			}
+		}
+		QuirkFx.ring(level, mid).colours(Gambit.PINK, Gambit.PINK_DEEP).size((float) GambitConfig.SWEEP_RADIUS * 1.4f).thickness(0.25f).life(9).spawn();
+		for (int i = 0; i < 16; i++) {
+			double a = i * Math.PI / 8;
+			level.sendParticles(Gambit.dust(Gambit.PINK, 0.9f), p.getX() + Math.cos(a) * 2.6, p.getY() + 0.9, p.getZ() + Math.sin(a) * 2.6, 1, 0, 0, 0, 0);
+		}
+		return n;
+	}
+
 	private static void throwBack(ServerPlayer p, LivingEntity e, double strength, double lift) {
 		if (!Gambit.isBoss(e)) {
 			Vec3 away = e.position().subtract(p.position()).multiply(1, 0, 1);
@@ -430,6 +532,38 @@ public final class GambitMoves {
 		return true;
 	}
 
+	// ================================================================ Shift+Z: House of Cards
+
+	private static boolean ring(ServerPlayer p) {
+		if (!Gambit.spend(p, GambitConfig.RING_COST)) {
+			return false;
+		}
+		Gambit.play(p, GambitState.RING, 0);
+		Gambit.startCooldown(p, GambitAbilityManager.RING, GambitConfig.RING_COOLDOWN);
+		Gambit.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.9f, 1.0f);
+		after(p, GambitConfig.RING_RELEASE, () -> ringBurst(p));
+		return true;
+	}
+
+	/** v0.18.7 Shift+Z: the cards burst out flat all round him, in two rings a little apart in height. Public for the tests. */
+	public static int ringBurst(ServerPlayer p) {
+		Volley v = new Volley(GambitConfig.RING_MAX_PER_TARGET);
+		Vec3 mid = p.position().add(0, 1.0, 0);
+		for (int i = 0; i < GambitConfig.RING_CARDS; i++) {
+			double a = i * Math.PI * 2 / GambitConfig.RING_CARDS;
+			Vec3 dir = new Vec3(Math.cos(a), i % 2 == 0 ? 0.04 : -0.04, Math.sin(a)).normalize();
+			boolean ace = Gambit.drawCard(p);
+			p.serverLevel().addFreshEntity(new GambitCardEntity(p, mid.add(dir.scale(0.5)).add(0, i % 2 == 0 ? 0.25 : -0.25, 0), dir.scale(GambitConfig.RING_SPEED),
+					GambitCardEntity.FLY, GambitConfig.RING_LIFE, ace ? aceFace(p.getRandom()) : plainFace(p.getRandom()), ace,
+					GambitConfig.RING_DAMAGE * (ace ? GambitConfig.ACE_MULT : 1f), v, null));
+		}
+		burstFx(p.serverLevel(), mid, 1.6f, true);
+		Gambit.sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.7f, 1.3f);
+		Gambit.sound(p, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
+		Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.2f);
+		return GambitConfig.RING_CARDS;
+	}
+
 	/** What the deck goes for: whatever he's looking at, then the threats ahead of him, nearest first. Public for the tests. */
 	public static List<LivingEntity> pickupTargets(ServerPlayer p) {
 		List<LivingEntity> out = new ArrayList<>();
@@ -446,13 +580,14 @@ public final class GambitMoves {
 
 	// ================================================================ X: Cajun Vault
 
-	private static boolean vault(ServerPlayer p) {
+	/** {@code back}: v0.18.7 Shift+X, the Back Vault -- straight back from where he's looking, whichever way he's moving; the cards stay in front. */
+	private static boolean vault(ServerPlayer p, boolean back) {
 		if (p.isPassenger() || !Gambit.spend(p, GambitConfig.VAULT_COST)) {
 			return false;
 		}
 		Run r = run(p);
-		// the way he's already going, or straight ahead
-		Vec3 dir = r.motion.lengthSqr() > 0.05 * 0.05 ? r.motion : Vec3.directionFromRotation(0f, p.getYRot());
+		// the way he's already going, or straight ahead (back: straight back)
+		Vec3 dir = back ? Vec3.directionFromRotation(0f, p.getYRot() + 180f) : r.motion.lengthSqr() > 0.05 * 0.05 ? r.motion : Vec3.directionFromRotation(0f, p.getYRot());
 		Vec3 way = dir.normalize();
 		int angle = Math.round(Mth.wrapDegrees((float) (Mth.atan2(-way.x, way.z) * Mth.RAD_TO_DEG) - p.getYRot()));
 		long now = Gambit.now(p);
@@ -562,10 +697,7 @@ public final class GambitMoves {
 	// ================================================================ C: Royal Flush
 
 	private static boolean royal(ServerPlayer p) {
-		if (!GambitRoyalFlush.unlocked(p)) {
-			Gambit.say(p, "message.projecthero.gambit.royal_locked", ChatFormatting.LIGHT_PURPLE);
-			return false;
-		}
+		// v0.18.7 (user: "Dont lock any moves for master mold ... let him have access to all his abilities all the time"): no unlock any more
 		if (!Gambit.spend(p, GambitConfig.ROYAL_COST)) {
 			return false;
 		}
@@ -584,6 +716,34 @@ public final class GambitMoves {
 			});
 		}
 		return true;
+	}
+
+	// ================================================================ Shift+C: Ace of Spades
+
+	private static boolean ace(ServerPlayer p) {
+		if (!Gambit.spend(p, GambitConfig.ACE_COST)) {
+			return false;
+		}
+		Gambit.play(p, GambitState.ACE, 0);
+		Gambit.startCooldown(p, GambitAbilityManager.ACE, GambitConfig.ACE_COOLDOWN);
+		Gambit.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 0.7f);
+		Gambit.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.6f);
+		after(p, GambitConfig.ACE_THROW, () -> {
+			LivingEntity e = AbilityHelpers.raycastEntity(p, GambitConfig.ROYAL_RANGE);
+			aceCard(p, e != null && HeroTargets.canHarm(p, e) ? e : null);
+		});
+		return true;
+	}
+
+	/** v0.18.7 Shift+C: the Ace of Spades at {@code target} (light homing) or straight ahead. Never counted for Lucky Draw. Public for the tests. */
+	public static GambitCardEntity aceCard(ServerPlayer p, LivingEntity target) {
+		Vec3 from = handPos(p);
+		Vec3 vel = p.getEyePosition().add(p.getLookAngle().scale(20)).subtract(from).normalize().scale(GambitConfig.ACE_SPEED);
+		GambitCardEntity c = new GambitCardEntity(p, from, vel, GambitCardEntity.BIG, 40, 39, true, GambitConfig.ACE_DAMAGE, null, target);
+		p.serverLevel().addFreshEntity(c);
+		Gambit.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 0.9f);
+		Gambit.sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.8f, 0.8f);
+		return c;
 	}
 
 	/** Card {@code n} (0 the Ten .. 4 the Ace) at {@code target}, or straight ahead. Never counted for Lucky Draw. Public for the tests. */
