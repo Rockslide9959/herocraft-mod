@@ -235,7 +235,6 @@ public final class QuirkCostume {
 	 */
 	public static void hideCoveredOverlay(Player player, PlayerModel<?> model) {
 		Tex head = worn(player, EquipmentSlot.HEAD);
-		// v0.18.7 Gambit's helmet no longer hides the hat: his cowl is a shell outside it and the wearer's own hair shows
 		if (birdHead(player) || (head != null && head.hasHat())) {
 			model.hat.visible = false;
 		}

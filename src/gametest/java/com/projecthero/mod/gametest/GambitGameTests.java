@@ -244,7 +244,7 @@ public class GambitGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.18.7 suit v2: the flat suit leaves the wearer's own head (face, hair) and skin showing, in both fits. */
+	/** v0.18.7 suit v2: the flat suit leaves the wearer's own face and skin showing, in both fits; on the head only the navy cowl. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void suitLeavesTheWearersOwnSkin(GameTestHelper helper) {
 		for (boolean slim : new boolean[] { false, true }) {
@@ -256,7 +256,7 @@ public class GambitGameTests implements FabricGameTest {
 			} catch (java.io.IOException e) {
 				throw new net.minecraft.gametest.framework.GameTestAssertException(path + ": " + e);
 			}
-			int s = img.getWidth() / 64, head = 0, skin = 0, body = 0;
+			int s = img.getWidth() / 64, cowl = 0, notCowl = 0, face = 0, skin = 0, body = 0;
 			for (int y = 0; y < 64 * s; y++) {
 				for (int x = 0; x < 64 * s; x++) {
 					int argb = img.getRGB(x, y);
@@ -264,7 +264,15 @@ public class GambitGameTests implements FabricGameTest {
 						continue;
 					}
 					if (y < 16 * s) {
-						head++;
+						int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+						if (Math.max(r, Math.max(g, b)) < 0x50 && b >= r) {
+							cowl++; // navy
+						} else {
+							notCowl++;
+						}
+						if (x >= 10 * s && x < 14 * s && y >= 10 * s) {
+							face++; // the middle of the face (base layer front)
+						}
 					} else {
 						body++;
 						int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
@@ -274,7 +282,8 @@ public class GambitGameTests implements FabricGameTest {
 					}
 				}
 			}
-			helper.assertTrue(head == 0, (slim ? "slim" : "wide") + ": no head pixels (the wearer's face and hair show), found " + head);
+			helper.assertTrue(cowl > 100 && notCowl == 0, (slim ? "slim" : "wide") + ": the head is only the navy cowl (" + cowl + " navy, " + notCowl + " other)");
+			helper.assertTrue(face == 0, (slim ? "slim" : "wide") + ": the face is open, found " + face);
 			helper.assertTrue(skin == 0, (slim ? "slim" : "wide") + ": no bare skin, found " + skin);
 			helper.assertTrue(body > 600, (slim ? "slim" : "wide") + ": the suit itself is there (" + body + " px)");
 		}

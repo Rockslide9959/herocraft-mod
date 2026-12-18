@@ -36,10 +36,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7 (suit v2) the parts of Gambit's suit that stand off the body. The flat suit is the user's PlanetMinecraft pick
  * ("Gambit | MCU" by outofspace2, https://www.planetminecraft.com/skin/gambit-mcu/), drawn by {@code QuirkCostume} as a layer over
- * the wearer's OWN skin; this layer adds:
+ * the wearer's OWN skin (the head piece is only that: the skin's navy cowl, flat, its face and hair transparent -- the v0.18.7 3D
+ * cowl shell was removed, user: "for the gambit helmet just have the helmet skin on the had without the regular skin"); this layer adds:
  * <ul>
- *   <li><b>the cowl</b> (helmet): the skin's navy cowl as a shell just outside the hat layer, open over the face and the brow, so the
- *       wearer's face and hair show (the face, ears, eyes and the skin's own hair are gone);</li>
  *   <li><b>the collar and lapels</b> (chest): a turned stand collar at the back of the neck and two wide lapels on the open front;</li>
  *   <li><b>the cuffs</b> (chest): a leather cuff above each glove, also on the first-person arm (the only thing drawn there);</li>
  *   <li><b>the skirt</b> (chest): two long cloth panels from the waist to just above the ankles, each wrapping from the open front
@@ -75,7 +74,7 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	private static final float GAP = 0.32f;
 	private static final float STEP = 1f / 120f;
 
-	private static ModelPart cowl, collar;
+	private static ModelPart collar;
 	/** [wide, slim] */
 	private static final ModelPart[] RIGHT_CUFF = new ModelPart[2], LEFT_CUFF = new ModelPart[2];
 
@@ -99,13 +98,11 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	}
 
 	private static void bake() {
-		if (cowl != null) {
+		if (collar != null) {
 			return;
 		}
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		// the cowl: just outside the hat layer (0.5), so it sits over the wearer's hair
-		root.addOrReplaceChild("cowl", box(0, 16, -4, -8, -4, 8, 8, 8, new CubeDeformation(0.62f)), PartPose.ZERO);
 		PartDefinition c = root.addOrReplaceChild("collar", CubeListBuilder.create(), PartPose.ZERO);
 		c.addOrReplaceChild("back", box(32, 16, -5, -4.2, -0.5, 10, 4, 1, new CubeDeformation(0f, 0f, -0.15f)), at(0, 0.5, 2.8, -0.26, 0, 0));
 		c.addOrReplaceChild("lapel_r", box(0, 32, -1, 0, -0.5, 2, 6, 1, new CubeDeformation(0f, 0f, -0.2f)), at(-2.5, 0.4, -2.62, 0.05, 0.32, -0.18));
@@ -118,7 +115,6 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			root.addOrReplaceChild("left_cuff" + slim, box(36, v, -1, 6.6, -2, w, 2, 4, def), PartPose.ZERO);
 		}
 		ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
-		cowl = baked.getChild("cowl");
 		collar = baked.getChild("collar");
 		for (int i = 0; i < 2; i++) {
 			RIGHT_CUFF[i] = baked.getChild("right_cuff" + i);
@@ -132,20 +128,13 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		if (p.isInvisible()) {
 			return;
 		}
-		boolean chest = GambitSuitItem.wornIn(p, EquipmentSlot.CHEST), helmet = GambitSuitItem.wornIn(p, EquipmentSlot.HEAD);
-		if (!chest && !helmet) {
+		if (!GambitSuitItem.wornIn(p, EquipmentSlot.CHEST)) {
 			return;
 		}
 		bake();
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 		int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
-		if (helmet) {
-			draw(cowl, m.head, pose, vc, light, overlay);
-		}
-		if (!chest) {
-			return;
-		}
 		boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
 		draw(RIGHT_CUFF[slim ? 1 : 0], m.rightArm, pose, vc, light, overlay);
 		draw(LEFT_CUFF[slim ? 1 : 0], m.leftArm, pose, vc, light, overlay);

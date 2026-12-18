@@ -2,13 +2,15 @@
 //   "Gambit | MCU" by outofspace2   https://www.planetminecraft.com/skin/gambit-mcu/  (download/file/19459705, a 64x64 wide skin)
 // Run from the repo root:   node scratchpad/gambit/make_gambit_suit_v2.js   (reads scratchpad/gambit/gambit_mcu_pmc.png)
 // Writes:
-//   textures/entity/gambit/suit_wide.png  the skin as a layer over the wearer's OWN skin (QuirkCostume): no head at all (face, ears,
-//                                         eyes, hair and the cowl are gone; the cowl is GambitSuitLayer's own shell), the bare knuckle
+//   textures/entity/gambit/suit_wide.png  the skin as a layer over the wearer's OWN skin (QuirkCostume): on the head only the skin's
+//                                         navy cowl, flat on both head layers as the skin has it (v0.18.7 user: "for the gambit helmet
+//                                         just have the helmet skin on the had without the regular skin" -- the 3D cowl shell is gone),
+//                                         the face, ears, eyes and the skin's brown hair transparent so the wearer's face shows; the bare knuckle
 //                                         pixels cleared, and the coat skirt painted on the thighs repainted as trousers (the 3D skirt
 //                                         of GambitSuitLayer hangs there now; a painted one would ride up the leg with every step)
 //   textures/entity/gambit/suit_slim.png  the same with 3-pixel arms (an inner arm column dropped) for slim players
 //   textures/entity/gambit/coat.png       128x128 = a 64-unit layout at two texels per model pixel: the flowing skirt panels and the
-//                                         cowl / collar / lapel / cuff boxes of GambitSuitLayer (UNITS below must match its texOffs)
+//                                         collar / lapel / cuff boxes of GambitSuitLayer (UNITS below must match its texOffs)
 // and x8 previews into scratchpad/gambit/.
 'use strict';
 const path = require('path');
@@ -44,21 +46,10 @@ class Img {
 
 const skin = new Img(64, 64, Buffer.from(src.px));
 
-// ---------------------------------------------------------------- the cowl, kept for GambitSuitLayer's shell
-// hat texel over base texel; navy only (the brown is his hair, the rest his face)
-const cowl = new Img(32, 16);
-for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
-	const hat = skin.key(x + 32, y), base = skin.key(x, y);
-	const k = hat && NAVY.has(hat) ? hat : base && NAVY.has(base) ? base : null;
-	if (k) cowl.set(x, y, rgb(k));
-}
-// the cowl's crown: the skin leaves the top of the head to the hair; close it at the back half so it reads as a hood, open over the brow
-for (let y = 4; y < 8; y++) for (let x = 8; x < 16; x++) cowl.set(x, y, rgb(y === 4 ? '22263c' : '191c2c'));
-for (let x = 8; x < 16; x++) cowl.set(x, 3, rgb('22263c'));
-
 // ---------------------------------------------------------------- the wide suit
 const wide = new Img(64, 64, Buffer.from(skin.d));
-wide.clear(0, 0, 64, 16); // the whole head: the wearer's own face and hair show, the cowl is a 3D shell
+// the head (both layers): only the navy cowl stays; the face, ears, eyes and hair go, so the wearer's own face shows
+for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) { const k = wide.key(x, y); if (k && !NAVY.has(k)) wide.set(x, y, [0, 0, 0, 0]); }
 // bare skin anywhere else (the knuckles)
 for (let y = 16; y < 64; y++) for (let x = 0; x < 64; x++) { const k = wide.key(x, y); if (k && SKIN.has(k)) wide.set(x, y, [0, 0, 0, 0]); }
 // the thighs: the painted coat skirt becomes trousers (each brown texel takes the first non-brown texel below it in its column)
@@ -129,16 +120,9 @@ const box = (u, v, w, h, d, f) => {
 		['left', u + d + w, v + d, d, h], ['back', u + d + w + d, v + d, w, h]];
 	for (const [n, fu, fv, fw, fh] of faces) fillU(fu, fv, fw, fh, (x, y, W, H) => f(n, x, y, W, H));
 };
-// the cowl shell (8x8x8 at 0,16): the skin's own cowl, two texels per pixel
-for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
-	const c = cowl.get(x, y);
-	for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) put(x * S + dx, (16 + y) * S + dy, c);
-}
-// the collar: back 10x4x1 at (32,16), sides 1x4x4 at (32,22) / (44,22) -- turned leather, darker inside
+// the collar: back 10x4x1 at (32,16) -- turned leather, darker inside
 const collar = (n, x, y, W, H) => n === 'front' || n === 'right' ? (y < 1 ? C.dark : C.mid) : y < 1 || y >= H - 1 ? C.edge : leather(x, y, W, H);
 box(32, 16, 10, 4, 1, collar);
-box(32, 22, 1, 4, 4, collar);
-box(44, 22, 1, 4, 4, collar);
 // the lapels 2x6x1 at (0,32) / (8,32): wide notched lapels
 const lapel = (n, x, y, W, H) => (n === 'front' && (x < 1 || x >= W - 1 || y >= H - 1)) ? C.edge : n === 'front' && y < 3 && x >= W - 2 ? C.dark : n === 'front' ? leather(x, y, W, H) : C.mid;
 box(0, 32, 2, 6, 1, lapel);
