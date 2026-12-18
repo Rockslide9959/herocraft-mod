@@ -269,3 +269,4 @@ then the **fall home**: a reverse star-streak tunnel ends on the overworld beaco
 - **Cosmic Shards:** 4 shards + a beacon craft a Herald's Beacon (the proposal didn't give them a use).
 - **Retired content:** the v0.16 overworld acts. `GalactusV0164GameTests` was removed and v0.16 saves restart at the C2 reveal.
 - **Converters:** they can only be destroyed by overloading them, and weapons get a hint message.
+- **v0.18.8 visibility fix:** Chloride (a Sodium add-on in the server modpack) culls entities by distance by default (64 blocks across, 32 up or down) at the head of `EntityRenderDispatcher.shouldRender`, so Galactus was invisible in every stage. `EntityRenderDispatcherGiantMixin` answers first for `GiantTracking.AlwaysTracked` giants. Chloride's optional entity *count* limit (off by default, 512) is not bypassed.

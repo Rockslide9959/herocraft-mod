@@ -1,0 +1,891 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import com.projecthero.mod.entity.GiantTracking;
+import com.projecthero.mod.galactus.Galactus;
+import com.projecthero.mod.galactus.GalactusEvent;
+import com.projecthero.mod.galactus.GalactusEvent.Phase;
+import com.projecthero.mod.galactus.entity.ElementConverterEntity;
+import com.projecthero.mod.galactus.entity.PunisherRobotEntity;
+import com.projecthero.mod.galactus.entity.SilverSurferEntity;
+import com.projecthero.mod.galactus.item.GalactusItems;
+import com.projecthero.mod.galactus.orbit.DevourerEntity;
+import com.projecthero.mod.galactus.orbit.DevourerPartEntity;
+import com.projecthero.mod.galactus.orbit.GalactusOrbit;
+import com.projecthero.mod.galactus.orbit.OrbitArena;
+import com.projecthero.mod.galactus.orbit.OrbitIsland;
+import com.projecthero.mod.galactus.orbit.StageIslands;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.18.8: plays the whole Galactus raid to the win with one strong player. Every hit on him goes
+ * through the REAL client attack key (the crosshair pick and the attack packet), sockets through the real use key, the Nullifier
+ * held on the use key. The server side only places the player (like a fast flier would). No stage is ever skipped: a stage that
+ * doesn't end is reported as a FAIL. Every second it logs what the CLIENT knows about the Devourer (is the entity there, where,
+ * how far, was it drawn last frame). Enabled by run/galraid.flag: line 1 the mode (win | death | rejoin), line 2 the frames
+ * folder, line 3 a frame every N ticks.
+ */
+public final class GalactusRaidHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File frames;
+	private static String mode = "win";
+	private static int every = 4;
+	private static String section = "";
+	private static int frame, stills;
+	private static Phase lastPhase;
+	private static int phaseTicks;
+	private static boolean done;
+	private static int homeTicks;
+
+	// set by the server thread, read by the client thread
+	private static volatile Vec3 aimAt;
+	private static volatile int attackAt = -1;
+	private static volatile int useClickAt = -1;
+	private static volatile boolean holdUse;
+	private static int clientAttacks, clientHitsOnPart;
+	private static volatile BlockPos beaconAt;
+	private static volatile Vec3 serverDevourer;
+	private static volatile int serverDevourerId = -1;
+	/** Bumped by the renderer hook (DevourerRenderer -> {@link #drawn}). */
+	public static volatile int drawCalls;
+	private static int lastDrawCalls;
+	private static int fails;
+
+	// death mode
+	private static boolean died, respawned, rejoined;
+	private static int diedAt = -1;
+	// rejoin mode
+	private static int rejoinStep;
+	private static int rejoinAt = -1;
+	private static String worldName;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("galraid.flag"))) {
+			return;
+		}
+		try {
+			List<String> lines = Files.readAllLines(Path.of("galraid.flag"));
+			mode = lines.isEmpty() ? "win" : lines.get(0).trim();
+			frames = new File(lines.size() > 1 ? lines.get(1).trim() : "galraid_frames");
+			every = lines.size() > 2 ? Integer.parseInt(lines.get(2).trim()) : 4;
+		} catch (Exception e) {
+			frames = new File("galraid_frames");
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(GalactusRaidHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(3_000_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		}, "galraid-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	public static void drawn() {
+		drawCalls++;
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void fail(String s) {
+		fails++;
+		log("FAIL: " + s);
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						ServerPlayer me = mc.player == null ? null : srv.getPlayerList().getPlayer(mc.player.getUUID()); fn.accept(me != null ? me : srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						log("error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static GalactusEvent raid(Minecraft mc) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv == null) {
+			return null;
+		}
+		var all = GalactusEvent.all(srv);
+		return all.isEmpty() ? null : all.get(0);
+	}
+
+	private static void grab(Minecraft mc, String dirName, String name) {
+		File dir = new File(frames, dirName);
+		dir.mkdirs();
+		Screenshot.grab(dir, name, mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void still(Minecraft mc, String label) {
+		grab(mc, "stills", String.format("s%03d_%s.png", stills++, label));
+		log("still " + label);
+	}
+
+	private static void section(String name) {
+		section = name;
+		frame = 0;
+		log("section " + name);
+	}
+
+	private static ItemStack sword(double damage) {
+		ItemStack s = new ItemStack(Items.NETHERITE_SWORD);
+		s.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+				.add(Attributes.ATTACK_DAMAGE, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("projecthero", "harness_dmg"), damage,
+						AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+				.add(Attributes.ATTACK_SPEED, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("projecthero", "harness_spd"), -2.4,
+						AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+				.build());
+		return s;
+	}
+
+	/** What the client knows about the Devourer, against what the server says. */
+	private static void clientDiag(Minecraft mc, String why) {
+		DevourerEntity found = null;
+		int count = 0;
+		for (Entity en : mc.level.entitiesForRendering()) {
+			if (en instanceof DevourerEntity d) {
+				found = d;
+				count++;
+			}
+		}
+		int draws = drawCalls - lastDrawCalls;
+		lastDrawCalls = drawCalls;
+		Vec3 sv = serverDevourer;
+		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+		if (found == null) {
+			log(String.format("diag[%s] dim=%s CLIENT HAS NO DEVOURER (alive=" + mc.player.isAlive() + " entities=" + mc.level.getEntityCount() + " at " + mc.player.blockPosition() + ") (server: %s id %d) draws=%d", why, mc.level.dimension().location(),
+					sv == null ? "none" : String.format("%.0f %.0f %.0f", sv.x, sv.y, sv.z), serverDevourerId, draws));
+		} else {
+			log(String.format("diag[%s] dim=%s client devourer id %d (x%d) at %.0f %.0f %.0f h=%.0f dist=%.0f, server at %s; drawn %d times since last; tickCount %d",
+					why, mc.level.dimension().location(), found.getId(), count, found.getX(), found.getY(), found.getZ(), found.height(),
+					found.position().distanceTo(cam), sv == null ? "none" : String.format("%.0f %.0f %.0f", sv.x, sv.y, sv.z), draws, found.tickCount));
+		}
+	}
+
+	private static final int LAN_PORT = 25599;
+	private static boolean published, setupDone;
+	private static int guestTries, guestTicks, guestStills;
+
+	/** Guest mode: a second client that joins the host's LAN world and only watches (the friend's view). */
+	private static void guestTick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (guestTicks > 0 && mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
+				log("guest: disconnected after " + guestTicks + " ticks; done");
+				Runtime.getRuntime().halt(0);
+			}
+			if (mc.getOverlay() == null && (mc.screen instanceof TitleScreen || mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)
+					&& waitTicks > 200 && waitTicks % 200 == 0 && guestTicks == 0) {
+				guestTries++;
+				log("guest: connecting to localhost:" + LAN_PORT + " (try " + guestTries + ")");
+				var addr = net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("localhost:" + LAN_PORT);
+				net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc, addr,
+						new net.minecraft.client.multiplayer.ServerData("host", "localhost:" + LAN_PORT, net.minecraft.client.multiplayer.ServerData.Type.LAN), false, null);
+			}
+			return;
+		}
+		int t = ++guestTicks;
+		if (t == 20) {
+			mc.getWindow().setWindowed(640, 360);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			log("guest: in the world as " + mc.player.getName().getString() + "; render distance " + mc.options.getEffectiveRenderDistance());
+		}
+		if (t % 40 == 0) {
+			clientDiag(mc, "guest");
+		}
+		if (t % 100 == 0) {
+			// look where he is, when he exists
+			for (Entity en : mc.level.entitiesForRendering()) {
+				if (en instanceof DevourerEntity d) {
+					Vec3 face = d.position().add(0, d.height() * 0.3, 0);
+					Vec3 dd = face.subtract(mc.player.getEyePosition());
+					mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dd.x, dd.z)));
+					mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dd.y, Math.sqrt(dd.x * dd.x + dd.z * dd.z))));
+				}
+			}
+		}
+		if (t % 100 == 5) {
+			grab(mc, "guest", String.format("g%04d_%s.png", guestStills++, mc.level.dimension().location().getPath()));
+		}
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mode.equals("guest")) {
+			guestTick(mc);
+			return;
+		}
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (rejoinStep == 1) {
+				// back at the title screen after save & quit: open the world again
+				if (mc.screen instanceof TitleScreen && mc.getOverlay() == null && ++rejoinAt > 60) {
+					rejoinStep = 2;
+					log("rejoin: reopening " + worldName);
+					mc.createWorldOpenFlows().openWorld(worldName, () -> mc.setScreen(new TitleScreen()));
+				}
+				return;
+			}
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(GalactusRaidHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			mc.getWindow().setWindowed(854, 480);
+		}
+		if (mode.equals("host") && t == 30 && !published) {
+			published = true;
+			boolean ok = mc.getSingleplayerServer().publishServer(GameType.SURVIVAL, true, LAN_PORT);
+			log("host: opened to LAN on " + LAN_PORT + " -> " + ok);
+		}
+		boolean ready = !mode.equals("host") || mc.getSingleplayerServer().getPlayerList().getPlayerCount() >= 2 || t > 4800;
+		if (mode.equals("host") && t > 60 && !setupDone && t % 100 == 0) {
+			log("host: waiting for the guest (" + mc.getSingleplayerServer().getPlayerList().getPlayerCount() + " players)");
+		}
+		if (t >= 60 && !setupDone && ready && rejoinStep == 0) {
+			setupDone = true;
+			if (mode.equals("host")) {
+				MinecraftServer srv = mc.getSingleplayerServer();
+				srv.execute(() -> {
+					List<ServerPlayer> ps = srv.getPlayerList().getPlayers();
+					if (ps.size() > 1) {
+						ServerPlayer h = ps.get(0);
+						for (ServerPlayer g : ps.subList(1, ps.size())) {
+							g.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 3, false, false));
+							g.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100000, 3, false, false));
+							g.addEffect(new MobEffectInstance(MobEffects.SATURATION, 100000, 4, false, false));
+							g.teleportTo(h.serverLevel(), h.getX() + 3, h.getY(), h.getZ() - 6, 0f, 0f);
+							log("host: guest " + g.getName().getString() + " placed by the host");
+						}
+					}
+				});
+			}
+			mc.options.fov().set(80);
+			mc.options.bobView().set(false);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			log("client: render distance " + mc.options.getEffectiveRenderDistance() + ", entity distance " + mc.options.entityDistanceScaling().get()
+					+ ", graphics " + mc.options.graphicsMode().get());
+			server(mc, p -> {
+				ServerLevel lvl = p.serverLevel();
+				lvl.getServer().setDifficulty(Difficulty.NORMAL, true);
+				lvl.setDayTime(18000L);
+				lvl.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				lvl.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				lvl.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL);
+				// a server-style /worldborder (the user's server): the orbit arenas at x = 20,000 sit far outside it
+				lvl.getServer().overworld().getWorldBorder().setCenter(0, 0);
+				lvl.getServer().overworld().getWorldBorder().setSize(1000);
+				log("setup: overworld border 1000 at 0,0");
+				// the "strong power": tough, healing, and a heavy sword (a player at the top of the power curve)
+				p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 3, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100000, 3, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 100000, 4, false, false));
+				p.getInventory().clearContent();
+				p.getInventory().setItem(0, sword(24));
+				p.getInventory().setItem(8, new ItemStack(Items.DIAMOND, 7)); // a marker: kept through a death in orbit
+				p.getInventory().selected = 0;
+				BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+				for (int dx = -45; dx <= 45; dx++) {
+					for (int dz = -45; dz <= 45; dz++) {
+						for (int dy = -6; dy <= 30; dy++) {
+							m.set(p.getBlockX() + dx, p.getBlockY() + dy, p.getBlockZ() + dz);
+							var st = lvl.getBlockState(m);
+							if (st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS)) {
+								lvl.setBlock(m, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+							}
+						}
+					}
+				}
+				BlockPos at = p.blockPosition().offset(0, 0, 4);
+				p.connection.teleport(p.getX(), p.getY(), p.getZ() - 4, 0f, 5f);
+				lvl.setBlockAndUpdate(at, com.projecthero.mod.galactus.block.GalactusBlocks.HERALDS_BEACON.defaultBlockState());
+				beaconAt = at;
+				GalactusEvent e = Galactus.start(lvl, at, p, Galactus.Source.BEACON);
+				log("started " + (e != null) + " mode " + mode);
+			});
+		}
+		// ---- the client half: aim, and press the real keys
+		if (mc.screen instanceof DeathScreen && !respawned) {
+			respawned = true;
+			log("client: death screen; respawning");
+			mc.player.respawn();
+			mc.setScreen(null);
+		}
+		Vec3 aim = aimAt;
+		if (aim != null && mc.player.isAlive()) {
+			Vec3 eye = mc.player.getEyePosition();
+			Vec3 d = aim.subtract(eye);
+			double h = Math.sqrt(d.x * d.x + d.z * d.z);
+			float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+			float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, h)));
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+			mc.player.yRotO = yaw;
+			mc.player.xRotO = pitch;
+		}
+		if (attackAt >= 0 && t >= attackAt) {
+			attackAt = -1;
+			HitResult hr = mc.hitResult;
+			String what = hr == null ? "null" : hr.getType() == HitResult.Type.ENTITY ? "ENTITY " + ((EntityHitResult) hr).getEntity().getType().toShortString()
+					+ (((EntityHitResult) hr).getEntity() instanceof DevourerPartEntity dp ? " " + dp.kind() : "") : hr.getType().toString();
+			clientAttacks++;
+			if (hr instanceof EntityHitResult ehr && ehr.getEntity() instanceof DevourerPartEntity) {
+				clientHitsOnPart++;
+			}
+			if (clientAttacks % 10 == 1) {
+				log("client attack key #" + clientAttacks + ": crosshair on " + what);
+			}
+			KeyMapping.click(mc.options.keyAttack.getDefaultKey());
+		}
+		if (useClickAt >= 0 && t >= useClickAt) {
+			useClickAt = -1;
+			HitResult hr = mc.hitResult;
+			log("client use key: crosshair on " + (hr instanceof EntityHitResult ehr ? ehr.getEntity().getType().toShortString() : hr == null ? "null" : hr.getType()));
+			KeyMapping.click(mc.options.keyUse.getDefaultKey());
+		}
+		mc.options.keyUse.setDown(holdUse);
+
+		if (t % 20 == 0) {
+			server(mc, p -> {
+				GalactusEvent ev = GalactusEvent.all(p.server).isEmpty() ? null : GalactusEvent.all(p.server).get(0);
+				DevourerEntity d = null;
+				if (ev != null) {
+					d = ev.devourer(GalactusOrbit.level(p.server));
+					if (d == null) {
+						d = ev.devourer(p.server.overworld());
+					}
+				}
+				serverDevourer = d == null ? null : d.position();
+				serverDevourerId = d == null ? -1 : d.getId();
+			});
+		}
+		GalactusEvent e = raid(mc);
+		if (t % 40 == 0 && e != null && (e.phase().ordinal() >= Phase.DEVOURER.ordinal())) {
+			clientDiag(mc, e.phase().name());
+		}
+		if (t > 62 && e != null) {
+			if (e.phase() != lastPhase) {
+				lastPhase = e.phase();
+				phaseTicks = 0;
+				aimAt = null;
+				holdUse = false;
+				log("phase " + lastPhase + " at " + t + " (client attacks so far " + clientAttacks + ", on a part " + clientHitsOnPart + ")");
+				section(lastPhase.name().toLowerCase());
+				mc.options.setCameraType(lastPhase == Phase.HERALD ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+			}
+			phaseTicks++;
+			if (phaseTicks == 60 || phaseTicks == 400) {
+				still(mc, lastPhase.name().toLowerCase() + "_" + phaseTicks);
+			}
+			drive(mc, e, phaseTicks, t);
+		}
+		if (e == null && t > 400 && lastPhase != null && !done && rejoinStep != 1) {
+			done = true;
+			aimAt = null;
+			holdUse = false;
+			section("home");
+			log("raid over at " + t + " (client attacks " + clientAttacks + ", on a part " + clientHitsOnPart + ")");
+		}
+		if (done && ++homeTicks == 80) {
+			still(mc, "home");
+			server(mc, p -> {
+				ServerLevel ow = p.server.overworld();
+				log("after: player in " + p.level().dimension().location() + " at " + p.blockPosition() + " alive=" + p.isAlive() + " hp=" + p.getHealth());
+				StringBuilder inv = new StringBuilder();
+				for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+					ItemStack s = p.getInventory().getItem(i);
+					if (!s.isEmpty()) {
+						inv.append(s.getCount()).append("x").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()).append(' ');
+					}
+				}
+				log("after: inventory " + inv);
+				log("after: events left " + GalactusEvent.all(p.server).size());
+				ServerLevel orbit = GalactusOrbit.level(p.server);
+				log("after: orbit players " + (orbit == null ? -1 : orbit.players().size()));
+				log("after: grave waiting " + GalactusOrbit.grave(p).size());
+				log("after: block at the beacon " + beaconAt + " = " + (beaconAt == null ? "?" : ow.getBlockState(beaconAt).getBlock()));
+				BlockPos near = p.blockPosition();
+				int chests = 0;
+				for (BlockPos b : BlockPos.betweenClosed(near.offset(-12, -6, -12), near.offset(12, 6, 12))) {
+					if (ow.getBlockState(b).is(net.minecraft.world.level.block.Blocks.CHEST)) {
+						chests++;
+						log("after: reward chest at " + b.immutable());
+						if (ow.getBlockEntity(b) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) {
+							StringBuilder ci = new StringBuilder();
+							for (int i = 0; i < c.getContainerSize(); i++) {
+								ItemStack s = c.getItem(i);
+								if (!s.isEmpty()) {
+									ci.append(s.getCount()).append("x").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()).append(' ');
+								}
+							}
+							log("after: chest holds " + ci);
+						}
+					}
+				}
+				log("after: chests near " + chests);
+			});
+		}
+		if (done && homeTicks > 160) {
+			log("done; fails " + fails);
+			Runtime.getRuntime().halt(0);
+		}
+		if (!section.isEmpty() && t % every == 0) {
+			grab(mc, section, String.format("f%05d.png", frame++));
+		}
+	}
+
+	/** Teleports {@code p} so its eye is at {@code eye}, looking at {@code look}. */
+	private static void place(ServerPlayer p, Vec3 eye, Vec3 look) {
+		Vec3 d = look.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.fallDistance = 0;
+		p.connection.teleport(eye.x, eye.y - p.getEyeHeight(), eye.z, yaw, pitch);
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static Vec3 nearest(AABB b, Vec3 v) {
+		return new Vec3(Math.max(b.minX, Math.min(b.maxX, v.x)), Math.max(b.minY, Math.min(b.maxY, v.y)), Math.max(b.minZ, Math.min(b.maxZ, v.z)));
+	}
+
+	private static void drive(Minecraft mc, GalactusEvent e, int n, int t) {
+		switch (e.phase()) {
+			case HERALD -> {
+				if (n > 3600 && n % 400 == 0) {
+					fail("the Herald duel isn't over after 3 min (stage not skipped; still fighting)");
+				}
+				if (n > 40 && n % 14 == 0) {
+					server(mc, p -> {
+						SilverSurferEntity s = e.surfer(p.serverLevel());
+						if (s == null) {
+							return;
+						}
+						p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
+						Vec3 c = s.getBoundingBox().getCenter();
+						Vec3 away = p.position().subtract(c).multiply(1, 0, 1);
+						away = away.lengthSqr() < 1.0e-3 ? new Vec3(1, 0, 0) : away.normalize();
+						place(p, c.add(away.scale(s.getBbWidth() / 2 + 1.6)), c);
+						aimAt = c;
+						attackAt = t + 2;
+						if (n % 140 == 0) {
+							log("herald: surfer hp " + s.getHealth() + "/" + s.getMaxHealth() + " target " + (s.getTarget() == null ? "-" : s.getTarget().getName().getString()));
+						}
+					});
+				}
+			}
+			case DEVOURER, ASCENT, PULL, RISE, ENDING, KNEEL, ARRIVAL -> {
+				if (n % 100 == 0) {
+					log("scene " + e.phase() + " tick " + n);
+				}
+			}
+			case STAGE1 -> server(mc, p -> stage1(mc, e, p, n, t));
+			case STAGE2 -> server(mc, p -> stage2(mc, e, p, n, t));
+			case STAGE3 -> server(mc, p -> stage3(mc, e, p, n, t));
+			default -> {
+			}
+		}
+	}
+
+	/** Death mode (Stage 1): die once, respawn at home, come back through the Rift. Rejoin mode: save & quit, reopen. */
+	private static boolean sideQuests(Minecraft mc, GalactusEvent e, ServerPlayer p, int n, int t) {
+		if (n % 40 == 0 && (mode.equals("host") || mode.equals("death"))) {
+			// server side: is the Devourer paired with each orbit player? (and their border, alive state)
+			ServerLevel orbit = GalactusOrbit.level(p.server);
+			DevourerEntity dv = e.devourer(orbit);
+			GiantTracking.Tracked tr = dv == null ? null : ((GiantTracking.Map) orbit.getChunkSource().chunkMap).projecthero$tracked(dv.getId());
+			for (ServerPlayer op : orbit.players()) {
+				log(String.format("track: %s alive=%s at %.0f %.0f %.0f border %.0f inside=%s sees=%s", op.getName().getString(), op.isAlive(),
+						op.getX(), op.getY(), op.getZ(), orbit.getWorldBorder().getSize(), orbit.getWorldBorder().isWithinBounds(op.blockPosition()),
+						tr == null ? "no-tracker" : tr.projecthero$sees(op)));
+			}
+		}
+		if (mode.equals("death") || mode.equals("host")) {
+			if (!died && n == 500) {
+				died = true;
+				diedAt = t;
+				log("death: killing the player in Stage 1 (diamonds " + p.getInventory().countItem(Items.DIAMOND) + ", sword "
+						+ p.getInventory().countItem(Items.NETHERITE_SWORD) + ")");
+				p.kill();
+				return true;
+			}
+			if (died && !rejoined && p.isAlive() && t > diedAt + 60) {
+				log("death: respawned in " + p.level().dimension().location() + " at " + p.blockPosition() + "; grave holds " + GalactusOrbit.grave(p).size()
+						+ "; diamonds now " + p.getInventory().countItem(Items.DIAMOND));
+				if (p.level().dimension() == GalactusOrbit.DIMENSION) {
+					rejoined = true;
+					log("death: respawned straight into the orbit?");
+					return false;
+				}
+				BlockPos b = beaconAt;
+				if (b != null) {
+					rejoined = true;
+					ServerLevel ow = p.server.overworld();
+					p.teleportTo(ow, b.getX() + 0.5, b.getY() + 1, b.getZ() + 2.5, 180f, 20f);
+					log("death: at the beacon: block " + ow.getBlockState(b).getBlock() + "; using it (the Rift)");
+					boolean ok = e.joinViaRift(ow, p);
+					log("death: joinViaRift -> " + ok);
+				}
+				return true;
+			}
+			if (died && rejoined && p.level().dimension() == GalactusOrbit.DIMENSION && t == diedAt + 400) {
+				log("death: back in the orbit at " + p.blockPosition() + "; grave holds " + GalactusOrbit.grave(p).size() + "; diamonds "
+						+ p.getInventory().countItem(Items.DIAMOND) + " sword " + p.getInventory().countItem(Items.NETHERITE_SWORD));
+			}
+			return died && !rejoined;
+		}
+		return false;
+	}
+
+	private static void stage1(Minecraft mc, GalactusEvent e, ServerPlayer p, int n, int t) {
+		ServerLevel orbit = GalactusOrbit.level(p.server);
+		DevourerEntity d = e.devourer(orbit);
+		if (d == null) {
+			if (n % 100 == 0) {
+				fail("stage1: no Devourer on the server");
+			}
+			return;
+		}
+		if (sideQuests(mc, e, p, n, t)) {
+			return;
+		}
+		if (mode.equals("rejoin") && rejoinStep == 0 && n == 600) {
+			rejoinStep = 1;
+			log("rejoin: save & quit mid Stage 1 (" + worldName + ") at " + p.blockPosition());
+			mc.execute(() -> {
+				mc.level.disconnect();
+				mc.disconnect(new TitleScreen());
+			});
+			return;
+		}
+		if (n > 7200 && n % 400 == 0) {
+			fail("stage1 not over after 6 min (staggers " + e.stage1.staggers + ")");
+		}
+		StageIslands s = e.stage1;
+		long in = orbit.getGameTime() - s.stateAt;
+		if (s.state == StageIslands.STUCK) {
+			boolean right = s.targetR >= 0;
+			DevourerPartEntity hand = d.part(right ? DevourerPartEntity.Kind.HAND_R : DevourerPartEntity.Kind.HAND_L);
+			if (hand == null) {
+				if (in == 3) {
+					fail("stage1: STUCK but no hand hit-box");
+				}
+				return;
+			}
+			AABB box = hand.getBoundingBox();
+			Vec3 fc = box.getCenter();
+			if (in == 3) {
+				// stand at the edge of the nearest whole island, facing the stuck fist (what a player would do)
+				Vec3 best = null;
+				double bd = Double.MAX_VALUE;
+				for (OrbitIsland i : s.islands) {
+					if (i.state != OrbitIsland.INTACT) {
+						continue;
+					}
+					Vec3 top = i.top();
+					Vec3 dir = new Vec3(fc.x - top.x, 0, fc.z - top.z);
+					if (dir.lengthSqr() < 1.0e-3) {
+						continue;
+					}
+					Vec3 edge = top.add(dir.normalize().scale(Math.max(1.0, i.radius - 1.2)));
+					double dd = nearest(box, edge.add(0, 1.6, 0)).distanceTo(edge.add(0, 1.6, 0));
+					if (dd < bd) {
+						bd = dd;
+						best = edge;
+					}
+				}
+				if (best != null) {
+					place(p, best.add(0, p.getEyeHeight(), 0), fc);
+					log(String.format("stage1: fist stuck (%s); standing on the next island %.1f blocks from the fist's box; stagger %.0f/%.0f, staggers %d",
+							right ? "R" : "L", bd, s.stagger, s.staggerNeeded(1), s.staggers));
+				}
+			}
+			aimAt = fc;
+			if (in >= 8 && (in - 8) % 14 == 0 && in < 76) {
+				attackAt = t + 1;
+			}
+		} else if (s.state == StageIslands.WIND && in == 2 || n == 5) {
+			OrbitIsland a = s.anchor();
+			if (a != null) {
+				Vec3 top = a.top();
+				place(p, top.add(0, p.getEyeHeight(), 2), d.pose().face);
+			}
+			aimAt = null;
+		} else {
+			aimAt = null;
+		}
+		if (n % 200 == 0) {
+			log("stage1: state " + s.state + " staggers " + s.staggers + " target " + (e.devourerTarget(orbit, d) == null ? "-" : e.devourerTarget(orbit, d).getName().getString()));
+		}
+	}
+
+	private static java.util.UUID s2Target;
+	private static int s2WaitCell;
+
+	private static void stage2(Minecraft mc, GalactusEvent e, ServerPlayer p, int n, int t) {
+		ServerLevel orbit = GalactusOrbit.level(p.server);
+		if (n > 9600 && n % 400 == 0) {
+			fail("stage2 not over after 8 min");
+		}
+		if (n == 200) {
+			// a look at him kneeling over the Earth
+			DevourerEntity d = e.devourer(orbit);
+			if (d != null) {
+				aimAt = d.pose().face;
+			}
+		}
+		if (n < 240) {
+			return;
+		}
+		List<ElementConverterEntity> live = e.stage2.live(orbit);
+		if (live.isEmpty()) {
+			return;
+		}
+		if (n % 200 == 0) {
+			log(String.format("stage2: consumption %.1f%%, reversed %d/%d, live %d", e.consumption(), e.stage2.reversed, e.stage2.total, live.size()));
+		}
+		ElementConverterEntity c = null;
+		for (ElementConverterEntity x : live) {
+			if (x.getUUID().equals(s2Target)) {
+				c = x;
+			}
+		}
+		if (c == null) {
+			c = live.get(0);
+			s2Target = c.getUUID();
+			log("stage2: going for converter " + c.getId());
+		}
+		final ElementConverterEntity conv = c;
+		// the guards: the player fights them with the real attack key
+		for (PunisherRobotEntity pr : e.orbitPunishers(orbit)) {
+			if (pr.isAlive() && (conv.getUUID().equals(pr.guardOf()) || pr.distanceToSqr(conv) < 14 * 14)) {
+				if (n % 14 == 0) {
+					Vec3 pc = pr.getBoundingBox().getCenter();
+					Vec3 away = conv.position().subtract(pr.position()).multiply(1, 0, 1);
+					away = away.lengthSqr() < 1.0e-3 ? new Vec3(1, 0, 0) : away.normalize();
+					place(p, new Vec3(pr.getX(), pr.getY() + p.getEyeHeight(), pr.getZ()).add(away.scale(pr.getBbWidth() / 2 + 1.5)), pc);
+					aimAt = pc;
+					attackAt = t + 2;
+				}
+				return;
+			}
+		}
+		if (e.stage2.overload.containsKey(conv.getUUID())) {
+			if (n % 20 == 0) {
+				log("stage2: overloading " + e.stage2.overload.get(conv.getUUID()));
+			}
+			aimAt = conv.getBoundingBox().getCenter();
+			return;
+		}
+		boolean carrying = p.getInventory().countItem(GalactusItems.COSMIC_CELL) > 0;
+		if (!carrying) {
+			List<ItemEntity> cells = orbit.getEntitiesOfClass(ItemEntity.class, GalactusOrbit.box(e.orbitSlot()), x -> x.getItem().is(GalactusItems.COSMIC_CELL));
+			if (!cells.isEmpty() && n % 10 == 0) {
+				ItemEntity cell = cells.get(0);
+				place(p, cell.position().add(0, p.getEyeHeight(), 0), conv.position());
+				if (n % 100 == 0) {
+					log("stage2: picking up a Cosmic Cell");
+				}
+			} else if (cells.isEmpty() && ++s2WaitCell > 1200) {
+				s2WaitCell = 0;
+				fail("no Cosmic Cell appeared for 60 s");
+			}
+			return;
+		}
+		s2WaitCell = 0;
+		if (conv.isShielded() || conv.getDeltaMovement().y < -0.05) {
+			if (n % 100 == 0) {
+				log("stage2: carrying, but the converter is shielded");
+			}
+			return;
+		}
+		if (n % 30 == 0) {
+			AABB b = conv.getBoundingBox();
+			Vec3 cc = b.getCenter();
+			BlockPos o = GalactusOrbit.origin(e.orbitSlot());
+			Vec3 in = new Vec3(o.getX() + 0.5 - cc.x, 0, o.getZ() + 0.5 - cc.z).normalize();
+			Vec3 stand = new Vec3(cc.x, b.minY, cc.z).add(in.scale(b.getXsize() / 2 + 1.4));
+			Vec3 eye = stand.add(0, p.getEyeHeight(), 0);
+			Vec3 look = new Vec3(cc.x, Math.min(b.maxY - 0.5, eye.y), cc.z);
+			place(p, eye, look);
+			aimAt = look;
+			useClickAt = t + 3;
+			log("stage2: carrying a cell to converter " + conv.getId());
+		}
+	}
+
+	private static boolean flying;
+	private static boolean bigSword;
+	private static int crackerSide;
+
+	private static void stage3(Minecraft mc, GalactusEvent e, ServerPlayer p, int n, int t) {
+		ServerLevel orbit = GalactusOrbit.level(p.server);
+		DevourerEntity d = e.devourer(orbit);
+		if (d == null) {
+			return;
+		}
+		if (!bigSword) {
+			bigSword = true;
+			p.getInventory().setItem(0, sword(150));
+			p.getInventory().selected = 0;
+			log("stage3: the strong player draws the heavy sword (+150)");
+		}
+		if (!flying) {
+			flying = true;
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+		}
+		if (n > 12000 && n % 400 == 0) {
+			fail("stage3 not over after 10 min");
+		}
+		if (n % 100 == 0) {
+			var tg = e.devourerTarget(orbit, d);
+			log(String.format("stage3: health %.0f/%.0f (%.1f%%) move %s finale %s target %s", e.stage3.health, e.stage3.maxHealth, e.stage3.fraction() * 100,
+					e.stage3.move, e.stage3.finale, tg == null ? "-" : tg.getName().getString()));
+		}
+		if (n < 200) {
+			aimAt = d.pose().face;
+			return;
+		}
+		if (e.stage3.finale) {
+			ServerPlayer holder = e.nullifierHolder(orbit);
+			if (holder != p) {
+				holdUse = false;
+				if (n % 100 == 0) {
+					log("finale: the holder is " + (holder == null ? "nobody" : holder.getName().getString()));
+				}
+				return;
+			}
+			int slot = -1;
+			for (int i = 0; i < 9; i++) {
+				if (p.getInventory().getItem(i).is(GalactusItems.ULTIMATE_NULLIFIER)) {
+					slot = i;
+				}
+			}
+			if (slot < 0) {
+				for (int i = 9; i < p.getInventory().getContainerSize(); i++) {
+					if (p.getInventory().getItem(i).is(GalactusItems.ULTIMATE_NULLIFIER)) {
+						ItemStack a = p.getInventory().getItem(i).copy();
+						p.getInventory().setItem(i, p.getInventory().getItem(1).copy());
+						p.getInventory().setItem(1, a);
+						slot = 1;
+					}
+				}
+			}
+			if (slot >= 0 && p.getInventory().selected != slot) {
+				p.getInventory().selected = slot;
+				p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(slot));
+				log("finale: the Nullifier is in hand (slot " + slot + ")");
+			}
+			Vec3 face = d.pose().face;
+			if (n % 40 == 0) {
+				BlockPos o = GalactusOrbit.origin(e.orbitSlot());
+				Vec3 toward = new Vec3(d.getX() - o.getX(), 0, d.getZ() - o.getZ()).normalize();
+				Vec3 stand = OrbitArena.hullSpot(o, 12, Math.atan2(toward.z, toward.x));
+				place(p, stand.add(0, 1 + p.getEyeHeight(), 0), face);
+			}
+			aimAt = face;
+			holdUse = true;
+			if (n % 20 == 0) {
+				log("finale: holding the use key on his head; using=" + p.isUsingItem() + " ticks " + p.getTicksUsingItem());
+			}
+			return;
+		}
+		holdUse = false;
+		if (n % 14 != 0) {
+			return;
+		}
+		float[] hands = e.stage3.crackerHands(1);
+		DevourerPartEntity.Kind kind = DevourerPartEntity.Kind.HEAD;
+		if (hands != null) {
+			crackerSide ^= 1;
+			kind = hands[0] >= 1f ? DevourerPartEntity.Kind.HAND_L : hands[1] >= 1f ? DevourerPartEntity.Kind.HAND_R
+					: crackerSide == 0 ? DevourerPartEntity.Kind.HAND_R : DevourerPartEntity.Kind.HAND_L;
+		}
+		DevourerPartEntity part = d.part(kind);
+		if (part == null) {
+			return;
+		}
+		AABB b = part.getBoundingBox();
+		Vec3 top = new Vec3(b.getCenter().x, b.maxY + 1.4, b.getCenter().z);
+		place(p, top, b.getCenter());
+		aimAt = b.getCenter();
+		attackAt = t + 2;
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		worldName = "GR_" + System.currentTimeMillis() % 100000;
+		LevelSettings settings = new LevelSettings(worldName, GameType.SURVIVAL, false, Difficulty.NORMAL, true,
+				new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value()
+						.createWorldDimensions(),
+				mc.screen);
+	}
+}

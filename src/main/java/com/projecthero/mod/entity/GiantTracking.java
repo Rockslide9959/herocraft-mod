@@ -25,6 +25,9 @@ import net.minecraft.world.phys.Vec3;
  * return {@code true} from {@code isAlwaysTicking()} on the client (see {@link #alwaysTicking}).</li>
  * <li><b>Client drawing.</b> {@code LevelRenderer} skips an entity whose block position's chunk section hasn't been
  * compiled; for these giants it never is. {@code LevelRendererGiantMixin} lets them through.</li>
+ * <li><b>Distance culls in other mods</b> (v0.18.8). Chloride's entity culling (on by default: 64 blocks across, 32 up or
+ * down) cancels {@code EntityRenderDispatcher.shouldRender} before our renderers are asked, so Galactus vanished the whole
+ * raid in the user's modpack. {@code EntityRenderDispatcherGiantMixin} answers first for these giants.</li>
  * </ol>
  * Plus: a giant spawned in a chunk the server hasn't loaded is never tracked at all (C2's Devourer rises 105 blocks out
  * in the overworld, which has no raid ticket), so the raid keeps that chunk loaded with {@link #keepLoaded}.
