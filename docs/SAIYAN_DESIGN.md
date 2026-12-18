@@ -556,14 +556,13 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
 - **Arms through vanilla:** `SaiyanKameFpArms` now has `PlayerRenderer.renderRightHand / renderLeftHand` draw each arm (skin, slim
   arms, sleeve settings, the SSJ4 fur hand, suit hand layers and other mods' hooks). `SaiyanKameArmPoseMixin` zeroes the arm and sleeve
   part right after `renderHand`'s `setupAnim`, so the view-space placement stays exact.
-- **New charge pose:** both forearms rise in from the bottom edge (toward the camera, like vanilla's arm) to the main-hand hip. The
-  hands are cupped either side of the ball, palms in, the main hand on its outer side, so the ball glows in the gap between them.
-  (Stacking the hands over and under the ball, as in third person, always put the near forearm in front of the ball in first person.)
-  Same for the Kamehameha, the Galick Gun and the form beams on G.
-- **Final Flash:** charges with both arms flung wide, a glow in each palm at the edges of the view (`SaiyanKameFpArms.flashPalms`).
-  On release both swing in to the centre (4 ticks, the others 3).
-- **Release:** as round 3 (palms together under the crosshair, forearms a V). Arms rise in over 5 ticks and drop away over the last 5.
-- Film harness: `scratchpad/v0188/kame_fp` (`film.sh on before|after`, with a "stuck bend" scene that reproduces the report).
+- **Second cause (the user: "only show the second layer of my skin"):** the old direct draw set the sleeve part's `visible` itself but
+  never the base arm's, so when an earlier render left the arm part hidden (a layer that covers the arm hides it) only the sleeve overlay
+  was drawn: a flat jacket-coloured box with no hand. `renderHand` runs `setModelProperties`, which resets both, so that is fixed too.
+- **Pose:** the user asked for the old one back, so the charge and release are exactly v0.18.7's (round 3 below/above: main forearm
+  under the ball from the bottom corner, off forearm across over it; palms together under the crosshair on release). A cupped-at-hip
+  pose and an arms-wide Final Flash were tried in this update and dropped.
+- Film harness: `scratchpad/v0188/kame_fp` (`film.sh on before|after`; `layered_skin.js` makes a test skin with a jacket on the second layer; scenes for the hidden base arm and the leftover bend reproduce the report).
 
 ## Kaioken rework (v0.18.5, user)
 

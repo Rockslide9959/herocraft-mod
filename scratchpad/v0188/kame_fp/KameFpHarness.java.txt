@@ -44,6 +44,21 @@ public final class KameFpHarness implements ClientModInitializer {
 	private static final PlayerSkin SLIM = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png"), null, null, null,
 			PlayerSkin.Model.SLIM, true);
 	private static final float RATE = 10f;
+	/** Hides the player model's base arm parts every frame (what a third-person layer that covers the arm leaves behind). */
+	public static volatile boolean hideArms;
+
+	private static PlayerSkin layered() throws Exception {
+		ResourceLocation id = ResourceLocation.fromNamespaceAndPath("projecthero", "kamefp_layered");
+		Minecraft.getInstance().submit(() -> {
+			try (var in = java.nio.file.Files.newInputStream(Path.of("kamefp_layered.png"))) {
+				Minecraft.getInstance().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(
+						com.mojang.blaze3d.platform.NativeImage.read(in)));
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		}).join();
+		return new PlayerSkin(id, null, null, null, PlayerSkin.Model.WIDE, true);
+	}
 	private static File out;
 	private static String only = "all";
 	private static volatile String filming;
@@ -75,6 +90,13 @@ public final class KameFpHarness implements ClientModInitializer {
 				if (yawStep != 0f) {
 					mc.player.setYRot(mc.player.getYRot() + yawStep);
 				}
+			}
+		});
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.END.register(ctx -> {
+			if (hideArms && Minecraft.getInstance().player != null
+					&& Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(Minecraft.getInstance().player) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
+				pr.getModel().rightArm.visible = false;
+				pr.getModel().leftArm.visible = false;
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -292,14 +314,9 @@ public final class KameFpHarness implements ClientModInitializer {
 		Body galick = () -> { on(p -> SaiyanKit.press(p, SaiyanKit.GALICK, true)); ticks(30); still(filming + "_charge"); ticks(34); still(filming + "_full"); on(p -> SaiyanKit.press(p, SaiyanKit.GALICK, false)); ticks(4); still(filming + "_fire"); ticks(36); };
 		Body flash = () -> { on(p -> { com.projecthero.mod.saiyan.SaiyanPath.set(p, true); SaiyanKit.press(p, com.projecthero.mod.saiyan.kit.VegetaKit.FINAL_FLASH, true); }); ticks(40); still(filming + "_charge"); ticks(40); still(filming + "_full"); on(p -> SaiyanKit.press(p, com.projecthero.mod.saiyan.kit.VegetaKit.FINAL_FLASH, false)); ticks(4); still(filming + "_fire"); ticks(36); };
 		String tag = only.contains("after") ? "after_" : "before_";
-		film(tag + "fp_base", b, WIDE, null, null, null, 2, kameHold);
-		film(tag + "fp_ssj3", SaiyanForm.SSJ3, WIDE, null, null, null, 2, kameHold);
-		film(tag + "fp_ssj3_slim", SaiyanForm.SSJ3, SLIM, "goku", null, null, 2, kameHold);
-		film(tag + "fp_galick", SaiyanForm.SSJ, WIDE, null, null, null, 2, galick);
-		film(tag + "fp_ssj4", SaiyanForm.SSJ4, WIDE, null, null, null, 2, kameHold);
-		film(tag + "fp_flash", b, WIDE, null, null, null, 2, flash);
-		// a bend left set, as when a transformed player near you has his render cancelled (JointedLimbs never ends): the user's report
-		film(tag + "fp_stuck", SaiyanForm.SSJ3, WIDE, null, null, null, 2, () -> {
+		PlayerSkin L = layered();
+		Body hidden = () -> { hideArms = true; kameHold.run(); hideArms = false; };
+		Body stuck = () -> {
 			Minecraft.getInstance().submit(() -> {
 				com.projecthero.mod.client.render.JointedLimbs.begin();
 				com.projecthero.mod.client.render.JointedLimbs.setJoint(0, new org.joml.Quaternionf().rotationXYZ(-1.4f, 0.3f, 0.5f));
@@ -307,7 +324,19 @@ public final class KameFpHarness implements ClientModInitializer {
 			}).join();
 			kameHold.run();
 			Minecraft.getInstance().submit(() -> com.projecthero.mod.client.render.JointedLimbs.end()).join();
-		});
-		film(tag + "tp_ssj3", SaiyanForm.SSJ3, WIDE, null, new Vec3(0.75, 1.15, 1.85), new Vec3(0, 0.85, 0), 0, kameHold);
+		};
+		film(tag + "fp_hidden_ssj3", SaiyanForm.SSJ3, L, null, null, null, 2, hidden);
+		film(tag + "fp_stuck_ssj3", SaiyanForm.SSJ3, L, null, null, null, 2, stuck);
+		if (tag.equals("after_")) {
+			film(tag + "fp_base", b, L, null, null, null, 2, kameHold);
+			for (SaiyanForm fm : new SaiyanForm[] { SaiyanForm.KAIOKEN_1, SaiyanForm.SSJ, SaiyanForm.SSJ2, SaiyanForm.SSJ3, SaiyanForm.SSJ4, SaiyanForm.SSG,
+					SaiyanForm.SSB, SaiyanForm.SSB_EVOLVED, SaiyanForm.UI_SIGN, SaiyanForm.MASTERED_UI, SaiyanForm.ULTRA_EGO }) {
+				film(tag + "fp_" + fm.name().toLowerCase(), fm, L, null, null, null, 2, kameHold);
+			}
+			film(tag + "fp_ssj3_slim_outfit", SaiyanForm.SSJ3, SLIM, "goku", null, null, 2, kameHold);
+			film(tag + "fp_galick", SaiyanForm.SSJ, L, null, null, null, 2, galick);
+			film(tag + "fp_flash", b, L, null, null, null, 2, flash);
+			film(tag + "tp_ssj3", SaiyanForm.SSJ3, L, null, new Vec3(0.75, 1.15, 1.85), new Vec3(0, 0.85, 0), 0, kameHold);
+		}
 	}
 }
