@@ -40,6 +40,7 @@
 		"RogueGlimpseGlowMixin",
 		"AdamantiumChamberCameraMixin",
 		"LevelRendererGiantMixin",
+		"EntityRenderDispatcherGiantMixin",
 		"SpiritBombPoseMixin",
 		"AlienXHallHideMixin",
 		"AlienXHallOutlineMixin",
