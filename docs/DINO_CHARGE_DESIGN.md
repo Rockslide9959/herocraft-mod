@@ -313,7 +313,8 @@ Tricera = Beast 480, Para / Raptor = Female 360), Zord armour 16 / 6 (Attack Tit
 two Armoured Titans, was 900) and 20 / 10 armour (was 16 / 10). Cooldowns unchanged.
 
 ### Morphed defence
-- `RangerStats`: +20 armour (was 14) and +8 toughness = a full diamond set, plus Resistance I (ambient, no particles, topped up
+- The shared `combat/HeroNaturalArmour` (registered as `dino_charge`, applied at once by `RangerStats.reconcile`): +20 armour (was 14)
+  and +8 toughness = a full diamond set, one modifier pair that never stacks with another power's. `RangerStats`: Resistance I (ambient, no particles, topped up
   every second, removed on power-down only if it is ours -- a potion's Resistance stays).
 - Armour lock: `TransformArmourLock` source `dino_charge` = `Rangers::transformed` (the Rangers left the Miraculous core in the
   rework, so they had silently lost the rule). Riding a Zord and the Megazord need the morph, so they count. Worn armour goes to

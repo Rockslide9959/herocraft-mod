@@ -88,3 +88,18 @@ Free fliers audit (flying at will counts; gliding, leaping or timed moves don't)
 | Miraculous (Hawk Moth swarm flight, Queen Bee copter, Ryuko's special) | timed moves on cooldowns | reset during the move; safe landing after movement moves | left alone (not free flight) |
 | Symbiote wings, Geokinesis / Pyrokinesis timed flights | timed (6 s and the like) | none / timed | left alone |
 | Spider-Man, Moon Knight cape, Elytra | glide | taken | not included |
+
+## Natural diamond armour (shared helper, v0.18.7)
+
+`combat/HeroNaturalArmour`: any power can give its holder a full diamond set's worth of armour with no items worn.
+
+```java
+HeroNaturalArmour.register("thor", Thor::hasPower);   // key + predicate, once at init (re-registering replaces)
+HeroNaturalArmour.has(player) / rule(player)           // on now? / which key gave it (tests)
+HeroNaturalArmour.ARMOUR = 20, TOUGHNESS = 8           // the amounts (a full diamond set)
+HeroNaturalArmour.ARMOUR_ID / TOUGHNESS_ID             // projecthero:hero_natural_armour / hero_natural_toughness
+```
+
+Every server tick a player for whom any registered predicate is true gets one transient +20 armour / +8 toughness pair; when none
+is true it comes off. One modifier id, so two powers never stack. The list holds functions, not players: nothing to clear in
+`ServerStateReset`. A power that already adds its own 20/8 modifiers should move to this (drop its own) so it isn't doubled.
