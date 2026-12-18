@@ -80,8 +80,10 @@ public final class SupermanSuit {
 				new ArmorMaterial(
 						// v0.17.1 (user): iron level -- a full iron set's 15, no toughness or knockback resistance. v0.17.7: the
 						// boots' 3 moved into the leggings (which draw the boots now): chest 7 + leggings 8 = 15
-						Map.of(ArmorItem.Type.BOOTS, 3, ArmorItem.Type.LEGGINGS, 8, ArmorItem.Type.CHESTPLATE, 7,
-								ArmorItem.Type.HELMET, 3, ArmorItem.Type.BODY, 11),
+						// v0.18.7 (user, S tier): cosmetic -- 0 armour, 0 toughness; the Kryptonian's body carries a diamond
+						// set's 20 / 8 (combat/HeroNaturalArmour). The full suit still fills Solar Energy faster (+30%).
+						Map.of(ArmorItem.Type.BOOTS, 0, ArmorItem.Type.LEGGINGS, 0, ArmorItem.Type.CHESTPLATE, 0,
+								ArmorItem.Type.HELMET, 0, ArmorItem.Type.BODY, 0),
 						15,
 						SoundEvents.ARMOR_EQUIP_LEATHER,
 						() -> Ingredient.of(Items.DIAMOND),
@@ -140,6 +142,9 @@ public final class SupermanSuit {
 	 * two pieces now, so +25% each.
 	 */
 	public static final float SOLAR_BONUS_PER_PIECE = 0.5f / PIECES;
+	/** v0.18.7 (user, S tier): the suit is cosmetic apart from this -- the full suit (chestplate + leggings) fills Solar Energy 30%
+	 *  faster. Replaces the per-piece {@link #SOLAR_BONUS_PER_PIECE} (kept for old notes, unused). */
+	public static final float SOLAR_SUIT_MULTIPLIER = com.projecthero.mod.combat.HeroNaturalArmour.SUIT_REGEN_MULTIPLIER;
 
 	/** Whether {@code stack} is a Superman Suit piece sitting in its own slot (a chestplate in CHEST, the leggings in LEGS). */
 	private static boolean wornProperly(ItemStack stack, EquipmentSlot slot) {

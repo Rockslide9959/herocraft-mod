@@ -103,3 +103,27 @@ HeroNaturalArmour.ARMOUR_ID / TOUGHNESS_ID             // projecthero:hero_natur
 Every server tick a player for whom any registered predicate is true gets one transient +20 armour / +8 toughness pair; when none
 is true it comes off. One modifier id, so two powers never stack. The list holds functions, not players: nothing to clear in
 `ServerStateReset`. A power that already adds its own 20/8 modifiers should move to this (drop its own) so it isn't doubled.
+
+## S tier: natural diamond armour, cosmetic suits (v0.18.7)
+
+User: "S tier powers like Thor and superman should have 80% damage shrug and diamond level armour naturally and their Armours are
+purely cosmetic besides the energy regen buff and not give any armour bonuses." Picks: S tier = Thor, Kryptonian, Sentry (and Void),
+Vision, Doctor Fate, Ghost Rider's full Spirit, Silver Surfer (not Saiyan: it keeps its per-form toughness); the suits refill the
+power's own meter 30% faster (`HeroNaturalArmour.SUIT_REGEN_MULTIPLIER = 1.3`). Registered in `HeroToughness.registerNaturalArmour`
+(`HeroToughness.S_TIER` lists them). This reverses the v0.16.7 call (Thor / Superman "no built-in armour"): the user asked for it again.
+
+| Power | Shrug before -> now | Natural 20 / 8 armour | Armour item(s) before -> now | Meter the suit boosts |
+|---|---|---|---|---|
+| Thor | 80% -> 80% | whenever bound and worthy (`ThorPassives.hasPowerOfThor`) | Thor's Armour (chest, greaves, boots; every look): 3/5/7 = 15 -> **0** | Storm Energy x1.3 with the **full set** (was any piece, x1.5) |
+| Kryptonian | 80% -> 80% | while empowered (kryptonite takes it, as it takes the cut) | Superman Suit (chest + leggings): 7/8 = 15 -> **0** | Solar Energy x1.3 with the **full suit** (was +25% a piece). Sun mending kept |
+| Sentry / Void | 80% -> 80% | whenever he holds the power | Sentry Suit (top + trousers): 8/6, 2.5 toughness -> **0** | Sun x1.3 with both (was x1.5). The suit's slower Void (x0.6) and mending kept: not damage reduction |
+| Vision | 80% -> 80% | whenever he holds the power | none (the suit is drawn, no item) | skipped: no item |
+| Doctor Fate | 80% -> 80% | helmet on or possessed (Kent with it off: none) | Helmet of Fate is not an armour item (0 points); the suit's 20/8 moved into the shared helper | skipped: Dominion is not an energy that refills (it is Nabu's hold) |
+| Ghost Rider | full Spirit 80%, Half Spirit 60% (A tier) unchanged | full Spirit; the Half Spirit keeps the same built-in 20/8 it had (rule `ghost_rider_half`) | none (no jacket item) | skipped: no item |
+| Silver Surfer | **90% kept** (the user's own v0.17.1 pick, `SilverSurferConfig.DAMAGE_TAKEN`) | whenever he holds the power (new; he still can't wear armour) | none | skipped: no item |
+
+Kept on top: Diamond Density, Soul Shield, Ankh Shield, Ward of Order, Molecular Shield, Cosmic Barrier and the rest. Non-armour suit
+effects kept: Superman Suit sun mending, Sentry Suit mending + slower Void, Fate's Regeneration I / Wither + Poison immunity (the power,
+not an item). Old stacks need no migration: the armour values come from the item's default components (code), not saved data.
+Tests: `HeroToughnessGameTests` (sTierHasNaturalDiamondArmour, naturalArmourOnlyWhileActive, thorAndKryptonianTakeAFifth,
+sTierSuitsAreCosmetic, sTierSuitsRefillTheMeter30PercentFaster).

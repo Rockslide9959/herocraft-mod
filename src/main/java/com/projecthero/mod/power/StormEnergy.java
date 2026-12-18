@@ -28,8 +28,9 @@ public final class StormEnergy {
 	public static final float REGEN_PER_SECOND_THUNDER = 8.0f;
 	/** Regen while a Storm Call is active -- faster than even the passive thunderstorm bonus. */
 	public static final float REGEN_PER_SECOND_STORM_CALL = 10.0f;
-	/** v0.16.7 (user): wearing any piece of Thor's Armour, regeneration is 50% faster. */
-	public static final float ARMOUR_REGEN_MULTIPLIER = 1.5f;
+	/** v0.16.7 (user): wearing Thor's Armour, regeneration is faster. v0.18.7 (user, S tier): the armour is cosmetic, and the full
+	 *  set (all three pieces) refills Storm Energy 30% faster (was any piece, 50%). */
+	public static final float ARMOUR_REGEN_MULTIPLIER = com.projecthero.mod.combat.HeroNaturalArmour.SUIT_REGEN_MULTIPLIER;
 
 	private StormEnergy() {
 	}

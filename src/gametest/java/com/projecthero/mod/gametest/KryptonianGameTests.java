@@ -409,17 +409,17 @@ public class KryptonianGameTests implements FabricGameTest {
 		Kryptonian.setSolarGainForTests(p, 6f);
 		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 6f) < 1e-4f, "no suit: the plain sun rate");
 		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SupermanSuit.CHESTPLATE));
-		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 7.5f) < 1e-4f, "one piece: +1/4");
+		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 6f) < 1e-4f, "v0.18.7: one piece alone adds nothing");
 		helper.assertFalse(SupermanSuit.fullSuitWorn(p), "the chestplate alone is not the full suit");
 		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SupermanSuit.LEGGINGS));
 		helper.assertTrue(SupermanSuit.fullSuitWorn(p) && SupermanSuit.piecesWorn(p) == 2, "chestplate + leggings: the full suit");
-		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 9f) < 1e-4f, "the full suit: +50%");
+		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 6f * 1.3f) < 1e-4f, "v0.18.7: the full suit, +30%");
 		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(SupermanSuit.LEGGINGS));
-		helper.assertTrue(SupermanSuit.piecesWorn(p) == 2 && Math.abs(Kryptonian.solarGainPerSecond(p) - 9f) < 1e-4f,
+		helper.assertTrue(SupermanSuit.piecesWorn(p) == 2 && Math.abs(Kryptonian.solarGainPerSecond(p) - 6f * 1.3f) < 1e-4f,
 				"leggings stuck in the feet slot never count as a third piece");
 		p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
 		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
-		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 7.5f) < 1e-4f, "other armour adds nothing");
+		helper.assertTrue(Math.abs(Kryptonian.solarGainPerSecond(p) - 6f) < 1e-4f, "other armour adds nothing");
 		Kryptonian.setSolarGainForTests(p, null);
 		helper.succeed();
 	}
@@ -428,9 +428,9 @@ public class KryptonianGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void twoPieceSupermanSuitKeepsIronArmour(GameTestHelper helper) {
 		// (a mock player's equipment attributes only update when it ticks, so read the pieces' own numbers)
-		helper.assertTrue(SupermanSuit.CHESTPLATE.getDefense() == 7 && SupermanSuit.LEGGINGS.getDefense() == 8,
-				"chest 7 + leggings 8, got " + SupermanSuit.CHESTPLATE.getDefense() + " / " + SupermanSuit.LEGGINGS.getDefense());
-		helper.assertTrue(SupermanSuit.CHESTPLATE.getDefense() + SupermanSuit.LEGGINGS.getDefense() == 15, "= a full iron set's 15");
+		// v0.18.7 (user, S tier): cosmetic -- 0 armour (the Kryptonian's body carries the diamond set)
+		helper.assertTrue(SupermanSuit.CHESTPLATE.getDefense() == 0 && SupermanSuit.LEGGINGS.getDefense() == 0,
+				"cosmetic: 0 / 0, got " + SupermanSuit.CHESTPLATE.getDefense() + " / " + SupermanSuit.LEGGINGS.getDefense());
 		helper.assertTrue(SupermanSuit.CHESTPLATE.getToughness() == 0f && SupermanSuit.LEGGINGS.getToughness() == 0f, "no toughness");
 		helper.succeed();
 	}

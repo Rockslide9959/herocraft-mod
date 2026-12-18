@@ -28,6 +28,9 @@ public final class HeroNaturalArmour {
 	public static final double ARMOUR = 20.0;
 	/** A full diamond set: 8 armour toughness. */
 	public static final double TOUGHNESS = 8.0;
+	/** v0.18.7 (user: "their Armours are purely cosmetic besides the energy regen buff"): an S-tier power's own suit gives 0 armour
+	 *  and refills that power's own meter this much faster (Thor's Storm Energy, the Kryptonian's Solar Energy, Sentry's Sun). */
+	public static final float SUIT_REGEN_MULTIPLIER = 1.3f;
 	public static final ResourceLocation ARMOUR_ID = PowerToggles.id("hero_natural_armour");
 	public static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("hero_natural_toughness");
 

@@ -426,6 +426,7 @@ public final class DoctorFate {
 	// ---------------------------------------------------------------- stats
 
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		FateState s = peek(player);
 		if (s == null || !s.hasPower || !s.helmetOn) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
@@ -434,14 +435,10 @@ public final class DoctorFate {
 			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, DoctorFateConfig.HELMET_HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, MELEE_ID, DoctorFateConfig.HELMET_MELEE_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		}
-		if (s != null && s.hasPower && (s.helmetOn || s.possessedUntil > now(player))) {
-			PowerToggles.modifier(player, Attributes.ARMOR, SUIT_ARMOR_ID, DoctorFateConfig.SUIT_ARMOR, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, SUIT_TOUGHNESS_ID, DoctorFateConfig.SUIT_ARMOR_TOUGHNESS,
-					AttributeModifier.Operation.ADD_VALUE);
-		} else {
-			PowerToggles.clearModifier(player, Attributes.ARMOR, SUIT_ARMOR_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, SUIT_TOUGHNESS_ID);
-		}
+		// v0.18.7: the suit's 20 armour / 8 toughness moved to the shared combat/HeroNaturalArmour (registered in HeroToughness,
+		// same states: helmet on or possessed); the old modifiers come off anyone who still has them
+		PowerToggles.clearModifier(player, Attributes.ARMOR, SUIT_ARMOR_ID);
+		PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, SUIT_TOUGHNESS_ID);
 		if (s != null && s.hasPower && s.possessedUntil > now(player)) {
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, POSSESSED_MELEE_ID, DoctorFateConfig.POSSESSION_MELEE_MULT,
 					AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
