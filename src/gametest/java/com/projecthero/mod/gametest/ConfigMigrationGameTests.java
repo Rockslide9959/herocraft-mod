@@ -191,7 +191,7 @@ public class ConfigMigrationGameTests implements FabricGameTest {
 		helper.assertTrue(c.nape != null && c.limbs != null && c.human != null, "the new sections are filled in");
 		helper.assertTrue(f.get("configVersion").getAsInt() == TitanShifterConfig.SPEC.currentVersion() && num(f, "abilities.roarRadius") == 32.0, "the file was rewritten");
 		// v0.16.7 (user, Titan fixes): v6 -- the move sections are written out with today's numbers
-		helper.assertTrue(c.attackTitan.uppercutDamage == 15.0 /* v0.17.7 City tier, was 38 */ && c.beastTitan.fastballStones == 14 && c.armoredTitan.shoulderChargeTicks == 30
+		helper.assertTrue(c.attackTitan.uppercutDamage == 18.0 /* v0.18.7 low A tier (v0.17.7 City 15, was 38) */ && c.beastTitan.fastballStones == 14 && c.armoredTitan.shoulderChargeTicks == 30
 				&& c.femaleTitan.screamRadius == 48.0 && c.sharedMoves.napeGuardTicks == 80 && c.emergency.transformTicks == 40, "v6 sections");
 		helper.assertTrue(num(f, "beastTitan.fastballSpeed") == 3.1 && num(f, "attackTitan.rageTicks") == 200.0, "and on disk");
 		cleanUp(p);
@@ -210,10 +210,13 @@ public class ConfigMigrationGameTests implements FabricGameTest {
 				"v6 resets the new numbers to today's");
 		helper.assertTrue(c.armoredTitan != null && c.armoredTitan.groundPoundRadius == 7.0 && c.human.wallTicks == 500, "missing ones filled in");
 		helper.assertTrue(reread(p).get("configVersion").getAsInt() == TitanShifterConfig.SPEC.currentVersion(), "stamped with today's version");
-		write("titan_shifter", "{\"configVersion\":7,\"beastTitan\":{\"fastballStones\":20},\"attackTitan\":{\"rageTicks\":300}}");
+		// v0.18.7: v8 moves a v7 file's City-tier damage to the low A tier (punch 13 -> 16, Boulder Throw 28 -> 30); its other tuning stays
+		write("titan_shifter", "{\"configVersion\":7,\"damage\":{\"punch\":13.0},\"beastTitan\":{\"fastballStones\":20,\"boulderThrowDamage\":28.0},\"attackTitan\":{\"rageTicks\":300}}");
 		TitanShifterConfig tuned = TitanShifterConfig.SPEC.load(p);
-		helper.assertTrue(tuned.beastTitan.fastballStones == 20 && tuned.attackTitan.rageTicks == 300 && tuned.attackTitan.uppercutDamage == 15.0,
+		helper.assertTrue(tuned.beastTitan.fastballStones == 20 && tuned.attackTitan.rageTicks == 300 && tuned.attackTitan.uppercutDamage == 18.0,
 				"a v7 server's tuning stays, gaps are filled");
+		helper.assertTrue(tuned.damage.punch == 16.0 && tuned.beastTitan.boulderThrowDamage == 30.0 && tuned.human.bladeDamage == 14.0,
+				"v8: the damage keys move to the low A tier, got punch " + tuned.damage.punch);
 		cleanUp(p);
 		helper.succeed();
 	}

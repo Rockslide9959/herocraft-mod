@@ -77,13 +77,16 @@ public final class TitanShifterConfig {
 
 	public static final class Damage {
 		// v0.17.7 City tier: the R combo is melee (11-14), the rest abilities (11-15); was 20 / 35 / 30 / 25 / 50 / 20
-		public double punch = 13.0;
-		public double heavyPunch = 14.0;
-		public double kick = 14.0;
-		public double stomp = 13.0;
+		// v0.18.7 (user: "buff titans damage to be on the lower spectrum of A tier like cyborgs powers"): matched by role to
+		// Cyborg's kit -- melee 16-18, abilities 15-18, signatures 30 (his Nova; Rage / Crystal Fists x1.5 = 45, his Full Arsenal
+		// Nova). Was 13 / 14 / 14 / 13 / 15 / 12.
+		public double punch = 16.0;
+		public double heavyPunch = 18.0;
+		public double kick = 17.0;
+		public double stomp = 16.0;
 		/** Heavy Smash (Ability 2). */
-		public double heavySmash = 15.0;
-		public double leapLanding = 12.0;
+		public double heavySmash = 18.0;
+		public double leapLanding = 15.0;
 		/** Multipliers on every Titan hit by target type. */
 		public double playerFactor = 0.6;
 		public double mobFactor = 1.0;
@@ -130,7 +133,7 @@ public final class TitanShifterConfig {
 		public int hardenCooldown = 600;      // 30 s
 		/** v0.12.34: N in Titan form grabs the mob you look at, N again bites it, Shift+N sets it down gently. */
 		public double grabReach = 24.0;
-		public double biteDamage = 15.0; // v0.17.7 City tier: was 26
+		public double biteDamage = 18.0; // v0.17.7 City tier: was 26 -- v0.18.7 low A tier: 15
 		public int biteCooldown = 200;        // 10 s
 		/** v0.12.36: eating the grabbed mob feeds the shifter and heals the Titan biteRegenPerSecond HP/s for biteRegenTicks. */
 		public double biteRegenPerSecond = 5.0;
@@ -288,15 +291,15 @@ public final class TitanShifterConfig {
 
 	/** v0.16.7 (user): Partial Shifting -- R Titan Arm, Shift+R Crystal Blade, G Steam Burst, Shift+G Bite Shift, X Crystal Wall, Shift+X Crystal Cocoon. */
 	public static final class Human {
-		public double titanArmDamage = 13.0; // v0.17.7 City tier: was 16
+		public double titanArmDamage = 16.0; // v0.17.7 City tier: was 16 -- v0.18.7 low A tier: 13
 		public double titanArmReach = 6.0;
 		public int titanArmCooldown = 60;
 		public double titanArmSteam = 4.0;
-		public double bladeDamage = 12.0;
+		public double bladeDamage = 14.0; // v0.18.7 low A tier: 12
 		public double bladeReach = 3.5;
 		public int bladeCooldown = 30;
 		public double bladeSteam = 2.0;
-		public double steamBurstDamage = 11.0; // v0.17.7 City tier: was 4
+		public double steamBurstDamage = 14.0; // v0.17.7 City tier: was 4 -- v0.18.7 low A tier: 11
 		public double steamBurstRadius = 5.0;
 		public int steamBurstCooldown = 120;
 		public double steamBurstSteam = 3.0;
@@ -322,7 +325,7 @@ public final class TitanShifterConfig {
 	/** v0.16.7 (user, Titan fixes): the Attack Titan's moves. */
 	public static final class AttackTitan {
 		public int uppercutCooldown = 120;
-		public double uppercutDamage = 15.0; // v0.17.7 City tier: was 38
+		public double uppercutDamage = 18.0; // v0.17.7 City tier: was 38 -- v0.18.7 low A tier: 15
 		/** Reach past the front of the body, and the radius round the fist. */
 		public double uppercutReach = 8.0;
 		public double uppercutRadius = 5.0;
@@ -335,7 +338,7 @@ public final class TitanShifterConfig {
 		public double rageDamageBonus = 0.5;
 		public double rageComboSpeedup = 0.4;
 		public int dropkickCooldown = 180;
-		public double dropkickDamage = 15.0; // v0.17.7 City tier: was 32
+		public double dropkickDamage = 18.0; // v0.17.7 City tier: was 32 -- v0.18.7 low A tier: 15
 		/** Launch speed (blocks a tick) and lift, and how many ticks of the flight hit things. */
 		public double dropkickSpeed = 2.0;
 		public double dropkickLift = 0.45;
@@ -346,15 +349,15 @@ public final class TitanShifterConfig {
 	/** v0.16.7 (user, Titan fixes): the Armoured Titan's moves. */
 	public static final class ArmoredTitan {
 		public int elbowCooldown = 60;
-		public double elbowDamage = 14.0; // v0.17.7 City tier: was 30
+		public double elbowDamage = 17.0; // v0.17.7 City tier: was 30 -- v0.18.7 low A tier: 14
 		public double elbowReach = 3.0;
 		public double elbowKnockback = 2.4;
 		public int groundPoundCooldown = 240;
-		public double groundPoundDamage = 15.0; // v0.17.7 City tier: was 55
+		public double groundPoundDamage = 18.0; // v0.17.7 City tier: was 55 -- v0.18.7 low A tier: 15
 		public double groundPoundRadius = 7.0;
 		public double groundPoundKnockback = 2.8;
 		public int shoulderChargeCooldown = 240;
-		public double shoulderChargeDamage = 28.0; // v0.17.7 City tier: was 40 (a signature: ultimate range)
+		public double shoulderChargeDamage = 30.0; // v0.17.7 City tier: was 40 (a signature: ultimate range) -- v0.18.7 low A tier: 28
 		/** The charge lasts this long (1.5 s) at this speed (blocks a tick). */
 		public int shoulderChargeTicks = 30;
 		public double shoulderChargeSpeed = 0.9;
@@ -372,14 +375,14 @@ public final class TitanShifterConfig {
 	/** v0.16.7 (user, Titan fixes): the Female Titan's moves. */
 	public static final class FemaleTitan {
 		public int roundhouseCooldown = 50;
-		public double roundhouseDamage = 14.0; // v0.17.7 City tier: was 34
+		public double roundhouseDamage = 17.0; // v0.17.7 City tier: was 34 -- v0.18.7 low A tier: 14
 		public double roundhouseRadius = 4.0;
 		public double roundhouseKnockback = 2.4;
 		public int axeKickCooldown = 140;
-		public double axeKickDamage = 15.0; // v0.17.7 City tier: was 42
+		public double axeKickDamage = 18.0; // v0.17.7 City tier: was 42 -- v0.18.7 low A tier: 15
 		public double axeKickRadius = 3.0;
 		public int sweepKickCooldown = 160;
-		public double sweepKickDamage = 12.0; // v0.17.7 City tier: was 24
+		public double sweepKickDamage = 15.0; // v0.17.7 City tier: was 24 -- v0.18.7 low A tier: 12
 		public double sweepKickRadius = 6.0;
 		/** Slowness III on what the sweep hits, this long. */
 		public int sweepKickSlowTicks = 60;
@@ -397,24 +400,24 @@ public final class TitanShifterConfig {
 	public static final class BeastTitan {
 		public int fastballCooldown = 160;
 		/** Pitcher's Fastball: damage a stone, stones in the spray, at most this many of one pitch on one target. */
-		public double fastballDamage = 11.0; // v0.17.7 City tier: was 9 (at most 3 stones on one target)
+		public double fastballDamage = 12.0; // v0.17.7 City tier: was 9 (at most 3 stones on one target) -- v0.18.7 low A tier: 11
 		public int fastballStones = 14;
 		public int fastballPerTarget = 3;
 		/** Stone speed (blocks a tick) and life (ticks) -- about 80 blocks. */
 		public double fastballSpeed = 3.1;
 		public int fastballLife = 28;
 		public int rockScatterCooldown = 160;
-		public double rockScatterDamage = 12.0; // v0.17.7 City tier: was 18
+		public double rockScatterDamage = 15.0; // v0.17.7 City tier: was 18 -- v0.18.7 low A tier: 12
 		/** Rock Scatter: chunks flung, reach of the cone (blocks), cos of its half-angle. */
 		public int scatterChunks = 18;
 		public double scatterRange = 12.0;
 		public double scatterCone = 0.7;
 		public int boulderThrowCooldown = 200;
 		/** Full damage within boulderThrowRadius of the impact, half (shrapnel) out to twice that. */
-		public double boulderThrowDamage = 28.0; // v0.17.7 City tier: was 45 (a signature: ultimate range; shrapnel half, 14)
+		public double boulderThrowDamage = 30.0; // v0.17.7 City tier: was 45 (a signature: ultimate range; shrapnel half, 15) -- v0.18.7 low A tier: 28
 		public double boulderThrowRadius = 4.0;
 		public int boulderVolleyCooldown = 280;
-		public double boulderVolleyDamage = 13.0; // v0.17.7 City tier: was 20
+		public double boulderVolleyDamage = 15.0; // v0.17.7 City tier: was 20 -- v0.18.7 low A tier: 13
 		public double boulderVolleyRadius = 2.5;
 		/** The most rocks in flight at once (every Beast together); a damaging rock always flies. */
 		public int maxRocksInFlight = 180;
@@ -532,6 +535,14 @@ public final class TitanShifterConfig {
 					"attackTitan.dropkickDamage", "armoredTitan.elbowDamage", "armoredTitan.groundPoundDamage",
 					"armoredTitan.shoulderChargeDamage", "femaleTitan.roundhouseDamage", "femaleTitan.axeKickDamage",
 					"femaleTitan.sweepKickDamage", "beastTitan.fastballDamage", "beastTitan.rockScatterDamage",
+					"beastTitan.boulderThrowDamage", "beastTitan.boulderVolleyDamage")
+			// v0.18.7 (user: "buff titans damage to be on the lower spectrum of A tier like cyborgs powers"): every move damage key
+			// to Cyborg's numbers (health, armour, cooldowns and shifting untouched)
+			.reset(8, "v0.18.7 Titan damage at the low end of A tier", "damage.punch", "damage.heavyPunch", "damage.kick", "damage.stomp",
+					"damage.heavySmash", "damage.leapLanding", "abilities.biteDamage", "human.titanArmDamage", "human.bladeDamage",
+					"human.steamBurstDamage", "attackTitan.uppercutDamage", "attackTitan.dropkickDamage", "armoredTitan.elbowDamage",
+					"armoredTitan.groundPoundDamage", "armoredTitan.shoulderChargeDamage", "femaleTitan.roundhouseDamage",
+					"femaleTitan.axeKickDamage", "femaleTitan.sweepKickDamage", "beastTitan.fastballDamage", "beastTitan.rockScatterDamage",
 					"beastTitan.boulderThrowDamage", "beastTitan.boulderVolleyDamage")
 			.build();
 

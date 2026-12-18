@@ -222,6 +222,27 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7 (user: "lower adam warlocks regeneration to regen 1"): 1 health on each 50th tick, nothing between (step sizes, not totals). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void regenerationIsRegenOne(GameTestHelper helper) {
+		ServerPlayer p = warlock(helper, 1.5, 1.5);
+		helper.assertTrue(AdamWarlockConfig.REGEN_INTERVAL == 50, "Regeneration I: every 50 ticks");
+		p.setHealth(20f);
+		p.tickCount = 100; // a 50th tick
+		float before = p.getHealth();
+		AdamWarlock.tickBody(p);
+		helper.assertTrue(close(p.getHealth() - before, 1f), "1 health on a 50th tick, got " + (p.getHealth() - before));
+		for (int t : new int[] { 120, 140, 160 }) { // 40th ticks (the old rate) and others: nothing
+			p.tickCount = t;
+			before = p.getHealth();
+			AdamWarlock.tickBody(p);
+			helper.assertTrue(close(p.getHealth() - before, 0f), "nothing on tick " + t + ", got " + (p.getHealth() - before));
+		}
+		AdamWarlock.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void perfectBodyAndEnergyAbsorption(GameTestHelper helper) {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);

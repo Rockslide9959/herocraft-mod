@@ -150,6 +150,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.15.15: the Mark 5 suitcase build / fold and the Marks 2-7 C retract keep their pieces in the slots while the
 		// texels come and go -- a region whose texels are all gone shows the skin's outer layer again (IronManSkinOverlay)
 		if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof SuperheroArmorItem
+				&& !com.projecthero.mod.rogue.RogueItems.wornIn(player, EquipmentSlot.HEAD) // v0.18.7: her head piece draws nothing; your own hair shows
 				&& !helmetRetracted(player)
 				&& !com.projecthero.mod.client.ironman.IronManSkinOverlay.bare(player, com.projecthero.mod.client.ironman.IronManSkinOverlay.HAT)) {
 			model.hat.visible = false;

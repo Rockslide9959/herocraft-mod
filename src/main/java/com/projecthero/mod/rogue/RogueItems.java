@@ -15,9 +15,18 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 
-/** v0.18.2 Rogue's craftable suit: green and yellow, a brown jacket, the white streak. A costume like Wolverine's: anyone can wear it. */
+/**
+ * v0.18.2 Rogue's craftable suit: green and yellow, a brown jacket. A costume like Wolverine's: anyone can wear it.
+ *
+ * <p>v0.18.7 (user: "use this rogue skin for the rogue suit model: https://www.planetminecraft.com/skin/anna-marie-rogue/ remove the normal
+ * skin from the skin and the hair so the player can see their skin with the suit"): the suit is that borrowed PlanetMinecraft skin
+ * ("Anna Marie - Rogue", download/file/12680623, slim arms; ships publicly), drawn over the wearer's own skin as a costume layer
+ * ({@code client.quirk.QuirkCostume}, slim or wide arms by the wearer's model), never by the GeckoLib armour layer. Her face and hair are
+ * gone, so the wearer's own head, face and hair show; the head piece draws nothing. With her gloves off (V) the {@code _bare} textures
+ * leave the forearms and hands bare. Textures: {@code scratchpad/rogue/make_rogue_suit_v2.js}. Stats unchanged.
+ */
 public final class RogueItems {
-	/** Hair, jacket, leggings, boots. */
+	/** Head piece, jacket, leggings, boots. */
 	public static List<SuperheroArmorItem> SUIT = List.of();
 
 	private RogueItems() {
@@ -44,6 +53,25 @@ public final class RogueItems {
 		public String armorSetId() {
 			return "rogue";
 		}
+	}
+
+	/** v0.18.7: the costume skin for a wide or slim wearer, gloves on or off. */
+	public static net.minecraft.resources.ResourceLocation texture(boolean slim, boolean bare) {
+		return ProjectHeroMod.id("textures/entity/rogue/suit_" + (slim ? "slim" : "wide") + (bare ? "_bare" : "") + ".png");
+	}
+
+	public static boolean wornIn(net.minecraft.world.entity.LivingEntity e, net.minecraft.world.entity.EquipmentSlot slot) {
+		return e.getItemBySlot(slot).getItem() instanceof Piece;
+	}
+
+	public static boolean anyWorn(net.minecraft.world.entity.LivingEntity e) {
+		for (net.minecraft.world.entity.EquipmentSlot s : new net.minecraft.world.entity.EquipmentSlot[] { net.minecraft.world.entity.EquipmentSlot.HEAD,
+				net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET }) {
+			if (wornIn(e, s)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
