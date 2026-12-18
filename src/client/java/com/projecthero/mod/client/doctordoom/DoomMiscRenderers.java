@@ -38,15 +38,24 @@ public final class DoomMiscRenderers {
 			float t = e.tickCount + pt;
 			int rgb = switch (e.kind()) {
 				case DoomCoreEntity.TETHER -> 0xB050FF;
-				case DoomCoreEntity.LOCK -> 0xFFC840;
+				case DoomCoreEntity.LOCK, DoomCoreEntity.AEGIS -> 0xFFC840;
+				case DoomCoreEntity.INCURSION -> 0xC060FF;
 				default -> 0x40FF70;
 			};
+			int beam = e.kind() == DoomCoreEntity.ANCHOR ? 0x40FF70 : e.kind() == DoomCoreEntity.INCURSION ? 0xB050FF
+					: e.kind() == DoomCoreEntity.LOCK ? 0xFFC840 : -1;
 			if (e.hurtTime > 0) {
 				rgb = 0xFFFFFF;
 			}
-			float s = (e.kind() == DoomCoreEntity.ANCHOR ? 0.9f : 0.6f) * (1f + 0.08f * Mth.sin(t * 0.3f));
+			float s = (e.kind() == DoomCoreEntity.ANCHOR || e.kind() == DoomCoreEntity.INCURSION ? 0.9f : 0.6f) * (1f + 0.08f * Mth.sin(t * 0.3f));
 			pose.pushPose();
 			pose.translate(0, e.getBbHeight() * 0.5, 0);
+			if (beam >= 0) {
+				beacon(buffers.getBuffer(RenderType.lightning()), pose.last().pose(), t, beam); // v0.18.8: seen from afar
+			}
+			if (e.kind() == DoomCoreEntity.AEGIS) {
+				pose.scale(1.1f, 2.4f, 1.1f); // a tall shard to hide behind
+			}
 			pose.mulPose(Axis.YP.rotationDegrees(t * 3f));
 			pose.mulPose(Axis.XP.rotationDegrees(Mth.sin(t * 0.05f) * 20f));
 			octahedron(buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE)), pose.last(), s, rgb, 230);
@@ -58,6 +67,30 @@ public final class DoomMiscRenderers {
 		@Override
 		public ResourceLocation getTextureLocation(DoomCoreEntity e) {
 			return CORE;
+		}
+
+		@Override
+		public boolean shouldRender(DoomCoreEntity e, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
+			return e.kind() == DoomCoreEntity.ANCHOR || e.kind() == DoomCoreEntity.INCURSION || e.kind() == DoomCoreEntity.LOCK
+					|| super.shouldRender(e, f, x, y, z);
+		}
+
+		/** v0.18.8: an anchor's / incursion's beacon: a soft column of light 160 blocks up, so the objective reads from far away. */
+		private static void beacon(VertexConsumer vc, Matrix4f m, float t, int rgb) {
+			int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+			float top = 160f, pulse = 0.8f + 0.2f * Mth.sin(t * 0.15f);
+			for (int layer = 0; layer < 2; layer++) {
+				float w = layer == 0 ? 0.25f : 0.7f;
+				int a = (int) ((layer == 0 ? 170 : 55) * pulse);
+				for (int side = 0; side < 4; side++) {
+					float a0 = (float) (side * Math.PI / 2 + t * 0.02f), a1 = (float) ((side + 1) * Math.PI / 2 + t * 0.02f);
+					float x0 = Mth.cos(a0) * w, z0 = Mth.sin(a0) * w, x1 = Mth.cos(a1) * w, z1 = Mth.sin(a1) * w;
+					lv(vc, m, x0, 0, z0, r, g, b, a);
+					lv(vc, m, x1, 0, z1, r, g, b, a);
+					lv(vc, m, x1, top, z1, r, g, b, 0);
+					lv(vc, m, x0, top, z0, r, g, b, 0);
+				}
+			}
 		}
 	}
 
@@ -178,6 +211,10 @@ public final class DoomMiscRenderers {
 				case DoomProjectileEntity.CLONE_BOLT -> {
 					rgb = 0x80FFA0;
 					s = 0.25f;
+				}
+				case DoomProjectileEntity.HEXFIRE -> {
+					rgb = 0x30FF60;
+					s = 0.6f;
 				}
 				default -> {
 					rgb = 0x40FF70;

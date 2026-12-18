@@ -109,6 +109,20 @@ public final class DoomClockEvent extends EventInstance {
 	private long platformSpoolAt = -1;
 	private UUID earnedBy;
 	private final EventBossBar bar;
+	// v0.18.8: strikes, incursions, sound of time, the arena
+	private int strikesDone;
+	private UUID incursionRift, incursionCore;
+	private BlockPos incursionPos;
+	private long incursionUntil = -1, incursionWaveAt;
+	private double incursionStrike;
+	private int incursionIndex;
+	private int tollsPending;
+	private long nextTollAt;
+	private long lastHour = -1;
+	private long lastSecond = -1;
+	private boolean obelisks;
+	private float earlyScale = 1f;
+	private boolean hudDirty = true;
 
 	public DoomClockEvent(UUID id) {
 		super(id);
@@ -295,7 +309,236 @@ public final class DoomClockEvent extends EventInstance {
 		if (now % 40 < 10) {
 			sendSky(server);
 		}
+		if (hudDirty || now % 40 < 10) {
+			sendHud(server);
+		}
 		tickPlatformSpool(level, now);
+		tickTolls(level, now);
+		if (stage == Stage.FINALE && now % 40 < 10) {
+			arenaBoundary(level);
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.8 the sound of time
+
+	private void tickTolls(ServerLevel level, long now) {
+		if (tollsPending > 0 && now >= nextTollAt) {
+			tollsPending--;
+			nextTollAt = now + 24;
+			for (ServerPlayer p : level.players()) {
+				level.playSound(null, p.getX(), p.getY() + 8, p.getZ(), SoundEvents.BELL_BLOCK, net.minecraft.sounds.SoundSource.AMBIENT, 2.0f, 0.5f);
+				level.playSound(null, p.getX(), p.getY() + 8, p.getZ(), SoundEvents.BELL_RESONATE, net.minecraft.sounds.SoundSource.AMBIENT, 1.0f, 0.5f);
+			}
+		}
+		if (stage != Stage.CLOCK && stage != Stage.THRONE) {
+			return;
+		}
+		// a soft toll every in-game hour of clock
+		long hour = (long) (clockLeft / 1000.0);
+		if (lastHour >= 0 && hour < lastHour && clockLeft > 0) {
+			for (ServerPlayer p : level.players()) {
+				level.playSound(null, p.getX(), p.getY() + 6, p.getZ(), SoundEvents.BELL_BLOCK, net.minecraft.sounds.SoundSource.AMBIENT, 0.6f, 0.6f);
+			}
+		}
+		lastHour = hour;
+		// the last real minute: a tick every second, louder at the end
+		double realLeft = clockLeft / Math.max(0.01, clockRate());
+		long sec = (long) Math.ceil(realLeft / 20.0);
+		if (realLeft <= 60 * 20 && sec != lastSecond && clockLeft > 0) {
+			float vol = 0.4f + 0.6f * (float) (1.0 - realLeft / 1200.0);
+			for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+				p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.NOTE_BLOCK_HAT.value(), net.minecraft.sounds.SoundSource.AMBIENT, vol,
+						sec % 2 == 0 ? 0.5f : 0.6f);
+			}
+		}
+		lastSecond = sec;
+	}
+
+	// ---------------------------------------------------------------- v0.18.8 strikes of the clock and incursions
+
+	/** The clock strikes ({@code i} = 0..3: IX, X, XI, the final hour): three tolls, a title, and an Incursion opens. */
+	private void strike(ServerLevel level, int i) {
+		MinecraftServer server = level.getServer();
+		tollsPending = 3;
+		nextTollAt = level.getGameTime();
+		titleAll(server, Component.translatable("title.projecthero.doom_clock.strike." + i).withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD),
+				Component.translatable("title.projecthero.doom_clock.strike.sub").withStyle(ChatFormatting.LIGHT_PURPLE));
+		doomSays(server, "strike" + i);
+		for (ServerPlayer p : level.players()) {
+			DoomFx.shake(level, p.position(), 0.5f, 30, 4);
+		}
+		if (incursionUntil < 0) {
+			openIncursion(level, i);
+		}
+		hudDirty = true;
+		sendSky(server);
+	}
+
+	private void openIncursion(ServerLevel level, int strikeIndex) {
+		BlockPos at = focusPos(level);
+		BlockPos site = DoomStructures.findSite(level, at, DoomTuning.INCURSION_MIN, DoomTuning.INCURSION_MAX, 2, 6, level.random);
+		if (site == null) {
+			int x = at.getX() + DoomTuning.INCURSION_MIN, z = at.getZ();
+			site = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+		}
+		incursionPos = site;
+		incursionIndex = strikeIndex;
+		incursionStrike = DoomTuning.STRIKES_AT[strikeIndex];
+		incursionUntil = level.getGameTime() + DoomTuning.INCURSION_LIFE;
+		incursionWaveAt = level.getGameTime() + 40;
+		Vec3 c = Vec3.atBottomCenterOf(site);
+		DoomRiftEntity r = DoomRiftEntity.open(level, c.add(0, 3, 0), 3.2f, null, 0, "").life(DoomTuning.INCURSION_LIFE + 200);
+		incursionRift = r.getUUID();
+		int n = Math.max(1, overworldPlayers(level).size());
+		DoomCoreEntity core = DoomCoreEntity.spawn(level, DoomCoreEntity.INCURSION, c.add(0, 2.2, 0),
+				DoomTuning.INCURSION_HEALTH + DoomTuning.INCURSION_HEALTH_PER * (n - 1), id());
+		incursionCore = core.getUUID();
+		tellAll(level.getServer(), Component.translatable("message.projecthero.doom_clock.incursion", site.getX(), site.getY(), site.getZ(),
+				DoomTuning.INCURSION_LIFE / 1200).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+		hudDirty = true;
+	}
+
+	private void tickIncursion(ServerLevel level, long now) {
+		if (incursionUntil < 0) {
+			return;
+		}
+		if (now >= incursionUntil) {
+			endIncursion(level, false);
+			return;
+		}
+		if (now >= incursionWaveAt && incursionPos != null) {
+			incursionWaveAt = now + DoomTuning.INCURSION_WAVE;
+			int n = Math.max(1, overworldPlayers(level).size());
+			Vec3 c = Vec3.atBottomCenterOf(incursionPos);
+			int bots = Math.min(6, 2 + n);
+			for (int i = 0; i < bots && ownedAlive(level) < DoomTuning.MAX_EVENT_MOBS; i++) {
+				double a = i * Math.PI * 2 / bots + level.random.nextDouble();
+				DoombotEntity b = DoombotEntity.spawn(level, c.add(Math.cos(a) * 3, 2, Math.sin(a) * 3), DoombotEntity.roleFor(i, 1.0 - clockFraction()));
+				if (b != null) {
+					own(b);
+				}
+			}
+			// the later strikes send a variant boss through with the first wave
+			if (incursionIndex >= 2 && now < incursionUntil - DoomTuning.INCURSION_LIFE + DoomTuning.INCURSION_WAVE) {
+				Mob v = DoomVariants.spawn(level, DoomVariants.POOL.get(level.random.nextInt(DoomVariants.POOL.size())), c.add(0, 1, 0), false);
+				if (v != null) {
+					own(v);
+					noteVariant(v);
+				}
+			}
+			DoomFx.sound(level, c, SoundEvents.WITHER_SHOOT, 1.4f, 0.5f);
+		}
+	}
+
+	/** The incursion ends: sealed (its core broken) turns the clock back; missed (time ran out) pushes it on. */
+	private void endIncursion(ServerLevel level, boolean sealed) {
+		MinecraftServer server = level.getServer();
+		double before = clockLeft;
+		clockLeft = DoomTuning.afterIncursion(clockLeft, sealed, incursionStrike);
+		int hours = (int) Math.round(Math.abs(clockLeft - before) / 1000.0);
+		if (incursionRift != null && level.getEntity(incursionRift) instanceof DoomRiftEntity r) {
+			r.close(level);
+		}
+		if (incursionCore != null && level.getEntity(incursionCore) instanceof DoomCoreEntity c && c.isAlive()) {
+			c.discard();
+		}
+		incursionRift = null;
+		incursionCore = null;
+		incursionUntil = -1;
+		if (sealed) {
+			titleAll(server, Component.translatable("title.projecthero.doom_clock.sealed").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+					Component.translatable("title.projecthero.doom_clock.sealed.sub", hours).withStyle(ChatFormatting.GRAY));
+			doomSays(server, "incursion_sealed");
+		} else {
+			titleAll(server, Component.translatable("title.projecthero.doom_clock.missed").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD),
+					Component.translatable("title.projecthero.doom_clock.missed.sub", hours).withStyle(ChatFormatting.GRAY));
+			doomSays(server, "incursion_missed");
+		}
+		for (ServerPlayer p : level.players()) {
+			level.playSound(null, p.blockPosition(), sealed ? SoundEvents.BEACON_DEACTIVATE : SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE,
+					0.8f, sealed ? 1.4f : 0.5f);
+		}
+		hudDirty = true;
+	}
+
+	// ---------------------------------------------------------------- v0.18.8 the finale arena
+
+	/** Twelve Latverian obelisks round the Great Rift (TempBlocks: air and natural ground only, all put back). */
+	private void buildObelisks(ServerLevel level, BlockPos centre) {
+		if (obelisks) {
+			return;
+		}
+		obelisks = true;
+		for (int i = 0; i < DoomTuning.OBELISKS; i++) {
+			double a = i * Math.PI * 2 / DoomTuning.OBELISKS;
+			int x = (int) Math.round(centre.getX() + Math.cos(a) * DoomTuning.OBELISK_RADIUS);
+			int z = (int) Math.round(centre.getZ() + Math.sin(a) * DoomTuning.OBELISK_RADIUS);
+			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			if (Math.abs(y - centre.getY()) > 16) {
+				continue;
+			}
+			BlockPos base = new BlockPos(x, y, z);
+			for (int h = 0; h < 4; h++) {
+				temp.place(level, base.above(h), (h == 3 ? net.minecraft.world.level.block.Blocks.CHISELED_POLISHED_BLACKSTONE
+						: net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_BRICKS).defaultBlockState());
+			}
+			temp.place(level, base.above(4), net.minecraft.world.level.block.Blocks.SOUL_LANTERN.defaultBlockState());
+		}
+	}
+
+	/** The arena's edge: a green ring of light at the fighting radius. */
+	private void arenaBoundary(ServerLevel level) {
+		Entity d = doomId == null ? null : level.getEntity(doomId);
+		Vec3 c = greatRiftPos == null ? null : Vec3.atBottomCenterOf(greatRiftPos);
+		if (c == null) {
+			return;
+		}
+		DoomFx.ring(level, DoomFx.GREEN, c.add(0, 1.2, 0), DoomTuning.FINALE_RADIUS, 120);
+		if (d != null) {
+			for (ServerPlayer p : level.players()) {
+				if (p.distanceTo(d) > DoomTuning.FINALE_RADIUS && p.distanceTo(d) < DoomTuning.FINALE_RADIUS + 32) {
+					p.displayClientMessage(Component.translatable("message.projecthero.doom_clock.outside").withStyle(ChatFormatting.YELLOW), true);
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.8 the HUD
+
+	private void sendHud(MinecraftServer server) {
+		hudDirty = false;
+		int st = switch (stage) {
+			case OPENING -> 0;
+			case CLOCK -> 1;
+			case THRONE -> 2;
+			case FINALE -> 3;
+			case GOD -> 4;
+		};
+		List<Long> standing = new ArrayList<>();
+		for (Anchor a : anchors) {
+			if (!a.down && a.pos != null) {
+				standing.add(a.pos.asLong());
+			}
+		}
+		int embState = embassy == null ? 0 : hintsGiven >= 2 || vaultOpen ? 2 : hintsGiven >= 1 ? 1 : 0;
+		long emb = DoomClockPayload.NONE;
+		if (embassy != null && embState == 2) {
+			emb = embassy.asLong();
+		} else if (embassy != null && embState == 1) {
+			emb = new BlockPos(Math.round(embassy.getX() / 64f) * 64, embassy.getY(), Math.round(embassy.getZ() / 64f) * 64).asLong();
+		}
+		long now = server.overworld().getGameTime();
+		int cold = (int) Math.max(0, Math.min(Integer.MAX_VALUE, platformColdUntil - now));
+		Entity doom = doomId == null ? null : server.overworld().getEntity(doomId);
+		DoomClockPayload pl = new DoomClockPayload(true, (float) clockFraction(), (float) clockRate(), st, anchorsDown, DoomTuning.ANCHOR_AT.length, standing,
+				embState, emb, vaultOpen, cold, (float) DoomTuning.earlyScale(clockFraction()),
+				incursionUntil >= 0 && incursionPos != null ? incursionPos.asLong() : DoomClockPayload.NONE,
+				incursionUntil >= 0 ? (int) Math.max(0, incursionUntil - now) : 0, greatRiftPos == null ? DoomClockPayload.NONE : greatRiftPos.asLong(),
+				stage == Stage.FINALE && doom != null ? doom.blockPosition().asLong() : DoomClockPayload.NONE);
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			boolean show = p.level().dimension() == Level.OVERWORLD || p.level().dimension() == ThroneWorld.DIMENSION;
+			ServerPlayNetworking.send(p, show ? pl : DoomClockPayload.off());
+		}
 	}
 
 	private void opening(ServerLevel level) {
@@ -347,6 +590,11 @@ public final class DoomClockEvent extends EventInstance {
 			embassyGuardsAt = now + DoomTuning.GUARD_TOPUP;
 			guard(level, embassy, 3, true);
 		}
+		// v0.18.8: the clock strikes at 75 / 50 / 25 / 10% (each once), opening an Incursion
+		while (strikesDone < DoomTuning.STRIKES_AT.length && f <= DoomTuning.STRIKES_AT[strikesDone]) {
+			strike(level, strikesDone++);
+		}
+		tickIncursion(level, now);
 		// the great rift opens near the end
 		if (f <= DoomTuning.GREAT_RIFT_AT && greatRift == null) {
 			openGreatRift(level);
@@ -494,6 +742,14 @@ public final class DoomClockEvent extends EventInstance {
 	/** One of the event's cores died (an anchor or the Embassy lock). */
 	public void onCoreDestroyed(ServerLevel level, DoomCoreEntity core) {
 		MinecraftServer server = level.getServer();
+		hudDirty = true;
+		if (core.kind() == DoomCoreEntity.INCURSION) {
+			if (core.getUUID().equals(incursionCore)) {
+				incursionCore = null;
+				endIncursion(level, true);
+			}
+			return;
+		}
 		if (core.kind() == DoomCoreEntity.LOCK) {
 			vaultOpen = true;
 			lockCore = null;
@@ -616,7 +872,12 @@ public final class DoomClockEvent extends EventInstance {
 		if (god) {
 			doom.becomeGod(fraction);
 		} else {
+			// v0.18.8: the earlier you strike, the weaker he is
+			earlyScale = (float) DoomTuning.earlyScale(clockFraction());
+			doom.rescale(earlyScale);
 			doom.arrive();
+			tellAll(server, Component.translatable("message.projecthero.doom_clock.early_strength", Math.round(earlyScale * 100))
+					.withStyle(ChatFormatting.GREEN));
 		}
 		throne.addFreshEntity(doom);
 		doomId = doom.getUUID();
@@ -656,6 +917,9 @@ public final class DoomClockEvent extends EventInstance {
 				earlyLoss(overworld, doom);
 			}
 		}
+		if (!god) {
+			tickIncursion(overworld, now); // an Incursion left open on Earth keeps counting down
+		}
 		// the clock still runs out while the early fight goes on
 		if (!god && clockLeft <= 0) {
 			sendAllHome(server);
@@ -688,6 +952,9 @@ public final class DoomClockEvent extends EventInstance {
 				: Vec3.atBottomCenterOf(ThroneWorld.ORIGIN).add(0, 3, 0);
 		doom.moveTo(at.x, at.y, at.z, 0f, 0f);
 		doom.configure(id(), Math.max(1, fighters.size()), stage != Stage.THRONE, stage == Stage.THRONE);
+		if (stage == Stage.THRONE) {
+			doom.rescale(earlyScale);
+		}
 		if (god) {
 			doom.becomeGod(doomFraction);
 		} else {
@@ -762,6 +1029,12 @@ public final class DoomClockEvent extends EventInstance {
 		stage = Stage.FINALE;
 		stageSince = now;
 		clockLeft = 0;
+		if (incursionUntil >= 0) {
+			endIncursion(level, false);
+			clockLeft = 0;
+		}
+		hudDirty = true;
+		buildObelisks(level, greatRiftPos);
 		DoctorDoomEntity doom = DoomEntityTypes.DOCTOR_DOOM.create(level);
 		if (doom == null) {
 			return;
@@ -963,8 +1236,16 @@ public final class DoomClockEvent extends EventInstance {
 		}
 		temp.restore(overworld);
 		bar.clear(overworld);
+		if (incursionRift != null && overworld.getEntity(incursionRift) instanceof DoomRiftEntity r) {
+			r.discard();
+		}
+		if (incursionCore != null && overworld.getEntity(incursionCore) instanceof DoomCoreEntity c) {
+			c.discard();
+		}
+		incursionUntil = -1;
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			ServerPlayNetworking.send(p, new DoomSkyPayload(false, 0f, 0));
+			ServerPlayNetworking.send(p, DoomClockPayload.off());
 		}
 		doomId = null;
 	}
@@ -1004,7 +1285,7 @@ public final class DoomClockEvent extends EventInstance {
 		int st = stage == Stage.FINALE || stage == Stage.GOD ? 1 : 0;
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			boolean on = p.level().dimension() == Level.OVERWORLD;
-			ServerPlayNetworking.send(p, new DoomSkyPayload(on, intensity, st));
+			ServerPlayNetworking.send(p, new DoomSkyPayload(on, intensity, st, strikesDone));
 		}
 	}
 
@@ -1059,6 +1340,33 @@ public final class DoomClockEvent extends EventInstance {
 		anchorsDown++;
 	}
 
+	public int strikesDone() {
+		return strikesDone;
+	}
+
+	public boolean incursionOpen() {
+		return incursionUntil >= 0;
+	}
+
+	/** Test / film hook: the clock strikes now (the next strike), opening its Incursion. */
+	public void debugStrike(ServerLevel level) {
+		if (strikesDone < DoomTuning.STRIKES_AT.length) {
+			clockLeft = Math.min(clockLeft, DoomTuning.CLOCK_TICKS * DoomTuning.STRIKES_AT[strikesDone]);
+			strike(level, strikesDone++);
+		}
+	}
+
+	/** Test hook: ends the open Incursion, sealed or missed. */
+	public void debugEndIncursion(ServerLevel level, boolean sealed) {
+		if (incursionUntil >= 0) {
+			endIncursion(level, sealed);
+		}
+	}
+
+	public BlockPos incursionPos() {
+		return incursionPos;
+	}
+
 	/** Test / film hook: raises the Embassy at {@code site} with its vault already open. */
 	public void debugEmbassyAt(ServerLevel level, BlockPos site) {
 		embassy = site;
@@ -1078,6 +1386,17 @@ public final class DoomClockEvent extends EventInstance {
 
 	public void debugStage(Stage s) {
 		stage = s;
+	}
+
+	/** A v0.18.7 save: count the strikes already passed so an old clock doesn't strike four times at once. */
+	private static int struckBefore(double fraction) {
+		int n = 0;
+		for (double s : DoomTuning.STRIKES_AT) {
+			if (fraction <= s) {
+				n++;
+			}
+		}
+		return n;
 	}
 
 	// ---------------------------------------------------------------- save
@@ -1149,6 +1468,21 @@ public final class DoomClockEvent extends EventInstance {
 		if (earnedBy != null) {
 			tag.putUUID("EarnedBy", earnedBy);
 		}
+		tag.putInt("Strikes", strikesDone);
+		if (incursionRift != null) {
+			tag.putUUID("IncRift", incursionRift);
+		}
+		if (incursionCore != null) {
+			tag.putUUID("IncCore", incursionCore);
+		}
+		if (incursionPos != null) {
+			tag.put("IncPos", NbtUtils.writeBlockPos(incursionPos));
+		}
+		tag.putLong("IncUntil", incursionUntil);
+		tag.putDouble("IncStrike", incursionStrike);
+		tag.putInt("IncIndex", incursionIndex);
+		tag.putBoolean("Obelisks", obelisks);
+		tag.putFloat("EarlyScale", earlyScale);
 	}
 
 	@Override
@@ -1201,6 +1535,16 @@ public final class DoomClockEvent extends EventInstance {
 		pendingTemp = TempBlocks.copy(tag, "Temp");
 		throneRewritten = tag.getBoolean("Rewritten");
 		earnedBy = tag.hasUUID("EarnedBy") ? tag.getUUID("EarnedBy") : null;
+		strikesDone = tag.contains("Strikes") ? tag.getInt("Strikes") : struckBefore(clockLeft / DoomTuning.CLOCK_TICKS);
+		incursionRift = tag.hasUUID("IncRift") ? tag.getUUID("IncRift") : null;
+		incursionCore = tag.hasUUID("IncCore") ? tag.getUUID("IncCore") : null;
+		incursionPos = NbtUtils.readBlockPos(tag, "IncPos").orElse(null);
+		incursionUntil = tag.contains("IncUntil") ? tag.getLong("IncUntil") : -1;
+		incursionStrike = tag.getDouble("IncStrike");
+		incursionIndex = tag.getInt("IncIndex");
+		obelisks = tag.getBoolean("Obelisks");
+		earlyScale = tag.contains("EarlyScale") ? tag.getFloat("EarlyScale") : 1f;
 		lastTime = -1;
+		hudDirty = true;
 	}
 }

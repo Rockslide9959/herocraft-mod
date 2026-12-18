@@ -60,6 +60,20 @@ public class DoomRiftEntity extends Entity {
 		return r;
 	}
 
+	/** v0.18.8: how long it stays open (ticks); the incursion rifts and set-piece rifts set their own. */
+	public DoomRiftEntity life(int ticks) {
+		life = ticks;
+		return this;
+	}
+
+	/** v0.18.8: closes it now (an incursion sealed or collapsed). */
+	public void close(ServerLevel level) {
+		float s = size();
+		DoomFx.forced(level, DoomFx.RIFT_BIG, getX(), getY() + 1.5 * s, getZ(), 40, 0.4 * s, 1.0 * s, 0.4 * s, 0.1);
+		DoomFx.sound(level, position(), SoundEvents.BEACON_DEACTIVATE, 1.5f, 0.6f);
+		discard();
+	}
+
 	public float size() {
 		return entityData.get(SIZE);
 	}
@@ -116,9 +130,11 @@ public class DoomRiftEntity extends Entity {
 				e.noteVariant(v);
 			}
 		}
+		double gone = e == null ? 0.0 : 1.0 - e.clockFraction();
 		for (int i = 0; i < bots; i++) {
 			double a = i * Math.PI * 2 / Math.max(1, bots) + random.nextDouble();
-			DoombotEntity b = DoombotEntity.spawn(level, at.add(Math.cos(a) * 1.5, 0.5, Math.sin(a) * 1.5), false);
+			// v0.18.8: strike teams by role -- a Bruiser from day 2, a Sentinel from day 4
+			DoombotEntity b = DoombotEntity.spawn(level, at.add(Math.cos(a) * 1.5, 0.5, Math.sin(a) * 1.5), DoombotEntity.roleFor(i, gone));
 			if (b != null && e != null) {
 				e.own(b);
 			}

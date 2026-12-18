@@ -1,5 +1,7 @@
 # Doctor Doom and the Doomsday Clock (v0.18.7)
 
+> **v0.18.8 revamp:** the numbers, moves, HUD, strikes/Incursions, Doombot roles, per-phase looks and cutscenes changed. `docs/DOCTOR_DOOM_DESIGN.md` is the current spec; where this file disagrees (80% hit cap, 12000 HP, 60% early Doom, the move lists), the design doc wins.
+
 User: "I want to add doctor doom to my mod... He should be the hardest boss in the mod. I want it to be inspired by his comic
 powers and the mcu doomsday movie". Picks: a world event, started after **any 3 big bosses**, a fight that uses "tech, magic,
 variants and allies and then the god... in phases", reward decided later (a trophy shard for now).

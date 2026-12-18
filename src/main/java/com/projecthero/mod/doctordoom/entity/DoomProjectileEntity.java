@@ -34,7 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * Never saved; nothing it does touches a block.
  */
 public class DoomProjectileEntity extends Entity {
-	public static final byte BOLT = 0, BLAST = 1, MISSILE = 2, STAR = 3, CLONE_BOLT = 4;
+	/** v0.18.8: HEXFIRE -- the Dark Dimension gate's falling mystic fire (straight down, its landing ring drawn the whole way). */
+	public static final byte BOLT = 0, BLAST = 1, MISSILE = 2, STAR = 3, CLONE_BOLT = 4, HEXFIRE = 5;
 	private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(DoomProjectileEntity.class, EntityDataSerializers.BYTE);
 
 	private UUID ownerId, targetId;
@@ -108,11 +109,14 @@ public class DoomProjectileEntity extends Entity {
 		byte k = kind();
 		Vec3 from = position();
 		Vec3 to;
-		if (k == MISSILE || k == STAR) {
+		if (k == MISSILE || k == STAR || k == HEXFIRE) {
 			float t = Math.min(1f, age / (float) flight);
 			Vec3 flat = start.lerp(dest, t);
 			double arc = k == MISSILE ? Math.sin(t * Math.PI) * Math.max(4, start.distanceTo(dest) * 0.35) : 0;
-			to = k == STAR ? start.lerp(dest, t * t) : flat.add(0, arc, 0);
+			to = k == STAR || k == HEXFIRE ? start.lerp(dest, t * t) : flat.add(0, arc, 0);
+			if (k == HEXFIRE && age % 3 == 0) {
+				DoomFx.ring(level, DoomFx.RED, dest.add(0, 0.15, 0), 2.2, 14);
+			}
 			setPos(to.x, to.y, to.z);
 			trail(level, k, to);
 			if (t >= 1f) {
@@ -168,6 +172,10 @@ public class DoomProjectileEntity extends Entity {
 				DoomFx.forced(level, DoomFx.GOLD, at.x, at.y, at.z, 4, 0.2, 0.2, 0.2, 0.0);
 				DoomFx.forced(level, ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0.1, 0.1, 0.1, 0.02);
 			}
+			case HEXFIRE -> {
+				DoomFx.forced(level, DoomFx.GREEN_BIG, at.x, at.y, at.z, 3, 0.2, 0.2, 0.2, 0.0);
+				DoomFx.forced(level, ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0.02);
+			}
 			default -> {
 			}
 		}
@@ -185,7 +193,7 @@ public class DoomProjectileEntity extends Entity {
 
 	private void explode(ServerLevel level, Vec3 at) {
 		LivingEntity owner = owner(level);
-		double r = kind() == STAR ? 2.5 : 3.0;
+		double r = kind() == STAR ? 2.5 : kind() == HEXFIRE ? 2.2 : 3.0;
 		if (owner != null) {
 			DoomCombat.blast(level, owner, at, r, damage, 0.8);
 		}

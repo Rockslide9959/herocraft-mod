@@ -39,6 +39,7 @@ public final class DoctorDoom {
 		BigBossKills.initialize();
 		DoomClockEvent.register();
 		PayloadTypeRegistry.playS2C().register(DoomSkyPayload.TYPE, DoomSkyPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(DoomClockPayload.TYPE, DoomClockPayload.CODEC); // v0.18.8: the Clock HUD
 		BigBossKills.RECORDED.register(DoctorDoom::onBigBoss);
 		// the Time Platform: right-click its gold block
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
@@ -54,6 +55,7 @@ public final class DoctorDoom {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			if (DoomClockEvent.active(server) == null) {
 				sender.sendPacket(new DoomSkyPayload(false, 0f, 0));
+				sender.sendPacket(DoomClockPayload.off());
 			}
 		});
 	}

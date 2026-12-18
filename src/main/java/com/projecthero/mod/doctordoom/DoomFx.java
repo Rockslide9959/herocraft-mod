@@ -27,6 +27,12 @@ public final class DoomFx {
 	public static final DustParticleOptions RIFT_BIG = new DustParticleOptions(new Vector3f(0.65f, 0.2f, 1.0f), 2.6f);
 	public static final DustParticleOptions STEEL = new DustParticleOptions(new Vector3f(0.6f, 0.62f, 0.68f), 1.4f);
 	public static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1.0f, 0.82f, 0.25f), 1.6f);
+	public static final DustParticleOptions GOLD_BIG = new DustParticleOptions(new Vector3f(1.0f, 0.86f, 0.35f), 2.8f);
+	/** v0.18.8: a Bruiser's dash line. */
+	public static final DustParticleOptions ORANGE = new DustParticleOptions(new Vector3f(1.0f, 0.55f, 0.1f), 1.5f);
+	/** v0.18.8: null zones in the Throne World. */
+	public static final DustParticleOptions GREY = new DustParticleOptions(new Vector3f(0.6f, 0.6f, 0.62f), 2.0f);
+	public static final DustParticleOptions CRIMSON = new DustParticleOptions(new Vector3f(0.85f, 0.05f, 0.15f), 1.6f);
 
 	private DoomFx() {
 	}
@@ -70,6 +76,25 @@ public final class DoomFx {
 			double a = t * 0.08 + i * Math.PI / 2;
 			Vec3 p = centre.add(Math.cos(a) * radius * 0.6, 0.15, Math.sin(a) * radius * 0.6);
 			forced(level, ParticleTypes.ENCHANT, p.x, p.y, p.z, 3, 0.1, 0.05, 0.1, 0.4);
+		}
+	}
+
+	/** v0.18.8: a vertical column of particles from {@code base} up {@code height} blocks (a pillar of light, a beacon). */
+	public static void column(ServerLevel level, ParticleOptions p, Vec3 base, double height, double step) {
+		for (double y = 0; y <= height; y += step) {
+			forced(level, p, base.x, base.y + y, base.z, 1, 0.05, 0.05, 0.05, 0.0);
+		}
+	}
+
+	/** v0.18.8: a filled band between two radii on the ground (a telegraph): rings at both edges plus a scatter between. */
+	public static void band(ServerLevel level, ParticleOptions p, Vec3 centre, double inner, double outer, int points) {
+		if (inner > 0.3) {
+			ring(level, p, centre, inner, Math.max(8, (int) (points * inner / Math.max(1, outer))));
+		}
+		ring(level, p, centre, outer, points);
+		for (int i = 0; i < points / 3; i++) {
+			double a = level.random.nextDouble() * Math.PI * 2, r = inner + level.random.nextDouble() * (outer - inner);
+			forced(level, p, centre.x + Math.cos(a) * r, centre.y, centre.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
 		}
 	}
 

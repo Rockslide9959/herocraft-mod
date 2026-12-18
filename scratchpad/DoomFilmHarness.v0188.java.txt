@@ -1,0 +1,499 @@
+// v0.18.8 Doctor Doom revamp film harness (self-driving, self-closing, 14 min limit). Second line of doom.flag: "sky" = only the
+// other-Earth check, "fall" = only the fall cutscene. To use: copy to
+// src/client/java/com/projecthero/mod/client/DoomFilmHarness.java, add "com.projecthero.mod.client.DoomFilmHarness" to the client
+// entrypoints in fabric.mod.json, write run/doom.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/doom_film_v0188.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.doctordoom.DoctorDoom;
+import com.projecthero.mod.doctordoom.DoomClockEvent;
+import com.projecthero.mod.doctordoom.DoomTuning;
+import com.projecthero.mod.doctordoom.entity.DoctorDoomEntity;
+import com.projecthero.mod.doctordoom.entity.DoomEntityTypes;
+import com.projecthero.mod.doctordoom.entity.DoombotEntity;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/DoomFilmHarness.v0188.java.txt. */
+public final class DoomFilmHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static BlockPos pad;
+	private static DoctorDoomEntity doom;
+	private static boolean skyOnly, fallOnly;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("doom.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			skyOnly = lines.length > 1 && lines[1].trim().equals("sky");
+			fallOnly = lines.length > 1 && lines[1].trim().equals("fall");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "doom-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "doom-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+		log("film " + name);
+	}
+
+	private static void stop() {
+		filming = null;
+		ticks(2);
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** Keep looking at Doom for {@code n} ticks from a spot that orbits slowly at {@code r} blocks (unless a cutscene has the camera). */
+	private static void watch(int n, double r, double h) {
+		for (int i = 0; i < n; i += 2) {
+			int k = i;
+			server(p -> {
+				if (com.projecthero.mod.cinematic.Cinematics.playing(p)) {
+					return;
+				}
+				DoctorDoomEntity d = main(p);
+				if (d == null) {
+					return;
+				}
+				// on the ground like a fighter, orbiting slowly, inside the pad
+				double a = 0.6 + k * 0.004;
+				double ex = Math.max(pad.getX() - 18, Math.min(pad.getX() + 18, d.getX() + Math.cos(a) * r));
+				double ez = Math.max(pad.getZ() - 18, Math.min(pad.getZ() + 18, d.getZ() + Math.sin(a) * r));
+				Vec3 eye = new Vec3(ex, pad.getY() + 1.62 + h * 0, ez);
+				Vec3 dd = d.position().add(0, 1.2, 0).subtract(eye);
+				p.getAbilities().flying = false;
+				p.onUpdateAbilities();
+				p.connection.teleport(eye.x, pad.getY(), eye.z, yaw(dd), pitch(dd));
+			});
+			ticks(2);
+		}
+	}
+
+	private static DoctorDoomEntity main(ServerPlayer p) {
+		for (Entity e : p.serverLevel().getAllEntities()) {
+			if (e instanceof DoctorDoomEntity d && d.isMain() && !d.isClone() && d.isAlive()) {
+				return d;
+			}
+		}
+		return null;
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "DOOM_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(8);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+			MC.options.hideGui = true;
+		});
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.serverLevel().setDayTime(5000);
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel l = p.serverLevel();
+			BlockPos s = l.getSharedSpawnPos();
+			int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, s.getX(), s.getZ());
+			pad = new BlockPos(s.getX(), y + 1, s.getZ());
+			// a 41x41 arena: room for the set pieces
+			for (int dx = -20; dx <= 20; dx++) {
+				for (int dz = -20; dz <= 20; dz++) {
+					l.setBlock(pad.offset(dx, -1, dz), Blocks.POLISHED_ANDESITE.defaultBlockState(), 2);
+					for (int dy = 0; dy < 14; dy++) {
+						l.setBlock(pad.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+					}
+				}
+			}
+			doom = DoomEntityTypes.DOCTOR_DOOM.create(l);
+			doom.moveTo(pad.getX() + 0.5, pad.getY() + 0.6, pad.getZ() + 0.5, 0f, 0f);
+			doom.setYHeadRot(0f);
+			doom.setYBodyRot(0f);
+			doom.setNoAi(true);
+			doom.configure(null, 1, false, false);
+			l.addFreshEntity(doom);
+			look(p, Vec3.atBottomCenterOf(pad).add(0, 2.2, 4.2), Vec3.atBottomCenterOf(pad).add(0, 1.5, 0));
+		});
+		ticks(80);
+		Vec3 c = Vec3.atBottomCenterOf(pad).add(0, 0.6, 0);
+		if (fallOnly) {
+			server(p -> {
+				ServerLevel l = p.serverLevel();
+				doom.discard();
+				p.setGameMode(GameType.SURVIVAL);
+				p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 4, false, false));
+				DoctorDoomEntity d = DoomEntityTypes.DOCTOR_DOOM.create(l);
+				d.moveTo(c.x, c.y + 6, c.z, 180f, 0f);
+				d.configure(null, 1, true, false);
+				l.addFreshEntity(d);
+				d.becomeGod(0.05f);
+				look(p, c.add(0, 2.5, 10), c.add(0, 6, 0));
+			});
+			client(() -> MC.options.hideGui = false);
+			ticks(100);
+			server(p -> {
+				DoctorDoomEntity d = main(p);
+				p.getAbilities().flying = false;
+				p.onUpdateAbilities();
+				if (d != null) {
+					d.teleportTo(c.x, c.y + 6, c.z);
+					d.setHealth(0f);
+				}
+			});
+			film("fall_cutscene");
+			ticks(130);
+			stop();
+			return;
+		}
+		if (skyOnly) {
+			server(p -> {
+				doom.discard();
+				ServerLevel l = p.serverLevel();
+				DoomClockEvent e = DoctorDoom.start(l, p.getUUID());
+				e.debugStage(DoomClockEvent.Stage.CLOCK);
+				e.debugSetClock(0.749);
+				e.debugStrike(l);
+				look(p, c.add(0, 3, 0), c.add(40, 32, 28));
+			});
+			for (int i = 0; i < 12; i++) {
+				ticks(20);
+				server(p -> look(p, c.add(0, 3, 0), c.add(0, 3, 0).add(Math.cos(Math.toRadians(35)) * 10, Math.tan(Math.toRadians(28)) * 10, Math.sin(Math.toRadians(35)) * 10)));
+				client(() -> {
+					try {
+						var f1 = com.projecthero.mod.client.doctordoom.DoomSkyClient.class.getDeclaredField("state");
+						var f2 = com.projecthero.mod.client.doctordoom.DoomSkyClient.class.getDeclaredField("earthShown");
+						var f3 = com.projecthero.mod.client.doctordoom.DoomSkyClient.class.getDeclaredField("shown");
+						f1.setAccessible(true);
+						f2.setAccessible(true);
+						f3.setAccessible(true);
+						log("sky " + f1.get(null) + " earth=" + f2.get(null) + " shown=" + f3.get(null));
+					} catch (Exception ex) {
+						log("refl " + ex);
+					}
+				});
+			}
+			shot("sky_debug");
+			ticks(20);
+			return;
+		}
+		// ---- stills: one per look
+		String[] names = { "look_phase1_armour", "look_phase2_sorcery", "look_phase3_multiverse", "look_phase4_fury" };
+		for (int ph = 1; ph <= 4; ph++) {
+			int k = ph;
+			server(p -> {
+				doom.debugSetPhase(p.serverLevel(), k);
+				look(p, c.add(1.4, 1.9, 4.0), c.add(0, 1.4, 0));
+			});
+			ticks(20);
+			shot(names[ph - 1]);
+		}
+		server(p -> look(p, c.add(-1.4, 1.9, -4.0), c.add(0, 1.3, 0)));
+		ticks(15);
+		shot("look_phase4_back_cape");
+		server(p -> {
+			doom.becomeGod(0.1f);
+			look(p, c.add(1.4, 1.9, 4.0), c.add(0, 1.4, 0));
+		});
+		ticks(30);
+		shot("look_phase5_god_emperor");
+		server(p -> {
+			doom.debugSetPhase(p.serverLevel(), 1);
+			doom.expose(p.serverLevel());
+		});
+		ticks(10);
+		shot("look_exposed");
+		// the Council
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			doom.teleportTo(c.x, c.y, c.z - 1);
+			DoctorDoomEntity a = doom.spawnCouncil(l, DoctorDoomEntity.V_2099, c.add(-2.2, 0, 0));
+			DoctorDoomEntity b = doom.spawnCouncil(l, DoctorDoomEntity.V_SORCERER, c.add(2.2, 0, 0));
+			for (DoctorDoomEntity v : new DoctorDoomEntity[] { a, b }) {
+				if (v != null) {
+					v.setNoAi(true);
+					v.setYRot(0f);
+					v.setYHeadRot(0f);
+					v.setYBodyRot(0f);
+				}
+			}
+			look(p, c.add(0, 2.0, 6.0), c.add(0, 1.3, 0));
+		});
+		ticks(30);
+		shot("look_council_2099_doom_sorcerer");
+		server(p -> {
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (e instanceof DoctorDoomEntity d && d.isVariant()) {
+					d.discard();
+				}
+			}
+			doom.discard();
+			// the three Doombot roles
+			ServerLevel l = p.serverLevel();
+			byte[] roles = { DoombotEntity.BLASTER, DoombotEntity.BRUISER, DoombotEntity.SENTINEL };
+			for (int i = 0; i < 3; i++) {
+				DoombotEntity bot = DoombotEntity.spawn(l, c.add((i - 1) * 2.0, 0.2, 0), roles[i]);
+				bot.setNoAi(true);
+				bot.setYRot(0f);
+				bot.setYHeadRot(0f);
+				bot.setYBodyRot(0f);
+			}
+			look(p, c.add(0, 1.8, 5.0), c.add(0, 1.2, 0));
+		});
+		ticks(25);
+		shot("doombots_blaster_bruiser_sentinel");
+		server(p -> {
+			for (Entity e : p.serverLevel().getAllEntities()) {
+				if (e instanceof DoombotEntity) {
+					e.discard();
+				}
+			}
+		});
+
+		// ---- the fight: a live Doom (no event) -- the arrival, then each phase change's cutscene and the set piece that follows
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			p.setGameMode(GameType.SURVIVAL);
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, 999999, 9, false, false));
+			p.setHealth(p.getMaxHealth());
+			look(p, c.add(0, 2.5, 12), c.add(0, 1.5, 0));
+			DoctorDoomEntity d = DoomEntityTypes.DOCTOR_DOOM.create(l);
+			d.moveTo(c.x, c.y + 0.5, c.z, 180f, 0f);
+			d.configure(null, 1, true, false);
+			l.addFreshEntity(d);
+			d.arrive();
+			d.threat().add(p, 10f);
+		});
+		client(() -> MC.options.hideGui = false);
+		film("p1_arrive_and_orbital_strike");
+		watch(360, 12, 4);
+		stop();
+		shot("p1_fight_still");
+		int[] next = { 2, 3, 4, 5 };
+		String[] films = { "p2_cutscene_and_dark_gate", "p3_cutscene_and_incursion", "p4_cutscene_and_wrath", "p5_cutscene_and_judgement" };
+		for (int i = 0; i < 4; i++) {
+			int n = next[i];
+			server(p -> {
+				DoctorDoomEntity d = main(p);
+				if (d == null) {
+					return;
+				}
+				d.cleanupSummons(p.serverLevel());
+				// to the next phase's floor (the AI starts the change); no hit, so the force field can't soak it
+				d.setHealth(0f);
+			});
+			film(films[i]);
+			watch(n == 5 ? 420 : 380, 13, 5);
+			stop();
+			shot(films[i].substring(0, 2) + "_fight_still");
+		}
+		// ---- he falls
+		server(p -> {
+			DoctorDoomEntity d = main(p);
+			if (d != null) {
+				d.cleanupSummons(p.serverLevel());
+				d.setHealth(0f);
+			}
+		});
+		film("fall_cutscene");
+		watch(130, 10, 3);
+		stop();
+
+		// ---- the Doomsday Clock: the HUD, a strike (bells, title, the other Earth, an Incursion), sealing it
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			for (Entity e : l.getAllEntities()) {
+				if (e instanceof DoctorDoomEntity || e instanceof DoombotEntity) {
+					e.discard();
+				}
+			}
+			l.setDayTime(12800);
+			DoomClockEvent e = DoctorDoom.start(l, p.getUUID());
+			e.debugStage(DoomClockEvent.Stage.CLOCK);
+			e.debugSetClock(0.77);
+			look(p, c.add(0, 3, 0), c.add(40, 32, 28));
+		});
+		ticks(120);
+		shot("clock_hud_and_sky");
+		film("clock_strike_incursion");
+		server(p -> {
+			DoomClockEvent e = DoomClockEvent.active(p.server);
+			e.debugSetClock(0.749);
+			e.debugStrike(p.serverLevel());
+		});
+		for (int i = 0; i < 200; i += 2) {
+			int k = i;
+			server(p -> look(p, c.add(0, 3, 0), c.add(40 + Math.sin(k * 0.01) * 8, 32, 28)));
+			ticks(2);
+		}
+		stop();
+		shot("clock_other_earth");
+		server(p -> {
+			DoomClockEvent e = DoomClockEvent.active(p.server);
+			BlockPos ip = e.incursionPos();
+			if (ip != null) {
+				Vec3 a = Vec3.atBottomCenterOf(ip);
+				look(p, a.add(14, 8, 14), a.add(0, 3, 0));
+			}
+		});
+		ticks(80);
+		shot("incursion_rift");
+		film("incursion_wave");
+		ticks(160);
+		stop();
+		server(p -> {
+			DoomClockEvent e = DoomClockEvent.active(p.server);
+			e.debugEndIncursion(p.serverLevel(), true);
+		});
+		ticks(30);
+		shot("incursion_sealed");
+	}
+}

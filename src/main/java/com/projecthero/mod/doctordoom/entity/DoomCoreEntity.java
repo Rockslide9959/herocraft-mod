@@ -35,7 +35,9 @@ import net.minecraft.world.phys.Vec3;
  * It never moves on its own (a tether follows Doom), never falls, takes no knockback and ignores Doom's own side's attacks.
  */
 public class DoomCoreEntity extends Mob {
-	public static final byte ANCHOR = 0, TETHER = 1, LOCK = 2;
+	/** v0.18.8: INCURSION (seal it to turn the clock back), AEGIS (God Emperor's Judgement: hide behind it). */
+	public static final byte ANCHOR = 0, TETHER = 1, LOCK = 2, INCURSION = 3, AEGIS = 4;
+	private static final String[] NAMES = { "anchor", "tether", "lock", "incursion", "aegis" };
 	private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(DoomCoreEntity.class, EntityDataSerializers.BYTE);
 
 	private UUID eventId, doomId, linkId;
@@ -58,7 +60,7 @@ public class DoomCoreEntity extends Mob {
 		c.moveTo(at.x, at.y, at.z, 0f, 0f);
 		c.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
 		c.setHealth((float) health);
-		c.setCustomName(Component.translatable("entity.projecthero.doom_core." + (kind == ANCHOR ? "anchor" : kind == TETHER ? "tether" : "lock")));
+		c.setCustomName(Component.translatable("entity.projecthero.doom_core." + NAMES[Math.max(0, Math.min(NAMES.length - 1, kind))]));
 		level.addFreshEntity(c);
 		return c;
 	}
@@ -109,7 +111,7 @@ public class DoomCoreEntity extends Mob {
 				DoomFx.line(level, DoomFx.RIFT, position().add(0, 0.7, 0), link.position().add(0, link.getBbHeight() * 0.6, 0), 0.9);
 			}
 		} else if (tickCount % 10 == 0) {
-			DoomFx.forced(level, kind() == LOCK ? DoomFx.GOLD : DoomFx.RIFT, getX(), getY() + 0.7, getZ(), 4, 0.5, 0.5, 0.5, 0.02);
+			DoomFx.forced(level, kind() == LOCK || kind() == AEGIS ? DoomFx.GOLD : DoomFx.RIFT, getX(), getY() + 0.7, getZ(), 4, 0.5, 0.5, 0.5, 0.02);
 		}
 	}
 
@@ -144,6 +146,8 @@ public class DoomCoreEntity extends Mob {
 			if (doomId != null && level.getEntity(doomId) instanceof DoctorDoomEntity d) {
 				d.onTetherBroken(level, this);
 			}
+		} else if (kind() == AEGIS) {
+			// a shard broken by a player: one less place to hide from Judgement
 		} else {
 			DoomClockEvent e = DoomClockEvent.find(level.getServer(), eventId);
 			if (e != null) {
@@ -189,8 +193,8 @@ public class DoomCoreEntity extends Mob {
 		super.readAdditionalSaveData(tag);
 		entityData.set(KIND, tag.getByte("Kind"));
 		eventId = tag.hasUUID("Event") ? tag.getUUID("Event") : null;
-		if (kind() == TETHER) {
-			discard(); // tethers belong to a live fight; a reload ends them
+		if (kind() == TETHER || kind() == AEGIS) {
+			discard(); // tethers and Aegis shards belong to a live fight; a reload ends them
 		}
 	}
 }

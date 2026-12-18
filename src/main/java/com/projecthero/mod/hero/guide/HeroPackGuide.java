@@ -3370,7 +3370,8 @@ public final class HeroPackGuide {
 		// v0.18.7: Doctor Doom and the Doomsday Clock (doctorDoomChapterIndex), after the invasion so no index moves; filed under Events
 		out.add(chapter("projecthero.guide.doctor_doom", lines -> {
 			para(lines, "projecthero.guide.doctor_doom.body");
-			for (String section : new String[] { "trigger", "clock", "rifts", "anchors", "embassy", "platform", "finale", "phase1", "phase2", "phase3",
+			for (String section : new String[] { "trigger", "clock", "strikes", "incursions", "rifts", "anchors", "embassy", "platform", "finale", "setpieces", "phase1",
+					"phase2", "phase3",
 					"phase4", "phase5", "fair", "losing", "reward", "commands" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.doctor_doom." + section);

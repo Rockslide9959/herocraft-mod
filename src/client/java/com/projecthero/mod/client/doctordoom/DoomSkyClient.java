@@ -44,6 +44,77 @@ public final class DoomSkyClient {
 	public static void reset() {
 		state = null;
 		shown = 0f;
+		earthShown = 0f;
+	}
+
+	private static float earthShown;
+	private static final int RINGS = 9, SEGS = 36;
+	/** Which cells of the other Earth are land (seeded, so it's the same world every frame). */
+	private static final boolean[][] LAND = new boolean[RINGS][SEGS];
+	static {
+		Random rnd = new Random(0xEA27L);
+		double[] blobs = new double[18];
+		for (int i = 0; i < blobs.length; i++) {
+			blobs[i] = rnd.nextDouble();
+		}
+		for (int r = 0; r < RINGS; r++) {
+			for (int k = 0; k < SEGS; k++) {
+				double x = Math.cos(Math.PI * 2 * k / SEGS) * (r + 0.5) / RINGS, y = Math.sin(Math.PI * 2 * k / SEGS) * (r + 0.5) / RINGS;
+				double v = 0;
+				for (int i = 0; i < blobs.length; i += 3) {
+					double bx = blobs[i] * 1.6 - 0.8, by = blobs[i + 1] * 1.6 - 0.8, br = 0.18 + blobs[i + 2] * 0.25;
+					v += Math.max(0, 1 - Math.hypot(x - bx, y - by) / br);
+				}
+				LAND[r][k] = v > 0.35;
+			}
+		}
+	}
+
+	/**
+	 * The other Earth: a disc on the dome (yaw 35, 28 degrees up) -- oceans and continents with a dark limb, a violet rim (the
+	 * incursion's edge), slowly turning.
+	 */
+	private static void earth(BufferBuilder bb, Matrix4f view, float radius, float time, float bright) {
+		float[] cd = dir(Math.toRadians(35), Math.toRadians(28));
+		Vector3f c = new Vector3f(cd[0], cd[1], cd[2]).mul(DIST);
+		Vector3f n = new Vector3f(c).normalize();
+		Vector3f u = new Vector3f(n).cross(0, 1, 0).normalize();
+		Vector3f v = new Vector3f(u).cross(n).normalize();
+		float spin = time * 0.0008f;
+		for (int r = 0; r < RINGS; r++) {
+			float r0 = radius * r / RINGS, r1 = radius * (r + 1) / RINGS;
+			float limb = 1f - 0.55f * (float) Math.pow((r + 0.5f) / RINGS, 2);
+			for (int k = 0; k < SEGS; k++) {
+				double a0 = Math.PI * 2 * k / SEGS, a1 = Math.PI * 2 * (k + 1) / SEGS;
+				int cell = Math.floorMod(k + (int) (spin * SEGS / (Math.PI * 2)), SEGS);
+				boolean land = LAND[r][cell];
+				int cr = (int) ((land ? 70 : 24) * limb * bright), cg = (int) ((land ? 140 : 70) * limb * bright),
+						cb = (int) ((land ? 60 : 170) * limb * bright);
+				quad(bb, view, c, u, v, r0, r1, a0, a1, cr, cg, cb, 235);
+			}
+		}
+		// the violet rim
+		for (int k = 0; k < SEGS * 2; k++) {
+			double a0 = Math.PI * 2 * k / (SEGS * 2), a1 = Math.PI * 2 * (k + 1) / (SEGS * 2);
+			float w = 1f + 0.25f * Mth.sin(time * 0.2f + k);
+			quad(bb, view, c, u, v, radius, radius + w, a0, a1, 190, 100, 255, 200);
+		}
+	}
+
+	/** One cell of the disc: inner radius {@code r0} to outer {@code r1}, angle {@code a0} to {@code a1}. */
+	private static void quad(BufferBuilder bb, Matrix4f view, Vector3f c, Vector3f u, Vector3f v, float r0, float r1, double a0, double a1, int r,
+			int g, int b, int a) {
+		pt(bb, view, c, u, v, r0, a0, r, g, b, a);
+		pt(bb, view, c, u, v, r0, a1, r, g, b, a);
+		pt(bb, view, c, u, v, r1, a1, r, g, b, a);
+		pt(bb, view, c, u, v, r1, a0, r, g, b, a);
+	}
+
+	private static void pt(BufferBuilder bb, Matrix4f view, Vector3f c, Vector3f u, Vector3f v, float rad, double ang, int r, int g, int b, int a) {
+		float x = c.x + (u.x * (float) Math.cos(ang) + v.x * (float) Math.sin(ang)) * rad;
+		float y = c.y + (u.y * (float) Math.cos(ang) + v.y * (float) Math.sin(ang)) * rad;
+		float z = c.z + (u.z * (float) Math.cos(ang) + v.z * (float) Math.sin(ang)) * rad;
+		bb.addVertex(view, x, y, z).setColor(r, g, b, a);
 	}
 
 	public static boolean active() {
@@ -65,7 +136,9 @@ public final class DoomSkyClient {
 			builtFor = count;
 		}
 		float time = mc.level.getGameTime() + ctx.tickCounter().getGameTimeDeltaPartialTick(false);
-		Matrix4f view = new Matrix4f(ctx.positionMatrix());
+		// v0.18.8: identity -- after the entities the model-view already holds the camera turn (positionMatrix() again turned the
+		// cracks twice, so they swam as you looked round, and the other Earth landed off-screen)
+		Matrix4f view = new Matrix4f();
 
 		float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
 		RenderSystem.setShaderFogStart(1.0e6f);
@@ -73,6 +146,21 @@ public final class DoomSkyClient {
 		RenderSystem.depthMask(false);
 		RenderSystem.enableDepthTest();
 		RenderSystem.enableBlend();
+		// v0.18.8: the other Earth -- after the clock's first strike another world hangs in the sky, bigger every strike (and huge
+		// in the finale, when it's on top of us)
+		int strikes = s == null ? 0 : s.stage() >= 1 ? 5 : s.strikes();
+		earthShown += ((strikes > 0 ? 4f + strikes * 3.2f : 0f) - earthShown) * 0.02f;
+		if (earthShown > 0.3f) {
+			RenderSystem.defaultBlendFunc();
+			RenderSystem.disableCull();
+			RenderSystem.setShader(GameRenderer::getPositionColorShader);
+			BufferBuilder eb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+			earth(eb, view, earthShown, time, Mth.clamp(shown * 1.5f, 0.35f, 1f));
+			MeshData ed = eb.build();
+			if (ed != null) {
+				BufferUploader.drawWithShader(ed);
+			}
+		}
 		RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
 		RenderSystem.disableCull();
 		RenderSystem.setShader(GameRenderer::getPositionColorShader);

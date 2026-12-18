@@ -1,10 +1,12 @@
 package com.projecthero.mod.client.doctordoom;
 
+import com.projecthero.mod.doctordoom.DoomClockPayload;
 import com.projecthero.mod.doctordoom.DoomSkyPayload;
 import com.projecthero.mod.doctordoom.entity.DoomEntityTypes;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
@@ -20,7 +22,14 @@ public final class DoctorDoomClient {
 		EntityRendererRegistry.register(DoomEntityTypes.RIFT, DoomMiscRenderers.Rift::new);
 		EntityRendererRegistry.register(DoomEntityTypes.PROJECTILE, DoomMiscRenderers.Projectile::new);
 		ClientPlayNetworking.registerGlobalReceiver(DoomSkyPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> DoomSkyClient.accept(payload)));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DoomSkyClient.reset());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			DoomSkyClient.reset();
+			DoomClockHud.reset();
+		});
+		// v0.18.8: the Doomsday Clock HUD and the cutscenes' titles / sky / flashes
+		ClientPlayNetworking.registerGlobalReceiver(DoomClockPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> DoomClockHud.accept(payload)));
+		HudRenderCallback.EVENT.register(DoomClockHud::render);
+		DoomSceneFx.register();
 		WorldRenderEvents.AFTER_ENTITIES.register(DoomSkyClient::render);
 	}
 }

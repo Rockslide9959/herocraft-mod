@@ -35,8 +35,13 @@ public final class DoomCombat {
 
 	/** The capped amount a hit of {@code amount} may do to {@code victim}. */
 	public static float capped(LivingEntity victim, float amount) {
+		return capped(victim, amount, false);
+	}
+
+	/** v0.18.8: two caps -- ordinary hits {@link DoomTuning#HIT_CAP}, telegraphed set pieces {@link DoomTuning#BIG_HIT_CAP}. */
+	public static float capped(LivingEntity victim, float amount, boolean big) {
 		if (victim instanceof Player) {
-			return Math.min(amount, victim.getMaxHealth() * DoomTuning.HIT_CAP);
+			return Math.min(amount, victim.getMaxHealth() * DoomTuning.cap(big));
 		}
 		return amount;
 	}
@@ -46,18 +51,22 @@ public final class DoomCombat {
 	 * the hit still lands at most {@link DoomTuning#HIT_CAP} of the victim's max health.
 	 */
 	public static float cappedFor(LivingEntity victim, DamageSource src, float amount) {
+		return cappedFor(victim, src, amount, false);
+	}
+
+	public static float cappedFor(LivingEntity victim, DamageSource src, float amount, boolean big) {
 		if (!(victim instanceof Player) || !src.scalesWithDifficulty()) {
-			return capped(victim, amount);
+			return capped(victim, amount, big);
 		}
 		net.minecraft.world.Difficulty d = victim.level().getDifficulty();
-		float cap = victim.getMaxHealth() * DoomTuning.HIT_CAP;
+		float cap = victim.getMaxHealth() * DoomTuning.cap(big);
 		return switch (d) {
 			case HARD -> Math.min(amount * 1.5f, cap) / 1.5f;
 			case EASY -> {
 				float scaled = Math.min(Math.min(amount / 2f + 1f, amount), cap);
 				yield scaled <= 2f ? scaled : (scaled - 1f) * 2f;
 			}
-			default -> capped(victim, amount);
+			default -> capped(victim, amount, big);
 		};
 	}
 
@@ -66,18 +75,42 @@ public final class DoomCombat {
 	 * (beams and shocks that tick faster than vanilla's half second). Returns whether it landed.
 	 */
 	public static boolean hit(LivingEntity attacker, LivingEntity victim, float amount, boolean rapid) {
+		return hit(attacker, victim, amount, rapid, false);
+	}
+
+	/** v0.18.8: {@code big} = a named, telegraphed set piece (the higher cap). */
+	public static boolean hit(LivingEntity attacker, LivingEntity victim, float amount, boolean rapid, boolean big) {
 		if (!(victim.level() instanceof ServerLevel level) || !mayHit(attacker, victim)) {
 			return false;
 		}
 		DamageSource src = attacker == null ? level.damageSources().magic() : level.damageSources().mobAttack(attacker);
-		return hit(victim, src, amount, rapid);
+		return hit(victim, src, amount, rapid, big);
 	}
 
 	public static boolean hit(LivingEntity victim, DamageSource src, float amount, boolean rapid) {
+		return hit(victim, src, amount, rapid, false);
+	}
+
+	public static boolean hit(LivingEntity victim, DamageSource src, float amount, boolean rapid, boolean big) {
 		if (rapid) {
 			victim.invulnerableTime = 0;
 		}
-		return victim.hurt(src, cappedFor(victim, src, amount));
+		return victim.hurt(src, cappedFor(victim, src, amount, big));
+	}
+
+	/** {@link #blast} for a set piece (the higher cap). */
+	public static int bigBlast(ServerLevel level, LivingEntity attacker, Vec3 at, double radius, float amount, double push) {
+		int n = 0;
+		for (LivingEntity v : around(level, attacker, at, radius)) {
+			if (hit(attacker, v, amount, false, true)) {
+				n++;
+				Vec3 out = v.position().subtract(at);
+				out = out.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 0) : out.normalize();
+				v.push(out.x * push, 0.35 * push, out.z * push);
+				v.hurtMarked = true;
+			}
+		}
+		return n;
 	}
 
 	/** Every victim of {@code attacker} within {@code radius} of {@code at}. */

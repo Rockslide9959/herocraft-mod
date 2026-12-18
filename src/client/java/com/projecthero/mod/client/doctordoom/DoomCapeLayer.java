@@ -28,6 +28,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class DoomCapeLayer extends RenderLayer<DoctorDoomEntity, DoctorDoomRenderer.Model> {
 	static final ResourceLocation CAPE = ProjectHeroMod.id("textures/entity/doctor_doom/cape.png");
+	// v0.18.8: the cape in each look (scratchpad/doctor_doom/make_doom_textures_v0188.js)
+	static final ResourceLocation CAPE_RIFT = ProjectHeroMod.id("textures/entity/doctor_doom/cape_rift.png");
+	static final ResourceLocation CAPE_GOD = ProjectHeroMod.id("textures/entity/doctor_doom/cape_god.png");
+	static final ResourceLocation CAPE_2099 = ProjectHeroMod.id("textures/entity/doctor_doom/cape_2099.png");
+	static final ResourceLocation CAPE_SORCERER = ProjectHeroMod.id("textures/entity/doctor_doom/cape_sorcerer.png");
 	private static final double GRAVITY = 0.2;
 	private static final float MIN_SWING = 6f, MAX_SWING = 125f;
 
@@ -42,7 +47,15 @@ public final class DoomCapeLayer extends RenderLayer<DoctorDoomEntity, DoctorDoo
 		byte a = e.action();
 		return a == DoctorDoomEntity.TRANSITION || a == DoctorDoomEntity.KNEEL || a == DoctorDoomEntity.STARFALL || a == DoctorDoomEntity.UNMAKE
 				|| a == DoctorDoomEntity.STEAL || a == DoctorDoomEntity.DEMONS || a == DoctorDoomEntity.CLONES || a == DoctorDoomEntity.ARRIVE
-				|| a == DoctorDoomEntity.STOLEN || a == DoctorDoomEntity.SHIELD;
+				|| a == DoctorDoomEntity.STOLEN || a == DoctorDoomEntity.SHIELD || DoctorDoomEntity.isSetPiece(a);
+	}
+
+	static ResourceLocation capeFor(DoctorDoomEntity e) {
+		return switch (e.variant()) {
+			case DoctorDoomEntity.V_2099 -> CAPE_2099;
+			case DoctorDoomEntity.V_SORCERER -> CAPE_SORCERER;
+			default -> e.god() ? CAPE_GOD : e.phase() == 3 && !e.cracked() ? CAPE_RIFT : CAPE;
+		};
 	}
 
 	@Override
@@ -78,7 +91,7 @@ public final class DoomCapeLayer extends RenderLayer<DoctorDoomEntity, DoctorDoo
 		s[1] += (sideTarget - s[1]) * (1.0 - Math.exp(-dt * 6.0));
 
 		float swing = (float) s[0], side = (float) s[1];
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(CAPE));
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(capeFor(e)));
 		pose.pushPose();
 		pose.translate(0f, -0.035f, 0.195f);
 		drawCollar(vc, pose.last(), light);

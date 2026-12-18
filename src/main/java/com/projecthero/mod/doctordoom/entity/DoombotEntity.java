@@ -37,13 +37,18 @@ import net.minecraft.world.phys.Vec3;
  * health and fires twice.
  */
 public class DoombotEntity extends Monster {
-	public static final byte IDLE = 0, CHARGE = 1;
+	public static final byte IDLE = 0, CHARGE = 1, DASH = 2;
+	/** v0.18.8 roles: a Blaster hovers and shoots, a Bruiser charges and dashes, a Sentinel (the old elite) shields its squad. */
+	public static final byte BLASTER = 0, BRUISER = 1, SENTINEL = 2;
 	private static final EntityDataAccessor<Byte> ACTION = SynchedEntityData.defineId(DoombotEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> ELITE = SynchedEntityData.defineId(DoombotEntity.class, EntityDataSerializers.BOOLEAN);
-	private static final int CHARGE_TICKS = 14;
+	private static final EntityDataAccessor<Byte> ROLE = SynchedEntityData.defineId(DoombotEntity.class, EntityDataSerializers.BYTE);
+	private static final int CHARGE_TICKS = 14, BRUISER_WIND = 20, BRUISER_DASH = 10;
 
 	private int nextShot = 40, chargeStart, stuck;
 	private Vec3 lastPos = Vec3.ZERO;
+	private Vec3 dashDir = Vec3.ZERO;
+	private final java.util.Set<java.util.UUID> dashHit = new java.util.HashSet<>();
 	private final float orbit;
 
 	public DoombotEntity(EntityType<? extends DoombotEntity> type, Level level) {
@@ -59,6 +64,11 @@ public class DoombotEntity extends Monster {
 	}
 
 	public static DoombotEntity spawn(ServerLevel level, Vec3 at, boolean elite) {
+		return spawn(level, at, elite ? SENTINEL : BLASTER);
+	}
+
+	/** v0.18.8: a Doombot of {@code role}. */
+	public static DoombotEntity spawn(ServerLevel level, Vec3 at, byte role) {
 		DoombotEntity b = DoomEntityTypes.DOOMBOT.create(level);
 		if (b == null) {
 			return null;
@@ -66,15 +76,42 @@ public class DoombotEntity extends Monster {
 		b.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360f, 0f);
 		b.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
 		b.addTag(DoomCombat.DOOM_SIDE);
-		if (elite) {
-			b.entityData.set(ELITE, true);
-			b.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80.0);
-			b.setHealth(80f);
-			b.setCustomName(Component.translatable("entity.projecthero.doombot.elite"));
-		}
+		b.setRole(role);
 		level.addFreshEntity(b);
 		DoomFx.poof(level, at);
 		return b;
+	}
+
+	/** Sets the role and its stats (health, armour, name). */
+	public void setRole(byte role) {
+		entityData.set(ROLE, role);
+		entityData.set(ELITE, role == SENTINEL);
+		switch (role) {
+			case SENTINEL -> {
+				getAttribute(Attributes.MAX_HEALTH).setBaseValue(DoomTuning.SENTINEL_HEALTH);
+				setHealth((float) DoomTuning.SENTINEL_HEALTH);
+				setCustomName(Component.translatable("entity.projecthero.doombot.elite"));
+			}
+			case BRUISER -> {
+				getAttribute(Attributes.MAX_HEALTH).setBaseValue(DoomTuning.BRUISER_HEALTH);
+				getAttribute(Attributes.ARMOR).setBaseValue(12.0);
+				setHealth((float) DoomTuning.BRUISER_HEALTH);
+				setCustomName(Component.translatable("entity.projecthero.doombot.bruiser"));
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** A strike team's roles: blasters, a Bruiser from day 2 ({@code clockGone} 1/6), a Sentinel from day 4. */
+	public static byte roleFor(int index, double clockGone) {
+		if (index == 0 && clockGone >= 0.5) {
+			return SENTINEL;
+		}
+		if (index == 1 && clockGone >= 1.0 / 6.0) {
+			return BRUISER;
+		}
+		return BLASTER;
 	}
 
 	public byte action() {
@@ -85,11 +122,30 @@ public class DoombotEntity extends Monster {
 		return entityData.get(ELITE);
 	}
 
+	public byte role() {
+		return entityData.get(ROLE);
+	}
+
+	/** The Sentinel guarding {@code this}, if any (a live Sentinel within {@link DoomTuning#SENTINEL_LINK}). */
+	public DoombotEntity guardedBy() {
+		if (role() == SENTINEL || !(level() instanceof ServerLevel level)) {
+			return null;
+		}
+		for (DoombotEntity s : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(DoomTuning.SENTINEL_LINK),
+				b -> b.isAlive() && b.role() == SENTINEL)) {
+			if (s.distanceToSqr(this) <= DoomTuning.SENTINEL_LINK * DoomTuning.SENTINEL_LINK) {
+				return s;
+			}
+		}
+		return null;
+	}
+
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(ACTION, IDLE);
 		builder.define(ELITE, false);
+		builder.define(ROLE, BLASTER);
 	}
 
 	/**
@@ -162,10 +218,20 @@ public class DoombotEntity extends Monster {
 			entityData.set(ACTION, IDLE);
 			return;
 		}
+		if (role() == SENTINEL && tickCount % 10 == 0) {
+			// its shield links: a green line to every Doombot it guards
+			for (DoombotEntity b : level.getEntitiesOfClass(DoombotEntity.class, getBoundingBox().inflate(DoomTuning.SENTINEL_LINK),
+					b -> b != this && b.isAlive() && b.role() != SENTINEL && b.distanceToSqr(this) <= DoomTuning.SENTINEL_LINK * DoomTuning.SENTINEL_LINK)) {
+				DoomFx.line(level, DoomFx.GREEN, position().add(0, 1.2, 0), b.position().add(0, 1.0, 0), 0.8);
+			}
+		}
+		if (role() == BRUISER && bruiserTick(level, t)) {
+			return;
+		}
 		double dist = distanceTo(t);
 		boolean close = dist < 2.6;
 		double a = orbit + tickCount * 0.012;
-		double keep = close && nextShot > 10 ? 1.6 : 8.0;
+		double keep = close && nextShot > 10 ? 1.6 : role() == BRUISER ? 4.0 : 8.0;
 		Vec3 want = t.position().add(Math.cos(a) * keep, 0, Math.sin(a) * keep);
 		double g = groundAt(level, want.x, want.z, getY());
 		double y = Math.max(g + 1.5 + Mth.sin(tickCount * 0.1f) * 0.4, t.getY() + (t.onGround() ? 1.0 : 0.0));
@@ -191,7 +257,7 @@ public class DoombotEntity extends Monster {
 			swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 			DoomCombat.hit(this, t, (float) getAttributeValue(Attributes.ATTACK_DAMAGE), false);
 		}
-		if (action() == IDLE && --nextShot <= 0 && dist < 32 && hasLineOfSight(t)) {
+		if (role() != BRUISER && action() == IDLE && --nextShot <= 0 && dist < 32 && hasLineOfSight(t)) {
 			entityData.set(ACTION, CHARGE);
 			chargeStart = tickCount;
 			DoomFx.sound(level, position(), SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.8f);
@@ -211,6 +277,49 @@ public class DoombotEntity extends Monster {
 		}
 	}
 
+	/**
+	 * A Bruiser: it closes in low, then winds up (an orange line along its dash, 1 s) and shoulder-charges straight through
+	 * ({@link DoomTuning#BRUISER_DASH} and a shove, once per target). True while the wind-up or dash runs.
+	 */
+	private boolean bruiserTick(ServerLevel level, LivingEntity t) {
+		byte a = action();
+		int e = tickCount - chargeStart;
+		if (a == DASH) {
+			if (e < BRUISER_WIND) {
+				setDeltaMovement(getDeltaMovement().scale(0.5));
+				if (e % 2 == 0) {
+					DoomFx.line(level, DoomFx.ORANGE, position().add(0, 0.3, 0), position().add(0, 0.3, 0).add(dashDir.scale(12)), 1.0);
+				}
+				return true;
+			}
+			if (e < BRUISER_WIND + BRUISER_DASH) {
+				setDeltaMovement(dashDir.scale(1.15));
+				DoomFx.forced(level, ParticleTypes.FLAME, getX(), getY() + 0.8, getZ(), 3, 0.2, 0.3, 0.2, 0.01);
+				for (LivingEntity v : DoomCombat.around(level, this, position().add(0, 1, 0), 1.6)) {
+					if (dashHit.add(v.getUUID()) && DoomCombat.hit(this, v, DoomTuning.BRUISER_DASH, false)) {
+						v.push(dashDir.x * 1.2, 0.5, dashDir.z * 1.2);
+						v.hurtMarked = true;
+					}
+				}
+				return true;
+			}
+			entityData.set(ACTION, IDLE);
+			nextShot = 70 + random.nextInt(30);
+			return false;
+		}
+		if (--nextShot <= 0 && distanceTo(t) < 14 && hasLineOfSight(t)) {
+			Vec3 d = t.position().subtract(position());
+			d = new Vec3(d.x, 0, d.z);
+			dashDir = d.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : d.normalize();
+			dashHit.clear();
+			entityData.set(ACTION, DASH);
+			chargeStart = tickCount;
+			DoomFx.sound(level, position(), SoundEvents.RAVAGER_ROAR, 0.6f, 1.8f);
+			return true;
+		}
+		return false;
+	}
+
 	/** The right wrist, in the world. */
 	public Vec3 wrist() {
 		float yaw = yBodyRot * Mth.DEG_TO_RAD;
@@ -223,6 +332,12 @@ public class DoombotEntity extends Monster {
 	public boolean hurt(DamageSource source, float amount) {
 		if (DoomCombat.isDoomSide(source.getEntity()) || source.is(DamageTypeTags.IS_FALL)) {
 			return false;
+		}
+		if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && guardedBy() != null) {
+			amount *= DoomTuning.SENTINEL_SHARE; // v0.18.8: a Sentinel's shield link -- kill it first
+			if (level() instanceof ServerLevel level) {
+				DoomFx.forced(level, DoomFx.GREEN, getX(), getY() + 1, getZ(), 4, 0.4, 0.6, 0.4, 0.02);
+			}
 		}
 		return super.hurt(source, amount);
 	}
@@ -261,12 +376,14 @@ public class DoombotEntity extends Monster {
 	public void addAdditionalSaveData(CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
 		tag.putBoolean("Elite", elite());
+		tag.putByte("Role", role());
 	}
 
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
 		entityData.set(ELITE, tag.getBoolean("Elite"));
+		entityData.set(ROLE, tag.contains("Role") ? tag.getByte("Role") : tag.getBoolean("Elite") ? SENTINEL : BLASTER);
 	}
 
 	@Override
