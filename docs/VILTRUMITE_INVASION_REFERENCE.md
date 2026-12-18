@@ -1,4 +1,4 @@
-# Viltrumite Invasion (v0.18.7)
+# Viltrumite Invasion (v0.18.7, revamped v0.18.8)
 
 Package `com.projecthero.mod.viltrumite`, client `client/viltrumite`. The planet, the rocket unlock, `viltrumite_plating`,
 `coordinate_fragment`, `viltrum_star_chart` and the Thragg arena live in `space/viltrum/` (the viltrum-planet session); this
@@ -79,6 +79,17 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
   2 soldiers in phase 2, phases at 66 % / 33 %. Thragg health = 3200 x (1 + 0.65 per extra fighter), only grows.
 - Skins: the uniform is the PlanetMinecraft "Viltrumite (bucketblob)" skin (credited to velvet), faces/hands painted by
   `scratchpad/viltrumite_v0187/gen_viltrumite_skins.js`. Blocks/item art: `gen_viltrumite_assets.js`.
+
+## v0.18.8 revamp (see docs/VILTRUM_INVASION_DESIGN.md for the full design)
+
+- **Shared kit** (`ViltrumiteEntity`): Punch Rush (`Act.RUSH`), Grab and Drag (`Act.DRAG`, scrapes along the ground, throws when blocked), Hammer Fist on airborne targets (`Act.HAMMER`). Thrown bodies crash into walls/ground with block-crack particles and screen shake only: **no block is ever broken**. `shake(level, at, r, strength, ticks)` sends `TitanShakePayload`.
+- **Clash**: a powered player swinging at (or flying into) a Dash Strike or Flyby clashes. Both fly apart; the Viltrumite staggers `STAGGER_TICKS`=30 and takes `STAGGER_DAMAGE`=1.5x.
+- **Powerless rule**: `powered(ServerPlayer)` = `HeroTiers.hasAnyPower` or a projecthero item in the chest slot. Everyone else deals `POWERLESS_DAMAGE`=0.25x.
+- **Bosses** (`ViltrumiteBossEntity`, GeckoLib, `ViltrumiteBossRenderer`): per-kind `pickMove` + specials (`signatures(kind)`), taunts `taunt.projecthero.<id>.<event>.<n>` (Vidor answers Lucan), Conquest armour-off phase, Thragg Bloodlust. Models/textures come from `scratchpad/viltrumite_v0188/gen_viltrumite_boss_models.js`; poses are code-driven (`ViltrumitePoses`, shared with the player-model renderer) and the animation file is empty. Sizes: `ViltrumKind.scale()` (Thragg 1.55, Kregg 1.15, Conquest 1.12).
+- **Outposts**: Shield Pylons (`viltrumite_pylon`, 4 / fortified 8, at the old lit-band slots) shield the core (`mayBreakCore`). Pushback: `KILL_PUSHBACK`=4 per Viltrumite a player kills, `PYLON_PUSHBACK`=8 per pylon, never below the base radius. A broken core drops a Viltrumite Cache (`dropCache`). Outposts built before 0.18.8 have no pylons and start exposed.
+- **Client** (`ViltrumClient`): sky beams within 320 (gold when exposed, dark red for a boss outpost), border wall within 48, shield dome particles, red edge vignette inside territory, HUD radar + outpost panel. `ViltrumNet.Zone` carries pylons/crew/boss kind.
+- **Scenes** (`ViltrumScenes`): the scout descends from +40, says five lines (`END`=312 ticks), then opens with a Dash Strike. `viltrum_thragg` arrival (340 ticks: red sky, six escorts land on a ring, Thragg lands with a shockwave). `viltrum_thragg_down` (120 ticks) when Thragg falls on Earth: the fleet leaves, then he dies. `pack()` stores the height with a +50 offset.
+- Tests: `ViltrumRevampGameTests`.
 
 ## Thragg arena contract
 

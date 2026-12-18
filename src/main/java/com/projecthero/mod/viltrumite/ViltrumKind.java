@@ -43,6 +43,25 @@ public enum ViltrumKind {
 		return this != REGULAR;
 	}
 
+	/** v0.18.8: how much bigger than a player the named one's model is (Thragg is massive, Kregg and Conquest big men). */
+	public float scale() {
+		return switch (this) {
+			case THRAGG -> 1.55f;
+			case KREGG -> 1.15f;
+			case CONQUEST -> 1.12f;
+			default -> 1.0f;
+		};
+	}
+
+	/** The hit box, from {@link #scale}. */
+	public float width() {
+		return this == THRAGG ? 0.95f : 0.6f * Math.min(1.2f, scale());
+	}
+
+	public float height() {
+		return 1.8f * scale();
+	}
+
 	/** One of the five scheduled invasion bosses (Lucan and Vidor count as one fight). */
 	public boolean scheduled() {
 		return day > 0;

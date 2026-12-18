@@ -42,7 +42,7 @@ public final class ViltrumiteMod {
 					.build("viltrumite"));
 	private static final Map<ViltrumKind, EntityType<ViltrumiteBossEntity>> BOSSES = new EnumMap<>(ViltrumKind.class);
 
-	public static Block HULL, HULL_LIT, CORE;
+	public static Block HULL, HULL_LIT, CORE, PYLON;
 	public static Item VILTRUMITE_BLOOD, SPAWN_EGG;
 
 	static {
@@ -51,8 +51,8 @@ public final class ViltrumiteMod {
 				continue;
 			}
 			BOSSES.put(k, Registry.register(BuiltInRegistries.ENTITY_TYPE, ProjectHeroMod.id(k.id),
-					EntityType.Builder.<ViltrumiteBossEntity>of((t, l) -> new ViltrumiteBossEntity(t, l, k), MobCategory.MONSTER).sized(0.6f, 1.8f)
-							.eyeHeight(1.62f).clientTrackingRange(12).fireImmune().build(k.id)));
+					EntityType.Builder.<ViltrumiteBossEntity>of((t, l) -> new ViltrumiteBossEntity(t, l, k), MobCategory.MONSTER)
+							.sized(k.width(), k.height()).eyeHeight(k.height() * 0.9f).clientTrackingRange(k == ViltrumKind.THRAGG ? 16 : 12).fireImmune().build(k.id)));
 		}
 	}
 
@@ -77,6 +77,9 @@ public final class ViltrumiteMod {
 		HULL_LIT = block("viltrumite_hull_lit", new Block(BlockBehaviour.Properties.ofFullCopy(HULL).lightLevel(s -> 10).mapColor(MapColor.COLOR_RED)));
 		CORE = block("viltrumite_core", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(20f, 1200f).sound(SoundType.NETHERITE_BLOCK)
 				.lightLevel(s -> 14).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK)));
+		// v0.18.8: the Shield Pylons on an outpost's pillars; quick to break with a pickaxe, and while any stands the core is shielded
+		PYLON = block("viltrumite_pylon", new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(6f, 1200f).sound(SoundType.AMETHYST)
+				.lightLevel(s -> 12).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK)));
 		VILTRUMITE_BLOOD = item("viltrumite_blood", new ViltrumiteBloodItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
 		SPAWN_EGG = item("viltrumite_spawn_egg", new SpawnEggItem(VILTRUMITE, 0xE8E6EC, 0x6F797A, new Item.Properties()));
 		ItemGroupEvents.modifyEntriesEvent(ModCreativeTab.SUPERHEROES_KEY).register(e -> {
@@ -102,7 +105,9 @@ public final class ViltrumiteMod {
 		});
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
 			if (state.is(CORE) && level instanceof ServerLevel sl) {
-				ViltrumInvasion.onCoreBroken(sl, pos);
+				ViltrumInvasion.onCoreBroken(sl, pos, player);
+			} else if (state.is(PYLON) && level instanceof ServerLevel sl) {
+				ViltrumInvasion.onPylonBroken(sl, pos, player);
 			}
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> {
@@ -124,6 +129,7 @@ public final class ViltrumiteMod {
 		out.accept(SPAWN_EGG);
 		out.accept(HULL);
 		out.accept(HULL_LIT);
+		out.accept(PYLON);
 	}
 
 	private static Block block(String path, Block b) {
@@ -138,6 +144,6 @@ public final class ViltrumiteMod {
 
 	/** Whether {@code b} is one of the outposts' own blocks. */
 	public static boolean ours(Block b) {
-		return b == HULL || b == HULL_LIT || b == CORE;
+		return b == HULL || b == HULL_LIT || b == CORE || b == PYLON;
 	}
 }

@@ -184,11 +184,15 @@ public final class ViltrumScout {
 		if (scout == null) {
 			return;
 		}
-		scout.moveTo(spot.x, spot.y, spot.z, 0, 0);
+		// v0.18.8: he drops out of the sky (40 up), brakes into the hover, folds his arms; the fight opens with his Dash Strike
+		scout.moveTo(spot.x, spot.y + ViltrumScenes.SCOUT_DROP, spot.z, 0, 0);
 		scout.addTag(ViltrumiteEntity.TAG);
 		scout.freeze(ViltrumScenes.END + 2);
+		scout.script(spot, ViltrumScenes.SCOUT_DESCEND, ViltrumiteEntity.POSE_DIVE, ViltrumiteEntity.POSE_CROSSED);
+		scout.openWithDash();
 		faceTo(scout, lead.getEyePosition());
 		level.addFreshEntity(scout);
+		level.playSound(null, spot.x, spot.y + ViltrumScenes.SCOUT_DROP, spot.z, SoundEvents.FIREWORK_ROCKET_BLAST_FAR, SoundSource.HOSTILE, 4f, 0.5f);
 		st.scout = ViltrumState.Scout.FIGHT;
 		st.scoutId = scout.getUUID();
 		st.scoutAt = level.getGameTime() + ViltrumScenes.END + FIGHT_TICKS;
@@ -227,6 +231,15 @@ public final class ViltrumScout {
 			timerBar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS);
 		}
 		boolean scene = left > FIGHT_TICKS;
+		if (scene && scout instanceof ViltrumiteBossEntity b) {
+			long elapsed = ViltrumScenes.END + FIGHT_TICKS - left;
+			if (elapsed >= ViltrumScenes.LINE5) {
+				b.restPose(ViltrumiteEntity.POSE_HOVER); // the arms come uncrossed on the last line
+			}
+			if (elapsed >= ViltrumScenes.SCOUT_DESCEND && elapsed < ViltrumScenes.SCOUT_DESCEND + 10) {
+				level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION, b.getX(), b.getY() + 1, b.getZ(), 1, 0, 0, 0, 0);
+			}
+		}
 		timerBar.setVisible(!scene);
 		long secs = Math.max(0, Math.min(FIGHT_TICKS, left)) / 20;
 		timerBar.setName(Component.translatable("boss.projecthero.viltrumite_scout.timer", String.format("%d:%02d", secs / 60, secs % 60)));

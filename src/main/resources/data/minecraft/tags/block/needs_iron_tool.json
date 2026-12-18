@@ -22,6 +22,7 @@
     "projecthero:kryptonite_ore",
     "projecthero:kryptonite_block",
     "projecthero:meteor_core",
-    "#projecthero:space_needs_iron_tool"
+    "#projecthero:space_needs_iron_tool",
+    "projecthero:viltrumite_pylon"
   ]
 }

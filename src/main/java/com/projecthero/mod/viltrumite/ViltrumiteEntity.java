@@ -54,7 +54,9 @@ import net.minecraft.world.phys.Vec3;
 public class ViltrumiteEntity extends Monster {
 	/** Poses (client {@code ViltrumiteModel}). */
 	public static final int POSE_HOVER = 0, POSE_FLY = 1, POSE_PUNCH_R = 2, POSE_PUNCH_L = 3, POSE_GRAB = 4, POSE_THROW = 5, POSE_DIVE = 6,
-			POSE_CLAP_WIND = 7, POSE_CLAP = 8, POSE_SLAM = 9, POSE_CROSSED = 10, POSE_RISE = 11, POSE_DASH_WIND = 12;
+			POSE_CLAP_WIND = 7, POSE_CLAP = 8, POSE_SLAM = 9, POSE_CROSSED = 10, POSE_RISE = 11, POSE_DASH_WIND = 12,
+			/** v0.18.8: both fists overhead (Hammer Fist), down on one knee (Thragg beaten), the guard (Conquest's Bring It), reeling (staggered). */
+			POSE_HAMMER = 13, POSE_KNEEL = 14, POSE_GUARD = 15, POSE_STAGGER = 16;
 	public static final int VARIANTS = 16;
 	/** Scoreboard tag on every Viltrumite the invasion made (cleared with it). */
 	public static final String TAG = "projecthero_viltrum";
@@ -63,7 +65,9 @@ public class ViltrumiteEntity extends Monster {
 	private static final EntityDataAccessor<Integer> POSE = SynchedEntityData.defineId(ViltrumiteEntity.class, EntityDataSerializers.INT);
 
 	protected enum Act {
-		NONE, COMBO, GRAB, DIVE_RISE, DIVE, CLAP_WIND, CLAP, SLAM_REST, SPECIAL, DASH_WIND, DASH_STRIKE, FLYBY, FLYBY_TURN, SIDESTEP
+		NONE, COMBO, GRAB, DIVE_RISE, DIVE, CLAP_WIND, CLAP, SLAM_REST, SPECIAL, DASH_WIND, DASH_STRIKE, FLYBY, FLYBY_TURN, SIDESTEP,
+		/** v0.18.8: the Punch Rush, the Grab and Drag, the Hammer Fist, staggered after a Clash. */
+		RUSH, DRAG, HAMMER, STAGGER
 	}
 
 	protected Act act = Act.NONE;
@@ -72,6 +76,12 @@ public class ViltrumiteEntity extends Monster {
 	protected LivingEntity grabbed;
 	private LivingEntity thrown;
 	private int thrownT;
+	/** v0.18.8: how fast the thrown/spiked one was going last tick (a crash needs speed). */
+	private double thrownSpeed;
+	/** v0.18.8 Punch Rush: hits and ticks between them (bosses tune both); the Grab and Drag: how long, which way, whether the grab drags. */
+	protected int rushHits = 10, rushGap = 2, rushCd = 120, hammerCd = 60, dragTicks = 14;
+	private Vec3 dragDir = Vec3.ZERO;
+	protected boolean dragNext;
 	protected int comboCd, grabCd, diveCd, clapCd;
 	/** v0.18.7 flight: the dash cooldowns, the chase ramp (0 cruise .. 1 full chase) and the gap it saw last tick. */
 	protected int dashStrikeCd = 40, flybyCd = 80, sidestepCd;
@@ -367,6 +377,9 @@ public class ViltrumiteEntity extends Monster {
 		tickCooldowns();
 		regenerate();
 		tickThrown();
+		if (tickScripted()) {
+			return;
+		}
 		if (serverOverride()) {
 			return;
 		}
@@ -385,7 +398,116 @@ public class ViltrumiteEntity extends Monster {
 		chase(t);
 	}
 
-	/** A hook for the scout's cutscene and leaving, Thragg's descent: true = the normal brain is skipped this tick. */
+	// ---------------------------------------------------------------- v0.18.8: cutscenes (frozen, scripted flight, leaving)
+
+	/** Frozen in a cutscene (the scout's speech, Thragg's arrival): no brain, no damage. */
+	private int frozenT;
+	/** Flying away (the scout escaping, Thragg leaving a fight he won, the escort he sends off). */
+	private boolean leaving;
+	private int leaveT;
+	/** A scripted flight while frozen: from, to, how long, how far along, the pose on the way and at the end. */
+	private Vec3 scriptFrom, scriptTo;
+	private int scriptLen, scriptT, scriptPose = POSE_FLY, restPose = POSE_CROSSED;
+	/** When the freeze ends: open with a Dash Strike at the strongest player (the scout after his speech). */
+	private boolean openWithDash;
+
+	public void openWithDash() {
+		openWithDash = true;
+	}
+
+	/** The scripted flight just reached its end (Thragg's landing shockwave). */
+	protected void onScriptLanded() {
+	}
+
+	public void freeze(int ticks) {
+		frozenT = ticks;
+	}
+
+	public boolean frozen() {
+		return frozenT > 0;
+	}
+
+	/** While frozen: fly from where it is now to {@code to} over {@code ticks} (eased), then hang there in {@code rest}. */
+	public void script(Vec3 to, int ticks, int flyPose, int rest) {
+		scriptFrom = position();
+		scriptTo = to;
+		scriptLen = Math.max(1, ticks);
+		scriptT = 0;
+		scriptPose = flyPose;
+		restPose = rest;
+	}
+
+	/** The pose it holds while frozen with no flight left (a scene changes it as it goes). */
+	public void restPose(int p) {
+		restPose = p;
+	}
+
+	public void leave() {
+		leaving = true;
+		leaveT = 0;
+		frozenT = 0;
+		setTarget(null);
+		dropEverything();
+	}
+
+	public boolean leaving() {
+		return leaving;
+	}
+
+	/** Leaving or frozen: the cutscene brain. True = the normal brain is skipped. */
+	private boolean tickScripted() {
+		if (leaving) {
+			leaveT++;
+			setPoseId(POSE_RISE);
+			setDeltaMovement(new Vec3(0, Math.min(2.0, 0.2 + leaveT * 0.05), 0));
+			noPhysics = true;
+			if (level() instanceof ServerLevel sl && leaveT % 2 == 0) {
+				sl.sendParticles(ParticleTypes.CLOUD, getX(), getY(), getZ(), 3, 0.2, 0.2, 0.2, 0.02);
+			}
+			if (leaveT > 90 || getY() > level().getMaxBuildHeight() + 32) {
+				discard();
+			}
+			return true;
+		}
+		if (frozenT <= 0) {
+			return false;
+		}
+		frozenT--;
+		if (scriptTo != null && scriptT < scriptLen) {
+			scriptT++;
+			float k = scriptT / (float) scriptLen;
+			k = k * k * (3 - 2 * k);
+			Vec3 want = scriptFrom.lerp(scriptTo, k);
+			setDeltaMovement(want.subtract(position()));
+			noPhysics = true;
+			setPoseId(scriptT < scriptLen - 6 ? scriptPose : POSE_HOVER);
+			if (level() instanceof ServerLevel sl && scriptT < scriptLen - 4 && getDeltaMovement().lengthSqr() > 0.09) {
+				sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 2, 0.15, 0.15, 0.15, 0.0);
+			}
+			if (scriptT >= scriptLen) {
+				noPhysics = false;
+				onScriptLanded();
+			}
+			return true;
+		}
+		noPhysics = false;
+		setDeltaMovement(getDeltaMovement().scale(0.5));
+		setPoseId(restPose);
+		if (frozenT == 0 && openWithDash) {
+			openWithDash = false;
+			Player p = strongest(48);
+			if (p != null) {
+				setTarget(p);
+				threat.noteSwitched();
+				face(p.getEyePosition());
+				windUp(Act.DASH_STRIKE);
+			}
+			return false;
+		}
+		return true;
+	}
+
+	/** A hook for the bosses (bars, phases): true = the normal brain is skipped this tick. */
 	protected boolean serverOverride() {
 		return false;
 	}
@@ -393,6 +515,8 @@ public class ViltrumiteEntity extends Monster {
 	private void tickCooldowns() {
 		comboCd--;
 		grabCd--;
+		rushCd--;
+		hammerCd--;
 		diveCd--;
 		clapCd--;
 		dashStrikeCd--;
@@ -452,15 +576,22 @@ public class ViltrumiteEntity extends Monster {
 	protected void pickBasic(LivingEntity t, double dist) {
 		if (dist < 3.2) {
 			int roll = random.nextInt(10);
-			if (grabCd <= 0 && roll < 2) {
-				start(Act.GRAB);
+			if (hammerCd <= 0 && airborne(t)) {
+				start(Act.HAMMER);
+				hammerCd = 140;
+			} else if (grabCd <= 0 && roll < 2) {
+				startGrab(random.nextFloat() < dragChance());
 				grabCd = 160;
 			} else if (clapCd <= 0 && roll < 4) {
 				start(Act.CLAP_WIND);
 				clapCd = 180;
 			} else if (comboCd <= 0) {
-				start(Act.COMBO);
-				comboCd = 30;
+				if (rushCd <= 0 && random.nextInt(4) == 0) {
+					startRush();
+				} else {
+					start(Act.COMBO);
+					comboCd = 30;
+				}
 			}
 		} else if (pickDash(t, dist)) {
 			return;
@@ -476,6 +607,28 @@ public class ViltrumiteEntity extends Monster {
 	protected void start(Act a) {
 		act = a;
 		actT = 0;
+	}
+
+	/** v0.18.8: a grab; {@code drag} = the Grab and Drag along the ground instead of the throw. */
+	protected void startGrab(boolean drag) {
+		dragNext = drag;
+		start(Act.GRAB);
+	}
+
+	/** v0.18.8: how often a grab becomes a Grab and Drag (soldiers 1 in 3). */
+	protected float dragChance() {
+		return 0.33f;
+	}
+
+	/** v0.18.8: the Punch Rush, {@link #rushHits} hits {@link #rushGap} ticks apart. */
+	protected void startRush() {
+		rushCd = 200;
+		start(Act.RUSH);
+	}
+
+	/** v0.18.8: {@code e} is in the air, three or more blocks clear of the ground under it. */
+	protected boolean airborne(LivingEntity e) {
+		return e != null && !e.onGround() && level().noCollision(e, e.getBoundingBox().expandTowards(0, -3, 0));
 	}
 
 	protected void endAct() {
@@ -500,6 +653,10 @@ public class ViltrumiteEntity extends Monster {
 			case DASH_STRIKE -> tickDashStrike(t);
 			case FLYBY, FLYBY_TURN -> tickFlyby(t);
 			case SIDESTEP -> tickSidestep();
+			case RUSH -> tickRush(t);
+			case DRAG -> tickDrag();
+			case HAMMER -> tickHammer(t);
+			case STAGGER -> tickStagger();
 			case SLAM_REST -> {
 				setDeltaMovement(getDeltaMovement().scale(0.5));
 				if (actT >= 10) {
@@ -570,6 +727,15 @@ public class ViltrumiteEntity extends Monster {
 			grabbed = t;
 			setPoseId(POSE_GRAB);
 			hitWith(t, punch() * 0.25f, 0, 0);
+			if (dragNext) {
+				dragNext = false;
+				Vec3 f = Vec3.directionFromRotation(0, getYRot());
+				dragDir = new Vec3(f.x, 0, f.z).normalize();
+				act = Act.DRAG;
+				actT = 0;
+				playSound(SoundEvents.PHANTOM_SWOOP, 1.8f, 0.7f);
+				return;
+			}
 		}
 		if (grabbed == null || !grabbed.isAlive() || grabbed.distanceTo(this) > 6) {
 			endAct();
@@ -601,8 +767,7 @@ public class ViltrumiteEntity extends Monster {
 		g.hurt(damageSources().mobAttack(this), punch() * 0.45f);
 		g.setDeltaMovement(look.scale(2.4).add(0, 0.35, 0));
 		g.hurtMarked = true;
-		thrown = g;
-		thrownT = 25;
+		launch(g, 25);
 		playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
 	}
 
@@ -617,7 +782,17 @@ public class ViltrumiteEntity extends Monster {
 		e.resetFallDistance();
 	}
 
-	/** A thrown one that hits a wall takes a second blow. */
+	/** v0.18.8: {@code g} is flying away from a blow for up to {@code ticks}: a wall or the ground on the way is a crash. */
+	protected void launch(LivingEntity g, int ticks) {
+		thrown = g;
+		thrownT = ticks;
+		thrownSpeed = g.getDeltaMovement().length();
+	}
+
+	/**
+	 * A thrown (or spiked) one that hits a wall or the ground at speed takes a second blow -- v0.18.8 "through the terrain": a burst
+	 * of the hit block's own crack particles, dust, a boom and a camera shake. Nothing is broken.
+	 */
 	private void tickThrown() {
 		if (thrown == null) {
 			return;
@@ -626,15 +801,268 @@ public class ViltrumiteEntity extends Monster {
 			thrown = null;
 			return;
 		}
-		if (thrown.horizontalCollision && thrownT < 23) {
-			thrown.hurt(damageSources().mobAttack(this), punch() * 0.35f);
-			if (level() instanceof ServerLevel sl) {
-				sl.sendParticles(ParticleTypes.EXPLOSION, thrown.getX(), thrown.getY() + 1, thrown.getZ(), 1, 0, 0, 0, 0);
-			}
-			playSound(SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.4f);
+		boolean wall = thrown.horizontalCollision, ground = thrown.verticalCollision || thrown.onGround();
+		if ((wall || ground) && thrownT < 23 && thrownSpeed > 0.6) {
+			thrown.invulnerableTime = 0;
+			thrown.hurt(damageSources().mobAttack(this), punch() * (ground && !wall ? 0.3f : 0.35f));
+			crash(thrown, wall);
 			thrown = null;
+			return;
+		}
+		thrownSpeed = Math.max(thrownSpeed * 0.85, thrown.getDeltaMovement().length());
+	}
+
+	/** v0.18.8: the effects of {@code e} crashing into the terrain (a wall when {@code wall}, else the ground). No block is touched. */
+	protected void crash(LivingEntity e, boolean wall) {
+		if (!(level() instanceof ServerLevel sl)) {
+			return;
+		}
+		BlockPos hit = wall ? BlockPos.containing(e.position().add(e.getDeltaMovement().multiply(1, 0, 1).normalize().scale(0.8)).add(0, 0.5, 0))
+				: e.blockPosition().below();
+		net.minecraft.world.level.block.state.BlockState st = sl.getBlockState(hit);
+		if (st.isAir()) {
+			st = sl.getBlockState(e.blockPosition().below());
+		}
+		if (!st.isAir()) {
+			sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, st), e.getX(), e.getY() + 0.6, e.getZ(), 60, 0.7, 0.6, 0.7, 0.25);
+			sl.playSound(null, e.getX(), e.getY(), e.getZ(), st.getSoundType().getBreakSound(), SoundSource.HOSTILE, 2f, 0.6f);
+		}
+		sl.sendParticles(ParticleTypes.EXPLOSION, e.getX(), e.getY() + 0.8, e.getZ(), 2, 0.3, 0.3, 0.3, 0);
+		sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, e.getX(), e.getY() + 0.3, e.getZ(), 8, 0.6, 0.2, 0.6, 0.02);
+		sl.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.2f, 1.2f);
+		shake(sl, e.position(), 16, 0.6f, 12);
+	}
+
+	/** v0.18.8: a camera shake for every player within {@code r} of {@code at} (falling off with distance). */
+	public static void shake(ServerLevel sl, Vec3 at, double r, float strength, int ticks) {
+		for (ServerPlayer p : sl.players()) {
+			double d = p.position().distanceTo(at);
+			if (d < r) {
+				net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,
+						new com.projecthero.mod.network.TitanShakePayload((float) (strength * (1 - d / r * 0.7)), ticks));
+			}
 		}
 	}
+
+	// ---------------------------------------------------------------- v0.18.8: the Punch Rush, the Grab and Drag, the Hammer Fist
+
+	/**
+	 * The Punch Rush: a flurry of {@link #rushHits} blows {@link #rushGap} ticks apart that carries the target along -- each one pushes
+	 * it a little and the Viltrumite follows, so the pair travel through the air -- ending in an uppercut. Each blow ignores the hurt
+	 * cooldown (that is the point of a rush), so each one is light.
+	 */
+	private void tickRush(LivingEntity t) {
+		if (t == null) {
+			endAct();
+			return;
+		}
+		face(t.getEyePosition());
+		Vec3 to = t.position().subtract(position()).multiply(1, 0, 1);
+		Vec3 dir = to.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
+		steer(t.position().subtract(dir.scale(1.1)).add(0, 0.1, 0), speed() * 2.2, 0.6);
+		if (actT <= 3 && t instanceof Player p && clashes(p)) {
+			clash(p);
+			return;
+		}
+		if (actT % rushGap == 1) {
+			int hit = actT / rushGap;
+			boolean last = hit >= rushHits - 1;
+			setPoseId(hit % 2 == 0 ? POSE_PUNCH_R : POSE_PUNCH_L);
+			if (distanceTo(t) < 3.6) {
+				t.invulnerableTime = 0;
+				if (last) {
+					hitWith(t, punch() * 1.5f, 0.9, 1.0);
+					launch(t, 25);
+					if (level() instanceof ServerLevel sl) {
+						shake(sl, t.position(), 12, 0.45f, 8);
+					}
+				} else {
+					hitWith(t, punch() * 0.35f, 0.25, 0.03);
+				}
+			}
+			if (last) {
+				comboCd = 50;
+				endAct();
+				setPoseId(POSE_RISE);
+				return;
+			}
+		}
+		if (actT > rushHits * rushGap + 6) {
+			endAct();
+		}
+	}
+
+	/**
+	 * The Grab and Drag: holding the target in front, it drops to just above the ground and flies {@link #dragTicks} ticks along it,
+	 * scraping them over the ground (the ground's own crack particles, a blow every 5 ticks), then throws. It never drags anyone
+	 * through a solid block: anything in the way and it throws at once.
+	 */
+	private void tickDrag() {
+		LivingEntity g = grabbed;
+		if (g == null || !g.isAlive() || g.distanceTo(this) > 6) {
+			endAct();
+			return;
+		}
+		setPoseId(POSE_GRAB);
+		Vec3 next = position().add(dragDir.scale(1.0));
+		int ground = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(next.x), Mth.floor(next.z));
+		Vec3 self = new Vec3(next.x, Math.max(ground + 0.4, Math.min(getY(), ground + 1.2) - 0.4), next.z);
+		if (actT < 4) {
+			self = new Vec3(next.x, getY() + (ground + 0.6 - getY()) * 0.4, next.z);
+		}
+		Vec3 at = self.add(dragDir.scale(1.1)).add(0, -0.3, 0);
+		boolean blocked = !level().noCollision(this, getBoundingBox().move(self.subtract(position())))
+				|| !level().noCollision(g, g.getDimensions(g.getPose()).makeBoundingBox(at));
+		if (blocked || actT >= dragTicks) {
+			throwFromDrag(g);
+			return;
+		}
+		setDeltaMovement(self.subtract(position()));
+		hold(g, at);
+		face(at.add(dragDir));
+		if (level() instanceof ServerLevel sl) {
+			net.minecraft.world.level.block.state.BlockState st = sl.getBlockState(BlockPos.containing(at.x, ground - 1, at.z));
+			if (!st.isAir()) {
+				sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, st), at.x, ground + 0.1, at.z, 14, 0.4, 0.1, 0.4, 0.15);
+			}
+			sl.sendParticles(ParticleTypes.CLOUD, at.x, ground + 0.2, at.z, 2, 0.3, 0.05, 0.3, 0.02);
+			if (actT % 5 == 0) {
+				g.invulnerableTime = 0;
+				g.hurt(damageSources().mobAttack(this), punch() * 0.18f);
+				shake(sl, at, 10, 0.3f, 6);
+				sl.playSound(null, at.x, at.y, at.z, st.getSoundType().getBreakSound(), SoundSource.HOSTILE, 1.4f, 0.7f);
+			}
+		}
+	}
+
+	private void throwFromDrag(LivingEntity g) {
+		g.invulnerableTime = 0;
+		g.hurt(damageSources().mobAttack(this), punch() * 0.45f);
+		g.setDeltaMovement(dragDir.scale(2.2).add(0, 0.5, 0));
+		g.hurtMarked = true;
+		launch(g, 25);
+		playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
+		act = Act.SLAM_REST;
+		actT = 0;
+		grabbed = null;
+		setPoseId(POSE_THROW);
+	}
+
+	/** The Hammer Fist: over an airborne target, both fists down -- it is spiked into the ground (the landing is a crash). */
+	private void tickHammer(LivingEntity t) {
+		if (t == null) {
+			endAct();
+			return;
+		}
+		face(t.getEyePosition());
+		if (actT < 7) {
+			setPoseId(POSE_HAMMER);
+			steer(t.position().add(0, t.getBbHeight() + 1.0, 0), speed() * 2.5, 0.6);
+			return;
+		}
+		if (actT == 7) {
+			setPoseId(POSE_DIVE);
+			if (distanceTo(t) < 3.6) {
+				t.invulnerableTime = 0;
+				if (t.hurt(damageSources().mobAttack(this), punch() * 1.1f)) {
+					t.setDeltaMovement(t.getDeltaMovement().multiply(0.2, 0, 0.2).add(0, -3.2, 0));
+					t.hurtMarked = true;
+					launch(t, 30);
+					thrownSpeed = 3.2;
+					playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 2f, 0.5f);
+					if (level() instanceof ServerLevel sl) {
+						sl.sendParticles(ParticleTypes.FLASH, t.getX(), t.getY() + 1, t.getZ(), 1, 0, 0, 0, 0);
+					}
+				}
+			}
+		}
+		setDeltaMovement(getDeltaMovement().scale(0.5));
+		if (actT >= 14) {
+			endAct();
+		}
+	}
+
+	// ---------------------------------------------------------------- v0.18.8: the Clash
+
+	/** Ticks a Viltrumite reels after a Clash, and the extra damage it takes meanwhile. */
+	public static final int STAGGER_TICKS = 30;
+	public static final float STAGGER_DAMAGE = 1.5f;
+
+	/**
+	 * v0.18.8: does {@code p} meet this one's incoming rush head on -- a powered player swinging at it in the last moment (within 3.5,
+	 * looking at it) or flying straight at it fast (0.8 b/t or more)? Powerless players never clash: they can only run.
+	 */
+	protected boolean clashes(Player p) {
+		if (!(p instanceof ServerPlayer sp) || !powered(sp) || distanceTo(p) > 3.5) {
+			return false;
+		}
+		Vec3 toUs = position().add(0, 1.0, 0).subtract(p.getEyePosition()).normalize();
+		if (p.swinging && p.swingTime <= 3 && p.getViewVector(1f).dot(toUs) > 0.7) {
+			return true;
+		}
+		Vec3 moved = p.position().subtract(p.xo, p.yo, p.zo);
+		return moved.length() > 0.8 && moved.normalize().dot(toUs) > 0.75;
+	}
+
+	/** The Clash: both thrown apart in a shockwave, no damage either way, and this one staggers. */
+	protected void clash(Player p) {
+		Vec3 apart = position().subtract(p.position()).normalize();
+		setDeltaMovement(apart.scale(1.4).add(0, 0.2, 0));
+		p.setDeltaMovement(apart.scale(-1.4).add(0, 0.3, 0));
+		p.hurtMarked = true;
+		if (level() instanceof ServerLevel sl) {
+			Vec3 mid = position().add(p.position()).scale(0.5).add(0, 1.0, 0);
+			sl.sendParticles(ParticleTypes.FLASH, mid.x, mid.y, mid.z, 1, 0, 0, 0, 0);
+			sl.sendParticles(ParticleTypes.EXPLOSION, mid.x, mid.y, mid.z, 1, 0, 0, 0, 0);
+			for (int i = 0; i < 28; i++) {
+				double a = i * Math.PI * 2 / 28;
+				Vec3 ring = new Vec3(Math.cos(a), 0, Math.sin(a));
+				sl.sendParticles(ParticleTypes.CLOUD, mid.x + ring.x * 1.2, mid.y, mid.z + ring.z * 1.2, 0, ring.x, 0.02, ring.z, 0.6);
+			}
+			sl.playSound(null, mid.x, mid.y, mid.z, SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.4f, 0.5f);
+			sl.playSound(null, mid.x, mid.y, mid.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.6f, 1.4f);
+			shake(sl, mid, 20, 0.7f, 12);
+		}
+		p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.viltrumite.clash").withStyle(net.minecraft.ChatFormatting.GOLD), true);
+		stagger();
+	}
+
+	/** Reels for {@link #STAGGER_TICKS}, taking {@link #STAGGER_DAMAGE}x damage. */
+	public void stagger() {
+		grabbed = null;
+		start(Act.STAGGER);
+		setPoseId(POSE_STAGGER);
+	}
+
+	public boolean staggered() {
+		return act == Act.STAGGER;
+	}
+
+	private void tickStagger() {
+		setPoseId(POSE_STAGGER);
+		setDeltaMovement(getDeltaMovement().scale(0.8));
+		if (level() instanceof ServerLevel sl && actT % 4 == 0) {
+			sl.sendParticles(ParticleTypes.CRIT, getX(), getY() + 2.1, getZ(), 3, 0.3, 0.1, 0.3, 0.05);
+		}
+		if (actT >= STAGGER_TICKS) {
+			endAct();
+		}
+	}
+
+	/**
+	 * v0.18.8: a player with a real power -- any Hero-Tier power, mutation or Symbiote, or a suit of the mod's (Iron Man, power armour:
+	 * anything from this mod in the chest slot). Everyone else hits a Viltrumite for {@link #POWERLESS_DAMAGE} of the damage.
+	 */
+	public static boolean powered(ServerPlayer p) {
+		if (HeroTiers.hasAnyPower(p)) {
+			return true;
+		}
+		net.minecraft.world.item.ItemStack chest = p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+		return !chest.isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(chest.getItem()).getNamespace().equals(com.projecthero.mod.ProjectHeroMod.MOD_ID);
+	}
+
+	/** What a powerless player's blows are worth against a Viltrumite. */
+	public static final float POWERLESS_DAMAGE = 0.25f;
 
 	// ---------------------------------------------------------------- the dive slam
 
@@ -834,6 +1262,10 @@ public class ViltrumiteEntity extends Monster {
 		setPoseId(POSE_FLY);
 		setDeltaMovement(dashDir.scale(DASH_SPEED));
 		dashTrail();
+		if (t instanceof Player p && clashes(p)) {
+			clash(p);
+			return;
+		}
 		if (t != null && distanceTo(t) < 2.2) {
 			hitWith(t, punch() * 1.25f, 1.4, 0.35);
 			setDeltaMovement(dashDir.scale(0.2));
@@ -852,6 +1284,10 @@ public class ViltrumiteEntity extends Monster {
 		if (act == Act.FLYBY) {
 			setDeltaMovement(dashDir.scale(DASH_SPEED));
 			dashTrail();
+			if (!dashHit && t instanceof Player p && clashes(p)) {
+				clash(p);
+				return;
+			}
 			if (t != null && !dashHit && distanceTo(t) < 2.6) {
 				dashHit = true;
 				hitWith(t, punch() * 0.9f, 0.7, 0.3);
@@ -952,6 +1388,15 @@ public class ViltrumiteEntity extends Monster {
 		if (source.getEntity() instanceof ViltrumiteEntity) {
 			return false; // no friendly fire among them
 		}
+		if ((frozenT > 0 || leaving) && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
+			return false; // a cutscene: untouchable
+		}
+		if (source.getEntity() instanceof ServerPlayer sp && !powered(sp)) {
+			amount *= POWERLESS_DAMAGE; // v0.18.8: without a power, run
+		}
+		if (act == Act.STAGGER) {
+			amount *= STAGGER_DAMAGE;
+		}
 		boolean hurt = super.hurt(source, amount);
 		if (hurt) {
 			lastHurtTick = tickCount;
@@ -1018,6 +1463,21 @@ public class ViltrumiteEntity extends Monster {
 		grabbed = null;
 		thrown = null;
 		act = Act.NONE;
+	}
+
+	/** Test hooks (v0.18.8). */
+	public void rushForTest() {
+		startRush();
+	}
+
+	public void dragForTest(LivingEntity e) {
+		dragNext = true;
+		start(Act.GRAB);
+		face(e.getEyePosition());
+	}
+
+	public void clashForTest(Player p) {
+		clash(p);
 	}
 
 	/** Moves {@code e} (a test helper): no wandering. */

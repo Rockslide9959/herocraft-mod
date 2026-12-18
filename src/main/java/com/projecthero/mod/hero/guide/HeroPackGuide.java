@@ -3360,7 +3360,7 @@ public final class HeroPackGuide {
 		// v0.18.7: the Viltrumite invasion (viltrumInvasionChapterIndex), after Rogue so no index moves; filed under Events
 		out.add(chapter("projecthero.guide.viltrum_invasion", lines -> {
 			para(lines, "projecthero.guide.viltrum_invasion.body");
-			for (String section : new String[]{"trigger", "scout", "invasion", "outposts", "pressure", "soldiers", "bosses", "finale", "endings",
+			for (String section : new String[]{"trigger", "scout", "invasion", "outposts", "pylons", "pressure", "soldiers", "fighting", "bosses", "finale", "endings", // v0.18.8: pylons, fighting
 					"viltrum", "rewards", "commands"}) {
 				blank(lines);
 				head(lines, "projecthero.guide.viltrum_invasion." + section);

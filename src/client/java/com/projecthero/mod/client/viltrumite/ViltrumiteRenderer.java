@@ -65,16 +65,9 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 		super.setupRotations(v, pose, bob, bodyYaw, partial, scale);
 		int p = v.pose();
 		Vec3 motion = new Vec3(v.getX() - v.xo, v.getY() - v.yo, v.getZ() - v.zo);
-		double speed = motion.length();
-		float lean = 0f;
-		if (p == ViltrumiteEntity.POSE_DIVE) {
-			lean = 150f; // head first, straight down
-		} else if (p == ViltrumiteEntity.POSE_FLY && speed > 0.25) {
-			lean = (float) Mth.clamp(speed * 60, 0, 80);
-		} else if (p == ViltrumiteEntity.POSE_RISE) {
-			lean = -8f;
-		} else if (p == ViltrumiteEntity.POSE_DASH_WIND) {
-			lean = -14f; // reared back before the burst
+		float lean = ViltrumitePoses.lean(p, motion.length()); // v0.18.8: shared with the bosses' rigs
+		if (p == ViltrumiteEntity.POSE_KNEEL) {
+			pose.translate(0, -0.45, 0);
 		}
 		if (lean != 0f) {
 			pose.translate(0, 0.9, 0);
@@ -92,47 +85,25 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 			super(root, slim);
 		}
 
-		/** {rightX, rightY, rightZ, leftX, leftY, leftZ} per pose. */
-		private static final float[][] ARMS = {
-				{ 0.10f, 0f, 0.12f, 0.10f, 0f, -0.12f }, // hover: hands loose
-				{ -3.0f, 0f, 0.05f, 0.15f, 0f, -0.15f }, // fly: one fist forward
-				{ -1.55f, 0.15f, 0f, 0.3f, 0f, -0.1f }, // punch right
-				{ 0.3f, 0f, 0.1f, -1.55f, -0.15f, 0f }, // punch left
-				{ -1.45f, -0.25f, 0f, -1.45f, 0.25f, 0f }, // grab: both hands out
-				{ -2.2f, 0.4f, 0f, 0.4f, 0f, -0.3f }, // throw: arm swung up
-				{ -3.0f, 0.12f, 0f, -3.0f, -0.12f, 0f }, // dive: both fists ahead
-				{ -1.5f, 1.25f, 0f, -1.5f, -1.25f, 0f }, // clap wind: arms wide
-				{ -1.5f, -0.12f, 0f, -1.5f, 0.12f, 0f }, // clap: palms together
-				{ -0.4f, 0f, 0.6f, -0.4f, 0f, -0.6f }, // slam: braced
-				{ -1.15f, -0.78f, 0.10f, -1.15f, 0.78f, -0.10f }, // arms crossed
-				{ -3.0f, 0f, 0.05f, 0.2f, 0f, -0.2f }, // rise: fist up
-				{ 0.9f, 0.3f, 0.25f, -1.25f, 0.2f, -0.1f }, // dash wind-up: right fist drawn back, left arm out front
-		};
-
 		@Override
 		public void setupAnim(ViltrumiteEntity v, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
 			super.setupAnim(v, 0f, 0f, age, headYaw, headPitch);
-			int p = Mth.clamp(v.pose(), 0, ARMS.length - 1);
-			float[] a = ARMS[p];
-			float sway = Mth.sin(age * 0.09f) * 0.04f;
-			rightArm.xRot = a[0] + sway;
+			int p = v.pose();
+			float[] a = ViltrumitePoses.arms(p, age); // v0.18.8: the table moved to ViltrumitePoses (the bosses' rigs use it too)
+			rightArm.xRot = a[0];
 			rightArm.yRot = a[1];
 			rightArm.zRot = a[2];
-			leftArm.xRot = a[3] - sway;
+			leftArm.xRot = a[3];
 			leftArm.yRot = a[4];
 			leftArm.zRot = a[5];
 			// legs: together and pointed when flying, hanging loose when hovering
-			boolean flying = p == ViltrumiteEntity.POSE_FLY || p == ViltrumiteEntity.POSE_DIVE || p == ViltrumiteEntity.POSE_RISE;
-			rightLeg.xRot = flying ? 0.05f : 0.12f + sway;
-			leftLeg.xRot = flying ? 0.0f : -0.08f - sway;
-			rightLeg.zRot = 0.03f;
-			leftLeg.zRot = -0.03f;
+			float[] l = ViltrumitePoses.legs(p, age);
+			rightLeg.xRot = l[0];
+			leftLeg.xRot = l[1];
+			rightLeg.zRot = l[2];
+			leftLeg.zRot = l[3];
 			rightLeg.yRot = 0f;
 			leftLeg.yRot = 0f;
-			if (p == ViltrumiteEntity.POSE_SLAM) {
-				rightLeg.xRot = -0.6f;
-				leftLeg.xRot = 0.3f;
-			}
 			rightSleeve.copyFrom(rightArm);
 			leftSleeve.copyFrom(leftArm);
 			rightPants.copyFrom(rightLeg);

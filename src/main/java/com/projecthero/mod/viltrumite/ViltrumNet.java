@@ -32,8 +32,15 @@ public final class ViltrumNet {
 		}
 	}
 
-	/** One outpost's territory: centre (the core), radius, whether a boss holds it. */
-	public record Zone(int x, int y, int z, int radius, boolean boss) {
+	/**
+	 * One outpost's territory: centre (the core), radius, whether a boss holds it; v0.18.8 the HUD panel's numbers too: Shield Pylons
+	 * left and planned, crew alive, the boss's kind id ("" for a squad's) and whether that boss still guards the core.
+	 */
+	public record Zone(int x, int y, int z, int radius, boolean boss, int pylons, int pylonsMax, int crew, String bossKind, boolean guarded) {
+		/** No pylon left and no boss guarding: the core can be broken. */
+		public boolean exposed() {
+			return pylons <= 0 && !guarded;
+		}
 	}
 
 	/** The invasion as the overworld HUD sees it (sent every 2 s while it runs, and once empty when it ends). */
@@ -50,6 +57,11 @@ public final class ViltrumNet {
 				b.writeVarInt(z.z);
 				b.writeVarInt(z.radius);
 				b.writeBoolean(z.boss);
+				b.writeVarInt(z.pylons);
+				b.writeVarInt(z.pylonsMax);
+				b.writeVarInt(z.crew);
+				b.writeUtf(z.bossKind, 32);
+				b.writeBoolean(z.guarded);
 			}
 		}, b -> {
 			int stage = b.readVarInt();
@@ -57,7 +69,8 @@ public final class ViltrumNet {
 			int n = Math.min(64, b.readVarInt());
 			List<Zone> zones = new ArrayList<>();
 			for (int i = 0; i < n; i++) {
-				zones.add(new Zone(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean()));
+				zones.add(new Zone(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+						b.readUtf(32), b.readBoolean()));
 			}
 			return new Territory(stage, day, pressure, zones);
 		});
