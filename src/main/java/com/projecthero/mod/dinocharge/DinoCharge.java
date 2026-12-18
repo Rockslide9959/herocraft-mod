@@ -60,6 +60,9 @@ public final class DinoCharge {
 		RangerKits.register(Energem.PINK_ENERGEM, new com.projecthero.mod.dinocharge.kit.PinkRangerKit());
 		RangerDamage.initialize();
 		com.projecthero.mod.dinocharge.zord.ZordNet.initialize();
+		// v0.18.8: a Zord's or the Megazord's cockpit is sealed, like a rocket's cabin (no oxygen use in space)
+		com.projecthero.mod.space.oxygen.SpaceOxygen.registerCabin(com.projecthero.mod.dinocharge.zord.Zords::sealedCabin,
+				com.projecthero.mod.space.oxygen.SpaceOxygen.Supply.ZORD_CABIN);
 
 		// the phrases are spoken in chat and go out as the Ranger ("<Red Ranger> Dino Charger, ready! Energize!")
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {

@@ -58,7 +58,11 @@ public final class SpaceOxygen {
 		/** v0.18.2: a Moon village's air, a rocket's cabin. */
 		SHELTER,
 		/** v0.18.2: a full Space Suit, on its tanks and reserve. */
-		SPACE_SUIT
+		SPACE_SUIT,
+		/** v0.18.8: Rogue, on a vacuum-proof power she has stolen (immune while she holds it). */
+		ABSORBED,
+		/** v0.18.8: a Zord's or the Megazord's sealed cabin. */
+		ZORD_CABIN
 	}
 
 	/**
@@ -99,27 +103,41 @@ public final class SpaceOxygen {
 			b -> b.persistent(Air.CODEC).initializer(() -> Air.FULL).syncWith(Air.STREAM, AttachmentSyncPredicate.targetOnly()));
 
 	/** v0.18.2: rooms and vehicles with their own air (a rocket's cabin). Read on the server, once a tick, only where the air is thin. */
-	private static final java.util.List<java.util.function.Predicate<ServerPlayer>> CABINS = new java.util.concurrent.CopyOnWriteArrayList<>();
+	private static final java.util.List<Cabin> CABINS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	/** A cabin rule and what the HUD calls it ({@link Supply#SHELTER} "Fresh air", or its own label). */
+	private record Cabin(java.util.function.Predicate<ServerPlayer> rule, Supply label) {
+	}
 
 	private SpaceOxygen() {
 	}
 
 	/** v0.18.2: while {@code rule} holds the player breathes normally, as under a Moon village's Air Veil (the HUD says "Fresh air"). */
 	public static void registerCabin(java.util.function.Predicate<ServerPlayer> rule) {
-		CABINS.add(rule);
+		registerCabin(rule, Supply.SHELTER);
+	}
+
+	/** v0.18.8: a cabin with its own HUD label (the Zords' {@link Supply#ZORD_CABIN}). */
+	public static void registerCabin(java.util.function.Predicate<ServerPlayer> rule, Supply label) {
+		CABINS.add(new Cabin(rule, label));
 	}
 
 	/** Whether this spot's air is thin but something gives this player air anyway (a Moon village, a rocket's cabin). */
 	public static boolean sheltered(ServerPlayer p) {
+		return shelter(p) != null;
+	}
+
+	/** v0.18.8: what is giving this player air here ({@link Supply#SHELTER}, {@link Supply#ZORD_CABIN}), or null for nothing. */
+	public static Supply shelter(ServerPlayer p) {
 		if (com.projecthero.mod.space.village.MoonVillages.hasAir(p.serverLevel(), p.getX(), p.getY(), p.getZ())) {
-			return true;
+			return Supply.SHELTER;
 		}
-		for (var rule : CABINS) {
-			if (rule.test(p)) {
-				return true;
+		for (Cabin c : CABINS) {
+			if (c.rule().test(p)) {
+				return c.label();
 			}
 		}
-		return false;
+		return null;
 	}
 
 	public static void initialize() {
@@ -172,7 +190,8 @@ public final class SpaceOxygen {
 	public static void tick(ServerPlayer p) {
 		Air old = get(p);
 		float thin = SpaceDimensions.airThinness(p.level().dimension(), p.getY());
-		boolean shelter = thin > 0f && sheltered(p);
+		Supply cabin = thin > 0f ? shelter(p) : null;
+		boolean shelter = cabin != null;
 		if (shelter) {
 			thin = 0f; // v0.18.2: under a Moon village's Air Veil, in a rocket's cabin
 		}
@@ -200,11 +219,23 @@ public final class SpaceOxygen {
 			OxygenTankItem.setCharge(tank, charge - s.tankUse());
 			charge -= s.tankUse();
 		}
-		set(p, old, new Air(s.lungs(), s.reserve(), (shelter ? Supply.SHELTER : s.supply()).ordinal(), thin, helmet && !tank.isEmpty() ? charge : -1));
+		set(p, old, new Air(s.lungs(), s.reserve(), label(p, s.supply(), cabin).ordinal(), thin, helmet && !tank.isEmpty() ? charge : -1));
 
 		if (s.lungs() <= 0f && s.supply() == Supply.LUNGS) {
 			suffocate(p);
 		}
+	}
+
+	/** The HUD's reason: a cabin's own label, or "Absorbed" when only Rogue's stolen power is sealing her. */
+	public static Supply label(ServerPlayer p, Supply supply, Supply cabin) {
+		if (cabin != null) {
+			return cabin;
+		}
+		if (supply == Supply.SEALED && SpaceLifeSupport.ironMan(p) == SpaceLifeSupport.Kind.NONE && !SpaceLifeSupport.ownImmunePower(p)
+				&& SpaceLifeSupport.rogueAbsorbed(p)) {
+			return Supply.ABSORBED;
+		}
+		return supply;
 	}
 
 	/** v0.18.2: one tick in a full Space Suit. Its air is all the tanks carried plus the reserve, used at a third of the rate. */

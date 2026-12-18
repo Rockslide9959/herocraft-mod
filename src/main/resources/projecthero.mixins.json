@@ -18,6 +18,7 @@
 		"MarsDeepUpgradeMixin",
 		"WormNoiseMixin",
 		"WolverineArmourPierceMixin",
+		"LocatorClaimSkipMixin",
 		"SpaceGravityMixin",
 		"SpaceBedMixin",
 		"SpaceAnchorMixin",

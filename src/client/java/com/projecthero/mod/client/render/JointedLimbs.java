@@ -150,6 +150,18 @@ public final class JointedLimbs {
 		}
 	}
 
+	/**
+	 * v0.18.8: the first-person hands are drawn now, outside every player's render: drops any bend still set. A player render that
+	 * another mixin cancels at its head (a Hulk, Great Ape, Titan, alien or Union body drawn by its own renderer) used to skip
+	 * {@link #end}, leaving {@code rendering} on with that body's joints and drawer, so every first-person arm after it (the
+	 * Kamehameha's above all) was drawn split and bent into stray boxes.
+	 */
+	public static void resetForHands() {
+		rendering = false;
+		firstPerson = false;
+		clear();
+	}
+
 	/** The joint of {@code limb} right now, or null. */
 	public static Quaternionf joint(int limb) {
 		return (rendering || firstPerson) && limb >= 0 && limb < 4 ? JOINT[limb] : null;
