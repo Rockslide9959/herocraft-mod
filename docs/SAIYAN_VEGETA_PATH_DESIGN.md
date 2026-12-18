@@ -5,7 +5,7 @@ client `saiyan/SaiyanPathScreen`. Tests: `SaiyanVegetaPathGameTests`. The genera
 
 ## Choosing the path
 
-- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`) the shared **grant chooser**
+- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`; v0.18.7 user: 65 damage in 25 s, he dodges 40%; see SAIYAN_DESIGN.md) the shared **grant chooser**
   (`hero/GrantChoices`, `SaiyanGrantChooser`) shows two cards: **Kakarot's path** (Goku, the existing kit) or **the Prince's path**
   (Vegeta). `/projecthero power grant saiyan` opens the same cards (the chooser framework routes the command);
   `/projecthero power grant saiyan <player> goku|vegeta` (aliases kakarot / prince) names it.

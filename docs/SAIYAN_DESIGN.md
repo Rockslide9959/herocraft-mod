@@ -585,9 +585,9 @@ up to 10 s ... a full 10 s charge fires for 7 s" and "make all the beam attacks 
   layout (IPI / TAB / .D.) so the recipe book and JEI show it; `matches` counts the ring. JEI adds an info note.
 - **Drinking starts Vegeta's trial** (`saiyan/trial/VegetaTrial`, scenes in `VegetaScenes`, client `VegetaTrialFx`). 12 ticks of the
   vanilla drink, then the intro cinematic: flash, Vegeta grabs the wrist ("...You're not worthy."), "I am worthy!", blitz with
-  afterimages, the bottle leaves the inventory into his hand, "Then prove it. Land 75 damage on me in 20 seconds...".
-- **Fight:** two boss bars (damage X/75, time left). Vegeta never attacks; short dashes near home, blitzes back in past 7 blocks;
-  60% blink-dodge per landing hit (user: 50 -> 75 damage, 40% -> 60% dodge); 10-tick hit cooldown; only the trial player's hits (by `source.getEntity()`) count; he never loses
+  afterimages, the bottle leaves the inventory into his hand, "Then prove it. Land 65 damage on me in 25 seconds...".
+- **Fight:** two boss bars (damage X/65, time left). Vegeta never attacks; short dashes near home, blitzes back in past 7 blocks;
+  40% blink-dodge per landing hit (v0.18.7 user: 75 -> 65 damage, 20 s -> 25 s, 60% -> 40% dodge: "deal 50 damage to vegeta in 25 seconds and vegetas dodge chance is 40%", then "make it 65 damage instead"); 10-tick hit cooldown; only the trial player's hits (by `source.getEntity()`) count; he never loses
   health (`hurt` returns false, dealt damage is tracked in the Trial).
 - **Win:** "Hmph. Not bad... for a low-class warrior. Fine. Drink it." He tosses the bottle, a drink scene, then
   `SaiyanBloodItem.drink` (the normal one-Primary grant + glass bottle; a refused grant returns the Saiyan Blood). After the drink he says "...come find me on
