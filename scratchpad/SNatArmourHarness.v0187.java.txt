@@ -1,0 +1,244 @@
+// TEMP-HARNESS copy (v0.18.7 S-tier natural armour stills: Thor / Kryptonian armour bar with nothing worn, the suit tooltips, the I-pages).
+//   node scratchpad/snat_armour_harness_v0187.js install ; write run/snatarmour.flag = "<out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; node scratchpad/snat_armour_harness_v0187.js remove
+// Closes itself; a watchdog halts the JVM after 5 minutes.
+
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/stoughfilm.flag = "<out dir>". */
+public final class SNatArmourHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static Zombie zombie;
+	private static float fallStartHp;
+	private static int t0;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("snatarmour.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SNatArmourHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "snatarmour-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p, 0);
+		com.projecthero.mod.ghostrider.GhostRider.testDayTime = 18000L; // the Spirit only rises at night
+	}
+
+	private static void home(ServerPlayer p, int up) {
+		p.connection.teleport(base.getX() + 0.5, base.getY() + up, base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void say(ServerPlayer p, String s) {
+		p.sendSystemMessage(Component.literal(s));
+		System.out.println("[HARNESS] " + s);
+	}
+
+	/** Opens the I-page and shoots it paged down {@code pages} times from tick {@code t}. Returns the next free tick. */
+	private static int ipage(Minecraft mc, int t, String name, int pages) {
+		at(t, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen()));
+		for (int i = 0; i < pages; i++) {
+			int k = i;
+			at(t + 10 + i * 6, () -> shot(mc, name + "_ipage_" + k));
+			at(t + 13 + i * 6, () -> {
+				if (mc.screen != null) {
+					mc.screen.keyPressed(GLFW.GLFW_KEY_PAGE_DOWN, 0, 0);
+				}
+			});
+		}
+		int end = t + 10 + pages * 6;
+		at(end, () -> mc.setScreen(null));
+		return end + 4;
+	}
+
+	private static void bar(ServerPlayer p, String who) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(p);
+		say(p, String.format("%s, no armour worn: armour %.0f, toughness %.0f (rule %s)", who,
+				p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR),
+				p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS),
+				com.projecthero.mod.combat.HeroNaturalArmour.rule(p)));
+	}
+
+	/** A screen that only draws one item's tooltip, for a still. */
+	private static void tooltip(Minecraft mc, net.minecraft.world.item.ItemStack stack) {
+		mc.setScreen(new net.minecraft.client.gui.screens.Screen(Component.literal("tip")) {
+			@Override
+			public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
+				super.render(g, mx, my, pt);
+				g.renderTooltip(this.font, stack, 20, 40);
+			}
+		});
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				com.projecthero.mod.worthiness.Worthiness.setScore(p, com.projecthero.mod.worthiness.Worthiness.TEST_WORTHY_SCORE);
+				net.minecraft.world.item.ItemStack hammer = new net.minecraft.world.item.ItemStack(com.projecthero.mod.item.ModItems.MJOLNIR);
+				p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, hammer);
+				com.projecthero.mod.power.ThorPowers.toggleBinding(p, hammer);
+			});
+		});
+		at(20, () -> server(mc, p -> bar(p, "Thor")));
+		at(34, () -> shot(mc, "thor_armour_bar"));
+		t0 = ipage(mc, 40, "thor", 4);
+		at(t0, () -> server(mc, p -> {
+			com.projecthero.mod.power.ThorPassives.unbind(p);
+			p.getInventory().clearContent();
+			com.projecthero.mod.hero.UniquePowers.forced(() -> com.projecthero.mod.kryptonian.Kryptonian.grant(p));
+			mc.gui.getChat().clearMessages(false);
+		}));
+		at(t0 + 20, () -> server(mc, p -> bar(p, "Kryptonian")));
+		at(t0 + 34, () -> shot(mc, "kryptonian_armour_bar"));
+		at(t0 + 40, () -> tooltip(mc, new net.minecraft.world.item.ItemStack(com.projecthero.mod.kryptonian.SupermanSuit.CHESTPLATE)));
+		at(t0 + 50, () -> shot(mc, "superman_suit_tooltip"));
+		at(t0 + 52, () -> tooltip(mc, new net.minecraft.world.item.ItemStack(com.projecthero.mod.thorarmor.ThorArmorItems.CHESTPLATE)));
+		at(t0 + 62, () -> shot(mc, "thor_armour_tooltip"));
+		at(t0 + 64, () -> tooltip(mc, new net.minecraft.world.item.ItemStack(com.projecthero.mod.sentry.item.SentrySuitItem.TOP)));
+		at(t0 + 74, () -> shot(mc, "sentry_suit_tooltip"));
+		at(t0 + 76, () -> mc.setScreen(null));
+		int t = ipage(mc, t0 + 80, "kryptonian", 8);
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(SNatArmourHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, SNatArmourHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		mc.getToasts().clear();
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("SNAT_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

@@ -43,6 +43,12 @@ public class SupermanSuitItem extends SuperheroArmorItem {
 		return super.use(level, player, hand);
 	}
 
+	/** v0.18.7 (user, S tier): cosmetic -- no attribute modifiers at all (no empty "When on ..." tooltip header). */
+	@Override
+	public net.minecraft.world.item.component.ItemAttributeModifiers getDefaultAttributeModifiers() {
+		return net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY;
+	}
+
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
 		tooltip.add(Component.translatable("item.projecthero.superman_suit.tooltip").withStyle(ChatFormatting.GOLD));
