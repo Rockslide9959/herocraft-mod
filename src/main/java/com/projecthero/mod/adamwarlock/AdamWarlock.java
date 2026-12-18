@@ -38,7 +38,7 @@ import org.joml.Vector3f;
  * {@link AdamWarlockFlight}'s, the hits {@link AdamWarlockDamage}'s. See {@code docs/ADAM_WARLOCK_DESIGN.md}.
  *
  * <ul>
- *   <li><b>Passives</b>: 40 health, 70% off every hit, diamond-level armour (20 / 8), +13 melee, +20% speed, knockback resistance, regeneration; no hunger, no
+ *   <li><b>Passives</b>: 40 health, 70% off every hit, diamond-level armour (20 / 8), punches land 13, +20% speed, knockback resistance, regeneration; no hunger, no
  *   falls; immune to poison and wither (biological immortality) and to Nausea, Blindness and Darkness (psychic resistance).</li>
  *   <li><b>Cosmic Energy</b> (0..100) pays for the moves; refills on its own and from the hits he takes.</li>
  *   <li><b>Soul Strain</b> (0..100): the Soul Gem's toll. Strained at 50, the Magus stirs at 85, Soul Overload at 100.</li>
