@@ -91,7 +91,7 @@ public class AdamWarlockCocoonLayer extends RenderLayer<AbstractClientPlayer, Pl
 			pose.scale(breathe * (1f + 0.08f * burst), shellRise * (1f + 0.08f * burst), breathe * (1f + 0.08f * burst));
 			pose.translate(0, -1.5f, 0);
 			int a = Mth.clamp(Math.round(255 * shellAlpha), 0, 255);
-			shell(pose, buffers.getBuffer(RenderType.entityTranslucent(PETAL)), light, (a << 24) | 0xE8C890);
+			shell(pose, buffers.getBuffer(RenderType.entityTranslucentCull(PETAL)), light, (a << 24) | 0xE8C890);
 			int g = Mth.clamp(Math.round(255 * shellAlpha * (0.35f + 0.45f * heart + 0.6f * burst)), 0, 255);
 			shell(pose, buffers.getBuffer(RenderType.eyes(GLOW)), LightTexture.FULL_BRIGHT, 0xFF000000 | (g << 16) | (g << 8) | g);
 			pose.popPose();
@@ -102,12 +102,17 @@ public class AdamWarlockCocoonLayer extends RenderLayer<AbstractClientPlayer, Pl
 			pose.pushPose();
 			pose.scale(breathe, 1f, breathe);
 			int a = Mth.clamp(Math.round(255 * petalAlpha), 0, 255);
-			petals(pose, buffers.getBuffer(RenderType.entityTranslucent(PETAL)), light, (a << 24) | 0xFFFFFF, open);
+			petals(pose, buffers.getBuffer(RenderType.entityTranslucentCull(PETAL)), light, (a << 24) | 0xFFFFFF, open);
 			int g = Mth.clamp(Math.round(255 * petalAlpha * (0.25f + 0.35f * heart + 0.5f * burst)), 0, 255);
 			petals(pose, buffers.getBuffer(RenderType.eyes(GLOW)), LightTexture.FULL_BRIGHT, 0xFF000000 | (g << 16) | (g << 8) | g, open);
 			pose.popPose();
 		}
 		pose.popPose();
+	}
+
+	private static int shadeArgb(int argb, float k) {
+		int r = Math.round(((argb >> 16) & 255) * k), g = Math.round(((argb >> 8) & 255) * k), b = Math.round((argb & 255) * k);
+		return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
 	}
 
 	private static float ease(float x) {
@@ -189,9 +194,16 @@ public class AdamWarlockCocoonLayer extends RenderLayer<AbstractClientPlayer, Pl
 					ny /= -len;
 					nz /= -len;
 				}
-				for (float[] q : new float[][] { a, b, c, d }) {
+				// both sides, each wound to face its own way with its own normal (culled), so the insides of the petals light
+				// properly when they open: a-d-c-b faces out, a-b-c-d faces in (a little deeper gold)
+				int inner = shadeArgb(argb, 0.8f);
+				for (float[] q : new float[][] { a, d, c, b }) {
 					vc.addVertex(last, q[0], q[1], q[2]).setColor(argb).setUv(q[3], q[4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
 							.setNormal(last, nx, ny, nz);
+				}
+				for (float[] q : new float[][] { a, b, c, d }) {
+					vc.addVertex(last, q[0], q[1], q[2]).setColor(inner).setUv(q[3], q[4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+							.setNormal(last, -nx, -ny, -nz);
 				}
 			}
 		}

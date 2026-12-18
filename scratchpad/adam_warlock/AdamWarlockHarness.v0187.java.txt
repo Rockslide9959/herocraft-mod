@@ -290,9 +290,13 @@ public final class AdamWarlockHarness {
 				net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
 		net.minecraft.world.item.Item[] items = { com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.CIRCLET, com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.TUNIC,
 				com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.LEGGINGS, com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.BOOTS };
+		java.util.List<com.mojang.datafixers.util.Pair<net.minecraft.world.entity.EquipmentSlot, net.minecraft.world.item.ItemStack>> list = new java.util.ArrayList<>();
 		for (int i = 0; i < 4; i++) {
 			p.setItemSlot(slots[i], on ? new net.minecraft.world.item.ItemStack(items[i]) : net.minecraft.world.item.ItemStack.EMPTY);
+			list.add(com.mojang.datafixers.util.Pair.of(slots[i], p.getItemBySlot(slots[i]).copy()));
 		}
+		// a connectionless fake never ticks its equipment out to the client: send it
+		p.serverLevel().getChunkSource().broadcast(p, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(p.getId(), list));
 	}
 
 	private static void turntable(int t, String who, Vec3 at) {
@@ -391,7 +395,7 @@ public final class AdamWarlockHarness {
 			place(p, origin, 0f);
 		}));
 		cam(t + 2, origin.add(0, 0, 9), 262f, 1.4f, 12.0f, 1.2f);
-		record(t + 4, "blast", 30);
+		record(t + 4, "blast", 26);
 		at(t + 8, () -> use(mc, AdamWarlockAbilityManager.BLAST));
 		shot(t + 9, "blast_flash");
 		shot(t + 10, "blast_bolt");

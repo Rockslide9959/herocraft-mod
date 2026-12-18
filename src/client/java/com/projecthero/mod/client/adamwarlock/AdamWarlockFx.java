@@ -109,7 +109,7 @@ public final class AdamWarlockFx {
 		float partial = context.tickCounter().getGameTimeDeltaPartialTick(false);
 		float now = level.getGameTime() + partial;
 		Camera camera = context.camera();
-		Frame f = new Frame(camera, poseStack.last().pose(), consumers.getBuffer(EyeBeamRenderType.GLOW), consumers.getBuffer(EyeBeamRenderType.ADD));
+		Frame f = new Frame(camera);
 		boolean sparkThisTick = level.getGameTime() != sparkTick;
 		sparkTick = level.getGameTime();
 
@@ -141,6 +141,14 @@ public final class AdamWarlockFx {
 			bolt(f, level, b, age, travel, sparkThisTick);
 		}
 		PULSES.removeIf(p -> now - p.born > RIPPLE || now < p.born - 40f);
+		// one buffer at a time: opening the next one ends the last
+		Matrix4f m = poseStack.last().pose();
+		if (!f.glowQ.isEmpty()) {
+			f.flush(consumers.getBuffer(EyeBeamRenderType.GLOW), m, f.glowQ);
+		}
+		if (!f.addQ.isEmpty()) {
+			f.flush(consumers.getBuffer(EyeBeamRenderType.ADD), m, f.addQ);
+		}
 	}
 
 	/** The open / shut animation: 0..1 with an overshoot as it opens, shrinking in its last {@link #SHUT} ticks. */
@@ -249,8 +257,8 @@ public final class AdamWarlockFx {
 		// the hand flash
 		if (age < FLASH) {
 			float k = 1f - age / FLASH;
-			f.flare(b.from, 0.55f * (0.6f + 0.4f * k), argb(1f, shade(pale, k)));
-			f.flare(b.from, 0.95f * k, argb(1f, shade(b.colour, 0.5f * k)));
+			f.flare(b.from, 0.8f * (0.6f + 0.4f * k), argb(1f, shade(pale, k)));
+			f.flare(b.from, 1.4f * k, argb(1f, shade(b.colour, 0.6f * k)));
 		}
 		// the bolt: the head flies out, the tail follows it in
 		float fly = Mth.clamp(age / travel, 0f, 1f);
@@ -258,11 +266,11 @@ public final class AdamWarlockFx {
 		double tail = Math.max(0.0, head - 6.0) + (age > travel ? dist * Mth.clamp((age - travel) / 4f, 0f, 1f) : 0.0);
 		if (head - tail > 0.05) {
 			Vec3 h = b.from.add(dir.scale(head)), t = b.from.add(dir.scale(Math.min(tail, head)));
-			f.ribbon(t, h, 0.42f, argb(1f, 0), argb(1f, shade(b.colour, 0.75f))); // the glow, fading toward the tail
-			f.ribbon(t, h, 0.14f, argb(1f, 0), argb(1f, pale)); // the white-hot core
+			f.ribbon(t, h, 0.65f, argb(1f, 0), argb(1f, shade(b.colour, 0.8f))); // the glow, fading toward the tail
+			f.ribbon(t, h, 0.22f, argb(1f, 0), argb(1f, pale)); // the white-hot core
 			if (age <= travel) {
-				f.flare(h, 0.42f, argb(1f, pale));
-				f.flare(h, 0.8f, argb(1f, shade(b.colour, 0.55f)));
+				f.flare(h, 0.55f, argb(1f, pale));
+				f.flare(h, 1.1f, argb(1f, shade(b.colour, 0.6f)));
 				if (spark) {
 					level.addParticle(new DustParticleOptions(rgbVec(b.colour), 0.9f), h.x, h.y, h.z, 0, 0, 0);
 				}
@@ -272,12 +280,12 @@ public final class AdamWarlockFx {
 		if (age >= travel) {
 			float k = (age - travel) / IMPACT;
 			float fade = 1f - k;
-			f.flare(b.to, 0.5f + 1.8f * (float) Math.sqrt(k), argb(1f, shade(b.colour, 0.8f * fade)));
-			f.flare(b.to, 0.9f * (1f - k * k) * Mth.clamp(1f - k * 3f, 0f, 1f) + 0.01f, argb(1f, shade(0xFFFFFF, Mth.clamp(1f - k * 2.5f, 0f, 1f))));
+			f.flare(b.to, 0.8f + 2.4f * (float) Math.sqrt(k), argb(1f, shade(b.colour, 0.85f * fade)));
+			f.flare(b.to, 1.3f * (1f - k * k) * Mth.clamp(1f - k * 3f, 0f, 1f) + 0.01f, argb(1f, shade(0xFFFFFF, Mth.clamp(1f - k * 2.5f, 0f, 1f))));
 			double r = 0.3 + AdamWarlockConfig.BLAST_SPLASH_RADIUS * (1.0 - Math.pow(1.0 - k, 2.5));
 			Vec3 ground = new Vec3(1, 0, 0), deep = new Vec3(0, 0, 1);
-			ring(f, b.to.add(0, -0.45, 0), ground, deep, r, r, 0.82f, 1f, argb(1f, shade(pale, 0.9f * fade)), argb(1f, shade(b.colour, 0.4f * fade)));
-			ring(f, b.to.add(0, -0.45, 0), ground, deep, r, r, 1f, 1.18f, argb(1f, shade(b.colour, 0.4f * fade)), 0);
+			ring(f, b.to.add(0, -0.9, 0), ground, deep, r, r, 0.82f, 1f, argb(1f, shade(pale, fade)), argb(1f, shade(b.colour, 0.7f * fade)));
+			ring(f, b.to.add(0, -0.9, 0), ground, deep, r, r, 1f, 1.25f, argb(1f, shade(b.colour, 0.7f * fade)), 0);
 			if (spark && age - travel < 1.01f) {
 				for (int i = 0; i < 18; i++) {
 					level.addParticle(i % 3 == 0 ? ParticleTypes.END_ROD : new DustParticleOptions(rgbVec(i % 2 == 0 ? b.colour : pale), 1.1f),
@@ -310,34 +318,46 @@ public final class AdamWarlockFx {
 		return new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 	}
 
-	/** One frame: camera-relative quads into the glow and additive buffers. */
+	/** One frame: camera-relative quads collected for the glow and additive layers, flushed one layer at a time. */
 	private static final class Frame {
 		final Vec3 cam;
 		final Vec3 left, upv;
-		final Matrix4f m;
-		final VertexConsumer glow, add;
+		/** Each quad: camera-relative x,y,z x4 and the four ARGB colours. */
+		record Quad(float[] xyz, int[] argb) {
+		}
 
-		Frame(Camera camera, Matrix4f m, VertexConsumer glow, VertexConsumer add) {
+		final List<Quad> glowQ = new ArrayList<>(), addQ = new ArrayList<>();
+
+		Frame(Camera camera) {
 			this.cam = camera.getPosition();
 			Vector3f l = camera.getLeftVector(), u = camera.getUpVector();
 			this.left = new Vec3(l.x, l.y, l.z);
 			this.upv = new Vec3(u.x, u.y, u.z);
-			this.m = m;
-			this.glow = glow;
-			this.add = add;
 		}
 
 		void glow(Vec3[] p, int[] c) {
-			quad(glow, p, c);
+			glowQ.add(pack(p, c));
 		}
 
 		void add(Vec3[] p, int[] c) {
-			quad(add, p, c);
+			addQ.add(pack(p, c));
 		}
 
-		private void quad(VertexConsumer vc, Vec3[] p, int[] c) {
+		private Quad pack(Vec3[] p, int[] c) {
+			float[] q = new float[12];
 			for (int v = 0; v < 4; v++) {
-				vc.addVertex(m, (float) (p[v].x - cam.x), (float) (p[v].y - cam.y), (float) (p[v].z - cam.z)).setColor(c[v]);
+				q[v * 3] = (float) (p[v].x - cam.x);
+				q[v * 3 + 1] = (float) (p[v].y - cam.y);
+				q[v * 3 + 2] = (float) (p[v].z - cam.z);
+			}
+			return new Quad(q, c.clone());
+		}
+
+		void flush(VertexConsumer vc, Matrix4f m, List<Quad> quads) {
+			for (Quad q : quads) {
+				for (int v = 0; v < 4; v++) {
+					vc.addVertex(m, q.xyz[v * 3], q.xyz[v * 3 + 1], q.xyz[v * 3 + 2]).setColor(q.argb[v]);
+				}
 			}
 		}
 
