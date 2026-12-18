@@ -193,7 +193,8 @@ public final class ArthurHud {
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.arthur.ability." + ids[0]),
 						ids.length > 1 ? Component.translatable("projecthero.arthur.ability." + ids[1]) : null));
 			}
-			MoveListOverlay.draw(g, x0 + WIDTH, top - 4, rows);
+			// v0.18.7: beside the HUD when it doesn't fit above (small windows), never over the tags
+			MoveListOverlay.draw(g, x0 - 2, x0 + WIDTH, top - 4, rows);
 		}
 	}
 

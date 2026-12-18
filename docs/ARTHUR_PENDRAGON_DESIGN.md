@@ -178,6 +178,18 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
     the uniform off the form wears armour as usual (and it shows).
   - Off: no knight's armour, waist cloth, transform or seal glow. The HUD gets an "Armour off (N)" tag; the hold-key move list shows
     H (change back) and N (Armour: On / Off). Excalibur, the beams, the moves and the server's transform wind / sounds are unchanged.
+- **v0.18.7: the tabard skirt** (user: "arthur waist skirt thing is only on the one side of his leg, it should be on both sides ... make
+  it look like the reference image", a Saber figure). `ArthurWaistClothLayer` now hangs three panels from under the belt to the
+  ankles: a 5 px front panel down the middle (white sigil near the hem) and a left and a right panel, each from the side of the hip
+  (x 4.36, clear of a leg swinging forward) round to the middle of the back, meeting at a narrow back split; the legs show through
+  the two front splits. All royal blue with gold edges (white piping inside the side panels) and silver faulds (hip plates) along
+  the top, in the uniform's own colours (`waist_cloth.png`, `make_arthur_form.js`). Each panel is its own cloth simulation; a leg
+  swinging back pushes out its own side's back half; the elytra rule now hides both side panels. Part of the N uniform as before.
+- **v0.18.7: the Alt move list never covers the HUD** (user: "fix all the known issues"). In small windows (854x480, GUI 427x240) the
+  list was too tall for the room above the HUD tags and was clamped to the top of the screen, over them. `MoveListOverlay.draw` has an
+  overload taking the HUD's left edge: when the list doesn't fit above, it goes beside the HUD on its left (re-wrapped to the room
+  there, never under 100 px), kept above the hotbar / hearts / food rows where it would cross them. Arthur's HUD uses it; the other
+  HUDs keep the old call (same as before) until they move over.
 - **v0.18.7: hide the skin** (replaced the same day by the uniform above): an I-page Shown / Hidden button.
 - **v0.18.7: the Fate unlock order** (user's pick). `ArthurState.swordStage`: CALIBURN -> BROKEN -> EXCALIBUR -> AVALON.
   Saves from before have no stage and load as EXCALIBUR (they keep their sword). `/projecthero power grant arthur` and the stone
