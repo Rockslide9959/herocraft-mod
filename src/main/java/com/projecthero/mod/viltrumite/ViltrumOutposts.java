@@ -55,7 +55,8 @@ public final class ViltrumOutposts {
 		int[][] pillars = { { pr, 0 }, { -pr, 0 }, { 0, pr }, { 0, -pr } };
 		for (int[] p : pillars) {
 			for (int y = 0; y < 6; y++) {
-				out.add(new Planned(c.offset(p[0], y, p[1]), y == 3 ? ViltrumiteMod.HULL_LIT : ViltrumiteMod.HULL));
+				// v0.18.8: the lit band at mid height is a Shield Pylon (same slot in the plan, so old outposts still line up)
+				out.add(new Planned(c.offset(p[0], y, p[1]), y == 3 ? ViltrumiteMod.PYLON : ViltrumiteMod.HULL));
 			}
 		}
 		// the crown over the core, and the spire
@@ -86,7 +87,7 @@ public final class ViltrumOutposts {
 			int t = 3;
 			for (int[] s : new int[][] { { t, t }, { -t, t }, { t, -t }, { -t, -t } }) {
 				for (int y = 0; y < 9; y++) {
-					out.add(new Planned(c.offset(s[0], y, s[1]), y == 8 ? ViltrumiteMod.HULL_LIT : ViltrumiteMod.HULL));
+					out.add(new Planned(c.offset(s[0], y, s[1]), y == 8 ? ViltrumiteMod.PYLON : ViltrumiteMod.HULL));
 				}
 			}
 		}
@@ -230,9 +231,69 @@ public final class ViltrumOutposts {
 	/** Territory radius at the start, its growth a day, and its cap. */
 	public static final int BASE_RADIUS = 16, BOSS_RADIUS = 24, GROW_PER_DAY = 6, MAX_RADIUS = 96;
 
-	/** An outpost's territory radius on invasion day {@code day}: grows by {@link #GROW_PER_DAY} every whole day since it landed. */
+	/** v0.18.8: blocks of radius pushed back by a Viltrumite killed inside the territory, and by a Shield Pylon broken. */
+	public static final int KILL_PUSHBACK = 4, PYLON_PUSHBACK = 8;
+
+	/**
+	 * An outpost's territory radius on invasion day {@code day}: grows by {@link #GROW_PER_DAY} every whole day since it landed, less
+	 * what the players have pushed it back by (v0.18.8), never below the starting radius.
+	 */
 	public static int radius(ViltrumState.Outpost o, double day) {
 		int days = (int) Math.max(0, Math.floor(day - o.landedDay));
-		return Math.min(MAX_RADIUS, (o.hasBoss() ? BOSS_RADIUS : BASE_RADIUS) + GROW_PER_DAY * days);
+		int base = o.hasBoss() ? BOSS_RADIUS : BASE_RADIUS;
+		return Math.max(base, Math.min(MAX_RADIUS, base + GROW_PER_DAY * days) - o.pushback);
+	}
+
+	// ---------------------------------------------------------------- v0.18.8: Shield Pylons
+
+	/** How many Shield Pylons the plan has (4, fortified 8). */
+	public static int pylonsPlanned(ViltrumState.Outpost o) {
+		int n = 0;
+		for (Planned p : plan(o.core, o.fortified)) {
+			if (p.block() == ViltrumiteMod.PYLON) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** The pylons still standing (only ones it placed; a chunk not loaded counts as standing). */
+	public static int pylonsLeft(ServerLevel level, ViltrumState.Outpost o) {
+		int n = 0;
+		for (Planned p : plan(o.core, o.fortified)) {
+			if (p.block() != ViltrumiteMod.PYLON || !o.placed.contains(p.pos().asLong())) {
+				continue;
+			}
+			if (!level.isLoaded(p.pos()) || level.getBlockState(p.pos()).is(ViltrumiteMod.PYLON)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** The outpost that placed the block at {@code pos}, or null. */
+	public static ViltrumState.Outpost owner(ViltrumState st, BlockPos pos) {
+		long l = pos.asLong();
+		for (ViltrumState.Outpost o : st.outposts) {
+			if (!o.collapsing && o.placed.contains(l)) {
+				return o;
+			}
+		}
+		return null;
+	}
+
+	/** The live outpost whose territory {@code x, z} is in on day {@code day}, or null. */
+	public static ViltrumState.Outpost territoryAt(ViltrumState st, double x, double z) {
+		for (ViltrumState.Outpost o : st.outposts) {
+			if (o.collapsing) {
+				continue;
+			}
+			int r = radius(o, st.day);
+			double dx = x - o.core.getX() - 0.5, dz = z - o.core.getZ() - 0.5;
+			if (dx * dx + dz * dz <= (double) r * r) {
+				return o;
+			}
+		}
+		return null;
 	}
 }

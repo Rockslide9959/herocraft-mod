@@ -66,6 +66,9 @@ public final class ViltrumState extends SavedData {
 		public long landedTick;
 		public List<UUID> crew = new ArrayList<>();
 		public long nextCrewAt;
+		/** v0.18.8: radius pushed back by the players (kills inside, pylons broken), and the pylons left at the last count. */
+		public int pushback;
+		public int pylons = -1;
 
 		CompoundTag save() {
 			CompoundTag t = new CompoundTag();
@@ -90,6 +93,7 @@ public final class ViltrumState extends SavedData {
 			}
 			t.put("Crew", c);
 			t.putLong("NextCrew", nextCrewAt);
+			t.putInt("Pushback", pushback);
 			return t;
 		}
 
@@ -112,6 +116,7 @@ public final class ViltrumState extends SavedData {
 				o.crew.add(NbtUtils.loadUUID(u));
 			}
 			o.nextCrewAt = t.getLong("NextCrew");
+			o.pushback = t.getInt("Pushback");
 			return o;
 		}
 

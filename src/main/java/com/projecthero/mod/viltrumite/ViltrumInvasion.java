@@ -383,6 +383,7 @@ public final class ViltrumInvasion {
 		if (!near || !level.isPositionEntityTicking(o.core)) {
 			return;
 		}
+		o.pylons = ViltrumOutposts.pylonsLeft(level, o);
 		int r = ViltrumOutposts.radius(o, st.day);
 		o.crew.removeIf(u -> !(level.getEntity(u) instanceof ViltrumiteEntity v) || !v.isAlive());
 		for (UUID u : o.crew) {
@@ -452,9 +453,19 @@ public final class ViltrumInvasion {
 		return b;
 	}
 
-	/** May {@code player} break this core: not while its outpost's boss lives. */
+	/** May {@code player} break this core: not while a Shield Pylon stands (v0.18.8), nor while its outpost's boss lives. */
 	public static boolean mayBreakCore(ServerLevel level, BlockPos pos, Player player) {
 		ViltrumState st = ViltrumState.get(level);
+		for (ViltrumState.Outpost o : st.outposts) {
+			if (o.core.equals(pos) && !o.collapsing) {
+				int left = ViltrumOutposts.pylonsLeft(level, o);
+				if (left > 0) {
+					player.displayClientMessage(Component.translatable("message.projecthero.viltrum.core_shielded", left).withStyle(ChatFormatting.RED), true);
+					level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.5f, 0.6f);
+					return false;
+				}
+			}
+		}
 		for (ViltrumState.Outpost o : st.outposts) {
 			if (o.core.equals(pos) && o.hasBoss() && !o.collapsing) {
 				ViltrumKind k = ViltrumKind.byId(o.boss);
@@ -468,15 +479,69 @@ public final class ViltrumInvasion {
 		return true;
 	}
 
-	/** A player broke a core. */
-	public static void onCoreBroken(ServerLevel level, BlockPos pos) {
+	/** A player broke a core: the outpost goes, and its cache spills out (v0.18.8). */
+	public static void onCoreBroken(ServerLevel level, BlockPos pos, Player player) {
 		ViltrumState st = ViltrumState.get(level);
 		for (ViltrumState.Outpost o : st.outposts) {
 			if (o.core.equals(pos) && !o.collapsing) {
 				onCoreGone(level, st, o);
+				dropCache(level, o);
 				return;
 			}
 		}
+	}
+
+	/** v0.18.8: a player broke a Shield Pylon: the territory shrinks, and the whole crew comes for them. */
+	public static void onPylonBroken(ServerLevel level, BlockPos pos, Player player) {
+		ViltrumState st = ViltrumState.get(level);
+		ViltrumState.Outpost o = ViltrumOutposts.owner(st, pos);
+		if (o == null) {
+			return;
+		}
+		o.pushback += ViltrumOutposts.PYLON_PUSHBACK;
+		o.pylons = ViltrumOutposts.pylonsLeft(level, o);
+		st.setDirty();
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 30, 0.4, 0.4, 0.4, 0.3);
+		level.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 2f, 1.4f);
+		for (UUID u : o.crew) {
+			if (level.getEntity(u) instanceof ViltrumiteEntity v && ViltrumiteEntity.validTarget(player)) {
+				v.threat().add(player, 60f);
+				if (v.getTarget() == null) {
+					v.setTarget(player);
+				}
+			}
+		}
+		if (player instanceof ServerPlayer sp) {
+			sp.displayClientMessage(Component.translatable(o.pylons > 0 ? "message.projecthero.viltrum.pylon_broken" : "message.projecthero.viltrum.core_exposed",
+					o.pylons).withStyle(o.pylons > 0 ? ChatFormatting.GOLD : ChatFormatting.GREEN), true);
+		}
+		sendTerritory(level, st);
+	}
+
+	/**
+	 * v0.18.8: the Viltrumite Cache a fallen outpost leaves at its core -- Viltrumite Plating, iron, gold, diamonds, a chance of
+	 * netherite scrap (fortified ones twice as much and a sure scrap), and experience.
+	 */
+	public static void dropCache(ServerLevel level, ViltrumState.Outpost o) {
+		Vec3 at = Vec3.atCenterOf(o.core).add(0, 0.5, 0);
+		int k = o.fortified || o.hasBoss() ? 2 : 1;
+		var rnd = level.random;
+		List<ItemStack> loot = new ArrayList<>();
+		loot.add(new ItemStack(com.projecthero.mod.space.viltrum.ViltrumItems.VILTRUMITE_PLATING, (3 + rnd.nextInt(3)) * k));
+		loot.add(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, (4 + rnd.nextInt(5)) * k));
+		loot.add(new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, (2 + rnd.nextInt(4)) * k));
+		loot.add(new ItemStack(net.minecraft.world.item.Items.DIAMOND, (1 + rnd.nextInt(2)) * k));
+		if (k == 2 || rnd.nextFloat() < 0.25f) {
+			loot.add(new ItemStack(net.minecraft.world.item.Items.NETHERITE_SCRAP, k));
+		}
+		for (ItemStack s : loot) {
+			net.minecraft.world.entity.item.ItemEntity e = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z, s);
+			e.setDeltaMovement((rnd.nextDouble() - 0.5) * 0.3, 0.35, (rnd.nextDouble() - 0.5) * 0.3);
+			e.setDefaultPickUpDelay();
+			level.addFreshEntity(e);
+		}
+		net.minecraft.world.entity.ExperienceOrb.award(level, at, 120 * k);
+		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y, at.z, 40, 0.6, 0.8, 0.6, 0.4);
 	}
 
 	/** The core is gone: its territory goes, the pressure drops, the outpost collapses. */
@@ -679,24 +744,19 @@ public final class ViltrumInvasion {
 					}
 				}
 			} else {
-				ViltrumiteBossEntity t = spawnNamed(level, ViltrumKind.THRAGG, site.add(0, 14, 0));
-				if (t != null) {
-					t.setHome(st.finalePos, 48, null);
-					t.scaleForFighters(Math.max(1, there.size()));
-					t.freeze(60);
-					st.thraggId = t.getUUID();
-					for (ServerPlayer p : level.players()) {
-						if (p.distanceToSqr(site) < 160 * 160) {
-							title(p, Component.translatable("entity.projecthero.thragg").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD),
-									Component.translatable("title.projecthero.viltrum.thragg.arrives"));
-							p.sendSystemMessage(Component.translatable("chat.projecthero.thragg.arrives").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
-						}
-					}
-					level.playSound(null, st.finalePos, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 4f, 0.5f);
-				}
+				thraggArrives(level, st, there, now);
 			}
 			st.setDirty();
 			return;
+		}
+		// v0.18.8: the escort he came down with is sent away once the scene is over ("he is mine")
+		if (!st.waveMobs.isEmpty() && now >= st.finaleAt) {
+			for (UUID u : st.waveMobs) {
+				if (level.getEntity(u) instanceof ViltrumiteEntity v && !(v instanceof ViltrumiteBossEntity)) {
+					v.leave();
+				}
+			}
+			st.waveMobs.clear();
 		}
 		// Thragg is here: missing for 10 s with the site ticking (a /kill without a death? a reload) brings him back
 		if (st.thraggId == null || !(level.getEntity(st.thraggId) instanceof ViltrumiteBossEntity)) {
@@ -707,6 +767,91 @@ public final class ViltrumInvasion {
 					st.thraggId = t.getUUID();
 				}
 			}
+		}
+	}
+
+	/**
+	 * v0.18.8: Thragg's arrival. Six soldiers come down into a ring round the site, then he descends slowly through it from 60 up and
+	 * lands with a shockwave (effects only), all of it in a cutscene ({@link ViltrumScenes#THRAGG}) for every fighter within 160; then
+	 * the fight, and the escort is sent away.
+	 */
+	public static ViltrumiteBossEntity thraggArrives(ServerLevel level, ViltrumState st, List<ServerPlayer> there, long now) {
+		Vec3 site = Vec3.atBottomCenterOf(st.finalePos);
+		ViltrumiteBossEntity t = spawnNamed(level, ViltrumKind.THRAGG, site.add(0, ViltrumScenes.THRAGG_DROP, 0));
+		if (t == null) {
+			return null;
+		}
+		t.setHome(st.finalePos, 48, null);
+		t.scaleForFighters(Math.max(1, there.size()));
+		t.freeze(ViltrumScenes.ARRIVE_END + 2);
+		t.script(site, ViltrumScenes.THRAGG_LAND, ViltrumiteEntity.POSE_RISE, ViltrumiteEntity.POSE_CROSSED);
+		ServerPlayer mark = null; // he faces the strongest fighter as he comes down
+		for (ServerPlayer p : there) {
+			if (mark == null || ViltrumiteEntity.powerScore(p) > ViltrumiteEntity.powerScore(mark)) {
+				mark = p;
+			}
+		}
+		if (mark != null) {
+			t.scriptFace(mark.getEyePosition());
+		}
+		st.thraggId = t.getUUID();
+		st.waveMobs.clear();
+		for (int i = 0; i < 6; i++) {
+			double a = i * Math.PI * 2 / 6;
+			ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(level);
+			if (v == null) {
+				continue;
+			}
+			v.moveTo(site.x + Math.cos(a) * 11, site.y + 45, site.z + Math.sin(a) * 11, (float) Math.toDegrees(Math.atan2(Math.cos(a), -Math.sin(a))) + 180f, 0);
+			v.setVariant(level.random.nextInt(ViltrumiteEntity.VARIANTS));
+			v.addTag(ViltrumiteEntity.TAG);
+			v.setPersistenceRequired();
+			v.freeze(ViltrumScenes.ARRIVE_END + 40);
+			v.script(site.add(Math.cos(a) * 11, 7, Math.sin(a) * 11), ViltrumScenes.ESCORT_LAND, ViltrumiteEntity.POSE_DIVE, ViltrumiteEntity.POSE_CROSSED);
+			level.addFreshEntity(v);
+			st.waveMobs.add(v.getUUID());
+		}
+		st.finaleAt = now + ViltrumScenes.ARRIVE_END;
+		for (ServerPlayer p : level.players()) {
+			if (p.distanceToSqr(site) < 160 * 160) {
+				p.sendSystemMessage(Component.translatable("chat.projecthero.thragg.arrives").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+				if (ViltrumiteEntity.validTarget(p) || com.projecthero.mod.squad.SquadKnockdown.isKnocked(p)) {
+					playAbout(p, ViltrumScenes.THRAGG, site, t);
+				}
+			}
+		}
+		level.playSound(null, st.finalePos, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 4f, 0.5f);
+		st.setDirty();
+		return t;
+	}
+
+	/** Plays {@code scene} for {@code p}, about a figure resting at {@code at} (packed relative to where they stand). */
+	static void playAbout(ServerPlayer p, com.projecthero.mod.cinematic.CinematicScript scene, Vec3 at, Entity actor) {
+		if (com.projecthero.mod.cinematic.Cinematics.playing(p)) {
+			return;
+		}
+		Vec3 feet = p.position();
+		double dx = at.x - feet.x, dz = at.z - feet.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float extra = ViltrumScenes.pack(Math.sqrt(dx * dx + dz * dz), at.y - feet.y);
+		com.projecthero.mod.cinematic.Cinematics.play(p, scene, feet, yaw, feet, extra, new int[] { actor.getId() }, null);
+	}
+
+	/** v0.18.8: Thragg took the killing blow on Earth: the defeat scene for everyone close, the fleet rises; he dies when it ends. */
+	static void thraggDefeated(ServerLevel level, ViltrumiteBossEntity t) {
+		Vec3 at = t.position();
+		for (ServerPlayer p : level.players()) {
+			if (p.distanceToSqr(at) < 96 * 96 && p.isAlive() && !p.isSpectator()) {
+				playAbout(p, ViltrumScenes.DOWN, at, t);
+			}
+		}
+	}
+
+	/** v0.18.8: during the defeat scene, every soldier on Earth that can see it takes off. */
+	static void fleetLeaves(ServerLevel level, Vec3 at) {
+		for (ViltrumiteEntity v : level.getEntitiesOfClass(ViltrumiteEntity.class, new net.minecraft.world.phys.AABB(BlockPos.containing(at)).inflate(160),
+				v -> !(v instanceof ViltrumiteBossEntity))) {
+			v.leave();
 		}
 	}
 
@@ -742,10 +887,24 @@ public final class ViltrumInvasion {
 	// ---------------------------------------------------------------- deaths
 
 	static void onViltrumiteDied(ServerLevel level, ViltrumiteEntity v) {
+		ViltrumState st = ViltrumState.get(level);
+		// v0.18.8: every Viltrumite killed inside a territory pushes that outpost's border back
+		if (st.stage == ViltrumState.Stage.ACTIVE || st.stage == ViltrumState.Stage.FINALE) {
+			ViltrumState.Outpost in = ViltrumOutposts.territoryAt(st, v.getX(), v.getZ());
+			if (in != null && v.getLastHurtByMob() instanceof Player) {
+				int before = ViltrumOutposts.radius(in, st.day);
+				in.pushback += ViltrumOutposts.KILL_PUSHBACK;
+				st.setDirty();
+				if (ViltrumOutposts.radius(in, st.day) < before && v.getLastHurtByMob() instanceof ServerPlayer sp) {
+					sp.displayClientMessage(Component.translatable("message.projecthero.viltrum.pushed_back", ViltrumOutposts.radius(in, st.day))
+							.withStyle(ChatFormatting.GREEN), true);
+				}
+				sendTerritory(level, st);
+			}
+		}
 		if (!(v instanceof ViltrumiteBossEntity b)) {
 			return;
 		}
-		ViltrumState st = ViltrumState.get(level);
 		switch (b.kind()) {
 			case SCOUT -> ViltrumScout.onScoutDied(level, b);
 			case THRAGG -> {
@@ -795,6 +954,7 @@ public final class ViltrumInvasion {
 		st.pressure = Math.max(0, st.pressure - BOSS_PRESSURE);
 		o.collapsing = true;
 		freeCrew(level, o);
+		dropCache(level, o);
 		st.setDirty();
 		for (ServerPlayer p : level.players()) {
 			p.sendSystemMessage(Component.translatable("chat.projecthero.viltrum.boss_beaten", Component.translatable(k == ViltrumKind.LUCAN
@@ -825,7 +985,12 @@ public final class ViltrumInvasion {
 		if (st.stage != ViltrumState.Stage.NONE && st.stage != ViltrumState.Stage.WON) {
 			for (ViltrumState.Outpost o : st.outposts) {
 				if (!o.collapsing) {
-					zones.add(new ViltrumNet.Zone(o.core.getX(), o.core.getY(), o.core.getZ(), ViltrumOutposts.radius(o, st.day), o.hasBoss()));
+					ViltrumKind k = o.hasBoss() ? ViltrumKind.byId(o.boss) : null;
+					boolean guarded = k != null && (st.bossesBeaten & bit(k)) == 0;
+					int max = ViltrumOutposts.pylonsPlanned(o);
+					int left = o.pylons < 0 ? (ViltrumOutposts.built(o) ? ViltrumOutposts.pylonsLeft(level, o) : max) : o.pylons;
+					zones.add(new ViltrumNet.Zone(o.core.getX(), o.core.getY(), o.core.getZ(), ViltrumOutposts.radius(o, st.day), o.hasBoss(), left, max,
+							o.crew.size(), o.boss, guarded));
 				}
 			}
 		}

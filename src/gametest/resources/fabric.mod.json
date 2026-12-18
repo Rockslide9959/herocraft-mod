@@ -24,6 +24,7 @@
       "com.projecthero.mod.viltrumite.ViltrumInvasionGameTests",
       "com.projecthero.mod.viltrumite.ViltrumiteThreatGameTests",
       "com.projecthero.mod.viltrumite.ViltrumiteFlightGameTests",
+      "com.projecthero.mod.viltrumite.ViltrumRevampGameTests",
       "com.projecthero.mod.gametest.AresColossusGameTests",
       "com.projecthero.mod.gametest.EclipseToadGameTests",
       "com.projecthero.mod.gametest.RocketGameTests",
