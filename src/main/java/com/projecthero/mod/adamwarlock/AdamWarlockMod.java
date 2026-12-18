@@ -31,6 +31,8 @@ public final class AdamWarlockMod {
 		com.projecthero.mod.adamwarlock.data.AdamWarlockAttachments.initialize();
 		AdamWarlockPod.initialize();
 		AdamWarlockDamage.initialize();
+		// v0.18.7 (user: "diamond level Armour naturally"): 20 armour / 8 toughness while he holds the power
+		com.projecthero.mod.combat.HeroNaturalArmour.register(AdamWarlock.KEY, AdamWarlock::hasPower);
 		PayloadTypeRegistry.playC2S().register(AdamWarlockActionPayload.TYPE, AdamWarlockActionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.TYPE,
 				com.projecthero.mod.adamwarlock.network.AdamWarlockFxPayload.CODEC); // v0.18.7: the bolt / portal effects

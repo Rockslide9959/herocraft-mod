@@ -106,7 +106,7 @@ the brow (glow layer). The cocoon is a golden egg drawn around the player (rende
 (it also feeds the Cosmic Energy bar and runs the cocoon rules, so he is not on `HeroToughness.registerTier`), vanilla's difficulty
 scaling undone once through `HeroToughness.preDifficulty`. **Kept** his extra 50% off fire, lightning, magic and explosions (it is his
 cosmic-energy absorption, his one canon resistance; 80% on those hits in all, still under Thor/Kryptonian on everything else).
-Natural armour: `ARMOR_BONUS` 20 / `TOUGHNESS_BONUS` 8 attribute modifiers while he holds the power (a full diamond set), gone with it.
+Natural armour: the shared `combat.HeroNaturalArmour` pair (20 armour / 8 toughness, a full diamond set; registered as `adam_warlock`, one pair that never stacks with another power's) while he holds the power, gone with it.
 
 ## v0.18.7: the Adam Warlock armour (a look)
 

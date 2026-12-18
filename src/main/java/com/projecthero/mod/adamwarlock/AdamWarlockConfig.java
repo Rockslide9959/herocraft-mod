@@ -19,9 +19,10 @@ public final class AdamWarlockConfig {
 	public static final double HEALTH_BONUS = 20.0;
 	/** v0.18.7 (user: "Give him 60% damage shrug"): the A tier's {@code HeroToughness.A_TIER_FACTOR} (was 75%). */
 	public static final float DAMAGE_RESIST = 1f - com.projecthero.mod.combat.HeroToughness.A_TIER_FACTOR;
-	/** v0.18.7 (user: "diamond level Armour naturally"): a full diamond set's armour and toughness from the power, nothing worn. */
-	public static final double ARMOR_BONUS = 20.0;
-	public static final double TOUGHNESS_BONUS = 8.0;
+	/** v0.18.7 (user: "diamond level Armour naturally"): a full diamond set's armour and toughness from the power, nothing worn (the shared
+	 *  {@code combat.HeroNaturalArmour} pair). */
+	public static final double ARMOR_BONUS = com.projecthero.mod.combat.HeroNaturalArmour.ARMOUR;
+	public static final double TOUGHNESS_BONUS = com.projecthero.mod.combat.HeroNaturalArmour.TOUGHNESS;
 	/** v0.18.7: fists 1 + 12 = 13 (Cyborg +9, Shazam +16; was +20). */
 	public static final double MELEE_BONUS = 12.0;
 	public static final double SPEED_BONUS = 0.20;
@@ -41,7 +42,7 @@ public final class AdamWarlockConfig {
 	public static final float SOUL_KILL_ENERGY = 8f;
 	public static final int SYNC_INTERVAL = 5;
 	/** v0.18.7: the full Adam Warlock armour set makes every Cosmic Energy refill this much bigger (30% faster). */
-	public static final float SUIT_ENERGY_MULT = 1.3f;
+	public static final float SUIT_ENERGY_MULT = com.projecthero.mod.combat.HeroNaturalArmour.SUIT_REGEN_MULTIPLIER;
 
 	// ---------------------------------------------------------------- Soul Strain (Gauge)
 	public static final float STRAIN_MAX = 100f;

@@ -52,9 +52,6 @@ public final class AdamWarlock {
 	private static final ResourceLocation ATTACK_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("adam_warlock_attack"));
 	private static final ResourceLocation SPEED_ID = PowerToggles.id("adam_warlock_speed");
 	private static final ResourceLocation KNOCKBACK_ID = PowerToggles.id("adam_warlock_knockback");
-	/** v0.18.7: diamond-level armour from the power itself (nothing worn). */
-	private static final ResourceLocation ARMOR_ID = PowerToggles.id("adam_warlock_armor");
-	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("adam_warlock_toughness");
 	private static final ResourceLocation COCOON_SPEED_ID = PowerToggles.id("adam_warlock_cocoon_speed");
 	private static final ResourceLocation COCOON_JUMP_ID = PowerToggles.id("adam_warlock_cocoon_jump");
 
@@ -623,10 +620,9 @@ public final class AdamWarlock {
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, COCOON_SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, COCOON_JUMP_ID);
+			com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7: the natural armour comes off at once
 			if (player.getHealth() > player.getMaxHealth()) {
 				player.setHealth(player.getMaxHealth());
 			}
@@ -637,8 +633,8 @@ public final class AdamWarlock {
 		PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID, AdamWarlockConfig.SPEED_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 		PowerToggles.modifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, AdamWarlockConfig.KNOCKBACK_RESIST,
 				AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, AdamWarlockConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
-		PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, AdamWarlockConfig.TOUGHNESS_BONUS, AttributeModifier.Operation.ADD_VALUE);
+		// v0.18.7: diamond-level armour from the power (the shared HeroNaturalArmour pair, registered in AdamWarlockMod; never stacks)
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player);
 		boolean sealed = s.cocoonKind != AdamWarlockState.COCOON_NONE && s.cocoonUntil > now(player);
 		if (sealed) {
 			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, COCOON_SPEED_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
