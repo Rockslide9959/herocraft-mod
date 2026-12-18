@@ -115,14 +115,14 @@ Natural armour: the shared `combat.HeroNaturalArmour` pair (20 armour / 8 toughn
 
 | Piece | Recipe | Draws |
 |---|---|---|
-| Soul Gem Circlet (helmet) | Gold Ingot, Emerald, Gold Ingot / Gold Ingot, -, Gold Ingot | the gold head tint and the Soul Gem |
+| Soul Gem Circlet (helmet) | Gold Ingot, Emerald, Gold Ingot / Gold Ingot, -, Gold Ingot | the Soul Gem (and, on someone without the power, a gold head) |
 | Sovereign Tunic (chest) | Red Wool, -, Red Wool / Black Wool, Echo Shard, Black Wool / Black Wool, Gold Ingot, Black Wool | the suit's body, arms, gloves and the cloth cape |
 | Sovereign Leggings | Black Wool, Gold Ingot, Black Wool / Black Wool, -, Black Wool x2 | the legs down to the boot line (`suit_legs.png`) |
 | Sovereign Boots | Red Wool, -, Red Wool / Gold Ingot, -, Gold Ingot | the red boots (`suit_boots.png`) |
 
 0 armour, 0 toughness, 0 knockback resistance, no durability, not enchantable; the vanilla armour layer never draws it. Full set on
 Adam Warlock: every Cosmic Energy refill x1.3 (`AdamWarlock.energyMult`: the passive refill, absorbed hits, Soul Siphon, soul kills).
-**His look without it**: his own skin, with the gold head tint and the Soul Gem (those are the power's). The suit and cape come only
+**His look without it**: his own skin, tinted a soft gold all over (v0.18.7, user: "make the gold tint apply to his entire body inlcuding the players outer layer of their skin and also make the gold tint a bit less bright or bold": every part and the outer layers, at half the v0.18.2 strength, `AdamWarlockGoldTintLayer.strength = 0.5`; first-person arm too), and the Soul Gem (those are the power's). The tint sits under the suit pieces. The suit and cape come only
 from the armour. Anyone else can wear the pieces as a look (the Circlet gives them the gold head and gem too).
 
 ## v0.18.7: the effects
