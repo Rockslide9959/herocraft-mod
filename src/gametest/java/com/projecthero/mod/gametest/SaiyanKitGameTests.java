@@ -471,7 +471,8 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		}
 		helper.assertTrue(chained == 3, "three of the four, was " + chained);
 		float t = taken(z);
-		helper.assertTrue(Math.abs(t - 7 * 1.45f) < EPS || Math.abs(t - 14f) < EPS, "a plain punch or a crit: " + t);
+		float plain = SaiyanKitConfig.PUNCH[0] * 1.45f, crit = SaiyanKitConfig.PUNCH[1]; // v0.18.7: 12.1 or 16.7
+		helper.assertTrue(Math.abs(t - plain) < EPS || Math.abs(t - crit) < EPS, "a plain punch or a crit: " + t);
 		helper.succeed();
 	}
 }
