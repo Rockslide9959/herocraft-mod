@@ -24,7 +24,7 @@ import net.minecraft.util.Mth;
 /**
  * v0.18.2 Adam Warlock HUD, bottom-right, built from the game's own pieces like Vision's:
  * <pre>
- *   Flying  Aware  Portal  Cocoon ready   status tags (wrap onto more lines when they don't fit)
+ *   Flying  Aware  Suit +30%  Portal  Cocoon ready   status tags (wrap onto more lines when they don't fit)
  *   ADAM WARLOCK
  *   Cosmic [Meter =========-]   64          Cosmic Energy, yellow
  *   Soul   [Gauge ====------]   38          Soul Strain: green, yellow at 50 (Strained), red at 85 (the Magus), purple when locked
@@ -132,6 +132,9 @@ public final class AdamWarlockHud {
 		}
 		if (AdamWarlock.aware(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.adam_warlock.aware").getString(), 0xFFFFE9A0));
+		}
+		if (com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.fullSet(p)) { // v0.18.7: the full armour, energy x1.3
+			tags.add(new Tag(Component.translatable("hud.projecthero.adam_warlock.suit").getString(), GOLD_TEXT));
 		}
 		if (AdamWarlock.portalOpen(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.adam_warlock.portal").getString(), 0xFFFFD27A));

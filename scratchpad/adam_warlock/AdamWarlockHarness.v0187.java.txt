@@ -1,0 +1,496 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.adamwarlock.AdamWarlock;
+import com.projecthero.mod.adamwarlock.AdamWarlockAbilityManager;
+import com.projecthero.mod.adamwarlock.AdamWarlockFlight;
+import com.projecthero.mod.adamwarlock.AdamWarlockMoves;
+import com.projecthero.mod.adamwarlock.data.AdamWarlockState;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.18.7 Adam Warlock rework: the look bare / in the armour / the armour on Alex, the three cocoons, the
+ * Quantum Blast (side, behind, impact), the Quantum Portals (open, pass, front, back, close), the HUD, the I menu chapter, the four
+ * recipes. Enabled by run/adamwarlockshots.flag. Frames: run/screenshots/aw_*.
+ */
+public final class AdamWarlockHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static boolean walk;
+
+	/** Skins by player UUID (read by AdamWarlockHarnessSkinMixin). */
+	public static final Map<UUID, PlayerSkin> SKINS = new HashMap<>();
+	/** Camera: orbit round {@link #focus} (or the local player when null). */
+	public static volatile Float orbitYaw;
+	public static volatile Vec3 focus;
+	public static volatile float orbitHeight = 0.2f;
+	public static volatile float orbitRadius = 2.6f;
+	public static volatile float lookHeight = 1.0f;
+
+	private AdamWarlockHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("adamwarlockshots.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(AdamWarlockHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "aw-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static UUID uuidFor(String path) {
+		for (long i = 1; i < 20000; i++) {
+			UUID u = new UUID(0x5A5A0000L, i);
+			if (DefaultPlayerSkin.get(u).texture().getPath().contains(path)) {
+				return u;
+			}
+		}
+		throw new IllegalStateException("no uuid for " + path);
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<MinecraftServer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				try {
+					fn.accept(srv);
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] error: " + e);
+					e.printStackTrace();
+				}
+			});
+		}
+	}
+
+	private static ServerPlayer me(MinecraftServer srv) {
+		return srv.getPlayerList().getPlayer(Minecraft.getInstance().player.getUUID());
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(AdamWarlockHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			mc.options.fovEffectScale().set(0.0);
+			SKINS.put(mc.player.getUUID(), DefaultPlayerSkin.get(uuidFor("wide/steve")));
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			if (walk) {
+				mc.options.keyUp.setDown(true);
+			}
+			if (recording != null) {
+				Screenshot.grab(mc.gameDirectory, String.format("aw_%s_%03d.png", recording, recFrame++), mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[HARNESS] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("AW_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	private static void shot(int t, String name) {
+		at(t, () -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "aw_still_" + name + ".png",
+				Minecraft.getInstance().getMainRenderTarget(), c -> {
+				}));
+	}
+
+	private static void cam(int t, Vec3 at, Float yaw, float height, float radius, float look) {
+		at(t, () -> {
+			focus = at;
+			orbitYaw = yaw;
+			orbitHeight = height;
+			orbitRadius = radius;
+			lookHeight = look;
+		});
+	}
+
+	private static ServerPlayer fake(ServerLevel level, UUID id, String name, Vec3 at) {
+		GameProfile profile = new GameProfile(id, name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		level.getServer().getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.CREATIVE);
+		f.teleportTo(level, at.x, at.y, at.z, 0f, 0f);
+		return f;
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw) {
+		place(p, at, yaw, 0f);
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		p.yBodyRot = yaw;
+		p.yBodyRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static Mob target(ServerLevel level, Vec3 at) {
+		Mob m = EntityType.HUSK.create(level);
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+		m.setHealth(1000f);
+		level.addFreshEntity(m);
+		return m;
+	}
+
+	private static final double SPACING = 8.0;
+
+	private static void fill(ServerLevel level, Vec3 o, int x0, int x1, int y0, int y1, int z0, int z1,
+			net.minecraft.world.level.block.state.BlockState st) {
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					level.setBlockAndUpdate(BlockPos.containing(o.add(x, y, z)), st);
+				}
+			}
+		}
+	}
+
+	private static void use(Minecraft mc, String id) {
+		server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			AdamWarlock.clearCooldowns(p);
+			AdamWarlock.setEnergy(p, 100f);
+			System.out.println("[HARNESS] use " + id + " -> " + AdamWarlockMoves.use(p, id));
+		});
+	}
+
+	private static Mob[] husks = new Mob[4];
+
+	private static void craft(Minecraft mc, int t, String name, net.minecraft.world.item.Item[] grid) {
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			BlockPos table = BlockPos.containing(origin.add(0, 0, -3));
+			p.serverLevel().setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+			p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new net.minecraft.world.inventory.CraftingMenu(id, inv,
+					net.minecraft.world.inventory.ContainerLevelAccess.create(p.serverLevel(), table)), net.minecraft.network.chat.Component.literal("Crafting")));
+			var menu = p.containerMenu;
+			for (int i = 0; i < 9; i++) {
+				if (grid[i] != null) {
+					menu.getSlot(1 + i).set(new net.minecraft.world.item.ItemStack(grid[i]));
+				}
+			}
+			menu.broadcastChanges();
+			System.out.println("[HARNESS] craft " + name + " -> " + menu.getSlot(0).getItem());
+		}));
+		at(t + 6, () -> { // hover the result slot so its tooltip shows
+			int scale = (int) mc.getWindow().getGuiScale();
+			int left = (mc.getWindow().getGuiScaledWidth() - 176) / 2, top = (mc.getWindow().getGuiScaledHeight() - 166) / 2;
+			org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), (left + 124 + 8) * scale, (top + 35 + 8) * scale);
+		});
+		shot(t + 10, "craft_" + name);
+		at(t + 12, () -> server(mc, srv -> me(srv).closeContainer()));
+	}
+
+	private static void wear(ServerPlayer p, boolean on) {
+		
+		net.minecraft.world.entity.EquipmentSlot[] slots = { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+				net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
+		net.minecraft.world.item.Item[] items = { com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.CIRCLET, com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.TUNIC,
+				com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.LEGGINGS, com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.BOOTS };
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(slots[i], on ? new net.minecraft.world.item.ItemStack(items[i]) : net.minecraft.world.item.ItemStack.EMPTY);
+		}
+	}
+
+	private static void turntable(int t, String who, Vec3 at) {
+		String[] sides = { "front", "right", "back" };
+		float[] yaws = { 0f, 270f, 180f };
+		for (int s = 0; s < 3; s++) {
+			cam(t + s * 8, at, yaws[s], 0.3f, 2.6f, 1.0f);
+			shot(t + s * 8 + 6, who + "_" + sides[s]);
+		}
+	}
+
+	private static void script(Minecraft mc) {
+		UUID alex = uuidFor("slim/alex");
+		ServerPlayer[] fakes = new ServerPlayer[1];
+		origin = new Vec3(Math.floor(mc.player.getX()) + 0.5, mc.player.getY(), Math.floor(mc.player.getZ()) + 0.5);
+		at(5, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			ServerLevel level = p.serverLevel();
+			level.setDayTime(6000L);
+			level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
+			level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, srv);
+			level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, srv);
+			p.setGameMode(GameType.CREATIVE);
+			System.out.println("[HARNESS] me granted=" + AdamWarlock.grant(p));
+			fakes[0] = fake(level, alex, "Alex", origin.add(30, 0, 0));
+		}));
+		at(60, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			place(p, origin, 0f);
+			place(fakes[0], origin.add(SPACING, 0, 0), 0f);
+			wear(fakes[0], true);
+			p.heal(100f);
+			System.out.println("[HARNESS] armour=" + p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR) + " toughness="
+					+ p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+		}));
+		int t = 80;
+		// the look: bare power (own skin, gold head, gem), the full armour on him, the armour on a player without the power
+		turntable(t, "bare", origin);
+		t += 26;
+		at(t, () -> server(mc, srv -> wear(me(srv), true)));
+		turntable(t + 2, "armour", origin);
+		t += 28;
+		at(t, () -> server(mc, srv -> place(fakes[0], origin.add(SPACING, 0, 0), 0f)));
+		turntable(t + 2, "alex_armour_no_power", origin.add(SPACING, 0, 0));
+		t += 28;
+		at(t, () -> server(mc, srv -> {
+			fakes[0].teleportTo(origin.x + 30, origin.y, origin.z);
+			System.out.println("[HARNESS] full set armour=" + me(srv).getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR));
+		}));
+
+		// ---- the cocoon: the Birthing Pod (5 s), the Shift+V cocoon, the death save (burst)
+		cam(t, origin, 25f, 0.6f, 4.2f, 1.0f);
+		record(t + 2, "cocoon_pod", 120);
+		at(t + 6, () -> server(mc, srv -> AdamWarlock.startCocoon(me(srv), AdamWarlockState.COCOON_BIRTH, 100)));
+		shot(t + 10, "cocoon_closing");
+		shot(t + 40, "cocoon_closed");
+		at(t + 42, () -> orbitYaw = 120f);
+		shot(t + 48, "cocoon_side");
+		at(t + 50, () -> orbitYaw = 25f);
+		shot(t + 100, "cocoon_bursting");
+		shot(t + 103, "cocoon_open");
+		t += 126;
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (AdamWarlock.cocooned(p)) {
+				AdamWarlock.openCocoon(p);
+			}
+		}));
+		record(t + 2, "cocoon_shift_v", 100);
+		at(t + 6, () -> use(mc, AdamWarlockAbilityManager.COCOON));
+		t += 106;
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (AdamWarlock.cocooned(p)) {
+				AdamWarlock.openCocoon(p);
+			}
+			AdamWarlock.clearCooldowns(p);
+			husks[0] = target(p.serverLevel(), origin.add(2.5, 0, 1));
+			husks[1] = target(p.serverLevel(), origin.add(-2.5, 0, -1));
+		}));
+		cam(t, origin, 25f, 1.0f, 5.5f, 1.0f);
+		record(t + 2, "cocoon_death_save", 140);
+		at(t + 6, () -> server(mc, srv -> System.out.println("[HARNESS] death save -> " + AdamWarlock.cheatDeath(me(srv), me(srv).damageSources().generic()))));
+		shot(t + 124, "death_save_burst");
+		t += 146;
+
+		// ---- Quantum Blast: a husk 24 blocks down the line, the camera beside the path
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (AdamWarlock.cocooned(p)) {
+				AdamWarlock.openCocoon(p);
+			}
+			husks[0].discard();
+			husks[1].discard();
+			husks[0] = target(p.serverLevel(), origin.add(0, 0, 24));
+			place(p, origin, 0f);
+		}));
+		cam(t + 2, origin.add(0, 0, 9), 262f, 1.4f, 12.0f, 1.2f);
+		record(t + 4, "blast", 30);
+		at(t + 8, () -> use(mc, AdamWarlockAbilityManager.BLAST));
+		shot(t + 9, "blast_flash");
+		shot(t + 10, "blast_bolt");
+		shot(t + 13, "blast_impact");
+		at(t + 34, () -> use(mc, AdamWarlockAbilityManager.BLAST));
+		cam(t + 32, null, 170f, 0.5f, 3.0f, 1.4f); // from behind him
+		record(t + 33, "blast_behind", 20);
+		shot(t + 35, "blast_behind");
+		cam(t + 54, origin.add(0, 0, 24), 300f, 0.8f, 5.0f, 1.0f); // at the impact
+		at(t + 56, () -> use(mc, AdamWarlockAbilityManager.BLAST));
+		record(t + 55, "blast_impact", 20);
+		shot(t + 59, "blast_impact_close");
+		t += 80;
+
+		// ---- Quantum Portal: open, a husk walks through, close
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			husks[0].discard();
+			place(p, origin.add(-4, 0, 0), 0f);
+			AdamWarlockMoves.openPortals(p, origin.add(0, 0, 3), origin.add(0, 0, 12), 0f);
+		}));
+		cam(t, origin.add(0, 0, 7.5), 300f, 1.5f, 11.0f, 1.2f);
+		record(t + 1, "portal", 90);
+		shot(t + 4, "portal_opening");
+		shot(t + 16, "portals");
+		at(t + 24, () -> server(mc, srv -> {
+			husks[0] = target(me(srv).serverLevel(), origin.add(0, 0, 1.4));
+			husks[0].setNoAi(false);
+			husks[0].setDeltaMovement(0, 0, 0.4);
+		}));
+		shot(t + 28, "portal_pass");
+		shot(t + 31, "portal_pass2");
+		cam(t + 40, origin.add(0, 0, 3), 20f, 0.3f, 3.2f, 1.1f); // close on the near end, front
+		shot(t + 46, "portal_front");
+		at(t + 48, () -> orbitYaw = 200f);
+		shot(t + 53, "portal_back");
+		at(t + 56, () -> {
+			orbitYaw = 300f;
+			orbitRadius = 11f;
+			orbitHeight = 1.5f;
+			focus = origin.add(0, 0, 7.5);
+		});
+		at(t + 62, () -> server(mc, srv -> AdamWarlock.state(me(srv)).portalUntil = me(srv).level().getGameTime() + 16));
+		shot(t + 72, "portal_closing");
+		t += 96;
+
+		// ---- the HUD (survival, the full set: energy refills 30% faster) and first person
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			if (husks[0] != null) {
+				husks[0].discard();
+			}
+			place(p, origin, 0f);
+			p.setGameMode(GameType.SURVIVAL);
+			AdamWarlock.setEnergy(p, 64f);
+			AdamWarlock.setStrain(p, 30f);
+		}));
+		at(t + 4, () -> {
+			mc.options.hideGui = false;
+			orbitYaw = 160f;
+			focus = null;
+			orbitHeight = 0.6f;
+			orbitRadius = 3.2f;
+		});
+		shot(t + 12, "hud");
+		at(t + 14, () -> {
+			orbitYaw = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		at(t + 15, () -> server(mc, srv -> place(me(srv), origin, 0f, 20f)));
+		shot(t + 22, "first_person_tunic");
+		t += 26;
+		// ---- the I menu / Guidebook chapter
+		at(t, () -> mc.setScreen(com.projecthero.mod.client.gui.PowerInfoScreen.create()));
+		float[] fr = { 0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.75f, 0.9f };
+		for (int i = 0; i < fr.length; i++) {
+			final float f = fr[i];
+			final int k = i;
+			at(t + 6 + i * 6, () -> {
+				if (mc.screen instanceof com.projecthero.mod.client.gui.PowerInfoScreen s) {
+					s.scrollFraction(f);
+				}
+			});
+			shot(t + 9 + i * 6, "guide_" + k);
+		}
+		at(t + 6 + fr.length * 6, () -> mc.setScreen(null));
+		t += 10 + fr.length * 6;
+		// ---- crafting the four pieces
+		at(t, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		net.minecraft.world.item.Item G = net.minecraft.world.item.Items.GOLD_INGOT, E = net.minecraft.world.item.Items.EMERALD,
+				R = net.minecraft.world.item.Items.RED_WOOL, B = net.minecraft.world.item.Items.BLACK_WOOL, S = net.minecraft.world.item.Items.ECHO_SHARD;
+		craft(mc, t + 2, "circlet", new net.minecraft.world.item.Item[] { G, E, G, G, null, G, null, null, null });
+		craft(mc, t + 18, "tunic", new net.minecraft.world.item.Item[] { R, null, R, B, S, B, B, G, B });
+		craft(mc, t + 34, "leggings", new net.minecraft.world.item.Item[] { B, G, B, B, null, B, B, null, B });
+		craft(mc, t + 50, "boots", new net.minecraft.world.item.Item[] { R, null, R, G, null, G, null, null, null });
+		t += 68;
+		at(t, () -> {
+			System.out.println("[HARNESS] DONE");
+			Minecraft.getInstance().stop();
+		});
+	}
+}

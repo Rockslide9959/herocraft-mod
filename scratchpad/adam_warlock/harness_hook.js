@@ -22,7 +22,7 @@ if (off) {
 	c = c.replace(hook, init);
 	for (const f of [cdir + 'AdamWarlockHarness.java', ...mixins.map((m) => cdir + 'mixin/' + m + '.java')]) if (fs.existsSync(f)) fs.unlinkSync(f);
 } else {
-	fs.copyFileSync(sp + 'AdamWarlockHarness.v0182.java.txt', cdir + 'AdamWarlockHarness.java');
+	fs.copyFileSync(sp + 'AdamWarlockHarness.' + (process.env.AWV || 'v0182') + '.java.txt', cdir + 'AdamWarlockHarness.java');
 	const parts = fs.readFileSync(sp + 'AdamWarlockHarnessMixins.v0182.java.txt', 'utf8').split(/^=== (\S+)\r?\n/m);
 	for (let i = 1; i < parts.length; i += 2) fs.writeFileSync(cdir + 'mixin/' + parts[i], parts[i + 1]);
 	if (!t.includes('AdamWarlockHarnessCamMixin')) { if (!t.includes(anchor)) throw new Error('mixin anchor'); t = t.replace(anchor, added); }
