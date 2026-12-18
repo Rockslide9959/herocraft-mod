@@ -48,26 +48,29 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		return v >= Math.min(a, b) - 3f && v <= Math.max(a, b) + 3f;
 	}
 
-	/** v0.18.7: every move sits in the A tier, between Cyborg's and Shazam's move of the same role (a 3 margin either side). */
+	/** v0.18.7 (S tier, the user's second call): every move sits between Thor's and the Kryptonian's move of the same role (a 3 margin
+	 *  either side), and nothing goes over Thor's cap. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void aTierNumbersSitWithCyborgAndShazam(GameTestHelper helper) {
-		helper.assertTrue(within((float) AdamWarlockConfig.MELEE_BONUS, (float) com.projecthero.mod.cyborg.CyborgConfig.MELEE_BONUS,
-				(float) com.projecthero.mod.shazam.ShazamConfig.MELEE_BONUS), "melee bonus");
-		helper.assertTrue(within(AdamWarlockConfig.BLAST_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.CANNON_MAX_DAMAGE,
-				com.projecthero.mod.shazam.ShazamConfig.ZEUS_DAMAGE), "Quantum Blast: light ranged");
-		helper.assertTrue(within(AdamWarlockConfig.BEAM_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.laserDamage(),
-				com.projecthero.mod.cyborg.CyborgConfig.laserDamage()), "Soul Gem Beam: a beam pulse");
-		helper.assertTrue(within(AdamWarlockConfig.STRIKE_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.PUNCH_DAMAGE,
-				com.projecthero.mod.shazam.ShazamConfig.GRIP_DAMAGE), "Cosmic Strike: strong hit");
-		helper.assertTrue(within(AdamWarlockConfig.NOVA_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.BURST_DAMAGE,
-				com.projecthero.mod.shazam.ShazamConfig.QUAKE_DAMAGE), "Cosmic Nova: AoE");
-		helper.assertTrue(within(AdamWarlockConfig.JUDGE_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.NOVA_DAMAGE,
-				com.projecthero.mod.shazam.ShazamConfig.ULT_DAMAGE), "Judgement: ultimate");
-		helper.assertTrue(within(AdamWarlockConfig.TELEPATHY_DAMAGE, com.projecthero.mod.cyborg.CyborgConfig.SLAM_DAMAGE,
-				com.projecthero.mod.shazam.ShazamConfig.WRATH_DAMAGE), "Telepathic Assault: debuff hit");
-		helper.assertTrue(AdamWarlockConfig.MAX_HIT <= com.projecthero.mod.shazam.ShazamConfig.MAX_HIT, "no hit over Shazam's cap");
-		for (float v : new float[] { AdamWarlockConfig.SIPHON_DAMAGE, AdamWarlockConfig.TRANSMUTE_DAMAGE, AdamWarlockConfig.BLAST_SPLASH }) {
-			helper.assertTrue(v <= 24f, "the other hits stay in the A band: " + v);
+	public void sTierNumbersSitWithThorAndKryptonian(GameTestHelper helper) {
+		float thorFists = 11f; // ThorPassives.STRENGTH_BONUS (private)
+		float thorLaser = 8f; // ThorPowers.LASER_DAMAGE_PER_TICK (private)
+		helper.assertTrue(within((float) AdamWarlockConfig.MELEE_BONUS, thorFists, (float) com.projecthero.mod.kryptonian.KryptonianConfig.ATTACK_BONUS),
+				"melee bonus");
+		helper.assertTrue(within(AdamWarlockConfig.BLAST_DAMAGE, com.projecthero.mod.power.ThorKit.PALM_DAMAGE,
+				com.projecthero.mod.kryptonian.KryptonianConfig.THROW_DAMAGE), "Quantum Blast: light ranged");
+		helper.assertTrue(within(AdamWarlockConfig.BEAM_DAMAGE, thorLaser, com.projecthero.mod.kryptonian.KryptonianConfig.HEAT_DAMAGE),
+				"Soul Gem Beam: a beam hit");
+		helper.assertTrue(within(AdamWarlockConfig.STRIKE_DAMAGE, com.projecthero.mod.power.ThorKit.STRIKE_DAMAGE,
+				com.projecthero.mod.kryptonian.KryptonianConfig.STRIKE_DAMAGE), "Cosmic Strike: strong hit");
+		helper.assertTrue(within(AdamWarlockConfig.NOVA_DAMAGE, com.projecthero.mod.power.ThorKit.CLAP_DAMAGE,
+				com.projecthero.mod.kryptonian.KryptonianConfig.SLAM_DAMAGE), "Cosmic Nova: AoE");
+		helper.assertTrue(within(AdamWarlockConfig.TRANSMUTE_DAMAGE, com.projecthero.mod.power.ThorKit.EXEC_DAMAGE,
+				com.projecthero.mod.kryptonian.KryptonianConfig.STRIKE_DAMAGE), "Transmutation: armour-ignoring hit");
+		helper.assertTrue(AdamWarlockConfig.MAX_HIT == com.projecthero.mod.power.ThorKit.MAX_HIT, "Thor's cap");
+		helper.assertTrue(AdamWarlockConfig.JUDGE_DAMAGE == AdamWarlockConfig.MAX_HIT, "Judgement: the ultimate lands the full cap");
+		for (float v : new float[] { AdamWarlockConfig.SIPHON_DAMAGE, AdamWarlockConfig.TELEPATHY_DAMAGE, AdamWarlockConfig.TELEPATHY_BOSS_DAMAGE,
+				AdamWarlockConfig.BLAST_SPLASH, AdamWarlockConfig.REBIRTH_BURST_DAMAGE }) {
+			helper.assertTrue(v >= 10f && v <= AdamWarlockConfig.MAX_HIT, "the other hits stay in the S band: " + v);
 		}
 		helper.succeed();
 	}
@@ -80,19 +83,19 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		look(p, z);
 		float before = z.getHealth();
 		helper.assertTrue(AdamWarlockMoves.fireBlast(p) >= 1, "the bolt hits");
-		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BLAST_DAMAGE), "16 from the bolt, got " + (before - z.getHealth()));
+		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BLAST_DAMAGE), "22 from the bolt, got " + (before - z.getHealth()));
 		z.invulnerableTime = 0;
 		before = z.getHealth();
 		AdamWarlockMoves.beamHit(p, z);
-		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BEAM_DAMAGE), "8 from a beam pulse, got " + (before - z.getHealth()));
+		helper.assertTrue(near(before - z.getHealth(), AdamWarlockConfig.BEAM_DAMAGE), "5 from a beam pulse, got " + (before - z.getHealth()));
 		AdamWarlock.revoke(p);
 		p.discard();
 		helper.succeed();
 	}
 
-	/** v0.18.7: 60% off a hit (one cut), and diamond-level armour (20 / 8) from the power alone, gone with it. */
+	/** v0.18.7: 70% off a hit (one cut), and diamond-level armour (20 / 8) from the power alone, gone with it. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-	public void sixtyPercentShrugAndDiamondArmour(GameTestHelper helper) {
+	public void seventyPercentShrugAndDiamondArmour(GameTestHelper helper) {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);
 		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR), 20.0), "20 armour, got " + p.getAttributeValue(Attributes.ARMOR));
 		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 8.0), "8 toughness, got " + p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
@@ -101,7 +104,7 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		float before = p.getHealth();
 		p.hurt(p.damageSources().starve(), 10f); // ignores armour and difficulty: only the cut
 		float ratio = (before - p.getHealth()) / 10f;
-		helper.assertTrue(Math.abs(ratio - 0.4f) < 0.02f, "takes 40% of a hit, got " + ratio);
+		helper.assertTrue(Math.abs(ratio - 0.3f) < 0.02f, "takes 30% of a hit, got " + ratio);
 		AdamWarlock.revoke(p);
 		helper.assertTrue(close(p.getAttributeValue(Attributes.ARMOR), 0.0) && close(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS), 0.0),
 				"the armour goes with the power");
@@ -224,8 +227,8 @@ public class AdamWarlockGameTests implements FabricGameTest {
 		ServerPlayer p = warlock(helper, 1.5, 1.5);
 		helper.assertTrue(p.getMaxHealth() == 40f, "40 health, got " + p.getMaxHealth());
 		var src = p.damageSources();
-		helper.assertTrue(close(AdamWarlockDamage.reduced(src.generic(), 10f), 4f), "v0.18.7: 60% off an ordinary hit (A tier)");
-		helper.assertTrue(close(AdamWarlockDamage.reduced(src.magic(), 10f), 2f), "energy hits are halved again");
+		helper.assertTrue(close(AdamWarlockDamage.reduced(src.generic(), 10f), 3f), "v0.18.7: 70% off an ordinary hit");
+		helper.assertTrue(close(AdamWarlockDamage.reduced(src.magic(), 10f), 1.5f), "energy hits are halved again");
 		helper.assertTrue(close(AdamWarlockDamage.absorbed(src.generic(), 10f), 2.5f), "a quarter of a hit becomes energy");
 		helper.assertTrue(close(AdamWarlockDamage.absorbed(src.magic(), 10f), 7.5f), "energy hits refill three quarters");
 		AdamWarlock.setEnergy(p, 10f);

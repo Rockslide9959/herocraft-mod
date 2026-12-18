@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * v0.18.2 Adam Warlock: the hits he takes.
  * <ul>
- *   <li>60% off every hit (v0.18.7: the A tier, was 75%); no fall damage; <b>nothing</b> lands while he's sealed in the cocoon (except {@code /kill} and the
+ *   <li>70% off every hit (v0.18.7: the user's call, was 75%); no fall damage; <b>nothing</b> lands while he's sealed in the cocoon (except {@code /kill} and the
  *   void).</li>
  *   <li><b>Cosmic energy absorption</b>: a quarter of every hit (before his resistance) refills the Cosmic Energy bar; fire,
  *   lightning, magic and explosions are cut by another half and refill half the hit.</li>

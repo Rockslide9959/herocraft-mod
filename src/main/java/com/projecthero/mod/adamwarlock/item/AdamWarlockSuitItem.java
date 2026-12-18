@@ -29,7 +29,7 @@ import net.minecraft.world.item.crafting.Ingredient;
  * Warlock's suit as four wearable pieces -- the Soul Gem Circlet (the gold-tinted head and the gem), the Sovereign Tunic (the black and red
  * suit, gloves and the cape), the Leggings and the Boots. A <b>look only</b>: 0 armour, 0 toughness, 0 knockback resistance, no
  * durability, nothing to enchant. Anyone can craft and wear it; on Adam Warlock the <b>full set</b> makes every Cosmic Energy refill 30%
- * bigger ({@code AdamWarlock.energyMult}). His protection is the power's own (60% shrug, diamond-level armour). Drawn by
+ * bigger ({@code AdamWarlock.energyMult}). His protection is the power's own (70% shrug, diamond-level armour). Drawn by
  * {@code client.adamwarlock.AdamWarlockSuitLayer}, never by the vanilla armour layer ({@code QuirkSuitArmourMixin}).
  */
 public class AdamWarlockSuitItem extends ArmorItem {

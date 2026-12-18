@@ -7,31 +7,32 @@ feeds on him when he leans on it. His dark future self, **the Magus**, is the co
 Package `com.projecthero.mod.adamwarlock` (client `client/adamwarlock`), built on Vision's layout (one state attachment, one API
 class, one config class, a moves class, a key router). All numbers in `AdamWarlockConfig`.
 
-**v0.18.7 rework** (user: "Adam warlocks damage should be A tier alongside powers like cyborg and Shazam ... Give him 60% damage
-shrug and diamond level Armour naturally. The armour should be craftable and make him regen cosmic energy 30% faster and not give any
-added armour bonuses", plus real VFX for the portals, the blast and the cocoon). Was on Thor's level; now the **A tier**: every move
-set against Cyborg's and Shazam's move of the same role, about their average; no single hit over 40 (Shazam's cap).
+**v0.18.7 rework** (user: "Give him 60% damage shrug and diamond level Armour naturally. The armour should be craftable and make him
+regen cosmic energy 30% faster and not give any added armour bonuses", plus real VFX for the portals, the blast and the cocoon). The
+first pass put his damage in the A tier with Cyborg and Shazam; then the user changed it: "Adam warlock should scale to S tier
+abilities. I was mistaken before. Give him 70% damage shrug and S tier damage like superman and Thor". So now the **S tier**: every move
+set against Thor's and the Kryptonian's (Superman's) move of the same role, about their average; no single hit over 60 (Thor's cap).
 
-| Role | Cyborg | Shazam | Adam Warlock before | **Now** |
+| Role | Thor | Kryptonian | Adam Warlock before | **Now** |
 |---|---|---|---|---|
-| Melee bonus | +9 | +16 | +20 (fists 21) | **+12 (fists 13)** |
-| Light ranged (R Quantum Blast) | Cannon 15 (quick 8) | Zeus Bolt 18 / chain 16 | 24, splash 12 | **16, splash 8** |
-| Beam (Shift+R Soul Gem Beam, per 5 ticks) | Arm Laser 6 | (none) | 24 | **8** (it also costs Soul Strain) |
-| Strong hit (G Cosmic Strike) | Power Punch 24 | Grip 20, Uppercut 18 | 26 | **21** |
-| Heavy, armour-ignoring (Shift+G on a big creature) | charged cannon 20 | Grip 20 | 28 | **20** |
-| AoE (Z Cosmic Nova) | Sonic Burst 24 | Slam 18, Quake 19 | 28 | **21** |
-| Ultimate (Shift+Z Judgement) | Arsenal nova 30 | ultimate 40 + chains 16 | drain 8 x8 then 55 | **drain 4 x8 then 35** |
-| Debuff hit (C Telepathic Assault) | slam 18 | Wrath 16 | 16 / bosses 22 | **14 / bosses 18** |
-| Soul Siphon (armour-ignoring, heals half) | | | 26 | **18** |
-| Cocoon death-save burst | | | 12 | **10** |
+| Melee bonus | +11 | +14 | +20 (fists 21) | **+13 (fists 14)** |
+| Light ranged (R Quantum Blast) | hurled Mjolnir 22, Palm 22 | thrown 24, punch wave 12 | 24, splash 12 | **22, splash 11** |
+| Beam (Shift+R Soul Gem Beam, a hit every 5 ticks) | laser about 16 a second | Heat Vision 4 a pulse = 16 a second | 24 a pulse (96 a second) | **5 a pulse (20 a second)**; it also costs Soul Strain |
+| Strong hit (G Cosmic Strike) | Lightning Strike 26 | Strike 28, Punch 32 | 26 | **28** |
+| Heavy, armour-ignoring (Shift+G on a big creature) | Execute 28 | Strike 28 | 28 | **26** (ignores armour) |
+| AoE (Z Cosmic Nova) | Thunderclap 26 | Slam 30, Clap 20 | 28 | **28** |
+| Ultimate (Shift+Z Judgement) | God of Thunder 100 | Solar Flare 120 | drain 8 x8 then 55 | **drain 8 x8 then 60** (124 in all; 60 is the single-hit cap) |
+| Debuff hit (C Telepathic Assault) | Storm Call strike 22 | | 16 / bosses 22 | **16 / bosses 22** |
+| Soul Siphon (armour-ignoring, heals half) | | | 26 | **24** |
+| Cocoon death-save burst | | | 12 | **12** |
 
-Cooldowns and energy costs are unchanged (they already sat with the A tier's).
+Cooldowns and energy costs are unchanged.
 
 ## Research -> kit
 
 | Canon power (Discord suggestion) | In game |
 |---|---|
-| Superhuman strength, speed, agility, reflexes, stamina, durability | Passives: 40 health, 60% off every hit (v0.18.7, A tier), diamond-level armour 20 / 8 from the power, +12 melee (fists 13), +20% walk speed, 0.35 knockback resistance, no fall damage; G Cosmic Strike |
+| Superhuman strength, speed, agility, reflexes, stamina, durability | Passives: 40 health, 70% off every hit (v0.18.7), diamond-level armour 20 / 8 from the power, +13 melee (fists 14), +20% walk speed, 0.35 knockback resistance, no fall damage; G Cosmic Strike |
 | Evolutionary Quantum Cocoon regeneration | Shift+V Quantum Cocoon (heal half, cleanse, clears Soul Strain); the cocoon death save |
 | Biological immortality | The **Cocoon death save** (lethal hit -> golden cocoon, back at full health, 5 min cooldown); no hunger, no poison/wither |
 | Cosmic energy absorption and manipulation | The **Cosmic Energy** Meter: refills on its own and from hits taken; fire, lightning, magic and explosions are cut a further 50% and refill it |
@@ -102,10 +103,10 @@ the brow (glow layer). The cocoon is a golden egg drawn around the player (rende
 
 ## v0.18.7: damage taken
 
-60% off every hit (`DAMAGE_RESIST = 1 - HeroToughness.A_TIER_FACTOR`), one base cut a hit in his own `AdamWarlockDamage` listener
+70% off every hit (`DAMAGE_RESIST = 0.70`, the user's pick; not one of the 80% S-tier seven), one base cut a hit in his own `AdamWarlockDamage` listener
 (it also feeds the Cosmic Energy bar and runs the cocoon rules, so he is not on `HeroToughness.registerTier`), vanilla's difficulty
 scaling undone once through `HeroToughness.preDifficulty`. **Kept** his extra 50% off fire, lightning, magic and explosions (it is his
-cosmic-energy absorption, his one canon resistance; 80% on those hits in all, still under Thor/Kryptonian on everything else).
+cosmic-energy absorption, his one canon resistance; 85% on those hits in all, still under Thor/Kryptonian on everything else).
 Natural armour: the shared `combat.HeroNaturalArmour` pair (20 armour / 8 toughness, a full diamond set; registered as `adam_warlock`, one pair that never stacks with another power's) while he holds the power, gone with it.
 
 ## v0.18.7: the Adam Warlock armour (a look)

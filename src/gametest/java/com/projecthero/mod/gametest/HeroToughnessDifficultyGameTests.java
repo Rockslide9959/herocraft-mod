@@ -159,7 +159,7 @@ public class HeroToughnessDifficultyGameTests implements FabricGameTest {
 				h.assertTrue(GreenLantern.hasPower(p), "the ring is bonded");
 				return p;
 			}),
-			new Case("Adam Warlock (A tier, own cut)", HeroToughness.A_TIER_FACTOR, h -> { // v0.18.7
+			new Case("Adam Warlock (70%, own cut)", 0.3f, h -> { // v0.18.7
 				ServerPlayer p = mock(h, 4.5);
 				h.assertTrue(UniquePowers.forced(() -> com.projecthero.mod.adamwarlock.AdamWarlock.grant(p)), "Adam Warlock granted");
 				return p;
