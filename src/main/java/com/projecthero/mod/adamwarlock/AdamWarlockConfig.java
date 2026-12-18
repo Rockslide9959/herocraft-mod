@@ -24,8 +24,8 @@ public final class AdamWarlockConfig {
 	 *  {@code combat.HeroNaturalArmour} pair). */
 	public static final double ARMOR_BONUS = com.projecthero.mod.combat.HeroNaturalArmour.ARMOUR;
 	public static final double TOUGHNESS_BONUS = com.projecthero.mod.combat.HeroNaturalArmour.TOUGHNESS;
-	/** v0.18.7 S tier: fists 1 + 13 = 14 (Thor +11, Kryptonian +14; was +20). */
-	public static final double MELEE_BONUS = 13.0;
+	/** v0.18.7 (user: "Make adam warlock deal 13 damage per punch"): fists 1 + 12 = 13, between Thor +11 and the Kryptonian +14 (was +20). */
+	public static final double MELEE_BONUS = 12.0;
 	public static final double SPEED_BONUS = 0.20;
 	public static final double KNOCKBACK_RESIST = 0.35;
 	/** Heals 1 health this often while hurt. v0.18.7 (user: "lower adam warlocks regeneration to regen 1"): 50, Regeneration I's rate (was 40). */
