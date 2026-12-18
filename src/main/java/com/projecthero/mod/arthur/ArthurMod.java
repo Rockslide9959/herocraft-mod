@@ -44,9 +44,11 @@ public final class ArthurMod {
 		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.arthur.network.ArthurActionPayload.TYPE,
 				(payload, context) -> context.server().execute(() -> {
 					ServerPlayer p = context.player();
-					// v0.18.7: the skin choice is looks only (never suppressed)
-					if (payload.action() == com.projecthero.mod.arthur.network.ArthurActionPayload.Action.SKIN_HIDE || payload.action() == com.projecthero.mod.arthur.network.ArthurActionPayload.Action.SKIN_SHOW) {
-						Arthur.setSkinHidden(p, payload.action() == com.projecthero.mod.arthur.network.ArthurActionPayload.Action.SKIN_HIDE);
+					// v0.18.7: N, the uniform on / off (looks and the armour rule only: never suppressed)
+					if (payload.action() == com.projecthero.mod.arthur.network.ArthurActionPayload.Action.TOGGLE_UNIFORM) {
+						if (Arthur.hasPower(p)) {
+							Arthur.toggleUniform(p);
+						}
 						return;
 					}
 					if (Arthur.hasPower(p) && !com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) {

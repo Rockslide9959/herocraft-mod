@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Dazzling Journey</b> (v0.18.5): while he is airborne in it, every projectile is sidestepped.</li>
  *   <li><b>Instinct</b>: once every 12 s a projectile hit is sidestepped entirely; a projectile on course for him sounds a warning
  *   (only he hears it) and flashes the HUD ({@link #instinctWarn}).</li>
- *   <li><b>15% off</b> every hit; <b>Magic Resistance</b> takes another 50% off magic, indirect magic, wither, dragon breath, sonic
+ *   <li><b>15% off</b> every hit (v0.18.7: <b>80% off</b> in the form); <b>Magic Resistance</b> takes another 50% off magic, indirect magic, wither, dragon breath, sonic
  *   booms and lightning.</li>
  *   <li>What he takes in a big fight builds Resolve for the seals.</li>
  * </ul>
@@ -50,9 +50,18 @@ public final class ArthurDamage {
 				|| source.is(DamageTypes.DRAGON_BREATH) || source.is(DamageTypes.SONIC_BOOM) || source.is(DamageTypes.LIGHTNING_BOLT);
 	}
 
-	/** What's left of {@code amount} after his resistances. Public for the tests. */
+	/** What's left of {@code amount} after his resistances out of the form. Public for the tests. */
 	public static float reduced(DamageSource source, float amount) {
-		float k = 1f - ArthurConfig.DAMAGE_RESIST;
+		return reduced(source, amount, false);
+	}
+
+	/**
+	 * What's left of {@code amount} after his resistances: 15% off out of the form, v0.18.7 80% off in it (the shrug replaces the 15%,
+	 * it doesn't stack), then Magic Resistance. Applied once per hit (the re-issued hit skips this handler). The form's diamond armour
+	 * works on top through vanilla's own armour step. Public for the tests.
+	 */
+	public static float reduced(DamageSource source, float amount, boolean form) {
+		float k = 1f - (form ? ArthurConfig.FORM_DAMAGE_RESIST : ArthurConfig.DAMAGE_RESIST);
 		if (magical(source)) {
 			k *= 1f - ArthurConfig.MAGIC_RESIST;
 		}
@@ -115,7 +124,7 @@ public final class ArthurDamage {
 			amount *= 1f - ArthurConfig.GUARD_REDUCTION;
 			ArthurMoves.guardHit(victim, raw);
 		}
-		float left = reduced(source, amount);
+		float left = reduced(source, amount, Arthur.inForm(victim));
 		reissue(victim, source, left);
 		ArthurSeals.onTaken(victim, left);
 		return false;

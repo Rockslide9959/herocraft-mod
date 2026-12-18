@@ -5,7 +5,7 @@ Sky Silver, Fate/Grand Order): the King of Knights with **Excalibur Proto**, the
 Round Table**. Hero-Tier **Primary** power, Guidebook section **Other Heroes** (Fate). The skill list came from the user's Discord;
 the user picked **"Seals open in big fights"** and left the rest to me.
 
-House rules: H = power selector only (no H/N moves, no H/N HUD boxes); X = movement, V = utility/mode, the other keys attack.
+House rules: H = power selector only (no H/N moves, no H/N HUD boxes; v0.18.5 the user assigned H to the form, v0.18.7 N to the uniform); X = movement, V = utility/mode, the other keys attack.
 Beams call `BeamClash.report(...)` every live tick and their renderer checks `BeamClashClient.hides(entity)`.
 
 ## Lore used
@@ -114,7 +114,8 @@ the Resolve toward the next seal as a **Hairline** under them; the mana bar is a
 | | |
 |---|---|
 | Health | 40 (+20) |
-| Damage taken | 15% off every hit |
+| Damage taken | 15% off every hit; **v0.18.7: in the form 80% off** instead (a 20 hit lands as 4; `ArthurConfig.FORM_DAMAGE_RESIST`, in `ArthurDamage.reduced`, once per hit) |
+| Armour (v0.18.7) | in the form only: 20 armour + 8 toughness, a full diamond set (`Arthur.reconcile`, attribute modifiers `arthur_form_armour` / `arthur_form_toughness`, on with H, off with H, revoke) |
 | Magic Resistance | 50% off magic, indirect magic, dragon breath, sonic boom and lightning; harmful effects wear off twice as fast |
 | Riding | on any mount: the mount gets Speed II, Jump Boost II and Resistance II and takes no fall damage; his hits +25% from the saddle |
 | Gigantic Beast Hunt | +35% damage to bosses and big creatures (c:bosses, 100+ max health, or 2.5+ blocks tall) |
@@ -157,20 +158,27 @@ Bonuses stack on every move's damage: Invisible Air (sword moves), Mana Burst (+
   the HUD only shows in the form. The 1.5 s transform: the knight's armour forms texel by texel from the soles up behind a glowing
   gold line, with a ring of wind and gold motes climbing him, three plate clanks and a bell (it dissolves from the head down when he
   changes back). The lore fits: his armour is woven from mana, called up for battle and dismissed.
-- **Skin**: "[Kari] F/GO - Arthur Pendragon" from PlanetMinecraft (borrowed, ships publicly; the user picked it):
-  `textures/entity/arthur/form_slim.png` as downloaded (slim arms) and `form.png` remapped to wide arms. It replaces the player's
-  skin through `getTextureLocation` (`ArthurFirstPersonArmMixin`), on the regular player model; worn armour is hidden in the form.
-- **Waist cloth** (`ArthurWaistClothLayer`, `waist_cloth.png`): the long navy tassets with a white border from the user's
-  reference art, from under the belt almost to the ankles. There's a front panel with a gold-and-white emblem near the hem, and a
-  side panel from his left hip round the back. Each panel is a small cloth simulation: two damped pendulums driven by the wind of
-  his movement, turning, falling and a little ambient wind, kicked by the legs and clamped clear of them row by row. The side panel
-  is hidden with an elytra on; both are hidden while gliding. It replaces the v0.18.2 painted suit (`ArthurSuitLayer`) and the cape.
-  The assets come from `scratchpad/arthur/make_arthur_form.js`.
-- **v0.18.7: hide the skin** (user: "add an option to hide the arthur pendragon skin"). An **Arthur Skin: Shown / Hidden** button
-  on his I page (next to Done; no new key). `ArthurState.skinHidden` (saved, synced to everyone, kept through revoke / re-grant),
-  set by `ArthurActionPayload.SKIN_HIDE / SKIN_SHOW` (never refused by power suppression). Hidden: no knight's skin, no first-person
-  gauntlet, no transform, no seal glow, no waist cloth, and worn armour shows again (`ArthurFormRender.hidden`). Excalibur, Invisible
-  Air, the beams, the HUD, the moves and the server's transform wind / sounds are unchanged.
+- **Skin** (v0.18.5, replaced v0.18.7): "[Kari] F/GO - Arthur Pendragon" from PlanetMinecraft (borrowed, ships publicly; the user
+  picked it) replaced the player's skin through `getTextureLocation`.
+- **v0.18.7: the uniform (N)** (user: "remove the normal skin parts of the model so that the player can just toggle the Arthur armour
+  by pressing N. Remove the option from the I menu ... Equipping the armour shouldnt add any armour value or damage resistance. When
+  in the Arthur form players shouldnt be able to equip armour if the Arthur uniform is turned on"). The same skin with its head
+  (face and hair, base and hat layers) cleared is now the **uniform**: `textures/entity/arthur/form_slim.png` (slim arms) and
+  `form.png` (wide), from `scratchpad/arthur/make_arthur_form.js`. `ArthurFormRender` draws both of its layers on the body, arms
+  and legs a hair over the player's OWN skin (no texture swap any more); the player's jacket / sleeves / trousers are hidden under it,
+  their hat layer (hair) stays (`PlayerModelMixin`, `showsWearerHat`); the first-person gauntlet is drawn over their own arm.
+  - **N** switches it on / off (`ArthurActionPayload.TOGGLE_UNIFORM`, `Arthur.toggleUniform`; action-bar line, a clank and gold
+    motes; never refused by power suppression; works out of the form too and applies at the next change). `ArthurState.uniformOff`
+    is saved under the old `skin_hidden` key, so anyone who had hidden the skin keeps the uniform off; synced to everyone, kept
+    through revoke / re-grant. The I-page **Arthur Skin** button and its lang keys are gone.
+  - **It is only a look**: no armour, toughness or resistance; the form gives the diamond armour and the 80% shrug either way.
+  - **The armour rule**: in the form with the uniform on, `TransformArmourLock` (source `arthur`, `Arthur.uniformShows`) refuses
+    armour in every slot (inventory clicks, shift-click, number keys, right-click, dispensers) and moves worn pieces into the
+    inventory (dropped at his feet, no despawn, if it's full); turning the uniform off or leaving the form puts them back on. With
+    the uniform off the form wears armour as usual (and it shows).
+  - Off: no knight's armour, waist cloth, transform or seal glow. The HUD gets an "Armour off (N)" tag; the hold-key move list shows
+    H (change back) and N (Armour: On / Off). Excalibur, the beams, the moves and the server's transform wind / sounds are unchanged.
+- **v0.18.7: hide the skin** (replaced the same day by the uniform above): an I-page Shown / Hidden button.
 - **v0.18.7: the Fate unlock order** (user's pick). `ArthurState.swordStage`: CALIBURN -> BROKEN -> EXCALIBUR -> AVALON.
   Saves from before have no stage and load as EXCALIBUR (they keep their sword). `/projecthero power grant arthur` and the stone
   give CALIBURN; `/projecthero power tune arthur stage <caliburn | broken | excalibur | avalon>` jumps there for testing.

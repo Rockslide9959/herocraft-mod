@@ -1454,6 +1454,14 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			maxSteelTransformWasDown = down;
 			return;
 		}
+		// v0.18.7 (user: "the player can just toggle the Arthur armour by pressing N"): Arthur Pendragon's N, the uniform on / off
+		if (client.player != null && com.projecthero.mod.client.arthur.ArthurClient.ownsN(client.player) && !mutationSelected(client)) {
+			if (down && !maxSteelTransformWasDown && client.screen == null) {
+				com.projecthero.mod.client.arthur.ArthurClient.pressN();
+			}
+			maxSteelTransformWasDown = down;
+			return;
+		}
 		if (handleUtilityEdge(client, down, maxSteelTransformWasDown, 8)) {
 			maxSteelTransformWasDown = down;
 			return;

@@ -22,26 +22,35 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.18.5 Arthur Pendragon's form (H): the player is drawn in Arthur's skin, on the regular player model.
+ * v0.18.5 Arthur Pendragon's form (H). v0.18.7 (user: "remove the normal skin parts of the model so that the player can just toggle the
+ * Arthur armour by pressing N"): the form is drawn as a <b>uniform</b> -- the knight's armour only -- over the player's OWN skin; N
+ * switches it on and off ({@code Arthur#uniformOn}).
  *
- * <p>The skin is "[Kari] F/GO - Arthur Pendragon" from PlanetMinecraft (borrowed, ships publicly; the user picked it):
- * https://www.planetminecraft.com/skin/kari-f-go-arthur-pendragon/ (file 12789176, an Alex / slim-arm 64x64 skin). It ships as
- * {@link #SKIN_SLIM} as downloaded and as {@link #SKIN}, remapped to 4-pixel arms for wide players
- * ({@code scratchpad/arthur/make_arthur_form.js}). The long navy waist cloth is {@link ArthurWaistClothLayer}.
+ * <p>The uniform comes from "[Kari] F/GO - Arthur Pendragon" from PlanetMinecraft (borrowed, ships publicly; the user picked it):
+ * https://www.planetminecraft.com/skin/kari-f-go-arthur-pendragon/ (file 12789176, an Alex / slim-arm 64x64 skin), with the head
+ * (face and hair, both layers) cleared so the player's own head shows: {@link #UNIFORM_SLIM} as downloaded and {@link #UNIFORM}
+ * remapped to 4-pixel arms for wide players ({@code scratchpad/arthur/make_arthur_form.js}). The long navy waist cloth is
+ * {@link ArthurWaistClothLayer}.
  *
  * <ul>
- *   <li><b>Settled in the form</b>: {@code getTextureLocation} returns his skin ({@code ArthurFirstPersonArmMixin}), so vanilla draws
- *   both layers of it; the first-person arm is drawn over the vanilla one in it ({@link #renderArm}).</li>
- *   <li><b>The transform</b> ({@code Arthur#formChange}, 1.5 s): the knight's armour forms texel by texel from the soles up with a
- *   glowing gold line ({@link #render}) while the player's own second layer goes texel by texel under it ({@link OverlayStrips});
- *   changing back, it dissolves from the head down. The server adds the wind, the motes and the clanks.</li>
- *   <li>Worn armour is hidden in the form and through the change (HumanoidArmorLayerMixin).</li>
+ *   <li><b>Settled in the form, uniform on</b> ({@link #uniformShows}): both layers of the uniform on the body, arms and legs, a hair
+ *   over the player's own base layer; the player's jacket, sleeves and trousers are hidden under it ({@code PlayerModelMixin}), their
+ *   hat layer (hair) stays. The first-person arm is drawn over the vanilla one in it ({@link #renderArm}).</li>
+ *   <li><b>The transform</b> ({@code Arthur#formChange}, 1.5 s): the armour forms texel by texel from the soles up with a glowing gold
+ *   line ({@link #render}) while the player's own second layer goes texel by texel under it ({@link OverlayStrips}); changing back,
+ *   it dissolves from the head down. The server adds the wind, the motes and the clanks. Not drawn with the uniform off.</li>
+ *   <li>Worn armour: with the uniform on it can't be worn in the form at all ({@code TransformArmourLock}); still hidden here through a
+ *   change so nothing flickers. With the uniform off it shows as usual.</li>
  * </ul>
- * Replaces the v0.18.2 painted suit + cape ({@code ArthurSuitLayer}, {@code ArthurCapeLayer}).
+ * Replaces the v0.18.2 painted suit + cape ({@code ArthurSuitLayer}, {@code ArthurCapeLayer}) and the v0.18.5 full-skin swap.
  */
 public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-	public static final ResourceLocation SKIN = ProjectHeroMod.id("textures/entity/arthur/form.png");
-	public static final ResourceLocation SKIN_SLIM = ProjectHeroMod.id("textures/entity/arthur/form_slim.png");
+	public static final ResourceLocation UNIFORM = ProjectHeroMod.id("textures/entity/arthur/form.png");
+	public static final ResourceLocation UNIFORM_SLIM = ProjectHeroMod.id("textures/entity/arthur/form_slim.png");
+	/** The uniform has no head of its own. */
+	private static final int PARTS = OverlayStrips.ALL & ~OverlayStrips.HEAD;
+	/** How far (model pixels) the uniform's base layer sits over the player's own. */
+	private static final float LIFT = 0.03f;
 	/** The gold of the forming line. */
 	private static final int LINE = 0xFFFFE6A0;
 	/** How many model pixels of the line glow. */
@@ -58,36 +67,38 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		return player instanceof AbstractClientPlayer p && p.getSkin().model() == PlayerSkin.Model.SLIM;
 	}
 
-	public static ResourceLocation skin(Player player) {
-		return slim(player) ? SKIN_SLIM : SKIN;
+	public static ResourceLocation uniform(Player player) {
+		return slim(player) ? UNIFORM_SLIM : UNIFORM;
 	}
 
-	/**
-	 * v0.18.7: the I page's "Arthur Skin: Hidden" -- the player keeps their own skin, arm and worn armour in the form; the knight's skin,
-	 * the transform, the seal glow and the waist cloth are not drawn. Excalibur, the beams and the HUD don't read this.
-	 */
-	public static boolean hidden(Player player) {
-		return Arthur.skinHidden(player);
+	/** v0.18.7: N switched the uniform off -- the form keeps the player's own look (no armour, waist cloth, transform or seal glow). */
+	public static boolean uniformOff(Player player) {
+		return !Arthur.uniformOn(player);
 	}
 
-	/** He is drawn in Arthur's skin outright: in the form, the change finished. Client-safe. */
-	public static boolean skinShows(Player player) {
-		return Arthur.inForm(player) && Arthur.formChange(player, 0f) >= 1f && !hidden(player);
+	/** The uniform is drawn outright: in the form, the change finished, the uniform on. Client-safe. */
+	public static boolean uniformShows(Player player) {
+		return Arthur.uniformShows(player) && Arthur.formChange(player, 0f) >= 1f;
 	}
 
-	/** A change into or out of the form is playing (and drawn: not with the skin hidden). */
+	/** A change into or out of the form is playing (and drawn: not with the uniform off). */
 	public static boolean changing(Player player) {
-		return Arthur.hasPower(player) && Arthur.formChange(player, 0f) < 1f && !hidden(player);
+		return Arthur.hasPower(player) && Arthur.formChange(player, 0f) < 1f && !uniformOff(player);
 	}
 
-	/** From {@code PlayerModelMixin}: the wearer's own second layer is drawn texel by texel here while a change plays. */
+	/** From {@code PlayerModelMixin}: the wearer's jacket, sleeves and trousers are hidden under the uniform (drawn here while it forms). */
 	public static boolean hidesSkinOverlay(Player player) {
-		return changing(player) && !player.isInvisible();
+		return (uniformShows(player) || changing(player)) && !player.isInvisible();
 	}
 
-	/** From {@code HumanoidArmorLayerMixin}: worn armour would cover the knight's. */
+	/** From {@code PlayerModelMixin}: the uniform has no head, so the wearer's hat layer (their hair) always stays. */
+	public static boolean showsWearerHat(Player player) {
+		return hidesSkinOverlay(player);
+	}
+
+	/** From {@code HumanoidArmorLayerMixin}: worn armour would cover the knight's (it can't be put on then anyway). */
 	public static boolean hidesArmour(Player player) {
-		return (Arthur.inForm(player) && !hidden(player)) || changing(player);
+		return uniformShows(player) || changing(player);
 	}
 
 	/**
@@ -106,23 +117,23 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		if (player.isInvisible()) {
 			return;
 		}
+		PlayerModel<AbstractClientPlayer> model = getParentModel();
+		boolean slim = slim(player);
+		ResourceLocation tex = uniform(player);
 		if (!changing(player)) {
-			sealGlow(pose, buffers, player, ageInTicks);
+			if (uniformShows(player)) {
+				OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, model, slim, (u, v) -> 0xFFFFFFFF,
+						PARTS, true, true, LIFT);
+				sealGlow(pose, buffers, player, ageInTicks);
+			}
 			return;
 		}
 		float line = line(player, partialTick);
-		PlayerModel<AbstractClientPlayer> model = getParentModel();
-		boolean slim = slim(player);
-		// the wearer's own second layer above the line
-		OverlayStrips.render(pose, buffers, light, player, model, (u, v) -> OverlayStrips.height(u, v) < line - 0.01f);
-		// Arthur's skin at and below it (a hair over the wearer's own base layer)
-		ResourceLocation tex = skin(player);
-		OverlayStrips.Tint arthur = (u, v) -> {
-			float h = OverlayStrips.height(u, v);
-			return h >= line ? 0xFFFFFFFF : 0;
-		};
-		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, model, slim, arthur, OverlayStrips.ALL,
-				true, true, 0.03f);
+		// the wearer's own second layer above the line (their hat layer is vanilla's: the uniform has no head)
+		OverlayStrips.render(pose, buffers, light, player, model, (u, v) -> OverlayStrips.height(u, v) < line - 0.01f, false);
+		// the uniform at and below it
+		OverlayStrips.Tint arthur = (u, v) -> OverlayStrips.height(u, v) >= line ? 0xFFFFFFFF : 0;
+		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, model, slim, arthur, PARTS, true, true, LIFT);
 		// the glowing gold line
 		int a = Math.round(255 * (0.75f + 0.25f * Mth.sin(ageInTicks * 0.9f)));
 		OverlayStrips.Tint glow = (u, v) -> {
@@ -134,17 +145,14 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 			return (Math.round(a * k) << 24) | (LINE & 0xFFFFFF);
 		};
 		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(tex)), LightTexture.FULL_BRIGHT, model, slim, glow,
-				OverlayStrips.ALL, true, true, 0.06f);
+				PARTS, true, true, 0.06f);
 	}
 
 	/**
 	 * v0.18.5 seal milestones: from 7 open seals the armour (everything below the neck) glows faintly; with all 13 (Full Release) it
-	 * glows gold. A full-bright translucent pass of his skin, tinted, pulsing.
+	 * glows gold. A full-bright translucent pass of the uniform, tinted, pulsing.
 	 */
 	private void sealGlow(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, float ageInTicks) {
-		if (!skinShows(player)) {
-			return;
-		}
 		int seals = Arthur.seals(player);
 		if (seals < com.projecthero.mod.arthur.ArthurConfig.EXCALIBUR_SEALS) {
 			return;
@@ -154,9 +162,10 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		int alpha = full ? Math.round(110 + 40 * pulse) : Math.round(38 + 18 * pulse);
 		int rgb = full ? 0xFFC83C : 0xFFF2CC;
 		OverlayStrips.Tint glow = (u, v) -> OverlayStrips.height(u, v) >= 8.2f ? (alpha << 24) | rgb : 0;
-		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(skin(player))), LightTexture.FULL_BRIGHT,
-				getParentModel(), slim(player), glow, OverlayStrips.ALL, true, true, 0.05f);
+		OverlayStrips.renderTexture(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(uniform(player))), LightTexture.FULL_BRIGHT,
+				getParentModel(), slim(player), glow, PARTS, true, true, 0.05f);
 	}
+
 
 	// ---------------------------------------------------------------- first person
 
@@ -178,7 +187,7 @@ public class ArthurFormRender extends RenderLayer<AbstractClientPlayer, PlayerMo
 		sleeve.copyFrom(arm);
 		a.visible = true;
 		sleeve.visible = true;
-		ResourceLocation tex = skin(player);
+		ResourceLocation tex = uniform(player);
 		a.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 		sleeve.render(pose, buffers.getBuffer(RenderType.entityTranslucent(tex)), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 	}

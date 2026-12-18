@@ -13,8 +13,13 @@ public final class ArthurConfig {
 	// ---------------------------------------------------------------- passives
 	/** 20 + 20 = 40 health. */
 	public static final double HEALTH_BONUS = 20.0;
-	/** Off every hit. */
+	/** Off every hit out of the form. */
 	public static final float DAMAGE_RESIST = 0.15f;
+	/** v0.18.7 (user: "80% damage shrug"): off every hit in the form, instead of {@link #DAMAGE_RESIST} (a 20 hit lands as 4). */
+	public static final float FORM_DAMAGE_RESIST = 0.80f;
+	/** v0.18.7: the form's natural armour, a full diamond set (3 + 8 + 6 + 3) and its toughness (2 x 4). The uniform adds nothing. */
+	public static final double FORM_ARMOUR = 20.0;
+	public static final double FORM_TOUGHNESS = 8.0;
 	/** Magic Resistance: off magic / indirect magic / dragon breath / sonic boom / lightning. */
 	public static final float MAGIC_RESIST = 0.50f;
 	/** Riding: his hits from the saddle. */
