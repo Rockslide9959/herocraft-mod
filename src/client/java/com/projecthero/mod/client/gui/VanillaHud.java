@@ -56,6 +56,9 @@ public final class VanillaHud {
 		return muteOthers.getAsBoolean();
 	}
 
+	/** v0.18.7: when a power HUD last drew its key strip ({@link Stack#keys}); every power's HUD draws one while it owns the keys. */
+	public static volatile long keyStripShownAt = Long.MIN_VALUE / 2;
+
 	private VanillaHud() {
 	}
 
@@ -322,6 +325,9 @@ public final class VanillaHud {
 
 		/** The key strip ({@code slots} keys) at the bottom of the column; then call {@link #slot} for each key. */
 		public Stack keys(int slots) {
+			if (slots > 0) {
+				keyStripShownAt = net.minecraft.Util.getMillis(); // v0.18.7: a power is on the keys (PowerKeyClash)
+			}
 			if (slots <= 0) {
 				return this;
 			}
