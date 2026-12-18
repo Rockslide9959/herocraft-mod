@@ -1,0 +1,433 @@
+// v0.18.7 Mephisto skin retexture harness (self-driving, self-closing, 12 min watchdog), from HellGateFilmHarness.v0187.java.txt.
+// Install: copy to src/client/java/com/projecthero/mod/client/MephistoSkinHarness.java, add "com.projecthero.mod.client.MephistoSkinHarness"
+// to the client entrypoints in fabric.mod.json, run `node scratchpad/v0187/make_mephisto_skin_v0187.js candidates` (review skins),
+// write run/mephisto.flag = "<out dir>", `node scratchpad/low_graphics_options.js run/options.txt`, ./gradlew runClient.
+// Stills: candidate_{a,b,c}_{front,side,back}, mephisto[_true_form]_{front,side,back,three_quarter,close}; film_mephisto_fight.
+// Remove the class, the entrypoint and textures/entity/hellgate/cand/ before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.mojang.datafixers.util.Pair;
+import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.hellgate.HellGateGuards;
+import com.projecthero.mod.hellgate.block.HellGateBlocks;
+import com.projecthero.mod.hellgate.block.HiddenLatchBlock;
+import com.projecthero.mod.hellgate.block.InfernalContractBlock;
+import com.projecthero.mod.hellgate.entity.MephistoBoss;
+import com.projecthero.mod.hellgate.item.HellGateItems;
+import com.projecthero.mod.hellgate.worldgen.HellGateBuilder;
+import com.projecthero.mod.hellgate.worldgen.HellGatePiece;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/MephistoSkinHarness.v0187.java.txt. */
+public final class MephistoSkinHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static HellGatePiece piece;
+	private static MephistoBoss lord;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mephisto.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(720_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "mephisto-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread t = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "mephisto-film");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(20);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static <T> T ask(java.util.function.Function<ServerPlayer, T> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		return s.submit(() -> fn.apply(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void film(String name) {
+		frame = 0;
+		filming = name;
+	}
+
+	private static void stop() {
+		filming = null;
+		ticks(2);
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	/** Local (fractional) point -> world. */
+	private static Vec3 L(double x, double y, double z) {
+		BlockPos b = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+		BlockPos bx = piece.world(new BlockPos((int) Math.floor(x) + 1, (int) Math.floor(y), (int) Math.floor(z)));
+		BlockPos bz = piece.world(new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z) + 1));
+		double fx = x - Math.floor(x), fy = y - Math.floor(y), fz = z - Math.floor(z);
+		Vec3 base = Vec3.atLowerCornerOf(b).add(0.5, fy, 0.5);
+		Vec3 ex = Vec3.atLowerCornerOf(bx.subtract(b)), ez = Vec3.atLowerCornerOf(bz.subtract(b));
+		return base.add(ex.scale(fx - 0.5 + 0.5)).add(ez.scale(fz - 0.5 + 0.5)).subtract(ex.scale(0.5)).subtract(ez.scale(0.5));
+	}
+
+	private static void look(ServerPlayer p, Vec3 eye, Vec3 to) {
+		Vec3 d = to.subtract(eye);
+		p.connection.teleport(eye.x, eye.y - 1.62, eye.z, yaw(d), pitch(d));
+		p.getAbilities().mayfly = true;
+		p.getAbilities().flying = true;
+		p.onUpdateAbilities();
+	}
+
+	/** A dolly: eye from a to b, looking from ta to tb, over n ticks. */
+	private static void dolly(Vec3 a, Vec3 b, Vec3 ta, Vec3 tb, int n) {
+		for (int i = 0; i <= n; i += 1) {
+			double t = (double) i / n;
+			double s = t * t * (3 - 2 * t);
+			Vec3 eye = a.lerp(b, s), to = ta.lerp(tb, s);
+			server(p -> look(p, eye, to));
+			ticks(1);
+		}
+	}
+
+	private static void watchLord(int n, double back, double up) {
+		for (int i = 0; i < n; i += 2) {
+			server(p -> {
+				if (lord == null || !lord.isAlive() && lord.deathTime > 55) {
+					return;
+				}
+				p.clearFire();
+				Vec3 eye = p.getEyePosition();
+				Vec3 d = lord.position().add(0, 2.0, 0).subtract(eye);
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), yaw(d), pitch(d));
+			});
+			ticks(2);
+		}
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "HELLGATE_" + System.currentTimeMillis() % 100000;
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(66613L, true, false), WorldPresets::createNormalWorldDimensions, MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(75);
+			MC.options.guiScale().set(2);
+			MC.options.renderDistance().set(10);
+			MC.options.gamma().set(1.0);
+			MC.options.particles().set(net.minecraft.client.ParticleStatus.DECREASED);
+			MC.options.broadcastOptions();
+			MC.resizeDisplay();
+			MC.options.hideGui = true;
+			MC.levelRenderer.allChanged();
+		});
+		// ---- find a real Hell Gate in the Nether
+		BlockPos[] found = new BlockPos[1];
+		server(p -> {
+			GameRules g = p.serverLevel().getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			p.server.overworld().setDayTime(18000); // night: the Ghost Rider's full Spirit
+			com.projecthero.mod.hero.ExperimentalPowers.clearAll(p);
+			ServerLevel nether = p.server.getLevel(Level.NETHER);
+			TagKey<Structure> tier4 = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath("projecthero", "locator/tier4"));
+			found[0] = nether.findNearestMapStructure(tier4, BlockPos.ZERO, 120, false);
+			log("hell gate at " + found[0]);
+			if (found[0] != null) {
+				p.teleportTo(nether, found[0].getX() + 0.5, 120, found[0].getZ() + 0.5, 0f, 60f);
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+		});
+		if (found[0] == null) {
+			throw new IllegalStateException("no Hell Gate within 120 chunks");
+		}
+		ticks(60);
+		// the piece: from the start chunk's structure starts
+		until("piece", 1200, () -> ask(p -> {
+			ServerLevel l = p.serverLevel();
+			var chunk = l.getChunk(found[0].getX() >> 4, found[0].getZ() >> 4, ChunkStatus.FULL, true);
+			for (StructureStart start : chunk.getAllStarts().values()) {
+				for (StructurePiece sp : start.getPieces()) {
+					if (sp instanceof HellGatePiece hp) {
+						piece = hp;
+					}
+				}
+			}
+			return piece != null;
+		}));
+		log("piece origin " + piece.origin() + " rot " + piece.rotation());
+		server(p -> look(p, L(0, 30, -40), L(0, 2, 40)));
+		until("lord", 1600, () -> ask(p -> {
+			List<MephistoBoss> l = p.serverLevel().getEntitiesOfClass(MephistoBoss.class, new AABB(piece.lordHome()).inflate(30), Entity::isAlive);
+			if (!l.isEmpty()) {
+				lord = l.get(0);
+			}
+			return lord != null;
+		}));
+		server(p -> {
+			lord.setNoAi(true);
+			p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 99999, 0, false, false));
+		});
+		ticks(120);
+		// ================================================================ v0.18.7 skin retexture: stills
+		server(p -> {
+			for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(piece.lordHome()).inflate(26), m -> m.getTags().contains(HellGateGuards.TAG))) {
+				m.discard();
+			}
+			lord.setYRot(lordYaw());
+			lord.setYHeadRot(lordYaw());
+			lord.setYBodyRot(lordYaw());
+		});
+		for (String c : new String[] { "a", "b", "c" }) {
+			skin("cand/" + c);
+			ticks(6);
+			angles("candidate_" + c, false);
+		}
+		skin(null);
+		ticks(6);
+		angles("mephisto", true);
+		server(p -> lord.setPhase(2));
+		ticks(30);
+		angles("mephisto_true_form", true);
+		server(p -> lord.setPhase(1));
+		ticks(10);
+		// ================================================================ the fight in the throne room
+		server(p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().mayfly = false;
+			p.getAbilities().flying = false;
+			p.onUpdateAbilities();
+			p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 99999, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 99999, 4, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 99999, 0, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 99999, 0, false, false));
+			Vec3 at = L(1.5, 1, 114.5);
+			p.teleportTo(at.x, at.y, at.z);
+			lord.setNoAi(false);
+		});
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON)); // GUI (and hand) hidden: a clean view of him
+		ticks(10);
+		film("mephisto_fight");
+		watchLord(30, 0, 0);
+		byte[] moves = { MephistoBoss.MOVE_BRAND, MephistoBoss.MOVE_CHAINS, MephistoBoss.MOVE_DRAIN, MephistoBoss.MOVE_SUMMON };
+		int[] lengths = { MephistoBoss.BRAND_TICKS, MephistoBoss.CHAINS_TICKS, MephistoBoss.DRAIN_TICKS, MephistoBoss.SUMMON_TICKS };
+		for (int i = 0; i < moves.length; i++) {
+			byte mv = moves[i];
+			server(p -> {
+				lord.awaken(p.serverLevel());
+				lord.setTarget(p);
+				lord.startMove(mv);
+			});
+			watchLord(lengths[i] + 16, 0, 0);
+			if (mv == MephistoBoss.MOVE_CHAINS) {
+				server(p -> {
+					Vec3 at = L(1.5, 1, 114.5);
+					p.teleportTo(at.x, at.y, at.z);
+				});
+			}
+		}
+		server(p -> {
+			Vec3 at = lord.position().add(p.position().subtract(lord.position()).normalize().scale(4.0));
+			p.teleportTo(at.x, lord.getY(), at.z);
+			lord.startMove(MephistoBoss.MOVE_CLAW);
+		});
+		watchLord(MephistoBoss.CLAW_TICKS + 10, 0, 0);
+		server(p -> {
+			Vec3 at = L(1.5, 1, 114.5);
+			p.teleportTo(at.x, at.y, at.z);
+			lord.setHealth((float) (MephistoBoss.MAX_HEALTH * 0.5) + 4f);
+			lord.invulnerableTime = 0;
+			lord.hurt(p.serverLevel().damageSources().playerAttack(p), 10f);
+		});
+		watchLord(MephistoBoss.RISE_TICKS + 20, 0, 0);
+		server(p -> {
+			for (Mob m : p.serverLevel().getEntitiesOfClass(Mob.class, new AABB(piece.lordHome()).inflate(30), m -> m != lord && !(m instanceof MephistoBoss))) {
+				m.discard();
+			}
+			lord.setTarget(p);
+		});
+		watchLord(50, 0, 0); // True Form walking at you
+		server(p -> lord.penance(p));
+		watchLord(70, 0, 0);
+		server(p -> lord.kill());
+		watchLord(MephistoBoss.DEATH_TICKS + 10, 0, 0);
+		stop();
+	}
+
+	/** Points his skin (and its glow) at another texture for a review still; null puts the shipped one back. */
+	private static void skin(String name) {
+		client(() -> {
+			var tm = MC.getTextureManager();
+			ResourceLocation s = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/hellgate/mephisto.png");
+			ResourceLocation g = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/hellgate/mephisto_glow.png");
+			ResourceLocation from = name == null ? s : ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/hellgate/" + name + ".png");
+			ResourceLocation fromG = name == null ? g : ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/hellgate/" + name + "_glow.png");
+			tm.register(s, new net.minecraft.client.renderer.texture.SimpleTexture(from));
+			tm.register(g, new net.minecraft.client.renderer.texture.SimpleTexture(fromG));
+		});
+	}
+
+	/** Front, side, back (and three-quarter) of him on his dais. */
+	private static void angles(String tag, boolean threeQuarter) {
+		Vec3 home = Vec3.atBottomCenterOf(piece.lordHome());
+		Vec3 aim = home.add(0, 2.0, 0);
+		server(p -> look(p, L(0, 3.1, 117.0), aim));
+		ticks(15);
+		shot(tag + "_front");
+		server(p -> look(p, L(5.0, 3.1, 122), aim));
+		ticks(12);
+		shot(tag + "_side");
+		server(p -> look(p, L(-0.5, 3.2, 127.2), aim));
+		ticks(12);
+		shot(tag + "_back");
+		if (threeQuarter) {
+			server(p -> look(p, L(4.4, 3.2, 117.2), aim));
+			ticks(12);
+			shot(tag + "_three_quarter");
+			server(p -> look(p, L(0, 3.5, 118.4), home.add(0, 2.6, 0)));
+			ticks(12);
+			shot(tag + "_close");
+		}
+	}
+
+	private static float lordYaw() {
+		Vec3 d = L(0, 1, 110).subtract(Vec3.atBottomCenterOf(piece.lordHome()));
+		return yaw(d);
+	}
+}

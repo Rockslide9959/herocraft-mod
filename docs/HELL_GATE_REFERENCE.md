@@ -5,8 +5,8 @@ The Nether's Tier 4 dungeon and a Ghost Rider tie-in. Patterns from `docs/ANCIEN
 system** (the alarm framework is being removed). Ghost Rider rules: `docs/GHOST_RIDER_REFERENCE.md`.
 Code: `com.projecthero.mod.hellgate` (+ `.block`, `.entity`, `.item`, `.worldgen`), client `com.projecthero.mod.client.hellgate`.
 Tests: `HellGateGameTests` (6). Assets: `node scratchpad/v0187/gen_hellgate_v0187.js` (skins, blocks, items, loot, structure JSON,
-tags) and `node scratchpad/v0187/gen_mephisto_v0187.js` (boss model, textures + glow masks, clips; checks clip timings against
-`MephistoBoss`).
+tags) and `node scratchpad/v0187/make_mephisto_skin_v0187.js` (Mephisto's skin, True Form skin, glow layers, cloak; see **Mephisto's look**).
+The old GeckoLib body (`gen_mephisto_v0187.js`, geo + clips) is retired: its assets were deleted with the retexture.
 
 ## Placement
 
@@ -62,7 +62,7 @@ The Year of Reckoning is `RECKONING = 1000`. Each contract's sign: "Contract of 
 
 About 24 placed through the fortress; Mephisto summons up to 4 more.
 
-## Mephisto (`MephistoBoss`, GeckoLib)
+## Mephisto (`MephistoBoss`, player model)
 
 1100 HP, 14 armour, 8 toughness, KB resist 1, speed 0.26 (0.32 in True Form), arena radius 18 round his home. Shared
 `BossThreat` (range 48) picks and switches targets. Wakes when a player comes in (awake line differs if a Ghost Rider is there).
@@ -75,7 +75,7 @@ Boss bar `entity.projecthero.mephisto` → "Mephisto, True Form".
 | Soul Drain | 10 / 60 | every 10 ticks 2 indirect magic to everyone within 14, heals 4 each; 60 damage in the channel breaks it and staggers him (40) |
 | Summon the Damned | 30 / 40 | raises demons/damned up to 4 alive |
 | Claw | 10 / 18 | a melee rake |
-| True Form (rise) | snap 30 / 50 | at half HP once: fire nova (6 within 8), new texture `mephisto_true`, faster |
+| True Form (rise) | snap 30 / 50 | at half HP once: fire nova (6 within 8), the charred `mephisto_true` skin, drawn 8% larger, faster |
 
 ### Ghost Rider tie-in
 
@@ -86,6 +86,30 @@ Boss bar `entity.projecthero.mephisto` → "Mephisto, True Form".
 - Every Rider who hurt him gets a **Torn Contract** on his death (GR only: fills Hellfire + Vengeance, Regen II 5 s, 5-minute
   cooldown in the stack's custom data).
 - Ghost Rider's own night-only immortality is unchanged.
+
+### Mephisto's look (v0.18.7 retexture)
+
+The user disliked the GeckoLib demon, so he is now a **player model** (like every humanoid foe) in a borrowed PlanetMinecraft
+skin, **"Mephisto Marvel"**: https://www.planetminecraft.com/skin/mephisto-marvel-6225418/ (file 19625650, wide; raw copy
+`scratchpad/v0187/mephisto_skin/A_6225418.png`). Ships publicly like every borrowed skin. Runner-up candidates reviewed in
+`docs/screenshots/v0.18.7/mephisto_skin/`: B https://www.planetminecraft.com/skin/mephisto-marvel/ (horned, legacy 64x32; the
+Skindex's 23308450 is the same design) and C https://www.planetminecraft.com/skin/mephisto-marvel-comics-5273019/ (hooded).
+
+- `client.hellgate.MephistoRenderer`: `HumanoidMobRenderer` + `PlayerModel`, scale 3.4/1.8 (fills his unchanged 1.1x3.4 hitbox);
+  True Form x1.08 more, eased in over the rise's snap.
+- Poses come from the synced `MephistoBoss.pose()` byte (`MOVE_*`, `POSE_STAGGER` 7, `POSE_DEATH` 8) and `poseTicks` (restarted
+  client-side whenever it changes), keyed to the server windups: Brand (hands up, slam at 24), Chains (draw back, hurl at 16,
+  haul), Drain (hands out, trembling, head back), Summon (arms raised wide), Claw (cocked high, rake at 10), Rise (crouched, arms
+  crossed, flung wide at 30), Stagger (reeling), Death (arms up while he sinks 3.2 blocks; no tip-over). Head yaw is held to
+  +-40 deg so it never cuts the collar.
+- `CloakLayer`: its own mesh (`projecthero:mephisto_cloak`): an ankle-length cloak that swings with his stride (flares on the
+  Brand slam, the rise and the death), a shoulder mantle, a high collar back panel and two flared side wings. Black outside,
+  crimson lining (`mephisto_cape`); True Form `mephisto_cape_true` burns at the hem (embers emissive).
+- `GlowLayer`: eyes and grin full-bright (`mephisto_glow`); True Form: charred near-black crimson skin with lava veins and
+  white-hot eyes (`mephisto_true` + `_true_glow`).
+- Textures: `textures/entity/hellgate/mephisto{,_glow,_true,_true_glow,_cape,_cape_true,_cape_true_glow}.png`, all from the script.
+- Behaviour, health, damage, loot, timings and the threat table are unchanged. Review harness:
+  `scratchpad/v0187/MephistoSkinHarness.v0187.java.txt` (candidates, both forms from 5 angles, the throne-room fight film).
 
 ## Clearing and rewards
 
