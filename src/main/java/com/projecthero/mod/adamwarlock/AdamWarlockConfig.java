@@ -28,8 +28,8 @@ public final class AdamWarlockConfig {
 	public static final double MELEE_BONUS = 13.0;
 	public static final double SPEED_BONUS = 0.20;
 	public static final double KNOCKBACK_RESIST = 0.35;
-	/** Heals 1 health this often while hurt (Thor: every 50). */
-	public static final int REGEN_INTERVAL = 40;
+	/** Heals 1 health this often while hurt. v0.18.7 (user: "lower adam warlocks regeneration to regen 1"): 50, Regeneration I's rate (was 40). */
+	public static final int REGEN_INTERVAL = 50;
 
 	// ---------------------------------------------------------------- Cosmic Energy (Meter)
 	public static final float ENERGY_MAX = 100f;
