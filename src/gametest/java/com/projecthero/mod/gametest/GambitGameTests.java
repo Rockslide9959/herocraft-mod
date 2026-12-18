@@ -42,6 +42,11 @@ public class GambitGameTests implements FabricGameTest {
 		Vec3 at = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
 		helper.assertTrue(Gambit.grant(p), "the grant works");
+		// the grant plays his 20-tick awakening pose, which holds every move back: skip past it
+		com.projecthero.mod.gambit.data.GambitState s = Gambit.state(p).copy();
+		s.move = com.projecthero.mod.gambit.data.GambitState.NONE;
+		s.moveStart = 0L;
+		p.setAttached(GambitAttachments.STATE, s);
 		return p;
 	}
 
