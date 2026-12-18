@@ -15,7 +15,7 @@ set against Thor's and the Kryptonian's (Superman's) move of the same role, abou
 
 | Role | Thor | Kryptonian | Adam Warlock before | **Now** |
 |---|---|---|---|---|
-| Melee bonus | +11 | +14 | +20 (fists 21) | **+13 (fists 14)** |
+| Melee bonus | +11 | +14 | +20 (fists 21) | **+12 (a punch lands 13**, the user's number) |
 | Light ranged (R Quantum Blast) | hurled Mjolnir 22, Palm 22 | thrown 24, punch wave 12 | 24, splash 12 | **22, splash 11** |
 | Beam (Shift+R Soul Gem Beam, a hit every 5 ticks) | laser about 16 a second | Heat Vision 4 a pulse = 16 a second | 24 a pulse (96 a second) | **5 a pulse (20 a second)**; it also costs Soul Strain |
 | Strong hit (G Cosmic Strike) | Lightning Strike 26 | Strike 28, Punch 32 | 26 | **28** |
@@ -32,7 +32,7 @@ Cooldowns and energy costs are unchanged.
 
 | Canon power (Discord suggestion) | In game |
 |---|---|
-| Superhuman strength, speed, agility, reflexes, stamina, durability | Passives: 40 health, 70% off every hit (v0.18.7), diamond-level armour 20 / 8 from the power, +13 melee (fists 14), +20% walk speed, 0.35 knockback resistance, no fall damage, heals 1 health every 50 ticks (Regeneration I's rate; v0.18.7, was every 40); G Cosmic Strike |
+| Superhuman strength, speed, agility, reflexes, stamina, durability | Passives: 40 health, 70% off every hit (v0.18.7), diamond-level armour 20 / 8 from the power, +12 melee (a punch lands 13), +20% walk speed, 0.35 knockback resistance, no fall damage, heals 1 health every 50 ticks (Regeneration I's rate; v0.18.7, was every 40); G Cosmic Strike |
 | Evolutionary Quantum Cocoon regeneration | Shift+V Quantum Cocoon (heal half, cleanse, clears Soul Strain); the cocoon death save |
 | Biological immortality | The **Cocoon death save** (lethal hit -> golden cocoon, back at full health, 5 min cooldown); no hunger, no poison/wither |
 | Cosmic energy absorption and manipulation | The **Cosmic Energy** Meter: refills on its own and from hits taken; fire, lightning, magic and explosions are cut a further 50% and refill it |

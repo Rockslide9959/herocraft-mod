@@ -32,6 +32,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -40,6 +41,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -54,8 +56,63 @@ import net.minecraft.world.phys.Vec3;
  * Captain (threat table, Rally, Flashbang, his field), Warden Kross's phase 2 (gas clouds, the Breach Slam), every one of
  * the 19 Tier 2 site annexes as an alarm zone (panel, Captain with the keycard that opens the locked vault-room door,
  * runner, cameras / ward stone, the Ghost bonus), and old pieces (no "Layout" tag) keeping the v0.17.5 plan.
+ * <p>v0.18.7: the alarm kit is gone (the tests check none is left). The Vault (~60 blocks long) and the site plinth
+ * (41 x 41) reach far past the 8 x 8 test area, so both hold chunk tickets of their own and wait for the chunks to be
+ * entity-ticking before building: a guard spawned into a chunk that is not entity-loaded lands in a hidden section and
+ * {@code getEntitiesOfClass} never sees it (the "medics, shield-bearers, snipers (3, 5, 2)" CI failure under full load).
  */
 public class VaultSitesGameTests implements FabricGameTest {
+	private static final TicketType<ChunkPos> TICKET = TicketType.create("projecthero_test_vault_sites", java.util.Comparator.comparingLong(ChunkPos::toLong));
+
+	private static void tickets(ServerLevel level, BoundingBox b, boolean on) {
+		for (int cx = (b.minX() >> 4) - 1; cx <= (b.maxX() >> 4) + 1; cx++) {
+			for (int cz = (b.minZ() >> 4) - 1; cz <= (b.maxZ() >> 4) + 1; cz++) {
+				ChunkPos c = new ChunkPos(cx, cz);
+				if (on) {
+					level.getChunkSource().addRegionTicket(TICKET, c, 2, c);
+				} else {
+					level.getChunkSource().removeRegionTicket(TICKET, c, 2, c);
+				}
+			}
+		}
+	}
+
+	private static boolean ticking(ServerLevel level, BoundingBox b) {
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				if (!level.isPositionEntityTicking(new BlockPos((cx << 4) + 8, b.minY(), (cz << 4) + 8))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** Holds tickets over {@code b}, waits (up to 300 ticks) until all of it is entity-ticking, then runs {@code then}. */
+	private static void whenLoaded(GameTestHelper h, BoundingBox b, Runnable then) {
+		ServerLevel level = h.getLevel();
+		tickets(level, b, true);
+		await(h, level, b, 0, () -> {
+			try {
+				then.run();
+			} finally {
+				tickets(level, b, false);
+			}
+		});
+	}
+
+	private static void await(GameTestHelper h, ServerLevel level, BoundingBox b, int waited, Runnable then) {
+		if (!ticking(level, b)) {
+			if (waited >= 300) {
+				tickets(level, b, false);
+				throw new net.minecraft.gametest.framework.GameTestAssertException("the test area never became entity-ticking");
+			}
+			h.runAfterDelay(2, () -> await(h, level, b, waited + 2, then));
+			return;
+		}
+		then.run();
+	}
+
 	private static ServerPlayer mock(GameTestHelper helper, Vec3 at) {
 		ServerPlayer p = helper.makeMockServerPlayerInLevel();
 		p.setGameMode(GameType.SURVIVAL);
@@ -100,14 +157,21 @@ public class VaultSitesGameTests implements FabricGameTest {
 
 	// ---------------------------------------------------------------- The Vault
 
-	/** Layout 2: the zone, panels, lamps, spawn points, the keycard door, the roles, the Riot Captain, the power cut. */
+	/**
+	 * Layout 2 (v0.18.7, no alarm kit): the Maximum Security magma and keycard door, the guard roles, the Riot Captain,
+	 * the pods, Warden Kross, the power cut. The whole Vault is ticketed and entity-ticking before it is built.
+	 */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "vault_floors", timeoutTicks = 400)
-	public void vaultNewFloorsAlarmAndPower(GameTestHelper helper) {
+	public void vaultNewFloorsKeycardAndPower(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // monsters live
-		VaultDungeonState.get(level).resetForTest();
 		BlockPos origin = helper.absolutePos(new BlockPos(4, 52, 4));
 		VaultPiece piece = new VaultPiece(origin, Rotation.COUNTERCLOCKWISE_90);
+		whenLoaded(helper, piece.getBoundingBox(), () -> vaultChecks(helper, level, piece));
+	}
+
+	private static void vaultChecks(GameTestHelper helper, ServerLevel level, VaultPiece piece) {
+		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // monsters live
+		VaultDungeonState.get(level).resetForTest();
 		clearVault(level, piece);
 		piece.buildAll(level);
 		try {
@@ -303,8 +367,14 @@ public class VaultSitesGameTests implements FabricGameTest {
 	}
 
 	/** Every site: no alarm kit, a Captain whose keycard opens the locked vault-room door, the vault. */
-	@GameTest(template = EMPTY_STRUCTURE, batch = "site_alarm", timeoutTicks = 300)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "site_alarm", timeoutTicks = 400)
 	public void everySiteHasZonePanelCaptainAndLockedVault(GameTestHelper helper) {
+		BlockPos at = siteCentre(helper);
+		BoundingBox plinth = BoundingBox.fromCorners(at.offset(-22, -10, -22), at.offset(22, 12, 22));
+		whenLoaded(helper, plinth, () -> siteChecks(helper));
+	}
+
+	private static void siteChecks(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
 		for (SiteTheme theme : SiteTheme.values()) {

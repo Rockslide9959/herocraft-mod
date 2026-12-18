@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
  * v0.17.7 Cosmic revamp: Thor's four weapon states, picked from what is in his hands (either hand, either way round). The
  * same key does a different move in each ({@link ThorKit}); each state has its own perk and drawback:
  * <ul>
- *   <li>{@link #UNARMED} -- Warrior of Asgard: fists 24 at the fastest swing, every cooldown 25% shorter; no flight.</li>
+ *   <li>{@link #UNARMED} -- Warrior of Asgard: fists 15 at the fastest swing (v0.18.7, the Kryptonian's punch), every cooldown 25% shorter; no flight.</li>
  *   <li>{@link #MJOLNIR} -- Storm Caller: the fastest flight, lightning stuns briefly, Storm Call lasts longer.</li>
  *   <li>{@link #STORMBREAKER} -- Executioner: 26 slow swings, slow flight, ability hits ignore armour and finish weakened
  *   enemies, Bifrost travel on Shift+X.</li>
@@ -19,9 +19,9 @@ import net.minecraft.world.entity.player.Player;
  * Pure functions of the player's hands, so the client (HUD, poses, effect palette) gets the same answer as the server.
  */
 public enum ThorState {
-	UNARMED("unarmed", 0.75f, 1.0f, 0.0f, 24.0),
-	MJOLNIR("mjolnir", 1.0f, 1.0f, 0.080f, 24.0),
-	STORMBREAKER("stormbreaker", 1.0f, 1.0f, 0.052f, 26.0),
+	UNARMED("unarmed", 0.75f, 1.0f, 0.0f, 15.0), // v0.18.7 (user): 15 unarmed, the weapons add theirs on top
+	MJOLNIR("mjolnir", 1.0f, 1.0f, 0.080f, 24.0), // 15 + Mjolnir's 9
+	STORMBREAKER("stormbreaker", 1.0f, 1.0f, 0.052f, 26.0), // 15 + Stormbreaker's 11
 	TWIN("twin", 1.0f, 2.0f, 0.066f, 27.0);
 
 	/** Lang suffix: {@code hud.projecthero.thor.state.<id>}, {@code projecthero.guide.thor.state.<id>}. */

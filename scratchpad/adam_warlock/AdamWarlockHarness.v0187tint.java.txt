@@ -366,6 +366,7 @@ public final class AdamWarlockHarness {
 			orbitYaw = null;
 			focus = null;
 			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false; // the hand is drawn only with the GUI on
 		});
 		at(t + 3, () -> server(mc, srv -> place(me(srv), origin, 0f, 20f)));
 		shot(t + 12, "first_person_bare");

@@ -9,7 +9,8 @@ package com.projecthero.mod.saiyan.kit;
  * <pre>
  *   v0.18.5 Goku-style kit (every form but the apes)
  *   key            move                   damage                                     cooldown
- *   left click     Combo                  7-14 x4, then 11-22                        0.6 s after the 5th hit
+ *   left click     Combo                  8.3-16.7 x4, then 13.1-26.2                0.6 s after the 5th hit
+ *                                         (v0.18.7: Super Saiyan Blue punches 15, as the Kryptonian)
  *   R              Saiyan Rush            20-40 in all                               4 s
  *   Shift+R        Dragon Throw           18-36 in all: 40% as he lets go, 60% on    10 s
  *                                         the crash; whoever it crashes into 9-18
@@ -47,8 +48,12 @@ public final class SaiyanKitConfig {
 	public static final float MAX_HIT = 60f, MAX_HIT_ULTIMATE = 100f;
 
 	// ---------------------------------------------------------------- left click: the combo
-	public static final float[] PUNCH = { 7f, 14f };
-	public static final float[] FINISHER = { 11f, 22f };
+	/**
+	 * v0.18.7 (user: "make ssb deal 15 damage per punch same as kryptonian"): the whole ladder scaled by 15 / 12.6 (was 7-14 and 11-22),
+	 * so Super Saiyan Blue (Power 80%) punches exactly 15 and every form moves the same way: Base 8.3, Mastered Ultra Instinct 16.7.
+	 */
+	public static final float[] PUNCH = { 25f / 3f, 50f / 3f };
+	public static final float[] FINISHER = { 275f / 21f, 550f / 21f };
 	public static final int COMBO_HITS = 5;
 	/** The fastest the combo steps: one hit every this many ticks. */
 	public static final int COMBO_STEP_TICKS = 5;
