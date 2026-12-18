@@ -59,7 +59,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 				float ki = Saiyan.ki(p);
 				SaiyanKit.attack(p);
 				SaiyanKit.attack(p); // too fast: ignored
-				near(helper, taken(z) - before, k < 4 ? 7 : 11, EPS, "hit " + (k + 1));
+				near(helper, taken(z) - before, k < 4 ? SaiyanKitConfig.PUNCH[0] : SaiyanKitConfig.FINISHER[0], EPS, "hit " + (k + 1)); // v0.18.7: 8.3 / 13.1
 				near(helper, Saiyan.ki(p) - ki, k < 4 ? 1 : 2, EPS, "Battle Hunger (v0.18.5: halved) on hit " + (k + 1));
 				if (k == 4) {
 					helper.assertTrue(z.getDeltaMovement().z > 1.0, "the finisher knocks back: " + z.getDeltaMovement());
@@ -75,7 +75,7 @@ public class SaiyanKitGameTests implements FabricGameTest {
 		ServerPlayer p = saiyan(helper, SaiyanForm.MASTERED_UI);
 		Zombie z = target(helper, 0, 2);
 		SaiyanKit.attack(p);
-		near(helper, taken(z), 14, EPS, "Mastered Ultra Instinct punch");
+		near(helper, taken(z), 50.0 / 3.0, EPS, "Mastered Ultra Instinct punch (v0.18.7: 16.7)");
 		helper.succeed();
 	}
 
