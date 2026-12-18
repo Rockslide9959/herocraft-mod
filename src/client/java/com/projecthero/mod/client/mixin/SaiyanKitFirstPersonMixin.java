@@ -83,6 +83,16 @@ public abstract class SaiyanKitFirstPersonMixin {
 	}
 
 	/**
+	 * v0.18.8: no player render is running while the hands are drawn, so any bend still set is stale (a player render cancelled by another
+	 * mixin): dropped, so no first-person arm is drawn split and bent ({@link com.projecthero.mod.client.render.JointedLimbs#resetForHands}).
+	 */
+	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
+	private void projecthero$straightHands(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers, LocalPlayer player, int light,
+			CallbackInfo ci) {
+		com.projecthero.mod.client.render.JointedLimbs.resetForHands();
+	}
+
+	/**
 	 * v0.18.3: the Kamehameha's ball between the posed first-person hands and the beam leaving the palms, drawn in the hands' pass
 	 * ({@link com.projecthero.mod.client.saiyan.kit.SaiyanKitHandFx}) just before vanilla draws the hands' batch.
 	 */

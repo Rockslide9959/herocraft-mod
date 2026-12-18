@@ -545,6 +545,26 @@ Wrapping and unwrapping blend over 8 ticks from the spring chain, which keeps ti
 - **Removed:** round 2's elbow fold (`kameFpElbow`) and the old cupped hold no longer drive the Kamehameha.
 - **Points:** the right-handed constants at the top of `SaiyanKameFpArms`, mirrored for a left-hander.
 
+**First-person beam charge, v0.18.8** (user, SSJ3 screenshot: "Why does charging a kamehameha look like this? ... it looks really weird").
+- **Root cause (the grey and black boxes):** `JointedLimbs` turned on at `PlayerRenderer.render` HEAD and off at RETURN. Many of our own
+  mixins cancel that render at HEAD (Hulk, Great Ape, Titan, Hulkbuster, Symbiote, Omnitrix aliens, Asta's Union, Beast Boy and more) to
+  draw the body with their own renderer, so RETURN never ran. With a transformed player in view, the bend flag and that body's joints and
+  drawer stayed on into the first-person hand pass. The Kamehameha arms (drawn with a raw `ModelPart.render`) were then cut at the elbow
+  and bent with the other body's angles: forearms folded up into loose boxes beside the ball, flat-coloured from the skin's sleeve.
+- **Fix:** `PlayerRendererJointMixin` is now a `@WrapMethod` with `end()` in a `finally`. `renderHandsWithItems` HEAD also calls
+  `JointedLimbs.resetForHands()`, so no first-person arm (any power) can inherit a bend.
+- **Arms through vanilla:** `SaiyanKameFpArms` now has `PlayerRenderer.renderRightHand / renderLeftHand` draw each arm (skin, slim
+  arms, sleeve settings, the SSJ4 fur hand, suit hand layers and other mods' hooks). `SaiyanKameArmPoseMixin` zeroes the arm and sleeve
+  part right after `renderHand`'s `setupAnim`, so the view-space placement stays exact.
+- **New charge pose:** both forearms rise in from the bottom edge (toward the camera, like vanilla's arm) to the main-hand hip. The
+  hands are cupped either side of the ball, palms in, the main hand on its outer side, so the ball glows in the gap between them.
+  (Stacking the hands over and under the ball, as in third person, always put the near forearm in front of the ball in first person.)
+  Same for the Kamehameha, the Galick Gun and the form beams on G.
+- **Final Flash:** charges with both arms flung wide, a glow in each palm at the edges of the view (`SaiyanKameFpArms.flashPalms`).
+  On release both swing in to the centre (4 ticks, the others 3).
+- **Release:** as round 3 (palms together under the crosshair, forearms a V). Arms rise in over 5 ticks and drop away over the last 5.
+- Film harness: `scratchpad/v0188/kame_fp` (`film.sh on before|after`, with a "stuck bend" scene that reproduces the report).
+
 ## Kaioken rework (v0.18.5, user)
 
 - One Kaioken form on the wheel and the H line (`SaiyanForms.wheel`/ladder show only `KAIOKEN_1`); it always starts at x2 for 3 Ki.

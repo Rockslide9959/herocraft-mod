@@ -108,6 +108,7 @@
 		"QuirkFovPunchMixin",
 		"QuirkFirstPersonPoseMixin",
 		"SaiyanKitSpinMixin",
+		"SaiyanKameArmPoseMixin",
 		"SaiyanKitFirstPersonMixin",
 		"SaiyanFlightCameraMixin",
 		"SaiyanDodgeCameraMixin",
