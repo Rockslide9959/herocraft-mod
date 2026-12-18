@@ -57,4 +57,13 @@ public final class ArthurClient {
 	public static void pressH() {
 		ClientPlayNetworking.send(new ArthurActionPayload(ArthurActionPayload.Action.TOGGLE_FORM));
 	}
+
+	/** v0.18.7 (user: "toggle the Arthur armour by pressing N"): plain N belongs to him too (the uniform on / off). */
+	public static boolean ownsN(LocalPlayer player) {
+		return Arthur.hasPower(player);
+	}
+
+	public static void pressN() {
+		ClientPlayNetworking.send(new ArthurActionPayload(ArthurActionPayload.Action.TOGGLE_UNIFORM));
+	}
 }

@@ -3,7 +3,7 @@
 Stage 2 of finishing Arthur. The user approved it as written (with the seal milestones) and asked for the new Excalibur look; the open
 questions went with the recommended answers: right click is guard/parry, Giant-Slayer strips Resistance and Absorption, no Avalon.
 
-House rules: **H** selects the power and toggles the form (never an ability), **no N**, **X = movement**, **V = utility/mode**,
+House rules: **H** selects the power and toggles the form (never an ability), **no N** (v0.18.7: the user gave N to the uniform on / off), **X = movement**, **V = utility/mode**,
 **R/G/Z/C (+Shift) = attacks**, **left click = the sword combo**. Every move needs the form. Numbers are starting points for the
 Rebalance pass. Seals, Resolve, mana, Excalibur the item and the passives work as they do now (`docs/ARTHUR_PENDRAGON_DESIGN.md`).
 

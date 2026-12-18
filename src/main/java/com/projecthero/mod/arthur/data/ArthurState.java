@@ -21,11 +21,12 @@ public final class ArthurState {
 	/** v0.18.5: when the form last changed (the armour-forming / dissolving transform plays from here; 0 = never). */
 	public long formChangeAt;
 	/**
-	 * v0.18.7 (user: "add an option to hide the arthur pendragon skin"): the form keeps the player's own skin, worn armour and arm (no
-	 * knight's skin, waist cloth, transform or seal glow). Looks only: the moves, Excalibur, the beams and the HUD are unchanged. A
-	 * preference, so it survives revoking and re-granting the power.
+	 * v0.18.7 (user: "the player can just toggle the Arthur armour by pressing N"): the Arthur uniform (the knight's armour and waist
+	 * cloth drawn over the player's own skin) is switched off. Off, the form keeps the player's own look and they may wear armour; on,
+	 * armour can't be worn in the form ({@code TransformArmourLock}). The uniform gives no armour or resistance either way: the form does.
+	 * A preference, so it survives revoking and re-granting the power. Saved under the earlier "skin_hidden" key (hidden = off).
 	 */
-	public boolean skinHidden;
+	public boolean uniformOff;
 	/**
 	 * v0.18.7 Fate unlock order (user's pick): {@link #CALIBURN} (the Sword in the Stone's sword, a limited kit) -> {@link #BROKEN} (it
 	 * shattered at 5 Seals; he carries the fragments) -> {@link #EXCALIBUR} (the Lady of the Lake's gift, the full kit) -> {@link #AVALON}
@@ -106,7 +107,7 @@ public final class ArthurState {
 		t.putBoolean("has_power", hasPower);
 		t.putBoolean("form", form);
 		t.putLong("form_change_at", formChangeAt);
-		t.putBoolean("skin_hidden", skinHidden);
+		t.putBoolean("skin_hidden", uniformOff); // the v0.18.7 "skin hidden" key: hidden then = the uniform off now
 		t.putInt("sword_stage", swordStage);
 		t.putLong("sword_due_at", swordDueAt);
 		t.putLong("avalon_ready_at", avalonReadyAt);
@@ -149,7 +150,7 @@ public final class ArthurState {
 		s.hasPower = t.getBoolean("has_power");
 		s.form = t.getBoolean("form");
 		s.formChangeAt = t.getLong("form_change_at");
-		s.skinHidden = t.getBoolean("skin_hidden");
+		s.uniformOff = t.getBoolean("skin_hidden");
 		s.swordStage = t.contains("sword_stage") ? Math.max(CALIBURN, Math.min(AVALON, t.getInt("sword_stage"))) : EXCALIBUR; // v0.18.7: old saves keep Excalibur
 		s.swordDueAt = t.getLong("sword_due_at");
 		s.avalonReadyAt = t.getLong("avalon_ready_at");

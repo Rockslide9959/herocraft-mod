@@ -60,6 +60,9 @@ public final class Arthur {
 	public static final String KEY = "arthur";
 
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("arthur_health");
+	/** v0.18.7: the form's natural diamond-level armour (20) and toughness (8). Public for the tests. */
+	public static final ResourceLocation ARMOUR_ID = PowerToggles.id("arthur_form_armour");
+	public static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("arthur_form_toughness");
 
 	/** Excalibur's gold (the beam, the seals, the HUD). */
 	public static final int GOLD = 0xFFD45A;
@@ -120,24 +123,51 @@ public final class Arthur {
 		return s != null && s.hasPower && s.form;
 	}
 
-	/** v0.18.7: the Arthur Pendragon skin is hidden (the player's own look shows in the form). Client-safe. */
-	public static boolean skinHidden(Player player) {
+	/** v0.18.7: the Arthur uniform is switched on (N; the default). Client-safe. */
+	public static boolean uniformOn(Player player) {
 		ArthurState s = peek(player);
-		return s != null && s.skinHidden;
+		return s == null || !s.uniformOff;
 	}
 
 	/**
-	 * v0.18.7: hides or shows the Arthur Pendragon skin (the I page's button, {@code ArthurActionPayload.SKIN_HIDE / SKIN_SHOW}). Saved
-	 * and synced to every client at once. Works with or without the power (it is a preference). False if nothing changed.
+	 * v0.18.7: he is in the form with the uniform on -- the knight's armour is drawn over his own skin and real armour can't be worn
+	 * ({@code TransformArmourLockSources}). Client-safe.
 	 */
-	public static boolean setSkinHidden(ServerPlayer player, boolean hidden) {
-		if (state(player).skinHidden == hidden) {
+	public static boolean uniformShows(Player player) {
+		return inForm(player) && uniformOn(player);
+	}
+
+	/**
+	 * v0.18.7 (user: "toggle the Arthur armour by pressing N"): the uniform on / off. Saved and synced to every client at once; works
+	 * in or out of the form (it is a preference: out of it, it applies the next time he changes). Looks and the armour rule only: the
+	 * uniform never gives armour or resistance. False if nothing changed.
+	 */
+	public static boolean setUniform(ServerPlayer player, boolean on) {
+		if (state(player).uniformOff == !on) {
 			return false;
 		}
 		ArthurState n = state(player).copy();
-		n.skinHidden = hidden;
+		n.uniformOff = !on;
 		save(player, n);
 		return true;
+	}
+
+	/** N: flips the uniform, with a sound and an action-bar line. */
+	public static void toggleUniform(ServerPlayer player) {
+		boolean on = !uniformOn(player);
+		setUniform(player, on);
+		player.displayClientMessage(Component.translatable(on ? "message.projecthero.arthur.uniform_on" : "message.projecthero.arthur.uniform_off")
+				.withStyle(on ? ChatFormatting.GOLD : ChatFormatting.GRAY), true);
+		if (inForm(player)) {
+			ServerLevel level = (ServerLevel) player.level();
+			Vec3 c = player.position().add(0, 1.0, 0);
+			sound(level, c, on ? SoundEvents.ARMOR_EQUIP_NETHERITE.value() : SoundEvents.ARMOR_EQUIP_IRON.value(), 0.8f, on ? 1.0f : 0.7f);
+			if (on) {
+				level.sendParticles(dust(GOLD, 0.9f), c.x, c.y, c.z, 14, 0.35, 0.7, 0.35, 0.0);
+			} else {
+				level.sendParticles(ParticleTypes.WHITE_ASH, c.x, c.y, c.z, 14, 0.35, 0.7, 0.35, 0.0);
+			}
+		}
 	}
 
 	/**
@@ -411,7 +441,7 @@ public final class Arthur {
 		HeroTiers.claimPrimary(player, KEY);
 		ArthurState s = new ArthurState();
 		s.hasPower = true;
-		s.skinHidden = old.skinHidden; // v0.18.7: a look preference
+		s.uniformOff = old.uniformOff; // v0.18.7: the N uniform choice is a preference
 		s.swordStage = ArthurState.CALIBURN; // v0.18.7: the stone gives Caliburn (the Lady of the Lake gives Excalibur later)
 		s.mana = ArthurConfig.MANA_MAX;
 		s.air = true;
@@ -438,7 +468,7 @@ public final class Arthur {
 	public static void revoke(ServerPlayer player) {
 		clearTransient(player);
 		ArthurState fresh = new ArthurState();
-		fresh.skinHidden = state(player).skinHidden; // v0.18.7: a look preference
+		fresh.uniformOff = state(player).uniformOff; // v0.18.7: the N uniform choice is a preference
 		save(player, fresh);
 		reconcile(player);
 		removeExcalibur(player, 0);
@@ -496,6 +526,14 @@ public final class Arthur {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 		} else {
 			PowerToggles.modifier(player, Attributes.MAX_HEALTH, HEALTH_ID, ArthurConfig.HEALTH_BONUS, AttributeModifier.Operation.ADD_VALUE);
+		}
+		// v0.18.7 (user: "In this mode they should have diamond level Armour naturally"): the form, not the uniform, is a full diamond set
+		if (s != null && s.hasPower && s.form) {
+			PowerToggles.modifier(player, Attributes.ARMOR, ARMOUR_ID, ArthurConfig.FORM_ARMOUR, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, ArthurConfig.FORM_TOUGHNESS, AttributeModifier.Operation.ADD_VALUE);
+		} else {
+			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOUR_ID);
+			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 		}
 		if (player.getHealth() > player.getMaxHealth()) {
 			player.setHealth(player.getMaxHealth());
@@ -940,6 +978,7 @@ public final class Arthur {
 		n.form = !s.form;
 		n.formChangeAt = now;
 		save(player, n);
+		reconcile(player); // v0.18.7: the form's armour comes and goes with it
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 c = player.position().add(0, 1.0, 0);
 		if (n.form) {

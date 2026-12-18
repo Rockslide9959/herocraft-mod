@@ -58,5 +58,8 @@ public final class TransformArmourLockSources {
 		TransformArmourLock.register("power_armour", com.projecthero.mod.powerarmour.PowerArmour::wearing);
 		// v0.18.5: the Potara fused body wears its suit and nothing else (the earring stays, the suit is never lockable)
 		TransformArmourLock.register("potara", p -> com.projecthero.mod.saiyan.potara.Potara.controlling(p) != null);
+		// v0.18.7 (user: "When in the Arthur form players shouldnt be able to equip armour if the Arthur uniform is turned on"): only
+		// with the uniform on (N); with it off the form wears armour as usual. Its Guidebook line is the form section's own text.
+		TransformArmourLock.register("arthur", com.projecthero.mod.arthur.Arthur::uniformShows);
 	}
 }

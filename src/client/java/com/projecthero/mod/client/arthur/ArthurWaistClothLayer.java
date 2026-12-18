@@ -141,7 +141,7 @@ public class ArthurWaistClothLayer extends RenderLayer<AbstractClientPlayer, Pla
 
 	/** The cloth unrolls down from the belt as the armour line passes the waist (and rolls back up changing back). */
 	private static float shown(AbstractClientPlayer player, float pt) {
-		if (!Arthur.hasPower(player) || ArthurFormRender.hidden(player)) { // v0.18.7: the skin hidden
+		if (!Arthur.hasPower(player) || ArthurFormRender.uniformOff(player)) { // v0.18.7: the uniform off (N)
 			return 0f;
 		}
 		boolean in = Arthur.inForm(player);
