@@ -3,14 +3,14 @@
   "category": "equipment",
   "pattern": [
     "L L",
-    "I I"
+    "D D"
   ],
   "key": {
     "L": {
       "item": "minecraft:leather"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "D": {
+      "item": "minecraft:diamond"
     }
   },
   "result": {

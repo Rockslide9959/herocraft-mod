@@ -36,10 +36,12 @@ public class GambitSuitItem extends ArmorItem {
 	}
 
 	public static void register() {
-		ArmorMaterial like = com.projecthero.mod.item.ModArmorMaterials.WOLVERINE.value();
+		// v0.18.7 (user: "it should be craftable and diamond level"): vanilla diamond's armour, toughness, knockback resistance and
+		// enchantability (was Wolverine's suit's); repaired with diamonds. Durability is diamond's already (x33).
+		ArmorMaterial like = net.minecraft.world.item.ArmorMaterials.DIAMOND.value();
 		Holder<ArmorMaterial> material = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL,
 				ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id("gambit_suit")),
-				new ArmorMaterial(Map.copyOf(like.defense()), like.enchantmentValue(), SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.LEATHER),
+				new ArmorMaterial(Map.copyOf(like.defense()), like.enchantmentValue(), SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.DIAMOND),
 						List.of(new ArmorMaterial.Layer(ProjectHeroMod.id("gambit_suit"))), like.toughness(), like.knockbackResistance()));
 		HEAD = piece(material, "gambit_suit_helmet", Type.HELMET);
 		COAT = piece(material, "gambit_suit_chestplate", Type.CHESTPLATE);
@@ -71,8 +73,15 @@ public class GambitSuitItem extends ArmorItem {
 		return e.getItemBySlot(slot).getItem() instanceof GambitSuitItem;
 	}
 
+	/** v0.18.7: all four pieces on (Gambit's Kinetic Charge fills 30% faster). */
+	public static boolean fullSet(LivingEntity e) {
+		return e != null && wornIn(e, EquipmentSlot.HEAD) && wornIn(e, EquipmentSlot.CHEST) && wornIn(e, EquipmentSlot.LEGS) && wornIn(e, EquipmentSlot.FEET);
+	}
+
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+		// v0.18.7: wrapped (TooltipWrap guards every tooltip line anyway)
 		tooltip.add(Component.translatable("item.projecthero.gambit_suit.tooltip").withStyle(ChatFormatting.GRAY));
+		tooltip.add(Component.translatable("item.projecthero.gambit_suit.tooltip.set").withStyle(ChatFormatting.LIGHT_PURPLE));
 	}
 }

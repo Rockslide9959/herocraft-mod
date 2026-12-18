@@ -530,8 +530,9 @@ public final class HeroPackGuide {
 
 
 	/** v0.18.2 Gambit: the chapter's control rows {key, ability id}; each shows {@code projecthero.gambit.ability.<id>} and its {@code .desc}. */
-	public static final String[][] GAMBIT_CONTROLS = { { "R", "charged_cards" }, { "G", "bo_staff" }, { "Z", "pickup" }, { "X", "cajun_vault" },
-			{ "V", "charge_object" }, { "C", "royal_flush" } };
+	public static final String[][] GAMBIT_CONTROLS = { { "R", "charged_cards" }, { "Shift+R", "piercing_card" }, { "Shift+hold R", "card_volley" },
+			{ "G", "bo_staff" }, { "Shift+G", "staff_sweep" }, { "Z", "pickup" }, { "Shift+Z", "house_of_cards" }, { "X", "cajun_vault" },
+			{ "Shift+X", "back_vault" }, { "V", "charge_object" }, { "Shift+V", "charge_block" }, { "C", "royal_flush" }, { "Shift+C", "ace_of_spades" } }; // v0.18.7: the Shift moves
 
 	/** v0.18.2: Gambit's sections, in order (each a {@code _head} and a {@code _text} key). */
 	public static final java.util.List<String> GAMBIT_SECTIONS = java.util.List.of("getting", "body", "charge", "lucky", "royal", "rogue", "suit");

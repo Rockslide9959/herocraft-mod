@@ -13,7 +13,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 public final class GambitState {
 	/** {@link #move}. */
 	public static final int NONE = 0, THROW = 1, FAN = 2, STAFF_1 = 3, STAFF_2 = 4, STAFF_3 = 5, PICKUP = 6, VAULT = 7, CHARGE_ITEM = 8,
-			CHARGE_BLOCK = 9, ROYAL = 10, DODGE = 11, AWAKEN = 12;
+			CHARGE_BLOCK = 9, ROYAL = 10, DODGE = 11, AWAKEN = 12,
+			// v0.18.7 the Shift moves (Shift+X plays VAULT backwards, Shift+V is CHARGE_BLOCK)
+			PIERCE = 13, VOLLEY = 14, SWEEP = 15, RING = 16, ACE = 17;
 
 	public boolean hasPower;
 	/** 0..100 Kinetic Charge. */

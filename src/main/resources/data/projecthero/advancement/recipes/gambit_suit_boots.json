@@ -18,11 +18,24 @@
       "conditions": {
         "recipe": "projecthero:gambit_suit_boots"
       }
+    },
+    "has_diamond": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:diamond"
+            ]
+          }
+        ]
+      }
     }
   },
   "requirements": [
     [
       "has_leather",
+      "has_diamond",
       "has_the_recipe"
     ]
   ],

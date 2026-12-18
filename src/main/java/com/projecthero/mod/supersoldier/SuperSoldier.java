@@ -292,7 +292,7 @@ public final class SuperSoldier {
 	}
 
 	/** One of the infinite passives (ours: ambient, infinite, at {@code amplifier}) comes off with the power. */
-	private static void clearPassive(ServerPlayer player, Holder<MobEffect> effect, int amplifier) {
+	public static void clearPassive(ServerPlayer player, Holder<MobEffect> effect, int amplifier) {
 		MobEffectInstance cur = player.getEffect(effect);
 		if (cur != null && cur.isAmbient() && cur.isInfiniteDuration() && cur.getAmplifier() == amplifier) {
 			player.removeEffect(effect);
@@ -318,7 +318,7 @@ public final class SuperSoldier {
 	}
 
 	/** The passive Resistance (ours: Resistance I, ambient, no longer than we give it) comes off with the power. */
-	private static void clearPassiveResistance(ServerPlayer player) {
+	public static void clearPassiveResistance(ServerPlayer player) {
 		MobEffectInstance cur = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
 		if (cur != null && cur.isAmbient() && cur.getAmplifier() == SuperSoldierConfig.PASSIVE_RESISTANCE_AMPLIFIER
 				&& !cur.isInfiniteDuration() && cur.getDuration() <= SuperSoldierConfig.PASSIVE_RESISTANCE_TICKS) {

@@ -145,6 +145,52 @@ public final class GambitPose {
 
 	private static final Clip ROYAL = royalClip();
 
+	// ---- v0.18.7 the Shift moves
+
+	/** Shift+R tap, the Piercing Card: cocked back over the shoulder, the left hand points, thrown overarm at 6. */
+	private static final Clip PIERCE = new Clip(14, 1.0f, true,
+			k(0, SMOOTH, 0.2, 0, v(-0.3, 0.4, -0.8), v(0, -1, 0), v(0.3, 0.8, -0.4), 0, 0, NO),
+			k(4, SMOOTH, 0.7, -0.12, v(-0.55, -0.65, 0.55), v(0, -1, -0.5), v(0.25, 0.1, -0.95), 0.4, -0.4, NO),
+			k(6, SNAP, -0.35, 0.2, v(-0.05, -0.2, -1), v(0, -1, 0), v(0.4, 0.7, 0.5), -0.45, 0.45, NO),
+			k(9, SMOOTH, -0.55, 0.25, v(0.4, 0.6, -0.7), v(0, -0.7, -0.7), v(0.4, 0.75, 0.4), -0.4, 0.4, NO));
+
+	private static final Clip VOLLEY = volleyClip();
+
+	/** Shift+R held, the Card Volley: three quick flicks, backhand, forehand, backhand, one at each card. */
+	private static Clip volleyClip() {
+		java.util.List<Key> ks = new java.util.ArrayList<>();
+		ks.add(k(0, SMOOTH, -0.3, 0.06, v(0.5, -0.12, -0.8), v(-0.2, -1, 0), v(0.25, 0.9, 0.35), 0.2, -0.2, NO));
+		for (int i = 0; i < GambitConfig.VOLLEY_CARDS; i++) {
+			float t = GambitConfig.CARD_RELEASE + i * GambitConfig.VOLLEY_GAP;
+			int s = i % 2 == 0 ? 1 : -1;
+			ks.add(k(t - 1.5f, SMOOTH, -0.45 * s, 0.02, v(0.8 * s, -0.15, -0.55), v(0, -1, 0), v(0.35, 0.8, 0.35), 0.25 * s, -0.25 * s, NO));
+			ks.add(k(t, SNAP, 0.35 * s, 0.1, v(-0.2 * s, -0.05, -1), v(0, -1, 0), v(0.45, 0.75, 0.4), -0.3 * s, 0.3 * s, NO));
+		}
+		return new Clip(GambitConfig.CARD_RELEASE + GambitConfig.VOLLEY_GAP * GambitConfig.VOLLEY_CARDS + 4, 0.8f, true, ks.toArray(Key[]::new));
+	}
+
+	/** Shift+G, the Staff Sweep: the staff swung out flat at arm's length while he spins all the way round ({@link #flip}); lands at 6. */
+	private static final Clip SWEEP = new Clip(16, 0.8f, false,
+			k(0, SMOOTH, 0.6, 0.1, v(-0.5, 0.4, -0.5), v(-0.8, 0.1, -0.2), null, 0.2, -0.2, NO),
+			k(2, SMOOTH, 0.45, 0.16, v(-0.9, 0.1, -0.3), v(-0.95, 0.05, 0.3), null, 0.35, -0.3, NO),
+			k(6, SNAP, -0.3, 0.16, v(-0.95, 0.05, -0.15), v(-1, 0, -0.15), null, -0.35, 0.35, NO),
+			k(10, SMOOTH, -0.55, 0.1, v(-0.75, 0.25, -0.45), v(-0.9, 0.1, -0.35), null, -0.3, 0.3, NO));
+
+	/** Shift+Z, House of Cards: the deck pulled in to his chest, a crouch, then both arms flung out wide at 8 as the ring goes. */
+	private static final Clip RING = new Clip(26, 1.5f, false,
+			k(0, SMOOTH, 0, 0.1, v(0.3, 0.55, -0.75), v(1, 0, 0), v(-0.3, 0.55, -0.75), 0, 0, NO),
+			k(5, SMOOTH, 0, 0.28, v(0.35, 0.8, -0.5), v(1, 0, 0), v(-0.35, 0.8, -0.5), 0.35, -0.35, 0.35),
+			k(8, SNAP, 0, -0.15, v(-0.95, -0.15, 0.1), v(0, 0, -1), v(0.95, -0.15, 0.1), -0.15, 0.15, -0.3),
+			k(18, SMOOTH, 0, -0.1, v(-0.92, -0.05, 0.05), v(0, 0, -1), v(0.92, -0.05, 0.05), -0.1, 0.1, NO));
+
+	/** Shift+C, the Ace of Spades: the card held up high while it charges, cocked back, thrown overarm at 14 with his whole body. */
+	private static final Clip ACE = new Clip(22, 1.5f, true,
+			k(0, SMOOTH, 0, 0, v(0.1, 0.45, -0.9), v(0, -1, 0), v(-0.35, 0.5, -0.8), 0, 0, NO),
+			k(4, SMOOTH, 0.2, -0.1, v(-0.15, -0.95, 0.1), v(0, 0, -1), v(0.3, 0.6, -0.6), 0.15, -0.15, -0.3),
+			k(11, SMOOTH, 0.5, -0.15, v(-0.4, -0.7, 0.6), v(0, -0.5, -1), v(0.25, 0.1, -0.95), 0.4, -0.4, NO),
+			k(14, SNAP, -0.4, 0.25, v(-0.05, -0.15, -1), v(0, -1, 0), v(0.4, 0.7, 0.5), -0.5, 0.5, NO),
+			k(18, SMOOTH, -0.55, 0.28, v(0.4, 0.6, -0.7), v(0, -0.7, -0.7), v(0.4, 0.75, 0.4), -0.45, 0.45, NO));
+
 	/** Draws the five with a sweep (4..16), then throws them one by one; the Ace with everything he has. */
 	private static Clip royalClip() {
 		java.util.List<Key> ks = new java.util.ArrayList<>();
@@ -178,6 +224,11 @@ public final class GambitPose {
 			case GambitState.ROYAL -> ROYAL;
 			case GambitState.DODGE -> DODGE;
 			case GambitState.AWAKEN -> AWAKEN;
+			case GambitState.PIERCE -> PIERCE;
+			case GambitState.VOLLEY -> VOLLEY;
+			case GambitState.SWEEP -> SWEEP;
+			case GambitState.RING -> RING;
+			case GambitState.ACE -> ACE;
 			default -> null;
 		};
 	}
@@ -224,12 +275,12 @@ public final class GambitPose {
 			return 0f;
 		}
 		float left = s.staffUntil - p.level().getGameTime() - partial;
-		boolean move = s.move >= GambitState.STAFF_1 && s.move <= GambitState.STAFF_3 || s.move == GambitState.VAULT;
+		boolean move = s.move >= GambitState.STAFF_1 && s.move <= GambitState.STAFF_3 || s.move == GambitState.VAULT || s.move == GambitState.SWEEP;
 		float a = age(p, s, partial);
 		if (left <= 0f || !(move && a < clip(s.move).length) && !p.getMainHandItem().isEmpty()) {
 			return 0f;
 		}
-		boolean fresh = s.move == GambitState.STAFF_1 || s.move == GambitState.VAULT;
+		boolean fresh = s.move == GambitState.STAFF_1 || s.move == GambitState.VAULT || s.move == GambitState.SWEEP;
 		return Math.min(fresh ? Mth.clamp(a / 1.5f, 0f, 1f) : 1f, Mth.clamp(left / 4f, 0f, 1f));
 	}
 
@@ -364,9 +415,16 @@ public final class GambitPose {
 		return aim(d, v(-key.rAxis.x, key.rAxis.y, key.rAxis.z));
 	}
 
-	/** The vault's flip, about his middle, in the direction he goes ({@code PlayerRenderer.setupRotations}). */
+	/** The vault's flip, about his middle, in the direction he goes ({@code PlayerRenderer.setupRotations}); v0.18.7 the sweep's spin. */
 	public static void flip(AbstractClientPlayer p, PoseStack pose, float partial) {
 		GambitState s = state(p);
+		if (s != null && s.move == GambitState.SWEEP && !holding(s)) {
+			float t = (age(p, s, partial) - 1f) / 8f; // a full turn to his right, the hit halfway round at 6
+			if (t > 0f && t < 1f) {
+				pose.mulPose(Axis.YP.rotationDegrees(ease(SMOOTH, t) * -360f));
+			}
+			return;
+		}
 		if (s == null || s.move != GambitState.VAULT) {
 			return;
 		}
@@ -442,6 +500,41 @@ public final class GambitPose {
 			new FKey(10, SNAP, f(0.2, 0.3, -0.3, 0, -20, -30), f(0.2, 0.3, -0.3, 0, -20, -30)),
 			new FKey(28, SMOOTH, f(0.22, 0.2, -0.25, 0, -20, -30), f(0.22, 0.2, -0.25, 0, -20, -30)));
 	private static final FClip F_ROYAL = fRoyal();
+	// v0.18.7 the Shift moves
+	private static final FClip F_PIERCE = new FClip(14,
+			new FKey(0, SMOOTH, f(-0.1, 0, 0, 0, 0, 10), null),
+			new FKey(4, SMOOTH, f(0.15, 0.5, 0.3, 50, 0, -10), null),
+			new FKey(6, SNAP, f(-0.2, 0.15, -0.5, -35, 0, 5), null),
+			new FKey(10, SMOOTH, f(-0.4, -0.2, -0.3, -50, 0, 20), null));
+	private static final FClip F_VOLLEY = fVolley();
+	private static final FClip F_SWEEP = new FClip(16,
+			new FKey(0, SMOOTH, f(0.1, 0, 0, 0, 0, -10), f(-0.1, -0.1, 0, 0, 0, 0)),
+			new FKey(2, SMOOTH, f(0.45, 0.1, 0.1, 0, -70, -30), f(-0.3, -0.05, 0, 0, 0, 20)),
+			new FKey(6, SNAP, f(-0.3, 0.05, -0.3, 0, 20, 15), f(-0.25, -0.1, -0.1, 0, 0, 25)),
+			new FKey(10, SMOOTH, f(-0.75, 0.0, 0, 0, 75, 30), f(0, -0.2, 0.1, 0, 0, 10)));
+	private static final FClip F_RING = new FClip(26,
+			new FKey(0, SMOOTH, f(-0.1, -0.1, 0, 0, 0, 10), f(-0.1, -0.1, 0, 0, 0, 10)),
+			new FKey(5, SMOOTH, f(-0.3, -0.05, 0.05, 0, 0, 25), f(-0.3, -0.05, 0.05, 0, 0, 25)),
+			new FKey(8, SNAP, f(0.4, 0.15, -0.1, 0, -50, -40), f(0.4, 0.15, -0.1, 0, -50, -40)),
+			new FKey(18, SMOOTH, f(0.42, 0.12, -0.08, 0, -50, -40), f(0.42, 0.12, -0.08, 0, -50, -40)));
+	private static final FClip F_ACE = new FClip(22,
+			new FKey(0, SMOOTH, f(-0.1, 0, 0, 0, 0, 10), null),
+			new FKey(4, SMOOTH, f(0.1, 0.55, 0.2, 60, 0, -5), null),
+			new FKey(11, SMOOTH, f(0.15, 0.5, 0.3, 50, 0, -10), null),
+			new FKey(14, SNAP, f(-0.2, 0.15, -0.5, -35, 0, 5), null),
+			new FKey(18, SMOOTH, f(-0.4, -0.2, -0.3, -50, 0, 20), null));
+
+	private static FClip fVolley() {
+		java.util.List<FKey> ks = new java.util.ArrayList<>();
+		ks.add(new FKey(0, SMOOTH, f(-0.22, 0.16, -0.05, 0, 8, 8), null));
+		for (int i = 0; i < GambitConfig.VOLLEY_CARDS; i++) {
+			float t = GambitConfig.CARD_RELEASE + i * GambitConfig.VOLLEY_GAP;
+			boolean back = i % 2 == 0;
+			ks.add(new FKey(t - 1.5f, SMOOTH, back ? f(-0.55, 0.12, 0.05, 0, 25, 40) : f(0.35, 0.15, 0.1, 0, -30, -30), null));
+			ks.add(new FKey(t, SNAP, f(-0.12, 0.2, -0.38, -15, 0, 0), null));
+		}
+		return new FClip(GambitConfig.CARD_RELEASE + GambitConfig.VOLLEY_GAP * GambitConfig.VOLLEY_CARDS + 4, ks.toArray(FKey[]::new));
+	}
 
 	private static FClip fRoyal() {
 		java.util.List<FKey> ks = new java.util.ArrayList<>();
@@ -476,6 +569,11 @@ public final class GambitPose {
 			case GambitState.CHARGE_BLOCK -> F_BLOCK;
 			case GambitState.ROYAL -> F_ROYAL;
 			case GambitState.AWAKEN -> F_AWAKEN;
+			case GambitState.PIERCE -> F_PIERCE;
+			case GambitState.VOLLEY -> F_VOLLEY;
+			case GambitState.SWEEP -> F_SWEEP;
+			case GambitState.RING -> F_RING;
+			case GambitState.ACE -> F_ACE;
 			default -> null; // the dodge and the item throw use the game's own hands (see itemThrow)
 		};
 	}
