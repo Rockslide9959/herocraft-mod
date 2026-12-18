@@ -253,23 +253,26 @@ Zord and the team rides the Megazord; Zords last until dismissed.
 
 | Zord | R | G | C | X | Shift+Z |
 |---|---|---|---|---|---|
-| T-Rex | Chomp 24 | Dino Roar 22 cone 14 + slow | Stampede 26 | Stomp Leap 22 ring 6 | Super Stomp 55 r10 |
-| Para | Tail Sweep 22 | Sonic Screech beam 9/4 t, 2 s | Dive 26 | Flight | Sonic Thunder Dive 50 r8 |
-| Stego | Tail Spikes 24 | Plate Burst 26 r9 | Armoured Roll 24 | Quake Hop 18 r6 | Plate Storm Slam 55 r10 |
-| Raptor | Claws 22 | Pounce 28 + stun | Dash 22 | Raptor Leap | Cyclone Slash 4x12 + 50 |
-| Tricera | Gore 24 | Horn Drill 7 x5 | Charge 28 | Hop | Drill Rampage 55 |
+| T-Rex | Chomp 20 | Dino Roar 18 cone 14 + slow | Stampede 18 | Stomp Leap 18 ring 6 | Super Stomp 40 r10 |
+| Para | Tail Sweep 18 | Sonic Screech beam 9/4 t, 2 s | Dive 18 | Flight | Sonic Thunder Dive 38 r8 |
+| Stego | Tail Spikes 20 | Plate Burst 19 r9 | Armoured Roll 18 | Quake Hop 16 r6 | Plate Storm Slam 40 r10 |
+| Raptor | Claws 19 | Pounce 20 + stun | Dash 16 | Raptor Leap | Cyclone Slash 4x10 + 38 |
+| Tricera | Gore 20 | Horn Drill 10 x5 | Charge 20 | Hop | Drill Rampage 40 |
+
+(v0.18.7 A tier, section 15. Before: T-Rex 24/22/26/22/55, Para 22/9/26/-/50, Stego 24/26/24/18/55, Raptor 22/28/22/-/4x12+50,
+Tricera 24/7/28/-/55.)
 
 ### The Megazord
 - Formation: 3+ Zords (yours + squad allies', one per kind) within 30 blocks; hold V while riding or say it. 6 s scene; the
   caller pilots, the others ride on the shoulders/back. 1200 HP (v0.18.7 balance, was 900) (scaled by the Zords' health on the way in).
-- Pilot: R Sword Combo 3x30, G T-Rex Roar Beam (8 every 4 t for 2 s, BeamClash), X Stomp 36 r12, hold C Guard (front x0.3,
-  4 s max), Shift+Z Dino Charge Megazord Final Strike 85 along 25 blocks, Shift + hold Z split (no cooldown).
+- Pilot: R Sword Combo 3x22, G T-Rex Roar Beam (10 every 4 t for 2 s, BeamClash), X Stomp 24 r12, hold C Guard (front x0.3,
+  4 s max), Shift+Z Dino Charge Megazord Final Strike 48 (60 in Super Charge) along 25 blocks, Shift + hold Z split (no cooldown).
 - Riders' assists (R, 6 s): Red Fire Bolt, Black Sonic Slow, Blue Stego Shield (-25% for 8 s), Green Hunter's Mark, Pink Drill Strike.
 - Destroyed: every Zord in it on the 5-minute cooldown.
 
 ### Rules kept
-- Thor's bands: Zord moves capped at 60, the Final Strike alone 85. Bosses: 10% of max health a hit, 15% finishers, 20% the
-  Final Strike, never knocked back. Squadmates never hit (`HeroTargets`).
+- A tier since v0.18.7 (section 15): Zord hits capped at 50, the Final Strike at 60 (were Thor's 60 / 85). Bosses: 8% of max
+  health a hit, 10% finishers, 12% the Final Strike (were 10 / 15 / 20), never knocked back. Squadmates never hit (`HeroTargets`).
 - No griefing: nothing in the Zords or the Megazord changes a block (particles only).
 - No static collections: Zord state lives in `RangerState` vals (`core_zord_ready_at`, `core_zord_out`, `core_zord_mz`) and on
   the entities.
@@ -321,3 +324,28 @@ two Armoured Titans, was 900) and 20 / 10 armour (was 16 / 10). Cooldowns unchan
   the inventory on the morph (drops if full) and back on after "Power down!". The suit is a render layer, not armour items, so
   nothing stacks on top.
 - Tests: `DinoChargeBalanceGameTests`.
+
+## 15. v0.18.7 Zords at A tier (user)
+
+User: "put zords up to A tier like shazam and cyborg instead" (replaces the Titan Shifter comparison for damage; the Titan-sized
+bodies from section 14 stay). Each Zord move is matched by role to the average of Shazam's and Cyborg's kits:
+
+| Role | Shazam | Cyborg | Zords now (was) | Megazord now (was) |
+|---|---|---|---|---|
+| Quick hit (R) | combo 17 / 17 / 19 | Sonic Cannon 15, Punch 24 | 18-20 (22-24) | Sword 3x22 (3x30) |
+| Signature / heavy | Haymaker 16-20, Grip 20 | Charged Cannon 20 | Pounce 20 (28) | - |
+| Area | Slam 18, Quake 19, Clap 16 | Slam 18, Burst 24 | 16-19 (18-26) | Stomp 24 (36) |
+| Charge / dash | Blitz 16, Rush 16 | - | 16-20 (22-28) | - |
+| Beam / drill, a pulse | Wrath 16 / 5 t | Arm Laser 6 / 5 t | Sonic 9 / 4 t, Drill 10 / 5 t (9, 7) | Roar Beam 10 / 4 t (8) |
+| Ultimate / finisher | 40 | Nova 30 (45 in Full Arsenal) | 38-40 (50-55) | Final Strike 48, 60 Super (85) |
+| Assists (rider R) | - | - | - | Fire Bolt 20, Drill Strike 25 (24, 30) |
+| Cap a hit | 40 | none | 50 (60) | Final Strike 60 (85) |
+| Boss share a hit | 6% | 8% | 8%, finishers 10% (10%, 15%) | Final Strike 12% (20%) |
+
+- Choice: the Megazord is a whole team combined, so it sits a little above A tier: its hits (22-24) beat any single A-tier move
+  and the Final Strike is 48, which Super Charge (x1.25) takes to exactly the 60 cap (Thor's cap). A Zord finisher is 38-40 like the
+  two ultimates and Super Charge takes the 40s to the 50 cap.
+- Cyclone Slash's four cuts 12 -> 10. Cooldowns unchanged (R 1 s, G 6 s, C 5 s, X 2 s, finisher 30 s; Megazord Final 45 s), as
+  they were in line with Shazam's 2.5-7 s moves and 90 s ultimate.
+- Tests: `DinoZordGameTests.zordHitsFollowThorsBands` (caps 50 / 60, every Zord move within 40),
+  `DinoChargeBalanceGameTests.zordsAreTitanSized` (Super Stomp 40, Final Strike 48, both hitting the caps in Super Charge).

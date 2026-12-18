@@ -24,8 +24,10 @@ import com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind;
  *           Shift + hold Z  split back into Zords
  *   riders: R assist (their Zord's power)    Shift+V climb off
  * </pre>
- * Damage follows Thor's bands: 18-30 for moves, up to 60 for a Zord finisher, 85 for the Megazord Final Strike (the only one
- * past 60). Bosses take at most {@link #BOSS_FRACTION} of their max health from a hit, {@link #BOSS_FRACTION_FINISHER} from a
+ * v0.18.7 balance (user: "put zords up to A tier like shazam and cyborg instead"): damage is matched by role to Shazam's and
+ * Cyborg's kits -- quick hits 18-20, area hits 16-20, charges 16-20, beams / drills 9-10 a pulse, finishers 38-40 (their ultimates
+ * are 40 and 30, 45 in Full Arsenal). The Megazord is a whole team, so it sits a little above: sword 22, stomp 24, beam 10, Final
+ * Strike 48 (60 in Super Charge, the top of the band). Bosses take at most {@link #BOSS_FRACTION} of their max health from a hit, {@link #BOSS_FRACTION_FINISHER} from a
  * finisher and {@link #BOSS_FRACTION_FINAL} from the Final Strike, and are never knocked about.
  */
 public final class ZordMoves {
@@ -34,12 +36,13 @@ public final class ZordMoves {
 	/** The Megazord's: sword, beam, stomp, guard, Final Strike, assist. */
 	public static final int MZ_SWORD = 0, MZ_BEAM = 1, MZ_STOMP = 2, MZ_GUARD = 3, MZ_FINAL = 4, MZ_ASSIST = 5;
 
-	public static final float BOSS_FRACTION = 0.10f;
-	public static final float BOSS_FRACTION_FINISHER = 0.15f;
-	public static final float BOSS_FRACTION_FINAL = 0.20f;
-	/** Per-hit ceilings (Thor's band; the Final Strike alone goes to 85). */
-	public static final float MAX_HIT = 60f;
-	public static final float MAX_HIT_FINAL = 85f;
+	/** v0.18.7 A tier: 8% / 10% / 12% of a boss's max health (Shazam 6%, Cyborg 8%; were 10 / 15 / 20). */
+	public static final float BOSS_FRACTION = 0.08f;
+	public static final float BOSS_FRACTION_FINISHER = 0.10f;
+	public static final float BOSS_FRACTION_FINAL = 0.12f;
+	/** Per-hit ceilings: 50 (a 40 finisher in Super Charge; Shazam's cap is 40), the Final Strike 60 (were 60 / 85). */
+	public static final float MAX_HIT = 50f;
+	public static final float MAX_HIT_FINAL = 60f;
 
 	private static final String[][] IDS = {
 			{ "trex_chomp", "trex_roar", "trex_stampede", "trex_stomp_leap", "trex_finisher" },
@@ -51,15 +54,16 @@ public final class ZordMoves {
 	public static final int[] COOLDOWN = { 20, 120, 100, 40, 600 };
 	/** Damage: R, G, C, X, finisher (G and the finisher are per hit; some land several times). */
 	public static final float[][] DAMAGE = {
-			{ 24f, 22f, 26f, 22f, 55f }, // T-Rex: chomp, roar cone, stampede, stomp landing, Super Stomp
-			{ 22f, 9f, 26f, 0f, 50f }, // Para: tail, sonic beam (x every 4 ticks), dive, flight, Sonic Thunder Dive
-			{ 24f, 26f, 24f, 18f, 55f }, // Stego: tail, plate burst, roll, quake hop, Plate Storm Slam
-			{ 22f, 28f, 22f, 0f, 50f }, // Raptor: claws, pounce, dash, leap, Cyclone Slash
-			{ 24f, 7f, 28f, 0f, 55f } }; // Tricera: gore, drill (x5), charge, hop, Drill Rampage
+			{ 20f, 18f, 18f, 18f, 40f }, // T-Rex: chomp, roar cone, stampede, stomp landing, Super Stomp (v0.18.7: 24/22/26/22/55)
+			{ 18f, 9f, 18f, 0f, 38f }, // Para: tail, sonic beam (x every 4 ticks), dive, flight, Sonic Thunder Dive (22/9/26/-/50)
+			{ 20f, 19f, 18f, 16f, 40f }, // Stego: tail, plate burst, roll, quake hop, Plate Storm Slam (24/26/24/18/55)
+			{ 19f, 20f, 16f, 0f, 38f }, // Raptor: claws, pounce, dash, leap, Cyclone Slash (22/28/22/-/50)
+			{ 20f, 10f, 20f, 0f, 40f } }; // Tricera: gore, drill (x5), charge, hop, Drill Rampage (24/7/28/-/55)
 
 	public static final String[] MZ_IDS = { "mz_sword", "mz_roar_beam", "mz_stomp", "mz_guard", "mz_final_strike", "mz_assist" };
 	public static final int[] MZ_COOLDOWN = { 30, 240, 120, 80, 900, 120 };
-	public static final float[] MZ_DAMAGE = { 30f, 8f, 36f, 0f, 85f, 24f };
+	/** v0.18.7 A tier, a little above (was 30 / 8 / 36 / - / 85 / 24). */
+	public static final float[] MZ_DAMAGE = { 22f, 10f, 24f, 0f, 48f, 20f };
 
 	public static final String DISMOUNT = "zord_dismount";
 	public static final String DISMISS = "zord_dismiss";

@@ -101,9 +101,16 @@ public class DinoChargeBalanceGameTests implements FabricGameTest {
 		helper.assertTrue(MegazordEntity.MAX_HEALTH == 1200.0, "the Megazord 1200");
 		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
 		Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 2, 4));
+		// v0.18.7 A tier (user: "put zords up to A tier like shazam and cyborg instead"): Super Stomp 40, Final Strike 48, and in
+		// Super Charge they meet the caps exactly (50, 60)
 		float finisher = ZordMoves.damage(ZordStrikeEntity.Kind.TREX, ZordMoves.FINISHER);
-		helper.assertTrue(ZordCombat.scaled(p, z, finisher, ZordCombat.TIER_FINISHER) == 55f, "Super Stomp 55");
-		helper.assertTrue(ZordCombat.scaled(p, z, ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL], ZordCombat.TIER_FINAL) == 85f, "Final Strike 85");
+		helper.assertTrue(ZordCombat.scaled(p, z, finisher, ZordCombat.TIER_FINISHER) == 40f, "Super Stomp 40");
+		helper.assertTrue(ZordCombat.scaled(p, z, ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL], ZordCombat.TIER_FINAL) == 48f, "Final Strike 48");
+		helper.assertTrue(Math.abs(finisher * DinoCharge.SUPER_DAMAGE - ZordMoves.MAX_HIT) < 0.01f
+				&& Math.abs(ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] * DinoCharge.SUPER_DAMAGE - ZordMoves.MAX_HIT_FINAL) < 0.01f,
+				"Super Charge lifts them to the caps, 50 and 60");
+		helper.assertTrue(ZordMoves.damage(ZordStrikeEntity.Kind.RAPTOR, ZordMoves.R) == 19f && ZordMoves.MZ_DAMAGE[ZordMoves.MZ_SWORD] == 22f
+				&& ZordMoves.BOSS_FRACTION == 0.08f, "A-tier moves and boss share");
 		helper.succeed();
 	}
 

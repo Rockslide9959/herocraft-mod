@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.7: the Megazord's moves. Pilot: R sword combo (three slashes), G T-Rex roar beam (3 s, BeamClash), X stomp shockwave, hold C
- * guard (front hits x0.3, up to 4 s), Shift+Z "Dino Charge Megazord Final Strike" (85, the one hit past Thor's 60), Shift + hold Z
+ * guard (front hits x0.3, up to 4 s), Shift+Z "Dino Charge Megazord Final Strike" (48, 60 in Super Charge; v0.18.7 A tier, was 85), Shift + hold Z
  * split. Riders: R their Zord's assist. Particles only -- no block is changed.
  */
 public final class MegazordActions {
