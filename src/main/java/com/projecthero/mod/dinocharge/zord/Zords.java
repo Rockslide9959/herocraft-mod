@@ -112,6 +112,14 @@ public final class Zords {
 		return player.getVehicle() instanceof MegazordEntity m ? m : null;
 	}
 
+	/**
+	 * v0.18.8: in a sealed cabin -- riding their own Zord, or aboard the Megazord (pilot or crew). The air in space
+	 * ({@code SpaceOxygen.registerCabin}, the HUD's "Zord cabin").
+	 */
+	public static boolean sealedCabin(Player player) {
+		return riding(player) != null || ridingMegazord(player) != null;
+	}
+
 	/** Ticks until a Zord may be called again (0 = ready). */
 	public static int cooldownLeft(Player player) {
 		RangerState s = Rangers.peek(player);

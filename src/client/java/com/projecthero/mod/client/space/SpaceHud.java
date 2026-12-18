@@ -199,6 +199,16 @@ public final class SpaceHud {
 				value = Component.translatable("hud.projecthero.space.sealed").getString();
 				colour = 0x55FFFF;
 			}
+			case ABSORBED -> { // v0.18.8: Rogue on a stolen vacuum-proof power
+				frac = 1f;
+				value = Component.translatable("hud.projecthero.space.absorbed").getString();
+				colour = 0xFFE14A;
+			}
+			case ZORD_CABIN -> { // v0.18.8: a Zord's or the Megazord's cockpit
+				frac = 1f;
+				value = Component.translatable("hud.projecthero.space.zord_cabin").getString();
+				colour = 0x7CF0C0;
+			}
 			case SHELTER -> {
 				frac = a.lungs();
 				value = Component.translatable("hud.projecthero.space.fresh_air").getString();
@@ -234,12 +244,13 @@ public final class SpaceHud {
 		}
 		String tight = switch (s) {
 			case SHELTER -> Component.translatable("hud.projecthero.space.fresh_air_short").getString();
+			case ZORD_CABIN -> Component.translatable("hud.projecthero.space.zord_cabin_short").getString();
 			case SUIT_RESERVE -> clock(Math.round(a.reserve() / 20f));
 			case TANK -> clock(Math.max(0, a.tank()) / 20);
 			default -> value;
 		};
 		// "Sealed" needs less, which keeps it off Iron Man's key column in a short window
-		row(g, mc, p, s == SpaceOxygen.Supply.SEALED ? 80 : ROW_W, Component.translatable("hud.projecthero.space.oxygen"), frac, colour, value, tight,
+		row(g, mc, p, s == SpaceOxygen.Supply.SEALED || s == SpaceOxygen.Supply.ABSORBED ? 80 : ROW_W, Component.translatable("hud.projecthero.space.oxygen"), frac, colour, value, tight,
 				s == SpaceOxygen.Supply.LUNGS && a.lungs() < 0.3f ? VanillaHud.RED : VanillaHud.WHITE);
 	}
 
