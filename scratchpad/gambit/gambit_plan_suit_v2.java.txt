@@ -146,7 +146,7 @@
 				clean(mc);
 				faceYaw = 0f;
 				facePitch = 0f;
-				cam3(125f, 4.6f, 1.5f, 0.6f, 0.9f, true);
+				cam3(125f, 3.4f, 1.3f, 0.4f, 0.85f, true);
 			});
 			int f = a + 36;
 			film(f, f + 230, "film_coat_flow");
@@ -156,7 +156,7 @@
 				final float y = -4.5f * (i + 1);
 				at(f + 85 + i, () -> faceYaw = y);
 			}
-			at(f + 86, () -> cam3(200f, 4.6f, 1.5f, 0.6f, 0.9f, true));
+			at(f + 86, () -> cam3(200f, 3.4f, 1.3f, 0.4f, 0.85f, true));
 			at(f + 112, () -> keys(mc, true, true, true, false)); // two sprint jumps
 			at(f + 115, () -> keys(mc, true, true, false, false));
 			at(f + 126, () -> keys(mc, true, true, true, false));
