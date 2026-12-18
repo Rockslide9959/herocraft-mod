@@ -77,6 +77,9 @@ At 100% Power the strikes sit near Thor's abilities (up to 30) and the areas, bi
 lower forms below the higher. Ultra Instinct -Sign-, Mastered UI and Ultra Ego: 70-100. No hit over 60 (`SaiyanKitConfig.MAX_HIT`, Thor's
 `MAX_HIT`), 100 in those three forms, after every bonus. The Spirit Bomb (500-1000) and Final Flash (150-300) are left as the user set them.
 
+v0.18.7: the left-click combo is the shared `SaiyanKitConfig.PUNCH` / `FINISHER`, scaled by 15/12.6 so Super Saiyan Blue punches
+15 (the Kryptonian's punch); Vegeta's forms read it at their Power % like Goku's. Ladder table: `SAIYAN_DESIGN.md`, Power %.
+
 ## Where it shows
 
 HUD key boxes and the move list (path-aware ids), the Ego Meter, the form wheel and "next to unlock" (path-aware

@@ -40,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li><b>the cowl</b> (helmet): the skin's navy cowl as a shell just outside the hat layer, open over the face and the brow, so the
  *       wearer's face and hair show (the face, ears, eyes and the skin's own hair are gone);</li>
- *   <li><b>the collar and lapels</b> (chest): a turned stand collar round the neck and two wide lapels on the open front;</li>
+ *   <li><b>the collar and lapels</b> (chest): a turned stand collar at the back of the neck and two wide lapels on the open front;</li>
  *   <li><b>the cuffs</b> (chest): a leather cuff above each glove, also on the first-person arm (the only thing drawn there);</li>
  *   <li><b>the skirt</b> (chest): two long cloth panels from the waist to just above the ankles, each wrapping from the open front
  *       round the hip to the back, where they part (the split tails).</li>
@@ -63,9 +63,12 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	/** Body-local height of the skirt's top edge (the waist), its length to the hem, and its rows (model pixels). */
 	private static final float ANCHOR_Y = 11.4f, LENGTH = 10.6f;
 	private static final int ROWS = 12;
-	/** His right panel's top edge, (x, z) from the open front round the hip to the back split; the left panel mirrors it. */
+	/**
+	 * His right panel's top edge, (x, z) from the open front round the hip to just past his spine; the left panel mirrors it a hair
+	 * further out, so at the waist they overlap (a closed back) and below it they part as each tail swings on its own (the split).
+	 */
 	private static final float[][] RIGHT = { { -1.75f, -2.62f }, { -3.0f, -2.68f }, { -3.95f, -2.35f }, { -4.42f, -1.3f }, { -4.5f, 0f },
-			{ -4.42f, 1.3f }, { -3.95f, 2.35f }, { -3.0f, 2.68f }, { -1.7f, 2.72f }, { -0.4f, 2.74f } };
+			{ -4.42f, 1.3f }, { -3.95f, 2.35f }, { -3.0f, 2.68f }, { -1.6f, 2.72f }, { 0.3f, 2.74f } };
 	/** The panels' texture rects in coat.png units (u0, v0, u1, v1). */
 	private static final float[] RIGHT_UV = { 0f, 0f, 13f, 11f }, LEFT_UV = { 14f, 0f, 27f, 11f };
 	/** How far the cloth keeps off a limb (model pixels, beyond the trouser / sleeve layer). */
@@ -105,8 +108,6 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		root.addOrReplaceChild("cowl", box(0, 16, -4, -8, -4, 8, 8, 8, new CubeDeformation(0.62f)), PartPose.ZERO);
 		PartDefinition c = root.addOrReplaceChild("collar", CubeListBuilder.create(), PartPose.ZERO);
 		c.addOrReplaceChild("back", box(32, 16, -5, -4.2, -0.5, 10, 4, 1, new CubeDeformation(0f, 0f, -0.15f)), at(0, 0.5, 2.8, -0.26, 0, 0));
-		c.addOrReplaceChild("right", box(32, 22, -0.5, -4.2, -2, 1, 4, 4, new CubeDeformation(-0.15f, 0f, 0f)), at(-4.65, 0.5, 0.7, 0, 0.2, -0.2));
-		c.addOrReplaceChild("left", box(44, 22, -0.5, -4.2, -2, 1, 4, 4, new CubeDeformation(-0.15f, 0f, 0f)), at(4.65, 0.5, 0.7, 0, -0.2, 0.2));
 		c.addOrReplaceChild("lapel_r", box(0, 32, -1, 0, -0.5, 2, 6, 1, new CubeDeformation(0f, 0f, -0.2f)), at(-2.5, 0.4, -2.62, 0.05, 0.32, -0.18));
 		c.addOrReplaceChild("lapel_l", box(8, 32, -1, 0, -0.5, 2, 6, 1, new CubeDeformation(0f, 0f, -0.2f)), at(2.5, 0.4, -2.62, 0.05, -0.32, 0.18));
 		for (int slim = 0; slim < 2; slim++) {
@@ -165,7 +166,7 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			Vector3f[] tops = new Vector3f[n], normals = new Vector3f[n];
 			float mirror = side == 0 ? 1f : -1f;
 			for (int i = 0; i < n; i++) {
-				tops[i] = new Vector3f(RIGHT[i][0] * mirror, ANCHOR_Y, RIGHT[i][1]);
+				tops[i] = new Vector3f(RIGHT[i][0] * mirror, ANCHOR_Y, RIGHT[i][1] + side * 0.07f * Mth.clamp(RIGHT[i][1], 0f, 1f));
 				float[] a = RIGHT[Math.max(0, i - 1)], b = RIGHT[Math.min(n - 1, i + 1)];
 				// outward: the right panel's edge runs front -> back round his right side (clockwise seen from above): outward is to its right
 				float dx = (b[0] - a[0]) * mirror, dz = b[1] - a[1];
@@ -234,15 +235,15 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		}
 		sim.lastYaw = yawDeg;
 		// the wind of his movement (a long leather coat: a little heavier than Arthur's cloth), capped
-		float tx = -mx * 0.14f, tz = -mz * 0.14f;
+		float tx = -mx * 0.085f, tz = -mz * 0.085f;
 		float len = Mth.sqrt(tx * tx + tz * tz);
-		if (len > 1.2f) {
-			tx *= 1.2f / len;
-			tz *= 1.2f / len;
+		if (len > 0.85f) {
+			tx *= 0.85f / len;
+			tz *= 0.85f / len;
 		}
 		// turning: the coat swings out away from the turn
 		float turn = -sim.yawRate * 0.07f;
-		float liftTarget = vy < -1.6 ? (float) Math.min(1.1, (-vy - 1.6) * 0.12) : vy > 2.0 ? -0.1f : 0f;
+		float liftTarget = vy < -1.6 ? (float) Math.min(0.55, (-vy - 1.6) * 0.08) : vy > 2.0 ? -0.1f : 0f;
 		for (float acc = dt; acc > 1e-5f; acc -= STEP) {
 			float h = Math.min(STEP, acc);
 			for (int i = 0; i < 2; i++) {
@@ -336,14 +337,14 @@ public class GambitSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			Vector3f side = new Vector3f(-n.z, 0f, n.x);
 			float outU = p.up[0] * n.x + p.up[1] * n.z, outL = p.lo[0] * n.x + p.lo[1] * n.z;
 			float sideU = p.up[0] * side.x + p.up[1] * side.z, sideL = p.lo[0] * side.x + p.lo[1] * side.z;
-			// the back columns trail further than the front ones (a front flap is held by the leg in front of it)
+			// the back columns trail further than the front ones (a front flap is held by the leg in front of it); the tails part lower down
 			float back = Mth.clamp(n.z, 0f, 1f);
 			Vector3f cur = new Vector3f(top);
 			pts[c][0] = new Vector3f(cur);
 			for (int r = 1; r <= ROWS; r++) {
 				float t = (r - 0.5f) / ROWS;
 				float s = (float) Math.pow(t, 1.25);
-				float out = Mth.lerp(s, outU, outL) * (0.75f + 0.35f * back) + 0.09f + 0.05f * s // a little flare to the hem
+				float out = Mth.lerp(s, outU, outL) * (0.75f + 0.35f * back) + 0.14f + 0.1f * s // the skirt flares to the hem
 						+ lift * (0.5f + 0.5f * s)
 						+ s * flutter * (Mth.sin(time * 0.36f + c * 0.5f + t * 3.0f + phase) * 0.7f
 								+ Mth.sin(time * 0.69f + c * 0.29f + t * 4.8f + phase * 2f) * 0.3f);

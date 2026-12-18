@@ -124,7 +124,7 @@ public class StormbreakerGameTests implements FabricGameTest {
 				speed += entry.modifier().amount();
 			}
 		}
-		helper.assertTrue(Math.abs(damage - 14.0) < 1e-6, "14 attack damage, got " + damage);
+		helper.assertTrue(Math.abs(damage - 11.0) < 1e-6, "11 attack damage (v0.18.7), got " + damage);
 		helper.assertTrue(Math.abs(speed - 0.9) < 1e-6, "0.9 attacks per second, got " + speed);
 		helper.assertTrue(axe.getMaxStackSize() == 1 && !axe.isDamageableItem(), "unstackable, no durability");
 
