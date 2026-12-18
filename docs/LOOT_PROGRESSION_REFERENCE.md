@@ -162,14 +162,24 @@ Name "Locator: Site / Hideout / Dungeon"; rarity by tier (Uncommon / Rare / Epic
 - Right-click: searches `#projecthero:locator/tier<N>` 100 chunks out (vanilla nearest-map-structure search) and binds
   like a lodestone compass (needle = vanilla compass angle predicate, glint when bound). Bound: right-click shows name +
   distance; sneak + right-click re-searches from here. Empty tag / nothing in range: message, stays unbound, nothing used.
-- Tooltip: tracked place's name (`structure.<ns>.<path>`, falls back to the path) + distance (client).
+- Tooltip: tracked place's name (`structure.<ns>.<path>`, falls back to the path) + distance (client), its X/Z and
+  dimension, and "Claimed".
 - HUD: while held, a line above the hotbar "<name>  <distance> m".
+- **Claims (v0.18.8, user: "each dungeon gets 1 locator"):** `LocatorClaims` (SavedData `projecthero_locator_claims`,
+  on the Overworld) holds dimension + start chunk -> structure id. A find is claimed; every Locator search skips claimed
+  starts (`LocatorSearch.search(level, origin, tier, skip)` sets a thread-local filter that `LocatorClaimSkipMixin`
+  applies inside vanilla `ChunkGenerator.getStructureGeneratingAt`, so the ring search keeps going outward; a
+  generator's own fixed answer -- Moon Maw, Imperial Arena -- is checked after). A bound Locator keeps its place on
+  right-click (pre-0.18.8 bound Locators claim theirs on first use). Sneak re-aim skips its own place too, frees it on a
+  new find, and keeps it if nothing is free. Nothing unclaimed in range: chat message, nothing used.
+  `/projecthero locatorclaims [clear]` counts / frees all claims. `/locate` and maps ignore claims.
 
 ```java
 LocatorItem.forTier(3)                         // a fresh stack (tier + rarity components)
 LocatorItem.bind(stack, GlobalPos, structureId) // pre-aim one (e.g. a quest reward)
 LocatorItem.locate(serverPlayer, stack)        // what right-click does -> BOUND / NOT_FOUND / NONE_EXIST
-LocatorSearch.tag(tier), LocatorSearch.members(registryAccess, tier), LocatorSearch.search(level, origin, tier)
+LocatorSearch.tag(tier), LocatorSearch.members(registryAccess, tier), LocatorSearch.search(level, origin, tier, skip)
+LocatorClaims.get(server).isClaimed(globalPos) / claim / release / clear
 ```
 Loot-table entry (as the vault tables do):
 `{"function": "minecraft:set_components", "components": {"projecthero:locator_target": {"tier": 3}, "projecthero:hero_rarity": "rare"}}`
