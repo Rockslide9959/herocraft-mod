@@ -896,3 +896,7 @@ Tests: `StormbreakerGameTests` (Bifrost batch) -- waypoints save / persist throu
 travel carries a nearby squadmate but not a distant one or a non-squad player; second trip blocked for 60 s; out of
 bounds / other-dimension waypoint / empty slot / unworthy refused; landing climbs out of stone and drops through air.
 Lang: `scratchpad/lang_v01420_bifrost.js`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

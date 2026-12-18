@@ -173,6 +173,16 @@ public final class ThorArmor {
 		return false;
 	}
 
+	/** v0.18.7: all three pieces on (what the +30% Storm Energy refill needs). */
+	public static boolean fullSetWorn(Player player) {
+		for (EquipmentSlot slot : SLOTS) {
+			if (!isPiece(player.getItemBySlot(slot))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public static boolean isWearing(Player player) {
 		for (EquipmentSlot slot : SLOTS) {
 			if (isPiece(player.getItemBySlot(slot))) {

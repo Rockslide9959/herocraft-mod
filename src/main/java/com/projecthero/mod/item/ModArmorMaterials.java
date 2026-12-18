@@ -40,10 +40,13 @@ public final class ModArmorMaterials {
 	 */
 	public static final Holder<ArmorMaterial> THOR_ARMOUR = registerWithLayer("thor_armour", "thor",
 			Map.of(
-					ArmorItem.Type.BOOTS, 3, // v0.17.1 (user): iron level -- 3 / 5 / 7 = a full iron set's 15, no toughness
-					ArmorItem.Type.LEGGINGS, 5,
-					ArmorItem.Type.CHESTPLATE, 7,
-					ArmorItem.Type.HELMET, 3),
+					// v0.18.7 (user: "their Armours are purely cosmetic besides the energy regen buff and not give any armour
+					// bonuses"): 0 armour, 0 toughness. Thor's own body carries a diamond set's 20 / 8 (combat/HeroNaturalArmour).
+					// (was v0.17.1 iron level: 3 / 5 / 7)
+					ArmorItem.Type.BOOTS, 0,
+					ArmorItem.Type.LEGGINGS, 0,
+					ArmorItem.Type.CHESTPLATE, 0,
+					ArmorItem.Type.HELMET, 0),
 			10,
 			SoundEvents.ARMOR_EQUIP_DIAMOND,
 			0.0f,

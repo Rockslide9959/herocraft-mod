@@ -141,7 +141,25 @@ public final class HeroToughness {
 	private HeroToughness() {
 	}
 
+	/** v0.18.7 (user: "S tier powers ... diamond level armour naturally"): the seven S-tier powers' natural 20 armour / 8 toughness,
+	 *  in the same states as their 80% cut. Their armour items are cosmetic now (0 armour) apart from a +30% meter refill. */
+	public static final List<String> S_TIER = List.of("thor", "kryptonian", "sentry", "vision", "doctor_fate", "ghost_rider", "silver_surfer");
+
+	private static void registerNaturalArmour() {
+		HeroNaturalArmour.register("thor", com.projecthero.mod.power.ThorPassives::hasPowerOfThor);
+		HeroNaturalArmour.register("kryptonian", com.projecthero.mod.kryptonian.Kryptonian::empowered); // kryptonite takes it, as it takes the cut
+		HeroNaturalArmour.register("sentry", com.projecthero.mod.sentry.Sentry::hasPower); // Void Form too
+		HeroNaturalArmour.register("vision", com.projecthero.mod.vision.Vision::hasPower);
+		HeroNaturalArmour.register("doctor_fate", p -> com.projecthero.mod.doctorfate.DoctorFate.wearsHelmet(p)
+				|| com.projecthero.mod.doctorfate.DoctorFate.possessed(p)); // Kent with the helmet off: none
+		HeroNaturalArmour.register("ghost_rider", com.projecthero.mod.ghostrider.GhostRider::fullSpirit);
+		// the Half Spirit (A tier) already had the same built-in diamond armour; kept, through the same helper
+		HeroNaturalArmour.register("ghost_rider_half", com.projecthero.mod.ghostrider.GhostRider::halfSpirit);
+		HeroNaturalArmour.register("silver_surfer", com.projecthero.mod.silversurfer.SilverSurfer::hasPower);
+	}
+
 	public static void initialize() {
+		registerNaturalArmour();
 		ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(Event.DEFAULT_PHASE, CUT_PHASE);
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(CUT_PHASE, (entity, source, amount) -> {
 			if (!(entity instanceof Player p) || TIERS.isEmpty() || REISSUING.get()) {

@@ -47,6 +47,8 @@ public final class DinoCharge {
 	}
 
 	public static void initialize() {
+		// v0.18.7 balance: the morph's natural diamond armour is the shared one (never stacks with another power's)
+		com.projecthero.mod.combat.HeroNaturalArmour.register("dino_charge", Rangers::transformed);
 		DinoChargeItems.initialize();
 		DinoChargeEntities.initialize();
 		com.projecthero.mod.dinocharge.temple.DinoTempleWorldgen.initialize();

@@ -492,3 +492,7 @@ Dominion 70). Possession can't start while knocked. Alone, a possessed Fate stil
 
 ### v0.18.7 -- S-tier toughness (Doctor Fate)
 Helmet on or possessed: 80% off every hit (was 60%), the same as Thor. Kent with the helmet off still takes hits in full (no powers), but never takes fall damage while he holds the power (was helmet on / lockout only). The Ankh Shield and Ward of Order still apply on top. See `HERO_TOUGHNESS_REFERENCE.md`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

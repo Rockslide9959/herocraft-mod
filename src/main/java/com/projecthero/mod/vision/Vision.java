@@ -553,6 +553,7 @@ public final class Vision {
 	// ---------------------------------------------------------------- stats
 
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		VisionState s = peek(player);
 		if (s == null || !s.hasPower) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);

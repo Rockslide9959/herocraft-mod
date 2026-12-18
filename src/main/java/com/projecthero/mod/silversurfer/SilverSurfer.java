@@ -313,6 +313,7 @@ public final class SilverSurfer {
 
 	/** Breathes anywhere, never burns, never hungers, Regeneration II (v0.17.1, user; was I). */
 	private static void tickPassives(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		if (player.getAirSupply() < player.getMaxAirSupply()) {
 			player.setAirSupply(player.getMaxAirSupply());
 		}

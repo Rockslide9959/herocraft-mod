@@ -73,3 +73,7 @@ Passives: immune to fall, fire, drowning and suffocation, no hunger drain, Regen
 
 ### v0.18.7 -- S-tier toughness (Silver Surfer)
 The Surfer is one of the five S-tier powers; he already took 90% less (more than the 80% the others got) and no falls, so nothing changed. See `HERO_TOUGHNESS_REFERENCE.md`.
+
+## v0.18.7 S tier: natural diamond armour
+
+Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").

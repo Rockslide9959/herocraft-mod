@@ -366,20 +366,29 @@ public class RogueGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.18.7: the first Haymaker punch and the Grapple Throw land their own number in each step (a fresh armourless Ravager per hit, gloves on). */
+	/** v0.18.7: the first Haymaker punch lands its own number in each step; the Grapple Throws land 15 : 8 (a held target takes the same
+	 * extra in both steps, so they are compared as a ratio). A fresh armourless Ravager per hit, gloves on. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void punchesAndThrowsLandTheirNumbers(GameTestHelper h) {
 		ServerPlayer touch = rogue(h), awake = rogue(h);
 		Rogue.awaken(awake);
 		h.assertTrue(!Rogue.awakened(touch) && Rogue.awakened(awake), "one of each");
-		lands(h, touch, false, RogueConfig.PUNCH_DAMAGE[0][0], 0);
-		lands(h, awake, false, RogueConfig.PUNCH_DAMAGE[1][0], 25);
-		lands(h, touch, true, RogueConfig.GRAPPLE_DAMAGE[0], 50);
-		lands(h, awake, true, RogueConfig.GRAPPLE_DAMAGE[1], 75);
-		h.runAfterDelay(110, h::succeed);
+		float[] took = new float[4];
+		lands(h, touch, false, took, 0, 0);
+		lands(h, awake, false, took, 1, 25);
+		lands(h, touch, true, took, 2, 50);
+		lands(h, awake, true, took, 3, 75);
+		h.runAfterDelay(110, () -> {
+			h.assertTrue(Math.abs(took[0] / RogueConfig.PUNCH_DAMAGE[0][0] - 1f) < 0.05f, "Draining Touch Haymaker took " + took[0] + ", want " + RogueConfig.PUNCH_DAMAGE[0][0]);
+			h.assertTrue(Math.abs(took[1] / RogueConfig.PUNCH_DAMAGE[1][0] - 1f) < 0.05f, "Awakened Haymaker took " + took[1] + ", want " + RogueConfig.PUNCH_DAMAGE[1][0]);
+			h.assertTrue(took[2] >= RogueConfig.GRAPPLE_DAMAGE[0] * 0.95f && took[3] >= RogueConfig.GRAPPLE_DAMAGE[1] * 0.95f, "Grapple Throws land: " + took[2] + ", " + took[3]);
+			float ratio = took[3] / took[2], want = RogueConfig.GRAPPLE_DAMAGE[1] / RogueConfig.GRAPPLE_DAMAGE[0];
+			h.assertTrue(Math.abs(ratio / want - 1f) < 0.05f, "Awakened / Draining Touch Grapple Throw " + ratio + ", want " + want + " (" + took[3] + " / " + took[2] + ")");
+			h.succeed();
+		});
 	}
 
-	private static void lands(GameTestHelper h, ServerPlayer p, boolean grapple, float want, int start) {
+	private static void lands(GameTestHelper h, ServerPlayer p, boolean grapple, float[] took, int slot, int start) {
 		h.runAfterDelay(start + 1, () -> {
 			Mob target = h.spawnWithNoFreeWill(EntityType.RAVAGER, AT);
 			p.moveTo(target.getX() - 2.0, target.getY(), target.getZ(), -90f, 0f);
@@ -389,14 +398,10 @@ public class RogueGameTests implements FabricGameTest {
 			} else {
 				h.assertTrue(RogueMoves.use(p, RogueMoves.HAYMAKER), "the Haymaker starts");
 			}
+			// the server ticks her moves (AbilityRouter); ticking here too would land the hit twice (age is game time)
 			int until = grapple ? RogueConfig.GRAPPLE_THROW_AT : RogueConfig.PUNCH_HIT[0];
-			for (int t = 1; t <= until + 1; t++) {
-				h.runAfterDelay(t, () -> Rogue.tick(p));
-			}
-			h.runAfterDelay(until + 3, () -> {
-				float took = before - target.getHealth();
-				h.assertTrue(took > 0f && Math.abs(took / want - 1f) < 0.1f,
-						(Rogue.awakened(p) ? "Awakened " : "Draining Touch ") + (grapple ? "Grapple Throw" : "Haymaker") + " took " + took + ", want " + want);
+			h.runAfterDelay(until + 2, () -> { // before a thrown target lands (the landing hurts it too)
+				took[slot] = before - target.getHealth();
 				target.discard();
 			});
 		});

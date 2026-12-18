@@ -3,9 +3,15 @@ package com.projecthero.mod.thorarmor;
 import com.projecthero.mod.armor.ArmorRenderContext;
 import com.projecthero.mod.armor.SuperheroArmorItem;
 
+import java.util.List;
+
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 /**
  * One piece of Thor's Armour (v0.12.32) -- chest, legs or boots (the supplied skin has no helmet art). Never
@@ -24,6 +30,13 @@ import net.minecraft.world.item.ArmorMaterial;
 public class ThorArmorItem extends SuperheroArmorItem {
 	public ThorArmorItem(Holder<ArmorMaterial> material, Type type, Properties properties) {
 		super(material, type, properties);
+	}
+
+	/** v0.18.7 (user, S tier): the armour is cosmetic (0 armour) and the full set refills Storm Energy 30% faster. */
+	@Override
+	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+		tooltip.add(Component.translatable("item.projecthero.thor_armor.tooltip").withStyle(ChatFormatting.AQUA));
+		tooltip.add(Component.translatable("item.projecthero.thor_armor_chestplate.desc").withStyle(ChatFormatting.GRAY));
 	}
 
 	/**

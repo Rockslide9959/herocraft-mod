@@ -147,7 +147,8 @@ public final class Kryptonian {
 	public static float solarGainPerSecond(ServerPlayer player) {
 		Float pinned = GAIN_FOR_TESTS.get(player.getUUID());
 		float base = pinned != null ? pinned : solarPerSecond(sun(player));
-		return base * (1.0f + SupermanSuit.SOLAR_BONUS_PER_PIECE * SupermanSuit.piecesWorn(player));
+		// v0.18.7 (user, S tier): the full suit, +30% (was +25% a piece)
+		return base * (SupermanSuit.fullSuitWorn(player) ? SupermanSuit.SOLAR_SUIT_MULTIPLIER : 1.0f);
 	}
 
 	/** Gametests only: pins {@link #solarGainPerSecond} for this player ({@code null} = the real sun again). */
@@ -291,6 +292,7 @@ public final class Kryptonian {
 
 	/** Brings every attribute modifier in line with {@link #empowered}. Idempotent (fixed ids); safe to call any time. */
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		if (!empowered(player)) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);

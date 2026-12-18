@@ -618,6 +618,7 @@ public final class GhostRider {
 
 	/** Max-health modifiers: the blood price until bonded, +6 while transformed; +11 melee while transformed. */
 	public static void reconcile(ServerPlayer player) {
+		com.projecthero.mod.combat.HeroNaturalArmour.reconcile(player); // v0.18.7 S tier: natural diamond armour, at once
 		GhostRiderState s = peek(player);
 		boolean owes = s != null && s.hasPower && !s.bonded;
 		boolean out = s != null && s.hasPower && s.transformed;
@@ -631,15 +632,15 @@ public final class GhostRider {
 			// v0.18.7: the Half Spirit's fists at 70% too
 			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID,
 					GhostRiderConfig.MELEE_BONUS * (s.half ? GhostRiderConfig.HALF_POWER : 1f), AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(player, Attributes.ARMOR, ARMOR_ID, GhostRiderConfig.ARMOR_BONUS, AttributeModifier.Operation.ADD_VALUE);
-			PowerToggles.modifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, GhostRiderConfig.TOUGHNESS_BONUS, AttributeModifier.Operation.ADD_VALUE);
 		} else {
-			PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
-			PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
 			clearRegen(player);
 		}
+		// v0.18.7: the built-in 20 armour / 8 toughness moved to the shared combat/HeroNaturalArmour (full and Half Spirit);
+		// the old modifiers come off anyone who still has them
+		PowerToggles.clearModifier(player, Attributes.ARMOR, ARMOR_ID);
+		PowerToggles.clearModifier(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
 		// v0.18.7: in the hellfire pillar he can't move or jump
 		if (s != null && s.hasPower && s.pillarUntil > 0L) {
 			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, PILLAR_SPEED_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);

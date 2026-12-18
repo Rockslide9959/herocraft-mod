@@ -45,7 +45,7 @@ public final class SentryConfig {
 	public static final float MERGED_VOID_GAIN = 1.5f;
 	/** ...and by this while the Sentry Suit (top + trousers) is worn; the suit also multiplies the Sun gained a second by {@link #SUIT_SUN_GAIN}. */
 	public static final float SUIT_VOID_GAIN = 0.6f;
-	public static final float SUIT_SUN_GAIN = 1.5f;
+	public static final float SUIT_SUN_GAIN = com.projecthero.mod.combat.HeroNaturalArmour.SUIT_REGEN_MULTIPLIER; // v0.18.7 S tier: +30% (was x1.5)
 	// (round 3: heavy hits taken and kills no longer feed the Void -- only the powers do)
 	/** The thresholds. */
 	public static final float VOID_WHISPERS = 50f;
