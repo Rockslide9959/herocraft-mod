@@ -87,6 +87,20 @@ public final class RogueMoves {
 		LIVE.remove(id);
 	}
 
+	/**
+	 * v0.18.7 (the known issue: a held target took 20% extra from the Grapple Throw, 9.6 instead of 8): her hold keeps a mob quiet with
+	 * {@link PowerSuppression}, and Erasure's Exposed passive gave every suppressed creature x1.2 from every hit -- her own throw and slams
+	 * included. A creature in her grip is not Exposed ({@code ErasureExposed#scale} asks this), so her moves land their own numbers.
+	 */
+	public static boolean inGrip(net.minecraft.world.entity.Entity e) {
+		for (Live l : LIVE.values()) {
+			if (l.target == e) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Live live(ServerPlayer p) {
 		return LIVE.computeIfAbsent(p.getUUID(), k -> new Live());
 	}
