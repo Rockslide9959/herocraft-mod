@@ -1810,7 +1810,7 @@
   "projecthero.guide.saiyan.tab.forms": "Saiyan: Forms",
   "projecthero.guide.saiyan.tab.form_moves": "Your form's moves",
   "projecthero.guide.saiyan.tab.form_moves.desc": "Tap Z, hold Z, Shift+Z and hold G change with your form: a single-target super, an area super, a teleport super and the form's beam. Every form and its moves are on the Forms tab.",
-  "projecthero.guide.saiyan.tab.forms.intro": "Every form in the order you unlock them: what it still needs (with your progress), its Power, how much of each hit it shrugs off, what it drains, and the moves it gives you. Power % places every move's damage between its two numbers.",
+  "projecthero.guide.saiyan.tab.forms.intro": "Every form in the order you unlock them: what it still needs (with your progress), its Power, its punch and combo finisher, how much of each hit it shrugs off, what it drains, and the moves it gives you. Power % places every move's damage between its two numbers.",
   "projecthero.guide.saiyan.tab.unlocked": "Unlocked",
   "projecthero.guide.saiyan.tab.locked": "Locked",
   "projecthero.guide.saiyan.tab.stats": "Power %s%%, punch %s (finisher %s), shrugs off %s%% of each hit, drains %s Ki a second",
