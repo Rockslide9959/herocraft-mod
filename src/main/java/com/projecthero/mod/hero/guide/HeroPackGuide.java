@@ -348,7 +348,10 @@ public final class HeroPackGuide {
 					.withStyle(has ? ChatFormatting.GREEN : ChatFormatting.RED));
 		}
 		lines.add(name);
-		Component stats = Component.translatable("projecthero.guide.saiyan.tab.stats", Math.round(f.power * 100f),
+		// v0.18.7: and its punch / finisher (SaiyanKitConfig.PUNCH / FINISHER at this Power %)
+		float punch = saiyanHit(f.power, com.projecthero.mod.saiyan.kit.SaiyanKitConfig.PUNCH);
+		float finisher = saiyanHit(f.power, com.projecthero.mod.saiyan.kit.SaiyanKitConfig.FINISHER);
+		Component stats = Component.translatable("projecthero.guide.saiyan.tab.stats", Math.round(f.power * 100f), oneDp(punch), oneDp(finisher),
 				f == com.projecthero.mod.saiyan.SaiyanForm.ULTRA_EGO ? com.projecthero.mod.saiyan.SaiyanUltraEgo.toughRange() : String.valueOf(Math.round(f.tough * 100f)), num(f.drain));
 		if (f.burn > 0f) {
 			stats = Component.empty().append(stats).append(Component.translatable("projecthero.guide.saiyan.tab.burn", num(f.burn)));
@@ -359,6 +362,16 @@ public final class HeroPackGuide {
 		if (p != null && f != com.projecthero.mod.saiyan.SaiyanForm.BASE && !step && !com.projecthero.mod.saiyan.SaiyanForms.unlocked(p, f)) {
 			lines.add(Component.translatable("projecthero.guide.saiyan.tab.unlock", com.projecthero.mod.saiyan.SaiyanForms.requirement(p, f)).withStyle(ChatFormatting.DARK_AQUA));
 		}
+	}
+
+	private static float saiyanHit(float power, float[] range) {
+		return range[0] + (range[1] - range[0]) * power;
+	}
+
+	/** 15, 8.3, 16.7: one decimal, none when whole. */
+	private static String oneDp(float v) {
+		float r = Math.round(v * 10f) / 10f;
+		return r == Math.round(r) ? Integer.toString(Math.round(r)) : String.format(java.util.Locale.ROOT, "%.1f", r);
 	}
 
 	private static String num(float v) {

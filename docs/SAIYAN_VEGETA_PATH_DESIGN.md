@@ -5,7 +5,7 @@ client `saiyan/SaiyanPathScreen`. Tests: `SaiyanVegetaPathGameTests`. The genera
 
 ## Choosing the path
 
-- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`) the shared **grant chooser**
+- After winning **Vegeta's Saiyan Blood trial** (`trial/VegetaTrial.won` -> `SaiyanPath.offer`; v0.18.7 user: 65 damage in 25 s, he dodges 40%; see SAIYAN_DESIGN.md) the shared **grant chooser**
   (`hero/GrantChoices`, `SaiyanGrantChooser`) shows two cards: **Kakarot's path** (Goku, the existing kit) or **the Prince's path**
   (Vegeta). `/projecthero power grant saiyan` opens the same cards (the chooser framework routes the command);
   `/projecthero power grant saiyan <player> goku|vegeta` (aliases kakarot / prince) names it.
@@ -76,6 +76,9 @@ Stills: `docs/screenshots/v0.18.7/vegeta_ssj4_hair/`.
 At 100% Power the strikes sit near Thor's abilities (up to 30) and the areas, big hitters and form beams near his ultimates (45-60), the
 lower forms below the higher. Ultra Instinct -Sign-, Mastered UI and Ultra Ego: 70-100. No hit over 60 (`SaiyanKitConfig.MAX_HIT`, Thor's
 `MAX_HIT`), 100 in those three forms, after every bonus. The Spirit Bomb (500-1000) and Final Flash (150-300) are left as the user set them.
+
+v0.18.7: the left-click combo is the shared `SaiyanKitConfig.PUNCH` / `FINISHER`, scaled by 15/12.6 so Super Saiyan Blue punches
+15 (the Kryptonian's punch); Vegeta's forms read it at their Power % like Goku's. Ladder table: `SAIYAN_DESIGN.md`, Power %.
 
 ## Where it shows
 

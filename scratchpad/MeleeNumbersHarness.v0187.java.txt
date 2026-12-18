@@ -1,0 +1,197 @@
+// TEMP-HARNESS (v0.18.7 melee numbers: Saiyan Forms/Moves tab, Thor's I page, Mjolnir + Stormbreaker tooltips). node scratchpad/melee_numbers_harness.js install|remove
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/meleenumbers.flag. */
+public final class MeleeNumbersHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("meleenumbers.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MeleeNumbersHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog: halting");
+			Runtime.getRuntime().halt(3);
+		}, "melee-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	/** Opens {@code screen}, then 41 scroll steps, a still each. Returns the tick after. */
+	private static int pages(Minecraft mc, int t, java.util.function.Supplier<Screen> screen, String prefix) {
+		at(t, () -> mc.setScreen(screen.get()));
+		for (int i = 0; i <= 40; i++) {
+			final float f = i * 0.025f;
+			final int k = i;
+			at(t + 6 + i * 4, () -> {
+				if (mc.screen instanceof com.projecthero.mod.client.gui.PowerInfoScreen s) {
+					s.scrollFraction(f);
+				}
+			});
+			at(t + 9 + i * 4, () -> shot(mc, String.format("%s_%02d", prefix, k)));
+		}
+		at(t + 12 + 41 * 4, () -> mc.setScreen(null));
+		return t + 12 + 41 * 4 + 4;
+	}
+
+	/** Both weapons' tooltips side by side, as an inventory hover draws them. */
+	static final class Tooltips extends Screen {
+		private final net.minecraft.world.item.Item item;
+
+		Tooltips(net.minecraft.world.item.Item item) {
+			super(Component.literal("tooltips"));
+			this.item = item;
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mx, int my, float pt) {
+			super.render(g, mx, my, pt);
+			Minecraft mc = Minecraft.getInstance();
+			g.renderTooltip(this.font, Screen.getTooltipFromItem(mc, new ItemStack(item)), java.util.Optional.empty(), 8, 20);
+		}
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.serverLevel().setDayTime(6000L);
+			com.projecthero.mod.saiyan.Saiyan.grant(p);
+			com.projecthero.mod.saiyan.SaiyanForms.unlockAll(p, true);
+			com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSB);
+		}));
+		at(60, () -> { mc.gui.getChat().clearMessages(false); mc.getToasts().clear(); });
+		at(80, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen(false, 1)));
+		at(90, () -> shot(mc, "saiyan_forms_intro"));
+		at(100, () -> mc.setScreen(new Tooltips(com.projecthero.mod.item.ModItems.MJOLNIR)));
+		at(110, () -> shot(mc, "tooltip_mjolnir"));
+		at(115, () -> mc.setScreen(new Tooltips(com.projecthero.mod.item.ModItems.STORMBREAKER)));
+		at(125, () -> shot(mc, "tooltip_stormbreaker"));
+		final int t3 = 130;
+		at(t3 + 14, () -> server(mc, p -> System.out.println("[HARNESS] thor fists=" + p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE))));
+		at(t3 + 24, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MeleeNumbersHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.player.setXRot(10f);
+		}
+		if (t < 100) {
+			return;
+		}
+		int s = t - 100;
+		if (s == 0) {
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+		LevelSettings settings = new LevelSettings("MELEE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

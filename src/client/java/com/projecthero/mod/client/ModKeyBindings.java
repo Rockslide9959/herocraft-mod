@@ -76,7 +76,8 @@ public final class ModKeyBindings {
 
 	/**
 	 * Opens the squad screen: who is on your team, how hurt they are, and where they are. Default
-	 * {@code P} -- free of vanilla collisions in 1.21.1, and next to nothing else the mod binds.
+	 * {@code P}. Vanilla's Social Interactions also defaults to P; v0.18.7 unbinds that one on first launch
+	 * ({@link PowerKeyClash}).
 	 */
 	public static final KeyMapping SQUAD_MENU = new KeyMapping(
 			"key.projecthero.squad_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
@@ -96,10 +97,17 @@ public final class ModKeyBindings {
 	public static final KeyMapping OPEN_BACKPACK = new KeyMapping(
 			"key.projecthero.open_backpack", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.inventory");
 
+	/** v0.18.7: every Project Hero mapping, for the shared-key fan-out ({@link PowerKeyClash}). */
+	public static final KeyMapping[] ALL = {
+			ABILITY_1, ABILITY_2, ABILITY_3, ABILITY_4, ABILITY_5, ABILITY_6,
+			POWER_SELECT, POWER_INFO, MAX_STEEL_TRANSFORM, SQUAD_MENU, FLIGHT_MODE, OPEN_BACKPACK
+	};
+
 	private ModKeyBindings() {
 	}
 
 	public static void initialize() {
+		PowerKeyClash.initialize();
 		for (KeyMapping slot : ABILITY_SLOTS) {
 			KeyBindingHelper.registerKeyBinding(slot);
 		}

@@ -50,9 +50,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7 (user): <b>Vegeta's trial</b>, the way to the Saiyan power. Drinking Saiyan Blood ({@link SaiyanBloodItem}) no longer makes a
  * Saiyan: with the bottle at their lips, Vegeta appears, grabs their wrist ("You? A Saiyan?..."), speed-blitzes them and snatches the
- * bottle, and makes them prove it: land {@link #GOAL} damage on him in {@link #FIGHT_TICKS} (20 s). Two boss bars show the damage and the
+ * bottle, and makes them prove it: land {@link #GOAL} damage on him in {@link #FIGHT_TICKS} (25 s). Two boss bars show the damage and the
  * clock. He never attacks; he holds his ground round a home spot with short dashes and speed blitzes (afterimages), blitzing back near
- * the player if they run off, and {@link #DODGE} (60%) of the hits that would land are blink-dodged. Win: a grudging word, the bottle
+ * the player if they run off, and {@link #DODGE} (40%) of the hits that would land are blink-dodged. Win: a grudging word, the bottle
  * tossed back, the drink, "come find me on New Vegeta", and the power granted the normal way ({@link SaiyanBloodItem#drink}). Lose: "Pathetic." and he leaves with
  * the bottle -- craft another.
  *
@@ -64,9 +64,9 @@ import net.minecraft.world.phys.Vec3;
  * are static scratch state, cleared by {@code ServerStateReset} ({@link #clearSessionState}).
  */
 public final class VegetaTrial {
-	public static final float GOAL = 75f; // v0.18.7 (user): was 50
-	public static final int FIGHT_TICKS = 400;
-	public static final float DODGE = 0.6f; // v0.18.7 (user): was 40%
+	public static final float GOAL = 65f; // v0.18.7 (user: "deal 50 damage to vegeta in 25 seconds", then "make it 65 damage instead"): was 75
+	public static final int FIGHT_TICKS = 500; // v0.18.7 (user): 25 s, was 20
+	public static final float DODGE = 0.4f; // v0.18.7 (user: "vegetas dodge chance is 40%"): was 60%
 	/** Like a mob's own hurt time: one counted hit (or dodge) at most this often. */
 	public static final int HIT_COOLDOWN = 10;
 	/** How far out he blitzes back in when the player runs off. */
@@ -444,7 +444,7 @@ public final class VegetaTrial {
 		land(p, t, v, amount, source.getSourcePosition() != null ? source.getSourcePosition() : p.position(), source);
 	}
 
-	/** A hit that would land: 60% blink-dodged, otherwise counted. True = dodged. */
+	/** A hit that would land: 40% blink-dodged, otherwise counted. True = dodged. */
 	private static boolean land(ServerPlayer p, Trial t, VegetaEntity v, float amount, Vec3 from, DamageSource source) {
 		ServerLevel level = p.serverLevel();
 		if (p.getRandom().nextFloat() < DODGE) {
@@ -805,7 +805,7 @@ public final class VegetaTrial {
 		return t != null && v != null && land(p, t, v, amount, p.position(), null);
 	}
 
-	/** Tests: the 20 s are up. */
+	/** Tests: the 25 s are up. */
 	public static void timeUpForTest(ServerPlayer p) {
 		Trial t = TRIALS.get(p.getUUID());
 		if (t != null) {

@@ -1,0 +1,372 @@
+// TEMP-HARNESS copy (v0.18.7 C-key clash fix: with a fresh options.txt, a real C key press fires a Ranger's C move and not
+// vanilla's Save Toolbar Activator; with the activator put back on C, C still fires the move and C+1 saves no toolbar while a
+// power is held; with no power, C+1 saves the toolbar as in vanilla; then the Controls screen with no red clash).
+//   node scratchpad/vegeta_film_harness_v0187.js install KeyClashHarness KeyClashCamMixin
+//   write run/keyclash.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/vegeta_film_harness_v0187.js remove KeyClashHarness KeyClashCamMixin
+// Keys go through KeyboardHandler.keyPress (the GLFW callback path). Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.RangerKits;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.hero.AbilitySlot;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/keyclash.flag = "<out dir>". */
+public final class KeyClashHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, now, recFrom, recN, recEvery = 2, recUntil;
+	private static File out, rec;
+	private static volatile String label;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static volatile int readyBefore = -1;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("keyclash.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(KeyClashHarness::tick);
+		HudRenderCallback.EVENT.register((g, delta) -> {
+			String l = label;
+			if (l != null && !l.isEmpty()) {
+				Minecraft mc = Minecraft.getInstance();
+				int w = mc.font.width(l);
+				g.fill(4, 4, 12 + w, 18, 0xB0000000);
+				g.drawString(mc.font, l, 8, 7, 0xFFFFE070, true);
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "keyclash-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						log("error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		log("shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int every, int ticks) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = now;
+		recN = 0;
+		recEvery = every;
+		recUntil = now + ticks;
+		log("rec " + name);
+	}
+
+	/** A real key event, as GLFW's callback delivers it. */
+	private static void press(Minecraft mc, int glfwKey, boolean down) {
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), glfwKey, 0, down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+	}
+
+	private static void logMap(String when) {
+		try {
+			Field fl = KeyMapping.class.getDeclaredField("MAP");
+			fl.setAccessible(true);
+			java.util.Map<?, ?> m = (java.util.Map<?, ?>) fl.get(null);
+			for (String k : new String[] { "key.keyboard.c", "key.keyboard.x", "key.keyboard.p" }) {
+				KeyMapping km = (KeyMapping) m.get(InputConstants.getKey(k));
+				log("MAP " + when + " " + k + " -> " + (km == null ? "none" : km.getName()));
+			}
+		} catch (Exception e) {
+			log("MAP ? " + e);
+		}
+		Minecraft mc = Minecraft.getInstance();
+		log("binding " + when + " saveToolbar=" + mc.options.keySaveHotbarActivator.saveString() + " loadToolbar="
+				+ mc.options.keyLoadHotbarActivator.saveString() + " social=" + mc.options.keySocialInteractions.saveString()
+				+ " ability_6=" + ModKeyBindings.ABILITY_6.saveString() + " ability_3=" + ModKeyBindings.ABILITY_3.saveString()
+				+ " squad=" + ModKeyBindings.SQUAD_MENU.saveString());
+	}
+
+	private static void becomeRed(ServerPlayer p) {
+		if (!Rangers.hasPower(p)) {
+			Rangers.grant(p, Energem.RED_ENERGEM);
+		}
+		long t = p.level().getGameTime();
+		if (!Rangers.transformed(p)) {
+			Rangers.edit(p, n -> n.formChangeAt = 0L);
+			Rangers.transform(p);
+		}
+		Rangers.edit(p, n -> {
+			n.formChangeAt = t - 200L;
+			n.abilityReadyAt.clear();
+		});
+	}
+
+	private static void readyCount(ServerPlayer p, Consumer<Integer> then) {
+		int[] c = { 0 };
+		Rangers.edit(p, n -> c[0] = n.abilityReadyAt.size());
+		then.accept(c[0]);
+	}
+
+	private static String cMove() {
+		String[] ids = RangerKits.of(Energem.RED_ENERGEM).idsOf(AbilitySlot.SLOT_6);
+		return ids.length == 0 ? "?" : Component.translatable("projecthero.miraculous.ability." + ids[0]).getString();
+	}
+
+	private static boolean hotbar0Empty(Minecraft mc) {
+		return mc.getHotbarManager().get(0).isEmpty();
+	}
+
+	private static void controlsFocus(Minecraft mc, KeyMapping target, String name) {
+		try {
+			Field lf = KeyBindsScreen.class.getDeclaredField("keyBindsList");
+			lf.setAccessible(true);
+			Object list = lf.get(mc.screen);
+			List<?> kids = (List<?>) list.getClass().getMethod("children").invoke(list);
+			int clashes = 0;
+			Object found = null;
+			for (Object e : kids) {
+				for (Field f : e.getClass().getDeclaredFields()) {
+					f.setAccessible(true);
+					if (f.getName().equals("hasCollision") && f.getBoolean(e)) {
+						clashes++;
+					}
+					if (f.getName().equals("key") && f.get(e) == target) {
+						found = e;
+					}
+				}
+			}
+			log("controls " + name + ": " + clashes + " red (clashing) rows of " + kids.size());
+			if (found != null) {
+				Method c = null;
+				for (Method mm : net.minecraft.client.gui.components.AbstractSelectionList.class.getDeclaredMethods()) {
+					if (mm.getName().equals("centerScrollOn")) {
+						c = mm;
+					}
+				}
+				c.setAccessible(true);
+				c.invoke(list, found);
+			}
+		} catch (Exception e) {
+			log("controls ? " + e);
+		}
+	}
+
+	private static void plan(Minecraft mc) {
+		String move = cMove();
+		// ---- A: fresh options.txt (vanilla defaults); first launch has run
+		at(0, () -> {
+			logMap("fresh");
+			try {
+				Path marker = FabricLoader.getInstance().getConfigDir().resolve("projecthero_keys.properties");
+				log("marker " + (Files.exists(marker) ? Files.readString(marker).replace('\n', '|') : "missing"));
+			} catch (Exception e) {
+				log("marker ? " + e);
+			}
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			server(mc, p -> {
+				p.setGameMode(GameType.CREATIVE);
+				p.getInventory().clearContent();
+				p.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
+				p.getInventory().setItem(1, new ItemStack(Items.GOLDEN_APPLE, 3));
+				becomeRed(p);
+			});
+		});
+		at(60, () -> {
+			label = "Fresh options.txt (vanilla defaults): press C as the Red Ranger";
+			record("clip_c_default", 2, 70);
+			server(mc, p -> Rangers.edit(p, n -> n.abilityReadyAt.clear()));
+		});
+		at(76, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(80, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(110, () -> server(mc, p -> readyCount(p, c -> {
+			log("A fresh defaults: C move '" + move + "' fired=" + (c > 0));
+			label = c > 0 ? "C fired " + move + " (Save Toolbar Activator: " + mc.options.keySaveHotbarActivator.getTranslatedKeyMessage().getString() + ")" : "C did NOT fire";
+		})));
+		// ---- B: Save Toolbar Activator put back on C (as a player or another mod might): C still fires, C+1 saves nothing
+		at(140, () -> {
+			mc.options.keySaveHotbarActivator.setKey(InputConstants.getKey("key.keyboard.c"));
+			KeyMapping.resetMapping();
+			logMap("activator-on-C");
+			label = "Save Toolbar Activator rebound to C: press C+1 as the Red Ranger";
+			record("clip_c_shared", 2, 70);
+			server(mc, p -> Rangers.edit(p, n -> n.abilityReadyAt.clear()));
+			log("B hotbar0 empty before=" + hotbar0Empty(mc));
+		});
+		at(156, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(160, () -> press(mc, GLFW.GLFW_KEY_1, true));
+		at(162, () -> press(mc, GLFW.GLFW_KEY_1, false));
+		at(166, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(190, () -> server(mc, p -> readyCount(p, c -> {
+			boolean empty = hotbar0Empty(mc);
+			log("B shared key, power held: C move fired=" + (c > 0) + " toolbar saved=" + !empty);
+			label = (c > 0 ? "C fired " + move : "C did NOT fire") + (empty ? ", no toolbar saved" : ", toolbar SAVED");
+		})));
+		// ---- C: no power: C+1 saves the toolbar as in vanilla
+		at(220, () -> {
+			label = "No power: C+1 (Save Toolbar Activator on C)";
+			server(mc, Rangers::revoke);
+		});
+		at(250, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(254, () -> press(mc, GLFW.GLFW_KEY_1, true));
+		at(256, () -> press(mc, GLFW.GLFW_KEY_1, false));
+		at(260, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(280, () -> {
+			boolean empty = hotbar0Empty(mc);
+			log("C no power: toolbar saved=" + !empty);
+			label = empty ? "No power: toolbar NOT saved" : "No power: C+1 saved the toolbar (vanilla)";
+			shot(mc, "no_power_toolbar_saved");
+		});
+		// ---- D: back to the first-launch state; the Controls screen
+		at(300, () -> {
+			label = null;
+			mc.options.keySaveHotbarActivator.setKey(InputConstants.UNKNOWN);
+			KeyMapping.resetMapping();
+			mc.setScreen(new KeyBindsScreen(null, mc.options));
+		});
+		at(310, () -> controlsFocus(mc, ModKeyBindings.ABILITY_1, "projecthero"));
+		at(320, () -> shot(mc, "controls_projecthero"));
+		at(330, () -> controlsFocus(mc, mc.options.keySaveHotbarActivator, "creative"));
+		at(340, () -> shot(mc, "controls_creative"));
+		at(350, () -> controlsFocus(mc, mc.options.keySocialInteractions, "multiplayer"));
+		at(360, () -> shot(mc, "controls_multiplayer"));
+		at(370, () -> {
+			log("done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(KeyClashHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.resizeDisplay();
+			server(mc, p -> {
+				p.serverLevel().setDayTime(6000L);
+				p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			});
+		}
+		if (t < 100) {
+			return;
+		}
+		int s = t - 100;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		now = s;
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					log("step error at " + s + ": " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		if (rec != null && s < recUntil && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("KEYS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

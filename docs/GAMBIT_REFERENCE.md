@@ -67,7 +67,15 @@ Four pieces (`GambitSuitItem`): head piece, trench coat, trousers, boots. **Diam
 | Trousers | `DLD` / `P B` / `D D` | |
 | Boots | `L L` / `D D` | 12 diamonds for the set, half of a diamond set's |
 
-Anyone can wear it; only Gambit gets the **full-set +30% Kinetic Charge** (all four pieces). The HUD shows "Suit +30%" while it's on. Never put on him by the power. Flat parts are a 128 px costume skin through `QuirkCostume`; the coat, collar, hair, cowl and plates are 3D parts in `GambitSuitLayer`.
+Anyone can wear it; only Gambit gets the **full-set +30% Kinetic Charge** (all four pieces). The HUD shows "Suit +30%" while it's on. Never put on him by the power.
+
+### Suit v2 (v0.18.7): over your own skin, a coat that flows
+User: "remove the regular skin from the gambit armour so players can see their skin underneath: https://www.planetminecraft.com/skin/gambit-mcu/ Also make his trenchcoat a trenchcoat model but not the same trenchcoat model from the current model, make it flowy and stuff similar to what u did with arthurs outfit".
+
+- **The look** is the user's PlanetMinecraft pick, "Gambit | MCU" by outofspace2 (borrowed, ships publicly; source noted on `GambitSuitItem.texture`). `scratchpad/gambit/make_gambit_suit_v2.js` turns `scratchpad/gambit/gambit_mcu_pmc.png` (64x64, wide) into `suit_wide.png` and `suit_slim.png` (an inner arm column dropped) and paints `coat.png`.
+- **Your own skin shows:** `QuirkCostume` draws the suit as a layer over the wearer's skin (as before), but the suit now has **no head at all** (face, ears, eyes and the skin's brown hair gone) and no bare skin (the knuckles). Per piece: *head piece* = only the skin's **navy cowl**, flat on both head layers as the skin has it, the face, ears, eyes and hair transparent so the wearer's face shows (a first try drew the cowl as a 3D shell; removed, user: "for the gambit helmet just have the helmet skin on the had without the regular skin. remove this weird model"). The cowl has hat-layer pixels, so the wearer's own hat layer is hidden under it. *Trench coat* = the coat body, purple shirt and sleeves (flat) plus the 3D collar, lapels, cuffs and skirt. *Trousers / boots* = the skin's grey trousers and boots; the coat skirt the skin had painted on the thighs is repainted as trousers, since a painted skirt would ride up the leg with each step.
+- **The new trench coat** (`GambitSuitLayer`, replacing the v0.18.2 box coat, hair, cowl pieces and knee/shin plates): a turned collar at the back of the neck and two wide lapels on the open front; a leather cuff above each glove (the only part drawn in first person); and the **skirt**, two long panels from the waist (body y 11.4) to just above the ankles (10.6 px), each wrapping from the open front round the hip to the back, where they part (the **split tails**). Each panel is a damped double pendulum per player (Arthur's waist-cloth idea): it trails when walking, streams back sprinting, swings out away from a turn, lifts while falling, breathes in the wind, flutters with speed, and the two tails have their own wind phase so they sway apart. Collision: each strip is marched down row by row and a row that would enter a posed leg or arm (box + trouser/sleeve layer + 0.32) slides along that limb's face instead, the rows below hanging on from there: a leg swinging forward carries the front flap, crouching and sprinting stay clear, a horizontal thigh (sitting, riding) lays the cloth over it to the knee. Not drawn while sleeping or gliding. Per-player sims cleared on disconnect.
+- Stats unchanged from the rework (diamond-level, full set +30% charge for Gambit).
 
 ## With Rogue
 `GambitDuo`: same squad, within 16 blocks, both deal 10% more. `GambitDuo.rogue` is the test for "is Rogue"; Rogue's power sets it.
@@ -78,7 +86,7 @@ Anyone can wear it; only Gambit gets the **full-set +30% Kinetic Charge** (all f
 ## The look
 - Poses: `GambitPose`, key-framed in ticks; the hit ticks are the ones in `GambitConfig`. v0.18.7 clips: `PIERCE` (overarm at 6), `VOLLEY` (three flicks), `SWEEP` (staff out flat + a whole-body 360 in `flip`), `RING` (deck to the chest, arms flung wide at 8), `ACE` (card held high, thrown at 14); the Back Vault is the vault clip with its flip the other way. First-person clips for each. Own mixins: `GambitPoseMixin`, `GambitArmMixin`, `GambitHandsMixin`, `GambitHeldItemMixin`.
 - The staff, held cards (incl. the glowing Piercing Card and the growing Ace of Spades) and the hovering Royal Flush: `GambitPropsLayer`; cards in the air, charged item, charged block: `GambitRenderers`.
-- Every texture is painted by `scratchpad/gambit/make_gambit_textures.js`; lang, recipes, recipe unlocks and models come from `scratchpad/gambit/gambit_data.js` (run it after changing any of them).
+- Every texture is painted by `scratchpad/gambit/make_gambit_textures.js` (the suit and coat since v0.18.7 by `make_gambit_suit_v2.js`); lang, recipes, recipe unlocks and models come from `scratchpad/gambit/gambit_data.js` (run it after changing any of them).
 - Sounds are vanilla ones, pitched and layered.
 
 ## Commands

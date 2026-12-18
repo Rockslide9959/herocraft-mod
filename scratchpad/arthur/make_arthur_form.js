@@ -6,9 +6,8 @@
 // Writes:
 //   textures/entity/arthur/form_slim.png   the skin as downloaded (3-pixel arms)
 //   textures/entity/arthur/form.png        the same remapped to 4-pixel arms (the middle arm column doubled) for wide players
-//   textures/entity/arthur/waist_cloth.png 64x32, two texels per model pixel: the front panel (u 0..10, v 0..26) and the side
-//                                          panel that wraps round to the back (u 12..40, v 0..27); navy with a white border,
-//                                          the small gold-and-white emblem near the bottom of the front panel
+//   textures/entity/arthur/waist_cloth.png 64x32, two texels per model pixel: the front panel (u 0..8) and the left and right
+//                                          side panels (u 10..26, 28..44), blue with gold edges, white piping and silver faulds
 // and x8 previews into scratchpad/arthur/.
 'use strict';
 const fs = require('fs');
@@ -65,49 +64,80 @@ for (const [ox, oy] of [[40, 16], [40, 32], [32, 48], [48, 48]]) {
 wide.save(path.join(OUT, 'form.png'));
 
 // ---------------------------------------------------------------- the waist cloth
+// v0.18.7 (user: "it should be on both sides ... make it look like the reference image"): a long royal-blue tabard skirt split at the
+// front, like the figure the user sent: a narrow front panel down the middle with the white sigil near its hem, and two long panels,
+// one per side, from the hip round the side to the middle of the back, all with gold edges and a white piping line inside them, and
+// silver armoured faulds (hip plates) along the top. The legs show through the two front splits. The blues, gold and silver are the
+// uniform's own (form.png). Layout (64x32, two texels per model pixel):
+//   front panel  u 0..10,  v 0..27  (5 x 13.5 px)
+//   left panel   u 12..28, v 0..28  (8 x 14 px of arc, from his left front hip round to the back; u runs front -> back)
+//   right panel  u 30..46, v 0..28  (the mirror image; u runs back -> front, as the strip is laid out)
 function hex(h) { return [(h >> 16) & 255, (h >> 8) & 255, h & 255, 255]; }
 function shade(c, k) { return [0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(c[i] * k)))).concat([255]); }
 function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
-const NAVY = hex(0x1F2A5C), NAVY_DK = hex(0x151C42), NAVY_HI = hex(0x2D3C7A);
-const TRIM = hex(0xEDEFF5), TRIM_LO = hex(0xC4C9D8);
-const GOLD = hex(0xE6C25A), GOLD_HI = hex(0xFFE8A0), WHITE = hex(0xFFFFFF);
+const BLUE = hex(0x383D86), BLUE_DK = hex(0x2B2F6E), BLUE_HI = hex(0x464F96);
+const GOLD = hex(0xE7CB88), GOLD_DK = hex(0xC9A86A), GOLD_HI = hex(0xF0DA93);
+const SILVER = hex(0xF1F0F5), SILVER_MID = hex(0xE4E4EF), SILVER_DK = hex(0xB9B8CC), WHITE = hex(0xFFFFFF);
 
 const cloth = new Img(64, 32);
-/** One panel: w x h texels at (u0, v0); bottom(x) = the hem row for column x (exclusive). */
-function panel(u0, v0, w, bottom, folds) {
+/** Fauld rows: the top FAULD texels are two overlapping silver plates (a dark lower lip on each), then a gold band. */
+const FAULD = 6;
+/**
+ * One panel: w x h texels at (u0, v0); bottom(x) = the hem row for column x (exclusive); trimL / trimR = gold edges on that side.
+ */
+function panel(u0, v0, w, bottom, folds, trimL, trimR, pipe) {
 	for (let x = 0; x < w; x++) {
 		const b = bottom(x);
 		for (let y = 0; y < b; y++) {
-			// soft vertical folds, a little darker toward the waist
-			const f = 0.86 + 0.14 * Math.cos((x / w) * Math.PI * 2 * folds + 0.6) + (hash(x, y) - 0.5) * 0.05 - (y < 3 ? 0.08 : 0);
-			let c = shade(f > 0.97 ? NAVY_HI : f < 0.8 ? NAVY_DK : NAVY, f > 0.97 ? f * 0.95 : f < 0.8 ? f * 1.15 : f);
-			const edge = x === 0 || x === w - 1 || y >= b - 1 || (x > 0 && y >= bottom(x - 1) - 1) || (x < w - 1 && y >= bottom(x + 1) - 1);
-			if (edge && y > 0) {
-				c = (x + y) % 5 === 0 ? TRIM_LO : TRIM;
+			let c;
+			if (y < FAULD) {
+				// the faulds: rows 0..2 the upper plate, 3..5 the lower one; lit from above, a dark lip, a rivet near each end
+				const r = y % 3;
+				c = r === 0 ? SILVER : r === 1 ? SILVER_MID : SILVER_DK;
+				if (r === 1 && (x === 1 || x === w - 2)) c = GOLD_DK;
+			} else if (y === FAULD) {
+				c = GOLD;
+			} else {
+				// soft vertical folds, a little darker just under the plates
+				const f = 0.9 + 0.12 * Math.cos((x / w) * Math.PI * 2 * folds + 0.6) + (hash(x + u0, y) - 0.5) * 0.05 - (y < FAULD + 3 ? 0.07 : 0);
+				c = shade(f > 0.98 ? BLUE_HI : f < 0.83 ? BLUE_DK : BLUE, f > 0.98 ? f * 0.96 : f < 0.83 ? f * 1.12 : f);
+				const hem = y >= b - 2 || (x > 0 && y >= bottom(x - 1) - 2) || (x < w - 1 && y >= bottom(x + 1) - 2);
+				const lip = y >= b - 1 || (x > 0 && y >= bottom(x - 1) - 1) || (x < w - 1 && y >= bottom(x + 1) - 1);
+				const edgeL = trimL && x === 0, edgeR = trimR && x === w - 1;
+				const pipeL = pipe && x === 2, pipeR = pipe && x === w - 3;
+				if (edgeL || edgeR || lip) {
+					c = (x + y) % 4 === 0 ? GOLD_HI : (y > b - 2 ? GOLD_DK : GOLD);
+				} else if (hem && y >= b - 2) {
+					c = BLUE_DK;
+				} else if ((pipeL || pipeR) && y < b - 3) {
+					c = WHITE;
+				} else if (y === b - 4 && pipe && x > 2 && x < w - 3) {
+					c = WHITE; // the piping runs along above the hem too
+				}
 			}
 			cloth.set(u0 + x, v0 + y, c);
 		}
 	}
 }
-// the front panel: 5 x 13 px, the hem cut to a shallow point
-panel(0, 0, 10, x => 26 - Math.abs(x - 4.5) * 0.45 | 0, 2);
-// the emblem near the bottom: a gold blade standing in a white-and-gold fan (the art's sigil)
+// the front panel: 5 x 13.5 px, the hem cut to a shallow point (gold edges only: the sigil needs the width)
+panel(0, 0, 10, x => 27 - Math.round(Math.abs(x - 4.5) * 0.4), 2, true, true, false);
+// the sigil near the bottom: the figure's white brush-stroke mark, a blade rising from a sweep
 const EM = [
-	'....G.....',
-	'....G.....',
-	'....G.....',
-	'....G.....',
-	'...WGW....',
-	'..W.G.W...',
-	'.G..H..G..',
-	'..GGHGG...',
+	'...W....',
+	'...W....',
+	'..WW....',
+	'..W.W...',
+	'.W..W.W.',
+	'W..WWW..',
+	'.WW.....',
 ];
 EM.forEach((row, j) => [...row].forEach((ch, i) => {
 	if (ch === '.') return;
-	cloth.set(0 + i, 14 + j, ch === 'G' ? GOLD : ch === 'H' ? GOLD_HI : WHITE);
+	cloth.set(1 + i, 16 + j, WHITE);
 }));
-// the side panel that wraps to the back: 14 x 13.5 px, its trailing (back) end cut away on a slant
-panel(12, 0, 28, x => Math.round(27 - Math.max(0, x - 17) * 0.7), 3);
+// the side panels: 8 x 14 px of arc each, long at the front corner, a little shorter toward the back split
+panel(12, 0, 16, x => 28 - Math.round(Math.max(0, x - 10) * 0.25), 3, true, true, true);
+panel(30, 0, 16, x => 28 - Math.round(Math.max(0, 5 - x) * 0.25), 3, true, true, true);
 cloth.save(path.join(OUT, 'waist_cloth.png'));
 
 slim.preview(path.join(__dirname, 'form_preview_x8.png'), 8);

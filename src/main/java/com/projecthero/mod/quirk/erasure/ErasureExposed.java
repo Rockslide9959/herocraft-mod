@@ -37,7 +37,8 @@ public final class ErasureExposed {
 		if (amount <= 0f || self.level().isClientSide() || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
 			return amount;
 		}
-		return exposed(self) ? amount * ErasureConfig.EXPOSED_DAMAGE_MULT : amount;
+		// v0.18.7: Rogue's grip suppresses the mob she holds; that is not an Eraser's stare, so it is not Exposed
+		return exposed(self) && !com.projecthero.mod.rogue.RogueMoves.inGrip(self) ? amount * ErasureConfig.EXPOSED_DAMAGE_MULT : amount;
 	}
 
 	/** {@code getVisibilityPercent} RETURN: an Eraser sneaking in the dark is half as easy to notice. */

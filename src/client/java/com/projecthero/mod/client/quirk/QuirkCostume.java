@@ -197,7 +197,8 @@ public final class QuirkCostume {
 			return tex(com.projecthero.mod.rogue.RogueItems.texture(slim(entity),
 					entity instanceof Player p && com.projecthero.mod.rogue.Rogue.bare(p)));
 		}
-		// v0.18.2: Gambit's suit; its coat, hair and plates are GambitSuitLayer
+		// v0.18.2: Gambit's suit (v0.18.7: the user's PlanetMinecraft pick, https://www.planetminecraft.com/skin/gambit-mcu/, with no
+		// head or bare skin so the wearer's own skin shows); its cowl, collar, cuffs and flowing skirt are GambitSuitLayer
 		if (com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(entity, slot)) {
 			return tex(com.projecthero.mod.gambit.item.GambitSuitItem.texture(slim(entity)));
 		}
@@ -234,7 +235,7 @@ public final class QuirkCostume {
 	 */
 	public static void hideCoveredOverlay(Player player, PlayerModel<?> model) {
 		Tex head = worn(player, EquipmentSlot.HEAD);
-		if (birdHead(player) || (head != null && head.hasHat()) || com.projecthero.mod.gambit.item.GambitSuitItem.wornIn(player, EquipmentSlot.HEAD)) {
+		if (birdHead(player) || (head != null && head.hasHat())) {
 			model.hat.visible = false;
 		}
 		if (worn(player, EquipmentSlot.CHEST) != null) {

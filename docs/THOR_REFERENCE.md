@@ -90,13 +90,19 @@ weapon, or bound to Mjolnir, or bound to a Stormbreaker).
 ### States (`ThorState.of`: both weapons = TWIN, else Mjolnir, else Stormbreaker, else UNARMED)
 | State | Melee | Flight speed | Perk | Drawback |
 |---|---|---|---|---|
-| Unarmed: Warrior of Asgard | fist 24 at 1.8 swings/s | v0.18.5: the 30 s storm flight (`ThorStormFlight`) | every cooldown x0.75 | short range |
-| Mjolnir: Storm Caller | 24 | 0.080 (fastest; was one shared 0.069) | lightning stuns (Slowness X 0.8 s, mob path stopped; bosses immune); Storm Call x1.5 long | lowest single-target damage |
-| Stormbreaker: Executioner | 26 (slow item swing) | 0.052 | ability hits use an armour-ignoring source (indirect magic) and do x1.25 under 30% health | slow swings, slow flight |
+| Unarmed: Warrior of Asgard | fist 15 at 1.8 swings/s (v0.18.7, was 24) | v0.18.5: the 30 s storm flight (`ThorStormFlight`) | every cooldown x0.75 | short range |
+| Mjolnir: Storm Caller | 24 (15 + its 9) | 0.080 (fastest; was one shared 0.069) | lightning stuns (Slowness X 0.8 s, mob path stopped; bosses immune); Storm Call x1.5 long | lowest single-target damage |
+| Stormbreaker: Executioner | 26 (15 + its 11; slow item swing) | 0.052 | ability hits use an armour-ignoring source (indirect magic) and do x1.25 under 30% health | slow swings, slow flight |
 | Both: Twin Gods | 27 | 0.066 | the highest damage | every Storm Energy cost x2; `Bifrost.canUse` is false |
 
 Melee is one transient modifier (`ThorKit.reconcileMelee`, every tick) making up the difference from base 1 + item + the Power of
 Thor's +11; anything else in the main hand keeps its own damage. Flight speed follows a weapon swap mid-flight.
+
+v0.18.7 (user: "thors damage should also be 15 unarmed, make mjolnir deal 9 damage and stormbreaker deal 11"; weapons on top):
+`ThorState.UNARMED` 24 -> 15 (the Kryptonian's punch). The items' own modifiers are now Mjolnir +8 (9, was 11) and Stormbreaker +10 (11,
+was 14): that is the vanilla "Attack Damage" tooltip line and what anyone else swings them for; each tooltip adds "In Thor's hand: 24 / 26".
+Twin Gods stays 27. `ThorKit.MJOLNIR_ITEM_BONUS` and `WorthyConfig.MJOLNIR_ITEM_BONUS` follow the item (8); the lent-weapon numbers
+(17 / 18) are unchanged. Thrown hits, abilities and the combo finisher are unchanged. Test: `MeleeNumbersV0187GameTests`.
 
 ### Kit (damage / base cooldown / base Storm Energy; Unarmed cooldowns x0.75, Twin energy x2)
 | Key | Unarmed | Mjolnir | Stormbreaker | Both |
@@ -320,7 +326,7 @@ inventory then the second weapon goes into the offhand ... make player lift the 
 
 ### Tests -- `ThorRevampV0177GameTests`
 State from the hands; 23 key routes across the states (each fires its move's cooldown and matches the HUD table); Lightning
-Strike 26, cap 60 (also with Storm Call's +30%), melee 24 / 24 / 26 / 27; Sunder +20%; Executioner's Drop 28 / 30; Twin pays x2;
+Strike 26, cap 60 (also with Storm Call's +30%), melee 24 / 24 / 26 / 27 (v0.18.7: 15 / 24 / 26 / 27); Sunder +20%; Executioner's Drop 28 / 30; Twin pays x2;
 no unarmed flight + speed order; Unarmed cooldowns x0.75; each ultimate fires and lands. `StormbreakerGameTests` sneak-click test
 now opens the Bifrost through Shift+X. `ThorThrowHandsV0177GameTests` (one batch each, `thor_hands_v0177_*`): Twin Throw empties
 both hands, stays TWIN, returns each to its own hand, one of each throughout; a thrown Mjolnir / Stormbreaker returns to the off
@@ -856,7 +862,7 @@ the dissolve. Lang: `scratchpad/lang_v0144_thor.js`.
 
 ## v0.14.19-0.14.20: Stormbreaker and the Bifrost -- `stormbreaker/*`
 
-Stormbreaker (v0.14.19): `StormbreakerItem` (14 melee, worthy-only powers), `StormbreakerEntity` (piercing returning
+Stormbreaker (v0.14.19): `StormbreakerItem` (14 melee, v0.18.7: 11; worthy-only powers), `StormbreakerEntity` (piercing returning
 throw), `StormbreakerForge` (10 s in Nether lava), `ThorPowers.isHoldingThorWeapon` (counts as Thor's weapon).
 
 ### Bifrost (reworked v0.14.20) -- `stormbreaker/Bifrost`, `BifrostWaypoints`, client `gui/BifrostScreen`

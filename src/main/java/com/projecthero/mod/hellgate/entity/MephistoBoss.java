@@ -52,19 +52,12 @@ import net.minecraft.world.phys.Vec3;
 
 import org.joml.Vector3f;
 
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * v0.18.7: <b>Mephisto, Lord of the Hell Gate</b> -- the Hell Gate's boss (Tier 4, the same caps as Ankhatep and Admiral
- * Kestrel: 1100 health, 14 armour, 8 toughness). A 3.4-block GeckoLib demon lord: crimson skin, swept horns, a high-collared
- * black-and-crimson cloak, a contract-rune chest, a hellfire orb in his left hand, a barbed tail.
+ * Kestrel: 1100 health, 14 armour, 8 toughness). A 3.4-block demon lord, drawn (since the v0.18.7 retexture) as
+ * a player model in a borrowed PlanetMinecraft skin, scaled up, in a high-collared cloak ({@code client.hellgate.MephistoRenderer}).
+ * The client poses him from {@link #pose()} (the move, a stagger or the death) and {@link #poseTicks()}.
  *
  * <ul>
  * <li><b>Hellfire Brand</b> ({@link #BRAND_WINDUP}-tick tell): burning rings under every player near him (and spares
@@ -89,7 +82,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * boss bar within {@link #BAR_RANGE}. Death: a {@link #DEATH_TICKS}-tick sink into hellfire, minions burn away,
  * {@link HellGateClearing#lordDefeated}. No static state (viewers, minions, Riders are instance fields).
  */
-public class MephistoBoss extends Monster implements GeoEntity {
+public class MephistoBoss extends Monster {
 	public static final double MAX_HEALTH = 1100.0;
 	public static final double ARENA = 18.0;
 	public static final double BAR_RANGE = 48.0;
@@ -138,10 +131,15 @@ public class MephistoBoss extends Monster implements GeoEntity {
 
 	private static final EntityDataAccessor<Byte> DATA_PHASE = SynchedEntityData.defineId(MephistoBoss.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> DATA_BUSY = SynchedEntityData.defineId(MephistoBoss.class, EntityDataSerializers.BOOLEAN);
+	/** What the client poses: a {@code MOVE_*}, {@link #POSE_STAGGER} or {@link #POSE_DEATH}. */
+	private static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(MephistoBoss.class, EntityDataSerializers.BYTE);
+	public static final byte POSE_STAGGER = 7;
+	public static final byte POSE_DEATH = 8;
 	private static final DustParticleOptions HELLFIRE = new DustParticleOptions(new Vector3f(1.0f, 0.35f, 0.05f), 1.6f);
 	private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.04f), 1.4f);
 
-	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+	/** Client only: the tick {@link #DATA_POSE} last changed (so a pose restarts even for the same move twice). */
+	private int poseStart;
 	private final BossThreat threat = new BossThreat(this).range(48).holdWhile(() -> this.move != MOVE_NONE);
 	private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.projecthero.mephisto").withStyle(s -> s.withColor(0xFF5A1E)),
 			BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -188,6 +186,15 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		super.defineSynchedData(builder);
 		builder.define(DATA_PHASE, (byte) 1);
 		builder.define(DATA_BUSY, false);
+		builder.define(DATA_POSE, MOVE_NONE);
+	}
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (DATA_POSE.equals(key)) {
+			poseStart = tickCount;
+		}
 	}
 
 	@Override
@@ -202,6 +209,16 @@ public class MephistoBoss extends Monster implements GeoEntity {
 
 	public int phase() {
 		return entityData.get(DATA_PHASE);
+	}
+
+	/** The synced pose: a {@code MOVE_*}, {@link #POSE_STAGGER} or {@link #POSE_DEATH}. */
+	public byte pose() {
+		return entityData.get(DATA_POSE);
+	}
+
+	/** Client: ticks since the pose last changed. */
+	public float poseTicks(float partialTick) {
+		return tickCount - poseStart + partialTick;
 	}
 
 	public boolean isBusy() {
@@ -314,7 +331,6 @@ public class MephistoBoss extends Monster implements GeoEntity {
 
 	private void startStagger(ServerLevel level, int ticks) {
 		stagger = Math.max(stagger, ticks);
-		triggerAnim("action", "stagger");
 		level.playSound(null, getX(), getY(), getZ(), SoundEvents.RAVAGER_STUNNED, SoundSource.HOSTILE, 1.5f, 0.6f);
 		level.sendParticles(ParticleTypes.SOUL, getX(), getY() + 2, getZ(), 30, 0.8, 1.0, 0.8, 0.06);
 		syncBusy();
@@ -473,18 +489,7 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		movesUsed++;
 		drainTaken = 0f;
 		getNavigation().stop();
-		String clip = switch (which) {
-			case MOVE_BRAND -> "brand";
-			case MOVE_CHAINS -> "chains";
-			case MOVE_DRAIN -> "drain";
-			case MOVE_SUMMON -> "summon";
-			case MOVE_CLAW -> "claw";
-			case MOVE_RISE -> "rise";
-			default -> null;
-		};
-		if (clip != null) {
-			triggerAnim("action", clip);
-		}
+		syncBusy();
 		switch (which) {
 			case MOVE_BRAND -> {
 				level.playSound(null, getX(), getY(), getZ(), SoundEvents.BLAZE_AMBIENT, SoundSource.HOSTILE, 2.0f, 0.4f);
@@ -810,6 +815,10 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		if (entityData.get(DATA_BUSY) != busy) {
 			entityData.set(DATA_BUSY, busy);
 		}
+		byte pose = isDeadOrDying() ? POSE_DEATH : stagger > 0 ? POSE_STAGGER : move;
+		if (entityData.get(DATA_POSE) != pose) {
+			entityData.set(DATA_POSE, pose);
+		}
 	}
 
 	// ---------------------------------------------------------------- boss bar
@@ -847,7 +856,6 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		move = MOVE_NONE;
 		super.die(source);
 		getNavigation().stop();
-		triggerAnim("action", "death");
 		syncBusy();
 		bar.removeAllPlayers();
 		viewers.clear();
@@ -970,34 +978,5 @@ public class MephistoBoss extends Monster implements GeoEntity {
 		for (int i = 0; i + 1 < ids.length; i += 2) {
 			riders.add(new UUID(ids[i], ids[i + 1]));
 		}
-	}
-
-	// ---------------------------------------------------------------- GeckoLib
-
-	public static final String[] ACTION_CLIPS = { "brand", "chains", "drain", "summon", "claw", "rise", "stagger", "death" };
-
-	@Override
-	public AnimatableInstanceCache getAnimatableInstanceCache() {
-		return cache;
-	}
-
-	@Override
-	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		AnimationController<MephistoBoss> action = new AnimationController<>(this, "action", 3, state -> PlayState.STOP);
-		for (String name : ACTION_CLIPS) {
-			action.triggerableAnim(name, RawAnimation.begin().thenPlay("animation.mephisto." + name));
-		}
-		controllers.add(action);
-		controllers.add(new AnimationController<>(this, "main", 5, this::mainPredicate));
-	}
-
-	private PlayState mainPredicate(AnimationState<MephistoBoss> state) {
-		if (isDeadOrDying() || entityData.get(DATA_BUSY)) {
-			return PlayState.STOP;
-		}
-		if (state.getLimbSwingAmount() > 0.04f) {
-			return state.setAndContinue(RawAnimation.begin().thenLoop("animation.mephisto.walk"));
-		}
-		return state.setAndContinue(RawAnimation.begin().thenLoop("animation.mephisto.idle"));
 	}
 }
