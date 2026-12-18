@@ -366,8 +366,8 @@ public class RogueGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.18.7: the first Haymaker punch lands its own number in each step; the Grapple Throws land 15 : 8 (a held target takes the same
-	 * extra in both steps, so they are compared as a ratio). A fresh armourless Ravager per hit, gloves on. */
+	/** v0.18.7: the first Haymaker punch and the Grapple Throw land exactly their own number in each step (a held target used to take
+	 * 20% more: her grip's PowerSuppression counted as Erasure's Exposed). A fresh armourless Ravager per hit, gloves on. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void punchesAndThrowsLandTheirNumbers(GameTestHelper h) {
 		ServerPlayer touch = rogue(h), awake = rogue(h);
@@ -379,13 +379,16 @@ public class RogueGameTests implements FabricGameTest {
 		lands(h, touch, true, took, 2, 50);
 		lands(h, awake, true, took, 3, 75);
 		h.runAfterDelay(110, () -> {
-			h.assertTrue(Math.abs(took[0] / RogueConfig.PUNCH_DAMAGE[0][0] - 1f) < 0.05f, "Draining Touch Haymaker took " + took[0] + ", want " + RogueConfig.PUNCH_DAMAGE[0][0]);
-			h.assertTrue(Math.abs(took[1] / RogueConfig.PUNCH_DAMAGE[1][0] - 1f) < 0.05f, "Awakened Haymaker took " + took[1] + ", want " + RogueConfig.PUNCH_DAMAGE[1][0]);
-			h.assertTrue(took[2] >= RogueConfig.GRAPPLE_DAMAGE[0] * 0.95f && took[3] >= RogueConfig.GRAPPLE_DAMAGE[1] * 0.95f, "Grapple Throws land: " + took[2] + ", " + took[3]);
-			float ratio = took[3] / took[2], want = RogueConfig.GRAPPLE_DAMAGE[1] / RogueConfig.GRAPPLE_DAMAGE[0];
-			h.assertTrue(Math.abs(ratio / want - 1f) < 0.05f, "Awakened / Draining Touch Grapple Throw " + ratio + ", want " + want + " (" + took[3] + " / " + took[2] + ")");
+			exact(h, took[0], RogueConfig.PUNCH_DAMAGE[0][0], "Draining Touch Haymaker");
+			exact(h, took[1], RogueConfig.PUNCH_DAMAGE[1][0], "Awakened Haymaker");
+			exact(h, took[2], RogueConfig.GRAPPLE_DAMAGE[0], "Draining Touch Grapple Throw");
+			exact(h, took[3], RogueConfig.GRAPPLE_DAMAGE[1], "Awakened Grapple Throw");
 			h.succeed();
 		});
+	}
+
+	private static void exact(GameTestHelper h, float took, float want, String what) {
+		h.assertTrue(Math.abs(took - want) < 0.01f, what + " took " + took + ", want exactly " + want);
 	}
 
 	private static void lands(GameTestHelper h, ServerPlayer p, boolean grapple, float[] took, int slot, int start) {

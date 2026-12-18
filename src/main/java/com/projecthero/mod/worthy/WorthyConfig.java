@@ -38,7 +38,7 @@ public final class WorthyConfig {
 	public static final double MJOLNIR_MELEE = 17.0;
 	public static final double STORMBREAKER_MELEE = 18.0;
 	/** Mjolnir's own item bonus (ThorKit.MJOLNIR_ITEM_BONUS) -- what the melee modifier makes up the difference from. */
-	public static final double MJOLNIR_ITEM_BONUS = 10.0;
+	public static final double MJOLNIR_ITEM_BONUS = 8.0; // v0.18.7: Mjolnir swings for 9
 
 	/** The Stormbreaker versions of the shared moves hit this much harder (the axe is the heavier weapon). */
 	public static final float AXE_BONUS = 1.0f;
