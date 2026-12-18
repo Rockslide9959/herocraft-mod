@@ -61,6 +61,11 @@ public class GambitSuitItem extends ArmorItem {
 		output.accept(BOOTS);
 	}
 
+	/**
+	 * The flat suit, drawn over the wearer's own skin. v0.18.7: borrowed from PlanetMinecraft (the user's pick, ships publicly),
+	 * "Gambit | MCU" by outofspace2, https://www.planetminecraft.com/skin/gambit-mcu/ -- head, face and bare skin removed
+	 * ({@code scratchpad/gambit/make_gambit_suit_v2.js}).
+	 */
 	public static net.minecraft.resources.ResourceLocation texture(boolean slim) {
 		return ProjectHeroMod.id("textures/entity/gambit/suit_" + (slim ? "slim" : "wide") + ".png");
 	}

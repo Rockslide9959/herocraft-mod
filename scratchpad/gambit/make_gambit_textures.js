@@ -158,7 +158,7 @@ function skin(slim) {
 			return mul(grain(BLACK, 0.12), k * fold * 1.1);
 		});
 	}
-	im.save(path.join(OUT, slim ? 'suit_slim.png' : 'suit_wide.png'));
+	// v0.18.7: the suit comes from make_gambit_suit_v2.js now (the PlanetMinecraft skin); not overwritten here
 }
 skin(false);
 skin(true);
@@ -198,7 +198,7 @@ const BOXES = {
 			for (let y = 0; y < fh * 2; y++) for (let x = 0; x < fw * 2; x++) im.set(fx * 2 + x, fy * 2 + y, mul(mats[m](x, y, fw * 2, fh * 2), k));
 		}
 	}
-	im.save(path.join(OUT, 'coat.png'));
+	// v0.18.7: coat.png comes from make_gambit_suit_v2.js now (the new flowing coat); not overwritten here
 }
 
 // ------------------------------------------------------------------ cards
