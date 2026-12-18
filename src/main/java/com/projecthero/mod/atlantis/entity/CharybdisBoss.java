@@ -1225,19 +1225,15 @@ public class CharybdisBoss extends Monster implements GeoEntity, BigHitboxes.Big
 		tag.putByte("BeastPhase", (byte) phase());
 		tag.putInt("Gulps", gulps);
 		// her body's path, so a reloaded chunk brings her back coiled where she was, not straightened out
+		// doubles, not floats: far from the origin (CI runs tests at x ~ -11,500,000) a float is only good to about a block
 		List<Vec3> path = spine.path();
-		float[] xyz = new float[path.size() * 3];
-		for (int i = 0; i < path.size(); i++) {
-			Vec3 v = path.get(i);
-			xyz[i * 3] = (float) v.x;
-			xyz[i * 3 + 1] = (float) v.y;
-			xyz[i * 3 + 2] = (float) v.z;
-		}
 		net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-		for (float f : xyz) {
-			list.add(net.minecraft.nbt.FloatTag.valueOf(f));
+		for (Vec3 v : path) {
+			list.add(net.minecraft.nbt.DoubleTag.valueOf(v.x));
+			list.add(net.minecraft.nbt.DoubleTag.valueOf(v.y));
+			list.add(net.minecraft.nbt.DoubleTag.valueOf(v.z));
 		}
-		tag.put("Spine", list);
+		tag.put("SpineD", list);
 	}
 
 	@Override
@@ -1253,11 +1249,16 @@ public class CharybdisBoss extends Monster implements GeoEntity, BigHitboxes.Big
 			bar.setName(Component.translatable("projecthero.atlantis.charybdis.enraged_bar").withStyle(ChatFormatting.RED));
 		}
 		gulps = tag.getInt("Gulps");
-		net.minecraft.nbt.ListTag list = tag.getList("Spine", net.minecraft.nbt.Tag.TAG_FLOAT);
+		net.minecraft.nbt.ListTag list = tag.getList("SpineD", net.minecraft.nbt.Tag.TAG_DOUBLE);
+		boolean doubles = list.size() >= 6;
+		if (!doubles) {
+			list = tag.getList("Spine", net.minecraft.nbt.Tag.TAG_FLOAT); // a save from before the doubles
+		}
 		if (list.size() >= 6) {
 			List<Vec3> path = new java.util.ArrayList<>();
 			for (int i = 0; i + 2 < list.size(); i += 3) {
-				path.add(new Vec3(list.getFloat(i), list.getFloat(i + 1), list.getFloat(i + 2)));
+				path.add(doubles ? new Vec3(list.getDouble(i), list.getDouble(i + 1), list.getDouble(i + 2))
+						: new Vec3(list.getFloat(i), list.getFloat(i + 1), list.getFloat(i + 2)));
 			}
 			spine.load(path);
 		}

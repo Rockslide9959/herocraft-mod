@@ -663,14 +663,15 @@ public final class Contagion {
 
 	/** Removes every loaded Contagion robot / spire. */
 	public static int removeUnits(ServerLevel level) {
-		int n = 0;
+		// v0.18.7: collect first, then discard -- discarding while walking getAllEntities() could hand back a null (NPE on CI)
+		List<Entity> units = new java.util.ArrayList<>();
 		for (Entity e : level.getAllEntities()) {
-			if (e.getTags().contains(UNIT_TAG)) {
-				e.discard();
-				n++;
+			if (e != null && e.getTags().contains(UNIT_TAG)) {
+				units.add(e);
 			}
 		}
-		return n;
+		units.forEach(Entity::discard);
+		return units.size();
 	}
 
 	/** Orphan guard: a Contagion unit loading while there is no Contagion (stopped, or beaten) goes away. */
