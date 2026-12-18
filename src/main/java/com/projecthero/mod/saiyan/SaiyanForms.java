@@ -516,7 +516,7 @@ public final class SaiyanForms {
 		return powerDown(p);
 	}
 
-	/** Back to Base, free (also the forced resets: the moon, the Trials). A Great Ape can't until its time is up; a Golden one can. */
+	/** Back to Base, free (also the forced resets such as the moon; the Trials use {@link #freshStart}). A Great Ape can't until its time is up; a Golden one can. */
 	public static boolean powerDown(ServerPlayer p) {
 		SaiyanForm f = Saiyan.form(p);
 		if (f == SaiyanForm.BASE) {
@@ -538,6 +538,37 @@ public final class SaiyanForms {
 		sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 1.0f);
 		p.displayClientMessage(Component.translatable("message.projecthero.saiyan.power_down").withStyle(ChatFormatting.GRAY), true);
 		return true;
+	}
+
+	/**
+	 * v0.18.7 (user: "No, clear it in Trials"): the Trials reset between matches and on the way in or out. Back to Base like {@link #powerDown}, but a top form
+	 * starts no recovery, and any Exhausted state, staged recovery or Ki-out lockout left over is cleared, so every match starts fresh. The other forced
+	 * resets (the moon) keep going through {@link #powerDown}.
+	 */
+	public static void freshStart(ServerPlayer p) {
+		SaiyanForm f = Saiyan.form(p);
+		if (topForm(f)) {
+			set(p, SaiyanForm.BASE);
+			sound(p, SaiyanSounds.POWER_DOWN, 0.8f, 1.0f);
+		} else if (f != SaiyanForm.BASE) {
+			powerDown(p);
+		}
+		SaiyanState s = Saiyan.state(p);
+		if (s == null || !s.hasPower) {
+			return;
+		}
+		if (s.progress.containsKey(EXHAUSTED) || s.progress.containsKey(RECOVERY) || s.progress.containsKey(LOCKOUT)) {
+			boolean wasExhausted = exhaustedTicks(p) > 0;
+			SaiyanState n = s.copy();
+			n.progress.remove(EXHAUSTED);
+			n.progress.remove(RECOVERY);
+			n.progress.remove(LOCKOUT);
+			Saiyan.save(p, n);
+			if (wasExhausted) {
+				p.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+				p.removeEffect(MobEffects.WEAKNESS);
+			}
+		}
 	}
 
 	/** v0.18.3: how long no form can be entered after running out of Ki in {@code form}. v0.18.7: the top forms have the staged recovery instead. */

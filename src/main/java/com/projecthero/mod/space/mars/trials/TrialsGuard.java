@@ -158,9 +158,7 @@ public final class TrialsGuard {
 	private static final List<Step> BASE = List.of(
 			step("Saiyan", p -> {
 				com.projecthero.mod.saiyan.Saiyan.clearTransient(p); // a Great Ape first: powerDown refuses one
-				if (com.projecthero.mod.saiyan.Saiyan.transformed(p)) {
-					com.projecthero.mod.saiyan.SaiyanForms.powerDown(p);
-				}
+				com.projecthero.mod.saiyan.SaiyanForms.freshStart(p); // v0.18.7 (user): no Exhausted or staged recovery carried into a match
 			}),
 			step("Shazam", p -> com.projecthero.mod.shazam.Shazam.forceUntransform(p)),
 			step("Sentry", p -> {

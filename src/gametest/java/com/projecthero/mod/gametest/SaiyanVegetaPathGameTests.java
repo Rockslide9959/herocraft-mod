@@ -253,6 +253,27 @@ public class SaiyanVegetaPathGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.7 (user: "No, clear it in Trials"): the Trials reset out of a top form starts no recovery, and one already running is cleared too. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void aTrialsResetLeavesNoRecovery(GameTestHelper helper) {
+		ServerPlayer p = prince(helper, SaiyanForm.ULTRA_EGO);
+		com.projecthero.mod.space.mars.trials.TrialsGuard.toBase(p);
+		helper.assertTrue(Saiyan.form(p) == SaiyanForm.BASE, "back to Base");
+		helper.assertTrue(SaiyanForms.exhaustedTicks(p) == 0 && SaiyanForms.recoveryTicks(p) == 0 && SaiyanForms.lockoutTicks(p) == 0,
+				"no Exhausted, recovery or lockout after the Trials reset");
+		helper.assertTrue(SaiyanForms.refusal(p, SaiyanForm.ULTRA_EGO) == null, "Ultra Ego open for the next match");
+		SaiyanForms.set(p, SaiyanForm.ULTRA_EGO);
+		SaiyanForms.powerDownByHand(p); // Shift+H mid-match: the recovery runs...
+		helper.assertTrue(SaiyanForms.recoveryTicks(p) > 0 && SaiyanForms.exhaustedTicks(p) > 0, "Shift+H still starts it");
+		com.projecthero.mod.space.mars.trials.TrialsGuard.toBase(p); // ...until the match ends
+		helper.assertTrue(SaiyanForms.exhaustedTicks(p) == 0 && SaiyanForms.recoveryTicks(p) == 0, "the next match starts fresh");
+		helper.assertTrue(!p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "the Exhausted slowness is gone");
+		SaiyanForms.set(p, SaiyanForm.ULTRA_EGO);
+		SaiyanForms.powerDown(p); // other forced resets (the moon) keep starting it
+		helper.assertTrue(SaiyanForms.recoveryTicks(p) == com.projecthero.mod.saiyan.SaiyanConfig.RECOVERY, "the moon's reset still starts the recovery");
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "saiyanApeControl", timeoutTicks = 260)
 	public void thePrincesGreatApeNeverSurges(GameTestHelper helper) {
 		ServerPlayer p = prince(helper, SaiyanForm.BASE);
