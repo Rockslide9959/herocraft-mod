@@ -1,0 +1,3 @@
+Draining Touch Haymaker 1 awakened=false took 6.4000015
+Awakened Haymaker 1 awakened=true took 17.0
+Awakened Flying Punch awakened=true took 19.0

@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.2: every Ranger hit goes through {@link #hit}: the mod-wide target rules ({@link HeroTargets}: never yourself, a
  * squadmate or a friendly pet; players only with PvP on), the Ranger's damage scale (Super Charge x1.25, Team Bond +5% each),
- * the per-hit cap (30, Super 36), and the boss rule (at most 8% of a boss's max health a hit, 15% from a Zord Strike, never
+ * the per-hit cap (45, Super 56 since the v0.18.7 balance), and the boss rule (at most 8% of a boss's max health a hit, 15% from a Zord Strike, never
  * knocked about).
  */
 public final class RangerCombat {

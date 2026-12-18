@@ -110,7 +110,7 @@ public class ZordEntity extends Mob implements GeoEntity {
 		return Mob.createMobAttributes()
 				.add(Attributes.MAX_HEALTH, 320.0)
 				.add(Attributes.MOVEMENT_SPEED, 0.32)
-				.add(Attributes.ARMOR, 10.0)
+				.add(Attributes.ARMOR, 16.0) // v0.18.7 balance: the Attack Titan's 16 / 6 (was 10 / 6)
 				.add(Attributes.ARMOR_TOUGHNESS, 6.0)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
 				.add(Attributes.STEP_HEIGHT, 2.1)
@@ -137,11 +137,13 @@ public class ZordEntity extends Mob implements GeoEntity {
 	/** Health, speed, size and the seat, per Zord (blocks; the model faces -Z, so the seat's z is forward). */
 	public static double maxHealthOf(Kind k) {
 		return switch (k) {
-			case TREX -> 340;
-			case PARA -> 260;
-			case STEGO -> 400;
-			case RAPTOR -> 240;
-			case TRICERA -> 360;
+			// v0.18.7 balance (user: Zords "on par with the titan shifter"): the Titan bodies' health -- T-Rex = the Attack Titan,
+			// Stego = the Armoured, Tricera = the Beast, Para / Raptor = the Female (was 340 / 260 / 400 / 240 / 360)
+			case TREX -> 400;
+			case PARA -> 360;
+			case STEGO -> 640;
+			case RAPTOR -> 360;
+			case TRICERA -> 480;
 		};
 	}
 

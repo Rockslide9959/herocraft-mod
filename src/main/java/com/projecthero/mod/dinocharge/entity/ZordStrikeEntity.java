@@ -55,7 +55,8 @@ public class ZordStrikeEntity extends Entity {
 		}
 	}
 
-	public static final float DAMAGE = 28f;
+	/** v0.18.7 balance: 40 (was 28), Super Soldier's ultimate level; Super Charge x1.25 = 50. */
+	public static final float DAMAGE = 40f;
 
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ZordStrikeEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Boolean> SUPER = SynchedEntityData.defineId(ZordStrikeEntity.class, EntityDataSerializers.BOOLEAN);

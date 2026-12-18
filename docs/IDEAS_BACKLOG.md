@@ -19,8 +19,8 @@ Proposed 2026-12-18 by the v0.18.7 Rangers release review. None of these are bui
 
 - **Own sound set** (medium): every Ranger, Zord and Megazord sound is a vanilla one (ravager roar, trident, note block);
   a morph sting, a Zord roar per dinosaur and a Megazord servo/footstep set would sell it more than anything else.
-- **On-foot damage up to the A-tier table** (small): foot moves hit 11-14 (City tier, cap 30) while other Hero-Tier
-  powers hit 15-24, so the five Rangers feel weak until they get in a Zord.
+- ~~On-foot damage up to the A-tier table~~ **done differently in v0.18.7**: the user picked "on par with Miraculous and
+  Super Soldier" (foot moves 12-15, Zord Strike 40, cap 45, plus 20 armour + Resistance I). DINO_CHARGE_DESIGN.md section 14.
 - **Morph sequence** (medium): the morph is a flash and a suit swap; a short show-style sequence (Energem glow, suit
   forming from the chest out, helmet visor last) would make "Energize!" feel like an event.
 - **Megazord formation cinematic polish** (medium): Zords fly into place, but there's no camera pull-back or

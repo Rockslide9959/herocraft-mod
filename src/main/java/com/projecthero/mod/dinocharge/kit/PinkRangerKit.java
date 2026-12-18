@@ -95,8 +95,8 @@ public final class PinkRangerKit extends RangerKit {
 		LivingEntity t = RangerCombat.aimed(p, 4.5);
 		if (t != null) {
 			// half the armour ignored: the armour's usual cut on 14, given back
-			float pierce = Math.min(6f, t.getArmorValue() * 0.5f * 14f / 25f);
-			RangerCombat.hit(p, t, p.position(), 14f + pierce, 0.8, 0.1);
+			float pierce = Math.min(6f, t.getArmorValue() * 0.5f * 15f / 25f);
+			RangerCombat.hit(p, t, p.position(), 15f + pierce, 0.8, 0.1);
 		}
 	}
 
@@ -109,7 +109,7 @@ public final class PinkRangerKit extends RangerKit {
 		weapon(p, WEAPON_OWN, 20);
 		sound(p, SoundEvents.GRINDSTONE_USE, 1f, 1.0f);
 		for (LivingEntity e : RangerCombat.cone(p, 3.5, 45.0)) {
-			RangerCombat.hit(p, e, p.position(), 12f, 0.2, 1.3);
+			RangerCombat.hit(p, e, p.position(), 14f, 0.2, 1.3);
 		}
 	}
 
@@ -120,7 +120,7 @@ public final class PinkRangerKit extends RangerKit {
 		cd(p, HORN_CHARGE);
 		anim(p, ANIM_DASH);
 		sound(p, SoundEvents.RAVAGER_STEP, 1f, 1.2f);
-		dash(p, flatLook(p), 1.0, 10, e -> RangerCombat.hit(p, e, p.position(), 12f, 1.8, 0.5));
+		dash(p, flatLook(p), 1.0, 10, e -> RangerCombat.hit(p, e, p.position(), 13f, 1.8, 0.5));
 	}
 
 	private void dive(ServerPlayer p) {
@@ -139,7 +139,7 @@ public final class PinkRangerKit extends RangerKit {
 			sound(q, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.3f);
 			AbilityHelpers.launchSelf(q, q.getDeltaMovement().add(0, 0.7, 0));
 			Rangers.safeLanding(q);
-			burst(q, q.position(), 3.0, 12f, 0.6, 0.8);
+			burst(q, q.position(), 3.0, 13f, 0.6, 0.8);
 		});
 	}
 
@@ -156,7 +156,7 @@ public final class PinkRangerKit extends RangerKit {
 				sound(q, SoundEvents.GRINDSTONE_USE, 0.6f, 1.6f);
 				RangerCombat.ring(q, q.position(), 3.0);
 				for (LivingEntity e : RangerCombat.around(q, q.position().add(0, 1, 0), 3.0)) {
-					RangerCombat.hit(q, e, q.position(), 5f, 0.3, 0.0);
+					RangerCombat.hit(q, e, q.position(), 6f, 0.3, 0.0);
 				}
 			});
 		}
@@ -214,7 +214,7 @@ public final class PinkRangerKit extends RangerKit {
 		level(p).sendParticles(dirt, p.getX(), p.getY() + 0.1, p.getZ(), 80, 3, 0.1, 3, 0.2);
 		RangerCombat.ring(p, p.position(), 6.0);
 		for (LivingEntity e : RangerCombat.around(p, p.position(), 6.0)) {
-			if (e.onGround() && RangerCombat.hit(p, e, p.position(), 11f, 0.3, 0.4)) {
+			if (e.onGround() && RangerCombat.hit(p, e, p.position(), 12f, 0.3, 0.4)) {
 				RangerCombat.effect(e, MobEffects.MOVEMENT_SLOWDOWN, 100, 1);
 			}
 		}
