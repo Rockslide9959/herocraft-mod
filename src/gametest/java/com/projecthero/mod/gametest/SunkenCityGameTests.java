@@ -211,7 +211,7 @@ public class SunkenCityGameTests implements FabricGameTest {
 			}
 			helper.assertFalse(allRight, "the valves don't start solved");
 			// people
-			List<AtlanteanSoldier> soldiers = level.getEntitiesOfClass(AtlanteanSoldier.class, box, Entity::isAlive);
+			List<AtlanteanSoldier> soldiers = level.getEntitiesOfClass(AtlanteanSoldier.class, box, m -> m.isAlive() && m.skin() != AtlanteanSoldier.Skin.CHANTER); // the Maw's chanters are checked below
 			helper.assertTrue(soldiers.size() >= AtlantisBuilder.SOLDIERS.length - 2, "the city's soldiers (" + soldiers.size() + ")");
 			helper.assertTrue(soldiers.stream().allMatch(m -> m.isPersistenceRequired() && m.getMainHandItem().is(net.minecraft.world.item.Items.TRIDENT)), "persistent, trident-armed");
 			helper.assertTrue(soldiers.stream().filter(m -> m.skin() == AtlanteanSoldier.Skin.CAPTAIN).count() == 1, "one Tide Captain");
