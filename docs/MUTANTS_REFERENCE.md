@@ -38,16 +38,18 @@ The Bone Claw Serum has no recipe any more. The item still works.
 | Melee | +5 | +12 |
 | Damage taken | -20% | -60% |
 | Fall damage | -50% | none |
-| R | 80% | full; third hit launches, drops a shield |
-| Z | Ground Slam, 12 | Meteor Slam, 24 plus 10 around it |
-| Shift+Z | Life-Force Nova | Everyone at Once |
-| X | Power Dive 9.6 | Flying Punch 16, 20 blocks |
-| Shift+X | Brawler Roll | Liftoff |
+| R | 6.4 / 6.4 / 11.2 | 17 / 17 / 19; third hit launches, drops a shield |
+| G gloves on | Grapple Throw 8 | Grapple Throw 15 |
+| Z | Ground Slam, 12 | Meteor Slam, 24 plus 15 around it |
+| Shift+Z | Life-Force Nova | Everyone at Once, dive 50 plus 18 around |
+| X | Power Dive 9.6 | Flying Punch 19, 20 blocks |
+| Shift+X | Brawler Roll | Liftoff, 14 around |
+| Shift+C | Wrecking Throw 10 | Wrecking Throw 16 |
 | Flight | no | 17 / 45 / 65 |
 
 She awakens after filling the meters of 10 kinds of mob, then **Totally Drains** a boss (25% health or less). Anything with 150 or more max health, or on the mod's boss list, counts as a boss.
 
-**Moves (v0.18.5 rework, `docs/ROGUE_MOVESET_PROPOSAL.md`):** R 8, 8, 14 (2 s). G held up to 4 s: 2.5 a pulse (every 10 ticks, 8 Awakened), heals 2.5, meter +25 a pulse; let go to throw; gloves on it is Grapple Throw (10). Z (16 s). Shift+Z Nova 3 s aura 3 per half second, 6 blocks (90 s) / Everyone at Once: every held move at 75% then a 40 + 12 dive (120 s). X (6 s / 5 s), through 3. Shift+X roll 0.4 s untouchable, +4 next hit (4 s) / Liftoff 8 around, then flight (8 s). C the selected stolen move. Shift+C Wrecking Throw, the Geokinesis boulder with the aimed block, 10 / 14 (8 s), or throws whoever she holds. V gloves. Shift+V psyche wheel.
+**Moves (v0.18.5 rework, `docs/ROGUE_MOVESET_PROPOSAL.md`; v0.18.7 Awakened damage raised to the A-tier powers Shazam / Vision, Draining Touch unchanged; each number is `{Draining Touch, Awakened}` in `RogueConfig`):** R 6.4, 6.4, 11.2 / Awakened 17, 17, 19 (2 s). G held up to 4 s: 2.5 a pulse (every 10 ticks, 8 Awakened), heals 2.5, meter +25 a pulse; let go to throw; gloves on it is Grapple Throw (8 / 15). Z Ground Slam 12 / Meteor Slam 24 + 15 within 4 blocks (16 s). Shift+Z Nova 3 s aura 3 per half second, 6 blocks (90 s) / Everyone at Once: every held move at 75% then a 50 + 18 dive (120 s). X 9.6 / Flying Punch 19 (6 s / 5 s), through 3. Shift+X roll 0.4 s untouchable, +4 next hit (4 s) / Liftoff 14 around, then flight (8 s). C the selected stolen move. Shift+C Wrecking Throw, the Geokinesis boulder with the aimed block, 10 / 16 within 3 blocks (8 s), or throws whoever she holds. V gloves. Shift+V psyche wheel.
 
 **Gloves off:** +1.5 damage and 1.5 healing per punch; every touch slows 1 s and fills the target's meter. Squadmates, her pets and villagers touching her lose 1 a second, never below 4 health. This ignores squad friendly fire on purpose, but not creative mode or a server without PvP. Grabbing and stealing follow the normal friendly fire rules (`HeroTargets.canHarm`). **Gloves on:** no absorbing at all.
 

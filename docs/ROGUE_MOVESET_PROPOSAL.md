@@ -76,19 +76,21 @@ her screen edges tint the psyche's colour.
 
 ## The keys
 
-Damage is in health points (2 = one heart). **Draining Touch** numbers are 80% of Awakened ones for R, X and Z (as now).
+Damage is in health points (2 = one heart). **Draining Touch** numbers used to be 80% of Awakened ones for R, X and Z. v0.18.7: the
+Awakened numbers were raised to match the A-tier powers Shazam and Vision (user: "Rogues awakened damage should match abilities like
+Shazam and Vision"); Draining Touch kept its old numbers, now set on their own.
 
 | Key | Draining Touch | Awakened | Damage / cooldown | From |
 |---|---|---|---|---|
 | Left click | Brawler punches. Bare: +1.5 damage, heal 1.5, meter +12, 1 s slow | Same, stronger body | vanilla + melee bonus 5 / 12 | Brawler style; Discord touch slow |
-| **R** | **Southern Haymaker**: 3-hit combo, third hit launches | Third hit sends them flying 8 blocks and breaks their guard | 6.4 / 6.4 / 11.2 → 8 / 8 / 14; 2 s | Current kit (kept); Southern brawler |
-| **G** | **Draining Grab**: hold to drain (up to 4 s), heals her, meter +50/s; release throws. On a target at 25% or less: **Total Drain**. Gloves on: **Grapple Throw** (grab and slam, no drain) | Same, drains 25% faster, throw goes twice as far | drain 10 over 2 s (as now), throw 10; 12 s | Skin contact, Ms. Marvel; Discord gloves toggle + permanent absorb |
-| **Z** | **Ground Slam**: grab and slam them into the ground | **Meteor Slam**: carry them up and dive them into the ground | 12 → 24 + 10 around; 16 s | Current kit (kept); Ms. Marvel strength |
-| **Shift+Z (ult)** | **Life-Force Nova**: gloves come off, 3 s aura drains everything within 6 blocks, heals her half of it, every meter +60, all slowed | **Everyone at Once**: she rises glowing every psyche's colour, fires all her borrowed and permanent moves at the target area at 75% power over 2.5 s, then a flying-punch dive with a 6-block shockwave | Nova 18 over 3 s; Everyone: each move ×0.75 then 40 + 12 around; 90 s / 120 s | The psyches all at once (comics); life-force drain |
-| **X** | **Power Dive**: low charging dash, fist first | **Flying Punch**: 20-block flight dash fist first, goes through up to 3 targets, huge knockback | 9.6 → 16; 6 s / 5 s | The iconic flying punch; current kit |
-| **Shift+X** | **Brawler Roll**: 4-block dodge, 0.4 s untouchable, next punch within 2 s +4 | **Liftoff**: launch 12 blocks straight up into flight, shockwave knocks nearby up | roll –; liftoff 8 around; 4 s / 8 s | Brawler style; Ms. Marvel flight |
+| **R** | **Southern Haymaker**: 3-hit combo, third hit launches | Third hit sends them flying 8 blocks and breaks their guard | 6.4 / 6.4 / 11.2 → 17 / 17 / 19 (v0.18.7, was 8 / 8 / 14); 2 s | Current kit (kept); Southern brawler |
+| **G** | **Draining Grab**: hold to drain (up to 4 s), heals her, meter +50/s; release throws. On a target at 25% or less: **Total Drain**. Gloves on: **Grapple Throw** (grab and slam, no drain) | Same, drains 25% faster, throw goes twice as far | drain 10 over 2 s (as now); Grapple Throw 8 → 15 (v0.18.7, was 10 both); 12 s | Skin contact, Ms. Marvel; Discord gloves toggle + permanent absorb |
+| **Z** | **Ground Slam**: grab and slam them into the ground | **Meteor Slam**: carry them up and dive them into the ground | 12 → 24 + 15 around (v0.18.7, was + 10); 16 s | Current kit (kept); Ms. Marvel strength |
+| **Shift+Z (ult)** | **Life-Force Nova**: gloves come off, 3 s aura drains everything within 6 blocks, heals her half of it, every meter +60, all slowed | **Everyone at Once**: she rises glowing every psyche's colour, fires all her borrowed and permanent moves at the target area at 75% power over 2.5 s, then a flying-punch dive with a 6-block shockwave | Nova 18 over 3 s; Everyone: each move ×0.75 then 50 + 18 around (v0.18.7, was 40 + 12); 90 s / 120 s | The psyches all at once (comics); life-force drain |
+| **X** | **Power Dive**: low charging dash, fist first | **Flying Punch**: 20-block flight dash fist first, goes through up to 3 targets, huge knockback | 9.6 → 19 (v0.18.7, was 16); 6 s / 5 s | The iconic flying punch; current kit |
+| **Shift+X** | **Brawler Roll**: 4-block dodge, 0.4 s untouchable, next punch within 2 s +4 | **Liftoff**: launch 12 blocks straight up into flight, shockwave knocks nearby up | roll –; liftoff 14 around (v0.18.7, was 8); 4 s / 8 s | Brawler style; Ms. Marvel flight |
 | **C** | **Psyche Strike**: use the selected borrowed or permanent move | Same | the move's own damage and cooldown (current list) | Borrowed powers (current C, kept) |
-| **Shift+C** | **Wrecking Throw**: tear up the block in front (or throw who she's holding) and hurl it | Bigger chunk, 3-block splash | 10 → 14 + 6 splash; 8 s | Throwing Sentinel parts and cars (cartoon, films) |
+| **Shift+C** | **Wrecking Throw**: tear up the block in front (or throw who she's holding) and hurl it | Bigger chunk, 3-block splash | 10 → 16 to everything within 3 blocks (v0.18.7, was 14); 8 s | Throwing Sentinel parts and cars (cartoon, films) |
 | **V** | **Gloves** on / off | Same | 0.5 s | The gloves; Discord toggle |
 | **Shift+V** | **Psyche wheel** (Green Lantern style): pick the move C uses from 3 borrowed + up to 4 permanent; Memories page in the middle; Shift-click to let a psyche go | Same | – | The psyches; Discord selection menu |
 | Space ×2 | – | Flight on / off (as now, 17 / 45 / 65) | – | Ms. Marvel |

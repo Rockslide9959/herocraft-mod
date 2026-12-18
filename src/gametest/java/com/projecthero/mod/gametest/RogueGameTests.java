@@ -318,4 +318,87 @@ public class RogueGameTests implements FabricGameTest {
 		h.assertTrue(RogueSteal.keep(p, "hero/iron_man", "an old save") && Rogue.held(p).equals("hero/iron_man") && RogueSteal.usable(p), "an old psyche plays");
 		h.succeed();
 	}
+
+	private static void is(GameTestHelper h, float got, float want, String what) {
+		h.assertTrue(Math.abs(got - want) < 0.001f, what + ": " + got + ", want " + want);
+	}
+
+	private static void inBand(GameTestHelper h, float v, float lo, float hi, String what) {
+		h.assertTrue(v >= lo && v <= hi, what + " " + v + " is outside " + lo + "-" + hi);
+	}
+
+	/** v0.18.7 (user: "Rogues awakened damage should match abilities like Shazam and Vision"): Awakened is in the A-tier bands, Draining Touch unchanged. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void awakenedHitsLikeTheATierPowers(GameTestHelper h) {
+		// Awakened: the new numbers, inside the bands (regular 15-24, area 11-18, strong 22-28, ultimate up to 60)
+		is(h, RogueConfig.PUNCH_DAMAGE[1][0], 17f, "R 1");
+		is(h, RogueConfig.PUNCH_DAMAGE[1][1], 17f, "R 2");
+		is(h, RogueConfig.PUNCH_DAMAGE[1][2], 19f, "R 3");
+		is(h, RogueConfig.GRAPPLE_DAMAGE[1], 15f, "Grapple Throw");
+		is(h, RogueConfig.SLAM_DAMAGE, 24f, "Meteor Slam");
+		is(h, RogueConfig.SLAM_SPLASH, 15f, "Meteor Slam splash");
+		is(h, RogueConfig.SURGE_PUNCH, 50f, "Everyone at Once dive");
+		is(h, RogueConfig.SURGE_SPLASH, 18f, "Everyone at Once shockwave");
+		is(h, RogueConfig.DIVE_DAMAGE[1], 19f, "Flying Punch");
+		is(h, RogueConfig.LIFTOFF_DAMAGE, 14f, "Liftoff");
+		is(h, RogueConfig.WRECK_DAMAGE[1], 16f, "Wrecking Throw");
+		h.assertTrue(RogueConfig.MELEE_BONUS[1] == 12, "melee bonus");
+		for (float v : RogueConfig.PUNCH_DAMAGE[1]) {
+			inBand(h, v, 15, 24, "Haymaker");
+		}
+		inBand(h, RogueConfig.GRAPPLE_DAMAGE[1], 15, 24, "Grapple Throw");
+		inBand(h, RogueConfig.DIVE_DAMAGE[1], 15, 24, "Flying Punch");
+		inBand(h, RogueConfig.SLAM_DAMAGE, 22, 28, "Meteor Slam");
+		inBand(h, RogueConfig.SLAM_SPLASH, 11, 18, "Meteor Slam splash");
+		inBand(h, RogueConfig.LIFTOFF_DAMAGE, 11, 18, "Liftoff");
+		inBand(h, RogueConfig.WRECK_DAMAGE[1], 11, 18, "Wrecking Throw");
+		inBand(h, RogueConfig.SURGE_SPLASH, 11, 18, "Everyone at Once shockwave");
+		inBand(h, RogueConfig.SURGE_PUNCH, 30, 60, "Everyone at Once dive");
+		// Draining Touch: exactly what it was (80% of the old Awakened 8 / 8 / 14, 10 and 16)
+		is(h, RogueConfig.PUNCH_DAMAGE[0][0], 6.4f, "Draining Touch R 1");
+		is(h, RogueConfig.PUNCH_DAMAGE[0][1], 6.4f, "Draining Touch R 2");
+		is(h, RogueConfig.PUNCH_DAMAGE[0][2], 11.2f, "Draining Touch R 3");
+		is(h, RogueConfig.GRAPPLE_DAMAGE[0], 8f, "Draining Touch Grapple Throw");
+		is(h, RogueConfig.SLAM_GROUND_DAMAGE, 12f, "Ground Slam");
+		is(h, RogueConfig.DIVE_DAMAGE[0], 9.6f, "Power Dive");
+		is(h, RogueConfig.WRECK_DAMAGE[0], 10f, "Draining Touch Wrecking Throw");
+		h.assertTrue(RogueConfig.MELEE_BONUS[0] == 5, "Draining Touch melee bonus");
+		h.succeed();
+	}
+
+	/** v0.18.7: the first Haymaker punch and the Grapple Throw land their own number in each step (a fresh armourless Ravager per hit, gloves on). */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void punchesAndThrowsLandTheirNumbers(GameTestHelper h) {
+		ServerPlayer touch = rogue(h), awake = rogue(h);
+		Rogue.awaken(awake);
+		h.assertTrue(!Rogue.awakened(touch) && Rogue.awakened(awake), "one of each");
+		lands(h, touch, false, RogueConfig.PUNCH_DAMAGE[0][0], 0);
+		lands(h, awake, false, RogueConfig.PUNCH_DAMAGE[1][0], 25);
+		lands(h, touch, true, RogueConfig.GRAPPLE_DAMAGE[0], 50);
+		lands(h, awake, true, RogueConfig.GRAPPLE_DAMAGE[1], 75);
+		h.runAfterDelay(110, h::succeed);
+	}
+
+	private static void lands(GameTestHelper h, ServerPlayer p, boolean grapple, float want, int start) {
+		h.runAfterDelay(start + 1, () -> {
+			Mob target = h.spawnWithNoFreeWill(EntityType.RAVAGER, AT);
+			p.moveTo(target.getX() - 2.0, target.getY(), target.getZ(), -90f, 0f);
+			float before = target.getHealth();
+			if (grapple) {
+				RogueMoves.grip(p, target, true);
+			} else {
+				h.assertTrue(RogueMoves.use(p, RogueMoves.HAYMAKER), "the Haymaker starts");
+			}
+			int until = grapple ? RogueConfig.GRAPPLE_THROW_AT : RogueConfig.PUNCH_HIT[0];
+			for (int t = 1; t <= until + 1; t++) {
+				h.runAfterDelay(t, () -> Rogue.tick(p));
+			}
+			h.runAfterDelay(until + 3, () -> {
+				float took = before - target.getHealth();
+				h.assertTrue(took > 0f && Math.abs(took / want - 1f) < 0.1f,
+						(Rogue.awakened(p) ? "Awakened " : "Draining Touch ") + (grapple ? "Grapple Throw" : "Haymaker") + " took " + took + ", want " + want);
+				target.discard();
+			});
+		});
+	}
 }

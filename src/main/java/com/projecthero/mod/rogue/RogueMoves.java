@@ -423,10 +423,6 @@ public final class RogueMoves {
 		}
 	}
 
-	private static float scale(ServerPlayer p) {
-		return Rogue.awakened(p) ? 1f : RogueConfig.TOUCH_FACTOR;
-	}
-
 	private static void tickPunch(ServerPlayer p, int i, int age) {
 		if (age == RogueConfig.PUNCH_HIT[i]) {
 			Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
@@ -434,7 +430,7 @@ public final class RogueMoves {
 			for (LivingEntity e : AbilityHelpers.enemiesAround(p, eye, RogueConfig.PUNCH_RANGE)) {
 				Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
 				boolean close = e.getBoundingBox().inflate(0.4).contains(eye);
-				if (!close && to.normalize().dot(look) < 0.6 || !p.hasLineOfSight(e) || !Rogue.hit(p, e, RogueConfig.PUNCH_DAMAGE[i] * scale(p))) {
+				if (!close && to.normalize().dot(look) < 0.6 || !p.hasLineOfSight(e) || !Rogue.hit(p, e, RogueConfig.PUNCH_DAMAGE[Rogue.step(p)][i])) {
 					continue;
 				}
 				any = true;
@@ -641,7 +637,7 @@ public final class RogueMoves {
 			return;
 		}
 		if (age == RogueConfig.GRAPPLE_THROW_AT) {
-			throwHeld(p, l, RogueConfig.GRAPPLE_THROW[Rogue.step(p)], RogueConfig.GRAPPLE_DAMAGE * scale(p));
+			throwHeld(p, l, RogueConfig.GRAPPLE_THROW[Rogue.step(p)], RogueConfig.GRAPPLE_DAMAGE[Rogue.step(p)]);
 		}
 		if (age >= RogueConfig.GRAPPLE_TICKS) {
 			end(p);
