@@ -1,0 +1,321 @@
+// v0.18.7 Charybdis model showcase (bright, whole body in frame, every angle, close-ups, scale, 360 turntable). To use: copy to
+// src/client/java/com/projecthero/mod/client/CharybdisShowcase.java, add "com.projecthero.mod.client.CharybdisShowcase" to
+// fabric.mod.json client entrypoints, write run/showcase.flag = <out dir>, run node scratchpad/low_graphics_options.js run/options.txt,
+// then ./gradlew runClient. Remove both from src before committing. Encode: node scratchpad/v0187/charybdis_films_v0187.js <out>/screenshots
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.projecthero.mod.atlantis.AtlantisEntityTypes;
+import com.projecthero.mod.atlantis.entity.CharybdisBoss;
+import com.projecthero.mod.atlantis.entity.CharybdisSpine;
+import com.projecthero.mod.titanshifter.TitanType;
+import com.projecthero.mod.titanshifter.entity.TitanFormEntity;
+import com.projecthero.mod.titanshifter.entity.TitanShifterEntities;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/CharybdisShowcase.v0187.java.txt. */
+public final class CharybdisShowcase implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick, lastServerTick = -1;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+	static final BlockPos S = new BlockPos(0, 80, 0);
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("showcase.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(CharybdisShowcase::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "showcase-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[SHOWCASE] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static Vec3 studio(double x, double y, double z) {
+		return new Vec3(S.getX() + x, S.getY() + y, S.getZ() + z);
+	}
+
+	static CharybdisBoss beast(ServerPlayer p) {
+		var l = p.serverLevel().getEntitiesOfClass(CharybdisBoss.class, new AABB(S).inflate(200), e -> true);
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	/** The middle of her whole body. */
+	static Vec3 centre(CharybdisBoss b) {
+		Vec3 sum = Vec3.ZERO;
+		int n = 0;
+		for (double s = 0; s <= CharybdisSpine.LENGTH; s += 2, n++) {
+			sum = sum.add(b.spine.at(s));
+		}
+		return sum.scale(1.0 / n);
+	}
+
+	/** Camera placed (server side) from her current body: fn gives { camera, look-at }. */
+	static void place(Minecraft mc, Function<CharybdisBoss, Vec3[]> fn) {
+		server(mc, p -> {
+			CharybdisBoss b = beast(p);
+			Vec3[] cl = b == null ? new Vec3[] { studio(60, 20, -60), studio(0, 8, 0) } : fn.apply(b);
+			Vec3 c = cl[0], d = cl[1].subtract(c);
+			float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+			float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.setDeltaMovement(Vec3.ZERO);
+			p.connection.teleport(c.x, c.y - 1.62, c.z, yaw, pitch);
+			p.serverLevel().getChunkSource().move(p);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(1280, 720);
+				mc.execute(CharybdisShowcase::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set(70);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.renderDistance().set(10);
+			mc.options.particles().set(ParticleStatus.MINIMAL);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.CREATIVE);
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 30, 0, false, false));
+			});
+			buildPlan(mc);
+		}
+		if (t < 50) {
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		int st = srv == null ? t : srv.getTickCount();
+		if (st == lastServerTick) {
+			return;
+		}
+		lastServerTick = st;
+		if (st % 100 == 0) {
+			System.out.println("[SHOWCASE] server tick " + st + " plan step " + planTick + "/" + PLAN.size());
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		int k = 1;
+		at(k, () -> place(mc, b -> new Vec3[] { studio(40, 20, -60), studio(-20, 6, 0) }));
+		k += 60;
+		at(k, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			// a clear glass floor high in a clear sky: a plain background from every side, and the view from below sees through it
+			for (int x = -100; x <= 40; x++) {
+				for (int z = -45; z <= 45; z++) {
+					level.setBlock(S.offset(x, -1, z), Blocks.GLASS.defaultBlockState(), 2 | 16);
+				}
+			}
+			CharybdisBoss b = AtlantisEntityTypes.CHARYBDIS.create(level);
+			// tail first: a gentle S along -x just above the floor, then the neck rising to the head (facing +x)
+			List<Vec3> pts = new ArrayList<>();
+			for (double x = -74; x <= -14; x += 0.5) {
+				double u = (x + 74) / 60.0;
+				pts.add(studio(x, 4.6 + 0.8 * u, 8 * Math.sin(u * Math.PI * 2.0)));
+			}
+			Vec3 a0 = pts.get(pts.size() - 1), head = studio(4, 17, 0);
+			Vec3 ctl = studio(-4, 6, a0.z - S.getZ());
+			for (double u = 0.02; u <= 1.0001; u += 0.02) {
+				double v = 1 - u;
+				pts.add(a0.scale(v * v).add(ctl.scale(2 * v * u)).add(head.scale(u * u)));
+			}
+			b.spine.reset(pts.get(0), new Vec3(-1, 0, 0));
+			for (Vec3 q : pts) {
+				b.spine.push(q);
+			}
+			b.moveTo(head.x, head.y - b.getBbHeight() * 0.5, head.z, -90f, 8f);
+			b.setYHeadRot(-90f);
+			b.yBodyRot = -90f;
+			b.setNoAi(true);
+			b.setPersistenceRequired();
+			level.addFreshEntity(b);
+			System.out.println("[SHOWCASE] posed, head " + b.headCentre() + " centre " + centre(b));
+		}));
+		k += 80;
+		record Still(String name, Function<CharybdisBoss, Vec3[]> cam, boolean roar) {
+		}
+		List<Still> stills = new ArrayList<>();
+		// whole body, eye level with her (she faces +x; her left is -z)
+		stills.add(new Still("sc01_front", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(62, 6, 0), c.add(0, 4, 0) }; }, false));
+		stills.add(new Still("sc02_left_side", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(0, 5, -56), c.add(0, 4, 0) }; }, false));
+		stills.add(new Still("sc03_right_side", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(0, 5, 56), c.add(0, 4, 0) }; }, false));
+		stills.add(new Still("sc04_back", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(-66, 9, 0), c.add(0, 5, 0) }; }, false));
+		stills.add(new Still("sc05_three_quarter_front", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(42, 12, -42), c.add(0, 4, 0) }; }, false));
+		stills.add(new Still("sc06_three_quarter_back", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(-42, 12, 42), c.add(0, 4, 0) }; }, false));
+		stills.add(new Still("sc07_from_above", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(0.01, 58, 0), c }; }, false));
+		stills.add(new Still("sc08_from_below", b -> { Vec3 c = centre(b); return new Vec3[] { c.add(0.01, -44, 0), c }; }, false));
+		// close-ups
+		stills.add(new Still("sc09_head_maw_closed", b -> { Vec3 h = b.headCentre(); return new Vec3[] { h.add(17, 2, -11), h }; }, false));
+		stills.add(new Still("sc10_head_maw_open", b -> { Vec3 h = b.headCentre(); return new Vec3[] { h.add(19, 1, -6), h }; }, true));
+		stills.add(new Still("sc11_purple_eyes", b -> { Vec3 h = b.headCentre(); return new Vec3[] { h.add(3, 4, -11), h.add(-1, 1.5, 0) }; }, false));
+		stills.add(new Still("sc12_back_spikes_and_fins", b -> { Vec3 q = b.spine.at(16); return new Vec3[] { q.add(12, 16, -24), q.add(-4, 0, 0) }; }, false));
+		stills.add(new Still("sc13_tail", b -> { Vec3 q = b.spine.at(CharybdisSpine.LENGTH - 4); return new Vec3[] { q.add(-12, 7, -15), q }; }, false));
+		// scale: her, a Titan and a player-sized figure, all in frame; then a closer one
+		stills.add(new Still("sc14_scale_titan_and_player", b -> { Vec3 c = centre(b); return new Vec3[] { studio(2, 8, -78), studio(-16, 8, -12) }; }, false));
+		stills.add(new Still("sc15_scale_titan_and_player_close", b -> new Vec3[] { studio(34, 5, -44), studio(15, 7, -16) }, false));
+		for (Still s : stills) {
+			if (s.name.startsWith("sc14")) {
+				at(k - 10, () -> server(mc, p -> {
+					ServerLevel level = p.serverLevel();
+					// the scale pair, side by side in front of her left flank: a Titan and a player-sized figure
+					TitanFormEntity titan = TitanShifterEntities.TITAN_FORM.create(level);
+					if (titan != null) {
+						titan.moveTo(S.getX() + 14.5, S.getY(), S.getZ() - 20.5, 200f, 0f);
+						titan.bindDummy(TitanType.GENERIC_TITAN);
+						level.addFreshEntity(titan);
+					}
+					Husk man = EntityType.HUSK.create(level);
+					if (man != null) {
+						man.moveTo(S.getX() + 23.5, S.getY(), S.getZ() - 20.5, 200f, 0f);
+						man.setNoAi(true);
+						man.setSilent(true);
+						man.setPersistenceRequired();
+						level.addFreshEntity(man);
+					}
+				}));
+			}
+			at(k, () -> place(mc, s.cam));
+			if (s.roar) {
+				at(k + 40, () -> server(mc, p -> {
+					CharybdisBoss b = beast(p);
+					if (b != null) {
+						b.triggerAnim("action", "roar");
+					}
+				}));
+				at(k + 52, () -> shot(mc, s.name));
+			} else {
+				at(k + 40, () -> shot(mc, s.name));
+			}
+			k += 60;
+		}
+		at(k, () -> server(mc, p -> p.serverLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(S).inflate(200), e -> e instanceof TitanFormEntity || e instanceof Husk).forEach(e -> e.discard())));
+		k += 10;
+		// slow 360 turntable round her whole body: 240 frames, 1.5 degrees each, eye level a little above her back
+		for (int i = 0; i < 240; i++) {
+			final int n = i;
+			double a = Math.toRadians(-90 + n * 1.5);
+			at(k + n * 3, () -> place(mc, b -> { Vec3 c = centre(b); return new Vec3[] { c.add(Math.cos(a) * 60, 13, Math.sin(a) * 60), c.add(0, 4, 0) }; }));
+			at(k + n * 3 + 2, () -> shot(mc, String.format("film_turntable_%03d", n)));
+		}
+		k += 240 * 3 + 10;
+		at(k, () -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("SHOWCASE_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18707L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

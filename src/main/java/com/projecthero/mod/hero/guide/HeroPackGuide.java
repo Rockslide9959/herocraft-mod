@@ -3222,7 +3222,7 @@ public final class HeroPackGuide {
 			blank(lines);
 			lines.add(Component.translatable("projecthero.guide.hideouts.sunken_city").withStyle(s -> s.withColor(com.projecthero.mod.atlantis.AtlantisMod.COLOUR).withBold(true)));
 			para(lines, "projecthero.guide.hideouts.sunken_city.body");
-			for (String part : new String[] { "air", "puzzle", "traps", "foes", "charybdis", "clearing" }) {
+			for (String part : new String[] { "air", "puzzle", "traps", "foes", "ritual", "charybdis", "clearing" }) {
 				blank(lines);
 				head(lines, "projecthero.guide.hideouts.sunken_city." + part);
 				para(lines, "projecthero.guide.hideouts.sunken_city." + part + ".body");

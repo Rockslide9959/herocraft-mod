@@ -2,7 +2,15 @@ package com.projecthero.mod.atlantis.entity;
 
 import com.projecthero.mod.ProjectHeroMod;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -42,7 +50,9 @@ public class AtlanteanSoldier extends Drowned {
 	//   textures/entity/atlantis/soldier_b.png <- https://www.minecraftskins.com/skin/18707396/undead-atlantean/
 	//   textures/entity/atlantis/tide_captain.png <- https://www.minecraftskins.com/skin/14313308/knight-of-atlantis/
 	public enum Skin {
-		SOLDIER_A("soldier_a"), SOLDIER_B("soldier_b"), CAPTAIN("tide_captain");
+		SOLDIER_A("soldier_a"), SOLDIER_B("soldier_b"), CAPTAIN("tide_captain"),
+		/** v0.18.7 Charybdis rework: soldier_b's undead Atlantean re-dyed into violet abyss robes, eyes glowing (scratchpad/v0187/gen_charybdis_v2_v0187.js). */
+		CHANTER("abyssal_chanter");
 
 		private final ResourceLocation texture;
 
@@ -116,6 +126,118 @@ public class AtlanteanSoldier extends Drowned {
 		xpReward = 25;
 	}
 
+	// ---------------------------------------------------------------- v0.18.7 Charybdis rework: the Abyssal Chanters
+
+	public static final double CHANTER_HEALTH = 50.0;
+	public static final int BOLT_EVERY = 70;
+	public static final int BOLT_WINDUP = 15;
+	public static final double BOLT_RANGE = 24.0;
+	public static final float BOLT_DAMAGE = 4f;
+	private static final DustParticleOptions VIOLET = new DustParticleOptions(new org.joml.Vector3f(0.7f, 0.35f, 1.0f), 1.2f);
+
+	private BlockPos altar;
+	private int boltClock;
+	private ServerPlayer boltAt;
+
+	public boolean chanter() {
+		return skin() == Skin.CHANTER;
+	}
+
+	public BlockPos altar() {
+		return altar;
+	}
+
+	/**
+	 * Makes this soldier an <b>Abyssal Chanter</b> standing on {@code altar} (a Tide Altar): violet robes, empty hands raised, 50 health.
+	 * It never leaves its altar; every {@link #BOLT_EVERY} ticks it fires a telegraphed tide bolt at the nearest swimmer in sight.
+	 */
+	public void makeChanter(BlockPos altar) {
+		setSkin(Skin.CHANTER);
+		this.altar = altar.immutable();
+		setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		var hp = getAttribute(Attributes.MAX_HEALTH);
+		if (hp != null) {
+			hp.setBaseValue(CHANTER_HEALTH);
+		}
+		var kb = getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+		if (kb != null) {
+			kb.setBaseValue(0.6);
+		}
+		setHealth(getMaxHealth());
+		boltClock = random.nextInt(BOLT_EVERY);
+		xpReward = 15;
+		setCustomName(net.minecraft.network.chat.Component.translatable("entity.projecthero.abyssal_chanter"));
+	}
+
+	@Override
+	protected void customServerAiStep() {
+		super.customServerAiStep();
+		if (!chanter() || altar == null || !(level() instanceof ServerLevel server)) {
+			return;
+		}
+		// hold the altar: no chasing, no trident
+		getNavigation().stop();
+		setTarget(null);
+		Vec3 stand = Vec3.atBottomCenterOf(altar.above());
+		Vec3 off = stand.subtract(position());
+		if (off.lengthSqr() > 0.6 * 0.6) {
+			setDeltaMovement(off.normalize().scale(Math.min(0.25, off.length() * 0.3)));
+		} else {
+			setDeltaMovement(getDeltaMovement().multiply(0.2, 1, 0.2));
+		}
+		if (tickCount % 20 == 0) {
+			server.sendParticles(ParticleTypes.NAUTILUS, getX(), getY() + 2.2, getZ(), 3, 0.3, 0.2, 0.3, 0.4);
+		}
+		// tide bolts
+		boltClock++;
+		if (boltAt == null && boltClock >= BOLT_EVERY) {
+			boltAt = boltTarget(server);
+			boltClock = boltAt == null ? BOLT_EVERY - 10 : 0;
+			if (boltAt != null) {
+				server.playSound(null, getX(), getY(), getZ(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 1.2f, 0.7f);
+			}
+		}
+		if (boltAt != null) {
+			lookAt(boltAt, 30f, 30f);
+			Vec3 from = getEyePosition(), to = boltAt.position().add(0, boltAt.getBbHeight() * 0.5, 0);
+			if (boltClock % 3 == 0) {
+				for (int i = 1; i <= 8; i++) {
+					Vec3 p = from.lerp(to, i / 8.0 * Math.min(1.0, boltClock / (double) BOLT_WINDUP));
+					server.sendParticles(VIOLET, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0);
+				}
+			}
+			if (boltClock >= BOLT_WINDUP) {
+				if (boltAt.isAlive() && hasLineOfSight(boltAt) && boltAt.distanceTo(this) <= BOLT_RANGE + 4) {
+					boltAt.hurt(damageSources().indirectMagic(this, this), BOLT_DAMAGE);
+					server.sendParticles(ParticleTypes.WITCH, to.x, to.y, to.z, 12, 0.3, 0.3, 0.3, 0.05);
+				}
+				boltAt = null;
+				boltClock = 0;
+			}
+		}
+	}
+
+	private ServerPlayer boltTarget(ServerLevel server) {
+		ServerPlayer best = null;
+		double bestD = BOLT_RANGE * BOLT_RANGE;
+		for (ServerPlayer p : server.players()) {
+			if (!p.isAlive() || p.isCreative() || p.isSpectator()) {
+				continue;
+			}
+			double d = p.distanceToSqr(this);
+			if (d < bestD && hasLineOfSight(p)) {
+				bestD = d;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	@Override
+	public void knockback(double strength, double x, double z) {
+		super.knockback(chanter() ? strength * 0.3 : strength, x, z);
+	}
+
 	@Override
 	public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, SpawnGroupData data) {
 		SpawnGroupData out = super.finalizeSpawn(level, difficulty, reason, new Zombie.ZombieGroupData(false, false));
@@ -178,6 +300,9 @@ public class AtlanteanSoldier extends Drowned {
 	public void addAdditionalSaveData(CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
 		tag.putByte("AtlantisSkin", entityData.get(DATA_SKIN));
+		if (altar != null) {
+			tag.put("ChanterAltar", NbtUtils.writeBlockPos(altar));
+		}
 	}
 
 	@Override
@@ -186,5 +311,6 @@ public class AtlanteanSoldier extends Drowned {
 		if (tag.contains("AtlantisSkin")) {
 			entityData.set(DATA_SKIN, tag.getByte("AtlantisSkin"));
 		}
+		NbtUtils.readBlockPos(tag, "ChanterAltar").ifPresent(p -> altar = p);
 	}
 }

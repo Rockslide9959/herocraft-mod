@@ -97,6 +97,7 @@
     "projecthero:shock_floor",
     "projecthero:rusted_grate",
     "projecthero:torpedo_tube",
-    "projecthero:depth_charge_rack"
+    "projecthero:depth_charge_rack",
+    "projecthero:tide_altar"
   ]
 }

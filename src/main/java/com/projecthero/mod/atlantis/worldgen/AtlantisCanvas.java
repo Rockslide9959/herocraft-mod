@@ -66,6 +66,23 @@ public final class AtlantisCanvas {
 		return origin.offset(wx, y, wz);
 	}
 
+	/** World -> local (x, z) for a world column. */
+	public int[] local(int wx, int wz) {
+		int dx = wx - origin.getX(), dz = wz - origin.getZ();
+		return switch (rot) {
+			case CLOCKWISE_90 -> new int[] { dz, -dx };
+			case CLOCKWISE_180 -> new int[] { -dx, -dz };
+			case COUNTERCLOCKWISE_90 -> new int[] { -dz, dx };
+			default -> new int[] { dx, dz };
+		};
+	}
+
+	/** v0.18.7 Charybdis rework: the local x/z rectangle this chunk's clip covers ({x0, z0, x1, z1}), for column-by-column builds. */
+	public int[] localRect() {
+		int[] a = local(clip.minX(), clip.minZ()), b = local(clip.maxX(), clip.maxZ());
+		return new int[] { Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]) };
+	}
+
 	public BlockPos at(BlockPos local) {
 		return at(local.getX(), local.getY(), local.getZ());
 	}

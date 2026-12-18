@@ -1,0 +1,461 @@
+// v0.18.7 Charybdis rework film harness. To use: copy to src/client/java/com/projecthero/mod/client/CharybdisHarness.java, add
+// "com.projecthero.mod.client.CharybdisHarness" to fabric.mod.json client entrypoints, write run/charybdis.flag = <out dir>, run
+// node scratchpad/low_graphics_options.js run/options.txt, then ./gradlew runClient. Remove both from src before committing.
+// It builds the city in a sea, films the ritual and her rise, the fight (bite, tail slam, gulp, jet, roar, call), her death,
+// then poses her in a studio for model stills next to a Titan, and quits itself (hard 12-minute watchdog).
+// Films: frames film_<name>_NNN.png -> node scratchpad/v0187/charybdis_films_v0187.js <out dir>/screenshots
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.atlantis.block.MaelstromHeartBlockEntity;
+import com.projecthero.mod.atlantis.entity.AtlanteanSoldier;
+import com.projecthero.mod.atlantis.entity.CharybdisBoss;
+import com.projecthero.mod.atlantis.AtlantisEntityTypes;
+import com.projecthero.mod.atlantis.worldgen.AtlantisBuilder;
+import com.projecthero.mod.atlantis.worldgen.AtlantisPiece;
+import com.projecthero.mod.titanshifter.TitanType;
+import com.projecthero.mod.titanshifter.entity.TitanFormEntity;
+import com.projecthero.mod.titanshifter.entity.TitanShifterEntities;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/CharybdisHarness.v0187.java.txt. */
+public final class CharybdisHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick, lastServerTick = -1;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	static final BlockPos O = new BlockPos(0, 80, 0);
+	static final BlockPos S = new BlockPos(0, 80, 300); // the studio
+	static final Vec3 MAW = new Vec3(0.5, AtlantisBuilder.MAW_FLOOR, AtlantisBuilder.MAW_Z + 0.5);
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("charybdis.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(CharybdisHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(720_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "charybdis-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			prev.run();
+			r.run();
+		});
+	}
+
+	static AtlantisPiece piece() {
+		return new AtlantisPiece(O, Rotation.NONE);
+	}
+
+	static Vec3 local(double x, double y, double z) {
+		return new Vec3(O.getX() + x, O.getY() + y, O.getZ() + z);
+	}
+
+	static Vec3 studio(double x, double y, double z) {
+		return new Vec3(S.getX() + x, S.getY() + y, S.getZ() + z);
+	}
+
+	static void camera(Minecraft mc, Vec3 cam, Vec3 look) {
+		Vec3 d = look.subtract(cam);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		server(mc, p -> {
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.setDeltaMovement(Vec3.ZERO);
+			p.connection.teleport(cam.x, cam.y - 1.62, cam.z, yaw, pitch);
+			p.serverLevel().getChunkSource().move(p); // entity tracking follows the camera
+		});
+	}
+
+	/** Point the camera at her head, from wherever {@code cam} says (server side, so it follows her live). */
+	static void track(Minecraft mc, java.util.function.Function<CharybdisBoss, Vec3> cam, double up) {
+		server(mc, p -> {
+			CharybdisBoss b = beast(p);
+			if (b == null) {
+				return;
+			}
+			Vec3 c = cam.apply(b), look = b.headCentre().add(0, up, 0);
+			Vec3 d = look.subtract(c);
+			float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+			float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+			p.getAbilities().mayfly = true;
+			p.getAbilities().flying = true;
+			p.getAbilities().invulnerable = true;
+			p.onUpdateAbilities();
+			p.setDeltaMovement(Vec3.ZERO);
+			p.connection.teleport(c.x, c.y - 1.62, c.z, yaw, pitch);
+			p.serverLevel().getChunkSource().move(p); // entity tracking follows the camera
+		});
+	}
+
+	/** A sand sea floor and water to the brim round the whole box (city and Maw), walled by barriers. */
+	static void sea(ServerLevel level) {
+		for (int x = -47; x <= 47; x++) {
+			for (int z = -47; z <= 137; z++) {
+				for (int y = -55; y <= 23; y++) {
+					BlockPos p = O.offset(x, y, z);
+					boolean rim = Math.abs(x) == 47 || z == -47 || z == 137;
+					level.setBlock(p, (y < -52 ? Blocks.SAND : rim ? Blocks.BARRIER : y <= AtlantisBuilder.WATER_TOP ? Blocks.WATER : Blocks.AIR).defaultBlockState(), 2 | 16);
+				}
+			}
+		}
+	}
+
+	static MaelstromHeartBlockEntity heart(ServerPlayer p) {
+		return p.serverLevel().getBlockEntity(piece().heart()) instanceof MaelstromHeartBlockEntity h ? h : null;
+	}
+
+	static CharybdisBoss beast(ServerPlayer p) {
+		var l = p.serverLevel().getEntitiesOfClass(CharybdisBoss.class, new AABB(O).inflate(160, 120, 400), CharybdisBoss::isAlive);
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(854, 480);
+				mc.execute(CharybdisHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.fov().set(80);
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				ServerLevel level = p.serverLevel();
+				level.setDayTime(6000L);
+				level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+				level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+				p.setGameMode(GameType.SURVIVAL); // the ritual and her moves only answer survival players
+				p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 60 * 30, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, 20 * 60 * 30, 0, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 20 * 60 * 30, 0, false, false));
+			});
+			buildPlan(mc);
+		}
+		if (t < 50) {
+			return;
+		}
+		MinecraftServer srv = mc.getSingleplayerServer();
+		int st = srv == null ? t : srv.getTickCount();
+		if (st == lastServerTick) {
+			return;
+		}
+		lastServerTick = st;
+		if (st % 100 == 0) {
+			System.out.println("[HARNESS] server tick " + st + " plan step " + planTick + "/" + PLAN.size() + " mspt " + (srv == null ? 0 : srv.getAverageTickTimeNanos() / 1000000));
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (!PLAN.isEmpty()) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static void buildPlan(Minecraft mc) {
+		int k = 1;
+		at(k, () -> camera(mc, local(0, 30, -90), local(0, 0, 0)));
+		at(k + 20, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			long t0 = System.currentTimeMillis();
+			sea(level);
+			piece().buildAll(level);
+			for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(O).inflate(60, 80, 160))) {
+				if (!(m instanceof AtlanteanSoldier s && s.chanter())) {
+					m.setNoAi(true); // the city's guards hold still; the chanters sing
+				}
+			}
+			System.out.println("[HARNESS] built in " + (System.currentTimeMillis() - t0) + " ms; heart " + piece().heart());
+		}));
+		k += 160;
+		mc.options.hideGui = true;
+		// ---- stills of the Maw before the ritual (far enough out not to wake it: 40 blocks)
+		at(k, () -> camera(mc, local(0, 18, 44), local(0, -22, 92)));
+		at(k + 120, () -> shot(mc, "01_maw_before_the_ritual"));
+		at(k + 122, () -> camera(mc, local(46, 4, 78), local(40, 1.5, 90)));
+		at(k + 180, () -> shot(mc, "02_tide_altar_and_chanter"));
+		k += 190;
+		// ---- the ritual, four times speed: the whirl, the dark, an altar silenced, the defenders, then she rises
+		int frames = 130;
+		for (int i = 0; i <= frames; i++) {
+			final int n = i;
+			at(k + i * 3, () -> {
+				mc.options.hideGui = n % 2 == 0 && n > 0 ? false : mc.options.hideGui; // the purple bar shows on some frames
+				mc.options.hideGui = false;
+				double a = Math.toRadians(-90 + 70.0 * n / frames);
+				camera(mc, local(Math.cos(a) * 36, 12, AtlantisBuilder.MAW_Z + Math.sin(a) * 36), local(0, -26, AtlantisBuilder.MAW_Z));
+			});
+			at(k + i * 3 + 2, () -> shot(mc, String.format("film_ritual_%03d", n)));
+		}
+		for (int i = 0; i < frames * 3; i++) {
+			at(k + i, () -> server(mc, p -> {
+				MaelstromHeartBlockEntity h = heart(p);
+				if (h != null && h.phase() == MaelstromHeartBlockEntity.Phase.RITUAL) {
+					h.stepForTest(p.serverLevel(), 3);
+				}
+			}));
+		}
+		// silence the near altar (north, z 50) a third of the way in: its chanter dies
+		at(k + frames, () -> server(mc, p -> {
+			BlockPos a = piece().altars().get(0);
+			for (AtlanteanSoldier s : MaelstromHeartBlockEntity.chantersAt(p.serverLevel(), a)) {
+				s.kill();
+			}
+		}));
+		k += frames * 3 + 4;
+		// make sure she is up even if the clock is a little behind
+		at(k, () -> server(mc, p -> {
+			MaelstromHeartBlockEntity h = heart(p);
+			if (h != null && h.phase() == MaelstromHeartBlockEntity.Phase.RITUAL) {
+				h.rise(p.serverLevel());
+			}
+		}));
+		// ---- the rise, real time, the camera pulling back and up
+		int rise = 90;
+		for (int i = 0; i < rise; i++) {
+			final int n = i;
+			at(k + 1 + i * 2, () -> {
+				double f = (double) n / rise;
+				double a = Math.toRadians(-20 + 25 * f);
+				track(mc, b -> local(Math.cos(a) * (38 + 6 * f), 2 + 16 * f, AtlantisBuilder.MAW_Z + Math.sin(a) * (38 + 6 * f)), -4 + 4 * f);
+			});
+			at(k + 2 + i * 2, () -> shot(mc, String.format("film_rise_%03d", n)));
+		}
+		k += rise * 2 + 6;
+		at(k, () -> shot(mc, "03_charybdis_risen"));
+		// ---- the fight: she hunts the camera; each move forced in turn
+		int fight = 230;
+		for (int i = 0; i < fight; i++) {
+			final int n = i;
+			at(k + 1 + i * 2, () -> track(mc, b -> local(-30, 8, 60), -2));
+			at(k + 2 + i * 2, () -> shot(mc, String.format("film_fight_%03d", n)));
+		}
+		at(k + 2, () -> server(mc, p -> {
+			CharybdisBoss b = beast(p);
+			if (b != null) {
+				b.hurt(p.serverLevel().damageSources().playerAttack(p), 2f); // the camera is her target
+			}
+		}));
+		int[][] moves = { { 4, CharybdisBoss.ACT_LUNGE }, { 70, CharybdisBoss.ACT_TAIL }, { 130, CharybdisBoss.ACT_GULP }, { 290, CharybdisBoss.ACT_JET },
+				{ 340, -1 }, { 400, CharybdisBoss.ACT_SUMMON } };
+		for (int[] m : moves) {
+			at(k + m[0], () -> server(mc, p -> {
+				CharybdisBoss b = beast(p);
+				if (b == null) {
+					return;
+				}
+				if (m[1] < 0) {
+					b.setHealth(b.getMaxHealth() * 0.5f + 2f);
+					b.invulnerableTime = 0;
+					b.hurt(p.serverLevel().damageSources().playerAttack(p), 5f);
+				} else {
+					b.startAct((byte) m[1]);
+				}
+			}));
+		}
+		k += fight * 2 + 4;
+		at(k, () -> shot(mc, "04_charybdis_enraged"));
+		// ---- her death: she sinks into the pit
+		at(k + 2, () -> server(mc, p -> {
+			CharybdisBoss b = beast(p);
+			if (b != null) {
+				b.kill();
+			}
+		}));
+		Vec3[] lastHead = { null };
+		for (int i = 0; i < 55; i++) {
+			final int n = i;
+			at(k + 3 + i * 2, () -> server(mc, p -> {
+				var l = p.serverLevel().getEntitiesOfClass(CharybdisBoss.class, new AABB(O).inflate(160, 120, 400));
+				if (!l.isEmpty()) {
+					lastHead[0] = l.get(0).headCentre();
+				}
+				Vec3 look = lastHead[0] == null ? local(0, -30, AtlantisBuilder.MAW_Z) : lastHead[0];
+				Vec3 c = local(-30, 6, 62);
+				Vec3 d = look.subtract(c);
+				float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+				float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+				p.setDeltaMovement(Vec3.ZERO);
+				p.connection.teleport(c.x, c.y - 1.62, c.z, yaw, pitch);
+			p.serverLevel().getChunkSource().move(p); // entity tracking follows the camera
+			}));
+			at(k + 4 + i * 2, () -> shot(mc, String.format("film_death_%03d", n)));
+		}
+		k += 120;
+		at(k, () -> {
+			mc.options.hideGui = true;
+			camera(mc, local(0, 10, 20), local(0, 4, 18));
+		});
+		at(k + 60, () -> shot(mc, "05_vaults_open_after_her_death"));
+		k += 66;
+		// ---- the studio: a stone floor in the open, her body laid out with her head reared, a Titan beside her
+		// (the camera goes first, so the studio's chunks are loaded around it when she is placed)
+		at(k, () -> camera(mc, studio(52, 20, 0), studio(-6, 12, 0)));
+		k += 80;
+		at(k, () -> server(mc, p -> {
+			ServerLevel level = p.serverLevel();
+			p.setGameMode(GameType.CREATIVE);
+			for (int x = -90; x <= 50; x++) {
+				for (int z = -50; z <= 50; z++) {
+					level.setBlock(S.offset(x, -1, z), ((x + z) % 8 == 0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE).defaultBlockState(), 2 | 16);
+				}
+			}
+			CharybdisBoss b = AtlantisEntityTypes.CHARYBDIS.create(level);
+			// the path, tail first: a sinuous body along -x on the floor, then the neck rising to the head
+			List<Vec3> pts = new ArrayList<>();
+			for (double x = -64; x <= -4; x += 0.5) {
+				double u = (x + 64) / 60.0;
+				pts.add(studio(x, 3.2 + 1.0 * u, 9 * Math.sin(u * Math.PI * 2.2)));
+			}
+			Vec3 a0 = pts.get(pts.size() - 1), head = studio(8, 24, 0);
+			Vec3 ctl = studio(4, 6, a0.z - S.getZ());
+			for (double u = 0.02; u <= 1.0001; u += 0.02) {
+				double v = 1 - u;
+				pts.add(a0.scale(v * v).add(ctl.scale(2 * v * u)).add(head.scale(u * u)));
+			}
+			b.spine.reset(pts.get(0), new Vec3(-1, 0, 0));
+			for (Vec3 q : pts) {
+				b.spine.push(q);
+			}
+			b.moveTo(head.x, head.y - b.getBbHeight() * 0.5, head.z, -90f, 12f);
+			b.setYHeadRot(-90f);
+			b.yBodyRot = -90f;
+			b.setNoAi(true);
+			b.setPersistenceRequired();
+			level.addFreshEntity(b);
+			TitanFormEntity titan = TitanShifterEntities.TITAN_FORM.create(level);
+			if (titan != null) {
+				titan.moveTo(S.getX() + 16.5, S.getY(), S.getZ() - 14.5, 150f, 0f);
+				titan.bindDummy(TitanType.GENERIC_TITAN);
+				level.addFreshEntity(titan);
+			}
+		}));
+		record Pose(String name, Vec3 cam, Vec3 look) {
+		}
+		List<Pose> poses = List.of(
+				new Pose("06_model_front", studio(52, 20, 0), studio(-6, 12, 0)),
+				new Pose("07_model_side", studio(-18, 18, -78), studio(-18, 10, 0)),
+				new Pose("08_model_back", studio(-96, 22, 4), studio(-10, 10, 0)),
+				new Pose("09_model_three_quarter", studio(44, 30, -50), studio(-12, 8, 0)),
+				new Pose("10_scale_next_to_a_titan", studio(44, 12, -62), studio(4, 11, -6)),
+				new Pose("11_head_close_up", studio(26, 26, -12), studio(8, 23, 0)),
+				new Pose("12_maw_open_roar", studio(24, 24, -4), studio(8, 23, 0)));
+		k += 4;
+		for (Pose ps : poses) {
+			at(k, () -> camera(mc, ps.cam, ps.look));
+			if (ps.name.startsWith("12")) {
+				at(k + 60, () -> server(mc, p -> {
+					CharybdisBoss b = beast(p);
+					if (b != null) {
+						b.triggerAnim("action", "roar");
+					}
+				}));
+				at(k + 72, () -> shot(mc, ps.name));
+			} else {
+				at(k + (ps.name.startsWith("06") ? 140 : 60), () -> shot(mc, ps.name));
+			}
+			k += ps.name.startsWith("06") ? 146 : 80;
+		}
+		at(k + 10, () -> {
+		});
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("CHARYBDIS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(18707L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

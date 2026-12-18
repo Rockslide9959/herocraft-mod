@@ -93,6 +93,24 @@ public class AtlantisPiece extends StructurePiece {
 		return world(AtlantisBuilder.BOSS_HOME);
 	}
 
+	/** v0.18.7 Charybdis rework: the Maelstrom Heart at the bottom of the Maw's pit. */
+	public BlockPos heart() {
+		return world(AtlantisBuilder.HEART);
+	}
+
+	/** The Maw's floor centre. */
+	public BlockPos mawCentre() {
+		return world(AtlantisBuilder.MAW_CENTRE);
+	}
+
+	public List<BlockPos> altars() {
+		List<BlockPos> out = new ArrayList<>();
+		for (BlockPos l : AtlantisBuilder.ALTARS) {
+			out.add(world(l));
+		}
+		return out;
+	}
+
 	public List<BlockPos> vaults() {
 		List<BlockPos> out = new ArrayList<>();
 		for (BlockPos l : AtlantisBuilder.VAULTS) {

@@ -8,13 +8,19 @@ import com.projecthero.mod.atlantis.block.AtlanteanGateBlock;
 import com.projecthero.mod.atlantis.block.AtlantisBlocks;
 import com.projecthero.mod.atlantis.block.ConchSwitchBlock;
 import com.projecthero.mod.atlantis.block.FloodSluiceBlockEntity;
+import com.projecthero.mod.atlantis.block.MaelstromHeartBlockEntity;
 import com.projecthero.mod.atlantis.block.SentryEyeBlockEntity;
+import com.projecthero.mod.atlantis.block.TideAltarBlock;
 import com.projecthero.mod.atlantis.block.TideValveBlock;
 import com.projecthero.mod.atlantis.entity.AtlanteanSoldier;
 import com.projecthero.mod.atlantis.entity.CharybdisBoss;
+import com.projecthero.mod.atlantis.entity.CharybdisPart;
+import com.projecthero.mod.atlantis.entity.CharybdisSpine;
 import com.projecthero.mod.atlantis.worldgen.AtlantisBuilder;
 import com.projecthero.mod.atlantis.worldgen.AtlantisPiece;
+import com.projecthero.mod.dungeon.DungeonReset;
 import com.projecthero.mod.loot.HeroVault;
+import com.projecthero.mod.titanshifter.TitanShifterConfig;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -37,16 +43,20 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7 Tier 4 dungeon, the <b>Sunken Atlantean City</b>: it builds whole (gates, valves, carvings, sluices and their
  * trigger tiles, sentry eyes, breath coral, the conch, the sealed vaults, air domes, soldiers with their captain,
- * guardians, one Charybdis bound to the throne pit); the Tide Valves set to the carvings open the palace floodgate; the
- * conch opens the secret treasury; a flood chamber floods a layer per {@link FloodSluiceBlockEntity#LAYER_TICKS}, holds,
- * drains and rests; a sentry eye locks on and fires after {@link SentryEyeBlockEntity#CHARGE_TICKS}; Charybdis's threat
- * table switches to the bigger attacker, the slam and the vortex reach players, phase 2 at half health, its hits are
- * capped, and its death clears the city and opens three Tier 4 vaults.
+ * guardians, the Maw with its sleeping heart, four lit Tide Altars and their chanters); the Tide Valves set to the carvings
+ * open the palace floodgate; the conch opens the secret treasury; a flood chamber floods a layer per
+ * {@link FloodSluiceBlockEntity#LAYER_TICKS}, holds, drains and rests; a sentry eye locks on and fires after
+ * {@link SentryEyeBlockEntity#CHARGE_TICKS}. The v0.18.7 rework: the ritual wakes, whirls harder as it goes, sends its
+ * defenders, counts silenced altars and raises a weaker Charybdis; she is twice a Titan, hittable along her body, switches
+ * to the bigger attacker, bites, slams her tail, gulps (cover shelters), spits, jets, roars into phase 2, and her death
+ * clears the city; a dungeon reset brings the whole ritual back.
  *
- * <p>The city is built 60 blocks above each test, each in its own 100-block slot (fresh chunks), and cleared after.
+ * <p>The city is built 60 blocks above each test, each in its own 100-block slot along x (fresh chunks), and cleared after.
  */
 public class SunkenCityGameTests implements FabricGameTest {
 	private static final java.util.Map<java.util.UUID, Float> HITS = new java.util.concurrent.ConcurrentHashMap<>();
+	/** Test players that count as swimming (a mock player's in-water flag only updates on its own tick, which never runs mid-test). */
+	private static final java.util.Set<java.util.UUID> WET = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	/** A survival player (vanilla's mock always answers isCreative() true, and the city ignores creative players). */
 	private static ServerPlayer survivor(GameTestHelper helper, BlockPos at) {
@@ -62,6 +72,11 @@ public class SunkenCityGameTests implements FabricGameTest {
 			@Override
 			public boolean isCreative() {
 				return false;
+			}
+
+			@Override
+			public boolean isInWater() {
+				return WET.contains(getUUID()) || super.isInWater();
 			}
 
 			@Override
@@ -81,6 +96,7 @@ public class SunkenCityGameTests implements FabricGameTest {
 
 	private static void leave(GameTestHelper helper, ServerPlayer p) {
 		HITS.remove(p.getUUID());
+		WET.remove(p.getUUID());
 		helper.getLevel().getServer().getPlayerList().remove(p);
 	}
 
@@ -134,6 +150,25 @@ public class SunkenCityGameTests implements FabricGameTest {
 		return n;
 	}
 
+	private static MaelstromHeartBlockEntity heart(ServerLevel level, AtlantisPiece piece) {
+		return level.getBlockEntity(piece.heart()) instanceof MaelstromHeartBlockEntity h ? h : null;
+	}
+
+	/** Water at a player's feet and head, so isInWater() holds where the Maw's own water may not reach. */
+	private static void wet(ServerLevel level, ServerPlayer p, Vec3 at) {
+		BlockPos feet = BlockPos.containing(at);
+		level.setBlock(feet, Blocks.WATER.defaultBlockState(), 2);
+		level.setBlock(feet.above(), Blocks.WATER.defaultBlockState(), 2);
+		p.moveTo(at.x, at.y, at.z);
+		p.setOnGround(false);
+		p.setDeltaMovement(Vec3.ZERO);
+		WET.add(p.getUUID());
+	}
+
+	private static int defenders(ServerLevel level, MaelstromHeartBlockEntity h) {
+		return level.getEntitiesOfClass(AtlanteanSoldier.class, new AABB(h.floorCentre()).inflate(30, 12, 30), m -> m.isAlive() && !m.chanter()).size();
+	}
+
 	private static int gate(ServerLevel level, AtlantisPiece piece, AtlanteanGateBlock.Group g) {
 		return count(level, piece, s -> s.is(AtlantisBlocks.FLOODGATE) && s.getValue(AtlanteanGateBlock.GATE) == g);
 	}
@@ -181,8 +216,17 @@ public class SunkenCityGameTests implements FabricGameTest {
 			helper.assertTrue(soldiers.stream().allMatch(m -> m.isPersistenceRequired() && m.getMainHandItem().is(net.minecraft.world.item.Items.TRIDENT)), "persistent, trident-armed");
 			helper.assertTrue(soldiers.stream().filter(m -> m.skin() == AtlanteanSoldier.Skin.CAPTAIN).count() == 1, "one Tide Captain");
 			helper.assertTrue(level.getEntitiesOfClass(Guardian.class, box, Entity::isAlive).size() >= 4, "guardians over the city");
-			List<CharybdisBoss> beasts = level.getEntitiesOfClass(CharybdisBoss.class, box, Entity::isAlive);
-			helper.assertTrue(beasts.size() == 1 && piece.bossHome().equals(beasts.get(0).home()), "one Charybdis bound to the throne pit");
+			// the Maw: no Charybdis yet, a sleeping heart, four lit altars with a chanter each
+			helper.assertTrue(level.getEntitiesOfClass(CharybdisBoss.class, box.inflate(16), Entity::isAlive).isEmpty(), "Charybdis isn't there until the ritual calls her");
+			MaelstromHeartBlockEntity heart = heart(level, piece);
+			helper.assertTrue(heart != null && heart.phase() == MaelstromHeartBlockEntity.Phase.DORMANT, "the Maelstrom Heart sleeps in the pit");
+			helper.assertTrue(heart.floorCentre().equals(piece.mawCentre()) && heart.anchor().equals(piece.bossHome()), "the heart knows the Maw and the palace anchor");
+			helper.assertTrue(heart.altars().size() == MaelstromHeartBlockEntity.ALTARS, "it knows its four altars");
+			for (BlockPos a : piece.altars()) {
+				BlockState st = level.getBlockState(a);
+				helper.assertTrue(st.is(AtlantisBlocks.TIDE_ALTAR) && st.getValue(TideAltarBlock.LIT), "a lit tide altar at " + a);
+				helper.assertTrue(MaelstromHeartBlockEntity.chantersAt(level, a).size() == 1, "one chanter at " + a);
+			}
 		} finally {
 			clear(level, piece);
 		}
@@ -288,66 +332,175 @@ public class SunkenCityGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ================================================================ the ritual
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "sunken_city_ritual", timeoutTicks = 600)
+	public void ritualWhirlsSilencesAndRaisesHer(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		AtlantisPiece piece = build(helper, 3);
+		MaelstromHeartBlockEntity h = heart(level, piece);
+		Vec3 centre = Vec3.atBottomCenterOf(h.floorCentre());
+		ServerPlayer p = survivor(helper, BlockPos.containing(centre.add(20, 6, 0)));
+		try {
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.DORMANT, "asleep before anyone comes");
+			h.stepForTest(level, 10);
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.RITUAL, "a player in the Maw starts the ritual");
+			// the whirlpool pulls inward, and harder as the ritual goes on (step sizes, not totals)
+			Vec3 at = centre.add(20, 6, 0);
+			wet(level, p, at);
+			int moved = h.whirl(level);
+			Vec3 in = centre.subtract(p.position()).multiply(1, 0, 1).normalize();
+			double early = p.getDeltaMovement().dot(in);
+			helper.assertTrue(moved == 1 && early > 0, "the whirl pulls a swimmer toward the centre (" + early + ")");
+			int before = defenders(level, h);
+			h.stepForTest(level, MaelstromHeartBlockEntity.RITUAL_TICKS * 2 / 3 + 10 - h.progress());
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.RITUAL, "still going at two thirds");
+			helper.assertTrue(defenders(level, h) - before == 4, "two defender waves of two (" + (defenders(level, h) - before) + ")");
+			wet(level, p, at);
+			h.whirl(level);
+			double late = p.getDeltaMovement().dot(in);
+			helper.assertTrue(late > early * 2.0, "the whirl grows with the ritual (" + early + " -> " + late + ")");
+			// break one altar: silenced, and she will rise 10% weaker
+			BlockPos broken = piece.altars().get(0);
+			level.setBlock(broken, Blocks.AIR.defaultBlockState(), 3);
+			h.stepForTest(level, 20);
+			helper.assertTrue(h.silencedCount() == 1 && h.silenced(0), "a broken altar falls silent");
+			helper.assertTrue(Math.abs(h.riseShare() - (1f - MaelstromHeartBlockEntity.SILENCED_SHARE)) < 1e-4, "each silenced altar is 10% off (" + h.riseShare() + ")");
+			// let it finish
+			for (int i = 0; i < MaelstromHeartBlockEntity.RITUAL_TICKS && h.phase() == MaelstromHeartBlockEntity.Phase.RITUAL; i++) {
+				h.stepForTest(level, 1);
+			}
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.RISEN && h.beast() != null, "the ritual can't be stopped: she rises");
+			CharybdisBoss beast = (CharybdisBoss) level.getEntity(h.beast());
+			helper.assertTrue(beast != null && beast.act() == CharybdisBoss.ACT_RISE, "Charybdis is rising");
+			helper.assertTrue(Math.abs(beast.getMaxHealth() - (float) CharybdisBoss.MAX_HEALTH * 0.9f) < 1f, "one silenced altar: 90% health (" + beast.getMaxHealth() + ")");
+			helper.assertFalse(beast.hurt(level.damageSources().playerAttack(p), 10f), "she can't be hurt while she rises");
+			for (int i = 1; i < piece.altars().size(); i++) {
+				BlockPos a = piece.altars().get(i);
+				helper.assertTrue(!level.getBlockState(a).getValue(TideAltarBlock.LIT) && MaelstromHeartBlockEntity.chantersAt(level, a).isEmpty(),
+						"the chanters give themselves to the sea and the altars go dark (" + a + ")");
+			}
+		} finally {
+			leave(helper, p);
+			clear(level, piece);
+		}
+		helper.succeed();
+	}
+
 	// ================================================================ Charybdis
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "sunken_city_boss", timeoutTicks = 600)
-	public void charybdisThreatPhasesAndClearing(GameTestHelper helper) {
+	public void charybdisSizeMovesThreatAndClearing(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		AtlantisState.get(level).resetForTest();
-		AtlantisPiece piece = build(helper, 3);
-		BlockPos home = piece.bossHome();
-		ServerPlayer a = survivor(helper, home.north(5));
-		ServerPlayer b = survivor(helper, home.south(5));
+		AtlantisPiece piece = build(helper, 4);
+		MaelstromHeartBlockEntity h = heart(level, piece);
+		BlockPos floor = h.floorCentre();
+		ServerPlayer a = survivor(helper, floor.above(4).north(30));
+		ServerPlayer b = survivor(helper, floor.above(4).south(30));
 		try {
-			CharybdisBoss beast = level.getEntitiesOfClass(CharybdisBoss.class, area(piece), Entity::isAlive).get(0);
-			helper.assertTrue(beast.isPersistenceRequired() && !beast.awake(), "a persistent beast, asleep");
-			// threat: the first attacker takes its attention, the bigger one takes over
-			beast.hurt(level.damageSources().playerAttack(a), 10f);
-			helper.assertTrue(beast.awake() && beast.threat().threatOf(a) > 0, "a hit wakes it and the shared threat table records the attacker");
+			CharybdisBoss beast = h.rise(level);
+			helper.assertTrue(beast != null && beast.isPersistenceRequired(), "the ritual's end raises a persistent Charybdis");
+			helper.assertTrue(Math.abs(beast.getMaxHealth() - (float) CharybdisBoss.MAX_HEALTH) < 1f, "every altar sang: full health");
+			// size: twice a Titan, measured
+			double titan = new TitanShifterConfig.Stats().heightBlocks;
+			helper.assertTrue(CharybdisBoss.REAR_HEIGHT == 2 * titan, "she rears twice a Titan's height (" + CharybdisBoss.REAR_HEIGHT + " vs " + titan + ")");
+			helper.assertTrue(CharybdisSpine.LENGTH >= 4 * titan, "and is far longer than she is tall (" + CharybdisSpine.LENGTH + ")");
+			// the rise: a steady climb, then the roar
+			double y0 = beast.headCentre().y;
+			beast.stepForTest(1);
+			double step = beast.headCentre().y - y0;
+			helper.assertTrue(Math.abs(step - CharybdisBoss.RISE_SPEED) < 0.05, "she climbs " + CharybdisBoss.RISE_SPEED + " a tick (" + step + ")");
+			for (int i = 0; i < 400 && beast.act() == CharybdisBoss.ACT_RISE; i++) {
+				beast.stepForTest(1);
+			}
+			helper.assertTrue(beast.act() != CharybdisBoss.ACT_RISE, "the rise ends");
+			helper.assertTrue(beast.headCentre().y - floor.getY() >= CharybdisBoss.REAR_HEIGHT - CharybdisSpine.HEAD_BACK - 1,
+					"her head towers over the Maw (" + (beast.headCentre().y - floor.getY()) + ")");
+			// her body's path survives a save and reload (a chunk unloading mid-fight)
+			net.minecraft.nbt.CompoundTag saved = beast.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+			CharybdisBoss copy = com.projecthero.mod.atlantis.AtlantisEntityTypes.CHARYBDIS.create(level);
+			copy.load(saved);
+			helper.assertTrue(!copy.spine.empty() && copy.spine.at(40).distanceTo(beast.spine.at(40)) < 0.5, "a reloaded Charybdis keeps her body where it was");
+			// hit-boxes along her whole body
+			List<CharybdisPart> parts = beast.parts();
+			helper.assertTrue(parts.size() == CharybdisBoss.PARTS, "a hit part per stretch of body (" + parts.size() + ")");
+			double span = 0;
+			for (CharybdisPart x : parts) {
+				span = Math.max(span, x.position().distanceTo(beast.position()));
+			}
+			helper.assertTrue(span >= CharybdisSpine.LENGTH * 0.6, "the parts run down her body (" + span + ")");
+			float hp0 = beast.getHealth();
+			parts.get(parts.size() - 1).hurt(level.damageSources().playerAttack(a), 10f);
+			helper.assertTrue(beast.getHealth() < hp0 && beast.threat().threatOf(a) > 0, "a hit on her tail hurts her and counts as threat");
+			// threat: the first attacker, then the bigger one (both close by)
+			a.moveTo(beast.mawPos().add(0, 0, -8));
+			b.moveTo(beast.mawPos().add(0, 0, 8));
 			beast.threat().applyNow();
-			helper.assertTrue(beast.getTarget() == a, "it turns on the first attacker");
+			helper.assertTrue(beast.getTarget() == a, "she turns on the first attacker");
 			beast.threat().add(b, 200f);
-			beast.threat().ageForTest(40); // past the switch lockout
+			beast.threat().ageForTest(40);
 			beast.threat().applyNow();
-			helper.assertTrue(beast.getTarget() == b, "whoever hurts it most takes over (" + beast.threat().threatOf(a) + " vs " + beast.threat().threatOf(b) + ")");
-			// a single hit is capped at 15% of its health
+			helper.assertTrue(beast.getTarget() == b, "whoever hurts her most takes over (" + beast.threat().threatOf(a) + " vs " + beast.threat().threatOf(b) + ")");
+			// a single hit is capped at 5% of her health
 			float hp = beast.getHealth();
 			beast.invulnerableTime = 0;
 			beast.hurt(level.damageSources().playerAttack(a), 5000f);
-			helper.assertTrue(hp - beast.getHealth() <= beast.getMaxHealth() * CharybdisBoss.HIT_CAP + 0.01f, "no hit takes more than 15% (" + (hp - beast.getHealth()) + ")");
-			// the Tidal Slam reaches those within its radius
-			beast.moveTo(Vec3.atBottomCenterOf(home));
-			a.moveTo(Vec3.atBottomCenterOf(home.north(4)));
-			b.moveTo(Vec3.atBottomCenterOf(home.south((int) CharybdisBoss.SLAM_RADIUS + 6)));
-			helper.assertTrue(beast.slamImpact(level) == 1, "the slam strikes the near player, not the far one");
-			// the vortex drags swimmers in: put a's feet and head in water, start it, step one pull
-			BlockPos feet = BlockPos.containing(a.position());
-			level.setBlock(feet, Blocks.WATER.defaultBlockState(), 2);
-			level.setBlock(feet.above(), Blocks.WATER.defaultBlockState(), 2);
-			a.setOnGround(false);
-			a.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014);
-			beast.startMove(CharybdisBoss.MOVE_VORTEX);
-			beast.stepForTest(CharybdisBoss.VORTEX_WINDUP);
-			if (a.isInWater()) {
-				a.setDeltaMovement(Vec3.ZERO);
-				int pulled = beast.pullTick(level, 1);
-				Vec3 toward = beast.position().subtract(a.position()).multiply(1, 0, 1).normalize();
-				helper.assertTrue(pulled >= 1 && a.getDeltaMovement().multiply(1, 0, 1).dot(toward) > 0, "the maelstrom drags a swimmer toward its mouth");
+			helper.assertTrue(hp - beast.getHealth() <= beast.getMaxHealth() * CharybdisBoss.HIT_CAP + 0.01f, "no hit takes more than 5% (" + (hp - beast.getHealth()) + ")");
+			// bite: only at the jaws
+			Vec3 maw = beast.mawPos();
+			a.moveTo(maw.x, maw.y - 0.9, maw.z);
+			b.moveTo(maw.x + CharybdisBoss.BITE_REACH + 8, maw.y - 0.9, maw.z);
+			beast.startAct(CharybdisBoss.ACT_LUNGE);
+			helper.assertTrue(beast.biteAt(level) == 1, "the bite takes the player at her jaws, not the one beside");
+			// tail slam: only near the tail
+			Vec3 tip = beast.spine.at(CharybdisSpine.LENGTH - 8);
+			a.moveTo(tip.x, tip.y, tip.z);
+			b.moveTo(tip.x + CharybdisBoss.TAIL_RADIUS + 6, tip.y, tip.z);
+			helper.assertTrue(beast.tailImpact(level) == 1, "the tail slam strikes the near player, not the far one");
+			// the gulp: a swimmer is pulled toward her maw, harder the closer they are; stone between shelters
+			beast.startAct(CharybdisBoss.ACT_GULP);
+			Vec3 dir = new Vec3(1, 0, 0);
+			b.moveTo(maw.x - 60, maw.y, maw.z);
+			wet(level, a, maw.add(dir.scale(24)));
+			int pulled = beast.pullTick(level, 1);
+			Vec3 toward = maw.subtract(a.position()).normalize();
+			double far = a.getDeltaMovement().dot(toward);
+			wet(level, a, maw.add(dir.scale(10)));
+			beast.pullTick(level, 1);
+			double near = a.getDeltaMovement().dot(maw.subtract(a.position()).normalize());
+			helper.assertTrue(pulled == 1 && far > 0 && near > far, "the gulp drags a swimmer in, harder close up (" + far + " -> " + near + ")");
+			BlockPos wall = BlockPos.containing(maw.add(dir.scale(5)));
+			for (BlockPos w : BlockPos.betweenClosed(wall.offset(0, -2, -2), wall.offset(0, 3, 2))) {
+				level.setBlock(w, Blocks.STONE.defaultBlockState(), 2);
 			}
-			beast.stepForTest(CharybdisBoss.VORTEX_RUN + 2);
-			helper.assertTrue(beast.move() == CharybdisBoss.MOVE_NONE, "the vortex ends");
+			wet(level, a, maw.add(dir.scale(10)));
+			helper.assertTrue(beast.pullTick(level, 1) == 0, "stone between her maw and you shelters you");
+			for (BlockPos w : BlockPos.betweenClosed(wall.offset(0, -2, -2), wall.offset(0, 3, 2))) {
+				level.setBlock(w, Blocks.WATER.defaultBlockState(), 2);
+			}
+			// the spit and the jet
+			maw = beast.mawPos();
+			Vec3 look = beast.look();
+			a.moveTo(maw.x, maw.y - 0.9, maw.z);
+			helper.assertTrue(beast.spit(level) == 1, "the spit hits the swimmer at her mouth");
+			a.moveTo(maw.x + look.x * 25, maw.y + look.y * 25 - 0.9, maw.z + look.z * 25);
+			beast.startAct(CharybdisBoss.ACT_JET);
+			helper.assertTrue(beast.jetHit(level) >= 1, "the water jet reaches down its line");
 			// half health: the roar and phase 2
 			beast.setHealth(beast.getMaxHealth() * 0.5f + 5f);
 			beast.invulnerableTime = 0;
 			beast.hurt(level.damageSources().playerAttack(a), 20f);
-			helper.assertTrue(beast.move() == CharybdisBoss.MOVE_ROAR, "half health: it roars");
+			helper.assertTrue(beast.act() == CharybdisBoss.ACT_ROAR, "half health: she roars");
 			beast.stepForTest(CharybdisBoss.ROAR_TICKS + 1);
 			helper.assertTrue(beast.phase() == 2 && beast.enraged(), "phase 2: enraged");
 			int raised = beast.summon(level, 10);
-			helper.assertTrue(raised >= 1 && beast.liveMinions() <= CharybdisBoss.MAX_MINIONS, "it calls the deep, never past the cap");
+			helper.assertTrue(raised >= 1 && beast.liveMinions() <= CharybdisBoss.MAX_MINIONS, "she calls the deep, never past the cap");
 			// death clears the city
 			beast.kill();
-			helper.assertTrue(AtlantisState.get(level).cleared(home), "its death marks the city cleared");
+			BlockPos home = piece.bossHome();
+			helper.assertTrue(AtlantisState.get(level).cleared(home), "her death marks the city cleared");
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.SLAIN, "the heart knows she is slain");
 			helper.assertTrue(gate(level, piece, AtlanteanGateBlock.Group.VAULT) == 0, "the vault gate opens");
 			for (BlockPos v : piece.vaults()) {
 				helper.assertTrue(HeroVault.tierAt(level, v) == 4, "a Tier 4 Dungeon Vault at " + v);
@@ -355,6 +508,42 @@ public class SunkenCityGameTests implements FabricGameTest {
 		} finally {
 			leave(helper, a);
 			leave(helper, b);
+			clear(level, piece);
+			AtlantisState.get(level).resetForTest();
+		}
+		helper.succeed();
+	}
+
+	// ================================================================ a reset brings the ritual back
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "sunken_city_reset", timeoutTicks = 600)
+	public void resetRestoresRitual(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		AtlantisState.get(level).resetForTest();
+		AtlantisPiece piece = build(helper, 5);
+		try {
+			MaelstromHeartBlockEntity h = heart(level, piece);
+			level.setBlock(piece.altars().get(1), Blocks.AIR.defaultBlockState(), 3);
+			h.checkAltars(level);
+			CharybdisBoss beast = h.rise(level);
+			helper.assertTrue(beast != null && h.silencedCount() == 1, "an altar broken, the ritual done");
+			beast.kill();
+			helper.assertTrue(h.phase() == MaelstromHeartBlockEntity.Phase.SLAIN && AtlantisState.get(level).cleared(piece.bossHome()), "she falls, the city is cleared");
+
+			DungeonReset.Result r = DungeonReset.resetNow(level, List.of(piece), piece.getBoundingBox());
+
+			MaelstromHeartBlockEntity fresh = heart(level, piece);
+			helper.assertTrue(fresh != null && fresh.phase() == MaelstromHeartBlockEntity.Phase.DORMANT && fresh.progress() == 0 && fresh.silencedCount() == 0,
+					"the heart sleeps again, nothing silenced -- " + r);
+			helper.assertTrue(fresh.floorCentre().equals(piece.mawCentre()) && fresh.altars().size() == MaelstromHeartBlockEntity.ALTARS, "and knows its Maw again");
+			for (BlockPos a : piece.altars()) {
+				BlockState st = level.getBlockState(a);
+				helper.assertTrue(st.is(AtlantisBlocks.TIDE_ALTAR) && st.getValue(TideAltarBlock.LIT), "the altar at " + a + " is back and lit");
+				helper.assertTrue(MaelstromHeartBlockEntity.chantersAt(level, a).size() == 1, "one chanter back at " + a);
+			}
+			helper.assertTrue(level.getEntitiesOfClass(CharybdisBoss.class, area(piece).inflate(16), Entity::isAlive).isEmpty(), "no Charybdis until the ritual runs again");
+			helper.assertFalse(AtlantisState.get(level).cleared(piece.bossHome()), "the city forgets it was cleared");
+		} finally {
 			clear(level, piece);
 			AtlantisState.get(level).resetForTest();
 		}

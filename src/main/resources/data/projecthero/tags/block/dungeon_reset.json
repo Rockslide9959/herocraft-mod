@@ -85,6 +85,8 @@
     {"id": "projecthero:hideout_vent", "required": false},
     {"id": "projecthero:oath_ballista", "required": false},
     {"id": "projecthero:puzzle_lock", "required": false},
-    {"id": "projecthero:crusher_trap", "required": false}
+    {"id": "projecthero:crusher_trap", "required": false},
+    {"id": "projecthero:tide_altar", "required": false},
+    {"id": "projecthero:maelstrom_heart", "required": false}
   ]
 }

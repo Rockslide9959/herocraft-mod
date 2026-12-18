@@ -72,6 +72,14 @@ outposts and the Colossus).
 
 `startAt` looks up `StructureManager.getStructureAt` for each structure in the tag.
 
+**Ritual bosses (the Sunken City, v0.18.7 rework):** Charybdis isn't placed by the builder any more. She is summoned
+by the ritual in the Maelstrom Heart. A reset still brings the whole encounter back with the shared mechanism: `tide_altar` and
+`maelstrom_heart` are in `#projecthero:dungeon_reset`, so broken altars are placed again (lit) and the heart is placed over
+itself, which drops its block entity: the ritual starts over DORMANT with progress 0 and no silenced altars, and the builder
+calls `setLayout` on the fresh one. The four Abyssal Chanters and the causeway guards are added again (tagged dungeon mobs),
+and `begin` removes a living Charybdis (`#dungeon_bosses`) and her chanters. Her hit parts discard themselves once their
+owner is gone. Tested in `SunkenCityGameTests.resetRestoresRitual`.
+
 ## Per-player loot chests
 
 This reuses the v0.18.5 squad loot system (`space/loot/SquadLoot` and its mixins) instead of a second system.

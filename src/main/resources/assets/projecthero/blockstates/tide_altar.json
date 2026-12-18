@@ -1,0 +1,10 @@
+{
+	"variants": {
+		"lit=true": {
+			"model": "projecthero:block/atlantis/tide_altar"
+		},
+		"lit=false": {
+			"model": "projecthero:block/atlantis/tide_altar_dark"
+		}
+	}
+}

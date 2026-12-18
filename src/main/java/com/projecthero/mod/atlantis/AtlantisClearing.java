@@ -5,11 +5,14 @@ import java.util.List;
 import com.projecthero.mod.atlantis.block.AtlanteanGateBlock;
 import com.projecthero.mod.atlantis.block.AtlanteanVaultSealBlock;
 import com.projecthero.mod.atlantis.block.AtlantisBlocks;
+import com.projecthero.mod.atlantis.block.MaelstromHeartBlockEntity;
 import com.projecthero.mod.atlantis.entity.CharybdisBoss;
+import com.projecthero.mod.atlantis.worldgen.AtlantisPiece;
 import com.projecthero.mod.loot.HeroVault;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
@@ -20,6 +23,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -29,13 +35,14 @@ import net.minecraft.world.phys.AABB;
  * <li>{@link #tidesTurned}: the three tide valves match their towers -- the Hall of Tides' floodgate into the palace opens.</li>
  * <li>{@link #bossDefeated}: Charybdis fell -- cleared for good, the treasury floodgate opens and every sealed Atlantean Vault
  * becomes a Tier 4 Hero Vault; title + chat within 64.</li>
- * <li>{@link #pokeSeal}: a sealed vault used while no Charybdis is near opens anyway (never stuck).</li>
+ * <li>{@link #pokeSeal}: a sealed vault used while no Charybdis is near opens anyway (never stuck) -- unless the city's Ritual of the
+ * Maw is still waiting for someone to face it (v0.18.7 rework: Charybdis isn't there until the ritual calls her up).</li>
  * </ul>
  */
 public final class AtlantisClearing {
 	public static final int GATE_SEARCH = 24;
 	public static final int VAULT_SEARCH = 24;
-	public static final double BOSS_SEARCH = 96.0;
+	public static final double BOSS_SEARCH = 128.0;
 
 	private AtlantisClearing() {
 	}
@@ -93,6 +100,10 @@ public final class AtlantisClearing {
 	/** Someone used a sealed vault: say what guards it, or open them if Charybdis is gone or beaten. */
 	public static void pokeSeal(ServerLevel level, BlockPos pos, Player player) {
 		CharybdisBoss beast = bossNear(level, pos);
+		if (beast == null && ritualPending(level, pos)) {
+			player.displayClientMessage(Component.translatable("block.projecthero.atlantean_vault_seal.ritual").withStyle(s -> s.withColor(AtlantisMod.COLOUR)), true);
+			return;
+		}
 		if (beast == null) {
 			AtlantisState state = AtlantisState.get(level);
 			AtlantisState.Entry e = state.clearedNear(pos, VAULT_SEARCH + 8);
@@ -105,6 +116,40 @@ public final class AtlantisClearing {
 			return;
 		}
 		player.displayClientMessage(Component.translatable("block.projecthero.atlantean_vault_seal.locked").withStyle(s -> s.withColor(AtlantisMod.COLOUR)), true);
+	}
+
+	/** The Sunken City piece that holds {@code pos}, or null (a city built by hand, a gametest's). */
+	public static AtlantisPiece pieceAt(ServerLevel level, BlockPos pos) {
+		Structure city = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(com.projecthero.mod.ProjectHeroMod.id("sunken_city"));
+		if (city == null) {
+			return null;
+		}
+		StructureStart start = level.structureManager().getStructureWithPieceAt(pos, city);
+		if (start == null || !start.isValid()) {
+			return null;
+		}
+		for (StructurePiece p : start.getPieces()) {
+			if (p instanceof AtlantisPiece a) {
+				return a;
+			}
+		}
+		return null;
+	}
+
+	/** The city at {@code pos} has a Maelstrom Heart whose beast hasn't been beaten yet (or it can't be seen from here). */
+	public static boolean ritualPending(ServerLevel level, BlockPos pos) {
+		AtlantisPiece piece = pieceAt(level, pos);
+		if (piece == null) {
+			return false;
+		}
+		if (AtlantisState.get(level).cleared(piece.bossHome())) {
+			return false;
+		}
+		BlockPos heart = piece.heart();
+		if (!level.isLoaded(heart)) {
+			return true;
+		}
+		return level.getBlockEntity(heart) instanceof MaelstromHeartBlockEntity be && be.phase() != MaelstromHeartBlockEntity.Phase.SLAIN;
 	}
 
 	public static CharybdisBoss bossNear(ServerLevel level, BlockPos pos) {

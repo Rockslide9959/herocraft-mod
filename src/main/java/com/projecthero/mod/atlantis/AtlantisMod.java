@@ -14,7 +14,8 @@ import net.minecraft.server.level.ServerPlayer;
  * streets, collapsed watchtowers and coral-grown halls round a domed palace. Glass air domes (Breath Coral inside) let you
  * cross it; a flooding chamber guards the gate and Sentry Eyes burn intruders; three tide valves in the Hall of Tides must be
  * set to match the carvings at the watchtowers' feet to open the palace; a hidden conch opens the secret treasury; and in the
- * flooded dome <b>Charybdis, the Maelstrom</b> guards the Tier 4 vault. Atlantean soldiers (tridents) and guardians patrol.
+ * Maw, the abyss south of the city, four Abyssal Chanters are calling up <b>Charybdis, the Maelstrom</b> (the Ritual of the Maw);
+ * her death opens the Tier 4 vault. Atlantean soldiers (tridents) and guardians patrol.
  * Prize: the Crown of the Deep. No alarm system. See {@code docs/SUNKEN_CITY_REFERENCE.md}.
  *
  * <p>No static per-world state: cleared cities live in {@link AtlantisState}.
@@ -31,6 +32,7 @@ public final class AtlantisMod {
 		AtlantisItems.initialize();
 		AtlantisEntityTypes.initialize();
 		AtlantisWorldgen.initialize();
+		CharybdisNet.initialize();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % CrownOfTheDeepItem.REFRESH_TICKS != 0) {
 				return;

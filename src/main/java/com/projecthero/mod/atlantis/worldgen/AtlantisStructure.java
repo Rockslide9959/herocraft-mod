@@ -38,8 +38,14 @@ public class AtlantisStructure extends Structure {
 		int floor = gen.getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
 		int lo = floor;
 		int hi = floor;
-		for (int[] d : new int[][] { { -30, -30 }, { 30, -30 }, { -30, 30 }, { 30, 30 }, { 0, -40 }, { 0, 40 }, { -40, 0 }, { 40, 0 } }) {
-			int h = gen.getFirstOccupiedHeight(x + d[0], z + d[1], Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
+		Rotation rot = Rotation.getRandom(context.random());
+		// v0.18.7 Charybdis rework: the Maw south of the city is probed too (in the piece's rotation)
+		AtlantisCanvas probe = new AtlantisCanvas(null, null, new BlockPos(x, floor, z), rot, 0L);
+		int m = AtlantisBuilder.MAW_Z;
+		for (int[] d : new int[][] { { -30, -30 }, { 30, -30 }, { -30, 30 }, { 30, 30 }, { 0, -40 }, { 0, 40 }, { -40, 0 }, { 40, 0 }, { -34, m },
+				{ 34, m }, { 0, m + 36 }, { -24, m + 26 }, { 24, m + 26 } }) {
+			BlockPos at = probe.at(d[0], 0, d[1]);
+			int h = gen.getFirstOccupiedHeight(at.getX(), at.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
 			lo = Math.min(lo, h);
 			hi = Math.max(hi, h);
 		}
@@ -52,7 +58,6 @@ public class AtlantisStructure extends Structure {
 			return Optional.empty();
 		}
 		BlockPos origin = new BlockPos(x, y, z);
-		Rotation rot = Rotation.getRandom(context.random());
 		return Optional.of(new GenerationStub(origin, builder -> builder.addPiece(new AtlantisPiece(origin, rot))));
 	}
 

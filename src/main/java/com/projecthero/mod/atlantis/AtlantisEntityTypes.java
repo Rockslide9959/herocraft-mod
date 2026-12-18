@@ -3,6 +3,7 @@ package com.projecthero.mod.atlantis;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.atlantis.entity.AtlanteanSoldier;
 import com.projecthero.mod.atlantis.entity.CharybdisBoss;
+import com.projecthero.mod.atlantis.entity.CharybdisPart;
 
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 
@@ -23,10 +24,13 @@ public final class AtlantisEntityTypes {
 			EntityType.Builder.<AtlanteanSoldier>of(AtlanteanSoldier::new, MobCategory.MONSTER)
 					.sized(0.6f, 1.95f).eyeHeight(1.74f).clientTrackingRange(10).build("atlantean_soldier"));
 
-	/** Charybdis: a 2.6-wide body; the geo model's serpent tail trails well behind it. */
+	/** Charybdis: the box is her 8.5-block head; her 72-block body is {@link CharybdisPart} boxes along her spine. */
 	public static final EntityType<CharybdisBoss> CHARYBDIS = register("charybdis",
 			EntityType.Builder.<CharybdisBoss>of(CharybdisBoss::new, MobCategory.MONSTER)
-					.sized(2.6f, 2.0f).eyeHeight(1.3f).clientTrackingRange(12).build("charybdis"));
+					.sized(8.5f, 8.0f).eyeHeight(4.0f).fireImmune().clientTrackingRange(16).updateInterval(1).build("charybdis"));
+	public static final EntityType<CharybdisPart> CHARYBDIS_PART = register("charybdis_part",
+			EntityType.Builder.<CharybdisPart>of(CharybdisPart::new, MobCategory.MISC)
+					.sized(4f, 4f).fireImmune().noSave().noSummon().clientTrackingRange(16).updateInterval(1).build("charybdis_part"));
 
 	private AtlantisEntityTypes() {
 	}
@@ -34,6 +38,7 @@ public final class AtlantisEntityTypes {
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(SOLDIER, AtlanteanSoldier.createAttributes());
 		FabricDefaultAttributeRegistry.register(CHARYBDIS, CharybdisBoss.createAttributes());
+		FabricDefaultAttributeRegistry.register(CHARYBDIS_PART, net.minecraft.world.entity.Mob.createMobAttributes());
 	}
 
 	private static <T extends Entity> EntityType<T> register(String path, EntityType<T> type) {

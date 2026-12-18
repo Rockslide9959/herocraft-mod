@@ -36,9 +36,12 @@ public final class AtlantisBlocks {
 	public static BreathCoralBlock BREATH_CORAL;
 	public static ConchSwitchBlock CONCH_SWITCH;
 	public static AtlanteanVaultSealBlock VAULT_SEAL;
+	public static TideAltarBlock TIDE_ALTAR;
+	public static MaelstromHeartBlock MAELSTROM_HEART;
 
 	public static BlockEntityType<FloodSluiceBlockEntity> FLOOD_SLUICE_BE;
 	public static BlockEntityType<SentryEyeBlockEntity> SENTRY_EYE_BE;
+	public static BlockEntityType<MaelstromHeartBlockEntity> MAELSTROM_HEART_BE;
 
 	public static BlockItem FLOODGATE_ITEM;
 	public static BlockItem TIDE_VALVE_ITEM;
@@ -49,6 +52,8 @@ public final class AtlantisBlocks {
 	public static BlockItem BREATH_CORAL_ITEM;
 	public static BlockItem CONCH_SWITCH_ITEM;
 	public static BlockItem VAULT_SEAL_ITEM;
+	public static BlockItem TIDE_ALTAR_ITEM;
+	public static BlockItem MAELSTROM_HEART_ITEM;
 
 	private AtlantisBlocks() {
 	}
@@ -72,9 +77,13 @@ public final class AtlantisBlocks {
 		BREATH_CORAL = block("breath_coral", new BreathCoralBlock(unbreakable(MapColor.COLOR_LIGHT_BLUE).sound(SoundType.CORAL_BLOCK).lightLevel(s -> 11)));
 		CONCH_SWITCH = block("conch_switch", new ConchSwitchBlock(unbreakable(MapColor.COLOR_PINK).sound(SoundType.CORAL_BLOCK)));
 		VAULT_SEAL = block("atlantean_vault_seal", new AtlanteanVaultSealBlock(unbreakable(MapColor.GOLD).sound(SoundType.VAULT).lightLevel(s -> 6)));
+		TIDE_ALTAR = block("tide_altar", new TideAltarBlock(stone(MapColor.COLOR_PURPLE).strength(8.0f, 1200.0f).requiresCorrectToolForDrops().noLootTable()
+				.pushReaction(PushReaction.BLOCK).lightLevel(s -> s.getValue(TideAltarBlock.LIT) ? 13 : 2)));
+		MAELSTROM_HEART = block("maelstrom_heart", new MaelstromHeartBlock(unbreakable(MapColor.COLOR_PURPLE).lightLevel(s -> 15)));
 
 		FLOOD_SLUICE_BE = be("flood_sluice", BlockEntityType.Builder.of(FloodSluiceBlockEntity::new, FLOOD_SLUICE).build(null));
 		SENTRY_EYE_BE = be("sentry_eye", BlockEntityType.Builder.of(SentryEyeBlockEntity::new, SENTRY_EYE).build(null));
+		MAELSTROM_HEART_BE = be("maelstrom_heart", BlockEntityType.Builder.of(MaelstromHeartBlockEntity::new, MAELSTROM_HEART).build(null));
 
 		FLOODGATE_ITEM = item("atlantean_floodgate", FLOODGATE);
 		TIDE_VALVE_ITEM = item("tide_valve", TIDE_VALVE);
@@ -85,12 +94,14 @@ public final class AtlantisBlocks {
 		BREATH_CORAL_ITEM = item("breath_coral", BREATH_CORAL);
 		CONCH_SWITCH_ITEM = item("conch_switch", CONCH_SWITCH);
 		VAULT_SEAL_ITEM = item("atlantean_vault_seal", VAULT_SEAL);
+		TIDE_ALTAR_ITEM = item("tide_altar", TIDE_ALTAR);
+		MAELSTROM_HEART_ITEM = item("maelstrom_heart", MAELSTROM_HEART);
 	}
 
 	/** The blocks with a JEI info page (the ones a player meets and has to understand). */
 	public static Item[] infoItems() {
 		return new Item[] { FLOODGATE_ITEM, TIDE_VALVE_ITEM, TIDE_CARVING_ITEM, FLOOD_SLUICE_ITEM, FLOOD_TRIGGER_ITEM, SENTRY_EYE_ITEM,
-				BREATH_CORAL_ITEM, CONCH_SWITCH_ITEM, VAULT_SEAL_ITEM };
+				BREATH_CORAL_ITEM, CONCH_SWITCH_ITEM, VAULT_SEAL_ITEM, TIDE_ALTAR_ITEM, MAELSTROM_HEART_ITEM };
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {

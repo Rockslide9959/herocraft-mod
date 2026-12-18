@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/cube_bottom_top",
+	"textures": {
+		"top": "projecthero:block/atlantis/tide_altar_top_dark",
+		"bottom": "projecthero:block/atlantis/tide_altar_side_dark",
+		"side": "projecthero:block/atlantis/tide_altar_side_dark"
+	}
+}

@@ -8,9 +8,9 @@ import com.projecthero.mod.atlantis.AtlantisEntityTypes;
 import com.projecthero.mod.atlantis.block.AtlanteanGateBlock;
 import com.projecthero.mod.atlantis.block.AtlantisBlocks;
 import com.projecthero.mod.atlantis.block.FloodSluiceBlockEntity;
+import com.projecthero.mod.atlantis.block.MaelstromHeartBlockEntity;
 import com.projecthero.mod.atlantis.block.TideValveBlock;
 import com.projecthero.mod.atlantis.entity.AtlanteanSoldier;
-import com.projecthero.mod.atlantis.entity.CharybdisBoss;
 import com.projecthero.mod.loot.HeroVault;
 
 import net.minecraft.core.BlockPos;
@@ -54,19 +54,22 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * Tidekeeper's lectern, the Tide Captain, the tides floodgate into the palace), the coral-grown <b>West Hall</b> (the hidden
  * Sounding Conch; the <b>secret treasury</b> under its floor) and <b>East Hall</b> (soldiers, Sentry Eyes, a Tier 3 cache).</li>
  * <li><b>The palace</b> (r < 12.5): a flooded dome of prismarine, quartz ribs and sea glass over a mosaic arena, two glass
- * <b>air bells</b>, the drowned throne, <b>Charybdis</b>; behind the throne the vault floodgate and the <b>treasury annex</b>
+ * <b>air bells</b>, the drowned throne; behind the throne the vault floodgate and the <b>treasury annex</b>
  * with three sealed Atlantean Vaults.</li>
  * </ol>
+ * v0.18.7 Charybdis rework: south of the city wall, through a gap and along a causeway, <b>the Maw</b> -- the open basin where four
+ * Abyssal Chanters at four Tide Altars call <b>Charybdis</b> up out of the pit ({@code MaelstromHeartBlockEntity}).
  */
 public final class AtlantisBuilder {
 	public static final AtlantisBuilder INSTANCE = new AtlantisBuilder();
 
 	public final int minX = -44;
 	public final int maxX = 44;
-	public final int minY = -12;
+	public final int minY = -52;
 	public final int maxY = 22;
 	public final int minZ = -44;
-	public final int maxZ = 44;
+	/** v0.18.7 Charybdis rework: the Maw reaches {@link #MAW_Z} + {@link #MAW_OUTER} south (within 8 chunks of the start). */
+	public final int maxZ = 133;
 
 	public static final int CITY_R = 42;
 	public static final int WALL_R = 40;
@@ -77,7 +80,29 @@ public final class AtlantisBuilder {
 	public static final int S1 = 4;
 	public static final int WATER_TOP = 21;
 
+	/** The palace's throne pit: no longer Charybdis's lair but still the city's anchor (its cleared record, the vault gate, the seals). */
 	public static final BlockPos BOSS_HOME = new BlockPos(0, 7, 0);
+	/**
+	 * v0.18.7 Charybdis rework: <b>the Maw</b>, an open basin south of the city wall: centre z {@link #MAW_Z}, open water out to
+	 * {@link #MAW_R}, a cliff down to the floor (stand y {@link #MAW_FLOOR}), a pit of radius {@link #PIT_R} in the middle down to
+	 * the {@link #HEART}; a ledge ring {@link #MAW_R}..{@link #MAW_LEDGE} at street level with the four {@link #ALTARS}, a broken
+	 * parapet to {@link #MAW_OUTER}. A causeway through a gap in the south wall joins it to the city.
+	 */
+	public static final int MAW_Z = 90;
+	public static final int MAW_R = 38;
+	public static final int MAW_LEDGE = 42;
+	public static final int MAW_OUTER = 43;
+	public static final int MAW_FLOOR = -32;
+	public static final int PIT_R = 8;
+	public static final BlockPos HEART = new BlockPos(0, -50, MAW_Z);
+	/** Where the basin floor's centre is (the ritual's whirlpool, her leash). */
+	public static final BlockPos MAW_CENTRE = new BlockPos(0, MAW_FLOOR, MAW_Z);
+	/** The four Tide Altars on the ledge (north, east, south, west of the pit); a chanter stands on each. */
+	public static final BlockPos[] ALTARS = { new BlockPos(0, 0, MAW_Z - 40), new BlockPos(40, 0, MAW_Z), new BlockPos(0, 0, MAW_Z + 40),
+			new BlockPos(-40, 0, MAW_Z) };
+	public static final Direction[] ALTAR_FACING = { Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST };
+	/** The soldiers guarding the causeway into the Maw. */
+	public static final int[][] MAW_GUARDS = { { -4, 0, 46 }, { 4, 0, 46 } };
 	public static final BlockPos[] VALVES = { new BlockPos(-4, 5, -17), new BlockPos(0, 5, -17), new BlockPos(4, 5, -17) };
 	/** The watchtowers' centres (x, z) and heights, and where each carving sits (index = valve index). */
 	public static final int[][] TOWERS = { { -32, -8, 18 }, { 8, 32, 7 }, { 32, 8, 11 } };
@@ -190,6 +215,7 @@ public final class AtlantisBuilder {
 		westHall(c);
 		eastHall(c);
 		decorate(c);
+		maw(c);
 		people(c);
 	}
 
@@ -216,7 +242,7 @@ public final class AtlantisBuilder {
 		for (int x = -CITY_R; x <= CITY_R; x++) {
 			for (int z = -CITY_R; z <= CITY_R; z++) {
 				double rr = r(x, z);
-				if (rr < WALL_R || rr >= WALL_R + 1.5 || (Math.abs(x) <= 8 && z < 0)) {
+				if (rr < WALL_R || rr >= WALL_R + 1.5 || (Math.abs(x) <= 8 && z < 0) || (Math.abs(x) <= 5 && z > 0)) {
 					continue;
 				}
 				double breach = c.noise(x / 4, z / 4, 21);
@@ -781,9 +807,167 @@ public final class AtlantisBuilder {
 				m.restrictTo(m.blockPosition(), 12);
 			}
 		}
-		CharybdisBoss boss = c.mob(AtlantisEntityTypes.CHARYBDIS, BOSS_HOME.getX(), BOSS_HOME.getY(), BOSS_HOME.getZ(), Direction.NORTH);
-		if (boss != null) {
-			boss.setHome(c.at(BOSS_HOME));
+		// v0.18.7 rework: Charybdis isn't placed -- the Ritual of the Maw calls her up. Its chanters stand at their altars.
+		for (int i = 0; i < ALTARS.length; i++) {
+			BlockPos a = ALTARS[i];
+			AtlanteanSoldier m = c.mob(AtlantisEntityTypes.SOLDIER, a.getX(), a.getY() + 1, a.getZ(), ALTAR_FACING[i]);
+			if (m != null) {
+				m.makeChanter(c.at(a));
+			}
+		}
+		for (int[] g : MAW_GUARDS) {
+			AtlanteanSoldier m = c.mob(AtlantisEntityTypes.SOLDIER, g[0], g[1], g[2], Direction.NORTH);
+			if (m != null) {
+				m.restrictTo(m.blockPosition(), 10);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- the Maw
+
+	/**
+	 * v0.18.7 Charybdis rework: the Maw, built column by column (it is 87 x 87 x 72): water from the pit's bottom to the sea, the floor
+	 * mosaic (a whirlpool of sea lanterns), the cliff, the ledge and parapet, the pit lined with crying obsidian and amethyst round the
+	 * Maelstrom Heart; then the altars and the causeway.
+	 */
+	private void maw(AtlantisCanvas c) {
+		if (!c.touches(-MAW_OUTER - 7, HEART.getY(), MAW_Z - MAW_OUTER - 8, MAW_OUTER + 7, WATER_TOP, MAW_Z + MAW_OUTER + 1)) {
+			return;
+		}
+		int[] rect = c.localRect();
+		BlockState crust = Blocks.DARK_PRISMARINE.defaultBlockState();
+		for (int x = Math.max(rect[0], -MAW_OUTER - 1); x <= Math.min(rect[2], MAW_OUTER + 1); x++) {
+			for (int z = Math.max(rect[1], MAW_Z - MAW_OUTER - 1); z <= Math.min(rect[3], MAW_Z + MAW_OUTER + 1); z++) {
+				double rr = r(x, z, 0, MAW_Z);
+				if (rr > MAW_OUTER + 0.5) {
+					continue;
+				}
+				double ang = Math.toDegrees(Math.atan2(z - MAW_Z, x));
+				if (rr <= PIT_R + 1.5) {
+					pitColumn(c, x, z, rr, ang);
+				} else if (rr <= MAW_R) {
+					// the floor, then open water to the sea
+					c.set(x, MAW_FLOOR - 1, z, mawFloor(c, x, z, rr, ang));
+					c.fill(x, MAW_FLOOR - 4, z, x, MAW_FLOOR - 2, z, crust);
+					c.fill(x, MAW_FLOOR, z, x, WATER_TOP, z, AtlantisCanvas.WATER);
+				} else if (rr <= MAW_R + 1.5) {
+					// the cliff: prismarine with quartz ribs and bands of sea lanterns
+					boolean rib = Math.abs(((ang % 15) + 15) % 15 - 7.5) > 6.5;
+					for (int y = MAW_FLOOR - 4; y <= -1; y++) {
+						BlockState st;
+						if (rib) {
+							st = Blocks.QUARTZ_PILLAR.defaultBlockState();
+						} else if ((y == -9 || y == -21) && Math.floorMod((int) Math.round(ang), 10) < 3) {
+							st = Blocks.SEA_LANTERN.defaultBlockState();
+						} else {
+							st = wall(c, x, y, z);
+						}
+						c.set(x, y, z, st);
+					}
+					c.fill(x, 0, z, x, WATER_TOP, z, AtlantisCanvas.WATER);
+				} else {
+					// the ledge, the broken parapet, water above
+					c.set(x, -1, z, rr < MAW_LEDGE - 0.5 && Math.floorMod((int) Math.round(ang), 9) == 0 ? Blocks.SEA_LANTERN.defaultBlockState()
+							: floor(c, x, z));
+					c.footing(x, -2, z, 10, crust);
+					int top = -1;
+					if (rr > MAW_LEDGE) {
+						double breach = c.noise(x / 3, z / 3, 91);
+						top = breach < 0.25 ? -1 : breach < 0.4 ? 0 : 2;
+					}
+					for (int y = 0; y <= top; y++) {
+						c.set(x, y, z, wall(c, x, y, z));
+					}
+					c.fill(x, top + 1, z, x, WATER_TOP, z, AtlantisCanvas.WATER);
+				}
+			}
+		}
+		// the causeway from the south gate to the ledge
+		c.fill(-5, -1, WALL_R - 2, 5, -1, MAW_Z - MAW_OUTER + 1, a -> r(a[0], a[2], 0, MAW_Z) <= MAW_LEDGE - 0.5 ? null
+				: Math.abs(a[0]) == 5 || Math.floorMod(a[2], 5) == 0 ? Blocks.DARK_PRISMARINE.defaultBlockState() : Blocks.PRISMARINE_BRICKS.defaultBlockState());
+		c.fill(-5, 0, WALL_R - 2, 5, WATER_TOP, MAW_Z - MAW_OUTER + 1, a -> r(a[0], a[2], 0, MAW_Z) <= MAW_LEDGE - 0.5 || r(a[0], a[2]) <= CITY_R ? null
+				: AtlantisCanvas.WATER);
+		for (int sx : new int[] { -6, 6 }) {
+			for (int z = WALL_R - 1; z <= MAW_Z - MAW_OUTER; z += 3) {
+				if (r(sx, z, 0, MAW_Z) > MAW_LEDGE) {
+					c.fill(sx, -1, z, sx, 2, z, Blocks.PRISMARINE_BRICKS);
+					c.set(sx, 3, z, Blocks.SEA_LANTERN);
+				}
+			}
+		}
+		// broken columns round the ledge, between the altars
+		for (int k = 0; k < 8; k++) {
+			double a = Math.PI / 8 + k * Math.PI / 4;
+			int x = (int) Math.round(Math.cos(a) * 40.5), z = MAW_Z + (int) Math.round(Math.sin(a) * 40.5);
+			int h = 3 + (int) (c.noise(k, 0, 93) * 6);
+			c.fill(x, 0, z, x, h, z, Blocks.QUARTZ_PILLAR);
+			c.set(x, h + 1, z, Blocks.CHISELED_QUARTZ_BLOCK);
+		}
+		for (int i = 0; i < ALTARS.length; i++) {
+			altar(c, ALTARS[i]);
+		}
+		// the heart, and its layout
+		c.set(HEART.getX(), HEART.getY(), HEART.getZ(), AtlantisBlocks.MAELSTROM_HEART.defaultBlockState());
+		BlockPos at = c.at(HEART);
+		if (c.clip.isInside(at) && c.level.getBlockEntity(at) instanceof MaelstromHeartBlockEntity be) {
+			List<BlockPos> altars = new ArrayList<>();
+			for (BlockPos a : ALTARS) {
+				altars.add(c.at(a).subtract(at));
+			}
+			be.setLayout(c.at(BOSS_HOME).subtract(at), c.at(MAW_CENTRE).subtract(at), altars);
+		}
+	}
+
+	/** The pit: water down to its floor round the heart, walled with crying obsidian, amethyst and obsidian. */
+	private void pitColumn(AtlantisCanvas c, int x, int z, double rr, double ang) {
+		int bottom = HEART.getY();
+		if (rr <= PIT_R) {
+			c.set(x, bottom - 1, z, Blocks.OBSIDIAN.defaultBlockState());
+			if (rr < 1.5) {
+				c.set(x, bottom, z, Blocks.CRYING_OBSIDIAN.defaultBlockState()); // the heart goes in the middle
+			} else if (Math.abs(rr - 4.5) < 0.6) {
+				c.set(x, bottom, z, Blocks.AMETHYST_BLOCK.defaultBlockState());
+			} else {
+				c.set(x, bottom, z, Blocks.OBSIDIAN.defaultBlockState());
+			}
+			c.fill(x, bottom + 1, z, x, WATER_TOP, z, AtlantisCanvas.WATER);
+			if (Math.abs(rr - 4.5) < 0.6 && Math.floorMod((int) Math.round(ang), 40) < 8) {
+				c.wet(x, bottom + 1, z, Blocks.AMETHYST_CLUSTER.defaultBlockState());
+			}
+		} else {
+			// the pit's wall, and the floor's rim round it
+			for (int y = bottom - 1; y <= MAW_FLOOR - 2; y++) {
+				double n = c.noise(x, y, z, 94);
+				c.set(x, y, z, n < 0.3 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : n < 0.4 ? Blocks.AMETHYST_BLOCK.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState());
+			}
+			c.set(x, MAW_FLOOR - 1, z, Blocks.PURPUR_BLOCK.defaultBlockState());
+			c.fill(x, MAW_FLOOR, z, x, WATER_TOP, z, AtlantisCanvas.WATER);
+		}
+	}
+
+	/** The basin floor: a whirlpool -- four spiral arms of sea lanterns and prismarine over dark prismarine, quartz rings. */
+	private static BlockState mawFloor(AtlantisCanvas c, int x, int z, double rr, double ang) {
+		double spiral = ((ang + rr * 9.0) % 90 + 90) % 90;
+		if (spiral < 6 && rr > PIT_R + 3) {
+			return Math.floorMod((int) Math.round(rr), 4) == 0 ? Blocks.SEA_LANTERN.defaultBlockState() : Blocks.PRISMARINE.defaultBlockState();
+		}
+		if (Math.abs(rr - 16) < 0.6 || Math.abs(rr - 28) < 0.6) {
+			return Blocks.QUARTZ_BRICKS.defaultBlockState();
+		}
+		double n = c.noise(x, z, 95);
+		return n < 0.08 ? Blocks.SAND.defaultBlockState() : n < 0.2 ? Blocks.PRISMARINE_BRICKS.defaultBlockState() : Blocks.DARK_PRISMARINE.defaultBlockState();
+	}
+
+	/** A Tide Altar on a dais of the ledge, two crying-obsidian posts topped with amethyst beside it. */
+	private void altar(AtlantisCanvas c, BlockPos a) {
+		int x = a.getX(), y = a.getY(), z = a.getZ();
+		c.fill(x - 2, y - 1, z - 2, x + 2, y - 1, z + 2, Blocks.DARK_PRISMARINE);
+		c.set(x, y, z, AtlantisBlocks.TIDE_ALTAR.defaultBlockState());
+		boolean ns = x == 0;
+		for (int s : new int[] { -2, 2 }) {
+			int px = ns ? x + s : x, pz = ns ? z : z + s;
+			c.fill(px, y, pz, px, y + 2, pz, Blocks.CRYING_OBSIDIAN);
+			c.wet(px, y + 3, pz, Blocks.AMETHYST_CLUSTER.defaultBlockState());
 		}
 	}
 
