@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7: a Zord's or the Megazord's hit. Same target rules as the Rangers ({@link RangerCombat#canHit}: never yourself, a squadmate
  * or a friendly pet; players only with PvP on), plus never a Zord or the Megazord. Damage is scaled by Super Charge / Team Bond,
- * then capped by Thor's band ({@link ZordMoves#MAX_HIT} 60, the Final Strike {@link ZordMoves#MAX_HIT_FINAL}), and bosses take at
+ * then capped ({@link ZordMoves#MAX_HIT} 50, the Final Strike {@link ZordMoves#MAX_HIT_FINAL} 60; v0.18.7 A tier), and bosses take at
  * most a fraction of their max health a hit and are never knocked about.
  */
 public final class ZordCombat {

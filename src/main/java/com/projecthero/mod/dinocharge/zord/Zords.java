@@ -67,7 +67,7 @@ public final class Zords {
 	public static final String V_ASSIST = "dc_mz_assist_at";
 	/**
 	 * v0.18.7 review: when each Zord move ({@code core_zcd_<i>}) and Megazord move ({@code core_mzcd_<i>}) is ready again. The
-	 * cooldowns used to live only on the entities, so a split and a new formation (about 13 s) brought the 85-damage Final Strike
+	 * cooldowns used to live only on the entities, so a split and a new formation (about 13 s) brought the Final Strike
 	 * and every Zord finisher straight back; now they go onto the Ranger when the entity leaves and come back with the next one.
 	 */
 	public static final String V_ZCD = "core_zcd_";

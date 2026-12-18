@@ -108,16 +108,17 @@ public class DinoZordGameTests implements FabricGameTest {
 
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
 	public void zordHitsFollowThorsBands(GameTestHelper helper) {
-		helper.assertTrue(ZordMoves.MAX_HIT == 60f && ZordMoves.MAX_HIT_FINAL > 70f && ZordMoves.MAX_HIT_FINAL <= 100f, "60, the Final Strike 70-100");
+		// v0.18.7 A tier (user: "put zords up to A tier like shazam and cyborg instead"): 50, the Final Strike 60
+		helper.assertTrue(ZordMoves.MAX_HIT == 50f && ZordMoves.MAX_HIT_FINAL == 60f, "50, the Final Strike 60");
 		for (float[] row : new float[][] { ZordMoves.DAMAGE[0], ZordMoves.DAMAGE[1], ZordMoves.DAMAGE[2], ZordMoves.DAMAGE[3], ZordMoves.DAMAGE[4] }) {
 			for (float d : row) {
-				helper.assertTrue(d <= 60f, "every Zord move within 60");
+				helper.assertTrue(d <= 40f, "every Zord move within 40 (Shazam's ultimate)");
 			}
 		}
-		helper.assertTrue(ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] >= 70f && ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] <= 100f, "only the Final Strike passes 60");
+		helper.assertTrue(ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] > 40f && ZordMoves.MZ_DAMAGE[ZordMoves.MZ_FINAL] <= 60f, "only the Final Strike passes 40");
 		ServerPlayer p = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
 		Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
-		helper.assertTrue(ZordCombat.scaled(p, zombie, 500f, ZordCombat.TIER_MOVE) == 60f, "capped at 60");
+		helper.assertTrue(ZordCombat.scaled(p, zombie, 500f, ZordCombat.TIER_MOVE) == 50f, "capped at 50");
 		helper.assertTrue(ZordCombat.scaled(p, zombie, 500f, ZordCombat.TIER_FINAL) == ZordMoves.MAX_HIT_FINAL, "the Final Strike's cap");
 		helper.succeed();
 	}
@@ -207,7 +208,7 @@ public class DinoZordGameTests implements FabricGameTest {
 
 	/**
 	 * v0.18.7 review: a split and a new formation must not bring the moves back. The cooldowns used to live only on the entities,
-	 * so splitting and forming again (about 13 s) reset the 85-damage Final Strike and every Zord finisher.
+	 * so splitting and forming again (about 13 s) reset the Final Strike and every Zord finisher.
 	 */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_3", timeoutTicks = 400)
 	public void aSplitKeepsTheCooldowns(GameTestHelper helper) {

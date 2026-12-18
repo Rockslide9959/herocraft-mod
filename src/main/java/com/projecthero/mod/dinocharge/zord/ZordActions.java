@@ -454,7 +454,7 @@ public final class ZordActions {
 					sl.sendParticles(ParticleTypes.SWEEP_ATTACK, z.getX(), z.getY() + 1.6, z.getZ(), 6, 3, 0.5, 3, 0);
 					sound(z, SoundEvents.PLAYER_ATTACK_SWEEP, 1.5f, 0.8f);
 					for (LivingEntity t : ZordCombat.around(rider, z, z.position(), 6.0)) {
-						ZordCombat.hit(rider, t, z.position(), 12f, 0.2, 0.15, ZordCombat.TIER_MOVE, e);
+						ZordCombat.hit(rider, t, z.position(), 10f, 0.2, 0.15, ZordCombat.TIER_MOVE, e); // v0.18.7 A tier: 10 a cut (was 12)
 					}
 				}
 				if (age == 40) {
