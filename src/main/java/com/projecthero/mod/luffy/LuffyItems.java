@@ -44,8 +44,8 @@ public final class LuffyItems {
 		GUM_GUM_FRUIT = Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id("gum_gum_fruit"),
 				new GumGumFruitItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(1)));
 		LootTableEvents.MODIFY.register((key, builder, source, registries) -> {
-			if (!source.isBuiltin()) {
-				return;
+			if (!source.isBuiltin() || com.projecthero.mod.hero.ReleaseGate.hidesHero(Luffy.KEY)) {
+				return; // v0.18.8: no Gum-Gum Fruit in the loot while Luffy is held back (ReleaseGate)
 			}
 			if (key.equals(BuiltInLootTables.SHIPWRECK_TREASURE) || key.equals(BuiltInLootTables.BURIED_TREASURE)) {
 				builder.withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
@@ -67,6 +67,12 @@ public final class LuffyItems {
 
 		@Override
 		public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+			if (com.projecthero.mod.hero.ReleaseGate.hidesHero(Luffy.KEY)) { // v0.18.8: held back -- a fruit already in a chest or inventory can't be eaten
+				if (!level.isClientSide) {
+					player.displayClientMessage(Component.translatable("message.projecthero.release_gate.held").withStyle(ChatFormatting.GRAY), true);
+				}
+				return InteractionResultHolder.fail(player.getItemInHand(hand));
+			}
 			player.startUsingItem(hand);
 			return InteractionResultHolder.consume(player.getItemInHand(hand));
 		}
@@ -102,6 +108,9 @@ public final class LuffyItems {
 
 	/** What eating one does: the power (with the scene), or death for a second Devil Fruit. Public for the tests. */
 	public static void eat(ServerPlayer p) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(Luffy.KEY)) {
+			return; // v0.18.8: held back
+		}
 		var s = Luffy.state(p);
 		if (s.ateFruit || s.hasPower) {
 			p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 1.0f, 0.6f);

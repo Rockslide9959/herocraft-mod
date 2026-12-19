@@ -1401,6 +1401,8 @@ public final class HeroPackGuide {
 				: chapter == dinoChargeChapterIndex() ? "projecthero.guide.dino_charge"
 				: chapter == viltrumInvasionChapterIndex() ? "projecthero.guide.viltrum_invasion" // v0.18.7 held back
 				: chapter == doctorDoomChapterIndex() ? "projecthero.guide.doctor_doom" // v0.18.7 held back
+				: chapter == astaChapterIndex() ? "projecthero.guide.asta" // v0.18.8 held back
+				: chapter == luffyChapterIndex() ? "projecthero.guide.luffy" // v0.18.8 held back
 				: chapters != null ? titleKey(chapter) : null;
 		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(key);
 	}

@@ -99,7 +99,7 @@ public final class LuffyMod {
 			return 1;
 		}));
 		return Commands.literal("luffy")
-				.requires(source -> source.hasPermission(2))
+				.requires(source -> source.hasPermission(2) && !com.projecthero.mod.hero.ReleaseGate.hidesHero(Luffy.KEY)) // v0.18.8: ReleaseGate
 				.then(unlock)
 				.then(gear)
 				.then(Commands.literal("lock").executes(c -> {

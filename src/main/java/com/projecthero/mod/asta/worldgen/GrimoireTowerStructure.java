@@ -42,6 +42,9 @@ public class GrimoireTowerStructure extends Structure {
 
 	@Override
 	public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(com.projecthero.mod.asta.Asta.KEY)) {
+			return Optional.empty(); // v0.18.8: while Asta is held back (ReleaseGate) no Grimoire Tower generates
+		}
 		ChunkPos chunk = context.chunkPos();
 		int x = chunk.getMiddleBlockX(), z = chunk.getMiddleBlockZ();
 		NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());

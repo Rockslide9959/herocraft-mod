@@ -27,6 +27,9 @@ public final class AstaGrimoire {
 
 	/** Why {@code player} can't take the grimoire (a lang key), or null if he can. Public for the tests. */
 	public static String refusal(ServerPlayer player) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(Asta.KEY)) {
+			return "message.projecthero.release_gate.held"; // v0.18.8: held back
+		}
 		if (Asta.hasPower(player)) {
 			return "message.projecthero.asta.grimoire.already";
 		}

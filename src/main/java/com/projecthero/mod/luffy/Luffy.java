@@ -80,6 +80,9 @@ public final class Luffy {
 	}
 
 	public static LuffyState peek(Player p) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			return null; // v0.18.8: held back -- the power sleeps, the saved state stays for when it ships
+		}
 		return p.getAttachedOrElse(LuffyAttachments.STATE, null);
 	}
 
@@ -222,7 +225,7 @@ public final class Luffy {
 	/** Eating the fruit or the command. False if he already has it. */
 	public static boolean grant(ServerPlayer p) {
 		LuffyState old = state(p);
-		if (old.hasPower) {
+		if (old.hasPower || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) { // v0.18.8: ReleaseGate
 			return false;
 		}
 		HeroTiers.claimPrimary(p, KEY);
@@ -569,7 +572,7 @@ public final class Luffy {
 	// ---------------------------------------------------------------- the tick
 
 	public static void tick(ServerPlayer p) {
-		LuffyState s = p.getAttachedOrElse(LuffyAttachments.STATE, null);
+		LuffyState s = peek(p); // v0.18.8: through peek, so a held-back Luffy doesn't tick
 		if (s == null || !s.hasPower) {
 			return;
 		}

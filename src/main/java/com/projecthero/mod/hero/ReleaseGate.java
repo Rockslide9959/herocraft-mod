@@ -54,10 +54,17 @@ public final class ReleaseGate {
 	public static final String PREVIEW_FILE = "projecthero-preview.txt";
 
 	/**
-	 * Hero-Tier keys held back. Empty since v0.18.7: Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge
-	 * Rangers (held back in v0.18.2-v0.18.6) now ship to everyone.
+	 * Hero-Tier keys held back. Rogue, Gambit, Adam Warlock, Arthur Pendragon and the five Dino Charge Rangers (held back in
+	 * v0.18.2-v0.18.6) ship to everyone since v0.18.7.
+	 *
+	 * <p>v0.18.8 (user: "remove asta and luffy from the public release please that wasnt supposed to be out yet", picked "Remove it
+	 * entirely"): Asta and Luffy shipped in v0.18.7 by mistake and are held back again. Besides the usual shut doors (grants, the
+	 * creative tab and JEI, the Guidebook, the commands, the Grimoire Tower and the Gum-Gum Fruit loot), a player who already has
+	 * either power has it go <b>dormant</b>: {@code Asta.peek} / {@code Luffy.peek} answer null while the gate hides them, so every
+	 * {@code hasPower} check, the HUD, the moves, the tick and the attributes treat him as powerless. The saved attachment is never
+	 * touched, so the power (mastery, forms, Gears) comes back exactly as it was once the gate lets it through again.
 	 */
-	public static final Set<String> HELD_HERO_KEYS = Set.of();
+	public static final Set<String> HELD_HERO_KEYS = Set.of("asta", "luffy");
 
 	/** Doctor Doom and his Doomsday Clock event (held back from the v0.18.7 release). */
 	public static final String DOCTOR_DOOM = "doctor_doom";
@@ -77,7 +84,8 @@ public final class ReleaseGate {
 	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES);
 
 	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion");
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion",
+			"projecthero.guide.asta", "projecthero.guide.luffy"); // v0.18.8: Asta and Luffy held back again
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -88,7 +96,9 @@ public final class ReleaseGate {
 			"gambit", o -> com.projecthero.mod.gambit.item.GambitSuitItem.addToCreativeTab(o),
 			"adam_warlock", o -> com.projecthero.mod.adamwarlock.AdamWarlockPod.addToCreativeTab(o),
 			"arthur", o -> com.projecthero.mod.arthur.ArthurItems.addToCreativeTab(o),
-			"red_ranger", o -> com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(o));
+			"red_ranger", o -> com.projecthero.mod.dinocharge.DinoChargeItems.addToCreativeTab(o),
+			"asta", o -> com.projecthero.mod.asta.AstaItems.addToCreativeTab(o), // v0.18.8: held back again
+			"luffy", o -> com.projecthero.mod.luffy.LuffyItems.addToCreativeTab(o)); // v0.18.8: held back again
 
 	private static Boolean enabled;
 

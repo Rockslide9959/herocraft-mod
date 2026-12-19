@@ -96,6 +96,9 @@ public final class Asta {
 	}
 
 	public static AstaState peek(Player player) {
+		if (com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY)) {
+			return null; // v0.18.8: held back -- the power sleeps, the saved state stays for when it ships
+		}
 		return player.getAttachedOrElse(AstaAttachments.STATE, null);
 	}
 
@@ -421,7 +424,7 @@ public final class Asta {
 	/** The command, or beating the Grimoire's Devil. False if he is already Asta (or someone else is, unique powers). */
 	public static boolean grant(ServerPlayer player) {
 		AstaState old = state(player);
-		if (old.hasPower || com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) {
+		if (old.hasPower || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY) || com.projecthero.mod.hero.UniquePowers.refuse(player, KEY)) { // v0.18.8: ReleaseGate
 			return false;
 		}
 		HeroTiers.claimPrimary(player, KEY);

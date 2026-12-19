@@ -12,6 +12,7 @@
   "projecthero.hero_tier.omnitrix": "Omnitrix",
   "message.projecthero.omnitrix.rejects": "The Omnitrix rejects it.",
   "message.projecthero.omnitrix.title": "OMNITRIX",
+  "message.projecthero.release_gate.held": "This power isn't available yet. It's coming back in a later update.",
   "message.projecthero.omnitrix.subtitle": "It is not coming off.",
   "message.projecthero.omnitrix.acquired": "Seems like an Alien Device did what it did",
   "message.projecthero.omnitrix.acquired_hint": "What secrets does it hide?",
