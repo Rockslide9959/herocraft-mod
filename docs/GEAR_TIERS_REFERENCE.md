@@ -1,6 +1,9 @@
 # Gear tiers I-IV (v0.17.5) — reference
 
-Gear for anyone, power or not. Design: `docs/STRUCTURES_PROGRESSION_DESIGN.md` §3; materials and vaults:
+Weapons and gadgets are for anyone, power or not. **v0.18.8: the armour (Hero Alloy, Vibranium, Celestial) is for players
+without powers** (`armor/PowerlessArmour`, which also covers the Space Suit, Star Alloy and Crimsonite): a player with any power
+(`HeroTiers.hasAnyPower` or the Falcon kit, the Grimoire's rule) can't put it on by any route (`TransformArmourLock.refuses`), and
+worn pieces come off every tick into the inventory or at their feet. Tests: `PowerlessArmourGameTests`. Design: `docs/STRUCTURES_PROGRESSION_DESIGN.md` §3; materials and vaults:
 `docs/LOOT_PROGRESSION_REFERENCE.md`.
 
 Code: `com.projecthero.mod.gear` (common), `com.projecthero.mod.client.gear` (renderers), `mixin/CelestialSightMixin`.

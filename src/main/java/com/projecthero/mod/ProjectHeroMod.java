@@ -351,6 +351,7 @@ public class ProjectHeroMod implements ModInitializer {
 		ModStructurePieceTypes.initialize();
 		com.projecthero.mod.alarm.AlarmMod.initialize(); // v0.17.7: shared alarm & stealth framework
 		com.projecthero.mod.armor.TransformArmourLock.initialize(); // v0.18.2: no armour while a transformation is active
+		com.projecthero.mod.armor.PowerlessArmour.initialize(); // v0.18.8: the gear / space / Mars armour is for players without powers
 		com.projecthero.mod.hideout.HideoutMod.initialize(); // v0.17.5: Tier 3 villain hideouts
 		com.projecthero.mod.prison.PrisonMod.initialize(); // v0.18.7: the Supervillain Prison (Tier 3 dungeon)
 		com.projecthero.mod.vaultdungeon.VaultDungeonMod.initialize(); // v0.17.5: Tier 4 dungeon, The Vault
