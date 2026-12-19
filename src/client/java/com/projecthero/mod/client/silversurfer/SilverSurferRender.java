@@ -102,7 +102,20 @@ public final class SilverSurferRender {
 		a.render(pose, buffers.getBuffer(RenderType.eyes(GLOW)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 		float t = sheenTime();
 		a.render(pose, buffers.getBuffer(RenderType.energySwirl(SHEEN, t, t * 0.5f)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-				0xFF3A3E46);
+				sheen(false));
+	}
+
+	/**
+	 * v0.18.8 (user: "make the silver surfer enchanted glow tint thing 10% only"): the chrome sheen sliding over him is an
+	 * additive swirl, so its strength is its colour. It used to be drawn at 0x3A3E46 (0x1A1C20 while phasing); now 10% of that.
+	 */
+	public static float sheenStrength = 0.10f;
+
+	static int sheen(boolean phase) {
+		int base = phase ? 0x1A1C20 : 0x3A3E46;
+		int r = Math.round(((base >> 16) & 0xFF) * sheenStrength), g = Math.round(((base >> 8) & 0xFF) * sheenStrength),
+				b = Math.round((base & 0xFF) * sheenStrength);
+		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	static float sheenTime() {

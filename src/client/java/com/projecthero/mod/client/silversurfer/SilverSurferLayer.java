@@ -46,7 +46,7 @@ public class SilverSurferLayer extends RenderLayer<AbstractClientPlayer, PlayerM
 		SilverSurferRender.renderArms(pose, buffers.getBuffer(RenderType.eyes(SilverSurferRender.GLOW)), LightTexture.FULL_BRIGHT,
 				OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 		float t = SilverSurferRender.sheenTime();
-		int sheen = phase ? 0xFF1A1C20 : 0xFF3A3E46;
+		int sheen = SilverSurferRender.sheen(phase); // v0.18.8: 10% of what it was
 		parent.renderToBuffer(pose, buffers.getBuffer(RenderType.energySwirl(SilverSurferRender.SHEEN, t, t * 0.5f)), LightTexture.FULL_BRIGHT,
 				OverlayTexture.NO_OVERLAY, sheen);
 		SilverSurferRender.renderArms(pose, buffers.getBuffer(RenderType.energySwirl(SilverSurferRender.SHEEN, t, t * 0.5f)),
