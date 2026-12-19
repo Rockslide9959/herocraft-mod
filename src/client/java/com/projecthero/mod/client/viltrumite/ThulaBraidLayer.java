@@ -119,8 +119,9 @@ public final class ThulaBraidLayer extends RenderLayer<ViltrumiteEntity, Viltrum
 
 	static final class Braid {
 		final double[] x = new double[N], y = new double[N], z = new double[N], ox = new double[N], oy = new double[N], oz = new double[N];
-		float wrap = 1f, hold;
-		long nanos;
+		float wrap = 1f;
+		/** When it was last moving or fighting (real time, so it counts down off screen too). */
+		long nanos, activeNanos;
 		boolean live;
 	}
 
@@ -175,11 +176,9 @@ public final class ThulaBraidLayer extends RenderLayer<ViltrumiteEntity, Viltrum
 		}
 		// ease the wrap: unwrapping is quick, wrapping back up is slower
 		if (active(e)) {
-			b.hold = 1.5f;
-		} else {
-			b.hold = Math.max(0, b.hold - dt);
+			b.activeNanos = now;
 		}
-		float target = b.hold > 0 ? 0f : 1f;
+		float target = b.activeNanos != 0 && now - b.activeNanos < 1_500_000_000L ? 0f : 1f;
 		b.wrap += (target - b.wrap) * (1f - (float) Math.exp(-dt * (target < b.wrap ? 3.2f : 1.4f)));
 
 		if (stale || !b.live || far(b, anchorWorld)) {

@@ -2,9 +2,9 @@
 //   x 0..15: one plait link, wrapped round the tube (u = round, v = along): two strands crossing in a chevron, light grey with dark partings
 //   x 16..23: the tie near the end, dark charcoal
 //   x 24..31: the loose tuft at the tip, grey streaks
-// node scratchpad/viltrumite_v0188/gen_thula_braid_texture.js [hex grey to match the skin, default a8a9ad]
+// node scratchpad/viltrumite_v0188/gen_thula_braid_texture.js [hex grey to match the skin, default aaafb5, her skin's hair]
 const P = require('../andy/png.js'), path = require('path');
-const hex = process.argv[2] || 'a8a9ad', base = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+const hex = process.argv[2] || 'aaafb5', base = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
 const img = P.blank(32, 16);
 const tone = (f) => [...base.map(c => Math.max(0, Math.min(255, Math.round(c * f)))), 255];
 for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {

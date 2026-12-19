@@ -94,7 +94,7 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
 
 ## Thula's braid (v0.18.8)
 
-`client/viltrumite/ThulaBraidLayer` on `ViltrumiteRenderer` (draws only for Thula; her skin has the braid painted out). A Verlet chain of ~50 short
+`client/viltrumite/ThulaBraidLayer` on `ViltrumiteRenderer` (draws only for Thula; her skin has the braid painted out). A Verlet chain of ~40 short
 tapering links in world space, brought into the model frame each frame through the layer pose. At rest it springs onto a fixed wrap path
 (nape, over her left shoulder, a coil across neck and chest, over the right shoulder, down her back to calf height). Any non-rest pose,
 moving faster than 0.09 b/t, or getting hit (plus 1.5 s) lets it go tip first into a free rope (gravity, speed-scaled drag, ripple),
