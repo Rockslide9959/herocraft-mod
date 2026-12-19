@@ -43,6 +43,12 @@ public final class MegazordActions {
 			return;
 		}
 		boolean pilot = mz.isPilot(player);
+		if (slot == AbilitySlot.SLOT_5) {
+			if (pressed) {
+				switchArms(player, mz);
+			}
+			return;
+		}
 		if (pilot && slot == AbilitySlot.SLOT_6) {
 			if (pressed) {
 				startGuard(player, mz);
@@ -67,6 +73,54 @@ public final class MegazordActions {
 			default -> {
 			}
 		}
+	}
+
+	/**
+	 * v0.18.8 (user: "the arm Megazord players control which mode the arms are in"): a V tap aboard switches YOUR Zord's arm between
+	 * its weapon and a regular hand. The pilot (the T-Rex body) switches any arm whose Ranger is not aboard (demo Zords, or a Ranger
+	 * who got off). One second per switch (the arm's fold / unfold clip).
+	 */
+	static void switchArms(ServerPlayer player, MegazordEntity mz) {
+		boolean any = false;
+		Component said = null;
+		for (boolean left : new boolean[] { true, false }) {
+			java.util.UUID owner = mz.armOwner(left);
+			boolean mine = owner != null && owner.equals(player.getUUID()) && !mz.isPilot(player);
+			boolean ownerAboard = false;
+			for (net.minecraft.world.entity.Entity e : mz.getPassengers()) {
+				if (owner != null && e.getUUID().equals(owner) && !mz.isPilot(e)) {
+					ownerAboard = true;
+				}
+			}
+			boolean pilotsIt = mz.isPilot(player) && !ownerAboard;
+			if (!mine && !pilotsIt) {
+				continue;
+			}
+			any = true;
+			if (mz.armSwitching(left)) {
+				continue;
+			}
+			boolean hand = !mz.armHand(left);
+			mz.setArmHand(left, hand);
+			Kind k = left ? mz.formation().left : mz.formation().right;
+			Component one = Component.translatable("message.projecthero.dinocharge.mz_arm_switched",
+					Component.translatable(left ? "hud.projecthero.dinocharge.mz_arm_left" : "hud.projecthero.dinocharge.mz_arm_right"),
+					Component.translatable(armFormKey(k, hand)));
+			said = said == null ? one : Component.empty().append(said).append("   ").append(one);
+			sound(mz, hand ? SoundEvents.PISTON_CONTRACT : SoundEvents.PISTON_EXTEND, 2.5f, 0.6f);
+			sound(mz, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 2.0f, hand ? 0.7f : 0.5f);
+		}
+		if (said != null) {
+			player.displayClientMessage(said.copy().withStyle(ChatFormatting.GOLD), true);
+		}
+		if (!any) {
+			player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.mz_arm_not_yours").withStyle(ChatFormatting.GRAY), true);
+		}
+	}
+
+	/** The lang key of an arm's current form: projecthero.dinocharge.arm.<zord>.weapon or the shared .hand. */
+	public static String armFormKey(Kind k, boolean hand) {
+		return hand ? "projecthero.dinocharge.arm.hand" : "projecthero.dinocharge.arm." + MegazordFormation.armName(k) + ".weapon";
 	}
 
 	private static boolean ready(ServerPlayer player, MegazordEntity mz, int move) {
@@ -163,8 +217,12 @@ public final class MegazordActions {
 				} else if (age == 16) {
 					armStrike(pilot, mz, sl, f.right, false, 1f);
 				} else if (age == 26) {
-					armStrike(pilot, mz, sl, f.left, true, 0.6f);
-					armStrike(pilot, mz, sl, f.right, false, 0.6f);
+					if (mz.armHand(true) && mz.armHand(false)) {
+						grab(pilot, mz, sl); // both hands: grab and slam instead
+					} else {
+						armStrike(pilot, mz, sl, f.left, true, 0.6f);
+						armStrike(pilot, mz, sl, f.right, false, 0.6f);
+					}
 					ZordFx.shake(mz, 0.5f, 8, 30);
 				}
 				if (age >= 32) {
@@ -225,6 +283,22 @@ public final class MegazordActions {
 		double side = left ? 3.6 : -3.6;
 		Vec3 hand = mz.local(side, 8, 4);
 		Energem en = Zords.energemOf(kind);
+		if (mz.armSwitching(left)) {
+			return; // mid-fold: no hit from this arm
+		}
+		if (mz.armHand(left)) {
+			// v0.18.8: the regular arm -- a heavy punch straight ahead
+			for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(side * 0.5, 6, 0), mz.forward(), 10, 30)) {
+				ZordCombat.hit(pilot, e, mz.position(), dmg, 2.0, 0.5, ZordCombat.TIER_MOVE, en);
+			}
+			Vec3 t = mz.local(side * 0.6, 8, 9);
+			sl.sendParticles(ParticleTypes.EXPLOSION, t.x, t.y, t.z, 2, 1.0, 1.0, 1.0, 0);
+			sl.sendParticles(ZordFx.dust(en, 2.6f), t.x, t.y, t.z, 16, 1.2, 1.2, 1.2, 0);
+			sound(mz, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 3.0f, 0.5f);
+			sound(mz, SoundEvents.GENERIC_EXPLODE.value(), 1.2f, 1.4f);
+			ZordFx.shake(mz, 0.35f, 6, 30);
+			return;
+		}
 		switch (kind) {
 			case TRICERA -> {
 				for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(side * 0.5, 6, 0), mz.forward(), 13, 28)) {
@@ -267,6 +341,27 @@ public final class MegazordActions {
 			}
 		}
 		ZordFx.shake(mz, 0.35f, 6, 30);
+	}
+
+	/**
+	 * v0.18.8: with both arms in hand form the combo's last beat is a grab -- what is in front is pulled into the Megazord's hands,
+	 * held (Slowness, no jumping) and slammed: 22 and a short lift.
+	 */
+	private static void grab(ServerPlayer pilot, MegazordEntity mz, ServerLevel sl) {
+		Vec3 hands = mz.local(0, 7, 5);
+		float dmg = ZordMoves.MZ_DAMAGE[ZordMoves.MZ_SWORD];
+		for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(0, 6, 0), mz.forward(), 11, 40)) {
+			if (ZordCombat.hit(pilot, e, mz.position(), dmg, 0.0, 0.0, ZordCombat.TIER_MOVE, Energem.RED_ENERGEM)) {
+				Vec3 pull = hands.subtract(e.position()).scale(0.35);
+				e.setDeltaMovement(pull.x, Math.max(0.5, pull.y * 0.3), pull.z);
+				e.hurtMarked = true;
+				e.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 4));
+				e.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.JUMP, 60, 250)); // jump boost 250 = no jump
+			}
+		}
+		sl.sendParticles(ParticleTypes.CLOUD, hands.x, hands.y, hands.z, 20, 2, 1, 2, 0.05);
+		sound(mz, SoundEvents.IRON_GOLEM_ATTACK, 3.0f, 0.5f);
+		sound(mz, SoundEvents.ANVIL_PLACE, 1.6f, 0.6f);
 	}
 
 	private static void finalTick(ServerPlayer pilot, MegazordEntity mz, ServerLevel sl, int age) {

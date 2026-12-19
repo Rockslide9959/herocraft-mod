@@ -71,9 +71,11 @@ public final class ZordMoves {
 	public static final String SPLIT = "mz_split";
 	/** v0.18.8: a V tap on your Zord picks which formation a hold makes. */
 	public static final String PICK = "megazord_pick";
+	/** v0.18.8: a V tap aboard switches your arm between weapon and hand. */
+	public static final String ARM_FORM = "mz_arm_form";
 
 	private static final Map<String, String> LABEL = Map.ofEntries(Map.entry(DISMOUNT, "Shift+V"), Map.entry(DISMISS, "Shift + hold Z"),
-			Map.entry(CALL, "hold V"), Map.entry(PICK, "tap V"), Map.entry(SPLIT, "Shift + hold Z"), Map.entry("mz_sword", "R"), Map.entry("mz_roar_beam", "G"),
+			Map.entry(CALL, "hold V"), Map.entry(PICK, "tap V"), Map.entry(ARM_FORM, "tap V"), Map.entry(SPLIT, "Shift + hold Z"), Map.entry("mz_sword", "R"), Map.entry("mz_roar_beam", "G"),
 			Map.entry("mz_stomp", "X"), Map.entry("mz_guard", "hold C"), Map.entry("mz_final_strike", "Shift+Z"), Map.entry("mz_assist", "R (rider)"));
 	private static final String[] SLOT_LABEL = { "R", "G", "C", "X", "Shift+Z" };
 
@@ -95,7 +97,7 @@ public final class ZordMoves {
 	}
 
 	public static List<String> megazordGuideIds() {
-		return List.of("mz_sword", "mz_roar_beam", "mz_stomp", "mz_guard", "mz_final_strike", SPLIT, "mz_assist", DISMOUNT);
+		return List.of("mz_sword", "mz_roar_beam", "mz_stomp", "mz_guard", "mz_final_strike", ARM_FORM, SPLIT, "mz_assist", DISMOUNT);
 	}
 
 	public static String keyLabel(String id) {
