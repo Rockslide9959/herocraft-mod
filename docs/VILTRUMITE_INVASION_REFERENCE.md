@@ -36,7 +36,7 @@ package only plugs into the arena through `ArenaLink`.
 
 ## Entities
 
-`projecthero:viltrumite` (regular, player model, 16 skins: 0-7 wide men, 8-15 slim women; the variant is saved). Bosses each have
+`projecthero:viltrumite` (regular, player model, 20 skins from `scratchpad/viltrumite_faces` (v0.18.8, real-looking faces and hands from The Skindex on the bucketblob uniform): 0-10 wide men with moustaches, 11-19 slim women; the variant is saved, and a new soldier swaps to a face nobody within 48 blocks wears, so squads are never clones). Bosses each have
 their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thula`, `conquest`, `thragg`. Stats in `ViltrumKind`.
 
 - Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %

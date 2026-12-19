@@ -19,8 +19,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7: every Viltrumite. A regular mob (and the named ones) so the plain player model -- WIDE for men, SLIM for women -- in the
  * skins painted by {@code scratchpad/viltrumite_v0187/gen_viltrumite_skins.js} on the PlanetMinecraft uniform "Viltrumite BucketBlob"
- * by Hozaai (https://www.planetminecraft.com/skin/viltrumite-bucketblob/, credited there to velvet on NameMC): sixteen faces for the
- * soldiers ({@code viltrumite_0..15}), one skin per named one. Poses come from the entity ({@link ViltrumiteEntity#pose}) and ease
+ * by Hozaai (https://www.planetminecraft.com/skin/viltrumite-bucketblob/, credited there to velvet on NameMC), one skin per named one.
+ * v0.18.8: the soldiers ({@code viltrumite_0..}{@link ViltrumiteEntity#VARIANTS}{@code -1}, men first, see {@link ViltrumiteEntity#MEN})
+ * and the Scout wear faces and hands of real-looking skins from The Skindex, composited by
+ * {@code scratchpad/viltrumite_faces/gen_viltrumite_faces.js} (every source page is listed there); squads get distinct faces
+ * ({@link ViltrumiteEntity#mixFace}). Poses come from the entity ({@link ViltrumiteEntity#pose}) and ease
  * across; flying fast tips the body along its motion (the Superman line), hovering lets the legs hang.
  */
 public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, ViltrumiteRenderer.Model> {
