@@ -308,7 +308,9 @@ public class AstaGameTests implements FabricGameTest {
 		helper.runAfterDelay(AstaConfig.ANTI_MAGIC_GAP + 1, () -> {
 			AstaUnlocks.antiMagic(p);
 			helper.assertTrue(AstaUnlocks.has(p, Unlock.EVOLVED), "the 300th hit evolves the Black Form");
-			helper.assertTrue(Asta.form(p) == AstaForm.BLACK_FULL, "with the second wing and flight at once");
+			helper.assertTrue(Asta.orbing(p) && Asta.state(p).orbForm == AstaForm.BLACK_FULL.ordinal(), "it sends him into the orb");
+			Asta.finishOrb(p);
+			helper.assertTrue(Asta.form(p) == AstaForm.BLACK_FULL, "which bursts into the second wing and flight");
 			Asta.setForm(p, AstaForm.BASE);
 			Asta.revoke(p);
 			p.discard();
