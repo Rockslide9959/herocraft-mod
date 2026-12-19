@@ -47,7 +47,9 @@ SSJ1, SSJ2, SSJ3, SSJ4, God, Blue, **Blue Evolved**, **Ultra Ego**. Great Ape as
   cooldowns 15% shorter than Blue's, **no health drain**, heals normally. Darker deeper blue hair and a bigger, rougher
   deep-blue aura with arcs. Unlocks the way Blue Kaioken does (15 min in Blue), same clock. Z keys = Blue's three
   (Meteor Crash, Blue Ki Nova, Blue Blink Barrage); hold G = **Evolved Galick Cannon** (30-60, widest, 30 s).
-- **Ultra Ego** (`ULTRA_EGO`), the ultimate: violet aura, magenta hair and eyes. Unlocks where Ultra Instinct does
+- **Ultra Ego** (`ULTRA_EGO`), the ultimate: violet aura, magenta hair, **no eye glow** (the fullbright
+  `ultra_ego_eyes.png` overlay in `ApeClient.Eyes` was removed in v0.18.8, user: "remove the eye glow on ultra ego";
+  the skin's own eyes show). Unlocks where Ultra Instinct does
   for Goku (the secret "calm beyond anger" trial) once Blue is unlocked. 85% Power, shrugs off 70% bare, drains 2 Ki/s.
   **Never auto-dodges.** Every hit taken from someone else (at most one per 5 ticks) adds a stack: +5% Power and +2% toughness each,
   capped at 10 (+50% Power, 90% shrug-off; was +3% / +30% and a flat 65% before 2026-12-17, user). Toughness is

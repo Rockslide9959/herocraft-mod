@@ -39,8 +39,6 @@ import org.joml.Vector3f;
 /** v0.18.2: the Great Ape on the client: the Mouth Blast, the red eyes before the change, smoothed size and airtime per ape. */
 public final class ApeClient {
 	private static final ResourceLocation EYES = ProjectHeroMod.id("textures/entity/saiyan/great_ape_eyes.png");
-	/** v0.18.7 Vegeta path: Ultra Ego's magenta eyes. */
-	private static final ResourceLocation EGO_EYES = ProjectHeroMod.id("textures/entity/saiyan/ultra_ego_eyes.png");
 
 	private static final class Track {
 		float scale = 1f;
@@ -256,10 +254,8 @@ public final class ApeClient {
 				float partial, float age, float yaw, float pitch) {
 			if (SaiyanApe.state(player) != null && !player.isInvisible()) {
 				getParentModel().head.render(pose, buffers.getBuffer(RenderType.eyes(EYES)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-			} else if (!player.isInvisible() && com.projecthero.mod.client.saiyan.SaiyanFx.look(player) == com.projecthero.mod.saiyan.SaiyanLook.ULTRA_EGO
-					&& getParentModel().head.visible) {
-				getParentModel().head.render(pose, buffers.getBuffer(RenderType.eyes(EGO_EYES)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 			}
+			// v0.18.8 (user: "remove the eye glow on ultra ego"): Ultra Ego no longer draws glowing magenta eyes
 		}
 	}
 }
