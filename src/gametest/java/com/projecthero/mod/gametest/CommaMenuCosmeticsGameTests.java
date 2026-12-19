@@ -81,12 +81,14 @@ public class CommaMenuCosmeticsGameTests implements FabricGameTest {
 		p.setItemSlot(EquipmentSlot.CHEST, chest);
 		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
 		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+		p.doTick(); // a mock player is never ticked by the server: tick once so the worn gear's armour attributes apply
 		h.runAfterDelay(2, () -> {
 			int armour = p.getArmorValue();
 			double toughness = p.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
 			int damage = p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
 			CosmeticsMod.setLook(p, ArmourLook.DEFAULT.withOff(ArmourLook.MASTER_BIT, true));
 			h.runAfterDelay(2, () -> {
+				p.doTick();
 				h.assertTrue(p.getArmorValue() == armour && armour > 0, "armour points unchanged: " + p.getArmorValue() + " vs " + armour);
 				h.assertTrue(p.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == toughness, "toughness unchanged");
 				ItemStack worn = p.getItemBySlot(EquipmentSlot.CHEST);
