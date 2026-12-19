@@ -91,6 +91,16 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
 - **Scenes** (`ViltrumScenes`): the scout descends from +40, says five lines (`END`=312 ticks), then opens with a Dash Strike. `viltrum_thragg` arrival (340 ticks: red sky, six escorts land on a ring, Thragg lands with a shockwave). `viltrum_thragg_down` (120 ticks) when Thragg falls on Earth: the fleet leaves, then he dies. `pack()` stores the height with a +50 offset.
 - Tests: `ViltrumRevampGameTests`.
 
+## Thula's braid (v0.18.8)
+
+`client/viltrumite/ThulaBraidLayer` on `ViltrumiteRenderer` (draws only for Thula; her skin has the braid painted out). A Verlet chain of ~50 short
+tapering links in world space, brought into the model frame each frame through the layer pose. At rest it springs onto a fixed wrap path
+(nape, over her left shoulder, a coil across neck and chest, over the right shoulder, down her back to calf height). Any non-rest pose,
+moving faster than 0.09 b/t, or getting hit (plus 1.5 s) lets it go tip first into a free rope (gravity, speed-scaled drag, ripple),
+and it wraps back root first. Collides with her head/body/arm/leg boxes in their posed frames and the ground. State is a weak-keyed map,
+client only (nothing for ServerStateReset). Texture: `scratchpad/viltrumite_v0188/gen_thula_braid_texture.js`; film harness
+`scratchpad/viltrumite_v0188/ThulaBraidHarness.v0188.java.txt`.
+
 ## Thragg arena contract
 
 `ArenaLink.wire()` sets `ViltrumArena.setDuelStarter((l, c, f) -> ThraggDuel.start(l, c, f))` and

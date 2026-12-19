@@ -36,6 +36,7 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 		super(ctx, new Model(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
 		wide = getModel();
 		slim = new Model(ctx.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+		addLayer(new ThulaBraidLayer(this)); // v0.18.8: her 3D braid (draws only on Thula)
 	}
 
 	public static ResourceLocation skin(ViltrumiteEntity v) {
