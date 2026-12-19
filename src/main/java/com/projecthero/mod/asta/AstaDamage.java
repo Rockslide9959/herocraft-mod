@@ -123,6 +123,9 @@ public final class AstaDamage {
 		if (HeroToughness.bypasses(source) || amount <= 0f) {
 			return true;
 		}
+		if (Asta.orbing(player)) {
+			return false; // v0.18.10: the transformation orb shields him for its 2 s (the void and /kill still get through)
+		}
 		if (source.is(DamageTypeTags.IS_FALL)) {
 			player.resetFallDistance();
 			return false;

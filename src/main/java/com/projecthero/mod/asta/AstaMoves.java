@@ -201,6 +201,9 @@ public final class AstaMoves {
 		if (!Asta.hasPower(player) || com.projecthero.mod.hero.PowerSuppression.refuse(player)) {
 			return;
 		}
+		if (Asta.orbing(player)) {
+			return; // v0.18.10: inside the transformation orb nothing can be done until it bursts
+		}
 		if (Asta.cooldownRemaining(player, id) > 0) {
 			return;
 		}

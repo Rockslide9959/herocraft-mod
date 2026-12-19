@@ -31,12 +31,15 @@ import net.minecraft.world.phys.Vec3;
  * ({@code AstaSceneFx}). Nothing here is static: the running scene and its director live in {@link Cinematics}.
  */
 public final class AstaScenes {
-	public static final int AWAKEN_TICKS = 120;
-	/** The wing tears out (the form changes) at this tick. */
-	public static final int AWAKEN_WING = 72;
-	public static final int UNION_TICKS = 140;
-	/** The Devil breaks into smoke, and the Union body forms, at these ticks. */
-	public static final int UNION_MERGE = 70, UNION_FORM = 92;
+	public static final int AWAKEN_TICKS = 140;
+	/**
+	 * The wing tears out (the form changes) at this tick. v0.18.10: the transformation orb closes round him {@code AstaConfig.ORB_TICKS}
+	 * before it and its burst is the reveal (the scene adds only the wing's flap), so the scene grew a second for the orb.
+	 */
+	public static final int AWAKEN_WING = 92;
+	public static final int UNION_TICKS = 160;
+	/** The Devil breaks into smoke (and the orb closes round Asta, the smoke pouring into it), and the Union body forms, at these ticks. */
+	public static final int UNION_MERGE = 70, UNION_FORM = UNION_MERGE + AstaConfig.ORB_TICKS;
 
 	public static final CinematicScript AWAKEN = CinematicScript.register(new CinematicScript("asta_awaken", AWAKEN_TICKS) {
 		{
@@ -115,7 +118,10 @@ public final class AstaScenes {
 					Asta.sound(level, hip, SoundEvents.BOOK_PAGE_TURN, 1.5f, 0.4f);
 					Asta.sound(level, hip, SoundEvents.WITHER_AMBIENT, 0.7f, 0.6f);
 				}
-				if (t >= 40 && t < AWAKEN_WING && t % 3 == 0) {
+				if (t == AWAKEN_WING - AstaConfig.ORB_TICKS) {
+					Asta.startOrb(q, AstaForm.BLACK_PARTIAL); // v0.18.10: the black sphere closes round him
+				}
+				if (t >= 40 && t < AWAKEN_WING - AstaConfig.ORB_TICKS && t % 3 == 0) {
 					// the devil's arm crawls up his own
 					Vec3 arm = q.position().add(Vec3.directionFromRotation(0f, q.getYRot() + 90f).scale(-0.35)).add(0, 1.0 + (t - 40) * 0.015, 0);
 					level.sendParticles(Asta.dust(Asta.BLACK, 1.1f), arm.x, arm.y, arm.z, 6, 0.06, 0.2, 0.06, 0.0);
@@ -125,14 +131,9 @@ public final class AstaScenes {
 					Asta.sound(level, c, SoundEvents.WITHER_AMBIENT, 1.0f, 0.4f);
 				}
 				if (t == AWAKEN_WING) {
-					give(q);
-					Vec3 back = q.position().add(0, 1.4, 0).subtract(Vec3.directionFromRotation(0f, q.getYRot()).scale(0.5));
-					level.sendParticles(Asta.dust(Asta.BLACK, 2.6f), back.x, back.y, back.z, 120, 0.8, 1.0, 0.8, 0.0);
-					level.sendParticles(ParticleTypes.LARGE_SMOKE, back.x, back.y, back.z, 40, 0.6, 0.8, 0.6, 0.06);
-					level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+					give(q); // the orb's burst is the reveal; the wing's first flap on top
 					Asta.sound(level, c, SoundEvents.PHANTOM_FLAP, 2.0f, 0.4f);
 					Asta.sound(level, c, SoundEvents.WITHER_SPAWN, 0.6f, 1.2f);
-					Asta.sound(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 1.4f);
 				}
 				if (t > AWAKEN_WING && t % 4 == 0) {
 					level.sendParticles(Asta.dust(Asta.BLACK, 1.6f), c.x, c.y, c.z, 6, 0.7, 0.9, 0.7, 0.0);
@@ -166,7 +167,7 @@ public final class AstaScenes {
 				done = true;
 				AstaUnlocks.grant(q, AstaUnlocks.Unlock.BLACK, false);
 				Asta.setStamina(q, AstaConfig.STAMINA_MAX);
-				Asta.setForm(q, AstaForm.BLACK_PARTIAL);
+				reveal(q, AstaForm.BLACK_PARTIAL);
 				q.setHealth(Math.max(q.getHealth(), q.getMaxHealth() * 0.5f));
 				q.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
 						Component.translatable("message.projecthero.asta.awaken.title").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD)));
@@ -242,6 +243,7 @@ public final class AstaScenes {
 					Asta.sound(level, c, SoundEvents.WITHER_AMBIENT, 0.8f, 0.5f);
 				}
 				if (t == UNION_MERGE) {
+					Asta.startOrb(q, AstaForm.DEVIL_UNION); // v0.18.10: the sphere closes round him and the Devil's smoke pours into it
 					if (e != null) {
 						Vec3 at = e.position().add(0, 1.6, 0);
 						level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 80, 0.8, 1.4, 0.8, 0.05);
@@ -262,13 +264,9 @@ public final class AstaScenes {
 					level.sendParticles(Asta.dust(Asta.RED, 1.0f), c.x, c.y, c.z, 2, 0.4, 0.7, 0.4, 0.0);
 				}
 				if (t == UNION_FORM) {
-					give(q);
+					give(q); // the orb's burst is the reveal; the Union's red on top
 					level.sendParticles(Asta.dust(Asta.RED, 2.4f), c.x, c.y, c.z, 80, 0.9, 1.1, 0.9, 0.0);
-					level.sendParticles(Asta.dust(Asta.BLACK, 2.6f), c.x, c.y, c.z, 120, 1.1, 1.3, 1.1, 0.0);
-					level.sendParticles(ParticleTypes.SONIC_BOOM, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 					Asta.sound(level, c, SoundEvents.WITHER_SPAWN, 0.7f, 0.8f);
-					Asta.sound(level, c, SoundEvents.PHANTOM_FLAP, 2.0f, 0.35f);
-					Asta.sound(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 1.2f);
 				}
 				if (t > UNION_FORM && t % 3 == 0) {
 					level.sendParticles(Asta.dust(t % 2 == 0 ? Asta.RED : Asta.BLACK, 1.4f), c.x, c.y, c.z, 5, 0.7, 0.9, 0.7, 0.0);
@@ -313,7 +311,7 @@ public final class AstaScenes {
 				AstaUnlocks.grant(q, AstaUnlocks.Unlock.UNION, false);
 				Asta.setStamina(q, AstaConfig.STAMINA_MAX);
 				clearUnionWait(q);
-				Asta.setForm(q, AstaForm.DEVIL_UNION);
+				reveal(q, AstaForm.DEVIL_UNION);
 				q.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
 						Component.translatable("message.projecthero.asta.heart.win_title").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)));
 			}
@@ -324,6 +322,15 @@ public final class AstaScenes {
 			AstaUnlocks.grant(p, AstaUnlocks.Unlock.UNION, false);
 		}
 		return ok;
+	}
+
+	/** v0.18.10: the scene's reveal -- the orb bursts if it is still closed (the orb's own tick may have burst it this same tick). */
+	private static void reveal(ServerPlayer q, AstaForm f) {
+		if (Asta.orbing(q)) {
+			Asta.finishOrb(q);
+		} else if (Asta.form(q) != f) {
+			Asta.setForm(q, f);
+		}
 	}
 
 	/** The Union scene's form change never waits on an old cooldown. */

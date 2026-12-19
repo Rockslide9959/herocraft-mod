@@ -11,11 +11,6 @@ import com.projecthero.mod.asta.AstaItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -31,39 +26,20 @@ import net.minecraft.world.item.ItemStack;
  * v0.18.7 Asta's extras on the player model: the five-leaf grimoire floating at his left hip (every form but Devil Union, which has its
  * own body); in Black Form (one wing) one horn and one tattered black wing on his right; in the full form two horns and two wings that
  * spread and beat while he flies.
+ *
+ * <p>v0.18.10 (user: "upgrade his wing model to look like the wings in the reference images ... change the position of his horn ... For
+ * asta 2 wing form just put whats on the one side of his body on the other side of his body like mirrored"): the wing and horn are
+ * {@link AstaWingModel} -- a big ragged devil wing rising from his right shoulder blade, taller than his head, violet along its torn
+ * edges (a full-bright glow pass) and trailing wisps of smoke; the horn comes up out of his hair above the right temple and curves back.
+ * The evolved form is the exact mirror on the left as well.
  */
 public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-	private static final ResourceLocation PARTS = ProjectHeroMod.id("textures/entity/asta/asta_parts.png");
 	private static final ResourceLocation WING = ProjectHeroMod.id("textures/entity/asta/asta_wing.png");
-	private static ModelPart horn, wing;
+	private static final ResourceLocation WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_wing_glow.png");
+	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
 
 	public AstaLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
-	}
-
-	private static void bake() {
-		if (horn != null) {
-			return;
-		}
-		MeshDefinition mesh = new MeshDefinition();
-		PartDefinition root = mesh.getRoot();
-		PartDefinition h = root.addOrReplaceChild("horn", CubeListBuilder.create().texOffs(0, 0).addBox(-1f, -2f, -1f, 2, 2, 2), PartPose.ZERO);
-		PartDefinition mid = h.addOrReplaceChild("mid", CubeListBuilder.create().texOffs(8, 0).addBox(-0.75f, -2f, -0.75f, 1.5f, 2, 1.5f),
-				PartPose.offsetAndRotation(0f, -2f, 0f, -0.3f, 0f, 0f));
-		mid.addOrReplaceChild("tip", CubeListBuilder.create().texOffs(16, 0).addBox(-0.5f, -2.5f, -0.5f, 1, 3, 1),
-				PartPose.offsetAndRotation(0f, -1.8f, 0f, -0.35f, 0f, 0f));
-		ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
-		horn = baked.getChild("horn");
-		// v0.18.7 rework (user: see-through forms looked bad): a solid wing -- a bar along the top, five 1-px feathers hanging from it,
-		// longest towards the tip, each fanned a little further back; its own fully opaque texture
-		MeshDefinition wm = new MeshDefinition();
-		PartDefinition w = wm.getRoot().addOrReplaceChild("wing", CubeListBuilder.create().texOffs(0, 0).addBox(0f, -2f, -1f, 16, 2, 2), PartPose.ZERO);
-		int[] len = { 9, 12, 14, 15, 13 };
-		for (int k = 0; k < 5; k++) {
-			w.addOrReplaceChild("feather" + k, CubeListBuilder.create().texOffs(k * 8, 8).addBox(-1.6f, 0f, -0.5f, 3.2f, len[k], 1f),
-					PartPose.offsetAndRotation(1.8f + k * 3.2f, -0.5f, 0.3f * k, 0.06f * k, 0f, -0.08f + 0.05f * k));
-		}
-		wing = LayerDefinition.create(wm, 64, 32).bakeRoot().getChild("wing");
 	}
 
 	@Override
@@ -82,7 +58,6 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		if (f == AstaForm.DEVIL_UNION) {
 			return;
 		}
-		bake();
 		PlayerModel<AbstractClientPlayer> model = getParentModel();
 		// the grimoire at his left hip, bobbing
 		pose.pushPose();
@@ -97,36 +72,67 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		if (!f.black()) {
 			return;
 		}
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(PARTS));
+		// every buffer is fetched right before it is drawn into: asking for another render type ends the last one in an immediate
+		// buffer source (the first-person body draw), and drawing into an ended one crashes
 		boolean both = f == AstaForm.BLACK_FULL;
-		// horns: his right (model -x) first; both in the full form
+		ModelPart horn = AstaWingModel.horn(), wing = AstaWingModel.wing();
+		// his right (model -x) first; the evolved form mirrors everything onto his left
 		for (int side = 0; side < (both ? 2 : 1); side++) {
-			float sx = side == 0 ? -1f : 1f;
 			pose.pushPose();
 			model.head.translateAndRotate(pose);
-			pose.translate(sx * 2.6f / 16f, -7.6f / 16f, -1.2f / 16f);
-			pose.mulPose(Axis.ZP.rotation(sx * -0.45f));
-			pose.mulPose(Axis.XP.rotation(0.25f));
-			horn.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f);
+			}
+			// out of the hair above the right temple, leaning out a little, then curving up and back
+			pose.translate(-2.9f / 16f, -7.4f / 16f, -1.4f / 16f);
+			pose.mulPose(Axis.ZP.rotation(-0.42f));
+			pose.mulPose(Axis.XP.rotation(0.32f));
+			horn.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
 			pose.popPose();
 		}
-		// wings: one on his right (partial), two (full); they spread and beat in flight
-		// the one-wing Black Form beats its wing through the dash and the hover too
+		// the wing spreads and beats in flight (the one-wing form through the dash and the hover too) and settles behind him at rest
 		boolean flying = Asta.isFlying(p) || (f == AstaForm.BLACK_PARTIAL && !p.onGround());
 		float beat = flying ? Mth.sin(age * 0.45f) : Mth.sin(age * 0.06f) * 0.25f;
+		float moving = Mth.clamp(limbAmount, 0f, 1f);
+		boolean wisp = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.22f;
 		for (int side = 0; side < (both ? 2 : 1); side++) {
-			float sx = side == 0 ? -1f : 1f;
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
-			pose.translate(sx * 1.2f / 16f, 1.5f / 16f, 2.2f / 16f);
-			float spread = (flying ? 0.35f : 0.85f) + beat * (flying ? 0.45f : 0.08f);
-			pose.mulPose(Axis.YP.rotation(sx > 0 ? -spread : Mth.PI + spread));
-			pose.mulPose(Axis.ZP.rotation(sx * 0f + (flying ? 0.1f : 0.25f) * (sx > 0 ? 1f : -1f)));
-			float s = both ? 1f : 0.9f;
-			pose.scale(s, s, s);
-			pose.mulPose(Axis.ZP.rotation(-0.35f)); // the bar rises from the shoulder, feathers hang below
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f);
+			}
+			pose.translate(-2.4f / 16f, 2.2f / 16f, 2.3f / 16f);
+			// spread: how far it swings out from his back (0 = flat out to the side); folds back a little as he runs
+			float spread = (flying ? 0.3f : 0.62f + moving * 0.22f) + beat * (flying ? 0.5f : 0.06f);
+			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
+			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.18f)); // the top leans back over his shoulder
+			pose.mulPose(Axis.ZP.rotation(flying ? -0.08f + beat * 0.15f : 0.04f)); // standing up behind his shoulder, a little out from him
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
+			wing.render(pose, buffers.getBuffer(RenderType.eyes(WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
+			if (wisp && p.level().random.nextInt(both ? 2 : 1) == 0) {
+				wisp(pose, p);
+			}
 			pose.popPose();
+		}
+	}
+
+	/** A wisp of smoke (and now and then a violet mote) off one of the wing's torn tips, where it is in the world. */
+	private static void wisp(PoseStack pose, AbstractClientPlayer p) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.gameRenderer == null) {
+			return;
+		}
+		float[] tip = AstaWingModel.TIPS[p.level().random.nextInt(AstaWingModel.TIPS.length)];
+		org.joml.Vector4f v = new org.joml.Vector4f(tip[0] / 16f, tip[1] / 16f, 0f, 1f).mul(pose.last().pose());
+		net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+		double x = cam.x + v.x(), y = cam.y + v.y(), z = cam.z + v.z();
+		if (p.distanceToSqr(x, y, z) > 16.0) {
+			return; // not a world draw (the inventory figure, a GUI preview)
+		}
+		if (p.level().random.nextInt(3) == 0) {
+			mc.level.addParticle(new net.minecraft.core.particles.DustParticleOptions(WISP, 0.7f), x, y, z, 0, 0.01, 0);
+		} else {
+			mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMOKE, x, y, z, 0, 0.015, 0);
 		}
 	}
 }

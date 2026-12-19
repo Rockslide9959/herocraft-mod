@@ -80,6 +80,7 @@ public final class AstaGuide {
 		lines.add(Component.translatable("projecthero.guide.asta.timers.parry", AstaConfig.CD_PARRY / 20, AstaConfig.CD_DODGE / 20f).withStyle(ChatFormatting.GRAY));
 		lines.add(Component.translatable("projecthero.guide.asta.timers.union", Math.round(AstaConfig.UNION_DRAIN),
 				Math.round(AstaConfig.STAMINA_MAX / AstaConfig.UNION_DRAIN), AstaConfig.UNION_COOLDOWN / 20).withStyle(ChatFormatting.GRAY));
+		lines.add(Component.translatable("projecthero.guide.asta.timers.orb", AstaConfig.ORB_TICKS / 20).withStyle(ChatFormatting.GRAY)); // v0.18.10
 		blank(lines);
 	}
 

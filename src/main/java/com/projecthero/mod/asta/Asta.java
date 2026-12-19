@@ -65,6 +65,8 @@ public final class Asta {
 	public static final int BLACK = 0x15131A;
 	public static final int GOLD = 0xC8A85A;
 	public static final int RED = 0xD01E2E;
+	/** v0.18.10: the anti-magic violet of the transformation orb and the wing's torn edges. */
+	public static final int VIOLET = 0x6A35A8;
 	public static final int WHITE = 0xF2F0E8;
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
@@ -477,6 +479,7 @@ public final class Asta {
 		AstaState n = state(player).copy();
 		n.stamina = AstaConfig.STAMINA_MAX;
 		n.stored = 0f;
+		n.orbForm = -1; // v0.18.10: an orb cut short by death never bursts after the respawn
 		save(player, n);
 		reconcile(player);
 		auditSword(player);
@@ -521,7 +524,7 @@ public final class Asta {
 	/** The wheel's pick (the server re-checks everything). False if refused. */
 	public static boolean pickForm(ServerPlayer player, AstaForm f) {
 		AstaState s = state(player);
-		if (!s.hasPower || f == AstaForm.of(s.form)) {
+		if (!s.hasPower || f == AstaForm.of(s.form) || s.orbForm >= 0) {
 			return false;
 		}
 		long now = now(player);
@@ -548,8 +551,104 @@ public final class Asta {
 			say(player, "message.projecthero.asta.no_stamina", ChatFormatting.GRAY);
 			return false;
 		}
-		setForm(player, f);
+		transform(player, f);
 		return true;
+	}
+
+	// ---------------------------------------------------------------- v0.18.10 the transformation orb
+
+	/**
+	 * v0.18.10 (user: "when he transforms into any of his forms he should get surrounded by a black orb for 2 seconds, then it explodes
+	 * into anti magic energy revealing the transformed player"): every change into a Black form or Devil Union closes a black sphere round
+	 * him for {@code AstaConfig.ORB_TICKS}; inside it he can't move or act and takes no harm; then it bursts and the form is his. Dropping
+	 * back to Base is instant, as before.
+	 */
+	public static void transform(ServerPlayer player, AstaForm f) {
+		if (f == AstaForm.BASE) {
+			setForm(player, f);
+			return;
+		}
+		startOrb(player, f);
+	}
+
+	/** The sphere closes round him; {@link #tick} bursts it {@code AstaConfig.ORB_TICKS} later. The cutscenes start it themselves. */
+	public static void startOrb(ServerPlayer player, AstaForm f) {
+		AstaState n = state(player).copy();
+		if (!n.hasPower) {
+			return;
+		}
+		n.orbForm = f.ordinal();
+		n.orbAt = now(player);
+		n.flying = false;
+		save(player, n);
+		stopFlight(player);
+		AstaMoves.endAll(player);
+		player.setDeltaMovement(Vec3.ZERO);
+		player.hurtMarked = true;
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 0.95, 0);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 30, 0.7, 0.9, 0.7, 0.01);
+		sound(level, c, SoundEvents.BEACON_ACTIVATE, 1.0f, 0.5f);
+		sound(level, c, SoundEvents.WITHER_AMBIENT, 0.5f, 0.6f);
+	}
+
+	/** In the sphere right now (the moves, the wheel and harm all wait). */
+	public static boolean orbing(Player player) {
+		AstaState s = player.getAttachedOrElse(AstaAttachments.STATE, null);
+		return s != null && s.hasPower && s.orbForm >= 0;
+	}
+
+	/** The burst: anti-magic shards, a shockwave, a little push for anyone close, and the new form. No harm to anyone. */
+	public static void finishOrb(ServerPlayer player) {
+		AstaState s = state(player);
+		if (s.orbForm < 0) {
+			return;
+		}
+		AstaForm f = AstaForm.values()[s.orbForm];
+		AstaState n = s.copy();
+		n.orbForm = -1;
+		n.orbAt = now(player) - AstaConfig.ORB_TICKS; // the client draws the shockwave from here
+		save(player, n);
+		setForm(player, f);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 0.95, 0);
+		level.sendParticles(ParticleTypes.SQUID_INK, c.x, c.y, c.z, 45, 0.5, 0.6, 0.5, 0.45);
+		level.sendParticles(dust(VIOLET, 1.6f), c.x, c.y, c.z, 70, 1.1, 1.1, 1.1, 0.0);
+		level.sendParticles(dust(BLACK, 2.2f), c.x, c.y, c.z, 50, 1.3, 1.2, 1.3, 0.0);
+		for (int k = 0; k < 40; k++) {
+			double a = Math.PI * 2 * k / 40;
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x + Math.cos(a) * 0.6, player.getY() + 0.15, c.z + Math.sin(a) * 0.6, 0,
+					Math.cos(a), 0.02, Math.sin(a), 0.45);
+		}
+		sound(level, c, SoundEvents.WARDEN_SONIC_BOOM, 0.7f, 1.25f);
+		sound(level, c, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.5f);
+		for (LivingEntity e : AstaMoves.enemies(player, c, AstaConfig.ORB_PUSH_RADIUS)) {
+			Vec3 d = e.position().subtract(player.position());
+			e.knockback(AstaConfig.ORB_PUSH, -d.x, -d.z);
+			e.hurtMarked = true;
+		}
+	}
+
+	/** One orb tick: held where he is, the sphere swirling; it bursts when the time is up. */
+	private static void tickOrb(ServerPlayer player, AstaState s, long now) {
+		if (now - s.orbAt >= AstaConfig.ORB_TICKS) {
+			finishOrb(player);
+			return;
+		}
+		Vec3 v = player.getDeltaMovement();
+		player.setDeltaMovement(0, Math.min(0, v.y) * 0.2, 0);
+		player.hurtMarked = true;
+		player.resetFallDistance();
+		if (player.tickCount % 2 == 0) {
+			ServerLevel level = (ServerLevel) player.level();
+			double t = (now - s.orbAt) * 0.35;
+			for (int k = 0; k < 3; k++) {
+				double a = t + k * Math.PI * 2 / 3, y = Math.sin(t * 0.7 + k) * 1.1;
+				double r = Math.sqrt(Math.max(0, 1.75 * 1.75 - y * y));
+				level.sendParticles(dust(VIOLET, 0.9f), player.getX() + Math.cos(a) * r, player.getY() + 0.95 + y, player.getZ() + Math.sin(a) * r,
+						1, 0, 0, 0, 0);
+			}
+		}
 	}
 
 	/** Puts him in {@code f} straight away (the tune command uses it too, skipping the unlocks). */
@@ -779,6 +878,10 @@ public final class Asta {
 			return;
 		}
 		long now = now(player);
+		if (s.orbForm >= 0) {
+			tickOrb(player, s, now);
+			s = state(player);
+		}
 		AstaForm f = AstaForm.of(s.form);
 		boolean resend = player.tickCount % 5 == 0;
 		// stamina: the Black forms and (v0.18.8) Devil Union drain it, anti-magic flight a little more; Base recovers it.

@@ -48,6 +48,10 @@ public abstract class AstaPlayerRenderMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void projecthero$renderUnion(AbstractClientPlayer player, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light,
 			CallbackInfo ci) {
+		if (com.projecthero.mod.client.asta.AstaOrbRenderer.hides(player)) {
+			ci.cancel(); // v0.18.10: inside the transformation orb
+			return;
+		}
 		AstaUnionRenderer renderer = AstaUnionRenderer.get();
 		if (renderer == null || player.isSpectator() || !AstaSkins.union(player)) {
 			return;

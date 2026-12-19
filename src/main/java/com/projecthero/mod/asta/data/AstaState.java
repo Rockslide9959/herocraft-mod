@@ -25,6 +25,12 @@ public final class AstaState {
 	public int form;
 	/** When the form last changed (the change's burst of black). */
 	public long formChangeAt;
+	/**
+	 * v0.18.10 transformation orb: the form he is turning into ({@code AstaForm} ordinal, -1 = none) and when the black sphere closed
+	 * round him; it bursts {@code AstaConfig.ORB_TICKS} later and the form is his. {@link #orbAt} stays after the burst (the shockwave).
+	 */
+	public int orbForm = -1;
+	public long orbAt;
 	/** {@code AstaSword} ordinal: the sword drawn from the grimoire. */
 	public int sword;
 	/** 0..100: no mana, so every move runs on stamina. */
@@ -75,6 +81,8 @@ public final class AstaState {
 		t.putBoolean("has_power", hasPower);
 		t.putInt("form", form);
 		t.putLong("form_change_at", formChangeAt);
+		t.putInt("orb_form", orbForm);
+		t.putLong("orb_at", orbAt);
 		t.putInt("sword", sword);
 		t.putFloat("stamina", stamina);
 		t.putBoolean("dweller", dweller);
@@ -112,6 +120,8 @@ public final class AstaState {
 		s.hasPower = t.getBoolean("has_power");
 		s.form = Math.max(0, Math.min(3, t.getInt("form")));
 		s.formChangeAt = t.getLong("form_change_at");
+		s.orbForm = t.contains("orb_form") ? Math.max(-1, Math.min(3, t.getInt("orb_form"))) : -1;
+		s.orbAt = t.getLong("orb_at");
 		s.sword = Math.max(0, Math.min(3, t.getInt("sword")));
 		s.stamina = t.contains("stamina") ? t.getFloat("stamina") : 100f;
 		s.dweller = t.getBoolean("dweller");

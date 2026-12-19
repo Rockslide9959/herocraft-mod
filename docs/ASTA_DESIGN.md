@@ -179,15 +179,51 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 
 ## Art
 
-Everything is painted by `scratchpad/asta_assets.js`, with no downloads:
-- the 4 Asta skins and the Union skin
+Everything is painted by `scratchpad/asta_assets.js`, with no downloads, except the v0.18.10 Black Form pieces below:
+- the Base skin and the Union skin (the two Black Form skins were replaced in v0.18.10)
 - 3 mage skins and the Archivist skin
-- horns and wings (`asta_parts.png`)
 - the Devil and Union rig: geo, animations, textures and glowmasks
 - the swords, the grimoire, and the altar models
 - `cursed_grimoire.png`, a recoloured copy of the vanilla book texture (pass its path as the first argument)
 
 Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`, so it doesn't conflict with `en_us.json` in merges.
+
+### v0.18.10 Black Form look and the transformation orb
+
+- **Skin.** The Black Form uses the PlanetMinecraft skin "Asta Devil Contract (Black Clover)",
+  https://www.planetminecraft.com/skin/asta-devil-contract-black-clover/ (file 14104252). The original is in
+  `scratchpad/asta_v0189/pmc_asta_devil_contract.png`. The devil's marks, the black hair and the red-black arm are on his right.
+  The evolved form is the same skin with his right side mirrored onto his left (head, hat, body, jacket, arm, sleeve, leg and pants).
+  The PMC skin has slim arms, so `scratchpad/asta_black_form_skins_v0189.js` writes each one twice: `_slim` (the original arms, for
+  slim players) and a 4-px-arm copy for wide players. `AstaSkins` picks by the player's own model.
+- **Wing.** `scratchpad/asta_wing_v0189.js` draws the wing as 27x38 pixel art and writes three things: `asta_wing.png`,
+  `asta_wing_glow.png`, and the generated `AstaWingModel.java`. Edit the script, not the Java.
+  - The art has five bones fanning from the shoulder blade, with the main spar hooking over at the top, and a membrane scalloped
+    between the bone tips. Seven torn strips hang off the bottom, plus thorns and a few holes.
+  - Every column of the art is a solid cube (bones 2 px deep, membrane 1 px), so the wing is opaque from every side.
+  - The torn edges are violet, drawn again full-bright (`RenderType.eyes`) as a glow. Wisps of smoke and violet motes leave the long
+    strip tips and the hook.
+  - It sits on his right, rising well above his head and hanging to about the knee. It spreads and beats in flight, settles behind
+    him at rest, and folds back a little as he runs.
+- **Horn.** Six tapering segments (2.6 px down to 0.7 px thick), dark with a lighter front face. It comes up out of the hair above
+  his right temple, leans out a little and curves back.
+- **Evolved form.** The wing, the horn and the skin's marks are mirrored onto his left (`pose.scale(-1, 1, 1)`), so both sides match.
+- **Orb.** Every change into the Black Form, the evolved Black Form or Devil Union starts the orb (`Asta.transform`). That covers the
+  H wheel, the evolved unlock, the tune `form` command and both cutscenes.
+  - A black swirling sphere (radius 1.5) closes round him for 2 s (`AstaConfig.ORB_TICKS` = 40), with violet anti-magic crackle
+    drawn full-bright over it. He is not drawn inside it.
+  - While it is closed he can't move or use a move, can't pick another form, and takes no harm (the void and `/kill` still get
+    through).
+  - Then it bursts: black ink shards, violet dust, a smoke ring, a violet shockwave ring racing out along the ground with a shell of
+    light, and a Warden sonic boom plus an explosion. The new form is revealed.
+  - The burst pushes anyone within 4 blocks back a little (0.5) and does no damage.
+  - The state is two synced `AstaState` fields (`orbForm`, `orbAt`), so everyone nearby sees it. An orb cut short by death is
+    dropped on respawn.
+  - Dropping back to Base is instant.
+- **Cutscenes.** Each scene starts the orb itself, 2 s before its reveal, and the orb's burst is the reveal. The scenes keep only
+  their own wing flap or Union red, so nothing doubles up. Both scenes grew a second so their build-up isn't hidden:
+  - the awakening: 6 → 7 s; the orb closes at 2.6 s and bursts at 4.6 s
+  - Union: 7 → 8 s; the orb closes as the Devil turns to smoke at 3.5 s, and the smoke pours into the orb until it bursts at 5.5 s
 
 ## Known limits / ideas
 

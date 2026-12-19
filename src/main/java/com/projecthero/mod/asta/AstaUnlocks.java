@@ -360,8 +360,8 @@ public final class AstaUnlocks {
 			AstaSword w = u == Unlock.DWELLER ? AstaSword.DWELLER : u == Unlock.DESTROYER ? AstaSword.DESTROYER : AstaSword.KATANA;
 			Asta.setSword(p, w);
 		} else if (u == Unlock.EVOLVED) {
-			// the second wing tears out, both horns, and he takes to the air
-			Asta.setForm(p, AstaForm.BLACK_FULL);
+			// the second wing tears out, both horns, and he takes to the air (v0.18.10: through the transformation orb)
+			Asta.transform(p, AstaForm.BLACK_FULL);
 			Vec3 c = p.position().add(0, 1.2, 0);
 			level.sendParticles(Asta.dust(Asta.BLACK, 2.4f), c.x, c.y, c.z, 90, 0.9, 0.9, 0.9, 0.0);
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 30, 0.6, 0.6, 0.6, 0.05);

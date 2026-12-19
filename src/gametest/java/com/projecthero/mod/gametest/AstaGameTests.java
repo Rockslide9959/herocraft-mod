@@ -56,6 +56,15 @@ public class AstaGameTests implements FabricGameTest {
 		return p;
 	}
 
+	/** v0.18.10: the wheel's pick, then the transformation orb burst at once (the orb's own timing has its own test). */
+	private static boolean enter(ServerPlayer p, AstaForm f) {
+		if (!Asta.pickForm(p, f) || !Asta.orbing(p)) {
+			return false;
+		}
+		Asta.finishOrb(p);
+		return Asta.form(p) == f && !Asta.orbing(p);
+	}
+
 	private static GrimoireDevil devil(GameTestHelper helper, ServerPlayer challenger, boolean inner) {
 		ServerLevel level = helper.getLevel();
 		GrimoireDevil d = AstaItems.GRIMOIRE_DEVIL.create(level);
@@ -352,7 +361,7 @@ public class AstaGameTests implements FabricGameTest {
 		Asta.tick(p);
 		float base = Asta.stamina(p);
 		helper.assertTrue(Math.abs(base - 50f - AstaConfig.STAMINA_REGEN / 20f) < 1.0e-3f, "Base regains 0.45 a tick (" + base + ")");
-		helper.assertTrue(Asta.pickForm(p, AstaForm.DEVIL_UNION) && Asta.inUnion(p), "Devil Union entered");
+		helper.assertTrue(enter(p, AstaForm.DEVIL_UNION) && Asta.inUnion(p), "Devil Union entered");
 		float before = Asta.stamina(p);
 		Asta.tick(p);
 		float step = before - Asta.stamina(p);
@@ -408,7 +417,41 @@ public class AstaGameTests implements FabricGameTest {
 		helper.assertTrue(inner.getMaxHealth() == GrimoireDevil.INNER_HP, "the Devil within is far tougher");
 		inner.hurt(helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
 		helper.assertTrue(Asta.unlocked(p, AstaForm.DEVIL_UNION), "beating the Devil within unlocks it");
-		helper.assertTrue(Asta.pickForm(p, AstaForm.DEVIL_UNION) && Asta.inUnion(p), "and the wheel enters it");
+		helper.assertTrue(enter(p, AstaForm.DEVIL_UNION) && Asta.inUnion(p), "and the wheel enters it");
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.10 (user): every change into a Black form or Devil Union is 2 s inside a black orb first -- the form waits, no move works and
+	 * no harm lands -- then it bursts and the form is his. Back to Base is instant. Timed by moving the orb's start, not by waiting.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void transformingGoesThroughTheOrb(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		AstaUnlocks.grant(p, Unlock.EVOLVED, false);
+		Asta.setStamina(p, 100f);
+		helper.assertTrue(AstaConfig.ORB_TICKS == 40, "the orb lasts 2 s");
+		helper.assertTrue(Asta.pickForm(p, AstaForm.BLACK_PARTIAL), "the wheel takes the pick");
+		helper.assertTrue(Asta.orbing(p) && Asta.form(p) == AstaForm.BASE, "inside the orb, still in Base");
+		helper.assertFalse(Asta.pickForm(p, AstaForm.BLACK_FULL), "no second pick while the orb is closed");
+		Asta.clearCooldowns(p);
+		AstaMoves.use(p, "parry");
+		helper.assertTrue(Asta.cooldownRemaining(p, "parry") == 0, "no move inside the orb");
+		float hp = p.getHealth();
+		p.hurt(helper.getLevel().damageSources().generic(), 6f);
+		helper.assertTrue(p.getHealth() == hp, "no harm inside the orb");
+		long now = p.level().getGameTime();
+		AstaState s = Asta.state(p);
+		s.orbAt = now - (AstaConfig.ORB_TICKS - 1);
+		Asta.tick(p);
+		helper.assertTrue(Asta.orbing(p) && Asta.form(p) == AstaForm.BASE, "a tick short of 2 s: still closed");
+		Asta.state(p).orbAt = now - AstaConfig.ORB_TICKS;
+		Asta.tick(p);
+		helper.assertTrue(!Asta.orbing(p) && Asta.form(p) == AstaForm.BLACK_PARTIAL, "2 s: it bursts into the Black Form");
+		helper.assertTrue(enter(p, AstaForm.BLACK_FULL), "the evolved form goes through it too");
+		helper.assertTrue(Asta.pickForm(p, AstaForm.BASE) && !Asta.orbing(p) && Asta.form(p) == AstaForm.BASE, "back to Base at once");
 		Asta.revoke(p);
 		p.discard();
 		helper.succeed();

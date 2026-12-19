@@ -256,7 +256,7 @@ public final class AstaMod {
 			if (p == null) {
 				return 0;
 			}
-			Asta.setForm(p, f);
+			Asta.transform(p, f); // v0.18.10: through the transformation orb, like the wheel
 			c.getSource().sendSuccess(() -> Component.literal("Asta's form set to " + name), false);
 			return 1;
 		});

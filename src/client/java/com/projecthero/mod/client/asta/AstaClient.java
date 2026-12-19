@@ -26,6 +26,7 @@ public final class AstaClient {
 	public static void initialize() {
 		HudRenderCallback.EVENT.register(AstaHud::render);
 		AstaSceneFx.initialize(); // v0.18.8 the awakening and Union cutscenes
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(AstaOrbRenderer::render); // v0.18.10 the orb
 		ClientTickEvents.END_CLIENT_TICK.register(AstaClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> hTicks = -1);
 		AstaRenderers.initialize();

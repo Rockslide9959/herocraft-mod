@@ -68,6 +68,10 @@ public final class AstaConfig {
 	// ---------------------------------------------------------------- Devil Union
 	/** v0.18.8: after Devil Union ends (stamina out, or he leaves it). Was 3 minutes after a fixed 30 s. */
 	public static final int UNION_COOLDOWN = 90 * 20;
+	/** v0.18.10 the transformation orb: 2 s inside the black sphere, then the burst pushes anyone within 4 blocks back a little (no harm). */
+	public static final int ORB_TICKS = 40;
+	public static final float ORB_PUSH = 0.5f;
+	public static final double ORB_PUSH_RADIUS = 4.0;
 	/** After losing the Inner Devil fight. */
 	public static final int HEART_RETRY = 5 * 60 * 20;
 
