@@ -71,6 +71,10 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	private static final EntityDataAccessor<Integer> KINDS = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
 	/** v0.18.8: which {@link MegazordFormation} (ordinal): picks the arm modules the renderer draws and the arm moves. */
 	private static final EntityDataAccessor<Integer> FORMATION = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
+	/** v0.18.8: each arm's form -- bit 0 the left arm, bit 1 the right; set = the hand (regular arm), clear = the weapon. */
+	private static final EntityDataAccessor<Integer> ARM_FORM = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
+	/** v0.18.8: an arm's weapon / hand switch takes this long (its to_weapon / to_hand clip). */
+	public static final int ARM_SWITCH_TICKS = 20;
 	private static final EntityDataAccessor<Vector3f> BEAM_DIR = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.VECTOR3);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<Long>[] READY = new EntityDataAccessor[6];
@@ -123,6 +127,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		builder.define(FLAGS, 0);
 		builder.define(KINDS, 0);
 		builder.define(FORMATION, 0);
+		builder.define(ARM_FORM, 0);
 		builder.define(BEAM_DIR, new Vector3f(0, 0, 1));
 		for (EntityDataAccessor<Long> r : READY) {
 			builder.define(r, 0L);
@@ -132,6 +137,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	void setup(ServerPlayer pilot, List<Member> team, MegazordFormation formation) {
 		entityData.set(PILOT, Optional.of(pilot.getUUID()));
 		entityData.set(FORMATION, formation.ordinal());
+		entityData.set(ARM_FORM, 0); // both arms form as weapons
 		members.clear();
 		members.addAll(team);
 		int mask = 0;
@@ -156,6 +162,42 @@ public class MegazordEntity extends Mob implements GeoEntity {
 
 	public MegazordFormation formation() {
 		return MegazordFormation.byIndex(entityData.get(FORMATION));
+	}
+
+	/** v0.18.8: true if this arm is in its regular (hand) form, false for its weapon form. */
+	public boolean armHand(boolean left) {
+		return (entityData.get(ARM_FORM) & (left ? 1 : 2)) != 0;
+	}
+
+	void setArmHand(boolean left, boolean hand) {
+		int bit = left ? 1 : 2;
+		int v = entityData.get(ARM_FORM);
+		entityData.set(ARM_FORM, hand ? v | bit : v & ~bit);
+		armSwitchAt[left ? 0 : 1] = level().getGameTime();
+	}
+
+	/** Server: when each arm last switched form (an arm mid-switch neither strikes nor switches again). */
+	final long[] armSwitchAt = { -1000L, -1000L };
+
+	/** True if a Stego arm is out in weapon form (its shield takes the guard). */
+	public boolean stegoShieldUp() {
+		MegazordFormation f = formation();
+		return f.left == Kind.STEGO && !armHand(true) || f.right == Kind.STEGO && !armHand(false);
+	}
+
+	public boolean armSwitching(boolean left) {
+		return level().getGameTime() - armSwitchAt[left ? 0 : 1] < ARM_SWITCH_TICKS;
+	}
+
+	/** The Ranger whose Zord is this arm (its own Zord, not a demo one), or null. */
+	public @Nullable UUID armOwner(boolean left) {
+		Kind k = left ? formation().left : formation().right;
+		for (Member m : members) {
+			if (m.kind() == k) {
+				return m.owner();
+			}
+		}
+		return null;
 	}
 
 	public boolean hasKind(Kind k) {
@@ -523,7 +565,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 			Vec3 from = source.getSourcePosition();
 			boolean front = from == null || from.subtract(position()).normalize().dot(forward()) > -0.2;
 			if (front) {
-				dmg *= 0.3f;
+				dmg *= stegoShieldUp() ? 0.2f : 0.3f; // v0.18.8: a Stego arm in weapon form blocks with its shield (80%)
 				Vec3 c = chest().add(forward().scale(2));
 				((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 12, 1.5, 1.5, 1.5, 0.2);
 				level().playSound(null, getX(), getY() + 10, getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 2.0f, 0.6f);

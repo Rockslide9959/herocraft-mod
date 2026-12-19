@@ -261,6 +261,32 @@ public class DinoZordGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.8: a V tap aboard switches an arm between weapon and hand; alone with demo Zords the pilot switches both. One second per switch. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_6", timeoutTicks = 300)
+	public void aVTapSwitchesTheArms(GameTestHelper helper) {
+		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.RED_ENERGEM);
+		ZordEntity mine = summoned(helper, a);
+		mine.setState(ZordEntity.STATE_ACTIVE);
+		MegazordEntity mz = demoMegazord(helper, a);
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
+			helper.assertTrue(!mz.armHand(true) && !mz.armHand(false), "it forms with both weapons out");
+			if (a.getVehicle() != mz) {
+				a.startRiding(mz, true);
+			}
+			helper.assertTrue(Zords.handleKey(a, AbilitySlot.SLOT_5, true, false), "V is the Megazord's");
+			helper.assertTrue(mz.armHand(true) && mz.armHand(false), "no arm Rangers aboard: the pilot switches both to hands");
+			Zords.handleKey(a, AbilitySlot.SLOT_5, false, false);
+			Zords.handleKey(a, AbilitySlot.SLOT_5, true, false);
+			helper.assertTrue(mz.armHand(true) && mz.armHand(false), "not again mid-fold");
+			Zords.handleKey(a, AbilitySlot.SLOT_5, false, false);
+		});
+		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4 + MegazordEntity.ARM_SWITCH_TICKS + 2, () -> {
+			Zords.handleKey(a, AbilitySlot.SLOT_5, true, false);
+			helper.assertTrue(!mz.armHand(true) && !mz.armHand(false), "back to weapons after the fold");
+			helper.succeed();
+		});
+	}
+
 	/** v0.18.7 review: a split hands back Zords as hurt as the Megazord was (it used to heal them, and dodge the 5-minute wreck). */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_4", timeoutTicks = 300)
 	public void aSplitBringsTheDamageBack(GameTestHelper helper) {

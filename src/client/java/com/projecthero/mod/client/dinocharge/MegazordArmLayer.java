@@ -108,6 +108,9 @@ public final class MegazordArmLayer extends GeoRenderLayer<MegazordEntity> {
 		float setElbow, addElbow;
 		/** How far this arm is raised forward (radians, last frame), for the shoulder pads. */
 		float raise;
+		/** v0.18.8 arm forms: the form last seen, and the fold / unfold clip playing since it changed (null when none). */
+		boolean lastHand;
+		@Nullable RawAnimation transform;
 
 		Arm(MegazordEntity mz, Kind kind, boolean left) {
 			this.mz = mz;
@@ -116,6 +119,7 @@ public final class MegazordArmLayer extends GeoRenderLayer<MegazordEntity> {
 			this.id = moduleId(kind, left);
 			setRoot[0] = Float.NaN;
 			setElbow = Float.NaN;
+			lastHand = mz.armHand(left);
 		}
 
 		private String a(String clip) {
@@ -126,7 +130,7 @@ public final class MegazordArmLayer extends GeoRenderLayer<MegazordEntity> {
 		public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 			controllers.add(new AnimationController<>(this, "main", 4, this::main));
 			if (kind == Kind.TRICERA) {
-				controllers.add(new AnimationController<>(this, "drill", 2, s -> bodyAttacking()
+				controllers.add(new AnimationController<>(this, "drill", 2, s -> !mz.armHand(left) && bodyAttacking()
 						? s.setAndContinue(RawAnimation.begin().thenLoop(a("drill_spin"))) : PlayState.STOP));
 			}
 		}
@@ -139,15 +143,27 @@ public final class MegazordArmLayer extends GeoRenderLayer<MegazordEntity> {
 						: RawAnimation.begin().thenPlay(a("to_weapon")).thenLoop(a("idle.weapon")));
 			}
 			if (st == MegazordEntity.STATE_SPLITTING || st == MegazordEntity.STATE_DESTROYED) {
-				return s.setAndContinue(RawAnimation.begin().thenPlay(a("to_hand")).thenLoop(a("idle.hand")));
+				return s.setAndContinue(mz.armHand(left) ? RawAnimation.begin().thenLoop(a("idle.hand"))
+						: RawAnimation.begin().thenPlay(a("to_hand")).thenLoop(a("idle.hand")));
 			}
-			if (kind == Kind.STEGO && mz.hasFlag(MegazordEntity.FLAG_GUARD)) {
+			// v0.18.8 arm forms: the arm's Ranger switched it -- fold / unfold once, then that form's idle
+			boolean hand = mz.armHand(left);
+			if (hand != lastHand) {
+				lastHand = hand;
+				transform = RawAnimation.begin().thenPlay(a(hand ? "to_hand" : "to_weapon")).thenLoop(a(hand ? "idle.hand" : "idle.weapon"));
+			}
+			if (!hand && kind == Kind.STEGO && mz.hasFlag(MegazordEntity.FLAG_GUARD)) {
+				transform = null;
 				return s.setAndContinue(RawAnimation.begin().thenLoop(a("guard")));
 			}
-			if (kind == Kind.PARA && mz.hasFlag(MegazordEntity.FLAG_FINAL)) {
+			if (!hand && kind == Kind.PARA && mz.hasFlag(MegazordEntity.FLAG_FINAL)) {
+				transform = null;
 				return s.setAndContinue(RawAnimation.begin().thenLoop(a("charge")));
 			}
-			return s.setAndContinue(RawAnimation.begin().thenLoop(a("idle.weapon")));
+			if (transform != null) {
+				return s.setAndContinue(transform);
+			}
+			return s.setAndContinue(RawAnimation.begin().thenLoop(a(hand ? "idle.hand" : "idle.weapon")));
 		}
 
 		private boolean bodyAttacking() {
