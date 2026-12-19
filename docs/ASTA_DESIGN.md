@@ -167,7 +167,7 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   - Black Form wings are solid: a bar and five 1-px feathers (`asta_wing.png`, opaque), no holes.
   - Devil Union: cleaner black body with a red vein down each limb (no specks), outward horns, feathered wings, the sword in his hand,
     and the body clips (chop, raise, spin, swing) per move.
-    At rest he holds it ready: right arm a little forward, blade up and out ahead of the fist (set by direction in the arm bone, AstaUnionRenderer UNION_BLADE / UNION_FACE), so it reads from the front, side and back.
+    (v0.18.10: Devil Union is now the player model too, so it uses the same `AstaPose` clips and sword as the other forms; the GeckoLib rig is gone.)
 
 ## Commands
 
@@ -180,9 +180,9 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 ## Art
 
 Everything is painted by `scratchpad/asta_assets.js`, with no downloads, except the v0.18.10 Black Form pieces below:
-- the Base skin and the Union skin (the two Black Form skins were replaced in v0.18.10)
+- the Base skin (the Black Form and Union skins were replaced by overlays in v0.18.10)
 - 3 mage skins and the Archivist skin
-- the Devil and Union rig: geo, animations, textures and glowmasks
+- the Grimoire Devil rig: geo, animations, textures and glowmask (the Union rig was removed in v0.18.10)
 - the swords, the grimoire, and the altar models
 - `cursed_grimoire.png`, a recoloured copy of the vanilla book texture (pass its path as the first argument)
 
@@ -190,13 +190,25 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
 
 ### v0.18.10 Black Form look and the transformation orb
 
-- **Skin.** The Black Form uses the PlanetMinecraft skin "Asta Devil Contract (Black Clover)",
-  https://www.planetminecraft.com/skin/asta-devil-contract-black-clover/ (file 14104252). The original is in
-  `scratchpad/asta_v0189/pmc_asta_devil_contract.png`. The devil's marks, the black hair and the red-black arm are on his right.
-  The evolved form is the same skin with his right side mirrored onto his left (head, hat, body, jacket, arm, sleeve, leg and pants).
-  The PMC skin has slim arms, so `scratchpad/asta_black_form_skins_v0189.js` writes each one twice: `_slim` (the original arms, for
-  slim players) and a 4-px-arm copy for wide players. `AstaSkins` picks by the player's own model.
-- **Wing.** `scratchpad/asta_wing_v0189.js` draws the wing as 27x38 pixel art and writes three things: `asta_wing.png`,
+- **Skin (overlay, not a replacement).** The Black Forms and Devil Union keep the player's own skin. Only Base still swaps it for the
+  Black Bull robe. `AstaOverlay` draws the devil's parts over their skin on a second player model, 0.04 px larger (the way vanilla
+  draws armour) and posed as theirs every frame. So the overlay sits just above their skin without flickering into it, and follows
+  every pose and sword clip. The first-person arm gets it too. The outer layer that would cover it is hidden: the sleeve over the devil's
+  arm in Black Form (both sleeves in the evolved form), and in Devil Union everything except the hat, so their hair still shows.
+  `scratchpad/asta_overlays_v0189.js` writes each overlay twice: `_slim` (the PMC skins' own 3-px arms) and a 4-px-arm copy for
+  wide players. Which one is drawn depends on the player's own model.
+  - **Black Form** (user: "take the black anti magic parts of the skin and put it on the players skin"): from the PlanetMinecraft skin
+    "Mada Mada! (Black Clover)", https://www.planetminecraft.com/skin/mada-mada-black-clover/ (file 14428565, original in
+    `scratchpad/asta_v0189/pmc_mada_mada_black_clover.png`), only the anti-magic on his right side:
+    - the red eye and veins on the face, and the black devil's mark round the eye on the hat layer;
+    - the black patch over the right of his chest (not the belt);
+    - the whole black-and-red right arm.
+    His hair, skin, white clothes and trousers are dropped, so the face stays the player's. The evolved form mirrors it onto his left.
+  - **Devil Union** (user: "remove the regular skin parts so that the players skin can show"): the PlanetMinecraft skin
+    "Asta Devil Union (Black Clover)", https://www.planetminecraft.com/skin/asta-devil-union-black-clover/ (file 13999319, original in
+    `scratchpad/asta_v0189/pmc_asta_devil_union.png`). It keeps the black armour with its red markings and claws. It drops his head (hair and
+    face) except a band round the forehead above the eyes, and every bare-skin and white pixel.
+- **Wing.** `scratchpad/asta_wing_v0189.js` draws the wing as 25x44 pixel art and writes three things: `asta_wing.png`,
   `asta_wing_glow.png`, and the generated `AstaWingModel.java`. Edit the script, not the Java.
   - The art has five bones fanning from the shoulder blade, with the main spar hooking over at the top, and a membrane scalloped
     between the bone tips. Seven torn strips hang off the bottom, plus thorns and a few holes.
@@ -208,6 +220,19 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
 - **Horn.** Six tapering segments (2.6 px down to 0.7 px thick), dark with a lighter front face. It comes up out of the hair above
   his right temple, leans out a little and curves back.
 - **Evolved form.** The wing, the horn and the skin's marks are mirrored onto his left (`pose.scale(-1, 1, 1)`), so both sides match.
+- **Devil Union body** (user: "Update the wing model to look like the reference image and the horn model please and the
+  positioning"): the player model with the armour overlay, plus `AstaUnionModel`, generated by `scratchpad/asta_union_parts_v0189.js`
+  (`asta_union_wing.png` and `asta_union_wing_glow.png`).
+  - **Wings:** two of them, from 36x46 pixel art, 260 solid column cubes. Six bones fan out wide from the shoulder blade, with a scalloped
+    membrane between them. Eight torn strips hang off the bottom, and six flame-like tendrils curl up off the top edge. The torn edges
+    are dark red, with a full-bright glow pass.
+    - Black smoke rises off the tendril ends. Wisps and the odd dark red ember fall off the strip tips.
+    - They stand wide out to his sides behind him at rest and fold back as he runs. In flight they spread flat and beat.
+  - **Horns:** two thick ram horns of nine tapering, ridged segments. They come out of the hair over each ear, rise out from the head,
+    then curl back, down and round.
+  - **Tail:** twelve thin segments ending in a red spade with two barbs, from the base of his spine. It hangs and sways (more as he
+    walks), curls up a little at the tip, and streams out behind him in flight.
+  - The grimoire isn't shown in Union, as before.
 - **Orb.** Every change into the Black Form, the evolved Black Form or Devil Union starts the orb (`Asta.transform`). That covers the
   H wheel, the evolved unlock, the tune `form` command and both cutscenes.
   - A black swirling sphere (radius 1.5) closes round him for 2 s (`AstaConfig.ORB_TICKS` = 40), with violet anti-magic crackle

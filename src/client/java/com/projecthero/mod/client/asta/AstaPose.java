@@ -218,7 +218,7 @@ public final class AstaPose {
 
 	/** Who gets the pose: a player with an Asta sword in his main hand (the Devil Union body has its own). */
 	public static boolean holds(Player p) {
-		return sword(p.getMainHandItem()) != null && !AstaSkins.union(p);
+		return sword(p.getMainHandItem()) != null; // v0.18.10: Devil Union is the player model too
 	}
 
 	public static AstaSword sword(ItemStack stack) {

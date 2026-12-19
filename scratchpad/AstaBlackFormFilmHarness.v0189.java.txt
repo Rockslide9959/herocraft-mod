@@ -69,7 +69,7 @@ public final class AstaBlackFormFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(AstaBlackFormFilmHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(360_000L);
+				Thread.sleep(480_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -214,49 +214,85 @@ public final class AstaBlackFormFilmHarness implements ClientModInitializer {
 		return t + 12 + AstaConfig.ORB_TICKS + 34;
 	}
 
+	/** v0.18.10 overlays: the local player's skin swapped (Steve, wide; Alex, slim) so the stills show it follows the player's own skin. */
+	private static void skin(Minecraft mc, String path, net.minecraft.client.resources.PlayerSkin.Model model) {
+		try {
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			var fld = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			fld.setAccessible(true);
+			var skin = new net.minecraft.client.resources.PlayerSkin(net.minecraft.resources.ResourceLocation.withDefaultNamespace(path), null, null, null, model, true);
+			fld.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> skin);
+			System.out.println("[HARNESS] skin " + path + " now " + mc.player.getSkin().texture());
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] skin swap failed: " + e);
+		}
+	}
+
+	private static int form(Minecraft mc, int t, AstaForm f, String name, boolean closeups) {
+		at(t, () -> server(mc, p -> {
+			Asta.setForm(p, f);
+			Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+			Asta.stopFlight(p);
+			home(p);
+		}));
+		t = angles(mc, t + 40, name);
+		if (closeups && f == AstaForm.DEVIL_UNION) {
+			at(t, () -> server(mc, p -> Asta.setStamina(p, AstaConfig.STAMINA_MAX)));
+			at(t + 1, () -> cam(mc, 115, 0, -12, 0));
+			at(t + 12, () -> shot(mc, name + "_tail_closeup"));
+			t += 14;
+			at(t + 1, () -> cam(mc, 0, 0, 0, 0));
+			at(t + 12, () -> shot(mc, name + "_horn_front"));
+			at(t + 14, () -> cam(mc, 70, 0, 4, 0));
+			at(t + 26, () -> shot(mc, name + "_horn_side"));
+			t += 28;
+		}
+		return t;
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 0;
 		at(t, () -> {
 			mc.options.hideGui = true;
-			server(mc, p -> {
-				Asta.setForm(p, AstaForm.BLACK_PARTIAL);
-				home(p);
-			});
+			skin(mc, "textures/entity/player/wide/steve.png", net.minecraft.client.resources.PlayerSkin.Model.WIDE);
 		});
-		t = angles(mc, t + 50, "black");
-		at(t, () -> server(mc, p -> {
-			Asta.setForm(p, AstaForm.BLACK_FULL);
-			Asta.stopFlight(p);
-			home(p);
-		}));
-		t = angles(mc, t + 50, "evolved");
+		t = form(mc, t + 4, AstaForm.BLACK_PARTIAL, "steve_black", true);
+		t = form(mc, t, AstaForm.BLACK_FULL, "steve_evolved", true);
+		t = form(mc, t, AstaForm.DEVIL_UNION, "steve_union", true);
 		t = orb(mc, t, AstaForm.BASE, AstaForm.BLACK_PARTIAL, "orb_black");
 		t = orb(mc, t, AstaForm.BASE, AstaForm.BLACK_FULL, "orb_evolved");
 		t = orb(mc, t, AstaForm.BASE, AstaForm.DEVIL_UNION, "orb_union");
-		// the awakening cutscene: the orb closes for its last 2 s and its burst is the reveal (one burst, not two)
+		// a few Devil Union moves: the combo three times, the slash, the cleave
 		at(t, () -> {
 			server(mc, p -> {
-				Asta.setForm(p, AstaForm.BASE);
+				Asta.setForm(p, AstaForm.DEVIL_UNION);
+				Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+				Asta.clearCooldowns(p);
 				home(p);
 			});
-			locked = false;
-			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			cam(mc, 60, 0, 6, 0);
 		});
-		at(t + 6, () -> {
-			server(mc, p -> {
-				AstaUnlocks.lock(p, AstaUnlocks.Unlock.BLACK);
-				var n = Asta.state(p).copy();
-				n.kills = AstaConfig.BLACK_KILLS;
-				p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
-				System.out.println("[HARNESS] awaken " + AstaScenes.awaken(p));
-			});
-			record("awaken", curS + 1, 2);
-		});
-		t += 6 + AstaScenes.AWAKEN_TICKS + 10;
-		at(t, () -> {
-			rec = null;
-			server(mc, p -> System.out.println("[HARNESS] awaken form now " + Asta.form(p)));
-		});
+		at(t + 10, () -> record("union_moves", curS, 2));
+		String[] moves = { com.projecthero.mod.asta.AstaAbilityManager.COMBO, com.projecthero.mod.asta.AstaAbilityManager.COMBO,
+				com.projecthero.mod.asta.AstaAbilityManager.COMBO, com.projecthero.mod.asta.AstaAbilityManager.SLASH,
+				com.projecthero.mod.asta.AstaAbilityManager.CLEAVE };
+		int mt = t + 14;
+		for (String id : moves) {
+			at(mt, () -> server(mc, p -> {
+				Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+				Asta.clearCooldowns(p);
+				home(p);
+				com.projecthero.mod.asta.AstaMoves.use(p, id);
+				System.out.println("[HARNESS] move " + id);
+			}));
+			mt += id.equals(com.projecthero.mod.asta.AstaAbilityManager.COMBO) ? 14 : 30;
+		}
+		at(mt + 10, () -> rec = null);
+		t = mt + 16;
+		at(t, () -> skin(mc, "textures/entity/player/slim/alex.png", net.minecraft.client.resources.PlayerSkin.Model.SLIM));
+		t = form(mc, t + 4, AstaForm.BLACK_PARTIAL, "alex_black", false);
+		t = form(mc, t, AstaForm.BLACK_FULL, "alex_evolved", false);
+		t = form(mc, t, AstaForm.DEVIL_UNION, "alex_union", false);
 		at(t + 4, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);

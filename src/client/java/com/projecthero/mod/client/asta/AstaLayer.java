@@ -36,7 +36,10 @@ import net.minecraft.world.item.ItemStack;
 public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation WING = ProjectHeroMod.id("textures/entity/asta/asta_wing.png");
 	private static final ResourceLocation WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_wing_glow.png");
+	private static final ResourceLocation UNION_WING = ProjectHeroMod.id("textures/entity/asta/asta_union_wing.png");
+	private static final ResourceLocation UNION_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_union_wing_glow.png");
 	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
+	private static final org.joml.Vector3f EMBER = new org.joml.Vector3f(0.62f, 0.06f, 0.1f);
 
 	public AstaLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -55,10 +58,12 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			return;
 		}
 		AstaForm f = Asta.form(p);
+		PlayerModel<AbstractClientPlayer> model = getParentModel();
+		AstaOverlay.render(p, model, pose, buffers, light); // v0.18.10: the devil's parts over the player's own skin
 		if (f == AstaForm.DEVIL_UNION) {
+			renderUnion(p, model, pose, buffers, light, limbAmount, age);
 			return;
 		}
-		PlayerModel<AbstractClientPlayer> model = getParentModel();
 		// the grimoire at his left hip, bobbing
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
@@ -116,23 +121,113 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		}
 	}
 
+	/**
+	 * v0.18.10 Devil Union on the player model (user: "Update the wing model to look like the reference image and the horn model please
+	 * and the positioning"): two wide jagged wings with flame-like tendrils off their tops, black smoke rising off them; two thick ram
+	 * horns curling round the sides of his head above the ears; a long thin tail with a spade tip hanging behind him, swaying as he walks
+	 * and streaming out behind him in flight. All {@link AstaUnionModel}.
+	 */
+	private static void renderUnion(AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> model, PoseStack pose, MultiBufferSource buffers, int light,
+			float limbAmount, float age) {
+		ModelPart horn = AstaUnionModel.horn(), wing = AstaUnionModel.wing(), tail = AstaUnionModel.tail();
+		for (int side = 0; side < 2; side++) {
+			pose.pushPose();
+			model.head.translateAndRotate(pose);
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f);
+			}
+			// out of the hair over the ear: up and out, back behind the head, down past the ear and forward again at its tip, every
+			// segment clear of the head and hat (worked out in scratchpad/asta_union_parts_v0189.js's notes)
+			pose.translate(-3.6f / 16f, -6.4f / 16f, 0.4f / 16f);
+			pose.mulPose(Axis.YP.rotation(-0.8f));
+			pose.mulPose(Axis.ZP.rotation(-0.3f));
+			pose.mulPose(Axis.XP.rotation(-0.6f));
+			horn.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
+			pose.popPose();
+		}
+		boolean flying = Asta.isFlying(p) || !p.onGround();
+		float beat = flying ? Mth.sin(age * 0.4f) : Mth.sin(age * 0.06f) * 0.25f;
+		float moving = Mth.clamp(limbAmount, 0f, 1f);
+		boolean smoke = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.35f;
+		for (int side = 0; side < 2; side++) {
+			pose.pushPose();
+			model.body.translateAndRotate(pose);
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f);
+			}
+			pose.translate(-2.2f / 16f, 2.6f / 16f, 2.4f / 16f);
+			// wide out to the side behind him; spread flat and beating in flight, folded back a little at rest and more as he runs
+			float spread = (flying ? 0.18f : 0.5f + moving * 0.25f) + beat * (flying ? 0.45f : 0.05f);
+			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
+			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.14f));
+			pose.mulPose(Axis.ZP.rotation(flying ? 0.02f + beat * 0.12f : 0.1f));
+			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
+			wing.render(pose, buffers.getBuffer(RenderType.eyes(UNION_WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
+			if (smoke && p.level().random.nextBoolean()) {
+				boolean up = p.level().random.nextInt(3) > 0;
+				puff(pose, p, up ? AstaUnionModel.TOPS : AstaUnionModel.TIPS, up);
+			}
+			pose.popPose();
+		}
+		// the tail: out from the base of his spine, then down; each segment bends a little more and sways a beat behind the one before
+		float speed = (float) p.getDeltaMovement().horizontalDistance();
+		for (int k = 0; k < AstaUnionModel.TAIL_SEGMENTS; k++) {
+			ModelPart s = AstaUnionModel.segment(k);
+			float wave = Mth.sin(age * (0.09f + moving * 0.12f) - k * 0.45f);
+			s.xRot = flying ? 0.03f + wave * 0.03f : -0.07f + wave * 0.02f; // curls back up a little towards the tip at rest
+			s.zRot = wave * (0.05f + moving * 0.06f);
+			s.yRot = 0f;
+		}
+		pose.pushPose();
+		model.body.translateAndRotate(pose);
+		pose.translate(0f, 11.2f / 16f, 2.0f / 16f);
+		pose.mulPose(Axis.XP.rotation(flying ? 1.25f + Mth.clamp(speed, 0f, 1f) * 0.2f : 0.45f + moving * 0.35f));
+		tail.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
+		pose.popPose();
+	}
+
 	/** A wisp of smoke (and now and then a violet mote) off one of the wing's torn tips, where it is in the world. */
 	private static void wisp(PoseStack pose, AbstractClientPlayer p) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null || mc.gameRenderer == null) {
+		net.minecraft.world.phys.Vec3 at = world(pose, p, AstaWingModel.TIPS);
+		if (at == null) {
 			return;
 		}
-		float[] tip = AstaWingModel.TIPS[p.level().random.nextInt(AstaWingModel.TIPS.length)];
+		add(p, p.level().random.nextInt(3) == 0 ? new net.minecraft.core.particles.DustParticleOptions(WISP, 0.7f)
+				: net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.012);
+	}
+
+	/** Devil Union: black smoke rising off a tendril end, or a wisp (now and then a dark red ember) falling off a strip tip. */
+	private static void puff(PoseStack pose, AbstractClientPlayer p, float[][] points, boolean up) {
+		net.minecraft.world.phys.Vec3 at = world(pose, p, points);
+		if (at == null) {
+			return;
+		}
+		if (up) {
+			add(p, p.level().random.nextInt(4) == 0 ? net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE
+					: net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.04);
+		} else {
+			add(p, p.level().random.nextInt(3) == 0 ? new net.minecraft.core.particles.DustParticleOptions(EMBER, 0.8f)
+					: net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.005);
+		}
+	}
+
+	/** One of {@code points} (in the part's pixels) where it is in the world, or null when this isn't a world draw. */
+	private static net.minecraft.world.phys.Vec3 world(PoseStack pose, AbstractClientPlayer p, float[][] points) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.gameRenderer == null) {
+			return null;
+		}
+		float[] tip = points[p.level().random.nextInt(points.length)];
 		org.joml.Vector4f v = new org.joml.Vector4f(tip[0] / 16f, tip[1] / 16f, 0f, 1f).mul(pose.last().pose());
 		net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-		double x = cam.x + v.x(), y = cam.y + v.y(), z = cam.z + v.z();
-		if (p.distanceToSqr(x, y, z) > 16.0) {
-			return; // not a world draw (the inventory figure, a GUI preview)
-		}
-		if (p.level().random.nextInt(3) == 0) {
-			mc.level.addParticle(new net.minecraft.core.particles.DustParticleOptions(WISP, 0.7f), x, y, z, 0, 0.01, 0);
-		} else {
-			mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMOKE, x, y, z, 0, 0.015, 0);
+		net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(cam.x + v.x(), cam.y + v.y(), cam.z + v.z());
+		return p.distanceToSqr(at) > 20.0 ? null : at; // not a world draw (the inventory figure, a GUI preview)
+	}
+
+	private static void add(AbstractClientPlayer p, net.minecraft.core.particles.ParticleOptions o, net.minecraft.world.phys.Vec3 at, double up) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null) {
+			mc.level.addParticle(o, at.x, at.y, at.z, 0, up, 0);
 		}
 	}
 }

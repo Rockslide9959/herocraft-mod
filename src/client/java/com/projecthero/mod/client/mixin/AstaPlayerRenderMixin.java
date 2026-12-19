@@ -9,23 +9,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.asta.AstaSkins;
-import com.projecthero.mod.client.asta.AstaUnionRenderer;
+import com.projecthero.mod.client.asta.AstaOverlay;
 
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
 
 /**
  * v0.18.7 Asta: his form's skin (third person through {@code getTextureLocation}, the first-person arm through {@code renderHand}'s
- * skin), and in Devil Union the GeckoLib body ({@link AstaUnionRenderer}) in place of the player.
+ * skin), and in Devil Union the GeckoLib body in place of the player.
+ *
+ * <p>v0.18.10: Base is the only form that swaps his skin; the others draw {@link AstaOverlay} over the player's own (its layer for the
+ * body, here for the first-person arm), with the outer layers that would cover it hidden. Devil Union is the player model now too.
  */
 @Mixin(PlayerRenderer.class)
 public abstract class AstaPlayerRenderMixin {
-	@Inject(method = "<init>", at = @At("TAIL"))
-	private void projecthero$buildAstaUnion(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
-		AstaUnionRenderer.rebuild(context);
+	@Inject(method = "setModelProperties", at = @At("TAIL"))
+	private void projecthero$astaLayers(AbstractClientPlayer player, CallbackInfo ci) {
+		AstaOverlay.hideLayers(player, ((PlayerRenderer) (Object) this).getModel());
+	}
+
+	@Inject(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
+			at = @At("TAIL"))
+	private void projecthero$astaArmOverlay(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm,
+			ModelPart sleeve, CallbackInfo ci) {
+		AstaOverlay.renderArm(player, ((PlayerRenderer) (Object) this).getModel(), arm, sleeve, pose, buffers, light);
 	}
 
 	@Inject(method = "getTextureLocation(Lnet/minecraft/client/player/AbstractClientPlayer;)Lnet/minecraft/resources/ResourceLocation;",
@@ -50,15 +60,6 @@ public abstract class AstaPlayerRenderMixin {
 			CallbackInfo ci) {
 		if (com.projecthero.mod.client.asta.AstaOrbRenderer.hides(player)) {
 			ci.cancel(); // v0.18.10: inside the transformation orb
-			return;
-		}
-		AstaUnionRenderer renderer = AstaUnionRenderer.get();
-		if (renderer == null || player.isSpectator() || !AstaSkins.union(player)) {
-			return;
-		}
-		ci.cancel();
-		if (!player.isInvisible()) {
-			renderer.render(player, yaw, partial, pose, buffers, light);
 		}
 	}
 }
