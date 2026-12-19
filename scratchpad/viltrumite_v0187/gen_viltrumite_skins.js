@@ -206,7 +206,7 @@ function make(name, d, recolor) {
 	paintHead(c, d);
 	if (d.after) d.after(c, t);
 	// v0.18.8: the six named bosses now wear PlanetMinecraft skins (scratchpad/viltrumite_v0188/pmc/): never overwrite those
-	if (!["anissa", "lucan", "vidor", "kregg", "conquest", "thragg"].includes(name)) c.write(path.join(OUT, name + ".png"));
+	if (!["anissa", "lucan", "vidor", "kregg", "thula", "conquest", "thragg"].includes(name)) c.write(path.join(OUT, name + ".png"));
 	made.push([c, !!d.fem]);
 }
 MEN.forEach((d, i) => make("viltrumite_" + i, { ...d, seed: 100 + i }));

@@ -5,3 +5,5 @@ kregg.png    https://www.planetminecraft.com/skin/general-kregg-invincible/ (sli
 lucan.png    https://www.planetminecraft.com/skin/lucan-invincible/ (wide)
 anissa.png   https://www.planetminecraft.com/skin/anissa-invincible-6250097/ (slim; served as WebP, re-encoded to PNG)
 vidor.png    https://www.planetminecraft.com/skin/vidor-invincible/ (wide)
+thula.png    https://www.planetminecraft.com/skin/thula-6564184/ (slim; PMC file thula-18655351-e800). The braid is painted out of the
+             installed texture (every blue-grey braid pixel and its dark tie on the overlay layer); this file is the original.

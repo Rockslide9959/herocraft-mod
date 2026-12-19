@@ -42,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.7: a <b>Viltrumite</b> ({@code projecthero:viltrumite}), the soldier of the invasion and the base of every named one. A regular
- * mob, so a player model (wide for men, slim for women) in the PlanetMinecraft uniform with one of sixteen painted faces
- * ({@link #variant}, saved; 0..7 men, 8..15 women). About Kryptonian level: a powerless player in netherite can only run.
+ * mob, so a player model (wide for men, slim for women) in the PlanetMinecraft uniform with one of twenty faces taken from skins found
+ * online (v0.18.8, {@code scratchpad/viltrumite_faces}; {@link #variant}, saved; 0..{@code MEN-1} men, the rest women). About Kryptonian level: a powerless player in netherite can only run.
  *
  * <p>It flies (no pathfinder: it steers itself, hovers when close, dashes when far), opens on the <b>strongest-powered</b> player in range
  * ({@link #powerScore}) and then follows the shared threat table ({@link #threat}: whoever hurts it most clearly takes it), and fights with a four-hit punch combo, a grab and throw, a dive slam, and a sonic clap. Out of combat it
@@ -57,7 +57,12 @@ public class ViltrumiteEntity extends Monster {
 			POSE_CLAP_WIND = 7, POSE_CLAP = 8, POSE_SLAM = 9, POSE_CROSSED = 10, POSE_RISE = 11, POSE_DASH_WIND = 12,
 			/** v0.18.8: both fists overhead (Hammer Fist), down on one knee (Thragg beaten), the guard (Conquest's Bring It), reeling (staggered). */
 			POSE_HAMMER = 13, POSE_KNEEL = 14, POSE_GUARD = 15, POSE_STAGGER = 16;
-	public static final int VARIANTS = 16;
+	/** v0.18.8: the face pool, variants 0..MEN-1 men with moustaches (wide model), MEN..VARIANTS-1 women (slim model). */
+	public static final int MEN = 11, VARIANTS = 20;
+	/** How far to look for squad mates when making sure a new Viltrumite's face is not already in the group. */
+	static final double FACE_MIX_RANGE = 48;
+	/** Set once the face has been checked against the squad (saved, so a reload does not re-pick). */
+	private boolean faceMixed;
 	/** Scoreboard tag on every Viltrumite the invasion made (cleared with it). */
 	public static final String TAG = "projecthero_viltrum";
 
@@ -141,9 +146,52 @@ public class ViltrumiteEntity extends Monster {
 		entityData.set(VARIANT, Mth.clamp(v, 0, VARIANTS - 1));
 	}
 
-	/** Women (variants 8..15, and the named women) use the slim model. */
+	/** Women (variants MEN.., and the named women) use the slim model. */
 	public boolean slim() {
-		return kind() == ViltrumKind.REGULAR ? variant() >= 8 : kind().slim;
+		return kind() == ViltrumKind.REGULAR ? isWoman(variant()) : kind().slim;
+	}
+
+	public static boolean isWoman(int variant) {
+		return variant >= MEN;
+	}
+
+	/**
+	 * v0.18.8: on its first server tick a regular Viltrumite swaps its face for one nobody within {@link #FACE_MIX_RANGE} is wearing, so a
+	 * squad (spawned one by one, each with a random face) never shows clones while there are faces left. Picks among the free faces
+	 * evenly, so the men/women mix stays the pool's.
+	 */
+	void mixFace() {
+		faceMixed = true;
+		if (kind() != ViltrumKind.REGULAR) {
+			return;
+		}
+		boolean[] used = new boolean[VARIANTS];
+		for (ViltrumiteEntity e : level().getEntitiesOfClass(ViltrumiteEntity.class, getBoundingBox().inflate(FACE_MIX_RANGE),
+				e -> e != this && e.kind() == ViltrumKind.REGULAR)) {
+			used[e.variant()] = true;
+		}
+		setVariant(freeFace(used, variant(), random.nextInt(VARIANTS)));
+	}
+
+	/** {@code current} if nobody uses it, else the {@code roll}-th (mod the count) free face; {@code current} when all are taken. */
+	public static int freeFace(boolean[] used, int current, int roll) {
+		if (!used[current]) {
+			return current;
+		}
+		int free = 0;
+		for (boolean u : used) {
+			free += u ? 0 : 1;
+		}
+		if (free == 0) {
+			return current;
+		}
+		int k = Math.floorMod(roll, free);
+		for (int i = 0; i < used.length; i++) {
+			if (!used[i] && k-- == 0) {
+				return i;
+			}
+		}
+		return current;
 	}
 
 	public int pose() {
@@ -374,6 +422,9 @@ public class ViltrumiteEntity extends Monster {
 	@Override
 	protected void customServerAiStep() {
 		super.customServerAiStep();
+		if (!faceMixed) {
+			mixFace();
+		}
 		tickCooldowns();
 		regenerate();
 		tickThrown();
@@ -1467,6 +1518,7 @@ public class ViltrumiteEntity extends Monster {
 	public void addAdditionalSaveData(CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
 		tag.putInt("Variant", variant());
+		tag.putBoolean("FaceMixed", faceMixed);
 		if (home != null) {
 			tag.put("Home", NbtUtils.writeBlockPos(home));
 			tag.putInt("Patrol", patrolRadius);
@@ -1480,6 +1532,7 @@ public class ViltrumiteEntity extends Monster {
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
 		setVariant(tag.getInt("Variant"));
+		faceMixed = tag.getBoolean("FaceMixed");
 		home = NbtUtils.readBlockPos(tag, "Home").orElse(null);
 		if (tag.contains("Patrol")) {
 			patrolRadius = tag.getInt("Patrol");

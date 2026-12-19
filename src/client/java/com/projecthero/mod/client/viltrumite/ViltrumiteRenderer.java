@@ -20,8 +20,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.7: every Viltrumite. A regular mob (and the named ones) so the plain player model -- WIDE for men, SLIM for women -- in the
  * skins painted by {@code scratchpad/viltrumite_v0187/gen_viltrumite_skins.js} on the PlanetMinecraft uniform "Viltrumite BucketBlob"
- * by Hozaai (https://www.planetminecraft.com/skin/viltrumite-bucketblob/, credited there to velvet on NameMC): sixteen faces for the
- * soldiers ({@code viltrumite_0..15}), one skin per named one. Poses come from the entity ({@link ViltrumiteEntity#pose}) and ease
+ * by Hozaai (https://www.planetminecraft.com/skin/viltrumite-bucketblob/, credited there to velvet on NameMC), one skin per named one.
+ * v0.18.8: the soldiers ({@code viltrumite_0..}{@link ViltrumiteEntity#VARIANTS}{@code -1}, men first, see {@link ViltrumiteEntity#MEN})
+ * and the Scout wear faces and hands of real-looking skins from The Skindex, composited by
+ * {@code scratchpad/viltrumite_faces/gen_viltrumite_faces.js} (every source page is listed there); squads get distinct faces
+ * ({@link ViltrumiteEntity#mixFace}). Poses come from the entity ({@link ViltrumiteEntity#pose}) and ease
  * across; flying fast tips the body along its motion (the Superman line), hovering lets the legs hang.
  * <p>
  * v0.18.8: also the six named bosses with PlanetMinecraft skins ({@link #PLAYER_MODEL_BOSSES}), drawn at their boss size
@@ -31,8 +34,10 @@ import net.minecraft.world.phys.Vec3;
  * Kregg https://www.planetminecraft.com/skin/general-kregg-invincible/ (slim arms),
  * Lucan https://www.planetminecraft.com/skin/lucan-invincible/,
  * Anissa https://www.planetminecraft.com/skin/anissa-invincible-6250097/ (slim arms),
- * Vidor https://www.planetminecraft.com/skin/vidor-invincible/.
- * The Scout and Thula stay on their GeckoLib rigs ({@link ViltrumiteBossRenderer}).
+ * Vidor https://www.planetminecraft.com/skin/vidor-invincible/,
+ * Thula https://www.planetminecraft.com/skin/thula-6564184/ (slim arms; her braid painted out of both layers, so the back of her
+ * head is clean for a 3D braid).
+ * Only the Scout stays on his GeckoLib rig ({@link ViltrumiteBossRenderer}).
  */
 public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, ViltrumiteRenderer.Model> {
 	private static final ResourceLocation[] SKINS = new ResourceLocation[ViltrumiteEntity.VARIANTS];
@@ -43,13 +48,14 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 	}
 	/** v0.18.8: the bosses drawn on the player model with a PlanetMinecraft skin (the rest are on {@link ViltrumiteBossRenderer}). */
 	public static final java.util.Set<ViltrumKind> PLAYER_MODEL_BOSSES = java.util.EnumSet.of(ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.VIDOR,
-			ViltrumKind.KREGG, ViltrumKind.CONQUEST, ViltrumKind.THRAGG);
+			ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST, ViltrumKind.THRAGG);
 	private final Model wide, slim;
 
 	public ViltrumiteRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new Model(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
 		wide = getModel();
 		slim = new Model(ctx.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+		addLayer(new ThulaBraidLayer(this)); // v0.18.8: her 3D braid (draws only on Thula)
 	}
 
 	public static ResourceLocation skin(ViltrumiteEntity v) {
@@ -95,7 +101,7 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 		}
 	}
 
-	/** A named boss on the player model (the Scout and Thula are drawn by {@link ViltrumiteBossRenderer}). */
+	/** A named boss on the player model (the Scout is drawn by {@link ViltrumiteBossRenderer}). */
 	static boolean boss(ViltrumiteEntity v) {
 		return v instanceof ViltrumiteBossEntity;
 	}
