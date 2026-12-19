@@ -79,6 +79,7 @@ public final class SilverSurferDamage {
 		if (SilverSurfer.barrierUp(player) && fromFront(player, source)) {
 			SilverSurferState s = SilverSurfer.state(player);
 			float soak = Math.min(s.barrierHp, taken);
+			SilverSurferAbilities.noteSoak(player, soak / SilverSurferConfig.DAMAGE_TAKEN); // v0.18.8: fired back when it drops
 			SilverSurferState n = s.copy();
 			n.barrierHp = s.barrierHp - soak;
 			if (n.barrierHp <= 0.01f) {
@@ -92,6 +93,9 @@ public final class SilverSurferDamage {
 			level.sendParticles(ParticleTypes.END_ROD, at.x, at.y - 0.3, at.z, 10, 0.5, 0.5, 0.5, 0.06);
 			level.playSound(null, at.x, at.y, at.z, n.barrierHp <= 0f ? SoundEvents.SHIELD_BREAK : SoundEvents.AMETHYST_BLOCK_HIT,
 					SoundSource.PLAYERS, 1.0f, 1.6f);
+			if (n.barrierHp <= 0f) {
+				SilverSurferAbilities.releaseBarrierBlast(player); // v0.18.8: a broken barrier throws what it soaked too
+			}
 			float rest = taken - soak;
 			if (rest > 0.05f) {
 				reissue(player, source, rest);

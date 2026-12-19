@@ -33,7 +33,9 @@ import net.minecraft.util.Mth;
  *   | R  | G  | Z  | X  | C  | V  |           durability bar (it used to be the strip under each box); lit while the move runs
  *   +----+----+----+----+----+----+
  * </pre>
- * No H / N boxes. Hold Left-Alt for the move names.
+ * v0.18.8: Z is Nova / Gravity Well / Meteor Storm and C the Barrier / Phase (swapped). G and Z show their hold move's
+ * cooldown when the tap move is ready and the hold one is not. No H / N boxes. Hold Left-Alt for the move names (the hold
+ * moves are listed as "Hold: ...").
  */
 public final class SilverSurferHud {
 	private static final int NAME = 0xFFE8EEF8;
@@ -75,13 +77,18 @@ public final class SilverSurferHud {
 			String shown = ids[shift && ids.length > 1 ? 1 : 0];
 			String other = ids.length > 1 ? ids[shift ? 0 : 1] : null;
 			int cd = SilverSurfer.cooldownRemaining(p, shown);
+			String hold = SilverSurferAbilityManager.holdIdOf(slot);
+			if (!shift && hold != null && cd <= 0 && SilverSurfer.cooldownRemaining(p, hold) > 0) {
+				shown = hold; // v0.18.8: the tap is ready, the hold move is cooling
+				cd = SilverSurfer.cooldownRemaining(p, hold);
+			}
 			float frac = cd / (float) Math.max(1, SilverSurferAbilityManager.maxCooldown(shown));
 			float otherFrac = other == null ? 0f
 					: SilverSurfer.cooldownRemaining(p, other) / (float) Math.max(1, SilverSurferAbilityManager.maxCooldown(other));
 			boolean active = (slot == AbilitySlot.SLOT_1 && s.beamStart != 0L)
 					|| (slot == AbilitySlot.SLOT_2 && s.ramUntil > now)
 					|| (slot == AbilitySlot.SLOT_3 && s.lightSpeedUntil > now)
-					|| (slot == AbilitySlot.SLOT_4 && (s.barrierUntil > now || s.phaseUntil > now))
+					|| (slot == AbilitySlot.SLOT_6 && (s.barrierUntil > now || s.phaseUntil > now)) // v0.18.8: defence is on C
 					|| (slot == AbilitySlot.SLOT_5 && s.awareness);
 			st.slot(i, VanillaHud.keyLabel(slot), true, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
@@ -115,8 +122,11 @@ public final class SilverSurferHud {
 			for (AbilitySlot slot : VanillaHud.ORDER) {
 				String[] ids = SilverSurferAbilityManager.idsOf(slot);
 				if (ids.length > 0) {
+					String hold = SilverSurferAbilityManager.holdIdOf(slot);
 					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.silver_surfer.ability." + ids[0]),
-							ids.length > 1 ? Component.translatable("projecthero.silver_surfer.ability." + ids[1]) : null));
+							ids.length > 1 ? Component.translatable("projecthero.silver_surfer.ability." + ids[1]) : null,
+							hold == null ? null : Component.translatable("hud.projecthero.move_list.hold",
+									Component.translatable("projecthero.silver_surfer.ability." + hold)))); // v0.18.8
 				}
 			}
 			st.moveList(rows);

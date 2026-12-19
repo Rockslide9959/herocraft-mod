@@ -22,6 +22,9 @@ import net.minecraft.world.phys.Vec3;
  * target on his aim (or {@link SilverSurferConfig#BOARD_RANGE} out), chains through up to
  * {@link SilverSurferConfig#BOARD_CHAIN} creatures within {@link SilverSurferConfig#BOARD_CHAIN_RANGE} of each other, then
  * comes back to his hand. Passes through blocks; never saved (a reloaded board just vanishes).
+ * <p>v0.18.8: hold G is Board Orbit -- the same entity circles him like a spinning saw for
+ * {@link SilverSurferConfig#ORBIT_TICKS}, cutting each creature near it at most once every
+ * {@link SilverSurferConfig#ORBIT_HIT_INTERVAL} ticks. The hit times live on the board itself (no static map).
  */
 public class ThrownSurfboardEntity extends Entity {
 	private UUID owner;
@@ -30,6 +33,10 @@ public class ThrownSurfboardEntity extends Entity {
 	private boolean returning;
 	private int life;
 	private final Set<Integer> hit = new HashSet<>();
+	/** v0.18.8: Board Orbit mode (ticks left > 0) and when each creature was last cut. */
+	private int orbitLeft;
+	private double orbitAngle;
+	private final java.util.Map<Integer, Integer> orbitHitAt = new java.util.HashMap<>();
 
 	public ThrownSurfboardEntity(EntityType<? extends ThrownSurfboardEntity> type, Level level) {
 		super(type, level);
@@ -43,6 +50,86 @@ public class ThrownSurfboardEntity extends Entity {
 		this.outPoint = farPoint;
 		Vec3 start = thrower.getEyePosition().add(thrower.getLookAngle().scale(0.8)).add(0, -0.4, 0);
 		moveTo(start.x, start.y, start.z, thrower.getYRot(), 0f);
+	}
+
+	/** v0.18.8: hold G -- circle the thrower instead of flying out. */
+	public void orbit(ServerPlayer thrower) {
+		this.owner = thrower.getUUID();
+		this.orbitLeft = SilverSurferConfig.ORBIT_TICKS;
+		this.orbitAngle = Math.toRadians(thrower.getYRot() + 90.0);
+		Vec3 at = orbitPoint(thrower);
+		moveTo(at.x, at.y, at.z, thrower.getYRot(), 0f);
+	}
+
+	public boolean isOrbiting() {
+		return orbitLeft > 0;
+	}
+
+	public UUID ownerId() {
+		return owner;
+	}
+
+	private static java.util.List<ThrownSurfboardEntity> orbitsOf(ServerPlayer p) {
+		return p.level().getEntitiesOfClass(ThrownSurfboardEntity.class, p.getBoundingBox().inflate(SilverSurferConfig.ORBIT_RADIUS + 4.0),
+				b -> b.isOrbiting() && p.getUUID().equals(b.owner) && !b.isRemoved());
+	}
+
+	/** v0.18.8: is his board circling him now? */
+	public static boolean orbiting(ServerPlayer p) {
+		return !orbitsOf(p).isEmpty();
+	}
+
+	/** v0.18.8: death / logout / dimension change -- the circling board goes. */
+	public static void endOrbit(ServerPlayer p) {
+		for (ThrownSurfboardEntity b : orbitsOf(p)) {
+			b.discard();
+		}
+	}
+
+	private Vec3 orbitPoint(ServerPlayer thrower) {
+		double r = SilverSurferConfig.ORBIT_RADIUS;
+		return thrower.position().add(Math.cos(orbitAngle) * r, thrower.getBbHeight() * 0.5, Math.sin(orbitAngle) * r);
+	}
+
+	private void tickOrbit(ServerPlayer thrower, ServerLevel level) {
+		if (--orbitLeft <= 0) {
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.ARMOR_EQUIP_ELYTRA.value(), SoundSource.PLAYERS, 0.8f, 1.6f);
+			level.sendParticles(SilverSurfer.SILVER_BIG, getX(), getY(), getZ(), 10, 0.4, 0.2, 0.4, 0.0);
+			discard();
+			return;
+		}
+		orbitAngle += SilverSurferConfig.ORBIT_SPIN;
+		Vec3 at = orbitPoint(thrower);
+		Vec3 v = at.subtract(position());
+		setDeltaMovement(v);
+		setPos(at.x, at.y, at.z);
+		// the board's nose leads round the circle
+		setYRot((float) (Math.toDegrees(orbitAngle) + 180.0));
+		double reach = SilverSurferConfig.ORBIT_RADIUS + SilverSurferConfig.ORBIT_REACH;
+		Vec3 c = thrower.position().add(0, thrower.getBbHeight() * 0.5, 0);
+		for (LivingEntity e : SilverSurferCombat.within(thrower, c, reach + 1.0)) {
+			Vec3 ec = e.position().add(0, e.getBbHeight() * 0.5, 0);
+			double flat = Math.hypot(ec.x - c.x, ec.z - c.z);
+			if (flat > reach + e.getBbWidth() * 0.5 || Math.abs(ec.y - c.y) > 2.5) {
+				continue;
+			}
+			Integer last = orbitHitAt.get(e.getId());
+			if (last != null && tickCount - last < SilverSurferConfig.ORBIT_HIT_INTERVAL) {
+				continue;
+			}
+			orbitHitAt.put(e.getId(), tickCount);
+			if (SilverSurferCombat.strike(thrower, e, c, SilverSurferConfig.ORBIT_DAMAGE, 0.35, 0.1)) {
+				level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.3f, 2.0f);
+			}
+		}
+		level.sendParticles(SilverSurfer.SILVER, getX(), getY(), getZ(), 3, 0.2, 0.05, 0.2, 0.0);
+		level.sendParticles(ParticleTypes.END_ROD, getX(), getY(), getZ(), 1, 0.1, 0.05, 0.1, 0.0);
+		if (tickCount % 3 == 0) {
+			level.sendParticles(SilverSurfer.COSMIC, getX(), getY(), getZ(), 2, 0.3, 0.05, 0.3, 0.0);
+		}
+		if (tickCount % 5 == 0) {
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.TRIDENT_RIPTIDE_1.value(), SoundSource.PLAYERS, 0.4f, 2.0f);
+		}
 	}
 
 	public int hits() {
@@ -78,8 +165,13 @@ public class ThrownSurfboardEntity extends Entity {
 			return;
 		}
 		ServerPlayer thrower = owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
-		if (thrower == null || thrower.level() != level || !thrower.isAlive() || ++life > SilverSurferConfig.BOARD_MAX_LIFE) {
+		if (thrower == null || thrower.level() != level || !thrower.isAlive()
+				|| (orbitLeft <= 0 && ++life > SilverSurferConfig.BOARD_MAX_LIFE)) {
 			discard();
+			return;
+		}
+		if (orbitLeft > 0) {
+			tickOrbit(thrower, level);
 			return;
 		}
 		Vec3 to;

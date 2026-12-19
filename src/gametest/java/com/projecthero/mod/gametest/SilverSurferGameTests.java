@@ -160,11 +160,11 @@ public class SilverSurferGameTests implements FabricGameTest {
 		pump(helper, p);
 		SilverSurferAbilities.pressBlast(p);
 		SilverSurferAbilities.releaseBlast(p);
-		helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.BOLT_COST)) < 0.01, "4 spent");
+		helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.BOLT_COST)) < 0.01, "the bolt's cost spent");
 		helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BLAST) > 0, "on cooldown");
 		helper.runAfterDelay(6, () -> {
 			float taken = 100f - z.getHealth();
-			helper.assertTrue(Math.abs(taken - SilverSurferConfig.BOLT_DAMAGE) < EPS, "15, took " + taken);
+			helper.assertTrue(Math.abs(taken - SilverSurferConfig.BOLT_DAMAGE) < EPS, "the bolt's damage, took " + taken);
 			helper.succeed();
 		});
 	}
@@ -179,7 +179,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.runAfterDelay(12, () -> {
 			float taken = 100f - near.getHealth();
 			helper.assertTrue(taken >= SilverSurferConfig.NOVA_DAMAGE_EDGE - EPS && taken <= SilverSurferConfig.NOVA_DAMAGE_CENTRE + EPS,
-					"9..18, took " + taken);
+					"edge..centre, took " + taken);
 			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.NOVA) > 0, "on cooldown");
 			helper.succeed();
 		});
@@ -193,8 +193,8 @@ public class SilverSurferGameTests implements FabricGameTest {
 		SilverSurferAbilities.dash(p);
 		// the gametest cage is 8 blocks across: the 30-block dash stops at its barrier wall, past the zombie
 		helper.assertTrue(p.getZ() - z0 > 4.0, "blinked forward through the zombie, moved " + (p.getZ() - z0));
-		helper.assertTrue(Math.abs((100f - z.getHealth()) - SilverSurferConfig.DASH_DAMAGE) < EPS, "9 to what it passed");
-		helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.DASH_COST)) < 0.01, "15 spent");
+		helper.assertTrue(Math.abs((100f - z.getHealth()) - SilverSurferConfig.DASH_DAMAGE) < EPS, "the dash's damage to what it passed");
+		helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.DASH_COST)) < 0.01, "the dash's cost spent");
 		helper.succeed();
 	}
 
@@ -208,7 +208,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.assertTrue(z.getHealth() == 100f, "the change itself does no harm");
 		helper.assertTrue(z.hurt(helper.getLevel().damageSources().playerAttack(p), 2f) || true, "hit");
 		float taken = 100f - z.getHealth();
-		helper.assertTrue(Math.abs(taken - (2f + SilverSurferConfig.SHATTER_BONUS)) < EPS, "the hit shatters it for 16 more, took " + taken);
+		helper.assertTrue(Math.abs(taken - (2f + SilverSurferConfig.SHATTER_BONUS)) < EPS, "the hit shatters it for the bonus, took " + taken);
 		helper.assertFalse(SilverSurferStatues.isStatue(z), "shattered");
 		helper.succeed();
 	}
@@ -232,7 +232,7 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.assertTrue(SilverSurfer.cosmic(p) == 10f && SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.NOVA) == 0,
 				"not enough: nothing spent, no cooldown");
 		float rate = SilverSurfer.regenPerSecond(p);
-		helper.assertTrue(rate == SilverSurferConfig.COSMIC_REGEN_SKY || rate == SilverSurferConfig.COSMIC_REGEN_COVERED, "a known rate");
+		helper.assertTrue(rate == SilverSurferConfig.COSMIC_REGEN, "the flat rate (v0.18.8)");
 		pump(helper, p);
 		helper.runAfterDelay(21, () -> {
 			float now = SilverSurfer.cosmic(p);
@@ -304,13 +304,167 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.assertTrue(p.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)),
 				"it went back into the inventory");
 		helper.assertTrue(p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) >= 1.0 + SilverSurferConfig.MELEE_BONUS - 0.01,
-				"+10 melee");
+				"the melee bonus");
 		net.minecraft.world.effect.MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
 		helper.assertTrue(regen != null && regen.getAmplifier() == 1, "Regeneration II");
 		p.setHealth(20f);
 		p.invulnerableTime = 0;
 		p.hurt(helper.getLevel().damageSources().generic(), 10f);
 		helper.assertTrue(Math.abs((20f - p.getHealth()) - 1f) < 0.05f, "a 10-damage hit takes 1, took " + (20f - p.getHealth()));
+		helper.succeed();
+	}
+
+	// ================================================================ v0.18.8 revamp
+
+	/** v0.18.8 (user): one flat refill everywhere -- a roof over his head changes nothing, and every 5-tick step is a quarter of it. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void powerCosmicRefillIsFlat(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
+		float open = SilverSurfer.regenPerSecond(p);
+		helper.getLevel().setBlock(helper.absolutePos(new BlockPos(3, 4, 3)), Blocks.STONE.defaultBlockState(), 3);
+		float covered = SilverSurfer.regenPerSecond(p);
+		helper.assertTrue(open == SilverSurferConfig.COSMIC_REGEN && covered == SilverSurferConfig.COSMIC_REGEN, "4 a second, sky or not: " + open + " / " + covered);
+		SilverSurfer.setCosmic(p, 10f);
+		float[] last = { 10f };
+		int[] steps = { 0 };
+		helper.onEachTick(() -> {
+			p.tickCount++;
+			SilverSurfer.tick(p);
+			float now = SilverSurfer.cosmic(p);
+			if (now != last[0]) {
+				float step = now - last[0];
+				helper.assertTrue(Math.abs(step - SilverSurferConfig.COSMIC_REGEN / 4f) < 0.01f, "each refill step is a quarter of 4, got " + step);
+				steps[0]++;
+				last[0] = now;
+			}
+		});
+		helper.runAfterDelay(40, () -> {
+			helper.assertTrue(steps[0] >= 4, "it kept refilling under the roof, steps " + steps[0]);
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.8 (user): hold G -- the board circles him and cuts what is close, each creature at most once every 10 ticks. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void boardOrbitCutsWhatIsClose(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
+		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.5, 200);
+		pump(helper, p);
+		SilverSurferAbilities.pressBoard(p);
+		helper.runAfterDelay(SilverSurferConfig.HOLD_TICKS + 2, () -> {
+			helper.assertTrue(SilverSurferAbilities.running(p, SilverSurferAbilities.ORBIT), "holding G set the board circling");
+			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BOARD) == 0, "not the Board Strike");
+			helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.ORBIT_COST)) < 0.3, "its cost spent");
+			SilverSurferAbilities.releaseBoard(p); // letting go after the hold does nothing more
+			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BOARD) == 0, "the release threw nothing");
+		});
+		helper.runAfterDelay(SilverSurferConfig.HOLD_TICKS + 32, () -> {
+			float taken = 200f - z.getHealth();
+			float hits = taken / SilverSurferConfig.ORBIT_DAMAGE;
+			helper.assertTrue(hits >= 1f - 0.03f && Math.abs(hits - Math.round(hits)) < 0.03f, "cut in whole hits, took " + taken);
+			helper.assertTrue(Math.round(hits) <= 30 / SilverSurferConfig.ORBIT_HIT_INTERVAL + 1, "at most once every 10 ticks, hits " + hits);
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.8: a quick tap of G is still the Board Strike. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void tapGIsStillTheBoardStrike(GameTestHelper helper) {
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
+		SilverSurferAbilities.pressBoard(p);
+		SilverSurferAbilities.releaseBoard(p);
+		helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BOARD) > 0, "the Board Strike went off");
+		helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.ORBIT) == 0, "no orbit");
+		helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.BOARD_COST)) < 0.01, "its cost spent");
+		helper.succeed();
+	}
+
+	/** v0.18.8 (user): hold Z -- the Gravity Well drags enemies to the point, then collapses for 30; a boss takes it but is never pulled. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void gravityWellPullsThenCollapses(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 0.6);
+		Zombie aim = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.0, 100);
+		Zombie side = mob(helper, EntityType.ZOMBIE, 6.5, 2.0, 6.5, 100);
+		Zombie boss = mob(helper, EntityType.ZOMBIE, 0.8, 2.0, 6.5, 600);
+		Vec3 centre = aim.position().add(0, aim.getBbHeight() * 0.5, 0);
+		pump(helper, p);
+		SilverSurferAbilities.pressNova(p);
+		helper.runAfterDelay(SilverSurferConfig.HOLD_TICKS + 4, () -> {
+			helper.assertTrue(SilverSurferAbilities.running(p, SilverSurferAbilities.WELL), "holding Z opened the Gravity Well");
+			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.NOVA) == 0, "not the Nova");
+			Vec3 toCentre = centre.subtract(side.position());
+			helper.assertTrue(side.getDeltaMovement().dot(toCentre) > 0.0, "a creature is dragged toward the point");
+			Vec3 bossTo = centre.subtract(boss.position());
+			helper.assertTrue(boss.getDeltaMovement().dot(bossTo) < 0.05, "the boss is never pulled");
+		});
+		helper.runAfterDelay(SilverSurferConfig.HOLD_TICKS + SilverSurferConfig.WELL_TICKS + 6, () -> {
+			helper.assertFalse(SilverSurferAbilities.running(p, SilverSurferAbilities.WELL), "collapsed");
+			float sideTaken = 100f - side.getHealth();
+			float bossTaken = 600f - boss.getHealth();
+			helper.assertTrue(Math.abs(sideTaken - SilverSurferConfig.WELL_DAMAGE) < EPS, "the collapse: 30, took " + sideTaken);
+			helper.assertTrue(Math.abs(bossTaken - SilverSurferConfig.WELL_DAMAGE) < EPS, "the boss takes it too, took " + bossTaken);
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.8: a quick tap of Z is the Nova (it moved here from C). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void tapZIsTheNova(GameTestHelper helper) {
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
+		SilverSurferAbilities.pressNova(p);
+		SilverSurferAbilities.releaseNova(p);
+		helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.NOVA) > 0, "the Nova went off");
+		helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.WELL) == 0, "no well");
+		helper.assertTrue(com.projecthero.mod.silversurfer.SilverSurferAbilityManager.idsOf(com.projecthero.mod.hero.AbilitySlot.SLOT_6)[0]
+				.equals(SilverSurferAbilities.BARRIER), "C is the barrier now");
+		helper.succeed();
+	}
+
+	/** v0.18.8 (user): letting the barrier go fires what it soaked forward -- the hit as it came in, at most 30. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void barrierReleaseFiresWhatItSoaked(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 1.5);
+		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 4.0, 100);
+		SilverSurferAbilities.raiseBarrier(p);
+		p.hurt(helper.getLevel().damageSources().mobAttack(z), 6f);
+		helper.assertTrue(Math.abs(SilverSurferAbilities.barrierBlastDamage(p) - 6f) < 0.05f, "6 soaked, " + SilverSurferAbilities.barrierBlastDamage(p));
+		SilverSurferAbilities.lowerBarrier(p);
+		float taken = 100f - z.getHealth();
+		helper.assertTrue(Math.abs(taken - 6f) < EPS, "the release fires the 6 back, took " + taken);
+		// a big hit: the blast is capped
+		z.setHealth(100f);
+		z.invulnerableTime = 0;
+		p.invulnerableTime = 0;
+		p.setAttached(SilverSurferAttachments.STATE, withReadyBarrier(SilverSurfer.state(p)));
+		SilverSurferAbilities.raiseBarrier(p);
+		p.hurt(helper.getLevel().damageSources().mobAttack(z), 200f);
+		helper.assertTrue(SilverSurferAbilities.barrierBlastDamage(p) == SilverSurferConfig.BARRIER_BLAST_MAX, "capped at 30");
+		helper.succeed();
+	}
+
+	private static SilverSurferState withReadyBarrier(SilverSurferState s) {
+		SilverSurferState n = s.copy();
+		n.abilityReadyAt.remove(SilverSurferAbilities.BARRIER);
+		return n;
+	}
+
+	/** v0.18.8: the S-tier rule -- no single Surfer hit is over 60, and the moves sit in the 22-30 band. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sTierDamageBand(GameTestHelper helper) {
+		float[] moves = { SilverSurferConfig.BOLT_DAMAGE, SilverSurferConfig.BARRAGE_DAMAGE, SilverSurferConfig.BOARD_DAMAGE, SilverSurferConfig.RAM_DAMAGE,
+				SilverSurferConfig.ORBIT_DAMAGE, SilverSurferConfig.SHATTER_BONUS, SilverSurferConfig.BOSS_TRANSMUTE_DAMAGE, SilverSurferConfig.DASH_DAMAGE,
+				SilverSurferConfig.LIGHT_SPEED_RAM_DAMAGE, SilverSurferConfig.NOVA_DAMAGE_CENTRE, SilverSurferConfig.NOVA_DAMAGE_EDGE,
+				SilverSurferConfig.WELL_DAMAGE, SilverSurferConfig.METEOR_DAMAGE, SilverSurferConfig.BARRIER_BLAST_MAX };
+		for (float m : moves) {
+			helper.assertTrue(m >= 22f && m <= 30f, "a move in the 22-30 band: " + m);
+		}
+		helper.assertTrue(SilverSurferConfig.GIANT_METEOR_DAMAGE <= 60f, "the finale never over 60");
+		helper.assertTrue(Math.abs(SilverSurferConfig.BEAM_DAMAGE * 20f / SilverSurferConfig.BEAM_INTERVAL - 18f) < 1.0e-4f, "the beam: 18 a second");
+		helper.assertTrue(SilverSurferConfig.BOSS_MAX_FRACTION_PER_HIT == 0.08f, "the boss cap stays");
 		helper.succeed();
 	}
 }

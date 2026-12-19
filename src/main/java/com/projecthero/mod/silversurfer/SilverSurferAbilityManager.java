@@ -15,12 +15,12 @@ import net.minecraft.server.level.ServerPlayer;
  * him the slots when {@link #hasContext} is true -- has the power and no mutation selected. Shift is read server-side.
  *
  * <pre>
- *   R (1)  Power Cosmic Blast (tap / hold)   Shift+R  Cosmic Barrage
- *   G (2)  Board Strike                      Shift+G  Transmutation
- *   X (3)  Cosmic Dash                       Shift+X  Light-Speed
- *   Z (4)  Cosmic Barrier (hold)             Shift+Z  Molecular Phase
- *   V (5)  Cosmic Awareness (toggle)         Shift+V  Healing Touch
- *   C (6)  Cosmic Nova                       Shift+C  Herald's Meteor Storm
+ *   R (1)  Power Cosmic Blast (tap / hold)          Shift+R  Cosmic Barrage
+ *   G (2)  Board Strike / hold: Board Orbit         Shift+G  Transmutation
+ *   X (3)  Cosmic Dash                              Shift+X  Light-Speed
+ *   Z (4)  Cosmic Nova / hold: Gravity Well         Shift+Z  Herald's Meteor Storm     (v0.18.8: was C)
+ *   V (5)  Cosmic Awareness (toggle)                Shift+V  Healing Touch
+ *   C (6)  Cosmic Barrier (hold)                    Shift+C  Molecular Phase (hold)   (v0.18.8: was Z)
  * </pre>
  * Double-tap jump is the board (its own payload); H and N do nothing.
  */
@@ -82,12 +82,13 @@ public final class SilverSurferAbilityManager {
 				}
 			}
 			case SLOT_2 -> {
-				if (pressed) {
-					if (shift) {
-						SilverSurferAbilities.transmute(player);
-					} else {
-						SilverSurferAbilities.boardStrike(player);
-					}
+				// v0.18.8: tap G Board Strike (on release), hold G Board Orbit
+				if (!pressed) {
+					SilverSurferAbilities.releaseBoard(player);
+				} else if (shift) {
+					SilverSurferAbilities.transmute(player);
+				} else {
+					SilverSurferAbilities.pressBoard(player);
 				}
 			}
 			case SLOT_3 -> {
@@ -100,13 +101,13 @@ public final class SilverSurferAbilityManager {
 				}
 			}
 			case SLOT_4 -> {
+				// v0.18.8 (user): Z is the strong moves now -- tap Nova (on release), hold Gravity Well, Shift+Z the Meteor Storm
 				if (!pressed) {
-					SilverSurferAbilities.lowerBarrier(player); // the barrier is held on Z
-					SilverSurferAbilities.endPhase(player); // v0.17.1: and the phase on Shift+Z
+					SilverSurferAbilities.releaseNova(player);
 				} else if (shift) {
-					SilverSurferAbilities.phase(player);
+					SilverSurferAbilities.meteorStorm(player);
 				} else {
-					SilverSurferAbilities.raiseBarrier(player);
+					SilverSurferAbilities.pressNova(player);
 				}
 			}
 			case SLOT_5 -> {
@@ -119,12 +120,14 @@ public final class SilverSurferAbilityManager {
 				}
 			}
 			case SLOT_6 -> {
-				if (pressed) {
-					if (shift) {
-						SilverSurferAbilities.meteorStorm(player);
-					} else {
-						SilverSurferAbilities.nova(player);
-					}
+				// v0.18.8 (user): C is defence now -- hold the barrier (letting go fires it back), Shift+C hold the phase
+				if (!pressed) {
+					SilverSurferAbilities.lowerBarrier(player);
+					SilverSurferAbilities.endPhase(player);
+				} else if (shift) {
+					SilverSurferAbilities.phase(player);
+				} else {
+					SilverSurferAbilities.raiseBarrier(player);
 				}
 			}
 			default -> {
@@ -137,10 +140,19 @@ public final class SilverSurferAbilityManager {
 			case SLOT_1 -> new String[] { SilverSurferAbilities.BLAST, SilverSurferAbilities.BARRAGE };
 			case SLOT_2 -> new String[] { SilverSurferAbilities.BOARD, SilverSurferAbilities.TRANSMUTE };
 			case SLOT_3 -> new String[] { SilverSurferAbilities.DASH, SilverSurferAbilities.LIGHT_SPEED };
-			case SLOT_4 -> new String[] { SilverSurferAbilities.BARRIER, SilverSurferAbilities.PHASE };
+			case SLOT_4 -> new String[] { SilverSurferAbilities.NOVA, SilverSurferAbilities.METEOR };
 			case SLOT_5 -> new String[] { SilverSurferAbilities.AWARENESS, SilverSurferAbilities.HEAL };
-			case SLOT_6 -> new String[] { SilverSurferAbilities.NOVA, SilverSurferAbilities.METEOR };
+			case SLOT_6 -> new String[] { SilverSurferAbilities.BARRIER, SilverSurferAbilities.PHASE };
 			default -> new String[0];
+		};
+	}
+
+	/** v0.18.8: the slot's hold move (hold G, hold Z), or null. R's hold (the beam) shares the bolt's id. */
+	public static String holdIdOf(AbilitySlot slot) {
+		return switch (slot) {
+			case SLOT_2 -> SilverSurferAbilities.ORBIT;
+			case SLOT_4 -> SilverSurferAbilities.WELL;
+			default -> null;
 		};
 	}
 
@@ -158,6 +170,8 @@ public final class SilverSurferAbilityManager {
 			case SilverSurferAbilities.HEAL -> SilverSurferConfig.HEAL_COOLDOWN;
 			case SilverSurferAbilities.NOVA -> SilverSurferConfig.NOVA_COOLDOWN;
 			case SilverSurferAbilities.METEOR -> SilverSurferConfig.METEOR_COOLDOWN;
+			case SilverSurferAbilities.ORBIT -> SilverSurferConfig.ORBIT_COOLDOWN;
+			case SilverSurferAbilities.WELL -> SilverSurferConfig.WELL_COOLDOWN;
 			default -> 0;
 		};
 	}

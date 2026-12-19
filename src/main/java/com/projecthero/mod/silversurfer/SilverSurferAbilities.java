@@ -35,16 +35,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Silver Surfer's twelve moves (v0.17.1). Each is gated by {@link #begin} (off cooldown, enough Power Cosmic), runs as
+ * The Silver Surfer's moves (v0.17.1; v0.18.8 revamp: fifteen, defence on C, the strong moves on Z). Each is gated by {@link #begin} (off cooldown, enough Power Cosmic), runs as
  * a small per-player session ticked from {@link #tick}, and deals damage through {@link SilverSurferCombat}.
  *
  * <pre>
- *   R (1)  Power Cosmic Blast (tap bolt / hold beam)   Shift+R  Cosmic Barrage
- *   G (2)  Board Strike (in flight: ram charge)        Shift+G  Transmutation
- *   X (3)  Cosmic Dash                                 Shift+X  Light-Speed
- *   Z (4)  Cosmic Barrier (hold)                       Shift+Z  Molecular Phase
- *   V (5)  Cosmic Awareness (toggle)                   Shift+V  Healing Touch
- *   C (6)  Cosmic Nova                                 Shift+C  Herald's Meteor Storm
+ *   R (1)  Power Cosmic Blast (tap bolt / hold beam)            Shift+R  Cosmic Barrage
+ *   G (2)  Board Strike (in flight: ram) / hold: Board Orbit    Shift+G  Transmutation
+ *   X (3)  Cosmic Dash                                          Shift+X  Light-Speed
+ *   Z (4)  Cosmic Nova / hold: Gravity Well                     Shift+Z  Herald's Meteor Storm (giant meteor finale)
+ *   V (5)  Cosmic Awareness (toggle)                            Shift+V  Healing Touch
+ *   C (6)  Cosmic Barrier (hold; letting go fires it back)      Shift+C  Molecular Phase (hold)
  * </pre>
  * Board flight is double-tap jump (no key); no H or N moves.
  */
@@ -62,6 +62,10 @@ public final class SilverSurferAbilities {
 	public static final String HEAL = "healing_touch";
 	public static final String NOVA = "cosmic_nova";
 	public static final String METEOR = "meteor_storm";
+	/** v0.18.8: hold G. */
+	public static final String ORBIT = "board_orbit";
+	/** v0.18.8: hold Z. */
+	public static final String WELL = "gravity_well";
 	/** Not a key: the board flight (guide row only). */
 	public static final String SURF = "surf";
 
@@ -104,11 +108,14 @@ public final class SilverSurferAbilities {
 		Vec3 pos;
 		final Vec3 vel;
 		final Vec3 land;
+		/** v0.18.8: the storm's last meteor. */
+		final boolean giant;
 
-		Meteor(Vec3 pos, Vec3 vel, Vec3 land) {
+		Meteor(Vec3 pos, Vec3 vel, Vec3 land, boolean giant) {
 			this.pos = pos;
 			this.vel = vel;
 			this.land = land;
+			this.giant = giant;
 		}
 	}
 
@@ -116,6 +123,7 @@ public final class SilverSurferAbilities {
 		final Vec3 centre;
 		final long end;
 		final List<Meteor> live = new ArrayList<>();
+		boolean giantLaunched;
 
 		Storm(Vec3 centre, long end) {
 			this.centre = centre;
@@ -130,6 +138,24 @@ public final class SilverSurferAbilities {
 	/** The ram charge's victims (once each). */
 	private static final Map<UUID, Set<Integer>> RAM_HIT = new ConcurrentHashMap<>();
 
+	/** v0.18.8 hold Z: the Gravity Well's point and when it collapses. */
+	private static final class Well {
+		final Vec3 centre;
+		final long start;
+
+		Well(Vec3 centre, long start) {
+			this.centre = centre;
+			this.start = start;
+		}
+	}
+
+	private static final Map<UUID, Well> WELLS = new ConcurrentHashMap<>();
+	/** v0.18.8: when G / Z went down (tap or hold is decided on release or at {@link SilverSurferConfig#HOLD_TICKS}). */
+	private static final Map<UUID, Long> G_HELD = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> Z_HELD = new ConcurrentHashMap<>();
+	/** v0.18.8: what the barrier has soaked this time up (the hits as they came in), fired back when it drops. */
+	private static final Map<UUID, Float> BARRIER_SOAK = new ConcurrentHashMap<>();
+
 	private SilverSurferAbilities() {
 	}
 
@@ -139,6 +165,10 @@ public final class SilverSurferAbilities {
 		NOVAS.clear();
 		STORMS.clear();
 		RAM_HIT.clear();
+		WELLS.clear();
+		G_HELD.clear();
+		Z_HELD.clear();
+		BARRIER_SOAK.clear();
 	}
 
 	public static void clear(ServerPlayer p) {
@@ -148,6 +178,11 @@ public final class SilverSurferAbilities {
 		NOVAS.remove(id);
 		STORMS.remove(id);
 		RAM_HIT.remove(id);
+		WELLS.remove(id);
+		G_HELD.remove(id);
+		Z_HELD.remove(id);
+		BARRIER_SOAK.remove(id);
+		ThrownSurfboardEntity.endOrbit(p);
 	}
 
 	public static boolean running(ServerPlayer p, String id) {
@@ -164,6 +199,8 @@ public final class SilverSurferAbilities {
 			case AWARENESS -> s.awareness;
 			case NOVA -> NOVAS.containsKey(u);
 			case METEOR -> STORMS.containsKey(u);
+			case ORBIT -> ThrownSurfboardEntity.orbiting(p);
+			case WELL -> WELLS.containsKey(u);
 			default -> false;
 		};
 	}
@@ -414,7 +451,38 @@ public final class SilverSurferAbilities {
 		}
 	}
 
-	// ================================================================ G: Board Strike (in flight: the ram)
+	// ================================================================ G: tap Board Strike (in flight: the ram) / hold Board Orbit
+
+	/** v0.18.8: G down -- a release before {@link SilverSurferConfig#HOLD_TICKS} is the Board Strike, holding on is Board Orbit. */
+	public static void pressBoard(ServerPlayer p) {
+		if (SilverSurfer.canAct(p)) {
+			G_HELD.put(p.getUUID(), p.level().getGameTime());
+		}
+	}
+
+	public static void releaseBoard(ServerPlayer p) {
+		Long at = G_HELD.remove(p.getUUID());
+		if (at != null) {
+			boardStrike(p);
+		}
+	}
+
+	/** v0.18.8 (user): hold G -- the board circles him like a spinning saw for 5 s, cutting anything close. */
+	public static void boardOrbit(ServerPlayer p) {
+		if (ThrownSurfboardEntity.orbiting(p) || !begin(p, ORBIT, SilverSurferConfig.ORBIT_COST)) {
+			return;
+		}
+		ThrownSurfboardEntity board = SilverSurferMod.THROWN_BOARD.create(p.level());
+		if (board == null) {
+			return;
+		}
+		cooldown(p, ORBIT, SilverSurferConfig.ORBIT_COOLDOWN);
+		SilverSurfer.setAnim(p, SilverSurferState.ANIM_THROW);
+		board.orbit(p);
+		p.level().addFreshEntity(board);
+		sound(p, SoundEvents.TRIDENT_THROW.value(), 1.0f, 0.6f);
+		sound(p, SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.6f);
+	}
 
 	public static void boardStrike(ServerPlayer p) {
 		if (!begin(p, BOARD, SilverSurferConfig.BOARD_COST)) {
@@ -548,7 +616,7 @@ public final class SilverSurferAbilities {
 		cooldown(p, LIGHT_SPEED, SilverSurferConfig.LIGHT_SPEED_COOLDOWN);
 	}
 
-	// ================================================================ Z: Cosmic Barrier (held)
+	// ================================================================ C: Cosmic Barrier (held; v0.18.8: was Z)
 
 	public static void raiseBarrier(ServerPlayer p) {
 		if (SilverSurfer.barrierUp(p) || !begin(p, BARRIER, 0f)) {
@@ -559,6 +627,7 @@ public final class SilverSurferAbilities {
 					(int) Math.floor(SilverSurfer.cosmic(p)));
 			return;
 		}
+		BARRIER_SOAK.remove(p.getUUID());
 		SilverSurferState n = SilverSurfer.state(p).copy();
 		n.barrierUntil = p.level().getGameTime() + SilverSurferConfig.BARRIER_MAX_TICKS;
 		n.barrierHp = SilverSurferConfig.BARRIER_HP;
@@ -567,11 +636,25 @@ public final class SilverSurferAbilities {
 		sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
 	}
 
+	/** v0.18.8: the damage hook tells the barrier what it just soaked (the hit as it came in, before the 90% cut). */
+	public static void noteSoak(ServerPlayer p, float raw) {
+		if (raw > 0f) {
+			BARRIER_SOAK.merge(p.getUUID(), raw, Float::sum);
+		}
+	}
+
+	/** v0.18.8: what the barrier would fire back now (capped). */
+	public static float barrierBlastDamage(ServerPlayer p) {
+		return Math.min(SilverSurferConfig.BARRIER_BLAST_MAX, BARRIER_SOAK.getOrDefault(p.getUUID(), 0f));
+	}
+
 	public static void lowerBarrier(ServerPlayer p) {
 		SilverSurferState s = SilverSurfer.state(p);
 		if (s.barrierUntil == 0L) {
+			BARRIER_SOAK.remove(p.getUUID());
 			return;
 		}
+		releaseBarrierBlast(p);
 		boolean broke = s.barrierHp <= 0f;
 		SilverSurferState n = s.copy();
 		n.barrierUntil = 0L;
@@ -581,6 +664,32 @@ public final class SilverSurferAbilities {
 		}
 		SilverSurfer.save(p, n);
 		sound(p, SoundEvents.BEACON_DEACTIVATE, 0.6f, 1.9f);
+	}
+
+	/** v0.18.8 (user): letting the barrier go throws what it soaked forward as one blast (at most {@link SilverSurferConfig#BARRIER_BLAST_MAX}). */
+	static void releaseBarrierBlast(ServerPlayer p) {
+		Float soaked = BARRIER_SOAK.remove(p.getUUID());
+		if (soaked == null || soaked < 1f) {
+			return;
+		}
+		float dmg = Math.min(SilverSurferConfig.BARRIER_BLAST_MAX, soaked);
+		ServerLevel level = level(p);
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		for (LivingEntity e : SilverSurferCombat.within(p, eye, SilverSurferConfig.BARRIER_BLAST_RANGE)) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+			if (to.lengthSqr() < 1.0e-4 || to.normalize().dot(look) >= SilverSurferConfig.BARRIER_BLAST_ARC) {
+				SilverSurferCombat.strike(p, e, eye, dmg, 1.2, 0.3);
+			}
+		}
+		for (int i = 1; i <= 12; i++) {
+			Vec3 c = eye.add(look.scale(i));
+			double w = 0.15 + i * 0.12;
+			level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 4, w, w, w, 0.02);
+			level.sendParticles(SilverSurfer.SILVER_BIG, c.x, c.y, c.z, 3, w, w, w, 0.0);
+		}
+		sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.9f, 1.6f);
+		sound(p, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.2f, 0.8f);
 	}
 
 	private static void tickBarrier(ServerPlayer p, long now) {
@@ -612,9 +721,9 @@ public final class SilverSurferAbilities {
 		}
 	}
 
-	// ================================================================ Shift+Z: Molecular Phase
+	// ================================================================ Shift+C: Molecular Phase (v0.18.8: was Shift+Z)
 
-	/** v0.17.1 (user): a HOLD -- phased while Shift+Z is held (up to PHASE_TICKS), draining Power Cosmic; the cooldown starts when it ends. */
+	/** v0.17.1 (user): a HOLD -- phased while Shift+C is held (up to PHASE_TICKS), draining Power Cosmic; the cooldown starts when it ends. */
 	public static void phase(ServerPlayer p) {
 		if (SilverSurfer.phasing(p) || !begin(p, PHASE, SilverSurferConfig.PHASE_COST)) {
 			return;
@@ -626,7 +735,7 @@ public final class SilverSurferAbilities {
 		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.4f);
 	}
 
-	/** v0.17.1: Shift+Z let go -- the phase ends (and its cooldown starts) on the next tick. */
+	/** v0.17.1: Shift+C let go -- the phase ends (and its cooldown starts) on the next tick. */
 	public static void endPhase(ServerPlayer p) {
 		SilverSurferState s = SilverSurfer.state(p);
 		if (s.phaseUntil > p.level().getGameTime()) {
@@ -719,7 +828,106 @@ public final class SilverSurferAbilities {
 		e.clearFire();
 	}
 
-	// ================================================================ C: Cosmic Nova / Shift+C: Herald's Meteor Storm
+	// ================================================================ Z: tap Cosmic Nova / hold Gravity Well / Shift+Z Herald's Meteor Storm
+
+	/** v0.18.8: Z down -- a release before {@link SilverSurferConfig#HOLD_TICKS} is the Nova, holding on is the Gravity Well. */
+	public static void pressNova(ServerPlayer p) {
+		if (SilverSurfer.canAct(p)) {
+			Z_HELD.put(p.getUUID(), p.level().getGameTime());
+		}
+	}
+
+	public static void releaseNova(ServerPlayer p) {
+		Long at = Z_HELD.remove(p.getUUID());
+		if (at != null) {
+			nova(p);
+		}
+	}
+
+	/** Hold G / hold Z: once the key has been down {@link SilverSurferConfig#HOLD_TICKS}, the hold move goes off (no release needed). */
+	private static void tickHolds(ServerPlayer p, long now) {
+		Long g = G_HELD.get(p.getUUID());
+		if (g != null && now - g >= SilverSurferConfig.HOLD_TICKS) {
+			G_HELD.remove(p.getUUID());
+			boardOrbit(p);
+		}
+		Long z = Z_HELD.get(p.getUUID());
+		if (z != null && now - z >= SilverSurferConfig.HOLD_TICKS) {
+			Z_HELD.remove(p.getUUID());
+			gravityWell(p);
+		}
+	}
+
+	/** v0.18.8 (user): hold Z -- a point on his aim drags enemies in for 3 s, then collapses on everything near it for 30. Bosses are never pulled. */
+	public static void gravityWell(ServerPlayer p) {
+		if (WELLS.containsKey(p.getUUID())) {
+			return;
+		}
+		LivingEntity[] out = new LivingEntity[1];
+		Vec3 end = SilverSurferCombat.ray(p, SilverSurferConfig.WELL_RANGE, 0.6, out);
+		Vec3 at = out[0] != null ? out[0].position().add(0, out[0].getBbHeight() * 0.5, 0)
+				: end.subtract(p.getLookAngle().scale(0.5));
+		if (!begin(p, WELL, SilverSurferConfig.WELL_COST)) {
+			return;
+		}
+		cooldown(p, WELL, SilverSurferConfig.WELL_COOLDOWN);
+		SilverSurfer.setAnim(p, SilverSurferState.ANIM_NOVA);
+		WELLS.put(p.getUUID(), new Well(at, p.level().getGameTime()));
+		AbilityHelpers.line(level(p), hand(p), at, SilverSurfer.COSMIC, 3.0);
+		sound(p, SoundEvents.BEACON_ACTIVATE, 1.0f, 0.5f);
+		level(p).playSound(null, at.x, at.y, at.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 0.5f, 1.8f);
+	}
+
+	private static void tickWell(ServerPlayer p, long now) {
+		Well w = WELLS.get(p.getUUID());
+		if (w == null) {
+			return;
+		}
+		ServerLevel level = level(p);
+		long age = now - w.start;
+		double r = SilverSurferConfig.WELL_RADIUS;
+		if (age < SilverSurferConfig.WELL_TICKS) {
+			for (LivingEntity e : SilverSurferCombat.within(p, w.centre, r)) {
+				if (SilverSurferCombat.isBoss(e)) {
+					continue; // bosses are never pulled
+				}
+				Vec3 to = w.centre.subtract(e.position().add(0, e.getBbHeight() * 0.5, 0));
+				double d = to.length();
+				if (d > 0.6) {
+					Vec3 v = to.scale(Math.min(SilverSurferConfig.WELL_PULL, d * 0.25) / d);
+					e.setDeltaMovement(v);
+					e.hurtMarked = true;
+					e.resetFallDistance();
+				} else {
+					e.setDeltaMovement(Vec3.ZERO);
+					e.hurtMarked = true;
+				}
+			}
+			// a dark-silver spiral falling into the point
+			for (int i = 0; i < 3; i++) {
+				double a = age * 0.5 + i * Math.PI * 2 / 3;
+				double rr = r * (1.0 - ((age * 3 + i * 7) % 20) / 20.0);
+				com.projecthero.mod.galactus.GalactusFx.forced(level, i == 0 ? ParticleTypes.REVERSE_PORTAL : SilverSurfer.COSMIC,
+						w.centre.x + Math.cos(a) * rr, w.centre.y + Math.sin(age * 0.3 + i) * 0.6, w.centre.z + Math.sin(a) * rr, 2, 0.05, 0.05, 0.05, 0.0);
+			}
+			level.sendParticles(ParticleTypes.SQUID_INK, w.centre.x, w.centre.y, w.centre.z, 2, 0.15, 0.15, 0.15, 0.0);
+			level.sendParticles(ParticleTypes.END_ROD, w.centre.x, w.centre.y, w.centre.z, 1, 0.1, 0.1, 0.1, 0.0);
+			if (age % 20 == 0) {
+				level.playSound(null, w.centre.x, w.centre.y, w.centre.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.0f, 0.5f);
+			}
+			return;
+		}
+		// the collapse
+		WELLS.remove(p.getUUID());
+		for (LivingEntity e : SilverSurferCombat.within(p, w.centre, r)) {
+			SilverSurferCombat.strike(p, e, w.centre, SilverSurferConfig.WELL_DAMAGE, 0.0, 0.6);
+		}
+		level.sendParticles(ParticleTypes.FLASH, w.centre.x, w.centre.y, w.centre.z, 1, 0, 0, 0, 0);
+		com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.END_ROD, w.centre.x, w.centre.y, w.centre.z, 60, 0.2, 0.2, 0.2, 0.5);
+		com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.SILVER_BIG, w.centre.x, w.centre.y, w.centre.z, 40, 1.5, 1.5, 1.5, 0.0);
+		level.playSound(null, w.centre.x, w.centre.y, w.centre.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.4f, 0.6f);
+		level.playSound(null, w.centre.x, w.centre.y, w.centre.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.4f);
+	}
 
 	public static void nova(ServerPlayer p) {
 		if (NOVAS.containsKey(p.getUUID()) || !begin(p, NOVA, SilverSurferConfig.NOVA_COST)) {
@@ -801,17 +1009,34 @@ public final class SilverSurferAbilities {
 			double r = Math.sqrt(p.getRandom().nextDouble()) * SilverSurferConfig.METEOR_SPREAD;
 			Vec3 land = groundBelow(level, st.centre.add(Math.cos(a) * r, 6, Math.sin(a) * r));
 			Vec3 from = land.add(-8 + p.getRandom().nextDouble() * 4, 30, -8 + p.getRandom().nextDouble() * 4);
-			st.live.add(new Meteor(from, land.subtract(from).scale(1.0 / 10.0), land));
+			st.live.add(new Meteor(from, land.subtract(from).scale(1.0 / 10.0), land, false));
+		}
+		if (now >= st.end && !st.giantLaunched) {
+			// v0.18.8 (user): the storm ends with one giant meteor on the centre
+			st.giantLaunched = true;
+			Vec3 land = groundBelow(level, st.centre.add(0, 6, 0));
+			Vec3 from = land.add(-14, 48, -14);
+			st.live.add(new Meteor(from, land.subtract(from).scale(1.0 / 24.0), land, true));
+			level.playSound(null, land.x, land.y, land.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.7f, 1.4f);
 		}
 		Iterator<Meteor> it = st.live.iterator();
 		while (it.hasNext()) {
 			Meteor m = it.next();
 			Vec3 next = m.pos.add(m.vel);
-			AbilityHelpers.line(level, m.pos, next, ParticleTypes.FLAME, 2.0);
-			com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LARGE_SMOKE, next.x, next.y, next.z, 2, 0.2, 0.2, 0.2, 0.0);
-			com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.COSMIC, next.x, next.y, next.z, 3, 0.25, 0.25, 0.25, 0.0);
+			double size = m.giant ? 1.6 : 0.25;
+			AbilityHelpers.line(level, m.pos, next, ParticleTypes.FLAME, m.giant ? 6.0 : 2.0);
+			com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LARGE_SMOKE, next.x, next.y, next.z, m.giant ? 14 : 2, size, size, size, 0.0);
+			com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.COSMIC, next.x, next.y, next.z, m.giant ? 20 : 3, size, size, size, 0.0);
+			if (m.giant) {
+				com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LAVA, next.x, next.y, next.z, 4, 1.0, 1.0, 1.0, 0.0);
+				com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.SILVER_BIG, next.x, next.y, next.z, 12, 1.2, 1.2, 1.2, 0.0);
+			}
 			if (next.distanceToSqr(m.land) <= m.vel.lengthSqr() || next.y <= m.land.y) {
-				impact(p, level, m.land);
+				if (m.giant) {
+					giantImpact(p, level, m.land);
+				} else {
+					impact(p, level, m.land);
+				}
 				it.remove();
 			} else {
 				m.pos = next;
@@ -836,6 +1061,23 @@ public final class SilverSurferAbilities {
 		}
 	}
 
+	/** v0.18.8: the storm's finale -- 60 (the kit's cap) to everything within {@link SilverSurferConfig#GIANT_METEOR_RADIUS}. */
+	private static void giantImpact(ServerPlayer p, ServerLevel level, Vec3 at) {
+		if (AbilityHelpers.canGrief()) {
+			level.explode(p, at.x, at.y, at.z, 3.2f, false, Level.ExplosionInteraction.MOB);
+		} else {
+			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+		}
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 2.0f, 0.6f);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.2f, 0.8f);
+		com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LAVA, at.x, at.y + 0.3, at.z, 30, 2.0, 0.3, 2.0, 0.0);
+		com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.SILVER_BIG, at.x, at.y + 0.5, at.z, 50, 2.5, 0.6, 2.5, 0.0);
+		com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.END_ROD, at.x, at.y + 0.5, at.z, 40, 0.3, 0.3, 0.3, 0.6);
+		for (LivingEntity e : SilverSurferCombat.within(p, at.add(0, 0.8, 0), SilverSurferConfig.GIANT_METEOR_RADIUS)) {
+			SilverSurferCombat.strike(p, e, at, SilverSurferConfig.GIANT_METEOR_DAMAGE, 1.4, 0.6);
+		}
+	}
+
 	// ================================================================ the tick
 
 	static void tick(ServerPlayer p, long now) {
@@ -847,6 +1089,8 @@ public final class SilverSurferAbilities {
 		tickPhase(p, now);
 		tickNova(p, now);
 		tickStorm(p, now);
+		tickHolds(p, now);
+		tickWell(p, now);
 		SilverSurferState s = SilverSurfer.state(p);
 		if (s.animId != SilverSurferState.ANIM_NONE && now - s.animStart > 30) {
 			SilverSurferState n = s.copy();

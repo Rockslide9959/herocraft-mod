@@ -52,8 +52,6 @@ public final class SilverSurfer {
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();
-	/** Whether he stands under open sky (re-checked once a second). */
-	private static final Map<UUID, Boolean> UNDER_SKY = new ConcurrentHashMap<>();
 
 	private SilverSurfer() {
 	}
@@ -61,7 +59,6 @@ public final class SilverSurfer {
 	public static void clearSessionState() {
 		LAST_MESSAGE.clear();
 		LAST_TICK.clear();
-		UNDER_SKY.clear();
 		SilverSurferAbilities.clearSessionState();
 		SilverSurferAbilityManager.clearSessionState();
 		SilverSurferFlight.clearSessionState();
@@ -170,14 +167,9 @@ public final class SilverSurfer {
 		return level.canSeeSky(BlockPos.containing(player.getEyePosition()));
 	}
 
-	/** The refill a second where he is now. */
+	/** The refill a second (v0.18.8, user: one flat rate everywhere -- open sky no longer matters). */
 	public static float regenPerSecond(ServerPlayer player) {
-		Boolean sky = UNDER_SKY.get(player.getUUID());
-		if (sky == null) {
-			sky = underSky(player);
-			UNDER_SKY.put(player.getUUID(), sky);
-		}
-		return sky ? SilverSurferConfig.COSMIC_REGEN_SKY : SilverSurferConfig.COSMIC_REGEN_COVERED;
+		return SilverSurferConfig.COSMIC_REGEN;
 	}
 
 	// ---------------------------------------------------------------- grant / revoke
@@ -256,7 +248,6 @@ public final class SilverSurfer {
 	private static void forget(UUID id) {
 		LAST_MESSAGE.remove(id);
 		LAST_TICK.remove(id);
-		UNDER_SKY.remove(id);
 		SilverSurferAbilityManager.forget(id);
 	}
 
@@ -276,9 +267,6 @@ public final class SilverSurfer {
 		Long prev = LAST_TICK.put(player.getUUID(), now);
 		if (prev != null && prev == now) {
 			return;
-		}
-		if (player.tickCount % 20 == 0) {
-			UNDER_SKY.put(player.getUUID(), underSky(player));
 		}
 		if (now % 5 == 0) {
 			tickCosmic(player, peek(player));
@@ -323,7 +311,7 @@ public final class SilverSurfer {
 		if (player.getFoodData().getExhaustionLevel() > 0f) {
 			player.getFoodData().setExhaustion(0f);
 		}
-		// v0.17.1 (user): +10 melee, and no armour -- the Power Cosmic is his armour (worn pieces go back to the inventory)
+		// v0.17.1 (user): extra melee (v0.18.8: +14), and no armour -- the Power Cosmic is his armour (worn pieces go back to the inventory)
 		com.projecthero.mod.hero.power.PowerToggles.modifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, MELEE_ID,
 				SilverSurferConfig.MELEE_BONUS, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE);
 		stripArmour(player);

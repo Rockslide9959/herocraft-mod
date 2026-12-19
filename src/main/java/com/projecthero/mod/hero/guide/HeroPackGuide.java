@@ -2612,10 +2612,12 @@ public final class HeroPackGuide {
 				blank(lines);
 			}
 			head(lines, "projecthero.guide.silver_surfer.controls");
+			// v0.18.8 revamp: hold G Board Orbit, Z / hold Z / Shift+Z the strong moves, C / Shift+C defence (swapped)
+			para(lines, "projecthero.guide.silver_surfer.controls.swap");
 			for (String[] row : new String[][] { { "Space x2", "surf" }, { "R", "cosmic_blast" }, { "Shift+R", "cosmic_barrage" },
-					{ "G", "board_strike" }, { "Shift+G", "transmutation" }, { "X", "cosmic_dash" }, { "Shift+X", "light_speed" },
-					{ "Z", "cosmic_barrier" }, { "Shift+Z", "molecular_phase" }, { "V", "cosmic_awareness" }, { "Shift+V", "healing_touch" },
-					{ "C", "cosmic_nova" }, { "Shift+C", "meteor_storm" } }) {
+					{ "G", "board_strike" }, { "Hold G", "board_orbit" }, { "Shift+G", "transmutation" }, { "X", "cosmic_dash" },
+					{ "Shift+X", "light_speed" }, { "Z", "cosmic_nova" }, { "Hold Z", "gravity_well" }, { "Shift+Z", "meteor_storm" },
+					{ "V", "cosmic_awareness" }, { "Shift+V", "healing_touch" }, { "C", "cosmic_barrier" }, { "Shift+C", "molecular_phase" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.silver_surfer.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 				para(lines, "projecthero.silver_surfer.ability." + row[1] + ".desc");

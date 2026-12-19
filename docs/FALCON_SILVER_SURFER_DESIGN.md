@@ -77,3 +77,28 @@ The Surfer is one of the five S-tier powers; he already took 90% less (more than
 ## v0.18.7 S tier: natural diamond armour
 
 Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").
+
+## v0.18.8 -- Silver Surfer revamp (user-approved, built)
+
+S-tier damage like Thor / Kryptonian / Adam Warlock: moves 22-30, the ultimate's finale 60, no single hit over 60. Boss cap
+`BOSS_MAX_FRACTION_PER_HIT` 0.08 unchanged. Toughness unchanged (90% less, natural diamond armour, no fall). Melee +14 (was +10).
+Power Cosmic refill a flat **4 a second everywhere** (the sky 6 / covered 1.5 split and its sky cache are gone). Costs about 40% lower.
+
+| Key | Move | Damage | Cost | Cooldown |
+|---|---|---|---|---|
+| R tap / hold | Bolt / Cosmic Beam | 24 / 4.5 every 5 ticks (18 a second) | 2 / 5 a second | 0.6 s / 1.5 s |
+| Shift+R | Cosmic Barrage | 6 orbs x 22 | 15 | 10 s |
+| G tap | Board Strike (in flight: ram) | 26 chain x5 (ram 28) | 8 | 6 s |
+| **hold G** | **Board Orbit (new)**: the thrown-board entity circles him 5 s (r 2.6, ~1.4 turns/s) | 22, each target once per 10 ticks | 15 | 10 s |
+| Shift+G | Transmutation | shatter +24, bosses 22 (slowed only) | 18 | 18 s |
+| X / Shift+X | Cosmic Dash / Light-Speed | 22 / 22 | 8 / 20 | 4 s / 20 s |
+| V / Shift+V | Awareness / Healing Touch | -- | 0.25 a second / 18 | 1 s / 25 s |
+| **Z tap** (was C) | Cosmic Nova | 28 centre / 22 edge | 25 | 25 s |
+| **hold Z (new)** | Gravity Well: a point on his aim (the creature hit, or the block) drags non-bosses within 9 for 3 s, then collapses | 30 to all within 9 (bosses take it, never pulled) | 25 | 20 s |
+| **Shift+Z** (was Shift+C) | Herald's Meteor Storm + **giant meteor finale** on the centre | 22 each, finale 60 (r 5) | 35 | 40 s |
+| **C hold** (was Z) | Cosmic Barrier, reflects; **letting go (or it breaking) fires what it soaked forward** (12-block cone) | soaked hits as they came in, max 30 | 2 a second | 6 s (12 s broken) |
+| **Shift+C hold** (was Shift+Z) | Molecular Phase | -- | 18 + 2 a second | 16 s |
+
+Sprint-surf 0.5 a second. Hold G / hold Z go off at 8 ticks held (`HOLD_TICKS`), the taps fire on release (like R).
+New static maps (`WELLS`, `G_HELD`, `Z_HELD`, `BARRIER_SOAK`) are cleared in `SilverSurferAbilities.clearSessionState`
+(reached from `ServerStateReset`); Board Orbit's hit times live on the board entity.
