@@ -124,7 +124,7 @@ public class HeroToughnessDifficultyGameTests implements FabricGameTest {
 				h.assertTrue(UniquePowers.forced(() -> Luffy.grant(p)), "Luffy granted");
 				return p;
 			}),
-			new Case("Asta (A tier)", HeroToughness.A_TIER_FACTOR, h -> {
+			new Case("Asta (Base: a Super Soldier, v0.18.8)", com.projecthero.mod.asta.AstaConfig.BASE_TAKEN, h -> {
 				ServerPlayer p = mock(h, 3.5);
 				h.assertTrue(UniquePowers.forced(() -> Asta.grant(p)), "Asta granted");
 				return p;

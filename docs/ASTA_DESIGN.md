@@ -1,4 +1,4 @@
-# Asta (Black Clover) - v0.18.7
+# Asta (Black Clover) - v0.18.7, revamped v0.18.8
 
 Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client/asta`). The design the user approved is on 2026-12-14.
 
@@ -45,9 +45,19 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 
 ## The kit
 
-- **A tier** (user changed it 2026-12-14 from the S tier in the first brief): 60% less damage in Base and both Black forms, 70% ("lower S") in Devil Union (`AstaDamage`, the HeroToughness pattern).
+- **Toughness per form** (v0.18.8 revamp, user: "make base form asta as powerful as a super soldier and then devil union asta form as
+  powerful as an A tier power"; `AstaDamage`, the HeroToughness pattern):
+
+  | Form | Less damage | Magic hits |
+  |---|---|---|
+  | Base | 30% (= Super Soldier, `SuperSoldierConfig.DAMAGE_TAKEN_FACTOR`) | 30% |
+  | Black Form (one wing) | 45% | 80% (0.2 taken) |
+  | Black Form evolved (two wings) | 55% | 85% (0.15 taken) |
+  | Devil Union | 60% (A tier; was 70%) | 85% (my pick: keeps the evolved form's 0.15) |
+
   - Void, `/kill` and BYPASSES_INVULNERABILITY damage is never cut. Armour applies on top.
-  - Registered on the shared `HeroToughness.registerTier("asta", ...)` cut. A magic hit in a Black Form is cut once more, in the same single re-issued hit: 0.2 taken in the one-wing Black Form, 0.15 in the evolved two-wing form and Devil Union.
+  - Registered on the shared `HeroToughness.registerTier("asta", ...)` cut. A magic hit in a Black form lands at its own share instead
+    (`min(tier, magic)`), in the same single re-issued hit.
   - No fall damage (`HeroToughness.FALL_IMMUNE`).
 - **Anti-Magic** (`combat/AntiMagic`, a registry other powers can join):
   - Asta's sword hits run inside `AntiMagic.strike`. While the flag is up, these shields let the hit through:
@@ -58,13 +68,26 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   - Registered magic sources and casters:
     - tower spells, Doom bolts, Raven dark bolts, Darkseid energy and omega beams
     - Doctor Fate, Raven, Shazam and Adam Warlock players, the tower mobs, Doom
-- **Stamina**: a Meter bar, 100 max, regen 9/s.
-  - The partial form drains 1.5/s and the full form 3/s; flight costs 1/s more.
-  - At 0 he drops back to Base.
-- **Training**: mastery 0-1000.
-  - It comes from hits (+1, or +2 on a boss) and parries (+5), with a 5-tick gap between gains.
-  - Unlocks: 150 partial, 300 katana, 450 full, 700 the Inner Devil fight.
-  - The I menu shows his progress.
+- **Stamina**: a Meter bar, 100 max, regen 9/s in Base.
+  - The partial form drains 1.5/s and the full form 3/s; flight costs 1/s more. At 0 he drops back to Base.
+  - v0.18.8: Devil Union drains 4/s on top of moves and flight (about 25 s from a full bar), and ends when the bar is empty.
+  - A Black form or Devil Union needs 20 stamina to enter. A cutscene holds the bar where it is.
+- **Unlocks** (v0.18.8, Saiyan-style; `AstaUnlocks`, progress in `AstaState`). The training counter is gone (removed, not kept for display).
+  A "then" step only counts once the step before it is done.
+
+  | Unlock | Requirement | Moment |
+  |---|---|---|
+  | Base Asta + Demon-Slayer | beat the Grimoire's Devil | the grant title |
+  | Demon-Dweller | cancel 25 magic attacks with Demon-Slayer drawn: a spell parried or sliced (parry, slash waves, Cleanse), a magic hit parried, or a magic shield broken (`AntiMagic.onPierce`) | the grimoire opens at his hip, enchant glyphs and black dust, the new blade is drawn |
+  | Black Form (one wing) | 100 kills as Asta (any mob or player, not armour stands), **then** under 25% health in a boss fight (traded blows with a `c:bosses` / 150+ HP mob in the last 15 s); a killing blow from that fight is turned aside into it | **awakening cutscene** `AstaScenes.AWAKEN` (6 s): heartbeat, the grimoire bleeds black smoke, the devil's arm crawls up his own, the wing tears out at tick 72 (the form changes), sky darkens; ends at half health (at least), full stamina, in the Black Form, foes within 8 thrown back. Cut short: still given |
+  | Demon-Destroyer | the Archivist dies with him in a Black form, as the killer or within 32 blocks | grimoire moment |
+  | Black Form evolved | 20 min in the Black Form (either Black form), **then** 300 anti-magic hits: a caster mob struck (`AntiMagic.isCaster`), a spell sliced, a shield broken; one every 5 ticks | the second wing tears out: burst, title, he is put in the evolved form at once |
+  | Demon-Slayer Katana | 200 parries in any form, one per parry window | grimoire moment |
+  | Devil Union | 30 min in the evolved Black Form, **then** win the Inner Devil fight | **Union cutscene** `AstaScenes.UNION` (7 s), 1 s after he is home: the Devil stands before him (a no-AI prop), they reach out (a black/red thread), it breaks into smoke at 70 that pours into him, the Union body forms at 92, sky burns red; full stamina, in Devil Union |
+
+  - Save migration (`AstaState.migrate`, `rev` 0 -> 2): every old Asta keeps Dweller and Destroyer (they were free); mastery 150 -> Black,
+    300 -> katana, 450 -> evolved, 700 -> the Inner Devil fight open (its 30 min clock counts as done); Devil Union won brings everything before it.
+  - The HUD shows "Next: <form>: <progress>" (wrapped), the H wheel shows a locked slice's progress, the I menu lists every unlock with its progress.
 - **Swords** (V switches; they never break, and if dropped they go back into the grimoire):
 
   | Sword | What it does |
@@ -72,7 +95,9 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   | Slayer | big and slow, breaks shields |
   | Dweller | soaks 50% of magic hits into a 60-point store, used by Magic Return (hold G) |
   | Destroyer | its cuts cleanse Asta and nearby squadmates |
-  | Katana | +2 reach, shorter cooldowns |
+  | Katana | +2 reach, shorter cooldowns (not the parry's) |
+
+  V only cycles the swords he has earned.
 
 - **Forms** (user, 2026-12-14: "base form, black form with 1 wing that can get evolved to black form with 2 wings and then finally devil union").
   H tap = Base / Black Form, H hold = the wheel (three slices: Base, Black Form, Devil Union; the Black Form slice is the evolved one once trained). Shift+H = the power wheel.
@@ -81,14 +106,14 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   | Form | Damage | What it adds |
   |---|---|---|
   | Base | low end of each band | |
-  | Black Form (one wing) | a step up | one wing on his back, a horn, the black arm; X = wing dash (or leap) + about a second of hover, then a glide; no free flight |
-  | Black Form, evolved (two wings) | another step | both wings, two horns, +15% speed, stronger anti-magic (magic 85% less), X = free flight. Same move names as the Black Form, stronger |
-  | Devil Union | top of each band, up to 15% over, never past 60 | 30 s, then a 3-minute cooldown; GeckoLib body; flight |
+  | Black Form (one wing) | a step up (B tier) | one wing on his back, a horn, the black arm; X = wing dash (or leap) + about a second of hover, then a glide; no free flight |
+  | Black Form, evolved (two wings) | another step (lower A) | both wings, two horns, +15% speed, stronger anti-magic (magic 85% less), X = free flight. Same move names as the Black Form, stronger |
+  | Devil Union | the A tier, never past 60 | v0.18.8: as long as his stamina lasts (4/s drain), then a 90 s cooldown; GeckoLib body; flight |
 
 - **Inner Devil** (`AstaHeart`):
-  - Picking Union at 700+ training without the unlock pulls the player into `projecthero:asta_heart`. Each player gets a slot 1000 blocks apart along X, in a round blackstone arena.
+  - Picking Union after 30 min in the evolved form without the unlock pulls the player into `projecthero:asta_heart`. Each player gets a slot 1000 blocks apart along X, in a round blackstone arena.
   - The opponent is a 900 HP Devil that hits 2x harder.
-  - **Win**: Devil Union unlocks, and the player goes home.
+  - **Win**: Devil Union unlocks, the player goes home, and the Union cutscene plays there.
   - **Lose**: home at half health, and a retry in 5 minutes. Death is cancelled while inside.
   - Relogging inside counts as a loss.
 - **Keys (Saiyan layout; no H/N abilities):**
@@ -97,32 +122,42 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
   - X: leap / flight
   - Z: supers. Tap = single, hold = area, Shift+Z = teleport
   - V: switch sword
-  - C: parry and dodge
+  - C: parry (v0.18.8: 5 s cooldown, 100 ticks, the same with every sword; it was 25 ticks). Shift+X dodge already had its own id and
+    keeps its 30-tick cooldown (sword-scaled), so nothing needed splitting.
 
   The full table is in the Guidebook chapter / `AstaAbilityManager`.
-- **Damage** (v0.18.7 rework; user: "both powers do way too much damage", A-tier ranges):
-  - Bands: regular 15-24, area 11-18, strong 22-28, supers 30-60. Devil Union (lower S) may go to 15% over a band's top, never past 60.
+- **Damage** (v0.18.8 revamp; v0.18.7 had one A-tier band set for every form):
+  - Each form has its own bands (`AstaDamageTable.Band.lo(form)` / `max(form)`); Devil Union keeps the user's A-tier bands exactly.
+
+    | Band | Base | Black | Evolved | Union |
+    |---|---|---|---|---|
+    | regular | 6-12 | 10-16 | 14-20 | 15-24 |
+    | area | 4-9 | 8-13 | 11-16 | 11-18 |
+    | strong | 11-15 | 16-20 | 20-24 | 22-28 |
+    | supers | 18-26 | 26-36 | 36-46 | 30-60 |
+
   - `AstaDamageTable` holds one row per move per form: the most ONE use deals ONE target. A `Cast` per use caps the total, so multi-hit
     moves (hurricane, storm, flurry, aura ticks, wave + cut) share it instead of stacking. Sword nudge: Slayer x1.1, Katana x0.9, kept in band.
-  - Dweller's stored magic and the slash's carried magic only add a bonus up to the same cap. Form multipliers are gone.
-  - Gametests `everyMoveIsInsideItsBand` (the table, every sword, a 999 bonus) and `everyMoveLandsInsideItsBand` (plays the moves in all
-    four forms against a husk and checks every cast).
+  - Dweller's stored magic and the slash's carried magic only add a bonus up to the same cap. No form multipliers.
+  - Gametests `everyMoveIsInsideItsBand` (each row in its form's band for every sword, a 999 bonus, and every row climbing form to form)
+    and `everyMoveLandsInsideItsBand` (plays the moves in all four forms against a husk and checks every cast).
 
   | Move | Band | Base | Black | Evolved | Union |
   |---|---|---|---|---|---|
-  | Combo cuts 1/2/3 | regular | 15/16/18 | 16/17/19 | 17/18/21 | 19/20/24 |
-  | Thrust | regular | 18 | 20 | 21 | 24 |
-  | Slash | regular | 16 | 18 | 19 | 22 |
-  | Magic Return | strong | 22 | 24 | 25 | 28 |
-  | Toss / Sword Rain / Sword Storm | reg / area / area | 17 | 15 | 16 | 20 |
-  | Black Dash | regular | - | 17 | 18 | - |
-  | Parry counter | strong | 22 | 23 | 24 | 27 |
-  | Ground Smash / Meteorite | area / strong | 15 | 24 | 25 | 30 |
+  | Combo cuts 1/2/3 | regular | 6/8/10 | 11/12/14 | 15/16/18 | 19/20/24 |
+  | Thrust | regular | 10 | 15 | 19 | 24 |
+  | Slash | regular | 9 | 13 | 17 | 22 |
+  | Magic Return | strong | 14 | 18 | 22 | 28 |
+  | Toss / Sword Rain / Sword Storm | reg / area / area | 9 | 10 | 13 | 18 (was 20) |
+  | Black Dash | regular | - | 12 | 16 | - |
+  | Parry counter | strong | 12 | 17 | 21 | 27 |
+  | Ground Smash / Meteorite | area / strong | 7 | 18 | 22 | 28 (was 30) |
   | Devil Aura | area | - | - | - | 16 |
-  | Cleave / Hurricane / Divider | super | 36 | 44 | 48 | 56 |
-  | Bull Rush / Meteor Storm / Annihilation | super | 42 | 46 | 50 | 60 |
-  | Blink / Devil Flash | super | 38 | 42 | 46 | 58 |
+  | Cleave / Hurricane / Divider | super | 20 | 28 | 38 | 56 |
+  | Bull Rush / Meteor Storm / Annihilation | super | 25 | 35 | 45 | 60 |
+  | Blink / Devil Flash | super | 22 | 32 | 42 | 58 |
 
+  - Union's Sword Storm and Meteorite were trimmed to the top of the A-tier band (18, 28), since Union is no longer allowed 15% over.
   - Boss caps apply, squadmates are never hit, and no blocks break.
 - **Look and feel** (v0.18.7 rework; user: see-through forms "bad", Luffy's animations "really weird"):
   - Every move plays a body clip (`AstaAnim`, synced through `AstaState.anim`): wind-up, the cut, follow-through. `AstaPose` poses the
@@ -137,7 +172,10 @@ Hero-Tier power, key `asta`, package `com.projecthero.mod.asta` (client: `client
 ## Commands
 
 - `/projecthero power grant asta`
-- `/projecthero power tune asta stamina <n> | mastery <n> | form base|partial|full|union | sword <0-3> | katana | devil | heart | cooldowns`
+- `/projecthero power tune asta stamina <n> | form base|partial|full|union | sword <0-3> | heart | cooldowns`
+- v0.18.8: `unlock <black|evolved|union|dweller|destroyer|katana|all>` (black and union play their cutscene every time, the rest their
+  moment; `all` gives everything quietly), `lock <same>` (a form takes the ones after it too), `progress <kills|cancels|anti_magic|parries|
+  black_seconds|evolved_seconds> <n>`, `cutscene awaken|union|stop`. The old `mastery`, `katana` and `devil` are gone.
 
 ## Art
 
@@ -154,6 +192,8 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
 ## Known limits / ideas
 
 - Slim-arm players see the classic-arm Asta skin on a slim model.
+- v0.18.8: Guidebook chapter: an Unlocks page (own page) with every requirement, toughness and damage per form, the parry cooldown and
+  the Union duration. Text in `assets/projecthero_asta/lang/en_us.json` (`projecthero.asta.unlock.*`, `projecthero.guide.asta.unlocks*`).
 - Ideas:
   - Yuno as a rival boss
   - Black Bulls squad banners

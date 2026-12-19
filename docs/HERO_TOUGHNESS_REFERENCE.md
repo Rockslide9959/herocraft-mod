@@ -21,6 +21,7 @@ through vanilla). `/kill`, the void and anything tagged `BYPASSES_INVULNERABILIT
 | Vision | 30% | **80%** | whenever he holds the power | Diamond Density x0.5 (90% in all); phased = nothing lands |
 | Doctor Fate | 60% (helmet) | **80%** | helmet on or possessed (Kent with the helmet off has no powers and takes hits in full, as before) | Ankh Shield blocks the front; Ward of Order x0.7 |
 | Ghost Rider | 0% (Soul Shield x0.5) | **80%** | the full Spirit (night). The host keeps only fire and fall immunity | Soul Shield halves what is left (90% in all) |
+| Asta (v0.18.8 revamp) | A tier in every form (v0.18.7) | **per form**: Base 30% (a Super Soldier), Black Form 45%, evolved 55%, Devil Union 60% (A tier) | through `HeroToughness.registerTier("asta", ...)` | magic in a Black form lands at 0.2 (one wing) / 0.15 (evolved, Devil Union), one combined re-issued cut |
 | Ghost Rider, Half Spirit | (new) | **60%, A tier** | the Half Spirit (by day), through `HeroToughness.registerTier("ghost_rider", ...)` | Soul Shield halves what is left (80% in all) |
 | Silver Surfer | 90% | **90%, kept** (it was already bigger) | whenever he holds the power | Cosmic Barrier soaks from the front; phasing = nothing lands |
 | Adam Warlock | 75% | **70%** (v0.18.7, user: "Give him 70% damage shrug and S tier damage like superman and Thor"; not one of the 80% seven) | whenever he holds the power; his own `AdamWarlockDamage` cut (one base cut, `preDifficulty`), not `registerTier` | fire / lightning / magic / explosions x0.5 more (his cosmic absorption, kept); natural armour 20 / 8; the cocoon = nothing lands |
@@ -52,9 +53,9 @@ own copy of the same switch). The same goes for any power's own partial cut, not
 | `AdamWarlockDamage` (v0.18.7: 70%) | already undone (own copy) | `preDifficulty` (same result; one switch now), in `HeroToughnessDifficultyGameTests` |
 | Sentry, Vision, Doctor Fate, Ghost Rider full Spirit, Raven, Spin, Starfire, Arthur, ... | already undone (own copy) | unchanged |
 
-Measured by `HeroToughnessDifficultyGameTests` (10-damage zombie hit, armour removed; health lost / vanilla's scaled hit):
+Measured by `HeroToughnessDifficultyGameTests` (10-damage zombie hit, armour removed; health lost / vanilla's scaled hit): (v0.18.8: the Asta case now checks his Base, 0.70, the Super Soldier column.)
 
-| Difficulty | A tier (Luffy, Asta, Half Spirit) before -> now | Thor / Kryptonian before -> now | Super Soldier (0.70) before -> now | Green Lantern Blind-Side (0.60) before -> now | Sentry, Vision (control) |
+| Difficulty | A tier (Luffy, Asta v0.18.7, Half Spirit) before -> now | Thor / Kryptonian before -> now | Super Soldier (0.70) before -> now | Green Lantern Blind-Side (0.60) before -> now | Sentry, Vision (control) |
 |---|---|---|---|---|---|
 | Easy | 0.367 -> **0.400** | 0.200 -> 0.200 | 0.517 -> **0.700** | 0.467 -> **0.600** | 0.200 |
 | Normal | 0.400 -> 0.400 | 0.200 -> 0.200 | 0.700 -> 0.700 | 0.600 -> 0.600 | 0.200 |

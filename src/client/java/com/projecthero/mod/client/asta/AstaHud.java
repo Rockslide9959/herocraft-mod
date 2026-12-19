@@ -92,8 +92,9 @@ public final class AstaHud {
 		if (s.stored >= 1f) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.asta.stored", Math.round(s.stored)).getString(), 0xFFB070FF));
 		}
-		if (form == AstaForm.DEVIL_UNION && s.unionUntil > now) {
-			long secs = (s.unionUntil - now + 19) / 20;
+		if (form == AstaForm.DEVIL_UNION) {
+			// v0.18.8: Union lasts as long as his stamina: about this many seconds left at its drain
+			long secs = com.projecthero.mod.asta.AstaMoves.unionLeft(p);
 			tags.add(new Tag(Component.translatable("hud.projecthero.asta.union", secs / 60 + ":" + String.format("%02d", secs % 60)).getString(), 0xFFFF5A50));
 		} else if (s.devilUnion && s.unionReadyAt > now) {
 			long secs = (s.unionReadyAt - now + 19) / 20;
@@ -105,9 +106,12 @@ public final class AstaHud {
 		if (Asta.parrying(p)) {
 			tags.add(new Tag(Component.translatable("hud.projecthero.asta.parry").getString(), VanillaHud.WHITE));
 		}
-		int next = nextMilestone(s);
-		if (next > 0) {
-			tags.add(new Tag(Component.translatable("hud.projecthero.asta.training", s.mastery, next).getString(), VanillaHud.GREY));
+		// v0.18.8: the next unlock and where he stands on it (the form wheel and the I menu say the same)
+		Component next = com.projecthero.mod.asta.AstaUnlocks.hudLine(s, now);
+		if (next != null) {
+			for (net.minecraft.network.chat.FormattedText part : font.getSplitter().splitLines(next, WIDTH, net.minecraft.network.chat.Style.EMPTY)) {
+				tags.add(new Tag(part.getString(), VanillaHud.GREY)); // wraps, never cut off
+			}
 		}
 		int top = ty;
 		List<List<Tag>> lines = new ArrayList<>();
@@ -146,17 +150,6 @@ public final class AstaHud {
 			rows.add(MoveListOverlay.Row.of(Component.translatable("hud.projecthero.asta.hold_z").getString(), moveName(AstaAbilityManager.RUSH, form), null));
 			MoveListOverlay.draw(g, x0 + WIDTH, top - 4, rows);
 		}
-	}
-
-	/** The next training milestone (0 when all are reached). */
-	public static int nextMilestone(AstaState s) {
-		int[] steps = { AstaConfig.PARTIAL_MASTERY, AstaConfig.KATANA_MASTERY, AstaConfig.FULL_MASTERY, AstaConfig.DEVIL_MASTERY };
-		for (int v : steps) {
-			if (s.mastery < v) {
-				return v;
-			}
-		}
-		return 0;
 	}
 
 	private static void keys(GuiGraphics g, LocalPlayer p, AstaState s, AstaForm form, int x0, int y0) {

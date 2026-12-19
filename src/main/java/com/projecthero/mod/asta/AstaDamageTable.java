@@ -4,38 +4,45 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * v0.18.7 rework (user: "both powers do way too much damage"): every Asta move's damage, per form, inside the user's A-tier bands.
- * <ul>
- *   <li>regular abilities 15-24</li>
- *   <li>area moves 11-18</li>
- *   <li>strong moves 22-28</li>
- *   <li>ultimates (the Z supers) 30-60</li>
- * </ul>
- * Devil Union is a lower S tier: its column may sit at the top of a band or a little above it ({@link Band#max}: +15%), never past 60.
+ * Every Asta move's damage, per form. v0.18.8 revamp (user: "make base form asta as powerful as a super soldier and then devil union asta
+ * form as powerful as an A tier power"): each form has its own bands, and every row climbs form to form.
+ *
+ * <pre>
+ *   band      Base   Black  Evolved  Devil Union (the user's A-tier bands)
+ *   regular   6-12   10-16  14-20    15-24
+ *   area      4-9    8-13   11-16    11-18
+ *   strong    11-15  16-20  20-24    22-28
+ *   supers    18-26  26-36  36-46    30-60
+ * </pre>
  *
  * <p>The number in a row is the most one cast of that move can deal to one target ({@link Cast}): multi-hit moves split it between their
  * hits, and a target caught by two waves of the same cast still takes only the row's number. The sword nudges it (Demon-Slayer +10%,
- * the katana -10%) and Demon-Dweller's stored magic can top up a slash, always inside the band. There is no other multiplier.
+ * the katana -10%) and Demon-Dweller's stored magic can top up a slash, always inside the form's band. There is no other multiplier.
  */
 public final class AstaDamageTable {
 	private static final float NA = Float.NaN;
 
 	public enum Band {
-		REGULAR(15f, 24f),
-		AOE(11f, 18f),
-		STRONG(22f, 28f),
-		ULTIMATE(30f, 60f);
+		REGULAR(new float[] { 6, 10, 14, 15 }, new float[] { 12, 16, 20, 24 }),
+		AOE(new float[] { 4, 8, 11, 11 }, new float[] { 9, 13, 16, 18 }),
+		STRONG(new float[] { 11, 16, 20, 22 }, new float[] { 15, 20, 24, 28 }),
+		ULTIMATE(new float[] { 18, 26, 36, 30 }, new float[] { 26, 36, 46, 60 });
 
-		public final float lo, hi;
+		private final float[] lo, hi;
 
-		Band(float lo, float hi) {
+		Band(float[] lo, float[] hi) {
 			this.lo = lo;
 			this.hi = hi;
 		}
 
-		/** The most one cast may deal in {@code form}: the band's top, Devil Union up to 15% over (never past 60). */
+		/** The band's floor in {@code form}. */
+		public float lo(AstaForm form) {
+			return lo[form.ordinal()];
+		}
+
+		/** The most one cast may deal in {@code form} (never past 60). */
 		public float max(AstaForm form) {
-			return form == AstaForm.DEVIL_UNION ? Math.min(60f, (float) Math.floor(hi * 1.15f)) : hi;
+			return Math.min(AstaConfig.CAP, hi[form.ordinal()]);
 		}
 
 		public String key() {
@@ -45,27 +52,27 @@ public final class AstaDamageTable {
 
 	/** One move's numbers: Base, Black Form (one wing), Black Form evolved (two wings), Devil Union. NaN: that form has another move there. */
 	public enum Row {
-		COMBO_1("combo", Band.REGULAR, 15, 16, 17, 19),
-		COMBO_2("combo", Band.REGULAR, 16, 17, 18, 20),
-		COMBO_3("combo", Band.REGULAR, 18, 19, 21, 24),
-		THRUST("thrust", Band.REGULAR, 18, 20, 21, 24),
-		SLASH("slash", Band.REGULAR, 16, 18, 19, 22),
-		RETURN("return", Band.STRONG, 22, 24, 25, 28),
-		TOSS("toss", Band.REGULAR, 17, NA, NA, NA),
-		SWORD_RAIN("toss", Band.AOE, NA, 15, 16, NA),
-		SWORD_STORM("toss", Band.AOE, NA, NA, NA, 20),
-		BLACK_DASH("dodge", Band.REGULAR, NA, 17, 18, NA),
-		COUNTER("parry", Band.STRONG, 22, 23, 24, 27),
-		GROUND_SMASH("smash", Band.AOE, 15, NA, NA, NA),
-		METEORITE("smash", Band.STRONG, NA, 24, 25, 30),
+		COMBO_1("combo", Band.REGULAR, 6, 11, 15, 19),
+		COMBO_2("combo", Band.REGULAR, 8, 12, 16, 20),
+		COMBO_3("combo", Band.REGULAR, 10, 14, 18, 24),
+		THRUST("thrust", Band.REGULAR, 10, 15, 19, 24),
+		SLASH("slash", Band.REGULAR, 9, 13, 17, 22),
+		RETURN("return", Band.STRONG, 14, 18, 22, 28),
+		TOSS("toss", Band.REGULAR, 9, NA, NA, NA),
+		SWORD_RAIN("toss", Band.AOE, NA, 10, 13, NA),
+		SWORD_STORM("toss", Band.AOE, NA, NA, NA, 18),
+		BLACK_DASH("dodge", Band.REGULAR, NA, 12, 16, NA),
+		COUNTER("parry", Band.STRONG, 12, 17, 21, 27),
+		GROUND_SMASH("smash", Band.AOE, 7, NA, NA, NA),
+		METEORITE("smash", Band.STRONG, NA, 18, 22, 28),
 		DEVIL_AURA("cleanse", Band.AOE, NA, NA, NA, 16),
-		CLEAVE("cleave", Band.ULTIMATE, 36, NA, NA, NA),
-		HURRICANE("cleave", Band.ULTIMATE, NA, 44, 48, NA),
+		CLEAVE("cleave", Band.ULTIMATE, 20, NA, NA, NA),
+		HURRICANE("cleave", Band.ULTIMATE, NA, 28, 38, NA),
 		DIVIDER("cleave", Band.ULTIMATE, NA, NA, NA, 56),
-		BULL_RUSH("rush", Band.ULTIMATE, 42, NA, NA, NA),
-		METEOR_STORM("rush", Band.ULTIMATE, NA, 46, 50, NA),
+		BULL_RUSH("rush", Band.ULTIMATE, 25, NA, NA, NA),
+		METEOR_STORM("rush", Band.ULTIMATE, NA, 35, 45, NA),
 		ANNIHILATION("rush", Band.ULTIMATE, NA, NA, NA, 60),
-		BLINK_STRIKE("blink", Band.ULTIMATE, 38, 42, 46, NA),
+		BLINK_STRIKE("blink", Band.ULTIMATE, 22, 32, 42, NA),
 		DEVIL_FLASH("blink", Band.ULTIMATE, NA, NA, NA, 58);
 
 		public final String move;
@@ -110,7 +117,7 @@ public final class AstaDamageTable {
 		public Cast(Row row, AstaForm form, AstaSword sword, float bonus) {
 			this.row = row;
 			this.form = form;
-			float base = row.has(form) ? row.total(form) : row.band.lo;
+			float base = row.has(form) ? row.total(form) : row.band.lo(form);
 			this.cap = Math.min(row.band.max(form), base * swordFactor(sword) + Math.max(0f, bonus));
 		}
 

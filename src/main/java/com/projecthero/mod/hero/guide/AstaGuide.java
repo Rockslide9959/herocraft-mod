@@ -6,6 +6,7 @@ import java.util.List;
 import com.projecthero.mod.asta.Asta;
 import com.projecthero.mod.asta.AstaConfig;
 import com.projecthero.mod.asta.AstaForm;
+import com.projecthero.mod.asta.AstaUnlocks;
 import com.projecthero.mod.asta.data.AstaState;
 
 import net.minecraft.ChatFormatting;
@@ -22,7 +23,7 @@ public final class AstaGuide {
 			{ "Shift+G", "toss" }, { "Z", "cleave" }, { "Hold Z", "rush" }, { "Shift+Z", "blink" }, { "X", "leap" }, { "Shift+X", "dodge" },
 			{ "C", "parry" }, { "Shift+C", "smash" }, { "V", "switch" }, { "Shift+V", "cleanse" } };
 	static final String[] TOWER = { "tower", "floors", "guards", "archivist", "grimoire", "devil" };
-	static final String[] KIT = { "tough", "anti_magic", "parry", "stamina", "training", "swords", "slayer", "dweller", "destroyer", "katana" };
+	static final String[] KIT = { "tough", "anti_magic", "parry", "stamina", "swords", "slayer", "dweller", "destroyer", "katana" };
 	static final String[] FORMS = { "base", "partial", "full", "union", "inner" };
 
 	private AstaGuide() {
@@ -33,6 +34,10 @@ public final class AstaGuide {
 		lines.add(Component.translatable("projecthero.guide.asta.tier").withStyle(ChatFormatting.GOLD));
 		para(lines, "projecthero.guide.asta.body");
 		blank(lines);
+		// v0.18.8 revamp: the Unlocks page -- every requirement, toughness and damage per form, the parry cooldown, Union's duration
+		lines.add(HeroPackGuide.pageBreak());
+		unlocksPage(lines);
+		lines.add(HeroPackGuide.pageBreak());
 		sections(lines, TOWER);
 		sections(lines, KIT);
 		sections(lines, FORMS);
@@ -50,7 +55,42 @@ public final class AstaGuide {
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.asta"), lines);
 	}
 
-	/** The I menu's Moves tab: the kit, the swords, training (with his progress) and every key. */
+	/**
+	 * v0.18.8 the Unlocks page (user: "make the forms obtainable via certain stuff and requirements similar to saiyan"): what earns each
+	 * form and sword, then per form what it takes off a hit and what its moves deal, the parry's cooldown and how long Devil Union lasts.
+	 */
+	static void unlocksPage(List<Component> lines) {
+		head(lines, "projecthero.guide.asta.unlocks");
+		para(lines, "projecthero.guide.asta.unlocks.body");
+		blank(lines);
+		for (AstaUnlocks.Unlock u : AstaUnlocks.Unlock.values()) {
+			lines.add(Component.translatable(u.nameKey()).withStyle(u == AstaUnlocks.Unlock.UNION ? ChatFormatting.RED : ChatFormatting.GOLD));
+			para(lines, u.needKey());
+		}
+		blank(lines);
+		head(lines, "projecthero.guide.asta.per_form");
+		para(lines, "projecthero.guide.asta.per_form.body");
+		for (AstaForm f : AstaForm.values()) {
+			lines.add(Component.translatable(f.nameKey()).withStyle(f == AstaForm.DEVIL_UNION ? ChatFormatting.RED : ChatFormatting.GOLD));
+			tough(lines, f);
+			damage(lines, f);
+		}
+		blank(lines);
+		head(lines, "projecthero.guide.asta.timers");
+		lines.add(Component.translatable("projecthero.guide.asta.timers.parry", AstaConfig.CD_PARRY / 20, AstaConfig.CD_DODGE / 20f).withStyle(ChatFormatting.GRAY));
+		lines.add(Component.translatable("projecthero.guide.asta.timers.union", Math.round(AstaConfig.UNION_DRAIN),
+				Math.round(AstaConfig.STAMINA_MAX / AstaConfig.UNION_DRAIN), AstaConfig.UNION_COOLDOWN / 20).withStyle(ChatFormatting.GRAY));
+		blank(lines);
+	}
+
+	/** The form's damage cut: all hits and magic hits. */
+	private static void tough(List<Component> lines, AstaForm f) {
+		float all = com.projecthero.mod.asta.AstaDamage.tierFactor(f), magic = Math.min(all, com.projecthero.mod.asta.AstaDamage.magicTaken(f));
+		lines.add(Component.translatable("projecthero.guide.asta.form_tough", Math.round((1f - all) * 100f), Math.round((1f - magic) * 100f))
+				.withStyle(ChatFormatting.AQUA));
+	}
+
+	/** The I menu's Moves tab: the kit, the swords, his unlock progress and every key. */
 	public static HeroPackGuide.Chapter movesTab(Player p) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.translatable("projecthero.guide.asta.tier").withStyle(ChatFormatting.GOLD));
@@ -82,11 +122,9 @@ public final class AstaGuide {
 				case DEVIL_UNION -> "union";
 			};
 			para(lines, "projecthero.guide.asta." + key + ".body");
-			// v0.18.7 (user: A tier, Devil Union a lower S tier): the form's damage cut, all hits and magic hits
-			float all = com.projecthero.mod.asta.AstaDamage.tierFactor(f), magic = all * com.projecthero.mod.asta.AstaDamage.magicFactor(f);
-			lines.add(Component.translatable("projecthero.guide.asta.form_tough", Math.round((1f - all) * 100f), Math.round((1f - magic) * 100f))
-					.withStyle(ChatFormatting.AQUA));
-			damage(lines, f); // v0.18.7 rework
+			// v0.18.8: the form's damage cut (all hits, magic hits) and what its moves deal
+			tough(lines, f);
+			damage(lines, f);
 			if (f == AstaForm.DEVIL_UNION) {
 				para(lines, "projecthero.guide.asta.inner.body");
 			}
@@ -108,8 +146,7 @@ public final class AstaGuide {
 	}
 
 	/**
-	 * v0.18.7 rework (user: A tier, regular 15-24, area 11-18, strong 22-28, supers up to about 60; Devil Union a little above, never past 60):
-	 * one line per band, each move of {@code f} with what one use hits one target for ({@link com.projecthero.mod.asta.AstaDamageTable}).
+	 * v0.18.8 (user: Base like a Super Soldier, Devil Union the A tier; every form has its own bands, AstaDamageTable): one line per band, each move of {@code f} with what one use hits one target for ({@link com.projecthero.mod.asta.AstaDamageTable}).
 	 */
 	public static void damage(List<Component> lines, AstaForm f) {
 		for (com.projecthero.mod.asta.AstaDamageTable.Band b : com.projecthero.mod.asta.AstaDamageTable.Band.values()) {
@@ -152,19 +189,25 @@ public final class AstaGuide {
 		return Component.translatable("projecthero.asta.move." + id + "." + f.tier());
 	}
 
+	/** v0.18.8: every unlock, ticked when his, else its live progress (the Saiyan's Forms-tab pattern). */
 	private static void progress(List<Component> lines, Player p) {
 		AstaState s = p == null ? null : Asta.peek(p);
 		if (s == null || !s.hasPower) {
 			return;
 		}
+		long now = p.level().getGameTime();
 		head(lines, "projecthero.guide.asta.progress");
-		lines.add(Component.translatable("projecthero.guide.asta.progress.mastery", s.mastery, AstaConfig.MASTERY_MAX).withStyle(ChatFormatting.WHITE));
-		int[] at = { AstaConfig.PARTIAL_MASTERY, AstaConfig.KATANA_MASTERY, AstaConfig.FULL_MASTERY, AstaConfig.DEVIL_MASTERY };
-		String[] what = { "partial", "katana", "full", "inner" };
-		for (int i = 0; i < at.length; i++) {
-			boolean done = i == 3 ? s.devilUnion : s.mastery >= at[i] || (i == 1 && s.katana);
+		AstaUnlocks.Unlock next = AstaUnlocks.nextForm(s);
+		if (next != null) {
+			lines.add(Component.translatable("hud.projecthero.asta.next", Component.translatable(next.nameKey()), AstaUnlocks.progress(s, next, now))
+					.withStyle(ChatFormatting.WHITE));
+		}
+		for (AstaUnlocks.Unlock u : AstaUnlocks.Unlock.values()) {
+			boolean done = AstaUnlocks.has(s, u);
 			lines.add(Component.literal(done ? " \u2714 " : " \u2022 ").withStyle(done ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)
-					.append(Component.translatable("projecthero.guide.asta.progress." + what[i], at[i]).withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
+					.append(Component.translatable(u.nameKey()).withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY))
+					.append(Component.literal(": ").withStyle(ChatFormatting.DARK_GRAY))
+					.append(AstaUnlocks.progress(s, u, now).withStyle(done ? ChatFormatting.DARK_GREEN : ChatFormatting.WHITE)));
 		}
 		blank(lines);
 	}

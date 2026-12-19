@@ -18,12 +18,14 @@ import net.minecraft.world.entity.player.Player;
  *   <li>Ki Sense Dodge / Devil Step: untouchable for half a second.</li>
  *   <li>C Parry: a hit from the front is stopped; a melee attacker eats the counter; a spell is cut apart.</li>
  *   <li>Demon-Dweller soaks up half of every magic hit as stored magic (fired back by hold G).</li>
- *   <li>A tier (user, 2026-12-14): registered with {@link HeroToughness#registerTier} -- 60% less in Base and both Black Forms, 70% ("lower
- *   S") in Devil Union. A magic hit in a Black Form also takes its magic cut, as one combined factor and one re-issued hit (0.2; 0.15 in
- *   the evolved two-wing form).
+ *   <li>v0.18.8 revamp, registered with {@link HeroToughness#registerTier}: Base 30% less (a Super Soldier), Black Form 45%, the
+ *   evolved Black Form 55%, Devil Union 60% (the A tier). A magic hit in a Black Form lands at its own share instead, as one combined
+ *   factor and one re-issued hit (0.2 with one wing; 0.15 evolved and in Devil Union).
  *   ({@code /kill}, the void) is never cut. Armour still works on top (the re-issued hit goes through vanilla's armour as usual).</li>
  * </ul>
- * Falls are {@code HeroToughness}'s rule ("asta"). Also: his melee hits with a drawn sword train him ({@code AFTER_DAMAGE}).
+ * Falls are {@code HeroToughness}'s rule ("asta"). v0.18.8: the unlock hooks too -- boss contact, the awakening under 25% health in a
+ * boss fight (a killing blow from a boss is turned aside into it), kills, the Archivist falling near a Black-form Asta, and his
+ * anti-magic breaking a magic shield ({@link AntiMagic#onPierce}).
  */
 public final class AstaDamage {
 
@@ -32,15 +34,52 @@ public final class AstaDamage {
 
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AstaDamage::onAllowDamage);
-		// v0.18.7 (user): A tier -- 60% less in Base and both Black Forms, 70% ("lower S") in Devil Union, on the shared tier cut
+		// v0.18.8 (user): per form -- Base 30% less, Black 45%, evolved 55%, Devil Union 60% -- on the shared tier cut
 		HeroToughness.registerTier("asta", p -> Asta.hasPower(p) ? tierFactor(Asta.form(p)) : 1.0);
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
 			if (taken > 0f && source.getEntity() instanceof ServerPlayer p && source.getDirectEntity() == p && Asta.hasPower(p)
 					&& AstaItems.isSword(p.getMainHandItem()) && !AntiMagic.striking()) {
-				Asta.train(p, Asta.isBoss(entity) ? AstaConfig.MASTERY_BOSS_HIT : AstaConfig.MASTERY_HIT);
+				if (Asta.isBoss(entity)) {
+					AstaUnlocks.bossContact(p);
+				}
+				if (AntiMagic.isCaster(entity)) {
+					AstaUnlocks.antiMagic(p);
+				}
 				if (Asta.sword(p) == AstaSword.DESTROYER) {
 					Asta.cleanse(p, 8.0, false);
 				}
+			}
+			// v0.18.8: the awakening -- under 25% health in a boss fight, once the 100 kills are done
+			if (taken > 0f && entity instanceof ServerPlayer p && Asta.hasPower(p) && p.isAlive()
+					&& p.getHealth() <= p.getMaxHealth() * AstaConfig.BLACK_HEALTH && AstaUnlocks.awakeningDue(p)) {
+				AstaScenes.awaken(p);
+			}
+		});
+		// v0.18.8: a killing blow in a boss fight with the awakening due becomes the awakening
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+			if (entity instanceof ServerPlayer p && Asta.hasPower(p) && !AstaHeart.inSession(p) && AstaUnlocks.awakeningDue(p)) {
+				p.setHealth(1f);
+				return !AstaScenes.awaken(p);
+			}
+			return true;
+		});
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (source.getEntity() instanceof ServerPlayer p && p != entity && Asta.hasPower(p)
+					&& !(entity instanceof net.minecraft.world.entity.decoration.ArmorStand)) {
+				AstaUnlocks.kill(p);
+			}
+			if (entity instanceof com.projecthero.mod.asta.entity.ArchivistBoss && entity.level() instanceof net.minecraft.server.level.ServerLevel level) {
+				for (ServerPlayer p : level.players()) {
+					if (Asta.hasPower(p) && (p == source.getEntity() || p.distanceToSqr(entity) < 32 * 32)) {
+						AstaUnlocks.archivistDown(p);
+					}
+				}
+			}
+		});
+		// v0.18.8: his anti-magic broke a magic shield
+		AntiMagic.onPierce(source -> {
+			if (source != null && source.getEntity() instanceof ServerPlayer p && Asta.hasPower(p)) {
+				AstaUnlocks.pierced(p);
 			}
 		});
 		// a left click with one of his swords is an anti-magic blow too
@@ -48,14 +87,24 @@ public final class AstaDamage {
 				&& AstaItems.isSword(p.getMainHandItem()));
 	}
 
-	/** The tier share for a form: 0.4, or 0.3 in Devil Union. */
+	/** v0.18.8: the share of a hit that lands in a form: 0.7 Base, 0.55 Black, 0.45 evolved, 0.4 Devil Union. */
 	public static float tierFactor(AstaForm form) {
-		return form == AstaForm.DEVIL_UNION ? AstaConfig.UNION_TAKEN_FACTOR : AstaConfig.TAKEN_FACTOR;
+		return switch (form) {
+			case BASE -> AstaConfig.BASE_TAKEN;
+			case BLACK_PARTIAL -> AstaConfig.BLACK_TAKEN;
+			case BLACK_FULL -> AstaConfig.EVOLVED_TAKEN;
+			case DEVIL_UNION -> AstaConfig.UNION_TAKEN;
+		};
 	}
 
-	/** The extra magic cut of a form (1 = none): Black Form 0.5, the evolved two-wing Black Form 0.375, Devil Union 0.5. */
-	public static float magicFactor(AstaForm form) {
-		return form == AstaForm.BLACK_FULL ? AstaConfig.EVOLVED_MAGIC_FACTOR : form.black() ? AstaConfig.BLACK_MAGIC_FACTOR : 1f;
+	/** v0.18.8: the share of a magic hit that lands in a form: as {@link #tierFactor} in Base, 0.2 Black, 0.15 evolved and Devil Union. */
+	public static float magicTaken(AstaForm form) {
+		return switch (form) {
+			case BASE -> AstaConfig.BASE_TAKEN;
+			case BLACK_PARTIAL -> AstaConfig.BLACK_MAGIC_TAKEN;
+			case BLACK_FULL -> AstaConfig.EVOLVED_MAGIC_TAKEN;
+			case DEVIL_UNION -> AstaConfig.UNION_MAGIC_TAKEN;
+		};
 	}
 
 	/** The share of a hit that lands on him (1 for bypass damage): the tier, times the form's magic cut for a magic hit. One factor. Public for the tests. */
@@ -64,11 +113,7 @@ public final class AstaDamage {
 			return 1f;
 		}
 		AstaForm form = Asta.form(player);
-		float f = tierFactor(form);
-		if (AntiMagic.isMagic(source)) {
-			f *= magicFactor(form);
-		}
-		return f;
+		return AntiMagic.isMagic(source) ? Math.min(tierFactor(form), magicTaken(form)) : tierFactor(form);
 	}
 
 	static boolean onAllowDamage(LivingEntity entity, DamageSource source, float amount) {
@@ -88,6 +133,9 @@ public final class AstaDamage {
 		boolean magic = AntiMagic.isMagic(source);
 		Entity attacker = source.getEntity();
 		Entity direct = source.getDirectEntity();
+		if (attacker instanceof LivingEntity boss && Asta.isBoss(boss)) {
+			AstaUnlocks.bossContact(player);
+		}
 		if (Asta.parrying(player)) {
 			Entity from = direct != null ? direct : attacker;
 			if (from != null && AstaMoves.inFrontOf(player, from)) {
@@ -95,7 +143,9 @@ public final class AstaDamage {
 					AstaMoves.counter(player, melee);
 				} else {
 					if (direct != null && direct != attacker && magic) {
-						Asta.slice((net.minecraft.server.level.ServerLevel) player.level(), direct);
+						Asta.slice(player, direct);
+					} else if (magic) {
+						AstaUnlocks.cancelled(player); // a spell turned aside by the blade
 					}
 					AstaMoves.parried(player);
 				}

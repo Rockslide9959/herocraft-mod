@@ -1,6 +1,10 @@
 package com.projecthero.mod.asta;
 
-/** v0.18.7 Asta's numbers (see {@code docs/ASTA_DESIGN.md}). Damage bands match Thor: normal 22-30, big 45-60, Devil Union supers 70-100. */
+/**
+ * Asta's numbers (see {@code docs/ASTA_DESIGN.md}). v0.18.8 revamp (user: "make the base forms weak and the transformations strong
+ * similar to saiyan"): Base fights like a Super Soldier, each Black Form is a step up and Devil Union is the A tier. Every form is earned
+ * through its own requirement ({@link AstaUnlocks}); the training counter is gone. Damage per move per form: {@link AstaDamageTable}.
+ */
 public final class AstaConfig {
 	private AstaConfig() {
 	}
@@ -11,73 +15,77 @@ public final class AstaConfig {
 	public static final double SPEED_BONUS = 0.15;
 	/** evolved Black Form (two wings) moves faster still. */
 	public static final double FULL_SPEED_BONUS = 0.15;
-	/** In a Black form, magic hits are cut a further 50% (one combined factor with the 60%: 0.4 x 0.5 = 0.2). */
-	public static final float BLACK_MAGIC_FACTOR = 0.5f;
-	/** v0.18.7 (user, 2026-12-14): A tier, the share of a hit that lands in Base and both Black forms (60% less). */
-	public static final float TAKEN_FACTOR = 0.4f;
-	/** Devil Union is "lower S": 70% less. */
-	public static final float UNION_TAKEN_FACTOR = 0.3f;
-	/** The evolved two-wing Black Form's stronger anti-magic: magic hits are cut a further 62.5% (0.4 x 0.375 = 0.15 taken). */
-	public static final float EVOLVED_MAGIC_FACTOR = 0.375f;
+
+	// ---------------------------------------------------------------- toughness (the share of a hit that lands), v0.18.8
+	/** Base: like a Super Soldier, 30% less. */
+	public static final float BASE_TAKEN = 0.7f;
+	/** Black Form (one wing): 45% less. */
+	public static final float BLACK_TAKEN = 0.55f;
+	/** Black Form evolved (two wings): 55% less. */
+	public static final float EVOLVED_TAKEN = 0.45f;
+	/** Devil Union, the A tier: 60% less (was 70% in v0.18.7). */
+	public static final float UNION_TAKEN = 0.4f;
+	/** A magic hit in a Black form lands at this share instead (one combined factor): 0.2 with one wing. */
+	public static final float BLACK_MAGIC_TAKEN = 0.2f;
+	/** ... 0.15 in the evolved two-wing form. */
+	public static final float EVOLVED_MAGIC_TAKEN = 0.15f;
+	/** ... and Devil Union keeps the evolved form's 0.15 (my pick: the Devil's own anti-magic never gets weaker). */
+	public static final float UNION_MAGIC_TAKEN = 0.15f;
 
 	// ---------------------------------------------------------------- stamina
 	public static final float STAMINA_MAX = 100f;
-	/** A second, out of a move. */
+	/** A second, in Base. */
 	public static final float STAMINA_REGEN = 9f;
 	public static final float PARTIAL_DRAIN = 1.5f;
 	public static final float FULL_DRAIN = 3.0f;
+	/** v0.18.8: Devil Union lasts as long as his stamina: 4 a second on top of the moves and flight (about 25 s from a full bar). */
+	public static final float UNION_DRAIN = 4.0f;
 	/** Anti-magic flight a second. */
 	public static final float FLIGHT_DRAIN = 1.0f;
+	/** A Black form or Devil Union can't be entered with less than this. */
+	public static final float FORM_MIN_STAMINA = 20f;
 
-	// ---------------------------------------------------------------- training
-	public static final int MASTERY_MAX = 1000;
-	public static final int PARTIAL_MASTERY = 150;
-	public static final int KATANA_MASTERY = 300;
-	public static final int FULL_MASTERY = 450;
-	/** The Inner Devil fight opens here (pick Devil Union on the wheel). */
-	public static final int DEVIL_MASTERY = 700;
-	/** Per move that lands on something (x2 on a boss), per successful parry. */
-	public static final int MASTERY_HIT = 1;
-	public static final int MASTERY_BOSS_HIT = 2;
-	public static final int MASTERY_PARRY = 5;
-	/** At most one training gain every this many ticks per player (no farming a wall of zombies). */
-	public static final int MASTERY_GAP = 5;
+	// ---------------------------------------------------------------- unlocks (v0.18.8, Saiyan-style; AstaUnlocks)
+	/** Demon-Dweller: magic attacks cancelled with Demon-Slayer drawn (a spell parried or sliced, a magic shield broken). */
+	public static final int DWELLER_CANCELS = 25;
+	/** Black Form: kills as Asta, then under this share of his health in a boss fight. */
+	public static final int BLACK_KILLS = 100;
+	public static final float BLACK_HEALTH = 0.25f;
+	/** How long after trading blows with a boss he still counts as in a boss fight. */
+	public static final int BOSS_FIGHT_TICKS = 15 * 20;
+	/** Black Form evolved: time in the Black Form, then anti-magic hits (magic mobs, spells, shields). */
+	public static final int EVOLVED_BLACK_TICKS = 20 * 60 * 20;
+	public static final int EVOLVED_ANTI_MAGIC = 300;
+	/** Demon-Slayer Katana: parries, any form (one a parry window). */
+	public static final int KATANA_PARRIES = 200;
+	/** Devil Union: time in the evolved Black Form, then the Inner Devil fight. */
+	public static final int UNION_EVOLVED_TICKS = 30 * 60 * 20;
+	/** At most one anti-magic hit counted every this many ticks (multi-hit moves don't farm it). */
+	public static final int ANTI_MAGIC_GAP = 5;
+	/** v0.18.7 training thresholds, only read to migrate an old save (AstaState). */
+	public static final int OLD_PARTIAL = 150, OLD_KATANA = 300, OLD_FULL = 450, OLD_DEVIL = 700;
 
 	// ---------------------------------------------------------------- Devil Union
-	public static final int UNION_TICKS = 30 * 20;
-	public static final int UNION_COOLDOWN = 180 * 20;
+	/** v0.18.8: after Devil Union ends (stamina out, or he leaves it). Was 3 minutes after a fixed 30 s. */
+	public static final int UNION_COOLDOWN = 90 * 20;
 	/** After losing the Inner Devil fight. */
 	public static final int HEART_RETRY = 5 * 60 * 20;
 
 	// ---------------------------------------------------------------- damage
 	public static final float CAP = 60f;
-	public static final float UNION_SUPER_CAP = 100f;
 	/** Demon-Dweller's stored magic. */
 	public static final float STORED_MAX = 60f;
 	/** The share of a magic hit Demon-Dweller soaks up into {@code stored}. */
 	public static final float DWELLER_SOAK = 0.5f;
 
-	public static final float COMBO_1 = 22f, COMBO_2 = 24f, COMBO_3 = 28f;
-	public static final float THRUST = 30f;
-	public static final float SLASH = 26f;
-	public static final float RETURN_BASE = 24f;
-	public static final float TOSS = 26f;
-	public static final float SMASH = 28f;
-	public static final float CLEAVE = 50f;
-	public static final float RUSH = 24f;
-	public static final float BLINK_STRIKE = 48f;
-	/** Devil Union supers (before the form multiplier is ignored; these are flat). */
-	public static final float DIVIDER = 95f;
-	public static final float ANNIHILATION = 32f;
-	public static final float DEVIL_FLASH = 80f;
-
 	// ---------------------------------------------------------------- stamina costs
 	public static final float COST_COMBO = 3f, COST_THRUST = 10f, COST_SLASH = 12f, COST_RETURN = 8f, COST_TOSS = 14f, COST_LEAP = 8f,
 			COST_DODGE = 8f, COST_PARRY = 6f, COST_SMASH = 18f, COST_CLEANSE = 12f, COST_CLEAVE = 30f, COST_RUSH = 35f, COST_BLINK = 25f;
 
-	// ---------------------------------------------------------------- cooldowns (ticks; the sword scales them)
+	// ---------------------------------------------------------------- cooldowns (ticks; the sword scales them, except the parry)
+	/** v0.18.8 (user): the parry has a 5 s cooldown (was 25 ticks), the same with every sword. The dodge keeps its own 30. */
 	public static final int CD_COMBO = 6, CD_THRUST = 40, CD_SLASH = 30, CD_RETURN = 60, CD_TOSS = 70, CD_LEAP = 30, CD_DODGE = 30,
-			CD_PARRY = 25, CD_SMASH = 80, CD_SWITCH = 10, CD_CLEANSE = 200, CD_CLEAVE = 200, CD_RUSH = 300, CD_BLINK = 240;
+			CD_PARRY = 100, CD_SMASH = 80, CD_SWITCH = 10, CD_CLEANSE = 200, CD_CLEAVE = 200, CD_RUSH = 300, CD_BLINK = 240;
 	public static final int PARRY_WINDOW = 10;
 	/** Hold G / hold Z: how long (ticks) a hold takes to count. */
 	public static final int HOLD_TICKS = 6;

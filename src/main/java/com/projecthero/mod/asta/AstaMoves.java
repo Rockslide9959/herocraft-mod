@@ -331,7 +331,7 @@ public final class AstaMoves {
 		AABB sweep = new AABB(from, w.pos).inflate(w.width, 1.2, w.width);
 		for (Projectile pr : w.level.getEntitiesOfClass(Projectile.class, sweep, AntiMagic::isMagicProjectile)) {
 			if (pr.getOwner() != player) {
-				Asta.slice(w.level, pr);
+				Asta.slice(player, pr);
 			}
 		}
 		if (w.cast != null && w.perHit > 0f) {
@@ -859,7 +859,7 @@ public final class AstaMoves {
 				continue;
 			}
 			if (AntiMagic.isMagicProjectile(pr)) {
-				Asta.slice(level, pr);
+				Asta.slice(player, pr);
 				if (Asta.sword(player) == AstaSword.DWELLER) {
 					soak(player, 8f);
 				}
@@ -874,7 +874,7 @@ public final class AstaMoves {
 		}
 	}
 
-	/** A parry worked: the flash, a little stamina back, training. */
+	/** A parry worked: the flash, a little stamina back, a count toward the katana. */
 	static void parried(ServerPlayer player) {
 		AstaState s = Asta.state(player);
 		long now = player.level().getGameTime();
@@ -887,7 +887,7 @@ public final class AstaMoves {
 		Asta.save(player, n);
 		Asta.sound(player, SoundEvents.ANVIL_PLACE, 0.4f, 1.8f);
 		sweepFx(player, 30f, 2.0f, 60f, 0.45f, 2, edge(Asta.form(player)));
-		Asta.train(player, AstaConfig.MASTERY_PARRY);
+		AstaUnlocks.parried(player); // v0.18.8: toward the katana
 	}
 
 	/** Demon-Dweller soaks magic into {@code stored}. */
@@ -1200,13 +1200,13 @@ public final class AstaMoves {
 		return true;
 	}
 
-	/** Ticks left of Devil Union, for the HUD (the form's own timer). */
+	/** v0.18.8: about how many seconds of Devil Union his stamina has left at the form's own drain (the HUD); 0 out of it. */
 	public static int unionLeft(net.minecraft.world.entity.player.Player player) {
 		AstaState s = Asta.peek(player);
-		if (s == null || s.unionUntil <= 0L) {
+		if (s == null || !s.hasPower || AstaForm.of(s.form) != AstaForm.DEVIL_UNION) {
 			return 0;
 		}
-		return (int) Math.max(0L, s.unionUntil - player.level().getGameTime());
+		return (int) Math.ceil(s.stamina / AstaConfig.UNION_DRAIN);
 	}
 
 	/** Used by {@link AstaDamage}: an entity standing in front of him (for the parry's arc). */

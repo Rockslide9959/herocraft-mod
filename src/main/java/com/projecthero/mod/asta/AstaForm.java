@@ -9,14 +9,14 @@ public enum AstaForm {
 	BASE("base", 0xFFE8D8B0, 0f),
 	/** Black Form: one anti-magic wing on his back, one horn, the black right arm. X is a wing dash with a short hover (no free flight). */
 	BLACK_PARTIAL("black_partial", 0xFF9A9A9A, AstaConfig.PARTIAL_DRAIN),
-	/** Black Form, evolved: both wings, two horns, both arms black. Free flight on X, faster, stronger anti-magic. Unlocked by training. */
+	/** Black Form, evolved: both wings, two horns, both arms black. Free flight on X, faster, stronger anti-magic. Earned: 20 min in the Black Form, then 300 anti-magic hits. */
 	BLACK_FULL("black_full", 0xFF5A5A6A, AstaConfig.FULL_DRAIN),
-	/** Full black body, horns, tattered wings, red eyes: timed, with a cooldown afterwards. */
-	DEVIL_UNION("devil_union", 0xFFE0283A, 0f);
+	/** Full black body, horns, feathered wings, red eyes. v0.18.8: lasts as long as his stamina (it drains), then a cooldown. */
+	DEVIL_UNION("devil_union", 0xFFE0283A, AstaConfig.UNION_DRAIN);
 
 	public final String id;
 	public final int colour;
-	/** Stamina a second while in the form (Devil Union is timed instead). */
+	/** Stamina a second while in the form (Devil Union too since v0.18.8: it lasts as long as the bar). */
 	public final float drain;
 
 	AstaForm(String id, int colour, float drain) {

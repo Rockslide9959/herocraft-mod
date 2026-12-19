@@ -72,20 +72,21 @@ public final class AstaFormWheelScreen extends Screen {
 			return null;
 		}
 		long now = p.level().getGameTime();
+		// v0.18.8: a locked form shows its unlock's progress (Saiyan-style)
 		if (f == AstaForm.DEVIL_UNION && !s.devilUnion) {
-			if (s.mastery < AstaConfig.DEVIL_MASTERY) {
-				return Component.translatable("screen.projecthero.asta.form_wheel.need", s.mastery, AstaConfig.DEVIL_MASTERY);
+			if (!com.projecthero.mod.asta.AstaUnlocks.heartOpen(s)) {
+				return com.projecthero.mod.asta.AstaUnlocks.progress(s, com.projecthero.mod.asta.AstaUnlocks.Unlock.UNION, now);
 			}
 			return s.heartReadyAt > now ? Component.translatable("screen.projecthero.asta.form_wheel.heart_wait", (s.heartReadyAt - now + 19) / 20) : null;
 		}
 		if (!Asta.unlocked(p, f)) {
-			int need = f == AstaForm.BLACK_PARTIAL ? AstaConfig.PARTIAL_MASTERY : AstaConfig.FULL_MASTERY;
-			return Component.translatable("screen.projecthero.asta.form_wheel.need", s.mastery, need);
+			return com.projecthero.mod.asta.AstaUnlocks.progress(s, f == AstaForm.BLACK_PARTIAL ? com.projecthero.mod.asta.AstaUnlocks.Unlock.BLACK
+					: com.projecthero.mod.asta.AstaUnlocks.Unlock.EVOLVED, now);
 		}
 		if (f == AstaForm.DEVIL_UNION && s.unionReadyAt > now) {
 			return Component.translatable("screen.projecthero.asta.form_wheel.union_wait", (s.unionReadyAt - now + 19) / 20);
 		}
-		if (f != AstaForm.DEVIL_UNION && s.stamina < 20f && !p.getAbilities().instabuild) {
+		if (s.stamina < AstaConfig.FORM_MIN_STAMINA && !p.getAbilities().instabuild) {
 			return Component.translatable("message.projecthero.asta.no_stamina");
 		}
 		return null;

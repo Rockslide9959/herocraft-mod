@@ -34,6 +34,8 @@ public final class AntiMagic {
 	private static final List<BiPredicate<LivingEntity, DamageSource>> WIELDERS = new CopyOnWriteArrayList<>();
 	private static final List<Predicate<Entity>> MAGIC_PROJECTILES = new CopyOnWriteArrayList<>();
 	private static final List<Predicate<Entity>> CASTERS = new CopyOnWriteArrayList<>();
+	/** v0.18.8: told whenever a hit is found to cut through a magic shield ({@link #pierces} said yes). */
+	private static final List<java.util.function.Consumer<DamageSource>> PIERCE_LISTENERS = new CopyOnWriteArrayList<>();
 	private static final ThreadLocal<Integer> STRIKING = ThreadLocal.withInitial(() -> 0);
 
 	static {
@@ -55,6 +57,14 @@ public final class AntiMagic {
 	/** Projectiles that are spells (sliced apart by an anti-magic parry; their hits are magic). */
 	public static void registerMagicProjectile(Predicate<Entity> rule) {
 		MAGIC_PROJECTILES.add(rule);
+	}
+
+	/**
+	 * v0.18.8: {@code listener} hears of every hit that cuts through a magic shield (each shield asks {@link #pierces} only when it is
+	 * up, so a yes there is a shield broken). Asta counts these toward his unlocks. Register once, at init.
+	 */
+	public static void onPierce(java.util.function.Consumer<DamageSource> listener) {
+		PIERCE_LISTENERS.add(listener);
 	}
 
 	/** Attackers whose every hit is magic (sorcerers, ki users, magic mobs). */
@@ -79,8 +89,18 @@ public final class AntiMagic {
 		return STRIKING.get() > 0;
 	}
 
-	/** This hit cuts through magic shields and barriers. */
+	/** This hit cuts through magic shields and barriers. Ask it only when a shield is up: a yes is reported to {@link #onPierce}. */
 	public static boolean pierces(DamageSource source) {
+		boolean yes = piercesQuietly(source);
+		if (yes) {
+			for (java.util.function.Consumer<DamageSource> l : PIERCE_LISTENERS) {
+				l.accept(source);
+			}
+		}
+		return yes;
+	}
+
+	private static boolean piercesQuietly(DamageSource source) {
 		if (striking()) {
 			return true;
 		}

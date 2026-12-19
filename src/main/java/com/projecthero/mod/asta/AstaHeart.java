@@ -33,11 +33,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.7 the Inner Devil fight: once Asta's mastery reaches {@link AstaConfig#DEVIL_MASTERY}, picking Devil Union on the H wheel pulls him
+ * v0.18.7 the Inner Devil fight: once Asta has spent 30 minutes in the evolved Black Form (v0.18.8, {@link AstaUnlocks#heartOpen}),
+ * picking Devil Union on the H wheel pulls him
  * into a dark arena inside himself ({@code projecthero:asta_heart}, one slot per player {@link #SLOT_SPACING} blocks apart along X) to
  * face the Devil in his grimoire ({@link GrimoireDevil} with {@code inner = true}).
  * <ul>
- *   <li>Win: Devil Union unlocks and he is sent back where he stood.</li>
+ *   <li>Win: Devil Union unlocks and he is sent back where he stood, where the Union cutscene plays (v0.18.8, {@link AstaScenes#union}).</li>
  *   <li>Lose (he would have died): the death is cancelled, he goes home at half health and may try again after
  *   {@link AstaConfig#HEART_RETRY} ticks. Logging off or a crash mid-fight sends him home on his next join, also as a loss.</li>
  * </ul>
@@ -177,12 +178,12 @@ public final class AstaHeart {
 	/** He beat the Devil inside: Devil Union unlocks and he goes home. */
 	public static void win(ServerPlayer player) {
 		Session s = SESSIONS.remove(player.getUUID());
-		Asta.unlockDevilUnion(player);
+		Asta.unlockDevilUnion(player); // his at once; the scene below is the moment
 		player.displayClientMessage(Component.translatable("message.projecthero.asta.heart.win").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
-		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
-				Component.translatable("message.projecthero.asta.heart.win_title").withStyle(ChatFormatting.DARK_RED)));
 		returnHome(player);
 		cleanup(player.getServer(), s);
+		// v0.18.8: the Union cutscene once he's home and the world has loaded round him
+		AstaMoves.at(player, 20, AstaScenes::union);
 	}
 
 	/** The Devil won (or he left): home at half health, retry later. */

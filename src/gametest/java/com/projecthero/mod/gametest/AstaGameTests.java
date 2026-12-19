@@ -8,7 +8,12 @@ import com.projecthero.mod.asta.AstaMoves;
 import com.projecthero.mod.asta.AstaForm;
 import com.projecthero.mod.asta.AstaGrimoire;
 import com.projecthero.mod.asta.AstaItems;
+import com.projecthero.mod.asta.AstaScenes;
 import com.projecthero.mod.asta.AstaSword;
+import com.projecthero.mod.asta.AstaUnlocks;
+import com.projecthero.mod.asta.AstaUnlocks.Unlock;
+import com.projecthero.mod.asta.data.AstaState;
+import com.projecthero.mod.cinematic.Cinematics;
 import com.projecthero.mod.asta.entity.ArchivistBoss;
 import com.projecthero.mod.asta.entity.GrimoireDevil;
 import com.projecthero.mod.combat.AntiMagic;
@@ -25,9 +30,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.7 Asta: the grimoire refuses a powered player and wakes the Devil for a powerless one; beating the Devil grants the power;
- * the A-tier 60% cut (70% in Devil Union, and the Black forms' extra magic cut, and bypass damage never cut); anti-magic going through the Archivist's
- * Page Shield; the katana and the forms locked until their training milestones; Devil Union locked until the Inner Devil falls; the
- * Guidebook chapter; v0.18.7 rework: every move inside the user's A-tier damage bands, on paper and in play. Mock players aren't ticked, so the tests call the power's pieces directly; mocks are discarded at the end.
+ * anti-magic going through the Archivist's Page Shield; the Guidebook chapter. v0.18.8 revamp: the toughness per form (Base a Super
+ * Soldier ... Devil Union the A tier), each unlock's trigger, the save migration, Devil Union's stamina duration and cooldown, the parry's
+ * 5 s cooldown, and every move inside its form's damage band, on paper and in play. Mock players aren't ticked, so the tests call the power's pieces directly; mocks are discarded at the end.
  */
 public class AstaGameTests implements FabricGameTest {
 	private static ServerPlayer mock(GameTestHelper helper, double x, double z) {
@@ -95,30 +100,28 @@ public class AstaGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.8: Base 30% less (a Super Soldier), Black 45%, evolved 55%, Devil Union 60%; magic 0.2 / 0.15 / 0.15 in the Black forms. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void takesSixtyPercentLessAndSeventyInUnion(GameTestHelper helper) {
+	public void toughnessClimbsFormToForm(GameTestHelper helper) {
 		ServerPlayer p = asta(helper, 2, 2);
 		var src = helper.getLevel().damageSources();
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.generic()) - 0.4f) < 1.0e-4f, "A tier: 60% less");
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.magic()) - 0.4f) < 1.0e-4f, "magic: the same in Base");
-		Asta.setForm(p, AstaForm.BLACK_PARTIAL);
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.magic()) - 0.2f) < 1.0e-4f, "a Black form halves magic again (one factor)");
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.generic()) - 0.4f) < 1.0e-4f, "but not other damage");
-		Asta.setForm(p, AstaForm.BLACK_FULL);
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.magic()) - 0.15f) < 1.0e-4f, "the evolved two-wing form: stronger anti-magic");
-		helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - 0.4f) < 1.0e-4f, "the shared tier cut says 0.4");
-		Asta.unlockDevilUnion(p);
-		Asta.setForm(p, AstaForm.DEVIL_UNION);
-		helper.assertTrue(Math.abs(AstaDamage.factor(p, src.generic()) - 0.3f) < 1.0e-4f, "Devil Union: 70% less");
-		helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - 0.3f) < 1.0e-4f, "the shared tier cut says 0.3");
-		helper.assertTrue(AstaDamage.factor(p, src.genericKill()) == 1f, "/kill is never cut");
-		helper.assertTrue(AstaDamage.factor(p, src.fellOutOfWorld()) == 1f, "the void is never cut");
+		float[][] want = { { 0.7f, 0.7f }, { 0.55f, 0.2f }, { 0.45f, 0.15f }, { 0.4f, 0.15f } };
+		AstaUnlocks.grant(p, Unlock.UNION, false);
+		for (AstaForm f : AstaForm.values()) {
+			Asta.setForm(p, f);
+			float all = AstaDamage.factor(p, src.generic()), magic = AstaDamage.factor(p, src.magic());
+			helper.assertTrue(Math.abs(all - want[f.ordinal()][0]) < 1.0e-4f, f + " takes " + all + " of a hit, wants " + want[f.ordinal()][0]);
+			helper.assertTrue(Math.abs(magic - want[f.ordinal()][1]) < 1.0e-4f, f + " takes " + magic + " of magic, wants " + want[f.ordinal()][1]);
+			helper.assertTrue(Math.abs(com.projecthero.mod.combat.HeroToughness.takenFactor(p) - want[f.ordinal()][0]) < 1.0e-4f, f + ": the shared tier cut agrees");
+			helper.assertTrue(AstaDamage.factor(p, src.genericKill()) == 1f && AstaDamage.factor(p, src.fellOutOfWorld()) == 1f, f + ": /kill and the void are never cut");
+		}
+		helper.assertTrue(AstaConfig.BASE_TAKEN == com.projecthero.mod.supersoldier.SuperSoldierConfig.DAMAGE_TAKEN_FACTOR, "Base is as tough as a Super Soldier");
 		Asta.setForm(p, AstaForm.BASE);
 		p.setHealth(p.getMaxHealth());
 		float before = p.getHealth();
 		p.hurt(src.generic(), 10f);
 		float lost = before - p.getHealth();
-		helper.assertTrue(Math.abs(lost - 4f) < 0.05f, "a 10 hit takes 4 (took " + lost + ")");
+		helper.assertTrue(Math.abs(lost - 7f) < 0.05f, "a 10 hit takes 7 in Base (took " + lost + ")");
 		helper.assertTrue(com.projecthero.mod.combat.HeroToughness.fallImmune(p), "no fall damage");
 		Asta.revoke(p);
 		p.discard();
@@ -148,29 +151,241 @@ public class AstaGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** v0.18.8: a fresh Asta has Base and Demon-Slayer only; V never draws a sword he hasn't earned. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void katanaAndBlackFormsWaitForTraining(GameTestHelper helper) {
+	public void swordsAndFormsStartLocked(GameTestHelper helper) {
 		ServerPlayer p = asta(helper, 2, 2);
-		helper.assertFalse(Asta.katanaUnlocked(p), "no katana at first");
+		for (Unlock u : Unlock.values()) {
+			helper.assertFalse(AstaUnlocks.has(p, u), u + " starts locked");
+		}
 		for (int i = 0; i < 6; i++) {
-			helper.assertTrue(Asta.switchSword(p) != AstaSword.KATANA, "V never draws a locked katana");
+			helper.assertTrue(Asta.switchSword(p) == AstaSword.SLAYER, "V only has the Demon-Slayer");
 		}
-		helper.assertFalse(Asta.unlocked(p, AstaForm.BLACK_PARTIAL), "the Black Form waits for training");
-		Asta.setMastery(p, AstaConfig.PARTIAL_MASTERY);
-		helper.assertTrue(Asta.unlocked(p, AstaForm.BLACK_PARTIAL) && !Asta.unlocked(p, AstaForm.BLACK_FULL), "partial first");
-		Asta.setMastery(p, AstaConfig.KATANA_MASTERY);
-		helper.assertTrue(Asta.katanaUnlocked(p), "the katana at its milestone");
-		boolean drew = false;
-		for (int i = 0; i < 6 && !drew; i++) {
-			drew = Asta.switchSword(p) == AstaSword.KATANA;
-		}
-		helper.assertTrue(drew, "and V draws it now");
-		Asta.setMastery(p, AstaConfig.FULL_MASTERY);
-		helper.assertTrue(Asta.unlocked(p, AstaForm.BLACK_FULL), "the Black Form evolves later");
-		Asta.setForm(p, AstaForm.BASE);
+		helper.assertFalse(Asta.pickForm(p, AstaForm.BLACK_PARTIAL), "no Black Form yet");
+		helper.assertFalse(Asta.pickForm(p, AstaForm.DEVIL_UNION), "no Inner Devil fight yet");
 		Asta.nextForm(p);
-		helper.assertTrue(Asta.form(p) == AstaForm.BLACK_FULL, "once evolved, tapping H goes to the two-wing Black Form");
+		helper.assertTrue(Asta.form(p) == AstaForm.BASE, "tapping H stays in Base");
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8: Demon-Dweller after 25 magic attacks cancelled with Demon-Slayer drawn (not with another sword). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void dwellerAfterTwentyFiveCancels(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		for (int i = 0; i < AstaConfig.DWELLER_CANCELS - 1; i++) {
+			AstaUnlocks.cancelled(p);
+		}
+		helper.assertTrue(Asta.state(p).cancels == AstaConfig.DWELLER_CANCELS - 1 && !AstaUnlocks.has(p, Unlock.DWELLER), "24: not yet");
+		AstaUnlocks.cancelled(p);
+		helper.assertTrue(AstaUnlocks.has(p, Unlock.DWELLER), "the 25th cancel opens the grimoire");
+		helper.assertTrue(Asta.sword(p) == AstaSword.DWELLER, "and draws the new blade");
+		Asta.revoke(p);
+		ServerPlayer q = asta(helper, 3, 3);
+		Asta.setSword(q, AstaSword.DESTROYER);
+		AstaUnlocks.cancelled(q);
+		helper.assertTrue(Asta.state(q).cancels == 0, "only with the Demon-Slayer drawn");
+		Asta.revoke(q);
+		p.discard();
+		q.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8: the katana after 200 parries, one per parry window. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void katanaAfterTwoHundredParries(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		for (int i = 1; i < AstaConfig.KATANA_PARRIES; i++) {
+			AstaState n = Asta.state(p).copy();
+			n.parryUntil = 1000L + i * 200L;
+			p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+			AstaUnlocks.parried(p);
+			AstaUnlocks.parried(p); // a second spell in the same window counts nothing
+		}
+		helper.assertTrue(Asta.state(p).parries == AstaConfig.KATANA_PARRIES - 1 && !AstaUnlocks.has(p, Unlock.KATANA), "199 windows: not yet");
+		AstaState n = Asta.state(p).copy();
+		n.parryUntil = 999_999L;
+		p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+		AstaUnlocks.parried(p);
+		helper.assertTrue(AstaUnlocks.has(p, Unlock.KATANA) && Asta.swordUnlocked(p, AstaSword.KATANA), "the 200th parry: the katana");
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8: Demon-Destroyer when the Archivist falls near him while he is in a Black form (not in Base). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void destroyerFromTheArchivistInBlackForm(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		AstaUnlocks.archivistDown(p);
+		helper.assertFalse(AstaUnlocks.has(p, Unlock.DESTROYER), "not in Base");
+		AstaUnlocks.grant(p, Unlock.BLACK, false);
+		Asta.setForm(p, AstaForm.BLACK_PARTIAL);
+		ServerLevel level = helper.getLevel();
+		ArchivistBoss a = AstaItems.ARCHIVIST.create(level);
+		Vec3 at = helper.absoluteVec(new Vec3(4.5, 2.0, 4.5));
+		a.moveTo(at.x, at.y, at.z, 0f, 0f);
+		level.addFreshEntity(a);
+		a.hurt(level.damageSources().playerAttack(p), Float.MAX_VALUE);
+		a.kill();
+		helper.assertTrue(AstaUnlocks.has(p, Unlock.DESTROYER), "the Archivist fell to a Black-form Asta: Demon-Destroyer");
+		a.discard();
 		Asta.setForm(p, AstaForm.BASE);
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8: 100 kills, then a boss hit leaving him under 25% starts the awakening; cut short, the Black Form is still his, at half health. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void blackFormAwakensUnderAQuarterInABossFight(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+		ServerPlayer p = asta(helper, 2.5, 2.5);
+		for (int i = 0; i < AstaConfig.BLACK_KILLS - 1; i++) {
+			AstaUnlocks.kill(p);
+		}
+		AstaUnlocks.bossContact(p);
+		helper.assertFalse(AstaUnlocks.awakeningDue(p), "99 kills: not yet, even in a boss fight");
+		AstaUnlocks.kill(p);
+		helper.assertTrue(Asta.state(p).kills == AstaConfig.BLACK_KILLS, "100 kills counted");
+		net.minecraft.world.entity.monster.Husk boss = net.minecraft.world.entity.EntityType.HUSK.create(level);
+		boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200.0);
+		boss.setHealth(200f);
+		boss.setNoAi(true);
+		Vec3 bAt = helper.absoluteVec(new Vec3(4.5, 2.0, 2.5));
+		boss.moveTo(bAt.x, bAt.y, bAt.z, 0f, 0f);
+		level.addFreshEntity(boss);
+		helper.assertTrue(Asta.isBoss(boss), "a 200 HP mob counts as a boss");
+		p.setHealth(p.getMaxHealth() * 0.3f);
+		p.hurt(level.damageSources().mobAttack(boss), 8f);
+		helper.assertTrue("asta_awaken".equals(Cinematics.scene(p)), "the boss's hit under 25% started the awakening (scene " + Cinematics.scene(p)
+				+ ", health " + p.getHealth() + " / " + p.getMaxHealth() + ")");
+		Cinematics.stop(p);
+		helper.assertTrue(AstaUnlocks.has(p, Unlock.BLACK), "cut short, the Black Form is still his");
+		helper.assertTrue(Asta.form(p) == AstaForm.BLACK_PARTIAL, "and he stands in it");
+		helper.assertTrue(p.getHealth() >= p.getMaxHealth() * 0.5f - 0.01f, "at half health");
+		helper.assertFalse(AstaUnlocks.awakeningDue(p), "it happens once");
+		boss.discard();
+		Asta.setForm(p, AstaForm.BASE);
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8: the Black Form clock runs one tick per tick in the Black Form (none in Base); after 20 min, 300 anti-magic hits evolve it. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void evolvedAfterBlackTimeThenAntiMagic(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		AstaUnlocks.grant(p, Unlock.BLACK, false);
+		AstaUnlocks.antiMagic(p);
+		helper.assertTrue(Asta.state(p).antiMagic == 0, "anti-magic hits don't count before the 20 minutes");
+		AstaState s = Asta.state(p);
+		AstaUnlocks.tickClocks(p, s, AstaForm.BASE);
+		helper.assertTrue(s.blackTicks == 0, "no Black Form time in Base");
+		AstaUnlocks.tickClocks(p, s, AstaForm.BLACK_PARTIAL);
+		helper.assertTrue(s.blackTicks == 1, "one tick a tick in the Black Form");
+		s.blackTicks = AstaConfig.EVOLVED_BLACK_TICKS - 1;
+		AstaUnlocks.tickClocks(p, s, AstaForm.BLACK_PARTIAL);
+		AstaUnlocks.tickClocks(p, s, AstaForm.BLACK_PARTIAL);
+		helper.assertTrue(s.blackTicks == AstaConfig.EVOLVED_BLACK_TICKS, "the clock stops at 20 minutes");
+		AstaUnlocks.antiMagic(p);
+		AstaUnlocks.antiMagic(p); // the same tick: only one counts
+		helper.assertTrue(Asta.state(p).antiMagic == 1, "now they count, one every few ticks");
+		AstaState n = Asta.state(p).copy();
+		n.antiMagic = AstaConfig.EVOLVED_ANTI_MAGIC - 1;
+		p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+		helper.runAfterDelay(AstaConfig.ANTI_MAGIC_GAP + 1, () -> {
+			AstaUnlocks.antiMagic(p);
+			helper.assertTrue(AstaUnlocks.has(p, Unlock.EVOLVED), "the 300th hit evolves the Black Form");
+			helper.assertTrue(Asta.form(p) == AstaForm.BLACK_FULL, "with the second wing and flight at once");
+			Asta.setForm(p, AstaForm.BASE);
+			Asta.revoke(p);
+			p.discard();
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.8: an old save keeps everything: each v0.18.7 training milestone becomes its unlock, and the swords he could draw stay. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void oldSavesKeepTheirUnlocks(GameTestHelper helper) {
+		AstaState fresh = old(0, false);
+		helper.assertTrue(fresh.dweller && fresh.destroyer, "every old Asta keeps Dweller and Destroyer");
+		helper.assertFalse(fresh.black || fresh.katana || fresh.evolved || fresh.devilUnion, "no training: no forms");
+		AstaState partial = old(AstaConfig.OLD_PARTIAL, false);
+		helper.assertTrue(partial.black && !partial.katana && !partial.evolved, "150: the Black Form");
+		AstaState katana = old(AstaConfig.OLD_KATANA, false);
+		helper.assertTrue(katana.black && katana.katana && !katana.evolved, "300: and the katana");
+		AstaState full = old(AstaConfig.OLD_FULL, false);
+		helper.assertTrue(full.evolved && !AstaUnlocks.heartOpen(full), "450: the evolved form, the Inner Devil still shut");
+		AstaState devil = old(AstaConfig.OLD_DEVIL, false);
+		helper.assertTrue(AstaUnlocks.heartOpen(devil), "700: the Inner Devil fight stays open");
+		AstaState union = old(0, true);
+		helper.assertTrue(union.devilUnion && union.black && union.evolved, "Devil Union won: everything before it too");
+		helper.assertTrue(union.copy().devilUnion && union.copy().dweller, "and it survives a save");
+		AstaState nu = new AstaState();
+		nu.hasPower = true;
+		helper.assertFalse(AstaState.fromTag(nu.toTag()).dweller, "a new save is never migrated");
+		net.minecraft.nbt.CompoundTag none = new net.minecraft.nbt.CompoundTag();
+		none.putInt("mastery", 999);
+		helper.assertFalse(AstaState.fromTag(none).black, "someone who isn't Asta gets nothing");
+		helper.succeed();
+	}
+
+	private static AstaState old(int mastery, boolean devil) {
+		net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+		t.putBoolean("has_power", true);
+		t.putInt("mastery", mastery);
+		t.putBoolean("katana", mastery >= 300);
+		t.putBoolean("devil_union", devil);
+		t.putInt("form", 0);
+		return AstaState.fromTag(t);
+	}
+
+	/** v0.18.8: Devil Union drains 4 stamina a second (0.2 a tick) where Base regains 9 (0.45); empty, it ends with a 90 s cooldown. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void devilUnionLastsAsLongAsHisStamina(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		AstaUnlocks.grant(p, Unlock.UNION, false);
+		Asta.setStamina(p, 50f);
+		Asta.tick(p);
+		float base = Asta.stamina(p);
+		helper.assertTrue(Math.abs(base - 50f - AstaConfig.STAMINA_REGEN / 20f) < 1.0e-3f, "Base regains 0.45 a tick (" + base + ")");
+		helper.assertTrue(Asta.pickForm(p, AstaForm.DEVIL_UNION) && Asta.inUnion(p), "Devil Union entered");
+		float before = Asta.stamina(p);
+		Asta.tick(p);
+		float step = before - Asta.stamina(p);
+		helper.assertTrue(Math.abs(step - AstaConfig.UNION_DRAIN / 20f) < 1.0e-3f, "Union burns 0.2 a tick (burned " + step + ")");
+		helper.assertTrue(Math.abs(AstaConfig.STAMINA_MAX / AstaConfig.UNION_DRAIN - 25f) < 1.0e-3f, "about 25 s from a full bar");
+		Asta.setStamina(p, 0.1f);
+		Asta.tick(p);
+		helper.assertTrue(Asta.form(p) == AstaForm.BASE, "empty: back to Base");
+		long wait = Asta.state(p).unionReadyAt - p.level().getGameTime();
+		helper.assertTrue(wait == AstaConfig.UNION_COOLDOWN && AstaConfig.UNION_COOLDOWN == 90 * 20, "a 90 s cooldown (" + wait + ")");
+		Asta.setStamina(p, 100f);
+		helper.assertFalse(Asta.pickForm(p, AstaForm.DEVIL_UNION), "refused while it cools down");
+		Asta.revoke(p);
+		p.discard();
+		helper.succeed();
+	}
+
+	/** v0.18.8 (user): the parry has a 5 s cooldown with every sword; the dodge keeps its own short one. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void parryHasAFiveSecondCooldown(GameTestHelper helper) {
+		ServerPlayer p = asta(helper, 2, 2);
+		AstaUnlocks.grant(p, Unlock.KATANA, false);
+		for (AstaSword w : new AstaSword[] { AstaSword.SLAYER, AstaSword.KATANA }) {
+			Asta.setSword(p, w);
+			Asta.clearCooldowns(p);
+			Asta.setStamina(p, 100f);
+			AstaMoves.use(p, "parry");
+			helper.assertTrue(Asta.cooldownRemaining(p, "parry") == 100, "with " + w + " the parry waits 100 ticks (" + Asta.cooldownRemaining(p, "parry") + ")");
+			helper.assertTrue(Asta.cooldownRemaining(p, "dodge") == 0, "the dodge doesn't share it");
+			AstaMoves.use(p, "dodge");
+			int dodge = Asta.cooldownRemaining(p, "dodge");
+			helper.assertTrue(dodge > 0 && dodge <= AstaConfig.CD_DODGE * 1.2f, "the dodge keeps its own short cooldown (" + dodge + ")");
+		}
 		Asta.revoke(p);
 		p.discard();
 		helper.succeed();
@@ -179,11 +394,16 @@ public class AstaGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void devilUnionWaitsForTheInnerDevil(GameTestHelper helper) {
 		ServerPlayer p = asta(helper, 2, 2);
-		Asta.setMastery(p, AstaConfig.DEVIL_MASTERY - 1);
-		helper.assertFalse(Asta.pickForm(p, AstaForm.DEVIL_UNION), "not enough training: nothing happens");
+		AstaUnlocks.grant(p, Unlock.EVOLVED, false);
+		AstaState s = Asta.state(p);
+		s.evolvedTicks = AstaConfig.UNION_EVOLVED_TICKS - 1;
+		helper.assertFalse(Asta.pickForm(p, AstaForm.DEVIL_UNION), "a tick short of 30 minutes evolved: nothing happens");
 		helper.assertTrue(Asta.form(p) != AstaForm.DEVIL_UNION && !Asta.unlocked(p, AstaForm.DEVIL_UNION), "Devil Union stays locked");
-		Asta.setMastery(p, AstaConfig.MASTERY_MAX);
-		helper.assertFalse(Asta.unlocked(p, AstaForm.DEVIL_UNION), "training alone never unlocks it");
+		AstaUnlocks.tickClocks(p, s, AstaForm.BLACK_PARTIAL);
+		helper.assertTrue(s.evolvedTicks == AstaConfig.UNION_EVOLVED_TICKS - 1, "only time in the evolved form counts");
+		AstaUnlocks.tickClocks(p, s, AstaForm.BLACK_FULL);
+		helper.assertTrue(Asta.heartOpen(p), "30 minutes evolved: the Inner Devil fight opens");
+		helper.assertFalse(Asta.unlocked(p, AstaForm.DEVIL_UNION), "time alone never unlocks it");
 		GrimoireDevil inner = devil(helper, p, true);
 		helper.assertTrue(inner.getMaxHealth() == GrimoireDevil.INNER_HP, "the Devil within is far tougher");
 		inner.hurt(helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
@@ -194,32 +414,44 @@ public class AstaGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.18.7 rework (user: "way too much damage"): every row of the table sits in its band, for every sword; Devil Union a little over at most, never past 60. */
+	/**
+	 * v0.18.8 (user: Base like a Super Soldier, Devil Union the A tier): every row sits inside its form's band, for every sword, never past
+	 * 60, and every move climbs form to form.
+	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyMoveIsInsideItsBand(GameTestHelper helper) {
 		for (AstaDamageTable.Row r : AstaDamageTable.Row.values()) {
 			boolean any = false;
+			float last = 0f;
 			for (AstaForm f : AstaForm.values()) {
 				if (!r.has(f)) {
 					continue;
 				}
 				any = true;
 				float t = r.total(f);
-				float max = r.band.max(f);
-				helper.assertTrue(t >= r.band.lo && t <= max, r + " in " + f + " is " + t + ", outside " + r.band + " " + r.band.lo + "-" + max);
+				float lo = r.band.lo(f), max = r.band.max(f);
+				helper.assertTrue(t >= lo && t <= max, r + " in " + f + " is " + t + ", outside " + r.band + " " + lo + "-" + max);
 				helper.assertTrue(max <= 60f, "nothing past 60");
-				helper.assertTrue(f == AstaForm.DEVIL_UNION || max == r.band.hi, "only Devil Union may go over a band's top");
+				helper.assertTrue(t > last, r + " gets stronger form to form (" + f + " " + t + " after " + last + ")");
+				last = t;
 				for (AstaSword w : AstaSword.values()) {
 					float cap = new AstaDamageTable.Cast(r, f, w, 0f).cap;
-					helper.assertTrue(cap <= max && cap >= r.band.lo * 0.9f, r + " with " + w + " in " + f + " is " + cap);
+					helper.assertTrue(cap <= max && cap >= lo * 0.9f - 1.0e-4f, r + " with " + w + " in " + f + " is " + cap);
 				}
 				helper.assertTrue(new AstaDamageTable.Cast(r, f, AstaSword.DWELLER, 999f).cap <= max, "stored magic never lifts a move out of its band");
 			}
 			helper.assertTrue(any, r + " belongs to some form");
 		}
-		helper.assertTrue(AstaDamageTable.Band.REGULAR.lo == 15f && AstaDamageTable.Band.REGULAR.hi == 24f && AstaDamageTable.Band.AOE.lo == 11f
-				&& AstaDamageTable.Band.AOE.hi == 18f && AstaDamageTable.Band.STRONG.lo == 22f && AstaDamageTable.Band.STRONG.hi == 28f
-				&& AstaDamageTable.Band.ULTIMATE.hi == 60f, "the user's bands");
+		// the user's numbers: Base like a Super Soldier, Devil Union today's A-tier column
+		helper.assertTrue(AstaDamageTable.Row.COMBO_1.total(AstaForm.BASE) == 6f && AstaDamageTable.Row.COMBO_3.total(AstaForm.BASE) == 10f
+				&& AstaDamageTable.Row.THRUST.total(AstaForm.BASE) == 10f && AstaDamageTable.Row.RETURN.total(AstaForm.BASE) == 14f, "Base row");
+		helper.assertTrue(AstaDamageTable.Row.COMBO_3.total(AstaForm.BLACK_PARTIAL) == 14f && AstaDamageTable.Row.METEOR_STORM.total(AstaForm.BLACK_PARTIAL) == 35f, "Black row");
+		helper.assertTrue(AstaDamageTable.Row.COMBO_3.total(AstaForm.BLACK_FULL) == 18f && AstaDamageTable.Row.METEOR_STORM.total(AstaForm.BLACK_FULL) == 45f, "evolved row");
+		helper.assertTrue(AstaDamageTable.Row.COMBO_3.total(AstaForm.DEVIL_UNION) == 24f && AstaDamageTable.Row.ANNIHILATION.total(AstaForm.DEVIL_UNION) == 60f, "Union row");
+		AstaForm u = AstaForm.DEVIL_UNION;
+		helper.assertTrue(AstaDamageTable.Band.REGULAR.lo(u) == 15f && AstaDamageTable.Band.REGULAR.max(u) == 24f && AstaDamageTable.Band.AOE.lo(u) == 11f
+				&& AstaDamageTable.Band.AOE.max(u) == 18f && AstaDamageTable.Band.STRONG.lo(u) == 22f && AstaDamageTable.Band.STRONG.max(u) == 28f
+				&& AstaDamageTable.Band.ULTIMATE.max(u) == 60f, "Devil Union keeps the user's A-tier bands");
 		helper.succeed();
 	}
 
@@ -234,7 +466,9 @@ public class AstaGameTests implements FabricGameTest {
 		ServerLevel level = helper.getLevel();
 		ServerPlayer p = asta(helper, 2.5, 4.5);
 		p.setGameMode(GameType.CREATIVE); // no stamina cost
-		Asta.setMastery(p, AstaConfig.MASTERY_MAX);
+		for (Unlock u : Unlock.values()) {
+			AstaUnlocks.grant(p, u, false);
+		}
 		net.minecraft.world.entity.monster.Husk dummy = net.minecraft.world.entity.EntityType.HUSK.create(level);
 		dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000.0);
 		dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0.0);
