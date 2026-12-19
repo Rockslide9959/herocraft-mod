@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.viltrumite.ViltrumKind;
+import com.projecthero.mod.viltrumite.ViltrumiteBossEntity;
 import com.projecthero.mod.viltrumite.ViltrumiteEntity;
 
 import net.minecraft.client.model.PlayerModel;
@@ -22,6 +23,16 @@ import net.minecraft.world.phys.Vec3;
  * by Hozaai (https://www.planetminecraft.com/skin/viltrumite-bucketblob/, credited there to velvet on NameMC): sixteen faces for the
  * soldiers ({@code viltrumite_0..15}), one skin per named one. Poses come from the entity ({@link ViltrumiteEntity#pose}) and ease
  * across; flying fast tips the body along its motion (the Superman line), hovering lets the legs hang.
+ * <p>
+ * v0.18.8: also the six named bosses with PlanetMinecraft skins ({@link #PLAYER_MODEL_BOSSES}), drawn at their boss size
+ * ({@link ViltrumKind#scale}: Thragg 1.55x, Kregg 1.15x, Conquest 1.12x). Skins, in {@code textures/entity/viltrumite/<id>.png}:
+ * Thragg https://www.planetminecraft.com/skin/thragg-invincible-6975719/,
+ * Conquest https://www.planetminecraft.com/skin/conquest-invincible-6560497/,
+ * Kregg https://www.planetminecraft.com/skin/general-kregg-invincible/ (slim arms),
+ * Lucan https://www.planetminecraft.com/skin/lucan-invincible/,
+ * Anissa https://www.planetminecraft.com/skin/anissa-invincible-6250097/ (slim arms),
+ * Vidor https://www.planetminecraft.com/skin/vidor-invincible/.
+ * The Scout and Thula stay on their GeckoLib rigs ({@link ViltrumiteBossRenderer}).
  */
 public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, ViltrumiteRenderer.Model> {
 	private static final ResourceLocation[] SKINS = new ResourceLocation[ViltrumiteEntity.VARIANTS];
@@ -30,6 +41,9 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 			SKINS[i] = ProjectHeroMod.id("textures/entity/viltrumite/viltrumite_" + i + ".png");
 		}
 	}
+	/** v0.18.8: the bosses drawn on the player model with a PlanetMinecraft skin (the rest are on {@link ViltrumiteBossRenderer}). */
+	public static final java.util.Set<ViltrumKind> PLAYER_MODEL_BOSSES = java.util.EnumSet.of(ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.VIDOR,
+			ViltrumKind.KREGG, ViltrumKind.CONQUEST, ViltrumKind.THRAGG);
 	private final Model wide, slim;
 
 	public ViltrumiteRenderer(EntityRendererProvider.Context ctx) {
@@ -51,12 +65,14 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 	@Override
 	public void render(ViltrumiteEntity v, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		model = v.slim() ? slim : wide;
+		shadowRadius = 0.5f * (boss(v) ? v.kind().scale() : 1f);
 		super.render(v, yaw, partial, pose, buffers, light);
 	}
 
 	@Override
 	protected void scale(ViltrumiteEntity v, PoseStack pose, float partial) {
-		float s = v.kind() == ViltrumKind.KREGG || v.kind() == ViltrumKind.THRAGG ? 1.0f : v.kind() == ViltrumKind.CONQUEST ? 0.98f : 0.9375f;
+		// the bosses at their boss size (the hit box grows with it), everyone else a touch under a player
+		float s = boss(v) ? v.kind().scale() * 0.9375f : 0.9375f;
 		pose.scale(s, s, s);
 	}
 
@@ -74,9 +90,14 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 			pose.mulPose(Axis.XP.rotationDegrees(lean));
 			pose.translate(0, -0.9, 0);
 		}
-		if (v.pose() != ViltrumiteEntity.POSE_DIVE && v.tickCount > 0) {
+		if (p != ViltrumiteEntity.POSE_DIVE && !(boss(v) && p == ViltrumiteEntity.POSE_KNEEL) && v.tickCount > 0) {
 			pose.translate(0, Mth.sin((v.tickCount + partial) * 0.08f) * 0.04f, 0); // the hover bob
 		}
+	}
+
+	/** A named boss on the player model (the Scout and Thula are drawn by {@link ViltrumiteBossRenderer}). */
+	static boolean boss(ViltrumiteEntity v) {
+		return v instanceof ViltrumiteBossEntity;
 	}
 
 	/** The player model with the Viltrumite poses laid over it. */
@@ -87,8 +108,13 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 
 		@Override
 		public void setupAnim(ViltrumiteEntity v, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch) {
-			super.setupAnim(v, 0f, 0f, age, headYaw, headPitch);
 			int p = v.pose();
+			if (boss(v)) {
+				// as on the bosses' old rigs: the head looks where he dives, bows when he kneels
+				headYaw = Mth.clamp(headYaw, -60f, 60f);
+				headPitch = p == ViltrumiteEntity.POSE_DIVE ? -50f : p == ViltrumiteEntity.POSE_KNEEL ? 30f : Mth.clamp(headPitch, -45f, 45f);
+			}
+			super.setupAnim(v, 0f, 0f, age, headYaw, headPitch);
 			float[] a = ViltrumitePoses.arms(p, age); // v0.18.8: the table moved to ViltrumitePoses (the bosses' rigs use it too)
 			rightArm.xRot = a[0];
 			rightArm.yRot = a[1];

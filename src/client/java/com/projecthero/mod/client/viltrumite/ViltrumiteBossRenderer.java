@@ -25,7 +25,8 @@ import software.bernie.geckolib.model.data.EntityModelData;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 /**
- * v0.18.8: the named Viltrumites on GeckoLib. Each has its own rig ({@code geo/viltrumite/<id>.geo.json}, made by
+ * v0.18.8: the Scout and Thula on GeckoLib (the other six named ones moved to the player model with PlanetMinecraft skins,
+ * {@link ViltrumiteRenderer#PLAYER_MODEL_BOSSES}; their rigs are gone, so the loops below skip them). Each has its own rig ({@code geo/viltrumite/<id>.geo.json}, made by
  * {@code scratchpad/viltrumite_v0188/gen_viltrumite_boss_models.js}): the player shape with the v0.18.7 skin's UVs plus capes, hair,
  * beards, pauldrons, Conquest's armour and Thragg's Grand Regent cape. No keyframed clips: the bones are posed every frame from the
  * entity's synced pose id ({@link ViltrumitePoses}, the same table the soldiers use), the head follows the look, the cape streams
@@ -48,7 +49,7 @@ public class ViltrumiteBossRenderer extends GeoEntityRenderer<ViltrumiteBossEnti
 		private static final ResourceLocation ANIM = ProjectHeroMod.id("animations/viltrumite_boss.animation.json");
 		static {
 			for (ViltrumKind k : ViltrumKind.values()) {
-				if (k != ViltrumKind.REGULAR) {
+				if (k != ViltrumKind.REGULAR && !ViltrumiteRenderer.PLAYER_MODEL_BOSSES.contains(k)) {
 					GEO.put(k, ProjectHeroMod.id("geo/viltrumite/" + file(k) + ".geo.json"));
 					TEX.put(k, ProjectHeroMod.id("textures/entity/viltrumite/boss/" + file(k) + ".png"));
 				}
