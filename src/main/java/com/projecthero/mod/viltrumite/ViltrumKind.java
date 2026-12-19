@@ -15,7 +15,7 @@ public enum ViltrumKind {
 	ANISSA("anissa", 1200, 18, 8, 26, 0.64, 0.07f, true, 5),
 	LUCAN("lucan", 900, 18, 8, 26, 0.6, 0.08f, false, 10),
 	VIDOR("vidor", 900, 18, 8, 26, 0.6, 0.08f, false, 10),
-	KREGG("kregg", 1800, 20, 10, 32, 0.5, 0.06f, false, 15),
+	KREGG("kregg", 1800, 20, 10, 32, 0.5, 0.06f, true, 15), // v0.18.8: slim because his PlanetMinecraft skin has slim arms
 	THULA("thula", 1300, 16, 8, 24, 0.72, 0.07f, true, 18),
 	CONQUEST("conquest", 2600, 22, 12, 34, 0.6, 0.05f, false, 22),
 	THRAGG("thragg", 3200, 24, 12, 38, 0.66, 0.04f, false, -1);
