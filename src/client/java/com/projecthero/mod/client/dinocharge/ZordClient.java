@@ -16,6 +16,7 @@ public final class ZordClient {
 	public static void initialize() {
 		EntityRendererRegistry.register(DinoChargeEntities.ZORD, ZordRenderers.ZordRenderer::new);
 		EntityRendererRegistry.register(DinoChargeEntities.MEGAZORD, ZordRenderers.MegazordRenderer::new);
+		ZordCamera.initialize(); // v0.18.8 the chase camera
 	}
 
 	/** A Ranger riding a Zord sits upright with the hands forward on the controls; on the Megazord's shoulders they brace. */

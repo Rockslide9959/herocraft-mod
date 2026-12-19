@@ -1,0 +1,389 @@
+// TEMP-HARNESS copy (v0.18.8 Megazord chase camera: pilot walking, turning, attacking, near a wall, F5 front, a T-Rex Zord in F5).
+//   node scratchpad/megazord_cam_harness_v0188.js install
+//   write run/mzcam.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/megazord_cam_harness_v0188.js remove
+//   node scratchpad/megazord_cam_film_v0188.js "<out dir>"
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.zord.MegazordEntity;
+import com.projecthero.mod.dinocharge.zord.ZordEntity;
+import com.projecthero.mod.dinocharge.zord.Zords;
+import com.projecthero.mod.hero.AbilitySlot;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/mzcam.flag = "<out dir>". */
+public final class MegazordCamHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, rec;
+	private static int recFrom, recN, recEvery = 2;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static float turnPerTick, pitchTarget = Float.NaN;
+	private static int turnUntil;
+	private static final List<BlockPos> WALL = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("mzcam.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(MegazordCamHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "mzcam-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name + " cam=" + mc.options.getCameraType() + " vehicle=" + mc.player.getVehicle());
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 999999, 4, false, false));
+		base = p.blockPosition();
+		for (int cx = (base.getX() - 96) >> 4; cx <= (base.getX() + 96) >> 4; cx++) {
+			for (int cz = (base.getZ() - 96) >> 4; cz <= (base.getZ() + 96) >> 4; cz++) {
+				level.setChunkForced(cx, cz, true);
+			}
+		}
+		// some scenery: a few stone pillars to the north to walk past
+		for (int i = 0; i < 6; i++) {
+			int x = base.getX() + (i % 2 == 0 ? -9 : 9), z = base.getZ() - 20 - i * 9;
+			for (int y = 0; y < 8 + i * 2; y++) {
+				level.setBlockAndUpdate(new BlockPos(x, base.getY() + y, z), i % 3 == 0 ? Blocks.OAK_LOG.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState());
+			}
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void become(ServerPlayer p, Energem e) {
+		Zords.onLeave(p);
+		if (Rangers.hasPower(p) && Rangers.energem(p) != e) {
+			Rangers.revoke(p);
+		}
+		if (!Rangers.hasPower(p)) {
+			Rangers.grant(p, e);
+		}
+		if (!Rangers.transformed(p)) {
+			Rangers.transform(p);
+		}
+		long now = p.level().getGameTime();
+		Rangers.edit(p, n -> {
+			n.formChangeAt = now - 200L;
+			n.vals.remove(Zords.V_READY);
+			n.abilityReadyAt.clear();
+		});
+	}
+
+	private static void dummies(ServerPlayer p, Vec3 at) {
+		double[][] spots = { { 0, -14 }, { -5, -18 }, { 5, -18 }, { 0, -24 } };
+		for (double[] s : spots) {
+			IronGolem g = EntityType.IRON_GOLEM.create(p.serverLevel());
+			g.setNoAi(true);
+			g.moveTo(at.x + s[0], base.getY(), at.z + s[1], 0f, 0f);
+			g.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(4000);
+			g.setHealth(4000);
+			p.serverLevel().addFreshEntity(g);
+		}
+	}
+
+	/** A stone wall {@code back} blocks behind the Megazord (relative to where it faces), 26 wide and 32 tall. */
+	private static void wall(ServerPlayer p, double back) {
+		MegazordEntity mz = Zords.megazordOf(p);
+		ServerLevel level = p.serverLevel();
+		for (BlockPos b : WALL) {
+			level.setBlockAndUpdate(b, Blocks.AIR.defaultBlockState());
+		}
+		WALL.clear();
+		if (mz == null || back <= 0) {
+			return;
+		}
+		float yaw = mz.getYRot() * Mth.DEG_TO_RAD;
+		Vec3 fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
+		Vec3 right = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+		Vec3 c = mz.position().subtract(fwd.scale(back));
+		for (int w = -13; w <= 13; w++) {
+			for (int y = 0; y < 32; y++) {
+				Vec3 q = c.add(right.scale(w));
+				BlockPos b = BlockPos.containing(q.x, base.getY() + y, q.z);
+				if (level.getBlockState(b).isAir()) {
+					level.setBlockAndUpdate(b, Blocks.POLISHED_ANDESITE.defaultBlockState());
+					WALL.add(b);
+				}
+			}
+		}
+		System.out.println("[HARNESS] wall at " + back + " behind, " + WALL.size() + " blocks");
+	}
+
+	private static void forward(Minecraft mc, boolean on) {
+		KeyMapping.set(mc.options.keyUp.getDefaultKey(), on);
+		mc.options.keyUp.setDown(on);
+	}
+
+	private static void turn(int from, int ticks, float degrees) {
+		at(from, () -> {
+			turnPerTick = degrees / ticks;
+			turnUntil = from + ticks;
+		});
+	}
+
+	private static int now;
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		at(t, () -> server(mc, p -> {
+			become(p, Energem.RED_ENERGEM);
+			ZordEntity z = Zords.summon(p);
+			if (z != null) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+				Zords.mount(p, z);
+			}
+		}));
+		at(t + 4, () -> server(mc, p -> {
+			System.out.println("[HARNESS] demo zords " + Zords.spawnDemoZords(p));
+			for (ZordEntity z : p.serverLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(40))) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+			}
+		}));
+		// 1: the T-Rex Zord in F5 (vanilla put the camera in its tail)
+		at(t + 20, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(t + 26, () -> shot(mc, "zord_first_person"));
+		at(t + 28, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		at(t + 34, () -> shot(mc, "zord_f5_back"));
+		at(t + 36, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		at(t + 42, () -> shot(mc, "zord_f5_front"));
+		at(t + 44, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			record("zord_ride", t + 44, 2);
+			mc.gui.getChat().clearMessages(false);
+		});
+		turn(t + 60, 30, 90f);
+		turn(t + 90, 30, -90f);
+		at(t + 120, () -> {
+			rec = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON); // the Megazord switches it to third person itself
+		});
+		// 2: form the Megazord
+		at(t + 124, () -> server(mc, Zords::callFormation));
+		int m = t + 270;
+		at(m - 4, () -> server(mc, p -> {
+			MegazordEntity mz = Zords.megazordOf(p);
+			System.out.println("[HARNESS] megazord " + mz + " vehicle " + p.getVehicle());
+			if (mz != null) {
+				dummies(p, mz.position());
+			}
+		}));
+		at(m, () -> {
+			mc.gui.getChat().clearMessages(false);
+			shot(mc, "megazord_aboard");
+		});
+		// 3: the pilot's film: walk, turn, attack, look about
+		at(m + 2, () -> {
+			record("megazord_pilot", m + 2, 2);
+			forward(mc, true);
+		});
+		at(m + 40, () -> forward(mc, false));
+		at(m + 44, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_1, true, false)));
+		at(m + 46, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_1, false, false)));
+		at(m + 70, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_2, true, false)));
+		at(m + 72, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_2, false, false)));
+		turn(m + 120, 40, 120f);
+		at(m + 160, () -> pitchTarget = 35f);
+		at(m + 175, () -> shot(mc, "megazord_look_down"));
+		at(m + 180, () -> pitchTarget = -35f);
+		at(m + 195, () -> shot(mc, "megazord_look_up"));
+		at(m + 200, () -> pitchTarget = 5f);
+		turn(m + 205, 40, -120f);
+		at(m + 245, () -> forward(mc, true));
+		at(m + 265, () -> forward(mc, false));
+		at(m + 268, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_3, true, false)));
+		at(m + 270, () -> server(mc, p -> Zords.handleKey(p, AbilitySlot.SLOT_3, false, false)));
+		at(m + 300, () -> rec = null);
+		at(m + 302, () -> shot(mc, "megazord_after"));
+		// 4: near a wall: 11 blocks behind (camera pulls in), then 4 (mech hidden), then gone (eases back out)
+		int w = m + 310;
+		at(w, () -> {
+			server(mc, p -> wall(p, 11));
+			record("megazord_wall", w, 2);
+		});
+		at(w + 30, () -> shot(mc, "megazord_wall_11"));
+		turn(w + 34, 30, 40f);
+		turn(w + 64, 30, -40f);
+		at(w + 96, () -> server(mc, p -> wall(p, 4)));
+		at(w + 120, () -> shot(mc, "megazord_wall_4"));
+		at(w + 124, () -> server(mc, p -> wall(p, 0)));
+		at(w + 170, () -> rec = null);
+		at(w + 172, () -> shot(mc, "megazord_wall_gone"));
+		// 5: F5 in front, and F5 again (first person stays third person aboard)
+		at(w + 176, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		at(w + 184, () -> shot(mc, "megazord_f5_front"));
+		at(w + 186, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		at(w + 194, () -> shot(mc, "megazord_f5_first_becomes_back"));
+		// 6: split; the camera returns to what it was
+		at(w + 196, () -> server(mc, p -> {
+			MegazordEntity mz = Zords.megazordOf(p);
+			if (mz != null) {
+				Zords.split(mz, true);
+			}
+		}));
+		at(w + 260, () -> shot(mc, "after_split"));
+		at(w + 266, () -> {
+			System.out.println("[HARNESS] done cam=" + mc.options.getCameraType());
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(MegazordCamHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(10);
+			mc.resizeDisplay();
+			server(mc, MegazordCamHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		now = s;
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		if (s < turnUntil) {
+			mc.player.setYRot(mc.player.getYRot() + turnPerTick);
+		}
+		if (!Float.isNaN(pitchTarget)) {
+			mc.player.setXRot(Mth.lerp(0.25f, mc.player.getXRot(), pitchTarget));
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("MZCAM_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

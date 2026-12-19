@@ -128,7 +128,7 @@ public final class ZordRenderers {
 
 		@Override
 		public boolean shouldRender(MegazordEntity e, Frustum f, double x, double y, double z) {
-			return true;
+			return !ZordCamera.hideMech(e); // v0.18.8: not while a wall has pulled your camera into it
 		}
 
 		@Override
@@ -138,7 +138,9 @@ public final class ZordRenderers {
 
 		@Override
 		public void render(MegazordEntity mz, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-			super.render(mz, yaw, partial, pose, buffers, light);
+			if (!ZordCamera.hideMech(mz)) { // v0.18.8: vanilla draws your own vehicle whatever shouldRender says (the beams still show)
+				super.render(mz, yaw, partial, pose, buffers, light);
+			}
 			if (mz.hasFlag(MegazordEntity.FLAG_BEAM)) {
 				Entity pilot = mz.getControllingPassenger();
 				if (pilot == null || !BeamClashClient.hides(pilot)) {
