@@ -138,16 +138,21 @@ public class ViltrumiteFlightGameTests implements FabricGameTest {
 		});
 	}
 
-	/** v0.18.8: Thula's Braid Lash: it names its target for the client, closes in, and the blade lands once for about her punch. */
+	/**
+	 * v0.18.8: Thula's Braid Lash: it names its target for the client and the blade lands once, for about her punch, from 3.5 blocks. Her AI
+	 * is off and the test steps the move itself (a neighbour's mock player would otherwise draw her threat mid-lash).
+	 */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void thulaBraidLashHitsFromAFewBlocks(GameTestHelper helper) {
 		helper.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 		ViltrumiteBossEntity thula = ViltrumiteMod.boss(ViltrumKind.THULA).create(helper.getLevel());
 		thula.moveTo(helper.absoluteVec(new Vec3(1.5, 2, 1.5)), 0f, 0f);
+		thula.setNoAi(true);
+		thula.setNoGravity(true);
 		thula.setPersistenceRequired();
 		helper.getLevel().addFreshEntity(thula);
 		Husk h = EntityType.HUSK.create(helper.getLevel());
-		h.moveTo(helper.absoluteVec(new Vec3(5.5, 2, 5.5)), 0f, 0f);
+		h.moveTo(helper.absoluteVec(new Vec3(4.0, 2, 4.0)), 0f, 0f);
 		h.setNoAi(true);
 		h.setPersistenceRequired();
 		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
@@ -160,8 +165,9 @@ public class ViltrumiteFlightGameTests implements FabricGameTest {
 		float[] last = { h.getHealth() }, worst = { 0 };
 		for (int i = 1; i <= ViltrumiteBossEntity.LASH_END + 4; i++) {
 			helper.runAfterDelay(i, () -> {
-				if (thula.getTarget() != h) {
-					thula.setTarget(h);
+				if (thula.busyForTest()) {
+					thula.actT++;
+					thula.tickSpecial(h);
 				}
 				named[0] |= thula.lashTarget() == h.getId();
 				float now = h.getHealth();
