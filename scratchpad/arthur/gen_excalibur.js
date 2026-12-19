@@ -179,9 +179,11 @@ for (const [y0, y1, hw] of sections) {
 }
 
 // ------------------------------------------------------------------ display (upright model: every z rotation gets -45)
+// v0.18.8 (players: "the hand is around the cross guard"): both hand translations 2 px higher up the blade (scaled), so the fist
+// closes on the grip and the guard sits in front of it.
 const display = {
-	thirdperson_righthand: { rotation: [0, -90, 10], translation: [0, 5.0, 0.5], scale: [0.66, 0.66, 0.66] },
-	firstperson_righthand: { rotation: [0, -90, -20], translation: [1.13, 3.6, 1.13], scale: [0.5, 0.5, 0.5] },
+	thirdperson_righthand: { rotation: [0, -90, 10], translation: [0, 7.0, 0.5], scale: [0.66, 0.66, 0.66] },
+	firstperson_righthand: { rotation: [0, -90, -20], translation: [1.13, 5.0, 1.13], scale: [0.5, 0.5, 0.5] },
 	ground: { rotation: [0, 0, -45], translation: [0, 2, 0], scale: [0.36, 0.36, 0.36] },
 	fixed: { rotation: [0, 180, -45], scale: [0.48, 0.48, 0.48] },
 	gui: { rotation: [0, 0, -45], scale: [0.45, 0.45, 0.45] },

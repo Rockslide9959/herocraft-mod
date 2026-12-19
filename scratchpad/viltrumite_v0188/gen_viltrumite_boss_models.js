@@ -166,7 +166,8 @@ function build(id, spec) {
 }
 
 const out = {};
-for (const [id, spec] of Object.entries(BOSSES)) out[id] = build(id, spec);
+// v0.18.8: only the Scout still uses these rigs (the other seven are on the player model with PlanetMinecraft skins)
+for (const [id, spec] of Object.entries(BOSSES)) if (id === "scout") out[id] = build(id, spec);
 fs.mkdirSync(path.join(root, "animations"), { recursive: true });
 fs.writeFileSync(path.join(root, "animations", "viltrumite_boss.animation.json"),
 	JSON.stringify({ format_version: "1.8.0", animations: { "animation.viltrumite_boss.idle": { loop: true, animation_length: 1, bones: {} } } }, null, 1) + "\n");
