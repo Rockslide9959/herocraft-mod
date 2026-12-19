@@ -3971,6 +3971,10 @@ public final class HeroPackGuide {
 				}
 				blank(lines);
 			}
+			// v0.18.8: the four three-Zord formations
+			head(lines, "projecthero.guide.dino_charge.formations");
+			para(lines, "projecthero.guide.dino_charge.formations.body");
+			blank(lines);
 			// v0.18.7: the Megazord's keys
 			head(lines, "projecthero.guide.dino_charge.megazord_keys");
 			for (String move : com.projecthero.mod.dinocharge.zord.ZordMoves.megazordGuideIds()) {

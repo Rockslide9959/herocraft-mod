@@ -65,6 +65,8 @@ public final class Zords {
 	public static final String V_ZHOLD = "dc_zhold";
 	public static final String V_VHOLD = "dc_vhold";
 	public static final String V_ASSIST = "dc_mz_assist_at";
+	/** v0.18.8: the formation this Ranger picked with a V tap ({@link MegazordFormation} ordinal). */
+	public static final String V_FORM = "dc_mz_form";
 	/**
 	 * v0.18.7 review: when each Zord move ({@code core_zcd_<i>}) and Megazord move ({@code core_mzcd_<i>}) is ready again. The
 	 * cooldowns used to live only on the entities, so a split and a new formation (about 13 s) brought the Final Strike
@@ -243,7 +245,11 @@ public final class Zords {
 					Rangers.setVal(player, V_VHOLD, now);
 				}
 			} else {
+				long at = s.val(V_VHOLD);
 				Rangers.setVal(player, V_VHOLD, 0L);
+				if (at > 0L && now - at < HOLD_TICKS && z.isActive()) {
+					tapV(player, z); // v0.18.8: a tap picks the formation, a hold forms it
+				}
 			}
 			return true;
 		}
@@ -495,12 +501,62 @@ public final class Zords {
 			Rangers.say(player, "message.projecthero.dinocharge.mz_need_zord", ChatFormatting.GRAY);
 			return;
 		}
-		List<ZordEntity> team = formationCandidates(player, mine);
-		if (team.size() < FORMATION_MIN) {
-			Rangers.say(player, "message.projecthero.dinocharge.mz_need_three", ChatFormatting.GRAY, team.size(), FORMATION_MIN);
+		List<ZordEntity> near = formationCandidates(player, mine);
+		if (near.size() < FORMATION_MIN) {
+			Rangers.say(player, "message.projecthero.dinocharge.mz_need_three", ChatFormatting.GRAY, near.size(), FORMATION_MIN);
 			return;
 		}
-		formMegazord(player, team);
+		// v0.18.8: always three -- the T-Rex body and two arms, one of the four formations, with your own Zord in it
+		MegazordFormation f = MegazordFormation.pick(kindsOf(near), mine.kind(), (int) Rangers.state(player).val(V_FORM));
+		if (f == null) {
+			Rangers.say(player, kindsOf(near).contains(Kind.TREX) ? "message.projecthero.dinocharge.mz_no_formation" : "message.projecthero.dinocharge.mz_need_trex",
+					ChatFormatting.GRAY);
+			return;
+		}
+		List<ZordEntity> team = new ArrayList<>();
+		for (ZordEntity z : near) {
+			if (f.uses(z.kind())) {
+				team.add(z);
+			}
+		}
+		formMegazord(player, team, f);
+	}
+
+	private static java.util.EnumSet<Kind> kindsOf(List<ZordEntity> zords) {
+		java.util.EnumSet<Kind> k = java.util.EnumSet.noneOf(Kind.class);
+		for (ZordEntity z : zords) {
+			k.add(z.kind());
+		}
+		return k;
+	}
+
+	/**
+	 * v0.18.8: a V tap while riding your Zord picks the next formation the Zords around you can make (the HUD shows it); hold V
+	 * forms it. With only one possible, the tap just names it.
+	 */
+	private static void tapV(ServerPlayer player, ZordEntity mine) {
+		List<ZordEntity> near = formationCandidates(player, mine);
+		RangerState s = Rangers.state(player);
+		MegazordFormation cur = MegazordFormation.pick(kindsOf(near), mine.kind(), (int) s.val(V_FORM));
+		MegazordFormation f = cur == null ? null : MegazordFormation.next(kindsOf(near), mine.kind(), cur.ordinal());
+		if (f == null) {
+			player.displayClientMessage(Component.translatable(kindsOf(near).contains(Kind.TREX) || mine.kind() == Kind.TREX
+					? "message.projecthero.dinocharge.mz_no_formation" : "message.projecthero.dinocharge.mz_need_trex").withStyle(ChatFormatting.GRAY), true);
+			return;
+		}
+		Rangers.setVal(player, V_FORM, (long) f.ordinal());
+		player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.mz_formation_pick",
+				Component.translatable("projecthero.dinocharge.formation." + f.id)).withStyle(ChatFormatting.GOLD), true);
+	}
+
+	/** The formation a V hold would form now for this rider (for the HUD), or null. */
+	public static @Nullable MegazordFormation plannedFormation(ServerPlayer player) {
+		ZordEntity mine = zordOf(player);
+		if (mine == null || !mine.isActive()) {
+			return null;
+		}
+		List<ZordEntity> near = formationCandidates(player, mine);
+		return near.size() < FORMATION_MIN ? null : MegazordFormation.pick(kindsOf(near), mine.kind(), (int) Rangers.state(player).val(V_FORM));
 	}
 
 	/** The Zords that would join: yours first, then your squad's (and your extra demo Zords), nearest first, one per kind. */
@@ -525,7 +581,7 @@ public final class Zords {
 		return o != null && Squads.areAllies(caller, o);
 	}
 
-	public static @Nullable MegazordEntity formMegazord(ServerPlayer caller, List<ZordEntity> team) {
+	public static @Nullable MegazordEntity formMegazord(ServerPlayer caller, List<ZordEntity> team, MegazordFormation formation) {
 		ServerLevel sl = caller.serverLevel();
 		Vec3 c = Vec3.ZERO;
 		for (ZordEntity z : team) {
@@ -547,7 +603,7 @@ public final class Zords {
 			boolean primary = o != null && zordOf(o) == z;
 			members.add(new MegazordEntity.Member(z.ownerId(), z.kind(), z.getHealth() / z.getMaxHealth(), primary));
 		}
-		mz.setup(caller, members);
+		mz.setup(caller, members, formation);
 		restoreCooldowns(caller, mz);
 		sl.addFreshEntity(mz);
 		for (ZordEntity z : team) {

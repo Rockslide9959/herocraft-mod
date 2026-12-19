@@ -46,7 +46,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * v0.18.7: the Dino Charge Megazord -- a ~20-block humanoid built from three to five Zords ({@link Zords#formMegazord}). The Ranger
+ * v0.18.7: the Dino Charge Megazord -- a ~20-block humanoid built from three Zords (v0.18.8: the T-Rex body and two arm Zords, one {@link MegazordFormation}) ({@link Zords#formMegazord}). The Ranger
  * who called "Megazord Formation!" pilots it (their client moves it, as with a Zord); the other Rangers ride along on the shoulders
  * and back with one assist move each. It lasts until the pilot splits it (Shift + hold Z: everyone back on their Zord) or it is
  * destroyed (every Zord in it on the 5-minute cooldown). Never saved; nothing it does changes a block.
@@ -69,6 +69,8 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	private static final EntityDataAccessor<Long> STATE_AT = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.LONG);
 	private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> KINDS = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
+	/** v0.18.8: which {@link MegazordFormation} (ordinal): picks the arm modules the renderer draws and the arm moves. */
+	private static final EntityDataAccessor<Integer> FORMATION = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Vector3f> BEAM_DIR = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.VECTOR3);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<Long>[] READY = new EntityDataAccessor[6];
@@ -87,6 +89,8 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	long guardSince;
 	final java.util.Set<Integer> runHits = new java.util.HashSet<>();
 	public float clientSpeed;
+	/** v0.18.8 client only: the arm modules' animation state (MegazordArmLayer), kept on the entity so no static map holds it. */
+	public Object clientArms;
 	private Vec3 lastPos = Vec3.ZERO;
 	/** Server: ticks with no pilot aboard and the pilot far away (it then splits on its own). */
 	private int unpiloted;
@@ -118,14 +122,16 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		builder.define(STATE_AT, 0L);
 		builder.define(FLAGS, 0);
 		builder.define(KINDS, 0);
+		builder.define(FORMATION, 0);
 		builder.define(BEAM_DIR, new Vector3f(0, 0, 1));
 		for (EntityDataAccessor<Long> r : READY) {
 			builder.define(r, 0L);
 		}
 	}
 
-	void setup(ServerPlayer pilot, List<Member> team) {
+	void setup(ServerPlayer pilot, List<Member> team, MegazordFormation formation) {
 		entityData.set(PILOT, Optional.of(pilot.getUUID()));
+		entityData.set(FORMATION, formation.ordinal());
 		members.clear();
 		members.addAll(team);
 		int mask = 0;
@@ -146,6 +152,10 @@ public class MegazordEntity extends Mob implements GeoEntity {
 
 	public List<Member> members() {
 		return members;
+	}
+
+	public MegazordFormation formation() {
+		return MegazordFormation.byIndex(entityData.get(FORMATION));
 	}
 
 	public boolean hasKind(Kind k) {
@@ -258,12 +268,12 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 	}
 
-	/** The T-Rex head on the chest (the roar beam starts here). */
+	/** v0.18.8: the T-Rex head on the RIGHT shoulder (rig locator {@code beam_origin}, its open mouth): the roar beam starts here. */
 	public Vec3 beamOrigin() {
-		return local(0, 13.25, 2.75);
+		return local(-3.75, 17.75, 4.12);
 	}
 
-	/** The sword is in the right hand (rig bone {@code sword} under {@code hand_right}, model x -58): local x is the left, so -3.63. */
+	/** The right arm's weapon tip (rig locator {@code sword_tip} under {@code hand_right}, model x -58): local x is the left, so -3.63. */
 	public Vec3 swordTip() {
 		return local(-3.63, 7.94, 8.13);
 	}
@@ -272,7 +282,8 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return local(0, 12.0, 1.0);
 	}
 
-	private static final Vec3[] SEATS = { new Vec3(-3.63, 17.19, 0.5), new Vec3(3.5, 17.19, 0.38), new Vec3(-1.38, 16.38, -1.75),
+	/** v0.18.8: rig locators seat_1..4 -- on top of the shoulder T-Rex, on the left pauldron, then the back. */
+	private static final Vec3[] SEATS = { new Vec3(-3.62, 19.13, -0.63), new Vec3(3.63, 17.69, 0.37), new Vec3(-1.37, 16.38, -1.75),
 			new Vec3(1.38, 16.38, -1.75) };
 
 	@Override
