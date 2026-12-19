@@ -1,0 +1,294 @@
+// TEMP-HARNESS copy (v0.18.8 release check: a dev client with the ReleaseGate forced OFF = a public install).
+//   node scratchpad/megazord_cam_harness_v0188.js install ReleaseCheckHarness
+//   write run/relcheck.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/megazord_cam_harness_v0188.js remove ReleaseCheckHarness
+// Prints PASS/FAIL lines to chat and the log, takes stills, closes itself; a watchdog halts the JVM after 5 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.dinocharge.Energem;
+import com.projecthero.mod.dinocharge.Rangers;
+import com.projecthero.mod.dinocharge.zord.ZordEntity;
+import com.projecthero.mod.dinocharge.zord.Zords;
+import com.projecthero.mod.hero.ReleaseGate;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/relcheck.flag = "<out dir>". */
+public final class ReleaseCheckHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static File out;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static int pass, fail;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("relcheck.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ReleaseGate.forceForTests(false); // a public install: no preview file
+		ClientTickEvents.END_CLIENT_TICK.register(ReleaseCheckHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "relcheck-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[RELCHECK] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void check(ServerPlayer p, boolean ok, String what) {
+		if (ok) {
+			pass++;
+		} else {
+			fail++;
+		}
+		System.out.println("[RELCHECK] " + (ok ? "PASS " : "FAIL ") + what);
+		p.sendSystemMessage(Component.literal((ok ? "PASS " : "FAIL ") + what).withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED));
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[RELCHECK] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.setGameMode(GameType.SURVIVAL);
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		BlockPos b = p.blockPosition();
+		for (int cx = (b.getX() - 64) >> 4; cx <= (b.getX() + 64) >> 4; cx++) {
+			for (int cz = (b.getZ() - 64) >> 4; cz <= (b.getZ() + 64) >> 4; cz++) {
+				level.setChunkForced(cx, cz, true);
+			}
+		}
+	}
+
+	private static List<ItemStack> tabs(ServerLevel level) {
+		CreativeModeTab.ItemDisplayParameters params = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), true, level.registryAccess());
+		List<ItemStack> outList = new ArrayList<>();
+		for (var entry : BuiltInRegistries.CREATIVE_MODE_TAB.entrySet()) {
+			if (entry.getKey().location().getNamespace().equals(ProjectHeroMod.MOD_ID)) {
+				entry.getValue().buildContents(params);
+				outList.addAll(entry.getValue().getDisplayItems());
+			}
+		}
+		return outList;
+	}
+
+	private static void checks(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		check(p, !ReleaseGate.enabled(), "public install (gate off)");
+		check(p, ReleaseGate.hidesHero("asta") && ReleaseGate.hidesHero("luffy"), "Asta + Luffy held back");
+		check(p, ReleaseGate.hidesFeature(ReleaseGate.DOCTOR_DOOM) && ReleaseGate.hidesFeature(ReleaseGate.VILTRUMITES), "Doom + Viltrumites held back");
+		check(p, !com.projecthero.mod.hero.PowerGrants.grantHero(p, "asta").ok() && !com.projecthero.mod.hero.PowerGrants.grantHero(p, "luffy").ok(),
+				"/heropower asta|luffy refused");
+		com.projecthero.mod.luffy.LuffyItems.eat(p);
+		check(p, !com.projecthero.mod.luffy.Luffy.hasPower(p) && p.isAlive(), "eating a Gum-Gum Fruit does nothing");
+		// a player who already had Asta: dormant, state kept
+		com.projecthero.mod.asta.data.AstaState as = new com.projecthero.mod.asta.data.AstaState();
+		as.hasPower = true;
+		as.mastery = 777;
+		p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, as);
+		check(p, !com.projecthero.mod.asta.Asta.hasPower(p) && com.projecthero.mod.asta.Asta.state(p).mastery == 777, "existing Asta: dormant, save kept");
+		p.removeAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE);
+		List<ItemStack> shown = tabs(level);
+		List<ItemStack> held = new ArrayList<>();
+		com.projecthero.mod.asta.AstaItems.addToCreativeTab((s, v) -> held.add(s));
+		com.projecthero.mod.luffy.LuffyItems.addToCreativeTab((s, v) -> held.add(s));
+		held.addAll(ReleaseGate.featureItems());
+		check(p, held.stream().noneMatch(h -> shown.stream().anyMatch(s -> s.is(h.getItem()))), "creative tabs: no Asta/Luffy/Doom/Viltrum items (" + held.size() + ")");
+		check(p, ReleaseGate.hiddenItems().size() + ReleaseGate.hiddenFeatureItems().size() == held.size(), "JEI hides all " + held.size());
+		check(p, shown.stream().anyMatch(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().contains("energem")), "Dino Charge items still public");
+		check(p, HeroPackGuide.hidden(HeroPackGuide.astaChapterIndex()) && HeroPackGuide.hidden(HeroPackGuide.luffyChapterIndex())
+				&& HeroPackGuide.hidden(HeroPackGuide.doctorDoomChapterIndex()) && HeroPackGuide.hidden(HeroPackGuide.viltrumInvasionChapterIndex()),
+				"Guidebook: 4 chapters hidden");
+		int fruit = 0;
+		var table = level.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.SHIPWRECK_TREASURE);
+		for (int i = 0; i < 400; i++) {
+			LootParams lp = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, p.position()).create(LootContextParamSets.CHEST);
+			for (ItemStack s : table.getRandomItems(lp)) {
+				fruit += s.is(com.projecthero.mod.luffy.LuffyItems.GUM_GUM_FRUIT) ? 1 : 0;
+			}
+		}
+		check(p, fruit == 0, "400 shipwreck chests: " + fruit + " Gum-Gum Fruit");
+		check(p, com.projecthero.mod.doctordoom.DoctorDoom.start(level.getServer().overworld(), null) == null, "Doomsday Clock can't start");
+		check(p, !com.projecthero.mod.viltrumite.ViltrumInvasion.start(level), "Viltrumite invasion can't start");
+		boolean formations;
+		try {
+			Class.forName("com.projecthero.mod.dinocharge.zord.MegazordFormation");
+			formations = true;
+		} catch (ClassNotFoundException e) {
+			formations = false;
+		}
+		check(p, !formations, "Megazord formations not in this build");
+		check(p, com.projecthero.mod.silversurfer.SilverSurfer.grant(p), "Silver Surfer grants");
+		System.out.println("[RELCHECK] total pass=" + pass + " fail=" + fail);
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> {
+			mc.options.chatHeightUnfocused().set(1.0);
+			mc.options.chatWidth().set(1.0);
+			mc.gui.getChat().clearMessages(false);
+			server(mc, ReleaseCheckHarness::checks);
+		});
+		at(30, () -> shot(mc, "01_public_checks_chat"));
+		at(40, () -> mc.gui.getChat().clearMessages(false));
+		at(50, () -> shot(mc, "02_silver_surfer_hud"));
+		at(60, () -> mc.setScreen(new com.projecthero.mod.client.gui.CommaMenuScreen()));
+		at(80, () -> shot(mc, "03_comma_menu"));
+		at(84, () -> mc.setScreen(null));
+		at(90, () -> server(mc, p -> {
+			com.projecthero.mod.hero.PowerGrants.revokeHeroTier(p, com.projecthero.mod.silversurfer.SilverSurfer.KEY);
+			Rangers.grant(p, Energem.RED_ENERGEM);
+			Rangers.transform(p);
+			Rangers.edit(p, n -> {
+				n.formChangeAt = p.level().getGameTime() - 200L;
+				n.vals.remove(Zords.V_READY);
+				n.abilityReadyAt.clear();
+			});
+			ZordEntity z = Zords.summon(p);
+			if (z != null) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+				Zords.mount(p, z);
+			}
+		}));
+		at(96, () -> server(mc, p -> {
+			System.out.println("[RELCHECK] demo zords " + Zords.spawnDemoZords(p));
+			for (ZordEntity z : p.serverLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(40))) {
+				z.setState(ZordEntity.STATE_ACTIVE);
+			}
+		}));
+		at(130, () -> shot(mc, "04_zord_chase_camera"));
+		at(140, () -> server(mc, Zords::callFormation));
+		at(220, () -> shot(mc, "05_megazord_forming"));
+		at(300, () -> {
+			mc.gui.getChat().clearMessages(false);
+			shot(mc, "06_megazord_formed_chase_camera");
+		});
+		at(310, () -> mc.player.setYRot(mc.player.getYRot() + 150f));
+		at(330, () -> shot(mc, "07_megazord_turned"));
+		at(340, () -> mc.stop());
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(ReleaseCheckHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			mc.resizeDisplay();
+			server(mc, ReleaseCheckHarness::stage);
+		}
+		if (t < 100) {
+			return;
+		}
+		int s = t - 100;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("RELCHECK_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

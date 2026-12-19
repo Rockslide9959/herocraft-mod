@@ -1,9 +1,9 @@
 // v0.18.8 Dino Charge: MegazordCamHarness output -> docs/screenshots/v0.18.8/megazord_camera: stills, and each clip as an MP4 + 16-frame sheet (never a GIF).
-// node scratchpad/megazord_cam_film_v0188.js <harness out dir>   (from the checkout root)
+// node scratchpad/megazord_cam_film_v0188.js <harness out dir> [out dir]   (from the checkout root)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe';
 const src = process.argv[2], root = process.cwd();
-const out = path.join(root, 'docs', 'screenshots', 'v0.18.8', 'megazord_camera');
+const out = process.argv[3] ? path.resolve(process.argv[3]) : path.join(root, 'docs', 'screenshots', 'v0.18.8', 'megazord_camera'); // v0.18.8: optional 2nd arg = out dir
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(path.join(src, 'screenshots')).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(src, 'screenshots', f), path.join(out, f));

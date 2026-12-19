@@ -165,6 +165,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.alarm.AlarmClient.initialize(); // v0.17.7: alarm HUD eye, guard marks, sniper lasers, camera / laser renderers
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.ArmourLockPayload.TYPE, (payload, context) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(payload.locked())); // v0.18.2: armour locked while transformed
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.projecthero.mod.armor.TransformArmourLock.setClientLocked(false));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.PowerlessArmourPayload.TYPE, (payload, context) -> com.projecthero.mod.armor.PowerlessArmour.setClientPowered(payload.powered())); // v0.18.8: powerless-only armour
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.projecthero.mod.armor.PowerlessArmour.setClientPowered(false));
 		com.projecthero.mod.client.hideout.HideoutClient.initialize(); // v0.17.5: hideout mini-boss renderers, Cortex Shard reveal
 		com.projecthero.mod.client.prison.PrisonClient.initialize(); // v0.18.7: Supervillain Prison renderers
 		com.projecthero.mod.client.vaultdungeon.VaultDungeonClient.initialize(); // v0.17.5: The Vault's guards + Warden Kross (taser line)

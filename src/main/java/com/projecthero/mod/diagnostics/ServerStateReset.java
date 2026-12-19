@@ -80,6 +80,7 @@ public final class ServerStateReset {
 	public static void clearAll() {
 		com.projecthero.mod.dungeon.DungeonReset.clearStatics(); // v0.18.7: a dungeon reset in progress (holds its ServerLevel)
 		com.projecthero.mod.armor.TransformArmourLock.clearSessionState(); // v0.18.2: who was last told their armour is locked (UUIDs)
+		com.projecthero.mod.armor.PowerlessArmour.clearSessionState(); // v0.18.8: who was last told they count as powered (UUIDs)
 		com.projecthero.mod.server.ServerRules.clearSessionState(); // v0.18.2: border/lock message clocks, lock test clock + op overrides
 		com.projecthero.mod.space.belt.BeltWorm.clearSessionState(); // v0.18.2: Voidmaw death spots (spawn cooldown)
 		com.projecthero.mod.space.viltrum.ViltrumArena.clearSessionState(); // v0.18.7: the Imperial Arena's duel in progress (fighter UUIDs)

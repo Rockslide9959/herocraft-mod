@@ -28,7 +28,7 @@ public abstract class TransformArmourSlotMixin {
 	private void projecthero$noArmourWhileTransformed(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
 		if (owner instanceof Player p && TransformArmourLock.refuses(p, stack)) {
 			if (p instanceof ServerPlayer sp) {
-				TransformArmourLock.refused(sp);
+				TransformArmourLock.refused(sp, stack);
 			}
 			cir.setReturnValue(false);
 		}
