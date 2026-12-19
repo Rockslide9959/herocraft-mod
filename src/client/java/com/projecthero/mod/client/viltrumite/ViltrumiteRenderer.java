@@ -31,8 +31,10 @@ import net.minecraft.world.phys.Vec3;
  * Kregg https://www.planetminecraft.com/skin/general-kregg-invincible/ (slim arms),
  * Lucan https://www.planetminecraft.com/skin/lucan-invincible/,
  * Anissa https://www.planetminecraft.com/skin/anissa-invincible-6250097/ (slim arms),
- * Vidor https://www.planetminecraft.com/skin/vidor-invincible/.
- * The Scout and Thula stay on their GeckoLib rigs ({@link ViltrumiteBossRenderer}).
+ * Vidor https://www.planetminecraft.com/skin/vidor-invincible/,
+ * Thula https://www.planetminecraft.com/skin/thula-6564184/ (slim arms; her braid painted out of both layers, so the back of her
+ * head is clean for a 3D braid).
+ * Only the Scout stays on his GeckoLib rig ({@link ViltrumiteBossRenderer}).
  */
 public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, ViltrumiteRenderer.Model> {
 	private static final ResourceLocation[] SKINS = new ResourceLocation[ViltrumiteEntity.VARIANTS];
@@ -43,7 +45,7 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 	}
 	/** v0.18.8: the bosses drawn on the player model with a PlanetMinecraft skin (the rest are on {@link ViltrumiteBossRenderer}). */
 	public static final java.util.Set<ViltrumKind> PLAYER_MODEL_BOSSES = java.util.EnumSet.of(ViltrumKind.ANISSA, ViltrumKind.LUCAN, ViltrumKind.VIDOR,
-			ViltrumKind.KREGG, ViltrumKind.CONQUEST, ViltrumKind.THRAGG);
+			ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST, ViltrumKind.THRAGG);
 	private final Model wide, slim;
 
 	public ViltrumiteRenderer(EntityRendererProvider.Context ctx) {
@@ -95,7 +97,7 @@ public class ViltrumiteRenderer extends HumanoidMobRenderer<ViltrumiteEntity, Vi
 		}
 	}
 
-	/** A named boss on the player model (the Scout and Thula are drawn by {@link ViltrumiteBossRenderer}). */
+	/** A named boss on the player model (the Scout is drawn by {@link ViltrumiteBossRenderer}). */
 	static boolean boss(ViltrumiteEntity v) {
 		return v instanceof ViltrumiteBossEntity;
 	}

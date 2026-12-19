@@ -70,7 +70,7 @@ public final class ViltrumClient {
 
 	public static void initialize() {
 		EntityRendererRegistry.register(ViltrumiteMod.VILTRUMITE, ViltrumiteRenderer::new);
-		// v0.18.8: the six named bosses with PlanetMinecraft skins on the player model, the Scout and Thula on their GeckoLib rigs
+		// v0.18.8: the seven named bosses with PlanetMinecraft skins on the player model, the Scout on his GeckoLib rig
 		ViltrumiteMod.bosses().forEach((k, t) -> {
 			if (ViltrumiteRenderer.PLAYER_MODEL_BOSSES.contains(k)) {
 				EntityRendererRegistry.register(t, ViltrumiteRenderer::new);

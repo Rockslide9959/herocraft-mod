@@ -60,7 +60,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * <li><b>Thragg</b> (the Grand Regent): three phases, Planet Breaker, summons, <b>Regent's Command</b>, <b>Force Pulse</b>, and in
  * phase 3 <b>Bloodlust</b>. His health grows with the number of fighters ({@link #scaleForFighters}).</li>
  * </ul>
- * Rendered on the player model with PlanetMinecraft skins ({@code client/viltrumite/ViltrumiteRenderer}), the Scout and Thula on GeckoLib ({@code ViltrumiteBossRenderer}); the pose ids drive the limbs. One hit
+ * Rendered on the player model with PlanetMinecraft skins ({@code client/viltrumite/ViltrumiteRenderer}), the Scout on GeckoLib ({@code ViltrumiteBossRenderer}); the pose ids drive the limbs. One hit
  * takes at most {@link ViltrumKind#hitCap} of their max health; nobody flees.
  */
 public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity {
