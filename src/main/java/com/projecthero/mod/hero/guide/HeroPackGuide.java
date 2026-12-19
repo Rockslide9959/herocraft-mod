@@ -1453,6 +1453,14 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.flight.physics"); // v0.16.2: the , Flight Mode menu
 			blank(lines);
 			para(lines, "projecthero.guide.flight.hero_landing"); // v0.17.1: the shared superhero landing
+			// v0.18.8 (user): the comma menu's Armour and Title tabs
+			blank(lines);
+			head(lines, "projecthero.guide.comma_menu");
+			para(lines, "projecthero.guide.comma_menu.body");
+			blank(lines);
+			para(lines, "projecthero.guide.comma_menu.armour");
+			blank(lines);
+			para(lines, "projecthero.guide.comma_menu.title");
 		}));
 
 		out.add(chapter("projecthero.guide.mutation", lines -> {

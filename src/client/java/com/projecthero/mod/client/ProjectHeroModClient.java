@@ -1629,11 +1629,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		squadMenuWasDown = down;
 	}
 
-	/** v0.16.2: , opens the Flight Mode menu (Regular / Physics flight). Opens for everyone, flying or not. */
+	/** v0.16.2: , opens the Flight Mode menu (Regular / Physics flight). Opens for everyone, flying or not. v0.18.8: now the comma menu, with Armour and Title tabs. */
 	private static void handleFlightMode(Minecraft client) {
 		boolean down = ModKeyBindings.FLIGHT_MODE.isDown();
 		if (down && !flightModeWasDown && client.screen == null) {
-			client.setScreen(new com.projecthero.mod.client.gui.FlightModeScreen());
+			client.setScreen(new com.projecthero.mod.client.gui.CommaMenuScreen());
 		}
 		flightModeWasDown = down;
 	}

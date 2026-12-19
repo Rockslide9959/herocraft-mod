@@ -28,7 +28,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -75,7 +74,7 @@ public final class GladiatorGear {
 
 	/** The game time the Second Wind is ready again. */
 	private static final AttachmentType<Long> WIND = AttachmentRegistry.create(ProjectHeroMod.id("second_wind"), b -> b.persistent(Codec.LONG));
-	/** Has the Champion's title, and whether it shows. */
+	/** Has the Champion's title (unlocked), and whether it shows -- v0.18.8: kept in step with {@link com.projecthero.mod.cosmetic.HeroTitles#SELECTED}, which is the real setting. */
 	public static final AttachmentType<Boolean> TITLE = AttachmentRegistry.create(ProjectHeroMod.id("ares_champion"),
 			b -> b.persistent(Codec.BOOL).copyOnDeath().syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.all()));
 	/** On a spear that has been thrown. */
@@ -125,12 +124,13 @@ public final class GladiatorGear {
 		TrialRewards.offer(() -> new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), 60, 8);
 		CommandRegistrationCallback.EVENT.register((d, access, environment) -> d.register(Commands.literal("champion").executes(c -> {
 			ServerPlayer p = c.getSource().getPlayerOrException();
-			Boolean now = p.getAttached(TITLE);
-			if (now == null) {
+			if (p.getAttached(TITLE) == null) {
 				c.getSource().sendFailure(Component.translatable("projecthero.ares_champion.none"));
 				return 0;
 			}
-			title(p, !now);
+			// v0.18.8: the same saved setting as the comma menu's Title page
+			boolean now = com.projecthero.mod.cosmetic.HeroTitles.wearing(p, com.projecthero.mod.cosmetic.HeroTitles.ARES_CHAMPION);
+			com.projecthero.mod.cosmetic.HeroTitles.select(p, now ? "" : com.projecthero.mod.cosmetic.HeroTitles.ARES_CHAMPION.id());
 			c.getSource().sendSuccess(() -> Component.translatable("projecthero.ares_champion." + (now ? "off" : "on")), false);
 			return 1;
 		})));
@@ -184,19 +184,16 @@ public final class GladiatorGear {
 		if (hard) {
 			out.add(new ItemStack(SpaceItems.CRIMSONITE_INGOT, 8));
 		}
-		title(p, p.getAttachedOrElse(TITLE, true));
+		if (p.getAttached(TITLE) == null) { // the first win unlocks the title and puts it on
+			p.setAttached(TITLE, true);
+			com.projecthero.mod.cosmetic.HeroTitles.select(p, com.projecthero.mod.cosmetic.HeroTitles.ARES_CHAMPION.id());
+		}
 		return out;
 	}
 
-	private static void title(ServerPlayer p, boolean show) {
-		p.setAttached(TITLE, show);
-		p.server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, p));
-	}
-
-	/** The name with the title in front, or empty without one. */
+	/** The name with the worn title in front (v0.18.8: any title of {@link com.projecthero.mod.cosmetic.HeroTitles}), or empty without one. */
 	public static Optional<Component> titled(Player p, Component name) {
-		return p.getAttachedOrElse(TITLE, false) ? Optional.of(Component.translatable("projecthero.ares_champion", Component.empty().withStyle(ChatFormatting.WHITE).append(name)).withStyle(ChatFormatting.GOLD))
-				: Optional.empty();
+		return com.projecthero.mod.cosmetic.HeroTitles.titled(p, name);
 	}
 
 	/** For the weapons' moves: the holder's full melee damage (Glory and Strength count). */

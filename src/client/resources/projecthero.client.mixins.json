@@ -276,6 +276,8 @@
 		"GuiArmorBarMixin",
 		"EffectDescriptionTooltipMixin",
 		"HumanoidArmorLayerMixin",
+		"ArmourLookLayerMixin",
+		"ArmourLookElytraMixin",
 		"HumanoidModelMixin",
 		"SaiyanKitPoseMixin",
 		"FlightWalkCycleMixin",

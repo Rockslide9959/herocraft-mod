@@ -1,0 +1,351 @@
+// v0.18.8 comma menu (Armour / Title tabs) film harness (self-driving, self-closing, 5 min limit). TEMP: kept as scratchpad/CommaMenuHarness.v0188.java.txt.
+// To use: copy to src/client/java/com/projecthero/mod/client/CommaMenuHarness.java and CommaMenuCamMixin.v0188.java.txt to
+// src/client/java/com/projecthero/mod/client/mixin/CommaMenuCamMixin.java (+ "CommaMenuCamMixin" in projecthero.client.mixins.json),
+// add "com.projecthero.mod.client.CommaMenuHarness" to the client entrypoints in fabric.mod.json, write run/comma_menu.flag = "<out dir>",
+// run `node scratchpad/low_graphics_options.js run/options.txt`, then ./gradlew runClient. Films: node scratchpad/comma_menu_film_v0188.js <out dir>.
+// Remove all of it from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.projecthero.mod.client.gui.CommaMenuScreen;
+import com.projecthero.mod.cosmetic.ArmourLook;
+import com.projecthero.mod.cosmetic.CosmeticsMod;
+import com.projecthero.mod.cosmetic.HeroTitles;
+import com.projecthero.mod.space.mars.fighters.GladiatorGear;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.armortrim.TrimMaterials;
+import net.minecraft.world.item.armortrim.TrimPatterns;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+
+/** TEMP-HARNESS (not shipped). */
+public final class CommaMenuHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static Vec3 c;
+	public static volatile Vec3 camPos, camLook;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("comma_menu.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "comma-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread th = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "comma-film");
+		th.setDaemon(true);
+		th.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		ticks(4);
+		client(() -> MC.getToasts().clear());
+		ticks(1);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static void look(ArmourLook l) {
+		server(p -> CosmeticsMod.setLook(p, l));
+		ticks(6);
+	}
+
+	private static void scale(int s) {
+		client(() -> {
+			MC.options.guiScale().set(s);
+			MC.resizeDisplay();
+		});
+		ticks(3);
+	}
+
+	/** The cursor over the preview box, so the model faces the camera. */
+	private static void cursorAt(double guiX, double guiY) {
+		client(() -> {
+			double f = MC.getWindow().getGuiScale();
+			GLFW.glfwSetCursorPos(MC.getWindow().getWindow(), guiX * f, guiY * f);
+		});
+	}
+
+	private static void menu(CommaMenuScreen.Tab tab) {
+		client(() -> {
+			MC.options.hideGui = false;
+			MC.setScreen(new CommaMenuScreen(tab));
+		});
+		ticks(4);
+		// the preview box sits at the panel's left: aim at its middle
+		client(() -> {
+			int w = MC.getWindow().getGuiScaledWidth(), h = MC.getWindow().getGuiScaledHeight();
+			int panelW = Math.min(312, w - 8);
+			double f = MC.getWindow().getGuiScale();
+			double top = Math.max(4, (h - 232) / 2.0);
+			double cx = ((w - panelW) / 2.0 + 56) * f, cy = (top + 70) * f;
+			GLFW.glfwSetCursorPos(MC.getWindow().getWindow(), cx, cy);
+			try { // MouseHandler only reads the cursor from its callback
+				for (String n : new String[] {"xpos", "ypos"}) {
+					java.lang.reflect.Field fd = net.minecraft.client.MouseHandler.class.getDeclaredField(n);
+					fd.setAccessible(true);
+					fd.setDouble(MC.mouseHandler, n.equals("xpos") ? cx : cy);
+				}
+			} catch (ReflectiveOperationException e) {
+				log("cursor " + e);
+			}
+		});
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(1280, 960);
+			String world = "COMMA88_" + System.currentTimeMillis() % 100000;
+			GameRules rules = new GameRules();
+			LevelSettings s = new LevelSettings(world, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, false, false),
+					ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.renderDistance().set(6);
+			MC.options.hideGui = true;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			GameRules g = l.getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			l.setDayTime(6000);
+			try {
+				g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			} catch (Throwable ignored) {
+			}
+			int x = p.getBlockX(), z = p.getBlockZ();
+			c = new Vec3(x + 0.5, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z + 0.5);
+			// a stone backdrop wall behind the player so see-through armour reads against something plain
+			for (int dx = -4; dx <= 4; dx++) {
+				for (int dy = 0; dy < 5; dy++) {
+					l.setBlockAndUpdate(BlockPos.containing(c.x + dx, c.y + dy, c.z - 3), Blocks.SMOOTH_STONE.defaultBlockState());
+				}
+			}
+			var reg = p.registryAccess();
+			ArmorTrim trim = new ArmorTrim(reg.registryOrThrow(Registries.TRIM_MATERIAL).getHolderOrThrow(TrimMaterials.GOLD),
+					reg.registryOrThrow(Registries.TRIM_PATTERN).getHolderOrThrow(TrimPatterns.SENTRY));
+			ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
+			chest.set(DataComponents.TRIM, trim);
+			chest.enchant(reg.registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION), 4);
+			ItemStack legs = new ItemStack(Items.IRON_LEGGINGS);
+			legs.set(DataComponents.TRIM, trim);
+			p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+			p.setItemSlot(EquipmentSlot.CHEST, chest);
+			p.setItemSlot(EquipmentSlot.LEGS, legs);
+			p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+			p.setAttached(GladiatorGear.TITLE, false); // won the Trials once; title not worn yet
+			p.connection.teleport(c.x, c.y, c.z, 0, 0); // facing +z (away from the wall)
+		});
+		ticks(60);
+		client(() -> MC.gui.getChat().clearMessages(true));
+
+		// ---- third person, a fixed camera in front of the player
+		camPos = c.add(0.2, 1.4, 3.3);
+		camLook = c.add(0, 1.0, 0);
+		for (int[] v : new int[][] {{100}, {50}, {20}}) {
+			look(ArmourLook.DEFAULT.withMaster(v[0]));
+			shot("world_armour_" + v[0]);
+		}
+		look(ArmourLook.DEFAULT.withOff(ArmourLook.MASTER_BIT, true));
+		shot("world_armour_off");
+		ArmourLook mixed = ArmourLook.DEFAULT.withOff(0, true).withPiece(1, 40).withPiece(3, 70);
+		look(mixed);
+		shot("world_armour_mixed");
+		look(ArmourLook.DEFAULT);
+
+		// ---- the menu, every tab at GUI scale 2 and 3 (and 4)
+		camPos = null;
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		for (int s : new int[] {2, 3, 4}) {
+			scale(s);
+			menu(CommaMenuScreen.Tab.FLIGHT);
+			shot("menu_flight_gui" + s);
+			client(() -> MC.setScreen(null));
+			look(ArmourLook.DEFAULT);
+			menu(CommaMenuScreen.Tab.ARMOUR);
+			shot("menu_armour_100_gui" + s);
+			client(() -> MC.setScreen(null));
+			look(mixed);
+			menu(CommaMenuScreen.Tab.ARMOUR);
+			shot("menu_armour_mixed_gui" + s);
+			client(() -> MC.setScreen(null));
+			look(ArmourLook.DEFAULT);
+			server(p -> HeroTitles.select(p, HeroTitles.ARES_CHAMPION.id()));
+			menu(CommaMenuScreen.Tab.TITLE);
+			shot("menu_title_champion_gui" + s);
+			server(p -> HeroTitles.select(p, ""));
+			ticks(6);
+			shot("menu_title_none_gui" + s);
+			client(() -> MC.setScreen(null));
+		}
+		for (int s : new int[] {2, 3}) {
+			scale(s);
+			for (int[] v : new int[][] {{50}, {20}}) {
+				look(ArmourLook.DEFAULT.withMaster(v[0]));
+				menu(CommaMenuScreen.Tab.ARMOUR);
+				shot("menu_armour_" + v[0] + "_gui" + s);
+				client(() -> MC.setScreen(null));
+			}
+			look(ArmourLook.DEFAULT.withOff(ArmourLook.MASTER_BIT, true));
+			menu(CommaMenuScreen.Tab.ARMOUR);
+			shot("menu_armour_off_gui" + s);
+			client(() -> MC.setScreen(null));
+		}
+		look(ArmourLook.DEFAULT);
+
+		// ---- film: dragging the All Armour slider down and back up, at GUI scale 3
+		scale(3);
+		menu(CommaMenuScreen.Tab.ARMOUR);
+		ticks(10);
+		final AbstractSliderButton[] slider = new AbstractSliderButton[1];
+		client(() -> slider[0] = (AbstractSliderButton) MC.screen.children().stream().filter(w -> w instanceof AbstractSliderButton).findFirst().orElseThrow());
+		AbstractSliderButton sl = slider[0];
+		double y = sl.getY() + sl.getHeight() / 2.0, x0 = sl.getX() + 4, x1 = sl.getX() + sl.getWidth() - 4;
+		frame = 0;
+		filming = "armour_slider";
+		ticks(10);
+		client(() -> MC.screen.mouseClicked(x1, y, 0));
+		int steps = 50;
+		for (int i = 0; i <= steps; i++) {
+			double x = x1 + (x0 - x1) * i / steps;
+			client(() -> MC.screen.mouseDragged(x, y, 0, -1, 0));
+			ticks(1);
+		}
+		ticks(14);
+		for (int i = 0; i <= steps; i++) {
+			double x = x0 + (x1 - x0) * i / steps;
+			client(() -> MC.screen.mouseDragged(x, y, 0, 1, 0));
+			ticks(1);
+		}
+		client(() -> MC.screen.mouseReleased(x1, y, 0));
+		ticks(14);
+		filming = null;
+		ticks(4);
+		client(() -> MC.setScreen(null));
+		// and what the server ended with (the menu sends on release)
+		server(p -> log("final look " + CosmeticsMod.look(p)));
+		log("filmed");
+	}
+}
