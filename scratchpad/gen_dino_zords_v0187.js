@@ -1375,7 +1375,9 @@ function buildMega() {
 	}
 	for (const z of [-22, 22]) taper(M, sh, [[76, 124, z], [78, 114, z * 1.1], [79, 106, z * 1.25]], [4, 2.5], 'claw', '');
 	gem(M, sh, [81, 166, -24], 3, 1, 'blue');
-	gem(M, sh, [81, 166, 24], 3, 1, 'blue');
+	gem(M, sh, [81, 166, 24], 3, 1, 'blue');
+	const dc = require('./lib_geo_deconflict.js').deconflict(M); // v0.18.8: no z-fighting faces
+	console.log('  deconflict', JSON.stringify(dc));
 	return finalise(M, 1);
 }
 function megaClips(an, M) {
