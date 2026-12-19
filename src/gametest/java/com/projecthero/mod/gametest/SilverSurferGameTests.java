@@ -369,6 +369,38 @@ public class SilverSurferGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.8 (user, "pull them in"): the orbit draws creatures in to the ring and never shoves them out; bosses are never pulled. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void boardOrbitPullsInNeverOut(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
+		Zombie inside = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.5, 200);
+		inside.setNoAi(false);
+		Zombie outside = mob(helper, EntityType.ZOMBIE, 7.2, 2.0, 3.5, 200);
+		Zombie boss = mob(helper, EntityType.ZOMBIE, 0.2, 2.0, 3.5, 600);
+		Vec3 c = p.position();
+		double start = Math.hypot(inside.getX() - c.x, inside.getZ() - c.z);
+		pump(helper, p);
+		SilverSurferAbilities.boardOrbit(p);
+		helper.runAfterDelay(6, () -> {
+			Vec3 outDir = new Vec3(outside.getX() - c.x, 0, outside.getZ() - c.z).normalize();
+			Vec3 v = outside.getDeltaMovement();
+			helper.assertTrue(v.x * outDir.x + v.z * outDir.z < -0.01, "a creature outside the ring is drawn in, " + v);
+			Vec3 bossDir = new Vec3(boss.getX() - c.x, 0, boss.getZ() - c.z).normalize();
+			Vec3 bv = boss.getDeltaMovement();
+			helper.assertTrue(bv.x * bossDir.x + bv.z * bossDir.z > -0.01, "the boss is never pulled, " + bv);
+		});
+		helper.runAfterDelay(40, () -> {
+			double now = Math.hypot(inside.getX() - c.x, inside.getZ() - c.z);
+			helper.assertTrue(now <= start + 0.3, "a creature in the ring ends up no further out: " + start + " -> " + now);
+			float hits = (200f - inside.getHealth()) / SilverSurferConfig.ORBIT_DAMAGE;
+			helper.assertTrue(hits >= 2f - 0.03f && Math.abs(hits - Math.round(hits)) < 0.03f, "it keeps taking whole hits, " + hits);
+			helper.assertTrue(600f - boss.getHealth() > 0f || Math.hypot(boss.getX() - c.x, boss.getZ() - c.z) > SilverSurferConfig.ORBIT_RADIUS
+					+ SilverSurferConfig.ORBIT_REACH, "a boss in reach still takes the damage");
+			helper.succeed();
+		});
+	}
+
 	/** v0.18.8: a quick tap of G is still the Board Strike. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void tapGIsStillTheBoardStrike(GameTestHelper helper) {

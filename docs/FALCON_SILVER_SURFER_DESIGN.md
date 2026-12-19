@@ -89,7 +89,7 @@ Power Cosmic refill a flat **4 a second everywhere** (the sky 6 / covered 1.5 sp
 | R tap / hold | Bolt / Cosmic Beam | 24 / 4.5 every 5 ticks (18 a second) | 2 / 5 a second | 0.6 s / 1.5 s |
 | Shift+R | Cosmic Barrage | 6 orbs x 22 | 15 | 10 s |
 | G tap | Board Strike (in flight: ram) | 26 chain x5 (ram 28) | 8 | 6 s |
-| **hold G** | **Board Orbit (new)**: the thrown-board entity circles him 5 s (r 2.6, ~1.4 turns/s) | 22, each target once per 10 ticks | 15 | 10 s |
+| **hold G** | **Board Orbit (new)**: the thrown-board entity circles him 5 s (r 2.6, ~1.4 turns/s) | 22, each target once per 10 ticks; no knockback, enemies within 7 drawn in to the ring (user follow-up: "pull them in"; bosses never pulled) | 15 | 10 s |
 | Shift+G | Transmutation | shatter +24, bosses 22 (slowed only) | 18 | 18 s |
 | X / Shift+X | Cosmic Dash / Light-Speed | 22 / 22 | 8 / 20 | 4 s / 20 s |
 | V / Shift+V | Awareness / Healing Touch | -- | 0.25 a second / 18 | 1 s / 25 s |

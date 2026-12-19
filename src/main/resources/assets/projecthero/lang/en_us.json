@@ -10226,7 +10226,7 @@
   "projecthero.silver_surfer.ability.board_orbit": "Board Orbit",
 
 
-  "projecthero.silver_surfer.ability.board_orbit.desc": "Hold G: the board circles you like a spinning saw for 5 s and cuts anything close for 22 (each enemy at most twice a second). 15 Power Cosmic, 10 s cooldown.",
+  "projecthero.silver_surfer.ability.board_orbit.desc": "Hold G: the board circles you like a spinning saw for 5 s, draws nearby enemies in to its ring and cuts them for 22 (each enemy at most twice a second; bosses are never pulled). 15 Power Cosmic, 10 s cooldown.",
   "projecthero.silver_surfer.ability.transmutation": "Transmutation",
   "projecthero.silver_surfer.ability.transmutation.desc": "Turn the creature in your sights to solid silver: frozen for 12 s and unable to attack. The next hit on it shatters it for 24 bonus damage. Bosses are only slowed (and take 22). 18 Power Cosmic, 18 s cooldown.",
   "projecthero.silver_surfer.ability.cosmic_dash": "Cosmic Dash",

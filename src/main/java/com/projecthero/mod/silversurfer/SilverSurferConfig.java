@@ -77,6 +77,10 @@ public final class SilverSurferConfig {
 	public static final double ORBIT_REACH = 1.4;
 	/** Radians a tick (about 1.4 turns a second). */
 	public static final double ORBIT_SPIN = 0.45;
+	/** v0.18.8 (user): "pull them in" -- creatures out to this far are drawn in to the saw's ring (never shoved out). */
+	public static final double ORBIT_PULL_RANGE = 7.0;
+	/** Blocks a tick at most the pull draws a creature inward (gentle; scaled down as it reaches the ring). */
+	public static final double ORBIT_PULL = 0.18;
 	public static final float ORBIT_COST = 15f;
 	public static final int ORBIT_COOLDOWN = 200;
 
