@@ -1,0 +1,360 @@
+// TEMP-HARNESS (v0.18.8 Asta revamp): the HUD's next-unlock line, the I menu progress, the Guidebook Unlocks page, the awakening
+// and Union cutscenes (frames), the evolved moment, and stills of all four forms. To use (from the worktree):
+//   copy this file (from "package") to src/client/java/com/projecthero/mod/client/AstaRevampFilmHarness.java and add
+//   "com.projecthero.mod.client.AstaRevampFilmHarness" to the client entrypoints in fabric.mod.json
+//   write run/astarevamp.flag = "<absolute out dir>"
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+// Closes itself; a watchdog halts the JVM after 6 minutes.
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.asta.Asta;
+import com.projecthero.mod.asta.AstaConfig;
+import com.projecthero.mod.asta.AstaForm;
+import com.projecthero.mod.asta.AstaScenes;
+import com.projecthero.mod.asta.AstaSword;
+import com.projecthero.mod.asta.AstaUnlocks;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/astarevamp.flag = "<out dir>". */
+public final class AstaRevampFilmHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, rec;
+	private static int recFrom, recN, recEvery = 2, curS;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("astarevamp.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(AstaRevampFilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(360_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "astarevamp-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int s, int every) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recFrom = s;
+		recN = 0;
+		recEvery = every;
+	}
+
+	private static Object call(Object o, String name, Object... args) {
+		try {
+			for (java.lang.reflect.Method m : o.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					return m.invoke(o, args);
+				}
+			}
+		} catch (Exception e) {
+			System.out.println("[HARNESS] call " + name + " failed: " + e);
+		}
+		return null;
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 254, false, false));
+		base = p.blockPosition();
+		com.projecthero.mod.hero.UniquePowers.forced(() -> Asta.grant(p));
+		home(p);
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		// 1: the HUD's next-unlock line, Base, 37 kills
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				var n = Asta.state(p).copy();
+				n.kills = 37;
+				n.cancels = 11;
+				n.parries = 64;
+				p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+			});
+		});
+		at(t + 20, () -> shot(mc, "01_hud_next_unlock_base"));
+		// 2: the I menu, both tabs
+		at(t + 26, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen(false, 0)));
+		at(t + 36, () -> shot(mc, "02_imenu_moves_progress"));
+		at(t + 40, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen(false, 1)));
+		at(t + 50, () -> shot(mc, "03_imenu_forms_progress"));
+		// 3: the Guidebook chapter, first spreads
+		at(t + 56, () -> {
+			com.projecthero.mod.client.gui.HeroPackGuideScreen.open();
+			call(mc.screen, "openChapter", HeroPackGuide.astaChapterIndex(), -1);
+		});
+		at(t + 66, () -> shot(mc, "04_guide_asta_spread0"));
+		for (int i = 1; i <= 3; i++) {
+			int k = i;
+			at(t + 66 + i * 10 - 4, () -> call(mc.screen, "turn", 1));
+			at(t + 66 + i * 10, () -> shot(mc, "04_guide_asta_spread" + k));
+		}
+		at(t + 110, () -> mc.setScreen(null));
+		// 4: the Base still (front, no HUD)
+		t = 120;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			server(mc, AstaRevampFilmHarness::home);
+		});
+		at(t + 14, () -> shot(mc, "05_form_base"));
+		// 5: the awakening (the cutscene camera takes over)
+		at(t + 20, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				home(p);
+				var n = Asta.state(p).copy();
+				n.kills = AstaConfig.BLACK_KILLS;
+				p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+				p.setHealth(p.getMaxHealth() * 0.2f);
+				System.out.println("[HARNESS] awaken " + AstaScenes.awaken(p));
+			});
+			record("awaken", curS + 1, 2);
+		});
+		t += 20 + AstaScenes.AWAKEN_TICKS + 12;
+		at(t, () -> rec = null);
+		at(t + 4, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			server(mc, AstaRevampFilmHarness::home);
+		});
+		at(t + 16, () -> shot(mc, "06_form_black"));
+		at(t + 18, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		at(t + 26, () -> shot(mc, "06_form_black_back"));
+		at(t + 30, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		at(t + 40, () -> shot(mc, "07_hud_black_next"));
+		// 6: the evolved moment
+		t += 46;
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			server(mc, p -> {
+				home(p);
+				AstaUnlocks.grant(p, AstaUnlocks.Unlock.EVOLVED, true);
+			});
+			record("evolved", curS + 1, 2);
+		});
+		at(t + 30, () -> {
+			rec = null;
+			mc.options.hideGui = true;
+			server(mc, p -> {
+				if (Asta.isFlying(p)) {
+					Asta.stopFlight(p);
+				}
+				home(p);
+			});
+		});
+		at(t + 44, () -> shot(mc, "08_form_evolved"));
+		at(t + 46, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		at(t + 54, () -> shot(mc, "08_form_evolved_back"));
+		// 7: the Union cutscene
+		t += 60;
+		at(t, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				Asta.setForm(p, AstaForm.BASE);
+				home(p);
+				var n = Asta.state(p).copy();
+				n.evolvedTicks = AstaConfig.UNION_EVOLVED_TICKS;
+				p.setAttached(com.projecthero.mod.asta.data.AstaAttachments.STATE, n);
+				System.out.println("[HARNESS] union " + AstaScenes.union(p));
+			});
+			record("union", curS + 1, 2);
+		});
+		t += AstaScenes.UNION_TICKS + 12;
+		at(t, () -> rec = null);
+		at(t + 2, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			server(mc, p -> {
+				Asta.setStamina(p, AstaConfig.STAMINA_MAX);
+				home(p);
+			});
+		});
+		at(t + 14, () -> shot(mc, "09_form_union"));
+		at(t + 16, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		at(t + 24, () -> shot(mc, "09_form_union_back"));
+		at(t + 26, () -> {
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> Asta.setStamina(p, AstaConfig.STAMINA_MAX));
+		});
+		at(t + 34, () -> shot(mc, "10_hud_union_stamina"));
+		at(t + 36, () -> mc.setScreen(new com.projecthero.mod.client.gui.PowerInfoScreen(false, 1)));
+		at(t + 46, () -> shot(mc, "11_imenu_forms_all_unlocked"));
+		at(t + 50, () -> mc.setScreen(null));
+		// 8: the parry cooldown on the HUD (Katana drawn)
+		at(t + 54, () -> server(mc, p -> {
+			AstaUnlocks.grant(p, AstaUnlocks.Unlock.KATANA, false);
+			Asta.setForm(p, AstaForm.BASE);
+			Asta.setSword(p, AstaSword.KATANA);
+			Asta.clearCooldowns(p);
+			com.projecthero.mod.asta.AstaMoves.use(p, "parry");
+		}));
+		at(t + 74, () -> shot(mc, "12_hud_parry_cooldown"));
+		at(t + 80, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] plan length " + (t + 80) + " ticks");
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(AstaRevampFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.getToasts().clear();
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, AstaRevampFilmHarness::stage);
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		int s = t - 120;
+		curS = s;
+		if (s == 0) {
+			plan(mc);
+		}
+		if (s % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step failed: " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		if (rec != null && (s - recFrom) % recEvery == 0) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("ASTAREV_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
