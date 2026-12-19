@@ -1,5 +1,5 @@
-// TEMP-HARNESS copy (v0.18.8 Megazord formations: for each of the four, V taps to pick it, the forming from a fixed camera,
-//   a fight with the chase camera, then front / side / back stills).
+// TEMP-HARNESS copy (v0.18.8 Megazord formations + arm forms: for each of the four, V taps to pick it, weapon-form stills,
+//   the fold into hands (V tap aboard), hand-form stills, then a hand combo (punch, punch, grab) and back to the weapons).
 //   node scratchpad/megazord_cam_harness_v0188.js install MegazordFormHarness MegazordFormCamMixin
 //   run/mzform.flag = "<absolute out dir>" ; node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
 //   node scratchpad/megazord_cam_harness_v0188.js remove MegazordFormHarness MegazordFormCamMixin
@@ -297,12 +297,11 @@ public final class MegazordFormHarness implements ClientModInitializer {
 			});
 		});
 		at(f0 + 6, () -> server(mc, p -> {
-			System.out.println("[HARNESS] " + id + " demo zords " + Zords.spawnDemoZords(p));
+			Zords.spawnDemoZords(p);
 			for (ZordEntity z : p.serverLevel().getEntitiesOfClass(ZordEntity.class, p.getBoundingBox().inflate(40))) {
 				z.setState(ZordEntity.STATE_ACTIVE);
 			}
 		}));
-		// pick it with V taps (tap 1 names the next after the default)
 		for (int k = 0; k < idx; k++) {
 			int tt = f0 + 12 + k * 6;
 			at(tt, () -> key(mc, AbilitySlot.SLOT_5, true, false));
@@ -310,92 +309,81 @@ public final class MegazordFormHarness implements ClientModInitializer {
 		}
 		at(f0 + 38, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 		at(f0 + 40, () -> server(mc, p -> {
-			System.out.println("[HARNESS] " + id + " picked " + Rangers.state(p).val(Zords.V_FORM));
 			Zords.callFormation(p);
 			MegazordEntity mz = Zords.megazordOf(p);
 			System.out.println("[HARNESS] " + id + " formed " + (mz == null ? "NONE" : mz.formation() + " members " + mz.members().size()));
 		}));
-		at(f0 + 44, () -> {
-			mzc = null;
+		at(f0 + 44, () -> mzc = null);
+		at(f0 + 172, () -> server(mc, p -> {
+			MegazordEntity mz = Zords.megazordOf(p);
+			if (mz != null && p.getVehicle() != mz) {
+				p.startRiding(mz, true);
+			}
+		}));
+		// weapon form stills
+		at(f0 + 176, () -> {
 			mc.options.hideGui = true;
-			cam(0, 9, 0, 12, 11, 18);
-			record("form_" + id, f0 + 44, 2);
+			mc.gui.getChat().clearMessages(false);
+			cam(0, 10, 0, 0, 10.5, 21);
 		});
-		at(f0 + 172, () -> {
-			rec = null;
+		at(f0 + 186, () -> shot(mc, "still_" + id + "_weapon_front"));
+		at(f0 + 188, () -> cam(0, 10, 0, 21, 10.5, 0));
+		at(f0 + 196, () -> shot(mc, "still_" + id + "_weapon_side"));
+		// the transform: both arms fold into hands (the pilot switches them: no arm Rangers aboard)
+		at(f0 + 198, () -> {
+			cam(0, 10, 0, 12, 11, 15);
+			record("transform_" + id, f0 + 200, 1);
+		});
+		at(f0 + 206, () -> key(mc, AbilitySlot.SLOT_5, true, false));
+		at(f0 + 208, () -> {
+			key(mc, AbilitySlot.SLOT_5, false, false);
+			server(mc, p -> {
+				MegazordEntity mz = Zords.megazordOf(p);
+				System.out.println("[HARNESS] " + id + " hands " + (mz != null && mz.armHand(true) && mz.armHand(false)));
+			});
+		});
+		at(f0 + 240, () -> rec = null);
+		at(f0 + 242, () -> cam(0, 10, 0, 0, 10.5, 21));
+		at(f0 + 250, () -> shot(mc, "still_" + id + "_hand_front"));
+		at(f0 + 252, () -> cam(0, 10, 0, 21, 10.5, 0));
+		at(f0 + 260, () -> shot(mc, "still_" + id + "_hand_side"));
+		at(f0 + 262, () -> cam(-3.6, 8, 2, 7, 12, 13));
+		at(f0 + 270, () -> shot(mc, "still_" + id + "_hand_close"));
+		// a fight: the hand combo (punch, punch, grab), then back to weapons and the weapon combo
+		int t = f0 + 280;
+		at(t - 6, () -> {
 			camL = null;
 			camPos = null;
 			mc.options.hideGui = false;
 			server(mc, p -> {
 				MegazordEntity mz = Zords.megazordOf(p);
-				System.out.println("[HARNESS] " + id + " aboard " + (p.getVehicle() == mz));
 				if (mz != null) {
-					if (p.getVehicle() != mz) {
-						p.startRiding(mz, true);
-					}
 					dummies(p, mz.position());
 				}
 			});
 		});
-		int t = f0 + 180;
 		at(t - 2, () -> {
 			ready(mc);
 			mc.gui.getChat().clearMessages(false);
-			record("fight_" + id, t, 2);
+			record("fight_forms_" + id, t, 2);
 		});
 		at(t, () -> key(mc, AbilitySlot.SLOT_1, true, false));
 		at(t + 2, () -> key(mc, AbilitySlot.SLOT_1, false, false));
-		at(t + 14, () -> shot(mc, "fight_" + id + "_left_arm"));
-		at(t + 23, () -> shot(mc, "fight_" + id + "_right_arm"));
-		at(t + 44, () -> ready(mc));
-		at(t + 46, () -> key(mc, AbilitySlot.SLOT_6, true, false));
-		at(t + 70, () -> shot(mc, "fight_" + id + "_guard"));
-		at(t + 76, () -> key(mc, AbilitySlot.SLOT_6, false, false));
-		at(t + 86, () -> ready(mc));
-		at(t + 88, () -> key(mc, AbilitySlot.SLOT_2, true, false));
-		at(t + 90, () -> key(mc, AbilitySlot.SLOT_2, false, false));
-		at(t + 120, () -> shot(mc, "fight_" + id + "_beam"));
-		at(t + 156, () -> ready(mc));
-		at(t + 158, () -> key(mc, AbilitySlot.SLOT_4, true, true));
-		at(t + 161, () -> key(mc, AbilitySlot.SLOT_4, false, false));
-		at(t + 205, () -> shot(mc, "fight_" + id + "_final_charge"));
-		at(t + 242, () -> rec = null);
-		// stills from outside: off the mech, a fixed camera at the front, the side and the back
-		at(t + 246, () -> server(mc, p -> {
-			MegazordEntity mz = Zords.megazordOf(p);
-			p.stopRiding();
-			if (mz != null) {
-				Vec3 off = mz.local(-16, 0, -12);
-				p.connection.teleport(off.x, base.getY(), off.z, p.getYRot(), 0f);
-			}
-			for (IronGolem g : p.serverLevel().getEntitiesOfClass(IronGolem.class, p.getBoundingBox().inflate(120))) {
-				g.discard();
-			}
-		}));
-		at(t + 252, () -> {
-			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-			mc.options.hideGui = true;
-			mc.gui.getChat().clearMessages(false);
-			cam(0, 10, 0, 0, 10.5, 21);
-		});
-		at(t + 262, () -> shot(mc, "still_" + id + "_front"));
-		at(t + 264, () -> cam(0, 10.5, 0, 22, 11.5, 22));
-		at(t + 272, () -> shot(mc, "still_" + id + "_three_quarter"));
-		at(t + 274, () -> cam(0, 10.5, 0, 30, 11.5, 0));
-		at(t + 282, () -> shot(mc, "still_" + id + "_side"));
-		at(t + 284, () -> cam(0, 10.5, 0, 0, 11.5, -30));
-		at(t + 292, () -> shot(mc, "still_" + id + "_back"));
-		at(t + 294, () -> cam(-3.6, 9, 2, 6, 13, 14));
-		at(t + 302, () -> shot(mc, "still_" + id + "_arm_right"));
-		at(t + 304, () -> cam(3.6, 9, 2, -6, 13, 14));
-		at(t + 312, () -> shot(mc, "still_" + id + "_arm_left"));
+		at(t + 27, () -> shot(mc, "fight_" + id + "_grab"));
+		at(t + 40, () -> key(mc, AbilitySlot.SLOT_5, true, false));
+		at(t + 42, () -> key(mc, AbilitySlot.SLOT_5, false, false));
+		at(t + 66, () -> ready(mc));
+		at(t + 68, () -> key(mc, AbilitySlot.SLOT_1, true, false));
+		at(t + 70, () -> key(mc, AbilitySlot.SLOT_1, false, false));
+		at(t + 82, () -> shot(mc, "fight_" + id + "_weapon_hit"));
+		at(t + 108, () -> rec = null);
 	}
 
 	private static void plan(Minecraft mc) {
 		for (int i = 0; i < 4; i++) {
-			formation(mc, i * 500, i);
+			formation(mc, i * 400, i);
 		}
-		at(4 * 500 + 4, () -> {
+		at(4 * 400 + 4, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});

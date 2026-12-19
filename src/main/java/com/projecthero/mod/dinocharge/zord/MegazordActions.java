@@ -82,6 +82,7 @@ public final class MegazordActions {
 	 */
 	static void switchArms(ServerPlayer player, MegazordEntity mz) {
 		boolean any = false;
+		Component said = null;
 		for (boolean left : new boolean[] { true, false }) {
 			java.util.UUID owner = mz.armOwner(left);
 			boolean mine = owner != null && owner.equals(player.getUUID()) && !mz.isPilot(player);
@@ -102,11 +103,15 @@ public final class MegazordActions {
 			boolean hand = !mz.armHand(left);
 			mz.setArmHand(left, hand);
 			Kind k = left ? mz.formation().left : mz.formation().right;
-			player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.mz_arm_switched",
+			Component one = Component.translatable("message.projecthero.dinocharge.mz_arm_switched",
 					Component.translatable(left ? "hud.projecthero.dinocharge.mz_arm_left" : "hud.projecthero.dinocharge.mz_arm_right"),
-					Component.translatable(armFormKey(k, hand))).withStyle(ChatFormatting.GOLD), true);
+					Component.translatable(armFormKey(k, hand)));
+			said = said == null ? one : Component.empty().append(said).append("   ").append(one);
 			sound(mz, hand ? SoundEvents.PISTON_CONTRACT : SoundEvents.PISTON_EXTEND, 2.5f, 0.6f);
 			sound(mz, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 2.0f, hand ? 0.7f : 0.5f);
+		}
+		if (said != null) {
+			player.displayClientMessage(said.copy().withStyle(ChatFormatting.GOLD), true);
 		}
 		if (!any) {
 			player.displayClientMessage(Component.translatable("message.projecthero.dinocharge.mz_arm_not_yours").withStyle(ChatFormatting.GRAY), true);
