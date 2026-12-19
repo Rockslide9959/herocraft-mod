@@ -233,6 +233,9 @@ public final class ThulaBraidHarness implements ClientModInitializer {
 		server(p -> look(p, c.add(0.35, 2.25, 1.3), c.add(0, 1.95, 0)));
 		ticks(30);
 		shot("thula_braid_rest_coil_close");
+		server(p -> look(p, c.add(0.9, 1.25, -1.9), c.add(0, 0.95, 0)));
+		ticks(30);
+		shot("thula_braid_rest_blade_close");
 
 		// 2. idle -> dash -> fly back past -> fight in place -> idle again (wraps back up)
 		t = 0;
@@ -276,6 +279,60 @@ public final class ThulaBraidHarness implements ClientModInitializer {
 		until("film", 2000, () -> t > 260);
 		each = null;
 		filming = null;
+		ticks(10);
+
+
+		// 2b. the Braid Lash: her real move (AI on) at a sturdy husk 4 blocks off: the whirl overhead, then the blade snaps out
+		t = 0;
+		net.minecraft.world.entity.monster.Husk[] dummy = new net.minecraft.world.entity.monster.Husk[1];
+		Vec3 ls = c.add(0, 0.6, 0);
+		server(p -> {
+			put(ls, -90, ViltrumiteEntity.POSE_HOVER);
+			net.minecraft.world.entity.monster.Husk hk = net.minecraft.world.entity.EntityType.HUSK.create(p.serverLevel());
+			hk.moveTo(ls.x + 4, c.y, ls.z, 90, 0);
+			hk.setNoAi(true);
+			hk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+			hk.setHealth(1000);
+			p.serverLevel().addFreshEntity(hk);
+			dummy[0] = hk;
+			look(p, ls.add(2.0, 1.4, -4.6), ls.add(2.0, 1.0, 0));
+		});
+		ticks(60);
+		client(() -> MC.gui.getChat().clearMessages(true));
+		frame = 0;
+		filming = "thula_braid_lash";
+		ticks(16);
+		server(p -> {
+			try {
+				thula.setNoAi(false);
+				thula.setNoGravity(true);
+				thula.setTarget(dummy[0]);
+				java.lang.reflect.Method sm = ViltrumiteBossEntity.class.getDeclaredMethod("startSpecial", int.class);
+				sm.setAccessible(true);
+				sm.invoke(thula, 22);
+				log("lash started, husk " + dummy[0].getHealth());
+			} catch (Exception ex) {
+				throw new RuntimeException(ex);
+			}
+		});
+		each = p -> {
+			if (thula.getTarget() != dummy[0] && !thula.isNoAi()) {
+				thula.setTarget(dummy[0]);
+			}
+			if (t == 27) {
+				log("after lash, husk " + dummy[0].getHealth() + " lash " + thula.lashTarget());
+				thula.setNoAi(true);
+				thula.setTarget(null);
+			}
+			if (t > 27) {
+				thula.setPoseId(ViltrumiteEntity.POSE_HOVER);
+				thula.setDeltaMovement(Vec3.ZERO);
+			}
+		};
+		until("lash", 2000, () -> t > 110);
+		each = null;
+		filming = null;
+		server(p -> dummy[0].discard());
 		ticks(10);
 
 		// 3. flying fast: streams straight out behind, seen from the side and from behind

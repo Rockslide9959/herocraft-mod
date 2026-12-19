@@ -66,10 +66,15 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity {
 	static final int S_CHAIN = 1, S_QUAKE = 2, S_PINCER = 3, S_RAMPAGE = 4, S_SCREAM = 5, S_BREAKER = 6, S_SUMMON = 7, S_BLUR = 8,
 			S_BACKBREAK = 9, S_PINGPONG = 10, S_TWINDIVE = 11, S_PILEDRIVER = 12, S_CHARGE = 13, S_RAKE = 14, S_SKYDROP = 15, S_BRINGIT = 17,
-			S_HEADBUTT = 18, S_COMMAND = 19, S_PULSE = 20, S_RECEIVE = 21;
+			S_HEADBUTT = 18, S_COMMAND = 19, S_PULSE = 20, S_RECEIVE = 21, S_LASH = 22;
+	/** v0.18.8 Braid Lash: wind-up ticks, then the strike, the end, and the reach (blocks, centre to centre). */
+	static final int LASH_WIND = 14, LASH_END = 26;
+	static final double LASH_REACH = 4.2;
 
 	/** Synced: the phase (Thragg 1..3; Conquest 2 = armour off) -- the renderer hides Conquest's armour and lights Thragg's bloodlust. */
 	private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(ViltrumiteBossEntity.class, EntityDataSerializers.INT);
+	/** v0.18.8: Thula's Braid Lash target (entity id), -1 when she is not lashing (the client swings the braid at it). */
+	private static final EntityDataAccessor<Integer> LASH = SynchedEntityData.defineId(ViltrumiteBossEntity.class, EntityDataSerializers.INT);
 
 	private final ViltrumKind kind;
 	private final ServerBossEvent bar;
@@ -119,6 +124,12 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(PHASE, 1);
+		builder.define(LASH, -1);
+	}
+
+	/** Thula's Braid Lash target id, or -1 (client: the braid winds up and lashes at it). */
+	public int lashTarget() {
+		return entityData.get(LASH);
 	}
 
 	@Override
@@ -465,8 +476,8 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			}
 			case THULA -> {
 				if (random.nextInt(28) == 0) {
-					int r = random.nextInt(4);
-					pick = dist < 3.2 && r == 0 ? S_SKYDROP : r == 1 ? S_RAKE : r == 2 ? S_CHAIN : S_SCREAM;
+					int r = random.nextInt(5);
+					pick = dist < 3.2 && r == 0 ? S_SKYDROP : r == 1 ? S_RAKE : r == 2 ? S_CHAIN : r == 4 && dist < 14 ? S_LASH : S_SCREAM;
 				}
 			}
 			case CONQUEST -> {
@@ -575,6 +586,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 		special = 0;
 		hitter = null;
 		guardHits.clear();
+		entityData.set(LASH, -1);
 		super.endAct();
 	}
 
@@ -609,6 +621,7 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			case S_HEADBUTT -> tickHeadbutt(t);
 			case S_COMMAND -> tickCommand(t);
 			case S_PULSE -> tickPulse();
+			case S_LASH -> tickLash(t);
 			default -> endAct();
 		}
 	}
@@ -1004,6 +1017,56 @@ public class ViltrumiteBossEntity extends ViltrumiteEntity implements GeoEntity 
 			sl.playSound(null, getX(), getY(), getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.5f, 1.4f);
 		}
 		if (actT >= 20) {
+			endAct();
+		}
+	}
+
+	/**
+	 * v0.18.8 Thula's Braid Lash: the long braid ends in a blade. She closes to about 3 blocks, brakes and rears back with the braid
+	 * swinging overhead (the same tell as her dashes: a low sweep, a flash, sparks), then whips the blade at her target: her normal punch,
+	 * a little knock back, if it is still within {@link #LASH_REACH} and in sight. The target is her threat target.
+	 */
+	private void tickLash(LivingEntity t) {
+		if (t == null || !t.isAlive()) {
+			endAct();
+			return;
+		}
+		face(t.getEyePosition());
+		entityData.set(LASH, t.getId()); // (follows a threat switch mid-lash)
+		if (actT == 1) {
+			playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
+			if (level() instanceof ServerLevel sl) {
+				sl.sendParticles(ParticleTypes.FLASH, getX(), getY() + 1.2, getZ(), 1, 0, 0, 0, 0);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.2, getZ(), 14, 0.4, 0.5, 0.4, 0.15);
+			}
+		}
+		if (actT < LASH_WIND) {
+			// close to about 3 blocks, at her target's height, braking hard near the end of the wind-up
+			Vec3 away = position().subtract(t.position()).multiply(1, 0, 1);
+			away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
+			Vec3 spot = t.position().add(away.scale(3.0)).add(0, 0.3, 0);
+			setDeltaMovement(spot.subtract(position()).scale(actT < 9 ? 0.3 : 0.08));
+			setPoseId(POSE_DASH_WIND);
+			if (actT % 4 == 2) {
+				playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 0.8f + actT * 0.04f);
+			}
+		} else {
+			setDeltaMovement(getDeltaMovement().scale(0.5));
+			setPoseId(POSE_THROW);
+		}
+		if (actT == LASH_WIND) {
+			playSound(SoundEvents.TRIDENT_THROW.value(), 1.4f, 1.3f);
+			if (distanceTo(t) <= LASH_REACH && hasLineOfSight(t)) {
+				t.invulnerableTime = 0;
+				if (hitWith(t, punch(), 0.7, 0.15)) {
+					playSound(SoundEvents.PLAYER_ATTACK_STRONG, 1.3f, 0.9f);
+					if (level() instanceof ServerLevel sl) {
+						sl.sendParticles(ParticleTypes.SWEEP_ATTACK, t.getX(), t.getY() + t.getBbHeight() * 0.6, t.getZ(), 1, 0, 0, 0, 0);
+					}
+				}
+			}
+		}
+		if (actT >= LASH_END) {
 			endAct();
 		}
 	}

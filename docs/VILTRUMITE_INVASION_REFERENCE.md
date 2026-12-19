@@ -99,7 +99,14 @@ tapering links in world space, brought into the model frame each frame through t
 (nape, over her left shoulder, a coil across neck and chest, over the right shoulder, down her back to calf height). Any non-rest pose,
 moving faster than 0.09 b/t, or getting hit (plus 1.5 s) lets it go tip first into a free rope (gravity, speed-scaled drag, ripple),
 and it wraps back root first. Collides with her head/body/arm/leg boxes in their posed frames and the ground. State is a weak-keyed map,
-client only (nothing for ServerStateReset). Texture: `scratchpad/viltrumite_v0188/gen_thula_braid_texture.js`; film harness
+client only (nothing for ServerStateReset). It ends in a forearm-long double-edged blade (two extra chain points held straight,
+hinged at a dark wrap): point-down to the ankle at rest, trailing point-back when it flows. The plait is 0.053 thick at the root (0.78x of the
+first cut), the wrap path ends at the knee.
+
+**Braid Lash** (`S_LASH`, Thula only, in her pickMove rotation, target within 14): she closes to ~3 blocks, rears back 14 ticks with the
+dash tell (low sweep, flash, sparks) while the braid whirls overhead, then on tick 14 whips the blade at her threat target: `punch()`,
+0.7 knock back, if within 4.2 and in sight. The synced `LASH` (target id, -1 otherwise) drives the client whirl and fling. Test:
+`ViltrumiteFlightGameTests.thulaBraidLashHitsFromAFewBlocks`. Texture: `scratchpad/viltrumite_v0188/gen_thula_braid_texture.js`; film harness
 `scratchpad/viltrumite_v0188/ThulaBraidHarness.v0188.java.txt`.
 
 ## Thragg arena contract

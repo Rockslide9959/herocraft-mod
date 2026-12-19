@@ -7,6 +7,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.phys.Vec3;
 
@@ -132,6 +133,52 @@ public class ViltrumiteFlightGameTests implements FabricGameTest {
 			int cd = v.dashStrikeCooldown();
 			helper.assertTrue(cd > 0 && cd < ViltrumiteEntity.DASH_STRIKE_CD, "it is cooling down (" + cd + ")");
 			v.discard();
+			h.discard();
+			helper.succeed();
+		});
+	}
+
+	/** v0.18.8: Thula's Braid Lash: it names its target for the client, closes in, and the blade lands once for about her punch. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void thulaBraidLashHitsFromAFewBlocks(GameTestHelper helper) {
+		helper.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
+		ViltrumiteBossEntity thula = ViltrumiteMod.boss(ViltrumKind.THULA).create(helper.getLevel());
+		thula.moveTo(helper.absoluteVec(new Vec3(1.5, 2, 1.5)), 0f, 0f);
+		thula.setPersistenceRequired();
+		helper.getLevel().addFreshEntity(thula);
+		Husk h = EntityType.HUSK.create(helper.getLevel());
+		h.moveTo(helper.absoluteVec(new Vec3(5.5, 2, 5.5)), 0f, 0f);
+		h.setNoAi(true);
+		h.setPersistenceRequired();
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+		h.setHealth(1000);
+		helper.getLevel().addFreshEntity(h);
+		thula.setTarget(h);
+		thula.startSpecial(ViltrumiteBossEntity.S_LASH);
+		boolean[] named = { false };
+		int[] hits = { 0 };
+		float[] last = { h.getHealth() }, worst = { 0 };
+		for (int i = 1; i <= ViltrumiteBossEntity.LASH_END + 4; i++) {
+			helper.runAfterDelay(i, () -> {
+				if (thula.getTarget() != h) {
+					thula.setTarget(h);
+				}
+				named[0] |= thula.lashTarget() == h.getId();
+				float now = h.getHealth();
+				if (now < last[0] - 0.01f) {
+					hits[0]++;
+					worst[0] = Math.max(worst[0], last[0] - now);
+				}
+				last[0] = now;
+			});
+		}
+		helper.runAfterDelay(ViltrumiteBossEntity.LASH_END + 5, () -> {
+			helper.assertTrue(named[0], "the lash names its target for the client");
+			helper.assertTrue(hits[0] == 1, "the blade lands once (hits: " + hits[0] + ")");
+			float punch = thula.punch();
+			helper.assertTrue(worst[0] > punch * 0.5f && worst[0] < punch * 1.5f, "about her punch: " + worst[0] + " vs " + punch);
+			helper.assertTrue(thula.lashTarget() == -1, "and the target is cleared after");
+			thula.discard();
 			h.discard();
 			helper.succeed();
 		});
