@@ -839,7 +839,7 @@ public final class HeroPackGuideScreen extends Screen {
 			case CATEGORY -> {
 				int h = 0;
 				for (IndexEntry e : entries()) {
-					h += e.isHeading() ? SUB_H : ROW_H + 2;
+					h += e.isHeading() ? SUB_H : rowH(e) + 2;
 				}
 				yield Math.max(h, 30) + 4;
 			}
@@ -1445,8 +1445,8 @@ public final class HeroPackGuideScreen extends Screen {
 		}
 		int y = listTop() - scrollY();
 		for (IndexEntry e : entries()) {
-			int h = e.isHeading() ? SUB_H : ROW_H + 2;
-			if (!e.isHeading() && my >= y && my < y + ROW_H) {
+			int h = e.isHeading() ? SUB_H : rowH(e) + 2;
+			if (!e.isHeading() && my >= y && my < y + h - 2) {
 				return e.chapterIndex();
 			}
 			y += h;
@@ -1475,26 +1475,29 @@ public final class HeroPackGuideScreen extends Screen {
 				y += SUB_H;
 				continue;
 			}
-			if (y + ROW_H > top && y < bottom) {
+			int rh = rowH(e);
+			if (y + rh > top && y < bottom) {
 				int indent = e.depth() >= 2 ? 6 : 0;
 				int x = bx + indent;
 				int w = rowW - indent;
-				boolean over = pointerIn && hit(mx, my, x, y, w, ROW_H);
+				int mid = (rh - ROW_H) / 2;
+				boolean over = pointerIn && hit(mx, my, x, y, w, rh);
 				int ch = e.chapterIndex();
 				int barCol = accent;
-				g.fill(x, y, x + w, y + ROW_H, over ? ROW_HOVER : ROW_BG);
-				g.fill(x, y, x + 2, y + ROW_H, over ? barCol : (barCol & 0x00FFFFFF) | 0x80000000);
-				item(g, chapterIcon(ch), x + 5, y + 3);
-				int pillW = drawPill(g, ch, x + w - 14, y + 6, true);
+				g.fill(x, y, x + w, y + rh, over ? ROW_HOVER : ROW_BG);
+				g.fill(x, y, x + 2, y + rh, over ? barCol : (barCol & 0x00FFFFFF) | 0x80000000);
+				item(g, chapterIcon(ch), x + 5, y + 3 + mid);
+				int pillW = drawPill(g, ch, x + w - 14, y + 6 + mid, true);
 				int textW = w - 40 - (pillW > 0 ? pillW + 4 : 0);
 				g.drawString(this.font, fit(e.label().getString(), textW), x + 26, y + 3, over ? 0xFFFFFFFF : TEXT, false);
-				String sub = subtitle(ch);
-				if (!sub.isEmpty()) {
-					g.drawString(this.font, fit(sub, textW), x + 26, y + 12, TEXT_FAINT, false);
+				// v0.18.8: the subtitle wraps onto a second line instead of being cut off
+				List<String> sub = subtitleLines(ch, textW);
+				for (int i = 0; i < sub.size(); i++) {
+					g.drawString(this.font, sub.get(i), x + 26, y + 12 + i * 9, TEXT_FAINT, false);
 				}
-				g.drawString(this.font, ">", x + w - 10, y + 7, over ? GOLD : TEXT_FAINT, false);
+				g.drawString(this.font, ">", x + w - 10, y + 7 + mid, over ? GOLD : TEXT_FAINT, false);
 			}
-			y += ROW_H + 2;
+			y += rh + 2;
 		}
 		unscissor(g);
 		drawScrollbar(g, top, bottom, sbW);
@@ -1558,17 +1561,57 @@ public final class HeroPackGuideScreen extends Screen {
 
 	private final Map<Integer, String> subtitles = new HashMap<>();
 
-	/** The chapter's first non-empty line, as a one-line subtitle in the list. */
+	/**
+	 * The chapter's first non-empty line, as the subtitle in the list. v0.18.8: a power's tier line
+	 * ({@code projecthero.guide.<power>.tier}, "Origin, Hero-Tier Primary power: detail") shows only its tags here,
+	 * the part before the colon; the chapter page keeps the whole line.
+	 */
 	private String subtitle(int ch) {
 		return subtitles.computeIfAbsent(ch, k -> {
 			for (Component line : HeroPackGuide.chapterAt(k).lines()) {
 				String s = line.getString().trim();
 				if (!s.isEmpty()) {
+					if (line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+							&& tc.getKey().endsWith(".tier")) {
+						int colon = s.indexOf(": ");
+						if (colon > 0) {
+							s = s.substring(0, colon);
+						}
+					}
 					return s;
 				}
 			}
 			return "";
 		});
+	}
+
+	/** v0.18.8: the subtitle wrapped to the row's text width, at most two lines (the second cut with "..."). */
+	private List<String> subtitleLines(int ch, int width) {
+		String s = subtitle(ch);
+		List<String> out = new ArrayList<>();
+		if (s.isEmpty() || width <= 0) {
+			return out;
+		}
+		List<FormattedCharSequence> split = this.font.split(Component.literal(s), width);
+		for (int i = 0; i < split.size() && i < 2; i++) {
+			out.add(stringOf(split.get(i)));
+		}
+		if (split.size() > 2) {
+			StringBuilder rest = new StringBuilder(out.get(1));
+			for (int i = 2; i < split.size(); i++) {
+				rest.append(' ').append(stringOf(split.get(i)));
+			}
+			out.set(1, fit(rest.toString(), width));
+		}
+		return out;
+	}
+
+	/** v0.18.8: a list row is one line taller when its subtitle wraps. */
+	private int rowH(IndexEntry e) {
+		int indent = e.depth() >= 2 ? 6 : 0;
+		int pillW = drawPill(null, e.chapterIndex(), 0, 0, false);
+		int textW = bw - 6 - indent - 40 - (pillW > 0 ? pillW + 4 : 0);
+		return subtitleLines(e.chapterIndex(), textW).size() > 1 ? ROW_H + 9 : ROW_H;
 	}
 
 	// ---- search
