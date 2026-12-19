@@ -1,7 +1,7 @@
 // v0.18.7 POWER RANGERS DINO CHARGE ZORDS: GeckoLib game assets (geo + animation + texture + glowmask), painted
 // procedurally (original paint, nothing copied). Five Zords and the Dino Charge Megazord:
 //   trex_zord (red), para_zord (black, flies), stego_zord (blue), raptor_zord (green), tricera_zord (pink),
-//   dino_megazord (20-block mecha knight: T-Rex body, chest T-Rex head, Stego shield, Para/Raptor pads, Tricera knees).
+//   dino_megazord (v0.18.8: the three-Zord formations' T-Rex BODY -- red legs, black hips, gold chest under a red V, T-Rex head on the right shoulder, gold back fin; arms are the megazord_arm_* modules).
 //
 // Usage (from the repo root):
 //   node scratchpad/gen_dino_zords_v0187.js [--only trex,para,stego,raptor,tricera,mega] [--no-previews] [--out <dir>]
@@ -68,7 +68,7 @@ function shader(M) {
 			}
 			case 'eye': {
 				const d = Math.max(Math.abs(s - 0.5), Math.abs(t - 0.5)) * 2;
-				return glowOut(mix([255, 250, 214], EYE, smooth(0.15, 0.95, d)));
+				return glowOut(mix([255, 250, 214], c.eyeCol || EYE, smooth(0.15, 0.95, d)));
 			}
 			case 'gem': {
 				const fa = Math.abs(s - 0.5) + Math.abs(t - 0.5);
@@ -1202,7 +1202,13 @@ if (WANT('tricera')) unit('tricera_zord', buildTricera, triceraClips, ZORD_ACTIO
 
 // ================================================================ DINO CHARGE MEGAZORD (20 blocks)
 function buildMega() {
+	// v0.18.8 (user: "all 5 Zords never combine at once"): the three-Zord formations' shared BODY -- the T-Rex Zord as the
+	// Megazord: red legs with white claw feet, black hips, a yellow chest under a red V of white-edged triangles, red pauldrons,
+	// the T-Rex head on the RIGHT shoulder (jaw open; the roar beam's mouth), its tail and a big gold fin down the back, and the
+	// red head with a gold crest and green eyes. The two ARMS are formation modules drawn as extra layers
+	// (geo/dinocharge/megazord_arm_<zord>_<side>); the plain arms here are only the fallback the renderer hides under a module.
 	const M = mk('dino_megazord', 'red', 1024, 1.25);
+	const GREEN_EYE = [96, 255, 170];
 	M.bone('root', null, [0, 0, 0]);
 	// ---- legs (root children: hip -> knee -> ankle)
 	for (const [s, n] of SIDES) {
@@ -1210,111 +1216,119 @@ function buildMega() {
 		const lo = M.bone(`leg_${n}_lower`, `leg_${n}`, [s * 25, 102, 0]);
 		const ft = M.bone(`foot_${n}`, `leg_${n}_lower`, [s * 25, 20, 0]);
 		C(M, th, [s * 24, 156, 0], [30, 22, 28], 'gunD', 'vrib');
-		B(M, th, s * 12, 106, -15, s * 38, 160, 15, 'arm', 'panel seam rivet');
-		B(M, th, s * 14, 100, -12, s * 36, 110, 12, 'gun', 'rib');
-		B(M, th, s * 38, 114, -12, s * 41, 156, 12, 'armL', 'panel rivet');
-		B(M, th, s * 14, 120, -17, s * 36, 150, -15, 'armL', 'panel');
-		B(M, th, s * 10, 140, -12, s * 12, 154, 12, 'gold', '');
-		// knee: silver guard + the pink Tricera horns
-		B(M, lo, s * 12, 90, -23, s * 38, 114, -12, 'silver', 'panel');
+		B(M, th, s * 12, 108, -15, s * 38, 152, 15, 'arm', 'panel seam rivet');
+		B(M, th, s * 14, 102, -12, s * 36, 108, 12, 'gun', 'rib');
+		B(M, th, s * 38, 114, -12, s * 41, 148, 12, 'armL', 'panel rivet');
+		B(M, th, s * 15, 118, -17.5, s * 35, 146, -15, 'armD', 'panel');
+		for (let i = 0; i < 3; i++) B(M, th, s * 17, 122 + i * 8, -18.5, s * 33, 126 + i * 8, -17.5, 'silver', '');
+		// knee: a red cap over a silver guard
+		B(M, lo, s * 13, 90, -21, s * 37, 112, -12, 'silver', 'panel');
 		C(M, lo, [s * 25, 102, 0], [28, 18, 24], 'gunD', 'vrib');
-		B(M, lo, s * 17, 96, -26, s * 33, 110, -22, 'arm', 'panel', { pal: 'pink' });
-		for (const dx of [-5, 5]) taper(M, lo, [[s * 25 + dx, 106, -24], [s * 25 + dx * 1.3, 113, -33], [s * 25 + dx * 1.5, 118, -42]], [6, 4, 2.4], dx * s > 0 ? 'arm' : 'arm', '', { pal: 'pink' });
-		for (const dx of [-5, 5]) seg(M, lo, [s * 25 + dx * 1.5, 117.5, -41], [s * 25 + dx * 1.55, 119.5, -46], [1.8, 1.8], 'silver', '');
-		C(M, lo, [s * 25, 103, -26.5], [5, 5, 1.6], 'gem', '', { pal: 'pink', rot: [0, 0, 45] });
-		// shin
-		B(M, lo, s * 13, 22, -16, s * 37, 92, 16, 'arm', 'panel seam');
-		B(M, lo, s * 15, 30, -19, s * 35, 88, -16, 'armL', 'panel rivet');
-		B(M, lo, s * 14, 30, 16, s * 36, 86, 19, 'gun', 'vent');
-		B(M, lo, s * 37, 36, -10, s * 40, 84, 10, 'gun', 'rib');
-		seg(M, lo, [s * 39, 40, 8], [s * 39, 84, 8], [2.4, 2.4], 'piston', '');
-		B(M, lo, s * 12, 22, -17, s * 38, 28, 17, 'gold', '');
-		// boot
+		B(M, lo, s * 16, 94, -25, s * 34, 110, -21, 'arm', 'panel rivet');
+		C(M, lo, [s * 25, 102, -26], [5, 5, 2], 'gem', '', { rot: [0, 0, 45] });
+		// shin: red, with the silver slashes down the front and a black back
+		B(M, lo, s * 13, 24, -16, s * 37, 90, 16, 'arm', 'panel seam');
+		B(M, lo, s * 15, 32, -18, s * 35, 86, -16, 'armL', 'panel rivet');
+		for (let i = 0; i < 3; i++) seg(M, lo, [s * 19, 78 - i * 15, -18.6], [s * 31, 70 - i * 15, -18.6], [2.2, 1.2], 'silver', '');
+		B(M, lo, s * 14, 32, 16, s * 36, 84, 19, 'gun', 'vent');
+		B(M, lo, s * 37, 38, -10, s * 40, 82, 10, 'gun', 'rib');
+		seg(M, lo, [s * 39, 42, 8], [s * 39, 82, 8], [2.4, 2.4], 'piston', '');
+		B(M, lo, s * 12, 24, -17, s * 38, 30, 17, 'gold', '');
+		// boot: red, with three big white claws
 		C(M, ft, [s * 25, 20, 0], [24, 12, 24], 'gunD', 'vrib');
 		B(M, ft, s * 10, 0, -34, s * 40, 9, 24, 'gunD', 'sole');
-		B(M, ft, s * 11, 9, -30, s * 39, 22, 18, 'arm', 'panel');
-		B(M, ft, s * 12, 0, -42, s * 38, 13, -33, 'silver', 'panel');
-		B(M, ft, s * 13, 13, -36, s * 37, 18, -28, 'armD', '');
-		for (const dx of [-8, 0, 8]) taper(M, ft, [[s * 25 + dx, 8, -42], [s * 25 + dx, 4, -48], [s * 25 + dx, 0, -50]], [5, 3], 'claw', '');
+		B(M, ft, s * 11, 9, -30, s * 39, 21, 18, 'arm', 'panel');
+		B(M, ft, s * 13, 21, -26, s * 37, 24, 12, 'armD', '');
+		for (const dx of [-9, 0, 9]) taper(M, ft, [[s * 25 + dx, 9, -33], [s * 25 + dx, 6, -44], [s * 25 + dx, 0, -52]], [7, 4.4], 'tooth', '');
 		B(M, ft, s * 14, 0, 24, s * 36, 10, 30, 'gun', 'sole');
+		taper(M, ft, [[s * 25, 6, 29], [s * 25, 2, 36]], [5], 'tooth', '');
 	}
-	// ---- pelvis / waist
+	// ---- pelvis / waist: black hips, a gold belt
 	const body = M.bone('body', 'root', [0, 158, 0]);
-	B(M, body, -30, 144, -17, 30, 170, 17, 'arm', 'panel');
-	B(M, body, -12, 128, -19, 12, 160, -14, 'silver', 'panel');
-	B(M, body, -10, 132, 12, 10, 160, 19, 'gunD', 'rib');
+	B(M, body, -30, 144, -17, 30, 168, 17, 'arm', 'panel', { pal: 'black' });
+	B(M, body, -12, 130, -19, 12, 160, -14, 'silver', 'panel');
+	B(M, body, -10, 134, 12, 10, 160, 19, 'gunD', 'rib');
 	B(M, body, -34, 168, -20, 34, 180, 20, 'gun', 'rivet');
-	B(M, body, -11, 163, -24, 11, 185, -20, 'gold', 'panel');
-	C(M, body, [0, 174, -24.6], [8, 8, 1.8], 'gem', '', { rot: [0, 0, 45] });
+	B(M, body, -26, 170, -21.5, 26, 180, -20, 'gold', 'panel');
 	for (const s of [1, -1]) {
-		B(M, body, s * 30, 132, -15, s * 37, 170, 15, 'armD', 'panel');
-		B(M, body, s * 37, 138, -10, s * 38.5, 166, 10, 'gold', '');
+		B(M, body, s * 30, 134, -15, s * 37, 168, 15, 'armD', 'panel', { pal: 'black' });
+		for (let i = 0; i < 3; i++) B(M, body, s * 37, 140 + i * 9, -8, s * 38.5, 145 + i * 9, 8, 'silver', '');
 	}
-	// ---- torso
+	// ---- torso: the yellow chest and the red V of white-edged triangles
 	const torso = M.bone('torso', 'body', [0, 178, 0]);
-	B(M, torso, -24, 176, -15, 24, 208, 15, 'gunD', 'rib');
-	for (let i = 0; i < 3; i++) for (const s of [1, -1]) B(M, torso, s * 2, 180 + i * 9, -17, s * 16, 187 + i * 9, -15, 'silver', '');
-	B(M, torso, -44, 204, -22, 44, 262, 22, 'arm', 'panel seam');
+	B(M, torso, -24, 176, -15, 24, 206, 15, 'gunD', 'rib');
+	for (let i = 0; i < 3; i++) for (const s of [1, -1]) B(M, torso, s * 3, 182 + i * 8, -17, s * 15, 187 + i * 8, -15, 'silver', '');
+	B(M, torso, -42, 204, -22, 42, 262, 22, 'gold', 'panel seam');
 	B(M, torso, -40, 206, 22, 40, 256, 28, 'arm', 'panel rivet');
 	B(M, torso, -36, 258, -18, 36, 268, 18, 'armD', 'panel');
 	B(M, torso, -38, 256, 18, 38, 262, 34, 'gun', 'vrib');
+	// the V: six rows, each narrower, in front of the gold
+	for (let i = 0; i < 6; i++) {
+		const hw = 42 - i * 6.4, y1 = 262 - i * 8, y0 = y1 - 8;
+		B(M, torso, -hw, y0, -25, hw, y1, -22, 'arm', i === 0 ? 'panel rivet' : 'panel');
+		for (const s of [1, -1]) B(M, torso, s * (hw - 2.4), y0, -25.8, s * hw, y1, -25, 'tooth', ''); // the white outline down the V's sides
+	}
+	// three triangles in the V (white dividers) and the Energem at the top
 	for (const s of [1, -1]) {
-		B(M, torso, s * 44, 210, -18, s * 47, 250, 18, 'silver', 'panel rivet');
-		B(M, torso, s * 26, 206, 28, s * 38, 252, 32, 'gun', 'vent');
+		for (let i = 0; i < 4; i++) B(M, torso, s * (13 + i * 3.2), 248 - i * 8, -25.8, s * (15.4 + i * 3.2), 256 - i * 8, -25, 'tooth', '');
+		B(M, torso, s * 42, 210, -18, s * 45, 250, 18, 'silver', 'panel rivet');
+		B(M, torso, s * 26, 206, 28, s * 38, 252, 31, 'gun', 'vent');
 		B(M, torso, s * 26, 252, 28, s * 38, 256, 34, 'glow', '');
-		B(M, torso, s * 30, 204, -24, s * 44, 212, -22, 'gold', '');
-		B(M, torso, s * 36, 220, -23, s * 44, 256, -22, 'silver', 'vrib');
 	}
-	// back: the T-Rex tail hangs down the back as armour
-	const bt = M.bone('back_tail', 'torso', [0, 236, 32]);
-	B(M, bt, -14, 206, 28, 14, 240, 38, 'arm', 'panel seam');
-	B(M, bt, -10, 178, 30, 10, 210, 40, 'arm', 'panel');
-	B(M, bt, -6, 156, 32, 6, 182, 42, 'arm', '');
-	for (let i = 0; i < 5; i++) C(M, bt, [0, 232 - i * 18, 40 + i * 0.8], [3, 9, 9], i % 2 ? 'gold' : 'silver', '', { rot: [45, 0, 0] });
-	// ---- the T-Rex head as the chest plate, hinged jaw, the beam in its mouth
-	const ch = M.bone('chest_head', 'torso', [0, 256, -24]);
-	B(M, ch, -30, 222, -46, 30, 258, -22, 'arm', 'panel rivet');
-	B(M, ch, -24, 218, -62, 24, 244, -45, 'arm', 'panel');
-	B(M, ch, -20, 244, -58, 20, 249, -32, 'armD', 'stripe');
-	B(M, ch, -19, 222, -64.5, 19, 240, -62, 'silver', 'panel');
-	for (const s of [1, -1]) {
-		B(M, ch, s * 22, 250, -46, s * 31, 258, -30, 'armD', '');
-		B(M, ch, s * 28, 238, -44, s * 31.6, 249, -30, 'gunD', '');
-		B(M, ch, s * 30.4, 240, -42, s * 32, 247, -32, 'eye', '');
-		B(M, ch, s * 23, 222, -58, s * 25, 238, -46, 'silver', 'vrib');
-		teeth(M, ch, s * 21, 218, -60, -34, 6, -1, 2.6, 4.4);
-		taper(M, ch, [[s * 20, 256, -28], [s * 26, 266, -22], [s * 30, 270, -16]], [5, 3.4], 'silver', '');
-	}
-	teethX(M, ch, -16, 16, 218, -60.5, 6, -1, 2.8, 4.2);
-	gem(M, ch, [0, 258, -40], 4.5, 'up');
-	B(M, ch, -21, 200, -34, 21, 222, -30, 'mouthGlow', '');
-	B(M, ch, -21, 217, -60, 21, 219, -32, 'mouthIn', '');
-	M.bone('beam_origin', 'chest_head', [0, 212, -44]);
-	const cj = M.bone('chest_jaw', 'chest_head', [0, 220, -30]);
-	B(M, cj, -22, 200, -60, 22, 216, -30, 'arm', 'panel');
-	B(M, cj, -18, 197, -56, 18, 200, -34, 'gun', 'rib');
-	B(M, cj, -18, 215.4, -58, 18, 216.4, -34, 'mouthIn', '');
-	B(M, cj, -20, 200, -63, 20, 214, -60, 'silver', '');
-	for (const s of [1, -1]) teeth(M, cj, s * 16.5, 216, -58, -36, 5, 1, 2.4, 4.4);
+	B(M, torso, -40, 260, -25.8, 40, 262, -25, 'tooth', '');
+	gem(M, torso, [0, 250, -25.8], 4, 'front');
 	M.bone('seat_pilot', 'torso', [0, 226, -8]);
-	// ---- shoulder pads: Para (black, right) and Raptor (green, left)
-	B(M, torso, -76, 246, -24, -40, 272, 24, 'arm', 'panel seam', { pal: 'black' });
-	B(M, torso, -79, 240, -20, -73, 266, 20, 'armD', 'panel', { pal: 'black' });
-	B(M, torso, -72, 272, -18, -44, 275, 18, 'gun', 'vrib');
-	seg(M, torso, [-60, 270, 4], [-62, 290, 32], [8, 7], 'arm', 'seam', { pal: 'black' });
-	seg(M, torso, [-62, 289, 30], [-62, 291, 37], [10, 9], 'silver', 'vrib');
-	C(M, torso, [-62, 291.5, 38], [7, 7, 1.2], 'glow', '', { pal: 'black' });
-	C(M, torso, [-79.5, 254, 0], [1.4, 7, 7], 'gem', '', { pal: 'black', rot: [45, 0, 0] });
-	B(M, torso, 40, 246, -24, 76, 272, 24, 'arm', 'panel seam', { pal: 'green' });
-	B(M, torso, 73, 240, -20, 79, 266, 20, 'armD', 'panel', { pal: 'green' });
-	B(M, torso, 44, 272, -18, 72, 275, 18, 'gun', 'vrib');
-	for (const z of [-12, 0, 12]) taper(M, torso, [[72, 268, z], [80, 278, z + 2], [84, 284, z + 5]], [5, 3], 'claw', '');
-	C(M, torso, [79.5, 254, 0], [1.4, 7, 7], 'gem', '', { pal: 'green', rot: [45, 0, 0] });
-	M.bone('seat_1', 'torso', [-58, 275, -8]);
-	M.bone('seat_2', 'torso', [56, 275, -6]);
+	// ---- pauldrons (red, above the arm modules' shoulders; own bones so the renderer can lift them when an arm goes up)
+	const pads = {};
+	for (const [s, n] of SIDES) {
+		const pd = pads[n] = M.bone(`pauldron_${n}`, 'torso', [s * 58, 262, 0]);
+		B(M, pd, s * 40, 262, -24, s * 80, 280, 24, 'arm', 'panel seam rivet');
+		B(M, pd, s * 76, 254, -22, s * 82, 276, 22, 'armD', 'panel');
+		B(M, pd, s * 44, 280, -18, s * 74, 283, 18, 'gun', 'vrib');
+		B(M, pd, s * 42, 262, -25.4, s * 78, 266, -24, 'gold', '');
+		B(M, pd, s * 82, 258, -18, s * 83.4, 272, 18, 'tooth', '');
+	}
+	for (const z of [-12, 0, 12]) taper(M, pads.left, [[76, 278, z], [84, 288, z + 2], [88, 294, z + 5]], [5, 3], 'silver', ''); // the left pauldron's claws
+	M.bone('seat_1', 'torso', [-58, 306, 10]);
+	M.bone('seat_2', 'torso', [58, 283, -6]);
 	M.bone('seat_3', 'torso', [-22, 262, 28]);
 	M.bone('seat_4', 'torso', [22, 262, 28]);
-	// ---- head: helmet, visor, gold crest
+	// ---- the T-Rex head on the right shoulder (bone names kept: chest_head / chest_jaw, so the roar clip still opens it)
+	const ch = M.bone('chest_head', 'torso', [-60, 286, 6]);
+	seg(M, ch, [-60, 283, 14], [-60, 292, -2], [22, 16], 'arm', 'seam'); // the neck off the pauldron
+	B(M, ch, -76, 288, -38, -44, 312, 6, 'arm', 'panel rivet');
+	B(M, ch, -72, 290, -62, -48, 306, -38, 'arm', 'panel');
+	B(M, ch, -74, 306, -36, -46, 315, -4, 'armD', 'stripe');
+	B(M, ch, -70, 290, -64.6, -50, 304, -62, 'silver', 'panel');
+	for (const s of [1, -1]) {
+		const x = -60 + s * 16;
+		B(M, ch, x - (s > 0 ? 1.6 : 0), 300, -30, x + (s > 0 ? 0 : 1.6), 307, -22, 'gunD', '');
+		B(M, ch, x + (s > 0 ? 0 : -1.4), 301.5, -28.5, x + (s > 0 ? 1.4 : 0), 305.5, -23.5, 'eye', '', {});
+		teeth(M, ch, -60 + s * 10.5, 290, -61, -40, 5, -1, 2.4, 4.2);
+	}
+	teethX(M, ch, -68, -52, 290, -61.6, 5, -1, 2.4, 4.2);
+	for (let i = 0; i < 4; i++) taper(M, ch, [[-60, 315, -30 + i * 9], [-60, 322 - i, -26 + i * 9], [-60, 326 - i * 1.5, -20 + i * 9]], [4, 2.4], 'gold', '');
+	B(M, ch, -69, 287, -60, -51, 289, -40, 'mouthIn', '');
+	B(M, ch, -68, 283, -46, -52, 288, -40, 'mouthGlow', '');
+	M.bone('beam_origin', 'chest_head', [-60, 284, -66]);
+	const cj = M.bone('chest_jaw', 'chest_head', [-60, 288, -8]);
+	B(M, cj, -71, 276, -60, -49, 287, -8, 'arm', 'panel');
+	B(M, cj, -68, 273, -56, -52, 276, -14, 'gun', 'rib');
+	B(M, cj, -68, 286.2, -58, -52, 287.2, -14, 'mouthIn', '');
+	B(M, cj, -70, 277, -62.6, -50, 286, -60, 'silver', '');
+	for (const s of [1, -1]) teeth(M, cj, -60 + s * 9, 287, -58, -40, 4.5, 1, 2.2, 4.2);
+	// ---- the back: the T-Rex tail up the middle and the big gold fin
+	const bt = M.bone('back_tail', 'torso', [0, 236, 32]);
+	for (let i = 0; i < 8; i++) {
+		const y1 = 296 - i * 18, y0 = y1 - 18, hw = Math.max(8, 54 - i * 6.5);
+		B(M, bt, -hw, y0, 34, hw, y1, 38, 'gold', i % 2 ? 'panel' : 'panel seam');
+		for (const s of [1, -1]) B(M, bt, s * (hw - 3), y0, 38, s * hw, y1, 39.2, 'armD', '', { pal: 'red' });
+	}
+	for (const [x, h] of [[-46, 18], [-30, 26], [-14, 22], [14, 22], [30, 26], [46, 18]]) taper(M, bt, [[x, 294, 36], [x * 1.08, 294 + h * 0.6, 37], [x * 1.12, 294 + h, 38]], [6, 3.4], 'gold', '');
+	B(M, bt, -9, 150, 39.2, 9, 298, 46, 'arm', 'panel seam');
+	for (let i = 0; i < 8; i++) C(M, bt, [0, 290 - i * 18, 47], [3, 9, 9], i % 2 ? 'gold' : 'silver', '', { rot: [45, 0, 0] });
+	taper(M, bt, [[0, 152, 42], [0, 136, 46], [0, 124, 52]], [12, 7], 'arm', '');
+	// ---- head: red helmet, black visor, green eyes, the gold crest and horn
 	const head = M.bone('head', 'torso', [0, 266, 0]);
 	C(M, head, [0, 270, 0], [22, 12, 22], 'gunD', 'rib');
 	B(M, head, -17, 274, -18, 17, 302, 16, 'arm', 'panel');
@@ -1325,60 +1339,34 @@ function buildMega() {
 	for (const s of [1, -1]) {
 		C(M, head, [s * 18, 286, -2], [4, 14, 14], 'silver', 'panel');
 		C(M, head, [s * 20.2, 286, -2], [1, 6, 6], 'glow', '');
-		taper(M, head, [[s * 18, 292, -6], [s * 22, 300, 0], [s * 24, 306, 8]], [4, 2.5], 'gold', '');
+		for (let i = 0; i < 3; i++) taper(M, head, [[s * (6 + i * 5), 300, -8 + i * 4], [s * (9 + i * 7), 312 - i * 2, -4 + i * 5], [s * (12 + i * 9), 320 - i * 4, 2 + i * 6]], [4, 2.4], 'gold', '');
 	}
 	B(M, head, -3, 294, -23, 3, 306, -16, 'gold', '');
-	seg(M, head, [0, 300, -20], [0, 314, -6], [6, 5], 'gold', '');
-	seg(M, head, [0, 313, -8], [0, 320, 8], [5, 4], 'gold', '');
+	seg(M, head, [0, 300, -20], [0, 316, -8], [6, 5], 'gold', '');
+	seg(M, head, [0, 315, -10], [0, 324, 6], [5, 4], 'gold', '');
 	gem(M, head, [0, 302, -18], 2.5, 'front');
-	// ---- arms
+	// ---- fallback arms (hidden by the renderer under the formation's arm modules; same pivots as the modules)
 	for (const [s, n] of SIDES) {
 		const up = M.bone(`arm_${n}`, 'torso', [s * 58, 248, 0]);
 		C(M, up, [s * 58, 246, 0], [26, 26, 26], 'gunD', 'vrib');
 		B(M, up, s * 48, 196, -13, s * 68, 240, 13, 'arm', 'panel seam');
-		B(M, up, s * 50, 200, -15, s * 66, 230, -13, 'armL', '');
 		const lo = M.bone(`arm_${n}_lower`, `arm_${n}`, [s * 58, 194, 0]);
 		C(M, lo, [s * 58, 194, 0], [22, 16, 22], 'gunD', 'vrib');
 		B(M, lo, s * 46, 146, -15, s * 70, 190, 15, 'arm', 'panel seam');
-		B(M, lo, s * 45, 140, -16, s * 71, 149, 16, 'silver', 'rivet');
-		B(M, lo, s * 45, 186, -16, s * 71, 190, 16, 'gold', '');
+		B(M, lo, s * 45, 140, -16, s * 71, 146, 16, 'silver', 'rivet');
 		const hd = M.bone(`hand_${n}`, `arm_${n}_lower`, [s * 58, 138, 0]);
 		B(M, hd, s * 49, 116, -12, s * 67, 140, 12, 'gunD', 'vrib');
-		B(M, hd, s * 48, 120, -14, s * 68, 136, -11, 'silver', '');
-		B(M, hd, s * 47, 122, -10, s * 49, 134, 6, 'gun', '');
 	}
-	// the Dino Charge Megazord sword (right hand, blade forward)
-	const sw = M.bone('sword', 'hand_right', [-58, 127, 0]);
-	B(M, sw, -61.5, 122, -16, -54.5, 132, 22, 'arm', 'vrib');
-	B(M, sw, -63, 120, 22, -53, 134, 28, 'gold', 'panel');
-	C(M, sw, [-58, 127, 29.5], [6, 6, 3], 'gem', '', { rot: [0, 0, 45] });
-	B(M, sw, -64, 110, -22, -52, 144, -15, 'gold', 'panel');
-	B(M, sw, -63, 116, -24, -53, 138, -21, 'arm', '');
-	taper(M, sw, [[-58, 144, -19], [-58, 152, -26], [-58, 155, -34]], [5, 3], 'gold', '');
-	taper(M, sw, [[-58, 110, -19], [-58, 102, -26], [-58, 99, -34]], [5, 3], 'gold', '');
-	C(M, sw, [-58, 127, -24.6], [5, 5, 1.4], 'gem', '', { rot: [0, 0, 45] });
-	B(M, sw, -59.6, 118, -120, -56.4, 136, -24, 'silver', 'fuller');
-	B(M, sw, -58.8, 136, -118, -57.2, 137.4, -24, 'edge', '');
-	B(M, sw, -58.8, 116.6, -118, -57.2, 118, -24, 'edge', '');
-	B(M, sw, -60, 126.4, -110, -56, 127.6, -32, 'gun', '');
-	C(M, sw, [-58, 127, -120], [3.2, 13.4, 13.4], 'silver', '', { rot: [45, 0, 0] });
-	C(M, sw, [-58, 127, -120.6], [1.6, 14.4, 14.4], 'edge', '', { rot: [45, 0, 0] });
-	M.bone('sword_tip', 'sword', [-58, 127, -130]);
-	// the Stego shield on the left forearm
-	const sh = M.bone('shield', 'arm_left_lower', [72, 166, 0]);
-	B(M, sh, 71, 122, -34, 74, 210, 34, 'silver', 'panel');
-	B(M, sh, 74, 126, -30, 79, 206, 30, 'arm', 'panel seam rivet', { pal: 'blue' });
-	B(M, sh, 79, 140, -18, 81, 192, 18, 'armD', 'chev', { pal: 'blue' });
-	for (const [y, h] of [[196, 16], [176, 20], [154, 16]]) {
-		C(M, sh, [82, y, 0], [4, h, h], 'arm', 'panel', { pal: 'blue', rot: [45, 0, 0] });
-		C(M, sh, [82, y, 0], [5.2, h * 0.35, h * 0.35], 'glow', '', { pal: 'blue', rot: [45, 0, 0] });
-	}
-	for (const z of [-22, 22]) taper(M, sh, [[76, 124, z], [78, 114, z * 1.1], [79, 106, z * 1.25]], [4, 2.5], 'claw', '');
-	gem(M, sh, [81, 166, -24], 3, 1, 'blue');
-	gem(M, sh, [81, 166, 24], 3, 1, 'blue');
+	M.bone('sword_tip', 'hand_right', [-58, 127, -130]);
+	for (const c of M.cubes()) if (c.mat === 'eye') c.eyeCol = GREEN_EYE;
+	const dc = require('./lib_geo_deconflict.js').deconflict(M); // v0.18.8: no z-fighting faces
+	console.log('  deconflict', JSON.stringify(dc));
 	return finalise(M, 1);
 }
 function megaClips(an, M) {
+	// v0.18.8: the sword and shield are gone from the body (the formation's arm modules carry the weapons); drop their keys
+	const sclip0 = an.sclip.bind(an);
+	an.sclip = (n, l, loop, keys, o) => { for (const k of keys) if (k[1]) { delete k[1].sword; delete k[1].shield; } if (o && o.scaleKeys) { delete o.scaleKeys.sword; delete o.scaleKeys.shield; } return sclip0(n, l, loop, keys, o); };
 	const IDLE = { arm_right: [-14, 0, 4], arm_right_lower: [-30, 0, 0], sword: [84, 0, 0], arm_left: [-8, 0, -6], arm_left_lower: [-40, 0, 0], leg_left: [0, 0, -3], leg_right: [0, 0, 3], foot_left: [0, 0, 3], foot_right: [0, 0, -3] };
 	const noArmR = Object.assign({}, IDLE); delete noArmR.arm_right; delete noArmR.arm_right_lower; delete noArmR.sword;
 	const crouch = k => ({ leg_left: [-18 * k, 0, -3], leg_right: [-18 * k, 0, 3], leg_left_lower: [34 * k, 0, 0], leg_right_lower: [34 * k, 0, 0], foot_left: [-16 * k, 0, 3], foot_right: [-16 * k, 0, -3], body: [6 * k, 0, 0] });
@@ -1394,14 +1382,15 @@ function megaClips(an, M) {
 		return P(IDLE, g, { body: [2, 0, 3 * Math.sin(ph)], torso: [0, -5 * Math.sin(ph), -2 * Math.sin(ph)], arm_left: [8 * Math.sin(ph + Math.PI), 0, 0], arm_right: [8 * Math.sin(ph), 0, 0], head: [-1.5 * Math.sin(2 * ph), 4 * Math.sin(ph), 0] });
 	});
 	const twist = y => ({ torso: [0, y, 0] });
+	// v0.18.8: the formation combo -- left arm (hit at 0.35 s), right arm (0.8 s), both together (1.3 s); the arm modules carry the weapons
 	an.sclip('sword_combo', 1.6, false, [
 		[0, IDLE],
-		[0.18, P(noArmR, crouch(0.3), twist(30), { arm_right: [-160, 0, -10], arm_right_lower: [-20, 0, 0], sword: [70, 0, 0], arm_left: [-30, 0, -10] }), 'easeoutquad'],
-		[0.35, P(noArmR, crouch(0.6), twist(-24), { torso: [14, -24, 0], arm_right: [-50, 0, 34], arm_right_lower: [-10, 0, 0], sword: [80, 0, 0], arm_left: [10, 0, -20] }), 'easeincubic'],
-		[0.6, P(noArmR, crouch(0.5), twist(-40), { arm_right: [-90, -40, 0], arm_right_lower: [0, 0, 0], sword: [90, 0, 0] }), 'easeinoutsine'],
-		[0.8, P(noArmR, crouch(0.6), twist(36), { arm_right: [-90, 70, 0], arm_right_lower: [0, 0, 0], sword: [90, 0, 0], arm_left: [-20, 0, -30] }), 'easeincubic'],
-		[1.1, P(noArmR, crouch(0.3), twist(0), { torso: [-10, 0, 0], arm_right: [-172, 0, 0], arm_right_lower: [-20, 0, 0], sword: [80, 0, 0], arm_left: [-150, 0, -10], arm_left_lower: [-30, 0, 0] }), 'easeinoutsine'],
-		[1.3, P(noArmR, crouch(0.9), { torso: [24, 0, 0], arm_right: [-60, 0, 0], arm_right_lower: [0, 0, 0], sword: [90, 0, 0], arm_left: [-60, 0, -10], arm_left_lower: [-10, 0, 0] }), 'easeincubic'],
+		[0.18, P(IDLE, crouch(0.3), twist(-28), { arm_left: [-150, 0, -14], arm_left_lower: [-40, 0, 0] }), 'easeoutquad'],
+		[0.35, P(IDLE, crouch(0.6), twist(26), { torso: [10, 26, 0], arm_left: [-92, 0, -6], arm_left_lower: [-4, 0, 0] }), 'easeincubic'],
+		[0.6, P(IDLE, crouch(0.4), twist(30), { arm_right: [-150, 0, 14], arm_right_lower: [-40, 0, 0], arm_left: [-30, 0, -10] }), 'easeinoutsine'],
+		[0.8, P(IDLE, crouch(0.6), twist(-26), { torso: [10, -26, 0], arm_right: [-92, 0, 6], arm_right_lower: [-4, 0, 0], arm_left: [-20, 0, -20] }), 'easeincubic'],
+		[1.1, P(IDLE, crouch(0.3), twist(0), { torso: [-10, 0, 0], arm_right: [-168, 0, 8], arm_right_lower: [-20, 0, 0], arm_left: [-168, 0, -8], arm_left_lower: [-20, 0, 0] }), 'easeinoutsine'],
+		[1.3, P(IDLE, crouch(0.9), { torso: [24, 0, 0], arm_right: [-70, 0, 4], arm_right_lower: [0, 0, 0], arm_left: [-70, 0, -4], arm_left_lower: [0, 0, 0] }), 'easeincubic'],
 		[1.6, IDLE, 'easeinoutsine'],
 	]);
 	const BRACE = { leg_left: [-10, 0, -10], leg_right: [10, 0, 10], leg_left_lower: [24, 0, 0], leg_right_lower: [14, 0, 0], foot_left: [-12, 0, 10], foot_right: [-22, 0, -10], torso: [-10, 0, 0], body: [2, 0, 0], head: [-8, 0, 0], arm_left: [14, 0, -34], arm_left_lower: [-50, 0, 0], arm_right: [14, 0, 34], arm_right_lower: [-40, 0, 0], sword: [84, 0, 0] };

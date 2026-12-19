@@ -88,7 +88,7 @@ public final class ZordHud {
 			hp = mz.getHealth();
 			max = mz.getMaxHealth();
 			colour = 0xFFD040;
-			label = Component.translatable("hud.projecthero.dinocharge.megazord_hp");
+			label = Component.translatable("projecthero.dinocharge.formation." + mz.formation().id); // v0.18.8: the formation's name
 		} else {
 			return;
 		}

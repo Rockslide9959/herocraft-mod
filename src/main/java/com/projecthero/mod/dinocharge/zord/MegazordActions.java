@@ -21,7 +21,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.7: the Megazord's moves. Pilot: R sword combo (three slashes), G T-Rex roar beam (3 s, BeamClash), X stomp shockwave, hold C
+ * v0.18.7: the Megazord's moves. Pilot: R arm combo (v0.18.8: left arm, right arm, both -- each with its formation weapon: Tricera
+ * drill, Raptor blade, Stego shield bash or the Para blaster's bolt), G T-Rex roar beam (3 s, BeamClash), X stomp shockwave, hold C
  * guard (front hits x0.3, up to 4 s), Shift+Z "Dino Charge Megazord Final Strike" (48, 60 in Super Charge; v0.18.7 A tier, was 85), Shift + hold Z
  * split. Riders: R their Zord's assist. Particles only -- no block is changed.
  */
@@ -155,16 +156,16 @@ public final class MegazordActions {
 		Energem red = Energem.RED_ENERGEM;
 		switch (mz.runMove) {
 			case ZordMoves.MZ_SWORD -> {
-				// three slashes, on the clip's beats (0.35 s, 0.8 s, 1.3 s)
-				if (age == 7 || age == 16 || age == 26) {
-					Vec3 c = mz.local(0, 8, 5);
-					for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(0, 6, 0), mz.forward(), 11, 70)) {
-						ZordCombat.hit(pilot, e, mz.position(), ZordMoves.MZ_DAMAGE[ZordMoves.MZ_SWORD], 1.6, 0.4, ZordCombat.TIER_MOVE, red);
-					}
-					sl.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 6, 3, 2, 3, 0);
-					ZordFx.line(sl, mz.local(-5, 10, 4), mz.local(5, 3, 8), Energem.RED_ENERGEM, 2.4f, 2.0);
-					sound(mz, SoundEvents.PLAYER_ATTACK_SWEEP, 2.5f, 0.5f);
-					ZordFx.shake(mz, 0.35f, 6, 30);
+				// v0.18.8: on the clip's beats -- left arm (0.35 s), right arm (0.8 s), both (1.3 s, each at 0.6x so the beat is ~1.2x)
+				MegazordFormation f = mz.formation();
+				if (age == 7) {
+					armStrike(pilot, mz, sl, f.left, true, 1f);
+				} else if (age == 16) {
+					armStrike(pilot, mz, sl, f.right, false, 1f);
+				} else if (age == 26) {
+					armStrike(pilot, mz, sl, f.left, true, 0.6f);
+					armStrike(pilot, mz, sl, f.right, false, 0.6f);
+					ZordFx.shake(mz, 0.5f, 8, 30);
 				}
 				if (age >= 32) {
 					stop(mz);
@@ -213,6 +214,59 @@ public final class MegazordActions {
 			case ZordMoves.MZ_FINAL -> finalTick(pilot, mz, sl, age);
 			default -> stop(mz);
 		}
+	}
+
+	/**
+	 * v0.18.8: one arm's hit in the combo, by the Zord that makes that arm. Tricera: a narrow drill thrust that reaches far;
+	 * Raptor: a wide blade sweep; Stego: a shield bash that throws enemies back; Para: a blaster bolt along the pilot's aim.
+	 */
+	private static void armStrike(ServerPlayer pilot, MegazordEntity mz, ServerLevel sl, Kind kind, boolean left, float mul) {
+		float dmg = ZordMoves.MZ_DAMAGE[ZordMoves.MZ_SWORD] * mul;
+		double side = left ? 3.6 : -3.6;
+		Vec3 hand = mz.local(side, 8, 4);
+		Energem en = Zords.energemOf(kind);
+		switch (kind) {
+			case TRICERA -> {
+				for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(side * 0.5, 6, 0), mz.forward(), 13, 28)) {
+					ZordCombat.hit(pilot, e, mz.position(), dmg * 1.15f, 1.2, 0.2, ZordCombat.TIER_MOVE, en);
+				}
+				ZordFx.line(sl, hand, mz.local(side * 0.6, 7, 14), en, 2.6f, 1.5);
+				Vec3 t = mz.local(side * 0.6, 7, 13);
+				sl.sendParticles(ParticleTypes.CRIT, t.x, t.y, t.z, 30, 1.2, 1.2, 1.2, 0.4);
+				sound(mz, SoundEvents.GRINDSTONE_USE, 3.0f, 0.6f);
+			}
+			case RAPTOR -> {
+				for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(0, 6, 0), mz.forward(), 11, 48)) {
+					ZordCombat.hit(pilot, e, mz.position(), dmg, 1.6, 0.4, ZordCombat.TIER_MOVE, en);
+				}
+				Vec3 c = mz.local(side * 0.3, 8, 6);
+				sl.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 6, 3, 2, 3, 0);
+				ZordFx.line(sl, mz.local(side * 1.4, 11, 5), mz.local(-side * 1.2, 4, 9), en, 2.4f, 2.0);
+				sound(mz, SoundEvents.PLAYER_ATTACK_SWEEP, 2.5f, 0.6f);
+			}
+			case STEGO -> {
+				for (LivingEntity e : ZordCombat.cone(pilot, mz, mz.local(side * 0.5, 6, 0), mz.forward(), 9, 45)) {
+					ZordCombat.hit(pilot, e, mz.position(), dmg * 0.85f, 3.0, 0.6, ZordCombat.TIER_MOVE, en);
+				}
+				Vec3 c = mz.local(side * 0.6, 7, 7);
+				sl.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 3, 1.5, 1.5, 1.5, 0);
+				sound(mz, SoundEvents.ANVIL_LAND, 2.5f, 0.5f);
+			}
+			case PARA -> {
+				Vec3 dir = pilot.getLookAngle();
+				Vec3 end = hand.add(dir.scale(32));
+				for (LivingEntity e : ZordCombat.line(pilot, mz, hand, end, 1.6)) {
+					ZordCombat.hit(pilot, e, hand, dmg * 0.9f, 0.8, 0.1, ZordCombat.TIER_MOVE, en);
+				}
+				ZordFx.line(sl, hand, end, en, 2.2f, 1.0);
+				sl.sendParticles(ParticleTypes.FLASH, hand.x, hand.y, hand.z, 1, 0, 0, 0, 0);
+				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 20, 0.8, 0.8, 0.8, 0.3);
+				sound(mz, SoundEvents.FIREWORK_ROCKET_BLAST, 3.0f, 0.6f);
+			}
+			default -> {
+			}
+		}
+		ZordFx.shake(mz, 0.35f, 6, 30);
 	}
 
 	private static void finalTick(ServerPlayer pilot, MegazordEntity mz, ServerLevel sl, int age) {

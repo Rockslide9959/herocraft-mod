@@ -150,6 +150,7 @@ public class DinoZordGameTests implements FabricGameTest {
 			helper.assertTrue(Zords.megazordOf(b) == mz && Zords.megazordOf(c) == mz, "the others are in it");
 			helper.assertTrue(Zords.zordOf(a) == null && za.state() == ZordEntity.STATE_MERGING, "the Zords merge into it");
 			helper.assertTrue(mz.members().size() == 3, "three members");
+			helper.assertTrue(mz.formation() == com.projecthero.mod.dinocharge.zord.MegazordFormation.TRI_STEGO, "Red, Blue and Pink make Tri-Stego");
 			helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
 				helper.assertTrue(mz.isActive(), "formed");
 				helper.assertTrue(a.getVehicle() == mz, "the pilot is aboard");
@@ -169,6 +170,29 @@ public class DinoZordGameTests implements FabricGameTest {
 		}
 	}
 
+	/** v0.18.8: the four formations -- which can form from which Zords, and the V-tap cycle (your own Zord always in it). */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	public void theFormationsAreThreeZordsWithYoursInIt(GameTestHelper helper) {
+		java.util.EnumSet<com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind> all = java.util.EnumSet.allOf(com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.class);
+		var TREX = com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.TREX;
+		var PARA = com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.PARA;
+		var TRICERA = com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.TRICERA;
+		var STEGO = com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.STEGO;
+		var RAPTOR = com.projecthero.mod.dinocharge.entity.ZordStrikeEntity.Kind.RAPTOR;
+		for (com.projecthero.mod.dinocharge.zord.MegazordFormation f : com.projecthero.mod.dinocharge.zord.MegazordFormation.values()) {
+			helper.assertTrue(f.left != f.right && f.left != TREX && f.right != TREX, f.id + ": the T-Rex body and two different arms");
+		}
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.pick(all, TREX, 0) == com.projecthero.mod.dinocharge.zord.MegazordFormation.TRI_STEGO, "Tri-Stego is the default");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.next(all, TREX, 0) == com.projecthero.mod.dinocharge.zord.MegazordFormation.STEGO_RAPTOR, "a tap cycles on");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.pick(all, PARA, 0) == com.projecthero.mod.dinocharge.zord.MegazordFormation.PARA_RAPTOR, "the Para Ranger's Zord is always in it");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.next(all, PARA, 2) == com.projecthero.mod.dinocharge.zord.MegazordFormation.PARA_STEGO
+				&& com.projecthero.mod.dinocharge.zord.MegazordFormation.next(all, PARA, 3) == com.projecthero.mod.dinocharge.zord.MegazordFormation.PARA_RAPTOR, "and cycles only through its own");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.possibleFrom(all, TRICERA).size() == 1, "only Tri-Stego uses the Tricera");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.pick(java.util.EnumSet.of(STEGO, RAPTOR, PARA), STEGO, 0) == null, "no T-Rex, no Megazord");
+		helper.assertTrue(com.projecthero.mod.dinocharge.zord.MegazordFormation.pick(java.util.EnumSet.of(TREX, TRICERA, RAPTOR), TREX, 0) == null, "Tricera + Raptor is no formation");
+		helper.succeed();
+	}
+
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "dino_megazord_2", timeoutTicks = 300)
 	public void aDestroyedMegazordCostsEveryoneFiveMinutes(GameTestHelper helper) {
 		ServerPlayer a = DinoChargeGameTests.ranger(helper, Energem.BLACK_ENERGEM);
@@ -180,7 +204,9 @@ public class DinoZordGameTests implements FabricGameTest {
 		}
 		Zords.callFormation(a);
 		MegazordEntity mz = Zords.megazordOf(a);
-		helper.assertTrue(mz != null && mz.members().size() == 5, "all five");
+		// v0.18.8 (user: "all 5 Zords never combine at once"): Black's Para Zord with the T-Rex and the nearest other arm -- three
+		helper.assertTrue(mz != null && mz.members().size() == 3, "three, never five");
+		helper.assertTrue(mz.formation() == com.projecthero.mod.dinocharge.zord.MegazordFormation.PARA_RAPTOR, "the first formation with the Para Zord in it");
 		helper.runAfterDelay(MegazordEntity.FORM_TICKS + 4, () -> {
 			long now = helper.getLevel().getGameTime();
 			Zombie zombie = helper.spawn(EntityType.ZOMBIE, new net.minecraft.core.BlockPos(2, 2, 2));
@@ -192,7 +218,7 @@ public class DinoZordGameTests implements FabricGameTest {
 		});
 	}
 
-	/** Forms a demo Megazord for {@code a} (their Zord + the four demo Zords); call after their Zord is out and active. */
+	/** Forms a demo Megazord for {@code a} (their Zord + two of the four demo Zords, v0.18.8); call after their Zord is out and active. */
 	private static MegazordEntity demoMegazord(GameTestHelper helper, ServerPlayer a) {
 		helper.assertTrue(Zords.spawnDemoZords(a) == 4, "the four demo Zords");
 		for (ZordEntity z : helper.getLevel().getEntitiesOfClass(ZordEntity.class, a.getBoundingBox().inflate(40))) {

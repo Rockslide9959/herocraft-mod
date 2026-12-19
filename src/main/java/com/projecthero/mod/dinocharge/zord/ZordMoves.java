@@ -69,9 +69,11 @@ public final class ZordMoves {
 	public static final String DISMISS = "zord_dismiss";
 	public static final String CALL = "megazord_call";
 	public static final String SPLIT = "mz_split";
+	/** v0.18.8: a V tap on your Zord picks which formation a hold makes. */
+	public static final String PICK = "megazord_pick";
 
 	private static final Map<String, String> LABEL = Map.ofEntries(Map.entry(DISMOUNT, "Shift+V"), Map.entry(DISMISS, "Shift + hold Z"),
-			Map.entry(CALL, "hold V"), Map.entry(SPLIT, "Shift + hold Z"), Map.entry("mz_sword", "R"), Map.entry("mz_roar_beam", "G"),
+			Map.entry(CALL, "hold V"), Map.entry(PICK, "tap V"), Map.entry(SPLIT, "Shift + hold Z"), Map.entry("mz_sword", "R"), Map.entry("mz_roar_beam", "G"),
 			Map.entry("mz_stomp", "X"), Map.entry("mz_guard", "hold C"), Map.entry("mz_final_strike", "Shift+Z"), Map.entry("mz_assist", "R (rider)"));
 	private static final String[] SLOT_LABEL = { "R", "G", "C", "X", "Shift+Z" };
 
@@ -89,7 +91,7 @@ public final class ZordMoves {
 	/** Guide / I menu: the Zord's keys in order. */
 	public static List<String> guideIds(Kind kind) {
 		String[] m = IDS[kind.ordinal()];
-		return List.of(m[0], m[1], m[2], m[3], m[4], DISMOUNT, DISMISS, CALL);
+		return List.of(m[0], m[1], m[2], m[3], m[4], DISMOUNT, DISMISS, CALL, PICK);
 	}
 
 	public static List<String> megazordGuideIds() {

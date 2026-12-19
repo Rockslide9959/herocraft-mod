@@ -36,7 +36,7 @@ package only plugs into the arena through `ArenaLink`.
 
 ## Entities
 
-`projecthero:viltrumite` (regular, player model, 16 skins: 0-7 wide men, 8-15 slim women; the variant is saved). Bosses each have
+`projecthero:viltrumite` (regular, player model, 20 skins from `scratchpad/viltrumite_faces` (v0.18.8, real-looking faces and hands from The Skindex on the bucketblob uniform): 0-10 wide men with moustaches, 11-19 slim women; the variant is saved, and a new soldier swaps to a face nobody within 48 blocks wears, so squads are never clones). Bosses each have
 their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thula`, `conquest`, `thragg`. Stats in `ViltrumKind`.
 
 - Regular: 250 HP, Kryptonian-level punches (24), flies, combos, grab+throw, dive slam, sonic clap; regen 1 %/s after 5 s unhurt; **never flees** (v0.18.7: the 25 %
@@ -85,11 +85,22 @@ their own type id: `viltrumite_scout`, `anissa`, `lucan`, `vidor`, `kregg`, `thu
 - **Shared kit** (`ViltrumiteEntity`): Punch Rush (`Act.RUSH`), Grab and Drag (`Act.DRAG`, scrapes along the ground, throws when blocked), Hammer Fist on airborne targets (`Act.HAMMER`). Thrown bodies crash into walls/ground with block-crack particles and screen shake only: **no block is ever broken**. `shake(level, at, r, strength, ticks)` sends `TitanShakePayload`.
 - **Clash**: a powered player swinging at (or flying into) a Dash Strike or Flyby clashes. Both fly apart; the Viltrumite staggers `STAGGER_TICKS`=30 and takes `STAGGER_DAMAGE`=1.5x.
 - **Powerless rule**: `powered(ServerPlayer)` = `HeroTiers.hasAnyPower` or a projecthero item in the chest slot. Everyone else deals `POWERLESS_DAMAGE`=0.25x.
-- **Bosses** (`ViltrumiteBossEntity`, GeckoLib, `ViltrumiteBossRenderer`): per-kind `pickMove` + specials (`signatures(kind)`), taunts `taunt.projecthero.<id>.<event>.<n>` (Vidor answers Lucan), Conquest armour-off phase, Thragg Bloodlust. Models/textures come from `scratchpad/viltrumite_v0188/gen_viltrumite_boss_models.js`; poses are code-driven (`ViltrumitePoses`, shared with the player-model renderer) and the animation file is empty. Sizes: `ViltrumKind.scale()` (Thragg 1.55, Kregg 1.15, Conquest 1.12).
+- **Boss looks (v0.18.8, later pass):** Thragg, Conquest, Kregg, Lucan, Anissa, Vidor and Thula are drawn on the **player model** (`ViltrumiteRenderer`, `PLAYER_MODEL_BOSSES`) with PlanetMinecraft skins in `textures/entity/viltrumite/<id>.png` (sources: `scratchpad/viltrumite_v0188/pmc/SOURCES.txt`; Thula's braid is painted out of both layers, leaving the back of her head clean for a 3D braid; Kregg, Anissa and Thula are slim-armed, so `ViltrumKind.KREGG.slim` is true). They keep their boss size (`scale()*0.9375`), poses, lean and kneel. Their GeckoLib rigs and Conquest's armour pieces are gone (the skin wins; the armour-off phase still runs, it just isn't drawn). Only the **Scout** still uses `ViltrumiteBossRenderer`. The old "doubled Thragg" in the lineup came from the GeckoLib heads: the hat-layer cube was the same size as the head, so the two z-fought and a second face showed.
+- **Bosses** (`ViltrumiteBossEntity`, GeckoLib entity, renderers above): per-kind `pickMove` + specials (`signatures(kind)`), taunts `taunt.projecthero.<id>.<event>.<n>` (Vidor answers Lucan), Conquest armour-off phase, Thragg Bloodlust. Models/textures come from `scratchpad/viltrumite_v0188/gen_viltrumite_boss_models.js`; poses are code-driven (`ViltrumitePoses`, shared with the player-model renderer) and the animation file is empty. Sizes: `ViltrumKind.scale()` (Thragg 1.55, Kregg 1.15, Conquest 1.12).
 - **Outposts**: Shield Pylons (`viltrumite_pylon`, 4 / fortified 8, at the old lit-band slots) shield the core (`mayBreakCore`). Pushback: `KILL_PUSHBACK`=4 per Viltrumite a player kills, `PYLON_PUSHBACK`=8 per pylon, never below the base radius. A broken core drops a Viltrumite Cache (`dropCache`). Outposts built before 0.18.8 have no pylons and start exposed.
 - **Client** (`ViltrumClient`): sky beams within 320 (gold when exposed, dark red for a boss outpost), border wall within 48, shield dome particles, red edge vignette inside territory, HUD radar + outpost panel. `ViltrumNet.Zone` carries pylons/crew/boss kind.
 - **Scenes** (`ViltrumScenes`): the scout descends from +40, says five lines (`END`=312 ticks), then opens with a Dash Strike. `viltrum_thragg` arrival (340 ticks: red sky, six escorts land on a ring, Thragg lands with a shockwave). `viltrum_thragg_down` (120 ticks) when Thragg falls on Earth: the fleet leaves, then he dies. `pack()` stores the height with a +50 offset.
 - Tests: `ViltrumRevampGameTests`.
+
+## Thula's braid (v0.18.8)
+
+`client/viltrumite/ThulaBraidLayer` on `ViltrumiteRenderer` (draws only for Thula; her skin has the braid painted out). A Verlet chain of ~40 short
+tapering links in world space, brought into the model frame each frame through the layer pose. At rest it springs onto a fixed wrap path
+(nape, over her left shoulder, a coil across neck and chest, over the right shoulder, down her back to calf height). Any non-rest pose,
+moving faster than 0.09 b/t, or getting hit (plus 1.5 s) lets it go tip first into a free rope (gravity, speed-scaled drag, ripple),
+and it wraps back root first. Collides with her head/body/arm/leg boxes in their posed frames and the ground. State is a weak-keyed map,
+client only (nothing for ServerStateReset). Texture: `scratchpad/viltrumite_v0188/gen_thula_braid_texture.js`; film harness
+`scratchpad/viltrumite_v0188/ThulaBraidHarness.v0188.java.txt`.
 
 ## Thragg arena contract
 
