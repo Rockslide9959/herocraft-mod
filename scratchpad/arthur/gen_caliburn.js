@@ -100,10 +100,12 @@ const GOLD = [236, 186, 58], GOLD_HI = [255, 232, 140], GOLD_DK = [150, 98, 24],
 	im.save(A + 'textures/entity/arthur/lady_hand.png');
 }
 // ------------------------------------------------------------------ item models
-const model = (name, parent, tex) => {
+// v0.18.8: Caliburn's hand transforms are vanilla handheld's raised up the blade (the fist was on the cross guard)
+const CALIBURN_DISPLAY = {"thirdperson_righthand":{"rotation":[0,-90,55],"translation":[0,6,0.5],"scale":[0.85,0.85,0.85]},"thirdperson_lefthand":{"rotation":[0,90,-55],"translation":[0,6,0.5],"scale":[0.85,0.85,0.85]},"firstperson_righthand":{"rotation":[0,-90,25],"translation":[1.13,4.6,1.13],"scale":[0.68,0.68,0.68]},"firstperson_lefthand":{"rotation":[0,90,-25],"translation":[1.13,4.6,1.13],"scale":[0.68,0.68,0.68]}};
+const model = (name, parent, tex, display) => {
 	const f = A + 'models/item/' + name + '.json';
-	fs.writeFileSync(f, JSON.stringify({ parent, textures: { layer0: 'projecthero:item/' + tex } }, null, 2) + '\n');
+	fs.writeFileSync(f, JSON.stringify(Object.assign({ parent, textures: { layer0: 'projecthero:item/' + tex } }, display ? { display } : {}), null, 2) + '\n');
 	console.log('wrote', path.relative(A, f));
 };
-model('caliburn', 'minecraft:item/handheld', 'caliburn');
+model('caliburn', 'minecraft:item/handheld', 'caliburn', CALIBURN_DISPLAY);
 model('caliburn_fragments', 'minecraft:item/generated', 'caliburn_fragments');
