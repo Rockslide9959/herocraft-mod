@@ -356,7 +356,9 @@ public class SilverSurferGameTests implements FabricGameTest {
 		helper.runAfterDelay(SilverSurferConfig.HOLD_TICKS + 2, () -> {
 			helper.assertTrue(SilverSurferAbilities.running(p, SilverSurferAbilities.ORBIT), "holding G set the board circling");
 			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BOARD) == 0, "not the Board Strike");
-			helper.assertTrue(Math.abs(SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.ORBIT_COST)) < 0.3, "its cost spent");
+			// the refill steps once every 5 ticks, so up to one step may land between the spend and this check
+			float left = SilverSurfer.cosmic(p) - (SilverSurferConfig.COSMIC_MAX - SilverSurferConfig.ORBIT_COST);
+			helper.assertTrue(left > -0.3f && left < SilverSurferConfig.COSMIC_REGEN / 4f + 0.3f, "its cost spent, " + left);
 			SilverSurferAbilities.releaseBoard(p); // letting go after the hold does nothing more
 			helper.assertTrue(SilverSurfer.cooldownRemaining(p, SilverSurferAbilities.BOARD) == 0, "the release threw nothing");
 		});
@@ -375,12 +377,19 @@ public class SilverSurferGameTests implements FabricGameTest {
 		floor(helper);
 		ServerPlayer p = surfer(helper, 3.5, 2.0, 3.5);
 		Zombie inside = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.5, 200);
-		inside.setNoAi(false);
 		Zombie outside = mob(helper, EntityType.ZOMBIE, 7.2, 2.0, 3.5, 200);
 		Zombie boss = mob(helper, EntityType.ZOMBIE, 0.2, 2.0, 3.5, 600);
 		Vec3 c = p.position();
 		double start = Math.hypot(inside.getX() - c.x, inside.getZ() - c.z);
-		pump(helper, p);
+		double[] worstOut = { -1.0 };
+		helper.onEachTick(() -> {
+			p.tickCount++;
+			SilverSurfer.tick(p);
+			// v0.18.8: the cut never shoves a creature out of the ring (the old knockback gave about 0.35 a hit)
+			Vec3 d = new Vec3(inside.getX() - c.x, 0, inside.getZ() - c.z).normalize();
+			Vec3 iv = inside.getDeltaMovement();
+			worstOut[0] = Math.max(worstOut[0], iv.x * d.x + iv.z * d.z);
+		});
 		SilverSurferAbilities.boardOrbit(p);
 		helper.runAfterDelay(6, () -> {
 			Vec3 outDir = new Vec3(outside.getX() - c.x, 0, outside.getZ() - c.z).normalize();
@@ -392,7 +401,8 @@ public class SilverSurferGameTests implements FabricGameTest {
 		});
 		helper.runAfterDelay(40, () -> {
 			double now = Math.hypot(inside.getX() - c.x, inside.getZ() - c.z);
-			helper.assertTrue(now <= start + 0.3, "a creature in the ring ends up no further out: " + start + " -> " + now);
+			helper.assertTrue(now <= start + 0.05, "a creature in the ring ends up no further out: " + start + " -> " + now);
+			helper.assertTrue(worstOut[0] < 0.02, "no outward shove on any tick, worst " + worstOut[0]);
 			float hits = (200f - inside.getHealth()) / SilverSurferConfig.ORBIT_DAMAGE;
 			helper.assertTrue(hits >= 2f - 0.03f && Math.abs(hits - Math.round(hits)) < 0.03f, "it keeps taking whole hits, " + hits);
 			helper.assertTrue(600f - boss.getHealth() > 0f || Math.hypot(boss.getX() - c.x, boss.getZ() - c.z) > SilverSurferConfig.ORBIT_RADIUS

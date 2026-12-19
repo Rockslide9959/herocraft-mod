@@ -123,7 +123,12 @@ public class ThrownSurfboardEntity extends Entity {
 				continue;
 			}
 			orbitHitAt.put(e.getId(), tickCount);
+			Vec3 before = e.getDeltaMovement();
 			if (SilverSurferCombat.strike(thrower, e, c, SilverSurferConfig.ORBIT_DAMAGE, 0.0, 0.0)) { // no shove: the pull holds them
+				// the hurt itself knocks a creature away from the Surfer (vanilla 0.4); undo it so the cut never throws them out
+				e.setDeltaMovement(before);
+				pullIn(e, c, flat);
+				e.hurtMarked = true;
 				level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.3f, 2.0f);
 			}
 		}
