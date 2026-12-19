@@ -1,0 +1,1781 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.megazord_arm_stego_right.idle.weapon": {
+			"animation_length": 4,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-10,
+							0,
+							9
+						],
+						"1.0000": {
+							"vector": [
+								-11.5,
+								0,
+								9.8
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-9.5,
+								0,
+								9
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-11.5,
+								0,
+								8.4
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								-10,
+								0,
+								9
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-44,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								-46.5,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-44,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-46,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								-44,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"shield": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								1.2,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-1,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			},
+			"loop": true
+		},
+		"animation.megazord_arm_stego_right.idle.hand": {
+			"animation_length": 4,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-8,
+							0,
+							5
+						],
+						"1.0000": {
+							"vector": [
+								-9.5,
+								0,
+								5.8
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-7.5,
+								0,
+								5
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-9.5,
+								0,
+								4.4
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								-8,
+								0,
+								5
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-34,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								-36.5,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-34,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-36,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								-34,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"fist": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								2,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"3.0000": {
+							"vector": [
+								-1,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"4.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			},
+			"loop": true
+		},
+		"animation.megazord_arm_stego_right.to_weapon": {
+			"animation_length": 1,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-8,
+							0,
+							5
+						],
+						"0.3000": {
+							"vector": [
+								-17,
+								0,
+								9
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6500": {
+							"vector": [
+								-13,
+								0,
+								8
+							],
+							"easing": "easeinoutsine"
+						},
+						"1.0000": {
+							"vector": [
+								-10,
+								0,
+								9
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-34,
+							0,
+							0
+						],
+						"0.3000": {
+							"vector": [
+								-68,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6500": {
+							"vector": [
+								-56,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"1.0000": {
+							"vector": [
+								-44,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"fist": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.3000": {
+							"vector": [
+								34,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.0800": {
+							"vector": [
+								1.06,
+								1.06,
+								1.06
+							],
+							"easing": "easeoutquad"
+						},
+						"0.3000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinback"
+						}
+					}
+				},
+				"folded_zord": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.1200": [
+							0,
+							0,
+							0
+						],
+						"0.3800": {
+							"vector": [
+								36,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.1500": {
+							"vector": [
+								1.15,
+								1.1,
+								1.15
+							],
+							"easing": "easeoutquad"
+						},
+						"0.3800": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						}
+					}
+				},
+				"shield": {
+					"rotation": {
+						"0.0000": [
+							30,
+							0,
+							0
+						],
+						"0.1500": [
+							30,
+							0,
+							0
+						],
+						"0.6000": {
+							"vector": [
+								-4,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.7800": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.1400": [
+							0,
+							0,
+							0
+						],
+						"0.1800": {
+							"vector": [
+								0.42,
+								0.5,
+								0.42
+							],
+							"easing": "linear"
+						},
+						"0.5500": {
+							"vector": [
+								1.03,
+								1.03,
+								1.03
+							],
+							"easing": "easeoutquad"
+						},
+						"0.7000": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"stego_head": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							-80
+						],
+						"0.4500": [
+							0,
+							0,
+							-80
+						],
+						"0.8200": {
+							"vector": [
+								-8,
+								0,
+								0
+							],
+							"easing": "easeoutback"
+						},
+						"0.9500": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.4400": [
+							0,
+							0,
+							0
+						],
+						"0.5000": {
+							"vector": [
+								0.5,
+								0.5,
+								0.5
+							],
+							"easing": "linear"
+						},
+						"0.8000": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeoutback"
+						}
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				},
+				"shield_rim": {
+					"scale": {
+						"0.0000": [
+							1,
+							0.62,
+							0.55
+						],
+						"0.4000": [
+							1,
+							0.62,
+							0.55
+						],
+						"0.7200": {
+							"vector": [
+								1,
+								1.02,
+								1.03
+							],
+							"easing": "easeoutback"
+						},
+						"0.8200": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"weapon_hand": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.2200": [
+							0,
+							0,
+							0
+						],
+						"0.2600": {
+							"vector": [
+								0.4,
+								0.4,
+								0.4
+							],
+							"easing": "linear"
+						},
+						"0.4800": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeoutback"
+						}
+					}
+				},
+				"blade": {
+					"scale": {
+						"0.0000": [
+							0.6,
+							0.02,
+							0.6
+						],
+						"0.5000": [
+							0.6,
+							0.02,
+							0.6
+						],
+						"0.8800": {
+							"vector": [
+								1,
+								1.04,
+								1
+							],
+							"easing": "easeoutquad"
+						},
+						"0.9600": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				}
+			}
+		},
+		"animation.megazord_arm_stego_right.to_hand": {
+			"animation_length": 1,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-10,
+							0,
+							9
+						],
+						"0.3500": {
+							"vector": [
+								-13,
+								0,
+								8
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7000": {
+							"vector": [
+								-17,
+								0,
+								9
+							],
+							"easing": "easeinoutsine"
+						},
+						"1.0000": {
+							"vector": [
+								-8,
+								0,
+								5
+							],
+							"easing": "easeinquad"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-44,
+							0,
+							0
+						],
+						"0.3500": {
+							"vector": [
+								-56,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7000": {
+							"vector": [
+								-68,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"1.0000": {
+							"vector": [
+								-34,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						}
+					}
+				},
+				"fist": {
+					"rotation": {
+						"0.0000": [
+							34,
+							0,
+							0
+						],
+						"0.7000": [
+							34,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.7000": [
+							0,
+							0,
+							0
+						],
+						"0.9200": {
+							"vector": [
+								1.06,
+								1.06,
+								1.06
+							],
+							"easing": "easeoutback"
+						},
+						"1.0000": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeinquad"
+						}
+					}
+				},
+				"folded_zord": {
+					"rotation": {
+						"0.0000": [
+							36,
+							0,
+							0
+						],
+						"0.6200": [
+							36,
+							0,
+							0
+						],
+						"0.8800": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.6200": [
+							0,
+							0,
+							0
+						],
+						"0.8500": {
+							"vector": [
+								1.15,
+								1.1,
+								1.15
+							],
+							"easing": "easeoutquad"
+						},
+						"1.0000": {
+							"vector": [
+								1,
+								1,
+								1
+							],
+							"easing": "easeinquad"
+						}
+					}
+				},
+				"shield": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.2200": [
+							0,
+							0,
+							0
+						],
+						"0.4000": {
+							"vector": [
+								-4,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.8500": {
+							"vector": [
+								30,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						},
+						"1.0000": {
+							"vector": [
+								30,
+								0,
+								0
+							],
+							"easing": "linear"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.3000": [
+							1,
+							1,
+							1
+						],
+						"0.4500": {
+							"vector": [
+								1.03,
+								1.03,
+								1.03
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.8200": {
+							"vector": [
+								0.42,
+								0.5,
+								0.42
+							],
+							"easing": "easeinquad"
+						},
+						"0.8600": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						}
+					}
+				},
+				"stego_head": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.0500": [
+							0,
+							0,
+							0
+						],
+						"0.1800": {
+							"vector": [
+								-8,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.5500": {
+							"vector": [
+								0,
+								0,
+								-80
+							],
+							"easing": "easeinback"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								-80
+							],
+							"easing": "linear"
+						}
+					},
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.2000": [
+							1,
+							1,
+							1
+						],
+						"0.5000": {
+							"vector": [
+								0.5,
+								0.5,
+								0.5
+							],
+							"easing": "easeinback"
+						},
+						"0.5600": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						}
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"1.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"1.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				},
+				"shield_rim": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.1800": [
+							1,
+							1,
+							1
+						],
+						"0.2800": {
+							"vector": [
+								1,
+								1.02,
+								1.03
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.6000": {
+							"vector": [
+								1,
+								0.62,
+								0.55
+							],
+							"easing": "easeinback"
+						},
+						"1.0000": {
+							"vector": [
+								1,
+								0.62,
+								0.55
+							],
+							"easing": "linear"
+						}
+					}
+				},
+				"weapon_hand": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.5200": [
+							1,
+							1,
+							1
+						],
+						"0.7400": {
+							"vector": [
+								0.4,
+								0.4,
+								0.4
+							],
+							"easing": "easeinback"
+						},
+						"0.7800": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "linear"
+						}
+					}
+				},
+				"blade": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						],
+						"0.0400": [
+							1,
+							1,
+							1
+						],
+						"0.1200": {
+							"vector": [
+								1,
+								1.04,
+								1
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.5000": {
+							"vector": [
+								0.6,
+								0.02,
+								0.6
+							],
+							"easing": "easeinquad"
+						},
+						"1.0000": {
+							"vector": [
+								0.6,
+								0.02,
+								0.6
+							],
+							"easing": "linear"
+						}
+					}
+				}
+			}
+		},
+		"animation.megazord_arm_stego_right.guard": {
+			"animation_length": 2,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-62.5,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								-63.7,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-62.5,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-85,
+							-21.5,
+							-89
+						],
+						"1.0000": {
+							"vector": [
+								-86,
+								-21.5,
+								-89
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								-85,
+								-21.5,
+								-89
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"shield": {
+					"rotation": {
+						"0.0000": [
+							178,
+							0,
+							0
+						],
+						"1.0000": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"blade": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							-20
+						],
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeinoutsine"
+						},
+						"2.0000": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			},
+			"loop": true
+		},
+		"animation.megazord_arm_stego_right.attack.weapon": {
+			"animation_length": 1,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-10,
+							0,
+							9
+						],
+						"0.1600": {
+							"vector": [
+								-40,
+								0,
+								20
+							],
+							"easing": "easeoutquad"
+						},
+						"0.2300": {
+							"vector": [
+								-65.2,
+								8,
+								22
+							],
+							"easing": "linear"
+						},
+						"0.3000": {
+							"vector": [
+								-62.5,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.4200": {
+							"vector": [
+								-78.5,
+								0,
+								0
+							],
+							"easing": "easeincubic"
+						},
+						"0.5400": {
+							"vector": [
+								-76.5,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6400": {
+							"vector": [
+								-62.5,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7200": {
+							"vector": [
+								-65.2,
+								8,
+								22
+							],
+							"easing": "easeinquad"
+						},
+						"0.8000": {
+							"vector": [
+								-40,
+								0,
+								20
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								-10,
+								0,
+								9
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-44,
+							0,
+							0
+						],
+						"0.1600": {
+							"vector": [
+								-72,
+								-12,
+								-40
+							],
+							"easing": "easeoutquad"
+						},
+						"0.2300": {
+							"vector": [
+								-78.5,
+								-16.7,
+								-64.5
+							],
+							"easing": "linear"
+						},
+						"0.3000": {
+							"vector": [
+								-85,
+								-21.5,
+								-89
+							],
+							"easing": "easeoutquad"
+						},
+						"0.4200": {
+							"vector": [
+								-85,
+								-21.5,
+								-89
+							],
+							"easing": "easeincubic"
+						},
+						"0.5400": {
+							"vector": [
+								-85,
+								-21.5,
+								-89
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6400": {
+							"vector": [
+								-85,
+								-21.5,
+								-89
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7200": {
+							"vector": [
+								-78.5,
+								-16.7,
+								-64.5
+							],
+							"easing": "easeinquad"
+						},
+						"0.8000": {
+							"vector": [
+								-72,
+								-12,
+								-40
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								-44,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"shield": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.1600": {
+							"vector": [
+								90,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.2300": {
+							"vector": [
+								134,
+								0,
+								0
+							],
+							"easing": "linear"
+						},
+						"0.3000": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.4200": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeincubic"
+						},
+						"0.5400": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6400": {
+							"vector": [
+								178,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7200": {
+							"vector": [
+								134,
+								0,
+								0
+							],
+							"easing": "easeinquad"
+						},
+						"0.8000": {
+							"vector": [
+								90,
+								0,
+								0
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"blade": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.1600": {
+							"vector": [
+								0,
+								0,
+								-10
+							],
+							"easing": "easeoutquad"
+						},
+						"0.2300": {
+							"vector": [
+								0,
+								0,
+								-15
+							],
+							"easing": "linear"
+						},
+						"0.3000": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeoutquad"
+						},
+						"0.4200": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeincubic"
+						},
+						"0.5400": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeoutquad"
+						},
+						"0.6400": {
+							"vector": [
+								0,
+								0,
+								-20
+							],
+							"easing": "easeinoutsine"
+						},
+						"0.7200": {
+							"vector": [
+								0,
+								0,
+								-15
+							],
+							"easing": "easeinquad"
+						},
+						"0.8000": {
+							"vector": [
+								0,
+								0,
+								-10
+							],
+							"easing": "linear"
+						},
+						"1.0000": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			}
+		},
+		"animation.megazord_arm_stego_right.attack.hand": {
+			"animation_length": 0.75,
+			"bones": {
+				"arm_upper": {
+					"rotation": {
+						"0.0000": [
+							-8,
+							0,
+							5
+						],
+						"0.2400": {
+							"vector": [
+								16,
+								6,
+								8
+							],
+							"easing": "easeoutquad"
+						},
+						"0.3800": {
+							"vector": [
+								-86,
+								6,
+								2
+							],
+							"easing": "easeincubic"
+						},
+						"0.5000": {
+							"vector": [
+								-83,
+								6,
+								2
+							],
+							"easing": "easeoutquad"
+						},
+						"0.7500": {
+							"vector": [
+								-8,
+								0,
+								5
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"arm_lower": {
+					"rotation": {
+						"0.0000": [
+							-34,
+							0,
+							0
+						],
+						"0.2400": {
+							"vector": [
+								-104,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.3800": {
+							"vector": [
+								-6,
+								0,
+								0
+							],
+							"easing": "easeincubic"
+						},
+						"0.5000": {
+							"vector": [
+								-6,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.7500": {
+							"vector": [
+								-34,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"fist": {
+					"rotation": {
+						"0.0000": [
+							0,
+							0,
+							0
+						],
+						"0.2400": {
+							"vector": [
+								-10,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.3800": {
+							"vector": [
+								4,
+								0,
+								0
+							],
+							"easing": "easeincubic"
+						},
+						"0.5000": {
+							"vector": [
+								4,
+								0,
+								0
+							],
+							"easing": "easeoutquad"
+						},
+						"0.7500": {
+							"vector": [
+								0,
+								0,
+								0
+							],
+							"easing": "easeinoutsine"
+						}
+					}
+				},
+				"weapon_form": {
+					"scale": {
+						"0.0000": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"hand_form": {
+					"scale": {
+						"0.0000": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			}
+		}
+	}
+}
