@@ -1,0 +1,429 @@
+// v0.18.8 Silver Surfer revamp film harness (self-driving, self-closing, 8 min limit). TEMP: kept as scratchpad/SurferRevampHarness.v0188.java.txt.
+// To use: copy to src/client/java/com/projecthero/mod/client/SurferRevampHarness.java, add "com.projecthero.mod.client.SurferRevampHarness" to the
+// client entrypoints in fabric.mod.json, write run/surfer_revamp.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`,
+// then ./gradlew runClient. Films: node scratchpad/surfer_revamp_film_v0188.js <out dir>. Remove both from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.client.gui.MoveListOverlay;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.silversurfer.SilverSurfer;
+import com.projecthero.mod.silversurfer.SilverSurferAbilities;
+import com.projecthero.mod.silversurfer.SilverSurferAttachments;
+import com.projecthero.mod.silversurfer.data.SilverSurferState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class SurferRevampHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static Vec3 c;
+	private static volatile Consumer<ServerPlayer> each;
+	private static volatile int t;
+	private static boolean refilm;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("surfer_revamp.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			Consumer<ServerPlayer> f = each;
+			if (f != null && MC.player != null) {
+				ServerPlayer p = s.getPlayerList().getPlayer(MC.player.getUUID());
+				if (p != null) {
+					f.accept(p);
+					t++;
+				}
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "surfer-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread th = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "surfer-film");
+		th.setDaemon(true);
+		th.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	private static float yaw(Vec3 d) {
+		return (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
+	}
+
+	private static float pitch(Vec3 d) {
+		return (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+	}
+
+	private static void look(ServerPlayer p, Vec3 feet, Vec3 to) {
+		Vec3 d = to.subtract(feet.add(0, 1.62, 0));
+		p.connection.teleport(feet.x, feet.y, feet.z, yaw(d), pitch(d));
+	}
+
+	/** Full Power Cosmic, nothing cooling, no husks left. */
+	private static void reset(ServerPlayer p) {
+		ServerLevel l = p.serverLevel();
+		for (Husk h : l.getEntitiesOfClass(Husk.class, p.getBoundingBox().inflate(80))) {
+			h.discard();
+		}
+		SilverSurferState n = SilverSurfer.state(p).copy();
+		n.abilityReadyAt.clear();
+		n.cosmic = 100f;
+		p.setAttached(SilverSurferAttachments.STATE, n);
+		p.setHealth(p.getMaxHealth());
+	}
+
+	private static Husk husk(ServerPlayer p, Vec3 at, boolean ai, double hp) {
+		Husk h = EntityType.HUSK.create(p.serverLevel());
+		h.moveTo(at.x, at.y, at.z, 180, 0);
+		h.setNoAi(!ai);
+		h.setPersistenceRequired();
+		h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+		h.setHealth((float) hp);
+		p.serverLevel().addFreshEntity(h);
+		return h;
+	}
+
+	public static volatile Vec3 camPos, camLook;
+
+	/** A fixed film camera (SurferFilmCamMixin moves the detached third-person camera there; the Surfer still renders). */
+	private static void cam(Vec3 eye, Vec3 at) {
+		camPos = eye;
+		camLook = at;
+		client(() -> {
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			MC.options.hideGui = true;
+		});
+	}
+
+	private static void film(String name, int length, Consumer<ServerPlayer> script) {
+		client(() -> MC.gui.getChat().clearMessages(true));
+		t = 0;
+		frame = 0;
+		each = script;
+		ticks(2);
+		filming = name;
+		until(name, 3000, () -> t > length);
+		each = null;
+		filming = null;
+		ticks(10);
+		log("filmed " + name);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(960, 540);
+			String world = "SURFER88_" + System.currentTimeMillis() % 100000;
+			GameRules rules = new GameRules();
+			LevelSettings s = new LevelSettings(world, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, false, false),
+					ra -> ra.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.renderDistance().set(6);
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		});
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			GameRules g = l.getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			l.setDayTime(6000);
+			try {
+				g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			} catch (Throwable ignored) {
+			}
+			int x = p.getBlockX(), z = p.getBlockZ();
+			c = new Vec3(x + 0.5, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z + 0.5);
+			SilverSurfer.grant(p);
+			look(p, c, c.add(0, 1.4, 10));
+		});
+		ticks(120);
+		client(() -> MC.gui.getChat().clearMessages(true));
+		server(SurferRevampHarness::reset);
+		ticks(10);
+		// 1. the HUD (keys R G X Z V C), the move list (hold Left-Alt), and with cooldowns running
+		if (Files.exists(Path.of("surfer_refilm.flag"))) {
+			refilm = true;
+		}
+		if (!refilm) {
+		shot("hud");
+		MoveListOverlay.forceHeld = true;
+		ticks(4);
+		shot("hud_move_list");
+		MoveListOverlay.forceHeld = false;
+
+		// 2. the Guidebook's Surfer chapter, page by page
+		client(() -> {
+			MC.options.hideGui = false;
+			HeroPackGuideScreen.open();
+		});
+		ticks(10);
+		client(() -> {
+			List<HeroPackGuide.Chapter> all = HeroPackGuide.chapters();
+			int ch = -1;
+			for (int i = 0; i < all.size(); i++) {
+				if (all.get(i).title().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc
+						&& tc.getKey().equals("projecthero.guide.silver_surfer")) {
+					ch = i;
+				}
+			}
+			log("surfer chapter " + ch);
+			if (MC.screen instanceof HeroPackGuideScreen s) {
+				call(s, "openChapter", ch, -1);
+			}
+		});
+		ticks(10);
+		for (int pg = 1; pg <= 6; pg++) {
+			shot("guidebook_surfer_" + pg);
+			client(() -> {
+				if (MC.screen instanceof HeroPackGuideScreen s) {
+					call(s, "turn", 1);
+				}
+			});
+			ticks(8);
+		}
+		client(() -> MC.setScreen(null));
+		ticks(10);
+		}
+
+		// 3. the beam: 18 a second, held about 3 s on two husks
+		server(p -> {
+			reset(p);
+			husk(p, c.add(0, 0, 9), false, 280);
+			husk(p, c.add(1.2, 0, 12), false, 280);
+			look(p, c, c.add(0, 1.2, 9));
+		});
+		cam(c.add(-11, 3.2, 5.0), c.add(0, 1.3, 5.0));
+		ticks(20);
+		film("beam", 90, p -> {
+			if (t == 6) {
+				SilverSurferAbilities.pressBlast(p);
+			}
+			if (t > 20 && t < 70) {
+				look(p, c, c.add(Math.sin((t - 20) * 0.12) * 1.0, 1.2, 10));
+			}
+			if (t == 70) {
+				SilverSurferAbilities.releaseBlast(p);
+			}
+		});
+
+		// 4. Board Orbit: hold G, husks walking in
+		server(p -> {
+			reset(p);
+			for (int i = 0; i < 5; i++) {
+				double a = i * Math.PI * 2 / 5;
+				husk(p, c.add(Math.cos(a) * 6, 0, Math.sin(a) * 6), true, 250);
+			}
+			p.connection.teleport(c.x, c.y, c.z, 0f, 35f);
+		});
+		cam(c.add(0, 7.5, -7.5), c.add(0, 0.8, 0));
+		ticks(10);
+		film("board_orbit", 120, p -> {
+			if (t == 6) {
+				SilverSurferAbilities.pressBoard(p);
+			}
+			if (t == 20) {
+				SilverSurferAbilities.releaseBoard(p);
+			}
+			p.connection.teleport(c.x, c.y, c.z, t * 1.5f, 35f);
+		});
+
+		// 5. Gravity Well: hold Z on a husk 10 out, the rest dragged in, then the collapse
+		server(p -> {
+			reset(p);
+			husk(p, c.add(0, 0, 11), false, 250);
+			husk(p, c.add(6, 0, 14), true, 250);
+			husk(p, c.add(-6, 0, 12), true, 250);
+			husk(p, c.add(5, 0, 8), true, 250);
+			husk(p, c.add(-4, 0, 17), true, 250);
+			look(p, c, c.add(0, 1.0, 11));
+		});
+		cam(c.add(-12, 5.5, 4), c.add(0, 1.0, 11));
+		ticks(6);
+		film("gravity_well", 100, p -> {
+			if (t == 6) {
+				SilverSurferAbilities.pressNova(p);
+			}
+			if (t == 20) {
+				SilverSurferAbilities.releaseNova(p);
+			}
+		});
+
+		// 6. the Barrier: hold C while husks hit it, then let go and the soaked damage fires back
+		server(p -> {
+			reset(p);
+			for (int i = 0; i < 4; i++) {
+				husk(p, c.add(-1.5 + i, 0, 4.5), true, 250);
+			}
+			look(p, c, c.add(0, 1.2, 5));
+		});
+		cam(c.add(-6.5, 2.4, 1.5), c.add(0, 1.2, 3.5));
+		ticks(10);
+		film("barrier_release", 110, p -> {
+			look(p, c, c.add(0, 1.2, 5));
+			if (t == 4) {
+				SilverSurferAbilities.raiseBarrier(p);
+			}
+			if (t == 80) {
+				log("soaked " + SilverSurferAbilities.barrierBlastDamage(p));
+				SilverSurferAbilities.lowerBarrier(p);
+			}
+		});
+
+		// 7. Herald's Meteor Storm, ending on the giant meteor
+		server(p -> {
+			reset(p);
+			for (int i = 0; i < 6; i++) {
+				double a = i * Math.PI * 2 / 6;
+				husk(p, c.add(Math.cos(a) * 3, 0, 18 + Math.sin(a) * 3), false, 200);
+			}
+			look(p, c, c.add(0, 0, 18));
+		});
+		cam(c.add(-20, 9, 2), c.add(0, 4, 17));
+		ticks(20);
+		film("meteor_storm", 160, p -> {
+			if (t == 6) {
+				SilverSurferAbilities.meteorStorm(p);
+			}
+		});
+
+		// 8. the HUD with cooldowns running
+		if (!refilm) {
+			shot("hud_cooldowns");
+		}
+	}
+
+	private static void call(Object o, String name, Object... args) {
+		try {
+			for (java.lang.reflect.Method m : o.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					m.invoke(o, args);
+					return;
+				}
+			}
+			log("no method " + name);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+}

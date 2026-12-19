@@ -58,7 +58,7 @@ public final class SilverSurferEffects {
 			pose.pushPose();
 			pose.translate(-cam.x, -cam.y, -cam.z);
 			Matrix4f m = pose.last().pose();
-			boolean fp = player == mc.player && mc.options.getCameraType().isFirstPerson();
+			boolean fp = player == mc.player && player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
 			if (beam && !com.projecthero.mod.client.beamclash.BeamClashClient.hides(player)) {
 				float flicker = 0.85f + 0.15f * Mth.sin((now + partial) * 1.7f);
 				Vec3 from = hand(player, partial, fp, camera);

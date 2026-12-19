@@ -431,10 +431,13 @@ public class SilverSurferGameTests implements FabricGameTest {
 		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 4.0, 100);
 		SilverSurferAbilities.raiseBarrier(p);
 		p.hurt(helper.getLevel().damageSources().mobAttack(z), 6f);
-		helper.assertTrue(Math.abs(SilverSurferAbilities.barrierBlastDamage(p) - 6f) < 0.05f, "6 soaked, " + SilverSurferAbilities.barrierBlastDamage(p));
+		// the hit as it came in (difficulty may have scaled the 6) = what the barrier lost / the 90% cut
+		float raw = (SilverSurferConfig.BARRIER_HP - SilverSurfer.state(p).barrierHp) / SilverSurferConfig.DAMAGE_TAKEN;
+		float blast = SilverSurferAbilities.barrierBlastDamage(p);
+		helper.assertTrue(raw >= 5.9f && Math.abs(blast - raw) < 0.05f, "it soaked the hit as it came in: " + blast + " vs " + raw);
 		SilverSurferAbilities.lowerBarrier(p);
 		float taken = 100f - z.getHealth();
-		helper.assertTrue(Math.abs(taken - 6f) < EPS, "the release fires the 6 back, took " + taken);
+		helper.assertTrue(Math.abs(taken - blast) < EPS, "the release fires it back, took " + taken + " of " + blast);
 		// a big hit: the blast is capped
 		z.setHealth(100f);
 		z.invulnerableTime = 0;

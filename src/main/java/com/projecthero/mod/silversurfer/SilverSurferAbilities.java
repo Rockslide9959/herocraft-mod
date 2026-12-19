@@ -903,15 +903,21 @@ public final class SilverSurferAbilities {
 					e.hurtMarked = true;
 				}
 			}
-			// a dark-silver spiral falling into the point
-			for (int i = 0; i < 3; i++) {
-				double a = age * 0.5 + i * Math.PI * 2 / 3;
-				double rr = r * (1.0 - ((age * 3 + i * 7) % 20) / 20.0);
-				com.projecthero.mod.galactus.GalactusFx.forced(level, i == 0 ? ParticleTypes.REVERSE_PORTAL : SilverSurfer.COSMIC,
-						w.centre.x + Math.cos(a) * rr, w.centre.y + Math.sin(age * 0.3 + i) * 0.6, w.centre.z + Math.sin(a) * rr, 2, 0.05, 0.05, 0.05, 0.0);
+			// four silver-blue arms spiralling into the point, a shrinking ring on the ground and a dark core
+			for (int i = 0; i < 8; i++) {
+				double a = age * 0.45 + i * Math.PI * 2 / 8;
+				double rr = r * (1.0 - ((age * 2 + i * 5) % 20) / 20.0);
+				com.projecthero.mod.galactus.GalactusFx.forced(level, i % 2 == 0 ? ParticleTypes.REVERSE_PORTAL : SilverSurfer.COSMIC,
+						w.centre.x + Math.cos(a) * rr, w.centre.y + Math.sin(age * 0.3 + i) * 0.8, w.centre.z + Math.sin(a) * rr, 2, 0.05, 0.05, 0.05, 0.0);
 			}
-			level.sendParticles(ParticleTypes.SQUID_INK, w.centre.x, w.centre.y, w.centre.z, 2, 0.15, 0.15, 0.15, 0.0);
-			level.sendParticles(ParticleTypes.END_ROD, w.centre.x, w.centre.y, w.centre.z, 1, 0.1, 0.1, 0.1, 0.0);
+			double ring = r * (1.0 - (age % 20) / 20.0);
+			for (int i = 0; i < 24; i += 2) {
+				double a = i * Math.PI * 2 / 24 + age * 0.1;
+				com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.SILVER, w.centre.x + Math.cos(a) * ring, w.centre.y - 0.8,
+						w.centre.z + Math.sin(a) * ring, 1, 0, 0, 0, 0.0);
+			}
+			com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.SQUID_INK, w.centre.x, w.centre.y, w.centre.z, 4, 0.25, 0.25, 0.25, 0.0);
+			com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.END_ROD, w.centre.x, w.centre.y, w.centre.z, 2, 0.15, 0.15, 0.15, 0.0);
 			if (age % 20 == 0) {
 				level.playSound(null, w.centre.x, w.centre.y, w.centre.z, SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.0f, 0.5f);
 			}
@@ -1015,7 +1021,7 @@ public final class SilverSurferAbilities {
 			// v0.18.8 (user): the storm ends with one giant meteor on the centre
 			st.giantLaunched = true;
 			Vec3 land = groundBelow(level, st.centre.add(0, 6, 0));
-			Vec3 from = land.add(-14, 48, -14);
+			Vec3 from = land.add(10, 44, 6);
 			st.live.add(new Meteor(from, land.subtract(from).scale(1.0 / 24.0), land, true));
 			level.playSound(null, land.x, land.y, land.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.7f, 1.4f);
 		}
@@ -1028,8 +1034,12 @@ public final class SilverSurferAbilities {
 			com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LARGE_SMOKE, next.x, next.y, next.z, m.giant ? 14 : 2, size, size, size, 0.0);
 			com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.COSMIC, next.x, next.y, next.z, m.giant ? 20 : 3, size, size, size, 0.0);
 			if (m.giant) {
+				// a burning ball about 3 blocks across with a thick trail
+				com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.FLAME, next.x, next.y, next.z, 30, 1.1, 1.1, 1.1, 0.02);
+				com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.EXPLOSION, next.x, next.y, next.z, 2, 0.8, 0.8, 0.8, 0.0);
 				com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.LAVA, next.x, next.y, next.z, 4, 1.0, 1.0, 1.0, 0.0);
 				com.projecthero.mod.galactus.GalactusFx.forced(level, SilverSurfer.SILVER_BIG, next.x, next.y, next.z, 12, 1.2, 1.2, 1.2, 0.0);
+				com.projecthero.mod.galactus.GalactusFx.forced(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, m.pos.x, m.pos.y, m.pos.z, 4, 0.8, 0.8, 0.8, 0.01);
 			}
 			if (next.distanceToSqr(m.land) <= m.vel.lengthSqr() || next.y <= m.land.y) {
 				if (m.giant) {
