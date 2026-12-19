@@ -32,8 +32,8 @@ public final class SaiyanConfig {
 	 */
 	public static final float KI_MAX = 100f;
 	public static final float KI_REGEN = 2f;
-	/** V held: Ki a second in all, natural regen included (50 in 8 s). */
-	public static final float CHARGE_RATE = 6.25f;
+	/** V held: Ki a second in all, natural regen included (50 in 6.25 s, a full 100 bar in 12.5 s). */
+	public static final float CHARGE_RATE = 8f; // v0.18.8 (user): was 6.25f
 	/** v0.18.2 (user): "when player wears this armour their ki should regen and be charged 30% faster": a full Goku / Vegeta outfit set
 	 *  (top, trousers, boots, mixed is fine) multiplies {@link #KI_REGEN} and {@link #CHARGE_RATE} by this. */
 	public static final float OUTFIT_KI_BONUS = 1.3f;

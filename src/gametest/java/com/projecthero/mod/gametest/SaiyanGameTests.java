@@ -195,7 +195,7 @@ public class SaiyanGameTests implements FabricGameTest {
 		Saiyan.setKi(p, 50f);
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		helper.assertTrue(Saiyan.charging(p) && Saiyan.kiRegen(p) == 0f, "V held: charging");
-		helper.assertTrue(Saiyan.chargeRate(p) == 6.25f, "50 Ki in 8 s (v0.18.5: half of the 100 bar), was " + Saiyan.chargeRate(p));
+		helper.assertTrue(Saiyan.chargeRate(p) == 8f, "8 Ki a second, 0.4 a tick (v0.18.8, was 6.25), was " + Saiyan.chargeRate(p));
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
 		helper.assertTrue(SaiyanKit.running(p) == null, "no moves meanwhile");
 		SaiyanAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
