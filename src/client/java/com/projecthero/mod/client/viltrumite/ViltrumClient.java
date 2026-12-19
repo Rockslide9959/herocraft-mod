@@ -70,7 +70,14 @@ public final class ViltrumClient {
 
 	public static void initialize() {
 		EntityRendererRegistry.register(ViltrumiteMod.VILTRUMITE, ViltrumiteRenderer::new);
-		ViltrumiteMod.bosses().values().forEach(t -> EntityRendererRegistry.register(t, ViltrumiteBossRenderer::new)); // v0.18.8: GeckoLib
+		// v0.18.8: the six named bosses with PlanetMinecraft skins on the player model, the Scout and Thula on their GeckoLib rigs
+		ViltrumiteMod.bosses().forEach((k, t) -> {
+			if (ViltrumiteRenderer.PLAYER_MODEL_BOSSES.contains(k)) {
+				EntityRendererRegistry.register(t, ViltrumiteRenderer::new);
+			} else {
+				EntityRendererRegistry.register(t, ViltrumiteBossRenderer::new);
+			}
+		});
 		CinematicClient.register(ViltrumScenes.SCOUT.id, new SceneSubs(SCOUT_LINES, false));
 		CinematicClient.register(ViltrumScenes.THRAGG.id, new SceneSubs(THRAGG_LINES, true));
 		CinematicClient.register(ViltrumScenes.DOWN.id, new SceneSubs(DOWN_LINES, false));

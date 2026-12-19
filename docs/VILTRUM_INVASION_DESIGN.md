@@ -74,6 +74,8 @@ on the first hit and at phase changes), and uses the shared `BossThreat` table.
 
 - **Regular soldiers:** unchanged player models (wide men, slim women) in the bucketblob uniform with the 16 painted faces and
   matching hands.
+- **v0.18.8 later pass: six named bosses back on the player model** with PlanetMinecraft skins (Thragg, Conquest, Kregg, Lucan,
+  Anissa, Vidor); only the Scout and Thula keep the GeckoLib rigs described next.
 - **Named bosses: GeckoLib.** One generated geo per boss (`scratchpad/viltrumite_v0188/gen_viltrumite_boss_models.js`): a humanoid
   rig with the player-skin UV layout (so the skins carry over) and per-boss armour pieces on 128x128 textures. Bones: `body`,
   `head`, `right_arm`, `left_arm`, `right_leg`, `left_leg`, `cape` (where there is one), driven in code from the same pose ids as
