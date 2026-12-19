@@ -317,11 +317,6 @@ route. They go away beyond 128 blocks when nobody within 160 faces them. Dust st
 
 ### The gear (the section 5 leftovers)
 
-**v0.18.8:** the Space Suit (helmet, chestpiece, leggings, boots), Star Alloy and Crimsonite armour are for players without powers
-(`armor/PowerlessArmour`). A powered player who can't breathe in space (not on the `SpaceLifeSupport` immune list) gets their own
-20 s breath, Oxygen Tank emergency breaths (right-click), rocket / Zord cabins and Moon village Air Veils. `SpaceOxygen` and
-`SpaceSuit.tick` read the slots every tick, so a suit coming off mid-space is just "no suit" next tick.
-
 | Item | Recipe | Use |
 |---|---|---|
 | Star Alloy sword / pickaxe / axe / shovel / hoe | vanilla shapes, Star Alloy ingots + sticks | tier: 1900 uses, speed 8.5, +3 damage (diamond 1561 / 8 / 3, Vibranium 2200 / 9 / 3.5), enchantability 16 |

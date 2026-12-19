@@ -88,20 +88,13 @@ public final class ZordHud {
 			hp = mz.getHealth();
 			max = mz.getMaxHealth();
 			colour = 0xFFD040;
-			label = Component.translatable("projecthero.dinocharge.formation." + mz.formation().id); // v0.18.8: the formation's name
+			label = Component.translatable("hud.projecthero.dinocharge.megazord_hp");
 		} else {
 			return;
 		}
 		float frac = Mth.clamp(hp / Math.max(1f, max), 0f, 1f);
 		int c = frac < 0.25f ? 0xFF5050 : colour;
 		stack.meter(label, frac, c, String.valueOf(Mth.ceil(hp)), VanillaHud.GOLD, MutationMeters.Style.METER);
-		if (player.getVehicle() instanceof MegazordEntity mz) {
-			// v0.18.8: each arm's form, for everyone aboard
-			var f = mz.formation();
-			stack.wrapped(Component.translatable("hud.projecthero.dinocharge.mz_arms",
-					Component.translatable(com.projecthero.mod.dinocharge.zord.MegazordActions.armFormKey(f.left, mz.armHand(true))),
-					Component.translatable(com.projecthero.mod.dinocharge.zord.MegazordActions.armFormKey(f.right, mz.armHand(false)))), VanillaHud.GOLD);
-		}
 	}
 
 	/** The Left-Alt list while riding (null when not riding). */
@@ -125,7 +118,6 @@ public final class ZordHud {
 				Kind k = en == null ? null : en.zord;
 				String assist = k == null ? "mz_assist" : "mz_assist_" + k.name().toLowerCase(java.util.Locale.ROOT);
 				rows.add(MoveListOverlay.Row.of("R", Component.translatable(move(assist)), null));
-				rows.add(MoveListOverlay.Row.of(ZordMoves.keyLabel(ZordMoves.ARM_FORM), Component.translatable(move(ZordMoves.ARM_FORM)), null));
 				rows.add(MoveListOverlay.Row.of("Shift+V", Component.translatable(move(ZordMoves.DISMOUNT)), null));
 			}
 			return rows;

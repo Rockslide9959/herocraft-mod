@@ -128,9 +128,6 @@ public final class TransformArmourLock {
 
 	/** Would putting {@code stack} on be refused for {@code p} right now? */
 	public static boolean refuses(Player p, ItemStack stack) {
-		if (PowerlessArmour.refuses(p, stack)) {
-			return true; // v0.18.8: armour made for players without powers, and this player has one
-		}
 		if (!lockable(stack)) {
 			return false;
 		}
@@ -166,24 +163,10 @@ public final class TransformArmourLock {
 		return p.isLocalPlayer();
 	}
 
-	/** Server: equipping {@code stack} was refused -- say why (a power and powerless-only armour, or a transformation), and resync. */
-	public static void refused(ServerPlayer p, ItemStack stack) {
-		if (PowerlessArmour.refuses(p, stack)) {
-			p.displayClientMessage(PowerlessArmour.refusedMessage(), true);
-			resync(p);
-			return;
-		}
-		refused(p);
-	}
-
 	/** Server: an equip was refused -- say why, and resend the inventory so the client's guess is undone. */
 	public static void refused(ServerPlayer p) {
 		Source s = activeSource(p);
 		p.displayClientMessage(message(s), true);
-		resync(p);
-	}
-
-	private static void resync(ServerPlayer p) {
 		p.inventoryMenu.sendAllDataToRemote();
 		if (p.containerMenu != p.inventoryMenu) {
 			p.containerMenu.sendAllDataToRemote();

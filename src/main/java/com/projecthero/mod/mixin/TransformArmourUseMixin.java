@@ -23,7 +23,7 @@ public abstract class TransformArmourUseMixin {
 		ItemStack stack = player.getItemInHand(hand);
 		if (TransformArmourLock.refuses(player, stack)) {
 			if (player instanceof ServerPlayer sp) {
-				TransformArmourLock.refused(sp, stack);
+				TransformArmourLock.refused(sp);
 			}
 			cir.setReturnValue(InteractionResultHolder.fail(stack));
 		}

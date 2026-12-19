@@ -124,7 +124,6 @@ public final class ZordRenderers {
 			super(ctx, new MegazordModel());
 			this.shadowRadius = 4.0f;
 			addRenderLayer(new AutoGlowingGeoLayer<>(this));
-			addRenderLayer(new MegazordArmLayer(this)); // v0.18.8: the formation's two arm Zords
 		}
 
 		@Override

@@ -28,10 +28,6 @@ public final class ArmourLockTooltip {
 
 	public static void initialize() {
 		ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
-			if (com.projecthero.mod.armor.PowerlessArmour.powerlessOnly(stack)) { // v0.18.8: the armour made for players without powers
-				lines.add(Component.translatable("projecthero.guide.powerless_armour").withStyle(ChatFormatting.RED));
-				return;
-			}
 			for (Class<? extends Item> c : ITEMS) {
 				if (c.isInstance(stack.getItem())) {
 					lines.add(Component.translatable("projecthero.guide.armour_lock").withStyle(ChatFormatting.RED));

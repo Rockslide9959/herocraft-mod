@@ -46,7 +46,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * v0.18.7: the Dino Charge Megazord -- a ~20-block humanoid built from three Zords (v0.18.8: the T-Rex body and two arm Zords, one {@link MegazordFormation}) ({@link Zords#formMegazord}). The Ranger
+ * v0.18.7: the Dino Charge Megazord -- a ~20-block humanoid built from three to five Zords ({@link Zords#formMegazord}). The Ranger
  * who called "Megazord Formation!" pilots it (their client moves it, as with a Zord); the other Rangers ride along on the shoulders
  * and back with one assist move each. It lasts until the pilot splits it (Shift + hold Z: everyone back on their Zord) or it is
  * destroyed (every Zord in it on the 5-minute cooldown). Never saved; nothing it does changes a block.
@@ -69,12 +69,6 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	private static final EntityDataAccessor<Long> STATE_AT = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.LONG);
 	private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> KINDS = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
-	/** v0.18.8: which {@link MegazordFormation} (ordinal): picks the arm modules the renderer draws and the arm moves. */
-	private static final EntityDataAccessor<Integer> FORMATION = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
-	/** v0.18.8: each arm's form -- bit 0 the left arm, bit 1 the right; set = the hand (regular arm), clear = the weapon. */
-	private static final EntityDataAccessor<Integer> ARM_FORM = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.INT);
-	/** v0.18.8: an arm's weapon / hand switch takes this long (its to_weapon / to_hand clip). */
-	public static final int ARM_SWITCH_TICKS = 20;
 	private static final EntityDataAccessor<Vector3f> BEAM_DIR = SynchedEntityData.defineId(MegazordEntity.class, EntityDataSerializers.VECTOR3);
 	@SuppressWarnings("unchecked")
 	private static final EntityDataAccessor<Long>[] READY = new EntityDataAccessor[6];
@@ -93,8 +87,6 @@ public class MegazordEntity extends Mob implements GeoEntity {
 	long guardSince;
 	final java.util.Set<Integer> runHits = new java.util.HashSet<>();
 	public float clientSpeed;
-	/** v0.18.8 client only: the arm modules' animation state (MegazordArmLayer), kept on the entity so no static map holds it. */
-	public Object clientArms;
 	private Vec3 lastPos = Vec3.ZERO;
 	/** Server: ticks with no pilot aboard and the pilot far away (it then splits on its own). */
 	private int unpiloted;
@@ -126,18 +118,14 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		builder.define(STATE_AT, 0L);
 		builder.define(FLAGS, 0);
 		builder.define(KINDS, 0);
-		builder.define(FORMATION, 0);
-		builder.define(ARM_FORM, 0);
 		builder.define(BEAM_DIR, new Vector3f(0, 0, 1));
 		for (EntityDataAccessor<Long> r : READY) {
 			builder.define(r, 0L);
 		}
 	}
 
-	void setup(ServerPlayer pilot, List<Member> team, MegazordFormation formation) {
+	void setup(ServerPlayer pilot, List<Member> team) {
 		entityData.set(PILOT, Optional.of(pilot.getUUID()));
-		entityData.set(FORMATION, formation.ordinal());
-		entityData.set(ARM_FORM, 0); // both arms form as weapons
 		members.clear();
 		members.addAll(team);
 		int mask = 0;
@@ -158,46 +146,6 @@ public class MegazordEntity extends Mob implements GeoEntity {
 
 	public List<Member> members() {
 		return members;
-	}
-
-	public MegazordFormation formation() {
-		return MegazordFormation.byIndex(entityData.get(FORMATION));
-	}
-
-	/** v0.18.8: true if this arm is in its regular (hand) form, false for its weapon form. */
-	public boolean armHand(boolean left) {
-		return (entityData.get(ARM_FORM) & (left ? 1 : 2)) != 0;
-	}
-
-	void setArmHand(boolean left, boolean hand) {
-		int bit = left ? 1 : 2;
-		int v = entityData.get(ARM_FORM);
-		entityData.set(ARM_FORM, hand ? v | bit : v & ~bit);
-		armSwitchAt[left ? 0 : 1] = level().getGameTime();
-	}
-
-	/** Server: when each arm last switched form (an arm mid-switch neither strikes nor switches again). */
-	final long[] armSwitchAt = { -1000L, -1000L };
-
-	/** True if a Stego arm is out in weapon form (its shield takes the guard). */
-	public boolean stegoShieldUp() {
-		MegazordFormation f = formation();
-		return f.left == Kind.STEGO && !armHand(true) || f.right == Kind.STEGO && !armHand(false);
-	}
-
-	public boolean armSwitching(boolean left) {
-		return level().getGameTime() - armSwitchAt[left ? 0 : 1] < ARM_SWITCH_TICKS;
-	}
-
-	/** The Ranger whose Zord is this arm (its own Zord, not a demo one), or null. */
-	public @Nullable UUID armOwner(boolean left) {
-		Kind k = left ? formation().left : formation().right;
-		for (Member m : members) {
-			if (m.kind() == k) {
-				return m.owner();
-			}
-		}
-		return null;
 	}
 
 	public boolean hasKind(Kind k) {
@@ -310,12 +258,12 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 	}
 
-	/** v0.18.8: the T-Rex head on the RIGHT shoulder (rig locator {@code beam_origin}, its open mouth): the roar beam starts here. */
+	/** The T-Rex head on the chest (the roar beam starts here). */
 	public Vec3 beamOrigin() {
-		return local(-3.75, 17.75, 4.12);
+		return local(0, 13.25, 2.75);
 	}
 
-	/** The right arm's weapon tip (rig locator {@code sword_tip} under {@code hand_right}, model x -58): local x is the left, so -3.63. */
+	/** The sword is in the right hand (rig bone {@code sword} under {@code hand_right}, model x -58): local x is the left, so -3.63. */
 	public Vec3 swordTip() {
 		return local(-3.63, 7.94, 8.13);
 	}
@@ -324,8 +272,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 		return local(0, 12.0, 1.0);
 	}
 
-	/** v0.18.8: rig locators seat_1..4 -- on top of the shoulder T-Rex, on the left pauldron, then the back. */
-	private static final Vec3[] SEATS = { new Vec3(-3.62, 19.13, -0.63), new Vec3(3.63, 17.69, 0.37), new Vec3(-1.37, 16.38, -1.75),
+	private static final Vec3[] SEATS = { new Vec3(-3.63, 17.19, 0.5), new Vec3(3.5, 17.19, 0.38), new Vec3(-1.38, 16.38, -1.75),
 			new Vec3(1.38, 16.38, -1.75) };
 
 	@Override
@@ -565,7 +512,7 @@ public class MegazordEntity extends Mob implements GeoEntity {
 			Vec3 from = source.getSourcePosition();
 			boolean front = from == null || from.subtract(position()).normalize().dot(forward()) > -0.2;
 			if (front) {
-				dmg *= stegoShieldUp() ? 0.2f : 0.3f; // v0.18.8: a Stego arm in weapon form blocks with its shield (80%)
+				dmg *= 0.3f;
 				Vec3 c = chest().add(forward().scale(2));
 				((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 12, 1.5, 1.5, 1.5, 0.2);
 				level().playSound(null, getX(), getY() + 10, getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 2.0f, 0.6f);
