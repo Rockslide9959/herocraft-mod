@@ -35,18 +35,27 @@ import net.minecraft.world.item.ItemStack;
  */
 public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation WING = ProjectHeroMod.id("textures/entity/asta/asta_wing.png");
-	private static final ResourceLocation WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_wing_glow.png");
 	private static final ResourceLocation UNION_WING = ProjectHeroMod.id("textures/entity/asta/asta_union_wing.png");
-	private static final ResourceLocation UNION_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_union_wing_glow.png");
+	private static final ResourceLocation HD_WING = ProjectHeroMod.id("textures/entity/asta/hd/wing.png");
+	private static final ResourceLocation HD_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/hd/wing_glow.png");
+	private static final ResourceLocation HD_WISP_TALL = ProjectHeroMod.id("textures/entity/asta/hd/wisp_tall.png");
+	private static final ResourceLocation HD_WISP_CURL = ProjectHeroMod.id("textures/entity/asta/hd/wisp_curl.png");
 	/**
 	 * v0.18.10 wings round 3 (user: "look at how his wings look, make the wings in the mod look like these wings please"; the Devil Union
 	 * manga page and anime model sheet): every wing is one flat bat/dragon silhouette from {@code scratchpad/asta_wing_v3_shape.js} -- a thin
 	 * arm rising up and out from the shoulder blade to a hooked tip over his head, one membrane hanging under it with five ragged tatters --
-	 * drawn at {@link #WING_DEPTH} deep (membrane 0.75 px, arm 1.5 px). Union: 34 px out, the tip 16 px over the shoulder blade, the
+	 * drawn 0.75 px deep (round 3-4; round 5 below replaced it). Union: 34 px out, the tip 16 px over the shoulder blade, the
 	 * tatters down to the waist. Black Form: the same at three quarters (25 px out). At rest it folds down ({@code REST_FOLD}, about the
 	 * root in its own plane, so the tip sits about shoulder high) and back; in flight it rises, spreads wide and beats.
+	 *
+	 * <p>Round 5 (user: "dont make the wing pixelated and blocky, make them smooth please, make them smooth and copy the reference image
+	 * exactly"): no more voxel columns. The wing (and the Union wisps) are smooth hi-res alpha textures traced straight off the anime
+	 * model sheet by {@code scratchpad/asta_wing_hd_v01810.js}, drawn as flat two-sided quads ({@link AstaWingArt} has the rectangles)
+	 * with mipmaps ({@link AstaHdTexture}); the wing is two quads hinged {@link AstaWingArt#WING_HINGE} out so the outer part flexes
+	 * through the beat. One grey texture for every form, tinted by vertex colour: purple-black rim for Black Form, dark red for Union.
 	 */
-	private static final float WING_DEPTH = 0.75f, REST_FOLD = 0.62f;
+	private static final float REST_FOLD = 0.62f;
+	private static final int BLACK_TINT = 0xFF8C5AD9, BLACK_GLOW = 0xFF331763, UNION_TINT = 0xFFC0242A, UNION_GLOW = 0xFF520A0D;
 	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
 	private static final org.joml.Vector3f EMBER = new org.joml.Vector3f(0.62f, 0.06f, 0.1f);
 
@@ -89,7 +98,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		// every buffer is fetched right before it is drawn into: asking for another render type ends the last one in an immediate
 		// buffer source (the first-person body draw), and drawing into an ended one crashes
 		boolean both = f == AstaForm.BLACK_FULL;
-		ModelPart horn = AstaWingModel.horn(), wing = AstaWingModel.wing();
+		ModelPart horn = AstaWingModel.horn();
 		// his right (model -x) first; the evolved form mirrors everything onto his left
 		for (int side = 0; side < (both ? 2 : 1); side++) {
 			pose.pushPose();
@@ -122,9 +131,8 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.12f)); // the top leans back over his shoulder
 			// in flight the arm rises to its hooked tip and beats; at rest it folds down so the tip sits about shoulder high
 			pose.mulPose(Axis.ZP.rotation(flying ? -0.22f + beat * 0.16f : REST_FOLD + moving * 0.08f));
-			pose.scale(1f, 1f, WING_DEPTH);
-			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
-			wing.render(pose, buffers.getBuffer(RenderType.eyes(WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
+			pose.scale(0.75f, 0.75f, 0.75f); // Black Form: the Union wing's shape at three quarters
+			drawWing(pose, buffers, light, flying ? beat * 0.22f : 0.18f + moving * 0.1f, BLACK_TINT, BLACK_GLOW);
 			if (wisp && p.level().random.nextInt(both ? 2 : 1) == 0) {
 				wisp(pose, p);
 			}
@@ -140,7 +148,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 	 */
 	private static void renderUnion(AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> model, PoseStack pose, MultiBufferSource buffers, int light,
 			float limbAmount, float age) {
-		ModelPart horn = AstaUnionModel.horn(), wing = AstaUnionModel.wing(), tail = AstaUnionModel.tail();
+		ModelPart horn = AstaUnionModel.horn(), tail = AstaUnionModel.tail();
 		for (int side = 0; side < 2; side++) {
 			pose.pushPose();
 			model.head.translateAndRotate(pose);
@@ -172,17 +180,15 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
 			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.1f));
 			pose.mulPose(Axis.ZP.rotation(flying ? -0.22f + beat * 0.16f : REST_FOLD + moving * 0.08f));
-			pose.scale(1f, 1f, WING_DEPTH);
-			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
-			wing.render(pose, buffers.getBuffer(RenderType.eyes(UNION_WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
+			drawWing(pose, buffers, light, flying ? beat * 0.22f : 0.18f + moving * 0.1f, UNION_TINT, UNION_GLOW);
 			if (smoke && p.level().random.nextInt(3) == 0) {
-				puff(pose, p, AstaUnionModel.TIPS, false);
+				puff(pose, p, AstaWingArt.WING_TIPS, false);
 			}
 			pose.popPose();
 		}
-		// round 3: the smoky black flame wisps rising straight up from behind each shoulder, separate from the wings, curling over his
-		// head and swaying like smoke; two crossed sheets each so they read from the side too
-		ModelPart wisp = AstaUnionModel.wisp();
+		// the smoky black flame wisps rising from behind each shoulder, separate from the wings, swaying like smoke; round 5: traced off
+		// the anime sheet like the reference has them -- a small curl arcing out over his right shoulder, a tall flame over his left --
+		// two crossed sheets each so they read from the side too
 		for (int side = 0; side < 2; side++) {
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
@@ -190,18 +196,26 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 				pose.scale(-1f, 1f, 1f);
 			}
 			pose.translate(-4.4f / 16f, 0.8f / 16f, 3.0f / 16f);
-			pose.mulPose(Axis.ZP.rotation(Mth.sin(age * 0.09f + side * 2.1f) * 0.07f - 0.16f)); // leaning out over the shoulder
+			pose.mulPose(Axis.ZP.rotation(Mth.sin(age * 0.09f + side * 2.1f) * 0.07f - 0.1f)); // leaning out over the shoulder
 			pose.mulPose(Axis.XP.rotation(0.12f + Mth.sin(age * 0.07f + side) * 0.05f)); // leaning back a little
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f); // the art is drawn as seen from the front: un-mirror it (the lean above stays mirrored)
+			}
+			boolean curl = side == 0;
 			for (int k = 0; k < 2; k++) {
 				pose.pushPose();
-				pose.mulPose(Axis.YP.rotation(Mth.PI + (k == 0 ? 0.25f : 1.75f)));
+				pose.mulPose(Axis.YP.rotation(k == 0 ? 0.25f : 1.75f));
 				if (k == 1) {
 					pose.scale(0.8f, 0.8f, 0.8f);
 				}
-				pose.scale(1.5f, 1.5f, WING_DEPTH); // tall: up past his head
-				wisp.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
+				VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(AstaHdTexture.ensure(curl ? HD_WISP_CURL : HD_WISP_TALL)));
+				if (curl) {
+					quad(pose, vc, AstaWingArt.CURL_X0, AstaWingArt.CURL_Y0, AstaWingArt.CURL_X1, AstaWingArt.CURL_Y1, 0f, 1f, light, UNION_TINT);
+				} else {
+					quad(pose, vc, AstaWingArt.TALL_X0, AstaWingArt.TALL_Y0, AstaWingArt.TALL_X1, AstaWingArt.TALL_Y1, 0f, 1f, light, UNION_TINT);
+				}
 				if (k == 0 && smoke && p.level().random.nextBoolean()) {
-					puff(pose, p, AstaUnionModel.TOPS, true);
+					puff(pose, p, curl ? AstaWingArt.CURL_TOPS : AstaWingArt.TALL_TOPS, true);
 				}
 				pose.popPose();
 			}
@@ -224,9 +238,43 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		pose.popPose();
 	}
 
+	/**
+	 * One smooth wing (round 5): the inner quad from the root out to the hinge, then the outer quad turned {@code flex} about the hinge
+	 * (positive folds it back behind him), each drawn twice -- the tinted body, then its rim full-bright.
+	 */
+	private static void drawWing(PoseStack pose, MultiBufferSource buffers, int light, float flex, int tint, int glow) {
+		float x0 = AstaWingArt.WING_X0, x1 = AstaWingArt.WING_X1, h = AstaWingArt.WING_HINGE;
+		float uh = (h - x0) / (x1 - x0);
+		for (int pass = 0; pass < 2; pass++) {
+			VertexConsumer vc = buffers.getBuffer(pass == 0 ? RenderType.entityTranslucent(AstaHdTexture.ensure(HD_WING))
+					: RenderType.eyes(AstaHdTexture.ensure(HD_WING_GLOW)));
+			int l = pass == 0 ? light : 0xF000F0, c = pass == 0 ? tint : glow;
+			quad(pose, vc, x0, AstaWingArt.WING_Y0, h, AstaWingArt.WING_Y1, 0f, uh, l, c);
+			pose.pushPose();
+			pose.translate(h / 16f, 0f, 0f);
+			pose.mulPose(Axis.YP.rotation(flex));
+			pose.translate(-h / 16f, 0f, 0f);
+			quad(pose, vc, h, AstaWingArt.WING_Y0, x1, AstaWingArt.WING_Y1, uh, 1f, l, c);
+			pose.popPose();
+		}
+	}
+
+	/** A flat two-sided quad, x0..x1 / y0..y1 in model pixels, the texture's full height and u0..u1 across. */
+	private static void quad(PoseStack pose, VertexConsumer vc, float x0, float y0, float x1, float y1, float u0, float u1, int light, int argb) {
+		PoseStack.Pose e = pose.last();
+		vertex(vc, e, x0, y0, u0, 0f, light, argb);
+		vertex(vc, e, x0, y1, u0, 1f, light, argb);
+		vertex(vc, e, x1, y1, u1, 1f, light, argb);
+		vertex(vc, e, x1, y0, u1, 0f, light, argb);
+	}
+
+	private static void vertex(VertexConsumer vc, PoseStack.Pose e, float x, float y, float u, float v, int light, int argb) {
+		vc.addVertex(e, x / 16f, y / 16f, 0f).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(e, 0f, 0f, -1f);
+	}
+
 	/** A wisp of smoke (and now and then a violet mote) off one of the wing's torn tips, where it is in the world. */
 	private static void wisp(PoseStack pose, AbstractClientPlayer p) {
-		net.minecraft.world.phys.Vec3 at = world(pose, p, AstaWingModel.TIPS);
+		net.minecraft.world.phys.Vec3 at = world(pose, p, AstaWingArt.WING_TIPS);
 		if (at == null) {
 			return;
 		}
