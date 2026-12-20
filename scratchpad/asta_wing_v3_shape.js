@@ -1,4 +1,4 @@
-// v0.18.10 round 3 Asta wing shape (user: "look at how his wings look, make the wings in the mod look like these wings please, please do a
+// v0.18.10 round 3 (round 4: curved arm, sharper tatters) Asta wing shape (user: "look at how his wings look, make the wings in the mod look like these wings please, please do a
 // good job this time", refs: the Devil Union manga page and anime model sheet). A bat/dragon wing as ONE flat silhouette:
 //   - a long thin leading-edge arm out of the shoulder blade, rising up and out at about 28 degrees to a sharp hooked tip above the head;
 //   - one solid membrane hanging under the arm, a long triangle whose bottom (trailing) edge reaches the waist by the body and rises to
@@ -9,13 +9,32 @@
 module.exports = function wingShape(s) {
 	const E = 0, MEM = 1, SPAR = 2;
 	const P = ([x, y]) => [x * s, y * s];
-	// the arm (relative to the root): nearly straight, a touch convex, ending in the tip and a little hook bent back down and out
-	const ARM = [[0, 0], [9, -4.6], [18, -9.4], [26, -13.4], [31, -16.2]].map(P);
-	const HOOK = [[31, -16.2], [32.6, -16.6], [33.4, -15.6]].map(P);
-	const THORN = [[17, -9], [17.6, -11.2]].map(P);
-	// the trailing edge, from the tip back to the body: five tatters hanging DOWN to sharp points, a deep notch cut up between each
-	const SPIKES = [[31.6, -9.2], [26.6, -2.4], [20.6, 3.2], [14.2, 7.8], [7.4, 11.2]].map(P);
-	const NOTCHES = [[27.6, -9.8], [22.4, -4.2], [16.4, 0.6], [10, 4.8], [4.4, 8.2]].map(P);
+	// the arm (relative to the root), round 4 (user: "these wings are just straight on the top when they should have a bit of a curve to
+	// them like in the reference images"): a smooth cubic arc -- up steeply out of the shoulder blade, bowing up and out like an elbow, then
+	// sweeping on up and out to the tip -- sampled into 16 short segments so the curve steps smoothly; then the little hook bent down and out
+	const bez = (p0, p1, p2, p3, n) => Array.from({ length: n + 1 }, (_, k) => {
+		const t = k / n, u = 1 - t;
+		return [0, 1].map(i => u * u * u * p0[i] + 3 * u * u * t * p1[i] + 3 * u * t * t * p2[i] + t * t * t * p3[i]);
+	});
+	const ARM = bez([0, 0], [5.5, -7.5], [19, -13], [31, -17.5], 16).map(P);
+	const HOOK = [[31, -17.5], [32.8, -18.1], [33.7, -16.9]].map(P);
+	const THORN = [[15, -11.6], [15.8, -13.9]].map(P);
+	// the trailing edge, round 4 (user: "Sharper jagged edge"): from the tip back to the body, five long narrow tatters dripping DOWN to
+	// sharp points, of varied lengths, deep notches cut up between them, and a small tatter in each notch
+	const EDGE = [
+		[32.2, -14.4], [32.8, -9.0],                 // 1: a drip off the tip
+		[30.4, -13.0], [29.4, -10.4], [28.2, -12.0],  // notch, small tatter, notch
+		[26.8, -1.0],                                // 2: long
+		[24.6, -7.8], [23.4, -5.0], [22.0, -6.6],    // notch, small tatter, notch
+		[20.6, 3.4],                                 // 3: medium
+		[18.4, -2.6], [17.2, 0.6], [15.8, -1.6],     // notch, small tatter, notch
+		[14.0, 9.6],                                 // 4: the longest
+		[11.8, 2.4], [10.6, 5.4], [9.4, 3.6],        // notch, small tatter, notch
+		[7.4, 12.0],                                 // 5
+		[5.2, 7.4],
+	].map(P);
+	const SPIKES = [EDGE[1], EDGE[5], EDGE[9], EDGE[13], EDGE[17]];
+	const NOTCHES = EDGE;
 	const pad = 2;
 	const allX = [...ARM, ...HOOK, ...SPIKES, ...NOTCHES].map(p => p[0]), allY = [...ARM, ...HOOK, ...SPIKES, ...NOTCHES].map(p => p[1]);
 	const minY = Math.min(...allY), maxY = Math.max(...allY), maxX = Math.max(...allX);
@@ -27,13 +46,7 @@ module.exports = function wingShape(s) {
 	// membrane polygon: under the arm from the root to the tip, then the ragged trailing edge back to the body, then up the back
 	const poly = [];
 	ARM.forEach(p => poly.push(A([p[0], p[1] + 0.6 * s])));
-	// tip -> each tatter: down the outer side to its point (a slight outward belly), then straight up and in to the notch
-	let prev = ARM[ARM.length - 1];
-	SPIKES.forEach((sp, i) => {
-		const m = [(prev[0] + sp[0]) / 2 + 0.5 * s, (prev[1] + sp[1]) / 2];
-		poly.push(A(m), A(sp), A(NOTCHES[i]));
-		prev = NOTCHES[i];
-	});
+	EDGE.forEach(p => poly.push(A(p)));
 	poly.push(A([2.4 * s, 10.2 * s]), A([0.4, 6.5 * s]), A([-0.4, 1]));
 	const inside = (px, py) => {
 		let c = false;
@@ -45,7 +58,7 @@ module.exports = function wingShape(s) {
 	};
 	for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (inside(x + 0.5, y + 0.5)) art[y][x] = MEM;
 	// a couple of small tears near the spikes
-	for (const [hx, hy] of [[22, -2.5], [10, 4.5]].map(P).map(A)) {
+	for (const [hx, hy] of [[21, -5.5], [10, 0.5]].map(P).map(A)) {
 		const x = Math.round(hx), y = Math.round(hy);
 		if (inb(x, y) && art[y][x] === MEM) art[y][x] = E;
 	}

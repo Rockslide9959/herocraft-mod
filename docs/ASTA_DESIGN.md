@@ -214,10 +214,12 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
   `asta_wing_v0189.js` (Black Form, at 0.75) and `asta_union_parts_v0189.js` (Union, at 1) turn it into column cubes and textures.
   Edit the scripts, not the Java.
   - **Shape:** a bat or dragon wing as one flat silhouette.
-    - One thin arm (2.1 px down to 1 px) rises up and out of the shoulder blade at about 28 degrees to a sharp tip with a small hook,
-      plus one thorn.
-    - One solid membrane hangs under the arm. Its trailing edge runs from the waist by his body up to the tip in five tatters, each
-      hanging to a sharp point, with a deep notch cut up between them. There are two small tears.
+    - One thin arm (2.1 px down to 1 px) rises out of the shoulder blade to a sharp tip with a small hook, plus one thorn.
+      Round 4 (user: "these wings are just straight on the top when they should have a bit of a curve to them"): the arm is a smooth
+      cubic arc in 16 short segments. It rises steeply out of the shoulder, bows up and out like an elbow, then sweeps level to the tip.
+    - One solid membrane hangs under the arm. Its trailing edge runs from the waist by his body up to the tip. Round 4 (user: "Sharper
+      jagged edge"): it has five long, narrow tatters of varied lengths dripping down to sharp points, a deep notch between each, and a
+      small tatter in each notch. There are two small tears.
   - **Size:** Union is 34 px out, with the tip 16 px over the shoulder blade and the tatters down to the waist. Black Form is 25 x 20 px.
   - **Depth:** the membrane is 0.75 px and the arm 1.5 px (`AstaLayer.WING_DEPTH`).
   - **Colour:** near black. Black Form has a purple-black tint and Union a red-black one. Only the trailing edge is tinted (faint violet
