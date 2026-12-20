@@ -44,6 +44,7 @@
       "com.projecthero.mod.gametest.GuardRoleGameTests",
       "com.projecthero.mod.gametest.DungeonResetGameTests",
       "com.projecthero.mod.gametest.HideoutPuzzleGameTests",
+      "com.projecthero.mod.gametest.PuzzleWingWorldgenGameTests",
       "com.projecthero.mod.gametest.AbyssalRigGameTests",
       "com.projecthero.mod.gametest.AncientTempleGameTests",
       "com.projecthero.mod.gametest.HellGateGameTests",

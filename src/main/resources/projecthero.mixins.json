@@ -79,6 +79,7 @@
 		"SpinBallItemEntityMixin",
 		"QuestHorseDeathMixin",
 		"ItemEntityPickupAccessor",
+		"SignBlockEntityAccessor",
 		"IronManArmorSlotMixin",
 		"TransformArmourSlotMixin",
 		"TransformArmourUseMixin",
