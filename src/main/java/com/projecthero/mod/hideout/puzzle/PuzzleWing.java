@@ -348,8 +348,16 @@ public final class PuzzleWing {
 			for (int i = 0; i < 4; i++) {
 				t = t.setMessage(i, Component.translatable("projecthero.puzzle.hint." + key + "." + (i + 1)));
 			}
-			s.setText(t, true);
-			s.setWaxed(true);
+			if (s.getLevel() != null) {
+				s.setText(t, true);
+				s.setWaxed(true);
+			} else {
+				// v0.18.10: a sign placed during world generation has no level yet, and setText/setWaxed push a block
+				// update through it (that crashed servers when a Symbiote Hive generated): write the fields directly
+				com.projecthero.mod.mixin.SignBlockEntityAccessor a = (com.projecthero.mod.mixin.SignBlockEntityAccessor) s;
+				a.projecthero$setFrontText(t);
+				a.projecthero$setWaxed(true);
+			}
 			s.setChanged();
 		}
 	}
