@@ -36,13 +36,11 @@ const BONES = [
 	[[RX, RY], [13, 30], [29, 34]],
 ];
 // flame-like tendrils curling up off the top of the wing (thin, solid, tapering)
+// v0.18.10 slim pass (user: "the wings are wayyy too huge"): three slim curls along the top edge, not six thick ones
 const TENDRILS = [
 	[[11, 5], [10.5, 2.5], [12, 0.6], [14, 0.5]],
 	[[17, 7], [17.5, 4], [19.5, 2.6], [20.5, 4]],
-	[[8, 9], [6.5, 6], [6.6, 3.4], [8, 2.4]],
 	[[25, 11], [26.5, 8], [28.5, 7.6]],
-	[[32, 17], [34, 15], [35, 12.6]],
-	[[21, 10], [21.5, 7.4], [23, 6]],
 ];
 
 const thick = (x, y) => Math.max(1.0, 2.3 - Math.hypot(x - RX, y - RY) * 0.06);
@@ -100,7 +98,7 @@ for (const [tx, ty, dx, dy] of [[34, 26, 1, 0], [29, 34, 1, 1], [32, 17, 1, -1]]
 // a few torn holes in the membrane
 for (const [hx, hy] of [[14, 22], [9, 27], [20, 27], [24, 20]]) if (inb(hx, hy) && art[hy][hx] === MEM) art[hy][hx] = E;
 for (const b of BONES) stroke(b, thick);
-for (const t of TENDRILS) stroke(t, (x, y) => Math.max(0.9, 1.6 - Math.hypot(x - t[0][0], y - t[0][1]) * 0.12));
+for (const t of TENDRILS) stroke(t, (x, y) => Math.max(0.8, 1.2 - Math.hypot(x - t[0][0], y - t[0][1]) * 0.1));
 const fingers = {}; STRIPS.forEach(([x, y, ny]) => { fingers[Math.round(x)] = 8; });
 
 // ------------------------------------------------------------------ colours

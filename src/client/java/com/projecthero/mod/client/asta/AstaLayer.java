@@ -38,6 +38,12 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 	private static final ResourceLocation WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_wing_glow.png");
 	private static final ResourceLocation UNION_WING = ProjectHeroMod.id("textures/entity/asta/asta_union_wing.png");
 	private static final ResourceLocation UNION_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_union_wing_glow.png");
+	/**
+	 * v0.18.10 slim pass (user: "Why are the wings so thick for every form? ... the wings are wayyy too huge"): the wing art is drawn at
+	 * this fraction of a skin pixel, and its depth at {@link #WING_DEPTH} (membrane 0.75 px, bones 1.5 px), so each wing is a thin flat
+	 * sheet. Black Form: 25x44 art -> 12 x 21 px (top just over his head, bottom at the waist). Union: 36x46 art -> 15 x 19 px.
+	 */
+	private static final float BLACK_WING_SCALE = 0.48f, UNION_WING_SCALE = 0.42f, WING_DEPTH = 0.75f;
 	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
 	private static final org.joml.Vector3f EMBER = new org.joml.Vector3f(0.62f, 0.06f, 0.1f);
 
@@ -99,7 +105,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		boolean flying = Asta.isFlying(p) || (f == AstaForm.BLACK_PARTIAL && !p.onGround());
 		float beat = flying ? Mth.sin(age * 0.45f) : Mth.sin(age * 0.06f) * 0.25f;
 		float moving = Mth.clamp(limbAmount, 0f, 1f);
-		boolean wisp = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.22f;
+		boolean wisp = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.1f;
 		for (int side = 0; side < (both ? 2 : 1); side++) {
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
@@ -108,10 +114,11 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			}
 			pose.translate(-2.4f / 16f, 2.2f / 16f, 2.3f / 16f);
 			// spread: how far it swings out from his back (0 = flat out to the side); folds back a little as he runs
-			float spread = (flying ? 0.3f : 0.62f + moving * 0.22f) + beat * (flying ? 0.5f : 0.06f);
+			float spread = (flying ? 0.3f : 0.5f + moving * 0.22f) + beat * (flying ? 0.5f : 0.06f);
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
 			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.18f)); // the top leans back over his shoulder
 			pose.mulPose(Axis.ZP.rotation(flying ? -0.08f + beat * 0.15f : 0.04f)); // standing up behind his shoulder, a little out from him
+			pose.scale(BLACK_WING_SCALE, BLACK_WING_SCALE, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
 			if (wisp && p.level().random.nextInt(both ? 2 : 1) == 0) {
@@ -148,7 +155,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 		boolean flying = Asta.isFlying(p) || !p.onGround();
 		float beat = flying ? Mth.sin(age * 0.4f) : Mth.sin(age * 0.06f) * 0.25f;
 		float moving = Mth.clamp(limbAmount, 0f, 1f);
-		boolean smoke = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.35f;
+		boolean smoke = !Minecraft.getInstance().isPaused() && p.level().random.nextFloat() < 0.15f;
 		for (int side = 0; side < 2; side++) {
 			pose.pushPose();
 			model.body.translateAndRotate(pose);
@@ -161,6 +168,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
 			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.14f));
 			pose.mulPose(Axis.ZP.rotation(flying ? 0.02f + beat * 0.12f : 0.1f));
+			pose.scale(UNION_WING_SCALE, UNION_WING_SCALE, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(UNION_WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
 			if (smoke && p.level().random.nextBoolean()) {
@@ -203,8 +211,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			return;
 		}
 		if (up) {
-			add(p, p.level().random.nextInt(4) == 0 ? net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE
-					: net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.04);
+			add(p, net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.03); // v0.18.10 slim pass: no more large smoke
 		} else {
 			add(p, p.level().random.nextInt(3) == 0 ? new net.minecraft.core.particles.DustParticleOptions(EMBER, 0.8f)
 					: net.minecraft.core.particles.ParticleTypes.SMOKE, at, 0.005);
