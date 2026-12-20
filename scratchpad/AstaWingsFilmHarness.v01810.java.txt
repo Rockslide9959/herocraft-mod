@@ -256,7 +256,8 @@ public final class AstaWingsFilmHarness implements ClientModInitializer {
 				Asta.stopFlight(p);
 				home(p);
 			});
-			cam(mc, 30, 0, 4, 0);
+			cam(mc, 150, 0, 6, 0);
+			mc.options.fov().set(38); // closer on the wings
 		});
 		at(t + 20, () -> record(name, curS, 2));
 		at(t + 22, () -> server(mc, p -> {
@@ -286,6 +287,7 @@ public final class AstaWingsFilmHarness implements ClientModInitializer {
 		t = form(mc, t + 4, AstaForm.BLACK_PARTIAL, "steve_black", false);
 		t = form(mc, t, AstaForm.BLACK_FULL, "steve_evolved", false);
 		t = form(mc, t, AstaForm.DEVIL_UNION, "steve_union", false);
+		at(t, () -> mc.options.fov().set(70));
 		t = fly(mc, t, AstaForm.BLACK_PARTIAL, "fly_black");
 		t = fly(mc, t, AstaForm.BLACK_FULL, "fly_evolved");
 		t = fly(mc, t, AstaForm.DEVIL_UNION, "fly_union");

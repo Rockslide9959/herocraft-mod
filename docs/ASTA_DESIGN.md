@@ -217,8 +217,9 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
     strip tips and the hook.
   - It sits on his right. It spreads and beats in flight, settles behind him at rest, and folds back a little as he runs.
   - **Slim pass (v0.18.10, user: "Why are the wings so thick for every form? ... the wings are wayyy too huge"):** `AstaLayer` draws
-    the art at 0.48 of a skin pixel and its depth at 0.75 (`BLACK_WING_SCALE`, `WING_DEPTH`). The wing is 12 px out and 21 px tall,
-    from just over his head to his waist. The membrane is 0.75 px deep and the bones 1.5 px. The rest spread is 0.5 (was 0.62), and
+    the art at its full span but squashed in height (`BLACK_WING_HEIGHT` 0.41; round 2, user: "make them the original length but
+    theyre as tall as the player now and they shouodnt be"), and its depth at 0.75 (`WING_DEPTH`). The wing is 25 px out and 18 px
+    tall, a long, low wing from about his head to his waist. The membrane is 0.75 px deep and the bones 1.5 px. The rest spread is 0.5 (was 0.62), and
     the wisps come half as often.
 - **Horn.** Six tapering segments (2.6 px down to 0.7 px thick), dark with a lighter front face. It comes up out of the hair above
   his right temple, leans out a little and curves back.
@@ -229,8 +230,8 @@ Lang lives in its own namespace file, `assets/projecthero_asta/lang/en_us.json`,
   - **Wings:** two of them, from 36x46 pixel art, 260 solid column cubes. Six bones fan out wide from the shoulder blade, with a scalloped
     membrane between them. Eight torn strips hang off the bottom, and three slim flame-like tendrils curl up off the top edge (six
     thick ones before the slim pass). The torn edges are dark red, with a full-bright glow pass.
-    - Slim pass: drawn at 0.42 of a skin pixel and 0.75 deep (`UNION_WING_SCALE`), so each wing is 15 px out and 19 px tall, from the
-      top of his head to the waist. Membrane 0.75 px deep, bones 1.5 px. Smoke comes less than half as often, with no large smoke.
+    - Slim pass: full span, squashed in height (`UNION_WING_HEIGHT` 0.39) and 0.75 deep, so each wing is 36 px out and 18 px tall,
+      from about his head to the waist. Membrane 0.75 px deep, bones 1.5 px. Smoke comes less than half as often, with no large smoke.
     - Black smoke rises off the tendril ends. Wisps and the odd dark red ember fall off the strip tips.
     - They stand wide out to his sides behind him at rest and fold back as he runs. In flight they spread flat and beat.
   - **Horns:** two thick ram horns of nine tapering, ridged segments. They come out of the hair over each ear, rise out from the head,

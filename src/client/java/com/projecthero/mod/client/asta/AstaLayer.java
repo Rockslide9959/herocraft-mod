@@ -39,11 +39,12 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 	private static final ResourceLocation UNION_WING = ProjectHeroMod.id("textures/entity/asta/asta_union_wing.png");
 	private static final ResourceLocation UNION_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_union_wing_glow.png");
 	/**
-	 * v0.18.10 slim pass (user: "Why are the wings so thick for every form? ... the wings are wayyy too huge"): the wing art is drawn at
-	 * this fraction of a skin pixel, and its depth at {@link #WING_DEPTH} (membrane 0.75 px, bones 1.5 px), so each wing is a thin flat
-	 * sheet. Black Form: 25x44 art -> 12 x 21 px (top just over his head, bottom at the waist). Union: 36x46 art -> 15 x 19 px.
+	 * v0.18.10 slim pass (user: "Why are the wings so thick for every form? ... the wings are wayyy too huge", then "make them the
+	 * original length but theyre as tall as the player now and they shouodnt be"): the wing art keeps its full span (x at 1 skin pixel)
+	 * but is squashed in height ({@code *_WING_HEIGHT}) and drawn at {@link #WING_DEPTH} deep (membrane 0.75 px, bones 1.5 px), so each
+	 * wing is a long, low, thin sheet. Black Form: 25 x 44 art -> 25 px out, 18 px tall. Union: 36 x 46 art -> 36 px out, 18 px tall.
 	 */
-	private static final float BLACK_WING_SCALE = 0.48f, UNION_WING_SCALE = 0.42f, WING_DEPTH = 0.75f;
+	private static final float BLACK_WING_HEIGHT = 0.41f, UNION_WING_HEIGHT = 0.39f, WING_DEPTH = 0.75f;
 	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
 	private static final org.joml.Vector3f EMBER = new org.joml.Vector3f(0.62f, 0.06f, 0.1f);
 
@@ -118,7 +119,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
 			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.18f)); // the top leans back over his shoulder
 			pose.mulPose(Axis.ZP.rotation(flying ? -0.08f + beat * 0.15f : 0.04f)); // standing up behind his shoulder, a little out from him
-			pose.scale(BLACK_WING_SCALE, BLACK_WING_SCALE, WING_DEPTH);
+			pose.scale(1f, BLACK_WING_HEIGHT, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
 			if (wisp && p.level().random.nextInt(both ? 2 : 1) == 0) {
@@ -168,7 +169,7 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
 			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.14f));
 			pose.mulPose(Axis.ZP.rotation(flying ? 0.02f + beat * 0.12f : 0.1f));
-			pose.scale(UNION_WING_SCALE, UNION_WING_SCALE, WING_DEPTH);
+			pose.scale(1f, UNION_WING_HEIGHT, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(UNION_WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
 			if (smoke && p.level().random.nextBoolean()) {
