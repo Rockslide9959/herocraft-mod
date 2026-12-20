@@ -13,86 +13,12 @@ const ROOT = path.join(__dirname, '..');
 const TEX = path.join(ROOT, 'src/main/resources/assets/projecthero/textures/entity/asta');
 const JAVA = path.join(ROOT, 'src/client/java/com/projecthero/mod/client/asta/AstaWingModel.java');
 
-// ------------------------------------------------------------------ the art (x out along the wing, y down; root = the shoulder blade)
-const AW = 25, AH = 44, RX = 1, RY = 27;
+// ------------------------------------------------------------------ the art (v0.18.10 round 3: scratchpad/asta_wing_v3_shape.js)
+const SHAPE = require('./asta_wing_v3_shape.js')(0.75);
+const { AW, AH, RX, RY, art, inb, E, MEM, SPAR } = SHAPE;
 let seed = 7;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-const E = 0, MEM = 1, SPAR = 2;
-const art = Array.from({ length: AH }, () => new Array(AW).fill(E));
-const inb = (x, y) => x >= 0 && y >= 0 && x < AW && y < AH;
-const lerp = (pts, y) => { // x of a polyline at row y (pts sorted by descending y)
-	for (let i = 0; i < pts.length - 1; i++) {
-		const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-		if (y <= y0 && y >= y1) return y0 === y1 ? x0 : x0 + (x1 - x0) * (y0 - y) / (y0 - y1);
-	}
-	return null;
-};
-// the bones: from the root (the shoulder blade) out to the tips -- the main spar rises and hooks over at the top, the others fan out
-const BONES = [
-	[[RX, RY], [3, 19], [5, 11], [7, 5], [9, 1.2]],
-	[[RX, RY], [7, 15], [13, 6]],
-	[[RX, RY], [10, 18], [18, 12]],
-	[[RX, RY], [12, 23], [22.5, 19]],
-	[[RX, RY], [11, 28], [21, 29.5]],
-];
-const hook = [[9, 1.2], [8, 0], [6, 0], [4.6, 1.2], [4, 2.6]];
-const thick = (x, y) => Math.max(1.0, 2.3 - Math.hypot(x - RX, y - RY) * 0.06);
-const stroke = (pts, t) => {
-	for (let i = 0; i < pts.length - 1; i++) {
-		const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-		const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4);
-		for (let k = 0; k <= n; k++) {
-			const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, r = t(x, y) / 2;
-			for (let yy = Math.floor(y - r - 1); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r - 1); xx <= Math.ceil(x + r); xx++) {
-				if (inb(xx, yy) && Math.hypot(xx + 0.5 - x, yy + 0.5 - y) <= r + 0.1) art[yy][xx] = SPAR;
-			}
-		}
-	}
-};
-// the membrane: a polygon through the bone tips, each edge between two tips sagging in towards the root (a bat-like scallop),
-// then along a torn bottom of hanging strips back to the root
-const tipsB = BONES.map(b => b[b.length - 1]);
-const poly = [[RX, RY]];
-const sag = (p, q, amt) => { // points along p->q bowed towards the root
-	const out = [];
-	for (let k = 1; k <= 6; k++) {
-		const t = k / 6, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, s = Math.sin(Math.PI * t) * amt;
-		const dx = RX - x, dy = RY - y, l = Math.hypot(dx, dy) || 1;
-		out.push([x + dx / l * s, y + dy / l * s]);
-	}
-	return out;
-};
-poly.push(tipsB[0]);
-for (let i = 0; i < tipsB.length - 1; i++) poly.push(...sag(tipsB[i], tipsB[i + 1], i === 0 ? 2.6 : 3.8));
-// torn bottom: from the last tip back to the root, strips hanging down between notches
-const STRIPS = [[19, 42, 35], [16, 38, 33], [13, 43, 32], [10, 39, 33], [7, 42, 33], [4, 38, 32], [2, 35, 31]]; // [x, tip y, notch y]
-let prev = tipsB[tipsB.length - 1];
-for (const [x, y, ny] of STRIPS) {
-	poly.push([x + 1.9, ny]);          // the tear before the strip
-	poly.push([x + 0.9, y - 3]);
-	poly.push([x + 0.5, y]);           // the strip tip
-	poly.push([x - 0.6, y - 4]);
-	prev = [x - 1, ny];
-}
-poly.push([0.2, 31], [0, RY + 1]);
-const inside = (px, py) => {
-	let c = false;
-	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-		const [xi, yi] = poly[i], [xj, yj] = poly[j];
-		if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
-	}
-	return c;
-};
-for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (inside(x + 0.5, y + 0.5)) art[y][x] = MEM;
-// thorns off the bone tips
-for (const [tx, ty, dx, dy] of [[13, 5, 1, -1], [18, 11, 1, -1], [23, 19, 1, 0], [21, 30, 1, 1]]) {
-	for (let k = 0; k <= 1; k++) if (inb(Math.round(tx + dx * k), Math.round(ty + dy * k))) art[Math.round(ty + dy * k)][Math.round(tx + dx * k)] = SPAR;
-}
-// a few torn holes in the membrane
-for (const [hx, hy] of [[12, 20], [8, 25], [16, 26]]) if (inb(hx, hy) && art[hy][hx] === MEM) art[hy][hx] = E;
-for (const b of BONES) stroke(b, thick);
-stroke(hook, () => 1.5);
-const fingers = {}; STRIPS.forEach(([x, y, ny]) => { fingers[Math.round(x)] = 8; });
+const fingers = {};
 
 // ------------------------------------------------------------------ colours
 const filled = (x, y) => inb(x, y) && art[y][x] !== E;
@@ -106,15 +32,14 @@ for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
 	let rgb;
 	if (c === SPAR) {
 		const lead = !filled(x + 1, y) || !filled(x, y - 1);
-		rgb = lead ? [60, 48, 70] : [34, 27, 40];
+		rgb = lead ? [40, 30, 52] : [24, 18, 30]; // round 3: purple-black
 	} else {
 		// veins: lines from the root out to the fingers, a shade lighter than the membrane
-				rgb = [12, 9, 15];
+				rgb = [12, 8, 18]; // round 3: the purple-black anti-magic tint
 	}
-	if (c === MEM && (!filled(x, y + 1) || !filled(x + 1, y) || (!filled(x, y - 1) && x > 9))) {
-		const low = !filled(x, y + 1); // torn bottoms glow the most
-		rgb = low ? [78, 38, 132] : [52, 26, 88];
-		glow[y][x] = low ? [62, 30, 108] : [34, 16, 62];
+	if (c === MEM && !filled(x, y + 1)) { // round 3: only the trailing edge, the anti-magic violet, faint
+		rgb = [44, 22, 70];
+		glow[y][x] = [34, 16, 58];
 	}
 	col[y][x] = rgb.map(v => Math.max(0, Math.min(255, v + n)));
 }
@@ -188,7 +113,7 @@ for (const fx of Object.keys(fingers).map(Number)) {
 	while (y >= 0 && art[y][fx] === E) y--;
 	if (y > 0 && (fingers[fx] || 0) >= 6) tips.push([fx - RX + 0.5, y - RY + 1]);
 }
-tips.push([8.5 - RX, 0 - RY]);
+tips.push(...SHAPE.TIPS);
 
 // ------------------------------------------------------------------ Java
 const f = v => (Math.round(v * 1000) / 1000) + 'f';

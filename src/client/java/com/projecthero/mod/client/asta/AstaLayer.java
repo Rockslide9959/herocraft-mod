@@ -39,12 +39,14 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 	private static final ResourceLocation UNION_WING = ProjectHeroMod.id("textures/entity/asta/asta_union_wing.png");
 	private static final ResourceLocation UNION_WING_GLOW = ProjectHeroMod.id("textures/entity/asta/asta_union_wing_glow.png");
 	/**
-	 * v0.18.10 slim pass (user: "Why are the wings so thick for every form? ... the wings are wayyy too huge", then "make them the
-	 * original length but theyre as tall as the player now and they shouodnt be"): the wing art keeps its full span (x at 1 skin pixel)
-	 * but is squashed in height ({@code *_WING_HEIGHT}) and drawn at {@link #WING_DEPTH} deep (membrane 0.75 px, bones 1.5 px), so each
-	 * wing is a long, low, thin sheet. Black Form: 25 x 44 art -> 25 px out, 18 px tall. Union: 36 x 46 art -> 36 px out, 18 px tall.
+	 * v0.18.10 wings round 3 (user: "look at how his wings look, make the wings in the mod look like these wings please"; the Devil Union
+	 * manga page and anime model sheet): every wing is one flat bat/dragon silhouette from {@code scratchpad/asta_wing_v3_shape.js} -- a thin
+	 * arm rising up and out from the shoulder blade to a hooked tip over his head, one membrane hanging under it with five ragged tatters --
+	 * drawn at {@link #WING_DEPTH} deep (membrane 0.75 px, arm 1.5 px). Union: 34 px out, the tip 16 px over the shoulder blade, the
+	 * tatters down to the waist. Black Form: the same at three quarters (25 px out). At rest it folds down ({@code REST_FOLD}, about the
+	 * root in its own plane, so the tip sits about shoulder high) and back; in flight it rises, spreads wide and beats.
 	 */
-	private static final float BLACK_WING_HEIGHT = 0.41f, UNION_WING_HEIGHT = 0.39f, WING_DEPTH = 0.75f;
+	private static final float WING_DEPTH = 0.75f, REST_FOLD = 0.62f;
 	private static final org.joml.Vector3f WISP = new org.joml.Vector3f(0.35f, 0.16f, 0.62f);
 	private static final org.joml.Vector3f EMBER = new org.joml.Vector3f(0.62f, 0.06f, 0.1f);
 
@@ -115,11 +117,12 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			}
 			pose.translate(-2.4f / 16f, 2.2f / 16f, 2.3f / 16f);
 			// spread: how far it swings out from his back (0 = flat out to the side); folds back a little as he runs
-			float spread = (flying ? 0.3f : 0.5f + moving * 0.22f) + beat * (flying ? 0.5f : 0.06f);
+			float spread = (flying ? 0.22f : 1.05f + moving * 0.15f) + beat * (flying ? 0.4f : 0.05f);
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
-			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.18f)); // the top leans back over his shoulder
-			pose.mulPose(Axis.ZP.rotation(flying ? -0.08f + beat * 0.15f : 0.04f)); // standing up behind his shoulder, a little out from him
-			pose.scale(1f, BLACK_WING_HEIGHT, WING_DEPTH);
+			pose.mulPose(Axis.XP.rotation(flying ? -0.05f : -0.12f)); // the top leans back over his shoulder
+			// in flight the arm rises to its hooked tip and beats; at rest it folds down so the tip sits about shoulder high
+			pose.mulPose(Axis.ZP.rotation(flying ? -0.22f + beat * 0.16f : REST_FOLD + moving * 0.08f));
+			pose.scale(1f, 1f, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
 			if (wisp && p.level().random.nextInt(both ? 2 : 1) == 0) {
@@ -165,16 +168,42 @@ public class AstaLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<Abs
 			}
 			pose.translate(-2.2f / 16f, 2.6f / 16f, 2.4f / 16f);
 			// wide out to the side behind him; spread flat and beating in flight, folded back a little at rest and more as he runs
-			float spread = (flying ? 0.18f : 0.5f + moving * 0.25f) + beat * (flying ? 0.45f : 0.05f);
+			float spread = (flying ? 0.14f : 1.05f + moving * 0.15f) + beat * (flying ? 0.4f : 0.05f);
 			pose.mulPose(Axis.YP.rotation(Mth.PI + spread));
-			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.14f));
-			pose.mulPose(Axis.ZP.rotation(flying ? 0.02f + beat * 0.12f : 0.1f));
-			pose.scale(1f, UNION_WING_HEIGHT, WING_DEPTH);
+			pose.mulPose(Axis.XP.rotation(flying ? -0.04f : -0.1f));
+			pose.mulPose(Axis.ZP.rotation(flying ? -0.22f + beat * 0.16f : REST_FOLD + moving * 0.08f));
+			pose.scale(1f, 1f, WING_DEPTH);
 			wing.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
 			wing.render(pose, buffers.getBuffer(RenderType.eyes(UNION_WING_GLOW)), 0xF000F0, OverlayTexture.NO_OVERLAY);
-			if (smoke && p.level().random.nextBoolean()) {
-				boolean up = p.level().random.nextInt(3) > 0;
-				puff(pose, p, up ? AstaUnionModel.TOPS : AstaUnionModel.TIPS, up);
+			if (smoke && p.level().random.nextInt(3) == 0) {
+				puff(pose, p, AstaUnionModel.TIPS, false);
+			}
+			pose.popPose();
+		}
+		// round 3: the smoky black flame wisps rising straight up from behind each shoulder, separate from the wings, curling over his
+		// head and swaying like smoke; two crossed sheets each so they read from the side too
+		ModelPart wisp = AstaUnionModel.wisp();
+		for (int side = 0; side < 2; side++) {
+			pose.pushPose();
+			model.body.translateAndRotate(pose);
+			if (side == 1) {
+				pose.scale(-1f, 1f, 1f);
+			}
+			pose.translate(-4.4f / 16f, 0.8f / 16f, 3.0f / 16f);
+			pose.mulPose(Axis.ZP.rotation(Mth.sin(age * 0.09f + side * 2.1f) * 0.07f - 0.16f)); // leaning out over the shoulder
+			pose.mulPose(Axis.XP.rotation(0.12f + Mth.sin(age * 0.07f + side) * 0.05f)); // leaning back a little
+			for (int k = 0; k < 2; k++) {
+				pose.pushPose();
+				pose.mulPose(Axis.YP.rotation(Mth.PI + (k == 0 ? 0.25f : 1.75f)));
+				if (k == 1) {
+					pose.scale(0.8f, 0.8f, 0.8f);
+				}
+				pose.scale(1.5f, 1.5f, WING_DEPTH); // tall: up past his head
+				wisp.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(UNION_WING)), light, OverlayTexture.NO_OVERLAY);
+				if (k == 0 && smoke && p.level().random.nextBoolean()) {
+					puff(pose, p, AstaUnionModel.TOPS, true);
+				}
+				pose.popPose();
 			}
 			pose.popPose();
 		}

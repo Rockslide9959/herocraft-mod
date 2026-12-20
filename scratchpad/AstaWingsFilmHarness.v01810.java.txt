@@ -233,6 +233,24 @@ public final class AstaWingsFilmHarness implements ClientModInitializer {
 			home(p);
 		}));
 		t = angles(mc, t + 40, name);
+		// round 3: spread in the air, front and three-quarter, to set against the reference images
+		at(t, () -> server(mc, p -> {
+			if (f.flies()) {
+				Asta.toggleFlight(p);
+			} else {
+				p.setDeltaMovement(0, 0.9, 0);
+				p.hurtMarked = true;
+				p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false));
+			}
+		}));
+		at(t + 1, () -> cam(mc, 0, 0, 2, 0));
+		at(t + 14, () -> shot(mc, name + "_fly_front"));
+		at(t + 15, () -> cam(mc, 40, 0, 4, 0));
+		at(t + 19, () -> shot(mc, name + "_fly_three_quarter"));
+		at(t + 20, () -> cam(mc, 180, 0, 6, 0));
+		at(t + 24, () -> shot(mc, name + "_fly_back"));
+		at(t + 26, () -> server(mc, p -> { Asta.stopFlight(p); home(p); }));
+		t += 50;
 		if (closeups && f == AstaForm.DEVIL_UNION) {
 			at(t, () -> server(mc, p -> Asta.setStamina(p, AstaConfig.STAMINA_MAX)));
 			at(t + 1, () -> cam(mc, 115, 0, -12, 0));

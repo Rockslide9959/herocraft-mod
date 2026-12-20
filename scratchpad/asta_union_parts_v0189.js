@@ -12,94 +12,14 @@ const ROOT = path.join(__dirname, '..');
 const TEX = path.join(ROOT, 'src/main/resources/assets/projecthero/textures/entity/asta');
 const JAVA = path.join(ROOT, 'src/client/java/com/projecthero/mod/client/asta/AstaUnionModel.java');
 
-// ------------------------------------------------------------------ the art (x out along the wing, y down; root = the shoulder blade)
-const AW = 36, AH = 46, RX = 1, RY = 26;
+// ------------------------------------------------------------------ the art (v0.18.10 round 3: scratchpad/asta_wing_v3_shape.js)
+const SHAPE = require('./asta_wing_v3_shape.js')(1);
+const { AW, AH, RX, RY, art, inb, E, MEM, SPAR } = SHAPE;
 let seed = 7;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-const E = 0, MEM = 1, SPAR = 2;
-const art = Array.from({ length: AH }, () => new Array(AW).fill(E));
-const inb = (x, y) => x >= 0 && y >= 0 && x < AW && y < AH;
-const lerp = (pts, y) => { // x of a polyline at row y (pts sorted by descending y)
-	for (let i = 0; i < pts.length - 1; i++) {
-		const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-		if (y <= y0 && y >= y1) return y0 === y1 ? x0 : x0 + (x1 - x0) * (y0 - y) / (y0 - y1);
-	}
-	return null;
-};
-// the bones: from the root (the shoulder blade) out to the tips -- the main spar rises and hooks over at the top, the others fan out
-const BONES = [
-	[[RX, RY], [4, 17], [8, 9], [11, 5]],
-	[[RX, RY], [9, 15], [17, 7]],
-	[[RX, RY], [13, 18], [25, 11]],
-	[[RX, RY], [16, 22], [32, 17]],
-	[[RX, RY], [16, 26], [34, 26]],
-	[[RX, RY], [13, 30], [29, 34]],
-];
-// flame-like tendrils curling up off the top of the wing (thin, solid, tapering)
-// v0.18.10 slim pass (user: "the wings are wayyy too huge"): three slim curls along the top edge, not six thick ones
-const TENDRILS = [
-	[[11, 5], [10.5, 2.5], [12, 0.6], [14, 0.5]],
-	[[17, 7], [17.5, 4], [19.5, 2.6], [20.5, 4]],
-	[[25, 11], [26.5, 8], [28.5, 7.6]],
-];
-
-const thick = (x, y) => Math.max(1.0, 2.3 - Math.hypot(x - RX, y - RY) * 0.06);
-const stroke = (pts, t) => {
-	for (let i = 0; i < pts.length - 1; i++) {
-		const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-		const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4);
-		for (let k = 0; k <= n; k++) {
-			const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, r = t(x, y) / 2;
-			for (let yy = Math.floor(y - r - 1); yy <= Math.ceil(y + r); yy++) for (let xx = Math.floor(x - r - 1); xx <= Math.ceil(x + r); xx++) {
-				if (inb(xx, yy) && Math.hypot(xx + 0.5 - x, yy + 0.5 - y) <= r + 0.1) art[yy][xx] = SPAR;
-			}
-		}
-	}
-};
-// the membrane: a polygon through the bone tips, each edge between two tips sagging in towards the root (a bat-like scallop),
-// then along a torn bottom of hanging strips back to the root
-const tipsB = BONES.map(b => b[b.length - 1]);
-const poly = [[RX, RY]];
-const sag = (p, q, amt) => { // points along p->q bowed towards the root
-	const out = [];
-	for (let k = 1; k <= 6; k++) {
-		const t = k / 6, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, s = Math.sin(Math.PI * t) * amt;
-		const dx = RX - x, dy = RY - y, l = Math.hypot(dx, dy) || 1;
-		out.push([x + dx / l * s, y + dy / l * s]);
-	}
-	return out;
-};
-poly.push(tipsB[0]);
-for (let i = 0; i < tipsB.length - 1; i++) poly.push(...sag(tipsB[i], tipsB[i + 1], i === 0 ? 2.2 : 3.6));
-// torn bottom: from the last tip back to the root, strips hanging down between notches
-const STRIPS = [[27, 43, 36], [23.5, 40, 35], [20, 45, 34], [16.5, 41, 35], [13, 44, 34], [9.5, 40, 34], [6, 43, 33], [3, 38, 32]]; // [x, tip y, notch y]
-let prev = tipsB[tipsB.length - 1];
-for (const [x, y, ny] of STRIPS) {
-	poly.push([x + 1.9, ny]);          // the tear before the strip
-	poly.push([x + 0.9, y - 3]);
-	poly.push([x + 0.5, y]);           // the strip tip
-	poly.push([x - 0.6, y - 4]);
-	prev = [x - 1, ny];
-}
-poly.push([0.2, 32], [0, RY + 1]);
-const inside = (px, py) => {
-	let c = false;
-	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-		const [xi, yi] = poly[i], [xj, yj] = poly[j];
-		if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
-	}
-	return c;
-};
-for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (inside(x + 0.5, y + 0.5)) art[y][x] = MEM;
-// thorns off the bone tips
-for (const [tx, ty, dx, dy] of [[34, 26, 1, 0], [29, 34, 1, 1], [32, 17, 1, -1]]) {
-	for (let k = 0; k <= 1; k++) if (inb(Math.round(tx + dx * k), Math.round(ty + dy * k))) art[Math.round(ty + dy * k)][Math.round(tx + dx * k)] = SPAR;
-}
-// a few torn holes in the membrane
-for (const [hx, hy] of [[14, 22], [9, 27], [20, 27], [24, 20]]) if (inb(hx, hy) && art[hy][hx] === MEM) art[hy][hx] = E;
-for (const b of BONES) stroke(b, thick);
-for (const t of TENDRILS) stroke(t, (x, y) => Math.max(0.8, 1.2 - Math.hypot(x - t[0][0], y - t[0][1]) * 0.1));
-const fingers = {}; STRIPS.forEach(([x, y, ny]) => { fingers[Math.round(x)] = 8; });
+const fingers = {};
+const TENDRILS = [];
+const WISPS = require('./asta_wing_v3_shape.js').wisps();
 
 // ------------------------------------------------------------------ colours
 const filled = (x, y) => inb(x, y) && art[y][x] !== E;
@@ -113,15 +33,14 @@ for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
 	let rgb;
 	if (c === SPAR) {
 		const lead = !filled(x + 1, y) || !filled(x, y - 1);
-		rgb = lead ? [52, 34, 38] : [30, 20, 23];
+		rgb = lead ? [34, 22, 25] : [20, 13, 15]; // round 3: black, as the refs
 	} else {
 		// veins: lines from the root out to the fingers, a shade lighter than the membrane
-				rgb = [13, 8, 10];
+				rgb = [8, 5, 6];
 	}
-	if (c === MEM && (!filled(x, y + 1) || !filled(x + 1, y) || (!filled(x, y - 1) && x > 9))) {
-		const low = !filled(x, y + 1); // torn bottoms glow the most
-		rgb = low ? [128, 18, 30] : [84, 12, 22];
-		glow[y][x] = low ? [104, 12, 24] : [52, 6, 14];
+	if (c === MEM && !filled(x, y + 1)) { // round 3: only the trailing edge, a faint dark red (refs: black, red kept to a minimum)
+		rgb = [46, 8, 12];
+		glow[y][x] = [30, 4, 8];
 	}
 	col[y][x] = rgb.map(v => Math.max(0, Math.min(255, v + n)));
 }
@@ -196,6 +115,19 @@ TAIL.forEach((_, k) => paint(10 * k, 110, 1, 2, 1, [22 + (k % 2) * 6, 14, 16], [
 const SPADE = [[4.2, 1.2], [3.0, 1.2], [1.6, 1.2], [0.6, 1.0]]; // [width, height] of each slab, widest at the top
 SPADE.forEach(([w], k) => paint(16 * k, 118, Math.max(1, Math.floor(w)), 1, 1, [120, 16, 28], [168, 30, 40]));
 
+// round 3: the shoulder wisps, one solid smoke-black region at (240, 100) shared by all their column cubes
+for (let y = 0; y < 1 + WISPS.H; y++) for (let x = 0; x < 4; x++) put(atlas, 240 + x, 100 + y, (x + y) % 3 ? [17, 12, 14] : [24, 16, 19]);
+const wispBoxes = [];
+for (let x = 0; x < WISPS.W; x++) {
+	let y = 0;
+	while (y < WISPS.H) {
+		if (!WISPS.art[y][x]) { y++; continue; }
+		let y1 = y;
+		while (y1 + 1 < WISPS.H && WISPS.art[y1 + 1][x]) y1++;
+		wispBoxes.push({ x, y, h: y1 - y + 1 });
+		y = y1 + 1;
+	}
+}
 png.write(path.join(TEX, 'asta_union_wing.png'), TW, THt, atlas);
 png.write(path.join(TEX, 'asta_union_wing_glow.png'), TW, THt, glowAtlas);
 
@@ -206,7 +138,8 @@ for (const fx of Object.keys(fingers).map(Number)) {
 	while (y >= 0 && art[y][fx] === E) y--;
 	if (y > 0) tips.push([fx - RX + 0.5, y - RY + 1]);
 }
-const tops = TENDRILS.map(t => t[t.length - 1]).map(([x, y]) => [x - RX, y - RY]);
+tips.push(...SHAPE.TIPS);
+const tops = WISPS.tops.map(([x, y]) => [x, y]);
 
 // ------------------------------------------------------------------ Java
 const f = v => (Math.round(v * 1000) / 1000) + 'f';
@@ -214,6 +147,10 @@ let parts = '';
 boxes.sort((a, b) => a.x - b.x || a.y - b.y);
 boxes.forEach((bx, i) => {
 	parts += `\t\tw.addOrReplaceChild("c${i}", CubeListBuilder.create().texOffs(${bx.u}, ${bx.v}).addBox(${f(bx.x - RX)}, ${f(bx.y - RY)}, ${f(-bx.d / 2)}, 1, ${bx.h}, ${bx.d}), PartPose.ZERO);\n`;
+});
+let wisp = '';
+wispBoxes.forEach((bx, i) => {
+	wisp += `\t\twp.addOrReplaceChild("c${i}", CubeListBuilder.create().texOffs(240, 100).addBox(${f(bx.x - WISPS.WX)}, ${f(bx.y - WISPS.WY)}, -0.5f, 1, ${bx.h}, 1), PartPose.ZERO);\n`;
 });
 let horn = '';
 HORN.forEach(([t, l], k) => {
@@ -250,19 +187,20 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 /**
  * v0.18.10 GENERATED by {@code scratchpad/asta_union_parts_v0189.js} -- edit the script, not this file. Asta's Devil Union extras on the
  * player model (user: "Update the wing model to look like the reference image and the horn model please and the positioning"): a wide
- * jagged devil wing of ${boxes.length} solid column cubes with flame-like tendrils curling up off its top and dark red torn edges; a thick ram
+ * devil wing of ${boxes.length} solid column cubes (round 3: one rising arm to a hooked tip, a membrane hanging under it with five ragged
+ * tatters, a faint dark red trailing edge); slim smoke wisps rising from behind each shoulder; a thick ram
  * horn of nine tapering segments that curls round; a long thin tail of twelve segments ending in a spade. In the wing's own space x runs
  * out along the wing, y down, the root (0, 0) at the shoulder blade.
  */
 public final class AstaUnionModel {
 	/** Where smoke falls off the wing: the strip tips, in the wing's own pixels. */
 	public static final float[][] TIPS = { ${tips.map(t => '{ ' + f(t[0]) + ', ' + f(t[1]) + ' }').join(', ')} };
-	/** Where black smoke rises off the wing: the tendril ends. */
+	/** Where black smoke rises: the shoulder wisps' curled ends, in the wisp's own pixels (round 3). */
 	public static final float[][] TOPS = { ${tops.map(t => '{ ' + f(t[0]) + ', ' + f(t[1]) + ' }').join(', ')} };
 	public static final int TAIL_SEGMENTS = ${TAIL.length};
 	/** Each horn segment turns this far back from the last (radians, about x) and this far out (about z). */
 	private static final float CURL = -0.6f, OUT = 0.2f;
-	private static ModelPart wing, horn, tail;
+	private static ModelPart wing, horn, tail, wisp;
 	private static ModelPart[] segments;
 
 	private AstaUnionModel() {
@@ -271,6 +209,12 @@ public final class AstaUnionModel {
 	public static ModelPart wing() {
 		bake();
 		return wing;
+	}
+
+	/** Round 3: the smoky black flame wisps rising from behind each shoulder, separate from the wing. */
+	public static ModelPart wisp() {
+		bake();
+		return wisp;
 	}
 
 	public static ModelPart horn() {
@@ -296,7 +240,10 @@ public final class AstaUnionModel {
 		}
 		MeshDefinition wm = new MeshDefinition();
 		PartDefinition w = wm.getRoot().addOrReplaceChild("wing", CubeListBuilder.create(), PartPose.ZERO);
-${parts}		MeshDefinition hm = new MeshDefinition();
+${parts}		MeshDefinition pm = new MeshDefinition();
+		PartDefinition wp = pm.getRoot().addOrReplaceChild("wisp", CubeListBuilder.create(), PartPose.ZERO);
+${wisp}		wisp = LayerDefinition.create(pm, ${TW}, ${THt}).bakeRoot().getChild("wisp");
+		MeshDefinition hm = new MeshDefinition();
 		PartDefinition hr = hm.getRoot().addOrReplaceChild("horn", CubeListBuilder.create(), PartPose.ZERO);
 ${horn}		MeshDefinition tm = new MeshDefinition();
 		PartDefinition tr = tm.getRoot().addOrReplaceChild("tail", CubeListBuilder.create(), PartPose.ZERO);
