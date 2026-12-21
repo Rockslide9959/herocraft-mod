@@ -1,14 +1,12 @@
 <h1>Project Hero</h1>
 
-<p><strong>A large superhero mod for Minecraft 1.21.1 (Fabric).</strong> Become Thor, Iron Man,
-Spider-Man, Max Steel, the Punisher, Wolverine or a giant Titan Shifter, bond with an alien symbiote, or mutate one of 27 experimental
-superpowers &mdash; then put them to the test against world raids and a giant world boss.</p>
+<p><strong>A huge superhero mod for Minecraft 1.21.1 (Fabric).</strong> Earn a power, master it, and take on raids, world events and giant bosses, alone or with your friends.</p>
 
-<p>Every hero is a full survival progression system, not a creative-only toy. You earn each one, power
-it, upgrade it, and can lose it again.</p>
+<blockquote><p>&#129514; <strong>Project Hero is in beta.</strong> New powers and reworks land often, so expect the occasional bug and some balance changes between updates. Bug reports and feedback are always welcome!</p></blockquote>
 
-<p><strong>&#128172; Join the <a href="https://discord.gg/3jzdAmmfnC">Discord</a></strong> for updates,
-changelogs, and support.</p>
+<p>&#128172; <strong><a href="https://discord.gg/3jzdAmmfnC">Join the Discord</a></strong> for updates, changelogs, sneak peeks and support.</p>
+
+<hr>
 
 <h2>Requirements</h2>
 
@@ -16,284 +14,148 @@ changelogs, and support.</p>
   <tr><td><strong>Minecraft</strong></td><td>1.21.1</td></tr>
   <tr><td><strong>Mod loader</strong></td><td>Fabric (Loader 0.19.3+)</td></tr>
   <tr><td><strong>Java</strong></td><td>21 or newer</td></tr>
-  <tr><td><strong>Required dependencies</strong></td><td>Fabric API &middot; GeckoLib</td></tr>
+  <tr><td><strong>Required</strong></td><td><a href="https://www.curseforge.com/minecraft/mc-mods/fabric-api">Fabric API</a> &middot; <a href="https://www.curseforge.com/minecraft/mc-mods/geckolib">GeckoLib</a></td></tr>
 </table>
 
-<p>Works in single-player and on dedicated servers. Power state is per-player and fully synced, so
-several players can run different heroes at once. Almost everything is tunable through generated
-config files (<code>config/projecthero*.json</code>).</p>
+<p>Works in single-player and on dedicated servers. Every power is a survival progression: you find it, earn it, power it up, and can lose it again. Craft the <strong>Guidebook</strong> (Book + Feather + Spider Eye + Emerald) for a full in-game guide to every power, structure and event.</p>
 
 <hr>
 
-<h2>The Heroes</h2>
+<h2>Powers</h2>
 
-<h3>Thor</h3>
-<p>Find a naturally generated <strong>Mjolnir crater</strong> (locatable, with its own ambient
-lightning) and try to lift the hammer. It only budges for a <strong>Hero of the Village</strong>: lift it
-while you have the effect and Mjolnir binds itself to you, the effect is used up, and you become Thor
-(taking one of your two Primary slots). Craters are <strong>very rare</strong> &mdash; <strong>sneak +
-right-click a villager while holding a Lightning Rod</strong> and trade <strong>25 emeralds</strong> for
-the direction of the nearest free Mjolnir. A hammer already bound to another player can be carried by a
-Hero of the Village but never binds to them.</p>
+<h3>Heroes</h3>
+
 <ul>
-  <li><strong>Mjolnir</strong> flies straight when thrown, phases through terrain on the way home,
-  stands on its head where it lands, and is <strong>recalled to your hand from anywhere</strong>
-  &mdash; even out of another player's grip or an unloaded chunk. Bind it to yourself with
-  shift-right-click.</li>
-  <li><strong>Abilities:</strong> Lightning Strike (with Chain Lightning), Lightning Laser (held
-  beam), Thunderclap shockwave, Storm Call (a personal storm that follows you), Mjolnir Parry, and
-  flight via double-tap-jump while holding the hammer, with speed-based flight poses.</li>
-  <li><strong>Passives:</strong> the Power of Thor &mdash; bonus strength, damage resistance and fire
-  immunity while a hammer is bound to you.</li>
-  <li>Craftable <strong>Thor armour</strong> rendered as a full 3D GeckoLib model.</li>
+  <li>Thor</li>
+  <li>Iron Man</li>
+  <li>Spider-Man (and Black Suit Spider-Man)</li>
+  <li>The Symbiote</li>
+  <li>Agent Venom</li>
+  <li>Max Steel</li>
+  <li>The Punisher</li>
+  <li>Green Lantern</li>
+  <li>Wolverine</li>
+  <li>Rogue</li>
+  <li>Gambit</li>
+  <li>The Hulk</li>
+  <li>Moon Knight</li>
+  <li>Super Soldier</li>
+  <li>Kryptonian</li>
+  <li>Speed Force Speedster</li>
+  <li>The Flash Suit</li>
+  <li>Ghost Rider</li>
+  <li>Cyborg</li>
+  <li>Blue Beetle</li>
+  <li>Falcon</li>
+  <li>Silver Surfer</li>
+  <li>Nova</li>
+  <li>Black Panther</li>
+  <li>Sentry</li>
+  <li>Vision</li>
+  <li>Adam Warlock</li>
+  <li>Doctor Fate</li>
+  <li>Shazam</li>
+  <li>Starfire</li>
+  <li>Raven</li>
+  <li>Beast Boy</li>
+  <li>Titan Shifter</li>
+  <li>Saiyan</li>
+  <li>Arthur Pendragon</li>
+  <li>Undead (Undead Unluck)</li>
+  <li>Spin (Steel Ball Run)</li>
+  <li>Dino Charge Rangers</li>
+  <li>Power Armour</li>
 </ul>
 
-<h3>Iron Man / Tony Stark</h3>
-<p>A permanent <strong>Hero-Tier</strong> power. Build an <strong>Arc Reactor</strong>, craft the
-<strong>Stark Fabricator</strong> and a <strong>Suit Platform</strong>, then work up the mark ladder
-with <strong>Blank Blueprints</strong> (a linear Mark 1 &rarr; 2 &rarr; III &rarr; 4 &rarr; V &rarr;
-6 &rarr; VII progression).</p>
+<h3>Miraculous</h3>
+
 <ul>
-  <li><strong>Seven suits</strong>, each with its own stats &mdash; energy capacity, integrity,
-  flight speed, strength, self-repair, air supply &mdash; from the cave-built Mark 1 to the
-  movie-style Mark 5 suitcase and the top-tier Mark 7.</li>
-  <li><strong>Call your armour</strong> in from a Suit Platform: the pieces fly to you and assemble in
-  sequence, even across distance or unloaded chunks.</li>
-  <li><strong>Weapons &amp; systems:</strong> repulsors and charged repulsors, Unibeam, rockets and
-  one-at-a-time micro-missiles, flares, a terrain-cutting wrist laser, the Repulsor Shield, a Mark 7
-  weapon wheel, tiered flight energy costs, helmet night vision, air tanks for diving, a toggleable
-  mob-highlight targeting view, and a retractable faceplate.</li>
-  <li><strong>Suit energy and integrity</strong> are real resources &mdash; a depleted suit slows and
-  weakens you until it recharges on a platform. <strong>Protocol Phoenix</strong> is a passive
-  emergency resurrection that recalls your best available suit when you would otherwise die.</li>
-  <li>The <strong>Repulsor</strong> also works as a wearable gadget: put one in your boots slot for
-  flight and a repulsor blast with no suit at all.</li>
-  <li>Fully survival-craftable and visible in JEI/EMI.</li>
+  <li>Ladybug</li>
+  <li>Cat Noir</li>
+  <li>Rena Rouge</li>
+  <li>Carapace</li>
+  <li>Viperion</li>
+  <li>Pegasus</li>
+  <li>Multimouse</li>
+  <li>Queen Bee</li>
+  <li>Ryuko</li>
+  <li>Hawk Moth</li>
 </ul>
 
-<h3>Spider-Man</h3>
-<p>Not granted directly &mdash; it is what the <strong>Spider Climbing / Adhesion</strong>
-experimental mutation grows into. Craft an <strong>Arachnid Mutagen</strong> and use it while you
-already carry that adaptation.</p>
+<h3>Quirks</h3>
+
 <ul>
-  <li><strong>Six web abilities</strong> paid for out of an organic <strong>Web Reserve</strong>, not
-  an ammo item: Web Swing, Web Zip, Web Shot, Web Yank, Web Net, and a wall-crawl toggle.</li>
-  <li><strong>Hybrid web-swinging</strong> physics &mdash; real anchors on terrain give long fast
-  arcs; open ground still gives you something to swing from so traversal never stalls, and you keep
-  all your momentum on release.</li>
-  <li>Full <strong>wall and ceiling crawling</strong> (your model flips upside-down for everyone to
-  see), a double jump, and a sneak-jump super-leap.</li>
-  <li><strong>Spider-Sense:</strong> a directional threat-warning HUD, a chance to auto-dodge incoming
-  attacks, catch or deflect projectiles, hit enemies through their own cobwebs, and a per-viewer red
-  glow on any mob hunting you.</li>
-  <li><strong>Zero fall damage.</strong> Craftable <strong>Spider-Man Suit</strong> with a removable
-  mask.</li>
-  <li><strong>Six more suits</strong> crafted from it: Comic Classic, Brand New Day, Amazing (2012), Amazing 2, 2002 and
-  Future Foundation. Display them on a <strong>Mannequin</strong> or keep ten in a 3-wide <strong>Wardrobe</strong>
-  (browse with its sides, swap your whole suit in one click).</li>
+  <li>One For All</li>
+  <li>Explosion</li>
+  <li>Hellflame</li>
+  <li>Engine</li>
+  <li>Zero Gravity</li>
+  <li>Dark Shadow</li>
+  <li>Erasure</li>
+  <li>Overhaul</li>
 </ul>
 
-<h3>The Symbiote</h3>
-<p>An <strong>upgrade for Spider-Man</strong>, or a standalone power for a <strong>Normal Host</strong>.
-Find it in a crashed <strong>symbiote meteor</strong>, a buried <strong>containment lab</strong>, or
-on a rare <strong>symbiote-infected mob</strong> you have to hunt down &mdash; then right-click to
-bond.</p>
+<h3>Stands</h3>
+
 <ul>
-  <li>Toggle the <strong>black suit</strong> on and off with a progressive, particle-covered
-  suit-up.</li>
-  <li><strong>Tendril abilities:</strong> Tendril Strike, a hold-to-raise <strong>Symbiote
-  Shield</strong>, a Spike volley, a 20-block <strong>Symbiote Lunge</strong>, <strong>Symbiote
-  Onslaught</strong> (a charged Wither / Blind / Slow AoE ultimate), a hardened tendril <strong>Blade</strong>,
-  a body-<strong>Spikes</strong> toggle, and a <strong>Grapple</strong> (sneak + X). The Lunge keeps its momentum when it ends.</li>
-  <li>A <strong>Normal Host</strong> gets a <strong>Biomass</strong> health bar that soaks part of every
-  hit and regenerates out of combat; a Spider-Man host keeps their own reserve and doubles it. The suit
-  is unbreakable while worn.</li>
-  <li><strong>Predator Vision:</strong> a bonded host sees living things within 20 blocks outlined &mdash; for <em>you only</em>. Press <strong>N</strong> to toggle it.</li>
-  <li><strong>Living armour:</strong> Resistance I while bonded. The suit forms over 2 seconds, piece by piece, while you grow to 125% size; crouch for 5 seconds suited to turn fully invisible.</li>
-  <li><strong>Weakness:</strong> sustained fire or lava severs the bond &mdash; about five seconds of
-  continuous burning and the symbiote lets go.</li>
+  <li>Star Platinum</li>
+  <li>The World</li>
+  <li>Tusk</li>
+  <li>Mandom</li>
 </ul>
 
-<h3>Max Steel</h3>
-<p>Find <strong>Steel</strong> &mdash; a floating alien companion hovering over a <strong>crash
-site</strong> &mdash; and bond by spending 30 experience levels (costs 5) or a crafted
-<strong>T.U.R.B.O. Stabilizer</strong>.</p>
-<ul>
-  <li><strong>Go Turbo</strong> to summon the nanotech suit, running on a rechargeable
-  <strong>T.U.R.B.O. energy</strong> pool.</li>
-  <li><strong>Six Turbo modes / abilities</strong>, each with its own suit model: Turbo Blast (a fast
-  energy bolt, tap or charged), Turbo Strength (heavy punch + shockwave, crouch-block), Turbo Speed
-  (dash), Turbo Flight (with blue elytra wings), Turbo Stealth, and the chargeable <strong>Turbo
-  Cannon</strong> that launches you as a guided projectile.</li>
-  <li>Running out of energy forces an <strong>overload</strong> and a lockout. An <strong>emergency
-  totem</strong> revive fires once you have enough energy banked. Retractable faceplate.</li>
-</ul>
+<h3>The Omnitrix</h3>
 
-<h3>The Punisher</h3>
-<p>A <strong>non-superhuman</strong> Hero-Tier power: firearms, explosives, gear and training.
-Complete the <strong>Vigilante Training Manual</strong> objectives, or find a <strong>Vigilante
-Safehouse</strong> bunker.</p>
-<ul>
-  <li><strong>A full firearm engine:</strong> Pistol, Rifle, Shotgun and a scoped Sniper.
-  <strong>Left-click fires, right-click aims</strong>, tap R to reload or hold for the Tactical
-  Satchel. Server-authoritative hitscan bullets with spread, recoil bloom, range falloff,
-  <strong>headshots</strong>, and a hurt-cooldown bypass so every shotgun pellet and fast rifle round
-  lands full damage.</li>
-  <li><strong>Abilities:</strong> Tactical Satchel, Frag Grenade (cook-and-throw), Tactical Roll (with
-  i-frames), Suppressive Fire, <strong>Adrenaline</strong> (a regen / haste / speed burst with a
-  nausea crash), and remote <strong>C4 charges</strong>.</li>
-  <li><strong>Passives:</strong> a per-gun regenerating ammo reserve (no ammo item to carry), plus
-  infinite arrows and double bow/crossbow damage while powered.</li>
-  <li>Diamond-tier <strong>tactical armour</strong> (no helmet), craftable only by Punisher
-  players.</li>
-</ul>
+<p>Transform into more than 30 aliens, including Heatblast, Four Arms, Diamondhead, Upgrade, Humungousaur, Big Chill, Way Big and Alien X.</p>
 
-<h3>Wolverine</h3>
-<p>A <strong>Primary</strong> power and a Mutant. Drink an <strong>X-Gene</strong> until you wake up with claws of bone, then step into an <strong>Adamantium Chamber</strong> with a <strong>Liquid Adamantium</strong> and survive it
-to turn them to metal.</p>
-<ul>
-  <li><strong>Healing factor:</strong> 6 HP/s paid from a 250-point bar, and a <strong>Death Surge</strong> that brings you back
-  from a lethal hit while the bar can pay for it.</li>
-  <li><strong>Built to last:</strong> 35% less physical damage, 75% knockback resistance, 75% less fall
-  damage, strong Poison/Wither resistance, 4 melee damage (12 unarmed with claws out), +20% speed, +25% jump; nearby monsters glow for
-  you alone.</li>
-  <li><strong>Adamantium claws:</strong> three curved blades per hand, deployed with <strong>H</strong>,
-  visible to other players.</li>
-  <li><strong>Abilities:</strong> <strong>R</strong> Claw Rush &middot; <strong>G</strong> Impale &middot; <strong>X</strong> Claw Dash
-  &middot; <strong>Z</strong> Berserker Barrage &middot; <strong>V</strong> Frenzy &middot; <strong>C</strong> Berserker Rage, and a second move
-  on Shift for each. <strong>N</strong> sniffs, held it heals you faster, with Shift it follows a scent.</li>
-</ul>
+<h3>Experimental Mutations</h3>
 
-<h3>Titan Shifter</h3>
-<p>A permanent <strong>Primary</strong> power (v0.12.31). Craft a <strong>Titan Serum</strong> (4 titanium-gold plates,
-2 netherite ingots, 2 magma blocks, a nether star) and use it to unlock Titan Shifting &mdash; it never transforms you by
-itself. Press <strong>J</strong> to burst into an <strong>11-block Titan</strong>; press <strong>J</strong> again to change back.</p>
-<ul>
-  <li><strong>A real creature:</strong> its own entity with 500 HP, 25 armour, 8 toughness and full knockback immunity.
-  You ride it as its controller and take no damage yourself &mdash; the Titan takes the hits, and everyone can see and fight it.</li>
-  <li><strong>Abilities:</strong> <strong>R</strong> Titan Punch (20; combo finisher 35; Shift+R kick 30) &middot;
-  <strong>G</strong> Heavy Smash (50) &middot; <strong>X</strong> Titan Stomp (25, 6 blocks) &middot; <strong>Z</strong> Titan Leap
-  &middot; <strong>V</strong> Titan Roar &middot; <strong>C</strong> Titan Regeneration (10 HP/s for 10 s) &middot; <strong>H</strong> Titan
-  Hardening (60% less damage, 8 s).</li>
-  <li><strong>Heavy:</strong> ground-shaking footsteps, camera tremors, steam when hurt or healing. No terrain digging.
-  60 s cooldown after reverting or being defeated. All values are configurable.</li>
-</ul>
+<p>Mix up to three of 26 mutations, and unlock combo moves when the right two are paired:</p>
 
-<h3>The Miraculous: Ladybug, Cat Noir, Rena Rouge and Hawk Moth</h3>
-<p>A <strong>Primary</strong> power (v0.16.6). Open the Guardian's hexagonal <strong>Miraculous Box</strong> (jungle temple
-and woodland mansion chests) for one jewel &mdash; the <strong>Ladybug Earrings</strong>, the <strong>Cat Ring</strong> or the
-<strong>Fox Necklace</strong>; the <strong>Butterfly Brooch</strong> hides in stronghold libraries and ancient cities. Use it and
-its <strong>Kwami</strong> (Tikki, Plagg, Trixx or Nooroo) pops out, introduces itself and follows you everywhere.</p>
 <ul>
-  <li><strong>Say it to transform:</strong> type <em>"Tikki, spots on!"</em>, <em>"Plagg, claws out!"</em>, <em>"Trixx, let's
-  pounce!"</em> or <em>"Nooroo, dark wings rise!"</em> in chat; <em>"Spots off!"</em>, <em>"Claws in!"</em>, <em>"Let's rest!"</em>
-  or <em>"Dark wings fall!"</em> changes you back.</li>
-  <li><strong>Transformed:</strong> +12 armour, +10 max health, +5 melee, faster, higher jumps, no fall damage, and six moves
-  with Shift versions on R, G, X, Z, V and C.</li>
-  <li><strong>The countdown:</strong> the Shift+Z special starts 5 minutes on the jewel; at zero you change back.</li>
-  <li><strong>Feed your Kwami</strong> after every change back: cookies (Tikki), Camembert (Plagg), macarons (Trixx) or honey
-  (Nooroo).</li>
+  <li>Super Strength</li>
+  <li>Laser Vision</li>
+  <li>Flight</li>
+  <li>Super Speed</li>
+  <li>Geokinesis</li>
+  <li>Crystalkinesis</li>
+  <li>Electrokinesis</li>
+  <li>Pyrokinesis</li>
+  <li>Cryokinesis</li>
+  <li>Telekinesis</li>
+  <li>Teleportation</li>
+  <li>Super Regeneration</li>
+  <li>Sonic Scream</li>
+  <li>Invisibility / Light Manipulation</li>
+  <li>Spider Climbing / Adhesion</li>
+  <li>Elasticity</li>
+  <li>Density Manipulation</li>
+  <li>Shadow Manipulation</li>
+  <li>Energy Absorption</li>
+  <li>Shockwave Manipulation</li>
+  <li>Plant Manipulation / Chlorokinesis</li>
+  <li>Gravity Manipulation</li>
+  <li>Wind Manipulation</li>
+  <li>Water Manipulation</li>
+  <li>Magnetic Manipulation</li>
+  <li>Size Manipulation</li>
 </ul>
 
 <hr>
 
-<h2>27 Experimental Powers &middot; 162 Abilities</h2>
+<h2>Also in the mod</h2>
 
-<p>A whole second progression system layered on top of the named heroes. <strong>Mutate</strong> a
-power by brewing and drinking an <strong>experimental serum</strong>, studying <strong>research
-notes</strong>, surviving an <strong>exposure event</strong>, or using a <strong>lab device</strong>.
-Rare <strong>research site</strong> structures hold the recipes and hints.</p>
-
-<p>Powers <strong>stack</strong> &mdash; own up to three at once and all their passives and toggled
-modes run permanently; the one you have <em>selected</em> drives your six ability keys. A
-<strong>HeroPack Guide</strong> book documents every one, and there is an in-game power screen on the
-<strong>I</strong> key.</p>
-
-<p><strong>The full list:</strong> Super Strength, Laser Vision, Flight, Super Speed, Geokinesis,
-Crystalkinesis, Electrokinesis, Pyrokinesis, Cryokinesis, Telekinesis, Teleportation, Super Regeneration,
-Super Durability, Sonic Scream, Invisibility &amp; Light Manipulation, Spider Climbing / Adhesion,
-Elasticity, Density Manipulation, Shadow Manipulation, Energy Absorption, Shockwave Manipulation,
-Plant Manipulation (Chlorokinesis), Gravity Manipulation, Wind Manipulation, Water Manipulation,
-Magnetic Manipulation, Size Manipulation.</p>
-
-<p>Each power has six abilities across the universal slot roles (Primary / Secondary / Movement /
-Ultimate / Utility / Special), plus passives, plus <strong>power combos</strong> when the right two
-are owned together (meteor slam, wet-electric, and more).</p>
-
-<hr>
-
-<h2>World Events &amp; Bosses</h2>
-
-<h3>The Zombie Raid</h3>
-<p>Catch the 20-minute <strong>Gravebound Curse</strong> from a naturally generated
-<strong>Graveyard</strong> or a rare <strong>Cursed Zombie</strong>. Then either burn an Enchanted
-Golden Apple to escape it, or survive <strong>twelve escalating waves</strong> and three
-<strong>Powered Zombie Bosses</strong> &mdash; each carrying a real experimental power and fighting
-with it. The raid darkens the sky around you and tracks progress on a boss bar.</p>
-
-<h3>The Supervillain Village Raid</h3>
-<p>A rare <strong>Pillager Spy</strong> gives you the <strong>Supervillain's Mark</strong> when its bolt hits
-you or you kill it &mdash; like Bad Omen. Carry the mark into a village and a countdown begins, then
-<strong>five raider waves</strong> and an <strong>Empowered boss</strong> with a random power and a
-random cosmetic variant (Chimera, Arsenal, Omega Mage). Rewards include a Villain Cache, power
-fragments and variant trophies.</p>
-
-<h3>The Titan</h3>
-<p>A world boss that starts as an ordinary-looking zombie and, at low health, transforms into an
-<strong>~18-block giant</strong>. It actively hunts players and fights with a telegraphed attack
-state machine &mdash; every attack now winds up for two full seconds with its own distinct charge-up
-particle tell before it lands. Its moves: a single-target <strong>Punch</strong>, a wide backhand
-<strong>Sweep</strong>, ground-shaking <strong>Stomp</strong> and <strong>Slam</strong>, a long-range
-ground <strong>Shockwave</strong>, a player <strong>Grab</strong>, an <strong>AoE boulder throw</strong>,
-a full-tilt <strong>Charge</strong>, and an always-on melee swipe. Every blow it lands is scaled to
-your health, so a healthy, armoured player is hit hard but never one-shot. Strong, but readable;
-tunable in <code>config/projecthero_titan.json</code>.</p>
-
-<hr>
-
-<h2>Exploration, Loot &amp; Gear</h2>
-<p>The world is full of places to raid, in four tiers. Each tier's vault can hand you a <strong>Locator</strong> pointing to
-a place of the next tier. Every player opens each <strong>Hero Vault</strong> once and gets <strong>their own loot</strong>;
-items come in Common, Uncommon, Rare, Epic and Legendary.</p>
 <ul>
-<li><strong>Tier 1 Finds:</strong> Crashed Drones, Hidden Caches, Abandoned Hero Outposts and <strong>Supply Drops</strong> that parachute down near you.</li>
-<li><strong>Tier 2 Sites:</strong> the old origin sites now have a guarded annex and a hidden vault room.</li>
-<li><strong>Tier 3 Villain Hideouts:</strong> Kingpin's Front, the Ultron Forge, an Apokolips Outpost, the Symbiote Hive and a Frost Giant Hall &mdash; guards, traps, a mini-boss, a unique artifact each, and clearing one calms that faction's raids nearby for 5 days.</li>
-<li><strong>Tier 4 &mdash; The Vault:</strong> an underground super-prison ending in <strong>Warden Kross</strong>, a 900-health riot boss. Rewards: Celestial Cores and three Legendary/Epic artifacts.</li>
-<li><strong>Gear tiers for everyone:</strong> Salvaged Tech gadgets (grapple, smoke bomb, flashbang), Hero Alloy, Vibranium and Celestial armour and weapons, the Utility Belt and the Celestial Warhammer.</li>
-<li><strong>Hero supplies:</strong> Energy Cells, Cooldown Stims, Suit Repair Kits and Med Kits.</li>
+  <li><strong>Raids and world events:</strong> Zombie Raid, Supervillain Raid, Apokolips Invasion, Ultron Uprising, Sentinel Purge, Frost Giant Assault, Galactus and more</li>
+  <li><strong>Bosses:</strong> The Titan, the Oathbreaker, Doomsday, Darkseid, Carnage, Kingpin and many more</li>
+  <li><strong>Cities</strong> with their own services, street crime and villain hideouts</li>
+  <li><strong>Space travel</strong> to the Moon and Mars</li>
+  <li><strong>Squads:</strong> team up with friends, with friendly fire off</li>
+  <li>Dungeons, rare structures, loot and hundreds of items, all visible in JEI</li>
 </ul>
 
 <hr>
 
-<h2>Squads</h2>
-<p>Form player-made teams with <code>/squad</code> &mdash; invite friends, manage a roster from an
-in-game screen, and fight side-by-side with <strong>friendly fire off</strong> against your own
-squadmates.</p>
+<p><strong>License:</strong> All Rights Reserved. Please don't redistribute or reupload the jar.</p>
 
-<hr>
-
-<h2>Removing powers</h2>
-<p>Every power can be given up in survival &mdash; you can now hold <strong>two Primary powers</strong> at once, and a <strong>Power Suppressor</strong> strips <em>all</em> of them, plus a Symbiote. Craft a <strong>Power Suppressor</strong> and sneak-use it
-to strip Tony Stark, Max Steel, the Punisher, all experimental mutations, and reset Mjolnir
-worthiness. The Symbiote is removed by fire.</p>
-
-<hr>
-
-<h2>Notes</h2>
-<ul>
-  <li><strong>Creative tabs:</strong> Superheroes, Iron Man, Punisher.</li>
-  <li><strong>Admin / testing commands</strong> exist for every system (<code>/thor</code>,
-  <code>/ironman</code>, <code>/spiderman</code>, <code>/maxsteel</code>, <code>/punisher</code>,
-  <code>/superhero</code>, <code>/heropower</code>, <code>/heroraid</code>,
-  <code>/supervillainraid</code>, <code>/titan</code>, <code>/squad</code>) plus
-  <code>/locate structure</code> support for all mod structures.</li>
-  <li>Built on a shared GeckoLib armour-model pipeline and backed by 200+ automated in-game
-  tests.</li>
-  <li><strong>Credits:</strong> the Saiyan&rsquo;s sound effects are clips from <em>Dragon Ball Z</em> (Toei Animation / Funimation); all rights to them belong to their owners.</li>
-  <li><strong>License:</strong> All Rights Reserved. This is a personal project shared as-is &mdash;
-  please don't redistribute or reupload the jar.</li>
-</ul>
-
-<p><em>Project Hero started as "just Thor and Mjolnir" and kept growing. Bug reports and feedback
-welcome.</em></p>
+<p>Project Hero started as "just Thor and Mjolnir" and kept growing. Thanks for playing! &#128165;</p>
