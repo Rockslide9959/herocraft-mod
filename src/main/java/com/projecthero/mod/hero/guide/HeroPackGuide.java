@@ -8,6 +8,7 @@ import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.hero.Power;
 import com.projecthero.mod.hero.PowerCategory;
 import com.projecthero.mod.hero.Powers;
+import com.projecthero.mod.hero.power.PowerCombos;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -1414,7 +1415,9 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.overview.body");
 			blank(lines);
 			head(lines, "projecthero.guide.powerclass");
-			para(lines, "projecthero.guide.powerclass.body");
+			// the number of mutations that can actually be obtained, so it follows Powers.ENABLED
+			lines.add(Component.translatable("projecthero.guide.powerclass.body", Powers.mutations().size())
+					.withStyle(ChatFormatting.GRAY));
 			blank(lines);
 			// v0.16.1: the projectheroUniquePowers gamerule
 			head(lines, "projecthero.guide.unique_powers");
@@ -1555,9 +1558,13 @@ public final class HeroPackGuide {
 		out.add(chapter("projecthero.guide.combos", lines -> {
 			para(lines, "projecthero.guide.combos.body");
 			blank(lines);
-			for (String k : COMBO_KEYS) {
+			for (String[] combo : COMBOS) {
+				// hidden while either half is a switched-off mutation (Powers.ENABLED)
+				if (!Powers.isEnabled(combo[1]) || !Powers.isEnabled(combo[2])) {
+					continue;
+				}
 				lines.add(Component.literal("• ").withStyle(ChatFormatting.GOLD)
-						.append(Component.translatable("projecthero.combo." + k).withStyle(ChatFormatting.GRAY)));
+						.append(Component.translatable("projecthero.combo." + combo[0]).withStyle(ChatFormatting.GRAY)));
 			}
 		}));
 
@@ -4635,10 +4642,17 @@ public final class HeroPackGuide {
 		});
 	}
 
-	private static final String[] COMBO_KEYS = {
-			"strength_flight", "speed_electrokinesis", "water_electrokinesis", "geokinesis_strength",
-			"cryokinesis_water", "pyrokinesis_flight", "energy_absorption_laser",
-			"wind_fire", "shadow_teleportation",
+	/** Power Combos chapter rows: lang key suffix, then the two mutations the pair needs. */
+	private static final String[][] COMBOS = {
+			{"strength_flight", PowerCombos.STRENGTH, PowerCombos.FLIGHT},
+			{"speed_electrokinesis", PowerCombos.SPEED, PowerCombos.ELECTRO},
+			{"water_electrokinesis", PowerCombos.WATER, PowerCombos.ELECTRO},
+			{"geokinesis_strength", PowerCombos.GEO, PowerCombos.STRENGTH},
+			{"cryokinesis_water", PowerCombos.CRYO, PowerCombos.WATER},
+			{"pyrokinesis_flight", PowerCombos.PYRO, PowerCombos.FLIGHT},
+			{"energy_absorption_laser", PowerCombos.ENERGY, PowerCombos.LASER},
+			{"wind_fire", "power_24_wind_manipulation", PowerCombos.PYRO},
+			{"shadow_teleportation", "power_19_shadow_manipulation", "power_11_teleportation"},
 	};
 
 	/** v0.16.1: the Frost Giant Assault chapter, every enemy described up front. */

@@ -96,33 +96,20 @@ Works in single-player and on dedicated servers. Every power is a survival progr
 Transform into more than 30 aliens, including Heatblast, Four Arms, Diamondhead, Upgrade, Humungousaur, Big Chill, Way Big and Alien X.
 
 ### Experimental Mutations
-Mix up to three of 26 mutations, and unlock combo moves when the right two are paired:
+Mix up to three of 13 mutations, and unlock combo moves when the right two are paired:
 - Super Strength
 - Laser Vision
 - Flight
 - Super Speed
 - Geokinesis
-- Crystalkinesis
-- Electrokinesis
 - Pyrokinesis
 - Cryokinesis
-- Telekinesis
 - Teleportation
 - Super Regeneration
-- Sonic Scream
-- Invisibility / Light Manipulation
-- Spider Climbing / Adhesion
 - Elasticity
-- Density Manipulation
-- Shadow Manipulation
-- Energy Absorption
-- Shockwave Manipulation
 - Plant Manipulation / Chlorokinesis
-- Gravity Manipulation
 - Wind Manipulation
 - Water Manipulation
-- Magnetic Manipulation
-- Size Manipulation
 
 ---
 
