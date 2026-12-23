@@ -120,7 +120,7 @@ Object.assign(L, {
 	[G + '.stacking']: 'On top of your powers',
 	[G + '.stacking.body']: "While the suit is on, its moves take R, G, Z, X, C and V and its own H and N. Your Primary power's passives keep running. Take the suit off to use the power selector and your Primary's keys again.",
 	[G + '.tiny']: 'Tiny (H)',
-	[G + '.tiny.body']: 'You really are ant-sized: a tiny hitbox and camera. You take no fall damage and 40% of mob hits and arrows miss you, but your punches keep their full force.',
+	[G + '.tiny.body']: 'You really are ant-sized: one pixel tall, with a tiny hitbox and camera. You take no fall damage and 40% of mob hits and arrows miss you, but your punches keep their full force.',
 	[G + '.giant']: 'Giant-Man (Shift+H)',
 	[G + '.giant.body']: 'You grow 3x (Hank) or 5x (Scott), with 16 more health, Resistance and long reach. You move slower, every step thuds, and your stomps shake the camera of anyone nearby. Needs room to grow. Every key, and every Shift key, has its own giant move.',
 	[G + '.helmet']: 'The helmet (N)',

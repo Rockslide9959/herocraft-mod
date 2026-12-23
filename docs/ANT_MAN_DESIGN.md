@@ -52,7 +52,7 @@ Run out of Red while tiny: nothing happens (you stay tiny until you unshrink). R
 |---|---|---|
 | Look | silver-grey helmet with big round red lenses and antennae, red tunic with black belt and shoulder straps, black gloves and boots | the 2015 suit: chrome helmet with red eye lenses and mouth grille, dark red chest panels, black-and-grey armoured legs |
 | Armour | 6, toughness 1 | 8, toughness 2 |
-| Tiny scale | 0.10 | 0.10 |
+| Tiny scale | 0.035 (1 px tall) | 0.035 (1 px tall) |
 | Giant scale | 3.0 (≈5.4 blocks) | 5.0 (≈9 blocks) |
 | Ants per summon | 4 | 6 |
 | Damage | the table below | +1 on every hit |
@@ -87,7 +87,10 @@ and its keys come back the moment the suit comes off.
 
 ### Tiny (H)
 
-Real 0.10 scale: hitbox and camera shrink (vanilla `SCALE`). Walk speed -30% (still about 7x your size a second), jump 0.6x,
+Real 0.035 scale, 1 pixel tall (round 6, user: "make ant mans tiny form 1 pixel tall"; was 0.10): hitbox and camera shrink
+(vanilla `SCALE`, whose 0.0625 floor `AntManMod` lowers to 0.01). The near plane follows the camera's scale below a quarter size
+(`AntManNearPlaneMixin`, 0.007 at 1 px) so the ground and walls don't clip, and his pick radius is 0.06 (`AntManPickRadiusMixin`) so
+other players can still click him. Walk speed, jump, reach and step height are in blocks, not body lengths, so they play the same as at 0.10. Walk speed -30% (still about 7x your size a second), jump 0.6x,
 reach 1.5 blocks, **no fall damage**, **40% of mob melee and arrows miss**. Punches keep full force, the "bullet" punch.
 
 | Key | Move | Numbers |

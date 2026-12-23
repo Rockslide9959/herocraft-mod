@@ -138,6 +138,7 @@
 		"GunAdsFovMixin",
 		"GunAdsBobMixin",
 		"GameRendererPickMixin",
+		"AntManNearPlaneMixin",
 		"DirectionalFlightTravelMixin",
 		"PhysicsFlightCameraMixin",
 		"PhysicsFlightTurnMixin",

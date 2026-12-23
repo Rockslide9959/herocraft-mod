@@ -28,4 +28,9 @@ public interface RangedAttributeAccessor {
 	@Mutable
 	@Accessor("maxValue")
 	void projecthero$setMaxValue(double maxValue);
+
+	/** v0.18.11: Ant-Man's 1 px tiny form is under vanilla's 0.0625 floor on {@code generic.scale}. */
+	@Mutable
+	@Accessor("minValue")
+	void projecthero$setMinValue(double minValue);
 }

@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -77,6 +77,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			trailMode = lines.length > 1 && lines[1].trim().equals("trail");
 			soundMode = lines.length > 1 && lines[1].trim().equals("sound");
 			overlayMode = lines.length > 1 && lines[1].trim().equals("overlay");
+			pixelMode = lines.length > 1 && lines[1].trim().equals("pixel");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -494,6 +495,60 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	/** v0.18.11 round 7: the 1 px tiny form next to a block, both suits, then first person. */
+	private static void planPixel(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(60);
+			skin(mc, "textures/entity/player/wide/zuri.png", net.minecraft.client.resources.PlayerSkin.Model.WIDE);
+			cmd(mc, "setblock " + (base.getX() + 1) + " " + base.getY() + " " + base.getZ() + " minecraft:oak_planks");
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 20, () -> size(mc, AntManState.SIZE_TINY));
+		t += 40;
+		for (int k = 0; k < 2; k++) {
+			String who = k == 0 ? "hank" : "scott";
+			if (k == 1) {
+				at(t, () -> suit(mc, AntManState.SUIT_SCOTT));
+				at(t + 18, () -> size(mc, AntManState.SIZE_TINY));
+				t += 38;
+			}
+			at(t, () -> {
+				server(mc, p -> home(p));
+				cam(b(-0.25, 0.09, -0.45), b(0.25, 0.06, 0.05));
+			});
+			at(t + 6, () -> shot(mc, who + "_by_block"));
+			at(t + 8, () -> cam(b(0.03, 0.05, -0.16), b(0.02, 0.03, 0)));
+			at(t + 14, () -> shot(mc, who + "_close"));
+			at(t + 16, () -> cam(b(-0.08, 0.045, -0.16), b(0.12, 0.03, 0.02)));
+			at(t + 22, () -> shot(mc, who + "_close_block"));
+			t += 26;
+		}
+		// first person at 1 px, looking at the block and then along the grass
+		at(t, () -> {
+			camPos = null;
+			camLook = null;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.hideGui = false;
+			server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, -90f, 0f));
+		});
+		at(t + 8, () -> { mc.player.setYRot(-90f); mc.player.setXRot(0f); mc.player.yRotO = -90f; mc.player.xRotO = 0f; });
+		at(t + 10, () -> shot(mc, "first_person_block"));
+		at(t + 12, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 15f)));
+		at(t + 20, () -> { mc.player.setYRot(180f); mc.player.setXRot(25f); mc.player.yRotO = 180f; mc.player.xRotO = 25f; });
+		at(t + 22, () -> shot(mc, "first_person_grass"));
+		at(t + 24, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.985, base.getY(), base.getZ() + 0.5, -90f, 0f)));
+		at(t + 32, () -> { mc.player.setYRot(-90f); mc.player.setXRot(0f); mc.player.yRotO = -90f; mc.player.xRotO = 0f; });
+		at(t + 34, () -> shot(mc, "first_person_against_block"));
+		t += 40;
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	/** v0.18.11 round 6: the suits over the wearer's own skin (Zuri, not Steve): front / side / back, the face window, helmet off. */
 	private static void planOverlay(Minecraft mc) {
 		int t = 0;
@@ -735,7 +790,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (overlayMode) {
+			if (pixelMode) {
+				planPixel(mc);
+			} else if (overlayMode) {
 				planOverlay(mc);
 			} else if (soundMode) {
 				planSound(mc);

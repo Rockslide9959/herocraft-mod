@@ -8,7 +8,10 @@ public final class AntManConfig {
 	}
 
 	// ---------------------------------------------------------------- size
-	public static final double TINY_SCALE = 0.10;
+	/** v0.18.11 (user: "make ant mans tiny form 1 pixel tall"): 1/16 block tall, 1.8 x 0.035 = 0.063. Under vanilla's 0.0625 floor on
+	 * {@code generic.scale}: {@link AntManMod#initialize} lowers it to {@link #SCALE_FLOOR}. */
+	public static final double TINY_SCALE = 0.035;
+	public static final double SCALE_FLOOR = 0.01;
 	public static final double GIANT_SCALE_HANK = 3.0;
 	public static final double GIANT_SCALE_SCOTT = 5.0;
 	/** A size change takes this long (a fast geometric squeeze, like the films). */

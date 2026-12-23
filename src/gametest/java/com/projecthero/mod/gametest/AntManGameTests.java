@@ -81,6 +81,16 @@ public class AntManGameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+	/** v0.18.11 round 6 (user: "make ant mans tiny form 1 pixel tall"): the scale attribute's floor no longer clamps the tiny form. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void tinyFormIsOnePixelTall(GameTestHelper helper) {
+		var scale = (net.minecraft.world.entity.ai.attributes.RangedAttribute) net.minecraft.world.entity.ai.attributes.Attributes.SCALE.value();
+		helper.assertTrue(scale.sanitizeValue(AntManConfig.TINY_SCALE) == AntManConfig.TINY_SCALE, "generic.scale keeps the 1 px tiny scale");
+		double px = 1.8 * AntManConfig.TINY_SCALE * 16.0;
+		helper.assertTrue(px > 0.9 && px < 1.1, "tiny is about one pixel tall, got " + px + " px");
+		helper.succeed();
+	}
+
 	/** v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"): every Giant-Man key and Shift key has its own move. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void giantManHasAMoveOnEveryKey(GameTestHelper helper) {

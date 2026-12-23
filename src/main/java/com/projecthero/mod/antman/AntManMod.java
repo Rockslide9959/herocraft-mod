@@ -50,7 +50,12 @@ public final class AntManMod {
 
 	public static void initialize() {
 		AntManEntityTypes.initialize();
-		AntManSounds.initialize(); // v0.18.11: the films' shrink / grow sounds
+		AntManSounds.initialize();
+		// v0.18.11: the 1 px tiny form is under vanilla's 0.0625 floor on generic.scale (a floor only: nothing else changes size)
+		if (net.minecraft.world.entity.ai.attributes.Attributes.SCALE.value() instanceof net.minecraft.world.entity.ai.attributes.RangedAttribute ranged
+				&& ranged.getMinValue() > AntManConfig.SCALE_FLOOR) {
+			((com.projecthero.mod.mixin.RangedAttributeAccessor) ranged).projecthero$setMinValue(AntManConfig.SCALE_FLOOR);
+		} // v0.18.11: the films' shrink / grow sounds
 		AntManItems.initialize();
 		Registry.register(BuiltInRegistries.FEATURE, ProjectHeroMod.id("anthill"), new AnthillFeature());
 		BiomeModifications.addFeature(BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.FOREST,

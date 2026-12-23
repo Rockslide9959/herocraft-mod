@@ -141,6 +141,7 @@
 		"ProjectileWeaponItemMixin",
 		"RangedAttackGoalMixin",
 		"RangedAttributeAccessor",
+		"AntManPickRadiusMixin",
 		"RangedBowAttackGoalMixin",
 		"RangedCrossbowAttackGoalMixin",
 		"SuperSpeedAbilityRouterMixin",
