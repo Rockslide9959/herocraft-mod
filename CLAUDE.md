@@ -88,7 +88,8 @@ Solo hobby project. The user plays and tests in a CurseForge modpack, not in thi
   "merge?" or "copy?". **Do ask before tagging a release.**
 - **Keep going** on multi-part builds. Don't stop to ask "continue?". Decide implementation details yourself and
   list the choices in the summary. Ask only about gameplay rules that are hard to undo once players have them.
-- Delete agent worktrees after merging (they pile up in OneDrive and slow everything down).
+- Delete agent worktrees after merging (each is a full copy of the project and they pile up fast).
+- The project lives in `C:\Users\ethan\Documents\Project Hero\Superhero Mod`, off OneDrive (moved 2026-12-23). Never put the project or worktrees back in a OneDrive folder: sync made everything slow.
 - Many files are **CRLF**. Edits and JS regexes must handle `\r\n`.
 - `en_us.json` is touched by almost every branch: merge it key by key, never overwrite the whole file.
 
