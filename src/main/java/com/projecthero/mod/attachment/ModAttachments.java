@@ -1056,6 +1056,15 @@ public final class ModAttachments {
 							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.cyborg.data.CyborgOriginState.CODEC),
 									AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: Ant-Man -- the suit (Hank Pym's / Scott Lang's), size, helmet, the Red / Blue tanks, move timers, afterimages. */
+	public static final AttachmentType<com.projecthero.mod.antman.data.AntManState> ANTMAN_STATE =
+			AttachmentRegistry.create(ProjectHeroMod.id("antman_state"),
+					builder -> builder.persistent(com.projecthero.mod.antman.data.AntManState.CODEC)
+							.copyOnDeath()
+							.initializer(com.projecthero.mod.antman.data.AntManState::new)
+							.syncWith(ByteBufCodecs.fromCodecWithRegistries(com.projecthero.mod.antman.data.AntManState.CODEC),
+									AttachmentSyncPredicate.all()));
+
 	/** v0.17.1: the Falcon (Sam Wilson) -- the power (from the worn gear), Thrust, flight, goggles, move timers and effects. */
 	public static final AttachmentType<com.projecthero.mod.falcon.data.FalconState> FALCON_STATE =
 			AttachmentRegistry.create(ProjectHeroMod.id("falcon_state"),

@@ -1,0 +1,30 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "projecthero:preview_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:red_shrink_mushroom"
+    },
+    {
+      "item": "projecthero:red_shrink_mushroom"
+    },
+    {
+      "item": "projecthero:red_shrink_mushroom"
+    },
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "id": "projecthero:red_pym_particles",
+    "count": 2
+  }
+}

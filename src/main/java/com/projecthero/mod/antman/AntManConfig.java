@@ -1,0 +1,103 @@
+package com.projecthero.mod.antman;
+
+/**
+ * v0.18.11 Ant-Man numbers (City tier: melee 11-14, abilities 11-15, ultimate 25-30). See {@code docs/ANT_MAN_DESIGN.md}.
+ */
+public final class AntManConfig {
+	private AntManConfig() {
+	}
+
+	// ---------------------------------------------------------------- size
+	public static final double TINY_SCALE = 0.10;
+	public static final double GIANT_SCALE_HANK = 3.0;
+	public static final double GIANT_SCALE_SCOTT = 5.0;
+	/** A size change takes this long (a fast geometric squeeze, like the films). */
+	public static final int RESIZE_TICKS = 6;
+	/** Tiny: walk -30%, a normal jump (a block: about seven times his height), reach 1.5 blocks; giant: walk -20%, +3 step, +16 health. */
+	public static final double TINY_SPEED = -0.30;
+	public static final double TINY_JUMP = 0.0;
+	public static final double TINY_REACH = -1.5;
+	public static final double TINY_BLOCK_REACH = -2.5;
+	public static final double GIANT_SPEED = -0.20;
+	public static final double GIANT_STEP = 3.0;
+	public static final double GIANT_HEALTH = 16.0;
+	/** Chance a mob's melee hit or projectile misses a tiny Ant-Man. */
+	public static final float TINY_DODGE = 0.40f;
+
+	// ---------------------------------------------------------------- Pym charge
+	public static final float TANK_MAX = 100f;
+	/** A vial in the inventory tops a tank up by this much whenever it drops to {@link #REFILL_AT} or less. */
+	public static final float VIAL_CHARGE = 50f;
+	public static final float REFILL_AT = 50f;
+	public static final float SHRINK_COST = 5f;
+	public static final float GROW_COST = 10f;
+	/** Blue a second while giant. */
+	public static final float GIANT_UPKEEP_PER_SECOND = 0.5f;
+	public static final float DASH_COST = 3f;
+	public static final float ZIP_COST = 1f;
+	public static final float ULT_COST = 15f;
+
+	// ---------------------------------------------------------------- moves (normal size)
+	public static final float SHRINK_STRIKE_DAMAGE = 13f;
+	public static final int SHRINK_STRIKE_COOLDOWN = 30;
+	public static final double SHRINK_STRIKE_RANGE = 7.0;
+	public static final float DISC_DAMAGE = 11f;
+	public static final int DISC_COOLDOWN = 160;
+	public static final float DISC_COST = 5f;
+	public static final int DISC_SHRINK_TICKS = 160;
+	public static final float SWARM_BITE = 2f;
+	public static final int SWARM_TICKS = 160;
+	public static final int SWARM_COOLDOWN = 240;
+	public static final float STING_DAMAGE = 14f;
+	public static final int STING_COOLDOWN = 200;
+	public static final int DISTRACT_TICKS = 100;
+	public static final int DISTRACT_COOLDOWN = 300;
+	public static final double DISTRACT_RANGE = 10.0;
+	public static final float BARRAGE_DAMAGE = 26f;
+	public static final int BARRAGE_TARGETS = 5;
+	public static final double BARRAGE_RANGE = 12.0;
+	public static final int BARRAGE_COOLDOWN = 1200;
+	/** Ticks between two Pym Barrage blinks. */
+	public static final int BARRAGE_STEP = 5;
+	public static final int LEAP_COOLDOWN = 80;
+	public static final int ZIP_COOLDOWN = 30;
+	public static final float UPPERCUT_DAMAGE = 14f;
+	public static final int UPPERCUT_COOLDOWN = 120;
+	public static final float UPPERCUT_COST = 3f;
+	public static final int COMMAND_COOLDOWN = 60;
+	public static final int MOUNT_COOLDOWN = 400;
+	public static final float BULLET_PUNCH_DAMAGE = 13f;
+	public static final int BULLET_PUNCH_COOLDOWN = 12;
+
+	// ---------------------------------------------------------------- giant
+	public static final float SWAT_DAMAGE = 14f;
+	public static final int SWAT_COOLDOWN = 20;
+	/** Reaches scale with his size: these are at 3x (Hank); Scott at 5x reaches 5/3 as far. */
+	public static final double SWAT_RANGE = 4.5;
+	public static final double STOMP_RADIUS = 6.0;
+	public static final double CLAP_RANGE = 10.0;
+	public static final double STRIDE_RADIUS = 5.0;
+	public static final float STOMP_DAMAGE = 15f;
+	public static final int STOMP_COOLDOWN = 120;
+	public static final float CLAP_DAMAGE = 30f;
+	public static final int CLAP_COOLDOWN = 1200;
+	public static final float STRIDE_DAMAGE = 12f;
+	public static final int STRIDE_COOLDOWN = 100;
+
+	/** Scott's suit hits for this much more on every move. */
+	public static final float SCOTT_BONUS = 1f;
+	public static final int HANK_ANTS = 4;
+	public static final int SCOTT_ANTS = 6;
+
+	// ---------------------------------------------------------------- helmet
+	public static final int HELMET_TICKS = 10;
+
+	// ---------------------------------------------------------------- anthills
+	public static final int ANTHILL_WILD_ANTS = 4;
+	public static final int ANTHILL_SPAWN_INTERVAL = 600;
+	public static final int ANTHILL_MAX_MUSHROOMS = 6;
+	public static final int ANTHILL_SPROUT_DELAY = 120;
+	public static final int ANTHILL_MUSHROOM_RADIUS = 5;
+	public static final int WILD_ANT_LEASH = 12;
+	public static final int SUMMON_LIFE = 400;
+}

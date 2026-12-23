@@ -248,6 +248,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.cyborg.CyborgMod.clearSessionState();
 		// v0.17.1: Falcon move sessions, Redwing drones, carries, last positions
 		com.projecthero.mod.falcon.FalconMod.clearSessionState();
+		// v0.18.11: Ant-Man move sessions, disc-shrunk mobs, message / footstep timers
+		com.projecthero.mod.antman.AntManMod.clearSessionState();
 		// v0.17.1: Silver Surfer move sessions, statues, lent board flight
 		com.projecthero.mod.silversurfer.SilverSurferMod.clearSessionState();
 		// v0.17.1: Speed Force Speedster runs (momentum readings, Rewind history), remnants, rescues, upgrade candidates

@@ -150,6 +150,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.cyborg.CyborgClient.initialize();
 		// v0.17.1: the Falcon -- the suit and Wing Pack layer, Redwing, the HUD, the wingsuit flight, the goggles
 		com.projecthero.mod.client.falcon.FalconClient.initialize();
+		// v0.18.11: Ant-Man -- the suit layer, the ants, the HUD, the afterimages, the suit's H / N keys
+		com.projecthero.mod.client.antman.AntManClient.initialize();
 		// v0.17.1: the shared superhero landing -- the synced pose, the first-person dip / fist, the Surfer's board
 		com.projecthero.mod.client.flight.HeroLandingClient.initialize();
 		// v0.17.1: the Silver Surfer -- the skin / board layer, HUD, beam / barrier / streak, statues, Cosmic Awareness
@@ -727,7 +729,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			handleSymbioteSuitH(client);
 			handleSymbioteDoubleJump(client, client.player); // v0.17.5: the Symbiote Wings (the Primary's own gesture waits)
 		}
-		boolean inFalcon = !inArmour && !inSymbiote && com.projecthero.mod.client.falcon.FalconClient.swallowHeroKeys(client);
+		boolean inFalcon = !inArmour && !inSymbiote && (com.projecthero.mod.client.falcon.FalconClient.swallowHeroKeys(client)
+				|| com.projecthero.mod.client.antman.AntManClient.swallowHeroKeys(client)); // v0.18.11: the Ant-Man suit, on the same terms
 		if (!inArmour && !inSymbiote) {
 			handleDoubleJump(client, client.player);
 			if (!inFalcon) {

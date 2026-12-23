@@ -161,6 +161,8 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.cyborg.CyborgMod.initialize();
 		// v0.17.1: the Falcon -- the craftable gear, Redwing, damage rules, flight payload, lifecycle hooks
 		com.projecthero.mod.falcon.FalconMod.initialize();
+		// v0.18.11: Ant-Man -- the suits, Pym Particles, the workbench, the ants and anthills, the H / N payload, damage rules
+		com.projecthero.mod.antman.AntManMod.initialize();
 		// v0.17.1: the Silver Surfer -- the attachment, the thrown board, damage rules, payloads, lifecycle (the board grants it)
 		com.projecthero.mod.silversurfer.SilverSurferMod.initialize();
 		// v0.17.1: the Speed Force Speedster -- the attachment, the Tachyon Device, damage rules, the fx payload, lifecycle

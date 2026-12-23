@@ -339,6 +339,7 @@
       "com.projecthero.mod.gametest.CrudeMotherBoxGameTests",
       "com.projecthero.mod.gametest.FalconGameTests",
       "com.projecthero.mod.gametest.FalconSecondaryGameTests",
+      "com.projecthero.mod.gametest.AntManGameTests",
       "com.projecthero.mod.gametest.SilverSurferGameTests",
       "com.projecthero.mod.gametest.SpeedForceSpeedsterGameTests",
       "com.projecthero.mod.gametest.OmnitrixGameTests",

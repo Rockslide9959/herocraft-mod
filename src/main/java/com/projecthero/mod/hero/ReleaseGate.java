@@ -70,6 +70,12 @@ public final class ReleaseGate {
 	public static final String DOCTOR_DOOM = "doctor_doom";
 	/** The Viltrumite invasion, its scout, outposts and bosses, and Planet Viltrum with its Star Chart (held back from v0.18.7). */
 	public static final String VILTRUMITES = "viltrumites";
+	/**
+	 * v0.18.11: Ant-Man (held back while it is built and tested): no anthills generate, the anthill ants and the mushrooms stop, the
+	 * Pym Workbench refuses, a worn suit gives no power, the recipes don't load, its items leave the creative tab and JEI and its
+	 * Guidebook chapter is hidden.
+	 */
+	public static final String ANT_MAN = "ant_man";
 
 	/**
 	 * v0.18.7 release: whole events/bosses held back (user: ship everything "except Doctor Doom and his Doomsday Clock event and
@@ -81,11 +87,12 @@ public final class ReleaseGate {
 	 * ({@link #hiddenFeatureItems}); their Guidebook chapters and the four Viltrum sections of the Space chapter are hidden.
 	 * Registries are untouched, so a world that already has any of it still loads.
 	 */
-	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES);
+	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES, ANT_MAN);
 
 	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
 	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion",
-			"projecthero.guide.asta", "projecthero.guide.luffy"); // v0.18.8: Asta and Luffy held back again
+			"projecthero.guide.asta", "projecthero.guide.luffy", // v0.18.8: Asta and Luffy held back again
+			"projecthero.guide.ant_man"); // v0.18.11
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -156,6 +163,9 @@ public final class ReleaseGate {
 		if (all || hidesFeature(VILTRUMITES)) {
 			com.projecthero.mod.viltrumite.ViltrumiteMod.addToCreativeTab(item -> out.add(new ItemStack(item)));
 			com.projecthero.mod.space.viltrum.ViltrumItems.addToCreativeTab(item -> out.add(new ItemStack(item)));
+		}
+		if (all || hidesFeature(ANT_MAN)) {
+			com.projecthero.mod.antman.AntManItems.addToCreativeTab((stack, visibility) -> out.add(stack)); // v0.18.11
 		}
 		return out;
 	}

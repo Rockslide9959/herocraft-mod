@@ -1,0 +1,30 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "projecthero:preview_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:blue_grow_mushroom"
+    },
+    {
+      "item": "projecthero:blue_grow_mushroom"
+    },
+    {
+      "item": "projecthero:blue_grow_mushroom"
+    },
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "item": "minecraft:lapis_lazuli"
+    }
+  ],
+  "result": {
+    "id": "projecthero:blue_pym_particles",
+    "count": 2
+  }
+}

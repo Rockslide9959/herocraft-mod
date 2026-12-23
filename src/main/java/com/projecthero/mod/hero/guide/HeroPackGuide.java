@@ -890,6 +890,15 @@ public final class HeroPackGuide {
 		return chapters().get(astaChapterIndex());
 	}
 
+	/** v0.18.11 Ant-Man (a Secondary power from a crafted suit): right after Asta, last so no index moves. Held back with Ant-Man. */
+	public static int antManChapterIndex() {
+		return astaChapterIndex() + 1;
+	}
+
+	public static Chapter antManChapter() {
+		return chapters().get(antManChapterIndex());
+	}
+
 	public static Chapter rogueChapter() {
 		return chapters().get(rogueChapterIndex());
 	}
@@ -1403,6 +1412,7 @@ public final class HeroPackGuide {
 				: chapter == viltrumInvasionChapterIndex() ? "projecthero.guide.viltrum_invasion" // v0.18.7 held back
 				: chapter == doctorDoomChapterIndex() ? "projecthero.guide.doctor_doom" // v0.18.7 held back
 				: chapter == astaChapterIndex() ? "projecthero.guide.asta" // v0.18.8 held back
+				: chapter == antManChapterIndex() ? "projecthero.guide.ant_man" // v0.18.11 held back
 				: chapter == luffyChapterIndex() ? "projecthero.guide.luffy" // v0.18.8 held back
 				: chapters != null ? titleKey(chapter) : null;
 		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(key);
@@ -3401,6 +3411,8 @@ public final class HeroPackGuide {
 		out.add(buildLuffyChapter());
 		// v0.18.7: Asta (astaChapterIndex), after Luffy so no index moves; filed under Other Heroes
 		out.add(AstaGuide.chapter());
+		// v0.18.11: Ant-Man (antManChapterIndex), after Asta so no index moves; filed under Marvel
+		out.add(AntManGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3546,6 +3558,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == antManChapterIndex()) {
+			return "projecthero:scott_lang_ant_man_suit"; // v0.18.11
 		}
 		if (chapterIndex == doctorDoomChapterIndex()) {
 			return "projecthero:shard_of_dooms_mask"; // v0.18.7
@@ -3727,6 +3742,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.ghost_rider", CH_GHOST_RIDER);
 		link(marvel, "projecthero.guide.nova", CH_NOVA);
 		link(marvel, "projecthero.guide.falcon", CH_FALCON); // v0.17.1
+		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power, held back)
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5

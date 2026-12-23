@@ -91,6 +91,13 @@ public final class AbilityRouter {
 			}
 			return;
 		}
+		// v0.18.11: the Ant-Man suit, on the Falcon's terms (a Secondary power over any Primary); its H / Shift+H / N are its own payload
+		if (com.projecthero.mod.antman.AntManAbilityManager.hasContext(player)) {
+			if (!slot.isUtility()) {
+				com.projecthero.mod.antman.AntManAbilityManager.handle(player, slot, pressed);
+			}
+			return;
+		}
 		if (slot.isUtility()) {
 			// v0.13.22: H / N (slots 7-8) are mutation-only -- the client only sends them when no Hero-Tier power
 			// owns the key (or with Alt held), so they skip the whole hero chain and go straight to the mutation.
@@ -535,6 +542,8 @@ public final class AbilityRouter {
 		com.projecthero.mod.cyborg.Cyborg.tick(player);
 		// v0.17.1: the Falcon -- the gear check (grants / removes the power), Thrust, the glide, the running moves, Redwing
 		com.projecthero.mod.falcon.Falcon.tick(player);
+		// v0.18.11: Ant-Man -- the suit check (grants / removes the power), size, the tanks, Giant-Man's footfalls, the running moves
+		com.projecthero.mod.antman.AntMan.tick(player);
 		// v0.17.1: the Silver Surfer -- the Power Cosmic, passives, the board, the running moves
 		com.projecthero.mod.silversurfer.SilverSurfer.tick(player);
 		// v0.17.1: the Speed Force Speedster -- momentum, the Speed Force, passives, the running moves (and the awakening watch)

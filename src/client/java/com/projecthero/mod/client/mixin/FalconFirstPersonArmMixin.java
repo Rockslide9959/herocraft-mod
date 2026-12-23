@@ -25,10 +25,14 @@ public abstract class FalconFirstPersonArmMixin {
 			at = @At("TAIL"))
 	private void projecthero$falconSleeve(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm,
 			ModelPart sleeve, CallbackInfo ci) {
-		if (player != Minecraft.getInstance().player || player.isInvisible() || !FalconRender.suited(player)) {
+		if (player != Minecraft.getInstance().player || player.isInvisible()) {
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();
-		FalconRender.renderArm(pose, buffers, light, player, arm, arm == model.rightArm);
+		if (FalconRender.suited(player)) {
+			FalconRender.renderArm(pose, buffers, light, player, arm, arm == model.rightArm);
+		} else if (com.projecthero.mod.client.antman.AntManRender.suited(player)) { // v0.18.11: the Ant-Man suit's sleeve and glove
+			com.projecthero.mod.client.antman.AntManRender.renderArm(pose, buffers, light, player, arm, arm == model.rightArm);
+		}
 	}
 }

@@ -174,6 +174,9 @@ public final class ModCreativeTab {
 				com.projecthero.mod.sentry.item.SentryItems.addToCreativeTab(output); // v0.17.5: the Sentry Serum and the O.X.E. vat
 				// v0.17.1 the Falcon: the Goggles, the EXO-7 Wing Pack and the Flight Suit
 				com.projecthero.mod.falcon.item.FalconItems.addToCreativeTab(output);
+				if (!com.projecthero.mod.hero.ReleaseGate.hidesFeature(com.projecthero.mod.hero.ReleaseGate.ANT_MAN)) { // v0.18.11 (held back)
+					com.projecthero.mod.antman.AntManItems.addToCreativeTab(output);
+				}
 				// v0.17.1 the Omnitrix: the watch, the Meteor Scanner, the Plumber Alloy, the Containment Core and Pod
 				if (com.projecthero.mod.omnitrix.OmnitrixFeature.enabled()) {
 					com.projecthero.mod.omnitrix.item.OmnitrixItems.addToCreativeTab(output);
