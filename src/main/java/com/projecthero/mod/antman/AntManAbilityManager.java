@@ -11,17 +11,19 @@ import net.minecraft.server.level.ServerPlayer;
  * ({@code AntManActionPayload}).
  *
  * <pre>
- *            normal               tiny            Giant-Man
+ *            normal               tiny            Giant-Man (v0.18.11 round 3: the full key set)
  *   R        Shrink Strike        Bullet Punch    Giant Swat
- *   Shift+R  Red Pym Disc         Red Pym Disc    Giant Swat
+ *   Shift+R  Red Pym Disc         Red Pym Disc    Hammer Fist
  *   G        Ant Swarm            Ant Swarm       Stomp
- *   Shift+G  Bullet Ant Sting     (same)          (same)
- *   Z        Crazy-Ant Distraction (every size)
+ *   Shift+G  Bullet Ant Sting     (same)          Fault Line
+ *   Z        Crazy-Ant Distraction (same)         Grab & Throw
  *   Shift+Z  Pym Barrage          Pym Barrage     Thunder Clap
  *   X        Pym Leap             Zip             Giant Stride
- *   Shift+X  Call Antony (ride a carpenter ant; Shift+X again gets off)
- *   C        Grow Uppercut        Pop-Up          (later)
- *   V        Ant Command          Shift+V Recall
+ *   Shift+X  Call Antony (ride a carpenter ant)   Titan Drop
+ *   C        Grow Uppercut        Pop-Up          Rip & Hurl
+ *   Shift+C  (later)              (later)         Punt
+ *   V        Ant Command          (same)          Size Surge
+ *   Shift+V  Recall the ants      (same)          Shrink Dodge
  * </pre>
  */
 public final class AntManAbilityManager {
@@ -54,13 +56,15 @@ public final class AntManAbilityManager {
 		boolean tiny = size == com.projecthero.mod.antman.data.AntManState.SIZE_TINY;
 		boolean giant = size == com.projecthero.mod.antman.data.AntManState.SIZE_GIANT;
 		return switch (slot) {
-			case SLOT_1 -> giant ? new String[] { AntManAbilities.SWAT, AntManAbilities.SWAT }
+			case SLOT_1 -> giant ? new String[] { AntManAbilities.SWAT, AntManAbilities.HAMMER }
 					: new String[] { tiny ? AntManAbilities.BULLET_PUNCH : AntManAbilities.SHRINK_STRIKE, AntManAbilities.PYM_DISC };
-			case SLOT_2 -> new String[] { giant ? AntManAbilities.STOMP : AntManAbilities.SWARM, AntManAbilities.STING };
-			case SLOT_3 -> new String[] { giant ? AntManAbilities.STRIDE : tiny ? AntManAbilities.ZIP : AntManAbilities.LEAP, AntManAbilities.ANTONY };
-			case SLOT_4 -> new String[] { AntManAbilities.DISTRACT, giant ? AntManAbilities.CLAP : AntManAbilities.BARRAGE };
-			case SLOT_5 -> new String[] { AntManAbilities.COMMAND, AntManAbilities.RECALL };
-			case SLOT_6 -> new String[] { giant ? null : tiny ? AntManAbilities.POP_UP : AntManAbilities.UPPERCUT, null };
+			case SLOT_2 -> giant ? new String[] { AntManAbilities.STOMP, AntManAbilities.FAULT } : new String[] { AntManAbilities.SWARM, AntManAbilities.STING };
+			case SLOT_3 -> giant ? new String[] { AntManAbilities.STRIDE, AntManAbilities.DROP }
+					: new String[] { tiny ? AntManAbilities.ZIP : AntManAbilities.LEAP, AntManAbilities.ANTONY };
+			case SLOT_4 -> giant ? new String[] { AntManAbilities.GRAB, AntManAbilities.CLAP } : new String[] { AntManAbilities.DISTRACT, AntManAbilities.BARRAGE };
+			case SLOT_5 -> giant ? new String[] { AntManAbilities.SURGE_ID, AntManAbilities.DODGE } : new String[] { AntManAbilities.COMMAND, AntManAbilities.RECALL };
+			case SLOT_6 -> giant ? new String[] { AntManAbilities.RIP, AntManAbilities.PUNT }
+					: new String[] { tiny ? AntManAbilities.POP_UP : AntManAbilities.UPPERCUT, null };
 			default -> new String[0];
 		};
 	}
@@ -86,6 +90,14 @@ public final class AntManAbilityManager {
 			case AntManAbilities.STOMP -> AntManConfig.STOMP_COOLDOWN;
 			case AntManAbilities.STRIDE -> AntManConfig.STRIDE_COOLDOWN;
 			case AntManAbilities.CLAP -> AntManConfig.CLAP_COOLDOWN;
+			case AntManAbilities.HAMMER -> AntManConfig.HAMMER_COOLDOWN;
+			case AntManAbilities.FAULT -> AntManConfig.FAULT_COOLDOWN;
+			case AntManAbilities.DROP -> AntManConfig.DROP_COOLDOWN;
+			case AntManAbilities.PUNT -> AntManConfig.PUNT_COOLDOWN;
+			case AntManAbilities.SURGE_ID -> AntManConfig.SURGE_COOLDOWN;
+			case AntManAbilities.DODGE -> AntManConfig.DODGE_COOLDOWN;
+			case AntManAbilities.GRAB -> AntManConfig.GRAB_COOLDOWN;
+			case AntManAbilities.RIP -> AntManConfig.RIP_COOLDOWN;
 			default -> 1;
 		};
 	}
@@ -101,6 +113,7 @@ public final class AntManAbilityManager {
 			case AntManAbilities.PYM_DISC -> new float[] { AntManConfig.DISC_COST, 0f };
 			case AntManAbilities.BARRAGE -> new float[] { AntManConfig.ULT_COST, 0f };
 			case AntManAbilities.CLAP -> new float[] { 0f, AntManConfig.ULT_COST };
+			case AntManAbilities.DODGE -> new float[] { AntManConfig.DODGE_COST, 0f };
 			case AntManAbilities.UPPERCUT, AntManAbilities.POP_UP -> new float[] { 0f, AntManConfig.UPPERCUT_COST };
 			default -> new float[] { 0f, 0f };
 		};

@@ -494,7 +494,8 @@ public final class AntMan {
 		long now = player.level().getGameTime();
 		writeScale(player, scaleAt(s, now) * AntManAbilities.scaleBoost(player, now));
 		if (s.size == AntManState.SIZE_GIANT) {
-			if (now % 40 == 0 && !spend(player, false, AntManConfig.GIANT_UPKEEP_PER_SECOND * 2f)) {
+			if (now % 40 == 0 && !spend(player, false, AntManConfig.GIANT_UPKEEP_PER_SECOND * 2f
+					* (AntManAbilities.surging(player) ? AntManConfig.SURGE_BURN : 1f))) {
 				setSize(player, AntManState.SIZE_NORMAL);
 			}
 			if (now % 30 == 0) {

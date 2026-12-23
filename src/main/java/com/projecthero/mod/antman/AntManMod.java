@@ -92,6 +92,12 @@ public final class AntManMod {
 		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}
+		if (AntManAbilities.dodging(p)) { // v0.18.11: Giant-Man's Shrink Dodge
+			ServerLevel level = p.serverLevel();
+			level.sendParticles(AntMan.RED, p.getX(), p.getY() + p.getBbHeight() * 0.5, p.getZ(), 8, 0.2, 0.3, 0.2, 0);
+			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.PLAYERS, 0.6f, 1.4f);
+			return false;
+		}
 		int size = AntMan.size(p);
 		if (size == com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL) {
 			return true;

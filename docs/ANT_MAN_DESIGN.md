@@ -107,11 +107,22 @@ Every footstep shakes the ground (dust and a camera tremor for players within 16
 | Key | Move | Numbers |
 |---|---|---|
 | R | **Giant Swat**: a backhand that clears a 4-block arc | 14, cd 1 s |
+| Shift+R | **Hammer Fist**: an overhead two-fist slam on one target, with a dust burst | 16, cd 5 s |
 | G | **Stomp**: shockwave ring, knocks everything in 6 blocks off its feet | 15, cd 6 s |
-| Z | **Grab & Throw**: pick up a mob and hurl it | 15, cd 8 s (phase 2) |
+| Shift+G | **Fault Line**: a stomp that splits the ground 12 blocks forward; rubble pops up and mobs on the line are launched | 15, cd 9 s |
+| Z | **Grab & Throw**: lift a mob overhead (0.6 s) and hurl it; it takes the hit on landing, anything it lands on takes half | 15, cd 8 s |
 | Shift+Z | **Thunder Clap** (ultimate): clap shockwave in a 10-block cone | 30, cd 60 s, 15 Blue |
 | X | **Giant Stride**: a long leap; the landing shakes the ground | 12 in 5 blocks, cd 5 s |
-| C | **Rip & Hurl**: tear up a chunk of ground and throw it | 15, cd 10 s (phase 2) |
+| Shift+X | **Titan Drop**: leap high and slam down; crater shockwave within 8 blocks (harder near the middle) | 15, cd 10 s |
+| C | **Rip & Hurl**: tear up a slab of ground, lift it overhead and throw it; it bursts where it lands (3 blocks) | 15, cd 10 s |
+| Shift+C | **Punt**: a huge kick that launches one target far | 14, cd 6 s |
+| V | **Size Surge**: one step bigger for 10 s (Hank 3x to 4x, Scott 5x to 6.5x), +2 damage, Blue burns 3x as fast | cd 20 s |
+| Shift+V | **Shrink Dodge**: snap down to full size for half a second with afterimages; hits miss you, then you regrow | cd 8 s, 3 Red |
+
+Built in v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"). Radii and reach are the numbers at Hank's 3x
+and grow with the scale (Scott's 5x reaches further), like the Stomp's. The ground moves never change the terrain: the rubble,
+the fissure and the thrown slab are particles. Grab & Throw can't lift anything over 0.6 of his height (bosses). While giant, V
+and Shift+V are the Size Surge and Shrink Dodge (Ant Command and Recall are back at the other sizes).
 
 ## Ants
 
@@ -154,7 +165,7 @@ Choices made while building, where this doc left room:
 - **Not unique.** Any number of players can wear an Ant-Man suit at once (it is gear, like the Falcon wings).
 - **Tiny jump is a normal jump** (no jump boost): with the camera at ant height a normal jump already feels huge.
 - **H is the size key while suited.** The power selector (H for the Primary) waits until the suit comes off, the same as the Falcon.
-- **Phase 2 placeholders:** Shift+C, giant C (Grab & Throw) and the giant Z grab say "coming in a later update" instead of doing nothing.
+- **Phase 2 placeholder:** Shift+C at normal and tiny size says "coming in a later update". Every Giant-Man key has a move (round 3).
 - **Anthills** generate 1 in 24 chunks in plains, meadows, forests, savannas, taigas and dark forests.
 - **Lang** lives in its own file (`assets/projecthero_antman/lang/en_us.json`) so the shared `en_us.json` needs no merge.
 - **Camera shake** for the Stomp, Thunder Clap and giant footsteps is in (a short S2C payload, players within 24 blocks).

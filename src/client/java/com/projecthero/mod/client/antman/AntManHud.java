@@ -88,8 +88,14 @@ public final class AntManHud {
 		if (s.size == AntManState.SIZE_TINY) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.tiny").getString(), RED_TEXT));
 		} else if (s.size == AntManState.SIZE_GIANT) {
-			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.giant",
-					(int) AntMan.scaleOf(AntManState.SIZE_GIANT, s.suit)).getString(), BLUE_TEXT));
+			float base = AntMan.scaleOf(AntManState.SIZE_GIANT, s.suit);
+			boolean surge = p.getScale() > base * 1.1f; // v0.18.11: the Size Surge (V)
+			float shown = surge ? base * (s.suit == AntManState.SUIT_SCOTT ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK) : base;
+			String sx = Math.abs(shown - Math.round(shown)) < 0.05f ? String.valueOf(Math.round(shown)) : String.format(java.util.Locale.ROOT, "%.1f", shown);
+			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.giant", sx).getString(), BLUE_TEXT));
+			if (surge) {
+				tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.surge").getString(), BLUE_TEXT));
+			}
 		}
 		if (!s.helmetOn) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.helmet_off").getString(), 0xFF9A9A9A));

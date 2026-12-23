@@ -58,8 +58,18 @@ public final class AntManAbilities {
 	public static final String STOMP = "stomp";
 	public static final String STRIDE = "giant_stride";
 	public static final String CLAP = "thunder_clap";
+	// giant, v0.18.11 round 3 (the full key set)
+	public static final String HAMMER = "hammer_fist";
+	public static final String FAULT = "fault_line";
+	public static final String DROP = "titan_drop";
+	public static final String PUNT = "punt";
+	public static final String SURGE_ID = "size_surge";
+	public static final String DODGE = "shrink_dodge";
+	public static final String GRAB = "grab_throw";
+	public static final String RIP = "rip_hurl";
 
-	private static final int S_STRIKE = 1, S_LEAP = 2, S_ZIP = 3, S_POPUP = 4, S_BARRAGE = 5, S_STRIDE = 6, S_UPPERCUT = 7;
+	private static final int S_STRIKE = 1, S_LEAP = 2, S_ZIP = 3, S_POPUP = 4, S_BARRAGE = 5, S_STRIDE = 6, S_UPPERCUT = 7, S_FAULT = 8, S_DROP = 9, S_DODGE = 10,
+			S_GRAB = 11, S_RIP = 12;
 
 	/** A running dash / blink. */
 	private static final class Session {
@@ -69,6 +79,9 @@ public final class AntManAbilities {
 		final List<Integer> queue = new ArrayList<>();
 		int hits;
 		boolean done;
+		Vec3 at, dir, vel;
+		BlockState block;
+		final java.util.Set<Integer> struck = new java.util.HashSet<>();
 
 		Session(int kind, long start) {
 			this.kind = kind;
@@ -79,6 +92,8 @@ public final class AntManAbilities {
 	private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
 	/** Mobs a Red Pym Disc shrank: entity UUID -> game time it wears off (the modifier lives on the mob, this only times it). */
 	private static final Map<UUID, Long> DISCED = new ConcurrentHashMap<>();
+	/** Giant-Man's Size Surge: player UUID -> the game time it started. */
+	private static final Map<UUID, Long> SURGE = new ConcurrentHashMap<>();
 	private static final net.minecraft.resources.ResourceLocation DISC_SCALE = com.projecthero.mod.hero.power.PowerToggles.id("antman_disc_scale");
 	private static final net.minecraft.resources.ResourceLocation DISC_DAMAGE_ID = com.projecthero.mod.hero.power.PowerToggles.id("antman_disc_damage");
 
@@ -88,28 +103,41 @@ public final class AntManAbilities {
 	static void clearSessionState() {
 		SESSIONS.clear();
 		DISCED.clear();
+		SURGE.clear();
 	}
 
 	static void forget(UUID id) {
 		SESSIONS.remove(id);
+		SURGE.remove(id);
 	}
 
 	/** The suit came off / he died: stop whatever runs. */
 	static void clear(ServerPlayer p) {
-		SESSIONS.remove(p.getUUID());
+		Session was = SESSIONS.remove(p.getUUID());
+		if (was != null && was.kind == S_RIP) {
+			dropBoulder(p, was);
+		}
+		SURGE.remove(p.getUUID());
 	}
 
 	/** A short scale pop on top of his size (the Grow Uppercut), or 1. */
 	static float scaleBoost(ServerPlayer p, long now) {
+		float k = surgeFactor(p, now);
 		Session s = SESSIONS.get(p.getUUID());
-		if (s == null || s.kind != S_UPPERCUT) {
-			return 1f;
+		if (s == null) {
+			return k;
 		}
 		long t = now - s.start;
-		if (t < 0 || t > 10) {
-			return 1f;
+		if (s.kind == S_UPPERCUT && t >= 0 && t <= 10) {
+			return k * (float) (1.0 + 0.6 * Math.sin(Math.PI * t / 10.0));
 		}
-		return (float) (1.0 + 0.6 * Math.sin(Math.PI * t / 10.0));
+		if (s.kind == S_DODGE && t >= 0 && t <= AntManConfig.DODGE_TICKS) {
+			// the Shrink Dodge: down to full size in 2 ticks, held, back up over the last 3
+			float base = AntMan.scaleAt(AntMan.state(p), now) * k;
+			double e = t < 2 ? t / 2.0 : t > AntManConfig.DODGE_TICKS - 3 ? (AntManConfig.DODGE_TICKS - t) / 3.0 : 1.0;
+			return (float) (k * Math.pow(1.0 / Math.max(1.0, base), e));
+		}
+		return k;
 	}
 
 	// ---------------------------------------------------------------- shared
@@ -143,7 +171,7 @@ public final class AntManAbilities {
 	}
 
 	private static float dmg(ServerPlayer p, float base) {
-		return base + (AntMan.scott(p) ? AntManConfig.SCOTT_BONUS : 0f);
+		return base + (AntMan.scott(p) ? AntManConfig.SCOTT_BONUS : 0f) + (surging(p) ? AntManConfig.SURGE_DAMAGE : 0f);
 	}
 
 	private static ServerLevel level(ServerPlayer p) {
@@ -202,7 +230,11 @@ public final class AntManAbilities {
 
 	public static void r(ServerPlayer p, boolean shift) {
 		if (AntMan.giant(p)) {
-			swat(p);
+			if (shift) {
+				hammerFist(p);
+			} else {
+				swat(p);
+			}
 		} else if (shift) {
 			pymDisc(p);
 		} else if (AntMan.tiny(p)) {
@@ -339,8 +371,12 @@ public final class AntManAbilities {
 	// ---------------------------------------------------------------- G
 
 	public static void g(ServerPlayer p, boolean shift) {
-		if (AntMan.giant(p) && !shift) {
-			stomp(p);
+		if (AntMan.giant(p)) {
+			if (shift) {
+				faultLine(p);
+			} else {
+				stomp(p);
+			}
 		} else if (shift) {
 			sting(p);
 		} else {
@@ -426,6 +462,8 @@ public final class AntManAbilities {
 			} else {
 				barrage(p);
 			}
+		} else if (AntMan.giant(p)) {
+			grab(p);
 		} else {
 			distract(p);
 		}
@@ -523,6 +561,14 @@ public final class AntManAbilities {
 	// ---------------------------------------------------------------- X
 
 	public static void x(ServerPlayer p, boolean shift) {
+		if (AntMan.giant(p)) {
+			if (shift) {
+				titanDrop(p);
+			} else {
+				stride(p);
+			}
+			return;
+		}
 		if (shift) {
 			antony(p);
 		} else if (AntMan.giant(p)) {
@@ -614,7 +660,15 @@ public final class AntManAbilities {
 	// ---------------------------------------------------------------- C
 
 	public static void c(ServerPlayer p, boolean shift) {
-		if (shift || AntMan.giant(p)) {
+		if (AntMan.giant(p)) {
+			if (shift) {
+				punt(p);
+			} else {
+				ripHurl(p);
+			}
+			return;
+		}
+		if (shift) {
 			AntMan.say(p, "message.projecthero.antman.phase2", ChatFormatting.GRAY);
 			return;
 		}
@@ -669,6 +723,14 @@ public final class AntManAbilities {
 	// ---------------------------------------------------------------- V
 
 	public static void v(ServerPlayer p, boolean shift) {
+		if (AntMan.giant(p)) {
+			if (shift) {
+				shrinkDodge(p);
+			} else {
+				sizeSurge(p);
+			}
+			return;
+		}
 		if (shift) {
 			for (AntEntity a : AntEntity.summonsOf(p, 64)) {
 				if (a.mode() != AntEntity.MODE_MOUNT || !a.isVehicle()) {
@@ -703,6 +765,457 @@ public final class AntManAbilities {
 		AntMan.say(p, "message.projecthero.antman.commanded", ChatFormatting.GOLD, n);
 	}
 
+	// ---------------------------------------------------------------- Giant-Man's full key set (v0.18.11 round 3)
+
+	/** {@code atHank} blocks at Hank's 3x, growing with his size. */
+	private static double reach(ServerPlayer p, double atHank) {
+		return atHank * p.getScale() / 3.0;
+	}
+
+	private static Vec3 flat(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		Vec3 f = new Vec3(look.x, 0, look.z);
+		return f.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0f, p.getYRot()) : f.normalize();
+	}
+
+	/** The nearest enemy in front of him within {@code r}. */
+	private static LivingEntity frontEnemy(ServerPlayer p, double r) {
+		Vec3 f = flat(p);
+		LivingEntity best = null;
+		double bd = Double.MAX_VALUE;
+		for (LivingEntity e : enemies(p, p.position(), r)) {
+			Vec3 to = e.position().subtract(p.position());
+			Vec3 tf = new Vec3(to.x, 0, to.z);
+			if (tf.lengthSqr() > 1.0e-4 && tf.normalize().dot(f) < 0.3) {
+				continue;
+			}
+			double d = to.lengthSqr();
+			if (d < bd) {
+				bd = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/** The top of the ground near {@code c} (within a few blocks up or down). */
+	private static Vec3 ground(ServerPlayer p, Vec3 c) {
+		ServerLevel l = level(p);
+		net.minecraft.core.BlockPos.MutableBlockPos m = new net.minecraft.core.BlockPos.MutableBlockPos();
+		int x = net.minecraft.util.Mth.floor(c.x), z = net.minecraft.util.Mth.floor(c.z), y0 = net.minecraft.util.Mth.floor(c.y);
+		for (int y = y0 + 3; y >= y0 - 6; y--) {
+			m.set(x, y, z);
+			if (!l.getBlockState(m).getCollisionShape(l, m).isEmpty() && l.getBlockState(m.above()).getCollisionShape(l, m.above()).isEmpty()) {
+				return new Vec3(c.x, y + 1, c.z);
+			}
+		}
+		return c;
+	}
+
+	private static BlockState groundState(ServerPlayer p, Vec3 c) {
+		BlockState s = level(p).getBlockState(net.minecraft.core.BlockPos.containing(c.x, c.y - 0.5, c.z));
+		return s.isAir() || !s.getFluidState().isEmpty() ? net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState() : s;
+	}
+
+	/** Bits of the ground thrown straight up (particles only: the terrain is never changed). */
+	private static void popBlocks(ServerPlayer p, Vec3 c, double r, int n) {
+		ServerLevel l = level(p);
+		BlockParticleOption opt = new BlockParticleOption(ParticleTypes.BLOCK, groundState(p, c));
+		for (int i = 0; i < n; i++) {
+			double dx = (p.getRandom().nextDouble() - 0.5) * 2 * r, dz = (p.getRandom().nextDouble() - 0.5) * 2 * r;
+			l.sendParticles(opt, c.x + dx, c.y + 0.1, c.z + dz, 0, dx * 0.08, 0.45 + p.getRandom().nextDouble() * 0.45, dz * 0.08, 1.0);
+		}
+	}
+
+	/** Giant Shift+R: both fists overhead and down on one target. */
+	private static void hammerFist(ServerPlayer p) {
+		if (!ready(p, HAMMER)) {
+			return;
+		}
+		LivingEntity t = target(p, reach(p, 6.0));
+		if (t == null) {
+			t = frontEnemy(p, reach(p, 5.0));
+		}
+		cooldown(p, HAMMER, AntManConfig.HAMMER_COOLDOWN);
+		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		p.swing(net.minecraft.world.InteractionHand.OFF_HAND, true);
+		Vec3 at = t != null ? t.position() : ground(p, p.position().add(flat(p).scale(reach(p, 3.0))));
+		if (t != null) {
+			hit(p, t, dmg(p, AntManConfig.HAMMER_DAMAGE), flat(p).scale(0.3).add(0, -0.4, 0));
+		}
+		groundBurst(p, at, reach(p, 1.6));
+		popBlocks(p, at, reach(p, 1.0), 24);
+		level(p).sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.3, at.z, 2, 0.4, 0.1, 0.4, 0);
+		sound(p, SoundEvents.ANVIL_LAND, 0.9f, 0.5f);
+		sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 0.7f);
+		shake(p, 10);
+	}
+
+	/** Giant Shift+G: a stomp that splits the ground in a line in front of him. */
+	private static void faultLine(ServerPlayer p) {
+		if (!ready(p, FAULT) || SESSIONS.containsKey(p.getUUID())) {
+			return;
+		}
+		cooldown(p, FAULT, AntManConfig.FAULT_COOLDOWN);
+		Session s = new Session(S_FAULT, p.level().getGameTime());
+		s.at = p.position();
+		s.dir = flat(p);
+		SESSIONS.put(p.getUUID(), s);
+		groundBurst(p, p.position(), reach(p, 1.4));
+		sound(p, SoundEvents.RAVAGER_STEP, 1.6f, 0.4f);
+		sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.7f, 0.5f);
+		shake(p, 12);
+	}
+
+	private static void tickFault(ServerPlayer p, Session s, long t) {
+		double len = reach(p, AntManConfig.FAULT_LENGTH);
+		if (t >= 1 && t <= 10) {
+			Vec3 c = ground(p, s.at.add(s.dir.scale(len * t / 10.0)));
+			popBlocks(p, c, 0.6 + reach(p, 0.3), 14);
+			level(p).sendParticles(ParticleTypes.CLOUD, c.x, c.y + 0.1, c.z, 4, 0.4, 0.05, 0.4, 0.03);
+			if (t % 2 == 0) {
+				level(p).sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + 0.2, c.z, 1, 0, 0, 0, 0);
+				level(p).playSound(null, c.x, c.y, c.z, SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 1.2f, 0.6f);
+			}
+			for (LivingEntity e : enemies(p, c, 1.2 + reach(p, 0.6))) {
+				if (s.struck.add(e.getId())) {
+					hit(p, e, dmg(p, AntManConfig.FAULT_DAMAGE), s.dir.scale(0.3).add(0, 1.1, 0));
+				}
+			}
+		}
+		if (t > 10) {
+			s.done = true;
+		}
+	}
+
+	/** Giant Shift+X: up high, then down hard; the crater's shockwave hits everything round him. */
+	private static void titanDrop(ServerPlayer p) {
+		if (!ready(p, DROP) || SESSIONS.containsKey(p.getUUID())) {
+			return;
+		}
+		cooldown(p, DROP, AntManConfig.DROP_COOLDOWN);
+		AbilityHelpers.launchSelf(p, flat(p).scale(0.4).add(0, 1.5, 0));
+		SESSIONS.put(p.getUUID(), new Session(S_DROP, p.level().getGameTime()));
+		groundBurst(p, p.position(), reach(p, 1.0));
+		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.5f);
+		sound(p, SoundEvents.RAVAGER_STEP, 1.4f, 0.4f);
+	}
+
+	private static void tickDrop(ServerPlayer p, Session s, long t) {
+		Vec3 v = p.getDeltaMovement();
+		if (s.hits == 0 && t >= 8 && v.y < 0.1) {
+			s.hits = 1; // the slam down
+			AbilityHelpers.launchSelf(p, new Vec3(v.x * 0.5, -2.2, v.z * 0.5));
+			trail(p, 14);
+			sound(p, SoundEvents.PHANTOM_SWOOP, 1.2f, 0.5f);
+		}
+		if (t > 4 && (p.onGround() || p.isInWater() || t > 80)) {
+			double r = reach(p, AntManConfig.DROP_RADIUS);
+			Vec3 c = p.position();
+			for (LivingEntity e : enemies(p, c, r)) {
+				Vec3 out = e.position().subtract(c);
+				Vec3 f = new Vec3(out.x, 0, out.z);
+				f = f.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : f.normalize();
+				double k = 0.5 + 0.5 * (1.0 - Math.min(1.0, out.length() / r));
+				hit(p, e, dmg(p, AntManConfig.DROP_DAMAGE), f.scale(1.3 * k).add(0, 0.9 * k, 0));
+			}
+			groundBurst(p, c, r * 0.5);
+			dustRing(p, c, r * 0.5, 28);
+			dustRing(p, c, r * 0.9, 40);
+			for (int i = 0; i < 3; i++) {
+				popBlocks(p, c, r * (0.3 + 0.25 * i), 24);
+			}
+			level(p).sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 0.3, c.z, 1, 0, 0, 0, 0);
+			sound(p, SoundEvents.GENERIC_EXPLODE.value(), 1.5f, 0.5f);
+			sound(p, SoundEvents.ANVIL_LAND, 1.0f, 0.4f);
+			shake(p, 30);
+			s.done = true;
+		}
+	}
+
+	/** Giant Shift+C: a kick that sends one target flying. */
+	private static void punt(ServerPlayer p) {
+		if (!ready(p, PUNT)) {
+			return;
+		}
+		LivingEntity t = target(p, reach(p, 5.5));
+		if (t == null) {
+			t = frontEnemy(p, reach(p, 4.5));
+		}
+		if (t == null) {
+			AntMan.say(p, "message.projecthero.antman.no_target", ChatFormatting.GRAY);
+			return;
+		}
+		cooldown(p, PUNT, AntManConfig.PUNT_COOLDOWN);
+		hit(p, t, dmg(p, AntManConfig.PUNT_DAMAGE), flat(p).scale(3.2).add(0, 1.4, 0));
+		Vec3 at = t.position().add(0, t.getBbHeight() * 0.5, 0);
+		level(p).sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level(p).sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 20, 0.4, 0.4, 0.4, 0.4);
+		dustRing(p, ground(p, at), reach(p, 1.0), 16);
+		sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.5f);
+		sound(p, SoundEvents.RAVAGER_ATTACK, 0.9f, 0.6f);
+		shake(p, 6);
+	}
+
+	/** Giant Z: pick a mob up overhead and hurl it; it hits when it lands. */
+	private static void grab(ServerPlayer p) {
+		if (!ready(p, GRAB) || SESSIONS.containsKey(p.getUUID())) {
+			return;
+		}
+		LivingEntity t = target(p, reach(p, 6.0));
+		if (t == null) {
+			t = frontEnemy(p, reach(p, 4.5));
+		}
+		if (t == null) {
+			AntMan.say(p, "message.projecthero.antman.no_target", ChatFormatting.GRAY);
+			return;
+		}
+		if (t.getBbHeight() > p.getBbHeight() * 0.6f || t instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) {
+			AntMan.say(p, "message.projecthero.antman.too_heavy", ChatFormatting.GRAY);
+			return;
+		}
+		cooldown(p, GRAB, AntManConfig.GRAB_COOLDOWN);
+		Session s = new Session(S_GRAB, p.level().getGameTime());
+		s.targetId = t.getId();
+		SESSIONS.put(p.getUUID(), s);
+		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		sound(p, SoundEvents.RAVAGER_ATTACK, 0.8f, 0.7f);
+	}
+
+	private static Vec3 overhead(ServerPlayer p) {
+		return p.position().add(0, p.getBbHeight() * 1.02, 0).add(flat(p).scale(reach(p, 0.35)));
+	}
+
+	private static void tickGrab(ServerPlayer p, Session s, long t) {
+		Entity e = p.level().getEntity(s.targetId);
+		if (!(e instanceof LivingEntity le) || !le.isAlive()) {
+			s.done = true;
+			return;
+		}
+		if (t < AntManConfig.GRAB_HOLD) {
+			// lifted up over his head, held still
+			Vec3 from = le.position(), to = overhead(p);
+			Vec3 at = t < 4 ? from.add(to.subtract(from).scale(0.5)) : to;
+			le.teleportTo(at.x, at.y, at.z);
+			le.setDeltaMovement(Vec3.ZERO);
+			le.resetFallDistance();
+			le.hurtMarked = true;
+			return;
+		}
+		if (t == AntManConfig.GRAB_HOLD) {
+			le.setDeltaMovement(p.getLookAngle().scale(2.4).add(0, 0.45, 0));
+			le.hurtMarked = true;
+			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
+			return;
+		}
+		level(p).sendParticles(ParticleTypes.CLOUD, le.getX(), le.getY() + le.getBbHeight() * 0.5, le.getZ(), 1, 0.1, 0.1, 0.1, 0);
+		if (t > AntManConfig.GRAB_HOLD + 2 && (le.onGround() || le.horizontalCollision || le.isInWater() || t > AntManConfig.GRAB_HOLD + 40)) {
+			AbilityHelpers.hurtBurst(p, le, dmg(p, AntManConfig.GRAB_DAMAGE));
+			for (LivingEntity o : enemies(p, le.position(), 2.5)) {
+				if (o != le) {
+					hit(p, o, dmg(p, AntManConfig.GRAB_DAMAGE) * 0.5f, o.position().subtract(le.position()).multiply(1, 0, 1).normalize().scale(0.6).add(0, 0.4, 0));
+				}
+			}
+			groundBurst(p, le.position(), 1.5);
+			level(p).sendParticles(ParticleTypes.EXPLOSION, le.getX(), le.getY() + 0.3, le.getZ(), 1, 0, 0, 0, 0);
+			level(p).playSound(null, le.getX(), le.getY(), le.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.6f, 0.8f);
+			shake(p, 8);
+			s.done = true;
+		}
+	}
+
+	/** Giant C: tear a slab of ground up and throw it. */
+	private static void ripHurl(ServerPlayer p) {
+		if (!ready(p, RIP) || SESSIONS.containsKey(p.getUUID())) {
+			return;
+		}
+		cooldown(p, RIP, AntManConfig.RIP_COOLDOWN);
+		Session s = new Session(S_RIP, p.level().getGameTime());
+		s.at = ground(p, p.position().add(flat(p).scale(reach(p, 1.4))));
+		s.block = groundState(p, s.at);
+		s.dir = s.at;
+		SESSIONS.put(p.getUUID(), s);
+		groundBurst(p, s.at, reach(p, 1.0));
+		popBlocks(p, s.at, reach(p, 0.8), 30);
+		p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+		sound(p, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, 1.0f, 0.5f);
+		sound(p, SoundEvents.GRAVEL_BREAK, 1.4f, 0.5f);
+		shake(p, 8);
+	}
+
+	/** The slab: a 2x2 of its own block (falling-block entities moved by hand, never placed), with a little rubble trailing. */
+	private static void boulder(ServerPlayer p, Session s, Vec3 c) {
+		ServerLevel l = level(p);
+		if (s.queue.isEmpty()) {
+			for (int i = 0; i < 4; i++) {
+				var fb = net.minecraft.world.entity.EntityType.FALLING_BLOCK.create(l);
+				if (fb == null) {
+					continue;
+				}
+				net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+				tag.put("BlockState", net.minecraft.nbt.NbtUtils.writeBlockState(s.block));
+				tag.putInt("Time", 1);
+				tag.putBoolean("DropItem", false);
+				tag.putBoolean("HurtEntities", false);
+				tag.putBoolean("NoGravity", true);
+				fb.load(tag);
+				fb.setNoGravity(true);
+				fb.noPhysics = true; // never lands, so never places its block: the session moves it and discards it
+				fb.moveTo(c.x, c.y, c.z);
+				l.addFreshEntity(fb);
+				s.queue.add(fb.getId());
+			}
+		}
+		double h = 0.5;
+		for (int i = 0; i < s.queue.size(); i++) {
+			Entity fb = l.getEntity(s.queue.get(i));
+			if (fb != null) {
+				Vec3 at = c.add(i % 2 == 0 ? -h : h, -0.5, i < 2 ? -h : h);
+				fb.noPhysics = true;
+				fb.setDeltaMovement(Vec3.ZERO);
+				fb.setPos(at.x, at.y, at.z);
+				// falling blocks only send their position every 20 ticks: send it every tick so the slab flies smoothly
+				l.getChunkSource().broadcast(fb, new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(fb));
+			}
+		}
+		if (p.getRandom().nextInt(2) == 0) {
+			l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s.block), c.x, c.y - 0.5, c.z, 4, 0.5, 0.3, 0.5, 0.0);
+		}
+	}
+
+	private static void dropBoulder(ServerPlayer p, Session s) {
+		for (int id : s.queue) {
+			Entity fb = level(p).getEntity(id);
+			if (fb != null) {
+				fb.discard();
+			}
+		}
+		s.queue.clear();
+	}
+
+	private static void tickRip(ServerPlayer p, Session s, long t) {
+		if (t < 8) {
+			Vec3 to = overhead(p);
+			Vec3 at = s.dir.add(to.subtract(s.dir).scale(t / 7.0));
+			boulder(p, s, at);
+			s.at = at;
+			return;
+		}
+		if (t == 8) {
+			s.at = overhead(p);
+			// onto the nearest thing in front, in an arc; with nothing there, along his look
+			LivingEntity aim = target(p, 40.0);
+			if (aim == null) {
+				aim = frontEnemy(p, reach(p, 14.0));
+			}
+			if (aim != null) {
+				Vec3 to = aim.position().add(0, aim.getBbHeight() * 0.5, 0).subtract(s.at);
+				double d = Math.sqrt(to.x * to.x + to.z * to.z), speed = 1.5, ticks = Math.max(4.0, d / speed);
+				s.vel = new Vec3(to.x / ticks, (to.y + 0.5 * 0.06 * ticks * ticks) / ticks, to.z / ticks);
+			} else {
+				s.vel = p.getLookAngle().scale(1.8).add(0, 0.25, 0);
+			}
+			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.4f);
+		}
+		s.vel = s.vel.add(0, -0.06, 0);
+		Vec3 next = s.at.add(s.vel);
+		var hitBlock = p.level().clip(new net.minecraft.world.level.ClipContext(s.at, next, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+				net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+		boolean struck = hitBlock.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+		Vec3 end = struck ? hitBlock.getLocation() : next;
+		if (!struck) {
+			for (LivingEntity e : enemies(p, end, 0.8 + reach(p, 0.45))) {
+				struck = true;
+				break;
+			}
+		}
+		if (struck || t > 8 + 60) {
+			double r = reach(p, 3.0);
+			for (LivingEntity e : enemies(p, end, r)) {
+				Vec3 out = e.position().subtract(end).multiply(1, 0, 1);
+				out = out.lengthSqr() < 1.0e-4 ? s.vel.multiply(1, 0, 1).normalize() : out.normalize();
+				hit(p, e, dmg(p, AntManConfig.RIP_DAMAGE), out.scale(0.9).add(0, 0.6, 0));
+			}
+			level(p).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s.block), end.x, end.y, end.z, 80, r * 0.4, 0.4, r * 0.4, 0.3);
+			level(p).sendParticles(ParticleTypes.EXPLOSION, end.x, end.y + 0.3, end.z, 3, r * 0.3, 0.2, r * 0.3, 0);
+			dustRing(p, end, r * 0.7, 24);
+			level(p).playSound(null, end.x, end.y, end.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.1f, 0.6f);
+			level(p).playSound(null, end.x, end.y, end.z, SoundEvents.GRAVEL_BREAK, SoundSource.PLAYERS, 1.6f, 0.5f);
+			shake(p, 12);
+			dropBoulder(p, s);
+			s.done = true;
+			return;
+		}
+		s.at = next;
+		boulder(p, s, next);
+	}
+
+	/** Giant V: one step bigger for ten seconds; harder hits, and the Blue burns three times as fast. */
+	private static void sizeSurge(ServerPlayer p) {
+		if (!ready(p, SURGE_ID)) {
+			return;
+		}
+		float k = AntMan.scott(p) ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK;
+		if (!AntMan.fits(p, p.getScale() * k)) {
+			AntMan.say(p, "message.projecthero.antman.no_room", ChatFormatting.GRAY);
+			return;
+		}
+		cooldown(p, SURGE_ID, AntManConfig.SURGE_COOLDOWN);
+		SURGE.put(p.getUUID(), p.level().getGameTime());
+		trail(p, 10);
+		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
+		level(p).sendParticles(AntMan.BLUE, c.x, c.y, c.z, 60, p.getBbWidth(), p.getBbHeight() * 0.5, p.getBbWidth(), 0);
+		dustRing(p, p.position(), reach(p, 2.0), 32);
+		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 0.5f);
+		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.4f);
+		shake(p, 10);
+		AntMan.say(p, "message.projecthero.antman.surge", ChatFormatting.AQUA);
+	}
+
+	/** Giant Shift+V: snap down to full size for half a second (hits miss him), then back up. */
+	private static void shrinkDodge(ServerPlayer p) {
+		if (!ready(p, DODGE) || SESSIONS.containsKey(p.getUUID())) {
+			return;
+		}
+		if (!AntMan.spend(p, true, AntManConfig.DODGE_COST)) {
+			return;
+		}
+		cooldown(p, DODGE, AntManConfig.DODGE_COOLDOWN);
+		SESSIONS.put(p.getUUID(), new Session(S_DODGE, p.level().getGameTime()));
+		trail(p, AntManConfig.DODGE_TICKS + 6);
+		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
+		level(p).sendParticles(AntMan.RED, c.x, c.y, c.z, 30, p.getBbWidth() * 0.5, p.getBbHeight() * 0.4, p.getBbWidth() * 0.5, 0);
+		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.6f);
+	}
+
+	/** The Shrink Dodge is running: hits miss him. */
+	public static boolean dodging(ServerPlayer p) {
+		Session s = SESSIONS.get(p.getUUID());
+		return s != null && s.kind == S_DODGE && p.level().getGameTime() - s.start <= AntManConfig.DODGE_TICKS;
+	}
+
+	/** The Size Surge is on (server). */
+	public static boolean surging(ServerPlayer p) {
+		Long start = SURGE.get(p.getUUID());
+		return start != null && AntMan.giant(p) && p.level().getGameTime() - start <= AntManConfig.SURGE_TICKS;
+	}
+
+	private static float surgeFactor(ServerPlayer p, long now) {
+		Long start = SURGE.get(p.getUUID());
+		if (start == null || !AntMan.giant(p)) {
+			return 1f;
+		}
+		long t = now - start;
+		if (t < 0 || t > AntManConfig.SURGE_TICKS) {
+			return 1f;
+		}
+		float k = AntMan.scott(p) ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK;
+		double e = Math.min(1.0, Math.min(t / 6.0, (AntManConfig.SURGE_TICKS - t) / 6.0));
+		return (float) Math.pow(k, e);
+	}
+
 	// ---------------------------------------------------------------- the running moves
 
 	static void tick(ServerPlayer p) {
@@ -710,12 +1223,25 @@ public final class AntManAbilities {
 		if (now % 20 == 0) {
 			tickDiscs(p.serverLevel());
 		}
+		Long surge = SURGE.get(p.getUUID());
+		if (surge != null && (now - surge > AntManConfig.SURGE_TICKS || !AntMan.giant(p))) {
+			SURGE.remove(p.getUUID());
+		}
 		Session s = SESSIONS.get(p.getUUID());
 		if (s == null) {
 			return;
 		}
 		long t = now - s.start;
 		switch (s.kind) {
+			case S_FAULT -> tickFault(p, s, t);
+			case S_DROP -> tickDrop(p, s, t);
+			case S_GRAB -> tickGrab(p, s, t);
+			case S_RIP -> tickRip(p, s, t);
+			case S_DODGE -> {
+				if (t >= AntManConfig.DODGE_TICKS) {
+					s.done = true;
+				}
+			}
 			case S_STRIKE -> tickStrike(p, s, t);
 			case S_LEAP -> {
 				if (t > 4 && (p.onGround() || p.isInWater() || t > 60)) {
@@ -774,6 +1300,9 @@ public final class AntManAbilities {
 		}
 		if (s.done) {
 			SESSIONS.remove(p.getUUID(), s);
+			if (s.kind == S_RIP) {
+				dropBoulder(p, s);
+			}
 		}
 	}
 

@@ -84,6 +84,33 @@ public final class AntManConfig {
 	public static final float STRIDE_DAMAGE = 12f;
 	public static final int STRIDE_COOLDOWN = 100;
 
+	// v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"): Giant-Man's full key set. Radii are at Hank's 3x and
+	// grow with the scale, like the Stomp's.
+	public static final float HAMMER_DAMAGE = 16f;
+	public static final int HAMMER_COOLDOWN = 100;
+	public static final float FAULT_DAMAGE = 15f;
+	public static final int FAULT_COOLDOWN = 180;
+	public static final double FAULT_LENGTH = 12.0;
+	public static final float DROP_DAMAGE = 15f;
+	public static final int DROP_COOLDOWN = 200;
+	public static final double DROP_RADIUS = 8.0;
+	public static final float PUNT_DAMAGE = 14f;
+	public static final int PUNT_COOLDOWN = 120;
+	public static final int SURGE_COOLDOWN = 400;
+	public static final int SURGE_TICKS = 200;
+	public static final float SURGE_DAMAGE = 2f;
+	public static final float SURGE_BURN = 3f;
+	public static final float SURGE_HANK = 4f / 3f;
+	public static final float SURGE_SCOTT = 1.3f;
+	public static final int DODGE_COOLDOWN = 160;
+	public static final float DODGE_COST = 3f;
+	public static final int DODGE_TICKS = 10;
+	public static final float GRAB_DAMAGE = 15f;
+	public static final int GRAB_COOLDOWN = 160;
+	public static final int GRAB_HOLD = 12;
+	public static final float RIP_DAMAGE = 15f;
+	public static final int RIP_COOLDOWN = 200;
+
 	/** Scott's suit hits for this much more on every move. */
 	public static final float SCOTT_BONUS = 1f;
 	public static final int HANK_ANTS = 4;

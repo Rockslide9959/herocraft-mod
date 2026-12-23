@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode;
+	private static boolean skinsMode, giantMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -73,6 +73,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			String[] lines = Files.readString(flag).trim().split("\\R");
 			out = new File(lines[0].trim());
 			skinsMode = lines.length > 1 && lines[1].trim().equals("skins");
+			giantMode = lines.length > 1 && lines[1].trim().equals("giant");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -455,6 +456,78 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		System.out.println("[HARNESS] skins plan length " + (t + 6) + " ticks");
 	}
 
+	/** Cows in front of him as stand-in targets (peaceful has no hostiles); Resistance so they live through the hits. */
+	private static void cows(Minecraft mc, double[][] at) {
+		server(mc, p -> {
+			ServerLevel l = p.serverLevel();
+			for (var c : l.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, p.getBoundingBox().inflate(60))) {
+				c.discard();
+			}
+			for (double[] a : at) {
+				var c = net.minecraft.world.entity.EntityType.COW.create(l);
+				Vec3 v = b(a[0], 0, a[1]);
+				c.moveTo(v.x, v.y, v.z, 0f, 0f);
+				c.setPersistenceRequired();
+				c.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 999999, 3, false, false));
+				l.addFreshEntity(c);
+			}
+		});
+	}
+
+	/** One move: cows placed, a moment, the key, filmed for {@code len} ticks from a fixed side camera; returns the next free tick. */
+	private static int move(Minecraft mc, int t, String name, double[][] targets, Consumer<ServerPlayer> key, int len, Vec3 camAt, Vec3 lookAt) {
+		at(t, () -> {
+			server(mc, p -> {
+				home(p);
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			});
+			cows(mc, targets);
+			cam(camAt, lookAt);
+		});
+		at(t + 8, () -> record(name, 400));
+		at(t + 12, () -> server(mc, key));
+		at(t + 12 + len / 3, () -> shot(mc, name));
+		at(t + 12 + len, () -> rec = null);
+		return t + 16 + len;
+	}
+
+	/** v0.18.11 round 3: Giant-Man's eight new moves (Hank, 3x), half speed. */
+	private static void planGiant(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(60);
+			skin(mc, "textures/entity/player/wide/steve.png", net.minecraft.client.resources.PlayerSkin.Model.WIDE);
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 20, () -> size(mc, AntManState.SIZE_GIANT));
+		at(t + 40, () -> cmd(mc, "tick rate 10"));
+		t += 44;
+		Vec3 side = b(15, 4.5, -5), mid = b(0, 2.5, -5);
+		double[][] one = { { 0, -3.5 } };
+		t = move(mc, t, "hammer_fist", one, p -> AntManAbilities.r(p, true), 24, b(11, 3.5, -1.5), b(0, 2.0, -2));
+		t = move(mc, t, "fault_line", new double[][] { { 0, -4 }, { 0.5, -7.5 }, { -0.5, -11 } }, p -> AntManAbilities.g(p, true), 30, side, b(0, 1.5, -6));
+		t = move(mc, t, "titan_drop", new double[][] { { 4, 2 }, { -4, 1 }, { 2, -5 }, { -3, -4 }, { 5, -2 } }, p -> AntManAbilities.x(p, true), 60,
+				b(17, 6, -2), b(0, 5, -1));
+		t = move(mc, t, "punt", one, p -> AntManAbilities.c(p, true), 30, b(16, 4, -8), b(0, 2, -9));
+		t = move(mc, t, "grab_throw", one, p -> AntManAbilities.z(p, false), 50, b(16, 5, -8), b(0, 3, -8));
+		t = move(mc, t, "rip_hurl", new double[][] { { 0, -13 }, { 1, -14 } }, p -> AntManAbilities.c(p, false), 46, b(16, 5, -7), b(0, 3, -7));
+		t = move(mc, t, "size_surge", new double[0][], p -> AntManAbilities.v(p, false), 30, b(14, 5, -3), b(0, 4, 0));
+		at(t, () -> server(mc, p -> {
+			AntMan.setSize(p, AntManState.SIZE_NORMAL);
+		}));
+		at(t + 10, () -> size(mc, AntManState.SIZE_GIANT));
+		t += 24;
+		t = move(mc, t, "shrink_dodge", new double[0][], p -> AntManAbilities.v(p, true), 22, b(11, 3.5, -2), b(0, 2.5, 0));
+		at(t, () -> cmd(mc, "tick rate 20"));
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] giant plan length " + (t + 6) + " ticks");
+	}
+
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
@@ -486,7 +559,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (skinsMode) {
+			if (giantMode) {
+				planGiant(mc);
+			} else if (skinsMode) {
 				planSkins(mc);
 			} else {
 				plan(mc);

@@ -20,7 +20,9 @@ public final class AntManGuide {
 			{ "Shift+Z", "pym_barrage" }, { "X", "pym_leap" }, { "Shift+X", "call_antony" }, { "C", "grow_uppercut" }, { "V", "ant_command" },
 			{ "Shift+V", "ant_recall" } };
 	static final String[][] TINY = { { "R", "bullet_punch" }, { "X", "zip" }, { "C", "pop_up" } };
-	static final String[][] GIANT = { { "R", "giant_swat" }, { "G", "stomp" }, { "X", "giant_stride" }, { "Shift+Z", "thunder_clap" } };
+	static final String[][] GIANT = { { "R", "giant_swat" }, { "Shift+R", "hammer_fist" }, { "G", "stomp" }, { "Shift+G", "fault_line" },
+			{ "Z", "grab_throw" }, { "Shift+Z", "thunder_clap" }, { "X", "giant_stride" }, { "Shift+X", "titan_drop" }, { "C", "rip_hurl" },
+			{ "Shift+C", "punt" }, { "V", "size_surge" }, { "Shift+V", "shrink_dodge" } };
 
 	private AntManGuide() {
 	}

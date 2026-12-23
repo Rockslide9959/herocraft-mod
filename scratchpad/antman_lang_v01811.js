@@ -46,6 +46,9 @@ const L = {
 	'message.projecthero.antman.no_red': 'Out of Red Pym Particles.',
 	'message.projecthero.antman.no_blue': 'Out of Blue Pym Particles.',
 	'message.projecthero.antman.no_room': 'No room to grow here.',
+	'message.projecthero.antman.too_heavy': 'Too big to pick up.',
+	'message.projecthero.antman.surge': 'Size Surge!',
+	'hud.projecthero.antman.surge': 'SURGE',
 	'message.projecthero.antman.no_target': 'Nothing to aim at.',
 	'message.projecthero.antman.too_big': 'Too big to ride an ant.',
 	'message.projecthero.antman.cooldown': '%s: %s s',
@@ -85,6 +88,14 @@ const MOVES = {
 	stomp: ['Stomp', 'Giant: a shockwave that knocks everything nearby off its feet. 15 damage.'],
 	giant_stride: ['Giant Stride', 'Giant: a long leap. The landing shakes the ground. 12 damage.'],
 	thunder_clap: ['Thunder Clap', 'Giant ultimate: a clap whose shockwave flattens a cone in front of you. 30 damage.'],
+	hammer_fist: ['Hammer Fist', 'Giant: both fists down on one target, with a burst of dust. 16 damage.'],
+	fault_line: ['Fault Line', 'Giant: a stomp that splits the ground 12 blocks ahead, throwing up rubble and launching everything on the line. 15 damage.'],
+	titan_drop: ['Titan Drop', 'Giant: leap high and crash down. The crater shockwave hits everything within 8 blocks. 15 damage.'],
+	punt: ['Punt', 'Giant: a huge kick that sends one target flying. 14 damage.'],
+	size_surge: ['Size Surge', 'Giant: one step bigger for 10 s (Hank 4x, Scott 6.5x) and +2 damage, but Blue burns 3x as fast.'],
+	shrink_dodge: ['Shrink Dodge', 'Giant: snap down to full size for half a second with afterimages. Hits miss you, then you grow back. 3 Red.'],
+	grab_throw: ['Grab & Throw', 'Giant: pick up a mob and hurl it. It takes 15 damage when it lands, and anything it lands on takes half.'],
+	rip_hurl: ['Rip & Hurl', 'Giant: tear up a slab of ground and throw it. 15 damage where it lands.'],
 };
 for (const [id, [n, d]] of Object.entries(MOVES)) { L['projecthero.antman.ability.' + id] = n; L['projecthero.antman.ability.' + id + '.desc'] = d; }
 const G = 'projecthero.guide.ant_man';
@@ -109,16 +120,16 @@ Object.assign(L, {
 	[G + '.tiny']: 'Tiny (H)',
 	[G + '.tiny.body']: 'You really are ant-sized: a tiny hitbox and camera. You take no fall damage and 40% of mob hits and arrows miss you, but your punches keep their full force.',
 	[G + '.giant']: 'Giant-Man (Shift+H)',
-	[G + '.giant.body']: 'You grow 3x (Hank) or 5x (Scott), with 16 more health, Resistance and long reach. You move slower, every step thuds, and your stomps shake the camera of anyone nearby. Needs room to grow.',
+	[G + '.giant.body']: 'You grow 3x (Hank) or 5x (Scott), with 16 more health, Resistance and long reach. You move slower, every step thuds, and your stomps shake the camera of anyone nearby. Needs room to grow. Every key, and every Shift key, has its own giant move.',
 	[G + '.helmet']: 'The helmet (N)',
 	[G + '.helmet.body']: 'N folds the helmet back into the collar so your face shows, and N again puts it back on.',
 	[G + '.afterimages']: 'Afterimages',
 	[G + '.afterimages.body']: 'Like in the films, shrinking, growing and every dash leave a trail of fading silver-blue copies of you along your path.',
 	[G + '.controls']: 'Moves (normal size)',
 	[G + '.controls_tiny']: 'Tiny changes',
-	[G + '.controls_giant']: 'Giant-Man changes',
+	[G + '.controls_giant']: 'Giant-Man keys',
 	[G + '.later']: 'Coming later',
-	[G + '.later.body']: "Antony's full flight upgrades, Tank Toss, Grab & Throw, Rip & Hurl, the Quantum Realm, Yellowjacket and the Wasp.",
+	[G + '.later.body']: "Antony's full flight upgrades, Tank Toss, the Quantum Realm, Yellowjacket and the Wasp.",
 });
 fs.mkdirSync('src/main/resources/assets/projecthero_antman/lang', { recursive: true });
 fs.writeFileSync('src/main/resources/assets/projecthero_antman/lang/en_us.json', JSON.stringify(L, null, 2) + '\n');

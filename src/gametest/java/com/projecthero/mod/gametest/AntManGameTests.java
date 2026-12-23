@@ -81,4 +81,19 @@ public class AntManGameTests implements FabricGameTest {
 		}
 		helper.succeed();
 	}
+	/** v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"): every Giant-Man key and Shift key has its own move. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void giantManHasAMoveOnEveryKey(GameTestHelper helper) {
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (com.projecthero.mod.hero.AbilitySlot slot : new com.projecthero.mod.hero.AbilitySlot[] { com.projecthero.mod.hero.AbilitySlot.SLOT_1,
+				com.projecthero.mod.hero.AbilitySlot.SLOT_2, com.projecthero.mod.hero.AbilitySlot.SLOT_3, com.projecthero.mod.hero.AbilitySlot.SLOT_4,
+				com.projecthero.mod.hero.AbilitySlot.SLOT_5, com.projecthero.mod.hero.AbilitySlot.SLOT_6 }) {
+			String[] ids = com.projecthero.mod.antman.AntManAbilityManager.idsOf(slot, AntManState.SIZE_GIANT);
+			helper.assertTrue(ids.length == 2 && ids[0] != null && ids[1] != null, slot + " has a plain and a Shift giant move");
+			helper.assertTrue(seen.add(ids[0]) && seen.add(ids[1]), slot + ": no move on two keys (" + ids[0] + ", " + ids[1] + ")");
+			helper.assertTrue(com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[0]) > 1
+					&& com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[1]) > 1, slot + ": both have a cooldown");
+		}
+		helper.succeed();
+	}
 }
