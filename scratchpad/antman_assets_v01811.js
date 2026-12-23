@@ -387,7 +387,7 @@ function paintSuit(key, slimArms) {
 	return cv;
 }
 for (const key of ['hank', 'scott']) {
-	for (const slim of [false, true]) save(paintSuit(key, slim), A + `textures/entity/antman/${key}_${slim ? 'slim' : 'wide'}.png`);
+	// v0.18.11: the suit skins are now the user's PlanetMinecraft skins (scratchpad/antman_pmc_skins_v01811.js); paintSuit is kept for the armour layer
 	// the worn armour's own layer (shown only off a player, e.g. on an armour stand): the skin's top half is the armour layout
 	const full = paintSuit(key, false), half = canvas(64, 32);
 	full.px.copy(half.px, 0, 0, 64 * 32 * 4);

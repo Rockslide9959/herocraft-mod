@@ -31,9 +31,19 @@ import net.minecraft.world.entity.player.Player;
  * the neck, the way the film's helmet retracts; with it away his own face and hair show.
  */
 public final class AntManRender {
+	/**
+	 * The user's PlanetMinecraft skins (user: "Use this skins for the suits please"), each in a wide and a slim cut by
+	 * {@code scratchpad/antman_pmc_skins_v01811.js}:
+	 * Hank Pym "Ant-Man | Avengers" by outofspace2, https://www.planetminecraft.com/skin/ant-man-avengers/ ;
+	 * Hank as Giant-Man "Giant-Man | Avengers" by outofspace2, https://www.planetminecraft.com/skin/giant-man-avengers/ ;
+	 * Scott Lang "Ant-Man" by DoctorBuster, https://www.planetminecraft.com/skin/ant-man-3394674/ (every size: no giant skin given).
+	 */
 	private static final ResourceLocation[] SKINS = {
 			ProjectHeroMod.id("textures/entity/antman/hank_wide.png"), ProjectHeroMod.id("textures/entity/antman/hank_slim.png"),
-			ProjectHeroMod.id("textures/entity/antman/scott_wide.png"), ProjectHeroMod.id("textures/entity/antman/scott_slim.png") };
+			ProjectHeroMod.id("textures/entity/antman/scott_wide.png"), ProjectHeroMod.id("textures/entity/antman/scott_slim.png"),
+			ProjectHeroMod.id("textures/entity/antman/hank_giant_wide.png"), ProjectHeroMod.id("textures/entity/antman/hank_giant_slim.png") };
+	/** Hank's Giant-Man skin takes over once he is this big, part-way through the grow (and gives way part-way back down). */
+	private static final float GIANT_SKIN_AT = 1.7f;
 
 	private static PlayerModel<LivingEntity> wide;
 	private static PlayerModel<LivingEntity> slim;
@@ -74,7 +84,14 @@ public final class AntManRender {
 
 	static ResourceLocation skin(Player p) {
 		boolean scott = AntManItems.suitWorn(p) == AntManState.SUIT_SCOTT;
-		return SKINS[(scott ? 2 : 0) + (slim(p) ? 1 : 0)];
+		int base = scott ? 2 : giantNow(p) ? 4 : 0;
+		return SKINS[base + (slim(p) ? 1 : 0)];
+	}
+
+	/** Hank is big enough for the Giant-Man skin right now (the eased scale, not the size he is heading to). */
+	static boolean giantNow(Player p) {
+		AntManState s = AntMan.peek(p);
+		return s != null && s.hasPower && p.level() != null && AntMan.scaleAt(s, p.level().getGameTime() + partial()) >= GIANT_SKIN_AT;
 	}
 
 	static PlayerModel<LivingEntity> model(boolean slimArms) {

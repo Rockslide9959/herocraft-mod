@@ -55,6 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
+	private static boolean skinsMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -69,7 +70,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			skinsMode = lines.length > 1 && lines[1].trim().equals("skins");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -381,6 +384,77 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		System.out.println("[HARNESS] plan length " + (t + 6) + " ticks");
 	}
 
+	/** Swaps the local player's skin (Steve, wide; Alex, slim) so the stills show the suit follows the wearer's arm cut. */
+	private static void skin(Minecraft mc, String path, net.minecraft.client.resources.PlayerSkin.Model model) {
+		try {
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			var fld = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			fld.setAccessible(true);
+			var sk = new net.minecraft.client.resources.PlayerSkin(net.minecraft.resources.ResourceLocation.withDefaultNamespace(path), null, null, null, model, true);
+			fld.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> sk);
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] skin swap failed: " + e);
+		}
+	}
+
+	private static void size(Minecraft mc, int size) {
+		server(mc, p -> {
+			AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			AntMan.setSize(p, size);
+			home(p);
+		});
+	}
+
+	/** v0.18.11 round 2 (the user's PlanetMinecraft skins): Hank normal and giant, Scott normal and giant, front / side / back. */
+	private static void planSkins(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(50);
+			skin(mc, "textures/entity/player/wide/steve.png", net.minecraft.client.resources.PlayerSkin.Model.WIDE);
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		t = angles(mc, t + 22, "hank", 3.0, 1.1);
+		at(t, () -> size(mc, AntManState.SIZE_GIANT));
+		t = angles(mc, t + 30, "hank_giant", 9.5, 3.2);
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 2, () -> suit(mc, AntManState.SUIT_SCOTT));
+		t = angles(mc, t + 30, "scott", 3.0, 1.1);
+		at(t, () -> size(mc, AntManState.SIZE_GIANT));
+		t = angles(mc, t + 30, "scott_giant", 15.0, 5.0);
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		// Alex (slim arms): the slim cut of each suit
+		at(t + 4, () -> skin(mc, "textures/entity/player/slim/alex.png", net.minecraft.client.resources.PlayerSkin.Model.SLIM));
+		at(t + 6, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 26, () -> cam(b(0, 1.1, -3.0), b(0, 0.95, 0)));
+		at(t + 32, () -> shot(mc, "hank_slim_front"));
+		at(t + 34, () -> suit(mc, AntManState.SUIT_SCOTT));
+		at(t + 50, () -> shot(mc, "scott_slim_front"));
+		at(t + 52, () -> skin(mc, "textures/entity/player/wide/steve.png", net.minecraft.client.resources.PlayerSkin.Model.WIDE));
+		at(t + 54, () -> suit(mc, AntManState.SUIT_HANK));
+		t += 76;
+		// Hank's grow and shrink at a quarter speed, three-quarter front: the afterimages switch to the Giant-Man skin with him
+		at(t, () -> {
+			cmd(mc, "tick rate 5");
+			cam(b(-6.5, 3.0, -7.5), b(0, 2.6, 0));
+		});
+		at(t + 3, () -> record("hank_giant_afterimages", 260));
+		at(t + 5, () -> size(mc, AntManState.SIZE_GIANT));
+		at(t + 5 + 2, () -> shot(mc, "hank_grow_mid"));
+		at(t + 22, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 22 + 2, () -> shot(mc, "hank_shrink_mid"));
+		at(t + 22 + 4, () -> shot(mc, "hank_shrink_late"));
+		at(t + 38, () -> rec = null);
+		t += 40;
+		at(t, () -> cmd(mc, "tick rate 20"));
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] skins plan length " + (t + 6) + " ticks");
+	}
+
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
@@ -412,7 +486,11 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			plan(mc);
+			if (skinsMode) {
+				planSkins(mc);
+			} else {
+				plan(mc);
+			}
 		}
 		if (s % 10 == 0) {
 			mc.getToasts().clear();
