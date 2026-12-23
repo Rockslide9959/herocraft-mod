@@ -90,8 +90,11 @@ public final class AntManHud {
 		} else if (s.size == AntManState.SIZE_GIANT) {
 			float base = AntMan.scaleOf(AntManState.SIZE_GIANT, s.suit);
 			boolean surge = p.getScale() > base * 1.1f; // v0.18.11: the Size Surge (V)
-			float shown = surge ? base * (s.suit == AntManState.SUIT_SCOTT ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK) : base;
-			String sx = Math.abs(shown - Math.round(shown)) < 0.05f ? String.valueOf(Math.round(shown)) : String.format(java.util.Locale.ROOT, "%.1f", shown);
+			float step = Math.min(s.suit == AntManState.SUIT_SCOTT ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK,
+					(float) (AntManConfig.SCALE_CEILING / base));
+			float shown = surge ? base * step : base;
+			// v0.18.11: his height in blocks (17 / 25, surging 22 / 29), not the scale
+			String sx = String.valueOf(Math.round(shown * 1.8f));
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.giant", sx).getString(), BLUE_TEXT));
 			if (surge) {
 				tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.antman.surge").getString(), BLUE_TEXT));

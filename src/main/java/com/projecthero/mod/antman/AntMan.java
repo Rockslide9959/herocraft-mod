@@ -369,9 +369,10 @@ public final class AntMan {
 			double scale = scaleOf(size, suit);
 			speed = AntManConfig.GIANT_SPEED;
 			jump = Math.sqrt(scale) - 1.0;
-			reach = (scale - 1.0) * 2.2;
-			blockReach = (scale - 1.0) * 1.5;
-			step = scale - 1.0;
+			// he looks down from his eyes at his height: reach about his height to touch what is at his feet
+			reach = scale * 1.8 * 1.1 - 3.0;
+			blockReach = scale * 1.8 - 3.5;
+			step = AntManConfig.GIANT_STEP_PER_SCALE * scale - 0.6;
 			health = AntManConfig.GIANT_HEALTH;
 		}
 		mod(player, Attributes.MOVEMENT_SPEED, SPEED_ID, speed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -522,7 +523,7 @@ public final class AntMan {
 		BlockState under = level.getBlockState(player.blockPosition().below());
 		float scale = player.getScale();
 		if (!under.isAir()) {
-			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, under), v.x, v.y + 0.1, v.z, (int) (10 * scale), 0.35 * scale, 0.05, 0.35 * scale, 0.1);
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, under), v.x, v.y + 0.1, v.z, (int) (10 * Math.min(scale, 4f)), 0.35 * scale, 0.05, 0.35 * scale, 0.1);
 		}
 		level.playSound(null, v.x, v.y, v.z, SoundEvents.RAVAGER_STEP, SoundSource.PLAYERS, 0.6f + 0.1f * scale, 0.5f);
 	}

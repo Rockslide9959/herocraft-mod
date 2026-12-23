@@ -183,7 +183,16 @@ public final class AntManAbilities {
 	}
 
 	/** What he is looking at, out to {@code range} blocks (his eyes are wherever his size puts them). */
+	/** How much bigger Giant-Man's moves are than at the old 3x: the square root of his size past it (1 below it). */
+	static double grow(ServerPlayer p) {
+		return Math.sqrt(Math.max(1.0, p.getScale() / AntManConfig.MOVE_BASE_SCALE));
+	}
+
 	private static LivingEntity target(ServerPlayer p, double range) {
+		// a giant looks down at his targets from his eyes: the aim reaches past his own height as well
+		if (p.getScale() > 1.5f) {
+			range += p.getEyeHeight() * 0.9;
+		}
 		LivingEntity t = AbilityHelpers.raycastEntity(p, range);
 		if (t instanceof AntEntity a && p.getUUID().equals(a.getOwnerUUID())) {
 			return null;
@@ -354,7 +363,7 @@ public final class AntManAbilities {
 		Vec3 look = p.getLookAngle();
 		Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
 		Vec3 c = p.position().add(flat.scale(scale * 0.8)).add(0, scale * 0.9, 0);
-		double r = AntManConfig.SWAT_RANGE * scale / 3.0;
+		double r = AntManConfig.SWAT_RANGE * grow(p);
 		for (LivingEntity e : enemies(p, c, r)) {
 			Vec3 to = e.position().subtract(p.position());
 			if (new Vec3(to.x, 0, to.z).normalize().dot(flat) < 0.1) {
@@ -438,7 +447,7 @@ public final class AntManAbilities {
 			return;
 		}
 		cooldown(p, STOMP, AntManConfig.STOMP_COOLDOWN);
-		double r = AntManConfig.STOMP_RADIUS * p.getScale() / 3.0;
+		double r = AntManConfig.STOMP_RADIUS * grow(p);
 		Vec3 c = p.position();
 		for (LivingEntity e : enemies(p, c, r)) {
 			Vec3 out = e.position().subtract(c);
@@ -539,7 +548,7 @@ public final class AntManAbilities {
 		float scale = p.getScale();
 		Vec3 look = p.getLookAngle();
 		Vec3 eye = p.position().add(0, scale * 1.2, 0);
-		double range = AntManConfig.CLAP_RANGE * scale / 3.0;
+		double range = AntManConfig.CLAP_RANGE * grow(p);
 		for (LivingEntity e : enemies(p, p.position(), range)) {
 			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
 			if (to.normalize().dot(look) < 0.55) {
@@ -619,7 +628,8 @@ public final class AntManAbilities {
 		}
 		cooldown(p, STRIDE, AntManConfig.STRIDE_COOLDOWN);
 		Vec3 look = p.getLookAngle();
-		AbilityHelpers.launchSelf(p, new Vec3(look.x, 0, look.z).normalize().scale(1.3).add(0, 0.9, 0));
+		double k = grow(p);
+		AbilityHelpers.launchSelf(p, new Vec3(look.x, 0, look.z).normalize().scale(1.3 * k).add(0, 0.9 * Math.sqrt(k), 0));
 		SESSIONS.put(p.getUUID(), new Session(S_STRIDE, p.level().getGameTime()));
 		sound(p, SoundEvents.RAVAGER_STEP, 1.2f, 0.4f);
 	}
@@ -769,7 +779,7 @@ public final class AntManAbilities {
 
 	/** {@code atHank} blocks at Hank's 3x, growing with his size. */
 	private static double reach(ServerPlayer p, double atHank) {
-		return atHank * p.getScale() / 3.0;
+		return atHank * grow(p);
 	}
 
 	private static Vec3 flat(ServerPlayer p) {
@@ -894,7 +904,7 @@ public final class AntManAbilities {
 			return;
 		}
 		cooldown(p, DROP, AntManConfig.DROP_COOLDOWN);
-		AbilityHelpers.launchSelf(p, flat(p).scale(0.4).add(0, 1.5, 0));
+		AbilityHelpers.launchSelf(p, flat(p).scale(0.4 * grow(p)).add(0, 1.5 * Math.sqrt(grow(p)), 0));
 		SESSIONS.put(p.getUUID(), new Session(S_DROP, p.level().getGameTime()));
 		groundBurst(p, p.position(), reach(p, 1.0));
 		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.5f);
@@ -947,7 +957,7 @@ public final class AntManAbilities {
 			return;
 		}
 		cooldown(p, PUNT, AntManConfig.PUNT_COOLDOWN);
-		hit(p, t, dmg(p, AntManConfig.PUNT_DAMAGE), flat(p).scale(3.2).add(0, 1.4, 0));
+		hit(p, t, dmg(p, AntManConfig.PUNT_DAMAGE), flat(p).scale(3.2 * Math.sqrt(grow(p))).add(0, 1.4, 0));
 		Vec3 at = t.position().add(0, t.getBbHeight() * 0.5, 0);
 		level(p).sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
 		level(p).sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 20, 0.4, 0.4, 0.4, 0.4);
@@ -1003,7 +1013,7 @@ public final class AntManAbilities {
 			return;
 		}
 		if (t == AntManConfig.GRAB_HOLD) {
-			le.setDeltaMovement(p.getLookAngle().scale(2.4).add(0, 0.45, 0));
+			le.setDeltaMovement(p.getLookAngle().scale(2.4 * Math.sqrt(grow(p))).add(0, 0.45, 0));
 			le.hurtMarked = true;
 			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
 			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
@@ -1111,10 +1121,10 @@ public final class AntManAbilities {
 			}
 			if (aim != null) {
 				Vec3 to = aim.position().add(0, aim.getBbHeight() * 0.5, 0).subtract(s.at);
-				double d = Math.sqrt(to.x * to.x + to.z * to.z), speed = 1.5, ticks = Math.max(4.0, d / speed);
+				double d = Math.sqrt(to.x * to.x + to.z * to.z), speed = 1.5 * Math.sqrt(grow(p)), ticks = Math.max(4.0, d / speed);
 				s.vel = new Vec3(to.x / ticks, (to.y + 0.5 * 0.06 * ticks * ticks) / ticks, to.z / ticks);
 			} else {
-				s.vel = p.getLookAngle().scale(1.8).add(0, 0.25, 0);
+				s.vel = p.getLookAngle().scale(1.8 * Math.sqrt(grow(p))).add(0, 0.25, 0);
 			}
 			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
 			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.4f);
@@ -1157,7 +1167,7 @@ public final class AntManAbilities {
 		if (!ready(p, SURGE_ID)) {
 			return;
 		}
-		float k = AntMan.scott(p) ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK;
+		float k = surgeStep(p);
 		if (!AntMan.fits(p, p.getScale() * k)) {
 			AntMan.say(p, "message.projecthero.antman.no_room", ChatFormatting.GRAY);
 			return;
@@ -1184,6 +1194,13 @@ public final class AntManAbilities {
 		AntManSounds.play(p, false, true);
 	}
 
+	/** The Size Surge's step (x1.3), held under vanilla's 16x ceiling: Hank 9.4x to 12.3x (22 blocks), Scott 13.9x to 16x (28.8). */
+	static float surgeStep(ServerPlayer p) {
+		float k = AntMan.scott(p) ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK;
+		float base = AntMan.scaleOf(AntManState.SIZE_GIANT, AntMan.scott(p) ? AntManState.SUIT_SCOTT : AntManState.SUIT_HANK);
+		return (float) Math.min(k, AntManConfig.SCALE_CEILING / base);
+	}
+
 	/** The Shrink Dodge is running: hits miss him. */
 	public static boolean dodging(ServerPlayer p) {
 		Session s = SESSIONS.get(p.getUUID());
@@ -1205,7 +1222,7 @@ public final class AntManAbilities {
 		if (t < 0 || t > AntManConfig.SURGE_TICKS) {
 			return 1f;
 		}
-		float k = AntMan.scott(p) ? AntManConfig.SURGE_SCOTT : AntManConfig.SURGE_HANK;
+		float k = surgeStep(p);
 		double e = Math.min(1.0, Math.min(t / 6.0, (AntManConfig.SURGE_TICKS - t) / 6.0));
 		return (float) Math.pow(k, e);
 	}
@@ -1243,13 +1260,12 @@ public final class AntManAbilities {
 			case S_LEAP -> {
 				if (t > 4 && (p.onGround() || p.isInWater() || t > 60)) {
 					AntMan.setSize(p, AntManState.SIZE_NORMAL);
-					dustRing(p, p.position(), 0.8, 16);
 					s.done = true;
 				}
 			}
 			case S_STRIDE -> {
 				if (t > 4 && (p.onGround() || t > 60)) {
-					double r = AntManConfig.STRIDE_RADIUS * p.getScale() / 3.0;
+					double r = AntManConfig.STRIDE_RADIUS * grow(p);
 					for (LivingEntity e : enemies(p, p.position(), r)) {
 						hit(p, e, dmg(p, AntManConfig.STRIDE_DAMAGE), e.position().subtract(p.position()).multiply(1, 0, 1).normalize().scale(0.7).add(0, 0.5, 0));
 					}
@@ -1395,8 +1411,9 @@ public final class AntManAbilities {
 
 	/** A short camera tremor for players near Giant-Man (the shake payload). */
 	static void shake(ServerPlayer p, int ticks) {
-		for (ServerPlayer other : level(p).getEntitiesOfClass(ServerPlayer.class, new AABB(p.blockPosition()).inflate(24))) {
-			float strength = (float) Math.max(0.15, 1.0 - other.distanceTo(p) / 24.0);
+		double range = 24.0 * Math.max(1.0, grow(p) * 1.2); // ~50 blocks for Hank at 17, like the Titan Shifter's 40
+		for (ServerPlayer other : level(p).getEntitiesOfClass(ServerPlayer.class, new AABB(p.blockPosition()).inflate(range))) {
+			float strength = (float) Math.max(0.15, 1.0 - other.distanceTo(p) / range);
 			net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(other,
 					new com.projecthero.mod.antman.network.AntManShakePayload(ticks, strength));
 		}

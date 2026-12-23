@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -78,6 +78,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			soundMode = lines.length > 1 && lines[1].trim().equals("sound");
 			overlayMode = lines.length > 1 && lines[1].trim().equals("overlay");
 			pixelMode = lines.length > 1 && lines[1].trim().equals("pixel");
+			gsizeMode = lines.length > 1 && lines[1].trim().equals("gsize");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -495,6 +496,90 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	private static String xyz(double x, double y, double z) {
+		Vec3 v = b(x, y, z);
+		return (int) Math.floor(v.x) + " " + (int) Math.floor(v.y) + " " + (int) Math.floor(v.z);
+	}
+
+	/** v0.18.11 round 8: Hank 17 blocks, Scott 25, next to a 10-block tower and a player-sized armour stand; the grows on film. */
+	private static void planGiantSize(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(60);
+			mc.options.renderDistance().set(8);
+			cmd(mc, "fill " + xyz(8, 0, -3) + " " + xyz(13, 9, 2) + " minecraft:stone_bricks hollow");
+			cmd(mc, "fill " + xyz(8, 3, -2) + " " + xyz(8, 7, 1) + " minecraft:glass");
+			cmd(mc, "fill " + xyz(7, 10, -4) + " " + xyz(14, 10, 3) + " minecraft:dark_oak_slab");
+			cmd(mc, "summon minecraft:armor_stand " + xyz(5, 0, -1).replace(" ", " ") + " {ShowArms:1b,Rotation:[180f,0f],ArmorItems:[{},{},{id:\"minecraft:iron_chestplate\",count:1},{id:\"minecraft:iron_helmet\",count:1}]}");
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 20, () -> size(mc, AntManState.SIZE_GIANT));
+		t += 50;
+		Vec3 hankCam = b(-6, 9, -36), hankLook = b(3, 8, 0);
+		at(t, () -> {
+			server(mc, p -> home(p));
+			cam(hankCam, hankLook);
+		});
+		at(t + 8, () -> shot(mc, "hank_17_blocks"));
+		at(t + 10, () -> cam(b(-22, 10, -24), b(4, 8, 0)));
+		at(t + 16, () -> shot(mc, "hank_17_three_quarter"));
+		at(t + 18, () -> {
+			cam(b(-8, 12, -44), b(3, 10, 0));
+			server(mc, p -> AntManAbilities.v(p, false));
+		});
+		at(t + 34, () -> shot(mc, "hank_surge_22_blocks"));
+		t += 420; // past the Size Surge's 20 s cooldown (one player films both suits)
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 2, () -> suit(mc, AntManState.SUIT_SCOTT));
+		at(t + 20, () -> size(mc, AntManState.SIZE_GIANT));
+		t += 50;
+		at(t, () -> {
+			server(mc, p -> home(p));
+			cam(b(-8, 13, -52), b(3, 12, 0));
+		});
+		at(t + 8, () -> shot(mc, "scott_25_blocks"));
+		at(t + 10, () -> cam(b(-32, 14, -34), b(4, 11, 0)));
+		at(t + 16, () -> shot(mc, "scott_25_three_quarter"));
+		at(t + 18, () -> {
+			cam(b(-10, 15, -58), b(3, 14, 0));
+			server(mc, p -> AntManAbilities.v(p, false));
+		});
+		at(t + 34, () -> shot(mc, "scott_surge_29_blocks"));
+		t += 230;
+		// the grows, a quarter speed: Hank, then Scott
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		t += 30;
+		for (int k = 0; k < 2; k++) {
+			String who = k == 0 ? "hank" : "scott";
+			Vec3 camAt = k == 0 ? b(-6, 9, -36) : b(-8, 13, -52), look = k == 0 ? b(3, 8, 0) : b(3, 12, 0);
+			if (k == 1) {
+				at(t, () -> suit(mc, AntManState.SUIT_SCOTT));
+				t += 24;
+			}
+			at(t, () -> {
+				cmd(mc, "tick rate 5");
+				server(mc, p -> {
+					AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+					home(p);
+				});
+				cam(camAt, look);
+			});
+			at(t + 3, () -> record(who + "_grow", 160));
+			at(t + 6, () -> server(mc, AntMan::toggleGiant));
+			at(t + 44, () -> rec = null);
+			at(t + 46, () -> cmd(mc, "tick rate 20"));
+			at(t + 48, () -> size(mc, AntManState.SIZE_NORMAL));
+			t += 70;
+		}
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	/** v0.18.11 round 7: the 1 px tiny form next to a block, both suits, then first person. */
 	private static void planPixel(Minecraft mc) {
 		int t = 0;
@@ -790,7 +875,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (pixelMode) {
+			if (gsizeMode) {
+				planGiantSize(mc);
+			} else if (pixelMode) {
 				planPixel(mc);
 			} else if (overlayMode) {
 				planOverlay(mc);

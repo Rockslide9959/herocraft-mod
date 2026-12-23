@@ -53,7 +53,7 @@ Run out of Red while tiny: nothing happens (you stay tiny until you unshrink). R
 | Look | silver-grey helmet with big round red lenses and antennae, red tunic with black belt and shoulder straps, black gloves and boots | the 2015 suit: chrome helmet with red eye lenses and mouth grille, dark red chest panels, black-and-grey armoured legs |
 | Armour | 6, toughness 1 | 8, toughness 2 |
 | Tiny scale | 0.035 (1 px tall) | 0.035 (1 px tall) |
-| Giant scale | 3.0 (≈5.4 blocks) | 5.0 (≈9 blocks) |
+| Giant scale | 9.44 (17 blocks) | 13.89 (25 blocks) |
 | Ants per summon | 4 | 6 |
 | Damage | the table below | +1 on every hit |
 
@@ -104,7 +104,9 @@ reach 1.5 blocks, **no fall damage**, **40% of mob melee and arrows miss**. Punc
 
 ### Giant-Man (Shift+H)
 
-Hank 3x, Scott 5x. +16 max health, Resistance I, walk -20% (but huge strides), step height +3, reach about your height.
+Hank 17 blocks tall (9.44x), Scott 25 (13.89x) (round 8, user: "make hanks giant man 17 blocks tall and scotts giant man 25 blocks
+tall"; were 3x and 5x). +16 max health, Resistance I, walk -20% (but huge strides), step height 0.45 x scale (4.2 / 6.25 blocks),
+entity reach about his height, block reach his height + 1, ground shake out to about 50 / 55 blocks.
 Every footstep shakes the ground (dust and a camera tremor for players within 16 blocks). Burns Blue.
 
 | Key | Move | Numbers |
@@ -119,11 +121,13 @@ Every footstep shakes the ground (dust and a camera tremor for players within 16
 | Shift+X | **Titan Drop**: leap high and slam down; crater shockwave within 8 blocks (harder near the middle) | 15, cd 10 s |
 | C | **Rip & Hurl**: tear up a slab of ground, lift it overhead and throw it; it bursts where it lands (3 blocks) | 15, cd 10 s |
 | Shift+C | **Punt**: a huge kick that launches one target far | 14, cd 6 s |
-| V | **Size Surge**: one step bigger for 10 s (Hank 3x to 4x, Scott 5x to 6.5x), +2 damage, Blue burns 3x as fast | cd 20 s |
+| V | **Size Surge**: one step bigger for 10 s (x1.3: Hank to 22 blocks, Scott to 28.8, vanilla's 16x ceiling), +2 damage, Blue burns 3x as fast | cd 20 s |
 | Shift+V | **Shrink Dodge**: snap down to full size for half a second with afterimages; hits miss you, then you regrow | cd 8 s, 3 Red |
 
-Built in v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"). Radii and reach are the numbers at Hank's 3x
-and grow with the scale (Scott's 5x reaches further), like the Stomp's. The ground moves never change the terrain: the rubble,
+Built in v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"). Radii and reach are the numbers at the old 3x
+and grow with the square root of his size past it (Hank x1.8, Scott x2.15; `AntManAbilities.grow`), the way the Titan Shifter's
+15-block body keeps a 6-block stomp, not with his height. Melee aim adds 0.9 x his eye height (he looks down from 16 / 23 blocks).
+Throws, the Punt, the stride and Titan Drop launches grow with the square root of that. Damage stays City tier. The ground moves never change the terrain: the rubble,
 the fissure and the thrown slab are particles. Grab & Throw can't lift anything over 0.6 of his height (bosses). While giant, V
 and Shift+V are the Size Surge and Shrink Dodge (Ant Command and Recall are back at the other sizes).
 

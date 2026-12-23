@@ -12,8 +12,14 @@ public final class AntManConfig {
 	 * {@code generic.scale}: {@link AntManMod#initialize} lowers it to {@link #SCALE_FLOOR}. */
 	public static final double TINY_SCALE = 0.035;
 	public static final double SCALE_FLOOR = 0.01;
-	public static final double GIANT_SCALE_HANK = 3.0;
-	public static final double GIANT_SCALE_SCOTT = 5.0;
+	/** v0.18.11 (user: "make hanks giant man 17 blocks tall and scotts giant man 25 blocks tall"): 17 / 1.8 and 25 / 1.8. Were 3 and 5. */
+	public static final double GIANT_SCALE_HANK = 17.0 / 1.8;
+	public static final double GIANT_SCALE_SCOTT = 25.0 / 1.8;
+	/** Giant-Man's moves were tuned at {@link #MOVE_BASE_SCALE} (the old 3x); radii and reaches grow with the square root of his size
+	 * past it (Hank x1.8, Scott x2.15), like the Titan Shifter's 15-block body (stomp 6, ground pound 7), not with his height. */
+	public static final double MOVE_BASE_SCALE = 3.0;
+	/** Vanilla's ceiling on generic.scale: 28.8 blocks. Scott's Size Surge stops here (16x). */
+	public static final double SCALE_CEILING = 16.0;
 	/** A size change takes this long (a fast geometric squeeze, like the films). */
 	public static final int RESIZE_TICKS = 6;
 	/** Tiny: walk -30%, a normal jump (a block: about seven times his height), reach 1.5 blocks; giant: walk -20%, +3 step, +16 health. */
@@ -22,7 +28,8 @@ public final class AntManConfig {
 	public static final double TINY_REACH = -1.5;
 	public static final double TINY_BLOCK_REACH = -2.5;
 	public static final double GIANT_SPEED = -0.20;
-	public static final double GIANT_STEP = 3.0;
+	/** Step height per scale: 4.2 blocks for Hank, 6.25 for Scott (houses still block him; fences and walls don't). */
+	public static final double GIANT_STEP_PER_SCALE = 0.45;
 	public static final double GIANT_HEALTH = 16.0;
 	/** Chance a mob's melee hit or projectile misses a tiny Ant-Man. */
 	public static final float TINY_DODGE = 0.40f;
@@ -103,7 +110,7 @@ public final class AntManConfig {
 	public static final int SURGE_TICKS = 200;
 	public static final float SURGE_DAMAGE = 2f;
 	public static final float SURGE_BURN = 3f;
-	public static final float SURGE_HANK = 4f / 3f;
+	public static final float SURGE_HANK = 1.3f;
 	public static final float SURGE_SCOTT = 1.3f;
 	public static final int DODGE_COOLDOWN = 160;
 	public static final float DODGE_COST = 3f;
