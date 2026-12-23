@@ -33,16 +33,25 @@ import net.minecraft.world.phys.Vec3;
  * {@link AntManLayer} drops a snapshot every half tick: the exact world matrix and limb poses the suit was just drawn with. After
  * the entities, each snapshot younger than {@link #LIFE} ticks is drawn again, the suit tinted silver-blue and full-bright,
  * {@link #ALPHA} fading to nothing as it ages; the very newest (still inside his body) is skipped.
+ *
+ * <p>An in-place resize (H, Shift+H, standing or walking) leaves the same trail, but with copies spaced
+ * {@link #RESIZE_SPACING} apart, so there are about five clear ones and not a dozen stacked into one blur. Shrinking, each
+ * copy keeps the bigger size it was taken at and drifts sideways (across the viewer's screen) as it fades. Growing, the copies are the smaller sizes,
+ * so they are drawn in front of him, on the viewer's side, past the edge of the growing body, which would otherwise hide them.
  */
 public final class AntManAfterimages {
 	static final float LIFE = 7f;
 	static final float ALPHA = 0.55f;
 	static final float SPACING = 0.5f;
 	static final int MAX = 14;
+	/** Ticks between copies during an in-place resize. */
+	static final float RESIZE_SPACING = 1.0f;
+	static final int STILL = 0, SHRINK = 1, GROW = 2;
 	/** Silver-blue. */
 	static final int TINT = 0xB4CCFF;
 
-	private record Snap(float time, Matrix4f world, Matrix3f normal, PartPose[] parts, float fold, ResourceLocation skin, boolean slim, float speedTint) {
+	private record Snap(float time, Matrix4f world, Matrix3f normal, PartPose[] parts, float fold, ResourceLocation skin, boolean slim, float speedTint, int resize,
+			float scale, float yaw) {
 	}
 
 	private static final Map<Integer, ArrayDeque<Snap>> SNAPS = new ConcurrentHashMap<>();
@@ -85,8 +94,14 @@ public final class AntManAfterimages {
 			q = new ArrayDeque<>();
 			SNAPS.put(p.getId(), q);
 		}
+		AntManState st = AntMan.peek(p);
+		int resize = STILL;
+		if (st != null && AntMan.resizing(st, time) && p.getDeltaMovement().horizontalDistance() < 0.2 && p.getVehicle() == null) {
+			resize = AntMan.scaleAt(st, time) > AntMan.scaleOf(st.size, st.suit) ? SHRINK : GROW;
+		}
 		Snap last = q.peekLast();
-		if (last != null && time - last.time < SPACING && time >= last.time) {
+		float gap = resize != STILL ? RESIZE_SPACING : SPACING;
+		if (last != null && time - last.time < gap && time >= last.time) {
 			return;
 		}
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -99,7 +114,7 @@ public final class AntManAfterimages {
 		AntManState s = AntMan.peek(p);
 		float speed = s != null && s.size == AntManState.SIZE_GIANT ? 1f : 0f;
 		q.addLast(new Snap(time, world, new Matrix3f(pose.last().normal()), parts, AntManRender.fold(p, partial), AntManRender.skin(p), AntManRender.slim(p),
-				speed));
+				speed, resize, st != null ? AntMan.scaleAt(st, time) : 1f, p.getYRot()));
 		while (q.size() > MAX) {
 			q.pollFirst();
 		}
@@ -120,7 +135,11 @@ public final class AntManAfterimages {
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 		PoseStack pose = new PoseStack();
 		for (Iterator<Map.Entry<Integer, ArrayDeque<Snap>>> it = SNAPS.entrySet().iterator(); it.hasNext();) {
-			ArrayDeque<Snap> q = it.next().getValue();
+			Map.Entry<Integer, ArrayDeque<Snap>> entry = it.next();
+			ArrayDeque<Snap> q = entry.getValue();
+			net.minecraft.world.entity.Entity owner = mc.level.getEntity(entry.getKey());
+			float ownerScale = owner instanceof LivingEntity le ? le.getScale() : 1f;
+			Vec3 ownerAt = owner != null ? owner.position() : Vec3.ZERO;
 			while (!q.isEmpty() && (now - q.peekFirst().time > LIFE || now < q.peekFirst().time - 40f)) {
 				q.pollFirst();
 			}
@@ -134,7 +153,8 @@ public final class AntManAfterimages {
 					continue; // still inside him
 				}
 				float life = 1f - age / LIFE;
-				int a = (int) (255 * ALPHA * life * life);
+				// a resize copy fades linearly (same life): it stands still, so it has to read on its own, not as part of a streak
+				int a = (int) (255 * ALPHA * (s.resize != STILL ? life : life * life));
 				if (a <= 2) {
 					continue;
 				}
@@ -151,7 +171,20 @@ public final class AntManAfterimages {
 				m.leftPants.copyFrom(m.leftLeg);
 				m.setAllVisible(true);
 				pose.pushPose();
-				pose.last().pose().set(new Matrix4f().translation((float) -cam.x, (float) -cam.y, (float) -cam.z).mul(s.world));
+				Vec3 shift = Vec3.ZERO;
+				if (s.resize != STILL) {
+					// spread across the viewer's screen (a copy straight behind him would hide in his body), drifting as it fades
+					Vec3 toCam = new Vec3(cam.x - ownerAt.x, 0, cam.z - ownerAt.z);
+					toCam = toCam.lengthSqr() < 1.0e-4 ? Vec3.directionFromRotation(0f, s.yaw).reverse() : toCam.normalize();
+					Vec3 side = new Vec3(-toCam.z, 0, toCam.x);
+					double spread = (0.12 + 0.14 * age) * s.scale;
+					shift = side.scale(spread);
+					if (s.resize == GROW) {
+						// the smaller copies step out beside the growing body, a little on the viewer's side, so it can't swallow them
+						shift = side.scale((0.32 + 0.1 * age) * ownerScale).add(toCam.scale(0.3 * ownerScale));
+					}
+				}
+				pose.last().pose().set(new Matrix4f().translation((float) (shift.x - cam.x), (float) (shift.y - cam.y), (float) (shift.z - cam.z)).mul(s.world));
 				pose.last().normal().set(s.normal);
 				int color = (a << 24) | TINT;
 				AntManRender.draw(pose, buffers, RenderType.entityTranslucentEmissive(s.skin), 0xF000F0, OverlayTexture.NO_OVERLAY, color, m, s.fold);

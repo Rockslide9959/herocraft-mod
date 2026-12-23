@@ -168,5 +168,8 @@ Choices made while building, where this doc left room:
 - **Phase 2 placeholder:** Shift+C at normal and tiny size says "coming in a later update". Every Giant-Man key has a move (round 3).
 - **Anthills** generate 1 in 24 chunks in plains, meadows, forests, savannas, taigas and dark forests.
 - **Lang** lives in its own file (`assets/projecthero_antman/lang/en_us.json`) so the shared `en_us.json` needs no merge.
+- **Resize trail (round 4):** an in-place shrink or grow (H, Shift+H, standing or walking) leaves about six copies, one per tick, using the
+  Pym Leap's alpha and life (0.35 s, linear fade). Shrinking, the bigger copies fan out sideways across the viewer's screen; growing, the
+  smaller copies step out beside the body, a little on the viewer's side, so the growing body can't hide them. The particles and dust ring stay.
 - **Camera shake** for the Stomp, Thunder Clap and giant footsteps is in (a short S2C payload, players within 24 blocks).
 - **Held back** behind `ReleaseGate.ANT_MAN` (testers / dev only) until the user releases it.

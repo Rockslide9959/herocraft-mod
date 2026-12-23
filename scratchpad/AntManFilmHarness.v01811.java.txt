@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode;
+	private static boolean skinsMode, giantMode, trailMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -74,6 +74,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			out = new File(lines[0].trim());
 			skinsMode = lines.length > 1 && lines[1].trim().equals("skins");
 			giantMode = lines.length > 1 && lines[1].trim().equals("giant");
+			trailMode = lines.length > 1 && lines[1].trim().equals("trail");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -491,6 +492,59 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	/** One size change, a quarter speed, filmed whole, three stills through it. */
+	private static int resize(Minecraft mc, int t, String name, Consumer<ServerPlayer> key, Vec3 camAt, Vec3 lookAt) {
+		at(t, () -> {
+			server(mc, p -> {
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+				home(p);
+			});
+			cam(camAt, lookAt);
+		});
+		at(t + 3, () -> record(name, 120));
+		at(t + 6, () -> server(mc, key));
+		for (int i = 0; i < 4; i++) {
+			int k = i;
+			at(t + 7 + 2 * i, () -> shot(mc, name + "_" + k));
+		}
+		at(t + 44, () -> rec = null);
+		return t + 48;
+	}
+
+	/** v0.18.11 round 4: the in-place shrink / regrow trail, normal size and Giant-Man, and the Pym Leap for the comparison. */
+	private static void planTrail(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(60);
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 20, () -> cmd(mc, "tick rate 5"));
+		t += 24;
+		Vec3 near = b(3.2, 0.9, 0), nearLook = b(0, 0.7, 0);
+		t = resize(mc, t, "shrink", AntMan::toggleTiny, near, nearLook);
+		t = resize(mc, t, "regrow", AntMan::toggleTiny, near, nearLook);
+		t = resize(mc, t, "giant_in", AntMan::toggleGiant, b(10, 3.0, -1), b(0, 2.4, 0));
+		t = resize(mc, t, "giant_out", AntMan::toggleGiant, b(10, 3.0, -1), b(0, 2.4, 0));
+		at(t, () -> {
+			cmd(mc, "tick rate 10");
+			server(mc, p -> {
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+				home(p);
+			});
+			cam(b(5.5, 1.4, -3.5), b(0, 0.6, -3.5));
+		});
+		at(t + 6, () -> server(mc, p -> AntManAbilities.x(p, false)));
+		at(t + 9, () -> shot(mc, "leap_trail"));
+		t += 40;
+		at(t, () -> cmd(mc, "tick rate 20"));
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	/** v0.18.11 round 3: Giant-Man's eight new moves (Hank, 3x), half speed. */
 	private static void planGiant(Minecraft mc) {
 		int t = 0;
@@ -559,7 +613,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (giantMode) {
+			if (trailMode) {
+				planTrail(mc);
+			} else if (giantMode) {
 				planGiant(mc);
 			} else if (skinsMode) {
 				planSkins(mc);
