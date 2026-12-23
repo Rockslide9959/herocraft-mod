@@ -170,6 +170,8 @@ Choices made while building, where this doc left room:
 - **Lang** lives in its own file (`assets/projecthero_antman/lang/en_us.json`) so the shared `en_us.json` needs no merge.
 - **Resize trail (round 4):** an in-place shrink or grow (H, Shift+H, standing or walking) leaves about six copies, one per tick, using the
   Pym Leap's alpha and life (0.35 s, linear fade). Shrinking, the bigger copies fan out sideways across the viewer's screen; growing, the
-  smaller copies step out beside the body, a little on the viewer's side, so the growing body can't hide them. The particles and dust ring stay.
+  smaller copies step out beside the body, a little on the viewer's side, so the growing body can't hide them. Round 5 (user: "remove the wind sound effects... remove the particles aswell only keep the afterimages"): no particles or
+  dust ring on any size change, and the sound is the films' own (`AntManSounds`: shrink = the bathroom scene 0:49.3, grow = the lab fight
+  3:00.8, pitched 0.8 for Giant-Man). Ground-impact moves keep their effects.
 - **Camera shake** for the Stomp, Thunder Clap and giant footsteps is in (a short S2C payload, players within 24 blocks).
 - **Held back** behind `ReleaseGate.ANT_MAN` (testers / dev only) until the user releases it.

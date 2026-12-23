@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -75,6 +75,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			skinsMode = lines.length > 1 && lines[1].trim().equals("skins");
 			giantMode = lines.length > 1 && lines[1].trim().equals("giant");
 			trailMode = lines.length > 1 && lines[1].trim().equals("trail");
+			soundMode = lines.length > 1 && lines[1].trim().equals("sound");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -492,6 +493,73 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	/** Logs where in the clip (frame, wall time) something happens, for laying the sound under it. */
+	private static void mark(String what) {
+		System.out.println("[HARNESS] mark " + what + " " + recN + " " + System.nanoTime());
+	}
+
+	/** v0.18.11 round 5: the films' shrink / grow sounds, real speed, two clips (normal size, Giant-Man), marks for the audio. */
+	private static void planSound(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(60);
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		at(t + 20, () -> {
+			server(mc, p -> {
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+				home(p);
+			});
+			cam(b(3.2, 0.9, 0), b(0, 0.7, 0));
+		});
+		t += 26;
+		at(t, () -> {
+			record("sound_small", 900);
+			mark("start");
+		});
+		at(t + 20, () -> {
+			mark("shrink");
+			server(mc, AntMan::toggleTiny);
+		});
+		at(t + 60, () -> {
+			mark("grow");
+			server(mc, AntMan::toggleTiny);
+		});
+		at(t + 100, () -> {
+			mark("end");
+			rec = null;
+		});
+		t += 104;
+		at(t, () -> {
+			server(mc, p -> home(p));
+			cam(b(10, 3.0, -1), b(0, 2.4, 0));
+		});
+		t += 6;
+		at(t, () -> {
+			record("sound_giant", 900);
+			mark("start");
+		});
+		at(t + 20, () -> {
+			mark("grow");
+			server(mc, AntMan::toggleGiant);
+		});
+		at(t + 70, () -> {
+			mark("shrink");
+			server(mc, AntMan::toggleGiant);
+		});
+		at(t + 110, () -> {
+			mark("end");
+			rec = null;
+		});
+		t += 114;
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	/** One size change, a quarter speed, filmed whole, three stills through it. */
 	private static int resize(Minecraft mc, int t, String name, Consumer<ServerPlayer> key, Vec3 camAt, Vec3 lookAt) {
 		at(t, () -> {
@@ -613,7 +681,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (trailMode) {
+			if (soundMode) {
+				planSound(mc);
+			} else if (trailMode) {
 				planTrail(mc);
 			} else if (giantMode) {
 				planGiant(mc);

@@ -50,6 +50,7 @@ public final class AntManMod {
 
 	public static void initialize() {
 		AntManEntityTypes.initialize();
+		AntManSounds.initialize(); // v0.18.11: the films' shrink / grow sounds
 		AntManItems.initialize();
 		Registry.register(BuiltInRegistries.FEATURE, ProjectHeroMod.id("anthill"), new AnthillFeature());
 		BiomeModifications.addFeature(BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.FOREST,

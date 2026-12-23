@@ -47,6 +47,8 @@ const L = {
 	'message.projecthero.antman.no_blue': 'Out of Blue Pym Particles.',
 	'message.projecthero.antman.no_room': 'No room to grow here.',
 	'message.projecthero.antman.too_heavy': 'Too big to pick up.',
+	'subtitles.projecthero.antman.shrink': 'Ant-Man shrinks',
+	'subtitles.projecthero.antman.grow': 'Ant-Man grows',
 	'message.projecthero.antman.surge': 'Size Surge!',
 	'hud.projecthero.antman.surge': 'SURGE',
 	'message.projecthero.antman.no_target': 'Nothing to aim at.',

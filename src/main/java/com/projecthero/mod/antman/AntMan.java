@@ -338,19 +338,10 @@ public final class AntMan {
 			player.stopRiding();
 		}
 		applyStats(player, size, n.suit);
-		ServerLevel level = player.serverLevel();
+		// v0.18.11 (user: "remove the particles aswell only keep the afterimages"): no particles, no wind; the films' own sound
 		float to = scaleOf(size, n.suit);
 		boolean growing = to > cur;
-		Vec3 c = player.position().add(0, 0.9 * Math.max(cur, to) * 0.5, 0);
-		double spread = 0.5 * Math.max(cur, to);
-		level.sendParticles(ParticleTypes.CLOUD, c.x, player.getY() + 0.1, c.z, growing ? 30 : 14, spread, 0.05, spread, 0.04);
-		level.sendParticles(growing ? BLUE : RED, c.x, c.y, c.z, 28, spread * 0.6, spread, spread * 0.6, 0.0);
-		level.sendParticles(SILVER, c.x, c.y, c.z, 12, spread * 0.5, spread, spread * 0.5, 0.0);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ELYTRA_FLYING, SoundSource.PLAYERS, 0.35f, growing ? 0.6f : 2.0f);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.9f, growing ? 0.55f : 1.6f);
-		if (size == AntManState.SIZE_GIANT) {
-			level.playSound(null, c.x, c.y, c.z, SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.4f, 0.5f);
-		}
+		AntManSounds.play(player, growing, size == AntManState.SIZE_GIANT || s.size == AntManState.SIZE_GIANT);
 	}
 
 	/** Back to full size at once (no ease): Power Armour, the suit off, death. */

@@ -1,0 +1,10 @@
+{
+	"shrink": {
+		"subtitle": "subtitles.projecthero.antman.shrink",
+		"sounds": ["projecthero_antman:shrink"]
+	},
+	"grow": {
+		"subtitle": "subtitles.projecthero.antman.grow",
+		"sounds": ["projecthero_antman:grow"]
+	}
+}

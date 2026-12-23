@@ -693,7 +693,7 @@ public final class AntManAbilities {
 		s.targetId = t == null ? -1 : t.getId();
 		SESSIONS.put(p.getUUID(), s);
 		trail(p, 12);
-		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.9f, 0.6f);
+		AntManSounds.play(p, true, false);
 	}
 
 	/** Tiny C: grow to full size under the target's chin, launching it, then shrink again. */
@@ -1165,11 +1165,7 @@ public final class AntManAbilities {
 		cooldown(p, SURGE_ID, AntManConfig.SURGE_COOLDOWN);
 		SURGE.put(p.getUUID(), p.level().getGameTime());
 		trail(p, 10);
-		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		level(p).sendParticles(AntMan.BLUE, c.x, c.y, c.z, 60, p.getBbWidth(), p.getBbHeight() * 0.5, p.getBbWidth(), 0);
-		dustRing(p, p.position(), reach(p, 2.0), 32);
-		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 0.5f);
-		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.4f);
+		AntManSounds.play(p, true, true);
 		shake(p, 10);
 		AntMan.say(p, "message.projecthero.antman.surge", ChatFormatting.AQUA);
 	}
@@ -1185,9 +1181,7 @@ public final class AntManAbilities {
 		cooldown(p, DODGE, AntManConfig.DODGE_COOLDOWN);
 		SESSIONS.put(p.getUUID(), new Session(S_DODGE, p.level().getGameTime()));
 		trail(p, AntManConfig.DODGE_TICKS + 6);
-		Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
-		level(p).sendParticles(AntMan.RED, c.x, c.y, c.z, 30, p.getBbWidth() * 0.5, p.getBbHeight() * 0.4, p.getBbWidth() * 0.5, 0);
-		sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.6f);
+		AntManSounds.play(p, false, true);
 	}
 
 	/** The Shrink Dodge is running: hits miss him. */
@@ -1238,6 +1232,9 @@ public final class AntManAbilities {
 			case S_GRAB -> tickGrab(p, s, t);
 			case S_RIP -> tickRip(p, s, t);
 			case S_DODGE -> {
+				if (t == AntManConfig.DODGE_TICKS - 3) {
+					AntManSounds.play(p, true, true); // regrowing
+				}
 				if (t >= AntManConfig.DODGE_TICKS) {
 					s.done = true;
 				}
@@ -1339,7 +1336,6 @@ public final class AntManAbilities {
 
 	private static void popBack(ServerPlayer p, Session s, long t) {
 		AntMan.setSize(p, AntManState.SIZE_NORMAL);
-		dustRing(p, p.position(), 0.9, 20);
 		trail(p, 10);
 		s.done = true;
 	}
