@@ -25,6 +25,14 @@ public abstract class AntManFilmCamMixin {
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void projecthero$antManFilmCam(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partialTick, CallbackInfo ci) {
 		Vec3 pos = AntManFilmHarness.camPos, look = AntManFilmHarness.camLook;
+		var fol = AntManFilmHarness.follow;
+		if (fol != null) {
+			Vec3[] pl = fol.get();
+			if (pl != null) {
+				pos = pl[0];
+				look = pl[1];
+			}
+		}
 		if (pos == null || look == null || !detached) {
 			return;
 		}

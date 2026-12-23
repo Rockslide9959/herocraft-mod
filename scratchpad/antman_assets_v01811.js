@@ -62,15 +62,19 @@ bone('wing_r1', 'wings', [-0.6, 5.8, -1.2], [0, 72, -2], [cube('wing', [-11.1, 5
 bone('wing_l2', 'wings', [0.6, 5.7, 0.2], [0, -82, 1], [cube('wing', [0.6, 5.7, -0.9], [7.0, 0.1, 2.4])]);
 bone('wing_r2', 'wings', [-0.6, 5.7, 0.2], [0, 82, -1], [cube('wing', [-7.6, 5.7, -0.9], [7.0, 0.1, 2.4])]);
 // six legs: femur (raised), tibia (down), tarsus (to the ground). Left legs on +X; the right side mirrors them.
-const LEG_Z = { 1: -1.8, 2: 0.0, 3: 1.8 }, LEG_YAW = { 1: -34, 2: -4, 3: 30 };
+// v0.18.11 (user: "the ants legs are just pointing up"): GeckoLib mirrors X but keeps a bone's Z rotation, so a raise about Z is
+// the negative of what it looks like here: ZS flips every leg Z rotation (rest pose and animations). Feet now meet y = 0.
+const ZS = -1;
+// front legs reach forward, back legs back (the old signs crossed them under the thorax)
+const LEG_Z = { 1: -1.8, 2: 0.0, 3: 1.8 }, LEG_YAW = { 1: 34, 2: 4, 3: -30 };
 for (const n of [1, 2, 3]) for (const side of ['l', 'r']) {
 	const s = side === 'l' ? 1 : -1, z = LEG_Z[n];
 	const x0 = 1.3 * s;
-	bone(`leg_${side}${n}`, 'body', [x0, 3.4, z], [0, LEG_YAW[n] * s, 32 * s], [cube('femur', s > 0 ? [x0, 3.15, z - 0.28] : [x0 - 3.6, 3.15, z - 0.28], [3.6, 0.56, 0.56])]);
+	bone(`leg_${side}${n}`, 'body', [x0, 3.4, z], [0, LEG_YAW[n] * s, ZS * 32 * s], [cube('femur', s > 0 ? [x0, 3.15, z - 0.28] : [x0 - 3.6, 3.15, z - 0.28], [3.6, 0.56, 0.56])]);
 	const kx = x0 + 3.6 * s;
-	bone(`knee_${side}${n}`, `leg_${side}${n}`, [kx, 3.4, z], [0, 0, -92 * s], [cube('tibia', s > 0 ? [kx, 3.18, z - 0.24] : [kx - 3.9, 3.18, z - 0.24], [3.9, 0.48, 0.48])]);
+	bone(`knee_${side}${n}`, `leg_${side}${n}`, [kx, 3.4, z], [0, 0, ZS * -92 * s], [cube('tibia', s > 0 ? [kx, 3.18, z - 0.24] : [kx - 3.9, 3.18, z - 0.24], [3.9, 0.48, 0.48])]);
 	const fx = kx + 3.9 * s;
-	bone(`foot_${side}${n}`, `knee_${side}${n}`, [fx, 3.4, z], [0, 0, -18 * s], [cube('tarsus', s > 0 ? [fx, 3.2, z - 0.2] : [fx - 2.0, 3.2, z - 0.2], [2.0, 0.4, 0.4])]);
+	bone(`foot_${side}${n}`, `knee_${side}${n}`, [fx, 3.4, z], [0, 0, ZS * -18 * s], [cube('tarsus', s > 0 ? [fx, 3.2, z - 0.2] : [fx - 2.0, 3.2, z - 0.2], [2.0, 0.4, 0.4])]);
 }
 
 // pack every face into a 64x64 texture (shelf packing), remember where each landed for the painter
@@ -183,7 +187,7 @@ function legTrack(leg, phaseOff, swing, lift, len, n = 8) {
 			const stance = q < 0.5;
 			const yaw = stance ? swing - 4 * swing * q : -swing + 4 * swing * (q - 0.5);
 			const up = stance ? 0 : Math.sin(Math.PI * (q - 0.5) * 2) * lift;
-			return [0, yaw * s, up * s];
+			return [0, yaw * s, ZS * up * s];
 		}),
 	};
 }
@@ -191,7 +195,7 @@ function walkAnim(len, swing, lift) {
 	const bones = {};
 	for (const leg of ['l1', 'l2', 'l3', 'r1', 'r2', 'r3']) {
 		bones['leg_' + leg] = legTrack(leg, GROUP_A.has(leg) ? 0 : 0.5, swing, lift, len);
-		bones['knee_' + leg] = { rotation: keys(8, len, p => { const q = (p + (GROUP_A.has(leg) ? 0 : 0.5)) % 1; return [0, 0, (q < 0.5 ? 0 : -Math.sin(Math.PI * (q - 0.5) * 2) * 14) * SIDE[leg[0]]]; }) };
+		bones['knee_' + leg] = { rotation: keys(8, len, p => { const q = (p + (GROUP_A.has(leg) ? 0 : 0.5)) % 1; return [0, 0, ZS * (q < 0.5 ? 0 : -Math.sin(Math.PI * (q - 0.5) * 2) * 14) * SIDE[leg[0]]]; }) };
 	}
 	bones.body = { position: keys(8, len, p => [0, Math.abs(Math.sin(p * Math.PI * 2)) * 0.15, 0]), rotation: keys(8, len, p => [0, Math.sin(p * Math.PI * 2) * 3, 0]) };
 	bones.gaster = { rotation: keys(8, len, p => [Math.sin(p * Math.PI * 4) * 2, Math.sin(p * Math.PI * 2) * -4, 0]) };
@@ -218,11 +222,19 @@ const ANIMS = {
 		antenna_l: { rotation: { '0.0': [14, 0, -6], '0.5': [8, 0, -6], '1.0': [14, 0, -6] } },
 		antenna_r: { rotation: { '0.0': [14, 0, 6], '0.5': [20, 0, 6], '1.0': [14, 0, 6] } },
 	} },
+	// v0.18.11: the bite (played once when an ant lands a hit): rear back, lunge, mandibles snap shut
+	'animation.ant.bite': { loop: false, animation_length: 0.4, bones: {
+		head: { rotation: { '0.0': [0, 0, 0], '0.1': [-14, 0, 0], '0.2': [18, 0, 0], '0.4': [0, 0, 0] }, position: { '0.0': [0, 0, 0], '0.1': [0, 0.3, 0.5], '0.2': [0, -0.3, -1.2], '0.4': [0, 0, 0] } },
+		mandible_l: { rotation: { '0.0': [0, 0, 0], '0.1': [0, -34, 0], '0.2': [0, 22, 0], '0.4': [0, 0, 0] } },
+		mandible_r: { rotation: { '0.0': [0, 0, 0], '0.1': [0, 34, 0], '0.2': [0, -22, 0], '0.4': [0, 0, 0] } },
+		body: { position: { '0.0': [0, 0, 0], '0.1': [0, 0, 0.4], '0.2': [0, 0, -0.8], '0.4': [0, 0, 0] } },
+		gaster: { rotation: { '0.0': [0, 0, 0], '0.1': [8, 0, 0], '0.2': [-10, 0, 0], '0.4': [0, 0, 0] } },
+	} },
 	'animation.ant.fly': { loop: true, animation_length: 0.2, bones: (() => {
 		const b = {};
 		const flap = (sgn, amp, off) => ({ rotation: keys(4, 0.2, p => [0, 56 * sgn, Math.sin(p * Math.PI * 2 + off) * amp * sgn]) });
 		b.wing_l1 = flap(1, 38, 0); b.wing_r1 = flap(-1, 38, 0); b.wing_l2 = flap(1, 30, 0.6); b.wing_r2 = flap(-1, 30, 0.6);
-		for (const leg of ['l1', 'l2', 'l3', 'r1', 'r2', 'r3']) { const s = SIDE[leg[0]]; b['leg_' + leg] = { rotation: { '0.0': [0, 0, -18 * s], '0.2': [0, 0, -18 * s] } }; b['knee_' + leg] = { rotation: { '0.0': [0, 0, 30 * s], '0.2': [0, 0, 30 * s] } }; }
+		for (const leg of ['l1', 'l2', 'l3', 'r1', 'r2', 'r3']) { const s = SIDE[leg[0]]; b['leg_' + leg] = { rotation: { '0.0': [0, 0, ZS * -18 * s], '0.2': [0, 0, ZS * -18 * s] } }; b['knee_' + leg] = { rotation: { '0.0': [0, 0, ZS * 30 * s], '0.2': [0, 0, ZS * 30 * s] } }; }
 		b.gaster = { rotation: { '0.0': [-8, 0, 0], '0.1': [-6, 0, 0], '0.2': [-8, 0, 0] } };
 		b.body = { position: { '0.0': [0, 0, 0], '0.1': [0, 0.15, 0], '0.2': [0, 0, 0] } };
 		return b;

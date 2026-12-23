@@ -55,7 +55,12 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode;
+	private static float lockPitch = 0f;
+	/** A camera that follows the client copy of an entity each frame: offset from it, looking at it plus lookUp. */
+	public static volatile java.util.function.Supplier<Vec3[]> follow;
+	/** Entity ids of the four stage ants (fire, crazy, bullet, carpenter): the same on the integrated server and the client. */
+	private static final int[] STAGE = new int[4];
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -79,6 +84,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			overlayMode = lines.length > 1 && lines[1].trim().equals("overlay");
 			pixelMode = lines.length > 1 && lines[1].trim().equals("pixel");
 			gsizeMode = lines.length > 1 && lines[1].trim().equals("gsize");
+			antsMode = lines.length > 1 && lines[1].trim().equals("ants");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -187,6 +193,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			a.setNoAi(true);
 			a.setPersistenceRequired();
 			level.addFreshEntity(a);
+			STAGE[i] = a.getId();
 		}
 		home(p);
 	}
@@ -206,8 +213,8 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		var p = mc.player;
 		p.setYRot(180f);
 		p.yRotO = 180f;
-		p.setXRot(0f);
-		p.xRotO = 0f;
+		p.setXRot(lockPitch);
+		p.xRotO = lockPitch;
 		p.yBodyRot = 180f;
 		p.yBodyRotO = 180f;
 		p.yHeadRot = 180f;
@@ -494,6 +501,276 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		at(t + 12 + len / 3, () -> shot(mc, name));
 		at(t + 12 + len, () -> rec = null);
 		return t + 16 + len;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void antData(AntEntity a, String field, Object value) {
+		try {
+			java.lang.reflect.Field fl = AntEntity.class.getDeclaredField(field);
+			fl.setAccessible(true);
+			a.getEntityData().set((net.minecraft.network.syncher.EntityDataAccessor<Object>) fl.get(null), value);
+		} catch (ReflectiveOperationException e) {
+			System.out.println("[HARNESS] error: " + e);
+		}
+	}
+
+	/** The four stage ants (fire, crazy, bullet, carpenter), server side. */
+	private static List<AntEntity> stageAnts(ServerPlayer p) {
+		List<AntEntity> l = new ArrayList<>();
+		for (int id : STAGE) {
+			if (p.serverLevel().getEntity(id) instanceof AntEntity a) {
+				l.add(a);
+			}
+		}
+		return l;
+	}
+
+	private static AntEntity clientAnt(Minecraft mc, AntKind kind) {
+		if (mc.level == null) {
+			return null;
+		}
+		for (int id : STAGE) {
+			if (mc.level.getEntity(id) instanceof AntEntity a && a.kind() == kind) {
+				return a;
+			}
+		}
+		return null;
+	}
+
+	/** Follow the client copy of the ant of this kind (or the centroid of all four when kind is null). */
+	private static void track(Minecraft mc, AntKind kind, Vec3 off, double lookUp) {
+		follow = () -> {
+			Vec3 c = null;
+			if (kind != null) {
+				AntEntity a = clientAnt(mc, kind);
+				if (a != null) {
+					c = a.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(false));
+				}
+			} else if (mc.level != null) {
+				Vec3 sum = Vec3.ZERO;
+				int n = 0;
+				for (int id : STAGE) {
+					if (mc.level.getEntity(id) instanceof AntEntity a) {
+						sum = sum.add(a.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(false)));
+						n++;
+					}
+				}
+				c = n > 0 ? sum.scale(1.0 / n) : null;
+			}
+			return c == null ? null : new Vec3[] { c.add(off), c.add(0, lookUp, 0) };
+		};
+	}
+
+	private static void walkAnts(Minecraft mc, double dx) {
+		server(mc, p -> {
+			for (AntEntity a : stageAnts(p)) {
+				a.setNoAi(false);
+				a.getNavigation().moveTo(a.getX() + dx, a.getY(), a.getZ(), 1.0);
+			}
+		});
+	}
+
+	private static void parkAnts(Minecraft mc) {
+		server(mc, p -> {
+			List<AntEntity> l = stageAnts(p);
+			for (int i = 0; i < l.size(); i++) {
+				AntEntity a = l.get(i);
+				a.getNavigation().stop();
+				a.setNoAi(true);
+				a.setDeltaMovement(Vec3.ZERO);
+				Vec3 at = b(12 + i * 1.1, 0, 0);
+				a.moveTo(at.x, at.y, at.z, 90f, 0f);
+				a.setYHeadRot(90f);
+				a.setYBodyRot(90f);
+			}
+		});
+	}
+
+	/** v0.18.11 (user: "the ants legs are just pointing up ... show me footage of there animations and walking"): every ant animation. */
+	private static void planAnts(Minecraft mc) {
+		AntKind[] kinds = { AntKind.FIRE, AntKind.CRAZY, AntKind.BULLET, AntKind.CARPENTER };
+		String[] names = { "fire", "crazy", "bullet", "carpenter" };
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(50);
+		});
+		// ---- idle: the row side-on and three-quarter, then each kind close
+		at(t + 4, () -> cam(b(13.65, 0.5, -2.6), b(13.65, 0.15, 0)));
+		at(t + 14, () -> shot(mc, "idle_row_side"));
+		at(t + 16, () -> cam(b(11.0, 0.85, -2.0), b(13.4, 0.12, 0)));
+		at(t + 24, () -> shot(mc, "idle_row_three_quarter"));
+		t += 28;
+		for (int i = 0; i < 4; i++) {
+			double x = 12 + i * 1.1;
+			String n = names[i];
+			at(t, () -> cam(b(x, 0.18, -1.05), b(x, 0.14, 0)));
+			at(t + 6, () -> shot(mc, "idle_" + n + "_side"));
+			at(t + 8, () -> cam(b(x - 0.75, 0.5, -0.75), b(x, 0.12, 0)));
+			at(t + 14, () -> shot(mc, "idle_" + n + "_three_quarter"));
+			at(t + 16, () -> cam(b(x - 0.9, 0.12, 0.25), b(x, 0.12, 0)));
+			at(t + 22, () -> shot(mc, "idle_" + n + "_front"));
+			t += 24;
+		}
+		at(t, () -> cam(b(13.65, 0.4, -2.2), b(13.65, 0.15, 0)));
+		at(t + 2, () -> record("idle", 80));
+		at(t + 62, () -> rec = null);
+		t += 66;
+		// ---- walk: slowed to 8 ticks/s so the tripod gait reads; side-on tracking, then close on each kind
+		at(t, () -> cmd(mc, "tick rate 8"));
+		at(t + 2, () -> {
+			walkAnts(mc, 8);
+			track(mc, null, new Vec3(0, 0.45, -2.4), 0.12);
+		});
+		at(t + 6, () -> record("walk_side", 200));
+		at(t + 6 + 40, () -> shot(mc, "walk_side"));
+		at(t + 6 + 80, () -> rec = null);
+		t += 90;
+		for (int i = 0; i < 4; i++) {
+			AntKind k = kinds[i];
+			String n = names[i];
+			int dir = i % 2 == 0 ? -1 : 1;
+			at(t, () -> {
+				walkAnts(mc, 4 * dir);
+				track(mc, k, new Vec3(-0.6, 0.35, -0.6), 0.1);
+			});
+			at(t + 4, () -> record("walk_" + n, 120));
+			at(t + 4 + 18, () -> shot(mc, "walk_" + n + "_three_quarter"));
+			at(t + 4 + 20, () -> track(mc, k, new Vec3(0, 0.15, -0.95), 0.12));
+			at(t + 4 + 36, () -> shot(mc, "walk_" + n + "_side"));
+			at(t + 4 + 50, () -> rec = null);
+			t += 58;
+		}
+		at(t, () -> {
+			follow = null;
+			cmd(mc, "tick rate 20");
+			parkAnts(mc);
+		});
+		t += 6;
+		// ---- carry: every ant holds a sugar over its head, then they walk with it
+		at(t, () -> server(mc, p -> {
+			for (AntEntity a : stageAnts(p)) {
+				antData(a, "DATA_CARRY", new ItemStack(net.minecraft.world.item.Items.SUGAR));
+			}
+		}));
+		at(t + 6, () -> cam(b(13.65, 0.5, -2.4), b(13.65, 0.2, 0)));
+		at(t + 14, () -> shot(mc, "carry_row_side"));
+		at(t + 16, () -> cam(b(11.4, 0.45, -0.8), b(12, 0.2, 0)));
+		at(t + 22, () -> shot(mc, "carry_fire_close"));
+		at(t + 24, () -> {
+			cmd(mc, "tick rate 10");
+			walkAnts(mc, 6);
+			track(mc, AntKind.CRAZY, new Vec3(-0.4, 0.45, -1.5), 0.2);
+		});
+		at(t + 28, () -> record("carry_walk", 140));
+		at(t + 28 + 30, () -> shot(mc, "carry_walk"));
+		at(t + 28 + 60, () -> rec = null);
+		t += 92;
+		at(t, () -> {
+			follow = null;
+			cmd(mc, "tick rate 20");
+			parkAnts(mc);
+			server(mc, p -> {
+				for (AntEntity a : stageAnts(p)) {
+					antData(a, "DATA_CARRY", ItemStack.EMPTY);
+				}
+			});
+		});
+		t += 6;
+		// ---- the carpenter's wing buzz: lifted off the ground in flight mode, a quarter speed
+		at(t, () -> server(mc, p -> {
+			AntEntity c = stageAnts(p).get(3);
+			antData(c, "DATA_MODE", AntEntity.MODE_STING);
+			c.setNoGravity(true);
+			c.moveTo(c.getX(), c.getY() + 0.7, c.getZ(), 90f, 0f);
+		}));
+		at(t + 6, () -> {
+			cmd(mc, "tick rate 5");
+			cam(b(15.3 - 0.9, 1.15, -0.9), b(15.3, 0.8, 0));
+		});
+		at(t + 10, () -> record("carpenter_fly", 120));
+		at(t + 16, () -> shot(mc, "carpenter_fly_three_quarter"));
+		at(t + 18, () -> cam(b(15.3, 0.85, -1.1), b(15.3, 0.8, 0)));
+		at(t + 24, () -> shot(mc, "carpenter_fly_side"));
+		at(t + 40, () -> rec = null);
+		at(t + 42, () -> {
+			cmd(mc, "tick rate 20");
+			server(mc, p -> {
+				AntEntity c = stageAnts(p).get(3);
+				antData(c, "DATA_MODE", 0);
+				c.setNoGravity(false);
+			});
+			parkAnts(mc);
+		});
+		t += 48;
+		// ---- the swarm (Ant-Man's Z): fire ants pour out and bite a cow; then close on the bites, a quarter speed
+		at(t, () -> {
+			suit(mc, AntManState.SUIT_SCOTT);
+			cows(mc, new double[][] { { 0, -5 } });
+		});
+		at(t + 20, () -> {
+			server(mc, p -> {
+				home(p);
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			});
+			cam(b(3.4, 1.6, -1.5), b(0, 0.3, -3.5));
+		});
+		at(t + 24, () -> record("swarm", 200));
+		at(t + 26, () -> server(mc, p -> AntManAbilities.g(p, false)));
+		at(t + 46, () -> shot(mc, "swarm"));
+		at(t + 66, () -> {
+			cmd(mc, "tick rate 5");
+			cam(b(1.9, 0.7, -3.4), b(0, 0.35, -5));
+		});
+		at(t + 70, () -> shot(mc, "bite_close"));
+		at(t + 110, () -> rec = null);
+		at(t + 112, () -> cmd(mc, "tick rate 20"));
+		t += 150;
+		// ---- Antony: tiny Scott calls him (Shift+X), climbs on and flies off (W held, looking up a little)
+		at(t, () -> server(mc, p -> {
+			for (var c : p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, p.getBoundingBox().inflate(60))) {
+				c.discard();
+			}
+			home(p);
+			AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			AntMan.setSize(p, AntManState.SIZE_TINY);
+		}));
+		at(t + 20, () -> server(mc, p -> AntManAbilities.x(p, true)));
+		at(t + 60, () -> server(mc, p -> {
+			var mounts = AntEntity.summonsOf(p, 8);
+			if (!p.isPassenger() && !mounts.isEmpty()) {
+				p.startRiding(mounts.get(0), true);
+			}
+		}));
+		at(t + 70, () -> follow = () -> {
+			if (mc.player == null || mc.player.getVehicle() == null) {
+				return null;
+			}
+			Vec3 c = mc.player.getVehicle().getPosition(mc.getTimer().getGameTimeDeltaPartialTick(false));
+			return new Vec3[] { c.add(2.6, 0.7, 0.8), c.add(0, 0.25, 0) };
+		});
+		at(t + 76, () -> shot(mc, "antony_mounted"));
+		at(t + 78, () -> {
+			cmd(mc, "tick rate 10");
+			record("antony_ride", 200);
+		});
+		at(t + 84, () -> {
+			lockPitch = -18f;
+			mc.options.keyUp.setDown(true);
+		});
+		at(t + 104, () -> shot(mc, "antony_ride"));
+		at(t + 134, () -> mc.options.keyUp.setDown(false));
+		at(t + 150, () -> rec = null);
+		at(t + 152, () -> {
+			lockPitch = 0f;
+			follow = null;
+			cmd(mc, "tick rate 20");
+		});
+		at(t + 160, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
 	}
 
 	private static String xyz(double x, double y, double z) {
@@ -875,7 +1152,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (gsizeMode) {
+			if (antsMode) {
+				planAnts(mc);
+			} else if (gsizeMode) {
 				planGiantSize(mc);
 			} else if (pixelMode) {
 				planPixel(mc);

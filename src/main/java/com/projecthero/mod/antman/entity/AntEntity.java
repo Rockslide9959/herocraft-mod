@@ -90,6 +90,7 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.ant.walk");
 	private static final RawAnimation FLY = RawAnimation.begin().thenLoop("animation.ant.fly");
 	private static final RawAnimation CARRY = RawAnimation.begin().thenLoop("animation.ant.carry");
+	private static final RawAnimation BITE = RawAnimation.begin().thenPlay("animation.ant.bite");
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private final AntKind kind;
@@ -385,6 +386,9 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	@Override
 	public boolean doHurtTarget(Entity target) {
 		boolean hit = super.doHurtTarget(target);
+		if (hit) {
+			triggerAnim("bite", "bite");
+		}
 		if (hit && target instanceof LivingEntity le) {
 			switch (kind) {
 				case FIRE -> le.igniteForSeconds(2f);
@@ -562,6 +566,7 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 			}
 			return state.setAndContinue(CARRY);
 		}));
+		controllers.add(new AnimationController<>(this, "bite", 0, state -> PlayState.STOP).triggerableAnim("bite", BITE));
 	}
 
 	private PlayState legs(AnimationState<AntEntity> state) {

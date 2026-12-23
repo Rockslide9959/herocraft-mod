@@ -135,7 +135,9 @@ and Shift+V are the Size Surge and Shrink Dodge (Ant Command and Recall are back
 
 GeckoLib models (the user asked for ant models, which overrides the player-model rule for regular mobs). Three-part body, six
 jointed legs, elbowed antennae, mandibles. Animations: idle (antennae twitch), walk (alternating tripod gait), carry (food held
-over the head), and for the carpenter ant fly (wings buzz).
+over the head), and for the carpenter ant fly (wings buzz). Bite (head lunge and mandible snap) plays once on each hit.
+Round 9 (user: "the ants legs are just pointing up"): GeckoLib keeps a bone's Z rotation while mirroring X, so the generator's
+leg Z rotations are flipped (`ZS` in `scratchpad/antman_assets_v01811.js`) and the leg yaws reversed (they crossed under the thorax). Footage: `docs/screenshots/v0.18.11/ant_man/ant_anims/`.
 
 | Kind | Look | Size | Role |
 |---|---|---|---|
