@@ -51,7 +51,7 @@ public final class AntManAfterimages {
 	static final int TINT = 0xB4CCFF;
 
 	private record Snap(float time, Matrix4f world, Matrix3f normal, PartPose[] parts, float fold, ResourceLocation skin, boolean slim, float speedTint, int resize,
-			float scale, float yaw) {
+			float scale, float yaw, ResourceLocation wearer) {
 	}
 
 	private static final Map<Integer, ArrayDeque<Snap>> SNAPS = new ConcurrentHashMap<>();
@@ -114,7 +114,7 @@ public final class AntManAfterimages {
 		AntManState s = AntMan.peek(p);
 		float speed = s != null && s.size == AntManState.SIZE_GIANT ? 1f : 0f;
 		q.addLast(new Snap(time, world, new Matrix3f(pose.last().normal()), parts, AntManRender.fold(p, partial), AntManRender.skin(p), AntManRender.slim(p),
-				speed, resize, st != null ? AntMan.scaleAt(st, time) : 1f, p.getYRot()));
+				speed, resize, st != null ? AntMan.scaleAt(st, time) : 1f, p.getYRot(), p.getSkin().texture()));
 		while (q.size() > MAX) {
 			q.pollFirst();
 		}
@@ -187,6 +187,15 @@ public final class AntManAfterimages {
 				pose.last().pose().set(new Matrix4f().translation((float) (shift.x - cam.x), (float) (shift.y - cam.y), (float) (shift.z - cam.z)).mul(s.world));
 				pose.last().normal().set(s.normal);
 				int color = (a << 24) | TINT;
+				// the wearer's own head under the suit: their face through Hank's open helmet, their whole head with it folded away
+				PlayerModel<LivingEntity> bare = AntManRender.bare(s.slim);
+				bare.head.loadPose(s.parts[0]);
+				bare.hat.copyFrom(bare.head);
+				var wv = buffers.getBuffer(RenderType.entityTranslucentEmissive(s.wearer));
+				bare.head.render(pose, wv, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
+				if (s.fold >= 0.999f) {
+					bare.hat.render(pose, wv, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
+				}
 				AntManRender.draw(pose, buffers, RenderType.entityTranslucentEmissive(s.skin), 0xF000F0, OverlayTexture.NO_OVERLAY, color, m, s.fold);
 				pose.popPose();
 			}

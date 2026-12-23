@@ -47,6 +47,8 @@ public final class AntManRender {
 
 	private static PlayerModel<LivingEntity> wide;
 	private static PlayerModel<LivingEntity> slim;
+	private static PlayerModel<LivingEntity> bareWide;
+	private static PlayerModel<LivingEntity> bareSlim;
 
 	private AntManRender() {
 	}
@@ -105,6 +107,20 @@ public final class AntManRender {
 			wide = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.05f), false), 64, 64).bakeRoot(), false);
 		}
 		return wide;
+	}
+
+	/** The wearer's own model shape (no inflation), for the afterimages' head: the suit's face window shows the wearer's own face. */
+	static PlayerModel<LivingEntity> bare(boolean slimArms) {
+		if (slimArms) {
+			if (bareSlim == null) {
+				bareSlim = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, true), 64, 64).bakeRoot(), true);
+			}
+			return bareSlim;
+		}
+		if (bareWide == null) {
+			bareWide = new PlayerModel<>(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot(), false);
+		}
+		return bareWide;
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

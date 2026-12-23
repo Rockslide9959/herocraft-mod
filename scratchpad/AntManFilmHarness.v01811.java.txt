@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode;
 	private static boolean createdWorld;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
@@ -76,6 +76,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			giantMode = lines.length > 1 && lines[1].trim().equals("giant");
 			trailMode = lines.length > 1 && lines[1].trim().equals("trail");
 			soundMode = lines.length > 1 && lines[1].trim().equals("sound");
+			overlayMode = lines.length > 1 && lines[1].trim().equals("overlay");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -493,6 +494,59 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	/** v0.18.11 round 6: the suits over the wearer's own skin (Zuri, not Steve): front / side / back, the face window, helmet off. */
+	private static void planOverlay(Minecraft mc) {
+		int t = 0;
+		var WIDE = net.minecraft.client.resources.PlayerSkin.Model.WIDE;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(50);
+			skin(mc, "textures/entity/player/wide/zuri.png", WIDE);
+		});
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		t = angles(mc, t + 22, "hank", 3.0, 1.1);
+		at(t, () -> cam(b(0, 1.55, -1.25), b(0, 1.5, 0)));
+		at(t + 6, () -> shot(mc, "hank_face_close"));
+		at(t + 8, () -> server(mc, AntMan::toggleHelmet));
+		at(t + 26, () -> shot(mc, "hank_helmet_off"));
+		at(t + 28, () -> server(mc, AntMan::toggleHelmet));
+		t += 46;
+		at(t, () -> size(mc, AntManState.SIZE_GIANT));
+		t = angles(mc, t + 30, "hank_giant", 9.5, 3.2);
+		at(t, () -> cam(b(0, 4.7, -3.2), b(0, 4.5, 0)));
+		at(t + 6, () -> shot(mc, "hank_giant_face_close"));
+		t += 10;
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 2, () -> suit(mc, AntManState.SUIT_SCOTT));
+		t = angles(mc, t + 30, "scott", 3.0, 1.1);
+		at(t, () -> server(mc, AntMan::toggleHelmet));
+		at(t + 2, () -> cam(b(0, 1.55, -1.25), b(0, 1.5, 0)));
+		at(t + 20, () -> shot(mc, "scott_helmet_off"));
+		at(t + 22, () -> server(mc, AntMan::toggleHelmet));
+		t += 40;
+		at(t, () -> size(mc, AntManState.SIZE_GIANT));
+		t = angles(mc, t + 30, "scott_giant", 15.0, 5.0);
+		at(t, () -> size(mc, AntManState.SIZE_NORMAL));
+		at(t + 2, () -> suit(mc, AntManState.SUIT_HANK));
+		t += 24;
+		// the afterimages carry the wearer's face too: Hank shrinking, a quarter speed, close in front
+		at(t, () -> {
+			cmd(mc, "tick rate 5");
+			server(mc, p -> home(p));
+			cam(b(0.6, 1.3, -2.4), b(0, 1.1, 0));
+		});
+		at(t + 4, () -> server(mc, AntMan::toggleTiny));
+		at(t + 7, () -> shot(mc, "afterimage_face_0"));
+		at(t + 9, () -> shot(mc, "afterimage_face_1"));
+		t += 24;
+		at(t, () -> cmd(mc, "tick rate 20"));
+		at(t + 6, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	/** Logs where in the clip (frame, wall time) something happens, for laying the sound under it. */
 	private static void mark(String what) {
 		System.out.println("[HARNESS] mark " + what + " " + recN + " " + System.nanoTime());
@@ -681,7 +735,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (soundMode) {
+			if (overlayMode) {
+				planOverlay(mc);
+			} else if (soundMode) {
 				planSound(mc);
 			} else if (trailMode) {
 				planTrail(mc);
