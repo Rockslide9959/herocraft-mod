@@ -2,7 +2,6 @@ package com.projecthero.mod.ghostrider;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,10 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.entity.GhostRiderEntityTypes;
 import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
-import com.projecthero.mod.ghostrider.entity.HellfireBlastEntity;
 import com.projecthero.mod.ghostrider.network.GhostRiderMarkPayload;
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.squad.Squads;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
@@ -34,52 +31,36 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Ghost Rider's twelve moves (v0.16.5). Each one is gated by {@link #begin} (transformed, off cooldown, enough Hellfire),
+ * Ghost Rider's moves (v0.16.5, the kit revamped in v0.18.11): the gate, the judgement moves, the bike and the Rush. The chain
+ * moves live in {@link GhostRiderChain}, the Breath and the Shotgun in {@link GhostRiderFire}. Each one is gated by {@link #begin} (transformed, off cooldown, enough Hellfire),
  * runs as a small per-player session ticked from {@link #tick}, and deals its damage through {@link GhostRiderCombat}.
  *
  * <pre>
- *   R (1)  Hellfire Blast (hold)   Shift+R  Hellfire Wave
- *   G (2)  Chain Whip              Shift+G  Chain Spin
+ *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
+ *   G (2)  Chain Hook              Shift+G  Chain Cyclone
  *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
  *   Z (4)  Judgement Mark          Shift+Z  Penance Stare
  *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
- *   C (6)  Soul Shield             Shift+C  Rider's Wrath
+ *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
  */
 public final class GhostRiderAbilities {
-	public static final String BLAST = "hellfire_blast";
-	public static final String WAVE = "hellfire_wave";
-	public static final String WHIP = "chain_whip";
-	public static final String SPIN = "chain_spin";
+	public static final String COMBO = "chain_combo";
+	public static final String BREATH = "hellfire_breath";
+	public static final String SHOTGUN = "hellfire_shotgun";
+	public static final String HOOK = "chain_hook";
+	public static final String CYCLONE = "chain_cyclone";
+	public static final String GUARD = "chain_guard";
 	public static final String CYCLE = "hell_cycle";
 	public static final String CYCLE_JUMP = "cycle_jump";
 	public static final String MARK = "judgement_mark";
 	public static final String STARE = "penance_stare";
 	public static final String RUSH = "hellfire_rush";
 	public static final String ERUPTION = "hellfire_eruption";
-	public static final String SHIELD = "soul_shield";
-	public static final String WRATH = "riders_wrath";
-
-	private static final class Wave {
-		final Vec3 origin;
-		final Vec3 dir;
-		final long start;
-		final Set<Integer> hit = new HashSet<>();
-
-		Wave(Vec3 origin, Vec3 dir, long start) {
-			this.origin = origin;
-			this.dir = dir;
-			this.start = start;
-		}
-	}
 
 	private static final class Rush {
 		final Vec3 dir;
@@ -115,9 +96,6 @@ public final class GhostRiderAbilities {
 		}
 	}
 
-	/** Held Hellfire Blast: when it was pressed. */
-	private static final Map<UUID, Long> BLASTS = new ConcurrentHashMap<>();
-	private static final Map<UUID, Wave> WAVES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Rush> RUSHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Eruption> ERUPTIONS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Stare> STARES = new ConcurrentHashMap<>();
@@ -130,8 +108,9 @@ public final class GhostRiderAbilities {
 	}
 
 	static void clearSessionState() {
-		BLASTS.clear();
-		WAVES.clear();
+		GhostRiderChain.clearSessionState();
+		GhostRiderFire.clearSessionState();
+		HellfireGround.clearSessionState();
 		RUSHES.clear();
 		ERUPTIONS.clear();
 		STARES.clear();
@@ -142,8 +121,8 @@ public final class GhostRiderAbilities {
 	/** Ends every running move of this player (revert, death, logout, revoke). The bike is {@link #dismissCycle}. */
 	public static void clear(ServerPlayer p) {
 		UUID id = p.getUUID();
-		BLASTS.remove(id);
-		WAVES.remove(id);
+		GhostRiderChain.clear(p);
+		GhostRiderFire.clear(p);
 		RUSHES.remove(id);
 		ERUPTIONS.remove(id);
 		STARES.remove(id);
@@ -154,13 +133,13 @@ public final class GhostRiderAbilities {
 	public static boolean running(ServerPlayer p, String id) {
 		UUID u = p.getUUID();
 		return switch (id) {
-			case BLAST -> BLASTS.containsKey(u);
-			case WAVE -> WAVES.containsKey(u);
+			case BREATH -> GhostRiderFire.breathing(p);
+			case HOOK -> GhostRiderChain.hooked(p);
 			case RUSH -> RUSHES.containsKey(u);
 			case ERUPTION -> ERUPTIONS.containsKey(u);
 			case STARE -> STARES.containsKey(u);
-			case SPIN -> GhostRider.state(p).spinUntil > p.level().getGameTime();
-			case SHIELD -> GhostRider.shieldUp(p);
+			case CYCLONE -> GhostRider.state(p).spinUntil > p.level().getGameTime();
+			case GUARD -> GhostRider.guardUp(p);
 			case CYCLE -> cycleOf(p) != null;
 			default -> false;
 		};
@@ -192,11 +171,11 @@ public final class GhostRiderAbilities {
 		GhostRider.save(p, n);
 	}
 
-	private static ServerLevel level(ServerPlayer p) {
+	static ServerLevel level(ServerPlayer p) {
 		return (ServerLevel) p.level();
 	}
 
-	private static void sound(ServerPlayer p, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {
+	static void sound(ServerPlayer p, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {
 		level(p).playSound(null, p.getX(), p.getY(), p.getZ(), s, SoundSource.PLAYERS, vol, pitch);
 	}
 
@@ -209,7 +188,7 @@ public final class GhostRiderAbilities {
 		return eye.add(look.scale(0.7)).add(right.scale(0.35)).add(0, -0.35, 0);
 	}
 
-	private static Vec3 flatLook(ServerPlayer p) {
+	static Vec3 flatLook(ServerPlayer p) {
 		Vec3 l = p.getLookAngle();
 		Vec3 f = new Vec3(l.x, 0, l.z);
 		return f.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : f.normalize();
@@ -253,109 +232,7 @@ public final class GhostRiderAbilities {
 		}
 	}
 
-	// ================================================================ R: Hellfire Blast (held)
-
-	public static void startBlast(ServerPlayer p) {
-		if (BLASTS.containsKey(p.getUUID()) || !begin(p, BLAST, 0f)) {
-			return;
-		}
-		if (GhostRider.hellfire(p) + 1.0e-3f < GhostRiderConfig.BLAST_COST) {
-			GhostRider.say(p, "message.projecthero.ghost_rider.low_hellfire", ChatFormatting.GOLD, (int) GhostRiderConfig.BLAST_COST,
-					(int) Math.floor(GhostRider.hellfire(p)));
-			return;
-		}
-		BLASTS.put(p.getUUID(), p.level().getGameTime());
-		setFlag(p, true);
-		fireBolt(p); // the first bolt leaves the moment R goes down
-	}
-
-	public static void stopBlast(ServerPlayer p) {
-		if (BLASTS.remove(p.getUUID()) == null) {
-			return;
-		}
-		setFlag(p, false);
-		cooldown(p, BLAST, GhostRiderConfig.BLAST_COOLDOWN);
-	}
-
-	private static void setFlag(ServerPlayer p, boolean on) {
-		GhostRiderState s = GhostRider.state(p);
-		if (s.blasting != on) {
-			GhostRiderState n = s.copy();
-			n.blasting = on;
-			GhostRider.save(p, n);
-		}
-	}
-
-	private static void tickBlast(ServerPlayer p, long start, long now) {
-		if (!GhostRider.hasPower(p) || !p.isAlive()) { // v0.16.5: a human can hold the blast too (at 60%)
-			stopBlast(p);
-			return;
-		}
-		if (now == start || (now - start) % GhostRiderConfig.BLAST_INTERVAL != 0) {
-			return;
-		}
-		fireBolt(p);
-	}
-
-	/**
-	 * One hellfire bolt from the hand toward the aim point, if there is the Hellfire for it (else the blast stops). v0.16.5
-	 * rework: a real projectile ({@link HellfireBlastEntity}), drawn as a ball of skull fire.
-	 */
-	private static void fireBolt(ServerPlayer p) {
-		if (!GhostRider.spendHellfire(p, GhostRiderConfig.BLAST_COST)) {
-			GhostRider.say(p, "message.projecthero.ghost_rider.blast_empty", ChatFormatting.GOLD);
-			stopBlast(p);
-			return;
-		}
-		Vec3 from = hand(p);
-		Vec3 aim = AbilityHelpers.aimPoint(p, GhostRiderConfig.BLAST_RANGE);
-		Vec3 dir = aim.subtract(from);
-		dir = dir.lengthSqr() < 1.0e-4 ? p.getLookAngle() : dir.normalize();
-		HellfireBlastEntity.fire(p, from, dir.scale(GhostRiderConfig.BLAST_SPEED));
-		sound(p, SoundEvents.BLAZE_SHOOT, 1.0f, 0.7f + p.getRandom().nextFloat() * 0.2f);
-		sound(p, SoundEvents.FIRECHARGE_USE, 0.6f, 1.2f);
-	}
-
-	// ================================================================ Shift+R: Hellfire Wave
-
-	public static void wave(ServerPlayer p) {
-		if (!begin(p, WAVE, GhostRiderConfig.WAVE_COST)) {
-			return;
-		}
-		cooldown(p, WAVE, GhostRiderConfig.WAVE_COOLDOWN);
-		GhostRider.setAnim(p, GhostRiderState.ANIM_WAVE);
-		WAVES.put(p.getUUID(), new Wave(p.position(), flatLook(p), p.level().getGameTime()));
-		sound(p, SoundEvents.BLAZE_SHOOT, 1.2f, 0.5f);
-		sound(p, SoundEvents.FIRECHARGE_USE, 1.0f, 0.5f);
-	}
-
-	private static void tickWave(ServerPlayer p, Wave w, long now) {
-		long age = now - w.start - 3; // the hand sweeps down first
-		if (age < 0) {
-			return;
-		}
-		double d = Math.min(GhostRiderConfig.WAVE_LENGTH, 1.0 + age * 1.2);
-		ServerLevel level = level(p);
-		Vec3 side = new Vec3(-w.dir.z, 0, w.dir.x);
-		for (int s = -1; s <= 1; s++) {
-			Vec3 at = w.origin.add(w.dir.scale(d)).add(side.scale(s * 0.9));
-			double y = groundY(level, at);
-			level.sendParticles(ParticleTypes.FLAME, at.x, y + 0.3, at.z, 6, 0.3, 0.4, 0.3, 0.03);
-			level.sendParticles(GhostRider.HELLFIRE, at.x, y + 0.6, at.z, 2, 0.2, 0.4, 0.2, 0.0);
-		}
-		Vec3 c = w.origin.add(w.dir.scale(d));
-		AABB box = new AABB(c, c).inflate(1.8, 2.0, 1.8);
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> GhostRiderCombat.isTarget(p, e))) {
-			if (w.hit.add(e.getId())) {
-				GhostRiderCombat.strike(p, e, w.origin, GhostRiderConfig.WAVE_DAMAGE, 0.6, 0.45, 4);
-			}
-		}
-		if (d >= GhostRiderConfig.WAVE_LENGTH) {
-			WAVES.remove(p.getUUID());
-		}
-	}
-
-	private static double groundY(ServerLevel level, Vec3 at) {
+	static double groundY(ServerLevel level, Vec3 at) {
 		BlockPos pos = BlockPos.containing(at.x, at.y + 2, at.z);
 		for (int i = 0; i < 6; i++) {
 			if (!level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()) {
@@ -364,93 +241,6 @@ public final class GhostRiderAbilities {
 			pos = pos.below();
 		}
 		return at.y;
-	}
-
-	// ================================================================ G: Chain Whip
-
-	public static void whip(ServerPlayer p) {
-		if (!begin(p, WHIP, GhostRiderConfig.WHIP_COST)) {
-			return;
-		}
-		cooldown(p, WHIP, GhostRiderConfig.WHIP_COOLDOWN);
-		GhostRider.setAnim(p, GhostRiderState.ANIM_WHIP);
-		ServerLevel level = level(p);
-		Vec3 eye = p.getEyePosition();
-		Vec3 look = p.getLookAngle();
-		Vec3 far = eye.add(look.scale(GhostRiderConfig.WHIP_RANGE));
-		BlockHitResult bhr = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		Vec3 end = bhr.getType() == HitResult.Type.MISS ? far : bhr.getLocation();
-		LivingEntity target = null;
-		double best = Double.MAX_VALUE;
-		for (Entity e : level.getEntities(p, new AABB(eye, end).inflate(1.0),
-				e -> e instanceof LivingEntity le && GhostRiderCombat.isTarget(p, le) && e.isPickable())) {
-			AABB box = e.getBoundingBox().inflate(0.6);
-			Vec3 at = box.contains(eye) ? eye : box.clip(eye, end).orElse(null);
-			if (at != null && eye.distanceToSqr(at) < best) {
-				best = eye.distanceToSqr(at);
-				target = (LivingEntity) e;
-			}
-		}
-		Vec3 tip = target != null ? target.position().add(0, target.getBbHeight() * 0.6, 0) : end;
-		GhostRiderState n = GhostRider.state(p).copy();
-		n.chainUntil = p.level().getGameTime() + 8;
-		n.chainTarget = List.of(tip.x, tip.y, tip.z);
-		GhostRider.save(p, n);
-		sound(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.6f);
-		sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.6f);
-		AbilityHelpers.line(level, hand(p), tip, ParticleTypes.FLAME, 2.0);
-		if (target != null) {
-			if (GhostRiderCombat.strike(p, target, p.position(), GhostRiderConfig.WHIP_DAMAGE, 0.0, 0.0, 3)) {
-				level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 1.4f, 0.7f);
-				if (GhostRiderCombat.isMovable(p, target) && target.getBbWidth() <= GhostRiderConfig.WHIP_YANK_MAX_WIDTH
-						&& !(target instanceof Player)) {
-					Vec3 pull = p.position().subtract(target.position());
-					double dist = pull.length();
-					if (dist > 1.5) {
-						Vec3 v = pull.normalize().scale(Math.min(1.6, 0.35 + dist * 0.16)).add(0, 0.35, 0);
-						target.setDeltaMovement(v);
-						target.hurtMarked = true;
-					}
-				}
-			}
-		}
-	}
-
-	// ================================================================ Shift+G: Chain Spin
-
-	public static void spin(ServerPlayer p) {
-		if (!begin(p, SPIN, GhostRiderConfig.SPIN_COST)) {
-			return;
-		}
-		cooldown(p, SPIN, GhostRiderConfig.SPIN_COOLDOWN);
-		long now = p.level().getGameTime();
-		GhostRiderState n = GhostRider.state(p).copy();
-		n.spinUntil = now + GhostRiderConfig.SPIN_TICKS;
-		n.chainUntil = now + GhostRiderConfig.SPIN_TICKS;
-		n.chainTarget = List.of();
-		n.animId = GhostRiderState.ANIM_SPIN;
-		n.animStart = now;
-		GhostRider.save(p, n);
-		sound(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.5f);
-	}
-
-	private static void tickSpin(ServerPlayer p, GhostRiderState s, long now) {
-		long left = s.spinUntil - now;
-		long age = GhostRiderConfig.SPIN_TICKS - left;
-		ServerLevel level = level(p);
-		double a = age * 0.9;
-		for (int i = 0; i < 2; i++) {
-			double ang = a + Math.PI * i;
-			Vec3 at = p.position().add(Math.cos(ang) * GhostRiderConfig.SPIN_RADIUS * 0.85, 1.0, Math.sin(ang) * GhostRiderConfig.SPIN_RADIUS * 0.85);
-			level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 3, 0.1, 0.1, 0.1, 0.01);
-		}
-		if (age % GhostRiderConfig.SPIN_HIT_INTERVAL == 0) {
-			// v0.16.5 rework: the full 13 every hit, out to the edge
-			GhostRiderCombat.radial(p, p.position().add(0, 1.0, 0), GhostRiderConfig.SPIN_RADIUS, GhostRiderConfig.SPIN_DAMAGE, 0.6, 0.1, 3, null,
-					false);
-			sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 0.5f + age * 0.01f);
-			sound(p, SoundEvents.CHAIN_HIT, 0.7f, 0.8f);
-		}
 	}
 
 	// ================================================================ X: Hell Cycle
@@ -839,64 +629,6 @@ public final class GhostRiderAbilities {
 		level.sendParticles(ParticleTypes.LAVA, at.x, y + 0.5, at.z, 2, 0.2, 0.2, 0.2, 0.0);
 	}
 
-	// ================================================================ C: Soul Shield
-
-	public static void shield(ServerPlayer p) {
-		if (GhostRider.shieldUp(p) || !begin(p, SHIELD, GhostRiderConfig.SHIELD_COST)) {
-			return;
-		}
-		cooldown(p, SHIELD, GhostRiderConfig.SHIELD_COOLDOWN);
-		long now = p.level().getGameTime();
-		GhostRiderState n = GhostRider.state(p).copy();
-		n.shieldUntil = now + GhostRiderConfig.SHIELD_TICKS;
-		n.animId = GhostRiderState.ANIM_SHIELD;
-		n.animStart = now;
-		GhostRider.save(p, n);
-		sound(p, SoundEvents.FIRECHARGE_USE, 1.2f, 0.6f);
-		sound(p, SoundEvents.SOUL_ESCAPE.value(), 1.4f, 0.8f);
-	}
-
-	private static void tickShield(ServerPlayer p, long now) {
-		ServerLevel level = level(p);
-		double a = now * 0.5;
-		for (int i = 0; i < 4; i++) {
-			double ang = a + Math.PI * 0.5 * i;
-			level.sendParticles(ParticleTypes.FLAME, p.getX() + Math.cos(ang) * 1.3, p.getY() + 0.2 + (now % 20) * 0.1,
-					p.getZ() + Math.sin(ang) * 1.3, 1, 0.02, 0.02, 0.02, 0.0);
-		}
-		if (now % 3 == 0) {
-			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.7, 0.6, 0.7, 0.0);
-		}
-	}
-
-	// ================================================================ Shift+C: Rider's Wrath
-
-	public static void wrath(ServerPlayer p) {
-		if (!begin(p, WRATH, GhostRiderConfig.WRATH_COST)) {
-			return;
-		}
-		cooldown(p, WRATH, GhostRiderConfig.WRATH_COOLDOWN);
-		GhostRider.setAnim(p, GhostRiderState.ANIM_WRATH);
-		ServerLevel level = level(p);
-		int n = 0;
-		for (Player ally : level.getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(GhostRiderConfig.WRATH_RADIUS),
-				e -> e.isAlive() && !e.isSpectator() && (e == p || Squads.areAllies(p, e)))) {
-			ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, GhostRiderConfig.WRATH_TICKS, 1));
-			ally.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, GhostRiderConfig.WRATH_TICKS, 0));
-			level.sendParticles(ParticleTypes.FLAME, ally.getX(), ally.getY() + 1.0, ally.getZ(), 30, 0.4, 0.8, 0.4, 0.04);
-			n++;
-		}
-		for (int i = 0; i < 32; i++) {
-			double a = Math.PI * 2 * i / 32;
-			level.sendParticles(ParticleTypes.FLAME, p.getX() + Math.cos(a) * GhostRiderConfig.WRATH_RADIUS, p.getY() + 0.2,
-					p.getZ() + Math.sin(a) * GhostRiderConfig.WRATH_RADIUS, 2, 0.05, 0.3, 0.05, 0.02);
-		}
-		level.sendParticles(GhostRider.HELLFIRE_BIG, p.getX(), p.getEyeY() + 0.6, p.getZ(), 30, 0.3, 0.8, 0.3, 0.0);
-		sound(p, SoundEvents.RAVAGER_ROAR, 1.0f, 0.7f);
-		sound(p, SoundEvents.BLAZE_SHOOT, 1.2f, 0.5f);
-		GhostRider.say(p, "message.projecthero.ghost_rider.wrath", ChatFormatting.GOLD, n);
-	}
-
 	// ================================================================ tick
 
 	static void tick(ServerPlayer p) {
@@ -906,14 +638,8 @@ public final class GhostRiderAbilities {
 		if (fx != null) {
 			tickTransformFx(p, fx, now);
 		}
-		Long blast = BLASTS.get(u);
-		if (blast != null) {
-			tickBlast(p, blast, now);
-		}
-		Wave w = WAVES.get(u);
-		if (w != null) {
-			tickWave(p, w, now);
-		}
+		GhostRiderChain.tick(p, now);
+		GhostRiderFire.tick(p, now);
 		Rush r = RUSHES.get(u);
 		if (r != null) {
 			tickRush(p, r, now);
@@ -927,12 +653,6 @@ public final class GhostRiderAbilities {
 			tickStare(p, st, now);
 		}
 		GhostRiderState s = GhostRider.state(p);
-		if (s.spinUntil > now) {
-			tickSpin(p, s, now);
-		}
-		if (s.shieldUntil > now) {
-			tickShield(p, now);
-		}
 		if (s.chainUntil != 0L && s.chainUntil <= now) {
 			GhostRiderState n = s.copy();
 			n.chainUntil = 0L;

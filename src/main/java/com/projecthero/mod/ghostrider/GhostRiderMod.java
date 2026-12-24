@@ -4,6 +4,7 @@ import com.projecthero.mod.ghostrider.entity.GhostRiderEntityTypes;
 import com.projecthero.mod.ghostrider.item.GhostRiderItems;
 import com.projecthero.mod.ghostrider.item.MephistoContractItem;
 import com.projecthero.mod.ghostrider.network.GhostRiderActionPayload;
+import com.projecthero.mod.ghostrider.network.GhostRiderFxPayload;
 import com.projecthero.mod.ghostrider.network.GhostRiderMarkPayload;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
@@ -30,9 +31,11 @@ public final class GhostRiderMod {
 		GhostRiderEntityTypes.initialize();
 		GhostRiderDamage.initialize();
 		GhostRiderFear.initialize();
+		HellfireGround.initialize();
 
 		PayloadTypeRegistry.playC2S().register(GhostRiderActionPayload.TYPE, GhostRiderActionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GhostRiderMarkPayload.TYPE, GhostRiderMarkPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(GhostRiderFxPayload.TYPE, GhostRiderFxPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(GhostRiderActionPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
 			// v0.16.7: Erased -- no power actions (signing the contract is not one)

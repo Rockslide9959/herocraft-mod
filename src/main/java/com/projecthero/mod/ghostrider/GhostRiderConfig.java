@@ -72,40 +72,85 @@ public final class GhostRiderConfig {
 	/** A boss takes at most this fraction of its max health from one hit. */
 	public static final float BOSS_MAX_FRACTION_PER_HIT = 0.08f;
 
-	// ---------------------------------------------------------------- R: Hellfire Blast (held)
-	public static final float BLAST_DAMAGE = 20f;
-	public static final float BLAST_COST = 10f;
-	public static final int BLAST_INTERVAL = 10; // 2 a second
-	public static final double BLAST_SPEED = 1.8;
-	public static final double BLAST_RANGE = 48.0;
-	public static final int BLAST_BURN_SECONDS = 5;
-	/** v0.16.5 (user: "hellfire blast also burns symbiotes"): their fire weakness -- x1.5 damage, and twice the burn. */
-	public static final float BLAST_SYMBIOTE_FACTOR = 1.5f;
-	public static final int BLAST_SYMBIOTE_BURN_SECONDS = 10;
-	public static final int BLAST_COOLDOWN = 10;
+	// ---------------------------------------------------------------- R: Chain Combo (tap, v0.18.11)
+	/** The four lashes: damage, Hellfire, the tick each one lands and the ticks until the next may follow. */
+	public static final float[] LASH_DAMAGE = { 13f, 13f, 16f, 26f };
+	public static final float[] LASH_COST = { 3f, 3f, 3f, 6f };
+	public static final int[] LASH_HIT_TICK = { 2, 2, 3, 6 };
+	public static final int[] LASH_NEXT = { 7, 7, 7, 13 };
+	/** The combo starts over when the next lash comes later than this after the last could have. */
+	public static final int LASH_WINDOW = 16;
+	public static final double LASH_ARC_RANGE = 6.5;
+	public static final double LASH_ARC_HALF_DEGREES = 75.0;
+	public static final double LASH_LINE_RANGE = 8.5;
+	/** The overhead slam comes down this far ahead and cracks the ground this wide. */
+	public static final double LASH_SLAM_AHEAD = 4.5;
+	public static final double LASH_SLAM_RADIUS = 3.2;
 
-	// ---------------------------------------------------------------- Shift+R: Hellfire Wave
-	public static final float WAVE_DAMAGE = 30f; // v0.16.5 rework: 10 -> 30
-	public static final double WAVE_LENGTH = 10.0;
-	public static final float WAVE_COST = 25f;
-	public static final int WAVE_COOLDOWN = 160;
+	// ---------------------------------------------------------------- hold R: Hellfire Breath
+	/** R still down after this long is a hold, not a tap. */
+	public static final int BREATH_HOLD_TICKS = 8;
+	public static final float BREATH_DAMAGE = 8f;
+	public static final int BREATH_HIT_INTERVAL = 5;
+	public static final float BREATH_COST_PER_HIT = 3.5f;
+	public static final double BREATH_RANGE = 9.0;
+	public static final double BREATH_HALF_DEGREES = 14.0;
+	public static final int BREATH_BURN_SECONDS = 5;
+	public static final int BREATH_COOLDOWN = 20;
+	/** v0.16.5 (user): hellfire is a symbiote's weakness -- x1.5 damage and twice the burn (the Breath and the Shotgun). */
+	public static final float SYMBIOTE_FACTOR = 1.5f;
+	public static final int SYMBIOTE_BURN_SECONDS = 10;
 
-	// ---------------------------------------------------------------- G: Chain Whip
-	public static final float WHIP_DAMAGE = 18f; // v0.16.5 rework: 9 -> 18
-	public static final double WHIP_RANGE = 8.0;
-	public static final float WHIP_COST = 5f;
-	public static final int WHIP_COOLDOWN = 30;
-	/** Mobs at most this wide get yanked to him. */
-	public static final double WHIP_YANK_MAX_WIDTH = 1.0;
+	// ---------------------------------------------------------------- Shift+R: Hellfire Shotgun
+	public static final float SHOTGUN_DAMAGE_NEAR = 34f;
+	public static final float SHOTGUN_DAMAGE_FAR = 14f;
+	public static final double SHOTGUN_RANGE = 9.0;
+	public static final double SHOTGUN_HALF_DEGREES = 22.0;
+	public static final double SHOTGUN_KNOCKBACK = 2.4;
+	public static final int SHOTGUN_FIRE_TICK = 4;
+	public static final float SHOTGUN_COST = 25f;
+	public static final int SHOTGUN_COOLDOWN = 120;
 
-	// ---------------------------------------------------------------- Shift+G: Chain Spin
-	/** Every spin hit, no fall-off at the edge (v0.16.5 rework: 6 -> 13). */
-	public static final float SPIN_DAMAGE = 13f;
-	public static final double SPIN_RADIUS = 4.0;
-	public static final int SPIN_TICKS = 60;
-	public static final int SPIN_HIT_INTERVAL = 10;
-	public static final float SPIN_COST = 25f;
-	public static final int SPIN_COOLDOWN = 200;
+	// ---------------------------------------------------------------- G: Chain Hook
+	public static final double HOOK_RANGE = 14.0;
+	public static final float HOOK_DAMAGE = 10f;
+	public static final float HOOK_COST = 10f;
+	public static final int HOOK_COOLDOWN = 100;
+	public static final int HOOK_MISS_COOLDOWN = 20;
+	/** How long the chain holds a creature / another player before he must let go. */
+	public static final int HOOK_HOLD_TICKS = 60;
+	public static final int HOOK_HOLD_TICKS_PLAYER = 24;
+	/** Wider than this it is too big to drag: he pulls himself to it instead. */
+	public static final double HOOK_MAX_WIDTH = 2.0;
+	public static final double HOOK_BREAK_DISTANCE = 20.0;
+	public static final int HOOK_LOST_SIGHT_TICKS = 20;
+	/** G again hauls it overhead for this long: let go in that time = slam, still held = swing. */
+	public static final int HOOK_HAUL_TICKS = 6;
+	public static final int HOOK_SLAM_TICKS = 4;
+	public static final float HOOK_SLAM_DAMAGE = 28f;
+	public static final float HOOK_SLAM_SPLASH = 14f;
+	public static final double HOOK_SLAM_RADIUS = 3.5;
+	public static final double HOOK_SWING_RADIUS = 4.0;
+	public static final double HOOK_SWING_SPEED = 0.42;
+	public static final int HOOK_SWING_TICKS = 50;
+	public static final float HOOK_SWING_DAMAGE = 14f;
+	public static final float HOOK_SWING_SELF_DAMAGE = 4f;
+	public static final float HOOK_THROW_DAMAGE = 12f;
+	public static final double HOOK_THROW_SPEED = 1.7;
+	/** Every shove a player on the hook gets is this share of a creature's. */
+	public static final double HOOK_PLAYER_FACTOR = 0.6;
+	public static final float HOOK_ZIP_DAMAGE = 18f;
+
+	// ---------------------------------------------------------------- Shift+G: Chain Cyclone
+	public static final int CYCLONE_TICKS = 40;
+	public static final double CYCLONE_RADIUS = 6.5;
+	public static final float CYCLONE_DAMAGE = 7f;
+	public static final int CYCLONE_HIT_INTERVAL = 8;
+	public static final float CYCLONE_BURST_DAMAGE = 24f;
+	public static final double CYCLONE_BURST_RADIUS = 6.0;
+	public static final double CYCLONE_BURST_KNOCKBACK = 1.8;
+	public static final float CYCLONE_COST = 30f;
+	public static final int CYCLONE_COOLDOWN = 240;
 
 	// ---------------------------------------------------------------- X: Hell Cycle / Shift+X: Cycle Jump
 	public static final int CYCLE_COOLDOWN = 40;
@@ -182,16 +227,25 @@ public final class GhostRiderConfig {
 	public static final float ERUPTION_COST = 50f;
 	public static final int ERUPTION_COOLDOWN = 400;
 
-	// ---------------------------------------------------------------- C: Soul Shield / Shift+C: Rider's Wrath
-	public static final int SHIELD_TICKS = 80;
-	public static final float SHIELD_FACTOR = 0.5f;
-	public static final int SHIELD_BURN_SECONDS = 4;
-	public static final float SHIELD_COST = 25f;
-	public static final int SHIELD_COOLDOWN = 280;
-	public static final double WRATH_RADIUS = 6.0;
-	public static final int WRATH_TICKS = 200;
-	public static final float WRATH_COST = 40f;
-	public static final int WRATH_COOLDOWN = 900;
+	// ---------------------------------------------------------------- C: Chain Guard (hold, v0.18.11)
+	public static final int GUARD_MIN_TICKS = 8;
+	public static final int GUARD_MAX_TICKS = 80;
+	/** A shot caught this soon after C goes down is thrown back at whoever fired it. */
+	public static final int GUARD_PERFECT_TICKS = 8;
+	/** cos of the half-angle in front of him the chain covers. */
+	public static final double GUARD_FRONT_DOT = 0.2;
+	/** What gets past the chain is cut to this share, and a melee attacker burns. */
+	public static final float GUARD_FACTOR = 0.5f;
+	public static final int GUARD_BURN_SECONDS = 4;
+	public static final float GUARD_COST = 5f;
+	public static final float GUARD_COST_PER_SECOND = 6f;
+	public static final int GUARD_COOLDOWN = 30;
+
+	// ---------------------------------------------------------------- the fire his chain and bike leave (HellfireGround)
+	public static final int GROUND_FIRE_TICKS = 60;
+	public static final int GROUND_FIRE_MAX = 400;
+	/** The longest cooldown he has: a saved one further off than this is a clock that went backwards. */
+	public static final int LONGEST_COOLDOWN = 1200;
 
 	// ---------------------------------------------------------------- guilt
 	/** Guilt a creature earns for hurting him, a villager or a player. */

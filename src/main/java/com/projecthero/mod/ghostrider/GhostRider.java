@@ -148,9 +148,9 @@ public final class GhostRider {
 		return s == null ? 0f : s.vengeance;
 	}
 
-	public static boolean shieldUp(Player player) {
+	public static boolean guardUp(Player player) {
 		GhostRiderState s = peek(player);
-		return s != null && s.transformed && s.shieldUntil > player.level().getGameTime();
+		return s != null && s.hasPower && s.guardUntil > player.level().getGameTime();
 	}
 
 	public static int cooldownRemaining(Player player, String abilityId) {
@@ -422,12 +422,7 @@ public final class GhostRider {
 		long now = player.level().getGameTime();
 		GhostRiderState n = s.copy();
 		n.pillarUntil = now + GhostRiderConfig.PILLAR_TICKS;
-		n.blasting = false;
-		n.rushing = false;
-		n.chainUntil = 0L;
-		n.chainTarget = java.util.List.of();
-		n.spinUntil = 0L;
-		n.stareTarget = -1;
+		n.clearMoves();
 		save(player, n);
 		GhostRiderAbilities.clear(player);
 		player.stopRiding();
@@ -596,13 +591,7 @@ public final class GhostRider {
 		n.halfShift = false; // (half stays: the flames going out are that form's)
 		n.pillarUntil = 0L;
 		n.formChangeAt = now;
-		n.blasting = false;
-		n.chainUntil = 0L;
-		n.chainTarget = java.util.List.of();
-		n.spinUntil = 0L;
-		n.shieldUntil = 0L;
-		n.stareTarget = -1;
-		n.rushing = false;
+		n.clearMoves();
 		n.animId = GhostRiderState.ANIM_REVERT;
 		n.animStart = now;
 		save(player, n);
@@ -831,18 +820,12 @@ public final class GhostRider {
 		}
 		long now = player.level().getGameTime();
 		GhostRiderState n = s.copy();
-		n.blasting = false;
-		n.rushing = false;
-		n.chainUntil = 0L;
-		n.chainTarget = java.util.List.of();
-		n.spinUntil = 0L;
-		n.shieldUntil = 0L;
-		n.stareTarget = -1;
+		n.clearMoves();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.formChangeAt = 0L;
 		n.hellfire = Float.isNaN(n.hellfire) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.HELLFIRE_MAX, n.hellfire));
 		n.vengeance = Float.isNaN(n.vengeance) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.VENGEANCE_MAX, n.vengeance));
-		n.abilityReadyAt.entrySet().removeIf(e -> e.getValue() > now + GhostRiderConfig.WRATH_COOLDOWN + 20L);
+		n.abilityReadyAt.entrySet().removeIf(e -> e.getValue() > now + GhostRiderConfig.LONGEST_COOLDOWN + 20L);
 		n.halfShift = false;
 		save(player, n);
 		reconcile(player);
@@ -859,13 +842,7 @@ public final class GhostRider {
 		GhostRiderState n = s.copy();
 		n.transformed = false;
 		n.formChangeAt = 0L;
-		n.blasting = false;
-		n.rushing = false;
-		n.chainUntil = 0L;
-		n.chainTarget = java.util.List.of();
-		n.spinUntil = 0L;
-		n.shieldUntil = 0L;
-		n.stareTarget = -1;
+		n.clearMoves();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.hellfire = Math.max(n.hellfire, GhostRiderConfig.HELLFIRE_MAX * 0.5f);
 		n.vengeance = 0f;
@@ -883,16 +860,9 @@ public final class GhostRider {
 		GhostRiderAbilities.dismissCycle(player);
 		forget(player.getUUID());
 		GhostRiderState s = player.getAttachedOrElse(ModAttachments.GHOST_RIDER_STATE, null);
-		if (s != null && s.hasPower && (s.blasting || s.rushing || s.chainUntil != 0L || s.spinUntil != 0L || s.shieldUntil != 0L
-				|| s.stareTarget != -1)) {
+		if (s != null && s.hasPower && s.anyMove()) {
 			GhostRiderState n = s.copy();
-			n.blasting = false;
-			n.rushing = false;
-			n.chainUntil = 0L;
-			n.chainTarget = java.util.List.of();
-			n.spinUntil = 0L;
-			n.shieldUntil = 0L;
-			n.stareTarget = -1;
+			n.clearMoves();
 			save(player, n);
 		}
 	}

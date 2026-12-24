@@ -18,17 +18,29 @@ public final class GhostRiderState {
 	public static final int ANIM_NONE = 0;
 	public static final int ANIM_TRANSFORM = 1;
 	public static final int ANIM_REVERT = 2;
-	public static final int ANIM_WAVE = 3;
-	public static final int ANIM_WHIP = 4;
 	public static final int ANIM_SPIN = 5;
 	public static final int ANIM_CYCLE_JUMP = 6;
 	public static final int ANIM_MARK = 7;
 	public static final int ANIM_STARE = 8;
 	public static final int ANIM_RUSH = 9;
 	public static final int ANIM_ERUPTION = 10;
-	public static final int ANIM_SHIELD = 11;
-	public static final int ANIM_WRATH = 12;
 	public static final int ANIM_SUMMON = 13;
+	// v0.18.11 revamp: the Chain Combo's four lashes (1..4 = ANIM_LASH_1 + step), the shotgun, the breath, the hook and the cyclone
+	public static final int ANIM_LASH_1 = 20;
+	public static final int ANIM_LASH_2 = 21;
+	public static final int ANIM_LASH_3 = 22;
+	public static final int ANIM_LASH_4 = 23;
+	public static final int ANIM_SHOTGUN = 24;
+	public static final int ANIM_BREATH_END = 25;
+	public static final int ANIM_HOOK = 26;
+	public static final int ANIM_HOOK_SLAM = 27;
+	public static final int ANIM_HOOK_THROW = 28;
+	public static final int ANIM_HOOK_ZIP = 29;
+	public static final int ANIM_CYCLONE_BURST = 30;
+	public static final int ANIM_DEFLECT = 31;
+
+	/** {@link #hookMode}: nothing / on the chain / hauled overhead (G down again) / swung round. */
+	public static final int HOOK_NONE = 0, HOOK_HELD = 1, HOOK_HAUL = 2, HOOK_SLAM = 3, HOOK_SWING = 4;
 
 	public boolean hasPower;
 	/** The Spirit of Vengeance is out (H). */
@@ -45,7 +57,7 @@ public final class GhostRiderState {
 	public long animStart;
 	/** {@code abilityId} -> absolute game time it is ready again. */
 	public final Map<String, Long> abilityReadyAt;
-	/** The held Hellfire Blast is firing. */
+	/** Hellfire Breath (hold R) is burning (v0.18.11; until then the held Hellfire Blast). */
 	public boolean blasting;
 	/** The chain is out: the whip lash (to {@link #chainTarget}) or the spin, until this game time. */
 	public long chainUntil;
@@ -53,8 +65,8 @@ public final class GhostRiderState {
 	public List<Double> chainTarget;
 	/** Chain Spin runs until this game time. */
 	public long spinUntil;
-	/** Soul Shield runs until this game time. */
-	public long shieldUntil;
+	/** Chain Guard (hold C) is up until this game time (v0.18.11; until then the Soul Shield, under the same save key). */
+	public long guardUntil;
 	/** The entity the Penance Stare is locked on (-1 = none). */
 	public int stareTarget;
 	/** Hellfire Rush is charging forward. */
@@ -72,6 +84,32 @@ public final class GhostRiderState {
 	 * half health (0 = not). Old saves' {@code day_lock_until} (the v0.16.5 lock until dawn) is simply ignored on load.
 	 */
 	public long pillarUntil;
+	/** v0.18.11 Chain Hook (G): the entity on the chain (-1 = none), what he is doing with it and since when. Never outlives the session. */
+	public int hookTarget = -1;
+	public int hookMode;
+	public long hookAt;
+	/** v0.18.11 Chain Guard: when it went up (a shot in the first moments is thrown back). */
+	public long guardAt;
+
+	/** Every move that is running stops: for turning back, the pillar, death, logging in. Keeps the cooldowns and meters. */
+	public void clearMoves() {
+		blasting = false;
+		rushing = false;
+		chainUntil = 0L;
+		chainTarget = List.of();
+		spinUntil = 0L;
+		guardUntil = 0L;
+		guardAt = 0L;
+		stareTarget = -1;
+		hookTarget = -1;
+		hookMode = HOOK_NONE;
+		hookAt = 0L;
+	}
+
+	/** Is any move that {@link #clearMoves} ends running? */
+	public boolean anyMove() {
+		return blasting || rushing || chainUntil != 0L || spinUntil != 0L || guardUntil != 0L || stareTarget != -1 || hookTarget != -1;
+	}
 
 	public GhostRiderState() {
 		this(false, false, 0L, false, 0f, 0f, 0, 0L, new HashMap<>(), false, 0L, List.of(), 0L, 0L, -1, false);
@@ -79,7 +117,7 @@ public final class GhostRiderState {
 
 	public GhostRiderState(boolean hasPower, boolean transformed, long formChangeAt, boolean bonded, float hellfire, float vengeance,
 			int animId, long animStart, Map<String, Long> abilityReadyAt, boolean blasting, long chainUntil, List<Double> chainTarget,
-			long spinUntil, long shieldUntil, int stareTarget, boolean rushing) {
+			long spinUntil, long guardUntil, int stareTarget, boolean rushing) {
 		this.hasPower = hasPower;
 		this.transformed = transformed;
 		this.formChangeAt = formChangeAt;
@@ -93,17 +131,21 @@ public final class GhostRiderState {
 		this.chainUntil = chainUntil;
 		this.chainTarget = List.copyOf(chainTarget);
 		this.spinUntil = spinUntil;
-		this.shieldUntil = shieldUntil;
+		this.guardUntil = guardUntil;
 		this.stareTarget = stareTarget;
 		this.rushing = rushing;
 	}
 
 	public GhostRiderState copy() {
 		GhostRiderState n = new GhostRiderState(hasPower, transformed, formChangeAt, bonded, hellfire, vengeance, animId, animStart,
-				abilityReadyAt, blasting, chainUntil, chainTarget, spinUntil, shieldUntil, stareTarget, rushing);
+				abilityReadyAt, blasting, chainUntil, chainTarget, spinUntil, guardUntil, stareTarget, rushing);
 		n.half = half;
 		n.halfShift = halfShift;
 		n.pillarUntil = pillarUntil;
+		n.hookTarget = hookTarget;
+		n.hookMode = hookMode;
+		n.hookAt = hookAt;
+		n.guardAt = guardAt;
 		return n;
 	}
 
@@ -123,7 +165,7 @@ public final class GhostRiderState {
 			Codec.LONG.optionalFieldOf("chain_until", 0L).forGetter(s -> s.chainUntil),
 			Codec.DOUBLE.listOf().optionalFieldOf("chain_target", List.of()).forGetter(s -> s.chainTarget),
 			Codec.LONG.optionalFieldOf("spin_until", 0L).forGetter(s -> s.spinUntil),
-			Codec.LONG.optionalFieldOf("shield_until", 0L).forGetter(s -> s.shieldUntil),
+			Codec.LONG.optionalFieldOf("shield_until", 0L).forGetter(s -> s.guardUntil),
 			Codec.INT.optionalFieldOf("stare_target", -1).forGetter(s -> s.stareTarget),
 			Codec.BOOL.optionalFieldOf("rushing", false).forGetter(s -> s.rushing)
 	).apply(i, GhostRiderState::new));
@@ -132,11 +174,19 @@ public final class GhostRiderState {
 			BASE.forGetter(s -> s),
 			Codec.BOOL.optionalFieldOf("half_spirit", false).forGetter(s -> s.half),
 			Codec.BOOL.optionalFieldOf("half_shift", false).forGetter(s -> s.halfShift),
-			Codec.LONG.optionalFieldOf("pillar_until", 0L).forGetter(s -> s.pillarUntil)
-	).apply(i, (s, half, shift, pillar) -> {
+			Codec.LONG.optionalFieldOf("pillar_until", 0L).forGetter(s -> s.pillarUntil),
+			Codec.INT.optionalFieldOf("hook_target", -1).forGetter(s -> s.hookTarget),
+			Codec.INT.optionalFieldOf("hook_mode", 0).forGetter(s -> s.hookMode),
+			Codec.LONG.optionalFieldOf("hook_at", 0L).forGetter(s -> s.hookAt),
+			Codec.LONG.optionalFieldOf("guard_at", 0L).forGetter(s -> s.guardAt)
+	).apply(i, (s, half, shift, pillar, hook, hookMode, hookAt, guardAt) -> {
 		s.half = half;
 		s.halfShift = shift;
 		s.pillarUntil = pillar;
+		s.hookTarget = hook;
+		s.hookMode = hookMode;
+		s.hookAt = hookAt;
+		s.guardAt = guardAt;
 		return s;
 	}));
 }
