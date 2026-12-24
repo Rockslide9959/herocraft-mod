@@ -186,6 +186,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		}
 		int s = cursor;
 		Vec3 spot = rel;
+		double aimY = aim;
 		boolean isNear = near, isWide = wide, close = Clip.close, follows = follow;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
@@ -202,7 +203,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 				camPos = null;
 				camLook = null;
 				camRel = spot != null ? spot : isNear ? new Vec3(4.6, 1.5, 2.2) : new Vec3(7.5, 2.4, 3.0);
-				camY = 0.9;
+				camY = aimY;
 			}
 			server(mc, p -> fresh(p, xz));
 		});
@@ -302,6 +303,48 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 	private static Consumer<ServerPlayer> roof(boolean on) {
 		return p -> net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 1, -6), p.blockPosition().offset(1, 1, 6)).forEach(b -> p.serverLevel()
 				.setBlockAndUpdate(b, (on ? net.minecraft.world.level.block.Blocks.BARRIER : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState()));
+	}
+
+	private static double aim = 0.9;
+
+	/** Part 8: the thin chain, from close by. */
+	private static void thin(Minecraft mc, String who, boolean first) {
+		follow = true;
+		aim = 1.1;
+		if (!first) {
+			rel = new Vec3(0.35, 0.3, -1.7);
+			clip(mc, who + "worn_front", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(-1.7, 0.3, -0.4);
+			clip(mc, who + "worn_side", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(0.4, 0.3, 1.8);
+			clip(mc, who + "worn_back", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			aim = 0.9;
+			rel = new Vec3(1.0, 0.4, 1.7);
+			clip(mc, who + "worn_run_back", false, 40, new double[] {}, -10, look(mc, 180f, 0f), 6, go(mc, true, true), 34, go(mc, false, false));
+			rel = new Vec3(-0.9, 0.4, -1.8);
+			clip(mc, who + "worn_run_front", false, 40, new double[] {}, -10, look(mc, 180f, 0f), 6, go(mc, true, true), 34, go(mc, false, false));
+			rel = new Vec3(1.3, 0.5, 1.4);
+			clip(mc, who + "worn_sneak", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, sneak(mc, true), 20, sneak(mc, false));
+			aim = 0.4;
+			rel = new Vec3(-1.4, 0.9, -0.6);
+			clip(mc, who + "worn_crawl", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, roof(true), 6, go(mc, true, false), 20, go(mc, false, false), 21, roof(false));
+			aim = 1.1;
+			rel = new Vec3(0.35, 0.3, -1.7);
+			clip(mc, who + "worn_blue", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 0, vengeance(100), 22, vengeance(0));
+			aim = 0.9;
+			rel = new Vec3(1.5, 0.6, -2.0);
+		}
+		clip(mc, who + "hold", first, 112, new double[] { 0, 5 }, -10, look(mc, 180f, 4f), 2, down(R), 4, up(R), 10, down(R), 12, up(R), 30, go(mc, true, false), 52, go(mc, false, false));
+		rel = first ? null : new Vec3(2.3, 0.7, 1.3);
+		clip(mc, who + "hook", first, 50, new double[] { 0, 5 }, 0, down(G), 1, up(G), 16, down(G), 18, up(G));
+		rel = first ? null : new Vec3(2.2, 1.0, 2.2);
+		clip(mc, who + "cyclone", first, 70, new double[] { 0, 4 }, 0, (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderChain::cyclone);
+		clip(mc, who + "guard", first, 40, new double[] {}, 0, down(C7), 24, up(C7));
+		rel = first ? null : new Vec3(2.0, 1.2, -1.9);
+		clip(mc, who + "bike", first, 70, new double[] { 2.6, 1 }, -28, down(X), -27, up(X), 0, down(R), 1, up(R), 14, go(mc, true, false), 60, go(mc, false, false));
+		follow = false;
+		aim = 0.9;
+		rel = null;
 	}
 
 	/** Part 7: the chain round him, in his hands and wound back on. */
@@ -601,6 +644,21 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 				at(h, () -> server(mc, half(true)));
 				cursor = h + 20;
 				chains(mc, "half_", false);
+			}
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
+		if (part == 8) {
+			thin(mc, "", false);
+			thin(mc, "", true);
+			if (only == null || only.contains("half")) {
+				int h = cursor;
+				at(h, () -> server(mc, half(true)));
+				cursor = h + 20;
+				thin(mc, "half_", false);
 			}
 			at(cursor + 5, () -> {
 				System.out.println("[HARNESS] done");
