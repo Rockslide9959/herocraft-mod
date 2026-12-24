@@ -1,0 +1,166 @@
+# Iron Man Era III: the Sentry Age (v0.18.11)
+
+Five suits, Mk XI to Mk XV. Every one has Sentry Mode with its own job, and comes when you press C with no Stark Gear on.
+All five wear the **Mk VI look** for now (user, 2026-12-24); the real designs swap in later (`EraThree.Def.look`).
+Ids: `mark_11` to `mark_15`. They never change.
+
+Status: see "Build stages" at the end.
+
+## What every Era III suit has
+
+| Key | Move |
+|---|---|
+| R | Repulsor Blast, 0.5 s cooldown |
+| Hold R | Charged Repulsor, both palms, 3 s cooldown |
+| Shift+R | Barrage, 10 shots, 8 s cooldown |
+| Z | Arm Rocket, 6 s cooldown |
+| Shift+Z | Unibeam (held, heat vent) |
+| V / Shift+hold V | Use weapon / weapon wheel |
+| G, Shift+G, X, Shift+X, C | The suit's own moves (below) |
+| Hold C | Reactor Overload: next hit x2, 60 energy, 20 s |
+| Shift+hold C | Sentry Mode |
+
+H stays the power selector. N is not used.
+
+Shared numbers (damage; the Unibeam is per half second, the charged shot per arm):
+
+| Suit | R | Hold R | Shift+R | Z | Unibeam | Shield |
+|---|---|---|---|---|---|---|
+| Mk VII (best now) | 17 | 19 x2 | 12 x10 | 20 | 17 | 120 |
+| XI Sentinel | 18 | 20 x2 | 12 x10 | 22 | 18 | 180 |
+| XII Wraith | 16 | 19 x2 | 10 x10 | 19 | 16 | 90 |
+| XIII Leviathan | 17 | 20 x2 | 11 x10 | 24 | 17 | 120 |
+| XIV Starbound | 18 | 21 x2 | 12 x10 | 21 | 20 | 110 |
+| XV Legion Command | 20 | 22 x2 | 13 x10 | 23 | 20 | 150 |
+
+Compared with: Mk VI to IX (R 13-17, rocket 17-20, Unibeam 13-17) and the Hulkbuster (palm 24, cannon 60, slam 34).
+Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's single hits, which leaves room for Nanotech.
+
+| Suit | Armour (H/C/L/B) | Tough | Resist | Integrity | Energy | Regen | Flight / sprint |
+|---|---|---|---|---|---|---|---|
+| Mk IX (now) | 4/9/7/4 | 4.5 | II | 1500 | 1700 | 2.5/s | 25 / 40 |
+| XI | 5/9/8/4 | 5 | II | 2000 | 2200 | 3/s | 22 / 36 |
+| XII | 4/9/7/4 | 4 | I | 1300 | 1900 | 3/s | 28 / 46 |
+| XIII | 4/9/7/4 | 4.5 | I | 1600 | 2000 | 3/s | 22 / 36 (water 24 / 40) |
+| XIV | 4/9/7/4 | 4.5 | I | 1600 | 2100 | 3/s | 30 / 52 |
+| XV | 5/9/8/5 | 5 | II | 1800 | 2400 | 3.5/s | 28 / 46 |
+
+## Mk XI Sentinel
+
+| Key | Move | Does | Dmg | Energy | CD |
+|---|---|---|---|---|---|
+| G | Bulwark Bash | Shield arm smash, reach 6, big shove, Slowness II 2 s | 26 | 14 | 3 s |
+| Shift+G | Guardian's Challenge | Pulse, radius 10. Every enemy hit attacks YOU for 8 s and you take 30% less damage meanwhile | 16 | 25 | 16 s |
+| X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 18 | 6 s |
+| Shift+X | Guardian Leap | Jet to the friend you look at (30 blocks), or where you look. Lands with a shockwave (radius 4). You and friends there get 4 bonus hearts for 8 s | 18 | 22 | 10 s |
+| C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 60 | 45 s |
+
+- Wheel: Energy Shield, Wrist Lasers 8, Shoulder Rockets 10 x4, Pressure Burst 16, Tractor Beam, Power Tap, Searchlight.
+- Passive, Guard Plating: hits from in front do 20% less.
+- Weakness: thin back. Hits from behind do 20% more. Slowest flyer of the five.
+- **Sentry job, guards the base:** Stay radius 24 (others 20). Repulsor 18 every 1.5 s, rockets 10 x4 every 5 s. Raises a dome
+  (radius 6, 8 s, 250 HP, every 40 s, 8% charge) when you are within 10 blocks and under half health, or 3 enemies are within 10.
+
+## Mk XII Wraith
+
+| Key | Move | Does | Dmg | Energy | CD |
+|---|---|---|---|---|---|
+| G | Backstab Blink | Appear behind the target (12 blocks) and stab. x1.5 if it had not noticed you | 24 | 16 | 4 s |
+| Shift+G | **Blackout** (signature) | EMP, radius 14. Mobs freeze 4 s (bosses slow 3 s), enemy Iron Man suits lose flight and moves 3 s | 20 | 50 | 40 s |
+| X | Ghost Step | Dash 12 blocks through mobs. Leaves an image enemies attack for 3 s | - | 14 | 4 s |
+| Shift+X | Full Cloak | Toggle. Suit and wearer vanish, silent flight, mobs forget you. Attacking breaks it for 3 s | - | 4/s | 3 s |
+| C | Ghost Net | Marks up to 8 enemies within 40 through walls, 15 s. Marked take 15% more from you and your squad | - | 20 | 14 s |
+
+- Wheel: Wrist Lasers 7, Shoulder Rockets 9 x4, Tractor Beam, Power Tap, Searchlight, Energy Shield.
+- Passive: first hit out of cloak x1.6 (Mk V is x2 of much smaller hits). No sculk, no footsteps, no jet sound.
+- Weakness: lowest integrity; water or rain shows its outline while cloaked.
+- **Sentry job, scouts:** invisible. Marks enemies within 48 through walls, only you and your squad see it. Shoots (15, silent) only
+  in Defense or when something hits you.
+
+## Mk XIII Leviathan
+
+| Key | Move | Does | Dmg | Energy | CD |
+|---|---|---|---|---|---|
+| G | Hydro Claw | Grab and crush, reach 6. x1.25 in water | 26 | 14 | 3 s |
+| Shift+G | **Tidal Wall** (signature) | A wall of water 9 wide rolls 20 blocks and carries every enemy with it. No water blocks stay | 38 | 50 | 40 s |
+| X | Riptide Surge | Rush 20 blocks in water, 10 on land, pulling enemies along | 18 | 14 | 4 s |
+| Shift+X | Undertow | Hook a target within 24. In water: dragged 12 blocks down. On land: slammed down | 24 | 20 | 9 s |
+| C | Deep Sonar | Shows every creature within 48 for 12 s; enemies in water are stunned 2 s | 8 | 18 | 12 s |
+
+- Wheel: Torpedo Fan (4 homing, 14 each, full speed underwater, 8 s), Wrist Lasers 7, Pressure Burst 15, Tractor Beam, Power Tap, Searchlight, Energy Shield.
+- Passive: clear sight and full-speed mining underwater; repairs 10 integrity/s in water.
+- Weakness: lightning does 50% more. On dry land for 5 minutes, energy regen halves until it touches water.
+- **Sentry job, patrols water:** swims a 24-block circle round its post. Drags enemies in water under (8 a second). Torpedo 16 every
+  3 s. On land it stands guard with a repulsor (17).
+
+## Mk XIV Starbound
+
+| Key | Move | Does | Dmg | Energy | CD |
+|---|---|---|---|---|---|
+| G | Star Cutter | Wide laser sweep, 14 blocks | 24 | 15 | 4 s |
+| Shift+G | **Orbital Lance** (signature) | Beam from the sky where you aim, 6 s, follows your aim slowly, radius 3. Needs open sky. Breaks no blocks | 12 per 0.5 s | 70 | 60 s |
+| X | Blink | Teleport up to 16 blocks where you look. 2 charges | - | 14 | 6 s each |
+| Shift+X | Slingshot Point | Press to leave a point, press again within 30 s (100 blocks) to snap back | - | 20 | 15 s |
+| C | Star Mark | Marks a target (64 blocks) 12 s. It takes 15% more from you, and your Starbound sentry fires at it | - | 12 | 6 s |
+
+- Wheel: Energy Shield, Wrist Lasers 9, Shoulder Rockets 10 x4, Tractor Beam, Power Tap, Searchlight.
+- Passive: safe in space, no height limit, energy regen x2 under open daylight sky.
+- Weakness: under a roof no Orbital Lance, and its regen drops to half.
+- **Sentry job, high watch:** hovers 16 blocks above its post (lower under a roof). Laser 22 every 2 s, range 48, at what you marked
+  first, then what attacks you or comes near the post.
+
+## Mk XV Legion Command
+
+| Key | Move | Does | Dmg | Energy | CD |
+|---|---|---|---|---|---|
+| G | Commander's Blow | Heavy punch, reach 6. Your suits out attack that target | 28 | 14 | 3 s |
+| Shift+G | **House Party** (signature) | You and up to 3 suits fire at one spot, radius 5 | 30 + 15 per suit | 80 | 60 s |
+| X | Vanguard Dash | 14-block dash that trails repulsor fire | 20 | 14 | 4 s |
+| Shift+X | Trade Places | Swap with the suit you look at (or the nearest) within 64 | - | 20 | 8 s |
+| C | Order | On an enemy: attack it. On the ground: go there and hold. On yourself (look up): regroup | - | 5 | 1 s |
+
+- Wheel: Energy Shield, Wrist Lasers 10, Shoulder Rockets 12 x4, Shoulder Miniguns, Pressure Burst 17, Tractor Beam, Power Tap, Searchlight.
+- Passive, Command Link: your commanded suits do 25% more damage and use half the energy within 48 blocks.
+- Weakness: costs 2 energy/s per commanded suit. Weakest armour bonus of its class when alone (no passive).
+- **Sentry job, field commander:** fights beside you (repulsor 20 every 1.5 s) and commands up to 3 parked suits within 48.
+- **Which suits can join:** any Mk VI, VII, VIII, IX, XI, XII, XIII, XIV standing in Sentry Mode, powered, in a loaded chunk, yours.
+  Nearest three. Never a second Legion. It never loads chunks and never commands other players' suits.
+
+## Sentry Mode rules (all five)
+
+- Three modes as now (Sneak + right-click): Stay, Defense, Follow. Right-click walks you in.
+- **Runs on its real reactor charge** (Era II sentries never run out). A second of Stay costs nothing, Follow 0.1%, Defense 0.15%.
+  A shot costs 0.3%, a job move 5-8%. Quiet in Stay it refills 0.25% a second.
+- **Empty:** goes dark and stops. It refills slowly and wakes at 10%.
+- **Integrity 0:** shuts down where it stands. Never lost. Repair it on a Suit Platform.
+- Never targets you, your squad, pets, villagers, golems or anyone who is not hostile. Breaks no blocks.
+
+## The C call (no Stark Gear)
+
+1. Iron Man selected, no suit on. **Tap C:** the Era III suit you last parked flies to you, lands in front, opens, and you step in.
+2. **Hold C (0.5 s)** with two or more out: a list with distance and charge. Pick one.
+3. Same dimension only. Within 48 blocks it flies straight over. Further, it takes off, travels, and drops in from the sky:
+   2 s + 1 s per 80 blocks, at most 20 s.
+4. Trip costs 3% charge + 1% per 40 blocks, at most 30%.
+5. Refused, with a reason on screen: integrity 0, not enough charge, other dimension, you are in a suit, already on its way.
+6. **Micro-Repeaters on:** C works as it does now, and Era III suits count too. Still worth owning: the suit builds on in twelve parts
+   while you run, fall or fly, and it can come off a Suit Platform. The free call only works from Sentry Mode and you stand still to step in.
+7. C belongs to the power you have selected, so other powers' C moves are untouched.
+8. Mk VI to IX: **not changed**. With no Era III suit out, C still switches their mode when they are near. Open question for the user.
+
+## Recipes and unlock order
+
+- Unlock: after the Hulkbuster I, in order XI, XII, XIII, XIV, XV. Each needs the whole suit before it, like today.
+- **Arc Reactor Mk3** (Fabricator): 1 Advanced Arc Reactor, 1 Netherite Ingot, 2 Titanium-Gold Plate, 1 Stark Circuit.
+- **AI Core** (Fabricator): 1 Suit Computer, 1 Targeting Module, 1 Echo Shard, 2 Amethyst Shard.
+- Every suit: helmet takes an AI Core, chest an Arc Reactor Mk3, plus a signature part in all four pieces:
+  XI Hydraulic Frame, XII Stealth Coating, XIII Pressure Hull, XIV Thermal Shielding.
+- XV: an AI Core in every piece, a Nether Star in the chest.
+
+## Build stages
+
+1. Shared base, C call, Sentry rules, Mk XI Sentinel.
+2. Mk XII Wraith. 3. Mk XIII Leviathan. 4. Mk XIV Starbound. 5. Mk XV Legion Command.
+6. Real looks, one suit at a time.
+
+Held back from public builds by `ReleaseGate.SENTRY_AGE`; on in any install with `projecthero-preview.txt`.
