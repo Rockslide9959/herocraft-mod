@@ -61,8 +61,10 @@ count as they are); and the nearest five players, mobs, boats, carts or mounts, 
   cloth stays flat on him there. A square that still finds no room is not drawn for that frame (`hidden`). The gametests cap this at 4%
   of rough random frames in the open and 2% in tight spots; in the open it is a few small squares under his chin when he looks steeply up.
 - Folds touching each other are kept apart point by point, not face by face. A hard enough crumple can still cross itself.
+- A zombie's hands right against his back leave no room between them: the cloth lies flat on him and the fingertips go into it.
 - Others are simple boxes: a horse's neck, wings, tails and odd mobs' limbs can still touch a cape.
 - The strip that ties the cape round his neck sits under his chin, against the head on purpose.
+- Moon Knight's open glide wing is his exact wing between wrists and ankles, not cloth: it is not pushed out of blocks.
 - Beyond 44 blocks, blocks and others are not tested.
 
 ## Cost and detail
@@ -72,7 +74,16 @@ with the wearer). Blocks, others, water and shelter count on the nearest two. Ar
 is allocated per frame. A cloth not drawn for 5 seconds is dropped, and all are dropped on disconnect. They hold numbers only, never
 a world or an entity.
 
-COST_TABLE
+| Render thread, per frame | Per cape | In all |
+|---|---|---|
+| One cape close up (in game, dev client) | 0.6 ms | 0.6 ms |
+| 38 capes in view (in game) | 0.2 ms on average | 7.7 ms |
+| The same crowd before the detail limit and the cheaper checks | 0.7 ms | 26 ms |
+| Solver alone at 60 fps, 11x14 / 7x9 / 5x7 (plain Java) | 0.33 / 0.12 / 0.07 ms | |
+| Solver alone with 30 blocks round it | 0.45 / 0.18 / 0.11 ms | |
+| Solver alone before "never through anything" | 0.11 / 0.045 ms | |
+
+However near they are, only the 4 nearest capes get the finest grid and the next 10 the middle one (`CapeCloth.MOST`).
 
 ## Adding a cape
 
@@ -96,7 +107,7 @@ Heavier cloth: more gravity, less drag, more bend, less damping (it swings longe
 |---|---|
 | Superman, Thor, Sentry, the Void, Vision, Doctor Fate, Raven, Black Panther, Adam Warlock | `FlowingCapeLayer`, one fabric each |
 | Shazam | The same, cut short to the belt. It used to need `followBody` for his move clips; the cloth reads the posed torso itself |
-| Moon Knight | Cloth while it hangs. Cape Block moulds it round him. The glide keeps the exact wing between wrists and ankles; opening and closing are moulded from and to the cloth |
+| Moon Knight | Cloth while it hangs. Cape Block gathers it behind him, then swings the sides round him under his raised arms. The glide keeps the exact wing between wrists and ankles; opening and closing are moulded from and to the cloth |
 | Doctor Doom | Cloth, billowing during his big moves. Still held back by `ReleaseGate` |
 | Gyro (player and NPC) | Cloth with the two tails cut out of `gyro_cape_cloth.png`, made by `scratchpad/capes/gyro_cloth.js` |
 | Mephisto | The cloak is cloth; mantle, collar and wings are still boxes |

@@ -137,9 +137,13 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 			wrap.setIdentity();
 			double wide = onBag ? 1.25 : 1.0, deep = onBag ? 1.95 : 1.0;
 			float pinY = look.pinY, pinZ = look.pinZ;
+			// first the cloth is gathered behind him, then its sides swing round: straight there would be straight through him
+			double folded = Mth.clamp((shroud - 0.25) / 0.7, 0.0, 1.0), fold = folded * folded * (3.0 - 2.0 * folded);
 			look.shape = (u, v, out) -> {
 				double y = LENGTH * v;
-				Vec3[] s = section(y, 1.0, Math.sin((ageInTicks + pt) * 0.12 + v * 6.0) * 0.012 * v);
+				// it goes round him under his raised arms, never through them
+				double under = Mth.clamp((v - 0.3) / 0.32, 0.0, 1.0);
+				Vec3[] s = section(y, fold * under * under * (3.0 - 2.0 * under), Math.sin((ageInTicks + pt) * 0.12 + v * 6.0) * 0.012 * v);
 				double[] along = new double[s.length];
 				for (int i = 1; i < s.length; i++) {
 					along[i] = along[i - 1] + s[i].distanceTo(s[i - 1]);
@@ -155,7 +159,7 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 				out[1] = q.y;
 				out[2] = q.z;
 			};
-			look.shaped = (float) (shroud * shroud * (3.0 - 2.0 * shroud));
+			look.shaped = (float) Math.min(1.0, shroud / 0.25);
 		}
 		cloth.render(player, getParentModel(), pose, vc, light, pt, CapeFabrics.MOON_KNIGHT);
 	}

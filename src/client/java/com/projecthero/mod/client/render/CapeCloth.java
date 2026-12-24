@@ -168,11 +168,7 @@ public final class CapeCloth {
 	 * Moves {@code who}'s cape on to this frame and draws it, with {@link #look} as set. The pose stack must be the model's own (as a
 	 * render layer gets it) and {@code model} already posed.
 	 */
-	public static long nanos; public static int count; // TEMP-TIMING
-	public void render(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) { // TEMP-TIMING
-		long t0 = System.nanoTime(); render0(who, model, pose, vc, light, partial, fabric); nanos += System.nanoTime() - t0; count++; // TEMP-TIMING
-	} // TEMP-TIMING
-	private void render0(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) {
+	public void render(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) {
 		if (look.shown <= 0.01f) {
 			return;
 		}
@@ -494,9 +490,15 @@ public final class CapeCloth {
 			float a = -yaw * Mth.DEG_TO_RAD;
 			s[n++].turned(e.getId() + 1, (float) (x - px) * inv, (float) (y + tall / 2 - py) * inv, (float) (z - pz) * inv, Mth.cos(a), Mth.sin(a), side * inv, tall / 2 * inv, deep * inv);
 			if (e instanceof Zombie) { // arms held out in front of it
-				float out = wide * 1.35f, up = tall * 0.68f;
-				s[n++].turned(-e.getId() - 1, (float) (x - Mth.sin(yaw * Mth.DEG_TO_RAD) * out - px) * inv, (float) (y + up - py) * inv,
-						(float) (z + Mth.cos(yaw * Mth.DEG_TO_RAD) * out - pz) * inv, Mth.cos(a), Mth.sin(a), side * inv, tall * 0.08f * inv, wide * 1.35f * inv);
+				float fx = -Mth.sin(yaw * Mth.DEG_TO_RAD), fz = Mth.cos(yaw * Mth.DEG_TO_RAD), hands = wide * 2.7f;
+				double hx = Mth.lerp(partial, who.xo, who.getX()) - x, hz = Mth.lerp(partial, who.zo, who.getZ()) - z, to = hx * fx + hz * fz;
+				if (to > 0 && Math.abs(hx * fz - hz * fx) < side + 0.3f / inv) { // hands on his back leave no room for cloth: it stays flat on him under them
+					hands = Math.min(hands, (float) to - 0.32f / inv);
+				}
+				if (hands > wide) {
+					s[n++].turned(-e.getId() - 1, (float) (x + fx * hands / 2 - px) * inv, (float) (y + tall * 0.68f - py) * inv, (float) (z + fz * hands / 2 - pz) * inv,
+							Mth.cos(a), Mth.sin(a), side * inv, tall * 0.08f * inv, hands / 2 * inv);
+				}
 			}
 		}
 		sim.aroundCount = n;

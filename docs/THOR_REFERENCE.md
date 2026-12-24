@@ -64,7 +64,7 @@ User: "for the N menu in thor have him able to pick from 3 suits, the current su
   shoulders, down the chest edges, top of the back, outer leg sides) -> second-layer strips cleared, first-layer strips repainted from
   the neighbouring tunic texel; the bracer trim stays; the long hair down the back is repainted as tunic. Both skins are wide-arm; the
   renderer squeezes the arms for slim players (`SuperheroArmorRenderer.slimSymbioteArm` already covers `ThorArmorItem`).
-- **Capes:** the existing `ThorCapeLayer` (shared `FlowingCapeLayer` physics, no clipping work needed), texture from
+- **Capes:** the existing `ThorCapeLayer` (simulated cloth since v0.18.11, `docs/CAPE_PHYSICS_REFERENCE.md`), texture from
   `ThorSuit.capeTexture()`: Classic crimson, Infinity War deep maroon (its cape's own reds), 2012 brick red. `ThorSuitReveal` builds the
   suit-up frames per cape texture.
 - **No glowing eyes** (user, after the first build: "for the infinity war suit dont make the eyes glow please, remove that"): the

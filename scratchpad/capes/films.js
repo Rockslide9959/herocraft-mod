@@ -10,7 +10,7 @@ async function one(d) {
 	const f = i => path.resolve(dir, 'screenshots', 'f' + String(i).padStart(5, '0') + '.png').replace(/\\/g, '/');
 	const list = t.map((x, i) => fs.existsSync(f(i)) ? `file '${f(i)}'\nduration ${Math.max(0.001, ((t[i + 1] ?? x + 0.3) - x) / 20).toFixed(5)}` : '').filter(Boolean).join('\n');
 	fs.writeFileSync(path.join(dir, 'list.txt'), list);
-	const enc = ['-c:v', 'h264_mf', '-b:v', '5M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], input = ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt')];
+	const enc = ['-c:v', 'h264_mf', '-b:v', '1500k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], input = ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt')];
 	const n = 40, dur = (t[t.length - 1] - t[0]) / 20;
 	await Promise.all([run(FF, [...input, '-r', '60', ...enc, path.join(out, d + '.mp4')]),
 		run(FF, [...input, '-vf', 'setpts=3*PTS', '-r', '60', ...enc, path.join(out, d + '_slow.mp4')]),
