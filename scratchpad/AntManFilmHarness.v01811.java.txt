@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode, helmetMode, closedMode, r11Mode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode, helmetMode, closedMode, r11Mode, helmMode;
 	private static float lockPitch = 0f;
 	/** A camera that follows the client copy of an entity each frame: offset from it, looking at it plus lookUp. */
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
@@ -91,6 +91,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			helmetMode = lines.length > 1 && lines[1].trim().equals("helmet");
 			closedMode = lines.length > 1 && lines[1].trim().equals("closed");
 			r11Mode = lines.length > 1 && lines[1].trim().equals("r11");
+			helmMode = lines.length > 1 && lines[1].trim().equals("helm");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -528,7 +529,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 
 	/** One real-speed clip and one slowed (tick rate 4: a server tick every 5 client ticks, a still per server tick). */
 	private static int clip(Minecraft mc, int t, String name, int serverTicks, int lead, Runnable go, boolean slow) {
-		int f = slow ? 5 : 1;
+		int f = 1; // tick rate slows the client's ticks too: one harness tick is one game tick either way
 		at(t, () -> {
 			if (slow) {
 				cmd(mc, "tick rate 4");
@@ -607,6 +608,14 @@ public final class AntManFilmHarness implements ClientModInitializer {
 				t = clip(mc, t + 2, name + "_open", T, 2, () -> fold(mc, false), true);
 				t = clip(mc, t, name + "_close", T, 2, () -> fold(mc, true), true);
 			}
+		}
+		if (helmMode) {
+			int endH = t;
+			at(endH, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
 		}
 		// ---- the miniature's suit-up ends with the helmet closing (Hank), real then slowed
 		Vec3 front = b(-0.7, 1.35, -2.6);
@@ -1965,7 +1974,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		if (s == 0) {
 			if (closedMode) {
 				planClosed(mc);
-			} else if (r11Mode) {
+			} else if (r11Mode || helmMode) {
 				planR11(mc);
 			} else if (helmetMode) {
 				planHelmet(mc);

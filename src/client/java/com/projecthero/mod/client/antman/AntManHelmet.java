@@ -43,6 +43,8 @@ final class AntManHelmet {
 	static final int JAW_LEFT = 0, JAW_RIGHT = 1, RIB = 2;
 	static final int JAW_PLATES = 3, RIBS = 4;
 	private static final float JAW_STEP = 60f, RIB_FROM = -15f, RIB_STEP = 52.5f;
+	/** The angle each strip of a slice covers. */
+	private static final float STRIP = 2.5f;
 
 	private static List<Plate> plates;
 
@@ -122,10 +124,14 @@ final class AntManHelmet {
 						continue;
 					}
 					Poly p = clip(face(f), 0, 1, 0, -SEAM);
-					p = clip(p, cos(a), 0, sin(a), 0);
-					p = clip(p, -cos(b), 0, -sin(b), 0);
-					if (p.v().size() >= 3) {
-						polys.add(p);
+					// thin strips of one angle each, so every point on a strip's edge slides the same way (straight edges round corners)
+					for (float s0 = a; s0 < b - 1e-3f; s0 += STRIP) {
+						float s1 = Math.min(b, s0 + STRIP);
+						Poly q = clip(p, cos(s0), 0, sin(s0), 0);
+						q = clip(q, -cos(s1), 0, -sin(s1), 0);
+						if (q.v().size() >= 3) {
+							polys.add(q);
+						}
 					}
 				}
 				out.add(bake(side == 0 ? JAW_LEFT : JAW_RIGHT, k, polys));
@@ -140,13 +146,16 @@ final class AntManHelmet {
 					continue;
 				}
 				Poly p = clip(face(f), 0, -1, 0, SEAM);
-				// n . (p - C) >= 0 with C = (0, -4, 0)
-				float ly = -cos(a), lz = sin(a);
-				p = clip(p, 0, ly, lz, 4 * ly);
-				float uy = cos(b), uz = -sin(b);
-				p = clip(p, 0, uy, uz, 4 * uy);
-				if (p.v().size() >= 3) {
-					polys.add(p);
+				// n . (p - C) >= 0 with C = (0, -4, 0); in strips of one angle each, as the jaw
+				for (float s0 = a; s0 < b - 1e-3f; s0 += STRIP) {
+					float s1 = Math.min(b, s0 + STRIP);
+					float ly = -cos(s0), lz = sin(s0);
+					Poly q = clip(p, 0, ly, lz, 4 * ly);
+					float uy = cos(s1), uz = -sin(s1);
+					q = clip(q, 0, uy, uz, 4 * uy);
+					if (q.v().size() >= 3) {
+						polys.add(q);
+					}
 				}
 			}
 			out.add(bake(RIB, k, polys));
@@ -155,7 +164,7 @@ final class AntManHelmet {
 		return out;
 	}
 
-	/** Fans each polygon into triangles split down to about a pixel (so they bend smoothly round the head), and its cut edges into rims. */
+	/** Fans each strip into triangles. */
 	private static Plate bake(int kind, int index, List<Poly> polys) {
 		List<float[]> tris = new ArrayList<>();
 		List<Integer> tf = new ArrayList<>();
@@ -164,20 +173,9 @@ final class AntManHelmet {
 		for (Poly p : polys) {
 			int n = p.v().size();
 			for (int i = 1; i + 1 < n; i++) {
-				split(p.v().get(0), p.v().get(i), p.v().get(i + 1), p.face(), tris, tf);
-			}
-			for (int i = 0; i < n; i++) {
-				if (!p.cut().get(i)) {
-					continue;
-				}
-				float[] a = p.v().get(i), b = p.v().get((i + 1) % n);
-				float len = dist(a, b);
-				int steps = Math.max(1, (int) Math.ceil(len / 1.0f));
-				for (int s = 0; s < steps; s++) {
-					float[] x = lerp(a, b, s / (float) steps), y = lerp(a, b, (s + 1) / (float) steps);
-					rims.add(new float[] { x[0], x[1], x[2], y[0], y[1], y[2] });
-					rf.add(p.face());
-				}
+				float[] a = p.v().get(0), b = p.v().get(i), c = p.v().get(i + 1);
+				tris.add(new float[] { a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2] });
+				tf.add(p.face());
 			}
 		}
 		float[] t = new float[tris.size() * 9];
@@ -198,29 +196,6 @@ final class AntManHelmet {
 	private static float dist(float[] a, float[] b) {
 		float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
 		return (float) Math.sqrt(x * x + y * y + z * z);
-	}
-
-	private static void split(float[] a, float[] b, float[] c, int face, List<float[]> out, List<Integer> faces) {
-		float ab = dist(a, b), bc = dist(b, c), ca = dist(c, a);
-		if (Math.max(ab, Math.max(bc, ca)) <= 0.7f) {
-			out.add(new float[] { a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2] });
-			faces.add(face);
-			return;
-		}
-		// halve the longest edge
-		if (ab >= bc && ab >= ca) {
-			float[] m = lerp(a, b, 0.5f);
-			split(a, m, c, face, out, faces);
-			split(m, b, c, face, out, faces);
-		} else if (bc >= ca) {
-			float[] m = lerp(b, c, 0.5f);
-			split(a, b, m, face, out, faces);
-			split(a, m, c, face, out, faces);
-		} else {
-			float[] m = lerp(c, a, 0.5f);
-			split(a, b, m, face, out, faces);
-			split(m, b, c, face, out, faces);
-		}
 	}
 
 	// ---------------------------------------------------------------- texture
@@ -397,10 +372,15 @@ final class AntManHelmet {
 		nx /= len;
 		ny /= len;
 		nz /= len;
+		// both windings (the entity render types cull back faces, and a slice is seen from either side as it slides round)
 		vert(last, vc, a, (u(face, p0) + uOff) / 64f, v(face, p0) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, nx, ny, nz);
+		vert(last, vc, a, (u(face, p0) + uOff) / 64f, v(face, p0) / 64f, color, light, overlay, -nx, -ny, -nz);
+		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, -nx, -ny, -nz);
+		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, -nx, -ny, -nz);
+		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, -nx, -ny, -nz);
 	}
 
 	private static void vert(PoseStack.Pose last, VertexConsumer vc, float[] p, float u, float v, int color, int light, int overlay, float nx, float ny,
