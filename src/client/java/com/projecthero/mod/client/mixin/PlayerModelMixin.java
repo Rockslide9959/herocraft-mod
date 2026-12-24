@@ -95,7 +95,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 					|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.showsWearerHat(player) // v0.18.2: his own (gold-tinted) hair
 					|| com.projecthero.mod.client.arthur.ArthurFormRender.showsWearerHat(player) // v0.18.7: the Arthur uniform has no head
 					|| com.projecthero.mod.client.antman.AntManRender.showsWearerHat(player)) { // v0.18.11: the Ant-Man helmet folded away
-				model.hat.visible = true;
+				// helmet v2: only if his own skin settings show the hat layer
+				model.hat.visible = !(player instanceof net.minecraft.client.player.AbstractClientPlayer hp) || hp.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT);
 				projecthero$headCovered = false;
 			}
 			return;

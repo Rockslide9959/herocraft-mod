@@ -77,7 +77,22 @@ Server state (`AntManState.anim`/`animStart`) drives it, so every viewer and fir
 once (worn armour goes to the inventory, or drops) and the suit-up plays. The items always move at the start of the suit-up and the
 end of the pack-away, so dying or logging out mid-animation loses nothing. A piece with Curse of Binding stops H (and cursed armour
 in the way stops the miniature). Without the set, H is the power selector as usual. **N** puts the helmet on and folds it away again
-(10 ticks); the armour is the same either way.
+(16 ticks); the armour is the same either way.
+
+**Helmet v2** (user: "i want the mask to be split in half horizontally just above the mouth and then the bottom half folds away to
+the sides around the back of the head and then the top folds away up and around to the back of the head ... make it so that the
+second layer of the players skin shows as soon as that part is revealed"): `AntManHelmet` cuts the suit skin's head + hat layers
+into plates: a seam 3 px up from the chin; below it 4 jaw plates a side (45-degree wedges about the vertical axis, parting at the
+front centre), above it 6 ribs (35-degree wedges about the side-to-side axis through the head's centre). Opening: the seam parts
+(0-20%), the jaw plates swing out and slide round the sides to the back (12-60%), the ribs roll up over the crown and down the
+back (42-90%), then the nested stack tucks into a collar low on the back of the neck (80-100%); closing is the same backwards. A
+plate slides along the head's square curve (each point keeps its angle-relative place, so plates bend round corners), the ones that
+travel furthest ride outermost (0.12 px a layer) so they nest instead of clipping, and every plate has an inner face, a rim along its
+cuts (only while moving) and the suit's head and hat layers outside, 0.56 px clear of the wearer's own hat layer. The wearer's hat
+layer is drawn as soon as the helmet starts to move (respecting their skin-layer setting), so each part shows the moment its plate
+uncovers it: mouth and jaw first, then eyes, forehead and hair. Sounds per stage, from the server so everyone hears them: a click as
+the seam opens, a servo for the jaw, a servo for the top, a lock as it seats (`AntMan.helmetSound`). During the suit-up and
+pack-away the folded collar grows in and away with the chest plate.
 
 ## Keys (round 10, the user's layout)
 

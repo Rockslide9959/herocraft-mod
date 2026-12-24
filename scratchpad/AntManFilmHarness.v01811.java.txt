@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode, helmetMode;
 	private static float lockPitch = 0f;
 	/** A camera that follows the client copy of an entity each frame: offset from it, looking at it plus lookUp. */
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
@@ -88,6 +88,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			suitupMode = lines.length > 1 && lines[1].trim().equals("suitup");
 			aimMode = lines.length > 1 && lines[1].trim().equals("aim");
 			hillMode = lines.length > 1 && lines[1].trim().equals("hill");
+			helmetMode = lines.length > 1 && lines[1].trim().equals("helmet");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -320,6 +321,144 @@ public final class AntManFilmHarness implements ClientModInitializer {
 	}
 
 	private static volatile int forager = -1;
+
+	/** Helmet v2: a skin PNG from disk as a texture (the test skins with hair and glasses on the hat layer; not shipped). */
+	private static void skinFile(Minecraft mc, String file, net.minecraft.client.resources.PlayerSkin.Model model) {
+		try {
+			var rl = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "harness/" + new File(file).getName().replace(".png", ""));
+			try (var in = new java.io.FileInputStream(file)) {
+				mc.getTextureManager().register(rl, new net.minecraft.client.renderer.texture.DynamicTexture(com.mojang.blaze3d.platform.NativeImage.read(in)));
+			}
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			var fld = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			fld.setAccessible(true);
+			var sk = new net.minecraft.client.resources.PlayerSkin(rl, null, null, null, model, true);
+			fld.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> sk);
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] skin file failed: " + e);
+		}
+	}
+
+	private static void helmetOn(Minecraft mc, boolean on) {
+		server(mc, p -> {
+			var st = AntMan.peek(p);
+			System.out.println("[HARNESS] helmet state on=" + (st == null ? "null" : st.helmetOn + " power=" + st.hasPower));
+			if (st != null && st.helmetOn != on) {
+				AntMan.toggleHelmet(p);
+			}
+		});
+	}
+
+	/**
+	 * Helmet v2: N open and shut for both suits (Hank on a wide test skin, Scott on a slim one; hair and glasses on the hat layer), from
+	 * the front, his right side, the back and three-quarter at real speed (marks for the sound), then slowed to a quarter with stills
+	 * every tick for the stage sheet, then the other skin cut on each suit, and a head turn mid-fold.
+	 */
+	private static void planHelmet(Minecraft mc) {
+		int t = 0;
+		String dir = new File(out, "..").getAbsolutePath() + File.separator + "am_skins" + File.separator;
+		var WIDE = net.minecraft.client.resources.PlayerSkin.Model.WIDE;
+		var SLIM = net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(40);
+		});
+		int T = AntManConfig.HELMET_TICKS;
+		String[] views = { "front", "side", "back", "threequarter" };
+		Vec3[] cams = { b(0, 1.62, -1.55), b(1.55, 1.62, 0), b(0, 1.62, 1.55), b(-1.15, 1.75, -1.15) };
+		for (int suit : new int[] { AntManState.SUIT_HANK, AntManState.SUIT_SCOTT }) {
+			String n = suit == AntManState.SUIT_HANK ? "hank" : "scott";
+			boolean slim = suit == AntManState.SUIT_SCOTT;
+			at(t, () -> {
+				skinFile(mc, dir + (slim ? "hat_slim.png" : "hat_wide.png"), slim ? SLIM : WIDE);
+				suit(mc, suit);
+			});
+			at(t + 30, () -> helmetOn(mc, true));
+			at(t + 30 + T + 6, () -> helmetOn(mc, true));
+			t += 30 + 2 * T + 14;
+			for (int v = 0; v < views.length; v++) {
+				String name = n + "_" + views[v];
+				Vec3 c = cams[v];
+				at(t, () -> cam(c, b(0, 1.58, 0)));
+				at(t + 4, () -> {
+					record(name + "_real", 600);
+					mark(name + "_start");
+				});
+				at(t + 8, () -> {
+					mark(name + "_open");
+					helmetOn(mc, false);
+				});
+				at(t + 8 + T + 12, () -> {
+					mark(name + "_close");
+					helmetOn(mc, true);
+				});
+				at(t + 8 + 2 * T + 22, () -> {
+					mark(name + "_end");
+					rec = null;
+				});
+				t += 8 + 2 * T + 26;
+			}
+			// slowed to a quarter: three-quarter and back, a still every tick
+			for (int v : new int[] { 3, 2 }) {
+				String name = n + "_" + views[v];
+				Vec3 c = cams[v];
+				at(t, () -> {
+					cam(c, b(0, 1.58, 0));
+					cmd(mc, "tick rate 4");
+				});
+				at(t + 2, () -> record(name + "_slow", 900));
+				at(t + 3, () -> helmetOn(mc, false));
+				for (int k = 0; k <= T; k++) {
+					int kk = k;
+					at(t + 3 + k, () -> shot(mc, name + "_open_t" + String.format("%02d", kk)));
+				}
+				at(t + 3 + T + 3, () -> helmetOn(mc, true));
+				for (int k = 0; k <= T; k++) {
+					int kk = k;
+					at(t + 6 + T + k, () -> shot(mc, name + "_close_t" + String.format("%02d", kk)));
+				}
+				at(t + 6 + 2 * T + 3, () -> {
+					rec = null;
+					cmd(mc, "tick rate 20");
+				});
+				t += 6 + 2 * T + 6;
+			}
+			// the other skin cut, open, three-quarter
+			at(t, () -> skinFile(mc, dir + (slim ? "hat_wide.png" : "hat_slim.png"), slim ? WIDE : SLIM));
+			at(t + 2, () -> {
+				cam(cams[3], b(0, 1.58, 0));
+				helmetOn(mc, false);
+			});
+			at(t + T + 8, () -> shot(mc, n + "_" + (slim ? "wide" : "slim") + "_open"));
+			at(t + T + 10, () -> helmetOn(mc, true));
+			at(t + 2 * T + 16, () -> shot(mc, n + "_" + (slim ? "wide" : "slim") + "_closed"));
+			t += 2 * T + 20;
+		}
+		// the head turns while it folds (Scott): looking left then up as the plates travel
+		at(t, () -> {
+			cam(cams[0], b(0, 1.58, 0));
+			record("head_turn", 600);
+			helmetOn(mc, false);
+		});
+		for (int k = 0; k < 30; k++) {
+			int kk = k;
+			at(t + 1 + k, () -> server(mc, p -> {
+				float yaw = 180f + 50f * (float) Math.sin(kk / 6.0);
+				p.setYHeadRot(yaw);
+				p.setXRot(-25f * (float) Math.sin(kk / 9.0));
+				p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, p.getXRot());
+				p.setYHeadRot(yaw);
+			}));
+		}
+		at(t + 12, () -> shot(mc, "head_turn_mid"));
+		at(t + 34, () -> {
+			rec = null;
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] helmet plan length " + (t + 34) + " ticks");
+	}
 
 	/** v0.18.11 round 10: one-pixel ants, an ant fetching dropped food into the anthill and back out, the bar, Antony with a 1 px rider. */
 	private static void planHill(Minecraft mc) {
@@ -1618,7 +1757,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (hillMode) {
+			if (helmetMode) {
+				planHelmet(mc);
+			} else if (hillMode) {
 				planHill(mc);
 			} else if (aimMode) {
 				planAim(mc);

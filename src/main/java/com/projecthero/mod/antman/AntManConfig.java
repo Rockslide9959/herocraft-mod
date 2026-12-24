@@ -137,7 +137,7 @@ public final class AntManConfig {
 	public static final int SCOTT_ANTS = 6;
 
 	// ---------------------------------------------------------------- helmet
-	public static final int HELMET_TICKS = 10;
+	public static final int HELMET_TICKS = 16; // helmet v2: seam, jaw, top (was 10)
 
 	// ---------------------------------------------------------------- v0.18.11 round 10
 	/** The film's suit-up: the hand to the chest (0-5), then the suit grows out from the chest (4-15). About 0.8 s; the film's is 0.4 s. */

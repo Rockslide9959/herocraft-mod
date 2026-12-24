@@ -437,9 +437,34 @@ public final class AntMan {
 		n.helmetOn = !s.helmetOn;
 		n.helmetStart = now;
 		save(player, n);
-		player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8f,
-				n.helmetOn ? 1.3f : 0.9f);
-		player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.35f, 1.8f);
+		helmetSound(player, n.helmetOn, 0);
+	}
+
+	/**
+	 * Helmet v2: a sound for each stage as it starts (heard by everyone near). Opening: the seam's click, the jaw's servo, the top's
+	 * servo, the collar's lock. Closing (the reverse): the top's servo, the jaw's servo, the seam's click shut, the lock.
+	 */
+	static void helmetSound(ServerPlayer player, boolean closing, int tick) {
+		int top = closing ? 0 : Math.round(0.45f * AntManConfig.HELMET_TICKS);
+		int jaw = closing ? Math.round(0.4f * AntManConfig.HELMET_TICKS) : Math.round(0.12f * AntManConfig.HELMET_TICKS);
+		int seam = closing ? Math.round(0.8f * AntManConfig.HELMET_TICKS) : 0;
+		int lock = AntManConfig.HELMET_TICKS - 1;
+		var level = player.level();
+		double x = player.getX(), y = player.getEyeY(), z = player.getZ();
+		if (tick == seam) {
+			level.playSound(null, x, y, z, SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.45f, closing ? 1.5f : 1.9f);
+			level.playSound(null, x, y, z, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.25f, 1.9f);
+		}
+		if (tick == jaw) {
+			level.playSound(null, x, y, z, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.28f, closing ? 1.75f : 1.95f);
+		}
+		if (tick == top) {
+			level.playSound(null, x, y, z, SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.3f, closing ? 1.6f : 1.8f);
+		}
+		if (tick == lock) {
+			level.playSound(null, x, y, z, SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.3f);
+			level.playSound(null, x, y, z, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.3f, closing ? 1.4f : 1.7f);
+		}
 	}
 
 	/** How far the helmet is folded away: 0 on the head, 1 in the collar. Client-safe. */
@@ -458,6 +483,10 @@ public final class AntMan {
 				return;
 			}
 			s = state(player);
+		}
+		long helm = player.level().getGameTime() - s.helmetStart;
+		if (helm > 0 && helm < AntManConfig.HELMET_TICKS && s.hasPower) {
+			helmetSound(player, s.helmetOn, (int) helm);
 		}
 		boolean packed = false;
 		if (s.anim == AntManState.ANIM_SUIT_OFF && player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_OFF_TICKS) {
