@@ -23,43 +23,43 @@ public enum ConstructType {
 			0f, GreenLanternConfig.TURRET_MAX_DURATION_TICKS, 2),
 	BATTERING_RAM(Kind.INSTANT, GreenLanternConfig.RAM_COST, 0f, 0f, 0, 0),
 	HARD_LIGHT_WALL(Kind.WALL, GreenLanternConfig.WALL_COST, GreenLanternConfig.WALL_UPKEEP_PER_SEC,
-			GreenLanternConfig.WALL_HP, GreenLanternConfig.WALL_MAX_DURATION_TICKS, 2),
+			GreenLanternConfig.WALL_HP, GreenLanternConfig.WALL_MAX_DURATION_TICKS, 1),
 	PLATFORM(Kind.PLATFORM_BLOCKS, GreenLanternConfig.PLATFORM_COST, GreenLanternConfig.PLATFORM_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.PLATFORM_MAX_DURATION_TICKS, GreenLanternConfig.PLATFORM_SLOT_WEIGHT),
+			0f, GreenLanternConfig.PLATFORM_MAX_DURATION_TICKS, 1),
 	BRIDGE(Kind.BRIDGE_BLOCKS, GreenLanternConfig.BRIDGE_COST, GreenLanternConfig.BRIDGE_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.BRIDGE_MAX_DURATION_TICKS, GreenLanternConfig.BRIDGE_SLOT_WEIGHT),
+			0f, GreenLanternConfig.BRIDGE_MAX_DURATION_TICKS, 1),
 	STAIR_RAMP(Kind.RAMP_BLOCKS, GreenLanternConfig.RAMP_COST, GreenLanternConfig.RAMP_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.RAMP_MAX_DURATION_TICKS, GreenLanternConfig.RAMP_SLOT_WEIGHT),
+			0f, GreenLanternConfig.RAMP_MAX_DURATION_TICKS, 1),
 	// v0.11.7: free to equip, only draining GreenLanternConfig.DRILL_UPKEEP_PER_SEC while toggled on.
 	MINING_DRILL(Kind.DRILL, GreenLanternConfig.DRILL_START_COST, GreenLanternConfig.DRILL_UPKEEP_PER_SEC, 0f, 0,
-			GreenLanternConfig.DRILL_SLOT_WEIGHT),
+			0),
 	// v0.15.9: the light comes from the ring (GreenLanternRingLight) -- toggled, no time limit, night vision while on
 	LANTERN_LIGHT(Kind.RING_LIGHT, GreenLanternConfig.LANTERN_LIGHT_COST, GreenLanternConfig.LANTERN_LIGHT_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.LANTERN_LIGHT_MAX_DURATION_TICKS, GreenLanternConfig.LANTERN_LIGHT_SLOT_WEIGHT),
+			0f, GreenLanternConfig.LANTERN_LIGHT_MAX_DURATION_TICKS, 0),
 	ATMOSPHERE_BUBBLE(Kind.BUBBLE, GreenLanternConfig.BUBBLE_COST, GreenLanternConfig.BUBBLE_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.BUBBLE_MAX_DURATION_TICKS, GreenLanternConfig.BUBBLE_SLOT_WEIGHT),
+			0f, GreenLanternConfig.BUBBLE_MAX_DURATION_TICKS, 1),
 	// v0.11.5: an instant grab, not a standing construct any more -- see GreenLanternConstructs#rescueGrab.
 	// v0.11.7: the hold itself now costs GreenLanternConfig.TETHER_UPKEEP_PER_SEC to maintain.
 	RESCUE_TETHER(Kind.INSTANT, GreenLanternConfig.TETHER_COST, GreenLanternConfig.TETHER_UPKEEP_PER_SEC, 0f, 0, 0),
 	CARRY_PLATFORM(Kind.PLATFORM_BLOCKS, GreenLanternConfig.CARRY_PLATFORM_COST, GreenLanternConfig.CARRY_PLATFORM_UPKEEP_PER_SEC,
-			0f, GreenLanternConfig.CARRY_PLATFORM_MAX_DURATION_TICKS, GreenLanternConfig.CARRY_PLATFORM_SLOT_WEIGHT),
+			0f, GreenLanternConfig.CARRY_PLATFORM_MAX_DURATION_TICKS, 1),
 	// v0.11.4: a diamond pickaxe/axe/shovel synthesised straight into the inventory rather than a
 	// block/marker construct -- dismiss-only (no automatic expiry), ended by upkeep failure, Shift+C,
 	// or the player dropping any one of the three tools (see GreenLanternConstructs#tickKind's TOOL_KIT case).
 	HARD_LIGHT_TOOLS(Kind.TOOL_KIT, GreenLanternConfig.TOOL_KIT_COST, GreenLanternConfig.TOOL_KIT_UPKEEP_PER_SEC,
-			0f, 0, GreenLanternConfig.TOOL_KIT_SLOT_WEIGHT),
+			0f, 0, 0),
 	// v0.14.3: construct attacks and summons -- hard-light entities (HardLightConstructEntity) run by
 	// GreenLanternConstructAttacks rather than block constructs; appended so saved selections keep their ordinals.
 	BUZZSAW(Kind.ATTACK, GreenLanternConfig.BUZZSAW_COST, 0f, 0f, 0, 0),
 	ANVIL_DROP(Kind.ATTACK, GreenLanternConfig.ANVIL_COST, 0f, 0f, 0, 0),
-	CHAIN_SNARE(Kind.ATTACK, GreenLanternConfig.CHAINS_COST, 0f, 0f, GreenLanternConfig.CHAINS_DURATION_TICKS, 0),
+	CHAIN_SNARE(Kind.ATTACK, GreenLanternConfig.CHAINS_COST, 0f, 0f, GreenLanternConfig.CHAINS_DURATION_TICKS, 2),
 	LAUNCH_PAD(Kind.SUMMON, GreenLanternConfig.PAD_COST, 0f, 0f, GreenLanternConfig.PAD_DURATION_TICKS, 1),
 	EMERALD_WARRIOR(Kind.SUMMON, GreenLanternConfig.WARRIOR_COST, GreenLanternConfig.WARRIOR_UPKEEP_PER_SEC, 0f,
 			GreenLanternConfig.WARRIOR_DURATION_TICKS, 3),
 	// v0.16.1: a hard-light sniper rifle held in the ring hand -- right-click scopes, attack fires a charged bolt
 	// (GreenLanternSniper). Appended so saved selections keep their ordinals.
 	SNIPER_RIFLE(Kind.HELD_WEAPON, GreenLanternConfig.SNIPER_FORM_COST, GreenLanternConfig.SNIPER_UPKEEP_PER_SEC, 0f, 0,
-			GreenLanternConfig.SNIPER_SLOT_WEIGHT),
+			1),
 	// v0.17.1 revamp: fifteen new constructs, all run by GreenLanternArsenal. Appended so saved selections keep their
 	// ordinals. Emerald Cannon, Emerald Bow and Mirror Shield are HOLD constructs (press / release).
 	BOXING_GLOVE(Kind.ARSENAL, GreenLanternConfig.GLOVE_COST, 0f, 0f, 0, 0),
@@ -70,27 +70,27 @@ public enum ConstructType {
 	EMERALD_CANNON(Kind.ARSENAL, GreenLanternConfig.CANNON_COST_MIN, 0f, 0f, 0, 0),
 	EMERALD_BOW(Kind.ARSENAL, GreenLanternConfig.BOW_COST, 0f, 0f, 0, 0),
 	BULLDOZER(Kind.ARSENAL, GreenLanternConfig.DOZER_COST, 0f, 0f, 0, 0),
-	BEAR_TRAP(Kind.ARSENAL, GreenLanternConfig.TRAP_COST, 0f, 0f, 0, 0),
+	BEAR_TRAP(Kind.ARSENAL, GreenLanternConfig.TRAP_COST, 0f, 0f, 0, 1),
 	MIRROR_SHIELD(Kind.ARSENAL, GreenLanternConfig.MIRROR_COST, GreenLanternConfig.MIRROR_UPKEEP_PER_SEC, 0f, 0, 0),
 	GRAPPLING_CLAW(Kind.ARSENAL, GreenLanternConfig.CLAW_COST, 0f, 0f, 0, 0),
-	FIGHTER_JET(Kind.ARSENAL, GreenLanternConfig.JET_COST, GreenLanternConfig.JET_UPKEEP_PER_SEC, 0f, 0, 0),
-	EMERALD_DRAGON(Kind.ARSENAL, GreenLanternConfig.DRAGON_COST, GreenLanternConfig.DRAGON_UPKEEP_PER_SEC, 0f, 0, 0),
-	EMERALD_MACE(Kind.ARSENAL, GreenLanternConfig.MACE_COST, GreenLanternConfig.MACE_UPKEEP_PER_SEC, 0f, 0, 0),
-	MED_BAY(Kind.ARSENAL, GreenLanternConfig.MEDBAY_COST, GreenLanternConfig.MEDBAY_UPKEEP_PER_SEC, 0f, 0, 0),
+	FIGHTER_JET(Kind.ARSENAL, GreenLanternConfig.JET_COST, GreenLanternConfig.JET_UPKEEP_PER_SEC, 0f, 0, 3),
+	EMERALD_DRAGON(Kind.ARSENAL, GreenLanternConfig.DRAGON_COST, GreenLanternConfig.DRAGON_UPKEEP_PER_SEC, 0f, 0, 3),
+	EMERALD_MACE(Kind.ARSENAL, GreenLanternConfig.MACE_COST, GreenLanternConfig.MACE_UPKEEP_PER_SEC, 0f, 0, 1),
+	MED_BAY(Kind.ARSENAL, GreenLanternConfig.MEDBAY_COST, GreenLanternConfig.MEDBAY_UPKEEP_PER_SEC, 0f, 0, 2),
 	// v0.17.1: survival constructs, run by GreenLanternSurvival. Appended so saved selections keep their ordinals.
 	HARD_LIGHT_CHEST(Kind.SURVIVAL, GreenLanternConfig.CHEST_COST, GreenLanternConfig.CHEST_UPKEEP_PER_SEC, 0f, 0, 0),
-	SCAFFOLD_TOWER(Kind.SURVIVAL, GreenLanternConfig.SCAFFOLD_COST, GreenLanternConfig.SCAFFOLD_UPKEEP_PER_SEC, 0f, 0, 0),
+	SCAFFOLD_TOWER(Kind.SURVIVAL, GreenLanternConfig.SCAFFOLD_COST, GreenLanternConfig.SCAFFOLD_UPKEEP_PER_SEC, 0f, 0, 1),
 	ITEM_NET(Kind.SURVIVAL, GreenLanternConfig.NET_COST, 0f, 0f, 0, 0),
 	TUNNELLER(Kind.SURVIVAL, GreenLanternConfig.TUNNEL_COST, 0f, 0f, 0, 0),
 	// v0.17.1: the Hard-Light Mech -- the ultimate construct, a mech you pilot from its chest cockpit (GreenLanternMech).
 	// Appended so saved selections keep their ordinals.
 	HARD_LIGHT_MECH(Kind.ARSENAL, com.projecthero.mod.greenlantern.mech.GreenLanternMechConfig.FORM_COST,
-			com.projecthero.mod.greenlantern.mech.GreenLanternMechConfig.UPKEEP_PER_SEC, 0f, 0, 0),
+			com.projecthero.mod.greenlantern.mech.GreenLanternMechConfig.UPKEEP_PER_SEC, 0f, 0, 6),
 	// v0.17.1: the Hard-Light Drone (a recon / support drone at your shoulder) and the Hard-Light Gateway (door portals to
 	// the ring's waypoints), both run by greenlantern.recon. Appended so saved selections keep their ordinals.
 	HARD_LIGHT_DRONE(Kind.RING_TECH, com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.DRONE_COST,
 			com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.DRONE_UPKEEP_PER_SEC,
-			com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.DRONE_HP, 0, 0),
+			com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.DRONE_HP, 0, 1),
 	HARD_LIGHT_GATEWAY(Kind.RING_TECH, com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.GATEWAY_BASE_COST, 0f, 0f, 0, 0);
 
 	/** v0.14.3: the construct wheel groups constructs into these four arcs. */
@@ -129,16 +129,16 @@ public enum ConstructType {
 	private final float upkeepPerSec;
 	private final float maxHp;
 	private final int maxDurationTicks;
-	private final int slotWeight;
+	private final int points;
 
 	ConstructType(Kind kind, float initialCost, float upkeepPerSec, float maxHp, int maxDurationTicks,
-			int slotWeight) {
+			int points) {
 		this.kind = kind;
 		this.initialCost = initialCost;
 		this.upkeepPerSec = upkeepPerSec;
 		this.maxHp = maxHp;
 		this.maxDurationTicks = maxDurationTicks;
-		this.slotWeight = slotWeight;
+		this.points = points;
 	}
 
 	public Kind kind() {
@@ -166,8 +166,13 @@ public enum ConstructType {
 		return this == SENTRY_TURRET ? maxDurationTicks : 0;
 	}
 
-	public int slotWeight() {
-		return slotWeight;
+	/**
+	 * v0.18.11: how many of the Lantern's {@link GreenLanternConfig#CONSTRUCT_POINTS} construct points this holds while it is
+	 * out (0 = free). Fighting constructs cost the most, building little, light / tools / storage nothing; a one-shot attack or
+	 * something that only exists while its key is held is free too. Counted by {@link GreenLanternConstructLimit}.
+	 */
+	public int points() {
+		return points;
 	}
 
 	/** v0.14.3: which arc of the construct wheel this sits in. */

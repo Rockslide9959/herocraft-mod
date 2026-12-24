@@ -857,6 +857,15 @@ public final class ModAttachments {
 					.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
 
 	/**
+	 * v0.18.11: the Green Lantern construct points in use, for the HUD, the wheel and the Construct Menu. Counted live by
+	 * {@code GreenLanternConstructLimit}, so it is not persisted; only the Lantern themself needs it.
+	 */
+	public static final AttachmentType<com.projecthero.mod.greenlantern.data.GreenLanternPoints> GREEN_LANTERN_POINTS =
+			AttachmentRegistry.create(ProjectHeroMod.id("green_lantern_points"),
+					builder -> builder.initializer(() -> com.projecthero.mod.greenlantern.data.GreenLanternPoints.EMPTY)
+							.syncWith(com.projecthero.mod.greenlantern.data.GreenLanternPoints.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
+	/**
 	 * Current HP of the player's active Directional Shield/Protective Dome, or 0 when neither is up.
 	 * Deliberately not part of {@link #GREEN_LANTERN_STATE} -- combat state that must never survive a
 	 * relog. Synced to everyone so the barrier's translucency/HP can be inferred by anyone nearby.

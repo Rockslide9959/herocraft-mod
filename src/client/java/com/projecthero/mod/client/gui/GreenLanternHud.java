@@ -174,6 +174,14 @@ public final class GreenLanternHud {
 		st.meter(ringLabel, pulseOff ? 0f : frac, low ? LOW : GREEN, pct, low ? LOW : 0xFFA8E6B8);
 		reserveMark(st, ringLabel, pct, GreenLanternConfig.EMERGENCY_RESERVE / maxCharge);
 
+		// ---- v0.18.11: the construct points in use (red once they are all taken)
+		com.projecthero.mod.greenlantern.data.GreenLanternPoints points = player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_POINTS,
+				com.projecthero.mod.greenlantern.data.GreenLanternPoints.EMPTY);
+		boolean fullUp = points.free() == 0;
+		st.meter(Component.translatable("hud.projecthero.green_lantern.points"),
+				Mth.clamp(points.used() / (float) GreenLanternConfig.CONSTRUCT_POINTS, 0f, 1f), fullUp ? LOW : GREEN,
+				points.used() + "/" + GreenLanternConfig.CONSTRUCT_POINTS, fullUp ? LOW : 0xFFA8E6B8);
+
 		// ---- the Z bubble's HP, the Dome's uptime, the ring coming off
 		shieldHp(st, player, now);
 		barrier(st, player);
@@ -192,6 +200,8 @@ public final class GreenLanternHud {
 			int selCd = GreenLanternConstructs.cooldownRemainingFor(player, sel);
 			selected.add(selCd > 0
 					? new VanillaHud.Tag(Component.translatable("hud.projecthero.green_lantern.cooldown_short", (selCd + 19) / 20).getString(), VanillaHud.RED)
+					: points.blocks(sel)
+					? new VanillaHud.Tag(Component.translatable("hud.projecthero.green_lantern.needs_points", sel.points()).getString(), VanillaHud.RED)
 					: new VanillaHud.Tag(Component.translatable("hud.projecthero.green_lantern.cost", Math.round(sel.initialCost())).getString(), VanillaHud.GREY));
 		}
 		st.tags(selected);

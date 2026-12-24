@@ -160,6 +160,11 @@ public final class GreenLanternMech {
 			p.displayClientMessage(Component.translatable("message.projecthero.green_lantern.mech.riding").withStyle(ChatFormatting.RED), true);
 			return;
 		}
+		// v0.18.11: the mech takes all six construct points, so nothing else that holds points may be out
+		if (!com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.hasRoom(p,
+				com.projecthero.mod.greenlantern.construct.ConstructType.HARD_LIGHT_MECH)) {
+			return;
+		}
 		ServerLevel level = p.serverLevel();
 		float hw = GreenLanternMechConfig.WIDTH / 2f;
 		AABB box = new AABB(p.getX() - hw, p.getY() + 0.05, p.getZ() - hw, p.getX() + hw, p.getY() + GreenLanternMechConfig.HEIGHT, p.getZ() + hw);

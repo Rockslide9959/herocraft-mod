@@ -77,9 +77,7 @@ import org.joml.Vector3f;
  * Java, and two (Battering Ram, Rescue Tether) are instant one-shots that never enter {@link #BY_OWNER}
  * at all.
  *
- * <p>Global rules enforced here: no cap on the number of active constructs any more (v0.11.7 removed it
- * outright; {@link ConstructType#slotWeight()} is still tracked/reported but nothing compares it against
- * a ceiling -- Sentry Turret alone keeps its own explicit {@link GreenLanternConfig#TURRET_MAX_LIVE}),
+ * <p>Global rules enforced here: the six construct points (v0.18.11, {@link GreenLanternConstructLimit}),
  * 24-block placement range (several types override this with their own, longer range), never overwrites
  * bedrock/portals/containers/unbreakable blocks, never drops items, vanishes on owner
  * death/dimension-change/logout/hard depletion (see {@code clearFor}), and a turret/cage never
@@ -216,14 +214,6 @@ public final class GreenLanternConstructs {
 
 	public static List<Construct> of(UUID owner) {
 		return BY_OWNER.getOrDefault(owner, List.of());
-	}
-
-	public static int activeWeight(UUID owner) {
-		int w = 0;
-		for (Construct c : of(owner)) {
-			w += c.type.slotWeight();
-		}
-		return w;
 	}
 
 	/** v0.13.21: whether a live construct owns the hard-light block at {@code pos} -- the blocks' own orphan check. */
@@ -404,16 +394,13 @@ public final class GreenLanternConstructs {
 			GreenLanternEnergy.feedback(player, "message.projecthero.green_lantern.tool_kit_already_active");
 			return;
 		}
-		// v0.11.7: no generic construct-slot cap any more (explicit user request, "remove construct
-		// limit") -- Sentry Turret alone keeps its own separate, explicitly-requested hard cap.
-		if (type == ConstructType.SENTRY_TURRET && countOfType(player.getUUID(), ConstructType.SENTRY_TURRET)
-				>= GreenLanternConfig.TURRET_MAX_LIVE) {
-			GreenLanternEnergy.feedback(player, "message.projecthero.green_lantern.turret_limit");
-			return;
-		}
 		String cooldownId = cooldownIdFor(type);
 		if (cooldownId != null && !GreenLantern.abilityReady(player, cooldownId)) {
 			feedbackCooldown(player, cooldownId);
+			return;
+		}
+		// v0.18.11: the construct limit -- everything above only toggles or puts away something already out, which always works
+		if (!GreenLanternConstructLimit.hasRoom(player, type)) {
 			return;
 		}
 		// v0.13.21: find the cage's target BEFORE charging for it -- no spend-then-refund round trip for a miss.
@@ -600,9 +587,31 @@ public final class GreenLanternConstructs {
 			case RESCUE_TETHER -> "rescue_tether";
 			case BUZZSAW, ANVIL_DROP, CHAIN_SNARE, EMERALD_WARRIOR ->
 					com.projecthero.mod.greenlantern.GreenLanternConstructAttacks.cooldownIdFor(type);
-			default -> cooldownIdFor(type);
+			default -> type.kind() == ConstructType.Kind.ARSENAL
+					? com.projecthero.mod.greenlantern.GreenLanternArsenal.cooldownIdFor(type) : cooldownIdFor(type); // v0.18.11
 		};
 		return id == null ? 0 : GreenLantern.cooldownRemaining(player, id);
+	}
+
+	/** v0.18.11: how long {@code type}'s cooldown is in full, 0 if it has none (the Construct Menu and the Guidebook show it). */
+	public static int fullCooldown(ConstructType type) {
+		return switch (type) {
+			case BATTERING_RAM -> GreenLanternConfig.RAM_COOLDOWN_TICKS;
+			case RESCUE_TETHER -> GreenLanternConfig.TETHER_COOLDOWN_TICKS;
+			case SNIPER_RIFLE -> GreenLanternConfig.SNIPER_COOLDOWN_TICKS;
+			case ITEM_NET -> GreenLanternConfig.NET_COOLDOWN_TICKS;
+			case HARD_LIGHT_GATEWAY -> com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.GATEWAY_COOLDOWN_TICKS;
+			case BUZZSAW, ANVIL_DROP, CHAIN_SNARE, EMERALD_WARRIOR ->
+					com.projecthero.mod.greenlantern.GreenLanternConstructAttacks.cooldownTicksFor(type);
+			default -> type.kind() == ConstructType.Kind.ARSENAL
+					? com.projecthero.mod.greenlantern.GreenLanternArsenal.cooldownTicksFor(type) : cooldownTicksFor(type);
+		};
+	}
+
+	/** v0.18.11: whether {@code type}'s cooldown only starts once it is gone, not when it is shaped. */
+	public static boolean coolsAfterItEnds(ConstructType type) {
+		return type == ConstructType.SENTRY_TURRET || type == ConstructType.HARD_LIGHT_WALL
+				|| type == ConstructType.FIGHTER_JET || type == ConstructType.EMERALD_DRAGON;
 	}
 
 	private static int cooldownTicksFor(ConstructType type) {

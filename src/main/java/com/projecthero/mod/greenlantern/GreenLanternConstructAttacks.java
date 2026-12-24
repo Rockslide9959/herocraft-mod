@@ -211,7 +211,7 @@ public final class GreenLanternConstructAttacks {
 		LIVE.computeIfAbsent(owner.getUUID(), k -> new ArrayList<>()).add(e);
 	}
 
-	private static boolean ready(ServerPlayer player, String cd) {
+	static boolean ready(ServerPlayer player, String cd) {
 		if (GreenLantern.abilityReady(player, cd)) {
 			return true;
 		}
@@ -690,11 +690,7 @@ public final class GreenLanternConstructAttacks {
 
 	// ---------------------------------------------------------------- wheel constructs
 
-	/**
-	 * Cooldown id for the v0.14.3 wheel constructs, null if it has none. v0.15.15: none of them has one any more (user:
-	 * "remove time limits and cooldowns for all constructs besides the sentry turret limitations") -- they keep their
-	 * Ring Charge costs; the Warrior and Chains keep an upkeep instead of a timer.
-	 */
+	/** Cooldown id for the v0.14.3 wheel constructs, null if it has none. */
 	public static String cooldownIdFor(ConstructType type) {
 		return switch (type) {
 			case BUZZSAW -> "construct_buzzsaw";
@@ -705,7 +701,7 @@ public final class GreenLanternConstructAttacks {
 		};
 	}
 
-	private static int cooldownTicksFor(ConstructType type) {
+	public static int cooldownTicksFor(ConstructType type) {
 		return switch (type) {
 			case BUZZSAW -> GreenLanternConfig.BUZZSAW_COOLDOWN_TICKS;
 			case ANVIL_DROP -> GreenLanternConfig.ANVIL_COOLDOWN_TICKS;
@@ -740,6 +736,9 @@ public final class GreenLanternConstructAttacks {
 		if (type == ConstructType.LAUNCH_PAD && liveCount(player.getUUID(), Shape.LAUNCH_PAD) >= GreenLanternConfig.PAD_MAX_LIVE) {
 			GreenLanternEnergy.feedback(player, "message.projecthero.green_lantern.pad_limit");
 			return true;
+		}
+		if (!com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.hasRoom(player, type)) {
+			return true; // v0.18.11: the construct limit
 		}
 		// find targets before paying, so a miss costs nothing
 		Vec3 spot = null;
@@ -946,6 +945,7 @@ public final class GreenLanternConstructAttacks {
 			e.setTargetId(t.getId());
 			e.homingId = t.getId();
 			e.origin = t.position();
+			e.castId = level.getGameTime();
 			level.addFreshEntity(e);
 			track(player, e);
 			GreenLanternCombos.mark(player, t, GreenLanternCombos.Move.CHAINS); // v0.17.1: opens Crush

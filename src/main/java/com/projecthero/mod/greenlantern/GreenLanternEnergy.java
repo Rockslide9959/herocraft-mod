@@ -55,8 +55,7 @@ public final class GreenLanternEnergy {
 	 * doubled by the mode (its own flat upkeep drain).
 	 */
 	public static boolean spend(ServerPlayer player, float amount) {
-		// v0.17.1: Lantern Ranks cut every cost (x0.80 at Corps Legend)
-		return spendRaw(player, amount * GreenLanternOath.multiplier(player) * GreenLanternRanks.costMult(GreenLanternRanks.rank(player)));
+		return spendRaw(player, actual(player, amount));
 	}
 
 	/** Like {@link #spend}, but never doubled by the Oath empowerment mode. */
@@ -93,16 +92,28 @@ public final class GreenLanternEnergy {
 		return true;
 	}
 
+	/** v0.18.11: what {@link #spend} really takes for {@code amount}: doubled by the Oath, cut by the Lantern Rank. */
+	private static float actual(ServerPlayer player, float amount) {
+		// v0.17.1: Lantern Ranks cut every cost (x0.80 at Corps Legend)
+		return amount * GreenLanternOath.multiplier(player) * GreenLanternRanks.costMult(GreenLanternRanks.rank(player));
+	}
+
+	/** v0.18.11: whether {@link #spend} would go through for {@code amount} right now. */
+	public static boolean canAfford(ServerPlayer player, float amount) {
+		return canSpend(player, actual(player, amount));
+	}
+
 	/**
 	 * Undo a {@link #spend} that turned out not to earn anything (a construct that failed to place, an
-	 * ability refused after the cost was already taken).
+	 * ability refused after the cost was already taken). Takes the same base {@code amount} as the spend and gives back
+	 * exactly what that took (v0.18.11: it ignored the Oath and the rank discount before).
 	 */
 	public static void refund(ServerPlayer player, float amount) {
 		if (amount <= 0f) {
 			return;
 		}
 		GreenLanternState c = GreenLantern.state(player).copy();
-		c.ringCharge = Math.min(GreenLanternRanks.maxCharge(player), c.ringCharge + amount);
+		c.ringCharge = Math.min(GreenLanternRanks.maxCharge(player), c.ringCharge + actual(player, amount));
 		GreenLantern.save(player, c);
 	}
 
