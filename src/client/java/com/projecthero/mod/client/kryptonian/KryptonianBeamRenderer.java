@@ -61,7 +61,7 @@ public final class KryptonianBeamRenderer {
 		for (Player player : level.players()) {
 			if (Kryptonian.heatVisionActive(player) && !com.projecthero.mod.client.beamclash.BeamClashClient.hides(player)) {
 				Vec3 eye = player.getEyePosition(partial);
-				Vec3 dir = player.getViewVector(partial);
+				Vec3 dir = com.projecthero.mod.kryptonian.KryptonianFeats.heatDirection(player, player.getViewVector(partial), partial); // v0.18.11: the sweep
 				EyeBeamFx.twin(player, 0, EyeBeamFx.HEAT, dir, EyeBeamFx.ray(level, player, eye, dir, KryptonianConfig.HEAT_RANGE, true), 1f, 1f);
 			}
 		}

@@ -42,11 +42,18 @@ public final class KryptonianState {
 	public static final int ANIM_PUMMEL = 17;
 	public static final int ANIM_CARRY_UP = 18;
 	public static final int ANIM_CARRY_DOWN = 19;
+	/** v0.18.11, the second half: the gust (Z), the heat sweep (R in Heat Vision), ripping up and throwing ground, the Moonshot. */
+	public static final int ANIM_GUST = 20;
+	public static final int ANIM_SWEEP = 21;
+	public static final int ANIM_RIP = 22;
+	public static final int ANIM_HEAVE = 23;
+	public static final int ANIM_MOONSHOT = 24;
 
 	/** v0.18.11: what a held key is winding up ({@link #chargeKind}). */
 	public static final int CHARGE_NONE = 0;
 	public static final int CHARGE_PUNCH = 1;
 	public static final int CHARGE_SUPER_SPEED = 2;
+	public static final int CHARGE_MOON = 3;
 
 	public boolean hasPower;
 	/** 0..{@code KryptonianConfig.SOLAR_MAX}. */
@@ -71,6 +78,8 @@ public final class KryptonianState {
 	public boolean breathing;
 	/** v0.18.11: entity id of what he is carrying, -1 = nothing (every client pins it to his hands). Session only. */
 	public int heldId = -1;
+	/** v0.18.11: what he holds is a chunk of ground, not a creature. Session only. */
+	public boolean heldChunk;
 	/** v0.18.11: game time the thing he is beating up slips free, 0 = he has not started. Session only. */
 	public long grabEnds;
 	/** v0.18.11: the key being held to wind something up, and since when. Session only. */
@@ -109,19 +118,20 @@ public final class KryptonianState {
 	}
 
 	/** v0.18.11: the short-lived part (what he holds, winds up or runs right now); one field, so the codec stays within 16. */
-	private record Session(int heldId, long grabEnds, int chargeKind, long chargeStart, long superSpeedEnds) {
-		static final Session NONE = new Session(-1, 0L, 0, 0L, 0L);
+	private record Session(int heldId, long grabEnds, int chargeKind, long chargeStart, long superSpeedEnds, boolean heldChunk) {
+		static final Session NONE = new Session(-1, 0L, 0, 0L, 0L, false);
 		static final Codec<Session> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.INT.optionalFieldOf("held", -1).forGetter(Session::heldId),
 				Codec.LONG.optionalFieldOf("grab_ends", 0L).forGetter(Session::grabEnds),
 				Codec.INT.optionalFieldOf("charge", 0).forGetter(Session::chargeKind),
 				Codec.LONG.optionalFieldOf("charge_start", 0L).forGetter(Session::chargeStart),
-				Codec.LONG.optionalFieldOf("super_speed_ends", 0L).forGetter(Session::superSpeedEnds)
+				Codec.LONG.optionalFieldOf("super_speed_ends", 0L).forGetter(Session::superSpeedEnds),
+				Codec.BOOL.optionalFieldOf("held_chunk", false).forGetter(Session::heldChunk)
 		).apply(i, Session::new));
 	}
 
 	private Session session() {
-		return new Session(heldId, grabEnds, chargeKind, chargeStart, superSpeedEnds);
+		return new Session(heldId, grabEnds, chargeKind, chargeStart, superSpeedEnds, heldChunk);
 	}
 
 	private KryptonianState with(Session s) {
@@ -130,6 +140,7 @@ public final class KryptonianState {
 		chargeKind = s.chargeKind();
 		chargeStart = s.chargeStart();
 		superSpeedEnds = s.superSpeedEnds();
+		heldChunk = s.heldChunk();
 		return this;
 	}
 

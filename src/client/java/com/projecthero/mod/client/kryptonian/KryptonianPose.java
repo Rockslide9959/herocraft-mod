@@ -70,8 +70,22 @@ public final class KryptonianPose {
 		float carry = held(CARRY, player, partial) * (1f - fly);
 		if (carry > 0.001f) {
 			float up = -1.45f + (float) Math.toRadians(Mth.clamp(player.getViewXRot(partial), -50f, 40f)) * 0.8f;
+			if (s.heldChunk && !s.flying) {
+				up = -2.95f; // the ground he tore up, over his head
+			}
 			pose(model.rightArm, carry, up, -0.22f, 0f);
 			pose(model.leftArm, carry, up, 0.22f, 0f);
+		}
+		// v0.18.11: Shift+X held -- crouched for the leap: arms drawn back and down, eyes on the sky, shaking harder and harder
+		float moon = held(MOON, player, partial);
+		if (moon > 0.001f) {
+			float power = s.chargeKind == KryptonianState.CHARGE_MOON
+					? Mth.clamp((player.level().getGameTime() - s.chargeStart + partial) / KryptonianConfig.MOON_CHARGE_TICKS, 0f, 1f) : 1f;
+			float shake = Mth.sin((player.tickCount + partial) * 2.6f) * 0.04f * power;
+			pose(model.rightArm, moon, 0.55f + 0.4f * power + shake, 0f, 0.35f);
+			pose(model.leftArm, moon, 0.55f + 0.4f * power - shake, 0f, -0.35f);
+			model.head.xRot = Mth.lerp(moon, model.head.xRot, -0.9f);
+			model.hat.copyFrom(model.head);
 		}
 		// v0.18.11: R held -- the fist drawn back further the longer it winds up, the other arm out in front, the body coiled
 		float wind = held(CHARGE, player, partial);
@@ -191,6 +205,39 @@ public final class KryptonianPose {
 				pose(model.rightArm, w, x, -0.2f, 0f);
 				pose(model.leftArm, w, x, 0.2f, 0f);
 			}
+			// ---- v0.18.11, the second half
+			case KryptonianState.ANIM_GUST -> {
+				// a breath drawn in, then everything thrown forward
+				float out = snap(age - 1.5f, 3f);
+				pose(model.rightArm, w, Mth.lerp(out, -0.3f, 0.75f), 0f, Mth.lerp(out, 0.15f, 0.45f));
+				pose(model.leftArm, w, Mth.lerp(out, -0.3f, 0.75f), 0f, -Mth.lerp(out, 0.15f, 0.45f));
+				model.head.xRot += w * Mth.lerp(out, -0.45f, 0.1f);
+				model.hat.copyFrom(model.head);
+			}
+			case KryptonianState.ANIM_SWEEP -> {
+				float a = (float) Math.toRadians(com.projecthero.mod.kryptonian.KryptonianFeats.sweepAngle(age));
+				model.head.yRot = Mth.clamp(model.head.yRot + a, -1.3f, 1.3f); // his head carries the beams round
+				model.hat.copyFrom(model.head);
+				pose(model.rightArm, w, 0.4f, 0f, 0.3f);
+				pose(model.leftArm, w, 0.4f, 0f, -0.3f);
+			}
+			case KryptonianState.ANIM_RIP -> {
+				float up = snap(age - 2f, 7f);
+				float x = Mth.lerp(up, -0.55f, -2.95f);
+				pose(model.rightArm, w, x, -0.22f, 0f);
+				pose(model.leftArm, w, x, 0.22f, 0f);
+			}
+			case KryptonianState.ANIM_HEAVE -> {
+				float x = Mth.lerp(snap(age, 4f), -3.05f, -0.9f);
+				pose(model.rightArm, w, x, -0.15f, 0f);
+				pose(model.leftArm, w, x, 0.15f, 0f);
+			}
+			case KryptonianState.ANIM_MOONSHOT -> {
+				pose(fist, w, -3.05f, 0f, 0f); // one fist to the sky
+				pose(other, w, 0.15f, 0f, -0.12f * side);
+				model.head.xRot = Mth.lerp(w, model.head.xRot, -0.9f);
+				model.hat.copyFrom(model.head);
+			}
 			default -> {
 			}
 		}
@@ -266,7 +313,7 @@ public final class KryptonianPose {
 			if (e == null || e == Minecraft.getInstance().player || e.distanceTo(p) > 64f) {
 				continue; // (a held player's own client moves with the server's word, like any other teleport)
 			}
-			Vec3 at = KryptonianAbilities.holdSpot(p, e);
+			Vec3 at = s.heldChunk ? com.projecthero.mod.kryptonian.KryptonianFeats.chunkSpot(p) : KryptonianAbilities.holdSpot(p, e);
 			Vec3 rel = CARRIED_AT.get(p.getUUID());
 			Vec3 want = at.subtract(p.position());
 			// eased relative to him: it swings after his look, never after his speed
@@ -294,7 +341,7 @@ public final class KryptonianPose {
 	private static final FistsForwardFlight FLIGHT = new FistsForwardFlight(Kryptonian::isFlying);
 	/** Per player {prev, now}, 0..1: how far into a held move he is. Client-only, keyed by UUID (no worlds or entities held). */
 	private static final Map<UUID, float[]> BREATH = new HashMap<>(), HEAT = new HashMap<>(), CARRY = new HashMap<>(), CHARGE = new HashMap<>(),
-			LUNGE = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
+			LUNGE = new HashMap<>(), MOON = new HashMap<>(), SUN = new HashMap<>(), LUNGE_PITCH = new HashMap<>();
 	/** Whose charge blend is a punch (the blend outlives the key by a moment). */
 	private static final java.util.Set<UUID> WOUND = new java.util.HashSet<>();
 	private static final Map<UUID, Vec3> CARRIED_AT = new HashMap<>();
@@ -338,6 +385,11 @@ public final class KryptonianPose {
 		});
 		WOUND.removeIf(id -> !CHARGE.containsKey(id));
 		tickHeld(LUNGE, level, KryptonianPose::lunging);
+		tickHeld(MOON, level, p -> {
+			KryptonianState s = p.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
+			return s != null && s.hasPower && s.chargeKind == KryptonianState.CHARGE_MOON;
+		});
+		tickHeld(SUN, level, Kryptonian::sunPowered);
 		tickLunge(level);
 		tickCarried(level);
 	}
@@ -397,6 +449,16 @@ public final class KryptonianPose {
 		return held(CARRY, p, partial);
 	}
 
+	/** 0..1, eased: the sunlight in his skin (above 75% Solar Energy). */
+	public static float sunGlow(Player p, float partial) {
+		return held(SUN, p, partial);
+	}
+
+	/** 0..1, eased: how far he is coiled for a Moonshot (first person). */
+	public static float moonHands(Player p, float partial) {
+		return held(MOON, p, partial);
+	}
+
 	public static float chargeHands(Player p, float partial) {
 		return held(CHARGE, p, partial);
 	}
@@ -412,6 +474,11 @@ public final class KryptonianPose {
 			case KryptonianState.ANIM_PUMMEL -> 6;
 			case KryptonianState.ANIM_CARRY_UP -> 20;
 			case KryptonianState.ANIM_CARRY_DOWN -> 64; // ends early: the landing switches to the slam pose
+			case KryptonianState.ANIM_GUST -> 12;
+			case KryptonianState.ANIM_SWEEP -> KryptonianConfig.SWEEP_TICKS;
+			case KryptonianState.ANIM_RIP -> 12;
+			case KryptonianState.ANIM_HEAVE -> 10;
+			case KryptonianState.ANIM_MOONSHOT -> KryptonianConfig.MOON_CLIMB_TICKS + 10;
 			case KryptonianState.ANIM_PUNCH -> 9;
 			case KryptonianState.ANIM_BREATH -> 30;
 			case KryptonianState.ANIM_CLAP -> 12;
@@ -427,7 +494,8 @@ public final class KryptonianPose {
 
 	/** v0.18.11: blows that must be out at once ease in within a tick or so. */
 	private static boolean quick(int animId) {
-		return animId >= KryptonianState.ANIM_JAB && animId <= KryptonianState.ANIM_CHARGED || animId == KryptonianState.ANIM_PUMMEL;
+		return animId >= KryptonianState.ANIM_JAB && animId <= KryptonianState.ANIM_CHARGED || animId == KryptonianState.ANIM_PUMMEL
+				|| animId == KryptonianState.ANIM_GUST || animId == KryptonianState.ANIM_HEAVE;
 	}
 
 	private static void pose(net.minecraft.client.model.geom.ModelPart part, float w, float x, float y, float z) {

@@ -46,6 +46,8 @@ public final class KryptonianHands {
 				case KryptonianState.ANIM_JAB, KryptonianState.ANIM_HOOK, KryptonianState.ANIM_UPPERCUT, KryptonianState.ANIM_CHARGED,
 						KryptonianState.ANIM_FLY_PUNCH, KryptonianState.ANIM_PUMMEL -> main;
 				case KryptonianState.ANIM_CROSS -> !main;
+				case KryptonianState.ANIM_SWEEP -> false; // (Heat Vision keeps his hands out of the beams)
+				case KryptonianState.ANIM_MOONSHOT -> main;
 				default -> true;
 			};
 			if (uses) {
@@ -53,6 +55,7 @@ public final class KryptonianHands {
 			}
 		}
 		w = Math.max(w, KryptonianPose.carryHands(p, partial) * (main && s.grabEnds > 0L ? 0f : 1f));
+		w = Math.max(w, KryptonianPose.moonHands(p, partial));
 		return Math.max(w, KryptonianPose.chargeHands(p, partial));
 	}
 
@@ -120,8 +123,37 @@ public final class KryptonianHands {
 				at(pose, sg, -0.12f * w, 0.1f * w, -0.4f * w, -62f * w, 14f * w, drop);
 				return 0f;
 			}
+			case KryptonianState.ANIM_GUST -> {
+				// both hands swept back and out by the blast
+				float t = Mth.clamp((age - 1.5f) / 3f, 0f, 1f);
+				at(pose, sg, 0.12f * w * t, Mth.lerp(t, 0.12f, -0.05f) * w, Mth.lerp(t, -0.2f, 0.12f) * w, Mth.lerp(t, -18f, 10f) * w, -14f * w * t, drop);
+				return 0f;
+			}
+			case KryptonianState.ANIM_RIP -> {
+				float t = Mth.clamp((age - 2f) / 7f, 0f, 1f), up = t * t * (3f - 2f * t);
+				at(pose, sg, Mth.lerp(up, -0.2f, -0.06f) * w, Mth.lerp(up, 0.02f, 0.27f) * w, Mth.lerp(up, -0.35f, -0.05f) * w, Mth.lerp(up, -70f, -6f) * w, 8f * w, drop);
+				return 0f;
+			}
+			case KryptonianState.ANIM_HEAVE -> {
+				float t = Mth.clamp(age / 5f, 0f, 1f);
+				at(pose, sg, Mth.lerp(t, -0.06f, -0.18f) * w, Mth.lerp(t, 0.27f, 0.1f) * w, Mth.lerp(t, -0.05f, -0.5f) * w, Mth.lerp(t, -6f, -62f) * w, 11f * w, drop);
+				return 0f;
+			}
+			case KryptonianState.ANIM_MOONSHOT -> {
+				if (main) {
+					at(pose, sg, -0.24f * w, 0.27f * w, -0.05f * w, -4f * w, 8f * w, drop); // the fist, straight up through the view
+					return 0f;
+				}
+			}
 			default -> {
 			}
+		}
+		float moon = KryptonianPose.moonHands(p, partial);
+		if (moon > 0.001f) {
+			float power = s.chargeStart == 0L ? 1f : Mth.clamp((p.level().getGameTime() - s.chargeStart + partial) / KryptonianConfig.MOON_CHARGE_TICKS, 0f, 1f);
+			float shake = Mth.sin((p.tickCount + partial) * 2.6f) * 0.018f * power;
+			at(pose, sg, 0.02f * moon, (0.1f - 0.1f * power + shake) * moon, 0.12f * power * moon, -10f * moon, 6f * moon, drop);
+			return 0f;
 		}
 		float charge = KryptonianPose.chargeHands(p, partial);
 		if (charge > 0.001f) {
@@ -132,6 +164,10 @@ public final class KryptonianHands {
 			} else {
 				at(pose, sg, -0.2f * charge, 0.12f * charge, -0.2f * charge, -25f * charge, 30f * charge, drop); // the guard in front
 			}
+			return 0f;
+		}
+		if (s.heldChunk && !s.flying) {
+			at(pose, sg, -0.06f * w, 0.27f * w, -0.05f * w, -6f * w, 8f * w, drop); // up under the ground he holds
 			return 0f;
 		}
 		// just holding it: hands reaching in to its chest

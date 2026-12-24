@@ -38,6 +38,51 @@ public final class KryptonianConfig {
 
 	// ---------------------------------------------------------------- solar energy
 	public static final float SOLAR_MAX = 100.0f;
+
+	// ---- v0.18.11: sun power -- above this much Solar Energy he glows and everything he does hits harder; up high by day he fills up fast
+	public static final float SUN_POWER_SOLAR = 75.0f;
+	public static final float SUN_POWER = 1.15f;
+	public static final double HIGH_SUN_Y = 200.0;
+	public static final float SOLAR_HIGH_PER_SECOND = 15.0f;
+
+	// ---- v0.18.11: Z, tap = gust, hold = Freeze Breath
+	public static final int BREATH_TAP_TICKS = 6;
+	public static final double GUST_RANGE = 14.0;
+	public static final double GUST_CONE_DEGREES = 70.0;
+	public static final float GUST_DAMAGE = 6.0f;
+	public static final double GUST_KNOCKBACK = 3.2;
+	public static final double GUST_LIFT = 0.35;
+	public static final float GUST_COST = 3.0f;
+	public static final int GUST_COOLDOWN = 4 * S;
+	public static final float SHATTER_DAMAGE = 16.0f;
+	public static final float SHATTER_PLAYER_DAMAGE = 8.0f;
+
+	// ---- v0.18.11: R while Heat Vision burns = the sweep
+	public static final int SWEEP_TICKS = 10;
+	public static final float SWEEP_DEGREES = 100.0f;
+	public static final double SWEEP_RANGE = 14.0;
+	public static final float SWEEP_DAMAGE = 14.0f;
+	public static final float SWEEP_COST = 6.0f;
+	public static final int SWEEP_COOLDOWN = 6 * S;
+
+	// ---- v0.18.11: Shift+V with nobody to grab = a chunk of ground
+	public static final float CHUNK_COST = 8.0f;
+	public static final int CHUNK_COOLDOWN = 8 * S;
+	public static final int CHUNK_HOLD_TICKS = 60 * S;
+	public static final int CHUNK_FLIGHT_TICKS = 100;
+	public static final double CHUNK_SPEED = 2.6;
+	public static final float CHUNK_DAMAGE = 26.0f;
+	public static final double CHUNK_RADIUS = 4.0;
+	public static final double CHUNK_KNOCKBACK = 1.6;
+
+	// ---- v0.18.11: Shift+X held = Moonshot
+	public static final int MOON_HOLD_TICKS = 8;
+	public static final int MOON_CHARGE_TICKS = 3 * S;
+	public static final int MOON_CLIMB_TICKS = 28;
+	public static final double MOON_CLIMB_SPEED = 3.5;
+	public static final double MOON_ARRIVAL_HEIGHT = 60.0;
+	public static final float MOON_COST = 30.0f;
+	public static final int MOON_COOLDOWN = 60 * S;
 	/** Per second: in direct sunlight (daytime, open sky, not raining). */
 	public static final float SOLAR_SUN_PER_SECOND = 6.0f; // v0.14.18: every rate +50% (was 4)
 	/** Per second: daytime without direct sun (rain, shade, indoors near the surface). */

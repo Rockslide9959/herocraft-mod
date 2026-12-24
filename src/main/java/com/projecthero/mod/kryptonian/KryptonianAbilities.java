@@ -77,6 +77,13 @@ public final class KryptonianAbilities {
 	public static final String PUMMEL = "pummel";
 	public static final String FACE_BLAST = "face_blast";
 	public static final String CARRY_SLAM = "carry_slam";
+	/** v0.18.11, the second half ({@link KryptonianFeats}). */
+	public static final String GUST = "gust";
+	public static final String HEAT_SWEEP = "heat_sweep";
+	public static final String GROUND_CHUNK = "ground_chunk";
+	public static final String CHUNK_THROW = "chunk_throw";
+	public static final String CHUNK_DROP = "chunk_drop";
+	public static final String MOONSHOT = "moonshot";
 	public static final String HURL = "hurl";
 	public static final String SET_DOWN = "set_down";
 
@@ -199,6 +206,7 @@ public final class KryptonianAbilities {
 		STRIKES.clear();
 		SAFE_LANDING.clear();
 		KryptonianMoves.clearSessionState();
+		KryptonianFeats.clearSessionState();
 	}
 
 	/** Ends every running move of this player (a held creature is let go safely, the beams / breath stop). */
@@ -212,6 +220,7 @@ public final class KryptonianAbilities {
 		if (STRIKES.remove(id) != null && Kryptonian.state(player).animId == KryptonianState.ANIM_METEOR) {
 			Kryptonian.setAnim(player, KryptonianState.ANIM_NONE);
 		}
+		KryptonianFeats.clear(player);
 		KryptonianMoves.clear(player);
 		Grab g = GRAB.remove(id);
 		if (g != null) {
@@ -244,6 +253,7 @@ public final class KryptonianAbilities {
 			case SUPER_GRAB -> GRAB.containsKey(u);
 			case BARRAGE -> BARRAGES.containsKey(u);
 			case METEOR_STRIKE -> STRIKES.containsKey(u);
+			case HEAT_SWEEP, GROUND_CHUNK, MOONSHOT -> KryptonianFeats.running(player, id);
 			default -> KryptonianMoves.running(player, id, GRAB.get(u));
 		};
 	}
@@ -414,7 +424,8 @@ public final class KryptonianAbilities {
 		ServerLevel level = level(p);
 		// always from the eyes along the look -- the same in first and third person, whichever way the camera faces
 		Vec3 eye = p.getEyePosition();
-		Vec3 dir = p.getLookAngle();
+		boolean sweeping = KryptonianFeats.running(p, HEAT_SWEEP); // v0.18.11: the sweep swings the beams and does its own hits
+		Vec3 dir = KryptonianFeats.heatDirection(p, p.getLookAngle(), 0f);
 		Vec3 far = eye.add(dir.scale(KryptonianConfig.HEAT_RANGE));
 		com.projecthero.mod.beamclash.BeamClash.report(p, eye, dir, KryptonianConfig.HEAT_RANGE, 1.3f, 0xFF3020); // v0.17.3
 		BlockHitResult bhr = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
@@ -430,7 +441,7 @@ public final class KryptonianAbilities {
 		com.projecthero.mod.hero.power.p02.LaserBeams.send(level, p, eye, end,
 				com.projecthero.mod.network.LaserBeamPayload.KIND_HEAT_VISION, com.projecthero.mod.network.LaserBeamPayload.REFRESH_TICKS);
 		// v0.17.7: each target on its own clock -- hit the first tick the beam touches it (EyeBeamHits)
-		if (target != null && com.projecthero.mod.hero.power.EyeBeamHits.due(p, HEAT_VISION, target, KryptonianConfig.HEAT_HIT_INTERVAL)) {
+		if (target != null && !sweeping && com.projecthero.mod.hero.power.EyeBeamHits.due(p, HEAT_VISION, target, KryptonianConfig.HEAT_HIT_INTERVAL)) {
 			// v0.15.11: a laser -- an animal it kills drops cooked food
 			final LivingEntity burnt = target;
 			com.projecthero.mod.hero.power.p02.LaserCooking.run(() -> KryptonianCombat.strike(p, burnt, eye,
@@ -442,7 +453,7 @@ public final class KryptonianAbilities {
 			level.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 4, 0.15, 0.15, 0.15, 0.02);
 			level.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 2, 0.1, 0.1, 0.1, 0.01);
 		}
-		if (target == null && bhr.getType() == HitResult.Type.BLOCK && age % 20 == 10 && AbilityHelpers.canGrief()) {
+		if (target == null && !sweeping && bhr.getType() == HitResult.Type.BLOCK && age % 20 == 10 && AbilityHelpers.canGrief()) {
 			BlockPos firePos = bhr.getBlockPos().relative(bhr.getDirection());
 			if (level.getBlockState(firePos).isAir() && level.mayInteract(p, firePos)) {
 				BlockState fire = BaseFireBlock.getState(level, firePos);
@@ -520,6 +531,7 @@ public final class KryptonianAbilities {
 					e.clearFire();
 					e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 100));
 					AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, KryptonianConfig.BREATH_SLOW_TICKS, 3);
+					KryptonianFeats.frost(p, e); // v0.18.11: enough of it freezes it solid
 				}
 			}
 		}
@@ -880,6 +892,7 @@ public final class KryptonianAbilities {
 				continue;
 			}
 			if (last) {
+				KryptonianFeats.shatter(p, e); // v0.18.11
 				KryptonianCombat.strike(p, e, p.position(), KryptonianConfig.BARRAGE_FINISHER_DAMAGE, KryptonianConfig.BARRAGE_FINISHER_KNOCKBACK,
 						KryptonianConfig.BARRAGE_FINISHER_LIFT, true);
 			} else if (KryptonianCombat.strike(p, e, p.position(), KryptonianConfig.BARRAGE_HIT_DAMAGE, 0.0, 0.0, true)
@@ -1089,15 +1102,13 @@ public final class KryptonianAbilities {
 	}
 
 	public static void pickUp(ServerPlayer p) {
-		if (GRAB.containsKey(p.getUUID())) {
+		if (GRAB.containsKey(p.getUUID()) || KryptonianFeats.hasChunk(p)) {
 			return;
 		}
 		LivingEntity target = AbilityHelpers.raycastEntity(p, KryptonianConfig.GRAB_RANGE);
 		if (target == null || !KryptonianCombat.isTarget(p, target) || KryptonianCombat.isBoss(target)
 				|| target.getBbWidth() > KryptonianConfig.GRAB_MAX_WIDTH || target.isPassenger() || target.isVehicle() || isCarried(target)) {
-			if (Kryptonian.canAct(p)) {
-				Kryptonian.say(p, "message.projecthero.kryptonian.grab_none", ChatFormatting.GRAY);
-			}
+			KryptonianFeats.ripGround(p); // v0.18.11: nobody to grab -- the ground, then
 			return;
 		}
 		if (!begin(p, SUPER_GRAB, 0f)) {
@@ -1412,6 +1423,7 @@ public final class KryptonianAbilities {
 		if (g != null) {
 			tickGrab(p, g, now);
 		}
+		KryptonianFeats.tick(p, now);
 		KryptonianMoves.tick(p, now);
 		tickThrown(p, now);
 		if (Kryptonian.xrayActive(p)) {

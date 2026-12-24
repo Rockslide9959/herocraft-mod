@@ -79,7 +79,7 @@ public class KryptonianMovesV01811GameTests implements FabricGameTest {
 		float before = golem.getHealth();
 		tap(p, R);
 		float first = before - golem.getHealth();
-		helper.assertTrue(first > 0f && first <= KryptonianConfig.COMBO_DAMAGE[0] + 0.5f, "one tap, one blow: " + first);
+		helper.assertTrue(first > 0f && first <= KryptonianConfig.COMBO_DAMAGE[0] * KryptonianConfig.SUN_POWER + 0.5f, "one tap, one blow: " + first);
 		helper.assertTrue(Kryptonian.cooldownRemaining(p, KryptonianAbilities.PUNCH) == 0, "the combo goes on: no cooldown yet");
 		tap(p, R); // too soon: remembered, not lost
 		helper.assertTrue(before - golem.getHealth() == first, "the second waits its turn");

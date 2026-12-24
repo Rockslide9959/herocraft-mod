@@ -145,7 +145,7 @@ public final class KryptonianMoves {
 		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
 	}
 
-	private static void setCharge(ServerPlayer p, int kind) {
+	static void setCharge(ServerPlayer p, int kind) {
 		KryptonianState n = Kryptonian.state(p).copy();
 		n.chargeKind = kind;
 		n.chargeStart = kind == KryptonianState.CHARGE_NONE ? 0L : p.level().getGameTime();
@@ -157,6 +157,7 @@ public final class KryptonianMoves {
 		if (s.heldId != entityId || s.grabEnds != ends) {
 			KryptonianState n = s.copy();
 			n.heldId = entityId;
+			n.heldChunk = false;
 			n.grabEnds = ends;
 			Kryptonian.save(p, n);
 		}
@@ -168,6 +169,14 @@ public final class KryptonianMoves {
 		KryptonianAbilities.Grab g = KryptonianAbilities.grab(p);
 		if (g != null) {
 			g.pummelling = true;
+			return;
+		}
+		if (KryptonianFeats.hasChunk(p)) {
+			KryptonianFeats.throwChunk(p);
+			return;
+		}
+		if (Kryptonian.heatVisionActive(p)) {
+			KryptonianFeats.sweep(p); // R while the beams burn
 			return;
 		}
 		if (Kryptonian.isFlying(p)) {
@@ -290,7 +299,7 @@ public final class KryptonianMoves {
 			Vec3 to = target.position().subtract(p.position());
 			double gap = Math.hypot(to.x, to.z) - 1.6 - target.getBbWidth() * 0.5;
 			if (gap > 0.3 && p.onGround()) {
-				Vec3 step = new Vec3(to.x, 0, to.z).normalize().scale(Math.min(1.7, gap * 0.45)); // a step in, stopping just short
+				Vec3 step = new Vec3(to.x, 0, to.z).normalize().scale(Math.min(1.7, gap * 0.31)); // a step in, stopping just short (a real client feels the push for two ticks)
 				AbilityHelpers.launchSelf(p, step);
 			}
 			for (LivingEntity e : KryptonianCombat.cone(p, p.getEyePosition(), look, 4.0, 90.0)) {
@@ -320,7 +329,11 @@ public final class KryptonianMoves {
 
 	/** One blow on one creature: the first three hold it in place, the uppercut lifts it off its feet. Bosses only take the damage. */
 	private static void hitInCombo(ServerPlayer p, LivingEntity e, float damage, boolean last, Vec3 look) {
-		if (KryptonianCombat.strike(p, e, p.position(), damage, 0.0, 0.0, true) && !KryptonianCombat.isBoss(e)) {
+		boolean landed = KryptonianCombat.strike(p, e, p.position(), damage, 0.0, 0.0, true);
+		if (landed) {
+			KryptonianFeats.shatter(p, e);
+		}
+		if (landed && !KryptonianCombat.isBoss(e)) {
 			e.setDeltaMovement(last ? new Vec3(look.x * 0.35, KryptonianConfig.UPPERCUT_LIFT, look.z * 0.35) : new Vec3(look.x * 0.1, 0.05, look.z * 0.1));
 			e.hurtMarked = true;
 		}
@@ -383,7 +396,9 @@ public final class KryptonianMoves {
 		if (carried != null) {
 			hit.add(carried.getId());
 		}
-		KryptonianCombat.strike(p, target, p.position(), damage, 0.0, 0.0, true);
+		if (KryptonianCombat.strike(p, target, p.position(), damage, 0.0, 0.0, true)) {
+			KryptonianFeats.shatter(p, target);
+		}
 		if (target.isAlive() && !KryptonianCombat.isBoss(target)) {
 			AbilityHelpers.push(target, dir.scale(launch).add(0, lift, 0));
 		}
@@ -713,7 +728,9 @@ public final class KryptonianMoves {
 		g.blows++;
 		g.nextBlow = now + KryptonianConfig.PUMMEL_INTERVAL;
 		Kryptonian.setAnim(p, KryptonianState.ANIM_PUMMEL);
-		KryptonianCombat.strike(p, held, p.position(), KryptonianConfig.PUMMEL_DAMAGE, 0.0, 0.0, true);
+		if (KryptonianCombat.strike(p, held, p.position(), KryptonianConfig.PUMMEL_DAMAGE, 0.0, 0.0, true)) {
+			KryptonianFeats.shatter(p, held);
+		}
 		ServerLevel level = level(p);
 		Vec3 face = held.position().add(0, held.getBbHeight() * 0.85, 0);
 		level.sendParticles(ParticleTypes.CRIT, face.x, face.y, face.z, 5, 0.15, 0.15, 0.15, 0.25);
@@ -829,10 +846,11 @@ public final class KryptonianMoves {
 		}
 		// synced flags nothing stands behind any more (a reload, a carried player who logged out) never linger
 		KryptonianState s = Kryptonian.state(p);
-		if (s.chargeKind != KryptonianState.CHARGE_NONE && !PUNCH_HELD.containsKey(id) && !SIGHT_HELD.containsKey(id)) {
+		if (s.chargeKind != KryptonianState.CHARGE_NONE && !PUNCH_HELD.containsKey(id) && !SIGHT_HELD.containsKey(id)
+				&& !KryptonianFeats.winding(id)) {
 			setCharge(p, KryptonianState.CHARGE_NONE);
 		}
-		if (s.heldId >= 0 && KryptonianAbilities.grab(p) == null) {
+		if (s.heldId >= 0 && KryptonianAbilities.grab(p) == null && !KryptonianFeats.hasChunk(p)) {
 			setHeld(p, -1, 0L);
 			if (s.animId == KryptonianState.ANIM_CARRY_UP || s.animId == KryptonianState.ANIM_CARRY_DOWN) {
 				Kryptonian.setAnim(p, KryptonianState.ANIM_NONE);

@@ -77,7 +77,7 @@ public final class KryptonianCombat {
 	public static boolean strike(ServerPlayer owner, LivingEntity target, Vec3 origin, float damage, double knockback, double lift,
 			boolean burst, DamageSource source) {
 		boolean boss = isBoss(target);
-		float dmg = damage;
+		float dmg = damage * (Kryptonian.sunPowered(owner) ? KryptonianConfig.SUN_POWER : 1f); // v0.18.11 (the boss cap still holds)
 		if (boss) {
 			dmg = Math.min(dmg, target.getMaxHealth() * KryptonianConfig.BOSS_MAX_FRACTION_PER_HIT);
 		}

@@ -2404,9 +2404,10 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.kryptonian.controls");
 			// v0.14.16: the new layout, plus C / Shift+C
 			for (String[] row : new String[][] { { "R", "punch" }, { "Hold R", "charged_punch" }, { "Shift+R", "thunderclap" }, { "G", "heat_vision" },
-					{ "Shift+G", "ground_slam" }, { "Z", "freeze_breath" }, { "Shift+Z", "solar_flare" }, { "X", "super_dash" },
-					{ "Shift+X", "sky_launch" }, { "C", "barrage" }, { "Shift+C", "meteor_strike" }, { "V", "xray_vision" }, { "Hold V", "super_speed" },
-					{ "Shift+V", "super_grab" }, { "R (flying)", "flying_punch" }, { "C (flying)", "air_passes" }, { "R (holding)", "pummel" },
+					{ "R (Heat Vision)", "heat_sweep" }, { "Shift+G", "ground_slam" }, { "Z", "gust" }, { "Hold Z", "freeze_breath" },
+					{ "Shift+Z", "solar_flare" }, { "X", "super_dash" },
+					{ "Shift+X", "sky_launch" }, { "Hold Shift+X", "moonshot" }, { "C", "barrage" }, { "Shift+C", "meteor_strike" }, { "V", "xray_vision" }, { "Hold V", "super_speed" },
+					{ "Shift+V", "super_grab" }, { "Shift+V (ground)", "ground_chunk" }, { "R (flying)", "flying_punch" }, { "C (flying)", "air_passes" }, { "R (holding)", "pummel" },
 					{ "G (holding)", "face_blast" }, { "X (holding)", "carry_slam" } }) { // v0.18.11: the revamp's moves
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.kryptonian.ability." + row[1]).withStyle(ChatFormatting.WHITE)));

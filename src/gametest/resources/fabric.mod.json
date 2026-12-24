@@ -281,6 +281,7 @@
       "com.projecthero.mod.gametest.SortingStationLayoutGameTests",
       "com.projecthero.mod.gametest.KryptonianV01416GameTests",
       "com.projecthero.mod.gametest.KryptonianMovesV01811GameTests",
+      "com.projecthero.mod.gametest.KryptonianFeatsV01811GameTests",
       "com.projecthero.mod.gametest.IronManBlocksV01421GameTests",
       "com.projecthero.mod.gametest.StarkWorkbenchGameTests",
       "com.projecthero.mod.gametest.StarkWorkbenchFabricateGameTests",

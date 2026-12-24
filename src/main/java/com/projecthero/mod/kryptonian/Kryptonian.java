@@ -54,6 +54,8 @@ public final class Kryptonian {
 
 	private static final ResourceLocation HEALTH_ID = PowerToggles.id("kryptonian_health");
 	private static final ResourceLocation ATTACK_ID = com.projecthero.mod.combat.MeleeBonus.register(PowerToggles.id("kryptonian_attack"));
+	/** v0.18.11: sun power on his bare fists (the moves get theirs in {@link KryptonianCombat#strike}). */
+	private static final ResourceLocation SUN_POWER_ID = PowerToggles.id("kryptonian_sun_power");
 	private static final ResourceLocation KNOCKBACK_ID = PowerToggles.id("kryptonian_knockback");
 	private static final ResourceLocation SPEED_ID = PowerToggles.id("kryptonian_speed");
 	private static final ResourceLocation STEP_ID = PowerToggles.id("kryptonian_step");
@@ -146,7 +148,7 @@ public final class Kryptonian {
 	 */
 	public static float solarGainPerSecond(ServerPlayer player) {
 		Float pinned = GAIN_FOR_TESTS.get(player.getUUID());
-		float base = pinned != null ? pinned : solarPerSecond(sun(player));
+		float base = pinned != null ? pinned : highSun(player) ? KryptonianConfig.SOLAR_HIGH_PER_SECOND : solarPerSecond(sun(player));
 		// v0.18.7 (user, S tier): the full suit, +30% (was +25% a piece)
 		return base * (SupermanSuit.fullSuitWorn(player) ? SupermanSuit.SOLAR_SUIT_MULTIPLIER : 1.0f);
 	}
@@ -158,6 +160,19 @@ public final class Kryptonian {
 		} else {
 			GAIN_FOR_TESTS.put(player.getUUID(), perSecond);
 		}
+	}
+
+	/** v0.18.11: flying high in open daylight over the Overworld (above the weather): he fills up fast. */
+	public static boolean highSun(ServerPlayer player) {
+		Level level = player.level();
+		return level.dimension() == Level.OVERWORLD && level.isDay() && player.getY() >= KryptonianConfig.HIGH_SUN_Y && isFlying(player)
+				&& level.canSeeSky(BlockPos.containing(player.getEyePosition()));
+	}
+
+	/** v0.18.11: more than {@link KryptonianConfig#SUN_POWER_SOLAR} in him: he glows and hits harder. Client-safe. */
+	public static boolean sunPowered(Player player) {
+		KryptonianState s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
+		return s != null && s.hasPower && !s.weakened && s.depoweredUntil <= player.level().getGameTime() && s.solar > KryptonianConfig.SUN_POWER_SOLAR;
 	}
 
 	public static float solar(Player player) {
@@ -296,6 +311,7 @@ public final class Kryptonian {
 		if (!empowered(player)) {
 			PowerToggles.clearModifier(player, Attributes.MAX_HEALTH, HEALTH_ID);
 			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, ATTACK_ID);
+			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, SUN_POWER_ID);
 			PowerToggles.clearModifier(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID);
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.STEP_HEIGHT, STEP_ID);
@@ -462,6 +478,11 @@ public final class Kryptonian {
 		boolean strong = !s.weakened && s.depoweredUntil <= now;
 		if (strong) {
 			tickBody(player, level);
+		}
+		if (sunPowered(player) && player.getMainHandItem().isEmpty()) {
+			PowerToggles.modifier(player, Attributes.ATTACK_DAMAGE, SUN_POWER_ID, KryptonianConfig.SUN_POWER - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		} else {
+			PowerToggles.clearModifier(player, Attributes.ATTACK_DAMAGE, SUN_POWER_ID);
 		}
 		tickRegeneration(player);
 		KryptonianFlight.tick(player);

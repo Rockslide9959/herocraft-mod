@@ -23,6 +23,12 @@ public final class KryptonianClient {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> KryptonianPose.clientTick(client.level));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(KryptonianPose::clear));
 		EntityRendererRegistry.register(KryptonianItems.METEOR, KryptoniteMeteorRenderer::new);
+		EntityRendererRegistry.register(KryptonianItems.CHUNK, com.projecthero.mod.client.hulk.HulkBoulderRenderer::new);
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+			if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
+				helper.register(new KryptonianSunLayer(pr));
+			}
+		});
 		// v0.14.9: the Superman Suit's cloth cape
 		FlowingCapeLayer.register(SupermanCapeLayer::new);
 	}
