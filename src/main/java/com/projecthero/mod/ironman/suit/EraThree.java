@@ -23,10 +23,11 @@ import com.projecthero.mod.hero.ReleaseGate;
  */
 public final class EraThree {
 	public static final String SENTINEL = "mark_11";
+	public static final String WRAITH = "mark_12";
 	/** The player-facing Mk VI's armour set (its suit id is {@code mark_2}). */
 	public static final String MK6_LOOK = "mark_2";
 
-	/** How a suit behaves in Sentry Mode. Ranges in blocks, times in ticks. */
+	/** How a suit behaves in Sentry Mode. Ranges in blocks, times in ticks. {@code rocketTicks} 0 = it has no rockets. */
 	public record SentryDef(double stayRange, float repulsor, int repulsorTicks, float rocket, int rocketTicks) {
 	}
 
@@ -43,6 +44,8 @@ public final class EraThree {
 	static {
 		put(new Def(SENTINEL, 11, 5, MK6_LOOK, new int[] { 5, 9, 8, 4 }, 5.0f, 2, 2000f, 2200f, 3.0f, 9f,
 				new SentryDef(24.0, 18f, 30, 10f, 100)));
+		put(new Def(WRAITH, 12, 5, MK6_LOOK, new int[] { 4, 9, 7, 4 }, 4.0f, 1, 1300f, 1900f, 3.0f, 9f,
+				new SentryDef(20.0, 15f, 30, 0f, 0)));
 	}
 
 	/** The Era III suit ids in build order. */

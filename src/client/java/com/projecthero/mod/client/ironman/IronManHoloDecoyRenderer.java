@@ -73,7 +73,7 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 
 	@Override
 	public void render(IronManHoloDecoyEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-		if (entity.style() == IronManHoloDecoyEntity.STYLE_MK2) {
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_MK2 || entity.style() == IronManHoloDecoyEntity.STYLE_ERA3) {
 			// v0.17.7 (user: "spawn clones that are wearing the mark 2 armour"): the Mk 2 suit itself, nearly solid, a faint flicker
 			float vis2 = presence(entity, partialTick);
 			if (vis2 <= 0.02f) {
@@ -143,6 +143,10 @@ public class IronManHoloDecoyRenderer extends HumanoidMobRenderer<IronManHoloDec
 		}
 		if (entity.style() == IronManHoloDecoyEntity.STYLE_CENTURION) {
 			return MK7_SUIT;
+		}
+		if (entity.style() == IronManHoloDecoyEntity.STYLE_ERA3) {
+			return ResourceLocation.fromNamespaceAndPath("projecthero", "textures/armor/"
+					+ com.projecthero.mod.ironman.suit.EraThree.look(com.projecthero.mod.ironman.suit.EraThree.WRAITH) + ".png"); // v0.18.11
 		}
 		if (entity.style() == IronManHoloDecoyEntity.STYLE_MK2) {
 			return MK2_SUIT;

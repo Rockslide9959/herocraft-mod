@@ -224,6 +224,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 18f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
 				180f, 8f, 10f, 16f));
+		// MARK 12 WRAITH: the lightest hitter of Era III
+		put(new Spec("mark_12", "im12",
+				16f, 10, 12f,
+				10f, s(8), 28f,
+				19f, s(3), 24f,
+				19f, s(6), 18f,
+				UnibeamKind.VENTED, 16f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
+				90f, 7f, 9f, 0f));
 	}
 
 	private ArmourySpec() {

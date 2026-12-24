@@ -109,8 +109,8 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id())
 				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id())
-				// v0.18.11: the Mk XI's C (tap Aegis Dome, hold Reactor Overload) checks and pays its own
-				|| com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID.equals(m.id());
+				// v0.18.11: every Era III C (tap the suit's move, hold Reactor Overload) checks and pays its own
+				|| com.projecthero.mod.ironman.ability.era1.EraThreeCommon.isC(m.id());
 	}
 
 	/** Dispatch one move edge. Returns true when it went off (start its cooldown). */
@@ -123,7 +123,9 @@ public final class IronManComicMoves {
 		}
 		// v0.16.7 Era I: every Era I move lives in its suit's own class (ability.era1)
 		if (com.projecthero.mod.ironman.ability.era1.IronManEraOne.has(m.id())) {
-			return com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
+			boolean ok = com.projecthero.mod.ironman.ability.era1.IronManEraOne.fire(p, suit, m, pressed);
+			com.projecthero.mod.ironman.ability.era1.EraThreeWraith.moved(p, m, pressed, ok); // v0.18.11: an attack shows a cloaked Wraith
+			return ok;
 		}
 		float d = m.damage();
 		if (m.input() == IronManComicKit.Input.HOLD) {

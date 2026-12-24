@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const src = process.argv[2], root = process.cwd();
-const out = path.join(root, 'docs', 'screenshots', 'v0.18.11', 'iron_man_sentry_age');
+const out = path.join(root, 'docs', 'screenshots', 'v0.18.11', 'iron_man_sentry_age', process.argv[3] || '');
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(path.join(src, 'screenshots')).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(src, 'screenshots', f), path.join(out, f));

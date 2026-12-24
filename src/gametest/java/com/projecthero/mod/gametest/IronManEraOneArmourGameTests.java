@@ -44,12 +44,12 @@ import net.minecraft.world.level.GameType;
 public class IronManEraOneArmourGameTests implements FabricGameTest {
 	/** The user's table: id, h/c/l/b, toughness a piece, Resistance level (0 = none), max integrity. */
 	private static final String[] IDS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
-			"mark_9", "mark_8", "mark_11" }; // v0.18.11: + the Mk XI Sentinel
+			"mark_9", "mark_8", "mark_11", "mark_12" }; // v0.18.11: + the Mk XI Sentinel
 	private static final int[][] PLATE = { { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 3, 8, 6, 3 }, { 4, 9, 7, 3 }, { 3, 8, 6, 3 },
-			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 3, 8, 6, 3 }, { 5, 9, 8, 4 } }; // v0.17.7 (user-approved balance): the Hulkbuster 3/8/6/3 t2, 1000
-	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 2f, 5f };
-	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2 };
-	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f }; // v0.17.7 (user): the Hulkbuster 1500
+			{ 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 4, 9, 7, 4 }, { 3, 8, 6, 3 }, { 5, 9, 8, 4 }, { 4, 9, 7, 4 } }; // v0.17.7 (user-approved balance): the Hulkbuster 3/8/6/3 t2, 1000
+	private static final float[] TOUGH = { 2f, 2f, 2f, 3f, 2.5f, 3f, 3.5f, 4f, 4.5f, 2f, 5f, 4f };
+	private static final int[] RESISTANCE = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 2, 1 };
+	private static final float[] POOLS = { 600f, 700f, 900f, 1000f, 800f, 1100f, 1300f, 1400f, 1500f, 1500f, 2000f, 1300f }; // v0.17.7 (user): the Hulkbuster 1500
 
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS,

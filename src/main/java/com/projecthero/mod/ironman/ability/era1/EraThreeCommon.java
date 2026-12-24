@@ -13,6 +13,7 @@ import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.EraOneMk34Access;
 import com.projecthero.mod.ironman.ability.IronManComicKit;
+import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -36,6 +37,9 @@ public final class EraThreeCommon {
 	}
 
 	private static final Map<String, CKey> C_KEYS = new HashMap<>();
+	private static final Map<String, CKey> BY_MOVE = new HashMap<>();
+	/** True while a parked suit fires: its shots carry the owner's name but are not the owner's own attack. */
+	public static boolean sentryActing;
 
 	private static final class Held {
 		final String suit;
@@ -60,7 +64,44 @@ public final class EraThreeCommon {
 
 	static void registerC(CKey key) {
 		C_KEYS.put(key.suit(), key);
+		BY_MOVE.put(key.cId(), key);
 		IronManEraOne.register(key.cId(), (p, suit, m, pressed) -> cKey(p, suit, key, pressed));
+	}
+
+	/** Is this kit move an Era III C key (its tap and its hold check and pay their own)? */
+	public static boolean isC(String moveId) {
+		return cMove(moveId) != null;
+	}
+
+	/** Cooldown (ticks) and energy of an Era III C key's tap move; null for any other move. */
+	public static float[] cMove(String moveId) {
+		IronManEraOne.has(moveId); // the moves are registered
+		CKey k = BY_MOVE.get(moveId);
+		return k == null ? null : new float[] { k.tapCooldown(), k.tapEnergy() };
+	}
+
+	/**
+	 * A synced note for the HUD's key cell {@code cell} (1 = R .. 6 = C): {@code Long.MAX_VALUE} = lit until cleared, a small number = that
+	 * count, null = nothing. Its word is {@code hud.projecthero.ironman.e3.<suit>.<cell>}.
+	 */
+	static void flag(ServerPlayer p, String suit, int cell, Long value) {
+		String k = suit + "/e3_lit_" + cell;
+		TonyStarkState st = TonyStark.state(p);
+		if (java.util.Objects.equals(st.abilityReadyAt.get(k), value)) {
+			return;
+		}
+		TonyStarkState c = st.copy();
+		if (value == null) {
+			c.abilityReadyAt.remove(k);
+		} else {
+			c.abilityReadyAt.put(k, value);
+		}
+		p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, c);
+	}
+
+	/** Either side: the note on that key cell ({@link #flag}); 0 = none. */
+	public static long lit(TonyStarkState state, String suit, int cell) {
+		return state == null ? 0L : state.abilityReadyAt.getOrDefault(suit + "/e3_lit_" + cell, 0L);
 	}
 
 	static boolean wearing(ServerPlayer p, String suit) {
@@ -118,6 +159,8 @@ public final class EraThreeCommon {
 
 	/** The overload's charge while C is held; at 1 s it goes off by itself. */
 	static void serverTick(MinecraftServer server) {
+		EraThreeDash.serverTick(server);
+		EraThreeWraith.serverTick(server);
 		for (Iterator<Map.Entry<UUID, Held>> it = HELD.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<UUID, Held> e = it.next();
 			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
@@ -149,5 +192,9 @@ public final class EraThreeCommon {
 
 	public static void clearSessionState() {
 		HELD.clear();
+		sentryActing = false;
+		EraThreeDash.clear();
+		EraThreeMarks.clear();
+		EraThreeWraith.clear();
 	}
 }

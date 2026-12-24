@@ -44,8 +44,7 @@ public final class IronManSuitPage {
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.COMBO_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_ID,
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
 			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID,
-			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID,
-			com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID); // v0.18.11 // v0.17.7: + the Mk VIII's C and Z
+			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID); // v0.17.7: + the Mk VIII's C and Z
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
 			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
@@ -403,14 +402,15 @@ public final class IronManSuitPage {
 	public static String moveStats(IronManSuit suit, IronManComicKit.Move m) {
 		int cd = m.cooldownTicks();
 		float cost = IronManComicKit.energyCost(m.id());
+		float[] era3 = com.projecthero.mod.ironman.ability.era1.EraThreeCommon.cMove(m.id());
+		if (era3 != null) { // v0.18.11: an Era III C tap keeps its own cooldown / energy
+			cd = (int) era3[0];
+			cost = era3[1];
+		}
 		switch (m.id()) {
 			case EraTwoMk6Moves.RAM_ID -> { // v0.17.7 (user): the Mk VI's C tap keeps its own cooldown / energy
 				cd = EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS;
 				cost = EraTwoMk6Moves.TURBO_RAM_ENERGY;
-			}
-			case com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID -> { // v0.18.11: the dome keeps its own cooldown / energy
-				cd = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.DOME_COOLDOWN_TICKS;
-				cost = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.DOME_ENERGY;
 			}
 			case EraOneMk7Moves.SENTRY_ID -> { // v0.17.7 (user): the Mk VII's C tap (Sentry Mode) is free, no cooldown
 				cd = 0;

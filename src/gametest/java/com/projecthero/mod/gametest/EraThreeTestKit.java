@@ -1,0 +1,116 @@
+package com.projecthero.mod.gametest;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** v0.18.11 Era III: what the Wraith, Leviathan, Starbound and Legion Command tests share. */
+final class EraThreeTestKit {
+	static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	/** Below 200, or the mob reads as a boss. */
+	static final float HP = 190f;
+
+	private EraThreeTestKit() {
+	}
+
+	/** Tony Stark on a stone floor (y 1), looking south from (3, 2, 1). */
+	static ServerPlayer tony(GameTestHelper h) {
+		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				h.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+			}
+		}
+		ServerPlayer p = h.makeMockServerPlayerInLevel();
+		p.setGameMode(GameType.SURVIVAL);
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		BlockPos at = h.absolutePos(new BlockPos(3, 2, 1));
+		p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+		p.setOnGround(true);
+		BlackPantherGameTests.noSpawnProtection(p);
+		return p;
+	}
+
+	static void wear(ServerPlayer p, String suit) {
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, suit);
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+	}
+
+	static ServerPlayer suited(GameTestHelper h, String suit) {
+		ServerPlayer p = tony(h);
+		wear(p, suit);
+		return p;
+	}
+
+	/** A husk that stands where it is put. */
+	static Mob mob(GameTestHelper h, Vec3 at) {
+		Mob z = EntityType.HUSK.create(h.getLevel());
+		z.moveTo(at.x, at.y, at.z, 180f, 0f);
+		z.setYBodyRot(180f);
+		z.setYHeadRot(180f);
+		z.setNoAi(true);
+		z.setPersistenceRequired();
+		z.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+		z.setHealth(HP);
+		h.getLevel().addFreshEntity(z);
+		return z;
+	}
+
+	static void leave(GameTestHelper h, ServerPlayer p) {
+		if (!p.isRemoved()) {
+			h.getLevel().getServer().getPlayerList().remove(p);
+		}
+	}
+
+	static boolean near(double a, double b) {
+		return Math.abs(a - b) < 0.6;
+	}
+
+	static float lost(Mob m) {
+		return HP - m.getHealth();
+	}
+
+	static void heal(Mob m) {
+		m.setHealth(HP);
+		m.invulnerableTime = 0;
+	}
+
+	static void tap(ServerPlayer p, AbilitySlot slot, boolean shift) {
+		p.setShiftKeyDown(shift);
+		IronManAbilityManager.handle(p, slot, true);
+		IronManAbilityManager.handle(p, slot, false);
+		p.setShiftKeyDown(false);
+	}
+
+	/** The worn suit stepped out of and standing idle. */
+	static IronManSentryEntity park(GameTestHelper h, ServerPlayer p) {
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(s != null, "stepped out into Sentry Mode");
+		s.finishEjectForTests();
+		return s;
+	}
+}

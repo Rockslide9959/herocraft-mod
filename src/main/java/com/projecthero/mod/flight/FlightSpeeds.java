@@ -77,6 +77,7 @@ public enum FlightSpeeds {
 	IRON_MAN_MK9(17, 45, 65, 0xFF8A3C),
 	IRON_MAN_HULKBUSTER(15, 25, 35, 0x9FE8FF),
 	IRON_MAN_MK11(17, 36, 52, 0x9FE8FF), // v0.18.11 Sentinel: the slowest of Era III
+	IRON_MAN_MK12(20, 52, 75, 0xB59CFF), // Wraith
 
 	SAIYAN_BASE(15, 45, 65, 0xEFF4FF),
 	SAIYAN_KAIOKEN_1(15, 47, 68, 0xFF5A4A),
@@ -152,6 +153,7 @@ public enum FlightSpeeds {
 			case "mark_9" -> IRON_MAN_MK9;
 			case "mark_8" -> IRON_MAN_HULKBUSTER;
 			case "mark_11" -> IRON_MAN_MK11; // v0.18.11 Era III
+			case "mark_12" -> IRON_MAN_MK12;
 			default -> null;
 		};
 	}

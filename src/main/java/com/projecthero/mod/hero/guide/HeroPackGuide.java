@@ -1699,7 +1699,7 @@ public final class HeroPackGuide {
 			// v0.16.1 comic rework: the nine-Mark linear progression
 			// v0.16.7 (user): Era I (the Gantry Age) first, then the later suits
 			for (String step : new String[]{"arc_reactor", "tony_stark", "mark_1", "fabricator", "mark_1_v2", "mark_iii",
-					"mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11"}) {
+					"mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12"}) {
 				if (com.projecthero.mod.ironman.suit.EraThree.hidden(step)) {
 					continue; // v0.18.11: Era III is held back from public builds
 				}
@@ -1732,7 +1732,7 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.iron_man.screens.body");
 			// v0.14.26: scanner, Mark III targeting, I-key spec sheet, auto-feed, the Stark cookers
 			for (String section : new String[]{"scanner", "targeting", "spec_sheet", "auto_feed", "furnaces",
-					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "era3", "mark_11", "platform", "gantry", "combat", "jarvis",
+					"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_9", "mark_8", "era3", "mark_11", "mark_12", "platform", "gantry", "combat", "jarvis",
 					"sentry", "armour_rules", "micro_repeaters"}) {
 				if (com.projecthero.mod.ironman.suit.EraThree.hidden(section) || "era3".equals(section) && com.projecthero.mod.ironman.suit.EraThree.hidden()) {
 					continue; // v0.18.11

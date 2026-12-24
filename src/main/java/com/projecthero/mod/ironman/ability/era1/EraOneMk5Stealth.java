@@ -254,6 +254,10 @@ public final class EraOneMk5Stealth {
 		if (EraOneMk7Moves.radarHides(self, target)) {
 			return true;
 		}
+		// v0.18.11 Mk XII Wraith: its Full Cloak
+		if (EraThreeWraith.hides(self, target)) {
+			return true;
+		}
 		if (!JAMMERS.isEmpty() && !EraOneMk5Moves.boss(self) && self instanceof Enemy) {
 			if (jammed(self) || target instanceof Player tp && shieldedByJammer(tp)) {
 				return true;

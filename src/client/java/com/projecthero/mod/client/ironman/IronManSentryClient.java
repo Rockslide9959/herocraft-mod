@@ -73,6 +73,8 @@ public final class IronManSentryClient {
 		return openDeg;
 	}
 	/** Set while a powered-down sentry is being drawn: no glow pass. Render thread. */
+	/** v0.18.11 Mk XII Wraith: the parked, cloaked suit as its owner sees it -- see-through, a violet cast (SuperheroArmorRenderer). */
+	public static boolean ghost;
 	public static boolean dark;
 	/** Set while a sentry is being drawn: its eyes / reactor flash (0..1) during the mode-switch flourish. Render thread. */
 	public static float flash;

@@ -39,7 +39,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	@Override
 	public void render(IronManSentryEntity sentry, float entityYaw, float partialTick, PoseStack pose,
 			MultiBufferSource buffers, int packedLight) {
-		if (sentry.level() == null) {
+		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry)) {
 			return;
 		}
 		if ("mark_8".equals(sentry.suitId())) {
@@ -81,6 +81,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		dispatcher.setRenderShadow(false);
 		IronManSentryClient.openDeg = sentry.openProgress(partialTick) * IronManSentryClient.OPEN_DEG;
 		IronManSentryClient.dark = !powered;
+		IronManSentryClient.ghost = sentry.isInvisible();
 		IronManSentryClient.flash = sentry.pose(IronManSentryEntity.P_FLASH, partialTick);
 		IronManBattleDamage.renderingIntegrity = IronManBattleDamage.sentryIntegrity(sentry); // v0.15.15 battle damage
 		try {
@@ -88,6 +89,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		} finally {
 			IronManSentryClient.openDeg = 0f;
 			IronManSentryClient.dark = false;
+			IronManSentryClient.ghost = false;
 			IronManSentryClient.flash = 0f;
 			IronManBattleDamage.renderingIntegrity = Float.NaN;
 			dispatcher.setRenderShadow(true);
@@ -96,10 +98,18 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 	}
 
+	/** v0.18.11 Mk XII Wraith: only its owner and their squad see the parked, cloaked suit. */
+	private static boolean seesGhost(IronManSentryEntity sentry) {
+		var me = Minecraft.getInstance().player;
+		java.util.UUID owner = sentry.ownerId();
+		return me != null && owner != null && (owner.equals(me.getUUID())
+				|| com.projecthero.mod.client.squad.SquadClient.get().members().stream().anyMatch(m -> owner.equals(m.id())));
+	}
+
 	/** v0.18.11 Era III: the five suits share one body for now, so a parked one carries its name. */
 	@Override
 	protected boolean shouldShowName(IronManSentryEntity sentry) {
-		return sentry.eraThree() && !sentry.busy() && entityRenderDispatcher.distanceToSqr(sentry) < 16 * 16 || super.shouldShowName(sentry);
+		return sentry.eraThree() && !sentry.busy() && (!sentry.isInvisible() || seesGhost(sentry)) && entityRenderDispatcher.distanceToSqr(sentry) < 16 * 16 || super.shouldShowName(sentry);
 	}
 
 	private static ArmorStand makeStand(IronManSentryEntity sentry) {

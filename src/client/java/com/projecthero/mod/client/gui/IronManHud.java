@@ -871,6 +871,8 @@ public final class IronManHud {
 				? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.harpoonSynced(state) : 0;
 		// v0.17.7 (user) Mk IX: the R box lit (an orange wash) while the Inferno Stream burns; the Shift+Z box lit with a NOVA tag once
 		// the Heat bar is half full (or White-Hot); every box washed red through the overheat lockout
+		// v0.18.11 Era III: a cell lit by its suit (the Wraith's cloak), or showing a count
+		long e3Lit = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, o + 1) : 0L;
 		boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId);
 		boolean mk9WhiteHot = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.whiteHotUntil(state) > now;
 		boolean mk9Over = mk9 && com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.overheatUntil(state) > now;
@@ -879,7 +881,7 @@ public final class IronManHud {
 		VanillaHudExtras.iconSlot(s, i, VanillaHud.keyLabel(slot), !offline && !blocked, shift,
 				left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, IronManUiLayout.ceilSecs(left),
 				otherLeft > 0 ? cooldownFrac(otherKey, otherAt, now) : 0f, (boostArmed || mk2Skates || mk2Light || mk3Lit || mk5Camo || mk4Tractor >= 0f || mk4Harpoon >= 2
-						|| aLit) && !offline);
+						|| aLit || e3Lit == Long.MAX_VALUE) && !offline);
 		if (mk9 && !offline) {
 			if (mk9Over) {
 				VanillaHudExtras.tint(s, i, 0x60FF2010);
@@ -907,6 +909,12 @@ public final class IronManHud {
 		}
 		if (mk3Lit && !offline) {
 			VanillaHudExtras.tint(s, i, 0x40A07838);
+		}
+		if (e3Lit > 0L && !offline) {
+			if (e3Lit == Long.MAX_VALUE) {
+				VanillaHudExtras.tint(s, i, 0x3060D0FF);
+			}
+			cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e3." + suitId + "." + (o + 1), e3Lit).getString());
 		}
 		if (mk5Camo && !offline) {
 			VanillaHudExtras.tint(s, i, 0x3060D0FF);

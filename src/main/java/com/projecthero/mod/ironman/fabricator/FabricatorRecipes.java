@@ -229,6 +229,7 @@ public final class FabricatorRecipes {
 		armorSet("mark_8", 3, 7, IronManItems.HYDRAULIC_FRAME); // v0.16.7: tier 7 -- extra plates rise every other tier, so 6 tied the Mk VIII Space // v0.16.1: HULKBUSTER (v0.16.7: Hulkbuster I Bruiser)
 		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) {
 			eraThreeSet("mark_11", 8, IronManItems.HYDRAULIC_FRAME); // v0.18.11: Mk XI SENTINEL
+			eraThreeSet("mark_12", 9, IronManItems.STEALTH_COATING); // Mk XII WRAITH
 		}
 	}
 
@@ -270,7 +271,7 @@ public final class FabricatorRecipes {
 	}
 
 	/** v0.14.21: the build order of the Fabricator-built marks, cheapest first. */
-	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
+	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
 
 	/** "changes 18/19": true if this suit has Fabricator armour recipes (i.e. everything except the Mark 1). */
 	public static boolean hasArmorRecipes(String suitId) {

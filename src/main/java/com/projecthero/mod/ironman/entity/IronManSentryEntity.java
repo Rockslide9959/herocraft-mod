@@ -811,6 +811,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11 Era III, once a second: Follow / Defense run the reactor down, a quiet suit in Stay (or a dark one) fills back up. */
 	private void tickReactor(ServerPlayer owner) {
+		hideWraith();
 		quietTicks = target == null ? quietTicks + 1 : 0;
 		if (jobCooldown > 0) {
 			jobCooldown--;
@@ -2368,7 +2369,10 @@ public class IronManSentryEntity extends Entity {
 	 * 1.5 s, a Pulse Bolt every 4 s at a target past 8 blocks, a punch up close (EraOneMk7Moves). Never the owner / squad / pets.
 	 */
 	private void tickCenturion(ServerLevel level, ServerPlayer owner, int mode) {
-		updateLight(level);
+		boolean wraith = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
+		if (!wraith) {
+			updateLight(level);
+		}
 		if (boltCooldown > 0) {
 			boltCooldown--;
 		}
@@ -2378,13 +2382,21 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		boolean retarget = target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0;
+		if (wraith && tickCount % com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SCOUT_EVERY == 0) {
+			com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryScout(this, owner);
+		}
+		boolean holdFire = wraith && mode != DEFENSIVE; // the scout stays hidden until something hits its owner
 		if (mode == REGULAR) {
-			if (retarget || distanceTo(target) > stayRange()) {
+			if (holdFire) {
+				target = hurtOwner(owner);
+			} else if (retarget || distanceTo(target) > stayRange()) {
 				target = pickStayTarget(level, owner);
 			}
 			walk(Vec3.ZERO); // Stay: it holds its spot
 		} else {
-			if (retarget) {
+			if (holdFire) {
+				target = hurtOwner(owner);
+			} else if (retarget) {
 				target = pickGuardTarget(level, owner);
 			}
 			if (mode == DEFENSIVE && target != null && distanceTo(owner) < FLY_RANGE) {
@@ -2399,7 +2411,27 @@ public class IronManSentryEntity extends Entity {
 			spend(owner, com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COST);
 		}
 		if (target != null) {
-			engageCenturion(level, owner, target);
+			com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = true;
+			try {
+				engageCenturion(level, owner, target);
+			} finally {
+				com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = false;
+			}
+		}
+	}
+
+	/** v0.18.11 Mk XII Wraith: whoever hit the owner lately, near enough to shoot; null = nobody. */
+	private LivingEntity hurtOwner(ServerPlayer owner) {
+		LivingEntity e = owner.getLastHurtByMob();
+		return e != null && owner.tickCount - owner.getLastHurtByMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS && validTarget(owner, e)
+				&& distanceTo(e) <= com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SCOUT_RANGE ? e : null;
+	}
+
+	/** v0.18.11: a parked, running Mk XII Wraith can't be seen; its owner and their squad see a ghost of it ({@code IronManSentryRenderer}). */
+	private void hideWraith() {
+		boolean hide = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId()) && phase == PHASE_IDLE && powered() && !isOpen() && !busy();
+		if (isInvisible() != hide) {
+			setInvisible(hide);
 		}
 	}
 
@@ -2420,7 +2452,7 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11 Era III: shoulder rockets at a target past the Mk VI's rocket range, else a Repulsor Blast (numbers: {@code EraThree}). */
 	private void engageEraThree(ServerLevel level, ServerPlayer owner, LivingEntity t, Vec3 origin, Vec3 end, Vec3 shoulders, Vec3 right) {
 		com.projecthero.mod.ironman.suit.EraThree.SentryDef d = com.projecthero.mod.ironman.suit.EraThree.def(suitId()).sentry();
-		if (boltCooldown <= 0 && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_MIN_RANGE) {
+		if (d.rocketTicks() > 0 && boltCooldown <= 0 && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_MIN_RANGE) {
 			com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRockets(owner, shoulders, right, t, d.rocket());
 			boltCooldown = d.rocketTicks();
 			fireCooldown = MIN_SHOT_COOLDOWN;
@@ -2434,7 +2466,9 @@ public class IronManSentryEntity extends Entity {
 			}
 			com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRepulsor(owner, origin, t, d.repulsor());
 			fireCooldown = d.repulsorTicks();
-			IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 0.9f);
+			if (!com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId())) { // the Wraith's shots are silent
+				IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 0.9f);
+			}
 		}
 		shotsFired++;
 		getEntityData().set(SHOTS, getEntityData().get(SHOTS) + 1);
@@ -3062,6 +3096,9 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */
 	private void thrusterFx(float hspeed) {
+		if (isInvisible()) {
+			return;
+		}
 		float lean = (float) Math.toRadians(pose[P_LEAN]);
 		Vec3 fwd = forward();
 		Vec3 right = new Vec3(-fwd.z, 0, fwd.x);

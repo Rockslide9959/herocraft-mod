@@ -1,7 +1,7 @@
 // icons (Mk VI icon + mark number), models, crafting recipes for the Era III items. node scratchpad/im_era3/assets.js
 const fs=require('fs'), k=require('../pngkit.js');
 const A='src/main/resources/assets/projecthero/', T=A+'textures/item/', M=A+'models/item/', D='src/main/resources/data/projecthero/recipe/';
-const SUITS={mark_11:'11'};
+const SUITS={mark_11:'11',mark_12:'12',mark_13:'13',mark_14:'14',mark_15:'15'};
 const G={0:'757',1:'262',2:'717',3:'717',4:'557',5:'747'};
 const DIG={'1':['010','110','010','010','111'],'2':['110','001','010','100','111'],'3':['110','001','010','001','110'],'4':['101','101','111','001','001'],'5':['111','100','110','001','110']};
 const enc=k.encode; 
@@ -29,6 +29,6 @@ const p='projecthero:',m='minecraft:';
 rec('arc_reactor_mk3',[p+'advanced_arc_reactor',m+'netherite_ingot',p+'titanium_gold_plate',p+'titanium_gold_plate',p+'stark_circuit']);
 rec('ai_core',[p+'suit_computer',p+'targeting_module',m+'echo_shard',m+'amethyst_shard',m+'amethyst_shard']);
 // preview sheet
-const names=['iron_man_mark_11_helmet','iron_man_mark_11_chestplate','iron_man_mark_11_leggings','iron_man_mark_11_boots','mark_11_blueprint','arc_reactor_mk3','ai_core'],S=8;
+const names=[...Object.keys(SUITS).flatMap(s=>['iron_man_'+s+'_helmet','iron_man_'+s+'_chestplate',s+'_blueprint'])],S=8;
 const W=names.length*16*S,out=Buffer.alloc(W*16*S*4,90); names.forEach((n,i)=>{const {px}=k.decode(T+n+'.png'); for(let y=0;y<16*S;y++)for(let x=0;x<16*S;x++){const a=((y/S|0)*16+(x/S|0))*4; const o=(y*W+i*16*S+x)*4; if(px[a+3]>9){px.copy(out,o,a,a+4);} out[o+3]=255;}});
 fs.writeFileSync(process.argv[2], enc.length>=3?enc(W,16*S,out):enc({w:W,h:16*S,px:out}));

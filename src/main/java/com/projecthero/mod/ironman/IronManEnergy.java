@@ -181,8 +181,20 @@ public final class IronManEnergy {
 		if (!real(suitId)) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.jammed(player)) {
+			return true; // v0.18.11: hit by a Wraith's Blackout
+		}
 		TonyStarkState s = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 		return s != null && s.brownout.contains(suitId);
+	}
+
+	/** v0.18.11: a Wraith's Blackout -- the same stop as a brownout, without touching the charge (it works again by itself). */
+	public static void jammed(ServerPlayer player, String suitId) {
+		IronManSuitTicker.shutDownAllSystems(player, TonyStark.state(player), IronManSuits.byId(suitId));
+		com.projecthero.mod.ironman.IronManFlight.setFlying(player, false);
+		player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ironman.e3mk12.jammed")
+				.withStyle(net.minecraft.ChatFormatting.RED), true);
+		IronManSounds.play(player, IronManSounds.POWER_FAIL, 0.8f, 0.9f);
 	}
 
 	/** v0.16.7: the suit just browned out -- everything it runs stops (flight / hover / held moves); armour still works. */

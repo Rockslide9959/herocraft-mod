@@ -767,7 +767,16 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				&& com.projecthero.mod.client.ironman.IronManSkinSuits.GLASS_HELMET.equals(hy.armorSetId())) {
 			return net.minecraft.client.renderer.RenderType.entityTranslucent(texture);
 		}
+		if (com.projecthero.mod.client.ironman.IronManSentryClient.ghost) {
+			return net.minecraft.client.renderer.RenderType.entityTranslucent(texture); // v0.18.11: a parked Wraith
+		}
 		return super.getRenderType(animatable, texture, bufferSource, partialTick);
+	}
+
+	@Override
+	public software.bernie.geckolib.util.Color getRenderColor(SuperheroArmorItem animatable, float partialTick, int packedLight) {
+		return com.projecthero.mod.client.ironman.IronManSentryClient.ghost ? software.bernie.geckolib.util.Color.ofRGBA(190, 170, 255, 95)
+				: super.getRenderColor(animatable, partialTick, packedLight);
 	}
 
 	private static boolean isSymbioteSuit(SuperheroArmorItem item) {

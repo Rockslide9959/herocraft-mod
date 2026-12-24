@@ -308,7 +308,11 @@ public final class IronManSuits {
 	static {
 		for (String id : EraThree.SUITS) {
 			EraThree.Def d = EraThree.def(id);
-			register(comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
+			IronManSuit.Builder own = comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C);
+			if (EraThree.WRAITH.equals(id)) {
+				own.stealth(); // silent steps, jets and landings; sculk hears nothing
+			}
+			register(own
 					.tech(d.tech(), d.mark())
 					.maxIntegrity(d.integrity())
 					.resistance(d.resistance())

@@ -41,7 +41,32 @@ const ADD={
 [C+'other_dimension']:"%s is parked in another dimension and can't reach you",[C+'wrecked']:"%s is at 0 integrity and can't fly",
 [C+'low_charge']:'%s needs %s%% charge to reach you',[C+'lost']:"%s could not be reached",
 };
-const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18}};
+function names(id,n,nm){ const o={['item.projecthero.'+id+'_blueprint']:'Mk '+n+' '+nm+' Blueprint',['projecthero.ironman.suit.'+id+'.name']:'Mk '+n,['projecthero.ironman.suit.'+id+'.short']:'Mk '+n,['projecthero.ironman.suit.'+id+'.comic']:nm,['projecthero.guide.iron_man.'+id]:'Mk '+n+' '+nm};
+ for(const p of ['Helmet','Chestplate','Leggings','Boots']) o['item.projecthero.iron_man_'+id+'_'+p.toLowerCase()]='Mk '+n+' '+nm+' '+p; return o; }
+// ---- Mk XII Wraith
+Object.assign(ADD,names('mark_12','XII','Wraith'),{
+'screen.projecthero.ironman_comic.special.mark_12':'The ghost: a full cloak, a stab from behind, an EMP, and a hidden scout in Sentry Mode',
+'projecthero.guide.iron_man.step.mark_12':'Develop the Mk XII Wraith (Arc Reactor Mk3, AI Core, Stealth Coating)',
+'projecthero.guide.iron_man.mark_12.body':'The WRAITH armour, built not to be seen: a cloak for suit and wearer, silent steps and jets, and the strongest opening hit of the Sentry Age.',
+[O+'e3mk12_backstab_blink']:'Backstab Blink',[G+'e3mk12_backstab_blink']:'Appear behind the target you look at (12 blocks) and stab for 24. 50% more if it had not noticed you.',
+[O+'e3mk12_blackout']:'Blackout',[G+'e3mk12_blackout']:'An EMP out to 14 blocks: 20 damage. Mobs freeze for 4 s, bosses are slowed for 3 s, and enemy Iron Man suits lose flight and moves for 3 s.',
+[O+'e3mk12_ghost_step']:'Ghost Step',[G+'e3mk12_ghost_step']:'Dash 12 blocks, straight through mobs. It leaves an image of the suit behind that enemies attack for 3 s.',
+[O+'e3mk12_full_cloak']:'Full Cloak',[G+'e3mk12_full_cloak']:'Toggle: suit and wearer vanish and mobs forget you unless you come within 3 blocks. Attacking shows you for 3 s, then the cloak returns. Your first hit out of the cloak does 60% more.',
+[O+'e3mk12_ghost_net']:'Ghost Net',[G+'e3mk12_ghost_net']:'Tap C: marks up to 8 enemies within 40 blocks for 15 s. You and your squad see them through walls, and they take 15% more damage from all of you.',
+[O+'e3mk12_reactor_overload']:cur[O+'e3mk11_reactor_overload'],[G+'e3mk12_reactor_overload']:cur[G+'e3mk11_reactor_overload'],
+[P+'move.mark_12_sentry.desc']:'Hold Shift+C for half a second: you step out and the Wraith vanishes on the spot. Only you and your squad see it, as a ghost. Every enemy within 48 blocks of it shows through walls for you and your squad. It holds its fire (a silent Repulsor Blast, 15) unless it is in Defense or something hits you.',
+[P+'mark_12.lore']:'The WRAITH armour, built not to be seen: the lightest and most fragile of the Sentry Age suits. It wears the Mk VI body for now.',
+[P+'mark_12.passive']:'SILENT RUNNING: your steps, landings and jets make no sound, and sculk never hears you. The first hit out of Full Cloak does 60%% more. In water or rain the cloak leaks: drops show where you are, and mobs notice you from 10 blocks.',
+[P+'mark_12.obtain']:'Fabricate it at the Stark Workbench (Era III tab) with a Mk XII Wraith Blueprint, which unlocks once the whole Mk XI Sentinel is built (Arc Reactor Mk3, AI Core, Stealth Coating).',
+[P+'mark_12.wear']:cur[P+'mark_11.wear'],
+[P+'mark_12.tips']:'Cloak first, then Backstab Blink: both bonuses count. Ghost Step out while they hit the image, and wait 3 s to vanish again. Park it by an enemy camp to watch it through the walls.',
+'projecthero.jei.ironman_mark_12':'Mk XII Wraith armour: the ghost. Repulsor Blast 16, hold R for 19 + 19, Shift+R a 10-shot Barrage (10 each), G Backstab Blink 24, Shift+G Blackout 20 (freezes mobs 4 s), Z Arm Rocket 19, Shift+Z a vented Unibeam (16 every 0.5 s), X Ghost Step, Shift+X Full Cloak, C Ghost Net (8 marks, +15% damage).',
+'projecthero.jei.ironman_mark_12.sentry':'Hold Shift+C: Sentry Mode. It turns invisible and shows you and your squad every enemy within 48 blocks through walls.',
+'hud.projecthero.ironman.e3.mark_12.3':'CLOAK',
+});
+for(const [k,v] of Object.entries({no_room:'No room behind it',backstab:'Backstab!',blackout:'Blackout: %s frozen',cloak_on:'Full Cloak on: %s lost sight of you',cloak_off:'Full Cloak off',
+ cloak_broken:'Seen! Cloak back in %s s',net:'Ghost Net: %s marked',net_none:'No enemies within 40 blocks',jammed:'EMP! Suit systems down'})) ADD['message.projecthero.ironman.e3mk12.'+k]=v;
+const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16}};
 for(const s in suits){const d=suits[s]; for(const k of ['repulsor','charged','barrage','arm_rocket','unibeam','weapon','wheel']){ ADD[O+d.x+'_'+k]=cur[O+'im7_'+k];
  let g=cur[G+'im7_'+k]; g=k==='repulsor'?g.replace(', 17 to',', '+d.r+' to'):k==='charged'?g.replace('19 each (38',d.c+' each ('+2*d.c):k==='barrage'?g.replace('12 each',d.b+' each'):k==='arm_rocket'?g.replace(/: 20 to/,': '+d.a+' to'):k==='unibeam'?g.replace('then 17 every','then '+d.u+' every'):g; ADD[G+d.x+'_'+k]=g; }}
 const CHANGE={'message.projecthero.ironman.sentry.drained':'Sentry suit out of energy -- powered down'};

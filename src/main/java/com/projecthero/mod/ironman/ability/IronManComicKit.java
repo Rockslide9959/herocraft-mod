@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
+import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 
 import net.minecraft.world.item.Item;
@@ -368,6 +369,16 @@ public final class IronManComicKit {
 						en(tap(EraThreeSentinel.LEAP_ID, EraThreeSentinel.LEAP_COOLDOWN_TICKS, EraThreeSentinel.LEAP_DAMAGE, Items.GOLDEN_APPLE), EraThreeSentinel.LEAP_ENERGY)),
 				armouryZ("mark_11"), armouryV("mark_11"),
 				reg(new Move(EraThreeSentinel.C_ID, Input.HOLD, 0, 0f, Items.BEACON, EraThreeSentinel.C_ID)));
+
+		// MK XII WRAITH (mark_12): G Backstab Blink / Blackout, X Ghost Step / Full Cloak, C tap Ghost Net / hold Reactor Overload
+		en(tap(EraThreeWraith.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_12", armouryR("mark_12"),
+				key(en(tap(EraThreeWraith.BLINK_ID, EraThreeWraith.BLINK_COOLDOWN_TICKS, EraThreeWraith.BLINK_DAMAGE, Items.ENDER_PEARL), EraThreeWraith.BLINK_ENERGY),
+						en(tap(EraThreeWraith.BLACKOUT_ID, EraThreeWraith.BLACKOUT_COOLDOWN_TICKS, EraThreeWraith.BLACKOUT_DAMAGE, Items.SCULK_SHRIEKER), EraThreeWraith.BLACKOUT_ENERGY)),
+				key(en(tap(EraThreeWraith.STEP_ID, EraThreeWraith.STEP_COOLDOWN_TICKS, 0f, Items.PHANTOM_MEMBRANE), EraThreeWraith.STEP_ENERGY),
+						enPerSecond(tap(EraThreeWraith.CLOAK_ID, EraThreeWraith.CLOAK_COOLDOWN_TICKS, 0f, Items.TINTED_GLASS), EraThreeWraith.CLOAK_ENERGY_PER_SECOND)),
+				armouryZ("mark_12"), armouryV("mark_12"),
+				reg(new Move(EraThreeWraith.C_ID, Input.HOLD, 0, 0f, Items.COBWEB, EraThreeWraith.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

@@ -134,7 +134,11 @@ public final class EraThreeSentinel {
 
 	static void initialize() {
 		ServerTickEvents.END_SERVER_TICK.register(EraThreeSentinel::serverTick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PLAYERS.remove(handler.getPlayer().getUUID()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			PLAYERS.remove(handler.getPlayer().getUUID());
+			EraThreeMarks.forget(handler.getPlayer().getUUID());
+			EraThreeWraith.forget(handler.getPlayer().getUUID());
+		});
 		AegisDomeEntity.initialize();
 	}
 
