@@ -164,3 +164,18 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 6. Real looks, one suit at a time.
 
 Held back from public builds by `ReleaseGate.SENTRY_AGE`; on in any install with `projecthero-preview.txt`.
+
+## Build notes
+
+**Shared base + Mk XI (done).** Every suit's look, stats, sentry job and the Sentry Mode / C call numbers are in `ironman/suit/EraThree.java`; the shared kit's
+numbers are its row in `ArmourySpec`; the Mk XI's own moves are in `EraThreeSentinel`. To give a suit its real design, change its `look` in `EraThree`: item ids, saved
+suits and moves don't change.
+
+- Melee 9. The dome takes hits aimed at friends inside it when the attacker is outside, and stops enemy projectiles at the shell. An enemy who is already inside
+  can still hit until it is pushed out. Bosses are not pushed.
+- Sentry rockets never touch blocks. The wearer's own Arm Rocket still does (like every other suit's).
+- The Mk VI blueprint order continues: the Mk XI unlocks after the whole Hulkbuster.
+- Held back with `ReleaseGate.SENTRY_AGE` (visible in dev and where `config/projecthero-preview.txt` exists).
+- Film: `node scratchpad/v01811/era3_harness.js install`, then `run/era3.flag` = out dir + suit id. Encode with `scratchpad/v01811/era3_film.js`.
+- Adding the next suit: a `Def` in `EraThree.SUITS`, an `ArmourySpec` row, a moves class with `EraThreeCommon.registerC`, its kit in `IronManComicKit`, its recipes, the
+  mark in `scratchpad/im_era3/assets.js` and its text in `scratchpad/im_era3/lang.js`.

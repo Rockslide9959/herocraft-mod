@@ -342,7 +342,7 @@ public final class IronManSentryClient {
 		float ef = cap <= 0f ? 0f : IronManUiLayout.clamp01(s.energy() / cap);
 		float inf = maxInt <= 0f ? 0f : IronManUiLayout.clamp01(s.integrity() / maxInt);
 		String head = Component.translatable(s.autoDefending() ? "hud.projecthero.ironman.sentry_auto" : "hud.projecthero.ironman.sentry",
-				IronManSentryEntity.modeName(s.mode())).getString();
+				s.modeLabel()).getString();
 		if (!s.powered()) {
 			head = Component.translatable("hud.projecthero.ironman.sentry_offline").getString();
 		}
