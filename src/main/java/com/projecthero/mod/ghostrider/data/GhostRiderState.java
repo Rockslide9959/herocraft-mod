@@ -106,6 +106,18 @@ public final class GhostRiderState {
 	/** v0.18.11 Judgement Day: when it was called (0 = not running) and who the chains have. */
 	public long judgeAt;
 	public List<Integer> judgeTargets = List.of();
+	/** v0.18.11, his one chain ({@code GhostRiderChainWear}): 0 worn, -1 a chain move has it, else in his hands until this game time. */
+	public long chainHold;
+	/** When he last took it, and how much of it was off his body already. */
+	public long chainAt;
+	public float chainFrom;
+
+	/** Back on his body at once: death, logout, another dimension, the pillar. */
+	public void clearChain() {
+		chainHold = 0L;
+		chainAt = 0L;
+		chainFrom = 0f;
+	}
 
 	/** Every move that is running stops: for turning back, the pillar, death, logging in. Keeps the cooldowns and meters. */
 	public void clearMoves() {
@@ -172,6 +184,9 @@ public final class GhostRiderState {
 		n.stareAt = stareAt;
 		n.judgeAt = judgeAt;
 		n.judgeTargets = judgeTargets;
+		n.chainHold = chainHold;
+		n.chainAt = chainAt;
+		n.chainFrom = chainFrom;
 		return n;
 	}
 
@@ -209,8 +224,11 @@ public final class GhostRiderState {
 			Codec.BOOL.optionalFieldOf("stare_lift", false).forGetter(s -> s.stareLift),
 			Codec.LONG.optionalFieldOf("stare_at", 0L).forGetter(s -> s.stareAt),
 			Codec.LONG.optionalFieldOf("judge_at", 0L).forGetter(s -> s.judgeAt),
-			Codec.INT.listOf().optionalFieldOf("judge_targets", List.of()).forGetter(s -> s.judgeTargets)
-	).apply(i, (s, half, shift, pillar, hook, hookMode, hookAt, guardAt, blue, stareLift, stareAt, judgeAt, judged) -> {
+			Codec.INT.listOf().optionalFieldOf("judge_targets", List.of()).forGetter(s -> s.judgeTargets),
+			Codec.LONG.optionalFieldOf("chain_hold", 0L).forGetter(s -> s.chainHold),
+			Codec.LONG.optionalFieldOf("chain_at", 0L).forGetter(s -> s.chainAt),
+			Codec.FLOAT.optionalFieldOf("chain_from", 0f).forGetter(s -> s.chainFrom)
+	).apply(i, (s, half, shift, pillar, hook, hookMode, hookAt, guardAt, blue, stareLift, stareAt, judgeAt, judged, chainHold, chainAt, chainFrom) -> {
 		s.half = half;
 		s.halfShift = shift;
 		s.pillarUntil = pillar;
@@ -223,6 +241,9 @@ public final class GhostRiderState {
 		s.stareAt = stareAt;
 		s.judgeAt = judgeAt;
 		s.judgeTargets = List.copyOf(judged);
+		s.chainHold = chainHold;
+		s.chainAt = chainAt;
+		s.chainFrom = chainFrom;
 		return s;
 	}));
 }

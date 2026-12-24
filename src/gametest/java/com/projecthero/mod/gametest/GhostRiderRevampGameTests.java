@@ -8,6 +8,7 @@ import com.projecthero.mod.ghostrider.GhostRiderChain;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.GhostRiderDamage;
 import com.projecthero.mod.ghostrider.GhostRiderFire;
+import com.projecthero.mod.ghostrider.GhostRiderChainWear;
 import com.projecthero.mod.ghostrider.GhostRiderFireWalk;
 import com.projecthero.mod.ghostrider.GhostRiderJudgement;
 import com.projecthero.mod.ghostrider.GhostRiderRide;
@@ -641,6 +642,56 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		helper.assertTrue(bike.isRemoved() && !GhostRiderAbilities.running(p, GhostRiderAbilities.RUSH), "in the saddle it sends the bike back");
 		p.setShiftKeyDown(false);
 		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- his one chain: worn, in his hands, wound back on
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theChainStaysInHisHandsForThreeSeconds(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		pump(helper, p);
+		helper.assertTrue(chainOut(helper, p) == 0f, "worn");
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
+		helper.assertTrue(GhostRider.state(p).animId == GhostRiderState.ANIM_LASH_1, "the lash starts at once");
+		helper.assertTrue(GhostRider.state(p).chainHold == GhostRiderChainWear.IN_USE, "and takes the chain off him");
+		int moved = GhostRiderChainWear.moveTicks(GhostRiderState.ANIM_LASH_1);
+		helper.runAfterDelay(moved + 4, () -> {
+			GhostRiderState s = GhostRider.state(p);
+			long left = s.chainHold - helper.getLevel().getGameTime();
+			helper.assertTrue(left > GhostRiderChainWear.HOLD_TICKS - 8 && left <= GhostRiderChainWear.HOLD_TICKS, "three seconds from the end of the lash, left " + left);
+			helper.assertTrue(chainOut(helper, p) == 1f, "all of it in his hand");
+		});
+		helper.runAfterDelay(moved + GhostRiderChainWear.HOLD_TICKS - 4, () -> helper.assertTrue(chainOut(helper, p) == 1f, "still there just before"));
+		helper.runAfterDelay(moved + GhostRiderChainWear.HOLD_TICKS + GhostRiderChainWear.WRAP_TICKS + 5, () -> {
+			helper.assertTrue(GhostRider.state(p).chainHold == 0L && chainOut(helper, p) == 0f, "wound back on");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aNewMoveTakesTheChainBackFromHalfway(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		long now = helper.getLevel().getGameTime();
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.chainHold = now - GhostRiderChainWear.WRAP_TICKS / 2;
+		if (n.chainHold <= 0L) { // (a very young world)
+			helper.succeed();
+			return;
+		}
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		float half = chainOut(helper, p);
+		helper.assertTrue(half > 0.3f && half < 0.7f, "half wound, " + half);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		helper.assertTrue(Math.abs(chainOut(helper, p) - half) < 1.0e-4f && GhostRider.state(p).chainHold == GhostRiderChainWear.IN_USE, "out again from there, no jump");
+		// logout, a portal or death with it in his hands: worn again, no move left running
+		GhostRider.clearTransient(p);
+		helper.assertTrue(GhostRider.state(p).chainHold == 0L && !GhostRiderChainWear.inUse(GhostRider.state(p), now), "nothing left over");
+		helper.succeed();
+	}
+
+	private static float chainOut(GameTestHelper helper, ServerPlayer p) {
+		return GhostRiderChainWear.out(GhostRider.state(p), helper.getLevel().getGameTime());
 	}
 
 	// ---------------------------------------------------------------- part 4: Possess Ride, Fire Walk

@@ -185,6 +185,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			return;
 		}
 		int s = cursor;
+		Vec3 spot = rel;
 		boolean isNear = near, isWide = wide, close = Clip.close, follows = follow;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
@@ -200,7 +201,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			if (follows) {
 				camPos = null;
 				camLook = null;
-				camRel = isNear ? new Vec3(4.6, 1.5, 2.2) : new Vec3(7.5, 2.4, 3.0);
+				camRel = spot != null ? spot : isNear ? new Vec3(4.6, 1.5, 2.2) : new Vec3(7.5, 2.4, 3.0);
 				camY = 0.9;
 			}
 			server(mc, p -> fresh(p, xz));
@@ -276,6 +277,74 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 
 	private static net.minecraft.world.entity.Entity ride;
 	private static boolean near;
+	/** Part 7: where the camera stands from him. */
+	private static Vec3 rel;
+
+	private static final com.projecthero.mod.hero.AbilitySlot C7 = com.projecthero.mod.hero.AbilitySlot.SLOT_6;
+
+	private static Consumer<ServerPlayer> half(boolean half) {
+		return p -> {
+			p.serverLevel().setDayTime(half ? 6000L : 18000L);
+			var n = GhostRider.state(p).copy();
+			n.transformed = true;
+			n.half = half;
+			n.halfShift = false;
+			n.formChangeAt = 1L;
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
+		};
+	}
+
+	private static Consumer<ServerPlayer> sneak(Minecraft mc, boolean on) {
+		return p -> mc.execute(() -> mc.options.keyShift.setDown(on));
+	}
+
+	/** Low enough to crawl. */
+	private static Consumer<ServerPlayer> roof(boolean on) {
+		return p -> net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 1, -6), p.blockPosition().offset(1, 1, 6)).forEach(b -> p.serverLevel()
+				.setBlockAndUpdate(b, (on ? net.minecraft.world.level.block.Blocks.BARRIER : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState()));
+	}
+
+	/** Part 7: the chain round him, in his hands and wound back on. */
+	private static void chains(Minecraft mc, String who, boolean first) {
+		follow = true;
+		var cyclone = (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderChain::cyclone;
+		if (!first) {
+			rel = new Vec3(0.9, 1.3, -2.5);
+			clip(mc, who + "worn_front", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(-2.6, 1.3, 0.2);
+			clip(mc, who + "worn_side", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(0.9, 1.4, 2.5);
+			clip(mc, who + "worn_back_run", false, 40, new double[] {}, -10, look(mc, 180f, 0f), 6, go(mc, true, true), 34, go(mc, false, false));
+			rel = new Vec3(1.6, 1.1, -2.2);
+			clip(mc, who + "worn_sneak", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, sneak(mc, true), 20, sneak(mc, false));
+			clip(mc, who + "worn_crawl", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, roof(true), 6, go(mc, true, false), 20, go(mc, false, false), 21, roof(false));
+			clip(mc, who + "worn_blue", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 0, vengeance(100), 22, vengeance(0));
+			rel = new Vec3(2.9, 1.5, -1.9);
+		}
+		clip(mc, who + "chain_hold", first, 122, new double[] { 0, 5 }, -10, look(mc, 180f, 4f), 2, down(R), 4, up(R), 10, down(R), 12, up(R), 30, go(mc, true, false), 62, go(mc, false, false));
+		clip(mc, who + "chain_interrupt", first, 112, new double[] { 0, 4 }, -10, look(mc, 180f, 4f), 2, down(R), 4, up(R), 83, down(R), 85, up(R));
+		if (!who.isEmpty()) {
+			follow = false;
+			rel = null;
+			return;
+		}
+		rel = first ? null : new Vec3(4.4, 1.8, 1.4);
+		clip(mc, "chain_hook7", first, 60, new double[] { 0, 6 }, 0, down(G), 1, up(G), 16, down(G), 18, up(G));
+		clip(mc, "chain_cyclone7", first, 74, new double[] { 0, 4 }, 0, cyclone);
+		clip(mc, "chain_guard7", first, 50, new double[] {}, 0, down(C7), 24, up(C7));
+		clip(mc, "chain_bike7", first, 122, new double[] { 2.6, 1 }, -28, down(X), -27, up(X), 0, down(R), 1, up(R), 14, go(mc, true, false), 60, go(mc, false, false));
+		if (first) {
+			for (int scale : new int[] { 1, 2 }) {
+				clip(mc, "hud_scale" + scale, true, 14, new double[] {}, -20, (Consumer<ServerPlayer>) p -> mc.execute(() -> {
+					mc.options.guiScale().set(scale);
+					mc.resizeDisplay();
+				}), -10, vengeance(scale == 1 ? 62 : 100));
+			}
+			clip(mc, "hud_bike", true, 14, new double[] {}, -28, down(X), -27, up(X), -8, vengeance(40));
+		}
+		follow = false;
+		rel = null;
+	}
 
 	/** Part 6: something to possess, two blocks in front of him, side on. */
 	private static Consumer<ServerPlayer> put(net.minecraft.world.entity.EntityType<?> type) {
@@ -513,6 +582,9 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 				judgement(mc, "", false);
 			}
 		}
+		if (part == 7 && (only == null || only.contains("human"))) {
+			chains(mc, "human_", false);
+		}
 		// the flames on the chain and the hook, changed
 		int s = cursor;
 		at(s, () -> server(mc, p -> {
@@ -521,6 +593,21 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			GhostRider.toggleForm(p);
 		}));
 		cursor = s + 150;
+		if (part == 7) {
+			chains(mc, "", false);
+			chains(mc, "", true);
+			if (only == null || only.contains("half")) {
+				int h = cursor;
+				at(h, () -> server(mc, half(true)));
+				cursor = h + 20;
+				chains(mc, "half_", false);
+			}
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
 		if (part == 6) {
 			rides(mc, false);
 			rides(mc, true);

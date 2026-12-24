@@ -33,6 +33,11 @@ public final class GhostRiderPose {
 		if (s == null || !s.hasPower || player.level() == null) {
 			return;
 		}
+		body(player, s, model);
+		GhostRiderMovePose.grab(player, s, model); // v0.18.11: last, so the hand is on the chain as any chain move begins
+	}
+
+	private static void body(Player player, GhostRiderState s, HumanoidModel<?> model) {
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		long now = player.level().getGameTime();
 		boolean rightMain = player.getMainArm() == HumanoidArm.RIGHT;
@@ -66,6 +71,7 @@ public final class GhostRiderPose {
 			}
 		}
 
+		GhostRiderMovePose.carry(player, s, model, fist, other, side, partial);
 		GhostRiderMovePose.held(player, s, model, fist, other, side, partial); // v0.18.11: the breath, guard, cyclone and hook (any form)
 
 		if (s.animId == GhostRiderState.ANIM_NONE) {
