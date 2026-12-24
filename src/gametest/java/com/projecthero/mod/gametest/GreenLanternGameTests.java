@@ -244,26 +244,21 @@ public class GreenLanternGameTests implements FabricGameTest {
 	// ---------------- constructs ----------------
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void constructLimitHasBeenRemoved(GameTestHelper helper) {
-		// v0.11.7: the old generic weighted-slot cap is gone outright (explicit user request, "remove
-		// construct limit") -- deploying well past the old 20-slot ceiling must never be refused.
-		// Atmosphere Bubble (slot weight 2, marker-only, no cooldown, no block placement to collide with
-		// itself at a fixed anchor) deploys deterministically regardless of what the mock player is
-		// looking at, unlike a block-based or raycast-target construct.
+	public void theConstructLimitIsSixPoints(GameTestHelper helper) {
+		// v0.18.11 (user): the limit is back -- 6 points. The Atmosphere Bubble (1 point, marker-only, no cooldown) deploys
+		// whatever the mock player looks at, so it fills them up exactly.
 		ServerPlayer player = bonded(helper);
 		GreenLanternState s = GreenLantern.state(player).copy();
 		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE;
 		GreenLantern.save(player, s);
-
-		int deploys = 25; // comfortably past the old CONSTRUCT_MAX_SLOTS=20 cap
-		for (int i = 0; i < deploys; i++) {
+		for (int i = 0; i < GreenLanternConfig.CONSTRUCT_POINTS; i++) {
 			GreenLanternConstructs.deploy(player, ConstructType.ATMOSPHERE_BUBBLE);
 		}
-		int expectedWeight = deploys * ConstructType.ATMOSPHERE_BUBBLE.slotWeight();
-		int actualWeight = GreenLanternConstructs.activeWeight(player.getUUID());
-		helper.assertTrue(actualWeight == expectedWeight,
-				"every deploy past the old cap should have succeeded, expected weight " + expectedWeight
-						+ " got " + actualWeight);
+		helper.assertTrue(com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.used(player) == 6, "six bubbles take all six points, used " + com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.used(player));
+		float before = GreenLantern.state(player).ringCharge;
+		GreenLanternConstructs.deploy(player, ConstructType.ATMOSPHERE_BUBBLE);
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 6, "a seventh is refused, and none of the six is removed");
+		helper.assertTrue(GreenLantern.state(player).ringCharge == before, "a refused construct costs nothing");
 		helper.succeed();
 	}
 
@@ -274,9 +269,9 @@ public class GreenLanternGameTests implements FabricGameTest {
 		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE;
 		GreenLantern.save(player, s);
 		GreenLanternConstructs.deploy(player, ConstructType.ENERGY_BLADE); // raycast-free marker construct
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) > 0, "the construct should be tracked");
+		helper.assertTrue(!GreenLanternConstructs.of(player.getUUID()).isEmpty(), "the construct should be tracked");
 		GreenLanternConstructs.dismissAll(player.getUUID());
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == 0,
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 				"dismissAll() must clear every owned construct");
 		helper.succeed();
 	}
@@ -318,7 +313,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 		GreenLantern.save(player, s);
 		GreenLanternAbilityManager.handle(player, AbilitySlot.SLOT_6, true);
 		GreenLanternAbilityManager.handle(player, AbilitySlot.SLOT_6, false); // released same tick -- a tap
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) > 0,
+		helper.assertTrue(!GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 				"a quick tap of C must still deploy the selected construct, unchanged by the wheel gesture");
 		helper.succeed();
 	}
@@ -344,7 +339,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 			GreenLanternAbilityManager.handle(player, AbilitySlot.SLOT_6, false);
 			helper.assertTrue(GreenLantern.state(player).selectedConstruct == ConstructType.ENERGY_BLADE.ordinal(),
 					"a long hold-then-release must not silently cycle the selection any more");
-			helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == 0,
+			helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 					"a long hold-then-release must not deploy anything either -- it is not a tap");
 			helper.succeed();
 		});
@@ -364,7 +359,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 		// client/server race in this method's sibling test used to mis-fire a deploy at.
 		helper.runAfterDelay(GreenLanternConfig.CONSTRUCT_WHEEL_HOLD_TICKS - 1, () -> {
 			GreenLanternAbilityManager.handle(player, AbilitySlot.SLOT_6, false);
-			helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) > 0,
+			helper.assertTrue(!GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 					"a release just under the wheel threshold is a tap and should still deploy");
 			helper.succeed();
 		});
@@ -447,7 +442,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 		GreenLantern.clearTransient(player);
 
 		helper.assertFalse(GreenLanternFlight.isFlying(player), "clearTransient() must stop Ring Flight");
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == 0,
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 				"clearTransient() must dismiss every owned construct");
 		helper.assertFalse(GreenLantern.state(player).suited, "clearTransient() must retract the suit");
 		helper.succeed();
@@ -657,31 +652,26 @@ public class GreenLanternGameTests implements FabricGameTest {
 				"Hard-Light Wall cost/upkeep should now be 20/1");
 		helper.assertTrue(GreenLanternConfig.PLATFORM_COST == 20f && GreenLanternConfig.PLATFORM_UPKEEP_PER_SEC == 1f,
 				"Platform cost/upkeep should now be 20/1");
-		helper.assertTrue(GreenLanternConfig.TURRET_COST == 20f && GreenLanternConfig.TURRET_UPKEEP_PER_SEC == 1f,
-				"Sentry Turret cost/upkeep should now be 20/1");
-		// v0.11.8: cap cut from 10 to 5 -- explicit user request.
-		helper.assertTrue(GreenLanternConfig.TURRET_MAX_LIVE == 5, "Sentry Turret should cap at 5 live");
+		// v0.18.11 (user): attack constructs cost three times as much
+		helper.assertTrue(GreenLanternConfig.TURRET_COST == 60f && GreenLanternConfig.TURRET_UPKEEP_PER_SEC == 3f,
+				"Sentry Turret cost/upkeep should now be 60/3");
 		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void turretDeployIsRefusedPastItsOwnLiveCap(GameTestHelper helper) {
+	public void atMostThreeTurretsFitInThePoints(GameTestHelper helper) {
 		ServerPlayer player = bonded(helper);
 		GreenLanternState s = GreenLantern.state(player).copy();
 		s.ringCharge = GreenLanternConfig.MAX_RING_CHARGE;
 		GreenLantern.save(player, s);
-		for (int i = 0; i < GreenLanternConfig.TURRET_MAX_LIVE; i++) {
+		for (int i = 0; i < 3; i++) {
 			GreenLanternConstructs.deploy(player, ConstructType.SENTRY_TURRET);
 		}
-		int liveAtCap = GreenLanternConstructs.activeWeight(player.getUUID());
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 3, "three turrets fit");
 		float chargeAtCap = GreenLantern.state(player).ringCharge;
-
 		GreenLanternConstructs.deploy(player, ConstructType.SENTRY_TURRET); // one more -- should be refused
-
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == liveAtCap,
-				"a turret past the live cap must be refused once TURRET_MAX_LIVE are already live");
-		helper.assertTrue(GreenLantern.state(player).ringCharge == chargeAtCap,
-				"a refused-for-cap turret deploy must not spend any charge");
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 3, "a fourth turret must be refused");
+		helper.assertTrue(GreenLantern.state(player).ringCharge == chargeAtCap, "a refused turret must not spend any charge");
 		helper.succeed();
 	}
 
@@ -699,8 +689,8 @@ public class GreenLanternGameTests implements FabricGameTest {
 		GreenLanternConstructs.deploy(player, ConstructType.HARD_LIGHT_TOOLS);
 		helper.assertTrue(GreenLantern.state(player).ringCharge == before - GreenLanternConfig.TOOL_KIT_COST,
 				"deploying the Tool Kit should spend its configured cost");
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == GreenLanternConfig.TOOL_KIT_SLOT_WEIGHT,
-				"the Tool Kit should occupy its configured slot weight");
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 1,
+				"one Tool Kit should be tracked");
 
 		long ordinaryPickaxes = player.getInventory().items.stream().filter(st -> st.getItem() == Items.DIAMOND_PICKAXE
 				&& !st.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)).count();
@@ -737,7 +727,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 
 		helper.assertTrue(countHardLightTools(player) == 0,
 				"dropping one tool should dismiss the whole kit and strip the remaining pieces too");
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == 0,
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 				"the Tool Kit construct should no longer be tracked once dismissed");
 
 		// Now simulate picking the dropped piece back up -- with no live kit behind it any more, the
@@ -772,7 +762,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 		}
 		GreenLanternConstructs.tick(helper.getLevel().getServer());
 
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == GreenLanternConfig.TOOL_KIT_SLOT_WEIGHT,
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 1,
 				"a tool held on the container cursor must still count -- the kit must not end just from a hotbar rearrange");
 		helper.succeed();
 	}
@@ -789,8 +779,8 @@ public class GreenLanternGameTests implements FabricGameTest {
 		GreenLanternConstructs.deploy(player, ConstructType.HARD_LIGHT_TOOLS); // second attempt
 		helper.assertTrue(GreenLantern.state(player).ringCharge == afterFirst,
 				"a second Tool Kit deploy must be refused outright and must not spend any charge");
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == GreenLanternConfig.TOOL_KIT_SLOT_WEIGHT,
-				"only one Tool Kit's worth of slot weight should be tracked, not two");
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).size() == 1,
+				"only one Tool Kit should be tracked, not two");
 		helper.succeed();
 	}
 
@@ -811,7 +801,7 @@ public class GreenLanternGameTests implements FabricGameTest {
 
 		helper.assertTrue(GreenLantern.state(player).ringCharge == before,
 				"a Tool Kit deploy that can't fit must be fully refunded, not partially granted");
-		helper.assertTrue(GreenLanternConstructs.activeWeight(player.getUUID()) == 0,
+		helper.assertTrue(GreenLanternConstructs.of(player.getUUID()).isEmpty(),
 				"a refused-for-space Tool Kit must not be tracked as an active construct");
 		helper.assertTrue(countHardLightTools(player) == 0, "no tools should have been granted at all");
 		long droppedItems = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,

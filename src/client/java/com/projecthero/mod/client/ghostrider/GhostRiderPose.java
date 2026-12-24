@@ -41,12 +41,16 @@ public final class GhostRiderPose {
 		float side = rightMain ? 1f : -1f;
 
 		if (s.transformed) {
-			if (player.getVehicle() instanceof HellCycleEntity) {
+			if (player.getVehicle() instanceof HellCycleEntity bike) {
 				// hands on the bars
 				pose(model.rightArm, 1f, -1.25f, 0.18f, 0f);
 				pose(model.leftArm, 1f, -1.25f, -0.18f, 0f);
 				pose(model.rightLeg, 1f, -1.2f, 0.25f, 0.15f);
 				pose(model.leftLeg, 1f, -1.2f, -0.25f, -0.15f);
+				if (bike.drifting() != 0) {
+					// the inside boot out on the ground
+					pose(bike.drifting() > 0 ? model.rightLeg : model.leftLeg, 1f, -0.75f, 0f, 0.75f * bike.drifting());
+				}
 			}
 			if (s.rushing) {
 				pose(model.rightArm, 1f, 0.9f, 0f, 0.25f);
@@ -122,9 +126,6 @@ public final class GhostRiderPose {
 				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.55f * t);
 				model.head.xRot = Mth.lerp(w, model.head.xRot, 0.35f * t);
 				model.hat.copyFrom(model.head);
-			}
-			case GhostRiderState.ANIM_SUMMON -> {
-				pose(fist, w, -2.9f, 0f, 0.2f * side);
 			}
 			default -> {
 			}

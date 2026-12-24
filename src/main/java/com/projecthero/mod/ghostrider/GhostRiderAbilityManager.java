@@ -93,7 +93,9 @@ public final class GhostRiderAbilityManager {
 			case SLOT_3 -> {
 				if (pressed) {
 					// (riding the bike Shift does not dismount -- PlayerMixin -- so Shift+X reaches here)
-					if (shift) {
+					if (shift && !GhostRiderAbilities.riding(player)) {
+						GhostRiderAbilities.rush(player);
+					} else if (shift) {
 						GhostRiderAbilities.sendCycleBack(player);
 					} else {
 						GhostRiderAbilities.cycleKey(player);
@@ -123,6 +125,8 @@ public final class GhostRiderAbilityManager {
 					GhostRiderChain.releaseGuard(player);
 				} else if (shift) {
 					GhostRiderAbilities.mark(player);
+				} else if (GhostRiderAbilities.riding(player)) {
+					GhostRiderAbilities.drift(player);
 				} else {
 					GhostRiderChain.guard(player);
 				}
@@ -132,15 +136,21 @@ public final class GhostRiderAbilityManager {
 		}
 	}
 
-	/** The two moves on one key: [plain, shift]. */
+	/** The two moves on one key on foot: [plain, shift]. */
 	public static String[] idsOf(AbilitySlot slot) {
+		return idsOf(slot, false);
+	}
+
+	/** The two moves on one key, on foot or on the Hell Cycle: [plain, shift]. */
+	public static String[] idsOf(AbilitySlot slot, boolean riding) {
 		return switch (slot) {
 			case SLOT_1 -> new String[] { GhostRiderAbilities.COMBO, GhostRiderAbilities.SHOTGUN };
 			case SLOT_2 -> new String[] { GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE };
-			case SLOT_3 -> new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.CYCLE_JUMP };
+			case SLOT_3 -> riding ? new String[] { GhostRiderAbilities.CYCLE_JUMP, GhostRiderAbilities.CYCLE }
+					: new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.RUSH };
 			case SLOT_4 -> new String[] { GhostRiderAbilities.STARE, GhostRiderAbilities.JUDGEMENT };
 			case SLOT_5 -> new String[] { GhostRiderAbilities.RUSH, GhostRiderAbilities.ERUPTION };
-			case SLOT_6 -> new String[] { GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
+			case SLOT_6 -> new String[] { riding ? GhostRiderAbilities.DRIFT : GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
 			default -> new String[0];
 		};
 	}
@@ -159,6 +169,7 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COOLDOWN;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COOLDOWN;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COOLDOWN;
+			case GhostRiderAbilities.DRIFT -> GhostRiderConfig.DRIFT_COOLDOWN;
 			default -> 0;
 		};
 	}
@@ -178,6 +189,7 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COST;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COST;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COST;
+			case GhostRiderAbilities.DRIFT -> GhostRiderConfig.DRIFT_COST;
 			default -> 0f;
 		};
 	}

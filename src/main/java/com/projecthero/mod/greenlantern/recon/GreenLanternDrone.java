@@ -98,8 +98,12 @@ public final class GreenLanternDrone {
 		deploy(p);
 	}
 
-	/** Shapes the drone at the shoulder. False (nothing spent) if the ring can't pay. */
+	/** Shapes the drone at the shoulder. False (nothing spent) if there is no construct point free or the ring can't pay. */
 	public static boolean deploy(ServerPlayer p) {
+		if (!com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.hasRoom(p,
+				com.projecthero.mod.greenlantern.construct.ConstructType.HARD_LIGHT_DRONE)) {
+			return false; // v0.18.11: the construct limit
+		}
 		if (!GreenLanternEnergy.spend(p, GreenLanternReconConfig.DRONE_COST)) {
 			GreenLanternEnergy.feedback(p, "message.projecthero.ability.low_charge");
 			return false;

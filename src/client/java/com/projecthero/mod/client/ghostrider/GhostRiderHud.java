@@ -93,11 +93,12 @@ public final class GhostRiderHud {
 		}
 		long now = mc.level.getGameTime();
 		boolean shift = p.isShiftKeyDown();
+		boolean riding = p.getVehicle() instanceof HellCycleEntity;
 		boolean blue = GhostRider.blue(p);
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
-			String[] ids = GhostRiderAbilityManager.idsOf(slot);
+			String[] ids = GhostRiderAbilityManager.idsOf(slot, riding);
 			if (ids.length == 0) {
 				continue;
 			}
@@ -127,7 +128,7 @@ public final class GhostRiderHud {
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : VanillaHud.ORDER) {
-				String[] ids = GhostRiderAbilityManager.idsOf(slot);
+				String[] ids = GhostRiderAbilityManager.idsOf(slot, riding);
 				if (ids.length > 0) {
 					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.ghost_rider.ability." + ids[0]),
 							ids.length > 1 ? Component.translatable("projecthero.ghost_rider.ability." + ids[1]) : null));

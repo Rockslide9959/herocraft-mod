@@ -20,7 +20,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
@@ -92,7 +91,19 @@ public class HellCycleRenderer extends EntityRenderer<HellCycleEntity> {
 	public void render(HellCycleEntity bike, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
 		pose.pushPose();
 		float bodyYaw = Mth.rotLerp(partial, bike.yRotO, bike.getYRot());
+		float up = bike.risen(partial);
+		if (up < 1f) {
+			// out of the ground nose first, dropping level at the end
+			float k = up * up * (3f - 2f * up);
+			pose.translate(0f, -1.7f * (1f - k), 0f);
+		}
 		pose.mulPose(Axis.YP.rotationDegrees(180f - bodyYaw));
+		if (up < 1f) {
+			pose.mulPose(Axis.XP.rotationDegrees(48f * Mth.sin((float) Math.PI * Math.min(1f, up * 1.05f)) * (1f - up * 0.4f)));
+		}
+		if (bike.drifting() != 0) {
+			pose.mulPose(Axis.ZP.rotationDegrees(-12f * bike.drifting()));
+		}
 		pose.scale(-1f, -1f, 1f);
 		pose.translate(0f, -1.501f, 0f);
 		float spin = Mth.lerp(partial, bike.wheelSpinO, bike.wheelSpin);
@@ -104,17 +115,18 @@ public class HellCycleRenderer extends EntityRenderer<HellCycleEntity> {
 		this.light.render(pose, buffers.getBuffer(RenderType.eyes(TEXTURE)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 		float age = bike.tickCount + partial;
 		if (bike.burning()) { // v0.16.5: a human rider's bike doesn't burn
-			renderWheelFire(pose, buffers, FRONT_Z, age, 0f);
-			renderWheelFire(pose, buffers, REAR_Z, age, 1.3f);
+			boolean blue = bike.getFirstPassenger() instanceof net.minecraft.world.entity.player.Player rider && com.projecthero.mod.ghostrider.GhostRider.blue(rider);
+			renderWheelFire(pose, buffers, FRONT_Z, age, 0f, blue);
+			renderWheelFire(pose, buffers, REAR_Z, age, 1.3f, blue);
 		}
 		pose.popPose();
 		super.render(bike, yaw, partial, pose, buffers, light);
 	}
 
 	/** A ring of fire tongues round one wheel, in the wheel's plane, flaring outward and licking upward. */
-	private static void renderWheelFire(PoseStack pose, MultiBufferSource buffers, float wheelZ, float age, float phase) {
-		TextureAtlasSprite f0 = ModelBakery.FIRE_0.sprite();
-		TextureAtlasSprite f1 = ModelBakery.FIRE_1.sprite();
+	private static void renderWheelFire(PoseStack pose, MultiBufferSource buffers, float wheelZ, float age, float phase, boolean blue) {
+		TextureAtlasSprite f0 = GhostRiderRender.fire(0, blue);
+		TextureAtlasSprite f1 = GhostRiderRender.fire(1, blue);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		Matrix4f m = pose.last().pose();
 		PoseStack.Pose last = pose.last();

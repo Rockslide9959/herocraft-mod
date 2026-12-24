@@ -1931,6 +1931,9 @@ public final class HeroPackGuide {
 							.append(Component.translatable(e.hold() ? "projecthero.guide.green_lantern.entry_hold" : "projecthero.guide.green_lantern.entry_tap")
 									.withStyle(ChatFormatting.DARK_GRAY)));
 					para(lines, e.descKey());
+					if (e.type() != null) {
+						lines.add(greenLanternNumbers(e.type())); // v0.18.11: points, cost, upkeep and cooldown, straight from the code
+					}
 				}
 			}
 			blank(lines);
@@ -2555,9 +2558,9 @@ public final class HeroPackGuide {
 			}
 			head(lines, "projecthero.guide.ghost_rider.controls");
 			for (String[] row : new String[][] { { "R", "chain_combo" }, { "Hold R", "hellfire_breath" }, { "Shift+R", "hellfire_shotgun" },
-					{ "G", "chain_hook" }, { "Shift+G", "chain_cyclone" }, { "X", "hell_cycle" }, { "X (riding)", "cycle_jump" },
+					{ "G", "chain_hook" }, { "Shift+G", "chain_cyclone" }, { "X", "hell_cycle" }, { "Shift+X", "hellfire_rush" }, { "X (riding)", "cycle_jump" },
 					{ "Z", "penance_stare" }, { "Shift+Z", "judgement_day" }, { "V", "hellfire_rush" }, { "Shift+V", "hellfire_eruption" },
-					{ "Hold C", "chain_guard" }, { "Shift+C", "judgement_mark" } }) {
+					{ "Hold C", "chain_guard" }, { "C (riding)", "hell_drift" }, { "Shift+C", "judgement_mark" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.ghost_rider.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 				para(lines, "projecthero.ghost_rider.ability." + row[1] + ".desc");
@@ -4773,6 +4776,28 @@ public final class HeroPackGuide {
 			}
 		}
 		return false;
+	}
+
+	/** v0.18.11: "2 points, 60 charge + 3 a second, 20 s cooldown after it ends" for a Green Lantern construct. */
+	private static Component greenLanternNumbers(com.projecthero.mod.greenlantern.construct.ConstructType t) {
+		String k = "projecthero.guide.green_lantern.numbers.";
+		net.minecraft.network.chat.MutableComponent out = Component.literal("  ").append(t.points() == 0 ? Component.translatable(k + "free")
+				: Component.translatable(t.points() == 1 ? k + "point" : k + "points", t.points()));
+		String cost = net.minecraft.util.Mth.ceil(t.initialCost()) + "";
+		if (t == com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_CANNON) {
+			cost += "-" + net.minecraft.util.Mth.ceil(com.projecthero.mod.greenlantern.GreenLanternConfig.CANNON_COST_MAX);
+		}
+		out.append(", ").append(Component.translatable(k + "cost", cost));
+		if (t.upkeepPerSec() > 0f) {
+			float u = t.upkeepPerSec();
+			out.append(Component.translatable(k + "upkeep", u == Math.round(u) ? String.valueOf(Math.round(u)) : String.valueOf(u)));
+		}
+		int cd = com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.fullCooldown(t);
+		if (cd > 0) {
+			out.append(", ").append(Component.translatable(com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.coolsAfterItEnds(t)
+					? k + "cooldown_after" : k + "cooldown", cd / 20));
+		}
+		return out.withStyle(ChatFormatting.DARK_GREEN);
 	}
 
 	private static void para(List<Component> lines, String key) {

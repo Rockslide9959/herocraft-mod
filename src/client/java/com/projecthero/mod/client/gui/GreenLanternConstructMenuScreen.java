@@ -551,6 +551,13 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 			float sc = Math.max(0.6f, titleRoom / (float) this.font.width(title));
 			small(g, title, titleX, panelY + 11, MINT, sc);
 		}
+		// v0.18.11: the construct points in use, between the title and the rank
+		com.projecthero.mod.greenlantern.data.GreenLanternPoints pts = points();
+		Component used = Component.translatable("screen.projecthero.gl_menu.points_used", pts.used(), GreenLanternConfig.CONSTRUCT_POINTS);
+		int uw = this.font.width(used);
+		if (this.font.width(title) + 10 + uw <= titleRoom) {
+			g.drawString(this.font, used, barX - 8 - uw, panelY + 10, pts.free() == 0 ? RED : PALE, false);
+		}
 		// rank: name over a glowing XP bar
 		int rw = this.font.width(rankName);
 		if (rw <= barW) {
@@ -661,6 +668,18 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 		gridBar.renderGlass(g, 0xFF35F075, mouseX, mouseY);
 	}
 
+	/** v0.18.11: this Lantern's construct points. */
+	private com.projecthero.mod.greenlantern.data.GreenLanternPoints points() {
+		return this.minecraft == null || this.minecraft.player == null ? com.projecthero.mod.greenlantern.data.GreenLanternPoints.EMPTY
+				: this.minecraft.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.GREEN_LANTERN_POINTS, com.projecthero.mod.greenlantern.data.GreenLanternPoints.EMPTY);
+	}
+
+	/** v0.18.11: ticks left on a construct's cooldown, 0 for the ring moves (the HUD's own key boxes show those). */
+	private int cooling(Entry e) {
+		return e.type() == null || this.minecraft == null || this.minecraft.player == null ? 0
+				: com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.cooldownRemainingFor(this.minecraft.player, e.type());
+	}
+
 	private void drawCard(GuiGraphics g, GreenLanternState s, Entry e, int x, int y, float h, boolean sel, long now) {
 		int size = card;
 		float lit = Math.max(h, sel ? 0.55f : 0f);
@@ -690,6 +709,26 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 			// a small gold "hold" notch in the top-left corner
 			g.fill(x + 2, y + 2, x + 5, y + 3, GOLD);
 			g.fill(x + 2, y + 2, x + 3, y + 5, GOLD);
+		}
+		// v0.18.11: a pip per construct point along the top right, red when it does not fit right now
+		if (e.type() != null && e.type().points() > 0) {
+			int pip = size >= 30 ? 3 : 2;
+			int pc = points().blocks(e.type()) ? RED : MINT;
+			for (int k = 0; k < e.type().points(); k++) {
+				int px = x + size - 2 - pip - k * (pip + 1);
+				g.fill(px, y + 2, px + pip, y + 2 + pip, pc);
+			}
+		}
+		// v0.18.11: cooling down -- the card goes dark from the top and counts the seconds
+		int left = cooling(e);
+		if (left > 0) {
+			int full = Math.max(left, com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.fullCooldown(e.type()));
+			g.fill(x + 1, y + 1, x + size - 1, y + 1 + Math.round((size - 2) * (left / (float) full)), 0xA0000804);
+			String secs = left >= 1200 ? (left + 1199) / 1200 + "m" : String.valueOf((left + 19) / 20);
+			g.pose().pushPose();
+			g.pose().translate(0f, 0f, 40f);
+			g.drawString(this.font, secs, x + (size - this.font.width(secs)) / 2 + 1, y + (size - 8) / 2, 0xFFFFFFFF, true);
+			g.pose().popPose();
 		}
 		List<String> keys = GreenLanternBinding.keysOf(s, e.id());
 		if (!keys.isEmpty()) {
@@ -787,9 +826,15 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 		if (upkeep > 0f) {
 			y = stat(g, x, y, w, "upkeep", Component.translatable("screen.projecthero.gl_menu.value.per_sec", fmt(upkeep * costMult)), AQUA);
 		}
-		int cd = cooldownTicks(d);
-		y = stat(g, x, y, w, "cooldown", cd > 0 ? Component.translatable("screen.projecthero.gl_menu.value.seconds", fmt(cd / 20f))
-				: Component.translatable("screen.projecthero.gl_menu.value.none"), AQUA);
+		int left = cooling(d);
+		y = stat(g, x, y, w, "cooldown", left > 0 ? Component.translatable("hud.projecthero.green_lantern.cooldown_short", (left + 19) / 20)
+				: cooldownText(d), left > 0 ? RED : AQUA);
+		if (d.type() != null) {
+			com.projecthero.mod.greenlantern.data.GreenLanternPoints pts = points();
+			y = stat(g, x, y, w, "points", d.type().points() == 0 ? Component.translatable("screen.projecthero.gl_menu.value.none")
+					: Component.translatable("screen.projecthero.gl_menu.value.points", d.type().points(), pts.free()),
+					pts.blocks(d.type()) ? RED : AQUA);
+		}
 		List<String> keys = GreenLanternBinding.keysOf(s, d.id());
 		Component kv;
 		if (keys.isEmpty()) {
@@ -828,7 +873,7 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 	private int stat(GuiGraphics g, int x, int y, int w, String label, Component value, int color) {
 		Component l = Component.translatable("screen.projecthero.gl_menu.stat." + label);
 		int lw = 0;
-		for (String k : new String[] { "use", "cost", "upkeep", "cooldown", "keys" }) {
+		for (String k : new String[] { "use", "cost", "upkeep", "cooldown", "points", "keys" }) {
 			lw = Math.max(lw, this.font.width(Component.translatable("screen.projecthero.gl_menu.stat." + k)));
 		}
 		int vx = x + 6 + lw + 6;
@@ -1065,6 +1110,15 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 		if (upkeep > 0f) {
 			out.add(Component.translatable("screen.projecthero.gl_menu.upkeep", fmt(upkeep * costMult)).withStyle(ChatFormatting.AQUA));
 		}
+		if (cooldownTicks(e) > 0) {
+			out.addAll(TooltipWrap.wrap(this.font, Component.translatable("screen.projecthero.gl_menu.cooldown", cooldownText(e))
+					.withStyle(ChatFormatting.AQUA)));
+		}
+		if (e.type() != null && e.type().points() > 0) {
+			com.projecthero.mod.greenlantern.data.GreenLanternPoints pts = points();
+			out.addAll(TooltipWrap.wrap(this.font, Component.translatable("screen.projecthero.gl_menu.points", e.type().points(), pts.free())
+					.withStyle(pts.blocks(e.type()) ? ChatFormatting.RED : ChatFormatting.AQUA)));
+		}
 		List<String> keys = GreenLanternBinding.keysOf(s, e.id());
 		if (!keys.isEmpty()) {
 			StringBuilder sb = new StringBuilder();
@@ -1128,21 +1182,20 @@ public final class GreenLanternConstructMenuScreen extends Screen {
 		};
 	}
 
+	/** v0.18.11: "8 s", "30 s after it ends" or "None". */
+	private static Component cooldownText(Entry e) {
+		int cd = cooldownTicks(e);
+		if (cd <= 0) {
+			return Component.translatable("screen.projecthero.gl_menu.value.none");
+		}
+		return Component.translatable(e.type() != null && com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.coolsAfterItEnds(e.type())
+				? "screen.projecthero.gl_menu.value.seconds_after" : "screen.projecthero.gl_menu.value.seconds", fmt(cd / 20f));
+	}
+
 	/** The cooldown (ticks) an entry starts after use (or, for the shield, dome and turret, after it ends); 0 = none. */
 	private static int cooldownTicks(Entry e) {
 		if (e.type() != null) {
-			return switch (e.type().name()) {
-				case "SENTRY_TURRET" -> GreenLanternConfig.TURRET_COOLDOWN_TICKS;
-				case "HARD_LIGHT_WALL" -> GreenLanternConfig.WALL_COOLDOWN_TICKS;
-				case "BATTERING_RAM" -> GreenLanternConfig.RAM_COOLDOWN_TICKS;
-				case "RESCUE_TETHER" -> GreenLanternConfig.TETHER_COOLDOWN_TICKS;
-				case "BUZZSAW" -> GreenLanternConfig.BUZZSAW_COOLDOWN_TICKS;
-				case "ANVIL_DROP" -> GreenLanternConfig.ANVIL_COOLDOWN_TICKS;
-				case "CHAIN_SNARE" -> GreenLanternConfig.CHAINS_COOLDOWN_TICKS;
-				case "EMERALD_WARRIOR" -> GreenLanternConfig.WARRIOR_COOLDOWN_TICKS;
-				case "SNIPER_RIFLE" -> GreenLanternConfig.SNIPER_COOLDOWN_TICKS;
-				default -> 0;
-			};
+			return com.projecthero.mod.greenlantern.construct.GreenLanternConstructs.fullCooldown(e.type());
 		}
 		return switch (e.id()) {
 			case GreenLanternBinding.RING_BOLT -> GreenLanternConfig.BOLT_COOLDOWN_TICKS;

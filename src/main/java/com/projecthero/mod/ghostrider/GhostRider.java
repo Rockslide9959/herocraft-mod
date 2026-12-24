@@ -232,7 +232,7 @@ public final class GhostRider {
 	}
 
 	/** The particle his fire is made of right now. */
-	static net.minecraft.core.particles.SimpleParticleType flame(Player player) {
+	public static net.minecraft.core.particles.SimpleParticleType flame(Player player) {
 		return blue(player) ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
 	}
 

@@ -112,6 +112,9 @@ public final class GreenLanternArsenal {
 		List<HardLightConstructEntity> list = LIVE.remove(owner);
 		if (list != null) {
 			for (HardLightConstructEntity e : list) {
+				if (e.getServer() != null) {
+					ended(e.getServer().getPlayerList().getPlayer(owner), e); // v0.18.11: the jet / dragon cooldown
+				}
 				if (!e.isRemoved()) {
 					dissolve(e);
 					e.discard();
@@ -152,6 +155,78 @@ public final class GreenLanternArsenal {
 		LIVE.computeIfAbsent(owner.getUUID(), k -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(e);
 	}
 
+	// ---------------------------------------------------------------- cooldowns (v0.18.11)
+
+	/** Each construct's own cooldown id, null if it has none (the utility ones: Mirror Shield, Grappling Claw, Emerald Mace). */
+	public static String cooldownIdFor(ConstructType type) {
+		if (type == ConstructType.HARD_LIGHT_MECH) {
+			return com.projecthero.mod.greenlantern.mech.GreenLanternMechConfig.COOLDOWN_ID;
+		}
+		return cooldownTicksFor(type) > 0 ? "construct_" + type.name().toLowerCase(java.util.Locale.ROOT) : null;
+	}
+
+	/** Starts after a use that went off; for the Fighter Jet and the Emerald Dragon, once they are gone. 0 = none. */
+	public static int cooldownTicksFor(ConstructType type) {
+		return switch (type) {
+			case BOXING_GLOVE -> GreenLanternConfig.GLOVE_COOLDOWN_TICKS;
+			case FLY_SWATTER -> GreenLanternConfig.SWATTER_COOLDOWN_TICKS;
+			case CATAPULT -> GreenLanternConfig.CATAPULT_COOLDOWN_TICKS;
+			case EMERALD_TENTACLES -> GreenLanternConfig.TENTACLES_COOLDOWN_TICKS;
+			case WRECKING_BALL -> GreenLanternConfig.WRECKING_COOLDOWN_TICKS;
+			case EMERALD_CANNON -> GreenLanternConfig.CANNON_COOLDOWN_TICKS;
+			case EMERALD_BOW -> GreenLanternConfig.BOW_COOLDOWN_TICKS;
+			case BULLDOZER -> GreenLanternConfig.DOZER_COOLDOWN_TICKS;
+			case BEAR_TRAP -> GreenLanternConfig.TRAP_COOLDOWN_TICKS;
+			case MED_BAY -> GreenLanternConfig.MEDBAY_COOLDOWN_TICKS;
+			case FIGHTER_JET -> GreenLanternConfig.JET_COOLDOWN_TICKS;
+			case EMERALD_DRAGON -> GreenLanternConfig.DRAGON_COOLDOWN_TICKS;
+			default -> 0;
+		};
+	}
+
+	/** Whether {@code type} is off its cooldown; if not, tells the player the seconds left. */
+	private static boolean ready(ServerPlayer p, ConstructType type) {
+		reap(p);
+		String id = cooldownIdFor(type);
+		return id == null || GreenLanternConstructAttacks.ready(p, id);
+	}
+
+	/** Pays for a use of {@code type}, and only if that worked starts its cooldown. */
+	private static boolean payAndCool(ServerPlayer p, ConstructType type, float cost) {
+		if (!pay(p, cost)) {
+			return false;
+		}
+		GreenLantern.triggerCooldown(p, cooldownIdFor(type), cooldownTicksFor(type));
+		return true;
+	}
+
+	/** A Fighter Jet or Emerald Dragon that is gone (timer, empty ring, N, death, logout, world change) starts its cooldown. */
+	private static void ended(ServerPlayer p, HardLightConstructEntity e) {
+		ConstructType type = e.shape() == Shape.JET ? ConstructType.FIGHTER_JET
+				: e.shape() == Shape.DRAGON ? ConstructType.EMERALD_DRAGON : null;
+		if (type != null && p != null && GreenLantern.hasPower(p)) {
+			GreenLantern.triggerCooldown(p, cooldownIdFor(type), cooldownTicksFor(type));
+		}
+	}
+
+	/** Drops what is gone from the live list. */
+	private static void reap(ServerPlayer p) {
+		List<HardLightConstructEntity> list = LIVE.get(p.getUUID());
+		if (list == null) {
+			return;
+		}
+		for (HardLightConstructEntity e : list) {
+			if (e.isRemoved()) {
+				ended(p, e);
+			}
+		}
+		list.removeIf(Entity::isRemoved);
+	}
+
+	private static boolean room(ServerPlayer p, ConstructType type) {
+		return com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.hasRoom(p, type);
+	}
+
 	// ---------------------------------------------------------------- deploy (tap constructs)
 
 	public static void deploy(ServerPlayer p, ConstructType type) {
@@ -159,6 +234,9 @@ public final class GreenLanternArsenal {
 			// a tap (Quick Deploy, the old wheel) on a hold construct: a short hold that lets go by itself
 			holdStart(p, type);
 			com.projecthero.mod.greenlantern.bind.GreenLanternBindings.spawnOnceRelease(p, type);
+			return;
+		}
+		if (type != ConstructType.HARD_LIGHT_MECH && !ready(p, type)) { // v0.18.11 (the mech checks its own)
 			return;
 		}
 		switch (type) {
@@ -183,7 +261,7 @@ public final class GreenLanternArsenal {
 	// ---- Boxing Glove
 
 	private static void boxingGlove(ServerPlayer p) {
-		if (!pay(p, GreenLanternConfig.GLOVE_COST)) {
+		if (!payAndCool(p, ConstructType.BOXING_GLOVE, GreenLanternConfig.GLOVE_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -215,7 +293,7 @@ public final class GreenLanternArsenal {
 			GreenLanternEnergy.feedback(p, "message.projecthero.ability.invalid_target");
 			return;
 		}
-		if (!pay(p, GreenLanternConfig.SWATTER_COST)) {
+		if (!payAndCool(p, ConstructType.FLY_SWATTER, GreenLanternConfig.SWATTER_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -252,7 +330,7 @@ public final class GreenLanternArsenal {
 
 	private static void catapult(ServerPlayer p) {
 		Vec3 target = AbilityHelpers.aimPoint(p, GreenLanternConfig.CATAPULT_RANGE);
-		if (!pay(p, GreenLanternConfig.CATAPULT_COST)) {
+		if (!payAndCool(p, ConstructType.CATAPULT, GreenLanternConfig.CATAPULT_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -313,7 +391,7 @@ public final class GreenLanternArsenal {
 			GreenLanternEnergy.feedback(p, "message.projecthero.green_lantern.no_targets");
 			return;
 		}
-		if (!pay(p, GreenLanternConfig.TENTACLES_COST)) {
+		if (!payAndCool(p, ConstructType.EMERALD_TENTACLES, GreenLanternConfig.TENTACLES_COST)) {
 			return;
 		}
 		foes.sort(Comparator.comparingDouble(x -> x.distanceToSqr(p)));
@@ -365,7 +443,7 @@ public final class GreenLanternArsenal {
 	// ---- Wrecking Ball
 
 	private static void wreckingBall(ServerPlayer p) {
-		if (first(p.getUUID(), Shape.WRECKING_BALL) != null || !pay(p, GreenLanternConfig.WRECKING_COST)) {
+		if (first(p.getUUID(), Shape.WRECKING_BALL) != null || !payAndCool(p, ConstructType.WRECKING_BALL, GreenLanternConfig.WRECKING_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -406,7 +484,7 @@ public final class GreenLanternArsenal {
 	// ---- Bulldozer
 
 	private static void bulldozer(ServerPlayer p) {
-		if (!pay(p, GreenLanternConfig.DOZER_COST)) {
+		if (!payAndCool(p, ConstructType.BULLDOZER, GreenLanternConfig.DOZER_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -472,13 +550,16 @@ public final class GreenLanternArsenal {
 			GreenLanternEnergy.feedback(p, "message.projecthero.green_lantern.trap_limit");
 			return;
 		}
+		if (!room(p, ConstructType.BEAR_TRAP)) {
+			return;
+		}
 		BlockHitResult bh = AbilityHelpers.raycastBlock(p, GreenLanternConfig.TRAP_RANGE);
 		Vec3 spot = bh.getType() == HitResult.Type.MISS ? null : groundUnder(p, bh.getLocation().add(0, 0.1, 0));
 		if (spot == null) {
 			GreenLanternEnergy.feedback(p, "message.projecthero.ability.invalid_target");
 			return;
 		}
-		if (!pay(p, GreenLanternConfig.TRAP_COST)) {
+		if (!payAndCool(p, ConstructType.BEAR_TRAP, GreenLanternConfig.TRAP_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -569,6 +650,9 @@ public final class GreenLanternArsenal {
 			GreenLanternEnergy.feedback(p, "message.projecthero.green_lantern.already_out");
 			return;
 		}
+		if (!room(p, ConstructType.FIGHTER_JET)) {
+			return;
+		}
 		Vec3 aim = AbilityHelpers.aimPoint(p, 48.0);
 		Vec3 ground = groundUnder(p, aim);
 		Vec3 centre = ground != null ? ground : aim;
@@ -617,7 +701,7 @@ public final class GreenLanternArsenal {
 			GreenLanternEnergy.feedback(p, "message.projecthero.green_lantern.already_out");
 			return;
 		}
-		if (!pay(p, GreenLanternConfig.DRAGON_COST)) {
+		if (!room(p, ConstructType.EMERALD_DRAGON) || !pay(p, GreenLanternConfig.DRAGON_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -693,7 +777,7 @@ public final class GreenLanternArsenal {
 			sound(p.serverLevel(), p.position(), SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.4f);
 			return;
 		}
-		if (!pay(p, GreenLanternConfig.MACE_COST)) {
+		if (!room(p, ConstructType.EMERALD_MACE) || !pay(p, GreenLanternConfig.MACE_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -743,8 +827,11 @@ public final class GreenLanternArsenal {
 	// ---- Med Bay
 
 	private static void medBay(ServerPlayer p) {
+		if (!room(p, ConstructType.MED_BAY)) {
+			return;
+		}
 		Vec3 spot = groundUnder(p, p.position().add(0, 0.5, 0));
-		if (!pay(p, GreenLanternConfig.MEDBAY_COST)) {
+		if (!payAndCool(p, ConstructType.MED_BAY, GreenLanternConfig.MEDBAY_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -785,11 +872,14 @@ public final class GreenLanternArsenal {
 		if (HOLDS.containsKey(p.getUUID())) {
 			return;
 		}
+		if (!ready(p, type)) {
+			return; // v0.18.11: no charging a Cannon / drawing a Bow that is still cooling down
+		}
 		if (type == ConstructType.MIRROR_SHIELD && !pay(p, GreenLanternConfig.MIRROR_COST)) {
 			return;
 		}
-		if (type != ConstructType.MIRROR_SHIELD && !GreenLanternEnergy.canSpend(p, type == ConstructType.EMERALD_CANNON
-				? GreenLanternConfig.CANNON_COST_MIN : GreenLanternConfig.BOW_COST)) {
+		if (type != ConstructType.MIRROR_SHIELD && !GreenLanternEnergy.canAfford(p, type == ConstructType.EMERALD_CANNON
+				? cannonCost(CANNON_MIN_CHARGE) : GreenLanternConfig.BOW_COST)) {
 			GreenLanternEnergy.feedback(p, "message.projecthero.ability.low_charge");
 			return;
 		}
@@ -818,7 +908,7 @@ public final class GreenLanternArsenal {
 		}
 		long held = p.level().getGameTime() - h.since();
 		switch (type) {
-			case EMERALD_CANNON -> fireCannon(p, Mth.clamp(held / (float) GreenLanternConfig.CANNON_FULL_CHARGE_TICKS, 0.15f, 1f));
+			case EMERALD_CANNON -> fireCannon(p, Mth.clamp(held / (float) GreenLanternConfig.CANNON_FULL_CHARGE_TICKS, CANNON_MIN_CHARGE, 1f));
 			case EMERALD_BOW -> fireBow(p, Mth.clamp(held / (float) GreenLanternConfig.BOW_DRAW_TICKS, 0.3f, 1f));
 			default -> sound(p.serverLevel(), p.position(), SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.6f);
 		}
@@ -834,9 +924,15 @@ public final class GreenLanternArsenal {
 		return Mth.clamp((p.level().getGameTime() - h.since()) / (float) full, 0f, 1f);
 	}
 
+	/** The charge the quickest tap counts as. */
+	private static final float CANNON_MIN_CHARGE = 0.15f;
+
+	private static float cannonCost(float charge) {
+		return Mth.lerp(charge, GreenLanternConfig.CANNON_COST_MIN, GreenLanternConfig.CANNON_COST_MAX);
+	}
+
 	private static void fireCannon(ServerPlayer p, float charge) {
-		float cost = Mth.lerp(charge, GreenLanternConfig.CANNON_COST_MIN, GreenLanternConfig.CANNON_COST_MAX);
-		if (!pay(p, cost)) {
+		if (!payAndCool(p, ConstructType.EMERALD_CANNON, cannonCost(charge))) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -864,7 +960,7 @@ public final class GreenLanternArsenal {
 	}
 
 	private static void fireBow(ServerPlayer p, float draw) {
-		if (!pay(p, GreenLanternConfig.BOW_COST)) {
+		if (!payAndCool(p, ConstructType.EMERALD_BOW, GreenLanternConfig.BOW_COST)) {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
@@ -962,7 +1058,7 @@ public final class GreenLanternArsenal {
 		}
 		List<HardLightConstructEntity> list = LIVE.get(p.getUUID());
 		if (list != null) {
-			list.removeIf(Entity::isRemoved);
+			reap(p); // v0.18.11: a jet / dragon that ended starts its cooldown
 			for (HardLightConstructEntity e : list) {
 				float upkeep = switch (e.shape()) {
 					case JET -> GreenLanternConfig.JET_UPKEEP_PER_SEC;

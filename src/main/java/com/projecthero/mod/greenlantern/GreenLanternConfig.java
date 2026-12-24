@@ -217,9 +217,13 @@ public final class GreenLanternConfig {
 
 	// ---------------- constructs (generic) ----------------
 
-	// v0.11.7: the weighted-slot cap is gone outright -- explicit user request ("remove construct
-	// limit"). ConstructType#slotWeight() values are kept (still read by the HUD/accounting helpers)
-	// but nothing compares the total against a ceiling any more.
+	// v0.18.11 (user: "Green lantern needs to be balanced"): attack constructs cost about three times what they did, upkeep
+	// included; building / utility constructs, flight, the shields, R / G and the mech keep their costs, and so does all damage.
+	/**
+	 * v0.18.11 (user): the construct limit. Each construct that stays out holds {@code ConstructType#points()} of these until it
+	 * ends -- see {@code GreenLanternConstructLimit}. (v0.11.7 had removed the old limit.)
+	 */
+	public static final int CONSTRUCT_POINTS = 6;
 	public static final double CONSTRUCT_PLACE_RANGE = 24.0;
 	public static final double CONSTRUCT_OWNER_OUTLINE_RANGE = 48.0;
 	public static final int CONSTRUCT_WHEEL_HOLD_TICKS = 10; // 0.5s
@@ -235,7 +239,7 @@ public final class GreenLanternConfig {
 	/** v0.11.7: deploying now just equips the stance for free -- press C again (while it's the active
 	 *  instance) to toggle the blade itself on, which is what actually costs anything. */
 	public static final float ENERGY_BLADE_COST = 0f;
-	public static final float ENERGY_BLADE_UPKEEP_PER_SEC = 2f; // only drains while toggled on
+	public static final float ENERGY_BLADE_UPKEEP_PER_SEC = 6f; // only drains while toggled on
 	public static final float ENERGY_BLADE_DAMAGE = 9f; // v0.17.1 balance: -30% (was 13) -- v0.14.3: was 9
 	public static final double ENERGY_BLADE_REACH = 2.8;
 
@@ -251,20 +255,17 @@ public final class GreenLanternConfig {
 	public static final int CAGE_MAX_INTERIOR_WIDTH = 3;
 	public static final int CAGE_MAX_INTERIOR_HEIGHT = 4;
 
-	public static final float TURRET_COST = 20f;
-	public static final float TURRET_UPKEEP_PER_SEC = 1f;
+	public static final float TURRET_COST = 60f;
+	public static final float TURRET_UPKEEP_PER_SEC = 3f;
 	public static final float TURRET_DAMAGE = 6.5f; // v0.17.1 balance: -30% (was 9) -- v0.17.1: was 7 (v0.14.3: was 4)
 	public static final int TURRET_FIRE_INTERVAL_TICKS = 10; // 2 shots/sec
 	public static final double TURRET_TARGET_RADIUS = 20.0;
 	public static final int TURRET_MAX_DURATION_TICKS = 12 * 20;
 	public static final int TURRET_COOLDOWN_TICKS = 20 * 20;
-	/** v0.11.7: a hard per-player cap on live turrets specifically -- separate from the (now removed) generic
-	 *  construct-slot limit. v0.11.8: cut from 10 to 5 -- explicit user request. */
-	public static final int TURRET_MAX_LIVE = 5;
 	/** v0.13.21: the turret's hard-light core floats this far above the spot it was placed on. */
 	public static final double TURRET_HOVER_HEIGHT = 1.25;
 
-	public static final float RAM_COST = 20f;
+	public static final float RAM_COST = 60f;
 	public static final float RAM_DAMAGE = 14f; // v0.17.1 balance: -30% (was 20) -- v0.14.3: was 12
 	public static final double RAM_DISTANCE = 16.0;
 	/** v0.13.21: the ram head now actually travels out to {@link #RAM_DISTANCE} (blocks per tick) instead of an instant hit-scan. */
@@ -290,7 +291,6 @@ public final class GreenLanternConfig {
 	/** v0.11.7: its own placement range (was the generic 24) -- explicit user request. */
 	public static final double PLATFORM_RANGE = 30.0;
 	public static final int PLATFORM_MAX_DURATION_TICKS = 20 * 20;
-	public static final int PLATFORM_SLOT_WEIGHT = 4;
 	/**
 	 * v0.13.21: deploying a Platform while falling and looking down past this pitch (degrees) catches you -- it forms
 	 * right under your feet instead of wherever the aim ray happened to land far below.
@@ -304,7 +304,6 @@ public final class GreenLanternConfig {
 	public static final int BRIDGE_LENGTH = 20;
 	public static final int BRIDGE_WIDTH = 3;
 	public static final int BRIDGE_MAX_DURATION_TICKS = 30 * 20;
-	public static final int BRIDGE_SLOT_WEIGHT = 2;
 
 	/** v0.11.7: 3 blocks wide, flat 20-energy deploy + 1/sec -- explicit user request. */
 	public static final float RAMP_COST = 20f;
@@ -312,7 +311,6 @@ public final class GreenLanternConfig {
 	public static final int RAMP_WIDTH = 3;
 	public static final int RAMP_MAX_SEGMENTS = 12;
 	public static final int RAMP_MAX_DURATION_TICKS = 30 * 20;
-	public static final int RAMP_SLOT_WEIGHT = 2;
 
 	/** v0.11.7: same free-to-equip/pay-while-on model as Energy Blade -- explicit user request. */
 	public static final float DRILL_START_COST = 0f;
@@ -320,21 +318,18 @@ public final class GreenLanternConfig {
 	public static final double DRILL_REACH = 5.0;
 	/** v0.12.31: the drill breaks a 2x2 path once every 0.5 s. */
 	public static final int DRILL_INTERVAL_TICKS = 10;
-	public static final int DRILL_SLOT_WEIGHT = 1;
 
 	/** v0.11.7: 1 to deploy, 1 charge every 5 seconds (0.2/sec) to maintain -- explicit user request. */
 	public static final float LANTERN_LIGHT_COST = 1f;
 	public static final float LANTERN_LIGHT_UPKEEP_PER_SEC = 0.2f;
 	/** v0.15.9: 0 = no time limit -- the ring light stays on until toggled off (its upkeep still drains). */
 	public static final int LANTERN_LIGHT_MAX_DURATION_TICKS = 0;
-	public static final int LANTERN_LIGHT_SLOT_WEIGHT = 1;
 
 	public static final float BUBBLE_COST = 90f;
 	public static final float BUBBLE_UPKEEP_PER_SEC = 7f;
 	/** v0.11.7: big enough to cover a small room, up from 2.5 -- explicit user request. */
 	public static final double BUBBLE_RADIUS = 8.0;
 	public static final int BUBBLE_MAX_DURATION_TICKS = 30 * 20;
-	public static final int BUBBLE_SLOT_WEIGHT = 2;
 
 	// v0.11.5: Rescue Tether is now a grab (not a standing construct) -- see
 	// GreenLanternConstructs#rescueGrab. No upkeep or slot weight.
@@ -359,7 +354,6 @@ public final class GreenLanternConfig {
 	public static final float CARRY_PLATFORM_UPKEEP_PER_SEC = 1f;
 	/** v0.14.1, explicit user request: no time limit -- the platform stays until dismissed (Shift+C) or the charge runs out. */
 	public static final int CARRY_PLATFORM_MAX_DURATION_TICKS = 0;
-	public static final int CARRY_PLATFORM_SLOT_WEIGHT = 3;
 	/** v0.11.10: 24, up from 8 -- explicit user request ("track the players aim much quicker"). */
 	public static final double CARRY_PLATFORM_SPEED_CAP_BPS = 24.0;
 
@@ -446,7 +440,6 @@ public final class GreenLanternConfig {
 	/** v0.11.4: Hard-Light Tool Kit -- a diamond pickaxe/axe/shovel, dismiss-only (dropping any one ends it). */
 	public static final float TOOL_KIT_COST = 60f;
 	public static final float TOOL_KIT_UPKEEP_PER_SEC = 3f;
-	public static final int TOOL_KIT_SLOT_WEIGHT = 2;
 
 	// ---------------- v0.17.1: survival constructs (GreenLanternSurvival) ----------------
 
@@ -492,12 +485,11 @@ public final class GreenLanternConfig {
 	 * v0.16.1 -- the Sniper Rifle construct (the wheel, C): a hard-light rifle in the ring hand. C forms it (and puts it
 	 * away again); right-click scopes in, holding attack charges a shot and letting go fires a hit-scan bolt.
 	 */
-	public static final float SNIPER_FORM_COST = 20f;
+	public static final float SNIPER_FORM_COST = 60f;
 	/** While the rifle is out. */
-	public static final float SNIPER_UPKEEP_PER_SEC = 1f;
-	public static final int SNIPER_SLOT_WEIGHT = 1;
+	public static final float SNIPER_UPKEEP_PER_SEC = 3f;
 	/** Ring Charge per shot (full or not). */
-	public static final float SNIPER_SHOT_COST = 25f;
+	public static final float SNIPER_SHOT_COST = 75f;
 	/** A fully charged bolt; the Oath multiplier applies on top. */
 	public static final float SNIPER_DAMAGE = 16f; // v0.17.1 balance: -30% (was 22)
 	/** An uncharged (tapped) shot does this fraction of {@link #SNIPER_DAMAGE}, rising to all of it over the charge. */
@@ -533,7 +525,7 @@ public final class GreenLanternConfig {
 	public static final int HAND_COOLDOWN_TICKS = 10 * 20;
 
 	/** Construct: Buzzsaw -- a thrown spinning saw that ricochets between enemies, then comes back. */
-	public static final float BUZZSAW_COST = 35f;
+	public static final float BUZZSAW_COST = 105f;
 	public static final float BUZZSAW_DAMAGE = 10f; // v0.17.1 balance: -30% (was 14)
 	public static final int BUZZSAW_BOUNCES = 5;
 	public static final double BUZZSAW_RANGE = 30.0;
@@ -542,7 +534,7 @@ public final class GreenLanternConfig {
 	public static final int BUZZSAW_COOLDOWN_TICKS = 6 * 20;
 
 	/** Construct: Anvil Drop -- a giant hard-light anvil falls on the aimed spot. */
-	public static final float ANVIL_COST = 60f;
+	public static final float ANVIL_COST = 180f;
 	public static final float ANVIL_CENTER_DAMAGE = 24f; // v0.17.1 balance: -30% (was 34)
 	public static final float ANVIL_OUTER_DAMAGE = 13f; // v0.17.1 balance: -30% (was 18)
 	public static final double ANVIL_RADIUS = 4.5;
@@ -551,13 +543,13 @@ public final class GreenLanternConfig {
 	public static final int ANVIL_COOLDOWN_TICKS = 12 * 20;
 
 	/** Construct: Chain Snare -- hard-light chains pin every enemy around you to the ground. */
-	public static final float CHAINS_COST = 70f;
+	public static final float CHAINS_COST = 210f;
 	public static final double CHAINS_RADIUS = 10.0;
 	public static final int CHAINS_DURATION_TICKS = 5 * 20;
 	public static final float CHAINS_DAMAGE = 2f; // v0.17.1 balance: -30% (was 3) -- every 10 ticks (v0.17.1: was 2)
 	public static final int CHAINS_COOLDOWN_TICKS = 18 * 20;
 	/** v0.15.15: the chains no longer time out (user: no construct time limits) -- holding each one costs this instead. */
-	public static final float CHAINS_UPKEEP_PER_SEC = 4f;
+	public static final float CHAINS_UPKEEP_PER_SEC = 12f;
 
 	/** Construct: Launch Pad -- a springboard that throws anyone who steps on it high into the air. */
 	public static final float PAD_COST = 20f;
@@ -567,8 +559,8 @@ public final class GreenLanternConfig {
 	public static final double PAD_RANGE = 24.0;
 
 	/** Construct: Emerald Warrior -- a hard-light knight that hunts hostiles near you. */
-	public static final float WARRIOR_COST = 120f;
-	public static final float WARRIOR_UPKEEP_PER_SEC = 3f;
+	public static final float WARRIOR_COST = 360f;
+	public static final float WARRIOR_UPKEEP_PER_SEC = 9f;
 	public static final int WARRIOR_DURATION_TICKS = 30 * 20;
 	public static final float WARRIOR_DAMAGE = 11f; // v0.17.1 balance: -30% (was 15) -- v0.17.1: was 12
 	public static final double WARRIOR_HUNT_RANGE = 20.0;
@@ -581,50 +573,59 @@ public final class GreenLanternConfig {
 	// ---------------- v0.17.1: the new constructs (GreenLanternArsenal) ----------------
 
 	/** Boxing Glove: a spring-loaded glove punches straight out, hitting everything in the line. */
-	public static final float GLOVE_COST = 45f;
+	public static final float GLOVE_COST = 135f;
+	public static final int GLOVE_COOLDOWN_TICKS = 5 * 20; // v0.18.11
 	public static final float GLOVE_DAMAGE = 14f; // v0.17.1 balance: -30% (was 20)
 	public static final double GLOVE_REACH = 12.0;
 	/** Fly Swatter: slams down on the targeted spot. */
-	public static final float SWATTER_COST = 60f;
+	public static final float SWATTER_COST = 180f;
+	public static final int SWATTER_COOLDOWN_TICKS = 8 * 20; // v0.18.11
 	public static final float SWATTER_DAMAGE = 20f; // v0.17.1 balance: -30% (was 28)
 	public static final double SWATTER_RADIUS = 4.0;
 	public static final double SWATTER_RANGE = 32.0;
 	public static final int SWATTER_STUN_TICKS = 20;
 	/** Catapult: lobs a hard-light boulder at the aim point. */
-	public static final float CATAPULT_COST = 65f;
+	public static final float CATAPULT_COST = 195f;
+	public static final int CATAPULT_COOLDOWN_TICKS = 9 * 20; // v0.18.11
 	public static final float CATAPULT_DAMAGE = 21f; // v0.17.1 balance: -30% (was 30)
 	public static final double CATAPULT_RADIUS = 3.0;
 	public static final double CATAPULT_RANGE = 40.0;
 	/** Emerald Tentacles: grab everything round you, hold, then slam. */
-	public static final float TENTACLES_COST = 80f;
+	public static final float TENTACLES_COST = 240f;
+	public static final int TENTACLES_COOLDOWN_TICKS = 15 * 20; // v0.18.11
 	public static final float TENTACLES_DAMAGE = 13f; // v0.17.1 balance: -30% (was 18)
 	public static final double TENTACLES_RADIUS = 6.0;
 	public static final int TENTACLES_HOLD_TICKS = 40;
 	/** Wrecking Ball: swings round you for 2 s. */
-	public static final float WRECKING_COST = 55f;
+	public static final float WRECKING_COST = 165f;
+	public static final int WRECKING_COOLDOWN_TICKS = 6 * 20; // v0.18.11
 	public static final float WRECKING_DAMAGE = 11f; // v0.17.1 balance: -30% (was 16)
 	public static final double WRECKING_RADIUS = 4.5;
 	public static final int WRECKING_TICKS = 40;
 	/** Emerald Cannon (hold to charge): 15..40 damage by charge, pierces 3. */
-	public static final float CANNON_COST_MIN = 50f;
-	public static final float CANNON_COST_MAX = 90f;
+	public static final float CANNON_COST_MIN = 150f;
+	public static final float CANNON_COST_MAX = 270f;
+	public static final int CANNON_COOLDOWN_TICKS = 10 * 20; // v0.18.11
 	public static final float CANNON_DAMAGE_MIN = 11f; // v0.17.1 balance: -30% (was 15)
 	public static final float CANNON_DAMAGE_MAX = 28f; // v0.17.1 balance: -30% (was 40)
 	public static final int CANNON_FULL_CHARGE_TICKS = 40;
 	public static final int CANNON_PIERCE = 3;
 	public static final double CANNON_RANGE = 48.0;
 	/** Emerald Bow (hold to draw): a fan of arrows. */
-	public static final float BOW_COST = 35f;
+	public static final float BOW_COST = 105f;
+	public static final int BOW_COOLDOWN_TICKS = 4 * 20; // v0.18.11
 	public static final float BOW_ARROW_DAMAGE = 5.5f; // v0.17.1 balance: -30% (was 8)
 	public static final int BOW_ARROWS = 5;
 	public static final int BOW_DRAW_TICKS = 15;
 	/** Bulldozer: drives forward shoving everything ahead. */
-	public static final float DOZER_COST = 60f;
+	public static final float DOZER_COST = 180f;
+	public static final int DOZER_COOLDOWN_TICKS = 9 * 20; // v0.18.11
 	public static final float DOZER_DAMAGE = 8.5f; // v0.17.1 balance: -30% (was 12)
 	public static final double DOZER_DISTANCE = 15.0;
 	public static final double DOZER_SPEED_PER_TICK = 0.6;
 	/** Bear Trap: roots and bites the first mob to step in. */
-	public static final float TRAP_COST = 30f;
+	public static final float TRAP_COST = 90f;
+	public static final int TRAP_COOLDOWN_TICKS = 5 * 20; // v0.18.11
 	public static final float TRAP_DAMAGE = 11f; // v0.17.1 balance: -30% (was 16)
 	public static final int TRAP_ROOT_TICKS = 80;
 	public static final int TRAP_MAX_LIVE = 3;
@@ -636,25 +637,30 @@ public final class GreenLanternConfig {
 	public static final float CLAW_COST = 20f;
 	public static final double CLAW_RANGE = 75.0; // v0.17.1 (user): was 32
 	/** Fighter Jet: circles the target area firing bolts. */
-	public static final float JET_COST = 100f;
-	public static final float JET_UPKEEP_PER_SEC = 4f;
+	public static final float JET_COST = 300f;
+	public static final float JET_UPKEEP_PER_SEC = 12f;
+	/** v0.18.11: starts when the jet is gone, however it ended. */
+	public static final int JET_COOLDOWN_TICKS = 30 * 20;
 	public static final float JET_DAMAGE = 4f; // v0.17.1 balance: -30% (was 6)
 	public static final int JET_TICKS = 10 * 20;
 	public static final double JET_RADIUS = 8.0;
 	/** Emerald Dragon: flies beside you breathing light at your foes. */
-	public static final float DRAGON_COST = 120f;
-	public static final float DRAGON_UPKEEP_PER_SEC = 5f;
+	public static final float DRAGON_COST = 360f;
+	public static final float DRAGON_UPKEEP_PER_SEC = 15f;
+	/** v0.18.11: starts when the dragon is gone, however it ended. */
+	public static final int DRAGON_COOLDOWN_TICKS = 40 * 20;
 	public static final float DRAGON_DAMAGE = 3f; // v0.17.1 balance: -30% (was 4) -- every 10 ticks, in the breath cone
 	public static final int DRAGON_TICKS = 15 * 20;
 	public static final double DRAGON_RANGE = 14.0;
 	/** Emerald Mace: a heavy melee buff (toggle, like the Energy Blade). */
 	public static final float MACE_COST = 0f;
-	public static final float MACE_UPKEEP_PER_SEC = 2f;
+	public static final float MACE_UPKEEP_PER_SEC = 6f;
 	public static final float MACE_DAMAGE = 13f; // v0.17.1 balance: -30% (was 18)
 	public static final float MACE_SHOCKWAVE_DAMAGE = 4f; // v0.17.1 balance: -30% (was 6)
 	public static final double MACE_SHOCKWAVE_RADIUS = 2.5;
 	/** Med Bay: Regeneration II for you and your squad inside it. */
 	public static final float MEDBAY_COST = 90f;
+	public static final int MEDBAY_COOLDOWN_TICKS = 20 * 20; // v0.18.11
 	public static final float MEDBAY_UPKEEP_PER_SEC = 5f;
 	public static final double MEDBAY_RADIUS = 5.0;
 	public static final int MEDBAY_TICKS = 12 * 20;

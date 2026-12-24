@@ -11,6 +11,7 @@ import com.projecthero.mod.ghostrider.GhostRiderFire;
 import com.projecthero.mod.ghostrider.GhostRiderJudgement;
 import com.projecthero.mod.ghostrider.HellfireGround;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
+import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
 import com.projecthero.mod.hero.AbilitySlot;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -498,6 +499,146 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 			helper.assertTrue(v.getHealth() == 200f, "nothing was dragged down");
 			helper.succeed();
 		});
+	}
+
+	// ---------------------------------------------------------------- part 3: the Hell Cycle
+
+	/** Straight into the saddle (off the ground there is no whistle). */
+	private static HellCycleEntity mounted(GameTestHelper helper, ServerPlayer p) {
+		p.setOnGround(false);
+		GhostRiderAbilities.cycle(p);
+		helper.assertTrue(p.getVehicle() instanceof HellCycleEntity, "in the air the bike is simply under him");
+		return (HellCycleEntity) p.getVehicle();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void heWhistlesAndTheBikeClimbsOut(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		pump(helper, p);
+		p.setOnGround(true);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+		helper.assertTrue(!p.isPassenger() && GhostRiderAbilities.cycleOf(p) == null, "first the whistle");
+		helper.runAfterDelay(9, () -> {
+			HellCycleEntity bike = GhostRiderAbilities.cycleOf(p);
+			helper.assertTrue(bike != null && !p.isPassenger() && bike.risen(0f) < 1f, "then it climbs out of the ground");
+			helper.assertTrue(helper.getLevel().noCollision(bike), "standing in the open, only drawn below");
+		});
+		helper.runAfterDelay(GhostRiderConfig.CYCLE_MOUNT_TICK + 6, () -> {
+			HellCycleEntity bike = GhostRiderAbilities.cycleOf(p);
+			helper.assertTrue(bike != null && p.getVehicle() == bike && bike.risen(0f) == 1f, "and he is on it");
+			GhostRiderAbilities.sendCycleBack(p);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void aWhistleEndsWithHim(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		pump(helper, p);
+		p.setOnGround(true);
+		GhostRiderAbilities.cycle(p);
+		helper.runAfterDelay(8, () -> {
+			HellCycleEntity bike = GhostRiderAbilities.cycleOf(p);
+			helper.assertTrue(bike != null, "called");
+			GhostRiderAbilities.clear(p);
+			GhostRiderAbilities.dismissCycle(p);
+			helper.assertTrue(bike.isRemoved(), "sent back");
+		});
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(GhostRiderAbilities.cycleOf(p) == null && !p.isPassenger(), "and no other comes");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void fromTheSaddleHeLashesToTheSides(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		LivingEntity right = mob(helper, EntityType.HUSK, 1.0, 2.0, 3.5, 200), ahead = mob(helper, EntityType.HUSK, 3.5, 2.0, 7.2, 200);
+		pump(helper, p);
+		mounted(helper, p);
+		GhostRiderChain.lash(p);
+		helper.assertTrue(GhostRider.state(p).animId == GhostRiderState.ANIM_RIDE_LASH_RIGHT, "he goes for the side somebody is on");
+		helper.runAfterDelay(7, () -> {
+			float taken = 200f - right.getHealth();
+			helper.assertTrue(taken >= GhostRiderConfig.RIDE_LASH_DAMAGE - 0.1f && taken < GhostRiderConfig.RIDE_LASH_DAMAGE * 1.9f, "one lash, took " + taken);
+			helper.assertTrue(ahead.getHealth() == 200f, "the bike's nose is not a side");
+			GhostRiderAbilities.sendCycleBack(p);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void theBikeDragsWhatHeHooks(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 5.0);
+		LivingEntity v = mob(helper, EntityType.HUSK, 3.5, 2.0, 7.0, 200);
+		pump(helper, p);
+		mounted(helper, p);
+		GhostRiderChain.pressG(p);
+		helper.assertTrue(GhostRiderChain.hookTarget(p) == v, "hooked from the saddle");
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(v.getZ() < p.getZ() - 1.5, "it is behind the bike: " + (v.getZ() - p.getZ()));
+			GhostRiderAbilities.sendCycleBack(p);
+			GhostRider.clearTransient(p);
+			helper.assertFalse(GhostRiderChain.hooked(p), "and let go when he is");
+			helper.assertTrue(helper.getLevel().noCollision(v), "standing free");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void atSpeedTheBikeRunsThemDown(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.0);
+		LivingEntity husk = mob(helper, EntityType.HUSK, 3.5, 2.0, 5.0, 200), cow = mob(helper, EntityType.COW, 4.6, 2.0, 4.0, 100);
+		pump(helper, p);
+		HellCycleEntity bike = mounted(helper, p);
+		for (int i = 2; i < 6; i++) {
+			helper.runAfterDelay(i, () -> bike.setPos(bike.getX(), bike.getY(), bike.getZ() + 1.1));
+		}
+		helper.runAfterDelay(9, () -> {
+			float taken = 200f - husk.getHealth();
+			helper.assertTrue(taken >= GhostRiderConfig.RAM_DAMAGE - 0.1f && taken < GhostRiderConfig.RAM_DAMAGE * 1.9f, "run down once, took " + taken);
+			helper.assertTrue(cow.getHealth() == 100f, "a bystander is not");
+			GhostRiderAbilities.sendCycleBack(p);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void theDriftLeavesARingOfFire(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 6.5, 2.0, 3.5);
+		LivingEntity inside = mob(helper, EntityType.HUSK, 3.0, 2.0, 3.5, 200);
+		pump(helper, p);
+		HellCycleEntity bike = mounted(helper, p);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		helper.assertTrue(bike.drifting() == 1 && !GhostRider.guardUp(p), "C in the saddle is the drift, not the guard");
+		helper.assertTrue(Math.abs(GhostRider.hellfire(p) - (GhostRiderConfig.HELLFIRE_MAX - GhostRiderConfig.DRIFT_COST)) < 0.5f, "15 Hellfire");
+		helper.runAfterDelay(GhostRiderConfig.DRIFT_TICKS + 6, () -> {
+			helper.assertTrue(bike.drifting() == 0, "once round and it is over");
+			helper.assertTrue(200f - inside.getHealth() >= GhostRiderConfig.DRIFT_DAMAGE - 0.1f, "caught inside the ring, took " + (200f - inside.getHealth()));
+			int fires = 0;
+			for (BlockPos q : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(0, 2, 0)), helper.absolutePos(new BlockPos(7, 2, 7)))) {
+				fires += helper.getLevel().getBlockState(q).is(Blocks.FIRE) ? 1 : 0;
+			}
+			helper.assertTrue(fires >= 6, "a ring of real fire, " + fires + " patches");
+			GhostRiderAbilities.sendCycleBack(p);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void shiftXIsTheRushOnFootOnly(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		pump(helper, p);
+		p.setShiftKeyDown(true);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+		helper.assertTrue(GhostRiderAbilities.running(p, GhostRiderAbilities.RUSH), "on foot he charges");
+		GhostRider.clearTransient(p);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_3, false);
+		HellCycleEntity bike = mounted(helper, p);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_3, true);
+		helper.assertTrue(bike.isRemoved() && !GhostRiderAbilities.running(p, GhostRiderAbilities.RUSH), "in the saddle it sends the bike back");
+		p.setShiftKeyDown(false);
+		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)

@@ -187,7 +187,7 @@ public final class GhostRiderChainRenderer {
 				} else if (s.animId == GhostRiderState.ANIM_LASH_4) {
 					dir = heading(yaw, 0f, GhostRiderMotion.slamPitch(then));
 				} else {
-					float y = GhostRiderMotion.lashYaw(s.animId, then) * side;
+					float y = GhostRiderMotion.lashYaw(s.animId, then) * (GhostRiderMotion.rideLash(s.animId) ? 1f : side);
 					dir = heading(yaw, y, up * Mth.cos(y) + 0.05f);
 				}
 				at = at.add(dir.scale(step));

@@ -157,6 +157,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 	}
 
 	private static void fresh(ServerPlayer p, double... xz) {
+		com.projecthero.mod.ghostrider.GhostRiderAbilities.dismissCycle(p);
 		home(p);
 		p.setHealth(p.getMaxHealth());
 		var n = GhostRider.state(p).copy();
@@ -183,7 +184,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			return;
 		}
 		int s = cursor;
-		boolean isWide = wide, close = Clip.close;
+		boolean isWide = wide, close = Clip.close, follows = follow;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
 			cast = with;
@@ -194,6 +195,12 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			camPos = isWide ? mid.add(9.5, 5.0, 6.5) : close ? mid.add(3.4, 0.9, 1.6) : mid.add(7.2, 1.6, 0.6);
 			if (close) {
 				camLook = mid.add(0, 0.5, 1.9);
+			}
+			if (follows) {
+				camPos = null;
+				camLook = null;
+				camRel = new Vec3(7.5, 2.4, 3.0);
+				camY = 0.9;
 			}
 			server(mc, p -> fresh(p, xz));
 		});
@@ -241,6 +248,31 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		return p -> GhostRider.setVengeance(p, v);
 	}
 
+	private static final com.projecthero.mod.hero.AbilitySlot X = com.projecthero.mod.hero.AbilitySlot.SLOT_3;
+	private static boolean follow;
+
+	/** The player's own keys: forward (and sprint). */
+	private static Consumer<ServerPlayer> go(Minecraft mc, boolean on, boolean sprint) {
+		return p -> mc.execute(() -> {
+			mc.options.keyUp.setDown(on);
+			mc.options.keySprint.setDown(on && sprint);
+		});
+	}
+
+	private static void bike(Minecraft mc, boolean first) {
+		clip(mc, "hell_cycle_whistle", first, 40, new double[] { 0, 9 }, 0, down(X), 1, up(X));
+		clip(mc, "ride_lash", first, 34, new double[] { 3, 0, -3, 0.5 }, -28, down(X), -27, up(X), 0, down(R), 1, up(R), 9, down(R), 10, up(R), 18, down(R), 19, up(R));
+		wide = true;
+		clip(mc, "hell_drift", first, 40, new double[] { 3.2, 0.5, 0, 7 }, -28, down(X), -27, up(X), 0, down(C), 1, up(C));
+		wide = false;
+		follow = true;
+		clip(mc, "bike_drag", first, 60, new double[] { 1.7, 8 }, -28, down(X), -27, up(X), 0, down(G), 1, up(G), 8, go(mc, true, false), 52, go(mc, false, false));
+		clip(mc, "bike_ram", first, 40, new double[] { 0, 12, 0.6, 20 }, -28, down(X), -27, up(X), 0, go(mc, true, true), 32, go(mc, false, false));
+		clip(mc, "cycle_jump", first, 50, new double[] { 1.5, 15, -2, 16 }, -28, down(X), -27, up(X), 0, down(X), 1, up(X));
+		clip(mc, "hellfire_rush", first, 30, new double[] { 0, 5, 0.5, 8 }, 0, (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderAbilities::rush);
+		follow = false;
+	}
+
 	private static void judgement(Minecraft mc, String who, boolean first) {
 		var zombie = net.minecraft.world.entity.EntityType.ZOMBIE;
 		var illager = net.minecraft.world.entity.EntityType.VINDICATOR;
@@ -283,7 +315,9 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			moves(mc, false);
 			moves(mc, true);
 		} else {
-			judgement(mc, "", false);
+			if (part == 2) {
+				judgement(mc, "", false);
+			}
 		}
 		// the flames on the chain and the hook, changed
 		int s = cursor;
@@ -293,6 +327,15 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			GhostRider.toggleForm(p);
 		}));
 		cursor = s + 105;
+		if (part == 3) {
+			bike(mc, false);
+			bike(mc, true);
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
 		if (part == 2) {
 			judgement(mc, "spirit_", false);
 			judgement(mc, "spirit_", true);

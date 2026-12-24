@@ -183,7 +183,7 @@ public final class GreenLanternConstructWheelScreen extends Screen {
 			Component info = cd > 0
 					? Component.translatable("hud.projecthero.green_lantern.cooldown_short", (cd + 19) / 20).withStyle(ChatFormatting.RED)
 					: Component.translatable("hud.projecthero.green_lantern.cost", Math.round(type.initialCost())).withStyle(ChatFormatting.GRAY);
-			int block = 26 + lines.size() * 9 + 20;
+			int block = 26 + lines.size() * 9 + (type.points() > 0 ? 30 : 20);
 			int y = Math.round(cy) - block / 2;
 			GreenLanternHud.icon(g, type.ordinal(), Math.round(cx) - 12, y, 24);
 			y += 26;
@@ -194,6 +194,11 @@ public final class GreenLanternConstructWheelScreen extends Screen {
 			g.drawString(this.font, group, Math.round(cx) - this.font.width(group) / 2, y + 1,
 					CATEGORY_COLOUR[type.category().ordinal()], true);
 			g.drawString(this.font, info, Math.round(cx) - this.font.width(info) / 2, y + 11, 0xFFFFFFFF, true);
+			if (type.points() > 0) { // v0.18.11: the construct limit
+				Component pts = Component.translatable("hud.projecthero.green_lantern.needs_points", type.points());
+				g.drawString(this.font, pts, Math.round(cx) - this.font.width(pts) / 2, y + 21, this.minecraft.player.getAttachedOrElse(
+						ModAttachments.GREEN_LANTERN_POINTS, com.projecthero.mod.greenlantern.data.GreenLanternPoints.EMPTY).blocks(type) ? 0xFFFF5A5A : 0xFFA8E6B8, true);
+			}
 			descLines = this.font.split(Component.translatable(type.descriptionKey()), Math.min(this.width - 24, 320));
 		} else {
 			GreenLanternHud.icon(g, GreenLanternHud.EMBLEM_ICON, Math.round(cx) - 16, Math.round(cy) - 22, 32);

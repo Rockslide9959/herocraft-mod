@@ -30,6 +30,8 @@ final class GhostRiderMotion {
 			case GhostRiderState.ANIM_TRANSFORM -> GhostRiderConfig.TRANSFORM_TICKS + 6;
 			case GhostRiderState.ANIM_REVERT -> GhostRiderConfig.REVERT_TICKS;
 			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_LASH_2, GhostRiderState.ANIM_LASH_3 -> 11;
+			case GhostRiderState.ANIM_RIDE_LASH_RIGHT, GhostRiderState.ANIM_RIDE_LASH_LEFT -> 11;
+			case GhostRiderState.ANIM_DRIFT -> GhostRiderConfig.DRIFT_TICKS + 2;
 			case GhostRiderState.ANIM_LASH_4 -> 17;
 			case GhostRiderState.ANIM_SHOTGUN -> 18;
 			case GhostRiderState.ANIM_BREATH_END -> 6;
@@ -48,7 +50,12 @@ final class GhostRiderMotion {
 	}
 
 	static boolean lash(int animId) {
-		return animId >= GhostRiderState.ANIM_LASH_1 && animId <= GhostRiderState.ANIM_LASH_4;
+		return animId >= GhostRiderState.ANIM_LASH_1 && animId <= GhostRiderState.ANIM_LASH_4 || rideLash(animId);
+	}
+
+	/** From the saddle: to the right or the left whichever hand holds the chain. */
+	static boolean rideLash(int animId) {
+		return animId == GhostRiderState.ANIM_RIDE_LASH_RIGHT || animId == GhostRiderState.ANIM_RIDE_LASH_LEFT;
 	}
 
 	static float smooth(float t) {
@@ -62,6 +69,8 @@ final class GhostRiderMotion {
 		return switch (animId) {
 			case GhostRiderState.ANIM_LASH_1 -> Mth.lerp(k, 1.75f, -1.35f);
 			case GhostRiderState.ANIM_LASH_2 -> Mth.lerp(k, -1.6f, 1.45f);
+			case GhostRiderState.ANIM_RIDE_LASH_RIGHT -> Mth.lerp(k, 0.15f, 2.35f);
+			case GhostRiderState.ANIM_RIDE_LASH_LEFT -> Mth.lerp(k, -0.15f, -2.35f);
 			default -> 0f;
 		};
 	}
