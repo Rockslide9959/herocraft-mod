@@ -1,4 +1,4 @@
-// TEMP-HARNESS (v0.18.11 Green Lantern balance: HUD points, cooldowns, menu, refusal, Guidebook). Not shipped.
+// TEMP-HARNESS, not shipped: copy to client/GlBalanceHarness.java, add it to the client entrypoints, write an output folder into run/glbalance.flag
 package com.projecthero.mod.client;
 
 import java.io.File;
@@ -151,30 +151,40 @@ public final class GlBalanceHarness implements ClientModInitializer {
 		deploy(52, mc, com.projecthero.mod.greenlantern.construct.ConstructType.BULLDOZER);
 		deploy(54, mc, com.projecthero.mod.greenlantern.construct.ConstructType.ENERGY_BLADE);
 		deploy(56, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_WARRIOR);
-		at(66, () -> shot(mc, "2_hud_cooldowns_4_points"));
 		deploy(70, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_DRAGON);
-		at(74, () -> shot(mc, "3_refusal_dragon"));
+		at(74, () -> shot(mc, "b1_refusal_small"));
 		deploy(76, mc, com.projecthero.mod.greenlantern.construct.ConstructType.BOXING_GLOVE);
-		at(80, () -> shot(mc, "4_refusal_cooldown"));
-		menu(90, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_DRAGON, "5_menu_no_room");
-		menu(110, mc, com.projecthero.mod.greenlantern.construct.ConstructType.BULLDOZER, "6_menu_cooling");
-		menu(130, mc, com.projecthero.mod.greenlantern.construct.ConstructType.MED_BAY, "7_menu_med_bay");
-		deploy(150, mc, com.projecthero.mod.greenlantern.construct.ConstructType.ATMOSPHERE_BUBBLE);
-		deploy(152, mc, com.projecthero.mod.greenlantern.construct.ConstructType.HARD_LIGHT_DRONE);
-		deploy(156, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_MACE);
-		at(162, () -> shot(mc, "8_hud_full"));
-		deploy(166, mc, com.projecthero.mod.greenlantern.construct.ConstructType.HARD_LIGHT_MECH);
-		at(170, () -> shot(mc, "9_refusal_mech"));
-		at(172, () -> mc.options.guiScale().set(3));
-		at(173, mc::resizeDisplay);
-		at(180, () -> shot(mc, "10_hud_scale3"));
-		menu(184, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_DRAGON, "11_menu_scale3");
-		at(204, () -> mc.options.guiScale().set(2));
-		at(205, mc::resizeDisplay);
-		at(210, () -> server(mc, com.projecthero.mod.greenlantern.GreenLanternAbilityManager::clearConstructs));
-		at(216, () -> shot(mc, "12_dismissed"));
-		guide(mc, 220, "guide");
-		at(220 + 12 + 41 * 4 + 4, () -> {
+		at(80, () -> shot(mc, "b2_cooldown_small"));
+		at(82, () -> GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720));
+		deploy(100, mc, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_DRAGON);
+		at(104, () -> shot(mc, "b3_refusal"));
+		int t = 110;
+		for (var type : new com.projecthero.mod.greenlantern.construct.ConstructType[] { com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_DRAGON, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_WARRIOR, com.projecthero.mod.greenlantern.construct.ConstructType.MED_BAY, com.projecthero.mod.greenlantern.construct.ConstructType.SENTRY_TURRET }) {
+			at(t, () -> {
+				var m = new com.projecthero.mod.client.gui.GreenLanternConstructMenuScreen();
+				set(m, "selectedId", com.projecthero.mod.greenlantern.bind.GreenLanternBinding.forConstruct(type).id());
+				mc.setScreen(m);
+			});
+			at(t + 6, () -> { // the mouse over the third row's second card (the Emerald Warrior)
+				double sc = mc.getWindow().getGuiScale();
+				{
+					GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), 2.0 * sc, 2.0 * sc);
+					set(mc.mouseHandler, "xpos", 2.0 * sc);
+					set(mc.mouseHandler, "ypos", 2.0 * sc);
+				}
+				try {
+					var f = mc.screen.getClass().getDeclaredField("detailBar");
+					f.setAccessible(true);
+					((com.projecthero.mod.client.gui.VanillaMenu.Scroll) f.get(mc.screen)).jump(400);
+				} catch (ReflectiveOperationException e) {
+					System.out.println("[HARNESS] error " + e);
+				}
+			});
+			at(t + 14, () -> shot(mc, "c_menu_" + type.name().toLowerCase()));
+			at(t + 16, () -> mc.setScreen(null));
+			t += 20;
+		}
+		at(t + 6, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);
 		});
