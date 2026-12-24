@@ -169,7 +169,7 @@ public final class GhostRiderChain {
 			c.buffered = true; // pressed a little early: it follows as soon as it can
 			return;
 		}
-		if (GhostRiderAbilities.riding(p)) {
+		if (GhostRiderRide.mounted(p)) {
 			startRideLash(p, rideSide(p, c), now);
 			return;
 		}
@@ -225,7 +225,7 @@ public final class GhostRiderChain {
 	/** The chain sweeps past one side of the bike for three ticks (at full speed a single one would miss). */
 	private static void tickRideLash(ServerPlayer p, Combo c, long now) {
 		long age = now - c.at;
-		if (!GhostRiderAbilities.riding(p) || !GhostRider.canAct(p)) {
+		if (!GhostRiderRide.mounted(p) || !GhostRider.canAct(p)) {
 			COMBOS.remove(p.getUUID());
 			return;
 		}
@@ -457,7 +457,7 @@ public final class GhostRiderChain {
 			return;
 		}
 		h.lostSight = p.hasLineOfSight(t) ? 0 : h.lostSight + 1;
-		boolean drag = GhostRiderAbilities.riding(p);
+		boolean drag = GhostRiderRide.mounted(p);
 		int hold = t instanceof Player ? GhostRiderConfig.HOOK_HOLD_TICKS_PLAYER : drag ? GhostRiderConfig.DRAG_TICKS : GhostRiderConfig.HOOK_HOLD_TICKS;
 		if (h.lostSight > GhostRiderConfig.HOOK_LOST_SIGHT_TICKS || h.mode == GhostRiderState.HOOK_HELD && now - h.caughtAt > hold) {
 			endHook(p, h, GhostRiderState.ANIM_NONE);

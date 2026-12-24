@@ -90,6 +90,9 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			model.rightSleeve.visible = false;
 			model.leftPants.visible = false;
 			model.rightPants.visible = false;
+			if (com.projecthero.mod.client.ghostrider.GhostRiderRender.hidesHead(player)) {
+				model.head.visible = false; // v0.18.11: his face is melting off -- GhostRiderLayer draws what is left of it
+			}
 			// v0.17.3 tester round: Black Panther unmasked (Shift+N) -- the suit's head isn't drawn, so the wearer's hat / hair shows
 			if (com.projecthero.mod.client.blackpanther.BlackPantherRender.showsWearerHat(player)
 					|| com.projecthero.mod.client.adamwarlock.AdamWarlockSuitLayer.showsWearerHat(player) // v0.18.2: his own (gold-tinted) hair

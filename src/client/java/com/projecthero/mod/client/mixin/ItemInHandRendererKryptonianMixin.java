@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.flight.FistsForwardFlight;
+import com.projecthero.mod.client.kryptonian.KryptonianHands;
 import com.projecthero.mod.client.kryptonian.KryptonianPose;
 
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -39,7 +40,7 @@ public abstract class ItemInHandRendererKryptonianMixin {
 	@ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 3)
 	private float projecthero$kryptonianDip(float equipProgress, AbstractClientPlayer player, float partialTick, float pitch,
 			InteractionHand hand, float swingProgress, ItemStack stack) {
-		float dip = KryptonianPose.heatHands(player, partialTick);
+		float dip = Math.max(KryptonianPose.heatHands(player, partialTick), stack.isEmpty() ? 0f : KryptonianHands.itemDip(player, partialTick));
 		if (!stack.isEmpty()) {
 			dip = Math.max(dip, Mth.clamp(projecthero$fists(player, partialTick) * 2f, 0f, 1f));
 		}
@@ -50,6 +51,16 @@ public abstract class ItemInHandRendererKryptonianMixin {
 	private void projecthero$kryptonianHands(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand,
 			float swingProgress, ItemStack stack, float equipProgress, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
 		if (player.isInvisible() || player.isScoping()) {
+			return;
+		}
+		if (KryptonianHands.draws(player, hand, partialTick)) { // v0.18.11: the new moves' own hands
+			boolean main = hand == InteractionHand.MAIN_HAND;
+			HumanoidArm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
+			pose.pushPose();
+			float swing = KryptonianHands.place(player, arm, main, partialTick, !main || !player.getMainHandItem().isEmpty(), pose);
+			renderPlayerArm(pose, buffers, light, 0f, swing, arm);
+			pose.popPose();
+			ci.cancel();
 			return;
 		}
 		float fly = projecthero$fists(player, partialTick);

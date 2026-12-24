@@ -117,6 +117,27 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - Mephisto keeps his own rule (40 damage and a stagger) and costs no Vengeance.
 - New save fields: `blue_until`, `stare_lift`, `stare_at`, `judge_at`, `judge_targets` (all optional).
 
+### Part 4: Possess Ride and Fire Walk (Hellfire Eruption is gone)
+
+| Key | Was | Now |
+|---|---|---|
+| V | Hellfire Rush (now Shift+X) | **Possess Ride**: 20 Hellfire, 2 s. Horse, donkey, mule, camel, boat or plain minecart within 6 blocks (or the one he sits on) |
+| Shift+V | Hellfire Eruption: 25 in 6 blocks, 50 Hellfire, 20 s | **Fire Walk**: 20 Hellfire, 5 s, 32 blocks; 8 damage within 2.5 where he comes out |
+
+- **Possess Ride** (`GhostRiderRide`, `Possessed*Mixin`): horse speed raised to 0.45, jump to 1.0, 2-block steps (a better horse keeps its own);
+  minecart 0.8 a tick, on or off rails, where he looks; a boat pushes 0.06 a tick, on land too. It crosses water and lava, cannot be hurt and
+  runs enemies down for 12 at 0.45 a tick. R lashes to the side and G drags, as on the Hell Cycle. V lets go, Shift+X too, X swaps it for the
+  bike. Shift does not get him off (nor does vanilla's hint say so).
+- **It goes back as it was:** the marks are attachments that are never saved and the horse's bonuses are transient modifiers, so a save made in
+  the middle holds a plain horse. Released on V, dismount, changing back, death, logout and server stop. Over lava or a drop it is put back on
+  the last safe ground, and nothing hurts it for 5 s (his ground fire lasts 3).
+- **Refused:** another player's animal, anything with somebody else on it, llamas, foals, minecarts without a seat.
+- **Fire Walk** (`GhostRiderFireWalk`): from in or beside a fire to one he can see within 25 degrees of his crosshair: fire, soul fire, lit
+  campfires, burning creatures. Loaded chunks only, never another dimension, never through a wall, never into one of this mod's structures from
+  outside it, and only where he has room to stand (`SafeTeleport`). `TrialsGuard` blocks it in the Trials.
+- **Looks:** the ride is charred (tint mixins) and burns (`PossessedRideRenderer`), blue with his fire. (His chain: "One chain" below.)
+- Animation id 10 (Eruption) stays unused, so old saves cannot play the wrong move.
+
 ### Part 3: the Hell Cycle and the Rush
 
 | Key | Old | New |
@@ -127,10 +148,43 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 | G riding | | the hooked enemy is **dragged** 4 blocks behind for up to 4 s, 5 twice a second while it moves (players 1.2 s) |
 | C riding | | **Hell Drift**: one circle of 3.6 blocks in 1.1 s, 16 to what he hits or rings in; 15 Hellfire, 6 s |
 | full speed | | **ram**: above 18 blocks a second, 14 and a hard knock, one hit a second each; enemies only |
-| Shift+X on foot | (V: 18, 30 Hellfire, 8 s) | **Hellfire Rush**: 22, 20 Hellfire, 6 s. Also still on V until part 4 |
+| Shift+X on foot | (V: 18, 30 Hellfire, 8 s) | **Hellfire Rush**: 22, 20 Hellfire, 6 s. |
 
 - **Code**: `HellCycleEntity` (`rise`, `drift`, `ram`), `GhostRiderAbilities` (`cycle`, `tickWhistle`, `drift`, `drifted`), `GhostRiderChain`
   (`startRideLash`, `tickRideLash`, `drag`). The rise is drawn by `HellCycleRenderer`; the entity stands on the ground all along.
 - **The rider's client steers the bike**, so it also drives the drift's circle (`tickRidden`, from the synced `DRIFT`); the server only burns
   and hits along the way it really went. A wall in the way just stops the bike there.
 - The fire trail now goes through `HellfireGround`, so it no longer lights next to anything that can burn. It goes out by itself after 3 s.
+
+### One chain: worn, in his hands, wound back on
+
+User: "add a chain model thats wrapped around his torso and make him grab it when he uses his chains moves and make it stay in his hands for a
+bit after using them and after 3 seconds he wraps it back around his body".
+
+- **Worn**: over his off shoulder, across the chest and twice round him, the loose end swinging at his chain hand's hip. Every form has it,
+  because the human has the chain moves too: cold iron as a human, glowing embers and small flames as either Spirit, blue in blue fire. It
+  heats up over the change and goes cold on the way back. A human's chestplate covers it.
+- **Grab** 3 ticks (inside the wind-up, no move waits for it), **held** 60 ticks after the last chain move ends, **wound on** 18 ticks. A new
+  chain move starts the three seconds again; one that comes halfway through the wind takes the chain from where it is.
+- **Counts as a chain move**: the combo, the hook and what follows it, the Cyclone, the Guard, the lash and drag on a ride. Judgement Day's
+  chains come out of the ground and are not his.
+- **State**: `chainHold`, `chainAt` and `chainFrom` in `GhostRiderState`, run by `GhostRiderChainWear`; only their edges are synced. Death,
+  logout, respawn, another dimension, the pillar and changing back put it on him at once.
+- **Code**: `GhostRiderWornChain` (the winding, in body space, and `Rope`, the weighted length in his fist, which drags on the ground),
+  `GhostRiderChainRenderer.loose` (from his body to his fist and on into the move), `GhostRiderMovePose.carry` and `grab`.
+- No damage, cost, cooldown or key changed. His HUD bars are in the **Meter** style (they were Hairline).
+
+### The skin and the transformation
+
+- **Skin**: the user's pick, "Ghost Rider revamped" by Kill3rCreeper (planetminecraft.com/skin/ghost-rider-revamped/). `scratchpad/ghostrider_skin_v01811.js`
+  makes the game's textures from it: the flat flames on the hat layer go (the 3D fire replaces them), plus glow, blue and bare-bone versions.
+- **Timeline** (`GhostRiderConfig`, ticks): leather wraps on 0-46, face burns and melts 40-86, a held breath, the burst at 94, his moves are back at
+  100, the blaze settles 116-138. 6.9 s in all. The **Half Spirit** starts at 34 (no leather): 5.2 s, moves back after 3.3 s.
+  **Nightfall** (Half to full): 3.3 s, the flare as the leather closes at 46. **Back to human / sunrise**: 2.2 s and only for show; he is human (or Half) at once.
+- He can walk and be hit throughout, with his full toughness from the first tick. A hit doesn't break it, H and the sunrise wait for it
+  (`GhostRider.changing`), and death, logout or a portal settles it at once (`clearTransient`).
+- **Client**: `GhostRiderChange` (cloth, melt, drips, burst), `GhostRiderFlames` (the skull fire, now 3D tongues that lean with him),
+  `GhostRiderChangeView` (first person: heat and flames at the screen's edge, one soft flash), `GhostRiderRender.Anim` (what is on him right now).
+  Almost all of it is drawn as geometry, so low particle settings lose nothing. While the blaze is up neither skull nor own head is drawn at full size.
+- **Server**: `GhostRiderAbilities.tickTransformFx` / `tickRiseFx` / `backFx` play the sounds and the small camera shake (12 blocks).
+- **Footage**: `docs/screenshots/v0.18.11/ghost_rider/change_*`, made by film harness part 5 and `scratchpad/ghostrider_change_film_v01811.js`.

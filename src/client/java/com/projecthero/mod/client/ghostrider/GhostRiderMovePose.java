@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import com.projecthero.mod.client.HipBend;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.client.quirk.QuirkKeyframes;
+import com.projecthero.mod.ghostrider.GhostRiderChainWear;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
 
@@ -57,6 +58,44 @@ public final class GhostRiderMovePose {
 		if (!m.crouching) {
 			HipBend.pitch(m, w, pitch);
 		}
+	}
+
+	/** v0.18.11: the chain hanging in his fist after a move, ready; then two swings of the arm wind it back round him. */
+	static void carry(Player p, GhostRiderState s, HumanoidModel<?> m, ModelPart fist, ModelPart other, float side, float partial) {
+		if (s.chainHold <= 0L) {
+			return;
+		}
+		double t = p.level().getGameTime() + (double) partial;
+		boolean riding = p.isPassenger();
+		float in = GhostRiderMotion.smooth((float) (t - (s.chainHold - GhostRiderChainWear.HOLD_TICKS)) / 5f);
+		float wrap = GhostRiderChainWear.wrapping(s, t);
+		float w = (wrap < 0f ? t < s.chainHold ? in : 0f : 1f - GhostRiderMotion.smooth(wrap / 4f)) * (m.attackTime > 0f ? 0.2f : p.getMainHandItem().isEmpty() ? 0.75f : 0.3f);
+		if (w > 0f) {
+			set(fist, w, riding ? -0.25f : -0.42f, 0f, (riding ? 0.6f : 0.22f) * side);
+		}
+		if (wrap >= 0f) {
+			float a = wrap / GhostRiderChainWear.WRAP_TICKS * Mth.TWO_PI * 2f;
+			float k = Math.min(1f, wrap / 3f) * GhostRiderMotion.smooth((GhostRiderChainWear.WRAP_TICKS - wrap) / 5f);
+			set(fist, k, -1.55f - 0.65f * Mth.cos(a), (-0.45f - 0.6f * Mth.sin(a)) * side, 0.1f * side);
+			set(other, k * 0.8f, -0.15f, 0f, -0.6f * side);
+			if (!riding) {
+				twist(m, k, 0.16f * Mth.sin(a) * side);
+			}
+		}
+	}
+
+	/** v0.18.11: as a chain move begins his hand is at his hip, on the loose end; it is off again before the move is properly under way. */
+	static void grab(Player p, GhostRiderState s, HumanoidModel<?> m) {
+		float w = grabbing(s, p.level().getGameTime() + (double) Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		if (w > 0f) {
+			boolean right = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+			set(right ? m.rightArm : m.leftArm, w, 0.4f, 0f, right ? 0.06f : -0.06f);
+		}
+	}
+
+	/** How much his hand is still on the worn chain, 0..1. */
+	private static float grabbing(GhostRiderState s, double t) {
+		return s.chainHold != GhostRiderChainWear.IN_USE ? 0f : (1f - s.chainFrom) * (1f - GhostRiderMotion.smooth((float) (t - s.chainAt) / (GhostRiderChainWear.GRAB_TICKS - 0.5f)));
 	}
 
 	/** The moves that run for as long as a key (or the chain) holds. */
@@ -142,7 +181,7 @@ public final class GhostRiderMovePose {
 			default -> {
 				// hauling on a taut chain: both hands on it, weight back
 				float tug = 0.07f * Mth.sin(t * 0.8f);
-				if (p.getVehicle() instanceof HellCycleEntity) {
+				if (com.projecthero.mod.ghostrider.GhostRiderRide.mounted(p)) {
 					set(fist, 1f, 0.85f + tug, 0f, 0.4f * side); // reaching back to what he drags
 					return;
 				}
@@ -310,6 +349,33 @@ public final class GhostRiderMovePose {
 			f(23, -34, -10, 0, -0.06f, 0.2f, -0.1f, -34, -10, 0, -0.06f, 0.2f, -0.1f), f(30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
 
 	/** What the local player's own arms do, or null (nothing of his is running). */
+	/** The change: both arms up to watch the leather come round them, either side of a burning face, coiled, flung out. */
+	private static final float[][] FP_CHANGE = {
+			f(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.25f, 0), f(9, -20, 20, 0, 0.1f, 0.16f, -0.1f, -18, 24, 0, 0.08f, 0.12f, -0.1f),
+			f(24, -28, 26, 24, 0.14f, 0.2f, -0.14f, -24, 28, -10, 0.1f, 0.18f, -0.14f), f(42, -24, 22, -18, 0.12f, 0.2f, -0.12f, -28, 26, 24, 0.12f, 0.2f, -0.12f),
+			f(52, -46, 4, 0, -0.06f, 0.3f, -0.05f, -46, 4, 0, -0.06f, 0.3f, -0.05f), f(74, -44, 6, 6, -0.05f, 0.28f, -0.08f, -44, 6, 6, -0.05f, 0.28f, -0.08f),
+			f(84, -14, 14, 0, 0, 0.08f, 0, -14, 14, 0, 0, 0.08f, 0), f(93, -20, 34, 0, 0.2f, 0.06f, 0, -20, 34, 0, 0.2f, 0.06f, 0),
+			f(97, -30, -16, 0, -0.2f, 0.2f, -0.1f, -30, -16, 0, -0.2f, 0.2f, -0.1f), f(114, -26, -12, 0, -0.16f, 0.16f, -0.08f, -26, -12, 0, -0.16f, 0.16f, -0.08f),
+			f(128, -4, 0, 0, 0, 0, 0, -4, 0, 0, 0, -0.2f, 0), f(138, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.35f, 0) };
+
+	private static QuirkFirstPersonPose.@Nullable Sample change(GhostRiderState s, float age) {
+		float t = s.halfShift || s.animId == GhostRiderState.ANIM_REVERT ? Math.min(age, 40f) : com.projecthero.mod.ghostrider.GhostRiderConfig.changeAge(s.half, age);
+		int i = 0;
+		while (i < FP_CHANGE.length - 2 && t >= FP_CHANGE[i + 1][0]) {
+			i++;
+		}
+		float k = GhostRiderFlames.smooth((t - FP_CHANGE[i][0]) / (FP_CHANGE[i + 1][0] - FP_CHANGE[i][0]));
+		float[] v = new float[QuirkFirstPersonPose.COLS];
+		for (int c = 0; c < v.length; c++) {
+			v[c] = Mth.lerp(k, FP_CHANGE[i][c], FP_CHANGE[i + 1][c]);
+		}
+		float shake = t > 8f && t < 116f && Math.abs(t - 90f) > 4f ? 1.1f : 0.2f;
+		v[1] += shake * Mth.sin(age * 2.7f);
+		v[7] += shake * Mth.sin(age * 3.1f + 1f);
+		float out = GhostRiderMotion.length(s.animId) - age;
+		return new QuirkFirstPersonPose.Sample(v, Mth.clamp(Math.min(age / 5f, out / 8f), 0f, 1f), true);
+	}
+
 	public static QuirkFirstPersonPose.@Nullable Sample firstPerson(Player p, float partial) {
 		if (p != Minecraft.getInstance().player) {
 			return null;
@@ -318,6 +384,30 @@ public final class GhostRiderMovePose {
 		if (s == null) {
 			return null;
 		}
+		QuirkFirstPersonPose.Sample at = arms(p, s, partial);
+		double t = p.level().getGameTime() + (double) partial;
+		float grab = grabbing(s, t);
+		if (grab > 0f) {
+			// down to his hip and up again with the chain
+			float[] v = at == null ? new float[QuirkFirstPersonPose.COLS] : at.v().clone();
+			float w = at == null ? 1f : Math.max(0.01f, at.weight());
+			v[1] = Mth.lerp(grab, v[1], 14f / w);
+			v[2] = Mth.lerp(grab, v[2], 10f / w);
+			v[5] -= 0.34f * grab / w;
+			return new QuirkFirstPersonPose.Sample(v, at == null ? 1f : w, at != null && at.twoHanded());
+		}
+		float wrap = GhostRiderChainWear.wrapping(s, t);
+		if (at == null && s.chainHold > 0L && t < s.chainHold + GhostRiderChainWear.WRAP_TICKS && !p.isPassenger()) {
+			// his fist low by the middle of the view with the chain hanging from it, swaying a little; to wind it on it goes across him and back, twice
+			float n = (float) (t % 100000.0), a = Math.max(0f, wrap) / GhostRiderChainWear.WRAP_TICKS * Mth.TWO_PI * 2f, k = wrap < 0f ? 0f : Math.min(1f, wrap / 3f);
+			float in = GhostRiderMotion.smooth((float) (t - (s.chainHold - GhostRiderChainWear.HOLD_TICKS)) / 5f), off = GhostRiderMotion.smooth((GhostRiderChainWear.WRAP_TICKS - wrap) / 5f);
+			return new QuirkFirstPersonPose.Sample(f(0, -4 + 1.5f * Mth.sin(n * 0.09f) - 6 * k * Mth.sin(a * 0.5f), 0, 52 + 16 * k * Mth.sin(a),
+					-0.02f + 0.16f * k * Mth.sin(a), 0.24f + 0.008f * Mth.sin(n * 0.13f) + 0.06f * k * (1f - Mth.cos(a)), -0.2f, 0, 0, 0, 0, 0, 0), wrap < 0f ? in : off, false);
+		}
+		return at;
+	}
+
+	private static QuirkFirstPersonPose.@Nullable Sample arms(Player p, GhostRiderState s, float partial) {
 		long now = p.level().getGameTime();
 		float t = (now % 100000L) + partial;
 		if (s.blasting) {
@@ -330,7 +420,7 @@ public final class GhostRiderMovePose {
 			float in = Math.min(1f, (now - s.guardAt + partial) / 2.5f);
 			return new QuirkFirstPersonPose.Sample(f(0, -14 + 3 * Mth.sin(a), 20 + 3 * Mth.cos(a), 0, 0.2f, 0.08f, -0.3f, 0, 0, 0, 0, 0, 0), in, false);
 		}
-		if (s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_HELD && p.getVehicle() instanceof HellCycleEntity) {
+		if (s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_HELD && com.projecthero.mod.ghostrider.GhostRiderRide.mounted(p)) {
 			return null; // (it is behind him)
 		}
 		boolean swing = s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_SWING;
@@ -351,6 +441,9 @@ public final class GhostRiderMovePose {
 					s.hookMode == GhostRiderState.HOOK_HELD ? Math.min(1f, age / 2f) : 1f, true);
 		}
 		float age = GhostRiderMotion.age(p, s, partial);
+		if ((s.animId == GhostRiderState.ANIM_TRANSFORM || s.animId == GhostRiderState.ANIM_REVERT) && age >= 0f && age < GhostRiderMotion.length(s.animId)) {
+			return change(s, age);
+		}
 		float[][] clip = switch (s.animId) {
 			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_DEFLECT -> FP_LASH_1;
 			case GhostRiderState.ANIM_RIDE_LASH_LEFT -> p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? FP_LASH_1 : FP_LASH_2;
@@ -360,9 +453,9 @@ public final class GhostRiderMovePose {
 			case GhostRiderState.ANIM_LASH_3, GhostRiderState.ANIM_HOOK -> FP_LASH_3;
 			case GhostRiderState.ANIM_LASH_4 -> FP_LASH_4;
 			case GhostRiderState.ANIM_SHOTGUN -> FP_SHOTGUN;
-			case GhostRiderState.ANIM_HOOK_SLAM -> FP_SLAMMED;
+			case GhostRiderState.ANIM_HOOK_SLAM, GhostRiderState.ANIM_POSSESS -> FP_SLAMMED;
 			case GhostRiderState.ANIM_HOOK_THROW, GhostRiderState.ANIM_HOOK_ZIP -> FP_THROW;
-			case GhostRiderState.ANIM_CYCLONE_BURST -> FP_BURST;
+			case GhostRiderState.ANIM_CYCLONE_BURST, GhostRiderState.ANIM_FIRE_WALK -> FP_BURST;
 			case GhostRiderState.ANIM_JUDGEMENT -> FP_JUDGEMENT;
 			default -> null;
 		};

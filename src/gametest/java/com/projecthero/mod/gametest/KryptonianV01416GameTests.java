@@ -113,9 +113,9 @@ public class KryptonianV01416GameTests implements FabricGameTest {
 			helper.assertTrue(spent >= 1.5f && spent <= 3.0f, "about 2 in 2 seconds, spent " + spent);
 			helper.assertFalse(Kryptonian.heatVisionActive(p), "letting go of G ends it");
 			Kryptonian.setSolar(p, 50f);
-			KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_4, true); // Z: freeze breath
-			helper.assertTrue(KryptonianAbilities.running(p, KryptonianAbilities.FREEZE_BREATH), "Z opens Freeze Breath");
-			helper.runAfterDelay(41, () -> {
+			KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_4, true); // Z held: freeze breath (v0.18.11: a tap is the gust)
+			helper.runAfterDelay(41 + KryptonianConfig.BREATH_TAP_TICKS, () -> {
+				helper.assertTrue(KryptonianAbilities.running(p, KryptonianAbilities.FREEZE_BREATH), "holding Z opens Freeze Breath");
 				KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_4, false);
 				float spent2 = 50f - Kryptonian.solar(p);
 				helper.assertTrue(spent2 >= 1.5f && spent2 <= 3.0f, "about 2 in 2 seconds, spent " + spent2);
@@ -254,13 +254,16 @@ public class KryptonianV01416GameTests implements FabricGameTest {
 	public void xrayIsAFreeToggleThatIgnoresKeyRepeat(GameTestHelper helper) {
 		ServerPlayer p = hero(helper);
 		Kryptonian.setSolar(p, 40f);
+		// v0.18.11: a tap is read when the key comes up (held, V is Super Speed)
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
+		helper.assertFalse(Kryptonian.xrayActive(p), "nothing yet: it could still be a hold");
+		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
 		helper.assertTrue(Kryptonian.xrayActive(p), "V: on");
 		helper.assertTrue(p.getEffect(MobEffects.NIGHT_VISION) != null, "with night vision");
+		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true); // the keyboard's auto-repeat while V is held
 		helper.assertTrue(Kryptonian.xrayActive(p), "a held key does not flick it back off");
 		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
-		KryptonianAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
 		helper.assertFalse(Kryptonian.xrayActive(p), "V again: off");
 		helper.assertTrue(p.getEffect(MobEffects.NIGHT_VISION) == null, "its night vision goes too");
 		helper.assertTrue(Math.abs(Kryptonian.solar(p) - 40f) < EPS, "free");

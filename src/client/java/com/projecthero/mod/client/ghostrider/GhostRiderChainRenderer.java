@@ -48,6 +48,8 @@ public final class GhostRiderChainRenderer {
 
 	static void reset() {
 		HANDS.clear();
+		FLOWS.clear();
+		GhostRiderWornChain.reset();
 		firstPersonHand = null;
 	}
 
@@ -156,19 +158,15 @@ public final class GhostRiderChainRenderer {
 			}
 			return pts;
 		}
-		if (s.chainUntil > now && s.chainTarget.size() >= 3) {
-			Vec3 tip = new Vec3(s.chainTarget.get(0), s.chainTarget.get(1), s.chainTarget.get(2));
-			float age = now - (s.chainUntil - 8) + partial;
-			float out = GhostRiderMotion.smooth(age / 3f) * (1f - GhostRiderMotion.smooth((age - 4f) / 4f));
-			line(pts, hand, hand.lerp(tip, out), 0.1);
-			return pts;
-		}
 		float age = GhostRiderMotion.age(p, s, partial);
 		if (age < 0f || age >= GhostRiderMotion.length(s.animId)) {
 			return null;
 		}
 		if (GhostRiderMotion.lash(s.animId)) {
-			float reach = GhostRiderMotion.reach(s.animId, age);
+			if (GhostRiderMotion.spent(s.animId, age)) {
+				return null;
+			}
+			float reach = GhostRiderMotion.reach(age);
 			double range = switch (s.animId) {
 				case GhostRiderState.ANIM_LASH_3 -> GhostRiderConfig.LASH_LINE_RANGE;
 				case GhostRiderState.ANIM_LASH_4 -> GhostRiderConfig.LASH_SLAM_AHEAD + 1.2;
@@ -199,7 +197,10 @@ public final class GhostRiderChainRenderer {
 			return pts;
 		}
 		if (s.animId == GhostRiderState.ANIM_HOOK_THROW || s.animId == GhostRiderState.ANIM_HOOK_SLAM || s.animId == GhostRiderState.ANIM_HOOK_ZIP) {
-			float out = 1f - GhostRiderMotion.smooth(age / 7f);
+			if (age > 3f) {
+				return null;
+			}
+			float out = 1f;
 			boolean slam = s.animId == GhostRiderState.ANIM_HOOK_SLAM;
 			line(pts, hand, hand.add(heading(yaw, 0f, slam ? -0.4f : up).scale(3.6 * out)), 0.12);
 			return pts;
@@ -216,6 +217,81 @@ public final class GhostRiderChainRenderer {
 		}
 	}
 
+	/** What one Rider's chain did last, so that it flows from one shape into the next (all relative to his fist). */
+	private static final class Flow {
+		final GhostRiderWornChain.Rope rope = new GhostRiderWornChain.Rope();
+		long shape = Long.MIN_VALUE;
+		List<Vec3> from, last;
+		float since;
+	}
+
+	private static final Map<Integer, Flow> FLOWS = new HashMap<>();
+	private static final int SHAPE = 32;
+
+	/** The same line in {@link #SHAPE} even steps, relative to {@code o}. */
+	private static List<Vec3> even(List<Vec3> pts, Vec3 o) {
+		double[] far = new double[pts.size()];
+		for (int i = 1; i < far.length; i++) {
+			far[i] = far[i - 1] + pts.get(i).distanceTo(pts.get(i - 1));
+		}
+		List<Vec3> even = new ArrayList<>(SHAPE + 1);
+		int n = 1;
+		for (int i = 0; i <= SHAPE; i++) {
+			double at = far[far.length - 1] * i / SHAPE;
+			while (n < far.length - 1 && far[n] < at) {
+				n++;
+			}
+			even.add(pts.get(n - 1).lerp(pts.get(n), Mth.clamp((at - far[n - 1]) / Math.max(1.0e-6, far[n] - far[n - 1]), 0.0, 1.0)).subtract(o));
+		}
+		return even;
+	}
+
+	/** Everything of the chain that is off his body this frame: from there to his fist, and on into the move or down to the ground. */
+	private static List<Vec3> loose(Minecraft mc, Player p, GhostRiderState s, float out, float partial, boolean fp, Camera cam, float time) {
+		Vec3 hand = hand(p, partial, fp, cam);
+		Flow f = FLOWS.computeIfAbsent(p.getId(), k -> new Flow());
+		f.rope.step(p, hand, out);
+		if (s.guardUntil > p.level().getGameTime()) {
+			f.shape = Long.MIN_VALUE; // (whirling: drawn by guard)
+			f.last = null;
+			return null;
+		}
+		List<Vec3> pts = curve(mc, p, s, partial, fp, cam);
+		boolean move = pts != null && pts.size() > 1;
+		long shape = !move ? 0L : s.spinUntil > p.level().getGameTime() ? 1L : s.hookTarget != -1 ? 2L : s.animStart + 10L;
+		if (!move) {
+			pts = f.rope.line(hand, partial);
+			if (fp && p.getMainHandItem().isEmpty()) {
+				// (his arm is drawn over the world: let it fall from the near side of his fist, where he can see it)
+				Vec3 in = Vec3.directionFromRotation(0f, cam.getYRot() + (p.getMainArm() == HumanoidArm.RIGHT ? -90f : 90f)).scale(0.15);
+				for (int i = 1; i < pts.size(); i++) {
+					pts.set(i, pts.get(i).add(in));
+				}
+			}
+		}
+		if (shape != f.shape) {
+			f.from = f.last;
+			f.since = time;
+			f.shape = shape;
+		}
+		float k = f.from == null || time < f.since ? 1f : GhostRiderMotion.smooth((time - f.since) / (move ? 2f : 5f));
+		f.last = even(pts, hand);
+		if (k < 1f) {
+			for (int i = 0; i <= SHAPE; i++) {
+				f.last.set(i, f.from.get(i).lerp(f.last.get(i), k));
+			}
+			pts = new ArrayList<>(f.last);
+			pts.replaceAll(v -> v.add(hand));
+		}
+		if (out < 1f) {
+			List<Vec3> whole = new ArrayList<>();
+			line(whole, GhostRiderWornChain.tail(p, partial, fp, cam.getPosition()), hand, 0.12);
+			whole.addAll(pts.subList(1, pts.size()));
+			return whole;
+		}
+		return pts;
+	}
+
 	static void render(WorldRenderContext context) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || context.consumers() == null || context.matrixStack() == null) {
@@ -226,7 +302,10 @@ public final class GhostRiderChainRenderer {
 		TextureAtlas atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
 		for (Player player : mc.level.players()) {
 			GhostRiderState s = GhostRiderMotion.state(player);
-			if (s == null || player.isInvisible()) {
+			float out = s == null || player.isInvisible() || player.isSpectator() || s.pillarUntil > 0L ? 0f
+					: com.projecthero.mod.ghostrider.GhostRiderChainWear.out(s, mc.level.getGameTime() + (double) partial);
+			if (out <= 0f) {
+				FLOWS.remove(player.getId());
 				continue;
 			}
 			boolean fp = GhostRiderCamera.firstPerson(player);
@@ -239,14 +318,13 @@ public final class GhostRiderChainRenderer {
 			pose.translate(base.x, base.y, base.z);
 			boolean blue = GhostRider.blue(player);
 			float flames = blue ? 1.3f : s.transformed ? 1f : 0f; // a human's chain is cold iron
-			if (s.guardUntil > mc.level.getGameTime()) {
+			List<Vec3> pts = loose(mc, player, s, out, partial, fp, camera, time);
+			if (pts == null) {
 				guard(pose, context, atlas, player, s, partial, fp, camera, base, time, flames, blue);
 			} else {
-				List<Vec3> pts = curve(mc, player, s, partial, fp, camera);
-				if (pts != null && pts.size() > 1) {
-					pts.replaceAll(v -> v.subtract(base));
-					ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? camera.getPosition().subtract(base) : null);
-				}
+				pts.replaceAll(v -> v.subtract(base));
+				ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? camera.getPosition().subtract(base) : null, s.transformed ? -1f : 0f,
+						s.transformed ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, player.blockPosition().above()));
 			}
 			pose.popPose();
 		}

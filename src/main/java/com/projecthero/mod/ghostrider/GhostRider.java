@@ -121,6 +121,7 @@ public final class GhostRider {
 	}
 
 	static void save(ServerPlayer player, GhostRiderState state) {
+		GhostRiderChainWear.onSave(state, player.level().getGameTime());
 		player.setAttached(ModAttachments.GHOST_RIDER_STATE, state);
 	}
 
@@ -380,6 +381,9 @@ public final class GhostRider {
 		if (s.pillarUntil > 0L) {
 			return; // reforming: nothing to change
 		}
+		if (changing(s, now)) {
+			return; // v0.18.11: once it has hold of him the change runs its course
+		}
 		boolean night = !isDaytime(dayTime(player));
 		if (s.transformed && s.half && night) {
 			rise(player); // v0.18.7: nightfall -- the Half Spirit can burn up into the full Spirit
@@ -467,6 +471,8 @@ public final class GhostRider {
 		GhostRiderState n = s.copy();
 		n.pillarUntil = now + GhostRiderConfig.PILLAR_TICKS;
 		n.clearMoves();
+		n.animId = GhostRiderState.ANIM_NONE;
+		n.clearChain();
 		save(player, n);
 		GhostRiderAbilities.clear(player);
 		player.stopRiding();
@@ -556,6 +562,15 @@ public final class GhostRider {
 		transform(player, isDaytime(dayTime(player)));
 	}
 
+	/** v0.18.11: the Spirit is still coming out (human to either Spirit, or the Half Spirit to the full one). */
+	public static boolean changing(GhostRiderState s, long now) {
+		if (!s.transformed || s.formChangeAt <= 0L || now < s.formChangeAt) {
+			return false;
+		}
+		long since = now - s.formChangeAt;
+		return s.halfShift ? !s.half && since < GhostRiderConfig.RISE_TICKS : GhostRiderConfig.changeAge(s.half, since) < GhostRiderConfig.TRANSFORM_TICKS;
+	}
+
 	/** H from human into the given form ({@code half}: the Half Spirit). */
 	public static void transform(ServerPlayer player, boolean half) {
 		GhostRiderState s = state(player);
@@ -593,10 +608,7 @@ public final class GhostRider {
 		n.animStart = now;
 		save(player, n);
 		reconcile(player);
-		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position().add(0, 1.0, 0);
-		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 60, 0.4, 0.9, 0.4, 0.06);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.2f, 0.6f);
+		GhostRiderAbilities.beginRiseFx(player);
 		say(player, "message.projecthero.ghost_rider.full_rises", ChatFormatting.DARK_RED);
 	}
 
@@ -615,10 +627,7 @@ public final class GhostRider {
 		n.animStart = now;
 		save(player, n);
 		reconcile(player);
-		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position().add(0, 1.0, 0);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 30, 0.3, 0.6, 0.3, 0.02);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0f, 0.8f);
+		GhostRiderAbilities.backFx(player, true);
 		say(player, "message.projecthero.ghost_rider.sunrise", ChatFormatting.GOLD);
 	}
 
@@ -641,10 +650,7 @@ public final class GhostRider {
 		save(player, n);
 		reconcile(player);
 		GhostRiderFear.calm(player);
-		ServerLevel level = (ServerLevel) player.level();
-		Vec3 c = player.position().add(0, 1.6, 0);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 30, 0.3, 0.5, 0.3, 0.02);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0f, 0.7f);
+		GhostRiderAbilities.backFx(player, !s.half);
 	}
 
 	// ---------------------------------------------------------------- stats
@@ -707,7 +713,7 @@ public final class GhostRider {
 		if (!s.transformed) {
 			return true; // v0.16.5: a human can use the moves, at 60% (GhostRiderCombat#strike)
 		}
-		if (!s.halfShift && player.level().getGameTime() - s.formChangeAt < GhostRiderConfig.TRANSFORM_TICKS - 10) {
+		if (!s.halfShift && GhostRiderConfig.changeAge(s.half, player.level().getGameTime() - s.formChangeAt) < GhostRiderConfig.ACT_TICK) {
 			return false; // still burning in
 		}
 		return true;
@@ -741,7 +747,7 @@ public final class GhostRider {
 		}
 		// v0.18.7 (user): sunrise drops the full Spirit to the Half Spirit -- from then on he can die
 		if (s.transformed && !s.half && s.pillarUntil <= 0L && isDaytime(dayTime(player))
-				&& (s.halfShift || now - s.formChangeAt > GhostRiderConfig.TRANSFORM_TICKS)) {
+				&& !changing(s, now)) {
 			sink(player);
 			s = state(player);
 		}
@@ -754,13 +760,19 @@ public final class GhostRider {
 			}
 			stripArmour(player, true);
 			GhostRiderFear.tick(player, now);
-			if (now % 4 == 0 && player.isAlive()) {
+			if (now % 4 == 0 && player.isAlive()
+					&& (s.halfShift || GhostRiderConfig.changeAge(s.half, now - s.formChangeAt) > GhostRiderConfig.CALM_TICK)) { // (not before he is alight)
 				// embers rising off the skull for everyone else (the owner sees the client-side flames)
 				ServerLevel level = (ServerLevel) player.level();
 				level.sendParticles(ParticleTypes.SMALL_FLAME, player.getX(), player.getEyeY() + 0.45, player.getZ(), 1, 0.12, 0.1, 0.12, 0.01);
 			}
 		}
 		GhostRiderAbilities.tick(player);
+		if (GhostRiderChainWear.due(state(player), now)) {
+			GhostRiderState n = state(player).copy();
+			GhostRiderChainWear.advance(n, now);
+			save(player, n);
+		}
 	}
 
 	private static void tickResources(ServerPlayer player, GhostRiderState s, long now) {
@@ -881,6 +893,7 @@ public final class GhostRider {
 		long now = player.level().getGameTime();
 		GhostRiderState n = s.copy();
 		n.clearMoves();
+		n.clearChain();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.formChangeAt = 0L;
 		n.hellfire = Float.isNaN(n.hellfire) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.HELLFIRE_MAX, n.hellfire));
@@ -903,6 +916,7 @@ public final class GhostRider {
 		n.transformed = false;
 		n.formChangeAt = 0L;
 		n.clearMoves();
+		n.clearChain();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.hellfire = Math.max(n.hellfire, GhostRiderConfig.HELLFIRE_MAX * 0.5f);
 		n.vengeance = 0f;
@@ -921,9 +935,18 @@ public final class GhostRider {
 		GhostRiderAbilities.dismissCycle(player);
 		forget(player.getUUID());
 		GhostRiderState s = player.getAttachedOrElse(ModAttachments.GHOST_RIDER_STATE, null);
-		if (s != null && s.hasPower && s.anyMove()) {
+		boolean midChange = s != null && s.formChangeAt > 0L && player.level().getGameTime() - s.formChangeAt < GhostRiderConfig.TRANSFORM_TICKS;
+		if (s != null && s.hasPower && (s.anyMove() || midChange || s.chainHold != 0L)) {
 			GhostRiderState n = s.copy();
 			n.clearMoves();
+			n.clearChain();
+			if (GhostRiderChainWear.moveTicks(n.animId) > 0) {
+				n.animId = GhostRiderState.ANIM_NONE;
+			}
+			if (midChange) { // v0.18.11: never left half changed -- he comes out of it in the form he was changing into
+				n.formChangeAt = 0L;
+				n.animId = GhostRiderState.ANIM_NONE;
+			}
 			save(player, n);
 			reconcile(player);
 		}

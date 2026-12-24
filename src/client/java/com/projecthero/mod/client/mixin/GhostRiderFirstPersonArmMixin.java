@@ -32,7 +32,7 @@ public abstract class GhostRiderFirstPersonArmMixin {
 		PlayerModel<AbstractClientPlayer> model = ((PlayerRenderer) (Object) this).getModel();
 		com.projecthero.mod.client.ghostrider.GhostRiderGun.renderFirstPerson(pose, buffers, player, arm, arm == model.rightArm, partial); // v0.18.11
 		GhostRiderRender.Anim anim = GhostRiderRender.anim(player, partial);
-		if (anim.cover() <= 0f && anim.mask() != GhostRiderRender.UNION) {
+		if (!anim.anything()) {
 			return;
 		}
 		GhostRiderRender.renderArm(pose, buffers, light, arm, arm == model.rightArm, anim, player.tickCount + partial);

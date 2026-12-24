@@ -158,6 +158,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 
 	private static void fresh(ServerPlayer p, double... xz) {
 		com.projecthero.mod.ghostrider.GhostRiderAbilities.dismissCycle(p);
+		com.projecthero.mod.ghostrider.GhostRiderRide.release(p, false);
 		home(p);
 		p.setHealth(p.getMaxHealth());
 		var n = GhostRider.state(p).copy();
@@ -184,7 +185,8 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			return;
 		}
 		int s = cursor;
-		boolean isWide = wide, close = Clip.close, follows = follow;
+		Vec3 spot = rel;
+		boolean isNear = near, isWide = wide, close = Clip.close, follows = follow;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
 			cast = with;
@@ -199,7 +201,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			if (follows) {
 				camPos = null;
 				camLook = null;
-				camRel = new Vec3(7.5, 2.4, 3.0);
+				camRel = spot != null ? spot : isNear ? new Vec3(4.6, 1.5, 2.2) : new Vec3(7.5, 2.4, 3.0);
 				camY = 0.9;
 			}
 			server(mc, p -> fresh(p, xz));
@@ -273,6 +275,149 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		follow = false;
 	}
 
+	private static net.minecraft.world.entity.Entity ride;
+	private static boolean near;
+	/** Part 7: where the camera stands from him. */
+	private static Vec3 rel;
+
+	private static final com.projecthero.mod.hero.AbilitySlot C7 = com.projecthero.mod.hero.AbilitySlot.SLOT_6;
+
+	private static Consumer<ServerPlayer> half(boolean half) {
+		return p -> {
+			p.serverLevel().setDayTime(half ? 6000L : 18000L);
+			var n = GhostRider.state(p).copy();
+			n.transformed = true;
+			n.half = half;
+			n.halfShift = false;
+			n.formChangeAt = 1L;
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
+		};
+	}
+
+	private static Consumer<ServerPlayer> sneak(Minecraft mc, boolean on) {
+		return p -> mc.execute(() -> mc.options.keyShift.setDown(on));
+	}
+
+	/** Low enough to crawl. */
+	private static Consumer<ServerPlayer> roof(boolean on) {
+		return p -> net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 1, -6), p.blockPosition().offset(1, 1, 6)).forEach(b -> p.serverLevel()
+				.setBlockAndUpdate(b, (on ? net.minecraft.world.level.block.Blocks.BARRIER : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState()));
+	}
+
+	/** Part 7: the chain round him, in his hands and wound back on. */
+	private static void chains(Minecraft mc, String who, boolean first) {
+		follow = true;
+		var cyclone = (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderChain::cyclone;
+		if (!first) {
+			rel = new Vec3(0.9, 1.3, -2.5);
+			clip(mc, who + "worn_front", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(-2.6, 1.3, 0.2);
+			clip(mc, who + "worn_side", false, 24, new double[] {}, -10, look(mc, 180f, 0f));
+			rel = new Vec3(0.9, 1.4, 2.5);
+			clip(mc, who + "worn_back_run", false, 40, new double[] {}, -10, look(mc, 180f, 0f), 6, go(mc, true, true), 34, go(mc, false, false));
+			rel = new Vec3(1.6, 1.1, -2.2);
+			clip(mc, who + "worn_sneak", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, sneak(mc, true), 20, sneak(mc, false));
+			clip(mc, who + "worn_crawl", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 2, roof(true), 6, go(mc, true, false), 20, go(mc, false, false), 21, roof(false));
+			clip(mc, who + "worn_blue", false, 24, new double[] {}, -10, look(mc, 180f, 0f), 0, vengeance(100), 22, vengeance(0));
+			rel = new Vec3(2.9, 1.5, -1.9);
+		}
+		clip(mc, who + "chain_hold", first, 122, new double[] { 0, 5 }, -10, look(mc, 180f, 4f), 2, down(R), 4, up(R), 10, down(R), 12, up(R), 30, go(mc, true, false), 62, go(mc, false, false));
+		clip(mc, who + "chain_interrupt", first, 112, new double[] { 0, 4 }, -10, look(mc, 180f, 4f), 2, down(R), 4, up(R), 83, down(R), 85, up(R));
+		if (!who.isEmpty()) {
+			follow = false;
+			rel = null;
+			return;
+		}
+		rel = first ? null : new Vec3(4.4, 1.8, 1.4);
+		clip(mc, "chain_hook7", first, 60, new double[] { 0, 6 }, 0, down(G), 1, up(G), 16, down(G), 18, up(G));
+		clip(mc, "chain_cyclone7", first, 74, new double[] { 0, 4 }, 0, cyclone);
+		clip(mc, "chain_guard7", first, 50, new double[] {}, 0, down(C7), 24, up(C7));
+		clip(mc, "chain_bike7", first, 122, new double[] { 2.6, 1 }, -28, down(X), -27, up(X), 0, down(R), 1, up(R), 14, go(mc, true, false), 60, go(mc, false, false));
+		if (first) {
+			for (int scale : new int[] { 1, 2 }) {
+				clip(mc, "hud_scale" + scale, true, 14, new double[] {}, -20, (Consumer<ServerPlayer>) p -> mc.execute(() -> {
+					mc.options.guiScale().set(scale);
+					mc.resizeDisplay();
+				}), -10, vengeance(scale == 1 ? 62 : 100));
+			}
+			clip(mc, "hud_bike", true, 14, new double[] {}, -28, down(X), -27, up(X), -8, vengeance(40));
+		}
+		follow = false;
+		rel = null;
+	}
+
+	/** Part 6: something to possess, two blocks in front of him, side on. */
+	private static Consumer<ServerPlayer> put(net.minecraft.world.entity.EntityType<?> type) {
+		return p -> {
+			if (ride != null) {
+				ride.discard();
+			}
+			for (BlockPos q : BlockPos.betweenClosed(base.offset(-6, 0, -40), base.offset(6, 0, 4))) {
+				if (p.serverLevel().getBlockState(q).is(net.minecraft.world.level.block.Blocks.FIRE)) {
+					p.serverLevel().removeBlock(q, false); // (what the clip before left burning)
+				}
+			}
+			ride = type.create(p.serverLevel());
+			ride.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - 2.4, 180f, 0f);
+			ride.setYBodyRot(180f);
+			ride.setYHeadRot(180f);
+			if (ride instanceof net.minecraft.world.entity.Mob m) {
+				m.setPersistenceRequired();
+				m.getNavigation().stop();
+			}
+			p.serverLevel().addFreshEntity(ride);
+		};
+	}
+
+	/** A pool across his way, a block deep, flush with the ground; {@code null} puts the grass back. */
+	private static Consumer<ServerPlayer> pool(net.minecraft.world.level.block.Block fluid) {
+		return p -> {
+			for (int x = -4; x <= 4; x++) {
+				for (int z = 9; z <= 19; z++) {
+					p.serverLevel().setBlock(base.offset(x, -1, -z), (fluid == null ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK : fluid).defaultBlockState(), 2);
+				}
+			}
+		};
+	}
+
+	private static Consumer<ServerPlayer> fires(boolean lit) {
+		return p -> {
+			int[][] at = { { 0, 1 }, { 3, 9 }, { -3, 8 } };
+			for (int[] a : at) {
+				p.serverLevel().setBlock(base.offset(a[0], -1, -a[1]), (lit ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.GRASS_BLOCK).defaultBlockState(), 2);
+				p.serverLevel().setBlock(base.offset(a[0], 0, -a[1]), (lit ? net.minecraft.world.level.block.Blocks.FIRE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+			}
+		};
+	}
+
+	private static Consumer<ServerPlayer> look(Minecraft mc, float yaw, float pitch) {
+		return p -> mc.execute(() -> {
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+		});
+	}
+
+	private static void rides(Minecraft mc, boolean first) {
+		var V = com.projecthero.mod.hero.AbilitySlot.SLOT_5;
+		var lava = net.minecraft.world.level.block.Blocks.LAVA;
+		near = true;
+		follow = true;
+		clip(mc, "possess_horse", first, 90, new double[] { 0.4, 23 }, -3, put(net.minecraft.world.entity.EntityType.HORSE), -19, pool(lava), -4, look(mc, 180f, 10f), 0, down(V), 1, up(V),
+				22, go(mc, true, false), 78, go(mc, false, false), 86, pool(null));
+		clip(mc, "possess_boat", first, 70, new double[] { 0.4, 22 }, -20, put(net.minecraft.world.entity.EntityType.BOAT), -4, look(mc, 180f, 25f), 0, down(V), 1, up(V),
+				14, go(mc, true, false), 60, go(mc, false, false));
+		clip(mc, "possess_minecart", first, 70, new double[] { 0.4, 22 }, -20, put(net.minecraft.world.entity.EntityType.MINECART), -4, look(mc, 180f, 25f), 0, down(V), 1, up(V),
+				14, go(mc, true, false), 60, go(mc, false, false));
+		near = false;
+		clip(mc, "bike_drag", first, 60, new double[] { 1.7, 8 }, -28, down(X), -27, up(X), 0, down(G), 1, up(G), 8, go(mc, true, false), 52, go(mc, false, false));
+		follow = false;
+		Clip.close = true;
+		clip(mc, "chest_front", first, 40, new double[] { 0, 9 }, -20, put(net.minecraft.world.entity.EntityType.MINECART), -10, look(mc, 250f, 0f), 14, down(R), 15, up(R));
+		clip(mc, "blue_front", first, 30, new double[] { 0, 9 }, -10, look(mc, 250f, 0f), -9, vengeance(100));
+		Clip.close = false;
+		clip(mc, "fire_walk", first, 34, new double[] { 2.2, 10.2 }, -20, fires(true), -4, look(mc, 199f, 8f), 0, (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderFireWalk::walk, 32, fires(false));
+	}
+
 	private static void judgement(Minecraft mc, String who, boolean first) {
 		var zombie = net.minecraft.world.entity.EntityType.ZOMBIE;
 		var illager = net.minecraft.world.entity.EntityType.VINDICATOR;
@@ -304,6 +449,120 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		};
 	}
 
+	/** The player's skin for the clip: the wide default or the slim one (the dev client has no account skin). */
+	private static void skin(Minecraft mc, boolean slim) {
+		try {
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			var f = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			f.setAccessible(true);
+			var sk = new net.minecraft.client.resources.PlayerSkin(net.minecraft.resources.ResourceLocation.withDefaultNamespace(slim ? "textures/entity/player/slim/alex.png" : "textures/entity/player/wide/steve.png"),
+					null, null, null, slim ? net.minecraft.client.resources.PlayerSkin.Model.SLIM : net.minecraft.client.resources.PlayerSkin.Model.WIDE, true);
+			f.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> sk);
+		} catch (ReflectiveOperationException e) {
+			e.printStackTrace();
+		}
+	}
+
+	/** Part 5, the change: cam = right, up, front of him (he faces -z). from: 0 human, 1 Half Spirit, 2 full. */
+	private static void change(Minecraft mc, String name, double[] cam, double lookY, boolean slim, boolean day, int from, int len, Consumer<ServerPlayer> act) {
+		if (only != null && !name.matches(only)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			skin(mc, slim);
+			mc.options.setCameraType(cam == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = cam != null;
+			if (cam != null) {
+				camLook = new Vec3(base.getX() + 0.5, base.getY() + lookY, base.getZ() + 0.5);
+				camPos = new Vec3(base.getX() + 0.5 + cam[0], base.getY() + cam[1], base.getZ() + 0.5 - cam[2]);
+			}
+			server(mc, p -> {
+				fresh(p);
+				p.serverLevel().setDayTime(day ? 6000L : 18000L);
+				GhostRider.testDayTime = day && from == 2 ? 18000L : null; // (the full Spirit in daylight, for the look of it)
+				var n = GhostRider.state(p).copy();
+				n.transformed = from > 0;
+				n.half = from == 1;
+				n.halfShift = false;
+				n.formChangeAt = 0L;
+				n.animId = 0;
+				n.bonded = true;
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, cam == null ? 12f : 0f);
+			});
+		});
+		at(s + 14, () -> {
+			mc.particleEngine.setLevel(mc.level); // (the grant's own sparkles)
+			mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.yHeadRot = mc.player.yHeadRotO = 180f; // square to the camera
+		});
+		at(s + 16, () -> record(name, s + 16, 1));
+		at(s + 20, () -> server(mc, act));
+		at(s + 20 + len, () -> rec = null);
+		cursor = s + 22 + len;
+	}
+
+	/** Part 5: the game runs at 8 ticks a second and three frames are kept from each tick, so the film is 60 frames a second of game time. */
+	private static boolean smooth;
+	private static double lastGrab;
+
+	private static void grab(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!smooth || rec == null || mc.level == null) {
+			return;
+		}
+		double t = Math.floor((mc.level.getGameTime() + partial) * 3.0);
+		if (t > lastGrab) {
+			lastGrab = t;
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void changes(Minecraft mc) {
+		smooth = !"no".equals(System.getProperty("grsmooth"));
+		at(100, () -> server(mc, p -> p.server.tickRateManager().setTickRate(8f)));
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.END.register(c -> {
+			if (mc.options.hideGui) {
+				grab(c.tickCounter().getGameTimeDeltaPartialTick(false));
+			}
+		});
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			g.flush();
+			grab(d.getGameTimeDeltaPartialTick(false));
+		});
+		double[] front = { 0.35, 1.35, 3.1 }, quarter = { 2.1, 1.75, 2.3 }, side = { 3.0, 1.3, 0.1 }, back = { -0.7, 1.7, -3.0 }, face = { 0.35, 1.7, 1.55 }, far = { 2.6, 2.2, 5.2 };
+		Consumer<ServerPlayer> full = p -> GhostRider.transform(p, false), half = p -> GhostRider.transform(p, true);
+		change(mc, "skin_front", front, 0.95, false, false, 2, 24, p -> {
+		});
+		change(mc, "skin_quarter", quarter, 0.95, false, true, 2, 24, p -> {
+		});
+		change(mc, "skin_back", back, 0.95, false, true, 2, 24, p -> {
+		});
+		change(mc, "full_front", front, 1.05, false, false, 0, 150, full);
+		change(mc, "full_quarter", quarter, 1.05, true, false, 0, 150, full);
+		change(mc, "full_side", side, 1.05, false, false, 0, 150, full);
+		change(mc, "full_back", back, 1.05, true, false, 0, 150, full);
+		change(mc, "full_face", face, 1.6, false, false, 0, 150, full);
+		change(mc, "full_wide", far, 1.3, false, false, 0, 150, full);
+		change(mc, "half_front", front, 1.05, false, true, 0, 116, half);
+		change(mc, "half_quarter", quarter, 1.05, true, true, 0, 116, half);
+		change(mc, "rise_quarter", quarter, 1.05, false, false, 1, 78, GhostRider::rise);
+		change(mc, "revert_front", front, 1.05, false, false, 2, 56, GhostRider::revert);
+		change(mc, "revert_quarter", quarter, 1.05, true, false, 2, 56, GhostRider::revert);
+		change(mc, "sunrise_quarter", quarter, 1.05, false, true, 2, 56, p -> {
+			GhostRider.testDayTime = null;
+			GhostRider.sink(p);
+		});
+		change(mc, "full_fp", null, 0, false, false, 0, 150, full);
+		change(mc, "half_fp", null, 0, true, true, 0, 116, half);
+		change(mc, "revert_fp", null, 0, false, false, 2, 56, GhostRider::revert);
+		at(cursor + 5, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	private static void plan(Minecraft mc) {
 		at(0, () -> server(mc, p -> {
 			p.serverLevel().setDayTime(6000L);
@@ -311,6 +570,10 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			dummies(p);
 		}));
 		cursor = 110; // (the power title fades)
+		if (part == 5) {
+			changes(mc);
+			return;
+		}
 		if (part == 1) {
 			moves(mc, false);
 			moves(mc, true);
@@ -319,6 +582,9 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 				judgement(mc, "", false);
 			}
 		}
+		if (part == 7 && (only == null || only.contains("human"))) {
+			chains(mc, "human_", false);
+		}
 		// the flames on the chain and the hook, changed
 		int s = cursor;
 		at(s, () -> server(mc, p -> {
@@ -326,7 +592,31 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			p.serverLevel().setDayTime(18000L);
 			GhostRider.toggleForm(p);
 		}));
-		cursor = s + 105;
+		cursor = s + 150;
+		if (part == 7) {
+			chains(mc, "", false);
+			chains(mc, "", true);
+			if (only == null || only.contains("half")) {
+				int h = cursor;
+				at(h, () -> server(mc, half(true)));
+				cursor = h + 20;
+				chains(mc, "half_", false);
+			}
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
+		if (part == 6) {
+			rides(mc, false);
+			rides(mc, true);
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
 		if (part == 3) {
 			bike(mc, false);
 			bike(mc, true);
@@ -398,7 +688,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		if (todo != null) {
 			todo.forEach(Runnable::run);
 		}
-		if (rec != null && (s - recFrom) % recEvery == 0) {
+		if (rec != null && !smooth && (s - recFrom) % recEvery == 0) {
 			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
 		}

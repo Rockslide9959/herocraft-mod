@@ -26,8 +26,8 @@ import net.minecraft.network.chat.Component;
  * <pre>
  *   Half Spirit  Day: mortal                  v0.18.7: the form, and whether a killing blow kills him right now
  *   GHOST RIDER                               (Night: immortal / Reforming 2s / H: full Spirit at night in the Half Spirit)
- *   Vengeance [Hairline ====---]  40          Vengeance (red)
- *   Hellfire  [Hairline ======-]  84          Hellfire (orange); both in the Hairline style they always had
+ *   Vengeance [Meter ====---]  40             Vengeance (red; blue while his fire is)
+ *   Hellfire  [Meter ======-]  84             Hellfire (orange); both in the Meter style (v0.18.11, user)
  *   +----+----+----+----+----+----+           R G Z X C V: shown move's cooldown (sweep + seconds), the Shift move's as the
  *   | R  | G  | Z  | X  | C  | V  |           durability bar; lit while that key's move runs (breath, hook, cyclone, bike,
  *   +----+----+----+----+----+----+           stare, rush, guard); yellow while Shift shows the Shift moves
@@ -112,16 +112,16 @@ public final class GhostRiderHud {
 					|| (slot == AbilitySlot.SLOT_2 && (s.spinUntil > now || s.hookTarget != -1))
 					|| (slot == AbilitySlot.SLOT_3 && p.getVehicle() instanceof HellCycleEntity)
 					|| (slot == AbilitySlot.SLOT_4 && (s.stareTarget != -1 || s.judgeAt != 0L))
-					|| (slot == AbilitySlot.SLOT_5 && s.rushing)
+					|| (slot == AbilitySlot.SLOT_5 && com.projecthero.mod.ghostrider.GhostRiderRide.riding(p))
 					|| (slot == AbilitySlot.SLOT_6 && s.guardUntil > now);
 			boolean usable = blue || !GhostRiderAbilities.JUDGEMENT.equals(shown); // v0.18.11: only while his fire is blue
 			st.slot(i, VanillaHud.keyLabel(slot), usable, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 
 		st.meter(Component.translatable("hud.projecthero.ghost_rider.hellfire"), s.hellfire / GhostRiderConfig.HELLFIRE_MAX, HELLFIRE,
-				String.valueOf(Math.round(s.hellfire)), HELLFIRE, MutationMeters.Style.HAIRLINE);
+				String.valueOf(Math.round(s.hellfire)), HELLFIRE, MutationMeters.Style.METER);
 		st.meter(Component.translatable("hud.projecthero.ghost_rider.vengeance"), s.vengeance / GhostRiderConfig.VENGEANCE_MAX, blue ? BLUE : VENGEANCE,
-				blue ? VanillaHud.seconds((int) (s.blueUntil - now)) + "s" : String.valueOf(Math.round(s.vengeance)), blue ? BLUE : VENGEANCE_TEXT, MutationMeters.Style.HAIRLINE);
+				blue ? VanillaHud.seconds((int) (s.blueUntil - now)) + "s" : String.valueOf(Math.round(s.vengeance)), blue ? BLUE : VENGEANCE_TEXT, MutationMeters.Style.METER);
 		st.title(Component.translatable("hud.projecthero.ghost_rider.title"), NAME);
 		st.tags(statusTags(p, s));
 

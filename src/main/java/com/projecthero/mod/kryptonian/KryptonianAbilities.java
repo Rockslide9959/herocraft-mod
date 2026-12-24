@@ -45,13 +45,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * world change, kryptonite) and all of them by {@link #clearSessionState} when the server stops.
  *
  * <pre>
- *   R        Kryptonian Punch (5)          Shift+R  Thunderclap (5)
+ *   R        Punch combo (5; hold: charged) Shift+R  Thunderclap (5)
  *   G        Heat Vision (hold, 1/s)       Shift+G  Ground Pound (10)
  *   Z        Freeze Breath (hold, 1/s)     Shift+Z  SOLAR FLARE (a full 100, then powerless 30 s)
  *   X        Super Dash (3) / Flight Boost Shift+X  Sky Launch (3)
  *   C        Super-Speed Barrage (5)       Shift+C  Meteor Strike (10)
  *   V        X-Ray Vision (toggle, free)   Shift+V  Pick Up / Set Down (free; V or attack throws)
  * </pre>
+ * v0.18.11: the combo, the held punch, the air moves, Super Speed and the moves on a held creature live in {@link KryptonianMoves}.
  */
 public final class KryptonianAbilities {
 	public static final String PUNCH = "punch";
@@ -68,6 +69,23 @@ public final class KryptonianAbilities {
 	public static final String BARRAGE = "barrage";
 	/** v0.14.16: Shift+C. */
 	public static final String METEOR_STRIKE = "meteor_strike";
+	/** v0.18.11 ({@link KryptonianMoves}): R held; R and C in flight; V held; R / G / X / V while holding someone. */
+	public static final String CHARGED_PUNCH = "charged_punch";
+	public static final String FLYING_PUNCH = "flying_punch";
+	public static final String AIR_PASSES = "air_passes";
+	public static final String SUPER_SPEED = "super_speed";
+	public static final String PUMMEL = "pummel";
+	public static final String FACE_BLAST = "face_blast";
+	public static final String CARRY_SLAM = "carry_slam";
+	/** v0.18.11, the second half ({@link KryptonianFeats}). */
+	public static final String GUST = "gust";
+	public static final String HEAT_SWEEP = "heat_sweep";
+	public static final String GROUND_CHUNK = "ground_chunk";
+	public static final String CHUNK_THROW = "chunk_throw";
+	public static final String CHUNK_DROP = "chunk_drop";
+	public static final String MOONSHOT = "moonshot";
+	public static final String HURL = "hurl";
+	public static final String SET_DOWN = "set_down";
 
 	private static final class Held {
 		final long start;
@@ -96,7 +114,39 @@ public final class KryptonianAbilities {
 	private record Launch(long start, double startY) {
 	}
 
-	private record Grab(int entityId) {
+	/** A creature in his hands, and (v0.18.11) the beating it is getting ({@link KryptonianMoves}). */
+	static final class Grab {
+		private final int entityId;
+		/** Where it is: his own world may already be another one when he lets go. */
+		private final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
+		final boolean hadNoGravity;
+		Vec3 holderLast;
+		/** Game time it slips free, 0 = he has not hit it yet. */
+		long ends;
+		boolean pummelling;
+		int blows;
+		long nextBlow;
+		/** Game time the face blast began, -1 = not running. */
+		long blastStart = -1L;
+		/** X: 0 = no, 1 = climbing, 2 = diving. */
+		int slam;
+		long slamStart;
+		double slamFromY;
+		/** A held player's taps of Sneak. */
+		int taps;
+		boolean sneaking;
+
+		Grab(LivingEntity e, Vec3 holderLast) {
+			this.entityId = e.getId();
+			this.dimension = e.level().dimension();
+			this.hadNoGravity = e.isNoGravity();
+			this.holderLast = holderLast;
+			this.sneaking = e.isShiftKeyDown();
+		}
+
+		int entityId() {
+			return entityId;
+		}
 	}
 
 	private record Thrown(UUID owner, long start) {
@@ -155,6 +205,8 @@ public final class KryptonianAbilities {
 		BARRAGES.clear();
 		STRIKES.clear();
 		SAFE_LANDING.clear();
+		KryptonianMoves.clearSessionState();
+		KryptonianFeats.clearSessionState();
 	}
 
 	/** Ends every running move of this player (a held creature is let go safely, the beams / breath stop). */
@@ -168,13 +220,15 @@ public final class KryptonianAbilities {
 		if (STRIKES.remove(id) != null && Kryptonian.state(player).animId == KryptonianState.ANIM_METEOR) {
 			Kryptonian.setAnim(player, KryptonianState.ANIM_NONE);
 		}
+		KryptonianFeats.clear(player);
+		KryptonianMoves.clear(player);
 		Grab g = GRAB.remove(id);
 		if (g != null) {
-			Entity e = player.level().getEntity(g.entityId());
+			KryptonianMoves.endHold(player, g);
+			ServerLevel where = player.getServer() == null ? null : player.getServer().getLevel(g.dimension); // v0.18.11: he may have left it behind
+			Entity e = where == null ? null : where.getEntity(g.entityId());
 			if (e != null) {
-				e.setNoGravity(false);
-				e.resetFallDistance();
-				SAFE_LANDING.put(e.getId(), player.level().getGameTime() + KryptonianConfig.SET_DOWN_SAFE_TICKS);
+				letGo(g, e, player.level().getGameTime());
 			}
 		}
 		THROWN.values().removeIf(t -> t.owner().equals(id));
@@ -199,8 +253,23 @@ public final class KryptonianAbilities {
 			case SUPER_GRAB -> GRAB.containsKey(u);
 			case BARRAGE -> BARRAGES.containsKey(u);
 			case METEOR_STRIKE -> STRIKES.containsKey(u);
-			default -> false;
+			case HEAT_SWEEP, GROUND_CHUNK, MOONSHOT -> KryptonianFeats.running(player, id);
+			default -> KryptonianMoves.running(player, id, GRAB.get(u));
 		};
+	}
+
+	/** v0.18.11: his hold and what he is doing with it, or null. */
+	static Grab grab(ServerPlayer player) {
+		return GRAB.get(player.getUUID());
+	}
+
+	/** v0.18.11: takes the hold off him without letting go for him (the slam's landing does its own). */
+	static void takeGrab(ServerPlayer player) {
+		GRAB.remove(player.getUUID());
+	}
+
+	static void safeLanding(Entity e, long now) {
+		SAFE_LANDING.put(e.getId(), now + KryptonianConfig.SET_DOWN_SAFE_TICKS);
 	}
 
 	public static boolean holding(ServerPlayer player) {
@@ -296,47 +365,11 @@ public final class KryptonianAbilities {
 		return true;
 	}
 
-	// ---------------------------------------------------------------- R: Kryptonian Punch
+	// ---------------------------------------------------------------- R: the punch combo (v0.18.11: KryptonianMoves)
 
+	/** One tap of R on the ground: the next blow of the combo. */
 	public static void punch(ServerPlayer p) {
-		if (!begin(p, PUNCH, KryptonianConfig.PUNCH_COST)) {
-			return;
-		}
-		cooldown(p, PUNCH, KryptonianConfig.PUNCH_COOLDOWN);
-		Kryptonian.setAnim(p, KryptonianState.ANIM_PUNCH);
-		ServerLevel level = level(p);
-		LivingEntity target = AbilityHelpers.raycastEntity(p, KryptonianConfig.PUNCH_RANGE);
-		Vec3 look = p.getLookAngle();
-		if (target != null && KryptonianCombat.isTarget(p, target) && !isCarriedBy(p, target)) {
-			Vec3 at = target.position().add(0, target.getBbHeight() * 0.5, 0);
-			Set<Integer> hit = new HashSet<>();
-			hit.add(target.getId());
-			KryptonianCombat.strike(p, target, p.position(), KryptonianConfig.PUNCH_DAMAGE, 0.0, 0.0, true);
-			if (target.isAlive() && !KryptonianCombat.isBoss(target)) {
-				// launched: straight along the punch, not just "away"
-				AbilityHelpers.push(target, look.scale(KryptonianConfig.PUNCH_LAUNCH).add(0, KryptonianConfig.PUNCH_LIFT, 0));
-			}
-			KryptonianCombat.radial(p, at, KryptonianConfig.PUNCH_WAVE_RADIUS, KryptonianConfig.PUNCH_WAVE_DAMAGE, 1.2, 0.3, hit);
-			level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 2, 0.2, 0.2, 0.2, 0.0);
-			level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 16, 0.4, 0.4, 0.4, 0.15);
-			KryptonianCombat.ring(level, ParticleTypes.CLOUD, at, 1.6, 16);
-			level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0f, 1.5f);
-			level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.4f, 0.5f);
-			KryptonianCombat.shake(level, at, 0.35f, 8, 16.0);
-		} else {
-			// a punch into the air: the pressure wave still flattens whatever is just in front
-			Vec3 eye = p.getEyePosition();
-			for (LivingEntity e : KryptonianCombat.cone(p, eye, look, 7.0, 40.0)) {
-				if (!isCarriedBy(p, e)) {
-					KryptonianCombat.strike(p, e, p.position(), 14.0f, 2.0, 0.3, true);
-				}
-			}
-			for (int i = 1; i <= 6; i++) {
-				Vec3 c = eye.add(look.scale(i));
-				level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 2, 0.15 * i, 0.15 * i, 0.15 * i, 0.02);
-			}
-			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 0.5f);
-		}
+		KryptonianMoves.combo(p);
 	}
 
 	// ---------------------------------------------------------------- G: Heat Vision (held)
@@ -362,7 +395,7 @@ public final class KryptonianAbilities {
 		cooldown(p, HEAT_VISION, KryptonianConfig.HEAT_COOLDOWN);
 	}
 
-	private static void setHeatFlag(ServerPlayer p, boolean on) {
+	static void setHeatFlag(ServerPlayer p, boolean on) {
 		KryptonianState s = Kryptonian.state(p);
 		if (s.heatVision != on) {
 			KryptonianState n = s.copy();
@@ -391,7 +424,8 @@ public final class KryptonianAbilities {
 		ServerLevel level = level(p);
 		// always from the eyes along the look -- the same in first and third person, whichever way the camera faces
 		Vec3 eye = p.getEyePosition();
-		Vec3 dir = p.getLookAngle();
+		boolean sweeping = KryptonianFeats.running(p, HEAT_SWEEP); // v0.18.11: the sweep swings the beams and does its own hits
+		Vec3 dir = KryptonianFeats.heatDirection(p, p.getLookAngle(), 0f);
 		Vec3 far = eye.add(dir.scale(KryptonianConfig.HEAT_RANGE));
 		com.projecthero.mod.beamclash.BeamClash.report(p, eye, dir, KryptonianConfig.HEAT_RANGE, 1.3f, 0xFF3020); // v0.17.3
 		BlockHitResult bhr = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
@@ -407,7 +441,7 @@ public final class KryptonianAbilities {
 		com.projecthero.mod.hero.power.p02.LaserBeams.send(level, p, eye, end,
 				com.projecthero.mod.network.LaserBeamPayload.KIND_HEAT_VISION, com.projecthero.mod.network.LaserBeamPayload.REFRESH_TICKS);
 		// v0.17.7: each target on its own clock -- hit the first tick the beam touches it (EyeBeamHits)
-		if (target != null && com.projecthero.mod.hero.power.EyeBeamHits.due(p, HEAT_VISION, target, KryptonianConfig.HEAT_HIT_INTERVAL)) {
+		if (target != null && !sweeping && com.projecthero.mod.hero.power.EyeBeamHits.due(p, HEAT_VISION, target, KryptonianConfig.HEAT_HIT_INTERVAL)) {
 			// v0.15.11: a laser -- an animal it kills drops cooked food
 			final LivingEntity burnt = target;
 			com.projecthero.mod.hero.power.p02.LaserCooking.run(() -> KryptonianCombat.strike(p, burnt, eye,
@@ -419,7 +453,7 @@ public final class KryptonianAbilities {
 			level.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 4, 0.15, 0.15, 0.15, 0.02);
 			level.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 2, 0.1, 0.1, 0.1, 0.01);
 		}
-		if (target == null && bhr.getType() == HitResult.Type.BLOCK && age % 20 == 10 && AbilityHelpers.canGrief()) {
+		if (target == null && !sweeping && bhr.getType() == HitResult.Type.BLOCK && age % 20 == 10 && AbilityHelpers.canGrief()) {
 			BlockPos firePos = bhr.getBlockPos().relative(bhr.getDirection());
 			if (level.getBlockState(firePos).isAir() && level.mayInteract(p, firePos)) {
 				BlockState fire = BaseFireBlock.getState(level, firePos);
@@ -497,6 +531,7 @@ public final class KryptonianAbilities {
 					e.clearFire();
 					e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 100));
 					AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, KryptonianConfig.BREATH_SLOW_TICKS, 3);
+					KryptonianFeats.frost(p, e); // v0.18.11: enough of it freezes it solid
 				}
 			}
 		}
@@ -857,6 +892,7 @@ public final class KryptonianAbilities {
 				continue;
 			}
 			if (last) {
+				KryptonianFeats.shatter(p, e); // v0.18.11
 				KryptonianCombat.strike(p, e, p.position(), KryptonianConfig.BARRAGE_FINISHER_DAMAGE, KryptonianConfig.BARRAGE_FINISHER_KNOCKBACK,
 						KryptonianConfig.BARRAGE_FINISHER_LIFT, true);
 			} else if (KryptonianCombat.strike(p, e, p.position(), KryptonianConfig.BARRAGE_HIT_DAMAGE, 0.0, 0.0, true)
@@ -1066,21 +1102,24 @@ public final class KryptonianAbilities {
 	}
 
 	public static void pickUp(ServerPlayer p) {
-		if (GRAB.containsKey(p.getUUID())) {
+		if (GRAB.containsKey(p.getUUID()) || KryptonianFeats.hasChunk(p)) {
 			return;
 		}
 		LivingEntity target = AbilityHelpers.raycastEntity(p, KryptonianConfig.GRAB_RANGE);
 		if (target == null || !KryptonianCombat.isTarget(p, target) || KryptonianCombat.isBoss(target)
 				|| target.getBbWidth() > KryptonianConfig.GRAB_MAX_WIDTH || target.isPassenger() || target.isVehicle() || isCarried(target)) {
-			if (Kryptonian.canAct(p)) {
-				Kryptonian.say(p, "message.projecthero.kryptonian.grab_none", ChatFormatting.GRAY);
-			}
+			KryptonianFeats.ripGround(p); // v0.18.11: nobody to grab -- the ground, then
 			return;
 		}
 		if (!begin(p, SUPER_GRAB, 0f)) {
 			return;
 		}
-		GRAB.put(p.getUUID(), new Grab(target.getId()));
+		GRAB.put(p.getUUID(), new Grab(target, p.position()));
+		KryptonianMoves.setHeld(p, target.getId(), 0L);
+		if (target instanceof ServerPlayer tp) {
+			tp.displayClientMessage(Component.translatable("message.projecthero.kryptonian.held_hint", KryptonianConfig.BREAKOUT_TAPS)
+					.withStyle(ChatFormatting.YELLOW), true); // v0.18.11: his way out
+		}
 		THROWN.remove(target.getId());
 		target.setNoGravity(true);
 		target.resetFallDistance();
@@ -1095,36 +1134,91 @@ public final class KryptonianAbilities {
 		p.displayClientMessage(Component.translatable("message.projecthero.kryptonian.grab_hint").withStyle(ChatFormatting.GRAY), true);
 	}
 
-	/** Where the carried thing sits: in front of his eyes along the look, never down inside his own feet. */
-	private static Vec3 holdSpot(ServerPlayer p, LivingEntity held) {
-		double dist = KryptonianConfig.GRAB_HOLD_DISTANCE + held.getBbWidth() * 0.5;
+	/** Where the carried thing sits: in front of his eyes along the look, never down inside his own feet. Client-safe. */
+	public static Vec3 holdSpot(net.minecraft.world.entity.player.Player p, Entity held) {
+		KryptonianState s = p.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.KRYPTONIAN_STATE, null);
 		Vec3 flat = Vec3.directionFromRotation(0, p.getYRot());
+		if (s != null && (s.animId == KryptonianState.ANIM_CARRY_UP || s.animId == KryptonianState.ANIM_CARRY_DOWN)) {
+			// v0.18.11: X -- close in front of him, whichever way he looks
+			double d = (p.getBbWidth() + held.getBbWidth()) * 0.5 + 0.25;
+			return p.position().add(flat.scale(d)).add(0, s.animId == KryptonianState.ANIM_CARRY_UP ? 0.5 : 0.05, 0);
+		}
+		// v0.18.11: at arm's length (it used to float 2 blocks out of reach); further out while he flies stretched out behind his fists
+		boolean fighting = s != null && s.grabEnds > 0L;
+		double dist = held.getBbWidth() * 0.5
+				+ (Kryptonian.isFlying(p) && p.isSprinting() ? KryptonianConfig.GRAB_FLY_DISTANCE : KryptonianConfig.GRAB_HOLD_DISTANCE);
 		double pitch = Math.toRadians(p.getXRot()); // + looking down
 		double h = dist * Math.max(0.55, Math.cos(pitch));
 		double v = -dist * Math.sin(pitch);
-		Vec3 spot = p.getEyePosition().add(flat.scale(h)).add(0, v - held.getBbHeight() * 0.5, 0);
+		// carried: its head just under his eyes, so he sees where he throws; in a beating: face to face
+		double down = fighting ? held.getEyeHeight() : held.getBbHeight() + 0.1;
+		Vec3 spot = p.getEyePosition().add(flat.scale(h)).add(0, v - down, 0);
 		if (!Kryptonian.isFlying(p) && p.onGround()) {
 			spot = new Vec3(spot.x, Math.max(spot.y, p.getY()), spot.z);
 		}
 		return spot;
 	}
 
+	/** Lets go of a creature: its own gravity back, no speed kept, its next fall harmless. */
+	private static void letGo(Grab g, Entity e, long now) {
+		e.setNoGravity(g.hadNoGravity);
+		e.setDeltaMovement(Vec3.ZERO);
+		e.hurtMarked = true;
+		e.resetFallDistance();
+		SAFE_LANDING.put(e.getId(), now + KryptonianConfig.SET_DOWN_SAFE_TICKS);
+	}
+
+	/** v0.18.11: he loses his hold (it broke free, slipped away or was teleported), with this long before he can grab again. */
+	static void dropHeld(ServerPlayer p, int cooldown) {
+		Grab g = GRAB.remove(p.getUUID());
+		if (g == null) {
+			return;
+		}
+		KryptonianMoves.endHold(p, g);
+		Entity e = p.level().getEntity(g.entityId());
+		if (e != null) {
+			letGo(g, e, p.level().getGameTime());
+		}
+		cooldown(p, SUPER_GRAB, cooldown);
+	}
+
+	/** v0.18.11: this entity is leaving (logout, another dimension): whoever carries it lets go first. {@code now}: it as it is now. */
+	static void releaseVictim(int entityId, Entity now) {
+		for (var it = GRAB.entrySet().iterator(); it.hasNext();) {
+			var en = it.next();
+			if (en.getValue().entityId() == entityId) {
+				it.remove();
+				letGo(en.getValue(), now, now.level().getGameTime()); // (the holder's own synced flags are swept in his next tick)
+			}
+		}
+	}
+
 	private static void tickGrab(ServerPlayer p, Grab g, long now) {
 		Entity e = p.level().getEntity(g.entityId());
 		if (!(e instanceof LivingEntity held) || !held.isAlive() || !Kryptonian.empowered(p) || held.level() != p.level()) {
-			GRAB.remove(p.getUUID());
-			if (e != null) {
-				e.setNoGravity(false);
-				e.resetFallDistance();
-				SAFE_LANDING.put(e.getId(), now + KryptonianConfig.SET_DOWN_SAFE_TICKS); // dropped, never hurt by it
-			}
+			dropHeld(p, KryptonianConfig.SET_DOWN_COOLDOWN); // dropped, never hurt by it
 			return;
 		}
+		Vec3 moved = p.position().subtract(g.holderLast);
+		g.holderLast = p.position();
+		if (moved.length() > KryptonianConfig.GRAB_TELEPORT_DISTANCE) {
+			dropHeld(p, KryptonianConfig.SET_DOWN_COOLDOWN); // v0.18.11: he was teleported -- it stays where it was
+			return;
+		}
+		if (KryptonianMoves.tickHold(p, g, held, now)) {
+			return; // the hold just ended (a slam, a breakout, the time limit)
+		}
 		Vec3 spot = holdSpot(p, held);
-		Vec3 cur = held.position();
+		// v0.18.11: it moves with him first, then closes the rest -- at flying speed it used to trail further and further behind
+		Vec3 cur = held.position().add(moved);
 		Vec3 gap = spot.subtract(cur);
+		boolean far = gap.length() > KryptonianConfig.GRAB_SNAP_DISTANCE;
+		if (far && held instanceof ServerPlayer) {
+			dropHeld(p, KryptonianConfig.SET_DOWN_COOLDOWN); // v0.18.11: a held player teleported away: he is not dragged back
+			return;
+		}
 		// smooth follow: close half the gap a tick (a far jump -- a teleporting enderman -- snaps straight back)
-		Vec3 next = gap.length() > KryptonianConfig.GRAB_SNAP_DISTANCE ? spot : cur.add(gap.scale(KryptonianConfig.GRAB_FOLLOW));
+		Vec3 next = far || g.slam != 0 ? spot : cur.add(gap.scale(KryptonianConfig.GRAB_FOLLOW));
 		float faceYaw = p.getYRot() + 180.0f;
 		if (held instanceof ServerPlayer hp) {
 			hp.teleportTo(next.x, next.y, next.z);
@@ -1155,12 +1249,13 @@ public final class KryptonianAbilities {
 		if (g == null) {
 			return;
 		}
+		KryptonianMoves.endHold(p, g);
 		cooldown(p, SUPER_GRAB, KryptonianConfig.GRAB_COOLDOWN);
 		Entity e = p.level().getEntity(g.entityId());
 		if (!(e instanceof LivingEntity held) || !held.isAlive()) {
 			return;
 		}
-		held.setNoGravity(false);
+		held.setNoGravity(g.hadNoGravity);
 		Kryptonian.setAnim(p, KryptonianState.ANIM_THROW);
 		Vec3 v = p.getLookAngle().scale(KryptonianConfig.THROW_SPEED).add(0, 0.2, 0);
 		held.setDeltaMovement(v);
@@ -1183,13 +1278,14 @@ public final class KryptonianAbilities {
 		if (g == null) {
 			return;
 		}
+		KryptonianMoves.endHold(p, g);
 		cooldown(p, SUPER_GRAB, KryptonianConfig.SET_DOWN_COOLDOWN);
 		Entity e = p.level().getEntity(g.entityId());
 		if (!(e instanceof LivingEntity held)) {
 			return;
 		}
 		long now = p.level().getGameTime();
-		held.setNoGravity(false);
+		held.setNoGravity(g.hadNoGravity);
 		Vec3 spot = setDownSpot(p, held);
 		if (spot != null) {
 			if (held instanceof ServerPlayer hp) {
@@ -1212,7 +1308,7 @@ public final class KryptonianAbilities {
 	}
 
 	/** The nearest spot in front of him (then under him) where it can stand on solid ground or float on water. */
-	private static Vec3 setDownSpot(ServerPlayer p, LivingEntity held) {
+	static Vec3 setDownSpot(ServerPlayer p, LivingEntity held) {
 		ServerLevel level = level(p);
 		Vec3 flat = Vec3.directionFromRotation(0, p.getYRot());
 		double ahead = 0.6 + (p.getBbWidth() + held.getBbWidth()) * 0.5;
@@ -1286,7 +1382,7 @@ public final class KryptonianAbilities {
 		Held h = HEAT.get(id);
 		if (h != null) {
 			tickHeat(p, h, now);
-		} else if (Kryptonian.heatVisionActive(p)) {
+		} else if (Kryptonian.heatVisionActive(p) && !KryptonianMoves.faceBlasting(GRAB.get(id))) {
 			setHeatFlag(p, false); // a stale flag (reload) never leaves the beam drawn
 		}
 		Held b = BREATH.get(id);
@@ -1327,6 +1423,8 @@ public final class KryptonianAbilities {
 		if (g != null) {
 			tickGrab(p, g, now);
 		}
+		KryptonianFeats.tick(p, now);
+		KryptonianMoves.tick(p, now);
 		tickThrown(p, now);
 		if (Kryptonian.xrayActive(p)) {
 			if (!Kryptonian.empowered(p)) {

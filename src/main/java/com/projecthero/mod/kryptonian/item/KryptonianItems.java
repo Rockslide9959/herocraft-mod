@@ -35,6 +35,8 @@ public final class KryptonianItems {
 	public static Item KRYPTONITE_SHARD;
 	public static Item KRYPTONIAN_CRYSTAL;
 	public static EntityType<KryptoniteMeteorEntity> METEOR;
+	/** v0.18.11: the ground he rips up and throws. */
+	public static EntityType<com.projecthero.mod.kryptonian.entity.KryptonianChunkEntity> CHUNK;
 
 	private KryptonianItems() {
 	}
@@ -67,6 +69,17 @@ public final class KryptonianItems {
 						.noSummon()
 						.fireImmune()
 						.build("kryptonite_meteor"));
+		CHUNK = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+				ResourceKey.create(Registries.ENTITY_TYPE, ProjectHeroMod.id("kryptonian_chunk")),
+				EntityType.Builder.<com.projecthero.mod.kryptonian.entity.KryptonianChunkEntity>of(
+						com.projecthero.mod.kryptonian.entity.KryptonianChunkEntity::new, MobCategory.MISC)
+						.sized(2.0f, 1.8f)
+						.clientTrackingRange(10)
+						.updateInterval(1)
+						.noSave()
+						.noSummon()
+						.fireImmune()
+						.build("kryptonian_chunk"));
 		// v0.14.9: the craftable, Kryptonian-only Superman Suit
 		com.projecthero.mod.kryptonian.SupermanSuit.initialize();
 	}

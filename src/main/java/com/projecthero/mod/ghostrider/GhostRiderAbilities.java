@@ -42,9 +42,9 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
  *   G (2)  Chain Hook              Shift+G  Chain Cyclone
- *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
+ *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  Hellfire Rush / riding: send the bike back
  *   Z (4)  Penance Stare           Shift+Z  Judgement Day
- *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
+ *   V (5)  Possess Ride            Shift+V  Fire Walk
  *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
  */
@@ -61,7 +61,8 @@ public final class GhostRiderAbilities {
 	public static final String STARE = "penance_stare";
 	public static final String JUDGEMENT = "judgement_day";
 	public static final String RUSH = "hellfire_rush";
-	public static final String ERUPTION = "hellfire_eruption";
+	public static final String POSSESS = "possess_ride";
+	public static final String FIRE_WALK = "fire_walk";
 	public static final String DRIFT = "hell_drift";
 
 	private static final class Rush {
@@ -78,18 +79,7 @@ public final class GhostRiderAbilities {
 		}
 	}
 
-	private static final class Eruption {
-		final Vec3 center;
-		final long start;
-
-		Eruption(Vec3 center, long start) {
-			this.center = center;
-			this.start = start;
-		}
-	}
-
 	private static final Map<UUID, Rush> RUSHES = new ConcurrentHashMap<>();
-	private static final Map<UUID, Eruption> ERUPTIONS = new ConcurrentHashMap<>();
 	/** Transformation effect start times. */
 	private static final Map<UUID, Long> TRANSFORM_FX = new ConcurrentHashMap<>();
 	/** The Hell Cycle each rider summoned (entity id). */
@@ -105,7 +95,8 @@ public final class GhostRiderAbilities {
 		GhostRiderFire.clearSessionState();
 		HellfireGround.clearSessionState();
 		RUSHES.clear();
-		ERUPTIONS.clear();
+		GhostRiderRide.clearSessionState();
+		GhostRiderFireWalk.clearSessionState();
 		GhostRiderJudgement.clearSessionState();
 		TRANSFORM_FX.clear();
 		CYCLES.clear();
@@ -118,7 +109,8 @@ public final class GhostRiderAbilities {
 		GhostRiderChain.clear(p);
 		GhostRiderFire.clear(p);
 		RUSHES.remove(id);
-		ERUPTIONS.remove(id);
+		GhostRiderRide.release(p, false);
+		GhostRiderFireWalk.clear(p);
 		GhostRiderJudgement.clear(p);
 		TRANSFORM_FX.remove(id);
 		WHISTLES.remove(id);
@@ -131,7 +123,8 @@ public final class GhostRiderAbilities {
 			case BREATH -> GhostRiderFire.breathing(p);
 			case HOOK -> GhostRiderChain.hooked(p);
 			case RUSH -> RUSHES.containsKey(u);
-			case ERUPTION -> ERUPTIONS.containsKey(u);
+			case POSSESS -> GhostRiderRide.riding(p);
+			case FIRE_WALK -> GhostRiderFireWalk.walking(p);
 			case STARE -> GhostRiderJudgement.staring(p);
 			case JUDGEMENT -> GhostRiderJudgement.judging(p);
 			case CYCLONE -> GhostRider.state(p).spinUntil > p.level().getGameTime();
@@ -194,37 +187,113 @@ public final class GhostRiderAbilities {
 
 	static void beginTransformFx(ServerPlayer p) {
 		TRANSFORM_FX.put(p.getUUID(), p.level().getGameTime());
-		sound(p, SoundEvents.FIRECHARGE_USE, 1.2f, 0.5f);
-		sound(p, SoundEvents.RAVAGER_ROAR, 0.7f, 0.6f);
+		sound(p, SoundEvents.FIRECHARGE_USE, 0.9f, 0.5f);
 	}
 
+	/**
+	 * What the change sounds like, and the few real particles it adds to what each client draws for itself ({@code GhostRiderChange}).
+	 * Beats, in {@link GhostRiderConfig#changeAge} ticks: leather hauled round each limb and pulled tight; flesh catching, cracking and
+	 * dripping, a heartbeat under it; the breath drawn in; the burst; the roar of the blaze; the crackle it settles to.
+	 */
 	private static void tickTransformFx(ServerPlayer p, long start, long now) {
-		long age = now - start;
+		GhostRiderState s = GhostRider.state(p);
 		ServerLevel level = level(p);
-		if (age > GhostRiderConfig.TRANSFORM_TICKS) {
+		if (s.halfShift) {
+			tickRiseFx(p, s, level, (int) (now - start));
+			return;
+		}
+		int age = Math.round(GhostRiderConfig.changeAge(s.half, now - start));
+		if (age > GhostRiderConfig.TRANSFORM_TICKS || !s.transformed || !p.isAlive()) {
 			TRANSFORM_FX.remove(p.getUUID());
 			return;
 		}
-		float prog = age / (float) GhostRiderConfig.TRANSFORM_TICKS;
-		Vec3 back = p.position().add(0, 1.1, 0).subtract(Vec3.directionFromRotation(0f, p.yBodyRot).scale(0.35));
-		if (prog < GhostRiderConfig.FOLD_END && age % 3 == 0) {
-			// the leather wraps round him from the back: dark smoke off the spine
-			level.sendParticles(ParticleTypes.SMOKE, back.x, back.y, back.z, 3, 0.15, 0.5, 0.15, 0.01);
-		} else if (prog >= GhostRiderConfig.BURN_START && prog < GhostRiderConfig.BURN_END && age % 3 == 0) {
-			// the face burns away (slowly, v0.16.5 rework): embers and ash off the head
-			level.sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getEyeY(), p.getZ(), 2, 0.18, 0.15, 0.18, 0.01);
-			level.sendParticles(ParticleTypes.ASH, p.getX(), p.getEyeY(), p.getZ(), 3, 0.2, 0.2, 0.2, 0.0);
-			if (age % 12 == 0) {
-				sound(p, SoundEvents.FIRE_AMBIENT, 1.2f, 0.6f);
+		if (!s.half && age <= GhostRiderConfig.WRAP_TICKS) {
+			wrapFx(p, level, age);
+		}
+		if (age >= GhostRiderConfig.MELT_START && age < GhostRiderConfig.MELT_END) {
+			int t = age - GhostRiderConfig.MELT_START;
+			if (t == 0) {
+				sound(p, SoundEvents.FIRECHARGE_USE, 0.8f, 0.7f);
+				sound(p, SoundEvents.RAVAGER_STUNNED, 0.7f, 0.6f);
+			}
+			if (t % 9 == 0) {
+				sound(p, SoundEvents.FIRE_AMBIENT, 1.3f, 0.7f + 0.01f * t);
+				sound(p, SoundEvents.WARDEN_HEARTBEAT, 0.9f, 0.8f + 0.012f * t);
+			}
+			if (t % 7 == 3) {
+				sound(p, SoundEvents.LAVA_POP, 0.9f, 0.6f + 0.05f * (t % 4));
+				sound(p, SoundEvents.BONE_BLOCK_HIT, 0.5f, 0.6f);
+			}
+			if (t == 22) {
+				sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.7f);
+			}
+			if (t % 2 == 0) {
+				level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY() + 0.35, p.getZ(), 2, 0.14, 0.1, 0.14, 0.015);
 			}
 		}
-		if (age == Math.round(GhostRiderConfig.TRANSFORM_TICKS * GhostRiderConfig.ERUPT)) {
-			// the skull ignites -- flames only (v0.16.5 rework: no orange dust, no lava pops)
-			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getEyeY() + 0.3, p.getZ(), 70, 0.25, 0.45, 0.25, 0.09);
-			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getEyeY() + 0.3, p.getZ(), 16, 0.2, 0.35, 0.2, 0.05);
-			sound(p, SoundEvents.BLAZE_SHOOT, 1.4f, 0.5f);
-			sound(p, SoundEvents.GHAST_SCREAM, 0.6f, 0.5f);
+		if (age == GhostRiderConfig.MELT_END) {
+			sound(p, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.9f, 0.6f); // the breath drawn in
+		}
+		if (age == GhostRiderConfig.BURST_TICK) {
+			sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.9f, 0.9f);
+			sound(p, SoundEvents.BLAZE_SHOOT, 1.6f, 0.5f);
+			sound(p, SoundEvents.RAVAGER_ROAR, 1.1f, 0.55f);
 			GhostRiderCombat.shake(level, p.position(), 0.6f, 10, 12.0);
+		}
+		if (age > GhostRiderConfig.BURST_TICK && age < GhostRiderConfig.CALM_TICK && age % 6 == 0) {
+			sound(p, SoundEvents.BLAZE_BURN, 1.4f, 0.6f);
+			sound(p, SoundEvents.FIRE_AMBIENT, 1.6f, 0.6f);
+		}
+		if (age == GhostRiderConfig.CALM_TICK + 6) {
+			level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY() + 1.2, p.getZ(), 10, 0.15, 0.3, 0.15, 0.03);
+			sound(p, SoundEvents.FIRE_AMBIENT, 1.0f, 0.9f);
+		}
+	}
+
+	/** Leather dragged round him, limb after limb, and the snap of it closing; {@code age} ticks into the wrap. */
+	/** Nightfall, Half Spirit to full: the leather goes on over a skull already burning, and the fire flares as it closes. */
+	static void beginRiseFx(ServerPlayer p) {
+		beginTransformFx(p);
+	}
+
+	private static void tickRiseFx(ServerPlayer p, GhostRiderState s, ServerLevel level, int age) {
+		if (age > GhostRiderConfig.RISE_TICKS || s.half || !s.transformed || !p.isAlive()) {
+			TRANSFORM_FX.remove(p.getUUID());
+			return;
+		}
+		if (age <= GhostRiderConfig.WRAP_TICKS) {
+			wrapFx(p, level, age);
+		}
+		if (age == GhostRiderConfig.RISE_FLARE) {
+			sound(p, SoundEvents.BLAZE_SHOOT, 1.4f, 0.5f);
+			sound(p, SoundEvents.RAVAGER_ROAR, 0.8f, 0.6f);
+			GhostRiderCombat.shake(level, p.position(), 0.35f, 7, 8.0);
+		}
+	}
+
+	/** The way back: the fire gutters, and the leather ({@code leather}) burns off him in smoke. */
+	static void backFx(ServerPlayer p, boolean leather) {
+		TRANSFORM_FX.remove(p.getUUID());
+		ServerLevel level = level(p);
+		sound(p, SoundEvents.BLAZE_SHOOT, 0.7f, 0.6f);
+		sound(p, SoundEvents.FIRE_EXTINGUISH, 1.0f, 0.7f);
+		if (leather) {
+			sound(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 0.5f);
+		}
+		level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + (leather ? 1.0 : 1.7), p.getZ(), 16, 0.25, leather ? 0.5 : 0.2, 0.25, 0.02);
+	}
+
+	static void wrapFx(ServerPlayer p, ServerLevel level, int age) {
+		if (age % 5 == 1) {
+			sound(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 0.55f + 0.008f * age);
+			sound(p, SoundEvents.FIRE_AMBIENT, 0.7f, 1.2f);
+		}
+		if (age == 34 || age == 40 || age == 46) {
+			sound(p, SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.9f, 0.7f);
+		}
+		if (age % 4 == 0) {
+			Vec3 back = p.position().add(0, 0.9, 0).subtract(Vec3.directionFromRotation(0f, p.yBodyRot).scale(0.3));
+			level.sendParticles(ParticleTypes.SMOKE, back.x, back.y, back.z, 1, 0.2, 0.5, 0.2, 0.01);
 		}
 	}
 
@@ -553,67 +622,6 @@ public final class GhostRiderAbilities {
 		}
 	}
 
-	// ================================================================ Shift+V: Hellfire Eruption
-
-	public static void eruption(ServerPlayer p) {
-		if (ERUPTIONS.containsKey(p.getUUID()) || !begin(p, ERUPTION, GhostRiderConfig.ERUPTION_COST)) {
-			return;
-		}
-		cooldown(p, ERUPTION, GhostRiderConfig.ERUPTION_COOLDOWN);
-		GhostRider.setAnim(p, GhostRiderState.ANIM_ERUPTION);
-		ERUPTIONS.put(p.getUUID(), new Eruption(p.position(), p.level().getGameTime()));
-		sound(p, SoundEvents.RAVAGER_ROAR, 0.8f, 0.5f);
-	}
-
-	private static void tickEruption(ServerPlayer p, Eruption er, long now) {
-		long age = now - er.start;
-		ServerLevel level = level(p);
-		Vec3 c = er.center;
-		double r = GhostRiderConfig.ERUPTION_RADIUS;
-		if (age == 7) {
-			// the fist hits the ground: pillars burst up all round
-			GhostRiderCombat.radial(p, c.add(0, 0.5, 0), r, GhostRiderConfig.ERUPTION_DAMAGE, 0.4, GhostRiderConfig.ERUPTION_LIFT, 6, null);
-			for (int i = 0; i < 14; i++) {
-				double a = Math.PI * 2 * i / 14 + p.getRandom().nextDouble() * 0.3;
-				double d = 1.5 + p.getRandom().nextDouble() * (r - 1.5);
-				pillar(level, c.add(Math.cos(a) * d, 0, Math.sin(a) * d));
-			}
-			pillar(level, c);
-			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 0.5, c.z, 1, 0, 0, 0, 0);
-			level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.4f, 0.6f);
-			level.playSound(null, c.x, c.y, c.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.6f, 0.4f);
-			GhostRiderCombat.shake(level, c, 1.2f, 16, 24.0);
-		}
-		if (age > 7) {
-			// the ground keeps burning
-			if (age % 3 == 0) {
-				for (int i = 0; i < 6; i++) {
-					double a = p.getRandom().nextDouble() * Math.PI * 2;
-					double d = Math.sqrt(p.getRandom().nextDouble()) * r;
-					Vec3 at = c.add(Math.cos(a) * d, 0, Math.sin(a) * d);
-					double y = groundY(level, at);
-					level.sendParticles(ParticleTypes.FLAME, at.x, y + 0.1, at.z, 2, 0.15, 0.05, 0.15, 0.02);
-				}
-			}
-			if (age % 20 == 0) {
-				for (LivingEntity e : GhostRiderCombat.within(p, c.add(0, 0.5, 0), r, e -> GhostRiderCombat.isHostile(p, e) && e.onGround())) {
-					GhostRiderCombat.strike(p, e, c, GhostRiderConfig.ERUPTION_GROUND_DAMAGE, 0.0, 0.0, 2);
-				}
-			}
-		}
-		if (age >= 7 + GhostRiderConfig.ERUPTION_BURN_TICKS) {
-			ERUPTIONS.remove(p.getUUID());
-		}
-	}
-
-	private static void pillar(ServerLevel level, Vec3 at) {
-		double y = groundY(level, at);
-		for (int k = 0; k < 7; k++) {
-			level.sendParticles(ParticleTypes.FLAME, at.x, y + k * 0.5, at.z, 5, 0.2, 0.2, 0.2, 0.04);
-		}
-		level.sendParticles(GhostRider.HELLFIRE_BIG, at.x, y + 1.5, at.z, 6, 0.25, 1.2, 0.25, 0.0);
-		level.sendParticles(ParticleTypes.LAVA, at.x, y + 0.5, at.z, 2, 0.2, 0.2, 0.2, 0.0);
-	}
 
 	// ================================================================ tick
 
@@ -634,10 +642,8 @@ public final class GhostRiderAbilities {
 		if (r != null) {
 			tickRush(p, r, now);
 		}
-		Eruption er = ERUPTIONS.get(u);
-		if (er != null) {
-			tickEruption(p, er, now);
-		}
+		GhostRiderRide.tick(p, now);
+		GhostRiderFireWalk.tick(p, now);
 		GhostRiderJudgement.tick(p, now);
 		GhostRiderState s = GhostRider.state(p);
 		if (s.chainUntil != 0L && s.chainUntil <= now) {

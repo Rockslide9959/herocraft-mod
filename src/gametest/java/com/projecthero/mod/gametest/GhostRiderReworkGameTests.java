@@ -299,7 +299,10 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 		} finally {
 			GhostRider.testDayTime = 18000L;
 		}
-		// at night the full Spirit: 100% and the 80% cut
+		// at night the full Spirit: 100% and the 80% cut (once the first change is over: H waits for it)
+		GhostRiderState done = GhostRider.state(p).copy();
+		done.formChangeAt = 0L;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, done);
 		GhostRider.toggleForm(p);
 		helper.assertTrue(GhostRider.fullSpirit(p), "H at night in the Half Spirit: the full Spirit rises");
 		helper.assertTrue(Math.abs(com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p) - 0.2f) < 1.0e-4f, "80% cut");

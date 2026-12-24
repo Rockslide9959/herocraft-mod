@@ -22,7 +22,7 @@ Added in v0.14.8. Every number is a static final in `KryptonianConfig`.
 | `KryptonianMod` | One `initialize()` from `ProjectHeroMod`: items, damage, payload + receiver, JOIN / AFTER_RESPAWN / AFTER_DEATH / world change / DISCONNECT hooks, meteor tick. `clearSessionState()` from `ServerStateReset`. |
 | `KryptonianCommand` | `/projecthero meteor [here]`, `/projecthero kryptonian solar <n>` (op). |
 
-Client: `KryptonianHud` (mono style, Hairline bars only), `flight/DirectionalFlight` + `mixin/DirectionalFlightTravelMixin`
+Client: `KryptonianHud` (mono style; every bar is the Meter style since v0.18.11, the user's pick, Hairline before), `flight/DirectionalFlight` + `mixin/DirectionalFlightTravelMixin`
 (v0.14.16 shared directional flight, local player), `KryptonianBeamRenderer` (heat vision; since v0.17.5 drawn by the shared `eyebeam/EyeBeamFx` look, see `EYE_BEAMS_REFERENCE.md`),
 `KryptonianPose` (from `HumanoidModelMixin`; flight pose since v0.18.11: see below), `mixin/KryptonianXRayGlowMixin` (per-viewer outlines),
 `KryptoniteMeteorRenderer` (a tumbling 2x kryptonite-ore block + vanilla fire overlay). `FlightPoseHelper` counts
@@ -45,14 +45,15 @@ by every drain (`spendSolar` with a cost > 0, flight 0.1/s, Regeneration III 1/s
 **v0.14.17:** the refill delay is gone (`SOLAR_REGEN_DELAY` / `solarRegenPaused` removed): every second `tickSolar` adds
 the sun's rate minus the running drains (flight, Regeneration III); `lastDrain` is now informational only. Gametests pin
 the rate per player with `Kryptonian.setSolarGainForTests`. Flying with an empty bar drops him
-(`flight_no_solar`), and the take-off payload is refused on an empty bar (`KryptonianMod`). HUD: the Solar Hairline is
+(`flight_no_solar`), and the take-off payload is refused on an empty bar (`KryptonianMod`). HUD: the Solar bar is
 always the plain gold (green near kryptonite).
 
 ## Moves (v0.14.16 layout)
 
 | Key | Move | Numbers | Cost | Cooldown |
 |---|---|---|---|---|
-| R | Kryptonian Punch | 32 to the aimed target (6 blocks), pushed 3.0 along the look + 0.6 up; 12 in 3 blocks round it. Air punch: 14 in a 7-block 40-deg cone | 5 | 3 s |
+| R (tap) | Punch Combo (v0.18.11; was one 32-damage punch) | 12, 12, 14 and an uppercut for 28 to the aimed target (6 blocks, with a step in); half to others in a 4-block 90-deg cone. 6 ticks between blows, 20 ticks to go on | 5 for the whole combo | 3 s after the uppercut, 0.75 s per blow if it lapses |
+| R (hold) | Charged Punch (v0.18.11) | 24 to 44 (6 to 20 ticks held), launch 2.5 to 5 b/t, 6 to 12 in 3 blocks round it | 8 | 4 s |
 | Shift+R | Thunderclap | 20-block 80-deg cone, up to 20 dmg (50% at the far end), knockback 3.0 + 0.4 up, Slowness VII + Weakness II 2 s | 5 | 8 s |
 | G | Heat Vision (hold) | 32 blocks from the eyes; 4 dmg every 5 ticks (burst), 5 s fire; sets blocks alight every second (terrain damage on); no time limit (v0.17.5: ends on key-up or when Solar runs out); needs 1 to open | 1/s (0.5 per 10 ticks from age 0) | 3 s after release |
 | Shift+G | Ground Pound (id `ground_slam`) | grounded: slam now (75%); airborne: dive at 2.6 b/t, slam on landing (75% -> 100% after 20 ticks of dive). 30 dmg in 7 blocks, lift 1.0; 2.5-block crater (30 blocks max) | 10 | 8 s |
@@ -68,6 +69,58 @@ always the plain gold (green near kryptonite).
 Key-repeat: `KryptonianAbilityManager` ignores a "pressed" for a slot still held (no release since, within 25 ticks), so
 a held V cannot flicker X-Ray. Bosses (max HP >= 300 or `TitanCombat.isBoss`) take at most 8% of max HP per hit and are
 never knocked back.
+
+
+## The v0.18.11 moves (`KryptonianMoves`)
+
+The user: "revamp superman a bit to make him have more moves basically and also make him more fun to play". Everything pays through
+`KryptonianAbilities.begin`, so kryptonite, the Solar Flare burn-out, cooldowns and an empty bar stop all of it. `idsFor(player, slot)` /
+`holdId(player, slot)` say what a key does right now (HUD, move list).
+
+| Key | Move | Numbers | Cost | Cooldown |
+|---|---|---|---|---|
+| R in flight | Flying Punch | lunge 16 blocks at 2.6 b/t, 30 and a launch of 3.0, 8 in 3 blocks round it; flight carries on | 5 | 4 s |
+| C in flight | Fast Passes | up to 5 passes at 2.6 b/t through enemies within 24 blocks (the one he looks at first): 9 each, 16 for the last | 10 (nothing without a target) | 10 s |
+| V (hold 8 ticks) | Super Speed | `SuperSpeedTimeSlow` for 5 s: the shared slow, one per dimension, other players slowed too | 25 | 45 s after it ends |
+| R holding | Pummel | 5 every 6 ticks while held, at most 8 a hold | 0.5 each | none |
+| G holding | Point-Blank Heat Vision | 5 every 4 ticks for 20 ticks, 4 s fire | 4 | 8 s |
+| X holding | Sky Slam | 14 blocks up, 34 to it and up to 14 in 5 blocks, small crater (terrain damage on) | 8 | 12 s |
+
+| Z (tap, up to 6 ticks) | Gust (`KryptonianFeats`) | 14-block 70-deg cone, 6 dmg, knockback 3.2 falling to half, lift 0.35, puts out fires on them | 3 | 4 s |
+| Z (hold) | Freeze Breath, now freezing | as above, and every hit adds one shared `FrostStacks` layer (5 = frozen solid, never bosses); any punch shatters the ice: +16 (8 to a player), once per freeze | 1/s | 4 s |
+| R in Heat Vision | Heat Sweep | the beams swing 100 deg in 10 ticks, 14 blocks, 14 dmg + 5 s fire, each target once; the beam's own damage pauses meanwhile | 6 | 6 s |
+| Shift+V, nobody to grab | Heavy Throw | `KryptonianChunkEntity` (the Hulk's chunk look), held up to 60 s, thrown at 2.6 b/t: 26 in 4 blocks, knockback 1.6 | 8 | 8 s after it leaves his hands |
+| Shift+X (hold 8 ticks + 3 s) | Moonshot | Overworld to Moon, Moon back to where he left; arrives flying 60 blocks above the ground | 30 (home: free) | 60 s (home: none) |
+| passive | Sun power | above 75 Solar Energy: x1.15 on every move (before the boss cap) and on bare fists, faint gold glow (`KryptonianSunLayer`) | | |
+| passive | High sun | flying at Y 200+ in the Overworld by day with open sky: 15 Solar Energy a second (rain ignored) | | |
+
+- **Tap or hold:** R, V, Z and Shift+X are decided when the key comes up (tap) or once it has been down long enough (hold), never both. While
+  carrying, V always hurls.
+- **The hold:** peaceful until the first blow, then `GRAB_FIGHT_TICKS` (4 s) and it slips free. A held player breaks out with 6 taps of
+  Sneak at any time (8 s before he can grab again). Let go on death, logout, dimension change, a teleport of either (his > 20 blocks in
+  a tick, a held player's > 8 from the hold spot), kryptonite and burn-out.
+- **Carrying in flight:** the server moves the creature by his own movement first, then closes the gap, and every client pins it to his
+  hands (`KryptonianPose.tickCarried`), so it no longer trails behind at speed.
+- **The chunk** digs a pit only with terrain damage on, where he may build, outside every structure, guarded crater and running event;
+  never containers, unbreakable or very hard blocks; no drops. It is never saved and falls apart when nobody holds it. C, Shift+R, Shift+G,
+  Shift+Z and Shift+C drop it first.
+- **Moonshot** respects `DimensionLocks` (space and the Moon), `SpaceMod.TRAVEL_OPEN`, running events and a boss that targets him within
+  64 blocks. Letting go during the charge costs nothing, and the way home ignores the cost and the cooldown so nobody is stranded. Whoever he carries is set down before take-off. Any other key is ignored on the climb.
+- **Bosses** take the damage (8% of max HP a hit at most) and are never launched, lifted or grabbed.
+
+### Damage a second on one target (raw, before armour)
+
+| | Old | New | For comparison |
+|---|---|---|---|
+| R | 32 (+12 splash) every 3 s = 10.7 | combo 66 every 3.9 s = 16.9; charged 44 every 5 s = 8.8 | Sentry's R: 22 every 0.4 s = 55 |
+| Bare fists | 30 | 30 (34.5 sun-powered) | Thor's Mjolnir 22 a swing |
+| G | 16 | 16; with the sweep every 6 s about 17 | Sentry's gaze 16 |
+| Z | 20 (breath) | 20; gust 6 every 4 s = 1.5; one shatter +16 a freeze | |
+| Shift+V, no target | -- | chunk 26 every 8 s = 3.3 | the Hulk's boulder |
+| All of it, sun-powered | -- | x1.15 (combo 19.4, charged 10.1) | |
+| R in flight | 10.7 | 30 every 4 s = 7.5 | |
+| C in flight | barrage 33 every 6 s = 5.5 | 52 every 10 s = 5.2 | |
+| A whole hold (R, G, X) | 24 (the throw) | up to 99 in 4 s, then 12 s for the slam | Sentry's Sunfall 34 every 7 s, ultimate 150 |
 
 ## Flight
 

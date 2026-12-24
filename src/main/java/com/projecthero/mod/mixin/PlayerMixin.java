@@ -60,7 +60,8 @@ public abstract class PlayerMixin {
 			cir.setReturnValue(false);
 		}
 		// v0.16.5: on the Hell Cycle Shift is Ghost Rider's Shift+key modifier (Shift+X = Cycle Jump) -- X sends the bike back
-		if (self.getVehicle() instanceof com.projecthero.mod.ghostrider.entity.HellCycleEntity) {
+		// v0.18.11: nor on a ride he possessed (V lets it go)
+		if (com.projecthero.mod.ghostrider.GhostRiderRide.mounted(self)) {
 			cir.setReturnValue(false);
 		}
 		// v0.17.1: in a Green Lantern Car / Jet, Shift is the Shift+R modifier -- hold it half a second to get out

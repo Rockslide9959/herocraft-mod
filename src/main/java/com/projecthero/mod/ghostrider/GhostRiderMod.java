@@ -32,6 +32,7 @@ public final class GhostRiderMod {
 		GhostRiderDamage.initialize();
 		GhostRiderFear.initialize();
 		HellfireGround.initialize();
+		GhostRiderRide.initialize();
 
 		PayloadTypeRegistry.playC2S().register(GhostRiderActionPayload.TYPE, GhostRiderActionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GhostRiderMarkPayload.TYPE, GhostRiderMarkPayload.CODEC);

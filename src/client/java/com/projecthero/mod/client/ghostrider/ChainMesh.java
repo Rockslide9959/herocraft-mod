@@ -31,6 +31,12 @@ final class ChainMesh {
 	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1.
 	 * {@code eye} (first person only, else null): links close to it are drawn finer, or the ones at his own fist fill the screen. */
 	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye) {
+		draw(pose, buffers, atlas, pts, time, flames, blue, eye, -1f, LightTexture.FULL_BRIGHT);
+	}
+
+	/** {@code ember}: 0..1 = it smoulders evenly along its length (worn), below 0 = dark at the hand and hot at the tip. */
+	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye,
+			float ember, int light) {
 		double total = 0;
 		for (int i = 1; i < pts.size(); i++) {
 			total += pts.get(i).distanceTo(pts.get(i - 1));
@@ -64,8 +70,8 @@ final class ChainMesh {
 			Vec3 side = dir.cross(up).normalize();
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
-			float hot = (float) (at / total);
-			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size, blue);
+			float hot = ember < 0f ? (float) (at / total) : ember * (0.62f + 0.38f * Mth.sin(time * 0.11f + i * 1.3f));
+			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size, blue, light);
 			if (flames > 0f && i % 3 == 1) {
 				flame(vc, last, fire[(i / 3) & 1], c, side, (0.13f + 0.13f * hot) * size * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));
 			}
@@ -73,53 +79,57 @@ final class ChainMesh {
 		}
 	}
 
-	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot, float size, boolean blue) {
+	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot, float size, boolean blue, int light) {
 		float k = hot * hot;
 		int r = (int) Mth.lerp(k, 235, blue ? 110 : 255), g = (int) Mth.lerp(k, 225, blue ? 225 : 150), b = (int) Mth.lerp(k, 225, blue ? 255 : 70);
 		double half = LENGTH / 2 * size, h = BAR / 2 * size, l = half - h, w = WIDTH / 2 * size - h;
-		bar(vc, last, sp, c.add(wide.scale(w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);
-		bar(vc, last, sp, c.add(wide.scale(-w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);
-		bar(vc, last, sp, c.add(along.scale(l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b);
-		bar(vc, last, sp, c.add(along.scale(-l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b);
+		bar(vc, last, sp, c.add(wide.scale(w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b, light);
+		bar(vc, last, sp, c.add(wide.scale(-w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b, light);
+		bar(vc, last, sp, c.add(along.scale(l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b, light);
+		bar(vc, last, sp, c.add(along.scale(-l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b, light);
 	}
 
 	/** A box from its centre and three half-extents. */
 	static void bar(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 x, Vec3 y, Vec3 z, int r, int g, int b) {
-		face(vc, last, sp, c.add(x), y, z, x, r, g, b);
-		face(vc, last, sp, c.subtract(x), y, z, x.reverse(), r, g, b);
-		face(vc, last, sp, c.add(y), x, z, y, r, g, b);
-		face(vc, last, sp, c.subtract(y), x, z, y.reverse(), r, g, b);
-		face(vc, last, sp, c.add(z), x, y, z, r, g, b);
-		face(vc, last, sp, c.subtract(z), x, y, z.reverse(), r, g, b);
+		bar(vc, last, sp, c, x, y, z, r, g, b, LightTexture.FULL_BRIGHT);
 	}
 
-	private static void face(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 u, Vec3 v, Vec3 n, int r, int g, int b) {
+	private static void bar(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 x, Vec3 y, Vec3 z, int r, int g, int b, int light) {
+		face(vc, last, sp, c.add(x), y, z, x, r, g, b, light);
+		face(vc, last, sp, c.subtract(x), y, z, x.reverse(), r, g, b, light);
+		face(vc, last, sp, c.add(y), x, z, y, r, g, b, light);
+		face(vc, last, sp, c.subtract(y), x, z, y.reverse(), r, g, b, light);
+		face(vc, last, sp, c.add(z), x, y, z, r, g, b, light);
+		face(vc, last, sp, c.subtract(z), x, y, z.reverse(), r, g, b, light);
+	}
+
+	private static void face(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 u, Vec3 v, Vec3 n, int r, int g, int b, int light) {
 		Vec3 nn = n.normalize();
 		float shade = (float) (0.62 + 0.38 * Math.max(0, nn.y) + 0.16 * Math.abs(nn.x) - 0.12 * Math.max(0, -nn.y)); // (drawn full bright: its own light and dark)
 		r = Math.min(255, (int) (r * shade));
 		g = Math.min(255, (int) (g * shade));
 		b = Math.min(255, (int) (b * shade));
 		float u0 = sp.getU(0.2f), u1 = sp.getU(0.6f), v0 = sp.getV(0.2f), v1 = sp.getV(0.6f);
-		vertex(vc, last, c.subtract(u).subtract(v), u0, v0, nn, r, g, b);
-		vertex(vc, last, c.add(u).subtract(v), u1, v0, nn, r, g, b);
-		vertex(vc, last, c.add(u).add(v), u1, v1, nn, r, g, b);
-		vertex(vc, last, c.subtract(u).add(v), u0, v1, nn, r, g, b);
+		vertex(vc, last, c.subtract(u).subtract(v), u0, v0, nn, r, g, b, light);
+		vertex(vc, last, c.add(u).subtract(v), u1, v0, nn, r, g, b, light);
+		vertex(vc, last, c.add(u).add(v), u1, v1, nn, r, g, b, light);
+		vertex(vc, last, c.subtract(u).add(v), u0, v1, nn, r, g, b, light);
 	}
 
 	private static void flame(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 side, float size) {
 		Vec3 w = side.scale(size * 0.6), d = new Vec3(-side.z, 0, side.x).scale(size * 0.6), up = new Vec3(0, 1, 0);
 		for (Vec3 s : new Vec3[] { w, d }) {
 			Vec3 lo = c.add(0, -0.04, 0), hi = c.add(0, size * 1.5, 0);
-			vertex(vc, last, lo.subtract(s), sp.getU0(), sp.getV1(), up, 255, 255, 255);
-			vertex(vc, last, lo.add(s), sp.getU1(), sp.getV1(), up, 255, 255, 255);
-			vertex(vc, last, hi.add(s), sp.getU1(), sp.getV0(), up, 255, 255, 255);
-			vertex(vc, last, hi.subtract(s), sp.getU0(), sp.getV0(), up, 255, 255, 255);
+			vertex(vc, last, lo.subtract(s), sp.getU0(), sp.getV1(), up, 255, 255, 255, LightTexture.FULL_BRIGHT);
+			vertex(vc, last, lo.add(s), sp.getU1(), sp.getV1(), up, 255, 255, 255, LightTexture.FULL_BRIGHT);
+			vertex(vc, last, hi.add(s), sp.getU1(), sp.getV0(), up, 255, 255, 255, LightTexture.FULL_BRIGHT);
+			vertex(vc, last, hi.subtract(s), sp.getU0(), sp.getV0(), up, 255, 255, 255, LightTexture.FULL_BRIGHT);
 		}
 	}
 
-	private static void vertex(VertexConsumer vc, PoseStack.Pose last, Vec3 p, float u, float v, Vec3 n, int r, int g, int b) {
+	private static void vertex(VertexConsumer vc, PoseStack.Pose last, Vec3 p, float u, float v, Vec3 n, int r, int g, int b, int light) {
 		Matrix4f m = last.pose();
 		vc.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setColor(r, g, b, 255).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-				.setLight(LightTexture.FULL_BRIGHT).setNormal(last, (float) n.x, (float) n.y, (float) n.z);
+				.setLight(light).setNormal(last, (float) n.x, (float) n.y, (float) n.z);
 	}
 }

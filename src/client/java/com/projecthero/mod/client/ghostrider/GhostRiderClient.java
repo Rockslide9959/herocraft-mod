@@ -33,11 +33,13 @@ public final class GhostRiderClient {
 				helper.register(new GhostRiderLayer(playerRenderer));
 			}
 		});
+		HudRenderCallback.EVENT.register(GhostRiderChangeView::render); // v0.18.11: the change in first person (under his HUD)
 		HudRenderCallback.EVENT.register(GhostRiderHud::render);
 		EntityRendererRegistry.register(GhostRiderEntityTypes.HELL_CYCLE, HellCycleRenderer::new);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::render);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::renderJudgement);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderFxClient::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(PossessedRideRenderer::render);
 		com.projecthero.mod.client.cutscene.CutsceneHands.register(GhostRiderCamera::active);
 		ClientPlayNetworking.registerGlobalReceiver(GhostRiderFxPayload.TYPE, (payload, context) -> GhostRiderFxClient.receive(payload));
 		ClientPlayNetworking.registerGlobalReceiver(GhostRiderMarkPayload.TYPE, (payload, context) -> GhostRiderMarkClient.receive(payload));
@@ -45,8 +47,10 @@ public final class GhostRiderClient {
 			GhostRiderMarkClient.reset();
 			GhostRiderFxClient.reset();
 			GhostRiderChainRenderer.reset();
+			GhostRiderChangeView.reset();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			GhostRiderChangeView.tick(client);
 			if (client.level == null) {
 				GhostRiderMarkClient.reset();
 				GhostRiderFxClient.reset();

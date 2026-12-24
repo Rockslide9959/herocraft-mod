@@ -27,25 +27,19 @@ final class GhostRiderMotion {
 
 	static int length(int animId) {
 		return switch (animId) {
-			case GhostRiderState.ANIM_TRANSFORM -> GhostRiderConfig.TRANSFORM_TICKS + 6;
+			case GhostRiderState.ANIM_TRANSFORM -> GhostRiderConfig.TRANSFORM_TICKS;
 			case GhostRiderState.ANIM_REVERT -> GhostRiderConfig.REVERT_TICKS;
-			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_LASH_2, GhostRiderState.ANIM_LASH_3 -> 11;
-			case GhostRiderState.ANIM_RIDE_LASH_RIGHT, GhostRiderState.ANIM_RIDE_LASH_LEFT -> 11;
 			case GhostRiderState.ANIM_DRIFT -> GhostRiderConfig.DRIFT_TICKS + 2;
-			case GhostRiderState.ANIM_LASH_4 -> 17;
 			case GhostRiderState.ANIM_SHOTGUN -> 18;
 			case GhostRiderState.ANIM_BREATH_END -> 6;
-			case GhostRiderState.ANIM_HOOK -> 9;
-			case GhostRiderState.ANIM_HOOK_SLAM -> 12;
-			case GhostRiderState.ANIM_HOOK_THROW, GhostRiderState.ANIM_HOOK_ZIP, GhostRiderState.ANIM_CYCLONE_BURST -> 12;
-			case GhostRiderState.ANIM_DEFLECT -> 8;
 			case GhostRiderState.ANIM_CYCLE_JUMP -> 20;
 			case GhostRiderState.ANIM_MARK -> 18;
 			case GhostRiderState.ANIM_JUDGEMENT -> 30;
 			case GhostRiderState.ANIM_RUSH -> 14;
-			case GhostRiderState.ANIM_ERUPTION -> 22;
+			case GhostRiderState.ANIM_FIRE_WALK -> 10;
+			case GhostRiderState.ANIM_POSSESS -> 16;
 			case GhostRiderState.ANIM_SUMMON -> 14;
-			default -> 0;
+			default -> com.projecthero.mod.ghostrider.GhostRiderChainWear.moveTicks(animId);
 		};
 	}
 
@@ -80,10 +74,14 @@ final class GhostRiderMotion {
 		return Mth.lerp(smooth((age - 1f) / 5f), 2.5f, -0.35f);
 	}
 
-	/** How far out the chain is, 0..1: thrown out fast, reeled in at the end. */
-	static float reach(int animId, float age) {
-		float len = length(animId);
-		return smooth(age / 2f) * (1f - smooth((age - (len - 4.5f)) / 4f));
+	/** How far out the chain is, 0..1. */
+	static float reach(float age) {
+		return smooth(age / 2f);
+	}
+
+	/** The lash is spent: from here the chain falls back to hang from his fist. */
+	static boolean spent(int animId, float age) {
+		return age >= length(animId) - 4.5f;
 	}
 
 	static float spin(Player p, float partial) {

@@ -29,6 +29,31 @@ public final class KryptonianState {
 	public static final int ANIM_BARRAGE = 8;
 	/** v0.14.16: Shift+C -- Meteor Strike (the rise, then the dive). */
 	public static final int ANIM_METEOR = 9;
+	/** v0.18.11: R -- the punch combo's four blows, and the held punch let go. */
+	public static final int ANIM_JAB = 10;
+	public static final int ANIM_CROSS = 11;
+	public static final int ANIM_HOOK = 12;
+	public static final int ANIM_UPPERCUT = 13;
+	public static final int ANIM_CHARGED = 14;
+	/** v0.18.11: in flight -- R's flying punch, C's fast passes. */
+	public static final int ANIM_FLY_PUNCH = 15;
+	public static final int ANIM_PASSES = 16;
+	/** v0.18.11: while holding someone -- R's blows, X's climb and its dive. */
+	public static final int ANIM_PUMMEL = 17;
+	public static final int ANIM_CARRY_UP = 18;
+	public static final int ANIM_CARRY_DOWN = 19;
+	/** v0.18.11, the second half: the gust (Z), the heat sweep (R in Heat Vision), ripping up and throwing ground, the Moonshot. */
+	public static final int ANIM_GUST = 20;
+	public static final int ANIM_SWEEP = 21;
+	public static final int ANIM_RIP = 22;
+	public static final int ANIM_HEAVE = 23;
+	public static final int ANIM_MOONSHOT = 24;
+
+	/** v0.18.11: what a held key is winding up ({@link #chargeKind}). */
+	public static final int CHARGE_NONE = 0;
+	public static final int CHARGE_PUNCH = 1;
+	public static final int CHARGE_SUPER_SPEED = 2;
+	public static final int CHARGE_MOON = 3;
 
 	public boolean hasPower;
 	/** 0..{@code KryptonianConfig.SOLAR_MAX}. */
@@ -51,6 +76,17 @@ public final class KryptonianState {
 	public long lastDrain;
 	/** v0.14.16: the held Freeze Breath is blowing right now. */
 	public boolean breathing;
+	/** v0.18.11: entity id of what he is carrying, -1 = nothing (every client pins it to his hands). Session only. */
+	public int heldId = -1;
+	/** v0.18.11: what he holds is a chunk of ground, not a creature. Session only. */
+	public boolean heldChunk;
+	/** v0.18.11: game time the thing he is beating up slips free, 0 = he has not started. Session only. */
+	public long grabEnds;
+	/** v0.18.11: the key being held to wind something up, and since when. Session only. */
+	public int chargeKind;
+	public long chargeStart;
+	/** v0.18.11: game time his Super Speed ends, 0 = not running. Session only. */
+	public long superSpeedEnds;
 	/** {@code abilityId} -> absolute game time it is ready again. */
 	public final Map<String, Long> abilityReadyAt;
 
@@ -78,7 +114,39 @@ public final class KryptonianState {
 
 	public KryptonianState copy() {
 		return new KryptonianState(hasPower, solar, flying, weakened, depoweredUntil, xray, heatVision, animId, animStart,
-				flareChargeStart, abilityReadyAt, lastDrain, breathing);
+				flareChargeStart, abilityReadyAt, lastDrain, breathing).with(session());
+	}
+
+	/** v0.18.11: the short-lived part (what he holds, winds up or runs right now); one field, so the codec stays within 16. */
+	private record Session(int heldId, long grabEnds, int chargeKind, long chargeStart, long superSpeedEnds, boolean heldChunk) {
+		static final Session NONE = new Session(-1, 0L, 0, 0L, 0L, false);
+		static final Codec<Session> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.INT.optionalFieldOf("held", -1).forGetter(Session::heldId),
+				Codec.LONG.optionalFieldOf("grab_ends", 0L).forGetter(Session::grabEnds),
+				Codec.INT.optionalFieldOf("charge", 0).forGetter(Session::chargeKind),
+				Codec.LONG.optionalFieldOf("charge_start", 0L).forGetter(Session::chargeStart),
+				Codec.LONG.optionalFieldOf("super_speed_ends", 0L).forGetter(Session::superSpeedEnds),
+				Codec.BOOL.optionalFieldOf("held_chunk", false).forGetter(Session::heldChunk)
+		).apply(i, Session::new));
+	}
+
+	private Session session() {
+		return new Session(heldId, grabEnds, chargeKind, chargeStart, superSpeedEnds, heldChunk);
+	}
+
+	private KryptonianState with(Session s) {
+		heldId = s.heldId();
+		grabEnds = s.grabEnds();
+		chargeKind = s.chargeKind();
+		chargeStart = s.chargeStart();
+		superSpeedEnds = s.superSpeedEnds();
+		heldChunk = s.heldChunk();
+		return this;
+	}
+
+	/** v0.18.11: join / respawn / world change -- nothing of the last moment carries over. */
+	public void clearSession() {
+		with(Session.NONE);
 	}
 
 	public static final Codec<KryptonianState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -95,6 +163,9 @@ public final class KryptonianState {
 			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of())
 					.forGetter(s -> new HashMap<>(s.abilityReadyAt)),
 			Codec.LONG.optionalFieldOf("last_drain", 0L).forGetter(s -> s.lastDrain),
-			Codec.BOOL.optionalFieldOf("breathing", false).forGetter(s -> s.breathing)
-	).apply(i, KryptonianState::new));
+			Codec.BOOL.optionalFieldOf("breathing", false).forGetter(s -> s.breathing),
+			Session.CODEC.optionalFieldOf("session", Session.NONE).forGetter(KryptonianState::session)
+	).apply(i, (hasPower, solar, flying, weakened, depoweredUntil, xray, heatVision, animId, animStart, flareChargeStart, readyAt, lastDrain,
+			breathing, session) -> new KryptonianState(hasPower, solar, flying, weakened, depoweredUntil, xray, heatVision, animId, animStart,
+					flareChargeStart, readyAt, lastDrain, breathing).with(session)));
 }

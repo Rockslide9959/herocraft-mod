@@ -72,7 +72,7 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(SupermanFilmHarness::tick);
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(300_000L);
+				Thread.sleep(400_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -250,6 +250,7 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 		server(mc, p -> {
 			com.projecthero.mod.kryptonian.KryptonianFlight.stop(p, false);
 			ready(p);
+			p.serverLevel().setDayTime(6000L);
 			set(p, kind);
 			dummies(p, mobs);
 			p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, yaw, pitch);
@@ -259,6 +260,7 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 	private static void sky(Minecraft mc) {
 		server(mc, p -> {
 			ready(p);
+			p.serverLevel().setDayTime(6000L);
 			p.connection.teleport(base.getX() + 0.5, base.getY() + 40, base.getZ() + 0.5, 180f, 0f);
 			if (Kryptonian.hasPower(p)) {
 				com.projecthero.mod.kryptonian.KryptonianFlight.start(p);
@@ -278,6 +280,118 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 			cam(mc, type, null, null, rel, 1.0);
 		}, 4, (Runnable) () -> keys(mc, true, false, false, false), 20, (Runnable) () -> keys(mc, true, false, false, true), 54,
 				(Runnable) () -> keys(mc, false, false, false, false), 68, (Runnable) () -> keys(mc, false, true, false, false));
+	}
+
+	private static void airZombie(ServerPlayer p) {
+		dummies(p, 0, 2.5);
+		var m = DUMMIES.get(0);
+		m.moveTo(p.getX(), p.getY(), p.getZ() - 2.5, 0f, 0f);
+		m.setNoGravity(true);
+	}
+
+	private static Object[] taps(AbilitySlot slot, int... at) {
+		Object[] o = new Object[at.length * 4];
+		for (int i = 0; i < at.length; i++) {
+			o[i * 4] = at[i];
+			o[i * 4 + 1] = srv(p -> key(p, slot, true));
+			o[i * 4 + 2] = at[i] + 2;
+			o[i * 4 + 3] = srv(p -> key(p, slot, false));
+		}
+		return o;
+	}
+
+	private static void hover(Minecraft mc, double y, float pitch, double... mobs) {
+		ground(mc, 0, 180f, pitch, mobs);
+		server(mc, p -> {
+			fill(p, 0, 0, -5, 0, 2, -5, net.minecraft.world.level.block.Blocks.AIR);
+			p.connection.teleport(base.getX() + 0.5, base.getY() + y, base.getZ() + 0.5, 180f, pitch);
+			com.projecthero.mod.kryptonian.KryptonianFlight.start(p);
+		});
+	}
+
+	private static void field(Minecraft mc, double... mobs) {
+		ground(mc, 0, 180f, 8f, mobs);
+		server(mc, p -> fill(p, -9, 0, -13, 9, 7, -5, net.minecraft.world.level.block.Blocks.AIR));
+	}
+
+	/** v0.18.11 part 2, group A: every new move in third and first person. */
+	private static void moves(Minecraft mc, CameraType fp, CameraType tp) {
+		AbilitySlot x = AbilitySlot.SLOT_3, v = AbilitySlot.SLOT_5;
+		Runnable grab = srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.pickUp(p));
+		for (boolean f : new boolean[] { false, true }) {
+			String s = f ? "_fp" : "";
+			clip(mc, "combo" + s, 48, () -> { field(mc, 0, 2.4); cam(mc, f ? fp : tp, f ? null : new Vec3(4.4, 1.7, -1.3), new Vec3(0, 1.4, -1.4), null, 1); }, taps(R, 2, 9, 16, 23));
+			clip(mc, "charged" + s, 56, () -> { field(mc, 0, 2.4); cam(mc, f ? fp : tp, f ? null : new Vec3(5, 2, 1.2), new Vec3(0, 1.3, -1.8), null, 1); },
+					3, srv(p -> key(p, R, true)), 27, srv(p -> key(p, R, false)));
+			clip(mc, "fly_punch_hit" + s, 44, () -> { hover(mc, 4, 14f, 0, 10); server(mc, p -> fill(p, -9, 0, -13, 9, 7, -5, net.minecraft.world.level.block.Blocks.AIR)); cam(mc, f ? fp : tp, f ? null : new Vec3(9, 3, -6), new Vec3(0, 2, -6), null, 1); }, taps(R, 4));
+			clip(mc, "passes" + s, 80, () -> { hover(mc, 3, 14f, 0, 9, 5, 7, -5, 8); cam(mc, f ? fp : tp, f ? null : new Vec3(0, 9, 9), new Vec3(0, 1, -7), null, 1); }, taps(C, 4));
+			clip(mc, "grab_fight" + s, 84, () -> { field(mc, 0, 2.4); cam(mc, f ? fp : tp, f ? null : new Vec3(3.6, 1.8, -1.6), new Vec3(0, 1.4, -0.8), null, 1); },
+					2, grab, 14, srv(p -> key(p, R, true)), 46, srv(p -> key(p, R, false)), 50, srv(p -> key(p, G, true)), 52, srv(p -> key(p, G, false)), 76, srv(p -> key(p, v, true)), 77, srv(p -> key(p, v, false)));
+			clip(mc, "sky_slam" + s, 64, () -> { field(mc, 0, 2.4, 3, 3.5, -3, 3); cam(mc, f ? fp : tp, f ? null : new Vec3(13, 4, 5), new Vec3(0, 6, -1), null, 1); },
+					2, grab, 12, srv(p -> key(p, x, true)), 14, srv(p -> key(p, x, false)));
+			clip(mc, "super_speed" + s, 130, () -> { field(mc, 0, 5, 2.5, 6, -2.5, 6); server(mc, p -> DUMMIES.forEach(m -> m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.25)));
+				cam(mc, f ? fp : tp, f ? null : new Vec3(8, 3.4, -1), new Vec3(0, 1.2, -3), null, 1); },
+					2, srv(SupermanFilmHarness::rain), 6, srv(p -> key(p, v, true)), 18, srv(p -> key(p, v, false)), 40, srv(p -> key(p, R, true)), 42, srv(p -> key(p, R, false)),
+					50, srv(p -> key(p, R, true)), 52, srv(p -> key(p, R, false)), 60, srv(p -> key(p, R, true)), 62, srv(p -> key(p, R, false)), 70, srv(p -> key(p, R, true)), 72, srv(p -> key(p, R, false)));
+		}
+		feats(mc, fp, tp);
+		clip(mc, "movelist", 20, () -> { field(mc, 0, 6); cam(mc, fp, null, null, null, 1); com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true; }, 18, (Runnable) () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
+	}
+
+	/** v0.18.11 part 2, group B. */
+	private static void feats(Minecraft mc, CameraType fp, CameraType tp) {
+		AbilitySlot x = AbilitySlot.SLOT_3;
+		Runnable rip = srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.pickUp(p));
+		for (boolean f : new boolean[] { false, true }) {
+			String s = f ? "_fp" : "";
+			clip(mc, "gust" + s, 40, () -> { field(mc, 0, 4, 2, 5, -2, 5); cam(mc, f ? fp : tp, f ? null : new Vec3(6, 2.4, 0.5), new Vec3(0, 1.3, -2.6), null, 1); }, taps(Z, 3));
+			clip(mc, "freeze_shatter" + s, 84, () -> { field(mc, 0, 2.6); cam(mc, f ? fp : tp, f ? null : new Vec3(4.6, 1.8, -0.6), new Vec3(0, 1.3, -1.4), null, 1); },
+					2, srv(p -> key(p, Z, true)), 42, srv(p -> key(p, Z, false)), 56, srv(p -> key(p, R, true)), 58, srv(p -> key(p, R, false)));
+			clip(mc, "heat_sweep" + s, 56, () -> { field(mc, 0, 6, 4, 5, -4, 5); cam(mc, f ? fp : tp, f ? null : new Vec3(2.5, 4.6, 4.6), new Vec3(0, 0.8, -3), null, 1); },
+					2, srv(p -> key(p, G, true)), 18, srv(p -> key(p, R, true)), 20, srv(p -> key(p, R, false)), 42, srv(p -> key(p, G, false)));
+			clip(mc, "heavy_throw" + s, 76, () -> { field(mc, 0, 12, 2, 13); cam(mc, f ? fp : tp, f ? null : new Vec3(9, 3.4, -1), new Vec3(0, 1.8, -5), null, 1); },
+					3, rip, 34, srv(p -> key(p, R, true)), 36, srv(p -> key(p, R, false)));
+			clip(mc, "moonshot" + s, 330, () -> { field(mc); cam(mc, f ? fp : tp, null, null, f ? null : new Vec3(4.5, 0.6, -2.5), 1.0); },
+					2, srv(p -> { p.setShiftKeyDown(true); key(p, x, true); p.setShiftKeyDown(false); }),
+					180, srv(p -> { key(p, x, false); p.setShiftKeyDown(true); key(p, x, true); p.setShiftKeyDown(false); }),
+					328, srv(p -> { key(p, x, false); p.teleportTo(p.server.overworld(), base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 5f); }));
+		}
+		// the HUD with every bar at once (client state only): GUI scale 2 is the biggest this window takes, 1 the roomy one
+		for (int gui : new int[] { 1, 2 }) {
+			Object[] each = new Object[72];
+			for (int i = 0; i < 36; i++) {
+				each[i * 2] = i;
+				each[i * 2 + 1] = (Runnable) () -> {
+					var n = mc.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.KRYPTONIAN_STATE, null).copy();
+					long now = mc.level.getGameTime();
+					n.solar = 84f;
+					n.flareChargeStart = now - 26;
+					n.chargeKind = com.projecthero.mod.kryptonian.data.KryptonianState.CHARGE_MOON;
+					n.chargeStart = now - 35;
+					n.superSpeedEnds = now + 70;
+					n.heldId = 0;
+					n.grabEnds = now + 50;
+					n.depoweredUntil = now + 240;
+					mc.player.setAttached(com.projecthero.mod.attachment.ModAttachments.KRYPTONIAN_STATE, n);
+				};
+			}
+			clip(mc, "hud_all_" + gui, 34, () -> { field(mc); cam(mc, fp, null, null, null, 1); mc.options.guiScale().set(gui); mc.resizeDisplay(); }, each);
+		}
+		clip(mc, "sun_glow", 60, () -> { field(mc); cam(mc, tp, new Vec3(1.6, 1.5, -3.2), new Vec3(0, 1.1, 0), null, 1);
+				server(mc, p -> { Kryptonian.setSolarGainForTests(p, 0f); Kryptonian.setSolar(p, 60f); }); },
+				14, srv(p -> Kryptonian.setSolar(p, 100f)), 44, srv(p -> Kryptonian.setSolar(p, 60f)));
+		clip(mc, "chunk_fly", 50, () -> { hover(mc, 1.5, 0f); server(mc, p -> fill(p, -9, 0, -13, 9, 7, -5, net.minecraft.world.level.block.Blocks.AIR)); cam(mc, tp, null, null, new Vec3(4.6, 1, -2.4), 1.2); }, 2, rip, 14, (Runnable) () -> keys(mc, true, false, false, true));
+	}
+
+	/** Falling sand and a volley of arrows, so a slowed world shows. */
+	private static void rain(ServerPlayer p) {
+		for (int i = -3; i <= 3; i++) {
+			net.minecraft.world.entity.item.FallingBlockEntity.fall(p.serverLevel(), base.offset(i, 14, -4 - Math.abs(i) % 2), net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
+			var a = net.minecraft.world.entity.EntityType.ARROW.create(p.serverLevel());
+			a.moveTo(base.getX() + 0.5 + i, base.getY() + 1.6, base.getZ() - 11.5, 0f, 0f);
+			a.setDeltaMovement(0, 0.25, 0.7);
+			p.serverLevel().addFreshEntity(a);
+		}
 	}
 
 	private static void plan(Minecraft mc) {
@@ -320,14 +434,13 @@ public final class SupermanFilmHarness implements ClientModInitializer {
 				server(mc, p -> p.getInventory().clearContent());
 				server(mc, SupermanFilmHarness::suit);
 			});
-			clip(mc, f ? "fly_carry_fp" : "fly_carry", 50, () -> {
-				ground(mc, 0, 180f, 5f, 0, 3);
+			clip(mc, f ? "fly_carry_fp" : "fly_carry", 56, () -> {
+				sky(mc);
 				cam(mc, f ? fp : tp, null, null, f ? null : new Vec3(4.6, 0.8, -1.5), 1.2);
-			}, 0, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.pickUp(p)), 6, srv(p -> {
-				p.connection.teleport(p.getX(), p.getY() + 30, p.getZ(), 180f, 0f);
-				com.projecthero.mod.kryptonian.KryptonianFlight.start(p);
-			}), 12, (Runnable) () -> keys(mc, true, false, false, true), 48, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.setDown(p)));
+			}, 0, srv(SupermanFilmHarness::airZombie), 2, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.pickUp(p)),
+					12, (Runnable) () -> keys(mc, true, false, false, true), 54, srv(p -> com.projecthero.mod.kryptonian.KryptonianAbilities.setDown(p)));
 		}
+		moves(mc, fp, tp);
 		// Shazam's own, for comparison (and to see the shared code left it alone)
 		if (only == null || "shazam_side".matches(only)) {
 			at(cursor, srv(p -> {
