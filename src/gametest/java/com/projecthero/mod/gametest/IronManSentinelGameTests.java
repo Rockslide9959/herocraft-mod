@@ -72,6 +72,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		BlockPos at = h.absolutePos(new BlockPos(3, 2, 1));
 		p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
 		p.setOnGround(true);
+		BlackPantherGameTests.noSpawnProtection(p);
 		return p;
 	}
 
@@ -252,10 +253,14 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		mine.setDeltaMovement(0, 0.2, 0);
 		level.addFreshEntity(mine);
 		Mob inside = mob(h, p.position().add(1.5, 0, 1.5));
+		inside.setNoAi(false); // a frozen mob never moves, and 200+ health reads as a boss, which the dome does not push
+		inside.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
+		inside.setHealth(100f);
+		double wasAt = inside.distanceTo(p);
 		h.runAfterDelay(4, () -> {
 			h.assertTrue(theirs.isRemoved() && !mine.isRemoved(), "enemy shots stop, friendly ones don't");
 			h.assertTrue(dome.hitPoints() < 370f, "and cost it");
-			h.assertTrue(inside.getDeltaMovement().horizontalDistance() > 0.3, "an enemy inside is pushed out");
+			h.assertTrue(inside.distanceTo(p) > wasAt + 0.5, "an enemy inside is pushed out: " + wasAt + " -> " + inside.distanceTo(p));
 			dome.damage(1000f, outside.position());
 			h.assertTrue(dome.isRemoved(), "it breaks at 0");
 			leave(h, p);
@@ -400,7 +405,10 @@ public class IronManSentinelGameTests implements FabricGameTest {
 				.thenExecute(() -> {
 					h.assertTrue(level.getGameTime() - called[0] >= EraThree.callTicks(630), "after the trip's time");
 					h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "the whole suit");
-					h.assertTrue(StarkSentryRegistry.get(level.getServer()).ownedBy(p.getUUID()).isEmpty(), "and none left behind");
+				})
+				// (the landed suit stays drawn round him for a few ticks, then it is gone)
+				.thenWaitUntil(() -> h.assertTrue(StarkSentryRegistry.get(level.getServer()).ownedBy(p.getUUID()).isEmpty(), "and none left behind"))
+				.thenExecute(() -> {
 					leave(h, p);
 				})
 				.thenSucceed();
@@ -412,6 +420,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		ServerPlayer p = suited(h);
 		Mob a = mob(h, p.position().add(0, 0, 3));
 		var src = p.damageSources().mobAttack(a);
+		p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
 		float[] took = new float[2];
 		for (int i = 0; i < 2; i++) {
 			p.setYRot(i * 180f);

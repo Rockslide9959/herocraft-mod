@@ -143,8 +143,8 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markEightPiecesCostMoreThanTheMarkSeven(GameTestHelper h) {
 		h.assertTrue(FabricatorRecipes.hasArmorRecipes(M8), "the Mark 8 is fabricated");
-		h.assertTrue(FabricatorRecipes.ARMOR_BUILD_ORDER.get(FabricatorRecipes.ARMOR_BUILD_ORDER.size() - 1).equals(M8),
-				"last in the build order");
+		h.assertTrue(FabricatorRecipes.ARMOR_BUILD_ORDER.get(8).equals(M8),
+				"last of Era II in the build order (v0.18.11: Era III follows)");
 		for (ArmorItem.Type t : TYPES) {
 			FabricationRecipe r8 = FabricatorRecipes.byId("iron_man_" + M8 + "_" + t.getName());
 			FabricationRecipe r7 = FabricatorRecipes.byId("iron_man_" + M7 + "_" + t.getName());

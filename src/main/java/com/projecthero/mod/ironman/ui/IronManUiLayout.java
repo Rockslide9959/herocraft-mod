@@ -441,7 +441,17 @@ public final class IronManUiLayout {
 	public static final int NODE = 18; // v0.16.1: 20 (was 24) so the nine-Mark track fits a 320-wide screen; v0.16.7: 18 for ten (+ the Mk IX)
 
 	/**
-	 * Node rectangles for an {@code n}-mark track, centred on a single row: spacing shrinks with the screen but
+	 * v0.18.11 (Era III): a track of more than {@link #TRACK_ROW} marks runs on in a second row (Eras I and II above, Era III
+	 * below), {@link #TRACK_ROW_H} further down and lined up with the first.
+	 */
+	public static final int TRACK_ROW = 10, TRACK_ROW_H = 46;
+
+	public static int trackRows(int n) {
+		return Math.max(1, (n + TRACK_ROW - 1) / TRACK_ROW);
+	}
+
+	/**
+	 * Node rectangles for an {@code n}-mark track, centred on a row (see {@link #TRACK_ROW}): spacing shrinks with the screen but
 	 * never below {@code NODE + 14}, and the track always stays inside a {@code screenW}-wide screen.
 	 */
 	public static Rect[] trackNodes(int n, int screenW, int centreY) {
@@ -450,11 +460,11 @@ public final class IronManUiLayout {
 			return out;
 		}
 		int spacing = trackSpacing(n, screenW);
-		int total = (n - 1) * spacing;
+		int total = (Math.min(n, TRACK_ROW) - 1) * spacing;
 		int x0 = screenW / 2 - total / 2;
 		for (int i = 0; i < n; i++) {
-			int cx = x0 + i * spacing;
-			out[i] = new Rect(cx - NODE / 2, centreY - NODE / 2, NODE, NODE);
+			int cx = x0 + i % TRACK_ROW * spacing;
+			out[i] = new Rect(cx - NODE / 2, centreY + i / TRACK_ROW * TRACK_ROW_H - NODE / 2, NODE, NODE);
 		}
 		return out;
 	}
@@ -464,7 +474,7 @@ public final class IronManUiLayout {
 			return 0;
 		}
 		int avail = Math.min(screenW, 420) - 2 * 18 - NODE;
-		return Math.max(NODE + 12, Math.min(64, avail / (n - 1)));
+		return Math.max(NODE + 12, Math.min(64, avail / (Math.min(n, TRACK_ROW) - 1)));
 	}
 
 	/** Labels alternate below / above the line, so each label may use up to two node spacings. */

@@ -378,13 +378,13 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			int labelMax = IronManUiLayout.trackLabelMaxWidth(n, s[0]);
 			for (int i = 0; i < n; i++) {
 				helper.assertTrue(nodes[i].x() >= panelL + 4 && nodes[i].right() <= panelR - 4, "node inside the panel at " + s[0]);
-				if (i > 0) {
+				if (i > 0 && nodes[i].y() == nodes[i - 1].y()) { // v0.18.11: Era III is a second row
 					helper.assertTrue(nodes[i].x() - nodes[i - 1].right() >= 12, "room for the connecting line");
 				}
 				int lw = Math.min(labelMax, w(t(marks.get(i).nameKey())));
 				int cx = nodes[i].x() + IronManUiLayout.NODE / 2;
 				helper.assertTrue(cx - lw / 2 >= 0 && cx + lw / 2 <= s[0], "label on screen");
-				if (i >= 2) {
+				if (i >= 2 && nodes[i].y() == nodes[i - 2].y()) {
 					int pcx = nodes[i - 2].x() + IronManUiLayout.NODE / 2;
 					int plw = Math.min(labelMax, w(t(marks.get(i - 2).nameKey())));
 					helper.assertTrue(pcx + plw / 2 + 2 <= cx - lw / 2, "same-side labels never overlap");

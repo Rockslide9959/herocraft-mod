@@ -88,6 +88,9 @@ public class V01428GameTests implements FabricGameTest {
 			// Hulkbuster "HB I" (the plan's own Roman-numeral "Mk" names; the old "Mark n" rule is retired)
 			String want = java.util.Map.of("mark_1", "Mk I", "mark_1_v2", "Mk II", "mark_iii", "Mk III", "mark_4", "Mk IV",
 					"mark_v", "Mk V", "mark_2", "Mk VI", "mark_6", "Mk VII", "mark_vii", "Mk VIII", "mark_8", "HB I", "mark_9", "Mk IX").get(suit.id()); // v0.16.7: + the Era II Mk IX
+			if (com.projecthero.mod.ironman.suit.EraThree.is(suit.id())) { // v0.18.11: Mk XI and on
+				want = "Mk " + new String[] { "XI", "XII", "XIII", "XIV", "XV" }[suit.markNumber() - 11];
+			}
 			h.assertTrue(name.equals(want), suit.id() + " should be named " + want + ", got " + name);
 		}
 		for (var e : lang.entrySet()) {

@@ -55,7 +55,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld;
+	private static boolean createdWorld, pickerOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -73,6 +73,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			String[] lines = Files.readString(flag).trim().split("\\R");
 			out = new File(lines[0].trim());
 			suit = lines.length > 1 ? lines[1].trim() : suit;
+			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -264,6 +265,25 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			}
 		}
 		return null;
+	}
+
+	/** The Blank Blueprint picker (its two rows), at two GUI sizes. */
+	private static void planPicker(Minecraft mc) {
+		at(0, () -> {
+			List<com.projecthero.mod.network.IronManBlueprintPickerPayload.Entry> es = new ArrayList<>();
+			String prev = null;
+			for (String id : IronManItems.visibleMarks()) {
+				es.add(new com.projecthero.mod.network.IronManBlueprintPickerPayload.Entry(id, !id.equals("mark_11"), prev));
+				prev = id;
+			}
+			mc.setScreen(new com.projecthero.mod.client.gui.BlankBlueprintScreen(es));
+		});
+		at(10, () -> shot(mc, "blueprint_picker"));
+		at(12, () -> {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 480);
+		});
+		at(24, () -> shot(mc, "blueprint_picker_320"));
+		at(28, mc::stop);
 	}
 
 	private static void plan(Minecraft mc) {
@@ -515,7 +535,11 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			plan(mc);
+			if (pickerOnly) {
+				planPicker(mc);
+			} else {
+				plan(mc);
+			}
 		}
 		List<Runnable> todo = AT.remove(s);
 		if (todo != null) {

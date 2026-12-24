@@ -42,7 +42,7 @@ public final class BlankBlueprintScreen extends Screen {
 	}
 
 	private int panelH() {
-		return Math.min(height - 16, 150);
+		return Math.min(height - 16, 150 + extraRows());
 	}
 
 	private int panelX() {
@@ -51,6 +51,11 @@ public final class BlankBlueprintScreen extends Screen {
 
 	private int panelY() {
 		return height / 2 - panelH() / 2;
+	}
+
+	/** v0.18.11: the room a second row of marks (Era III) needs. */
+	private int extraRows() {
+		return (IronManUiLayout.trackRows(entries.size()) - 1) * IronManUiLayout.TRACK_ROW_H;
 	}
 
 	private int trackY() {
@@ -104,12 +109,16 @@ public final class BlankBlueprintScreen extends Screen {
 		}
 		// the connecting line: lit through every unlocked mark, dim beyond
 		for (int i = 0; i + 1 < n; i++) {
+			if (nodes[i + 1].y() != nodes[i].y()) {
+				continue; // the row ends here
+			}
+			int ty = nodes[i].y() + IronManUiLayout.NODE / 2;
 			int x0 = nodes[i].x() + IronManUiLayout.NODE;
 			int x1 = nodes[i + 1].x();
 			boolean lit = entries.get(i + 1).unlocked();
-			g.fill(x0, trackY() - 1, x1, trackY() + 1, lit ? IronManGui.CYAN_DIM : 0xFF262C36);
+			g.fill(x0, ty - 1, x1, ty + 1, lit ? IronManGui.CYAN_DIM : 0xFF262C36);
 			if (lit) {
-				g.fill(x0, trackY() - 1, x1, trackY(), IronManGui.alpha(IronManGui.CYAN, 0.6f));
+				g.fill(x0, ty - 1, x1, ty, IronManGui.alpha(IronManGui.CYAN, 0.6f));
 			}
 		}
 		int labelMax = IronManUiLayout.trackLabelMaxWidth(n, width);
@@ -151,7 +160,7 @@ public final class BlankBlueprintScreen extends Screen {
 					: Component.translatable("screen.projecthero.blank_blueprint.locked_short",
 							e.prerequisiteSuitId() == null ? Component.literal("?") : markName(e.prerequisiteSuitId()));
 			String d = IronManGui.fit(font, detail, pw - 16);
-			g.drawCenteredString(font, d, width / 2, trackY() + 32, e.unlocked() ? IronManGui.GOLD : IronManGui.TEXT_DIM);
+			g.drawCenteredString(font, d, width / 2, trackY() + 32 + extraRows(), e.unlocked() ? IronManGui.GOLD : IronManGui.TEXT_DIM);
 		}
 		if (hovered >= 0) {
 			IronManBlueprintPickerPayload.Entry e = entries.get(hovered);

@@ -179,7 +179,8 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			h.assertTrue(IronManDamage.wearHull(p, hit, 5f) == 5f, id + ": 5 taken = 5 lost");
 			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": integrity " + (POOLS[i] - 5f) + ", got " + IronManEnergy.integrity(p, id));
 			// ALLOW_DAMAGE lets a plain hit through untouched (nothing absorbed, nothing taken before it lands)
-			h.assertTrue(IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
+			// (v0.18.11: the Mk XI Sentinel's Guard Plating changes a hit by its side: IronManSentinelGameTests)
+			h.assertTrue("mark_11".equals(id) || IronManDamage.onAllowDamage(p, hit, 10f), id + ": the hit is not cancelled / reduced");
 			h.assertTrue(IronManEnergy.integrity(p, id) == POOLS[i] - 5f, id + ": and nothing comes off before the hit lands");
 			h.assertTrue(IronManDamage.wearHull(p, p.damageSources().fall(), 5f) == 0f, id + ": falls do not wear it");
 			IronManEnergy.setIntegrity(p, id, 3f);
@@ -208,7 +209,8 @@ public class IronManEraOneArmourGameTests implements FabricGameTest {
 			p.invulnerableTime = 0;
 			IronManPassives.tick(p); // Resistance on
 			float before = IronManEnergy.integrity(p, id);
-			h.assertTrue(p.hurt(hit, 20f), id + ": the hit lands");
+			// (a hit the Mk XI's plating resized is dealt again, so the first call answers false)
+			h.assertTrue(p.hurt(hit, 20f) || p.getHealth() < 200f, id + ": the hit lands");
 			float healthLost = 200f - p.getHealth();
 			float hullLost = before - IronManEnergy.integrity(p, id);
 			// (a mock player's armour attributes refresh on its own tick, so only Resistance is guaranteed here)
