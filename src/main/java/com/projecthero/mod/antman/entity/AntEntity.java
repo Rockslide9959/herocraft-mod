@@ -82,6 +82,8 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	public static final int MODE_STING = 2;
 	public static final int MODE_DISTRACT = 3;
 	public static final int MODE_MOUNT = 4;
+	/** v0.18.11 round 10: called with Shift+C, follows him, obeys C and the ant wheel (Guard me, Gather food). */
+	public static final int MODE_FOLLOW = 5;
 
 	private static final EntityDataAccessor<ItemStack> DATA_CARRY = SynchedEntityData.defineId(AntEntity.class, EntityDataSerializers.ITEM_STACK);
 	private static final EntityDataAccessor<Integer> DATA_MODE = SynchedEntityData.defineId(AntEntity.class, EntityDataSerializers.INT);
@@ -102,6 +104,10 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	private float stingDamage;
 	private int idleMountTicks;
 	private int commandTicks;
+	/** A follower set to Guard me. */
+	private boolean guarding;
+	/** A follower fetching this item for its owner (Gather food). */
+	private int fetchId = -1;
 
 	public AntEntity(EntityType<? extends AntEntity> type, Level level, AntKind kind) {
 		super(type, level);
@@ -207,6 +213,16 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	public void command(LivingEntity target, int ticks) {
 		setTarget(target);
 		commandTicks = ticks;
+	}
+
+	public void guard(boolean on) {
+		this.guarding = on;
+	}
+
+	/** Gather food: go and pick one of {@code item} up, and bring it back to the owner. */
+	public void fetch(net.minecraft.world.entity.item.ItemEntity item) {
+		this.fetchId = item.getId();
+		setTarget(null);
 	}
 
 	public void sting(LivingEntity target, float damage) {
@@ -364,6 +380,7 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 					}
 				}
 			}
+			case MODE_FOLLOW -> tickFollow(o, t);
 			default -> {
 				if (t == null) {
 					if (distanceToSqr(o) > 16) {
@@ -371,6 +388,63 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 					}
 				}
 			}
+		}
+	}
+
+	/** A called ant: at his heels; guarding, it goes for what comes at him; gathering, it fetches food to him. */
+	private void tickFollow(ServerPlayer o, @Nullable LivingEntity t) {
+		if (!carried().isEmpty()) {
+			// bringing food back to him
+			if (distanceToSqr(o) < 2.2 * 2.2) {
+				ItemStack food = carried().copy();
+				entityData.set(DATA_CARRY, ItemStack.EMPTY);
+				if (!o.getInventory().add(food) && !food.isEmpty()) {
+					o.drop(food, false);
+				}
+				playSound(SoundEvents.ITEM_PICKUP, 0.5f, 1.6f);
+			} else if (tickCount % 5 == 0) {
+				getNavigation().moveTo(o, 1.3);
+			}
+			return;
+		}
+		if (fetchId >= 0) {
+			Entity e = level().getEntity(fetchId);
+			if (!(e instanceof net.minecraft.world.entity.item.ItemEntity item) || !item.isAlive() || item.getItem().isEmpty()) {
+				fetchId = -1;
+			} else if (distanceToSqr(item) < 1.4 * 1.4) {
+				entityData.set(DATA_CARRY, item.getItem().split(1));
+				if (item.getItem().isEmpty()) {
+					item.discard();
+				}
+				fetchId = -1;
+				playSound(SoundEvents.ITEM_PICKUP, 0.4f, 1.8f);
+				return;
+			} else {
+				if (tickCount % 5 == 0) {
+					getNavigation().moveTo(item, 1.3);
+				}
+				return;
+			}
+		}
+		if (t == null && guarding && tickCount % 10 == 0) {
+			// anything after him, else any monster close to him
+			Mob best = null;
+			double bd = 10 * 10;
+			for (Mob m : level().getEntitiesOfClass(Mob.class, o.getBoundingBox().inflate(10), m -> m.isAlive() && !(m instanceof AntEntity)
+					&& (m.getTarget() == o || m instanceof net.minecraft.world.entity.monster.Enemy))) {
+				double d = m.distanceToSqr(o) - (m.getTarget() == o ? 1000 : 0);
+				if (d < bd) {
+					bd = d;
+					best = m;
+				}
+			}
+			if (best != null) {
+				setTarget(best);
+				t = best;
+			}
+		}
+		if (t == null && distanceToSqr(o) > 3.5 * 3.5 && tickCount % 5 == 0) {
+			getNavigation().moveTo(o, 1.35);
 		}
 	}
 

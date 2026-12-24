@@ -40,14 +40,24 @@ public final class AntManState {
 	public long trailUntil;
 	/** He has had the first-suit-up hint (the Guidebook chapter). */
 	public boolean introduced;
+	/** v0.18.11 round 10: a body animation every viewer draws (ANIM_*), started at {@link #animStart} (game time). */
+	public int anim;
+	public long animStart;
+	public static final int ANIM_NONE = 0;
+	/** The film's suit-up: a hand to the chest, then the suit grows out over him from the chest. */
+	public static final int ANIM_SUIT_ON = 1;
+	/** H: the same backwards, then the four pieces become the miniature. */
+	public static final int ANIM_SUIT_OFF = 2;
+	/** Giant Fist: one arm grows huge for a punch. */
+	public static final int ANIM_FIST = 3;
 	public final Map<String, Long> abilityReadyAt;
 
 	public AntManState() {
-		this(false, false, SUIT_NONE, SIZE_NORMAL, 1f, 0L, true, 0L, 100f, 100f, 0L, false, new HashMap<>());
+		this(false, false, SUIT_NONE, SIZE_NORMAL, 1f, 0L, true, 0L, 100f, 100f, 0L, false, ANIM_NONE, 0L, new HashMap<>());
 	}
 
 	public AntManState(boolean hasPower, boolean blocked, int suit, int size, float fromScale, long sizeStart, boolean helmetOn, long helmetStart,
-			float red, float blue, long trailUntil, boolean introduced, Map<String, Long> abilityReadyAt) {
+			float red, float blue, long trailUntil, boolean introduced, int anim, long animStart, Map<String, Long> abilityReadyAt) {
 		this.hasPower = hasPower;
 		this.blocked = blocked;
 		this.suit = suit;
@@ -60,11 +70,13 @@ public final class AntManState {
 		this.blue = blue;
 		this.trailUntil = trailUntil;
 		this.introduced = introduced;
+		this.anim = anim;
+		this.animStart = animStart;
 		this.abilityReadyAt = new HashMap<>(abilityReadyAt);
 	}
 
 	public AntManState copy() {
-		return new AntManState(hasPower, blocked, suit, size, fromScale, sizeStart, helmetOn, helmetStart, red, blue, trailUntil, introduced, abilityReadyAt);
+		return new AntManState(hasPower, blocked, suit, size, fromScale, sizeStart, helmetOn, helmetStart, red, blue, trailUntil, introduced, anim, animStart, abilityReadyAt);
 	}
 
 	public static final Codec<AntManState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -80,6 +92,8 @@ public final class AntManState {
 			Codec.FLOAT.optionalFieldOf("blue", 100f).forGetter(s -> s.blue),
 			Codec.LONG.optionalFieldOf("trail_until", 0L).forGetter(s -> s.trailUntil),
 			Codec.BOOL.optionalFieldOf("introduced", false).forGetter(s -> s.introduced),
+			Codec.INT.optionalFieldOf("anim", 0).forGetter(s -> s.anim),
+			Codec.LONG.optionalFieldOf("anim_start", 0L).forGetter(s -> s.animStart),
 			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ability_ready_at", Map.of()).forGetter(s -> new HashMap<>(s.abilityReadyAt))
 	).apply(i, AntManState::new));
 }

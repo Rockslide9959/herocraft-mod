@@ -5,7 +5,10 @@ import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.antman.AntMan;
 import com.projecthero.mod.antman.AntManItems;
+import com.projecthero.mod.antman.AntManConfig;
+import com.projecthero.mod.antman.AntManSuitUp;
 import com.projecthero.mod.antman.data.AntManState;
+import com.projecthero.mod.antman.item.AntManSuitItem;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -17,6 +20,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -53,18 +57,53 @@ public final class AntManRender {
 	private AntManRender() {
 	}
 
-	/** The suit is worn (shown whenever it is on: the gear is the power; held back, it still shows as the suit). Client-safe. */
+	/** Any piece of an Ant-Man suit is worn (each piece draws its part of the suit; v0.18.11 round 10). Client-safe. */
 	public static boolean suited(Player player) {
-		return AntManItems.HANK_SUIT != null && AntManItems.suitWorn(player) != AntManState.SUIT_NONE;
+		if (AntManItems.HANK_SUIT == null) {
+			return false;
+		}
+		for (EquipmentSlot slot : AntManItems.ARMOUR_SLOTS) {
+			if (AntManItems.pieceIn(player, slot) != null) {
+				return true;
+			}
+		}
+		return false;
 	}
 
+	/** The whole suit covers him (a full set, not part-way through the suit-up or the pack-away): his own outer layer is hidden. */
 	public static boolean hidesSkinOverlay(Player player) {
-		return suited(player);
+		if (AntManItems.HANK_SUIT == null || AntManItems.suitWorn(player) == AntManState.SUIT_NONE) {
+			return false;
+		}
+		AntManState s = AntMan.peek(player);
+		double time = player.level() == null ? 0 : player.level().getGameTime() + partial();
+		return !AntManSuitUp.running(s, AntManState.ANIM_SUIT_ON, time) && !AntManSuitUp.running(s, AntManState.ANIM_SUIT_OFF, time)
+				&& (s == null || s.hasPower || s.anim != AntManState.ANIM_SUIT_ON);
 	}
 
 	/** The helmet is folded right away: his own hat layer (hair, hats) shows. */
 	public static boolean showsWearerHat(Player player) {
-		return suited(player) && fold(player, partial()) >= 0.999f;
+		return hidesSkinOverlay(player) && headFold(player, partial()) >= 0.999f;
+	}
+
+	/** The helmet over the wearer's head right now: 0 on .. 1 folded away (the power's N, folded through the suit-up and pack-away). */
+	public static float headFold(Player player, float partial) {
+		if (AntManItems.pieceIn(player, EquipmentSlot.HEAD) == null) {
+			return 1f;
+		}
+		AntManState s = AntMan.peek(player);
+		if (AntManItems.suitWorn(player) == AntManState.SUIT_NONE || s == null) {
+			return 0f; // a helmet on its own is just a helmet
+		}
+		double time = player.level().getGameTime() + partial;
+		if (s.anim == AntManState.ANIM_SUIT_OFF) {
+			float t = (float) Math.min(1.0, Math.max(0.0, (time - s.animStart) / 4.0));
+			return Math.max(AntMan.helmetFold(s, time), t);
+		}
+		if (!s.hasPower) {
+			return 1f; // the suit-up ends with the helmet folded
+		}
+		return AntMan.helmetFold(s, time);
 	}
 
 	static float partial() {
@@ -85,9 +124,157 @@ public final class AntManRender {
 	}
 
 	static ResourceLocation skin(Player p) {
-		boolean scott = AntManItems.suitWorn(p) == AntManState.SUIT_SCOTT;
-		int base = scott ? 2 : giantNow(p) ? 4 : 0;
+		AntManSuitItem chest = AntManItems.pieceIn(p, EquipmentSlot.CHEST);
+		return skinFor(p, AntManItems.suitWorn(p) != AntManState.SUIT_NONE ? AntManItems.suitWorn(p)
+				: chest != null ? chest.suit() : AntManState.SUIT_HANK);
+	}
+
+	static ResourceLocation skinFor(Player p, int suit) {
+		int base = suit == AntManState.SUIT_SCOTT ? 2 : giantNow(p) ? 4 : 0;
 		return SKINS[base + (slim(p) ? 1 : 0)];
+	}
+
+	/** Hank's or Scott's skin, wide or slim arms, at full size (the miniature item). */
+	public static ResourceLocation skinOf(int suit, boolean slimArms) {
+		return SKINS[(suit == AntManState.SUIT_SCOTT ? 2 : 0) + (slimArms ? 1 : 0)];
+	}
+
+	// ---------------------------------------------------------------- v0.18.11 round 10: the suit-up
+
+	/** How far one segment has grown at {@code time}: 0 none .. 1 (overshooting a touch on the way). */
+	static float grown(AntManState s, AntManSuitModel.Seg seg, double time) {
+		if (s == null) {
+			return 1f;
+		}
+		double tick = time - s.animStart;
+		double gt;
+		if (s.anim == AntManState.ANIM_SUIT_ON) {
+			if (tick >= AntManConfig.SUIT_ON_TICKS) {
+				return 1f;
+			}
+			gt = (tick - 4.0) * 10.0 / (AntManConfig.SUIT_ON_TICKS - 5);
+		} else if (s.anim == AntManState.ANIM_SUIT_OFF) {
+			if (tick >= AntManConfig.SUIT_OFF_TICKS) {
+				return 0f;
+			}
+			gt = 10.0 * (AntManConfig.SUIT_OFF_TICKS - tick) / (AntManConfig.SUIT_OFF_TICKS - 4);
+		} else {
+			return 1f;
+		}
+		double k = (gt - seg.start()) / 3.0;
+		if (k <= 0) {
+			return 0f;
+		}
+		if (k >= 1) {
+			return 1f;
+		}
+		// ease out with a small overshoot: the parts snap into place
+		double c1 = 1.4, c3 = c1 + 1, q = k - 1;
+		return (float) (1 + c3 * q * q * q + c1 * q * q);
+	}
+
+	/** The Giant Fist's arm, times its normal size. */
+	static float fistScale(AntManState s, double time) {
+		if (s == null || s.anim != AntManState.ANIM_FIST) {
+			return 1f;
+		}
+		double t = time - s.animStart;
+		if (t < 0 || t >= AntManConfig.FIST_TICKS) {
+			return 1f;
+		}
+		double up = Math.min(1.0, t / 4.0), down = t < 9 ? 1.0 : Math.max(0.0, 1.0 - (t - 9) / 4.0);
+		double e = Math.min(up, down);
+		e = e * e * (3 - 2 * e);
+		return (float) (1.0 + 2.6 * e);
+	}
+
+	private static float smooth(double x) {
+		x = Math.max(0.0, Math.min(1.0, x));
+		return (float) (x * x * (3 - 2 * x));
+	}
+
+	/**
+	 * The arms for the suit-up / pack-away (the film: a hand taps the chest and swings away, arms out a little while the suit grows)
+	 * and the Giant Fist (the arm straight down his look). From {@code PlayerModelMixin}, after vanilla posed him.
+	 */
+	public static void pose(Player player, PlayerModel<?> model) {
+		AntManState s = AntMan.peek(player);
+		if (s == null || s.anim == AntManState.ANIM_NONE || player.level() == null) {
+			return;
+		}
+		double tick = player.level().getGameTime() + partial() - s.animStart;
+		if (s.anim == AntManState.ANIM_FIST) {
+			if (tick < 0 || tick >= AntManConfig.FIST_TICKS) {
+				return;
+			}
+			float w = smooth(Math.min(tick / 2.0, (AntManConfig.FIST_TICKS - tick) / 3.0));
+			model.rightArm.xRot = lerp(w, model.rightArm.xRot, -(float) Math.PI / 2f + model.head.xRot);
+			model.rightArm.yRot = lerp(w, model.rightArm.yRot, model.head.yRot - 0.08f);
+			model.rightArm.zRot = lerp(w, model.rightArm.zRot, 0f);
+			model.rightSleeve.copyFrom(model.rightArm);
+			return;
+		}
+		int len = s.anim == AntManState.ANIM_SUIT_ON ? AntManConfig.SUIT_ON_TICKS : s.anim == AntManState.ANIM_SUIT_OFF ? AntManConfig.SUIT_OFF_TICKS : 0;
+		if (tick < 0 || tick >= len) {
+			return;
+		}
+		float chest, away;
+		if (tick < 3) {
+			chest = smooth(tick / 3.0);
+			away = 0f;
+		} else if (tick < 5) {
+			chest = 1f;
+			away = 0f;
+		} else if (tick < 8) {
+			away = smooth((tick - 5) / 3.0);
+			chest = 1f - away;
+		} else {
+			chest = 0f;
+			away = 1f - smooth((tick - 8) / Math.max(1.0, len - 9.0));
+		}
+		float base = 1f - chest - away;
+		model.rightArm.xRot = model.rightArm.xRot * base + -1.3f * chest + -0.25f * away;
+		model.rightArm.yRot = model.rightArm.yRot * base + -0.75f * chest + 0.1f * away;
+		model.rightArm.zRot = model.rightArm.zRot * base + 0.15f * chest + 0.85f * away;
+		// both arms held a little out while the suit grows over them
+		float out = smooth(Math.min((tick - 4) / 2.0, (len - tick) / 3.0)) * 0.3f;
+		if (out > 0) {
+			model.leftArm.zRot -= out;
+			model.rightArm.zRot += out * base;
+		}
+		model.rightSleeve.copyFrom(model.rightArm);
+		model.leftSleeve.copyFrom(model.leftArm);
+	}
+
+	/**
+	 * Round 10: the wearer's own outer layer goes as soon as the suit has grown over it (his jacket under the grown chest plate, his
+	 * sleeves under the grown upper arms, his trousers under the grown thighs), so it never pokes through the finished parts while the
+	 * rest is still growing. Also for a single piece worn on its own.
+	 */
+	public static void hideCovered(Player player, PlayerModel<?> model) {
+		if (AntManItems.HANK_SUIT == null || player.level() == null) {
+			return;
+		}
+		AntManState s = AntMan.peek(player);
+		double time = player.level().getGameTime() + partial();
+		for (AntManSuitModel.Seg seg : AntManSuitModel.segs(slim(player))) {
+			if (AntManItems.pieceIn(player, seg.piece()) == null || grown(s, seg, time) < 0.98f) {
+				continue;
+			}
+			switch (seg.name()) {
+				case "chest" -> model.jacket.visible = false;
+				case "r_upper" -> model.rightSleeve.visible = false;
+				case "l_upper" -> model.leftSleeve.visible = false;
+				case "rl_thigh" -> model.rightPants.visible = false;
+				case "ll_thigh" -> model.leftPants.visible = false;
+				default -> {
+				}
+			}
+		}
+	}
+
+	private static float lerp(float t, float a, float b) {
+		return a + (b - a) * t;
 	}
 
 	/** Hank is big enough for the Giant-Man skin right now (the eased scale, not the size he is heading to). */
@@ -144,6 +331,10 @@ public final class AntManRender {
 				m.leftPants }) {
 			part.render(pose, vc, light, overlay, color);
 		}
+		drawHead(pose, vc, light, overlay, color, m, fold);
+	}
+
+	static void drawHead(PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer vc, int light, int overlay, int color, PlayerModel<LivingEntity> m, float fold) {
 		if (fold >= 0.999f) {
 			return;
 		}
@@ -172,22 +363,49 @@ public final class AntManRender {
 		pose.popPose();
 	}
 
+	/**
+	 * v0.18.11 round 10: each worn piece draws its part of the suit (helmet the head, chestplate the chest and arms, leggings the waist
+	 * and thighs, boots the shins), segment by segment, grown as far as the suit-up / pack-away has got ({@link #grown}).
+	 */
 	public static void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay, Player player, HumanoidModel<?> parent, float partial) {
-		PlayerModel<LivingEntity> m = posed(parent, slim(player));
-		draw(pose, buffers, RenderType.entityTranslucent(skin(player)), light, overlay, 0xFFFFFFFF, m, fold(player, partial));
+		boolean slimArms = slim(player);
+		PlayerModel<LivingEntity> m = posed(parent, slimArms);
+		AntManState s = AntMan.peek(player);
+		double time = player.level().getGameTime() + partial;
+		float fist = fistScale(s, time);
+		for (AntManSuitModel.Seg seg : AntManSuitModel.segs(slimArms)) {
+			AntManSuitItem piece = AntManItems.pieceIn(player, seg.piece());
+			if (piece == null) {
+				continue;
+			}
+			float e = grown(s, seg, time);
+			var vc = buffers.getBuffer(RenderType.entityTranslucent(skinFor(player, piece.suit())));
+			AntManSuitModel.draw(pose, vc, light, overlay, 0xFFFFFFFF, m, seg, e, seg.follows() == AntManSuitModel.RIGHT_ARM ? fist : 1f);
+		}
+		AntManSuitItem helmet = AntManItems.pieceIn(player, EquipmentSlot.HEAD);
+		if (helmet != null) {
+			drawHead(pose, buffers.getBuffer(RenderType.entityTranslucent(skinFor(player, helmet.suit()))), light, overlay, 0xFFFFFFFF, m,
+					headFold(player, partial));
+		}
 	}
 
 	/** First person: the suit's sleeve and glove over the arm vanilla just drew. */
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, Player player, ModelPart arm, boolean right) {
-		PlayerModel<LivingEntity> m = model(slim(player));
-		ModelPart a = right ? m.rightArm : m.leftArm;
-		ModelPart sleeve = right ? m.rightSleeve : m.leftSleeve;
-		a.copyFrom(arm);
-		sleeve.copyFrom(arm);
-		a.visible = true;
-		sleeve.visible = true;
-		var vc = buffers.getBuffer(RenderType.entityTranslucent(skin(player)));
-		a.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
-		sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+		AntManSuitItem chest = AntManItems.pieceIn(player, EquipmentSlot.CHEST);
+		if (chest == null) {
+			return;
+		}
+		boolean slimArms = slim(player);
+		PlayerModel<LivingEntity> m = model(slimArms);
+		(right ? m.rightArm : m.leftArm).copyFrom(arm);
+		AntManState s = AntMan.peek(player);
+		double time = player.level().getGameTime() + partial();
+		var vc = buffers.getBuffer(RenderType.entityTranslucent(skinFor(player, chest.suit())));
+		int follows = right ? AntManSuitModel.RIGHT_ARM : AntManSuitModel.LEFT_ARM;
+		for (AntManSuitModel.Seg seg : AntManSuitModel.segs(slimArms)) {
+			if (seg.follows() == follows) {
+				AntManSuitModel.draw(pose, vc, light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF, m, seg, grown(s, seg, time), right ? fistScale(s, time) : 1f);
+			}
+		}
 	}
 }

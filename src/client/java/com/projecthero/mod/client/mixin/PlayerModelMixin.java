@@ -49,6 +49,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// took the whole client down during the resource reload. The fields are all public, so a plain
 		// cast reaches every one of them (inherited or not) with no Mixin involvement.
 		PlayerModel<?> model = (PlayerModel<?>) (Object) this;
+		com.projecthero.mod.client.antman.AntManRender.pose(player, model); // v0.18.11 round 10: the suit-up's hand to the chest, the Giant Fist
+		com.projecthero.mod.client.antman.AntManRender.hideCovered(player, model);
 		// v0.15.11: the shared model's hat part is drawn whole unless an open Iron Man faceplate says otherwise (below)
 		com.projecthero.mod.client.render.FrontFaceOnlyPart.set(model.hat, false);
 		// v0.16.7: a worn Quirk hero suit piece hides the wearer's outer layer only on the parts it covers (and the

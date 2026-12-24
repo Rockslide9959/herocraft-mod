@@ -75,7 +75,7 @@ public final class AntManConfig {
 	public static final int UPPERCUT_COOLDOWN = 120;
 	public static final float UPPERCUT_COST = 3f;
 	public static final int COMMAND_COOLDOWN = 60;
-	public static final int MOUNT_COOLDOWN = 400;
+	public static final int MOUNT_COOLDOWN = 200;
 	public static final float BULLET_PUNCH_DAMAGE = 13f;
 	public static final int BULLET_PUNCH_COOLDOWN = 12;
 
@@ -84,6 +84,16 @@ public final class AntManConfig {
 	public static final int SWAT_COOLDOWN = 20;
 	/** Reaches scale with his size: these are at 3x (Hank); Scott at 5x reaches 5/3 as far. */
 	public static final double SWAT_RANGE = 4.5;
+	/** v0.18.11 round 10: Giant Swat aimed this far down (degrees) is the Punt. */
+	public static final float SWAT_LOW_PITCH = 50f;
+	/** Round 10: Giant Swat aimed this far up (degrees) is the uppercut slap. */
+	public static final float SWAT_HIGH_PITCH = -20f;
+	/** Round 10 giant aim: degrees of cone round the look ray an enemy may sit in and still be the target. */
+	public static final double AIM_ASSIST_DEG = 6.0;
+	/** Round 10: the most blocks one giant hit may break. */
+	public static final int BREAK_MAX = 64;
+	/** Round 10 crater radii at Hank's old 3x, grown like the other radii ({@code AntManAbilities.grow}). */
+	public static final double STOMP_CRATER = 1.6, HAMMER_CRATER = 1.3, DROP_CRATER = 2.2, FAULT_TRENCH = 0.7;
 	public static final double STOMP_RADIUS = 6.0;
 	public static final double CLAP_RANGE = 10.0;
 	public static final double STRIDE_RADIUS = 5.0;
@@ -129,6 +139,47 @@ public final class AntManConfig {
 	// ---------------------------------------------------------------- helmet
 	public static final int HELMET_TICKS = 10;
 
+	// ---------------------------------------------------------------- v0.18.11 round 10
+	/** The film's suit-up: the hand to the chest (0-5), then the suit grows out from the chest (4-15). About 0.8 s; the film's is 0.4 s. */
+	public static final int SUIT_ON_TICKS = 16;
+	/** H: the growth backwards, then the miniature. */
+	public static final int SUIT_OFF_TICKS = 14;
+	/** Ricochet (tiny Shift+R): bounce between up to three enemies, one hit each. */
+	public static final float RICOCHET_DAMAGE = 10f;
+	public static final int RICOCHET_TARGETS = 3;
+	public static final double RICOCHET_HOP = 7.0;
+	public static final int RICOCHET_COOLDOWN = 140;
+	public static final float RICOCHET_COST = 6f;
+	public static final int RICOCHET_STEP = 4;
+	/** Tank Toss (Shift+G): a shrunken tank thrown; it grows full size where it lands. */
+	public static final float TANK_DAMAGE = 16f;
+	public static final double TANK_RADIUS = 3.5;
+	public static final int TANK_COOLDOWN = 300;
+	public static final float TANK_COST = 12f;
+	public static final int TANK_LINGER = 40;
+	/** Giant Fist (Z): one arm grows huge for a long punch. */
+	public static final float FIST_DAMAGE = 15f;
+	public static final double FIST_RANGE = 8.0;
+	public static final int FIST_COOLDOWN = 120;
+	public static final float FIST_COST = 6f;
+	public static final int FIST_TICKS = 14;
+	/** Trip (tiny Z): a dash through their legs; everyone on the line goes down. */
+	public static final float TRIP_DAMAGE = 6f;
+	public static final double TRIP_LENGTH = 9.0;
+	public static final int TRIP_COOLDOWN = 120;
+	public static final float TRIP_COST = 2f;
+	public static final int TRIP_DOWN_TICKS = 50;
+	/** Call Ants (Shift+C): a mixed group that follows him and obeys C. */
+	public static final int CALL_COOLDOWN = 200;
+	public static final int CALL_HANK = 5;
+	public static final int CALL_SCOTT = 7;
+	public static final int CALL_LIFE = 2400;
+	public static final int GUARD_COOLDOWN = 100;
+	public static final int GATHER_COOLDOWN = 100;
+	public static final double GATHER_RANGE = 16.0;
+	/** C held this long opens the ant command wheel (a shorter tap is Ant Command). */
+	public static final int WHEEL_HOLD_TICKS = 6;
+
 	// ---------------------------------------------------------------- anthills
 	public static final int ANTHILL_WILD_ANTS = 4;
 	public static final int ANTHILL_SPAWN_INTERVAL = 600;
@@ -136,5 +187,13 @@ public final class AntManConfig {
 	public static final int ANTHILL_SPROUT_DELAY = 120;
 	public static final int ANTHILL_MUSHROOM_RADIUS = 5;
 	public static final int WILD_ANT_LEASH = 12;
+	/** Round 10 (user: "make the ant go inside the ant hill ... similar to how bees act"): ticks inside the anthill, from .. to. */
+	public static final int ANT_INSIDE_MIN = 400, ANT_INSIDE_MAX = 600;
+	/** Round 10: how far a wild ant notices food lying on the ground. */
+	public static final double ANT_FOOD_RANGE = 10.0;
+	/** Round 10 (user: "an ant saturation bar must be filled for a mushroom to spawn in"): the anthill's bar. */
+	public static final int ANTHILL_SATURATION_MAX = 100;
+	/** How close you have to be, looking at an anthill, to see its bar. */
+	public static final double ANTHILL_BAR_RANGE = 6.0;
 	public static final int SUMMON_LIFE = 400;
 }

@@ -13,6 +13,7 @@ import com.projecthero.mod.antman.data.AntManState;
 import com.projecthero.mod.antman.entity.AntKind;
 import com.projecthero.mod.antman.entity.AntManEntityTypes;
 import com.projecthero.mod.antman.item.AntManSuitItem;
+import com.projecthero.mod.antman.item.MiniatureSuitItem;
 import com.projecthero.mod.antman.item.PymParticlesItem;
 
 import net.minecraft.core.Holder;
@@ -42,7 +43,7 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * v0.18.11 Ant-Man's blocks and items: the Red Shrink and Blue Grow Mushrooms, the Anthill, the Pym Workbench, Red and Blue Pym
- * Particles, Hank Pym's and Scott Lang's suits (worn in the chestplate slot) and a spawn egg per ant. All held back by
+ * Particles, Hank Pym's and Scott Lang's suits (four pieces each since round 10, and their miniatures) and a spawn egg per ant. All held back by
  * {@code ReleaseGate.ANT_MAN} (creative tab, JEI, recipes, worldgen).
  */
 public final class AntManItems {
@@ -58,8 +59,14 @@ public final class AntManItems {
 	public static Item PYM_WORKBENCH_ITEM;
 	public static Item RED_PYM_PARTICLES;
 	public static Item BLUE_PYM_PARTICLES;
+	/** The chestplates (the pre-round-10 suit ids). */
 	public static AntManSuitItem HANK_SUIT;
 	public static AntManSuitItem SCOTT_SUIT;
+	/** v0.18.11 round 10: every piece, [suit 1 Hank / 2 Scott][0 helmet, 1 chest, 2 leggings, 3 boots]. */
+	public static final AntManSuitItem[][] PIECES = new AntManSuitItem[3][4];
+	public static MiniatureSuitItem HANK_MINIATURE;
+	public static MiniatureSuitItem SCOTT_MINIATURE;
+	public static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	public static final List<Item> SPAWN_EGGS = new ArrayList<>();
 
 	private AntManItems() {
@@ -80,10 +87,16 @@ public final class AntManItems {
 		PYM_WORKBENCH_ITEM = item("pym_workbench", new BlockItem(PYM_WORKBENCH, new Item.Properties().rarity(Rarity.RARE)));
 		RED_PYM_PARTICLES = item("red_pym_particles", new PymParticlesItem(true, new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
 		BLUE_PYM_PARTICLES = item("blue_pym_particles", new PymParticlesItem(false, new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
-		HANK_SUIT = (AntManSuitItem) item("hank_pym_ant_man_suit", new AntManSuitItem(material("hank_pym_ant_man", 6, 1f), AntManState.SUIT_HANK,
-				new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).durability(ArmorItem.Type.CHESTPLATE.getDurability(25))));
-		SCOTT_SUIT = (AntManSuitItem) item("scott_lang_ant_man_suit", new AntManSuitItem(material("scott_lang_ant_man", 8, 2f), AntManState.SUIT_SCOTT,
-				new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).durability(ArmorItem.Type.CHESTPLATE.getDurability(37))));
+		// v0.18.11 round 10 (user: "The ant man suit should give diamond level armour"): both suits 3 / 8 / 6 / 3, toughness 2 a piece,
+		// diamond durability and enchantability. Scott's keeps his other edges (harder hits, more ants, the bigger Giant-Man).
+		registerSuit(AntManState.SUIT_HANK, "hank_pym_ant_man");
+		registerSuit(AntManState.SUIT_SCOTT, "scott_lang_ant_man");
+		HANK_SUIT = PIECES[AntManState.SUIT_HANK][1];
+		SCOTT_SUIT = PIECES[AntManState.SUIT_SCOTT][1];
+		HANK_MINIATURE = (MiniatureSuitItem) item("hank_pym_ant_man_miniature", new MiniatureSuitItem(AntManState.SUIT_HANK,
+				new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant()));
+		SCOTT_MINIATURE = (MiniatureSuitItem) item("scott_lang_ant_man_miniature", new MiniatureSuitItem(AntManState.SUIT_SCOTT,
+				new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant()));
 		for (AntKind kind : AntKind.values()) {
 			SPAWN_EGGS.add(item(kind.id + "_spawn_egg", new SpawnEggItem(AntManEntityTypes.type(kind), kind.eggA, kind.eggB, new Item.Properties())));
 		}
@@ -94,11 +107,45 @@ public final class AntManItems {
 				.offsetType(BlockBehaviour.OffsetType.XZ).pushReaction(PushReaction.DESTROY);
 	}
 
-	private static Holder<ArmorMaterial> material(String id, int chest, float toughness) {
-		return Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL, ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id(id)),
-				new ArmorMaterial(Map.of(ArmorItem.Type.BOOTS, 2, ArmorItem.Type.LEGGINGS, 5, ArmorItem.Type.CHESTPLATE, chest, ArmorItem.Type.HELMET, 2,
-						ArmorItem.Type.BODY, chest), 15, SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.LEATHER),
-						List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(id))), toughness, 0f));
+	/** Diamond's numbers: 3 / 8 / 6 / 3, toughness 2, enchantability 10, durability multiplier 33. */
+	public static final int[] DEFENSE = { 3, 8, 6, 3 };
+	public static final float TOUGHNESS = 2f;
+	public static final int DURABILITY = 33;
+
+	private static void registerSuit(int suit, String id) {
+		Holder<ArmorMaterial> mat = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL,
+				ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id(id)),
+				new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, DEFENSE[0], ArmorItem.Type.CHESTPLATE, DEFENSE[1], ArmorItem.Type.LEGGINGS, DEFENSE[2],
+						ArmorItem.Type.BOOTS, DEFENSE[3], ArmorItem.Type.BODY, DEFENSE[1]), 10, SoundEvents.ARMOR_EQUIP_NETHERITE,
+						() -> Ingredient.of(Items.LEATHER), List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(id))), TOUGHNESS, 0f));
+		String[] names = { id + "_helmet", id + "_suit", id + "_leggings", id + "_boots" };
+		for (int i = 0; i < 4; i++) {
+			PIECES[suit][i] = (AntManSuitItem) item(names[i], new AntManSuitItem(mat, suit, TYPES[i],
+					new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).durability(TYPES[i].getDurability(DURABILITY))));
+		}
+	}
+
+	/** The {@code type} piece of {@code suit} (SUIT_*). */
+	public static AntManSuitItem piece(int suit, ArmorItem.Type type) {
+		for (int i = 0; i < 4; i++) {
+			if (TYPES[i] == type) {
+				return PIECES[suit == AntManState.SUIT_SCOTT ? AntManState.SUIT_SCOTT : AntManState.SUIT_HANK][i];
+			}
+		}
+		return PIECES[suit == AntManState.SUIT_SCOTT ? AntManState.SUIT_SCOTT : AntManState.SUIT_HANK][1];
+	}
+
+	/** A fresh set of four (marked as a round-10 set). */
+	public static List<ItemStack> freshSet(int suit) {
+		List<ItemStack> out = new ArrayList<>();
+		for (ArmorItem.Type t : TYPES) {
+			out.add(AntManSuitItem.mark(new ItemStack(piece(suit, t))));
+		}
+		return out;
+	}
+
+	public static MiniatureSuitItem miniature(int suit) {
+		return suit == AntManState.SUIT_SCOTT ? SCOTT_MINIATURE : HANK_MINIATURE;
 	}
 
 	private static Block block(String id, Block b) {
@@ -109,15 +156,33 @@ public final class AntManItems {
 		return Registry.register(BuiltInRegistries.ITEM, ProjectHeroMod.id(id), i);
 	}
 
-	/** The suit he is wearing (SUIT_*), from the chest slot. Client-safe. */
+	/** The suit he is wearing (SUIT_*): all four pieces of one suit (v0.18.11 round 10: "the powers need the full set"). Client-safe. */
 	public static int suitWorn(Player player) {
-		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-		return chest.getItem() instanceof AntManSuitItem s ? s.suit() : AntManState.SUIT_NONE;
+		int suit = AntManState.SUIT_NONE;
+		for (EquipmentSlot slot : ARMOUR_SLOTS) {
+			if (!(player.getItemBySlot(slot).getItem() instanceof AntManSuitItem s) || (suit != AntManState.SUIT_NONE && s.suit() != suit)) {
+				return AntManState.SUIT_NONE;
+			}
+			suit = s.suit();
+		}
+		return suit;
+	}
+
+	/** Helmet, chest, legs, feet (the order of {@link #TYPES}). */
+	public static final EquipmentSlot[] ARMOUR_SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+
+	/** The Ant-Man piece worn in {@code slot}, or null. Client-safe. */
+	public static AntManSuitItem pieceIn(Player player, EquipmentSlot slot) {
+		return player.getItemBySlot(slot).getItem() instanceof AntManSuitItem s ? s : null;
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
-		output.accept(HANK_SUIT);
-		output.accept(SCOTT_SUIT);
+		for (int suit : new int[] { AntManState.SUIT_HANK, AntManState.SUIT_SCOTT }) {
+			output.accept(new ItemStack(miniature(suit)));
+			for (ItemStack piece : freshSet(suit)) {
+				output.accept(piece);
+			}
+		}
 		output.accept(PYM_WORKBENCH_ITEM);
 		output.accept(RED_PYM_PARTICLES);
 		output.accept(BLUE_PYM_PARTICLES);

@@ -8,6 +8,7 @@ import com.projecthero.mod.hero.ReleaseGate;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 (user: "i want to add ant man to the mod as a secondary power, his suit would be created and you'd get the powers
- * while the suit is active"): the suit is a Secondary power. Wearing it grants the kit, H shrinks (Red), Shift+H grows into
+ * while the suit is active"): the suit is a Secondary power. Wearing it grants the kit, V shrinks (Red), Shift+V grows into
  * Giant-Man (Blue, Scott bigger than Hank), and taking it off puts him back to full size with no kit. Ant-Man is held back,
  * so the tests open the gate. Mock players are not ticked by the server, so the tests drive {@link AntMan#tick} themselves.
  */
@@ -31,31 +32,171 @@ public class AntManGameTests implements FabricGameTest {
 		return p;
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	/** All four pieces of {@code suit} on {@code p}. */
+	static void wear(ServerPlayer p, int suit) {
+		java.util.List<ItemStack> set = AntManItems.freshSet(suit);
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(AntManItems.ARMOUR_SLOTS[i], set.get(i));
+		}
+	}
+
+	/**
+	 * v0.18.11 round 10 (user: "when the player initially crafts the suit they should get 4 armour pieces"): the full set on plays the
+	 * suit-up and the kit comes on when it ends; V shrinks; one piece off ends it.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void wearingTheSuitGrantsTheKitAndTakingItOffEndsIt(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		ServerPlayer p = mock(helper);
+		helper.assertFalse(AntMan.hasPower(p), "no suit: no kit");
+		wear(p, AntManState.SUIT_HANK);
+		AntMan.tick(p);
+		helper.assertFalse(AntMan.hasPower(p), "the suit-up is still playing");
+		helper.assertTrue(AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "the full set on starts the suit-up");
+		helper.runAfterDelay(AntManConfig.SUIT_ON_TICKS + 2, () -> {
+			try {
+				AntMan.tick(p);
+				helper.assertTrue(AntMan.hasPower(p) && AntMan.ownsKeys(p), "the suit-up ended: the kit owns the keys");
+				helper.assertFalse(AntMan.state(p).helmetOn, "the suit-up ends with the helmet folded");
+				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+				float red = AntMan.state(p).red;
+				com.projecthero.mod.antman.AntManAbilities.v(p, false);
+				helper.assertTrue(AntMan.tiny(p), "V shrinks");
+				helper.assertTrue(AntMan.state(p).red < red, "shrinking spends Red");
+				AntManState s = AntMan.state(p);
+				helper.assertTrue(Math.abs(AntMan.scaleAt(s, s.sizeStart + AntManConfig.RESIZE_TICKS) - (float) AntManConfig.TINY_SCALE) < 1.0e-4f,
+						"the ease ends at the tiny scale");
+				com.projecthero.mod.antman.AntManAbilities.v(p, false);
+				helper.assertTrue(AntMan.size(p) == AntManState.SIZE_NORMAL, "V again: back to full size");
+				p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+				AntMan.tick(p);
+				helper.assertFalse(AntMan.hasPower(p) || AntMan.ownsKeys(p), "a piece off: no kit");
+			} finally {
+				ReleaseGate.forceForTests(null);
+			}
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void onePieceIsNotTheSuit(GameTestHelper helper) {
 		ReleaseGate.forceForTests(true);
 		try {
 			ServerPlayer p = mock(helper);
-			helper.assertFalse(AntMan.hasPower(p), "no suit: no kit");
-			p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(AntManItems.HANK_SUIT));
+			p.setItemSlot(EquipmentSlot.CHEST, com.projecthero.mod.antman.item.AntManSuitItem.mark(new ItemStack(AntManItems.HANK_SUIT)));
 			AntMan.tick(p);
-			helper.assertTrue(AntMan.hasPower(p) && AntMan.ownsKeys(p), "Hank's suit on: the kit owns the keys");
-			AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
-			float red = AntMan.state(p).red;
-			AntMan.toggleTiny(p);
-			helper.assertTrue(AntMan.tiny(p), "H shrinks");
-			helper.assertTrue(AntMan.state(p).red < red, "shrinking spends Red");
-			AntManState s = AntMan.state(p);
-			helper.assertTrue(Math.abs(AntMan.scaleAt(s, s.sizeStart + AntManConfig.RESIZE_TICKS) - (float) AntManConfig.TINY_SCALE) < 1.0e-4f,
-					"the ease ends at the tiny scale");
-			AntMan.toggleTiny(p);
-			helper.assertTrue(AntMan.size(p) == AntManState.SIZE_NORMAL, "H again: back to full size");
-			p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-			AntMan.tick(p);
-			helper.assertFalse(AntMan.hasPower(p) || AntMan.ownsKeys(p), "suit off: no kit");
+			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_NONE, "a chestplate alone is not the suit");
+			helper.assertFalse(AntMan.hasPower(p), "no kit from one piece");
+			// a mixed set is not a suit either
+			wear(p, AntManState.SUIT_HANK);
+			p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(AntManItems.piece(AntManState.SUIT_SCOTT, net.minecraft.world.item.ArmorItem.Type.HELMET)));
+			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_NONE, "Hank's set with Scott's helmet is not a suit");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
+		helper.succeed();
+	}
+
+	/** v0.18.11 round 10 (user: "The ant man suit should give diamond level armour"). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void bothSuitsAreDiamondLevelArmour(GameTestHelper helper) {
+		net.minecraft.world.item.ArmorItem[] diamond = { (net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_HELMET,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_CHESTPLATE,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_LEGGINGS,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_BOOTS };
+		for (int suit : new int[] { AntManState.SUIT_HANK, AntManState.SUIT_SCOTT }) {
+			for (int i = 0; i < 4; i++) {
+				var piece = AntManItems.piece(suit, AntManItems.TYPES[i]);
+				helper.assertTrue(piece.getDefense() == diamond[i].getDefense(), piece + ": armour " + piece.getDefense() + " = diamond's " + diamond[i].getDefense());
+				helper.assertTrue(piece.getToughness() == diamond[i].getToughness(), piece + ": toughness " + piece.getToughness());
+				helper.assertTrue(new ItemStack(piece).getMaxDamage() == new ItemStack(diamond[i]).getMaxDamage(), piece + ": diamond durability");
+				helper.assertTrue(piece.getEnchantmentValue() == diamond[i].getEnchantmentValue(), piece + ": diamond enchantability");
+			}
+		}
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.11 round 10 (user: "H shrinks the suit into a miniature ... right click and it gets equipped"): nothing is lost either way --
+	 * the pieces keep their wear, name and enchantments, armour already worn goes to the inventory, and with the inventory full it is
+	 * dropped, never deleted.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theMiniatureRoundTripLosesNothing(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		ServerPlayer p = mock(helper);
+		wear(p, AntManState.SUIT_SCOTT);
+		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+		chest.setDamageValue(37);
+		chest.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Lucky"));
+		var reg = p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+		chest.enchant(reg.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 3);
+		helper.assertTrue(com.projecthero.mod.antman.AntManSuitUp.pack(p), "H packs a worn set");
+		helper.runAfterDelay(AntManConfig.SUIT_OFF_TICKS + 2, () -> {
+			AntMan.tick(p);
+			for (EquipmentSlot slot : AntManItems.ARMOUR_SLOTS) {
+				helper.assertTrue(p.getItemBySlot(slot).isEmpty(), slot + " is empty after packing");
+			}
+			ItemStack mini = p.getMainHandItem();
+			helper.assertTrue(mini.is(AntManItems.SCOTT_MINIATURE), "the miniature is in his hand");
+			var inside = com.projecthero.mod.antman.item.MiniatureSuitItem.contents(mini);
+			helper.assertTrue(inside.size() == 4, "all four pieces are inside, got " + inside.size());
+			ItemStack c = inside.stream().filter(st -> st.is(AntManItems.SCOTT_SUIT)).findFirst().orElse(ItemStack.EMPTY);
+			helper.assertTrue(c.getDamageValue() == 37 && "Lucky".equals(c.getHoverName().getString()) && c.isEnchanted(),
+					"the chestplate kept its wear, name and enchantment");
+			// a diamond helmet on, and every inventory slot full: it is dropped, not deleted
+			p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+			for (int i = 0; i < 36; i++) {
+				if (i != p.getInventory().selected) {
+					p.getInventory().setItem(i, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+				}
+			}
+			com.projecthero.mod.antman.AntManSuitUp.unpack(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+			helper.assertTrue(p.getMainHandItem().isEmpty() || !p.getMainHandItem().is(AntManItems.SCOTT_MINIATURE), "the miniature went on");
+			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_SCOTT, "the whole set is on");
+			helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() == 37, "the worn chestplate still has its wear");
+			boolean helmetSafe = p.getInventory().contains(new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET))
+					|| !p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4),
+							e -> e.getItem().is(net.minecraft.world.item.Items.DIAMOND_HELMET)).isEmpty();
+			helper.assertTrue(helmetSafe, "the diamond helmet he had on is in his inventory or at his feet");
+			helper.assertTrue(AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "the suit-up plays");
+			ReleaseGate.forceForTests(null);
+			helper.succeed();
+		});
+	}
+
+	/** Curse of Binding: a bound piece never comes off, so that suit can't be packed. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aBoundSuitCannotBePacked(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		try {
+			ServerPlayer p = mock(helper);
+			wear(p, AntManState.SUIT_HANK);
+			var reg = p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+			p.getItemBySlot(EquipmentSlot.LEGS).enchant(reg.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+			helper.assertFalse(com.projecthero.mod.antman.AntManSuitUp.pack(p), "a cursed piece: H refuses");
+			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_HANK, "the set is still worn");
+		} finally {
+			ReleaseGate.forceForTests(null);
+		}
+		helper.succeed();
+	}
+
+	/** A pre-round-10 suit (one chestplate) hands over the other three pieces the first time it ticks. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anOldSingleSuitBecomesAFullSet(GameTestHelper helper) {
+		ServerPlayer p = mock(helper);
+		ItemStack old = new ItemStack(AntManItems.HANK_SUIT);
+		p.getInventory().setItem(3, old);
+		old.inventoryTick(p.level(), p, 3, false);
+		for (var type : new net.minecraft.world.item.ArmorItem.Type[] { net.minecraft.world.item.ArmorItem.Type.HELMET,
+				net.minecraft.world.item.ArmorItem.Type.LEGGINGS, net.minecraft.world.item.ArmorItem.Type.BOOTS }) {
+			helper.assertTrue(p.getInventory().contains(new ItemStack(AntManItems.piece(AntManState.SUIT_HANK, type))), "got the " + type);
+		}
+		int before = p.getInventory().countItem(AntManItems.piece(AntManState.SUIT_HANK, net.minecraft.world.item.ArmorItem.Type.BOOTS));
+		old.inventoryTick(p.level(), p, 3, false);
+		helper.assertTrue(p.getInventory().countItem(AntManItems.piece(AntManState.SUIT_HANK, net.minecraft.world.item.ArmorItem.Type.BOOTS)) == before,
+				"only once");
 		helper.succeed();
 	}
 
@@ -73,9 +214,9 @@ public class AntManGameTests implements FabricGameTest {
 		ReleaseGate.forceForTests(false);
 		try {
 			ServerPlayer p = mock(helper);
-			p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(AntManItems.HANK_SUIT));
+			wear(p, AntManState.SUIT_HANK);
 			AntMan.tick(p);
-			helper.assertFalse(AntMan.hasPower(p), "a public install: the held-back suit grants nothing");
+			helper.assertFalse(AntMan.hasPower(p) || AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "a public install: the held-back suit grants nothing");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
@@ -91,7 +232,10 @@ public class AntManGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"): every Giant-Man key and Shift key has its own move. */
+	/**
+	 * v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"): every Giant-Man key and Shift key has its own move.
+	 * Round 10: V is the size key (back to full size / Size Surge) and C the ants', the same at every size; the attack keys all cool down.
+	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void giantManHasAMoveOnEveryKey(GameTestHelper helper) {
 		java.util.Set<String> seen = new java.util.HashSet<>();
@@ -101,9 +245,50 @@ public class AntManGameTests implements FabricGameTest {
 			String[] ids = com.projecthero.mod.antman.AntManAbilityManager.idsOf(slot, AntManState.SIZE_GIANT);
 			helper.assertTrue(ids.length == 2 && ids[0] != null && ids[1] != null, slot + " has a plain and a Shift giant move");
 			helper.assertTrue(seen.add(ids[0]) && seen.add(ids[1]), slot + ": no move on two keys (" + ids[0] + ", " + ids[1] + ")");
-			helper.assertTrue(com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[0]) > 1
-					&& com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[1]) > 1, slot + ": both have a cooldown");
+			if (slot != com.projecthero.mod.hero.AbilitySlot.SLOT_5) {
+				helper.assertTrue(com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[0]) > 1
+						&& com.projecthero.mod.antman.AntManAbilityManager.maxCooldown(ids[1]) > 1, slot + ": both have a cooldown");
+			}
 		}
+		helper.succeed();
+	}
+
+	/** Looks {@code p} straight at {@code at}. */
+	private static void lookAt(ServerPlayer p, Vec3 at) {
+		Vec3 d = at.subtract(p.getEyePosition());
+		p.setYRot((float) (Math.toDegrees(Math.atan2(-d.x, d.z))));
+		p.setXRot((float) Math.toDegrees(-Math.atan2(d.y, Math.hypot(d.x, d.z))));
+	}
+
+	/**
+	 * v0.18.11 round 10 (user: "giant man should be able to hit something in the air or on the ground or above them"): the giant aim
+	 * picks what the crosshair is on, at the feet, level or overhead, and not something behind a wall.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void giantAimHitsWhatHeLooksAt(GameTestHelper helper) {
+		ServerPlayer p = mock(helper);
+		var feet = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+		var above = net.minecraft.world.entity.EntityType.PHANTOM.create(helper.getLevel());
+		Vec3 me = p.position();
+		feet.moveTo(me.x, me.y, me.z + 1.5, 0f, 0f);
+		above.moveTo(me.x, me.y + 5.5, me.z + 1.0, 0f, 0f);
+		java.util.List<net.minecraft.world.entity.LivingEntity> both = java.util.List.of(feet, above);
+		lookAt(p, feet.getBoundingBox().getCenter());
+		var a = com.projecthero.mod.antman.GiantAim.aim(p, 6, 1, both);
+		helper.assertTrue(a.target() == feet, "looking down at his feet: the zombie, got " + a.target());
+		lookAt(p, above.getBoundingBox().getCenter());
+		a = com.projecthero.mod.antman.GiantAim.aim(p, 6, 1, both);
+		helper.assertTrue(a.target() == above, "looking up: the phantom, got " + a.target());
+		helper.assertTrue(a.pitch() < 0, "looking up is a negative pitch");
+		// a wall between him and the zombie: no target through it
+		BlockPos wall = BlockPos.containing(me.x, me.y + 1, me.z + 0.9);
+		helper.getLevel().setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+		helper.getLevel().setBlockAndUpdate(wall.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+		var far = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+		far.moveTo(me.x, me.y, me.z + 3.0, 0f, 0f);
+		lookAt(p, far.getBoundingBox().getCenter());
+		a = com.projecthero.mod.antman.GiantAim.aim(p, 6, 0.5, java.util.List.of(far));
+		helper.assertTrue(a.target() == null && a.block() != null, "behind a wall: the wall, not the zombie");
 		helper.succeed();
 	}
 }

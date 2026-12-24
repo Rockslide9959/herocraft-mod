@@ -107,8 +107,7 @@ public final class AntManHud {
 
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
-			rows.add(MoveListOverlay.Row.of("H", Component.translatable("projecthero.antman.ability.shrink"),
-					Component.translatable("projecthero.antman.ability.giant_man")));
+			rows.add(MoveListOverlay.Row.of("H", Component.translatable("projecthero.antman.ability.suit"), null));
 			rows.add(MoveListOverlay.Row.of("N", Component.translatable("projecthero.antman.ability.helmet"), null));
 			for (AbilitySlot slot : VanillaHud.ORDER) {
 				String[] ids = AntManAbilityManager.idsOf(slot, s.size);

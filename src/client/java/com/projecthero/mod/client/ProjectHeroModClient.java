@@ -779,6 +779,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				continue;
 			}
 
+			// v0.18.11 round 10: with the Ant-Man suit on, C is read there (a tap Ant Command, held the ant wheel, Shift+C Call Ants)
+			if (i == 5 && com.projecthero.mod.client.antman.AntManClient.handleC(client, key)) {
+				slotWasDown[i] = false;
+				continue;
+			}
 			// PRESS edge: consumeClick() also catches a sub-tick tap that isDown() would miss.
 			boolean pressedThisTick = false;
 			while (key.consumeClick()) {

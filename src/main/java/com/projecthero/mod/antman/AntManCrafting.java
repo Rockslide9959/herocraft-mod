@@ -3,6 +3,7 @@ package com.projecthero.mod.antman;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.projecthero.mod.antman.data.AntManState;
 import com.projecthero.mod.hero.ReleaseGate;
 
 import net.minecraft.ChatFormatting;
@@ -21,8 +22,11 @@ import net.minecraft.world.item.Items;
 import org.joml.Vector3f;
 
 /**
- * v0.18.11: what the Pym Workbench makes. Right-click: Hank Pym's suit from the inventory; holding Hank's suit: the upgrade into
- * Scott Lang's (the suit's wear carries over). Missing anything, it lists what (one short line per item, so it wraps).
+ * v0.18.11: what the Pym Workbench makes. Right-click: Hank Pym's suit from the inventory; holding a piece of Hank's suit or his
+ * miniature: the upgrade into Scott Lang's. Missing anything, it lists what (one short line per item, so it wraps).
+ *
+ * <p>v0.18.11 round 10: a suit is four pieces (helmet, chestplate, leggings, boots). The upgrade turns every piece of Hank's he is
+ * wearing or carrying, and every Hank miniature he carries, into Scott's, each keeping its wear, enchantments and name.
  */
 public final class AntManCrafting {
 	private AntManCrafting() {
@@ -45,7 +49,8 @@ public final class AntManCrafting {
 			return;
 		}
 		ItemStack held = player.getMainHandItem();
-		boolean upgrade = held.is(AntManItems.HANK_SUIT);
+		boolean upgrade = held.getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem si && si.suit() == AntManState.SUIT_HANK
+				|| held.is(AntManItems.HANK_MINIATURE);
 		Object[][] recipe = upgrade ? scottRecipe() : hankRecipe();
 		List<Component> missing = new ArrayList<>();
 		for (Object[] row : recipe) {
@@ -72,16 +77,14 @@ public final class AntManCrafting {
 				take(player, (Item) row[0], (Integer) row[1]);
 			}
 		}
-		ItemStack made;
 		if (upgrade) {
-			made = new ItemStack(AntManItems.SCOTT_SUIT);
-			made.setDamageValue(Math.min(made.getMaxDamage() - 1, held.getDamageValue()));
-			held.shrink(1);
+			upgradeAll(player);
 		} else {
-			made = new ItemStack(AntManItems.HANK_SUIT);
-		}
-		if (!player.getInventory().add(made)) {
-			player.drop(made, false);
+			for (ItemStack made : AntManItems.freshSet(AntManState.SUIT_HANK)) {
+				if (!player.getInventory().add(made)) {
+					player.drop(made, false);
+				}
+			}
 		}
 		ServerLevel level = player.serverLevel();
 		double x = bench.getX() + 0.5, y = bench.getY() + 1.1, z = bench.getZ() + 0.5;
@@ -92,6 +95,37 @@ public final class AntManCrafting {
 		level.playSound(null, bench, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.5f, 1.8f);
 		player.displayClientMessage(Component.translatable(upgrade ? "message.projecthero.antman.bench_made_scott" : "message.projecthero.antman.bench_made_hank")
 				.withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
+	}
+
+	/** Hank's piece {@code stack} as Scott's, keeping everything on it (wear, enchantments, name, the set mark). */
+	public static ItemStack toScott(ItemStack stack) {
+		if (stack.getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem si && si.suit() == AntManState.SUIT_HANK) {
+			ItemStack out = stack.transmuteCopy(AntManItems.piece(AntManState.SUIT_SCOTT, si.getType()), 1);
+			out.setDamageValue(Math.min(out.getMaxDamage() - 1, stack.getDamageValue()));
+			return out;
+		}
+		if (stack.is(AntManItems.HANK_MINIATURE)) {
+			ItemStack out = stack.transmuteCopy(AntManItems.SCOTT_MINIATURE, 1);
+			java.util.List<ItemStack> inside = com.projecthero.mod.antman.item.MiniatureSuitItem.contents(stack);
+			if (!inside.isEmpty()) {
+				out.set(net.minecraft.core.component.DataComponents.CONTAINER,
+						net.minecraft.world.item.component.ItemContainerContents.fromItems(inside.stream().map(AntManCrafting::toScott).toList()));
+			}
+			return out;
+		}
+		return stack;
+	}
+
+	/** Every Hank piece and miniature he wears or carries becomes Scott's. */
+	static void upgradeAll(ServerPlayer player) {
+		var inv = player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack st = inv.getItem(i);
+			ItemStack up = toScott(st);
+			if (up != st) {
+				inv.setItem(i, up);
+			}
+		}
 	}
 
 	private static void take(ServerPlayer player, Item item, int count) {

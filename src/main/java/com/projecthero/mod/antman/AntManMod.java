@@ -65,13 +65,21 @@ public final class AntManMod {
 		PayloadTypeRegistry.playS2C().register(AntManShakePayload.TYPE, AntManShakePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(AntManActionPayload.TYPE, (payload, context) -> {
 			ServerPlayer p = context.player();
+			if (payload.action() == AntManActionPayload.Action.SUIT) {
+				if (AntMan.ownsH(p)) {
+					AntManSuitUp.pack(p); // packing the suit away is never suppressed: it is taking armour off
+				}
+				return;
+			}
 			if (!AntMan.ownsKeys(p) || com.projecthero.mod.hero.PowerSuppression.refuse(p, payload.action())) {
 				return;
 			}
 			switch (payload.action()) {
-				case SHRINK -> AntMan.toggleTiny(p);
-				case GIANT -> AntMan.toggleGiant(p);
 				case HELMET -> AntMan.toggleHelmet(p);
+				case COMMAND -> AntManAbilities.c(p, false);
+				case WHEEL -> AntManAbilities.wheel(p, payload.arg());
+				default -> {
+				}
 			}
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AntManMod::allowDamage);

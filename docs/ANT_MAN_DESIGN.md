@@ -37,7 +37,7 @@ only the Shift+Z ultimates reach 25-30. Bosses still take at most 8% of max heal
 | Cost | Red | Blue |
 |---|---|---|
 | Shrink (H) | 5 | - |
-| Grow to Giant-Man (Shift+H) | - | 10 |
+| Grow to Giant-Man (Shift+V) | - | 10 |
 | Staying giant | - | 1 every 2 s |
 | Staying tiny | free (the regulator) | - |
 | Shrink Strike / Pym Leap | 3 | - |
@@ -51,85 +51,120 @@ Run out of Red while tiny: nothing happens (you stay tiny until you unshrink). R
 | | Hank Pym (old) | Scott Lang (new) |
 |---|---|---|
 | Look | silver-grey helmet with big round red lenses and antennae, red tunic with black belt and shoulder straps, black gloves and boots | the 2015 suit: chrome helmet with red eye lenses and mouth grille, dark red chest panels, black-and-grey armoured legs |
-| Armour | 6, toughness 1 | 8, toughness 2 |
+| Armour | diamond: 3/8/6/3, toughness 2, diamond durability and enchantability | the same |
 | Tiny scale | 0.035 (1 px tall) | 0.035 (1 px tall) |
 | Giant scale | 9.44 (17 blocks) | 13.89 (25 blocks) |
-| Ants per summon | 4 | 6 |
+| Ants per call | 5 | 7 |
 | Damage | the table below | +1 on every hit |
 
-One item each, worn in the **chestplate slot**: it draws the full suit over the wearer (the Falcon / Black Panther technique) and
-the helmet over the head. **N** folds the helmet back into the collar (10 ticks: visor tips up, the shell shrinks back into the
-collar) and puts it back on. Helmet off: you see normally, nothing else changes; helmet on is purely the look (and the ant comms
-glow on the HUD).
+**Round 10** (user: "when the player initially crafts the suit they should get 4 armour pieces like regular armour ... The ant man
+suit should give diamond level armour"): each suit is four pieces, helmet / chestplate (the old `*_suit` id) / leggings / boots, and
+the power needs the whole set of one suit. Each piece draws its part of the suit as segments over the wearer
+(`AntManSuitModel`: helmet = head, chestplate = chest, upper arms, forearms, gloves; leggings = waist and thighs; boots = shins), and
+vanilla's armour layer skips Ant-Man pieces (`QuirkSuitArmourMixin`). The Workbench gives a fresh set; the upgrade turns every Hank
+piece and Hank miniature in your inventory (and worn) into Scott's, keeping enchantments, wear and names. A pre-round-10 suit (one
+chestplate) hands over the other three pieces the first time it ticks in an inventory (marked with custom data so it only happens
+once).
 
-## Keys
+**The suit-up** (the Quantumania intro, 1:49-1:52, frames in the round-10 screenshots): a hand taps the chest and swings away, the suit
+appears small at mid-chest and grows outward in order: chest plate, waist, upper arms, thighs, forearms, shins, gloves, each
+snapping into place with a small overshoot. Clothes show until covered. `SUIT_ON_TICKS` 16 (0.8 s), no particles; the kit comes on
+when it ends, with the helmet folded. The film's audio has music under the whole suit-up, so the grow sound plays instead.
+Server state (`AntManState.anim`/`animStart`) drives it, so every viewer and first person see the same.
 
-H = shrink / unshrink. Shift+H = Giant-Man / back. N = helmet. **The power selector:** while the suit is worn, H is the suit's,
-like Power Armour and the Falcon swallow it; take the suit off to change your Primary's selection. The Primary's passives keep running
-and its keys come back the moment the suit comes off.
+**H** with the full set on: back to normal size, the reverse (`SUIT_OFF_TICKS` 14), then the four pieces go into a **miniature**
+(one item, `CONTAINER` holds the pieces) in your hand or inventory, or at your feet. Right-click the miniature: the pieces go on at
+once (worn armour goes to the inventory, or drops) and the suit-up plays. The items always move at the start of the suit-up and the
+end of the pack-away, so dying or logging out mid-animation loses nothing. A piece with Curse of Binding stops H (and cursed armour
+in the way stops the miniature). Without the set, H is the power selector as usual. **N** puts the helmet on and folds it away again
+(10 ticks); the armour is the same either way.
+
+## Keys (round 10, the user's layout)
+
+H = the suit to a miniature. N = helmet. **V = size**, **C = the ants** (tap: Ant Command on what you look at; hold 6 ticks: the
+ant wheel; Shift+C: Call Ants, a mixed fire / crazy / bullet group that follows you for 2 min and obeys C). X = movement, the rest
+attack. The Primary's passives keep running and its keys come back the moment the suit comes off.
+
+**The ant wheel** (`AntManWheelScreen`, the Max Steel wheel in red): Attack, Swarm, Bullet Ant Sting, Distract, Guard me, Gather food,
+Recall. Point and let go of C.
+
+| Key | Normal | Tiny | Giant |
+|---|---|---|---|
+| V | Shrink (5 Red) | Full Size | Full Size (hits miss for 0.5 s) |
+| Shift+V | Giant-Man | Giant-Man | Size Surge |
+| C / hold C / Shift+C | Ant Command / wheel / Call Ants | same | same |
+| X | Pym Leap | Zip | Giant Stride |
+| Shift+X | ride Antony | ride Antony | Titan Drop |
+| R | Shrink Strike | Bullet Punch | Giant Swat (aimed low: Punt) |
+| Shift+R | Red Pym Disc | **Ricochet** | Hammer Fist |
+| G | Grow Uppercut | Pop-Up | Stomp |
+| Shift+G | **Tank Toss** | Tank Toss | Fault Line |
+| Z | **Giant Fist** | **Trip** | Grab & Throw (no mob: Rip & Hurl) |
+| Shift+Z | Pym Barrage | Pym Barrage | Thunder Clap |
+
+- **Ride Antony** (Shift+X): you shrink and are on his back at once (your own idle Antony within 24 blocks, else a new one, cd
+  10 s). Shift+X again gets off; plain Shift no longer dismounts (`PlayerMixin#wantsToStopRiding`).
+- **Ricochet**: bounce between up to 3 enemies within 7 blocks of each other, 10 each, cd 7 s, 6 Red.
+- **Tank Toss**: a little tank (block displays) flies along your look and grows full size where it lands, 16 in 3.5 blocks, then
+  shrinks away after 2 s. cd 15 s, 12 Blue.
+- **Giant Fist**: one arm grows to about 3.6x for a long punch, 15 to the first thing in 8 blocks, cd 6 s, 6 Blue.
+- **Trip**: tiny dash 9 blocks through their legs; everyone on the line takes 6 and is knocked down (Slowness + Weakness) for 2.5 s.
+  cd 6 s, 2 Red.
+
+The numbers of the older moves are below.
 
 ### Normal size
 
-| Key | Move | Numbers |
-|---|---|---|
-| R | **Shrink Strike**: shrink, zip 6 blocks at the target leaving afterimages, hit at full force, pop back to full size | 13, cd 1.5 s, 3 Red |
-| Shift+R | **Red Pym Disc**: throw a red disc; the mob hit is shrunk for 8 s (half size, -50% damage) | 11, cd 8 s, 5 Red |
-| G | **Ant Swarm**: fire ants pour out of the suit and swarm the target, biting and setting it alight | 2 a bite (4 ants Hank, 6 Scott) for 8 s, cd 12 s |
-| Shift+G | **Bullet Ant Sting**: one bullet ant flies to the target and stings: agony (Slowness II + Weakness) | 14, cd 10 s |
-| Z | **Crazy-Ant Distraction**: crazy ants scatter round you; mobs in 10 blocks go after them for 5 s | cd 15 s |
-| Shift+Z | **Pym Barrage** (ultimate): shrink and blink between up to 5 enemies in 12 blocks, one hit each, then pop up | 26 each, cd 60 s, 15 Red |
-| X | **Pym Leap**: shrink mid-jump, fly forward ~10 blocks with an afterimage trail, grow back on landing | cd 4 s, 3 Red |
-| Shift+X | **Call Antony**: a carpenter ant flies to you; you shrink and ride it | cd 20 s (phase 2: flight) |
-| C | **Grow Uppercut**: grow to 1.6x for one swing and launch the target up | 14, cd 6 s, 3 Blue |
-| Shift+C | **Tank Toss**: throw a shrunken tank keychain; it grows full size on impact and crushes | 15 in 3 blocks, cd 18 s, 5 Blue (phase 2) |
-| V | **Ant Command**: your ants (and wild ants in 16 blocks for 10 s) attack what you look at | cd 3 s |
-| Shift+V | **Recall**: every ant you summoned goes home | - |
+| Move | Numbers |
+|---|---|
+| **Shrink Strike**: shrink, zip 6 blocks at the target leaving afterimages, hit at full force, pop back to full size | 13, cd 1.5 s, 3 Red |
+| **Red Pym Disc**: throw a red disc; the mob hit is shrunk for 8 s (half size, -50% damage) | 11, cd 8 s, 5 Red |
+| **Ant Swarm** (wheel): fire ants pour out of the suit and swarm the target, biting and setting it alight | 2 a bite for 8 s, cd 12 s |
+| **Bullet Ant Sting** (wheel): one bullet ant flies to the target and stings: agony (Slowness II + Weakness) | 14, cd 10 s |
+| **Crazy-Ant Distraction** (wheel): crazy ants scatter round you; mobs in 10 blocks go after them for 5 s | cd 15 s |
+| **Pym Barrage** (ultimate): shrink and blink between up to 5 enemies in 12 blocks, one hit each, then pop up | 26 each, cd 60 s, 15 Red |
+| **Pym Leap**: shrink mid-jump, fly forward ~10 blocks with an afterimage trail, grow back on landing | cd 4 s, 3 Red |
+| **Grow Uppercut**: grow to 1.6x for one swing and launch the target up | 14, cd 6 s, 3 Blue |
 
-### Tiny (H)
+### Tiny (V)
 
 Real 0.035 scale, 1 pixel tall (round 6, user: "make ant mans tiny form 1 pixel tall"; was 0.10): hitbox and camera shrink
 (vanilla `SCALE`, whose 0.0625 floor `AntManMod` lowers to 0.01). The near plane follows the camera's scale below a quarter size
 (`AntManNearPlaneMixin`, 0.007 at 1 px) so the ground and walls don't clip, and his pick radius is 0.06 (`AntManPickRadiusMixin`) so
-other players can still click him. Walk speed, jump, reach and step height are in blocks, not body lengths, so they play the same as at 0.10. Walk speed -30% (still about 7x your size a second), jump 0.6x,
-reach 1.5 blocks, **no fall damage**, **40% of mob melee and arrows miss**. Punches keep full force, the "bullet" punch.
+other players can still click him. Walk speed, jump, reach and step height are in blocks, not body lengths. Walk speed -30%, jump
+0.6x, reach 1.5 blocks, **no fall damage**, **40% of mob melee and arrows miss**. Punches keep full force, the "bullet" punch.
+Bullet Punch 13, cd 0.6 s; Zip 5 blocks, cd 1.5 s, 1 Red; Pop-Up 14, cd 6 s, 3 Blue.
 
-| Key | Move | Numbers |
-|---|---|---|
-| R | **Bullet Punch**: full force plus a huge shove, with an afterimage | 13, cd 0.6 s |
-| G / Shift+G / Z / V | same as normal size (ants) | |
-| X | **Zip**: dash 5 blocks with afterimages | cd 1.5 s, 1 Red |
-| Shift+X | ride Antony | |
-| C | **Pop-Up**: grow to full size under the target's chin, launching it, then shrink again | 14, cd 6 s, 3 Blue |
-| Shift+Z | Pym Barrage | |
+### Giant-Man (Shift+V)
 
-### Giant-Man (Shift+H)
+Hank 17 blocks tall (9.44x), Scott 25 (13.89x) (round 8). +16 max health, Resistance I, walk -20% (but huge strides), step height
+0.45 x scale, entity reach about his height, block reach his height + 1, ground shake out to about 50 / 55 blocks. Burns Blue.
 
-Hank 17 blocks tall (9.44x), Scott 25 (13.89x) (round 8, user: "make hanks giant man 17 blocks tall and scotts giant man 25 blocks
-tall"; were 3x and 5x). +16 max health, Resistance I, walk -20% (but huge strides), step height 0.45 x scale (4.2 / 6.25 blocks),
-entity reach about his height, block reach his height + 1, ground shake out to about 50 / 55 blocks.
-Every footstep shakes the ground (dust and a camera tremor for players within 16 blocks). Burns Blue.
+| Move | Numbers |
+|---|---|
+| **Giant Swat**: a backhand that clears a 4-block arc; aimed more than 50 degrees down it is the **Punt** (one target launched far) | 14, cd 1 s (Punt cd 6 s) |
+| **Hammer Fist**: an overhead two-fist slam on one target, with a dust burst | 16, cd 5 s |
+| **Stomp**: shockwave ring, knocks everything in 6 blocks off its feet | 15, cd 6 s |
+| **Fault Line**: a stomp that splits the ground 12 blocks forward; mobs on the line are launched | 15, cd 9 s |
+| **Grab & Throw**: lift a mob overhead (0.6 s) and hurl it; with no mob in reach, **Rip & Hurl** tears up the ground and throws it | 15, cd 8 s |
+| **Thunder Clap** (ultimate): clap shockwave in a 10-block cone | 30, cd 60 s, 15 Blue |
+| **Giant Stride**: a long leap; the landing shakes the ground | 12 in 5 blocks, cd 5 s |
+| **Titan Drop**: leap high and slam down; crater shockwave within 8 blocks | 15, cd 10 s |
+| **Size Surge**: one step bigger for 10 s (x1.3), +2 damage, Blue burns 3x as fast | cd 20 s |
 
-| Key | Move | Numbers |
-|---|---|---|
-| R | **Giant Swat**: a backhand that clears a 4-block arc | 14, cd 1 s |
-| Shift+R | **Hammer Fist**: an overhead two-fist slam on one target, with a dust burst | 16, cd 5 s |
-| G | **Stomp**: shockwave ring, knocks everything in 6 blocks off its feet | 15, cd 6 s |
-| Shift+G | **Fault Line**: a stomp that splits the ground 12 blocks forward; rubble pops up and mobs on the line are launched | 15, cd 9 s |
-| Z | **Grab & Throw**: lift a mob overhead (0.6 s) and hurl it; it takes the hit on landing, anything it lands on takes half | 15, cd 8 s |
-| Shift+Z | **Thunder Clap** (ultimate): clap shockwave in a 10-block cone | 30, cd 60 s, 15 Blue |
-| X | **Giant Stride**: a long leap; the landing shakes the ground | 12 in 5 blocks, cd 5 s |
-| Shift+X | **Titan Drop**: leap high and slam down; crater shockwave within 8 blocks (harder near the middle) | 15, cd 10 s |
-| C | **Rip & Hurl**: tear up a slab of ground, lift it overhead and throw it; it bursts where it lands (3 blocks) | 15, cd 10 s |
-| Shift+C | **Punt**: a huge kick that launches one target far | 14, cd 6 s |
-| V | **Size Surge**: one step bigger for 10 s (x1.3: Hank to 22 blocks, Scott to 28.8, vanilla's 16x ceiling), +2 damage, Blue burns 3x as fast | cd 20 s |
-| Shift+V | **Shrink Dodge**: snap down to full size for half a second with afterimages; hits miss you, then you regrow | cd 8 s, 3 Red |
+**Aim (round 10, user: "giant man should be able to hit something in the air or on the ground or above them"):** every giant move
+goes where the crosshair points (`GiantAim`): a ray from his eye; the enemy nearest it wins, within the move's hit radius plus a
+6-degree cone and never behind a wall; else the block it meets; else the end of his reach (the move's reach plus 1.1 x his eye height).
+Giant Swat hits a sphere there: looking up more than 20 degrees it is an uppercut slap, level the backhand, more than 50 down the Punt.
+Grab picks fliers out of the air and throws in an arc onto the crosshair. The Thunder Clap cone runs down his look from his eyes. Stomp
+lands as far toward the crosshair as his leg reaches. The client marks the target with a faint spark over its head.
+**Destruction:** Stomp, Hammer Fist, Fault Line (a trench), Titan Drop and Rip & Hurl (the slab is torn out, the impact cratered)
+break blocks with the Hulk's rules (`AntManTerrain` -> `HulkCombat.canBreakBlocks` / `breakable`: the Hulk block-breaking switch and
+mobGriefing, no block entities, fluids, unbreakables or blocks harder than the Hulk's limit, `mayInteract` for spawn protection and
+claims), the Hulk's drop rule, at most 64 blocks a hit.
 
-Built in v0.18.11 round 3 (user: "it doesnt have shifted move variants for all keys"). Radii and reach are the numbers at the old 3x
-and grow with the square root of his size past it (Hank x1.8, Scott x2.15; `AntManAbilities.grow`), the way the Titan Shifter's
-15-block body keeps a 6-block stomp, not with his height. Melee aim adds 0.9 x his eye height (he looks down from 16 / 23 blocks).
-Throws, the Punt, the stride and Titan Drop launches grow with the square root of that. Damage stays City tier. The ground moves never change the terrain: the rubble,
-the fissure and the thrown slab are particles. Grab & Throw can't lift anything over 0.6 of his height (bosses). While giant, V
-and Shift+V are the Size Surge and Shrink Dodge (Ant Command and Recall are back at the other sizes).
+V while giant is Full Size with half a second of dodged hits (the old Shrink Dodge). Radii grow with the square root of his size past
+3x (`AntManAbilities.grow`). Grab & Throw can't lift anything over 0.6 of his height (bosses).
 
 ## Ants
 
@@ -162,10 +197,9 @@ the whole suit, each offset along the path and at its in-between size, fading in
   (pitched down for growing, up for shrinking); a tiny red spark trail for shrink, blue for grow.
 - **The pop back to full size**: one bigger dust ring and the knockback on the punch.
 
-## Phase 2 (not in this build)
+## Later
 
-Antony's flight, Grab & Throw, Rip & Hurl, Tank Toss, the Quantum Realm (sub-tiny, a dimension), Yellowjacket as a boss,
-Wasp suit, Pym-shrunk blocks.
+The Quantum Realm (sub-tiny, a dimension), Yellowjacket as a boss, the Wasp suit, Pym-shrunk blocks.
 
 ## Build notes (phase 1, v0.18.11)
 
@@ -177,7 +211,7 @@ Choices made while building, where this doc left room:
 - **Phase 2 placeholder:** Shift+C at normal and tiny size says "coming in a later update". Every Giant-Man key has a move (round 3).
 - **Anthills** generate 1 in 24 chunks in plains, meadows, forests, savannas, taigas and dark forests.
 - **Lang** lives in its own file (`assets/projecthero_antman/lang/en_us.json`) so the shared `en_us.json` needs no merge.
-- **Resize trail (round 4):** an in-place shrink or grow (H, Shift+H, standing or walking) leaves about six copies, one per tick, using the
+- **Resize trail (round 4):** an in-place shrink or grow (V, Shift+V, standing or walking) leaves about six copies, one per tick, using the
   Pym Leap's alpha and life (0.35 s, linear fade). Shrinking, the bigger copies fan out sideways across the viewer's screen; growing, the
   smaller copies step out beside the body, a little on the viewer's side, so the growing body can't hide them. Round 5 (user: "remove the wind sound effects... remove the particles aswell only keep the afterimages"): no particles or
   dust ring on any size change, and the sound is the films' own (`AntManSounds`: shrink = the bathroom scene 0:49.3, grow = the lab fight

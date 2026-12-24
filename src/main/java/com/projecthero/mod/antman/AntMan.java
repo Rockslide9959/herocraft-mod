@@ -41,7 +41,7 @@ import org.joml.Vector3f;
  * <h2>A Secondary power from a suit</h2>
  * Wearing Hank Pym's or Scott Lang's suit in the chestplate slot gives the kit on top of any Primary (or none), the Falcon's terms:
  * while it is on ({@link #ownsKeys}) the kit owns R / G / Z / X / C / V ahead of every Primary, <b>H and N are the suit's</b>
- * (the user assigned them: H shrinks, Shift+H Giant-Man, N the helmet), so the power selector waits until the suit comes off; the
+ * (round 10, the user assigned them: H shrinks the suit into its miniature, N the helmet; V is the size), so the power selector waits until the suit comes off; the
  * Primary's passives keep running and its keys come back the moment the suit comes off. Power Armour comes first. Held back from
  * public builds ({@link ReleaseGate#ANT_MAN}): there the suit is an ordinary chestplate.
  *
@@ -100,7 +100,17 @@ public final class AntMan {
 
 	/** The suit owns R / G / Z / X / C / V and H / N: it is on and live, and Power Armour isn't running. Client-safe. */
 	public static boolean ownsKeys(Player player) {
-		return hasPower(player) && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(player);
+		AntManState s = peek(player);
+		return s != null && s.hasPower && s.anim != AntManState.ANIM_SUIT_OFF && !com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(player);
+	}
+
+	/** H is the suit's: the full set is on (packing it away), or it is going on / coming off. Client-safe. */
+	public static boolean ownsH(Player player) {
+		if (com.projecthero.mod.powerarmour.PowerArmour.ownsKeys(player) || AntManItems.HANK_SUIT == null) {
+			return false;
+		}
+		AntManState s = peek(player);
+		return AntManItems.suitWorn(player) != AntManState.SUIT_NONE || (s != null && s.anim == AntManState.ANIM_SUIT_OFF);
 	}
 
 	public static int size(Player player) {
@@ -240,17 +250,12 @@ public final class AntMan {
 		n.size = AntManState.SIZE_NORMAL;
 		n.fromScale = 1f;
 		n.sizeStart = player.level().getGameTime() - AntManConfig.RESIZE_TICKS;
-		n.helmetOn = true;
+		// v0.18.11 round 10: the suit-up ends with the helmet folded (the film); N puts it on. No particles, the suit-up made the sound.
+		n.helmetOn = false;
 		n.helmetStart = n.sizeStart - AntManConfig.HELMET_TICKS;
 		boolean first = !n.introduced;
 		n.introduced = true;
 		save(player, n);
-		ServerLevel level = player.serverLevel();
-		Vec3 c = player.position().add(0, 1.0, 0);
-		level.sendParticles(RED, c.x, c.y, c.z, 24, 0.4, 0.6, 0.4, 0);
-		level.sendParticles(SILVER, c.x, c.y, c.z, 16, 0.4, 0.6, 0.4, 0);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0f, 1.2f);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.5f, 1.9f);
 		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
 				Component.translatable("message.projecthero.antman.title").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
 		player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
@@ -278,6 +283,9 @@ public final class AntMan {
 		n.size = AntManState.SIZE_NORMAL;
 		n.fromScale = 1f;
 		n.trailUntil = 0L;
+		if (n.anim != AntManState.ANIM_SUIT_OFF) {
+			n.anim = AntManState.ANIM_NONE;
+		}
 		save(player, n);
 		clearStats(player);
 		forget(player.getUUID());
@@ -291,7 +299,7 @@ public final class AntMan {
 
 	// ---------------------------------------------------------------- size
 
-	/** H: shrink, or back to full size. */
+	/** V (v0.18.11 round 10; was H): shrink, or back to full size. */
 	public static void toggleTiny(ServerPlayer player) {
 		int s = size(player);
 		if (s == AntManState.SIZE_TINY) {
@@ -303,7 +311,7 @@ public final class AntMan {
 		}
 	}
 
-	/** Shift+H: Giant-Man, or back to full size. */
+	/** Shift+V (v0.18.11 round 10; was Shift+H): Giant-Man, or back to full size. */
 	public static void toggleGiant(ServerPlayer player) {
 		int s = size(player);
 		if (s == AntManState.SIZE_GIANT) {
@@ -451,10 +459,22 @@ public final class AntMan {
 			}
 			s = state(player);
 		}
+		boolean packed = false;
+		if (s.anim == AntManState.ANIM_SUIT_OFF && player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_OFF_TICKS) {
+			// v0.18.11 round 10: H's pack-away ended: the worn pieces become the miniature
+			AntManSuitUp.commitPack(player);
+			worn = AntManItems.suitWorn(player);
+			s = state(player);
+			packed = true;
+		}
 		if (worn == AntManState.SUIT_NONE || ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN)) {
+			if (s.anim == AntManState.ANIM_SUIT_ON) {
+				AntManSuitUp.stop(player);
+				s = state(player);
+			}
 			if (s.hasPower) {
 				revoke(player, false);
-				if (worn == AntManState.SUIT_NONE) {
+				if (worn == AntManState.SUIT_NONE && !packed) {
 					say(player, "message.projecthero.antman.suit_off", ChatFormatting.GRAY);
 				}
 			} else if (s.blocked && worn == AntManState.SUIT_NONE) {
@@ -472,7 +492,15 @@ public final class AntMan {
 		}
 		if (!s.hasPower) {
 			if (!s.blocked && player.isAlive() && !player.isSpectator()) {
-				grant(player, worn);
+				// v0.18.11 round 10: a full set went on: the film's suit-up plays, and the power comes on when it ends
+				if (s.anim != AntManState.ANIM_SUIT_ON) {
+					if (s.anim != AntManState.ANIM_SUIT_OFF) {
+						AntManSuitUp.startSuitUp(player);
+						AntManSounds.play(player, true, false);
+					}
+				} else if (player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_ON_TICKS) {
+					grant(player, worn);
+				}
 			}
 			return;
 		}
@@ -556,6 +584,7 @@ public final class AntMan {
 		AntManState s = player.getAttachedOrElse(ModAttachments.ANTMAN_STATE, null);
 		if (s != null && died) {
 			AntManState n = s.copy();
+			n.anim = AntManState.ANIM_NONE;
 			n.hasPower = false;
 			n.size = AntManState.SIZE_NORMAL;
 			n.fromScale = 1f;

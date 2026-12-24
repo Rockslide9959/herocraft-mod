@@ -47,6 +47,10 @@ public abstract class PlayerMixin {
 				|| self.getVehicle() instanceof com.projecthero.mod.dinocharge.zord.MegazordEntity) {
 			cir.setReturnValue(false);
 		}
+		// v0.18.11 round 10: on Antony Shift is the Shift+key modifier; Shift+X gets off
+		if (com.projecthero.mod.antman.AntManAbilities.ridingAntony(self)) {
+			cir.setReturnValue(false);
+		}
 		// v0.18.2: nobody climbs out of a rocket in flight
 		if (com.projecthero.mod.space.rocket.Rockets.strappedIn(self)) {
 			cir.setReturnValue(false);

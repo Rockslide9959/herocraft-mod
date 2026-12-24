@@ -12,17 +12,20 @@ import net.minecraft.network.chat.Component;
  * {@code assets/projecthero_antman/lang/en_us.json}. Held back with the rest of Ant-Man ({@code ReleaseGate.ANT_MAN}).
  */
 public final class AntManGuide {
-	static final String[] SECTIONS = { "anthills", "feeding", "particles", "workbench", "suits", "tanks", "stacking", "tiny", "giant", "helmet",
-			"afterimages" };
-	/** {key label, move id} per size. */
-	static final String[][] NORMAL = { { "H", "shrink" }, { "Shift+H", "giant_man" }, { "N", "helmet" }, { "R", "shrink_strike" },
-			{ "Shift+R", "pym_disc" }, { "G", "ant_swarm" }, { "Shift+G", "bullet_ant_sting" }, { "Z", "crazy_ant_distraction" },
-			{ "Shift+Z", "pym_barrage" }, { "X", "pym_leap" }, { "Shift+X", "call_antony" }, { "C", "grow_uppercut" }, { "V", "ant_command" },
-			{ "Shift+V", "ant_recall" } };
-	static final String[][] TINY = { { "R", "bullet_punch" }, { "X", "zip" }, { "C", "pop_up" } };
-	static final String[][] GIANT = { { "R", "giant_swat" }, { "Shift+R", "hammer_fist" }, { "G", "stomp" }, { "Shift+G", "fault_line" },
-			{ "Z", "grab_throw" }, { "Shift+Z", "thunder_clap" }, { "X", "giant_stride" }, { "Shift+X", "titan_drop" }, { "C", "rip_hurl" },
-			{ "Shift+C", "punt" }, { "V", "size_surge" }, { "Shift+V", "shrink_dodge" } };
+	static final String[] SECTIONS = { "anthills", "feeding", "particles", "workbench", "suits", "suitup", "tanks", "stacking", "tiny", "giant",
+			"helmet", "wheel", "afterimages" };
+	/** {key label, move id} per size. v0.18.11 round 10: the user's layout. */
+	static final String[][] NORMAL = { { "H", "suit" }, { "N", "helmet" }, { "V", "shrink" }, { "Shift+V", "giant_man" }, { "C", "ant_command" },
+			{ "Shift+C", "call_ants" }, { "X", "pym_leap" }, { "Shift+X", "call_antony" }, { "R", "shrink_strike" }, { "Shift+R", "pym_disc" },
+			{ "G", "grow_uppercut" }, { "Shift+G", "tank_toss" }, { "Z", "giant_fist" }, { "Shift+Z", "pym_barrage" } };
+	static final String[][] TINY = { { "V", "full_size" }, { "X", "zip" }, { "R", "bullet_punch" }, { "Shift+R", "ricochet" }, { "G", "pop_up" },
+			{ "Z", "trip" } };
+	static final String[][] GIANT = { { "V", "full_size" }, { "Shift+V", "size_surge" }, { "X", "giant_stride" }, { "Shift+X", "titan_drop" },
+			{ "R", "giant_swat" }, { "Shift+R", "hammer_fist" }, { "G", "stomp" }, { "Shift+G", "fault_line" }, { "Z", "grab_throw" },
+			{ "Shift+Z", "thunder_clap" } };
+	/** Hold C. */
+	static final String[][] WHEEL = { { "C", "ant_command" }, { "", "ant_swarm" }, { "", "bullet_ant_sting" }, { "", "crazy_ant_distraction" },
+			{ "", "ant_guard" }, { "", "ant_gather" }, { "", "ant_recall" } };
 
 	private AntManGuide() {
 	}
@@ -40,6 +43,7 @@ public final class AntManGuide {
 		controls(lines, "projecthero.guide.ant_man.controls", NORMAL);
 		controls(lines, "projecthero.guide.ant_man.controls_tiny", TINY);
 		controls(lines, "projecthero.guide.ant_man.controls_giant", GIANT);
+		controls(lines, "projecthero.guide.ant_man.controls_wheel", WHEEL);
 		head(lines, "projecthero.guide.ant_man.later");
 		para(lines, "projecthero.guide.ant_man.later.body");
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.ant_man"), lines);
