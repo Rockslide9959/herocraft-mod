@@ -776,7 +776,8 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 
 	private static void changedAgo(GameTestHelper helper, ServerPlayer p, long ticks) {
 		GhostRiderState n = GhostRider.state(p).copy();
-		n.formChangeAt = helper.getLevel().getGameTime() - ticks;
+		long at = helper.getLevel().getGameTime() - ticks;
+		n.formChangeAt = ticks < GhostRiderConfig.TRANSFORM_TICKS ? Math.max(1L, at) : at; // (0 and below = settled; a test on its own runs in a very young world)
 		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
 	}
 
@@ -795,20 +796,27 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		try {
 			GhostRider.tick(p);
 			helper.assertTrue(GhostRider.fullSpirit(p), "nor can the sunrise");
-			changedAgo(helper, p, GhostRiderConfig.TRANSFORM_TICKS + 2);
-			GhostRider.tick(p);
-			helper.assertTrue(GhostRider.halfSpirit(p), "it takes him once the change is done");
 		} finally {
 			GhostRider.testDayTime = 18000L;
 		}
-		helper.succeed();
+		helper.runAfterDelay(2, () -> { // (he ticks once a game tick at most)
+			changedAgo(helper, p, GhostRiderConfig.TRANSFORM_TICKS + 2);
+			GhostRider.testDayTime = 6000L;
+			try {
+				GhostRider.tick(p);
+				helper.assertTrue(GhostRider.halfSpirit(p), "it takes him once the change is done");
+			} finally {
+				GhostRider.testDayTime = 18000L;
+			}
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void heIsNeverLeftHalfChanged(GameTestHelper helper) {
 		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
 		GhostRiderState n = GhostRider.state(p).copy();
-		n.formChangeAt = helper.getLevel().getGameTime() - 30L;
+		n.formChangeAt = Math.max(1L, helper.getLevel().getGameTime() - 30L);
 		n.animId = GhostRiderState.ANIM_TRANSFORM;
 		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
 		GhostRider.clearTransient(p); // (death, logout, another dimension)
