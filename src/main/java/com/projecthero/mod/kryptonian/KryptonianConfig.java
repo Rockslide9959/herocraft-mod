@@ -279,7 +279,8 @@ public final class KryptonianConfig {
 	/** v0.14.16: bigger things can be carried (was 3.0); bosses never. */
 	public static final double GRAB_MAX_WIDTH = 4.5;
 	/** How far in front of his eyes the held thing sits (plus half its width). */
-	public static final double GRAB_HOLD_DISTANCE = 2.2;
+	public static final double GRAB_HOLD_DISTANCE = 0.95;
+	public static final double GRAB_FLY_DISTANCE = 1.8;
 	/** Fraction of the gap to the hold spot closed per tick (smooth follow); beyond the snap distance it jumps. */
 	public static final double GRAB_FOLLOW = 0.5;
 	public static final double GRAB_SNAP_DISTANCE = 8.0;

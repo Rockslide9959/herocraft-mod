@@ -1132,14 +1132,16 @@ public final class KryptonianAbilities {
 			double d = (p.getBbWidth() + held.getBbWidth()) * 0.5 + 0.25;
 			return p.position().add(flat.scale(d)).add(0, s.animId == KryptonianState.ANIM_CARRY_UP ? 0.5 : 0.05, 0);
 		}
-		double dist = KryptonianConfig.GRAB_HOLD_DISTANCE + held.getBbWidth() * 0.5;
-		if (s != null && s.grabEnds > 0L) {
-			dist = 0.95 + held.getBbWidth() * 0.5; // v0.18.11: pulled in to arm's length for a beating
-		}
+		// v0.18.11: at arm's length (it used to float 2 blocks out of reach); further out while he flies stretched out behind his fists
+		boolean fighting = s != null && s.grabEnds > 0L;
+		double dist = held.getBbWidth() * 0.5
+				+ (Kryptonian.isFlying(p) && p.isSprinting() ? KryptonianConfig.GRAB_FLY_DISTANCE : KryptonianConfig.GRAB_HOLD_DISTANCE);
 		double pitch = Math.toRadians(p.getXRot()); // + looking down
 		double h = dist * Math.max(0.55, Math.cos(pitch));
 		double v = -dist * Math.sin(pitch);
-		Vec3 spot = p.getEyePosition().add(flat.scale(h)).add(0, v - held.getBbHeight() * 0.5, 0);
+		// carried: its head just under his eyes, so he sees where he throws; in a beating: face to face
+		double down = fighting ? held.getEyeHeight() : held.getBbHeight() + 0.1;
+		Vec3 spot = p.getEyePosition().add(flat.scale(h)).add(0, v - down, 0);
 		if (!Kryptonian.isFlying(p) && p.onGround()) {
 			spot = new Vec3(spot.x, Math.max(spot.y, p.getY()), spot.z);
 		}

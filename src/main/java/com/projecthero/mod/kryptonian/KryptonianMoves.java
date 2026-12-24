@@ -52,6 +52,7 @@ public final class KryptonianMoves {
 		Vec3 dir;
 		Vec3 last;
 		double travelled;
+		int stalled;
 
 		FlyPunch(long start, int targetId, Vec3 dir, Vec3 last) {
 			this.start = start;
@@ -416,6 +417,8 @@ public final class KryptonianMoves {
 		double step = pos.distanceTo(f.last);
 		f.travelled += step;
 		f.last = pos;
+		// (a real client only starts moving a few ticks after it is told to: standing still counts once he has moved)
+		f.stalled = step < 0.3 && f.travelled > 0.5 ? f.stalled + 1 : 0;
 		ServerLevel level = level(p);
 		if (!Kryptonian.empowered(p) || !p.isAlive()) {
 			FLY_PUNCHES.remove(p.getUUID());
@@ -442,7 +445,7 @@ public final class KryptonianMoves {
 			endLunge(p, f.dir);
 			return;
 		}
-		if (f.travelled >= KryptonianConfig.FLY_PUNCH_DISTANCE || age >= 2 && step < 0.3 || age > 14) {
+		if (f.travelled >= KryptonianConfig.FLY_PUNCH_DISTANCE || f.stalled >= 3 || age > 16) {
 			FLY_PUNCHES.remove(p.getUUID());
 			Kryptonian.setAnim(p, KryptonianState.ANIM_NONE);
 			endLunge(p, f.dir);
