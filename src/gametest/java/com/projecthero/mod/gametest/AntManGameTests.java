@@ -191,7 +191,7 @@ public class AntManGameTests implements FabricGameTest {
 		old.inventoryTick(p.level(), p, 3, false);
 		for (var type : new net.minecraft.world.item.ArmorItem.Type[] { net.minecraft.world.item.ArmorItem.Type.HELMET,
 				net.minecraft.world.item.ArmorItem.Type.LEGGINGS, net.minecraft.world.item.ArmorItem.Type.BOOTS }) {
-			helper.assertTrue(p.getInventory().contains(new ItemStack(AntManItems.piece(AntManState.SUIT_HANK, type))), "got the " + type);
+			helper.assertTrue(p.getInventory().countItem(AntManItems.piece(AntManState.SUIT_HANK, type)) == 1, "got the " + type); // by item: the pieces carry the set tag
 		}
 		int before = p.getInventory().countItem(AntManItems.piece(AntManState.SUIT_HANK, net.minecraft.world.item.ArmorItem.Type.BOOTS));
 		old.inventoryTick(p.level(), p, 3, false);
