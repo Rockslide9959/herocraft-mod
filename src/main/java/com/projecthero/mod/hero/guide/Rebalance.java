@@ -28,6 +28,7 @@ public final class Rebalance {
 			"projecthero.guide.iron_man", // v0.18.7 (user): the Arc Reactor Mk1 costs iron blocks, a diamond, amethyst, lapis and copper
 			"projecthero.guide.thor", // v0.18.5 (user): limited flight without the hammer
 			"projecthero.guide.max_steel",
+			"projecthero.guide.ghost_rider", // v0.18.11 (user): the Ghost Rider revamp (2026-12-24)
 			"projecthero.guide.hulk", // v0.17.7 (user): Hulk revamp in progress
 			// v0.18.2 (user): Saiyan, Wolverine, the new Stands, the Miraculous, Power Rangers, Arthur and the others being worked on
 			"projecthero.guide.saiyan",

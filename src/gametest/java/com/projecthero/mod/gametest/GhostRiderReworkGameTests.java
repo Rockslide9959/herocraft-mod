@@ -6,7 +6,6 @@ import com.projecthero.mod.ghostrider.GhostRiderAbilities;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
-import com.projecthero.mod.ghostrider.entity.HellfireBlastEntity;
 import com.projecthero.mod.kryptonian.KryptonianConfig;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -30,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  * v0.16.5 Ghost Rider rework (the user's list): +11 melee, Regeneration III paid in Hellfire, Superman's sun rate for
  * Hellfire, double hunger, no turning back in combat or near monsters, v0.18.7 day and night (the hellfire pillar at night, the
  * mortal Half Spirit by day, sunrise), the
- * Hellfire Blast as a projectile, and the bike's new keys and numbers. Mock players are not ticked by the server, so
+ * and the bike's new keys and numbers. Mock players are not ticked by the server, so
  * time-based checks drive {@link GhostRider#tick} themselves. The revert test sits in its own batch: it looks 20 blocks
  * out for monsters, and other tests' zombies would be that close in the shared grid.
  */
@@ -91,9 +90,6 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theReworkNumbers(GameTestHelper helper) {
-		helper.assertTrue(GhostRiderConfig.WAVE_DAMAGE == 30f, "Hellfire Wave 30");
-		helper.assertTrue(GhostRiderConfig.WHIP_DAMAGE == 18f, "Chain Whip 18");
-		helper.assertTrue(GhostRiderConfig.SPIN_DAMAGE == 13f, "Chain Spin 13 a hit");
 		helper.assertTrue(GhostRiderConfig.HELLFIRE_REGEN == KryptonianConfig.SOLAR_SUN_PER_SECOND, "Hellfire refills at Superman's sun rate");
 		// the bike's speed value settles at 15 / 30 blocks a second on ordinary ground (0.6 friction)
 		for (double bps : new double[] { GhostRiderConfig.CYCLE_CRUISE_BPS, GhostRiderConfig.CYCLE_SPRINT_BPS }) {
@@ -442,23 +438,6 @@ public class GhostRiderReworkGameTests implements FabricGameTest {
 	}
 
 	// ---------------------------------------------------------------- the projectile and the bike
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 40)
-	public void hellfireBlastIsAProjectile(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Zombie z = zombie(helper, 3.5, 2.0, 7.5);
-		GhostRiderAbilities.startBlast(p);
-		GhostRiderAbilities.stopBlast(p);
-		AABB box = new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(12);
-		helper.assertTrue(helper.getLevel().getEntitiesOfClass(HellfireBlastEntity.class, box).size() == 1, "R threw one bolt entity");
-		helper.runAfterDelay(8, () -> {
-			helper.assertTrue(helper.getLevel().getEntitiesOfClass(HellfireBlastEntity.class, box).isEmpty(), "it burst on the zombie");
-			float taken = 100f - z.getHealth();
-			helper.assertTrue(taken >= GhostRiderConfig.BLAST_DAMAGE - 0.6f, "20 damage, took " + taken);
-			helper.succeed();
-		});
-	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void bikeKeysLeapAndSendBack(GameTestHelper helper) {

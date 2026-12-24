@@ -3,6 +3,7 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ghostrider.GhostRiderAbilities;
+import com.projecthero.mod.ghostrider.GhostRiderChain;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.GhostRiderDamage;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
@@ -163,74 +164,12 @@ public class GhostRiderGameTests implements FabricGameTest {
 		ServerPlayer p = mock(helper, 2.5, 2.0, 2.5);
 		GhostRider.grant(p);
 		GhostRider.setHellfire(p, GhostRiderConfig.HELLFIRE_MAX);
-		GhostRiderAbilities.shield(p);
-		helper.assertTrue(GhostRider.hellfire(p) < GhostRiderConfig.HELLFIRE_MAX, "a human used the Soul Shield (Hellfire spent)");
+		GhostRiderChain.guard(p);
+		helper.assertTrue(GhostRider.guardUp(p) && GhostRider.hellfire(p) < GhostRiderConfig.HELLFIRE_MAX, "a human raised the Chain Guard (Hellfire spent)");
 		helper.succeed();
 	}
 
 	// ---------------------------------------------------------------- the moves
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void hellfireBlastBoltsHitForTwenty(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 6.5, 100);
-		hellfireFull(p);
-		pump(helper, p, false);
-		GhostRiderAbilities.startBlast(p);
-		helper.runAfterDelay(8, () -> {
-			GhostRiderAbilities.stopBlast(p);
-			float taken = 100f - z.getHealth();
-			helper.assertTrue(taken >= GhostRiderConfig.BLAST_DAMAGE - EPS && taken <= GhostRiderConfig.BLAST_DAMAGE + 2f,
-					"one bolt: 20 (plus a little burning), took " + taken);
-			helper.assertTrue(z.isOnFire(), "the bolt sets it alight");
-			helper.assertTrue(Math.abs(GhostRider.hellfire(p) - (GhostRiderConfig.HELLFIRE_MAX - GhostRiderConfig.BLAST_COST)) < 3f, // (it refills a little meanwhile)
-					"10 Hellfire a bolt, left " + GhostRider.hellfire(p));
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void hellfireWaveRollsForward(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.5, 100);
-		pump(helper, p, false);
-		GhostRiderAbilities.wave(p);
-		helper.runAfterDelay(14, () -> {
-			float taken = 100f - z.getHealth();
-			helper.assertTrue(taken >= GhostRiderConfig.WAVE_DAMAGE - EPS, "the wave hits for 30, took " + taken);
-			helper.assertTrue(GhostRider.cooldownRemaining(p, GhostRiderAbilities.WAVE) > 0, "on cooldown");
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void chainWhipHitsAndYanks(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 6.5, 100);
-		GhostRiderAbilities.whip(p);
-		float taken = 100f - z.getHealth();
-		helper.assertTrue(Math.abs(taken - GhostRiderConfig.WHIP_DAMAGE) < EPS, "the whip hits for 18, took " + taken);
-		helper.assertTrue(z.getDeltaMovement().z < -0.1, "and yanks it toward him, v=" + z.getDeltaMovement());
-		helper.assertTrue(GhostRider.state(p).chainUntil > helper.getLevel().getGameTime(), "the chain is out (synced for the render)");
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void chainSpinHitsAllRound(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 1.5, 2.0, 3.5, 100);
-		pump(helper, p, false);
-		GhostRiderAbilities.spin(p);
-		helper.runAfterDelay(25, () -> {
-			float taken = 100f - z.getHealth();
-			helper.assertTrue(taken >= GhostRiderConfig.SPIN_DAMAGE * 2 - EPS, "at least two full 13-damage spin hits (no fall-off), took " + taken);
-			helper.succeed();
-		});
-	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void hellCycleComesAndGoes(GameTestHelper helper) {
@@ -370,26 +309,23 @@ public class GhostRiderGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void soulShieldHalvesAndWrathEmpowers(GameTestHelper helper) {
+	public void chainGuardHalvesWhatGetsThrough(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
 		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.0, 100);
-		GhostRiderAbilities.shield(p);
-		helper.assertTrue(GhostRider.shieldUp(p), "Soul Shield up");
+		GhostRiderChain.guard(p);
+		helper.assertTrue(GhostRider.guardUp(p), "Chain Guard up");
 		p.setHealth(p.getMaxHealth());
 		float hp = p.getHealth();
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().mobAttack(z), 8f);
 		float taken = hp - p.getHealth();
-		// HARD scales the zombie's 8 to 12 once; v0.18.7 the 80% cut and the shield's half leave 10% of that; then his built-in diamond
-		// armour (20 / 8) applies
+		// HARD scales the zombie's 8 to 12 once; the 80% cut and the guard's half leave 10% of that; then his built-in diamond armour
 		float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, 12f * com.projecthero.mod.ghostrider.GhostRiderDamage.takenFactor(p), p.damageSources().mobAttack(z),
 				(float) p.getAttributeValue(Attributes.ARMOR), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
 		helper.assertTrue(Math.abs(taken - expected) < 0.3f, "a hit is halved (and scaled by the difficulty only once): " + expected
 				+ " after armour, took " + taken);
 		helper.assertTrue(z.isOnFire(), "the attacker burns");
-		GhostRiderAbilities.wrath(p);
-		helper.assertTrue(p.hasEffect(MobEffects.DAMAGE_BOOST) && p.hasEffect(MobEffects.FIRE_RESISTANCE), "Rider's Wrath: Strength + fire resistance");
 		helper.succeed();
 	}
 }

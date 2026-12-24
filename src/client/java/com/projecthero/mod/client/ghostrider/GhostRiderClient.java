@@ -4,6 +4,7 @@ import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ghostrider.entity.GhostRiderEntityTypes;
 import com.projecthero.mod.ghostrider.item.MephistoContractItem;
 import com.projecthero.mod.ghostrider.network.GhostRiderActionPayload;
+import com.projecthero.mod.ghostrider.network.GhostRiderFxPayload;
 import com.projecthero.mod.ghostrider.network.GhostRiderMarkPayload;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -20,7 +21,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 
 /**
  * v0.16.5: Ghost Rider's client side -- the skin layer (with the flaming skull), the HUD, the chain, the Judgement Mark
- * outlines, the Hell Cycle's and the Hellfire Blast's renderers, the contract screen and the H request (sent from {@code ProjectHeroModClient}).
+ * outlines, the Hell Cycle's renderer, the chain and fire effects, the contract screen and the H request (sent from {@code ProjectHeroModClient}).
  */
 public final class GhostRiderClient {
 	private GhostRiderClient() {
@@ -34,18 +35,23 @@ public final class GhostRiderClient {
 		});
 		HudRenderCallback.EVENT.register(GhostRiderHud::render);
 		EntityRendererRegistry.register(GhostRiderEntityTypes.HELL_CYCLE, HellCycleRenderer::new);
-		EntityRendererRegistry.register(GhostRiderEntityTypes.HELLFIRE_BLAST, HellfireBlastRenderer::new);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderFxClient::render);
+		ClientPlayNetworking.registerGlobalReceiver(GhostRiderFxPayload.TYPE, (payload, context) -> GhostRiderFxClient.receive(payload));
 		ClientPlayNetworking.registerGlobalReceiver(GhostRiderMarkPayload.TYPE, (payload, context) -> GhostRiderMarkClient.receive(payload));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GhostRiderMarkClient.reset());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			GhostRiderMarkClient.reset();
+			GhostRiderFxClient.reset();
+			GhostRiderChainRenderer.reset();
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.level == null) {
 				GhostRiderMarkClient.reset();
+				GhostRiderFxClient.reset();
+				GhostRiderChainRenderer.reset();
 				return;
 			}
-			if (client.level.getGameTime() % 2 == 0) {
-				GhostRiderChainRenderer.tickParticles(client);
-			}
+			GhostRiderFxClient.tick(client);
 		});
 		MephistoContractItem.openScreen = player -> Minecraft.getInstance().setScreen(new MephistoContractScreen());
 	}

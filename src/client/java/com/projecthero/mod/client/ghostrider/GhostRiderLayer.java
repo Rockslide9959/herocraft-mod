@@ -20,6 +20,8 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		if (player.isInvisible()) {
 			return;
 		}
+		GhostRiderChainRenderer.captureHand(pose, player, getParentModel()); // v0.18.11: where the chain starts this frame (any form)
+		GhostRiderGun.renderHeld(pose, buffers, player, getParentModel(), partialTick);
 		GhostRiderRender.Anim anim = GhostRiderRender.anim(player, partialTick);
 		if (!anim.anything()) {
 			return;

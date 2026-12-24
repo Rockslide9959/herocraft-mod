@@ -60,3 +60,35 @@ Above the title: the form tag (Spirit / Half Spirit / Human), then Night: immort
 ## v0.18.7 S tier: natural diamond armour
 
 Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").
+
+## v0.18.11 revamp
+
+User: "I want better moves and stuff". Shipped in four parts. Every number is in `GhostRiderConfig`; damage is the full Spirit's (the Half
+Spirit does 70%, the human 60%), and a boss never takes more than 8% of its health from one hit.
+
+### Part 1: R, G and C
+
+| Key | Old | New |
+|---|---|---|
+| R tap | Hellfire Blast (held): 20 a bolt, 2 a second, 10 Hellfire each | **Chain Combo**: 13 / 13 / 16 / 26, about 40 damage a second to everything in the arc, 15 Hellfire a round |
+| R hold (8 ticks) | | **Hellfire Breath**: 8 every 5 ticks (32 a second), 9 blocks, 14 Hellfire a second |
+| Shift+R | Hellfire Wave: 30, 25 Hellfire, 8 s | **Hellfire Shotgun**: 34 close to 14 at 9 blocks, knockback 2.4, 25 Hellfire, 6 s |
+| G | Chain Whip: 18 and a yank, 5 Hellfire, 1.5 s | **Chain Hook**: 10 on the catch, slam 28 (14 round it), swing 14 a body, throw 12; 14 blocks, 10 Hellfire, 5 s (1 s on a miss) |
+| Shift+G | Chain Spin: 13 twice a second for 3 s, 25 Hellfire, 10 s | **Chain Cyclone**: 7 every 8 ticks for 2 s, pulls from 6.5 blocks, burst 24; 30 Hellfire, 12 s |
+| C hold | Soul Shield: half damage for 4 s, 25 Hellfire, 14 s | **Chain Guard**: stops shots from the front, throws back one caught in the first 8 ticks, half damage from the rest; 5 Hellfire and 6 a second, 1.5 s (none after a throw-back) |
+| Shift+C | Rider's Wrath: Strength II, 45 s | Judgement Mark (also still on Z until part 2) |
+
+For scale: a Kryptonian punch is 32 every 3 s and his ground slam 30 every 8 s; the Silver Surfer's beam is 18 a second.
+
+- **Code**: `GhostRiderChain` (combo, hook, cyclone, guard), `GhostRiderFire` (the R key, breath, shotgun), `HellfireGround` (fire on the
+  ground). Client: `GhostRiderMotion` (where the chain points), `GhostRiderMovePose` (third and first person), `GhostRiderChainRenderer` and
+  `ChainMesh` (3D links from the real hand), `GhostRiderGun`, `GhostRiderFxClient` (breath, ground cracks, rings).
+- **The hook never changes its victim**, only its position or velocity, so death, logout, a dimension change, distance (20 blocks), a second out
+  of sight or a restart all simply let go. If it ends inside a block it goes back to the last place it fitted.
+- **Not dragged**: bosses (300 health and up), anything over 200 health, wider than 2 blocks, riding or ridden, NoAI. He pulls himself to
+  those. **Players** are held 1.2 s at most, by velocity only at 60%, and not at all when `abilityHardCrowdControlOnPlayers` is off.
+- **The guard** doesn't stop ender pearls or fishing hooks. Beams and blasts are not shots: they are halved.
+- **Ground fire** burns 3 s, only where he may build, never with anything flammable within a block sideways or four above.
+- The Hellfire Blast bolt entity is gone (it was never saved). `shield_until` in the save is now the guard.
+
+Tests: `GhostRiderRevampGameTests`.
