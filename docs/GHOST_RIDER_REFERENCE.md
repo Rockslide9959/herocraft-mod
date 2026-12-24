@@ -116,3 +116,21 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - **He stands still** through transient speed and jump modifiers that `GhostRider.reconcile` puts on and takes off (checked every second too).
 - Mephisto keeps his own rule (40 damage and a stagger) and costs no Vengeance.
 - New save fields: `blue_until`, `stare_lift`, `stare_at`, `judge_at`, `judge_targets` (all optional).
+
+### Part 3: the Hell Cycle and the Rush
+
+| Key | Old | New |
+|---|---|---|
+| X | the bike appears under him | he **whistles** (3 ticks), it climbs out of the ground beside him (12) and he is on it at tick 16; in the air or in water it is still simply under him |
+| X riding | Cycle Jump: 10 within 4 blocks | 22 within 5 blocks, cracked ground, a ring of fire; 20 Hellfire, 6 s |
+| R riding | | **side lash**: 16 to everything on one side within 6.5 blocks, the side with the nearest enemy; 3 Hellfire |
+| G riding | | the hooked enemy is **dragged** 4 blocks behind for up to 4 s, 5 twice a second while it moves (players 1.2 s) |
+| C riding | | **Hell Drift**: one circle of 3.6 blocks in 1.1 s, 16 to what he hits or rings in; 15 Hellfire, 6 s |
+| full speed | | **ram**: above 18 blocks a second, 14 and a hard knock, one hit a second each; enemies only |
+| Shift+X on foot | (V: 18, 30 Hellfire, 8 s) | **Hellfire Rush**: 22, 20 Hellfire, 6 s. Also still on V until part 4 |
+
+- **Code**: `HellCycleEntity` (`rise`, `drift`, `ram`), `GhostRiderAbilities` (`cycle`, `tickWhistle`, `drift`, `drifted`), `GhostRiderChain`
+  (`startRideLash`, `tickRideLash`, `drag`). The rise is drawn by `HellCycleRenderer`; the entity stands on the ground all along.
+- **The rider's client steers the bike**, so it also drives the drift's circle (`tickRidden`, from the synced `DRIFT`); the server only burns
+  and hits along the way it really went. A wall in the way just stops the bike there.
+- The fire trail now goes through `HellfireGround`, so it no longer lights next to anything that can burn. It goes out by itself after 3 s.

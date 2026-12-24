@@ -6,6 +6,7 @@ import com.projecthero.mod.client.HipBend;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.client.quirk.QuirkKeyframes;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
+import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -141,6 +142,10 @@ public final class GhostRiderMovePose {
 			default -> {
 				// hauling on a taut chain: both hands on it, weight back
 				float tug = 0.07f * Mth.sin(t * 0.8f);
+				if (p.getVehicle() instanceof HellCycleEntity) {
+					set(fist, 1f, 0.85f + tug, 0f, 0.4f * side); // reaching back to what he drags
+					return;
+				}
 				set(fist, 1f, m.head.xRot - 1.35f + tug, m.head.yRot, 0f);
 				set(other, 1f, m.head.xRot - 1.15f + tug, m.head.yRot + 0.6f * side, 0f);
 				if (!riding) {
@@ -164,6 +169,18 @@ public final class GhostRiderMovePose {
 				twist(m, legs, yaw * 0.28f);
 				lean(m, legs, 0.15f);
 				stance(m, legs, animId == GhostRiderState.ANIM_LASH_1 ? 0.45f : -0.45f, side);
+			}
+			case GhostRiderState.ANIM_RIDE_LASH_RIGHT, GhostRiderState.ANIM_RIDE_LASH_LEFT ->
+				set(fist, w, m.head.xRot * 0.5f - HALF_PI + 0.25f, Mth.clamp(GhostRiderMotion.lashYaw(animId, age) + m.head.yRot, side > 0 ? -1.2f : -1.9f, side > 0 ? 1.9f : 1.2f), 0f);
+			case GhostRiderState.ANIM_SUMMON -> {
+				// two fingers to the mouth, the head tipped back into it; then the hand thrown out to where it will come
+				float k = GhostRiderMotion.smooth((age - 8f) / 4f);
+				set(fist, w, Mth.lerp(k, -2.15f, -1.5f), Mth.lerp(k, -0.62f, 0.7f) * side, 0f);
+				head(m, w, Mth.lerp(k, -0.18f, 0f));
+			}
+			case GhostRiderState.ANIM_DRIFT -> {
+				// hanging into the circle, a boot out to the ground
+				head(m, w, 0.1f);
 			}
 			case GhostRiderState.ANIM_LASH_3 -> {
 				// drawn back past the hip, then cracked straight out
@@ -284,6 +301,9 @@ public final class GhostRiderMovePose {
 			f(0, -50, 10, 0, 0.05f, 0.35f, 0, -50, 10, 0, 0.05f, 0.35f, 0), f(3, -12, -26, 0, -0.16f, 0.1f, -0.2f, -12, -26, 0, -0.16f, 0.1f, -0.2f),
 			f(12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
 
+	private static final float[][] FP_WHISTLE = {
+			f(0, 0, 0, 0, 0, -0.1f, 0, 0, 0, 0, 0, 0, 0), f(2, -30, 48, 0, 0.5f, 0.26f, 0.05f, 0, 0, 0, 0, 0, 0),
+			f(8, -30, 48, 0, 0.5f, 0.26f, 0.05f, 0, 0, 0, 0, 0, 0), f(14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
 	private static final float[][] FP_JUDGEMENT = {
 			f(0, 0, 0, 0, 0, -0.1f, 0, 0, 0, 0, 0, -0.1f, 0), f(5, -58, 6, 0, 0.04f, 0.4f, 0, -58, 6, 0, 0.04f, 0.4f, 0),
 			f(10, 6, 16, 0, 0.16f, -0.18f, -0.3f, 6, 16, 0, 0.16f, -0.18f, -0.3f), f(15, 6, 16, 0, 0.16f, -0.2f, -0.28f, 6, 16, 0, 0.16f, -0.2f, -0.28f),
@@ -310,6 +330,9 @@ public final class GhostRiderMovePose {
 			float in = Math.min(1f, (now - s.guardAt + partial) / 2.5f);
 			return new QuirkFirstPersonPose.Sample(f(0, -14 + 3 * Mth.sin(a), 20 + 3 * Mth.cos(a), 0, 0.2f, 0.08f, -0.3f, 0, 0, 0, 0, 0, 0), in, false);
 		}
+		if (s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_HELD && p.getVehicle() instanceof HellCycleEntity) {
+			return null; // (it is behind him)
+		}
 		boolean swing = s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_SWING;
 		if (s.spinUntil > now || swing) {
 			float a = swing ? t * 0.42f : GhostRiderMotion.spin(p, partial);
@@ -330,6 +353,9 @@ public final class GhostRiderMovePose {
 		float age = GhostRiderMotion.age(p, s, partial);
 		float[][] clip = switch (s.animId) {
 			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_DEFLECT -> FP_LASH_1;
+			case GhostRiderState.ANIM_RIDE_LASH_LEFT -> p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? FP_LASH_1 : FP_LASH_2;
+			case GhostRiderState.ANIM_RIDE_LASH_RIGHT -> p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? FP_LASH_2 : FP_LASH_1;
+			case GhostRiderState.ANIM_SUMMON -> FP_WHISTLE;
 			case GhostRiderState.ANIM_LASH_2 -> FP_LASH_2;
 			case GhostRiderState.ANIM_LASH_3, GhostRiderState.ANIM_HOOK -> FP_LASH_3;
 			case GhostRiderState.ANIM_LASH_4 -> FP_LASH_4;

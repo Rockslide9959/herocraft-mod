@@ -51,8 +51,21 @@ public class HellCycleEntity extends Mob {
 	private boolean leaping;
 	private int leapAge;
 	private final Deque<TrailPoint> trail = new ArrayDeque<>();
-	/** v0.16.5: the real fire it has left behind, and when each patch goes out. */
-	private final Deque<TrailPoint> fires = new ArrayDeque<>();
+	/** v0.18.11: climbing out of the ground (drawn only: it stands where it stands). Synced. */
+	private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> RISING = net.minecraft.network.syncher.SynchedEntityData
+			.defineId(HellCycleEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+	/** v0.18.11: the drift: 0 = none, 1 = a circle to the right, -1 = to the left. Synced. */
+	private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DRIFT = net.minecraft.network.syncher.SynchedEntityData
+			.defineId(HellCycleEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+	/** Ticks of the rise and of the drift, counted on each side for itself. */
+	private int riseAge;
+	private int saddled;
+	private int driftAge;
+	private float driftYaw;
+	private Vec3 driftCentre;
+	private final Set<Integer> driftHit = new HashSet<>();
+	/** Entity id -> when the bike may run it down again. */
+	private final java.util.Map<Integer, Long> rammed = new java.util.HashMap<>();
 	/** Where the bike stood last server tick (its real speed while a client steers it). */
 	private Vec3 lastServerPos;
 	/** Client: wheel spin angle (radians), advanced by the renderer from the ground speed. */
@@ -76,11 +89,54 @@ public class HellCycleEntity extends Mob {
 	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(BURNING, true);
+		builder.define(RISING, false);
+		builder.define(DRIFT, 0);
 	}
 
 	/** Whether the bike is ablaze (its rider -- or, unridden, its owner -- is the Ghost Rider). */
 	public boolean burning() {
 		return entityData.get(BURNING);
+	}
+
+	/** Bursts out of the ground from now on (set before it is added to the world). */
+	public void rise() {
+		riseAge = 0;
+		entityData.set(RISING, true);
+	}
+
+	/** How far out of the ground it is, 0..1. */
+	public float risen(float partial) {
+		return entityData.get(RISING) ? net.minecraft.util.Mth.clamp((riseAge + partial) / GhostRiderConfig.CYCLE_RISE_TICKS, 0f, 1f) : 1f;
+	}
+
+	/** Which way it is circling: 1 right, -1 left, 0 not at all. */
+	public int drifting() {
+		return entityData.get(DRIFT);
+	}
+
+	/** Starts the drift. The rider's own client drives the circle ({@link #tickRidden}); the server keeps the fire and the damage. */
+	public void drift(int way) {
+		startDrift();
+		driftHit.clear();
+		driftCentre = position().add(Vec3.directionFromRotation(0f, driftYaw + 90f * way).scale(GhostRiderConfig.DRIFT_RADIUS));
+		entityData.set(DRIFT, way);
+	}
+
+	private void startDrift() {
+		driftAge = 0;
+		driftYaw = getYRot();
+	}
+
+	@Override
+	public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (DRIFT.equals(key) && level().isClientSide() && drifting() != 0) {
+			startDrift();
+		}
+	}
+
+	private boolean circling() {
+		return drifting() != 0 && driftAge < GhostRiderConfig.DRIFT_TICKS;
 	}
 
 	public void setOwner(UUID owner) {
@@ -132,6 +188,9 @@ public class HellCycleEntity extends Mob {
 
 	@Override
 	protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
+		if (circling()) {
+			return Vec3.ZERO;
+		}
 		float forward = player.zza;
 		if (forward < 0f) {
 			forward *= 0.4f; // reverses slowly
@@ -176,6 +235,19 @@ public class HellCycleEntity extends Mob {
 	@Override
 	protected void tickRidden(Player player, Vec3 input) {
 		super.tickRidden(player, input);
+		if (circling()) {
+			// once round at an even speed, the tail hanging out
+			float k = (driftAge + 0.5f) / GhostRiderConfig.DRIFT_TICKS;
+			float heading = driftYaw + 360f * k * drifting();
+			float slide = 40f * Math.min(1f, Math.min(k, 1f - k) * 5f) * drifting();
+			Vec3 along = Vec3.directionFromRotation(0f, heading).scale(Math.PI * 2 * GhostRiderConfig.DRIFT_RADIUS / GhostRiderConfig.DRIFT_TICKS);
+			setDeltaMovement(along.x, getDeltaMovement().y, along.z);
+			yRotO = getYRot();
+			setRot(heading + slide, 0f);
+			yBodyRot = yHeadRot = getYRot();
+			driftAge++;
+			return;
+		}
 		// steers where the rider looks, like a horse
 		setRot(player.getYRot(), 0f);
 		yRotO = yBodyRot = yHeadRot = getYRot();
@@ -244,6 +316,7 @@ public class HellCycleEntity extends Mob {
 	public void tick() {
 		super.tick();
 		floatUp();
+		riseAge++;
 		if (level().isClientSide()) {
 			// the wheels roll with the ground speed (radius 5 px)
 			wheelSpinO = wheelSpin;
@@ -260,6 +333,11 @@ public class HellCycleEntity extends Mob {
 		}
 		boolean ridden = getFirstPassenger() != null;
 		idle = ridden ? 0 : idle + 1;
+		saddled = ridden ? saddled + 1 : 0;
+		if (saddled == 4 && getFirstPassenger() instanceof ServerPlayer rider) {
+			// (over vanilla's "press Shift to dismount", which is not so on this bike)
+			rider.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projecthero.ghost_rider.cycle_keys").withStyle(net.minecraft.ChatFormatting.GOLD), true);
+		}
 		// v0.16.5: ablaze only while the Ghost Rider rides it (or, standing, while its owner is him)
 		ServerPlayer who = getFirstPassenger() instanceof ServerPlayer rp ? rp : owner == null ? null : server.getServer().getPlayerList().getPlayer(owner);
 		boolean fire = who != null && GhostRider.transformed(who);
@@ -271,6 +349,18 @@ public class HellCycleEntity extends Mob {
 			return;
 		}
 		long now = server.getGameTime();
+		if (entityData.get(RISING)) {
+			var ground = getBlockStateOn();
+			if (!ground.isAir()) {
+				server.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY() + 0.1, getZ(), 14, 0.5, 0.1, 0.5, 0.15);
+			}
+			if (fire) {
+				server.sendParticles(who == null ? ParticleTypes.FLAME : GhostRider.flame(who), getX(), getY() + 0.2, getZ(), 5, 0.4, 0.1, 0.4, 0.06);
+			}
+			if (riseAge > GhostRiderConfig.CYCLE_RISE_TICKS) {
+				entityData.set(RISING, false);
+			}
+		}
 		// v0.16.5 fix: a ridden bike is steered by the rider's client, so its server-side velocity sits near 0 -- the speed
 		// (and the fire trail behind it) comes from how far it really moved since last tick
 		Vec3 v = getDeltaMovement();
@@ -286,29 +376,32 @@ public class HellCycleEntity extends Mob {
 		if (leaping) {
 			leapAge++;
 			if (leapAge % 2 == 0 && fire) {
-				server.sendParticles(ParticleTypes.FLAME, getX(), getY() + 0.4, getZ(), 6, 0.3, 0.2, 0.3, 0.02);
+				server.sendParticles(GhostRider.flame(who), getX(), getY() + 0.4, getZ(), 6, 0.3, 0.2, 0.3, 0.02);
 			}
 			if (leapAge > 4 && onGround()) {
 				leaping = false;
-				if (getFirstPassenger() instanceof ServerPlayer rider && GhostRider.transformed(rider)) {
+				if (getFirstPassenger() instanceof ServerPlayer rider) {
 					GhostRiderAbilities.cycleLanded(rider, position());
 				}
 			} else if (leapAge > 100) {
 				leaping = false;
 			}
 		}
+		if (getFirstPassenger() instanceof ServerPlayer rider) {
+			if (drifting() != 0) {
+				tickDrift(server, rider);
+			} else if (speed > GhostRiderConfig.RAM_SPEED) {
+				ram(server, rider, v.multiply(1, 0, 1).normalize(), now);
+			}
+		} else if (drifting() != 0) {
+			entityData.set(DRIFT, 0);
+		}
 		// the burning tyre tracks (only while it burns)
 		if (fire && ridden && speed > 0.08 && tickCount % 2 == 0) {
 			trail.addLast(new TrailPoint(position(), now));
 			// v0.16.5 (user): "leave a trail of fire wherever it rides" -- real fire just behind the back wheel
 			if (getFirstPassenger() instanceof ServerPlayer rider) {
-				lightTrail(server, rider, position().subtract(v.normalize().scale(1.1)), now);
-			}
-		}
-		while (!fires.isEmpty() && now >= fires.peekFirst().at()) {
-			net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(fires.pollFirst().pos());
-			if (server.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FIRE)) {
-				server.removeBlock(p, false);
+				lightTrail(rider, position().subtract(v.normalize().scale(1.1)));
 			}
 		}
 		while (!trail.isEmpty() && now - trail.peekFirst().at() > GhostRiderConfig.TRAIL_LIFE) {
@@ -325,7 +418,7 @@ public class HellCycleEntity extends Mob {
 		if (ridden && speed > 0.15) {
 			Vec3 back = position().subtract(v.normalize().scale(0.9));
 			if (fire) {
-				server.sendParticles(ParticleTypes.FLAME, back.x, getY() + 0.35, back.z, 3, 0.1, 0.1, 0.1, 0.01);
+				server.sendParticles(GhostRider.flame(who), back.x, getY() + 0.35, back.z, 3, 0.1, 0.1, 0.1, 0.01);
 			}
 			server.sendParticles(ParticleTypes.SMOKE, back.x, getY() + 0.5, back.z, 1, 0.05, 0.05, 0.05, 0.01);
 		}
@@ -334,31 +427,43 @@ public class HellCycleEntity extends Mob {
 		}
 	}
 
-	/** A patch of fire at {@code at} if it can burn there (air over a solid floor, not in water), going out after a while. */
-	private void lightTrail(ServerLevel server, ServerPlayer rider, Vec3 at, long now) {
-		net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(at.x, getY() + 0.2, at.z);
-		if (!rider.mayBuild() || !server.mayInteract(rider, p) || !server.getBlockState(p).isAir() || isInWater()) {
-			return;
-		}
-		if (net.minecraft.world.level.block.BaseFireBlock.canBePlacedAt(server, p, net.minecraft.core.Direction.UP)) {
-			server.setBlock(p, net.minecraft.world.level.block.BaseFireBlock.getState(server, p), 11);
-			fires.addLast(new TrailPoint(Vec3.atCenterOf(p), now + GhostRiderConfig.TRAIL_FIRE_TICKS));
+	/** A patch of fire under {@code at}. v0.18.11: by the rules of {@link com.projecthero.mod.ghostrider.HellfireGround} (never near anything that burns). */
+	private void lightTrail(ServerPlayer rider, Vec3 at) {
+		if (!isInWater()) {
+			com.projecthero.mod.ghostrider.HellfireGround.light(rider, net.minecraft.core.BlockPos.containing(at.x, getY() + 0.2, at.z));
 		}
 	}
 
-	@Override
-	public void remove(RemovalReason reason) {
-		// the bike leaves: its last patches go out with it
-		if (level() instanceof ServerLevel server) {
-			for (TrailPoint t : fires) {
-				net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(t.pos());
-				if (server.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FIRE)) {
-					server.removeBlock(p, false);
+	private void tickDrift(ServerLevel server, ServerPlayer rider) {
+		Vec3 back = position().subtract(Vec3.directionFromRotation(0f, getYRot()).scale(0.9));
+		server.sendParticles(GhostRider.flame(rider), back.x, getY() + 0.2, back.z, 8, 0.25, 0.1, 0.25, 0.05);
+		server.sendParticles(ParticleTypes.LARGE_SMOKE, back.x, getY() + 0.2, back.z, 2, 0.2, 0.1, 0.2, 0.02);
+		for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(1.1, 0.5, 1.1),
+				e -> e != rider && e != this && GhostRiderCombat.isTarget(rider, e))) {
+			if (driftHit.add(e.getId())) {
+				GhostRiderCombat.strike(rider, e, position(), GhostRiderConfig.DRIFT_DAMAGE, 1.0, 0.3, 4);
+			}
+		}
+		if (driftAge >= GhostRiderConfig.DRIFT_TICKS) {
+			entityData.set(DRIFT, 0);
+			GhostRiderAbilities.drifted(rider, driftCentre == null ? position() : driftCentre, driftHit);
+		}
+	}
+
+	/** At speed the bike runs its enemies down (never bystanders, nor whoever is being dragged behind it). */
+	private void ram(ServerLevel server, ServerPlayer rider, Vec3 way, long now) {
+		rammed.values().removeIf(at -> at <= now);
+		for (LivingEntity e : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.5, 0.2, 0.5).expandTowards(way.scale(1.2)),
+				e -> e != rider && e != this && GhostRiderCombat.isHostile(rider, e) && e != com.projecthero.mod.ghostrider.GhostRiderChain.hookTarget(rider))) {
+			if (!rammed.containsKey(e.getId())) {
+				rammed.put(e.getId(), now + GhostRiderConfig.RAM_INTERVAL);
+				if (GhostRiderCombat.strike(rider, e, e.position().subtract(way), GhostRiderConfig.RAM_DAMAGE, GhostRiderConfig.RAM_KNOCKBACK, 0.45, 3)) {
+					server.playSound(null, e.getX(), e.getY(), e.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_KNOCKBACK,
+							net.minecraft.sounds.SoundSource.PLAYERS, 1.2f, 0.6f);
+					GhostRiderCombat.shake(server, e.position(), 0.4f, 6, 8.0);
 				}
 			}
-			fires.clear();
 		}
-		super.remove(reason);
 	}
 
 	private void burnTrail(ServerLevel server, ServerPlayer rider) {

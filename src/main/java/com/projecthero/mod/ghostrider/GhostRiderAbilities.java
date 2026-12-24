@@ -62,6 +62,7 @@ public final class GhostRiderAbilities {
 	public static final String JUDGEMENT = "judgement_day";
 	public static final String RUSH = "hellfire_rush";
 	public static final String ERUPTION = "hellfire_eruption";
+	public static final String DRIFT = "hell_drift";
 
 	private static final class Rush {
 		final Vec3 dir;
@@ -93,6 +94,8 @@ public final class GhostRiderAbilities {
 	private static final Map<UUID, Long> TRANSFORM_FX = new ConcurrentHashMap<>();
 	/** The Hell Cycle each rider summoned (entity id). */
 	private static final Map<UUID, Integer> CYCLES = new ConcurrentHashMap<>();
+	/** When he whistled for a bike he is not on yet. */
+	private static final Map<UUID, Long> WHISTLES = new ConcurrentHashMap<>();
 
 	private GhostRiderAbilities() {
 	}
@@ -106,6 +109,7 @@ public final class GhostRiderAbilities {
 		GhostRiderJudgement.clearSessionState();
 		TRANSFORM_FX.clear();
 		CYCLES.clear();
+		WHISTLES.clear();
 	}
 
 	/** Ends every running move of this player (revert, death, logout, revoke). The bike is {@link #dismissCycle}. */
@@ -117,6 +121,7 @@ public final class GhostRiderAbilities {
 		ERUPTIONS.remove(id);
 		GhostRiderJudgement.clear(p);
 		TRANSFORM_FX.remove(id);
+		WHISTLES.remove(id);
 	}
 
 	/** Is this move's session running for {@code p}? (Tests.) */
@@ -271,7 +276,15 @@ public final class GhostRiderAbilities {
 		dismissCycle(p);
 	}
 
-	/** Summons the Hell Cycle under him (replacing one left standing). */
+	/** On his Hell Cycle right now? */
+	public static boolean riding(net.minecraft.world.entity.player.Player p) {
+		return p.getVehicle() instanceof HellCycleEntity;
+	}
+
+	/**
+	 * Summons the Hell Cycle (replacing one left standing). v0.18.11: on the ground he whistles, it bursts out of the ground beside
+	 * him and he swings onto it; in the air or the water there is nothing to burst out of, and it is simply under him.
+	 */
 	public static void cycle(ServerPlayer p) {
 		if (!begin(p, CYCLE, 0f)) {
 			return;
@@ -281,35 +294,99 @@ public final class GhostRiderAbilities {
 			return;
 		}
 		cooldown(p, CYCLE, GhostRiderConfig.CYCLE_COOLDOWN);
-		if (cycleOf(p) != null) {
-			dismissCycle(p);
+		dismissCycle(p);
+		if (!p.onGround()) {
+			HellCycleEntity bike = callBike(p, p.position(), false);
+			if (bike != null) {
+				p.startRiding(bike, true);
+				arrival(p, bike);
+			}
+			return;
 		}
+		WHISTLES.put(p.getUUID(), p.level().getGameTime());
+		GhostRider.setAnim(p, GhostRiderState.ANIM_SUMMON);
+		sound(p, SoundEvents.NOTE_BLOCK_FLUTE.value(), 1.6f, 1.5f);
+	}
+
+	private static HellCycleEntity callBike(ServerPlayer p, Vec3 at, boolean rising) {
 		ServerLevel level = level(p);
 		HellCycleEntity bike = GhostRiderEntityTypes.HELL_CYCLE.create(level);
 		if (bike == null) {
-			return;
+			return null;
 		}
-		bike.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
+		bike.moveTo(at.x, at.y, at.z, p.getYRot(), 0f);
 		bike.setOwner(p.getUUID());
+		if (rising) {
+			bike.rise();
+		}
 		level.addFreshEntity(bike);
-		p.startRiding(bike, true);
 		CYCLES.put(p.getUUID(), bike.getId());
-		GhostRider.setAnim(p, GhostRiderState.ANIM_SUMMON);
+		return bike;
+	}
+
+	private static void arrival(ServerPlayer p, HellCycleEntity bike) {
+		ServerLevel level = level(p);
 		if (GhostRider.transformed(p)) {
-			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.5, p.getZ(), 50, 0.8, 0.4, 0.8, 0.06);
-			sound(p, SoundEvents.BLAZE_SHOOT, 1.2f, 0.4f);
+			level.sendParticles(GhostRider.flame(p), bike.getX(), bike.getY() + 0.4, bike.getZ(), 40, 0.7, 0.3, 0.7, 0.07);
+			level.playSound(null, bike.getX(), bike.getY(), bike.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.2f, 0.4f);
 		} else {
 			// v0.16.5: a human's bike arrives cold -- smoke, no fire
-			sound(p, SoundEvents.ANVIL_PLACE, 0.6f, 0.6f);
+			level.playSound(null, bike.getX(), bike.getY(), bike.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.6f, 0.6f);
 		}
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 0.5, p.getZ(), 6, 0.8, 0.3, 0.8, 0.02);
-		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 1.6f);
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, bike.getX(), bike.getY() + 0.5, bike.getZ(), 6, 0.8, 0.3, 0.8, 0.02);
+		level.playSound(null, bike.getX(), bike.getY(), bike.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.6f, 1.6f);
+	}
+
+	/** Room for the bike beside him (right, left, ahead), or where he stands. */
+	private static Vec3 besideHim(ServerPlayer p) {
+		ServerLevel level = level(p);
+		Vec3 f = flatLook(p), r = new Vec3(-f.z, 0, f.x);
+		for (Vec3 way : new Vec3[] { r, r.scale(-1), f }) {
+			Vec3 at = p.position().add(way.scale(1.7));
+			at = new Vec3(at.x, groundY(level, at), at.z);
+			AABB box = GhostRiderEntityTypes.HELL_CYCLE.getDimensions().makeBoundingBox(at);
+			if (Math.abs(at.y - p.getY()) <= 1.1 && level.noCollision(box) && !level.noCollision(box.move(0, -0.3, 0))) {
+				return at;
+			}
+		}
+		return p.position();
+	}
+
+	private static void tickWhistle(ServerPlayer p, long at, long now) {
+		long age = now - at;
+		HellCycleEntity bike = cycleOf(p);
+		if (age == 2) {
+			sound(p, SoundEvents.NOTE_BLOCK_FLUTE.value(), 1.6f, 2.0f);
+		}
+		if (age >= GhostRiderConfig.CYCLE_CALL_TICK && bike == null) {
+			if (age > GhostRiderConfig.CYCLE_CALL_TICK) {
+				WHISTLES.remove(p.getUUID()); // (it is gone again)
+				return;
+			}
+			bike = callBike(p, besideHim(p), true);
+			if (bike != null) {
+				com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.send(level(p), com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.crack(p),
+						bike.position(), p.getYRot(), 2.2);
+				arrival(p, bike);
+				GhostRiderCombat.shake(level(p), bike.position(), 0.5f, 10, 10.0);
+			}
+		}
+		if (age >= GhostRiderConfig.CYCLE_MOUNT_TICK) {
+			WHISTLES.remove(p.getUUID());
+			if (bike != null && GhostRider.canAct(p) && !p.isPassenger() && !bike.isVehicle()) {
+				if (bike.distanceToSqr(p) > 9.0) {
+					bike.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f); // (he walked on: it comes to him)
+				}
+				p.startRiding(bike, true);
+			}
+		}
 	}
 
 	/** Sends the bike back to hell (Shift+X, revert, death, logout). */
 	public static void dismissCycle(ServerPlayer p) {
 		HellCycleEntity bike = cycleOf(p);
 		CYCLES.remove(p.getUUID());
+		WHISTLES.remove(p.getUUID());
 		if (bike == null) {
 			return;
 		}
@@ -345,13 +422,47 @@ public final class GhostRiderAbilities {
 	public static void cycleLanded(ServerPlayer p, Vec3 at) {
 		ServerLevel level = level(p);
 		GhostRiderCombat.radial(p, at, GhostRiderConfig.CYCLE_JUMP_RADIUS, GhostRiderConfig.CYCLE_JUMP_DAMAGE, 1.0, 0.5, 5, null);
-		for (int i = 0; i < 24; i++) {
-			double a = Math.PI * 2 * i / 24;
-			level.sendParticles(ParticleTypes.FLAME, at.x + Math.cos(a) * 2.5, at.y + 0.2, at.z + Math.sin(a) * 2.5, 3, 0.2, 0.2, 0.2, 0.03);
+		com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.send(level, com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.crack(p), at,
+				p.getYRot(), GhostRiderConfig.CYCLE_JUMP_RADIUS);
+		com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.send(level, com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.ring(p), at,
+				p.getYRot(), GhostRiderConfig.CYCLE_JUMP_RADIUS);
+		for (int i = 0; i < 12; i++) {
+			double a = Math.PI * 2 * i / 12;
+			HellfireGround.lightFloor(p, at.add(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2));
 		}
 		level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.2, at.z, 10, 1.0, 0.2, 1.0, 0.0);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8f, 0.8f);
 		GhostRiderCombat.shake(level, at, 0.8f, 10, 16.0);
+	}
+
+	// ================================================================ C while riding: the drift
+
+	/** One hard burning circle, to the side he steers (right when he steers neither way). */
+	public static void drift(ServerPlayer p) {
+		HellCycleEntity bike = cycleOf(p);
+		if (bike == null || p.getVehicle() != bike || bike.drifting() != 0 || bike.leaping() || GhostRiderChain.hooked(p)
+				|| !begin(p, DRIFT, GhostRiderConfig.DRIFT_COST)) {
+			return;
+		}
+		cooldown(p, DRIFT, GhostRiderConfig.DRIFT_COOLDOWN);
+		GhostRider.setAnim(p, GhostRiderState.ANIM_DRIFT);
+		bike.drift(p.xxa > 0.01f ? -1 : 1);
+		sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 1.9f);
+		sound(p, SoundEvents.GRINDSTONE_USE, 1.2f, 0.6f);
+	}
+
+	/** The circle is closed: everything caught inside the ring burns. */
+	public static void drifted(ServerPlayer p, Vec3 centre, Set<Integer> hit) {
+		ServerLevel level = level(p);
+		double r = GhostRiderConfig.DRIFT_RADIUS;
+		GhostRiderCombat.radial(p, centre.add(0, 0.5, 0), r + 1.0, GhostRiderConfig.DRIFT_DAMAGE, 0.2, 0.3, 4, hit);
+		com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.send(level, com.projecthero.mod.ghostrider.network.GhostRiderFxPayload.ring(p), centre,
+				p.getYRot(), r);
+		for (int i = 0; i < 24; i++) {
+			double a = Math.PI * 2 * i / 24;
+			HellfireGround.lightFloor(p, centre.add(Math.cos(a) * r, 0, Math.sin(a) * r));
+		}
+		level.playSound(null, centre.x, centre.y, centre.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.4f, 0.5f);
 	}
 
 	// ================================================================ Shift+C: Judgement Mark
@@ -385,7 +496,7 @@ public final class GhostRiderAbilities {
 		GhostRider.say(p, "message.projecthero.ghost_rider.marked", ChatFormatting.RED, ids.size());
 	}
 
-	// ================================================================ V: Hellfire Rush
+	// ================================================================ Shift+X on foot: Hellfire Rush
 
 	public static void rush(ServerPlayer p) {
 		if (RUSHES.containsKey(p.getUUID()) || !begin(p, RUSH, GhostRiderConfig.RUSH_COST)) {
@@ -430,6 +541,7 @@ public final class GhostRiderAbilities {
 		level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 14, 0.4, 0.6, 0.4, 0.03);
 		level.sendParticles(GhostRider.HELLFIRE_BIG, p.getX(), p.getY() + 1.0, p.getZ(), 4, 0.3, 0.5, 0.3, 0.0);
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 0.5, p.getZ(), 2, 0.3, 0.2, 0.3, 0.01);
+		HellfireGround.lightFloor(p, p.position().subtract(r.dir.scale(1.2)));
 		AABB box = p.getBoundingBox().inflate(1.2, 0.5, 1.2).expandTowards(r.dir.scale(1.2));
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> GhostRiderCombat.isTarget(p, e))) {
 			if (r.hit.add(e.getId())) {
@@ -511,6 +623,10 @@ public final class GhostRiderAbilities {
 		Long fx = TRANSFORM_FX.get(u);
 		if (fx != null) {
 			tickTransformFx(p, fx, now);
+		}
+		Long whistle = WHISTLES.get(u);
+		if (whistle != null) {
+			tickWhistle(p, whistle, now);
 		}
 		GhostRiderChain.tick(p, now);
 		GhostRiderFire.tick(p, now);

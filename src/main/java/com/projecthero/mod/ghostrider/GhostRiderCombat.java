@@ -92,6 +92,7 @@ public final class GhostRiderCombat {
 			dmg = Math.min(dmg, target.getMaxHealth() * GhostRiderConfig.BOSS_MAX_FRACTION_PER_HIT);
 		}
 		boolean landed;
+		Vec3 moving = target.getDeltaMovement();
 		ABILITY_HIT.set(true);
 		try {
 			landed = AbilityHelpers.hurtBurst(owner, target, owner.level().damageSources().playerAttack(owner), Math.max(1.0f, dmg));
@@ -104,7 +105,9 @@ public final class GhostRiderCombat {
 		if (burnSeconds > 0 && !target.fireImmune()) {
 			target.igniteForSeconds(burnSeconds);
 		}
-		if (!boss) {
+		if (boss) {
+			target.setDeltaMovement(moving); // (any player hit gives a small vanilla knock: not to a boss)
+		} else {
 			if (knockback > 0.0) {
 				AbilityHelpers.knockbackFrom(target, origin, knockback);
 			}

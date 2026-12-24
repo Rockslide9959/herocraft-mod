@@ -174,15 +174,37 @@ public final class GhostRiderConfig {
 
 	public static final double CYCLE_SPEED = cycleSpeedFor(CYCLE_CRUISE_BPS);
 	public static final double CYCLE_JUMP_DISTANCE = 15.0;
-	public static final float CYCLE_JUMP_DAMAGE = 10f;
-	public static final double CYCLE_JUMP_RADIUS = 4.0;
+	public static final float CYCLE_JUMP_DAMAGE = 22f;
+	public static final double CYCLE_JUMP_RADIUS = 5.0;
 	public static final float CYCLE_JUMP_COST = 20f;
 	public static final int CYCLE_JUMP_COOLDOWN = 120;
 	/** Damage a second to creatures standing in the bike's fire trail. */
 	public static final float TRAIL_DAMAGE = 3f;
 	public static final int TRAIL_LIFE = 60;
-	/** v0.16.5 (user): the bike leaves real fire behind it; each patch goes out after this long (it can still spread). */
-	public static final int TRAIL_FIRE_TICKS = 60;
+	// ---------------------------------------------------------------- the Hell Cycle's own fighting (v0.18.11)
+	/** He whistles; the bike climbs out of the ground over this long, and he is in the saddle at the mount tick. */
+	public static final int CYCLE_CALL_TICK = 3;
+	public static final int CYCLE_RISE_TICKS = 12;
+	public static final int CYCLE_MOUNT_TICK = 16;
+	/** Running enemies down, above this many blocks a tick (18 a second); each one at most once a second. */
+	public static final double RAM_SPEED = 0.9;
+	public static final float RAM_DAMAGE = 14f;
+	public static final double RAM_KNOCKBACK = 1.3;
+	public static final int RAM_INTERVAL = 20;
+	/** R in the saddle: the chain to one side. */
+	public static final float RIDE_LASH_DAMAGE = 16f;
+	public static final double RIDE_LASH_HALF_DEGREES = 75.0;
+	/** G in the saddle: what is hooked is dragged behind the bike. */
+	public static final int DRAG_TICKS = 80;
+	public static final double DRAG_BEHIND = 4.0;
+	public static final double DRAG_SPEED_MAX = 2.2;
+	public static final float DRAG_DAMAGE = 5f;
+	/** C in the saddle: one full skidding circle, burning. */
+	public static final int DRIFT_TICKS = 22;
+	public static final double DRIFT_RADIUS = 3.6;
+	public static final float DRIFT_DAMAGE = 16f;
+	public static final float DRIFT_COST = 15f;
+	public static final int DRIFT_COOLDOWN = 120;
 	/** v0.16.5 (user): his punches set what they hit on fire, for this long. */
 	public static final int PUNCH_BURN_SECONDS = 5;
 	/**
@@ -242,12 +264,12 @@ public final class GhostRiderConfig {
 	public static final int JUDGE_COOLDOWN = 1200;
 
 	// ---------------------------------------------------------------- V: Hellfire Rush
-	public static final float RUSH_DAMAGE = 18f;
+	public static final float RUSH_DAMAGE = 22f;
 	public static final double RUSH_DISTANCE = 12.0;
 	public static final double RUSH_SPEED = 1.5;
 	public static final double RUSH_KNOCKBACK = 2.2;
-	public static final float RUSH_COST = 30f;
-	public static final int RUSH_COOLDOWN = 160;
+	public static final float RUSH_COST = 20f;
+	public static final int RUSH_COOLDOWN = 120;
 
 	// ---------------------------------------------------------------- Shift+V: Hellfire Eruption
 	public static final float ERUPTION_DAMAGE = 25f;

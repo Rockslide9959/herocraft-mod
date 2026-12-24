@@ -46,7 +46,7 @@ public final class AbilityHelpers {
 		// v0.16.5 (user: the ice moves missed the Ender Dragon): the dragon is only pickable through its body parts, which
 		// are not LivingEntities -- aim at a part and you hit the dragon
 		HitResult hit = ProjectileUtil.getHitResultOnViewVector(player,
-				e -> e != player && e.isPickable() && asLiving(e) != null && !(e instanceof ArmorStand), range);
+				e -> e != player && e != player.getVehicle() && e.isPickable() && asLiving(e) != null && !(e instanceof ArmorStand), range);
 		return hit instanceof EntityHitResult ehr ? asLiving(ehr.getEntity()) : null;
 	}
 

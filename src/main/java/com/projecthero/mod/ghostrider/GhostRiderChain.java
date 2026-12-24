@@ -49,6 +49,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GhostRiderChain {
 	private static final class Combo {
+		/** Swung from the saddle: step 0 = to the right, 1 = to the left. */
+		boolean ride;
+		final Set<Integer> hit = new HashSet<>();
 		int step;
 		long at;
 		boolean landed;
@@ -166,7 +169,11 @@ public final class GhostRiderChain {
 			c.buffered = true; // pressed a little early: it follows as soon as it can
 			return;
 		}
-		int step = c == null || now - c.at > GhostRiderConfig.LASH_NEXT[c.step] + GhostRiderConfig.LASH_WINDOW ? 0 : (c.step + 1) % 4;
+		if (GhostRiderAbilities.riding(p)) {
+			startRideLash(p, rideSide(p, c), now);
+			return;
+		}
+		int step = c == null || c.ride || now - c.at > GhostRiderConfig.LASH_NEXT[c.step] + GhostRiderConfig.LASH_WINDOW ? 0 : (c.step + 1) % 4;
 		startLash(p, step, now);
 	}
 
@@ -184,7 +191,68 @@ public final class GhostRiderChain {
 		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, step == 3 ? 0.45f : 0.6f + step * 0.1f);
 	}
 
+	/** Which side has somebody to hit (the nearest); nobody: the other side than last time. */
+	private static int rideSide(ServerPlayer p, Combo last) {
+		Vec3 f = Vec3.directionFromRotation(0f, p.getVehicle().getYRot());
+		LivingEntity near = null;
+		for (LivingEntity e : around(p, GhostRiderConfig.LASH_ARC_RANGE)) {
+			if (GhostRiderCombat.isHostile(p, e) && (near == null || e.distanceToSqr(p) < near.distanceToSqr(p))) {
+				near = e;
+			}
+		}
+		if (near != null) {
+			Vec3 to = near.position().subtract(p.position());
+			return to.x * -f.z + to.z * f.x >= 0 ? 0 : 1;
+		}
+		return last != null && last.ride && last.step == 0 ? 1 : 0;
+	}
+
+	private static void startRideLash(ServerPlayer p, int step, long now) {
+		if (!GhostRiderAbilities.begin(p, GhostRiderAbilities.COMBO, GhostRiderConfig.LASH_COST[0])) {
+			COMBOS.remove(p.getUUID());
+			return;
+		}
+		Combo c = new Combo();
+		c.ride = true;
+		c.step = step;
+		c.at = now;
+		COMBOS.put(p.getUUID(), c);
+		GhostRider.setAnim(p, step == 0 ? GhostRiderState.ANIM_RIDE_LASH_RIGHT : GhostRiderState.ANIM_RIDE_LASH_LEFT);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.2f, 0.7f);
+		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.6f);
+	}
+
+	/** The chain sweeps past one side of the bike for three ticks (at full speed a single one would miss). */
+	private static void tickRideLash(ServerPlayer p, Combo c, long now) {
+		long age = now - c.at;
+		if (!GhostRiderAbilities.riding(p) || !GhostRider.canAct(p)) {
+			COMBOS.remove(p.getUUID());
+			return;
+		}
+		if (age >= 2 && age <= 4) {
+			Vec3 f = Vec3.directionFromRotation(0f, p.getVehicle().getYRot());
+			Vec3 way = new Vec3(-f.z, 0, f.x).scale(c.step == 0 ? 1 : -1);
+			double cos = Math.cos(Math.toRadians(GhostRiderConfig.RIDE_LASH_HALF_DEGREES));
+			for (LivingEntity e : around(p, GhostRiderConfig.LASH_ARC_RANGE)) {
+				Vec3 to = e.position().subtract(p.position()).multiply(1, 0, 1);
+				if (e != p.getVehicle() && to.lengthSqr() > 1.0e-4 && to.normalize().dot(way) >= cos && c.hit.add(e.getId())
+						&& GhostRiderCombat.strike(p, e, p.position(), GhostRiderConfig.RIDE_LASH_DAMAGE, 0.7, 0.2, 3)) {
+					hitSound(p, e.position());
+				}
+			}
+		}
+		if (c.buffered && age >= GhostRiderConfig.LASH_NEXT[0]) {
+			startRideLash(p, rideSide(p, c), now);
+		} else if (age > GhostRiderConfig.LASH_NEXT[0] + GhostRiderConfig.LASH_WINDOW) {
+			COMBOS.remove(p.getUUID());
+		}
+	}
+
 	private static void tickCombo(ServerPlayer p, Combo c, long now) {
+		if (c.ride) {
+			tickRideLash(p, c, now);
+			return;
+		}
 		long age = now - c.at;
 		if (!c.landed && age >= GhostRiderConfig.LASH_HIT_TICK[c.step]) {
 			c.landed = true;
@@ -389,7 +457,8 @@ public final class GhostRiderChain {
 			return;
 		}
 		h.lostSight = p.hasLineOfSight(t) ? 0 : h.lostSight + 1;
-		int hold = t instanceof Player ? GhostRiderConfig.HOOK_HOLD_TICKS_PLAYER : GhostRiderConfig.HOOK_HOLD_TICKS;
+		boolean drag = GhostRiderAbilities.riding(p);
+		int hold = t instanceof Player ? GhostRiderConfig.HOOK_HOLD_TICKS_PLAYER : drag ? GhostRiderConfig.DRAG_TICKS : GhostRiderConfig.HOOK_HOLD_TICKS;
 		if (h.lostSight > GhostRiderConfig.HOOK_LOST_SIGHT_TICKS || h.mode == GhostRiderState.HOOK_HELD && now - h.caughtAt > hold) {
 			endHook(p, h, GhostRiderState.ANIM_NONE);
 			return;
@@ -404,6 +473,11 @@ public final class GhostRiderChain {
 		long age = now - h.modeAt;
 		switch (h.mode) {
 			case GhostRiderState.HOOK_HELD -> {
+				if (drag) {
+					drag(p, t, now);
+					h.lastFree = t.position();
+					return;
+				}
 				Vec3 want = p.position().add(GhostRiderAbilities.flatLook(p).scale(3.0));
 				Vec3 d = want.subtract(t.position());
 				double most = t instanceof Player ? 1.2 * GhostRiderConfig.HOOK_PLAYER_FACTOR : 1.2;
@@ -429,6 +503,28 @@ public final class GhostRiderChain {
 			}
 			case GhostRiderState.HOOK_SWING -> swing(p, h, age, now);
 			default -> {
+			}
+		}
+	}
+
+	/** Towed behind the Hell Cycle along the ground, scraped raw while it moves. */
+	private static void drag(ServerPlayer p, LivingEntity t, long now) {
+		Vec3 back = Vec3.directionFromRotation(0f, p.getVehicle().getYRot()).scale(-GhostRiderConfig.DRAG_BEHIND);
+		Vec3 d = p.position().add(back).subtract(t.position());
+		double most = GhostRiderConfig.DRAG_SPEED_MAX * (t instanceof Player ? GhostRiderConfig.HOOK_PLAYER_FACTOR : 1.0);
+		Vec3 v = new Vec3(d.x, 0, d.z).scale(0.4);
+		v = v.length() > most ? v.normalize().scale(most) : v;
+		// over what it is dragged against, up to his height, otherwise along the ground
+		double y = t.horizontalCollision && d.lengthSqr() > 4.0 ? 0.42 : d.y > 2.0 ? Math.min(0.6, d.y * 0.2) : Math.min(0.0, t.getDeltaMovement().y);
+		t.setDeltaMovement(v.x, y, v.z);
+		t.hurtMarked = true;
+		if (v.length() > 0.25) {
+			ServerLevel level = GhostRiderAbilities.level(p);
+			level.sendParticles(GhostRider.flame(p), t.getX(), t.getY() + 0.1, t.getZ(), 2, 0.25, 0.05, 0.25, 0.02);
+			level.sendParticles(ParticleTypes.CRIT, t.getX(), t.getY() + 0.1, t.getZ(), 2, 0.2, 0.05, 0.2, 0.2);
+			if (now % 10 == 0) {
+				GhostRiderCombat.strike(p, t, p.position(), GhostRiderConfig.DRAG_DAMAGE, 0.0, 0.0, 2);
+				hitSound(p, t.position());
 			}
 		}
 	}

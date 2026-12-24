@@ -39,6 +39,10 @@ public final class GhostRiderState {
 	public static final int ANIM_DEFLECT = 31;
 	/** v0.18.11 Judgement Day: the chains called up. */
 	public static final int ANIM_JUDGEMENT = 32;
+	/** On the Hell Cycle: the chain out to the right, to the left; the drift. */
+	public static final int ANIM_RIDE_LASH_RIGHT = 33;
+	public static final int ANIM_RIDE_LASH_LEFT = 34;
+	public static final int ANIM_DRIFT = 35;
 
 	/** {@link #hookMode}: nothing / on the chain / hauled overhead (G down again) / swung round. */
 	public static final int HOOK_NONE = 0, HOOK_HELD = 1, HOOK_HAUL = 2, HOOK_SLAM = 3, HOOK_SWING = 4;
