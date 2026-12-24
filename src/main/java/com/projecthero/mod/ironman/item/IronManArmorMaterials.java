@@ -53,6 +53,21 @@ public final class IronManArmorMaterials {
 	public static final Holder<ArmorMaterial> MARK_8 = register("mark_8", hclb(3, 8, 6, 3), // v0.17.7 (user-approved balance: on par with a 50%-rage Hulk): 3/8/6/3 t2 (was 5/10/8/5 t5)
 			15, SoundEvents.ARMOR_EQUIP_NETHERITE, 2.0f, 0.25f);
 
+	/** v0.18.11 Era III: one material per suit, numbers from {@code EraThree}; the vanilla layer is the look's. */
+	private static final Map<String, Holder<ArmorMaterial>> ERA_THREE = new java.util.LinkedHashMap<>();
+	static {
+		for (String id : com.projecthero.mod.ironman.suit.EraThree.SUITS) {
+			var d = com.projecthero.mod.ironman.suit.EraThree.def(id);
+			ERA_THREE.put(id, register(id, hclb(d.armour()[0], d.armour()[1], d.armour()[2], d.armour()[3]), 15,
+					SoundEvents.ARMOR_EQUIP_NETHERITE, d.toughness(), 0.175f, Items.NETHERITE_INGOT,
+					List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(d.look())))));
+		}
+	}
+
+	public static Holder<ArmorMaterial> eraThree(String suitId) {
+		return ERA_THREE.get(suitId);
+	}
+
 	/** v0.16.1: defence per piece in the order the user writes it -- helmet / chestplate / leggings / boots. */
 	private static Map<ArmorItem.Type, Integer> hclb(int helmet, int chest, int legs, int boots) {
 		return Map.of(ArmorItem.Type.HELMET, helmet, ArmorItem.Type.CHESTPLATE, chest, ArmorItem.Type.LEGGINGS, legs,

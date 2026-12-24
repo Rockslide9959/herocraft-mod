@@ -1377,8 +1377,13 @@ public final class EraTwoMk6Moves {
 
 	/** The sentry's Repulsor Blast at {@code t} from {@code origin} (the sentry draws the beam): {@link #REPULSOR_DAMAGE}, credited to its owner. */
 	public static void sentryRepulsor(ServerPlayer owner, Vec3 origin, LivingEntity t) {
+		sentryRepulsor(owner, origin, t, REPULSOR_DAMAGE);
+	}
+
+	/** v0.18.11: the same shot with another suit's damage (the Era III sentries). */
+	public static void sentryRepulsor(ServerPlayer owner, Vec3 origin, LivingEntity t, float damage) {
 		Vec3 end = EraOneMk34Access.centre(t);
-		if (EraOneMk34Access.hit(owner, t, REPULSOR_DAMAGE)) {
+		if (EraOneMk34Access.hit(owner, t, damage)) {
 			EraOneMk34Access.shove(t, origin, REPULSOR_KNOCK, 0.2);
 		}
 		owner.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 10, 0.3, 0.3, 0.3, 0.05);
@@ -1390,12 +1395,17 @@ public final class EraTwoMk6Moves {
 	 * Returns the rockets launched. Public for the tests.
 	 */
 	public static int sentryRockets(ServerPlayer owner, Vec3 origin, Vec3 right, LivingEntity t) {
+		return sentryRockets(owner, origin, right, t, ROCKET_DAMAGE);
+	}
+
+	/** v0.18.11: the same volley with another suit's damage a rocket (the Era III sentries). */
+	public static int sentryRockets(ServerPlayer owner, Vec3 origin, Vec3 right, LivingEntity t, float damage) {
 		ServerLevel level = owner.serverLevel();
 		for (int i = 0; i < ROCKET_COUNT; i++) {
 			Vec3 from = origin.add(right.scale(i % 2 == 0 ? 0.35 : -0.35)).add(0, 0.25 + 0.1 * (i / 2), 0);
 			Vec3 at = EraOneMk34Access.centre(t).subtract(from).normalize();
 			Vec3 dir = at.add(right.scale((i % 2 == 0 ? 0.08 : -0.08) * (1 + i / 2))).add(0, 0.08, 0).normalize();
-			IronManMissileEntity m = EraOneMk34Access.missile(owner, from, dir, ROCKET_SPEED, ROCKET_DAMAGE, 0f, 0f).withExactBlast()
+			IronManMissileEntity m = EraOneMk34Access.missile(owner, from, dir, ROCKET_SPEED, damage, 0f, 0f).withExactBlast()
 					.withoutTerrain().ignoringIframes();
 			m.setPos(from.x, from.y, from.z);
 			m.setDeltaMovement(dir.scale(ROCKET_SPEED));

@@ -603,6 +603,10 @@ public final class IronManSuitCall {
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
+			if (EraThree.is(suitId) && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-C list
+				return;
+			}
 			// v0.17.7 (user): a Micro-Repeaters pick -- that suit's youngest sentry comes back as twelve parts
 			for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : MicroRepeaterCall.sentries(player)) {
 				if (s.suitId().equals(suitId)) {

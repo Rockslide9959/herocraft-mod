@@ -1,0 +1,311 @@
+package com.projecthero.mod.ironman.suit;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.data.StarkSentryRegistry;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.network.IronManSuitListPayload;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11 Era III (user: "when the armour is put into sentry mode then the player can call it to their location without any stark
+ * gear"): the C call. With no Iron Man armour on, tap C and the Era III suit you parked last flies to you, lands in front of you, opens
+ * and you walk in; hold C with two or more parked to choose from the list. Within {@link EraThree#CALL_NEAR} blocks it simply flies
+ * over; from further (a loaded chunk or not) it takes {@link EraThree#callTicks} and drops in from the sky. Same dimension only.
+ *
+ * <p>The suit stays a standing sentry until the moment it arrives (its chunk is held by a short ticket), so logging out, dying or
+ * changing dimension on the way just calls the trip off: nothing is ever in limbo.
+ */
+public final class EraThreeCall {
+	/** Ticks a far suit has to turn up once its chunk is asked for. */
+	private static final int LOCATE_TICKS = 120;
+
+	/** A far suit on its way (ids and numbers only). */
+	private record Trip(UUID sentry, String suitId, BlockPos pos, double distance, long start, long arriveAt) {
+	}
+
+	/** One suit that could be called: loaded ({@code sentry}) or known from the registry only. */
+	private record Parked(IronManSentryEntity sentry, UUID id, String suitId, BlockPos pos, double distance) {
+	}
+
+	private static final Map<UUID, Trip> TRIPS = new HashMap<>();
+	/** When C went down (only while two or more suits are out and a hold would open the list). */
+	private static final Map<UUID, Long> HOLDS = new HashMap<>();
+
+	private EraThreeCall() {
+	}
+
+	public static void initialize() {
+		ServerTickEvents.END_SERVER_TICK.register(EraThreeCall::serverTick);
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			TRIPS.remove(handler.getPlayer().getUUID());
+			HOLDS.remove(handler.getPlayer().getUUID());
+		});
+	}
+
+	public static void clearSessionState() {
+		TRIPS.clear();
+		HOLDS.clear();
+	}
+
+	public static boolean onItsWay(ServerPlayer p) {
+		return TRIPS.containsKey(p.getUUID());
+	}
+
+	// ------------------------------------------------------------------ the key
+
+	/** C with no Iron Man armour on (never sneaking). True when the call took the key. */
+	public static boolean key(ServerPlayer p, boolean pressed) {
+		if (!pressed) {
+			if (HOLDS.remove(p.getUUID()) == null) {
+				return false;
+			}
+			callNewest(p);
+			return true;
+		}
+		if (p.isShiftKeyDown() || !TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p) || IronManSuitUpManager.inTransition(p)) {
+			return false;
+		}
+		if (onItsWay(p) || arriving(p)) {
+			say(p, ChatFormatting.AQUA, "on_its_way");
+			return true;
+		}
+		List<Parked> out = parked(p);
+		if (out.isEmpty()) {
+			for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
+				if (EraThree.is(e.suitId()) && e.dimension() != p.level().dimension()) {
+					say(p, ChatFormatting.RED, "other_dimension", name(e.suitId()));
+					break;
+				}
+			}
+			return false; // C's other uses still run
+		}
+		if (out.size() > 1) {
+			HOLDS.put(p.getUUID(), p.level().getGameTime()); // a tap calls the last one, a hold opens the list
+			return true;
+		}
+		call(p, out.get(0));
+		return true;
+	}
+
+	private static void callNewest(ServerPlayer p) {
+		List<Parked> out = parked(p);
+		for (Parked s : out) {
+			if (s.sentry() == null || refusal(s.sentry(), s.distance()) == null) {
+				call(p, s);
+				return;
+			}
+		}
+		if (!out.isEmpty()) {
+			call(p, out.get(0)); // says why not
+		}
+	}
+
+	/** The list's pick. */
+	public static void callSuit(ServerPlayer p, String suitId) {
+		if (!TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p) || IronManSuitUpManager.inTransition(p) || onItsWay(p) || arriving(p)) {
+			return;
+		}
+		for (Parked s : parked(p)) {
+			if (s.suitId().equals(suitId)) {
+				call(p, s);
+				return;
+			}
+		}
+	}
+
+	/** The player's parked Era III suits in this dimension: loaded ones first (parked last = first), then the unloaded ones. */
+	private static List<Parked> parked(ServerPlayer p) {
+		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
+				s -> EraThree.is(s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
+						&& s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy()));
+		loaded.sort(Comparator.comparingInt(s -> s.tickCount));
+		List<Parked> out = new ArrayList<>();
+		for (IronManSentryEntity s : loaded) {
+			out.add(new Parked(s, s.getUUID(), s.suitId(), s.blockPosition(), s.position().distanceTo(p.position())));
+		}
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
+			if (EraThree.is(e.suitId()) && e.dimension() == p.level().dimension() && p.serverLevel().getEntity(e.sentry()) == null) {
+				out.add(new Parked(null, e.sentry(), e.suitId(), e.pos(), Math.sqrt(e.pos().distSqr(p.blockPosition()))));
+			}
+		}
+		return out;
+	}
+
+	private static boolean arriving(ServerPlayer p) {
+		return !p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
+				s -> s.isOwner(p) && !s.isRemoved() && s.calledIn()).isEmpty();
+	}
+
+	/** Why this suit can't come (a message key), or null when it can. */
+	private static String refusal(IronManSentryEntity s, double distance) {
+		if (s.integrity() <= 0f) {
+			return "wrecked";
+		}
+		float share = s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId()));
+		return !s.powered() || share < EraThree.callCost(distance) ? "low_charge" : null;
+	}
+
+	private static void sayRefusal(ServerPlayer p, String why, String suitId, double distance) {
+		if ("low_charge".equals(why)) {
+			say(p, ChatFormatting.RED, why, name(suitId), Math.round(EraThree.callCost(distance) * 100f));
+		} else {
+			say(p, ChatFormatting.RED, why, name(suitId));
+		}
+	}
+
+	private static void call(ServerPlayer p, Parked s) {
+		if (s.sentry() != null) {
+			String why = refusal(s.sentry(), s.distance());
+			if (why != null) {
+				sayRefusal(p, why, s.suitId(), s.distance());
+				return;
+			}
+			if (s.distance() <= EraThree.CALL_NEAR) {
+				s.sentry().callTo(p, EraThree.callCost(s.distance()));
+				say(p, ChatFormatting.AQUA, "coming", name(s.suitId()));
+				return;
+			}
+		}
+		long now = p.level().getGameTime();
+		int ticks = EraThree.callTicks(s.distance());
+		ticket(p.serverLevel(), s.pos());
+		TRIPS.put(p.getUUID(), new Trip(s.id(), s.suitId(), s.pos(), s.distance(), now, now + ticks));
+		say(p, ChatFormatting.AQUA, "coming_far", name(s.suitId()), (int) s.distance(), (ticks + 19) / 20);
+	}
+
+	private static void ticket(ServerLevel level, BlockPos pos) {
+		ChunkPos cp = new ChunkPos(pos);
+		level.getChunkSource().addRegionTicket(MicroRepeaterCall.SENTRY_TICKET, cp, 2, cp);
+	}
+
+	// ------------------------------------------------------------------ tick
+
+	private static void serverTick(MinecraftServer server) {
+		if (!HOLDS.isEmpty()) {
+			for (Iterator<Map.Entry<UUID, Long>> it = HOLDS.entrySet().iterator(); it.hasNext(); ) {
+				Map.Entry<UUID, Long> e = it.next();
+				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+				if (p == null || !p.isAlive() || IronManArmor.wearingAnyIronMan(p)) {
+					it.remove();
+				} else if (p.level().getGameTime() - e.getValue() >= EraThree.CALL_HOLD_TICKS) {
+					it.remove();
+					openList(p);
+				}
+			}
+		}
+		if (!TRIPS.isEmpty()) {
+			for (UUID id : new ArrayList<>(TRIPS.keySet())) {
+				ServerPlayer p = server.getPlayerList().getPlayer(id);
+				if (p == null) {
+					TRIPS.remove(id);
+				} else {
+					tickTrip(p);
+				}
+			}
+		}
+	}
+
+	/** One tick of a far call. Public for the gametests (their mock players are not on the server's list). */
+	public static void tickTrip(ServerPlayer p) {
+		Trip t = TRIPS.get(p.getUUID());
+		if (t == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		if (!p.isAlive() || IronManArmor.wearingAnyIronMan(p)) {
+			TRIPS.remove(p.getUUID());
+			return;
+		}
+		StarkSentryRegistry.Entry known = null;
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
+			if (e.sentry().equals(t.sentry())) {
+				known = e;
+			}
+		}
+		if (known != null && known.dimension() != level.dimension()) {
+			TRIPS.remove(p.getUUID()); // the player went through a portal: the suit stays where it is
+			say(p, ChatFormatting.RED, "other_dimension", name(t.suitId()));
+			return;
+		}
+		long waited = level.getGameTime() - t.start();
+		if (waited % 40 == 39) {
+			ticket(level, t.pos());
+		}
+		if (level.getEntity(t.sentry()) instanceof IronManSentryEntity s && !s.isRemoved()) {
+			String why = refusal(s, t.distance());
+			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
+				TRIPS.remove(p.getUUID());
+				sayRefusal(p, why == null ? "lost" : why, t.suitId(), t.distance());
+			} else if (level.getGameTime() >= t.arriveAt()) {
+				TRIPS.remove(p.getUUID());
+				IronManSentryEntity.dropIn(p, s, EraThree.callCost(t.distance()));
+			}
+			return;
+		}
+		if (waited >= LOCATE_TICKS) {
+			TRIPS.remove(p.getUUID());
+			ChunkPos cp = new ChunkPos(t.pos());
+			if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) {
+				StarkSentryRegistry.get(p.getServer()).remove(t.sentry()); // its chunk is here and it isn't: a stale record
+			}
+			say(p, ChatFormatting.RED, "lost", name(t.suitId()));
+		}
+	}
+
+	// ------------------------------------------------------------------ the list
+
+	/** The hold-C list: one card per parked suit, with its distance and charge (-1 = not known until its chunk loads). */
+	public static List<IronManSuitListPayload.Option> options(ServerPlayer p) {
+		List<IronManSuitListPayload.Option> out = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		for (Parked s : parked(p)) {
+			if (seen.add(s.suitId())) {
+				IronManSentryEntity e = s.sentry();
+				out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
+						e == null ? -1f : e.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())),
+						e == null ? -1f : e.integrity() / IronManEnergy.maxIntegrity(s.suitId()), (int) s.distance()));
+			}
+		}
+		return out;
+	}
+
+	private static void openList(ServerPlayer p) {
+		List<IronManSuitListPayload.Option> options = options(p);
+		if (!options.isEmpty() && ServerPlayNetworking.canSend(p, IronManSuitListPayload.TYPE)) {
+			ServerPlayNetworking.send(p, new IronManSuitListPayload(options));
+		}
+	}
+
+	private static Component name(String suitId) {
+		IronManSuit suit = IronManSuits.byId(suitId);
+		return suit == null ? Component.literal(suitId) : Component.translatable(suit.nameKey());
+	}
+
+	private static void say(ServerPlayer p, ChatFormatting colour, String key, Object... args) {
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.era3_call." + key, args).withStyle(colour), true);
+	}
+}

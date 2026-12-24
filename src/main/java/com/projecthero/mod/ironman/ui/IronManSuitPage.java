@@ -44,7 +44,8 @@ public final class IronManSuitPage {
 	private static final Set<String> TAP_LIKE_HOLDS = Set.of(EraOneMk7Moves.SENTRY_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.C_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.COMBO_ID, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.GRAB_ID,
 			"e1mk1_smoke_screen", EraOneMk2Moves.POUND_ID, EraOneMk3Moves.RAM_ID, EraOneMk2Moves.SWING_ID,
 			com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.SMOKE_ID, EraOneMk4Moves.SONAR_ID, EraTwoMk6Moves.RAM_ID,
-			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID); // v0.17.7: + the Mk VIII's C and Z
+			EraTwoMk8Moves.ZERO_G_ID, EraTwoMk8Moves.WEAPON_ID,
+			com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID); // v0.18.11 // v0.17.7: + the Mk VIII's C and Z
 	/** Suits with an extra HUD meter of their own ({@code projecthero.ironman_page.<suit>.hud}). */
 	private static final Set<String> HUD_EXTRA = Set.of("mark_9", "mark_6", "mark_vii", "mark_8", "mark_v", "mark_1_v2", "mark_1", "mark_iii", "mark_4",
 			"mark_2"); // v0.17.7: mark_1 = HEAT, mark_iii = OIL (round 3), mark_2 = BOOST / OVERCHARGE / marks
@@ -86,7 +87,7 @@ public final class IronManSuitPage {
 			}
 		}
 		for (IronManSuit s : IronManSuits.all()) {
-			if (!out.contains(s)) {
+			if (!out.contains(s) && !com.projecthero.mod.ironman.suit.EraThree.hidden(s.id())) { // v0.18.11: Era III last, unless this install holds it back
 				out.add(s);
 			}
 		}
@@ -95,10 +96,14 @@ public final class IronManSuitPage {
 
 	// ------------------------------------------------------------------ the page
 
+	private static String era(IronManSuit suit) {
+		return suit.eraOne() ? "era1" : com.projecthero.mod.ironman.suit.EraThree.is(suit.id()) ? "era3" : "era2";
+	}
+
 	/** The era line and the short intro. */
 	public static List<Component> intro(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		out.add(Component.translatable(P + "era." + (suit.eraOne() ? "era1" : "era2")).withStyle(ChatFormatting.DARK_AQUA));
+		out.add(Component.translatable(P + "era." + era(suit)).withStyle(ChatFormatting.DARK_AQUA));
 		out.add(Component.translatable(P + suit.id() + ".lore").withStyle(ChatFormatting.GRAY));
 		return out;
 	}
@@ -110,14 +115,14 @@ public final class IronManSuitPage {
 		head(out, "stats");
 		out.addAll(stats(suit));
 		head(out, "keys");
-		para(out, P + "keys.intro." + (suit.eraOne() ? "era1" : "era2"));
+		para(out, P + "keys.intro." + era(suit));
 		out.addAll(moves(suit, k));
 		head(out, "passives");
 		out.addAll(passives(suit));
 		head(out, "obtain");
 		para(out, P + suit.id() + ".obtain");
 		head(out, "wear");
-		para(out, P + "wear." + (suit.eraOne() ? "era1" : "era2"));
+		para(out, P + "wear." + era(suit));
 		para(out, P + suit.id() + ".wear");
 		head(out, "hud");
 		out.addAll(hud(suit));
@@ -306,6 +311,18 @@ public final class IronManSuitPage {
 							stats(0f, EraTwoMk8Moves.OVERLOAD_COOLDOWN_TICKS, EraTwoMk8Moves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + EraTwoMk8Moves.OVERLOAD_ID);
 					sentryLines(out, label, "e2mk8_sentry"); // v0.17.7 (user): Shift + hold C = Sentry Mode
+				} else if (com.projecthero.mod.ironman.suit.EraThree.is(suit.id())) {
+					// v0.18.11 Era III: C held 1 s = Reactor Overload; Shift + hold C = Sentry Mode with the suit's own job; then the C call
+					String overload = com.projecthero.mod.ironman.ability.era1.EraThreeCommon.overloadId(suit.id());
+					line(out, Component.translatable(P + "move.hold", label).getString(), Component.translatable("hud.projecthero.ironman.comic." + overload),
+							stats(0f, com.projecthero.mod.ironman.ability.era1.EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraThreeCommon.OVERLOAD_ENERGY, 0f, false),
+							"projecthero.guide.iron_man.comic." + overload);
+					line(out, Component.translatable(P + "move.shift_hold_s", label,
+							String.format(java.util.Locale.ROOT, "%.1f", com.projecthero.mod.ironman.ability.era1.SentryShiftC.HOLD_TICKS / 20f)).getString(),
+							Component.translatable(P + "move.sentry_mode"), Component.translatable(P + "move.free").getString(),
+							P + "move." + suit.id() + "_sentry.desc");
+					line(out, Component.translatable(P + "move.unsuited", label).getString(), Component.translatable(P + "move.era3_call"),
+							Component.translatable(P + "move.era3_call_cost").getString(), P + "move.era3_call.desc");
 				} else if (EraTwoMk9Moves.SUIT.equals(suit.id())) {
 					// v0.17.7 (user): the Mk IX's C held 1 s = the same Reactor Overload (its own cooldown / energy, EraTwoMk9Moves)
 					line(out, Component.translatable(P + "move.hold", label).getString(),
@@ -390,6 +407,10 @@ public final class IronManSuitPage {
 			case EraTwoMk6Moves.RAM_ID -> { // v0.17.7 (user): the Mk VI's C tap keeps its own cooldown / energy
 				cd = EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS;
 				cost = EraTwoMk6Moves.TURBO_RAM_ENERGY;
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID -> { // v0.18.11: the dome keeps its own cooldown / energy
+				cd = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.DOME_COOLDOWN_TICKS;
+				cost = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.DOME_ENERGY;
 			}
 			case EraOneMk7Moves.SENTRY_ID -> { // v0.17.7 (user): the Mk VII's C tap (Sentry Mode) is free, no cooldown
 				cd = 0;
@@ -494,7 +515,7 @@ public final class IronManSuitPage {
 		}
 		String s = stats(m.damage(), cd, cost, IronManComicKit.energyPerSecond(m.id()),
 				m.input() == IronManComicKit.Input.HOLD && !TAP_LIKE_HOLDS.contains(m.id())
-						&& !m.id().matches("im[236789]_(repulsor|wheel)")); // v0.17.7 unified kit: tap R / Shift+V read as taps
+						&& !m.id().matches("im([236789]|1[1-5])_(repulsor|wheel)")); // v0.17.7 unified kit: tap R / Shift+V read as taps
 		// v0.17.7 (user) Mk VI: the no-cooldown weapons' fire-rate floor, the charge, the pierce
 		// (v0.17.7 Mk VI round: the Mk VI Repulsor has a real 0.3 s cooldown now, shown with the stats)
 		if (EraTwoMk6Moves.UNIBEAM_ID.equals(m.id())) { // v0.17.7 Mk VI round (user): overheats after 6 s, 5 s lockout

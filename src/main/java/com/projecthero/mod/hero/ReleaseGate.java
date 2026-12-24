@@ -76,6 +76,11 @@ public final class ReleaseGate {
 	 * Guidebook chapter is hidden.
 	 */
 	public static final String ANT_MAN = "ant_man";
+	/**
+	 * v0.18.11: the Iron Man Era III suits (the Sentry Age, {@code EraThree}), held back while they wear the Mk VI's body: no
+	 * blueprint, no Workbench tab, no recipes, no Guidebook pages, not in the creative tab or JEI. A worn suit still works.
+	 */
+	public static final String SENTRY_AGE = "sentry_age";
 
 	/**
 	 * v0.18.7 release: whole events/bosses held back (user: ship everything "except Doctor Doom and his Doomsday Clock event and
@@ -87,7 +92,7 @@ public final class ReleaseGate {
 	 * ({@link #hiddenFeatureItems}); their Guidebook chapters and the four Viltrum sections of the Space chapter are hidden.
 	 * Registries are untouched, so a world that already has any of it still loads.
 	 */
-	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES, ANT_MAN);
+	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES, ANT_MAN, SENTRY_AGE);
 
 	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
 	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion",
@@ -166,6 +171,9 @@ public final class ReleaseGate {
 		}
 		if (all || hidesFeature(ANT_MAN)) {
 			com.projecthero.mod.antman.AntManItems.addToCreativeTab((stack, visibility) -> out.add(stack)); // v0.18.11
+		}
+		if (all || hidesFeature(SENTRY_AGE)) {
+			com.projecthero.mod.ironman.item.IronManItems.eraThreeItems().forEach(item -> out.add(new ItemStack(item))); // v0.18.11
 		}
 		return out;
 	}

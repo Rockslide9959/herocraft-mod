@@ -226,7 +226,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	private void renderEraTabs(GuiGraphics g, int x, int y, int mx, int my) {
 		for (int i = 0; i < StarkWorkbench.ERA_COUNT; i++) {
 			Rect r = IronManUiLayout.fabEraTab(i);
-			boolean live = i < StarkWorkbench.LIVE_ERAS;
+			boolean live = i < StarkWorkbench.liveEras();
 			boolean sel = era == i + 1;
 			boolean hover = live && in(r, mx, my, x, y);
 			g.fill(x + r.x(), y + r.y(), x + r.right(), y + r.bottom(), sel ? 0xF0123040 : hover ? 0xF0102230 : 0xD0080E14);
@@ -276,7 +276,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		String head = Component.translatable("screen.projecthero.stark_workbench.suits").getString().toUpperCase(Locale.ROOT);
 		g.drawString(font, IronManGui.fit(font, head, IronManUiLayout.FAB_LIST_W - 8), x + IronManUiLayout.FAB_LIST_X + 4,
 				y + IronManUiLayout.FAB_LIST_Y + 3, IronManGui.CYAN_DIM, false);
-		if (era > StarkWorkbench.LIVE_ERAS) {
+		if (era > StarkWorkbench.liveEras()) {
 			return;
 		}
 		List<String> list = listed();
@@ -352,7 +352,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		}
 		g.fill(x0 + w / 2 - 16, y0 + h - 8, x0 + w / 2 + 16, y0 + h - 6, IronManGui.alpha(IronManGui.CYAN_DIM, 0.8f));
 		g.fill(x0 + w / 2 - 10, y0 + h - 9, x0 + w / 2 + 10, y0 + h - 8, IronManGui.CYAN);
-		if (era > StarkWorkbench.LIVE_ERAS) {
+		if (era > StarkWorkbench.liveEras()) {
 			Component soon = Component.translatable("screen.projecthero.stark_workbench.coming_soon");
 			List<FormattedCharSequence> lines = font.split(soon, w - 12);
 			int ty = y0 + h / 2 - lines.size() * 5;
@@ -493,7 +493,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	}
 
 	private void renderToggles(GuiGraphics g, int x, int y, int mx, int my) {
-		if (era > StarkWorkbench.LIVE_ERAS || browseSuit == null) {
+		if (era > StarkWorkbench.liveEras() || browseSuit == null) {
 			return;
 		}
 		IronManSuit suit = IronManSuits.byId(browseSuit);
@@ -519,7 +519,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 	private void renderStats(GuiGraphics g, int x, int y, int mx, int my) {
 		IronManSuit suit = IronManSuits.byId(browseSuit);
-		float[] bars = suit != null && era <= StarkWorkbench.LIVE_ERAS ? StarkWorkbench.statBars(suit) : new float[4];
+		float[] bars = suit != null && era <= StarkWorkbench.liveEras() ? StarkWorkbench.statBars(suit) : new float[4];
 		int rx = x + IronManUiLayout.FAB_RIGHT_X + 4;
 		int bw = IronManUiLayout.FAB_RIGHT_W - 8 - IronManUiLayout.FAB_STAT_LABEL_W;
 		for (int i = 0; i < 4; i++) {
@@ -544,7 +544,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		int bx = x + IronManUiLayout.FAB_BOX_X;
 		int by = y + IronManUiLayout.FAB_BOX_Y;
 		int tw = IronManUiLayout.FAB_BOX_W - 8;
-		if (era > StarkWorkbench.LIVE_ERAS || browseSuit == null) {
+		if (era > StarkWorkbench.liveEras() || browseSuit == null) {
 			return;
 		}
 		Rect more = IronManUiLayout.fabMore();
@@ -645,7 +645,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		}
 		Component pieceWhy;
 		FabricationRecipe r = recipe();
-		if (era > StarkWorkbench.LIVE_ERAS || browseSuit == null) {
+		if (era > StarkWorkbench.liveEras() || browseSuit == null) {
 			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.why.nothing");
 		} else if (StarkWorkbench.status(stark(), browseSuit) == StarkWorkbench.Status.LOCKED) {
 			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.locked_hint", suitName(IronManItems.prerequisiteSuit(browseSuit)));
@@ -817,12 +817,12 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		for (int i = 0; i < StarkWorkbench.ERA_COUNT; i++) {
 			if (in(IronManUiLayout.fabEraTab(i), mouseX, mouseY, x, y)) {
 				renderWrapped(g, List.of(Component.translatable("screen.projecthero.stark_workbench.era", ERA_NUM[i]),
-						Component.translatable(i < StarkWorkbench.LIVE_ERAS ? "screen.projecthero.stark_workbench.era_live." + (i + 1)
+						Component.translatable(i < StarkWorkbench.liveEras() ? "screen.projecthero.stark_workbench.era_live." + (i + 1)
 								: "screen.projecthero.stark_workbench.coming_soon").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
 				return;
 			}
 		}
-		if (era <= StarkWorkbench.LIVE_ERAS) {
+		if (era <= StarkWorkbench.liveEras()) {
 			List<String> list = listed();
 			for (int row = 0; row + listScroll < list.size(); row++) {
 				Rect r = IronManUiLayout.fabListRow(row);
@@ -984,7 +984,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		int x = leftPos;
 		int y = topPos;
 		if (button == 0) {
-			for (int i = 0; i < StarkWorkbench.LIVE_ERAS; i++) {
+			for (int i = 0; i < StarkWorkbench.liveEras(); i++) {
 				if (in(IronManUiLayout.fabEraTab(i), mx, my, x, y)) {
 					if (era != i + 1) {
 						era = i + 1;
@@ -995,12 +995,12 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 					return true;
 				}
 			}
-			for (int i = StarkWorkbench.LIVE_ERAS; i < StarkWorkbench.ERA_COUNT; i++) {
+			for (int i = StarkWorkbench.liveEras(); i < StarkWorkbench.ERA_COUNT; i++) {
 				if (in(IronManUiLayout.fabEraTab(i), mx, my, x, y)) {
 					return true; // locked: "coming soon" (tooltip)
 				}
 			}
-			if (era <= StarkWorkbench.LIVE_ERAS) {
+			if (era <= StarkWorkbench.liveEras()) {
 				List<String> list = listed();
 				for (int row = 0; row + listScroll < list.size(); row++) {
 					Rect r = IronManUiLayout.fabListRow(row);

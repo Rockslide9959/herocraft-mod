@@ -7,6 +7,8 @@ import java.util.Map;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
+import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
+import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 
 import net.minecraft.world.item.Item;
@@ -355,6 +357,17 @@ public final class IronManComicKit {
 				armouryZ("mark_9"), armouryV("mark_9"),
 				// C: tap Heat Dump, hold Reactor Overload; Shift + hold C Sentry Mode
 				reg(new Move(EraTwoMk9Moves.C_ID, Input.HOLD, 0, EraTwoMk9Moves.DUMP_BASE_DAMAGE, Items.BLAZE_ROD, EraTwoMk9Moves.DUMP_ID)));
+
+		// MK XI SENTINEL (mark_11): v0.18.11 Era III, the Sentry Age (EraThreeSentinel). G Bulwark Bash / Guardian's Challenge, X Shield
+		// Charge / Guardian Leap, C tap Aegis Dome / hold Reactor Overload (both pay their own), Shift + hold C Sentry Mode
+		en(tap(EraThreeSentinel.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_11", armouryR("mark_11"),
+				key(en(tap(EraThreeSentinel.BASH_ID, EraThreeSentinel.BASH_COOLDOWN_TICKS, EraThreeSentinel.BASH_DAMAGE, Items.SHIELD), EraThreeSentinel.BASH_ENERGY),
+						en(tap(EraThreeSentinel.CHALLENGE_ID, EraThreeSentinel.CHALLENGE_COOLDOWN_TICKS, EraThreeSentinel.CHALLENGE_DAMAGE, Items.BELL), EraThreeSentinel.CHALLENGE_ENERGY)),
+				key(en(tap(EraThreeSentinel.CHARGE_ID, EraThreeSentinel.CHARGE_COOLDOWN_TICKS, EraThreeSentinel.CHARGE_DAMAGE, Items.IRON_BLOCK), EraThreeSentinel.CHARGE_ENERGY),
+						en(tap(EraThreeSentinel.LEAP_ID, EraThreeSentinel.LEAP_COOLDOWN_TICKS, EraThreeSentinel.LEAP_DAMAGE, Items.GOLDEN_APPLE), EraThreeSentinel.LEAP_ENERGY)),
+				armouryZ("mark_11"), armouryV("mark_11"),
+				reg(new Move(EraThreeSentinel.C_ID, Input.HOLD, 0, 0f, Items.BEACON, EraThreeSentinel.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

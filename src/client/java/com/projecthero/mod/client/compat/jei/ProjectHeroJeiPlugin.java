@@ -435,6 +435,23 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addItemStackInfo(inferno, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.heat"),
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_9.passives"));
+		// v0.18.11 Era III: one info page per Sentry Age suit (moves, Sentry Mode + the C call), one for the two new parts
+		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) {
+			for (String id : com.projecthero.mod.ironman.suit.EraThree.SUITS) {
+				java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
+				for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
+					if (t != net.minecraft.world.item.ArmorItem.Type.BODY) {
+						pieces.add(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.armor(id, t)));
+					}
+				}
+				registration.addItemStackInfo(pieces, net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id),
+						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id + ".sentry"),
+						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.call"));
+			}
+			registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.ARC_REACTOR_MK3),
+					new ItemStack(com.projecthero.mod.ironman.item.IronManItems.AI_CORE)),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.parts"));
+		}
 		// v0.17.7 (user-approved): the Hulkbuster's own moveset and its six parts / Veronica pods
 		java.util.List<ItemStack> buster = new java.util.ArrayList<>();
 		for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
@@ -447,6 +464,9 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 				net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_mark_8.pods"));
 		// v0.17.7 (user, one armour system): every suit's armour, Resistance and integrity, read off its definition
 		for (com.projecthero.mod.ironman.suit.IronManSuit suit : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
+			if (com.projecthero.mod.ironman.suit.EraThree.hidden(suit.id())) {
+				continue; // v0.18.11: Era III held back
+			}
 			java.util.List<ItemStack> pieces = new java.util.ArrayList<>();
 			for (net.minecraft.world.item.ArmorItem.Type t : net.minecraft.world.item.ArmorItem.Type.values()) {
 				if (t != net.minecraft.world.item.ArmorItem.Type.BODY && suit.armor(t) != null) {

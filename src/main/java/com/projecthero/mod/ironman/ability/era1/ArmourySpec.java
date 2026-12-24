@@ -215,6 +215,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 17f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_OIL, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_BLADES, W_SHIELD),
 				120f, 8f, 10f, 15f));
+		// v0.18.11 Era III (docs/IRONMAN_ERA3_PLAN.md) -- MARK 11 SENTINEL: the biggest Energy Shield, 180
+		put(new Spec("mark_11", "im11",
+				18f, 10, 12f,
+				12f, s(8), 30f,
+				20f, s(3), 24f,
+				22f, s(6), 18f,
+				UnibeamKind.VENTED, 18f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
+				180f, 8f, 10f, 16f));
 	}
 
 	private ArmourySpec() {

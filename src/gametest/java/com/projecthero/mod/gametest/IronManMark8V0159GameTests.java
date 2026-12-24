@@ -125,7 +125,7 @@ public class IronManMark8V0159GameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void markEightBlueprintFollowsTheMarkSeven(GameTestHelper h) {
-		h.assertTrue(IronManItems.MARK_ORDER.get(IronManItems.MARK_ORDER.size() - 1).equals(M8), "the Mark 8 ends the track");
+		h.assertTrue(IronManItems.MARK_ORDER.get(9).equals(M8), "the Mark 8 ends Era II (v0.18.11: Era III follows it)");
 		h.assertTrue("mark_9".equals(IronManItems.prerequisiteSuit(M8)), "its prerequisite is the Mk IX Inferno (v0.16.7 Era II order)");
 		h.assertTrue(IronManItems.blueprintFor(M8) == IronManItems.MARK_8_BLUEPRINT, "a Blank Blueprint stamps into the Mark 8 Blueprint");
 		h.assertTrue(IronManItems.MARK_8_BLUEPRINT instanceof BlueprintItem bp && M8.equals(bp.suitId()), "which names the Mark 8");

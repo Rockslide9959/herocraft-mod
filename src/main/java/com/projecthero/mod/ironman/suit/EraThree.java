@@ -1,0 +1,115 @@
+package com.projecthero.mod.ironman.suit;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.projecthero.mod.hero.ReleaseGate;
+
+/**
+ * v0.18.11 Iron Man ERA III, the SENTRY AGE (plan + every move: {@code docs/IRONMAN_ERA3_PLAN.md}). This class is the one place
+ * that says which Era III suits exist, what they look like and every suit-level number (armour, integrity, energy, flight side,
+ * Sentry Mode, the C call). The moves' own numbers are named constants in each suit's moves class ({@code ability.era1.EraThree*}).
+ *
+ * <p>To add the next suit: one {@link #put} line here, its flight line in {@code FlightSpeeds}, its {@code ArmourySpec} row, its kit
+ * in {@code IronManComicKit}, its moves class, its recipes and its texts. Items, blueprint, workbench tab, sentry, call and pages
+ * follow from {@link #SUITS}.
+ *
+ * <p><b>The look</b> (user: "just give them the same model as the Mark 6"): {@link Def#look} is the armour set drawn for the suit --
+ * for now the player-facing Mk VI, whose set id is {@code mark_2}. Changing it changes the model, skin, first-person arms, glow and
+ * sentry body only; item ids, saves and moves never look at it.
+ *
+ * <p>Strings and numbers only: this class is read while items register, so it must never touch an item or a registry.
+ */
+public final class EraThree {
+	public static final String SENTINEL = "mark_11";
+	/** The player-facing Mk VI's armour set (its suit id is {@code mark_2}). */
+	public static final String MK6_LOOK = "mark_2";
+
+	/** How a suit behaves in Sentry Mode. Ranges in blocks, times in ticks. */
+	public record SentryDef(double stayRange, float repulsor, int repulsorTicks, float rocket, int rocketTicks) {
+	}
+
+	/**
+	 * One suit. {@code armour} = helmet / chest / legs / boots; {@code resistance} = the full-suit Resistance level (2 = II);
+	 * {@code melee} = the bare punch bonus.
+	 */
+	public record Def(String id, int mark, int tech, String look, int[] armour, float toughness, int resistance, float integrity,
+			float energy, float regen, float melee, SentryDef sentry) {
+	}
+
+	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
+
+	static {
+		put(new Def(SENTINEL, 11, 5, MK6_LOOK, new int[] { 5, 9, 8, 4 }, 5.0f, 2, 2000f, 2200f, 3.0f, 9f,
+				new SentryDef(24.0, 18f, 30, 10f, 100)));
+	}
+
+	/** The Era III suit ids in build order. */
+	public static final List<String> SUITS = List.copyOf(DEFS.keySet());
+
+	// ------------------------------------------------------------------ Sentry Mode on the real reactor (shares of capacity)
+	/** Follow / Defense drain a second. Stay is free. */
+	public static final float FOLLOW_DRAIN = 0.001f;
+	public static final float DEFENSE_DRAIN = 0.0015f;
+	/** One shot or one volley. */
+	public static final float SHOT_COST = 0.003f;
+	/** What a quiet sentry in Stay (or one that has run dry) gets back a second. */
+	public static final float QUIET_REGEN = 0.0025f;
+	/** A sentry that ran dry stays dark until it is back to this share. */
+	public static final float WAKE_AT = 0.10f;
+	/** Quiet = this long without a target. */
+	public static final int QUIET_TICKS = 100;
+
+	// ------------------------------------------------------------------ the C call
+	/** Up to this far (and loaded) the suit simply flies over. */
+	public static final double CALL_NEAR = 48.0;
+	public static final int CALL_BASE_TICKS = 40;
+	public static final double CALL_BLOCKS_PER_SECOND = 80.0;
+	public static final int CALL_MAX_TICKS = 400;
+	public static final float CALL_COST_BASE = 0.03f;
+	public static final double CALL_BLOCKS_PER_PERCENT = 40.0;
+	public static final float CALL_COST_MAX = 0.30f;
+	/** Hold C this long (with two or more suits out) for the list. */
+	public static final int CALL_HOLD_TICKS = 10;
+
+	private EraThree() {
+	}
+
+	private static void put(Def d) {
+		DEFS.put(d.id(), d);
+	}
+
+	public static Def def(String suitId) {
+		return suitId == null ? null : DEFS.get(suitId);
+	}
+
+	public static boolean is(String suitId) {
+		return suitId != null && DEFS.containsKey(suitId);
+	}
+
+	/** The armour set to draw for {@code setOrSuitId} (itself for everything that is not an Era III suit). */
+	public static String look(String setOrSuitId) {
+		Def d = def(setOrSuitId);
+		return d == null ? setOrSuitId : d.look();
+	}
+
+	/** Held back from public installs ({@link ReleaseGate#SENTRY_AGE}). */
+	public static boolean hidden(String suitId) {
+		return is(suitId) && ReleaseGate.hidesFeature(ReleaseGate.SENTRY_AGE);
+	}
+
+	public static boolean hidden() {
+		return ReleaseGate.hidesFeature(ReleaseGate.SENTRY_AGE);
+	}
+
+	/** Ticks a far call takes before the suit drops in. */
+	public static int callTicks(double distance) {
+		return (int) Math.min(CALL_MAX_TICKS, CALL_BASE_TICKS + Math.round(Math.max(0.0, distance) / CALL_BLOCKS_PER_SECOND * 20.0));
+	}
+
+	/** The share of its charge a call from {@code distance} blocks costs. */
+	public static float callCost(double distance) {
+		return (float) Math.min(CALL_COST_MAX, CALL_COST_BASE + Math.max(0.0, distance) / CALL_BLOCKS_PER_PERCENT / 100.0);
+	}
+}

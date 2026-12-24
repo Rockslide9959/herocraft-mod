@@ -322,6 +322,14 @@ public class IronManSentryEntity extends Entity {
 	private BlockPos homeDock;
 	private boolean homeSkyward;
 	private double homeSpeed;
+	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
+	private boolean calledIn;
+	private int calledMode;
+	/** v0.18.11 Era III: it ran dry -- dark until its reactor is back to {@code EraThree.WAKE_AT}. */
+	private boolean asleep;
+	private int quietTicks;
+	/** v0.18.11 Era III: ticks until its own job (the Sentinel's dome) is ready again. */
+	private int jobCooldown;
 	/** v0.16.7 (user) Era II: standing in a Hulkbuster drop crate (plain right-click steps in, no auto-defend). */
 	private boolean crated;
 	/** v0.16.7 (user): game time a wrecked Hulkbuster reboots at (0 = not wrecked); saved as ticks left. */
@@ -727,6 +735,14 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	public void setEnergy(float v) {
+		if (eraThree()) { // v0.18.11 Era III: a parked suit runs on its real reactor, and goes dark when it is empty
+			float cap = IronManEnergy.capacity(suitId());
+			reactor = Math.max(0f, Math.min(cap, v));
+			asleep = reactor <= 0f || asleep && reactor < cap * com.projecthero.mod.ironman.suit.EraThree.WAKE_AT;
+			energy = asleep ? 0f : reactor;
+			getEntityData().set(ENERGY, energy);
+			return;
+		}
 		energy = IronManEnergy.FULL; // v0.16.1: no suit energy -- always full (old saves' values ignored)
 		getEntityData().set(ENERGY, energy);
 	}
@@ -739,6 +755,94 @@ public class IronManSentryEntity extends Entity {
 	public void setIntegrity(float v) {
 		integrity = Math.max(0f, Math.min(IronManEnergy.maxIntegrity(suitId()), v));
 		getEntityData().set(INTEGRITY, integrity);
+	}
+
+	/** v0.18.11: an Era III (Sentry Age) suit -- real charge, its own guns and job, the C call. */
+	public boolean eraThree() {
+		return com.projecthero.mod.ironman.suit.EraThree.is(suitId());
+	}
+
+	@Override
+	protected net.minecraft.network.chat.Component getTypeName() {
+		return eraThree() && suit() != null ? com.projecthero.mod.ironman.ui.IronManSuitPage.fullName(suit()) : super.getTypeName();
+	}
+
+	/** v0.18.11 Era III: out of charge and dark (it wakes by itself). */
+	public boolean asleep() {
+		return asleep;
+	}
+
+	/** v0.18.11 Era III: flying in on a C call, about to open for its owner. */
+	public boolean calledIn() {
+		return calledIn;
+	}
+
+	/** v0.18.11 Era III: fly over to {@code owner} and open for them (the C call within reach). */
+	public void callTo(ServerPlayer owner, float cost) {
+		setEnergy(reactor - IronManEnergy.capacity(suitId()) * cost);
+		calledIn = true;
+		calledMode = mode();
+		target = null;
+		clearLight();
+		setOpen(false);
+		flying = true;
+		setNoGravity(true);
+		arriveBest = null;
+		arriveStuck = 0;
+		setPhase(PHASE_ARRIVE);
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	/** v0.18.11 Era III: the far C call's last leg -- the same four stacks leave {@code from} and drop in round {@code owner} at once. */
+	public static IronManSentryEntity dropIn(ServerPlayer owner, IronManSentryEntity from, float cost) {
+		String suitId = from.suitId();
+		int mode = from.mode();
+		float charge = from.reactorCharge() - IronManEnergy.capacity(suitId) * cost;
+		float integrity = from.integrity();
+		((ServerLevel) from.level()).sendParticles(ParticleTypes.CLOUD, from.getX(), from.getY() + 0.3, from.getZ(), 20, 0.4, 0.2, 0.4, 0.08);
+		IronManSounds.play(from, IronManSounds.FLIGHT_BURST, 1.0f, 1.0f);
+		List<ItemStack> pieces = new java.util.ArrayList<>(List.of(from.takeAll()));
+		from.discard();
+		IronManSentryEntity s = flyIn(owner, suitId, pieces, null, charge, integrity);
+		s.calledIn = true;
+		s.calledMode = mode;
+		return s;
+	}
+
+	/** v0.18.11 Era III, once a second: Follow / Defense run the reactor down, a quiet suit in Stay (or a dark one) fills back up. */
+	private void tickReactor(ServerPlayer owner) {
+		quietTicks = target == null ? quietTicks + 1 : 0;
+		if (jobCooldown > 0) {
+			jobCooldown--;
+		}
+		if (tickCount % 20 != 0 || integrity() <= 0f) {
+			return;
+		}
+		float cap = IronManEnergy.capacity(suitId());
+		if (asleep || mode() == REGULAR && quietTicks >= com.projecthero.mod.ironman.suit.EraThree.QUIET_TICKS) {
+			boolean was = asleep;
+			if (reactor < cap) {
+				setEnergy(reactor + cap * com.projecthero.mod.ironman.suit.EraThree.QUIET_REGEN);
+			}
+			if (was && !asleep) {
+				IronManSounds.play(this, IronManSounds.POWER_UP, 0.8f, 1.0f);
+			}
+		} else if (owner != null && mode() != REGULAR) {
+			setEnergy(reactor - cap * (mode() == FOLLOW ? com.projecthero.mod.ironman.suit.EraThree.FOLLOW_DRAIN : com.projecthero.mod.ironman.suit.EraThree.DEFENSE_DRAIN));
+			if (asleep) {
+				ranDry(owner);
+			}
+		}
+	}
+
+	private void ranDry(ServerPlayer owner) {
+		setMode(REGULAR);
+		target = null;
+		clearLight();
+		flying = false;
+		setNoGravity(false);
+		IronManSounds.play(this, IronManSounds.POWER_FAIL, 0.9f, 1.0f);
+		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.drained").withStyle(ChatFormatting.RED), true);
 	}
 
 	/** Energy and integrity both above zero: it can move, light up and fight. */
@@ -1454,6 +1558,9 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
+		if (eraThree()) {
+			tickReactor(owner); // v0.18.11
+		}
 		if (!powered()) {
 			target = null;
 			clearLight();
@@ -1469,7 +1576,7 @@ public class IronManSentryEntity extends Entity {
 			autoDefend(level, owner); // v0.16.7 (user): a crated Hulkbuster stays put in its crate; v0.17.7: the Centurion's owner picks
 		}
 		int mode = mode();
-		if (owner != null && mode != REGULAR) {
+		if (owner != null && mode != REGULAR && !eraThree()) {
 			// v0.15.15: Follow / Defensive cost energy every second they run
 			float drain = IronManEnergy.capacity(suitId()) * drainPerSecond(mode) / 20f;
 			setEnergy(energy - drain);
@@ -2017,6 +2124,9 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
+		if (calledIn && !canWrap(owner)) {
+			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
+		}
 		Vec3 spot = landingSpot(level, owner);
 		double hd = spot.subtract(position()).horizontalDistance();
 		if (arriveBest == null || hd < arriveBest.x - 0.05) {
@@ -2037,7 +2147,8 @@ public class IronManSentryEntity extends Entity {
 			flyTowards(spot.add(0, over, 0), Math.min(1.3, 0.3 + hd * 0.1));
 			return;
 		}
-		if (settle(spot, owner.position())) {
+		// v0.18.11 Era III: a called suit turns its back to its owner, ready to open
+		if (settle(spot, calledIn ? spot.add(Vec3.directionFromRotation(0f, owner.getYRot()).scale(4.0)) : owner.position())) {
 			land(owner);
 		}
 	}
@@ -2047,6 +2158,20 @@ public class IronManSentryEntity extends Entity {
 		flying = false;
 		setNoGravity(false);
 		setDeltaMovement(Vec3.ZERO);
+		if (calledIn) { // v0.18.11 Era III: open up and let them walk in
+			calledIn = false;
+			setMode(calledMode);
+			arriveBest = null;
+			arriveStuck = 0;
+			setPhase(PHASE_IDLE);
+			IronManSounds.play(this, IronManSounds.POD_LAND, 0.5f, 1.3f);
+			if (owner != null && canWrap(owner)) {
+				setYRot(owner.getYRot());
+				setYHeadRot(owner.getYRot());
+				beginStepIn(owner);
+			}
+			return;
+		}
 		if (owner != null) {
 			double dx = owner.getX() - getX();
 			double dz = owner.getZ() - getZ();
@@ -2254,7 +2379,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		boolean retarget = target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0;
 		if (mode == REGULAR) {
-			if (retarget || distanceTo(target) > com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE) {
+			if (retarget || distanceTo(target) > stayRange()) {
 				target = pickStayTarget(level, owner);
 			}
 			walk(Vec3.ZERO); // Stay: it holds its spot
@@ -2268,14 +2393,59 @@ public class IronManSentryEntity extends Entity {
 				follow(level, owner);
 			}
 		}
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SUIT.equals(suitId()) && jobCooldown <= 0 && tickCount % 10 == 0
+				&& com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.sentryDome(this, owner)) { // v0.18.11: the Sentinel's job
+			jobCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COOLDOWN_TICKS;
+			spend(owner, com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COST);
+		}
 		if (target != null) {
 			engageCenturion(level, owner, target);
 		}
 	}
 
+	/** v0.18.11 Era III: pay a share of the full charge; the last of it sends the suit dark. */
+	private void spend(ServerPlayer owner, float share) {
+		setEnergy(reactor - IronManEnergy.capacity(suitId()) * share);
+		if (asleep) {
+			ranDry(owner);
+		}
+	}
+
+	/** Stay's reach from where the suit stands. */
+	private double stayRange() {
+		com.projecthero.mod.ironman.suit.EraThree.Def d = com.projecthero.mod.ironman.suit.EraThree.def(suitId());
+		return d == null ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE : d.sentry().stayRange();
+	}
+
+	/** v0.18.11 Era III: shoulder rockets at a target past the Mk VI's rocket range, else a Repulsor Blast (numbers: {@code EraThree}). */
+	private void engageEraThree(ServerLevel level, ServerPlayer owner, LivingEntity t, Vec3 origin, Vec3 end, Vec3 shoulders, Vec3 right) {
+		com.projecthero.mod.ironman.suit.EraThree.SentryDef d = com.projecthero.mod.ironman.suit.EraThree.def(suitId()).sentry();
+		if (boltCooldown <= 0 && distanceTo(t) > com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_MIN_RANGE) {
+			com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRockets(owner, shoulders, right, t, d.rocket());
+			boltCooldown = d.rocketTicks();
+			fireCooldown = MIN_SHOT_COOLDOWN;
+			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.9f, 1.3f);
+		} else {
+			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+			for (ServerPlayer viewer : level.players()) {
+				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
+					ServerPlayNetworking.send(viewer, beam);
+				}
+			}
+			com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.sentryRepulsor(owner, origin, t, d.repulsor());
+			fireCooldown = d.repulsorTicks();
+			IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 0.9f, 0.9f);
+		}
+		shotsFired++;
+		getEntityData().set(SHOTS, getEntityData().get(SHOTS) + 1);
+		firePose = FIRE_POSE_TICKS;
+		getEntityData().set(FIRING, true);
+		spend(owner, com.projecthero.mod.ironman.suit.EraThree.SHOT_COST);
+	}
+
 	/** Stay: the hostile nearest the suit within its range that it can see. */
 	private LivingEntity pickStayTarget(ServerLevel level, ServerPlayer owner) {
-		double r = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_STAY_RANGE;
+		double r = stayRange();
 		LivingEntity best = null;
 		double bestSq = r * r;
 		for (LivingEntity e : HeroTargets.hostiles(level, owner, HeroTargets.around(position(), r))) {
@@ -2347,6 +2517,10 @@ public class IronManSentryEntity extends Entity {
 		Vec3 look = end.subtract(eye).normalize();
 		Vec3 right = Vec3.directionFromRotation(0f, getYRot() + 90f);
 		Vec3 origin = eye.add(look.scale(0.6)).add(right.scale(0.35)).add(0, -0.35, 0);
+		if (eraThree()) { // v0.18.11
+			engageEraThree(level, owner, t, origin, end, eye.add(look.scale(0.3)).add(0, -0.2, 0), right);
+			return;
+		}
 		// v0.17.7 (user): the Mk VIII Space fires Repulsor Blasts + Solar Lance shots, the Mk IX Inferno its Fire Blast
 		if (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId()) || "mark_9".equals(suitId())) {
 			engageSpaceOrInferno(level, owner, t, origin, end);
@@ -3089,6 +3263,10 @@ public class IronManSentryEntity extends Entity {
 		}
 		setEnergy(tag.getFloat("Energy"));
 		reactor = tag.contains("Reactor") ? tag.getFloat("Reactor") : -1f; // v0.16.7 (user)
+		if (eraThree()) { // v0.18.11: the real charge, and whether it was dark
+			asleep = tag.getBoolean("Asleep");
+			setEnergy(reactorCharge());
+		}
 		// v0.17.7: saved against a different max (or before the max was saved) = rescaled proportionally
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
@@ -3119,6 +3297,9 @@ public class IronManSentryEntity extends Entity {
 			}
 		}
 		tag.putFloat("Energy", energy);
+		if (asleep) {
+			tag.putBoolean("Asleep", true); // v0.18.11 Era III
+		}
 		if (reactor >= 0f) {
 			tag.putFloat("Reactor", reactor); // v0.16.7 (user) Era II
 		}

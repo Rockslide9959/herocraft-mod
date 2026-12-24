@@ -23,7 +23,15 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class SentryShiftC {
 	/** The suits whose Shift + hold C is Sentry Mode through this class (the Mk VII has its own). */
-	public static final Set<String> SUITS = Set.of(EraTwoMk8Moves.SUIT, "mark_9", EraTwoHulkbusterMoves.SUIT); // v0.17.7: + the Hulkbuster (its old hold-C sentry)
+	public static final Set<String> SUITS = plusEraThree(EraTwoMk8Moves.SUIT, "mark_9", EraTwoHulkbusterMoves.SUIT); // v0.17.7: + the Hulkbuster (its old hold-C sentry); v0.18.11: + every Era III suit
+
+	/** {@code ids} and every Era III suit. */
+	static Set<String> plusEraThree(String... ids) {
+		Set<String> out = new java.util.LinkedHashSet<>(java.util.List.of(ids));
+		out.addAll(com.projecthero.mod.ironman.suit.EraThree.SUITS);
+		return java.util.Collections.unmodifiableSet(out);
+	}
+
 	/** The hold: the Mk VII's (= the Mk V / Mk VI picker's, 0.5 s). */
 	public static final int HOLD_TICKS = EraOneMk7Moves.SENTRY_HOLD_TICKS;
 

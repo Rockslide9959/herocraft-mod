@@ -1,0 +1,30 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "projecthero:preview_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "projecthero:advanced_arc_reactor"
+    },
+    {
+      "item": "minecraft:netherite_ingot"
+    },
+    {
+      "item": "projecthero:titanium_gold_plate"
+    },
+    {
+      "item": "projecthero:titanium_gold_plate"
+    },
+    {
+      "item": "projecthero:stark_circuit"
+    }
+  ],
+  "result": {
+    "id": "projecthero:arc_reactor_mk3",
+    "count": 1
+  }
+}

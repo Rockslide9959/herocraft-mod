@@ -81,7 +81,7 @@ public final class IronManEraOne {
 	 * v0.16.1 always-full shim. The Gantry-only rules (suit up / off only in a Stark Gantry, the Shift+C eject) stay Era I's.
 	 */
 	public static boolean hasReactor(String suitId) {
-		return isEraOne(suitId) || isEraTwo(suitId);
+		return isEraOne(suitId) || isEraTwo(suitId) || com.projecthero.mod.ironman.suit.EraThree.is(suitId); // v0.18.11: + Era III
 	}
 
 	/** Called by each suit's moves class from its {@code init()}. */
@@ -104,6 +104,7 @@ public final class IronManEraOne {
 			EraTwoMk8Moves.init(); // v0.17.7 (user): the Mk VIII Space armour's own moveset
 			EraTwoMk9Moves.init(); // v0.17.7 (user): the Mk IX Inferno's own moveset
 			EraTwoHulkbusterMoves.init(); // v0.17.7 (user-approved): the Hulkbuster's own moveset
+			EraThreeSentinel.init(); // v0.18.11: the Mk XI Sentinel
 			IronManArmoury.init(); // v0.17.7 (user): the unified kit shared by the Mk 2, 3, 6, 7, 8 and 9
 			ArmouryMelee.init(); // v0.17.7 (user): the unified kit's new close-combat moves
 		}
@@ -118,6 +119,8 @@ public final class IronManEraOne {
 		EraTwoMk8Moves.initialize(); // v0.17.7 (user): the Mk VIII Space (beams, wheel weapons, mines, flares, strikes)
 		EraTwoMk9Moves.initialize(); // v0.17.7 (user): the Mk IX Inferno (Heat, stream, bombs, burning patches, the Nova)
 		EraTwoHulkbusterMoves.initialize(); // v0.17.7 (user-approved): the Hulkbuster (grab, charge, slam, beam, stomps)
+		EraThreeSentinel.initialize(); // v0.18.11: the Mk XI Sentinel (charge, leap, taunt, the Aegis Dome)
+		com.projecthero.mod.ironman.suit.EraThreeCall.initialize(); // v0.18.11: C calls an Era III sentry with no Stark Gear
 		IronManArmoury.initialize(); // v0.17.7 (user): the unified kit (charge, barrage, unibeam / vent, wheel weapons, shield)
 		com.projecthero.mod.network.CenturionActionPayload.registerServer(); // v0.17.7 (user): Mk VII right-click / Afterburner
 	}

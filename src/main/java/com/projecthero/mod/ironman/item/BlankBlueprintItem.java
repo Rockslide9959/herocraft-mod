@@ -51,7 +51,7 @@ public class BlankBlueprintItem extends Item {
 		}
 
 		List<IronManBlueprintPickerPayload.Entry> entries = new ArrayList<>();
-		for (String suitId : IronManItems.MARK_ORDER) {
+		for (String suitId : IronManItems.visibleMarks()) {
 			if (IronManItems.blueprintFor(suitId) == null) {
 				continue;
 			}

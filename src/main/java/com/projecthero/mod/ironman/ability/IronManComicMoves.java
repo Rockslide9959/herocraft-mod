@@ -108,7 +108,9 @@ public final class IronManComicMoves {
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.TETHER_ID.equals(m.id())
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.WHEEL_ID.equals(m.id())
 				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
-				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id())
+				// v0.18.11: the Mk XI's C (tap Aegis Dome, hold Reactor Overload) checks and pays its own
+				|| com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.C_ID.equals(m.id());
 	}
 
 	/** Dispatch one move edge. Returns true when it went off (start its cooldown). */

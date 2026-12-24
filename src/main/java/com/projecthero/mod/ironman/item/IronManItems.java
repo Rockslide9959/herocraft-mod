@@ -81,6 +81,9 @@ public final class IronManItems {
 	public static final Item THERMAL_SHIELDING = simple("thermal_shielding");
 	/** Mark 8 HULKBUSTER: the load-bearing hydraulic frame. */
 	public static final Item HYDRAULIC_FRAME = simple("hydraulic_frame");
+	// v0.18.11 Era III (the Sentry Age): the two parts every Era III suit is built round
+	public static final Item ARC_REACTOR_MK3 = simple("arc_reactor_mk3");
+	public static final Item AI_CORE = simple("ai_core");
 
 	/**
 	 * Machine power core. This -- not a power-granting Arc Reactor -- is what the Stark Fabricator
@@ -143,6 +146,13 @@ public final class IronManItems {
 	// v0.16.7 (user) Era II stage 1: the Mk IX Inferno (the Nether suit) -- one tech tier past the Mk VIII Space
 	public static final Item MARK_9_BLUEPRINT = blueprint("mark_9_blueprint", 4, "mark_9");
 	// "changes 17": Mark XLII / Mark L blueprints removed with those suits.
+	/** v0.18.11 Era III: suit id -> blueprint, one per {@link com.projecthero.mod.ironman.suit.EraThree#SUITS} entry. */
+	private static final Map<String, Item> ERA_THREE_BLUEPRINTS = new LinkedHashMap<>();
+	static {
+		for (String id : com.projecthero.mod.ironman.suit.EraThree.SUITS) {
+			ERA_THREE_BLUEPRINTS.put(id, blueprint(id + "_blueprint", com.projecthero.mod.ironman.suit.EraThree.def(id).tech(), id));
+		}
+	}
 
 	/**
 	 * "changes 21": the one craftable blueprint. Shift-right-click it (see {@link BlankBlueprintItem})
@@ -158,8 +168,24 @@ public final class IronManItems {
 	 * future-era names: Mk VI Suitcase ({@code mark_2}), Mk VII Silver Centurion ({@code mark_6}), Mk VIII Space
 	 * ({@code mark_vii}), Hulkbuster I Bruiser ({@code mark_8}). Item / suit ids are unchanged.
 	 */
-	public static final List<String> MARK_ORDER =
-			List.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8"); // v0.16.7 (user): + the Mk IX Inferno after the Mk VIII Space
+	public static final List<String> MARK_ORDER = java.util.stream.Stream.concat(
+			java.util.stream.Stream.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8"), // v0.16.7 (user): + the Mk IX Inferno after the Mk VIII Space
+			com.projecthero.mod.ironman.suit.EraThree.SUITS.stream()).toList(); // v0.18.11: then Era III, after the Hulkbuster
+
+	/** v0.18.11: {@link #MARK_ORDER} without the marks this install holds back (the pickers and lists use this one). */
+	public static List<String> visibleMarks() {
+		return MARK_ORDER.stream().filter(id -> !com.projecthero.mod.ironman.suit.EraThree.hidden(id)).toList();
+	}
+
+	/** v0.18.11: every Era III item -- the parts, the blueprints, the armour. */
+	public static List<Item> eraThreeItems() {
+		List<Item> out = new java.util.ArrayList<>(List.of(ARC_REACTOR_MK3, AI_CORE));
+		out.addAll(ERA_THREE_BLUEPRINTS.values());
+		for (String id : com.projecthero.mod.ironman.suit.EraThree.SUITS) {
+			out.addAll(ARMOR.getOrDefault(id, new EnumMap<>(ArmorItem.Type.class)).values());
+		}
+		return out;
+	}
 
 	/** The blueprint item a Blank Blueprint becomes when stamped for {@code suitId}, or null. */
 	public static Item blueprintFor(String suitId) {
@@ -174,7 +200,7 @@ public final class IronManItems {
 			case "mark_vii" -> MARK_VII_BLUEPRINT;
 			case "mark_8" -> MARK_8_BLUEPRINT;
 			case "mark_9" -> MARK_9_BLUEPRINT; // v0.16.7 (user) Era II
-			default -> null;
+			default -> ERA_THREE_BLUEPRINTS.get(suitId); // v0.18.11
 		};
 	}
 
@@ -213,6 +239,9 @@ public final class IronManItems {
 				case "mark_6" -> IronManArmorMaterials.MARK_6;
 				default -> IronManArmorMaterials.MARK_4;
 			});
+		}
+		for (String suitId : com.projecthero.mod.ironman.suit.EraThree.SUITS) { // v0.18.11
+			registerSuitArmor(suitId, IronManArmorMaterials.eraThree(suitId));
 		}
 		// v0.17.7 (user): dispensers strap Iron Man armour on like any armour again (IronManHandEquip.DISPENSE; was: just drop it)
 		com.projecthero.mod.ironman.IronManHandEquip.initialize(armorPiecesByMark());
@@ -313,6 +342,11 @@ public final class IronManItems {
 		output.accept(MARK_VII_BLUEPRINT);
 		output.accept(MARK_9_BLUEPRINT); // v0.16.7 (user) Era II: the Mk IX Inferno
 		output.accept(MARK_8_BLUEPRINT); // v0.15.9
+		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) { // v0.18.11
+			ERA_THREE_BLUEPRINTS.values().forEach(output::accept);
+			output.accept(ARC_REACTOR_MK3);
+			output.accept(AI_CORE);
+		}
 
 		for (Item item : List.of(COPPER_WIRING, METAL_PLATING, BASIC_CIRCUIT, MECHANICAL_PARTS,
 				TITANIUM_GOLD_ALLOY, TITANIUM_GOLD_PLATE, SERVO_MOTOR, MICRO_THRUSTER, REPULSOR, FLIGHT_STABILIZER,
@@ -324,7 +358,9 @@ public final class IronManItems {
 			output.accept(item);
 		}
 		for (IronManArmorItem piece : armorPiecesByMark()) {
-			output.accept(piece);
+			if (!com.projecthero.mod.ironman.suit.EraThree.hidden(piece.suitId())) { // v0.18.11
+				output.accept(piece);
+			}
 		}
 	}
 

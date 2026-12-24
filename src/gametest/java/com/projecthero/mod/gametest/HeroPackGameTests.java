@@ -874,7 +874,7 @@ public class HeroPackGameTests implements FabricGameTest {
 		// "changes 12" added Mark 1 / Mark 2 (primitive, non-Fabricator prototypes) alongside the
 		// original five Fabricator-gated marks.
 		// "changes 17": Mark XLII / Mark L removed -> 7 suits.
-		helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuits.all().size() == 10, // v0.16.1: + the gold Mark 1 V2; v0.16.7: + the Mk IX Inferno
+		helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuits.all().size() == 10 + com.projecthero.mod.ironman.suit.EraThree.SUITS.size(), // v0.18.11: + Era III; // v0.16.1: + the gold Mark 1 V2; v0.16.7: + the Mk IX Inferno
 				"expected 10 Iron Man suits");
 		for (String id : new String[]{"mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9"}) {
 			helper.assertTrue(com.projecthero.mod.ironman.suit.IronManSuits.byId(id) != null, id + " missing");

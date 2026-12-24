@@ -304,6 +304,36 @@ public final class IronManSuits {
 			.blueprint(IronManItems.MARK_8_BLUEPRINT)
 			.build());
 
+	// v0.18.11 Era III (the Sentry Age): built from their EraThree rows, on the Mk IX's frame (remote suit-up, reactor, targeting)
+	static {
+		for (String id : EraThree.SUITS) {
+			EraThree.Def d = EraThree.def(id);
+			register(comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C)
+					.tech(d.tech(), d.mark())
+					.maxIntegrity(d.integrity())
+					.resistance(d.resistance())
+					.energy(d.energy(), 0f)
+					.energyRegen(d.regen())
+					.selfRepair(12.0f)
+					.waterBreathing()
+					.targeting()
+					.coloredGlow()
+					.flight(1.7f, 0.14f)
+					.flightSpeeds(FlightSpeeds.ironMan(id))
+					.repulsorTap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(id).repulsor(), 0f, 10)
+					.unibeam(30.0f)
+					.missiles(0, 0f, 0f)
+					.strength(d.melee())
+					.fullBodyShield()
+					.altitudeCeiling(320.0)
+					.targetScanRange(80.0)
+					.suitUp(SuitUpType.MECHANICAL_REMOTE)
+					.summon(SummonType.FLYING_SET)
+					.blueprint(IronManItems.blueprintFor(id))
+					.build());
+		}
+	}
+
 	/** v0.16.1: R / G / X / Z / V = the comic kit's five keys, C = {@code slotC}. */
 	private static IronManSuit.Builder comicKit(IronManSuit.Builder b, String slotC) {
 		return b.abilities(com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_R, com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_G,

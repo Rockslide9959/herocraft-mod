@@ -183,6 +183,14 @@ public final class FabricatorRecipes {
 				in(IronManItems.TITANIUM_GOLD_PLATE, 1), in(Items.MAGMA_CREAM, 2), in(Items.BLUE_ICE, 1)));
 		add(of("hydraulic_frame", new ItemStack(IronManItems.HYDRAULIC_FRAME, 1), 100, 0,
 				in(IronManItems.SERVO_MOTOR, 2), in(Items.PISTON, 2), in(Items.IRON_BLOCK, 1)));
+		// v0.18.11 Era III: the reactor in every Era III chest and the mind in every Era III helmet
+		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) {
+			add(of("arc_reactor_mk3", stack(IronManItems.ARC_REACTOR_MK3), 160, 0,
+					in(IronManItems.ADVANCED_ARC_REACTOR, 1), in(Items.NETHERITE_INGOT, 1), in(IronManItems.TITANIUM_GOLD_PLATE, 2),
+					in(IronManItems.STARK_CIRCUIT, 1)));
+			add(of("ai_core", stack(IronManItems.AI_CORE), 120, 0,
+					in(IronManItems.SUIT_COMPUTER, 1), in(IronManItems.TARGETING_MODULE, 1), in(Items.ECHO_SHARD, 1), in(Items.AMETHYST_SHARD, 2)));
+		}
 
 		// ---------------- blueprints ----------------
 		// "changes 21": blueprints are no longer fabricated. Every mark's blueprint is made only by
@@ -219,6 +227,27 @@ public final class FabricatorRecipes {
 		// v0.15.9: the Mark 8 -- the top cost tier (3 more plates than the Mark 7 on the chest, +1 elsewhere) and a Suit
 		// Computer as its signature part
 		armorSet("mark_8", 3, 7, IronManItems.HYDRAULIC_FRAME); // v0.16.7: tier 7 -- extra plates rise every other tier, so 6 tied the Mk VIII Space // v0.16.1: HULKBUSTER (v0.16.7: Hulkbuster I Bruiser)
+		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) {
+			eraThreeSet("mark_11", 8, IronManItems.HYDRAULIC_FRAME); // v0.18.11: Mk XI SENTINEL
+		}
+	}
+
+	/**
+	 * v0.18.11 Era III: the usual set, but the helmet's Suit Computer is an AI Core and the chest's reactor an Arc Reactor Mk3 (both
+	 * are built from the part they replace).
+	 */
+	private static void eraThreeSet(String suitId, int costTier, Item signature) {
+		int from = ALL.size();
+		armorSet(suitId, 4, costTier, signature);
+		for (int i = from; i < ALL.size(); i++) {
+			FabricationRecipe r = ALL.get(i);
+			List<FabricationRecipe.Input> inputs = new ArrayList<>();
+			for (FabricationRecipe.Input input : r.inputs()) {
+				inputs.add(input.item() == IronManItems.SUIT_COMPUTER ? in(IronManItems.AI_CORE, input.count())
+						: input.item() == IronManItems.ADVANCED_ARC_REACTOR ? in(IronManItems.ARC_REACTOR_MK3, input.count()) : input);
+			}
+			ALL.set(i, new FabricationRecipe(r.id(), List.copyOf(inputs), r.timeTicks(), r.result(), r.requiredTechLevel(), r.marksBuilt()));
+		}
 	}
 
 	/**
@@ -241,7 +270,7 @@ public final class FabricatorRecipes {
 	}
 
 	/** v0.14.21: the build order of the Fabricator-built marks, cheapest first. */
-	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8"); // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
+	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
 
 	/** "changes 18/19": true if this suit has Fabricator armour recipes (i.e. everything except the Mark 1). */
 	public static boolean hasArmorRecipes(String suitId) {

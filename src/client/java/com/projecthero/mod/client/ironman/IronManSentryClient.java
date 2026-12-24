@@ -89,6 +89,7 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
 		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
+		EntityRendererRegistry.register(IronManEntityTypes.AEGIS_DOME, AegisDomeRenderer::new); // v0.18.11: the Mk XI Sentinel's dome
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		// v0.15.15: short-lived thruster jets (vanilla flames live ~1 s and settled on the ground as little fires)
 		IronManSentryEntity.thrusterSink = (type, at, v, life) -> {
@@ -347,6 +348,12 @@ public final class IronManSentryClient {
 		}
 		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
 		y += 13;
+		if (s.eraThree()) { // v0.18.11 Era III: a parked suit runs on its real reactor
+			g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
+			IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
+					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
+			y += IronManUiLayout.GAUGE_ROW_H + 2;
+		}
 		// v0.16.1 comic rework: no suit energy -- a sentry runs for as long as it has integrity, so only that is shown
 		g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
 		IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),

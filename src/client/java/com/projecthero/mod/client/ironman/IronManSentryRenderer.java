@@ -96,6 +96,12 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 	}
 
+	/** v0.18.11 Era III: the five suits share one body for now, so a parked one carries its name. */
+	@Override
+	protected boolean shouldShowName(IronManSentryEntity sentry) {
+		return sentry.eraThree() && !sentry.busy() && entityRenderDispatcher.distanceToSqr(sentry) < 16 * 16 || super.shouldShowName(sentry);
+	}
+
 	private static ArmorStand makeStand(IronManSentryEntity sentry) {
 		ArmorStand stand = new ArmorStand(sentry.level(), 0, 0, 0);
 		stand.setInvisible(true); // only the armour shows

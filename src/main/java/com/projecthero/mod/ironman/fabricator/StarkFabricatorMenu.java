@@ -140,7 +140,7 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 			int suitIndex = code / 10;
 			int piece = code % 10;
 			java.util.List<String> order = com.projecthero.mod.ironman.item.IronManItems.MARK_ORDER;
-			if (suitIndex >= 0 && suitIndex < order.size()) {
+			if (suitIndex >= 0 && suitIndex < order.size() && !com.projecthero.mod.ironman.suit.EraThree.hidden(order.get(suitIndex))) {
 				StarkWorkbench.fabricate(sp, fab, order.get(suitIndex), piece);
 			}
 			return true;

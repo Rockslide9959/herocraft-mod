@@ -75,13 +75,17 @@ public final class IronManSuitCallScreen extends Screen {
 			if (repeatersOn() && repeaterCall(o.source()) && o.energyFrac() >= 0f && o.energyFrac() < repeaterCost(o.suitId(), o.distance()) - 1.0e-4f) {
 				callable = false; // v0.17.7 (user): not enough power to fly that far
 			}
+			if (!repeatersOn() && o.source() == IronManSuitListPayload.SOURCE_SENTRY) { // v0.18.11 Era III: the hold-C list
+				callable = o.energyFrac() < 0f || o.integrityFrac() > 0f && o.energyFrac() >= com.projecthero.mod.ironman.suit.EraThree.callCost(o.distance());
+			}
 			cards.add(new Card(o.suitId(), o.source(), o.energyFrac(), o.integrityFrac(), o.distance(), callable));
 			listed.add(o.suitId());
 		}
 		// built suits the server could not reach: shown, greyed, unpickable -- v0.17.7 (user): not in the Micro-Repeaters picker, which
 		// lists only what can be called
 		TonyStarkState state = state();
-		if (state != null && !repeatersOn()) {
+		boolean eraThreeList = !repeatersOn() && options.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_SENTRY); // v0.18.11: the hold-C list
+		if (state != null && !repeatersOn() && !eraThreeList) {
 			for (String id : state.builtSuits) {
 				IronManSuit suit = IronManSuits.byId(id);
 				if (suit == null || listed.contains(id)) {
@@ -390,7 +394,9 @@ public final class IronManSuitCallScreen extends Screen {
 		if (suit != null) {
 			// v0.17.7 (user): a Micro-Repeaters card shows what the trip costs (orange) beside the charge it comes out of
 			String cost = repeatersOn() && repeaterCall(c.source) && c.energyFrac >= 0f
-					? "-" + Math.round(repeaterCost(c.suitId, c.distance) * 100f) + "%" : null;
+					? "-" + Math.round(repeaterCost(c.suitId, c.distance) * 100f) + "%"
+					: !repeatersOn() && c.source == IronManSuitListPayload.SOURCE_SENTRY && c.energyFrac >= 0f // v0.18.11 Era III
+							? "-" + Math.round(com.projecthero.mod.ironman.suit.EraThree.callCost(c.distance) * 100f) + "%" : null;
 			row(g, ix, y + 15, iw, Component.translatable("screen.projecthero.suit_platform.energy_short").getString(),
 					c.energyFrac, cap, c.energyFrac < IronManEnergy.LOW_POWER ? IronManGui.ORANGE : IronManGui.CYAN, labelCol, c.available, cost);
 		}

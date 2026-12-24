@@ -228,7 +228,7 @@ public final class EraOneMk7Moves {
 	 * The suits whose sentry is the powered three-mode one (Stay / Defense / Follow, lit, the unsuited C / Sneak+C controls):
 	 * the Mk VII Silver Centurion and, v0.17.7 Mk VI round (user), the Mk VI with its own guns ({@link EraTwoMk6Moves}).
 	 */
-	public static final Set<String> MODE_SENTRY_SUITS = Set.of(SUIT, EraTwoMk6Moves.SUIT,
+	public static final Set<String> MODE_SENTRY_SUITS = SentryShiftC.plusEraThree(SUIT, EraTwoMk6Moves.SUIT,
 			EraTwoMk8Moves.SUIT, "mark_9"); // v0.17.7 (user): + the Mk VIII Space and the Mk IX Inferno (SentryShiftC)
 
 	// ------------------------------------------------------------------ sentry (IronManSentryEntity, Centurion rules)

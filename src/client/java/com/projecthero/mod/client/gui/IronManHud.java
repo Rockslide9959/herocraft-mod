@@ -1055,8 +1055,9 @@ public final class IronManHud {
 			boolean mk8 = com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suitId); // v0.17.7 (user): tap = Zero-G Field, hold = Reactor Overload
 			boolean mk9 = com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.SUIT.equals(suitId); // v0.17.7 (user): hold = Reactor Overload
 			boolean hbm = com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.SUIT.equals(suitId); // v0.17.7: tap = Mega-Beam, hold = Reactor Overload
-			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9 || hbm) {
-				String oKey = suitId + "/" + (hbm ? com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID : mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
+			boolean era3 = com.projecthero.mod.ironman.suit.EraThree.is(suitId); // v0.18.11: tap = the suit's signature move, hold = Reactor Overload
+			if (mk1 || mk2 || mk3 || mk4 || mk5 || mk6 || mk7 || mk8 || mk9 || hbm || era3) {
+				String oKey = suitId + "/" + (era3 ? overloadId(suitId) : hbm ? com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID : mk9 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.OVERLOAD_ID
 						: mk8 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID
 						: mk7 ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.OVERLOAD_ID : mk6 ? com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.OVERLOAD_ID
 						: mk5 ? com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.OVERLOAD_ID
@@ -1070,7 +1071,7 @@ public final class IronManHud {
 			VanillaHudExtras.iconSlot(s, i, key, !offline, false, left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f,
 					IronManUiLayout.ceilSecs(left), otherFrac, false);
 			if (cDown) {
-				int holdTicks = mk1 ? com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_HOLD_TICKS
+				int holdTicks = era3 ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.OVERLOAD_HOLD_TICKS : mk1 ? com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_HOLD_TICKS
 						: mk2 ? com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.OVERLOAD_HOLD_TICKS
 						: mk3 ? com.projecthero.mod.ironman.ability.era1.EraOneMk3Moves.OVERLOAD_HOLD_TICKS
 						: mk4 ? com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.OVERLOAD_HOLD_TICKS
@@ -1087,7 +1088,10 @@ public final class IronManHud {
 			}
 		}
 		// v0.17.7 (user): the Mk I's C row names both halves (tap Smoke Screen, hold Reactor Overload)
-		Component plain = "mark_1".equals(suitId)
+		Component plain = com.projecthero.mod.ironman.suit.EraThree.is(suitId) // v0.18.11 Era III
+				? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
+						Component.translatable("hud.projecthero.ironman.comic." + overloadId(suitId)))
+				: "mark_1".equals(suitId)
 				? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 						Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraOneMk1Moves.OVERLOAD_ID))
 				: com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) // v0.17.7 (user): Ground Pound / hold Overload
@@ -1127,6 +1131,11 @@ public final class IronManHud {
 						: com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suitId) ? "hud.projecthero.ironman.e1mk5.pick_move"
 						: attache ? "hud.projecthero.ironman.e1mk3.attache_move" : "hud.projecthero.ironman.era1.eject_move"),
 				left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
+	}
+
+	/** v0.18.11 Era III: {@code e3mk11_reactor_overload} for {@code mark_11}. */
+	private static String overloadId(String suitId) {
+		return com.projecthero.mod.ironman.ability.era1.EraThreeCommon.overloadId(suitId);
 	}
 
 	/** v0.17.7 (user): a word in small (x0.6, fitted to the cell) gold letters along the bottom of key cell {@code i}. */

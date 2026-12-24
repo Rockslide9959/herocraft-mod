@@ -66,11 +66,11 @@ public final class SuperheroArmorVisuals {
 	}
 
 	public static ArmorVisualDefinition get(String setId) {
-		return BY_SET.getOrDefault(setId, DEFAULT);
+		return BY_SET.getOrDefault(com.projecthero.mod.ironman.suit.EraThree.look(setId), DEFAULT); // v0.18.11: an Era III suit id = its look
 	}
 
 	/** Whether a visual set with this id has been registered (v0.13.19: Moon Knight's per-alter texture hook). */
 	public static boolean has(String setId) {
-		return BY_SET.containsKey(setId);
+		return BY_SET.containsKey(com.projecthero.mod.ironman.suit.EraThree.look(setId));
 	}
 }

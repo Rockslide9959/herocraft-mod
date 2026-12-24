@@ -54,6 +54,16 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("iron_man_sentry"));
 
+	/** v0.18.11: the Mk XI Sentinel's Aegis Dome (never saved). */
+	public static final EntityType<AegisDomeEntity> AEGIS_DOME = register("iron_man_aegis_dome",
+			EntityType.Builder.<AegisDomeEntity>of(AegisDomeEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(2)
+					.noSave()
+					.build("iron_man_aegis_dome"));
+
 	/** v0.17.7: an ejected Hulkbuster part, blown off the suit (fades after 30 s, never saved). */
 	public static final EntityType<HulkbusterDebrisEntity> HULKBUSTER_DEBRIS = register("hulkbuster_debris",
 			EntityType.Builder.<HulkbusterDebrisEntity>of(HulkbusterDebrisEntity::new, MobCategory.MISC)

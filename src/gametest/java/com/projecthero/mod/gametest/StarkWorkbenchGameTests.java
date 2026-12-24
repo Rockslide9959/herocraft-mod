@@ -318,7 +318,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		}
 		helper.assertTrue(StarkWorkbench.eraSuits(2).equals(List.of("mark_2", "mark_6", "mark_vii", "mark_9", "mark_8")),
 				"Era II lists the Mk VI .. Mk IX and the Hulkbuster in progression order, got " + StarkWorkbench.eraSuits(2));
-		helper.assertTrue(StarkWorkbench.eraSuits(3).isEmpty(), "Era III is not live yet");
+		helper.assertTrue(StarkWorkbench.eraSuits(3).equals(com.projecthero.mod.ironman.suit.EraThree.SUITS), "Era III lists the Sentry Age suits (v0.18.11)");
 		String locked = era1.get(era1.size() - 1);
 		helper.assertTrue(StarkWorkbench.status(StarkWorkbench.state(tony), locked) == StarkWorkbench.Status.LOCKED,
 				"a fresh Tony Stark has the last Era I suit locked");
