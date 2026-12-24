@@ -39,6 +39,7 @@ public final class KryptonianHud {
 	private static final int FLARE = 0xFFFFF2C0;
 	private static final int BURNT_OUT = 0xFF7A7A7A;
 	private static final int NAME = 0xFFE2E2E2;
+	private static final int SPEED = 0xFF7FD4FF;
 
 	private KryptonianHud() {
 	}
@@ -69,7 +70,7 @@ public final class KryptonianHud {
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
-			String[] ids = KryptonianAbilityManager.idsOf(slot);
+			String[] ids = KryptonianAbilityManager.idsFor(p, slot); // v0.18.11: what the key does right now (flying, hands full)
 			if (ids.length == 0) {
 				continue;
 			}
@@ -79,10 +80,20 @@ public final class KryptonianHud {
 			float frac = cd / (float) Math.max(1, KryptonianAbilityManager.maxCooldown(shown));
 			float otherFrac = other == null ? 0f
 					: Kryptonian.cooldownRemaining(p, other) / (float) Math.max(1, KryptonianAbilityManager.maxCooldown(other));
-			boolean active = (slot == AbilitySlot.SLOT_2 && s.heatVision)
+			// v0.18.11: the move on the key's hold shares the small bar
+			String hold = KryptonianAbilityManager.holdId(p, slot);
+			if (hold != null) {
+				otherFrac = Math.max(otherFrac, Kryptonian.cooldownRemaining(p, hold) / (float) Math.max(1, KryptonianAbilityManager.maxCooldown(hold)));
+			}
+			boolean active = slot == AbilitySlot.SLOT_5 && s.superSpeedEnds > now || (slot == AbilitySlot.SLOT_2 && s.heatVision)
 					|| (slot == AbilitySlot.SLOT_4 && (s.breathing || s.flareChargeStart > 0L))
 					|| (slot == AbilitySlot.SLOT_5 && s.xray);
 			st.slot(i, VanillaHud.keyLabel(slot), !(weak || burnt), shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
+			if (slot == AbilitySlot.SLOT_1 && s.chargeKind == KryptonianState.CHARGE_PUNCH) {
+				st.hold(i, Mth.clamp((now - s.chargeStart) / (float) KryptonianConfig.CHARGE_FULL_TICKS, 0f, 1f));
+			} else if (slot == AbilitySlot.SLOT_5 && s.chargeKind == KryptonianState.CHARGE_SUPER_SPEED) {
+				st.hold(i, Mth.clamp((now - s.chargeStart) / (float) KryptonianConfig.SUPER_SPEED_HOLD_TICKS, 0f, 1f));
+			}
 		}
 
 		// Hairline meters above the keys, bottom-up: Solar, then the Flare charge and the burn-out while they run
@@ -94,6 +105,16 @@ public final class KryptonianHud {
 			st.meter(Component.translatable("hud.projecthero.kryptonian.flare"), f, FLARE, Math.round(f * 100) + "%", FLARE,
 					MutationMeters.Style.HAIRLINE);
 		}
+		if (s.superSpeedEnds > now) {
+			int left = (int) (s.superSpeedEnds - now);
+			st.meter(Component.translatable("hud.projecthero.kryptonian.super_speed"), left / (float) KryptonianConfig.SUPER_SPEED_TICKS, SPEED,
+					VanillaHud.seconds(left) + "s", SPEED, MutationMeters.Style.HAIRLINE);
+		}
+		if (s.heldId >= 0 && s.grabEnds > now) {
+			int left = (int) (s.grabEnds - now);
+			st.meter(Component.translatable("hud.projecthero.kryptonian.hold"), left / (float) KryptonianConfig.GRAB_FIGHT_TICKS, NAME,
+					VanillaHud.seconds(left) + "s", NAME, MutationMeters.Style.HAIRLINE);
+		}
 		if (burnt) {
 			long left = s.depoweredUntil - now;
 			st.meter(Component.translatable("hud.projecthero.kryptonian.burnout"), left / (float) KryptonianConfig.FLARE_DEPOWER_TICKS, BURNT_OUT,
@@ -104,10 +125,13 @@ public final class KryptonianHud {
 		if (MoveListOverlay.held()) {
 			List<MoveListOverlay.Row> rows = new ArrayList<>();
 			for (AbilitySlot slot : VanillaHud.ORDER) {
-				String[] ids = KryptonianAbilityManager.idsOf(slot);
+				String[] ids = KryptonianAbilityManager.idsFor(p, slot);
 				if (ids.length > 0) {
+					String hold = KryptonianAbilityManager.holdId(p, slot);
 					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.kryptonian.ability." + ids[0]),
-							ids.length > 1 ? Component.translatable("projecthero.kryptonian.ability." + ids[1]) : null));
+							ids.length > 1 ? Component.translatable("projecthero.kryptonian.ability." + ids[1]) : null,
+							hold == null ? null : Component.translatable("hud.projecthero.kryptonian.hold_move",
+									Component.translatable("projecthero.kryptonian.ability." + hold))));
 				}
 			}
 			st.moveList(rows);

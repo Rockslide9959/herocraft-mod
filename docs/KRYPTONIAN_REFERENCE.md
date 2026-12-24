@@ -52,7 +52,8 @@ always the plain gold (green near kryptonite).
 
 | Key | Move | Numbers | Cost | Cooldown |
 |---|---|---|---|---|
-| R | Kryptonian Punch | 32 to the aimed target (6 blocks), pushed 3.0 along the look + 0.6 up; 12 in 3 blocks round it. Air punch: 14 in a 7-block 40-deg cone | 5 | 3 s |
+| R (tap) | Punch Combo (v0.18.11; was one 32-damage punch) | 12, 12, 14 and an uppercut for 28 to the aimed target (6 blocks, with a step in); half to others in a 4-block 90-deg cone. 6 ticks between blows, 20 ticks to go on | 5 for the whole combo | 3 s after the uppercut, 0.75 s per blow if it lapses |
+| R (hold) | Charged Punch (v0.18.11) | 24 to 44 (6 to 20 ticks held), launch 2.5 to 5 b/t, 6 to 12 in 3 blocks round it | 8 | 4 s |
 | Shift+R | Thunderclap | 20-block 80-deg cone, up to 20 dmg (50% at the far end), knockback 3.0 + 0.4 up, Slowness VII + Weakness II 2 s | 5 | 8 s |
 | G | Heat Vision (hold) | 32 blocks from the eyes; 4 dmg every 5 ticks (burst), 5 s fire; sets blocks alight every second (terrain damage on); no time limit (v0.17.5: ends on key-up or when Solar runs out); needs 1 to open | 1/s (0.5 per 10 ticks from age 0) | 3 s after release |
 | Shift+G | Ground Pound (id `ground_slam`) | grounded: slam now (75%); airborne: dive at 2.6 b/t, slam on landing (75% -> 100% after 20 ticks of dive). 30 dmg in 7 blocks, lift 1.0; 2.5-block crater (30 blocks max) | 10 | 8 s |
@@ -68,6 +69,42 @@ always the plain gold (green near kryptonite).
 Key-repeat: `KryptonianAbilityManager` ignores a "pressed" for a slot still held (no release since, within 25 ticks), so
 a held V cannot flicker X-Ray. Bosses (max HP >= 300 or `TitanCombat.isBoss`) take at most 8% of max HP per hit and are
 never knocked back.
+
+
+## The v0.18.11 moves (`KryptonianMoves`)
+
+The user: "revamp superman a bit to make him have more moves basically and also make him more fun to play". Everything pays through
+`KryptonianAbilities.begin`, so kryptonite, the Solar Flare burn-out, cooldowns and an empty bar stop all of it. `idsFor(player, slot)` /
+`holdId(player, slot)` say what a key does right now (HUD, move list).
+
+| Key | Move | Numbers | Cost | Cooldown |
+|---|---|---|---|---|
+| R in flight | Flying Punch | lunge 16 blocks at 2.6 b/t, 30 and a launch of 3.0, 8 in 3 blocks round it; flight carries on | 5 | 4 s |
+| C in flight | Fast Passes | up to 5 passes at 2.6 b/t through enemies within 24 blocks (the one he looks at first): 9 each, 16 for the last | 10 (nothing without a target) | 10 s |
+| V (hold 8 ticks) | Super Speed | `SuperSpeedTimeSlow` for 5 s: the shared slow, one per dimension, other players slowed too | 25 | 45 s after it ends |
+| R holding | Pummel | 5 every 6 ticks while held, at most 8 a hold | 0.5 each | none |
+| G holding | Point-Blank Heat Vision | 5 every 4 ticks for 20 ticks, 4 s fire | 4 | 8 s |
+| X holding | Sky Slam | 14 blocks up, 34 to it and up to 14 in 5 blocks, small crater (terrain damage on) | 8 | 12 s |
+
+- **Tap or hold:** R and V are decided when the key comes up (tap) or once it has been down long enough (hold), never both. While
+  carrying, V always hurls.
+- **The hold:** peaceful until the first blow, then `GRAB_FIGHT_TICKS` (4 s) and it slips free. A held player breaks out with 6 taps of
+  Sneak at any time (8 s before he can grab again). Let go on death, logout, dimension change, a teleport of either (his > 20 blocks in
+  a tick, a held player's > 8 from the hold spot), kryptonite and burn-out.
+- **Carrying in flight:** the server moves the creature by his own movement first, then closes the gap, and every client pins it to his
+  hands (`KryptonianPose.tickCarried`), so it no longer trails behind at speed.
+- **Bosses** take the damage (8% of max HP a hit at most) and are never launched, lifted or grabbed.
+
+### Damage a second on one target (raw, before armour)
+
+| | Old | New | For comparison |
+|---|---|---|---|
+| R | 32 (+12 splash) every 3 s = 10.7 | combo 66 every 3.9 s = 16.9; charged 44 every 5 s = 8.8 | Sentry's R: 22 every 0.4 s = 55 |
+| Bare fists | 30 | 30 (unchanged) | Thor's Mjolnir 22 a swing |
+| G | 16 | 16 (unchanged) | Sentry's gaze 16 |
+| R in flight | 10.7 | 30 every 4 s = 7.5 | |
+| C in flight | barrage 33 every 6 s = 5.5 | 52 every 10 s = 5.2 | |
+| A whole hold (R, G, X) | 24 (the throw) | up to 99 in 4 s, then 12 s for the slam | Sentry's Sunfall 34 every 7 s, ultimate 150 |
 
 ## Flight
 

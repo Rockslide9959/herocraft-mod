@@ -148,9 +148,10 @@ public final class SuperSpeedTimeSlow {
 		return s == null ? null : s.dimension;
 	}
 
-	/** Whether {@code p} may hold the slow: the Super Speed mutation, or (v0.17.1) the Speed Force Speedster's Flash Time. */
+	/** Whether {@code p} may hold the slow: the Super Speed mutation, (v0.17.1) the Speed Force Speedster's Flash Time, (v0.18.11) the Kryptonian's Super Speed. */
 	private static boolean mayCast(ServerPlayer p) {
-		return SuperSpeedHandlers.owns(p) || com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p);
+		return SuperSpeedHandlers.owns(p) || com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(p)
+				|| com.projecthero.mod.kryptonian.Kryptonian.empowered(p);
 	}
 
 	public static void start(ServerPlayer p) {

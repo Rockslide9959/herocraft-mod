@@ -189,7 +189,8 @@ public class KryptonianGameTests implements FabricGameTest {
 		pump(helper, p);
 		LivingEntity golem = ahead(helper, p, EntityType.IRON_GOLEM, 2.5);
 		// v0.14.16 layout: Freeze Breath is held (Z), C / Shift+C are new, X-Ray is a free toggle without a cooldown
-		String[] instant = { KryptonianAbilities.PUNCH, KryptonianAbilities.THUNDERCLAP, KryptonianAbilities.GROUND_SLAM,
+		// v0.18.11: R is a combo -- its cooldown comes after the uppercut (KryptonianMovesV01811GameTests)
+		String[] instant = { KryptonianAbilities.THUNDERCLAP, KryptonianAbilities.GROUND_SLAM,
 				KryptonianAbilities.SUPER_DASH, KryptonianAbilities.SKY_LAUNCH, KryptonianAbilities.BARRAGE, KryptonianAbilities.METEOR_STRIKE };
 		float golemBefore = golem.getHealth();
 		KryptonianAbilities.punch(p);

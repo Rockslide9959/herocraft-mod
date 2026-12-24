@@ -631,6 +631,7 @@ public final class Kryptonian {
 		n.heatVision = false;
 		n.flareChargeStart = 0L;
 		n.animId = KryptonianState.ANIM_NONE;
+		n.clearSession(); // v0.18.11
 		if (n.depoweredUntil > now + KryptonianConfig.FLARE_DEPOWER_TICKS) {
 			n.depoweredUntil = 0L;
 		}
@@ -664,6 +665,7 @@ public final class Kryptonian {
 		n.breathing = false;
 		n.lastDrain = 0L;
 		n.animId = KryptonianState.ANIM_NONE;
+		n.clearSession(); // v0.18.11
 		n.solar = Math.min(KryptonianConfig.SOLAR_MAX, Math.max(n.solar, KryptonianConfig.SOLAR_MAX * 0.5f));
 		n.abilityReadyAt.clear();
 		save(player, n);

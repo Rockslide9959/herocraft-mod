@@ -64,8 +64,16 @@ public final class KryptonianMod {
 				Kryptonian.clearTransient(p);
 			}
 		});
-		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> Kryptonian.onWorldChange(player));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Kryptonian.clearTransient(handler.getPlayer()));
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
+			KryptonianAbilities.releaseVictim(player.getId(), player); // v0.18.11: carried by someone: let go
+			Kryptonian.onWorldChange(player);
+		});
+		ServerEntityWorldChangeEvents.AFTER_ENTITY_CHANGE_WORLD.register((original, now, origin, destination) ->
+				KryptonianAbilities.releaseVictim(original.getId(), now));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			KryptonianAbilities.releaseVictim(handler.getPlayer().getId(), handler.getPlayer());
+			Kryptonian.clearTransient(handler.getPlayer());
+		});
 		ServerTickEvents.END_SERVER_TICK.register(MeteorManager::tick);
 	}
 

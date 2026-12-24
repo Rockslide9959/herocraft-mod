@@ -17,12 +17,14 @@ import net.minecraft.server.level.ServerPlayer;
  *
  * <pre>
  *   v0.14.16 layout:
- *   R (1)  Kryptonian Punch           Shift+R  Thunderclap
+ *   R (1)  Punch combo (hold: charged) Shift+R  Thunderclap
  *   G (2)  Heat Vision (hold)         Shift+G  Ground Pound
  *   X (3)  Super Dash / Flight Boost  Shift+X  Sky Launch
  *   Z (4)  Freeze Breath (hold)       Shift+Z  SOLAR FLARE
  *   V (5)  X-Ray Vision (toggle)      Shift+V  Pick Up / Set Down  (V while carrying: throw)
  *   C (6)  Super-Speed Barrage        Shift+C  Meteor Strike
+ *   v0.18.11: hold V = Super Speed; in flight R = flying punch, C = fast passes;
+ *   holding someone R = blows (hold), G = heat vision in the face, X = up and slam, V = hurl, Shift+V = set down
  * </pre>
  * H stays the power wheel and N does nothing: neither is ever routed here.
  *
@@ -77,15 +79,20 @@ public final class KryptonianAbilityManager {
 		if (!freshPress(player, slot, pressed)) {
 			return;
 		}
+		if (pressed && KryptonianMoves.busy(player)) {
+			return; // v0.18.11: mid flying punch, mid pass or mid slam -- his body is spoken for
+		}
 		boolean shift = player.isShiftKeyDown();
+		boolean holding = KryptonianAbilities.holding(player);
 		switch (slot) {
 			case SLOT_1 -> {
-				if (pressed) {
-					if (shift) {
-						KryptonianAbilities.thunderclap(player);
-					} else {
-						KryptonianAbilities.punch(player);
-					}
+				// v0.18.11: tap = the combo, hold = a charged punch, in flight = a flying punch, holding someone = blows
+				if (!pressed) {
+					KryptonianMoves.releasePunch(player);
+				} else if (shift && !holding) {
+					KryptonianAbilities.thunderclap(player);
+				} else {
+					KryptonianMoves.pressPunch(player);
 				}
 			}
 			case SLOT_2 -> {
@@ -93,6 +100,8 @@ public final class KryptonianAbilityManager {
 					KryptonianAbilities.stopHeatVision(player);
 				} else if (shift) {
 					KryptonianAbilities.groundSlam(player);
+				} else if (holding) {
+					KryptonianMoves.faceBlast(player);
 				} else {
 					KryptonianAbilities.startHeatVision(player);
 				}
@@ -101,6 +110,8 @@ public final class KryptonianAbilityManager {
 				if (pressed) {
 					if (shift) {
 						KryptonianAbilities.skyLaunch(player);
+					} else if (holding) {
+						KryptonianMoves.carrySlam(player);
 					} else if (!Kryptonian.isFlying(player)) { // v0.18.2: in flight X is empty (the boost is a double press of Sprint)
 						KryptonianAbilities.superDash(player);
 					}
@@ -116,8 +127,10 @@ public final class KryptonianAbilityManager {
 				}
 			}
 			case SLOT_5 -> {
-				if (pressed) {
-					if (KryptonianAbilities.holding(player)) {
+				if (!pressed) {
+					KryptonianMoves.releaseSight(player);
+				} else {
+					if (holding) {
 						if (shift) {
 							KryptonianAbilities.setDown(player); // v0.14.16: gently, no throw, no damage
 						} else {
@@ -126,7 +139,7 @@ public final class KryptonianAbilityManager {
 					} else if (shift) {
 						KryptonianAbilities.pickUp(player);
 					} else {
-						KryptonianAbilities.xray(player); // v0.14.16: a toggle
+						KryptonianMoves.pressSight(player); // v0.18.11: tap = X-Ray Vision, hold = Super Speed
 					}
 				}
 			}
@@ -134,6 +147,8 @@ public final class KryptonianAbilityManager {
 				if (pressed) {
 					if (shift) {
 						KryptonianAbilities.meteorStrike(player);
+					} else if (Kryptonian.isFlying(player) && !holding) {
+						KryptonianMoves.airPasses(player);
 					} else {
 						KryptonianAbilities.barrage(player);
 					}
@@ -157,8 +172,56 @@ public final class KryptonianAbilityManager {
 		};
 	}
 
+	/**
+	 * v0.18.11: what each key does for him right now ([plain, shift]): his hands full, in the air, or neither. Client-safe
+	 * (HUD, move list).
+	 */
+	public static String[] idsFor(net.minecraft.world.entity.player.Player player, AbilitySlot slot) {
+		var s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
+		if (s != null && s.heldId >= 0) {
+			switch (slot) {
+				case SLOT_1 -> {
+					return new String[] { KryptonianAbilities.PUMMEL };
+				}
+				case SLOT_2 -> {
+					return new String[] { KryptonianAbilities.FACE_BLAST, KryptonianAbilities.GROUND_SLAM };
+				}
+				case SLOT_3 -> {
+					return new String[] { KryptonianAbilities.CARRY_SLAM, KryptonianAbilities.SKY_LAUNCH };
+				}
+				case SLOT_5 -> {
+					return new String[] { KryptonianAbilities.HURL, KryptonianAbilities.SET_DOWN };
+				}
+				default -> {
+				}
+			}
+		} else if (s != null && s.flying) {
+			if (slot == AbilitySlot.SLOT_1) {
+				return new String[] { KryptonianAbilities.FLYING_PUNCH, KryptonianAbilities.THUNDERCLAP };
+			}
+			if (slot == AbilitySlot.SLOT_6) {
+				return new String[] { KryptonianAbilities.AIR_PASSES, KryptonianAbilities.METEOR_STRIKE };
+			}
+		}
+		return idsOf(slot);
+	}
+
+	/** v0.18.11: the move on a key's hold (its tap being [0] of {@link #idsFor}), or null. Client-safe. */
+	public static String holdId(net.minecraft.world.entity.player.Player player, AbilitySlot slot) {
+		var s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
+		boolean full = s != null && s.heldId >= 0;
+		return slot == AbilitySlot.SLOT_1 && !full && (s == null || !s.flying) ? KryptonianAbilities.CHARGED_PUNCH
+				: slot == AbilitySlot.SLOT_5 && !full ? KryptonianAbilities.SUPER_SPEED : null;
+	}
+
 	public static int maxCooldown(String id) {
 		return switch (id) {
+			case KryptonianAbilities.CHARGED_PUNCH -> KryptonianConfig.CHARGED_COOLDOWN;
+			case KryptonianAbilities.FLYING_PUNCH -> KryptonianConfig.FLY_PUNCH_COOLDOWN;
+			case KryptonianAbilities.AIR_PASSES -> KryptonianConfig.PASSES_COOLDOWN;
+			case KryptonianAbilities.SUPER_SPEED -> KryptonianConfig.SUPER_SPEED_TICKS + KryptonianConfig.SUPER_SPEED_COOLDOWN;
+			case KryptonianAbilities.FACE_BLAST -> KryptonianConfig.FACE_BLAST_COOLDOWN;
+			case KryptonianAbilities.CARRY_SLAM -> KryptonianConfig.CARRY_SLAM_COOLDOWN;
 			case KryptonianAbilities.PUNCH -> KryptonianConfig.PUNCH_COOLDOWN;
 			case KryptonianAbilities.HEAT_VISION -> KryptonianConfig.HEAT_COOLDOWN;
 			case KryptonianAbilities.FREEZE_BREATH -> KryptonianConfig.BREATH_COOLDOWN;
@@ -177,6 +240,13 @@ public final class KryptonianAbilityManager {
 	/** v0.14.16: Solar Energy cost of a move (per second for the held ones) -- the HUD / guide / tests. */
 	public static float cost(String id) {
 		return switch (id) {
+			case KryptonianAbilities.CHARGED_PUNCH -> KryptonianConfig.CHARGED_COST;
+			case KryptonianAbilities.FLYING_PUNCH -> KryptonianConfig.FLY_PUNCH_COST;
+			case KryptonianAbilities.AIR_PASSES -> KryptonianConfig.PASSES_COST;
+			case KryptonianAbilities.SUPER_SPEED -> KryptonianConfig.SUPER_SPEED_COST;
+			case KryptonianAbilities.PUMMEL -> KryptonianConfig.PUMMEL_COST;
+			case KryptonianAbilities.FACE_BLAST -> KryptonianConfig.FACE_BLAST_COST;
+			case KryptonianAbilities.CARRY_SLAM -> KryptonianConfig.CARRY_SLAM_COST;
 			case KryptonianAbilities.PUNCH -> KryptonianConfig.PUNCH_COST;
 			case KryptonianAbilities.HEAT_VISION -> KryptonianConfig.HEAT_COST_PER_SECOND;
 			case KryptonianAbilities.FREEZE_BREATH -> KryptonianConfig.BREATH_COST_PER_SECOND;
