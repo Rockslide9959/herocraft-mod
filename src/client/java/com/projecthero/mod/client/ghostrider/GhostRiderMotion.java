@@ -39,7 +39,7 @@ final class GhostRiderMotion {
 			case GhostRiderState.ANIM_DEFLECT -> 8;
 			case GhostRiderState.ANIM_CYCLE_JUMP -> 20;
 			case GhostRiderState.ANIM_MARK -> 18;
-			case GhostRiderState.ANIM_STARE -> GhostRiderConfig.STARE_TICKS + 4;
+			case GhostRiderState.ANIM_JUDGEMENT -> 30;
 			case GhostRiderState.ANIM_RUSH -> 14;
 			case GhostRiderState.ANIM_ERUPTION -> 22;
 			case GhostRiderState.ANIM_SUMMON -> 14;

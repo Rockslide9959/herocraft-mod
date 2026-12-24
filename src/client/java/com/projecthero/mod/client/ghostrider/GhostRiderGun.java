@@ -49,7 +49,7 @@ public final class GhostRiderGun {
 		float k = size(p, partial);
 		if (k > 0.02f) {
 			boolean right = p.getMainArm() == HumanoidArm.RIGHT;
-			draw(pose, buffers, right ? model.rightArm : model.leftArm, right, k, flash(p, partial));
+			draw(pose, buffers, right ? model.rightArm : model.leftArm, right, k, flash(p, partial), com.projecthero.mod.ghostrider.GhostRider.blue(p));
 		}
 	}
 
@@ -61,11 +61,11 @@ public final class GhostRiderGun {
 		GhostRiderChainRenderer.captureFirstPersonHand(pose, p, arm, right);
 		float k = size(p, partial);
 		if (k > 0.02f && right == (p.getMainArm() == HumanoidArm.RIGHT)) {
-			draw(pose, buffers, arm, right, k, flash(p, partial));
+			draw(pose, buffers, arm, right, k, flash(p, partial), com.projecthero.mod.ghostrider.GhostRider.blue(p));
 		}
 	}
 
-	private static void draw(PoseStack pose, MultiBufferSource buffers, ModelPart arm, boolean right, float k, float flash) {
+	private static void draw(PoseStack pose, MultiBufferSource buffers, ModelPart arm, boolean right, float k, float flash, boolean blue) {
 		TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
 		TextureAtlasSprite iron = atlas.getSprite(IRON), ember = atlas.getSprite(EMBER);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
@@ -91,7 +91,7 @@ public final class GhostRiderGun {
 			box(vc, last, ember, b[0], 13.05, b[1], 0.45, 0.08, 0.45, 255);
 		}
 		if (flash > 0f) {
-			TextureAtlasSprite fire = net.minecraft.client.resources.model.ModelBakery.FIRE_1.sprite();
+			TextureAtlasSprite fire = GhostRiderRender.fire(1, blue);
 			double w = 3.0 + 4.0 * flash, len = 5.0 + 11.0 * flash;
 			for (int i = 0; i < 4; i++) { // four blades of fire crossed along the barrels
 				double a = Math.PI * i / 4;

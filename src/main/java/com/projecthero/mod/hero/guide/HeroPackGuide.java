@@ -2559,7 +2559,7 @@ public final class HeroPackGuide {
 			head(lines, "projecthero.guide.ghost_rider.controls");
 			for (String[] row : new String[][] { { "R", "chain_combo" }, { "Hold R", "hellfire_breath" }, { "Shift+R", "hellfire_shotgun" },
 					{ "G", "chain_hook" }, { "Shift+G", "chain_cyclone" }, { "X", "hell_cycle" }, { "X (riding)", "cycle_jump" },
-					{ "Z", "judgement_mark" }, { "Shift+Z", "penance_stare" }, { "V", "hellfire_rush" }, { "Shift+V", "hellfire_eruption" },
+					{ "Z", "penance_stare" }, { "Shift+Z", "judgement_day" }, { "V", "hellfire_rush" }, { "Shift+V", "hellfire_eruption" },
 					{ "Hold C", "chain_guard" }, { "Shift+C", "judgement_mark" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.ghost_rider.ability." + row[1]).withStyle(ChatFormatting.WHITE)));

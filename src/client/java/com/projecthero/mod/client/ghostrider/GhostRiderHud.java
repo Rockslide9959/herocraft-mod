@@ -7,6 +7,7 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.client.gui.MoveListOverlay;
 import com.projecthero.mod.client.gui.VanillaHud;
 import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.ghostrider.GhostRiderAbilities;
 import com.projecthero.mod.ghostrider.GhostRiderAbilityManager;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
@@ -39,6 +40,7 @@ public final class GhostRiderHud {
 	private static final int HELLFIRE = 0xFFFF7A1A;
 	private static final int VENGEANCE = 0xFFC81E1E;
 	private static final int VENGEANCE_TEXT = 0xFFFF5050;
+	private static final int BLUE = 0xFF45CCFF;
 
 	private GhostRiderHud() {
 	}
@@ -91,6 +93,7 @@ public final class GhostRiderHud {
 		}
 		long now = mc.level.getGameTime();
 		boolean shift = p.isShiftKeyDown();
+		boolean blue = GhostRider.blue(p);
 		VanillaHud.Stack st = VanillaHud.Stack.bottomRight(g, VanillaHud.ORDER.length).keys(VanillaHud.ORDER.length);
 		for (int i = 0; i < VanillaHud.ORDER.length; i++) {
 			AbilitySlot slot = VanillaHud.ORDER[i];
@@ -107,16 +110,17 @@ public final class GhostRiderHud {
 			boolean active = (slot == AbilitySlot.SLOT_1 && s.blasting)
 					|| (slot == AbilitySlot.SLOT_2 && (s.spinUntil > now || s.hookTarget != -1))
 					|| (slot == AbilitySlot.SLOT_3 && p.getVehicle() instanceof HellCycleEntity)
-					|| (slot == AbilitySlot.SLOT_4 && s.stareTarget != -1)
+					|| (slot == AbilitySlot.SLOT_4 && (s.stareTarget != -1 || s.judgeAt != 0L))
 					|| (slot == AbilitySlot.SLOT_5 && s.rushing)
 					|| (slot == AbilitySlot.SLOT_6 && s.guardUntil > now);
-			st.slot(i, VanillaHud.keyLabel(slot), true, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
+			boolean usable = blue || !GhostRiderAbilities.JUDGEMENT.equals(shown); // v0.18.11: only while his fire is blue
+			st.slot(i, VanillaHud.keyLabel(slot), usable, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 
 		st.meter(Component.translatable("hud.projecthero.ghost_rider.hellfire"), s.hellfire / GhostRiderConfig.HELLFIRE_MAX, HELLFIRE,
 				String.valueOf(Math.round(s.hellfire)), HELLFIRE, MutationMeters.Style.HAIRLINE);
-		st.meter(Component.translatable("hud.projecthero.ghost_rider.vengeance"), s.vengeance / GhostRiderConfig.VENGEANCE_MAX, VENGEANCE,
-				String.valueOf(Math.round(s.vengeance)), VENGEANCE_TEXT, MutationMeters.Style.HAIRLINE);
+		st.meter(Component.translatable("hud.projecthero.ghost_rider.vengeance"), s.vengeance / GhostRiderConfig.VENGEANCE_MAX, blue ? BLUE : VENGEANCE,
+				blue ? VanillaHud.seconds((int) (s.blueUntil - now)) + "s" : String.valueOf(Math.round(s.vengeance)), blue ? BLUE : VENGEANCE_TEXT, MutationMeters.Style.HAIRLINE);
 		st.title(Component.translatable("hud.projecthero.ghost_rider.title"), NAME);
 		st.tags(statusTags(p, s));
 

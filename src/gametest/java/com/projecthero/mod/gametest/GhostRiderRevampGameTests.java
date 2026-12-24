@@ -6,7 +6,9 @@ import com.projecthero.mod.ghostrider.GhostRiderAbilities;
 import com.projecthero.mod.ghostrider.GhostRiderAbilityManager;
 import com.projecthero.mod.ghostrider.GhostRiderChain;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
+import com.projecthero.mod.ghostrider.GhostRiderDamage;
 import com.projecthero.mod.ghostrider.GhostRiderFire;
+import com.projecthero.mod.ghostrider.GhostRiderJudgement;
 import com.projecthero.mod.ghostrider.HellfireGround;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.hero.AbilitySlot;
@@ -41,6 +43,13 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		Vec3 at = helper.absoluteVec(new Vec3(x, y, z));
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
 		p.setYHeadRot(0f);
+		try { // (a fresh login can't be hurt for three seconds, and nothing ticks a mock player)
+			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 		GhostRider.grant(p);
 		GhostRider.transform(p);
 		GhostRiderState n = GhostRider.state(p).copy();
@@ -218,7 +227,7 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void theCyclonePullsInThenBursts(GameTestHelper helper) {
 		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
-		LivingEntity z = mob(helper, EntityType.HUSK, 6.5, 2.0, 6.0, 300 - 1);
+		LivingEntity z = mob(helper, EntityType.HUSK, 6.5, 2.0, 6.0, 200);
 		double start = z.distanceTo(p);
 		double[] nearest = { start };
 		pump(helper, p);
@@ -226,7 +235,7 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		GhostRiderChain.cyclone(p);
 		helper.runAfterDelay(GhostRiderConfig.CYCLONE_TICKS + 4, () -> {
 			helper.assertTrue(nearest[0] < start - 0.8, "dragged in: " + start + " -> " + nearest[0]);
-			float taken = 299f - z.getHealth();
+			float taken = 200f - z.getHealth();
 			helper.assertTrue(taken >= GhostRiderConfig.CYCLONE_BURST_DAMAGE * 0.7f + GhostRiderConfig.CYCLONE_DAMAGE * 2, "whirl and burst, took " + taken);
 			helper.assertTrue(GhostRider.state(p).spinUntil == 0L, "and it is over");
 			helper.succeed();
@@ -297,6 +306,200 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		});
 	}
 
+	// ---------------------------------------------------------------- part 2: Vengeance, the Penance Stare, Judgement Day
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void vengeanceMakesHimStrongerAndFullItBurnsBlue(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity z = mob(helper, EntityType.HUSK, 3.5, 2.0, 4.5, 280);
+		GhostRider.setVengeance(p, 50f);
+		helper.assertTrue(Math.abs(GhostRider.vengeanceFactor(p) - (1f + GhostRiderConfig.VENGEANCE_POWER / 2f)) < 0.001f, "half a bar, half the bonus");
+		com.projecthero.mod.ghostrider.GhostRiderCombat.strike(p, z, p.position(), 20f, 0, 0, 0);
+		float hit = 20f * GhostRider.powerFactor(p) * (1f + GhostRiderConfig.VENGEANCE_POWER / 2f);
+		helper.assertTrue(Math.abs(280f - z.getHealth() - hit) < 0.1f, "in the damage too, took " + (280f - z.getHealth()));
+		helper.assertTrue(Math.abs(GhostRider.vengeance(p) - 50f - hit * GhostRiderConfig.VENGEANCE_PER_DAMAGE) < 0.1f, "and a guilty hit feeds the bar");
+		helper.assertFalse(GhostRider.blue(p), "not blue yet");
+		GhostRider.setVengeance(p, 99f);
+		com.projecthero.mod.ghostrider.GhostRiderCombat.strike(p, z, p.position(), 20f, 0, 0, 0);
+		helper.assertTrue(GhostRider.blue(p) && GhostRider.vengeanceFactor(p) == 1f + GhostRiderConfig.BLUE_POWER, "full: blue fire");
+		pump(helper, p);
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(GhostRider.blue(p) && GhostRider.vengeance(p) < GhostRiderConfig.VENGEANCE_MAX, "the bar runs down as it burns");
+			GhostRiderState n = GhostRider.state(p).copy();
+			n.blueUntil = helper.getLevel().getGameTime() + 1;
+			p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		});
+		helper.runAfterDelay(32, () -> {
+			helper.assertTrue(!GhostRider.blue(p) && GhostRider.vengeance(p) == 0f && GhostRider.state(p).blueUntil == 0L, "then it is out, and empty");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
+	public void theStareLiftsJudgesAndLetsGo(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity v = mob(helper, EntityType.VINDICATOR, 3.5, 2.0, 5.5, 200);
+		double floor = v.getY();
+		GhostRider.setVengeance(p, 60f);
+		pump(helper, p);
+		float expected = (GhostRiderConfig.STARE_BASE + 60f * GhostRiderConfig.STARE_PER_VENGEANCE + GhostRiderConfig.STARE_PER_GUILT * GhostRiderDamage.guilt(v))
+				* GhostRider.vengeanceFactor(p);
+		GhostRiderJudgement.stare(p);
+		helper.assertTrue(GhostRiderJudgement.staring(p) && GhostRider.state(p).stareLift, "he has it by the throat");
+		helper.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1.0e-4, "and stands still for it");
+		GhostRiderChain.lash(p);
+		helper.assertTrue(GhostRiderChain.comboStep(p) == 0 && GhostRider.state(p).animId == GhostRiderState.ANIM_NONE, "no other move meanwhile");
+		helper.runAfterDelay(15, () -> {
+			helper.assertTrue(v.getY() > floor + 0.1 && v.distanceTo(p) < 2.0, "lifted, in front of him: " + v.position().subtract(p.position()));
+			p.invulnerableTime = 0;
+			float hp = p.getHealth();
+			p.hurt(p.damageSources().mobAttack(v), 30f);
+			helper.assertTrue(p.getHealth() >= hp, "it can't hit back from there");
+		});
+		helper.runAfterDelay(GhostRiderConfig.STARE_STRIKE_TICK + GhostRiderConfig.STARE_END_TICKS + 6, () -> {
+			float taken = 200f - v.getHealth();
+			// (up to a second of the bar's fading, and the burning after)
+			helper.assertTrue(taken >= expected - 1.5f && taken <= expected + 4f, "penance " + expected + ", took " + taken);
+			helper.assertTrue(GhostRider.vengeance(p) < 40f, "fifty Vengeance spent, " + GhostRider.vengeance(p) + " left");
+			helper.assertFalse(GhostRiderJudgement.staring(p) || GhostRider.state(p).stareTarget != -1 || GhostRider.state(p).stareLift, "over: the camera and it are free");
+			helper.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.05, "he can walk again");
+			helper.assertTrue(!v.isNoGravity() && helper.getLevel().noCollision(v), "it is on its own feet");
+			helper.assertTrue(GhostRider.cooldownRemaining(p, GhostRiderAbilities.STARE) > GhostRiderConfig.STARE_COOLDOWN / 2, "and the cooldown runs");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void theStareAlwaysLetsGo(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity v = mob(helper, EntityType.VINDICATOR, 3.5, 2.0, 5.5, 200);
+		pump(helper, p);
+		Runnable free = () -> helper.assertFalse(GhostRiderJudgement.staring(p) || GhostRider.state(p).stareTarget != -1 || GhostRider.state(p).stareLift
+				|| p.getAttributeValue(Attributes.MOVEMENT_SPEED) < 0.05, "everyone is free again");
+		GhostRiderJudgement.stare(p);
+		helper.assertTrue(GhostRiderJudgement.staring(p), "held");
+		// what death, logging out and changing dimension all call
+		GhostRider.clearTransient(p);
+		free.run();
+		helper.runAfterDelay(3, () -> {
+			ready(p);
+			v.setPos(helper.absoluteVec(new Vec3(3.5, 2.0, 4.5)));
+			GhostRiderJudgement.stare(p);
+			helper.assertTrue(GhostRiderJudgement.staring(p), "held again");
+			GhostRider.revert(p);
+			free.run();
+			GhostRider.transform(p);
+			ready(p);
+			v.setPos(helper.absoluteVec(new Vec3(3.5, 2.0, 4.5)));
+			GhostRiderJudgement.stare(p);
+			helper.assertTrue(GhostRiderJudgement.staring(p), "and again");
+			v.discard();
+		});
+		helper.runAfterDelay(6, () -> {
+			free.run();
+			helper.succeed();
+		});
+	}
+
+	/** Every cooldown over, full Hellfire, the change long done. */
+	private static void ready(ServerPlayer p) {
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.abilityReadyAt.clear();
+		n.hellfire = GhostRiderConfig.HELLFIRE_MAX;
+		n.formChangeAt = p.level().getGameTime() - 200L;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void theStareNeverLiftsABoss(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity boss = mob(helper, EntityType.VINDICATOR, 3.5, 2.0, 5.5, 1000);
+		Vec3 stood = boss.position();
+		pump(helper, p);
+		helper.assertTrue(GhostRiderJudgement.penanceDamage(p, boss) == GhostRiderConfig.STARE_BOSS, "a boss takes the flat 30");
+		GhostRiderJudgement.stare(p);
+		helper.assertTrue(GhostRiderJudgement.staring(p) && !GhostRider.state(p).stareLift, "stared down, not picked up");
+		p.invulnerableTime = 0;
+		p.setHealth(p.getMaxHealth());
+		p.hurt(p.damageSources().mobAttack(boss), 20f);
+		helper.assertTrue(p.getHealth() < p.getMaxHealth(), "and it can still fight back");
+		helper.runAfterDelay(GhostRiderConfig.STARE_STRIKE_TICK + 2, () -> {
+			helper.assertTrue(boss.position().subtract(stood).horizontalDistance() < 0.3 && boss.getY() < stood.y + 0.3, "it never moved");
+			helper.assertTrue(boss.getHealth() < 1000f && 1000f - boss.getHealth() <= 1000f * GhostRiderConfig.BOSS_MAX_FRACTION_PER_HIT + 4f, "hurt, within the boss cap");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theStareBurnsTheUndeadHalfAsHard(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity husk = mob(helper, EntityType.HUSK, 2.5, 2.0, 5.5, 100), living = mob(helper, EntityType.VINDICATOR, 4.5, 2.0, 5.5, 100);
+		GhostRider.setVengeance(p, 40f);
+		helper.assertTrue(Math.abs(GhostRiderJudgement.penanceDamage(p, husk) - GhostRiderJudgement.penanceDamage(p, living) * GhostRiderConfig.STARE_UNDEAD) < 0.01f,
+				"hardly a soul left in them");
+		ServerPlayer other = helper.makeMockServerPlayerInLevel();
+		helper.assertTrue(GhostRiderJudgement.penanceDamage(p, other) == GhostRiderConfig.STARE_PLAYER_BASE, "a player with no kills takes the least");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void judgementDayTakesOnlyTheGuilty(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		LivingEntity a = mob(helper, EntityType.VINDICATOR, 1.5, 2.0, 5.5, 280), b = mob(helper, EntityType.HUSK, 5.5, 2.0, 1.5, 280);
+		LivingEntity boss = mob(helper, EntityType.VINDICATOR, 6.0, 2.0, 6.0, 1000);
+		LivingEntity cow = mob(helper, EntityType.COW, 1.5, 2.0, 1.5, 100);
+		pump(helper, p);
+		GhostRiderJudgement.judgementDay(p);
+		helper.assertFalse(GhostRiderJudgement.judging(p), "not without blue fire");
+		helper.assertTrue(GhostRider.hellfire(p) == GhostRiderConfig.HELLFIRE_MAX, "and it costs nothing to try");
+		GhostRider.setVengeance(p, GhostRiderConfig.VENGEANCE_MAX);
+		GhostRiderJudgement.judgementDay(p);
+		helper.assertTrue(GhostRiderJudgement.judging(p), "blue: it comes");
+		java.util.List<Integer> bound = GhostRider.state(p).judgeTargets;
+		helper.assertTrue(bound.contains(a.getId()) && bound.contains(b.getId()) && bound.contains(boss.getId()) && !bound.contains(cow.getId()),
+				"every guilty one, no innocent");
+		helper.runAfterDelay(30, () -> {
+			p.setHealth(p.getMaxHealth());
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().mobAttack(a), 30f);
+			helper.assertTrue(p.getHealth() == p.getMaxHealth(), "bound, they can't strike");
+			helper.assertTrue(p.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0.05, "he is free to move while the chains do the work");
+		});
+		helper.runAfterDelay(GhostRiderConfig.JUDGE_STRIKE_TICK + GhostRiderConfig.JUDGE_END_TICKS + 14, () -> {
+			for (LivingEntity e : new LivingEntity[] { a, b }) {
+				helper.assertTrue(280f - e.getHealth() >= GhostRiderConfig.JUDGE_DAMAGE - 1f, "dragged into hellfire, took " + (280f - e.getHealth()));
+				helper.assertTrue(helper.getLevel().noCollision(e), "and never really under the floor");
+			}
+			helper.assertTrue(boss.getHealth() < 1000f && 1000f - boss.getHealth() <= 1000f * GhostRiderConfig.BOSS_MAX_FRACTION_PER_HIT + 8f, "a boss within its cap");
+			helper.assertTrue(cow.getHealth() == cow.getMaxHealth(), "the cow is fine");
+			GhostRiderState s = GhostRider.state(p);
+			helper.assertTrue(!GhostRider.blue(p) && s.judgeAt == 0L && s.judgeTargets.isEmpty() && !GhostRiderJudgement.judging(p), "the blue fire is spent and it is over");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void judgementDayEndsWithHim(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
+		LivingEntity v = mob(helper, EntityType.VINDICATOR, 3.5, 2.0, 5.5, 200);
+		pump(helper, p);
+		GhostRider.setVengeance(p, GhostRiderConfig.VENGEANCE_MAX);
+		GhostRiderJudgement.judgementDay(p);
+		helper.assertTrue(GhostRiderJudgement.judging(p), "the chains are called");
+		helper.runAfterDelay(20, () -> {
+			GhostRider.clearTransient(p);
+			helper.assertTrue(!GhostRiderJudgement.judging(p) && GhostRider.state(p).judgeTargets.isEmpty(), "dead or gone, his chains go with him");
+			p.setHealth(p.getMaxHealth());
+			p.invulnerableTime = 0;
+			p.hurt(p.damageSources().mobAttack(v), 20f);
+			helper.assertTrue(p.getHealth() < p.getMaxHealth(), "and whoever they held can fight again");
+		});
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(v.getHealth() == 200f, "nothing was dragged down");
+			helper.succeed();
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void oldSavesStillLoad(GameTestHelper helper) {
 		// a v0.18.10 save: a Soul Shield up, an old move's cooldown running, none of the new fields
@@ -306,7 +509,7 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		old.guardUntil = 500L;
 		old.abilityReadyAt.put("riders_wrath", 900L);
 		net.minecraft.nbt.CompoundTag tag = (net.minecraft.nbt.CompoundTag) GhostRiderState.CODEC.encodeStart(ops, old).getOrThrow();
-		for (String key : new String[] { "hook_target", "hook_mode", "hook_at", "guard_at" }) {
+		for (String key : new String[] { "hook_target", "hook_mode", "hook_at", "guard_at", "blue_until", "stare_lift", "stare_at", "judge_at", "judge_targets" }) {
 			tag.remove(key);
 		}
 		helper.assertTrue(tag.contains("shield_until"), "the guard keeps the shield's save key");

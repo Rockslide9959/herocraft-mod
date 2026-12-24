@@ -45,6 +45,12 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out;
+	/** Second line of the flag: which part's moves to film (1, 2, ...). */
+	private static int part = 1;
+	private static boolean wide;
+	/** Third line of the flag: film only the clips whose name matches. */
+	private static String only;
+	private static net.minecraft.world.entity.EntityType<?>[] cast = { net.minecraft.world.entity.EntityType.ZOMBIE };
 	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
 	private static File rec;
 	private static int recFrom, recN, recEvery = 1;
@@ -56,7 +62,10 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			part = lines.length > 1 ? Integer.parseInt(lines[1].trim()) : 1;
+			only = lines.length > 2 && !lines[2].isBlank() ? lines[2].trim() : null;
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -131,14 +140,16 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		DUMMIES.forEach(net.minecraft.world.entity.Entity::discard);
 		DUMMIES.clear();
 		for (int i = 0; i + 1 < xz.length; i += 2) {
-			var m = net.minecraft.world.entity.EntityType.ZOMBIE.create(p.serverLevel());
+			var m = (net.minecraft.world.entity.Mob) cast[(i / 2) % cast.length].create(p.serverLevel());
 			m.moveTo(base.getX() + 0.5 + xz[i], base.getY(), base.getZ() + 0.5 - xz[i + 1], 0f, 0f);
 			m.setPersistenceRequired();
 			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
 			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(190);
 			m.setHealth(190f);
 			m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
-			m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(0);
+			if (m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) != null) {
+				m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(0);
+			}
 			m.setSilent(true);
 			p.serverLevel().addFreshEntity(m);
 			DUMMIES.add(m);
@@ -151,6 +162,8 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		var n = GhostRider.state(p).copy();
 		n.abilityReadyAt.clear();
 		n.hellfire = 100f;
+		n.vengeance = 0f;
+		n.blueUntil = 0L;
 		p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
 		dummies(p, xz);
 	}
@@ -166,13 +179,22 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 
 	/** One clip: set the stage, let it settle, roll, run the steps. */
 	private static void clip(Minecraft mc, String name, boolean first, int len, double[] xz, Object... steps) {
+		if (only != null && !(name + (first ? "_fp" : "_tp")).matches(only)) {
+			return;
+		}
 		int s = cursor;
+		boolean isWide = wide, close = Clip.close;
+		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
+			cast = with;
 			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
 			mc.options.hideGui = !first; // third person: nothing over the action
 			Vec3 mid = new Vec3(base.getX() + 0.5, base.getY() + 1.1, base.getZ() - 2.3);
 			camLook = mid;
-			camPos = mid.add(7.2, 1.6, 0.6);
+			camPos = isWide ? mid.add(9.5, 5.0, 6.5) : close ? mid.add(3.4, 0.9, 1.6) : mid.add(7.2, 1.6, 0.6);
+			if (close) {
+				camLook = mid.add(0, 0.5, 1.9);
+			}
 			server(mc, p -> fresh(p, xz));
 		});
 		at(s + 30, () -> record(name + (first ? "_fp" : "_tp"), s + 30, 1));
@@ -209,6 +231,36 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		clip(mc, "chain_guard", first, 46, new double[] { 0, 8 }, 0, down(C), 1, arrow(), 20, arrow(), 34, up(C));
 	}
 
+	private static final class Clip {
+		static boolean close;
+	}
+
+	private static final com.projecthero.mod.hero.AbilitySlot Z = com.projecthero.mod.hero.AbilitySlot.SLOT_4;
+
+	private static Consumer<ServerPlayer> vengeance(float v) {
+		return p -> GhostRider.setVengeance(p, v);
+	}
+
+	private static void judgement(Minecraft mc, String who, boolean first) {
+		var zombie = net.minecraft.world.entity.EntityType.ZOMBIE;
+		var illager = net.minecraft.world.entity.EntityType.VINDICATOR;
+		cast = new net.minecraft.world.entity.EntityType<?>[] { zombie };
+		Clip.close = true;
+		clip(mc, who + "penance_stare", first, 48, new double[] { 0, 4 }, 0, down(Z), 1, up(Z));
+		if (!first) {
+			cast = new net.minecraft.world.entity.EntityType<?>[] { illager };
+			clip(mc, who + "penance_stare_illager", false, 48, new double[] { 0, 4 }, 0, vengeance(100), 1, down(Z), 2, up(Z));
+		}
+		Clip.close = false;
+		wide = true;
+		cast = new net.minecraft.world.entity.EntityType<?>[] { zombie, illager, zombie, net.minecraft.world.entity.EntityType.SPIDER,
+				net.minecraft.world.entity.EntityType.SKELETON };
+		clip(mc, who + "judgement_day", first, 100, new double[] { 0, 6, -4, 4, 4, 3.5, -3, 8, 3.5, 7.5, -4.5, -1.5 }, 0, vengeance(100), 8,
+				(Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderJudgement::judgementDay);
+		wide = false;
+		cast = new net.minecraft.world.entity.EntityType<?>[] { zombie };
+	}
+
 	private static Consumer<ServerPlayer> arrow() {
 		return p -> {
 			var from = DUMMIES.get(0);
@@ -227,8 +279,12 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			dummies(p);
 		}));
 		cursor = 110; // (the power title fades)
-		moves(mc, false);
-		moves(mc, true);
+		if (part == 1) {
+			moves(mc, false);
+			moves(mc, true);
+		} else {
+			judgement(mc, "", false);
+		}
 		// the flames on the chain and the hook, changed
 		int s = cursor;
 		at(s, () -> server(mc, p -> {
@@ -237,6 +293,19 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			GhostRider.toggleForm(p);
 		}));
 		cursor = s + 105;
+		if (part == 2) {
+			judgement(mc, "spirit_", false);
+			judgement(mc, "spirit_", true);
+			clip(mc, "vengeance_rising", false, 66, new double[] { 0, 9 }, 0, vengeance(0), 10, vengeance(50), 24, vengeance(95), 40, vengeance(100));
+			clip(mc, "blue_combo", false, 50, new double[] { 0, 4, -2.5, 3.5 }, 0, vengeance(100), 2, down(R), 4, up(R), 10, down(R), 12, up(R), 18, down(R), 20, up(R), 26, down(R), 28, up(R));
+			clip(mc, "blue_breath", true, 40, new double[] { 0, 5 }, 0, vengeance(100), 2, down(R), 34, up(R));
+			clip(mc, "blue_breath", false, 40, new double[] { 0, 5 }, 0, vengeance(100), 2, down(R), 34, up(R));
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
 		clip(mc, "spirit_combo", false, 50, new double[] { 0, 4, -2.5, 3.5 }, 0, down(R), 2, up(R), 8, down(R), 10, up(R), 16, down(R), 18, up(R), 24, down(R), 26, up(R));
 		clip(mc, "spirit_breath", false, 40, new double[] { 0, 5 }, 0, down(R), 34, up(R));
 		at(cursor + 5, () -> {

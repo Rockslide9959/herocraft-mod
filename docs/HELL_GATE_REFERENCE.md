@@ -81,7 +81,7 @@ Boss bar `entity.projecthero.mephisto` → "Mephisto, True Form".
 
 - Damage from a Ghost Rider ×1.5 (full Spirit) / ×1.25 (half-transformed), and +50% threat.
 - **Penance Stare** on Mephisto: flat 40 damage (`PENANCE_DAMAGE`, not the usual boss cap) and a 60-tick stagger (he takes +50%
-  while staggered). Hooked in `GhostRiderAbilities.penanceDamage` / `tickStare`.
+  while staggered). Hooked in `GhostRiderJudgement.penanceDamage` / `judge`.
 - **Soul Drain backfires**: a Rider in range is not drained; Mephisto takes 8 instead.
 - Every Rider who hurt him gets a **Torn Contract** on his death (GR only: fills Hellfire + Vengeance, Regen II 5 s, 5-minute
   cooldown in the stack's custom data).

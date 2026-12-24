@@ -87,7 +87,7 @@ public final class GhostRiderCombat {
 		}
 		boolean boss = isBoss(target);
 		// v0.16.5 (user): as a human his moves hit at 60%; v0.18.7: the Half Spirit (by day) at 70%, the full Spirit at 100%
-		float dmg = damage * GhostRider.powerFactor(owner);
+		float dmg = damage * GhostRider.powerFactor(owner) * GhostRider.vengeanceFactor(owner);
 		if (boss) {
 			dmg = Math.min(dmg, target.getMaxHealth() * GhostRiderConfig.BOSS_MAX_FRACTION_PER_HIT);
 		}
@@ -117,7 +117,7 @@ public final class GhostRiderCombat {
 		}
 		Vec3 c = target.position().add(0, target.getBbHeight() * 0.5, 0);
 		ServerLevel level = (ServerLevel) owner.level();
-		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 8, 0.3, 0.4, 0.3, 0.03);
+		level.sendParticles(GhostRider.flame(owner), c.x, c.y, c.z, 8, 0.3, 0.4, 0.3, 0.03);
 		level.sendParticles(GhostRider.EMBER, c.x, c.y, c.z, 4, 0.3, 0.3, 0.3, 0.0);
 		return true;
 	}

@@ -31,8 +31,13 @@ public final class GhostRiderConfig {
 	/** Transformed, every rise in food exhaustion is doubled (he burns through food twice as fast). */
 	public static final float HUNGER_FACTOR = 2f;
 	public static final float VENGEANCE_MAX = 100f;
-	/** Vengeance gained per point of damage dealt to a guilty target. */
-	public static final float VENGEANCE_PER_DAMAGE = 1.5f;
+	/** Vengeance gained per point of damage dealt to a guilty target (v0.18.11: 1.5 before; full now does much more). */
+	public static final float VENGEANCE_PER_DAMAGE = 0.4f;
+	/** v0.18.11: every move hits up to this much harder as the bar fills ... */
+	public static final float VENGEANCE_POWER = 0.15f;
+	/** ... and full it turns his fire blue: this much harder, for this long, the bar running down meanwhile. Unlocks Judgement Day. */
+	public static final float BLUE_POWER = 0.3f;
+	public static final int BLUE_TICKS = 400;
 	/** Vengeance lost per second when nothing guilty has been hit for 10 s. */
 	public static final float VENGEANCE_DECAY = 1f;
 
@@ -187,28 +192,54 @@ public final class GhostRiderConfig {
 	 */
 	public static final float HUMAN_POWER = 0.6f;
 
-	// ---------------------------------------------------------------- Z: Judgement Mark
+	// ---------------------------------------------------------------- Shift+C: Judgement Mark
 	public static final double MARK_RANGE = 30.0;
 	public static final int MARK_TICKS = 300;
 	public static final float MARK_MULTIPLIER = 1.25f;
 	public static final float MARK_COST = 20f;
 	public static final int MARK_COOLDOWN = 400;
 
-	// ---------------------------------------------------------------- Shift+Z: Penance Stare
-	public static final double STARE_RANGE = 20.0;
-	public static final int STARE_TICKS = 40;
-	public static final float STARE_BASE = 10f;
-	/** Extra damage per point of Vengeance (all of it is spent). */
-	public static final float STARE_PER_VENGEANCE = 0.3f;
+	// ---------------------------------------------------------------- Z: Penance Stare (v0.18.11)
+	public static final double STARE_RANGE = 8.0;
+	/** The hold: he judges at this tick, and lets go this long after. A player is held for less. */
+	public static final int STARE_STRIKE_TICK = 30;
+	public static final int STARE_STRIKE_TICK_PLAYER = 18;
+	public static final int STARE_END_TICKS = 14;
+	public static final float STARE_BASE = 20f;
+	/** Extra damage per point of Vengeance; it spends up to this much of the bar (nothing while his fire is blue). */
+	public static final float STARE_PER_VENGEANCE = 0.4f;
+	public static final float STARE_VENGEANCE_SPENT = 50f;
 	/** Extra damage per point of the target's guilt. */
 	public static final float STARE_PER_GUILT = 4f;
-	public static final float STARE_MAX = 60f;
-	/** Undead (no soul to burn) and bosses take this, flat. */
-	public static final float STARE_FLAT = 15f;
-	/** Players: damage per player they have killed (their own kill statistic). */
+	public static final float STARE_MAX = 80f;
+	/** The undead have little soul left to burn: this share. */
+	public static final float STARE_UNDEAD = 0.5f;
+	/** Bosses, flat. */
+	public static final float STARE_BOSS = 30f;
+	/** Players: this, and more for every player they have killed (their own kill statistic). */
+	public static final float STARE_PLAYER_BASE = 10f;
 	public static final float STARE_PER_PLAYER_KILL = 3f;
-	public static final float STARE_COST = 15f;
+	public static final float STARE_PLAYER_MAX = 30f;
+	public static final float STARE_COST = 25f;
 	public static final int STARE_COOLDOWN = 400;
+	/** Where the end of his raised arm is: a victim's throat goes there. */
+	public static final double STARE_GRIP_HEIGHT = 1.80;
+	public static final double STARE_GRIP_REACH = 0.45;
+
+	// ---------------------------------------------------------------- Shift+Z: Judgement Day (v0.18.11)
+	public static final double JUDGE_RADIUS = 16.0;
+	public static final int JUDGE_MAX_TARGETS = 12;
+	/** He is rooted this long; the chains come up, the dragging begins, and hellfire takes them. */
+	public static final int JUDGE_CAST_TICKS = 18;
+	public static final int JUDGE_CHAINS_TICK = 10;
+	public static final int JUDGE_DRAG_TICK = 38;
+	public static final int JUDGE_STRIKE_TICK = 60;
+	public static final int JUDGE_END_TICKS = 24;
+	public static final int JUDGE_PLAYER_HOLD_TICKS = 24;
+	public static final float JUDGE_DAMAGE = 90f;
+	public static final float JUDGE_DAMAGE_PLAYER = 24f;
+	public static final float JUDGE_COST = 50f;
+	public static final int JUDGE_COOLDOWN = 1200;
 
 	// ---------------------------------------------------------------- V: Hellfire Rush
 	public static final float RUSH_DAMAGE = 18f;

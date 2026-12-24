@@ -4,6 +4,8 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"CinematicCameraMixin",
+		"GhostRiderStareCameraMixin",
+		"GhostRiderVictimMixin",
 		"KeyMappingFanOutMixin",
 		"CinematicGuiMixin",
 		"CinematicInputMixin",

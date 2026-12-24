@@ -14,7 +14,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 
 /** TEMP-HARNESS (not shipped): the v0.18.7 Ghost Rider day-and-night film camera (an offset from the player, or a fixed world spot). */
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 2000)
 public abstract class GhostRiderFilmCamMixin {
 	@Shadow
 	protected abstract void setPosition(Vec3 pos);

@@ -76,7 +76,7 @@ Spirit does 70%, the human 60%), and a boss never takes more than 8% of its heal
 | G | Chain Whip: 18 and a yank, 5 Hellfire, 1.5 s | **Chain Hook**: 10 on the catch, slam 28 (14 round it), swing 14 a body, throw 12; 14 blocks, 10 Hellfire, 5 s (1 s on a miss) |
 | Shift+G | Chain Spin: 13 twice a second for 3 s, 25 Hellfire, 10 s | **Chain Cyclone**: 7 every 8 ticks for 2 s, pulls from 6.5 blocks, burst 24; 30 Hellfire, 12 s |
 | C hold | Soul Shield: half damage for 4 s, 25 Hellfire, 14 s | **Chain Guard**: stops shots from the front, throws back one caught in the first 8 ticks, half damage from the rest; 5 Hellfire and 6 a second, 1.5 s (none after a throw-back) |
-| Shift+C | Rider's Wrath: Strength II, 45 s | Judgement Mark (also still on Z until part 2) |
+| Shift+C | Rider's Wrath: Strength II, 45 s | Judgement Mark |
 
 For scale: a Kryptonian punch is 32 every 3 s and his ground slam 30 every 8 s; the Silver Surfer's beam is 18 a second.
 
@@ -92,3 +92,27 @@ For scale: a Kryptonian punch is 32 every 3 s and his ground slam 30 every 8 s; 
 - The Hellfire Blast bolt entity is gone (it was never saved). `shield_until` in the save is now the guard.
 
 Tests: `GhostRiderRevampGameTests`.
+
+### Part 2: Vengeance, the Penance Stare and Judgement Day
+
+| | Old | New |
+|---|---|---|
+| Vengeance gained | 1.5 per damage to the guilty | 0.4 per damage (about 250 damage fills it) |
+| What the bar does | only fed the stare | up to +15% on every move as it fills; full, **blue fire** for 20 s: +30%, taller flames, Judgement Day unlocked; the bar runs down over it, then starts from 0 |
+| Z | Judgement Mark | **Penance Stare**: 8 blocks, judges at 1.5 s, 20 + 0.4 a point of Vengeance + 4 a point of guilt, at most 80; spends up to 50 Vengeance (none while blue); undead half; bosses 30; 25 Hellfire, 20 s |
+| (the old stare) | Shift+Z: 20 blocks, 2 s, 10 + 0.3 Vengeance + 4 guilt, at most 60, all Vengeance; undead and bosses 15; players 10 + 3 a kill, at most 60; 15 Hellfire, 20 s | players 10 + 3 a kill, at most 30 |
+| Shift+Z | | **Judgement Day**: every guilty enemy in sight within 16 blocks, the nearest 12, held from 0.5 s to 3 s, then 90; bosses capped and not held; players 24, slowed 1.2 s; 50 Hellfire, 60 s; needs blue fire and ends it |
+
+For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 with its blue fire's 30%, after about 250 damage of building up.
+
+- **Code**: `GhostRiderJudgement` (both moves), `GhostRider.blue / vengeanceFactor / burnBlue`. Client: `GhostRiderVictims` (how whoever he
+  holds is drawn), `GhostRiderCamera` and `GhostRiderStareCameraMixin`, `GhostRiderChainRenderer.renderJudgement`, `GhostRiderFxClient.eyes`.
+- **Nothing is stored on a victim.** Who he holds is a list in `GhostRiderJudgement` and ids in his own synced state, so his death, logout,
+  a dimension change, the pillar, turning back or a restart all let go. The sinking is only drawn: the body never leaves the floor.
+- **Lifted**: whatever the Chain Hook can drag. Everything else is stared down where it stands. A lifted or bound creature can't strike back;
+  bosses and players can. A player is held for 1.2 s, by velocity only, and not at all when `abilityHardCrowdControlOnPlayers` is off.
+- **The camera** is the Rider's alone and is worked out each frame from `stareTarget`. Nothing is written to the options, so it is his own
+  view again the frame the stare ends. The victim's camera is never touched.
+- **He stands still** through transient speed and jump modifiers that `GhostRider.reconcile` puts on and takes off (checked every second too).
+- Mephisto keeps his own rule (40 damage and a stagger) and costs no Vengeance.
+- New save fields: `blue_until`, `stare_lift`, `stare_at`, `judge_at`, `judge_targets` (all optional).

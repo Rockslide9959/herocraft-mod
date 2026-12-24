@@ -271,8 +271,8 @@ public final class GhostRiderChain {
 	}
 
 	private static void crack(ServerPlayer p, ServerLevel level, Vec3 at, double radius) {
-		GhostRiderFxPayload.send(level, GhostRiderFxPayload.CRACK, at, p.getYRot(), radius);
-		level.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.2, at.z, 26, radius * 0.35, 0.15, radius * 0.35, 0.06);
+		GhostRiderFxPayload.send(level, GhostRiderFxPayload.crack(p), at, p.getYRot(), radius);
+		level.sendParticles(GhostRider.flame(p), at.x, at.y + 0.2, at.z, 26, radius * 0.35, 0.15, radius * 0.35, 0.06);
 		level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.2, at.z, 6, 0.5, 0.1, 0.5, 0.0);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8f, 0.9f);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.4f, 0.5f);
@@ -613,7 +613,7 @@ public final class GhostRiderChain {
 			endCyclone(p, GhostRiderState.ANIM_CYCLONE_BURST);
 			GhostRiderCombat.radial(p, c, GhostRiderConfig.CYCLONE_BURST_RADIUS, GhostRiderConfig.CYCLONE_BURST_DAMAGE,
 					GhostRiderConfig.CYCLONE_BURST_KNOCKBACK, 0.45, 5, null);
-			GhostRiderFxPayload.send(level, GhostRiderFxPayload.RING, p.position(), p.getYRot(), GhostRiderConfig.CYCLONE_BURST_RADIUS);
+			GhostRiderFxPayload.send(level, GhostRiderFxPayload.ring(p), p.position(), p.getYRot(), GhostRiderConfig.CYCLONE_BURST_RADIUS);
 			GhostRiderAbilities.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 1.0f, 0.8f);
 			GhostRiderAbilities.sound(p, SoundEvents.BLAZE_SHOOT, 1.4f, 0.4f);
 			GhostRiderCombat.shake(level, p.position(), 0.8f, 10, 16.0);
@@ -736,7 +736,7 @@ public final class GhostRiderChain {
 			shot.hasImpulse = true;
 			g.perfect = true;
 			GhostRider.setAnim(p, GhostRiderState.ANIM_DEFLECT);
-			level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 16, 0.1, 0.1, 0.1, 0.12);
+			level.sendParticles(GhostRider.flame(p), at.x, at.y, at.z, 16, 0.1, 0.1, 0.1, 0.12);
 			GhostRiderAbilities.sound(p, SoundEvents.ANVIL_LAND, 0.5f, 1.7f);
 			GhostRiderAbilities.sound(p, SoundEvents.FIRECHARGE_USE, 0.9f, 1.3f);
 			return;

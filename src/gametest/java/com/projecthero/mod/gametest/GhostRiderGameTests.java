@@ -24,7 +24,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Vindicator;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
@@ -245,36 +244,6 @@ public class GhostRiderGameTests implements FabricGameTest {
 		int before = GhostRiderDamage.guilt(z);
 		v.hurt(z.damageSources().mobAttack(z), 1f);
 		helper.assertTrue(GhostRiderDamage.guilt(z) == before + GhostRiderConfig.GUILT_HURT, "hurting a villager is a sin");
-		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
-	public void penanceStareBurnsTheGuilty(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Vindicator v = mob(helper, EntityType.VINDICATOR, 3.5, 2.0, 5.5, 100);
-		GhostRider.setVengeance(p, 50f);
-		pump(helper, p, false);
-		float expected = Math.min(GhostRiderConfig.STARE_MAX, GhostRiderConfig.STARE_BASE + 50f * GhostRiderConfig.STARE_PER_VENGEANCE
-				+ GhostRiderDamage.guilt(v) * GhostRiderConfig.STARE_PER_GUILT);
-		GhostRiderAbilities.stare(p);
-		helper.assertTrue(GhostRiderAbilities.running(p, GhostRiderAbilities.STARE), "the stare locks on");
-		helper.runAfterDelay(GhostRiderConfig.STARE_TICKS + 3, () -> {
-			float taken = 100f - v.getHealth();
-			// (Vengeance decays 1 a second during the 2 s stare: up to 0.6 less)
-			helper.assertTrue(taken >= expected - 1.5f && taken <= expected + 2f, "penance " + expected + ", took " + taken);
-			helper.assertTrue(GhostRider.vengeance(p) < 1f, "all Vengeance spent");
-			helper.succeed();
-		});
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void undeadTakeAFlatPenance(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 1.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 3.5, 2.0, 5.5, 100);
-		GhostRider.setVengeance(p, 100f);
-		helper.assertTrue(GhostRiderAbilities.penanceDamage(p, z) == GhostRiderConfig.STARE_FLAT, "no soul to burn: a flat 15");
 		helper.succeed();
 	}
 

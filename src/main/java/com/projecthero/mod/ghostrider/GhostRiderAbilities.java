@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
  *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
  *   G (2)  Chain Hook              Shift+G  Chain Cyclone
  *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
- *   Z (4)  Judgement Mark          Shift+Z  Penance Stare
+ *   Z (4)  Penance Stare           Shift+Z  Judgement Day
  *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
  *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
@@ -59,6 +59,7 @@ public final class GhostRiderAbilities {
 	public static final String CYCLE_JUMP = "cycle_jump";
 	public static final String MARK = "judgement_mark";
 	public static final String STARE = "penance_stare";
+	public static final String JUDGEMENT = "judgement_day";
 	public static final String RUSH = "hellfire_rush";
 	public static final String ERUPTION = "hellfire_eruption";
 
@@ -86,19 +87,8 @@ public final class GhostRiderAbilities {
 		}
 	}
 
-	private static final class Stare {
-		final int targetId;
-		final long start;
-
-		Stare(int targetId, long start) {
-			this.targetId = targetId;
-			this.start = start;
-		}
-	}
-
 	private static final Map<UUID, Rush> RUSHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Eruption> ERUPTIONS = new ConcurrentHashMap<>();
-	private static final Map<UUID, Stare> STARES = new ConcurrentHashMap<>();
 	/** Transformation effect start times. */
 	private static final Map<UUID, Long> TRANSFORM_FX = new ConcurrentHashMap<>();
 	/** The Hell Cycle each rider summoned (entity id). */
@@ -113,7 +103,7 @@ public final class GhostRiderAbilities {
 		HellfireGround.clearSessionState();
 		RUSHES.clear();
 		ERUPTIONS.clear();
-		STARES.clear();
+		GhostRiderJudgement.clearSessionState();
 		TRANSFORM_FX.clear();
 		CYCLES.clear();
 	}
@@ -125,7 +115,7 @@ public final class GhostRiderAbilities {
 		GhostRiderFire.clear(p);
 		RUSHES.remove(id);
 		ERUPTIONS.remove(id);
-		STARES.remove(id);
+		GhostRiderJudgement.clear(p);
 		TRANSFORM_FX.remove(id);
 	}
 
@@ -137,7 +127,8 @@ public final class GhostRiderAbilities {
 			case HOOK -> GhostRiderChain.hooked(p);
 			case RUSH -> RUSHES.containsKey(u);
 			case ERUPTION -> ERUPTIONS.containsKey(u);
-			case STARE -> STARES.containsKey(u);
+			case STARE -> GhostRiderJudgement.staring(p);
+			case JUDGEMENT -> GhostRiderJudgement.judging(p);
 			case CYCLONE -> GhostRider.state(p).spinUntil > p.level().getGameTime();
 			case GUARD -> GhostRider.guardUp(p);
 			case CYCLE -> cycleOf(p) != null;
@@ -148,7 +139,7 @@ public final class GhostRiderAbilities {
 	// ---------------------------------------------------------------- the gate
 
 	static boolean begin(ServerPlayer p, String id, float cost) {
-		if (!GhostRider.canAct(p)) {
+		if (!GhostRider.canAct(p) || GhostRiderJudgement.busy(p)) {
 			return false;
 		}
 		int cd = GhostRider.cooldownRemaining(p, id);
@@ -363,7 +354,7 @@ public final class GhostRiderAbilities {
 		GhostRiderCombat.shake(level, at, 0.8f, 10, 16.0);
 	}
 
-	// ================================================================ Z: Judgement Mark
+	// ================================================================ Shift+C: Judgement Mark
 
 	public static void mark(ServerPlayer p) {
 		List<LivingEntity> guilty = GhostRiderCombat.within(p, p.getEyePosition(), GhostRiderConfig.MARK_RANGE,
@@ -392,123 +383,6 @@ public final class GhostRiderAbilities {
 		sound(p, SoundEvents.WITHER_AMBIENT, 0.8f, 0.6f);
 		sound(p, SoundEvents.BELL_RESONATE, 0.8f, 0.5f);
 		GhostRider.say(p, "message.projecthero.ghost_rider.marked", ChatFormatting.RED, ids.size());
-	}
-
-	// ================================================================ Shift+Z: Penance Stare
-
-	public static void stare(ServerPlayer p) {
-		if (STARES.containsKey(p.getUUID())) {
-			return;
-		}
-		LivingEntity target = AbilityHelpers.raycastEntity(p, GhostRiderConfig.STARE_RANGE);
-		if (target == null || !GhostRiderCombat.isTarget(p, target)) {
-			if (GhostRider.canAct(p)) {
-				GhostRider.say(p, "message.projecthero.ghost_rider.no_stare_target", ChatFormatting.GRAY);
-			}
-			return;
-		}
-		if (!begin(p, STARE, GhostRiderConfig.STARE_COST)) {
-			return;
-		}
-		long now = p.level().getGameTime();
-		STARES.put(p.getUUID(), new Stare(target.getId(), now));
-		GhostRiderState n = GhostRider.state(p).copy();
-		n.stareTarget = target.getId();
-		n.animId = GhostRiderState.ANIM_STARE;
-		n.animStart = now;
-		GhostRider.save(p, n);
-		sound(p, SoundEvents.WITHER_AMBIENT, 1.0f, 0.4f);
-		level(p).playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.5f, 0.6f);
-		if (target instanceof ServerPlayer tp) {
-			tp.displayClientMessage(Component.translatable("message.projecthero.ghost_rider.stared_at").withStyle(ChatFormatting.DARK_RED), true);
-		}
-	}
-
-	private static void endStare(ServerPlayer p) {
-		STARES.remove(p.getUUID());
-		GhostRiderState s = GhostRider.state(p);
-		if (s.stareTarget != -1) {
-			GhostRiderState n = s.copy();
-			n.stareTarget = -1;
-			GhostRider.save(p, n);
-		}
-	}
-
-	private static void tickStare(ServerPlayer p, Stare st, long now) {
-		Entity e = p.level().getEntity(st.targetId);
-		if (!(e instanceof LivingEntity target) || !target.isAlive() || !GhostRider.hasPower(p)
-				|| target.distanceToSqr(p) > (GhostRiderConfig.STARE_RANGE + 4) * (GhostRiderConfig.STARE_RANGE + 4)
-				|| !p.hasLineOfSight(target)) {
-			endStare(p);
-			cooldown(p, STARE, GhostRiderConfig.STARE_COOLDOWN / 4);
-			return;
-		}
-		long age = now - st.start;
-		ServerLevel level = level(p);
-		// the target is held in the burning gaze
-		if (!GhostRiderCombat.isBoss(target)) {
-			target.setDeltaMovement(0, Math.min(0, target.getDeltaMovement().y), 0);
-			target.hurtMarked = true;
-			if (target instanceof Mob mob) {
-				mob.getNavigation().stop();
-				mob.getLookControl().setLookAt(p, 90f, 90f);
-			} else {
-				AbilityHelpers.applyControl(target, MobEffects.MOVEMENT_SLOWDOWN, 5, 6);
-			}
-		}
-		Vec3 from = p.getEyePosition();
-		Vec3 to = target.getEyePosition();
-		if (age % 2 == 0) {
-			AbilityHelpers.line(level, from.add(to.subtract(from).normalize().scale(0.8)), to, ParticleTypes.SOUL_FIRE_FLAME, 1.2);
-		}
-		double r = 0.6 + target.getBbWidth() * 0.5;
-		double a = age * 0.6;
-		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX() + Math.cos(a) * r, target.getY() + target.getBbHeight() * (age / 40.0),
-				target.getZ() + Math.sin(a) * r, 2, 0.05, 0.05, 0.05, 0.0);
-		level.sendParticles(GhostRider.EMBER, target.getX(), target.getEyeY(), target.getZ(), 2, 0.25, 0.25, 0.25, 0.0);
-		if (age < GhostRiderConfig.STARE_TICKS) {
-			return;
-		}
-		// judgement
-		float dmg = penanceDamage(p, target);
-		STARES.remove(p.getUUID());
-		GhostRiderCombat.strike(p, target, p.position(), dmg, 0.0, 0.0, 6);
-		if (target instanceof com.projecthero.mod.hellgate.entity.MephistoBoss lord) {
-			lord.penance(p); // v0.18.7: the Penance Stare staggers Mephisto
-		}
-		// all the Vengeance is spent (after the hit, which would otherwise feed some straight back)
-		GhostRiderState n = GhostRider.state(p).copy();
-		n.vengeance = 0f;
-		n.stareTarget = -1;
-		GhostRider.save(p, n);
-		cooldown(p, STARE, GhostRiderConfig.STARE_COOLDOWN);
-		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), 50, 0.4,
-				target.getBbHeight() * 0.4, 0.4, 0.06);
-		level.sendParticles(ParticleTypes.SOUL, target.getX(), target.getEyeY(), target.getZ(), 12, 0.3, 0.3, 0.3, 0.04);
-		level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 2.0f, 0.4f);
-		level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 1.2f, 0.5f);
-		if (target instanceof Mob mob && !GhostRiderCombat.isBoss(target) && target.isAlive()) {
-			mob.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 1));
-		}
-	}
-
-	/** How hard the Penance Stare burns {@code target} for this Ghost Rider (tests read it too). */
-	public static float penanceDamage(ServerPlayer p, LivingEntity target) {
-		if (target instanceof com.projecthero.mod.hellgate.entity.MephistoBoss) {
-			return com.projecthero.mod.hellgate.entity.MephistoBoss.PENANCE_DAMAGE; // v0.18.7: the Rider judges the one who sold him the Spirit
-		}
-		if (target.getType().is(EntityTypeTags.UNDEAD) || GhostRiderCombat.isBoss(target)) {
-			return GhostRiderConfig.STARE_FLAT;
-		}
-		float dmg;
-		if (target instanceof ServerPlayer tp) {
-			int kills = tp.getStats().getValue(Stats.CUSTOM.get(Stats.PLAYER_KILLS));
-			dmg = GhostRiderConfig.STARE_BASE + kills * GhostRiderConfig.STARE_PER_PLAYER_KILL;
-		} else {
-			dmg = GhostRiderConfig.STARE_BASE + GhostRider.vengeance(p) * GhostRiderConfig.STARE_PER_VENGEANCE
-					+ GhostRiderDamage.guilt(target) * GhostRiderConfig.STARE_PER_GUILT;
-		}
-		return Math.min(GhostRiderConfig.STARE_MAX, dmg);
 	}
 
 	// ================================================================ V: Hellfire Rush
@@ -648,10 +522,7 @@ public final class GhostRiderAbilities {
 		if (er != null) {
 			tickEruption(p, er, now);
 		}
-		Stare st = STARES.get(u);
-		if (st != null) {
-			tickStare(p, st, now);
-		}
+		GhostRiderJudgement.tick(p, now);
 		GhostRiderState s = GhostRider.state(p);
 		if (s.chainUntil != 0L && s.chainUntil <= now) {
 			GhostRiderState n = s.copy();

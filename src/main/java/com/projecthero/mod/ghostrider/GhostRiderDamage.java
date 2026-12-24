@@ -152,6 +152,9 @@ public final class GhostRiderDamage {
 		if (REENTRANT.get() || amount <= 0.0f || com.projecthero.mod.combat.HeroToughness.reissuing()) {
 			return true;
 		}
+		if (GhostRiderJudgement.helpless(source.getEntity()) && source.getEntity() != entity) {
+			return false; // v0.18.11: held by the throat or bound in his chains
+		}
 		// sins: hurting a Ghost Rider, a villager or a player
 		if (entity instanceof AbstractVillager || entity instanceof Player) {
 			sin(source.getEntity(), entity, GhostRiderConfig.GUILT_HURT);

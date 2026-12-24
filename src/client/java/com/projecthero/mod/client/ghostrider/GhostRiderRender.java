@@ -72,6 +72,17 @@ public final class GhostRiderRender {
 
 	private static PlayerModel<LivingEntity> model;
 	private static ResourceLocation[][] frames;
+	/** v0.18.11: the fire being drawn right now is his blue one (render thread, set round one player's draw). */
+	private static boolean blueFire;
+
+	/** The animated fire sprites: hellfire, or its blue while Vengeance burns. */
+	static TextureAtlasSprite fire(int i, boolean blue) {
+		if (blue) {
+			return net.minecraft.client.Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS)
+					.getSprite(ResourceLocation.withDefaultNamespace(i == 0 ? "block/soul_fire_0" : "block/soul_fire_1"));
+		}
+		return (i == 0 ? ModelBakery.FIRE_0 : ModelBakery.FIRE_1).sprite();
+	}
 
 	private GhostRiderRender() {
 	}
@@ -83,10 +94,19 @@ public final class GhostRiderRender {
 	 * @param skull how much the skull is burning: 0..1, briefly up to 1.5 as it erupts
 	 * @param fresh a change is running (the newest texels carry the crease / char)
 	 */
-	public record Anim(float cover, float skull, boolean fresh, int mask) {
+	public record Anim(float cover, float skull, boolean fresh, int mask, boolean blue) {
 		static final Anim NONE = new Anim(0f, 0f, false, WHOLE);
 		static final Anim FULL = new Anim(1f, 1f, false, WHOLE);
 		static final Anim HALF = new Anim(1f, 1f, false, HALF_ONLY);
+
+		public Anim(float cover, float skull, boolean fresh, int mask) {
+			this(cover, skull, fresh, mask, false);
+		}
+
+		/** v0.18.11: the fire grows with his Vengeance, and burns tallest while it is blue. */
+		Anim burning(float vengeance, boolean blue) {
+			return new Anim(cover, skull * (blue ? 1.45f : 0.9f + 0.4f * vengeance), fresh, mask, blue);
+		}
 
 		public Anim(float cover, float skull, boolean fresh) {
 			this(cover, skull, fresh, WHOLE);
@@ -129,6 +149,13 @@ public final class GhostRiderRender {
 	}
 
 	public static Anim anim(Player player, float partial) {
+		Anim a = change(player, partial);
+		GhostRiderState s = state(player);
+		return a.skull() <= 0f || s == null ? a
+				: a.burning(Mth.clamp(s.vengeance / GhostRiderConfig.VENGEANCE_MAX, 0f, 1f), com.projecthero.mod.ghostrider.GhostRider.blue(player));
+	}
+
+	private static Anim change(Player player, float partial) {
 		GhostRiderState s = state(player);
 		if (s == null || !s.hasPower || player.level() == null) {
 			return Anim.NONE;
@@ -359,6 +386,7 @@ public final class GhostRiderRender {
 						OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color(k, 255, 255, 255));
 			}
 		}
+		blueFire = a.blue();
 		if (a.skull() > 0.01f) {
 			renderSkullFire(pose, buffers, parent.head, a.skull(), ageInTicks);
 			if (a.mask() != WHOLE) {
@@ -368,6 +396,7 @@ public final class GhostRiderRender {
 				renderHandFire(pose, buffers, parent.leftArm, hands, ageInTicks, 3);
 			}
 		}
+		blueFire = false;
 	}
 
 	/**
@@ -375,8 +404,8 @@ public final class GhostRiderRender {
 	 * Four short tongues round the hand and a cross of sheets off the knuckles, each on its own phase.
 	 */
 	public static void renderHandFire(PoseStack pose, MultiBufferSource buffers, ModelPart arm, float strength, float ageInTicks, int phase) {
-		TextureAtlasSprite fire0 = ModelBakery.FIRE_0.sprite();
-		TextureAtlasSprite fire1 = ModelBakery.FIRE_1.sprite();
+		TextureAtlasSprite fire0 = fire(0, blueFire);
+		TextureAtlasSprite fire1 = fire(1, blueFire);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		pose.pushPose();
 		arm.translateAndRotate(pose);
@@ -415,7 +444,9 @@ public final class GhostRiderRender {
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, ModelPart arm, boolean right, Anim a, float ageInTicks) {
 		renderArm(pose, buffers, light, arm, right, a.cover(), a.mask());
 		if (a.mask() != WHOLE && a.skull() > 0.01f) {
+			blueFire = a.blue();
 			renderHandFire(pose, buffers, arm, Mth.clamp(a.skull(), 0f, 1f) * 0.8f, ageInTicks, right ? 0 : 3);
+			blueFire = false;
 		}
 	}
 
@@ -447,14 +478,14 @@ public final class GhostRiderRender {
 	 * pulsing on its own phase. {@code strength} 0..1 grows them in and out (ignition / going out).
 	 */
 	public static void renderSkullFire(PoseStack pose, MultiBufferSource buffers, ModelPart head, float strength, float ageInTicks) {
-		TextureAtlasSprite fire0 = ModelBakery.FIRE_0.sprite();
-		TextureAtlasSprite fire1 = ModelBakery.FIRE_1.sprite();
+		TextureAtlasSprite fire0 = fire(0, blueFire);
+		TextureAtlasSprite fire1 = fire(1, blueFire);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		pose.pushPose();
 		head.translateAndRotate(pose);
 		Matrix4f m = pose.last().pose();
 		PoseStack.Pose last = pose.last();
-		float s = Mth.clamp(strength, 0f, 1.6f); // up to 1.5 while the skull erupts
+		float s = Mth.clamp(strength, 0f, 1.9f); // up to 1.5 while the skull erupts
 		float t = ageInTicks;
 		// head space: the head cube spans x/z -0.25..0.25 and y -0.5 (top) .. 0 (chin); -y is up
 		float r = 0.27f;
