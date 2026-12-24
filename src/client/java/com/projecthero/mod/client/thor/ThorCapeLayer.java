@@ -30,6 +30,11 @@ public class ThorCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.THOR;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return ThorArmorItems.CHESTPLATE != null && player.getItemBySlot(EquipmentSlot.CHEST).is(ThorArmorItems.CHESTPLATE);
 	}

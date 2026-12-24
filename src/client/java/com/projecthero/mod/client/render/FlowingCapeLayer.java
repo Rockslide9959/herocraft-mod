@@ -11,6 +11,7 @@ import java.util.function.Function;
 import com.projecthero.mod.client.FlightPoseHelper;
 import com.projecthero.mod.client.backpack.BackpackLayer;
 import com.projecthero.mod.client.moonknight.MoonKnightCapeLayer;
+import com.projecthero.mod.cloth.ClothFabric;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -65,6 +66,20 @@ public abstract class FlowingCapeLayer extends RenderLayer<AbstractClientPlayer,
 	/** Per player: {eased flight weight 0..1, eased flight swing, last frame nanos}. One map per layer instance. */
 	private final Map<UUID, double[]> ease = new ConcurrentHashMap<>();
 
+	/** TEMP: the old swinging sheet, for the before / after film. */
+	public static volatile boolean OLD;
+	private final CapeCloth cloth = new CapeCloth();
+
+	/** This hero's cloth ({@link CapeFabrics}). */
+	protected ClothFabric fabric(AbstractClientPlayer player) {
+		return null;
+	}
+
+	/** 0..1: a wind out of nowhere lifts and tosses the cape (a power gathering). */
+	protected float billow(AbstractClientPlayer player, float partialTick) {
+		return 0.0F;
+	}
+
 	protected FlowingCapeLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
 	}
@@ -107,6 +122,21 @@ public abstract class FlowingCapeLayer extends RenderLayer<AbstractClientPlayer,
 		}
 		float shown = Mth.clamp(unfurl(player, pt), 0.0F, 1.0F);
 		if (shown <= 0.01F) {
+			return;
+		}
+		ClothFabric fabric = fabric(player);
+		if (fabric != null && !OLD) {
+			CapeCloth.Look look = cloth.look.reset();
+			look.shown = shown;
+			look.billow = billow(player, pt);
+			float bagZ = BackpackLayer.capePivotZ(player);
+			if (bagZ > 0f) {
+				look.bag = true;
+				look.back = BackpackLayer.outerZ(player) / 16f;
+				look.pinY = -1.7f / 16f;
+				look.pinZ = bagZ / 16f;
+			}
+			cloth.render(player, getParentModel(), pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture(player))), light, pt, fabric);
 			return;
 		}
 		float time = ageInTicks + pt;
