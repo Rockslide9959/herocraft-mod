@@ -16,12 +16,12 @@ import net.minecraft.server.level.ServerPlayer;
  * player's sneak state. The moves themselves check the form ({@link GhostRider#canAct}).
  *
  * <pre>
- *   R (1)  Hellfire Blast (hold)   Shift+R  Hellfire Wave
- *   G (2)  Chain Whip              Shift+G  Chain Spin
+ *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
+ *   G (2)  Chain Hook              Shift+G  Chain Cyclone
  *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
  *   Z (4)  Judgement Mark          Shift+Z  Penance Stare
  *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
- *   C (6)  Soul Shield             Shift+C  Rider's Wrath
+ *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
  * H is the change (its own payload) and N does nothing.
  */
@@ -74,20 +74,20 @@ public final class GhostRiderAbilityManager {
 		switch (slot) {
 			case SLOT_1 -> {
 				if (!pressed) {
-					GhostRiderAbilities.stopBlast(player);
+					GhostRiderFire.releaseR(player);
 				} else if (shift) {
-					GhostRiderAbilities.wave(player);
+					GhostRiderFire.shotgun(player);
 				} else {
-					GhostRiderAbilities.startBlast(player);
+					GhostRiderFire.pressR(player);
 				}
 			}
 			case SLOT_2 -> {
-				if (pressed) {
-					if (shift) {
-						GhostRiderAbilities.spin(player);
-					} else {
-						GhostRiderAbilities.whip(player);
-					}
+				if (!pressed) {
+					GhostRiderChain.releaseG(player);
+				} else if (shift && !GhostRiderChain.hooked(player)) {
+					GhostRiderChain.cyclone(player);
+				} else {
+					GhostRiderChain.pressG(player);
 				}
 			}
 			case SLOT_3 -> {
@@ -119,12 +119,12 @@ public final class GhostRiderAbilityManager {
 				}
 			}
 			case SLOT_6 -> {
-				if (pressed) {
-					if (shift) {
-						GhostRiderAbilities.wrath(player);
-					} else {
-						GhostRiderAbilities.shield(player);
-					}
+				if (!pressed) {
+					GhostRiderChain.releaseGuard(player);
+				} else if (shift) {
+					GhostRiderAbilities.mark(player);
+				} else {
+					GhostRiderChain.guard(player);
 				}
 			}
 			default -> {
@@ -135,48 +135,47 @@ public final class GhostRiderAbilityManager {
 	/** The two moves on one key: [plain, shift]. */
 	public static String[] idsOf(AbilitySlot slot) {
 		return switch (slot) {
-			case SLOT_1 -> new String[] { GhostRiderAbilities.BLAST, GhostRiderAbilities.WAVE };
-			case SLOT_2 -> new String[] { GhostRiderAbilities.WHIP, GhostRiderAbilities.SPIN };
+			case SLOT_1 -> new String[] { GhostRiderAbilities.COMBO, GhostRiderAbilities.SHOTGUN };
+			case SLOT_2 -> new String[] { GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE };
 			case SLOT_3 -> new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.CYCLE_JUMP };
 			case SLOT_4 -> new String[] { GhostRiderAbilities.MARK, GhostRiderAbilities.STARE };
 			case SLOT_5 -> new String[] { GhostRiderAbilities.RUSH, GhostRiderAbilities.ERUPTION };
-			case SLOT_6 -> new String[] { GhostRiderAbilities.SHIELD, GhostRiderAbilities.WRATH };
+			case SLOT_6 -> new String[] { GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
 			default -> new String[0];
 		};
 	}
 
 	public static int maxCooldown(String id) {
 		return switch (id) {
-			case GhostRiderAbilities.BLAST -> GhostRiderConfig.BLAST_COOLDOWN;
-			case GhostRiderAbilities.WAVE -> GhostRiderConfig.WAVE_COOLDOWN;
-			case GhostRiderAbilities.WHIP -> GhostRiderConfig.WHIP_COOLDOWN;
-			case GhostRiderAbilities.SPIN -> GhostRiderConfig.SPIN_COOLDOWN;
+			case GhostRiderAbilities.BREATH -> GhostRiderConfig.BREATH_COOLDOWN;
+			case GhostRiderAbilities.SHOTGUN -> GhostRiderConfig.SHOTGUN_COOLDOWN;
+			case GhostRiderAbilities.HOOK -> GhostRiderConfig.HOOK_COOLDOWN;
+			case GhostRiderAbilities.CYCLONE -> GhostRiderConfig.CYCLONE_COOLDOWN;
 			case GhostRiderAbilities.CYCLE -> GhostRiderConfig.CYCLE_COOLDOWN;
 			case GhostRiderAbilities.CYCLE_JUMP -> GhostRiderConfig.CYCLE_JUMP_COOLDOWN;
 			case GhostRiderAbilities.MARK -> GhostRiderConfig.MARK_COOLDOWN;
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COOLDOWN;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COOLDOWN;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COOLDOWN;
-			case GhostRiderAbilities.SHIELD -> GhostRiderConfig.SHIELD_COOLDOWN;
-			case GhostRiderAbilities.WRATH -> GhostRiderConfig.WRATH_COOLDOWN;
+			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COOLDOWN;
 			default -> 0;
 		};
 	}
 
-	/** Hellfire cost of a move (per bolt for the held Hellfire Blast). */
+	/** Hellfire cost of a move (the first lash for the Chain Combo, per hit for the held Breath). */
 	public static float cost(String id) {
 		return switch (id) {
-			case GhostRiderAbilities.BLAST -> GhostRiderConfig.BLAST_COST;
-			case GhostRiderAbilities.WAVE -> GhostRiderConfig.WAVE_COST;
-			case GhostRiderAbilities.WHIP -> GhostRiderConfig.WHIP_COST;
-			case GhostRiderAbilities.SPIN -> GhostRiderConfig.SPIN_COST;
+			case GhostRiderAbilities.COMBO -> GhostRiderConfig.LASH_COST[0];
+			case GhostRiderAbilities.BREATH -> GhostRiderConfig.BREATH_COST_PER_HIT;
+			case GhostRiderAbilities.SHOTGUN -> GhostRiderConfig.SHOTGUN_COST;
+			case GhostRiderAbilities.HOOK -> GhostRiderConfig.HOOK_COST;
+			case GhostRiderAbilities.CYCLONE -> GhostRiderConfig.CYCLONE_COST;
 			case GhostRiderAbilities.CYCLE_JUMP -> GhostRiderConfig.CYCLE_JUMP_COST;
 			case GhostRiderAbilities.MARK -> GhostRiderConfig.MARK_COST;
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COST;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COST;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COST;
-			case GhostRiderAbilities.SHIELD -> GhostRiderConfig.SHIELD_COST;
-			case GhostRiderAbilities.WRATH -> GhostRiderConfig.WRATH_COST;
+			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COST;
 			default -> 0f;
 		};
 	}

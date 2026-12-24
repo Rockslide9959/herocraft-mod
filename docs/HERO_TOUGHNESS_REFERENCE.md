@@ -20,9 +20,9 @@ through vanilla). `/kill`, the void and anything tagged `BYPASSES_INVULNERABILIT
 | Sentry, Void Form / takeover | 75% | **80%** | | same |
 | Vision | 30% | **80%** | whenever he holds the power | Diamond Density x0.5 (90% in all); phased = nothing lands |
 | Doctor Fate | 60% (helmet) | **80%** | helmet on or possessed (Kent with the helmet off has no powers and takes hits in full, as before) | Ankh Shield blocks the front; Ward of Order x0.7 |
-| Ghost Rider | 0% (Soul Shield x0.5) | **80%** | the full Spirit (night). The host keeps only fire and fall immunity | Soul Shield halves what is left (90% in all) |
+| Ghost Rider | 0% (Chain Guard x0.5) | **80%** | the full Spirit (night). The host keeps only fire and fall immunity | Chain Guard halves what is left (90% in all) |
 | Asta (v0.18.8 revamp) | A tier in every form (v0.18.7) | **per form**: Base 30% (a Super Soldier), Black Form 45%, evolved 55%, Devil Union 60% (A tier) | through `HeroToughness.registerTier("asta", ...)` | magic in a Black form lands at 0.2 (one wing) / 0.15 (evolved, Devil Union), one combined re-issued cut |
-| Ghost Rider, Half Spirit | (new) | **60%, A tier** | the Half Spirit (by day), through `HeroToughness.registerTier("ghost_rider", ...)` | Soul Shield halves what is left (80% in all) |
+| Ghost Rider, Half Spirit | (new) | **60%, A tier** | the Half Spirit (by day), through `HeroToughness.registerTier("ghost_rider", ...)` | Chain Guard halves what is left (80% in all) |
 | Silver Surfer | 90% | **90%, kept** (it was already bigger) | whenever he holds the power | Cosmic Barrier soaks from the front; phasing = nothing lands |
 | Adam Warlock | 75% | **70%** (v0.18.7, user: "Give him 70% damage shrug and S tier damage like superman and Thor"; not one of the 80% seven) | whenever he holds the power; his own `AdamWarlockDamage` cut (one base cut, `preDifficulty`), not `registerTier` | fire / lightning / magic / explosions x0.5 more (his cosmic absorption, kept); natural armour 20 / 8; the cocoon = nothing lands |
 
@@ -125,7 +125,7 @@ power's own meter 30% faster (`HeroNaturalArmour.SUIT_REGEN_MULTIPLIER = 1.3`). 
 | Ghost Rider | full Spirit 80%, Half Spirit 60% (A tier) unchanged | full Spirit; the Half Spirit keeps the same built-in 20/8 it had (rule `ghost_rider_half`) | none (no jacket item) | skipped: no item |
 | Silver Surfer | **90% kept** (the user's own v0.17.1 pick, `SilverSurferConfig.DAMAGE_TAKEN`) | whenever he holds the power (new; he still can't wear armour) | none | skipped: no item |
 
-Kept on top: Diamond Density, Soul Shield, Ankh Shield, Ward of Order, Molecular Shield, Cosmic Barrier and the rest. Non-armour suit
+Kept on top: Diamond Density, Chain Guard, Ankh Shield, Ward of Order, Molecular Shield, Cosmic Barrier and the rest. Non-armour suit
 effects kept: Superman Suit sun mending, Sentry Suit mending + slower Void, Fate's Regeneration I / Wither + Poison immunity (the power,
 not an item). Old stacks need no migration: the armour values come from the item's default components (code), not saved data.
 Tests: `HeroToughnessGameTests` (sTierHasNaturalDiamondArmour, naturalArmourOnlyWhileActive, thorAndKryptonianTakeAFifth,

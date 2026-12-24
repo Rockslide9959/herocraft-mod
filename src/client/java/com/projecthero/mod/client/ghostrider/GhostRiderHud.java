@@ -28,8 +28,8 @@ import net.minecraft.network.chat.Component;
  *   Vengeance [Hairline ====---]  40          Vengeance (red)
  *   Hellfire  [Hairline ======-]  84          Hellfire (orange); both in the Hairline style they always had
  *   +----+----+----+----+----+----+           R G Z X C V: shown move's cooldown (sweep + seconds), the Shift move's as the
- *   | R  | G  | Z  | X  | C  | V  |           durability bar; lit while that key's move runs (blast, spin, bike, stare, rush,
- *   +----+----+----+----+----+----+           shield); yellow while Shift shows the Shift moves
+ *   | R  | G  | Z  | X  | C  | V  |           durability bar; lit while that key's move runs (breath, hook, cyclone, bike,
+ *   +----+----+----+----+----+----+           stare, rush, guard); yellow while Shift shows the Shift moves
  * </pre>
  * No H / N boxes: H is the change. Shown whenever you have the power, transformed or not (the human moves still use the keys).
  * Hold Left-Alt for the move names.
@@ -105,11 +105,11 @@ public final class GhostRiderHud {
 			float otherFrac = other == null ? 0f
 					: GhostRider.cooldownRemaining(p, other) / (float) Math.max(1, GhostRiderAbilityManager.maxCooldown(other));
 			boolean active = (slot == AbilitySlot.SLOT_1 && s.blasting)
-					|| (slot == AbilitySlot.SLOT_2 && s.spinUntil > now)
+					|| (slot == AbilitySlot.SLOT_2 && (s.spinUntil > now || s.hookTarget != -1))
 					|| (slot == AbilitySlot.SLOT_3 && p.getVehicle() instanceof HellCycleEntity)
 					|| (slot == AbilitySlot.SLOT_4 && s.stareTarget != -1)
 					|| (slot == AbilitySlot.SLOT_5 && s.rushing)
-					|| (slot == AbilitySlot.SLOT_6 && s.shieldUntil > now);
+					|| (slot == AbilitySlot.SLOT_6 && s.guardUntil > now);
 			st.slot(i, VanillaHud.keyLabel(slot), true, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);
 		}
 

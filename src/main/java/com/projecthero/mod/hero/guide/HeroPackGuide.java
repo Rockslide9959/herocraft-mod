@@ -2557,10 +2557,10 @@ public final class HeroPackGuide {
 				blank(lines);
 			}
 			head(lines, "projecthero.guide.ghost_rider.controls");
-			for (String[] row : new String[][] { { "R", "hellfire_blast" }, { "Shift+R", "hellfire_wave" }, { "G", "chain_whip" },
-					{ "Shift+G", "chain_spin" }, { "X", "hell_cycle" }, { "X (riding)", "cycle_jump" }, { "Z", "judgement_mark" },
-					{ "Shift+Z", "penance_stare" }, { "V", "hellfire_rush" }, { "Shift+V", "hellfire_eruption" }, { "C", "soul_shield" },
-					{ "Shift+C", "riders_wrath" } }) {
+			for (String[] row : new String[][] { { "R", "chain_combo" }, { "Hold R", "hellfire_breath" }, { "Shift+R", "hellfire_shotgun" },
+					{ "G", "chain_hook" }, { "Shift+G", "chain_cyclone" }, { "X", "hell_cycle" }, { "X (riding)", "cycle_jump" },
+					{ "Z", "judgement_mark" }, { "Shift+Z", "penance_stare" }, { "V", "hellfire_rush" }, { "Shift+V", "hellfire_eruption" },
+					{ "Hold C", "chain_guard" }, { "Shift+C", "judgement_mark" } }) {
 				lines.add(Component.literal(" " + row[0] + "  ").withStyle(ChatFormatting.GOLD)
 						.append(Component.translatable("projecthero.ghost_rider.ability." + row[1]).withStyle(ChatFormatting.WHITE)));
 				para(lines, "projecthero.ghost_rider.ability." + row[1] + ".desc");

@@ -145,6 +145,10 @@ public final class QuirkFirstPersonPose {
 		if (ravenShield != null) {
 			return ravenShield;
 		}
+		Sample rider = com.projecthero.mod.client.ghostrider.GhostRiderMovePose.firstPerson(p, partial); // v0.18.11
+		if (rider != null) {
+			return rider;
+		}
 		Quirk q = Quirks.quirk(p);
 		if (q == null || q.standalone) {
 			return null;

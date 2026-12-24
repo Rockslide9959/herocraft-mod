@@ -25,7 +25,7 @@ import net.minecraft.world.entity.player.Player;
  *   <li>v0.18.7: the full Spirit takes 80% less damage from everything else, as Thor; the Half Spirit (by day) 60% less, the A tier,
  *       through {@code HeroToughness.registerTier}; no fall damage (host or Rider) ({@code HeroToughness}).</li>
  *   <li>v0.18.7: in the hellfire pillar (a killing blow at night) nothing hurts him but {@code /kill} and the void.</li>
- *   <li>Soul Shield: what is left of every hit is halved and a melee attacker is set alight.</li>
+ *   <li>Chain Guard (v0.18.11): shots from the front are stopped dead; what else gets through is halved and a melee attacker is set alight.</li>
  *   <li>A creature under his Judgement Mark takes +25% from him.</li>
  *   <li>Guilt: any creature (or player) that hurts a Ghost Rider, a villager or a player earns 1 guilt, killing a villager
  *       or a player earns 5 (capped at 10, forgotten after 5 minutes without new sins). Guilt feeds Vengeance and the
@@ -56,9 +56,9 @@ public final class GhostRiderDamage {
 		// v0.18.7 (user): at night the full Spirit can't die -- a pillar of hellfire, then he reforms (GhostRider#hellfirePillar); by day
 		// the Half Spirit and the human die like anyone (and the squad knockdown, later in ALLOW_DEATH, still applies)
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !GhostRider.hellfirePillar(p, source));
-		// v0.18.7 (user): the Half Spirit is A tier -- 60% less damage (the Soul Shield halves what is left)
+		// v0.18.7 (user): the Half Spirit is A tier -- 60% less damage (the Chain Guard halves what is left)
 		com.projecthero.mod.combat.HeroToughness.registerTier(GhostRider.KEY, p -> GhostRider.halfSpirit(p) && !GhostRider.inPillar(p)
-				? com.projecthero.mod.combat.HeroToughness.A_TIER_FACTOR * (GhostRider.shieldUp(p) ? GhostRiderConfig.SHIELD_FACTOR : 1f) : 1.0);
+				? com.projecthero.mod.combat.HeroToughness.A_TIER_FACTOR * (GhostRider.guardUp(p) ? GhostRiderConfig.GUARD_FACTOR : 1f) : 1.0);
 		// v0.16.5 (user): "make ghost riders punches set enemies on fire" -- any hand-to-hand hit while he is transformed
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
 			if (blocked || taken <= 0f || !(source.getEntity() instanceof ServerPlayer gr) || source.getDirectEntity() != gr || gr == entity
@@ -188,24 +188,31 @@ public final class GhostRiderDamage {
 			player.resetFallDistance();
 			return false; // v0.18.7: no fall damage, host or Rider
 		}
+		if (GhostRiderChain.guardStops(player, source)) {
+			return false; // v0.18.11 Chain Guard: a shot from the front, in any form
+		}
 		if (!GhostRider.transformed(player)) {
-			return true; // the host: only fire and falls (above)
+			if (GhostRider.guardUp(player)) {
+				reissue(player, source, amount * GhostRiderConfig.GUARD_FACTOR);
+				return false;
+			}
+			return true; // the host: only fire, falls and the guard (above)
 		}
 		if (source.is(DamageTypeTags.IS_DROWNING)) {
 			return false;
 		}
 		// v0.18.7 (user: "S tier powers to take 80% less damage such as ... Ghost Rider"): 20% of every hit while the Rider is out, as
-		// Thor; the Soul Shield halves what is left
+		// Thor; the Chain Guard halves what is left
 		boolean half = GhostRider.halfSpirit(player);
 		float factor = com.projecthero.mod.combat.HeroToughness.DAMAGE_TAKEN_FACTOR;
-		if (GhostRider.shieldUp(player)) {
+		if (GhostRider.guardUp(player)) {
 			Entity attacker = source.getDirectEntity();
 			if (attacker instanceof LivingEntity le && le != player && le.distanceToSqr(player) < 36.0 && !le.fireImmune()) {
-				le.igniteForSeconds(GhostRiderConfig.SHIELD_BURN_SECONDS);
+				le.igniteForSeconds(GhostRiderConfig.GUARD_BURN_SECONDS);
 				((ServerLevel) player.level()).sendParticles(ParticleTypes.FLAME, le.getX(), le.getY() + le.getBbHeight() * 0.5, le.getZ(),
 						10, 0.3, 0.4, 0.3, 0.04);
 			}
-			factor *= GhostRiderConfig.SHIELD_FACTOR;
+			factor *= GhostRiderConfig.GUARD_FACTOR;
 		}
 		if (half) {
 			return true; // v0.18.7: the Half Spirit's cut is the registered A tier (HeroToughness, late phase), shield included
@@ -221,13 +228,13 @@ public final class GhostRiderDamage {
 	/** The share of a hit that still reaches a Ghost Rider (1 = untouched): for the tests. */
 	public static float takenFactor(ServerPlayer player) {
 		if (!GhostRider.hasPower(player) || !GhostRider.transformed(player)) {
-			return 1f;
+			return GhostRider.guardUp(player) ? GhostRiderConfig.GUARD_FACTOR : 1f;
 		}
 		if (GhostRider.halfSpirit(player)) {
 			return com.projecthero.mod.combat.HeroToughness.takenFactor(player); // v0.18.7: the A tier
 		}
 		float f = com.projecthero.mod.combat.HeroToughness.DAMAGE_TAKEN_FACTOR;
-		return GhostRider.shieldUp(player) ? f * GhostRiderConfig.SHIELD_FACTOR : f;
+		return GhostRider.guardUp(player) ? f * GhostRiderConfig.GUARD_FACTOR : f;
 	}
 
 	private static void reissue(LivingEntity entity, DamageSource source, float amount) {
