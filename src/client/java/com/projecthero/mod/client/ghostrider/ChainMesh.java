@@ -29,8 +29,9 @@ final class ChainMesh {
 	private ChainMesh() {
 	}
 
-	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1. */
-	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames) {
+	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1.
+	 * {@code eye} (first person only, else null): links close to it are drawn finer, or the ones at his own fist fill the screen. */
+	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, Vec3 eye) {
 		double total = 0;
 		for (int i = 1; i < pts.size(); i++) {
 			total += pts.get(i).distanceTo(pts.get(i - 1));
@@ -38,7 +39,6 @@ final class ChainMesh {
 		if (total < 0.15) {
 			return;
 		}
-		int n = (int) (total / STEP);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		TextureAtlasSprite steel = atlas.getSprite(STEEL);
 		TextureAtlasSprite[] fire = { ModelBakery.FIRE_0.sprite(), ModelBakery.FIRE_1.sprite() };
@@ -46,8 +46,8 @@ final class ChainMesh {
 		int seg = 1;
 		double done = 0;
 		double segLen = pts.get(1).distanceTo(pts.get(0));
-		for (int i = 0; i <= n; i++) {
-			double at = i * STEP;
+		double at = 0;
+		for (int i = 0; at <= total; i++) {
 			while (seg < pts.size() - 1 && done + segLen < at) {
 				done += segLen;
 				seg++;
@@ -55,27 +55,30 @@ final class ChainMesh {
 			}
 			Vec3 a = pts.get(seg - 1), b = pts.get(seg);
 			if (segLen < 1.0e-5) {
+				at += STEP;
 				continue;
 			}
 			Vec3 c = a.lerp(b, Mth.clamp((at - done) / segLen, 0.0, 1.0));
+			float size = eye == null ? 1f : Mth.clamp((float) c.distanceTo(eye) / 2.6f, 0.38f, 1f);
 			Vec3 dir = b.subtract(a).normalize();
 			Vec3 up = Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
 			Vec3 side = dir.cross(up).normalize();
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
-			float hot = (float) i / Math.max(1, n);
-			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot);
+			float hot = (float) (at / total);
+			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size);
 			if (flames > 0f && i % 3 == 1) {
-				flame(vc, last, fire[(i / 3) & 1], c, side, (0.13f + 0.13f * hot) * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));
+				flame(vc, last, fire[(i / 3) & 1], c, side, (0.13f + 0.13f * hot) * size * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));
 			}
+			at += STEP * size;
 		}
 	}
 
-	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot) {
-		int r = (int) Mth.lerp(hot * hot, 150, 255), g = (int) Mth.lerp(hot * hot, 140, 150), b = (int) Mth.lerp(hot * hot, 145, 70);
-		double l = LENGTH / 2 - BAR / 2, w = WIDTH / 2 - BAR / 2, h = BAR / 2;
-		bar(vc, last, sp, c.add(wide.scale(w)), along.scale(LENGTH / 2), wide.scale(h), thick.scale(h), r, g, b);
-		bar(vc, last, sp, c.add(wide.scale(-w)), along.scale(LENGTH / 2), wide.scale(h), thick.scale(h), r, g, b);
+	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot, float size) {
+		int r = (int) Mth.lerp(hot * hot, 235, 255), g = (int) Mth.lerp(hot * hot, 225, 150), b = (int) Mth.lerp(hot * hot, 225, 70);
+		double half = LENGTH / 2 * size, h = BAR / 2 * size, l = half - h, w = WIDTH / 2 * size - h;
+		bar(vc, last, sp, c.add(wide.scale(w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);
+		bar(vc, last, sp, c.add(wide.scale(-w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);
 		bar(vc, last, sp, c.add(along.scale(l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b);
 		bar(vc, last, sp, c.add(along.scale(-l)), wide.scale(w - h), along.scale(h), thick.scale(h), r, g, b);
 	}
@@ -92,6 +95,10 @@ final class ChainMesh {
 
 	private static void face(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 u, Vec3 v, Vec3 n, int r, int g, int b) {
 		Vec3 nn = n.normalize();
+		float shade = (float) (0.62 + 0.38 * Math.max(0, nn.y) + 0.16 * Math.abs(nn.x) - 0.12 * Math.max(0, -nn.y)); // (drawn full bright: its own light and dark)
+		r = Math.min(255, (int) (r * shade));
+		g = Math.min(255, (int) (g * shade));
+		b = Math.min(255, (int) (b * shade));
 		float u0 = sp.getU(0.2f), u1 = sp.getU(0.6f), v0 = sp.getV(0.2f), v1 = sp.getV(0.6f);
 		vertex(vc, last, c.subtract(u).subtract(v), u0, v0, nn, r, g, b);
 		vertex(vc, last, c.add(u).subtract(v), u1, v0, nn, r, g, b);

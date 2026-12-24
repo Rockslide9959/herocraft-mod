@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 
@@ -73,7 +74,19 @@ public final class GhostRiderChainRenderer {
 		pose.popPose();
 		// (the hand pass's stack is camera-relative with the world's axes, as the world's is)
 		Minecraft.getInstance().gameRenderer.getMainCamera().rotation().conjugate(new org.joml.Quaternionf()).transform(v);
+		// kept without this frame's arm pose: the next frame's chain puts its own on, so it never trails the fist
+		armPose(player, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)).invert().transformPosition(v);
 		firstPersonHand = new Hand(new Vec3(v.x, v.y, v.z), player.level().getGameTime());
+	}
+
+	/** What the first-person pose does to the main arm this frame, in view space. */
+	private static org.joml.Matrix4f armPose(Player player, float partial) {
+		QuirkFirstPersonPose.Sample s = QuirkFirstPersonPose.current(player, partial);
+		PoseStack stack = new PoseStack();
+		if (s != null) {
+			QuirkFirstPersonPose.apply(stack, s, true, player.getMainArm() == HumanoidArm.RIGHT ? 1f : -1f);
+		}
+		return new org.joml.Matrix4f(stack.last().pose());
 	}
 
 	private static Vec3 hand(Player p, float partial, boolean firstPerson, Camera cam) {
@@ -81,6 +94,7 @@ public final class GhostRiderChainRenderer {
 		if (firstPerson) {
 			Vector3f v = firstPersonHand != null && now - firstPersonHand.tick() <= 2 ? firstPersonHand.at().toVector3f()
 					: new Vector3f(p.getMainArm() == HumanoidArm.RIGHT ? 0.42f : -0.42f, -0.34f, -0.7f);
+			armPose(p, partial).transformPosition(v);
 			cam.rotation().transform(v);
 			return cam.getPosition().add(v.x, v.y, v.z);
 		}
@@ -229,7 +243,7 @@ public final class GhostRiderChainRenderer {
 				List<Vec3> pts = curve(mc, player, s, partial, fp, camera);
 				if (pts != null && pts.size() > 1) {
 					pts.replaceAll(v -> v.subtract(base));
-					ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames);
+					ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, fp ? camera.getPosition().subtract(base) : null);
 				}
 			}
 			pose.popPose();
@@ -254,7 +268,7 @@ public final class GhostRiderChainRenderer {
 				double ang = a + arm * Math.PI * 2 / 3 - k * 0.9;
 				pts.add(c.add(right.scale(Math.cos(ang) * r * k)).add(up.scale(Math.sin(ang) * r * k)).subtract(base));
 			}
-			ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames);
+			ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, fp ? cam.getPosition().subtract(base) : null);
 		}
 	}
 }

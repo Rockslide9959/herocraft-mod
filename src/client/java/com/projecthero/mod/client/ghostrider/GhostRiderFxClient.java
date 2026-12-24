@@ -123,6 +123,9 @@ final class GhostRiderFxClient {
 					Vec3 v = look.add((mc.level.random.nextDouble() - 0.5) * 0.35, (mc.level.random.nextDouble() - 0.5) * 0.35,
 							(mc.level.random.nextDouble() - 0.5) * 0.35).scale(0.55);
 					Vec3 at = from.add(look.scale(1.0 + mc.level.random.nextDouble() * 2.0));
+					if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
+						at = at.add(look.scale(1.5)).add(0, -0.4, 0);
+					}
 					mc.level.addParticle(i == 0 ? ParticleTypes.SMOKE : ParticleTypes.FLAME, at.x, at.y, at.z, v.x, v.y, v.z);
 				}
 			}
@@ -186,6 +189,7 @@ final class GhostRiderFxClient {
 	private static void breath(WorldRenderContext context, PoseStack pose, Camera cam, Player p, float partial, boolean firstPerson) {
 		Vec3 from = mouth(p, partial), look = p.getViewVector(partial);
 		double range = GhostRiderConfig.BREATH_RANGE;
+		Vec3 drop = firstPerson ? new Vec3(0, -0.42, 0) : Vec3.ZERO;
 		Vec3 end = p.level().clip(new ClipContext(from, from.add(look.scale(range)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getLocation();
 		range = Math.max(0.6, end.distanceTo(from));
 		Vec3 right = look.cross(new Vec3(0, 1, 0));
@@ -196,7 +200,7 @@ final class GhostRiderFxClient {
 		VertexConsumer vc = context.consumers().getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		Vector3f cl = cam.getLeftVector();
 		Vec3 left = new Vec3(cl.x, cl.y, cl.z);
-		double start = firstPerson ? 1.3 : 0.15; // (not in his own eyes)
+		double start = firstPerson ? 1.0 : 0.15; // (not in his own eyes)
 		for (int i = 0; i < PUFFS; i++) {
 			double k = (i / (double) PUFFS + t * 0.075) % 1.0;
 			double d = start + k * GhostRiderConfig.BREATH_RANGE;
@@ -205,8 +209,9 @@ final class GhostRiderFxClient {
 			}
 			double spread = 0.05 + Math.tan(Math.toRadians(GhostRiderConfig.BREATH_HALF_DEGREES)) * d * 0.55;
 			double a = i * 2.4 + t * 0.12;
-			Vec3 c = from.add(look.scale(d)).add(right.scale(Math.cos(a) * spread)).add(up.scale(Math.sin(a) * spread)).subtract(cam.getPosition());
-			double size = (0.14 + 0.1 * d) * (k > 0.8 ? (1.0 - k) * 5.0 : 1.0);
+			Vec3 c = from.add(look.scale(d)).add(right.scale(Math.cos(a) * spread)).add(up.scale(Math.sin(a) * spread)).add(drop.scale(1.0 - k * 0.6))
+					.subtract(cam.getPosition());
+			double size = (firstPerson ? 0.05 + 0.075 * d : 0.14 + 0.1 * d) * (k > 0.8 ? (1.0 - k) * 5.0 : 1.0);
 			// the tongue streams back along the flight
 			Vec3 tip = look.scale(-size * 1.5).add(0, size * 0.5, 0);
 			Vec3 w = left.scale(size * ((i & 1) == 0 ? 1 : -1));
@@ -216,7 +221,7 @@ final class GhostRiderFxClient {
 		}
 		// a hot core down the middle, thin at the mouth
 		VertexConsumer glow = context.consumers().getBuffer(RenderType.lightning());
-		Vec3 a = from.add(look.scale(start)).subtract(cam.getPosition()), b = from.add(look.scale(range)).subtract(cam.getPosition());
+		Vec3 a = from.add(look.scale(start)).add(drop).subtract(cam.getPosition()), b = from.add(look.scale(range)).subtract(cam.getPosition());
 		core(glow, pose.last().pose(), a, b, right, up, 0.05, 0.10 + range * 0.06, firstPerson ? 70 : 130);
 	}
 

@@ -2,6 +2,7 @@ package com.projecthero.mod.client.ghostrider;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 
 import net.minecraft.client.Minecraft;
@@ -38,11 +39,17 @@ public final class GhostRiderGun {
 		return age < 0f || age >= len ? 0f : GhostRiderMotion.smooth(age / 2.5f) * GhostRiderMotion.smooth((len - age) / 4f);
 	}
 
+	/** The blast at the barrels: 1 on the shot's own tick, gone four ticks later. */
+	private static float flash(Player p, float partial) {
+		float age = GhostRiderMotion.age(p, GhostRiderMotion.state(p), partial) - GhostRiderConfig.SHOTGUN_FIRE_TICK;
+		return age < 0f || age > 4f ? 0f : 1f - age / 4f;
+	}
+
 	static void renderHeld(PoseStack pose, MultiBufferSource buffers, Player p, HumanoidModel<?> model, float partial) {
 		float k = size(p, partial);
 		if (k > 0.02f) {
 			boolean right = p.getMainArm() == HumanoidArm.RIGHT;
-			draw(pose, buffers, right ? model.rightArm : model.leftArm, right, k);
+			draw(pose, buffers, right ? model.rightArm : model.leftArm, right, k, flash(p, partial));
 		}
 	}
 
@@ -54,11 +61,11 @@ public final class GhostRiderGun {
 		GhostRiderChainRenderer.captureFirstPersonHand(pose, p, arm, right);
 		float k = size(p, partial);
 		if (k > 0.02f && right == (p.getMainArm() == HumanoidArm.RIGHT)) {
-			draw(pose, buffers, arm, right, k);
+			draw(pose, buffers, arm, right, k, flash(p, partial));
 		}
 	}
 
-	private static void draw(PoseStack pose, MultiBufferSource buffers, ModelPart arm, boolean right, float k) {
+	private static void draw(PoseStack pose, MultiBufferSource buffers, ModelPart arm, boolean right, float k, float flash) {
 		TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
 		TextureAtlasSprite iron = atlas.getSprite(IRON), ember = atlas.getSprite(EMBER);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
@@ -83,7 +90,25 @@ public final class GhostRiderGun {
 			box(vc, last, iron, b[0], 10.4, b[1], 0.8, 2.6, 0.8, 115);
 			box(vc, last, ember, b[0], 13.05, b[1], 0.45, 0.08, 0.45, 255);
 		}
+		if (flash > 0f) {
+			TextureAtlasSprite fire = net.minecraft.client.resources.model.ModelBakery.FIRE_1.sprite();
+			double w = 3.0 + 4.0 * flash, len = 5.0 + 11.0 * flash;
+			for (int i = 0; i < 4; i++) { // four blades of fire crossed along the barrels
+				double a = Math.PI * i / 4;
+				double cx = Math.cos(a) * w, cz = Math.sin(a) * w;
+				corner(vc, last, -cx, 13, -1 - cz, fire.getU0(), fire.getV1());
+				corner(vc, last, cx, 13, -1 + cz, fire.getU1(), fire.getV1());
+				corner(vc, last, cx * 0.5, 13 + len, -1 + cz * 0.5, fire.getU1(), fire.getV0());
+				corner(vc, last, -cx * 0.5, 13 + len, -1 - cz * 0.5, fire.getU0(), fire.getV0());
+			}
+		}
 		pose.popPose();
+	}
+
+	private static void corner(VertexConsumer vc, PoseStack.Pose last, double x, double y, double z, float u, float v) {
+		vc.addVertex(last.pose(), (float) x, (float) y, (float) z).setColor(255, 255, 255, 255).setUv(u, v)
+				.setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+				.setLight(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT).setNormal(last, 0f, 1f, 0f);
 	}
 
 	private static void box(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, double x, double y, double z, double hx, double hy,
