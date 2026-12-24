@@ -425,6 +425,62 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	}
 
 	private static int suitMoves(Minecraft mc, int t, Vec3 side, Vec3 mid, Vec3 wide, Vec3 far) {
+		if (suit.equals("mark_14")) {
+			t = move(mc, t, "star_cutter", AbilitySlot.SLOT_2, false, 1, 26, b(7, 5, 5), b(0, 1, -5), 0, 0, -8, 6, -6, -6, -6);
+			int l = t;
+			t = move(mc, t, "orbital_lance", AbilitySlot.SLOT_2, true, 1, 140, b(15, 7, 5), b(0, 4, -13), 4, 0, -16, 3, -15);
+			at(l + 60, () -> shot(mc, "lance"));
+			t = move(mc, t, "blink", AbilitySlot.SLOT_3, false, 1, 50, b(14, 5, 2), b(0, 1, -12), 0);
+			at(t - 30, () -> key(mc, AbilitySlot.SLOT_3, false, true));
+			at(t - 29, () -> key(mc, AbilitySlot.SLOT_3, false, false));
+			at(t - 20, () -> mc.options.hideGui = false);
+			at(t - 16, () -> shot(mc, "blink_charges"));
+			int s = t;
+			t = move(mc, t, "slingshot_point", AbilitySlot.SLOT_3, true, 1, 80, b(9, 4, 4), b(0, 1, -4), 0);
+			at(s + 30, () -> server(mc, p -> p.connection.teleport(b(0, 0, -9).x, b(0, 0, -9).y, b(0, 0, -9).z, 180f, 0f)));
+			at(s + 60, () -> key(mc, AbilitySlot.SLOT_3, true, true));
+			at(s + 61, () -> key(mc, AbilitySlot.SLOT_3, true, false));
+			t = move(mc, t, "star_mark", AbilitySlot.SLOT_6, false, 2, 40, b(5, 3, 3), b(0, 1.5, -6), 0, 0, -12);
+			// parked: the high watch, the marked one first
+			int w = t;
+			at(w, () -> {
+				mc.options.hideGui = true;
+				mobs(mc, false, 6, -10, -5, -14, 0, -16);
+				cam(b(20, 8, 9), b(0, 7, -5));
+				server(mc, p -> {
+					wear(p);
+					home(p);
+				});
+			});
+			at(w + 8, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraThreeCommon.cKeyForTests(p, 2)));
+			at(w + 12, () -> server(mc, p -> {
+				IronManSentryEntity a = IronManSentryEntity.deploy(p);
+				a.finishEjectForTests();
+				a.setMode(IronManSentryEntity.REGULAR);
+			}));
+			at(w + 16, () -> record("sentry_high_watch", 1000));
+			at(w + 30, () -> server(mc, p -> p.connection.teleport(b(9, 0, 6).x, b(9, 0, 6).y, b(9, 0, 6).z, 130f, 0f)));
+			for (int i = 0; i < 6; i++) {
+				at(w + 40 + 30 * i, () -> server(mc, p -> {
+					IronManSentryEntity a = sentry(p);
+					System.out.println("[HARNESS] watch " + (a == null ? null : a.position() + " shots=" + a.shotsFired()));
+				}));
+			}
+			at(w + 170, () -> log(mc, "high watch"));
+			at(w + 180, () -> server(mc, EraThreeFilmHarness::home)); // it comes down for its owner
+			at(w + 240, () -> {
+				rec = null;
+				server(mc, p -> {
+					IronManSentryEntity a = sentry(p);
+					if (a != null) {
+						System.out.println("[HARNESS] came down " + a.position());
+						a.discard();
+					}
+					wear(p);
+				});
+			});
+			return w + 250;
+		}
 		if (suit.equals("mark_13")) {
 			return leviathan(mc, t, side, mid, wide, far);
 		}

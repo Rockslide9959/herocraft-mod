@@ -79,6 +79,7 @@ public enum FlightSpeeds {
 	IRON_MAN_MK11(17, 36, 52, 0x9FE8FF), // v0.18.11 Sentinel: the slowest of Era III
 	IRON_MAN_MK12(20, 52, 75, 0xB59CFF), // Wraith
 	IRON_MAN_MK13(17, 36, 52, 0x3FE6D2), // Leviathan (under water: EraThreeLeviathan)
+	IRON_MAN_MK14(20, 58, 90, 0x9FC4FF), // Starbound: the fastest of Era III
 
 	SAIYAN_BASE(15, 45, 65, 0xEFF4FF),
 	SAIYAN_KAIOKEN_1(15, 47, 68, 0xFF5A4A),
@@ -156,6 +157,7 @@ public enum FlightSpeeds {
 			case "mark_11" -> IRON_MAN_MK11; // v0.18.11 Era III
 			case "mark_12" -> IRON_MAN_MK12;
 			case "mark_13" -> IRON_MAN_MK13;
+			case "mark_14" -> IRON_MAN_MK14;
 			default -> null;
 		};
 	}

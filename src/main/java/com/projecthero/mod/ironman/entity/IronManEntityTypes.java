@@ -74,6 +74,16 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_tidal_wall"));
 
+	/** v0.18.11: the Mk XIV Starbound's Orbital Lance (never saved). */
+	public static final EntityType<OrbitalLanceEntity> ORBITAL_LANCE = register("iron_man_orbital_lance",
+			EntityType.Builder.<OrbitalLanceEntity>of(OrbitalLanceEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_orbital_lance"));
+
 	/** v0.17.7: an ejected Hulkbuster part, blown off the suit (fades after 30 s, never saved). */
 	public static final EntityType<HulkbusterDebrisEntity> HULKBUSTER_DEBRIS = register("hulkbuster_debris",
 			EntityType.Builder.<HulkbusterDebrisEntity>of(HulkbusterDebrisEntity::new, MobCategory.MISC)

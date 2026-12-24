@@ -93,6 +93,7 @@ public final class IronManAbilityVisuals {
 			case 36 -> 6; // v0.17.7 (user) Mk IX Fire Blast bolt
 			case 37 -> 3; // v0.17.7 (user) Mk IX Inferno Stream (re-sent every 2 ticks while held)
 			case 38 -> 8; // v0.17.7 (user) Mk IX pink-red Charged Repulsor bolt
+			case 41 -> 5; // v0.18.11 Mk XIV star laser (Star Cutter, its sentry)
 			case 39, 40 -> 3; // v0.17.7 (user) Mk IX pink-red Unibeam / Wrist Lasers (re-sent every 2 ticks while held)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
 			default -> 6;
@@ -330,6 +331,10 @@ public final class IronManAbilityVisuals {
 				width = 0.075f + 0.012f * Mth.sin(now * 3.1f);
 				colour = 0xFF4A62;
 				fade = 1f;
+			}
+			case com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BEAM_STAR -> { // v0.18.11 Mk XIV: a thin blue-white star laser
+				width = 0.13f;
+				colour = com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BEAM_STAR_COLOUR;
 			}
 			case com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves.BEAM_RED_REPULSOR -> { // v0.17.7 (user) Mk V: a RED repulsor blast
 				width = 0.26f;

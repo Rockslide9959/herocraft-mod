@@ -10,6 +10,7 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
+import com.projecthero.mod.ironman.ability.era1.EraThreeStarbound;
 import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 
@@ -391,6 +392,17 @@ public final class IronManComicKit {
 						en(tap(EraThreeLeviathan.UNDERTOW_ID, EraThreeLeviathan.UNDERTOW_COOLDOWN_TICKS, EraThreeLeviathan.UNDERTOW_DAMAGE, Items.FISHING_ROD), EraThreeLeviathan.UNDERTOW_ENERGY)),
 				armouryZ("mark_13"), armouryV("mark_13"),
 				reg(new Move(EraThreeLeviathan.C_ID, Input.HOLD, 0, 0f, Items.HEART_OF_THE_SEA, EraThreeLeviathan.C_ID)));
+
+		// MK XIV STARBOUND (mark_14): G Star Cutter / Orbital Lance, X Blink (two charges, EraThreeStarbound times them) / Slingshot Point,
+		// C tap Star Mark / hold Reactor Overload
+		en(tap(EraThreeStarbound.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_14", armouryR("mark_14"),
+				key(en(tap(EraThreeStarbound.CUTTER_ID, EraThreeStarbound.CUTTER_COOLDOWN_TICKS, EraThreeStarbound.CUTTER_DAMAGE, Items.AMETHYST_SHARD), EraThreeStarbound.CUTTER_ENERGY),
+						en(tap(EraThreeStarbound.LANCE_ID, EraThreeStarbound.LANCE_COOLDOWN_TICKS, EraThreeStarbound.LANCE_DAMAGE, Items.END_CRYSTAL), EraThreeStarbound.LANCE_ENERGY)),
+				key(en(tap(EraThreeStarbound.BLINK_ID, 0, 0f, Items.ENDER_EYE), EraThreeStarbound.BLINK_ENERGY),
+						en(tap(EraThreeStarbound.POINT_ID, EraThreeStarbound.POINT_COOLDOWN_TICKS, 0f, Items.LODESTONE), EraThreeStarbound.POINT_ENERGY)),
+				armouryZ("mark_14"), armouryV("mark_14"),
+				reg(new Move(EraThreeStarbound.C_ID, Input.HOLD, 0, 0f, Items.NETHER_STAR, EraThreeStarbound.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

@@ -244,6 +244,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 17f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_TORPEDOES, W_LASERS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
 				120f, 7f, 14f, 15f));
+		// MARK 14 STARBOUND: the strongest Unibeam of Era III
+		put(new Spec("mark_14", "im14",
+				18f, 10, 12f,
+				12f, s(8), 28f,
+				21f, s(3), 24f,
+				21f, s(6), 18f,
+				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
+				110f, 9f, 10f, 0f));
 	}
 
 	private ArmourySpec() {

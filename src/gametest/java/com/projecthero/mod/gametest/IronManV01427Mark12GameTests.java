@@ -115,12 +115,12 @@ public class IronManV01427Mark12GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** v0.16.1: no suit is arrow / fire immune any more; only the Mark 7 Space armour ignores fire, lava and freezing. */
+	/** v0.16.1: no suit is arrow / fire immune any more; only the Space armour (and, v0.18.11, the Mk XIV Starbound) ignores fire, lava and freezing. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void onlyTheSpaceArmourIgnoresFire(GameTestHelper h) {
 		for (IronManSuit suit : IronManSuits.all()) {
 			h.assertFalse(suit.arrowFireImmune(), suit.id() + " is no longer arrow / fire immune");
-			h.assertTrue(suit.hazardImmune() == "mark_vii".equals(suit.id()), suit.id() + " hazard immunity");
+			h.assertTrue(suit.hazardImmune() == ("mark_vii".equals(suit.id()) || "mark_14".equals(suit.id())), suit.id() + " hazard immunity");
 		}
 		ServerPlayer p = suited(h, "mark_vii");
 		float integ = IronManEnergy.integrity(p, "mark_vii");

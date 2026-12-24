@@ -311,6 +311,8 @@ public final class IronManSuits {
 			IronManSuit.Builder own = comicKit(IronManSuit.Builder.of(id), com.projecthero.mod.ironman.ability.IronManComicKit.SLOT_C);
 			if (EraThree.WRAITH.equals(id)) {
 				own.stealth(); // silent steps, jets and landings; sculk hears nothing
+			} else if (EraThree.STARBOUND.equals(id)) {
+				own.hazardImmune(); // vacuum cold and re-entry heat
 			}
 			register(own
 					.tech(d.tech(), d.mark())
@@ -329,7 +331,7 @@ public final class IronManSuits {
 					.missiles(0, 0f, 0f)
 					.strength(d.melee())
 					.fullBodyShield()
-					.altitudeCeiling(320.0)
+					.altitudeCeiling(EraThree.STARBOUND.equals(id) ? 0.0 : 320.0) // the Starbound has no height limit
 					.targetScanRange(80.0)
 					.suitUp(SuitUpType.MECHANICAL_REMOTE)
 					.summon(SummonType.FLYING_SET)

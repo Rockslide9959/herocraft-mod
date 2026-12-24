@@ -25,6 +25,7 @@ public final class EraThree {
 	public static final String SENTINEL = "mark_11";
 	public static final String WRAITH = "mark_12";
 	public static final String LEVIATHAN = "mark_13";
+	public static final String STARBOUND = "mark_14";
 	/** The player-facing Mk VI's armour set (its suit id is {@code mark_2}). */
 	public static final String MK6_LOOK = "mark_2";
 
@@ -49,6 +50,8 @@ public final class EraThree {
 				new SentryDef(20.0, 15f, 30, 0f, 0)));
 		put(new Def(LEVIATHAN, 13, 5, MK6_LOOK, new int[] { 4, 9, 7, 4 }, 4.5f, 1, 1600f, 2000f, 3.0f, 9f,
 				new SentryDef(24.0, 17f, 30, 0f, 0)));
+		put(new Def(STARBOUND, 14, 5, MK6_LOOK, new int[] { 4, 9, 7, 4 }, 4.5f, 1, 1600f, 2100f, 3.0f, 9f,
+				new SentryDef(48.0, 22f, 40, 0f, 0)));
 	}
 
 	/** The Era III suit ids in build order. */

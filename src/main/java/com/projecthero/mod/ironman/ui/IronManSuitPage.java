@@ -408,6 +408,7 @@ public final class IronManSuitPage {
 			cost = era3[1];
 		}
 		switch (m.id()) {
+			case com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BLINK_ID -> cd = com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BLINK_CHARGE_TICKS; // v0.18.11: a charge
 			case EraTwoMk6Moves.RAM_ID -> { // v0.17.7 (user): the Mk VI's C tap keeps its own cooldown / energy
 				cd = EraTwoMk6Moves.TURBO_RAM_COOLDOWN_TICKS;
 				cost = EraTwoMk6Moves.TURBO_RAM_ENERGY;

@@ -2396,20 +2396,28 @@ public class IronManSentryEntity extends Entity {
 			com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryScout(this, owner);
 		}
 		boolean holdFire = wraith && mode != DEFENSIVE; // the scout stays hidden until something hits its owner
+		boolean star = com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.SUIT.equals(suitId());
 		if (mode == REGULAR) {
-			if (holdFire) {
+			if (star) {
+				if (retarget || distanceTo(target) > stayRange() || tickCount % 5 == 0) {
+					target = watchTarget(level, owner);
+				}
+			} else if (holdFire) {
 				target = hurtOwner(owner);
 			} else if (retarget || distanceTo(target) > stayRange()) {
 				target = pickStayTarget(level, owner);
 			}
-			if (!(com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && patrolWater(level, owner))) {
+			if (star) {
+				highWatch(level, owner);
+			} else if (!(com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && patrolWater(level, owner))) {
 				walk(Vec3.ZERO); // Stay: it holds its spot
 			}
 		} else {
 			if (holdFire) {
 				target = hurtOwner(owner);
 			} else if (retarget) {
-				target = pickGuardTarget(level, owner);
+				LivingEntity marked = star ? com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.sentryMark(this, owner, e -> canSee(level, e)) : null;
+				target = marked != null ? marked : pickGuardTarget(level, owner);
 			}
 			if (mode == DEFENSIVE && target != null && distanceTo(owner) < FLY_RANGE) {
 				bodyBlock(owner, target);
@@ -2455,6 +2463,49 @@ public class IronManSentryEntity extends Entity {
 			return true;
 		}
 		return false;
+	}
+
+	/** v0.18.11 Mk XIV Starbound in Stay: its owner's Star Mark first, then whoever hit them, then the enemy nearest its post. */
+	private LivingEntity watchTarget(ServerLevel level, ServerPlayer owner) {
+		LivingEntity marked = com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.sentryMark(this, owner, e -> canSee(level, e));
+		if (marked != null) {
+			return marked;
+		}
+		LivingEntity by = owner.getLastHurtByMob();
+		if (by != null && owner.tickCount - owner.getLastHurtByMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS && by.isAlive() && by.level() == level
+				&& HeroTargets.isHostile(owner, by) && distanceTo(by) <= stayRange() && canSee(level, by)) {
+			return by;
+		}
+		LivingEntity best = null;
+		for (LivingEntity e : HeroTargets.hostiles(level, owner, HeroTargets.around(post, com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.POST_RANGE))) {
+			if (e.position().distanceTo(post) <= com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.POST_RANGE && canSee(level, e)
+					&& (best == null || e.distanceToSqr(post) < best.distanceToSqr(post))) {
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/** v0.18.11 Mk XIV Starbound: hovers over its post (lower under a roof) and comes down while its owner stands by the post. */
+	private void highWatch(ServerLevel level, ServerPlayer owner) {
+		Vec3 to = owner.position().subtract(post);
+		if (to.horizontalDistance() < com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.COME_DOWN && Math.abs(to.y) < 6) {
+			if (position().distanceTo(post) < 0.6 || onGround() && !flying) {
+				walk(Vec3.ZERO);
+				if (target == null) {
+					faceTowards(owner.position());
+				}
+			} else {
+				settle(post, target == null ? owner.position() : null);
+			}
+			return;
+		}
+		Vec3 top = post.add(0, com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.WATCH_HEIGHT, 0);
+		HitResult roof = level.clip(new ClipContext(post.add(0, 1.9, 0), top.add(0, 2.2, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+		if (roof.getType() != HitResult.Type.MISS) {
+			top = new Vec3(post.x, Math.max(post.y, roof.getLocation().y - 2.4), post.z);
+		}
+		swim(top.add(0, Math.sin(tickCount * 0.06) * 0.15, 0), null);
 	}
 
 	/** A spot to swim at in this column, up to three blocks under the surface; null = no water near the post's height. */
@@ -2537,7 +2588,7 @@ public class IronManSentryEntity extends Entity {
 			fireCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SENTRY_TORPEDO_TICKS;
 			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.8f, 0.8f);
 		} else {
-			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
+			IronManBeamPayload beam = new IronManBeamPayload(origin, end, com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.SUIT.equals(suitId()) ? com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BEAM_STAR : 0);
 			for (ServerPlayer viewer : level.players()) {
 				if (viewer.distanceToSqr(this) < 128 * 128 && ServerPlayNetworking.canSend(viewer, IronManBeamPayload.TYPE)) {
 					ServerPlayNetworking.send(viewer, beam);

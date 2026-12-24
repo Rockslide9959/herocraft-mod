@@ -110,7 +110,9 @@ public final class IronManComicMoves {
 				// v0.17.7 (user): the Mk IX's C (hold Reactor Overload) checks and pays its own
 				|| com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves.C_ID.equals(m.id())
 				// v0.18.11: every Era III C (tap the suit's move, hold Reactor Overload) checks and pays its own
-				|| com.projecthero.mod.ironman.ability.era1.EraThreeCommon.isC(m.id());
+				|| com.projecthero.mod.ironman.ability.era1.EraThreeCommon.isC(m.id())
+				// v0.18.11 Mk XIV: the Slingshot Point pays when it is left, so the press that snaps back always gets through
+				|| com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.POINT_ID.equals(m.id());
 	}
 
 	/** Dispatch one move edge. Returns true when it went off (start its cooldown). */

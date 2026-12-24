@@ -139,6 +139,7 @@ public final class EraThreeSentinel {
 			EraThreeMarks.forget(handler.getPlayer().getUUID());
 			EraThreeWraith.forget(handler.getPlayer().getUUID());
 			EraThreeLeviathan.forget(handler.getPlayer().getUUID());
+			EraThreeStarbound.forget(handler.getPlayer().getUUID());
 		});
 		AegisDomeEntity.initialize();
 	}

@@ -300,6 +300,7 @@
       "com.projecthero.mod.gametest.IronManSentinelGameTests",
       "com.projecthero.mod.gametest.IronManWraithGameTests",
       "com.projecthero.mod.gametest.IronManLeviathanGameTests",
+      "com.projecthero.mod.gametest.IronManStarboundGameTests",
       "com.projecthero.mod.gametest.IronManEraThreeBaseGameTests",
       "com.projecthero.mod.gametest.IronManDroneV01429GameTests",
       "com.projecthero.mod.gametest.IronManSentryV0159GameTests",

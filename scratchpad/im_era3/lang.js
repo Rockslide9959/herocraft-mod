@@ -90,7 +90,31 @@ Object.assign(ADD,names('mark_13','XIII','Leviathan'),{
 'projecthero.jei.ironman_mark_13.sentry':'Hold Shift+C: Sentry Mode. In Stay near water it swims round its post, fires torpedoes and drags enemies under.',
 });
 for(const [k,v] of Object.entries({sonar:'Deep Sonar: %s found, %s stunned',dried_out:'Dried out: the reactor refills at half speed until you touch water',wet_again:'Back in the water: reactor at full speed'})) ADD['message.projecthero.ironman.e3mk13.'+k]=v;
-const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16},mark_13:{x:'im13',r:17,c:20,b:11,a:24,u:17}};
+// ---- Mk XIV Starbound
+Object.assign(ADD,names('mark_14','XIV','Starbound'),{
+'entity.projecthero.iron_man_orbital_lance':'Orbital Lance',
+'screen.projecthero.ironman_comic.special.mark_14':'The orbital suit: a beam from the sky, two blinks, a snap-back point, and a high watch in Sentry Mode',
+'projecthero.guide.iron_man.step.mark_14':'Develop the Mk XIV Starbound (Arc Reactor Mk3, AI Core, Thermal Shielding)',
+'projecthero.guide.iron_man.mark_14.body':'The STARBOUND armour, built for orbit: the fastest of the Sentry Age suits, with no height limit, safe in space, and a lance that falls out of the sky.',
+[O+'e3mk14_star_cutter']:'Star Cutter',[G+'e3mk14_star_cutter']:'A laser sweeps across everything in front of you, 14 blocks far: 24 damage.',
+[O+'e3mk14_orbital_lance']:'Orbital Lance',[G+'e3mk14_orbital_lance']:'A beam from the sky where you aim (64 blocks), 6 s long: 12 damage every 0.5 s within 3 blocks. It follows your aim slowly. Needs open sky and breaks no blocks.',
+[O+'e3mk14_blink']:'Blink',[G+'e3mk14_blink']:'Teleport up to 16 blocks where you look. Two charges, each back after 6 s.',
+[O+'e3mk14_slingshot_point']:'Slingshot Point',[G+'e3mk14_slingshot_point']:'Leaves a point where you stand. Press again within 30 s and 100 blocks to snap back to it.',
+[O+'e3mk14_star_mark']:'Star Mark',[G+'e3mk14_star_mark']:'Tap C: marks the target you look at (64 blocks) for 12 s. It takes 15% more from you, and your parked Starbound fires at it first.',
+[O+'e3mk14_reactor_overload']:cur[O+'e3mk11_reactor_overload'],[G+'e3mk14_reactor_overload']:cur[G+'e3mk11_reactor_overload'],
+[P+'move.mark_14_sentry.desc']:'Hold Shift+C for half a second: you step out, and once you walk away the Starbound rises 16 blocks above its post (lower under a roof) and keeps watch. A laser (22 every 2 s) reaches 48 blocks: what you marked with Star Mark first, then what hits you, then enemies within 24 blocks of the post. Stand by the post and it comes down to you.',
+[P+'mark_14.lore']:'The STARBOUND armour, built for orbit and everything below it. It wears the Mk VI body for now.',
+[P+'mark_14.passive']:'SKY REACTOR: in daylight under the open sky the reactor refills twice as fast; under a roof, half as fast. No height limit, and fire, lava, freezing and space do nothing to you.',
+[P+'mark_14.obtain']:'Fabricate it at the Stark Workbench (Era III tab) with a Mk XIV Starbound Blueprint, which unlocks once the whole Mk XIII Leviathan is built (Arc Reactor Mk3, AI Core, Thermal Shielding).',
+[P+'mark_14.wear']:cur[P+'mark_11.wear'],
+[P+'mark_14.tips']:'Leave a Slingshot Point before you dive in, then snap out. Mark a boss, call the Orbital Lance on it and keep your aim on it as it moves. Fight outside: a roof takes the lance and half your regen.',
+'projecthero.jei.ironman_mark_14':'Mk XIV Starbound armour: the orbital suit. Repulsor Blast 18, hold R for 21 + 21, Shift+R a 10-shot Barrage (12 each), G Star Cutter 24, Shift+G Orbital Lance (12 every 0.5 s for 6 s), Z Arm Rocket 21, Shift+Z a vented Unibeam (20 every 0.5 s), X Blink (two charges), Shift+X Slingshot Point, C Star Mark.',
+'projecthero.jei.ironman_mark_14.sentry':'Hold Shift+C: Sentry Mode. It hovers 16 blocks above its post and lasers enemies up to 48 blocks away, your Star Mark first.',
+'hud.projecthero.ironman.e3.mark_14.3':'x%s',
+});
+for(const [k,v] of Object.entries({no_sky:'The Orbital Lance needs open sky above the target',no_charge:'No Blink charge ready',no_room:'No room there',point_set:'Slingshot Point set: press again within %s s to snap back',
+ point_far:'Slingshot Point out of reach (over %s blocks)',point_gone:'Slingshot Point faded',marked:'Star Mark: %s'})) ADD['message.projecthero.ironman.e3mk14.'+k]=v;
+const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16},mark_13:{x:'im13',r:17,c:20,b:11,a:24,u:17},mark_14:{x:'im14',r:18,c:21,b:12,a:21,u:20}};
 for(const s in suits){const d=suits[s]; for(const k of ['repulsor','charged','barrage','arm_rocket','unibeam','weapon','wheel']){ ADD[O+d.x+'_'+k]=cur[O+'im7_'+k];
  let g=cur[G+'im7_'+k]; g=k==='repulsor'?g.replace(', 17 to',', '+d.r+' to'):k==='charged'?g.replace('19 each (38',d.c+' each ('+2*d.c):k==='barrage'?g.replace('12 each',d.b+' each'):k==='arm_rocket'?g.replace(/: 20 to/,': '+d.a+' to'):k==='unibeam'?g.replace('then 17 every','then '+d.u+' every'):g; ADD[G+d.x+'_'+k]=g; }}
 const CHANGE={'message.projecthero.ironman.sentry.drained':'Sentry suit out of energy -- powered down'};
