@@ -129,7 +129,7 @@ public final class GlBalanceHarness implements ClientModInitializer {
 	private static void menu(int t, Minecraft mc, com.projecthero.mod.greenlantern.construct.ConstructType type, String name) {
 		at(t, () -> {
 			var m = new com.projecthero.mod.client.gui.GreenLanternConstructMenuScreen();
-			set(m, "selectedId", com.projecthero.mod.greenlantern.GreenLanternBinding.forConstruct(type).id());
+			set(m, "selectedId", com.projecthero.mod.greenlantern.bind.GreenLanternBinding.forConstruct(type).id());
 			mc.setScreen(m);
 		});
 		at(t + 12, () -> shot(mc, name));

@@ -261,7 +261,7 @@ public class GreenLanternBalanceV01811GameTests implements FabricGameTest {
 			helper.assertTrue(cooldown(p, ConstructType.EMERALD_DRAGON) > 0, "relogging is no way round the dragon's cooldown");
 			deploy(p, ConstructType.FIGHTER_JET);
 			helper.assertTrue(used(p) == 3, "a jet is out");
-			p.die(p.damageSources().genericKill());
+			p.kill(); // a real death, through the damage path
 			helper.assertTrue(used(p) == 0 && cooldown(p, ConstructType.FIGHTER_JET) > 0, "death frees it and starts its cooldown");
 			helper.succeed();
 		});
