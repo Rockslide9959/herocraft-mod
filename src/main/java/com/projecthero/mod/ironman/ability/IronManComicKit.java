@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
+import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
 import com.projecthero.mod.ironman.ability.era1.EraThreeStarbound;
@@ -403,6 +404,16 @@ public final class IronManComicKit {
 						en(tap(EraThreeStarbound.POINT_ID, EraThreeStarbound.POINT_COOLDOWN_TICKS, 0f, Items.LODESTONE), EraThreeStarbound.POINT_ENERGY)),
 				armouryZ("mark_14"), armouryV("mark_14"),
 				reg(new Move(EraThreeStarbound.C_ID, Input.HOLD, 0, 0f, Items.NETHER_STAR, EraThreeStarbound.C_ID)));
+
+		// MK XV LEGION COMMAND (mark_15): G Commander's Blow / House Party, X Vanguard Dash / Trade Places, C tap Order / hold Reactor Overload
+		en(tap(EraThreeLegion.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("mark_15", armouryR("mark_15"),
+				key(en(tap(EraThreeLegion.BLOW_ID, EraThreeLegion.BLOW_COOLDOWN_TICKS, EraThreeLegion.BLOW_DAMAGE, Items.MACE), EraThreeLegion.BLOW_ENERGY),
+						en(tap(EraThreeLegion.PARTY_ID, EraThreeLegion.PARTY_COOLDOWN_TICKS, EraThreeLegion.PARTY_DAMAGE, Items.FIREWORK_STAR), EraThreeLegion.PARTY_ENERGY)),
+				key(en(tap(EraThreeLegion.DASH_ID, EraThreeLegion.DASH_COOLDOWN_TICKS, EraThreeLegion.DASH_DAMAGE, Items.FEATHER), EraThreeLegion.DASH_ENERGY),
+						en(tap(EraThreeLegion.TRADE_ID, EraThreeLegion.TRADE_COOLDOWN_TICKS, 0f, Items.ENDER_PEARL), EraThreeLegion.TRADE_ENERGY)),
+				armouryZ("mark_15"), armouryV("mark_15"),
+				reg(new Move(EraThreeLegion.C_ID, Input.HOLD, 0, 0f, Items.GOLDEN_HELMET, EraThreeLegion.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

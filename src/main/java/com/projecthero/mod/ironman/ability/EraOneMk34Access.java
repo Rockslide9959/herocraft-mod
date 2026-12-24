@@ -94,12 +94,12 @@ public final class EraOneMk34Access {
 	}
 
 	public static boolean hit(ServerPlayer p, LivingEntity e, float damage) {
-		return IronManComicFx.hit(p, e, damage);
+		return IronManComicFx.hit(p, e, damage * com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor);
 	}
 
 	/** v0.17.7 (user) Mk IX: a fire hit that also sets it burning for {@code fireTicks} (never the owner / squad / pets). */
 	public static boolean burn(ServerPlayer p, LivingEntity e, float damage, int fireTicks) {
-		return IronManComicFx.burn(p, e, damage, fireTicks);
+		return IronManComicFx.burn(p, e, damage * com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor, fireTicks);
 	}
 
 	public static void shove(LivingEntity e, Vec3 from, double strength, double up) {
@@ -124,7 +124,8 @@ public final class EraOneMk34Access {
 	}
 
 	public static IronManMissileEntity missile(ServerPlayer p, Vec3 from, Vec3 dir, double speed, float direct, float splash, float radius) {
-		return IronManComicFx.missile(p, from, dir, speed, direct, splash, radius);
+		float link = com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor;
+		return IronManComicFx.missile(p, from, dir, speed, direct * link, splash * link, radius);
 	}
 
 	public static void spawn(ServerPlayer p, IronManMissileEntity m) {

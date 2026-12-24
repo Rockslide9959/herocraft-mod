@@ -55,7 +55,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -75,6 +75,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			suit = lines.length > 1 ? lines[1].trim() : suit;
 			sentryOnly = lines.length > 2 && lines[2].trim().equals("sentry");
 			extras = lines.length > 2 && lines[2].trim().equals("extras");
+			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
 			out = new File(".");
@@ -260,6 +261,124 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		return t + 16 + len;
 	}
 
+	private static final List<IronManSentryEntity> SQUAD = new ArrayList<>();
+
+	/** Three of the player's suits standing in Stay at these spots, and the player home in the Mk XV. */
+	private static void squadOut(Minecraft mc, double... xz) {
+		server(mc, p -> {
+			SQUAD.forEach(IronManSentryEntity::discard);
+			SQUAD.clear();
+			String was = suit;
+			String[] ids = ordersOnly ? new String[] { "mark_12", "mark_13", "mark_14" } : new String[] { "mark_2", "mark_9", "mark_11" };
+			for (int i = 0; i + 1 < xz.length; i += 2) {
+				suit = ids[i / 2];
+				wear(p);
+				IronManSentryEntity a = IronManSentryEntity.deploy(p);
+				a.finishEjectForTests();
+				a.setMode(IronManSentryEntity.REGULAR);
+				Vec3 at = b(xz[i], 0, xz[i + 1]);
+				a.moveTo(at.x, at.y, at.z, 180f, 0f);
+				SQUAD.add(a);
+			}
+			suit = was;
+			wear(p);
+			home(p);
+		});
+	}
+
+	private static void squadLog(Minecraft mc, String what) {
+		server(mc, p -> {
+			for (IronManSentryEntity a : SQUAD) {
+				System.out.println("[HARNESS] " + what + " " + a.suitId() + " " + a.position().subtract(b(0, 0, 0)) + " cmd=" + (a.command() == null ? null : a.command().kind())
+						+ " returning=" + a.returning() + " shots=" + a.shotsFired() + " en=" + a.reactorCharge());
+			}
+		});
+	}
+
+	private static void cTap(Minecraft mc) {
+		server(mc, p -> System.out.println("[HARNESS] order " + com.projecthero.mod.ironman.ability.era1.EraThreeCommon.cKeyForTests(p, 2)));
+	}
+
+	private static int legion(Minecraft mc, int t) {
+		// the orders, one after another in one take: gather, attack, hold, gather, stand down
+		int o = t;
+		at(o, () -> squadOut(mc, 6, -2, -7, 1, 5, 6));
+		at(o + 6, () -> {
+			mobs(mc, false);
+			mc.options.hideGui = false;
+			cam(b(13, 8, 9), b(0, 0, -5));
+			lockPitch = -80f;
+		});
+		at(o + 12, () -> record("orders", 1000));
+		at(o + 20, () -> cTap(mc));
+		at(o + 60, () -> shot(mc, "order_regroup"));
+		at(o + 70, () -> squadLog(mc, "regrouped"));
+		at(o + 72, () -> {
+			lockPitch = 0f;
+			mobs(mc, false, 0, -16);
+		});
+		at(o + 82, () -> cTap(mc));
+		at(o + 87, () -> shot(mc, "order_attack"));
+		at(o + 150, () -> {
+			squadLog(mc, "attacking");
+			log(mc, "ordered attack");
+			mobs(mc, false);
+			lockPitch = 14f;
+		});
+		at(o + 165, () -> cTap(mc));
+		at(o + 215, () -> squadLog(mc, "holding"));
+		at(o + 220, () -> lockPitch = -80f);
+		at(o + 226, () -> cTap(mc));
+		at(o + 270, () -> cTap(mc));
+		at(o + 360, () -> {
+			rec = null;
+			squadLog(mc, "stood down");
+		});
+		t = o + 370;
+		// the blow: it lands, they join in
+		at(t, () -> squadOut(mc, 5, 2, -5, 2, 0, 5));
+		int g = t + 6;
+		t = move(mc, g, "commanders_blow", AbilitySlot.SLOT_2, false, 1, 90, b(11, 5, 4), b(0, 1, -4), 0, 0, -5);
+		at(t, () -> squadOut(mc, 4, 1, -4, 1, 7, 3));
+		int hp = t + 6;
+		t = move(mc, hp, "house_party", AbilitySlot.SLOT_2, true, 1, 60, b(15, 7, 7), b(0, 1, -7), 0, 0, -16, 2, -15, -3, -17, 1, -19);
+		at(hp + 25, () -> shot(mc, "house_party_shot"));
+		at(t, () -> SQUAD.forEach(a -> server(mc, p -> a.discard())));
+		t = move(mc, t + 2, "vanguard_dash", AbilitySlot.SLOT_3, false, 1, 40, b(12, 5, 0), b(0, 1, -7), 0, 1, -6, -1, -10);
+		at(t, () -> squadOut(mc, 0, -12));
+		t = move(mc, t + 6, "trade_places", AbilitySlot.SLOT_3, true, 1, 50, b(12, 5, 0), b(0, 1, -6), 0);
+		// parked: it leads the others
+		int w = t;
+		at(w, () -> squadOut(mc, 5, -4, -6, -3));
+		at(w + 8, () -> {
+			mc.options.hideGui = true;
+			mobs(mc, false, 0, -15, 2, -17);
+			cam(b(14, 7, 8), b(0, 1, -7));
+			server(mc, p -> {
+				IronManSentryEntity a = IronManSentryEntity.deploy(p);
+				a.finishEjectForTests();
+				a.setMode(IronManSentryEntity.FOLLOW);
+				SQUAD.add(a);
+			});
+		});
+		at(w + 12, () -> record("sentry_field_commander", 1000));
+		at(w + 90, () -> squadLog(mc, "field commander"));
+		at(w + 150, () -> {
+			log(mc, "field commander");
+			mobs(mc, false);
+		});
+		at(w + 230, () -> {
+			rec = null;
+			squadLog(mc, "after the fight");
+			server(mc, p -> {
+				SQUAD.forEach(IronManSentryEntity::discard);
+				SQUAD.clear();
+				wear(p);
+			});
+		});
+		return w + 240;
+	}
+
 	private static IronManSentryEntity sentry(ServerPlayer p) {
 		for (var e : p.serverLevel().getAllEntities()) {
 			if (e instanceof IronManSentryEntity s && p.getUUID().equals(s.ownerId())) {
@@ -425,6 +544,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	}
 
 	private static int suitMoves(Minecraft mc, int t, Vec3 side, Vec3 mid, Vec3 wide, Vec3 far) {
+		if (suit.equals("mark_15")) {
+			return legion(mc, t);
+		}
 		if (suit.equals("mark_14")) {
 			t = move(mc, t, "star_cutter", AbilitySlot.SLOT_2, false, 1, 26, b(7, 5, 5), b(0, 1, -5), 0, 0, -8, 6, -6, -6, -6);
 			int l = t;
@@ -935,7 +1057,15 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (pickerOnly) {
+			if (ordersOnly) {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				server(mc, EraThreeFilmHarness::wear);
+				legion(mc, 10);
+				at(382, () -> {
+					System.out.println("[HARNESS] done");
+					mc.stop();
+				});
+			} else if (pickerOnly) {
 				planPicker(mc);
 			} else if (sentryOnly) {
 				planSentry(mc);

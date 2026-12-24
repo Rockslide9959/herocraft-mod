@@ -51,14 +51,15 @@ public class ShoulderMinigunLayer extends RenderLayer<AbstractClientPlayer, Play
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (player.isInvisible() || !"mark_6".equals(IronManArmor.wornSuitId(player))) {
+		String suit = IronManArmor.wornSuitId(player);
+		if (player.isInvisible() || !"mark_6".equals(suit) && !"mark_15".equals(suit)) { // v0.18.11: + the Mk XV
 			return;
 		}
 		TonyStarkState state = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
-		if (!ArmourySpec.W_MINIGUNS.equals(IronManArmoury.selectedWeapon(state, "mark_6"))) {
+		if (!ArmourySpec.W_MINIGUNS.equals(IronManArmoury.selectedWeapon(state, suit))) {
 			return;
 		}
-		long since = IronManArmoury.minigunSynced(state, "mark_6");
+		long since = IronManArmoury.minigunSynced(state, suit);
 		float spin = 0f;
 		boolean firing = false;
 		if (since > 0L && player.level() != null) {
