@@ -244,6 +244,7 @@
 		"ItemInHandRendererSuperSoldierMixin",
 		"ItemInHandRendererThorMixin",
 		"ItemInHandRendererShazamMixin",
+		"ItemInHandRendererKryptonianMixin",
 		"ShazamPoseMixin",
 		"MutantPoseMixin",
 		"SuperSoldierBodyMixin",

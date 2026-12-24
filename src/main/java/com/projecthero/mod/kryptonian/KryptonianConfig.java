@@ -96,16 +96,64 @@ public final class KryptonianConfig {
 	//   C  Super-Speed Barrage 5          Shift+C  Meteor Strike 10
 	//   V  X-Ray Vision (toggle, free)    Shift+V  Pick Up / Set Down (free)
 
-	// ---------------------------------------------------------------- R: Kryptonian Punch
-	public static final float PUNCH_DAMAGE = 32.0f;
+	// ---------------------------------------------------------------- R (tap): the punch combo (v0.18.11; was one 32-damage punch)
 	public static final double PUNCH_RANGE = 6.0;
-	public static final double PUNCH_LAUNCH = 3.0;
-	public static final double PUNCH_LIFT = 0.6;
-	/** The shockwave where the punch lands. */
-	public static final float PUNCH_WAVE_DAMAGE = 12.0f;
-	public static final double PUNCH_WAVE_RADIUS = 3.0;
+	/** Three blows and an uppercut: 66 in all. Others in front of him take {@link #COMBO_SPLASH} of it. */
+	public static final float[] COMBO_DAMAGE = { 12.0f, 12.0f, 14.0f, 28.0f };
+	public static final float COMBO_SPLASH = 0.5f;
+	/** Ticks between blows (a tap in between is remembered), and how long he has to go on before the combo lapses. */
+	public static final int COMBO_GAP = 6;
+	public static final int COMBO_WINDOW = 20;
+	public static final double UPPERCUT_LIFT = 1.0;
+	/** Paid once, with the first blow. */
 	public static final float PUNCH_COST = 5.0f;
+	/** After the uppercut; a combo cut short costs {@link #COMBO_LAPSE_COOLDOWN} for each blow thrown. */
 	public static final int PUNCH_COOLDOWN = 3 * S;
+	public static final int COMBO_LAPSE_COOLDOWN = 15;
+
+	// ---------------------------------------------------------------- R (hold): the charged punch (v0.18.11)
+	/** Held this long R is a charged punch, not a tap; full strength after {@link #CHARGE_FULL_TICKS}. */
+	public static final int CHARGE_TAP_TICKS = 6;
+	public static final int CHARGE_FULL_TICKS = 20;
+	public static final int CHARGE_MAX_TICKS = 5 * S;
+	public static final float CHARGED_MIN_DAMAGE = 24.0f;
+	public static final float CHARGED_MAX_DAMAGE = 44.0f;
+	public static final double CHARGED_MIN_LAUNCH = 2.5;
+	public static final double CHARGED_MAX_LAUNCH = 5.0;
+	public static final double CHARGED_LIFT = 0.6;
+	/** The shockwave where it lands. */
+	public static final float CHARGED_WAVE_DAMAGE = 12.0f;
+	public static final double CHARGED_WAVE_RADIUS = 3.0;
+	public static final float CHARGED_COST = 8.0f;
+	public static final int CHARGED_COOLDOWN = 4 * S;
+
+	// ---------------------------------------------------------------- R in flight: the flying punch (v0.18.11)
+	public static final double FLY_PUNCH_DISTANCE = 16.0;
+	public static final double FLY_PUNCH_SPEED = 2.6;
+	public static final float FLY_PUNCH_DAMAGE = 30.0f;
+	public static final double FLY_PUNCH_LAUNCH = 3.0;
+	public static final float FLY_PUNCH_WAVE_DAMAGE = 8.0f;
+	public static final float FLY_PUNCH_COST = 5.0f;
+	public static final int FLY_PUNCH_COOLDOWN = 4 * S;
+
+	// ---------------------------------------------------------------- C in flight: fast passes (v0.18.11)
+	public static final double PASSES_RANGE = 24.0;
+	public static final int PASSES = 5;
+	public static final double PASSES_SPEED = 2.6;
+	public static final float PASS_DAMAGE = 9.0f;
+	public static final float PASS_LAST_DAMAGE = 16.0f;
+	/** Longest one pass, and the whole move, may take. */
+	public static final int PASS_MAX_TICKS = 18;
+	public static final int PASSES_MAX_TICKS = 5 * S;
+	public static final float PASSES_COST = 10.0f;
+	public static final int PASSES_COOLDOWN = 10 * S;
+
+	// ---------------------------------------------------------------- V (hold): Super Speed (v0.18.11)
+	public static final int SUPER_SPEED_HOLD_TICKS = 8;
+	public static final int SUPER_SPEED_TICKS = 5 * S;
+	public static final float SUPER_SPEED_COST = 25.0f;
+	/** Counted from when it ends. */
+	public static final int SUPER_SPEED_COOLDOWN = 45 * S;
 
 	// ---------------------------------------------------------------- G: Heat Vision (held)
 	public static final double HEAT_RANGE = 32.0;
@@ -231,7 +279,8 @@ public final class KryptonianConfig {
 	/** v0.14.16: bigger things can be carried (was 3.0); bosses never. */
 	public static final double GRAB_MAX_WIDTH = 4.5;
 	/** How far in front of his eyes the held thing sits (plus half its width). */
-	public static final double GRAB_HOLD_DISTANCE = 2.2;
+	public static final double GRAB_HOLD_DISTANCE = 0.95;
+	public static final double GRAB_FLY_DISTANCE = 1.8;
 	/** Fraction of the gap to the hold spot closed per tick (smooth follow); beyond the snap distance it jumps. */
 	public static final double GRAB_FOLLOW = 0.5;
 	public static final double GRAB_SNAP_DISTANCE = 8.0;
@@ -246,6 +295,37 @@ public final class KryptonianConfig {
 	public static final int GRAB_COOLDOWN = 4 * S;
 	/** After a gentle set-down. */
 	public static final int SET_DOWN_COOLDOWN = 1 * S;
+
+	/** v0.18.11: he jumped further than this in a tick (a teleport): what he held stays behind, let go. */
+	public static final double GRAB_TELEPORT_DISTANCE = 20.0;
+
+	// ---------------------------------------------------------------- while holding someone (v0.18.11)
+	/** From the first blow he can keep hold this long; then it slips free. */
+	public static final int GRAB_FIGHT_TICKS = 4 * S;
+	/** A held player breaks out with this many taps of Sneak, and cannot be grabbed again for {@link #BREAKOUT_COOLDOWN}. */
+	public static final int BREAKOUT_TAPS = 6;
+	public static final int BREAKOUT_COOLDOWN = 8 * S;
+	/** R, held: blows to the face. */
+	public static final float PUMMEL_DAMAGE = 5.0f;
+	public static final int PUMMEL_INTERVAL = 6;
+	public static final int PUMMEL_MAX_HITS = 8;
+	public static final float PUMMEL_COST = 0.5f;
+	/** G: heat vision in the face. */
+	public static final float FACE_BLAST_DAMAGE = 5.0f;
+	public static final int FACE_BLAST_TICKS = 20;
+	public static final int FACE_BLAST_INTERVAL = 4;
+	public static final int FACE_BLAST_FIRE_SECONDS = 4;
+	public static final float FACE_BLAST_COST = 4.0f;
+	public static final int FACE_BLAST_COOLDOWN = 8 * S;
+	/** X: straight up with it, then down onto the ground. */
+	public static final double CARRY_SLAM_HEIGHT = 14.0;
+	public static final double CARRY_SLAM_UP_SPEED = 1.5;
+	public static final double CARRY_SLAM_DOWN_SPEED = 2.8;
+	public static final float CARRY_SLAM_DAMAGE = 34.0f;
+	public static final float CARRY_SLAM_WAVE_DAMAGE = 14.0f;
+	public static final double CARRY_SLAM_RADIUS = 5.0;
+	public static final float CARRY_SLAM_COST = 8.0f;
+	public static final int CARRY_SLAM_COOLDOWN = 12 * S;
 
 	// ---------------------------------------------------------------- bosses
 	/** A boss takes at most this share of its max health from one hit, and is never knocked back. */

@@ -3,6 +3,8 @@ package com.projecthero.mod.client.kryptonian;
 import com.projecthero.mod.client.render.FlowingCapeLayer;
 import com.projecthero.mod.kryptonian.item.KryptonianItems;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 
@@ -17,6 +19,9 @@ public final class KryptonianClient {
 	public static void initialize() {
 		HudRenderCallback.EVENT.register(KryptonianHud::render);
 		KryptonianBeamRenderer.init();
+		// v0.18.11: the sprint-flight and held-move blends, for every player in view
+		ClientTickEvents.END_CLIENT_TICK.register(client -> KryptonianPose.clientTick(client.level));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(KryptonianPose::clear));
 		EntityRendererRegistry.register(KryptonianItems.METEOR, KryptoniteMeteorRenderer::new);
 		// v0.14.9: the Superman Suit's cloth cape
 		FlowingCapeLayer.register(SupermanCapeLayer::new);

@@ -8,7 +8,7 @@ range or clash numbers changed. Clashing (start rule, lock, no drain, Escape for
 
 | Beam | Renderer (decides when it is live, ray-casts the end) | Style |
 |---|---|---|
-| Kryptonian Heat Vision (+ server-sent `KIND_HEAT_VISION`) | `kryptonian/KryptonianBeamRenderer` | `HEAT` red-orange, flames + lava embers |
+| Kryptonian Heat Vision (+ server-sent `KIND_HEAT_VISION`) | `kryptonian/KryptonianBeamRenderer` | `HEAT`, the only **solid** style (v0.18.11, below) |
 | Laser Vision (all kinds; Maximum Output adds the centre halo) + server-sent beams (untracked shooters, Laser Vision boss) | `mutation/v0145/LaserBeamRenderer` | `LASER` red |
 | Sentry Solar Gaze (keeps his golden ring at the hit) | `sentry/SentryFxClient.gaze` | `SOLAR`, `SOLAR_HOT` once hot |
 | Starfire Eye Beams | `starfire/StarfireBeamRenderer` | `STARFIRE` green |
@@ -64,3 +64,25 @@ Shots: `docs/screenshots/v0175/eye_beams/` (`before/`, `after/`, `compare/`, MP4
   touches a creature it is hit, then every interval while it stays on it (same damage per second). Applies to Laser Vision's
   held beam (was the player's own `tickCount % 10`), Kryptonian Heat Vision, Sentry Solar Gaze, Starfire Eye Beams, Vision's
   Mind Stone Beam and Unleashed. Maximum Output and Sweeping Arc already hit every tick. Tests: `EyeBeamInstantV0177GameTests`.
+
+## v0.18.11: the solid beam (Heat Vision only)
+
+User, with a showcase video of another Superman mod: "look for how the heat vision looks in this mod and make the heat vision in my mod
+look like that please". Drawn from scratch with our own geometry. `Style.solid` switches `Frame.draw` to `Frame.solid`; only `HEAT` sets it,
+so Laser Vision, Doomsday, the Sentry, Starfire and Vision are unchanged (any of them could opt in with their own colours: `glow` is the
+glow's colour, the red edge is in `CORE_STOPS`).
+
+- **Across the beam**: a solid white centre, a thin bright red edge (`CORE_STOPS`), then a big soft red glow (`GLOW_STOPS`). All alpha
+  blended, so the centre stays white on snow, sky and at night. Every glow (`HALO_Q`) is drawn before every centre (`CORE_Q`),
+  both after the water (`renderSolid`), which used to wash a beam out; a beam reaching into water is drawn before it as well.
+- **First person** (`fpSolid`): pinned to the screen through the projection, in from past each side edge, `FP_SOLID_DOWN` below the
+  crosshair, narrowing in a straight line to it. The size on screen is the same at every FOV.
+- **Third person** (`tpSolid`): two straight parallel beams from the drawn eyes. Never thinner than about a pixel far away. Close to the
+  camera a beam slims down and is eased off the camera's axis (`NEAR_CLEAR`), so from the front the beams flare out past both sides of the
+  screen; they are no longer cut off short of the front camera.
+  From straight behind your head hides them and a red halo shows round it.
+- **Timing**: appears at full length, thin and faint, swells up over 5 ticks, holds dead steady (no flicker, no pulses, no shimmer), and
+  fades in place over 5 ticks, glow first.
+- **Hit**: a soft red glow with a white-hot point, flames, white sparks, embers, bits of the block, and a glowing orange scorch that
+  cools to black.
+- **Hands**: the resting first-person hand (or held item) lowers out of the way while it fires (`ItemInHandRendererKryptonianMixin`).
