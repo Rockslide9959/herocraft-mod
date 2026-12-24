@@ -51,7 +51,9 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		}
 		float ember = anim.settled() ? s.transformed ? 1f : 0f : s.halfShift ? 1f : anim.back() ? 1f - GhostRiderFlames.smooth(anim.age() / 24f)
 				: GhostRiderFlames.smooth((anim.age() - 10f) / 40f);
+		// what it lies on: the leather is skin tight, his own jacket (human, Half Spirit) stands off a little
+		float cloth = anim.wrap() >= 1f ? 0.06f : 0.25f;
 		GhostRiderWornChain.worn(pose, buffers, player, getParentModel(), GhostRiderChainWear.out(s, player.level().getGameTime() + (double) partial), ember, GhostRider.blue(player),
-				ageInTicks, partial, light);
+				ageInTicks, partial, light, cloth);
 	}
 }

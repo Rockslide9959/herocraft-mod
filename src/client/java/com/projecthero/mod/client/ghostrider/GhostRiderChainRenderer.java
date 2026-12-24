@@ -151,9 +151,9 @@ public final class GhostRiderChainRenderer {
 				Vec3 in = hand.subtract(c);
 				double a0 = Math.atan2(in.z, in.x);
 				pts.remove(pts.size() - 1);
-				for (int i = 0; i <= 28; i++) {
-					double a = a0 + i / 28.0 * Math.PI * 4;
-					pts.add(c.add(Math.cos(a) * r, 0.18 - i / 28.0 * 0.36, Math.sin(a) * r));
+				for (int i = 0; i <= 48; i++) {
+					double a = a0 + i / 48.0 * Math.PI * 4;
+					pts.add(c.add(Math.cos(a) * r, 0.18 - i / 48.0 * 0.36, Math.sin(a) * r));
 				}
 			}
 			return pts;
@@ -324,7 +324,7 @@ public final class GhostRiderChainRenderer {
 			} else {
 				pts.replaceAll(v -> v.subtract(base));
 				ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? camera.getPosition().subtract(base) : null, s.transformed ? -1f : 0f,
-						s.transformed ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, player.blockPosition().above()));
+						s.transformed ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, player.blockPosition().above()), null);
 			}
 			pose.popPose();
 		}
