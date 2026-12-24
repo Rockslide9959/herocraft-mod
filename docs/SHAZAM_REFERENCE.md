@@ -172,9 +172,9 @@ no numbers changed. Films (before / after, MP4 + frame sheets): `docs/screenshot
   Wrath's stream, the Haymaker's gathering glow (was a fixed point by the hip) and Titan's Grip's arcs (now shoulder to fist on both
   arms) start there. First person keeps a camera-relative estimate, now pushed out past the fists and thinner, so the Wrath no
   longer whites out the view.
-- **Cape rides the torso.** `ShazamCapeLayer.followBody` (new opt-in hook on `FlowingCapeLayer`, default off for the other capes)
-  turns the cape with the body's twist / lean / move crouch about the neck and drapes it on the back when leaning forward. Length
-  unchanged (torso-long).
+- **Cape rides the torso.** Since v0.18.11 the cape is cloth pinned to his posed torso and sliding over his back
+  (`CapeFabrics.SHAZAM`, `docs/CAPE_PHYSICS_REFERENCE.md`), so every twist, lean and crouch of a move carries it. Length unchanged
+  (torso-long).
 
 ## HUD and Guidebook
 

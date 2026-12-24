@@ -84,11 +84,10 @@ rig (as Thor's and the Hulk's skins were) and hangs the cape off `Body` (-> `arm
   particles, invulnerable (`MoonKnightDamage`), then `MoonKnightSuit.suitUp` stows the worn armour in `MoonKnightState.storedArmor`.
   H again (or death / revoke) strips the suit and hands the armour back into the slots (on death before vanilla drops, so
   keepInventory rules apply to the player's own gear).
-- **Cape:** `client/moonknight/MoonKnightCapeLayer` -- vanilla CapeLayer physics (cloak lag, body yaw, bob, crouch), 20 px long,
-  a centre panel + two folding two-segment side panels, a hood flap, spread for FLAG_GLIDING, wrapped round the front for
-  FLAG_SHROUD. Screenshot-checked in the dev client (front / back / side / shroud / glide). v0.14.9: `cloakSwing`,
-  `section`, `drawCape` and `quad` are public and shared with the Superman Suit's cape (`client/kryptonian/SupermanCapeLayer`);
-  `drawCape`'s new `arcLengthU` flag is `false` for Moon Knight, so his cape is drawn exactly as before.
+- **Cape:** `client/moonknight/MoonKnightCapeLayer` -- 20 px long, with a hood flap. Since v0.18.11 it hangs as simulated cloth
+  (`CapeFabrics.MOON_KNIGHT`, `docs/CAPE_PHYSICS_REFERENCE.md`). Cape Block (FLAG_CAPE_BLOCK) moulds the cloth round his front
+  (`section` is that wrapped shape). FLAG_GLIDING keeps the exact webbing between wrists, shoulders and ankles, because the cape is his
+  wing there; opening and closing blend from and to the cloth. `cloakSwing` and `quad` are shared with other layers.
 - **Key framework:** `ability/MoonKnightAbilityManager` (press/release edges -> TAP / HOLD (10 ticks) / SNEAK+KEY, timed on the
   server), `MoonKnightMove`, `MoonKnightAbilities` (lunar-scaled cooldowns, Vengeance costs). Synced live state in
   `data/MoonKnightAction` (flags, pose, charge, rope). Poses in `client/moonknight/MoonKnightPose`.

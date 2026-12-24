@@ -22,6 +22,11 @@ public class RavenCloakLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.RAVEN;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return Raven.inWrath(player) && !Raven.inShadow(player);
 	}
@@ -31,8 +36,4 @@ public class RavenCloakLayer extends FlowingCapeLayer {
 		return BLACK;
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return Raven.isFlying(player) || player.getAbilities().flying || player.isFallFlying();
-	}
 }

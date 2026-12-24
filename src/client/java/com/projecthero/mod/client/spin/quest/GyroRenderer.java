@@ -28,10 +28,7 @@ public class GyroRenderer extends HumanoidMobRenderer<GyroEntity, PlayerModel<Gy
 			@Override
 			public void render(PoseStack pose, MultiBufferSource buffers, int light, GyroEntity gyro, float limbSwing, float limbSwingAmount, float partial,
 					float age, float headYaw, float headPitch) {
-				Entity horse = gyro.getVehicle();
-				double speed = horse == null ? 0 : Math.hypot(horse.getX() - horse.xo, horse.getZ() - horse.zo);
-				float move = (float) Mth.clamp(speed * 2.2, 0, 1);
-				GyroCapeLayer.renderNpc(pose, buffers, light, getParentModel(), 14f + 46f * move + Mth.sin(age * 0.5f) * 5f * move, age);
+				GyroCapeLayer.renderNpc(pose, buffers, light, gyro, getParentModel(), partial);
 			}
 		});
 	}

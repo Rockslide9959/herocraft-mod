@@ -84,8 +84,8 @@ the strike, faint golden afterimages, fades at the end).
   licence unchecked: check both before a public release). `scratchpad/spin/fix_gyro_suit_skin.js` (originals kept in the ignored
   `scratchpad/spin/gyro_suit_before/`) paints the cape out of the back, fills the sleeve holes (the arms looked like loose panels
   floating off the shoulder), rebuilds the wide file from the slim one (arm faces 3 -> 4 px) and writes `gyro_cape.png`.
-- **Cape** (`client/spin/GyroCapeLayer`): a real 10x16 cloth panel on the vanilla cape model with vanilla's swing, while the coat is
-  on; the wearer's own Minecraft cape is hidden meanwhile (`GyroCoatCapeMixin`). No texture, no cape.
+- **Cape** (`client/spin/GyroCapeLayer`): since v0.18.11 simulated cloth with two tails (`gyro_cape_cloth.png` from `scratchpad/capes/gyro_cloth.js`, see
+  `docs/CAPE_PHYSICS_REFERENCE.md`), while the coat is on; the wearer's own Minecraft cape is hidden meanwhile (`GyroCoatCapeMixin`). No texture, no cape.
 - **Suit = coat + trousers:** balls anywhere in the inventory work without holding them (`SpinBalls.inHand` falls back to the holsters),
   the throw takes the ball from its slot and the catch puts it back in the inventory (`owed` bit 4+i); the hand keeps what it holds.
 - **Holsters** (`client/spin/SpinHolsterLayer`): two leather cups on the front of the belt while the trousers are on, a ball in each per

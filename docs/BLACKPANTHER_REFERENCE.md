@@ -248,8 +248,8 @@ cape and and high collar from the skin and make it a model that reacts with the 
   bracers' gap on the inner back of each forearm closed; the mask's sides / back repainted as a dark hood. Every base texel is opaque.
 - **Glow map** (Kinetic bar): the gold trims and the back seams, violet.
 - **Cape** (`BlackPantherCapeLayer`, on the shared cloth `FlowingCapeLayer`): full length (1.25 blocks, to the shins, as painted),
-  purple-grey with folds, a dark-gold hem, violet-black lining. Swings with walking / sprinting / crouching like the Thor and Shazam
-  capes; streams up behind him while falling faster than 0.45 blocks/tick (or elytra gliding). Builds pixel by pixel (see "Nanotech
+  purple-grey with folds, a dark-gold hem, violet-black lining. Since v0.18.11 simulated cloth, a dense heavy
+  weave (`CapeFabrics.BLACK_PANTHER`, `docs/CAPE_PHYSICS_REFERENCE.md`). Builds pixel by pixel (see "Nanotech
   build"), vanishes hem-first on the way back.
 - **High collar** (`BlackPantherCollarLayer`): a curved standing wall round the back and sides of the neck (110 deg either side of
   straight behind, open at the front), 5 px tall behind the head down to 2 px at the front ends, flaring out 14 deg, on a yoke over the

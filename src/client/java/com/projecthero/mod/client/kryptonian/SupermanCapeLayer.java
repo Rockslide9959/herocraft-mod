@@ -27,6 +27,11 @@ public class SupermanCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.SUPERMAN;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return SupermanSuit.wearsCape(player);
 	}
@@ -36,8 +41,4 @@ public class SupermanCapeLayer extends FlowingCapeLayer {
 		return TEXTURE;
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return SupermanSuit.capeInWind(player);
-	}
 }

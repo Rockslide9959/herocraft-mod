@@ -102,7 +102,7 @@ Skindex's 23308450 is the same design) and C https://www.planetminecraft.com/ski
   haul), Drain (hands out, trembling, head back), Summon (arms raised wide), Claw (cocked high, rake at 10), Rise (crouched, arms
   crossed, flung wide at 30), Stagger (reeling), Death (arms up while he sinks 3.2 blocks; no tip-over). Head yaw is held to
   +-40 deg so it never cuts the collar.
-- `CloakLayer`: its own mesh (`projecthero:mephisto_cloak`): an ankle-length cloak that swings with his stride (flares on the
+- `CloakLayer`: its own mesh (`projecthero:mephisto_cloak`): since v0.18.11 the cloak itself is simulated cloth (`docs/CAPE_PHYSICS_REFERENCE.md`), mantle and collar are still boxes. Before that: an ankle-length cloak that swung with his stride (flares on the
   Brand slam, the rise and the death), a shoulder mantle, a high collar back panel and two flared side wings. Black outside,
   crimson lining (`mephisto_cape`); True Form `mephisto_cape_true` burns at the hem (embers emissive).
 - `GlowLayer`: eyes and grin full-bright (`mephisto_glow`); True Form: charred near-black crimson skin with lava veins and
