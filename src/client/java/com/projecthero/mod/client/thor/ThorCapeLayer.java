@@ -1,7 +1,6 @@
 package com.projecthero.mod.client.thor;
 
 import com.projecthero.mod.client.render.FlowingCapeLayer;
-import com.projecthero.mod.power.ThorPowers;
 import com.projecthero.mod.thorarmor.ThorArmorItems;
 
 import net.minecraft.client.model.PlayerModel;
@@ -43,11 +42,6 @@ public class ThorCapeLayer extends FlowingCapeLayer {
 	protected ResourceLocation texture(AbstractClientPlayer player) {
 		// v0.17.7 polish: on suit-up the cloth builds texel by texel from the collar down (ThorSuitReveal#capeTexture)
 		return ThorSuitReveal.capeTexture(player, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-	}
-
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return ThorPowers.isFlying(player) || player.getAbilities().flying || player.isFallFlying();
 	}
 
 	@Override

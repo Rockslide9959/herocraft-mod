@@ -14,10 +14,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.cloth.ClothBody;
 import com.projecthero.mod.cloth.ClothFabric;
 import com.projecthero.mod.cloth.ClothSim;
+import com.projecthero.mod.cloth.ClothSolid;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 import net.minecraft.client.Minecraft;
@@ -25,11 +27,20 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
@@ -56,7 +67,7 @@ public final class CapeCloth {
 	/** Levels of detail: points across and down, used up to this many blocks away (in the wearer's own size). */
 	private static final int[][] GRID = { { 11, 14 }, { 7, 9 }, { 5, 7 } };
 	private static final double[] RANGE = { 20, 44 };
-	private static final int MAX_BOXES = 48;
+	private static final int MAX_BOXES = 80, MAX_OTHERS = 5;
 
 	private static final Set<CapeCloth> LIVE = Collections.newSetFromMap(new WeakHashMap<>());
 	private static boolean hooked;
@@ -74,6 +85,13 @@ public final class CapeCloth {
 		public float billow;
 		public int colour = -1;
 		public int overlay = OverlayTexture.NO_OVERLAY;
+		/** Where the outside and then the lining sit on the texture: u0, v0, u1, v1 each. */
+		public float[] uv = HALVES;
+		/** Another shape he pulls it into (wrapped round him, held out as wings), and how far, 0..1. */
+		public Shape shape;
+		public float shaped;
+		/** Drawn in the world for certain, however far from his own feet or however large (a giant copy of him). */
+		public boolean here;
 
 		public Look reset() {
 			shown = 1f;
@@ -85,8 +103,19 @@ public final class CapeCloth {
 			billow = 0f;
 			colour = -1;
 			overlay = OverlayTexture.NO_OVERLAY;
+			uv = HALVES;
+			shape = null;
+			shaped = 0f;
+			here = false;
 			return this;
 		}
+	}
+
+	private static final float[] HALVES = { 0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f };
+
+	/** A sheet in model space: the point at {@code u} (0 = his right edge .. 1) and {@code v} (0 = collar .. 1 = hem). */
+	public interface Shape {
+		void at(float u, float v, float[] out);
 	}
 
 	private static final class Worn {
@@ -96,10 +125,12 @@ public final class CapeCloth {
 		long seen;
 		int tick = Integer.MIN_VALUE;
 		int hurt, swing;
-		/** World boxes near the cape (doubles: far from the origin a float is too coarse) and the water over it. */
+		/** Blocks near the cape, world boxes (doubles: far from the origin a float is too coarse) and the water over it. */
 		final double[] boxes = new double[MAX_BOXES * 6];
-		final byte[] faces = new byte[MAX_BOXES];
 		int count;
+		/** Who stands near: their ids. */
+		final int[] others = new int[MAX_OTHERS];
+		int otherCount;
 		double waterTop = Double.NEGATIVE_INFINITY;
 		float outdoors = 1f;
 	}
@@ -107,7 +138,6 @@ public final class CapeCloth {
 	private final Int2ObjectOpenHashMap<Worn> worn = new Int2ObjectOpenHashMap<>();
 	private final ClothBody body = new ClothBody();
 	private final float[] rot = new float[9], at = new float[3];
-	private final float[] boxes = new float[MAX_BOXES * 6];
 	private final Quaternionf turn = new Quaternionf();
 	private final Vector3f v = new Vector3f();
 	private final Matrix4f place = new Matrix4f();
@@ -119,6 +149,7 @@ public final class CapeCloth {
 		if (!hooked) {
 			hooked = true;
 			ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(CapeCloth::clearAll));
+			WorldRenderEvents.START.register(context -> nextFrame());
 		}
 	}
 
@@ -137,7 +168,11 @@ public final class CapeCloth {
 	 * Moves {@code who}'s cape on to this frame and draws it, with {@link #look} as set. The pose stack must be the model's own (as a
 	 * render layer gets it) and {@code model} already posed.
 	 */
-	public void render(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) {
+	public static long nanos; public static int count; // TEMP-TIMING
+	public void render(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) { // TEMP-TIMING
+		long t0 = System.nanoTime(); render0(who, model, pose, vc, light, partial, fabric); nanos += System.nanoTime() - t0; count++; // TEMP-TIMING
+	} // TEMP-TIMING
+	private void render0(LivingEntity who, HumanoidModel<?> model, PoseStack pose, VertexConsumer vc, int light, float partial, ClothFabric fabric) {
 		if (look.shown <= 0.01f) {
 			return;
 		}
@@ -147,13 +182,13 @@ public final class CapeCloth {
 			return;
 		}
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-		readBody(model);
+		readBody(who, model);
 
 		// in the world, on a screen, or somewhere else (a copy of him, a shadow map)?
 		double ex = Mth.lerp(partial, who.xo, who.getX()) - cam.x, ey = Mth.lerp(partial, who.yo, who.getY()) - cam.y,
 				ez = Mth.lerp(partial, who.zo, who.getZ()) - cam.z;
 		double reach = 5.0 + 3.0 * Math.max(size, who.getScale());
-		boolean here = Math.abs(m.m30() - ex) < reach && Math.abs(m.m31() - ey) < reach && Math.abs(m.m32() - ez) < reach && size < 12f * Math.max(1f, who.getScale());
+		boolean here = look.here || Math.abs(m.m30() - ex) < reach && Math.abs(m.m31() - ey) < reach && Math.abs(m.m32() - ez) < reach && size < 12f * Math.max(1f, who.getScale());
 		boolean screen = !here && size > 8f * Math.max(1f, who.getScale());
 		int key = who.getId() << 1 | (screen ? 1 : 0);
 		Worn w = worn.get(key);
@@ -171,15 +206,53 @@ public final class CapeCloth {
 		if (here && !shadowPass() || screen) {
 			step(w, who, m, size, cam, partial, fabric, screen);
 		}
-		draw(w.sim, pose.last(), vc, light, w.detail == 0 && !screen);
-		if (look.collar) {
-			collar(w.sim, pose.last(), vc, light);
-		}
+		mould(w.sim);
+		last = w.sim;
+		again(pose, vc, light);
 		if (++calls > 600) {
 			calls = 0;
 			long now = System.nanoTime();
 			worn.values().removeIf(o -> now - o.seen > 5_000_000_000L);
 		}
+	}
+
+	private ClothSim last;
+
+	/** Draws the cape just drawn once more (a glow over it), with {@link #look} as it is now. */
+	public void again(PoseStack pose, VertexConsumer vc, int light) {
+		draw(last, pose.last(), vc, light);
+		if (look.collar) {
+			collar(last, pose.last(), vc, light);
+		}
+	}
+
+	/** How many capes in view get the finest cloth and the middle one, the nearest first. The rest get the plainest. */
+	private static final int[] MOST = { 4, 14 };
+	/** How far away every cape drawn last frame was (squared, in the wearer's own size), and so far this frame. */
+	private static double[] ranks = new double[64], ranking = new double[64];
+	private static int ranked, rankingCount;
+
+	private static void nextFrame() {
+		double[] t = ranks;
+		ranks = ranking;
+		ranking = t;
+		ranked = rankingCount;
+		rankingCount = 0;
+	}
+
+	/** How many capes are nearer than this one. */
+	private static int nearer(double far) {
+		if (rankingCount == ranking.length) {
+			ranking = java.util.Arrays.copyOf(ranking, rankingCount * 2);
+		}
+		ranking[rankingCount++] = far;
+		int n = 0;
+		for (int i = 0; i < ranked; i++) {
+			if (ranks[i] < far * 0.999) {
+				n++;
+			}
+		}
+		return n;
 	}
 
 	private void step(Worn w, LivingEntity who, Matrix4f m, float size, Vec3 cam, float partial, ClothFabric fabric, boolean screen) {
@@ -190,6 +263,12 @@ public final class CapeCloth {
 				double r = RANGE[i] * (w.detail > i ? 0.9 : 1.0); // not back and forth on the line
 				if (far > r * r) {
 					detail = i + 1;
+				}
+			}
+			int rank = nearer(far);
+			for (int i = 0; i < MOST.length; i++) {
+				if (rank >= MOST[i] + (w.detail > i ? 0 : 2)) { // likewise
+					detail = Math.max(detail, i + 1);
 				}
 			}
 		}
@@ -221,7 +300,7 @@ public final class CapeCloth {
 			for (int i = 0; i < 9; i++) {
 				rot[i] = i == 0 || i == 4 ? -1f : i == 8 ? 1f : 0f;
 			}
-			sim.boxCount = 0;
+			sim.aroundCount = 0;
 			sim.water = -100f;
 			sim.airX = sim.airY = sim.airZ = 0f;
 			sim.startX = sim.startY = sim.startZ = 0f;
@@ -248,23 +327,13 @@ public final class CapeCloth {
 		sim.startY = (float) (mover.getY() - mover.yo) * 20f;
 		sim.startZ = (float) (mover.getZ() - mover.zo) * 20f;
 		sim.limp = who.hasPose(Pose.SLEEPING);
+		sim.foot(Mth.lerp(partial, mover.xo, mover.getX()), Mth.lerp(partial, mover.yo, mover.getY()), Mth.lerp(partial, mover.zo, mover.getZ()));
 		if (w.tick != who.tickCount) {
 			w.tick = who.tickCount;
 			surroundings(w, who, px, py, pz, size, detail);
 		}
 		air(w, who, sim);
-		sim.boxCount = sim.limp ? 0 : w.count;
-		for (int i = 0; i < w.count; i++) {
-			int k = i * 6;
-			boxes[k] = (float) (w.boxes[k] - px) * inv - 0.02f;
-			boxes[k + 1] = (float) (w.boxes[k + 1] - py) * inv - 0.02f;
-			boxes[k + 2] = (float) (w.boxes[k + 2] - pz) * inv - 0.02f;
-			boxes[k + 3] = (float) (w.boxes[k + 3] - px) * inv + 0.02f;
-			boxes[k + 4] = (float) (w.boxes[k + 4] - py) * inv + 0.02f;
-			boxes[k + 5] = (float) (w.boxes[k + 5] - pz) * inv + 0.02f;
-		}
-		sim.boxes = boxes;
-		sim.boxFaces = w.faces;
+		around(w, who, sim, px, py, pz, inv, partial);
 		sim.water = (float) Math.max(-100.0, (w.waterTop - py) * inv);
 		if (sim.started()) {
 			jolts(w, who, sim);
@@ -273,7 +342,7 @@ public final class CapeCloth {
 	}
 
 	/** The posed torso, legs and arms, and where this cape hangs from. */
-	private void readBody(HumanoidModel<?> model) {
+	private void readBody(LivingEntity who, HumanoidModel<?> model) {
 		ModelPart b = model.body;
 		matrix(b, body.rot);
 		body.x = b.x / 16f;
@@ -285,9 +354,45 @@ public final class CapeCloth {
 		body.pinCurl = look.bag ? 0.03f : 0.05f;
 		leg(0, model.rightLeg);
 		leg(1, model.leftLeg);
-		arm(0, model.rightArm, -1f);
-		arm(1, model.leftArm, 1f);
+		// what no cloth may be inside of: the parts as they are drawn, as thick as what is worn over them
+		boolean plate = plain(who, EquipmentSlot.CHEST) || plain(who, EquipmentSlot.LEGS);
+		body.suit = plate ? 0.064f : 0.022f;
+		body.partCount = 6;
+		limb(ClothBody.TORSO, b);
+		limb(ClothBody.HEAD, model.head);
+		limb(ClothBody.RIGHT_ARM, model.rightArm);
+		limb(ClothBody.LEFT_ARM, model.leftArm);
+		limb(ClothBody.RIGHT_LEG, model.rightLeg);
+		limb(ClothBody.LEFT_LEG, model.leftLeg);
+		if (look.back > 0.19f) { // a backpack, or thicker armour
+			body.part(ClothBody.TORSO, body.rot, body.x, body.y, body.z, -0.25f - body.suit, look.bag ? 0.05f : -body.suit, -0.125f - body.suit, 0.25f + body.suit, 0.75f + body.suit, look.back - 0.012f);
+		}
+		boolean lefty = who.getMainArm() == HumanoidArm.LEFT;
+		held(who.getMainHandItem(), lefty ? model.leftArm : model.rightArm, lefty ? 1f : -1f);
+		held(who.getOffhandItem(), lefty ? model.rightArm : model.leftArm, lefty ? -1f : 1f);
 	}
+
+	/** Vanilla armour is drawn a whole pixel off the skin; the suits lie close. */
+	private static boolean plain(LivingEntity who, EquipmentSlot slot) {
+		ItemStack s = who.getItemBySlot(slot);
+		return s.getItem() instanceof ArmorItem && BuiltInRegistries.ITEM.getKey(s.getItem()).getNamespace().equals("minecraft");
+	}
+
+	private void limb(int i, ModelPart p) {
+		body.limb(i, p.x, p.y, p.z, p.xRot, p.yRot, p.zRot);
+	}
+
+	/** Something in the hand: a bar out in front of the fist, about as long as a sword. */
+	private void held(ItemStack item, ModelPart arm, float side) {
+		if (item.isEmpty() || body.partCount >= body.parts.length) {
+			return;
+		}
+		ClothBody.turn(arm.xRot, arm.yRot, arm.zRot, limbTurn);
+		float x = side / 16f;
+		body.part(body.partCount++, limbTurn, arm.x / 16f, arm.y / 16f, arm.z / 16f, x - 0.05f, 0.5f, -0.75f, x + 0.05f, 0.66f, 0.14f);
+	}
+
+	private final float[] limbTurn = new float[9];
 
 	private void matrix(ModelPart p, float[] out) {
 		turn.rotationZYX(p.zRot, p.yRot, p.xRot);
@@ -306,14 +411,6 @@ public final class CapeCloth {
 		body.legRot[i] = Mth.wrapDegrees(p.xRot * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
 	}
 
-	private void arm(int i, ModelPart p, float side) {
-		turn.rotationZYX(p.zRot, p.yRot, p.xRot);
-		v.set(side / 16f, 0f, 0f).rotate(turn);
-		float ax = p.x / 16f + v.x, ay = p.y / 16f + v.y, az = p.z / 16f + v.z;
-		v.set(side / 16f, 9f / 16f, 0f).rotate(turn);
-		body.arm(i, ax, ay, az, p.x / 16f + v.x, p.y / 16f + v.y, p.z / 16f + v.z);
-	}
-
 	// ------------------------------------------------------------------------------------------------ the world around it
 
 	/** Once a tick: the blocks within the cape's reach, the water over it and whether he stands under the sky. */
@@ -321,11 +418,12 @@ public final class CapeCloth {
 		Level level = who.level();
 		w.count = 0;
 		w.waterTop = Double.NEGATIVE_INFINITY;
+		w.otherCount = 0;
 		if (detail > 1) {
 			return;
 		}
-		double r = 1.35 * size;
-		if (detail == 0 && r < 6.0 && !who.noPhysics) {
+		double r = 1.45 * size;
+		if (r < 6.0 && !who.noPhysics) {
 			AABB reach = new AABB(px - r, py - r, pz - r, px + r, py + r * 0.6, pz + r);
 			for (VoxelShape shape : level.getBlockCollisions(null, reach)) {
 				for (AABB b : shape.toAabbs()) {
@@ -334,12 +432,10 @@ public final class CapeCloth {
 					}
 				}
 			}
-			if (who.getVehicle() != null) {
-				AABB b = who.getVehicle().getBoundingBox();
-				box(w, new AABB(b.minX, b.minY, b.minZ, b.maxX, Math.min(b.maxY, who.getY() + 0.3 * size), b.maxZ));
-			}
-			for (int i = 0; i < w.count; i++) {
-				w.faces[i] = openFaces(w, i);
+			for (Entity e : level.getEntities(who, reach, e -> (e instanceof LivingEntity || e instanceof Boat || e instanceof AbstractMinecart) && !e.isSpectator() && !e.isInvisible())) {
+				if (w.otherCount < MAX_OTHERS) {
+					w.others[w.otherCount++] = e.getId();
+				}
 			}
 		}
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -364,29 +460,46 @@ public final class CapeCloth {
 		w.boxes[k + 5] = b.maxZ;
 	}
 
-	/** The faces cloth can come out of: not one with another box right behind it (a floor must not push it sideways). */
-	private static byte openFaces(Worn w, int i) {
-		int k = i * 6, open = 0;
-		double cx = (w.boxes[k] + w.boxes[k + 3]) / 2, cy = (w.boxes[k + 1] + w.boxes[k + 4]) / 2, cz = (w.boxes[k + 2] + w.boxes[k + 5]) / 2;
-		for (int f = 0; f < 6; f++) {
-			double a = cx, b = cy, c = cz, out = w.boxes[k + f] + (f < 3 ? -0.03 : 0.03);
-			if (f % 3 == 0) {
-				a = out;
-			} else if (f % 3 == 1) {
-				b = out;
-			} else {
-				c = out;
+	/** Hands the cloth everything solid near it, relative to the collar in the wearer's own size: the blocks, and others where they are drawn this frame. */
+	private void around(Worn w, LivingEntity who, ClothSim sim, double px, double py, double pz, float inv, float partial) {
+		ClothSolid[] s = sim.room(w.count + w.otherCount * 2);
+		int n = 0;
+		for (int i = 0; i < w.count; i++) {
+			int k = i * 6;
+			s[n++].block((float) (w.boxes[k] - px) * inv, (float) (w.boxes[k + 1] - py) * inv, (float) (w.boxes[k + 2] - pz) * inv, (float) (w.boxes[k + 3] - px) * inv,
+					(float) (w.boxes[k + 4] - py) * inv, (float) (w.boxes[k + 5] - pz) * inv);
+		}
+		for (int i = 0; i < w.otherCount; i++) {
+			Entity e = who.level().getEntity(w.others[i]);
+			if (e == null || e.isRemoved()) {
+				continue;
 			}
-			boolean free = true;
-			for (int j = 0; j < w.count && free; j++) {
-				int q = j * 6;
-				free = j == i || a < w.boxes[q] || a > w.boxes[q + 3] || b < w.boxes[q + 1] || b > w.boxes[q + 4] || c < w.boxes[q + 2] || c > w.boxes[q + 5];
+			double x = Mth.lerp(partial, e.xo, e.getX()), y = Mth.lerp(partial, e.yo, e.getY()), z = Mth.lerp(partial, e.zo, e.getZ());
+			float wide = e.getBbWidth() / 2, tall = e.getBbHeight(), side = wide, deep = wide;
+			float yaw = e instanceof LivingEntity l ? Mth.rotLerp(partial, l.yBodyRotO, l.yBodyRot) : e.getViewYRot(partial);
+			if (e instanceof AbstractHorse) { // the barrel of it: shorter than its box, and longer
+				side = wide * 0.46f;
+				deep = wide * 1.1f;
+				tall *= 0.88f;
+			} else if (e instanceof LivingEntity && tall > wide * 4.4f) { // on two legs: broad across the arms, flat front to back
+				side = wide * 1.5f;
+				deep = wide * 0.52f;
 			}
-			if (free) {
-				open |= 1 << f;
+			if (e == who.getVehicle()) { // he sits on it (or in it), whatever its box says
+				tall = Math.min(tall, (float) (Mth.lerp(partial, who.yo, who.getY()) - y) + 0.55f / inv);
+			}
+			if (tall < 0.05f) {
+				continue;
+			}
+			float a = -yaw * Mth.DEG_TO_RAD;
+			s[n++].turned(e.getId() + 1, (float) (x - px) * inv, (float) (y + tall / 2 - py) * inv, (float) (z - pz) * inv, Mth.cos(a), Mth.sin(a), side * inv, tall / 2 * inv, deep * inv);
+			if (e instanceof Zombie) { // arms held out in front of it
+				float out = wide * 1.35f, up = tall * 0.68f;
+				s[n++].turned(-e.getId() - 1, (float) (x - Mth.sin(yaw * Mth.DEG_TO_RAD) * out - px) * inv, (float) (y + up - py) * inv,
+						(float) (z + Mth.cos(yaw * Mth.DEG_TO_RAD) * out - pz) * inv, Mth.cos(a), Mth.sin(a), side * inv, tall * 0.08f * inv, wide * 1.35f * inv);
 			}
 		}
-		return (byte) open;
+		sim.aroundCount = n;
 	}
 
 	/** The weather's wind (the same for everyone, drifting round slowly), and a power's own. */
@@ -456,36 +569,76 @@ public final class CapeCloth {
 
 	// one row of finished points: position, normal, shade, for the row above and the one being drawn
 	private float[] upper = new float[0], lower = new float[0];
+	/** The points and normals to draw: the cloth's own, or moulded. */
+	private float[] mx, my, mz, nx, ny, nz;
+	private final float[][] own = new float[3][];
+
+	/** Pulls the finished cloth toward {@link Look#shape}. */
+	private void mould(ClothSim s) {
+		mx = s.fx;
+		my = s.fy;
+		mz = s.fz;
+		nx = s.fnx;
+		ny = s.fny;
+		nz = s.fnz;
+		if (look.shape == null || look.shaped <= 0.001f) {
+			return;
+		}
+		if (own[0] == null || own[0].length < s.n) {
+			for (int i = 0; i < own.length; i++) {
+				own[i] = new float[s.n];
+			}
+		}
+		float to = Math.min(1f, look.shaped);
+		for (int k = 0; k < s.n; k++) {
+			look.shape.at((float) (k % s.cols) / (s.cols - 1), (float) (k / s.cols) / (s.rows - 1), at);
+			own[0][k] = Mth.lerp(to, s.mx[k], at[0]);
+			own[1][k] = Mth.lerp(to, s.my[k], at[1]);
+			own[2][k] = Mth.lerp(to, s.mz[k], at[2]);
+		}
+		s.moulded(own[0], own[1], own[2]);
+	}
 
 	/**
-	 * The cloth: its outside (left half of the texture) and lining (right half) a little apart, closed round the edge. Close up the
-	 * folds are rounded with one more column between every two.
+	 * The cloth: its outside (left half of the texture) and lining (right half) a little apart, closed round the edge.
 	 */
-	private void draw(ClothSim s, PoseStack.Pose pose, VertexConsumer vc, int light, boolean fine) {
-		int cols = fine ? s.cols * 2 - 1 : s.cols;
+	private void draw(ClothSim s, PoseStack.Pose pose, VertexConsumer vc, int light) {
+		int cols = s.fineCols, rows = s.fineRows;
 		if (upper.length < cols * 7) {
 			upper = new float[cols * 7];
 			lower = new float[cols * 7];
 		}
-		row(s, 0, fine, upper);
-		for (int i = 1; i < s.rows; i++) {
-			row(s, i, fine, lower);
-			float v0 = (i - 1f) / (s.rows - 1), v1 = (float) i / (s.rows - 1);
+		row(s, 0, upper);
+		float[] t = look.uv;
+		float ou = t[0], ow = t[2] - t[0], ov = t[1], oh = t[3] - t[1];
+		for (int i = 1; i < rows; i++) {
+			row(s, i, lower);
+			float v0 = (i - 1f) / (rows - 1), v1 = (float) i / (rows - 1);
 			for (int c = 0; c < cols - 1; c++) {
+				if (s.hidden[i * cols + c + 1]) {
+					continue; // no room for it anywhere this frame
+				}
 				float u0 = (float) c / (cols - 1), u1 = (c + 1f) / (cols - 1);
 				for (int side = 0; side < 2; side++) {
-					float to = side == 0 ? THICK / 2 : -THICK / 2, u = side * 0.5f;
-					point(vc, pose, light, upper, c, to, u + u0 * 0.5f, v0);
-					point(vc, pose, light, upper, c + 1, to, u + u1 * 0.5f, v0);
-					point(vc, pose, light, lower, c + 1, to, u + u1 * 0.5f, v1);
-					point(vc, pose, light, lower, c, to, u + u0 * 0.5f, v1);
+					float to = side == 0 ? THICK / 2 : -THICK / 2, u = t[side * 4], uw = t[side * 4 + 2] - u, tv = t[side * 4 + 1], th = t[side * 4 + 3] - tv;
+					point(vc, pose, light, upper, c, to, u + u0 * uw, tv + v0 * th);
+					point(vc, pose, light, upper, c + 1, to, u + u1 * uw, tv + v0 * th);
+					point(vc, pose, light, lower, c + 1, to, u + u1 * uw, tv + v1 * th);
+					point(vc, pose, light, lower, c, to, u + u0 * uw, tv + v1 * th);
 				}
 			}
-			edge(vc, pose, light, upper, 0, lower, 0, 0.004f, v0, 0.004f, v1);
-			edge(vc, pose, light, upper, cols - 1, lower, cols - 1, 0.496f, v0, 0.496f, v1);
-			if (i == s.rows - 1) {
+			if (!s.hidden[i * cols + 1]) {
+				edge(vc, pose, light, upper, 0, lower, 0, ou + 0.008f * ow, ov + v0 * oh, ou + 0.008f * ow, ov + v1 * oh);
+			}
+			if (!s.hidden[i * cols + cols - 1]) {
+				edge(vc, pose, light, upper, cols - 1, lower, cols - 1, ou + 0.992f * ow, ov + v0 * oh, ou + 0.992f * ow, ov + v1 * oh);
+			}
+			if (i == rows - 1) {
 				for (int c = 0; c < cols - 1; c++) {
-					edge(vc, pose, light, lower, c, lower, c + 1, (float) c / (cols - 1) * 0.5f, 0.995f, (c + 1f) / (cols - 1) * 0.5f, 0.995f);
+					if (s.hidden[i * cols + c + 1]) {
+						continue;
+					}
+					edge(vc, pose, light, lower, c, lower, c + 1, ou + (float) c / (cols - 1) * ow, ov + 0.995f * oh, ou + (c + 1f) / (cols - 1) * ow, ov + 0.995f * oh);
 				}
 			}
 			float[] swap = upper;
@@ -494,32 +647,22 @@ public final class CapeCloth {
 		}
 	}
 
-	private static void row(ClothSim s, int i, boolean fine, float[] out) {
-		int step = fine ? 2 : 1, k0 = i * s.cols;
-		for (int c = 0; c < s.cols; c++) {
-			int k = k0 + c, o = c * step * 7, l = c > 0 ? k - 1 : k, r = c < s.cols - 1 ? k + 1 : k;
-			out[o] = s.mx[k];
-			out[o + 1] = s.my[k];
-			out[o + 2] = s.mz[k];
-			out[o + 3] = s.mnx[k];
-			out[o + 4] = s.mny[k];
-			out[o + 5] = s.mnz[k];
+	private void row(ClothSim s, int i, float[] out) {
+		int cols = s.fineCols, k0 = i * cols;
+		for (int c = 0; c < cols; c++) {
+			int k = k0 + c, o = c * 7, l = c > 1 ? k - 2 : c > 0 ? k - 1 : k, r = c < cols - 2 ? k + 2 : c < cols - 1 ? k + 1 : k;
+			out[o] = mx[k];
+			out[o + 1] = my[k];
+			out[o + 2] = mz[k];
+			out[o + 3] = nx[k];
+			out[o + 4] = ny[k];
+			out[o + 5] = nz[k];
 			// how deep in a fold this point is, seen from behind: + in a valley
 			float deep = 0f;
 			if (l != k && r != k) {
-				deep = ((s.mx[l] + s.mx[r]) * 0.5f - s.mx[k]) * s.mnx[k] + ((s.my[l] + s.my[r]) * 0.5f - s.my[k]) * s.mny[k]
-						+ ((s.mz[l] + s.mz[r]) * 0.5f - s.mz[k]) * s.mnz[k];
+				deep = ((mx[l] + mx[r]) * 0.5f - mx[k]) * nx[k] + ((my[l] + my[r]) * 0.5f - my[k]) * ny[k] + ((mz[l] + mz[r]) * 0.5f - mz[k]) * nz[k];
 			}
 			out[o + 6] = Mth.clamp(deep * 11f, -0.3f, 0.3f);
-		}
-		if (!fine) {
-			return;
-		}
-		for (int c = 0; c < s.cols - 1; c++) {
-			int o = c * 14 + 7, a = o - 7, b = o + 7, p = c > 0 ? a - 14 : a, n = c < s.cols - 2 ? b + 14 : b;
-			for (int j = 0; j < 7; j++) {
-				out[o + j] = j < 3 ? (out[a + j] + out[b + j]) * 0.5625f - (out[p + j] + out[n + j]) * 0.0625f : (out[a + j] + out[b + j]) * 0.5f;
-			}
 		}
 	}
 
@@ -555,7 +698,7 @@ public final class CapeCloth {
 
 	/** The top edge carried forward over the shoulders (or over a backpack's lid to them), so it hangs from them. */
 	private void collar(ClothSim s, PoseStack.Pose pose, VertexConsumer vc, int light) {
-		int n = s.cols;
+		int n = s.fineCols;
 		float[] narrow = look.bag ? COLLAR_BAG_X : COLLAR_X;
 		int bands = narrow.length;
 		for (int c = 0; c < n - 1; c++) {
@@ -564,7 +707,8 @@ public final class CapeCloth {
 					int col = e == 1 || e == 2 ? c + 1 : c, line = e < 2 ? b : b + 1;
 					float u = (float) col / (n - 1);
 					collarPoint(s, col, line, narrow);
-					put(vc, pose, light, at[0], at[1], at[2], u * 0.5f, 0.03f - 0.03f * line / bands, -body.rot[1], -body.rot[4], -body.rot[7], 0.98f);
+					put(vc, pose, light, at[0], at[1], at[2], look.uv[0] + u * (look.uv[2] - look.uv[0]),
+							look.uv[1] + (0.03f - 0.03f * line / bands) * (look.uv[3] - look.uv[1]), -body.rot[1], -body.rot[4], -body.rot[7], 0.98f);
 				}
 			}
 		}
@@ -576,14 +720,14 @@ public final class CapeCloth {
 	/** Collar line 0 is the cape's own top edge, the last lies on the shoulders. */
 	private void collarPoint(ClothSim s, int col, int line, float[] narrow) {
 		if (line == 0) {
-			at[0] = s.mx[col] + s.mnx[col] * THICK / 2;
-			at[1] = s.my[col] + s.mny[col] * THICK / 2;
-			at[2] = s.mz[col] + s.mnz[col] * THICK / 2;
+			at[0] = mx[col] + nx[col] * THICK / 2;
+			at[1] = my[col] + ny[col] * THICK / 2;
+			at[2] = mz[col] + nz[col] * THICK / 2;
 			return;
 		}
 		int i = line - 1;
 		float width = s.fabric().width() * 0.94f;
-		float px = ((float) col / (s.cols - 1) - 0.5f) * width * narrow[i], py, pz;
+		float px = ((float) col / (s.fineCols - 1) - 0.5f) * width * narrow[i], py, pz;
 		if (look.bag) {
 			py = i == 0 ? look.pinY - 0.002f : -0.01f;
 			pz = i == 0 ? 0.2f : 0f;

@@ -30,6 +30,10 @@ public final class ClothSim {
 	/** The pleats at the collar: how deep, and how much of the cloth's width they take up. */
 	private static final float FOLD = 0.014f, GATHER = 0.94f;
 
+	/** A leg swung further than this (the cosine) is a bar on its own instead of one surface with the other; how far down its sole is. */
+	private static final float LEG_BAR = 0.62f, LEG_END = 0.81f;
+	private final float[] legCos = new float[2], legSin = new float[2];
+
 	public final int cols, rows, n;
 	private ClothFabric fabric;
 	private final float[] x, y, z, vx, vy, vz, ox, oy, oz;
@@ -57,10 +61,24 @@ public final class ClothSim {
 	public float airX, airY, airZ;
 	/** The water's surface over the collar, model blocks (+ = under water); below -10: no water. */
 	public float water = -100f;
-	/** Blocks to stay out of: min and max corners relative to the collar, model blocks, six numbers each, and which faces are open. */
-	public float[] boxes = new float[0];
-	public byte[] boxFaces = new byte[0];
-	public int boxCount;
+	/** What stands round him (blocks, others): middles relative to the collar, world axes, model blocks. Grow it with {@link #room}. */
+	public ClothSolid[] around = new ClothSolid[0];
+	public int aroundCount;
+	/** How far the cloth stays from anything solid: the points it moves by, and the finer sheet that is drawn. */
+	private float PAD = 0.042f, SKIN = 0.034f;
+	private final ClothContact touch = new ClothContact();
+	/** Every solid at the last frame and at this one, in the cloth's own space. */
+	private ClothSolid[] was = new ClothSolid[0], will = new ClothSolid[0];
+	private int wasCount;
+	/** Where the points were before this step. */
+	private final float[] bx, by, bz;
+	/** The sheet to draw, twice as fine both ways, in model space: outside everything solid. */
+	public final int fineCols, fineRows;
+	public final float[] fx, fy, fz, fnx, fny, fnz;
+	/** Squares of the drawn sheet (by their last corner) that found no room anywhere this frame, not drawn, so they show through nothing; and how many of those were in him (the rest are out of sight in a wall). */
+	public final boolean[] hidden;
+	public int hiddenCount;
+	private final float[] pinOff, give;
 	/** The speed he already has when the cloth starts over, blocks a second. */
 	public float startX, startY, startZ;
 	/** Hang along the body whatever way up it is, without wind (asleep). */
@@ -90,6 +108,23 @@ public final class ClothSim {
 		mnx = new float[n];
 		mny = new float[n];
 		mnz = new float[n];
+		bx = new float[n];
+		by = new float[n];
+		bz = new float[n];
+		fineCols = cols * 2 - 1;
+		fineRows = rows * 2 - 1;
+		int m = fineCols * fineRows;
+		fx = new float[m];
+		fy = new float[m];
+		fz = new float[m];
+		fnx = new float[m];
+		fny = new float[m];
+		fnz = new float[m];
+		hidden = new boolean[m];
+		moved = new int[m];
+		doubt = new boolean[m];
+		pinOff = new float[cols * 2];
+		give = new float[cols * 2];
 		pinA = new float[cols * 3];
 		pinB = new float[cols * 3];
 	}
@@ -104,6 +139,24 @@ public final class ClothSim {
 
 	public boolean started() {
 		return started;
+	}
+
+	/** The most speed, blocks a second, the collar can get from his pose alone. */
+	private static final float MAX_POSE = 4f;
+	private boolean onFoot;
+	private double footX, footY, footZ, wasX, wasY, wasZ;
+
+	/** Where he himself is this frame (not his collar), so that a change of pose is not taken for travel. */
+	public void foot(double a, double b, double c) {
+		if (!onFoot) {
+			wasX = a;
+			wasY = b;
+			wasZ = c;
+		}
+		onFoot = true;
+		footX = a;
+		footY = b;
+		footZ = c;
 	}
 
 	/** Start over at the next step: hung straight, then left to settle. */
@@ -141,14 +194,17 @@ public final class ClothSim {
 		float cx = tmp[0], cy = tmp[1], cz = tmp[2];
 		toQuat(rot, qt);
 		pins(body, pinB);
+		toMatrix(qt, r);
+		rootMx = cx;
+		rootMy = cy;
+		rootMz = cz;
+		gather(body);
+		clearPins(body, started ? dt : 1f);
 		if (!started || !(dt >= 0f) || dt > 2f || !finite()) {
 			start(body, cx, cy, cz, px, py, pz, size);
 			return;
 		}
 		if (dt < 1e-5f) {
-			rootMx = cx;
-			rootMy = cy;
-			rootMz = cz;
 			return;
 		}
 		// the collar's movement: wind, and a push when it changes. A jump no one could travel is a teleport: no movement at all
@@ -158,11 +214,26 @@ public final class ClothSim {
 		wz = pz;
 		double far = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		float tx = velX, ty = velY, tz = velZ;
-		if (far < Math.max(3.0, 130.0 * dt)) {
+		sweep = angleBetween(q, qt) < 0.7f; // a faster turn than that carries the cloth with it: he doesn't mow through it
+		boolean went = far < Math.max(3.0, 130.0 * dt);
+		before(went, (float) (dx / size), (float) (dy / size), (float) (dz / size));
+		if (went) {
+			if (onFoot) { // a pose that snaps (crouch, stand up) moves the collar with no real speed: it carries the cloth along instead of throwing it
+				double ex = dx - (footX - wasX), ey = dy - (footY - wasY), ez = dz - (footZ - wasZ), e = Math.sqrt(ex * ex + ey * ey + ez * ez), top = MAX_POSE * size * dt;
+				if (e > top) {
+					double cut = 1 - top / e;
+					dx -= ex * cut;
+					dy -= ey * cut;
+					dz -= ez * cut;
+				}
+			}
 			tx = (float) (dx / dt) / size;
 			ty = (float) (dy / dt) / size;
 			tz = (float) (dz / dt) / size;
 		}
+		wasX = footX;
+		wasY = footY;
+		wasZ = footZ;
 		float ease = 1f - (float) Math.exp(-dt / 0.035f);
 		float ax = (tx - velX) * ease, ay = (ty - velY) * ease, az = (tz - velZ) * ease;
 		velX += ax;
@@ -172,6 +243,9 @@ public final class ClothSim {
 		float kick = len(ax, ay, az), most = Math.max(0f, MAX_KICK - thrown);
 		thrown += Math.min(kick, most);
 		float ks = -fabric.inertia() * (kick > most ? most / kick : 1f);
+		if (ax * velX + ay * velY + az * velZ > 0f) {
+			ks *= 0.5f; // speeding up: the wind of it arrives at the same time, and both in full would throw the cape over his head
+		}
 		ax *= ks;
 		ay *= ks;
 		az *= ks;
@@ -187,7 +261,7 @@ public final class ClothSim {
 			carry(q0, qt, (angle - free) / angle);
 		}
 
-		int steps = Math.max(1, Math.min(MAX_STEPS, (int) Math.ceil(dt / STEP - 0.15f)));
+		int steps = Math.max(1, Math.min(MAX_STEPS, (int) Math.ceil(dt / (rows <= 7 ? STEP * 1.8f : STEP) - 0.15f)));
 		float h = Math.min(dt, 0.1f) / steps;
 		float ws = windScale();
 		float windX = airX - velX * ws, windY = airY - velY * ws, windZ = airZ - velZ * ws;
@@ -199,7 +273,8 @@ public final class ClothSim {
 			rootMy = cy;
 			rootMz = cz;
 			clock += h;
-			substep(body, h, t, ax / steps, ay / steps, az / steps, windX, windY, windZ);
+			solidsAt(t, s == 1);
+			substep(body, h, t, ax / steps, ay / steps, az / steps, windX, windY, windZ, s == steps);
 		}
 		copy(qt, q);
 		toMatrix(q, r);
@@ -226,6 +301,9 @@ public final class ClothSim {
 		velY = startY / size;
 		velZ = startZ / size;
 		thrown = 0f;
+		wasX = footX;
+		wasY = footY;
+		wasZ = footZ;
 		System.arraycopy(pinB, 0, pinA, 0, pinA.length);
 		float dn = restRow();
 		for (int c = 0; c < cols; c++) {
@@ -240,10 +318,13 @@ public final class ClothSim {
 			}
 		}
 		started = true;
+		before(false, 0f, 0f, 0f);
+		solidsAt(1f, true);
 		float ws = windScale();
 		for (int s = 0; s < 45; s++) {
 			clock += STEP;
-			substep(body, STEP, 1f, 0, 0, 0, airX - velX * ws, airY - velY * ws, airZ - velZ * ws);
+			solidsAt(1f, false);
+			substep(body, STEP, 1f, 0, 0, 0, airX - velX * ws, airY - velY * ws, airZ - velZ * ws, true);
 		}
 		finish();
 	}
@@ -287,12 +368,15 @@ public final class ClothSim {
 
 	// ------------------------------------------------------------------------------------------------ one step
 
-	private void substep(ClothBody body, float h, float t, float ax, float ay, float az, float windX, float windY, float windZ) {
+	private void substep(ClothBody body, float h, float t, float ax, float ay, float az, float windX, float windY, float windZ, boolean last) {
 		normals();
 		forces(body, h, ax, ay, az, windX, windY, windZ);
 		System.arraycopy(x, 0, ox, 0, n);
 		System.arraycopy(y, 0, oy, 0, n);
 		System.arraycopy(z, 0, oz, 0, n);
+		System.arraycopy(x, 0, bx, 0, n);
+		System.arraycopy(y, 0, by, 0, n);
+		System.arraycopy(z, 0, bz, 0, n);
 		for (int k = cols; k < n; k++) {
 			x[k] += vx[k] * h;
 			y[k] += vy[k] * h;
@@ -306,12 +390,20 @@ public final class ClothSim {
 		for (int pass = 0; pass < 3; pass++) {
 			lengths((pass & 1) == 0);
 			tether();
-			if (pass == 1) {
-				blocks();
-			}
 			if (pass > 0) {
 				solid(body, pass == 2);
+				if (pass == 1) {
+					cull(0.12f);
+				} else {
+					hard();
+				}
 			}
+		}
+		if (last) {
+			apart();
+			between();
+			hard();
+			mend();
 		}
 		float inv = 1f / h, keep = (float) Math.exp(-fabric.damping() * h), max2 = MAX_SPEED * MAX_SPEED;
 		for (int k = cols; k < n; k++) {
@@ -360,10 +452,10 @@ public final class ClothSim {
 		// air that meets the body from the front or from below is thrown clear behind it
 		float fromBelow = Math.max(0f, -(windX * dnx + windY * dny + windZ * dnz));
 		float along = Math.max(0f, windX * dnx + windY * dny + windZ * dnz);
-		float out = fromBelow * 0.62f;
-		windX += bx * out;
-		windY += by * out;
-		windZ += bz * out;
+		float out = fromBelow * 0.95f, less = fromBelow * 0.22f;
+		windX += bx * out + dnx * less;
+		windY += by * out + dny * less;
+		windZ += bz * out + dnz * less;
 		float gx = 0f, gy = -f.gravity(), gz = 0f;
 		if (limp) {
 			gx = dnx * 9f;
@@ -376,8 +468,10 @@ public final class ClothSim {
 			ripple -= 4096f;
 		}
 		float gust = 0.72f + 0.55f * noise(clock * 0.9f + seed, 7.3f);
-		float flut = f.flutter() * Math.min(speed, 24f) * gust;
+		float flut = f.flutter() * 13f * (1f - (float) Math.exp(-speed / 11f)) * gust;
 		float idle = limp ? 0f : f.breeze();
+		// the faster the air, the tauter it is drawn out: ripples run down it, the hem no longer flops
+		float taut = 1f + speed / 14f;
 		// at speed the air under it carries its weight and floats it off the back, a little less the faster it is pulled out straight
 		float held = Math.min(1f, along / 8f);
 		float lift = held * held * Math.max(0f, f.gravity() * by) + f.lift() * f.drag() * along * along / (1f + along * along / 300f);
@@ -399,7 +493,7 @@ public final class ClothSim {
 				}
 				float rx = wx - vx[k], ry = wy - vy[k], rz = wz - vz[k];
 				float vn = rx * nx[k] + ry * ny[k] + rz * nz[k];
-				float kd = f.drag(), ks = f.skin(), still = 0.9f, g = 1f;
+				float kd = f.drag(), ks = f.skin() * taut, still = 0.9f, g = 1f;
 				if (wet) {
 					kd *= 5f;
 					ks *= 4f;
@@ -553,6 +647,10 @@ public final class ClothSim {
 	/** Pushes every point out of the torso, the head, the legs and the arms. */
 	private void solid(ClothBody b, boolean rub) {
 		float[] t = b.rot;
+		for (int i = 0; i < 2; i++) {
+			legCos[i] = (float) Math.cos(b.legRot[i]);
+			legSin[i] = (float) Math.sin(b.legRot[i]);
+		}
 		for (int k = cols; k < n; k++) {
 			float a = x[k], c = y[k], e = z[k];
 			float px = r[0] * a + r[3] * c + r[6] * e + rootMx, py = r[1] * a + r[4] * c + r[7] * e + rootMy, pz = r[2] * a + r[5] * c + r[8] * e + rootMz;
@@ -601,10 +699,10 @@ public final class ClothSim {
 					mix = mix < 0f ? 0f : mix > 1f ? 1f : mix;
 					mix = mix * mix * (3f - 2f * mix);
 					float mid = z0 <= -9f ? z1 : z1 <= -9f ? z0 : lerp(mix, z0, z1);
-					float lo = Math.min(b.legX[0], b.legX[1]) - 0.15f, hi = Math.max(b.legX[0], b.legX[1]) + 0.15f;
-					float hd0 = b.legDepth / Math.max(0.55f, (float) Math.cos(mix < 0.5f ? b.legRot[0] : b.legRot[1]));
+					float lo = Math.min(b.legX[0], b.legX[1]) - 0.175f, hi = Math.max(b.legX[0], b.legX[1]) + 0.175f;
+					float hd0 = b.legDepth / Math.max(0.55f, legCos[mix < 0.5f ? 0 : 1]);
 					float edge = Math.min(px - lo, hi - px);
-					float zb = mid + hd0 - 0.05f * Math.max(0f, 1f - Math.max(0f, edge) / 0.07f), zf = mid - hd0;
+					float zb = mid + hd0 - 0.02f * Math.max(0f, 1f - Math.max(0f, edge) / 0.04f), zf = mid - hd0 - (b.legZ[0] > 0.15f ? 0.27f : 0f); // a crouch shifts the legs back into the cape: they take it with them
 					if (edge > 0f && pz < zb && pz > zf) {
 						float toBack = zb - pz, toSide = edge * 1.1f, toFront = (pz - zf) * 2.5f;
 						if (toBack <= toSide && toBack <= toFront) {
@@ -618,23 +716,20 @@ public final class ClothSim {
 				}
 			}
 
-			if (b.arms) {
-				for (int i = 0; i < 2; i++) {
-					float x0 = b.armA[i * 3], y0 = b.armA[i * 3 + 1], z0 = b.armA[i * 3 + 2];
-					float ex = b.armB[i * 3] - x0, ey = b.armB[i * 3 + 1] - y0, ez = b.armB[i * 3 + 2] - z0;
-					float gx = px - x0, gy = py - y0, gz = pz - z0;
-					float along = (gx * ex + gy * ey + gz * ez) / Math.max(1e-6f, ex * ex + ey * ey + ez * ez);
-					along = along < 0f ? 0f : along > 1f ? 1f : along;
-					gx -= ex * along;
-					gy -= ey * along;
-					gz -= ez * along;
-					float d2 = gx * gx + gy * gy + gz * gz, rad = b.armRadius;
-					if (d2 < rad * rad && d2 > 1e-8f) {
-						float d = (float) Math.sqrt(d2), s = Math.min(rad - d, 0.035f) / d;
-						px += gx * s;
-						py += gy * s;
-						pz += gz * s;
+			// a leg kicked far out (a sprint, a flying kick) is a bar of its own: over it or off its end, whichever is nearer
+			for (int i = 0; i < 2; i++) {
+				if (legCos[i] >= LEG_BAR || Math.abs(px - b.legX[i]) > 0.18f) {
+					continue;
+				}
+				float hy = py - b.legY[i], hz = pz - b.legZ[i], l = hy * legCos[i] + hz * legSin[i], p = hz * legCos[i] - hy * legSin[i];
+				if (l > 0.1f && l < LEG_END && p > -b.legDepth && p < b.legDepth) {
+					if (b.legDepth - p <= LEG_END - l || legSin[i] < 0f) {
+						p = b.legDepth;
+					} else {
+						l = LEG_END;
 					}
+					py = b.legY[i] + l * legCos[i] - p * legSin[i];
+					pz = b.legZ[i] + l * legSin[i] + p * legCos[i];
 				}
 			}
 
@@ -662,69 +757,631 @@ public final class ClothSim {
 	}
 
 	/** The middle of leg {@code i} at height {@code h} (model z), or -10 where that leg isn't at that height. */
-	private static float legZ(ClothBody b, int i, float h) {
-		float ca = (float) Math.cos(b.legRot[i]);
-		if (ca < 0.3f) {
+	private float legZ(ClothBody b, int i, float h) {
+		float ca = legCos[i];
+		if (ca < LEG_BAR) {
 			return -10f;
 		}
 		float l = (h - b.legY[i]) / ca;
 		if (l > 0.79f) {
 			return -10f;
 		}
-		return b.legZ[i] + Math.max(0f, l) * (float) Math.sin(b.legRot[i]);
+		return b.legZ[i] + Math.max(0f, l) * legSin[i];
 	}
 
-	/** Pushes points out of the blocks around the wearer, through the nearest open face. */
-	private void blocks() {
-		if (boxCount == 0) {
+	// ------------------------------------------------------------------------------------------------ what it may never be inside of
+
+	/** {@link #around} with room for so many. */
+	public ClothSolid[] room(int count) {
+		if (around.length < count) {
+			around = grow(around, count);
+		}
+		return around;
+	}
+
+	private static ClothSolid[] grow(ClothSolid[] a, int count) {
+		ClothSolid[] more = java.util.Arrays.copyOf(a, count + 8);
+		for (int i = a.length; i < more.length; i++) {
+			more[i] = new ClothSolid();
+		}
+		return more;
+	}
+
+	/** The wearer's parts and what is round him, where they are at the end of this frame, in the cloth's space. */
+	private void gather(ClothBody b) {
+		// as far off as half a square of the drawn sheet is wide: then no edge or corner reaches through between its points
+		SKIN = Math.max(0.034f, Math.min(0.05f, len(restCol(rows - 1), restRow(), 0f) * 0.27f));
+		PAD = SKIN + 0.008f;
+		int count = b.partCount + aroundCount;
+		ClothSolid[] swap = was;
+		was = will;
+		will = swap;
+		wasCount = touch.count;
+		if (will.length < count) {
+			will = grow(will, count);
+		}
+		touch.size(count);
+		float far = fabric.length() * 1.08f + 0.1f, side = fabric.width() * (1f + fabric.flare()) * 0.5f;
+		far = (float) Math.sqrt(far * far + side * side);
+		for (int i = 0; i < count; i++) {
+			ClothSolid w = will[i];
+			if (i < b.partCount) {
+				ClothSolid p = b.parts[i];
+				w.set(p);
+				float a = p.c[0] - rootMx, c = p.c[1] - rootMy, e = p.c[2] - rootMz;
+				w.c[0] = r[0] * a + r[1] * c + r[2] * e;
+				w.c[1] = r[3] * a + r[4] * c + r[5] * e;
+				w.c[2] = r[6] * a + r[7] * c + r[8] * e;
+				for (int row = 0; row < 3; row++) {
+					for (int col = 0; col < 3; col++) {
+						w.m[row * 3 + col] = r[row * 3] * p.m[col] + r[row * 3 + 1] * p.m[3 + col] + r[row * 3 + 2] * p.m[6 + col];
+					}
+				}
+				for (int col = 0; col < 3; col++) {
+					w.behind[col] = p.m[col] * b.rot[2] + p.m[3 + col] * b.rot[5] + p.m[6 + col] * b.rot[8];
+					if (i == ClothBody.HEAD) { // from under the head it is down as well as back
+						w.behind[col] = (w.behind[col] + p.m[col] * b.rot[1] + p.m[3 + col] * b.rot[4] + p.m[6 + col] * b.rot[7]) * 0.71f;
+					}
+				}
+			} else {
+				w.set(around[i - b.partCount]);
+			}
+			ClothSolid t = touch.solids[i];
+			t.set(w);
+			System.arraycopy(w.behind, 0, t.behind, 0, 3);
+			// a big box counts by its nearest point, not its middle
+			float gx = 0f;
+			for (int col = 0; col < 3; col++) {
+				float l = -(w.m[col] * w.c[0] + w.m[3 + col] * w.c[1] + w.m[6 + col] * w.c[2]), o = Math.max(0f, Math.abs(l) - w.h[col]);
+				gx += o * o;
+			}
+			t.near = gx < (far + 0.4f) * (far + 0.4f);
+		}
+	}
+
+	/** Works out where each solid was a frame ago, seen from the collar: his own parts, blocks he moved past, others who moved themselves. */
+	private boolean sweep;
+
+	private void before(boolean known, float dx, float dy, float dz) {
+		if (was.length < touch.count) {
+			was = grow(was, touch.count);
+		}
+		for (int i = 0; i < touch.count; i++) {
+			ClothSolid w = will[i], from = touch.solids[i];
+			ClothSolid old = null;
+			if (known && sweep && w.body && i < wasCount && was[i].body && was[i].id == w.id) {
+				old = was[i];
+			} else if (known && !w.body && w.id != 0) {
+				for (int j = 0; j < wasCount; j++) {
+					if (was[j].id == w.id && !was[j].body) {
+						old = was[j];
+						break;
+					}
+				}
+			}
+			if (old != null) {
+				System.arraycopy(old.c, 0, from.c0, 0, 3);
+				System.arraycopy(old.m, 0, from.m0, 0, 9);
+			} else {
+				System.arraycopy(w.c, 0, from.c0, 0, 3);
+				System.arraycopy(w.m, 0, from.m0, 0, 9);
+				if (known && !w.body) {
+					from.c0[0] += dx;
+					from.c0[1] += dy;
+					from.c0[2] += dz;
+				}
+			}
+		}
+		// keep the start of the frame: solidsAt goes from here to "will"
+		for (int i = 0; i < touch.count; i++) {
+			ClothSolid from = touch.solids[i], keep = was[i];
+			keep.set(will[i]);
+			System.arraycopy(from.c0, 0, keep.c, 0, 3);
+			System.arraycopy(from.m0, 0, keep.m, 0, 9);
+		}
+	}
+
+	/** Every solid moves on to {@code t} of the way through the frame. */
+	private void solidsAt(float t, boolean first) {
+		for (int i = 0; i < touch.count; i++) {
+			ClothSolid s = touch.solids[i], a = was[i], b = will[i];
+			System.arraycopy(first ? a.c : s.c, 0, s.c0, 0, 3);
+			System.arraycopy(first ? a.m : s.m, 0, s.m0, 0, 9);
+			if (t >= 1f) {
+				System.arraycopy(b.c, 0, s.c, 0, 3);
+				System.arraycopy(b.m, 0, s.m, 0, 9);
+				continue;
+			}
+			for (int j = 0; j < 3; j++) {
+				s.c[j] = lerp(t, a.c[j], b.c[j]);
+			}
+			for (int j = 0; j < 3; j++) {
+				float p = lerp(t, a.m[j], b.m[j]), q = lerp(t, a.m[3 + j], b.m[3 + j]), e = lerp(t, a.m[6 + j], b.m[6 + j]), l = len(p, q, e);
+				l = l < 1e-3f ? 1f : 1f / l;
+				s.m[j] = p * l;
+				s.m[3 + j] = q * l;
+				s.m[6 + j] = e * l;
+			}
+		}
+	}
+
+	/** The collar itself gives way to a raised shoulder (back) and to a head thrown back (down the spine), smoothly. */
+	private void clearPins(ClothBody b, float dt) {
+		float ease = 1f - (float) Math.exp(-dt / 0.02f);
+		for (int c = 0; c < cols; c++) {
+			int i = c * 3;
+			float back = 0f, down = 0f;
+			while (back < 0.2f && blocked(b, i, back, 0.6f, 2)) {
+				back += 0.01f;
+			}
+			while (down < 0.55f && blocked(b, i, back, down, 1)) {
+				down += 0.01f;
+			}
+			give[c * 2] = back;
+			give[c * 2 + 1] = down;
+		}
+		// the cloth beside it comes along, so the collar bends instead of tearing
+		float slope = restCol(0) * 0.6f;
+		for (int c = 1; c < cols; c++) {
+			give[c * 2] = Math.max(give[c * 2], give[c * 2 - 2] - slope);
+			give[c * 2 + 1] = Math.max(give[c * 2 + 1], give[c * 2 - 1] - slope);
+		}
+		for (int c = cols - 2; c >= 0; c--) {
+			give[c * 2] = Math.max(give[c * 2], give[c * 2 + 2] - slope);
+			give[c * 2 + 1] = Math.max(give[c * 2 + 1], give[c * 2 + 3] - slope);
+		}
+		for (int c = 0; c < cols; c++) {
+			int i = c * 3;
+			pinOff[c * 2] += (give[c * 2] - pinOff[c * 2]) * ease;
+			pinOff[c * 2 + 1] += (give[c * 2 + 1] - pinOff[c * 2 + 1]) * ease;
+			float back = pinOff[c * 2], down = pinOff[c * 2 + 1];
+			for (int j = 0; j < 3; j++) {
+				pinB[i + j] += b.rot[j * 3 + 2] * back + b.rot[j * 3 + 1] * down;
+			}
+		}
+	}
+
+	/** Whether the pin would be inside his head ({@code what} 1) or an arm or the torso (2) there; {@code down} counts for the head only. */
+	private boolean blocked(ClothBody b, float px, float py, float pz, int what) {
+		for (int k = 0; k < Math.min(b.partCount, 4); k++) {
+			if ((k == ClothBody.HEAD) == (what == 1) && b.parts[k].depth(px, py, pz) > -SKIN) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean blocked(ClothBody b, int i, float back, float down, int what) {
+		float d = what == 1 ? down : 0f;
+		return blocked(b, pinB[i] + b.rot[2] * back + b.rot[1] * d, pinB[i + 1] + b.rot[5] * back + b.rot[4] * d, pinB[i + 2] + b.rot[8] * back + b.rot[7] * d, what);
+	}
+
+	/** Finds the solids near the cloth as it is now and as it was a step ago. */
+	private void cull(float more) {
+		float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
+		for (int k = 0; k < n; k++) {
+			x0 = Math.min(x0, Math.min(x[k], bx[k]));
+			y0 = Math.min(y0, Math.min(y[k], by[k]));
+			z0 = Math.min(z0, Math.min(z[k], bz[k]));
+			x1 = Math.max(x1, Math.max(x[k], bx[k]));
+			y1 = Math.max(y1, Math.max(y[k], by[k]));
+			z1 = Math.max(z1, Math.max(z[k], bz[k]));
+		}
+		touch.cull(x0 - more, y0 - more, z0 - more, x1 + more, y1 + more, z1 + more, 0.08f);
+	}
+
+	/** Every point out of everything solid; it slides along what it touches. */
+	private void hard() {
+		float dn = restRow();
+		for (int k = cols; k < n; k++) {
+			int c = k % cols;
+			float px = x[k], py = y[k], pz = z[k];
+			if (!touch.resolve(px, py, pz, bx[k], by[k], bz[k], true, PAD, x[c], y[c], z[c], dn * (k / cols))) {
+				continue;
+			}
+			float dx = touch.x - px, dy = touch.y - py, dz = touch.z - pz, l = len(dx, dy, dz);
+			x[k] = touch.x;
+			y[k] = touch.y;
+			z[k] = touch.z;
+			if (l < 1e-7f) {
+				continue;
+			}
+			dx /= l;
+			dy /= l;
+			dz /= l;
+			// what is left of its movement: along the surface, a little rubbed off, never a throw
+			float rx = px - ox[k] - touch.mx, ry = py - oy[k] - touch.my, rz = pz - oz[k] - touch.mz, vn = Math.min(0f, rx * dx + ry * dy + rz * dz);
+			ox[k] = x[k] - ((rx - dx * vn) * 0.88f + touch.mx);
+			oy[k] = y[k] - ((ry - dy * vn) * 0.88f + touch.my);
+			oz[k] = z[k] - ((rz - dz * vn) * 0.88f + touch.mz);
+		}
+	}
+
+	/**
+	 * Cloth that ended up on two sides of something (an arm swung through it, his head) is drawn far out between two neighbours. From
+	 * the collar down and from the middle out, such a point comes back to the side its neighbour is on.
+	 */
+	private void mend() {
+		float dn = restRow();
+		int mid = cols / 2;
+		for (int i = 1; i < rows; i++) {
+			float w = restCol(i);
+			for (int j = 0; j < cols; j++) {
+				int c = (j & 1) == 0 ? mid + j / 2 : mid - 1 - j / 2;
+				if (c < 0 || c >= cols) {
+					continue;
+				}
+				int k = i * cols + c, side = c == mid ? k : c > mid ? k - 1 : k + 1;
+				boolean moved = toward(k, k - cols, dn);
+				if (side != k) {
+					moved |= toward(k, side, w);
+				}
+				if (moved && touch.resolve(x[k], y[k], z[k], 0f, 0f, 0f, false, PAD, x[c], y[c], z[c], 0f)) {
+					boolean far = len(touch.x - x[k], touch.y - y[k], touch.z - z[k]) > 0.14f; // no room beside its neighbour: squashed against it
+					x[k] = far ? x[k - cols] : touch.x;
+					y[k] = far ? y[k - cols] : touch.y;
+					z[k] = far ? z[k - cols] : touch.z;
+				}
+				if (moved) { // it was moved, not thrown
+					ox[k] = x[k];
+					oy[k] = y[k];
+					oz[k] = z[k];
+				}
+			}
+		}
+	}
+
+	private boolean toward(int k, int to, float rest) {
+		float dx = x[k] - x[to], dy = y[k] - y[to], dz = z[k] - z[to], d = len(dx, dy, dz);
+		if (d < rest * TORN) {
+			return false;
+		}
+		float s = rest * 1.15f / d;
+		x[k] = x[to] + dx * s;
+		y[k] = y[to] + dy * s;
+		z[k] = z[to] + dz * s;
+		return true;
+	}
+
+	private static final float TORN = 1.5f;
+
+	/** The middles of the squares and of their sides: nothing pokes through between the points. */
+	private void between() {
+		for (int i = 1; i < rows; i++) {
+			for (int c = 0; c < cols; c++) {
+				int k = i * cols + c;
+				middle(k, k - cols, k, k - cols);
+				if (c > 0) {
+					middle(k, k - 1, k, k - 1);
+					middle(k, k - 1, k - cols, k - cols - 1);
+				}
+			}
+		}
+	}
+
+	private void middle(int a, int b, int c, int d) {
+		float px = (x[a] + x[b] + x[c] + x[d]) * 0.25f, py = (y[a] + y[b] + y[c] + y[d]) * 0.25f, pz = (z[a] + z[b] + z[c] + z[d]) * 0.25f;
+		if (!touch.resolve(px, py, pz, px, py, pz, false, PAD, x[a % cols], y[a % cols], z[a % cols], 0f)) {
 			return;
 		}
-		for (int k = cols; k < n; k++) {
-			for (int b = 0; b < boxCount; b++) {
-				int i = b * 6;
-				float px = x[k], py = y[k], pz = z[k];
-				if (px <= boxes[i] || px >= boxes[i + 3] || py <= boxes[i + 1] || py >= boxes[i + 4] || pz <= boxes[i + 2] || pz >= boxes[i + 5]) {
+		float dx = touch.x - px, dy = touch.y - py, dz = touch.z - pz;
+		nudge(a, dx, dy, dz);
+		nudge(b, dx, dy, dz);
+		if (c != a) {
+			nudge(c, dx, dy, dz);
+		}
+		if (d != b) {
+			nudge(d, dx, dy, dz);
+		}
+	}
+
+	private void nudge(int k, float dx, float dy, float dz) {
+		if (k < cols) {
+			return;
+		}
+		x[k] += dx;
+		y[k] += dy;
+		z[k] += dz;
+		ox[k] += dx * 0.9f;
+		oy[k] += dy * 0.9f;
+		oz[k] += dz * 0.9f;
+	}
+
+	/** Its own folds keep apart: points that are not neighbours stay a little way from each other. */
+	private void apart() {
+		float want = Math.min(0.055f, Math.min(restRow(), restCol(0)) * 0.8f), w2 = want * want;
+		for (int a = cols; a < n; a++) {
+			int ra = a / cols, ca = a % cols;
+			float px = x[a], py = y[a], pz = z[a];
+			for (int b = a + 3; b < n; b++) {
+				float dx = x[b] - px;
+				if (dx > want || dx < -want) {
 					continue;
 				}
-				int open = boxFaces[b];
-				float best = 0.45f;
-				int face = -1;
-				for (int f = 0; f < 6; f++) {
-					if ((open & 1 << f) == 0) {
+				float dy = y[b] - py, dz = z[b] - pz, d2 = dx * dx + dy * dy + dz * dz;
+				if (d2 >= w2 || d2 < 1e-10f || b / cols - ra < 3 && Math.abs(b % cols - ca) < 3) {
+					continue;
+				}
+				float d = (float) Math.sqrt(d2), s = (want - d) / d * 0.25f;
+				dx *= s;
+				dy *= s;
+				dz *= s;
+				nudge(a, -dx, -dy, -dz);
+				nudge(b, dx, dy, dz);
+				px = x[a];
+				py = y[a];
+				pz = z[a];
+			}
+		}
+	}
+
+	/** The sheet that is drawn: the cloth's curve through twice as many points, each of them outside everything solid as it is drawn now. */
+	private void skin() {
+		int w = fineCols, tall = fineRows;
+		for (int i = 0; i < rows; i++) {
+			int from = i * cols, to = i * 2 * w;
+			for (int c = 0; c < cols; c++) {
+				fx[to + c * 2] = x[from + c];
+				fy[to + c * 2] = y[from + c];
+				fz[to + c * 2] = z[from + c];
+			}
+			for (int c = 1; c < w; c += 2) {
+				halfway(to + c, 1, c > 1, c < w - 2);
+			}
+		}
+		for (int i = 1; i < tall; i += 2) {
+			for (int c = 0; c < w; c++) {
+				halfway(i * w + c, w, i > 1, i < tall - 2);
+			}
+		}
+		System.arraycopy(x, 0, bx, 0, n);
+		System.arraycopy(y, 0, by, 0, n);
+		System.arraycopy(z, 0, bz, 0, n);
+		cull(0.6f); // it may be pushed that far yet
+		push(w * tall);
+	}
+
+	private void halfway(int k, int by, boolean before, boolean after) {
+		int a = k - by, b = k + by, p = before ? a - 2 * by : a, q = after ? b + 2 * by : b;
+		fx[k] = (fx[a] + fx[b]) * 0.5625f - (fx[p] + fx[q]) * 0.0625f;
+		fy[k] = (fy[a] + fy[b]) * 0.5625f - (fy[p] + fy[q]) * 0.0625f;
+		fz[k] = (fz[a] + fz[b]) * 0.5625f - (fz[p] + fz[q]) * 0.0625f;
+	}
+
+	/** Has the last word on the drawn sheet (in the cloth's space): points, then the squares between them. */
+	private void push(int m) {
+		java.util.Arrays.fill(hidden, false);
+		hiddenCount = 0;
+		int w = fineCols;
+		float wide = restCol(rows - 1) * 0.5f * 1.2f, tall = restRow() * 0.5f * 1.2f;
+		wide *= wide;
+		tall *= tall;
+		java.util.Arrays.fill(moved, 0, m, 0);
+		java.util.Arrays.fill(doubt, 0, m, false);
+		boolean flat = false;
+		for (int round = 0; round < ROUNDS; round++) {
+			// only what moved since it was last looked at can have got into anything
+			int since = round * 2 - 2;
+			for (int k = 0; k < m; k++) {
+				if (moved[k] < since) {
+					continue;
+				}
+				touch.pressed = false;
+				if (touch.resolve(fx[k], fy[k], fz[k], 0f, 0f, 0f, false, SKIN, x[k % w / 2], y[k % w / 2], z[k % w / 2], 0f)) {
+					if (len(touch.x - fx[k], touch.y - fy[k], touch.z - fz[k]) > 0.14f && beside(k, w, m)) {
+						moved[k] = round * 2;
+						doubt[k] = flat = true;
 						continue;
 					}
-					float p = f % 3 == 0 ? px : f % 3 == 1 ? py : pz;
-					float d = f < 3 ? p - boxes[i + f] : boxes[i + f] - p;
-					if (d < best) {
-						best = d;
-						face = f;
+					fx[k] = touch.x;
+					fy[k] = touch.y;
+					fz[k] = touch.z;
+					moved[k] = round * 2;
+				}
+				doubt[k] = touch.pressed;
+				flat |= touch.pressed;
+			}
+			boolean again = false, wild = false;
+			for (int i = 1; i < fineRows; i++) {
+				for (int c = 1; c < w; c++) {
+					int d = i * w + c, b = d - w;
+					// a square of its proper size is clear when its corners are; one drawn out over something needs a closer look
+					boolean drawn = apart2(d, d - 1) > wide || apart2(b, b - 1) > wide || apart2(d, b) > tall || apart2(d - 1, b - 1) > tall;
+					wild |= drawn && (apart2(d, b - 1) > (wide + tall) * 1.4f || apart2(d - 1, b) > (wide + tall) * 1.4f);
+					if (moved[d] <= since && moved[d - 1] <= since && moved[b] <= since && moved[b - 1] <= since && round > 0) {
+						continue;
+					}
+					int cuts = drawn ? 4 : 2;
+					boolean hit = false;
+					for (int p = drawn ? 0 : 1; p <= (drawn ? cuts : 1); p++) {
+						for (int q = drawn ? 0 : 1; q <= (drawn ? cuts : 1); q++) {
+							hit |= square(b - 1, b, d - 1, d, (float) p / cuts, (float) q / cuts, c / 2);
+						}
+					}
+					if (hit) {
+						again = true;
+						moved[d] = moved[d - 1] = moved[b] = moved[b - 1] = round * 2 + 1;
+						if (round == ROUNDS - 1) {
+							doubt[d] = doubt[d - 1] = doubt[b] = doubt[b - 1] = true;
+						}
 					}
 				}
-				if (face < 0) {
+			}
+			if (!again) {
+				if (wild || flat) {
+					hide(flat);
+				}
+				return;
+			}
+		}
+		hide(true);
+	}
+
+	/** Caught in a pocket (between head, shoulder and back, say) with every way out a long one: it is squashed against the nearest neighbour that has room. */
+	private boolean beside(int k, int w, int m) {
+		int c = k % w, best = -1;
+		float least = 0.2f * 0.2f;
+		for (int j = 0; j < 8; j++) {
+			int dc = j < 3 ? -1 : j < 5 ? 0 : 1, di = j < 3 ? j - 1 : j < 5 ? j * 2 - 7 : j - 6, o = k + di * w + dc;
+			if (c + dc < 0 || c + dc >= w || o < 0 || o >= m) {
+				continue;
+			}
+			float d = apart2(k, o);
+			if (d < least && !touch.any(fx[o], fy[o], fz[o], SKIN * 0.5f)) {
+				least = d;
+				best = o;
+			}
+		}
+		if (best < 0) {
+			return false;
+		}
+		fx[k] = fx[best];
+		fy[k] = fy[best];
+		fz[k] = fz[best];
+		return true;
+	}
+
+	private static final int ROUNDS = 7;
+	/** Per point of the drawn sheet: the pass that last moved it, and whether it may still be inside something. */
+	private final int[] moved;
+	private final boolean[] doubt;
+
+	/** The rounds ran out: whatever is still inside something is hidden for this frame. */
+	private void hide(boolean all) {
+		int w = fineCols;
+		float most = (restCol(rows - 1) * restCol(rows - 1) + restRow() * restRow()) * 0.25f * 1.44f * 1.4f;
+		for (int i = 1; i < fineRows; i++) {
+			for (int c = 1; c < w; c++) {
+				int d = i * w + c, b = d - w;
+				boolean wild = apart2(d, b - 1) > most || apart2(d - 1, b) > most;
+				if (!wild && !(all && (doubt[d] || doubt[d - 1] || doubt[b] || doubt[b - 1]))) {
 					continue;
 				}
-				float to = boxes[i + face];
-				// friction on the ground and walls
-				float rub = 0.35f;
-				ox[k] += (px - ox[k]) * rub;
-				oy[k] += (py - oy[k]) * rub;
-				oz[k] += (pz - oz[k]) * rub;
-				switch (face % 3) {
-					case 0 -> {
-						x[k] = to;
-						ox[k] = to;
-					}
-					case 1 -> {
-						y[k] = to;
-						oy[k] = to;
-					}
-					default -> {
-						z[k] = to;
-						oz[k] = to;
+				int cuts = wild ? 12 : 3;
+				hidden[d] = apart2(d, b - 1) > most * 5f || apart2(d - 1, b) > most * 5f; // torn between two places
+				if (hidden[d]) {
+					hiddenCount++;
+				}
+				for (int j = 0; j < (cuts + 1) * (cuts + 1) && !hidden[d]; j++) {
+					float s = (float) (j % (cuts + 1)) / cuts, t = (float) (j / (cuts + 1)) / cuts, wa = (1f - s) * (1f - t), wb = s * (1f - t), wc = (1f - s) * t, wd = s * t;
+					float px = fx[b - 1] * wa + fx[b] * wb + fx[d - 1] * wc + fx[d] * wd, py = fy[b - 1] * wa + fy[b] * wb + fy[d - 1] * wc + fy[d] * wd,
+							pz = fz[b - 1] * wa + fz[b] * wb + fz[d - 1] * wc + fz[d] * wd;
+					hidden[d] = touch.any(px, py, pz, -0.006f);
+					if (hidden[d] && touch.him(px, py, pz, -0.006f)) {
+						hiddenCount++;
 					}
 				}
 			}
 		}
+	}
+
+	private float apart2(int a, int b) {
+		float dx = fx[a] - fx[b], dy = fy[a] - fy[b], dz = fz[a] - fz[b];
+		return dx * dx + dy * dy + dz * dz;
+	}
+
+	/** One spot on a square of the drawn sheet: if it is inside something the corners move, the nearest most, until the spot is out. */
+	private boolean square(int a, int b, int c, int d, float s, float t, int pin) {
+		float wa = (1f - s) * (1f - t), wb = s * (1f - t), wc = (1f - s) * t, wd = s * t;
+		float px = fx[a] * wa + fx[b] * wb + fx[c] * wc + fx[d] * wd, py = fy[a] * wa + fy[b] * wb + fy[c] * wc + fy[d] * wd, pz = fz[a] * wa + fz[b] * wb + fz[c] * wc + fz[d] * wd;
+		if (!touch.resolve(px, py, pz, 0f, 0f, 0f, false, 0.012f, x[pin], y[pin], z[pin], 0f)) {
+			return false;
+		}
+		float k = 1.05f / (wa * wa + wb * wb + wc * wc + wd * wd), dx = (touch.x - px) * k, dy = (touch.y - py) * k, dz = (touch.z - pz) * k, far = len(dx, dy, dz);
+		if (far > 0.1f) { // a little at a time: nothing is thrown about
+			dx *= 0.1f / far;
+			dy *= 0.1f / far;
+			dz *= 0.1f / far;
+		}
+		fx[a] += dx * wa;
+		fy[a] += dy * wa;
+		fz[a] += dz * wa;
+		fx[b] += dx * wb;
+		fy[b] += dy * wb;
+		fz[b] += dz * wb;
+		fx[c] += dx * wc;
+		fy[c] += dy * wc;
+		fz[c] += dz * wc;
+		fx[d] += dx * wd;
+		fy[d] += dy * wd;
+		fz[d] += dz * wd;
+		return true;
+	}
+
+	/** The drawn sheet's normals, then all of it into model space. */
+	private void toModel() {
+		int w = fineCols, m = w * fineRows;
+		for (int k = 0; k < m; k++) {
+			int c = k % w, l = c > 0 ? k - 1 : k, rr = c < w - 1 ? k + 1 : k, u = k >= w ? k - w : k, d = k + w < m ? k + w : k;
+			float ax = fx[rr] - fx[l], ay = fy[rr] - fy[l], az = fz[rr] - fz[l], ex = fx[d] - fx[u], ey = fy[d] - fy[u], ez = fz[d] - fz[u];
+			float a = ay * ez - az * ey, b = az * ex - ax * ez, e = ax * ey - ay * ex, s = len(a, b, e);
+			s = s < 1e-9f ? 0f : 1f / s;
+			a *= s;
+			b *= s;
+			e *= s;
+			fnx[k] = r[0] * a + r[3] * b + r[6] * e;
+			fny[k] = r[1] * a + r[4] * b + r[7] * e;
+			fnz[k] = r[2] * a + r[5] * b + r[8] * e;
+		}
+		for (int k = 0; k < m; k++) {
+			float a = fx[k], b = fy[k], c = fz[k];
+			fx[k] = r[0] * a + r[3] * b + r[6] * c + rootMx;
+			fy[k] = r[1] * a + r[4] * b + r[7] * c + rootMy;
+			fz[k] = r[2] * a + r[5] * b + r[8] * c + rootMz;
+		}
+	}
+
+	/** Another shape he holds it in (model space, one point per cloth point): made fine and kept out of everything the same way. */
+	public void moulded(float[] sx, float[] sy, float[] sz) {
+		System.arraycopy(x, 0, ox, 0, n); // (what it was a step ago is set afresh at the next step)
+		System.arraycopy(y, 0, oy, 0, n);
+		System.arraycopy(z, 0, oz, 0, n);
+		for (int k = 0; k < n; k++) {
+			setModel(k, sx[k], sy[k], sz[k]);
+		}
+		skin();
+		toModel();
+		System.arraycopy(ox, 0, x, 0, n);
+		System.arraycopy(oy, 0, y, 0, n);
+		System.arraycopy(oz, 0, z, 0, n);
+	}
+
+	/** The deepest any part of the drawn sheet is inside a solid (its true size), for tests: [him, everything else], then which solid each was, then the row and column of each. */
+	public float[] deepest(int cuts) {
+		float[] out = new float[8];
+		int w = fineCols;
+		for (int i = 1; i < fineRows; i++) {
+			for (int c = 1; c < w; c++) {
+				int d = i * w + c, b = d - w;
+				if (hidden[d]) {
+					continue;
+				}
+				for (int p = 0; p <= cuts; p++) {
+					for (int q = 0; q <= cuts; q++) {
+						float s = (float) p / cuts, t = (float) q / cuts;
+						float mxx = lerp(t, lerp(s, fx[b - 1], fx[b]), lerp(s, fx[d - 1], fx[d])), myy = lerp(t, lerp(s, fy[b - 1], fy[b]), lerp(s, fy[d - 1], fy[d])),
+								mzz = lerp(t, lerp(s, fz[b - 1], fz[b]), lerp(s, fz[d - 1], fz[d]));
+						float a = mxx - rootMx, e = myy - rootMy, g = mzz - rootMz;
+						float wxx = r[0] * a + r[1] * e + r[2] * g, wyy = r[3] * a + r[4] * e + r[5] * g, wzz = r[6] * a + r[7] * e + r[8] * g;
+						boolean flat = touch.him(wxx, wyy, wzz, 0.07f); // lying on a part of him that is in the wall itself: no room at all
+						for (int k = 0; k < touch.count; k++) {
+							float[] lo = touch.solids[k].lo, hi = touch.solids[k].hi;
+							if (touch.solids[k].near && wxx > lo[0] && wxx < hi[0] && wyy > lo[1] && wyy < hi[1] && wzz > lo[2] && wzz < hi[2] && (touch.solids[k].body || !flat)) {
+								int o = touch.solids[k].body ? 0 : 1;
+								float deep = touch.solids[k].depth(wxx, wyy, wzz);
+								if (deep > out[o]) {
+									out[o] = deep;
+									out[2 + o] = k;
+									out[4 + o * 2] = i;
+									out[5 + o * 2] = c;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		return out;
 	}
 
 	// ------------------------------------------------------------------------------------------------ the result
@@ -744,6 +1401,8 @@ public final class ClothSim {
 			mny[k] = r[1] * a + r[4] * b + r[7] * c;
 			mnz[k] = r[2] * a + r[5] * b + r[8] * c;
 		}
+		skin();
+		toModel();
 	}
 
 	/** A shove in world axes (blocks a second), strongest at the hem: a hit, a swing. */

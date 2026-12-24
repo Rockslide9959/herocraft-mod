@@ -6,6 +6,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.backpack.BackpackLayer;
+import com.projecthero.mod.client.render.CapeCloth;
+import com.projecthero.mod.client.render.CapeFabrics;
 import com.projecthero.mod.moonknight.MoonKnight;
 import com.projecthero.mod.moonknight.MoonKnightAlter;
 import com.projecthero.mod.moonknight.MoonKnightAnim;
@@ -69,7 +71,7 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 	/** How far behind the limbs' centre lines the webbing sits (px), clear of the inflated suit. */
 	private static final float WEB_BACK = 3.1f;
 
-	/** Per player: eased {glide (unused since v0.13.21), shroud} factors and the last frame time. */
+	/** Per player: eased {glide, shroud} factors and the last frame time. */
 	private static final Map<UUID, double[]> EASE = new ConcurrentHashMap<>();
 
 	public MoonKnightCapeLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -95,47 +97,71 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 		double shroud = ease[1];
 
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURES[shown.ordinal()]));
-		if (action.has(MoonKnightAction.FLAG_GLIDING)) {
-			drawWebbing(vc, pose.last(), light, getParentModel(), ageInTicks + pt, Math.max(WEB_BACK, BackpackLayer.capePivotZ(player)));
-			pose.pushPose();
-			if (Float.isNaN(BackpackLayer.hangCapeFromBag(player, getParentModel(), pose))) {
-				pose.translate(0.0F, 0.0F, 0.125F + 0.07F);
-			}
-			drawHood(vc, pose.last(), light);
-			pose.popPose();
-			return;
-		}
-
+		boolean gliding = action.has(MoonKnightAction.FLAG_GLIDING);
+		ease[0] += ((gliding ? 1 : 0) - ease[0]) * (1.0 - Math.exp(-dt * 11.0));
+		double glide = ease[0];
+		float bagZ = BackpackLayer.capePivotZ(player);
+		boolean onBag = bagZ > 0f;
 		pose.pushPose();
-		float bagLean = BackpackLayer.hangCapeFromBag(player, getParentModel(), pose);
-		boolean onBag = !Float.isNaN(bagLean);
-		if (!onBag) {
+		if (Float.isNaN(BackpackLayer.hangCapeFromBag(player, getParentModel(), pose))) {
+			if (!gliding) {
+				getParentModel().body.translateAndRotate(pose); // v0.18.11: the hood rides on his posed shoulders
+			}
 			pose.translate(0.0F, 0.0F, 0.125F + 0.07F); // behind the back, clear of the suit's inflated body
 		}
 		drawHood(vc, pose.last(), light);
-
-		// ---- vanilla's cape swing (CapeLayer), unchanged
-		float[] cloak = cloakSwing(player, pt);
-		float swing = cloak[0];
-		float side = cloak[1];
-		// a raised block hangs straight and close
-		swing = (float) Mth.lerp(shroud, swing, 2.0F);
-		if (onBag) {
-			// v0.17.5: hung from the backpack's outer edge -- never swings back into it
-			swing = Math.max(swing - bagLean, BackpackLayer.CAPE_MIN_SWING);
-			side *= 0.6F;
-		}
-		pose.mulPose(Axis.XP.rotationDegrees(swing));
-		pose.mulPose(Axis.ZP.rotationDegrees(side / 2.0F * (float) (1.0 - shroud)));
-		pose.mulPose(Axis.YP.rotationDegrees(-side / 2.0F * (float) (1.0 - shroud)));
-		if (onBag && shroud > 0.0) {
-			// the block's side panels fold forward from further back: wider and deeper, so they wrap round the bag and the body
-			pose.scale((float) (1.0 + 0.25 * shroud), 1.0F, (float) (1.0 + 0.95 * shroud));
-		}
-
-		drawCape(vc, pose.last(), light, shroud, ageInTicks + pt, player.getDeltaMovement().horizontalDistance(), false);
 		pose.popPose();
+		Vec3[][] web = glide > 0.01 ? webbing(getParentModel(), ageInTicks + pt, Math.max(WEB_BACK, bagZ)) : null;
+		if (glide > 0.97) {
+			drawWebbing(vc, pose.last(), light, web, webOut(getParentModel())); // the cape is his wing: held, not hanging
+			return;
+		}
+
+		// v0.18.11: hanging it is cloth; the block pulls it round him, and opening the wings pulls it out to his wrists and ankles
+		CapeCloth.Look look = cloth.look.reset();
+		look.pinY = 0f;
+		look.collar = false;
+		if (onBag) {
+			look.bag = true;
+			look.back = BackpackLayer.outerZ(player) / 16f;
+			look.pinY = -1.7f / 16f;
+			look.pinZ = bagZ / 16f;
+		}
+		if (glide > 0.01) {
+			look.shape = (u, v, out) -> webAt(web, u, v, out);
+			look.shaped = (float) glide;
+		} else if (shroud > 0.01) {
+			ModelPart body = getParentModel().body;
+			body.translateAndRotate(wrap);
+			org.joml.Matrix4f frame = new org.joml.Matrix4f(wrap.last().pose());
+			wrap.setIdentity();
+			double wide = onBag ? 1.25 : 1.0, deep = onBag ? 1.95 : 1.0;
+			float pinY = look.pinY, pinZ = look.pinZ;
+			look.shape = (u, v, out) -> {
+				double y = LENGTH * v;
+				Vec3[] s = section(y, 1.0, Math.sin((ageInTicks + pt) * 0.12 + v * 6.0) * 0.012 * v);
+				double[] along = new double[s.length];
+				for (int i = 1; i < s.length; i++) {
+					along[i] = along[i - 1] + s[i].distanceTo(s[i - 1]);
+				}
+				double want = u * along[s.length - 1];
+				int i = 1;
+				while (i < s.length - 1 && along[i] < want) {
+					i++;
+				}
+				Vec3 p = s[i - 1].lerp(s[i], (want - along[i - 1]) / Math.max(1.0e-6, along[i] - along[i - 1]));
+				Vector4f q = frame.transform(new Vector4f((float) (p.x * wide), (float) p.y + pinY, (float) (p.z * deep) + pinZ + 0.02f * v, 1f));
+				out[0] = q.x;
+				out[1] = q.y;
+				out[2] = q.z;
+			};
+			look.shaped = (float) (shroud * shroud * (3.0 - 2.0 * shroud));
+		}
+		cloth.render(player, getParentModel(), pose, vc, light, pt, CapeFabrics.MOON_KNIGHT);
 	}
+
+	private final CapeCloth cloth = new CapeCloth();
+	private final PoseStack wrap = new PoseStack();
 
 	/**
 	 * Vanilla's cape swing ({@code CapeLayer}), unchanged: {@code {swing, side}} in degrees -- the tilt back off the
@@ -185,7 +211,7 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 	 * so each wing is a triangle (wrist -- shoulder -- ankle) and the back panel between the shoulders tapers to the
 	 * feet. The wings belly out a little in the wind (away from the back) and ripple.
 	 */
-	private static void drawWebbing(VertexConsumer vc, PoseStack.Pose pose, int light, PlayerModel<?> m, float time, float webBack) {
+	private static Vec3[][] webbing(PlayerModel<?> m, float time, float webBack) {
 		Vec3 wristR = at(m.rightArm, -1.0f, 9.5f, webBack);
 		Vec3 wristL = at(m.leftArm, 1.0f, 9.5f, webBack);
 		Vec3 shoulderR = at(m.body, -4.0f, 0.5f, webBack);
@@ -194,8 +220,7 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 		Vec3 ankleL = at(m.leftLeg, 0.5f, 11.0f, webBack);
 		Vec3[] top = { wristR, shoulderR, shoulderL, wristL };
 		Vec3[] bottom = { ankleR, ankleR, ankleL, ankleL };
-		// the back of the body: which way is "out" (behind him) for the billow
-		Vec3 outward = at(m.body, 0.0f, 6.0f, 10.0f).subtract(at(m.body, 0.0f, 6.0f, 0.0f)).normalize();
+		Vec3 outward = webOut(m);
 		int sections = top.length - 1;
 		int cols = sections * WEB_SECTION_COLS;
 		Vec3[][] grid = new Vec3[WEB_ROWS + 1][cols + 1];
@@ -218,6 +243,26 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 				grid[r][c] = p;
 			}
 		}
+		return grid;
+	}
+
+	/** Out behind his back: which way the webbing bellies. */
+	private static Vec3 webOut(PlayerModel<?> m) {
+		return at(m.body, 0.0f, 6.0f, 10.0f).subtract(at(m.body, 0.0f, 6.0f, 0.0f)).normalize();
+	}
+
+	/** The webbing at a point of the cape, for the moment it opens out of (or falls back into) the hanging cloth. */
+	private static void webAt(Vec3[][] grid, float u, float v, float[] out) {
+		float r = v * WEB_ROWS, c = u * (grid[0].length - 1);
+		int r0 = Math.min(WEB_ROWS - 1, (int) r), c0 = Math.min(grid[0].length - 2, (int) c);
+		Vec3 p = grid[r0][c0].lerp(grid[r0][c0 + 1], c - c0).lerp(grid[r0 + 1][c0].lerp(grid[r0 + 1][c0 + 1], c - c0), r - r0);
+		out[0] = (float) p.x;
+		out[1] = (float) p.y;
+		out[2] = (float) p.z;
+	}
+
+	private static void drawWebbing(VertexConsumer vc, PoseStack.Pose pose, int light, Vec3[][] grid, Vec3 outward) {
+		int cols = grid[0].length - 1;
 		Vec3 off = outward.scale(THICK);
 		for (int r = 0; r < WEB_ROWS; r++) {
 			float v0 = 0.12f + 0.84f * r / WEB_ROWS;

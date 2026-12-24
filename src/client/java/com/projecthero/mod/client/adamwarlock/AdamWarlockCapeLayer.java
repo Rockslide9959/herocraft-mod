@@ -21,6 +21,16 @@ public class AdamWarlockCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.ADAM_WARLOCK;
+	}
+
+	@Override
+	protected float billow(AbstractClientPlayer player, float partialTick) {
+		return AdamWarlock.judging(player) ? 0.8f : 0f;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return AdamWarlockSuitLayer.tunicShows(player) && !AdamWarlock.cocooned(player); // v0.18.7: the Tunic's cape
 	}
@@ -30,8 +40,4 @@ public class AdamWarlockCapeLayer extends FlowingCapeLayer {
 		return TEXTURE;
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return AdamWarlock.isFlying(player) || AdamWarlock.judging(player);
-	}
 }

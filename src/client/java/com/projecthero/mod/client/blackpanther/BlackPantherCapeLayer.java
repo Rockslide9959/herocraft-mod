@@ -30,6 +30,11 @@ public class BlackPantherCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.BLACK_PANTHER;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return BlackPanther.hasPower(player) && BlackPantherRender.capeProgress(BlackPantherRender.anim(player, 0f).cover()) > 0f;
 	}
@@ -40,15 +45,6 @@ public class BlackPantherCapeLayer extends FlowingCapeLayer {
 		// collar down as the spread from the necklace reaches the back, hem first on the way back
 		float pt = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		return BlackPantherClothReveal.cape(TEXTURE, BlackPantherRender.capeProgress(BlackPantherRender.anim(player, pt).cover()));
-	}
-
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		if (player.isFallFlying()) {
-			return true;
-		}
-		// positions, not getDeltaMovement: other players' velocity is not synced every tick
-		return !player.onGround() && !player.isPassenger() && !player.isInWater() && player.getY() - player.yo < -STREAM_FALL;
 	}
 
 	@Override

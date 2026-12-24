@@ -268,7 +268,6 @@ public class MephistoRenderer extends HumanoidMobRenderer<MephistoBoss, Mephisto
 	private static LayerDefinition createCloak() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		root.addOrReplaceChild("cape", CubeListBuilder.create().texOffs(0, 0).addBox(-6f, 0f, 0f, 12, 23, 1), PartPose.offset(0f, 0f, 2.4f));
 		root.addOrReplaceChild("mantle", CubeListBuilder.create().texOffs(0, 44).addBox(-5f, -1f, 2f, 10, 1, 3), PartPose.ZERO);
 		root.addOrReplaceChild("collar", CubeListBuilder.create().texOffs(0, 32).addBox(-5f, -7f, -0.5f, 10, 7, 1),
 				PartPose.offsetAndRotation(0f, 0f, 4.6f, -0.2f, 0f, 0f));
@@ -282,28 +281,28 @@ public class MephistoRenderer extends HumanoidMobRenderer<MephistoBoss, Mephisto
 	/** The cloak and collar, riding the body; the cloak swings with his stride and flares out when the true form breaks free. */
 	static final class CloakLayer extends RenderLayer<MephistoBoss, MephistoModel> {
 		private final ModelPart root;
-		private final ModelPart cape;
+		/** v0.18.11: the cloak itself is cloth ({@code CapeCloth}); its faces are where the old box had them on the texture. */
+		private final com.projecthero.mod.client.render.CapeCloth cloth = new com.projecthero.mod.client.render.CapeCloth();
+		private static final float[] FACES = { 14f / 64, 1f / 64, 26f / 64, 24f / 64, 1f / 64, 1f / 64, 13f / 64, 24f / 64 };
 
 		CloakLayer(RenderLayerParent<MephistoBoss, MephistoModel> parent, ModelPart root) {
 			super(parent);
 			this.root = root;
-			this.cape = root.getChild("cape");
 		}
 
 		@Override
 		public void render(PoseStack pose, MultiBufferSource buffers, int light, MephistoBoss e, float limbSwing, float limbSwingAmount, float partial,
 				float age, float headYaw, float headPitch) {
-			float swing = 0.08f + Math.min(limbSwingAmount, 1f) * 0.55f + Mth.sin(age * 0.06f) * 0.03f;
+			float gust = 0f;
 			byte p = e.pose();
 			float t = e.poseTicks(partial);
 			if (p == MephistoBoss.MOVE_RISE && t >= MephistoBoss.RISE_SNAP) {
-				swing += ease01((t - MephistoBoss.RISE_SNAP) / 5f) * 0.7f * Mth.clamp(1f - (t - MephistoBoss.RISE_SNAP - 10f) / 10f, 0f, 1f);
+				gust = ease01((t - MephistoBoss.RISE_SNAP) / 5f) * Mth.clamp(1f - (t - MephistoBoss.RISE_SNAP - 10f) / 10f, 0f, 1f);
 			} else if (p == MephistoBoss.MOVE_BRAND && t >= MephistoBoss.BRAND_WINDUP) {
-				swing += 0.3f * Mth.clamp(1f - (t - MephistoBoss.BRAND_WINDUP) / 8f, 0f, 1f);
+				gust = 0.55f * Mth.clamp(1f - (t - MephistoBoss.BRAND_WINDUP) / 8f, 0f, 1f);
 			} else if (p == MephistoBoss.POSE_DEATH) {
-				swing += 0.4f;
+				gust = 0.5f;
 			}
-			cape.xRot = swing;
 			boolean burning = e.phase() >= 2;
 			int overlay = LivingEntityRenderer.getOverlayCoords(e, 0f);
 			pose.pushPose();
@@ -313,6 +312,19 @@ public class MephistoRenderer extends HumanoidMobRenderer<MephistoBoss, Mephisto
 				root.render(pose, buffers.getBuffer(RenderType.eyes(CAPE_TRUE_GLOW)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 			}
 			pose.popPose();
+			var look = cloth.look.reset();
+			look.pinY = 0f;
+			look.pinZ = 0.2f;
+			look.collar = false;
+			look.uv = FACES;
+			look.overlay = overlay;
+			look.billow = gust;
+			cloth.render(e, getParentModel(), pose, buffers.getBuffer(RenderType.entityCutoutNoCull(burning ? CAPE_TRUE : CAPE)), light, partial,
+					com.projecthero.mod.client.render.CapeFabrics.MEPHISTO);
+			if (burning) {
+				look.overlay = OverlayTexture.NO_OVERLAY;
+				cloth.again(pose, buffers.getBuffer(RenderType.eyes(CAPE_TRUE_GLOW)), LightTexture.FULL_BRIGHT);
+			}
 		}
 
 		private static float ease01(float t) {

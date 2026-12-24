@@ -93,6 +93,7 @@ public final class FateAvatarRender {
 	/** Per caster: eased {x, y, z, yaw, last nanos}. Plain numbers only, emptied whenever no Avatar stands. */
 	private static final Map<UUID, double[]> FOLLOW = new HashMap<>();
 	private static MultiBufferSource.BufferSource source;
+	private static final com.projecthero.mod.client.render.CapeCloth CLOAK_CLOTH = new com.projecthero.mod.client.render.CapeCloth();
 
 	private FateAvatarRender() {
 	}
@@ -274,40 +275,9 @@ public final class FateAvatarRender {
 
 	/** The Cloak of Destiny on the shared cloth mesh, hanging from the shoulders, swinging with the walk and streaming in flight. */
 	private static void cloak(PoseStack pose, Avatar a, VertexConsumer vc, PlayerModel<AbstractClientPlayer> m, float partial) {
-		AbstractClientPlayer p = a.player;
-		double speed = p.getDeltaMovement().horizontalDistance();
-		float walk = Math.min(1f, p.walkAnimation.speed(partial));
-		float swing = 7f + walk * 28f + Mth.sin(a.age * 0.06f) * 2.5f;
-		if (DoctorFate.isFlying(p)) {
-			swing = Math.max(swing, (float) Mth.clamp(10.0 + speed * 110.0, 10.0, 75.0));
-		}
-		float side = Mth.sin(a.age * 0.045f) * 3f;
-		pose.pushPose();
-		if (m.crouching) {
-			pose.translate(0f, 1.85f / 16f, 1.4f / 16f);
-		}
-		pose.translate(0f, -0.035f, 0.195f);
-		collar(vc, pose.last());
-		pose.mulPose(Axis.XP.rotationDegrees(swing));
-		pose.mulPose(Axis.ZP.rotationDegrees(side / 2f));
-		pose.mulPose(Axis.YP.rotationDegrees(-side / 2f));
-		MoonKnightCapeLayer.drawCape(vc, pose.last(), LightTexture.FULL_BRIGHT, 0.0, a.age, speed, true);
-		pose.popPose();
-	}
-
-	/** The cloak's top edge carried forward over the shoulders (as {@code FlowingCapeLayer} draws it). */
-	private static void collar(VertexConsumer vc, PoseStack.Pose pose) {
-		Vec3[] back = MoonKnightCapeLayer.section(0.0, 0.0, 0.0);
-		int n = back.length;
-		for (int i = 0; i < n - 1; i++) {
-			Vec3 b0 = back[i];
-			Vec3 b1 = back[i + 1];
-			Vec3 f0 = new Vec3(b0.x * 0.6, -0.002, -0.19);
-			Vec3 f1 = new Vec3(b1.x * 0.6, -0.002, -0.19);
-			float u0 = (float) i / (n - 1) * 0.5f;
-			float u1 = (float) (i + 1) / (n - 1) * 0.5f;
-			MoonKnightCapeLayer.quad(vc, pose, LightTexture.FULL_BRIGHT, f0, f1, b1, b0, u0, 0f, u1, 0.03f);
-		}
+		// v0.18.11: the caster's own cloth, forty blocks tall: his pose and movement, slowed by its size
+		CLOAK_CLOTH.look.reset().here = true;
+		CLOAK_CLOTH.render(a.player, m, pose, vc, LightTexture.FULL_BRIGHT, partial, com.projecthero.mod.client.render.CapeFabrics.DOCTOR_FATE);
 	}
 
 	/** The additive glow: the suit on two puffed-out shells, then the eye slits. */

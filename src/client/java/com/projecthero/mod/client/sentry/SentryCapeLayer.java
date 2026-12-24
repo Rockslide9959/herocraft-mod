@@ -50,6 +50,11 @@ public class SentryCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return SentrySuitLayer.voidFade(player, 0f) > 0.5f ? com.projecthero.mod.client.render.CapeFabrics.SENTRY_VOID : com.projecthero.mod.client.render.CapeFabrics.SENTRY;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return shown(player);
 	}
@@ -62,8 +67,4 @@ public class SentryCapeLayer extends FlowingCapeLayer {
 		return id != null ? id : SentrySuitTextures.cape(0f, false);
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return Sentry.isFlying(player);
-	}
 }

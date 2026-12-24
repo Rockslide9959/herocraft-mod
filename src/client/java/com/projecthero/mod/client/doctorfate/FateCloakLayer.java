@@ -22,6 +22,11 @@ public class FateCloakLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.DOCTOR_FATE;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return DoctorFate.possessed(player) || DoctorFate.helmetShown(player, 0f) > 0.5f;
 	}
@@ -31,8 +36,4 @@ public class FateCloakLayer extends FlowingCapeLayer {
 		return TEXTURE;
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return DoctorFate.isFlying(player);
-	}
 }

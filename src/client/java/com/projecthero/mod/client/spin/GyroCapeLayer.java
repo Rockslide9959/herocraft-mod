@@ -4,7 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.client.moonknight.MoonKnightCapeLayer;
+import com.projecthero.mod.client.render.CapeCloth;
+import com.projecthero.mod.client.render.CapeFabrics;
 import com.projecthero.mod.spin.GyroSuitItem;
 
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -53,9 +54,11 @@ public class GyroCapeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 	public static final ResourceLocation TEXTURE = ProjectHeroMod.id("textures/entity/spin/gyro_cape.png");
 	/** The texture is there (null: not looked up since the last resource reload). */
 	private static Boolean present;
-	/** The cape (its tails as children) and the brim, baked once. */
-	private static ModelPart cape, brim;
-	private static ModelPart leftTail, leftMid, leftTip, rightTail, rightMid, rightTip;
+	/** The same art laid out for cloth: outside left, lining right, the gap between the tails see-through ({@code scratchpad/capes/gyro_cloth.js}). */
+	private static final ResourceLocation CLOTH_TEXTURE = ProjectHeroMod.id("textures/entity/spin/gyro_cape_cloth.png");
+	private static final CapeCloth CLOTH = new CapeCloth();
+	/** The hat brim, baked once. */
+	private static ModelPart brim;
 
 	public GyroCapeLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -75,26 +78,10 @@ public class GyroCapeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		});
 	}
 
-	/** The cape and brim boxes (depth 1 px; uv layout matches the atlas the skin script writes). */
+	/** The brim box (depth 1 px; uv layout matches the atlas the skin script writes). */
 	private static LayerDefinition createLayer() {
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition root = mesh.getRoot();
-		PartDefinition c = root.addOrReplaceChild("cape", CubeListBuilder.create().texOffs(0, 0).addBox(-5.0F, 0.0F, -1.0F, 10, 9, 1),
-				PartPose.ZERO);
-		// left tail (-x): hinged under the panel at its own middle; narrows from the gap (+x) side
-		PartDefinition l1 = c.addOrReplaceChild("left_tail", CubeListBuilder.create().texOffs(0, 10).addBox(-2.0F, 0.0F, -1.0F, 4, 4, 1),
-				PartPose.offset(-3.0F, 9.0F, 0.0F));
-		PartDefinition l2 = l1.addOrReplaceChild("left_mid", CubeListBuilder.create().texOffs(12, 10).addBox(-2.0F, 0.0F, -1.0F, 3, 3, 1),
-				PartPose.offset(0.0F, 4.0F, 0.0F));
-		l2.addOrReplaceChild("left_tip", CubeListBuilder.create().texOffs(22, 10).addBox(-2.0F, 0.0F, -1.0F, 2, 2, 1),
-				PartPose.offset(0.0F, 3.0F, 0.0F));
-		// right tail (+x), the mirror image
-		PartDefinition r1 = c.addOrReplaceChild("right_tail", CubeListBuilder.create().texOffs(0, 15).addBox(-2.0F, 0.0F, -1.0F, 4, 4, 1),
-				PartPose.offset(3.0F, 9.0F, 0.0F));
-		PartDefinition r2 = r1.addOrReplaceChild("right_mid", CubeListBuilder.create().texOffs(12, 15).addBox(-1.0F, 0.0F, -1.0F, 3, 3, 1),
-				PartPose.offset(0.0F, 4.0F, 0.0F));
-		r2.addOrReplaceChild("right_tip", CubeListBuilder.create().texOffs(22, 15).addBox(0.0F, 0.0F, -1.0F, 2, 2, 1),
-				PartPose.offset(0.0F, 3.0F, 0.0F));
 		// the hat brim, in head space: centred on the brim line (y -4), front tipped up
 		root.addOrReplaceChild("brim", CubeListBuilder.create().texOffs(0, 20).addBox(-5.5F, -0.5F, -5.5F, 11, 1, 11),
 				PartPose.offsetAndRotation(0.0F, -4.0F, 0.0F, -5.0F * Mth.DEG_TO_RAD, 0.0F, 0.0F));
@@ -102,18 +89,11 @@ public class GyroCapeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 	}
 
 	private static void bake() {
-		if (cape != null) {
+		if (brim != null) {
 			return;
 		}
 		ModelPart root = createLayer().bakeRoot();
-		cape = root.getChild("cape");
 		brim = root.getChild("brim");
-		leftTail = cape.getChild("left_tail");
-		leftMid = leftTail.getChild("left_mid");
-		leftTip = leftMid.getChild("left_tip");
-		rightTail = cape.getChild("right_tail");
-		rightMid = rightTail.getChild("right_mid");
-		rightTip = rightMid.getChild("right_tip");
 	}
 
 	private static boolean present() {
@@ -146,74 +126,33 @@ public class GyroCapeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
 		if (!GyroSuitItem.wornIn(player, EquipmentSlot.CHEST) || !model.body.visible) {
 			return;
 		}
-		pose.pushPose();
-		float[] cloak = MoonKnightCapeLayer.cloakSwing(player, partialTick);
-		float swing = cloak[0];
-		float side = cloak[1];
-		// v0.17.5: over a backpack it hangs from the bag's top outer edge, in the body's frame, never swinging back into it
-		float bagLean = com.projecthero.mod.client.backpack.BackpackLayer.hangCapeFromBag(player, model, pose);
-		boolean onBag = !Float.isNaN(bagLean);
-		if (onBag) {
-			swing = Math.max(swing - bagLean, com.projecthero.mod.client.backpack.BackpackLayer.CAPE_MIN_SWING);
-			side *= 0.6F;
-		} else {
-			pose.translate(0.0F, 0.0F, 0.125F + 0.01F); // vanilla's offset, a hair further out over the suit's base layer
+		// v0.18.11: cloth; the two tails are cut out of its texture
+		CapeCloth.Look look = CLOTH.look.reset();
+		look.pinZ = 0.185f;
+		look.collar = false;
+		float bagZ = com.projecthero.mod.client.backpack.BackpackLayer.capePivotZ(player);
+		if (bagZ > 0f) {
+			look.bag = true;
+			look.back = com.projecthero.mod.client.backpack.BackpackLayer.outerZ(player) / 16f;
+			look.pinY = -1.7f / 16f;
+			look.pinZ = bagZ / 16f;
 		}
-		pose.mulPose(Axis.XP.rotationDegrees(swing));
-		pose.mulPose(Axis.ZP.rotationDegrees(side / 2.0F));
-		pose.mulPose(Axis.YP.rotationDegrees(180.0F - side / 2.0F));
-		// where vanilla's cloak part sits over a chestplate (PlayerModel.setupAnim; the coat is one)
-		boolean crouch = player.isCrouching();
-		cape.y = onBag ? 0.0F : crouch ? 0.8F : -0.85F;
-		cape.z = onBag ? 0.0F : crouch ? 0.3F : -1.1F;
-		poseTails(cloak[0], ageInTicks);
-		cape.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
-		pose.popPose();
+		CLOTH.render(player, model, pose, buffers.getBuffer(RenderType.entityCutoutNoCull(CLOTH_TEXTURE)), light, partialTick, CapeFabrics.GYRO);
 	}
 
-	/** v0.18.2: Gyro himself (the Steel Ball Run NPC): the brim and the cape, tilted back {@code swing} degrees. */
-	public static void renderNpc(PoseStack pose, MultiBufferSource buffers, int light, PlayerModel<?> model, float swing, float age) {
+	/** v0.18.2: Gyro himself (the Steel Ball Run NPC): the brim and the cape. */
+	public static void renderNpc(PoseStack pose, MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity who, PlayerModel<?> model, float partial) {
 		if (!present()) {
 			return;
 		}
 		bake();
-		VertexConsumer vc = buffers.getBuffer(RenderType.entitySolid(TEXTURE));
 		pose.pushPose();
 		model.head.translateAndRotate(pose);
-		brim.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
+		brim.render(pose, buffers.getBuffer(RenderType.entitySolid(TEXTURE)), light, OverlayTexture.NO_OVERLAY);
 		pose.popPose();
-		pose.pushPose();
-		model.body.translateAndRotate(pose);
-		pose.translate(0.0F, 0.0F, 0.15F);
-		pose.mulPose(Axis.XP.rotationDegrees(swing));
-		pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-		cape.y = 0.0F;
-		cape.z = 0.0F;
-		poseTails(swing, age);
-		cape.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
-		pose.popPose();
-	}
-
-	/**
-	 * The tails' hinges for this frame. In the cape's space (turned 180 degrees) -z is away from his back, so a negative xRot trails a
-	 * box back; +zRot swings a box's bottom toward -x, the left tail's side. {@code swing} is vanilla's cape tilt (6 at rest).
-	 */
-	private static void poseTails(float swing, float age) {
-		float move = Mth.clamp((swing - 6.0F) / 60.0F, 0.0F, 1.0F); // 0 standing .. 1 running
-		float sway = Mth.sin(age * 0.09F) * 1.5F;
-		float flare = 7.0F + 6.0F * move;
-		float trail = 1.5F + 12.0F * move;
-		float flutter = Mth.sin(age * 0.13F) * (1.0F + 3.0F * move);
-		leftTail.zRot = (flare + sway) * Mth.DEG_TO_RAD;
-		rightTail.zRot = (-flare + sway) * Mth.DEG_TO_RAD;
-		leftTail.xRot = -(trail + flutter) * Mth.DEG_TO_RAD;
-		rightTail.xRot = -(trail - flutter) * Mth.DEG_TO_RAD;
-		float bend = (2.0F + 8.0F * move) * Mth.DEG_TO_RAD;
-		leftMid.xRot = rightMid.xRot = -bend;
-		leftTip.xRot = rightTip.xRot = -bend * 1.2F;
-		leftMid.zRot = 4.0F * Mth.DEG_TO_RAD;
-		rightMid.zRot = -4.0F * Mth.DEG_TO_RAD;
-		leftTip.zRot = 5.0F * Mth.DEG_TO_RAD;
-		rightTip.zRot = -5.0F * Mth.DEG_TO_RAD;
+		CapeCloth.Look look = CLOTH.look.reset();
+		look.pinZ = 0.185f;
+		look.collar = false;
+		CLOTH.render(who, model, pose, buffers.getBuffer(RenderType.entityCutoutNoCull(CLOTH_TEXTURE)), light, partial, CapeFabrics.GYRO);
 	}
 }

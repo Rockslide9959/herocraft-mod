@@ -97,9 +97,9 @@ helper in `BackpackLayer` (no per-layer magic numbers):
 
 Moved outside the bag:
 
-- **Capes / cloaks** hang from the bag's top outer edge, in the body's frame (so crouching or any body pose carries them), swing clamped
-  at `CAPE_MIN_SWING`, side sway x0.6: `FlowingCapeLayer` (Superman, Sentry, Shazam, Thor, Vision, Raven, Doctor Fate; the collar
-  runs from the shoulders up over the lid and handle, `drawBagCollar`), `MoonKnightCapeLayer` (hood too; Cape Block scales wider and
+- **Capes / cloaks** hang from the bag's top outer edge, in the body's frame (so crouching or any body pose carries them). Since v0.18.11
+  they are cloth that slides over the bag's outer face (`CapeCloth.Look.bag`, `docs/CAPE_PHYSICS_REFERENCE.md`): `FlowingCapeLayer` (Superman, Sentry, Shazam, Thor, Vision, Raven, Doctor Fate; the collar
+  runs from the shoulders up over the lid and handle), `MoonKnightCapeLayer` (hood too; Cape Block scales wider and
   deeper so its folds wrap round the bag; the glide webbing sits `capePivotZ` behind the limbs), `GyroCapeLayer`.
 - **Raven's hood** (`RavenAuraLayer`): its back stops above the lid and handle (y -1.9) instead of reaching the neck.
 - **Wings** mount on the bag's outer face: vanilla elytra (`BackpackElytraMixin`, ModifyArg on the 0.125 translate), Falcon's Wing Pack

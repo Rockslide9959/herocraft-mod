@@ -23,6 +23,11 @@ public class VisionCapeLayer extends FlowingCapeLayer {
 	}
 
 	@Override
+	protected com.projecthero.mod.cloth.ClothFabric fabric(AbstractClientPlayer player) {
+		return com.projecthero.mod.client.render.CapeFabrics.VISION;
+	}
+
+	@Override
 	protected boolean wearsCape(AbstractClientPlayer player) {
 		return VisionSuitLayer.suitShows(player);
 	}
@@ -30,11 +35,6 @@ public class VisionCapeLayer extends FlowingCapeLayer {
 	@Override
 	protected ResourceLocation texture(AbstractClientPlayer player) {
 		return TEXTURE;
-	}
-
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return Vision.isFlying(player) || Vision.diving(player) || Vision.dashing(player);
 	}
 
 	@Override

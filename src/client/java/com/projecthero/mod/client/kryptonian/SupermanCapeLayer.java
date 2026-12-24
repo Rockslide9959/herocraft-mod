@@ -41,8 +41,4 @@ public class SupermanCapeLayer extends FlowingCapeLayer {
 		return TEXTURE;
 	}
 
-	@Override
-	protected boolean isFlying(AbstractClientPlayer player) {
-		return SupermanSuit.capeInWind(player);
-	}
 }
