@@ -356,6 +356,8 @@ public final class GreenLanternAbilityManager {
 			}
 		}
 
+		com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.sync(player); // v0.18.11: construct points in use
+
 		if (player.tickCount % 20 == 0) {
 			float now = GreenLanternEnergy.get(player);
 			Float previous = LAST_CHARGE_CHECK.put(player.getUUID(), now);

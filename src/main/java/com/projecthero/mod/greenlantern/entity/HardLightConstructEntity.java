@@ -81,6 +81,8 @@ public class HardLightConstructEntity extends Entity {
 	public int homingId = -1;
 	public int nextHitTick;
 	public boolean returning;
+	/** v0.18.11: Chain Snare -- the game time of the cast, so every chain of one cast counts as one construct. */
+	public long castId;
 	public final Set<Integer> hit = new HashSet<>();
 
 	public HardLightConstructEntity(EntityType<? extends HardLightConstructEntity> type, Level level) {

@@ -436,6 +436,9 @@ public final class GreenLanternSurvival {
 			sound(p.serverLevel(), p.position(), SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.4f);
 			return;
 		}
+		if (!com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.hasRoom(p, ConstructType.SCAFFOLD_TOWER)) {
+			return; // v0.18.11: the construct limit
+		}
 		ServerLevel level = p.serverLevel();
 		BlockHitResult hit = AbilityHelpers.raycastBlock(p, GreenLanternConfig.SCAFFOLD_RANGE);
 		if (hit.getType() == HitResult.Type.MISS) {

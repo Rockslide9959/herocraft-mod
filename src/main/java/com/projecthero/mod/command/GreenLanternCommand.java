@@ -95,12 +95,12 @@ public final class GreenLanternCommand {
 
 	private static int status(CommandContext<CommandSourceStack> c, ServerPlayer target) {
 		GreenLanternState s = GreenLantern.state(target);
-		// v0.11.7: no more generic construct-slot cap to report against -- just the raw active weight.
 		c.getSource().sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
-				"Green Lantern: %s | charge %.0f/%.0f | suited %s | rank %d (%d XP) | constructs %d",
+				"Green Lantern: %s | charge %.0f/%.0f | suited %s | rank %d (%d XP) | construct points %d/%d",
 				s.hasPower, s.ringCharge, com.projecthero.mod.greenlantern.GreenLanternRanks.maxCharge(target), s.suited,
 				com.projecthero.mod.greenlantern.GreenLanternRanks.rankFor(s.willpowerXp), s.willpowerXp,
-				GreenLanternConstructs.activeWeight(target.getUUID()))), false);
+				com.projecthero.mod.greenlantern.construct.GreenLanternConstructLimit.used(target),
+				com.projecthero.mod.greenlantern.GreenLanternConfig.CONSTRUCT_POINTS)), false);
 		return 1;
 	}
 }

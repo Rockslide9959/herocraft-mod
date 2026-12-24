@@ -7,6 +7,68 @@ combat and shielding. Package: `com.projecthero.mod.greenlantern` (+ `.data`, `.
 `.construct`, `.worldgen`). Modelled on Max Steel's file layout (the most structurally complete
 existing Hero-Tier power) — see `MAXSTEEL_REFERENCE.md` for the sibling doc.
 
+## v0.18.11 balance: cooldowns, six construct points, attack costs x3
+
+The user: "Green lantern needs to be balanced" and "Okay do green lantern balances 1, 2 and 4 ... his damage is good for now".
+**No damage number changed.** Numbers live in `GreenLanternConfig`; points in `ConstructType#points()`.
+
+**Points.** A Lantern has `GreenLanternConfig.CONSTRUCT_POINTS` (6). `construct/GreenLanternConstructLimit` counts them **live**
+from what is out (block / marker constructs, chains / pads / the warrior, the arsenal's lasting entities, the tower, the drone, the
+mech) - nothing is stored, so points can't leak. `hasRoom` runs after the toggle / recall paths and before any target check or
+payment, so putting something away always works and a refusal costs nothing; an older construct is never removed. A second Emerald
+Warrior replaces the first, so the first one's points count as free. A Chain Snare is one construct per cast (`castId`). The old
+`TURRET_MAX_LIVE` is gone (the points allow 3); `TRAP_MAX_LIVE` and `PAD_MAX_LIVE` (3 each) stay.
+
+**Mech.** It needs all six: refused, with nothing spent, while anything that holds points is out. While it is piloted nothing that
+costs points can be shaped; free constructs, its weapons and its combos still work.
+
+**Cooldowns.** One per construct, started only by a use that was paid for (Cannon / Bow: when the shot goes off). The Fighter Jet and
+Emerald Dragon start theirs when they are gone, whatever ended them (timer, dry ring, N, death, logout, world change).
+`GreenLanternConstructs.fullCooldown / cooldownRemainingFor` serve the HUD, the Construct Menu and the Guidebook.
+
+**Client.** `ModAttachments.GREEN_LANTERN_POINTS` (`data/GreenLanternPoints`: points used + which constructs are out and only
+toggle) feeds the HUD's Points meter, the menu's header, pips and detail panel.
+
+**Cost checks.** `GreenLanternEnergy.canAfford` counts the Oath and the rank discount (Cannon / Bow use it before forming);
+`refund` gives back exactly what `spend` took (it ignored both before).
+
+| Construct | Points | Charge old -> new | Upkeep /s old -> new | Cooldown old -> new |
+|---|---|---|---|---|
+| Boxing Glove | 0 | 45 -> 135 | - | none -> 5 s |
+| Emerald Bow | 0 | 35 -> 105 | - | none -> 4 s |
+| Wrecking Ball | 0 | 55 -> 165 | - | none -> 6 s |
+| Bear Trap | 1 | 30 -> 90 | - | none -> 5 s |
+| Fly Swatter | 0 | 60 -> 180 | - | none -> 8 s |
+| Catapult | 0 | 65 -> 195 | - | none -> 9 s |
+| Bulldozer | 0 | 60 -> 180 | - | none -> 9 s |
+| Emerald Cannon | 0 | 50-90 -> 150-270 | - | none -> 10 s |
+| Emerald Tentacles | 0 | 80 -> 240 | - | none -> 15 s |
+| Med Bay | 2 | 90 | 5 | none -> 20 s |
+| Fighter Jet | 3 | 100 -> 300 | 4 -> 12 | none -> 30 s after it ends |
+| Emerald Dragon | 3 | 120 -> 360 | 5 -> 15 | none -> 40 s after it ends |
+| Emerald Warrior | 3 | 120 -> 360 | 3 -> 9 | 40 s |
+| Sentry Turret | 2 | 20 -> 60 | 1 -> 3 | 20 s after it ends |
+| Chain Snare | 2 per cast | 70 -> 210 | 4 -> 12 per foe | 18 s |
+| Battering Ram | 0 | 20 -> 60 | - | 4 s |
+| Buzzsaw | 0 | 35 -> 105 | - | 6 s |
+| Anvil Drop | 0 | 60 -> 180 | - | 12 s |
+| Energy Blade | 1 | 0 | 2 -> 6 (while on) | - |
+| Emerald Mace | 1 | 0 | 2 -> 6 | - |
+| Sniper Rifle | 1 | 20 -> 60, shot 25 -> 75 | 1 -> 3 | 1 s a shot |
+| Containment Cage | 2 | 20 | 1 | - |
+| Wall | 1 | 20 | 1 | 5 s after it ends |
+| Platform, Bridge, Stair/Ramp | 1 | 20 | 1 | - |
+| Scaffold Tower | 1 | 30 | 1.5 | - |
+| Launch Pad | 1 | 20 | - | - |
+| Atmosphere Bubble | 1 | 90 | 7 | - |
+| Carry Platform (every form) | 1 | 20 (Car 40, Jet 60) | 1 / 2 / 3 | - |
+| Hard-Light Drone | 1 | 80 | 2 | - |
+| Mining Drill, Lantern Light, Tool Kit, Chest, Item Net, Tunneller, Gateway, Rescue Tether, Grappling Claw, Mirror Shield | 0 | unchanged | unchanged | unchanged |
+| Hard-Light Mech | 6 | 1500 | 15 | unchanged |
+
+Ring moves that are not constructs (Ring Bolt, Beam, Fist, Hammer, Blast Wave, Gatling, Missile Barrage, Giant Hand), flight and the
+shields were not touched. Tests: `GreenLanternBalanceV01811GameTests`.
+
 ## Slot mapping (deviates from a literal R/G/H/Z/X/C reading)
 
 The mod has exactly six universal ability slots — `AbilitySlot`: R (Primary/slot 1), G
