@@ -24,7 +24,7 @@ Added in v0.14.8. Every number is a static final in `KryptonianConfig`.
 
 Client: `KryptonianHud` (mono style, Hairline bars only), `flight/DirectionalFlight` + `mixin/DirectionalFlightTravelMixin`
 (v0.14.16 shared directional flight, local player), `KryptonianBeamRenderer` (heat vision; since v0.17.5 drawn by the shared `eyebeam/EyeBeamFx` look, see `EYE_BEAMS_REFERENCE.md`),
-`KryptonianPose` (from `HumanoidModelMixin`), `mixin/KryptonianXRayGlowMixin` (per-viewer outlines),
+`KryptonianPose` (from `HumanoidModelMixin`; flight pose since v0.18.11: see below), `mixin/KryptonianXRayGlowMixin` (per-viewer outlines),
 `KryptoniteMeteorRenderer` (a tumbling 2x kryptonite-ore block + vanilla fire overlay). `FlightPoseHelper` counts
 Kryptonian flight as hero flight (body lean); the double-tap is in `ProjectHeroModClient.handleDoubleJump`.
 
@@ -155,3 +155,14 @@ FlightPoseHelper, HumanoidModelMixin, ProjectHeroModClient (init + double-tap), 
 ## v0.18.7 S tier: natural diamond armour
 
 Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").
+
+## v0.18.11: the Heat Vision look and Shazam's flight
+
+- **Heat Vision** looks like the user's reference video: `EYE_BEAMS_REFERENCE.md`, "the solid beam". Damage, range, cost and keys unchanged.
+- **Flight** (user: "give him the same flying animations as shazam"): sprint-flying puts both fists out in front, body flat, and in first
+  person both fists rise into view. `client/flight/FistsForwardFlight` holds the blend, the pose and the first-person hands, moved out of
+  `ShazamPose` unchanged; each power has its own instance. The old one-fist-forward pose is gone, cruising included. Hover, cruise,
+  backwards, sideways, take-off, boost and landing already came from the same shared lean and `FlightFeel.KRYPTONIAN` as Shazam's.
+- First person: `mixin/ItemInHandRendererKryptonianMixin` (a held item dips away, then the fists rise; a move lowers the fists).
+- Moves are applied after the flight pose, so they win and blend back; the held Freeze Breath pose now eases in and out over 3 ticks.
+- Harness: `scratchpad/SupermanFilmHarness.v01811.java.txt`, films `scratchpad/superman_film_v01811.js`, in `docs/screenshots/v0.18.11/superman/`.

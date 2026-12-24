@@ -414,7 +414,8 @@ public final class KryptonianAbilities {
 					KryptonianConfig.HEAT_DAMAGE, 0.0, 0.0, true, AbilityHelpers.fire(p)));
 			target.igniteForSeconds(KryptonianConfig.HEAT_FIRE_SECONDS);
 		}
-		if (age % KryptonianConfig.HEAT_HIT_INTERVAL == 0) {
+		if (age % KryptonianConfig.HEAT_HIT_INTERVAL == 0 && eye.distanceToSqr(end) > 6.25
+				&& (target != null || bhr.getType() == HitResult.Type.BLOCK)) { // v0.18.11: not right in his face, and not in empty air
 			level.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 4, 0.15, 0.15, 0.15, 0.02);
 			level.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 2, 0.1, 0.1, 0.1, 0.01);
 		}
