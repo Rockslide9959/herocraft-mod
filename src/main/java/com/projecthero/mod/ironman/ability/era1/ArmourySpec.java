@@ -36,9 +36,11 @@ public final class ArmourySpec {
 	public static final String W_BLADES = "imw_blades";
 	/** v0.17.7 (user: "Mark 7: add shoulder miniguns to the weapon wheel please"). */
 	public static final String W_MINIGUNS = "imw_shoulder_miniguns";
+	/** v0.18.11 Mk XIII Leviathan: four homing torpedoes ({@code EraThreeLeviathan.torpedoFan}). */
+	public static final String W_TORPEDOES = "imw_torpedo_fan";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
-			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS);
+			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS, W_TORPEDOES);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -233,6 +235,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 16f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
 				90f, 7f, 9f, 0f));
+		// MARK 13 LEVIATHAN: the deep sea; its four rockets are the Torpedo Fan (14 each)
+		put(new Spec("mark_13", "im13",
+				17f, 10, 12f,
+				11f, s(8), 28f,
+				20f, s(3), 24f,
+				24f, s(6), 18f,
+				UnibeamKind.VENTED, 17f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_TORPEDOES, W_LASERS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
+				120f, 7f, 14f, 15f));
 	}
 
 	private ArmourySpec() {

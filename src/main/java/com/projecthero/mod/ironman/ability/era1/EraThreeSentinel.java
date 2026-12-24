@@ -138,6 +138,7 @@ public final class EraThreeSentinel {
 			PLAYERS.remove(handler.getPlayer().getUUID());
 			EraThreeMarks.forget(handler.getPlayer().getUUID());
 			EraThreeWraith.forget(handler.getPlayer().getUUID());
+			EraThreeLeviathan.forget(handler.getPlayer().getUUID());
 		});
 		AegisDomeEntity.initialize();
 	}

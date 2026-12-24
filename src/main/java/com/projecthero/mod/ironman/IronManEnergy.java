@@ -272,7 +272,8 @@ public final class IronManEnergy {
 		// v0.17.7 (user): the Mk VIII's Solar Cells -- x2 in sunlight, x0.5 at night (1 for every other suit)
 		addEnergy(player, suit.id(), gantry ? GANTRY_CHARGE_PER_SECOND
 				: suit.energyRegenPerSecond() * (com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.SUIT.equals(suit.id())
-						? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f));
+						? com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.solarMultiplier(player) : 1f)
+						* com.projecthero.mod.ironman.ability.era1.EraThreeCommon.regenFactor(player, suit.id())); // v0.18.11
 		if (gantry) {
 			float max = suit.maxIntegrity();
 			float cur = integrity(player, suit.id());

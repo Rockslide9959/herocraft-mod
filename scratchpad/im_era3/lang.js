@@ -66,7 +66,31 @@ Object.assign(ADD,names('mark_12','XII','Wraith'),{
 });
 for(const [k,v] of Object.entries({no_room:'No room behind it',backstab:'Backstab!',blackout:'Blackout: %s frozen',cloak_on:'Full Cloak on: %s lost sight of you',cloak_off:'Full Cloak off',
  cloak_broken:'Seen! Cloak back in %s s',net:'Ghost Net: %s marked',net_none:'No enemies within 40 blocks',jammed:'EMP! Suit systems down'})) ADD['message.projecthero.ironman.e3mk12.'+k]=v;
-const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16}};
+// ---- Mk XIII Leviathan
+Object.assign(ADD,names('mark_13','XIII','Leviathan'),{
+'entity.projecthero.iron_man_tidal_wall':'Tidal Wall',
+'screen.projecthero.ironman_comic.special.mark_13':'The deep sea: a wave that carries enemies off, a hook that drags them under, and a water patrol in Sentry Mode',
+'projecthero.guide.iron_man.step.mark_13':'Develop the Mk XIII Leviathan (Arc Reactor Mk3, AI Core, Pressure Hull)',
+'projecthero.guide.iron_man.mark_13.body':'The LEVIATHAN armour, built for the deep sea: fast and clear-sighted under water, where its hull mends itself, and still able to bring the sea with it on land.',
+[O+'e3mk13_hydro_claw']:'Hydro Claw',[G+'e3mk13_hydro_claw']:'Grab and crush the target you look at (6 blocks) for 26. 25% more if you or it are in water.',
+[O+'e3mk13_tidal_wall']:'Tidal Wall',[G+'e3mk13_tidal_wall']:'A wave 9 blocks wide rolls 20 blocks ahead: 38 damage, and it carries enemies along. It leaves no water behind.',
+[O+'e3mk13_riptide_surge']:'Riptide Surge',[G+'e3mk13_riptide_surge']:'Rush 20 blocks in water, 10 on land: 18 damage, and enemies you hit are dragged along.',
+[O+'e3mk13_undertow']:'Undertow',[G+'e3mk13_undertow']:'Hook a target within 24 blocks for 24 damage. In water it is dragged 12 blocks down; on land it is lifted and slammed.',
+[O+'e3mk13_deep_sonar']:'Deep Sonar',[G+'e3mk13_deep_sonar']:'Tap C: shows you every creature within 48 blocks for 12 s. Enemies in water take 8 damage and are stunned for 2 s.',
+[O+'e3mk13_reactor_overload']:cur[O+'e3mk11_reactor_overload'],[G+'e3mk13_reactor_overload']:cur[G+'e3mk11_reactor_overload'],
+[O+'imw_torpedo_fan']:'Torpedo Fan',[G+'imw_torpedo_fan']:'V: four torpedoes, 14 each, that home in on the enemies in front of you. Full speed under water.',
+'screen.projecthero.weapon_wheel.desc.armoury.imw_torpedo_fan':'4 homing torpedoes','hud.projecthero.ironman.armoury.tag.imw_torpedo_fan':'TORP',
+[P+'move.mark_13_sentry.desc']:'Hold Shift+C for half a second: you step out and the Leviathan stands guard. In Stay, with water nearby, it swims a 24-block circle round its post, fires homing torpedoes (16 every 3 s) and drags enemies in the water within 10 blocks under (8 a second). On dry land it holds its spot with a Repulsor Blast (17). It stops for you when you come within 5 blocks.',
+[P+'mark_13.lore']:'The LEVIATHAN armour, built for the deep sea and the fights around it. It wears the Mk VI body for now.',
+[P+'mark_13.passive']:'DEEP DIVER: you see clearly and dig at full speed under water, fly 24 blocks a second there (40 sprinting), and the hull repairs 10 integrity a second. Lightning does 50%% more to it, and after 5 minutes on dry land its reactor refills at half speed until you touch water.',
+[P+'mark_13.obtain']:'Fabricate it at the Stark Workbench (Era III tab) with a Mk XIII Leviathan Blueprint, which unlocks once the whole Mk XII Wraith is built (Arc Reactor Mk3, AI Core, Pressure Hull).',
+[P+'mark_13.wear']:cur[P+'mark_11.wear'],
+[P+'mark_13.tips']:'Fight next to water: Hydro Claw hits harder there and your hull mends itself. Send the Tidal Wall at a crowd by a cliff. Park it by a dock or an ocean monument to clear the water.',
+'projecthero.jei.ironman_mark_13':'Mk XIII Leviathan armour: the deep sea. Repulsor Blast 17, hold R for 20 + 20, Shift+R a 10-shot Barrage (11 each), G Hydro Claw 26, Shift+G Tidal Wall 38, Z Arm Rocket 24, Shift+Z a vented Unibeam (17 every 0.5 s), X Riptide Surge 18, Shift+X Undertow 24, C Deep Sonar. Torpedo Fan on the weapon wheel.',
+'projecthero.jei.ironman_mark_13.sentry':'Hold Shift+C: Sentry Mode. In Stay near water it swims round its post, fires torpedoes and drags enemies under.',
+});
+for(const [k,v] of Object.entries({sonar:'Deep Sonar: %s found, %s stunned',dried_out:'Dried out: the reactor refills at half speed until you touch water',wet_again:'Back in the water: reactor at full speed'})) ADD['message.projecthero.ironman.e3mk13.'+k]=v;
+const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16},mark_13:{x:'im13',r:17,c:20,b:11,a:24,u:17}};
 for(const s in suits){const d=suits[s]; for(const k of ['repulsor','charged','barrage','arm_rocket','unibeam','weapon','wheel']){ ADD[O+d.x+'_'+k]=cur[O+'im7_'+k];
  let g=cur[G+'im7_'+k]; g=k==='repulsor'?g.replace(', 17 to',', '+d.r+' to'):k==='charged'?g.replace('19 each (38',d.c+' each ('+2*d.c):k==='barrage'?g.replace('12 each',d.b+' each'):k==='arm_rocket'?g.replace(/: 20 to/,': '+d.a+' to'):k==='unibeam'?g.replace('then 17 every','then '+d.u+' every'):g; ADD[G+d.x+'_'+k]=g; }}
 const CHANGE={'message.projecthero.ironman.sentry.drained':'Sentry suit out of energy -- powered down'};

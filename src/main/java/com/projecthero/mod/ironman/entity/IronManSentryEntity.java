@@ -330,6 +330,8 @@ public class IronManSentryEntity extends Entity {
 	private int quietTicks;
 	/** v0.18.11 Era III: ticks until its own job (the Sentinel's dome) is ready again. */
 	private int jobCooldown;
+	/** v0.18.11: where a suit in Stay was left -- what the Leviathan swims round and the Starbound hovers over. */
+	private Vec3 post;
 	/** v0.16.7 (user) Era II: standing in a Hulkbuster drop crate (plain right-click steps in, no auto-defend). */
 	private boolean crated;
 	/** v0.16.7 (user): game time a wrecked Hulkbuster reboots at (0 = not wrecked); saved as ticks left. */
@@ -2369,6 +2371,14 @@ public class IronManSentryEntity extends Entity {
 	 * 1.5 s, a Pulse Bolt every 4 s at a target past 8 blocks, a punch up close (EraOneMk7Moves). Never the owner / squad / pets.
 	 */
 	private void tickCenturion(ServerLevel level, ServerPlayer owner, int mode) {
+		if (mode != REGULAR) {
+			post = null;
+		} else if (post == null || post.distanceToSqr(position()) > 64 * 64) {
+			post = position();
+		}
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && tickCount % 5 == 0) {
+			com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.sentryDrag(this, owner, tickCount % 20 == 0); // v0.18.11: enemies in the water round it are pulled under
+		}
 		boolean wraith = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
 		if (!wraith) {
 			updateLight(level);
@@ -2392,7 +2402,9 @@ public class IronManSentryEntity extends Entity {
 			} else if (retarget || distanceTo(target) > stayRange()) {
 				target = pickStayTarget(level, owner);
 			}
-			walk(Vec3.ZERO); // Stay: it holds its spot
+			if (!(com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && patrolWater(level, owner))) {
+				walk(Vec3.ZERO); // Stay: it holds its spot
+			}
 		} else {
 			if (holdFire) {
 				target = hurtOwner(owner);
@@ -2417,6 +2429,69 @@ public class IronManSentryEntity extends Entity {
 			} finally {
 				com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = false;
 			}
+		}
+	}
+
+	/**
+	 * v0.18.11 Mk XIII Leviathan: swims a circle round its post while there is water there (smaller where the water is), and waits for its
+	 * owner when they come close. False = no water, it stands on land.
+	 */
+	private boolean patrolWater(ServerLevel level, ServerPlayer owner) {
+		if (distanceTo(owner) < 5.0 && isInWater()) {
+			swim(position(), owner.position());
+			return true;
+		}
+		double ang = level.getGameTime() * 0.028;
+		for (double r = com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.PATROL_RADIUS; r >= 3.0; r -= 3.0) {
+			Vec3 at = waterAt(level, post.x + Math.cos(ang) * r, post.z + Math.sin(ang) * r);
+			if (at != null) {
+				swim(at, null);
+				return true;
+			}
+		}
+		if (isInWater()) {
+			Vec3 at = waterAt(level, post.x, post.z);
+			swim(at == null ? post : at, null);
+			return true;
+		}
+		return false;
+	}
+
+	/** A spot to swim at in this column, up to three blocks under the surface; null = no water near the post's height. */
+	private Vec3 waterAt(ServerLevel level, double x, double z) {
+		BlockPos.MutableBlockPos p = BlockPos.containing(x, post.y + 3, z).mutable();
+		for (int i = 0; i < 16; i++, p.move(0, -1, 0)) {
+			if (level.isLoaded(p) && level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) {
+				double y = p.getY();
+				for (int d = 0; d < 3 && level.getFluidState(p.move(0, -1, 0)).is(net.minecraft.tags.FluidTags.WATER); d++) {
+					y = p.getY();
+				}
+				return new Vec3(x, y, z);
+			}
+		}
+		return null;
+	}
+
+	private void swim(Vec3 to, Vec3 face) {
+		flying = true;
+		setNoGravity(true);
+		Vec3 d = to.subtract(position());
+		Vec3 want = d.lengthSqr() < 0.04 ? Vec3.ZERO : d.normalize().scale(Math.min(0.45, d.length()));
+		if (horizontalCollision) {
+			want = new Vec3(want.x, Math.max(want.y, 0.3), want.z);
+		}
+		Vec3 vel = getDeltaMovement().lerp(want, 0.25);
+		setDeltaMovement(vel);
+		move(MoverType.SELF, vel);
+		if (target == null) {
+			if (face != null) {
+				faceTowards(face);
+			} else if (vel.horizontalDistanceSqr() > 0.0025) {
+				faceTowards(position().add(vel.x, 0, vel.z));
+			}
+		}
+		if (tickCount % 3 == 0 && isInWater()) {
+			((ServerLevel) level()).sendParticles(net.minecraft.core.particles.ParticleTypes.BUBBLE, getX(), getY() + 0.6, getZ(), 3, 0.2, 0.3, 0.2, 0.02);
 		}
 	}
 
@@ -2457,6 +2532,10 @@ public class IronManSentryEntity extends Entity {
 			boltCooldown = d.rocketTicks();
 			fireCooldown = MIN_SHOT_COOLDOWN;
 			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.9f, 1.3f);
+		} else if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && (isInWater() || t.isInWater())) {
+			com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.sentryTorpedo(owner, shoulders, t); // v0.18.11 Mk XIII: torpedoes wherever there is water
+			fireCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SENTRY_TORPEDO_TICKS;
+			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.8f, 0.8f);
 		} else {
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, 0);
 			for (ServerPlayer viewer : level.players()) {
@@ -3309,6 +3388,7 @@ public class IronManSentryEntity extends Entity {
 		setMode(tag.getInt("Mode"));
 		setOpen(tag.getBoolean("Open"));
 		crated = tag.getBoolean("Crated");
+		post = tag.contains("PostY") ? new Vec3(tag.getDouble("PostX"), tag.getDouble("PostY"), tag.getDouble("PostZ")) : null; // v0.18.11
 		int wreckLeft = tag.getInt("WreckTicks"); // v0.16.7 (user)
 		wreckUntil = wreckLeft > 0 ? level().getGameTime() + wreckLeft : 0L;
 		getEntityData().set(WRECKED, wreckLeft > 0);
@@ -3345,6 +3425,11 @@ public class IronManSentryEntity extends Entity {
 		tag.putInt("Mode", prevMode >= 0 ? prevMode : mode()); // v0.15.15: an auto-defend saves the mode it came from
 		tag.putBoolean("Open", isOpen());
 		tag.putBoolean("Crated", crated);
+		if (post != null) { // v0.18.11
+			tag.putDouble("PostX", post.x);
+			tag.putDouble("PostY", post.y);
+			tag.putDouble("PostZ", post.z);
+		}
 		if (wreckUntil > 0L) {
 			tag.putInt("WreckTicks", Math.max(1, wreckTicksLeft())); // v0.16.7 (user)
 		}

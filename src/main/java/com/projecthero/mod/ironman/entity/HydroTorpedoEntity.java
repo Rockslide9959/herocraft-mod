@@ -54,6 +54,8 @@ public class HydroTorpedoEntity extends IronManMissileEntity {
 	private int age;
 	private boolean spent;
 	private LivingEntity struck;
+	/** v0.18.11 (Mk XIII): what it turns after; null = a straight run. */
+	private LivingEntity chase;
 
 	public HydroTorpedoEntity(EntityType<? extends HydroTorpedoEntity> type, Level level) {
 		super(type, level);
@@ -75,6 +77,12 @@ public class HydroTorpedoEntity extends IronManMissileEntity {
 		t.setDeltaMovement(dir.scale(wet ? EraOneMk4Moves.MISSILE_WATER_SPEED : EraOneMk4Moves.MISSILE_AIR_SPEED));
 		t.face(dir);
 		return t;
+	}
+
+	/** v0.18.11 (Mk XIII): turns after {@code t}; it then holds its speed in the air too. */
+	public HydroTorpedoEntity homing(LivingEntity t) {
+		chase = t;
+		return this;
 	}
 
 	private void face(Vec3 dir) {
@@ -103,7 +111,13 @@ public class HydroTorpedoEntity extends IronManMissileEntity {
 		age++;
 		Vec3 v = getDeltaMovement();
 		boolean wet = isInWater() || level().getFluidState(blockPosition()).is(FluidTags.WATER);
-		if (v.lengthSqr() > 1.0e-6) {
+		if (chase != null && chase.isAlive() && v.lengthSqr() > 1.0e-6) {
+			Vec3 to = chase.position().add(0, chase.getBbHeight() * 0.5, 0).subtract(position());
+			Vec3 dir = to.lengthSqr() < 1.0e-4 ? v.normalize() : v.normalize().lerp(to.normalize(), 0.22).normalize();
+			setDeltaMovement(dir.scale(wet ? EraOneMk4Moves.MISSILE_WATER_SPEED : EraOneMk4Moves.MISSILE_AIR_SPEED));
+			face(dir);
+			hurtMarked = true;
+		} else if (v.lengthSqr() > 1.0e-6) {
 			if (wet) {
 				setDeltaMovement(v.normalize().scale(EraOneMk4Moves.MISSILE_WATER_SPEED)); // a straight run, no drag
 			} else {

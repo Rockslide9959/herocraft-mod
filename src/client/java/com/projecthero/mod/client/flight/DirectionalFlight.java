@@ -275,6 +275,10 @@ public final class DirectionalFlight {
 				return com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterFlightTune(suit, waterSprint,
 						waterSprint && com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.waterBoosting(player));
 			}
+			// v0.18.11 Mk XIII Leviathan: 24 b/s under water, 40 sprinting
+			if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suit.id()) && player.isInWater()) {
+				return com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.waterFlightTune(suit, sprint && suit.sprintFlight());
+			}
 			// the short bursts (the old supersonic boost x2, the Mk III Jet Boost x1.8) never stack on the flight boost
 			long now = player.level().getGameTime();
 			boolean suitSprint = sprint && suit.sprintFlight();

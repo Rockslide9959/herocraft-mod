@@ -149,6 +149,7 @@ public final class IronManDamage {
 		factor *= com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.incomingFactor(player, suit, source);
 		// v0.18.11 Mk XI Sentinel: Guard Plating (front x0.8, behind x1.2) and Guardian's Challenge (x0.7)
 		factor *= com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.incomingFactor(player, suit, source);
+		factor *= com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.incomingFactor(player, suit, source); // v0.18.11 Mk XIII: lightning x1.5
 		// v0.16.7 (user): a working Hulkbuster takes the whole hit itself, like a Titan Shifter's Titan (HulkbusterShield)
 		if (HulkbusterShield.take(player, suit, source, scaled * factor)) {
 			IronManIntegrity.markCombat(player);

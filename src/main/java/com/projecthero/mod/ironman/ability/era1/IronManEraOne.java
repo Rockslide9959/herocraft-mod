@@ -106,6 +106,7 @@ public final class IronManEraOne {
 			EraTwoHulkbusterMoves.init(); // v0.17.7 (user-approved): the Hulkbuster's own moveset
 			EraThreeSentinel.init(); // v0.18.11: the Mk XI Sentinel
 			EraThreeWraith.init(); // v0.18.11: the Mk XII Wraith
+			EraThreeLeviathan.init(); // v0.18.11: the Mk XIII Leviathan
 			IronManArmoury.init(); // v0.17.7 (user): the unified kit shared by the Mk 2, 3, 6, 7, 8 and 9
 			ArmouryMelee.init(); // v0.17.7 (user): the unified kit's new close-combat moves
 		}

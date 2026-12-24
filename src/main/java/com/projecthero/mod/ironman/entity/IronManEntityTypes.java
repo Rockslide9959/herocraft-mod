@@ -64,6 +64,16 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_aegis_dome"));
 
+	/** v0.18.11: the Mk XIII Leviathan's Tidal Wall (drawn only, never saved). */
+	public static final EntityType<TidalWallEntity> TIDAL_WALL = register("iron_man_tidal_wall",
+			EntityType.Builder.<TidalWallEntity>of(TidalWallEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_tidal_wall"));
+
 	/** v0.17.7: an ejected Hulkbuster part, blown off the suit (fades after 30 s, never saved). */
 	public static final EntityType<HulkbusterDebrisEntity> HULKBUSTER_DEBRIS = register("hulkbuster_debris",
 			EntityType.Builder.<HulkbusterDebrisEntity>of(HulkbusterDebrisEntity::new, MobCategory.MISC)

@@ -103,7 +103,8 @@ public class FogRendererMixin {
 		// render distance itself (its full water vision brightens it too, BeastBoyWaterVisionMixin)
 		if (camera.getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER
 				&& camera.getEntity() instanceof net.minecraft.world.entity.player.Player hydro
-				&& com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.clearWaterVision(hydro)) {
+				&& (com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.clearWaterVision(hydro)
+						|| com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.clearWaterVision(hydro))) {
 			RenderSystem.setShaderFogStart(farPlaneDistance * 0.85f);
 			RenderSystem.setShaderFogEnd(farPlaneDistance);
 			return;

@@ -54,7 +54,7 @@ public class IronManWraithGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "wraith_blackout") // alone: the EMP reaches 14 blocks, with PvP on
 	public void blackoutFreezesMobsAndShutsEnemySuitsDown(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		Mob m = mob(h, p.position().add(2, 0, 3));
@@ -98,7 +98,7 @@ public class IronManWraithGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200, batch = "wraith_cloak") // alone: other tests clear every suit state mid-way
 	public void cloakHidesAndTheFirstHitOutOfItCounts(GameTestHelper h) {
 		ServerPlayer p = suited(h, SUIT);
 		Mob m = mob(h, p.position().add(0, 0, 5));
