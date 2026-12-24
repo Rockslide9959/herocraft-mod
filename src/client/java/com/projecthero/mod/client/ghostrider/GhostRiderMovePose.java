@@ -310,6 +310,33 @@ public final class GhostRiderMovePose {
 			f(23, -34, -10, 0, -0.06f, 0.2f, -0.1f, -34, -10, 0, -0.06f, 0.2f, -0.1f), f(30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
 
 	/** What the local player's own arms do, or null (nothing of his is running). */
+	/** The change: both arms up to watch the leather come round them, either side of a burning face, coiled, flung out. */
+	private static final float[][] FP_CHANGE = {
+			f(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.25f, 0), f(9, -20, 20, 0, 0.1f, 0.16f, -0.1f, -18, 24, 0, 0.08f, 0.12f, -0.1f),
+			f(24, -28, 26, 24, 0.14f, 0.2f, -0.14f, -24, 28, -10, 0.1f, 0.18f, -0.14f), f(42, -24, 22, -18, 0.12f, 0.2f, -0.12f, -28, 26, 24, 0.12f, 0.2f, -0.12f),
+			f(52, -46, 4, 0, -0.06f, 0.3f, -0.05f, -46, 4, 0, -0.06f, 0.3f, -0.05f), f(74, -44, 6, 6, -0.05f, 0.28f, -0.08f, -44, 6, 6, -0.05f, 0.28f, -0.08f),
+			f(84, -14, 14, 0, 0, 0.08f, 0, -14, 14, 0, 0, 0.08f, 0), f(93, -20, 34, 0, 0.2f, 0.06f, 0, -20, 34, 0, 0.2f, 0.06f, 0),
+			f(97, -30, -16, 0, -0.2f, 0.2f, -0.1f, -30, -16, 0, -0.2f, 0.2f, -0.1f), f(114, -26, -12, 0, -0.16f, 0.16f, -0.08f, -26, -12, 0, -0.16f, 0.16f, -0.08f),
+			f(128, -4, 0, 0, 0, 0, 0, -4, 0, 0, 0, -0.2f, 0), f(138, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.35f, 0) };
+
+	private static QuirkFirstPersonPose.@Nullable Sample change(GhostRiderState s, float age) {
+		float t = s.halfShift || s.animId == GhostRiderState.ANIM_REVERT ? Math.min(age, 40f) : com.projecthero.mod.ghostrider.GhostRiderConfig.changeAge(s.half, age);
+		int i = 0;
+		while (i < FP_CHANGE.length - 2 && t >= FP_CHANGE[i + 1][0]) {
+			i++;
+		}
+		float k = GhostRiderFlames.smooth((t - FP_CHANGE[i][0]) / (FP_CHANGE[i + 1][0] - FP_CHANGE[i][0]));
+		float[] v = new float[QuirkFirstPersonPose.COLS];
+		for (int c = 0; c < v.length; c++) {
+			v[c] = Mth.lerp(k, FP_CHANGE[i][c], FP_CHANGE[i + 1][c]);
+		}
+		float shake = t > 8f && t < 116f && Math.abs(t - 90f) > 4f ? 1.1f : 0.2f;
+		v[1] += shake * Mth.sin(age * 2.7f);
+		v[7] += shake * Mth.sin(age * 3.1f + 1f);
+		float out = GhostRiderMotion.length(s.animId) - age;
+		return new QuirkFirstPersonPose.Sample(v, Mth.clamp(Math.min(age / 5f, out / 8f), 0f, 1f), true);
+	}
+
 	public static QuirkFirstPersonPose.@Nullable Sample firstPerson(Player p, float partial) {
 		if (p != Minecraft.getInstance().player) {
 			return null;
@@ -351,6 +378,9 @@ public final class GhostRiderMovePose {
 					s.hookMode == GhostRiderState.HOOK_HELD ? Math.min(1f, age / 2f) : 1f, true);
 		}
 		float age = GhostRiderMotion.age(p, s, partial);
+		if ((s.animId == GhostRiderState.ANIM_TRANSFORM || s.animId == GhostRiderState.ANIM_REVERT) && age >= 0f && age < GhostRiderMotion.length(s.animId)) {
+			return change(s, age);
+		}
 		float[][] clip = switch (s.animId) {
 			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_DEFLECT -> FP_LASH_1;
 			case GhostRiderState.ANIM_RIDE_LASH_LEFT -> p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? FP_LASH_1 : FP_LASH_2;

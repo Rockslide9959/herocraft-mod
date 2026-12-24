@@ -27,7 +27,7 @@ final class GhostRiderMotion {
 
 	static int length(int animId) {
 		return switch (animId) {
-			case GhostRiderState.ANIM_TRANSFORM -> GhostRiderConfig.TRANSFORM_TICKS + 6;
+			case GhostRiderState.ANIM_TRANSFORM -> GhostRiderConfig.TRANSFORM_TICKS;
 			case GhostRiderState.ANIM_REVERT -> GhostRiderConfig.REVERT_TICKS;
 			case GhostRiderState.ANIM_LASH_1, GhostRiderState.ANIM_LASH_2, GhostRiderState.ANIM_LASH_3 -> 11;
 			case GhostRiderState.ANIM_RIDE_LASH_RIGHT, GhostRiderState.ANIM_RIDE_LASH_LEFT -> 11;

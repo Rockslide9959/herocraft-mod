@@ -76,33 +76,8 @@ public final class GhostRiderPose {
 			return;
 		}
 		switch (s.animId) {
-			case GhostRiderState.ANIM_TRANSFORM -> {
-				float p = age / GhostRiderConfig.TRANSFORM_TICKS;
-				float burn = Mth.clamp((p - GhostRiderRender.BURN_START) / 0.06f, 0f, 1f) * (1f - Mth.clamp((p - GhostRiderRender.ERUPT) / 0.04f, 0f, 1f));
-				float scream = Mth.clamp((p - GhostRiderRender.ERUPT) / 0.05f, 0f, 1f);
-				float shake = 0.06f * Mth.sin(age * 2.3f) * (1f - scream);
-				// hunched, fists clenched low while the clothes wrap round him
-				float rx = -0.5f, rz = 0.55f;
-				// both hands up to the face while it burns
-				rx = Mth.lerp(burn, rx, -2.3f);
-				rz = Mth.lerp(burn, rz, -0.35f);
-				// flung wide, head thrown back, as the skull erupts
-				rx = Mth.lerp(scream, rx, -0.3f);
-				rz = Mth.lerp(scream, rz, 1.25f);
-				pose(model.rightArm, w, rx, 0f, rz + shake);
-				pose(model.leftArm, w, rx, 0f, -rz - shake);
-				model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.lerp(scream, Mth.lerp(burn, 0.45f, 0.6f), -0.7f));
-				model.hat.copyFrom(model.head);
-				model.body.xRot = Mth.lerp(w, model.body.xRot, Mth.lerp(scream, 0.3f, -0.1f));
-			}
-			case GhostRiderState.ANIM_REVERT -> {
-				// doubled over, hands at the head
-				pose(model.rightArm, w, -2.6f, 0f, -0.45f);
-				pose(model.leftArm, w, -2.6f, 0f, 0.45f);
-				model.head.xRot = Mth.lerp(w, model.head.xRot, 0.5f);
-				model.hat.copyFrom(model.head);
-				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.35f);
-			}
+			case GhostRiderState.ANIM_TRANSFORM -> act(model, s.halfShift ? RISE : CHANGE, s.halfShift ? age : GhostRiderConfig.changeAge(s.half, age), Math.min(1f, age / 5f));
+			case GhostRiderState.ANIM_REVERT -> act(model, REVERT, age, Math.min(1f, age / 4f));
 			case GhostRiderState.ANIM_CYCLE_JUMP -> {
 				pose(model.rightArm, w, -2.2f, 0.2f, 0.2f);
 				pose(model.leftArm, w, -2.2f, -0.2f, -0.2f);
@@ -130,6 +105,55 @@ public final class GhostRiderPose {
 			default -> {
 			}
 		}
+	}
+
+	/**
+	 * v0.18.11 the acting of the change: { tick, arms forward/back, arms out, torso, head, how hard he shakes, legs apart }. His hands stay
+	 * off his face: what happens to it is the point.
+	 */
+	private static final float[][] CHANGE = {
+			{ 0, -0.15f, 0.25f, 0.05f, 0.1f, 0f, 0f },
+			{ 10, -0.35f, 0.5f, 0.32f, 0.4f, 0.03f, 0.1f }, // doubled over as the seams catch
+			{ 30, -0.75f, 0.42f, 0.28f, 0.42f, 0.035f, 0.12f }, // watching it come round his arms
+			{ 44, -0.55f, 0.55f, 0.2f, 0.2f, 0.03f, 0.12f },
+			{ 52, -1.95f, -0.75f, 0.18f, 0f, 0.07f, 0.12f }, // hands up either side of a face on fire
+			{ 64, -2.05f, -0.65f, 0.28f, 0.08f, 0.09f, 0.14f },
+			{ 76, -0.75f, 0.75f, 0.2f, 0.02f, 0.08f, 0.14f }, // they fall away: bone
+			{ 86, -0.6f, 0.45f, 0.4f, 0.42f, 0.03f, 0.14f },
+			{ 93, -0.75f, 0.12f, 0.52f, 0.62f, 0.01f, 0.12f }, // coiled, still
+			{ 96, 0.35f, 1.25f, -0.2f, -0.8f, 0.05f, 0.2f }, // flung open
+			{ 114, 0.25f, 1.1f, -0.16f, -0.72f, 0.05f, 0.2f },
+			{ 128, -0.12f, 0.38f, 0.06f, 0.14f, 0.01f, 0.12f }, // and he settles, looking out from under the brow
+			{ 138, 0f, 0.1f, 0f, 0f, 0f, 0f } };
+	private static final float[][] RISE = { { 0, -0.1f, 0.2f, 0f, 0f, 0f, 0f }, { 10, -0.35f, 0.55f, 0.25f, 0.3f, 0.02f, 0.1f }, { 34, -0.7f, 0.5f, 0.2f, 0.25f, 0.03f, 0.12f },
+			{ 42, -0.7f, 0.2f, 0.4f, 0.5f, 0.01f, 0.12f }, { 46, 0.3f, 1.1f, -0.15f, -0.6f, 0.04f, 0.18f }, { 54, 0.2f, 0.9f, -0.1f, -0.45f, 0.03f, 0.16f }, { 66, 0f, 0.1f, 0f, 0f, 0f, 0f } };
+	private static final float[][] REVERT = { { 0, -0.1f, 0.2f, 0f, -0.1f, 0f, 0f }, { 6, 0.2f, 0.7f, -0.08f, -0.4f, 0.04f, 0.1f }, { 16, -0.7f, 0.35f, 0.42f, 0.5f, 0.05f, 0.14f },
+			{ 32, -0.5f, 0.3f, 0.34f, 0.4f, 0.025f, 0.12f }, { 44, 0f, 0.08f, 0f, 0f, 0f, 0f } };
+
+	private static void act(HumanoidModel<?> model, float[][] keys, float age, float w) {
+		int i = 0;
+		while (i < keys.length - 2 && age >= keys[i + 1][0]) {
+			i++;
+		}
+		float[] a = keys[i], b = keys[i + 1];
+		float t = GhostRiderFlames.smooth((age - a[0]) / (b[0] - a[0]));
+		float[] k = new float[7];
+		for (int n = 1; n < 7; n++) {
+			k[n] = Mth.lerp(t, a[n], b[n]);
+		}
+		w *= 1f - GhostRiderFlames.smooth((age - keys[keys.length - 1][0] + 10f) / 10f);
+		float s1 = k[5] * Mth.sin(age * 2.3f), s2 = k[5] * Mth.sin(age * 3.1f + 1f);
+		pose(model.rightArm, w, k[1] + s2, 0f, k[2] + s1);
+		pose(model.leftArm, w, k[1] - s1, 0f, -k[2] + s2);
+		model.head.xRot = Mth.lerp(w, model.head.xRot, k[4] + s1 * 0.8f);
+		model.head.yRot = Mth.lerp(w, model.head.yRot, s2 * 1.6f);
+		model.head.zRot = Mth.lerp(w, model.head.zRot, s1 * 0.9f);
+		if (!model.crouching && !model.riding) {
+			com.projecthero.mod.client.HipBend.pitch(model, w, k[3] + s2 * 0.3f);
+			model.rightLeg.zRot += w * k[6];
+			model.leftLeg.zRot -= w * k[6];
+		}
+		model.hat.copyFrom(model.head);
 	}
 
 	private static void pose(ModelPart part, float w, float x, float y, float z) {

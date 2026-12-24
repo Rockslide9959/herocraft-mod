@@ -134,3 +134,18 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - **The rider's client steers the bike**, so it also drives the drift's circle (`tickRidden`, from the synced `DRIFT`); the server only burns
   and hits along the way it really went. A wall in the way just stops the bike there.
 - The fire trail now goes through `HellfireGround`, so it no longer lights next to anything that can burn. It goes out by itself after 3 s.
+
+### The skin and the transformation
+
+- **Skin**: the user's pick, "Ghost Rider revamped" by Kill3rCreeper (planetminecraft.com/skin/ghost-rider-revamped/). `scratchpad/ghostrider_skin_v01811.js`
+  makes the game's textures from it: the flat flames on the hat layer go (the 3D fire replaces them), plus glow, blue and bare-bone versions.
+- **Timeline** (`GhostRiderConfig`, ticks): leather wraps on 0-46, face burns and melts 40-86, a held breath, the burst at 94, his moves are back at
+  100, the blaze settles 116-138. 6.9 s in all. The **Half Spirit** starts at 34 (no leather): 5.2 s, moves back after 3.3 s.
+  **Nightfall** (Half to full): 3.3 s, the flare as the leather closes at 46. **Back to human / sunrise**: 2.2 s and only for show; he is human (or Half) at once.
+- He can walk and be hit throughout, with his full toughness from the first tick. A hit doesn't break it, H and the sunrise wait for it
+  (`GhostRider.changing`), and death, logout or a portal settles it at once (`clearTransient`).
+- **Client**: `GhostRiderChange` (cloth, melt, drips, burst), `GhostRiderFlames` (the skull fire, now 3D tongues that lean with him),
+  `GhostRiderChangeView` (first person: heat and flames at the screen's edge, one soft flash), `GhostRiderRender.Anim` (what is on him right now).
+  Almost all of it is drawn as geometry, so low particle settings lose nothing. While the blaze is up neither skull nor own head is drawn at full size.
+- **Server**: `GhostRiderAbilities.tickTransformFx` / `tickRiseFx` / `backFx` play the sounds and the small camera shake (12 blocks).
+- **Footage**: `docs/screenshots/v0.18.11/ghost_rider/change_*`, made by film harness part 5 and `scratchpad/ghostrider_change_film_v01811.js`.
