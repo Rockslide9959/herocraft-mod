@@ -304,6 +304,120 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		};
 	}
 
+	/** The player's skin for the clip: the wide default or the slim one (the dev client has no account skin). */
+	private static void skin(Minecraft mc, boolean slim) {
+		try {
+			var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+			var f = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredField("skinLookup");
+			f.setAccessible(true);
+			var sk = new net.minecraft.client.resources.PlayerSkin(net.minecraft.resources.ResourceLocation.withDefaultNamespace(slim ? "textures/entity/player/slim/alex.png" : "textures/entity/player/wide/steve.png"),
+					null, null, null, slim ? net.minecraft.client.resources.PlayerSkin.Model.SLIM : net.minecraft.client.resources.PlayerSkin.Model.WIDE, true);
+			f.set(info, (java.util.function.Supplier<net.minecraft.client.resources.PlayerSkin>) () -> sk);
+		} catch (ReflectiveOperationException e) {
+			e.printStackTrace();
+		}
+	}
+
+	/** Part 5, the change: cam = right, up, front of him (he faces -z). from: 0 human, 1 Half Spirit, 2 full. */
+	private static void change(Minecraft mc, String name, double[] cam, double lookY, boolean slim, boolean day, int from, int len, Consumer<ServerPlayer> act) {
+		if (only != null && !name.matches(only)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			skin(mc, slim);
+			mc.options.setCameraType(cam == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = cam != null;
+			if (cam != null) {
+				camLook = new Vec3(base.getX() + 0.5, base.getY() + lookY, base.getZ() + 0.5);
+				camPos = new Vec3(base.getX() + 0.5 + cam[0], base.getY() + cam[1], base.getZ() + 0.5 - cam[2]);
+			}
+			server(mc, p -> {
+				fresh(p);
+				p.serverLevel().setDayTime(day ? 6000L : 18000L);
+				GhostRider.testDayTime = day && from == 2 ? 18000L : null; // (the full Spirit in daylight, for the look of it)
+				var n = GhostRider.state(p).copy();
+				n.transformed = from > 0;
+				n.half = from == 1;
+				n.halfShift = false;
+				n.formChangeAt = 0L;
+				n.animId = 0;
+				n.bonded = true;
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, cam == null ? 12f : 0f);
+			});
+		});
+		at(s + 14, () -> {
+			mc.particleEngine.setLevel(mc.level); // (the grant's own sparkles)
+			mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.yHeadRot = mc.player.yHeadRotO = 180f; // square to the camera
+		});
+		at(s + 16, () -> record(name, s + 16, 1));
+		at(s + 20, () -> server(mc, act));
+		at(s + 20 + len, () -> rec = null);
+		cursor = s + 22 + len;
+	}
+
+	/** Part 5: the game runs at 8 ticks a second and three frames are kept from each tick, so the film is 60 frames a second of game time. */
+	private static boolean smooth;
+	private static double lastGrab;
+
+	private static void grab(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!smooth || rec == null || mc.level == null) {
+			return;
+		}
+		double t = Math.floor((mc.level.getGameTime() + partial) * 3.0);
+		if (t > lastGrab) {
+			lastGrab = t;
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void changes(Minecraft mc) {
+		smooth = !"no".equals(System.getProperty("grsmooth"));
+		at(100, () -> server(mc, p -> p.server.tickRateManager().setTickRate(8f)));
+		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.END.register(c -> {
+			if (mc.options.hideGui) {
+				grab(c.tickCounter().getGameTimeDeltaPartialTick(false));
+			}
+		});
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			g.flush();
+			grab(d.getGameTimeDeltaPartialTick(false));
+		});
+		double[] front = { 0.35, 1.35, 3.1 }, quarter = { 2.1, 1.75, 2.3 }, side = { 3.0, 1.3, 0.1 }, back = { -0.7, 1.7, -3.0 }, face = { 0.35, 1.7, 1.55 }, far = { 2.6, 2.2, 5.2 };
+		Consumer<ServerPlayer> full = p -> GhostRider.transform(p, false), half = p -> GhostRider.transform(p, true);
+		change(mc, "skin_front", front, 0.95, false, false, 2, 24, p -> {
+		});
+		change(mc, "skin_quarter", quarter, 0.95, false, true, 2, 24, p -> {
+		});
+		change(mc, "skin_back", back, 0.95, false, true, 2, 24, p -> {
+		});
+		change(mc, "full_front", front, 1.05, false, false, 0, 150, full);
+		change(mc, "full_quarter", quarter, 1.05, true, false, 0, 150, full);
+		change(mc, "full_side", side, 1.05, false, false, 0, 150, full);
+		change(mc, "full_back", back, 1.05, true, false, 0, 150, full);
+		change(mc, "full_face", face, 1.6, false, false, 0, 150, full);
+		change(mc, "full_wide", far, 1.3, false, false, 0, 150, full);
+		change(mc, "half_front", front, 1.05, false, true, 0, 116, half);
+		change(mc, "half_quarter", quarter, 1.05, true, true, 0, 116, half);
+		change(mc, "rise_quarter", quarter, 1.05, false, false, 1, 78, GhostRider::rise);
+		change(mc, "revert_front", front, 1.05, false, false, 2, 56, GhostRider::revert);
+		change(mc, "revert_quarter", quarter, 1.05, true, false, 2, 56, GhostRider::revert);
+		change(mc, "sunrise_quarter", quarter, 1.05, false, true, 2, 56, p -> {
+			GhostRider.testDayTime = null;
+			GhostRider.sink(p);
+		});
+		change(mc, "full_fp", null, 0, false, false, 0, 150, full);
+		change(mc, "half_fp", null, 0, true, true, 0, 116, half);
+		change(mc, "revert_fp", null, 0, false, false, 2, 56, GhostRider::revert);
+		at(cursor + 5, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
 	private static void plan(Minecraft mc) {
 		at(0, () -> server(mc, p -> {
 			p.serverLevel().setDayTime(6000L);
@@ -311,6 +425,10 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			dummies(p);
 		}));
 		cursor = 110; // (the power title fades)
+		if (part == 5) {
+			changes(mc);
+			return;
+		}
 		if (part == 1) {
 			moves(mc, false);
 			moves(mc, true);
@@ -398,7 +516,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		if (todo != null) {
 			todo.forEach(Runnable::run);
 		}
-		if (rec != null && (s - recFrom) % recEvery == 0) {
+		if (rec != null && !smooth && (s - recFrom) % recEvery == 0) {
 			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
 		}

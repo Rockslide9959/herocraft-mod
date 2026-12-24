@@ -26,11 +26,11 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		if (!anim.anything()) {
 			return;
 		}
-		GhostRiderRender.render(pose, buffers, light, getParentModel(), anim, ageInTicks);
-		if ((anim.cover() > 0f && anim.cover() < 0.999f) || anim.mask() != GhostRiderRender.WHOLE) {
+		GhostRiderRender.render(pose, buffers, light, player, getParentModel(), anim, ageInTicks, partialTick);
+		if (anim.wrap() < 1f || anim.melt() <= 0f || anim.mask() != GhostRiderRender.WHOLE) {
 			// v0.16.5: the wearer's second layer goes texel by texel with the change, not all at once; v0.18.7: under the Half Spirit
 			// it stays everywhere but the skull and the hands
-			com.projecthero.mod.client.render.OverlayStrips.render(pose, buffers, light, player, getParentModel(), (u, v) -> !anim.shows(u, v));
+			com.projecthero.mod.client.render.OverlayStrips.render(pose, buffers, light, player, getParentModel(), (u, v) -> !anim.shows(u, v, ageInTicks));
 		}
 	}
 }

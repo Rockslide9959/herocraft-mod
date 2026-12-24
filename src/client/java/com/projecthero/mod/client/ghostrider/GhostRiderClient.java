@@ -33,6 +33,7 @@ public final class GhostRiderClient {
 				helper.register(new GhostRiderLayer(playerRenderer));
 			}
 		});
+		HudRenderCallback.EVENT.register(GhostRiderChangeView::render); // v0.18.11: the change in first person (under his HUD)
 		HudRenderCallback.EVENT.register(GhostRiderHud::render);
 		EntityRendererRegistry.register(GhostRiderEntityTypes.HELL_CYCLE, HellCycleRenderer::new);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::render);
@@ -45,8 +46,10 @@ public final class GhostRiderClient {
 			GhostRiderMarkClient.reset();
 			GhostRiderFxClient.reset();
 			GhostRiderChainRenderer.reset();
+			GhostRiderChangeView.reset();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			GhostRiderChangeView.tick(client);
 			if (client.level == null) {
 				GhostRiderMarkClient.reset();
 				GhostRiderFxClient.reset();

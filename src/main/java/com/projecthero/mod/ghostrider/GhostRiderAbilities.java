@@ -194,37 +194,113 @@ public final class GhostRiderAbilities {
 
 	static void beginTransformFx(ServerPlayer p) {
 		TRANSFORM_FX.put(p.getUUID(), p.level().getGameTime());
-		sound(p, SoundEvents.FIRECHARGE_USE, 1.2f, 0.5f);
-		sound(p, SoundEvents.RAVAGER_ROAR, 0.7f, 0.6f);
+		sound(p, SoundEvents.FIRECHARGE_USE, 0.9f, 0.5f);
 	}
 
+	/**
+	 * What the change sounds like, and the few real particles it adds to what each client draws for itself ({@code GhostRiderChange}).
+	 * Beats, in {@link GhostRiderConfig#changeAge} ticks: leather hauled round each limb and pulled tight; flesh catching, cracking and
+	 * dripping, a heartbeat under it; the breath drawn in; the burst; the roar of the blaze; the crackle it settles to.
+	 */
 	private static void tickTransformFx(ServerPlayer p, long start, long now) {
-		long age = now - start;
+		GhostRiderState s = GhostRider.state(p);
 		ServerLevel level = level(p);
-		if (age > GhostRiderConfig.TRANSFORM_TICKS) {
+		if (s.halfShift) {
+			tickRiseFx(p, s, level, (int) (now - start));
+			return;
+		}
+		int age = Math.round(GhostRiderConfig.changeAge(s.half, now - start));
+		if (age > GhostRiderConfig.TRANSFORM_TICKS || !s.transformed || !p.isAlive()) {
 			TRANSFORM_FX.remove(p.getUUID());
 			return;
 		}
-		float prog = age / (float) GhostRiderConfig.TRANSFORM_TICKS;
-		Vec3 back = p.position().add(0, 1.1, 0).subtract(Vec3.directionFromRotation(0f, p.yBodyRot).scale(0.35));
-		if (prog < GhostRiderConfig.FOLD_END && age % 3 == 0) {
-			// the leather wraps round him from the back: dark smoke off the spine
-			level.sendParticles(ParticleTypes.SMOKE, back.x, back.y, back.z, 3, 0.15, 0.5, 0.15, 0.01);
-		} else if (prog >= GhostRiderConfig.BURN_START && prog < GhostRiderConfig.BURN_END && age % 3 == 0) {
-			// the face burns away (slowly, v0.16.5 rework): embers and ash off the head
-			level.sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getEyeY(), p.getZ(), 2, 0.18, 0.15, 0.18, 0.01);
-			level.sendParticles(ParticleTypes.ASH, p.getX(), p.getEyeY(), p.getZ(), 3, 0.2, 0.2, 0.2, 0.0);
-			if (age % 12 == 0) {
-				sound(p, SoundEvents.FIRE_AMBIENT, 1.2f, 0.6f);
+		if (!s.half && age <= GhostRiderConfig.WRAP_TICKS) {
+			wrapFx(p, level, age);
+		}
+		if (age >= GhostRiderConfig.MELT_START && age < GhostRiderConfig.MELT_END) {
+			int t = age - GhostRiderConfig.MELT_START;
+			if (t == 0) {
+				sound(p, SoundEvents.FIRECHARGE_USE, 0.8f, 0.7f);
+				sound(p, SoundEvents.RAVAGER_STUNNED, 0.7f, 0.6f);
+			}
+			if (t % 9 == 0) {
+				sound(p, SoundEvents.FIRE_AMBIENT, 1.3f, 0.7f + 0.01f * t);
+				sound(p, SoundEvents.WARDEN_HEARTBEAT, 0.9f, 0.8f + 0.012f * t);
+			}
+			if (t % 7 == 3) {
+				sound(p, SoundEvents.LAVA_POP, 0.9f, 0.6f + 0.05f * (t % 4));
+				sound(p, SoundEvents.BONE_BLOCK_HIT, 0.5f, 0.6f);
+			}
+			if (t == 22) {
+				sound(p, SoundEvents.RAVAGER_ROAR, 0.6f, 0.7f);
+			}
+			if (t % 2 == 0) {
+				level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY() + 0.35, p.getZ(), 2, 0.14, 0.1, 0.14, 0.015);
 			}
 		}
-		if (age == Math.round(GhostRiderConfig.TRANSFORM_TICKS * GhostRiderConfig.ERUPT)) {
-			// the skull ignites -- flames only (v0.16.5 rework: no orange dust, no lava pops)
-			level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getEyeY() + 0.3, p.getZ(), 70, 0.25, 0.45, 0.25, 0.09);
-			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getEyeY() + 0.3, p.getZ(), 16, 0.2, 0.35, 0.2, 0.05);
-			sound(p, SoundEvents.BLAZE_SHOOT, 1.4f, 0.5f);
-			sound(p, SoundEvents.GHAST_SCREAM, 0.6f, 0.5f);
+		if (age == GhostRiderConfig.MELT_END) {
+			sound(p, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.9f, 0.6f); // the breath drawn in
+		}
+		if (age == GhostRiderConfig.BURST_TICK) {
+			sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.9f, 0.9f);
+			sound(p, SoundEvents.BLAZE_SHOOT, 1.6f, 0.5f);
+			sound(p, SoundEvents.RAVAGER_ROAR, 1.1f, 0.55f);
 			GhostRiderCombat.shake(level, p.position(), 0.6f, 10, 12.0);
+		}
+		if (age > GhostRiderConfig.BURST_TICK && age < GhostRiderConfig.CALM_TICK && age % 6 == 0) {
+			sound(p, SoundEvents.BLAZE_BURN, 1.4f, 0.6f);
+			sound(p, SoundEvents.FIRE_AMBIENT, 1.6f, 0.6f);
+		}
+		if (age == GhostRiderConfig.CALM_TICK + 6) {
+			level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY() + 1.2, p.getZ(), 10, 0.15, 0.3, 0.15, 0.03);
+			sound(p, SoundEvents.FIRE_AMBIENT, 1.0f, 0.9f);
+		}
+	}
+
+	/** Leather dragged round him, limb after limb, and the snap of it closing; {@code age} ticks into the wrap. */
+	/** Nightfall, Half Spirit to full: the leather goes on over a skull already burning, and the fire flares as it closes. */
+	static void beginRiseFx(ServerPlayer p) {
+		beginTransformFx(p);
+	}
+
+	private static void tickRiseFx(ServerPlayer p, GhostRiderState s, ServerLevel level, int age) {
+		if (age > GhostRiderConfig.RISE_TICKS || s.half || !s.transformed || !p.isAlive()) {
+			TRANSFORM_FX.remove(p.getUUID());
+			return;
+		}
+		if (age <= GhostRiderConfig.WRAP_TICKS) {
+			wrapFx(p, level, age);
+		}
+		if (age == GhostRiderConfig.RISE_FLARE) {
+			sound(p, SoundEvents.BLAZE_SHOOT, 1.4f, 0.5f);
+			sound(p, SoundEvents.RAVAGER_ROAR, 0.8f, 0.6f);
+			GhostRiderCombat.shake(level, p.position(), 0.35f, 7, 8.0);
+		}
+	}
+
+	/** The way back: the fire gutters, and the leather ({@code leather}) burns off him in smoke. */
+	static void backFx(ServerPlayer p, boolean leather) {
+		TRANSFORM_FX.remove(p.getUUID());
+		ServerLevel level = level(p);
+		sound(p, SoundEvents.BLAZE_SHOOT, 0.7f, 0.6f);
+		sound(p, SoundEvents.FIRE_EXTINGUISH, 1.0f, 0.7f);
+		if (leather) {
+			sound(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 0.5f);
+		}
+		level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + (leather ? 1.0 : 1.7), p.getZ(), 16, 0.25, leather ? 0.5 : 0.2, 0.25, 0.02);
+	}
+
+	static void wrapFx(ServerPlayer p, ServerLevel level, int age) {
+		if (age % 5 == 1) {
+			sound(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 0.55f + 0.008f * age);
+			sound(p, SoundEvents.FIRE_AMBIENT, 0.7f, 1.2f);
+		}
+		if (age == 34 || age == 40 || age == 46) {
+			sound(p, SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.9f, 0.7f);
+		}
+		if (age % 4 == 0) {
+			Vec3 back = p.position().add(0, 0.9, 0).subtract(Vec3.directionFromRotation(0f, p.yBodyRot).scale(0.3));
+			level.sendParticles(ParticleTypes.SMOKE, back.x, back.y, back.z, 1, 0.2, 0.5, 0.2, 0.01);
 		}
 	}
 

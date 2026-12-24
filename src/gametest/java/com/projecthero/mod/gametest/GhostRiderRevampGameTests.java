@@ -641,6 +641,59 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ---------------------------------------------------------------- the transformation
+
+	private static void changedAgo(GameTestHelper helper, ServerPlayer p, long ticks) {
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.formChangeAt = helper.getLevel().getGameTime() - ticks;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theChangeRunsItsCourse(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		long now = helper.getLevel().getGameTime();
+		// his keys wait until the blaze is up
+		changedAgo(helper, p, GhostRiderConfig.ACT_TICK - 2);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		helper.assertTrue(GhostRider.state(p).guardUntil <= now, "no moves while he burns");
+		// H does nothing to a change under way, and the sun waits for it too
+		GhostRider.toggleForm(p);
+		helper.assertTrue(GhostRider.fullSpirit(p), "H can't turn him back halfway");
+		GhostRider.testDayTime = 6000L;
+		try {
+			GhostRider.tick(p);
+			helper.assertTrue(GhostRider.fullSpirit(p), "nor can the sunrise");
+			changedAgo(helper, p, GhostRiderConfig.TRANSFORM_TICKS + 2);
+			GhostRider.tick(p);
+			helper.assertTrue(GhostRider.halfSpirit(p), "it takes him once the change is done");
+		} finally {
+			GhostRider.testDayTime = 18000L;
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void heIsNeverLeftHalfChanged(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.formChangeAt = helper.getLevel().getGameTime() - 30L;
+		n.animId = GhostRiderState.ANIM_TRANSFORM;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		GhostRider.clearTransient(p); // (death, logout, another dimension)
+		GhostRiderState s = GhostRider.state(p);
+		helper.assertTrue(s.transformed && !GhostRider.changing(s, helper.getLevel().getGameTime()), "logout or a portal halfway: he comes out fully changed");
+		helper.assertTrue(s.animId == GhostRiderState.ANIM_NONE, "and stands normally");
+		changedAgo(helper, p, 30L);
+		p.setHealth(p.getMaxHealth());
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 4f);
+		helper.assertTrue(GhostRider.fullSpirit(p) && GhostRider.changing(GhostRider.state(p), helper.getLevel().getGameTime()), "a hit does not break the change");
+		GhostRider.onPlayerRespawn(p);
+		helper.assertTrue(!GhostRider.state(p).transformed && GhostRider.state(p).formChangeAt == 0L, "dead: back as a human, nothing half burnt");
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void oldSavesStillLoad(GameTestHelper helper) {
 		// a v0.18.10 save: a Soul Shield up, an old move's cooldown running, none of the new fields

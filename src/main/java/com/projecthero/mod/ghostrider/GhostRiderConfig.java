@@ -42,14 +42,31 @@ public final class GhostRiderConfig {
 	public static final float VENGEANCE_DECAY = 1f;
 
 	// ---------------------------------------------------------------- the change (H)
-	/** v0.16.5 rework: 56 -> 96, and the face burns over ~2.5 s instead of ~0.7 s (user: "burn away slower"). */
-	public static final int TRANSFORM_TICKS = 96;
-	/** Where in the change each stage sits (0..1): the clothes fold round him, the face burns away, the skull erupts. */
-	public static final float FOLD_END = 0.33f;
-	public static final float BURN_START = 0.35f;
-	public static final float BURN_END = 0.86f;
-	public static final float ERUPT = 0.88f;
-	public static final int REVERT_TICKS = 24;
+	/**
+	 * v0.18.11 (user: "clothes wrap around the player from the back of each limb ... his face starts to burn and melt away ... make his head
+	 * explode in flames"): 96 -> 138 ticks (6.9 s), but his moves are back at {@link #ACT_TICK} (5 s), as he bursts alight; he can walk and be
+	 * hit throughout, with his full toughness from the first tick. In ticks since H: the leather wraps on, the face melts, a held breath, the
+	 * burst, the head lost in the blaze until {@link #CALM_TICK}, then it settles.
+	 */
+	public static final int TRANSFORM_TICKS = 138;
+	public static final int WRAP_TICKS = 46;
+	public static final int MELT_START = 40;
+	public static final int MELT_END = 86;
+	public static final int BURST_TICK = 94;
+	public static final int ACT_TICK = 100;
+	public static final int CALM_TICK = 116;
+	/** The Half Spirit keeps his own clothes: his change starts this far in (5.2 s in all, moves back after 3.3 s). */
+	public static final int HALF_SKIP = 34;
+	/** Half Spirit -> full, at night: the leather wraps on, then the fire flares up. */
+	public static final int RISE_TICKS = 66;
+	public static final int RISE_FLARE = 46;
+	/** Turning back: the fire gutters, the flesh closes over the bone, the leather burns off him to ash. Only looks; he is human at once. */
+	public static final int REVERT_TICKS = 44;
+
+	/** Ticks into the change as drawn and heard, from ticks since H. */
+	public static float changeAge(boolean half, float sinceH) {
+		return half ? sinceH + HALF_SKIP : sinceH;
+	}
 	public static final int TOGGLE_COOLDOWN = 20;
 	/** H only turns him back when he has neither dealt nor taken combat damage for this long ... */
 	public static final int OUT_OF_COMBAT_TICKS = 100;
