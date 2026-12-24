@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode;
 	private static float lockPitch = 0f;
 	/** A camera that follows the client copy of an entity each frame: offset from it, looking at it plus lookUp. */
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
@@ -87,6 +87,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			antsMode = lines.length > 1 && lines[1].trim().equals("ants");
 			suitupMode = lines.length > 1 && lines[1].trim().equals("suitup");
 			aimMode = lines.length > 1 && lines[1].trim().equals("aim");
+			hillMode = lines.length > 1 && lines[1].trim().equals("hill");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -316,6 +317,142 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			shot(mc, name + "_after");
 		});
 		return t + 14 + len;
+	}
+
+	private static volatile int forager = -1;
+
+	/** v0.18.11 round 10: one-pixel ants, an ant fetching dropped food into the anthill and back out, the bar, Antony with a 1 px rider. */
+	private static void planHill(Minecraft mc) {
+		int t = 0;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(50);
+		});
+		// the four stage ants (east, 12..15.3), close, then from his eye height beside them
+		at(t + 4, () -> cam(b(13.65, 0.16, -0.55), b(13.65, 0.02, 0)));
+		at(t + 14, () -> shot(mc, "ants_1px_close"));
+		at(t + 16, () -> cam(b(13.6, 0.5, -1.2), b(13.6, 0.0, 0)));
+		at(t + 24, () -> shot(mc, "ants_1px_knee_height"));
+		at(t + 26, () -> {
+			server(mc, p -> p.connection.teleport(base.getX() + 11.5, base.getY(), base.getZ() + 0.5, -90f, 0f));
+			cam(b(9.0, 1.9, -1.4), b(13.5, 0.0, 0));
+		});
+		at(t + 36, () -> shot(mc, "ants_1px_next_to_player"));
+		at(t + 38, () -> server(mc, AntManFilmHarness::home));
+		t += 42;
+		// ---- dropped food: one wild ant, sugar on the ground 3 blocks off
+		BlockPos hill = base.offset(-14, 0, 0);
+		at(t, () -> server(mc, p -> {
+			for (var a : p.serverLevel().getEntitiesOfClass(AntEntity.class, new net.minecraft.world.phys.AABB(hill).inflate(20), a -> !a.summoned())) {
+				a.discard();
+			}
+			AntEntity a = AntEntity.spawnWild(p.serverLevel(), AntKind.FIRE, hill);
+			if (a != null) {
+				a.setPersistenceRequired();
+				a.moveTo(hill.getX() + 0.5, hill.getY(), hill.getZ() - 1.0, 0f, 0f);
+				forager = a.getId();
+			}
+			var item = new net.minecraft.world.entity.item.ItemEntity(p.level(), hill.getX() + 3.5, hill.getY() + 0.1, hill.getZ() + 0.5,
+					new ItemStack(net.minecraft.world.item.Items.SUGAR), 0, 0, 0);
+			p.level().addFreshEntity(item);
+		}));
+		at(t + 2, () -> cam(b(-12.2, 1.1, -2.8), b(-12.4, 0.0, 0.3)));
+		at(t + 6, () -> record("dropped_food", 900));
+		for (int k = 0; k < 10; k++) {
+			int kk = k;
+			at(t + 10 + k * 20, () -> shot(mc, "dropped_food_" + kk));
+			at(t + 11 + k * 20, () -> server(mc, p -> {
+				var e = p.level().getEntity(forager);
+				if (e instanceof AntEntity a) {
+					Object fid = "?";
+					try {
+						var f = AntEntity.class.getDeclaredField("fetchId");
+						f.setAccessible(true);
+						fid = f.get(a);
+					} catch (Exception ex) {
+						fid = ex.toString();
+					}
+					var path = a.getNavigation().getPath();
+					var items = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, a.getBoundingBox().inflate(10));
+					System.out.println("[HARNESS] ant k=" + kk + " pos=" + a.position() + " fetch=" + fid + " target=" + a.getTarget() + " home="
+							+ a.getRestrictCenter() + " path=" + (path == null ? "null" : path.getTarget() + " done=" + path.isDone()) + " items="
+							+ items.stream().map(i -> i.getItem() + "@" + i.position()).toList() + " tc=" + a.tickCount);
+				} else {
+					System.out.println("[HARNESS] ant k=" + kk + " entity " + e);
+				}
+			}));
+		}
+		at(t + 210, () -> server(mc, p -> {
+			var e = p.level().getEntity(forager);
+			System.out.println("[HARNESS] forager " + (e == null ? "gone (inside?)" : e.position() + " carry=" + ((AntEntity) e).carried()));
+			if (p.level().getBlockEntity(hill) instanceof com.projecthero.mod.antman.block.AnthillBlockEntity be) {
+				System.out.println("[HARNESS] hill inside=" + be.insideCount() + " sat=" + be.saturation());
+			}
+		}));
+		// fast-forward the 20-30 s inside, filming on
+		at(t + 212, () -> cmd(mc, "tick rate 80"));
+		at(t + 212 + 150, () -> {
+			cmd(mc, "tick rate 20");
+			server(mc, p -> {
+				if (p.level().getBlockEntity(hill) instanceof com.projecthero.mod.antman.block.AnthillBlockEntity be) {
+					System.out.println("[HARNESS] hill after wait inside=" + be.insideCount() + " sat=" + be.saturation());
+				}
+			});
+		});
+		at(t + 212 + 154, () -> shot(mc, "ant_came_out"));
+		at(t + 212 + 170, () -> rec = null);
+		if (Boolean.getBoolean("am.foodonly")) {
+			at(t + 212 + 172, () -> Runtime.getRuntime().halt(0));
+		}
+		t += 212 + 174;
+		// ---- the bar: look at the anthill from close, first person
+		at(t, () -> {
+			server(mc, p -> {
+				if (p.level().getBlockEntity(hill) instanceof com.projecthero.mod.antman.block.AnthillBlockEntity be) {
+					be.feed(new ItemStack(net.minecraft.world.item.Items.COOKIE));
+					be.feed(new ItemStack(net.minecraft.world.item.Items.BREAD));
+				}
+				p.connection.teleport(hill.getX() + 0.5, hill.getY(), hill.getZ() + 3.0, 180f, 0f);
+			});
+			camPos = null;
+			lockPitch = 38f;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+		at(t + 14, () -> shot(mc, "anthill_meter"));
+		at(t + 16, () -> {
+			lockPitch = 0f;
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, AntManFilmHarness::home);
+		});
+		t += 20;
+		// ---- Shift+X: a 1 px Ant-Man on Antony
+		at(t, () -> suit(mc, AntManState.SUIT_SCOTT));
+		at(t + 24, () -> server(mc, p -> {
+			AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			AntManAbilities.x(p, true);
+		}));
+		at(t + 30, () -> follow = () -> {
+			var me = mc.player;
+			Vec3 at = me.position();
+			return new Vec3[] { at.add(0.16, 0.08, -0.16), at.add(0, 0.02, 0) };
+		});
+		at(t + 32, () -> record("antony_1px", 120));
+		at(t + 44, () -> shot(mc, "antony_1px_rider"));
+		at(t + 46, () -> follow = () -> {
+			var me = mc.player;
+			Vec3 at = me.position();
+			return new Vec3[] { at.add(-0.12, 0.05, 0.2), at.add(0, 0.02, 0) };
+		});
+		at(t + 54, () -> shot(mc, "antony_1px_rider_back"));
+		at(t + 60, () -> rec = null);
+		at(t + 64, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] hill plan length " + (t + 64) + " ticks");
 	}
 
 	/** v0.18.11 round 10: Giant-Man's aim at the feet, level, in the air and above, and the moves that break the ground. */
@@ -1481,7 +1618,9 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (aimMode) {
+			if (hillMode) {
+				planHill(mc);
+			} else if (aimMode) {
 				planAim(mc);
 			} else if (suitupMode) {
 				planSuitup(mc);

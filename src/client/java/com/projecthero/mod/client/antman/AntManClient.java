@@ -47,6 +47,7 @@ public final class AntManClient {
 		BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.cutout(), AntManItems.RED_MUSHROOM_BLOCK, AntManItems.BLUE_MUSHROOM_BLOCK,
 				AntManItems.PYM_WORKBENCH, AntManItems.ANTHILL);
 		HudRenderCallback.EVENT.register(AntManHud::render);
+		HudRenderCallback.EVENT.register(AnthillHud::render); // v0.18.11 round 10: the anthill's saturation bar
 		WorldRenderEvents.AFTER_ENTITIES.register(AntManAfterimages::render);
 		ClientPlayNetworking.registerGlobalReceiver(AntManShakePayload.TYPE, (payload, context) -> {
 			shakeTicks = Math.max(shakeTicks, payload.ticks());

@@ -176,10 +176,22 @@ leg Z rotations are flipped (`ZS` in `scratchpad/antman_assets_v01811.js`) and t
 
 | Kind | Look | Size | Role |
 |---|---|---|---|
-| **Carpenter ant** | big, black, translucent wings | 0.9 blocks long | Antony, the flying mount (phase 2: flight; phase 1 rideable on the ground) |
-| **Bullet ant** | long, rust-brown, big stinger | 0.6 | the Bullet Ant Sting |
-| **Crazy ant** | small, dark grey-brown, long legs, jittery | 0.4 | the distraction (taunts mobs) |
-| **Fire ant** | small, red-orange, darker abdomen | 0.4 | the Ant Swarm (sets on fire), and the wild anthill ants |
+| **Carpenter ant** | big, black, translucent wings | 0.14 blocks (2 px) long | Antony, the flying mount (a 1 px Ant-Man fits on his back) |
+| **Bullet ant** | long, rust-brown, big stinger | 0.09 (1.5 px) | the Bullet Ant Sting |
+| **Crazy ant** | small, dark grey-brown, long legs, jittery | 0.0625 (1 px) | the distraction (taunts mobs) |
+| **Fire ant** | small, red-orange, darker abdomen | 0.0625 (1 px) | the Ant Swarm (sets on fire), and the wild anthill ants |
+
+**Round 10** (user: "Make the ants in the mod 1 pixel big please same as the shrunken player"): the sizes above. Speeds stay in
+blocks, they render out to 40 blocks (vanilla would cull a 1 px hitbox past a few) and have a 0.18 pick radius so they stay clickable.
+
+**Like bees** (user: "make the ant go inside the ant hill ... similar to how bees act"): a wild ant fed by hand, or one that spots food
+lying within 10 blocks (sweets first: sugar, berries, cookies, honey, melon, pumpkin pie), carries one item home and goes **inside**
+the anthill: `AnthillBlockEntity` saves it and lets it out 20-30 s later. Ants inside count toward the colony's four, are saved with
+the block, and come out angry at whoever breaks it (other ways of removing it just let them out). No chat message.
+
+**The saturation bar:** each anthill has 0-100, saved. Sweets add 18 + nutrition/2 (max 26), other food 6 + nutrition (6-16). A full
+bar grows ONE mushroom and empties: red with chance 0.15 + 0.7 x the sweet share of that bar, otherwise blue. Look at an anthill
+within 6 blocks to see the bar as a small Meter under the crosshair (`AnthillHud`).
 
 Wild ants are fire ants mostly (1 in 4 crazy, 1 in 8 bullet); carpenter ants only come from the suit. Summoned ants despawn after
 their move (or 20 s), never drop loot and never hurt their owner or each other.

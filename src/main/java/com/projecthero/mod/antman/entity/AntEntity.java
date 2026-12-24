@@ -69,8 +69,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *
  * <ul>
  *   <li><b>Wild</b> (from an anthill, {@link #home}): wanders near home, neutral (hit one and the ants around bite back). Right-click
- *       it with food: it takes one, carries it over its head back to the anthill and goes in; the anthill sprouts a Red Shrink
- *       (sweet food, 70%) or Blue Grow (anything else, 70%) mushroom nearby.</li>
+ *       it with food, or drop food on the ground near it (round 10: it notices food within {@link AntManConfig#ANT_FOOD_RANGE}
+ *       blocks, sweets first), and it carries one over its head back to the anthill and goes in, like a bee into its hive; 20-30 s
+ *       later it comes back out ({@link AnthillBlockEntity#enter}). The food fills the hill's saturation bar.</li>
  *   <li><b>Summoned</b> by an Ant-Man suit ({@link #summon}, {@link OwnableEntity}, so its owner's moves never hit it): a swarm that
  *       bites a target, a bullet ant that flies to one and stings, crazy ants that draw mobs off, or Antony, the carpenter ant he
  *       rides (look where to fly, W to go). Summons never save, drop nothing and leave when their time is up.</li>
@@ -106,7 +107,7 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 	private int commandTicks;
 	/** A follower set to Guard me. */
 	private boolean guarding;
-	/** A follower fetching this item for its owner (Gather food). */
+	/** A follower fetching this item for its owner (Gather food); round 10: a wild ant fetching food lying on the ground. */
 	private int fetchId = -1;
 
 	public AntEntity(EntityType<? extends AntEntity> type, Level level, AntKind kind) {
@@ -160,7 +161,7 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 		goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8) {
 			@Override
 			public boolean canUse() {
-				return !summoned() && carried().isEmpty() && super.canUse();
+				return !summoned() && carried().isEmpty() && fetchId < 0 && super.canUse();
 			}
 		});
 		goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 6f));
@@ -266,13 +267,10 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 			if (!player.getAbilities().instabuild) {
 				stack.shrink(1);
 			}
-			// 70% the mushroom the food leans to
-			boolean leansRed = sweet(one);
-			carryRed = random.nextFloat() < 0.7f ? leansRed : !leansRed;
 			entityData.set(DATA_CARRY, one);
+			fetchId = -1;
 			setTarget(null);
 			playSound(SoundEvents.ITEM_PICKUP, 0.6f, 1.6f);
-			player.displayClientMessage(Component.translatable("message.projecthero.antman.ant_fed").withStyle(ChatFormatting.GOLD), true);
 		}
 		return InteractionResult.sidedSuccess(level().isClientSide);
 	}
@@ -296,27 +294,92 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 			if (!(level().getBlockEntity(home) instanceof AnthillBlockEntity)) {
 				home = null; // the anthill was dug up: a stray
 				clearRestriction();
+				fetchId = -1;
 			} else if (!carried().isEmpty()) {
 				tickCarryHome();
+			} else if (getTarget() == null) {
+				tickForage();
 			}
 		}
 	}
 
-	private void tickCarryHome() {
-		double d = position().distanceTo(Vec3.atBottomCenterOf(home));
-		if (d < 1.8) {
-			if (level().getBlockEntity(home) instanceof AnthillBlockEntity hill) {
-				hill.deliver(carryRed);
+	/** Round 10: food lying about -- sweets first, then the nearest -- is fetched and carried home. */
+	private void tickForage() {
+		if (fetchId >= 0) {
+			Entity e = level().getEntity(fetchId);
+			if (!(e instanceof net.minecraft.world.entity.item.ItemEntity item) || !item.isAlive() || item.getItem().isEmpty()) {
+				fetchId = -1;
+			} else if (distanceToSqr(item) < 0.45 * 0.45) {
+				entityData.set(DATA_CARRY, item.getItem().split(1));
+				if (item.getItem().isEmpty()) {
+					item.discard();
+				}
+				fetchId = -1;
+				playSound(SoundEvents.ITEM_PICKUP, 0.4f, 1.8f);
+				return;
+			} else {
+				approach(item.position(), 1.15);
+				return;
 			}
-			entityData.set(DATA_CARRY, ItemStack.EMPTY);
-			((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COARSE_DIRT.defaultBlockState()), home.getX() + 0.5,
-					home.getY() + 0.7, home.getZ() + 0.5, 10, 0.2, 0.1, 0.2, 0);
-			// it goes in and comes back out a moment later on the far side
-			Vec3 out = Vec3.atBottomCenterOf(home).add(random.nextDouble() * 2 - 1, 0.6, random.nextDouble() * 2 - 1);
-			teleportTo(out.x, out.y, out.z);
+		}
+		if (tickCount % 20 != 0) {
 			return;
 		}
-		getNavigation().moveTo(home.getX() + 0.5, home.getY() + 0.5, home.getZ() + 0.5, 1.15);
+		net.minecraft.world.entity.item.ItemEntity best = null;
+		double bd = Double.MAX_VALUE;
+		double r = AntManConfig.ANT_FOOD_RANGE;
+		for (net.minecraft.world.entity.item.ItemEntity item : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				getBoundingBox().inflate(r), i -> i.isAlive() && feedable(i.getItem()) && i.distanceToSqr(this) < r * r)) {
+			double d = item.distanceToSqr(this) - (sweet(item.getItem()) ? 10000 : 0);
+			if (d < bd) {
+				bd = d;
+				best = item;
+			}
+		}
+		if (best != null) {
+			fetchId = best.getId();
+			getNavigation().moveTo(best.getX(), best.getY(), best.getZ(), 1.15);
+		}
+	}
+
+	/** Round 10: what it carried has gone into the anthill. */
+	public void dropCarried() {
+		entityData.set(DATA_CARRY, ItemStack.EMPTY);
+		fetchId = -1;
+	}
+
+	/** Round 10: back out of the anthill at {@code hill}. */
+	public void comeOut(BlockPos hill) {
+		home = hill.immutable();
+		restrictTo(hill, AntManConfig.WILD_ANT_LEASH);
+		setTarget(null);
+		fetchId = -1;
+		entityData.set(DATA_CARRY, ItemStack.EMPTY);
+	}
+
+	private void tickCarryHome() {
+		double d = position().distanceTo(Vec3.atBottomCenterOf(home));
+		if (d < 1.1) {
+			// round 10: in it goes, like a bee into its hive; it comes back out 20-30 s later
+			if (level().getBlockEntity(home) instanceof AnthillBlockEntity hill) {
+				hill.enter(this);
+			}
+			return;
+		}
+		approach(Vec3.atBottomCenterOf(home), 1.15);
+	}
+
+	/**
+	 * Round 10: walk to {@code at}. A path counts as finished within about 0.7 blocks of its last node, which leaves a 1 px ant stood
+	 * a block short of a sugar grain for ever, so the last two blocks are walked straight in.
+	 */
+	private void approach(Vec3 at, double speed) {
+		if (position().distanceToSqr(at) < 2.5 * 2.5 || getNavigation().isDone() && position().distanceToSqr(at) < 4 * 4) {
+			getNavigation().stop();
+			getMoveControl().setWantedPosition(at.x, at.y, at.z, speed);
+		} else {
+			getNavigation().moveTo(at.x, at.y, at.z, speed);
+		}
 	}
 
 	private void tickSummon() {
@@ -589,6 +652,19 @@ public class AntEntity extends PathfinderMob implements GeoEntity, OwnableEntity
 			return;
 		}
 		super.travel(input);
+	}
+
+	/** Round 10: a one-pixel ant would vanish past a few blocks (vanilla scales the render distance by the hitbox); 40 blocks. */
+	@Override
+	public boolean shouldRenderAtSqrDistance(double distance) {
+		double d = 40.0 * getViewScale();
+		return distance < d * d;
+	}
+
+	/** Round 10: a one-pixel ant is still easy to click (feed, ride, hit). */
+	@Override
+	public float getPickRadius() {
+		return 0.18f;
 	}
 
 	@Override

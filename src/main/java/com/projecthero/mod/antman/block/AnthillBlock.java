@@ -24,7 +24,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * v0.18.11: the Anthill, the cone of packed earth on top of a mound ({@code AnthillFeature}). Its block entity keeps wild ants
- * around it and turns the food they carry in into Red Shrink / Blue Grow Mushrooms nearby. It drops itself, so a colony can be moved.
+ * around it, keeps the ones resting inside, and fills its saturation bar with the food they carry in; a full bar grows a Red Shrink or
+ * Blue Grow Mushroom nearby. It drops itself, so a colony can be moved.
  */
 public class AnthillBlock extends BaseEntityBlock {
 	public static final MapCodec<AnthillBlock> CODEC = simpleCodec(AnthillBlock::new);
@@ -57,6 +58,24 @@ public class AnthillBlock extends BaseEntityBlock {
 	@Override
 	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
 		return level.isClientSide ? null : createTickerHelper(type, AntManItems.ANTHILL_BE, AnthillBlockEntity::serverTick);
+	}
+
+	/** Round 10: break the anthill and the ants inside come out angry at you, like bees from a broken hive. */
+	@Override
+	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+		if (!level.isClientSide && level.getBlockEntity(pos) instanceof AnthillBlockEntity be) {
+			be.releaseAll(player);
+		}
+		return super.playerWillDestroy(level, pos, state, player);
+	}
+
+	/** Any other way it goes (explosions, pistons, giants): the ants inside still come out. */
+	@Override
+	protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+		if (!state.is(newState.getBlock()) && !level.isClientSide && level.getBlockEntity(pos) instanceof AnthillBlockEntity be) {
+			be.releaseAll(null);
+		}
+		super.onRemove(state, level, pos, newState, moved);
 	}
 
 	@Override

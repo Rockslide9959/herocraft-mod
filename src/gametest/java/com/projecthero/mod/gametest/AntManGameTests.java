@@ -291,4 +291,84 @@ public class AntManGameTests implements FabricGameTest {
 		helper.assertTrue(a.target() == null && a.block() != null, "behind a wall: the wall, not the zombie");
 		helper.succeed();
 	}
+
+	private static com.projecthero.mod.antman.block.AnthillBlockEntity hill(GameTestHelper helper, BlockPos rel) {
+		helper.setBlock(rel.below(), net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+		helper.setBlock(rel, AntManItems.ANTHILL);
+		return (com.projecthero.mod.antman.block.AnthillBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(rel));
+	}
+
+	/**
+	 * v0.18.11 round 10 (user: "an ant saturation bar must be filled for a mushroom to spawn in ... ants favour sweet things"): food fills
+	 * the bar (sweets more than the rest), and only a full bar owes a mushroom, one, then the bar empties.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anthillBarFillsBeforeAMushroom(GameTestHelper helper) {
+		var be = hill(helper, new BlockPos(4, 2, 4));
+		int sugar = com.projecthero.mod.antman.block.AnthillBlockEntity.points(new ItemStack(net.minecraft.world.item.Items.SUGAR));
+		int bread = com.projecthero.mod.antman.block.AnthillBlockEntity.points(new ItemStack(net.minecraft.world.item.Items.BREAD));
+		int beef = com.projecthero.mod.antman.block.AnthillBlockEntity.points(new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF));
+		helper.assertTrue(sugar > bread && sugar >= 15 && bread >= 6 && bread <= 16, "sugar " + sugar + " fills more than bread " + bread);
+		helper.assertTrue(beef > bread, "more filling food fills more: beef " + beef + " > bread " + bread);
+		be.feed(new ItemStack(net.minecraft.world.item.Items.BREAD));
+		helper.assertTrue(be.pendingCount() == 0 && be.saturation() == bread, "one food is not a mushroom");
+		int n = 1;
+		while (be.pendingCount() == 0 && n < 40) {
+			be.feed(new ItemStack(net.minecraft.world.item.Items.COOKIE));
+			n++;
+		}
+		helper.assertTrue(be.pendingCount() == 1, "a full bar owes one mushroom");
+		helper.assertTrue(be.saturation() == 0, "and empties");
+		helper.assertTrue(n > 3, "it took " + n + " foods, not one");
+		helper.succeed();
+	}
+
+	/** Round 10 (user: "make the ant go inside the ant hill ... similar to how bees act"): in, saved, counted, out angry when broken. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void antsGoInsideAndComeOutWhenTheHillBreaks(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		try {
+			BlockPos rel = new BlockPos(4, 2, 4);
+			var be = hill(helper, rel);
+			var ant = com.projecthero.mod.antman.entity.AntEntity.spawnWild(helper.getLevel(), com.projecthero.mod.antman.entity.AntKind.FIRE,
+					helper.absolutePos(rel));
+			helper.assertTrue(ant != null, "a wild ant");
+			be.enter(ant);
+			helper.assertTrue(be.insideCount() == 1 && ant.isRemoved(), "it went in");
+			var tag = be.saveWithoutMetadata(helper.getLevel().registryAccess());
+			helper.assertTrue(tag.getList("inside", 10).size() == 1, "the ant inside is saved with the anthill");
+			ServerPlayer p = mock(helper);
+			be.releaseAll(p);
+			var out = helper.getLevel().getEntitiesOfClass(com.projecthero.mod.antman.entity.AntEntity.class,
+					new net.minecraft.world.phys.AABB(helper.absolutePos(rel)).inflate(3));
+			helper.assertTrue(out.size() == 1 && be.insideCount() == 0, "broken: it came out");
+			helper.assertTrue(out.get(0).getTarget() == p, "angry at whoever broke it");
+		} finally {
+			ReleaseGate.forceForTests(null);
+		}
+		helper.succeed();
+	}
+
+	/** Round 10 (user: "if you drop food on the ground they also pick it up and take it back to the ant hill"). */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	public void wildAntsFetchDroppedFood(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		BlockPos rel = new BlockPos(2, 2, 2);
+		hill(helper, rel);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				if (helper.getBlockState(new BlockPos(x, 1, z)).isAir()) {
+					helper.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+				}
+			}
+		}
+		var ant = com.projecthero.mod.antman.entity.AntEntity.spawnWild(helper.getLevel(), com.projecthero.mod.antman.entity.AntKind.FIRE,
+				helper.absolutePos(rel));
+		var food = helper.spawnItem(net.minecraft.world.item.Items.SUGAR, 5.5f, 2f, 5.5f);
+		helper.succeedWhen(() -> {
+			helper.assertTrue(!ant.carried().isEmpty() || ant.isRemoved(), "the ant picked up the sugar");
+			helper.assertTrue(food.getItem().getCount() < 1 || food.isRemoved(), "one sugar taken from the ground");
+			ReleaseGate.forceForTests(null);
+		});
+	}
 }
