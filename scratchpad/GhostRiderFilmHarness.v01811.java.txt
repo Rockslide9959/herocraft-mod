@@ -158,6 +158,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 
 	private static void fresh(ServerPlayer p, double... xz) {
 		com.projecthero.mod.ghostrider.GhostRiderAbilities.dismissCycle(p);
+		com.projecthero.mod.ghostrider.GhostRiderRide.release(p, false);
 		home(p);
 		p.setHealth(p.getMaxHealth());
 		var n = GhostRider.state(p).copy();
@@ -184,7 +185,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			return;
 		}
 		int s = cursor;
-		boolean isWide = wide, close = Clip.close, follows = follow;
+		boolean isNear = near, isWide = wide, close = Clip.close, follows = follow;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;
 		at(s, () -> {
 			cast = with;
@@ -199,7 +200,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			if (follows) {
 				camPos = null;
 				camLook = null;
-				camRel = new Vec3(7.5, 2.4, 3.0);
+				camRel = isNear ? new Vec3(4.6, 1.5, 2.2) : new Vec3(7.5, 2.4, 3.0);
 				camY = 0.9;
 			}
 			server(mc, p -> fresh(p, xz));
@@ -271,6 +272,81 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		clip(mc, "cycle_jump", first, 50, new double[] { 1.5, 15, -2, 16 }, -28, down(X), -27, up(X), 0, down(X), 1, up(X));
 		clip(mc, "hellfire_rush", first, 30, new double[] { 0, 5, 0.5, 8 }, 0, (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderAbilities::rush);
 		follow = false;
+	}
+
+	private static net.minecraft.world.entity.Entity ride;
+	private static boolean near;
+
+	/** Part 6: something to possess, two blocks in front of him, side on. */
+	private static Consumer<ServerPlayer> put(net.minecraft.world.entity.EntityType<?> type) {
+		return p -> {
+			if (ride != null) {
+				ride.discard();
+			}
+			for (BlockPos q : BlockPos.betweenClosed(base.offset(-6, 0, -40), base.offset(6, 0, 4))) {
+				if (p.serverLevel().getBlockState(q).is(net.minecraft.world.level.block.Blocks.FIRE)) {
+					p.serverLevel().removeBlock(q, false); // (what the clip before left burning)
+				}
+			}
+			ride = type.create(p.serverLevel());
+			ride.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 - 2.4, 180f, 0f);
+			ride.setYBodyRot(180f);
+			ride.setYHeadRot(180f);
+			if (ride instanceof net.minecraft.world.entity.Mob m) {
+				m.setPersistenceRequired();
+				m.getNavigation().stop();
+			}
+			p.serverLevel().addFreshEntity(ride);
+		};
+	}
+
+	/** A pool across his way, a block deep, flush with the ground; {@code null} puts the grass back. */
+	private static Consumer<ServerPlayer> pool(net.minecraft.world.level.block.Block fluid) {
+		return p -> {
+			for (int x = -4; x <= 4; x++) {
+				for (int z = 9; z <= 19; z++) {
+					p.serverLevel().setBlock(base.offset(x, -1, -z), (fluid == null ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK : fluid).defaultBlockState(), 2);
+				}
+			}
+		};
+	}
+
+	private static Consumer<ServerPlayer> fires(boolean lit) {
+		return p -> {
+			int[][] at = { { 0, 1 }, { 3, 9 }, { -3, 8 } };
+			for (int[] a : at) {
+				p.serverLevel().setBlock(base.offset(a[0], -1, -a[1]), (lit ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.GRASS_BLOCK).defaultBlockState(), 2);
+				p.serverLevel().setBlock(base.offset(a[0], 0, -a[1]), (lit ? net.minecraft.world.level.block.Blocks.FIRE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+			}
+		};
+	}
+
+	private static Consumer<ServerPlayer> look(Minecraft mc, float yaw, float pitch) {
+		return p -> mc.execute(() -> {
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+		});
+	}
+
+	private static void rides(Minecraft mc, boolean first) {
+		var V = com.projecthero.mod.hero.AbilitySlot.SLOT_5;
+		var lava = net.minecraft.world.level.block.Blocks.LAVA;
+		near = true;
+		follow = true;
+		clip(mc, "possess_horse", first, 90, new double[] { 0.4, 23 }, -3, put(net.minecraft.world.entity.EntityType.HORSE), -19, pool(lava), -4, look(mc, 180f, 10f), 0, down(V), 1, up(V),
+				22, go(mc, true, false), 78, go(mc, false, false), 86, pool(null));
+		clip(mc, "possess_boat", first, 70, new double[] { 0.4, 22 }, -20, put(net.minecraft.world.entity.EntityType.BOAT), -4, look(mc, 180f, 25f), 0, down(V), 1, up(V),
+				14, go(mc, true, false), 60, go(mc, false, false));
+		clip(mc, "possess_minecart", first, 70, new double[] { 0.4, 22 }, -20, put(net.minecraft.world.entity.EntityType.MINECART), -4, look(mc, 180f, 25f), 0, down(V), 1, up(V),
+				14, go(mc, true, false), 60, go(mc, false, false));
+		near = false;
+		clip(mc, "bike_drag", first, 60, new double[] { 1.7, 8 }, -28, down(X), -27, up(X), 0, down(G), 1, up(G), 8, go(mc, true, false), 52, go(mc, false, false));
+		follow = false;
+		Clip.close = true;
+		clip(mc, "chest_front", first, 40, new double[] { 0, 9 }, -20, put(net.minecraft.world.entity.EntityType.MINECART), -10, look(mc, 250f, 0f), 14, down(R), 15, up(R));
+		clip(mc, "blue_front", first, 30, new double[] { 0, 9 }, -10, look(mc, 250f, 0f), -9, vengeance(100));
+		Clip.close = false;
+		clip(mc, "fire_walk", first, 34, new double[] { 2.2, 10.2 }, -20, fires(true), -4, look(mc, 199f, 8f), 0, (Consumer<ServerPlayer>) com.projecthero.mod.ghostrider.GhostRiderFireWalk::walk, 32, fires(false));
 	}
 
 	private static void judgement(Minecraft mc, String who, boolean first) {
@@ -444,7 +520,16 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			p.serverLevel().setDayTime(18000L);
 			GhostRider.toggleForm(p);
 		}));
-		cursor = s + 105;
+		cursor = s + 150;
+		if (part == 6) {
+			rides(mc, false);
+			rides(mc, true);
+			at(cursor + 5, () -> {
+				System.out.println("[HARNESS] done");
+				Runtime.getRuntime().halt(0);
+			});
+			return;
+		}
 		if (part == 3) {
 			bike(mc, false);
 			bike(mc, true);

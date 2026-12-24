@@ -27,6 +27,14 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			return;
 		}
 		GhostRiderRender.render(pose, buffers, light, player, getParentModel(), anim, ageInTicks, partialTick);
+		// v0.18.11: the chain across his chest (there from the burst on), until he takes it in his hand
+		boolean dressed = anim.settled() ? anim.mask() == GhostRiderRender.WHOLE
+				: !anim.back() && anim.age() >= (anim.mask() == GhostRiderRender.WHOLE ? com.projecthero.mod.ghostrider.GhostRiderConfig.BURST_TICK
+						: anim.mask() == GhostRiderRender.UNION ? com.projecthero.mod.ghostrider.GhostRiderConfig.RISE_FLARE : Integer.MAX_VALUE);
+		if (dressed && anim.wrap() >= 1f && !(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof net.minecraft.world.item.ArmorItem)
+				&& !GhostRiderChainRenderer.out(player, partialTick)) {
+			GhostRiderChainRenderer.worn(pose, buffers, getParentModel().body);
+		}
 		if (anim.wrap() < 1f || anim.melt() <= 0f || anim.mask() != GhostRiderRender.WHOLE) {
 			// v0.16.5: the wearer's second layer goes texel by texel with the change, not all at once; v0.18.7: under the Half Spirit
 			// it stays everywhere but the skull and the hands

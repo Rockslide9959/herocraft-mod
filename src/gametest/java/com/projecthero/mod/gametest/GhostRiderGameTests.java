@@ -261,22 +261,6 @@ public class GhostRiderGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
-	public void hellfireEruptionLaunches(GameTestHelper helper) {
-		floor(helper);
-		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
-		Zombie z = mob(helper, EntityType.ZOMBIE, 5.5, 2.0, 3.5, 100);
-		pump(helper, p, false);
-		GhostRiderAbilities.eruption(p);
-		helper.runAfterDelay(9, () -> {
-			float taken = 100f - z.getHealth();
-			helper.assertTrue(taken >= GhostRiderConfig.ERUPTION_DAMAGE * 0.7f, "the pillars hit hard, took " + taken);
-			helper.assertTrue(Math.abs(GhostRider.hellfire(p) - (GhostRiderConfig.HELLFIRE_MAX - GhostRiderConfig.ERUPTION_COST)) < 3f,
-					"50 Hellfire");
-			helper.succeed();
-		});
-	}
-
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void chainGuardHalvesWhatGetsThrough(GameTestHelper helper) {
 		floor(helper);

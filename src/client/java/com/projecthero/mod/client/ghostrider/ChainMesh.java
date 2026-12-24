@@ -28,7 +28,7 @@ final class ChainMesh {
 	private ChainMesh() {
 	}
 
-	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1.
+	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1; below 0 it is cold to the tip.
 	 * {@code eye} (first person only, else null): links close to it are drawn finer, or the ones at his own fist fill the screen. */
 	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye) {
 		double total = 0;
@@ -64,7 +64,7 @@ final class ChainMesh {
 			Vec3 side = dir.cross(up).normalize();
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
-			float hot = (float) (at / total);
+			float hot = flames < 0f ? 0f : (float) (at / total);
 			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size, blue);
 			if (flames > 0f && i % 3 == 1) {
 				flame(vc, last, fire[(i / 3) & 1], c, side, (0.13f + 0.13f * hot) * size * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));

@@ -18,9 +18,9 @@ import net.minecraft.server.level.ServerPlayer;
  * <pre>
  *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
  *   G (2)  Chain Hook              Shift+G  Chain Cyclone
- *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
+ *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  Hellfire Rush / riding: send the bike back
  *   Z (4)  Penance Stare           Shift+Z  Judgement Day
- *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
+ *   V (5)  Possess Ride            Shift+V  Fire Walk
  *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
  * H is the change (its own payload) and N does nothing.
@@ -93,6 +93,13 @@ public final class GhostRiderAbilityManager {
 			case SLOT_3 -> {
 				if (pressed) {
 					// (riding the bike Shift does not dismount -- PlayerMixin -- so Shift+X reaches here)
+					boolean possessing = GhostRiderRide.riding(player);
+					if (possessing) {
+						GhostRiderRide.release(player, true); // X swaps it for the bike, Shift+X only lets it go
+					}
+					if (possessing && shift) {
+						return;
+					}
 					if (shift && !GhostRiderAbilities.riding(player)) {
 						GhostRiderAbilities.rush(player);
 					} else if (shift) {
@@ -114,9 +121,9 @@ public final class GhostRiderAbilityManager {
 			case SLOT_5 -> {
 				if (pressed) {
 					if (shift) {
-						GhostRiderAbilities.eruption(player);
+						GhostRiderFireWalk.walk(player);
 					} else {
-						GhostRiderAbilities.rush(player);
+						GhostRiderRide.key(player);
 					}
 				}
 			}
@@ -149,7 +156,7 @@ public final class GhostRiderAbilityManager {
 			case SLOT_3 -> riding ? new String[] { GhostRiderAbilities.CYCLE_JUMP, GhostRiderAbilities.CYCLE }
 					: new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.RUSH };
 			case SLOT_4 -> new String[] { GhostRiderAbilities.STARE, GhostRiderAbilities.JUDGEMENT };
-			case SLOT_5 -> new String[] { GhostRiderAbilities.RUSH, GhostRiderAbilities.ERUPTION };
+			case SLOT_5 -> new String[] { GhostRiderAbilities.POSSESS, GhostRiderAbilities.FIRE_WALK };
 			case SLOT_6 -> new String[] { riding ? GhostRiderAbilities.DRIFT : GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
 			default -> new String[0];
 		};
@@ -167,7 +174,8 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COOLDOWN;
 			case GhostRiderAbilities.JUDGEMENT -> GhostRiderConfig.JUDGE_COOLDOWN;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COOLDOWN;
-			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COOLDOWN;
+			case GhostRiderAbilities.POSSESS -> GhostRiderConfig.POSSESS_COOLDOWN;
+			case GhostRiderAbilities.FIRE_WALK -> GhostRiderConfig.FIRE_WALK_COOLDOWN;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COOLDOWN;
 			case GhostRiderAbilities.DRIFT -> GhostRiderConfig.DRIFT_COOLDOWN;
 			default -> 0;
@@ -187,7 +195,8 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COST;
 			case GhostRiderAbilities.JUDGEMENT -> GhostRiderConfig.JUDGE_COST;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COST;
-			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COST;
+			case GhostRiderAbilities.POSSESS -> GhostRiderConfig.POSSESS_COST;
+			case GhostRiderAbilities.FIRE_WALK -> GhostRiderConfig.FIRE_WALK_COST;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COST;
 			case GhostRiderAbilities.DRIFT -> GhostRiderConfig.DRIFT_COST;
 			default -> 0f;

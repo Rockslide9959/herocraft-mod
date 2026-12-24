@@ -246,7 +246,7 @@ Passives: reduced Ender Pearl damage, and no fall damage on the first second aft
 
 Answered 2026-10-15:
 - **Skins:** you'll send skins for Cyborg, Black Panther and Ghost Rider (Skindex/NovaSkin/PMC links).
-- **Ghost Rider:** H transforms any time; Hellfire regenerates faster at night and in the Nether. Kit changes: R bolts deal 20 each (slowed to 2 per second); Penance Stare moved to Shift+Z (Z is now Judgement Mark); V replaced by Hellfire Rush / Shift+V Hellfire Eruption (Brimstone Breath and Hellfire Pillar removed).
+- **Ghost Rider:** H transforms any time; Hellfire regenerates faster at night and in the Nether. Kit changes: R bolts deal 20 each (slowed to 2 per second); Penance Stare moved to Shift+Z (Z is now Judgement Mark); V replaced by Hellfire Rush / Shift+V Hellfire Eruption (Brimstone Breath and Hellfire Pillar removed). **v0.18.11 rebuilt the whole kit: see `GHOST_RIDER_REFERENCE.md`.**
 - **Scope:** all four ship together in 0.16.5.
 - **Test speed:** no preference picked. Section 5 lists the options.
 

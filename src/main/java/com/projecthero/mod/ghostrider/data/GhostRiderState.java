@@ -22,7 +22,7 @@ public final class GhostRiderState {
 	public static final int ANIM_CYCLE_JUMP = 6;
 	public static final int ANIM_MARK = 7;
 	public static final int ANIM_RUSH = 9;
-	public static final int ANIM_ERUPTION = 10;
+	// (10 was Hellfire Eruption, until v0.18.11)
 	public static final int ANIM_SUMMON = 13;
 	// v0.18.11 revamp: the Chain Combo's four lashes (1..4 = ANIM_LASH_1 + step), the shotgun, the breath, the hook and the cyclone
 	public static final int ANIM_LASH_1 = 20;
@@ -43,6 +43,9 @@ public final class GhostRiderState {
 	public static final int ANIM_RIDE_LASH_RIGHT = 33;
 	public static final int ANIM_RIDE_LASH_LEFT = 34;
 	public static final int ANIM_DRIFT = 35;
+	// part 4: Fire Walk, Possess Ride
+	public static final int ANIM_FIRE_WALK = 36;
+	public static final int ANIM_POSSESS = 37;
 
 	/** {@link #hookMode}: nothing / on the chain / hauled overhead (G down again) / swung round. */
 	public static final int HOOK_NONE = 0, HOOK_HELD = 1, HOOK_HAUL = 2, HOOK_SLAM = 3, HOOK_SWING = 4;

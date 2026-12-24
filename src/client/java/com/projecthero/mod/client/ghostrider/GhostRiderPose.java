@@ -21,7 +21,7 @@ import net.minecraft.world.entity.player.Player;
  *       ignites. Reverting: doubled over, hands to the head.</li>
  *   <li><b>On the Hell Cycle</b>: both hands forward on the handlebars.</li>
  *   <li><b>Hellfire Rush</b>: leaning into the charge, arms swept back.</li>
- *   <li>Short keyframes for the jump, mark, eruption and summon; the chain, breath and shotgun moves are {@link GhostRiderMovePose}.</li>
+ *   <li>Short keyframes for the jump, mark, Fire Walk, Possess Ride and summon; the chain, breath and shotgun moves are {@link GhostRiderMovePose}.</li>
  * </ul>
  */
 public final class GhostRiderPose {
@@ -51,6 +51,11 @@ public final class GhostRiderPose {
 					// the inside boot out on the ground
 					pose(bike.drifting() > 0 ? model.rightLeg : model.leftLeg, 1f, -0.75f, 0f, 0.75f * bike.drifting());
 				}
+			}
+			if (com.projecthero.mod.ghostrider.GhostRiderRide.riding(player)) {
+				// a possessed ride: both fists down on it
+				pose(model.rightArm, 1f, -0.95f, 0.15f, 0f);
+				pose(model.leftArm, 1f, -0.95f, -0.15f, 0f);
 			}
 			if (s.rushing) {
 				pose(model.rightArm, 1f, 0.9f, 0f, 0.25f);
@@ -93,13 +98,19 @@ public final class GhostRiderPose {
 			case GhostRiderState.ANIM_RUSH -> {
 				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.45f);
 			}
-			case GhostRiderState.ANIM_ERUPTION -> {
-				// both fists up, then slammed into the ground
-				float t = Mth.clamp((age - 2f) / 5f, 0f, 1f);
-				pose(model.rightArm, w, Mth.lerp(t, -3.0f, -0.9f), 0f, Mth.lerp(t, -0.15f, 0.2f));
-				pose(model.leftArm, w, Mth.lerp(t, -3.0f, -0.9f), 0f, Mth.lerp(t, 0.15f, -0.2f));
-				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.55f * t);
-				model.head.xRot = Mth.lerp(w, model.head.xRot, 0.35f * t);
+			case GhostRiderState.ANIM_FIRE_WALK -> {
+				// arms across his chest and head down as the fire closes over him, thrown open as he comes out
+				float t = GhostRiderFlames.smooth((age - 4f) / 2f);
+				pose(model.rightArm, w, Mth.lerp(t, -1.35f, -0.3f), Mth.lerp(t, -0.75f, 0f), Mth.lerp(t, 0f, 1.0f));
+				pose(model.leftArm, w, Mth.lerp(t, -1.2f, -0.3f), Mth.lerp(t, 0.75f, 0f), Mth.lerp(t, 0f, -1.0f));
+				model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.lerp(t, 0.6f, -0.2f));
+				model.hat.copyFrom(model.head);
+			}
+			case GhostRiderState.ANIM_POSSESS -> {
+				// an open hand raised, slammed down on it, and held there while the fire takes
+				float t = GhostRiderFlames.smooth((age - 3f) / 2f);
+				pose(fist, w, Mth.lerp(t, -2.8f, -0.65f), 0f, Mth.lerp(t, 0.1f, -0.05f) * side);
+				model.head.xRot = Mth.lerp(w, model.head.xRot, 0.55f * t);
 				model.hat.copyFrom(model.head);
 			}
 			default -> {

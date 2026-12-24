@@ -8,7 +8,9 @@ import com.projecthero.mod.ghostrider.GhostRiderChain;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.GhostRiderDamage;
 import com.projecthero.mod.ghostrider.GhostRiderFire;
+import com.projecthero.mod.ghostrider.GhostRiderFireWalk;
 import com.projecthero.mod.ghostrider.GhostRiderJudgement;
+import com.projecthero.mod.ghostrider.GhostRiderRide;
 import com.projecthero.mod.ghostrider.HellfireGround;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.entity.HellCycleEntity;
@@ -639,6 +641,135 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		helper.assertTrue(bike.isRemoved() && !GhostRiderAbilities.running(p, GhostRiderAbilities.RUSH), "in the saddle it sends the bike back");
 		p.setShiftKeyDown(false);
 		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- part 4: Possess Ride, Fire Walk
+
+	private static <T extends net.minecraft.world.entity.Entity> T put(GameTestHelper helper, EntityType<T> type, double x, double y, double z) {
+		T e = type.create(helper.getLevel());
+		Vec3 at = helper.absoluteVec(new Vec3(x, y, z));
+		e.moveTo(at.x, at.y, at.z, 0f, 0f);
+		helper.getLevel().addFreshEntity(e);
+		return e;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void aPossessedHorseComesBackAsItWas(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 2.5);
+		var horse = put(helper, EntityType.HORSE, 3.5, 2.0, 4.5);
+		horse.setTamed(true);
+		horse.setOwnerUUID(p.getUUID());
+		horse.setCustomName(net.minecraft.network.chat.Component.literal("Bess"));
+		horse.equipSaddle(new ItemStack(Items.SADDLE), null);
+		horse.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
+		double speed = horse.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		float health = horse.getHealth();
+		pump(helper, p);
+		helper.assertTrue(GhostRiderRide.possess(p, horse), "his own horse");
+		helper.assertTrue(p.getVehicle() == horse && GhostRiderRide.possessed(horse), "he is on it and it burns");
+		helper.assertTrue(horse.getAttributeValue(Attributes.MOVEMENT_SPEED) >= GhostRiderConfig.POSSESS_HORSE_SPEED - 1.0e-6, "and it is fast");
+		horse.hurt(horse.damageSources().lava(), 50f);
+		helper.assertTrue(horse.getHealth() == health, "nothing hurts it");
+		// a save made now holds no trace of it
+		net.minecraft.nbt.CompoundTag tag = horse.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+		helper.assertTrue(!tag.toString().contains("possessed"), "nothing of it is ever saved");
+		helper.runAfterDelay(10, () -> {
+			GhostRider.clearTransient(p); // (logout)
+			helper.assertTrue(!GhostRiderRide.possessed(horse) && horse.isAlive() && p.getVehicle() == null, "let go");
+			helper.assertTrue(Math.abs(horse.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed) < 1.0e-9, "its own speed");
+			helper.assertTrue(horse.isSaddled() && horse.getBodyArmorItem().is(Items.DIAMOND_HORSE_ARMOR) && horse.hasCustomName()
+					&& p.getUUID().equals(horse.getOwnerUUID()) && horse.isTamed() && horse.getHealth() == health, "saddle, armour, name, owner, health");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void neverSomebodyElsesRide(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 2.5);
+		var pet = put(helper, EntityType.HORSE, 2.5, 2.0, 4.5);
+		pet.setTamed(true);
+		pet.setOwnerUUID(java.util.UUID.randomUUID());
+		helper.assertTrue(!GhostRiderRide.possess(p, pet) && !p.isPassenger(), "another player's horse");
+		var boat = put(helper, EntityType.BOAT, 5.5, 2.0, 4.5);
+		Mob other = mob(helper, EntityType.ZOMBIE, 5.5, 2.0, 4.5, 20);
+		other.startRiding(boat, true);
+		helper.assertTrue(!GhostRiderRide.possess(p, boat) && !GhostRiderRide.possessed(boat), "a boat somebody is in");
+		var chest = put(helper, EntityType.CHEST_MINECART, 1.5, 2.0, 2.5);
+		helper.assertTrue(!GhostRiderRide.possess(p, chest), "a minecart with no seat");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void aRideIsNeverDroppedInLava(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 1.5, 2.0, 1.5);
+		var cart = put(helper, EntityType.MINECART, 1.5, 2.0, 1.5);
+		helper.assertTrue(GhostRiderRide.possess(p, cart), "a minecart, no rails");
+		cart.setOnGround(true);
+		GhostRider.tick(p); // (safe ground, remembered)
+		for (int x = 4; x <= 6; x++) {
+			for (int z = 4; z <= 6; z++) {
+				helper.setBlock(x, 1, z, Blocks.LAVA);
+			}
+		}
+		Vec3 over = helper.absoluteVec(new Vec3(5.5, 1.8, 5.5));
+		cart.setPos(over);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
+		helper.assertTrue(!GhostRiderRide.riding(p) && cart.isAlive(), "V lets it go");
+		helper.assertTrue(cart.position().distanceTo(over) > 3.0, "back on the ground it came from, not in the lava: " + cart.position());
+		cart.hurt(cart.damageSources().lava(), 50f);
+		helper.assertTrue(cart.isAlive(), "and nothing breaks it for a moment");
+		for (int x = 4; x <= 6; x++) {
+			for (int z = 4; z <= 6; z++) {
+				helper.setBlock(x, 1, z, Blocks.STONE);
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void turningBackLetsTheRideGo(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 2.5);
+		var boat = put(helper, EntityType.BOAT, 3.5, 2.0, 4.5);
+		helper.assertTrue(GhostRiderRide.possess(p, boat), "a boat on dry land");
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		helper.assertTrue(GhostRider.state(p).animId == GhostRiderState.ANIM_RIDE_LASH_RIGHT || GhostRider.state(p).animId == GhostRiderState.ANIM_RIDE_LASH_LEFT,
+				"R lashes to the side from it");
+		GhostRider.revert(p);
+		helper.assertTrue(!GhostRiderRide.possessed(boat) && boat.isAlive(), "human again: only a boat");
+		helper.succeed();
+	}
+
+	private static void fire(GameTestHelper helper, int x, int z) {
+		helper.setBlock(x, 1, z, Blocks.NETHERRACK);
+		helper.setBlock(x, 2, z, Blocks.FIRE);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void heStepsFromFireToFire(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 1.5, 2.0, 1.5);
+		pump(helper, p);
+		GhostRiderFireWalk.walk(p);
+		helper.assertFalse(GhostRiderFireWalk.walking(p), "no fire to step into");
+		fire(helper, 2, 1);
+		GhostRiderFireWalk.walk(p);
+		helper.assertFalse(GhostRiderFireWalk.walking(p), "and none to step out of");
+		fire(helper, 1, 6);
+		helper.assertTrue(GhostRiderFireWalk.wayOut(p) != null, "the one he looks at");
+		helper.setBlock(1, 2, 4, Blocks.STONE);
+		helper.setBlock(1, 3, 4, Blocks.STONE);
+		helper.assertTrue(GhostRiderFireWalk.wayOut(p) == null, "never through a wall");
+		helper.setBlock(1, 2, 4, Blocks.AIR);
+		helper.setBlock(1, 3, 4, Blocks.AIR);
+		GhostRiderFireWalk.walk(p);
+		helper.assertTrue(GhostRiderFireWalk.walking(p), "in he goes");
+		helper.runAfterDelay(GhostRiderConfig.FIRE_WALK_TICKS + 3, () -> {
+			Vec3 out = helper.absoluteVec(new Vec3(1.5, 2.0, 6.5));
+			helper.assertTrue(p.position().distanceTo(out) < 1.6, "and out over there: " + p.position().distanceTo(out));
+			helper.assertTrue(helper.getLevel().noCollision(p), "with room to stand");
+			helper.setBlock(2, 2, 1, Blocks.AIR);
+			helper.setBlock(1, 2, 6, Blocks.AIR);
+			helper.succeed();
+		});
 	}
 
 	// ---------------------------------------------------------------- the transformation

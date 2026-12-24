@@ -117,6 +117,28 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - Mephisto keeps his own rule (40 damage and a stagger) and costs no Vengeance.
 - New save fields: `blue_until`, `stare_lift`, `stare_at`, `judge_at`, `judge_targets` (all optional).
 
+### Part 4: Possess Ride and Fire Walk (Hellfire Eruption is gone)
+
+| Key | Was | Now |
+|---|---|---|
+| V | Hellfire Rush (now Shift+X) | **Possess Ride**: 20 Hellfire, 2 s. Horse, donkey, mule, camel, boat or plain minecart within 6 blocks (or the one he sits on) |
+| Shift+V | Hellfire Eruption: 25 in 6 blocks, 50 Hellfire, 20 s | **Fire Walk**: 20 Hellfire, 5 s, 32 blocks; 8 damage within 2.5 where he comes out |
+
+- **Possess Ride** (`GhostRiderRide`, `Possessed*Mixin`): horse speed raised to 0.45, jump to 1.0, 2-block steps (a better horse keeps its own);
+  minecart 0.8 a tick, on or off rails, where he looks; a boat pushes 0.06 a tick, on land too. It crosses water and lava, cannot be hurt and
+  runs enemies down for 12 at 0.45 a tick. R lashes to the side and G drags, as on the Hell Cycle. V lets go, Shift+X too, X swaps it for the
+  bike. Shift does not get him off (nor does vanilla's hint say so).
+- **It goes back as it was:** the marks are attachments that are never saved and the horse's bonuses are transient modifiers, so a save made in
+  the middle holds a plain horse. Released on V, dismount, changing back, death, logout and server stop. Over lava or a drop it is put back on
+  the last safe ground, and nothing hurts it for 5 s (his ground fire lasts 3).
+- **Refused:** another player's animal, anything with somebody else on it, llamas, foals, minecarts without a seat.
+- **Fire Walk** (`GhostRiderFireWalk`): from in or beside a fire to one he can see within 25 degrees of his crosshair: fire, soul fire, lit
+  campfires, burning creatures. Loaded chunks only, never another dimension, never through a wall, never into one of this mod's structures from
+  outside it, and only where he has room to stand (`SafeTeleport`). `TrialsGuard` blocks it in the Trials.
+- **Looks:** the ride is charred (tint mixins) and burns (`PossessedRideRenderer`), blue with his fire. The 3D chain hangs across his chest from
+  the burst on and is gone while he uses it or wears a chestplate.
+- Animation id 10 (Eruption) stays unused, so old saves cannot play the wrong move.
+
 ### Part 3: the Hell Cycle and the Rush
 
 | Key | Old | New |
@@ -127,7 +149,7 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 | G riding | | the hooked enemy is **dragged** 4 blocks behind for up to 4 s, 5 twice a second while it moves (players 1.2 s) |
 | C riding | | **Hell Drift**: one circle of 3.6 blocks in 1.1 s, 16 to what he hits or rings in; 15 Hellfire, 6 s |
 | full speed | | **ram**: above 18 blocks a second, 14 and a hard knock, one hit a second each; enemies only |
-| Shift+X on foot | (V: 18, 30 Hellfire, 8 s) | **Hellfire Rush**: 22, 20 Hellfire, 6 s. Also still on V until part 4 |
+| Shift+X on foot | (V: 18, 30 Hellfire, 8 s) | **Hellfire Rush**: 22, 20 Hellfire, 6 s. |
 
 - **Code**: `HellCycleEntity` (`rise`, `drift`, `ram`), `GhostRiderAbilities` (`cycle`, `tickWhistle`, `drift`, `drifted`), `GhostRiderChain`
   (`startRideLash`, `tickRideLash`, `drag`). The rise is drawn by `HellCycleRenderer`; the entity stands on the ground all along.

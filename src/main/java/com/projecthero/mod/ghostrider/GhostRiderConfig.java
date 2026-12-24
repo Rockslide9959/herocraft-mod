@@ -280,7 +280,7 @@ public final class GhostRiderConfig {
 	public static final float JUDGE_COST = 50f;
 	public static final int JUDGE_COOLDOWN = 1200;
 
-	// ---------------------------------------------------------------- V: Hellfire Rush
+	// ---------------------------------------------------------------- Shift+X on foot: Hellfire Rush
 	public static final float RUSH_DAMAGE = 22f;
 	public static final double RUSH_DISTANCE = 12.0;
 	public static final double RUSH_SPEED = 1.5;
@@ -288,14 +288,33 @@ public final class GhostRiderConfig {
 	public static final float RUSH_COST = 20f;
 	public static final int RUSH_COOLDOWN = 120;
 
-	// ---------------------------------------------------------------- Shift+V: Hellfire Eruption
-	public static final float ERUPTION_DAMAGE = 25f;
-	public static final double ERUPTION_RADIUS = 6.0;
-	public static final double ERUPTION_LIFT = 1.1;
-	public static final int ERUPTION_BURN_TICKS = 80;
-	public static final float ERUPTION_GROUND_DAMAGE = 3f;
-	public static final float ERUPTION_COST = 50f;
-	public static final int ERUPTION_COOLDOWN = 400;
+	// ---------------------------------------------------------------- V: Possess Ride (v0.18.11)
+	public static final double POSSESS_RANGE = 6.0;
+	public static final float POSSESS_COST = 20f;
+	public static final int POSSESS_COOLDOWN = 40;
+	/** Attribute values a possessed horse is raised to (the best wild one: speed 0.3375, jump 1.0). */
+	public static final double POSSESS_HORSE_SPEED = 0.45;
+	public static final double POSSESS_HORSE_JUMP = 1.0;
+	public static final double POSSESS_HORSE_STEP = 2.0;
+	/** Blocks a tick on rails; twice that off them (a plain minecart: 0.4). */
+	public static final double POSSESS_CART_SPEED = 0.8;
+	public static final double POSSESS_BOAT_PUSH = 0.06;
+	/** What he lets go stays unhurt this long. */
+	public static final int POSSESS_LET_GO_TICKS = 100;
+	public static final double POSSESS_RAM_SPEED = 0.45;
+	public static final float POSSESS_RAM_DAMAGE = 12f;
+
+	// ---------------------------------------------------------------- Shift+V: Fire Walk (v0.18.11)
+	public static final float FIRE_WALK_COST = 20f;
+	public static final int FIRE_WALK_COOLDOWN = 100;
+	public static final double FIRE_WALK_RANGE = 32.0;
+	public static final double FIRE_WALK_NEAREST = 3.0;
+	/** Cosine of how far off his crosshair a fire may be (25 degrees). */
+	public static final double FIRE_WALK_AIM = 0.9;
+	public static final int FIRE_WALK_TRIES = 24;
+	public static final int FIRE_WALK_TICKS = 4;
+	public static final double FIRE_WALK_RADIUS = 2.5;
+	public static final float FIRE_WALK_DAMAGE = 8f;
 
 	// ---------------------------------------------------------------- C: Chain Guard (hold, v0.18.11)
 	public static final int GUARD_MIN_TICKS = 8;

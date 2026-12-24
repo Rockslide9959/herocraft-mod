@@ -112,7 +112,7 @@ public final class GhostRiderHud {
 					|| (slot == AbilitySlot.SLOT_2 && (s.spinUntil > now || s.hookTarget != -1))
 					|| (slot == AbilitySlot.SLOT_3 && p.getVehicle() instanceof HellCycleEntity)
 					|| (slot == AbilitySlot.SLOT_4 && (s.stareTarget != -1 || s.judgeAt != 0L))
-					|| (slot == AbilitySlot.SLOT_5 && s.rushing)
+					|| (slot == AbilitySlot.SLOT_5 && com.projecthero.mod.ghostrider.GhostRiderRide.riding(p))
 					|| (slot == AbilitySlot.SLOT_6 && s.guardUntil > now);
 			boolean usable = blue || !GhostRiderAbilities.JUDGEMENT.equals(shown); // v0.18.11: only while his fire is blue
 			st.slot(i, VanillaHud.keyLabel(slot), usable, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);

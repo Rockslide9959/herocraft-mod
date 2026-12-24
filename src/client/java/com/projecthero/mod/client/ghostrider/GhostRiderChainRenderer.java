@@ -216,6 +216,37 @@ public final class GhostRiderChainRenderer {
 		}
 	}
 
+	/** Is it in his hands (or flying) this frame? Then it is not across his chest. */
+	static boolean out(Player p, float partial) {
+		GhostRiderState s = GhostRiderMotion.state(p);
+		if (s == null) {
+			return false;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		return s.guardUntil > p.level().getGameTime() || curve(mc, p, s, partial, false, mc.gameRenderer.getMainCamera()) != null;
+	}
+
+	private static final float WORN = 0.6f;
+	/** From the left shoulder down to the right hip, round behind and up again (body space, pixels). */
+	private static final List<Vec3> ACROSS = new ArrayList<>();
+
+	static {
+		double[][] px = { { 3.0, -0.6, 0 }, { 2.9, 0.0, -2.6 }, { -0.5, 5.0, -2.75 }, { -3.7, 9.8, -2.6 }, { -4.5, 10.8, 0 }, { -3.7, 9.8, 2.6 }, { -0.5, 5.0, 2.75 }, { 2.9, 0.0, 2.6 },
+				{ 3.0, -0.6, 0 } };
+		for (double[] q : px) {
+			ACROSS.add(new Vec3(-q[0], -q[1], q[2]).scale(1 / 16.0 / WORN));
+		}
+	}
+
+	/** Worn across his chest while he is not using it. {@code pose} at the player's model. */
+	static void worn(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, ModelPart body) {
+		pose.pushPose();
+		body.translateAndRotate(pose);
+		pose.scale(-WORN, -WORN, WORN);
+		ChainMesh.draw(pose, buffers, Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS), ACROSS, 0f, -1f, false, null);
+		pose.popPose();
+	}
+
 	static void render(WorldRenderContext context) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || context.consumers() == null || context.matrixStack() == null) {

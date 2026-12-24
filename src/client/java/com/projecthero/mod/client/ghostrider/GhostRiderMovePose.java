@@ -142,7 +142,7 @@ public final class GhostRiderMovePose {
 			default -> {
 				// hauling on a taut chain: both hands on it, weight back
 				float tug = 0.07f * Mth.sin(t * 0.8f);
-				if (p.getVehicle() instanceof HellCycleEntity) {
+				if (com.projecthero.mod.ghostrider.GhostRiderRide.mounted(p)) {
 					set(fist, 1f, 0.85f + tug, 0f, 0.4f * side); // reaching back to what he drags
 					return;
 				}
@@ -357,7 +357,7 @@ public final class GhostRiderMovePose {
 			float in = Math.min(1f, (now - s.guardAt + partial) / 2.5f);
 			return new QuirkFirstPersonPose.Sample(f(0, -14 + 3 * Mth.sin(a), 20 + 3 * Mth.cos(a), 0, 0.2f, 0.08f, -0.3f, 0, 0, 0, 0, 0, 0), in, false);
 		}
-		if (s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_HELD && p.getVehicle() instanceof HellCycleEntity) {
+		if (s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_HELD && com.projecthero.mod.ghostrider.GhostRiderRide.mounted(p)) {
 			return null; // (it is behind him)
 		}
 		boolean swing = s.hookTarget != -1 && s.hookMode == GhostRiderState.HOOK_SWING;
@@ -390,9 +390,9 @@ public final class GhostRiderMovePose {
 			case GhostRiderState.ANIM_LASH_3, GhostRiderState.ANIM_HOOK -> FP_LASH_3;
 			case GhostRiderState.ANIM_LASH_4 -> FP_LASH_4;
 			case GhostRiderState.ANIM_SHOTGUN -> FP_SHOTGUN;
-			case GhostRiderState.ANIM_HOOK_SLAM -> FP_SLAMMED;
+			case GhostRiderState.ANIM_HOOK_SLAM, GhostRiderState.ANIM_POSSESS -> FP_SLAMMED;
 			case GhostRiderState.ANIM_HOOK_THROW, GhostRiderState.ANIM_HOOK_ZIP -> FP_THROW;
-			case GhostRiderState.ANIM_CYCLONE_BURST -> FP_BURST;
+			case GhostRiderState.ANIM_CYCLONE_BURST, GhostRiderState.ANIM_FIRE_WALK -> FP_BURST;
 			case GhostRiderState.ANIM_JUDGEMENT -> FP_JUDGEMENT;
 			default -> null;
 		};
