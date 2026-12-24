@@ -48,6 +48,8 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 	/** Second line of the flag: which part's moves to film (1, 2, ...). */
 	private static int part = 1;
 	private static boolean wide;
+	/** Third line of the flag: film only the clips whose name matches. */
+	private static String only;
 	private static net.minecraft.world.entity.EntityType<?>[] cast = { net.minecraft.world.entity.EntityType.ZOMBIE };
 	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
 	private static File rec;
@@ -63,6 +65,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 			String[] lines = Files.readString(flag).trim().split("\\R");
 			out = new File(lines[0].trim());
 			part = lines.length > 1 ? Integer.parseInt(lines[1].trim()) : 1;
+			only = lines.length > 2 && !lines[2].isBlank() ? lines[2].trim() : null;
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -176,6 +179,9 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 
 	/** One clip: set the stage, let it settle, roll, run the steps. */
 	private static void clip(Minecraft mc, String name, boolean first, int len, double[] xz, Object... steps) {
+		if (only != null && !(name + (first ? "_fp" : "_tp")).matches(only)) {
+			return;
+		}
 		int s = cursor;
 		boolean isWide = wide, close = Clip.close;
 		net.minecraft.world.entity.EntityType<?>[] with = cast;

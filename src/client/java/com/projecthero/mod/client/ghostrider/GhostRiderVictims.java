@@ -99,8 +99,8 @@ public final class GhostRiderVictims {
 		if (holder(e) != null) {
 			float kick = 0.55f * Mth.sin(t * 0.75f);
 			// both hands up at the fist on its throat
-			set(m.rightArm, -2.05f + 0.08f * Mth.sin(t * 1.3f), -0.55f, 0f);
-			set(m.leftArm, -2.05f - 0.08f * Mth.sin(t * 1.3f), 0.55f, 0f);
+			set(m.rightArm, -1.32f + 0.08f * Mth.sin(t * 1.3f), -0.5f, 0f);
+			set(m.leftArm, -1.32f - 0.08f * Mth.sin(t * 1.3f), 0.5f, 0f);
 			set(m.rightLeg, -0.15f + kick, 0f, 0.06f);
 			set(m.leftLeg, -0.15f - kick, 0f, -0.06f);
 			m.body.xRot = 0f;

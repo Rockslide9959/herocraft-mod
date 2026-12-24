@@ -46,7 +46,7 @@ public final class GhostRiderJudgement {
 	private static final class Stare {
 		final LivingEntity target;
 		final long start;
-		final boolean lifted;
+		boolean lifted;
 		boolean judged;
 
 		Stare(LivingEntity target, long start, boolean lifted) {
@@ -207,6 +207,9 @@ public final class GhostRiderJudgement {
 			endStare(p, st, GhostRiderConfig.STARE_COOLDOWN / 4);
 			return;
 		}
+		if (st.lifted && st.judged && age >= st.strikeTick() + 3) {
+			castOff(p, st, t);
+		}
 		if (st.lifted) {
 			hold(p, t, age);
 		}
@@ -249,6 +252,19 @@ public final class GhostRiderJudgement {
 		if (t instanceof Mob mob) {
 			mob.getLookControl().setLookAt(p, 90f, 90f);
 		}
+	}
+
+	/** Judged: he throws what is left away from him (so it isn't in his face when his own view comes back). */
+	private static void castOff(ServerPlayer p, Stare st, LivingEntity t) {
+		release(st);
+		st.lifted = false;
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.stareLift = false;
+		GhostRider.save(p, n);
+		Vec3 f = Vec3.directionFromRotation(0f, p.getYRot());
+		t.setDeltaMovement(f.x * 0.75, 0.22, f.z * 0.75);
+		t.hurtMarked = true;
+		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0f, 0.7f);
 	}
 
 	private static void calm(LivingEntity t) {

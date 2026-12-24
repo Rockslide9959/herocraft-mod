@@ -204,7 +204,7 @@ public final class GhostRiderConfig {
 	/** The hold: he judges at this tick, and lets go this long after. A player is held for less. */
 	public static final int STARE_STRIKE_TICK = 30;
 	public static final int STARE_STRIKE_TICK_PLAYER = 18;
-	public static final int STARE_END_TICKS = 6;
+	public static final int STARE_END_TICKS = 14;
 	public static final float STARE_BASE = 20f;
 	/** Extra damage per point of Vengeance; it spends up to this much of the bar (nothing while his fire is blue). */
 	public static final float STARE_PER_VENGEANCE = 0.4f;

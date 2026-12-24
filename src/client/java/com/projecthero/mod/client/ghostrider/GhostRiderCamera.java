@@ -20,6 +20,9 @@ import net.minecraft.world.phys.Vec3;
  * ends, however it ends.
  */
 public final class GhostRiderCamera {
+	/** The stare ({@code stareAt}) that was seen to lift its victim: the camera keeps its place when he throws it off. */
+	private static long liftedAt = Long.MIN_VALUE;
+
 	private GhostRiderCamera() {
 	}
 
@@ -53,8 +56,11 @@ public final class GhostRiderCamera {
 		float k = GhostRiderMotion.smooth((age - 5f) / 20f);
 		Vec3 pos, look;
 		if (s.stareLift) {
+			liftedAt = s.stareAt;
+		}
+		if (s.stareLift || liftedAt == s.stareAt) {
 			Vec3 eyes = com.projecthero.mod.ghostrider.GhostRiderJudgement.gripSpot(p, t).subtract(p.position()).add(feet).add(0, t.getEyeHeight(), 0);
-			Vec3 a = feet.add(r.scale(2.5)).add(f.scale(0.1)).add(0, 1.55, 0), b = feet.add(r.scale(1.05)).add(f.scale(-0.2)).add(0, 2.0, 0);
+			Vec3 a = feet.add(r.scale(2.5)).add(f.scale(0.1)).add(0, 1.55, 0), b = feet.add(r.scale(1.3)).add(f.scale(-0.2)).add(0, 1.95, 0);
 			pos = a.lerp(b, k);
 			look = eye.lerp(eyes, 0.55 + 0.4 * k);
 		} else {

@@ -43,6 +43,13 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		Vec3 at = helper.absoluteVec(new Vec3(x, y, z));
 		p.moveTo(at.x, at.y, at.z, 0f, 0f);
 		p.setYHeadRot(0f);
+		try { // (a fresh login can't be hurt for three seconds, and nothing ticks a mock player)
+			java.lang.reflect.Field f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			f.setAccessible(true);
+			f.setInt(p, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 		GhostRider.grant(p);
 		GhostRider.transform(p);
 		GhostRiderState n = GhostRider.state(p).copy();
@@ -220,7 +227,7 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void theCyclonePullsInThenBursts(GameTestHelper helper) {
 		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
-		LivingEntity z = mob(helper, EntityType.HUSK, 6.5, 2.0, 6.0, 300 - 1);
+		LivingEntity z = mob(helper, EntityType.HUSK, 6.5, 2.0, 6.0, 200);
 		double start = z.distanceTo(p);
 		double[] nearest = { start };
 		pump(helper, p);
@@ -228,7 +235,7 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		GhostRiderChain.cyclone(p);
 		helper.runAfterDelay(GhostRiderConfig.CYCLONE_TICKS + 4, () -> {
 			helper.assertTrue(nearest[0] < start - 0.8, "dragged in: " + start + " -> " + nearest[0]);
-			float taken = 299f - z.getHealth();
+			float taken = 200f - z.getHealth();
 			helper.assertTrue(taken >= GhostRiderConfig.CYCLONE_BURST_DAMAGE * 0.7f + GhostRiderConfig.CYCLONE_DAMAGE * 2, "whirl and burst, took " + taken);
 			helper.assertTrue(GhostRider.state(p).spinUntil == 0L, "and it is over");
 			helper.succeed();
