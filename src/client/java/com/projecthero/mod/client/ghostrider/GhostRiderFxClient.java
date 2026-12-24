@@ -7,6 +7,7 @@ import java.util.List;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.client.beamclash.BeamClashClient;
+import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 import com.projecthero.mod.ghostrider.network.GhostRiderFxPayload;
@@ -20,7 +21,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -39,10 +39,10 @@ final class GhostRiderFxClient {
 	private static final int CRACK_TICKS = 60;
 	private static final int PUFFS = 20;
 
-	private record Crack(Vec3 at, List<Vec3[]> lines, long start) {
+	private record Crack(Vec3 at, List<Vec3[]> lines, long start, boolean blue) {
 	}
 
-	private record Ring(Vec3 at, float size, long start) {
+	private record Ring(Vec3 at, float size, long start, boolean blue) {
 	}
 
 	private static final List<Crack> CRACKS = new ArrayList<>();
@@ -63,8 +63,9 @@ final class GhostRiderFxClient {
 		}
 		Vec3 at = new Vec3(fx.x(), fx.y(), fx.z());
 		long now = mc.level.getGameTime();
-		if (fx.kind() == GhostRiderFxPayload.RING) {
-			RINGS.add(new Ring(at, fx.size(), now));
+		boolean blue = (fx.kind() & GhostRiderFxPayload.BLUE) != 0;
+		if ((fx.kind() & ~GhostRiderFxPayload.BLUE) == GhostRiderFxPayload.RING) {
+			RINGS.add(new Ring(at, fx.size(), now, blue));
 			return;
 		}
 		// jagged splits running out from the middle, each forking once
@@ -75,7 +76,7 @@ final class GhostRiderFxClient {
 			double a = Math.toRadians(fx.yaw()) + Math.PI * 2 * i / n + (r.nextDouble() - 0.5) * 0.5;
 			split(lines, r, Vec3.ZERO, a, fx.size() * (0.65 + 0.4 * r.nextDouble()), 5, true);
 		}
-		CRACKS.add(new Crack(at, lines, now));
+		CRACKS.add(new Crack(at, lines, now, blue));
 		if (CRACKS.size() > 24) {
 			CRACKS.remove(0);
 		}
@@ -111,12 +112,18 @@ final class GhostRiderFxClient {
 			int n = (int) (12 + r * 7);
 			for (int i = 0; i < n; i++) {
 				double a = Math.PI * 2 * i / n;
-				mc.level.addParticle(ParticleTypes.FLAME, ring.at().x + Math.cos(a) * r, ring.at().y + 0.15 + mc.level.random.nextDouble() * 0.5,
+				mc.level.addParticle(ring.blue() ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, ring.at().x + Math.cos(a) * r, ring.at().y + 0.15 + mc.level.random.nextDouble() * 0.5,
 						ring.at().z + Math.sin(a) * r, Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12);
 			}
 		}
 		for (Player p : mc.level.players()) {
 			GhostRiderState s = GhostRiderMotion.state(p);
+			net.minecraft.world.entity.LivingEntity stared = s == null ? null : GhostRiderVictims.stared(p);
+			if (stared != null && now - s.stareAt > 8) {
+				Vec3 from = stared.getEyePosition(), to = p.getEyePosition().subtract(from).scale(0.06);
+				mc.level.addParticle(now % 3 == 0 ? ParticleTypes.SOUL : GhostRider.blue(p) ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SMALL_FLAME,
+						from.x + (mc.level.random.nextDouble() - 0.5) * 0.3, from.y, from.z + (mc.level.random.nextDouble() - 0.5) * 0.3, to.x, to.y + 0.02, to.z);
+			}
 			if (s != null && s.blasting && !BeamClashClient.hides(p)) {
 				Vec3 look = p.getLookAngle(), from = mouth(p, 1f);
 				for (int i = 0; i < 4; i++) {
@@ -126,7 +133,7 @@ final class GhostRiderFxClient {
 					if (p == mc.player && mc.options.getCameraType().isFirstPerson()) {
 						at = at.add(look.scale(1.5)).add(0, -0.4, 0);
 					}
-					mc.level.addParticle(i == 0 ? ParticleTypes.SMOKE : ParticleTypes.FLAME, at.x, at.y, at.z, v.x, v.y, v.z);
+					mc.level.addParticle(i == 0 ? ParticleTypes.SMOKE : GhostRider.blue(p) ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, at.x, at.y, at.z, v.x, v.y, v.z);
 				}
 			}
 		}
@@ -152,15 +159,69 @@ final class GhostRiderFxClient {
 			pose.translate(c.at().x - cam.getPosition().x, c.at().y - cam.getPosition().y + 0.03, c.at().z - cam.getPosition().z);
 			VertexConsumer vc = context.consumers().getBuffer(RenderType.lightning());
 			for (Vec3[] line : c.lines()) {
-				split(vc, pose.last().pose(), line, 0.17f, grow, 255, 60, 10, (int) (150 * fade));
-				split(vc, pose.last().pose(), line, 0.07f, grow, 255, 190, 80, (int) (255 * fade));
+				split(vc, pose.last().pose(), line, 0.17f, grow, c.blue() ? 20 : 255, c.blue() ? 110 : 60, c.blue() ? 255 : 10, (int) (150 * fade));
+				split(vc, pose.last().pose(), line, 0.07f, grow, c.blue() ? 140 : 255, c.blue() ? 235 : 190, c.blue() ? 255 : 80, (int) (255 * fade));
 			}
 			pose.popPose();
 		}
 		for (Player p : mc.level.players()) {
 			GhostRiderState s = GhostRiderMotion.state(p);
+			if (s != null && s.stareTarget != -1) {
+				eyes(context, pose, cam, p, s, partial);
+			}
 			if (s != null && s.blasting && !BeamClashClient.hides(p)) {
 				breath(context, pose, cam, p, partial, p == mc.player && mc.options.getCameraType().isFirstPerson());
+			}
+		}
+	}
+
+	/**
+	 * The sins burning in a stared-down creature's eyes: two white-hot points on its face with fire standing out of them, and wisps of
+	 * its soul drawn off into the skull. Placed by its eye height and width, so it sits right on anything built like a person.
+	 */
+	private static void eyes(WorldRenderContext context, PoseStack pose, Camera cam, Player p, GhostRiderState s, float partial) {
+		net.minecraft.world.entity.LivingEntity t = GhostRiderVictims.stared(p);
+		if (t == null) {
+			return;
+		}
+		float age = p.level().getGameTime() - s.stareAt + partial;
+		float k = GhostRiderMotion.smooth((age - 7f) / 16f);
+		if (k <= 0f) {
+			return;
+		}
+		boolean blue = GhostRider.blue(p);
+		Vec3 at = t.getPosition(partial);
+		Vec3 grip = GhostRiderVictims.gripOffset(t, partial);
+		if (grip != null) {
+			at = at.add(grip);
+		}
+		Vec3 to = p.getPosition(partial).subtract(at);
+		Vec3 f = s.stareLift ? Vec3.directionFromRotation(0f, p.getViewYRot(partial)).scale(-1) : new Vec3(to.x, 0, to.z).normalize();
+		if (!s.stareLift) {
+			f = Vec3.directionFromRotation(0f, t.getViewYRot(partial)); // (it need not be facing him)
+		}
+		Vec3 r = new Vec3(-f.z, 0, f.x);
+		double w = t.getBbWidth() / 0.6;
+		// the lifted head is tipped back a little about its neck
+		double tip = s.stareLift ? 0.18 : 0.0, up = 0.22;
+		Vec3 face = at.add(0, t.getEyeHeight() - 0.03, 0).add(f.scale((0.262 - Math.sin(tip) * up) * w)).add(0, 0.04 * (tip > 0 ? 1 : 0), 0).subtract(cam.getPosition());
+		VertexConsumer fire = context.consumers().getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+		float time = (p.level().getGameTime() % 100000L) + partial;
+		for (int i = -1; i <= 1; i += 2) {
+			Vec3 c = face.add(r.scale(i * 0.125 * w));
+			double h = (0.10 + 0.13 * k + 0.025 * Math.sin(time * 1.3 + i)) * w, b = 0.075 * w * (0.6 + 0.4 * k);
+			TextureAtlasSprite sp = GhostRiderRender.fire(i < 0 ? 0 : 1, blue);
+			Vec3 out = f.scale(0.05 * w), side = r.scale(b), lo = new Vec3(0, -0.05 * w, 0), hi = new Vec3(0, h, 0).add(f.scale(0.07 * w));
+			quad(fire, pose.last(), sp, c.subtract(side).add(lo), c.add(side).add(lo), c.add(side).add(hi), c.subtract(side).add(hi));
+			quad(fire, pose.last(), sp, c.subtract(out).add(lo), c.add(out.scale(1.8)).add(lo), c.add(out.scale(1.8)).add(hi), c.subtract(out).add(hi));
+		}
+		VertexConsumer glow = context.consumers().getBuffer(RenderType.lightning());
+		for (int i = -1; i <= 1; i += 2) {
+			Vec3 c = face.add(r.scale(i * 0.125 * w)).add(f.scale(0.004)), x = r.scale(0.0625 * w), y = new Vec3(0, 0.034 * w, 0);
+			Vec3[] q = { c.subtract(x).subtract(y), c.add(x).subtract(y), c.add(x).add(y), c.subtract(x).add(y) };
+			for (int o = 0; o < 8; o++) {
+				Vec3 v = q[o < 4 ? o : 7 - o];
+				glow.addVertex(pose.last().pose(), (float) v.x, (float) v.y, (float) v.z).setColor(blue ? 190 : 255, blue ? 240 : 225, blue ? 255 : 150, (int) (255 * k));
 			}
 		}
 	}
@@ -196,7 +257,8 @@ final class GhostRiderFxClient {
 		right = right.lengthSqr() < 1.0e-4 ? new Vec3(1, 0, 0) : right.normalize();
 		Vec3 up = right.cross(look);
 		float t = (p.level().getGameTime() % 100000L) + partial;
-		TextureAtlasSprite[] fire = { ModelBakery.FIRE_0.sprite(), ModelBakery.FIRE_1.sprite() };
+		boolean blue = GhostRider.blue(p);
+		TextureAtlasSprite[] fire = { GhostRiderRender.fire(0, blue), GhostRiderRender.fire(1, blue) };
 		VertexConsumer vc = context.consumers().getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		Vector3f cl = cam.getLeftVector();
 		Vec3 left = new Vec3(cl.x, cl.y, cl.z);
@@ -222,10 +284,10 @@ final class GhostRiderFxClient {
 		// a hot core down the middle, thin at the mouth
 		VertexConsumer glow = context.consumers().getBuffer(RenderType.lightning());
 		Vec3 a = from.add(look.scale(start)).add(drop).subtract(cam.getPosition()), b = from.add(look.scale(range)).subtract(cam.getPosition());
-		core(glow, pose.last().pose(), a, b, right, up, 0.05, 0.10 + range * 0.06, firstPerson ? 70 : 130);
+		core(glow, pose.last().pose(), a, b, right, up, 0.05, 0.10 + range * 0.06, firstPerson ? 70 : 130, blue);
 	}
 
-	private static void core(VertexConsumer vc, Matrix4f m, Vec3 a, Vec3 b, Vec3 right, Vec3 up, double r0, double r1, int alpha) {
+	private static void core(VertexConsumer vc, Matrix4f m, Vec3 a, Vec3 b, Vec3 right, Vec3 up, double r0, double r1, int alpha, boolean blue) {
 		int n = 8;
 		for (int i = 0; i < n; i++) {
 			double t0 = Math.PI * 2 * i / n, t1 = Math.PI * 2 * (i + 1) / n;
@@ -233,10 +295,10 @@ final class GhostRiderFxClient {
 			Vec3[] q = { a.add(d0.scale(r0)), a.add(d1.scale(r0)), b.add(d1.scale(r1)), b.add(d0.scale(r1)) };
 			int[] al = { alpha, alpha, 0, 0 };
 			for (int k = 0; k < 4; k++) {
-				vc.addVertex(m, (float) q[k].x, (float) q[k].y, (float) q[k].z).setColor(255, 170, 60, al[k]);
+				vc.addVertex(m, (float) q[k].x, (float) q[k].y, (float) q[k].z).setColor(blue ? 90 : 255, blue ? 200 : 170, blue ? 255 : 60, al[k]);
 			}
 			for (int k = 3; k >= 0; k--) {
-				vc.addVertex(m, (float) q[k].x, (float) q[k].y, (float) q[k].z).setColor(255, 170, 60, al[k]);
+				vc.addVertex(m, (float) q[k].x, (float) q[k].y, (float) q[k].z).setColor(blue ? 90 : 255, blue ? 200 : 170, blue ? 255 : 60, al[k]);
 			}
 		}
 	}

@@ -21,7 +21,6 @@ public final class GhostRiderState {
 	public static final int ANIM_SPIN = 5;
 	public static final int ANIM_CYCLE_JUMP = 6;
 	public static final int ANIM_MARK = 7;
-	public static final int ANIM_STARE = 8;
 	public static final int ANIM_RUSH = 9;
 	public static final int ANIM_ERUPTION = 10;
 	public static final int ANIM_SUMMON = 13;
@@ -38,6 +37,8 @@ public final class GhostRiderState {
 	public static final int ANIM_HOOK_ZIP = 29;
 	public static final int ANIM_CYCLONE_BURST = 30;
 	public static final int ANIM_DEFLECT = 31;
+	/** v0.18.11 Judgement Day: the chains called up. */
+	public static final int ANIM_JUDGEMENT = 32;
 
 	/** {@link #hookMode}: nothing / on the chain / hauled overhead (G down again) / swung round. */
 	public static final int HOOK_NONE = 0, HOOK_HELD = 1, HOOK_HAUL = 2, HOOK_SLAM = 3, HOOK_SWING = 4;
@@ -90,6 +91,14 @@ public final class GhostRiderState {
 	public long hookAt;
 	/** v0.18.11 Chain Guard: when it went up (a shot in the first moments is thrown back). */
 	public long guardAt;
+	/** v0.18.11: his fire burns blue until this game time (Vengeance was full; the bar runs down over it). 0 = not. */
+	public long blueUntil;
+	/** v0.18.11 Penance Stare: the victim is held up by the throat (not only stared at), and since when. */
+	public boolean stareLift;
+	public long stareAt;
+	/** v0.18.11 Judgement Day: when it was called (0 = not running) and who the chains have. */
+	public long judgeAt;
+	public List<Integer> judgeTargets = List.of();
 
 	/** Every move that is running stops: for turning back, the pillar, death, logging in. Keeps the cooldowns and meters. */
 	public void clearMoves() {
@@ -101,6 +110,10 @@ public final class GhostRiderState {
 		guardUntil = 0L;
 		guardAt = 0L;
 		stareTarget = -1;
+		stareLift = false;
+		stareAt = 0L;
+		judgeAt = 0L;
+		judgeTargets = List.of();
 		hookTarget = -1;
 		hookMode = HOOK_NONE;
 		hookAt = 0L;
@@ -108,7 +121,8 @@ public final class GhostRiderState {
 
 	/** Is any move that {@link #clearMoves} ends running? */
 	public boolean anyMove() {
-		return blasting || rushing || chainUntil != 0L || spinUntil != 0L || guardUntil != 0L || stareTarget != -1 || hookTarget != -1;
+		return blasting || rushing || chainUntil != 0L || spinUntil != 0L || guardUntil != 0L || stareTarget != -1 || hookTarget != -1
+				|| judgeAt != 0L;
 	}
 
 	public GhostRiderState() {
@@ -146,6 +160,11 @@ public final class GhostRiderState {
 		n.hookMode = hookMode;
 		n.hookAt = hookAt;
 		n.guardAt = guardAt;
+		n.blueUntil = blueUntil;
+		n.stareLift = stareLift;
+		n.stareAt = stareAt;
+		n.judgeAt = judgeAt;
+		n.judgeTargets = judgeTargets;
 		return n;
 	}
 
@@ -178,8 +197,13 @@ public final class GhostRiderState {
 			Codec.INT.optionalFieldOf("hook_target", -1).forGetter(s -> s.hookTarget),
 			Codec.INT.optionalFieldOf("hook_mode", 0).forGetter(s -> s.hookMode),
 			Codec.LONG.optionalFieldOf("hook_at", 0L).forGetter(s -> s.hookAt),
-			Codec.LONG.optionalFieldOf("guard_at", 0L).forGetter(s -> s.guardAt)
-	).apply(i, (s, half, shift, pillar, hook, hookMode, hookAt, guardAt) -> {
+			Codec.LONG.optionalFieldOf("guard_at", 0L).forGetter(s -> s.guardAt),
+			Codec.LONG.optionalFieldOf("blue_until", 0L).forGetter(s -> s.blueUntil),
+			Codec.BOOL.optionalFieldOf("stare_lift", false).forGetter(s -> s.stareLift),
+			Codec.LONG.optionalFieldOf("stare_at", 0L).forGetter(s -> s.stareAt),
+			Codec.LONG.optionalFieldOf("judge_at", 0L).forGetter(s -> s.judgeAt),
+			Codec.INT.listOf().optionalFieldOf("judge_targets", List.of()).forGetter(s -> s.judgeTargets)
+	).apply(i, (s, half, shift, pillar, hook, hookMode, hookAt, guardAt, blue, stareLift, stareAt, judgeAt, judged) -> {
 		s.half = half;
 		s.halfShift = shift;
 		s.pillarUntil = pillar;
@@ -187,6 +211,11 @@ public final class GhostRiderState {
 		s.hookMode = hookMode;
 		s.hookAt = hookAt;
 		s.guardAt = guardAt;
+		s.blueUntil = blue;
+		s.stareLift = stareLift;
+		s.stareAt = stareAt;
+		s.judgeAt = judgeAt;
+		s.judgeTargets = List.copyOf(judged);
 		return s;
 	}));
 }

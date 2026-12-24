@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
  *   G (2)  Chain Hook              Shift+G  Chain Cyclone
  *   X (3)  Hell Cycle / riding: Cycle Jump      Shift+X  send the bike back
- *   Z (4)  Judgement Mark          Shift+Z  Penance Stare
+ *   Z (4)  Penance Stare           Shift+Z  Judgement Day
  *   V (5)  Hellfire Rush           Shift+V  Hellfire Eruption
  *   C (6)  Chain Guard (hold)      Shift+C  Judgement Mark
  * </pre>
@@ -103,9 +103,9 @@ public final class GhostRiderAbilityManager {
 			case SLOT_4 -> {
 				if (pressed) {
 					if (shift) {
-						GhostRiderAbilities.stare(player);
+						GhostRiderJudgement.judgementDay(player);
 					} else {
-						GhostRiderAbilities.mark(player);
+						GhostRiderJudgement.stare(player);
 					}
 				}
 			}
@@ -138,7 +138,7 @@ public final class GhostRiderAbilityManager {
 			case SLOT_1 -> new String[] { GhostRiderAbilities.COMBO, GhostRiderAbilities.SHOTGUN };
 			case SLOT_2 -> new String[] { GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE };
 			case SLOT_3 -> new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.CYCLE_JUMP };
-			case SLOT_4 -> new String[] { GhostRiderAbilities.MARK, GhostRiderAbilities.STARE };
+			case SLOT_4 -> new String[] { GhostRiderAbilities.STARE, GhostRiderAbilities.JUDGEMENT };
 			case SLOT_5 -> new String[] { GhostRiderAbilities.RUSH, GhostRiderAbilities.ERUPTION };
 			case SLOT_6 -> new String[] { GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
 			default -> new String[0];
@@ -155,6 +155,7 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.CYCLE_JUMP -> GhostRiderConfig.CYCLE_JUMP_COOLDOWN;
 			case GhostRiderAbilities.MARK -> GhostRiderConfig.MARK_COOLDOWN;
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COOLDOWN;
+			case GhostRiderAbilities.JUDGEMENT -> GhostRiderConfig.JUDGE_COOLDOWN;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COOLDOWN;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COOLDOWN;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COOLDOWN;
@@ -173,6 +174,7 @@ public final class GhostRiderAbilityManager {
 			case GhostRiderAbilities.CYCLE_JUMP -> GhostRiderConfig.CYCLE_JUMP_COST;
 			case GhostRiderAbilities.MARK -> GhostRiderConfig.MARK_COST;
 			case GhostRiderAbilities.STARE -> GhostRiderConfig.STARE_COST;
+			case GhostRiderAbilities.JUDGEMENT -> GhostRiderConfig.JUDGE_COST;
 			case GhostRiderAbilities.RUSH -> GhostRiderConfig.RUSH_COST;
 			case GhostRiderAbilities.ERUPTION -> GhostRiderConfig.ERUPTION_COST;
 			case GhostRiderAbilities.GUARD -> GhostRiderConfig.GUARD_COST;

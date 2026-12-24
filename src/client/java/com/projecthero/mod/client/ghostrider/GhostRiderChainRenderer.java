@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
+import com.projecthero.mod.ghostrider.GhostRider;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 
@@ -228,7 +229,7 @@ public final class GhostRiderChainRenderer {
 			if (s == null || player.isInvisible()) {
 				continue;
 			}
-			boolean fp = player == mc.player && mc.options.getCameraType().isFirstPerson();
+			boolean fp = GhostRiderCamera.firstPerson(player);
 			float time = (mc.level.getGameTime() % 100000L) + partial;
 			PoseStack pose = context.matrixStack();
 			pose.pushPose();
@@ -236,23 +237,80 @@ public final class GhostRiderChainRenderer {
 			// (drawn round the hand's own spot: large world coordinates would shake in floats)
 			Vec3 base = player.getPosition(partial);
 			pose.translate(base.x, base.y, base.z);
-			float flames = s.transformed ? 1f : 0f; // a human's chain is cold iron
+			boolean blue = GhostRider.blue(player);
+			float flames = blue ? 1.3f : s.transformed ? 1f : 0f; // a human's chain is cold iron
 			if (s.guardUntil > mc.level.getGameTime()) {
-				guard(pose, context, atlas, player, s, partial, fp, camera, base, time, flames);
+				guard(pose, context, atlas, player, s, partial, fp, camera, base, time, flames, blue);
 			} else {
 				List<Vec3> pts = curve(mc, player, s, partial, fp, camera);
 				if (pts != null && pts.size() > 1) {
 					pts.replaceAll(v -> v.subtract(base));
-					ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, fp ? camera.getPosition().subtract(base) : null);
+					ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? camera.getPosition().subtract(base) : null);
 				}
 			}
 			pose.popPose();
 		}
 	}
 
+	/** Judgement Day: four chains up out of the ground round everyone it has, wound round them and hauling down. */
+	static void renderJudgement(WorldRenderContext context) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || context.consumers() == null || context.matrixStack() == null) {
+			return;
+		}
+		Vec3 cam = context.camera().getPosition();
+		float partial = context.tickCounter().getGameTimeDeltaPartialTick(false);
+		TextureAtlas atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+		for (Player player : mc.level.players()) {
+			GhostRiderState s = GhostRiderMotion.state(player);
+			if (s == null || s.judgeAt == 0L) {
+				continue;
+			}
+			float age = mc.level.getGameTime() - s.judgeAt + partial - GhostRiderConfig.JUDGE_CHAINS_TICK;
+			float gone = GhostRiderMotion.smooth((age + GhostRiderConfig.JUDGE_CHAINS_TICK - GhostRiderConfig.JUDGE_STRIKE_TICK - 2f) / 9f);
+			if (age < 0f || gone >= 1f) {
+				continue;
+			}
+			float time = (mc.level.getGameTime() % 100000L) + partial;
+			for (int id : s.judgeTargets) {
+				if (!(mc.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity e)) {
+					continue;
+				}
+				Vec3 base = e.getPosition(partial);
+				PoseStack pose = context.matrixStack();
+				pose.pushPose();
+				pose.translate(base.x - cam.x, base.y - cam.y, base.z - cam.z);
+				double w = Math.min(3.0, e.getBbWidth()), h = Math.min(4.0, e.getBbHeight()), sunk = GhostRiderVictims.sunk(e, partial);
+				for (int c = 0; c < 4; c++) {
+					double a0 = Math.PI / 4 + c * Math.PI / 2 + id * 0.7;
+					Vec3 root = new Vec3(Math.cos(a0) * (w * 0.6 + 0.9), -0.1, Math.sin(a0) * (w * 0.6 + 0.9));
+					// up out of the ground and over, then one turn round the body at its own height
+					List<Vec3> pts = new ArrayList<>();
+					double at = h * (0.3 + 0.17 * c) - sunk, r = w * 0.62 + 0.06;
+					Vec3 top = root.scale(0.75).add(0, h * 0.75 + 0.5, 0);
+					Vec3 on = new Vec3(Math.cos(a0) * r, at, Math.sin(a0) * r);
+					for (int i = 0; i <= 12; i++) {
+						double k = i / 12.0, tight = GhostRiderMotion.smooth((age - 5f) / 5f);
+						Vec3 loose = root.lerp(top, k).lerp(top.lerp(on, k), k);
+						pts.add(loose.lerp(root.lerp(on, k), tight));
+					}
+					for (int i = 1; i <= 16; i++) {
+						double a = a0 + i / 16.0 * Math.PI * 2;
+						pts.add(new Vec3(Math.cos(a) * r, at - 0.12 * i / 16.0, Math.sin(a) * r));
+					}
+					int n = Math.round(pts.size() * GhostRiderMotion.smooth((age - c * 0.7f) / 6f) * (1f - gone));
+					if (n >= 2) {
+						ChainMesh.draw(pose, context.consumers(), atlas, pts.subList(0, n), time + c * 5, 1f, true, null);
+					}
+				}
+				pose.popPose();
+			}
+		}
+	}
+
 	/** The guard: three lengths of chain whirling in front of the fist, fast enough to read as a disc. */
 	private static void guard(PoseStack pose, WorldRenderContext context, TextureAtlas atlas, Player p, GhostRiderState s, float partial, boolean fp,
-			Camera cam, Vec3 base, float time, float flames) {
+			Camera cam, Vec3 base, float time, float flames, boolean blue) {
 		Vec3 look = p.getViewVector(partial);
 		Vec3 c = hand(p, partial, fp, cam).add(look.scale(fp ? 0.45 : 0.15));
 		Vec3 right = look.cross(new Vec3(0, 1, 0));
@@ -268,7 +326,7 @@ public final class GhostRiderChainRenderer {
 				double ang = a + arm * Math.PI * 2 / 3 - k * 0.9;
 				pts.add(c.add(right.scale(Math.cos(ang) * r * k)).add(up.scale(Math.sin(ang) * r * k)).subtract(base));
 			}
-			ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, fp ? cam.getPosition().subtract(base) : null);
+			ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? cam.getPosition().subtract(base) : null);
 		}
 	}
 }

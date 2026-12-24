@@ -63,6 +63,24 @@ public final class GhostRiderMovePose {
 		long now = p.level().getGameTime();
 		float t = (now % 100000L) + partial;
 		boolean riding = p.isPassenger();
+		if (s.stareTarget != -1) {
+			float in = GhostRiderMotion.smooth((now - s.stareAt + partial) / 5f);
+			float press = GhostRiderMotion.smooth((now - s.stareAt + partial - 8f) / 14f), shake = 0.025f * Mth.sin(t * 2.4f) * press;
+			if (s.stareLift) {
+				// one fist round its throat, straight-armed; the other clenched low; the skull pushed into its face
+				set(fist, in, -HALF_PI - 0.78f + shake, -0.66f * side, 0f);
+				twist(m, in, -0.5f * side);
+				m.head.xRot = Mth.lerp(in, m.head.xRot, -0.32f);
+			} else {
+				// too big to lift: he points it out and stares it down
+				set(fist, in, m.head.xRot - HALF_PI + shake, m.head.yRot, 0f);
+			}
+			set(other, in, 0.25f, 0f, (-0.5f - shake * 2f) * side);
+			m.head.yRot = Mth.lerp(in, m.head.yRot, s.stareLift ? 0f : m.head.yRot);
+			m.hat.copyFrom(m.head);
+			stance(m, in, 0.32f, side);
+			return;
+		}
 		if (s.blasting) {
 			// leaning into the stream, arms thrown back
 			float shake = 0.04f * Mth.sin(t * 2.6f);
@@ -210,6 +228,17 @@ public final class GhostRiderMovePose {
 				head(m, w, -0.25f);
 				stance(m, legs, 0.3f, side);
 			}
+			case GhostRiderState.ANIM_JUDGEMENT -> {
+				// both fists wrenched up to the sky, then driven into the ground; he drags them back up as the chains rise
+				float up = GhostRiderMotion.smooth(age / 5f), down = GhostRiderMotion.smooth((age - 6f) / 4f), rise = GhostRiderMotion.smooth((age - 15f) / 8f);
+				float x = Mth.lerp(rise, Mth.lerp(down, -3.0f * up, -0.7f), -1.9f);
+				float z = Mth.lerp(rise, Mth.lerp(down, 0.25f, 0.1f), 0.7f);
+				set(m.rightArm, w, x, 0f, z);
+				set(m.leftArm, w, x, 0f, -z);
+				lean(m, legs, Mth.lerp(rise, Mth.lerp(down, -0.25f * up, 0.75f), -0.15f));
+				head(m, w, Mth.lerp(rise, Mth.lerp(down, -0.4f, 0.1f), -0.3f));
+				stance(m, legs, 0.55f * Math.max(down, 0.4f), side);
+			}
 			case GhostRiderState.ANIM_DEFLECT -> {
 				float k = GhostRiderMotion.smooth(age / 2.5f);
 				set(fist, w, m.head.xRot - HALF_PI, Mth.lerp(k, -0.9f, 1.1f) * side + m.head.yRot, 0f);
@@ -254,6 +283,11 @@ public final class GhostRiderMovePose {
 	private static final float[][] FP_BURST = {
 			f(0, -50, 10, 0, 0.05f, 0.35f, 0, -50, 10, 0, 0.05f, 0.35f, 0), f(3, -12, -26, 0, -0.16f, 0.1f, -0.2f, -12, -26, 0, -0.16f, 0.1f, -0.2f),
 			f(12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
+
+	private static final float[][] FP_JUDGEMENT = {
+			f(0, 0, 0, 0, 0, -0.1f, 0, 0, 0, 0, 0, -0.1f, 0), f(5, -58, 6, 0, 0.04f, 0.4f, 0, -58, 6, 0, 0.04f, 0.4f, 0),
+			f(10, 6, 16, 0, 0.16f, -0.18f, -0.3f, 6, 16, 0, 0.16f, -0.18f, -0.3f), f(15, 6, 16, 0, 0.16f, -0.2f, -0.28f, 6, 16, 0, 0.16f, -0.2f, -0.28f),
+			f(23, -34, -10, 0, -0.06f, 0.2f, -0.1f, -34, -10, 0, -0.06f, 0.2f, -0.1f), f(30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
 
 	/** What the local player's own arms do, or null (nothing of his is running). */
 	public static QuirkFirstPersonPose.@Nullable Sample firstPerson(Player p, float partial) {
@@ -303,6 +337,7 @@ public final class GhostRiderMovePose {
 			case GhostRiderState.ANIM_HOOK_SLAM -> FP_SLAMMED;
 			case GhostRiderState.ANIM_HOOK_THROW, GhostRiderState.ANIM_HOOK_ZIP -> FP_THROW;
 			case GhostRiderState.ANIM_CYCLONE_BURST -> FP_BURST;
+			case GhostRiderState.ANIM_JUDGEMENT -> FP_JUDGEMENT;
 			default -> null;
 		};
 		float[] v = clip == null ? null : QuirkKeyframes.sampleN(clip, age, QuirkFirstPersonPose.COLS);
@@ -310,7 +345,7 @@ public final class GhostRiderMovePose {
 			return null;
 		}
 		float len = QuirkKeyframes.length(clip);
-		boolean two = clip == FP_LASH_4 || clip == FP_SHOTGUN || clip == FP_SLAMMED || clip == FP_BURST;
+		boolean two = clip == FP_LASH_4 || clip == FP_SHOTGUN || clip == FP_SLAMMED || clip == FP_BURST || clip == FP_JUDGEMENT;
 		return new QuirkFirstPersonPose.Sample(v, Mth.clamp(Math.min((age + 0.5f) / 1.2f, (len - age) / 3f), 0f, 1f), two);
 	}
 }

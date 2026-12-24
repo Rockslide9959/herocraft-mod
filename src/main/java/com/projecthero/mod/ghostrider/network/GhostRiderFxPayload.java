@@ -19,6 +19,16 @@ public record GhostRiderFxPayload(int kind, double x, double y, double z, float 
 	public static final int CRACK = 0;
 	/** A ring of fire running out over the ground. */
 	public static final int RING = 1;
+	/** Added to either while his fire burns blue. */
+	public static final int BLUE = 2;
+
+	public static int crack(ServerPlayer rider) {
+		return CRACK + (com.projecthero.mod.ghostrider.GhostRider.blue(rider) ? BLUE : 0);
+	}
+
+	public static int ring(ServerPlayer rider) {
+		return RING + (com.projecthero.mod.ghostrider.GhostRider.blue(rider) ? BLUE : 0);
+	}
 
 	public static final CustomPacketPayload.Type<GhostRiderFxPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "ghost_rider_fx"));

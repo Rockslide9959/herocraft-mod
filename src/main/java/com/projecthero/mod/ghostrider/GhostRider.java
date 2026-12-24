@@ -80,6 +80,8 @@ public final class GhostRider {
 	private static final ResourceLocation ARMOR_ID = PowerToggles.id("ghost_rider_armor");
 	private static final ResourceLocation TOUGHNESS_ID = PowerToggles.id("ghost_rider_toughness");
 	private static final ResourceLocation PILLAR_SPEED_ID = PowerToggles.id("ghost_rider_pillar_speed");
+	private static final ResourceLocation ROOT_SPEED_ID = PowerToggles.id("ghost_rider_judging_speed");
+	private static final ResourceLocation ROOT_JUMP_ID = PowerToggles.id("ghost_rider_judging_jump");
 	private static final ResourceLocation PILLAR_JUMP_ID = PowerToggles.id("ghost_rider_pillar_jump");
 
 	/** Hellfire orange and an ember red. */
@@ -217,6 +219,23 @@ public final class GhostRider {
 		return fullSpirit(player) ? 1f : halfSpirit(player) ? GhostRiderConfig.HALF_POWER : GhostRiderConfig.HUMAN_POWER;
 	}
 
+	/** v0.18.11: the Vengeance bar was filled and his hellfire burns blue. Client-safe. */
+	public static boolean blue(Player player) {
+		GhostRiderState s = peek(player);
+		return s != null && s.hasPower && s.blueUntil > player.level().getGameTime();
+	}
+
+	/** v0.18.11: how much harder his moves hit for his Vengeance: up to 15% as the bar fills, 30% while it burns blue. Client-safe. */
+	public static float vengeanceFactor(Player player) {
+		return 1f + (blue(player) ? GhostRiderConfig.BLUE_POWER
+				: GhostRiderConfig.VENGEANCE_POWER * Math.min(1f, vengeance(player) / GhostRiderConfig.VENGEANCE_MAX));
+	}
+
+	/** The particle his fire is made of right now. */
+	static net.minecraft.core.particles.SimpleParticleType flame(Player player) {
+		return blue(player) ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
+	}
+
 	static void say(ServerPlayer player, String key, ChatFormatting colour, Object... args) {
 		long now = player.level().getGameTime();
 		Long last = LAST_MESSAGE.get(player.getUUID());
@@ -252,12 +271,17 @@ public final class GhostRider {
 	public static void setVengeance(ServerPlayer player, float value) {
 		GhostRiderState n = state(player).copy();
 		n.vengeance = Math.max(0f, Math.min(GhostRiderConfig.VENGEANCE_MAX, value));
+		n.blueUntil = 0L;
 		save(player, n);
+		burnBlue(player);
 	}
 
 	/** A hit on a guilty creature: Vengeance grows with the damage. */
 	static void feedVengeance(ServerPlayer player, float damage) {
 		LAST_GUILTY_HIT.put(player.getUUID(), player.level().getGameTime());
+		if (blue(player)) {
+			return; // the bar is burning down, not filling
+		}
 		GhostRiderState s = state(player);
 		float next = Math.min(GhostRiderConfig.VENGEANCE_MAX, s.vengeance + damage * GhostRiderConfig.VENGEANCE_PER_DAMAGE);
 		if (next != s.vengeance) {
@@ -265,6 +289,26 @@ public final class GhostRider {
 			n.vengeance = next;
 			save(player, n);
 		}
+		burnBlue(player);
+	}
+
+	/** v0.18.11: a full bar turns his hellfire blue for {@link GhostRiderConfig#BLUE_TICKS}. */
+	private static void burnBlue(ServerPlayer player) {
+		GhostRiderState s = state(player);
+		long now = player.level().getGameTime();
+		if (s.vengeance < GhostRiderConfig.VENGEANCE_MAX || s.blueUntil > now) {
+			return;
+		}
+		GhostRiderState n = s.copy();
+		n.blueUntil = now + GhostRiderConfig.BLUE_TICKS;
+		save(player, n);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 c = player.position().add(0, 1.2, 0);
+		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 60, 0.35, 0.8, 0.35, 0.09);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.4f, 0.4f);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 2.0f, 0.6f);
+		GhostRiderCombat.shake(level, player.position(), 0.5f, 8, 10.0);
+		say(player, "message.projecthero.ghost_rider.blue", ChatFormatting.AQUA, GhostRiderConfig.BLUE_TICKS / 20);
 	}
 
 	// ---------------------------------------------------------------- grant / revoke
@@ -638,6 +682,14 @@ public final class GhostRider {
 			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, PILLAR_SPEED_ID);
 			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, PILLAR_JUMP_ID);
 		}
+		// v0.18.11: he stands still while he holds someone's throat, and as he calls the chains up
+		if (s != null && s.hasPower && GhostRiderJudgement.busy(player)) {
+			PowerToggles.modifier(player, Attributes.MOVEMENT_SPEED, ROOT_SPEED_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			PowerToggles.modifier(player, Attributes.JUMP_STRENGTH, ROOT_JUMP_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+		} else {
+			PowerToggles.clearModifier(player, Attributes.MOVEMENT_SPEED, ROOT_SPEED_ID);
+			PowerToggles.clearModifier(player, Attributes.JUMP_STRENGTH, ROOT_JUMP_ID);
+		}
 		if (player.getHealth() > player.getMaxHealth()) {
 			player.setHealth(player.getMaxHealth());
 		}
@@ -725,13 +777,21 @@ public final class GhostRider {
 		float v = Float.isNaN(s.vengeance) ? 0f : s.vengeance;
 		Long lastHit = LAST_GUILTY_HIT.get(player.getUUID());
 		float nextV = v;
-		if (v > 0f && (lastHit == null || now - lastHit > 200L || now < lastHit)) {
+		if (s.blueUntil > 0L) {
+			// v0.18.11: the bar is the blue fire's clock
+			nextV = GhostRiderConfig.VENGEANCE_MAX * Math.max(0f, Math.min(1f, (s.blueUntil - now) / (float) GhostRiderConfig.BLUE_TICKS));
+		} else if (v > 0f && (lastHit == null || now - lastHit > 200L || now < lastHit)) {
 			nextV = Math.max(0f, v - GhostRiderConfig.VENGEANCE_DECAY / 4f);
 		}
-		if (nextHf != s.hellfire || nextV != s.vengeance) {
+		boolean out = s.blueUntil > 0L && (s.blueUntil <= now || s.blueUntil > now + GhostRiderConfig.BLUE_TICKS); // (or the clock went back)
+		if (out) {
+			nextV = 0f;
+		}
+		if (nextHf != s.hellfire || nextV != s.vengeance || out) {
 			GhostRiderState n = s.copy();
 			n.hellfire = nextHf;
 			n.vengeance = nextV;
+			n.blueUntil = out ? 0L : n.blueUntil;
 			save(player, n);
 		}
 	}
@@ -846,6 +906,7 @@ public final class GhostRider {
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.hellfire = Math.max(n.hellfire, GhostRiderConfig.HELLFIRE_MAX * 0.5f);
 		n.vengeance = 0f;
+		n.blueUntil = 0L;
 		n.half = false;
 		n.halfShift = false;
 		n.pillarUntil = 0L;
@@ -864,6 +925,7 @@ public final class GhostRider {
 			GhostRiderState n = s.copy();
 			n.clearMoves();
 			save(player, n);
+			reconcile(player);
 		}
 	}
 

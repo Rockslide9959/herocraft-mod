@@ -5,7 +5,6 @@ import java.util.function.Predicate;
 
 import com.projecthero.mod.event.boss.BossThreat;
 import com.projecthero.mod.ghostrider.GhostRider;
-import com.projecthero.mod.ghostrider.GhostRiderAbilities;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.hellgate.HellGateGuards;
 import com.projecthero.mod.hellgate.block.BrittleBasaltBlock;
@@ -454,7 +453,7 @@ public class HellGateGameTests implements FabricGameTest {
 					"he wants his Rider most (rider " + m.threat().threatOf(rider) + ", plain " + m.threat().threatOf(plain) + ")");
 			helper.assertTrue(m.riders().contains(rider.getUUID()), "the Rider is remembered");
 			// the Penance Stare: flat damage past the boss cap, and a stagger
-			helper.assertTrue(GhostRiderAbilities.penanceDamage(rider, m) == MephistoBoss.PENANCE_DAMAGE, "the Penance Stare judges him in full");
+			helper.assertTrue(com.projecthero.mod.ghostrider.GhostRiderJudgement.penanceDamage(rider, m) == MephistoBoss.PENANCE_DAMAGE, "the Penance Stare judges him in full");
 			m.penance(rider);
 			helper.assertTrue(m.staggered(), "the Stare staggers him");
 			m.stepForTest(MephistoBoss.PENANCE_STAGGER + 1);

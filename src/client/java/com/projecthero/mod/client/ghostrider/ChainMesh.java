@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -31,7 +30,7 @@ final class ChainMesh {
 
 	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1.
 	 * {@code eye} (first person only, else null): links close to it are drawn finer, or the ones at his own fist fill the screen. */
-	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, Vec3 eye) {
+	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye) {
 		double total = 0;
 		for (int i = 1; i < pts.size(); i++) {
 			total += pts.get(i).distanceTo(pts.get(i - 1));
@@ -41,7 +40,7 @@ final class ChainMesh {
 		}
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 		TextureAtlasSprite steel = atlas.getSprite(STEEL);
-		TextureAtlasSprite[] fire = { ModelBakery.FIRE_0.sprite(), ModelBakery.FIRE_1.sprite() };
+		TextureAtlasSprite[] fire = { GhostRiderRender.fire(0, blue), GhostRiderRender.fire(1, blue) };
 		PoseStack.Pose last = pose.last();
 		int seg = 1;
 		double done = 0;
@@ -66,7 +65,7 @@ final class ChainMesh {
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
 			float hot = (float) (at / total);
-			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size);
+			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size, blue);
 			if (flames > 0f && i % 3 == 1) {
 				flame(vc, last, fire[(i / 3) & 1], c, side, (0.13f + 0.13f * hot) * size * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));
 			}
@@ -74,8 +73,9 @@ final class ChainMesh {
 		}
 	}
 
-	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot, float size) {
-		int r = (int) Mth.lerp(hot * hot, 235, 255), g = (int) Mth.lerp(hot * hot, 225, 150), b = (int) Mth.lerp(hot * hot, 225, 70);
+	private static void link(VertexConsumer vc, PoseStack.Pose last, TextureAtlasSprite sp, Vec3 c, Vec3 along, Vec3 wide, Vec3 thick, float hot, float size, boolean blue) {
+		float k = hot * hot;
+		int r = (int) Mth.lerp(k, 235, blue ? 110 : 255), g = (int) Mth.lerp(k, 225, blue ? 225 : 150), b = (int) Mth.lerp(k, 225, blue ? 255 : 70);
 		double half = LENGTH / 2 * size, h = BAR / 2 * size, l = half - h, w = WIDTH / 2 * size - h;
 		bar(vc, last, sp, c.add(wide.scale(w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);
 		bar(vc, last, sp, c.add(wide.scale(-w)), along.scale(half), wide.scale(h), thick.scale(h), r, g, b);

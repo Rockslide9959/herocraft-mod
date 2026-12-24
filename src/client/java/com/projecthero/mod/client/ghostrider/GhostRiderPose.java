@@ -20,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
  *   <li><b>The change</b>: hunched, fists clenched out to the sides, then the head thrown back in a scream as the skull
  *       ignites. Reverting: doubled over, hands to the head.</li>
  *   <li><b>On the Hell Cycle</b>: both hands forward on the handlebars.</li>
- *   <li><b>Penance Stare</b>: head forward and down at the target, arms open at the sides.</li>
  *   <li><b>Hellfire Rush</b>: leaning into the charge, arms swept back.</li>
  *   <li>Short keyframes for the jump, mark, eruption and summon; the chain, breath and shotgun moves are {@link GhostRiderMovePose}.</li>
  * </ul>
@@ -48,10 +47,6 @@ public final class GhostRiderPose {
 				pose(model.leftArm, 1f, -1.25f, -0.18f, 0f);
 				pose(model.rightLeg, 1f, -1.2f, 0.25f, 0.15f);
 				pose(model.leftLeg, 1f, -1.2f, -0.25f, -0.15f);
-			}
-			if (s.stareTarget != -1) {
-				pose(model.rightArm, 1f, -0.2f, 0f, 0.45f);
-				pose(model.leftArm, 1f, -0.2f, 0f, -0.45f);
 			}
 			if (s.rushing) {
 				pose(model.rightArm, 1f, 0.9f, 0f, 0.25f);
@@ -115,11 +110,6 @@ public final class GhostRiderPose {
 				pose(fist, w, model.head.xRot - 1.55f, model.head.yRot, 0f);
 				model.head.xRot = Mth.lerp(w, model.head.xRot, model.head.xRot + 0.1f);
 				model.hat.copyFrom(model.head);
-			}
-			case GhostRiderState.ANIM_STARE -> {
-				model.head.xRot = Mth.lerp(w * 0.5f, model.head.xRot, model.head.xRot + 0.15f);
-				model.hat.copyFrom(model.head);
-				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.15f);
 			}
 			case GhostRiderState.ANIM_RUSH -> {
 				model.body.xRot = Mth.lerp(w, model.body.xRot, 0.45f);

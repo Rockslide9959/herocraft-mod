@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GhostRiderFire {
 	private static final int BREATH_RGB = 0xFF7A1E;
+	private static final int BLUE_RGB = 0x35C8FF;
 
 	/** R is down since this game time. */
 	private static final Map<UUID, Long> HOLDS = new ConcurrentHashMap<>();
@@ -110,7 +111,7 @@ public final class GhostRiderFire {
 		}
 		Vec3 from = mouth(p);
 		Vec3 look = p.getLookAngle();
-		BeamClash.report(p, from, look, GhostRiderConfig.BREATH_RANGE, 1f, BREATH_RGB);
+		BeamClash.report(p, from, look, GhostRiderConfig.BREATH_RANGE, 1f, GhostRider.blue(p) ? BLUE_RGB : BREATH_RGB);
 		if (BeamClash.locked(p)) {
 			BREATHS.put(p.getUUID(), start + 1); // the clash owns the stream: its clock waits
 			return;
@@ -170,7 +171,7 @@ public final class GhostRiderFire {
 					(p.getRandom().nextDouble() * 2 - 1) * spread).normalize();
 			// count 0: the offsets are the particle's velocity
 			for (int k = 0; k < 3; k++) {
-				level.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 0, d.x, d.y, d.z, 0.45 + k * 0.2);
+				level.sendParticles(GhostRider.flame(p), muzzle.x, muzzle.y, muzzle.z, 0, d.x, d.y, d.z, 0.45 + k * 0.2);
 			}
 		}
 		level.sendParticles(ParticleTypes.LARGE_SMOKE, muzzle.x, muzzle.y, muzzle.z, 8, 0.15, 0.15, 0.15, 0.03);

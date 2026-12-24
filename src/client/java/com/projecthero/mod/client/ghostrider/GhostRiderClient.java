@@ -36,7 +36,9 @@ public final class GhostRiderClient {
 		HudRenderCallback.EVENT.register(GhostRiderHud::render);
 		EntityRendererRegistry.register(GhostRiderEntityTypes.HELL_CYCLE, HellCycleRenderer::new);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderChainRenderer::renderJudgement);
 		WorldRenderEvents.AFTER_ENTITIES.register(GhostRiderFxClient::render);
+		com.projecthero.mod.client.cutscene.CutsceneHands.register(GhostRiderCamera::active);
 		ClientPlayNetworking.registerGlobalReceiver(GhostRiderFxPayload.TYPE, (payload, context) -> GhostRiderFxClient.receive(payload));
 		ClientPlayNetworking.registerGlobalReceiver(GhostRiderMarkPayload.TYPE, (payload, context) -> GhostRiderMarkClient.receive(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
