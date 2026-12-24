@@ -74,12 +74,21 @@ import net.minecraft.world.phys.Vec3;
 public final class EyeBeamFx {
 	/** A beam's look: colours from the outer haze in to the white-hot centre, base half-widths, and its impact particles. */
 	public record Style(int haze, int glow, int core, int hot, float glowW, float coreW, ParticleOptions spark, ParticleOptions ember, float rampTicks,
-			float fadeTicks) {
+			float fadeTicks, boolean solid) {
+		public Style(int haze, int glow, int core, int hot, float glowW, float coreW, ParticleOptions spark, ParticleOptions ember, float rampTicks,
+				float fadeTicks) {
+			this(haze, glow, core, hot, glowW, coreW, spark, ember, rampTicks, fadeTicks, false);
+		}
 	}
 
-	/** Heat Vision (Kryptonian): red-orange heat with a yellow-white centre, flames and lava embers. */
-	public static final Style HEAT = new Style(0xFF2A06, 0xFF4410, 0xFF8A30, 0xFFF2D0, 0.12f, 0.036f, ParticleTypes.SMALL_FLAME, ParticleTypes.LAVA,
-			3f, 4f);
+	/**
+	 * Heat Vision (the Kryptonian only). v0.18.11 (user: "make the heat vision in my mod look like that", from a showcase video): a
+	 * <b>solid</b> beam ({@link Frame#solid}) -- a wide solid white centre with a thin bright red edge and a big soft red glow, dead
+	 * steady while held; it swells up in place and fades out in place. {@code glowW} / {@code coreW} are the glow's and the white
+	 * centre's half-widths in blocks.
+	 */
+	public static final Style HEAT = new Style(0xFF2C24, 0xFF2C24, 0xFF3A2E, 0xFFFFFF, 0.115f, 0.017f, ParticleTypes.FLAME, ParticleTypes.LAVA,
+			5f, 5f, true);
 	/** Laser Vision (and the Laser Vision boss): a cleaner, redder laser. */
 	public static final Style LASER = new Style(0xFF1206, 0xFF200E, 0xFF4A2A, 0xFFE4DA, 0.11f, 0.034f,
 			new DustParticleOptions(new Vector3f(1f, 0.25f, 0.15f), 0.7f), ParticleTypes.SMALL_FLAME, 2f, 4f);
@@ -173,6 +182,12 @@ public final class EyeBeamFx {
 	private static final List<Quad> GLOW_Q = new ArrayList<>();
 	private static final List<Quad> ADD_Q = new ArrayList<>();
 	private static final List<Quad> OVER_Q = new ArrayList<>();
+	/** The solid beams' white centres and red edges: over every glow, so one beam's glow never tints the other's centre. */
+	private static final List<Quad> CORE_Q = new ArrayList<>();
+	/** The solid beams' glows. Drawn with {@link #CORE_Q} after the water, which would otherwise paint over a beam in front of it. */
+	private static final List<Quad> HALO_Q = new ArrayList<>();
+	/** Some of this frame's solid beams reach into water: they are drawn before it too, so that part shows through the surface. */
+	private static boolean solidInWater;
 
 	/** One quad, camera-relative: four points and their ARGB colours. */
 	private static final class Quad {
@@ -187,6 +202,7 @@ public final class EyeBeamFx {
 	public static void init() {
 		WorldRenderEvents.START.register(ctx -> frameNo++);
 		WorldRenderEvents.AFTER_ENTITIES.register(EyeBeamFx::render);
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(EyeBeamFx::renderSolid);
 		HudRenderCallback.EVENT.register(EyeBeamFx::hud);
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(EyeBeamFx::clear));
 	}
@@ -200,6 +216,9 @@ public final class EyeBeamFx {
 		GLOW_Q.clear();
 		ADD_Q.clear();
 		OVER_Q.clear();
+		CORE_Q.clear();
+		HALO_Q.clear();
+		solidInWater = false;
 		hudGlow = 0f;
 	}
 
@@ -314,6 +333,9 @@ public final class EyeBeamFx {
 		GLOW_Q.clear();
 		ADD_Q.clear();
 		OVER_Q.clear();
+		CORE_Q.clear();
+		HALO_Q.clear();
+		solidInWater = false;
 		Frame f = new Frame(mc, level, camera, cam, partial, now);
 		// the view rotation lives in positionMatrix (the pose stack here is only the identity the quads are drawn with)
 		f.screen(context.projectionMatrix(), new Matrix4f(context.positionMatrix()).mul(poseStack.last().pose()));
@@ -375,12 +397,16 @@ public final class EyeBeamFx {
 		if (fpFrame != frameNo) {
 			fpStrength = 0f;
 		}
-		if (GLOW_Q.isEmpty() && ADD_Q.isEmpty() && OVER_Q.isEmpty()) {
+		if (CORE_Q.isEmpty() && GLOW_Q.isEmpty() && ADD_Q.isEmpty() && OVER_Q.isEmpty()) {
 			return;
 		}
 		poseStack.pushPose();
 		Matrix4f m = poseStack.last().pose();
 		flush(consumers.getBuffer(EyeBeamRenderType.GLOW), m, GLOW_Q);
+		if (solidInWater) {
+			flush(consumers.getBuffer(EyeBeamRenderType.GLOW), m, HALO_Q);
+			flush(consumers.getBuffer(EyeBeamRenderType.GLOW), m, CORE_Q);
+		}
 		flush(consumers.getBuffer(EyeBeamRenderType.ADD), m, ADD_Q);
 		if (!OVER_Q.isEmpty()) {
 			flush(consumers.getBuffer(EyeBeamRenderType.OVER), m, OVER_Q);
@@ -389,6 +415,22 @@ public final class EyeBeamFx {
 		if (HEADS.size() > 64) {
 			HEADS.values().removeIf(h -> frameNo - h.frame > 200);
 		}
+	}
+
+	/** The solid beams, over the water and the particles (depth-tested: what stands in front still hides them). */
+	private static void renderSolid(WorldRenderContext context) {
+		if (CORE_Q.isEmpty() || context.consumers() == null || context.matrixStack() == null) {
+			return;
+		}
+		Matrix4f m = context.matrixStack().last().pose();
+		VertexConsumer vc = context.consumers().getBuffer(EyeBeamRenderType.GLOW);
+		flush(vc, m, HALO_Q);
+		flush(vc, m, CORE_Q);
+		if (context.consumers() instanceof MultiBufferSource.BufferSource now) {
+			now.endBatch(EyeBeamRenderType.GLOW); // before the hand clears the depth
+		}
+		HALO_Q.clear();
+		CORE_Q.clear();
 	}
 
 	private static void flush(VertexConsumer vc, Matrix4f m, List<Quad> quads) {
@@ -478,6 +520,10 @@ public final class EyeBeamFx {
 				head = h != null && h.frame == frameNo && !fp ? h : null;
 				eyes = fp ? fpOrigins(p, r.mode() == BROW) : eyeOrigins(p, head, r.mode() == BROW);
 			}
+			if (s.solid()) {
+				solid(r, eyes, head, fp, ownBack, strength, fade);
+				return;
+			}
 			Vec3 end = r.hit().pos();
 			float live = 1f - fade;
 			float w = r.width() * (0.45f + 0.55f * strength) * (1f - 0.65f * fade);
@@ -529,6 +575,189 @@ public final class EyeBeamFx {
 					fpColour = s.glow();
 				}
 			}
+		}
+
+		// ------------------------------------------------------------ v0.18.11: the solid beam (Heat Vision)
+
+		/** Across a solid beam's centre: {share of the centre's half-width, colour, alpha} -- solid white, then a thin bright red edge. */
+		private static final float[][] CORE_STOPS = { { 0f, 0xFFFFFF, 1f }, { 0.74f, 0xFFFFFF, 1f }, { 1f, 0xFFC4BC, 0.95f },
+				{ 1.28f, 0xFF6258, 0.72f }, { 1.6f, 0xFF3A30, 0.4f }, { 2.3f, 0xFF2C24, 0f } };
+		/** Across its glow: {share of the glow's half-width, alpha}, falling away smoothly to nothing. */
+		private static final float[][] GLOW_STOPS = { { 0f, 0.74f }, { 0.16f, 0.7f }, { 0.3f, 0.5f }, { 0.48f, 0.29f }, { 0.68f, 0.13f }, { 0.85f, 0.045f }, { 1f, 0f } };
+		/**
+		 * First person: where the beams cross the side edges of the screen, below the crosshair (share of the half-height), and how thick
+		 * the white centre and the glow are there (half-heights). From there everything narrows in a straight line to the crosshair, the
+		 * perspective of a beam leaving either eye.
+		 */
+		private static final double FP_SOLID_DOWN = 0.105, FP_SOLID_CORE = 0.088, FP_SOLID_GLOW = 0.66, FP_SOLID_START = 1.3;
+
+		/** Twin solid beams: swell up in place over the ramp, hold dead steady, fade in place. */
+		void solid(Req r, Vec3[] eyes, Head head, boolean fp, boolean ownBack, float strength, float fade) {
+			Style s = r.style();
+			Vec3 end = r.hit().pos();
+			float up = strength * strength * (3f - 2f * strength);
+			float live = 1f - fade;
+			float size = r.width() * (0.3f + 0.7f * up) * (0.6f + 0.4f * live);
+			float coreA = r.alpha() * (0.3f + 0.7f * up) * live;
+			float glowA = r.alpha() * (0.12f + 0.88f * up) * (float) Math.pow(live, 1.5);
+			if (coreA <= 0.01f) {
+				return;
+			}
+			solidInWater |= !level.getFluidState(net.minecraft.core.BlockPos.containing(end)).isEmpty()
+					|| !level.getFluidState(net.minecraft.core.BlockPos.containing(eyes[0])).isEmpty();
+			if (fp) {
+				for (int sgn = -1; sgn <= 1; sgn += 2) {
+					fpSolid(sgn, end, s, size, coreA, glowA);
+				}
+			} else {
+				for (Vec3 eye : eyes) {
+					tpSolid(eye, end, s, size, coreA, glowA);
+				}
+				if (ownBack && eyes.length == 2) {
+					// your own beams from behind are end-on, hidden by your head: their red light shows round it
+					Vec3 mid = eyes[0].add(eyes[1]).scale(0.5);
+					disc(GLOW_Q, mid, camLeft, camUp, 0.75f * size, s.glow(), 0.75f * glowA);
+				}
+				if (r.mode() != RAW) {
+					eyeGlow(r.shooter(), head, eyes, s, coreA, r.width());
+				}
+			}
+			solidImpact(end, r.hit().face(), size, coreA, fp);
+		}
+
+		/** First person: in from the screen's side edge ({@code sgn}), pinned through this frame's projection so it never wobbles. */
+		private void fpSolid(int sgn, Vec3 end, Style s, float size, float coreA, float glowA) {
+			double k = FP_SOLID_START;
+			Vec3 a = onScreen(sgn * k, -FP_SOLID_DOWN * k, FP_EYE_FORWARD);
+			Vec3 up = onScreen(sgn * k, -FP_SOLID_DOWN * k + 1.0, FP_EYE_FORWARD);
+			if (a == null || up == null) {
+				return;
+			}
+			double unit = up.distanceTo(a) * k; // one half-screen height at the beam's start, in blocks
+			Vec3 d = end.subtract(a);
+			double len = d.length();
+			if (len < 0.02) {
+				return;
+			}
+			Vec3 dir = d.scale(1.0 / len);
+			Vec3 side = sideOf(dir, a);
+			double[] at = { 0.0, 0.1, 0.3, 0.8, 2.0, 5.0, 12.0, len };
+			Vec3 prev = null;
+			float pc = 0f, pg = 0f;
+			double pd = -1.0;
+			for (double raw : at) {
+				double dk = Math.min(raw, len);
+				if (dk <= pd + 1.0e-4) {
+					continue;
+				}
+				Vec3 p = a.add(dir.scale(dk));
+				// the same width all the way (perspective narrows it), but never thinner than a couple of pixels at the far end
+				float c = size * (float) Math.max(FP_SOLID_CORE * unit, 0.0022 * dk);
+				float g = size * (float) Math.max(FP_SOLID_GLOW * unit, 0.011 * dk);
+				if (prev != null) {
+					band(prev, p, side, pc, c, pg, g, coreA, glowA, s);
+				}
+				prev = p;
+				pc = c;
+				pg = g;
+				pd = dk;
+			}
+		}
+
+		/**
+		 * Third person: a straight beam from one eye. It keeps at least a pixel or so of width far away, and slims down right next to the
+		 * camera, where it is also eased off the camera's axis -- so beams coming at you flare out to the sides of the screen, as in
+		 * the video, instead of being cut off by the near plane or flooding the view.
+		 */
+		private void tpSolid(Vec3 a, Vec3 end, Style s, float size, float coreA, float glowA) {
+			Vec3 d = end.subtract(a);
+			double len = d.length();
+			if (len < 0.02) {
+				return;
+			}
+			Vec3 dir = d.scale(1.0 / len);
+			Vec3 side = sideOf(dir, a);
+			double near = cam.subtract(a).dot(dir);
+			Vec3 off = a.add(dir.scale(near)).subtract(cam);
+			double offLen = off.length();
+			java.util.TreeSet<Double> at = new java.util.TreeSet<>(List.of(0.0, Math.min(0.12, len), len));
+			for (double o : new double[] { 0.0, 0.06, 0.15, 0.3, 0.6, 1.0, 2.0, 5.0, 12.0 }) {
+				for (int sgn = -1; sgn <= 1; sgn += 2) {
+					double t = near + sgn * o;
+					if (t > 0.0 && t < len) {
+						at.add(t);
+					}
+				}
+			}
+			Vec3 prev = null;
+			float pc = 0f, pg = 0f;
+			for (double t : at) {
+				Vec3 p = a.add(dir.scale(t));
+				if (offLen > 0.01 && offLen < NEAR_CLEAR) {
+					double w = 1.0 - Mth.clamp(Math.abs(t - near) / 1.2, 0.0, 1.0);
+					p = p.add(off.scale((NEAR_CLEAR / offLen - 1.0) * w * w * Mth.clamp(t / 0.6, 0.0, 1.0)));
+				}
+				double dist = p.distanceTo(cam);
+				float slim = (float) Mth.clamp(0.2 + 0.8 * Math.sqrt(dist), 0.0, 1.0);
+				float c = size * (float) Math.max(s.coreW() * slim, 0.0015 * dist);
+				float g = size * (float) Math.max(s.glowW() * slim, 0.006 * dist);
+				if (t < 0.1) {
+					c *= 0.7f;
+					g *= 0.45f; // leaving the eye, not a slab in front of the face
+				}
+				if (prev != null) {
+					band(prev, p, side, pc, c, pg, g, coreA, glowA, s);
+				}
+				prev = p;
+				pc = c;
+				pg = g;
+			}
+		}
+
+		/** How far (blocks) a beam passing the camera is held off its axis: enough to leave the screen's sides before the near plane. */
+		private static final double NEAR_CLEAR = 0.2;
+
+		private Vec3 sideOf(Vec3 dir, Vec3 on) {
+			Vec3 side = dir.cross(cam.subtract(on));
+			if (side.lengthSqr() < 1.0e-10) {
+				side = dir.cross(camUp);
+			}
+			return side.lengthSqr() < 1.0e-10 ? camLeft : side.normalize();
+		}
+
+		/** One stretch of a solid beam: the glow under, the centre over, each a run of strips across the beam. */
+		private void band(Vec3 a, Vec3 b, Vec3 side, float ca, float cb, float ga, float gb, float coreA, float glowA, Style s) {
+			for (int sgn = -1; sgn <= 1; sgn += 2) {
+				Vec3 n = side.scale(sgn);
+				for (int k = 1; k < GLOW_STOPS.length; k++) {
+					float[] p = GLOW_STOPS[k - 1], q = GLOW_STOPS[k];
+					strip(HALO_Q, a, b, n, p[0] * ga, q[0] * ga, p[0] * gb, q[0] * gb, s.glow(), p[1] * glowA, s.glow(), q[1] * glowA);
+				}
+				for (int k = 1; k < CORE_STOPS.length; k++) {
+					float[] p = CORE_STOPS[k - 1], q = CORE_STOPS[k];
+					strip(CORE_Q, a, b, n, p[0] * ca, q[0] * ca, p[0] * cb, q[0] * cb, (int) p[1], p[2] * coreA, (int) q[1], q[2] * coreA);
+				}
+			}
+		}
+
+		private void strip(List<Quad> out, Vec3 a, Vec3 b, Vec3 n, float ai, float ao, float bi, float bo, int rgbI, float alI, int rgbO, float alO) {
+			Quad q = new Quad();
+			put(q, 0, a.add(n.scale(ai)), alI, rgbI);
+			put(q, 1, a.add(n.scale(ao)), alO, rgbO);
+			put(q, 2, b.add(n.scale(bo)), alO, rgbO);
+			put(q, 3, b.add(n.scale(bi)), alI, rgbI);
+			out.add(q);
+		}
+
+		/** Where a solid beam lands: a soft red glow round a small white-hot point (the melting scorch is {@link #decal}). */
+		private void solidImpact(Vec3 end, Direction face, float size, float alpha, boolean fp) {
+			Vec3 toCam = cam.subtract(end);
+			double dist = toCam.length();
+			Vec3 c = dist > 0.3 ? end.add(toCam.scale(0.12 / dist)) : end;
+			float r = size * (float) Math.min(0.3, 0.05 + 0.07 * dist); // never fills the view when the wall is in your face
+			disc(GLOW_Q, c, camLeft, camUp, r * 1.7f, 0xFF2C1C, 0.5f * alpha);
+			disc(ADD_Q, c, camLeft, camUp, r * 0.75f, 0xFF7A28, 0.7f * alpha);
+			disc(ADD_Q, c, camLeft, camUp, r * 0.3f, 0xFFFFFF, (fp ? 0.6f : 0.9f) * alpha);
 		}
 
 		/** One beam: haze, glow, core, white-hot centre, pulses running out along it; first person fades in at the screen edge. */
@@ -697,6 +926,14 @@ public final class EyeBeamFx {
 			Vec3 n = Vec3.atLowerCornerOf(d.face.getNormal());
 			Vec3[] uv = faceAxes(d.face);
 			Vec3 at = d.pos.add(n.scale(0.006));
+			if (d.style.solid()) {
+				// Heat Vision melts it: a glowing orange-yellow blot, cooling through red to a dark scorch
+				float hot = Mth.clamp(1f - age / 55f, 0f, 1f);
+				disc(GLOW_Q, at, uv[0], uv[1], d.size * 1.35f, 0x120603, 0.75f * life);
+				disc(GLOW_Q, at.add(n.scale(0.002)), uv[0], uv[1], d.size * 1.25f, 0xFF3A08, 0.9f * hot);
+				disc(GLOW_Q, at.add(n.scale(0.004)), uv[0], uv[1], d.size * 0.8f, 0xFFB43C, hot * hot);
+				return;
+			}
 			disc(GLOW_Q, at, uv[0], uv[1], d.size, 0x140804, 0.6f * life);
 			float molten = 1f - age / 30f;
 			if (molten > 0f) {
@@ -870,6 +1107,10 @@ public final class EyeBeamFx {
 		}
 		Vec3 n = hit.face() != null ? Vec3.atLowerCornerOf(hit.face().getNormal()) : dir.scale(-1);
 		Vec3 at = hit.pos().add(n.scale(0.05));
+		if (s.solid()) {
+			solidSparks(level, hit, n, at);
+			return;
+		}
 		int sparks = width > 1.6f ? 3 : 2;
 		for (int i = 0; i < sparks && particlesThisTick < MAX_PARTICLES_PER_TICK; i++, particlesThisTick++) {
 			Vec3 v = n.scale(0.06 + RNG.nextDouble() * 0.08).add((RNG.nextDouble() - 0.5) * 0.16, RNG.nextDouble() * 0.1, (RNG.nextDouble() - 0.5) * 0.16);
@@ -883,6 +1124,44 @@ public final class EyeBeamFx {
 			particlesThisTick++;
 			level.addParticle(ParticleTypes.SMOKE, at.x, at.y, at.z, n.x * 0.02, 0.03, n.z * 0.02);
 		}
+	}
+
+	/** Heat Vision's hit: flames licking off it, white sparks, dripping embers, and bits of the block it burns. */
+	private static void solidSparks(ClientLevel level, Hit hit, Vec3 n, Vec3 at) {
+		// a hit right in your face only glows: its flames, sparks and block bits filled the screen
+		if (at.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) < 6.25) {
+			return;
+		}
+		if (RNG.nextFloat() < 0.6f) {
+			solidSpark(level, ParticleTypes.FLAME, at, n, 0.05, 0.06);
+		}
+		solidSpark(level, ParticleTypes.SMALL_FLAME, at, n, 0.08, 0.14);
+		if (RNG.nextFloat() < 0.5f) {
+			solidSpark(level, ParticleTypes.ELECTRIC_SPARK, at, n, 0.3, 0.5);
+		}
+		if (RNG.nextFloat() < 0.3f) {
+			solidSpark(level, ParticleTypes.LAVA, at, n, 0.05, 0.05);
+		}
+		if (RNG.nextFloat() < 0.35f) {
+			solidSpark(level, ParticleTypes.SMOKE, at, n, 0.03, 0.04);
+		}
+		if (hit.face() != null) {
+			var state = level.getBlockState(net.minecraft.core.BlockPos.containing(hit.pos().subtract(n.scale(0.05))));
+			if (!state.isAir()) {
+				solidSpark(level, new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state), at, n, 0.12, 0.2);
+				solidSpark(level, new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state), at, n, 0.12, 0.2);
+			}
+		}
+	}
+
+	private static void solidSpark(ClientLevel level, ParticleOptions type, Vec3 at, Vec3 n, double out, double spread) {
+		if (particlesThisTick >= MAX_PARTICLES_PER_TICK) {
+			return;
+		}
+		particlesThisTick++;
+		Vec3 v = n.scale(out * (0.6 + 0.8 * RNG.nextDouble())).add((RNG.nextDouble() - 0.5) * spread, RNG.nextDouble() * spread * 0.6,
+				(RNG.nextDouble() - 0.5) * spread);
+		level.addParticle(type, at.x, at.y, at.z, v.x, v.y, v.z);
 	}
 
 	private static void addDecal(Hit hit, Style s, float width) {

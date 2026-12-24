@@ -138,6 +138,7 @@ Tackle, Achilles Stand (their ideas live on in Lightning of Zeus, Titan's Grip, 
     from its rest. **A held item is put away** for it: over the first half of the blend vanilla's equip dip lowers the item out of
     view (`@ModifyVariable` on `renderArmWithItem`'s equip progress), then both bare fists rise in its place; the reverse on the way
     out. A move's first-person hands still win over the flight hands.
+  - v0.18.11: the blend, pose and hands live in `client/flight/FistsForwardFlight`, shared with the Kryptonian; Shazam looks the same.
 - **Lightning** (`ShazamBoltFx`, gold-and-white): new IMPACT kind (a white-hot flash disc with gold spokes and crackle, on every punch);
   the Mercury blur is now gold and white (was red); held effects drawn every frame from the synced state -- Zeus's Wrath's two
   braiding bolts from the palms with a hot core, palm knots and a flare at the end (skipped while `BeamClashClient.hides` the owner),
