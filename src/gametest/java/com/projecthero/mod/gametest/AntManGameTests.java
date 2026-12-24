@@ -41,8 +41,8 @@ public class AntManGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * v0.18.11 round 10 (user: "when the player initially crafts the suit they should get 4 armour pieces"): the full set on plays the
-	 * suit-up and the kit comes on when it ends; V shrinks; one piece off ends it.
+	 * v0.18.11 (user: "when putting on the armour 1 piece at a time like normal armour dont do the suitup animation"): the set put on
+	 * piece by piece switches the kit on at once, helmet on, no suit-up; V shrinks; one piece off ends it.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void wearingTheSuitGrantsTheKitAndTakingItOffEndsIt(GameTestHelper helper) {
@@ -51,13 +51,12 @@ public class AntManGameTests implements FabricGameTest {
 		helper.assertFalse(AntMan.hasPower(p), "no suit: no kit");
 		wear(p, AntManState.SUIT_HANK);
 		AntMan.tick(p);
-		helper.assertFalse(AntMan.hasPower(p), "the suit-up is still playing");
-		helper.assertTrue(AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "the full set on starts the suit-up");
-		helper.runAfterDelay(AntManConfig.SUIT_ON_TICKS + 2, () -> {
+		helper.assertTrue(AntMan.state(p).anim == AntManState.ANIM_NONE, "piece by piece: no suit-up");
+		helper.assertTrue(AntMan.hasPower(p) && AntMan.ownsKeys(p), "the set is on: the kit owns the keys straight away");
+		helper.assertTrue(AntMan.helmetShut(AntMan.state(p), p.level().getGameTime()), "the helmet he put on is on");
+		helper.runAfterDelay(2, () -> {
 			try {
 				AntMan.tick(p);
-				helper.assertTrue(AntMan.hasPower(p) && AntMan.ownsKeys(p), "the suit-up ended: the kit owns the keys");
-				helper.assertFalse(AntMan.state(p).helmetOn, "the suit-up ends with the helmet folded");
 				AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
 				float red = AntMan.state(p).red;
 				com.projecthero.mod.antman.AntManAbilities.v(p, false);
@@ -97,20 +96,25 @@ public class AntManGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.18.11 round 10 (user: "The ant man suit should give diamond level armour"). */
+	/** v0.18.11 (user: "make hank pyms suit have Iron level armour please and scotts suit diamond level armour"). */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void bothSuitsAreDiamondLevelArmour(GameTestHelper helper) {
-		net.minecraft.world.item.ArmorItem[] diamond = { (net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_HELMET,
+	public void hankIsIronAndScottIsDiamondArmour(GameTestHelper helper) {
+		net.minecraft.world.item.ArmorItem[] iron = { (net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.IRON_HELMET,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.IRON_CHESTPLATE,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.IRON_LEGGINGS,
+				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.IRON_BOOTS };
+		net.minecraft.world.item.ArmorItem[] dia = { (net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_HELMET,
 				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_CHESTPLATE,
 				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_LEGGINGS,
 				(net.minecraft.world.item.ArmorItem) net.minecraft.world.item.Items.DIAMOND_BOOTS };
 		for (int suit : new int[] { AntManState.SUIT_HANK, AntManState.SUIT_SCOTT }) {
+			net.minecraft.world.item.ArmorItem[] diamond = suit == AntManState.SUIT_HANK ? iron : dia;
 			for (int i = 0; i < 4; i++) {
 				var piece = AntManItems.piece(suit, AntManItems.TYPES[i]);
-				helper.assertTrue(piece.getDefense() == diamond[i].getDefense(), piece + ": armour " + piece.getDefense() + " = diamond's " + diamond[i].getDefense());
+				helper.assertTrue(piece.getDefense() == diamond[i].getDefense(), piece + ": armour " + piece.getDefense() + " = vanilla's " + diamond[i].getDefense());
 				helper.assertTrue(piece.getToughness() == diamond[i].getToughness(), piece + ": toughness " + piece.getToughness());
-				helper.assertTrue(new ItemStack(piece).getMaxDamage() == new ItemStack(diamond[i]).getMaxDamage(), piece + ": diamond durability");
-				helper.assertTrue(piece.getEnchantmentValue() == diamond[i].getEnchantmentValue(), piece + ": diamond enchantability");
+				helper.assertTrue(new ItemStack(piece).getMaxDamage() == new ItemStack(diamond[i]).getMaxDamage(), piece + ": durability");
+				helper.assertTrue(piece.getEnchantmentValue() == diamond[i].getEnchantmentValue(), piece + ": enchantability");
 			}
 		}
 		helper.succeed();
@@ -162,6 +166,88 @@ public class AntManGameTests implements FabricGameTest {
 			helper.assertTrue(AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "the suit-up plays");
 			ReleaseGate.forceForTests(null);
 			helper.succeed();
+		});
+	}
+
+	/**
+	 * v0.18.11 (user: "dont let the player take off the suit while shrunken or take off the helmet"): tiny, the worn pieces stay in
+	 * their slots whichever way he tries, N and H refuse; the suit going another way (/clear) puts him back to full size.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void theSuitStaysOnWhileTiny(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		try {
+			ServerPlayer p = mock(helper);
+			wear(p, AntManState.SUIT_SCOTT);
+			AntMan.tick(p);
+			AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+			com.projecthero.mod.antman.AntManAbilities.v(p, false);
+			helper.assertTrue(AntMan.tiny(p), "V shrinks");
+			var menu = p.inventoryMenu;
+			for (int slot = 5; slot <= 8; slot++) {
+				helper.assertFalse(menu.getSlot(slot).mayPickup(p), "armour slot " + slot + " can't be emptied (click, shift-click, number keys, drop key)");
+			}
+			// clicks through the menu itself: a pickup, a shift-click, a number-key swap and the drop key
+			menu.clicked(5, 0, net.minecraft.world.inventory.ClickType.PICKUP, p);
+			menu.clicked(6, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, p);
+			menu.clicked(7, 0, net.minecraft.world.inventory.ClickType.SWAP, p);
+			menu.clicked(8, 1, net.minecraft.world.inventory.ClickType.THROW, p);
+			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_SCOTT && menu.getCarried().isEmpty(), "every piece is still on");
+			// right-clicking other armour on would swap the helmet off
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+			p.getMainHandItem().use(p.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+			helper.assertTrue(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem, "right-click doesn't swap the helmet off");
+			// the creative inventory
+			p.setGameMode(GameType.CREATIVE);
+			p.connection.handleSetCreativeModeSlot(new net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket(5, ItemStack.EMPTY));
+			helper.assertTrue(p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem, "the creative inventory can't take it either");
+			p.setGameMode(GameType.SURVIVAL);
+			// N and H refuse
+			AntMan.toggleHelmet(p);
+			helper.assertTrue(AntMan.state(p).helmetOn, "N: the helmet stays on while tiny");
+			helper.assertFalse(com.projecthero.mod.antman.AntManSuitUp.pack(p), "H: can't pack the suit while tiny");
+			// /clear still works, and he is put back to full size
+			p.getInventory().clearContent();
+			AntMan.tick(p);
+			helper.assertTrue(AntMan.size(p) == AntManState.SIZE_NORMAL, "the suit gone: back to full size");
+		} finally {
+			ReleaseGate.forceForTests(null);
+		}
+		helper.succeed();
+	}
+
+	/**
+	 * v0.18.11 (user: "player shouldnt be able to shrink or grow if the helmet isnt turned on, helmet should auto equip first"): V with
+	 * the helmet folded closes it and only shrinks once it is shut; a moment's shrink (Pym Leap) snaps it shut.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	public void theHelmetClosesBeforeHeChangesSize(GameTestHelper helper) {
+		ReleaseGate.forceForTests(true);
+		ServerPlayer p = mock(helper);
+		wear(p, AntManState.SUIT_HANK);
+		AntMan.tick(p);
+		AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+		AntMan.toggleHelmet(p);
+		helper.assertFalse(AntMan.state(p).helmetOn, "N folds the helmet away");
+		helper.runAfterDelay(AntManConfig.HELMET_TICKS + 1, () -> {
+			AntMan.tick(p);
+			float red = AntMan.state(p).red;
+			com.projecthero.mod.antman.AntManAbilities.v(p, false);
+			com.projecthero.mod.antman.AntManAbilities.v(p, false); // a repeat press while it closes
+			helper.assertTrue(AntMan.size(p) == AntManState.SIZE_NORMAL, "no size change with the helmet off");
+			helper.assertTrue(AntMan.state(p).helmetOn, "V closes the helmet first");
+			helper.assertTrue(AntMan.state(p).red == red, "nothing spent yet");
+			helper.runAfterDelay(AntManConfig.HELMET_TICKS + 1, () -> {
+				try {
+					AntMan.tick(p);
+					helper.assertTrue(AntMan.tiny(p), "the helmet shut: the shrink started by itself");
+					helper.assertTrue(AntMan.state(p).red < red && AntMan.state(p).red > red - 2f * AntManConfig.SHRINK_COST,
+							"one shrink was paid for (not two)");
+				} finally {
+					ReleaseGate.forceForTests(null);
+				}
+				helper.succeed();
+			});
 		});
 	}
 

@@ -87,8 +87,8 @@ public final class AntManItems {
 		PYM_WORKBENCH_ITEM = item("pym_workbench", new BlockItem(PYM_WORKBENCH, new Item.Properties().rarity(Rarity.RARE)));
 		RED_PYM_PARTICLES = item("red_pym_particles", new PymParticlesItem(true, new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
 		BLUE_PYM_PARTICLES = item("blue_pym_particles", new PymParticlesItem(false, new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
-		// v0.18.11 round 10 (user: "The ant man suit should give diamond level armour"): both suits 3 / 8 / 6 / 3, toughness 2 a piece,
-		// diamond durability and enchantability. Scott's keeps his other edges (harder hits, more ants, the bigger Giant-Man).
+		// v0.18.11 (user: "make hank pyms suit have Iron level armour please and scotts suit diamond level armour"): Hank's is iron
+		// (2 / 6 / 5 / 2, no toughness, iron durability and enchantability), Scott's diamond (3 / 8 / 6 / 3, toughness 2 a piece).
 		registerSuit(AntManState.SUIT_HANK, "hank_pym_ant_man");
 		registerSuit(AntManState.SUIT_SCOTT, "scott_lang_ant_man");
 		HANK_SUIT = PIECES[AntManState.SUIT_HANK][1];
@@ -107,16 +107,32 @@ public final class AntManItems {
 				.offsetType(BlockBehaviour.OffsetType.XZ).pushReaction(PushReaction.DESTROY);
 	}
 
-	/** Diamond's numbers: 3 / 8 / 6 / 3, toughness 2, enchantability 10, durability multiplier 33. */
+	/** Scott's: diamond's numbers (3 / 8 / 6 / 3, toughness 2, enchantability 10, durability multiplier 33). */
 	public static final int[] DEFENSE = { 3, 8, 6, 3 };
 	public static final float TOUGHNESS = 2f;
 	public static final int DURABILITY = 33;
+	/** Hank's: iron's (2 / 6 / 5 / 2, no toughness, enchantability 9, durability multiplier 15). */
+	public static final int[] HANK_DEFENSE = { 2, 6, 5, 2 };
+	public static final float HANK_TOUGHNESS = 0f;
+	public static final int HANK_DURABILITY = 15;
+
+	public static int[] defense(int suit) {
+		return suit == AntManState.SUIT_HANK ? HANK_DEFENSE : DEFENSE;
+	}
+
+	public static float toughness(int suit) {
+		return suit == AntManState.SUIT_HANK ? HANK_TOUGHNESS : TOUGHNESS;
+	}
 
 	private static void registerSuit(int suit, String id) {
+		int[] DEFENSE = defense(suit);
+		float TOUGHNESS = toughness(suit);
+		int DURABILITY = suit == AntManState.SUIT_HANK ? HANK_DURABILITY : AntManItems.DURABILITY;
+		int ench = suit == AntManState.SUIT_HANK ? 9 : 10;
 		Holder<ArmorMaterial> mat = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL,
 				ResourceKey.create(Registries.ARMOR_MATERIAL, ProjectHeroMod.id(id)),
 				new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, DEFENSE[0], ArmorItem.Type.CHESTPLATE, DEFENSE[1], ArmorItem.Type.LEGGINGS, DEFENSE[2],
-						ArmorItem.Type.BOOTS, DEFENSE[3], ArmorItem.Type.BODY, DEFENSE[1]), 10, SoundEvents.ARMOR_EQUIP_NETHERITE,
+						ArmorItem.Type.BOOTS, DEFENSE[3], ArmorItem.Type.BODY, DEFENSE[1]), ench, SoundEvents.ARMOR_EQUIP_NETHERITE,
 						() -> Ingredient.of(Items.LEATHER), List.of(new ArmorMaterial.Layer(ProjectHeroMod.id(id))), TOUGHNESS, 0f));
 		String[] names = { id + "_helmet", id + "_suit", id + "_leggings", id + "_boots" };
 		for (int i = 0; i < 4; i++) {

@@ -239,6 +239,15 @@ public final class AntMan {
 	// ---------------------------------------------------------------- grant / revoke
 
 	public static boolean grant(ServerPlayer player, int suit) {
+		return grant(player, suit, false);
+	}
+
+	/**
+	 * The power comes on. {@code suitUp}: the miniature's suit-up just finished, so the helmet closes over his head now as its last
+	 * step (user: "when the suitup animation is put on then the helmet should get put on aswell"); otherwise (piece by piece) the
+	 * helmet he put on is simply on.
+	 */
+	public static boolean grant(ServerPlayer player, int suit, boolean suitUp) {
 		AntManState s = state(player);
 		if (s.hasPower) {
 			return false;
@@ -250,9 +259,10 @@ public final class AntMan {
 		n.size = AntManState.SIZE_NORMAL;
 		n.fromScale = 1f;
 		n.sizeStart = player.level().getGameTime() - AntManConfig.RESIZE_TICKS;
-		// v0.18.11 round 10: the suit-up ends with the helmet folded (the film); N puts it on. No particles, the suit-up made the sound.
-		n.helmetOn = false;
-		n.helmetStart = n.sizeStart - AntManConfig.HELMET_TICKS;
+		// the suit-up ends with the helmet closing; piece by piece it is just on. N folds it away.
+		n.helmetOn = true;
+		n.helmetStart = suitUp ? player.level().getGameTime() : n.sizeStart - AntManConfig.HELMET_TICKS;
+		n.abilityReadyAt.remove(HELMET_FAST);
 		boolean first = !n.introduced;
 		n.introduced = true;
 		save(player, n);
@@ -306,7 +316,7 @@ public final class AntMan {
 			setSize(player, AntManState.SIZE_NORMAL);
 		} else if (s == AntManState.SIZE_GIANT) {
 			setSize(player, AntManState.SIZE_NORMAL);
-		} else if (spend(player, true, AntManConfig.SHRINK_COST)) {
+		} else if (spend(player, true, AntManConfig.shrinkCost(state(player).suit))) {
 			setSize(player, AntManState.SIZE_TINY);
 		}
 	}
@@ -323,7 +333,7 @@ public final class AntMan {
 			say(player, "message.projecthero.antman.no_room", ChatFormatting.GRAY);
 			return;
 		}
-		if (spend(player, false, AntManConfig.GROW_COST)) {
+		if (spend(player, false, AntManConfig.growCost(state(player).suit))) {
 			setSize(player, AntManState.SIZE_GIANT);
 		}
 	}
@@ -335,6 +345,10 @@ public final class AntMan {
 			return;
 		}
 		long now = player.level().getGameTime();
+		if (!helmetShut(s, now) && setHelmet(player, true, true)) {
+			// a move that changes his size for a moment (Pym Leap, Shrink Strike, Giant Fist, ...): the helmet snaps shut in 4 ticks
+			s = state(player);
+		}
 		float cur = scaleAt(s, now);
 		AntManState n = s.copy();
 		n.fromScale = cur;
@@ -427,28 +441,72 @@ public final class AntMan {
 	// ---------------------------------------------------------------- helmet
 
 	/** N: the helmet folds back into the collar, or comes back over the head. */
+	/** A quick snap-shut (the moves that change size for a moment): its length is in the ability map under this key's value. */
+	public static final String HELMET_FAST = "helmet_fast";
+
+	/** How long the helmet's current fold takes: the full 16 ticks, or a 4-tick snap. Client-safe. */
+	public static int helmetTicks(AntManState s) {
+		Long fast = s.abilityReadyAt.get(HELMET_FAST);
+		return fast != null && fast == s.helmetStart ? AntManConfig.HELMET_SNAP_TICKS : AntManConfig.HELMET_TICKS;
+	}
+
+	/** The helmet is all the way on (not opening, closing or off). */
+	public static boolean helmetShut(AntManState s, long now) {
+		return s.helmetOn && now - s.helmetStart >= helmetTicks(s);
+	}
+
+	/** N (user: "dont let the player ... take off the helmet" while shrunken). */
 	public static void toggleHelmet(ServerPlayer player) {
 		AntManState s = state(player);
+		if (AntManLock.active(player)) {
+			say(player, "message.projecthero.antman.grow_back_first", ChatFormatting.GRAY);
+			return;
+		}
+		setHelmet(player, !s.helmetOn, false);
+	}
+
+	/** Opens or closes the helmet ({@code snap}: in 4 ticks). False if it is already moving. */
+	public static boolean setHelmet(ServerPlayer player, boolean on, boolean snap) {
+		AntManState s = state(player);
 		long now = player.level().getGameTime();
-		if (now - s.helmetStart < AntManConfig.HELMET_TICKS) {
-			return; // let it finish
+		if (now - s.helmetStart < helmetTicks(s)) {
+			return false; // let it finish
+		}
+		if (s.helmetOn == on) {
+			return true;
 		}
 		AntManState n = s.copy();
-		n.helmetOn = !s.helmetOn;
+		n.helmetOn = on;
 		n.helmetStart = now;
+		if (snap) {
+			n.abilityReadyAt.put(HELMET_FAST, now);
+		} else {
+			n.abilityReadyAt.remove(HELMET_FAST);
+		}
 		save(player, n);
-		helmetSound(player, n.helmetOn, 0);
+		helmetSound(player, n.helmetOn, 0, helmetTicks(n));
+		return true;
 	}
 
 	/**
 	 * Helmet v2: a sound for each stage as it starts (heard by everyone near). Opening: the seam's click, the jaw's servo, the top's
 	 * servo, the collar's lock. Closing (the reverse): the top's servo, the jaw's servo, the seam's click shut, the lock.
 	 */
-	static void helmetSound(ServerPlayer player, boolean closing, int tick) {
-		int top = closing ? 0 : Math.round(0.45f * AntManConfig.HELMET_TICKS);
-		int jaw = closing ? Math.round(0.4f * AntManConfig.HELMET_TICKS) : Math.round(0.12f * AntManConfig.HELMET_TICKS);
-		int seam = closing ? Math.round(0.8f * AntManConfig.HELMET_TICKS) : 0;
-		int lock = AntManConfig.HELMET_TICKS - 1;
+	static void helmetSound(ServerPlayer player, boolean closing, int tick, int length) {
+		int top = closing ? 0 : Math.round(0.45f * length);
+		int jaw = closing ? Math.round(0.4f * length) : Math.round(0.12f * length);
+		int seam = closing ? Math.round(0.8f * length) : 0;
+		int lock = length - 1;
+		if (length < AntManConfig.HELMET_TICKS) {
+			// the snap: one click and the lock
+			if (tick == 0) {
+				player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.3f, 2f);
+			}
+			if (tick == lock) {
+				player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.4f);
+			}
+			return;
+		}
 		var level = player.level();
 		double x = player.getX(), y = player.getEyeY(), z = player.getZ();
 		if (tick == seam) {
@@ -469,7 +527,7 @@ public final class AntMan {
 
 	/** How far the helmet is folded away: 0 on the head, 1 in the collar. Client-safe. */
 	public static float helmetFold(AntManState s, double time) {
-		double t = Math.max(0.0, Math.min(1.0, (time - s.helmetStart) / AntManConfig.HELMET_TICKS));
+		double t = Math.max(0.0, Math.min(1.0, (time - s.helmetStart) / helmetTicks(s)));
 		return (float) (s.helmetOn ? 1.0 - t : t);
 	}
 
@@ -485,9 +543,17 @@ public final class AntMan {
 			s = state(player);
 		}
 		long helm = player.level().getGameTime() - s.helmetStart;
-		if (helm > 0 && helm < AntManConfig.HELMET_TICKS && s.hasPower) {
-			helmetSound(player, s.helmetOn, (int) helm);
+		if (helm > 0 && helm < helmetTicks(s) && s.hasPower) {
+			helmetSound(player, s.helmetOn, (int) helm, helmetTicks(s));
 		}
+		if (s.anim == AntManState.ANIM_SUIT_OFF && player.level().getGameTime() == s.animStart
+				&& player.level().getGameTime() - s.helmetStart == helmetTicks(s)) {
+			AntManSuitUp.packSounds(player); // the helmet opened first; now the suit shrinks away
+		}
+		if (s.hasPower && s.size == AntManState.SIZE_TINY && AntManItems.suitWorn(player) == AntManState.SUIT_NONE) {
+			setSize(player, AntManState.SIZE_NORMAL); // never stuck tiny without the suit (it went another way: death, /clear)
+		}
+		AntManAbilities.tickHelmetQueue(player);
 		boolean packed = false;
 		if (s.anim == AntManState.ANIM_SUIT_OFF && player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_OFF_TICKS) {
 			// v0.18.11 round 10: H's pack-away ended: the worn pieces become the miniature
@@ -521,14 +587,15 @@ public final class AntMan {
 		}
 		if (!s.hasPower) {
 			if (!s.blocked && player.isAlive() && !player.isSpectator()) {
-				// v0.18.11 round 10: a full set went on: the film's suit-up plays, and the power comes on when it ends
-				if (s.anim != AntManState.ANIM_SUIT_ON) {
-					if (s.anim != AntManState.ANIM_SUIT_OFF) {
-						AntManSuitUp.startSuitUp(player);
-						AntManSounds.play(player, true, false);
+				// user: "when putting on the armour 1 piece at a time like normal armour dont do the suitup animation": the suit-up
+				// is the miniature's (right-click); a set completed piece by piece just switches the power on
+				if (s.anim == AntManState.ANIM_SUIT_ON) {
+					if (player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_ON_TICKS) {
+						AntManSuitUp.stop(player);
+						grant(player, worn, true);
 					}
-				} else if (player.level().getGameTime() - s.animStart >= AntManConfig.SUIT_ON_TICKS) {
-					grant(player, worn);
+				} else if (s.anim != AntManState.ANIM_SUIT_OFF) {
+					grant(player, worn, false);
 				}
 			}
 			return;
@@ -543,7 +610,10 @@ public final class AntMan {
 		long now = player.level().getGameTime();
 		writeScale(player, scaleAt(s, now) * AntManAbilities.scaleBoost(player, now));
 		if (s.size == AntManState.SIZE_GIANT) {
-			if (now % 40 == 0 && !spend(player, false, AntManConfig.GIANT_UPKEEP_PER_SECOND * 2f
+			// Hank: 1 Blue every 2 s; Scott: 1 every 3 s (the Size Surge burns faster from those)
+			int every = s.suit == AntManState.SUIT_SCOTT ? 60 : 40;
+			float rate = s.suit == AntManState.SUIT_SCOTT ? AntManConfig.SCOTT_GIANT_UPKEEP_PER_SECOND : AntManConfig.GIANT_UPKEEP_PER_SECOND;
+			if (now % every == 0 && !spend(player, false, rate * (every / 20f)
 					* (AntManAbilities.surging(player) ? AntManConfig.SURGE_BURN : 1f))) {
 				setSize(player, AntManState.SIZE_NORMAL);
 			}

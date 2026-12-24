@@ -40,6 +40,9 @@ public final class AntManAbilityManager {
 		if (!pressed) {
 			return;
 		}
+		if (AntMan.state(player).anim == com.projecthero.mod.antman.data.AntManState.ANIM_SUIT_OFF) {
+			return; // H is packing the suit away (the helmet opens first): no moves meanwhile
+		}
 		boolean shift = player.isShiftKeyDown();
 		switch (slot) {
 			case SLOT_1 -> AntManAbilities.r(player, shift);
@@ -114,8 +117,19 @@ public final class AntManAbilityManager {
 		};
 	}
 
-	/** {red, blue} a move costs. */
+	/** {red, blue} a move costs (Hank's suit). */
 	public static float[] cost(String id) {
+		return cost(id, com.projecthero.mod.antman.data.AntManState.SUIT_HANK);
+	}
+
+	/** {red, blue} a move costs in {@code suit} (Scott's shrink and Giant-Man are cheaper). */
+	public static float[] cost(String id, int suit) {
+		if (AntManAbilities.SHRINK.equals(id)) {
+			return new float[] { AntManConfig.shrinkCost(suit), 0f };
+		}
+		if (AntManAbilities.GIANT.equals(id)) {
+			return new float[] { 0f, AntManConfig.growCost(suit) };
+		}
 		if (id == null) {
 			return new float[] { 0f, 0f };
 		}

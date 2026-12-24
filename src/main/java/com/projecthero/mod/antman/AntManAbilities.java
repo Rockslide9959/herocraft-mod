@@ -96,6 +96,8 @@ public final class AntManAbilities {
 		BlockState block;
 		long start2;
 		final java.util.Set<Integer> struck = new java.util.HashSet<>();
+		/** The move shrank him for a moment (he was full size): the tiny suit lock stays off. */
+		boolean momentary;
 
 		Session(int kind, long start) {
 			this.kind = kind;
@@ -117,6 +119,7 @@ public final class AntManAbilities {
 	}
 
 	static void clearSessionState() {
+		HELMET_QUEUE.clear();
 		SESSIONS.clear();
 		DISCED.clear();
 		SURGE.clear();
@@ -124,9 +127,79 @@ public final class AntManAbilities {
 	}
 
 	static void forget(UUID id) {
+		HELMET_QUEUE.remove(id);
 		SESSIONS.remove(id);
 		SURGE.remove(id);
 		IFRAMES.remove(id);
+	}
+
+	// ---------------------------------------------------------------- the helmet before a size change
+
+	/** A size change waiting for the helmet to shut (UUID -> what to do then); cleared with the session. */
+	private static final Map<UUID, java.util.function.Consumer<ServerPlayer>> HELMET_QUEUE = new ConcurrentHashMap<>();
+
+	/**
+	 * User: "player shouldnt be able to shrink or grow if the helmet isnt turned on, helmet should auto equip first if the player tries
+	 * to shrink or grow". True when the caller must stop: the helmet is closing (with its full animation) and {@code then} runs the
+	 * moment it is shut, or the press was a repeat while it closes, or {@code check} said no (it tells him why; the helmet is left alone).
+	 */
+	static boolean helmetFirst(ServerPlayer p, java.util.function.BooleanSupplier check, java.util.function.Consumer<ServerPlayer> then) {
+		AntManState s = AntMan.state(p);
+		long now = p.level().getGameTime();
+		if (AntMan.helmetShut(s, now)) {
+			return false;
+		}
+		if (HELMET_QUEUE.containsKey(p.getUUID())) {
+			return true; // already closing for one
+		}
+		boolean moving = now - s.helmetStart < AntMan.helmetTicks(s);
+		if (moving && !s.helmetOn) {
+			return true; // still opening: press again once it is open
+		}
+		if (!check.getAsBoolean()) {
+			return true;
+		}
+		if (!moving && !AntMan.setHelmet(p, true, false)) {
+			return true;
+		}
+		HELMET_QUEUE.put(p.getUUID(), then);
+		return true;
+	}
+
+	/** From {@link AntMan#tick}: the helmet shut, so the size change it was waiting for starts now. */
+	public static void tickHelmetQueue(ServerPlayer p) {
+		var then = HELMET_QUEUE.get(p.getUUID());
+		if (then == null) {
+			return;
+		}
+		AntManState s = AntMan.state(p);
+		if (!s.hasPower || !s.helmetOn) {
+			HELMET_QUEUE.remove(p.getUUID()); // the suit came off, or N opened it again
+			return;
+		}
+		if (AntMan.helmetShut(s, p.level().getGameTime())) {
+			HELMET_QUEUE.remove(p.getUUID());
+			then.accept(p);
+		}
+	}
+
+	/** He is tiny only for a move that shrank him from full size (Shrink Strike, Pym Leap, Pym Barrage): the suit lock stays off. */
+	public static boolean momentaryShrink(net.minecraft.world.entity.player.Player p) {
+		Session s = SESSIONS.get(p.getUUID());
+		return s != null && s.momentary && !s.done;
+	}
+
+	/** He has {@code cost} in the tank, without spending it (and says so if not). */
+	static boolean affords(ServerPlayer p, boolean red, float cost) {
+		if (cost <= 0f || p.getAbilities().instabuild) {
+			return true;
+		}
+		AntManState s = AntMan.state(p);
+		if ((red ? s.red : s.blue) + 1.0e-3f < cost) {
+			AntMan.say(p, red ? "message.projecthero.antman.no_red" : "message.projecthero.antman.no_blue", ChatFormatting.GRAY);
+			return false;
+		}
+		return true;
 	}
 
 	/** The suit came off / he died: stop whatever runs. */
@@ -287,6 +360,7 @@ public final class AntManAbilities {
 		cooldown(p, SHRINK_STRIKE, AntManConfig.SHRINK_STRIKE_COOLDOWN);
 		Session s = new Session(S_STRIKE, p.level().getGameTime());
 		s.targetId = t == null ? -1 : t.getId();
+		s.momentary = !AntMan.tiny(p);
 		SESSIONS.put(p.getUUID(), s);
 		AntMan.setSize(p, AntManState.SIZE_TINY);
 		trail(p, 24);
@@ -442,7 +516,8 @@ public final class AntManAbilities {
 			Vec3 at = p.position().add(Math.cos(a) * 0.6, 0.1, Math.sin(a) * 0.6);
 			AntEntity ant = AntEntity.summon(p, AntKind.FIRE, at, AntEntity.MODE_SWARM, AntManConfig.SWARM_TICKS);
 			if (ant != null) {
-				ant.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(AntManConfig.SWARM_BITE);
+				// Scott's eight bite a little softer, so the whole swarm hits about what his six did (City tier)
+				ant.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(AntManConfig.SWARM_BITE * Math.min(1f, 6f / n));
 				ant.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.42);
 				ant.setTarget(t);
 			}
@@ -566,6 +641,7 @@ public final class AntManAbilities {
 			s.queue.add(foes.get(i).getId());
 		}
 		s.hits = AntMan.tiny(p) ? 1 : 0; // 1: he was already tiny, stays tiny afterwards
+		s.momentary = s.hits == 0;
 		SESSIONS.put(p.getUUID(), s);
 		AntMan.setSize(p, AntManState.SIZE_TINY);
 		trail(p, 8 + s.queue.size() * AntManConfig.BARRAGE_STEP + 10);
@@ -615,6 +691,10 @@ public final class AntManAbilities {
 			return;
 		}
 		if (shift) {
+			if (!(p.getVehicle() instanceof AntEntity) && !AntMan.tiny(p)
+					&& helmetFirst(p, () -> true, q -> x(q, true))) {
+				return; // the ride is a shrink: the helmet closes first
+			}
 			antony(p);
 		} else if (AntMan.tiny(p)) {
 			zip(p);
@@ -634,7 +714,9 @@ public final class AntManAbilities {
 		cooldown(p, LEAP, AntManConfig.LEAP_COOLDOWN);
 		Vec3 look = p.getLookAngle();
 		AbilityHelpers.launchSelf(p, new Vec3(look.x, 0, look.z).normalize().scale(1.25).add(0, 0.62, 0));
-		SESSIONS.put(p.getUUID(), new Session(S_LEAP, p.level().getGameTime()));
+		Session leap = new Session(S_LEAP, p.level().getGameTime());
+		leap.momentary = !AntMan.tiny(p);
+		SESSIONS.put(p.getUUID(), leap);
 		AntMan.setSize(p, AntManState.SIZE_TINY);
 		trail(p, 40);
 		sound(p, SoundEvents.PHANTOM_FLAP, 0.6f, 1.8f);
@@ -797,6 +879,26 @@ public final class AntManAbilities {
 	 * the Size Surge. V while giant brings him back to full size with the old Shrink Dodge's moment of hits missing him.
 	 */
 	public static void v(ServerPlayer p, boolean shift) {
+		int suit = AntMan.state(p).suit;
+		java.util.function.BooleanSupplier check;
+		if (AntMan.giant(p)) {
+			check = shift ? () -> ready(p, SURGE_ID) : () -> true;
+		} else if (AntMan.tiny(p)) {
+			check = () -> true;
+		} else if (shift) {
+			check = () -> {
+				if (!AntMan.fits(p, AntMan.scaleOf(AntManState.SIZE_GIANT, suit))) {
+					AntMan.say(p, "message.projecthero.antman.no_room", ChatFormatting.GRAY);
+					return false;
+				}
+				return affords(p, false, AntManConfig.growCost(suit));
+			};
+		} else {
+			check = () -> affords(p, true, AntManConfig.shrinkCost(suit));
+		}
+		if (helmetFirst(p, check, q -> v(q, shift))) {
+			return;
+		}
 		if (AntMan.giant(p)) {
 			if (shift) {
 				sizeSurge(p);

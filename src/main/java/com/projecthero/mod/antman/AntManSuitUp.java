@@ -89,7 +89,12 @@ public final class AntManSuitUp {
 		}
 		AntManState s = AntMan.state(p);
 		long now = p.level().getGameTime();
-		if (running(s, AntManState.ANIM_SUIT_ON, now) || running(s, AntManState.ANIM_SUIT_OFF, now)) {
+		if (running(s, AntManState.ANIM_SUIT_ON, now) || s.anim == AntManState.ANIM_SUIT_OFF) {
+			return false; // already going (or waiting for the helmet to open)
+		}
+		if (AntManLock.active(p)) {
+			// user: "dont let the player take off the suit while shrunken"
+			AntMan.say(p, "message.projecthero.antman.grow_back_first", ChatFormatting.GRAY);
 			return false;
 		}
 		for (EquipmentSlot slot : AntManItems.ARMOUR_SLOTS) {
@@ -105,10 +110,30 @@ public final class AntManSuitUp {
 		if (s.hasPower && s.size != AntManState.SIZE_NORMAL) {
 			AntMan.setSize(p, AntManState.SIZE_NORMAL);
 		}
-		start(p, AntManState.ANIM_SUIT_OFF);
+		// the reverse of the suit-up: the helmet opens first, then the suit shrinks away (the pack starts when the helmet is open)
+		long delay = 0;
+		if (s.hasPower && s.helmetOn) {
+			if (!AntMan.setHelmet(p, false, false)) {
+				return false; // the helmet is still closing: press again in a moment
+			}
+			delay = AntMan.helmetTicks(AntMan.state(p));
+		} else if (s.hasPower) {
+			delay = Math.max(0, s.helmetStart + AntMan.helmetTicks(s) - now); // still opening: wait for it
+		}
+		AntManState n = AntMan.state(p).copy();
+		n.anim = AntManState.ANIM_SUIT_OFF;
+		n.animStart = now + delay;
+		AntMan.save(p, n);
+		if (delay == 0) {
+			packSounds(p);
+		}
+		return true;
+	}
+
+	/** The suit starts shrinking away. */
+	static void packSounds(ServerPlayer p) {
 		AntManSounds.play(p, false, false);
 		p.level().playSound(null, p.getX(), p.getY() + 1.0, p.getZ(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 0.7f, 1.4f);
-		return true;
 	}
 
 	/** The pack animation ended: the worn pieces become the miniature. */

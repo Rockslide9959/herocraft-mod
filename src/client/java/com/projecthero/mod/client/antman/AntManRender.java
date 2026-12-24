@@ -31,8 +31,8 @@ import net.minecraft.world.entity.player.Player;
  * black straps, gloves and boots) and Scott Lang's 2015 suit (chrome helmet with red eyes and a mouth grille, dark red and black
  * armoured panels, silver piping, the belt regulator).
  *
- * <p>The helmet is the suit's head and hat layer cut into plates ({@link AntManHelmet}): N splits it just above the mouth, the jaw
- * folds round the sides to the back, then the top rolls over the crown into a collar at the back of the neck (helmet v2).
+ * <p>The helmet is the suit's head and hat layer. N folds it away: cut into slices ({@link AntManHelmet}), it splits just above the
+ * mouth, the jaw slides round the sides to the back, then the top rolls over the crown and the slices shrink into the neck (helmet v2).
  */
 public final class AntManRender {
 	/**
@@ -81,11 +81,10 @@ public final class AntManRender {
 				&& (s == null || s.hasPower || s.anim != AntManState.ANIM_SUIT_ON);
 	}
 
-	/** The helmet is opening, open or closing: his own hat layer (hair, hats) is drawn under the plates. */
+	/** The helmet is folded right away: his own hat layer (hair, hats) shows. */
 	public static boolean showsWearerHat(Player player) {
-		// helmet v2: from the first moment the plates move, his face and hat layer are there under them, so each part shows the
-		// moment its plate uncovers it (the plates sit outside the hat layer, so nothing pokes through a closed one)
-		return hidesSkinOverlay(player) && headFold(player, partial()) > 0.001f;
+		// while it moves, AntManHelmet draws his hat layer slice by slice as each part is uncovered
+		return hidesSkinOverlay(player) && headFold(player, partial()) >= 0.999f;
 	}
 
 	/** The helmet over the wearer's head right now: 0 on .. 1 folded away (the power's N, folded through the suit-up and pack-away). */
@@ -337,26 +336,38 @@ public final class AntManRender {
 	}
 
 	static void drawHead(PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer vc, int light, int overlay, int color, PlayerModel<LivingEntity> m, float fold) {
-		drawHead(pose, vc, light, overlay, color, m, fold, 1f);
+		drawHead(pose, vc, null, light, overlay, color, m, fold);
 	}
 
 	/**
-	 * Helmet v2: the plated helmet ({@link AntManHelmet}) on {@code m}'s head at {@code fold}; folded away it stays as a collar at the
-	 * back of the neck. {@code present} (0..1) grows it in about the neck with the chest plate during the suit-up and pack-away.
+	 * The helmet on {@code m}'s head at {@code fold}: shut, the suit skin's head and hat boxes exactly as always; moving, those cut
+	 * into slices that fold away ({@link AntManHelmet}), with the wearer's own hat layer ({@code wearer}, their skin) under each slice
+	 * that has left its place; folded away, nothing (vanilla draws their hat layer then).
 	 */
-	static void drawHead(PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer vc, int light, int overlay, int color, PlayerModel<LivingEntity> m, float fold,
-			float present) {
-		if (present <= 0.01f) {
+	static void drawHead(PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer vc, java.util.function.Supplier<com.mojang.blaze3d.vertex.VertexConsumer> wearer, int light, int overlay,
+			int color, PlayerModel<LivingEntity> m, float fold) {
+		if (fold >= 0.999f) {
 			return;
 		}
 		pose.pushPose();
 		m.head.translateAndRotate(pose);
-		if (present < 0.999f) {
-			pose.translate(0f, 0f, 0.15f);
-			pose.scale(present, present, present);
-			pose.translate(0f, 0f, -0.15f);
+		if (fold > 0.001f) {
+			AntManHelmet.draw(pose, vc, wearer, light, overlay, color, fold);
+			pose.popPose();
+			return;
 		}
-		AntManHelmet.draw(pose, vc, light, overlay, color, Math.max(0f, Math.min(1f, fold)));
+		// the head parts are drawn here in their own frame (their pose is already applied above)
+		ModelPart head = m.head, hat = m.hat;
+		float hx = head.xRot, hy = head.yRot, hz = head.zRot, px = head.x, py = head.y, pz = head.z;
+		head.setPos(0, 0, 0);
+		head.setRotation(0, 0, 0);
+		hat.setPos(0, 0, 0);
+		hat.setRotation(0, 0, 0);
+		head.render(pose, vc, light, overlay, color);
+		hat.render(pose, vc, light, overlay, color);
+		head.setPos(px, py, pz);
+		head.setRotation(hx, hy, hz);
+		hat.copyFrom(head);
 		pose.popPose();
 	}
 
@@ -381,22 +392,14 @@ public final class AntManRender {
 		}
 		AntManSuitItem helmet = AntManItems.pieceIn(player, EquipmentSlot.HEAD);
 		if (helmet != null) {
-			drawHead(pose, buffers.getBuffer(RenderType.entityTranslucent(skinFor(player, helmet.suit()))), light, overlay, 0xFFFFFFFF, m,
-					headFold(player, partial), collarPresent(player, s, time, slimArms));
-		}
-	}
-
-	/** Helmet v2: during the suit-up / pack-away the folded helmet grows in (and away) with the chest plate. */
-	static float collarPresent(Player player, AntManState s, double time, boolean slimArms) {
-		if (s == null || !(AntManSuitUp.running(s, AntManState.ANIM_SUIT_ON, time) || AntManSuitUp.running(s, AntManState.ANIM_SUIT_OFF, time))) {
-			return 1f;
-		}
-		for (AntManSuitModel.Seg seg : AntManSuitModel.segs(slimArms)) {
-			if (seg.name().equals("chest")) {
-				return grown(s, seg, time);
+			float fold = headFold(player, partial);
+			java.util.function.Supplier<com.mojang.blaze3d.vertex.VertexConsumer> wearer = null;
+			if (fold > 0.001f && fold < 0.999f && player instanceof net.minecraft.client.player.AbstractClientPlayer cp
+					&& cp.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
+				wearer = () -> buffers.getBuffer(RenderType.entityTranslucent(cp.getSkin().texture()));
 			}
+			drawHead(pose, buffers.getBuffer(RenderType.entityTranslucent(skinFor(player, helmet.suit()))), wearer, light, overlay, 0xFFFFFFFF, m, fold);
 		}
-		return 1f;
 	}
 
 	/** First person: the suit's sleeve and glove over the arm vanilla just drew. */

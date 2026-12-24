@@ -69,7 +69,7 @@ public final class AntManHud {
 			int cd = id == null ? 0 : AntMan.cooldownRemaining(p, id);
 			float frac = cd / (float) Math.max(1, AntManAbilityManager.maxCooldown(id));
 			float otherFrac = other == null ? 0f : AntMan.cooldownRemaining(p, other) / (float) Math.max(1, AntManAbilityManager.maxCooldown(other));
-			float[] cost = AntManAbilityManager.cost(id);
+			float[] cost = AntManAbilityManager.cost(id, s.suit);
 			boolean usable = id != null && (p.getAbilities().instabuild || (s.red + 1.0e-3f >= cost[0] && s.blue + 1.0e-3f >= cost[1]));
 			boolean active = slot == AbilitySlot.SLOT_3 && shift && p.getVehicle() instanceof com.projecthero.mod.antman.entity.AntEntity;
 			st.slot(i, VanillaHud.keyLabel(slot), usable || active, shift, Math.min(1f, frac), VanillaHud.seconds(cd), Math.min(1f, otherFrac), active);

@@ -8,16 +8,16 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 /**
  * v0.18.11 helmet v2 (user: "i want the mask to be split in half horizontally just above the mouth and then the bottom half folds away
- * to the sides around the back of the head and then the top folds away up and around to the back of the head").
+ * to the sides around the back of the head and then the top folds away up and around to the back of the head"; then "dont make a new
+ * helmet model ... just use it normally as how it is currently").
  *
- * <p>The helmet is the suit skin's head and hat layers, cut into plates: a seam {@link #SEAM} px up from the chin (just above the
- * mouth) splits it; below it four jaw plates a side (wedges about the head's vertical axis, parting at the front centre), above it
- * six ribs (wedges about the side-to-side axis through the head's centre: brow and eyes at the front, crown, back). Opening, the
- * seam parts, the jaw plates swing out and slide round the sides to the back, then the ribs roll up over the crown and down the back.
- * Every plate follows the head's square curve as it slides ({@link #slide}): a point keeps its angle-relative place on the square,
- * so a plate bends round the corners instead of cutting across them. Plates further from home ride a little further out, so they
- * stack over each other at the back of the neck (the collar) instead of clipping. Each plate has an inner face, a rim along its cut
- * edges and the suit's head layer and hat layer outside, all clear of the wearer's own hat layer (4.5 px) so it never pokes through.
+ * <p>Shut, the helmet is drawn exactly as before (the suit skin's head and hat boxes, {@code AntManRender#drawHead}). While it moves,
+ * that same helmet is cut into slices -- a seam {@link #SEAM} px up from the chin (just above the mouth); below it three jaw slices a
+ * side, parting at the front centre; above it four slices of the top -- with the same size and texture. Opening, the seam parts, the
+ * jaw slices slide round the sides to the back, then the top rolls up over the crown and down the back, and the slices shrink into
+ * the neck in the last ticks (nothing is left on the head or neck). A slice follows the head's square curve as it slides
+ * ({@link #slide}), lifted half a pixel while it moves so it passes over the wearer's hair layer, which is drawn under each slice's
+ * home only once that slice has left it ({@link #revealed}).
  *
  * <p>Head-space pixels (y down): x and z -4..4, y -8 (crown) .. 0 (chin); centre {@code (0, -4, 0)}; the face looks at -z.
  */
@@ -27,12 +27,12 @@ final class AntManHelmet {
 
 	/** The seam: 3 px up from the chin, just above the mouth rows of a skin's face. */
 	static final float SEAM = -3f;
-	/** Inner face, head layer and hat layer: half-sizes past the 4 px head (the wearer's hat layer is 4.5). */
-	private static final float INNER = 0.56f, HEAD = 0.8f, HAT = 1.05f;
-	/** How much further out each stacked plate rides. */
-	private static final float LAYER = 0.12f;
-	/** Where the folded stack tucks to: low on the back of the neck. */
-	private static final float NECK_Y = 0.6f, NECK_Z = 3.2f;
+	/** The helmet's head and hat boxes past the 4 px head (the suit model's 0.05 inflation; the hat layer 0.5 more). */
+	private static final float HEAD = 0.05f, HAT = 0.55f, WEARER_HAT = 0.5f;
+	/** A moving slice rides this much further out (clear of the wearer's hat layer), and stacked slices a hair apart. */
+	private static final float LIFT = 0.52f, LAYER = 0.03f;
+	/** Where the slices shrink to: inside the neck. */
+	private static final float NECK_Y = 0f, NECK_Z = 1.5f;
 
 	private static final int TOP = 0, BOTTOM = 1, FRONT = 2, BACK = 3, RIGHT = 4, LEFT = 5;
 
@@ -41,8 +41,8 @@ final class AntManHelmet {
 	}
 
 	static final int JAW_LEFT = 0, JAW_RIGHT = 1, RIB = 2;
-	static final int JAW_PLATES = 4, RIBS = 6;
-	private static final float RIB_FROM = -15f, RIB_STEP = 35f;
+	static final int JAW_PLATES = 3, RIBS = 4;
+	private static final float JAW_STEP = 60f, RIB_FROM = -15f, RIB_STEP = 52.5f;
 
 	private static List<Plate> plates;
 
@@ -115,7 +115,7 @@ final class AntManHelmet {
 		// the jaw: below the seam, wedges about the vertical axis (angle 0 = the front centre, +90 = his left)
 		for (int side = 0; side < 2; side++) {
 			for (int k = 0; k < JAW_PLATES; k++) {
-				float a = side == 0 ? 45f * k : -45f * (k + 1), b = a + 45f;
+				float a = side == 0 ? JAW_STEP * k : -JAW_STEP * (k + 1), b = a + JAW_STEP;
 				List<Poly> polys = new ArrayList<>();
 				for (int f = 0; f < 6; f++) {
 					if (f == TOP) {
@@ -202,7 +202,7 @@ final class AntManHelmet {
 
 	private static void split(float[] a, float[] b, float[] c, int face, List<float[]> out, List<Integer> faces) {
 		float ab = dist(a, b), bc = dist(b, c), ca = dist(c, a);
-		if (Math.max(ab, Math.max(bc, ca)) <= 1.25f) {
+		if (Math.max(ab, Math.max(bc, ca)) <= 0.7f) {
 			out.add(new float[] { a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2] });
 			faces.add(face);
 			return;
@@ -269,23 +269,24 @@ final class AntManHelmet {
 		return smooth((f - 0.8f) / 0.2f);
 	}
 
-	/** A plate's pose: how far it has slid (degrees), its vertical shift (px) and how far past the 4 px head its inner face sits. */
+	/** A slice's pose: {slide (degrees), vertical shift (px), lift past its home radius (px), tuck (0..1), how far it left home (0..1)}. */
 	private static float[] state(Plate pl, float f) {
-		float s = seam(f), j = jaw(f), k = top(f);
+		float s = seam(f), j = jaw(f), k = top(f), tk = tuck(f);
 		if (pl.kind() == RIB) {
 			float from = RIB_FROM + RIB_STEP * pl.index();
-			float to = 165f; // every rib ends nested in the same place
-			float slide = (to - from) * k;
-			float dy = -0.45f * s * (1f - k);
-			float out = INNER + 0.45f * (float) Math.sin(Math.PI * k) + LAYER * (4 + (RIBS - 1 - pl.index())) * k;
-			return new float[] { slide, dy, out, k > 0.002f || s > 0.002f ? 1f : 0f, tuck(f) };
+			float slide = (165f - from) * k;
+			float lift = LIFT * smooth(k * 5f) + LAYER * (RIBS - pl.index()) * k + 0.1f * s * (1f - k);
+			return new float[] { slide, -0.4f * s * (1f - k), lift, tk, Math.abs(slide) / RIB_STEP };
 		}
-		float from = 45f * pl.index();
-		float to = 135f; // every jaw plate ends nested at the back
-		float slide = (to - from) * j * (pl.kind() == JAW_LEFT ? 1f : -1f);
-		float dy = 0.45f * s * (1f - 0.5f * k);
-		float out = INNER + 0.5f * (float) Math.sin(Math.PI * j) + LAYER * (JAW_PLATES - 1 - pl.index()) * j;
-		return new float[] { slide, dy, out, j > 0.002f || s > 0.002f ? 1f : 0f, tuck(f) };
+		float from = JAW_STEP * pl.index();
+		float slide = (120f - from) * j * (pl.kind() == JAW_LEFT ? 1f : -1f);
+		float lift = LIFT * smooth(j * 5f) + LAYER * (JAW_PLATES - pl.index()) * j + 0.1f * s * (1f - j);
+		return new float[] { slide, 0.4f * s * (1f - 0.5f * k), lift, tk, Math.abs(slide) / JAW_STEP };
+	}
+
+	/** The slice has slid far enough off its home that the wearer's hair layer there shows (or they are all shrinking away). */
+	private static boolean revealed(float[] st) {
+		return st[4] >= 0.5f || st[3] >= 0.35f;
 	}
 
 	/** The half-size of the head's square at {@code deg} from a face's centre. */
@@ -296,11 +297,11 @@ final class AntManHelmet {
 	/** {@code p} slid {@code by} degrees round the head's curve (jaw: about the vertical axis; ribs: about the side-to-side axis). */
 	private static float[] slide(int kind, float[] p, float[] st, float out, float[] dst) {
 		slide(kind, p, st[0], st[1], out, dst);
-		float tk = st[4];
+		float tk = st[3];
 		if (tk > 0f) {
-			float sc = 1f - 0.5f * tk, sy = sc * (1f - 0.25f * tk);
+			float sc = 1f - tk;
 			dst[0] = dst[0] * sc;
-			dst[1] = NECK_Y + (dst[1] - NECK_Y) * sy;
+			dst[1] = NECK_Y + (dst[1] - NECK_Y) * sc;
 			dst[2] = NECK_Z + (dst[2] - NECK_Z) * sc;
 		}
 		return dst;
@@ -336,49 +337,41 @@ final class AntManHelmet {
 
 	// ---------------------------------------------------------------- drawing
 
-	/** Draws the plated helmet at fold {@code f} in the head's frame (the pose is already the head's), tinted {@code color}. */
-	static void draw(PoseStack pose, VertexConsumer vc, int light, int overlay, int color, float f) {
+	/**
+	 * Draws the helmet's slices at fold {@code f} (0 &lt; f &lt; 1) in the head's frame, tinted {@code color}; with {@code wearer} (the
+	 * wearer's own skin), their hat layer under each slice that has left its place.
+	 */
+	static void draw(PoseStack pose, VertexConsumer vc, java.util.function.Supplier<VertexConsumer> wearerBuffer, int light, int overlay, int color, float f) {
+		// two passes: an immediate buffer source ends one buffer when another is fetched, so the suit's slices go first, then his hat
+		pass(pose, vc, false, light, overlay, color, f);
+		VertexConsumer wearer = wearerBuffer == null ? null : wearerBuffer.get();
+		if (wearer != null) {
+			pass(pose, wearer, true, light, overlay, color, f);
+		}
+	}
+
+	private static void pass(PoseStack pose, VertexConsumer out, boolean hair, int light, int overlay, int color, float f) {
+		VertexConsumer vc = hair ? null : out, wearer = hair ? out : null;
 		PoseStack.Pose last = pose.last();
-		int dark = shade(color, 0.42f), rim = shade(color, 0.62f);
-		float[] a = new float[3], b = new float[3], c = new float[3], d = new float[3], tmp = new float[3];
+		float[] a = new float[3], b = new float[3], c = new float[3];
+		float[] home = { 0f, 0f, 0f, 0f, 0f };
 		for (Plate pl : plates()) {
 			float[] st = state(pl, f);
-			float inner = st[2], head = st[2] + (HEAD - INNER), hat = st[2] + (HAT - INNER);
 			float[] t = pl.tris();
+			boolean bare = wearer != null && revealed(st);
+			if (hair && !bare) {
+				continue;
+			}
 			for (int i = 0; i < pl.triFace().length; i++) {
 				int face = pl.triFace()[i];
 				float[] p0 = { t[i * 9], t[i * 9 + 1], t[i * 9 + 2] }, p1 = { t[i * 9 + 3], t[i * 9 + 4], t[i * 9 + 5] },
 						p2 = { t[i * 9 + 6], t[i * 9 + 7], t[i * 9 + 8] };
-				// inside face (dark), the suit's head layer, then its hat layer
-				tri(last, vc, pl.kind(), st, inner, p0, p1, p2, face, 0, dark, light, overlay, a, b, c);
-				tri(last, vc, pl.kind(), st, head, p0, p1, p2, face, 0, color, light, overlay, a, b, c);
-				tri(last, vc, pl.kind(), st, hat, p0, p1, p2, face, 32, color, light, overlay, a, b, c);
-			}
-			float[] r = pl.rims();
-			// rims (the plate's thickness along its cuts) only once it moves: shut, the helmet reads as one piece
-			for (int i = 0; st[3] > 0f && i < pl.rimFace().length; i++) {
-				int face = pl.rimFace()[i];
-				float[] p0 = { r[i * 6], r[i * 6 + 1], r[i * 6 + 2] }, p1 = { r[i * 6 + 3], r[i * 6 + 4], r[i * 6 + 5] };
-				slide(pl.kind(), p0, st, inner, a);
-				slide(pl.kind(), p1, st, inner, b);
-				slide(pl.kind(), p1, st, head, c);
-				slide(pl.kind(), p0, st, head, d);
-				float[] mid = lerp(p0, p1, 0.5f);
-				float uu = u(face, mid) / 64f, vv = v(face, mid) / 64f;
-				// the rim faces along the cut: across the plate's thickness
-				float ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], ox = d[0] - a[0], oy = d[1] - a[1], oz = d[2] - a[2];
-				float nx = ey * oz - ez * oy, ny = ez * ox - ex * oz, nz = ex * oy - ey * ox;
-				float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-				if (len < 1e-6f) {
-					continue;
+				if (!hair) {
+					tri(last, vc, pl.kind(), st, HEAD + st[2], p0, p1, p2, face, 0, color, light, overlay, a, b, c);
+					tri(last, vc, pl.kind(), st, HAT + st[2], p0, p1, p2, face, 32, color, light, overlay, a, b, c);
+				} else if (face != BOTTOM) {
+					tri(last, wearer, pl.kind(), home, WEARER_HAT, p0, p1, p2, face, 32, 0xFFFFFFFF, light, overlay, a, b, c);
 				}
-				nx /= len;
-				ny /= len;
-				nz /= len;
-				vert(last, vc, a, uu, vv, rim, light, overlay, nx, ny, nz);
-				vert(last, vc, b, uu, vv, rim, light, overlay, nx, ny, nz);
-				vert(last, vc, c, uu, vv, rim, light, overlay, nx, ny, nz);
-				vert(last, vc, d, uu, vv, rim, light, overlay, nx, ny, nz);
 			}
 		}
 	}

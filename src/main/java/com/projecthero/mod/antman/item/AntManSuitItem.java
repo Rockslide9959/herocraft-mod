@@ -57,6 +57,10 @@ public class AntManSuitItem extends ArmorItem {
 	@Override
 	public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
 		super.inventoryTick(stack, level, entity, slot, selected);
+		// v0.18.11: Hank's suit went from diamond to iron durability: a piece worn past iron's maximum is kept at one hit from breaking
+		if (!level.isClientSide && stack.isDamageableItem() && stack.getDamageValue() >= stack.getMaxDamage()) {
+			stack.setDamageValue(stack.getMaxDamage() - 1);
+		}
 		if (level.isClientSide || getType() != Type.CHESTPLATE || marked(stack) || !(entity instanceof Player player)) {
 			return;
 		}
@@ -76,7 +80,7 @@ public class AntManSuitItem extends ArmorItem {
 		boolean hank = suit == AntManState.SUIT_HANK;
 		tooltip.add(Component.translatable(hank ? "item.projecthero.hank_pym_ant_man_suit.tooltip" : "item.projecthero.scott_lang_ant_man_suit.tooltip")
 				.withStyle(ChatFormatting.GRAY));
-		tooltip.add(Component.translatable("item.projecthero.ant_man_suit.set").withStyle(ChatFormatting.DARK_GRAY));
+		tooltip.add(Component.translatable(suit == AntManState.SUIT_HANK ? "item.projecthero.ant_man_suit.set_hank" : "item.projecthero.ant_man_suit.set_scott").withStyle(ChatFormatting.DARK_GRAY));
 		tooltip.add(Component.translatable("item.projecthero.ant_man_suit.keys").withStyle(ChatFormatting.RED));
 		if (hank) {
 			tooltip.add(Component.translatable("item.projecthero.hank_pym_ant_man_suit.upgrade").withStyle(ChatFormatting.DARK_GRAY));

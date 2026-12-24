@@ -101,7 +101,9 @@ public final class AntManCrafting {
 	public static ItemStack toScott(ItemStack stack) {
 		if (stack.getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem si && si.suit() == AntManState.SUIT_HANK) {
 			ItemStack out = stack.transmuteCopy(AntManItems.piece(AntManState.SUIT_SCOTT, si.getType()), 1);
-			out.setDamageValue(Math.min(out.getMaxDamage() - 1, stack.getDamageValue()));
+			// iron to diamond durability: the same share of wear
+			float worn = stack.getMaxDamage() <= 0 ? 0f : stack.getDamageValue() / (float) stack.getMaxDamage();
+			out.setDamageValue(Math.max(0, Math.min(out.getMaxDamage() - 1, Math.round(worn * out.getMaxDamage()))));
 			return out;
 		}
 		if (stack.is(AntManItems.HANK_MINIATURE)) {

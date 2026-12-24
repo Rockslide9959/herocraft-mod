@@ -39,10 +39,23 @@ public final class AntManConfig {
 	/** A vial in the inventory tops a tank up by this much whenever it drops to {@link #REFILL_AT} or less. */
 	public static final float VIAL_CHARGE = 50f;
 	public static final float REFILL_AT = 50f;
+	/** Hank's (user: "make scotts suit use less particles to shrink and grow"): Scott's are below. */
 	public static final float SHRINK_COST = 5f;
 	public static final float GROW_COST = 10f;
-	/** Blue a second while giant. */
+	/** Blue a second while giant (Hank: 1 every 2 s). */
 	public static final float GIANT_UPKEEP_PER_SECOND = 0.5f;
+	public static final float SCOTT_SHRINK_COST = 3f;
+	public static final float SCOTT_GROW_COST = 6f;
+	/** Scott: 1 Blue every 3 s. */
+	public static final float SCOTT_GIANT_UPKEEP_PER_SECOND = 1f / 3f;
+
+	public static float shrinkCost(int suit) {
+		return suit == com.projecthero.mod.antman.data.AntManState.SUIT_SCOTT ? SCOTT_SHRINK_COST : SHRINK_COST;
+	}
+
+	public static float growCost(int suit) {
+		return suit == com.projecthero.mod.antman.data.AntManState.SUIT_SCOTT ? SCOTT_GROW_COST : GROW_COST;
+	}
 	public static final float DASH_COST = 3f;
 	public static final float ZIP_COST = 1f;
 	public static final float ULT_COST = 15f;
@@ -134,10 +147,12 @@ public final class AntManConfig {
 	/** Scott's suit hits for this much more on every move. */
 	public static final float SCOTT_BONUS = 1f;
 	public static final int HANK_ANTS = 4;
-	public static final int SCOTT_ANTS = 6;
+	public static final int SCOTT_ANTS = 8; // v0.18.11 (user: "he also calls more ants"; was 6)
 
 	// ---------------------------------------------------------------- helmet
 	public static final int HELMET_TICKS = 16; // helmet v2: seam, jaw, top (was 10)
+	/** The quick snap-shut before a move that changes his size for a moment. */
+	public static final int HELMET_SNAP_TICKS = 4;
 
 	// ---------------------------------------------------------------- v0.18.11 round 10
 	/** The film's suit-up: the hand to the chest (0-5), then the suit grows out from the chest (4-15). About 0.8 s; the film's is 0.4 s. */
@@ -171,8 +186,8 @@ public final class AntManConfig {
 	public static final int TRIP_DOWN_TICKS = 50;
 	/** Call Ants (Shift+C): a mixed group that follows him and obeys C. */
 	public static final int CALL_COOLDOWN = 200;
-	public static final int CALL_HANK = 5;
-	public static final int CALL_SCOTT = 7;
+	public static final int CALL_HANK = 4;
+	public static final int CALL_SCOTT = 8;
 	public static final int CALL_LIFE = 2400;
 	public static final int GUARD_COOLDOWN = 100;
 	public static final int GATHER_COOLDOWN = 100;

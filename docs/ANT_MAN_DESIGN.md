@@ -51,10 +51,11 @@ Run out of Red while tiny: nothing happens (you stay tiny until you unshrink). R
 | | Hank Pym (old) | Scott Lang (new) |
 |---|---|---|
 | Look | silver-grey helmet with big round red lenses and antennae, red tunic with black belt and shoulder straps, black gloves and boots | the 2015 suit: chrome helmet with red eye lenses and mouth grille, dark red chest panels, black-and-grey armoured legs |
-| Armour | diamond: 3/8/6/3, toughness 2, diamond durability and enchantability | the same |
+| Armour | iron: 2/6/5/2, no toughness, iron durability (15) and enchantability (9) | diamond: 3/8/6/3, toughness 2, diamond durability and enchantability |
+| Shrink / Giant-Man | 5 Red / 10 Blue, then 1 Blue every 2 s | 3 Red / 6 Blue, then 1 Blue every 3 s |
 | Tiny scale | 0.035 (1 px tall) | 0.035 (1 px tall) |
 | Giant scale | 9.44 (17 blocks) | 13.89 (25 blocks) |
-| Ants per call | 5 | 7 |
+| Ants per call / swarm | 4 / 4 | 8 / 8 (each swarm bite 3/4 as hard, so the swarm hits about what 6 did) |
 | Damage | the table below | +1 on every hit |
 
 **Round 10** (user: "when the player initially crafts the suit they should get 4 armour pieces like regular armour ... The ant man
@@ -69,10 +70,26 @@ once).
 **The suit-up** (the Quantumania intro, 1:49-1:52, frames in the round-10 screenshots): a hand taps the chest and swings away, the suit
 appears small at mid-chest and grows outward in order: chest plate, waist, upper arms, thighs, forearms, shins, gloves, each
 snapping into place with a small overshoot. Clothes show until covered. `SUIT_ON_TICKS` 16 (0.8 s), no particles; the kit comes on
-when it ends, with the helmet folded. The film's audio has music under the whole suit-up, so the grow sound plays instead.
+when it ends, and the helmet closes over his head as the last step (v0.18.11). The film's audio has music under the whole suit-up, so the grow sound plays instead.
 Server state (`AntManState.anim`/`animStart`) drives it, so every viewer and first person see the same.
 
-**H** with the full set on: back to normal size, the reverse (`SUIT_OFF_TICKS` 14), then the four pieces go into a **miniature**
+**Putting the set on piece by piece** (inventory, right-click, shift-click, dispenser, armour stand) is plain armour: no suit-up, the
+power comes on the moment the set is complete, helmet on (user: "when putting on the armour 1 piece at a time like normal armour
+dont do the suitup animation"). The suit-up only plays from the miniature.
+
+**Tiny lock** (user: "dont let the player take off the suit while shrunken or take off the helmet"): tiny with the power on, N and H
+say "Grow back first", and the worn pieces can't leave their armour slots: `AntManArmourSlotMixin` (ArmorSlot.mayPickup covers the
+click, shift-click, number keys and drop key), right-click swapping (`TransformArmourUseMixin`) and the creative inventory
+(`AntManCreativeSlotMixin`, resyncs). Death and /clear still take it; with the suit gone he is put back to full size. A move's
+momentary shrink from full size (Pym Leap, Shrink Strike, Pym Barrage) doesn't lock anything (`AntManAbilities.momentaryShrink`).
+
+**The helmet before a size change** (user: "player shouldnt be able to shrink or grow if the helmet isnt turned on, helmet should
+auto equip first"): V, Shift+V (and the Surge) and Shift+X with the helmet folded close it with the full animation and the change
+starts by itself once it is shut (`AntManAbilities.helmetFirst` queue, cleared with the session). Cost, room and cooldown are checked
+first: if he can't, he is told and the helmet stays as it is. Repeat presses while it closes do nothing. A move that changes size for
+a moment snaps the helmet shut in 4 ticks as it fires (`AntMan.setSize`, `HELMET_SNAP_TICKS`). The helmet stays on after until N.
+
+**H** with the full set on: refused while tiny; otherwise the helmet opens first (if on), then back to normal size and the reverse (`SUIT_OFF_TICKS` 14), then the four pieces go into a **miniature**
 (one item, `CONTAINER` holds the pieces) in your hand or inventory, or at your feet. Right-click the miniature: the pieces go on at
 once (worn armour goes to the inventory, or drops) and the suit-up plays. The items always move at the start of the suit-up and the
 end of the pack-away, so dying or logging out mid-animation loses nothing. A piece with Curse of Binding stops H (and cursed armour
@@ -81,18 +98,17 @@ in the way stops the miniature). Without the set, H is the power selector as usu
 
 **Helmet v2** (user: "i want the mask to be split in half horizontally just above the mouth and then the bottom half folds away to
 the sides around the back of the head and then the top folds away up and around to the back of the head ... make it so that the
-second layer of the players skin shows as soon as that part is revealed"): `AntManHelmet` cuts the suit skin's head + hat layers
-into plates: a seam 3 px up from the chin; below it 4 jaw plates a side (45-degree wedges about the vertical axis, parting at the
-front centre), above it 6 ribs (35-degree wedges about the side-to-side axis through the head's centre). Opening: the seam parts
-(0-20%), the jaw plates swing out and slide round the sides to the back (12-60%), the ribs roll up over the crown and down the
-back (42-90%), then the nested stack tucks into a collar low on the back of the neck (80-100%); closing is the same backwards. A
-plate slides along the head's square curve (each point keeps its angle-relative place, so plates bend round corners), the ones that
-travel furthest ride outermost (0.12 px a layer) so they nest instead of clipping, and every plate has an inner face, a rim along its
-cuts (only while moving) and the suit's head and hat layers outside, 0.56 px clear of the wearer's own hat layer. The wearer's hat
-layer is drawn as soon as the helmet starts to move (respecting their skin-layer setting), so each part shows the moment its plate
-uncovers it: mouth and jaw first, then eyes, forehead and hair. Sounds per stage, from the server so everyone hears them: a click as
-the seam opens, a servo for the jaw, a servo for the top, a lock as it seats (`AntMan.helmetSound`). During the suit-up and
-pack-away the folded collar grows in and away with the chest plate.
+second layer of the players skin shows as soon as that part is revealed"; then "dont make a new helmet model ... just use it normally
+as how it is currently"): shut, the helmet is drawn exactly as before (the suit skin's head box at 0.05 and hat box at 0.55,
+`AntManRender.drawHead`). Only while it moves does `AntManHelmet` cut that same helmet into slices with the same size and texture: a
+seam 3 px up from the chin; below it 3 jaw slices a side (60-degree wedges about the vertical axis, parting at the front centre),
+above it 4 slices of the top (52.5-degree wedges about the side-to-side axis). Opening: the seam parts (0-20%), the jaw slides round
+the sides to the back (12-60%), the top rolls up over the crown and down the back (42-90%), then every slice shrinks into the neck
+(80-100%) so nothing is left; closing is the same backwards. A slice follows the head's square curve and rides half a pixel out while
+it moves so it passes over the wearer's hair layer; that layer is drawn under each slice's home once the slice has slid half its
+width off it (respecting their skin-layer setting), so mouth and jaw show first, then eyes, forehead and hair. Folded away, vanilla
+draws their hat layer. Sounds per stage, from the server: a click as the seam opens, a servo for the jaw, a servo for the top, a lock
+as it seats (`AntMan.helmetSound`).
 
 ## Keys (round 10, the user's layout)
 

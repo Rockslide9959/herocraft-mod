@@ -55,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/antman.flag = "<out dir>". */
 public final class AntManFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
-	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode, helmetMode;
+	private static boolean skinsMode, giantMode, trailMode, soundMode, overlayMode, pixelMode, gsizeMode, antsMode, suitupMode, aimMode, hillMode, helmetMode, closedMode, r11Mode;
 	private static float lockPitch = 0f;
 	/** A camera that follows the client copy of an entity each frame: offset from it, looking at it plus lookUp. */
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
@@ -89,6 +89,8 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			aimMode = lines.length > 1 && lines[1].trim().equals("aim");
 			hillMode = lines.length > 1 && lines[1].trim().equals("hill");
 			helmetMode = lines.length > 1 && lines[1].trim().equals("helmet");
+			closedMode = lines.length > 1 && lines[1].trim().equals("closed");
+			r11Mode = lines.length > 1 && lines[1].trim().equals("r11");
 		} catch (Exception e) {
 			out = new File(".");
 		}
@@ -104,7 +106,7 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(600_000L);
+				Thread.sleep(900_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -458,6 +460,210 @@ public final class AntManFilmHarness implements ClientModInitializer {
 			Runtime.getRuntime().halt(0);
 		});
 		System.out.println("[HARNESS] helmet plan length " + (t + 34) + " ticks");
+	}
+
+	private static final String[] VIEWS = { "front", "side", "back", "threequarter" };
+
+	private static Vec3[] headCams(double k) {
+		return new Vec3[] { b(0, 1.62 * k, -1.55 * k), b(1.55 * k, 1.62 * k, 0), b(0, 1.62 * k, 1.55 * k), b(-1.15 * k, 1.75 * k, -1.15 * k) };
+	}
+
+	private static String skinDir() {
+		return new File(out, "..").getAbsolutePath() + File.separator + "am_skins" + File.separator;
+	}
+
+	/**
+	 * The closed helmet, for a before/after check (only APIs older builds have too): Hank on the wide test skin, Hank as Giant-Man, Scott
+	 * on the slim one, each from the front, side, back and three-quarter.
+	 */
+	private static void planClosed(Minecraft mc) {
+		int t = 0;
+		String dir = skinDir();
+		var WIDE = net.minecraft.client.resources.PlayerSkin.Model.WIDE;
+		var SLIM = net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(40);
+		});
+		for (int pass = 0; pass < 3; pass++) {
+			int suit = pass == 2 ? AntManState.SUIT_SCOTT : AntManState.SUIT_HANK;
+			boolean giant = pass == 1;
+			String n = pass == 0 ? "hank" : pass == 1 ? "hank_giant" : "scott";
+			at(t, () -> {
+				skinFile(mc, dir + (suit == AntManState.SUIT_SCOTT ? "hat_slim.png" : "hat_wide.png"), suit == AntManState.SUIT_SCOTT ? SLIM : WIDE);
+				if (!giant) {
+					suit(mc, 0);
+				}
+			});
+			if (!giant) {
+				at(t + 4, () -> suit(mc, suit));
+			}
+			at(t + 40, () -> helmetOn(mc, true));
+			if (giant) {
+				at(t + 66, () -> server(mc, p -> {
+					AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX);
+					com.projecthero.mod.antman.AntManAbilities.v(p, true);
+				}));
+			}
+			int settle = giant ? 140 : 70;
+			double k = giant ? 9.44 : 1.0;
+			Vec3[] cams = headCams(k);
+			for (int v = 0; v < 4; v++) {
+				int vv = v;
+				at(t + settle + v * 6, () -> cam(cams[vv], b(0, 1.58 * k, 0)));
+				at(t + settle + v * 6 + 4, () -> shot(mc, "closed_" + n + "_" + VIEWS[vv]));
+			}
+			t += settle + 30;
+			if (giant) {
+				at(t, () -> server(mc, p -> com.projecthero.mod.antman.AntManAbilities.v(p, false)));
+				t += 60;
+			}
+		}
+		at(t, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	/** One real-speed clip and one slowed (tick rate 4: a server tick every 5 client ticks, a still per server tick). */
+	private static int clip(Minecraft mc, int t, String name, int serverTicks, int lead, Runnable go, boolean slow) {
+		int f = slow ? 5 : 1;
+		at(t, () -> {
+			if (slow) {
+				cmd(mc, "tick rate 4");
+			}
+		});
+		at(t + 2, () -> {
+			record(name + (slow ? "_slow" : "_real"), 1600);
+			mark(name + "_start");
+		});
+		at(t + 2 + lead * f, () -> {
+			mark(name + "_go");
+			go.run();
+		});
+		if (slow) {
+			for (int k = 0; k <= serverTicks; k++) {
+				int kk = k;
+				at(t + 2 + lead * f + k * f + 1, () -> shot(mc, name + "_t" + String.format("%02d", kk)));
+			}
+		}
+		int end = t + 2 + (lead + serverTicks + 8) * f;
+		at(end, () -> {
+			mark(name + "_end");
+			rec = null;
+			if (slow) {
+				cmd(mc, "tick rate 20");
+			}
+		});
+		return end + 6;
+	}
+
+	private static void fold(Minecraft mc, boolean on) {
+		helmetOn(mc, on);
+	}
+
+	/**
+	 * v0.18.11 batch: the sliced helmet open/shut (both suits, real and slowed), the miniature's suit-up ending with the helmet closing,
+	 * H opening the helmet then packing, and V / Shift+V with the helmet folded (it closes, then the size changes).
+	 */
+	private static void planR11(Minecraft mc) {
+		int t = 0;
+		String dir = skinDir();
+		var WIDE = net.minecraft.client.resources.PlayerSkin.Model.WIDE;
+		var SLIM = net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+		int T = AntManConfig.HELMET_TICKS;
+		at(t, () -> {
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(40);
+			skinFile(mc, dir + "hat_wide.png", WIDE);
+			suit(mc, AntManState.SUIT_HANK);
+		});
+		t += 40;
+		// ---- the helmet: Hank three-quarter / front / back real, three-quarter and back slowed; Scott three-quarter real and slowed
+		for (int suit : new int[] { AntManState.SUIT_HANK, AntManState.SUIT_SCOTT }) {
+			String n = suit == AntManState.SUIT_HANK ? "hank" : "scott";
+			boolean scott = suit == AntManState.SUIT_SCOTT;
+			at(t, () -> {
+				skinFile(mc, dir + (scott ? "hat_slim.png" : "hat_wide.png"), scott ? SLIM : WIDE);
+				suit(mc, suit);
+			});
+			at(t + 20, () -> fold(mc, true));
+			t += 40;
+			Vec3[] cams = headCams(1);
+			int[] views = scott ? new int[] { 3 } : new int[] { 3, 0, 1, 2 };
+			for (int v : views) {
+				Vec3 c = cams[v];
+				String name = n + "_helmet_" + VIEWS[v];
+				at(t, () -> cam(c, b(0, 1.58, 0)));
+				t = clip(mc, t + 2, name + "_open", T, 4, () -> fold(mc, false), false);
+				t = clip(mc, t, name + "_close", T, 4, () -> fold(mc, true), false);
+			}
+			for (int v : scott ? new int[] { 3 } : new int[] { 3, 2 }) {
+				Vec3 c = cams[v];
+				String name = n + "_helmet_" + VIEWS[v];
+				at(t, () -> cam(c, b(0, 1.58, 0)));
+				t = clip(mc, t + 2, name + "_open", T, 2, () -> fold(mc, false), true);
+				t = clip(mc, t, name + "_close", T, 2, () -> fold(mc, true), true);
+			}
+		}
+		// ---- the miniature's suit-up ends with the helmet closing (Hank), real then slowed
+		Vec3 front = b(-0.7, 1.35, -2.6);
+		int L = AntManConfig.SUIT_ON_TICKS + T;
+		at(t, () -> {
+			skinFile(mc, dir + "hat_wide.png", WIDE);
+			suit(mc, 0);
+			cam(front, b(0, 1.05, 0));
+		});
+		t += 20;
+		t = clip(mc, t, "suitup", L, 6, () -> suitUpFromMiniature(mc, AntManState.SUIT_HANK), false);
+		at(t, () -> suit(mc, 0));
+		t += 20;
+		t = clip(mc, t, "suitup", L, 4, () -> suitUpFromMiniature(mc, AntManState.SUIT_HANK), true);
+		// ---- H with the helmet on: it opens, then the suit packs away, real then slowed
+		int P = T + AntManConfig.SUIT_OFF_TICKS;
+		t = clip(mc, t + 10, "pack", P, 6, () -> server(mc, p -> com.projecthero.mod.antman.AntManSuitUp.pack(p)), false);
+		at(t, () -> suitUpFromMiniature(mc, AntManState.SUIT_HANK));
+		t += AntManConfig.SUIT_ON_TICKS + T + 20;
+		t = clip(mc, t, "pack", P, 4, () -> server(mc, p -> com.projecthero.mod.antman.AntManSuitUp.pack(p)), true);
+		// ---- V with the helmet folded: it closes, then he shrinks (real, slowed)
+		at(t, () -> {
+			suit(mc, AntManState.SUIT_HANK);
+			cam(front, b(0, 1.05, 0));
+		});
+		t += 30;
+		for (boolean slow : new boolean[] { false, true }) {
+			at(t, () -> {
+				server(mc, p -> AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX));
+				fold(mc, false);
+			});
+			t += T + 14;
+			t = clip(mc, t, "v_shrink", T + AntManConfig.RESIZE_TICKS + 4, 4, () -> server(mc, p -> com.projecthero.mod.antman.AntManAbilities.v(p, false)), slow);
+			at(t, () -> server(mc, p -> com.projecthero.mod.antman.AntManAbilities.v(p, false))); // back to full size
+			t += AntManConfig.RESIZE_TICKS + 20;
+		}
+		// ---- Shift+V with the helmet folded: it closes, then Giant-Man (camera pulled back), real then slowed
+		Vec3 wide = b(-5.5, 3.5, -16), wideLook = b(0, 4.5, 0);
+		for (boolean slow : new boolean[] { false, true }) {
+			at(t, () -> {
+				server(mc, p -> AntMan.setTanks(p, AntManConfig.TANK_MAX, AntManConfig.TANK_MAX));
+				fold(mc, false);
+				cam(front, b(0, 1.05, 0));
+			});
+			t += T + 14;
+			int tt = t;
+			at(tt + 2 + 4 * (slow ? 5 : 1) + (T + 2) * (slow ? 5 : 1), () -> cam(wide, wideLook));
+			t = clip(mc, t, "v_grow", T + AntManConfig.RESIZE_TICKS + 8, 4, () -> server(mc, p -> com.projecthero.mod.antman.AntManAbilities.v(p, true)), slow);
+			at(t, () -> server(mc, p -> com.projecthero.mod.antman.AntManAbilities.v(p, false)));
+			t += AntManConfig.RESIZE_TICKS + 30;
+		}
+		int endT = t;
+		at(endT, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+		System.out.println("[HARNESS] r11 plan length " + endT + " ticks");
 	}
 
 	/** v0.18.11 round 10: one-pixel ants, an ant fetching dropped food into the anthill and back out, the bar, Antony with a 1 px rider. */
@@ -1757,7 +1963,11 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (helmetMode) {
+			if (closedMode) {
+				planClosed(mc);
+			} else if (r11Mode) {
+				planR11(mc);
+			} else if (helmetMode) {
 				planHelmet(mc);
 			} else if (hillMode) {
 				planHill(mc);

@@ -21,6 +21,12 @@ public abstract class TransformArmourUseMixin {
 	@Inject(method = "use", at = @At("HEAD"), cancellable = true)
 	private void projecthero$noArmourWhileTransformed(Level level, Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir) {
 		ItemStack stack = player.getItemInHand(hand);
+		// v0.18.11: no right-click swap off a worn Ant-Man piece while he is tiny
+		if (com.projecthero.mod.antman.AntManLock.locksSwap(player, stack)) {
+			com.projecthero.mod.antman.AntManLock.refused(player);
+			cir.setReturnValue(InteractionResultHolder.fail(stack));
+			return;
+		}
 		if (TransformArmourLock.refuses(player, stack)) {
 			if (player instanceof ServerPlayer sp) {
 				TransformArmourLock.refused(sp, stack);
