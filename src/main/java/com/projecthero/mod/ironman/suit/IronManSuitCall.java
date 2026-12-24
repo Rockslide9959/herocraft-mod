@@ -128,16 +128,31 @@ public final class IronManSuitCall {
 	 * Shift+C ({@link #repeaterKey}); without them plain C calls the Hulkbuster's crate or puts on a suit carried in the pack, and
 	 * nothing is ever called (silent, v0.15.7).
 	 */
-	public static void unsuitedC(ServerPlayer player) {
+	public static boolean unsuitedC(ServerPlayer player) {
 		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
 		if (repeaterKey(player)) {
-			return; // v0.17.7 (user): the Micro-Repeaters own unsuited C / Shift+C
+			return true; // v0.17.7 (user): the Micro-Repeaters own unsuited C / Shift+C
 		}
-		if (!player.isShiftKeyDown()) {
-			if (!PortableDeploy.deployFromC(player)) {
-				autoEquipInventorySuit(player);
-			}
+		return !player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || autoEquipInventorySuit(player));
+	}
+
+	/**
+	 * v0.18.11: a C press with no Iron Man suit on, the whole of it and in this order. The only entry point: both the router's Call
+	 * Armour block and {@code IronManAbilityManager} come here, so neither can miss a step the other has.
+	 * <ol>
+	 *   <li>Micro-Repeaters worn: they own the key ({@link #repeaterKey});</li>
+	 *   <li>a parked Era III suit comes with no Stark Gear ({@link EraThreeCall#key});</li>
+	 *   <li>a sentry suit standing near: C cycles its mode, Shift+C calls it back in ({@code EraOneMk7Moves.unsuitedC});</li>
+	 *   <li>a suit carried in the pack goes on;</li>
+	 *   <li>nothing of that: a line saying why ({@link EraThreeCall#explain}), never silence.</li>
+	 * </ol>
+	 */
+	public static void unarmouredC(ServerPlayer player) {
+		if (repeaterKey(player) || EraThreeCall.key(player, true)
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
+			return;
 		}
+		EraThreeCall.explain(player);
 	}
 
 	// ---------------- v0.14.27: send carried pieces back to a platform ----------------
@@ -973,6 +988,7 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
+			EraThreeCall.sayOnItsWay(player);
 			return true; // a call (or another suit-up) is already under way
 		}
 		if (player.isShiftKeyDown()) {
@@ -983,6 +999,7 @@ public final class IronManSuitCall {
 			return true;
 		}
 		if (MicroRepeaterCall.locating(player)) {
+			EraThreeCall.sayOnItsWay(player);
 			return true; // a far sentry is being located
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);

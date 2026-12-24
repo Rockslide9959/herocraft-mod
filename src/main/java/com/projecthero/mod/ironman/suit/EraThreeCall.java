@@ -55,6 +55,9 @@ public final class EraThreeCall {
 	/** When C went down (only while two or more suits are out and a hold would open the list). */
 	private static final Map<UUID, Long> HOLDS = new HashMap<>();
 
+	/** The last line's key per player (for the gametests). */
+	private static final Map<UUID, String> SAID = new HashMap<>();
+
 	private EraThreeCall() {
 	}
 
@@ -63,12 +66,14 @@ public final class EraThreeCall {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			TRIPS.remove(handler.getPlayer().getUUID());
 			HOLDS.remove(handler.getPlayer().getUUID());
+			SAID.remove(handler.getPlayer().getUUID());
 		});
 	}
 
 	public static void clearSessionState() {
 		TRIPS.clear();
 		HOLDS.clear();
+		SAID.clear();
 	}
 
 	public static boolean onItsWay(ServerPlayer p) {
@@ -86,22 +91,16 @@ public final class EraThreeCall {
 			callNewest(p);
 			return true;
 		}
-		if (p.isShiftKeyDown() || !TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p) || IronManSuitUpManager.inTransition(p)) {
+		if (p.isShiftKeyDown() || !TonyStark.hasPower(p) || IronManArmor.wearingAnyIronMan(p)) {
 			return false;
 		}
 		if (onItsWay(p) || arriving(p)) {
-			say(p, ChatFormatting.AQUA, "on_its_way");
+			sayOnItsWay(p);
 			return true;
 		}
 		List<Parked> out = parked(p);
-		if (out.isEmpty()) {
-			for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
-				if (EraThree.is(e.suitId()) && e.dimension() != p.level().dimension()) {
-					say(p, ChatFormatting.RED, "other_dimension", name(e.suitId()));
-					break;
-				}
-			}
-			return false; // C's other uses still run
+		if (out.isEmpty() || IronManSuitUpManager.inTransition(p)) {
+			return sayNotReady(p); // else C's other uses still run
 		}
 		if (out.size() > 1) {
 			HOLDS.put(p.getUUID(), p.level().getGameTime()); // a tap calls the last one, a hold opens the list
@@ -109,6 +108,45 @@ public final class EraThreeCall {
 		}
 		call(p, out.get(0));
 		return true;
+	}
+
+	/** C with no suit on did nothing at all: say why. */
+	public static void explain(ServerPlayer p) {
+		if (IronManArmor.wearingAnyIronMan(p)) {
+			say(p, ChatFormatting.RED, "wearing");
+			return;
+		}
+		if (IronManSuitUpManager.inTransition(p) || onItsWay(p) || arriving(p)) {
+			sayOnItsWay(p);
+			return;
+		}
+		List<Parked> out = parked(p);
+		if (!out.isEmpty()) {
+			say(p, ChatFormatting.RED, "no_shift", name(out.get(0).suitId())); // only Shift+C leaves one unanswered
+			return;
+		}
+		for (StarkSentryRegistry.Entry e : StarkSentryRegistry.get(p.getServer()).ownedBy(p.getUUID())) {
+			if (EraThree.is(e.suitId()) && e.dimension() != p.level().dimension()) {
+				say(p, ChatFormatting.RED, "other_dimension", name(e.suitId()));
+				return;
+			}
+		}
+		say(p, ChatFormatting.RED, "none");
+	}
+
+	/** One of theirs is still opening or closing (they only just stepped out): say so. */
+	private static boolean sayNotReady(ServerPlayer p) {
+		for (IronManSentryEntity s : p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
+				s -> EraThree.is(s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
+						&& (s.phase() != IronManSentryEntity.PHASE_IDLE || s.busy()))) {
+			say(p, ChatFormatting.RED, "not_ready", name(s.suitId()));
+			return true;
+		}
+		return false;
+	}
+
+	static void sayOnItsWay(ServerPlayer p) {
+		say(p, ChatFormatting.AQUA, "on_its_way");
 	}
 
 	private static void callNewest(ServerPlayer p) {
@@ -211,7 +249,7 @@ public final class EraThreeCall {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 				if (p == null || !p.isAlive() || IronManArmor.wearingAnyIronMan(p)) {
 					it.remove();
-				} else if (p.level().getGameTime() - e.getValue() >= EraThree.CALL_HOLD_TICKS) {
+				} else if (holdDone(p, e.getValue(), p.level().getGameTime())) {
 					it.remove();
 					openList(p);
 				}
@@ -227,6 +265,27 @@ public final class EraThreeCall {
 				}
 			}
 		}
+	}
+
+	/** C has been down long enough to be a hold. */
+	private static boolean holdDone(ServerPlayer p, long since, long now) {
+		return now - since >= EraThree.CALL_HOLD_TICKS;
+	}
+
+	/** Gametests: C held {@code ticks} by now; true when that opened the list (and the release then calls nothing). */
+	public static boolean holdForTests(ServerPlayer p, int ticks) {
+		Long since = HOLDS.get(p.getUUID());
+		if (since == null || !holdDone(p, since, since + ticks)) {
+			return false;
+		}
+		HOLDS.remove(p.getUUID());
+		openList(p);
+		return true;
+	}
+
+	/** Gametests: the last line's key a player was shown, cleared by reading it. */
+	public static String takeLastSaid(ServerPlayer p) {
+		return SAID.remove(p.getUUID());
 	}
 
 	/** One tick of a far call. Public for the gametests (their mock players are not on the server's list). */
@@ -306,6 +365,7 @@ public final class EraThreeCall {
 	}
 
 	private static void say(ServerPlayer p, ChatFormatting colour, String key, Object... args) {
+		SAID.put(p.getUUID(), key);
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.era3_call." + key, args).withStyle(colour), true);
 	}
 }

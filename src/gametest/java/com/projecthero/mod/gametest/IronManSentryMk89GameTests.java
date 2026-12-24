@@ -6,7 +6,7 @@ import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk9Moves;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
@@ -100,18 +100,18 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 		h.assertFalse(PortableDeploy.foldsOnShiftC(suit), suit + ": no portable fold any more");
 		h.assertTrue(EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suit), suit + ": the three-mode sentry");
 		// plain C (no Shift) never steps out (it is the suit's own C move)
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
+		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), true);
+		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), false);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, suit), suit + ": plain C keeps the suit on");
 		float integ = IronManEnergy.integrity(p, suit), energy = IronManEnergy.energy(p, suit);
 		p.setShiftKeyDown(true);
 		h.assertFalse(SentryShiftC.holdForTests(p, SentryShiftC.HOLD_TICKS - 2), suit + ": let go early: nothing");
 		h.assertTrue(IronManArmor.wearingFullSuit(p, suit), suit + ": still suited");
 		// through the real key path: the press starts the hold, the tick after the hold steps out
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, true);
+		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), true);
 		h.assertTrue(EraOneMk7Moves.holdingShiftC(p), suit + ": holding toward Sentry Mode");
 		h.assertTrue(SentryShiftC.tick(p, p.level().getGameTime() + SentryShiftC.HOLD_TICKS), suit + ": Shift + hold C (0.5 s): Sentry Mode");
-		IronManAbilityManager.handle(p, AbilitySlot.SLOT_6, false);
+		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), false);
 		p.setShiftKeyDown(false);
 		h.assertFalse(IronManArmor.wearingAnyIronMan(p), suit + ": stepped out");
 		IronManSentryEntity s = sentry(h, p);

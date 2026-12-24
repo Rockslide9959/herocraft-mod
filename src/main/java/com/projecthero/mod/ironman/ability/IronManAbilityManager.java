@@ -113,26 +113,10 @@ public final class IronManAbilityManager {
 
 		// Not wearing a valid suit -> slot 6 opens the call-armour picker, everything else nudges you to suit up.
 		if (!pressed) {
-			if (slot == AbilitySlot.SLOT_6) {
-				com.projecthero.mod.ironman.suit.EraThreeCall.key(player, false); // v0.18.11: a tap calls the last suit, a hold opened the list
-			}
-			return;
-		}
-		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.IronManSuitCall.repeaterKey(player)) {
-			return; // v0.17.7 (user): Micro-Repeaters worn -- C calls your sentry back / opens the picker, Shift+C always the picker
-		}
-		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.EraThreeCall.key(player, true)) {
-			return; // v0.18.11 Era III (user): a parked Sentry Age suit comes to you with no Stark Gear at all
-		}
-		if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player)) {
-			return; // v0.17.7 (user): your Silver Centurion sentry nearby -- C cycles Stay / Defense / Follow, Sneak+C calls it back in
+			return; // (the release of a C that began a suit call is taken at the top of AbilityRouter.handleInput)
 		}
 		if (slot == AbilitySlot.SLOT_6) {
-			// "changes 19": plain C auto-equips a full inventory suit; sneak + C opens the picker.
-			// v0.15.7: with the Colantotte Bracelets on, plain C calls the Mark 7
-			// v0.15.15, explicit user request: the call picker only opens with the Stark Glasses on -- otherwise plain C is
-			// the bracelet call / putting on a carried suit, and anything else (or Sneak+C) quietly does nothing
-			com.projecthero.mod.ironman.suit.IronManSuitCall.unsuitedC(player);
+			com.projecthero.mod.ironman.suit.IronManSuitCall.unarmouredC(player); // v0.18.11: shared with AbilityRouter's Call Armour block
 		} else {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.call_armor_first",
 					Component.keybind("key.projecthero.ability_6")), true);

@@ -16,7 +16,7 @@ import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 
@@ -218,7 +218,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static void key(Minecraft mc, AbilitySlot slot, boolean shift, boolean down) {
 		server(mc, p -> {
 			p.setShiftKeyDown(shift);
-			IronManAbilityManager.handle(p, slot, down);
+			AbilityRouter.handleInput(p, slot.number(), down);
 			if (!down) {
 				p.setShiftKeyDown(false);
 			}

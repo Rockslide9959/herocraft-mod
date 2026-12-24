@@ -3,7 +3,7 @@ package com.projecthero.mod.gametest;
 import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 
@@ -101,8 +101,8 @@ final class EraThreeTestKit {
 
 	static void tap(ServerPlayer p, AbilitySlot slot, boolean shift) {
 		p.setShiftKeyDown(shift);
-		IronManAbilityManager.handle(p, slot, true);
-		IronManAbilityManager.handle(p, slot, false);
+		AbilityRouter.handleInput(p, slot.number(), true);
+		AbilityRouter.handleInput(p, slot.number(), false);
 		p.setShiftKeyDown(false);
 	}
 

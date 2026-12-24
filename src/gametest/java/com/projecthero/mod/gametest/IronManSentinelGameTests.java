@@ -8,7 +8,7 @@ import com.projecthero.mod.hero.ReleaseGate;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.hero.AbilityRouter;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
 import com.projecthero.mod.ironman.ability.era1.SentryShiftC;
@@ -114,8 +114,8 @@ public class IronManSentinelGameTests implements FabricGameTest {
 
 	private static void tap(ServerPlayer p, AbilitySlot slot, boolean shift) {
 		p.setShiftKeyDown(shift);
-		IronManAbilityManager.handle(p, slot, true);
-		IronManAbilityManager.handle(p, slot, false);
+		AbilityRouter.handleInput(p, slot.number(), true); // the way the real key comes in
+		AbilityRouter.handleInput(p, slot.number(), false);
 		p.setShiftKeyDown(false);
 	}
 
