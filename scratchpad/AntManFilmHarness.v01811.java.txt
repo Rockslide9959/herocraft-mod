@@ -2024,6 +2024,8 @@ public final class AntManFilmHarness implements ClientModInitializer {
 		Minecraft mc = Minecraft.getInstance();
 		GameRules rules = new GameRules();
 		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		// no random Quirk / calling on join (its aura particles got in the shots)
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 		LevelSettings settings = new LevelSettings("ANTMAN_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL,
 				true, rules, WorldDataConfiguration.DEFAULT);
 		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),

@@ -258,7 +258,8 @@ public final class AntMan {
 		n.suit = suit;
 		n.size = AntManState.SIZE_NORMAL;
 		n.fromScale = 1f;
-		n.sizeStart = player.level().getGameTime() - AntManConfig.RESIZE_TICKS;
+		// well in the past: the client's clock runs a tick behind, and "still resizing" there left an afterimage as the power came on
+		n.sizeStart = player.level().getGameTime() - AntManConfig.RESIZE_TICKS - 20;
 		// the suit-up ends with the helmet closing; piece by piece it is just on. N folds it away.
 		n.helmetOn = true;
 		n.helmetStart = suitUp ? player.level().getGameTime() : n.sizeStart - AntManConfig.HELMET_TICKS;

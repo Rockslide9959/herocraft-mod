@@ -102,11 +102,15 @@ second layer of the players skin shows as soon as that part is revealed"; then "
 as how it is currently"): shut, the helmet is drawn exactly as before (the suit skin's head box at 0.05 and hat box at 0.55,
 `AntManRender.drawHead`). Only while it moves does `AntManHelmet` cut that same helmet into slices with the same size and texture: a
 seam 3 px up from the chin; below it 3 jaw slices a side (60-degree wedges about the vertical axis, parting at the front centre),
-above it 4 slices of the top (52.5-degree wedges about the side-to-side axis). Opening: the seam parts (0-20%), the jaw slides round
+above it 4 slices of the top (45-degree wedges about the side-to-side axis through the seam's centre, together exactly 0-180
+degrees, so nothing above the seam is left uncovered by the ear). The geometry is `AntManHelmetShape` (main source set), each slice
+built from 2.5-degree strips so its edges stay straight round the corners; the gametest `theHelmetSlicesCoverTheHeadWithNoGaps`
+checks every point of the head is in exactly one slice. The chin's underside isn't drawn while it moves, and slices are drawn from
+both sides. Opening: the seam parts (0-20%), the jaw slides round
 the sides to the back (12-60%), the top rolls up over the crown and down the back (42-90%), then every slice shrinks into the neck
 (80-100%) so nothing is left; closing is the same backwards. A slice follows the head's square curve and rides half a pixel out while
 it moves so it passes over the wearer's hair layer; that layer is drawn under each slice's home once the slice has slid half its
-width off it (respecting their skin-layer setting), so mouth and jaw show first, then eyes, forehead and hair. Folded away, vanilla
+as soon as that slice has lifted clear and begun to slide (respecting their skin-layer setting), so mouth and jaw show first, then eyes, forehead and hair. Folded away, vanilla
 draws their hat layer. Sounds per stage, from the server: a click as the seam opens, a servo for the jaw, a servo for the top, a lock
 as it seats (`AntMan.helmetSound`).
 

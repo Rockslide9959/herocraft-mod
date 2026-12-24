@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.projecthero.mod.antman.AntManHelmetShape;
+import com.projecthero.mod.antman.AntManHelmetShape.Plate;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 /**
@@ -26,7 +28,7 @@ final class AntManHelmet {
 	}
 
 	/** The seam: 3 px up from the chin, just above the mouth rows of a skin's face. */
-	static final float SEAM = -3f;
+	static final float SEAM = AntManHelmetShape.SEAM;
 	/** The helmet's head and hat boxes past the 4 px head (the suit model's 0.05 inflation; the hat layer 0.5 more). */
 	private static final float HEAD = 0.05f, HAT = 0.55f, WEARER_HAT = 0.5f;
 	/** A moving slice rides this much further out (clear of the wearer's hat layer), and stacked slices a hair apart. */
@@ -34,168 +36,22 @@ final class AntManHelmet {
 	/** Where the slices shrink to: inside the neck. */
 	private static final float NECK_Y = 0f, NECK_Z = 1.5f;
 
-	private static final int TOP = 0, BOTTOM = 1, FRONT = 2, BACK = 3, RIGHT = 4, LEFT = 5;
+	private static final int TOP = AntManHelmetShape.TOP, BOTTOM = AntManHelmetShape.BOTTOM, FRONT = AntManHelmetShape.FRONT,
+			BACK = AntManHelmetShape.BACK, RIGHT = AntManHelmetShape.RIGHT, LEFT = AntManHelmetShape.LEFT;
+	static final int JAW_LEFT = AntManHelmetShape.JAW_LEFT, RIB = AntManHelmetShape.RIB;
+	static final int JAW_PLATES = AntManHelmetShape.JAW_PLATES, RIBS = AntManHelmetShape.RIBS;
+	private static final float JAW_STEP = AntManHelmetShape.JAW_STEP, RIB_FROM = AntManHelmetShape.RIB_FROM, RIB_STEP = AntManHelmetShape.RIB_STEP;
 
-	/** A plate's triangles (9 floats each) and rim segments (6 floats each), with the head face each came from. */
-	private record Plate(int kind, int index, float[] tris, int[] triFace, float[] rims, int[] rimFace) {
-	}
-
-	static final int JAW_LEFT = 0, JAW_RIGHT = 1, RIB = 2;
-	static final int JAW_PLATES = 3, RIBS = 4;
-	private static final float JAW_STEP = 60f, RIB_FROM = -15f, RIB_STEP = 52.5f;
-	/** The angle each strip of a slice covers. */
-	private static final float STRIP = 2.5f;
-
-	private static List<Plate> plates;
-
-	// ---------------------------------------------------------------- building the plates (once)
-
-	/** A convex polygon on one head face; {@code cut[i]}: the edge from vertex i to i+1 was made by a cut (it gets a rim). */
-	private record Poly(List<float[]> v, List<Boolean> cut, int face) {
-	}
-
-	private static Poly face(int face) {
-		float[][] q = switch (face) {
-			case TOP -> new float[][] { { -4, -8, -4 }, { 4, -8, -4 }, { 4, -8, 4 }, { -4, -8, 4 } };
-			case BOTTOM -> new float[][] { { -4, 0, -4 }, { 4, 0, -4 }, { 4, 0, 4 }, { -4, 0, 4 } };
-			case FRONT -> new float[][] { { -4, -8, -4 }, { 4, -8, -4 }, { 4, 0, -4 }, { -4, 0, -4 } };
-			case BACK -> new float[][] { { -4, -8, 4 }, { 4, -8, 4 }, { 4, 0, 4 }, { -4, 0, 4 } };
-			case RIGHT -> new float[][] { { -4, -8, -4 }, { -4, -8, 4 }, { -4, 0, 4 }, { -4, 0, -4 } };
-			default -> new float[][] { { 4, -8, -4 }, { 4, -8, 4 }, { 4, 0, 4 }, { 4, 0, -4 } };
-		};
-		List<float[]> v = new ArrayList<>();
-		List<Boolean> c = new ArrayList<>();
-		for (float[] p : q) {
-			v.add(p);
-			c.add(false);
-		}
-		return new Poly(v, c, face);
-	}
-
-	/** Keeps the side where {@code n . p + d >= 0}; the new edge along the plane is a cut. */
-	private static Poly clip(Poly in, float nx, float ny, float nz, float d) {
-		List<float[]> v = new ArrayList<>();
-		List<Boolean> c = new ArrayList<>();
-		int n = in.v().size();
-		for (int i = 0; i < n; i++) {
-			float[] a = in.v().get(i), b = in.v().get((i + 1) % n);
-			boolean cutAB = in.cut().get(i);
-			float da = nx * a[0] + ny * a[1] + nz * a[2] + d, db = nx * b[0] + ny * b[1] + nz * b[2] + d;
-			boolean ain = da >= -1e-5f, bin = db >= -1e-5f;
-			if (ain) {
-				v.add(a);
-				c.add(cutAB);
-				if (!bin) {
-					v.add(lerp(a, b, da / (da - db)));
-					c.add(true);
-				}
-			} else if (bin) {
-				v.add(lerp(a, b, da / (da - db)));
-				c.add(cutAB);
-			}
-		}
-		return new Poly(v, c, in.face());
-	}
-
-	private static float[] lerp(float[] a, float[] b, float t) {
-		return new float[] { a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
+	private static List<Plate> plates() {
+		return AntManHelmetShape.plates();
 	}
 
 	private static float cos(float deg) {
-		return (float) Math.cos(Math.toRadians(deg));
+		return AntManHelmetShape.cos(deg);
 	}
 
 	private static float sin(float deg) {
-		return (float) Math.sin(Math.toRadians(deg));
-	}
-
-	private static List<Plate> plates() {
-		if (plates != null) {
-			return plates;
-		}
-		List<Plate> out = new ArrayList<>();
-		// the jaw: below the seam, wedges about the vertical axis (angle 0 = the front centre, +90 = his left)
-		for (int side = 0; side < 2; side++) {
-			for (int k = 0; k < JAW_PLATES; k++) {
-				float a = side == 0 ? JAW_STEP * k : -JAW_STEP * (k + 1), b = a + JAW_STEP;
-				List<Poly> polys = new ArrayList<>();
-				for (int f = 0; f < 6; f++) {
-					if (f == TOP) {
-						continue;
-					}
-					Poly p = clip(face(f), 0, 1, 0, -SEAM);
-					// thin strips of one angle each, so every point on a strip's edge slides the same way (straight edges round corners)
-					for (float s0 = a; s0 < b - 1e-3f; s0 += STRIP) {
-						float s1 = Math.min(b, s0 + STRIP);
-						Poly q = clip(p, cos(s0), 0, sin(s0), 0);
-						q = clip(q, -cos(s1), 0, -sin(s1), 0);
-						if (q.v().size() >= 3) {
-							polys.add(q);
-						}
-					}
-				}
-				out.add(bake(side == 0 ? JAW_LEFT : JAW_RIGHT, k, polys));
-			}
-		}
-		// the top: above the seam, wedges about the side-to-side axis through the centre (0 = the front, 90 = the crown, 180 = the back)
-		for (int k = 0; k < RIBS; k++) {
-			float a = RIB_FROM + RIB_STEP * k, b = a + RIB_STEP;
-			List<Poly> polys = new ArrayList<>();
-			for (int f = 0; f < 6; f++) {
-				if (f == BOTTOM) {
-					continue;
-				}
-				Poly p = clip(face(f), 0, -1, 0, SEAM);
-				// n . (p - C) >= 0 with C = (0, -4, 0); in strips of one angle each, as the jaw
-				for (float s0 = a; s0 < b - 1e-3f; s0 += STRIP) {
-					float s1 = Math.min(b, s0 + STRIP);
-					float ly = -cos(s0), lz = sin(s0);
-					Poly q = clip(p, 0, ly, lz, 4 * ly);
-					float uy = cos(s1), uz = -sin(s1);
-					q = clip(q, 0, uy, uz, 4 * uy);
-					if (q.v().size() >= 3) {
-						polys.add(q);
-					}
-				}
-			}
-			out.add(bake(RIB, k, polys));
-		}
-		plates = out;
-		return out;
-	}
-
-	/** Fans each strip into triangles. */
-	private static Plate bake(int kind, int index, List<Poly> polys) {
-		List<float[]> tris = new ArrayList<>();
-		List<Integer> tf = new ArrayList<>();
-		List<float[]> rims = new ArrayList<>();
-		List<Integer> rf = new ArrayList<>();
-		for (Poly p : polys) {
-			int n = p.v().size();
-			for (int i = 1; i + 1 < n; i++) {
-				float[] a = p.v().get(0), b = p.v().get(i), c = p.v().get(i + 1);
-				tris.add(new float[] { a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2] });
-				tf.add(p.face());
-			}
-		}
-		float[] t = new float[tris.size() * 9];
-		int[] tfa = new int[tris.size()];
-		for (int i = 0; i < tris.size(); i++) {
-			System.arraycopy(tris.get(i), 0, t, i * 9, 9);
-			tfa[i] = tf.get(i);
-		}
-		float[] r = new float[rims.size() * 6];
-		int[] rfa = new int[rims.size()];
-		for (int i = 0; i < rims.size(); i++) {
-			System.arraycopy(rims.get(i), 0, r, i * 6, 6);
-			rfa[i] = rf.get(i);
-		}
-		return new Plate(kind, index, t, tfa, r, rfa);
-	}
-
-	private static float dist(float[] a, float[] b) {
-		float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
-		return (float) Math.sqrt(x * x + y * y + z * z);
+		return AntManHelmetShape.sin(deg);
 	}
 
 	// ---------------------------------------------------------------- texture
@@ -249,7 +105,7 @@ final class AntManHelmet {
 		float s = seam(f), j = jaw(f), k = top(f), tk = tuck(f);
 		if (pl.kind() == RIB) {
 			float from = RIB_FROM + RIB_STEP * pl.index();
-			float slide = (165f - from) * k;
+			float slide = (150f - from) * k; // nested: the front slice ends lowest down the back (150..195)
 			float lift = LIFT * smooth(k * 5f) + LAYER * (RIBS - pl.index()) * k + 0.1f * s * (1f - k);
 			return new float[] { slide, -0.4f * s * (1f - k), lift, tk, Math.abs(slide) / RIB_STEP };
 		}
@@ -259,9 +115,18 @@ final class AntManHelmet {
 		return new float[] { slide, 0.4f * s * (1f - 0.5f * k), lift, tk, Math.abs(slide) / JAW_STEP };
 	}
 
-	/** The slice has slid far enough off its home that the wearer's hair layer there shows (or they are all shrinking away). */
+	/** The wearer's hair layer under the slice's home shows. */
 	private static boolean revealed(float[] st) {
-		return st[4] >= 0.5f || st[3] >= 0.35f;
+		// as soon as the slice has lifted clear of the hair layer and begun to slide (so the hair never pokes through it)
+		return (st[2] >= 0.46f && st[4] > 0.01f) || st[3] >= 0.35f;
+	}
+
+	/** From the seam's centre to the head's outline (side view) at {@code deg}. */
+	private static float side(float deg) {
+		float c = Math.abs(cos(deg)), sn = sin(deg);
+		float toZ = c < 1e-6f ? Float.MAX_VALUE : 4f / c;
+		float toY = Math.abs(sn) < 1e-6f ? Float.MAX_VALUE : (sn > 0 ? (8f + SEAM) : -SEAM) / Math.abs(sn);
+		return Math.min(toZ, toY);
 	}
 
 	/** The half-size of the head's square at {@code deg} from a face's centre. */
@@ -285,13 +150,14 @@ final class AntManHelmet {
 	private static float[] slide(int kind, float[] p, float by, float dy, float out, float[] dst) {
 		float x = p[0], y = p[1], z = p[2];
 		if (kind == RIB) {
-			float qy = y + 4f, qz = z;
+			// about the seam's centre, along the head's outline seen from the side (4 to the front and back, 5 up, 3 down)
+			float qy = y - SEAM, qz = z;
 			float r = (float) Math.sqrt(qy * qy + qz * qz);
 			float phi = (float) Math.toDegrees(Math.atan2(-qy, -qz));
-			float rho = r / square(phi);
+			float rho = r / side(phi);
 			float np = phi + by;
-			float rr = rho * square(np);
-			y = -sin(np) * rr - 4f;
+			float rr = rho * side(np);
+			y = -sin(np) * rr + SEAM;
 			z = -cos(np) * rr;
 		} else {
 			float r = (float) Math.sqrt(x * x + z * z);

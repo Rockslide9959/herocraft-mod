@@ -251,6 +251,14 @@ public class AntManGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11 (user: "whats up with the gap on the side of the head?"): the helmet's fold slices cover the head exactly once. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theHelmetSlicesCoverTheHeadWithNoGaps(GameTestHelper helper) {
+		int faults = com.projecthero.mod.antman.AntManHelmetShape.coverageFaults();
+		helper.assertTrue(faults == 0, faults + " sample points on the head are in no slice or in two");
+		helper.succeed();
+	}
+
 	/** Curse of Binding: a bound piece never comes off, so that suit can't be packed. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aBoundSuitCannotBePacked(GameTestHelper helper) {
