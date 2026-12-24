@@ -135,8 +135,7 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - **Fire Walk** (`GhostRiderFireWalk`): from in or beside a fire to one he can see within 25 degrees of his crosshair: fire, soul fire, lit
   campfires, burning creatures. Loaded chunks only, never another dimension, never through a wall, never into one of this mod's structures from
   outside it, and only where he has room to stand (`SafeTeleport`). `TrialsGuard` blocks it in the Trials.
-- **Looks:** the ride is charred (tint mixins) and burns (`PossessedRideRenderer`), blue with his fire. The 3D chain hangs across his chest from
-  the burst on and is gone while he uses it or wears a chestplate.
+- **Looks:** the ride is charred (tint mixins) and burns (`PossessedRideRenderer`), blue with his fire. (His chain: "One chain" below.)
 - Animation id 10 (Eruption) stays unused, so old saves cannot play the wrong move.
 
 ### Part 3: the Hell Cycle and the Rush
@@ -156,6 +155,24 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 - **The rider's client steers the bike**, so it also drives the drift's circle (`tickRidden`, from the synced `DRIFT`); the server only burns
   and hits along the way it really went. A wall in the way just stops the bike there.
 - The fire trail now goes through `HellfireGround`, so it no longer lights next to anything that can burn. It goes out by itself after 3 s.
+
+### One chain: worn, in his hands, wound back on
+
+User: "add a chain model thats wrapped around his torso and make him grab it when he uses his chains moves and make it stay in his hands for a
+bit after using them and after 3 seconds he wraps it back around his body".
+
+- **Worn**: over his off shoulder, across the chest and twice round him, the loose end swinging at his chain hand's hip. Every form has it,
+  because the human has the chain moves too: cold iron as a human, glowing embers and small flames as either Spirit, blue in blue fire. It
+  heats up over the change and goes cold on the way back. A human's chestplate covers it.
+- **Grab** 3 ticks (inside the wind-up, no move waits for it), **held** 60 ticks after the last chain move ends, **wound on** 18 ticks. A new
+  chain move starts the three seconds again; one that comes halfway through the wind takes the chain from where it is.
+- **Counts as a chain move**: the combo, the hook and what follows it, the Cyclone, the Guard, the lash and drag on a ride. Judgement Day's
+  chains come out of the ground and are not his.
+- **State**: `chainHold`, `chainAt` and `chainFrom` in `GhostRiderState`, run by `GhostRiderChainWear`; only their edges are synced. Death,
+  logout, respawn, another dimension, the pillar and changing back put it on him at once.
+- **Code**: `GhostRiderWornChain` (the winding, in body space, and `Rope`, the weighted length in his fist, which drags on the ground),
+  `GhostRiderChainRenderer.loose` (from his body to his fist and on into the move), `GhostRiderMovePose.carry` and `grab`.
+- No damage, cost, cooldown or key changed. His HUD bars are in the **Meter** style (they were Hairline).
 
 ### The skin and the transformation
 

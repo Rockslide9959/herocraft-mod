@@ -121,6 +121,7 @@ public final class GhostRider {
 	}
 
 	static void save(ServerPlayer player, GhostRiderState state) {
+		GhostRiderChainWear.onSave(state, player.level().getGameTime());
 		player.setAttached(ModAttachments.GHOST_RIDER_STATE, state);
 	}
 
@@ -470,6 +471,8 @@ public final class GhostRider {
 		GhostRiderState n = s.copy();
 		n.pillarUntil = now + GhostRiderConfig.PILLAR_TICKS;
 		n.clearMoves();
+		n.animId = GhostRiderState.ANIM_NONE;
+		n.clearChain();
 		save(player, n);
 		GhostRiderAbilities.clear(player);
 		player.stopRiding();
@@ -765,6 +768,11 @@ public final class GhostRider {
 			}
 		}
 		GhostRiderAbilities.tick(player);
+		if (GhostRiderChainWear.due(state(player), now)) {
+			GhostRiderState n = state(player).copy();
+			GhostRiderChainWear.advance(n, now);
+			save(player, n);
+		}
 	}
 
 	private static void tickResources(ServerPlayer player, GhostRiderState s, long now) {
@@ -885,6 +893,7 @@ public final class GhostRider {
 		long now = player.level().getGameTime();
 		GhostRiderState n = s.copy();
 		n.clearMoves();
+		n.clearChain();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.formChangeAt = 0L;
 		n.hellfire = Float.isNaN(n.hellfire) ? 0f : Math.max(0f, Math.min(GhostRiderConfig.HELLFIRE_MAX, n.hellfire));
@@ -907,6 +916,7 @@ public final class GhostRider {
 		n.transformed = false;
 		n.formChangeAt = 0L;
 		n.clearMoves();
+		n.clearChain();
 		n.animId = GhostRiderState.ANIM_NONE;
 		n.hellfire = Math.max(n.hellfire, GhostRiderConfig.HELLFIRE_MAX * 0.5f);
 		n.vengeance = 0f;
@@ -926,9 +936,13 @@ public final class GhostRider {
 		forget(player.getUUID());
 		GhostRiderState s = player.getAttachedOrElse(ModAttachments.GHOST_RIDER_STATE, null);
 		boolean midChange = s != null && s.formChangeAt > 0L && player.level().getGameTime() - s.formChangeAt < GhostRiderConfig.TRANSFORM_TICKS;
-		if (s != null && s.hasPower && (s.anyMove() || midChange)) {
+		if (s != null && s.hasPower && (s.anyMove() || midChange || s.chainHold != 0L)) {
 			GhostRiderState n = s.copy();
 			n.clearMoves();
+			n.clearChain();
+			if (GhostRiderChainWear.moveTicks(n.animId) > 0) {
+				n.animId = GhostRiderState.ANIM_NONE;
+			}
 			if (midChange) { // v0.18.11: never left half changed -- he comes out of it in the form he was changing into
 				n.formChangeAt = 0L;
 				n.animId = GhostRiderState.ANIM_NONE;
