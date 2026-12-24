@@ -120,6 +120,7 @@ public final class KryptonianDamage {
 		if (KryptonianCombat.isAbilityHit() || dealt <= 0f || !source.is(DamageTypes.PLAYER_ATTACK) || source.getDirectEntity() != attacker) {
 			return;
 		}
+		KryptonianFeats.shatter(attacker, target); // v0.18.11: his bare fists break the ice too
 		if (!KryptonianCombat.isBoss(target)) {
 			double kb = attacker.isSprinting() ? KryptonianConfig.SPRINT_PUNCH_KNOCKBACK : KryptonianConfig.PUNCH_KNOCKBACK;
 			AbilityHelpers.knockbackFrom(target, attacker.position(), kb);

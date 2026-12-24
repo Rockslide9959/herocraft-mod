@@ -79,11 +79,15 @@ public final class KryptonianAbilityManager {
 		if (!freshPress(player, slot, pressed)) {
 			return;
 		}
-		if (pressed && KryptonianMoves.busy(player)) {
+		if (pressed && (KryptonianMoves.busy(player) || KryptonianFeats.busy(player))) {
 			return; // v0.18.11: mid flying punch, mid pass or mid slam -- his body is spoken for
 		}
 		boolean shift = player.isShiftKeyDown();
 		boolean holding = KryptonianAbilities.holding(player);
+		if (pressed && KryptonianFeats.hasChunk(player) && (slot == AbilitySlot.SLOT_6 || shift && (slot == AbilitySlot.SLOT_1
+				|| slot == AbilitySlot.SLOT_2 || slot == AbilitySlot.SLOT_4))) {
+			KryptonianFeats.dropChunk(player); // v0.18.11: a move that needs both hands
+		}
 		switch (slot) {
 			case SLOT_1 -> {
 				// v0.18.11: tap = the combo, hold = a charged punch, in flight = a flying punch, holding someone = blows
@@ -107,9 +111,11 @@ public final class KryptonianAbilityManager {
 				}
 			}
 			case SLOT_3 -> {
-				if (pressed) {
+				if (!pressed) {
+					KryptonianFeats.releaseLaunch(player);
+				} else {
 					if (shift) {
-						KryptonianAbilities.skyLaunch(player);
+						KryptonianFeats.pressLaunch(player); // v0.18.11: tap = Sky Launch, hold = Moonshot
 					} else if (holding) {
 						KryptonianMoves.carrySlam(player);
 					} else if (!Kryptonian.isFlying(player)) { // v0.18.2: in flight X is empty (the boost is a double press of Sprint)
@@ -119,11 +125,11 @@ public final class KryptonianAbilityManager {
 			}
 			case SLOT_4 -> {
 				if (!pressed) {
-					KryptonianAbilities.stopFreezeBreath(player);
+					KryptonianFeats.releaseBreath(player);
 				} else if (shift) {
 					KryptonianAbilities.solarFlare(player);
 				} else {
-					KryptonianAbilities.startFreezeBreath(player);
+					KryptonianFeats.pressBreath(player); // v0.18.11: tap = gust, hold = Freeze Breath
 				}
 			}
 			case SLOT_5 -> {
@@ -135,6 +141,12 @@ public final class KryptonianAbilityManager {
 							KryptonianAbilities.setDown(player); // v0.14.16: gently, no throw, no damage
 						} else {
 							KryptonianAbilities.throwHeld(player);
+						}
+					} else if (KryptonianFeats.hasChunk(player)) {
+						if (shift) {
+							KryptonianFeats.dropChunk(player);
+						} else {
+							KryptonianFeats.throwChunk(player);
 						}
 					} else if (shift) {
 						KryptonianAbilities.pickUp(player);
@@ -165,7 +177,7 @@ public final class KryptonianAbilityManager {
 			case SLOT_1 -> new String[] { KryptonianAbilities.PUNCH, KryptonianAbilities.THUNDERCLAP };
 			case SLOT_2 -> new String[] { KryptonianAbilities.HEAT_VISION, KryptonianAbilities.GROUND_SLAM };
 			case SLOT_3 -> new String[] { KryptonianAbilities.SUPER_DASH, KryptonianAbilities.SKY_LAUNCH };
-			case SLOT_4 -> new String[] { KryptonianAbilities.FREEZE_BREATH, KryptonianAbilities.SOLAR_FLARE };
+			case SLOT_4 -> new String[] { KryptonianAbilities.GUST, KryptonianAbilities.SOLAR_FLARE };
 			case SLOT_5 -> new String[] { KryptonianAbilities.XRAY, KryptonianAbilities.SUPER_GRAB };
 			case SLOT_6 -> new String[] { KryptonianAbilities.BARRAGE, KryptonianAbilities.METEOR_STRIKE };
 			default -> new String[0];
@@ -178,7 +190,14 @@ public final class KryptonianAbilityManager {
 	 */
 	public static String[] idsFor(net.minecraft.world.entity.player.Player player, AbilitySlot slot) {
 		var s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
-		if (s != null && s.heldId >= 0) {
+		if (s != null && s.heldId >= 0 && s.heldChunk) {
+			if (slot == AbilitySlot.SLOT_1) {
+				return new String[] { KryptonianAbilities.CHUNK_THROW, KryptonianAbilities.THUNDERCLAP };
+			}
+			if (slot == AbilitySlot.SLOT_5) {
+				return new String[] { KryptonianAbilities.CHUNK_THROW, KryptonianAbilities.CHUNK_DROP };
+			}
+		} else if (s != null && s.heldId >= 0) {
 			switch (slot) {
 				case SLOT_1 -> {
 					return new String[] { KryptonianAbilities.PUMMEL };
@@ -195,6 +214,8 @@ public final class KryptonianAbilityManager {
 				default -> {
 				}
 			}
+		} else if (s != null && s.heatVision && slot == AbilitySlot.SLOT_1) {
+			return new String[] { KryptonianAbilities.HEAT_SWEEP, KryptonianAbilities.THUNDERCLAP };
 		} else if (s != null && s.flying) {
 			if (slot == AbilitySlot.SLOT_1) {
 				return new String[] { KryptonianAbilities.FLYING_PUNCH, KryptonianAbilities.THUNDERCLAP };
@@ -211,7 +232,13 @@ public final class KryptonianAbilityManager {
 		var s = player.getAttachedOrElse(ModAttachments.KRYPTONIAN_STATE, null);
 		boolean full = s != null && s.heldId >= 0;
 		return slot == AbilitySlot.SLOT_1 && !full && (s == null || !s.flying) ? KryptonianAbilities.CHARGED_PUNCH
-				: slot == AbilitySlot.SLOT_5 && !full ? KryptonianAbilities.SUPER_SPEED : null;
+				: slot == AbilitySlot.SLOT_5 && !full ? KryptonianAbilities.SUPER_SPEED
+				: slot == AbilitySlot.SLOT_4 ? KryptonianAbilities.FREEZE_BREATH : null;
+	}
+
+	/** v0.18.11: the move on Shift + a held key (its tap being [1] of {@link #idsFor}), or null. */
+	public static String shiftHoldId(AbilitySlot slot) {
+		return slot == AbilitySlot.SLOT_3 ? KryptonianAbilities.MOONSHOT : null;
 	}
 
 	public static int maxCooldown(String id) {
@@ -222,6 +249,10 @@ public final class KryptonianAbilityManager {
 			case KryptonianAbilities.SUPER_SPEED -> KryptonianConfig.SUPER_SPEED_TICKS + KryptonianConfig.SUPER_SPEED_COOLDOWN;
 			case KryptonianAbilities.FACE_BLAST -> KryptonianConfig.FACE_BLAST_COOLDOWN;
 			case KryptonianAbilities.CARRY_SLAM -> KryptonianConfig.CARRY_SLAM_COOLDOWN;
+			case KryptonianAbilities.GUST -> KryptonianConfig.GUST_COOLDOWN;
+			case KryptonianAbilities.HEAT_SWEEP -> KryptonianConfig.SWEEP_COOLDOWN;
+			case KryptonianAbilities.GROUND_CHUNK -> KryptonianConfig.CHUNK_COOLDOWN;
+			case KryptonianAbilities.MOONSHOT -> KryptonianConfig.MOON_COOLDOWN;
 			case KryptonianAbilities.PUNCH -> KryptonianConfig.PUNCH_COOLDOWN;
 			case KryptonianAbilities.HEAT_VISION -> KryptonianConfig.HEAT_COOLDOWN;
 			case KryptonianAbilities.FREEZE_BREATH -> KryptonianConfig.BREATH_COOLDOWN;
@@ -247,6 +278,10 @@ public final class KryptonianAbilityManager {
 			case KryptonianAbilities.PUMMEL -> KryptonianConfig.PUMMEL_COST;
 			case KryptonianAbilities.FACE_BLAST -> KryptonianConfig.FACE_BLAST_COST;
 			case KryptonianAbilities.CARRY_SLAM -> KryptonianConfig.CARRY_SLAM_COST;
+			case KryptonianAbilities.GUST -> KryptonianConfig.GUST_COST;
+			case KryptonianAbilities.HEAT_SWEEP -> KryptonianConfig.SWEEP_COST;
+			case KryptonianAbilities.GROUND_CHUNK -> KryptonianConfig.CHUNK_COST;
+			case KryptonianAbilities.MOONSHOT -> KryptonianConfig.MOON_COST;
 			case KryptonianAbilities.PUNCH -> KryptonianConfig.PUNCH_COST;
 			case KryptonianAbilities.HEAT_VISION -> KryptonianConfig.HEAT_COST_PER_SECOND;
 			case KryptonianAbilities.FREEZE_BREATH -> KryptonianConfig.BREATH_COST_PER_SECOND;
