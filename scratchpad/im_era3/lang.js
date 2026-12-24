@@ -114,7 +114,30 @@ Object.assign(ADD,names('mark_14','XIV','Starbound'),{
 });
 for(const [k,v] of Object.entries({no_sky:'The Orbital Lance needs open sky above the target',no_charge:'No Blink charge ready',no_room:'No room there',point_set:'Slingshot Point set: press again within %s s to snap back',
  point_far:'Slingshot Point out of reach (over %s blocks)',point_gone:'Slingshot Point faded',marked:'Star Mark: %s'})) ADD['message.projecthero.ironman.e3mk14.'+k]=v;
-const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16},mark_13:{x:'im13',r:17,c:20,b:11,a:24,u:17},mark_14:{x:'im14',r:18,c:21,b:12,a:21,u:20}};
+// ---- Mk XV Legion Command
+Object.assign(ADD,names('mark_15','XV','Legion Command'),{
+'screen.projecthero.ironman_comic.special.mark_15':'The field commander: up to three of your parked suits fight on your orders',
+'projecthero.guide.iron_man.step.mark_15':'Develop the Mk XV Legion Command (an AI Core in every piece, a Nether Star in the chest)',
+'projecthero.guide.iron_man.mark_15.body':'The LEGION COMMAND armour, the end of the Sentry Age: leave your other suits in Sentry Mode, and the nearest three (Mk VI, VII, VIII, IX, XI, XII, XIII and XIV) take your orders.',
+[O+'e3mk15_commanders_blow']:"Commander's Blow",[G+'e3mk15_commanders_blow']:'A heavy punch at the target you look at (6 blocks): 28 damage. Up to three of your suits within 48 blocks attack it too, for 10 s.',
+[O+'e3mk15_house_party']:'House Party',[G+'e3mk15_house_party']:'You and up to three of your suits fire at one spot (48 blocks): 30 damage within 5 blocks, plus 15 for each suit with a clear shot.',
+[O+'e3mk15_vanguard_dash']:'Vanguard Dash',[G+'e3mk15_vanguard_dash']:'Dash 14 blocks on a trail of repulsor fire: 20 damage to every enemy you pass.',
+[O+'e3mk15_trade_places']:'Trade Places',[G+'e3mk15_trade_places']:'Swap places with the parked suit you look at, or your nearest one, up to 64 blocks away.',
+[O+'e3mk15_order']:'Order',[G+'e3mk15_order']:'Tap C to order up to three parked suits within 48 blocks. On an enemy: attack it. On the ground: go there and hold. Looking up: regroup on you, and once more to send them back to their posts. Each led suit costs you 2 energy a second.',
+[O+'e3mk15_reactor_overload']:cur[O+'e3mk11_reactor_overload'],[G+'e3mk15_reactor_overload']:cur[G+'e3mk11_reactor_overload'],
+[P+'move.mark_15_sentry.desc']:'Hold Shift+C for half a second: you step out and the Legion Command fights beside you with a Repulsor Blast (20 every 1.5 s). Whatever it fights, up to three of your parked suits within 48 blocks attack too, then return to their posts. Each costs it 2 energy a second.',
+[P+'mark_15.lore']:'The LEGION COMMAND armour, made to lead the others. It wears the Mk VI body for now.',
+[P+'mark_15.passive']:'COMMAND LINK: suits you lead do 25%% more damage and use half the energy while they are within 48 blocks of you. Each one costs you 2 energy a second. Alone, it has no bonus at all.',
+[P+'mark_15.obtain']:'Fabricate it at the Stark Workbench (Era III tab) with a Mk XV Legion Command Blueprint, which unlocks once the whole Mk XIV Starbound is built (Arc Reactor Mk3, an AI Core in every piece, a Nether Star in the chest).',
+[P+'mark_15.wear']:cur[P+'mark_11.wear'],
+[P+'mark_15.tips']:'Park three charged suits first, then put this one on. Look up and tap C to gather them, tap C on a boss to send them in, and save House Party for when all three have a clear shot. Trade Places gets you out of a corner.',
+'projecthero.jei.ironman_mark_15':"Mk XV Legion Command armour: the field commander. Repulsor Blast 20, hold R for 22 + 22, Shift+R a 10-shot Barrage (13 each), G Commander's Blow 28, Shift+G House Party (30, plus 15 a suit), Z Arm Rocket 23, Shift+Z a vented Unibeam (20 every 0.5 s), X Vanguard Dash 20, Shift+X Trade Places, C Order.",
+'projecthero.jei.ironman_mark_15.sentry':'Hold Shift+C: Sentry Mode. It fights beside you and sends up to three of your parked suits at the same target.',
+'hud.projecthero.ironman.e3.mark_15.6':'x%s',
+});
+for(const [k,v] of Object.entries({attack:'%s suits: attack %s',hold:'%s suits: go there and hold',regroup:'%s suits: regroup on you',stand_down:'%s suits: back to their posts',no_suits:'No powered suit of yours in reach',
+ no_room:'No room to swap there',order_where:'Look at an enemy, the ground, or straight up',party:'House Party: you and %s suits',link_lost:'Reactor empty: Command Link lost'})) ADD['message.projecthero.ironman.e3mk15.'+k]=v;
+const suits={mark_11:{x:'im11',r:18,c:20,b:12,a:22,u:18},mark_12:{x:'im12',r:16,c:19,b:10,a:19,u:16},mark_13:{x:'im13',r:17,c:20,b:11,a:24,u:17},mark_14:{x:'im14',r:18,c:21,b:12,a:21,u:20},mark_15:{x:'im15',r:20,c:22,b:13,a:23,u:20}};
 for(const s in suits){const d=suits[s]; for(const k of ['repulsor','charged','barrage','arm_rocket','unibeam','weapon','wheel']){ ADD[O+d.x+'_'+k]=cur[O+'im7_'+k];
  let g=cur[G+'im7_'+k]; g=k==='repulsor'?g.replace(', 17 to',', '+d.r+' to'):k==='charged'?g.replace('19 each (38',d.c+' each ('+2*d.c):k==='barrage'?g.replace('12 each',d.b+' each'):k==='arm_rocket'?g.replace(/: 20 to/,': '+d.a+' to'):k==='unibeam'?g.replace('then 17 every','then '+d.u+' every'):g; ADD[G+d.x+'_'+k]=g; }}
 const CHANGE={'message.projecthero.ironman.sentry.drained':'Sentry suit out of energy -- powered down'};

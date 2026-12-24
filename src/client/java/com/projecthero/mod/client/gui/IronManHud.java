@@ -1045,6 +1045,11 @@ public final class IronManHud {
 			s.g.drawString(font, e, -font.width(e) / 2, 0, VanillaHud.GOLD, true);
 			s.g.pose().popPose();
 		} else {
+			// v0.18.11 Era III: a count on the C cell (the suits the Legion Command leads)
+			long led = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) : 0L;
+			if (led > 0L && !offline) {
+				cellTag(s, font, i, Component.translatable("hud.projecthero.ironman.e3." + suitId + ".6", led).getString());
+			}
 			// v0.17.7 (user): the Mk I's C -- tap = Smoke Screen, hold 1 s = Reactor Overload; the overload's own cooldown rides on
 			// the cell's lower bar
 			boolean mk1 = "mark_1".equals(suitId);

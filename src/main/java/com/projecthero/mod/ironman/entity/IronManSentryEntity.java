@@ -332,6 +332,13 @@ public class IronManSentryEntity extends Entity {
 	private int jobCooldown;
 	/** v0.18.11: where a suit in Stay was left -- what the Leviathan swims round and the Starbound hovers over. */
 	private Vec3 post;
+	/** v0.18.11: what the Mk XV Legion Command told this suit to do; null = its own mode. Never saved. */
+	private com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command command;
+	/** Near enough to its commander for the Command Link. */
+	private boolean linked;
+	/** Its order is over: on the way back to its post. */
+	private boolean returning;
+	private int returnTicks;
 	/** v0.16.7 (user) Era II: standing in a Hulkbuster drop crate (plain right-click steps in, no auto-defend). */
 	private boolean crated;
 	/** v0.16.7 (user): game time a wrecked Hulkbuster reboots at (0 = not wrecked); saved as ticks left. */
@@ -784,6 +791,8 @@ public class IronManSentryEntity extends Entity {
 		setEnergy(reactor - IronManEnergy.capacity(suitId()) * cost);
 		calledIn = true;
 		calledMode = mode();
+		command = null;
+		returning = false;
 		target = null;
 		clearLight();
 		setOpen(false);
@@ -822,13 +831,18 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		float cap = IronManEnergy.capacity(suitId());
-		if (asleep || mode() == REGULAR && quietTicks >= com.projecthero.mod.ironman.suit.EraThree.QUIET_TICKS) {
+		if (asleep || mode() == REGULAR && command == null && quietTicks >= com.projecthero.mod.ironman.suit.EraThree.QUIET_TICKS) {
 			boolean was = asleep;
 			if (reactor < cap) {
 				setEnergy(reactor + cap * com.projecthero.mod.ironman.suit.EraThree.QUIET_REGEN);
 			}
 			if (was && !asleep) {
 				IronManSounds.play(this, IronManSounds.POWER_UP, 0.8f, 1.0f);
+			}
+		} else if (owner != null && command != null) { // v0.18.11: led by the Legion Command, at half the cost in its link
+			setEnergy(reactor - cap * com.projecthero.mod.ironman.suit.EraThree.FOLLOW_DRAIN * (linked ? com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LINK_ENERGY : 1f));
+			if (asleep) {
+				ranDry(owner);
 			}
 		} else if (owner != null && mode() != REGULAR) {
 			setEnergy(reactor - cap * (mode() == FOLLOW ? com.projecthero.mod.ironman.suit.EraThree.FOLLOW_DRAIN : com.projecthero.mod.ironman.suit.EraThree.DEFENSE_DRAIN));
@@ -962,6 +976,8 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.17.7 (user): the next mode (Sneak + right-click, or the Centurion's unsuited C), with its name on the action bar. */
 	public void cycleMode(ServerPlayer owner) {
+		command = null; // v0.18.11: a mode picked by hand ends the Legion Command's order
+		returning = false;
 		setMode(mode() + 1);
 		endAuto(); // the owner picked a mode: no going back to the pre-fight one
 		target = null;
@@ -1564,6 +1580,9 @@ public class IronManSentryEntity extends Entity {
 		if (eraThree()) {
 			tickReactor(owner); // v0.18.11
 		}
+		if (command != null && (!powered() || owner == null)) {
+			setCommand(null); // v0.18.11
+		}
 		if (!powered()) {
 			target = null;
 			clearLight();
@@ -1579,9 +1598,10 @@ public class IronManSentryEntity extends Entity {
 			autoDefend(level, owner); // v0.16.7 (user): a crated Hulkbuster stays put in its crate; v0.17.7: the Centurion's owner picks
 		}
 		int mode = mode();
-		if (owner != null && mode != REGULAR && !eraThree()) {
+		if (owner != null && (mode != REGULAR || command != null) && !eraThree()) {
 			// v0.15.15: Follow / Defensive cost energy every second they run
-			float drain = IronManEnergy.capacity(suitId()) * drainPerSecond(mode) / 20f;
+			float drain = IronManEnergy.capacity(suitId()) * drainPerSecond(command != null ? FOLLOW : mode) / 20f
+					* (command != null && linked ? com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LINK_ENERGY : 1f);
 			setEnergy(energy - drain);
 			if (energy <= 0f) {
 				setMode(REGULAR);
@@ -2373,7 +2393,8 @@ public class IronManSentryEntity extends Entity {
 	private void tickCenturion(ServerLevel level, ServerPlayer owner, int mode) {
 		if (mode != REGULAR) {
 			post = null;
-		} else if (post == null || post.distanceToSqr(position()) > 64 * 64) {
+			returning = false;
+		} else if (post == null || command == null && !returning && post.distanceToSqr(position()) > 64 * 64) {
 			post = position();
 		}
 		if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && tickCount % 5 == 0) {
@@ -2392,6 +2413,21 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		boolean retarget = target == null || !target.isAlive() || tickCount % RETARGET_TICKS == 0;
+		if (command != null) {
+			runCommand(level, owner, retarget); // v0.18.11: the Legion Command's order comes before its own mode
+			return;
+		}
+		if (returning) {
+			target = null;
+			if (goTo(post, null)) {
+				returning = false;
+			} else if (++returnTicks > 300) { // walled off: it is simply back
+				moveTo(post.x, post.y, post.z, getYRot(), 0f);
+				returning = false;
+				flying = false;
+			}
+			return;
+		}
 		if (wraith && tickCount % com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SCOUT_EVERY == 0) {
 			com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryScout(this, owner);
 		}
@@ -2430,14 +2466,180 @@ public class IronManSentryEntity extends Entity {
 			jobCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COOLDOWN_TICKS;
 			spend(owner, com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COST);
 		}
-		if (target != null) {
-			com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = true;
-			try {
-				engageCenturion(level, owner, target);
-			} finally {
-				com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = false;
+		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId())) { // v0.18.11: the field commander sends the parked suits near it at the same target
+			float cost = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.sentryCommand(this, owner, target);
+			if (cost > 0f) {
+				setEnergy(reactor - cost);
+				if (asleep) {
+					ranDry(owner);
+					return;
+				}
 			}
 		}
+		if (target != null) {
+			fireAt(level, owner, 1f);
+		}
+	}
+
+	private void fireAt(ServerLevel level, ServerPlayer owner, float link) {
+		com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = true;
+		com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor = link;
+		try {
+			engageCenturion(level, owner, target);
+		} finally {
+			com.projecthero.mod.ironman.ability.era1.EraThreeCommon.sentryActing = false;
+			com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor = 1f;
+		}
+	}
+
+	// ------------------------------------------------------------------ v0.18.11: led by the Mk XV Legion Command (EraThreeLegion)
+
+	public com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command command() {
+		return command;
+	}
+
+	/** A new order, or null: back to its own mode (and, in Stay, to its post). */
+	public void setCommand(com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command c) {
+		if (c == null && command != null && mode() == REGULAR && post != null) {
+			returning = true;
+			returnTicks = 0;
+		} else if (c != null) {
+			returning = false;
+		}
+		command = c;
+		linked = false;
+		target = null;
+		stuckTicks = 0;
+	}
+
+	/** On its way back to its post after an order. */
+	public boolean returning() {
+		return returning;
+	}
+
+	/** House Party: turn to the spot. */
+	public void aimAt(Vec3 at) {
+		faceTowards(at);
+	}
+
+	/** House Party: this suit's part of it (the commander's fire does the damage). */
+	public void partyShot(ServerPlayer owner, Vec3 at) {
+		faceTowards(at);
+		shotsFired++;
+		getEntityData().set(SHOTS, getEntityData().get(SHOTS) + 1);
+		firePose = FIRE_POSE_TICKS;
+		getEntityData().set(FIRING, true);
+		IronManSounds.play(this, IronManSounds.REPULSOR_BLAST, 1.0f, 0.8f);
+		if (eraThree()) {
+			spend(owner, com.projecthero.mod.ironman.suit.EraThree.SHOT_COST);
+		}
+	}
+
+	/** Trade Places: it stands here now. */
+	public void tradeTo(Vec3 at) {
+		moveTo(at.x, at.y, at.z, getYRot(), 0f);
+		setDeltaMovement(Vec3.ZERO);
+		returning = false;
+		if (mode() == REGULAR) {
+			post = at;
+		}
+		if (command != null && command.kind() == com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Kind.HOLD) {
+			command = new com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command(command.kind(), command.by(), null, at, command.slot(), 0L, null);
+		}
+	}
+
+	private void runCommand(ServerLevel level, ServerPlayer owner, boolean retarget) {
+		Entity chief = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.commander(this, owner);
+		boolean regroup = command.kind() == com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Kind.REGROUP;
+		if (chief == null || !regroup && distanceTo(chief) > com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LOST_RANGE) {
+			setCommand(null);
+			return;
+		}
+		linked = distanceTo(chief) <= com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LINK_RANGE;
+		switch (command.kind()) {
+			case ATTACK -> {
+				LivingEntity t = level.getEntity(command.target()) instanceof LivingEntity e && e.isAlive() && HeroTargets.canHarm(owner, e) ? e : null;
+				if (t == null || command.until() > 0L && level.getGameTime() > command.until()) {
+					// a brief attack hands back what it was doing; an ordered one regroups
+					setCommand(command.until() > 0L ? command.before()
+							: new com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command(com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Kind.REGROUP, command.by(), null, null, command.slot(), 0L, null));
+					return;
+				}
+				target = t;
+				boolean sees = canSee(level, t);
+				if (sees && !flying && distanceTo(t) <= 11.0) {
+					walk(Vec3.ZERO); // near enough: it stands and fires
+				} else if (!sees && distanceTo(t) <= 11.0) {
+					flyTowards(t.position().add(0, 3.5, 0), 0.8); // up and over what hides it
+				} else {
+					Vec3 stand = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.standoff(chief, t, command.slot());
+					Vec3 ground = com.projecthero.mod.ironman.ability.EraOneMk34Access.groundAt(owner, stand.add(0, 1.0, 0));
+					if (t.getY() - ground.y > 6.0) {
+						flyTowards(stand, 1.2); // it fights a flier in the air
+					} else {
+						goTo(ground, t.position());
+					}
+				}
+			}
+			case HOLD -> {
+				if (retarget || distanceTo(target) > stayRange()) {
+					target = pickStayTarget(level, owner);
+				}
+				goTo(command.at(), null);
+			}
+			case REGROUP -> {
+				if (retarget) {
+					target = pickGuardTarget(level, owner);
+				}
+				if (distanceTo(owner) > TELEPORT_RANGE) {
+					teleportNear(level, owner);
+					return;
+				}
+				Vec3 spot = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.formation(owner, command.slot());
+				if (!owner.onGround() && !owner.isInWater()) {
+					flyTowards(spot, Math.min(2.4, 0.35 + spot.distanceTo(position()) * 0.12));
+				} else {
+					goTo(com.projecthero.mod.ironman.ability.EraOneMk34Access.groundAt(owner, spot.add(0, 0.8, 0)), target == null ? owner.getEyePosition().add(owner.getLookAngle().scale(20)) : null);
+				}
+			}
+		}
+		if (target != null) {
+			fireAt(level, owner, linked ? com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LINK_DAMAGE : 1f);
+		}
+	}
+
+	/** Walk (a short way on the level) or fly to stand at {@code spot}; true once it is there. */
+	private boolean goTo(Vec3 spot, Vec3 face) {
+		Vec3 d = spot.subtract(position());
+		double h = d.horizontalDistance();
+		if (!flying) {
+			if (h < 1.0 && Math.abs(d.y) < 1.6) {
+				walk(Vec3.ZERO);
+				stuckTicks = 0;
+				if (target == null && face != null) {
+					faceTowards(face);
+				}
+				return true;
+			}
+			if (h < 8.0 && Math.abs(d.y) < 1.6 && stuckTicks <= STUCK_TICKS) {
+				Vec3 was = position();
+				walk(d.multiply(1, 0, 1).normalize().scale(WALK_SPEED * 1.3));
+				stuckTicks = position().distanceToSqr(was) < 0.0016 ? stuckTicks + 1 : 0;
+				if (target == null) {
+					faceTowards(spot);
+				}
+				return false;
+			}
+		}
+		if (h < 1.0) {
+			if (settle(spot, face)) {
+				stuckTicks = 0;
+				return true;
+			}
+			return false;
+		}
+		flyTowards(spot.add(0, Math.min(3.0, 0.6 + h * 0.12), 0), Math.min(1.3, 0.4 + d.length() * 0.07));
+		return false;
 	}
 
 	/**
@@ -2563,7 +2765,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11 Era III: pay a share of the full charge; the last of it sends the suit dark. */
 	private void spend(ServerPlayer owner, float share) {
-		setEnergy(reactor - IronManEnergy.capacity(suitId()) * share);
+		setEnergy(reactor - IronManEnergy.capacity(suitId()) * share * (command != null && linked ? com.projecthero.mod.ironman.ability.era1.EraThreeLegion.LINK_ENERGY : 1f));
 		if (asleep) {
 			ranDry(owner);
 		}
@@ -2701,7 +2903,7 @@ public class IronManSentryEntity extends Entity {
 				boltCooldown = com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.SENTRY_ROCKET_TICKS;
 				IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.9f, 1.3f);
 			} else {
-				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.launchBolt(owner, origin, look, 1f, t); // homes on its target
+				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.launchBolt(owner, origin, look, com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor, t); // homes on its target
 				boltCooldown = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_BOLT_TICKS;
 				IronManSounds.play(this, IronManSounds.REPULSOR_CHARGE, 0.7f, 1.6f);
 			}
@@ -2881,7 +3083,7 @@ public class IronManSentryEntity extends Entity {
 		IronManSuit suit = suit();
 		pay(PUNCH_ENERGY * (suit == null ? 1f : suit.energyCostMultiplier()));
 		fireCooldown = PUNCH_COOLDOWN;
-		float damage = 6.0f + (suit == null ? 0f : suit.strengthBonus());
+		float damage = (6.0f + (suit == null ? 0f : suit.strengthBonus())) * com.projecthero.mod.ironman.ability.era1.EraThreeCommon.linkFactor;
 		if (AbilityHelpers.hurt(owner, t, damage)) {
 			AbilityHelpers.knockbackFrom(t, position(), 0.8);
 		}
@@ -3440,6 +3642,7 @@ public class IronManSentryEntity extends Entity {
 		setOpen(tag.getBoolean("Open"));
 		crated = tag.getBoolean("Crated");
 		post = tag.contains("PostY") ? new Vec3(tag.getDouble("PostX"), tag.getDouble("PostY"), tag.getDouble("PostZ")) : null; // v0.18.11
+		returning = post != null && tag.getBoolean("Returning");
 		int wreckLeft = tag.getInt("WreckTicks"); // v0.16.7 (user)
 		wreckUntil = wreckLeft > 0 ? level().getGameTime() + wreckLeft : 0L;
 		getEntityData().set(WRECKED, wreckLeft > 0);
@@ -3476,6 +3679,7 @@ public class IronManSentryEntity extends Entity {
 		tag.putInt("Mode", prevMode >= 0 ? prevMode : mode()); // v0.15.15: an auto-defend saves the mode it came from
 		tag.putBoolean("Open", isOpen());
 		tag.putBoolean("Crated", crated);
+		tag.putBoolean("Returning", returning || command != null && mode() == REGULAR); // v0.18.11: an order never outlives the session
 		if (post != null) { // v0.18.11
 			tag.putDouble("PostX", post.x);
 			tag.putDouble("PostY", post.y);

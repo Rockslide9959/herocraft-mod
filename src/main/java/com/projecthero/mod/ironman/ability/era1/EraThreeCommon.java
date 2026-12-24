@@ -40,6 +40,8 @@ public final class EraThreeCommon {
 	private static final Map<String, CKey> BY_MOVE = new HashMap<>();
 	/** True while a parked suit fires: its shots carry the owner's name but are not the owner's own attack. */
 	public static boolean sentryActing;
+	/** What a sentry suit's shot is worth right now: more while the Legion Command leads it ({@code EraThreeLegion.LINK_DAMAGE}). */
+	public static float linkFactor = 1f;
 
 	private static final class Held {
 		final String suit;
@@ -169,6 +171,7 @@ public final class EraThreeCommon {
 		EraThreeWraith.serverTick(server);
 		EraThreeLeviathan.serverTick(server);
 		EraThreeStarbound.serverTick(server);
+		EraThreeLegion.serverTick(server);
 		for (Iterator<Map.Entry<UUID, Held>> it = HELD.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<UUID, Held> e = it.next();
 			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
@@ -201,6 +204,7 @@ public final class EraThreeCommon {
 	public static void clearSessionState() {
 		HELD.clear();
 		sentryActing = false;
+		linkFactor = 1f;
 		EraThreeDash.clear();
 		EraThreeMarks.clear();
 		EraThreeWraith.clear();

@@ -179,3 +179,20 @@ suits and moves don't change.
 - Film: `node scratchpad/v01811/era3_harness.js install`, then `run/era3.flag` = out dir + suit id. Encode with `scratchpad/v01811/era3_film.js`.
 - Adding the next suit: a `Def` in `EraThree.SUITS`, an `ArmourySpec` row, a moves class with `EraThreeCommon.registerC`, its kit in `IronManComicKit`, its recipes, the
   mark in `scratchpad/im_era3/assets.js` and its text in `scratchpad/im_era3/lang.js`.
+
+## Build notes: Mk XII to XV (v0.18.11)
+
+All four are in, on the Mk VI look with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. Numbers are the constants at the top of each class.
+
+- **C call without Stark Gear is Era III only** (user, 2026-12-25: "New suits only"). Mk VI to IX keep needing Micro-Repeaters.
+- **Mk XII Wraith** (`EraThreeWraith`): a parked one is invisible; its owner and squad see a ghost of it. In Stay and Follow it only shoots what hit its owner.
+- **Mk XIII Leviathan** (`EraThreeLeviathan`, `TidalWallEntity`, `HydroTorpedoEntity`): the Tidal Wall leaves no water. In Stay it circles its post only while there is water there.
+- **Mk XIV Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): no height limit and hazard immune, like the Mk VIII. The lance stops at a roof's edge.
+  The parked suit comes down while its owner stands within 4 blocks of its post, so it can be used. Unmarked enemies are shot within 24 blocks of the post.
+- **Mk XV Legion Command** (`EraThreeLegion`): the order lives on each suit (`IronManSentryEntity.command`), is never saved, and overrides its own mode.
+  - Look up + C gathers the suits; a second time sends them back to their posts. Changing a suit's mode by hand also ends its order.
+  - An ordered attack ends in a regroup. The ones Commander's Blow or a parked Legion start last 10 s at most, then the suit goes back to what it did.
+  - A suit over 72 blocks from its commander drops out. A regrouping one catches up instead.
+  - House Party is one hit of 30 + 15 a suit, only for suits with a clear line. It gives no order.
+  - Recipe: one AI Core a piece, one Nether Star in the chest.
+- Recipes rise strictly in cost: cost tiers 8, 9, 10, 11, 12.

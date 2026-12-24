@@ -253,6 +253,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
 				110f, 9f, 10f, 0f));
+		// MARK 15 LEGION COMMAND: the biggest shield and arsenal of Era III
+		put(new Spec("mark_15", "im15",
+				20f, 10, 12f,
+				13f, s(8), 30f,
+				22f, s(3), 24f,
+				23f, s(6), 18f,
+				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
+				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
+				150f, 10f, 12f, 17f));
 	}
 
 	private ArmourySpec() {
