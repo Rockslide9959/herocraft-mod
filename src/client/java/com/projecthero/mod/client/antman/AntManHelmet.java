@@ -238,15 +238,17 @@ final class AntManHelmet {
 		nx /= len;
 		ny /= len;
 		nz /= len;
-		// both windings (the entity render types cull back faces, and a slice is seen from either side as it slides round)
+		// both windings (the entity render types cull back faces, and a slice is seen from either side as it slides round), both lit
+		// with the outward normal like vanilla's no-cull layers: an inward normal on the second copy lit it dark, and the two copies
+		// z-fought into dark dashes on the hat's top
 		vert(last, vc, a, (u(face, p0) + uOff) / 64f, v(face, p0) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, nx, ny, nz);
 		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, nx, ny, nz);
-		vert(last, vc, a, (u(face, p0) + uOff) / 64f, v(face, p0) / 64f, color, light, overlay, -nx, -ny, -nz);
-		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, -nx, -ny, -nz);
-		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, -nx, -ny, -nz);
-		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, -nx, -ny, -nz);
+		vert(last, vc, a, (u(face, p0) + uOff) / 64f, v(face, p0) / 64f, color, light, overlay, nx, ny, nz);
+		vert(last, vc, c, (u(face, p2) + uOff) / 64f, v(face, p2) / 64f, color, light, overlay, nx, ny, nz);
+		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, nx, ny, nz);
+		vert(last, vc, b, (u(face, p1) + uOff) / 64f, v(face, p1) / 64f, color, light, overlay, nx, ny, nz);
 	}
 
 	private static void vert(PoseStack.Pose last, VertexConsumer vc, float[] p, float u, float v, int color, int light, int overlay, float nx, float ny,
