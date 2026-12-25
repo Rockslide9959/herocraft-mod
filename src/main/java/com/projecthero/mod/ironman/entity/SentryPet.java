@@ -14,13 +14,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.level.ClipContext;
@@ -41,7 +39,6 @@ final class SentryPet {
 	/** Its head turns this far from its body; and so long before a shot it stops to turn round. */
 	static final float NECK = 30f;
 	private static final int TURN_TICKS = 10;
-	private static final double BESIDE = 1.35;
 	/** The dog is nowhere to be found (its chunk still loading, or it is gone for good): this long, then home. */
 	private static final int LOST_TICKS = 200;
 
@@ -58,14 +55,15 @@ final class SentryPet {
 	SentryPet(IronManSentryEntity suit, UUID id) {
 		this.suit = suit;
 		this.id = id;
+		suit.setInvisible(false); // a parked Wraith is cloaked; it hides again once it stands guard
 	}
 
-	/** Which pets can wear one at all. (Another kind needs its own layer on the client; the rest is the same.) */
+	/** Which pets can wear one at all ({@link PetBody}; the client's plates for each are in {@code PetArmorPlates}). */
 	static boolean kind(Entity e) {
-		return e instanceof Wolf;
+		return PetBody.of(e) != null;
 	}
 
-	static boolean fits(TamableAnimal pet) {
+	static boolean fits(LivingEntity pet) {
 		return pet.isAlive() && !pet.isRemoved() && !pet.isBaby() && pet.getScale() > 0.8f && pet.getScale() < 1.2f;
 	}
 
@@ -98,7 +96,7 @@ final class SentryPet {
 		switch (suit.lendStage()) {
 			case IronManSentryEntity.LEND_FLY -> fly(level, owner, pet, t);
 			case IronManSentryEntity.LEND_PARTS -> {
-				if (owner == null || !fits((TamableAnimal) pet)) {
+				if (owner == null || !fits(pet)) {
 					suit.lendDone();
 				} else {
 					if (suit.partsDocking()) {
@@ -126,11 +124,15 @@ final class SentryPet {
 			case IronManSentryEntity.LEND_WORN -> worn(level, owner, pet);
 			default -> {
 				hold(pet);
+				if (suit.risingOffPet()) {
+					rise(level, pet, t);
+					return;
+				}
 				if (t % 4 == 1 && t < PetPlates.OFF_TICKS - 4) {
 					IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.5f, 1.0f + t * 0.01f);
 				}
 				if (t >= PetPlates.OFF_TICKS) {
-					shake(level, pet);
+					speak(pet);
 					suit.lendDone();
 				}
 			}
@@ -143,7 +145,7 @@ final class SentryPet {
 		suit.setStepper(pet, IronManSentryEntity.STEP_PET);
 		suit.lendStage(IronManSentryEntity.LEND_WORN);
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
-		shake(level, pet);
+		speak(pet);
 	}
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
@@ -162,7 +164,7 @@ final class SentryPet {
 		}
 		suit.noPhysics = true; // the last steps: down beside it
 		hold(pet);
-		if (spot.distanceTo(pet.position()) > BESIDE + 0.6) {
+		if (spot.distanceTo(pet.position()) > besideBy(pet) + 0.6) {
 			spot = beside(level, pet);
 		}
 		Vec3 step = spot.subtract(suit.position()).scale(0.3);
@@ -188,7 +190,11 @@ final class SentryPet {
 			suit.lendDone();
 			return;
 		}
-		if (suit.partsBack(pet)) {
+		// v0.18.11: with Micro-Repeaters it flies to its owner in parts, but back to its place it climbs off by itself (whom: PetClimbs)
+		if ((suit.recalling() || PetClimbs.of(pet) == null) && suit.partsBack(pet)) {
+			return;
+		}
+		if (climbOff((ServerLevel) suit.level(), pet)) {
 			return;
 		}
 		if (suit.lendStage() == IronManSentryEntity.LEND_WORN) {
@@ -203,9 +209,92 @@ final class SentryPet {
 		IronManSounds.play(suit, IronManSounds.RELEASE, 0.8f, 1.2f);
 	}
 
+	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken or has no room beside it. */
+	private boolean climbOff(ServerLevel level, LivingEntity pet) {
+		PetClimb.Points on = PetClimbs.of(pet);
+		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
+		if (at == null) {
+			return false;
+		}
+		suit.petTarget(null);
+		suit.noPhysics = false;
+		suit.moveTo(at.x, at.y, at.z, pet.yBodyRot, 0f);
+		suit.setYHeadRot(pet.yBodyRot);
+		suit.setStepper(pet, suit.recalling() ? IronManSentryEntity.STEP_PET_RISE_QUICK : IronManSentryEntity.STEP_PET_RISE);
+		suit.lendStage(IronManSentryEntity.LEND_OPEN);
+		IronManSounds.play(suit, IronManSounds.RELEASE, 0.6f, 1.2f);
+		return true;
+	}
+
+	/** Beside the dog, on the ground there: room to stand, and ground for the hand it gets up on. Level ground first, its right side first. */
+	private Vec3 climbSpot(ServerLevel level, LivingEntity pet, PetClimb.Points on) {
+		Vec3 best = null;
+		for (float side : new float[] { 1f, -1f }) {
+			Vec3 right = Vec3.directionFromRotation(0f, pet.yBodyRot + 90f).scale(side), fwd = Vec3.directionFromRotation(0f, pet.yBodyRot);
+			Vec3 at = ground(level, pet, pet.position().add(right.scale(on.beside())));
+			Vec3 hand = pet.position().add(right.scale(on.handSide())).add(fwd.scale(on.handFwd()));
+			hand = on.onBack() ? hand.add(0, on.back(), 0) : ground(level, pet, hand);
+			if (at == null || hand == null || !on.onBack() && Math.abs(hand.y - at.y) > 0.6
+					|| !level.noCollision(suit, suit.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at).deflate(0.02))
+					|| !level.noCollision(suit, new net.minecraft.world.phys.AABB(hand, hand.add(0, 1.0, 0)).inflate(0.11, 0, 0.11).move(0, 0.02, 0))) {
+				continue;
+			}
+			if (best == null || Math.abs(at.y - pet.getY()) + 0.1 < Math.abs(best.y - pet.getY())) {
+				best = at;
+			}
+		}
+		return best;
+	}
+
+	private Vec3 ground(ServerLevel level, LivingEntity pet, Vec3 at) {
+		var hit = level.clip(new ClipContext(at.add(0, 1.1, 0), at.add(0, -0.6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, pet));
+		return hit.getType() == HitResult.Type.MISS || hit.isInside() ? null : hit.getLocation();
+	}
+
+	/** The climb's sounds and sparks, and when it stands. */
+	private void rise(ServerLevel level, LivingEntity pet, int t) {
+		boolean quick = suit.stepKind() == IronManSentryEntity.STEP_PET_RISE_QUICK;
+		float c = PetClimb.clock(t, quick);
+		if (c < 34f && t % 3 == 1) { // plates letting go of the dog, and the ones before them shutting on the suit
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.35f, 1.1f + c * 0.008f);
+		}
+		if (c > 5f && c < PetClimb.WHOLE && t % 3 == 2) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.LOCK, 0.45f, 1.0f + c * 0.008f);
+		}
+		if (PetClimb.at(t, quick, 2f) || PetClimb.at(t, quick, PetClimb.PUSH)) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, quick ? 1.4f : 1.0f);
+		}
+		PetClimb.Points on = PetClimbs.of(pet);
+		if (PetClimb.at(t, quick, PetClimb.SLAM) && on != null) {
+			Vec3 out = suit.position().subtract(pet.position()).multiply(1, 0, 1).normalize();
+			Vec3 hand = pet.position().add(out.scale(on.handSide())).add(Vec3.directionFromRotation(0f, suit.getYRot()).scale(on.handFwd()));
+			Vec3 floor = on.onBack() ? hand.add(0, on.back(), 0) : ground(level, pet, hand);
+			hand = floor == null ? hand : floor;
+			var under = level.getBlockState(net.minecraft.core.BlockPos.containing(hand.add(0, -0.1, 0)));
+			if (!under.isAir() && !on.onBack()) {
+				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, under), hand.x, hand.y + 0.05, hand.z, 14, 0.15, 0.02, 0.15, 0.08);
+				level.playSound(null, hand.x, hand.y, hand.z, under.getSoundType().getHitSound(), SoundSource.NEUTRAL, 0.9f, 0.7f);
+			}
+			IronManSounds.play(suit, IronManSounds.POD_LAND, 0.35f, 1.5f);
+		}
+		if (PetClimb.at(t, quick, PetClimb.FACE)) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.FACEPLATE_SHUT, 0.9f, 1.0f);
+		}
+		if (PetClimb.at(t, quick, PetClimb.WHOLE)) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 1.0f);
+			speak(pet); // it is rid of the lot
+		}
+		if (PetClimb.at(t, quick, PetClimb.EYES)) {
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.REACTOR_ON, 0.6f, 1.2f);
+		}
+		if (t >= (quick ? PetClimb.QUICK_TICKS : PetClimb.TICKS)) {
+			suit.lendDone();
+		}
+	}
+
 	private void worn(ServerLevel level, ServerPlayer owner, LivingEntity pet) {
 		suit.follow(pet);
-		if (suit.calledBack() || suit.integrity() <= 0f || pet instanceof TamableAnimal a && !suit.ownerId().equals(a.getOwnerUUID())) {
+		if (suit.calledBack() || suit.integrity() <= 0f || PetBody.lost(suit.ownerId(), pet)) {
 			end();
 			return;
 		}
@@ -241,6 +330,11 @@ final class SentryPet {
 		if (pet == null || foe.isRemoved() || foe.level() != pet.level()) {
 			foe = null;
 			turning = faced = false;
+			return;
+		}
+		if (PetBody.steered(pet)) { // its rider's to turn: only the emitters swing round
+			turning = false;
+			faced = true;
 			return;
 		}
 		if (!turning) {
@@ -302,7 +396,7 @@ final class SentryPet {
 	}
 
 	private static Vec3 shoulders(LivingEntity pet) {
-		return pet.position().add(0, 0.95, 0);
+		return PetBody.shoulders(pet);
 	}
 
 	private void shoot(ServerLevel level, ServerPlayer owner, LivingEntity pet, LivingEntity t) {
@@ -337,11 +431,16 @@ final class SentryPet {
 		}
 	}
 
+	private static double besideBy(LivingEntity pet) {
+		PetBody b = PetBody.of(pet);
+		return (b == null ? PetBody.WOLF : b).beside() * PetBody.size(pet);
+	}
+
 	/** Room for the suit to stand by the dog: its right side first, then round it; walled in, over it. */
 	private Vec3 beside(ServerLevel level, LivingEntity pet) {
 		for (int pass = 0; pass < 2; pass++) {
 			for (float turn : new float[] { 90f, -90f, 45f, -45f, 135f, -135f, 0f, 180f }) {
-				Vec3 at = pet.position().add(Vec3.directionFromRotation(0f, pet.getYRot() + turn).scale(BESIDE));
+				Vec3 at = pet.position().add(Vec3.directionFromRotation(0f, pet.getYRot() + turn).scale(besideBy(pet)));
 				var box = suit.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at.add(0, 0.05, 0)).deflate(0.02);
 				if (level.noCollision(suit, box) && (pass > 0 || !level.noCollision(suit, box.move(0, -1.1, 0)))) {
 					return at;
@@ -355,14 +454,13 @@ final class SentryPet {
 		boolean face = p.name().equals("FACE");
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, face ? IronManSuitUpSounds.FACEPLATE_SHUT : p.name().equals("HELMET") ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.LOCK,
 				face ? 0.9f : 0.5f, 1.1f + p.start() * 0.006f);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + 0.5, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + pet.getBbHeight() * 0.6, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
 	}
 
-	/** The wolf's own shake, as after a swim. */
-	private static void shake(ServerLevel level, LivingEntity pet) {
-		if (pet instanceof Wolf) {
-			level.broadcastEntityEvent(pet, (byte) 8);
-			level.playSound(null, pet.getX(), pet.getY(), pet.getZ(), SoundEvents.WOLF_SHAKE, SoundSource.NEUTRAL, 0.5f, 1.0f);
+	/** A pet has something to say about it. Not the dog: its shake is the wet one, with drops flying off a dry dog (user: "is it a bug?"). */
+	private static void speak(LivingEntity pet) {
+		if (!(pet instanceof Wolf) && pet instanceof Mob m) {
+			m.playAmbientSound();
 		}
 	}
 }

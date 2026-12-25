@@ -268,6 +268,35 @@ public final class IronManSuitCall {
 				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
+	/**
+	 * v0.18.11: would a tap of H bring a suit in this moment ({@link #tapH}, without doing it), or with only racked ones open the list to pick it
+	 * from? Not when it puts a carried suit on, says why nothing comes, or one is coming already. A suit somebody has is not counted: the HUD
+	 * has its own lines for that. (A suit shut in somewhere still counts; finding that out takes a search for the way.)
+	 */
+	public static boolean wouldCall(ServerPlayer player) {
+		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player) || EraThreeCall.coming(player)
+				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null) {
+			return false;
+		}
+		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			return !nearSentries(player).isEmpty() || EraThreeCall.anyCanCome(player);
+		}
+		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> near = MicroRepeaterCall.sentries(player);
+		if (!near.isEmpty()) {
+			var s = near.get(0);
+			return callableNow(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
+					s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())), 1f, (int) s.position().distanceTo(player.position())));
+		}
+		if (!MicroRepeaterCall.farSentries(player).isEmpty()) {
+			return true;
+		}
+		if (EraThreeCall.options(player).stream().anyMatch(o -> !MicroRepeaterCall.callable(o.suitId()))) {
+			return EraThreeCall.anyCanCome(player);
+		}
+		return !repeaterOptions(player).isEmpty() && player.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof IronManArmorItem
+				|| s.getItem() instanceof com.projecthero.mod.ironman.item.SuitCrateItem); // (what is carried goes on first, or a line says where)
+	}
+
 	// ---------------- v0.14.27: send carried pieces back to a platform ----------------
 
 	/** The inventory (not worn) pieces of {@code suitId}, by type, with their inventory slot index. */

@@ -38,6 +38,17 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		registration.addRecipeCategories(new StarkRawCategory(registration.getJeiHelpers().getGuiHelper()), new StarkFabricatorCategory(registration.getJeiHelpers().getGuiHelper()));
 	}
 
+	/** v0.18.11: the Stark Workbench screen -- "+" fills it, the armour at the end of its line opens these pages, R / U work on its icons. */
+	@Override
+	public void registerRecipeTransferHandlers(mezz.jei.api.registration.IRecipeTransferRegistration registration) {
+		registration.addRecipeTransferHandler(new StarkWorkbenchJei.Transfer(registration.getTransferHelper()), FABRICATOR_RAW);
+	}
+
+	@Override
+	public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+		registration.addGuiContainerHandler(com.projecthero.mod.client.gui.StarkWorkbenchScreen.class, new StarkWorkbenchJei.Areas());
+	}
+
 	@Override
 	public void registerRecipes(IRecipeRegistration registration) {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
@@ -447,6 +458,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id + ".sentry"),
 						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.call"));
 			}
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_2_UPLINK),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.hulkbuster_2_uplink"));
 			registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.ARC_REACTOR_MK3),
 					new ItemStack(com.projecthero.mod.ironman.item.IronManItems.AI_CORE)),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.parts"));
