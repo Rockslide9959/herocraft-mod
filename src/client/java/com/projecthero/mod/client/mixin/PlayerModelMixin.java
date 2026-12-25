@@ -37,6 +37,10 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 	@Unique
 	private static boolean projecthero$headCovered;
 
+	/** v0.18.11: this model's head is drawn at a Hulkbuster pilot's own size right now. */
+	@Unique
+	private boolean projecthero$pilotHead;
+
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
 	private void projecthero$hideSkinOverlayUnderArmor(T entity, float limbSwing, float limbSwingAmount,
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
@@ -176,6 +180,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.15.11, explicit user request: an open Iron Man faceplate only bares the FACE -- the rest of the helmet shell is
 		// still on, so only the front face of the skin's hat layer shows (its top / sides / back used to poke through)
 		if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem && IronManFaceplate.isOpen(player)
+				&& !com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.wears(player) // v0.18.11: nothing of it is left on the head
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player) // v0.16.7 (user): shut in a fold / deploy
 				&& model.hat.visible) {
 			com.projecthero.mod.client.render.FrontFaceOnlyPart.set(model.hat, true);
@@ -193,6 +198,19 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				&& !com.projecthero.mod.client.ironman.IronManSkinOverlay.bare(player, com.projecthero.mod.client.ironman.IronManSkinOverlay.PANTS)) {
 			model.leftPants.visible = false;
 			model.rightPants.visible = false;
+		}
+	}
+
+	/** v0.18.11: the pilot of a Hulkbuster V2 looks out of its folded-back helmet with a head of their own size, not the suit's. */
+	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+	private void projecthero$pilotHeadSize(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch,
+			CallbackInfo ci) {
+		float k = entity instanceof Player player ? com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.headScale(player) : 1f;
+		PlayerModel<?> model = (PlayerModel<?>) (Object) this;
+		if (k != 1f || projecthero$pilotHead) { // only ever undoes its own scaling
+			model.head.xScale = model.head.yScale = model.head.zScale = k;
+			model.hat.xScale = model.hat.yScale = model.hat.zScale = k;
+			projecthero$pilotHead = k != 1f;
 		}
 	}
 
@@ -214,6 +232,9 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 	 * wearer's hair, hat or glasses off the very face the toggle just exposed.
 	 */
 	private static boolean helmetRetracted(Player player) {
+		if (com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.wears(player)) { // v0.18.11: once its slices stand clear of the hair
+			return com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.hairFree(player);
+		}
 		if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem
 				&& IronManFaceplate.isOpen(player)
 				&& !com.projecthero.mod.client.ironman.IronManPortableClient.active(player)) { // v0.16.7 (user) Era II fold polish

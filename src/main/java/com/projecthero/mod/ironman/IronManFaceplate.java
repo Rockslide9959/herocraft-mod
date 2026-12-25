@@ -37,6 +37,12 @@ public final class IronManFaceplate {
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.SUIT.equals(helm.armorSetId());
 	}
 
+	/** v0.18.11: does H fold this player's whole helmet away ({@link IronManFoldingHelmet}) instead of only lifting the faceplate? */
+	public static boolean folds(Player player) {
+		return player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem helm
+				&& IronManFoldingHelmet.folds(helm.armorSetId());
+	}
+
 	/** H key. Toggles the visor while any Iron Man armour is worn. Returns whether it moved. */
 	public static boolean toggle(ServerPlayer player) {
 		if (!IronManArmor.wearingAnyIronMan(player)) {
@@ -50,10 +56,12 @@ public final class IronManFaceplate {
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, open);
 		// v0.14.21: the visor now swings (helmet_open / helmet_close clips) instead of popping -- every viewer gets the clock
 		com.projecthero.mod.ironman.suit.IronManSuitFx.faceplateMoved(player);
-		if (player.level() instanceof ServerLevel) {
+		boolean folds = folds(player); // v0.18.11: Mk X to XV fold the whole helmet away; the client plays each beat's sound as it passes
+		if (player.level() instanceof ServerLevel && !folds) {
 			IronManSuitUpSounds.play(player, open ? IronManSuitUpSounds.FACEPLATE_OPEN : IronManSuitUpSounds.FACEPLATE_SHUT, 0.7f, 1.0f);
 		}
-		player.displayClientMessage(Component.translatable(open
+		player.displayClientMessage(Component.translatable(folds ? open
+				? "message.projecthero.ironman.helmet_open" : "message.projecthero.ironman.helmet_closed" : open
 				? "message.projecthero.ironman.faceplate_open" : "message.projecthero.ironman.faceplate_closed"), true);
 		return true;
 	}
@@ -70,7 +78,7 @@ public final class IronManFaceplate {
 		}
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		com.projecthero.mod.ironman.suit.IronManSuitFx.faceplateMoved(player);
-		if (player.level() instanceof ServerLevel) {
+		if (player.level() instanceof ServerLevel && !folds(player)) {
 			IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 0.7f, 1.0f);
 		}
 		return true;

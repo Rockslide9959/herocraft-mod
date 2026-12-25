@@ -119,7 +119,16 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				if (!com.projecthero.mod.client.ironman.IronManAssemblyClient.apply(poseStack, bone, ip, getCurrentSlot(), partialTick)) {
 					return;
 				}
-				boolean plateUp = skinSuit && com.projecthero.mod.client.ironman.IronManSkinSuits.plateLifted(ip, partialTick);
+				// v0.18.11 (user): Mk XI to XV fold the whole helmet away behind the neck (IronManFoldingHelmetClient)
+				if (getCurrentSlot() == EquipmentSlot.HEAD && ("helmet".equals(name) || "faceplate".equals(name)) && this.body != null) {
+					String set = ((com.projecthero.mod.ironman.item.IronManArmorItem) animatable).armorSetId();
+					if (com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.bone(poseStack, bone, this.body, ip, set, partialTick, buffer,
+							packedLight, packedOverlay, colour)) {
+						return;
+					}
+					colour = com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.glowTint(ip, set, partialTick, colour);
+				}
+				boolean plateUp = skinSuit && !com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.wears(ip) && com.projecthero.mod.client.ironman.IronManSkinSuits.plateLifted(ip, partialTick);
 				if (skinSuit && "faceplate".equals(name) && !plateUp) {
 					return; // closed: the helmet's own front faces are the face (apply above still ran: snap sparks + click)
 				}
@@ -130,7 +139,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				// the H faceplate is up: drop the helmet's front faces so the wearer's face shows (shell + brow stay on)
 				// (skin-tight suits: for exactly as long as the thin plate is drawn, so the two never show together -- no z-fighting)
 				skipNorthFaces = "helmet".equals(name) && getCurrentSlot() == EquipmentSlot.HEAD
-						&& (plateUp || com.projecthero.mod.client.ironman.IronManAssemblyClient.helmetFrontHidden(ip, partialTick));
+						&& (plateUp || com.projecthero.mod.client.ironman.IronManAssemblyClient.helmetFrontHidden(ip, partialTick)
+								&& !com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.wears(ip));
 				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick,
 						packedLight, packedOverlay, colour);
 			} finally {

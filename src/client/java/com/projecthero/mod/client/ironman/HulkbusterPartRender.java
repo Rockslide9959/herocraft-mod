@@ -242,8 +242,10 @@ public final class HulkbusterPartRender {
 						hideOutside(bakedModel, glowMask);
 					}
 					RenderType eyes = RenderType.eyes(glow);
+					IronManFoldingHelmetClient.bigGlow = true;
 					getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, eyes, bufferSource.getBuffer(eyes), partialTick,
 							LightTexture.FULL_SKY, packedOverlay, 0xFFFFFFFF);
+					IronManFoldingHelmetClient.bigGlow = false;
 				}
 			}
 			if (drew) {
