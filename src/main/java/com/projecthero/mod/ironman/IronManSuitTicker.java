@@ -36,6 +36,7 @@ public final class IronManSuitTicker {
 		mirrorPrivateHighlight(player);
 		HulkbusterInnerSuit.tick(player); // v0.16.7 (user): the suit worn under a Hulkbuster comes back when it comes off
 		HulkbusterParts.tick(player); // v0.17.7: missing-leg slow, pod charges, auto replacement
+		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.tick(player); // v0.18.11: the Hulkbuster V2's parts
 		IronManArmor.enforce(player);
 		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the Shift+C emergency eject hold
@@ -86,7 +87,8 @@ public final class IronManSuitTicker {
 		// v0.14.26: the Mark III targeting system (lock-on + auto-aim)
 		// v0.16.7 (user): a Hulkbuster with its head broken has no targeting
 		IronManTargeting.tick(player, suit != null && HulkbusterParts.SUIT_ID.equals(suit.id())
-				&& HulkbusterParts.broken(HulkbusterParts.of(player)[HulkbusterParts.HEAD]) ? null : suit);
+				&& HulkbusterParts.broken(HulkbusterParts.of(player)[HulkbusterParts.HEAD])
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player) ? null : suit);
 		// v0.15.1: Mark 3+ helmets switch the mob highlight on by themselves
 		IronManAbilities.tickAutoHighlight(player, suit, suitId != null && IronManArmor.hasHelmet(player, suitId)
 				&& !IronManIntegrity.disabled(player, suitId)); // v0.16.1: no energy -- a disabled suit's optics are dark

@@ -284,6 +284,7 @@ public final class DirectionalFlight {
 			FlightSpeeds speeds = FlightSpeeds.ironMan(suit.id());
 			double k = speeds == null || cruise <= 0.0 ? burst : speeds.bps(suitSprint, boost, burst) / cruise;
 			// a broken Hulkbuster leg's boot jet: x0.7, x0.45 with both; the Mk VIII above y 200: x1.2
+			k *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.flightFactor(player); // v0.18.11: 1 unless a Hulkbuster V2 has lost a leg
 			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
 			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(), cruise, suitSprint, supersonic, k);
 		}

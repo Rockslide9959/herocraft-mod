@@ -120,6 +120,7 @@ public final class HulkbusterBuildRenderer {
 			fx.draw(place(pose, w), context.consumers().getBuffer(RenderType.debugQuads()), daylight(mc.level, w.at));
 			pose.popPose();
 		}
+		HulkbusterSwapView.render(context, partial);
 		if (ownEyes(mc.player)) {
 			HulkbusterBuildView.Watch w = HulkbusterBuildView.of(mc.player);
 			if (w != null) {
@@ -247,7 +248,7 @@ public final class HulkbusterBuildRenderer {
 		part.skipDraw = skip;
 	}
 
-	private static Matrix4f matrix(float[] m) {
+	static Matrix4f matrix(float[] m) {
 		return new Matrix4f(m[0], m[4], m[8], 0f, m[1], m[5], m[9], 0f, m[2], m[6], m[10], 0f, m[3], m[7], m[11], 1f);
 	}
 
@@ -272,6 +273,69 @@ public final class HulkbusterBuildRenderer {
 			pass(c, f, at, turn, buffers.getBuffer(RenderType.eyes(glow)), LightTexture.FULL_BRIGHT, 2, noHelmet);
 		}
 		pass(c, f, at, turn, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, 3, noHelmet);
+	}
+
+	private static final java.util.Map<String, boolean[]> MASKS = new java.util.HashMap<>();
+
+	/**
+	 * Only the bones named {@code which}, on a suit that stands at {@code base} (units, feet at 0); {@code skin} null = undamaged. With
+	 * {@code blend} they ease from where the clip has them to where the shut suit has them ({@code rest}).
+	 */
+	static void pieces(HulkbusterClip c, HulkbusterClip.Frame f, String which, Matrix4f base, @Nullable ResourceLocation skin, @Nullable Matrix4f rest, float blend,
+			MultiBufferSource buffers, int light) {
+		prepare(c);
+		boolean[] on = MASKS.computeIfAbsent(which, k -> {
+			boolean[] m = new boolean[c.bones.size()];
+			for (int i = 0; i < m.length; i++) {
+				m[i] = c.bones.get(i).name().matches(k);
+			}
+			return m;
+		});
+		Matrix4f[] at = new Matrix4f[f.bones.length];
+		Matrix3f[] turn = new Matrix3f[f.bones.length];
+		for (int i = 0; i < at.length; i++) {
+			if (on[i] && f.bones[i] != null) {
+				at[i] = new Matrix4f(base).mul(matrix(f.bones[i]));
+				if (blend > 0f && rest != null && !c.bones.get(i).name().startsWith("pod_")) {
+					at[i].lerp(rest, blend);
+				}
+				turn[i] = new Matrix3f(at[i]).invert().transpose();
+			}
+		}
+		pass(c, f, at, turn, buffers.getBuffer(RenderType.armorCutoutNoCull(skin == null ? SKIN : skin)), light, 0, false);
+		pass(c, f, at, turn, buffers.getBuffer(RenderType.armorCutoutNoCull(ATLAS)), light, 1, false);
+		if (skin == null) {
+			pass(c, f, at, turn, buffers.getBuffer(RenderType.eyes(SKIN_GLOW)), LightTexture.FULL_BRIGHT, 2, false);
+			pass(c, f, at, turn, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, 3, false);
+		}
+	}
+
+	/** The pilot's own limb (or, for the chest, the body) where it sits in the suit; {@code channel} as in {@link #pilot}. */
+	static void pilotLimb(AbstractClientPlayer p, HulkbusterClip.Frame f, Matrix4f base, int channel, MultiBufferSource buffers, int light) {
+		if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer renderer)) {
+			return;
+		}
+		PlayerModel<AbstractClientPlayer> m = renderer.getModel();
+		PoseStack pose = new PoseStack();
+		pose.last().pose().set(base).mul(matrix(HulkbusterClip.pilotFrame(f)));
+		pose.last().normal().set(new Matrix3f(base));
+		pose.scale(8f, 8f, 8f);
+		pose.translate(0f, 1.5f, 0f);
+		pose.scale(1f, -1f, 1f);
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture()));
+		int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
+		ModelPart[] parts = switch (channel) {
+			case 6 -> new ModelPart[] { m.head, m.hat };
+			case 9 -> new ModelPart[] { m.rightArm, m.rightSleeve };
+			case 12 -> new ModelPart[] { m.leftArm, m.leftSleeve };
+			case 15 -> new ModelPart[] { m.rightLeg, m.rightPants };
+			case 18 -> new ModelPart[] { m.leftLeg, m.leftPants };
+			default -> new ModelPart[] { m.body, m.jacket };
+		};
+		float x = channel == 9 ? -5f : channel == 12 ? 5f : channel == 15 ? -1.9f : channel == 18 ? 1.9f : 0f, y = channel == 9 || channel == 12 ? 2f : channel >= 15 ? 12f : 0f;
+		for (ModelPart part : parts) {
+			part(part, x, y, f.pilot, channel, pose, vc, light, overlay);
+		}
 	}
 
 	/** {@code kind}: 0 the skin faces, 1 the insides and machinery, 2 / 3 their lights. */

@@ -9,9 +9,12 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 import com.projecthero.mod.client.quirk.QuirkCameraFx;
+import com.projecthero.mod.client.ironman.IronManSentryClient;
 import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall;
 import com.projecthero.mod.ironman.suit.EraThree;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -37,6 +40,8 @@ public final class HulkbusterBuildView {
 	/** Smoke, dust and sparks burn out after the pieces have become the worn suit. */
 	private static final int EMBERS_TICKS = 30;
 	private static final float THIRD_PERSON_TICKS = 14f;
+	/** This far from the parked suit's middle a stepping pilot has their feet on the ground (blocks). */
+	private static final double STEP_CLEAR = 1.2;
 
 	/** One build being watched. */
 	static final class Watch {
@@ -104,6 +109,7 @@ public final class HulkbusterBuildView {
 		WATCHES.clear();
 		HulkbusterCracks.clear();
 		HulkbusterSteps.clear();
+		HulkbusterSwapView.clear();
 		level = null;
 	}
 
@@ -170,6 +176,7 @@ public final class HulkbusterBuildView {
 		for (AbstractClientPlayer p : mc.level.players()) {
 			Watch w = of(p);
 			if (w == null) {
+				HulkbusterSwapView.tick(mc, p);
 				HulkbusterSteps.tick(mc, p);
 				continue;
 			}
@@ -254,6 +261,11 @@ public final class HulkbusterBuildView {
 	public static @Nullable Vec3 eyes(Player p, float partial) {
 		Watch w = of(p);
 		if (w == null) {
+			IronManSentryEntity s = IronManSentryClient.stepping(p);
+			if (s != null) {
+				double lift = stepLift(p, s, partial);
+				return lift > 0.0 ? new Vec3(0, PILOT_EYES + lift, 0) : null;
+			}
 			Watch old = WATCHES.get(p.getUUID());
 			return old != null && old.released && old.build.up() && p.getScale() > 1.9f && old.releasedFor <= EYES_SETTLE_TICKS && !p.isCrouching()
 					? new Vec3(0, SUIT_EYES, 0) : null;
@@ -262,6 +274,25 @@ public final class HulkbusterBuildView {
 		HulkbusterClip.Frame f = HulkbusterClip.get().play(w.track(), t, null);
 		Vec3 seat = fromFeet(HulkbusterClip.pilotEyes(f), w.build.yaw());
 		return seat.lerp(new Vec3(0, SUIT_EYES, 0), ease(t, 205f, HulkbusterClip.get().length));
+	}
+
+	/**
+	 * Stepping into or out of the parked suit: how far up the pilot is drawn, blocks. Its chest is where they sit, so they hop up into it
+	 * backwards and jump down out of it; the server only walks them along the ground.
+	 */
+	public static double stepLift(Player p, IronManSentryEntity s, float partial) {
+		if (!HulkbusterWall.is(s)) {
+			return 0.0;
+		}
+		double seat = HulkbusterClip.get().seat() * HulkbusterClip.UNIT;
+		if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
+			return seat;
+		}
+		if (s.stepKind() != IronManSentryEntity.STEP_IN && s.stepKind() != IronManSentryEntity.STEP_OUT) {
+			return 0.0;
+		}
+		double d = p.getPosition(partial).subtract(s.getPosition(partial)).horizontalDistance() / STEP_CLEAR;
+		return d >= 1.0 ? 0.0 : seat * (1.0 - d * d);
 	}
 
 	/** Third person: 0 = the pilot's own view, 1 = the shut suit's (twice as far back, as high as its eyes); -1 = not building. */

@@ -221,6 +221,9 @@ public final class IronManDamage {
 		}
 		float lost = Math.min(integrity, taken);
 		IronManEnergy.setIntegrity(player, suitId, integrity - lost);
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.SUIT.equals(suitId)) {
+			com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.onHit(player, source, lost); // v0.18.11: off the part it struck
+		}
 		IronManIntegrity.markCombat(player);
 		if (integrity - lost <= 0f) {
 			onIntegrityFailed(player, suit);
@@ -277,6 +280,7 @@ public final class IronManDamage {
 		if (suit.hulkbuster()) {
 			mult *= HulkbusterParts.damageFactor(attacker); // v0.17.7 (user): missing parts hit weaker
 		}
+		mult *= com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(attacker); // v0.18.11: 1 unless it is a Hulkbuster V2 with parts gone
 		mult *= IronManComicState.outgoingMultiplier(attacker, target);
 		return mult;
 	}

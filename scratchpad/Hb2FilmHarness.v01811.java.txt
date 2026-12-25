@@ -542,12 +542,99 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return t;
 	}
 
+	private static void round(Minecraft mc, String v, double dist) {
+		view(mc, v);
+		if (!v.equals("fp")) {
+			follow = () -> {
+				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("behind") ? 20 : 145);
+				Vec3 look = b(0, 1.9, 0);
+				return new Vec3[] { look.add(Math.sin(a) * dist, 0.9, Math.cos(a) * dist), look };
+			};
+		}
+	}
+
+	/** "swap/0/2:ahead,fp": that part (HulkbusterPlates' numbers) is shot off and the quick Shift+V brings a new one. */
+	private static int swap(Minecraft mc, int t, String scene, String v) {
+		suit = "hulkbuster_2";
+		for (String s : scene.substring(5).split("/")) {
+			int part = Integer.parseInt(s);
+			at(t, () -> {
+				round(mc, v, 10.5);
+				mobs(mc, false);
+				server(mc, p -> {
+					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+					home(p);
+					wear(p);
+				});
+			});
+			at(t + 20, () -> server(mc, p -> {
+				float all = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[part];
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - all);
+				com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, part, all);
+			}));
+			at(t + 34, () -> record("swap" + part + "_" + v, 100000));
+			at(t + 44, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+			at(t + 47, () -> press(mc, GLFW.GLFW_KEY_V, true));
+			at(t + 49, () -> press(mc, GLFW.GLFW_KEY_V, false));
+			at(t + 52, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			at(t + 145, () -> {
+				rec = null;
+				log(mc, "swap " + part);
+			});
+			t += 150;
+		}
+		return t;
+	}
+
+	/** Sentry Mode with the real keys: out of it, the husks go for it, a right-click walks back in. */
+	private static int parked(Minecraft mc, int t, String v) {
+		suit = "hulkbuster_2";
+		at(t, () -> {
+			round(mc, v, 10.5);
+			mobs(mc, false);
+			server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 26, () -> record("parked_out_" + v, 100000));
+		at(t + 28, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+		at(t + 31, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(t + 48, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(t + 49, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+		at(t + 110, () -> {
+			rec = null;
+			say(mc, "parked out");
+		});
+		at(t + 112, () -> mobs(mc, true, 6, -6, -6, -6, 0, -8, 7, 3));
+		at(t + 113, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 3.5, 180f, 0f)));
+		at(t + 114, () -> record("parked_wall_" + v, 100000));
+		at(t + 330, () -> {
+			rec = null;
+			log(mc, "wall");
+			server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(40)).forEach(s ->
+					System.out.println("[HARNESS] sentry int=" + s.integrity() + " box=" + s.getBoundingBox().getXsize() + "x" + s.getBoundingBox().getYsize() + " mode=" + s.mode())));
+			mobs(mc, false);
+		});
+		at(t + 334, () -> record("parked_in_" + v, 100000));
+		at(t + 336, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(40)).forEach(s ->
+				System.out.println("[HARNESS] step in " + s.use(p, false)))));
+		at(t + 430, () -> {
+			rec = null;
+			say(mc, "parked in");
+		});
+		return t + 436;
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 0;
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

@@ -563,7 +563,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Somewhere up in the air round the owner, in ticking, open air (then straight overhead, then closer in under a low roof / in a cave). */
 	private static Vec3 skyStart(ServerLevel level, ServerPlayer owner, IronManSentryEntity s) {
-		var dims = s.getType().getDimensions();
+		var dims = s.bodyDims();
 		for (int attempt = 0; attempt < 8; attempt++) {
 			double ang = level.random.nextDouble() * Math.PI * 2;
 			double r = attempt < 4 ? 22.0 : 10.0;
@@ -705,6 +705,25 @@ public class IronManSentryEntity extends Entity {
 		return id != null && id.equals(player.getUUID());
 	}
 
+	/** v0.18.11: the suit's own size -- everyone's, but the Hulkbuster V2 stands twice as tall. */
+	private net.minecraft.world.entity.EntityDimensions bodyDims() {
+		return getDimensions(getPose());
+	}
+
+	@Override
+	public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+		var d = super.getDimensions(pose);
+		return suitId != null && stacks != null && com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) ? d.scale(com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER_SCALE) : d;
+	}
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (level().isClientSide()) {
+			refreshDimensions(); // the size comes with the suit's pieces
+		}
+	}
+
 	public String suitId() {
 		if (suitId.isEmpty()) {
 			for (int i = 0; i < 4; i++) {
@@ -728,6 +747,7 @@ public class IronManSentryEntity extends Entity {
 	private void setStack(int i, ItemStack s) {
 		stacks[i] = s == null ? ItemStack.EMPTY : s;
 		getEntityData().set(STACK_DATA[i], stacks[i].copy());
+		refreshDimensions();
 	}
 
 	/** v0.16.7 (user): the Hulkbuster's per-part damage on its chestplate changed (the Replacement Pod) -- resync it. */
@@ -2302,7 +2322,7 @@ public class IronManSentryEntity extends Entity {
 		// v0.18.11 (user, from the film): land just BEHIND the owner, facing the way they face, already opening -- they step
 		// back into it
 		Vec3 spot = owner.position().add(Vec3.directionFromRotation(0f, owner.getYRot()).scale(-LAND_BEHIND));
-		if (!level.noCollision(this, getType().getDimensions().makeBoundingBox(spot))) {
+		if (!level.noCollision(this, bodyDims().makeBoundingBox(spot))) {
 			spot = owner.position();
 		}
 		Vec3 to = spot.subtract(position());
@@ -2905,7 +2925,7 @@ public class IronManSentryEntity extends Entity {
 				owner.position().add(-back.z, 0, back.x), owner.position() };
 		Vec3 at = owner.position();
 		for (Vec3 c : tries) {
-			if (level.noCollision(this, getType().getDimensions().makeBoundingBox(c))) {
+			if (level.noCollision(this, bodyDims().makeBoundingBox(c))) {
 				at = c;
 				break;
 			}
@@ -2947,7 +2967,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** The first of {@code offsets} (from the owner) with standing ground within a block up / three down of their feet. */
 	private Vec3 groundNear(ServerLevel level, ServerPlayer owner, Vec3[] tries) {
-		var dims = getType().getDimensions();
+		var dims = bodyDims();
 		for (Vec3 off : tries) {
 			Vec3 c = owner.position().add(off);
 			// find the ground under it (a step up or a short drop)
@@ -3305,6 +3325,10 @@ public class IronManSentryEntity extends Entity {
 				&& com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.sentryDome(this, owner)) { // v0.18.11: the Sentinel's job
 			jobCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COOLDOWN_TICKS;
 			spend(owner, com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.SENTRY_DOME_COST);
+		}
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) && com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.tick(this, owner, jobCooldown <= 0)) { // v0.18.11: the Hulkbuster V2's job
+			jobCooldown = com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.STAMP_EVERY_TICKS;
+			spend(owner, com.projecthero.mod.ironman.suit.EraThree.SHOT_COST);
 		}
 		if (com.projecthero.mod.ironman.ability.era1.EraThreeLegion.SUIT.equals(suitId())) { // v0.18.11: the field commander sends the parked suits near it at the same target
 			float cost = com.projecthero.mod.ironman.ability.era1.EraThreeLegion.sentryCommand(this, owner, target);
@@ -3945,7 +3969,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		float before = integrity;
 		// v0.15.9 (user): integrity takes 100% of the damage dealt, 1:1, and never regenerates
-		float bleed = amount;
+		float bleed = com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(this) && powered() ? amount * com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.TAKES : amount;
 		setIntegrity(integrity - bleed);
 		ServerLevel level = (ServerLevel) level();
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 8, 0.3, 0.5, 0.3, 0.08);
