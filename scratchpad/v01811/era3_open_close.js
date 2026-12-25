@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe', root = process.cwd();
 const [, , src, suit, anim] = process.argv, out = path.join(root, 'docs/screenshots/v0.18.11/iron_man_sentry_age/back_entry');
-const cams = ['from_front', 'from_behind', 'three_quarter', 'first_person'].filter(c => fs.existsSync(path.join(src, anim + '_' + c)));
+const cams = ['from_front', 'from_behind', 'three_quarter', 'close_up', 'first_person'].filter(c => fs.existsSync(path.join(src, anim + '_' + c)));
 fs.mkdirSync(out, { recursive: true });
 const sheet = [], all = [];
 for (const c of cams) {
