@@ -1,6 +1,5 @@
 package com.projecthero.mod.ironman.ability.era1;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -117,7 +116,7 @@ public final class EraThreeHulkbuster {
 		final Set<Integer> hit = new HashSet<>();
 	}
 
-	private static final Map<UUID, S> PLAYERS = new HashMap<>();
+	private static final Map<UUID, S> PLAYERS = new java.util.concurrent.ConcurrentHashMap<>(); // a disconnect can be told on the network thread
 
 	private EraThreeHulkbuster() {
 	}
