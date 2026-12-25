@@ -32,7 +32,7 @@ public final class Mk11FortressFall {
 	public static final float ENERGY = 110f;
 	public static final int COOLDOWN_TICKS = 16 * 20;
 	/** How high it forms (lower under a roof), how long that takes, and how long it falls and then stands. */
-	public static final double HEIGHT = 14.0, MIN_HEIGHT = 3.0;
+	public static final double HEIGHT = 9.0, MIN_HEIGHT = 3.0;
 	public static final int FORM_TICKS = 14, FALL_TICKS = 5, STAND_TICKS = 18;
 	public static final int SLOW_TICKS = 40;
 

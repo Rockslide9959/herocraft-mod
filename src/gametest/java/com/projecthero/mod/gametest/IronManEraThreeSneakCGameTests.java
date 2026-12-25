@@ -82,12 +82,12 @@ public class IronManEraThreeSneakCGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 80)
 	public void fortressFallHitsTheSpotAndSparesTheSquad(GameTestHelper h) {
 		ServerPlayer p = suited(h, Mk11FortressFall.SUIT);
-		Mob under = mob(h, p.position().add(0, 0, 4)), edge = mob(h, p.position().add(-3.4, 0, 4));
+		Mob under = mob(h, p.position().add(0, 0, 4)), edge = mob(h, p.position().add(-2.9, 0, 4));
 		ServerPlayer mate = mate(h, p, -1.2, 4);
 		fire(h, p, Mk11FortressFall.SUIT, Mk11FortressFall.ID, Mk11FortressFall.ENERGY);
 		h.runAfterDelay(8, () -> h.assertTrue(lost(under) == 0, "it is still up there"));
 		h.runAfterDelay(Mk11FortressFall.FORM_TICKS + Mk11FortressFall.FALL_TICKS + 5, () -> {
-			h.assertTrue(near(lost(under), Mk11FortressFall.DAMAGE), "right under it: " + lost(under));
+			h.assertTrue(near(lost(under), Mk11FortressFall.DAMAGE), "right under it: " + lost(under) + ", edge " + lost(edge) + " at " + under.position().subtract(p.position()));
 			h.assertTrue(near(lost(edge), Mk11FortressFall.EDGE_DAMAGE), "at the edge: " + lost(edge));
 			h.assertFalse(EraThreeSneakC.running(p), "over");
 			done(h, p, mate);
@@ -104,7 +104,7 @@ public class IronManEraThreeSneakCGameTests implements FabricGameTest {
 		Mob a = mob(h, p.position().add(-2, 0, 3)), b = mob(h, p.position().add(0, 0, 4)), c = mob(h, p.position().add(2, 0, 3));
 		ServerPlayer mate = mate(h, p, 1.5, 0.5);
 		fire(h, p, Mk12ThousandCuts.SUIT, Mk12ThousandCuts.ID, Mk12ThousandCuts.ENERGY);
-		h.assertTrue(p.isInvisible(), "gone at once");
+		h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "gone at once");
 		h.runAfterDelay(CUTS_OVER, () -> {
 			for (Mob m : new Mob[] { a, b, c }) {
 				h.assertTrue(lost(m) >= Mk12ThousandCuts.DAMAGE - 0.6, "everyone is cut: " + lost(m));

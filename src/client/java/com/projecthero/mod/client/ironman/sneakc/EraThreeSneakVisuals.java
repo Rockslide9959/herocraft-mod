@@ -58,6 +58,8 @@ public final class EraThreeSneakVisuals {
 	private static final List<Twin> TWINS = new ArrayList<>();
 	private static final int LIGHT_BLUE = 0x5FD8FF, PALE = 0xE0FAFF, GOLD = 0xFFD27A, VIOLET = 0x9A6CFF, AMBER = 0xFFA040;
 	private static final int HOLO_FADE = 6;
+	private static final float CORE_NEARER = 0.994f;
+	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("projecthero", "textures/entity/mutation/white.png");
 	private static PlayerModel<AbstractClientPlayer> body;
 
 	/** The shield's edge, point down, clockwise from the point: x, y in blocks. */
@@ -147,6 +149,12 @@ public final class EraThreeSneakVisuals {
 		}
 		for (int pass = 0; pass < 2; pass++) {
 			boolean glow = pass == 0;
+			if (!glow) { // the cores a touch nearer the camera than their glow, in the same place on the screen: they never fight over a pixel
+				pose.popPose();
+				pose.pushPose();
+				pose.scale(CORE_NEARER, CORE_NEARER, CORE_NEARER);
+				pose.translate(-cam.x, -cam.y, -cam.z);
+			}
 			VertexConsumer vc = buffers.getBuffer(glow ? RenderType.debugQuads() : RenderType.lightning());
 			PoseStack.Pose last = pose.last();
 			for (Fx f : FX) {
@@ -281,12 +289,13 @@ public final class EraThreeSneakVisuals {
 		Vec3 dir = view.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : view.normalize(), r = across(dir), u = r.cross(dir).normalize();
 		Vec3 along = r.scale(Math.cos(tilt)).add(u.scale(Math.sin(tilt))), side = r.scale(-Math.sin(tilt)).add(u.scale(Math.cos(tilt)));
 		Vec3 c = f.a().subtract(dir.scale(0.4)), prev = null;
+		float thick = (float) Mth.clamp(view.length() / 5, 0.25, 1); // right in front of the wearer's own eyes it stays a line
 		int n = 12;
 		for (int i = 0; i <= n * open; i++) {
 			double x = i * 2.0 / n - 1;
 			Vec3 at = c.add(along.scale(x * size)).add(side.scale((1 - x * x) * size * 0.35));
 			if (prev != null) {
-				float wide = (float) (1 - x * x) * (glow ? 0.17f : 0.06f) * fade + 0.01f;
+				float wide = (float) (1 - x * x) * (glow ? 0.17f : 0.06f) * fade * thick + 0.01f;
 				BeamDraw.segment(vc, pose, prev, at, cam, wide, wide, glow ? 0x5A2FC8 : 0xF0E6FF, fade, fade);
 			}
 			prev = at;
@@ -307,7 +316,7 @@ public final class EraThreeSneakVisuals {
 		m.leftArm.xRot = 0.9f;
 		m.rightLeg.xRot = -0.8f;
 		m.leftLeg.xRot = 0.8f;
-		draw(pose, buffers, m, EraThree.WRAITH, f.a(), yaw, 1f, (int) (alpha * 255) << 24 | 0x5A4A78);
+		draw(pose, buffers, m, texture(EraThree.WRAITH), f.a(), yaw, 1f, (int) (alpha * 255) << 24 | 0x5A4A78);
 	}
 
 	// ------------------------------------------------------------------ Mk XIII: the portals
@@ -420,7 +429,14 @@ public final class EraThreeSneakVisuals {
 		m.head.xRot = pitch;
 		m.hat.xRot = pitch;
 		EraThreeSneakPose.twin(m, 1f, now - t.since, now, -t.side, -Mth.HALF_PI + pitch, 0f);
-		draw(pose, buffers, m, EraThree.LEGION, feet(t, p, now, pt), p.getViewYRot(pt), p.getScale(), (int) (0.8f * show * flicker * 255) << 24 | 0x7FDCFF);
+		draw(pose, buffers, m, texture(EraThree.LEGION), feet(t, p, now, pt), p.getViewYRot(pt), p.getScale(), (int) (0.75f * show * flicker * 255) << 24 | 0x9FE8FF);
+		// and light over all of it, so it reads as a projection and not as a second suit
+		m.setAllVisible(false);
+		for (var part : List.of(m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg)) {
+			part.visible = true;
+		}
+		draw(pose, buffers, m, WHITE, feet(t, p, now, pt), p.getViewYRot(pt), p.getScale() * 1.01f, (int) (0.42f * show * flicker * 255) << 24 | Mk15TwinBeam.HOLO_COLOUR);
+		m.setAllVisible(true);
 	}
 
 	private static void beams(VertexConsumer vc, boolean glow, PoseStack.Pose pose, Twin t, float now, float pt, Vec3 cam) {
@@ -436,10 +452,10 @@ public final class EraThreeSneakVisuals {
 			float up = ((now * 0.05f + i / 3f) % 1f) * 2f * scale;
 			ring(vc, pose, feet.add(0, up, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.42 * scale, glow ? 0.03f : 0.012f, Mk15TwinBeam.HOLO_COLOUR, 0.45f * show, cam, 16);
 		}
-		if (now - t.lastFire > 3f || t.a == null || BeamClashClient.hides(p)) {
+		if (now - t.lastFire > 6f || t.a == null || BeamClashClient.hides(p)) {
 			return; // not firing, or locked in a clash: the clash draws it
 		}
-		float k = Mth.clamp(now - t.lastFire, 0f, 1f), pulse = 1f + 0.12f * Mth.sin(now * 2.3f);
+		float k = Mth.clamp(now - t.lastFire, 0f, 1f), pulse = (1f + 0.12f * Mth.sin(now * 2.3f)) * (1f - Mth.clamp((now - t.lastFire - 3f) / 3f, 0f, 1f)); // a late packet doesn't cut it
 		beam(vc, glow, pose, Mk15TwinBeam.palm(p.getPosition(pt), look, yaw, t.side, scale), t.a0.lerp(t.a, k), Mk15TwinBeam.COLOUR, 0.34f * pulse, now, cam);
 		beam(vc, glow, pose, Mk15TwinBeam.palm(feet, look, yaw, -t.side, scale), t.b0.lerp(t.b, k), Mk15TwinBeam.HOLO_COLOUR, 0.34f * pulse, now + 3, cam);
 	}
@@ -479,7 +495,7 @@ public final class EraThreeSneakVisuals {
 		return m;
 	}
 
-	private static void draw(PoseStack pose, MultiBufferSource buffers, PlayerModel<?> m, String suit, Vec3 at, float yaw, float scale, int argb) {
+	private static void draw(PoseStack pose, MultiBufferSource buffers, PlayerModel<?> m, ResourceLocation skin, Vec3 at, float yaw, float scale, int argb) {
 		m.hat.copyFrom(m.head);
 		m.jacket.copyFrom(m.body);
 		m.rightSleeve.copyFrom(m.rightArm);
@@ -491,7 +507,7 @@ public final class EraThreeSneakVisuals {
 		pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
 		pose.scale(-0.9375f * scale, -0.9375f * scale, 0.9375f * scale);
 		pose.translate(0, -1.501, 0);
-		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(texture(suit))), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, argb);
+		m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(skin)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, argb);
 		pose.popPose();
 	}
 }

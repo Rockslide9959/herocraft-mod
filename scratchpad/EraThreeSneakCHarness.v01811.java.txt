@@ -179,8 +179,8 @@ public final class EraThreeSneakCHarness implements ClientModInitializer {
 			locked = lock;
 			press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], true);
 		});
-		at(t + 32, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], false));
-		at(t + 34, () -> press(mc, mc.options.keyShift, false));
+		at(t + 38, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], false));
+		at(t + 32, () -> press(mc, mc.options.keyShift, false)); // before C: let go of C first and the Hulkbuster V2 came off (until H has that)
 		at(t + 30 + len, () -> {
 			rec = null;
 			log(mc, name + " after", suit);
@@ -192,7 +192,7 @@ public final class EraThreeSneakCHarness implements ClientModInitializer {
 		EntityType<? extends Mob> husk = EntityType.HUSK;
 		double[] group = { 0, -9, 1.6, -9.6, -1.4, -10, 4, -9, -3.8, -8 };
 		int t = 5;
-		t = clip(mc, t, "fortress_fall", "mark_11", 4f, true, 60, b(9, 4.5, 1), b(0, 3.6, -6), husk, group);
+		t = clip(mc, t, "fortress_fall", "mark_11", 4f, true, 60, b(10, 4.5, 2), b(0, 5, -7), husk, group);
 		t = clip(mc, t, "fortress_fall_fp", "mark_11", 4f, true, 60, null, null, husk, group);
 		double[] five = { 0, -4, 3.5, -5.5, -3.5, -5, 2, -8.5, -2, -8.5 };
 		t = clip(mc, t, "thousand_cuts", "mark_12", 6f, false, 50, b(8, 4.5, 2), b(0, 0.8, -5.5), husk, five);
@@ -201,13 +201,13 @@ public final class EraThreeSneakCHarness implements ClientModInitializer {
 		t = clip(mc, t, "warp_punch", "mark_14", 1f, true, 34, b(3.4, 2.2, 1.6), b(0, 1.1, -2.2), husk, 0, -20);
 		t = clip(mc, t, "warp_punch_far", "mark_14", 1f, true, 34, b(4.5, 2.2, -22.5), b(0, 1.0, -19.5), husk, 0, -20);
 		t = clip(mc, t, "warp_punch_fp", "mark_14", 1f, true, 34, null, null, husk, 0, -12);
-		t = clip(mc, t, "twin_beam", "mark_15", 1f, true, 66, b(-5.2, 3.0, 4.4), b(0.6, 1.0, -4.5), husk, 0, -11);
+		t = clip(mc, t, "twin_beam", "mark_15", 1f, true, 66, b(5.4, 3.0, 4.2), b(0.4, 1.0, -4), husk, 0, -11);
 		t = clip(mc, t, "twin_beam_front", "mark_15", 1f, true, 66, b(3.6, 1.8, -6), b(0.7, 1.1, 0), husk, 0, -11);
 		t = clip(mc, t, "twin_beam_fp", "mark_15", 1f, true, 66, null, null, husk, 0, -11);
-		double[] throwAt = { 0, -4, 0.8, -15, -1.2, -16 };
-		t = clip(mc, t, "grab_and_hurl", "hulkbuster_2", 12f, true, 62, b(13, 4.5, 2), b(0, 2.4, -6), husk, throwAt);
-		t = clip(mc, t, "grab_and_hurl_fp", "hulkbuster_2", 12f, true, 62, null, null, husk, throwAt);
-		t = clip(mc, t, "grab_and_hurl_boss", "hulkbuster_2", 10f, true, 44, b(9, 3.4, 0.5), b(0, 2.2, -2.5), EntityType.WARDEN, 0, -4.2);
+		double[] throwAt = { 0, -4, 0, -15, -1.2, -16 };
+		t = clip(mc, t, "grab_and_hurl", "hulkbuster_2", 9f, true, 62, b(9.5, 3.8, 3), b(0, 2.6, -4.5), husk, throwAt);
+		t = clip(mc, t, "grab_and_hurl_fp", "hulkbuster_2", 9f, true, 62, null, null, husk, throwAt);
+		t = clip(mc, t, "grab_and_hurl_boss", "hulkbuster_2", 10f, true, 44, b(6.2, 3.2, 0.5), b(0, 2.2, -2.2), EntityType.WARDEN, 0, -4.2);
 		t = clip(mc, t, "grab_and_hurl_boss_fp", "hulkbuster_2", 10f, true, 44, null, null, EntityType.WARDEN, 0, -4.2);
 		at(t + 4, () -> {
 			System.out.println("[HARNESS] done");
