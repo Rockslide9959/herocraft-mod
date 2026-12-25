@@ -20045,6 +20045,8 @@
   "message.projecthero.ironman.lend.no_energy": "The suit is out of energy",
   "message.projecthero.ironman.lend.landing": "The suit is setting you down",
   "message.projecthero.ironman.lend.fetched": "%s is on its way back",
+  "message.projecthero.ironman.lend.no_way_home": "%s found no open way back and stands guard where it is",
+  "hud.projecthero.ironman.sentry_waiting": "Waits: no way in",
   "message.projecthero.ironman.lend.going_home": "%s goes back to Sentry Mode",
   "message.projecthero.ironman.lend.pet_small": "%s is too small for a suit",
   "message.projecthero.ironman.lend.pet_left": "%s stayed in the other dimension and flies home",

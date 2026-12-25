@@ -40,6 +40,8 @@ final class SuitFlightHud {
 				float time = mc.player.level().getGameTime() % 24000 + partial;
 				figure(g, null, time, w.waiting());
 				arrow(g, mc, w, partial, time, w.waiting());
+			} else if (IronManSentryClient.waitingOutside()) { // one of your own on its way to a squad mate, a dog or its place, with no way in
+				figure(g, null, mc.player.level().getGameTime() % 24000 + partial, true);
 			}
 			return;
 		}
