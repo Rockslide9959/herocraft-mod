@@ -111,6 +111,9 @@ public final class PetFlight {
 		} else {
 			boolean again = airborne(h);
 			h.setIsJumping(false);
+			if (h instanceof net.minecraft.world.entity.animal.camel.Camel c) {
+				c.setDashing(false); // the first tap was a leap of its own
+			}
 			set(h, FLYING);
 			if (!again) {
 				IronManSounds.play(h, IronManSounds.THRUSTER, 1.0f, 0.9f);

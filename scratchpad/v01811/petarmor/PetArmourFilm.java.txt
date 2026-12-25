@@ -230,7 +230,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 						at(t, () -> server(p -> pose(PETS.get(k + "_" + s))));
 						t += 24;
 					}
-					boolean up = j > 3 && (k.equals("parrot") || k.equals("allay"));
+					boolean up = j > 3 && !plan.equals("cases") && (k.equals("parrot") || k.equals("allay"));
 					at(t, () -> {
 						Vec3 mid = b(x, v[1] + (up ? 1.0 : 0), z);
 						camPos = mid.add(from[jj].scale(v[0]));
@@ -663,6 +663,25 @@ public final class PetArmourFilm implements ClientModInitializer {
 
 	/** What its kind does: sits, flies, rears, kneels. */
 	private static void pose(LivingEntity e) {
+		if (plan.equals("cases")) { // what each may be doing or wearing besides
+			if (e instanceof net.minecraft.world.entity.animal.Cat c) {
+				c.setLying(true);
+			} else if (e instanceof net.minecraft.world.entity.animal.Parrot) {
+				net.minecraft.core.BlockPos box = e.blockPosition().offset(1, 0, 1);
+				e.level().setBlockAndUpdate(box, net.minecraft.world.level.block.Blocks.JUKEBOX.defaultBlockState());
+				int id = e.getId();
+				Minecraft.getInstance().execute(() -> ((LivingEntity) Minecraft.getInstance().level.getEntity(id)).setRecordPlayingNearby(box, true));
+			} else if (e instanceof net.minecraft.world.entity.animal.camel.Camel c) {
+				c.sitDown();
+			} else if (e instanceof net.minecraft.world.entity.animal.horse.Horse h) {
+				h.setBodyArmorItem(new ItemStack(Items.DIAMOND_HORSE_ARMOR));
+			} else if (e instanceof net.minecraft.world.entity.animal.Fox f) {
+				net.minecraft.nbt.CompoundTag tag = f.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+				tag.putBoolean("Sleeping", true);
+				f.readAdditionalSaveData(tag);
+			}
+			return;
+		}
 		if (e instanceof net.minecraft.world.entity.animal.Parrot || e instanceof net.minecraft.world.entity.animal.allay.Allay) {
 			e.setNoGravity(true);
 			e.setPos(e.getX(), e.getY() + 1.0, e.getZ());
@@ -723,6 +742,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				case "trip" -> trip();
 				case "suits" -> suitsInit();
 				case "ride" -> ride();
+				case "cases" -> looks();
 				case "fly", "eyes" -> fly();
 				case "compare" -> compare();
 				default -> looks();
