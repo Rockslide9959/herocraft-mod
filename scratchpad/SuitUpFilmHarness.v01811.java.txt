@@ -307,7 +307,9 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : (j.length > 2 ? j[2] : "front,side,fp").split(",")) {
-				t = j[0].equals("case") ? attache(mc, t, j[1], v) : gantry(mc, t, j[1], v);
+				t = j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
+						: j[0].equals("mr") ? repeaters(mc, t, j[1], v) : j[0].equals("hb") ? limb(mc, t, Integer.parseInt(j[1]), v)
+						: gantry(mc, t, j[1], v);
 			}
 		}
 		at(t + 4, () -> {
@@ -331,6 +333,147 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 				}
 			}
 		}
+	}
+
+	private static void strip(ServerPlayer p, String id) {
+		TonyStark.unlockTech(p, 99);
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -6; dz <= 2; dz++) {
+				if (dz >= -2 || dx == 0) {
+					p.serverLevel().setBlockAndUpdate(base.offset(dx, -1, dz), IronManBlocks.STARK_GANTRY_FLOOR.defaultBlockState());
+				}
+			}
+		}
+		rack(p, base.offset(-2, 0, 9), null);
+	}
+
+	private static void walkView(Minecraft mc, String v, java.util.function.Supplier<net.minecraft.world.entity.player.Player> who) {
+		boolean fp = v.equals("fp");
+		mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = !fp;
+		mc.options.fov().set(fp ? 80 : 60);
+		lockPitch = fp ? 14f : 0f;
+		double[] o = switch (v) {
+			case "side" -> new double[] { 3.1, 1.7, 0.1 };
+			case "back" -> new double[] { 1.5, 2.3, 3.4 };
+			default -> new double[] { -1.7, 1.9, -2.9 };
+		};
+		camPos = camLook = null;
+		follow = fp ? null : () -> {
+			var pl = who.get();
+			Vec3 at = pl == null ? b(0, 0, 0) : pl.getPosition(1f);
+			return new Vec3[] { at.add(o[0], o[1], o[2]), at.add(0, 0.95, 0.3) };
+		};
+	}
+
+	/** Out of the suit along the strip: the menu's packet, then the forward key. Views front, side, back, fp; "stop" stands still half way, "turn" walks back. */
+	private static int walk(Minecraft mc, int t, String id, String view) {
+		String v = view.equals("stop") || view.equals("turn") ? "side" : view;
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				strip(p, id);
+				p.getInventory().clearContent();
+				wear(p);
+				home(p);
+			});
+			walkView(mc, v, () -> mc.player);
+		});
+		at(t + 14, () -> record("walk_" + id + "_" + view, 1000));
+		at(t + 18, () -> send(mc, com.projecthero.mod.network.StarkGantryActionPayload.UNEQUIP, BlockPos.ZERO));
+		at(t + 26, () -> mc.options.keyUp.setDown(true));
+		int end = t + 26 + 125;
+		if (view.equals("stop") || view.equals("turn")) {
+			at(t + 62, () -> {
+				mc.options.keyUp.setDown(false);
+				mc.options.keyDown.setDown(view.equals("turn"));
+			});
+			at(t + 92, () -> mc.options.keyUp.setDown(view.equals("stop")));
+			end += view.equals("stop") ? 30 : -30;
+		}
+		int e = end;
+		for (int i = t + 30; i < e; i += 12) {
+			at(i, () -> server(mc, p -> {
+				if (p.serverLevel().getBlockEntity(base.below()) instanceof com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity be) {
+					System.out.println("[HARNESS] walk mode=" + be.mode() + String.format(" along=%.2f", be.along(p.position())) + " at=" + java.util.Arrays.toString(be.walk().at())
+							+ " out=" + be.walk().out() + " speed=" + p.getAttributeValue(Attributes.MOVEMENT_SPEED));
+				}
+			}));
+		}
+		at(e, () -> {
+			rec = null;
+			mc.options.keyUp.setDown(false);
+			mc.options.keyDown.setDown(false);
+			follow = null;
+			server(mc, p -> {
+				int racked = 0, worn = 0;
+				if (p.serverLevel().getBlockEntity(base.offset(-2, 0, 9)) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be) {
+					for (ItemStack st : be.takeAllPieces()) {
+						racked += st.isEmpty() ? 0 : 1;
+					}
+				}
+				for (EquipmentSlot s : SLOTS) {
+					worn += p.getItemBySlot(s).isEmpty() ? 0 : 1;
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				System.out.println("[HARNESS] walk done " + id + " " + view + " worn=" + worn + " racked=" + racked + " speed=" + p.getAttributeValue(Attributes.MOVEMENT_SPEED));
+			});
+		});
+		return e + 6;
+	}
+
+	private static ServerPlayer other;
+
+	/** A second player on the server walks out of his suit; this client only watches (what everyone else sees). */
+	private static int ghost(Minecraft mc, int t, String id, String v) {
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				if (other == null) {
+					var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+							new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("other".getBytes()), "Other"), false);
+					other = new ServerPlayer(p.server, p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+					var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+					new io.netty.channel.embedded.EmbeddedChannel(conn);
+					p.server.getPlayerList().placeNewPlayer(conn, other, cookie);
+				}
+				strip(p, id);
+				other.setGameMode(GameType.SURVIVAL);
+				TonyStark.grant(other);
+				p.serverLevel().getBlockEntity(base.offset(-2, 0, 9));
+				if (p.serverLevel().getBlockEntity(base.offset(-2, 0, 9)) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be) {
+					be.bindTo(other.getUUID());
+				}
+				p.connection.teleport(base.getX() + 6.5, base.getY(), base.getZ() - 2.5, 90f, 0f);
+				wear(other);
+				other.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+				other.setYHeadRot(180f);
+			});
+			walkView(mc, v, () -> mc.level.players().stream().filter(q -> q != mc.player).findFirst().orElse(null));
+		});
+		at(t + 14, () -> record("walk_" + id + "_other_" + v, 1000));
+		at(t + 18, () -> server(mc, p -> System.out.println("[HARNESS] ghost start " + com.projecthero.mod.ironman.gantry.StarkGantry.beginUnequip(other))));
+		for (int i = t + 26; i < t + 150; i++) {
+			at(i, () -> server(mc, p -> {
+				other.doTick(); // (nobody ticks its connection: worn armour is synced from here)
+				if (p.serverLevel().getBlockEntity(base.below()) instanceof com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity be) {
+					int b = be.walk().at()[5];
+					boolean held = be.running() && b >= 0 && be.age() - b < 9;
+					if (!held && other.getZ() > base.getZ() - 7.6) {
+						other.setPos(other.getX(), other.getY(), other.getZ() - 0.085);
+					}
+				}
+			}));
+		}
+		at(t + 150, () -> {
+			rec = null;
+			follow = null;
+			server(mc, p -> {
+				System.out.println("[HARNESS] ghost done bare=" + !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(other));
+				home(p);
+			});
+		});
+		return t + 156;
 	}
 
 	/** The Stark Gantry through the menu's own packets: the racked suit on, then off (or, "a+b", swapped for the second). */
@@ -393,6 +536,123 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		return end + 6;
 	}
 
+	/** The body during a call: biggest head yaw / pitch step a tick, head yaw travelled, torso ranges, right arm travelled, legs out. */
+	private static float[] stat;
+	private static float[] lastPose;
+
+	private static void measure(Minecraft mc) {
+		if (stat == null || !(mc.getEntityRenderDispatcher().getRenderer(mc.player) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r)) {
+			return;
+		}
+		var m = r.getModel();
+		float[] now = { m.head.yRot, m.head.xRot, m.body.xRot, m.body.yRot, m.rightArm.xRot };
+		if (lastPose != null) {
+			stat[0] = Math.max(stat[0], Math.abs(now[0] - lastPose[0]));
+			stat[1] = Math.max(stat[1], Math.abs(now[1] - lastPose[1]));
+			stat[2] += Math.abs(now[0] - lastPose[0]);
+			stat[7] += Math.abs(now[4] - lastPose[4]);
+		}
+		stat[3] = Math.min(stat[3], now[2]);
+		stat[4] = Math.max(stat[4], now[2]);
+		stat[5] = Math.min(stat[5], now[3]);
+		stat[6] = Math.max(stat[6], now[3]);
+		stat[8] = Math.max(stat[8], Math.max(m.rightLeg.zRot, -m.leftLeg.zRot));
+		lastPose = now;
+	}
+
+	/** A Micro-Repeaters call of the suit racked 7 blocks ahead; "wide1", "wide2" ... = the same view of another call. */
+	private static int repeaters(Minecraft mc, int t, String id, String v) {
+		BlockPos[] plat = new BlockPos[1];
+		at(t, () -> {
+			suit = id;
+			plat[0] = base.offset(2, 0, -7);
+			server(mc, p -> {
+				TonyStark.unlockTech(p, 99);
+				for (int dx = -2; dx <= 2; dx++) {
+					for (int dz = -6; dz <= 2; dz++) {
+						p.serverLevel().setBlockAndUpdate(base.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+					}
+				}
+				com.projecthero.mod.ironman.suit.MicroRepeaterCall.finishNow(p);
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				p.getInventory().clearContent();
+				TonyStark.setActiveSuit(p, "");
+				rack(p, plat[0], id);
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+				home(p);
+			});
+			view(mc, v);
+			if (v.startsWith("wide")) {
+				cam(b(2.9, 1.95, -2.9), b(-0.1, 1.15, -0.2));
+			} else if (v.startsWith("rear")) {
+				cam(b(-2.4, 2.1, 2.9), b(0, 1.1, -0.2));
+			}
+			lockPitch = 5f;
+		});
+		at(t + 10, () -> record("mr_" + id + "_" + v, 1000));
+		at(t + 14, () -> server(mc, p -> {
+			com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, id, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+			var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+			StringBuilder sb = new StringBuilder();
+			for (var part : com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.PARTS) {
+				sb.append(' ').append(part).append('=').append(com.projecthero.mod.ironman.suit.MicroRepeaterPaths.way(part, st.seed()))
+						.append(com.projecthero.mod.ironman.suit.MicroRepeaterPaths.overshoots(part, st.seed()) ? "+PAST" : "");
+			}
+			System.out.println("[HARNESS] call total " + st.timing().total() + sb);
+		}));
+		at(t + 16, () -> {
+			lastPose = null;
+			stat = new float[9];
+		});
+		at(t + 150, () -> {
+			rec = null;
+			System.out.println(String.format("[HARNESS] STAT %s head step yaw %.3f pitch %.3f, yaw travel %.2f, torso pitch range %.2f yaw range %.2f, arm travel %.2f, leg out %.3f",
+					v, stat[0], stat[1], stat[2], stat[4] - stat[3], stat[6] - stat[5], stat[7], stat[8]));
+			stat = null;
+			server(mc, p -> System.out.println("[HARNESS] call done full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id)));
+		});
+		return t + 156;
+	}
+
+	/** The Hulkbuster's V: body part {@code part} is wrecked, the pod brings a new one. */
+	private static int limb(Minecraft mc, int t, int part, String v) {
+		at(t, () -> {
+			suit = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID;
+			server(mc, p -> {
+				home(p);
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard());
+				p.getInventory().clearContent();
+				wear(p);
+				ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+				com.projecthero.mod.ironman.HulkbusterParts.setPieces(chest, 1 << part, 0);
+				com.projecthero.mod.ironman.HulkbusterParts.setPods(chest, 3, p.serverLevel().getGameTime());
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.45f);
+			});
+			view(mc, v);
+			double s = part % 2 == 0 ? -1 : 1; // LARM 2 / LLEG 4 on his left
+			if (v.equals("front")) {
+				cam(b(3.0 * s, 2.7, -4.6), b(0.3 * s, 1.5, 0));
+			} else if (v.equals("side")) {
+				cam(b(5.2 * s, 2.2, -1.6), b(0.2 * s, 1.4, 0));
+			} else if (v.equals("fist")) {
+				cam(b(2.4 * s, 2.3, -3.2), b(0.7 * s, 1.6, 0));
+			}
+		});
+		int c = t + 12;
+		at(c, () -> server(mc, p -> System.out.println("[HARNESS] V " + part + " "
+				+ com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.pressForTests(p, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.UPLINK_ID))));
+		at(c + 40, () -> record("hb_" + part + "_" + v, 1000));
+		at(c + 172, () -> {
+			rec = null;
+			server(mc, p -> System.out.println("[HARNESS] limb done broken=" + com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p.getItemBySlot(EquipmentSlot.CHEST))
+					+ " missing=" + com.projecthero.mod.ironman.HulkbusterParts.missingPieces(p.getItemBySlot(EquipmentSlot.CHEST))
+					+ " int=" + IronManEnergy.integrity(p, suit)));
+		});
+		return c + 215;
+	}
+
 	private static List<String> jobs = new ArrayList<>();
 
 	private static void tick(Minecraft mc) {
@@ -441,6 +701,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 				}
 			}
 		}
+		measure(mc);
 		File r = rec; // one frame a tick: 20 frames a second
 		if (r != null && recN < recMax) {
 			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {

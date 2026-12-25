@@ -179,25 +179,25 @@ public final class AttacheFilm {
 				poseKey(3, -0.75f, 0f, 0.05f, 0.15f, 0f, -0.1f, 0f, 0f, 0f, 0f, 0.35f, 0f),
 				poseKey(8, -0.15f, 0f, 0.12f, 0f, 0f, -0.12f, 0f, 0f, 0f, 0f, 0.6f, 0f),
 				// right foot in, then the left
-				poseKey(11, 0f, 0f, 0.2f, -0.1f, 0f, -0.2f, -0.65f, 0.05f, 0.05f, 0f, 0.65f, 0.1f),
-				poseKey(14, 0f, 0f, 0.2f, 0f, 0f, -0.2f, 0f, 0.09f, 0f, 0f, 0.65f, 0f),
-				poseKey(15.5f, -0.1f, 0f, 0.2f, 0f, 0f, -0.2f, 0.05f, 0.09f, -0.65f, -0.05f, 0.65f, -0.1f),
-				poseKey(18, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0.09f, 0f, -0.09f, 0.6f, 0f),
+				poseKey(11, 0f, 0f, 0.2f, -0.1f, 0f, -0.2f, -0.65f, 0.03f, 0.05f, 0f, 0.65f, 0.1f),
+				poseKey(14, 0f, 0f, 0.2f, 0f, 0f, -0.2f, 0f, 0.03f, 0f, 0f, 0.65f, 0f),
+				poseKey(15.5f, -0.1f, 0f, 0.2f, 0f, 0f, -0.2f, 0.05f, 0.03f, -0.65f, -0.03f, 0.65f, -0.1f),
+				poseKey(18, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0.03f, 0f, -0.03f, 0.6f, 0f),
 				// down to the handles
-				poseKey(26, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.09f, 0f, -0.09f, 0.45f, 0f),
-				poseKey(29, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.09f, 0f, -0.09f, 0.45f, 0f),
+				poseKey(26, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.03f, 0f, -0.03f, 0.45f, 0f),
+				poseKey(29, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.03f, 0f, -0.03f, 0.45f, 0f),
 				// up with it, onto the chest
-				poseKey(36, -1.05f, -0.25f, 0.05f, -1.05f, 0.25f, -0.05f, 0f, 0.1f, 0f, -0.1f, 0.3f, 0f),
-				poseKey(38.5f, -0.85f, -0.35f, 0.05f, -0.85f, 0.35f, -0.05f, 0f, 0.1f, 0f, -0.1f, 0.05f, 0f),
+				poseKey(36, -1.05f, -0.25f, 0.05f, -1.05f, 0.25f, -0.05f, 0f, 0.03f, 0f, -0.03f, 0.3f, 0f),
+				poseKey(38.5f, -0.85f, -0.35f, 0.05f, -0.85f, 0.35f, -0.05f, 0f, 0.03f, 0f, -0.03f, 0.05f, 0f),
 				// arms thrown wide
-				poseKey(42, 0.05f, 0f, 1.5f, 0.05f, 0f, -1.5f, 0f, 0.14f, 0f, -0.14f, -0.22f, 0f),
-				poseKey(52, 0f, 0f, 1.35f, 0f, 0f, -1.35f, 0f, 0.14f, 0f, -0.14f, -0.05f, 0f),
+				poseKey(42, 0.05f, 0f, 1.5f, 0.05f, 0f, -1.5f, 0f, 0.03f, 0f, -0.03f, -0.22f, 0f),
+				poseKey(52, 0f, 0f, 1.35f, 0f, 0f, -1.35f, 0f, 0.03f, 0f, -0.03f, -0.05f, 0f),
 				// the plates run down the arms: he watches one hand, then settles
-				poseKey(58, -0.15f, 0f, 0.95f, -0.15f, 0f, -0.95f, 0f, 0.13f, 0f, -0.13f, 0.1f, 0.45f),
-				poseKey(64, -0.1f, 0f, 0.45f, -0.1f, 0f, -0.45f, 0f, 0.11f, 0f, -0.11f, 0.05f, 0f),
-				poseKey(70, 0f, 0f, 0.3f, 0f, 0f, -0.3f, 0f, 0.1f, 0f, -0.1f, -0.15f, 0f),
+				poseKey(58, -0.15f, 0f, 0.95f, -0.15f, 0f, -0.95f, 0f, 0.03f, 0f, -0.03f, 0.1f, 0.45f),
+				poseKey(64, -0.1f, 0f, 0.45f, -0.1f, 0f, -0.45f, 0f, 0.03f, 0f, -0.03f, 0.05f, 0f),
+				poseKey(70, 0f, 0f, 0.3f, 0f, 0f, -0.3f, 0f, 0.03f, 0f, -0.03f, -0.15f, 0f),
 				// the faceplate drops
-				poseKey(74, 0f, 0f, 0.22f, 0f, 0f, -0.22f, 0f, 0.08f, 0f, -0.08f, 0.16f, 0f),
+				poseKey(74, 0f, 0f, 0.22f, 0f, 0f, -0.22f, 0f, 0.03f, 0f, -0.03f, 0.16f, 0f),
 				poseKey(78, 0f, 0f, 0.1f, 0f, 0f, -0.1f, 0f, 0.03f, 0f, -0.03f, 0f, 0f) };
 	}
 
@@ -205,21 +205,21 @@ public final class AttacheFilm {
 	private static float[][] downKeys() {
 		return new float[][] {
 				poseKey(0, 0f, 0f, 0.1f, 0f, 0f, -0.1f, 0f, 0.03f, 0f, -0.03f, 0f, 0f),
-				poseKey(5, 0f, 0f, 0.25f, 0f, 0f, -0.25f, 0f, 0.08f, 0f, -0.08f, -0.2f, 0f),
+				poseKey(5, 0f, 0f, 0.25f, 0f, 0f, -0.25f, 0f, 0.03f, 0f, -0.03f, -0.2f, 0f),
 				// the helmet is back: a breath, arms coming out from the body
-				poseKey(12, 0f, 0f, 0.7f, 0f, 0f, -0.7f, 0f, 0.12f, 0f, -0.12f, 0.1f, -0.3f),
-				poseKey(20, 0f, 0f, 1.3f, 0f, 0f, -1.3f, 0f, 0.13f, 0f, -0.13f, 0.1f, 0.3f),
-				poseKey(27, 0.05f, 0f, 1.45f, 0.05f, 0f, -1.45f, 0f, 0.13f, 0f, -0.13f, -0.05f, 0f),
+				poseKey(12, 0f, 0f, 0.7f, 0f, 0f, -0.7f, 0f, 0.03f, 0f, -0.03f, 0.1f, -0.3f),
+				poseKey(20, 0f, 0f, 1.3f, 0f, 0f, -1.3f, 0f, 0.03f, 0f, -0.03f, 0.1f, 0.3f),
+				poseKey(27, 0.05f, 0f, 1.45f, 0.05f, 0f, -1.45f, 0f, 0.03f, 0f, -0.03f, -0.05f, 0f),
 				// hands to the chest unit
-				poseKey(34, -0.85f, -0.35f, 0.05f, -0.85f, 0.35f, -0.05f, 0f, 0.1f, 0f, -0.1f, 0.35f, 0f),
+				poseKey(34, -0.85f, -0.35f, 0.05f, -0.85f, 0.35f, -0.05f, 0f, 0.03f, 0f, -0.03f, 0.35f, 0f),
 				// off, forward
-				poseKey(39, -1.25f, -0.1f, 0.05f, -1.25f, 0.1f, -0.05f, 0f, 0.1f, 0f, -0.1f, 0.4f, 0f),
+				poseKey(39, -1.25f, -0.1f, 0.05f, -1.25f, 0.1f, -0.05f, 0f, 0.03f, 0f, -0.03f, 0.4f, 0f),
 				// and down
-				poseKey(46, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.09f, 0f, -0.09f, 0.45f, 0f),
-				poseKey(49, -0.1f, 0f, 0.1f, -0.1f, 0f, -0.1f, 0f, 0.09f, 0f, -0.09f, 0.55f, 0f),
+				poseKey(46, -0.2f, 0.05f, -0.08f, -0.2f, -0.05f, 0.08f, 0f, 0.03f, 0f, -0.03f, 0.45f, 0f),
+				poseKey(49, -0.1f, 0f, 0.1f, -0.1f, 0f, -0.1f, 0f, 0.03f, 0f, -0.03f, 0.55f, 0f),
 				// out of the boots, one foot then the other
-				poseKey(51.5f, 0f, 0f, 0.2f, 0f, 0f, -0.2f, -0.6f, 0.05f, 0.05f, 0f, 0.6f, 0f),
-				poseKey(54, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0f, -0.6f, -0.05f, 0.6f, 0f),
+				poseKey(51.5f, 0f, 0f, 0.2f, 0f, 0f, -0.2f, -0.6f, 0.03f, 0.05f, 0f, 0.6f, 0f),
+				poseKey(54, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0f, -0.6f, -0.03f, 0.6f, 0f),
 				poseKey(57, 0f, 0f, 0.1f, 0f, 0f, -0.1f, 0f, 0f, 0f, 0f, 0.6f, 0f),
 				// picks the case up
 				poseKey(65, -0.25f, 0f, 0f, 0.25f, 0f, -0.1f, 0f, 0f, 0f, 0f, 0.45f, 0f),

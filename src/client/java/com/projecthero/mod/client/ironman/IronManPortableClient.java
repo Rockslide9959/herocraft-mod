@@ -300,6 +300,7 @@ public final class IronManPortableClient {
 				return;
 			}
 			IronManGantryPlates.renderFrame(pose, buffers, light, player, getParentModel(), partialTick); // v0.18.11: the gantry's inner frame
+			IronManWalkOff.renderFrame(pose, buffers, light, player, getParentModel(), partialTick);
 			PortableForm form = form(player);
 			if (form == null) {
 				return;

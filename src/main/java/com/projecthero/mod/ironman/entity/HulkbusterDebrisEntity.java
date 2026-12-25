@@ -56,8 +56,13 @@ public class HulkbusterDebrisEntity extends Entity implements GeoEntity {
 			out = owner.getLookAngle().multiply(-1, 0, -1); // the head / chest fly off backwards
 		}
 		out = out.normalize();
+		// v0.18.11 (approved from the film sheet): what is left of an arm / leg just lets go and drops beside him
+		boolean drops = com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part);
+		if (drops) {
+			d.entityData.set(SPIN, (owner.getRandom().nextFloat() - 0.5f) * 14f);
+		}
 		d.moveTo(at.x, at.y - 0.3, at.z, owner.getYRot(), 0f);
-		d.setDeltaMovement(out.scale(BLAST_OUT).add(0, BLAST_UP, 0));
+		d.setDeltaMovement(out.scale(drops ? com.projecthero.mod.ironman.HulkbusterCallSchedule.arm(part) ? 0.11 : 0.3 : BLAST_OUT).add(0, drops ? 0.02 : BLAST_UP, 0));
 		level.addFreshEntity(d);
 		return d;
 	}

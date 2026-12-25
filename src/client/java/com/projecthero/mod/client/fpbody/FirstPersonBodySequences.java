@@ -42,7 +42,7 @@ public final class FirstPersonBodySequences {
 		// suitcase, the Mark 7 bracelet wrap and pod, Suit Platform, couriers locking on) and every suit-up body pose
 		FirstPersonBody.register(FirstPersonBodySequences::ironManSuiting);
 		// Stark Gantry suit-up / suit-down / swap (the wearer is held by a running sequence)
-		FirstPersonBody.register(p -> p == Minecraft.getInstance().player && GantryClient.locked());
+		FirstPersonBody.register(p -> p == Minecraft.getInstance().player && (GantryClient.locked() || GantryClient.walking()));
 		// Mark 8 Sentry Mode: stepping out of / walking into / being closed into the standing suit
 		FirstPersonBody.register(p -> IronManSentryClient.stepping(p) != null);
 

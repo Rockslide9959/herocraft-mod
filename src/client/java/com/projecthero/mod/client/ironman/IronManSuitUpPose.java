@@ -37,6 +37,10 @@ public final class IronManSuitUpPose {
 		}
 		// v0.18.7 (user): a Micro-Repeaters call has its own body language (stances by movement, anticipation of the next part,
 		// impacts) -- it owns the body for the call and its fade-out; flying mid-call it only adds reactions over the flight pose
+		if (IronManWalkOff.pose(player, model, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) {
+			model.hat.copyFrom(model.head);
+			return;
+		}
 		boolean repeaters = MicroRepeaterPose.apply(player, model);
 		IronManSuitFx fx = IronManSuitFx.of(player);
 		if (fx == IronManSuitFx.EMPTY) {

@@ -7,6 +7,7 @@ import com.projecthero.mod.client.ironman.IronManGantryPlates;
 import com.projecthero.mod.client.ironman.IronManInnerFrame;
 import com.projecthero.mod.ironman.gantry.GantryTimeline;
 import com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity;
+import com.projecthero.mod.ironman.gantry.WalkOff;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -131,6 +132,10 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		if (level == null || !be.running()) {
 			return;
 		}
+		if (be.mode() == StarkGantryFloorBlockEntity.MODE_WALK) {
+			renderWalk(be, level, partialTick, pose, buffers);
+			return;
+		}
 		GantryTimeline.Plan plan = be.plan();
 		float time = level.getGameTime() + partialTick;
 		float f = be.frameAt(partialTick);
@@ -213,6 +218,75 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			}
 		}
 		pose.popPose();
+	}
+
+	// ---------------- v0.18.11: walking it off ----------------
+
+	/** Where a pair of arms takes hold, per {@link WalkOff} stage: sideways (each to its own side), up, back -- pixels from between his feet. */
+	private static final double[][] WALK_HOLD = { { 4.7, 28, 1 }, { 7.4, 17.5, 1 }, { 4.6, 19, -3 }, { 2.6, 18, 3.2 }, { 4.6, 8.5, 0.5 } };
+	private static final double WALK_MAST_X = 0.27, WALK_MAST_Z = 0.12;
+
+	/** The walk-off: the arms of each tile he has left at work on him as he goes, and the boots' pad in the last one. */
+	private static void renderWalk(StarkGantryFloorBlockEntity be, Level level, float partialTick, PoseStack pose, MultiBufferSource buffers) {
+		WalkOff.State w = be.walk();
+		float t = be.walkTime(partialTick);
+		BlockPos pos = be.getBlockPos();
+		Direction facing = be.facing();
+		Vec3 stand = be.standAt();
+		var man = level.getEntity(be.playerEntity());
+		Vec3 at = man == null ? stand : man.getPosition(partialTick);
+		double p = be.along(at), lat = be.beside(at), up = at.y - stand.y;
+		var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
+		TextureAtlasSprite top = atlas.apply(TOP), side = atlas.apply(SIDE), pit = atlas.apply(PIT);
+		float theta = 180f - facing.toYRot();
+		bakeArmParts();
+		for (int s = 0; s < WalkOff.STAGES; s++) {
+			float a = w.age(s, t);
+			if (a < 0f) {
+				continue;
+			}
+			BlockPos tile = pos.relative(facing, s == WalkOff.BOOTS ? WalkOff.LAST : s);
+			int light = LevelRenderer.getLightColor(level, tile.above());
+			VertexConsumer blocks = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+			pose.pushPose();
+			pose.translate(tile.getX() - pos.getX(), 0, tile.getZ() - pos.getZ());
+			if (s == WalkOff.BOOTS) {
+				if (w.sinceOut(t) < WalkOff.BOOTS_END) {
+					drawLift(pose, blocks, top, side, pit, -0.75f * WalkOff.pad(w.sinceOut(t)), light);
+				}
+				pose.popPose();
+				continue;
+			}
+			if (a >= WalkOff.END) {
+				pose.popPose();
+				continue;
+			}
+			drawPanels(pose, blocks, top, side, WalkOff.hatch(a), facing.getAxis() == Direction.Axis.X, light);
+			pose.translate(0.5, 1.0, 0.5);
+			pose.mulPose(Axis.YP.rotationDegrees(theta));
+			VertexConsumer arms = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM_TEXTURE));
+			float rise = WalkOff.rise(a);
+			double[] h = WALK_HOLD[s];
+			double y = Mth.lerp(rise, SHOULDER_DOWN, s == WalkOff.LEGS ? 0.75 : s == WalkOff.HELM ? 1.45 : 1.2);
+			for (int d = 1; d >= -1; d -= 2) {
+				Vec3 foot = new Vec3(d * WALK_MAST_X, MAST_FOOT, WALK_MAST_Z), shoulder = new Vec3(d * WALK_MAST_X, y, WALK_MAST_Z);
+				float[] c = WalkOff.carry(s, Math.min(a, WalkOff.DOWN - 0.01f), p, lat, d);
+				Vec3 hold = new Vec3(lat + d * (h[0] / 16 + c[0]), up + h[1] / 16 + c[1], s - p + h[2] / 16 + c[2]);
+				float open = a < WalkOff.GRIP ? 1f - GantryTimeline.smooth((a - WalkOff.GRIP + 3) / 3f) : 0f;
+				ArmPose rest = folded(d > 0 ? GantryTimeline.ARM_RIGHT : GantryTimeline.ARM_LEFT, shoulder);
+				float turn = GantryTimeline.smooth((a - WalkOff.GRIP) / 3f);
+				ArmPose g = grip(shoulder, hold, open);
+				g = new ArmPose(g.wrist(), g.dir(), g.open(), new Vec3(d * 0.9, 0.8, 0.3), turn * Mth.TWO_PI);
+				drawMast(pose, arms, light, foot, shoulder);
+				drawArm(pose, arms, light, shoulder, rest.lerp(g, GantryTimeline.smooth((a - 1f) / (WalkOff.GRIP - 1f))));
+				if (turn > 0f && turn < 1f && level.random.nextFloat() < 0.35f) {
+					Vec3 o = new Vec3(tile.getX() + 0.5, tile.getY() + 1.0, tile.getZ() + 0.5).add(toWorldRel(hold, theta));
+					level.addParticle(ParticleTypes.ELECTRIC_SPARK, o.x, o.y, o.z, (level.random.nextFloat() - 0.5f) * 0.12f,
+							level.random.nextFloat() * 0.08f, (level.random.nextFloat() - 0.5f) * 0.12f);
+				}
+			}
+			pose.popPose();
+		}
 	}
 
 	// ---------------- v0.18.11: what the arms do ----------------

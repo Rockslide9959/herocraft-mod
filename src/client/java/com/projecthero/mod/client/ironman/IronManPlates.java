@@ -138,6 +138,9 @@ public final class IronManPlates {
 	/** The plates of {@code player}'s suit right now, or null while it is simply worn. */
 	public static Choreo of(Player player, float partialTick) {
 		Choreo gantry = IronManGantryPlates.of(player, partialTick);
+		if (gantry == null) {
+			gantry = IronManWalkOff.plates(player, partialTick);
+		}
 		return gantry != null ? gantry : AttachePlates.of(player, partialTick);
 	}
 

@@ -401,6 +401,10 @@ public final class IronManGantryBuild {
 	/** Is any part of {@code player}'s piece in {@code slot} still missing (its lights stay dark until it is whole)? */
 	public static boolean incomplete(Player player, EquipmentSlot slot, String setId, float partialTick) {
 		StarkGantryFloorBlockEntity be = sequence(player);
+		StarkGantryFloorBlockEntity walk = IronManWalkOff.of(player);
+		if (walk != null) {
+			return IronManWalkOff.dark(walk, slot, partialTick);
+		}
 		return be != null && IronManGantryPlates.open(be, slot, partialTick);
 	}
 

@@ -23,6 +23,7 @@ import com.projecthero.mod.ironman.suit.IronManSuitCall;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
+import com.projecthero.mod.ironman.suit.MicroRepeaterPaths;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
 import com.projecthero.mod.ironman.ui.IronManUiLayout;
@@ -69,6 +70,41 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			throw new IllegalStateException("missing lang key " + key);
 		}
 		return lang.get(key).getAsString();
+	}
+
+	/** v0.18.11: the parts come in different ways, some past him and back; each leaves its start, lands on its place and never jumps. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePartsComeInDifferentWaysAndAllLand(GameTestHelper h) {
+		Vec3 feet = new Vec3(100.5, 64, -20.5);
+		Set<MicroRepeaterPaths.Way> seen = EnumSet.noneOf(MicroRepeaterPaths.Way.class);
+		for (long seed = 1; seed <= 60; seed++) {
+			Set<MicroRepeaterPaths.Way> call = EnumSet.noneOf(MicroRepeaterPaths.Way.class);
+			int past = 0;
+			for (Part p : MicroRepeaterSchedule.PARTS) {
+				call.add(MicroRepeaterPaths.way(p, seed));
+				past += MicroRepeaterPaths.overshoots(p, seed) ? 1 : 0;
+				double a = seed * 0.7;
+				Vec3 start = feet.add(Math.cos(a) * 8, 1.2, Math.sin(a) * 8), stop = feet.add(0.2, 0.3 + 0.12 * p.ordinal(), 0.1);
+				Vec3 last = start;
+				double reach = 0;
+				for (int i = 0; i <= 40; i++) {
+					Vec3 at = MicroRepeaterPaths.at(p, seed, false, start, stop, feet, seed * 40f, i / 40f);
+					h.assertTrue(at.distanceTo(last) < 1.6, p + " jumps " + at.distanceTo(last) + " blocks in a fortieth of its flight, seed " + seed);
+					h.assertTrue(at.y > feet.y - 0.2, p + " goes under the ground, seed " + seed);
+					reach = Math.max(reach, at.distanceTo(stop));
+					last = at;
+				}
+				h.assertTrue(last.distanceTo(stop) < 1e-3, p + " does not land on its place, seed " + seed);
+				h.assertTrue(reach < 14, p + " strays " + reach + " blocks, seed " + seed);
+				Vec3 plain = MicroRepeaterPaths.at(p, seed, true, start, stop, feet, 0f, 0.8f);
+				h.assertTrue(plain.distanceTo(stop) < start.distanceTo(stop), "a rushed part comes straight on");
+			}
+			h.assertTrue(call.size() >= 3, "only " + call + " in one call, seed " + seed);
+			h.assertTrue(past == 1 || past == 2, past + " parts overshoot, seed " + seed);
+			seen.addAll(call);
+		}
+		h.assertTrue(seen.size() == MicroRepeaterPaths.Way.values().length, "every way is used: " + seen);
+		h.succeed();
 	}
 
 	private static ServerPlayer tony(GameTestHelper h, int x, int z) {

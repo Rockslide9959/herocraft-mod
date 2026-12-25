@@ -37,6 +37,9 @@ public final class IronManFilmVisor {
 
 	private static Helmet helmet(LocalPlayer p, float partial) {
 		Helmet g = IronManGantryPlates.helmet(p, partial);
+		if (g == null) {
+			g = IronManWalkOff.helmet(p, partial);
+		}
 		if (g != null) {
 			return g;
 		}

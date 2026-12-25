@@ -787,6 +787,24 @@ window, so it can never hide a piece equipped some other way later.
   * **Gotcha:** `IronManGantryBuild` (the texel build) is only used by the other portable forms now; an incomplete set in a gantry
     also goes through the plates.
   * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/gantry_*`; harness `scratchpad/v01811/suitup_harness.js`.
+* **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
+  * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
+    own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the
+    spot; a longer line works, only the first 4 count. Swap is always on the spot.
+  * **Stages:** one per tile, begun when he is `due(s)` along (helmet, sleeves, chest plate, back + frame, leg shells, boots), at
+    least `GAP` 7 ticks apart. Each has its own clock: grip 5, loose 8, under the floor 17, tile shut 23. The arms come out of the
+    tile he has just **left**, so they never stand in his way. The boots clamp him (pace almost 0) for 8 ticks, then stay as he
+    steps out; leaving them (0.5 block, any way) starts the sink.
+  * **Stacks:** slot -> floor in one tick when the last plate is under (`State.off`); racked at the end by the ordinary flush.
+    Stopped early, a part already loose in the arms counts as off, anything else stays worn. The chestplate is one item, so it only
+    counts from the back stage on.
+  * **Ends early:** sneak, a hit (hurt clock or integrity drop), more than 0.95 off the line, more than about 2 tiles back from the
+    furthest one reached, a broken tile, logout, death, dimension, unload. One tile back, or standing still, only waits.
+  * **Pace:** `WalkOff.pace` recomputes one transient modifier so he always walks at 0.038 (about 12 ticks a tile), no jump, no sprint;
+    `releaseStrayFreeze` lifts it if it is ever left behind. His look is free; every client holds the walker's *body* to the strip
+    (`IronManWalkOff.faceAlong`), since plates are carried in the body's frame.
+  * **Client:** `IronManWalkOff` (plates, frame, skin, visor, arm pose), `StarkGantryRenderer.renderWalk`. `clientSequenceOf` returns null
+    for a walk -- use `clientWalkOf`.
 * **Timetable** (v0.17.7: three arms, 176 ticks -- see "v0.17.7 Stark Gantry third arm") `gantry.GantryTimeline`: 200 ticks; lead-in 0-40 (lift +0.5 by 14, hatches 3-15, masts 14-32, unfold 30-40), 30
   ticks per piece (elevator up 0-28%, grip 26-36%, carry 36-75%, **on the body at 75%**: 63 / 93 / 123 / 153), outro = lead-in
   mirrored. Taking off is the same timetable backwards (`frame = 200 - t`; off the body at 47 / 77 / 107 / 137, helmet first).
@@ -4809,6 +4827,19 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
   fold-flat at the burst is 7 ticks. Everything else from round 2 stays (picker, sentry calls, distance cost, the unseen far travel
   0.45 ticks / block and its ETA). A suit next to you is about 5-6 s again.
 
+### v0.18.11 -- a replacement limb docks like Veronica's (approved from the film sheet, 6:56-7:12)
+
+Arms and legs only; the head and torso keep the unfolding build. The clock is `HulkbusterCallSchedule` (`LIMB_*`, `FIST_*`, `STAMP*`),
+counted from `PART_LAUNCH`; **the old one still goes at `EJECT_AT`, `partDone`, pod charges and integrity are unchanged.**
+* What is left of the old limb lets go and drops beside him (`HulkbusterDebrisEntity.spawn`: little speed, sparks, no explosion).
+* The new one flies in whole and full-size (0-16), stops 0.85 block off its socket, turns 130 degrees (a leg 60) while it closes in (16-24), rams
+  home with a clank and sparks (28), then the forearm comes up, the fist clenches (33) and opens (37), down by 43. A leg lifts and
+  stamps (38, dust on the ground).
+* Client only: `HulkbusterBuildClient.renderLimbBone` moves the bones' own plates in world axes about the socket noted from the arm /
+  thigh bone that frame, so it follows whatever clip plays. `part_dock` starts at launch + 4 for a limb: its clamp is tick 24.
+* First person (`IronManHulkbusterFirstPerson.swap`): the old arm drops out of view, the new one follows the same clock.
+* Test `aNewLimbTwistsHomeAndIsStillWhenThePodIsDone`.
+
 ## v0.17.7 -- the unified Iron Man kit (Mk 2, 3, 6, 7, 8, 9) (user)
 
 User: "i want them all to do similar things like have the same repulsor capabilities, shoot missiles or some kind of projectile and
@@ -5204,6 +5235,18 @@ defaults to Straight (`repeaterBentLimbs = false`), and a new `repeaterLimbsVers
 change to Straight once (a file without the key reads 0: it cannot tell "never touched" from "picked Bent", and Bent was the default
 then). Bent stays one click away on the Stark Gear screen's Limbs button; its tooltip and the Guidebook say Straight is the default.
 Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`, `straight_fall`, `straight_close`, `straight_fp`.
+
+### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
+
+`suit.MicroRepeaterPaths`: pure, picked by the call's seed so every viewer sees the same. Each part draws one of the ways that suit
+where it lands: OVER (the old arc), LOW (skims the ground, up at the last), BEHIND (round to his back; the back plate always),
+ABOVE (up, then down on him), ROUND (a wide curve to the far side); the faceplate always OVER. One part a call, in half the calls two,
+shoots 1.5 blocks past him and swings back (arms, shoulders, hips only). Rushed (fall rescue) and rescued parts keep the plain arc.
+**Only the way changes:** launch, arrival, order and rescue stay `MicroRepeaterSchedule`'s, and `MicroRepeaterPose` is untouched
+(IMPACT_SCALE, head spring, leg caps). His head and arms follow the **plain** arc (`flyingPos`), not the part's real way: chasing parts
+round his back took the head's travel from 1.7 to 4.9 rad a call. Test `thePartsComeInDifferentWaysAndAllLand`.
+Measured on three filmed calls (round 2 in brackets): head yaw step 0.05-0.10 (0.07), pitch step 0.12-0.15 (0.14), yaw travel 1.4-2.1
+(1.7), torso pitch range 0.17-0.23 (0.18), torso yaw 0.07-0.10 (0.07), arm travel 4.0-4.2 (3.9), leg out 0.079 (cap 0.08).
 
 ### v0.18.11 -- the legs stay under him during a call (user)
 

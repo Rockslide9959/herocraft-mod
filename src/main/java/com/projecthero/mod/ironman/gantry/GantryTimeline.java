@@ -498,8 +498,8 @@ public final class GantryTimeline {
 		out[1 + IronManSuitPoses.LAY] = -round * a;
 		out[1 + IronManSuitPoses.RAZ] = ARM_Z * (1f - a);
 		out[1 + IronManSuitPoses.LAZ] = -ARM_Z * (1f - a);
-		out[1 + IronManSuitPoses.RLZ] = 0.10f;
-		out[1 + IronManSuitPoses.LLZ] = -0.10f;
+		out[1 + IronManSuitPoses.RLZ] = 0.03f;
+		out[1 + IronManSuitPoses.LLZ] = -0.03f;
 		// the head follows the work: down at the boots, along one arm, straight ahead for the helmet
 		boolean lows = plan.has(LEGS) || plan.has(FEET);
 		float down = !lows ? 0f : plan.up() ? smooth((t - plan.low() + 6) / 8f) * (1f - smooth((t - plan.low() - 22) / 10f))
