@@ -45,9 +45,13 @@ public final class PathSearch {
 		public java.util.Set<Long> wanted;
 		/** Keep what an EDGE answer has explored in {@link #kept}, so the next look can carry on from there. */
 		public boolean keep;
+		/** Keep it after a LIMIT answer too. */
+		public boolean keepLimit;
 		public PathSearch kept;
 		/** What an earlier look over the same grid (with land added since) kept. Used when it began in the same place. */
 		public PathSearch from;
+		/** No land was added since {@link #from}: the cells at the edge of what is known needn't look round again. */
+		public boolean sameLand;
 	}
 
 	/** {@code path}: packed cells from a start to the end (for EDGE / LIMIT the best cell to carry on from). */
@@ -322,8 +326,18 @@ public final class PathSearch {
 				p.from[i] &= ~64;
 				push(0f, FlightGrid.pack(rq.tx, rq.ty, rq.tz));
 			}
-			int n = borderN;
-			borderN = 0;
+			int n = rq.sameLand ? 0 : borderN;
+			for (int k = 0; rq.sameLand && k < borderN; k++) {
+				long c = border[k];
+				int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
+				float e = page(x, y, z).g[idx(x, y, z)] + 1.3f * straight(x, y, z);
+				unknown = true;
+				if (e < bestEdge) {
+					bestEdge = e;
+					edgeCell = c;
+				}
+			}
+			borderN = rq.sameLand ? borderN : 0;
 			for (int k = 0; k < n; k++) {
 				long c = border[k];
 				int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
@@ -377,6 +391,8 @@ public final class PathSearch {
 			nodes++;
 			if (nodes >= rq.maxNodes || (nodes & 1023) == 0 && System.nanoTime() - t0 > rq.maxNanos) {
 				status = Status.LIMIT;
+				p.from[i] &= ~64; // (this one is still to do)
+				push(f, c);
 				break;
 			}
 			int info = raw(x, y, z);
@@ -472,7 +488,7 @@ public final class PathSearch {
 		} else if (status == Status.LIMIT || status == Status.SEALED) {
 			end = nearCell;
 		}
-		if (rq.keep && status == Status.EDGE) {
+		if (rq.keep && status == Status.EDGE || rq.keepLimit && status == Status.LIMIT) {
 			before = Math.max(1, nodes);
 			rq.kept = this;
 		}

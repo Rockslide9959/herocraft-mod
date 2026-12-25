@@ -38,7 +38,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	static final List<Lane> LANES = new ArrayList<>();
 	static final ArrayDeque<ArrayDeque<Trial>> TODO = new ArrayDeque<>(); static final int SITE = 6; // calls at one generated place
 	static long cost; static int flying; static final TreeMap<Integer, List<Long>> COST = new TreeMap<>();
-	static int done; static PrintWriter log; static long begun, lastTick; static final long[] SLOW = new long[4];
+	static final int LAND = Integer.getInteger("sf.land", 2); static int done; static PrintWriter log; static long begun, lastTick; static final long[] SLOW = new long[4];
 	static final List<BlockPos> VILLAGES = new ArrayList<>(), SHAFTS = new ArrayList<>(); static final Map<String, BlockPos> BIOMES = new LinkedHashMap<>();
 	static final String[] SUITS = { "mark_6", "mark_vii", "mark_9" };
 
@@ -50,7 +50,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		try { String[] a = Files.readString(f).trim().split("\\s+"); seed = Integer.parseInt(a[1]); count = Integer.parseInt(a[2]); lanes = Integer.parseInt(a[3]); if (a.length > 4) only = a[4]; } catch (Exception e) { throw new RuntimeException(e); }
 		ClientTickEvents.END_CLIENT_TICK.register(SuitFlightHarness::client);
 		ServerTickEvents.END_SERVER_TICK.register(s -> { try { server(s); } catch (Throwable e) { e.printStackTrace(); stop(5); } });
-		Thread w = new Thread(() -> { try { Thread.sleep(1_500_000L); } catch (InterruptedException e) { return; } System.out.println("[SF] watchdog"); Runtime.getRuntime().halt(3); }); w.setDaemon(true); w.start();
+		Thread w = new Thread(() -> { try { Thread.sleep(5_300_000L); } catch (InterruptedException e) { return; } System.out.println("[SF] watchdog"); Runtime.getRuntime().halt(3); }); w.setDaemon(true); w.start();
 	}
 	/** Who is holding the server up? Samples its stack while one flight tick takes longer than 25 ms. */
 	static volatile long inside; static volatile Thread server; static int shown;
@@ -128,9 +128,9 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			}
 			ticks++;
 			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
-			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, 2); }
+			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, LAND); }
 			switch (phase) {
-				case 0 -> { if (ready(pAt, 2) && ready(sAt, 1)) { if (!setup(s)) { end("skip"); } } else if (ticks > 9000) end("no_land"); }
+				case 0 -> { if (ready(pAt, 2) && ready(sAt, LAND - 1)) { if (!setup(s)) { end("skip"); } } else if (ticks > 9000 * Math.max(1, LAND / 2)) end("no_land"); }
 				case 1 -> run();
 			}
 			return true;
