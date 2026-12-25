@@ -55,7 +55,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly, arsenalOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly, arsenalOnly, dogOnly;
 	private static String label = "", only = "";
 	private static int slowRate = 2, slowSub = 9;
 	private static String slowAngles = "";
@@ -91,10 +91,14 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				slowAngles = o[2];
 			}
 			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
+			dogOnly = lines.length > 2 && lines[2].trim().equals("dog"); // 4th line: "looks"
+			if (dogOnly && lines.length > 3) {
+				only = lines[3].trim();
+			}
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			arsenalOnly = lines.length > 2 && lines[2].trim().equals("arsenal"); // 4th line: "all", "stills" or clip names with commas
-			only = arsenalOnly && lines.length > 3 ? lines[3].trim() : "all";
+			only = (arsenalOnly || dogOnly) && lines.length > 3 ? lines[3].trim() : "all";
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
 			out = new File(".");
@@ -1476,6 +1480,77 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static net.minecraft.world.entity.animal.Wolf dog(ServerPlayer p, double x, double z, float yaw) {
+		var w = EntityType.WOLF.create(p.serverLevel());
+		Vec3 at = b(x, 0, z);
+		w.moveTo(at.x, at.y, at.z, yaw, 0f);
+		w.setYBodyRot(yaw);
+		w.setYHeadRot(yaw);
+		w.tame(p);
+		w.setOrderedToSit(false);
+		w.setPersistenceRequired();
+		p.serverLevel().addFreshEntity(w);
+		return w;
+	}
+
+	/** Put {@code id} on the dog for a picture: a real suit entity in its worn state, frozen. */
+	private static IronManSentryEntity dress(ServerPlayer p, net.minecraft.world.entity.animal.Wolf w, String id) {
+		List<ItemStack> four = new ArrayList<>();
+		for (ArmorItem.Type ty : TYPES) {
+			four.add(new ItemStack(IronManItems.armor(id, ty)));
+		}
+		IronManSentryEntity s = IronManSentryEntity.standInCrate(p.serverLevel(), p.getUUID(), id, four, w.position(), w.getYRot(), IronManEnergy.maxIntegrity(id));
+		try {
+			var m = IronManSentryEntity.class.getDeclaredMethod("setStepper", net.minecraft.world.entity.LivingEntity.class, int.class);
+			m.setAccessible(true);
+			m.invoke(s, w, IronManSentryEntity.STEP_PET);
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+		return s;
+	}
+
+	/** v0.18.11 the dog in armour: front, side, back, three-quarter and sitting, for each suit named on the 4th line. */
+	private static void planDogLooks(Minecraft mc) {
+		noCard = true;
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		mc.options.fov().set(40);
+		server(mc, p -> {
+			Vec3 o = b(0, 0, 14);
+			p.connection.teleport(o.x, o.y, o.z, 180f, 0f);
+		});
+		int t = 6;
+		net.minecraft.world.entity.animal.Wolf[] w = new net.minecraft.world.entity.animal.Wolf[1];
+		IronManSentryEntity[] s = new IronManSentryEntity[1];
+		for (String id : only.split(",")) {
+			at(t, () -> server(mc, p -> {
+				if (w[0] != null) {
+					w[0].discard();
+					s[0].discard();
+				}
+				w[0] = dog(p, 0, 0, 180f);
+				w[0].setNoAi(true);
+				s[0] = dress(p, w[0], id);
+			}));
+			double[][] cams = { { 0, 0.75, -2.7 }, { 2.7, 0.8, -0.1 }, { 0.6, 1.0, 2.7 }, { 1.7, 1.25, -2.1 } };
+			String[] names = { "front", "side", "back", "corner" };
+			for (int i = 0; i < 4; i++) {
+				int k = i;
+				at(t + 10 + i * 6, () -> cam(b(cams[k][0], cams[k][1], cams[k][2]), b(0, 0.5, 0)));
+				at(t + 14 + i * 6, () -> shot(mc, id + "_" + names[k]));
+			}
+			at(t + 36, () -> server(mc, p -> w[0].setInSittingPose(true)));
+			at(t + 40, () -> cam(b(1.7, 1.1, -2.1), b(0, 0.5, 0)));
+			at(t + 46, () -> shot(mc, id + "_sitting"));
+			t += 50;
+		}
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	/** v0.18.11 mid-air catch: thrown off a height, C on the way down -- side, front, own eyes, sneaking (lands it), and too late. */
 	private static void planCatch(Minecraft mc) {
 		locked = false;
@@ -2106,6 +2181,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			}
 			if (exitOnly) {
 				planExit(mc);
+				return;
+			}
+			if (dogOnly) {
+				planDogLooks(mc);
 				return;
 			}
 			if (lendOnly) {

@@ -163,6 +163,12 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: just blown open by a suit that broke ({@link #wreck}): the front plates go in order, three times as fast. Nobody is held. */
 	public static final int STEP_BLOWN = 10;
 	private static final int BLOWN_TICKS = 16;
+	/** v0.18.11: rebuilding itself plate by plate as armour on a dog ({@link SentryPet}, {@link PetPlates}); the dog is the stepper... */
+	public static final int STEP_PET_ON = 11;
+	/** ...worn by it, nothing of the standing suit left... */
+	public static final int STEP_PET = 12;
+	/** ...and coming off it again. */
+	public static final int STEP_PET_OFF = 13;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -1221,6 +1227,12 @@ public class IronManSentryEntity extends Entity {
 		return getEntityData().get(STEP_KIND);
 	}
 
+	/** v0.18.11 (synced): going onto, worn by or coming off a dog. */
+	public boolean onPet() {
+		int kind = stepKind();
+		return kind >= STEP_PET_ON && kind <= STEP_PET_OFF;
+	}
+
 	/** v0.15.15: in Defensive only because its owner got hurt. */
 	public boolean autoDefending() {
 		return getEntityData().get(AUTO);
@@ -1241,7 +1253,7 @@ public class IronManSentryEntity extends Entity {
 		return homeDock;
 	}
 
-	private void setStepper(ServerPlayer p, int kind) {
+	void setStepper(LivingEntity p, int kind) {
 		getEntityData().set(STEPPER, p == null || kind == STEP_NONE ? -1 : p.getId());
 		getEntityData().set(STEP_KIND, (byte) (p == null && kind != STEP_BLOWN ? STEP_NONE : kind));
 	}
