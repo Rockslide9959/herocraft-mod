@@ -304,6 +304,7 @@
       "com.projecthero.mod.gametest.IronManWraithGameTests",
       "com.projecthero.mod.gametest.IronManLineUpGameTests",
       "com.projecthero.mod.gametest.IronManStarboundGameTests",
+      "com.projecthero.mod.gametest.IronManEraThreeSneakCGameTests",
       "com.projecthero.mod.gametest.IronManLegionGameTests",
       "com.projecthero.mod.gametest.IronManFrontEntryGameTests",
       "com.projecthero.mod.gametest.IronManMidAirCatchGameTests",
