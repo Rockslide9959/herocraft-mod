@@ -65,6 +65,14 @@ public final class ThorSuitReveal {
 		return ThorArmor.partProgress(fx.suitDir(), part, elapsed);
 	}
 
+	/** v0.18.11: is Classic's painted helmet (drawn with the chestplate while the head slot is empty) on {@code player}'s head, more than half formed? */
+	public static boolean helmetCovers(Player player) {
+		return player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof com.projecthero.mod.thorarmor.ThorArmorItem
+				&& player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+				&& com.projecthero.mod.thorarmor.ThorSuit.of(player) == com.projecthero.mod.thorarmor.ThorSuit.CLASSIC
+				&& progress(player, ThorArmor.PART_HELMET, 0f) > 0.5f;
+	}
+
 	/** The parts a slot's render pass draws, in build order (the chestplate's pass also carries the helmet). */
 	private static int[] partsOf(EquipmentSlot slot) {
 		return switch (slot) {

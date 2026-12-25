@@ -1,0 +1,408 @@
+// v0.18.11 Thor head layer harness (self-driving, self-closing; watchdog 9 min). Use film.sh. Never commit it inside src.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.projecthero.mod.client.gui.ThorWeaponScreen;
+import com.projecthero.mod.thorarmor.ThorArmor;
+import com.projecthero.mod.thorarmor.ThorSuit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class ThorHeadHarness implements ClientModInitializer {
+	public static volatile Vec3 camAt, camTo, follow;
+	public static volatile double followLookY = 1.0;
+	/** Forces the skin model: null = own, true = Alex (slim), false = Steve (wide). */
+	public static volatile Boolean slim;
+	public static volatile boolean own;
+	private static File out;
+	private static volatile String filming;
+	private static volatile int frame;
+	private static volatile boolean forward, sprint;
+	private static Vec3 base;
+
+	@Override
+	public void onInitializeClient() {
+		if (!Files.exists(Path.of("thorhead.flag"))) {
+			return;
+		}
+		out = new File("thorhead_out");
+		out.mkdirs();
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			if (mc.player != null) {
+				mc.options.keyUp.setDown(forward);
+				mc.options.keySprint.setDown(sprint);
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (filming != null && mc.player != null) {
+				File dir = new File(out, "film_" + filming);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		thread(() -> {
+			Thread.sleep(540_000L);
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		thread(() -> {
+			try {
+				script();
+				log("ALL DONE");
+			} catch (Throwable t) {
+				log("FAILED " + t);
+				t.printStackTrace();
+			}
+			Thread.sleep(2500);
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static void thread(Body b) {
+		Thread t = new Thread(() -> {
+			try {
+				b.run();
+			} catch (Exception e) {
+				log("" + e);
+			}
+		});
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static <T> T server(Function<ServerPlayer, T> f) {
+		var s = Minecraft.getInstance().getSingleplayerServer();
+		return s.submit(() -> f.apply(s.getPlayerList().getPlayers().get(0))).join();
+	}
+
+	private static void on(Consumer<ServerPlayer> f) {
+		server(p -> {
+			f.accept(p);
+			return 0;
+		});
+	}
+
+	private static void ticks(int n) throws Exception {
+		long until = server(p -> p.serverLevel().getGameTime()) + n;
+		while (server(p -> p.serverLevel().getGameTime()) < until) {
+			Thread.sleep(10);
+		}
+	}
+
+	private static void still(String name) throws Exception {
+		Thread.sleep(350);
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		})).join();
+		Thread.sleep(250);
+	}
+
+	/** Standing at the base facing +z, on the ground, not flying, the suit picked, Mjolnir in hand. */
+	private static void setup(ThorSuit suit) throws Exception {
+		forward = sprint = false;
+		follow = null;
+		on(p -> {
+			if (com.projecthero.mod.power.ThorPowers.isFlying(p)) {
+				com.projecthero.mod.power.ThorPowers.toggleFlight(p);
+			}
+			ThorSuit.set(p, suit);
+			p.setHealth(p.getMaxHealth());
+			p.setShiftKeyDown(false);
+			p.setDeltaMovement(Vec3.ZERO);
+			p.connection.teleport(base.x, base.y, base.z, 0, 0);
+			p.setYHeadRot(0);
+			p.setYBodyRot(0);
+		});
+		ticks(16);
+	}
+
+	private static final Vec3[] CAMS = { new Vec3(0.5, 1.6, 2.0), new Vec3(-0.5, 1.6, -2.0), new Vec3(2.4, 1.05, 0.15), new Vec3(-1.7, 1.2, -1.7) };
+	private static final String[] VIEWS = { "front", "back", "side", "back34" };
+
+	private static void views(String name, int... which) throws Exception {
+		for (int i : which) {
+			camAt = base.add(CAMS[i]);
+			camTo = base.add(0, 0.95, 0);
+			ticks(4);
+			still(name + "_" + VIEWS[i]);
+		}
+	}
+
+	private static void script() throws Exception {
+		while (Minecraft.getInstance() == null || Minecraft.getInstance().getOverlay() != null || !(Minecraft.getInstance().screen instanceof TitleScreen)) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(2000);
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel("thorhead_" + System.currentTimeMillis(),
+				new LevelSettings("thorhead", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+				new WorldOptions(1L, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen));
+		while (mc.player == null || mc.level == null) {
+			Thread.sleep(500);
+		}
+		Thread.sleep(4000);
+		mc.submit(() -> {
+			mc.options.fov().set(70);
+			mc.options.gamma().set(1.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.hideGui = false;
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+		}).join();
+		base = server(p -> {
+			for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+				p.serverLevel().getGameRules().getRule(r).set(false, p.server);
+			}
+			p.serverLevel().setDayTime(6000);
+			p.getInventory().clearContent();
+			p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false));
+			com.projecthero.mod.hero.HeroTiers.claimPrimary(p, "thor");
+			com.projecthero.mod.worthiness.Worthiness.setScore(p, com.projecthero.mod.worthiness.Worthiness.TEST_WORTHY_SCORE);
+			ItemStack hammer = new ItemStack(com.projecthero.mod.item.ModItems.MJOLNIR);
+			p.getInventory().selected = 0;
+			p.setItemInHand(InteractionHand.MAIN_HAND, hammer);
+			com.projecthero.mod.power.ThorPowers.toggleBinding(p, hammer);
+			log("thor " + com.projecthero.mod.power.ThorPassives.hasPowerOfThor(p));
+			return p.position();
+		});
+		Thread.sleep(1000);
+		slim = false;
+		setup(ThorSuit.CLASSIC);
+		on(p -> ThorArmor.toggle(p));
+		ticks(80);
+		log("wearing " + server(p -> ThorArmor.isWearing(p)));
+		mc.submit(() -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK)).join();
+		if (Files.readString(Path.of("thorhead.flag")).trim().equals("night")) {
+			// night only: Infinity War from the front with no night vision -- the eyes must NOT glow (user removed them)
+			mc.submit(() -> mc.options.hideGui = true).join();
+			setup(ThorSuit.INFINITY_WAR);
+			on(p -> {
+				p.removeEffect(MobEffects.NIGHT_VISION);
+				p.serverLevel().setDayTime(18000);
+			});
+			mc.submit(() -> mc.options.gamma().set(0.0)).join();
+			ticks(30);
+			camAt = base.add(0.15, 1.65, 1.1);
+			camTo = base.add(0, 1.55, 0);
+			ticks(4);
+			still("infinity_war_night_no_glow_close");
+			views("infinity_war_night_no_glow", 0);
+			return;
+		}
+
+		mc.submit(() -> mc.options.hideGui = true).join();
+		on(p -> ThorArmor.toggle(p));
+		ticks(50);
+		for (boolean sl : new boolean[] { false, true }) {
+			slim = sl;
+			String sk = sl ? "slim" : "wide";
+			ticks(5);
+			setup(ThorSuit.CLASSIC);
+			views("none_" + sk, 0, 1);
+			hat("none_" + sk);
+			on(p -> ThorArmor.toggle(p));
+			ticks(80);
+			for (ThorSuit suit : ThorSuit.values()) {
+				setup(suit);
+				views(suit.id() + "_" + sk, 0, 1);
+				hat(suit.id() + "_" + sk);
+			}
+			on(p -> ThorArmor.toggle(p));
+			ticks(50);
+		}
+		own = true;
+		setup(ThorSuit.CLASSIC);
+		views("none_own", 0, 1, 3);
+		on(p -> ThorArmor.toggle(p));
+		ticks(80);
+		for (ThorSuit suit : ThorSuit.values()) {
+			setup(suit);
+			views(suit.id() + "_own", 0, 1, 3);
+			hat(suit.id() + "_own");
+		}
+		on(p -> ThorArmor.toggle(p));
+		ticks(50);
+		// the same pieces put on by hand, one at a time (no H, no suit clock)
+		for (ThorSuit suit : ThorSuit.values()) {
+			setup(suit);
+			on(p -> {
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.projecthero.mod.thorarmor.ThorArmorItems.CHESTPLATE));
+			});
+			ticks(8);
+			views(suit.id() + "_byhand", 0);
+			hat(suit.id() + "_byhand");
+			on(p -> ThorArmor.strip(p));
+		}
+		own = false;
+		slim = false;
+		ticks(5);
+		// suiting up and down, watched from the front
+		for (ThorSuit suit : ThorSuit.values()) {
+			setup(suit);
+			camAt = base.add(CAMS[0]);
+			camTo = base.add(0, 0.95, 0);
+			for (int d = 0; d < 2; d++) {
+				on(p -> ThorArmor.toggle(p));
+				for (int t = 0; t < (d == 0 ? 5 : 3); t++) {
+					ticks(d == 0 ? 9 : 5);
+					String n = suit.id() + (d == 0 ? "_up" : "_down") + t;
+					mc.submit(() -> Screenshot.grab(out, n + ".png", mc.getMainRenderTarget(), m -> {
+					})).join();
+					hat(n);
+				}
+				ticks(45);
+			}
+		}
+		on(p -> ThorArmor.toggle(p));
+		ticks(80);
+		for (ThorSuit suit : ThorSuit.values()) {
+			setup(suit);
+			// the inventory and the N screen's suit tab
+			mc.submit(() -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player))).join();
+			ticks(5);
+			still(suit.id() + "_inventory");
+			hat(suit.id() + "_inventory");
+			java.lang.reflect.Field tab = ThorWeaponScreen.class.getDeclaredField("suitTab");
+			tab.setAccessible(true);
+			tab.setBoolean(null, true);
+			mc.submit(() -> mc.setScreen(new ThorWeaponScreen())).join();
+			ticks(5);
+			still(suit.id() + "_nscreen");
+			mc.submit(() -> mc.setScreen(null)).join();
+			// skin setting off, a real helmet
+			mc.submit(() -> mc.options.toggleModelPart(net.minecraft.world.entity.player.PlayerModelPart.HAT, false)).join();
+			ticks(5);
+			views(suit.id() + "_hatoff", 0);
+			hat(suit.id() + "_hatoff");
+			mc.submit(() -> mc.options.toggleModelPart(net.minecraft.world.entity.player.PlayerModelPart.HAT, true)).join();
+			on(p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET)));
+			ticks(5);
+			views(suit.id() + "_ironhelmet", 0);
+			hat(suit.id() + "_ironhelmet");
+			on(p -> p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY));
+			// another player in the same suit
+			mc.submit(() -> {
+				var o = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Other")) {
+					@Override
+					public boolean isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart part) {
+						return true;
+					}
+				};
+				o.setId(-7777);
+				o.setPos(base.x + 1.2, base.y, base.z);
+				for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) {
+					o.setItemSlot(sl, mc.player.getItemBySlot(sl).copy());
+				}
+				o.setAttached(com.projecthero.mod.attachment.ModAttachments.THOR_SUIT, suit.ordinal());
+				mc.level.addEntity(o);
+			}).join();
+			ticks(3);
+			views(suit.id() + "_other", 0, 1);
+			mc.submit(() -> mc.level.removeEntity(-7777, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED)).join();
+			// walking, then flying
+			camAt = camTo = null;
+			follow = new Vec3(1.6, 1.9, 1.4);
+			followLookY = 1.3;
+			forward = true;
+			ticks(25);
+			still(suit.id() + "_walk");
+			hat(suit.id() + "_walk");
+			on(p -> {
+				com.projecthero.mod.power.StormEnergy.set(p, com.projecthero.mod.power.StormEnergy.MAX);
+				p.connection.teleport(p.getX(), p.getY() + 4, p.getZ(), 0, 0);
+				com.projecthero.mod.power.ThorPowers.toggleFlight(p);
+			});
+			ticks(25);
+			still(suit.id() + "_fly");
+			hat(suit.id() + "_fly");
+			forward = false;
+		}
+	}
+
+	/** What the renderer last left the model's parts at, and what the wearer's skin settings say. */
+	private static void hat(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.submit(() -> {
+			var r = (net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player);
+			var m = r.getModel();
+			log("HAT " + name + " visible=" + m.hat.visible + " head=" + m.head.visible + " scale=" + m.hat.xScale + " jacket=" + m.jacket.visible + " setting="
+					+ mc.player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT));
+		}).join();
+	}
+
+	private static final java.util.Map<Boolean, net.minecraft.resources.ResourceLocation> SKINS = new java.util.HashMap<>();
+
+	/** Steve / Alex with a loud hat layer: violet hair with pale tips and green goggles. */
+	public static net.minecraft.resources.ResourceLocation skin(boolean slim) {
+		if (own && Files.exists(Path.of("panda_skin.png"))) { // a real player's skin, dropped into run/ by hand
+			return SKINS.computeIfAbsent(null, k -> {
+				try (var in = Files.newInputStream(Path.of("panda_skin.png"))) {
+					var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "dynamic/thorhead_own");
+					Minecraft.getInstance().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(com.mojang.blaze3d.platform.NativeImage.read(in)));
+					return id;
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			});
+		}
+		return SKINS.computeIfAbsent(slim, k -> {
+			var src = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/entity/player/" + (slim ? "slim/alex" : "wide/steve") + ".png");
+			try (var in = Minecraft.getInstance().getResourceManager().getResource(src).get().open()) {
+				var img = com.mojang.blaze3d.platform.NativeImage.read(in);
+				for (int x = 32; x < 64; x++) {
+					for (int y = 0; y < 16; y++) {
+						boolean top = y < 8 && x >= 40 && x < 48, back = x >= 56, front = x >= 40 && x < 48;
+						int c = 0;
+						if (top || y >= 8 && (back || y < 11)) {
+							c = (x + y) % 2 == 0 ? 0xFFE040A0 : 0xFFFF80C8;
+						} else if (y == 12 && front) {
+							c = 0xFF30FF30;
+						}
+						img.setPixelRGBA(x, y, c);
+					}
+				}
+				var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("projecthero", "dynamic/thorhead_" + slim);
+				Minecraft.getInstance().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(img));
+				return id;
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+}

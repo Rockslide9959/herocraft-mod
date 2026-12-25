@@ -5383,9 +5383,17 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Off again at twice the speed. Client: `WolfArmorLayer` (boxes in
+last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
+- Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and
+  build back into the suit seamlessly"): `STEP_PET_RISE`, clock in `PetClimb` (47 ticks; tap H without Micro-Repeaters `STEP_PET_RISE_QUICK`, 24).
+  An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
+  and chest, second arm, helmet, legs), it stands 0.85 beside the dog, eyes last. `SentryPet.climbSpot` picks the side: room for the suit and
+  for the hand, level ground first, then the dog's right. No room on either side, or a broken suit: plate by plate, as before.
+  Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
+  `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
+  nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
@@ -5431,7 +5439,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   gap before the whole suit is drawn.
 - Called back: in the air they are set down first. An Era III suit called with H goes straight onto its owner (`callSentry(owner, suit, wearer)`, an
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
-- A dog: `PetPlates.from` says which plates fold out of which part.
+- A dog: `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
 **Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
