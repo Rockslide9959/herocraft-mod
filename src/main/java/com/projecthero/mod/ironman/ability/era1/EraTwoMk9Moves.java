@@ -525,7 +525,7 @@ public final class EraTwoMk9Moves {
 		}
 	}
 
-	private static void refuseOverheated(ServerPlayer p) {
+	public static void refuseOverheated(ServerPlayer p) {
 		say(p, "overheated");
 		EraOneMk34Access.soundAt(EraOneMk34Access.level(p), p.position(), SoundEvents.FIRE_EXTINGUISH, 0.6f, 1.6f);
 	}
@@ -541,7 +541,7 @@ public final class EraTwoMk9Moves {
 	}
 
 	/** A fire move landed at {@code at}: while White-Hot it leaves a patch of burning ground. */
-	private static void scorch(ServerPlayer p, Vec3 at) {
+	public static void scorch(ServerPlayer p, Vec3 at) {
 		if (whiteHot(p)) {
 			long now = p.level().getGameTime();
 			Vec3 ground = EraOneMk34Access.groundAt(p, at);
