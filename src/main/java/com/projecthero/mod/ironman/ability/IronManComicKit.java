@@ -93,6 +93,15 @@ public final class IronManComicKit {
 		return m;
 	}
 
+	/** v0.18.11: a move bound outside the kits ({@link IronManSneakC}) -- known by id, with its energy. */
+	static Move extra(Move m, float energy, float energyPerSecond) {
+		reg(m);
+		if (energy > 0f) {
+			en(m, energy);
+		}
+		return energyPerSecond > 0f ? enPerSecond(m, energyPerSecond) : m;
+	}
+
 	private static Key key(Move tap, Move shift) {
 		return new Key(tap, shift);
 	}

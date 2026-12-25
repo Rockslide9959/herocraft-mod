@@ -71,6 +71,11 @@ public final class IronManAbilityManager {
 			if (com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(player)) {
 				return;
 			}
+			// v0.18.11 (user): Shift+C = the suit's own Sneak+C move (its release is taken at the top of AbilityRouter.handleInput)
+			if (slot == AbilitySlot.SLOT_6 && pressed && player.isShiftKeyDown() && IronManSneakC.move(suit.id()) != null) {
+				com.projecthero.mod.ironman.IronManFaceplate.autoClose(player);
+				IronManSneakC.handle(player, suit.id(), true);
+			}
 			// v0.17.7 Mk VI / Mk VII round (user): no portable fold on these two any more -- the Mk VI's Shift + hold C is the client's
 			// Sentry Mode / Suitcase picker (its choice comes as an IronManActionPayload), the Mk VII's is Sentry Mode (held 0.5 s)
 			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ownsShiftC(suit.id())
