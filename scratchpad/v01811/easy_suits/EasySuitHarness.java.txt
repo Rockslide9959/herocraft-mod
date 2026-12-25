@@ -59,7 +59,7 @@ public final class EasySuitHarness {
 	private static double cx = -1, cy = -1;
 	private static File rec;
 	private static int recN, sub = 1;
-	private static long last = -1;
+	private static long last = -1, first;
 
 	public static void init() {
 		Path f = Path.of("easysuit.flag");
@@ -87,7 +87,7 @@ public final class EasySuitHarness {
 		}));
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(1_300_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -108,8 +108,12 @@ public final class EasySuitHarness {
 		if (at <= last) {
 			return;
 		}
+		if (last < 0) {
+			first = at;
+		}
 		last = at;
-		Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> {
+		recN = (int) (at - first); // numbered by time: cut.js fills a missed one with the one before
+		Screenshot.grab(rec, String.format("f%05d.png", recN), mc.getMainRenderTarget(), m -> {
 		});
 	}
 
@@ -369,6 +373,18 @@ public final class EasySuitHarness {
 		switch (job) {
 			case "shots" -> shots();
 			case "one" -> one();
+			case "both" -> {
+				one();
+				run(() -> {
+					rec = null;
+					System.out.println("[HARNESS] FILM two");
+				});
+				close();
+				empty();
+				run(() -> look(0.3, -0.35, 1.7));
+				hold(10);
+				suit();
+			}
 			default -> suit();
 		}
 		run(() -> {
@@ -498,9 +514,11 @@ public final class EasySuitHarness {
 		shot("39_desk_finish");
 	}
 
-	private static void start(int perTick) {
+	private static void start(String name, int perTick, float rate) {
 		run(() -> {
-			rec = new File(out, job);
+			server(p -> p.server.tickRateManager().setTickRate(rate)); // slower clock: a picture of every moment
+			last = -1;
+			rec = new File(out, name);
 			rec.mkdirs();
 			sub = perTick;
 			recN = 0;
@@ -515,7 +533,7 @@ public final class EasySuitHarness {
 	private static void one() {
 		suitsUpTo("mark_iii");
 		give("mark_iii", 2, 1);
-		start(2);
+		start("one", 2, 7f);
 		mark("desk");
 		open();
 		hold(15);
@@ -549,7 +567,7 @@ public final class EasySuitHarness {
 		suitsUpTo("mark_iii");
 		give("mark_iii", 5, 1, Items.GOLD_INGOT);
 		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 14))));
-		start(1);
+		start("suit", 1, 14f);
 		mark("open");
 		open();
 		pick("mark_iii");

@@ -2,6 +2,8 @@
 const {execFileSync}=require('child_process'),fs=require('fs'),path=require('path');
 const ff='C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe';const [,,cl,out]=process.argv,c=JSON.parse(fs.readFileSync(cl,'utf8')),T=out+'_tmp';
 fs.mkdirSync(T,{recursive:true});fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf',T+'/f.ttf');
+{const n=fs.readdirSync(c.dir+(fs.existsSync(c.dir+'/screenshots')?'/screenshots':''));if(fs.existsSync(c.dir+'/screenshots'))c.dir+='/screenshots';let k=null,miss=0;const top=Math.max(...n.filter(f=>/^f\d+\.png$/.test(f)).map(f=>+f.slice(1,-4)));
+for(let i=0;i<=top;i++){const p=`${c.dir}/f${String(i).padStart(5,'0')}.png`;if(fs.existsSync(p))k=p;else if(k){fs.copyFileSync(k,p);miss++}}console.log('frames',top+1,'filled',miss);}
 const run=a=>execFileSync(ff,['-nostdin','-y','-v','error',...a],{cwd:T,maxBuffer:1e8});
 c.segs.forEach(([a,b,sp,label],i)=>{fs.writeFileSync(`${T}/l${i}.txt`,label);
  const t=`drawtext=fontfile=f.ttf:textfile=l${i}.txt:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=9:x=(w-tw)/2:y=14`;

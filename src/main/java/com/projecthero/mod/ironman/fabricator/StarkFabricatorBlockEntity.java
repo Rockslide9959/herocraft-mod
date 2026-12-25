@@ -285,7 +285,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		List<ItemStack> back = new ArrayList<>(taken);
 		taken.clear();
 		for (ItemStack stack : back) {
-			boolean part = book.isPart(stack.getItem());
+			boolean part = activePiece > 0 && book.isPart(stack.getItem()); // (a part laid out by hand goes back where it was laid)
 			insert(stack, part ? SHELF : TRAY);
 			insert(stack, part ? TRAY : SHELF);
 			if (!stack.isEmpty()) {
