@@ -29,8 +29,6 @@ public final class EraThree {
 	public static final String STARBOUND = "mark_14";
 	/** Shown Mk XIV. (Shown Mk XV is the Hulkbuster V2, a suit with an id of its own.) */
 	public static final String LEGION = "mark_15";
-	/** The player-facing Mk VI's armour set (its suit id is {@code mark_2}). */
-	public static final String MK6_LOOK = "mark_2";
 
 	/** How a suit behaves in Sentry Mode. Ranges in blocks, times in ticks. {@code rocketTicks} 0 = it has no rockets. */
 	public record SentryDef(double stayRange, float repulsor, int repulsorTicks, float rocket, int rocketTicks) {
@@ -47,13 +45,13 @@ public final class EraThree {
 	private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
 	static {
-		put(new Def(SENTINEL, 11, 5, MK6_LOOK, new int[] { 5, 9, 8, 4 }, 5.0f, 2, 2000f, 2200f, 3.0f, 9f,
+		put(new Def(SENTINEL, 11, 5, SENTINEL, new int[] { 5, 9, 8, 4 }, 5.0f, 2, 2000f, 2200f, 3.0f, 9f,
 				new SentryDef(24.0, 18f, 30, 10f, 100)));
-		put(new Def(WRAITH, 12, 5, MK6_LOOK, new int[] { 4, 9, 7, 4 }, 4.0f, 1, 1300f, 1900f, 3.0f, 9f,
+		put(new Def(WRAITH, 12, 5, WRAITH, new int[] { 4, 9, 7, 4 }, 4.0f, 1, 1300f, 1900f, 3.0f, 9f,
 				new SentryDef(20.0, 15f, 30, 0f, 0)));
-		put(new Def(STARBOUND, 13, 5, MK6_LOOK, new int[] { 4, 9, 7, 4 }, 4.5f, 1, 1600f, 2100f, 3.0f, 9f,
+		put(new Def(STARBOUND, 13, 5, STARBOUND, new int[] { 4, 9, 7, 4 }, 4.5f, 1, 1600f, 2100f, 3.0f, 9f,
 				new SentryDef(48.0, 22f, 40, 0f, 0)));
-		put(new Def(LEGION, 14, 5, MK6_LOOK, new int[] { 5, 9, 8, 5 }, 5.0f, 2, 1800f, 2400f, 3.5f, 9f,
+		put(new Def(LEGION, 14, 5, LEGION, new int[] { 5, 9, 8, 5 }, 5.0f, 2, 1800f, 2400f, 3.5f, 9f,
 				new SentryDef(24.0, 20f, 30, 0f, 0)));
 	}
 

@@ -1,7 +1,17 @@
 # Iron Man Era III: the Sentry Age (v0.18.11)
 
 Mk XI to Mk XV. Every one has Sentry Mode with its own job, and comes when you press C with no Stark Gear on.
-All five wear the **Mk VI look** for now (user, 2026-12-24); the real designs swap in later (`EraThree.Def.look`).
+Looks (user, 2026-12-25), all on the Mk VI's skin rig (`geo/mark_2`), one texture set each (`EraThree.Def.look`):
+
+| Suit | Skin |
+|---|---|
+| Sentinel | PlanetMinecraft "Giant Man (Armored Avengers)", slim arms widened |
+| Wraith | PlanetMinecraft "Iron Man - Stealth" |
+| Starbound | the Mk VIII's skin: red to white / silver, bronze to orange, amber lights |
+| Legion Command | PlanetMinecraft "Iron Man, Model 37" |
+
+Remake after a change: `node scratchpad/v0177/make_im_suits.js --only <ids>`, then `make_im_battle_damage.js --only <ids>` and
+`node scratchpad/v01811/era3_icons.js` (blueprints).
 
 | Shown | Suit | Id |
 |---|---|---|
@@ -175,7 +185,7 @@ suits and moves don't change.
 
 ## Build notes: Mk XII to XIV (v0.18.11)
 
-All four are in, on the Mk VI look with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. Numbers are the constants at the top of each class.
+All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. Numbers are the constants at the top of each class.
 
 - **C call without Stark Gear is Era III only** (user, 2026-12-25: "New suits only"). Mk VI to IX keep needing Micro-Repeaters.
 - **Mk XII Wraith** (`EraThreeWraith`): a parked one is invisible; its owner and squad see a ghost of it. In Stay and Follow it only shoots what hit its owner.

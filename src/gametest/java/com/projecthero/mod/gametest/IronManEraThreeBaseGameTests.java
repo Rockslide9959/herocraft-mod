@@ -49,13 +49,14 @@ import net.minecraft.world.item.ItemStack;
 /** v0.18.11 Era III: what every Sentry Age suit has in common -- the body, the gate, real materials, the Gantry, the calls. */
 public class IronManEraThreeBaseGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everySuitWearsTheMkSixBodyAndIsHeldBack(GameTestHelper h) {
+	public void everySuitHasItsOwnLookAndIsHeldBack(GameTestHelper h) {
 		String before = "mark_8";
 		for (String id : EraThree.SUITS) {
 			EraThree.Def d = EraThree.def(id);
 			var suit = IronManSuits.byId(id);
 			IronManArmorItem chest = (IronManArmorItem) IronManItems.armor(id, ArmorItem.Type.CHESTPLATE);
-			h.assertTrue(chest.suitId().equals(id) && SuperheroArmorVisuals.get(id) == SuperheroArmorVisuals.get("mark_2"), id + ": its own id, the Mk VI's body");
+			h.assertTrue(chest.suitId().equals(id) && id.equals(EraThree.look(id))
+					&& SuperheroArmorVisuals.get(id).texture().getPath().equals("textures/armor/" + id + ".png"), id + ": its own id and look");
 			h.assertTrue(suit.markNumber() == d.mark() && suit.maxIntegrity() == d.integrity() && suit.energyCapacity() == d.energy(), id + ": its numbers");
 			h.assertTrue(before.equals(IronManItems.prerequisiteSuit(id)) && IronManItems.blueprintFor(id) != null, id + ": a blueprint after " + before);
 			h.assertTrue(SentryShiftC.owns(id) && ArmourySpec.of(id) != null, id + ": Sentry Mode and the Armoury");
