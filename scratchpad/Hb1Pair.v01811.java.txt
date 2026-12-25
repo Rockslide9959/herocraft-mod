@@ -1,5 +1,6 @@
 // v0.18.11: Hulkbuster 1 part swaps with a real second player watching, in flight, cut short by a death and by leaving the world.
 //   node scratchpad/v01811/hb1/pair.js install|remove ; ./gradlew clientClasses configureClientLaunch ; bash scratchpad/v01811/hb1/pair.sh <new out dir>
+//   HB1_SCENE=logout : the second player puts the suit on / takes it off and really logs out in the middle, over and over (one set must stay one set)
 package com.projecthero.mod.client;
 
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ public final class Hb1Pair implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
 	private static int ticks, waits, s0, shots;
+	private static final boolean LOGOUT = "logout".equals(System.getenv("HB1_SCENE"));
 	private static boolean made, flying, rejoin;
 	private static String world;
 	private static Vec3 home;
@@ -73,6 +75,10 @@ public final class Hb1Pair implements ClientModInitializer {
 
 	private static void watcher(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
+		if (LOGOUT) {
+			leaver(mc);
+			return;
+		}
 		if (mc.level == null || mc.player == null) {
 			if (s0 > 200) {
 				mc.stop(); // the pilot's world is gone
@@ -91,6 +97,115 @@ public final class Hb1Pair implements ClientModInitializer {
 		if (pod && ++ticks % 4 == 0) {
 			Screenshot.grab(new java.io.File(OUT), String.format("w%04d.png", shots++), mc.getMainRenderTarget(), m -> {
 			});
+		}
+	}
+
+	private static final java.nio.file.Path CMD = java.nio.file.Path.of(OUT, "leave");
+	private static int left;
+
+	/** Leaves whenever the other client says so (a file), comes back two seconds later. */
+	private static void leaver(Minecraft mc) {
+		try {
+			int n = java.nio.file.Files.exists(CMD) ? java.nio.file.Files.readString(CMD).length() : 0;
+			if (n >= 99) {
+				mc.stop();
+			} else if (n > left && mc.level != null) {
+				left = n;
+				waits = 0;
+				mc.level.disconnect();
+				mc.disconnect(new TitleScreen());
+			}
+		} catch (java.io.IOException e) {
+			return; // being written: next tick
+		}
+		if (mc.level == null && left > 0 && mc.screen instanceof TitleScreen && ++waits == 40) {
+			var a = net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("127.0.0.1:25637");
+			net.minecraft.client.gui.screens.ConnectScreen.startConnecting(mc.screen, mc, a,
+					new net.minecraft.client.multiplayer.ServerData("t", "127.0.0.1:25637", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+		}
+	}
+
+	// ------------------------------------------------------------------ log-outs: the server's side, on its own tick
+
+	/** {@code when}: ticks before (-) or after the pieces change hands; 999 = stays to the end. */
+	private static final int[] WHEN = { 999, 999, -2, -2, -1, -1, 0, 0, -40, -20, -1, -1, 0, 0, 1, 1 };
+	private static int round = -1, since, doneOn = -1, doneOff = -1, bad;
+	private static boolean on, gone;
+
+	private static void logouts(net.minecraft.server.MinecraftServer srv) {
+		ServerPlayer w = srv.getPlayerList().getPlayerByName("Watcher");
+		since++;
+		if (round < 0) {
+			if (w == null || since < 80) {
+				return;
+			}
+			TonyStark.grant(w);
+			w.setGameMode(GameType.SURVIVAL);
+			w.getInventory().clearContent();
+			w.getInventory().setItem(0, new ItemStack(IronManItems.HULKBUSTER_UPLINK));
+			next(srv, w);
+			return;
+		}
+		HulkbusterPodEntity pod = null;
+		for (var e : srv.overworld().getAllEntities()) {
+			pod = e instanceof HulkbusterPodEntity p && p.workshop() ? p : pod;
+		}
+		int done = on ? doneOn : doneOff;
+		if (done < 0 && pod != null && pod.done()) {
+			if (on) {
+				doneOn = since;
+			} else {
+				doneOff = since;
+			}
+			System.out.println("[HARNESS] the pieces change hands " + since + " ticks after the call, on=" + on);
+		}
+		int when = WHEN[round];
+		if (when != 999 && !gone && since == done + when) {
+			gone = true;
+			try {
+				java.nio.file.Files.writeString(CMD, "x", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (java.io.IOException e) {
+				e.printStackTrace();
+			}
+		}
+		if (w == null || since < (when == 999 ? 330 : done + when + 130) || HulkbusterPodEntity.building(w)) {
+			return;
+		}
+		int worn = 0, orbit = 0, loose = 0;
+		var key = w.getInventory().getItem(0);
+		var slot = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(srv).slotOfKey(key);
+		for (int i = 0; i < 4; i++) {
+			var item = IronManItems.armor(HB, TYPES[i]);
+			worn += w.getItemBySlot(SLOTS[i]).is(item) ? 1 : 0;
+			loose += w.getInventory().countItem(item) - (w.getItemBySlot(SLOTS[i]).is(item) ? 1 : 0);
+			for (var e : srv.overworld().getAllEntities()) {
+				loose += e instanceof net.minecraft.world.entity.item.ItemEntity it && it.getItem().is(item) ? 1 : 0;
+			}
+		}
+		orbit = slot != null && slot.inOrbit ? slot.pieces().size() : 0;
+		boolean ok = worn + orbit == 4 && worn % 4 == 0 && loose == 0;
+		bad += ok ? 0 : 1;
+		System.out.println("[HARNESS] round " + round + (on ? " on " : " off ") + (when == 999 ? "stayed" : "left at " + when) + ": worn=" + worn + " orbit=" + orbit + " loose=" + loose + (ok ? " ok" : " WRONG"));
+		next(srv, w);
+	}
+
+	private static void next(net.minecraft.server.MinecraftServer srv, ServerPlayer w) {
+		if (++round >= WHEN.length) {
+			System.out.println("[HARNESS] log-outs done, wrong=" + bad);
+			try {
+				java.nio.file.Files.writeString(CMD, "x".repeat(99));
+			} catch (java.io.IOException e) {
+				e.printStackTrace();
+			}
+			Minecraft.getInstance().execute(() -> Minecraft.getInstance().stop());
+			return;
+		}
+		since = 0;
+		gone = false;
+		on = !HulkbusterParts.wearing(w);
+		boolean called = com.projecthero.mod.ironman.crate.HulkbusterCrate.use(w, w.getInventory().getItem(0), false);
+		if (!called) {
+			System.out.println("[HARNESS] round " + round + " could not call, on=" + on);
 		}
 	}
 
@@ -248,6 +363,16 @@ public final class Hb1Pair implements ClientModInitializer {
 			if (t > 60 && mc.getSingleplayerServer().getPlayerCount() >= 2) {
 				s0 = t + 80;
 				System.out.println("[HARNESS] the second player is here");
+			}
+			return;
+		}
+		if (LOGOUT) {
+			if (t == s0) {
+				net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
+					if (round < WHEN.length) {
+						logouts(srv);
+					}
+				});
 			}
 			return;
 		}
