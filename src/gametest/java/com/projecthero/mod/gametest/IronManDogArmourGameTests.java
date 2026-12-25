@@ -48,7 +48,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 	private record Trio(ServerPlayer owner, Wolf dog, IronManSentryEntity suit, Vec3 home, GameTestHelper h) {
 		void end() {
 			for (ServerLevel level : h.getLevel().getServer().getAllLevels()) {
-				for (Entity e : level.getAllEntities()) {
+				for (Entity e : com.google.common.collect.Lists.newArrayList(level.getAllEntities())) {
 					if (e instanceof IronManSentryEntity s && owner.getUUID().equals(s.ownerId())) {
 						s.discard();
 					}
@@ -98,7 +98,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		int n = 0;
 		Set<Entity> seen = new HashSet<>();
 		for (ServerLevel level : t.h.getLevel().getServer().getAllLevels()) {
-			for (Entity e : level.getAllEntities()) {
+			for (Entity e : com.google.common.collect.Lists.newArrayList(level.getAllEntities())) {
 				if (!seen.add(e)) {
 					continue;
 				}
@@ -126,6 +126,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 	private static void untilOn(Trio t, Runnable then) {
 		boolean[] done = { false };
 		t.h.onEachTick(() -> {
+			EraThreeTestKit.pump(t.h);
 			if (!done[0]) {
 				four(t);
 				if (on(t)) {
@@ -155,7 +156,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 			h.assertFalse(IronManDamage.onAllowDamage(t.dog, h.getLevel().damageSources().mobAttack(t.dog), 9f), "the hit stops at the suit");
 			h.assertTrue(Math.abs(before - 9f - t.suit.integrity()) < 0.01f && t.dog.getHealth() == hp, "and comes off its integrity");
 			h.assertTrue(ItemStack.isSameItem(t.dog.getBodyArmorItem(), own), "its own wolf armour is still on underneath");
-			h.runAfterDelay(5, () -> {
+			EraThreeTestKit.later(h, 5, () -> {
 				h.assertTrue(on(t), "three hours on, still worn");
 				h.assertTrue(click(t, t.dog), "called back");
 				h.succeedWhen(() -> {
@@ -229,7 +230,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 			again.load(saved);
 			h.getLevel().addFreshEntity(again);
 			Trio u = new Trio(t.owner, t.dog, again, t.home, h);
-			h.runAfterDelay(5, () -> {
+			EraThreeTestKit.later(h, 5, () -> {
 				h.assertTrue(on(u) && SentryLend.onPet(t.dog) == again, "on the same dog");
 				four(u);
 				click(u, t.dog);
@@ -250,7 +251,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 			ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
 			Entity there = t.dog.changeDimension(new DimensionTransition(nether, new Vec3(0.5, 90, 0.5), Vec3.ZERO, 0f, 0f, DimensionTransition.DO_NOTHING));
 			t.owner.teleportTo(nether, 2.5, 90, 0.5, 0f, 0f);
-			h.runAfterDelay(2, () -> {
+			EraThreeTestKit.later(h, 2, () -> {
 				four(t);
 				leave(h, t.owner);
 				h.succeedWhen(() -> {
@@ -271,7 +272,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		untilOn(t, () -> {
 			t.dog.teleportTo(t.dog.getX(), t.dog.getY() + 40, t.dog.getZ());
 			t.dog.setNoGravity(true);
-			h.runAfterDelay(2, () -> {
+			EraThreeTestKit.later(h, 2, () -> {
 				h.assertTrue(on(t) && t.suit.distanceTo(t.dog) < 0.5, "with the dog");
 				four(t);
 				t.end();
@@ -306,10 +307,10 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 			LivingEntity pig = still(h, EntityType.PIG.create(h.getLevel()), new Vec3(6.5, 2, 6.5));
 			Wolf second = dog(h, t.owner, new Vec3(2.5, 2, 6.5));
 			float energy = t.suit.reactorCharge();
-			h.runAfterDelay(40, () -> {
+			EraThreeTestKit.later(h, 40, () -> {
 				h.assertTrue(t.suit.shotCounter() == 0 && t.suit.targetId() < 0, "nobody to shoot at");
 				Mob husk = mob(h, h.absoluteVec(new Vec3(5.5, 2, 2.5)));
-				h.runAfterDelay(100, () -> {
+				EraThreeTestKit.later(h, 100, () -> {
 					int shots = t.suit.shotCounter();
 					float each = shots == 0 ? 0f : lost(husk) / shots;
 					h.assertTrue(shots >= 3 && shots <= 4, "a shot every second and a half, sitting too (" + shots + " in five)");
@@ -320,12 +321,12 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 							&& second.getHealth() == second.getMaxHealth() && t.owner.getHealth() == t.owner.getMaxHealth(), "nobody else was hit");
 					husk.discard();
 					t.owner.setLastHurtMob(pig);
-					h.runAfterDelay(40, () -> {
+					EraThreeTestKit.later(h, 40, () -> {
 						h.assertTrue(pig.getHealth() < pig.getMaxHealth() || !pig.isAlive(), "what its owner attacks, it shoots");
 						int now = t.suit.shotCounter();
 						leave(h, t.owner);
 						Mob more = mob(h, h.absoluteVec(new Vec3(5.5, 2, 2.5)));
-						h.runAfterDelay(50, () -> {
+						EraThreeTestKit.later(h, 50, () -> {
 							h.assertTrue(on(t) && t.suit.shotCounter() == now && lost(more) == 0f, "its owner away: still in armour, holding its fire");
 							more.discard();
 							villager.discard();

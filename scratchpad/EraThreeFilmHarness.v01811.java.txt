@@ -55,7 +55,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly, arsenalOnly, dogOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly, arsenalOnly, dogOnly, sendOnly;
 	private static String label = "", only = "";
 	private static int slowRate = 2, slowSub = 9;
 	private static String slowAngles = "";
@@ -90,6 +90,12 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				slowSub = Integer.parseInt(o[1]);
 				slowAngles = o[2];
 			}
+			sendOnly = lines.length > 2 && lines[2].trim().startsWith("send"); // 4th line: friend, fly, dog, fight; "sendslow" = the dog slowed down
+			if (sendOnly && lines[2].trim().equals("sendslow")) {
+				slowOnly = true;
+				slowRate = 5;
+				slowSub = 6;
+			}
 			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
 			dogOnly = lines.length > 2 && lines[2].trim().equals("dog"); // 4th line: "looks"
 			if (dogOnly && lines.length > 3) {
@@ -98,7 +104,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			arsenalOnly = lines.length > 2 && lines[2].trim().equals("arsenal"); // 4th line: "all", "stills" or clip names with commas
-			only = (arsenalOnly || dogOnly) && lines.length > 3 ? lines[3].trim() : "all";
+			only = (arsenalOnly || dogOnly || sendOnly) && lines.length > 3 ? lines[3].trim() : "all";
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
 			out = new File(".");
@@ -219,8 +225,50 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		p.getInventory().clearContent();
 		TonyStark.grant(p);
 		p.getInventory().clearContent();
-		base = p.blockPosition();
+		base = sendOnly ? meadow(level, p.blockPosition()) : p.blockPosition();
 		home(p);
+	}
+
+	/** The flattest grass near the spawn of a natural world. */
+	private static BlockPos meadow(ServerLevel level, BlockPos from) {
+		BlockPos best = from;
+		int least = 9999;
+		for (int i = -9; i <= 9; i++) {
+			for (int j = -9; j <= 9; j++) {
+				int x = from.getX() + i * 12, z = from.getZ() + j * 12, off = 0;
+				int y = level.getChunk(x >> 4, z >> 4).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
+				for (int a = -9; a <= 9; a += 2) {
+					for (int b = -9; b <= 9; b += 2) {
+						int d = Math.abs(level.getChunk(x + a >> 4, z + b >> 4).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x + a & 15, z + b & 15) - y);
+						off += Math.min(d, 6) + (level.getBlockState(new BlockPos(x + a, y + d, z + b)).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) || d > 0 ? 0 : level.getFluidState(new BlockPos(x + a, y, z + b)).isEmpty() ? 0 : 8);
+					}
+				}
+				if (!level.getBlockState(new BlockPos(x, y, z)).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {
+					off += 500;
+				}
+				if (off < least) {
+					least = off;
+					best = new BlockPos(x, y + 1, z);
+				}
+			}
+		}
+		for (int a = -5; a <= 5; a++) { // tall grass out of the lens
+			for (int b = -5; b <= 5; b++) {
+				for (int h = 1; h >= 0; h--) {
+					BlockPos at = best.offset(a, h, b);
+					if (level.getBlockState(at).canBeReplaced()) {
+						level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+					}
+				}
+			}
+		}
+		System.out.println("[HARNESS] meadow " + best + " off " + least);
+		return best;
+	}
+
+	private static Vec3 g(ServerLevel level, double x, double z) {
+		Vec3 v = b(x, 0, z);
+		return new Vec3(v.x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, net.minecraft.util.Mth.floor(v.x), net.minecraft.util.Mth.floor(v.z)), v.z);
 	}
 
 	private static void wear(ServerPlayer p) {
@@ -1480,6 +1528,353 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static net.minecraft.world.entity.animal.Wolf hound;
+
+	/** A fresh scene: {@code owner}'s suit standing at (x, z), nobody in anything. */
+	private static IronManSentryEntity ready(ServerPlayer owner, String id, double x, double z) {
+		for (var e : com.google.common.collect.Lists.newArrayList(owner.serverLevel().getAllEntities())) {
+			if (e instanceof IronManSentryEntity || e instanceof net.minecraft.world.entity.animal.Wolf || e instanceof Mob m && m.distanceToSqr(b(0, 0, 0)) < 900) {
+				e.discard();
+			}
+		}
+		TonyStark.grant(owner);
+		for (int i = 0; i < 4; i++) {
+			owner.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(id, TYPES[i])));
+		}
+		IronManEnergy.setIntegrity(owner, id, IronManEnergy.maxIntegrity(id));
+		IronManEnergy.setEnergy(owner, id, IronManEnergy.capacity(id));
+		Vec3 at = g(owner.serverLevel(), x, z);
+		Vec3 back = owner.position();
+		owner.moveTo(at.x, at.y, at.z, 180f, 0f);
+		owner.setOnGround(true);
+		IronManSentryEntity s = IronManSentryEntity.deploy(owner);
+		s.finishEjectForTests();
+		owner.moveTo(back.x, back.y, back.z, 180f, 0f);
+		return s;
+	}
+
+	private static void go(ServerPlayer p, double x, double z, float yaw, float pitch) {
+		Vec3 at = g(p.serverLevel(), x, z);
+		p.connection.teleport(at.x, at.y, at.z, yaw, pitch);
+	}
+
+	private static net.minecraft.world.entity.Entity clientDog(Minecraft mc) {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof net.minecraft.world.entity.animal.Wolf) {
+				return e;
+			}
+		}
+		return null;
+	}
+
+	private static void aim(Minecraft mc, Vec3 at) {
+		Vec3 d = at.subtract(mc.player.getEyePosition());
+		mc.player.setYRot(net.minecraft.util.Mth.rotLerp(0.35f, mc.player.getYRot(), (float) (Math.atan2(d.z, d.x) * 180 / Math.PI) - 90f));
+		mc.player.setXRot(net.minecraft.util.Mth.lerp(0.35f, mc.player.getXRot(), (float) (-Math.atan2(d.y, d.horizontalDistance()) * 180 / Math.PI)));
+	}
+
+	private static void aimDog(Minecraft mc, int from, int to) {
+		for (int i = from; i < to; i++) {
+			at(i, () -> {
+				var w = clientDog(mc);
+				if (w != null) {
+					aim(mc, w.position().add(0, 0.45, 0));
+				}
+			});
+		}
+	}
+
+	/** The real sneak + right-click on whatever is under the crosshair. */
+	private static void sneakClick(Minecraft mc, int t) {
+		at(t, () -> press(mc, mc.options.keyShift, true));
+		at(t + 6, () -> net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyUse)));
+		at(t + 12, () -> press(mc, mc.options.keyShift, false));
+	}
+
+	private static void takeOff(Minecraft mc, int t) {
+		at(t, () -> press(mc, mc.options.keyJump, true));
+		at(t + 2, () -> press(mc, mc.options.keyJump, false));
+		at(t + 4, () -> press(mc, mc.options.keyJump, true));
+		at(t + 28, () -> press(mc, mc.options.keyJump, false));
+	}
+
+	private static void begin(Minecraft mc, int t, String name, boolean first, java.util.function.Supplier<Vec3[]> cam) {
+		at(t, () -> {
+			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			follow = first ? null : cam;
+			record(name, 2000);
+		});
+	}
+
+	private static void cut(Minecraft mc, int t, String what) {
+		at(t, () -> {
+			rec = null;
+			follow = null;
+			log(mc, what);
+			server(mc, p -> {
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof IronManSentryEntity s) {
+						System.out.println("[HARNESS] " + what + " suit phase " + s.phase() + " kind " + s.stepKind() + " pieces " + s.pieceCount() + " int " + s.integrity() + " shots " + s.shotCounter());
+					}
+				}
+			});
+		});
+	}
+
+	private static java.util.function.Supplier<Vec3[]> byMe(Minecraft mc, double x, double y, double z) {
+		return () -> {
+			Vec3 q = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+			return new Vec3[] { q.add(x, y, z), q.add(0, 1.0, 0) };
+		};
+	}
+
+	private static java.util.function.Supplier<Vec3[]> byDog(Minecraft mc, double x, double y, double z) {
+		Vec3[] was = { null };
+		return () -> {
+			var w = clientDog(mc);
+			if (w == null) {
+				return was[0] == null ? null : new Vec3[] { was[0].add(x, y, z), was[0].add(0, 0.6, 0) };
+			}
+			Vec3 q = w.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+			was[0] = was[0] == null ? q : was[0].lerp(q, 0.15);
+			return new Vec3[] { was[0].add(x, y, z), was[0].add(0, 0.6, 0) };
+		};
+	}
+
+	/** v0.18.11 a suit sent to a friend and to a dog, in a natural world, by the real keys. */
+	private static void planSend(Minecraft mc) {
+		locked = false;
+		mc.options.fov().set(70);
+		int t = 60;
+		if (only.contains("friend")) {
+			for (int i = 0; i < 2; i++) { // you send it: your own eyes, then from the side
+				boolean fp = i == 0;
+				at(t, () -> server(mc, p -> {
+					if (mock == null) {
+						mock = mockPlayer(p.server, p.serverLevel());
+						squadUp(p, mock);
+					}
+					ready(p, suit, 6, 3);
+					go(p, 0, 0, 180f, 6f);
+					Vec3 f = g(p.serverLevel(), 0, -2.6);
+					mock.moveTo(f.x, f.y, f.z, 20f, 0f);
+					mock.setYHeadRot(20f);
+					mock.setYBodyRot(20f);
+					mock.setOnGround(true);
+				}));
+				begin(mc, t + 20, fp ? "send_your_eyes" : "send_side", fp, () -> new Vec3[] { b(4.6, 1.9, -5.4), b(0.2, 1.0, -1.8) });
+				sneakClick(mc, t + 26);
+				for (int k = 0; k < 60; k++) {
+					int n = k;
+					at(t + 170 + k, () -> server(mc, p -> {
+						Vec3 f = g(p.serverLevel(), Math.sin(n * 0.1) * 1.2, -2.6 + (1 - Math.cos(n * 0.1)) * -0.5);
+						mock.moveTo(f.x, f.y, f.z, 20f + n * 6f, 0f);
+						mock.setYHeadRot(mock.getYRot());
+						mock.setOnGround(true);
+						if (n == 30) {
+							mock.hurt(p.damageSources().generic(), 12f);
+							System.out.println("[HARNESS] friend hp " + mock.getHealth());
+						}
+					}));
+				}
+				at(t + 232, () -> server(mc, p -> {
+					Vec3 f = g(p.serverLevel(), 0, -2.6);
+					mock.moveTo(f.x, f.y, f.z, 20f, 0f);
+					mock.setOnGround(true);
+				}));
+				sneakClick(mc, t + 240);
+				cut(mc, t + 370, fp ? "sent by eyes" : "sent from side");
+				t += 380;
+			}
+		}
+		if (only.contains("mate") || only.contains("fly") || only.contains("recall")) {
+			String[] clips = { "mate", "fly_outside", "fly_eyes", "recall" };
+			for (String c : clips) { // you are the friend; the owner is the other player
+				if (!only.contains(c.substring(0, 3))) {
+					continue;
+				}
+				boolean fp = c.equals("mate") || c.equals("fly_eyes");
+				at(t, () -> server(mc, p -> {
+					if (mock == null) {
+						mock = mockPlayer(p.server, p.serverLevel());
+						squadUp(p, mock);
+					}
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+					for (EquipmentSlot sl : SLOTS) {
+						p.setItemSlot(sl, ItemStack.EMPTY);
+					}
+					p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+					TonyStark.revoke(p);
+					go(p, 0, 0, 180f, 0f);
+					ready(mock, suit, 4, -5);
+					Vec3 f = g(p.serverLevel(), -0.6, -3.2);
+					mock.moveTo(f.x, f.y, f.z, 0f, 0f);
+					mock.setYHeadRot(0f);
+					mock.setYBodyRot(0f);
+					mock.setOnGround(true);
+				}));
+				int s = t + 24;
+				if (c.equals("mate")) {
+					begin(mc, t + 20, "friend_your_eyes", true, null);
+				}
+				at(s, () -> server(mc, p -> System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(mock, p))));
+				int w = s + 130;
+				if (c.equals("mate")) {
+					at(w, () -> server(mc, p -> p.hurt(p.damageSources().generic(), 12f)));
+					at(w + 6, () -> log(mc, "friend hit in it"));
+					at(w + 20, () -> press(mc, mc.options.keyShift, true));
+					at(w + 48, () -> press(mc, mc.options.keyShift, false));
+					cut(mc, w + 130, "friend left it");
+					t = w + 140;
+					continue;
+				}
+				begin(mc, w, c, fp, byMe(mc, 4.2, 1.8, 3.6));
+				at(w, () -> mc.player.setXRot(fp ? 6f : 0f));
+				takeOff(mc, w + 8);
+				at(w + 40, () -> press(mc, mc.options.keyUp, true));
+				at(w + 80, () -> press(mc, mc.options.keySprint, true));
+				at(w + 82, () -> log(mc, c + " cruising"));
+				at(w + 102, () -> log(mc, c + " a second on"));
+				at(w + 104, () -> press(mc, mc.options.keySprint, false));
+				at(w + 130, () -> press(mc, mc.options.keyUp, false));
+				if (c.equals("recall")) {
+					at(w + 134, () -> server(mc, p -> {
+						System.out.println("[HARNESS] called back in the air at " + p.position());
+						mock.moveTo(p.getX() + 4, p.getY(), p.getZ(), 0f, 0f);
+						com.projecthero.mod.ironman.entity.SentryLend.use(mock, p);
+						Vec3 f = g(p.serverLevel(), 2, 2);
+						mock.moveTo(f.x, f.y, f.z, 0f, 0f);
+					}));
+					cut(mc, w + 420, "recalled in the air");
+					t = w + 430;
+				} else {
+					at(w + 140, () -> press(mc, mc.options.keyShift, true));
+					at(w + 200, () -> press(mc, mc.options.keyShift, false));
+					at(w + 210, () -> log(mc, c + " down, still in it " + (com.projecthero.mod.ironman.entity.LentFlight.suitId(mc.player) != null)));
+					cut(mc, w + 226, c);
+					t = w + 236;
+				}
+			}
+		}
+		if (only.contains("dog")) {
+			String[] clips = slowOnly ? new String[] { "dog_slow_on", "dog_slow_off" } : new String[] { "dog_your_eyes", "dog_side" };
+			for (String c : clips) {
+				boolean fp = c.equals("dog_your_eyes"), off = c.equals("dog_slow_off");
+				at(t, () -> {
+					if (slowOnly) {
+						mc.options.framerateLimit().set(200);
+						mc.options.hideGui = true;
+						mc.options.fov().set(45);
+					}
+					server(mc, p -> {
+						ready(p, suit, 5, 2);
+						go(p, slowOnly ? 4 : 0, slowOnly ? 4 : 0, 180f, 14f);
+						hound = dog(p, 0, -2.6, 20f);
+						Vec3 q = g(p.serverLevel(), 0, -2.6);
+						hound.moveTo(q.x, q.y, q.z, 20f, 0f);
+						if (slowOnly || !fp) {
+							hound.setNoAi(slowOnly);
+						}
+					});
+				});
+				if (slowOnly) {
+					at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] to dog " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound))));
+					int from = off ? t + 160 : t + 36;
+					if (off) {
+						at(t + 164, () -> server(mc, p -> com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound)));
+					}
+					at(from - 2, () -> cmd(mc, "tick rate " + slowRate));
+					begin(mc, from, c, false, () -> new Vec3[] { b(off ? 2.6 : 2.9, 1.5, off ? -5.4 : -5.0), b(-0.2, 0.75, -2.7) });
+					cut(mc, from + (off ? 62 : 106), c);
+					at(from + (off ? 63 : 107), () -> cmd(mc, "tick rate 20"));
+					t = from + 150;
+					continue;
+				}
+				aimDog(mc, t + 8, t + 45);
+				begin(mc, t + 20, c, fp, byDog(mc, 2.9, 1.4, -2.9));
+				sneakClick(mc, t + 26);
+				if (fp) {
+					aimDog(mc, t + 45, t + 175);
+				}
+				int w = t + 190;
+				at(w, () -> press(mc, mc.options.keyUp, true)); // it comes along
+				for (int k = 0; k < 24; k++) {
+					at(w + k, () -> mc.player.setYRot(mc.player.getYRot() + 5f));
+				}
+				at(w + 64, () -> press(mc, mc.options.keyUp, false));
+				aimDog(mc, w + 66, w + 150);
+				at(w + 90, () -> server(mc, p -> {
+					hound.hurt(p.damageSources().generic(), 9f);
+					System.out.println("[HARNESS] dog hp " + hound.getHealth());
+				}));
+				at(w + 110, () -> server(mc, p -> {
+					Vec3 q = p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(2.2));
+					System.out.println("[HARNESS] dog " + hound.distanceTo(p) + " away");
+					if (hound.distanceTo(p) > 3) {
+						hound.getNavigation().moveTo(p, 1.4);
+					}
+				}));
+				sneakClick(mc, w + 134);
+				if (fp) {
+					aimDog(mc, w + 150, w + 220);
+				}
+				at(w + 146, () -> server(mc, p -> System.out.println("[HARNESS] called off dog: " + (com.projecthero.mod.ironman.entity.SentryLend.sentTo(hound) != null ? "coming off" : "gone"))));
+				cut(mc, w + 260, c);
+				t = w + 270;
+			}
+		}
+		if (only.contains("fight")) {
+			for (int i = 0; i < 2; i++) {
+				boolean fp = i == 1;
+				at(t, () -> server(mc, p -> {
+					ready(p, suit, 3, 3);
+					go(p, 0, 0, 180f, 8f);
+					p.setInvulnerable(true);
+					p.getInventory().setItem(p.getInventory().selected, ItemStack.EMPTY);
+					hound = dog(p, 0.8, -2.0, 180f);
+					System.out.println("[HARNESS] to dog " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound));
+				}));
+				at(t + 150, () -> server(mc, p -> {
+					double[][] xz = { { -5, -10 }, { 1, -12 }, { 6, -9 }, { -1, -9 } };
+					for (double[] o : xz) {
+						Mob m = EntityType.HUSK.create(p.serverLevel());
+						Vec3 q = g(p.serverLevel(), o[0], o[1]);
+						m.moveTo(q.x, q.y, q.z, 0f, 0f);
+						m.setBaby(false);
+						m.setPersistenceRequired();
+						m.setTarget(p);
+						p.serverLevel().addFreshEntity(m);
+						MOBS.add(m);
+					}
+				}));
+				begin(mc, t + 146, fp ? "dog_fight_eyes" : "dog_fight", fp, byDog(mc, 3.4, 2.2, 3.8));
+				for (int k = 150; k < 420; k++) {
+					at(t + k, () -> {
+						net.minecraft.world.entity.Entity best = null;
+						for (var e : mc.level.entitiesForRendering()) {
+							if (e instanceof net.minecraft.world.entity.monster.Husk h && h.isAlive() && (best == null || e.distanceTo(mc.player) < best.distanceTo(mc.player))) {
+								best = e;
+							}
+						}
+						if (best != null) {
+							aim(mc, best.position().add(0, 1.2, 0));
+							if (best.distanceTo(mc.player) < 2.8 && mc.player.tickCount % 14 == 0) {
+								net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyAttack));
+							}
+						}
+					});
+				}
+				at(t + 300, () -> log(mc, "fight half way"));
+				cut(mc, t + 430, fp ? "dog fight eyes" : "dog fight");
+				t += 440;
+			}
+		}
+		at(t, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	private static net.minecraft.world.entity.animal.Wolf dog(ServerPlayer p, double x, double z, float yaw) {
 		var w = EntityType.WOLF.create(p.serverLevel());
 		Vec3 at = b(x, 0, z);
@@ -2167,6 +2562,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (sendOnly) {
+				planSend(mc);
+				return;
+			}
 			if (arsenalOnly) {
 				planArsenal(mc);
 				return;
@@ -2244,7 +2643,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		LevelSettings settings = new LevelSettings("ERA3_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
 				true, rules, WorldDataConfiguration.DEFAULT);
 		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
-				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(sendOnly ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(),
 				mc.screen);
 	}
 }

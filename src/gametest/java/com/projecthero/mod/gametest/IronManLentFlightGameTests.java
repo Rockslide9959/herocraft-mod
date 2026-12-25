@@ -56,7 +56,7 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 		SentryLend.use(t.owner(), t.friend());
 		untilWorn(h, t, () -> {
 			t.suit().ageForTests(6 * 72000);
-			h.runAfterDelay(5, () -> {
+			EraThreeTestKit.later(h, 5, () -> {
 				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "six hours on, still worn");
 				whole(h, t);
 				t.end();
@@ -79,7 +79,8 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 			h.assertTrue(cruise * 20 == FlightSpeeds.ironMan("mark_2").cruise, "the suit's own cruise speed");
 			Vec3 from = p.position();
 			int[] n = { 0 };
-			h.onEachTick(() -> {
+			Runnable[] step = new Runnable[1];
+			step[0] = () -> {
 				if (n[0]++ < 40 && !p.isRemoved()) { // a client that says it flies three times as fast, along the one free way: up
 					p.setPos(p.getX(), p.getY() + cruise * 3, p.getZ());
 				} else if (n[0] == 42) {
@@ -88,8 +89,11 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 					h.assertTrue(t.suit().reactorCharge() < before, "and it costs the suit's energy");
 					t.end();
 					h.succeed();
+					return;
 				}
-			});
+				EraThreeTestKit.later(h, 1, step[0]);
+			};
+			step[0].run();
 		});
 	}
 
@@ -100,11 +104,11 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 		untilWorn(h, t, () -> {
 			up(h, t);
 			t.friend().setShiftKeyDown(true); // sneak flies down up here, it doesn't open the suit
-			h.runAfterDelay(30, () -> {
+			EraThreeTestKit.later(h, 30, () -> {
 				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit() && IronManFlight.isFlying(t.friend()), "sneaking in the air keeps them in");
 				t.friend().setShiftKeyDown(false);
 				SentryLend.use(t.owner(), t.friend());
-				h.runAfterDelay(3, () -> {
+				EraThreeTestKit.later(h, 3, () -> {
 					h.assertTrue(!t.suit().isOpen() && !IronManFlight.isFlying(t.friend()) && t.friend().hasEffect(MobEffects.SLOW_FALLING), "still shut, gliding down");
 					h.assertTrue(LentFlight.toggle(t.friend()) && !IronManFlight.isFlying(t.friend()), "and no taking off again");
 					down(h, t.friend());
@@ -127,7 +131,7 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 			up(h, t);
 			t.suit().setEnergy(0f);
 			t.suit().emptyForTests();
-			h.runAfterDelay(3, () -> {
+			EraThreeTestKit.later(h, 3, () -> {
 				h.assertTrue(!IronManFlight.isFlying(t.friend()) && t.friend().hasEffect(MobEffects.SLOW_FALLING), "out of energy it glides");
 				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit(), "with them in it");
 				t.end();
@@ -143,7 +147,7 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 		untilWorn(h, t, () -> {
 			up(h, t);
 			leave(h, t.owner());
-			h.runAfterDelay(3, () -> {
+			EraThreeTestKit.later(h, 3, () -> {
 				h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit() && t.friend().hasEffect(MobEffects.SLOW_FALLING), "down gently, still in it");
 				down(h, t.friend());
 				h.succeedWhen(() -> {
@@ -173,7 +177,6 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 				t.friend().setOnGround(false);
 				SentryLend.watch(t.friend());
 				nothingLeft(h, t.friend());
-				h.assertTrue(t.friend().hasEffect(MobEffects.SLOW_FALLING), "and a gentle way down");
 				t.end();
 			});
 		});

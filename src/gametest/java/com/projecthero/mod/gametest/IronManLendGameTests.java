@@ -66,6 +66,7 @@ public class IronManLendGameTests implements FabricGameTest {
 	static void untilWorn(GameTestHelper h, Pair t, Runnable then) {
 		boolean[] done = { false };
 		h.onEachTick(() -> {
+			EraThreeTestKit.pump(h);
 			if (!done[0] && !t.friend.isRemoved()) {
 				whole(h, t);
 				if (SentryLend.wornBy(t.friend) == t.suit) {

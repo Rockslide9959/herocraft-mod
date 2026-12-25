@@ -94,6 +94,13 @@ public final class LentFlight {
 		if (IronManFlight.isFlying(p) && (groundBelow(p) || suit.reactorCharge() <= 0f)) {
 			IronManFlight.setFlying(p, false);
 		}
+		glide(p);
+	}
+
+	private static void glide(ServerPlayer p) {
+		if (!IronManFlight.isFlying(p) && !p.onGround() && !p.isInWater()) {
+			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 10, 0, false, false, false));
+		}
 	}
 
 	private static boolean groundBelow(ServerPlayer p) {
@@ -120,8 +127,8 @@ public final class LentFlight {
 			SentryLend.say(p, ChatFormatting.RED, "no_energy");
 		}
 		saidDry = dry;
-		if ((dry || landing) && !IronManFlight.isFlying(p) && !p.onGround() && !p.isInWater()) {
-			p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 10, 0, false, false, false));
+		if (dry || landing) {
+			glide(p);
 		}
 	}
 
