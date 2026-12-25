@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: looks. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: looks, trip, ride. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -134,6 +134,28 @@ public final class PetArmourFilm implements ClientModInitializer {
 			h.tameWithName(p);
 			h.equipSaddle(new ItemStack(Items.SADDLE), null);
 		}
+		if (e instanceof net.minecraft.world.entity.animal.horse.AbstractChestedHorse c && !kind.equals("trader_llama")) {
+			c.getSlot(499).set(new ItemStack(Items.CHEST));
+		}
+		if (e instanceof net.minecraft.world.entity.animal.horse.Llama l && !(l instanceof net.minecraft.world.entity.animal.horse.TraderLlama)) {
+			l.setBodyArmorItem(new ItemStack(Items.CYAN_CARPET));
+		}
+		if (e instanceof net.minecraft.world.entity.animal.allay.Allay a) {
+			a.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LIKED_PLAYER, p.getUUID());
+		}
+		if (e instanceof net.minecraft.world.entity.animal.camel.Camel || e.getType().toString().contains("_horse")) {
+			com.projecthero.mod.ironman.entity.PetBody.ridden(p, e);
+		}
+		if (e instanceof net.minecraft.world.entity.animal.Fox fox) { // trusts p
+			net.minecraft.nbt.CompoundTag tag = fox.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+			net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+			l.add(net.minecraft.nbt.NbtUtils.createUUID(p.getUUID()));
+			tag.put("Trusted", l);
+			fox.readAdditionalSaveData(tag);
+		}
+		if (e instanceof net.minecraft.world.entity.animal.axolotl.Axolotl || e instanceof net.minecraft.world.entity.animal.Ocelot) {
+			e.setAttached(com.projecthero.mod.attachment.ModAttachments.PET_KEEPER, p.getUUID());
+		}
 		if (e instanceof Mob m) {
 			m.setNoAi(!ai);
 			m.setPersistenceRequired();
@@ -217,6 +239,116 @@ public final class PetArmourFilm implements ClientModInitializer {
 		at(t + 5, () -> done());
 	}
 
+	private static void callBack(IronManSentryEntity s) {
+		try {
+			var m = IronManSentryEntity.class.getDeclaredMethod("callBack");
+			m.setAccessible(true);
+			m.invoke(s);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void rec(String name) {
+		rec = name == null ? null : new File(out, name);
+		frame = 0;
+		if (rec != null) {
+			rec.mkdirs();
+		}
+	}
+
+	private static Entity foe(ServerPlayer p, double x, double z) {
+		Mob m = net.minecraft.world.entity.EntityType.HUSK.create(p.serverLevel());
+		Vec3 at = b(x, 0, z);
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setPersistenceRequired();
+		p.serverLevel().addFreshEntity(m);
+		return m;
+	}
+
+	/** One of each kind, sitting if it can: the suit walks over, goes on, shoots a husk, comes off and goes home. */
+	private static void trip() {
+		int n = 0;
+		for (String k : kinds) {
+			String s = suits[n % suits.length];
+			int t = n * 560;
+			double z = -12 - n++ * 22;
+			boolean big = k.contains("horse") || k.contains("llama") || k.equals("camel") || k.equals("donkey") || k.equals("mule");
+			IronManSentryEntity[] suit = { null };
+			at(t + 2, () -> server(p -> {
+				p.moveTo(b(0, 0, z + 14).x, base.getY(), b(0, 0, z + 14).z, 180f, 0f);
+				LivingEntity e = pet(p, k, 0, z, !big);
+				e.setInvulnerable(true);
+				if (e instanceof TamableAnimal a) {
+					a.setOrderedToSit(!k.equals("parrot"));
+				}
+				if (k.equals("parrot")) {
+					((Mob) e).setNoAi(true);
+				}
+				PETS.put(k, e);
+				suit[0] = suit(p, s, 5, z - 1);
+			}));
+			at(t + 4, () -> {
+				double d = big ? 5.2 : 3.1, h = big ? 1.0 : 0.7;
+				camPos = b(-d * 0.55, h + d * 0.28, z + d);
+				camLook = b(big ? 0.7 : 0.6, h, z);
+			});
+			at(t + 40, () -> rec(k + "_trip"));
+			at(t + 50, () -> server(p -> lend(suit[0], PETS.get(k))));
+			at(t + 240, () -> server(p -> foe(p, -1.5, z + 9)));
+			at(t + 400, () -> server(p -> callBack(suit[0])));
+			at(t + 540, () -> rec(null));
+			at(t + 545, () -> server(p -> {
+				for (Entity e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+					if (e instanceof net.minecraft.world.entity.monster.Enemy) {
+						e.discard();
+					}
+				}
+			}));
+		}
+		at(n * 560 + 10, PetArmourFilm::done);
+	}
+
+	/** The player rides an armoured mount past two husks. */
+	private static void ride() {
+		String k = kinds[0];
+		at(2, () -> server(p -> {
+			LivingEntity e = pet(p, k, 0, -6, true);
+			PETS.put(k, e);
+			lend(suit(p, suits[0], 3, -7), e);
+			p.setInvulnerable(true);
+			e.setInvulnerable(true);
+		}));
+		at(4, () -> {
+			camPos = b(-4, 2, -1);
+			camLook = b(0, 1, -6);
+		});
+		at(200, () -> server(p -> {
+			PETS.get(k).setYRot(0f);
+			p.setYRot(0f);
+			p.startRiding(PETS.get(k), true);
+			foe(p, 6, 14);
+			foe(p, -6, 30);
+		}));
+		at(215, () -> {
+			Minecraft mc = Minecraft.getInstance();
+			mc.player.setYRot(0f);
+			mc.player.setXRot(5f);
+			follow = () -> {
+				Entity e = Minecraft.getInstance().player;
+				Vec3 at = e.getPosition(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
+				return new Vec3[] { at.add(-4.6, 0.9, 3.6), at.add(0, -0.1, 0.6) };
+			};
+			rec(k + "_ride");
+		});
+		at(235, () -> Minecraft.getInstance().options.keyUp.setDown(true));
+		at(330, () -> Minecraft.getInstance().options.keyJump.setDown(true));
+		at(345, () -> Minecraft.getInstance().options.keyJump.setDown(false));
+		at(400, () -> Minecraft.getInstance().options.keyUp.setDown(false));
+		at(470, () -> rec(null));
+		at(475, PetArmourFilm::done);
+	}
+
 	/** What its kind does: sits, flies, rears, kneels. */
 	private static void pose(LivingEntity e) {
 		if (e instanceof net.minecraft.world.entity.animal.Parrot || e instanceof net.minecraft.world.entity.animal.allay.Allay) {
@@ -273,6 +405,8 @@ public final class PetArmourFilm implements ClientModInitializer {
 		}
 		if (t == 60) {
 			switch (plan) {
+				case "trip" -> trip();
+				case "ride" -> ride();
 				default -> looks();
 			}
 		}
