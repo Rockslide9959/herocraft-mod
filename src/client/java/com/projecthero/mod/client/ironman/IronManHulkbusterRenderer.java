@@ -24,17 +24,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	public IronManHulkbusterRenderer(EntityRendererProvider.Context context) {
 		super(context, new IronManHulkbusterModel<>(), IronManHulkbusterAnimatable.INSTANCE);
 		this.shadowRadius = 1.0f;
-		addRenderLayer(new AutoGlowingGeoLayer<>(this) {
-			@Override
-			public void render(PoseStack poseStack, IronManHulkbusterAnimatable animatable, software.bernie.geckolib.cache.object.BakedGeoModel model,
-					net.minecraft.client.renderer.RenderType renderType, MultiBufferSource bufferSource,
-					com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
-				// v0.17.7 (user): the lights stay dark while the plates build on, then flicker on as the faceplate shuts
-				if (plates == null || HulkbusterBuildClient.lights(plates)) {
-					super.render(poseStack, animatable, model, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
-				}
-			}
-		});
+		addRenderLayer(new AutoGlowingGeoLayer<>(this));
 		addRenderLayer(new HulkbusterPartRender.Layer<>(this, this)); // v0.16.7 (user): each part at its own damage
 		pilotWide = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER), false);
 		pilotSlim = new net.minecraft.client.model.PlayerModel<>(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM), true);
@@ -50,8 +40,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	private static final int PILOT_HEAD = 0, PILOT_RARM = 1, PILOT_LARM = 2;
 
 	/**
-	 * v0.17.7 (user: "make each face of the armour come and build itself onto the armour 1 by one"): this frame's Veronica plate
-	 * build, or null. While it is set every bone is drawn face by face ({@link HulkbusterBuildClient#renderBone}).
+	 * v0.17.7: this frame's replacement part building on, or null. While it is set every bone is drawn face by face ({@link HulkbusterBuildClient#renderBone}).
 	 */
 	private HulkbusterBuildClient.Frame plates;
 
@@ -211,16 +200,12 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 					HulkbusterPartRender.wrecked = wreckedPieces;
 					HulkbusterPartRender.missing = missingPieces;
 					visibleParts &= ~gone;
-				} else {
-					plates = HulkbusterBuildClient.begin(currentEntity, partialTick, origin);
 				}
 			}
 			if (plates != null) {
 				plates.fpHide = hideNext; // first person: the head / torso plates are only seen flying in
 			}
-			if (plates == null || plates.part >= 0) {
-				visibleParts &= ~hideNext;
-			}
+			visibleParts &= ~hideNext;
 			fpFrame = hideNext != 0;
 			hideNext = 0;
 			if (partTiers != null || visibleParts != HulkbusterPartRender.ALL) {
