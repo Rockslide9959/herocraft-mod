@@ -68,7 +68,7 @@ public final class GantryClient {
 		apply(p);
 		// ride the lift: where the pad will be next tick (the renderer lerps from here to there)
 		float f = be.frameAt(1f);
-		Vec3 at = be.standAt().add(0, GantryTimeline.lift(f, be.plan()), 0);
+		Vec3 at = be.standAt(f); // on the lift; taking a suit off, forward out of the boots at the end
 		if (p.position().distanceToSqr(at) < 4.0) {
 			p.setPos(at.x, at.y, at.z);
 			p.setDeltaMovement(Vec3.ZERO);

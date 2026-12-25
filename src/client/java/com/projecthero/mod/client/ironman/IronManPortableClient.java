@@ -299,6 +299,7 @@ public final class IronManPortableClient {
 			if (player.isInvisible()) {
 				return;
 			}
+			IronManGantryPlates.renderFrame(pose, buffers, light, player, getParentModel(), partialTick); // v0.18.11: the gantry's inner frame
 			PortableForm form = form(player);
 			if (form == null) {
 				return;

@@ -42,6 +42,11 @@ public final class IronManInnerFrame {
 		/** How far the plates have closed over that band (1 = shut: the frame lies flat under them). */
 		float covered(int part, int row);
 
+		/** The same for the band's back, where that closes on its own. */
+		default float backCovered(int part, int row) {
+			return covered(part, row);
+		}
+
 		/** The chest reactor's light, 0 .. 1.6. */
 		float reactor();
 	}
@@ -68,7 +73,8 @@ public final class IronManInnerFrame {
 					pose.scale(1f / 16f, 1f / 16f, 1f / 16f);
 					pushed = true;
 				}
-				band(pose.last(), vc, light, part, row, n, slim, out, Mth.clamp(cover * 1.8f, 0f, 1f));
+				band(pose.last(), vc, light, part, row, n, slim, out, Mth.clamp(cover * 1.8f, 0f, 1f),
+						Mth.clamp(state.backCovered(part, row) * 1.8f, 0f, 1f));
 			}
 			if (pushed) {
 				pose.popPose();
@@ -95,7 +101,7 @@ public final class IronManInnerFrame {
 	}
 
 	/** One band: a sleeve of the part's box between two of its rows, standing proud of the body. */
-	private static void band(PoseStack.Pose p, VertexConsumer vc, int light, int part, int row, int n, boolean slim, float out, float sunk) {
+	private static void band(PoseStack.Pose p, VertexConsumer vc, int light, int part, int row, int n, boolean slim, float out, float sunk, float sunkBack) {
 		float x0, x1, top;
 		int u, w;
 		boolean mirror = part == IronManPlates.L_ARM || part == IronManPlates.L_LEG;
@@ -133,7 +139,7 @@ public final class IronManInnerFrame {
 		float g = Mth.lerp(sunk, 0.42f + 0.3f * (1f - out), 0.035f);
 		x0 -= g;
 		x1 += g;
-		float z0 = -2f - g, z1 = 2f + g;
+		float z0 = -2f - g, z1 = 2f + Mth.lerp(sunkBack, 0.42f + 0.3f * (1f - out), 0.035f);
 		float v0 = (20f + row * h) / 64f, v1 = (20f + (row + 1) * h) / 64f;
 		// skin layout, across: right side (4), front (w), left side (4), back (w)
 		float a = u / 64f, b = (u + 4) / 64f, c = (u + 4 + w) / 64f, d = (u + 8 + w) / 64f, e = (u + 8 + 2 * w) / 64f;
@@ -149,12 +155,12 @@ public final class IronManInnerFrame {
 	}
 
 	/** The frame's texture, for other parts made of the same steel. */
-	static VertexConsumer steel(MultiBufferSource buffers) {
+	public static VertexConsumer steel(MultiBufferSource buffers) {
 		return buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 	}
 
 	/** A box wearing the texels {@code u0,v0 .. u1,v1} of the frame's texture on every face (y up: {@code v0} at {@code y1}). */
-	static void box(PoseStack.Pose p, VertexConsumer vc, int light, float x0, float y0, float z0, float x1, float y1, float z1, int u0, int v0,
+	public static void box(PoseStack.Pose p, VertexConsumer vc, int light, float x0, float y0, float z0, float x1, float y1, float z1, int u0, int v0,
 			int u1, int v1) {
 		float a = u0 / 64f, b = u1 / 64f, c = v0 / 64f, d = v1 / 64f;
 		quad(p, vc, light, 0, 0, 1, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1, a, b, c, d);

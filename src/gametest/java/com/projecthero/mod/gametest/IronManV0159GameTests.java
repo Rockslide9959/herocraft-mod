@@ -192,7 +192,9 @@ public class IronManV0159GameTests implements FabricGameTest {
 			h.assertTrue(IronManSuitPlatformBlockEntity.isFrozen(p), "the player is held throughout");
 			h.assertTrue(home.isFull() && OLD.equals(home.storedSuitId()), "the old suit is racked on its platform");
 			h.assertTrue(other.isEmptyPlatform(), "the new suit left its platform for the floor");
-			h.assertFalse(IronManArmor.wearingAnyIronMan(p), "nothing worn between the two halves");
+			for (EquipmentSlot slot : EquipmentSlot.values()) {
+				h.assertFalse(p.getItemBySlot(slot).getItem() instanceof IronManArmorItem a && a.suitId().equals(OLD), "nothing of the old suit still worn");
+			}
 		});
 		h.runAfterDelay(off + on - 2 * GantryTimeline.LEAD + 8, () -> {
 			assertReleased(h, p);
@@ -223,7 +225,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 			h.assertTrue(c.running() && c.mode() == StarkGantryFloorBlockEntity.MODE_UNEQUIP && c.swapSuit() == null,
 					"still running, now just a Remove Suit playing its outro");
 			h.assertTrue(c.getBlockState().getValue(com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock.OPEN)
-					&& GantryTimeline.lift(c.frameAt(0f), c.plan()) > 0.9f * GantryTimeline.LIFT, "floor still open, lift still up");
+					&& GantryTimeline.lift(c.frameAt(0f), c.plan()) > 0.5f * GantryTimeline.LIFT, "floor still open, the lift only starting down");
 			h.assertTrue(home.isFull() && OLD.equals(home.storedSuitId()), "the old suit already went home");
 			h.assertTrue(IronManSuitPlatformBlockEntity.isFrozen(p), "held until the outro is over");
 		});
@@ -287,8 +289,8 @@ public class IronManV0159GameTests implements FabricGameTest {
 		h.runAfterDelay(at, () -> centre(h).abort(p));
 		h.runAfterDelay(at + 2, () -> {
 			assertReleased(h, p);
-			h.assertTrue(carried(p, NEW) == 3 && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem,
-					"chestplate on, the rest back in the pack, got " + carried(p, NEW));
+			h.assertTrue(carried(p, NEW) == 1 && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem,
+					"boots, leggings and chestplate on, the helmet back in the pack, got " + carried(p, NEW));
 			h.assertTrue(empty.isEmptyPlatform(), "nothing was racked");
 			leave(h, p);
 			h.succeed();

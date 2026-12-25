@@ -64,6 +64,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			net.minecraft.client.renderer.RenderType renderType, net.minecraft.client.renderer.MultiBufferSource bufferSource,
 			VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
 		String name = bone.getName();
+		if (bone.getParent() == null) {
+			com.projecthero.mod.client.ironman.IronManPlates.base(poseStack.last().pose()); // v0.18.11: what a carried plate moves in
+		}
 		// v0.17.5: a suit's own back pack (Max Steel's flight pack with its wings, the strength power pack) mounts on the outer face of a
 		// worn backpack instead of disappearing into it (the packs start at z 2.2; their wings and fins are children, so they follow)
 		if (("flt_pack".equals(name) || "str_power_pack".equals(name)) && getCurrentEntity() instanceof Player bp) {
@@ -755,10 +758,6 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// v0.14.21: an Iron Man piece builds on plate by plate as it locks on (and breaks away coming off)
 		if (getCurrentEntity() instanceof Player im && animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima) {
 			texture = com.projecthero.mod.client.ironman.IronManSuitReveal.texture(im, ima.armorSetId(), getCurrentSlot(), texture, partialTick);
-		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima3
-				&& com.projecthero.mod.client.ironman.IronManGantryBuild.solo >= 0) {
-			// v0.15.5: the part a Stark Gantry arm is carrying -- only that part of the piece
-			texture = com.projecthero.mod.client.ironman.IronManGantryBuild.soloTexture(ima3.armorSetId(), getCurrentSlot(), texture);
 		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima5
 				&& com.projecthero.mod.client.ironman.IronManGantryBuild.standForm != null) {
 			// v0.16.7 (user): a racked Era II suit folding into / unfolding out of its briefcase / pack / case on the platform

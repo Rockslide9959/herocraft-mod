@@ -18,17 +18,19 @@ const C = { K: [34, 37, 44], D: [62, 67, 77], M: [104, 110, 122], S: [151, 158, 
 const px = new Array(64 * 64);
 const set = (x, y, c) => { px[y * 64 + x] = [...C[c], 255]; };
 const block = (x, y, rows) => rows.forEach((r, j) => [...r].forEach((c, i) => set(x + i, y + j, c)));
-// torso front (20,20) 8x12: ribs either side of the reactor housing
-block(20, 20, ['SMDSSDMS', 'LSMKKMSL', 'MSKBBKSM', 'DLKBBKLD', 'LSMKKMSL', 'MDSMMSDM', 'SLMDDMLS', 'DMSLLSMD', 'SLDMMDLS', 'DMSGGSMD', 'SLMDDMLS', 'MDSSSSDM']);
+// torso: ribs round the body with dark gaps between them (no checks: they read as a missing texture at a distance)
+block(20, 20, ['MSLKKLSM', 'KKDKKDKK', 'SLLBBLLS', 'KKDBBDKK', 'MSLKKLSM', 'KKKMMKKK', 'MSLMMLSM', 'KKKMMKKK', 'DMSMMSMD', 'KKKGGKKK', 'DMSMMSMD', 'DDDDDDDD']);
 // torso back (32,20) 8x12: the spine
-block(32, 20, ['SMDSSDMS', 'LSDLLDSL', 'MDSMMSDM', 'SLDLLDLS', 'DMSMMSMD', 'SLDLLDLS', 'DMSMMSMD', 'LSDLLDSL', 'MDSMMSDM', 'SLDLLDLS', 'DMSGGSMD', 'MDSSSSDM']);
-for (const x of [16, 28]) block(x, 20, ['MSSM', 'DLLD', 'SKKS', 'LDDL', 'DSSD', 'MKKM', 'SLLS', 'DKKD', 'SLLS', 'DMMD', 'SGGS', 'MSSM']);
+block(32, 20, ['MSLWWLSM', 'KKKMMKKK', 'SLLWWLLS', 'KKKMMKKK', 'MSLWWLSM', 'KKKMMKKK', 'MSLWWLSM', 'KKKMMKKK', 'DMSWWSMD', 'KKKGGKKK', 'DMSMMSMD', 'DDDDDDDD']);
+for (const x of [16, 28]) block(x, 20, ['MSSM', 'KKKK', 'SLLS', 'KKKK', 'MSSM', 'KKKK', 'MSSM', 'KKKK', 'DMMD', 'KKKK', 'DMMD', 'DDDD']);
 block(20, 16, ['MSSDDSSM', 'DMKKKKMD', 'DMKKKKMD', 'MSSDDSSM']); block(28, 16, ['MSSDDSSM', 'DMMMMMMD', 'DMMMMMMD', 'MSSDDSSM']);
 // a limb: a piston down each face between clamp rings
 const limb = [
   ['LSSL', 'MKKM', 'DSLD', 'SDMS', 'DSLD', 'MGGM', 'LSSL', 'DKKD', 'DSLD', 'DSLD', 'MKKM', 'LSSL'],
   ['SLLS', 'DMMD', 'KSWK', 'KSWK', 'DMMD', 'MGGM', 'SLLS', 'DMMD', 'KSWK', 'KSWK', 'DMMD', 'SLLS']];
 for (const u of [40, 0]) { for (let f = 0; f < 4; f++) block(u + f * 4, 20, limb[f % 2 ? 1 : 0]); for (const k of [4, 8]) block(u + k, 16, ['MSSM', 'SKKS', 'SKKS', 'MSSM']); }
+// plain brushed steel for the gantry's rings (a corner no body part uses)
+block(56, 16, ['LLLLLLLL', 'SSSSSSSS', 'SSSSSSSS', 'MMMMMMMM', 'SSSS', 'SMMS', 'SMMS', 'SSSS']);
 png(out + 'iron_man_inner_frame.png', 64, 64, px);
 const g = new Array(256);
 for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {

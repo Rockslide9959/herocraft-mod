@@ -90,14 +90,14 @@ public final class IronManSuitUpPose {
 						}
 					}
 					case IronManSuitFx.POSE_PLATFORM, IronManSuitFx.POSE_PLATFORM_OFF -> {
-						// v0.15.4: arms down and out for the Stark Gantry's robotic arms, head following the work up the
-						// body (and back down it, the timetable run backwards, while they take the suit off)
-						// v0.15.5: the plan (which parts, how long) comes from the sequence the player stands in
+						// v0.18.11: standing still for the Stark Gantry, arms held out while the rings run up them, the head following the work;
+						// the plan (which parts, how long) comes from the sequence the player stands in
 						var seq = IronManGantryBuild.sequence(player);
-						var plan = seq != null ? seq.plan() : com.projecthero.mod.ironman.gantry.GantryTimeline.FULL;
-						float pa = seq != null ? seq.frameAt(partial) : com.projecthero.mod.ironman.gantry.GantryTimeline.frame(
-								fx.poseKind() == IronManSuitFx.POSE_PLATFORM, age, plan);
-						float[] pk = com.projecthero.mod.ironman.gantry.GantryTimeline.pose(pa, plan);
+						boolean on = fx.poseKind() == IronManSuitFx.POSE_PLATFORM;
+						var plan = seq != null ? seq.plan() : on ? com.projecthero.mod.ironman.gantry.GantryTimeline.FULL
+								: com.projecthero.mod.ironman.gantry.GantryTimeline.FULL_OFF;
+						float[] pk = com.projecthero.mod.ironman.gantry.GantryTimeline.pose(seq != null ? seq.frameAt(partial) : age, plan,
+								IronManGantryPlates.armsRound(player));
 						if (pk[0] > 0.001f) {
 							apply(model, pk[0], java.util.Arrays.copyOfRange(pk, 1, pk.length));
 							touched = true;

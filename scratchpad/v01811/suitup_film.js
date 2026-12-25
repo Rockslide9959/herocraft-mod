@@ -10,6 +10,6 @@ for (const d of fs.readdirSync(src).filter(d => fs.statSync(path.join(src, d)).i
     execFileSync(ff, ['-y', '-v', 'error', '-framerate', '20', '-i', inp, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', path.join(out, d + '.mp4')]);
   } catch (e) { execFileSync(ff, ['-y', '-v', 'error', '-framerate', '20', '-i', inp, '-c:v', 'mpeg4', '-q:v', '3', path.join(out, d + '.mp4')]); }
   const k = Math.ceil(n / +every), cols = 6;
-  execFileSync(ff, ['-y', '-v', 'error', '-i', inp, '-vf', `select=not(mod(n\\,${every})),crop=ih*0.95:ih,scale=300:-1,tile=${cols}x${Math.ceil(k / cols)}`, '-frames:v', '1', '-q:v', '3', path.join(out, d + '_sheet.jpg')]);
+  execFileSync(ff, ['-y', '-v', 'error', '-i', inp, '-vf', `select=not(mod(n\\,${every})),${d.includes("_fp") ? "" : "crop=ih*0.95:ih,"}scale=300:-1,tile=${cols}x${Math.ceil(k / cols)}`, '-frames:v', '1', '-q:v', '3', path.join(out, d + '_sheet.jpg')]);
   console.log(d, n, 'frames');
 }

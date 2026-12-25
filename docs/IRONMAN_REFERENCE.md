@@ -770,6 +770,23 @@ window, so it can never hide a piece equipped some other way later.
 * **H** as Tony Stark on the floor (no Shift; `GantryClient.wantsH`, first branch of the H chain) -> `StarkGantryActionPayload.OPEN`
   -> `StarkGantryMenuPayload`: unsuited, every suit racked on a Suit Platform within 20 blocks of the floor's edge (yours or
   unowned, nearest first); suited, "Remove armour" racked on the platform it came from, else the nearest in range with room.
+* **v0.18.11 -- the film version** (user: "remake the gantry animations to match more what happens in the video"). Replaces every
+  timetable, beat and texel build described for the gantry below and under "v0.17.7 Stark Gantry third arm"; the block, menu,
+  range, swap, cancelling and no-loss rules still hold, and so do the three masts, four hatches and both lifts.
+  * **Timetable:** `gantry.GantryTimeline`, pure functions of (ticks since start, `Plan(mask, dome, up)`), read by the server, the
+    renderer, the plates and the tests. Off is **its own table**, not the reverse. On 172 ticks (Hydro 190): boots + leg shells from
+    40, back / inner frame / arm rings / chest plate from 54, helmet halves + faceplate from 96, fold away 132. Off 156 (Hydro 170):
+    dome, face + helmet 40, rings + chest 56, legs 94, 116 the lift comes down, he steps `STEP` (1 block) forward out of the boots
+    and they sink. In a swap he stays on the lift, the boots sink from under him and the next suit starts at once.
+  * **Stacks:** `Plan.equipTick` / `removeTick(slot, swap)`: a piece is on the body from the tick its first plate shows to the tick its
+    last plate is under the floor (on: feet, legs, chest, head; off: head, chest, legs, feet). The arms carry **the worn piece's own
+    plates**, moved by `GantryTimeline.carry`, so nothing is drawn twice and there is no cargo model.
+  * **Client:** `IronManGantryPlates` (every plate's way, on the suitcase's `IronManPlates` + `IronManInnerFrame`),
+    `StarkGantryRenderer` (which arm does what: `Task`; the rings, bolts, pads). First person holds the arms further round to the
+    front (`armsRound`) so the rings and the closing plates are in view; the rings use the same pose.
+  * **Gotcha:** `IronManGantryBuild` (the texel build) is only used by the other portable forms now; an incomplete set in a gantry
+    also goes through the plates.
+  * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/gantry_*`; harness `scratchpad/v01811/suitup_harness.js`.
 * **Timetable** (v0.17.7: three arms, 176 ticks -- see "v0.17.7 Stark Gantry third arm") `gantry.GantryTimeline`: 200 ticks; lead-in 0-40 (lift +0.5 by 14, hatches 3-15, masts 14-32, unfold 30-40), 30
   ticks per piece (elevator up 0-28%, grip 26-36%, carry 36-75%, **on the body at 75%**: 63 / 93 / 123 / 153), outro = lead-in
   mirrored. Taking off is the same timetable backwards (`frame = 200 - t`; off the body at 47 / 77 / 107 / 137, helmet first).
@@ -4716,6 +4733,8 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 - Tests: `IronManHulkbusterMovesetGameTests.sixPiecesOldTwelvePieceSavesAndEjectedFirst`, the piece tests at 6, Veronica uplink test checks the HUD stamps.
 
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
+
+**Superseded in v0.18.11** (see "Stark Gantry": the film version); kept for history.
 
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
   suit off and Swap are the same timetable backwards (`GantryTimeline.frame`), so they are 30 % shorter too. Lead-in / outro (40 each),

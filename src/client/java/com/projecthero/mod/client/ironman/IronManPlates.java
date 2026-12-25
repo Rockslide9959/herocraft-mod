@@ -48,6 +48,10 @@ public final class IronManPlates {
 		Hinge hinge;
 		/** Moved off its place: sideways (toward the outer side), up, forward -- model pixels. */
 		float dx, dy, dz;
+		/** Off the body altogether: to the wearer's right, up, back -- blocks, in the wearer's own frame (not the limb's). */
+		float cx, cy, cz;
+		/** Stands in the wearer's frame at rest, not following the limb (a boot he has stepped out of). */
+		boolean detached;
 
 		private void reset() {
 			hidden = false;
@@ -56,10 +60,29 @@ public final class IronManPlates {
 			angle = 0f;
 			hinge = Hinge.TOP_EDGE;
 			dx = dy = dz = 0f;
+			cx = cy = cz = 0f;
+			detached = false;
 		}
 
 		public void hide() {
 			hidden = true;
+		}
+
+		/** Carries the plate off the body: {@code right}, {@code up}, {@code back} in blocks, in the wearer's frame. */
+		public Plate carry(float right, float up, float back) {
+			cx = right;
+			cy = up;
+			cz = back;
+			if (Math.abs(right) + Math.abs(up) + Math.abs(back) > 0.0005f) {
+				flush = false;
+			}
+			return this;
+		}
+
+		/** The plate no longer follows the limb it belongs to. */
+		public void detach() {
+			detached = true;
+			flush = false;
 		}
 
 		/** Moves the whole plate off its place (pixels). */
@@ -116,6 +139,14 @@ public final class IronManPlates {
 	public static Choreo of(Player player, float partialTick) {
 		Choreo gantry = IronManGantryPlates.of(player, partialTick);
 		return gantry != null ? gantry : AttachePlates.of(player, partialTick);
+	}
+
+	/** The armour's frame before any limb turns it (feet at the origin, y up, blocks); render thread only. */
+	private static final Matrix4f BASE = new Matrix4f();
+
+	/** At each top-level bone: the frame a carried plate is moved in. */
+	public static void base(Matrix4f m) {
+		BASE.set(m);
 	}
 
 	/** Set around drawing one piece on a stand (a gantry arm's cargo); render thread only. */
@@ -295,6 +326,10 @@ public final class IronManPlates {
 	private static void draw(GeoVertex[] v, int face, int row, int rows, int col, int cols, float outX, float nx, float ny, float nz,
 			Matrix4f pose, VertexConsumer buffer, int light, int overlay, int colour, boolean glow, boolean dome) {
 		float r0 = row / (float) rows, r1 = (row + 1) / (float) rows, c0 = col / (float) cols, c1 = (col + 1) / (float) cols;
+		if (PLATE.detached) {
+			pose = BASE;
+		}
+		BASE.transformDirection(CARRY.set(PLATE.cx, PLATE.cy, PLATE.cz));
 		corner(v, face, outX, r0, c0, 0);
 		corner(v, face, outX, r0, c1, 1);
 		corner(v, face, outX, r1, c1, 2);
@@ -382,12 +417,12 @@ public final class IronManPlates {
 		}
 	}
 
-	private static final Vector3f NT = new Vector3f();
+	private static final Vector3f NT = new Vector3f(), CARRY = new Vector3f();
 
 	private static void vertex(Vector3f p, float u, float v, Vector3f n, Matrix4f pose, VertexConsumer buffer, int light, int overlay, int colour) {
 		pose.transform(OUT.set(p.x(), p.y(), p.z(), 1f));
 		pose.transformDirection(NT.set(n)).normalize();
-		buffer.addVertex(OUT.x(), OUT.y(), OUT.z(), colour, u, v, overlay, light, NT.x(), NT.y(), NT.z());
+		buffer.addVertex(OUT.x() + CARRY.x(), OUT.y() + CARRY.y(), OUT.z() + CARRY.z(), colour, u, v, overlay, light, NT.x(), NT.y(), NT.z());
 	}
 
 	/** {@code colour} times {@code rgb}, alpha kept (cut-out texels stay cut out). */
