@@ -86,8 +86,9 @@ public record GreenLanternLook(int suit, int mask, boolean maskOn, int maskHeigh
 		return new GreenLanternLook(v, mask, maskOn, maskHeight, shade, maskShade);
 	}
 
+	/** Another mask starts at its own height; the same one keeps the height set for it. */
 	public GreenLanternLook withMask(int v, boolean on) {
-		return new GreenLanternLook(suit, v, on, maskHeight, shade, maskShade);
+		return new GreenLanternLook(suit, v, on, v == mask ? maskHeight : 0, shade, maskShade);
 	}
 
 	public GreenLanternLook withMaskHeight(int v) {

@@ -86,6 +86,30 @@ public class GreenLanternLookV01811GameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyMaskStartsWithItsEyesOnTheEyes(GameTestHelper helper) {
+		GreenLanternLook moved = GreenLanternLook.own(GreenLanternSuitStyle.CLASSIC.ordinal()).withMaskHeight(-1);
+		helper.assertTrue(moved.withMask(moved.mask(), false).withMask(moved.mask(), true).maskHeight() == -1, "the same mask keeps its height");
+		for (GreenLanternMask m : GreenLanternMask.values()) {
+			if (m.ordinal() != moved.mask()) {
+				helper.assertTrue(moved.withMask(m.ordinal(), true).maskHeight() == 0, m + " starts at its own height");
+			}
+			String file = "/assets/projecthero/textures/entity/green_lantern/suits/" + m.id() + ".png";
+			try (java.io.InputStream in = GreenLanternLook.class.getResourceAsStream(file)) {
+				java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(in);
+				for (int x : new int[] { 1, 2, 5, 6 }) { // a skin's eyes: the fifth row of the face
+					int argb = img.getRGB(8 + x, 12);
+					float[] c = GreenLanternShade.hsl(argb);
+					helper.assertTrue((argb >>> 24) < 20 || !GreenLanternShade.isGreen(c[0], c[1], c[2]),
+							m + " covers the eye at " + x);
+				}
+			} catch (java.io.IOException e) {
+				helper.fail(m + ": " + e);
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
 	public void aMaskTurnedOffIsRemembered(GameTestHelper helper) {
 		ServerPlayer p = lantern(helper, false);
 		GreenLanternLook on = GreenLanternLook.own(GreenLanternSuitStyle.CLASSIC.ordinal()).withMask(2, true);
