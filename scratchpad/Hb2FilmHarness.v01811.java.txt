@@ -185,6 +185,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		p.getInventory().clearContent();
 		TonyStark.grant(p);
 		p.getInventory().clearContent();
+		level.getGameRules().getRule(GameRules.RULE_DO_IMMEDIATE_RESPAWN).set(true, p.server);
 		base = p.blockPosition();
 		home(p);
 	}
@@ -478,8 +479,158 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			{ "W_JACKHAMMER", GLFW.GLFW_KEY_V, false, 56, new double[] { 0, -3 } },
 			{ "W_CONTAINMENT", GLFW.GLFW_KEY_V, false, 50, new double[] { 0, -9 } },
 			{ "W_VERONICA", GLFW.GLFW_KEY_V, false, 60, new double[] { 0, -10, 2, -11, -2, -11 } },
+			{ "W_LASERS", GLFW.GLFW_KEY_V, false, 50, new double[] { 0, -9 } },
+			{ "W_ROCKETS", GLFW.GLFW_KEY_V, false, 50, new double[] { 0, -10, 2, -11, -2, -11 } },
+			{ "W_MINIGUNS", GLFW.GLFW_KEY_V, false, 50, new double[] { 0, -9 } },
+			{ "W_PRESSOR", GLFW.GLFW_KEY_V, false, 44, new double[] { 0, -4, 1.5, -5 } },
+			{ "W_TRACTOR", GLFW.GLFW_KEY_V, false, 60, new double[] { 0, -9 } },
+			{ "W_POWER_TAP", GLFW.GLFW_KEY_V, false, 60, new double[] { 0, -5 } },
+			{ "W_SHIELD", GLFW.GLFW_KEY_V, false, 60, new double[] { 0, -5 } },
+			{ "repulsor", GLFW.GLFW_KEY_R, false, 24, new double[] { 0, -9 } },
+			{ "charged", GLFW.GLFW_KEY_R, false, 60, new double[] { 0, -9 } },
+			{ "barrage", GLFW.GLFW_KEY_R, true, 60, new double[] { 0, -9 } },
+			{ "rocket", GLFW.GLFW_KEY_Z, false, 40, new double[] { 0, -10 } },
+			{ "unibeam", GLFW.GLFW_KEY_Z, true, 70, new double[] { 0, -10 } },
 			{ "walk", GLFW.GLFW_KEY_W, false, 60, new double[] {} }, { "jump", GLFW.GLFW_KEY_SPACE, false, 36, new double[] {} },
 			{ "idle", 0, false, 40, new double[] {} } };
+
+	private static int holds(String name) {
+		return switch (name) {
+			case "walk", "unibeam" -> 50;
+			case "W_LASERS", "W_MINIGUNS", "W_TRACTOR", "W_POWER_TAP", "W_SHIELD" -> 40;
+			case "charged" -> 36;
+			default -> 2;
+		};
+	}
+
+	/** "look/plain|glint|invis|many|mark_8|bare:view": a still picture and what a frame costs (nothing is filmed meanwhile). */
+	private static int look(Minecraft mc, int t, String scene, String v) {
+		String how = scene.substring(5);
+		at(t, () -> {
+			suit = how.equals("mark_8") || how.equals("many8") ? "mark_8" : "hulkbuster_2";
+			round(mc, v, 10.5);
+			mobs(mc, false);
+			server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+				home(p);
+				p.removeAllEffects();
+				for (var l : p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true)) {
+					l.discard();
+				}
+				if (how.equals("bare")) {
+					pieces(p);
+					p.getInventory().clearContent();
+					return;
+				}
+				wear(p);
+				if (how.equals("glint")) {
+					var prot = p.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+					for (EquipmentSlot s : SLOTS) {
+						p.getItemBySlot(s).enchant(prot, 4);
+					}
+				}
+				if (how.equals("invis")) {
+					p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 6000, 0, false, false));
+				}
+				if (how.startsWith("many")) {
+					for (int i = 0; i < 8; i++) {
+						ItemStack[] four = new ItemStack[4];
+						for (int k = 0; k < 4; k++) {
+							four[k] = new ItemStack(IronManItems.armor(suit, TYPES[k]));
+						}
+						parkOne(p, four, b((i % 4 - 1.5) * 2.4, 0, i < 4 ? 2.5 : 5));
+					}
+				}
+			});
+		});
+		at(t + 50, () -> shot(mc, "look_" + how + "_" + v));
+		long[] sum = new long[2];
+		for (int i = 60; i < 120; i++) {
+			at(t + i, () -> {
+				sum[0] += mc.getFrameTimeNs();
+				sum[1]++;
+			});
+		}
+		at(t + 121, () -> System.out.println("[HARNESS] look " + how + " " + v + " frame ms=" + String.format(java.util.Locale.ROOT, "%.2f", sum[0] / 1e6 / sum[1]) + " fps=" + mc.getFps()));
+		return t + 125;
+	}
+
+	private static boolean rejoin;
+	private static String world = "";
+
+	/** "logout/build|down|worn|parked|call:view": out to the title and back in at that moment. */
+	private static int logout(Minecraft mc, int t, String scene, String v) {
+		String how = scene.substring(7);
+		suit = "hulkbuster_2";
+		at(t, () -> {
+			suit = "hulkbuster_2";
+			view(mc, v);
+			mobs(mc, false);
+			server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -9, 9, 14, 9);
+				home(p);
+				p.getInventory().clearContent();
+				if (how.equals("build")) {
+					pieces(p);
+				} else {
+					wear(p);
+				}
+			});
+		});
+		int c = t + 30, out = c + (how.equals("worn") ? 4 : how.equals("parked") ? 90 : how.equals("call") ? 130 : 80);
+		if (!how.equals("worn")) {
+			boolean shift = !how.equals("build"), hold = how.equals("parked") || how.equals("call");
+			if (shift) {
+				at(c - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+			}
+			at(c, () -> press(mc, GLFW.GLFW_KEY_C, true));
+			at(c + (hold ? 16 : 2), () -> press(mc, GLFW.GLFW_KEY_C, false));
+			if (shift) {
+				at(c + 18, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			}
+			if (how.equals("call")) {
+				at(c + 90, () -> server(mc, p -> p.connection.teleport(base.getX() + 200.5, base.getY(), base.getZ() + 0.5, 180f, 0f)));
+				at(c + 110, () -> press(mc, GLFW.GLFW_KEY_C, true));
+				at(c + 112, () -> press(mc, GLFW.GLFW_KEY_C, false));
+			}
+		}
+		at(out - 2, () -> count2(mc, scene + " before"));
+		at(out, () -> mc.execute(() -> {
+			world = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+			mc.level.disconnect();
+			mc.disconnect(new TitleScreen());
+			rejoin = true;
+			waitTicks = 0;
+		}));
+		at(out + 30, () -> count2(mc, scene + " back"));
+		at(out + 250, () -> {
+			count2(mc, scene + " END");
+			home2(mc);
+		});
+		return out + 260;
+	}
+
+	private static void home2(Minecraft mc) {
+		server(mc, p -> {
+			for (var l : p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true)) {
+				l.discard();
+			}
+			p.setGameMode(GameType.SURVIVAL);
+			home(p);
+		});
+	}
+
+	private static void parkOne(ServerPlayer p, ItemStack[] four, Vec3 at) {
+		for (int k = 0; k < 4; k++) {
+			p.setItemSlot(SLOTS[k], four[k]);
+		}
+		var s = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
+		if (s != null) {
+			s.moveTo(at.x, at.y, at.z, 180f, 0f);
+		}
+		wear(p);
+	}
 
 	private static int moves(Minecraft mc, int t0, String scene, String v) {
 		int t = t0;
@@ -508,15 +659,22 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 					home(p);
 					wear(p);
 					if (name.startsWith("W_")) {
-						String w = switch (name) {
-							case "W_JACKHAMMER" -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_JACKHAMMER;
-							case "W_CONTAINMENT" -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_CONTAINMENT;
-							default -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_VERONICA;
-						};
+						String w;
+						try {
+							w = (String) com.projecthero.mod.ironman.ability.era1.ArmourySpec.class.getField(name).get(null);
+						} catch (ReflectiveOperationException e) {
+							throw new IllegalStateException(e);
+						}
 						System.out.println("[HARNESS] picked " + w + " " + com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, w));
 					}
 				});
-				mobs(mc, false, (double[]) mv[4]);
+				double[] who = (double[]) mv[4];
+				mobs(mc, false, who);
+				// aimed at the first husk's chest, as a player would
+				lockPitch = who.length == 0 ? v.equals("fp") ? 12f : 0f : (float) Math.toDegrees(Math.atan2(3.24 - 1.1, -who[1]));
+				if (name.equals("W_POWER_TAP")) {
+					server(mc, p -> IronManEnergy.setEnergy(p, suit, 1000f));
+				}
 			});
 			int c = t + 30;
 			at(c - 6, () -> record(name + "_" + v, 100000));
@@ -525,10 +683,10 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			}
 			if (key != 0) {
 				at(c, () -> press(mc, key, true));
-				at(c + (name.equals("walk") ? 50 : 2), () -> press(mc, key, false));
+				at(c + holds(name), () -> press(mc, key, false));
 			}
 			if (shift) {
-				at(c + 5, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+				at(c + (name.equals("unibeam") ? 54 : 5), () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
 			}
 			at(c + len, () -> {
 				rec = null;
@@ -559,12 +717,14 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String s : scene.substring(5).split("/")) {
 			int part = Integer.parseInt(s);
 			at(t, () -> {
-				round(mc, v, 10.5);
+				round(mc, v, v.equals("ahead") ? 13.5 : 10.5);
 				mobs(mc, false);
+				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part == 1 ? 38f : 5f;
 				server(mc, p -> {
 					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
 					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
 					home(p);
+					p.getInventory().clearContent();
 					wear(p);
 				});
 			});
@@ -573,7 +733,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - all);
 				com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, part, all);
 			}));
-			at(t + 34, () -> record("swap" + part + "_" + v, 100000));
+			at(t + 8, () -> record("swap" + part + "_" + v, 100000));
 			at(t + 44, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
 			at(t + 47, () -> press(mc, GLFW.GLFW_KEY_V, true));
 			at(t + 49, () -> press(mc, GLFW.GLFW_KEY_V, false));
@@ -612,6 +772,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		at(t + 112, () -> mobs(mc, true, 6, -6, -6, -6, 0, -8, 7, 3));
 		at(t + 113, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 3.5, 180f, 0f)));
 		at(t + 114, () -> record("parked_wall_" + v, 100000));
+		at(t + 200, () -> server(mc, p -> System.out.println("[HARNESS] held=" + MOBS.stream().filter(com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall::holds).count() + " ownerHp=" + p.getHealth())));
 		at(t + 330, () -> {
 			rec = null;
 			log(mc, "wall");
@@ -629,12 +790,89 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return t + 436;
 	}
 
+	private static void count2(Minecraft mc, String what) {
+		server(mc, p -> {
+			var all = new ArrayList<com.projecthero.mod.ironman.entity.IronManSentryEntity>();
+			for (ServerLevel l : p.server.getAllLevels()) {
+				all.addAll(l.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> e.pieceCount() > 0));
+			}
+			System.out.println("[HARNESS] " + what + ": on player=" + count(p) + " sentries=" + all.size() + all.stream().map(e -> " " + e.position() + " pieces " + e.pieceCount()).toList()
+					+ " registry=" + com.projecthero.mod.ironman.data.StarkSentryRegistry.get(p.server).ownedBy(p.getUUID()).size() + " at=" + p.position()
+					+ " building=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(p) + " worn=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, suit) + " en=" + IronManEnergy.energy(p, suit)
+					+ " said=" + com.projecthero.mod.ironman.suit.EraThreeCall.takeLastSaid(p) + " trip=" + com.projecthero.mod.ironman.suit.EraThreeCall.onItsWay(p) + " screen=" + mc.screen + " hp=" + p.getHealth()
+					+ " trans=" + com.projecthero.mod.ironman.suit.IronManSuitUpManager.inTransition(p));
+		});
+	}
+
+	/** "call/200", "call/20/fall", "call/20/roof" (2 blocks of room, open beside it), "call/200/again" (C twice), "call/200/die", "call/200/nether". */
+	private static int call(Minecraft mc, int t, String scene, String v) {
+		suit = "hulkbuster_2";
+		String[] a = scene.split("/");
+		int far = Integer.parseInt(a[1]);
+		String how = a.length > 2 ? a[2] : "";
+		String name = "call" + far + how;
+		BlockPos start = base;
+		at(t, () -> server(mc, p -> {
+			p.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class), e -> true).forEach(e -> e.discard());
+			base = start;
+			put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+			home(p);
+			wear(p);
+		}));
+		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
+		at(t + 100, () -> server(mc, p -> {
+			base = start.offset(far, 0, 0);
+			home(p);
+		}));
+		int c = t + 220;
+		at(c - 40, () -> server(mc, p -> {
+			if (how.equals("roof")) {
+				put(p, net.minecraft.world.level.block.Blocks.STONE, -4, 2, -4, 4, 2, 4);
+			}
+			if (how.equals("fall")) {
+				p.connection.teleport(base.getX() + 0.5, base.getY() + 120, base.getZ() + 0.5, 180f, 0f);
+			}
+		}));
+		at(c - 30, () -> {
+			round(mc, v, 14);
+			count2(mc, name + " parked");
+			record(name + "_" + v, 100000);
+		});
+		int k = how.equals("fall") ? c - 26 : c;
+		at(k, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(k + 2, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		if (how.equals("again")) {
+			at(k + 12, () -> press(mc, GLFW.GLFW_KEY_C, true));
+			at(k + 14, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		}
+		if (how.equals("die")) {
+			at(k + 20, () -> cmd(mc, "gamerule doImmediateRespawn true"));
+			at(k + 25, () -> cmd(mc, "kill @a"));
+		}
+		if (how.equals("nether")) {
+			at(k + 25, () -> cmd(mc, "execute in minecraft:the_nether run tp @p 0 200 0"));
+			at(k + 80, () -> count2(mc, name + " in the nether"));
+			at(k + 90, () -> cmd(mc, "execute in minecraft:overworld run tp @p " + base.getX() + " " + base.getY() + " " + base.getZ()));
+		}
+		at(k + 15, () -> count2(mc, name + " +15"));
+		int wait = Math.min(400, 40 + far / 4) + 260;
+		for (int i = 60; i < wait; i += 60) {
+			at(k + i, () -> count2(mc, name + " ..."));
+		}
+		at(k + wait, () -> {
+			rec = null;
+			count2(mc, name + " END");
+			base = start;
+		});
+		return k + wait + 5;
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 0;
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {
@@ -682,6 +920,10 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			waitTicks++;
 			if (watch && inWorldTicks > 0) {
 				mc.stop();
+			}
+			if (rejoin && waitTicks > 40 && mc.screen instanceof TitleScreen) {
+				rejoin = false;
+				mc.execute(() -> mc.createWorldOpenFlows().openWorld(world, () -> System.out.println("[HARNESS] could not rejoin")));
 			}
 			if (!watch && !createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
 				createdWorld = true;

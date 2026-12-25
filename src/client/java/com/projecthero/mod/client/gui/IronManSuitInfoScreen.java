@@ -147,6 +147,19 @@ public class IronManSuitInfoScreen extends Screen {
 						.append(Component.literal("  " + off).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)), wrap));
 			}
 		}
+		// v0.18.11: the Hulkbuster V2's six parts, each its own share of the integrity, and Veronica's spares
+		if (com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER)) {
+			var parts = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p);
+			StringBuilder each = new StringBuilder();
+			for (int k = 0; k < com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL.length; k++) {
+				each.append(k == 0 ? "" : ", ").append(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.name(k).getString()).append(' ')
+						.append(parts.gone(k) ? "X" : Math.round(parts.health(k) * 100f) + "%");
+			}
+			row(wrap, "screen.projecthero.ironman_info.hb_parts", each.toString());
+			row(wrap, "screen.projecthero.ironman_info.hb_pods", com.projecthero.mod.ironman.HulkbusterParts.podCharges(p) + " / "
+					+ com.projecthero.mod.ironman.HulkbusterParts.POD_CHARGES_MAX);
+			row(wrap, "screen.projecthero.ironman_info.hb_damage", Math.round(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.damageFactor(p) * 100f) + "%");
+		}
 		row(wrap, "screen.projecthero.ironman_info.platform_repair",
 				String.format(java.util.Locale.ROOT, "%.1f / s", IronManEnergy.platformIntegrityPerSecond(suit)));
 

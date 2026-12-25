@@ -55,6 +55,10 @@ public final class HulkbusterBuildView {
 		/** Where it is happening. */
 		Vec3 at;
 		int releasedFor;
+		/** First person: where the mouse was when the view began to follow the pieces; NaN = not yet. */
+		float lookYaw = Float.NaN, lookPitch;
+		/** Ticks since the pilot took the view back with the mouse (0 = they have not). */
+		int ownLook;
 		private final Map<Integer, HulkbusterClip.Frame> frames = new LinkedHashMap<>() {
 			@Override
 			protected boolean removeEldestEntry(Map.Entry<Integer, HulkbusterClip.Frame> e) {
@@ -187,6 +191,15 @@ public final class HulkbusterBuildView {
 			p.yBodyRot = body;
 			p.yBodyRotO = body;
 			beats(mc, p, w);
+			if (p == mc.player) {
+				if (Float.isNaN(w.lookYaw)) {
+					w.lookYaw = p.getYRot();
+					w.lookPitch = p.getXRot();
+				}
+				if (w.ownLook > 0 || w.build.rush() != 0L || Math.abs(Mth.wrapDegrees(p.getYRot() - w.lookYaw)) + Math.abs(p.getXRot() - w.lookPitch) > 2f) {
+					w.ownLook++;
+				}
+			}
 		}
 		for (Iterator<Map.Entry<UUID, Watch>> it = WATCHES.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<UUID, Watch> e = it.next();
@@ -274,6 +287,39 @@ public final class HulkbusterBuildView {
 		HulkbusterClip.Frame f = HulkbusterClip.get().play(w.track(), t, null);
 		Vec3 seat = fromFeet(HulkbusterClip.pilotEyes(f), w.build.yaw());
 		return seat.lerp(new Vec3(0, SUIT_EYES, 0), ease(t, 205f, HulkbusterClip.get().length));
+	}
+
+	/** Suit-up, first person: clip time, degrees to the right of the clip's own way, degrees down, how much of the view it takes. */
+	private static final float[][] GLANCES = {
+			{ 4, 0, 10, 0 }, { 18, 128, 38, 1 }, { 50, 134, 36, 1 }, // over the shoulder: the legs are built right behind the pilot
+			{ 66, 0, 26, 1 }, { 88, 0, 34, 1 }, { 108, 0, 30, 1 }, // up into the seat, belly and chest close
+			{ 116, 62, 14, 1 }, { 127, 62, 26, 1 }, { 134, -58, 14, 1 }, { 142, -58, 28, 1 }, // a hand into each gauntlet
+			{ 154, 0, 6, 1 }, { 166, 0, 0, 0 } };
+
+	/**
+	 * First person suit-up: the way the eyes are led, {yaw, pitch}, so that the pilot sees the pieces come. Only the picture turns, never the
+	 * player, and it ends the moment they move the mouse; null = they look where they look.
+	 */
+	public static float @Nullable [] glance(Player p, float yaw, float pitch, float partial) {
+		Watch w = of(p);
+		if (w == null || !w.build.up() || Float.isNaN(w.lookYaw)) {
+			return null;
+		}
+		float t = w.time(partial), free = w.ownLook == 0 ? 1f : 1f - ease(w.ownLook + partial, 0f, 8f);
+		float[] a = GLANCES[0], b = a;
+		for (float[] g : GLANCES) {
+			b = g;
+			if (g[0] >= t) {
+				break;
+			}
+			a = g;
+		}
+		if (free <= 0f || t <= GLANCES[0][0] || t >= GLANCES[GLANCES.length - 1][0]) {
+			return null;
+		}
+		float k = ease(t, a[0], b[0]), much = Mth.lerp(k, a[3], b[3]) * free;
+		float off = Mth.wrapDegrees(w.build.yaw() - yaw); // the clip's way is the way they stood
+		return new float[] { yaw + (off + Mth.lerp(k, a[1], b[1])) * much, Mth.lerp(much, pitch, Mth.lerp(k, a[2], b[2])) };
 	}
 
 	/**

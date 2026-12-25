@@ -130,21 +130,23 @@ final class HulkbusterSwapView {
 		Minecraft mc = Minecraft.getInstance();
 		for (AbstractClientPlayer p : mc.level.players()) {
 			HulkbusterSwap swap = HulkbusterPlates.swap(p);
-			if (!swap.active() || !HulkbusterPlates.wearing(p) || p.isInvisible() || HulkbusterBuildRenderer.ownEyes(p)) {
+			if (!swap.active() || !HulkbusterPlates.wearing(p) || p.isInvisible()) {
 				continue;
 			}
+			boolean inside = HulkbusterBuildRenderer.ownEyes(p);
 			Vec3 at = p.getPosition(partial).subtract(context.camera().getPosition());
 			PoseStack pose = context.matrixStack();
 			pose.pushPose();
 			pose.translate(at.x, at.y, at.z);
-			pose.mulPose(new Quaternionf().rotationY((180f - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot)) * Mth.DEG_TO_RAD));
+			pose.mulPose(new Quaternionf().rotationY((180f - (inside ? p.getViewYRot(partial) : Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot))) * Mth.DEG_TO_RAD));
 			pose.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
-			draw(p, swap, partial, pose, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial));
+			draw(p, swap, partial, pose, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), inside);
 			pose.popPose();
 		}
 	}
 
-	private static void draw(AbstractClientPlayer p, HulkbusterSwap swap, float partial, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+	private static void draw(AbstractClientPlayer p, HulkbusterSwap swap, float partial, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light,
+			boolean inside) {
 		HulkbusterClip c = HulkbusterClip.get();
 		Stretch st = STRETCHES[swap.part()];
 		float age = (float) age(p, swap, partial);
@@ -153,7 +155,10 @@ final class HulkbusterSwapView {
 		}
 		float fall = age - HulkbusterSwap.DROP;
 		Matrix4f base = new Matrix4f(pose.last().pose());
-		if (fall < DROP_TICKS) { // the old one: lets go, swings out and drops
+		boolean arm = swap.part() == HulkbusterPlates.RARM || swap.part() == HulkbusterPlates.LARM;
+		if (inside && arm) {
+			reach(c, swap.part() == HulkbusterPlates.RARM, age, base);
+		} else if (fall < DROP_TICKS) { // the old one: lets go, swings out and drops
 			HulkbusterClip.Frame shut = c.play(c.track(true, false), c.length, null);
 			float side = swap.part() == HulkbusterPlates.RARM || swap.part() == HulkbusterPlates.RLEG ? -1f : 1f;
 			float[] mid = c.bones.get(c.bone(st.bones.startsWith("(arm") ? side < 0 ? "arm_r" : "arm_l" : st.bones.startsWith("(") ? side < 0 ? "shin_r" : "shin_l"
@@ -179,11 +184,24 @@ final class HulkbusterSwapView {
 			}
 		}
 		HulkbusterClip.Frame seated = c.play(c.track(true, false), Math.max(t, 120f), null); // the pilot as they sit in it
-		HulkbusterBuildRenderer.pilotLimb(p, seated, new Matrix4f(base).mul(HulkbusterBuildRenderer.matrix(seated.bones[c.bone(st.anchor)]).invert()), st.pilotAt,
-				buffers, light);
+		if (!inside || swap.part() != HulkbusterPlates.HEAD) {
+			HulkbusterBuildRenderer.pilotLimb(p, seated, new Matrix4f(base).mul(HulkbusterBuildRenderer.matrix(seated.bones[c.bone(st.anchor)]).invert()), st.pilotAt,
+					buffers, light);
+		}
 		java.util.Arrays.fill(f.lights, blend);
 		HulkbusterBuildRenderer.pieces(c, f, st.bones, hung, null, base, blend, buffers, light);
 	}
+
+	/** First person: the bare arm is held out in front, so its owner sees the pod come and the new one close round it. */
+	private static void reach(HulkbusterClip c, boolean right, float age, Matrix4f base) {
+		float up = HulkbusterBuildView.ease(age, HulkbusterSwap.DROP, HulkbusterSwap.DROP + 10f) * (1f - HulkbusterBuildView.ease(age, HulkbusterSwap.TICKS - 7f, HulkbusterSwap.TICKS));
+		float side = right ? 1f : -1f;
+		float[] at = c.bones.get(c.bone(right ? "arm_r" : "arm_l")).pivot();
+		base.translate(side * -1f * up, 5.5f * up - 9f * (1f - up), -9f * up).translate(at[0], at[1], at[2])
+				.rotateY(side * REACH_IN * Mth.DEG_TO_RAD * up).rotateX(REACH_UP * Mth.DEG_TO_RAD * up).translate(-at[0], -at[1], -at[2]);
+	}
+
+	private static final float REACH_UP = 86f, REACH_IN = 16f;
 
 	private static float[] inverse(float[] m) {
 		Matrix4f i = HulkbusterBuildRenderer.matrix(m).invert();

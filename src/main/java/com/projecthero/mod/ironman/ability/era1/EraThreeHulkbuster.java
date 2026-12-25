@@ -22,6 +22,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import com.projecthero.mod.ironman.hulkbuster2.VeronicaCrateEntity;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -608,9 +610,8 @@ public final class EraThreeHulkbuster {
 		for (int i = 0; i < DROP_WARN_TICKS; i += 4) {
 			EraOneMk34Access.later(p, i, w -> EraOneMk34Access.ring(w.serverLevel(), spot.add(0, 0.2, 0), DROP_RADIUS, IronManArmoury.SHIELD_STYLE.dustBig(), 36));
 		}
-		EraOneMk34Access.later(p, DROP_WARN_TICKS - 12, w -> {
-			IronManMissileEntity m = EraOneMk34Access.missile(w, spot.add(0, 30, 0), new Vec3(0, -1, 0), 2.6, 0f, 0f, 0f).withoutTerrain();
-			EraOneMk34Access.spawn(w, m);
+		EraOneMk34Access.later(p, DROP_WARN_TICKS - VeronicaCrateEntity.FALL, w -> {
+			VeronicaCrateEntity.drop(w.serverLevel(), spot, w.getYRot());
 			EraOneMk34Access.soundAt(w.serverLevel(), spot, IronManSounds.THRUSTER, 1.4f, 0.7f);
 		});
 		EraOneMk34Access.later(p, DROP_WARN_TICKS, w -> dropLands(w, spot));

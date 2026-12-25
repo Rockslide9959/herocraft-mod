@@ -198,7 +198,7 @@ public final class HulkbusterPlates {
 		}
 	}
 
-	private static Component name(int part) {
+	public static Component name(int part) {
 		return Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part));
 	}
 

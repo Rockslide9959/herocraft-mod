@@ -209,4 +209,22 @@ public final class HulkbusterPose {
 		part.yRot = Mth.lerp(w, part.yRot, y);
 		part.zRot = Mth.lerp(w, part.zRot, z);
 	}
+
+	/** The wearer's own legs are drawn this wide inside the V2. */
+	private static final float SLIM = 0.9f;
+
+	/**
+	 * A player's legs overlap in the middle by a hair more than the suit's own: at twice the size that showed as trousers on the inside of
+	 * the plates when the legs swing apart. The model is shared by all players, so they go back to full width for anybody else.
+	 */
+	public static void slimLegs(net.minecraft.world.entity.player.Player p, net.minecraft.client.model.PlayerModel<?> m) {
+		boolean in = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(p);
+		for (net.minecraft.client.model.geom.ModelPart leg : new net.minecraft.client.model.geom.ModelPart[] { m.rightLeg, m.leftLeg }) {
+			if (in && leg.xScale == 1f) {
+				leg.xScale = SLIM;
+			} else if (!in && leg.xScale == SLIM) {
+				leg.xScale = 1f;
+			}
+		}
+	}
 }
