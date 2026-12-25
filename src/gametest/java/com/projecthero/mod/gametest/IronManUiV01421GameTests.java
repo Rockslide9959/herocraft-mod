@@ -460,92 +460,141 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** v0.16.7 (user): the Stark Workbench screen (it replaced the Fabricator screen) fits 320 x 240 and its text fits. */
+	private static final String WB = "screen.projecthero.stark_workbench.";
+
+	/** Does {@code text} fit {@code room} px without being cut (the Workbench shrinks long words to 0.6 at least)? */
+	private static boolean shrinks(String text, int room) {
+		return w(text) * IronManUiLayout.FAB_LEAST <= room;
+	}
+
+	/** v0.18.11: the Stark Workbench's assembly line screen: nothing overlaps, all of it fits 320 x 240. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void fabricatorLayoutFits(GameTestHelper helper) {
-		int fw = IronManUiLayout.FAB_W;
-		helper.assertTrue(fw <= W && IronManUiLayout.FAB_H <= H, "the workbench panel fits " + W + " x " + H);
+		Rect panel = new Rect(0, 0, IronManUiLayout.FAB_W, IronManUiLayout.FAB_H);
+		helper.assertTrue(panel.w() <= W && panel.h() <= H, "the workbench panel fits " + W + " x " + H);
+		java.util.Map<String, Rect> all = new java.util.LinkedHashMap<>();
+		all.put("title", new Rect(6, 3, IronManUiLayout.FAB_TITLE_W, 12));
+		all.put("view more", IronManUiLayout.fabMore());
+		all.put("suit picker", IronManUiLayout.fabPick());
+		all.put("line", IronManUiLayout.fabLine());
+		for (int i = 0; i < 5; i++) {
+			all.put("piece " + i, IronManUiLayout.fabTab(i));
+		}
+		all.put("suit", IronManUiLayout.fabHolo());
+		all.put("materials", IronManUiLayout.fabBox());
+		all.put("tray tab", IronManUiLayout.fabPage(0));
+		all.put("left over tab", IronManUiLayout.fabPage(1));
+		for (int i = 0; i < 26; i++) {
+			all.put("machine slot " + i, new Rect(IronManUiLayout.FAB_SLOTS[i][0] - 1, IronManUiLayout.FAB_SLOTS[i][1] - 1, 18, 18));
+		}
+		for (int i = 0; i < 36; i++) {
+			all.put("player slot " + i, new Rect(IronManUiLayout.FAB_INV_X - 1 + i % 9 * 18, (i < 27 ? IronManUiLayout.FAB_INV_Y + i / 9 * 18 : IronManUiLayout.FAB_HOTBAR_Y) - 1, 18, 18));
+		}
+		List<String> names = new ArrayList<>(all.keySet());
+		for (int i = 0; i < names.size(); i++) {
+			Rect a = all.get(names.get(i));
+			helper.assertTrue(a.x() >= 2 && a.y() >= 2 && a.right() <= panel.w() - 2 && a.bottom() <= panel.h() - 2, names.get(i) + " inside the panel");
+			for (int j = i + 1; j < names.size(); j++) {
+				helper.assertFalse(a.overlaps(all.get(names.get(j))), names.get(i) + " clear of " + names.get(j));
+			}
+		}
+		// inside the boxes
+		Rect line = IronManUiLayout.fabLine();
+		for (int i = 0; i < 12; i++) {
+			Rect chip = IronManUiLayout.fabChip(i);
+			helper.assertTrue(chip.right() <= IronManUiLayout.FAB_LINE_X + IronManUiLayout.FAB_LINE_W && chip.y() > line.y() + 9
+					&& chip.bottom() <= IronManUiLayout.FAB_LINE_BAR_Y, "part " + i + " on the line");
+		}
+		helper.assertTrue(IronManUiLayout.fabGoal().right() < line.right() && IronManUiLayout.fabGoal().x() >= IronManUiLayout.FAB_LINE_X + IronManUiLayout.FAB_LINE_W + 10
+				&& IronManUiLayout.fabGoal().bottom() <= IronManUiLayout.FAB_LINE_BAR_Y && IronManUiLayout.FAB_LINE_BAR_Y + 5 < line.bottom() + 1, "the armour and the bar on the line");
+		Rect box = IronManUiLayout.fabBox();
+		for (int i = 0; i < 2 * IronManUiLayout.FAB_NEED_ROWS; i++) {
+			Rect cell = IronManUiLayout.fabNeedRow(i);
+			helper.assertTrue(cell.x() > box.x() && cell.right() <= box.right() - 5 && cell.bottom() <= IronManUiLayout.FAB_BUTTON_Y, "material " + i + " in its box, clear of the scroll bar");
+		}
+		helper.assertTrue(IronManUiLayout.fabBuild().bottom() < box.bottom() && IronManUiLayout.fabBuild().right() < box.right()
+				&& !IronManUiLayout.fabFill().overlaps(IronManUiLayout.fabBuild()), "the two buttons in the box");
+		Rect menu = IronManUiLayout.fabMenu();
+		helper.assertTrue(menu.right() <= panel.w() - 2 && menu.y() >= IronManUiLayout.fabPick().bottom(), "the suit list under its button");
 		for (int i = 0; i < 4; i++) {
-			Rect tab = IronManUiLayout.fabTab(i);
-			helper.assertTrue(tab.right() <= IronManUiLayout.FAB_HOLO_X + IronManUiLayout.FAB_HOLO_W && tab.h() >= 16 && tab.w() >= 22,
-					"piece toggle " + i + " is big enough and under the hologram");
-			helper.assertTrue(tab.y() >= IronManUiLayout.FAB_HOLO_Y + IronManUiLayout.FAB_HOLO_H && tab.bottom() < IronManUiLayout.FAB_INV_Y - 4,
-					"piece toggles between the hologram and the inventory");
-			for (int[] sl : IronManUiLayout.FAB_SLOTS) {
-				helper.assertFalse(tab.overlaps(new Rect(sl[0] - 1, sl[1] - 1, 18, 18)), "toggle clear of every slot");
-			}
-			String piece = t("screen.projecthero.stark_fabricator.piece." + new String[] { "helmet", "chestplate", "leggings", "boots" }[i]);
-			helper.assertTrue(w(f("screen.projecthero.stark_fabricator.needs_short", piece)) <= IronManUiLayout.FAB_BOX_W - 8 - IronManUiLayout.FAB_MORE_W - 2,
-					"the recipe header names the piece: " + piece);
-			Rect era = IronManUiLayout.fabEraTab(i);
-			helper.assertTrue(era.right() <= fw - 4 && era.x() > 8 + w(t("screen.projecthero.stark_workbench.title").toUpperCase(java.util.Locale.ROOT)),
-					"era tab " + i + " inside the panel, right of the title");
-			helper.assertTrue(w(f("screen.projecthero.stark_workbench.era", new String[] { "I", "II", "III", "IV" }[i])) + 7 <= era.w() - 4,
-					"era tab " + i + " label + lock fit");
+			helper.assertTrue(IronManUiLayout.fabEraTab(i).right() < menu.right() && w(f(WB + "era", new String[] { "I", "II", "III", "IV" }[i])) <= IronManUiLayout.fabEraTab(i).w() - 13,
+					"era tab " + i);
+			helper.assertTrue(w(t(WB + "stat." + new String[] { "armour", "integrity", "reactor", "flight" }[i])) * IronManUiLayout.FAB_SMALL <= IronManUiLayout.FAB_STAT_LABEL_W - 9, "stat label " + i);
 		}
-		helper.assertTrue(w(t("screen.projecthero.stark_workbench.built")) <= IronManUiLayout.FAB_TAB_W - 2
-				&& w(t("screen.projecthero.stark_workbench.not_built")) <= IronManUiLayout.FAB_TAB_W - 2, "toggle labels fit");
-		for (String k : new String[] { "armour", "integrity", "reactor", "flight" }) {
-			helper.assertTrue(w(t("screen.projecthero.stark_workbench.stat." + k)) <= IronManUiLayout.FAB_STAT_LABEL_W - 2, "stat label " + k + " fits");
+		helper.assertTrue(IronManUiLayout.fabListRow(IronManUiLayout.FAB_MENU_ROWS - 1).bottom() < menu.bottom(), "the suit rows in the list");
+		helper.succeed();
+	}
+
+	/** v0.18.11: no word on the Stark Workbench's screen is ever cut. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void fabricatorWordsFit(GameTestHelper helper) {
+		String[] pieces = { "helmet", "chestplate", "leggings", "boots" };
+		helper.assertTrue(w(t(WB + "title")) <= IronManUiLayout.FAB_TITLE_W, "the title");
+		for (int i = 0; i < 5; i++) {
+			String name = i == 4 ? t(WB + "whole_suit") : t("screen.projecthero.stark_fabricator.piece." + pieces[i]);
+			helper.assertTrue(w(name) * 0.8f <= IronManUiLayout.fabTab(i).w() - (i == 4 ? 5 : 19) - 11, "piece button: " + name);
 		}
-		Rect box = new Rect(IronManUiLayout.FAB_BOX_X, IronManUiLayout.FAB_BOX_Y, IronManUiLayout.FAB_BOX_W, IronManUiLayout.FAB_BOX_H);
-		helper.assertTrue(box.y() >= IronManUiLayout.FAB_STATS_Y + 4 * IronManUiLayout.FAB_STAT_ROW_H, "recipe box below the stat bars");
-		helper.assertTrue(IronManUiLayout.fabBuild().y() >= box.bottom() && IronManUiLayout.fabBuild().bottom() < IronManUiLayout.FAB_INV_Y - 2,
-				"Build between the recipe box and the inventory");
-		helper.assertTrue(box.right() <= fw - 4, "right column inside the panel");
-		// v0.18.11: the shopping list -- four rows inside the box, and its largest numbers fit beside the names
-		Rect lastRow = IronManUiLayout.fabNeedRow(IronManUiLayout.FAB_NEED_ROWS - 1);
-		helper.assertTrue(IronManUiLayout.fabNeedRow(0).y() >= IronManUiLayout.fabMore().bottom() && lastRow.bottom() <= box.bottom(), "four rows in the box");
+		helper.assertTrue(shrinks(t(WB + "fill"), IronManUiLayout.fabFill().w() - 6), "Fill");
+		int main = IronManUiLayout.fabBuild().w() - 6;
+		for (String k : new String[] { "fabricate", "cancel", "main.nothing", "main.locked", "main.blueprint", "main.done", "main.output" }) {
+			helper.assertTrue(shrinks(t(WB + k), main), "main button: " + k);
+		}
+		int lineW = IronManUiLayout.fabLine().w() - 14;
+		int time = (int) (w(f(WB + "time_left", 999)) * IronManUiLayout.FAB_SMALL) + 1;
+		for (String k : new String[] { "line", "line_none", "finished", "paused", "wait.output", "wait.shelf" }) {
+			helper.assertTrue(shrinks(t(WB + k), lineW - time), "the line says: " + k);
+		}
+		helper.assertTrue(shrinks(f(WB + "ready_first", "Helmet"), lineW - time), "the line says what can start");
 		var book = com.projecthero.mod.ironman.fabricator.PartBook.of(helper.getLevel());
-		for (String suit : com.projecthero.mod.ironman.item.IronManItems.MARK_ORDER) {
-			for (var e : com.projecthero.mod.ironman.fabricator.FabricationPlan.of(book, book.choice(suit,
-					com.projecthero.mod.ironman.fabricator.StarkWorkbench.WHOLE_SUIT), i -> 0).raw().entrySet()) {
-				float count = w("999/" + e.getValue()) * IronManUiLayout.FAB_SMALL;
-				float room = IronManUiLayout.fabNeedRow(0).w() - 20 - w(e.getValue() + "/" + e.getValue()) * IronManUiLayout.FAB_SMALL;
-				String name = new ItemStack(e.getKey()).getHoverName().getString();
-				helper.assertTrue(count <= IronManUiLayout.FAB_NEED_COUNT_W, "the numbers fit: 999/" + e.getValue());
-				helper.assertTrue(w(name) * IronManUiLayout.FAB_SMALL <= room
-						|| IronManUiLayout.wrapLines(name, (int) (room / 0.6f), IronManUiV01421GameTests::w) <= 2, "the material's name fits its row: " + name);
-			}
-		}
-		helper.assertTrue(w(t("screen.projecthero.stark_workbench.whole_suit")) <= IronManUiLayout.fabWhole().w() - 6
-				&& IronManUiLayout.fabWhole().y() > IronManUiLayout.fabTab(0).bottom() && IronManUiLayout.fabWhole().bottom() < IronManUiLayout.FAB_INV_Y - 4,
-				"Whole suit under the piece toggles");
-		helper.assertTrue(w(t("screen.projecthero.stark_workbench.fill").toUpperCase(java.util.Locale.ROOT)) <= IronManUiLayout.FAB_FILL_W - 4
-				&& !IronManUiLayout.fabFill().overlaps(IronManUiLayout.fabBuild()), "Fill beside Fabricate");
-		for (int i = 0; i < 2; i++) {
-			Rect page = IronManUiLayout.fabPage(i);
-			String label = i == 0 ? t("screen.projecthero.stark_workbench.page.materials") : f("screen.projecthero.stark_workbench.page.parts", 21);
-			helper.assertTrue(w(label) * IronManUiLayout.FAB_SMALL <= page.w() - 4 && page.right() <= fw - 4 && page.bottom() < IronManUiLayout.FAB_TRAY_Y, "page tab " + i);
-		}
-		for (int[] sl : IronManUiLayout.FAB_SLOTS) {
-			helper.assertTrue(sl[0] + 17 <= fw - 4 && sl[1] + 17 <= IronManUiLayout.FAB_H - 1, "machine slot inside the panel");
-		}
-		helper.assertTrue(w(t("screen.projecthero.stark_fabricator.view_more")) * 0.75f <= IronManUiLayout.FAB_MORE_W - 4, "View more fits");
-		for (String k : new String[] { "fabricate", "cancel" }) {
-			helper.assertTrue(w(t("screen.projecthero.stark_workbench." + k).toUpperCase(java.util.Locale.ROOT)) <= IronManUiLayout.FAB_BUILD_W - 4,
-					"the " + k + " button label fits");
-		}
-		helper.assertFalse(t("screen.projecthero.stark_fabricator.pick_piece").contains("→"), "no misleading arrow");
-		// the reasons Fabricate is greyed: at most three small lines under the preview
-		int statusW = (int) ((IronManUiLayout.FAB_HOLO_W - 6) / IronManUiLayout.FAB_SMALL);
-		for (String k : new String[] { "running", "nothing", "blueprint", "missing", "output", "too_far" }) {
-			helper.assertTrue(IronManUiLayout.wrapLines(t("screen.projecthero.stark_workbench.why." + k), statusW, IronManUiV01421GameTests::w) <= 3,
-					"the reason '" + k + "' fits");
-		}
-		helper.assertTrue(IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.ready", "999"), statusW, IronManUiV01421GameTests::w) <= 3
-				&& IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.ready_first", "Helmet"), statusW, IronManUiV01421GameTests::w) <= 3
-				&& IronManUiLayout.wrapLines(t("screen.projecthero.stark_workbench.finished"), statusW, IronManUiV01421GameTests::w) <= 3, "the ready lines fit");
-		// what the progress panel says fits its two small lines, for every part and every material
-		int jobW = (int) ((IronManUiLayout.FAB_RIGHT_W - 8) / IronManUiLayout.FAB_SMALL);
 		for (var part : book.parts()) {
 			String name = part.result().getHoverName().getString();
-			helper.assertTrue(IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.making", name, 18, 18), jobW, IronManUiV01421GameTests::w) <= 2, "making " + name);
+			helper.assertTrue(shrinks(f(WB + "job_of", "Mk XIII Helmet", f(WB + "making", name, 18, 18)), lineW - time), "making " + name);
 		}
-		helper.assertTrue(IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.wait.material_more", 64, "Netherite Ingot", 13), jobW,
-				IronManUiV01421GameTests::w) <= 2, "the waiting line fits");
-		for (String k : new String[] { "paused", "wait.output", "wait.shelf" }) {
-			helper.assertTrue(IronManUiLayout.wrapLines(t("screen.projecthero.stark_workbench." + k), jobW, IronManUiV01421GameTests::w) <= 2, k + " fits");
+		int nameW = IronManUiLayout.fabNeedRow(0).w() - 19;
+		for (String suit : com.projecthero.mod.ironman.item.IronManItems.MARK_ORDER) {
+			String full = t("projecthero.ironman.suit." + suit + ".name") + "  " + t("projecthero.ironman.suit." + suit + ".comic");
+			helper.assertTrue(shrinks(full, IronManUiLayout.FAB_PICK_W - 2 * IronManUiLayout.FAB_PICK_ARROW - 22) && shrinks(full, IronManUiLayout.FAB_MENU_LIST_W - 16), "suit name " + full);
+			for (var e : com.projecthero.mod.ironman.fabricator.FabricationPlan.of(book, book.choice(suit,
+					com.projecthero.mod.ironman.fabricator.StarkWorkbench.WHOLE_SUIT), i -> 0).raw().entrySet()) {
+				String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getKey()).getPath();
+				String own = new ItemStack(e.getKey()).getHoverName().getString();
+				String name = lang.has(WB + "short." + path) ? t(WB + "short." + path) : own;
+				float count = w("999/" + e.getValue()) * IronManUiLayout.FAB_SMALL;
+				helper.assertTrue(count <= IronManUiLayout.FAB_NEED_COUNT_W, "the numbers fit: 999/" + e.getValue());
+				int room = (int) (nameW - count);
+				helper.assertTrue(shrinks(name, room) || IronManUiLayout.wrapLines(name, (int) (room / 0.6f), IronManUiV01421GameTests::w) <= 2,
+						"the material's name fits its cell: " + name);
+				helper.assertTrue(shrinks(f(WB + "main.need", 99, name), main), "the main button names " + name);
+				helper.assertTrue(lang.has(WB + "get." + path), "a hint where to get " + own);
+			}
+		}
+		helper.succeed();
+	}
+
+	/** v0.18.11: the line of parts is the job in the order the machine does it: each part after its own ingredients, the piece last. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void fabricatorLineIsInTheOrderOfWork(GameTestHelper helper) {
+		var book = com.projecthero.mod.ironman.fabricator.PartBook.of(helper.getLevel());
+		for (String suit : com.projecthero.mod.ironman.item.IronManItems.MARK_ORDER) {
+			var pieces = book.choice(suit, com.projecthero.mod.ironman.fabricator.StarkWorkbench.WHOLE_SUIT);
+			var line = com.projecthero.mod.ironman.fabricator.FabricationPlan.line(book, pieces, i -> 0);
+			java.util.Map<net.minecraft.world.item.Item, Integer> made = new java.util.HashMap<>();
+			int built = 0;
+			for (var step : line) {
+				for (var in : step.recipe().inputs()) {
+					if (book.isPart(in.item())) {
+						helper.assertTrue(made.merge(in.item(), -in.count() * step.runs(), Integer::sum) >= 0, suit + ": " + in.item() + " is made before it is used");
+					}
+				}
+				if (step.build()) {
+					helper.assertTrue(step.recipe() == pieces.get(built++), suit + ": the pieces in order");
+				} else {
+					made.merge(step.item(), step.makes(), Integer::sum);
+				}
+			}
+			helper.assertTrue(built == 4 && line.get(line.size() - 1).build(), suit + ": all four pieces, the last thing on the line is armour");
+			helper.assertTrue(line.stream().mapToInt(com.projecthero.mod.ironman.fabricator.FabricationPlan.Step::ticks).sum()
+					== com.projecthero.mod.ironman.fabricator.FabricationPlan.ticks(book, pieces, i -> 0), "the time shown is the line's");
 		}
 		helper.succeed();
 	}
@@ -563,8 +612,8 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			var sl = fab.slots.get(i);
 			helper.assertTrue(sl.y >= IronManUiLayout.FAB_INV_Y && sl.y + 17 <= IronManUiLayout.FAB_H - 4 && sl.x + 17 <= IronManUiLayout.FAB_W,
 					"player slot " + i + " inside the workbench panel");
-			helper.assertTrue(sl.y >= IronManUiLayout.FAB_BOX_Y + IronManUiLayout.FAB_BOX_H, "player slots below the recipe box");
-			helper.assertTrue(sl.x + 17 < IronManUiLayout.FAB_SLOTS[9][0], "player slots left of the machine slots");
+			helper.assertTrue(sl.y > IronManUiLayout.fabBox().bottom(), "player slots below the materials");
+			helper.assertTrue(sl.x > IronManUiLayout.FAB_SLOTS[6][0] + 17, "player slots right of the machine slots");
 		}
 		var plat = new com.projecthero.mod.ironman.fabricator.IronManSuitPlatformMenu(2, player.getInventory(), helper.absolutePos(net.minecraft.core.BlockPos.ZERO));
 		for (int i = 0; i < 4; i++) {

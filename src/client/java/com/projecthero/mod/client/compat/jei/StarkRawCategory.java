@@ -28,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
  * beside them, and the finished piece. (The other category lists the parts it is made of.)
  */
 final class StarkRawCategory implements IRecipeCategory<StarkRawCategory.Raw> {
-	record Raw(ItemStack blueprint, List<ItemStack> materials, ItemStack result, int ticks) {
+	record Raw(String suit, int piece, ItemStack blueprint, List<ItemStack> materials, ItemStack result, int ticks) {
 	}
 
 	private static final int COLUMNS = 5;
@@ -62,7 +62,7 @@ final class StarkRawCategory implements IRecipeCategory<StarkRawCategory.Raw> {
 				FabricationPlan plan = FabricationPlan.of(book, List.of(r), item -> 0);
 				List<ItemStack> materials = new ArrayList<>();
 				plan.raw().forEach((item, n) -> materials.add(new ItemStack(item, n)));
-				out.add(new Raw(new ItemStack(IronManItems.blueprintFor(suit)), materials, r.result().copy(),
+				out.add(new Raw(suit, piece, new ItemStack(IronManItems.blueprintFor(suit)), materials, r.result().copy(),
 						FabricationPlan.ticks(book, List.of(r), item -> 0)));
 			}
 		}

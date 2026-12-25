@@ -35,6 +35,8 @@ public final class BeastBoyConfig {
 
 	// ---- the quick morphs (human form)
 	public static final int QUICK_TICKS = 10;
+	/** A form change as drawn (animal to human too): half a second. */
+	public static final int MORPH_TICKS = 10;
 	public static final float RAM_DAMAGE = 11f, RAM_COST = 10f, RAM_RANGE = 6f;
 	public static final int RAM_COOLDOWN = 20;
 	public static final float POUNCE_DAMAGE = 11f, POUNCE_COST = 10f, POUNCE_RANGE = 8f;
