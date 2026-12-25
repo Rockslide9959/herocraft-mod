@@ -54,6 +54,7 @@ public final class WolfArmorClient {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
+		PetFlightClient.initialize();
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
 	}
 

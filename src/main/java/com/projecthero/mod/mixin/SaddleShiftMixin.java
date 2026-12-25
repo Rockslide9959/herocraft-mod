@@ -19,7 +19,7 @@ public abstract class SaddleShiftMixin {
 	@Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
 	private void projecthero$saddleShift(CallbackInfoReturnable<Boolean> cir) {
 		if ((Object) this instanceof ServerPlayer p && SaddleShift.applies(p)) {
-			cir.setReturnValue(SaddleShift.dismounts(p));
+			cir.setReturnValue(com.projecthero.mod.ironman.entity.PetFlight.dismounts(p, SaddleShift.dismounts(p)));
 		}
 	}
 }

@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
  *   <li>Shift held {@link #HOLD_TICKS} with no move dismounts then;</li>
  *   <li>a quick tap with no move dismounts on release.</li>
  * </ul>
+ * v0.18.11: also on a mount in an Iron Man suit (Shift + H calls the suit; in the air Shift only sets the mount down).
  * Asked once a tick by {@code SaddleShiftMixin} (server) through {@link #dismounts}. A new power joins by adding itself to
  * {@link #applies} and calling {@link #markUsed} where its Shift+key moves fire. UUID-keyed, cleared in {@code ServerStateReset}.
  */
@@ -33,7 +34,8 @@ public final class SaddleShift {
 	/** On a horse (any kind) with a power that uses this rule. */
 	public static boolean applies(ServerPlayer p) {
 		return p.getVehicle() instanceof AbstractHorse
-				&& (com.projecthero.mod.stand.Tusk.crippled(p) || com.projecthero.mod.spin.Spin.hasPower(p));
+				&& (com.projecthero.mod.stand.Tusk.crippled(p) || com.projecthero.mod.spin.Spin.hasPower(p)
+						|| com.projecthero.mod.ironman.entity.PetFlight.saddle(p));
 	}
 
 	/** A key went down with Shift held: if he's riding, this Shift was for a move, not to get down. */

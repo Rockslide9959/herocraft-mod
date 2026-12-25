@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: looks, trip, ride. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -257,6 +257,99 @@ public final class PetArmourFilm implements ClientModInitializer {
 		}
 	}
 
+	private static void jump(int t) { // a real double tap
+		for (int i = 0; i < 2; i++) {
+			at(t + i * 4, () -> Minecraft.getInstance().options.keyJump.setDown(true));
+			at(t + i * 4 + 2, () -> Minecraft.getInstance().options.keyJump.setDown(false));
+		}
+	}
+
+	private static float yaw, pitch, yawTo, pitchTo;
+	private static boolean steering;
+
+	/** The same flight three times: from the side, from behind, through the rider's eyes; the last time the suit is called back in the air. */
+	private static void fly() {
+		String k = kinds[0];
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.renderDistance().set(8);
+		IronManSentryEntity[] suit = { null };
+		at(2, () -> server(p -> {
+			for (int i = 0; i < 26; i++) { // something to fly past
+				for (int side = -1; side <= 1; side += 2) {
+					int x = side * (9 + i * 7 % 5), z = 6 + i * 9, h = 3 + i * 5 % 7;
+					for (int y = 0; y < h; y++) {
+						p.serverLevel().setBlockAndUpdate(base.offset(x, y, z), (y % 3 == 2 ? net.minecraft.world.level.block.Blocks.HAY_BLOCK : net.minecraft.world.level.block.Blocks.OAK_LOG).defaultBlockState());
+					}
+				}
+			}
+			LivingEntity e = pet(p, k, 0, -6, true);
+			PETS.put(k, e);
+			suit[0] = suit(p, suits[0], 3, -7);
+			lend(suit[0], e);
+			p.setInvulnerable(true);
+		}));
+		at(4, () -> {
+			camPos = b(-4, 2, -1);
+			camLook = b(0, 1, -6);
+		});
+		String[] view = { "side", "behind", "eyes" };
+		for (int n = 0; n < 3; n++) {
+			int i = n, t = 190 + n * 330;
+			at(t, () -> server(p -> {
+				Vec3 at = b(0, 0, -6);
+				p.stopRiding();
+				PETS.get(k).moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.moveTo(at.x, at.y, at.z, 0f, 0f);
+				System.out.println("[PETFILM] mounts " + p.startRiding(PETS.get(k), true) + " suit " + suit[0].stepKind() + " health " + PETS.get(k).getHealth());
+			}));
+			at(t + 12, () -> {
+				yaw = yawTo = 0f;
+				pitch = pitchTo = 4f;
+				steering = true;
+				mc.options.setCameraType(i == 2 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				camPos = camLook = null;
+				follow = i == 2 ? null : () -> {
+					Vec3 at = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+					Vec3 fwd = Vec3.directionFromRotation(0f, i == 0 ? 0f : yaw), right = new Vec3(-fwd.z, 0, fwd.x);
+					return i == 0 ? new Vec3[] { at.add(-5.6, 0.6, 1.4), at.add(0, -0.3, 0.3) } : new Vec3[] { at.add(fwd.scale(-6.2)).add(right.scale(0.9)).add(0, 1.9, 0), at.add(fwd.scale(3)) };
+				};
+			});
+			at(t + 24, () -> rec(k + "_fly_" + view[i]));
+			jump(t + 34);
+			at(t + 50, () -> mc.options.keyUp.setDown(true));
+			at(t + 95, () -> pitchTo = -28f);
+			at(t + 120, () -> pitchTo = 0f);
+			at(t + 130, () -> yawTo = i == 0 ? 40f : 75f);
+			at(t + 165, () -> yawTo = i == 0 ? 0f : 10f);
+			if (i < 2) {
+				at(t + 205, () -> pitchTo = 32f);
+				at(t + 262, () -> mc.options.keyUp.setDown(false));
+			} else {
+				at(t + 200, () -> { // out of its eyes, to see the suit come off
+					mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+					follow = () -> {
+						Vec3 at = PETS.isEmpty() ? mc.player.position() : mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+						return new Vec3[] { at.add(-5.2, 1.0, 3.6), at.add(0, -0.3, 0) };
+					};
+				});
+				at(t + 210, () -> server(p -> callBack(suit[0])));
+				at(t + 215, () -> mc.options.keyUp.setDown(false));
+			}
+			at(t + (i < 2 ? 312 : 470), () -> rec(null));
+			for (int j = 40; j < 470; j += 30) {
+				if (i < 2 && j > 310) {
+					break;
+				}
+				at(t + j, () -> server(p -> {
+					LivingEntity e = PETS.get(k);
+					System.out.println(String.format("[PETFILM] %s flight %d at %.1f %.1f %.1f health %.0f suit %s charge %.0f rider %s", view[i], com.projecthero.mod.ironman.entity.PetFlight.state(e),
+							e.getX() - base.getX(), e.getY() - base.getY(), e.getZ() - base.getZ(), e.getHealth(), suit[0].stepKind(), suit[0].reactorCharge(), p.getVehicle() == e));
+				}));
+			}
+		}
+		at(190 + 660 + 480, PetArmourFilm::done);
+	}
+
 	private static Entity foe(ServerPlayer p, double x, double z) {
 		Mob m = net.minecraft.world.entity.EntityType.HUSK.create(p.serverLevel());
 		Vec3 at = b(x, 0, z);
@@ -407,6 +500,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 			switch (plan) {
 				case "trip" -> trip();
 				case "ride" -> ride();
+				case "fly" -> fly();
 				default -> looks();
 			}
 		}
@@ -429,6 +523,12 @@ public final class PetArmourFilm implements ClientModInitializer {
 					}
 				}
 			});
+		}
+		if (steering && mc.player != null) {
+			yaw = net.minecraft.util.Mth.approach(yaw, yawTo, 4f);
+			pitch = net.minecraft.util.Mth.approach(pitch, pitchTo, 3f);
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
 		}
 		File r = rec;
 		if (r != null) {

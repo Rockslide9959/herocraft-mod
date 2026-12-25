@@ -182,6 +182,9 @@ final class SentryPet {
 		if (suit.lendStage() == IronManSentryEntity.LEND_OPEN) {
 			return;
 		}
+		if (suit.lendStage() == IronManSentryEntity.LEND_WORN && pet != null && PetFlight.land(pet, suit.ownerInWorld())) {
+			return; // a flying mount: down first; worn() asks again every tick
+		}
 		if (pet == null || suit.lendStage() == IronManSentryEntity.LEND_FLY || suit.lendStage() == IronManSentryEntity.LEND_PARTS) {
 			suit.lendDone();
 			return;
@@ -224,7 +227,7 @@ final class SentryPet {
 		if (t != null && nextShot == 0 && faced) {
 			nextShot = SHOT_TICKS;
 			shoot(level, owner, pet, t);
-		} else if (quiet >= EraThree.QUIET_TICKS && suit.tickCount % 20 == 0) {
+		} else if (quiet >= EraThree.QUIET_TICKS && !PetFlight.airborne(pet) && suit.tickCount % 20 == 0) {
 			suit.charge(IronManEnergy.capacity(suit.suitId()) * EraThree.QUIET_REGEN); // as a quiet suit in Stay does
 		}
 	}

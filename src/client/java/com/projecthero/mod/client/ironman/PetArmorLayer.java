@@ -75,6 +75,9 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		}
 		ResourceLocation[] tex = textures(suit.suitId());
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), pet, suit, light, partialTick, false);
+		if (PetFlightClient.burning(pet)) {
+			nozzles(pose, pet);
+		}
 		if (suit.powered()) {
 			draw(pose, buffers.getBuffer(RenderType.eyes(tex[1])), pet, suit, LightTexture.FULL_BRIGHT, partialTick, true);
 		}
@@ -103,6 +106,24 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 			for (WolfArmorPlates.Plate p : plates) {
 				IronManBoxes.draw(pose, vc, p.box(), table.tex(), table.tex(), light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 			}
+			pose.popPose();
+		}
+	}
+
+	/** v0.18.11: a mount flying in it: where its hooves and shoulders are now, for the jets. */
+	private void nozzles(PoseStack pose, T pet) {
+		boolean camel = kind == PetBody.CAMEL;
+		float hoof = camel ? 23f : 10.2f;
+		for (int i = 0; i < 6; i++) {
+			pose.pushPose();
+			for (ModelPart p : rig.chain(i < 4 ? WolfArmorPlates.Bone.LEG : WolfArmorPlates.Bone.BODY, i & 3)) {
+				p.translateAndRotate(pose);
+			}
+			float[] at = table.emitter();
+			float side = (i & 1) == 0 ? -1f : 1f, x = i < 4 ? camel ? 0f : side : side * (Math.abs(at[0]) + 1.2f), y = i < 4 ? hoof : at[1] + 6f, z = i < 4 ? 0f : at[2] + 2f;
+			Matrix4f m = pose.last().pose();
+			PetFlightClient.nozzle(pet, i, m.transformPosition(new Vector3f(x / 16f, y / 16f, z / 16f)),
+					m.transformPosition(i < 4 ? new Vector3f(x / 16f, (y + 16f) / 16f, 0f) : new Vector3f((x + side * 5f) / 16f, (y + 10f) / 16f, (z + 10f) / 16f)));
 			pose.popPose();
 		}
 	}

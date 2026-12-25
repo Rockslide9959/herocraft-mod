@@ -257,6 +257,11 @@ public final class ModAttachments {
 	public static final AttachmentType<java.util.UUID> PET_KEEPER = AttachmentRegistry.create(
 			ProjectHeroMod.id("pet_keeper"), builder -> builder.persistent(UUIDUtil.CODEC));
 
+	/** v0.18.11: a mount flying in a suit: since when (game time), times 4, plus what it is doing ({@code ironman.entity.PetFlight}); none = on the ground. */
+	public static final AttachmentType<Long> PET_FLIGHT = AttachmentRegistry.create(
+			ProjectHeroMod.id("pet_flight"), builder -> builder.persistent(com.mojang.serialization.Codec.LONG)
+					.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
+
 	/** v0.18.11: a lent suit coming off this entity in twelve parts, and whom those fly to. */
 	public static final AttachmentType<com.projecthero.mod.ironman.entity.LentParts.Leaving> LENT_LEAVING = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_lent_leaving"),
