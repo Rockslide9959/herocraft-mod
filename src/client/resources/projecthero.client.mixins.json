@@ -243,6 +243,8 @@
 		"BlackPantherFlipMixin",
 		"ItemInHandRendererBlackPantherMixin",
 		"ItemInHandRendererIronManMk1Mixin",
+		"ItemInHandRendererSneakCEraOneMixin",
+		"SneakCEraOneBodyMixin",
 		"ItemInHandRendererIronManMk2Mixin",
 		"ItemInHandRendererIronManMk3Mixin",
 		"ItemInHandRendererIronManMk4Mixin",

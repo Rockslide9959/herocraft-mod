@@ -90,6 +90,10 @@ public final class IronManAbilityPose {
 		if (w <= 0.001f) {
 			return;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.isPose(p.anim())) {
+			SneakCEraOnePose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11 (user): the Mk I-V Sneak+C attacks
+			return;
+		}
 		if (IronManAbilityFx.isMkTwoPose(p.anim())) {
 			IronManMk2Pose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk II moveset's own poses
 			return;

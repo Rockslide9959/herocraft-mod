@@ -91,6 +91,8 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
+		EntityRendererRegistry.register(IronManEntityTypes.DEPTH_CHARGE, DepthChargeRenderer::new); // v0.18.11 (user): Mk IV Sneak+C
+		EntityRendererRegistry.register(IronManEntityTypes.SHOCK_TRAP, ShockTrapRenderer::new); // v0.18.11 (user): Mk V Sneak+C
 		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
 		EntityRendererRegistry.register(IronManEntityTypes.AEGIS_DOME, AegisDomeRenderer::new); // v0.18.11: the Mk XI Sentinel's dome
 		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIII Starbound's beam from the sky
