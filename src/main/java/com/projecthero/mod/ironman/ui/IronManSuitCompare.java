@@ -162,6 +162,11 @@ public final class IronManSuitCompare {
 				com.projecthero.mod.ironman.ability.IronManComicKit.Kit kit = com.projecthero.mod.ironman.ability.IronManComicKit.kit(suit.id());
 				if (kit != null) {
 					out.add(kit.key(slot).tap().nameKey());
+					com.projecthero.mod.ironman.ability.IronManComicKit.Move sneakC = slot == 6 ? com.projecthero.mod.ironman.ability.IronManSneakC.move(suit.id()) : null;
+					if (sneakC != null) { // v0.18.11 (user): the suit's Sneak+C move
+						out.add(sneakC.nameKey());
+						continue;
+					}
 					// v0.16.7: an Era I C key has no Shift move (Shift+C is the emergency eject)
 					out.add(kit.key(slot).shift() != null ? kit.key(slot).shift().nameKey()
 							// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker
