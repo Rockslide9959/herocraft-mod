@@ -41,6 +41,8 @@ public final class PathSearch {
 		public float greed = 1.12f;
 		/** Extra cost of a coarse (8-block) cell already tried on this trip, or null. */
 		public java.util.function.LongToDoubleFunction tried;
+		/** Filled with the unknown columns of 16 x 16 the search ran into ({@link FlightGrid#pack} of their x, 0, z), or null. */
+		public java.util.Set<Long> wanted;
 	}
 
 	/** {@code path}: packed cells from a start to the end (for EDGE / LIMIT the best cell to carry on from). */
@@ -359,6 +361,9 @@ public final class PathSearch {
 				if (kind == FlightGrid.UNKNOWN) {
 					unknown = true;
 					if (d < 6) {
+						if (rq.wanted != null) {
+							rq.wanted.add(FlightGrid.pack(nx >> 4, 0, nz >> 4));
+						}
 						float e = g + 1.3f * near + tried(x, y, z);
 						if (e < bestEdge) {
 							bestEdge = e;

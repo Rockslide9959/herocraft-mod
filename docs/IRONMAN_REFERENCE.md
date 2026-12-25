@@ -5374,8 +5374,9 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
 - **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
   *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
   (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
-  Four looks, each wider (2, 5, 10, 14 chunks each way); the widest is for a player deep in a cave whose way out is far off, and rests 30 s after
-  finding nothing unless the player moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
+  Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
+  after round, loading only the chunks the cave really runs into, up to 20 chunks each way. After finding nothing that rests 30 s unless the player
+  moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
 - **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.

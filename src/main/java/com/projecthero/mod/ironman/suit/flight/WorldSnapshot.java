@@ -126,6 +126,10 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		return c;
 	}
 
+	boolean has(int cx, int cz) {
+		return chunks.containsKey(ChunkPos.asLong(cx, cz));
+	}
+
 	public int size() {
 		return chunks.size();
 	}

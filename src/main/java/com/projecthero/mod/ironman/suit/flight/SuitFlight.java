@@ -294,7 +294,7 @@ public final class SuitFlight {
 	/** One line on where everything is, for the trials. */
 	public String describe() {
 		StringBuilder s = new StringBuilder("route " + plan.route.size() + (plan.route.complete ? " whole" : "") + (plan.shut ? " shut" : "")
-				+ (plan.busy() ? " searching" : "") + " " + plan.goal);
+				+ (plan.busy() ? " searching" : "") + " " + plan.goal + " " + plan.trace);
 		for (FlightBody b : bodies) {
 			if (b.state != FlightBody.LANDED) {
 				s.append(String.format(java.util.Locale.ROOT, " | %d s%d %.1f %.1f %.1f v%.2f aim %d/%d%s%s", b.index, b.state, b.pos.x, b.pos.y, b.pos.z,

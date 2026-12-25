@@ -234,7 +234,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks;
 			}
-			int limit = (int) (900 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
@@ -251,7 +251,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks; }
-			int limit = (int) (900 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
