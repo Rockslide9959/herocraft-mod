@@ -35,10 +35,21 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	 * v0.17.7: this frame's replacement part building on, or null. While it is set every bone is drawn face by face ({@link HulkbusterBuildClient#renderBone}).
 	 */
 	private HulkbusterBuildClient.Frame plates;
+	/** v0.18.11: the pod repairing the chest / helmet this frame, or null: while they are open those faces are the clip's. */
+	private com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.Job repair;
 
 	@Override
 	public void renderCubesOfBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone,
 			com.mojang.blaze3d.vertex.VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+		if (repair != null && !bone.isHidden()) {
+			if (repair.owns(com.projecthero.mod.ironman.HulkbusterParts.HEAD) && "head".equals(bone.getName())) {
+				return;
+			}
+			if (repair.owns(com.projecthero.mod.ironman.HulkbusterParts.TORSO) && "chest".equals(bone.getName())) {
+				HulkbusterBuildClient.renderWithoutFront(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+				return;
+			}
+		}
 		if (plates == null || bone.isHidden()) {
 			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
 			return;
@@ -90,6 +101,14 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.lean(poseStack, lost, held);
 			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180f));
 		}
+		repair = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.on(player, partialTick);
+		float rock = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.rock(repair);
+		if (rock != 0f) {
+			float yaw = net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - yaw));
+			poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-rock));
+			poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180f));
+		}
 		poseStack.scale(1f / s, 1f / s, 1f / s);
 		chestAt = null;
 		try {
@@ -100,8 +119,12 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			if (plates != null && plates.plug != null) {
 				com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.plug(plates.plug, plates.part, buffer, packedLight);
 			}
+			if (repair != null && chestAt != null) {
+				com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.afterBody(repair, chestAt, buffer, packedLight, partialTick);
+			}
 		} finally {
 			poseStack.popPose();
+			repair = null;
 			plates = null;
 		}
 	}
@@ -168,9 +191,6 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 					HulkbusterPartRender.wrecked = wreckedPieces;
 					HulkbusterPartRender.missing = missingPieces;
 				}
-			}
-			if (plates != null) {
-				plates.fpHide = hideNext; // first person: the head / torso plates are only seen flying in
 			}
 			visibleParts &= ~hideNext;
 			hideNext = 0;

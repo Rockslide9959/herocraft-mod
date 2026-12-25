@@ -21,7 +21,7 @@ final class WorkshopFx {
 	private static final float[][] FIRE = { { 1f, 0.92f, 0.66f }, { 1f, 0.72f, 0.36f }, { 0.92f, 0.5f, 0.22f }, { 0.66f, 0.35f, 0.2f } };
 
 	/** A square: centre and size (pixels), colour, alpha, lit by itself or by the world. */
-	private record Bit(float x, float y, float z, float size, float[] rgb, float a, boolean glows) {
+	record Bit(float x, float y, float z, float size, float[] rgb, float a, boolean glows) {
 	}
 
 	private final WorkshopView.Watch w;
@@ -152,6 +152,10 @@ final class WorkshopFx {
 
 	/** Squares facing the viewer, the far ones first. {@code bright} = the daylight on whatever doesn't glow. */
 	void draw(Matrix4f base, VertexConsumer vc, float bright) {
+		draw(bits, base, vc, bright);
+	}
+
+	static void draw(List<Bit> bits, Matrix4f base, VertexConsumer vc, float bright) {
 		if (bits.isEmpty()) {
 			return;
 		}

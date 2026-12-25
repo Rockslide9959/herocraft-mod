@@ -99,7 +99,8 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 		super.applyRotations(entity, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
 		float a = entity.alpha(partialTick);
 		float k = a * a * (3f - 2f * a);
-		poseStack.translate(0f, 0.35f, 0f);
+		float lying = Mth.abs(Mth.sin(Mth.lerp(partialTick, entity.tumbleO, entity.tumble) * Mth.DEG_TO_RAD));
+		poseStack.translate(0f, com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(entity.part()) ? Mth.lerp(lying, 0.6f, 0.24f) : 0.35f, 0f); // v0.18.11: it lies on the ground, not in it
 		poseStack.scale(k, k, k);
 		poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, entity.tumbleO, entity.tumble)));
 		float[] c = CENTRE[entity.part()];

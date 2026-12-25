@@ -103,7 +103,7 @@ public final class HulkbusterVeronicaClient {
 		RandomSource r = level.random;
 		for (Entity e : level.entitiesForRendering()) {
 			if (e instanceof HulkbusterPodEntity pod) {
-				if (!pod.workshop()) { // v0.18.11: the suit-up's own fire and dust are drawn with it
+				if (!pod.workshop() && !pod.repairsInPlace()) { // v0.18.11: the suit-up's own fire and dust are drawn with it
 					podFx(level, pod, r);
 				}
 				continue;
