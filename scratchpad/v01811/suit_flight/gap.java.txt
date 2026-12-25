@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 public final class FlightGap {
 	public static String find(ServerLevel l, List<Vec3> way, boolean whole) {
 		FlightSize size = whole ? FlightSize.SUIT : FlightSize.PART;
-		WorldSnapshot s = new WorldSnapshot(l, true, size); WorldSnapshot.Copies cp = new WorldSnapshot.Copies();
+		WorldSnapshot s = new WorldSnapshot(l, false, size); WorldSnapshot.Copies cp = new WorldSnapshot.Copies();
 		Set<Long> tube = new HashSet<>(); int off = whole ? 1 : 0;
 		for (Vec3 v : way) { s.add(l, (int) Math.floor(v.x) >> 4, (int) Math.floor(v.z) >> 4, cp, 9999); for (int x = -3; x <= 3; x++) for (int y = -4; y <= 4; y++) for (int z = -3; z <= 3; z++) tube.add(FlightGrid.pack((int) Math.floor(v.x) + x, (int) Math.floor(v.y) + y, (int) Math.floor(v.z) + z)); }
 		for (Vec3 v : way) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.add(l, ((int) Math.floor(v.x) >> 4) + x, ((int) Math.floor(v.z) >> 4) + z, cp, 9999);

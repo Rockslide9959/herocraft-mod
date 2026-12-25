@@ -5411,8 +5411,14 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   is the suit's feet, so there is no extra traffic. The screen (`MicroRepeaterClient.drawLeft`) draws the rest of the suit with its lean, its recoil
   and the dark frame inside; a part leaves from exactly where it was drawn (`SuitFlightClient.drawnOn`).
 - **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
-  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
-  (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
+  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Closed doors, walls
+  and lava are never a way.
+- **Soft blocks, only if they have to** (user): an open way always wins, however long. Only when the search has ended without one (`FlightPlanner.noWay`, Kind `DIG`; again every 5 s while they
+  wait) is the same land copied once more with `WorldSnapshot.dig`, where a block of the tag `projecthero:suit_can_break` is a cell to break (4 x `PathSearch.DIG_COST`) and a door, trapdoor or gate a
+  hand can open one to open (1 x). `DIG_MOST` = six blocks and a door or two. `SoftBlocks` holds the rules: no block entity, not unbreakable, no water or lava touching it, no more than 6 falling
+  blocks over it (those go first, from the top), never the ground under the player. `SoftBlocks.clear(level, player, pos, through)` is the one place that breaks: mobGriefing, the ability terrain setting,
+  `GeoTerrain.canEdit` and `PlayerBlockBreakEvents.BEFORE` (dungeons, cities) all have to allow it, else they wait outside; drops as with Silk Touch. `FlightDoors` shuts what was opened once every part is
+  through, and parts beside one back off before it swings (`clearOfTheSwing`). The chest or a boot goes first (`SuitFlight.waitForRam`). `sealed` (the refusal at the press) counts a soft way out as a way.
   Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
   after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
   Log-out: Fabric fires `ServerPlayConnectionEvents.DISCONNECT` on the NETWORK thread, so a hand-over there can race the server tick or the save (it made a fifth piece); `MicroRepeaterCall.loggedOut` runs on the
@@ -5421,7 +5427,7 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   (`keepLimit`, up to 6 M cells) until it knows a way round -- flying to the nearest dead end each time sent a suit back and forth for ever. Within 150 blocks the player's side is asked first.
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
   moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
-- **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **No way in**: the parts wait at the best opening found (the fewest walls: a shut door before a roof. When the way behind a door runs on past the land looked at, `breach` looks further before it settles for the roof, or they waited over the player's head and flew all the way back once it opened) and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.
 - **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow

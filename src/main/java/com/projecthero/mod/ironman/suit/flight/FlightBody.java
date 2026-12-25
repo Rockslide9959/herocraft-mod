@@ -41,6 +41,8 @@ final class FlightBody {
 	int loops;
 	CompletableFuture<PathSearch.Result> search;
 	WorldSnapshot searchSnap;
+	/** The next one may break things. */
+	boolean dig;
 	/** A rescue part: flies as fast as it can. */
 	boolean fast;
 	/** The point it turns at on its way onto the body (from its place there; null = straight on), and whether it has. */

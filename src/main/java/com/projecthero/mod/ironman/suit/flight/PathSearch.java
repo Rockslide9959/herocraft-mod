@@ -52,6 +52,8 @@ public final class PathSearch {
 		public PathSearch from;
 		/** No land was added since {@link #from}: the cells at the edge of what is known needn't look round again. */
 		public boolean sameLand;
+		/** Filled in: the least it cost to get to land that wasn't there (infinite when none was touched). */
+		public float edge = Float.POSITIVE_INFINITY;
 	}
 
 	/** {@code path}: packed cells from a start to the end (for EDGE / LIMIT the best cell to carry on from). */
@@ -63,6 +65,11 @@ public final class PathSearch {
 
 	/** What a solid cell costs a {@link Request#breach} search: a closed door is tried before any wall. */
 	static final float DOOR_COST = 20_000f, WALL_COST = 100_000f;
+	/**
+	 * A cell to dig through ({@link FlightGrid#BREAK}) costs its own cost times this, far more than any open way: so as few as possible. And
+	 * no way costs more than {@code DIG_MOST} in all: six blocks (4 each) and a door or two.
+	 */
+	static final float DIG_COST = 5_000f, DIG_MOST = 138_000f;
 
 	private static final int[] DX = new int[26], DY = new int[26], DZ = new int[26];
 	private static final float[] LEN = new float[26];
@@ -227,7 +234,7 @@ public final class PathSearch {
 	/** As {@link #raw} with the walls round the cell added to its cost (once). */
 	private int weighed(int x, int y, int z) {
 		int v = raw(x, y, z);
-		if ((v & WEIGHED) != 0 || (v & FlightGrid.KIND) != FlightGrid.OPEN) {
+		if ((v & WEIGHED) != 0 || (v & FlightGrid.KIND) != FlightGrid.OPEN || (v & FlightGrid.BREAK) != 0) {
 			return v;
 		}
 		int walls = 0;
@@ -421,6 +428,7 @@ public final class PathSearch {
 				float step = LEN[d];
 				if (kind == FlightGrid.UNKNOWN) {
 					unknown = true;
+					rq.edge = Math.min(rq.edge, g);
 					if (!edge && rq.keep) {
 						edge = true;
 						if (borderN == border.length) {
@@ -447,7 +455,7 @@ public final class PathSearch {
 					step += (ni & FlightGrid.DOOR) != 0 ? DOOR_COST : WALL_COST;
 				} else {
 					if (d >= 6) {
-						if ((ni & FlightGrid.PLAIN) == 0 || !clear(x, y, z, d)) {
+						if ((ni & (FlightGrid.PLAIN | FlightGrid.BREAK)) != FlightGrid.PLAIN || !clear(x, y, z, d)) {
 							continue;
 						}
 					} else if (!solidHere && (!plain || (ni & FlightGrid.PLAIN) == 0) && !grid.link(x, y, z, nx, ny, nz)) {
@@ -456,12 +464,15 @@ public final class PathSearch {
 						}
 						step += DOOR_COST;
 					}
-					step *= FlightGrid.cost(ni);
+					step = (ni & FlightGrid.BREAK) != 0 ? step + DIG_COST * FlightGrid.cost(ni) : step * FlightGrid.cost(ni);
 				}
 				if (rq.tried != null) {
 					step += LEN[d] * tried(nx, ny, nz);
 				}
 				float ng = g + step;
+				if (ng > DIG_MOST && !rq.breach && (ni & (FlightGrid.KIND | FlightGrid.BREAK)) == (FlightGrid.OPEN | FlightGrid.BREAK)) {
+					continue; // too much to dig through
+				}
 				Page np = page(nx, ny, nz);
 				int n = idx(nx, ny, nz);
 				if (ng < np.g[n] && (np.from[n] & 64) == 0) {

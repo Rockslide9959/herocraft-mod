@@ -11,6 +11,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 
 import com.projecthero.mod.ProjectHeroMod;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -22,7 +23,9 @@ import net.minecraft.world.phys.Vec3;
  * <ol>
  *   <li><b>the player's end</b>, searched from the player outwards: straight to the suit when it is near, else the shortest way from
  *       them to the open sky (out of the cave, the house, the tunnel). When there is none, the same search goes through walls to learn
- *       which opening would be nearest, and the way ends outside it;</li>
+ *       which opening would be nearest, and the way ends outside it.
+ *       v0.18.11: before that -- never while there is any open way -- a second look may open doors and break a few soft blocks
+ *       ({@link SoftBlocks}, {@code DIG});</li>
  *   <li><b>the suit's end</b>: out from wherever it stands to the open sky (or, with a roof over the whole world as in the Nether,
  *       block by block towards the player, chunk after chunk);</li>
  *   <li><b>the cruise</b> between the two, over the land as its chunks come in.</li>
@@ -45,7 +48,7 @@ final class FlightPlanner {
 	}
 
 	private enum Kind {
-		GOAL, BREACH, LEG
+		GOAL, BREACH, LEG, DIG
 	}
 
 	private record Job(Kind kind, CompletableFuture<PathSearch.Result> result, WorldSnapshot snap, PathSearch.Request rq, int stage, long at,
@@ -91,11 +94,15 @@ final class FlightPlanner {
 	final ServerLevel level;
 	final FlightAir air;
 	final FlightSize size;
-	private final WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
+	private final WorldSnapshot.Copies copies = new WorldSnapshot.Copies(), soft = new WorldSnapshot.Copies();
+	/** The look that found the player shut in, while a way to dig in to them is looked for, and when that was last done. */
+	private Job sealed;
+	private long digAt = Long.MIN_VALUE / 2;
+	private BlockPos stand;
 	private final boolean roof;
 	/** The search that is out only asks whether the parts are in a closed hole. */
 	private boolean pocket;
-	/** Leaves and glass may be smashed. */
+	/** Soft blocks may be broken and doors opened when there is no open way. */
 	boolean smash;
 
 	FlightRoute route = new FlightRoute();
@@ -223,6 +230,7 @@ final class FlightPlanner {
 	void tick(Entity player, int lead, Vec3 front) {
 		long now = level.getGameTime();
 		Vec3 me = inside(player);
+		stand = player.blockPosition();
 		int had = crumbs.size(), was = epoch;
 		crumb(me);
 		if (was == epoch && route.complete) {
@@ -328,12 +336,16 @@ final class FlightPlanner {
 	// ------------------------------------------------------------------ gathering blocks
 
 	private Gather gather(Kind kind, int stage, long now, Vec3 me, int cut, int maxAge) {
+		return gather(kind, stage, now, me, cut, maxAge, kind == Kind.DIG);
+	}
+
+	private Gather gather(Kind kind, int stage, long now, Vec3 me, int cut, int maxAge, boolean dig) {
 		Gather g = new Gather();
 		g.kind = kind;
 		g.stage = stage;
 		g.cut = cut;
 		g.maxAge = maxAge;
-		g.snap = new WorldSnapshot(level, smash, size);
+		g.snap = look(dig);
 		g.until = now + 60;
 		Vec3 t = route.at(Math.min(cut, route.size() - 1));
 		int r = STAGES[stage];
@@ -384,6 +396,16 @@ final class FlightPlanner {
 		g.todo = new LongArrayList(all);
 		gather = g;
 		return g;
+	}
+
+	private WorldSnapshot look(boolean dig) {
+		WorldSnapshot s = new WorldSnapshot(level, dig, size);
+		s.stand = stand;
+		return s;
+	}
+
+	private WorldSnapshot.Copies copies(WorldSnapshot s) {
+		return s.dig ? soft : copies;
 	}
 
 	/** How far a look goes. Under a roof (the Nether) the open air never ends: a way that isn't found in a third of it is as good as none. */
@@ -454,6 +476,7 @@ final class FlightPlanner {
 	}
 
 	private void growSome(Gather g, long now, Vec3 me) {
+		WorldSnapshot.Copies copies = copies(g.snap);
 		int before = copies.copied;
 		long t0 = System.nanoTime();
 		LongArrayList left = new LongArrayList();
@@ -496,6 +519,7 @@ final class FlightPlanner {
 			growSome(g, now, me);
 			return;
 		}
+		WorldSnapshot.Copies copies = copies(g.snap);
 		int before = copies.copied;
 		long t0 = System.nanoTime();
 		boolean wait = g.kind == Kind.LEG && now < g.until; // land that may still be loading
@@ -530,7 +554,7 @@ final class FlightPlanner {
 		Vec3 t = route.at(Math.min(g.cut, route.size() - 1));
 		rq.sky = 0f;
 		rq.wanted = new java.util.HashSet<>();
-		rq.keep = g.kind != Kind.BREACH;
+		rq.keep = g.kind != Kind.BREACH && g.kind != Kind.DIG;
 		rq.from = g.from;
 		if (g.from != null && g.snap.size() == g.had) {
 			rq.sameLand = true;
@@ -556,7 +580,7 @@ final class FlightPlanner {
 			rq.starts = cells(g.snap, me);
 			target(rq, g.snap, t);
 			rq.breach = g.kind == Kind.BREACH;
-			if (rq.breach) {
+			if (rq.breach || g.kind == Kind.DIG) {
 				rq.maxNodes = 700_000;
 			}
 		}
@@ -565,6 +589,7 @@ final class FlightPlanner {
 			if (g.kind == Kind.LEG) {
 				retryAt = now + 20;
 				copies.clear();
+				soft.clear();
 				if (pocket) {
 					pocket = false;
 					gather(Kind.GOAL, 1, now, me, route.size() - 1, 100);
@@ -627,6 +652,10 @@ final class FlightPlanner {
 		}
 		if (j.kind == Kind.BREACH) {
 			breach(j, r, now, me);
+			return;
+		}
+		if (j.kind == Kind.DIG && (!r.found() || j.stage == 0 && j.rq.edge + PathSearch.DIG_COST < r.cost())) {
+			undug(j, r, now, me);
 			return;
 		}
 		boolean joined = goal == Goal.JOINED && !shut && !meanwhile;
@@ -700,27 +729,74 @@ final class FlightPlanner {
 				} else {
 					wideAt = now;
 					wideRoot = me;
-					again(Kind.BREACH, j, now, me);
+					noWay(j, now, me);
 				}
 			}
 			case SEALED -> {
 				if (shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5) {
+					if (smash && now - digAt > 100) { // (they may have dug down to something softer)
+						noWay(j, now, me);
+						return;
+					}
 					checkAt = now + Math.max(20, r.nanos() * 3 / 50_000_000L); // still no way in: keep waiting where we are
 					return;
 				}
-				again(Kind.BREACH, j, now, me);
+				noWay(j, now, me);
 			}
 		}
 	}
 
+	/** There is no open way. If anything may be broken, look for a way through soft blocks; else for the best place to wait. */
+	private void noWay(Job j, long now, Vec3 me) {
+		if (!smash) {
+			again(Kind.BREACH, j, now, me);
+			return;
+		}
+		sealed = j;
+		digAt = now;
+		gather(Kind.DIG, 0, now, me, j.cut, 20);
+	}
+
+	/** Nothing soft enough to come through (or, from a first look, maybe an easier way just past its edge). */
+	private void undug(Job j, PathSearch.Result r, long now, Vec3 me) {
+		if (j.stage == 0 && r.touchedUnknown()) {
+			gather(Kind.DIG, 1, now, me, j.cut, 20);
+			return;
+		}
+		Vec3 t = route.at(Math.min(j.cut, route.size() - 1));
+		if (roof && r.status() == PathSearch.Status.EDGE && Math.max(Math.abs(t.x - me.x), Math.abs(t.z - me.z)) >= 150) {
+			goal = Goal.OPEN; // it does come out somewhere: go there first
+			shut = false;
+			return;
+		}
+		Job s = sealed;
+		sealed = null;
+		if (shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5 || s == null) {
+			checkAt = now + 20;
+			retryAt = s == null ? now + 20 : retryAt;
+			return;
+		}
+		again(Kind.BREACH, s, now, me);
+	}
+
 	private void again(Kind kind, Job j, long now, Vec3 me) {
-		Gather g = gather(kind, j.stage, now, me, j.cut, 100);
+		Gather g = gather(kind, j.stage, now, me, j.cut, 100, j.snap.dig);
 		g.snap = j.snap;
 		g.next = g.todo.size(); // the same blocks will do
 	}
 
 	/** No way in: the way there would be if walls could be flown through, up to the first wall. */
 	private void breach(Job j, PathSearch.Result r, long now, Vec3 me) {
+		// a way through fewer walls (a shut door) that runs on past the land looked at is the better place to wait: see where it goes first
+		if (j.rq.edge < PathSearch.WALL_COST && (!r.found() || j.rq.edge + PathSearch.DOOR_COST / 2 < r.cost())) {
+			if (j.stage == 0) {
+				gather(Kind.BREACH, 1, now, me, j.cut, 100);
+				return;
+			}
+			if ((j.stage == 1 || j.round > 0 && j.round < 4) && grow(j, now, me)) {
+				return;
+			}
+		}
 		shut = true;
 		meanwhile = false;
 		goalRoot = me;
@@ -794,7 +870,7 @@ final class FlightPlanner {
 			}
 			case EDGE, LIMIT -> {
 				if (!roof && j.stage == 0) {
-					gather(Kind.LEG, 1, now, Vec3.ZERO, route.size() - 1, 100);
+					gather(Kind.LEG, 1, now, Vec3.ZERO, route.size() - 1, 100, j.snap.dig).toPlayer = j.toPlayer;
 					return;
 				}
 				if (!roof && (j.stage == 1 || r.status() == PathSearch.Status.EDGE) && grow(j, now, Vec3.ZERO)) {
@@ -841,8 +917,13 @@ final class FlightPlanner {
 				}
 			}
 			case SEALED -> {
+				if (smash && !j.snap.dig) {
+					gather(Kind.LEG, 0, now, crumbs.get(crumbs.size() - 1), route.size() - 1, 20, true).toPlayer = j.toPlayer; // shut in by something soft?
+					return;
+				}
 				suitShut = true;
 				copies.clear();
+				soft.clear();
 				retryAt = now + 40;
 				if (goal == Goal.OPEN) {
 					goal = Goal.NONE;
@@ -1035,6 +1116,7 @@ final class FlightPlanner {
 	/** The way is blocked after point {@code k} of the route (somebody built there, a door was shut): look again from there. */
 	void blocked(int k) {
 		copies.clear();
+		soft.clear();
 		job = null;
 		gather = null;
 		route = route.cut(k);
@@ -1054,12 +1136,12 @@ final class FlightPlanner {
 	}
 
 	/** Look for a way back to {@code to} for one part that lost the others, or out to the sky (its own search, off the server thread). */
-	CompletableFuture<PathSearch.Result> alone(Vec3 from, Vec3 to, boolean sky, WorldSnapshot[] out) {
-		WorldSnapshot s = new WorldSnapshot(level, smash, size);
+	CompletableFuture<PathSearch.Result> alone(Vec3 from, Vec3 to, boolean sky, boolean dig, WorldSnapshot[] out) {
+		WorldSnapshot s = look(dig && smash);
 		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;
 		for (int x = -2; x <= 2; x++) {
 			for (int z = -2; z <= 2; z++) {
-				s.add(level, cx + x, cz + z, copies, 20);
+				s.add(level, cx + x, cz + z, copies(s), 20);
 			}
 		}
 		PathSearch.Request rq = new PathSearch.Request();
@@ -1086,8 +1168,13 @@ final class FlightPlanner {
 		return n;
 	}
 
+	/** {@code smash}: something soft it could break its way out through counts as a way. */
 	static boolean sealed(ServerLevel level, FlightSize size, Vec3 from, Entity player, boolean smash) {
-		WorldSnapshot s = new WorldSnapshot(level, smash, size);
+		return sealed(level, size, from, player, false, 5000) && (!smash || sealed(level, size, from, player, true, 30_000));
+	}
+
+	private static boolean sealed(ServerLevel level, FlightSize size, Vec3 from, Entity player, boolean dig, int nodes) {
+		WorldSnapshot s = new WorldSnapshot(level, dig, size);
 		WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
 		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;
 		for (int x = -1; x <= 1; x++) {
@@ -1100,7 +1187,7 @@ final class FlightPlanner {
 		target(rq, s, player.position().add(0, 1, 0));
 		rq.sky = 0f;
 		rq.cruiseY = Mth.floor(from.y);
-		rq.maxNodes = 5000;
+		rq.maxNodes = nodes;
 		return PathSearch.run(s, rq).status() == PathSearch.Status.SEALED;
 	}
 

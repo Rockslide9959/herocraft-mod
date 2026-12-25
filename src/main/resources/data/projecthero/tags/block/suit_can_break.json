@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:leaves",
+    "#minecraft:dirt",
+    "#minecraft:sand",
+    "#minecraft:snow",
+    "#minecraft:fences",
+    "#minecraft:fence_gates",
+    "#minecraft:wool",
+    "#minecraft:wool_carpets",
+    "#minecraft:doors",
+    "#minecraft:trapdoors",
+    { "id": "#c:glass_blocks", "required": false },
+    { "id": "#c:glass_panes", "required": false },
+    "minecraft:dirt_path",
+    "minecraft:farmland",
+    "minecraft:gravel",
+    "minecraft:clay",
+    "minecraft:soul_sand",
+    "minecraft:soul_soil",
+    "minecraft:chain",
+    "minecraft:iron_bars",
+    "minecraft:bamboo",
+    "minecraft:cactus",
+    "minecraft:azalea",
+    "minecraft:flowering_azalea",
+    "minecraft:big_dripleaf",
+    "minecraft:hay_block",
+    "minecraft:melon",
+    "minecraft:pumpkin"
+  ]
+}
