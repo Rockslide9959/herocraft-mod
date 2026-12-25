@@ -129,7 +129,7 @@ final class FlightPlanner {
 	private double lost = -1;
 	/** Under a roof the parts only set off along an unfinished way that ends this much nearer. */
 	private static final double GAIN = 24;
-	private static final int DEEPER = 24, DEEP_NODES = 1_500_000;
+	private static final int DEEPER = 40, DEEP_NODES = 6_000_000;
 
 	// counters for the trials
 	int searches, replans;
