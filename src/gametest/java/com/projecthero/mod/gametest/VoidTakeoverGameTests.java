@@ -408,6 +408,7 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void nothingKillsTheVoid(GameTestHelper helper) {
 		ServerPlayer p = takenOver(helper, 2, 2);
+		p.setHealth(p.getMaxHealth());
 		p.hurt(p.damageSources().generic(), 5000f);
 		p.invulnerableTime = 0;
 		p.hurt(p.damageSources().wither(), 5000f);
@@ -464,16 +465,14 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void tenMinutesIsTheLimit(GameTestHelper helper) {
 		ServerPlayer p = takenOver(helper, 2, 2);
-		long now = helper.getLevel().getGameTime();
-		set(p, s -> s.takeoverStart = now - SentryConfig.TAKEOVER_MAX_TICKS + SentryConfig.TAKEOVER_FADE_TICKS / 2);
-		for (int i = 0; i < 10 && Sentry.inTakeover(p); i++) {
-			p.tickCount = i;
-			VoidTakeover.tick(p);
-		}
-		helper.assertTrue(Sentry.inTakeover(p) && Sentry.state(p).grip <= 50.5f, "its control runs out by itself: " + Sentry.state(p).grip);
-		set(p, s -> s.takeoverStart = now - SentryConfig.TAKEOVER_MAX_TICKS - 1);
+		// (the test world is younger than ten minutes, so the start can't be moved back that far: the line itself, then its end)
+		long max = SentryConfig.TAKEOVER_MAX_TICKS, fade = SentryConfig.TAKEOVER_FADE_TICKS;
+		helper.assertTrue(VoidTakeover.limit(0) == 100f && VoidTakeover.limit(max - fade) == 100f, "all of it for nine minutes");
+		helper.assertTrue(Math.abs(VoidTakeover.limit(max - fade / 2) - 50f) < 0.01f, "then it runs out by itself");
+		helper.assertTrue(VoidTakeover.limit(max) == 0f && VoidTakeover.limit(max * 3) == 0f, "nothing left at ten");
+		set(p, s -> s.grip = VoidTakeover.limit(max));
 		VoidTakeover.tick(p);
-		helper.assertFalse(Sentry.inTakeover(p), "over at 10 minutes");
+		helper.assertFalse(Sentry.inTakeover(p), "and with none left it is over");
 		helper.succeed();
 	}
 
@@ -499,18 +498,18 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 		BlockPos stone = helper.absolutePos(new BlockPos(6, 1, 6));
 		level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
 		VoidMatter.eat(level, p, stone);
-		long now = level.getGameTime();
+		long now = level.getGameTime(), seen = 1 + now / 2; // (a test world can be seconds old: no fixed times)
 		set(p, s -> {
 			s.grip = 61f;
-			s.takeoverStart = now - 1500;
-			s.takeoverSeen = now - 1000;
+			s.takeoverStart = 1L;
+			s.takeoverSeen = seen;
 		});
 		VoidTakeover.suspend(p);
 		helper.assertTrue(Sentry.inTakeover(p), "still the Void's");
 		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt > 0L, "scheduled to come back");
 		VoidTakeover.resume(p);
 		helper.assertTrue(Sentry.inTakeover(p) && Sentry.state(p).grip == 61f, "back with the control it had");
-		helper.assertTrue(now - Sentry.state(p).takeoverStart == 500, "the time away doesn't count (" + (now - Sentry.state(p).takeoverStart) + ")");
+		helper.assertTrue(now - Sentry.state(p).takeoverStart == seen - 1, "the time away doesn't count (" + (now - Sentry.state(p).takeoverStart) + ")");
 		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt == 0L, "what is still eaten waits for the end again");
 		VoidTakeover.end(p, VoidTakeover.End.WON);
 		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt > 0L, "and comes back then");
