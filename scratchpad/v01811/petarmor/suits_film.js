@@ -16,7 +16,7 @@ const parts = half === 'on' ? [[1, 0, 1, 0], [2, 0, 1, 0], [3, 0, 0.6, 0], [2, 0
 		parts.forEach(([st, a, z, slow], q) => {
 			const p = path.join(d, j + '_' + st, 'screenshots').replace(/\\/g, '/'), all = n(p), from = Math.floor(all * a), count = Math.max(2, Math.floor(all * z) - from), f = `s${i}_${q}`;
 			if (!all) { console.log('no frames', j, st); return; }
-			fs.writeFileSync(`${T}/${f}.txt`, `${name}, ${MARK[mark] || mark}${mr && half === 'on' ? ', in parts (Micro-Repeaters)' : ''}${slow ? ' (3x slower)' : ''}`);
+			fs.writeFileSync(`${T}/${f}.txt`, `${name}, ${MARK[mark] || mark}${mr && half === 'on' ? ', Micro-Repeaters' : ''}${slow ? ' (3x slower)' : ''}`);
 			const txt = `drawtext=fontfile=f.ttf:textfile=${f}.txt:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=7:x=12:y=12`;
 			list.push(`file ${f}.mp4`);
 			work.push(['-framerate', slow ? '20' : '60', '-start_number', String(from), '-i', p + '/f%04d.png', '-frames:v', String(slow ? Math.floor(count * 1.5) : Math.floor(count / 2)), '-vf', `scale=960:540:force_original_aspect_ratio=increase:flags=lanczos,crop=960:540,${txt},fps=30,setsar=1`, '-c:v', 'libx264', '-crf', '21', '-pix_fmt', 'yuv420p', '-threads', '3', f + '.mp4']);
