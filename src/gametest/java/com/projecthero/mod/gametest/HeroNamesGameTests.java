@@ -261,7 +261,7 @@ public class HeroNamesGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theServerSwitchTurnsThemAllOff(GameTestHelper h) {
-		h.assertTrue(new HeroConfig().heroNames, "on by default");
+		h.assertTrue(HeroConfig.get().heroNames, "on by default");
 		ServerPlayer p = mock(h);
 		wear(p, FlashSuit.HELMET, FlashSuit.CHESTPLATE, FlashSuit.LEGGINGS, FlashSuit.BOOTS);
 		ServerPlayer cat = mock(h);
