@@ -55,8 +55,7 @@ public final class GreenLanternHandRenderer {
 		int slim = player.getSkin().model() == PlayerSkin.Model.SLIM ? 1 : 0;
 		int suited = player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof GreenLanternArmorItem ? 1 : 0;
 		// v0.15.15: John Stewart's suit leaves the hands bare, so the ring sits on the skin
-		com.projecthero.mod.greenlantern.data.GreenLanternState st = player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_STATE, null);
-		if (st != null && st.suitStyle == com.projecthero.mod.greenlantern.GreenLanternSuitStyle.STEWART.ordinal()) {
+		if (GreenLanternSuitReveal.style(player) == com.projecthero.mod.greenlantern.GreenLanternSuitStyle.STEWART) {
 			suited = 0;
 		}
 		pose.pushPose();
@@ -143,24 +142,49 @@ public final class GreenLanternHandRenderer {
 		HandRing.box(vc, pose, g[0], g[1], g[2] - 0.06f, halo, halo, 0.05f, 0x5CFF8E, haloAlpha);
 		HandRing.box(vc, pose, g[0], g[1], g[2] - 0.12f, halo * 1.3f, halo * 1.3f, 0.03f, 0x35F075, haloAlpha * 0.35f);
 		if (forming > 0f) {
-			// a white-hot core, a big pulsing green glow round the whole fist, and rings of light pulsing out of it
-			float pulse = 0.5f + 0.5f * net.minecraft.util.Mth.sin(age * 1.3f);
-			HandRing.box(vc, pose, g[0], g[1], g[2], 0.45f, 0.45f, 0.35f, 0xF4FFF6, 0.95f * forming);
-			pose.pushPose();
-			pose.translate(g[0], g[1], g[2]);
-			// additive (vanilla's lightning buffer), so the glow brightens whatever is behind it instead of tinting it dark
-			com.mojang.blaze3d.vertex.VertexConsumer add = buffers.getBuffer(RenderType.lightning());
-			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 0.9f + 0.15f * pulse, 0xB8FFCC, (0.8f + 0.2f * pulse) * forming);
-			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 1.5f + 0.25f * pulse, 0x35F075, (0.45f + 0.15f * pulse) * forming);
-			// re-fetch: asking the buffer source for another render type can end the batch the old consumer belonged to
-			vc = HardLightDraw.buffer(buffers);
-			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(vc, pose, 1.0f + 0.15f * pulse, 0x9CFFB8, (0.35f + 0.15f * pulse) * forming);
-			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(vc, pose, 1.9f + 0.3f * pulse, 0x35F075, (0.18f + 0.08f * pulse) * forming);
-			// a ring of light pulsing out of the gem every 8 ticks
-			float wave = (age % 8f) / 8f;
-			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(vc, pose, 1.2f + wave * 2.6f, 0x9CFFB8, 0.18f * (1f - wave) * forming);
-			pose.popPose();
+			forming(pose, buffers, g, GreenLanternSuitReveal.clock(player, age - (float) Math.floor(age)), forming, age);
 		}
+		pose.popPose();
+	}
+
+	/**
+	 * v0.18.11 (user: "make the ring glow first"): the ring while the suit forms, at clock {@code t}. It starts as a spark and swells
+	 * to a bright pulse with motes of light drawn into it; the light bursts off it as the suit starts to pour, and it burns steadily
+	 * until the last pulse. {@code pose} is at the ring, in px.
+	 */
+	private static void forming(PoseStack pose, MultiBufferSource buffers, float[] g, float t, float power, float age) {
+		float beat = 0.5f + 0.5f * net.minecraft.util.Mth.sin(age * 1.1f);
+		pose.pushPose();
+		pose.translate(g[0], g[1], g[2]);
+		com.mojang.blaze3d.vertex.VertexConsumer vc = HardLightDraw.buffer(buffers);
+		HandRing.box(vc, pose, 0f, 0f, 0f, 0.3f + 0.18f * power, 0.3f + 0.18f * power, 0.35f, 0xF4FFF6, Math.min(1f, 0.35f + 0.7f * power));
+		float reach = com.projecthero.mod.client.fpbody.FirstPersonBody.renderingSource() != null ? 0.5f : 1f; // kept off the wearer's own lens
+		// motes on their way into the gem: each spirals in once, one after another
+		if (t < com.projecthero.mod.greenlantern.GreenLanternSuitClock.CHARGE + 1f) {
+			for (int i = 0; i < 14; i++) {
+				float u = (t - com.projecthero.mod.greenlantern.GreenLanternSuitClock.GLOW - i * 0.7f) / 7.5f;
+				if (u <= 0f || u >= 1f) {
+					continue;
+				}
+				float r = (1f - u * u) * reach * (6.5f + (i * 37 % 11) * 0.35f), a = i * 2.4f + u * 2.6f, up = (i * 53 % 17) / 17f * 2f - 1f;
+				float size = 0.17f * (1f - 0.5f * u);
+				HandRing.box(vc, pose, r * net.minecraft.util.Mth.cos(a), r * up * 0.7f, r * net.minecraft.util.Mth.sin(a), size, size, size,
+						0xC8FFD8, 0.9f * Math.min(1f, u * 4f));
+			}
+		}
+		com.projecthero.mod.client.maxsteel.TurboDraw.sphere(vc, pose, 0.9f + 0.2f * beat, 0x9CFFB8, 0.3f * power);
+		com.projecthero.mod.client.maxsteel.TurboDraw.sphere(vc, pose, 1.7f + 0.3f * beat, 0x35F075, 0.16f * power);
+		// additive (vanilla's lightning buffer): brightens whatever is behind it instead of tinting it dark
+		com.mojang.blaze3d.vertex.VertexConsumer add = buffers.getBuffer(RenderType.lightning());
+		com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 0.75f + 0.12f * beat, 0xB8FFCC, 0.7f * power);
+		com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 1.3f + 0.2f * beat, 0x35F075, 0.4f * power);
+		float flash = com.projecthero.mod.greenlantern.GreenLanternSuitClock.flash(t);
+		if (flash > 0f) {
+			float out = 1f - flash;
+			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 1.6f + 3.2f * out, 0x8CFFB0, 0.55f * flash);
+			com.projecthero.mod.client.maxsteel.TurboDraw.sphere(add, pose, 1.0f + 1.2f * out, 0xF0FFF4, 0.8f * flash);
+		}
+		HardLightDraw.buffer(buffers); // asking for another render type may have ended the batch the callers' consumer belonged to
 		pose.popPose();
 	}
 

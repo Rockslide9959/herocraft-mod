@@ -33,7 +33,7 @@ public final class GreenLanternMechHud {
 	private static final String[] KEYS = { "R", "G", "X", "Z", "V", "C" };
 	private static final String[] NAMES = { "punch", "ground_slam", "dash", "beam", "shield", "missiles" };
 	/** The cooldown slot each box shades from (-1: a hold move, no cooldown). */
-	private static final int[] CD = { HardLightMechEntity.CD_PUNCH, HardLightMechEntity.CD_SLAM, HardLightMechEntity.CD_DASH, -1, -1,
+	private static final int[] CD = { HardLightMechEntity.CD_PUNCH, HardLightMechEntity.CD_SLAM, HardLightMechEntity.CD_DASH, HardLightMechEntity.CD_BEAM, -1,
 			HardLightMechEntity.CD_MISSILES };
 	// glyph ids past the six moves
 	private static final int G_SLASH = 6, G_SPIN = 7, G_IAIDO = 8, G_DRILL = 9, G_KATANA = 10, G_ROCKET = 11;

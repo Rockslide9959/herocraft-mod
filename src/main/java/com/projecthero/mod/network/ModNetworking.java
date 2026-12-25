@@ -121,6 +121,14 @@ public final class ModNetworking {
 			}
 		});
 
+		// v0.18.11: Apply on the Lantern suit screen's Customize tab
+		PayloadTypeRegistry.playC2S().register(GreenLanternLookPayload.TYPE, GreenLanternLookPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(GreenLanternLookPayload.TYPE, (payload, context) -> {
+			if (!com.projecthero.mod.hero.PowerSuppression.refuse(context.player())) {
+				com.projecthero.mod.greenlantern.GreenLanternSuit.applyLook(context.player(), payload.look());
+			}
+		});
+
 		// Green Lantern Ring Flight double-tap-jump (v0.11.5 -- moved off the X ability slot, which now
 		// fires the "Green Lantern's Light!" Oath empowerment mode instead, v0.11.7).
 		ServerPlayNetworking.registerGlobalReceiver(GreenLanternActionPayload.TYPE, (payload, context) -> {

@@ -42,7 +42,7 @@ public final class GreenLanternConfig {
 
 	/** v0.13.21: 1.5s, up from 0.8 -- long enough to actually watch the suit sweep on one pixel row at a time. */
 	/** v0.17.1 (user: "make the suit slowly build on from the ring similar to the cat noir suitup"): 3 s, was 1.5. */
-	public static final int SUIT_UP_TICKS = 60;
+	public static final int SUIT_UP_TICKS = 76;
 	/** v0.11.5: cut from 100 -- summoning the suit is now a cheap gesture, not a real charge investment. */
 	public static final float SUIT_UP_COST = 10f;
 	/** v0.11.5: 1 charge every 5 seconds while worn -- the suit is no longer free to keep on. */
@@ -241,6 +241,8 @@ public final class GreenLanternConfig {
 	public static final float ENERGY_BLADE_COST = 0f;
 	public static final float ENERGY_BLADE_UPKEEP_PER_SEC = 6f; // only drains while toggled on
 	public static final float ENERGY_BLADE_DAMAGE = 9f; // v0.17.1 balance: -30% (was 13) -- v0.14.3: was 9
+	/** v0.18.11: switching the blade off (or losing it) starts this, so it cannot be flicked on and off. */
+	public static final int ENERGY_BLADE_COOLDOWN_TICKS = 6 * 20;
 	public static final double ENERGY_BLADE_REACH = 2.8;
 
 	public static final float CAGE_COST = 20f;
@@ -425,6 +427,9 @@ public final class GreenLanternConfig {
 	public static final int VEHICLE_JET_SEATS = 2;
 	/** R while piloting (hold): twin wing cannons, one pair of bolts every interval. v0.17.1 balance numbers (-30%). */
 	public static final float VEHICLE_JET_CANNON_DAMAGE = 4f;
+	/** v0.18.11: the longest burst, and the pause after letting go (the Gatling's own numbers). */
+	public static final int VEHICLE_JET_CANNON_MAX_TICKS = 8 * 20;
+	public static final int VEHICLE_JET_CANNON_COOLDOWN_TICKS = 3 * 20;
 	public static final int VEHICLE_JET_CANNON_INTERVAL_TICKS = 4;
 	public static final float VEHICLE_JET_CANNON_COST = 3f;
 	public static final double VEHICLE_JET_CANNON_RANGE = 64.0;
@@ -657,6 +662,9 @@ public final class GreenLanternConfig {
 	public static final float MACE_UPKEEP_PER_SEC = 6f;
 	public static final float MACE_DAMAGE = 13f; // v0.17.1 balance: -30% (was 18)
 	public static final float MACE_SHOCKWAVE_DAMAGE = 4f; // v0.17.1 balance: -30% (was 6)
+	/** v0.18.11: putting the mace away (or losing it) starts the first; the shockwave has the second to itself, while the blows go on. */
+	public static final int MACE_COOLDOWN_TICKS = 8 * 20;
+	public static final int MACE_SHOCKWAVE_COOLDOWN_TICKS = 4 * 20;
 	public static final double MACE_SHOCKWAVE_RADIUS = 2.5;
 	/** Med Bay: Regeneration II for you and your squad inside it. */
 	public static final float MEDBAY_COST = 90f;

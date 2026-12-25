@@ -50,6 +50,8 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		addRenderLayer(new com.projecthero.mod.client.ironman.IronManSuitGlowLayer(this));
 		// v0.17.5: the Symbiote suit's sweeping sheen, pulsing veins and eye glow (no-op for every other set)
 		addRenderLayer(new com.projecthero.mod.client.symbiote.SymbioteSuitFx.Layer(this));
+		// v0.18.11: the light pouring out of a Power Ring while a Lantern suit forms (no-op for every other set)
+		addRenderLayer(new com.projecthero.mod.client.greenlantern.GreenLanternSuitLight(this));
 	}
 
 	/**

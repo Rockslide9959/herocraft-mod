@@ -101,15 +101,20 @@ public final class GreenLanternPose {
 			f(14, -1.5f, 0, 0, 0, 0, 0, 0, 0.55f, 0, 0, 0),
 			rest(20) };
 	/**
-	 * Suit up / suit down, scaled to the suit clock (v0.15.15): the ring fist raised out in front, held there while the suit
-	 * pours out of the ring (or back into it), the free hand open at the side; lowered as it settles.
+	 * Suit up, in ticks of {@code GreenLanternSuitClock} (a suit-down plays it backwards). v0.18.11: the ring fist comes up in front
+	 * of the chest and stays there while the ring charges; a small kick as the light bursts out, held through the pour, a breath as
+	 * the last pulse runs over the suit, and the fist goes down.
 	 */
 	private static final float[][] SUIT = {
 			rest(0),
-			f(4, -1.9f, -0.3f, 0, 0.1f, 0, -0.2f, 0, 0, 0, 0, 0),
-			f(24, -1.85f, -0.28f, 0, 0.14f, 0, -0.3f, 0, 0, 0.04f, -0.04f, 0),
-			f(28, -0.6f, -0.1f, 0.2f, 0.05f, 0, -0.2f, 0, 0, 0, 0, 0),
-			rest(32) };
+			f(8, -1.28f, -0.62f, 0, 0.06f, 0, -0.12f, 0.04f, 0.06f, 0, 0, 0),
+			f(22, -1.36f, -0.66f, 0, 0.1f, 0, -0.16f, 0.06f, 0.08f, 0.03f, -0.03f, 0),
+			f(24, -1.18f, -0.55f, 0, 0.16f, 0, -0.3f, -0.04f, 0.02f, 0.08f, -0.08f, 0),
+			f(29, -1.26f, -0.5f, 0, 0.1f, 0, -0.26f, 0, 0.05f, 0.05f, -0.05f, 0),
+			f(38, -1.12f, -0.12f, 0, 0.08f, 0, -0.3f, -0.04f, 0.02f, 0.05f, -0.05f, 0), // aside, so the chest is seen
+			f(58, -1.12f, -0.12f, 0, 0.08f, 0, -0.3f, -0.04f, 0.02f, 0.05f, -0.05f, 0),
+			f(66, -1.34f, -0.5f, 0, 0.04f, 0, -0.2f, -0.03f, 0.03f, 0.02f, -0.02f, 0),
+			rest(76) };
 
 	/** v0.15.15 charge pose (radians): the ring arm across to the battery, the battery arm held out. Tuned on screenshots. */
 	public static float CH_RING_X = -0.8f, CH_RING_Y = -0.6f, CH_RING_Z = 0f;
@@ -262,14 +267,25 @@ public final class GreenLanternPose {
 			return;
 		}
 		if (s.suitAnimDir != GreenLanternState.SUIT_IDLE) {
-			float end = SUIT[SUIT.length - 1][0];
-			float tick = (now - s.suitAnimStartTick + partial) * end / Math.max(1, GreenLanternConfig.SUIT_UP_TICKS);
+			float tick = GreenLanternSuitReveal.clock(player, partial);
 			blend(m, SUIT, tick, false);
-			// v0.15.15: the head turns to watch the ring (a touch to the right and up) while the suit pours out of it
-			float look = Mth.clamp(Math.min(tick / 4f, (29f - tick) / 5f), 0f, 1f);
-			m.head.yRot = Mth.lerp(look, m.head.yRot, 0.2f);
-			m.head.xRot = Mth.lerp(look, m.head.xRot, -0.05f);
+			// the eyes drop to the ring while it charges, then the head comes up as the suit reaches the chest
+			float look = Mth.clamp(Math.min(tick / 5f, (39f - tick) / 8f), 0f, 1f);
+			m.head.yRot = Mth.lerp(look, m.head.yRot, m.body.yRot + 0.08f);
+			m.head.xRot = Mth.lerp(look, m.head.xRot, 0.34f);
 			m.hat.copyFrom(m.head);
+			if (com.projecthero.mod.client.fpbody.FirstPersonBody.renderingSelf(player)) {
+				// the wearer's own eyes: the arm goes out from under the lens and follows the look a little, so the ring and the light
+				// running up the sleeve are in view wherever they look
+				float w = Mth.clamp(Math.min(tick / 6f, (76f - tick) / 9f), 0f, 1f);
+				float pitch = (float) Math.toRadians(Mth.clamp(player.getViewXRot(partial), -40f, 50f));
+				m.rightArm.x -= 1.5f * w;
+				m.rightArm.y += 1.5f * w;
+				m.rightArm.z -= 5f * w;
+				m.rightArm.xRot = Mth.lerp(w, m.rightArm.xRot, -1.42f + 0.75f * pitch);
+				m.rightArm.yRot = Mth.lerp(w, m.rightArm.yRot, -0.42f);
+				m.rightArm.zRot = Mth.lerp(w, m.rightArm.zRot, 0.6f); // the wrist rolled over, the ring up
+			}
 		}
 	}
 
