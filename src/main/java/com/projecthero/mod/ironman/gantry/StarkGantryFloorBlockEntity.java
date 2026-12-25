@@ -767,7 +767,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			}
 			// each one drops flush with a clunk
 			if (!swapping && t == (steps && i == GantryTimeline.FRONT_PANEL ? plan().out() + GantryTimeline.OUT_SHUT : total - GantryTimeline.HATCH_FROM - off)) {
-				sl.playSound(null, ring[i], SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.8f, 0.6f + 0.03f * i);
+				sl.playSound(null, ring[i], SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.6f, 0.6f + 0.03f * i);
 				sl.playSound(null, ring[i], SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.45f, 0.55f + 0.02f * i);
 			}
 		}

@@ -842,3 +842,5 @@ if (oldDir) {
 	});
 	cv.save(path.join(SHOTS, 'old_vs_new_all_tiers_small.png'));
 }
+// v0.18.11: no helmet crown hanging loose over the head
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'v01811', 'lay_crown.js')], { stdio: 'inherit' });
