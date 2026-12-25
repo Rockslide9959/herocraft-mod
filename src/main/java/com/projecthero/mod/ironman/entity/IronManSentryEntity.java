@@ -4526,7 +4526,12 @@ public class IronManSentryEntity extends Entity {
 		if (!posed) {
 			posed = true;
 			System.arraycopy(w, 0, pose, 0, POSE_CHANNELS); // first tick: start in pose, no swoop from zero
-			System.arraycopy(w, 0, poseO, 0, POSE_CHANNELS);
+			if (stepKind() == STEP_WRAP && !hulkbuster() && level().getEntity(stepperId()) instanceof LivingEntity wearer) {
+				// v0.18.11: the helmet starts where its wearer was looking and eases level
+				pose[P_HEAD_X] = wearer.getXRot();
+				pose[P_HEAD_Y] = Mth.clamp(Mth.wrapDegrees(wearer.yHeadRot - getYRot()), -60f, 60f);
+			}
+			System.arraycopy(pose, 0, poseO, 0, POSE_CHANNELS);
 		}
 		// v0.15.15: the walk cycle's limbs follow almost directly (a 30% ease flattened the swing to a shuffle)
 		boolean striding = walkAmt > 0.05f && !flying() && !isOpen() && !busy() && powered();
