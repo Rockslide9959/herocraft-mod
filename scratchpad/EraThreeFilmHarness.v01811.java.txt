@@ -1211,8 +1211,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		for (String anim : new String[] { "front_in", "front_out", "back_in" }) {
 			boolean back = anim.equals("back_in");
 			java.util.Map<String, Vec3[]> cams = new java.util.LinkedHashMap<>();
-			cams.put("from_front", new Vec3[] { b(1.1, 1.9, -4.6), b(0, 0.95, back ? 0.4 : -0.4) });
-			cams.put("from_behind", new Vec3[] { b(1.1, 1.9, 4.6), b(0, 0.95, back ? 0.4 : -0.4) });
+			cams.put("from_front", new Vec3[] { b(2.2, 1.9, -4.0), b(0, 0.95, back ? 0.4 : -0.4) });
+			cams.put("from_behind", new Vec3[] { b(2.2, 1.9, 4.0), b(0, 0.95, back ? 0.4 : -0.4) });
 			cams.put("three_quarter", back ? new Vec3[] { b(-3.3, 1.9, 2.9), b(0, 0.95, 0.4) } : new Vec3[] { b(-3.3, 1.9, -2.9), b(0, 0.95, -0.4) });
 			cams.put("close_up", back ? new Vec3[] { b(-1.5, 2.1, 1.9), b(0, 1.4, 0.1) } : new Vec3[] { b(-1.5, 2.1, -1.9), b(0, 1.4, -0.1) });
 			cams.put("first_person", null);
@@ -1237,6 +1237,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 						wear(p);
 						home(p);
+						p.connection.teleport(p.getX(), p.getY(), p.getZ(), 180f, 24f); // looking down: the helmet must ease level, not jump
 					}));
 					at(t + 30, () -> key(mc, AbilitySlot.SLOT_6, true, true));
 					at(t + 40, () -> cmd(mc, "tick rate " + slowRate));

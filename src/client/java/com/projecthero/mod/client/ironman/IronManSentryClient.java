@@ -260,6 +260,7 @@ public final class IronManSentryClient {
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
+			WRAPPED.clear();
 			return;
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
@@ -278,6 +279,7 @@ public final class IronManSentryClient {
 			STEPPERS.put(s.stepperId(), s);
 			if (s.stepKind() == IronManSentryEntity.STEP_WRAP && !"mark_8".equals(s.suitId())) {
 				CLOSED.put(s.stepperId(), clock);
+				WRAPPED.put(s.getId(), s.stepperId());
 			}
 			if (mc.level.getEntity(s.stepperId()) instanceof LivingEntity le) {
 				// v0.16.7 (user): climbing out of a Hulkbuster's back they face away from it
@@ -360,6 +362,16 @@ public final class IronManSentryClient {
 	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */
 	private static final java.util.Map<Integer, Long> CLOSED = new java.util.HashMap<>();
 	private static long clock;
+
+	/** v0.18.11: sentry entity id -> the player id it last closed round (cleared with the world). */
+	private static final java.util.Map<Integer, Integer> WRAPPED = new java.util.HashMap<>();
+
+	/** v0.18.11: this shut sentry is already on its wearer and only waits to be removed: drawn as well, the two flickered through each other. */
+	public static boolean wornAlready(IronManSentryEntity s) {
+		Integer who = WRAPPED.isEmpty() || s.stepKind() != IronManSentryEntity.STEP_NONE ? null : WRAPPED.get(s.getId());
+		return who != null && s.level().getEntity(who) instanceof Player p && closedRound(p)
+				&& com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, s.suitId());
+	}
 
 	/** v0.18.11: has a sentry suit just closed round {@code player}? Its pieces are worn whole at once then, not built on again. */
 	static boolean closedRound(Player player) {
@@ -504,6 +516,8 @@ public final class IronManSentryClient {
 		}
 		IronManSentryEntity s = stepping(player);
 		if (s == null) {
+			// the closed suit stays drawn a moment over the worn one: heads level together until it is gone, then up to where they look
+			easeHead(player, model, 5f);
 			return;
 		}
 		if (HulkbusterClimbPose.climbing(s.stepKind())) {
@@ -523,10 +537,18 @@ public final class IronManSentryClient {
 			if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
 				model.rightLeg.xRot = 0f;
 				model.leftLeg.xRot = 0f;
-				model.head.xRot = 0f;
-				model.head.yRot = 0f;
+				model.head.xRot = s.pose(IronManSentryEntity.P_HEAD_X, pt) * Mth.DEG_TO_RAD; // in the helmet, so as it is
+				model.head.yRot = s.pose(IronManSentryEntity.P_HEAD_Y, pt) * Mth.DEG_TO_RAD;
 				model.hat.copyFrom(model.head);
 			} else {
+				if (s.stepKind() == IronManSentryEntity.STEP_IN) {
+					float look = 1f - Mth.clamp((s.stepAge(pt) - 2f) / 10f, 0f, 1f);
+					model.head.xRot *= look;
+					model.head.yRot *= look;
+					model.hat.copyFrom(model.head);
+				} else {
+					easeHead(player, model, 1f);
+				}
 				// a stride this close to the shell would put a heel out through its back
 				float stride = 1f - insideShell(player, s, pt);
 				model.rightLeg.xRot *= stride;
@@ -555,6 +577,23 @@ public final class IronManSentryClient {
 			model.head.yRot = 0f;
 			model.hat.copyFrom(model.head);
 		}
+	}
+
+	/** v0.18.11: out of a closed suit's level helmet, their head eases to where they look over 7 ticks, from {@code hold} ticks after it let go. */
+	private static void easeHead(Player player, HumanoidModel<?> model, float hold) {
+		Long at = CLOSED.isEmpty() ? null : CLOSED.get(player.getId());
+		if (at == null) {
+			return;
+		}
+		float k = (clock - at + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) - hold) / 7f;
+		if (k >= 1f) {
+			return;
+		}
+		k = Math.max(0f, k);
+		k = k * k * (3f - 2f * k);
+		model.head.xRot *= k;
+		model.head.yRot *= k;
+		model.hat.copyFrom(model.head);
 	}
 
 	// ------------------------------------------------------------------ HUD
