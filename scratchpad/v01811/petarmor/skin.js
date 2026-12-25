@@ -113,6 +113,10 @@ function pick(K, body, H, b, dir, sideLeft, X, Y, Z) {
 	return K.torso(backC, row);
 }
 
+// Which look: 'plates', or 'skin' (the skin on every plate). The other one for both generators: STYLE=skin node scratchpad/v01811/make_pet_armor.js,
+// and the same with make_wolf_armor.js.
+const STYLE = process.env.STYLE || 'plates';
+
 // ---- the clean plates (style 'plates'): the skin stays on face, helmet, chest and lower legs; back, flanks, neck, haunches and upper legs are whole
 // panels in the skin's own shades, the same left and right. main / trim: its two colours (snapped to the skin's); trim2: a third. shoulder, haunch,
 // thigh: the colour of the panel in the middle of it ('' = none, 'band' = a stripe low on it); back: 'pair' = two stripes along the body, 'spine' = one down the middle.
@@ -177,11 +181,15 @@ function damage(id, tier) {
 }
 
 /** tier 0: the clean suit; else twice as fine, with that tier's damage. */
-function paint(body, id, tier = 0, style = 'skin') {
+function paint(body, id, tier = 0, style = STYLE) {
 	const K = skin(id), n = tier ? 2 : 1, T = body.tex * n, hurt = tier ? damage(id, tier) : null, px = Buffer.alloc(T * T * 4), gl = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
 	const H = Object.fromEntries(['helm', 'face', 'chest', 'reactor'].map(n => [n, body.plates.find(b => b.name === n)]));
 	const put = (buf, [x, y], c) => { const i = (y * T + x) * 4; for (let e = 0; e < 3; e++) buf[i + e] = clamp(Math.round(c[e]), 0, 255); buf[i + 3] = 255; };
-	const clean = style === 'plates' ? CLEAN[id] : null, pal = clean && shades(K, clean), like = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 60;
+	const clean = style === 'plates' ? CLEAN[id] : null, pal = clean && shades(K, clean), dirty = (a, b) => { // is damaged pixel a only skin pixel b, darker and greyer (a = k * b + grey)? null = no, real damage
+		const ma = (a[0] + a[1] + a[2]) / 3, mb = (b[0] + b[1] + b[2]) / 3, vv = b.reduce((n, q) => n + (q - mb) ** 2, 0);
+		const k = vv < 900 ? ma / (mb + 1) : a.reduce((n, q, i) => n + (q - ma) * (b[i] - mb), 0) / vv, grey = ma - k * mb;
+		return k > 0.45 && k < 1.15 && grey < 60 && a.reduce((n, q, i) => n + Math.abs(q - k * b[i] - grey), 0) < 40 ? c => c.map(e => e * k + grey) : null;
+	};
 	const MAIN = b => b.part === 'EMITTER' || b.part === 'HELMET' || b.bone === 'LEG' || b.part === 'COLLAR' || b.part === 'TAIL' ? null : b.part === 'FACE' ? b.name === 'face' ? 'front' : null : b.part === 'CHEST' ? body.reactorDown ? 'down' : 'front'
 		: b.part.startsWith('SHOULDER') || b.part.startsWith('FLANK') ? 'side' : b.name === 'rump' || b.name === 'rump_low' ? 'back' : b.name === 'front' ? 'front' : b.name === 'strap2' ? null : body.wings ? 'back' : 'up';
 	for (const b of body.plates) {
@@ -199,7 +207,7 @@ function paint(body, id, tier = 0, style = 'skin') {
 			const shade = drawn ? 1 : !shown ? 0.78 : /^(spine|crest)/.test(b.name) ? 1.08 : 1, [tx, ty] = F.at(i, j);
 			for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
 				const h = hurt ? hurt(q, x, y) || { c: hurt && q.at ? K.dark[3] : q.c.map(e => e * (1 - tier * 0.03)) } : q, to = [tx * n + x, ty * n + y];
-				put(px, to, (drawn && hurt && like(h.c, q.skin) ? drawn.map(e => e * (1 - tier * 0.03)) : h.c).map(e => e * shade));
+				put(px, to, (drawn && hurt && dirty(h.c, q.skin) ? dirty(h.c, q.skin)(drawn) : h.c).map(e => e * shade));
 				const g = h.hot || (shown && !drawn ? h.g : null); if (g) put(gl, to, g.map(e => e * (h.hot ? 0.8 : 0.55)));
 			}
 		}
