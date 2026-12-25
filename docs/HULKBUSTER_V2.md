@@ -37,7 +37,23 @@ can be shot off.
 ## The wearer is never seen
 
 Inside this suit the player's own body is not drawn at all (`HulkbusterPose.hideWearer`, user's rule 2026-12-25), only the head when the helmet is
-folded open. While an arm or a leg is changed its place is simply empty; the chest and the helmet stay on.
+folded open.
+
+## A part is changed (quick Shift+V)
+
+A repair pod with jointed arms does it; it hooks on to the suit and moves with it. Everything is baked by `scratchpad/v01811/hb2/repair.js`
+(`node repair.js bake`, `HB2_PART=head node repair.js bake`) and `limb.js` (`node limb.js bake`) into `assets/projecthero/hulkbuster_2/repair_*.json`,
+read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView` (`HulkbusterRepairLayer` for everybody else, `HulkbusterSwapView.render` from inside).
+
+| Part | What happens | Time |
+|---|---|---|
+| Chest | Stays on. Four wrecked plates unbolted, lifted off and dropped, machinery behind them, four new ones pressed home and welded, the reactor lights | 5.6 s |
+| Helmet | Stays on. The same from behind and above, five plates, a dark inner helmet with two dim lights under them; the head is held straight | 5.6 s |
+| Arm | Drops off a closed shoulder joint; the pod plugs in a whole new one, turns it home, bolts it, the fist turns once | 3.8 s |
+| Leg | The same at the hip; the suit leans on the other leg until the new one stamps down | 3.8 s |
+
+Nothing of the wearer is ever drawn. Dropped pieces lie where they fell until the change is over. First person: the pod at the bottom of the view,
+a new arm coming in beside it, or the visor blinking for the helmet.
 
 ## Suit-up
 
@@ -57,6 +73,7 @@ built hovering. Sneak + hold H takes it off; hold H 0.5 s is Sentry Mode.
 | X | Freight Train, 20 blocks, carries whoever it hits | 24, a wall adds 20 | 50 | 9 s |
 | Shift+X | Fault Line: stomp, then the ground splits 14 blocks | 20, then 30 | 55 | 12 s |
 | C | **Broadside** (signature): feet bolted down, everything fires for 4 s | beam 11, palms 9, rockets 14 | 260 | 60 s |
+| Shift+C | Grab and Hurl, reach 6 (`sneakc/Mk15HulkbusterHurl`); something too big to lift is squeezed three times instead | 12, then 40, a wall adds 14, 26 to whoever they hit; squeeze 22 x3 | 55 | 12 s |
 | V | Jackhammer Arm, reach 5.5 | 7 every 0.2 s for 2 s | 26 | 8 s |
 | V | Containment Cage, 26 blocks | 14, held | 40 | 20 s |
 | V | Veronica Drop, 48 blocks, radius 5, 1.2 s warning | 42 in the middle, 25 round it | 60 | 26 s |

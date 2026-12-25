@@ -87,8 +87,9 @@ final class HulkbusterRepairView {
 	}
 
 	/** {@code base}: the chest's own space (suit units, y up from the soles, facing -z); {@code dropped}: the same as it stood when a plate was let go. */
-	static void draw(HulkbusterRepairClip c, int part, float t, Matrix4f base, @org.jetbrains.annotations.Nullable Matrix4f turned, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
+	static void draw(HulkbusterRepairClip c, int part, float clock, Matrix4f base, @org.jetbrains.annotations.Nullable Matrix4f turned, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
 			Matrix4f[] dropped, boolean inside) {
+		float t = Mth.clamp(clock, 0f, c.length); // its first and last instant can fall just outside
 		Matrix4f[] at = c.at(t, base);
 		Matrix4f seat = new Matrix4f(java.util.Objects.requireNonNull(at[c.bones.indexOf("bay")]));
 		if (base.getScale(new Vector3f()).x > 1f) { // the small figure in the visor: just the state of the chest
@@ -122,9 +123,9 @@ final class HulkbusterRepairView {
 			Matrix4f to = new Matrix4f(turned).mul(new Matrix4f(base).invert());
 			for (int i = 0; i < at.length; i++) {
 				String n = c.bones.get(i);
-				boolean moves = part == HulkbusterPlates.HEAD ? n.equals("bay") || n.equals("core") || (n.startsWith("old_") || n.startsWith("new_")) && seated(at[i], seat)
-						: n.startsWith("old_") ? t < c.letGo.get(0) : (n.startsWith("new_") || n.equals("plug")) && t >= c.beat("home");
-				if (at[i] != null && moves) {
+				boolean moves = at[i] != null && (part == HulkbusterPlates.HEAD ? n.equals("bay") || n.equals("core") || (n.startsWith("old_") || n.startsWith("new_")) && seated(at[i], seat)
+						: n.startsWith("old_") ? t < c.letGo.get(0) : (n.startsWith("new_") || n.equals("plug")) && t >= c.beat("home"));
+				if (moves) {
 					at[i] = new Matrix4f(to).mul(at[i]);
 				}
 			}
