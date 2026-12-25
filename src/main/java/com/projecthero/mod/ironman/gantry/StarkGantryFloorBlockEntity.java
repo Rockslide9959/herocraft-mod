@@ -90,6 +90,9 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		if (player == null || player.level() == null || !player.level().isClientSide()) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.suit.AttacheFilm.visorOff(player)) {
+			return true; // v0.18.11: the Stark Attache's faceplate likewise
+		}
 		StarkGantryFloorBlockEntity be = clientSequenceOf(player.level(), player.getId());
 		return be != null && !GantryTimeline.faceplateOn(be.plan(), be.frameAt(0f));
 	}

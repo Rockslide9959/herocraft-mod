@@ -2734,6 +2734,25 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   an unfolding player) and abilities locked (`PortableDeploy.running` includes `EraOneAttache.unfolding`); the armour slots are
   locked (`IronManHandEquip.locked`: `unfolding` + `foldAnimating`) through both the unfold and the fold animation. JEI info page
   (`item.projecthero.stark_attache.jei`); creative tab after the Suit Crate.
+* **v0.18.11 -- the film version** (user: "the suitcase suitups and suitdowns can be changed please and made better according to the
+  video": the Monaco suitcase suit). Replaces every picture described under "Attache animations" below (the texel build, folding
+  faces, chest halves); the triggers, packing, cancelling and locks there still hold.
+  * **Timetable:** `suit/AttacheFilm` (pure numbers, read by the server, the plates, the prop and the tests). Up 78 ticks: case thrown
+    down 2-7, flips open by 12, boots close 15 / 18, bends to the handles 27, chest unit clamps on 38 (the case halves become the
+    shoulders), inner frame out 39-50, reactor flash 50, coloured plates from 51 (chest outward), helmet from behind the neck 61,
+    faceplate 70-74. Down 76, its own staging: face 1, helmet 4, plates open 9 (hands and feet first), frame withdraws 24, chest
+    unit pulled off 36 and set down 46, boots open 45, steps out 49, halves flip shut 56-62, picks it up 66. Pieces go on at
+    boots 14, chest 50, legs 54, helmet 60.
+  * **Plates:** `client/ironman/IronManPlates` cuts the worn armour's own quads into hinged plates with a thickness; a
+    `Choreo` places each one (`AttachePlates` here). `SuperheroArmorRenderer` hands it every quad. Any skin, any damage texture,
+    nothing baked. `IronManInnerFrame` draws the silver skeleton on the player's body parts (texture from
+    `scratchpad/v01811/gen_inner_frame.js`). Both are reusable by other sequences.
+  * **Case, chest unit:** `client/ironman/AttacheFilmProp`; `Mk3AttacheProp` is now only its drawing helpers.
+  * **First person:** `IronManFilmVisor` (the view bends down with him via `mixin.IronManFilmCameraMixin`, arms held up in front so the
+    plates close in view, the helmet's sides and faceplate shut over the screen, the display wakes). The HUD, the highlight and
+    J.A.R.V.I.S. wait for the faceplate (`AttacheFilm.visorOff`). Gotcha: a NaN camera (the clock's last frame) hangs the game in
+    `Frustum.offsetToFullyIncludeCameraCube`; `lean` returns null then.
+  * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/suitcase_*`; harness `scratchpad/v01811/suitup_harness.js`.
 * **Attache animations** (user: "add an animation for the armour folding into the suitcase ... make a 3d model ... an animation
   for the armour folding back onto the players body"). Both ride the Era II portable framework through two VISUAL-ONLY forms,
   `PortableForms.MK3_ATTACHE_UNFOLD` / `MK3_ATTACHE_FOLD` (`registerVisual`: they get pose kinds, so the synced `IronManSuitFx` clock

@@ -209,6 +209,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	 */
 	private boolean slimArmCubes;
 
+	/** v0.18.11: drawing a bone through {@link com.projecthero.mod.client.ironman.IronManPlates}. */
+	private boolean plates;
+
 	private boolean slimSymbioteArm(software.bernie.geckolib.cache.object.GeoBone bone) {
 		// v0.17.7: Thor's Armour too -- its arms are mostly see-through now (the wearer's own arm shows between the shoulder plate and
 		// the bracer), so on a slim player the 4 px shell would float a pixel off the 3 px arm
@@ -229,6 +232,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	@Override
 	public void renderCube(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoCube cube, VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {
+		if (com.projecthero.mod.client.ironman.IronManPlates.active()) {
+			com.projecthero.mod.client.ironman.IronManPlates.cube(cube);
+		}
 		if (slimArmCubes) {
 			float min = Float.MAX_VALUE, max = -Float.MAX_VALUE;
 			for (software.bernie.geckolib.cache.object.GeoQuad q : cube.quads()) {
@@ -261,6 +267,25 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// on) -- the helmet's other cubes as usual (back doors and all), the dome cube tipped or left out (IronManMk4DomeClient);
 		// a loose dome (GlassDomeRenderer) draws ONLY the dome cube
 		boolean domeOnly = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeOnly;
+		// v0.18.11 (user: suit-ups "to match more what happens in the video"): a suit going on or coming off at the gantry or out of the
+		// attache is drawn plate by plate (IronManPlates, per quad in createVerticesOfQuad)
+		if (!plates && !domeOnly && !bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
+			com.projecthero.mod.client.ironman.IronManPlates.Choreo c = getCurrentEntity() instanceof Player pp
+					? com.projecthero.mod.client.ironman.IronManPlates.of(pp,
+							net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))
+					: com.projecthero.mod.client.ironman.IronManPlates.stand;
+			if (c != null) {
+				com.projecthero.mod.client.ironman.IronManPlates.begin(bone, c);
+				plates = true;
+				try {
+					renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+				} finally {
+					plates = false;
+					com.projecthero.mod.client.ironman.IronManPlates.end();
+				}
+				return;
+			}
+		}
 		if (domeOnly || !bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem dm
 				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(dm.armorSetId()) && "helmet".equals(bone.getName())) {
 			int idx = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeIndex(bone);
@@ -531,6 +556,10 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			return;
 		}
 		if (skipNorthFaces && quad.direction() == net.minecraft.core.Direction.NORTH) {
+			return;
+		}
+		if (com.projecthero.mod.client.ironman.IronManPlates.active() && com.projecthero.mod.client.ironman.IronManPlates.quad(quad, poseState,
+				buffer, packedLight, packedOverlay, colour, com.projecthero.mod.client.ironman.IronManAssemblyClient.glowPass)) {
 			return;
 		}
 		if (com.projecthero.mod.client.render.workbench.WorkbenchBuildFx.active() && !(getCurrentEntity() instanceof Player)
