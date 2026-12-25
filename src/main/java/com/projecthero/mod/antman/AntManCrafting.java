@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.antman.data.AntManState;
-import com.projecthero.mod.hero.ReleaseGate;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -44,10 +43,6 @@ public final class AntManCrafting {
 	}
 
 	public static void use(ServerPlayer player, BlockPos bench) {
-		if (ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN)) {
-			player.displayClientMessage(Component.translatable("message.projecthero.antman.bench_dormant").withStyle(ChatFormatting.GRAY), true);
-			return;
-		}
 		ItemStack held = player.getMainHandItem();
 		boolean upgrade = held.getItem() instanceof com.projecthero.mod.antman.item.AntManSuitItem si && si.suit() == AntManState.SUIT_HANK
 				|| held.is(AntManItems.HANK_MINIATURE);
