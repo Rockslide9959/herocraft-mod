@@ -22,6 +22,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import com.projecthero.mod.ironman.hulkbuster2.VeronicaCrateEntity;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -575,12 +577,18 @@ public final class EraThreeHulkbuster {
 		return s.tick < JACK_TICKS;
 	}
 
-	static boolean containmentCage(ServerPlayer p) {
-		LivingEntity t = EraOneMk34Access.target(p, CAGE_RANGE);
-		if (t == null) { // whoever is nearest the crosshair will do
-			List<LivingEntity> near = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), CAGE_RANGE, 18.0);
-			t = near.isEmpty() ? null : near.get(0);
+	/** Whoever is under the crosshair, else nearest to it: from eyes that high a level look goes over everybody's head. */
+	private static LivingEntity pick(ServerPlayer p, double range) {
+		LivingEntity t = EraOneMk34Access.target(p, range);
+		if (t != null) {
+			return t;
 		}
+		List<LivingEntity> near = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), range, 18.0);
+		return near.isEmpty() ? null : near.get(0);
+	}
+
+	static boolean containmentCage(ServerPlayer p) {
+		LivingEntity t = pick(p, CAGE_RANGE);
 		if (t == null) {
 			return noTarget(p);
 		}
@@ -592,7 +600,9 @@ public final class EraThreeHulkbuster {
 	}
 
 	static boolean veronicaDrop(ServerPlayer p) {
-		LivingEntity t = EraOneMk34Access.target(p, DROP_RANGE);
+		// looking at the ground picks that ground; looking out level, the nearest enemy that way
+		boolean ground = p.getXRot() > 12f && EraOneMk34Access.wallDistance(p, p.getEyePosition(), p.getLookAngle(), DROP_RANGE) < DROP_RANGE - 0.01;
+		LivingEntity t = ground ? EraOneMk34Access.target(p, DROP_RANGE) : pick(p, DROP_RANGE);
 		Vec3 spot = EraOneMk34Access.groundAt(p, (t != null ? t.position() : EraOneMk34Access.aimPoint(p, DROP_RANGE)).add(0, 1, 0));
 		ServerLevel level = p.serverLevel();
 		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 1.0f, 0.7f);
@@ -600,9 +610,8 @@ public final class EraThreeHulkbuster {
 		for (int i = 0; i < DROP_WARN_TICKS; i += 4) {
 			EraOneMk34Access.later(p, i, w -> EraOneMk34Access.ring(w.serverLevel(), spot.add(0, 0.2, 0), DROP_RADIUS, IronManArmoury.SHIELD_STYLE.dustBig(), 36));
 		}
-		EraOneMk34Access.later(p, DROP_WARN_TICKS - 12, w -> {
-			IronManMissileEntity m = EraOneMk34Access.missile(w, spot.add(0, 30, 0), new Vec3(0, -1, 0), 2.6, 0f, 0f, 0f).withoutTerrain();
-			EraOneMk34Access.spawn(w, m);
+		EraOneMk34Access.later(p, DROP_WARN_TICKS - VeronicaCrateEntity.FALL, w -> {
+			VeronicaCrateEntity.drop(w.serverLevel(), spot, w.getYRot());
 			EraOneMk34Access.soundAt(w.serverLevel(), spot, IronManSounds.THRUSTER, 1.4f, 0.7f);
 		});
 		EraOneMk34Access.later(p, DROP_WARN_TICKS, w -> dropLands(w, spot));

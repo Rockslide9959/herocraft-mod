@@ -315,6 +315,11 @@ public final class HulkbusterClip {
 		return f.bones[bone] == null ? null : apply(f.bones[bone], p[0], p[1], p[2]);
 	}
 
+	/** How high the pilot sits in the shut suit (units). */
+	public float seat() {
+		return at(track(true, false).pilot[1], length);
+	}
+
 	/** The pilot's own frame (they are drawn at half the suit's scale, so in their own pixels * 0.5). */
 	public static float[] pilotFrame(Frame f) {
 		float[] r = rotation(f.pilot[3], f.pilot[4], f.pilot[5]);

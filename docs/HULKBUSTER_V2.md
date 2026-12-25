@@ -1,0 +1,103 @@
+# Mk XV Hulkbuster V2 (`hulkbuster_2`, v0.18.11)
+
+The last and biggest Sentry Age suit. It has its own id; `mark_8` (Hulkbuster I) is untouched. Held back by `ReleaseGate.SENTRY_AGE`.
+
+**Approved by the user (2026-12-25): the skin, the size and the suit-up. Don't change the look, order or timing without asking.**
+
+- Skin: "Hulkbuster" by Duvain Feynorim, planetminecraft.com/skin/hulkbuster-4269320, used as it is.
+- Vanilla player proportions at scale 2 (3.75 blocks). The pilot keeps their own size and sits in the chest. No black under-suit.
+- Unlocks after the whole Mk XIV. An AI Core in every piece, a Nether Star in the chest.
+
+## Where things are
+
+| File | What |
+|---|---|
+| `ironman/hulkbuster2/HulkbusterClip` | Reads `assets/projecthero/hulkbuster_2/clips.json` + `mesh.json` (made by `scratchpad/v01811/hb2`) |
+| `HulkbusterBuild`, `HulkbusterAssembly` | The synced running suit-up / suit-down; the server's side: room, facing, danger, hovering |
+| `HulkbusterPlates`, `HulkbusterSwap` | Integrity per part, what a lost part costs, Veronica's spares |
+| `HulkbusterCall` | What happens when a called suit arrives |
+| `HulkbusterWall` | The parked suit's job |
+| `ability/era1/EraThreeHulkbuster` | Its moves and its three own wheel weapons, numbers at the top |
+| `client/ironman/hulkbuster2/*` | Drawing, sounds, camera, cracks, footsteps, move poses, first-person arms |
+
+## Next to the other suits
+
+| | Hulkbuster I | Mk XI Sentinel | Mk XIV Legion | **Mk XV Hulkbuster V2** |
+|---|---|---|---|---|
+| Integrity | 1500 | 2000 | 1800 | **2600**, but in six parts |
+| Energy, regen a second | 1200, 2.5 | 2200, 3 | 2400, 3.5 | 2800, 3 |
+| Armour, toughness | see `mark_8` | 26, 5 | 27, 5 | 30, 6 |
+| Repulsor | 24 | 18 | 20 | 24 |
+| Melee | 24 | 9 | 9 | 26 |
+| Flight / sprint, blocks a second | 15 / 25 | 22 / 36 | 28 / 46 | 15 / 27 |
+
+What it pays for that: the slowest flight of its age, too tall for doors and caves, ten seconds to put on, no way through a Gantry, and parts that
+can be shot off.
+
+## The wearer is never seen
+
+Inside this suit the player's own body is not drawn at all (`HulkbusterPose.hideWearer`, user's rule 2026-12-25), only the head when the helmet is
+folded open. While an arm or a leg is changed its place is simply empty; the chest and the helmet stay on.
+
+## Suit-up
+
+10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
+as fast. All four pieces are worn from the first tick and stay worn until the last one of the suit-down, so a log-out, a death or a portal
+half-way always leaves the armour in one place. It needs 1.2 x 3.65 blocks; where that isn't there, H says so. On a ledge or stairs it is
+built hovering. Sneak + hold H takes it off; hold H 0.5 s is Sentry Mode.
+
+## Moves
+
+| Key | Move | Damage | Energy | Cooldown |
+|---|---|---|---|---|
+| R / hold R / Shift+R | Repulsor / Charged / Barrage | 24 / 26 + 26 / 14 x10 | 14 / 9 a second / 30 | 0.7 / 4 / - |
+| Z / Shift+Z | Arm Rocket / vented Unibeam | 28 / 22 every 0.5 s | 22 / 22 a second | 6 / vent |
+| G | Piledriver, reach 6: pins and hammers | 12 x4, then 26 | 45 | 10 s |
+| Shift+G | Wrecking Ball, reach 6: slammed twice, then thrown | 16, 16, 28 (9 splash) | 60 | 14 s |
+| X | Freight Train, 20 blocks, carries whoever it hits | 24, a wall adds 20 | 50 | 9 s |
+| Shift+X | Fault Line: stomp, then the ground splits 14 blocks | 20, then 30 | 55 | 12 s |
+| C | **Broadside** (signature): feet bolted down, everything fires for 4 s | beam 11, palms 9, rockets 14 | 260 | 60 s |
+| V | Jackhammer Arm, reach 5.5 | 7 every 0.2 s for 2 s | 26 | 8 s |
+| V | Containment Cage, 26 blocks | 14, held | 40 | 20 s |
+| V | Veronica Drop, 48 blocks, radius 5, 1.2 s warning | 42 in the middle, 25 round it | 60 | 26 s |
+
+The rest of the ten on the wheel: Wrist Lasers, Shoulder Rockets, Shoulder Miniguns, Pressure Burst, Tractor Beam, Power Tap, Energy Shield 200.
+Looking out level, the Cage and the Drop take the enemy nearest the crosshair: from eyes 3.2 blocks up a level look goes over everybody's head.
+
+## Six parts
+
+| Part | Integrity | Destroyed |
+|---|---|---|
+| Head | 250 | No targeting, broken-up HUD, 15% less damage |
+| Chest | 750 | Reactor leaks 2.5 a second, no Broadside |
+| Each arm | 400 | 25% less damage; no Wrecking Ball with one, no Piledriver with none |
+| Each leg | 400 | 30% slower walk, 40% slower flight, 10% less damage; no Freight Train or Fault Line with none |
+
+They add up to the suit's 2600 integrity. A hit wears the part it struck; what that part can't take goes to the chest, then to the rest.
+The suit never mends itself (as Hulkbuster I). A destroyed part stays on, wrecked. A platform's repair mends all of them alike; one works again from 25%. **Quick Shift+V**: Veronica flies in a
+new one at half integrity (chest first, then arms, legs, head). Three spares, a minute each.
+
+Stored on the chestplate (`HULKBUSTER_PARTS`: six damages and a mask), always read against the suit's integrity, so whatever changes the
+integrity elsewhere can never disagree with the parts.
+
+## Sentry Mode: the wall
+
+Same keys and three modes as the other Sentry Age suits. It stands at its real size. Enemies within 12 blocks (up to 12, not bosses) take nobody else as a
+target and go for it. It takes half damage, stamps (14, radius 4.5) when three crowd it, every 6 s, and fires a Repulsor (24 every 2 s) within 20.
+The pilot jumps down out of its chest, and hops back up into it.
+
+## Calling it
+
+A tap of H with no suit on, as for every Sentry Age suit, but it never flies itself: it fits through no door. After the usual travel time
+`HulkbusterCall.arrive` takes the four pieces off the parked suit and puts them on the caller within one tick, and it is built round them where they
+are, hovering if they fall or fly. No room: it is set down whole at the nearest firm, dry, open place within 24 blocks (or on the surface) with a column of
+light only its owner sees and a line saying how far and which way. No such place: it stays where it was. Until it arrives it is an
+ordinary parked suit, so a log-out, death or portal on the way just calls the trip off. Micro-Repeaters worn or not, Veronica brings it.
+
+It is too big for the Gantry, which says so.
+
+## Testing
+
+`node scratchpad/v01811/hb2/harness.js install`, `run/hb2film.flag` (see the head of `scratchpad/Hb2FilmHarness.v01811.java.txt`), `runClient`, `... remove`.
+Scenes: ground, air, water, low, tiny, stairs, rush, nether, kill, `moves/...`, `swap/<part>`, `parked`, `call/<blocks>[/fall|roof|again|die|nether]`.
+Gametests: `IronManHulkbusterV2GameTests`.

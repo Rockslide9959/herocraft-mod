@@ -52,6 +52,9 @@ public final class IronManFaceplate {
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(player).active()) {
 			return false; // v0.18.11: a Hulkbuster is still going on round them, or coming off
 		}
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(player).part() == com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.HEAD) {
+			return false; // v0.18.11: its helmet is being replaced
+		}
 		boolean open = !isOpen(player);
 		if (open && sealed(player)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.hydro_sealed"), true);

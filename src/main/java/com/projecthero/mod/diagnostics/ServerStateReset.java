@@ -139,6 +139,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.IronManComicState.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.IronManArmoury.clearSessionState(); // v0.17.7 unified Iron Man kit (UUID map: charge, vent, shield, tap)
 		com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.clearSessionState(); // v0.18.11 Era III: charge, leap, challenge, the C hold (ids only)
+		com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.clearSessionState(); // v0.18.11: mobs a parked Hulkbuster V2 holds (ids only)
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.clearSessionState(); // v0.18.11: where a called Hulkbuster V2 waits (ids + spots)
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.clearSessionState(); // v0.18.11: Hulkbuster V2 suit-ups under way (positions + dimension keys)
 		com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster.clearSessionState(); // v0.18.11: its running moves (ids only)

@@ -34,6 +34,9 @@ public final class HulkbusterHands {
 			return 0f;
 		}
 		IronManAbilityPose.Play play = play(p);
+		if (HulkbusterSwapView.handAway(p, true, partial) > 0f || HulkbusterSwapView.handAway(p, false, partial) > 0f) {
+			return 1f; // an arm is being changed
+		}
 		if (play != null) {
 			float t = IronManAbilityPose.age(play);
 			return Mth.clamp(Math.min(t / 2f, (play.ticks() - t) / 3f), 0f, 1f);
@@ -43,11 +46,12 @@ public final class HulkbusterHands {
 
 	/** Moves the hand {@code arm} for the move playing now. */
 	public static void apply(AbstractClientPlayer p, HumanoidArm arm, float partial, PoseStack pose, float w) {
+		boolean right = arm == HumanoidArm.RIGHT;
+		pose.translate(0f, -1.3f * HulkbusterSwapView.handAway(p, right, partial), 0f);
 		IronManAbilityPose.Play play = play(p);
 		if (play == null) {
 			return;
 		}
-		boolean right = arm == HumanoidArm.RIGHT;
 		float side = right ? 1f : -1f;
 		float[] v = sample(play.anim(), IronManAbilityPose.age(play), right, p.tickCount + partial);
 		pose.translate(side * v[0] * w, v[1] * w, v[2] * w);
