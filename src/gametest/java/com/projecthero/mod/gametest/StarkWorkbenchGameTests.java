@@ -287,7 +287,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		for (FabricationRecipe.Input in : recipe.inputs()) {
 			helper.assertTrue(StarkWorkbench.countInInventory(tony.getInventory(), in.item()) == 0, "every component moved into the grid");
 		}
-		helper.assertTrue(recipe.matches(be), "the grid now satisfies the helmet recipe");
+		helper.assertTrue(be.view().building(), "with every part there already it goes straight to building the helmet");
 		helper.assertTrue(be.jobSuit().equals(suitId), "the hologram job is the suit");
 		for (int t = 0; t < recipe.timeTicks() + 2; t++) {
 			StarkFabricatorBlockEntity.serverTick(helper.getLevel(), abs, helper.getLevel().getBlockState(abs), be);
@@ -346,6 +346,8 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		BlockPos rel = new BlockPos(2, 1, 2);
 		place(helper, tony, rel);
 		TonyStark.grant(tony);
+		BlockPos abs = helper.absolutePos(rel);
+		tony.moveTo(abs.getX() + 0.5, abs.getY(), abs.getZ() + 1.5); // at the desk: from afar Fabricate only loads it
 		List<String> era2 = StarkWorkbench.eraSuits(2);
 		helper.assertTrue(StarkWorkbench.LIVE_ERAS >= 2 && !era2.isEmpty(), "Era II is live");
 		for (String id : era2) {
@@ -373,7 +375,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		menu.clickMenuButton(tony, StarkWorkbench.buildButtonId(IronManItems.MARK_ORDER.indexOf(suitId), 1));
 		helper.assertTrue(be.getItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT).is(IronManItems.blueprintFor(suitId)),
 				"Build stamped and loaded the Mk VI blueprint");
-		helper.assertTrue(recipe.matches(be), "the grid satisfies the Mk VI helmet recipe");
+		helper.assertTrue(be.running() && be.view().building(), "and the Mk VI helmet is being built");
 		helper.succeed();
 	}
 }

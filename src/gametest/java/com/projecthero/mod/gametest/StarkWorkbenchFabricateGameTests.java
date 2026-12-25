@@ -26,7 +26,7 @@ import net.minecraft.world.level.GameType;
  * recipe sits in the grid); pressed with a valid job it runs for the recipe's build time and makes it; it refuses with a
  * reason when there is nothing to make, components are missing, the output slot is taken, the operator is too far or has
  * no Tony Stark power, or a job already runs; the browsed piece's button makes EXACTLY that piece (all four); Cancel and a
- * job whose inputs are taken away lose nothing (inputs are consumed only on completion); a job pauses, keeping its
+ * job whose blueprint is taken away lose nothing (v0.18.11: a step takes its materials when it starts and gives them back); a job pauses, keeping its
  * progress, while no Tony Stark is in range; and no energy is involved anywhere (an old save's "Energy" is ignored).
  */
 public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
@@ -84,8 +84,8 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		helper.assertTrue(b.be().maxProgress() == alloy().timeTicks(), "the job takes the recipe's own build time");
 		tick(helper, b, alloy().timeTicks() - 1);
 		helper.assertTrue(b.be().running() && b.be().getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).isEmpty(),
-				"a tick before the end it is still building, inputs untouched: " + b.be().getItem(0));
-		helper.assertTrue(b.be().getItem(0).getCount() == 3, "inputs are consumed only on completion");
+				"a tick before the end it is still building");
+		helper.assertTrue(b.be().getItem(0).isEmpty(), "v0.18.11: the materials are taken when the step starts");
 		tick(helper, b, 1);
 		ItemStack out = b.be().getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);
 		helper.assertTrue(out.is(IronManItems.TITANIUM_GOLD_ALLOY) && out.getCount() == alloy().result().getCount(), "made the alloy, got " + out);
@@ -103,8 +103,10 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		be.setItem(0, new ItemStack(Items.GOLD_INGOT, 3));
 		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "half a recipe: refused");
 		alloyInGrid(be);
-		be.setItem(StarkFabricatorBlockEntity.OUTPUT_SLOT, new ItemStack(Items.DIRT));
-		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "the output slot holds something else: refused");
+		for (int slot : StarkFabricatorBlockEntity.OUTPUTS) {
+			be.setItem(slot, new ItemStack(Items.DIRT));
+		}
+		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "all four output slots hold something else: refused");
 		helper.assertTrue("output".equals(StarkWorkbench.blocker(be, 0, be.selectedPiece(), false)), "the reason is 'output'");
 		be.setItem(StarkFabricatorBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 12);
@@ -164,16 +166,15 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		tick(helper, b, alloy().timeTicks() / 2);
 		helper.assertTrue(b.menu().clickMenuButton(b.tony(), StarkWorkbench.CANCEL_BUTTON), "the Cancel button is handled");
 		helper.assertTrue(!be.running() && be.progress() == 0, "Cancel stops the job");
-		helper.assertTrue(be.getItem(0).getCount() == 3 && be.getItem(1).getCount() == 3 && be.getItem(2).getCount() == 1,
-				"every input is still in the grid");
+		helper.assertTrue(alloy().inputs().stream().allMatch(in -> be.stock(in.item()) == in.count()) && alloy().matches(be),
+				"every input is back in the tray, once");
 		helper.assertTrue(be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).isEmpty(), "and nothing was made");
-		// a job whose component is taken out mid-build cancels itself, the same way
+		// v0.18.11: the materials are in the machine's hands while it builds, so nobody can pull them from under it
 		helper.assertTrue(be.tryStart(b.tony()) == null, "restarted");
 		tick(helper, b, 5);
-		ItemStack taken = be.removeItem(2, 1);
-		tick(helper, b, 1);
-		helper.assertTrue(!taken.isEmpty() && !be.running(), "taking a component away cancels the job");
-		helper.assertTrue(be.getItem(0).getCount() == 3 && be.getItem(1).getCount() == 3, "the rest is untouched");
+		helper.assertTrue(alloy().inputs().stream().allMatch(in -> be.stock(in.item()) == 0) && be.running(), "there is nothing left in the tray to take");
+		tick(helper, b, alloy().timeTicks());
+		helper.assertTrue(!be.running() && be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).getCount() == alloy().result().getCount(), "made once");
 		helper.succeed();
 	}
 
@@ -206,7 +207,7 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		helper.assertTrue(b.be().getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).is(IronManItems.TITANIUM_GOLD_ALLOY), "made it");
 		CompoundTag saved = b.be().saveWithoutMetadata(helper.getLevel().registryAccess());
 		helper.assertFalse(saved.contains("Energy"), "no energy is saved any more");
-		helper.assertTrue(b.be().data.getCount() == 3, "the menu syncs progress / length / piece only (no energy)");
+		helper.assertTrue(b.be().data.getCount() == 5, "the menu syncs progress / length / piece / the whole job's two only (no energy)");
 		helper.succeed();
 	}
 }

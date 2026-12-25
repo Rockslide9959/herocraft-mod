@@ -163,7 +163,8 @@ suit instead of 20.
 ## 4. Stark Fabricator
 
 `StarkFabricatorBlock` (BaseEntityBlock) + `StarkFabricatorBlockEntity` + `StarkFabricatorMenu` +
-`StarkFabricatorScreen`. Slots: 9 component inputs, 1 blueprint slot, 1 output slot.
+`StarkWorkbenchScreen`. **v0.18.11: it builds from raw materials**, see "Suits from raw materials" at the end; where the
+notes below differ (nine inputs, one output, inputs consumed on completion), that section is right.
 
 * **Access:** right-click without the Tony Stark power → **"You don't understand Stark technology."**
   and the interface does not open. `StarkFabricatorMenu.stillValid()` re-checks the power every tick,
@@ -5596,3 +5597,47 @@ Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet 
   Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
   While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
 * Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.
+
+## Suits from raw materials (v0.18.11, user: "you just need to put in the cost materials")
+
+The Stark Workbench takes plain materials, makes every in-between part itself, one after the other, and then builds the armour. No part has to
+be crafted by hand; every part recipe still works by hand.
+
+* **`fabricator/PartBook`**: every part recipe, read from the running level each time (never cached). The world's own crafting-table recipe wins
+  over the in-code one, so a datapack or a cost change can't make the list wrong. Also knows redstone block, iron block, glowstone, the plain
+  iron armour inside the Mk I and the Mk I pieces. Whatever no part recipe makes is **raw** (earlier-Mark pieces, Nether Stars, netherite, pistons...).
+* **`fabricator/FabricationPlan`**: pure. Targets + what is in stock -> steps in order (whole runs, shared leftovers), `raw()`, `used()`, `missing()`.
+  A recipe loop is cut by treating the closing part as raw. The screen, JEI, Fill and the machine all use it.
+* **Slots** (`StarkFabricatorBlockEntity`, 47): 0-8 tray, 9 output, 10 blueprint (as in old saves), 11-22 more tray (21 in all), 23-25 more
+  outputs (4), 26-46 the shelf of made parts. Hoppers fill the tray and take from the outputs only.
+* **A job**: a step takes its materials when it **starts**; after every step the rest is planned again from what is really there. Short of a
+  material it waits, names it, and looks again every 5 ticks; a full output or shelf waits too. Cancel, breaking the desk or taking the blueprint out
+  gives back the step in progress and keeps the made parts. The job is saved with the block. A job from an older save is dropped: it had
+  taken nothing.
+* **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
+* **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
+* **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
+* **Client**: `StarkWorkbenchScreen` (shopping list, progress), `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
+  piece), JEI category `StarkRawCategory`.
+
+**Raw materials for a whole suit** (from the plan; all four pieces, leftovers shared):
+
+| Suit | Iron | Gold | Redstone | Copper | Quartz | Diamond | Glowstone dust | Amethyst | Blaze powder | Eye of ender | Also |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mk I Cave-Forged | 37 | - | 3 | 1 | 1 | - | - | - | - | - | - |
+| Mk II Golden Avenger | 4 | 7 | 3 | 1 | - | - | - | - | 1 | - | the whole Mk I |
+| Mk III Classic | 26 | 20 | 26 | 2 | 3 | 5 | 4 | 3 | 2 | 1 | - |
+| Mk IV Hydro | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 12 Prismarine Shard, 3 Nautilus Shell |
+| Mk V Stealth | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 6 | 2 | 1 | 6 Black Dye, 3 Echo Shard, 3 Phantom Membrane |
+| Mk VI Suitcase | 35 | 24 | 24 | 2 | 2 | 5 | 4 | 3 | 4 | 1 | - |
+| Mk VII Centurion | 38 | 27 | 25 | 2 | 2 | 5 | 4 | 5 | 3 | 1 | - |
+| Mk VIII Space | 41 | 30 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 6 Magma Cream, 3 Blue Ice |
+| Mk IX Inferno | 38 | 27 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 5 Magma Cream, 1 Netherite Scrap, 1 Blaze Rod |
+| Hulkbuster I | 93 | 33 | 30 | 3 | 2 | 5 | 4 | 3 | 2 | 1 | 10 Piston |
+| Mk XI Sentinel | 93 | 34 | 32 | 3 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 10 Piston, 1 Echo Shard |
+| Mk XII Wraith | 53 | 37 | 25 | 2 | 3 | 5 | 4 | 8 | 2 | 2 | 1 Netherite Ingot, 6 Black Dye, 4 Echo Shard, 3 Phantom Membrane |
+| Mk XIII Starbound | 56 | 40 | 25 | 2 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 6 Magma Cream, 3 Blue Ice, 1 Echo Shard |
+| Mk XIV Legion Command | 56 | 42 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
+| Mk XV Hulkbuster V2 | 62 | 48 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
+
+**Tests:** `StarkWorkbenchRawGameTests` (every Mark and piece from raw against an independent by-hand count, and every awkward moment).

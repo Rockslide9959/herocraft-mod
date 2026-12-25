@@ -268,6 +268,9 @@ public class StarkFabricatorBlock extends BaseEntityBlock {
 	@Override
 	protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
 		if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof net.minecraft.world.Container c) {
+			if (c instanceof StarkFabricatorBlockEntity be) {
+				be.giveBack(); // v0.18.11: what the running step had taken goes back into the slots first
+			}
 			net.minecraft.world.Containers.dropContents(level, pos, c);
 		}
 		super.onRemove(state, level, pos, newState, movedByPiston);
