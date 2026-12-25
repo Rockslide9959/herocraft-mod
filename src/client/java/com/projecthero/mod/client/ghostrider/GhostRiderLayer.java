@@ -11,7 +11,6 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.world.entity.EquipmentSlot;
 
 /** v0.16.5: Ghost Rider on every player who has the Spirit out (every viewer: the state is synced). See {@link GhostRiderRender}. */
 public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -28,7 +27,7 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		GhostRiderChainRenderer.captureHand(pose, player, getParentModel()); // v0.18.11: where the chain starts this frame (any form)
 		GhostRiderGun.renderHeld(pose, buffers, player, getParentModel(), partialTick);
 		GhostRiderRender.Anim anim = GhostRiderRender.anim(player, partialTick);
-		chain(pose, buffers, light, player, anim, ageInTicks, partialTick);
+		chain(pose, buffers, player, anim, ageInTicks, partialTick);
 		if (!anim.anything()) {
 			return;
 		}
@@ -41,19 +40,22 @@ public class GhostRiderLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	}
 
 	/**
-	 * v0.18.11 (user): the chain round his torso, in every form (as a human he has its moves too: cold iron, under a chestplate if he wears one).
-	 * It heats up as the fire takes him and goes cold as it leaves.
+	 * v0.18.11 (user): the chain round the Spirit's torso. A human has none: {@link GhostRiderChainWear#there} forges it as he changes and burns
+	 * it away as he changes back.
 	 */
-	private void chain(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, GhostRiderRender.Anim anim, float ageInTicks, float partial) {
+	private void chain(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, GhostRiderRender.Anim anim, float ageInTicks, float partial) {
 		GhostRiderState s = GhostRiderMotion.state(player);
-		if (s == null || player.isInvisible() || player.isSpectator() || s.pillarUntil > 0L || !s.transformed && !anim.anything() && !player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+		if (s == null || player.isInvisible() || player.isSpectator() || s.pillarUntil > 0L) {
 			return;
 		}
-		float ember = anim.settled() ? s.transformed ? 1f : 0f : s.halfShift ? 1f : anim.back() ? 1f - GhostRiderFlames.smooth(anim.age() / 24f)
-				: GhostRiderFlames.smooth((anim.age() - 10f) / 40f);
-		// what it lies on: the leather is skin tight, his own jacket (human, Half Spirit) stands off a little
+		double now = player.level().getGameTime() + (double) partial;
+		float there = GhostRiderChainWear.there(s, now);
+		if (there <= 0f) {
+			return;
+		}
+		// what it lies on: the leather is skin tight, his own jacket (the Half Spirit) stands off a little
 		float cloth = anim.wrap() >= 1f ? 0.06f : 0.25f;
-		GhostRiderWornChain.worn(pose, buffers, player, getParentModel(), GhostRiderChainWear.out(s, player.level().getGameTime() + (double) partial), ember, GhostRider.blue(player),
-				ageInTicks, partial, light, cloth);
+		GhostRiderWornChain.worn(pose, buffers, player, getParentModel(), GhostRiderChainWear.out(s, now), there, GhostRider.blue(player),
+				ageInTicks, partial, cloth);
 	}
 }
