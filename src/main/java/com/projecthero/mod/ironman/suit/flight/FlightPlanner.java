@@ -127,6 +127,8 @@ final class FlightPlanner {
 	private int fruitless;
 	/** Under a roof: a long look found no way that brings the parts nearer, so they feel their way from dead end to dead end until this near. */
 	private double lost = -1;
+	/** The player's side was asked from here already (and goes on for ever too). */
+	private boolean askedNear;
 	/** Under a roof the parts only set off along an unfinished way that ends this much nearer. */
 	private static final double GAIN = 24;
 	private static final int DEEPER = 40, DEEP_NODES = 6_000_000;
@@ -181,6 +183,7 @@ final class FlightPlanner {
 			epoch++; // gone in a blink (a pearl, a command): their steps no longer lead to them
 			crumbs.clear();
 			lost = -1;
+			askedNear = false;
 			crumbs.add(now);
 			goal = Goal.NONE;
 			gather = null;
@@ -806,10 +809,17 @@ final class FlightPlanner {
 						lost = -1;
 						tried.clear();
 					} else if (lost < 0 && from - to < Math.min(GAIN, from * 0.3)) {
+						if (!askedNear && from < 150) {
+							askedNear = true; // this near, look from their side first: a closed place shows at once there
+							goal = Goal.NONE;
+							return;
+						}
 						if (j.round < DEEPER && r.nodes() < DEEP_NODES && grow(j, now, Vec3.ZERO)) {
 							return;
 						}
 						lost = from;
+					} else {
+						askedNear = false;
 					}
 				}
 				int n = r.status() == PathSearch.Status.EDGE ? p.length : Math.max(1, p.length - 2);
