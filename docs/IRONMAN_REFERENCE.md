@@ -5391,7 +5391,8 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   An arm builds out of the side plates, its hand slams down (14.5), it pushes the chest up off the dog's back, the other plates run into it (back
   and chest, second arm, helmet, legs), it stands 0.85 beside the dog, eyes last. `SentryPet.climbSpot` picks the side: room for the suit and
   for the hand, level ground first, then the dog's right. No room on either side, or a broken suit: plate by plate, as before.
-  Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
+  Every other pet the same way (`DogClimbRig.Pet`, sizes from `PetBody`): off a small one it gets up beside it on the ground; off a mount it pushes
+  itself up from the back and lets itself down. With a rider on it, no room, or no ground beside it (a parrot in the air), plate by plate as before.
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
@@ -5439,7 +5440,7 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   gap before the whole suit is drawn.
 - Called back: in the air they are set down first. An Era III suit called with H goes straight onto its owner (`callSentry(owner, suit, wearer)`, an
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
-- A dog: `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
+- A dog or any other pet (`LentPartsClient`): `PetPlates.from` says which plates fold out of which part. Back to Sentry Mode it climbs off by itself instead; only tap H takes parts.
 
 **Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
