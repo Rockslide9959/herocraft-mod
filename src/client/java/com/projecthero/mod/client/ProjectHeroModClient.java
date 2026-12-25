@@ -296,6 +296,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.IronManTargetScanner.initialize(); // v0.14.26: Iron Man target scanner + Mark III lock
 		com.projecthero.mod.client.ironman.IronManAbilityPose.initialize(); // v0.14.26: Iron Man attack animations
 		com.projecthero.mod.client.ironman.IronManAbilityVisuals.initialize(); // v0.14.26: Iron Man ability models
+		com.projecthero.mod.client.ironman.EraTwoSneakCFx.initialize(); // v0.18.11 (user): the Mk VI-IX Sneak+C attacks
 		com.projecthero.mod.client.ironman.IronManMk9Client.initialize(); // v0.16.7 Era II: Mk IX lava swimming + lava visor
 		com.projecthero.mod.client.ironman.IronManThrusterParticleClient.register(); // v0.16.7 (user): thrust / air-jet puffs
 		com.projecthero.mod.client.ironman.JarvisClient.initialize(); // v0.14.29 agent F: JARVIS voice box + /jarvis
