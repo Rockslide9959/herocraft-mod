@@ -304,7 +304,7 @@ public final class GantryTimeline {
 	/** Where a panel is on its way ({@link #panel}): {outward, up (blocks), tilt (degrees, its inner edge up)}. The whole slab unlocks and lifts first, clear of the tile it slides out over. */
 	public static float[] slab(float k) {
 		float up = smooth(k / 0.3f), out = smooth((k - 0.22f) / 0.68f);
-		return new float[] { 1.03f * out, (SLAB + 0.02f) * up, 4f * up + 10f * smooth((k - 0.4f) / 0.6f) };
+		return new float[] { 1.03f * out, (SLAB + 0.06f) * up, 4f * up + 10f * smooth((k - 0.4f) / 0.6f) };
 	}
 
 	/** How far (0..1) the trays with the suit's parts are up from under the pit's floor: in a swap the old suit goes down and the new one comes up on them. */

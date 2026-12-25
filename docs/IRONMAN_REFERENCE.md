@@ -787,6 +787,21 @@ window, so it can never hide a piece equipped some other way later.
   * **Gotcha:** `IronManGantryBuild` (the texel build) is only used by the other portable forms now; an incomplete set in a gantry
     also goes through the plates.
   * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/gantry_*`; harness `scratchpad/v01811/suitup_harness.js`.
+* **v0.18.11 round 2** (user: "the arms bend the wrong way inside the player. Slow the whole thing down a bit ... more of the floor opens up for
+  arms to come out of and pieces to be grabbed from the open floor ... how the floor opens to match how it opens in the movie"). Where it differs
+  from the notes above, this holds.
+  * **Arms:** all posing is in common code, `gantry.GantryArms` (renderer and test use the same). Cause of the bend: the elbow's pole was worked
+    out each frame from the target back to the mast, so it swung through the wearer as the target passed him. Now each arm has one fixed
+    pole (side arms out, rear arm up, front arm forward) and arcs round him between jobs. `GantryArms.clearance` = distance from the links to his
+    suited body; worst 0.034 blocks (side arms), 0.045 (rear), 0.2 (front), walk-off 0.049. Test: `theArmsNeverBendIntoTheWearer`.
+  * **Length:** on 225 ticks (Hydro 253), off 194 (220); lead-in and outro 44.
+  * **Pit:** all 8 tiles round the lift open (`GantryTimeline.RING`, `panel(i, t, plan)`, 1.6 ticks apart). A panel is a whole slab:
+    unlocks and lifts, slides out a block, stands tilted (`slab(k)`); closing is the reverse, each dropping flush with a clunk. In the film the
+    closing panels slide in level and then drop; the tilt is from its workshop shots. The open block model is only the pit's bottom plate.
+    Taking off, the front panel shuts first so he can step out onto it. The walk-off strip's tiles use the same panel, going right and left in turn.
+  * **Parts in the pit:** pieces whose real stacks are in the floor are drawn by an armour stand (`be.pitStand`, client only) at the wearer's
+    place with `IronManPlates.stand = IronManGantryPlates.standing`, i.e. the same choreography, so nothing jumps when the stack moves onto him.
+    `GantryTimeline.carry` never returns null now; `stowed` = on its tray (`TRAYS`, `PARK`). The arm rings and sleeves stand there too.
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the

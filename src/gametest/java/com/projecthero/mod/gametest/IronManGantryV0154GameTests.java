@@ -683,7 +683,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.assertTrue(GantryTimeline.hatch(0, full) == 0f && GantryTimeline.hatch(full.total() / 2f, full) == 1f, "the panels open and shut");
 		for (int i = 0; i < GantryTimeline.RING.length; i++) {
 			h.assertTrue(GantryTimeline.panel(i, full.total() / 2f, full) == 1f && GantryTimeline.panel(i, full.total() - GantryTimeline.HATCH_FROM, full) == 0f
-					&& (i == 0 || GantryTimeline.panel(i, 12f, full) < GantryTimeline.panel(i - 1, 12f, full)), "panel " + i + " goes after the one before it");
+					&& (i == 0 || GantryTimeline.panel(i, 15f, full) < GantryTimeline.panel(i - 1, 15f, full)), "panel " + i + " goes after the one before it");
 		}
 		// he steps out of the boots only once the lift is down, onto a shut front hatch; in a swap he stays up
 		float stepping = off.out() + GantryTimeline.OUT_STEP + 1;
