@@ -4569,7 +4569,7 @@ how far you are from the suit ..."
 * **Slower** (`MicroRepeaterSchedule`): step-off 24 -> 36 ticks (walk 14 -> 22), arrival gap 5 -> 9, latch 3 -> 5, unfold 15 -> 28, visible
   flight 16 + 0.6 / block in 24..56 (was 10 + 0.5 in 14..30). A suit next to you takes ~10 s.
 * **Source kinds** (`State.kind`): `KIND_PLATFORM` (walks off its pad), `KIND_SENTRY` (a standing sentry powers up -- small lift and
-  shiver -- and comes apart where it stands), `KIND_FAR` (more than 64 blocks, or not entity-ticking: the parts travel unseen for
+  shiver -- and comes apart where it stands; since v0.18.11 piece by piece, see "Real flight of called armour"), `KIND_FAR` (more than 64 blocks, or not entity-ticking: the parts travel unseen for
   `travelTicks` = 0.45 / block beyond the 28-block far origin, at most 600 = 30 s, then come in from the source's bearing). The State
   codec gained `kind` / `travel` (optional, so an old saved call still loads); `stepOff()` is now `kind != FAR`.
 * **Unloaded platforms** with the repeaters on skip the old courier travel wait: `callFromPlatform` loads the pad through
@@ -5380,7 +5380,8 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
   (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
   Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
-  after round, loading only the chunks the cave really runs into, up to 20 chunks each way. After finding nothing that rests 30 s unless the player
+  after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
+  Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
   moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
 - **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
@@ -5392,7 +5393,7 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   only refusals say something.
 - **Safeguard**: a part that is lost for 300 ticks, gets no further for 500, or is buried turns up beside another flying part; the only hop there is, never used by a whole suit. It is logged
   (`suit flight:`) and counted in `SuitFlight.report()`.
-- **Tests**: `scratchpad/v01811/suit_flight`: `pure/` (path search alone), `trials.java.txt` + `server.js` (calls in natural terrain on headless servers), `sum.js`.
+- **Tests**: `scratchpad/v01811/suit_flight`: `pure/` (path search alone, against a plain flood fill; `grow` = land that turns up bit by bit), `trials.java.txt` + `server.js` (calls in natural terrain on headless servers), `sum.js`.
 
 ### Sentry Age wheel weapons (v0.18.11)
 

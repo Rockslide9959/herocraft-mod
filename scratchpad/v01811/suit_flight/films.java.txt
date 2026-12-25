@@ -70,7 +70,11 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		if (rec != null && !everyFrame && mc.level != null) Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), mc.getMainRenderTarget(), m -> { });
 		synchronized (TICK) { ticks++; TICK.notifyAll(); }
 	}
+	static volatile long srv;
+	/** Wait until the server keeps up (other programs may be busy): two seconds of ticks in two seconds. */
+	static void calm() throws Exception { for (int i = 0; i < 60; i++) { long a = srv, t = System.nanoTime(); while (srv < a + 40) Thread.sleep(5); long ms = (System.nanoTime() - t) / 1_000_000; if (ms > 1900 && ms < 2150) return; } say("never calm"); }
 	static void server(MinecraftServer s) {
+		srv++;
 		ServerPlayer p = fake != null ? fake : s.getPlayerList().getPlayers().isEmpty() ? null : s.getPlayerList().getPlayers().get(0);
 		if (fake != null) { fake.setOnGround(true); MicroRepeaterCall.tick(fake); }
 		SuitFlight f = p == null ? null : MicroRepeaterCall.flight(p);
@@ -163,6 +167,8 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		BlockPos[] at = new BlockPos[2];
 		sv(p -> { ServerLevel l = p.serverLevel(); at[0] = dry(l, 300, 300); at[1] = dry(l, 300 + 620, 300 + 260); FakePlayer f = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, 1), "sf")); f.setGameMode(GameType.SURVIVAL); tony(f); f.moveTo(at[0].getX() + 0.5, at[0].getY(), at[0].getZ() + 0.5, 0, 0); rack(f, l, at[1], "mark_vii"); p.setGameMode(GameType.SPECTATOR); fake = f; for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) l.setChunkForced((at[0].getX() >> 4) + x, (at[0].getZ() >> 4) + z, true); return null; });
 		go(at[1].above(6), 0); view(true, true); ticks(60);
+		for (double k = 0; k <= 1; k += 0.02) { double q = k; sv(p -> { for (int i = -2; i <= 2; i++) p.serverLevel().getChunk((int) (at[1].getX() + (at[0].getX() - at[1].getX()) * q) / 16 + i, (int) (at[1].getZ() + (at[0].getZ() - at[1].getZ()) * q) / 16 - i); return null; }); }
+		calm();
 		sv(p -> { boolean ok = MicroRepeaterCall.start(fake, IronManSuits.byId("mark_vii"), (IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(at[1])); say("far call started " + ok + " " + at[0] + " <- " + at[1]); return null; });
 		aim(at[1].getX() + 5, at[1].getY() + 3, at[1].getZ() - 7, at[1].getX() + 0.5, at[1].getY() + 1.2, at[1].getZ() + 0.5); record("far");
 		ticks(26); until(600, () -> now != null); chase(7, 1.8); boolean ok = until(900, () -> { SuitFlight f = MicroRepeaterCall.flight(fake); return f == null && now == null || f != null && f.near(3); }); ticks(20); rec = null; say("far there " + ok + " frames " + frame);
@@ -192,7 +198,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		BlockPos[] at = new BlockPos[2];
 		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 600, 420); at[1] = dry(l, 640, 440); p.teleportTo(l, at[1].getX() + 0.5, at[1].getY(), at[1].getZ() + 0.5, 0, 0); sentry(p, "mark_6"); home = null; return null; });
 		ticks(30); sv(p -> { IronManSentryEntity.deploy(p).finishEjectForTests(); return null; }); ticks(20); go(at[0], 0); view(true, true); camPose = new double[] { 1.6, 1.5, 2.9, 150, 12 };
-		sv(p -> { p.teleportTo(p.serverLevel(), at[0].getX() + 0.5, at[0].getY() + 150, at[0].getZ() + 0.5, 0f, 0f); return null; }); ticks(6); pressC(); if (st() == null) pick("mark_6"); record("boots");
+		calm(); sv(p -> { p.teleportTo(p.serverLevel(), at[0].getX() + 0.5, at[0].getY() + 150, at[0].getZ() + 0.5, 0f, 0f); return null; }); ticks(6); pressC(); if (st() == null) pick("mark_6"); record("boots");
 		String was = ""; for (int i = 0; i < 260 && st() != null && !st().allOn(); i++) { var s = st(); var me = Minecraft.getInstance().player; String is = "boots " + s.on(Part.RIGHT_BOOT) + s.on(Part.LEFT_BOOT) + " gauntlets R" + s.on(Part.RIGHT_GAUNTLET) + " L" + s.on(Part.LEFT_GAUNTLET) + " palm R" + MicroRepeaterCall.palmOn(me, true) + " L" + MicroRepeaterCall.palmOn(me, false) + " vy " + (Math.abs(me.getDeltaMovement().y) < 0.12 ? "hover" : "moving"); if (!is.equals(was)) say("frame " + frame + " " + (was = is)); ticks(1); }
 		ticks(10); rec = null; say("boots done items " + sv(SuitFlightHarness::items) + " height left " + (Minecraft.getInstance().player.getY() - at[0].getY()));
 	}
