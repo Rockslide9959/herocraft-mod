@@ -72,8 +72,10 @@ public final class WorkshopRenderer {
 		// never the Hulkbuster's own pieces on the pilot (a tick early / late over the network), nor a helmet over the lens
 		NonNullList<ItemStack> armour = p.getInventory().armor;
 		ItemStack[] was = armour.toArray(ItemStack[]::new);
+		float body = p.yBodyRot, bodyO = p.yBodyRotO;
 		nested = true;
 		try {
+			p.yBodyRot = p.yBodyRotO = WorkshopView.yaw(p, partial, body); // the way the pod holds them, wherever they look
 			for (int i = 0; i < was.length; i++) {
 				if (inside && i == HEAD_SLOT || was[i].getItem() instanceof IronManArmorItem a && HulkbusterParts.SUIT_ID.equals(a.suitId())) {
 					armour.set(i, ItemStack.EMPTY);
@@ -84,6 +86,8 @@ public final class WorkshopRenderer {
 			for (int i = 0; i < was.length; i++) {
 				armour.set(i, was[i]);
 			}
+			p.yBodyRot = body;
+			p.yBodyRotO = bodyO;
 			nested = false;
 		}
 		return true;
@@ -117,7 +121,7 @@ public final class WorkshopRenderer {
 		t = Math.min(t, track.length);
 		Entity e = pod.level().getEntity(pod.targetId());
 		boolean own = e != null && ownEyes(e) && w.holds(t);
-		if (own && e instanceof AbstractClientPlayer p && !WorkshopView.shut(w, t)) {
+		if (own && e instanceof AbstractClientPlayer p && !WorkshopView.shut(w, t) && !WorkshopView.turning(w)) {
 			pilotFromInside(p, partial, pose, buffers, light);
 		}
 		boolean suit = w.up() ? !w.released : t <= track.end;

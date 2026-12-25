@@ -35,6 +35,9 @@ public final class WorkshopView {
 	/** The finished suit's picture is held at most this long for the worn suit's size to arrive. */
 	private static final double HOLD_TICKS = 10.0;
 	private static final float THIRD_PERSON_TICKS = 14f;
+	/** The pod had to come from another side: the view is brought round to face out of it, over this long. */
+	private static final int TURN_TICKS = 16;
+	private static final float TURN_FROM = 20f;
 
 	/** One suit-up or take-off being watched. */
 	static final class Watch {
@@ -44,6 +47,8 @@ public final class WorkshopView {
 		private float heard;
 		/** Suit-up: the worn suit has taken over. */
 		boolean released;
+		private int age;
+		private float turn;
 		/** Blocks of air over the pilot (dust falls out of the ceiling the pod comes through); -1 = open sky. */
 		final float ceiling;
 
@@ -172,9 +177,29 @@ public final class WorkshopView {
 			}
 			if (e instanceof Player p && w.holds(t)) {
 				p.yBodyRot = p.yBodyRotO = w.pod.buildYaw();
+				if (p == mc.player) {
+					bringRound(w, p);
+				}
 			}
 			beats(mc, w, t);
 		}
+	}
+
+	/** Their view is still coming round: their own arms would only sweep across it. */
+	static boolean turning(Watch w) {
+		return w.turn != 0f && w.age <= TURN_TICKS;
+	}
+
+	/** Away from the wall it found behind them: they look the way they will step out. After that the view is theirs again. */
+	private static void bringRound(Watch w, Player p) {
+		if (w.age == 0) {
+			float off = Mth.wrapDegrees(w.pod.buildYaw() - p.getYRot());
+			w.turn = Math.abs(off) > TURN_FROM ? off : 0f;
+		}
+		if (w.age < TURN_TICKS && w.turn != 0f) {
+			p.setYRot(p.getYRot() + w.turn * (ease(w.age + 1, 0, TURN_TICKS) - ease(w.age, 0, TURN_TICKS)));
+		}
+		w.age++;
 	}
 
 	/** Sounds and shakes whose moment has come. */
@@ -216,6 +241,11 @@ public final class WorkshopView {
 	static float @Nullable [] pilot(Entity p, float partial) {
 		Watch w = holding(p, partial);
 		return w == null || shut(w, w.time(partial)) ? null : w.track().pilot(WorkshopClip.PILOT, w.time(partial));
+	}
+
+	static float yaw(Entity p, float partial, float otherwise) {
+		Watch w = holding(p, partial);
+		return w == null ? otherwise : w.pod.buildYaw();
 	}
 
 	static boolean shut(Watch w, float t) {
