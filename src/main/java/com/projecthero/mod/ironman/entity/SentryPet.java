@@ -151,7 +151,7 @@ final class SentryPet {
 	}
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
-		if (owner == null || suit.tripShutIn() || suit.distanceTo(pet) > SentryLend.RANGE * 2) {
+		if (owner == null || suit.tripShutIn()) {
 			if (owner != null) {
 				SentryLend.say(owner, ChatFormatting.RED, "cant_reach", pet.getDisplayName());
 			}

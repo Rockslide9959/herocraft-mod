@@ -708,6 +708,83 @@ public final class PetArmourFilm implements ClientModInitializer {
 		at(475, PetArmourFilm::done);
 	}
 
+	/** Somebody else flies a mount; the player here only watches: what a second player sees. Their own client would move it, so here the server does. */
+	private static void watch() {
+		String k = kinds[0];
+		ServerPlayer[] pilot = { null };
+		IronManSentryEntity[] suit = { null };
+		at(2, () -> server(p -> {
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Pilot"), false);
+			ServerPlayer o = new ServerPlayer(p.getServer(), p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+			var line = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(line);
+			p.getServer().getPlayerList().placeNewPlayer(line, o, cookie);
+			o.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			o.setInvulnerable(true);
+			o.moveTo(b(2, 0, -4).x, base.getY(), b(2, 0, -4).z, 0f, 0f);
+			pilot[0] = o;
+			LivingEntity e = pet(o, k, 0, -6, true);
+			PETS.put(k, e);
+			suit[0] = suit(o, suits[0], 3, -7);
+			for (int i = 0; i < 4; i++) {
+				o.setItemSlot(SLOTS[i], ItemStack.EMPTY);
+			}
+			lend(suit[0], e);
+			p.setInvulnerable(true);
+		}));
+		at(4, () -> {
+			camPos = b(-9, 2.5, 4);
+			camLook = b(0, 1.5, -5);
+		});
+		at(200, () -> server(p -> {
+			PETS.get(k).setYRot(0f);
+			System.out.println("[PETFILM] pilot mounts " + pilot[0].startRiding(PETS.get(k), true) + " suit " + suit[0].stepKind());
+		}));
+		at(214, () -> {
+			camPos = camLook = null;
+			follow = () -> {
+				Entity e = Minecraft.getInstance().level.getEntity(PETS.get(k).getId());
+				if (e == null) { // out of sight of the watcher
+					return new Vec3[] { b(-9, 2.5, 4), b(0, 1.5, -5) };
+				}
+				Vec3 look = e.getPosition(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.2, 0), eye = b(-9, 2.5, 4);
+				Vec3 d = look.subtract(eye);
+				return new Vec3[] { d.length() > 11 ? look.subtract(d.normalize().scale(11)) : eye, look };
+			};
+			rec(k + "_watch");
+		});
+		at(230, () -> server(p -> System.out.println("[PETFILM] pilot takes off " + com.projecthero.mod.ironman.entity.PetFlight.toggle(pilot[0]))));
+		for (int i = 0; i < 170; i++) { // up, round in a wide turn, down again
+			int n = i;
+			at(231 + i, () -> server(p -> {
+				LivingEntity e = PETS.get(k);
+				if (com.projecthero.mod.ironman.entity.PetFlight.state(e) != 1) {
+					return;
+				}
+				float turn = Math.max(0, n - 15) * 4.5f;
+				double speed = Math.min(1.0, Math.max(0, n - 10) / 25.0), up = n < 25 ? 0.22 : n > 130 ? -0.25 : 0;
+				Vec3 fwd = Vec3.directionFromRotation(0f, turn).scale(speed);
+				pilot[0].setYRot(turn);
+				pilot[0].setYHeadRot(turn);
+				double y = Math.max(base.getY(), e.getY() + up);
+				e.absMoveTo(e.getX() + fwd.x, y, e.getZ() + fwd.z, turn, 0f);
+				e.setOnGround(y <= base.getY() + 0.01);
+			}));
+		}
+		for (int i = 240; i < 440; i += 20) {
+			at(i, () -> {
+				Entity e = Minecraft.getInstance().level.getEntity(PETS.get(k).getId());
+				if (e == null) {
+					System.out.println("[PETFILM] watcher lost it");
+					return;
+				}
+				System.out.println("[PETFILM] watcher sees flight " + com.projecthero.mod.ironman.entity.PetFlight.state(e) + " at " + e.position().subtract(b(0, 0, 0)) + " rider " + (e.getFirstPassenger() != null));
+			});
+		}
+		at(430, () -> rec(null));
+		at(435, PetArmourFilm::done);
+	}
+
 	/** What its kind does: sits, flies, rears, kneels. */
 	private static void pose(LivingEntity e) {
 		if (plan.equals("cases")) { // what each may be doing or wearing besides
@@ -789,6 +866,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				case "trip" -> trip();
 				case "suits", "climb" -> suitsInit();
 				case "ride" -> ride();
+				case "watch" -> watch();
 				case "cases" -> looks();
 				case "fly", "eyes" -> fly();
 				case "compare" -> compare();
