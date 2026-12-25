@@ -131,7 +131,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		for (ArmorItem.Type t : TYPES) {
 			h.assertTrue(be.store(new ItemStack(IronManItems.armor(id, t))), "racked " + t.getName());
 		}
-		h.assertTrue(EraThree.SUITS.stream().allMatch(StarkGantry::fits), "the Gantry takes every Era III suit");
+		h.assertTrue(EraThree.SUITS.stream().allMatch(s -> StarkGantry.fits(s) != EraThree.HULKBUSTER.equals(s)), "the Gantry takes every Era III suit but the Hulkbuster V2");
 		h.assertTrue(StarkGantry.beginEquip(p, h.absolutePos(rack)), "the Gantry starts");
 		h.succeedWhen(() -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, id) && !IronManSuitUpManager.inTransition(p), "all four pieces on");

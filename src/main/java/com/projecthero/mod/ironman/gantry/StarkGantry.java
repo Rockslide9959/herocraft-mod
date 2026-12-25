@@ -406,9 +406,19 @@ public final class StarkGantry {
 	 */
 	public static final String HULKBUSTER = "mark_8";
 
-	/** v0.16.7 (user): can the gantry's arms fit / remove {@code suitId}? (Everything but the Hulkbuster.) */
+	/** v0.16.7 (user): can the gantry's arms fit / remove {@code suitId}? (Everything but the Hulkbusters.) */
 	public static boolean fits(String suitId) {
-		return suitId != null && !HULKBUSTER.equals(suitId);
+		return suitId != null && !tooBig(suitId);
+	}
+
+	/** The Hulkbuster I, and since v0.18.11 the Hulkbuster V2 (3.75 blocks): no arm reaches round them. */
+	private static boolean tooBig(String suitId) {
+		return HULKBUSTER.equals(suitId) || com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId);
+	}
+
+	private static String tooBigWhy(String suitId) {
+		return com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId) ? "message.projecthero.gantry.hulkbuster_2"
+				: "message.projecthero.gantry.hulkbuster";
 	}
 
 	/** Why the player can't use the gantry right now (an action-bar message key), or null if they can. */
@@ -416,8 +426,9 @@ public final class StarkGantry {
 		if (!TonyStark.hasPower(player)) {
 			return "message.projecthero.gantry.not_stark";
 		}
-		if (HULKBUSTER.equals(IronManArmor.wornSuitId(player))) {
-			return "message.projecthero.gantry.hulkbuster_worn"; // v0.16.7 (user)
+		if (tooBig(IronManArmor.wornSuitId(player))) {
+			return HULKBUSTER.equals(IronManArmor.wornSuitId(player)) ? "message.projecthero.gantry.hulkbuster_worn" // v0.16.7 (user)
+					: "message.projecthero.gantry.hulkbuster_2_worn";
 		}
 		if (centre == null) {
 			return tileUnder(player) == null ? "message.projecthero.gantry.not_on_floor" : "message.projecthero.gantry.incomplete";
@@ -491,7 +502,7 @@ public final class StarkGantry {
 			}
 		}
 		if (why == null && !fits(fromPack ? packSuit : platform.storedSuitId())) {
-			why = "message.projecthero.gantry.hulkbuster"; // v0.16.7 (user): no gantry suit-up into the Hulkbuster
+			why = tooBigWhy(fromPack ? packSuit : platform.storedSuitId()); // v0.16.7 (user): no gantry suit-up into the Hulkbuster
 		}
 		if (why != null || !(level.getBlockEntity(centre) instanceof StarkGantryFloorBlockEntity be)) {
 			tell(player, why == null ? "message.projecthero.gantry.incomplete" : why, ChatFormatting.GOLD);
@@ -541,7 +552,7 @@ public final class StarkGantry {
 			} else if (next.equals(worn)) {
 				why = "message.projecthero.gantry.swap_same";
 			} else if (!fits(next)) {
-				why = "message.projecthero.gantry.hulkbuster"; // v0.16.7 (user)
+				why = tooBigWhy(next); // v0.16.7 (user)
 			}
 		}
 		if (why != null || !(level.getBlockEntity(centre) instanceof StarkGantryFloorBlockEntity be)) {
@@ -574,7 +585,7 @@ public final class StarkGantry {
 			why = "message.projecthero.ironman.era1.crate_empty";
 		}
 		if (why == null && !fits(suitId)) {
-			why = "message.projecthero.gantry.hulkbuster"; // v0.16.7 (user)
+			why = tooBigWhy(suitId); // v0.16.7 (user)
 		}
 		ServerLevel level = player.serverLevel();
 		if (why != null || !(level.getBlockEntity(centre) instanceof StarkGantryFloorBlockEntity be)) {

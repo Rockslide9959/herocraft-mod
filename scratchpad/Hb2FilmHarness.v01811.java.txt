@@ -557,11 +557,18 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		if (t % 10 == 0) {
 			mc.getToasts().clear();
 		}
+		if (host && t % 20 == 0) { // the watcher stands well out of the picture (a spectator would sink into the void)
+			server(mc, p -> p.server.getPlayerList().getPlayers().stream().filter(o -> o != p).forEach(o -> {
+				if (o.distanceToSqr(base.getX(), base.getY(), base.getZ()) < 300) {
+					o.connection.teleport(base.getX() + 24, base.getY(), base.getZ() + 4, 90f, 0f);
+				}
+			}));
+		}
 		if (host) {
 			if (t == 120) {
 				server(mc, p -> {
 					p.server.setUsesAuthentication(false);
-					System.out.println("[HARNESS] open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.SPECTATOR, false, 25611));
+					System.out.println("[HARNESS] open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.CREATIVE, false, 25611));
 				});
 			}
 			if (mc.getSingleplayerServer().getPlayerCount() < 2 && s0 == 0) {

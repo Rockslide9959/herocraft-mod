@@ -20263,6 +20263,8 @@
   "message.projecthero.ironman.hulkbuster_2.way.east": "east",
   "message.projecthero.ironman.hulkbuster_2.way.west": "west",
   "message.projecthero.ironman.hulkbuster_2.way.above": "above you",
+  "message.projecthero.gantry.hulkbuster_2": "The Hulkbuster V2 is too big for the Gantry. Take it from the Suit Platform and put it on in the open.",
+  "message.projecthero.gantry.hulkbuster_2_worn": "The Hulkbuster V2 is too big for the Gantry. Take it off with Shift+C.",
   "entity.projecthero.iron_man_barrier": "Barrier",
   "entity.projecthero.iron_man_arsenal": "Stark Weapon",
   "message.projecthero.ironman.e3mk11.link_self": "Guardian Link: on you",
