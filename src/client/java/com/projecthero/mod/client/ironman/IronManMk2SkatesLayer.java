@@ -121,7 +121,8 @@ public class IronManMk2SkatesLayer extends RenderLayer<AbstractClientPlayer, Pla
 
 	/** How far out the skates are for {@code player} this frame (0 = folded away). */
 	static float fold(AbstractClientPlayer player, float ageInTicks) {
-		boolean out = !player.isInvisible() && EraOneMk2Moves.SUIT.equals(IronManArmor.wornSuitId(player)) && EraOneMk2Moves.skatesOn(player);
+		boolean out = !player.isInvisible() && EraOneMk2Moves.SUIT.equals(IronManArmor.wornSuitId(player))
+				&& (EraOneMk2Moves.skatesOn(player) || SneakCEraOnePose.spinning(player)); // v0.18.11: the Golden Spin rides on them
 		float[] st = FOLD.computeIfAbsent(player.getId(), k -> new float[] { 0f, ageInTicks });
 		float dt = Mth.clamp(ageInTicks - st[1], 0f, 5f);
 		st[1] = ageInTicks;

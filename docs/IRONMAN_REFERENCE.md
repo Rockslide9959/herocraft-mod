@@ -5381,3 +5381,26 @@ damage, what it does); `IronManArmoury.use` checks and pays. A use that finds no
 
 Suit-ups play sounds cut from the films through `IronManSuitUpSounds`, not the layered vanilla ones in `IronManSounds` (which abilities
 still use). Where each comes from and where it plays: `docs/IRONMAN_SUITUP_SOUNDS.md`.
+
+## v0.18.11 -- Sneak+C attacks, Mk I to Mk V (user)
+
+"You must put more moves on the c key". One attack per suit on Sneak + tap C, through `IronManSneakC` (cooldown, energy and the disabled-suit
+check are done there; the move calls `wentOff` when it goes off). Code: `ability/era1/sneakc/`, one class per move, wired by
+`EraOneSneakC.registerAll`. Tap C and hold C (Reactor Overload) are unchanged.
+
+| Suit | Move | Damage | Cooldown | Energy | Notes |
+|---|---|---|---|---|---|
+| Mk I | Iron Charge | 18 | 9 s | 20 | 8 blocks after a 0.3 s wind-up, 1.2 blocks either side, once each, stops at walls |
+| Mk II | Golden Spin | 4 x 5 = 20 | 9 s | 20 | 3.5 blocks round, the last turn throws back; the jet skates show for the spin even when Skates are off |
+| Mk III | Shock Burst | 22 / 17 / 12 | 12 s | 25 | 3 arcs within 8 blocks, 2 jumps of up to 5, enemies only, needs a clear line, Slowness III 1 s |
+| Mk IV | Depth Charge | 28 land, 40 water | 12 s | 25 | 4 / 6 blocks, full within 2, half at the edge; 2.5 s fuse or first enemy to touch it after 0.6 s |
+| Mk V | Shock Trap | 20 | 8 s | 15 | 2.5 blocks, stun 2.5 s (bosses: Slowness II 1.5 s), 3 out, 60 s each, never doubled by Ambush |
+
+- What runs over several ticks is an `EraOneSneakC.Run`, one per player; suit off, suit broken, death or log-out ends it.
+- `DepthChargeEntity` breaks blocks on the same rule as the torpedo (`HydroTorpedoEntity.breaksBlocks`) and puts the water back.
+- `ShockTrapEntity.broadcastToPlayer`: the server only sends the trap to its owner and allies, so other clients never know it is there.
+- Neither entity is saved; both go when their owner logs out, dies or changes dimension.
+- Pose ids 600-604 and beam kinds 60-62 live in `EraOneSneakC`. Client: `SneakCEraOnePose / FirstPerson / Visuals`,
+  `SneakCEraOneBodyMixin` (whole-body turn, kneel), `DepthChargeRenderer`, `ShockTrapRenderer`.
+
+**Tests:** `IronManSneakCEraOneGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sneak_c/`.
