@@ -8663,6 +8663,7 @@
   "screen.projecthero.stark_workbench.fill": "Fill",
   "screen.projecthero.stark_workbench.fill_tip": "Put what is needed from your inventory into the machine, and never more than that.",
   "screen.projecthero.stark_workbench.ready": "Ready. Makes all the parts, then builds it: about %s s.",
+  "screen.projecthero.stark_workbench.finished": "Finished! Take it from the gold slots below.",
   "screen.projecthero.stark_workbench.ready_first": "Can start: %s first. Add the red ones while it works.",
   "screen.projecthero.stark_workbench.suit_needs": "Suit needs:",
   "screen.projecthero.stark_workbench.waiting": "Waiting",

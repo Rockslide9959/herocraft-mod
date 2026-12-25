@@ -545,6 +545,10 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			case GRID -> Component.translatable("screen.projecthero.stark_workbench.ready_part", actRecipe.result().getHoverName());
 			default -> why;
 		};
+		boolean done = act == Act.NONE && !firstPieceReady && finishedWaiting();
+		if (done) {
+			text = Component.translatable("screen.projecthero.stark_workbench.finished"); // rather than "materials missing" for a second one
+		}
 		if (text == null) {
 			return;
 		}
@@ -556,8 +560,18 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		g.fill(x0 + 1, top - 2, x0 + w - 1, y0 + h - 1, 0xD0070C12);
 		g.pose().popPose();
 		for (int i = 0; i < n; i++) {
-			small(g, lines.get(i), x0 + 3, top + i * 7, act == Act.NONE ? IronManGui.ORANGE : IronManGui.CYAN);
+			small(g, lines.get(i), x0 + 3, top + i * 7, act == Act.NONE && !done ? IronManGui.ORANGE : IronManGui.CYAN);
 		}
+	}
+
+	/** Is a finished piece of the browsed suit still lying in the output slots? */
+	private boolean finishedWaiting() {
+		for (int slot : StarkFabricatorBlockEntity.OUTPUTS) {
+			if (machine().getItem(slot).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem a && a.suitId().equals(browseSuit)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** A line at three quarters size, above the 3D preview. */
