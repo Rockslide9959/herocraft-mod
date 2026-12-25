@@ -40,6 +40,10 @@ public final class AbilityRouter {
 		if (!pressed && slotNumber == AbilitySlot.SLOT_6.number() && com.projecthero.mod.ironman.suit.EraThreeCall.key(player, false)) {
 			return;
 		}
+		// v0.18.11: a held Iron Man Sneak+C always gets its release, whatever is worn or takes the key by now
+		if (!pressed && slotNumber == AbilitySlot.SLOT_6.number()) {
+			com.projecthero.mod.ironman.ability.IronManSneakC.release(player);
+		}
 		// v0.16.1: an Ultron Hijacker's latch / Prime's Network Override jams ability keys (presses only; releases pass)
 		if (com.projecthero.mod.ultron.UltronJam.blocks(player, slotNumber, pressed)) {
 			return;
