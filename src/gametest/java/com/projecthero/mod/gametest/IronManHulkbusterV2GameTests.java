@@ -194,12 +194,13 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 		h.assertTrue(HulkbusterPlates.of(p).legs() == 1, "a leg is gone");
 		float before = IronManEnergy.integrity(p, ID);
 		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterPlates.swap(p).part() == HulkbusterPlates.LLEG, "a new leg is on its way");
-		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterParts.podCharges(p.getItemBySlot(EquipmentSlot.CHEST), p.level().getGameTime()) == 2, "one at a time, one charge");
+		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterParts.podCharges(p.getItemBySlot(EquipmentSlot.CHEST), p.level().getGameTime()) == 3, "one at a time, and none is used up before it is on");
 		h.onEachTick(() -> HulkbusterPlates.tick(p));
 		h.succeedWhen(() -> {
 			h.assertFalse(HulkbusterPlates.swap(p).active(), "still flying in");
 			HulkbusterPlates.State s = HulkbusterPlates.of(p);
 			h.assertTrue(s.broken() == 0 && near(s.health(HulkbusterPlates.LLEG), HulkbusterPlates.SPARE), "the new leg at half its integrity, not " + s.health(HulkbusterPlates.LLEG));
+			h.assertTrue(HulkbusterParts.podCharges(p.getItemBySlot(EquipmentSlot.CHEST), p.level().getGameTime()) == 2, "one spare used");
 			h.assertTrue(near(IronManEnergy.integrity(p, ID) - before, 200f), "and the suit's integrity is up by as much");
 			leave(h, p);
 		});

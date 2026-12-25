@@ -37,6 +37,8 @@ final class HulkbusterSwapView {
 		long start;
 		double clock;
 		float heard;
+		/** The chest repair: where the wearer stood when each wrecked plate was let go (x, y, z, yaw). */
+		final double[][] fell = new double[HulkbusterRepairView.PLATES.length][];
 	}
 
 	/** What is played: the bones, what they hang on, the clip's stretch. */
@@ -90,6 +92,46 @@ final class HulkbusterSwapView {
 		return Mth.lerp(k, s.from, s.to);
 	}
 
+	// ------------------------------------------------------------------ the chest: mended where it is
+
+	/** Is the repair pod at work on this player's chest? */
+	static boolean mending(Player p) {
+		HulkbusterSwap swap = HulkbusterPlates.swap(p);
+		return swap.active() && swap.part() == HulkbusterPlates.TORSO && HulkbusterPlates.wearing(p);
+	}
+
+	/** Has the mended chest its lights back? */
+	static boolean lit(Player p) {
+		return age(p, HulkbusterPlates.swap(p), 0f) >= HulkbusterRepairClip.chest().beat("lit");
+	}
+
+	/** Degrees the suit rocks under the pod's arms. */
+	static float rock(Player p, float partial) {
+		return mending(p) ? HulkbusterRepairView.rock((float) age(p, HulkbusterPlates.swap(p), partial)) : 0f;
+	}
+
+	static void mend(AbstractClientPlayer p, float partial, Matrix4f base, net.minecraft.client.renderer.MultiBufferSource buffers, int light, boolean inside) {
+		Seen s = SEEN.get(p.getUUID());
+		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		Matrix4f[] fell = new Matrix4f[HulkbusterRepairView.PLATES.length];
+		for (int i = 0; s != null && i < fell.length; i++) {
+			double[] f = s.fell[i];
+			if (f != null) {
+				fell[i] = stood(new Matrix4f(), new Vec3(f[0], f[1], f[2]).subtract(cam), (float) f[3]);
+			}
+		}
+		HulkbusterRepairView.draw(p, (float) age(p, HulkbusterPlates.swap(p), partial), base, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell, inside);
+	}
+
+	/** The suit's own space for a wearer who stands at {@code at} (from the camera), facing {@code yaw}. */
+	private static Matrix4f stood(Matrix4f from, Vec3 at, float yaw) {
+		return from.translate((float) at.x, (float) at.y, (float) at.z).rotateY((180f - yaw) * Mth.DEG_TO_RAD)
+				.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
+	}
+
+	/** From inside only the pod's arms and the plates in them come up into the bottom of the view. */
+	private static final float LIFT = 2f, AHEAD = -4f;
+
 	static void clear() {
 		SEEN.clear();
 	}
@@ -111,6 +153,16 @@ final class HulkbusterSwapView {
 		s.clock += 1.0;
 		double off = mc.level.getGameTime() - swap.start() - s.clock;
 		s.clock += Math.abs(off) > 20 ? off : off * 0.1;
+		if (swap.part() == HulkbusterPlates.TORSO) {
+			HulkbusterRepairView.sounds(p, s.heard, (float) s.clock);
+			s.heard = (float) s.clock;
+			for (int i = 0; i < s.fell.length; i++) {
+				if (s.fell[i] == null && s.clock >= HulkbusterRepairView.LET_GO[i]) {
+					s.fell[i] = new double[] { p.getX(), p.getY(), p.getZ(), p.yBodyRot };
+				}
+			}
+			return;
+		}
 		HulkbusterClip c = HulkbusterClip.get();
 		Stretch st = STRETCHES[swap.part()];
 		float t = clipTime(st, s.clock);
@@ -137,6 +189,12 @@ final class HulkbusterSwapView {
 		Minecraft mc = Minecraft.getInstance();
 		for (AbstractClientPlayer p : mc.level.players()) {
 			HulkbusterSwap swap = HulkbusterPlates.swap(p);
+			if (mending(p) && !p.isInvisible() && HulkbusterBuildRenderer.ownEyes(p)) {
+				Matrix4f base = stood(new Matrix4f(context.matrixStack().last().pose()), p.getPosition(partial).subtract(context.camera().getPosition()), p.getViewYRot(partial))
+						.translate(0f, LIFT, AHEAD);
+				mend(p, partial, base, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), true);
+				continue;
+			}
 			if (!swap.active() || !HulkbusterPlates.wearing(p) || p.isInvisible() || staysOn(swap.part()) || HulkbusterBuildRenderer.ownEyes(p)) {
 				continue;
 			}

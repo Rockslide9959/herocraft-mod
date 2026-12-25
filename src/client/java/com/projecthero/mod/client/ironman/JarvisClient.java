@@ -139,6 +139,12 @@ public final class JarvisClient {
 		Component typed = Component.empty().append(label).append(" ").append(Component.literal(full.substring(0, shown)));
 		Component whole = Component.empty().append(label).append(" ").append(Component.literal(full));
 		int w = Math.min(MAX_W, g.guiWidth() - 16);
+		var card = IronManTargetScanner.cardOnScreen(); // v0.18.11: never over the target panel, beside it instead
+		int beside = card == null ? 0 : card.x() - 10;
+		boolean shift = beside >= 90 && (g.guiWidth() + Math.min(w, font.width(whole) + 9)) / 2 > card.x() - 3;
+		if (shift) {
+			w = Math.min(w, beside);
+		}
 		List<FormattedCharSequence> lines = font.split(typed, w - 8);
 		List<FormattedCharSequence> fullLines = font.split(whole, w - 8); // box sized for the whole line (no jitter)
 		int boxW = 0;
@@ -147,7 +153,7 @@ public final class JarvisClient {
 		}
 		boxW += 9;
 		int boxH = 4 + fullLines.size() * 10;
-		int x = (g.guiWidth() - boxW) / 2;
+		int x = shift ? card.x() - 4 - boxW : (g.guiWidth() - boxW) / 2;
 		// v0.16.7 (user): below the crosshair, just above vanilla's action-bar line (the key boxes moved to the right edge)
 		int floor = g.guiHeight() - 76;
 		int y = Math.max(g.guiHeight() / 2 + 10, floor - boxH);
