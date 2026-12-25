@@ -4,6 +4,8 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"WolfModelAccessor",
+		"AgeableListModelAccessor",
+		"LlamaModelAccessor",
 		"CinematicCameraMixin",
 		"GhostRiderStareCameraMixin",
 		"GhostRiderVictimMixin",
@@ -133,6 +135,8 @@
 		"FirstPersonBodyHeadMixin",
 		"FirstPersonBodyHandsMixin",
 		"FirstPersonBodyGeoArmorMixin",
+		"GeoReplacedOneNameTagMixin",
+		"BigPlayerNameTagMixin",
 		"FirstPersonBodyParticleMixin",
 		"ItemInHandRendererComboMixin",
 		"ItemInHandLayerPowerBatteryMixin",

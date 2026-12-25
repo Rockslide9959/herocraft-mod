@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import org.jetbrains.annotations.Nullable;
 
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.cosmetic.HeroTitles;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -105,22 +106,84 @@ public final class HeroNames {
 		return true;
 	}
 
+	/**
+	 * Mid change back: taken off or turned back at {@code since} (0: never), and the look needs {@code ticks} to go. The same clock each
+	 * power's renderer draws the change from, so the name leaves together with the last of the look.
+	 */
+	private static boolean leaving(Player p, long since, int ticks) {
+		long age = p.level().getGameTime() - since;
+		return since > 0L && age >= 0L && age < ticks;
+	}
+
+	/** Out, or still shrinking and losing the green (the slow way when he was downed). */
+	private static boolean hulkBody(Player p) {
+		var s = p.getAttachedOrElse(ModAttachments.HULK_STATE, null);
+		return s != null && s.hasPower && (s.hulk || leaving(p, s.formChangedAt,
+				s.dying() ? com.projecthero.mod.hulk.HulkConfig.DEATH_REVERT_TICKS : com.projecthero.mod.hulk.HulkConfig.GROWTH_TICKS));
+	}
+
+	/** An animal, or still morphing out of one. */
+	private static boolean animalBody(Player p) {
+		var from = com.projecthero.mod.beastboy.BeastBoy.morphFrom(p);
+		float age = com.projecthero.mod.beastboy.BeastBoy.morphAge(p, 0f);
+		return com.projecthero.mod.beastboy.BeastBoy.morphed(p) || from != null && from != com.projecthero.mod.beastboy.BeastForm.HUMAN
+				&& age >= 0f && age < com.projecthero.mod.beastboy.BeastBoyConfig.MORPH_TICKS;
+	}
+
+	/** Taken over or merged, or the Void suit still fading back into the Sentry's. */
+	private static boolean voidBody(Player p) {
+		var s = com.projecthero.mod.sentry.Sentry.peek(p);
+		return com.projecthero.mod.sentry.Sentry.voidForm(p) || s != null && s.hasPower && com.projecthero.mod.sentry.Sentry.suitWorn(p)
+				&& leaving(p, s.formChangedAt, com.projecthero.mod.sentry.SentryConfig.FORM_FADE_TICKS);
+	}
+
+	/** The Spirit is out, or its fire and leather are still going. */
+	private static boolean riderBody(Player p) {
+		var s = p.getAttachedOrElse(ModAttachments.GHOST_RIDER_STATE, null);
+		return s != null && s.hasPower && (s.transformed || leaving(p, s.formChangeAt, com.projecthero.mod.ghostrider.GhostRiderConfig.REVERT_TICKS));
+	}
+
+	/** The Power Form, or still shrinking out of it (his size comes down a step a tick and the modifier goes with the last one). */
+	private static boolean allMightBody(Player p) {
+		var size = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+		return com.projecthero.mod.allmight.AllMight.isFullPower(p) || com.projecthero.mod.allmight.AllMight.hasPower(p)
+				&& size != null && size.hasModifier(com.projecthero.mod.allmight.AllMight.SCALE_ID);
+	}
+
+	private static boolean pantherSuit(Player p) {
+		var s = com.projecthero.mod.blackpanther.BlackPanther.peek(p);
+		return s != null && s.hasPower && (s.suited || leaving(p, s.suitChangeAt, com.projecthero.mod.blackpanther.BlackPantherConfig.SUIT_DOWN_TICKS));
+	}
+
+	private static boolean beetleSuit(Player p) {
+		var s = p.getAttachedOrElse(ModAttachments.BLUE_BEETLE_STATE, null);
+		return s != null && s.hasPower && (s.suited || leaving(p, s.suitChangeAt, com.projecthero.mod.bluebeetle.BlueBeetleConfig.SUIT_DOWN_TICKS));
+	}
+
+	private static boolean novaSuit(Player p) {
+		var s = p.getAttachedOrElse(ModAttachments.NOVA_STATE, null);
+		return s != null && s.hasPower && (s.suited || leaving(p, s.suitChangeAt, com.projecthero.mod.nova.NovaConfig.SUIT_DOWN_TICKS));
+	}
+
 	static {
+		// A form or suit that takes time to go keeps its name until the last of it has gone, and has it from the moment the change starts.
 		// ---- a whole other body
-		suits("titan", p -> com.projecthero.mod.titanshifter.TitanShifter.phase(p).insideForm()
+		suits("titan", p -> com.projecthero.mod.titanshifter.TitanShifter.phase(p).insideForm() // (until he is out of the nape)
 				? "projecthero.titan_shifter.type." + com.projecthero.mod.titanshifter.TitanShifter.selectedType(p).id : null);
-		suit("hulk", com.projecthero.mod.hulk.Hulk::isHulk); // World Breaker and Gladiator too
-		suit("beast_boy", com.projecthero.mod.beastboy.BeastBoy::morphed);
-		suit("the_void", p -> com.projecthero.mod.sentry.Sentry.inTakeover(p) || com.projecthero.mod.sentry.Sentry.merged(p));
-		suit("ghost_rider", com.projecthero.mod.ghostrider.GhostRider::transformed); // the Half Spirit too
-		suit("shazam", com.projecthero.mod.shazam.Shazam::transformed);
+		suit("hulk", HeroNames::hulkBody); // World Breaker and Gladiator too
+		suit("beast_boy", HeroNames::animalBody);
+		suit("the_void", HeroNames::voidBody);
+		suit("ghost_rider", HeroNames::riderBody); // the Half Spirit too
+		suit("shazam", com.projecthero.mod.shazam.Shazam::transformed); // the bolt changes him in one tick, both ways
 		suits("ranger", p -> {
-			var e = com.projecthero.mod.dinocharge.Rangers.transformed(p) ? com.projecthero.mod.dinocharge.Rangers.energem(p) : null;
+			var s = com.projecthero.mod.dinocharge.Rangers.peek(p);
+			var e = s != null && s.hasPower && (s.transformed || leaving(p, s.formChangeAt, com.projecthero.mod.dinocharge.Rangers.MORPH_TICKS))
+					? com.projecthero.mod.dinocharge.Rangers.energem(p) : null;
 			return e == null || ReleaseGate.hidesHero(e.heroKey) ? null : "projecthero.hero_tier." + e.heroKey;
 		});
-		suit("all_might", com.projecthero.mod.allmight.AllMight::isFullPower);
+		suit("all_might", HeroNames::allMightBody);
 		suit("doctor_fate", p -> com.projecthero.mod.doctorfate.DoctorFate.possessed(p)
-				|| com.projecthero.mod.doctorfate.DoctorFate.helmetShown(p, 0f) > 0.5f);
+				|| com.projecthero.mod.doctorfate.DoctorFate.helmetShown(p, 0f) > 0f);
 
 		// ---- suits worn (every piece of the set)
 		suit("iron_man", p -> { // every Mark and both Hulkbusters, whoever wears it
@@ -131,17 +194,18 @@ public final class HeroNames {
 		});
 		suit("agent_venom", p -> set(p, com.projecthero.mod.symbiote.item.AgentVenomArmorItem.class, FOUR));
 		suit("venom", p -> set(p, com.projecthero.mod.symbiote.item.SymbioteHostArmorItem.class, FOUR)
-				|| com.projecthero.mod.symbiote.monster.SymbioteMonster.isMonster(p));
+				|| com.projecthero.mod.symbiote.monster.SymbioteMonster.inForm(p));
 		suit("spider_man", p -> set(p, com.projecthero.mod.spider.item.SpiderManArmorItem.class, FOUR)); // every suit, the black one too
 		suit("max_steel", com.projecthero.mod.maxsteel.MaxSteel::isTransformed);
 		suit("green_lantern", com.projecthero.mod.greenlantern.GreenLantern::isSuited);
-		suits("moon_knight", p -> !com.projecthero.mod.moonknight.MoonKnight.isTransformed(p) ? null
+		suits("moon_knight", p -> !com.projecthero.mod.moonknight.MoonKnight.isTransformed(p) && !com.projecthero.mod.moonknight.MoonKnightAnim.flag(p,
+				com.projecthero.mod.moonknight.data.MoonKnightAction.FLAG_UNTRANSFORMING) ? null
 				: com.projecthero.mod.moonknight.MoonKnight.alter(p) == com.projecthero.mod.moonknight.MoonKnightAlter.STEVEN
 						? "projecthero.hero_name.mr_knight" : "projecthero.hero_name.moon_knight");
-		suit("black_panther", com.projecthero.mod.blackpanther.BlackPanther::suited);
-		suit("blue_beetle", com.projecthero.mod.bluebeetle.BlueBeetle::suited);
-		suit("nova", com.projecthero.mod.nova.Nova::suited);
-		suit("thor", p -> com.projecthero.mod.thorarmor.ThorArmor.fullSetWorn(p) && !com.projecthero.mod.thorarmor.ThorArmor.isDissolving(p));
+		suit("black_panther", HeroNames::pantherSuit);
+		suit("blue_beetle", HeroNames::beetleSuit);
+		suit("nova", HeroNames::novaSuit);
+		suit("thor", com.projecthero.mod.thorarmor.ThorArmor::fullSetWorn);
 		suit("superman", com.projecthero.mod.kryptonian.SupermanSuit::fullSuitWorn);
 		suit("flash", com.projecthero.mod.flash.FlashSuit::wearsFull);
 		suit("captain_america", p -> set(p, com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.class, FOUR)
@@ -151,7 +215,7 @@ public final class HeroNames {
 		suit("wolverine", p -> set(p, com.projecthero.mod.wolverine.item.WolverineArmorItem.class, FOUR));
 		suit("falcon", com.projecthero.mod.falcon.item.FalconItems::fullSet);
 		suit("punisher", com.projecthero.mod.punisher.PunisherArmorSet::fullSet);
-		suit("sentry", com.projecthero.mod.sentry.Sentry::suitWorn);
+		suit("sentry", p -> com.projecthero.mod.sentry.Sentry.suitWorn(p) || com.projecthero.mod.sentry.SentrySuit.own(p));
 		suit("adam_warlock", p -> !ReleaseGate.hidesHero("adam_warlock") && com.projecthero.mod.adamwarlock.item.AdamWarlockSuitItem.fullSet(p));
 		suit("gambit", p -> !ReleaseGate.hidesHero("gambit") && com.projecthero.mod.gambit.item.GambitSuitItem.fullSet(p));
 		suit("rogue", p -> !ReleaseGate.hidesHero("rogue") && com.projecthero.mod.rogue.RogueItems.fullSet(p));
