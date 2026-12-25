@@ -130,6 +130,10 @@ public final class FarReturn {
 		ticks = 0;
 	}
 
+	public String report() {
+		return phase + " " + ticks + " at " + at + " " + (flight == null ? "no flight yet" : flight.report());
+	}
+
 	public Vec3 pos() {
 		return at;
 	}

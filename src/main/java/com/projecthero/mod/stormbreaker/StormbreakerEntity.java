@@ -322,6 +322,9 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		if (isReturning()) {
 			return;
 		}
+		if (isResting()) { // seen to stay put until its first tick on the way: its land may not be ticking yet
+			this.entityData.set(DATA_GUIDE, this.position().toVector3f());
+		}
 		setResting(false);
 		setReturning(true);
 		this.returnSpeed = RETURN_SPEED_MIN;
@@ -640,6 +643,12 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			return;
 		}
 		if (this.distanceToSqr(x, y, z) < (home.guided() ? 8 * 8 : CORRECTION_TOLERANCE_SQR)) {
+			return;
+		}
+		if (isReturning() && (this.distanceToSqr(x, y, z) > 16 * 16 || !home.clear(this.position(), new Vec3(x, y, z)))) {
+			this.home.clearGuide(); // v0.18.11: far behind, or something solid in between: there at once, never drawn through it
+			this.setPos(x, y, z);
+			this.setOldPosAndRot();
 			return;
 		}
 		super.lerpTo(x, y, z, yRot, xRot, steps);

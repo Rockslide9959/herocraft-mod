@@ -225,7 +225,8 @@ public final class SoloFlight {
 			aim = Math.min(aim, n - 1);
 			while (aim < n - 1 && sweeps-- > 0) { // as far on as it can see
 				boolean sky = route.is(aim, FlightRoute.FREE) && route.is(aim + 1, FlightRoute.FREE) && at.distanceTo(route.at(aim)) < 12;
-				if (!sky && (at.distanceTo(route.at(aim + 1)) > 32 || !air.sweep(at, route.at(aim + 1)))) {
+				// (a leg may be longer than that, a long way down from the clouds say: then from its very start)
+				if (!sky && (at.distanceTo(route.at(aim + 1)) > 32 && at.distanceTo(route.at(aim)) > 0.01 || !air.sweep(at, route.at(aim + 1)))) {
 					break;
 				}
 				aim++;

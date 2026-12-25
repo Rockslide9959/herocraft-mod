@@ -95,6 +95,17 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 		}
 	}
 
+	/** The test server doesn't wait between ticks, but land and searches come from other threads in real time: give them some. */
+	private static void realTime(GameTestHelper h) {
+		h.onEachTick(() -> {
+			try {
+				Thread.sleep(10);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+	}
+
 	/** While it flies, its body is never in a block. */
 	private static void neverInside(GameTestHelper h, MjolnirEntity e) {
 		h.onEachTick(() -> {
@@ -123,6 +134,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_corner", timeoutTicks = 200)
 	public void itGoesRoundAWall(GameTestHelper h) {
 		wall(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(1.5, 2, 1.5));
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 1.5));
 		neverInside(h, e);
@@ -136,6 +148,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_axe", timeoutTicks = 200)
 	public void stormbreakerGoesRoundAWallToo(GameTestHelper h) {
 		wall(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(1.5, 2, 1.5));
 		p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		StormbreakerEntity e = StormbreakerEntity.createReturning(h.getLevel(), p, new ItemStack(ModItems.STORMBREAKER), h.absoluteVec(new Vec3(6.5, 2.5, 1.5)));
@@ -148,6 +161,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_closed", timeoutTicks = 300)
 	public void aClosedRoomKeepsItOutAndCallingAgainLeavesItThere(GameTestHelper h) {
 		room(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
 		neverInside(h, e);
@@ -169,6 +183,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_opens", timeoutTicks = 400)
 	public void itComesInAsSoonAsAWayOpens(GameTestHelper h) {
 		room(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
 		neverInside(h, e);
@@ -186,6 +201,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_death", timeoutTicks = 300)
 	public void deathOnTheWayLeavesItLying(GameTestHelper h) {
 		room(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
 		UUID id = id(p);
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
@@ -201,6 +217,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_logout", timeoutTicks = 300)
 	public void logOutOnTheWayLeavesItLying(GameTestHelper h) {
 		room(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
 		UUID id = id(p);
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
@@ -216,6 +233,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_full", timeoutTicks = 200)
 	public void aFullPackAfterAThrowLeavesItAtHisFeet(GameTestHelper h) {
 		wall(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(1.5, 2, 1.5));
 		UUID id = id(p);
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 1.5));
@@ -234,6 +252,7 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_lent", timeoutTicks = 200)
 	public void aLentHammerComesRoundTheWallToItsBorrower(GameTestHelper h) {
 		wall(h);
+		realTime(h);
 		ServerPlayer p = thor(h, new Vec3(6.5, 2, 5.5));
 		UUID id = id(p);
 		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 1.5));
@@ -256,7 +275,19 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 		MjolnirRegistry.get(h.getLevel()).noteContainer(stack, h.getLevel(), far);
 		h.assertTrue(MjolnirRecall.call(p), "it answers");
 		h.assertTrue(FarReturn.of(id) != null && copies(h, id, p) == 1, "on its way from where it was, one of it");
-		h.succeedWhen(() -> h.assertTrue(p.getMainHandItem().is(ModItems.MJOLNIR) && copies(h, id, p) == 1, "home"));
+		realTime(h);
+		h.succeedWhen(() -> h.assertTrue(p.getMainHandItem().is(ModItems.MJOLNIR) && copies(h, id, p) == 1, "home; " + where(h, id)));
+	}
+
+	/** Where it is and what it is doing, for a failure's message. */
+	private static String where(GameTestHelper h, UUID id) {
+		if (FarReturn.of(id) != null) {
+			return FarReturn.of(id).report();
+		}
+		List<MjolnirEntity> out = new ArrayList<>();
+		h.getLevel().getEntities(EntityTypeTest.forClass(MjolnirEntity.class), e -> id.equals(e.getItem().get(ModDataComponents.HAMMER_ID)), out);
+		return out.isEmpty() ? "nowhere" : out.get(0).getState() + " at " + out.get(0).position() + " "
+				+ (out.get(0).homeFlight().flight() == null ? "no flight" : out.get(0).homeFlight().flight().report());
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_far_logout", timeoutTicks = 900, skyAccess = true)
@@ -267,9 +298,10 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 		p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		MjolnirRegistry.get(h.getLevel()).noteContainer(stack, h.getLevel(), h.absolutePos(new BlockPos(0, 40, 0)).north(600));
 		MjolnirRecall.call(p);
+		realTime(h);
 		h.runAfterDelay(20, () -> h.getLevel().getServer().getPlayerList().remove(p));
 		h.onEachTick(() -> h.assertTrue(copies(h, id) <= 1, "never two"));
 		h.runAfterDelay(25, () -> h.succeedWhen(() -> h.assertTrue(FarReturn.of(id) == null
-				&& MjolnirRegistry.get(h.getLevel()).record(id).orElseThrow().entityId().isPresent(), "it lies in the world, on record")));
+				&& MjolnirRegistry.get(h.getLevel()).record(id).orElseThrow().entityId().isPresent(), "it lies in the world, on record; " + where(h, id))));
 	}
 }

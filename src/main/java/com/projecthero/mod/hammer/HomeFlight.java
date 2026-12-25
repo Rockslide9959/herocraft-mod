@@ -164,6 +164,11 @@ public final class HomeFlight {
 		}
 	}
 
+	/** It was put where the server has it: the places still to come are behind it. */
+	public void clearGuide() {
+		guide.clear();
+	}
+
 	public boolean guided() {
 		return guided;
 	}

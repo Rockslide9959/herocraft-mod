@@ -531,6 +531,14 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 			return;
 		}
 
+		if (getState() == State.RETURNING && (errorSqr > 16 * 16 || !home.clear(this.position(), new Vec3(x, y, z)))) {
+			this.correction = Vec3.ZERO; // v0.18.11: far behind, or something solid in between: there at once, never drawn through it
+			this.correctionTicks = 0;
+			this.home.clearGuide();
+			this.setPos(x, y, z);
+			this.setOldPosAndRot();
+			return;
+		}
 		this.correction = new Vec3(x, y, z).subtract(this.position());
 		this.correctionTicks = CORRECTION_TICKS;
 	}
@@ -981,6 +989,9 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 	public void beginReturn() {
 		if (getState() == State.RETURNING) {
 			return;
+		}
+		if (getState() == State.RESTING) { // seen to stay put until its first tick on the way: its land may not be ticking yet
+			this.entityData.set(DATA_GUIDE, this.position().toVector3f());
 		}
 		setState(State.RETURNING);
 		this.ticksAlive = 0;
