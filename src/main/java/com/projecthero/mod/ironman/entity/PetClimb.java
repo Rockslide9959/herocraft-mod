@@ -8,11 +8,6 @@ package com.projecthero.mod.ironman.entity;
 public final class PetClimb {
 	/** How far beside the dog's middle it gets up. */
 	public static final float BESIDE = 0.85f;
-	/** The same, off any body. */
-	static double beside(PetBody b) {
-		return b == PetBody.WOLF ? BESIDE : b.side() + (b.onBack() ? 0.65 : 0.5);
-	}
-
 	/** The full show, and the quick one. */
 	public static final int TICKS = 47, QUICK_TICKS = 24;
 	/** Moments in it: the hand hits the ground, the helmet is shut, the last plate is home, the eyes light. */
@@ -23,14 +18,42 @@ public final class PetClimb {
 
 	/**
 	 * Where on an animal it happens, in blocks from the middle between its feet: how far beside it the suit stands up, the top of its back, how
-	 * far ahead its shoulders are, and where the hand goes down it gets up on -- on the ground, or (onBack) on the animal's own back.
+	 * far ahead its shoulders are, and where the hand goes down it gets up on -- on the ground, or (onBack) on the animal's own back. {@code out}:
+	 * how much further to the side than on the dog the body is while it is being built. {@code root}: how far beside the middle the arm grows out of
+	 * the animal (0: where it does on the dog), {@code arm}: how big it is before it lifts the body, against the suit's own.
 	 */
-	public record Points(float beside, float back, float shoulderFwd, float handSide, float handFwd, boolean onBack) {
+	public record Points(float beside, float back, float shoulderFwd, float handSide, float handFwd, boolean onBack, float out, float root, float arm) {
+		/** From where the arm grows out to its hand on the ground, sideways and ahead, for one of the suit's own size. */
+		static final float REACH = 0.34f, REACH_FWD = 0.3f;
+
 		/** The one everything in {@code DogClimbRig} is timed and posed on; another animal is its difference from this. */
-		public static final Points DOG = new Points(BESIDE, 0.85f, 0.1f, 0.76f, 0.4f, false);
+		public static final Points DOG = new Points(BESIDE, 0.85f, 0.1f, 0.76f, 0.4f, false, 0f, 0f, 1f);
 
 		public Points scaled(float s) {
-			return s == 1f ? this : new Points(beside * s, back * s, shoulderFwd * s, handSide * s, handFwd * s, onBack);
+			return s == 1f ? this : new Points(beside * s, back * s, shoulderFwd * s, handSide * s, handFwd * s, onBack, out * s, root * s, arm);
+		}
+
+		/** Off body {@code b} at {@code size} times its own numbers. */
+		static Points of(PetBody b, float size) {
+			if (b == PetBody.WOLF) {
+				return DOG.scaled(size);
+			}
+			if (b.onBack()) {
+				return new Points((float) b.climbSide(), (float) b.back(), (float) b.shoulderFwd(), (float) b.handSide(), (float) b.handFwd(), true, 0f, 0f, 1f).scaled(size);
+			}
+			// smaller than a dog: the arm comes out of its side no bigger than it is itself, and grows as it lifts the body
+			float arm = Math.max(0.5f, Math.min(1f, (float) b.back() * size / DOG.back())), root = (float) b.side() * size, fwd = (float) b.shoulderFwd() * size;
+			return new Points((float) b.climbSide() + root - (float) b.side(), (float) b.back() * size, fwd, root + REACH * arm, fwd + REACH_FWD * arm, false, 0f, root, arm);
+		}
+
+		/**
+		 * The same with somebody in the saddle: nothing goes over its back, where they sit. The arm grows out of its flank under their leg and gets
+		 * down to the ground, and the body is built beside it, as low as off a dog.
+		 */
+		static Points ridden(PetBody b, float size) {
+			float flank = (float) b.side() * size;
+			float root = flank - 0.03f, fwd = (float) b.shoulderFwd() * size;
+			return new Points(flank + 0.8f, DOG.back(), fwd, root + REACH, fwd + REACH_FWD, false, flank + 0.2f, root, 1f);
 		}
 	}
 

@@ -5004,7 +5004,8 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: ticks spent in the current {@link #stepKind}. */
 	public float stepAge(float partialTick) {
-		return stepAge + partialTick;
+		// a new step is known (its data comes in between two ticks) before the first tick that counts it: that frame is its very start
+		return stepKind() == stepAgeKind ? stepAge + partialTick : 0f;
 	}
 
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */

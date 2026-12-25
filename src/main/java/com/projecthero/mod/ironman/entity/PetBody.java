@@ -117,7 +117,9 @@ public enum PetBody {
 			if (player instanceof ServerPlayer p && !p.isSpectator() && fedKind(entity) && ((Animal) entity).isFood(p.getItemInHand(hand))) {
 				keep(p, (LivingEntity) entity);
 			}
-			return InteractionResult.PASS;
+			// nobody gets on while a suit is climbing off over its back
+			return entity instanceof LivingEntity pet && of(pet) != null && of(pet).onBack() && !player.isSpectator() && player.getVehicle() != pet && PetClimbs.holds(pet)
+					? InteractionResult.FAIL : InteractionResult.PASS;
 		});
 	}
 
@@ -194,7 +196,7 @@ public enum PetBody {
 
 	/** The same for one getting on or off by itself: close up. */
 	public double climbSide() {
-		return width + (onBack ? 0.65 : 0.5);
+		return width + (onBack ? 0.65 : 0.75);
 	}
 
 	/** The top of its back over its feet, and half the width of its body. */
@@ -215,13 +217,13 @@ public enum PetBody {
 		return emitterForward;
 	}
 
-	/** Where the hand goes that a suit gets up on: on the ground beside it, or ({@link #onBack}) on its back. */
-	public double handSide() {
-		return onBack ? width * 0.55 : this == WOLF ? 0.76 : width + 0.5;
+	/** Where on a mount's back ({@link #onBack}) the hand goes that a suit gets up on. */
+	double handSide() {
+		return width * 0.55;
 	}
 
-	public double handFwd() {
-		return onBack ? mid - 0.25 : this == WOLF ? 0.4 : 0.3;
+	double handFwd() {
+		return mid - 0.25;
 	}
 
 	/** The shoulder emitters of {@code pet}, in the world. */

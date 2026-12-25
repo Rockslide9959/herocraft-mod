@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.projecthero.mod.ironman.entity.PetClimbs;
 import com.projecthero.mod.ironman.entity.PetFlight;
 
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,10 +30,11 @@ public abstract class PetFlightHorseMixin {
 		}
 	}
 
-	/** In the air jump climbs: no jump to charge. */
+	/** In the air jump climbs: no jump to charge; nor while a suit climbs off it. */
 	@Inject(method = "canJump", at = @At("HEAD"), cancellable = true)
 	private void projecthero$petFlightClimbs(CallbackInfoReturnable<Boolean> cir) {
-		if (PetFlight.airborne((AbstractHorse) (Object) this)) {
+		AbstractHorse self = (AbstractHorse) (Object) this;
+		if (PetFlight.airborne(self) || PetClimbs.holds(self)) {
 			cir.setReturnValue(false);
 		}
 	}

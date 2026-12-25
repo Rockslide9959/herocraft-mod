@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * TEMP-HARNESS (not shipped): v0.18.11 pet armour stills and films. node scratchpad/v01811/petarmor/film_harness.js install ; run/petfilm.flag =
- * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
+ * "<absolute out dir>\n<plan>\n<kind,kind,...>\n<suit,suit,...>" ; runClient ; film_harness.js remove. Plans: climb (only the climb off; kind+ride = somebody rides it and holds forward and jump), suits (every animal, on and off; suit+mr = Micro-Repeaters), looks, trip, ride, fly. Closes itself; watchdog 5 minutes.
  */
 public final class PetArmourFilm implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
@@ -82,7 +82,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(PetArmourFilm::tick);
 		Thread dog = new Thread(() -> {
 			try {
-				Thread.sleep(plan.equals("suits") ? 560_000L : 300_000L);
+				Thread.sleep(plan.equals("suits") || plan.equals("climb") ? 560_000L : 300_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -481,6 +481,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 		return mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
 	}
 
+	private static int seen;
 	private static double camNow;
 
 	private static Vec3[] camera() {
@@ -506,6 +507,10 @@ public final class PetArmourFilm implements ClientModInitializer {
 			System.out.println("[PETFILM] late by " + (n - last) + " " + r.getName() + " " + frame);
 		}
 		last = Math.max(last + 1.0 / 3.0, n - 0.33);
+		if (plan.equals("climb") && mc.level.getEntity(filmed.getId()) instanceof IronManSentryEntity c && c.stepKind() != seen) { // the first frame of a step
+			seen = c.stepKind();
+			System.out.println("[PETFILM] frame " + frame + " first of step " + seen + " age " + c.stepAge(mc.getTimer().getGameTimeDeltaPartialTick(false)));
+		}
 		Screenshot.grab(r, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
 		});
 	}
@@ -523,7 +528,13 @@ public final class PetArmourFilm implements ClientModInitializer {
 	private static void stage(int s, String k, String suit) {
 		stage = s;
 		since = 0;
-		rec(String.format("%02d_%s_%s_%d", job, k, suit, s));
+		if (plan.equals("climb") && s < 4) {
+			return;
+		}
+		if (plan.equals("climb") && s == 5) { // one folder an animal
+			return;
+		}
+		rec(plan.equals("climb") ? String.format("%02d_%s", job, kinds[job].replace("+", "_")) : String.format("%02d_%s_%s_%d", job, k, suit, s));
 		System.out.println("[PETFILM] " + k + " stage " + s);
 	}
 
@@ -540,7 +551,8 @@ public final class PetArmourFilm implements ClientModInitializer {
 			}
 			return;
 		}
-		String k = kinds[job], s = suits[job % suits.length].replace("+mr", "");
+		boolean only = plan.equals("climb"), ride = kinds[job].endsWith("+ride");
+		String k = kinds[job].replace("+ride", ""), s = suits[job % suits.length].replace("+mr", "");
 		boolean parts = suits[job % suits.length].endsWith("+mr");
 		boolean mount = k.contains("horse") || k.contains("llama") || k.equals("camel") || k.equals("donkey") || k.equals("mule"), tiny = k.equals("parrot") || k.equals("allay");
 		boolean tall = k.equals("camel");
@@ -570,7 +582,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 						filmed = n;
 					});
 				}
-				if (since == 40) {
+				if (since == 40 && !only) {
 					rate(8f);
 				}
 				if (since == 46) {
@@ -593,6 +605,21 @@ public final class PetArmourFilm implements ClientModInitializer {
 				}
 			}
 			case 3 -> {
+				if (only && since == 10 && ride) {
+					server(p -> {
+						((Mob) animal).setNoAi(false);
+						System.out.println("[PETFILM] mounts " + p.startRiding(animal, true));
+					});
+				}
+				if (only && since == 48) {
+					rate(8f);
+				}
+				if (only && since == 52) {
+					stage(4, k, s); // the frames before it too
+					stage = 3;
+					since = 53;
+					mc.options.keyUp.setDown(ride);
+				}
 				if (since == 40) {
 					want(mount ? tall ? 6.8 : 5.8 : 4.0, 0.95, mount ? 0.8 : 0.5);
 				}
@@ -600,19 +627,34 @@ public final class PetArmourFilm implements ClientModInitializer {
 					server(p -> callBack(filmed));
 				}
 				if (since > 55 && e.stepKind() != IronManSentryEntity.STEP_PET || since > 200) {
-					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind());
+					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind() + " mount at " + animal.position());
+					if (only) {
+						stage = 4;
+						since = 0;
+						return;
+					}
 					stage(4, k, s);
 				}
 			}
 			case 4 -> {
+				if (only && ride) {
+					mc.options.keyJump.setDown(since % 12 > 5);
+					mc.player.setYRot(since * 3f);
+				}
+				if (only && e.stepKind() == IronManSentryEntity.STEP_NONE) {
+					System.out.println("[PETFILM] " + k + " stands, mount at " + animal.position() + " rider " + (mc.player.getVehicle() != null));
+					mc.options.keyUp.setDown(false);
+					mc.options.keyJump.setDown(false);
+				}
 				if (e.stepKind() == IronManSentryEntity.STEP_NONE || since > 200) {
 					want(7.0, 1.1, 0.8);
 					stage(5, k, s);
 				}
 			}
 			default -> {
-				if (since == 45) {
+				if (since == (only ? 8 : 45)) {
 					rec(null);
+					server(ServerPlayer::stopRiding);
 					job++;
 					stage = 0;
 					since = 0;
@@ -740,7 +782,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 		if (t == 60) {
 			switch (plan) {
 				case "trip" -> trip();
-				case "suits" -> suitsInit();
+				case "suits", "climb" -> suitsInit();
 				case "ride" -> ride();
 				case "cases" -> looks();
 				case "fly", "eyes" -> fly();
@@ -748,7 +790,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				default -> looks();
 			}
 		}
-		if (plan.equals("suits")) {
+		if (plan.equals("suits") || plan.equals("climb")) {
 			suitsTick(mc);
 		}
 		List<Runnable> now = AT.remove(t - 60);
@@ -787,7 +829,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 			mc.player.setYRot(yaw);
 			mc.player.setXRot(pitch);
 		}
-		File r = plan.equals("suits") ? null : rec;
+		File r = plan.equals("suits") || plan.equals("climb") ? null : rec;
 		if (r != null) {
 			Screenshot.grab(r, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
 			});
