@@ -64,9 +64,9 @@ public class Preview {
 			float[][] F0={{0,0,0xB8B0A8},{0,0},{0,0},{0,0}};
 			Object[][] fb={{head,-2f,-3f,-2f,6f,6f,4f},{head,-2f,-5f,0f,2f,2f,1f},{head,2f,-5f,0f,2f,2f,1f},{head,-.5f,0f,-5f,3f,3f,4f},{body,-3f,-2f,-3f,6f,9f,6f},{mane,-3f,-3f,-3f,8f,6f,7f},{legs[0],0f,0f,-1f,2f,8f,2f},{legs[1],0f,0f,-1f,2f,8f,2f},{legs[2],0f,0f,-1f,2f,8f,2f},{legs[3],0f,0f,-1f,2f,8f,2f},{tail,0f,0f,-1f,2f,8f,2f}};
 			for(Object[] b:fb){Matrix4f m=new Matrix4f(L).mul((Matrix4f)b[0]);float x=(float)b[1]*P,y=(float)b[2]*P,z=(float)b[3]*P,x1=x+(float)b[4]*P,y1=y+(float)b[5]*P,z1=z+(float)b[6]*P;float[][] v={{x,y,z},{x1,y,z},{x1,y1,z},{x,y1,z},{x,y,z1},{x1,y,z1},{x1,y1,z1},{x,y1,z1}};for(int q=0;q<6;q++)quad(m,new float[][]{v[F[q][0]],v[F[q][1]],v[F[q][2]],v[F[q][3]]},F0,null);}
-			rig.solve(t,left,dogAt,g[0],g[1],g[2],new float[]{0,3,0,-3,0,0});
-			for(DogClimbRig.Piece p:DogClimbRig.PIECES){var ps=DogClimbRig.plates(p,left);int limb=DogClimbRig.limb(p,left);Matrix4f b=new Matrix4f(L).mul(boneOf(ps.get(0),limb));float w=rig.way(p);Matrix4f dm=b;
-				if(w>0){rig.fly(p,ps.get(0).box(),b,DogClimbRig.outside(ps.get(0)));dm=rig.dogSide;cell(rig.suitSide,rig.cell(p));}
+			rig.solve(com.projecthero.mod.ironman.entity.PetClimb.Points.DOG,t,left,dogAt,g[0],g[1],g[2],new float[]{0,3,0,-3,0,0});
+			for(DogClimbRig.Piece p:DogClimbRig.PIECES){var ps=DogClimbRig.Outfit.DOG.plates(p,left);int limb=DogClimbRig.limb(p,left);Matrix4f b=new Matrix4f(L).mul(boneOf(ps.get(0),limb));float w=rig.way(p);Matrix4f dm=b;
+				if(w>0){rig.fly(p,ps.get(0).box(),b,DogClimbRig.Outfit.DOG.outside(ps.get(0)));dm=rig.dogSide;cell(rig.suitSide,rig.cell(p));}
 				if(w<1)for(var pl:ps){var x=pl.box();box(dm,x.x0(),x.y0(),x.z0(),x.x1(),x.y1(),x.z1(),x.u(),x.v(),x.uw(),x.uh(),x.ud(),128,128,dogTex);}}
 			out.setRGB(W*(f%cols),H*(f/cols+vi*((n+cols-1)/cols)),W,H,px,0,W);var gr=out.createGraphics();gr.setColor(java.awt.Color.BLACK);gr.drawString(String.format("t=%.1f",t),W*(f%cols)+6,H*(f/cols+vi*((n+cols-1)/cols))+14);gr.dispose();}
 		ImageIO.write(out,"png",new File(a[1]));System.out.println("pieces "+DogClimbRig.PIECES.size());}

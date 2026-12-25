@@ -5363,6 +5363,10 @@ you, pressing shift+H returns it to sentry mode off the friend"):
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
 - The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
+- CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
+  `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
+- The squad locator bar keeps out of the suit HUD: under the heading strip and boss bars, right of the suit block, shorter or moved aside on a
+  narrow screen (`SquadLocatorBarHud.place`, which reads `IronManHud.topEdge`). The sentry panel starts under the effect icons and that bar.
 
 What Micro-Repeaters change is
 under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
@@ -5383,7 +5387,7 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
+last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
 - Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and
@@ -5395,6 +5399,9 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   itself up from the back and lets itself down. With a rider on it, no room, or no ground beside it (a parrot in the air), plate by plate as before.
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
+  Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
+  difference), `DogClimbRig.Outfit` its plates by part and index. Only the dog is on (`PetClimbs.ready`); another animal needs its layer to call
+  `DogClimbClient.onPet` while `climbing(suit)`, then a look at it in game, then its name in `ready`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:

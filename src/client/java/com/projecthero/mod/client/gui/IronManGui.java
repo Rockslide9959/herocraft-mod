@@ -150,6 +150,15 @@ public final class IronManGui {
 		return w;
 	}
 
+	/** {@code text} as chips, a second one under the first when it is too long for one line. Returns the y under them. */
+	public static int chips(GuiGraphics g, Font font, int x, int y, int maxW, Component text, int color) {
+		for (net.minecraft.network.chat.FormattedText line : font.getSplitter().splitLines(text, maxW - 7, net.minecraft.network.chat.Style.EMPTY)) {
+			chip(g, font, x, y, maxW, line.getString().strip(), color);
+			y += 13;
+		}
+		return y;
+	}
+
 	public static int chipWidth(Font font, String text, int maxW) {
 		return Math.min(maxW, font.width(text) + 7);
 	}

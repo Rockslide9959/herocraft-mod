@@ -43,6 +43,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 
 	private final PetBody kind;
 	private final PetArmorPlates.Table table;
+	private final DogClimbRig.Outfit outfit;
 	private PetArmorRig rig;
 	private M rigged;
 
@@ -50,6 +51,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		super(parent);
 		this.kind = kind;
 		this.table = PetArmorPlates.of(kind);
+		this.outfit = new DogClimbRig.Outfit((name, limb) -> table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals(name) && (limb < 0 || limb(p) == limb)).findFirst().orElseThrow()));
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
@@ -76,7 +78,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		}
 		ResourceLocation[] tex = textures(suit == null ? parts : suit.suitId() + WolfArmorClient.hurt(suit));
 		if (suit != null && DogClimbClient.climbing(suit)) { // v0.18.11: getting up off it by itself
-			DogClimbClient.onDog(pose, buffers, pet, suit, tex, light, partialTick, (at, lead, limb) -> bone(at, lead.bone(), limb, pet, suit, partialTick));
+			DogClimbClient.onPet(pose, buffers, pet, suit, outfit, tex, table.tex(), light, partialTick, (at, lead, limb) -> bone(at, lead.bone(), limb, pet, suit, partialTick));
 			return;
 		}
 		if (pet.isInvisible()) {

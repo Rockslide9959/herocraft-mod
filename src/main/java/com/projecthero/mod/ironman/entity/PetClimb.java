@@ -18,6 +18,19 @@ public final class PetClimb {
 	/** Moments in it: the hand hits the ground, the helmet is shut, the last plate is home, the eyes light. */
 	public static final float SLAM = 14.5f, PUSH = 19f, FACE = 37.5f, WHOLE = 41f, EYES = 43f;
 
+	/**
+	 * Where on an animal it happens, in blocks from the middle between its feet: how far beside it the suit stands up, the top of its back, how
+	 * far ahead its shoulders are, and where the hand goes down it gets up on -- on the ground, or (onBack) on the animal's own back.
+	 */
+	public record Points(float beside, float back, float shoulderFwd, float handSide, float handFwd, boolean onBack) {
+		/** The one everything in {@code DogClimbRig} is timed and posed on; another animal is its difference from this. */
+		public static final Points DOG = new Points(BESIDE, 0.85f, 0.1f, 0.76f, 0.4f, false);
+
+		public Points scaled(float s) {
+			return s == 1f ? this : new Points(beside * s, back * s, shoulderFwd * s, handSide * s, handFwd * s, onBack);
+		}
+	}
+
 	private PetClimb() {
 	}
 
