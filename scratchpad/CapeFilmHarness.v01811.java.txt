@@ -76,17 +76,14 @@ public final class CapeFilmHarness implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(CapeFilmHarness::tick);
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(CapeFilmHarness::pull);
 		WorldRenderEvents.END.register(ctx -> {
-			Minecraft mc = Minecraft.getInstance();
-			if (rec == null || mc.player == null) {
-				return;
+			if (Minecraft.getInstance().options.hideGui) {
+				grab(ctx.tickCounter());
 			}
-			try {
-				times.write(String.format(java.util.Locale.ROOT, "%.4f%n", mc.player.tickCount + (double) ctx.tickCounter().getGameTimeDeltaPartialTick(false)));
-			} catch (java.io.IOException e) {
-				e.printStackTrace();
-			}
-			Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> {
-			});
+		});
+		// with the HUD on (first person) the picture is only whole once the hands and the HUD are drawn
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, delta) -> {
+			g.flush();
+			grab(delta);
 		});
 		Thread wd = new Thread(() -> {
 			try {
@@ -98,6 +95,20 @@ public final class CapeFilmHarness implements ClientModInitializer {
 		}, "capefilm-watchdog");
 		wd.setDaemon(true);
 		wd.start();
+	}
+
+	private static void grab(net.minecraft.client.DeltaTracker delta) {
+		Minecraft mc = Minecraft.getInstance();
+		if (rec == null || mc.player == null) {
+			return;
+		}
+		try {
+			times.write(String.format(java.util.Locale.ROOT, "%.4f%n", mc.player.tickCount + (double) delta.getGameTimeDeltaPartialTick(false)));
+		} catch (java.io.IOException e) {
+			e.printStackTrace();
+		}
+		Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> {
+		});
 	}
 
 	private static void server(Consumer<ServerPlayer> fn) {
@@ -342,6 +353,52 @@ public final class CapeFilmHarness implements ClientModInitializer {
 				240, (Runnable) () -> Minecraft.getInstance().options.keyUse.setDown(false));
 	}
 
+	private static void pressH(int action) {
+		var mc = Minecraft.getInstance();
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), GLFW.GLFW_KEY_H, GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_H), action, 0);
+	}
+
+	/** Moon Knight's suit on and off with an H press. cam null = first person, looking {@code look} degrees down. */
+	private static void suitup(String name, Vec3 cam, float look, int alter) {
+		clip(name, cam, 1.0, 118, () -> {
+			var mc = Minecraft.getInstance();
+			mc.options.setCameraType(cam == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = cam != null;
+			pitch = look;
+			server(p -> {
+				System.out.println("[HARNESS] " + name + " effects " + p.getActiveEffects() + " suited " + com.projecthero.mod.moonknight.MoonKnight.isTransformed(p));
+				p.removeAllEffects();
+				p.setHealth(p.getMaxHealth());
+				var c = com.projecthero.mod.moonknight.MoonKnight.state(p).copy();
+				c.alter = alter;
+				com.projecthero.mod.moonknight.MoonKnight.saveState(p, c);
+				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, look);
+			});
+		}, 10, (Runnable) () -> pressH(1), 11, (Runnable) () -> pressH(0), 45, srv(p -> System.out.println("[HARNESS] " + name + " after H: suited "
+				+ com.projecthero.mod.moonknight.MoonKnight.isTransformed(p) + " effects " + p.getActiveEffects())), 72, (Runnable) () -> pressH(1), 73, (Runnable) () -> pressH(0),
+				110, srv(p -> System.out.println("[HARNESS] " + name + " after 2nd H: chest " + p.getItemBySlot(EquipmentSlot.CHEST))));
+	}
+
+	private static void suitups() {
+		if (!only.startsWith("suitup")) {
+			return;
+		}
+		at(cursor, () -> {
+			cmd("tick rate 4");
+			server(p -> System.out.println("[HARNESS] grant " + com.projecthero.mod.hero.PowerGrants.grantHero(p, "moon_knight", true)));
+		});
+		cursor += 30;
+		Vec3 front = new Vec3(0, 0.35, -3.6);
+		suitup("suitup_front", front, 0, 0);
+		suitup("suitup_quarter", new Vec3(-2.1, 0.8, -2.6), 0, 0);
+		suitup("suitup_back", BACK, 0, 0);
+		suitup("suitup_side", SIDE, 0, 0);
+		suitup("suitup_first_person", null, 0, 0);
+		suitup("suitup_first_person_down", null, 70, 0);
+		suitup("suitup_steven", front, 0, 1);
+		suitup("suitup_jake", front, 0, 2);
+	}
+
 	/** The tight spots, each on its own stage 24 blocks from the last. */
 	private static void spots(String who) {
 		var wall = net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState();
@@ -537,6 +594,7 @@ public final class CapeFilmHarness implements ClientModInitializer {
 		for (String who : new String[] { "shazam", "sentry", "vision", "fate", "raven", "panther", "adam", "moonknight", "gyro" }) {
 			show(who);
 		}
+		suitups();
 		spots("superman");
 		mob("doom", () -> com.projecthero.mod.doctordoom.entity.DoomEntityTypes.DOCTOR_DOOM, 1);
 		mob("mephisto", () -> com.projecthero.mod.hellgate.HellGateEntityTypes.MEPHISTO, 1);
