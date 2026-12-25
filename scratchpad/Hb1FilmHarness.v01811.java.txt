@@ -527,18 +527,93 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 		return d + 4;
 	}
 
+	/** "R" jobs: a real mob with its own AI fights the healthy suit until the wanted part breaks, then the suit strikes it down. Only the luck of WHICH part a hit lands on is steered. */
+	private static Mob foe;
+	private static int foePart = -1;
+	private static float foeLast;
+
+	private static void foeTick(MinecraftServer srv) {
+		if (foe == null || foePart < 0 || srv.getPlayerList().getPlayers().isEmpty()) {
+			return;
+		}
+		ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+		float now = IronManEnergy.integrity(p, suit);
+		if (now != foeLast) {
+			System.out.println("[HARNESS] " + foe.getType().toShortString() + " hit: integrity " + foeLast + " -> " + now);
+			foeLast = now;
+		}
+		int broken = com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p);
+		if (broken != 0) {
+			System.out.println("[HARNESS] broke mask=" + broken + " wanted=" + (1 << foePart) + (broken == 1 << foePart ? " OK" : " WRONG"));
+			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+			foe.hurt(p.damageSources().playerAttack(p), 10000f);
+			foe = null;
+			foePart = -1;
+			return;
+		}
+		foe.setTarget(p);
+		var hit = p.damageSources().mobAttack(foe);
+		var r = net.minecraft.util.RandomSource.create(0);
+		for (long s = p.level().getGameTime() * 100000L, end = s + 60000; s < end; s++) {
+			boolean all = true;
+			for (int skip = 0; skip < 9 && all; skip++) {
+				r.setSeed(s);
+				for (int i = 0; i < skip; i++) {
+					r.nextFloat();
+				}
+				all = com.projecthero.mod.ironman.HulkbusterParts.route(p, hit, r) == foePart;
+			}
+			if (all) {
+				p.getRandom().setSeed(s);
+				return;
+			}
+		}
+	}
+
+	private static void foe(ServerPlayer p, int part) {
+		boolean leg = part >= 4, head = part == 0;
+		EntityType<? extends Mob> type = head ? EntityType.ENDERMAN : leg ? EntityType.SPIDER : EntityType.HUSK;
+		Mob m = type.create(p.serverLevel());
+		double side = part == 3 || part == 5 ? 1 : -1;
+		Vec3 at = b(side * 4.5, 0, part == 1 || head ? -1.6 : -0.6);
+		m.moveTo(at.x, at.y, at.z, side > 0 ? 90f : -90f, 0f);
+		m.setBaby(false);
+		m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(80);
+		m.setPersistenceRequired();
+		p.serverLevel().addFreshEntity(m);
+		MOBS.add(m);
+		foeLast = IronManEnergy.integrity(p, suit);
+		foe = m;
+		foePart = part;
+	}
+
 	/** The right arm wrecked by a hit, then V: thrown off, and the new one docking ("swap:front,fp"). */
-	private static int swap(Minecraft mc, int t, String v) {
+	/** "part-view", e.g. rarm-front; no part = the right arm. */
+	private static int swap(Minecraft mc, int t, String job) {
+		boolean opened = job.endsWith("O"), real = job.endsWith("R"); // the helmet folded back when V is pressed
+		String name = job.substring(job.indexOf('-') + 1), v = opened || real ? name.substring(0, name.length() - 1) : name, pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
+		int part = java.util.List.of("head", "torso", "larm", "rarm", "lleg", "rleg").indexOf(pn);
+		boolean leg = pn.endsWith("leg");
 		at(t, () -> {
 			view(mc, v);
 			if (!v.equals("fp")) {
-				follow = () -> new Vec3[] { b(3.4, 2.7, -6.2), b(0.35, 1.75, 0) };
+				double sx = pn.startsWith("l") ? -1 : 1;
+				boolean side = v.equals("side"), back = v.equals("back");
+				if (pn.equals("torso")) {
+					follow = () -> side ? new Vec3[] { b(5.6, 1.9, -1.2), b(0, 1.4, -1.0) } : back ? new Vec3[] { b(-3.2, 2.6, 4.6), b(0, 1.5, -0.6) } : new Vec3[] { b(3.1, 2.1, -4.7), b(0, 1.5, -0.8) };
+				} else if (pn.equals("head")) {
+					follow = () -> side ? new Vec3[] { b(5.6, 3.1, 0.3), b(0, 2.8, 0.3) } : back ? new Vec3[] { b(-3.0, 3.6, 4.8), b(0, 2.8, 0.3) } : new Vec3[] { b(3.0, 3.0, -4.5), b(0, 2.7, 0.1) };
+				} else {
+					follow = side ? () -> new Vec3[] { b(sx * 2.5, leg ? 1.9 : 2.4, 4.9), b(sx * 0.5, leg ? 1.1 : 1.6, 0) }
+							: () -> new Vec3[] { b(sx * 2.9, 2.4, -5.2), b(sx * 0.55, leg ? 1.2 : 1.6, 0) };
+				}
 				mc.options.fov().set(44);
 			}
 			lockPitch = v.equals("fp") ? 8f : 0f;
 			server(mc, p -> {
 				MOBS.forEach(m -> m.discard());
 				MOBS.clear();
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.class, p.getBoundingBox().inflate(30)).forEach(net.minecraft.world.entity.Entity::discard);
 				put(p, net.minecraft.world.level.block.Blocks.AIR, -12, 0, -12, 12, 16, 12);
 				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -12, -1, -12, 12, -1, 12);
 				home(p);
@@ -549,12 +624,17 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 				wear(p);
 			});
 		});
-		int c = t + 90;
-		at(c - 22, () -> record("swap_" + v, 100000));
-		at(c, () -> server(mc, p -> { // one hard hit: under the first 15% step
+		int c = t + (real ? 180 : 90);
+		at(real ? c - 106 : c - 22, () -> record("swap_" + pn + "_" + name, 100000));
+		if (opened) {
+			at(c - 10, () -> server(mc, p -> System.out.println("[HARNESS] helmet opened " + com.projecthero.mod.ironman.IronManFaceplate.toggle(p))));
+		}
+		if (real) {
+			at(c - 100, () -> server(mc, p -> foe(p, part)));
+		} else at(c, () -> server(mc, p -> { // one hard hit: under the first 15% step
 			float now = IronManEnergy.maxIntegrity(suit), then = now * 0.84f;
 			IronManEnergy.setIntegrity(p, suit, then);
-			int n = com.projecthero.mod.ironman.HulkbusterParts.breakCrossed(p, com.projecthero.mod.ironman.HulkbusterParts.RARM, now, then);
+			int n = com.projecthero.mod.ironman.HulkbusterParts.breakCrossed(p, part, now, then);
 			System.out.println("[HARNESS] broke " + n + " mask=" + com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p));
 		}));
 		at(c + 30, () -> key(mc, AbilitySlot.SLOT_5, false, true));
@@ -618,6 +698,7 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 
 	private static void plan(Minecraft mc) {
 		int t = 0;
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(Hb1FilmHarness::foeTick);
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
