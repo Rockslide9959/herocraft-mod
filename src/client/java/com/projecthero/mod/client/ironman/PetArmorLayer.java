@@ -150,13 +150,15 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 	private void nozzles(PoseStack pose, T pet) {
 		boolean camel = kind == PetBody.CAMEL;
 		float hoof = camel ? 23f : 10.2f;
+		WolfArmorPlates.Plate shoulder = table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals("SHOULDER_L")).findFirst().orElseThrow()).get(0);
 		for (int i = 0; i < 6; i++) {
 			pose.pushPose();
 			for (ModelPart p : rig.chain(i < 4 ? WolfArmorPlates.Bone.LEG : WolfArmorPlates.Bone.BODY, i & 3)) {
 				p.translateAndRotate(pose);
 			}
-			float[] at = table.emitter();
-			float side = (i & 1) == 0 ? -1f : 1f, x = i < 4 ? camel ? 0f : side : side * (Math.abs(at[0]) + 1.2f), y = i < 4 ? hoof : at[1] + 6f, z = i < 4 ? 0f : at[2] + 2f;
+			IronManBoxes.Box b = shoulder.box(); // out of its outer face, low and towards the back
+			float side = (i & 1) == 0 ? -1f : 1f, x = i < 4 ? camel ? 0f : side : side * (b.x1() + 0.1f), y = i < 4 ? hoof : Mth.lerp(0.7f, b.y0(), b.y1()),
+					z = i < 4 ? 0f : b.z1() - 2f;
 			Matrix4f m = pose.last().pose();
 			PetFlightClient.nozzle(pet, i, m.transformPosition(new Vector3f(x / 16f, y / 16f, z / 16f)),
 					m.transformPosition(i < 4 ? new Vector3f(x / 16f, (y + 16f) / 16f, 0f) : new Vector3f((x + side * 5f) / 16f, (y + 10f) / 16f, (z + 10f) / 16f)));
