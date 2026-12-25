@@ -78,6 +78,7 @@ public final class ServerStateReset {
 	 * none of it is persisted state, and everything that owns it re-populates on demand.
 	 */
 	public static void clearAll() {
+		com.projecthero.mod.hammer.FarReturn.clearSessionState(); // v0.18.11: Thor weapons on their way home (hold their level)
 		com.projecthero.mod.dungeon.DungeonReset.clearStatics(); // v0.18.7: a dungeon reset in progress (holds its ServerLevel)
 		com.projecthero.mod.armor.TransformArmourLock.clearSessionState(); // v0.18.2: who was last told their armour is locked (UUIDs)
 		com.projecthero.mod.armor.PowerlessArmour.clearSessionState(); // v0.18.8: who was last told they count as powered (UUIDs)

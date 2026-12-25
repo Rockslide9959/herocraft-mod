@@ -117,6 +117,7 @@
       "com.projecthero.mod.gametest.PyrokinesisHoldGameTests",
       "com.projecthero.mod.gametest.V01415GameTests",
       "com.projecthero.mod.gametest.MjolnirRecallV01416GameTests",
+      "com.projecthero.mod.gametest.MjolnirOpenPathGameTests",
       "com.projecthero.mod.gametest.StormbreakerGameTests",
       "com.projecthero.mod.gametest.BifrostTravelGameTests",
       "com.projecthero.mod.gametest.BifrostChunkLoadGameTests",
