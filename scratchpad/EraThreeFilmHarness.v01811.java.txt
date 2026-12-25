@@ -49,12 +49,14 @@ import org.lwjgl.glfw.GLFW;
 /** TEMP-HARNESS (not shipped). Enabled by run/era3.flag. */
 public final class EraThreeFilmHarness implements ClientModInitializer {
 	public static volatile Vec3 camPos, camLook;
+	public static volatile boolean noCard;
 	public static volatile java.util.function.Supplier<Vec3[]> follow;
 	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly, arsenalOnly;
+	private static String label = "", only = "";
 	private static int slowRate = 2, slowSub = 9;
 	private static String slowAngles = "";
 	private static double slowNext;
@@ -91,12 +93,26 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
+			arsenalOnly = lines.length > 2 && lines[2].trim().equals("arsenal"); // 4th line: "all", "stills" or clip names with commas
+			only = arsenalOnly && lines.length > 3 ? lines[3].trim() : "all";
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
 			out = new File(".");
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(EraThreeFilmHarness::tick);
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, d) -> {
+			if (!label.isEmpty()) {
+				var font = Minecraft.getInstance().font;
+				g.pose().pushPose();
+				g.pose().translate(g.guiWidth() / 2f, 26, 400);
+				g.pose().scale(1.6f, 1.6f, 1f);
+				int w = font.width(label);
+				g.fill(-w / 2 - 5, -4, w / 2 + 5, 12, 0xB0000000);
+				g.drawString(font, label, -w / 2, 0, 0xFFFFFF);
+				g.pose().popPose();
+			}
+		});
 		if (slowOnly) {
 			net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(ctx -> slowFrame(Minecraft.getInstance(), ctx.tickCounter().getGameTimeDeltaPartialTick(true)));
 		}
@@ -146,6 +162,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 
 	private static void record(String name, int max) {
 		File r = new File(out, name);
+		for (int i = 2; r.exists(); i++) {
+			r = new File(out, name + "_" + i);
+		}
 		r.mkdirs();
 		recN = 0;
 		recMax = max;
@@ -1188,34 +1207,60 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			});
 			return;
 		}
-		java.util.Map<String, Vec3[]> cams = new java.util.LinkedHashMap<>();
-		cams.put("behind", new Vec3[] { b(1.3, 2.0, 4.4), b(0, 0.95, 0.4) });
-		cams.put("side", new Vec3[] { b(4.4, 1.5, 0.7), b(0, 0.95, 0.6) });
-		cams.put("three_quarter", new Vec3[] { b(-3.3, 1.9, 2.9), b(0, 0.95, 0.4) });
-		cams.put("close_up", new Vec3[] { b(-1.5, 2.1, 1.9), b(0, 1.4, 0.1) });
-		cams.put("first_person", null);
-		for (var e : cams.entrySet()) {
-			String n = e.getKey();
-			if (!java.util.List.of(slowAngles.split(",")).contains(n)) {
-				continue;
-			}
-			at(t, () -> {
-				mc.options.setCameraType(e.getValue() == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
-				mc.options.fov().set(e.getValue() == null ? 70 : 40);
-				if (e.getValue() != null) {
-					cam(e.getValue()[0], e.getValue()[1]);
+		// the whole set in and out: anim -> cameras; every step in is a real right-click, the step out the real Shift + hold C
+		for (String anim : new String[] { "front_in", "front_out", "back_in" }) {
+			boolean back = anim.equals("back_in");
+			java.util.Map<String, Vec3[]> cams = new java.util.LinkedHashMap<>();
+			cams.put("from_front", new Vec3[] { b(1.1, 1.9, -4.6), b(0, 0.95, back ? 0.4 : -0.4) });
+			cams.put("from_behind", new Vec3[] { b(1.1, 1.9, 4.6), b(0, 0.95, back ? 0.4 : -0.4) });
+			cams.put("three_quarter", back ? new Vec3[] { b(-3.3, 1.9, 2.9), b(0, 0.95, 0.4) } : new Vec3[] { b(-3.3, 1.9, -2.9), b(0, 0.95, -0.4) });
+			cams.put("close_up", back ? new Vec3[] { b(-1.5, 2.1, 1.9), b(0, 1.4, 0.1) } : new Vec3[] { b(-1.5, 2.1, -1.9), b(0, 1.4, -0.1) });
+			cams.put("first_person", null);
+			for (var e : cams.entrySet()) {
+				String n = anim + "_" + e.getKey();
+				if (!slowAngles.equals("all") && !java.util.List.of(slowAngles.split(",")).contains(n) && !java.util.List.of(slowAngles.split(",")).contains(e.getKey())) {
+					continue;
 				}
-			});
-			backSet(mc, t, 0, 1.9);
-			at(t + 84, () -> cmd(mc, "tick rate " + slowRate));
-			at(t + 86, () -> record("in_" + n, 2000));
-			at(t + 88, () -> use(mc));
-			at(t + 154, () -> {
-				rec = null;
-				cmd(mc, "tick rate 20");
-				log(mc, "back " + n);
-			});
-			t += 164;
+				at(t, () -> {
+					mc.options.setCameraType(e.getValue() == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+					mc.options.fov().set(e.getValue() == null ? 70 : 40);
+					if (e.getValue() != null) {
+						cam(e.getValue()[0], e.getValue()[1]);
+					}
+				});
+				if (anim.equals("front_out")) {
+					at(t, () -> server(mc, p -> {
+						for (var x : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+							if (x instanceof IronManSentryEntity) {
+								x.discard();
+							}
+						}
+						wear(p);
+						home(p);
+					}));
+					at(t + 30, () -> key(mc, AbilitySlot.SLOT_6, true, true));
+					at(t + 40, () -> cmd(mc, "tick rate " + slowRate));
+					at(t + 41, () -> record(n, 2000));
+					at(t + 48, () -> key(mc, AbilitySlot.SLOT_6, true, false));
+					at(t + 112, () -> {
+						rec = null;
+						cmd(mc, "tick rate 20");
+						log(mc, n);
+					});
+					t += 118;
+				} else {
+					backSet(mc, t, 0, back ? 1.9 : -1.9);
+					at(t + 84, () -> cmd(mc, "tick rate " + slowRate));
+					at(t + 86, () -> record(n, 2000));
+					at(t + 88, () -> use(mc));
+					at(t + 154, () -> {
+						rec = null;
+						cmd(mc, "tick rate 20");
+						log(mc, n);
+					});
+					t += 158;
+				}
+			}
 		}
 		at(t, () -> {
 			System.out.println("[HARNESS] done");
@@ -1487,6 +1532,281 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static Mob spawn(ServerPlayer p, EntityType<? extends Mob> type, double x, double z, boolean ai) {
+		Mob m = type.create(p.serverLevel());
+		Vec3 at = b(x, 0, z);
+		m.moveTo(at.x, at.y, at.z, 0f, 0f);
+		m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(180);
+		m.setHealth(180f);
+		m.setNoAi(!ai);
+		m.setPersistenceRequired();
+		if (type == EntityType.SKELETON) {
+			m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.BOW));
+			m.setItemSlot(EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+		}
+		p.serverLevel().addFreshEntity(m);
+		if (ai) {
+			m.setTarget(p);
+		}
+		MOBS.add(m);
+		return m;
+	}
+
+	/** One wheel weapon on film, by the real V key: picked first, {@code scene} set up, then V. */
+	private static int weapon(Minecraft mc, int t, String id, String name, int hold, int len, Vec3 cam, Vec3 look, float pitch, boolean first, Consumer<ServerPlayer> scene) {
+		String clip = suit + "_" + id;
+		if (!only.equals("all") && !java.util.Arrays.asList(only.split(",")).contains(id)) {
+			return t;
+		}
+		at(t, () -> {
+			mobs(mc, false);
+			server(mc, p -> {
+				full(p);
+				home(p);
+				TonyStark.state(p).abilityReadyAt.keySet().removeIf(k -> k.startsWith(suit + "/imw_"));
+				System.out.println("[HARNESS] pick " + id + " " + com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, "imw_" + id));
+				scene.accept(p);
+			});
+			lockPitch = pitch;
+			label = name;
+			mc.options.hideGui = false;
+			mc.options.setCameraType(first ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			cam(cam, look);
+		});
+		at(t + 14, () -> record(clip + (first ? "_first_person" : ""), 1000));
+		at(t + 20, () -> {
+			log(mc, id + " before");
+			key(mc, AbilitySlot.SLOT_5, false, true);
+		});
+		at(t + 20 + hold, () -> key(mc, AbilitySlot.SLOT_5, false, false));
+		at(t + 20 + len, () -> {
+			rec = null;
+			label = "";
+			log(mc, id + " after");
+			server(mc, p -> {
+				for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+					if (e instanceof com.projecthero.mod.ironman.entity.BarrierEntity || e instanceof com.projecthero.mod.ironman.entity.ArsenalEntity || e instanceof com.projecthero.mod.ironman.entity.IronManHoloDecoyEntity) {
+						e.discard();
+					}
+				}
+			});
+		});
+		return t + 26 + len;
+	}
+
+	private static boolean wheelSeen;
+
+	private static void wheelShot(Minecraft mc, int t, int w, int h, int scale) {
+		at(t, () -> {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), w, h);
+			mc.options.guiScale().set(scale);
+		});
+		at(t + 4, mc::resizeDisplay);
+		at(t + 6, () -> key(mc, AbilitySlot.SLOT_5, true, true));
+		// the real V hold opened it (logged), and it shuts itself at once: only a finger on the physical key keeps it up. So it is put back each tick
+		at(t + 14, () -> System.out.println("[HARNESS] wheel opened by the key: " + wheelSeen));
+		for (int i = 15; i <= 22; i++) {
+			at(t + i, () -> mc.setScreen(com.projecthero.mod.client.gui.IronManWeaponWheelScreen.armoury(suit)));
+		}
+		at(t + 23, () -> mc.setScreen(null));
+		at(t + 22, () -> shot(mc, suit + "_wheel_" + w + "x" + h + "_scale" + scale));
+		at(t + 24, () -> key(mc, AbilitySlot.SLOT_5, true, false));
+	}
+
+	/** v0.18.11 round 2: the look, the line-up, the ten-weapon wheel at every GUI size, and each suit's own weapons. */
+	private static void planArsenal(Minecraft mc) {
+		noCard = true;
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((c, sc, w, h) -> wheelSeen |= sc instanceof com.projecthero.mod.client.gui.IronManWeaponWheelScreen);
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		server(mc, EraThreeFilmHarness::wear);
+		int t = 2;
+		if (only.equals("all") || only.contains("stills")) {
+			at(t, () -> cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0)));
+			at(t + 34, () -> shot(mc, suit + "_worn_front"));
+			at(t + 35, () -> cam(b(-1.4, 1.8, 2.9), b(0, 1.05, 0)));
+			at(t + 40, () -> shot(mc, suit + "_worn_back"));
+			at(t + 41, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+			at(t + 50, () -> shot(mc, suit + "_first_person"));
+			at(t + 51, () -> {
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0));
+				server(mc, p -> IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit) * 0.15f));
+			});
+			at(t + 60, () -> shot(mc, suit + "_battle_damage"));
+			at(t + 61, () -> server(mc, p -> {
+				full(p);
+				p.serverLevel().setDayTime(18000L);
+			}));
+			at(t + 75, () -> shot(mc, suit + "_night"));
+			at(t + 76, () -> server(mc, p -> p.serverLevel().setDayTime(6000L)));
+			t += 80;
+			wheelShot(mc, t, 1280, 720, 1);
+			wheelShot(mc, t + 30, 1280, 720, 2);
+			wheelShot(mc, t + 60, 1280, 720, 3);
+			wheelShot(mc, t + 90, 1280, 960, 4);
+			at(t + 118, () -> {
+				GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+				mc.options.guiScale().set(2);
+			});
+			at(t + 122, mc::resizeDisplay);
+			t += 126;
+			if (suit.equals("mark_12")) { // the Wraith worn (parked it is invisible), the other three parked beside it
+				at(t, () -> server(mc, p -> {
+					String[] ids = { "mark_11", "mark_14", "mark_15" };
+					double[] x = { -1.7, 1.7, 3.4 };
+					for (int i = 0; i < 3; i++) {
+						suit = ids[i];
+						wear(p);
+						home(p);
+						IronManSentryEntity a = IronManSentryEntity.deploy(p);
+						a.finishEjectForTests();
+						a.setMode(IronManSentryEntity.REGULAR);
+						Vec3 at = b(x[i], 0, 0);
+						a.moveTo(at.x, at.y, at.z, 180f, 0f);
+						a.setYHeadRot(180f);
+						SQUAD.add(a);
+					}
+					suit = "mark_12";
+					wear(p);
+					home(p);
+				}));
+				at(t + 6, () -> {
+					mc.options.hideGui = true;
+					cam(b(0.85, 1.6, -5.4), b(0.85, 1.0, 0));
+				});
+				at(t + 40, () -> shot(mc, "line_up_front"));
+				at(t + 41, () -> cam(b(0.85, 1.6, 5.4), b(0.85, 1.0, 0)));
+				at(t + 46, () -> {
+					shot(mc, "line_up_back");
+					mc.options.hideGui = false;
+					server(mc, p -> {
+						SQUAD.forEach(IronManSentryEntity::discard);
+						SQUAD.clear();
+					});
+				});
+				t += 52;
+			}
+		}
+		Vec3 sideCam = b(8.5, 4, 2), mid = b(0, 1.2, -4), high = b(12, 6.5, 4), far = b(0, 1.2, -7);
+		switch (suit) {
+			case "mark_11" -> {
+				t = weapon(mc, t, "barrier_wall", "Barrier Wall", 2, 130, b(8, 4, 3), b(0, 1.5, -4), 0, false, p -> {
+					spawn(p, EntityType.SKELETON, -2, -13, true);
+					spawn(p, EntityType.SKELETON, 2, -14, true);
+					spawn(p, EntityType.HUSK, 0.5, -10, true);
+				});
+				int w = t;
+				if (only.equals("all") || only.contains("wall_break")) {
+					t = weapon(mc, t, "barrier_wall", "Barrier Wall: it breaks", 2, 70, b(6, 3, 2), b(0, 1.5, -3), 0, false, p -> spawn(p, EntityType.HUSK, 0, -6, false));
+					for (int i = 1; i <= 3; i++) {
+						int n = i;
+						at(w + 30 + i * 10, () -> server(mc, p -> p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.BarrierEntity.class, p.getBoundingBox().inflate(10))
+								.forEach(e -> e.damage(n == 3 ? 200f : 90f, b(n - 2, 1.5 + n * 0.3, -3)))));
+						at(w + 34 + i * 10, () -> shot(mc, "wall_damage_" + n));
+					}
+				}
+				t = weapon(mc, t, "barrier_disc", "Barrier Disc", 2, 60, high, b(0, 1, -7), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -7, false);
+					spawn(p, EntityType.HUSK, 4, -10, false);
+					spawn(p, EntityType.HUSK, -4, -9, false);
+					spawn(p, EntityType.HUSK, -1, -14, false);
+				});
+				t = weapon(mc, t, "barrier_cage", "Barrier Cage", 2, 116, b(6, 3, 1), b(0, 1.2, -5), 0, false, p -> spawn(p, EntityType.HUSK, 0, -6, true));
+				t = weapon(mc, t, "guardian_link", "Guardian Link", 2, 100, b(7, 3.4, 2), b(0, 1, -4), 6, false, p -> {
+					var dog = EntityType.WOLF.create(p.serverLevel());
+					Vec3 at = b(0, 0, -7);
+					dog.moveTo(at.x, at.y, at.z, 0, 0);
+					dog.tame(p);
+					dog.setNoAi(true);
+					p.serverLevel().addFreshEntity(dog);
+					MOBS.add(dog);
+					Mob husk = spawn(p, EntityType.HUSK, 1.5, -10, true);
+					husk.setTarget(dog);
+				});
+				t = weapon(mc, t, "guardian_link", "Guardian Link: on yourself", 2, 60, b(3.6, 2.4, -3.6), b(0, 1.1, 0), 0, false, p -> spawn(p, EntityType.HUSK, 0, -5, true));
+				t = weapon(mc, t, "barrier_wall", "Barrier Wall", 2, 60, sideCam, mid, 0, true, p -> spawn(p, EntityType.SKELETON, 0, -12, true));
+				t = weapon(mc, t, "shoulder_miniguns", "Shoulder Miniguns", 50, 60, b(4, 2.6, 2.4), b(0, 1.2, -3), 2, false, p -> spawn(p, EntityType.HUSK, 0, -8, false));
+			}
+			case "mark_12" -> {
+				t = weapon(mc, t, "smoke_veil", "Smoke Veil", 2, 110, high, b(0, 1, -5), 8, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -8, true);
+					spawn(p, EntityType.HUSK, 2, -10, true);
+				});
+				t = weapon(mc, t, "shock_darts", "Shock Darts", 2, 80, b(6, 3, 1), b(0, 1, -5), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -7, true);
+					spawn(p, EntityType.HUSK, 2.5, -8, true);
+					spawn(p, EntityType.HUSK, -2.5, -8, true);
+				});
+				t = weapon(mc, t, "decoy_drone", "Decoy Drone", 2, 176, b(8, 4, -1), b(0, 1.2, -6), 0, false, p -> {
+					spawn(p, EntityType.HUSK, -2, -14, true);
+					spawn(p, EntityType.HUSK, 2, -14, true);
+				});
+				t = weapon(mc, t, "blades", "Blades", 2, 50, b(2.6, 2, -3), b(0, 1.1, -0.4), 0, false, p -> spawn(p, EntityType.HUSK, 0, -2.4, false));
+				at(t - 40, () -> key(mc, AbilitySlot.SLOT_5, true, true)); // Shift + tap V: the whirl
+				at(t - 38, () -> key(mc, AbilitySlot.SLOT_5, true, false));
+				t = weapon(mc, t, "shock_darts", "Shock Darts", 2, 50, sideCam, mid, 0, true, p -> spawn(p, EntityType.HUSK, 0, -8, false));
+			}
+			case "mark_14" -> {
+				t = weapon(mc, t, "gravity_well", "Gravity Well", 2, 104, b(9, 4.5, -1), b(0, 1.4, -9), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -9, true);
+					spawn(p, EntityType.HUSK, 5, -11, true);
+					spawn(p, EntityType.HUSK, -5, -10, true);
+					spawn(p, EntityType.HUSK, 1, -14, true);
+				});
+				t = weapon(mc, t, "solar_flare", "Solar Flare", 2, 44, high, b(0, 1, -1), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -5, false);
+					spawn(p, EntityType.HUSK, 5, -2, false);
+					spawn(p, EntityType.HUSK, -4, -4, false);
+				});
+				t = weapon(mc, t, "meteor_shot", "Meteor Shot", 2, 60, b(14, 5, -6), b(0, 1.5, -13), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -26, false);
+					spawn(p, EntityType.HUSK, 2, -27, false);
+				});
+				t = weapon(mc, t, "shoulder_miniguns", "Shoulder Miniguns", 50, 60, b(4, 2.6, 2.4), b(0, 1.2, -3), 2, false, p -> spawn(p, EntityType.HUSK, 0, -8, false));
+				t = weapon(mc, t, "solar_flare", "Solar Flare", 2, 44, sideCam, mid, 0, true, p -> spawn(p, EntityType.HUSK, 0, -5, false));
+			}
+			default -> {
+				t = weapon(mc, t, "drone_swarm", "Drone Swarm", 2, 130, b(6, 3.4, 3), b(0, 1.4, -3), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -9, true);
+					spawn(p, EntityType.HUSK, 4, -10, true);
+				});
+				t = weapon(mc, t, "airstrike", "Airstrike: a parked suit", 2, 90, b(15, 7, 2), b(0, 3, -12), 0, false, p -> {
+					suit = "mark_2";
+					wear(p);
+					IronManSentryEntity a = IronManSentryEntity.deploy(p);
+					a.finishEjectForTests();
+					a.setMode(IronManSentryEntity.REGULAR);
+					Vec3 at = b(3, 0, 1);
+					a.moveTo(at.x, at.y, at.z, 180f, 0f);
+					SQUAD.add(a);
+					suit = "mark_15";
+					wear(p);
+					home(p);
+					com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, "imw_airstrike");
+					spawn(p, EntityType.HUSK, 0, -12, false);
+					spawn(p, EntityType.HUSK, 1, -16, false);
+				});
+				at(t - 2, () -> server(mc, p -> {
+					SQUAD.forEach(a -> System.out.println("[HARNESS] back at " + a.position().subtract(b(3, 0, 1)) + " striking=" + a.striking()));
+					SQUAD.forEach(IronManSentryEntity::discard);
+					SQUAD.clear();
+				}));
+				t = weapon(mc, t, "airstrike", "Airstrike: two drones", 2, 64, b(15, 7, 2), b(0, 3, -12), 0, false, p -> {
+					spawn(p, EntityType.HUSK, 0, -12, false);
+					spawn(p, EntityType.HUSK, 1, -16, false);
+				});
+				t = weapon(mc, t, "blades", "Blades", 2, 50, b(2.6, 2, -3), b(0, 1.1, -0.4), 0, false, p -> spawn(p, EntityType.HUSK, 0, -2.4, false));
+				at(t - 40, () -> key(mc, AbilitySlot.SLOT_5, true, true));
+				at(t - 38, () -> key(mc, AbilitySlot.SLOT_5, true, false));
+				t = weapon(mc, t, "drone_swarm", "Drone Swarm", 2, 60, sideCam, mid, 0, true, p -> spawn(p, EntityType.HUSK, 0, -8, false));
+			}
+		}
+		at(t + 10, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	private static void planSentry(Minecraft mc) {
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		server(mc, p -> {
@@ -1745,6 +2065,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (arsenalOnly) {
+				planArsenal(mc);
+				return;
+			}
 			if (backOnly) {
 				planBack(mc);
 				return;
