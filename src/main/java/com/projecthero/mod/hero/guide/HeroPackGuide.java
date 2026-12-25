@@ -1709,6 +1709,8 @@ public final class HeroPackGuide {
 			blank(lines);
 			para(lines, "projecthero.guide.iron_man.recipes");
 			para(lines, "projecthero.guide.iron_man.controls");
+			head(lines, "projecthero.guide.iron_man.h_key"); // v0.18.11 (user): helmet, getting in and out, calling
+			para(lines, "projecthero.guide.iron_man.h_key.body");
 			// v0.16.7 (user): Era I -- the Gantry Age, reactor energy, the emergency eject, the Stark Workbench
 			for (String section : new String[]{"era1", "era1_sneak_c", "era1_energy", "era1_eject", "workbench"}) {
 				head(lines, "projecthero.guide.iron_man." + section);

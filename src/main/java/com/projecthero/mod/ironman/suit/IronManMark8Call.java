@@ -86,8 +86,6 @@ public final class IronManMark8Call {
 		IronManSentryEntity s = IronManSentryEntity.flyIn(player, suit.id(), taken, from, left, integrity);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8f, 1.2f);
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.mark8.inbound",
-				Component.translatable(suit.nameKey()), Math.round(CALL_COST * 100f)).withStyle(ChatFormatting.AQUA), true);
 		return s;
 	}
 

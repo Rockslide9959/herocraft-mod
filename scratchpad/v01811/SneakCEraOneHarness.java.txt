@@ -89,7 +89,7 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 				husk(p, 1.2, 8.0);
 				husk(p, -0.8, 7.2);
 			}),
-			new Shot("mk4_depth_charge_water", "mark_4", 14, 100, new double[] { 11.0, 4.6, 2.0, 0, 2.8, 4.6 }, 30f, p -> {
+			new Shot("mk4_depth_charge_water", "mark_4", 14, 100, new double[] { 4.4, 3.5, 9.6, 0, 1.6, 4.4 }, 30f, p -> {
 				pool(p);
 				husk(p, 2.6, 4.0);
 				husk(p, -2.0, 5.2);
@@ -166,9 +166,13 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 	}
 
 	private static void pool(ServerPlayer p) {
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 400, 0, false, false));
 		// a glass tank five deep, him on a ledge at its lip
 		for (BlockPos b : BlockPos.betweenClosed(base.offset(-6, 0, 1), base.offset(6, 4, 11))) {
 			boolean edge = Math.abs(b.getX() - base.getX()) == 6 || b.getZ() == base.getZ() + 1 || b.getZ() == base.getZ() + 11;
+			if (b.getY() == base.getY() && b.getX() % 2 == 0 && b.getZ() % 2 == 0) {
+				p.serverLevel().setBlock(b.below(), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+			}
 			p.serverLevel().setBlock(b, (edge ? Blocks.GLASS : Blocks.WATER).defaultBlockState(), 2);
 		}
 		for (BlockPos b : BlockPos.betweenClosed(base.offset(-2, 4, -2), base.offset(2, 4, 1))) {
@@ -239,7 +243,7 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 		int go = t + 40;
 		sneakC(mc, go);
 		if (s.name().equals("mk5_shock_trap")) {
-			at(go + 40, () -> server(mc, p -> {
+			at(go + 26, () -> server(mc, p -> {
 				Husk h = husk(p, 0, 4.2);
 				h.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.3);
 				h.setTarget(p);
