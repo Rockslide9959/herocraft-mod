@@ -39,10 +39,12 @@ public final class IronManComicRouter {
 
 	public static void forget(UUID player) {
 		PRESSED.remove(player);
+		IronManSneakC.forget(player);
 	}
 
 	/** Drop every remembered press (the suit shut down) -- held moves get their release so they can let go. */
 	static void releaseAll(ServerPlayer player) {
+		IronManSneakC.release(player);
 		String[] pressed = PRESSED.remove(player.getUUID());
 		if (pressed == null) {
 			return;
@@ -64,16 +66,7 @@ public final class IronManComicRouter {
 			return;
 		}
 		String[] held = PRESSED.computeIfAbsent(player.getUUID(), k -> new String[7]);
-		// v0.16.7 Era I: Shift+C is the emergency eject (hold 3 s), never a move
-		boolean eraOne = com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(suit);
-		// v0.16.7 (user): Era II suits pay energy too (the eject stays Era I's; Era II's Shift+C fold never reaches here)
 		boolean reactor = suit.hasReactor();
-		if (eraOne && slot == 6 && (player.isShiftKeyDown() || held[slot] == null && !pressed)) {
-			if (held[slot] == null) {
-				com.projecthero.mod.ironman.ability.era1.IronManEraOne.ejectKey(player, suit, pressed);
-				return;
-			}
-		}
 		if (!pressed) {
 			String id = held[slot];
 			held[slot] = null;

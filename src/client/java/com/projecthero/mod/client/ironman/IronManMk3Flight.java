@@ -304,16 +304,26 @@ public final class IronManMk3Flight {
 		return Mth.lerp(partial, a, b);
 	}
 
+	/** v0.18.11: on the boot jets alone (a call's gauntlets still on their way) the body rocks to keep its balance. */
+	private static float wobble(Player player, float partial, float rate, float size) {
+		float loose = com.projecthero.mod.ironman.suit.MicroRepeaterCall.unsteady(player);
+		if (loose <= 0f || !player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FLYING, false)) {
+			return 0f;
+		}
+		float t = player.tickCount + partial;
+		return loose * size * (Mth.sin(t * rate) + 0.5f * Mth.sin(t * rate * 2.3f + 1f));
+	}
+
 	/** Body lean (degrees, + = forward), added into {@code FlightPoseHelper#lean}; 0 when not a Mk III flier. */
 	public static float lean(Player player, float partial) {
 		State s = STATES.get(player.getUUID());
-		return s == null ? 0f : lerp(partial, s.leanPrev, s.lean);
+		return s == null ? 0f : lerp(partial, s.leanPrev, s.lean) + wobble(player, partial, 0.17f, 5f);
 	}
 
 	/** Body bank (degrees, + = right side down), applied with the Repulsor Boots roll by {@code PlayerRendererMixin}. */
 	public static float roll(Player player, float partial) {
 		State s = STATES.get(player.getUUID());
-		return s == null ? 0f : lerp(partial, s.rollPrev, s.roll);
+		return s == null ? 0f : lerp(partial, s.rollPrev, s.roll) + wobble(player, partial, 0.23f, 7f);
 	}
 
 	/** The hover bob (blocks), fading with speed. */

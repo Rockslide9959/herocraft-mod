@@ -320,10 +320,8 @@ public class IronManMk6SuitcaseGameTests implements FabricGameTest {
 		int rockets = EraTwoMk6Moves.sentryRockets(p, s.getEyePosition(), new Vec3(1, 0, 0), z);
 		h.assertTrue(rockets == EraTwoMk6Moves.ROCKET_COUNT, "its heavy gun is the Mk VI's Mini Rocket volley (4 x 8)");
 		z.discard();
-		// the unsuited C cycles its mode (the Centurion's controls)
-		int m0 = s.mode();
-		h.assertTrue(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p), "unsuited C reaches the Mk VI sentry");
-		h.assertTrue(s.mode() != m0, "and cycles its mode");
+		// v0.18.11: H calls it (no key cycles its mode any more)
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.hOptions(p).stream().anyMatch(o -> MK6.equals(o.suitId())), "on the hold-H list");
 		s.discard();
 		leave(h, p);
 		h.succeed();

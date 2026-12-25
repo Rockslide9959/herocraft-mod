@@ -31,40 +31,32 @@ public final class AbilityRouter {
 				&& (ThorPowers.isHoldingThorWeapon(player) || ThorPassives.hasPowerOfThor(player));
 	}
 
+	/** No power, suit or machine of any system takes a key press right now. */
+	public static boolean keysLocked(ServerPlayer player) {
+		return com.projecthero.mod.spin.quest.SpinRace.blocksKeys(player) // v0.18.2: racing Gyro
+				|| com.projecthero.mod.mutant.MutantAwakening.active(player) // v0.18.2: the X-Gene is waking up
+				|| com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltStow.stowed(player) // v0.17.2: along for the ride in Cannonbolt's ball
+				|| com.projecthero.mod.cyborg.CyborgOrigin.helpless(player) // v0.17.7: blown apart by the crude Mother Box
+				|| com.projecthero.mod.stand.TimeStop.actionsLocked(player); // v0.17.2: frozen in stopped time (v0.17.4: or speeding through it)
+	}
+
 	public static void handleInput(ServerPlayer player, int slotNumber, boolean pressed) {
 		if (slotNumber < 1 || slotNumber > 8) {
 			return;
 		}
-		// v0.18.11: letting go of a C that began an Iron Man suit call (two or more suits parked) always ends that call, whatever
-		// power or context would take the key now -- its press was the call's
-		if (!pressed && slotNumber == AbilitySlot.SLOT_6.number() && com.projecthero.mod.ironman.suit.EraThreeCall.key(player, false)) {
-			return;
+		// v0.18.11: a held Iron Man Sneak+C always gets its release, whatever is worn or takes the key by now
+		if (!pressed && slotNumber == AbilitySlot.SLOT_6.number()) {
+			com.projecthero.mod.ironman.ability.IronManSneakC.release(player);
 		}
 		// v0.16.1: an Ultron Hijacker's latch / Prime's Network Override jams ability keys (presses only; releases pass)
 		if (com.projecthero.mod.ultron.UltronJam.blocks(player, slotNumber, pressed)) {
 			return;
 		}
-		// v0.18.2: no powers (or machines) while racing Gyro (presses only; releases pass)
-		if (pressed && com.projecthero.mod.spin.quest.SpinRace.blocksKeys(player)) {
-			return;
-		}
-		// v0.18.2: the X-Gene is waking up -- no powers until the scene ends
-		if (pressed && com.projecthero.mod.mutant.MutantAwakening.active(player)) {
-			return;
-		}
-		// v0.17.2 round 3: a squad mate inside Cannonbolt's ball is just along for the ride (releases pass so held moves end)
-		if (pressed && com.projecthero.mod.omnitrix.alien.cannonbolt.CannonboltStow.stowed(player)) {
+		// presses only; releases pass so held moves end
+		if (pressed && keysLocked(player)) {
 			return;
 		}
 		AbilitySlot slot = AbilitySlot.byNumber(slotNumber);
-		// v0.17.7: blown apart by the crude Mother Box (until it has rebuilt him) -- no power takes a key press
-		if (pressed && com.projecthero.mod.cyborg.CyborgOrigin.helpless(player)) {
-			return;
-		}
-		// v0.17.2: frozen in stopped time -- no power of any system takes a key press (releases pass so held moves end)
-		if (pressed && com.projecthero.mod.stand.TimeStop.actionsLocked(player)) { // (v0.17.4: and speedsters moving through it)
-			return;
-		}
 		// v0.16.7: Erased (Eraser Head) -- no power of any system takes a key press (releases pass so held moves end;
 		// an Iron Man suit and the Punisher's kit are machines, not powers, and keep working)
 		if (PowerSuppression.blocksAbility(player, slot, pressed)) {
@@ -196,24 +188,6 @@ public final class AbilityRouter {
 		// v0.17.3: Shazam -- while transformed (the champion or a Shazam Family member) the six keys are his lightning
 		if (com.projecthero.mod.shazam.ShazamAbilityManager.hasContext(player)) {
 			com.projecthero.mod.shazam.ShazamAbilityManager.handle(player, slot, pressed);
-			return;
-		}
-
-		// Call Armour (Special-Mode key, unarmoured) always wins for a Tony Stark player who is NOT
-		// holding Mjolnir -- "I'm not in my suit and I pressed the suit key" is unambiguous, and it must
-		// work regardless of whether the player also has Thor's context or an experimental power, and
-		// regardless of whether they have "built" a suit yet or carry any piece (it may be sitting on a
-		// platform in an unloaded chunk). Holding Mjolnir means they're in Thor mode, so Thor keeps it.
-		if (pressed && slot == AbilitySlot.SLOT_6
-				&& com.projecthero.mod.ironman.TonyStark.hasPower(player)
-				&& !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(player)
-				&& !ThorPowers.wieldsThorWeapon(player)) {
-			// "changes 19": plain C auto-equips a full suit sitting in your inventory; sneak + C (or no
-			// complete suit in the pack) opens the call-armour picker.
-			// v0.15.7: with the Colantotte Bracelets on, plain C calls the Mark 7
-			// v0.15.15, explicit user request: the call picker only opens with the Stark Glasses on
-			// v0.18.11: the one shared order (Micro-Repeaters, a parked Era III suit, a sentry's modes, a carried suit)
-			com.projecthero.mod.ironman.suit.IronManSuitCall.unarmouredC(player);
 			return;
 		}
 
