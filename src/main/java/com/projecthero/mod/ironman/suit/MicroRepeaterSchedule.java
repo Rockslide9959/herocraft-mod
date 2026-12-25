@@ -1,8 +1,5 @@
 package com.projecthero.mod.ironman.suit;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
 
 import net.minecraft.world.entity.EquipmentSlot;
 
@@ -15,9 +12,10 @@ import net.minecraft.world.entity.EquipmentSlot;
  * of their body part with a jolt, and then unfold plate by plate round it (the gauntlet wraps the hand, then rolls up the
  * forearm). The order is random, but the faceplate always comes last.
  *
- * <p>Ticks are counted from the call ({@code age} 0). With a visible platform the suit first steps forward off the pad
- * ({@link #STEP_OFF_TICKS}); each part then waits its turn, flies {@code flight} ticks and builds itself on over
- * {@link #BUILD_TICKS} ({@link #LATCH_TICKS} of latch jolt, then the unfold).
+ * <p>v0.18.11 (user: "is it possible to make it fully immersive like this instead of just having a timer?"): no part arrives on a clock any
+ * more. The suit steps forward off its pad ({@link #STEP_WALK}) and comes apart, the twelve parts really fly
+ * ({@code ironman.suit.flight.SuitFlight}), and each builds itself on over {@link #BUILD_TICKS} from the moment it touched its place. The
+ * order in which those that are there go on, and the small gap between them, are what is still decided here.
  */
 public final class MicroRepeaterSchedule {
 	/** The twelve parts, each with the armour slot (and so the real item) it belongs to. */
@@ -55,35 +53,15 @@ public final class MicroRepeaterSchedule {
 	public static final int BUILD_TICKS = LATCH_TICKS + UNFOLD_TICKS;
 	/** The faceplate never latches before the helmet shell has finished building plus this. */
 	public static final int FACEPLATE_AFTER_SHELL = 2;
-	/** Visible flight time by distance: 10 + 0.5/block, clamped to [{@link #MIN_FLIGHT}, {@link #MAX_FLIGHT}] (the first version's speed). */
-	public static final int MIN_FLIGHT = 14, MAX_FLIGHT = 30;
-	/**
-	 * Where the parts come from: {@link #KIND_FAR} = a far / unloaded source, they travel unseen ({@link #travelTicks}) and come in
-	 * from {@link #FAR_ORIGIN_DISTANCE} out on its bearing; {@link #KIND_PLATFORM} = the suit walks off its pad first;
-	 * {@link #KIND_SENTRY} = a standing sentry suit bursts apart where it stands.
-	 */
-	public static final int KIND_FAR = 0, KIND_PLATFORM = 1, KIND_SENTRY = 2;
-	/** Unseen travel for a far source: 0.45 ticks per block beyond the far origin, at most {@link #MAX_TRAVEL} (30 s). */
-	public static final double TRAVEL_PER_BLOCK = 0.45;
-	public static final int MAX_TRAVEL = 600;
+	/** {@link #KIND_PLATFORM} = the suit walks off its pad first; {@link #KIND_SENTRY} = a standing sentry suit comes apart where it stands. */
+	public static final int KIND_PLATFORM = 1, KIND_SENTRY = 2;
+	/** How long before it lands a part is felt coming (the body's anticipation, {@code MicroRepeaterPose}). */
+	public static final int APPROACH_TICKS = 14, RESCUE_APPROACH_TICKS = 8;
 	/** Energy the call takes off the called suit: {@link #COST_BASE} plus 1 % per {@link #COST_BLOCKS_PER_PERCENT} blocks, at most {@link #COST_MAX}. */
 	public static final float COST_BASE = 0.03f, COST_MAX = 0.30f;
 	public static final double COST_BLOCKS_PER_PERCENT = 40.0;
-	/** A source closer than this (and entity-ticking) is in sight: the parts leave it directly. */
-	public static final double NEAR_RANGE = 64.0;
-	/** A far / unloaded platform's parts come in from this far out along its bearing, and this high. */
-	public static final double FAR_ORIGIN_DISTANCE = 28.0, FAR_ORIGIN_HEIGHT = 10.0;
 
 	private MicroRepeaterSchedule() {
-	}
-
-	public static int flightTicks(double distance) {
-		return (int) Math.max(MIN_FLIGHT, Math.min(MAX_FLIGHT, Math.round(10 + distance * 0.5)));
-	}
-
-	/** Unseen travel before a far source's parts appear ({@code distance} = player to the suit). */
-	public static int travelTicks(double distance) {
-		return (int) Math.max(0, Math.min(MAX_TRAVEL, Math.round((distance - FAR_ORIGIN_DISTANCE) * TRAVEL_PER_BLOCK)));
 	}
 
 	/** The share of the called suit's energy capacity a call from {@code distance} blocks costs. */
@@ -91,29 +69,9 @@ public final class MicroRepeaterSchedule {
 		return (float) Math.min(COST_MAX, COST_BASE + Math.max(0.0, distance) / COST_BLOCKS_PER_PERCENT / 100.0);
 	}
 
-	/** The kind a source {@code distance} away gets when its chunk is in sight ({@code inSight}). */
-	public static int kindFor(boolean sentry, double distance, boolean inSight) {
-		return !inSight || distance > NEAR_RANGE ? KIND_FAR : sentry ? KIND_SENTRY : KIND_PLATFORM;
-	}
-
-	/** Ticks from the call until the faceplate is shut, for a source {@code distance} away (the picker's ETA). */
+	/** About how long a call from {@code distance} blocks takes when the way is open (the picker's estimate; nothing runs on it). */
 	public static int etaTicks(boolean sentry, double distance) {
-		int kind = kindFor(sentry, distance, true);
-		double flightFrom = kind == KIND_FAR ? Math.hypot(FAR_ORIGIN_DISTANCE, FAR_ORIGIN_HEIGHT) : distance;
-		return new Timing(0L, flightTicks(flightFrom), kind, kind == KIND_FAR ? travelTicks(distance) : 0).total();
-	}
-
-	/** The arrival order for {@code seed}: the eleven other parts shuffled, then the faceplate. Same on every side. */
-	public static Part[] order(long seed) {
-		List<Part> rest = new ArrayList<>();
-		for (Part p : PARTS) {
-			if (p != Part.FACEPLATE) {
-				rest.add(p);
-			}
-		}
-		java.util.Collections.shuffle(rest, new Random(seed));
-		rest.add(Part.FACEPLATE);
-		return rest.toArray(new Part[0]);
+		return (int) Math.round((sentry ? 0 : STEP_WALK) + 30 + distance / 2.2 + (COUNT - 1) * ARRIVAL_GAP + 2 * BUILD_TICKS);
 	}
 
 	// ------------------------------------------------------------------ v0.17.7 (user): situational order
@@ -124,19 +82,17 @@ public final class MicroRepeaterSchedule {
 	 * flying"). Higher = more urgent; a call only ever escalates (it never drops back to calm mid-way).
 	 */
 	public static final int CALM = 0, COMBAT = 1, UNDERWATER = 2, FALLING = 3;
-	/** A call started while falling rushes: the suit bursts at once (no walk) and the parts arrive this many ticks apart. */
-	public static final int RUSH_GAP = 3, RUSH_STEP_OFF = 8;
-	/** A rushed call's parts fly at most this long, latch this long and unfold this long (a fall from ~25 blocks up is caught). */
-	public static final int RUSH_MAX_FLIGHT = 12, RUSH_LATCH = 2, RUSH_UNFOLD = 8;
+	/** A call started while falling: the suit comes apart at once (no walk) and the parts go on this many ticks apart. */
+	public static final int RUSH_GAP = 3;
+	/** A rushed call's parts latch this long and unfold this long. */
+	public static final int RUSH_LATCH = 2, RUSH_UNFOLD = 8;
 	/**
 	 * v0.17.7 (user: "if player is far from the suit and falling or something have the flight parts come a lot faster than the rest of
-	 * the armour so that the player can be saved"): from the tick a fall starts (the call's {@code rescue} tick -- 0 when called while
-	 * falling, or the tick a fall begins mid-call) the boots, then the gauntlets, that have not left yet skip what is left of a far
-	 * source's unseen travel (at most {@link #RESCUE_TRAVEL} ticks) and fly in {@link #RESCUE_FLIGHT} ticks, {@link #RESCUE_GAP} apart,
-	 * latching / unfolding in {@link #RESCUE_LATCH} / {@link #RESCUE_UNFOLD}. Both boots are on 20 ticks after the fall starts, the
-	 * gauntlets (flight) at 24, however far the suit is; the other parts keep their normal arrival times.
+	 * the armour so that the player can be saved"), v0.18.11 with real flight: while the player falls, boots and gauntlets still within
+	 * 150 blocks fly several times as fast as the rest and latch / unfold in {@link #RESCUE_LATCH} / {@link #RESCUE_UNFOLD}. From further
+	 * away it is a race.
 	 */
-	public static final int RESCUE_TRAVEL = 4, RESCUE_FLIGHT = 8, RESCUE_GAP = 2, RESCUE_LATCH = 1, RESCUE_UNFOLD = 5;
+	public static final int RESCUE_GAP = 1, RESCUE_LATCH = 1, RESCUE_UNFOLD = 5;
 	/** The flight-critical parts, in their rescue order. */
 	public static final Part[] RESCUE_PARTS = { Part.RIGHT_BOOT, Part.LEFT_BOOT, Part.RIGHT_GAUNTLET, Part.LEFT_GAUNTLET };
 
@@ -163,131 +119,53 @@ public final class MicroRepeaterSchedule {
 		};
 	}
 
-	/**
-	 * Re-plan for a new situation mid-call: the parts that have already left keep their places at the front, the rest follow in the
-	 * new situation's order (so the timing of anything already in the air never changes).
-	 */
-	public static Part[] reorder(Part[] current, java.util.Set<Part> launched, int situation, long seed) {
-		List<Part> out = new ArrayList<>();
-		for (Part p : current) {
-			if (launched.contains(p)) {
-				out.add(p);
-			}
-		}
-		for (Part p : situationalOrder(situation, seed)) {
-			if (!out.contains(p)) {
-				out.add(p);
-			}
-		}
-		return out.toArray(new Part[0]);
-	}
+	/** A part that has not landed yet: later than anything. */
+	public static final int NOT_YET = 1_000_000;
 
-	/** Four bits a part, the first part in the lowest bits (48 bits for the twelve). */
-	public static long pack(Part[] order) {
-		long v = 0L;
-		for (int i = 0; i < order.length; i++) {
-			v |= ((long) order[i].ordinal()) << (4 * i);
-		}
-		return v;
-	}
-
-	public static Part[] unpack(long v) {
-		Part[] out = new Part[COUNT];
-		for (int i = 0; i < COUNT; i++) {
-			out[i] = PARTS[(int) ((v >>> (4 * i)) & 0xF) % COUNT];
-		}
-		return out;
-	}
-
-	/** One call's resolved timetable. */
+	/** When each part landed (call ages), and so where every one is in its build. */
 	public static final class Timing {
-		private final Part[] order;
 		private final int[] arrive = new int[COUNT];
-		private final int[] rank = new int[COUNT];
-		/** Parts on the rescue schedule (see {@link #RESCUE_FLIGHT}). */
 		private final boolean[] fast = new boolean[COUNT];
-		/** The tick a fall started (the rescue), or -1. */
-		public final int rescue;
-		public final int flight;
-		public final boolean stepOff;
 		public final int kind;
-		/** Unseen travel (far sources) before the parts appear and launch. */
-		public final int travel;
-
-		public Timing(long seed, int flight, boolean stepOff) {
-			this(seed, flight, stepOff ? KIND_PLATFORM : KIND_FAR, 0);
-		}
-
-		public Timing(long seed, int flight, int kind, int travel) {
-			this(MicroRepeaterSchedule.order(seed), flight, kind, travel, false);
-		}
-
-		/** Ticks the suit walks off its pad before it comes apart (0 for a sentry's burst in place / a rush). */
+		/** Ticks the suit walks off its pad before it comes apart (0 in a rush). */
 		public final int walk;
-		/** Ticks from the call to the burst (the step-off). */
-		public final int stepOffTicks;
-		/** Ticks between arrivals. */
-		public final int gap;
 		public final boolean rush;
-		/** This call's latch / unfold / whole build per part (shorter in a rush). */
-		public final int latch, unfold, buildTicks;
+		public final int latch, unfold;
 
-		/** {@code rush}: called while falling -- the suit bursts at once and the parts come {@link #RUSH_GAP} apart. */
-		public Timing(Part[] order, int flight, int kind, int travel, boolean rush) {
-			this(order, flight, kind, travel, rush, -1);
-		}
-
-		/** {@code rescue}: the tick a fall started (the flight parts rushed in, {@link #RESCUE_FLIGHT}), or -1. */
-		public Timing(Part[] order, int flight, int kind, int travel, boolean rush, int rescue) {
-			this.rescue = rescue;
-			this.order = order.clone();
-			this.flight = rush ? Math.min(flight, RUSH_MAX_FLIGHT) : flight;
+		/** {@code landed}: per part (by ordinal) the age it landed at, or -1; {@code fast}: it came as a rescue part. */
+		public Timing(int kind, boolean rush, int[] landed, boolean[] fast) {
+			this.kind = kind;
+			this.rush = rush;
+			this.walk = rush ? 0 : STEP_WALK;
 			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
 			this.unfold = rush ? RUSH_UNFOLD : UNFOLD_TICKS;
-			this.buildTicks = this.latch + this.unfold;
-			this.kind = kind;
-			this.stepOff = kind != KIND_FAR;
-			this.travel = Math.max(0, travel);
-			this.rush = rush;
-			this.walk = rush || kind == KIND_SENTRY ? (rush ? 0 : STEP_WALK) : STEP_WALK;
-			this.stepOffTicks = rush ? RUSH_STEP_OFF : STEP_OFF_TICKS;
-			this.gap = rush ? RUSH_GAP : ARRIVAL_GAP;
-			int base = (stepOff ? stepOffTicks : 0) + this.travel + this.flight;
 			for (int i = 0; i < COUNT; i++) {
-				Part p = order[i];
-				rank[p.ordinal()] = i;
-				int at = base + i * gap;
-				if (p == Part.FACEPLATE) {
-					at = Math.max(at, arrive[Part.HELMET.ordinal()] + buildTicks + FACEPLATE_AFTER_SHELL);
-				}
-				arrive[p.ordinal()] = at;
-			}
-			if (rescue >= 0) {
-				int k = 0;
-				for (Part p : RESCUE_PARTS) {
-					if (arrive[p.ordinal()] - this.flight <= rescue) {
-						continue; // already on its way
-					}
-					int leave = Math.max(rescue, stepOff ? walk : 0) + (kind == KIND_FAR ? Math.min(this.travel, RESCUE_TRAVEL) : 0)
-							+ k * RESCUE_GAP;
-					int at = leave + RESCUE_FLIGHT;
-					if (at < arrive[p.ordinal()]) {
-						arrive[p.ordinal()] = at;
-						fast[p.ordinal()] = true;
-					}
-					k++;
-				}
+				arrive[i] = landed[i] < 0 ? NOT_YET + i : landed[i];
+				this.fast[i] = fast[i];
 			}
 		}
 
-		/** Is {@code p} on the rescue schedule (faster flight, latch and unfold)? */
+		/** The same with a guess for the parts about to land (the body reacts to them coming; nothing else uses it). */
+		public Timing expecting(float[] at) {
+			int[] l = new int[COUNT];
+			for (int i = 0; i < COUNT; i++) {
+				l[i] = arrive[i] < NOT_YET ? arrive[i] : at[i] >= 0f ? Math.round(at[i]) : -1;
+			}
+			return new Timing(kind, rush, l, fast);
+		}
+
+		public boolean landed(Part p) {
+			return arrive[p.ordinal()] < NOT_YET;
+		}
+
+		/** Did {@code p} come as a rescue part (faster flight, latch and unfold)? */
 		public boolean rescued(Part p) {
 			return fast[p.ordinal()];
 		}
 
-		/** {@code p}'s flight ticks. */
-		public int flight(Part p) {
-			return fast[p.ordinal()] ? RESCUE_FLIGHT : flight;
+		/** How long before landing {@code p} is felt coming. */
+		public int approach(Part p) {
+			return fast[p.ordinal()] ? RESCUE_APPROACH_TICKS : APPROACH_TICKS;
 		}
 
 		/** {@code p}'s latch ticks. */
@@ -305,23 +183,9 @@ public final class MicroRepeaterSchedule {
 			return latch(p) + unfold(p);
 		}
 
-		public Part[] order() {
-			return order.clone();
-		}
-
-		/** Position of {@code p} in the arrival order (0 = first). */
-		public int rank(Part p) {
-			return rank[p.ordinal()];
-		}
-
 		/** The tick {@code p} latches onto the body. */
 		public int arrive(Part p) {
 			return arrive[p.ordinal()];
-		}
-
-		/** The tick {@code p} leaves (the stepped-off suit / its far origin). */
-		public int launch(Part p) {
-			return arrive(p) - flight(p);
 		}
 
 		/** The tick {@code p} has finished unfolding on the body. */
@@ -355,11 +219,6 @@ public final class MicroRepeaterSchedule {
 			return clamp01((age - arrive(p) - latch(p)) / unfold(p));
 		}
 
-		/** 0..1 along the flight (0 before launch). */
-		public float flightProgress(Part p, float age) {
-			return clamp01((age - launch(p)) / flight(p));
-		}
-
 		/**
 		 * v0.18.7 (user: "animations for which piece is flying to the player next"): the part that lands next after {@code age} (the
 		 * earliest {@link #arrive} still to come; ties go to the arrival order), or null once every part has landed. The body's
@@ -367,8 +226,8 @@ public final class MicroRepeaterSchedule {
 		 */
 		public Part next(float age) {
 			Part best = null;
-			for (Part p : order) {
-				if (arrive(p) > age && (best == null || arrive(p) < arrive(best))) {
+			for (Part p : PARTS) {
+				if (landed(p) && arrive(p) > age && (best == null || arrive(p) < arrive(best))) {
 					best = p;
 				}
 			}

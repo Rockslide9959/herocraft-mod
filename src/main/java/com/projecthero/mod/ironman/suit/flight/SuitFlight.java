@@ -80,6 +80,23 @@ public final class SuitFlight {
 		return centre == null ? null : new SuitFlight(player, level, air, centre, yaw, seed);
 	}
 
+	/**
+	 * Is a suit standing here closed in on all sides (no way to the open sky or to the player, doors as they are now)? Only looks a little
+	 * way: a big cave or hall is never called closed here. A quick look at the press, not a search on another thread.
+	 */
+	public static boolean sealedIn(ServerPlayer player, Vec3 feet, Vec3 fallback) {
+		ServerLevel level = player.serverLevel();
+		FlightAir air = new FlightAir(level);
+		Vec3 c = null;
+		for (Vec3 v : new Vec3[] { feet.add(0, 1.0, 0), feet.add(0, 0.5, 0), fallback.add(0, 1.0, 0), fallback.add(0, 0.5, 0) }) {
+			if (air.free(v)) {
+				c = v;
+				break;
+			}
+		}
+		return c == null || FlightPlanner.sealed(level, c, player, maySmash(player, level));
+	}
+
 	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw, long seed) {
 		this.level = level;
 		this.air = air;

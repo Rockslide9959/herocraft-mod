@@ -810,12 +810,10 @@ public final class IronManSuitCall {
 				registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
 		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)
 				&& !com.projecthero.mod.ironman.gear.StarkGear.plainCallForTests(player)) {
-			// v0.17.7 (user): the Micro-Repeaters own the travel time (by distance, in their timetable) -- load the platform now
-			IronManSuitPlatformBlockEntity far = IronManChunkTickets.loadPlatform(level, entry.get().blockPos());
-			if (far != null && MicroRepeaterCall.applies(player, suit, far)) {
-				MicroRepeaterCall.start(player, suit, far, false);
-				return;
-			}
+			// v0.18.11: the Micro-Repeaters' suit really flies the whole way -- its platform's land is loaded first (without holding up the
+			// server), then it sets off
+			MicroRepeaterCall.callFarPlatform(player, suit, entry.get().blockPos());
+			return;
 		}
 		if (entry.isPresent()) {
 			if (IronManMark8Call.applies(player, suit)
@@ -854,7 +852,7 @@ public final class IronManSuitCall {
 		String suitId = suit.id();
 		if (MicroRepeaterCall.applies(player, suit, be)) {
 			// v0.17.7 (user): the Subdermal Micro-Repeaters -- the suit steps off its platform and builds on in twelve parts
-			MicroRepeaterCall.start(player, suit, be, straightFromPlatform && origin != null);
+			MicroRepeaterCall.start(player, suit, be);
 			return;
 		}
 
@@ -992,7 +990,8 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
-			EraThreeCall.sayOnItsWay(player);
+			// v0.18.11: waiting outside with no way in, C sends them home; otherwise nothing to say -- the screen shows where they are
+			MicroRepeaterCall.callOffKey(player);
 			return true; // a call (or another suit-up) is already under way
 		}
 		if (player.isShiftKeyDown()) {
@@ -1003,7 +1002,6 @@ public final class IronManSuitCall {
 			return true;
 		}
 		if (MicroRepeaterCall.locating(player)) {
-			EraThreeCall.sayOnItsWay(player);
 			return true; // a far sentry is being located
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);

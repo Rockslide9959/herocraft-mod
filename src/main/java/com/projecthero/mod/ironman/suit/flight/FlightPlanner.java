@@ -775,6 +775,24 @@ final class FlightPlanner {
 		return n;
 	}
 
+	static boolean sealed(ServerLevel level, Vec3 from, ServerPlayer player, boolean smash) {
+		WorldSnapshot s = new WorldSnapshot(level, smash);
+		WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
+		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				s.add(level, cx + x, cz + z, copies, 0);
+			}
+		}
+		PathSearch.Request rq = new PathSearch.Request();
+		rq.starts = cells(s, from);
+		target(rq, s, player.position().add(0, 1, 0));
+		rq.sky = 0f;
+		rq.cruiseY = Mth.floor(from.y);
+		rq.maxNodes = 5000;
+		return PathSearch.run(s, rq).status() == PathSearch.Status.SEALED;
+	}
+
 	boolean busy() {
 		return job != null || gather != null;
 	}

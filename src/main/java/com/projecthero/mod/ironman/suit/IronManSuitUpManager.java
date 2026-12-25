@@ -730,7 +730,7 @@ public final class IronManSuitUpManager {
 	// ---------------- helpers ----------------
 
 	public static boolean inTransition(ServerPlayer player) {
-		return !TonyStark.state(player).transitionSuit.isEmpty();
+		return !TonyStark.state(player).transitionSuit.isEmpty() || MicroRepeaterCall.active(player); // v0.18.11: + a called suit on its way
 	}
 
 	/**

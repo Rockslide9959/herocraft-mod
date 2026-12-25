@@ -637,6 +637,24 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/**
+	 * v0.18.11: a call given up while the suit's parts waited outside -- they put it together again where they are ({@code at}), standing
+	 * in Sentry Mode. Null (nothing done) when there is no room to stand there.
+	 */
+	public static IronManSentryEntity standAgain(ServerPlayer owner, String suitId, List<ItemStack> pieces, Vec3 at, float yaw, float integrity) {
+		ServerLevel level = owner.serverLevel();
+		var dims = IronManEntityTypes.SENTRY.getDimensions();
+		for (Vec3 c : new Vec3[] { at.subtract(0, 0.9, 0), at.subtract(0, 0.3, 0), at.subtract(0, 1.5, 0) }) {
+			if (level.isPositionEntityTicking(BlockPos.containing(c)) && level.noCollision(dims.makeBoundingBox(c).deflate(0.01))) {
+				IronManSentryEntity s = standInCrate(level, owner.getUUID(), suitId, pieces, c, yaw, integrity);
+				s.crated = false;
+				s.recordPosition(level);
+				return s;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * v0.16.7 (user) Era II: the Hulkbuster fold -- its wearer steps out backwards (the ordinary eject) into the crate that
 	 * came down round them; the suit stands facing {@code yaw}, in Regular, and the crate takes it. Null if it can't.
 	 */
