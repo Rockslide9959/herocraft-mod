@@ -5111,7 +5111,7 @@ the top right of the Stark Gear screen, wrapped tooltip `screen.projecthero.star
 every pose is written once with elbow / knee flex. Bent hands the flex to `JointedLimbs` (the shared mitred elbow / knee renderer --
 skin, sleeves and armour all bend). Straight folds it into the shoulder / hip angle (55% of an elbow, 50% of a knee) so the hand / foot
 lands about where the bent limb puts it, lifts the boot leg straight, and takes a dip with a straight-legged splay instead of bent
-knees.
+knees (that splay is gone since v0.18.11, see below).
 
 **MK42 fold / unfold** (`MicroRepeaterClient.foldPlan` / `folded`, replaces the plates growing out of an edge): each plate gets hinges
 and a segment slide. *Folded* (flying, and at the burst off the standing suit): every side face of the part is swung 90 degrees flat
@@ -5166,3 +5166,23 @@ defaults to Straight (`repeaterBentLimbs = false`), and a new `repeaterLimbsVers
 change to Straight once (a file without the key reads 0: it cannot tell "never touched" from "picked Bent", and Bent was the default
 then). Bent stays one click away on the Stark Gear screen's Limbs button; its tooltip and the Guidebook say Straight is the default.
 Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`, `straight_fall`, `straight_close`, `straight_fp`.
+
+### v0.18.11 -- the legs stay under him during a call (user)
+
+User: "iron man players do this weird suitup pose sometimes when calling the armours, please fix this i dont want the legs to be spread
+out like this its really weird". Straight limbs paid for every hip dip with a splay of acos(1 - dip / 12): steep near zero, so half a
+pixel opened each leg 17 degrees. The brace (one standing call in three, two in three in combat) dips more than a pixel, and every hit
+added some. `MicroRepeaterPose` now:
+* **Straight:** the hips never dip and the outward leg angle eases into a cap: 0.08 rad (4.6 degrees) standing / running
+  (`LEG_OUT_GROUND`), 0.12 rad (6.9) in the air (`LEG_OUT_AIR`). Standing, the knee flex is no longer folded into the hips, so the
+  legs stand straight down. The brace reads through the lean, the fists and a small front / back foot offset.
+* **Both limb styles:** the brace opens the legs 0.08 (was 0.18), the jump spread 0.12 (0.30), the falling starfish 0.12 (0.35), the
+  tumble 0.12 (0.15). Bent keeps its bent-knee dip.
+* **Head:** the tipped-over head came from watching a part, not from the torso roll: a head turned far to the side and pitched too leans
+  onto the shoulder seen from the front. `levelPitch` shrinks the pitch as the head turns, keeping that lean under 0.26 rad (15 degrees,
+  `HEAD_LEAN`). The spring is unchanged.
+* **Widest outward leg angle per call, before -> after (degrees):** catch 26.2 -> 4.5, brace 46.2 -> 4.5, defiant 24.4 -> 4.5,
+  combat 45.8 -> 4.5, sprint 11.7 -> 2.3, shield 36.1 -> 3.7, reach 11.5 -> 3.1, tuck 13.4 -> 4.5, spread 30.8 -> 5.2, fall 20.1 -> 5.2,
+  Bent brace 16.8 -> 11.1 (a hip part readying its leg). Head lean with the suit off to the side: 13.8 (19.2 without the limit)
+* **Films:** `docs/screenshots/v0.18.11/call_legs/` (before | after). Harness `scratchpad/MicroRepeaterPoseHarness.v01811.java.txt`
+  (installer `scratchpad/v01811/call_legs_harness.js`, encoder `call_legs_films.js`); it prints a `STAT` line per call.
