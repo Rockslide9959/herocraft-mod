@@ -187,6 +187,7 @@ public final class IronManEntityTypes {
 
 	public static void initialize() {
 		com.projecthero.mod.ironman.IronManSounds.initialize(); // v0.14.21
+		com.projecthero.mod.ironman.IronManSuitUpSounds.initialize(); // v0.18.11
 		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(HOLO_DECOY,
 				IronManHoloDecoyEntity.createAttributes());
 	}
