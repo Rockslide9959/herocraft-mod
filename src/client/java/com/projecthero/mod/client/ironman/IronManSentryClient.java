@@ -735,7 +735,7 @@ public final class IronManSentryClient {
 		if (worn) { // v0.18.11: a squad mate or a dog has it -- who, and which suit
 			String suitName = suitName(s).getString(), who = s.level().getEntity(s.stepperId()).getDisplayName().getString();
 			int room = w - 14 - font.width(": " + suitName);
-			head = (font.width(who) > room ? font.plainSubstrByWidth(who, Math.max(20, room - 4)) + "." : who) + ": " + suitName;
+			head = IronManGui.fit(font, who, Math.max(24, room)) + ": " + suitName;
 			ef = s.lentCharge() / 100f;
 		}
 		if (s.waitingOutside()) { // v0.18.11: on its way to somebody or somewhere, and there is no way in
@@ -744,16 +744,18 @@ public final class IronManSentryClient {
 		panelOf = s.getId();
 		panelAt = s.level().getGameTime();
 		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() || s.waitingOutside() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
-		y += 13;
+		y += 12;
+		// v0.18.11: the bars in one plate under it, nothing touching
+		int rows = s.eraThree() || worn ? 2 : 1;
+		g.fill(x, y, x + w, y + rows * (IronManUiLayout.GAUGE_ROW_H + 1) + 2, 0xB0081018);
+		y += 2;
 		if (s.eraThree() || worn) { // v0.18.11 Era III: a parked suit runs on its real reactor
-			g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
-			IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
+			IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
 					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
-			y += IronManUiLayout.GAUGE_ROW_H + 2;
+			y += IronManUiLayout.GAUGE_ROW_H + 1;
 		}
 		// v0.16.1 comic rework: no suit energy -- a sentry runs for as long as it has integrity, so only that is shown
-		g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
-		IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
+		IronManGui.gauge(g, font, x + 4, y, w - 8, Component.translatable("hud.projecthero.ironman.sentry_integrity").getString(),
 				IronManGui.TEXT_DIM, Math.round(inf * 100f) + "%", IronManGui.TEXT, inf, inf > 0.25f ? IronManGui.GREEN : IronManGui.RED);
 		y += IronManUiLayout.GAUGE_ROW_H + 2;
 		return y;

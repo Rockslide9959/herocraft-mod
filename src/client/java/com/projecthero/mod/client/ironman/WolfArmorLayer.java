@@ -61,6 +61,12 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, Wolf wolf, float limbSwing, float limbAmount, float partialTick,
 			float age, float headYaw, float headPitch) {
 		IronManSentryEntity suit = WolfArmorClient.on(wolf);
+		if (suit != null && DogClimbClient.climbing(suit)) {
+			WolfModelAccessor m = (WolfModelAccessor) getParentModel();
+			DogClimbClient.onDog(pose, buffers, wolf, suit, textures(suit.suitId()), light, partialTick,
+					(at, lead, limb) -> bone(at, m, lead.bone(), limb, wolf, suit, partialTick));
+			return;
+		}
 		if (wolf.isInvisible()) {
 			return;
 		}
@@ -122,7 +128,11 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	}
 
 	private static void bone(PoseStack pose, WolfModelAccessor m, PetPlates.Part part, Wolf wolf, IronManSentryEntity suit, float partialTick) {
-		switch (BY_PART.get(part.name()).get(0).bone()) {
+		bone(pose, m, BY_PART.get(part.name()).get(0).bone(), part.limb(), wolf, suit, partialTick);
+	}
+
+	private static void bone(PoseStack pose, WolfModelAccessor m, WolfArmorPlates.Bone bone, int limb, Wolf wolf, IronManSentryEntity suit, float partialTick) {
+		switch (bone) {
 			case HEAD -> {
 				m.projecthero$head().translateAndRotate(pose);
 				m.projecthero$realHead().translateAndRotate(pose);
@@ -133,10 +143,10 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				m.projecthero$tail().translateAndRotate(pose);
 				m.projecthero$realTail().translateAndRotate(pose);
 			}
-			case LEG -> leg(m, part.limb()).translateAndRotate(pose);
+			case LEG -> leg(m, limb).translateAndRotate(pose);
 			case EMITTER -> {
 				ModelPart mane = m.projecthero$mane();
-				float[] at = EMITTERS[part.limb()];
+				float[] at = EMITTERS[limb];
 				mane.translateAndRotate(pose);
 				pose.translate(at[0] / 16f, at[1] / 16f, at[2] / 16f);
 				float[] aim = suit == null ? new float[4] : WolfArmorClient.aim(wolf, suit, partialTick);
@@ -146,11 +156,11 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				swing = swing * swing * (3f - 2f * swing);
 				pose.mulPose(Axis.XP.rotation(-Mth.lerp(up, Mth.HALF_PI, mane.xRot))); // up, it is level whatever the dog does
 				pose.translate(0f, (1f - up) * FOLD_DOWN / 16f, 0f);
-				pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(swing, part.limb() == 0 ? -90f : 90f, aim[0])));
+				pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(swing, limb == 0 ? -90f : 90f, aim[0])));
 				pose.mulPose(Axis.XP.rotationDegrees(aim[1] * swing));
 				pose.translate(0f, 0f, aim[2] / 16f); // recoil
 				if (suit != null && suit.stepKind() == IronManSentryEntity.STEP_PET) {
-					WolfArmorClient.muzzle(suit, part.limb(), pose.last().pose().transformPosition(new Vector3f(0f, -0.5f / 16f, -1.8f / 16f)));
+					WolfArmorClient.muzzle(suit, limb, pose.last().pose().transformPosition(new Vector3f(0f, -0.5f / 16f, -1.8f / 16f)));
 				}
 			}
 		}

@@ -189,6 +189,11 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				&& model.hat.visible) {
 			com.projecthero.mod.client.render.FrontFaceOnlyPart.set(model.hat, true);
 		}
+		// v0.18.11: Classic Thor's painted helmet comes with the chestplate, so the head slot above is empty -- the wearer's hat layer
+		// goes once it has formed. Infinity War and 2012 have no helmet: hair and hats stay
+		if (com.projecthero.mod.client.thor.ThorSuitReveal.helmetCovers(player)) {
+			model.hat.visible = false;
+		}
 		if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof SuperheroArmorItem) {
 			if (!com.projecthero.mod.client.ironman.IronManSkinOverlay.bare(player, com.projecthero.mod.client.ironman.IronManSkinOverlay.JACKET)) {
 				model.jacket.visible = false;

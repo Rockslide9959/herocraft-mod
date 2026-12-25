@@ -39,6 +39,14 @@ falls to the ground and he has to wait 10 seconds before he can fly again, dont 
 - Tests: `ThorStormFlightGameTests` (batches `thor_storm_flight_*`); `ThorRevampV0177GameTests.unarmedCannotFly` now expects the storm
   flight. Film: `docs/screenshots/v0.18.5/thor_flight/`. Guidebook: `projecthero.guide.thor.flight.storm`; Thor moved to Rebalance IN_PROGRESS.
 
+## v0.18.11: the head's second skin layer
+
+- Infinity War and 2012 have no helmet (their head area is empty): the wearer's hat layer shows, as without a suit, if their Hat skin setting is on.
+- Classic's painted helmet comes with the chestplate, so the head slot is empty and `PlayerModelMixin`'s head-slot rule never saw it: hair
+  poked through. `ThorSuitReveal.helmetCovers` (chestplate on, head slot empty, Classic, helmet more than half formed) hides the hat layer.
+- The N screen's previews follow the same rules, and Classic's preview draws its helmet.
+- Other bare-headed suits (Superman, All Might, Punisher; no head piece) keep the hat layer. Check: `scratchpad/v01811/thor_head_layer/film.sh`.
+
 ## v0.18.3: suit choice on the N screen -- `thorarmor/ThorSuit`, client `gui/ThorWeaponScreen`
 
 User: "for the N menu in thor have him able to pick from 3 suits, the current suit and then these 2" -- the PlanetMinecraft skins

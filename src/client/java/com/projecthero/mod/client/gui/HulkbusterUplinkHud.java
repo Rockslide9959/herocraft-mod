@@ -74,7 +74,7 @@ public final class HulkbusterUplinkHud {
 		}
 		int h = 4 + lines.size() * 10 + (info ? Math.max(1, statLines.size()) * 10 : 0);
 		int x = sw - w - 4;
-		int y = effectsBottom(player) + 3;
+		int y = SquadLocatorBarHud.clear(sw, x, effectsBottom(player) + 3, w); // v0.18.11: under the squad locator bar where they would meet
 		g.fill(x, y, x + w, y + h, 0x90101820);
 		g.fill(x, y, x + 1, y + h, IronManGui.CYAN_DIM);
 		int ty = y + 3;
