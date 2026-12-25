@@ -528,11 +528,17 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 	}
 
 	/** The right arm wrecked by a hit, then V: thrown off, and the new one docking ("swap:front,fp"). */
-	private static int swap(Minecraft mc, int t, String v) {
+	/** "part-view", e.g. rarm-front; no part = the right arm. */
+	private static int swap(Minecraft mc, int t, String job) {
+		String v = job.substring(job.indexOf('-') + 1), pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
+		int part = java.util.List.of("head", "torso", "larm", "rarm", "lleg", "rleg").indexOf(pn);
+		boolean leg = pn.endsWith("leg");
 		at(t, () -> {
 			view(mc, v);
 			if (!v.equals("fp")) {
-				follow = () -> new Vec3[] { b(3.4, 2.7, -6.2), b(0.35, 1.75, 0) };
+				double sx = pn.startsWith("l") ? -1 : 1;
+				follow = v.equals("side") ? () -> new Vec3[] { b(sx * 5.6, leg ? 1.3 : 2.2, -1.6), b(sx * 0.3, leg ? 1.0 : 1.7, 0) }
+						: () -> new Vec3[] { b(sx * 2.9, 2.4, -5.2), b(sx * 0.55, leg ? 1.2 : 1.6, 0) };
 				mc.options.fov().set(44);
 			}
 			lockPitch = v.equals("fp") ? 8f : 0f;
@@ -550,11 +556,11 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 			});
 		});
 		int c = t + 90;
-		at(c - 22, () -> record("swap_" + v, 100000));
+		at(c - 22, () -> record("swap_" + pn + "_" + v, 100000));
 		at(c, () -> server(mc, p -> { // one hard hit: under the first 15% step
 			float now = IronManEnergy.maxIntegrity(suit), then = now * 0.84f;
 			IronManEnergy.setIntegrity(p, suit, then);
-			int n = com.projecthero.mod.ironman.HulkbusterParts.breakCrossed(p, com.projecthero.mod.ironman.HulkbusterParts.RARM, now, then);
+			int n = com.projecthero.mod.ironman.HulkbusterParts.breakCrossed(p, part, now, then);
 			System.out.println("[HARNESS] broke " + n + " mask=" + com.projecthero.mod.ironman.HulkbusterParts.brokenPieces(p));
 		}));
 		at(c + 30, () -> key(mc, AbilitySlot.SLOT_5, false, true));

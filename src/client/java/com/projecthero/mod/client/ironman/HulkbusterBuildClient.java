@@ -71,6 +71,8 @@ public final class HulkbusterBuildClient {
 		final int part;
 		/** v0.18.11: a replacement limb: its socket, elbow and length (from the feet, world axes), noted as its top bones are drawn. */
 		Vector3f socket, elbow, along;
+		/** Where its joint end is while it still flies. */
+		Matrix4f plug;
 
 		Frame(Player player, HulkbusterPodEntity pod, float partial, Matrix4f origin, int part) {
 			this.part = part;
@@ -89,6 +91,21 @@ public final class HulkbusterBuildClient {
 		HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(p);
 		// v0.17.7 (user): the old part stays on (damaged) while the pod waits; the plates only take over as the new one launches
 		return pod == null || pod.age(partial) < HulkbusterPlateSchedule.PART_LAUNCH - 1 ? null : new Frame(p, pod, partial, origin, pod.part());
+	}
+
+	/** How far (0..1) {@code p}'s suit is standing on one leg and its hip jet: from the old leg dropping until the new one is home. */
+	static float legGone(Player p, float partial) {
+		int legs = 1 << HulkbusterParts.LLEG | 1 << HulkbusterParts.RLEG;
+		if ((HulkbusterParts.missingPieces(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)) & legs) == 0) {
+			return 0f;
+		}
+		HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(p);
+		if (pod == null || (1 << pod.part() & legs) == 0) {
+			return 1f;
+		}
+		float t = pod.age(partial);
+		return smooth((t - HulkbusterCallSchedule.EJECT_AT) / 6f)
+				* (1f - smooth((t - HulkbusterPlateSchedule.PART_LAUNCH - HulkbusterCallSchedule.LIMB_LOCK) / (HulkbusterCallSchedule.STAMP - HulkbusterCallSchedule.LIMB_LOCK)));
 	}
 
 	private static char face(Direction d) {
@@ -367,6 +384,9 @@ public final class HulkbusterBuildClient {
 					}
 				}
 				pose = new Matrix4f(f.origin).mul(move).mul(f.invOrigin).mul(c);
+				if (f.plug == null && f.elbow == null && t < HulkbusterCallSchedule.LIMB_LOCK) {
+					f.plug = pose;
+				}
 			}
 			Matrix3f n = pose.normal(new Matrix3f());
 			for (GeoQuad quad : cube.quads()) {

@@ -485,7 +485,7 @@ public final class HulkbusterParts {
 		com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
 		boolean drops = HulkbusterCallSchedule.limb(partOf(k)); // v0.18.11: a limb lets go and falls; the head / torso shell is still blown off
 		level.sendParticles(drops ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.EXPLOSION, at.x, at.y, at.z, drops ? 16 : 1, 0, 0, 0, drops ? 0.2 : 0);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, drops ? 8 : 16, 0.3, 0.3, 0.3, 0.04);
+		level.sendParticles(drops ? ParticleTypes.SMOKE : ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, drops ? 5 : 16, 0.3, 0.3, 0.3, 0.04);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
 		if (drops) {
 			level.playSound(null, at.x, at.y, at.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 1.0f, 0.7f);

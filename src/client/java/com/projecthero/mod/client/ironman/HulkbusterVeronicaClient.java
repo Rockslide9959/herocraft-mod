@@ -74,6 +74,11 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
+	private static net.minecraft.world.item.ItemStack chestOf(Entity e) {
+		return e instanceof Player p ? p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) : e instanceof IronManSentryEntity s ? s.stack(1)
+				: net.minecraft.world.item.ItemStack.EMPTY;
+	}
+
 	/** v0.17.7 (user-approved moveset): the part pod bringing {@code p} a new part, while it builds on (null otherwise). */
 	public static HulkbusterPodEntity partPod(Player p) {
 		if (p == null || !(p.level() instanceof ClientLevel level)) {
@@ -120,6 +125,14 @@ public final class HulkbusterVeronicaClient {
 				}
 				boolean gone = HulkbusterParts.broken(d);
 				Vec3 at = partWorld(e, i, 1f);
+				if ((HulkbusterParts.missingPieces(chestOf(e)) & 1 << i) != 0) { // v0.18.11: a bare socket only spits a spark now and then
+					if (r.nextInt(9) == 0) {
+						for (int n = 0; n < 3; n++) {
+							level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.3, at.z, r.nextGaussian() * 0.08, 0.02 + r.nextFloat() * 0.06, r.nextGaussian() * 0.08);
+						}
+					}
+					continue;
+				}
 				if (d >= 0.75f && (e.tickCount + i * 3) % (gone ? 4 : 7) == 0) {
 					level.addParticle(ParticleTypes.SMOKE, at.x + r.nextGaussian() * 0.1, at.y, at.z + r.nextGaussian() * 0.1, 0, 0.03, 0);
 				}
