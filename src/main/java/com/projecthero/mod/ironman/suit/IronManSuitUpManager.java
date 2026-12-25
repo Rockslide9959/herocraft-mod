@@ -403,6 +403,19 @@ public final class IronManSuitUpManager {
 	 * faceplate raised, and the faceplate closes once the suit-up finishes).
 	 */
 	public static boolean receivePart(ServerPlayer player, ItemStack piece, boolean buildOn, boolean fast, boolean bracelet) {
+		return receivePart(player, piece, buildOn, fast, bracelet, false);
+	}
+
+	/**
+	 * v0.18.11: a piece of a Sentry Mode suit that has already closed around its owner, plate by plate -- it is simply worn from
+	 * now on: no lock-on, no sparks, no clamp and no second faceplate.
+	 */
+	public static boolean wearClosed(ServerPlayer player, ItemStack piece) {
+		return receivePart(player, piece, false, false, false, true);
+	}
+
+	private static boolean receivePart(ServerPlayer player, ItemStack piece, boolean buildOn, boolean fast, boolean bracelet,
+			boolean quiet) {
 		if (!(piece.getItem() instanceof IronManArmorItem armor)) {
 			return false;
 		}
@@ -419,6 +432,14 @@ public final class IronManSuitUpManager {
 		if (!buildOn) {
 			// no lock-on clock: drawn whole straight away (and any stale clock on that slot is cleared)
 			player.setAttached(ModAttachments.IRON_MAN_SUIT_FX, fxNow.withPiece(IronManSuitFx.bit(slot), 0L, true));
+			if (quiet) {
+				if (IronManArmor.wearingFullSuit(player, suitId)) {
+					player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+					player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
+							Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.AQUA), true);
+				}
+				return true;
+			}
 			stageFx(player, slot, true);
 			if (IronManArmor.wearingFullSuit(player, suitId) && !inTransition(player)) {
 				faceplateClose(player, suitId);

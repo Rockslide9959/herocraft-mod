@@ -32,8 +32,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Era III (user: "when the armour is put into sentry mode then the player can call it to their location without any stark
- * gear"): the C call. With no Iron Man armour on, tap C and the Era III suit you parked last flies to you, lands in front of you, opens
- * and you walk in; hold C with two or more parked to choose from the list. Within {@link EraThree#CALL_NEAR} blocks it simply flies
+ * gear"): the C call. With no Iron Man armour on, tap C and the Era III suit you parked last flies to you, lands just behind you, already opening,
+ * and you step back into it; hold C with two or more parked to choose from the list. Within {@link EraThree#CALL_NEAR} blocks it simply flies
  * over; from further (a loaded chunk or not) it takes {@link EraThree#callTicks} and drops in from the sky. Same dimension only.
  *
  * <p>The suit stays a standing sentry until the moment it arrives (its chunk is held by a short ticket), so logging out, dying or

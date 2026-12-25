@@ -1,0 +1,176 @@
+package com.projecthero.mod.gametest;
+
+import static com.projecthero.mod.gametest.EraThreeTestKit.leave;
+import static com.projecthero.mod.gametest.EraThreeTestKit.park;
+import static com.projecthero.mod.gametest.EraThreeTestKit.suited;
+import static com.projecthero.mod.gametest.EraThreeTestKit.tap;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryPlates;
+import com.projecthero.mod.ironman.suit.EraThree;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11 (user: "change how the player enters and exits the suit in sentry mode ... according to whats in the video"): out of
+ * the front, forwards; back in backwards, turned to the suit's facing; the plates' order; no room in front; never a piece lost.
+ */
+public class IronManFrontEntryGameTests implements FabricGameTest {
+	private static double along(IronManSentryEntity s, ServerPlayer p) {
+		return p.position().subtract(s.position()).dot(Vec3.directionFromRotation(0f, s.getYRot()));
+	}
+
+	private static int worn(ServerPlayer p) {
+		int n = 0;
+		for (var slot : IronManSentryEntity.SLOTS) {
+			n += p.getItemBySlot(slot).isEmpty() ? 0 : 1;
+		}
+		return n;
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
+	public void theOwnerWalksForwardOutAndItSealsBehindThem(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(s.isOpen() && worn(p) == 0 && s.pieceCount() == 4, "open, and the four pieces are the suit's");
+		h.runAfterDelay(6, () -> h.assertTrue(Math.abs(along(s, p)) < 0.2, "held inside while it opens (" + along(s, p) + ")"));
+		h.runAfterDelay(24, () -> h.assertTrue(along(s, p) > 0.2, "walking out of the FRONT (" + along(s, p) + ")"));
+		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + 4, () -> {
+			h.assertTrue(along(s, p) > 1.0, "clear of it, in front (" + along(s, p) + ")");
+			h.assertTrue(!s.isOpen() && s.sealing() && s.stepperId() == -1, "and it seals itself behind them");
+		});
+		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + SentryPlates.CLOSE_TICKS + 5, () -> {
+			h.assertTrue(!s.sealing() && s.phase() == IronManSentryEntity.PHASE_IDLE && s.pieceCount() == 4, "sealed, on guard");
+			s.discard();
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void theOwnerTurnsRoundAndStepsBackwardsIn(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = park(h, p);
+		s.moveTo(s.getX(), s.getY(), s.getZ() + 2.5, 0f, 0f);
+		p.moveTo(s.getX(), s.getY(), s.getZ() - 1.8, 0f, 0f); // behind it, looking at its back
+		tap(p, AbilitySlot.SLOT_6, true);
+		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "Shift+C: walked round it first");
+		boolean[] sawIn = { false };
+		h.onEachTick(() -> {
+			if (s.isRemoved() || p.isRemoved()) {
+				return;
+			}
+			h.assertTrue(worn(p) + s.pieceCount() == 4, "four pieces, on them or in the suit (" + worn(p) + "+" + s.pieceCount() + ")");
+			if (s.stepKind() == IronManSentryEntity.STEP_IN) {
+				sawIn[0] = true;
+				h.assertTrue(along(s, p) > -0.1, "coming in from the front (" + along(s, p) + ")");
+				h.assertTrue(IronManSentryEntity.steppingIn(p), "unhurtable meanwhile");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "it closed round them");
+			h.assertTrue(sawIn[0], "backwards, out of the front spot");
+			h.assertTrue(Math.abs(Mth.wrapDegrees(p.getYRot() - s.getYRot())) < 1f, "facing the suit's way");
+			leave(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void aWallInFrontTurnsItToTheRoom(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 2; y < 5; y++) {
+				h.setBlock(new BlockPos(x, y, 2), Blocks.STONE); // right in front of them (looking south)
+			}
+		}
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(Math.abs(Mth.wrapDegrees(s.getYRot())) > 40f, "it turns to where there is room (" + s.getYRot() + ")");
+		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + 3, () -> {
+			h.assertTrue(p.distanceTo(s) > 0.6 && h.getLevel().noCollision(p), "out of it, and not in the wall (" + p.distanceTo(s) + ")");
+			h.assertTrue(s.pieceCount() == 4, "the suit whole");
+			s.discard();
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void boxedInOnAllSidesStillWorksBothWays(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		for (int x = 2; x <= 4; x++) {
+			for (int z = 0; z <= 2; z++) {
+				for (int y = 2; y < 5; y++) {
+					if (x != 3 || z != 1) {
+						h.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+					}
+				}
+			}
+		}
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + SentryPlates.CLOSE_TICKS + 5, () -> {
+			h.assertTrue(worn(p) == 0 && s.pieceCount() == 4 && h.getLevel().noCollision(p), "out of it where they stand");
+			tap(p, AbilitySlot.SLOT_6, true);
+			h.assertTrue(s.stepperId() == p.getId(), "and it opens for them again");
+			h.succeedWhen(() -> {
+				h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "back in it");
+				leave(h, p);
+			});
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aCalledSuitLandsBehindItsOwnerAlreadyOpening(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = park(h, p);
+		s.moveTo(s.getX() + 3, s.getY(), s.getZ() + 5);
+		p.moveTo(p.getX(), p.getY(), p.getZ() + 2.5, 0f, 0f); // room behind them
+		tap(p, AbilitySlot.SLOT_6, false);
+		h.assertTrue(s.calledIn(), "C: on its way");
+		boolean[] seen = { false };
+		h.onEachTick(() -> {
+			if (!s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_IN && !seen[0]) {
+				seen[0] = true;
+				h.assertTrue(s.isOpen(), "open");
+				h.assertTrue(along(s, p) > 0.9, "it stands behind them (" + along(s, p) + ")");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL) && seen[0], "they stepped back into it");
+			leave(h, p);
+		});
+	}
+
+	/** The film's order: every plate open in time; closing, the arms first, the helmet late, the faceplate last after a pause. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePlatesCloseArmsFirstFaceplateLast(GameTestHelper h) {
+		int[] shut = new int[SentryPlates.COUNT];
+		for (int i = 0; i < SentryPlates.COUNT; i++) {
+			float v = 0f;
+			for (int t = 0; t <= SentryPlates.OPEN_TICKS; t++) {
+				v = SentryPlates.step(i, v, true, t);
+			}
+			h.assertTrue(v > 0.999f, "plate " + i + " open by then (" + v + ")");
+			for (int t = 0; t <= SentryPlates.CLOSE_TICKS + 1; t++) {
+				v = SentryPlates.step(i, v, false, t);
+				if (v <= 0f && shut[i] == 0) {
+					shut[i] = t;
+				}
+			}
+			h.assertTrue(v <= 0f, "plate " + i + " shut by then (" + v + ")");
+		}
+		h.assertTrue(shut[SentryPlates.R_UPPER_ARM] < shut[SentryPlates.CHEST] && shut[SentryPlates.CHEST] < shut[SentryPlates.HELMET], "arms, chest, helmet");
+		for (int i = 1; i < SentryPlates.COUNT; i++) {
+			h.assertTrue(shut[i] + 2 < SentryPlates.FACE_DROP_TICK, "a pause before the faceplate (" + i + ")");
+		}
+		h.succeed();
+	}
+}

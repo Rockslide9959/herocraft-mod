@@ -147,6 +147,18 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 					packedLight, packedOverlay, colour);
 			return;
 		}
+		// v0.18.11 (user, from the film): a Sentry Mode suit opens at the FRONT, plate by plate (SentryFrontPlates)
+		if (com.projecthero.mod.client.ironman.SentryFrontPlates.active()
+				&& animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem && !(getCurrentEntity() instanceof Player)) {
+			frontPlates = true;
+			try {
+				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick,
+						packedLight, packedOverlay, colour);
+			} finally {
+				frontPlates = false;
+			}
+			return;
+		}
 		// v0.15.9 Sentry Mode: the standing suit opens up at the back. v0.15.15 (user): only the BACK opens -- every bone
 		// with geometry (bar the faceplate) keeps its front half whole and its back half swings open as two panels hinged
 		// at the sides, like doors (IronManSentryClient#openDeg / #doorClip)
@@ -191,6 +203,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 
 	/** v0.15.15: a Sentry Mode suit's back panels, swung open this far (degrees); 0 = drawn whole. */
 	private float backDoorDeg;
+
+	/** v0.18.11: drawing a Sentry Mode suit with its front plates off their seats ({@link com.projecthero.mod.client.ironman.SentryFrontPlates}). */
+	private boolean frontPlates;
 
 	/** v0.15.15: {@link #backDoorDeg} opens the FRONT panels instead (the Mark 7 wrap-on), the back staying whole. */
 	private boolean frontDoors;
@@ -313,6 +328,11 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		}
 		if (backDoorDeg > 0.01f && !bone.isHidden() && !bone.getCubes().isEmpty()) {
 			renderBackDoors(poseStack, bone, buffer, packedLight, packedOverlay, colour, backDoorDeg);
+			return;
+		}
+		if (frontPlates && !bone.isHidden() && !bone.getCubes().isEmpty()) {
+			com.projecthero.mod.client.ironman.SentryFrontPlates.draw(poseStack, bone, buffer, packedLight, packedOverlay, colour,
+					darkLining(colour), !com.projecthero.mod.client.ironman.IronManAssemblyClient.glowPass);
 			return;
 		}
 		float deg = braceletSplit;

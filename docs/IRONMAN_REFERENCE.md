@@ -3836,7 +3836,7 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
   the Afterburner runs.
 * Melee 9 (unchanged `.strength(9)`), Resistance I, self-repair 8/s as before.
 
-**Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the usual back-opens walk-out); it
+**Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the front-opens walk-out, v0.18.11); it
 stays powered (eyes / reactor lit by the renderer while powered, a light block) and runs `tickCenturion` instead of the shared idle:
 * **Stay** (`REGULAR`): holds its spot, shoots the nearest visible hostile within 20 of itself.
 * **Follow**: the shared follow (walk / fly / teleport) and fights: whoever hurt the owner lately, else what the owner attacked
@@ -3849,7 +3849,7 @@ stays powered (eyes / reactor lit by the renderer while powered, a light block) 
   sentry).
 * **Controls (my picks)**: Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
-  64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you walk in, further it switches
+  64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
   backpack, the bracelets, the glasses picker). Mode names on the action bar: `message.projecthero.ironman.sentry.mode.stay /
   defense / follow`.
@@ -5166,3 +5166,21 @@ defaults to Straight (`repeaterBentLimbs = false`), and a new `repeaterLimbsVers
 change to Straight once (a file without the key reads 0: it cannot tell "never touched" from "picked Bent", and Bent was the default
 then). Bent stays one click away on the Stark Gear screen's Limbs button; its tooltip and the Guidebook say Straight is the default.
 Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`, `straight_fall`, `straight_close`, `straight_fp`.
+
+### v0.18.11 -- Sentry Mode opens at the front (user, from the film)
+
+User: "change how the player enters and exits the suit in sentry mode please and how the suit opens and closes around the player
+aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VIII, IX, XI-XV); the Hulkbuster keeps its climb.
+* **Plates** (`SentryPlates`, 14 of them, one clock): faceplate, helmet, chest, belly, upper arms, forearms, thighs, shins, boots.
+  Open in 14 ticks (faceplate lifts first), shut in 25 (arms, legs, chest, belly, helmet up from behind with the face showing, a
+  pause, faceplate last). Drawn by `SentryFrontPlates`: the suit's own boxes cut into a standing back shell and hinged front plates,
+  a dark lining and a thin lit frame inside. Nothing is added to the models.
+* **Out:** walks FORWARD 1.3 blocks, one foot then the other, the arms last; the suit seals itself behind them, eyes on, a palm up.
+* **In:** right in front of the suit they turn their back to it (6 ticks, the view eases round) and step BACKWARDS in (16 ticks).
+* **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
+* **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
+* **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
+* **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
+  `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
+
+**Tests:** `IronManFrontEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
