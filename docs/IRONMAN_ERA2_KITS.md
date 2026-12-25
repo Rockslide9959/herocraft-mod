@@ -266,3 +266,18 @@ cooldown / choke at 100, Magma Bomb + pool + `ServerStateReset`, Thermal Siphon,
   it moves by 0.5, so a held stream does not send a packet every tick.
 * The Heat Dump's radius rides in its pose length, so every viewer's client draws the nova at the right size
   without a new packet.
+
+## Sneak + tap C (v0.18.11, user: "you must put more moves on the c key")
+
+One attack a suit, each its own class in `ironman/ability/era1/sneakc/` (shared clock and packet: `EraTwoSneakC`, `EraTwoSneakCPayload`;
+client `EraTwoSneakCPose` / `Hands` / `Fx`), bound with `IronManSneakC.register`. Every number is a constant at the top of its class.
+
+| Suit | Move | Damage | Cooldown | Energy | Notes |
+|---|---|---|---|---|---|
+| Mk VI `mark_2` | Flare Burst (`Mk6FlareBurst`) | 22 within 6 + 5 s fire | 9 s | 20 | 3 s of flares: homing shots go for a flare, arrows and bolts aimed at you veer off |
+| Mk VII `mark_6` | Magnetic Crush (`Mk7MagneticCrush`) | 28 each, up to 8, 12 blocks | 10 s | 26 | pulls for 18 ticks, then smashes; bosses: Slowness III and the hit, no drag; nobody in front = free |
+| Mk VIII `mark_vii` | Asteroid Throw (`Mk8AsteroidThrow`) | 20, 11 within 3.5 | 8 s | 18 | visual blocks; a hole only with mobGriefing; needs ground within 16 below |
+| Mk IX `mark_9` | Lava Geyser (`Mk9LavaGeyser`) | 25 + 5 s fire (x1.5 White-Hot) | 9 s | 22 | +10 Heat, refused while overheated, launches (bosses barely), no lava left |
+
+Order: Mk VIII < VI < IX < VII, each above its suit's G and Shift+G and below one second of its Unibeam.
+Gametests: `IronManEraTwoSneakCGameTests`. Films: `docs/screenshots/v0.18.11/iron_man_sneak_c/`.
