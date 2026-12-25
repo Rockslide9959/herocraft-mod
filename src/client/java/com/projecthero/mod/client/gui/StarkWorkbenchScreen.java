@@ -528,7 +528,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			ps.popPose();
 		}
 		g.disableScissor();
-		String hint = IronManGui.fit(font, Component.translatable(busy ? "screen.projecthero.stark_workbench.fabricating_piece"
+		String hint = IronManGui.fit(font, Component.translatable(busy && !view().waiting().isEmpty() ? "screen.projecthero.stark_workbench.waiting"
+				: busy ? "screen.projecthero.stark_workbench.fabricating_piece"
 				: ghost ? "screen.projecthero.stark_workbench.blueprint_view" : "screen.projecthero.stark_workbench.drag"),
 				(int) ((w - 6) / 0.75f));
 		small(g, FormattedCharSequence.forward(hint, net.minecraft.network.chat.Style.EMPTY), x0 + 3, y0 + 3, busy ? IronManGui.GREEN : IronManGui.TEXT_MUTED);
@@ -539,7 +540,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	private void renderStatus(GuiGraphics g, int x0, int y0, int w, int h) {
 		Component text = switch (act) {
 			case CANCEL -> null; // the progress panel says it all
-			case PIECE -> Component.translatable("screen.projecthero.stark_workbench.ready", seconds(choiceTicks));
+			case PIECE -> needs.stream().allMatch(Need::ok) ? Component.translatable("screen.projecthero.stark_workbench.ready", seconds(choiceTicks))
+					: Component.translatable("screen.projecthero.stark_workbench.ready_first", pieceName(1));
 			case GRID -> Component.translatable("screen.projecthero.stark_workbench.ready_part", actRecipe.result().getHoverName());
 			default -> why;
 		};
@@ -739,7 +741,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			}
 			return;
 		}
-		Component header = Component.translatable("screen.projecthero.stark_fabricator.needs_short", pieceName(browsePiece));
+		Component header = browsePiece == StarkWorkbench.WHOLE_SUIT
+				? Component.translatable("screen.projecthero.stark_workbench.suit_needs")
+				: Component.translatable("screen.projecthero.stark_fabricator.needs_short", pieceName(browsePiece));
 		g.drawString(font, IronManGui.fit(font, header, tw - more.w() - 2), bx + 4, by + 2, IronManGui.GOLD, false);
 		int top = y + IronManUiLayout.FAB_NEED_TOP;
 		int bottom = top + IronManUiLayout.FAB_NEED_ROWS * IronManUiLayout.FAB_NEED_ROW_H;

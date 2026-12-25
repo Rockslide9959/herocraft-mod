@@ -103,8 +103,10 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		be.setItem(0, new ItemStack(Items.GOLD_INGOT, 3));
 		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "half a recipe: refused");
 		alloyInGrid(be);
-		be.setItem(StarkFabricatorBlockEntity.OUTPUT_SLOT, new ItemStack(Items.DIRT));
-		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "the output slot holds something else: refused");
+		for (int slot : StarkFabricatorBlockEntity.OUTPUTS) {
+			be.setItem(slot, new ItemStack(Items.DIRT));
+		}
+		helper.assertTrue(be.tryStart(b.tony()) != null && !be.running(), "all four output slots hold something else: refused");
 		helper.assertTrue("output".equals(StarkWorkbench.blocker(be, 0, be.selectedPiece(), false)), "the reason is 'output'");
 		be.setItem(StarkFabricatorBlockEntity.OUTPUT_SLOT, ItemStack.EMPTY);
 		b.tony().moveTo(b.abs().getX() + 0.5, b.abs().getY(), b.abs().getZ() - 12);
@@ -164,13 +166,13 @@ public class StarkWorkbenchFabricateGameTests implements FabricGameTest {
 		tick(helper, b, alloy().timeTicks() / 2);
 		helper.assertTrue(b.menu().clickMenuButton(b.tony(), StarkWorkbench.CANCEL_BUTTON), "the Cancel button is handled");
 		helper.assertTrue(!be.running() && be.progress() == 0, "Cancel stops the job");
-		helper.assertTrue(be.getItem(0).getCount() == 3 && be.getItem(1).getCount() == 3 && be.getItem(2).getCount() == 1,
-				"every input is still in the grid");
+		helper.assertTrue(alloy().inputs().stream().allMatch(in -> be.stock(in.item()) == in.count()) && alloy().matches(be),
+				"every input is back in the tray, once");
 		helper.assertTrue(be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).isEmpty(), "and nothing was made");
 		// v0.18.11: the materials are in the machine's hands while it builds, so nobody can pull them from under it
 		helper.assertTrue(be.tryStart(b.tony()) == null, "restarted");
 		tick(helper, b, 5);
-		helper.assertTrue(be.removeItem(2, 1).isEmpty() && be.running(), "there is nothing left in the grid to take");
+		helper.assertTrue(alloy().inputs().stream().allMatch(in -> be.stock(in.item()) == 0) && be.running(), "there is nothing left in the tray to take");
 		tick(helper, b, alloy().timeTicks());
 		helper.assertTrue(!be.running() && be.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT).getCount() == alloy().result().getCount(), "made once");
 		helper.succeed();

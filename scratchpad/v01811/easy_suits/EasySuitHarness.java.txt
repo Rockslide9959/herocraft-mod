@@ -126,6 +126,7 @@ public final class EasySuitHarness {
 	}
 
 	private static void tick(Minecraft mc) {
+		mc.getToasts().clear();
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			wait++;
@@ -146,6 +147,7 @@ public final class EasySuitHarness {
 		}
 		if (++in == 80) {
 			mc.options.bobView().set(false);
+			mc.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.HIDDEN);
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			script(mc);
 		}
@@ -258,6 +260,12 @@ public final class EasySuitHarness {
 		run(() -> {
 			Minecraft mc = Minecraft.getInstance();
 			cx = cy = -1;
+			mc.player.getInventory().selected = 8;
+			look(0.3, -0.35, 1.7); // at the desk itself, not over it
+		});
+		hold(6);
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
 			KeyMapping.click(mc.options.keyUse.getDefaultKey()); // a real right-click on the desk in front of the player
 		});
 		until(() -> Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>, 60);
@@ -277,11 +285,11 @@ public final class EasySuitHarness {
 		return (StarkFabricatorBlockEntity) p.serverLevel().getBlockEntity(desk);
 	}
 
-	private static void look(double x, double y, double z) {
+	private static void look(double x, double up, double z) {
 		server(p -> {
 			Vec3 c = StarkFabricatorBlock.deskCentre(p.serverLevel().getBlockState(desk), desk);
-			Vec3 eye = c.add(x, y, z);
-			Vec3 to = c.add(0, 0.55, 0);
+			Vec3 eye = c.add(x, 0, z);
+			Vec3 to = c.add(0, up, 0);
 			double dx = to.x - eye.x, dz = to.z - eye.z, dy = to.y - (o.getY() + p.getEyeHeight());
 			p.teleportTo(p.serverLevel(), eye.x, o.getY(), eye.z, (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0),
 					(float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
@@ -356,7 +364,7 @@ public final class EasySuitHarness {
 			p.getInventory().add(new ItemStack(IronManItems.BLANK_BLUEPRINT, 4));
 		}));
 		hold(30);
-		run(() -> look(0.3, 0, 1.7));
+		run(() -> look(0.3, -0.35, 1.7));
 		hold(20);
 		switch (job) {
 			case "shots" -> shots();
@@ -472,7 +480,7 @@ public final class EasySuitHarness {
 		run(() -> server(p -> {
 			be(p).setItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT, ItemStack.EMPTY);
 			StarkWorkbench.fabricate(p, be(p), "mark_iii", 2);
-			look(0.45, 0, 1.45);
+			look(0.45, 0.5, 1.45);
 		}));
 		run(() -> Minecraft.getInstance().options.hideGui = true);
 		hold(18);
@@ -524,7 +532,7 @@ public final class EasySuitHarness {
 		hold(100);
 		mark("world");
 		close();
-		run(() -> look(0.45, 0, 1.45));
+		run(() -> look(0.45, 0.5, 1.45));
 		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> be().view().building(), 800);
 		mark("building");
@@ -554,7 +562,7 @@ public final class EasySuitHarness {
 		hold(120);
 		mark("world");
 		close();
-		run(() -> look(0.45, 0, 1.45));
+		run(() -> look(0.45, 0.5, 1.45));
 		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> !be().view().waiting().isEmpty(), 3000);
 		mark("waiting");

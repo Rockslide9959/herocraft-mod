@@ -533,7 +533,8 @@ public class IronManUiV01421GameTests implements FabricGameTest {
 			helper.assertTrue(IronManUiLayout.wrapLines(t("screen.projecthero.stark_workbench.why." + k), statusW, IronManUiV01421GameTests::w) <= 3,
 					"the reason '" + k + "' fits");
 		}
-		helper.assertTrue(IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.ready", "999"), statusW, IronManUiV01421GameTests::w) <= 3, "the ready line fits");
+		helper.assertTrue(IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.ready", "999"), statusW, IronManUiV01421GameTests::w) <= 3
+				&& IronManUiLayout.wrapLines(f("screen.projecthero.stark_workbench.ready_first", "Helmet"), statusW, IronManUiV01421GameTests::w) <= 3, "the ready lines fit");
 		// what the progress panel says fits its two small lines, for every part and every material
 		int jobW = (int) ((IronManUiLayout.FAB_RIGHT_W - 8) / IronManUiLayout.FAB_SMALL);
 		for (var part : book.parts()) {

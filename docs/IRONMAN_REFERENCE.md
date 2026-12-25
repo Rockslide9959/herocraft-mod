@@ -5613,6 +5613,22 @@ be crafted by hand; every part recipe still works by hand.
 
 **Raw materials for a whole suit** (from the plan; all four pieces, leftovers shared):
 
-<!--RAWTABLE-->
+| Suit | Iron | Gold | Redstone | Copper | Quartz | Diamond | Glowstone dust | Amethyst | Blaze powder | Eye of ender | Also |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mk I Cave-Forged | 37 | - | 3 | 1 | 1 | - | - | - | - | - | - |
+| Mk II Golden Avenger | 4 | 7 | 3 | 1 | - | - | - | - | 1 | - | the whole Mk I |
+| Mk III Classic | 26 | 20 | 26 | 2 | 3 | 5 | 4 | 3 | 2 | 1 | - |
+| Mk IV Hydro | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 12 Prismarine Shard, 3 Nautilus Shell |
+| Mk V Stealth | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 6 | 2 | 1 | 6 Black Dye, 3 Echo Shard, 3 Phantom Membrane |
+| Mk VI Suitcase | 35 | 24 | 24 | 2 | 2 | 5 | 4 | 3 | 4 | 1 | - |
+| Mk VII Centurion | 38 | 27 | 25 | 2 | 2 | 5 | 4 | 5 | 3 | 1 | - |
+| Mk VIII Space | 41 | 30 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 6 Magma Cream, 3 Blue Ice |
+| Mk IX Inferno | 38 | 27 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 5 Magma Cream, 1 Netherite Scrap, 1 Blaze Rod |
+| Hulkbuster I | 93 | 33 | 30 | 3 | 2 | 5 | 4 | 3 | 2 | 1 | 10 Piston |
+| Mk XI Sentinel | 93 | 34 | 32 | 3 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 10 Piston, 1 Echo Shard |
+| Mk XII Wraith | 53 | 37 | 25 | 2 | 3 | 5 | 4 | 8 | 2 | 2 | 1 Netherite Ingot, 6 Black Dye, 4 Echo Shard, 3 Phantom Membrane |
+| Mk XIII Starbound | 56 | 40 | 25 | 2 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 6 Magma Cream, 3 Blue Ice, 1 Echo Shard |
+| Mk XIV Legion Command | 56 | 42 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
+| Mk XV Hulkbuster V2 | 62 | 48 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
 
 **Tests:** `StarkWorkbenchRawGameTests` (every Mark and piece from raw against an independent by-hand count, and every awkward moment).

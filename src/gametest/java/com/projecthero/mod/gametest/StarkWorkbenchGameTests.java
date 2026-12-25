@@ -346,6 +346,8 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		BlockPos rel = new BlockPos(2, 1, 2);
 		place(helper, tony, rel);
 		TonyStark.grant(tony);
+		BlockPos abs = helper.absolutePos(rel);
+		tony.moveTo(abs.getX() + 0.5, abs.getY(), abs.getZ() + 1.5); // at the desk: from afar Fabricate only loads it
 		List<String> era2 = StarkWorkbench.eraSuits(2);
 		helper.assertTrue(StarkWorkbench.LIVE_ERAS >= 2 && !era2.isEmpty(), "Era II is live");
 		for (String id : era2) {
