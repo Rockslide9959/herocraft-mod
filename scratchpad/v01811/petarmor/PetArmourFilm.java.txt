@@ -538,6 +538,11 @@ public final class PetArmourFilm implements ClientModInitializer {
 		System.out.println("[PETFILM] " + k + " stage " + s);
 	}
 
+	/** Which way it and its body face, on the server and here. */
+	private static String turned(Minecraft mc) {
+		return mc.level.getEntity(animal.getId()) instanceof LivingEntity l ? String.format(" yaw %.1f body %.1f, here %.1f body %.1f", animal.getYRot(), animal.yBodyRot, l.getYRot(), l.yBodyRot) : "";
+	}
+
 	private static void suitsTick(Minecraft mc) {
 		since++;
 		if (job < 0) {
@@ -627,7 +632,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 					server(p -> callBack(filmed));
 				}
 				if (since > 55 && e.stepKind() != IronManSentryEntity.STEP_PET || since > 200) {
-					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind() + " mount at " + animal.position());
+					System.out.println("[PETFILM] " + k + " off with step " + e.stepKind() + " mount at " + animal.position() + turned(mc));
 					if (only) {
 						stage = 4;
 						since = 0;
@@ -642,7 +647,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 					mc.player.setYRot(since * 3f);
 				}
 				if (only && e.stepKind() == IronManSentryEntity.STEP_NONE) {
-					System.out.println("[PETFILM] " + k + " stands, mount at " + animal.position() + " rider " + (mc.player.getVehicle() != null));
+					System.out.println("[PETFILM] " + k + " stands, mount at " + animal.position() + " rider " + (mc.player.getVehicle() != null) + turned(mc));
 					mc.options.keyUp.setDown(false);
 					mc.options.keyJump.setDown(false);
 				}

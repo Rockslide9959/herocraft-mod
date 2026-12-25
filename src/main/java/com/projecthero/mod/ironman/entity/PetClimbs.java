@@ -33,8 +33,10 @@ public final class PetClimbs {
 		return suit != null && suit.risingOffPet();
 	}
 
-	/** Instead of a ridden mount's own tick, from the mixin: it stays where it is, and turns with nobody. */
+	/** Instead of a ridden mount's own tick, from the mixin: it stays where it is, and turns with nobody (nor to look at something: its body follows its head). */
 	public static void ridden(LivingEntity mount) {
+		mount.setYHeadRot(mount.getYRot());
+		mount.setYBodyRot(mount.getYRot());
 		if (mount.isControlledByLocalInstance()) {
 			mount.setDeltaMovement(0.0, Math.min(0.0, mount.getDeltaMovement().y), 0.0);
 			mount.travel(Vec3.ZERO);

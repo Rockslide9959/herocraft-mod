@@ -189,12 +189,19 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 		horse.equipSaddle(new ItemStack(Items.SADDLE), null);
 		h.assertTrue(SentryLend.useOnPet(owner, horse), "on its way");
 		int[] rising = { 0 };
+		float[] yaw = { 0f };
 		Vec3[] at = { null };
 		h.onEachTick(() -> {
 			if (suit.stepKind() != IronManSentryEntity.STEP_PET_RISE && suit.stepKind() != IronManSentryEntity.STEP_PET_RISE_QUICK) {
 				return;
 			}
-			at[0] = rising[0]++ == 0 ? horse.position() : at[0];
+			if (rising[0]++ == 0) {
+				at[0] = horse.position();
+				yaw[0] = horse.getYRot();
+			}
+			owner.setYRot(owner.getYRot() + 9f); // looks round
+			horse.setYHeadRot(yaw[0] + 60f); // and so would the horse: its body goes after its head
+			h.assertTrue(net.minecraft.util.Mth.degreesDifferenceAbs(horse.yBodyRot, yaw[0]) < 1f, "it doesn't turn under them: " + horse.yBodyRot + " from " + yaw[0]);
 			h.assertTrue(owner.getVehicle() == horse, "the rider stays in the saddle");
 			h.assertTrue(PetClimbs.holds(horse) && !horse.canJump() && horse.position().distanceTo(at[0]) < 0.05, "and the horse where it is");
 			h.assertTrue(suit.position().subtract(horse.position()).horizontalDistance() > 1.0, "the suit gets up beside them");

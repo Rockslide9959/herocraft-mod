@@ -340,10 +340,11 @@ final class DogClimbRig {
 		Quaternionf body = new Quaternionf().rotateY(rad(at(BODY, 6, t))).rotateZ(-rad(at(BODY, 5, t))).rotateX(-rad(at(BODY, 4, t)));
 		float hx = at(HEAD, 1, t), hy = at(HEAD, 2, t), done = smooth((t - 39f) / 6f);
 		put(Seg.TORSO, hip, body, 0f, 12f, 0f);
-		float big = on.arm(), size = lerp(smooth((t - 16f) / 9f), big, 1f), rooted = on.root() > 0f ? 1f - smooth((t - 14.5f) / 8f) : 0f;
+		float hover = on.root() > 0f ? Math.max(0f, dog.y - hand) / dogs.back() * smooth((t - 6f) / 7f) : 0f; // (an allay hangs in the air: its arm grows down to the ground)
+		float big = Math.min(1f, on.arm() + hover), size = lerp(smooth((t - 16f) / 9f), big, 1f), rooted = on.root() > 0f ? 1f - smooth((t - 14.5f) / 8f) : 0f;
 		if (rooted > 0f) { // the arm grows out of its side, as on the dog but as big as this one is; the body comes to that shoulder first
 			Vector3f s = point(Seg.TORSO, 6f, 22f, 0f), d = new Vector3f(s).sub(hip).add(at(BODY, 1, t), at(BODY, 2, t), at(BODY, 3, t)); // (on the dog)
-			Vector3f to = new Vector3f(handSide(dog) + on.root() + (d.x - ROOT) * big, dog.y + d.y * big, dog.z + (d.z + dogs.shoulderFwd()) * big - on.shoulderFwd());
+			Vector3f to = new Vector3f(handSide(dog) + on.root() + (d.x - ROOT) * big, dog.y + d.y * on.arm(), dog.z + (d.z + dogs.shoulderFwd()) * big - on.shoulderFwd());
 			hip.add(to.sub(s).mul(rooted));
 			put(Seg.TORSO, hip, body, 0f, 12f, 0f);
 		}
