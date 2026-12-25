@@ -54,6 +54,7 @@ public final class SuitFlight {
 	private final FlightBody[] bodies = new FlightBody[MicroRepeaterSchedule.COUNT];
 	private final long seed;
 	private final Vec3 from;
+	private final float yaw;
 	public final long started;
 	private int ticks;
 	private Vec3 playerPos, playerVel = Vec3.ZERO;
@@ -102,6 +103,7 @@ public final class SuitFlight {
 		this.air = air;
 		this.seed = seed;
 		this.from = centre;
+		this.yaw = yaw;
 		this.started = level.getGameTime();
 		this.plan = new FlightPlanner(level, air, centre, maySmash(player, level));
 		for (Part p : MicroRepeaterSchedule.PARTS) {
@@ -851,7 +853,7 @@ public final class SuitFlight {
 	// ------------------------------------------------------------------ for the screen
 
 	/** Send where everything is: every tick to those who can see it, now and then to the player it is coming for. */
-	public void send(ServerPlayer owner) {
+	public void send(ServerPlayer owner, String suitId) {
 		SuitFlightPayload all = null;
 		for (ServerPlayer v : level.players()) {
 			double d = Double.MAX_VALUE;
@@ -862,7 +864,7 @@ public final class SuitFlight {
 			}
 			if (d < 128 * 128 || v == owner && ticks % 4 == 0) {
 				if (all == null) {
-					all = payload(owner);
+					all = payload(owner, suitId);
 				}
 				if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(v, SuitFlightPayload.TYPE)) {
 					net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(v, all);
@@ -871,7 +873,7 @@ public final class SuitFlight {
 		}
 	}
 
-	private SuitFlightPayload payload(ServerPlayer owner) {
+	private SuitFlightPayload payload(ServerPlayer owner, String suitId) {
 		float[] xyz = new float[MicroRepeaterSchedule.COUNT * 3];
 		byte[] st = new byte[MicroRepeaterSchedule.COUNT];
 		Vec3 base = null;
@@ -890,7 +892,8 @@ public final class SuitFlight {
 			xyz[i * 3 + 2] = (float) (b.pos.z - base.z);
 			st[i] = (byte) (b.state | (b.bumps & 15) << 3);
 		}
-		return new SuitFlightPayload(owner.getId(), level.getGameTime(), waiting() || shutIn(), base.x, base.y, base.z, st, xyz);
+		return new SuitFlightPayload(owner.getId(), level.getGameTime(), suitId, yaw, waiting() || shutIn(), base.x, base.y, base.z,
+				owner.getX(), owner.getY(), owner.getZ(), st, xyz);
 	}
 
 	/** Every part still in the air (for the harness's own overlap check). */

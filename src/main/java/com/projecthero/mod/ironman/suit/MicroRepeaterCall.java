@@ -643,7 +643,7 @@ public final class MicroRepeaterCall {
 			if (st.dock() < 0 && run.flight.docking()) {
 				st = receive(player, st, age);
 			}
-			run.flight.send(player);
+			run.flight.send(player, st.suitId());
 			if (run.flight.shutIn() && st.dock() < 0 && ++run.stuckIn > 100) {
 				failSealed(player, st);
 				return;
@@ -915,6 +915,11 @@ public final class MicroRepeaterCall {
 	public static boolean palmOn(net.minecraft.world.entity.player.Player player, boolean right) {
 		State st = state(player);
 		return st == null || st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
+	}
+
+	/** How unsteady flight is for want of palm jets: 1 on the boots alone, less with one gauntlet on, 0 with both (or no call). */
+	public static float unsteady(net.minecraft.world.entity.player.Player player) {
+		return (palmOn(player, true) ? 0f : 0.5f) + (palmOn(player, false) ? 0f : 0.5f);
 	}
 
 	/** One boot has locked on. */
