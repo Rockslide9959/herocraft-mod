@@ -38,7 +38,8 @@ final class FlightBody {
 	int searchCrumb;
 	/** A rescue part: flies as fast as it can. */
 	boolean fast;
-	/** The way round the player it comes in by, reached. */
+	/** The point it turns at on its way onto the body (from its place there; null = straight on), and whether it has. */
+	Vec3 turn;
 	boolean turned;
 
 	FlightBody(int index, double mass, Vec3 pos, FlightRoute route) {

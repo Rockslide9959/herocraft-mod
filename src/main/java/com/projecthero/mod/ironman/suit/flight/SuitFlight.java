@@ -796,7 +796,11 @@ public final class SuitFlight {
 		Part p = MicroRepeaterSchedule.PARTS[b.index];
 		Vec3 stop = latch(player, p);
 		if (!b.turned && !b.fast) {
-			Vec3 via = via(p, player, stop);
+			if (b.age <= 1) {
+				Vec3 on = new Vec3(stop.x - b.pos.x, 0, stop.z - b.pos.z);
+				b.turn = MicroRepeaterPaths.turn(p, seed, on.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : on.normalize(), player.yBodyRot, stop.y - player.getY());
+			}
+			Vec3 via = b.turn == null ? null : stop.add(b.turn);
 			if (via == null || b.age > 16 || b.pos.distanceTo(via) < 0.7 || !air.sweep(b.pos, via) || !air.sweep(via, stop)) {
 				b.turned = true;
 			} else {
@@ -812,20 +816,6 @@ public final class SuitFlight {
 		// the last stretch: quick, but not a bullet -- and never slower than the player runs away
 		double speed = Math.min(b.fast ? 4 : 1.0, (b.fast ? 0.6 : 0.3) + (b.fast ? 0.6 : 0.22) * len);
 		return d.scale(Math.min(speed, len) / len).add(playerVel);
-	}
-
-	/** Beside, behind, over or under the player on its way in ({@link MicroRepeaterPaths}). */
-	private Vec3 via(Part p, ServerPlayer player, Vec3 stop) {
-		double r = Math.toRadians(player.yBodyRot);
-		Vec3 front = new Vec3(-Math.sin(r), 0, Math.cos(r)), side = new Vec3(front.z, 0, -front.x);
-		int hand = (seed >>> p.ordinal() & 1) == 0 ? 1 : -1;
-		return switch (MicroRepeaterPaths.way(p, seed)) {
-			case LOW -> new Vec3(stop.x, player.getY() + 0.35, stop.z).add(front.scale(1.5));
-			case BEHIND -> stop.add(front.scale(-1.9)).add(0, 0.3, 0);
-			case ABOVE -> stop.add(0, 1.9, 0);
-			case ROUND -> stop.add(side.scale(1.8 * hand)).add(0, 0.2, 0);
-			default -> null;
-		};
 	}
 
 	/** Where the part goes on, kept where its body has room (a player against a wall is still inside their own box). */

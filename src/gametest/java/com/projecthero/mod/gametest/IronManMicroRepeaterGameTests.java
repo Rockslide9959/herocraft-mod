@@ -72,32 +72,21 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		return lang.get(key).getAsString();
 	}
 
-	/** v0.18.11: the parts come in different ways, some past him and back; each leaves its start, lands on its place and never jumps. */
+	/** v0.18.11: the parts come on from different sides, now and then one past him and back; no turn takes one far off. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void thePartsComeInDifferentWaysAndAllLand(GameTestHelper h) {
-		Vec3 feet = new Vec3(100.5, 64, -20.5);
+	public void thePartsComeOnFromDifferentSides(GameTestHelper h) {
 		Set<MicroRepeaterPaths.Way> seen = EnumSet.noneOf(MicroRepeaterPaths.Way.class);
 		for (long seed = 1; seed <= 60; seed++) {
 			Set<MicroRepeaterPaths.Way> call = EnumSet.noneOf(MicroRepeaterPaths.Way.class);
 			int past = 0;
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				call.add(MicroRepeaterPaths.way(p, seed));
-				past += MicroRepeaterPaths.overshoots(p, seed) ? 1 : 0;
-				double a = seed * 0.7;
-				Vec3 start = feet.add(Math.cos(a) * 8, 1.2, Math.sin(a) * 8), stop = feet.add(0.2, 0.3 + 0.12 * p.ordinal(), 0.1);
-				Vec3 last = start;
-				double reach = 0;
-				for (int i = 0; i <= 40; i++) {
-					Vec3 at = MicroRepeaterPaths.at(p, seed, false, start, stop, feet, seed * 40f, i / 40f);
-					h.assertTrue(at.distanceTo(last) < 1.6, p + " jumps " + at.distanceTo(last) + " blocks in a fortieth of its flight, seed " + seed);
-					h.assertTrue(at.y > feet.y - 0.2, p + " goes under the ground, seed " + seed);
-					reach = Math.max(reach, at.distanceTo(stop));
-					last = at;
+				Vec3 on = new Vec3(Math.cos(seed), 0, Math.sin(seed)), turn = MicroRepeaterPaths.turn(p, seed, on, seed * 40f, 1.0);
+				h.assertTrue(turn == null || turn.length() < 2.2, p + " turns " + turn + " from its place, seed " + seed);
+				if (MicroRepeaterPaths.overshoots(p, seed)) {
+					past++;
+					h.assertTrue(turn != null && turn.dot(on) > 1, "an overshooting part goes past him");
 				}
-				h.assertTrue(last.distanceTo(stop) < 1e-3, p + " does not land on its place, seed " + seed);
-				h.assertTrue(reach < 14, p + " strays " + reach + " blocks, seed " + seed);
-				Vec3 plain = MicroRepeaterPaths.at(p, seed, true, start, stop, feet, 0f, 0.8f);
-				h.assertTrue(plain.distanceTo(stop) < start.distanceTo(stop), "a rushed part comes straight on");
 			}
 			h.assertTrue(call.size() >= 3, "only " + call + " in one call, seed " + seed);
 			h.assertTrue(past == 1 || past == 2, past + " parts overshoot, seed " + seed);
@@ -222,7 +211,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(IronManSuitCall.repeaterCall(p), "C belongs to the repeaters");
 		h.assertFalse(MicroRepeaterCall.active(p), "but nothing comes");
 		for (String k : new String[] { "message.projecthero.micro_repeaters.mk6_only", "message.projecthero.micro_repeaters.none",
-				"message.projecthero.micro_repeaters.incoming", "message.projecthero.micro_repeaters.on" }) {
+				"message.projecthero.micro_repeaters.sealed_in", "message.projecthero.micro_repeaters.on" }) {
 			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 320, "action-bar message fits: " + k);
 		}
 		for (String k : new String[] { "item.projecthero.micro_repeaters.tooltip", "item.projecthero.micro_repeaters.tooltip2",
@@ -241,47 +230,33 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ the timetable
 
+	/** v0.18.11: nothing is on a clock -- what has landed, and when, is all there is to a call's timing. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void twelvePartsInARandomOrderFaceplateLast(GameTestHelper h) {
+	public void eachPartBuildsOnFromTheMomentItLanded(GameTestHelper h) {
 		h.assertTrue(MicroRepeaterSchedule.COUNT == 12, "twelve parts");
-		Set<String> orders = new HashSet<>();
-		Set<Part> firsts = EnumSet.noneOf(Part.class);
-		for (long seed = 0; seed < 200; seed++) {
-			Part[] order = MicroRepeaterSchedule.order(seed);
-			h.assertTrue(order.length == 12 && EnumSet.copyOf(List.of(order)).size() == 12, "each part exactly once");
-			h.assertTrue(order[11] == Part.FACEPLATE, "the faceplate is always last");
-			orders.add(java.util.Arrays.toString(order));
-			firsts.add(order[0]);
-			for (boolean step : new boolean[] { false, true }) {
-				MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(seed, MicroRepeaterSchedule.flightTicks(seed % 40), step);
-				for (int i = 1; i < 12; i++) {
-					h.assertTrue(t.arrive(order[i]) > t.arrive(order[i - 1]), "arrivals follow the order");
-				}
-				h.assertTrue(t.arrive(Part.FACEPLATE) >= t.done(Part.HELMET) + MicroRepeaterSchedule.FACEPLATE_AFTER_SHELL,
-						"the faceplate latches only once the helmet shell is built");
-				for (Part q : MicroRepeaterSchedule.PARTS) {
-					h.assertTrue(t.launch(q) >= (step ? MicroRepeaterSchedule.STEP_OFF_TICKS : 0), "nothing leaves before the suit has stepped off");
-					h.assertTrue(t.equipAt(q.slot) >= t.done(q), "an item goes on only once all of its parts have built on");
-				}
-				h.assertTrue(t.equipAt(EquipmentSlot.HEAD) == t.total(), "the helmet goes on last, with the faceplate");
-				h.assertTrue(t.equipAt(EquipmentSlot.CHEST) < t.total() && t.equipAt(EquipmentSlot.LEGS) < t.total()
-						&& t.equipAt(EquipmentSlot.FEET) < t.total(), "every other piece is on before the faceplate closes");
-			}
+		int[] none = new int[12];
+		java.util.Arrays.fill(none, -1);
+		MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(MicroRepeaterSchedule.KIND_PLATFORM, false, none, new boolean[12]);
+		for (Part q : MicroRepeaterSchedule.PARTS) {
+			h.assertFalse(t.landed(q), "nothing has landed");
+			h.assertTrue(t.done(q) > 100_000 && t.unfold(q, 5000f) == 0f, "and nothing builds on by itself, however long it takes");
 		}
-		h.assertTrue(orders.size() > 150, "the order really is random (" + orders.size() + " different of 200)");
-		h.assertTrue(firsts.size() >= 8, "any part can come first");
-		// step sizes: each arrival five ticks apart (not an elapsed total), flight by distance within its bounds
-		MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(7L, 20, true);
-		Part[] o = t.order();
-		h.assertTrue(t.arrive(o[3]) - t.arrive(o[2]) == MicroRepeaterSchedule.ARRIVAL_GAP, "5 ticks between arrivals");
-		h.assertTrue(MicroRepeaterSchedule.flightTicks(0) == MicroRepeaterSchedule.MIN_FLIGHT
-				&& MicroRepeaterSchedule.flightTicks(1000) == MicroRepeaterSchedule.MAX_FLIGHT, "flight clamps");
+		int[] at = none.clone();
+		at[Part.RIGHT_BOOT.ordinal()] = 700;
+		at[Part.LEFT_BOOT.ordinal()] = 731;
+		boolean[] fast = new boolean[12];
+		fast[Part.LEFT_BOOT.ordinal()] = true;
+		t = new MicroRepeaterSchedule.Timing(MicroRepeaterSchedule.KIND_PLATFORM, false, at, fast);
+		h.assertTrue(t.done(Part.RIGHT_BOOT) == 700 + MicroRepeaterSchedule.LATCH_TICKS + MicroRepeaterSchedule.UNFOLD_TICKS, "18 ticks from its own landing");
+		h.assertTrue(t.done(Part.LEFT_BOOT) == 731 + MicroRepeaterSchedule.RESCUE_LATCH + MicroRepeaterSchedule.RESCUE_UNFOLD, "a rescue part in 6");
+		h.assertTrue(t.equipAt(EquipmentSlot.FEET) == Math.max(t.done(Part.RIGHT_BOOT), t.done(Part.LEFT_BOOT)), "the boots go on with the second one");
+		h.assertTrue(t.equipAt(EquipmentSlot.CHEST) > 100_000 && t.total() > 100_000, "the rest is still out there");
 		h.succeed();
 	}
 
 	// ------------------------------------------------------------------ the whole call
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void theCallBuildsTheWholeSuitOnHelmetLast(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
@@ -300,7 +275,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(pieces(h, p, MK6, be) == 4, "all four are in flight (on the player)");
 		h.assertTrue(h.getLevel().getEntitiesOfClass(IronManSuitPartEntity.class, area(h)).isEmpty(), "no old couriers");
 		MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
-		h.assertTrue(st.stepOff() && st.platform().isPresent(), "a loaded platform close by: the suit steps off it");
+		h.assertTrue(st.kind() == MicroRepeaterSchedule.KIND_PLATFORM && st.platform().isPresent(), "the suit steps off its platform");
 		for (EquipmentSlot s : SLOTS) {
 			h.assertFalse(wearing(p, s, MK6), "nothing is worn yet");
 		}
@@ -313,6 +288,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				}
 			}
 			h.assertTrue(pieces(h, p, MK6, be) == 4, "never a piece lost or duplicated");
+			nothingInsideABlock(h, p);
 		});
 		h.succeedWhen(() -> {
 			h.assertTrue(wearingAll(p, MK6), "all four pieces on");
@@ -325,22 +301,76 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void aFarPlatformsPartsComeFromItsBearing(GameTestHelper h) {
+	/** Every part in the air is clear of every block, as the game itself sees it. */
+	private static void nothingInsideABlock(GameTestHelper h, ServerPlayer p) {
+		var f = MicroRepeaterCall.flight(p);
+		if (f != null) {
+			for (var box : f.boxes()) {
+				h.assertTrue(h.getLevel().noBlockCollision(null, box.deflate(1e-4)), "a part is inside a block: " + box);
+			}
+		}
+	}
+
+	private static void wall(GameTestHelper h, int z, net.minecraft.world.level.block.Block b) {
+		for (int x = 0; x < 8; x++) {
+			for (int y = 1; y < 8; y++) {
+				h.setBlock(new BlockPos(x, y, z), b);
+			}
+		}
+	}
+
+	/** v0.18.11 (user: "not fly through blocks in order to get to you"): walled off, the parts wait; a gap opens and in they come. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 4000)
+	public void walledOffThePartsWaitAndComeInThroughTheFirstGap(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
-		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 6, 1, -1, 4);
-		Vec3 pad = Vec3.atCenterOf(be.getBlockPos());
-		MicroRepeaterCall.start(p, IronManSuits.byId("mark_6"), be, false);
-		MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
-		h.assertFalse(st.stepOff(), "not straight off the pad");
-		Vec3 o = st.origin().subtract(p.position());
-		Vec3 toPad = pad.subtract(p.position());
-		h.assertTrue(new Vec3(o.x, 0, o.z).normalize().dot(new Vec3(toPad.x, 0, toPad.z).normalize()) > 0.99,
-				"the parts come in from the platform's direction");
-		h.assertTrue(Math.abs(Math.hypot(o.x, o.z) - MicroRepeaterSchedule.FAR_ORIGIN_DISTANCE) < 0.01, "from 28 blocks out");
-		h.assertTrue(st.flight() == MicroRepeaterSchedule.flightTicks(st.origin().distanceTo(p.position())), "flight by distance");
-		MicroRepeaterCall.finishNow(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 4, 6, -1, 4);
+		MicroRepeaterCall.start(p, IronManSuits.byId("mark_6"), be);
+		h.assertTrue(MicroRepeaterCall.active(p), "the call starts");
+		wall(h, 3, net.minecraft.world.level.block.Blocks.STONE);
+		long t0 = h.getLevel().getGameTime();
+		boolean[] open = { false };
+		h.onEachTick(() -> {
+			nothingInsideABlock(h, p);
+			h.assertTrue(pieces(h, p, "mark_6", be) == 4, "four pieces at every moment");
+			if (!open[0]) {
+				MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
+				h.assertTrue(st != null && st.landed().stream().allMatch(v -> v < 0), "nothing gets through a wall");
+				if (h.getLevel().getGameTime() - t0 > 200) {
+					open[0] = true;
+					h.setBlock(new BlockPos(6, 2, 3), net.minecraft.world.level.block.Blocks.AIR); // one block
+				}
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(open[0] && wearingAll(p, "mark_6") && !MicroRepeaterCall.active(p), "all of it came in through the gap");
+			h.assertTrue(pieces(h, p, "mark_6", be) == 4, "four pieces");
+		});
+	}
+
+	/** A suit shut in on every side can't set off: refused, and it stays where it is. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aSuitWalledInIsRefused(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 4, 6, -1, 4);
+		wall(h, 3, net.minecraft.world.level.block.Blocks.STONE);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 4; z < 8; z++) {
+				h.setBlock(new BlockPos(x, 7, z), net.minecraft.world.level.block.Blocks.STONE);
+			}
+		}
+		for (int y = 1; y < 8; y++) {
+			for (int k = 0; k < 8; k++) {
+				h.setBlock(new BlockPos(k, y, 7), net.minecraft.world.level.block.Blocks.STONE);
+				if (k > 3) {
+					h.setBlock(new BlockPos(0, y, k), net.minecraft.world.level.block.Blocks.STONE);
+					h.setBlock(new BlockPos(7, y, k), net.minecraft.world.level.block.Blocks.STONE);
+				}
+			}
+		}
+		h.assertFalse(MicroRepeaterCall.start(p, IronManSuits.byId("mark_6"), be), "no way out: refused");
+		h.assertTrue(be.isFull() && !MicroRepeaterCall.active(p), "it stays on its platform");
 		h.succeed();
 	}
 
@@ -368,14 +398,13 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void deathMidCallSendsTheSuitBackToItsPlatform(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		h.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(false, h.getLevel().getServer());
 		wearRepeaters(p);
 		IronManSuitPlatformBlockEntity be = rack(h, p, MK6, 1, 6, -1, 4);
 		IronManSuitCall.execute(p, MK6, IronManSuitListPayload.SOURCE_PLATFORM);
-		MicroRepeaterSchedule.Timing t = MicroRepeaterCall.state(p).timing();
 		// wait until at least one piece is on but the helmet is not
 		boolean[] died = { false };
 		h.succeedWhen(() -> {
@@ -396,7 +425,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, area(h),
 					e -> e.getItem().getItem() instanceof IronManArmorItem a && a.suitId().equals(MK6)).isEmpty(), "nothing dropped");
 			h.assertTrue(pieces(h, p, MK6, be) == 4, "four pieces in all");
-			h.assertTrue(t.total() > 0, "timing read");
 		});
 	}
 
@@ -407,19 +435,10 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(Math.abs(MicroRepeaterSchedule.costFraction(0) - 0.03f) < 1e-4f, "3% at the door");
 		h.assertTrue(Math.abs(MicroRepeaterSchedule.costFraction(400) - 0.13f) < 1e-4f, "+1% per 40 blocks");
 		h.assertTrue(MicroRepeaterSchedule.costFraction(100000) == MicroRepeaterSchedule.COST_MAX, "capped at 30%");
-		h.assertTrue(MicroRepeaterSchedule.travelTicks(20) == 0, "no unseen travel close by");
-		h.assertTrue(MicroRepeaterSchedule.travelTicks(1028) == 450, "0.45 ticks a block beyond the far origin");
-		h.assertTrue(MicroRepeaterSchedule.travelTicks(100000) == MicroRepeaterSchedule.MAX_TRAVEL, "travel capped (30 s)");
-		int near = MicroRepeaterSchedule.etaTicks(false, 6), mid = MicroRepeaterSchedule.etaTicks(false, 300),
-				far = MicroRepeaterSchedule.etaTicks(false, 2000);
-		h.assertTrue(near < mid && mid < far, "the further the suit, the longer it takes: " + near + " / " + mid + " / " + far);
-		h.assertTrue(near >= 90 && near <= 140, "the first version's speed: a suit next to you takes about 5-6 s (" + near + ")");
-		h.assertTrue(MicroRepeaterSchedule.ARRIVAL_GAP == 5 && MicroRepeaterSchedule.LATCH_TICKS == 3 && MicroRepeaterSchedule.UNFOLD_TICKS == 15
-				&& MicroRepeaterSchedule.STEP_OFF_TICKS == 24 && MicroRepeaterSchedule.flightTicks(0) == 14 && MicroRepeaterSchedule.flightTicks(100) == 30,
-				"step sizes back to the first version (gap 5, latch 3, unfold 15, step-off 24, flight 10 + 0.5/block in 14..30)");
-		// step sizes, not totals
-		h.assertTrue(MicroRepeaterSchedule.etaTicks(false, 1028) - MicroRepeaterSchedule.etaTicks(false, 1008) == 9,
-				"20 more blocks far away = 9 more ticks");
+		int near = MicroRepeaterSchedule.etaTicks(false, 6), far = MicroRepeaterSchedule.etaTicks(false, 1000);
+		h.assertTrue(near >= 90 && near <= 160, "a suit next to you takes about 5-7 s (" + near + ")");
+		h.assertTrue(Math.abs(MicroRepeaterSchedule.etaTicks(false, 1022) - far - 10) <= 1, "22 more blocks = half a second more");
+		h.assertTrue(MicroRepeaterSchedule.etaTicks(false, 5000) - far > 1500, "no cap: it really flies all the way");
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
 		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 1, 6, -1, 0);
@@ -432,7 +451,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertFalse(MicroRepeaterCall.active(p), "2% power cannot pay the 3% trip");
 		h.assertTrue(be.isFull(), "and the suit stays on its rack");
 		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.low_power")) <= 320, "refusal fits");
-		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.incoming_eta")) <= 320, "incoming line fits");
+		h.assertTrue(IronManUiLayout.approxWidth(t("message.projecthero.micro_repeaters.sealed_in")) <= 320, "the shut-in line fits");
 		h.assertTrue(IronManUiLayout.approxWidth(String.format("%s %sm %ss", t("screen.projecthero.suit_call.repeater_sentry"),
 				"1000", "34")) <= IronManUiLayout.CARD_INFO_W - 6, "the card's where / ETA / cost line fits");
 		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeater_low_power")) <= IronManUiLayout.CARD_INFO_W - 6,
@@ -452,7 +471,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		return com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p);
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void cCallsTheSentryYouSteppedOutOfBackInTwelveParts(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
@@ -531,8 +550,11 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			for (int variant = 0; variant < 3; variant++) {
 				Part[] order = MicroRepeaterSchedule.situationalOrder(sit, variant);
 				boolean rush = variant == 1;
-				int rescue = variant == 2 ? 30 : -1;
-				MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(order, 20, MicroRepeaterSchedule.KIND_PLATFORM, 0, rush, rescue);
+				int[] at = new int[12];
+				for (int i = 0; i < 12; i++) {
+					at[order[i].ordinal()] = 30 + i * (rush ? MicroRepeaterSchedule.RUSH_GAP : MicroRepeaterSchedule.ARRIVAL_GAP) + (i == 11 ? 20 : 0);
+				}
+				MicroRepeaterSchedule.Timing t = new MicroRepeaterSchedule.Timing(MicroRepeaterSchedule.KIND_PLATFORM, rush, at, new boolean[12]);
 				List<Part> seen = new java.util.ArrayList<>();
 				Part prev = null;
 				for (int age = 0; age <= t.total() + 2; age++) {
@@ -583,7 +605,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 				Part[] o = MicroRepeaterSchedule.situationalOrder(sit, seed);
 				h.assertTrue(o.length == 12 && EnumSet.copyOf(List.of(o)).size() == 12, "each part once (" + sit + ")");
 				h.assertTrue(o[11] == Part.FACEPLATE, "faceplate last (" + sit + ")");
-				h.assertTrue(MicroRepeaterSchedule.unpack(MicroRepeaterSchedule.pack(o))[5] == o[5], "packs and unpacks");
 			}
 			Part[] fall = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.FALLING, seed);
 			h.assertTrue(EnumSet.of(fall[0], fall[1]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "falling: the boots first");
@@ -597,26 +618,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			Part[] calm = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.CALM, seed);
 			h.assertTrue(EnumSet.of(calm[0], calm[1]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)) && calm[10] == Part.HELMET,
 					"calm: from the boots up to the helmet");
-		}
-		// re-plan: what is already in the air keeps its place
-		Part[] calm = MicroRepeaterSchedule.situationalOrder(MicroRepeaterSchedule.CALM, 0);
-		Part[] re = MicroRepeaterSchedule.reorder(calm, EnumSet.of(calm[0], calm[1], calm[2]), MicroRepeaterSchedule.COMBAT, 0);
-		h.assertTrue(re[0] == calm[0] && re[1] == calm[1] && re[2] == calm[2], "launched parts keep their places");
-		h.assertTrue(re[3] == Part.CHEST && re[4] == Part.BACK && re[11] == Part.FACEPLATE, "the rest follow the new situation");
-		// rush (called while falling): burst at once, parts closer together
-		MicroRepeaterSchedule.Timing slow = new MicroRepeaterSchedule.Timing(calm, 14, MicroRepeaterSchedule.KIND_PLATFORM, 0, false);
-		MicroRepeaterSchedule.Timing rush = new MicroRepeaterSchedule.Timing(calm, 14, MicroRepeaterSchedule.KIND_PLATFORM, 0, true);
-		h.assertTrue(rush.walk == 0 && rush.stepOffTicks == MicroRepeaterSchedule.RUSH_STEP_OFF, "a rush skips the walk");
-		h.assertTrue(rush.arrive(calm[1]) - rush.arrive(calm[0]) == MicroRepeaterSchedule.RUSH_GAP, "3 ticks between arrivals");
-		h.assertTrue(rush.total() < slow.total(), "a rush is quicker");
-		h.assertTrue(rush.flight == MicroRepeaterSchedule.RUSH_MAX_FLIGHT && rush.done(calm[1]) - rush.arrive(calm[1]) == 10,
-				"a rush flies 12 ticks at most and builds each part in 10");
-		h.assertTrue(rush.done(calm[1]) <= 40, "falling: both boots are on within 2 s (" + rush.done(calm[1]) + ")");
-		for (String k : new String[] { "hud.projecthero.micro_repeaters.situation.calm", "hud.projecthero.micro_repeaters.situation.combat",
-				"hud.projecthero.micro_repeaters.situation.falling", "hud.projecthero.micro_repeaters.situation.underwater",
-				"hud.projecthero.micro_repeaters.gauntlets", "hud.projecthero.micro_repeaters.boots", "hud.projecthero.micro_repeaters.chest",
-				"hud.projecthero.micro_repeaters.helmet" }) {
-			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 150, "HUD line fits: " + k);
 		}
 		h.assertTrue(t("projecthero.guide.iron_man.micro_repeaters.body").contains("falling"), "the guide explains the situations");
 		h.succeed();
@@ -641,7 +642,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void fallingBringsTheBootsFirstAndTheyHoldYouUp(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
@@ -650,8 +651,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
 		MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
 		h.assertTrue(st != null && st.situation() == MicroRepeaterSchedule.FALLING && st.rush(), "a falling call, rushed");
-		Part[] o = st.parts();
-		h.assertTrue(EnumSet.of(o[0], o[1]).equals(EnumSet.of(Part.RIGHT_BOOT, Part.LEFT_BOOT)), "boots first");
 		p.setOnGround(false);
 		boolean[] checked = { false };
 		long[] seen = { -1 };
@@ -675,7 +674,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void combatBringsThePlatingThenRepulsorsFirst(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
@@ -683,8 +682,6 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.ArmourySpec.of("mark_6") != null, "the Centurion has a Repulsor Blast spec");
 		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.COMBAT);
 		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
-		Part[] o = MicroRepeaterCall.state(p).parts();
-		h.assertTrue(o[0] == Part.CHEST && o[1] == Part.BACK, "plating first");
 		boolean[] plating = { false }, fired = { false };
 		long[] seen = { -1 };
 		h.onEachTick(() -> {
@@ -715,14 +712,13 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void underwaterTheHelmetComesFirstForAir(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
 		rack(h, p, "mark_6", 1, 6, -1, 4);
 		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.UNDERWATER);
 		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
-		h.assertTrue(MicroRepeaterCall.state(p).parts()[0] == Part.HELMET, "helmet first");
 		h.succeedWhen(() -> {
 			h.assertTrue(MicroRepeaterCall.helmetOnline(p), "the helmet shell is on");
 			h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING), "air from the helmet");
@@ -732,37 +728,33 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
-	public void startFallingMidCallAndTheRestRePlan(GameTestHelper h) {
+	/** Attacked while the suit is still coming on: the plating jumps the queue. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
+	public void attackedMidCallTheRestRePlan(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
 		rack(h, p, "mark_6", 1, 6, -1, 4);
 		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.CALM);
 		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
-		MicroRepeaterCall.State st0 = MicroRepeaterCall.state(p);
-		Part first = st0.parts()[0];
-		long[] escalated = { -1 };
 		h.onEachTick(() -> {
 			MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
-			if (escalated[0] < 0 && st != null && h.getLevel().getGameTime() - st.start() > st.timing().launch(first) + 1) {
-				escalated[0] = h.getLevel().getGameTime();
+			if (st != null && st.dock() >= 0 && st.situation() == MicroRepeaterSchedule.CALM) {
 				MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.COMBAT);
 			}
 		});
 		h.succeedWhen(() -> {
 			MicroRepeaterCall.State st = MicroRepeaterCall.state(p);
 			h.assertTrue(st != null && st.situation() == MicroRepeaterSchedule.COMBAT, "the call re-planned for combat");
-			Part[] o = st.parts();
-			h.assertTrue(o[0] == first, "the part already in the air kept its place");
-			h.assertTrue(o[11] == Part.FACEPLATE, "faceplate still last");
-			int chest = idx(o, Part.CHEST);
-			h.assertTrue(chest <= 3, "the chest plate moved up (" + chest + ")");
+			h.assertTrue(st.on(Part.CHEST), "the chest plate is on");
+			long before = java.util.Arrays.stream(MicroRepeaterSchedule.PARTS).filter(st::on).count();
+			h.assertTrue(before <= 7, "well before its calm turn would have let the rest wait (" + before + ")");
+			h.assertFalse(st.on(Part.FACEPLATE), "faceplate still last");
 			MicroRepeaterCall.forceSituation(p, null);
 			MicroRepeaterCall.finishNow(p);
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void hitsLandDuringTheCall(GameTestHelper h) {
 		// v0.17.7 (user): "make it so that player can take damage while suiting up"
 		ServerPlayer p = tony(h, 1, 1);
@@ -770,7 +762,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		rack(h, p, "mark_6", 1, 6, -1, 4);
 		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.CALM);
 		IronManSuitCall.execute(p, "mark_6", IronManSuitListPayload.SOURCE_PLATFORM);
-		h.assertTrue(MicroRepeaterCall.active(p) && IronManSuitUpManager.assembling(p), "the call is running");
+		h.assertTrue(MicroRepeaterCall.active(p), "the call is running");
 		h.assertFalse(com.projecthero.mod.ironman.IronManDamage.suitUpImmune(p), "no suit-up immunity on a Micro-Repeaters call");
 		h.assertTrue(com.projecthero.mod.ironman.IronManDamage.onAllowDamage(p, p.damageSources().generic(), 4f), "a hit is allowed through");
 		long t0 = h.getLevel().getGameTime();

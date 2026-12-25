@@ -55,6 +55,9 @@ public final class EraThreeCall {
 	/** When C went down (only while two or more suits are out and a hold would open the list). */
 	private static final Map<UUID, Long> HOLDS = new HashMap<>();
 
+	/** v0.18.11 (user: "dont have all the text on your hud"): a call that is going well says nothing; only one that can't come does. */
+	private static final Set<String> QUIET = Set.of("coming", "coming_far", "catching", "on_its_way");
+
 	/** The last line's key per player (for the gametests). */
 	private static final Map<UUID, String> SAID = new HashMap<>();
 
@@ -402,6 +405,9 @@ public final class EraThreeCall {
 
 	private static void say(ServerPlayer p, ChatFormatting colour, String key, Object... args) {
 		SAID.put(p.getUUID(), key);
+		if (QUIET.contains(key)) {
+			return;
+		}
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.era3_call." + key, args).withStyle(colour), true);
 	}
 }
