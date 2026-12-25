@@ -311,6 +311,7 @@
       "com.projecthero.mod.gametest.IronManMidAirCatchGameTests",
       "com.projecthero.mod.gametest.IronManLendGameTests",
       "com.projecthero.mod.gametest.IronManLentPartsGameTests",
+      "com.projecthero.mod.gametest.IronManLentKeyGameTests",
       "com.projecthero.mod.gametest.IronManLentFlightGameTests",
       "com.projecthero.mod.gametest.IronManDogArmourGameTests",
       "com.projecthero.mod.gametest.IronManBackEntryGameTests",
@@ -522,6 +523,7 @@
       "com.projecthero.mod.gametest.MarsTrialsGameTests",
       "com.projecthero.mod.gametest.MarsFightersGameTests",
       "com.projecthero.mod.gametest.CommaMenuCosmeticsGameTests",
+      "com.projecthero.mod.gametest.HeroNamesGameTests",
       "com.projecthero.mod.gametest.SandwormGameTests",
       "com.projecthero.mod.gametest.FlightSpeedsGameTests",
       "com.projecthero.mod.gametest.SoundFilesGameTests"

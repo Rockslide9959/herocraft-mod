@@ -138,6 +138,7 @@ public final class IronManSuitCall {
 	 * v0.18.11 (user: it was C): H tapped with no Iron Man suit on, the whole of it and in this order ({@code IronManHKey}):
 	 * <ol>
 	 *   <li>falling, a parked Era III suit that can still reach you;</li>
+	 *   <li>a suit of yours that a squad mate or your dog has (the one sent last): off them and onto you ({@code SentryLend.takeBack});</li>
 	 *   <li>Micro-Repeaters worn: they own the call ({@link #repeaterKey});</li>
 	 *   <li>the suit parked last: a Mk VI-IX sentry near you, or an Era III suit from anywhere in this dimension with no Stark Gear;</li>
 	 *   <li>a suit carried in the pack goes on;</li>
@@ -153,6 +154,9 @@ public final class IronManSuitCall {
 	public static void unarmouredC(ServerPlayer player) {
 		if (EraThreeCall.catchable(player) && EraThreeCall.key(player, true)) {
 			return;
+		}
+		if (!player.isShiftKeyDown() && !EraThreeCall.coming(player) && com.projecthero.mod.ironman.entity.SentryLend.takeBack(player)) {
+			return; // v0.18.11 (user)
 		}
 		if (repeaterKey(player)) {
 			return;
@@ -205,6 +209,7 @@ public final class IronManSuitCall {
 		}
 		List<IronManSuitListPayload.Option> out = new ArrayList<>(EraThreeCall.options(player));
 		java.util.Set<String> seen = new java.util.HashSet<>();
+		out.forEach(o -> seen.add(o.suitId()));
 		for (var s : nearSentries(player)) {
 			if (seen.add(s.suitId())) {
 				out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
@@ -245,7 +250,8 @@ public final class IronManSuitCall {
 		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player)) {
 			return false;
 		}
-		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
+		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)
+				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null) {
 			return true;
 		}
 		for (ItemStack s : player.getInventory().items) {
@@ -737,6 +743,7 @@ public final class IronManSuitCall {
 							return;
 						}
 					}
+					EraThreeCall.callSuit(player, suitId); // v0.18.11: a squad mate or a dog has it
 				}
 				return;
 			}
@@ -753,6 +760,7 @@ public final class IronManSuitCall {
 					return;
 				}
 			}
+			EraThreeCall.callSuit(player, suitId); // v0.18.11: a squad mate or a dog has it
 			return;
 		}
 		if (suit == null || IronManArmor.wearingAnyIronMan(player) || IronManSuitUpManager.inTransition(player)) {
@@ -1125,7 +1133,7 @@ public final class IronManSuitCall {
 			return true;
 		}
 		if (com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) {
-			return true; // v0.18.11: only one on a squad mate or a dog
+			return true; // v0.18.11: only one on its way home from a squad mate or a dog
 		}
 		if (autoEquipInventorySuit(player)) {
 			return true;
@@ -1183,6 +1191,11 @@ public final class IronManSuitCall {
 			out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
 					s.reactorCharge() / Math.max(1f, suit.energyCapacity()), s.integrity() / IronManEnergy.maxIntegrity(s.suitId()),
 					(int) s.position().distanceTo(player.position())));
+		}
+		for (IronManSuitListPayload.Option o : EraThreeCall.options(player)) {
+			if (MicroRepeaterCall.callable(o.suitId()) && o.energyFrac() >= 0f && seen.add(o.suitId())) {
+				out.add(o); // v0.18.11: one a squad mate or a dog has
+			}
 		}
 		for (var e : MicroRepeaterCall.farSentries(player)) {
 			if (seen.add(e.suitId())) {
