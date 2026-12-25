@@ -1,0 +1,259 @@
+// v0.18.11: films a suit climbing off a dog, frame by frame, no camera mixin (the player is the camera).
+//   node scratchpad/v01811/dogclimb/film.js install|remove ; DOGCLIMB="suit:view:mode:pose:ground,..." DOGCLIMB_OUT=<new dir> ./gradlew runClient
+//   view front|side|back|far, mode shift|h|hmr|shiftmr, pose stand|sit, ground flat|wallr|step|walls ; frames <out>/<n>_<job>/f0000.png at 60 a second
+package com.projecthero.mod.client;
+
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryLend;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+public final class DogClimbFilm implements ClientModInitializer {
+	private static final String JOBS = System.getenv("DOGCLIMB"), OUT = System.getenv("DOGCLIMB_OUT");
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static int waits, job = -1, step, since, shots;
+	private static boolean made, rec;
+	private static double last;
+	private static BlockPos base;
+	private static volatile Wolf dog;
+	private static volatile IronManSentryEntity suit;
+	private static volatile boolean ok;
+
+	@Override
+	public void onInitializeClient() {
+		if (JOBS == null || OUT == null) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(DogClimbFilm::tick);
+		WorldRenderEvents.END.register(ctx -> frame(Minecraft.getInstance()));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(400_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void frame(Minecraft mc) {
+		if (!rec || mc.level == null) {
+			return;
+		}
+		double now = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+		if (now < last + 1.0 / 3.0 - 1.0e-3) {
+			return;
+		}
+		last = Math.max(last + 1.0 / 3.0, now - 0.33);
+		String dir = OUT + "/" + job + "_" + JOBS.split(",")[job].replace(':', '_');
+		new java.io.File(dir + "/screenshots").mkdirs();
+		Screenshot.grab(new java.io.File(dir), String.format("f%04d.png", shots++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		var srv = mc.getSingleplayerServer();
+		srv.execute(() -> fn.accept(srv.getPlayerList().getPlayers().get(0)));
+	}
+
+	private static void rate(Minecraft mc, float r) {
+		server(mc, p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static void next(int s) {
+		step = s;
+		since = 0;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waits > 30) {
+				made = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+				LevelSettings st = new LevelSettings("DOGCLIMB_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, rules,
+						WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(st.levelName(), st, new WorldOptions(424242L, false, false),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+			}
+			return;
+		}
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		mc.options.hideGui = true;
+		since++;
+		String[] jobs = JOBS.split(",");
+		String[] j = job < 0 ? null : jobs[job].split(":");
+		switch (job < 0 ? -1 : step) {
+			case -1 -> {
+				if (since == 40) {
+					server(mc, p -> {
+						TonyStark.grant(p);
+						TonyStark.unlockTech(p, 99);
+						p.serverLevel().setDayTime(3500);
+						base = p.blockPosition();
+					});
+				}
+				if (since > 50 && base != null) {
+					job = 0;
+					next(0);
+				}
+			}
+			case 0 -> { // the suit steps out of its owner, behind the camera
+				if (since == 1) {
+					rate(mc, 60f);
+					ok = false;
+					server(mc, p -> {
+						for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+							if (!(e instanceof ServerPlayer)) {
+								e.discard();
+							}
+						}
+						p.setGameMode(GameType.SURVIVAL);
+						p.getInventory().clearContent();
+						for (BlockPos b : BlockPos.betweenClosed(base.offset(-5, 0, -5), base.offset(5, 4, 5))) {
+							p.serverLevel().setBlockAndUpdate(b, Blocks.AIR.defaultBlockState());
+						}
+						com.projecthero.mod.ironman.gear.StarkGear.setGear(p, j[2].endsWith("mr") ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+						p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 14.5, 0f, 0f);
+					});
+				}
+				if (since == 20) {
+					server(mc, p -> {
+						for (int i = 0; i < 4; i++) {
+							p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(j[0], TYPES[i])));
+						}
+						TonyStark.setActiveSuit(p, j[0]);
+						com.projecthero.mod.ironman.IronManEnergy.setEnergy(p, j[0], com.projecthero.mod.ironman.IronManEnergy.capacity(j[0]));
+						com.projecthero.mod.ironman.IronManEnergy.setIntegrity(p, j[0], com.projecthero.mod.ironman.IronManEnergy.maxIntegrity(j[0]));
+					});
+				}
+				if (since == 30) {
+					server(mc, p -> System.out.println("[HARNESS] deploy " + IronManSentryEntity.deploy(p)));
+				}
+				if (since == 130) {
+					server(mc, p -> {
+						for (var e : p.serverLevel().getAllEntities()) {
+							suit = e instanceof IronManSentryEntity s ? s : suit;
+						}
+						Wolf w = EntityType.WOLF.create(p.serverLevel());
+						double off = 0.5;
+						w.moveTo(base.getX() + off, base.getY(), base.getZ() + 0.5, 180f, 0f);
+						w.setYBodyRot(180f);
+						w.setYHeadRot(180f);
+						w.tame(p);
+						w.setPersistenceRequired();
+						p.serverLevel().addFreshEntity(w);
+						if (j[3].equals("sit")) {
+							w.setOrderedToSit(true);
+							w.setInSittingPose(true);
+						}
+						dog = w;
+						w.setNoAi(true);
+						ServerPlayer o = p;
+						System.out.println("[HARNESS] sent " + SentryLend.useOnPet(o, w) + " idle=" + suit.canLend());
+						// the ground it gets up on: facing north, its right side is east
+						var stone = Blocks.STONE.defaultBlockState();
+						BlockPos r = base.offset(1, 0, 0);
+						for (int z = -2; z <= 2; z++) {
+							for (int y = 0; y < 3; y++) {
+								if (j[4].equals("wallr") || j[4].equals("walls")) {
+									p.serverLevel().setBlockAndUpdate(r.offset(0, y, z), stone);
+								}
+								if (j[4].equals("walls")) {
+									p.serverLevel().setBlockAndUpdate(base.offset(-1, y, z), stone);
+								}
+							}
+							if (j[4].equals("step")) {
+								p.serverLevel().setBlockAndUpdate(r.offset(0, 0, z), Blocks.STONE_SLAB.defaultBlockState());
+							}
+						}
+					});
+				}
+				if (since > 135 && suit != null && suit.stepKind() == IronManSentryEntity.STEP_PET || since > 900) {
+					System.out.println("[HARNESS] " + jobs[job] + " on the dog after " + since);
+					next(1);
+				}
+			}
+			case 1 -> {
+				if (since == 5) {
+					boolean left = j[4].equals("wallr");
+					double s = left ? -1 : 1;
+					Vec3 o = Vec3.atBottomCenterOf(base).add(0.4 * s, 0.75, -0.1);
+					Vec3 eye = switch (j[1]) {
+						case "side" -> new Vec3(3.6 * s, 0.5, 0.0);
+						case "back" -> new Vec3(1.9 * s, 0.9, 3.0);
+						case "far" -> new Vec3(-2.9 * s, 0.9, -2.0);
+						default -> new Vec3(1.9 * s, 0.6, -2.9);
+					};
+					Vec3 at = o.add(eye), d = eye.scale(-1);
+					float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90f, pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance()));
+					mc.options.fov().set(50);
+					server(mc, p -> {
+						p.setGameMode(GameType.CREATIVE);
+						p.setInvisible(true);
+						p.getAbilities().flying = true;
+						p.onUpdateAbilities();
+						p.connection.teleport(at.x, at.y - p.getEyeHeight(), at.z, yaw, pitch);
+					});
+				}
+				if (since == 20) {
+					rate(mc, 4f);
+					shots = 0;
+				}
+				if (since == 24) {
+					last = 0;
+					rec = true;
+				}
+				if (since == 28) {
+					server(mc, p -> System.out.println("[HARNESS] off " + (j[2].startsWith("h") ? SentryLend.takeBack(p) : SentryLend.sendHome(p)) + " kind=" + suit.stepKind()));
+				}
+				if (since == (j[2].startsWith("h") ? 66 : 92)) {
+					rec = false;
+					System.out.println("[HARNESS] " + jobs[job] + " frames " + shots);
+					if (++job >= jobs.length) {
+						mc.stop();
+						return;
+					}
+					suit = null;
+					next(0);
+				}
+			}
+			default -> {
+			}
+		}
+	}
+}

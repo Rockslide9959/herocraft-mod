@@ -52,10 +52,12 @@ public final class WolfArmorClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
+		WorldRenderEvents.AFTER_ENTITIES.register(DogClimbClient::render);
 	}
 
 	private static void tick(Minecraft mc) {
 		WORN.clear();
+		DogClimbClient.tick(mc);
 		if (mc.level == null) {
 			AIM.clear();
 			SHOTS.clear();
