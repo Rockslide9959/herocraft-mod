@@ -586,6 +586,7 @@ public final class GhostRider {
 		n.bonded = true; // the blood price is paid with the first change
 		n.animId = GhostRiderState.ANIM_TRANSFORM;
 		n.animStart = now;
+		GhostRiderChainWear.change(n, s, now);
 		save(player, n);
 		reconcile(player);
 		player.clearFire();
@@ -645,6 +646,7 @@ public final class GhostRider {
 		n.pillarUntil = 0L;
 		n.formChangeAt = now;
 		n.clearMoves();
+		GhostRiderChainWear.change(n, s, now);
 		n.animId = GhostRiderState.ANIM_REVERT;
 		n.animStart = now;
 		save(player, n);
