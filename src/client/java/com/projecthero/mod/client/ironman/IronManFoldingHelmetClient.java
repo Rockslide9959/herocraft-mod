@@ -188,13 +188,13 @@ public final class IronManFoldingHelmetClient {
 
 	/** Is the pilot of a Hulkbuster I to be drawn in its open neck? */
 	static boolean bares(Player p, float partial) {
-		return fold(p, partial) > IronManFoldingHelmet.STILL;
+		return fold(p, partial) > IronManFoldingHelmet.STILL && !com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(p); // its suit-up draws the pilot itself
 	}
 
 	/** The Hulkbuster I's own body ({@link IronManHulkbusterRenderer}), once a bone and pass. True: this bone is drawn (or gone). */
 	static boolean big(PoseStack pose, GeoBone bone, Player p, float partial, VertexConsumer buffer, int light, int overlay, int colour) {
 		boolean head = "head".equals(bone.getName());
-		if (!head && !"chest".equals(bone.getName()) || !wears(p)) {
+		if (!head && !"chest".equals(bone.getName()) || !wears(p) || com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(p)) {
 			return false;
 		}
 		float f = fold(p, partial);
