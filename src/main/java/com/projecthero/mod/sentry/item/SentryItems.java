@@ -28,7 +28,6 @@ public final class SentryItems {
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		output.accept(SENTRY_SERUM);
 		output.accept(SentryBlocks.SERUM_VAT_ITEM);
-		output.accept(SentrySuitItem.TOP);
-		output.accept(SentrySuitItem.TROUSERS);
+		// v0.18.11: the wearable suit is no longer craftable or listed (H makes his suit out of light, SentrySuit); old ones still work
 	}
 }

@@ -2,7 +2,7 @@ package com.projecthero.mod.client.sentry;
 
 import com.projecthero.mod.client.render.FlowingCapeLayer;
 import com.projecthero.mod.sentry.Sentry;
-import com.projecthero.mod.sentry.item.SentrySuitItem;
+import com.projecthero.mod.sentry.SentrySuit;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
@@ -31,7 +31,7 @@ public class SentryCapeLayer extends FlowingCapeLayer {
 		if (player.isInvisible() || SentrySuitTextures.cape(0f, false) == null) {
 			return false;
 		}
-		return SentrySuitItem.topWorn(player) || voidOverSkin(player);
+		return SentrySuit.top(player) || voidOverSkin(player);
 	}
 
 	/** Round 3: the Void suit is over his bare skin (merged without the suit, or fading back). */
@@ -43,10 +43,34 @@ public class SentryCapeLayer extends FlowingCapeLayer {
 	/** Round 3: without the suit the black cape unrolls from the collar as the Void suit fades in (and rolls back up as it fades out). */
 	@Override
 	protected float unfurl(AbstractClientPlayer player, float partialTick) {
-		if (!SentrySuitItem.topWorn(player) && voidOverSkin(player)) {
+		if (!SentrySuit.top(player) && voidOverSkin(player)) {
 			return SentrySuitLayer.voidFade(player, partialTick);
 		}
-		return 1f;
+		return SentrySuitUp.cape(player, partialTick); // v0.18.11: unrolls at the end of the suit-up, rolls up first as it goes
+	}
+
+	/** v0.18.11: the rising light lifts it while it is being made; hovering, it drifts. */
+	@Override
+	protected float billow(AbstractClientPlayer player, float partialTick) {
+		return Math.max(0.35f * SentrySuitUp.capeHeat(player, partialTick), SentryFlightPose.drift(player, partialTick));
+	}
+
+	/** v0.18.11: fresh out of the light it burns at full brightness, then the world's own light takes it. */
+	@Override
+	public void render(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light, AbstractClientPlayer player,
+			float limbSwing, float limbSwingAmount, float pt, float ageInTicks, float netHeadYaw, float headPitch) {
+		float heat = SentrySuitUp.capeHeat(player, pt);
+		if (heat > 0f) {
+			int block = Math.max(net.minecraft.client.renderer.LightTexture.block(light), Math.round(15 * heat));
+			light = net.minecraft.client.renderer.LightTexture.pack(block, net.minecraft.client.renderer.LightTexture.sky(light));
+		}
+		super.render(pose, buffers, light, player, limbSwing, limbSwingAmount, pt, ageInTicks, netHeadYaw, headPitch);
+		if (heat > 0.06f) {
+			// the same cloth again, unlit and added: the light it is still made of
+			ResourceLocation glow = SentrySuitTextures.capeGlow(heat, SentrySuitLayer.voidFade(player, pt) > 0.5f);
+			super.render(pose, type -> buffers.getBuffer(net.minecraft.client.renderer.RenderType.eyes(glow)), light, player, limbSwing, limbSwingAmount, pt, ageInTicks,
+					netHeadYaw, headPitch);
+		}
 	}
 
 	@Override
@@ -62,7 +86,11 @@ public class SentryCapeLayer extends FlowingCapeLayer {
 	@Override
 	protected ResourceLocation texture(AbstractClientPlayer player) {
 		float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-		boolean bare = !SentrySuitItem.topWorn(player);
+		float heat = SentrySuitUp.capeHeat(player, pt);
+		if (heat > 0f) {
+			return SentrySuitTextures.capeHot(heat, SentrySuitLayer.voidFade(player, pt) > 0.5f);
+		}
+		boolean bare = !SentrySuit.top(player);
 		ResourceLocation id = SentrySuitTextures.cape(bare ? 1f : SentrySuitLayer.voidFade(player, pt), Sentry.inTakeover(player));
 		return id != null ? id : SentrySuitTextures.cape(0f, false);
 	}

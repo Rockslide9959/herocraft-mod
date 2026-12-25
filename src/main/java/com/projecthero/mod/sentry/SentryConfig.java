@@ -421,4 +421,13 @@ public final class SentryConfig {
 	// ---------------------------------------------------------------- the Sentry Suit
 	/** The suit mends 1 durability every this many ticks, worn or anywhere in the inventory. */
 	public static final int SUIT_REPAIR_INTERVAL = 60;
+	/** v0.18.11: the suit of light (H): how long it takes to build and to let go, when each piece locks on (boots, legs, belt, chest, arms, collar), the last flash. */
+	public static final int SUIT_UP_TICKS = 80;
+	public static final int SUIT_DOWN_TICKS = 30;
+	public static final int SUIT_FORM_START = 22;
+	public static final int SUIT_FORM_TICKS = 44;
+	public static final int[] SUIT_PIECE_TICKS = { 28, 36, 41, 50, 60, 65 };
+	public static final int SUIT_FLASH_TICK = 70;
+	/** How long H is held for Let It Out (a shorter press is the suit). */
+	public static final int H_HOLD_TICKS = 20;
 }

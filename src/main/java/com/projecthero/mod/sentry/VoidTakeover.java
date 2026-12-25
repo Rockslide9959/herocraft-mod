@@ -229,6 +229,11 @@ public final class VoidTakeover {
 		n.takeoverStart = 0L;
 		n.voidForm = false;
 		n.formChangedAt = now; // the suit fades back from the Void suit
+		if (n.suitAuto) { // v0.18.11: the Void suit that came with merging goes with it
+			n.suitOn = false;
+			n.suitAuto = false;
+		}
+		n.suitChangedAt = 0L;
 		n.flying = false;
 		n.takeoverTarget = -1;
 		n.room = 0;

@@ -22,8 +22,7 @@ import net.minecraft.world.entity.player.Player;
  *   (knees tucked, fists up) and dive (both fists leading), Golden Guardian (arms spread, face up), Molecular Shield (arms crossed then
  *   flung open); the Void's Erase (one hand out, fingers spread), Shadow Pool (pointing down), Swallow (a fist closing), Nightmare (arms
  *   wide, head thrown back), Eclipse (arms raised in a V), Blot Out (pulling in), Shadow Clones (palms out low), Impale (a thrust).</li>
- *   <li><b>The takeover</b>: arms hanging loose and back, head tipped, the body drifting like a puppet -- except while the Void attacks
- *   (its move poses play then).</li>
+ *   <li><b>Flying</b>, and <b>the takeover</b>'s drifting puppet: {@link SentryFlightPose} (v0.18.11) -- a move's pose plays over it.</li>
  * </ul>
  */
 public final class SentryPose {
@@ -39,15 +38,12 @@ public final class SentryPose {
 		float pitch = m.head.xRot;
 		int pose = Sentry.poseNow(player);
 		float pk = pose == 0 ? 0f : Mth.clamp((now - s.poseAt + (age - (int) age)) / Math.max(1f, s.poseTicks), 0f, 1f);
+		if (age != 0f) { // (0: only the first-person hand's model is being set up)
+			float partial = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+			SentryFlightPose.pose(player, m, partial); // v0.18.11: his own flight, and the Void's (the takeover too); any move below wins
+			SentrySuitUp.pose(player, m, partial); // v0.18.11: the suit-up
+		}
 		if (s.inTakeover() && pose == 0) {
-			float sway = Mth.sin(age * 0.08f);
-			m.rightArm.xRot = 0.35f + 0.1f * sway;
-			m.leftArm.xRot = 0.35f - 0.1f * sway;
-			m.rightArm.zRot = 0.35f;
-			m.leftArm.zRot = -0.35f;
-			m.rightLeg.xRot = 0.15f + 0.05f * sway;
-			m.leftLeg.xRot = 0.05f - 0.05f * sway;
-			m.head.zRot = 0.12f * sway;
 			return;
 		}
 		if (s.kneelUntil > now) {

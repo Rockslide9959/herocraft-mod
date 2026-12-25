@@ -17,7 +17,8 @@ import net.minecraft.world.entity.player.Player;
  *
  * <pre>
  *   Sentry                                               The Void (merged)
- *   H        Let It Out (the trial)                       H        Return to the Sentry (below 90 Void)
+ *   H        the suit of light on / off (v0.18.11)        H        the Void suit on / off
+ *   Hold H   Let It Out (the trial)                       Hold H   Return to the Sentry (below 90 Void)
  *   R        Golden Fury (combo, 3rd = Haymaker)          R        Tendril Lash (combo, 3rd = Impale)
  *   Shift+R  Solar Flare (AoE burst)                      Shift+R  Erase
  *   G        Solar Gaze (hold: eye beams)                 G        Shadow Pool
@@ -116,7 +117,7 @@ public final class SentryAbilityManager {
 	}
 
 	/**
-	 * H (round 3, user: "Make let it out his H ability"): as the Sentry, Let It Out (the trial); merged with the Void, back to the Sentry
+	 * H held for a second (v0.18.11: a tap is the suit, {@link SentrySuit#toggle}; round 3, user: "Make let it out his H ability"): as the Sentry, Let It Out (the trial); merged with the Void, back to the Sentry
 	 * (only below 90 Void). Nothing in the takeover, or while A Million Suns charges. From {@code SentryActionPayload.LET_IT_OUT}.
 	 */
 	public static void pressH(ServerPlayer player) {

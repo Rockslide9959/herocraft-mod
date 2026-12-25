@@ -84,6 +84,11 @@ public final class SentryHud {
 		voidLine(hud, s, now, partial);
 		sunLine(hud, s, now, partial);
 		hud.title(Component.translatable(dark ? "hud.projecthero.sentry.title_void" : "hud.projecthero.sentry.title"), dark ? VOID_TEXT : GOLD_TEXT);
+		float hold = SentryClient.holdFraction(partial);
+		if (hold > 0f) { // v0.18.11: H held -- the second it takes, filling
+			hud.meter(Component.translatable("projecthero.sentry.ability." + (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT)), hold,
+					dark ? 0xFFC83A : 0xB01830, "H", VanillaHud.WHITE, BAR);
+		}
 		List<VanillaHud.Tag> tags = new ArrayList<>();
 		if (s.flying) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.flying").getString(), VanillaHud.WHITE));
@@ -121,9 +126,9 @@ public final class SentryHud {
 		hud.tags(tags);
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		if (MoveListOverlay.held()) {
-			// round 3: H is Let It Out (merged: Return); Shift+H stays the power wheel
-			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), Component.translatable("projecthero.sentry.ability."
-					+ (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT)), null));
+			// v0.18.11: H tapped is the suit, held Let It Out (merged: Return); Shift+H stays the power wheel
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), Component.translatable("hud.projecthero.sentry.h_keys", Component.translatable(
+					"projecthero.sentry.ability." + (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT))), null));
 			for (AbilitySlot slot : SLOTS) {
 				String[] ids = SentryAbilityManager.idsOf(slot, dark);
 				if (ids.length == 0) {

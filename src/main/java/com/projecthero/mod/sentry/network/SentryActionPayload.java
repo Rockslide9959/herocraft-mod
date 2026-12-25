@@ -16,6 +16,8 @@ public record SentryActionPayload(int action, boolean won) implements CustomPack
 	public static final int TRIAL_RESULT = 1;
 	/** Round 3: H -- Let It Out as the Sentry, back to the Sentry merged ({@code SentryAbilityManager.pressH}). */
 	public static final int LET_IT_OUT = 2;
+	/** v0.18.11: H tapped -- the suit of light on / off ({@code SentrySuit.toggle}); {@link #LET_IT_OUT} is H held for a second. */
+	public static final int SUIT = 3;
 
 	public static final CustomPacketPayload.Type<SentryActionPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("sentry_action"));
 

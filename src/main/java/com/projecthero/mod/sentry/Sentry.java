@@ -145,9 +145,10 @@ public final class Sentry {
 		return s != null && s.hasPower && s.voidForm && !s.inTakeover();
 	}
 
-	/** The Sentry Suit (top + trousers) is worn. Client-safe (armour is synced). */
+	/** The suit's bonus counts: the suit of light put on with H, or the old wearable one (top + trousers), never twice. Client-safe. */
 	public static boolean suitWorn(Player player) {
-		return com.projecthero.mod.sentry.item.SentrySuitItem.suitWorn(player);
+		SentryState s = peek(player);
+		return s != null && s.hasPower && s.suitOn && !s.suitAuto || com.projecthero.mod.sentry.item.SentrySuitItem.suitWorn(player);
 	}
 
 	/** What every Void gain is multiplied by right now: x0.6 in the suit, x1.5 merged with the Void (both: x0.9). */
@@ -196,10 +197,12 @@ public final class Sentry {
 		if (inTakeover(player)) {
 			return Look.BLACK;
 		}
-		boolean suit = com.projecthero.mod.sentry.item.SentrySuitItem.topWorn(player)
-				|| com.projecthero.mod.sentry.item.SentrySuitItem.trousersWorn(player);
+		boolean suit = SentrySuit.top(player) || SentrySuit.legs(player); // v0.18.11: the suit of light too
 		if (!hasPower(player) || (fade <= 0f && !peek(player).voidForm)) { // (merged counts from its first tick, fade 0)
 			return suit ? Look.SUIT : Look.NONE;
+		}
+		if (!suit && peek(player).voidForm && !peek(player).suitOn) {
+			return Look.NONE; // v0.18.11: merged, and he let the Void suit go (H)
 		}
 		return suit ? Look.VOID_OVER_SUIT : Look.VOID_OVER_SKIN;
 	}
@@ -550,7 +553,17 @@ public final class Sentry {
 			return;
 		}
 		n.voidForm = on;
-		n.formChangedAt = now(player);
+		// v0.18.11: merging brings the Void suit by itself; returning takes that one away again (nothing to fade if he had let it go)
+		n.formChangedAt = !on && !n.suitOn && !com.projecthero.mod.sentry.item.SentrySuitItem.topWorn(player) ? 0L : now(player);
+		if (on && !n.suitOn) {
+			n.suitOn = true;
+			n.suitAuto = true;
+			n.suitChangedAt = 0L;
+		} else if (!on && n.suitAuto) {
+			n.suitOn = false;
+			n.suitAuto = false;
+			n.suitChangedAt = 0L;
+		}
 		n.letOutTrialStart = 0L;
 		n.beamStart = 0L;
 		n.sunsStart = 0L;
@@ -621,6 +634,7 @@ public final class Sentry {
 		VoidMoves.tick(player);
 		SentryFlight.tick(player);
 		LetItOut.tick(player);
+		SentrySuit.tick(player);
 	}
 
 	/**

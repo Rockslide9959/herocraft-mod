@@ -19,6 +19,10 @@ public final class SentryState {
 	public float sun;
 	/** The Void meter (the danger), 0..100. */
 	public float voidLevel;
+	/** v0.18.11: the suit of light (H) is on; {@code suitAuto}: only because he merged with the Void; when it last started forming / going (0 never). */
+	public boolean suitOn;
+	public boolean suitAuto;
+	public long suitChangedAt;
 	/** Void Form (Shift+V, or forced by the takeover). */
 	public boolean voidForm;
 	public boolean flying;
@@ -94,6 +98,9 @@ public final class SentryState {
 		n.sun = sun;
 		n.voidLevel = voidLevel;
 		n.voidForm = voidForm;
+		n.suitOn = suitOn;
+		n.suitAuto = suitAuto;
+		n.suitChangedAt = suitChangedAt;
 		n.flying = flying;
 		n.calming = calming;
 		n.abilityReadyAt = new HashMap<>(abilityReadyAt);
@@ -128,6 +135,9 @@ public final class SentryState {
 		t.putFloat("sun", sun);
 		t.putFloat("void", voidLevel);
 		t.putBoolean("void_form", voidForm);
+		t.putBoolean("suit_on", suitOn);
+		t.putBoolean("suit_auto", suitAuto);
+		t.putLong("suit_changed", suitChangedAt);
 		t.putBoolean("flying", flying);
 		t.putBoolean("calming", calming);
 		CompoundTag cds = new CompoundTag();
@@ -164,6 +174,10 @@ public final class SentryState {
 		s.sun = t.getFloat("sun");
 		s.voidLevel = t.getFloat("void");
 		s.voidForm = t.getBoolean("void_form");
+		boolean merged = s.voidForm && t.getLong("takeover_start") == 0L;
+		s.suitOn = t.contains("suit_on") ? t.getBoolean("suit_on") : merged; // (merged before v0.18.11: the Void suit was simply there)
+		s.suitAuto = t.contains("suit_auto") ? t.getBoolean("suit_auto") : merged;
+		s.suitChangedAt = t.getLong("suit_changed");
 		s.flying = t.getBoolean("flying");
 		s.calming = t.getBoolean("calming");
 		CompoundTag cds = t.getCompound("ready_at");

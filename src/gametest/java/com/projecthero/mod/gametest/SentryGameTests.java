@@ -10,6 +10,7 @@ import com.projecthero.mod.sentry.LetItOut;
 import com.projecthero.mod.sentry.SentryDamage;
 import com.projecthero.mod.sentry.SentryFlight;
 import com.projecthero.mod.sentry.SentryMoves;
+import com.projecthero.mod.sentry.SentrySuit;
 import com.projecthero.mod.sentry.VoidMoves;
 import com.projecthero.mod.sentry.block.SentryBlocks;
 import com.projecthero.mod.sentry.block.SerumVatBlock;
@@ -986,14 +987,55 @@ public class SentryGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void suitIsCraftable(GameTestHelper helper) {
+	public void suitIsNoLongerCraftable(GameTestHelper helper) {
 		boolean top = false, trousers = false;
 		for (RecipeHolder<?> r : helper.getLevel().getServer().getRecipeManager().getRecipes()) {
 			ItemStack out = r.value().getResultItem(helper.getLevel().registryAccess());
 			top |= out.is(SentrySuitItem.TOP);
 			trousers |= out.is(SentrySuitItem.TROUSERS);
 		}
-		helper.assertTrue(top && trousers, "both suit pieces have a recipe");
+		helper.assertFalse(top || trousers, "v0.18.11: H makes the suit, neither piece has a recipe");
+		helper.succeed();
+	}
+
+	/** v0.18.11: the suit of light: no items, the bonus once, taps ignored while it forms, still there after a save and a respawn copy. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hMakesAndUnmakesTheSuitOfLight(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		ItemStack plate = new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+		p.setItemSlot(EquipmentSlot.CHEST, plate);
+		helper.assertTrue(SentrySuit.toggle(p), "a tap puts it on");
+		helper.assertTrue(Sentry.suitWorn(p) && SentrySuit.suitingUp(p) && SentrySuit.top(p) && SentrySuit.legs(p), "on, and forming");
+		helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST) == plate && p.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "no armour slot touched");
+		helper.assertTrue(Math.abs(Sentry.voidGainScale(p) - SentryConfig.SUIT_VOID_GAIN) < 1.0e-4f, "the Void x0.6");
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SentrySuitItem.TOP));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SentrySuitItem.TROUSERS));
+		helper.assertTrue(Math.abs(Sentry.voidGainScale(p) - SentryConfig.SUIT_VOID_GAIN) < 1.0e-4f
+				&& Sentry.sunGainScale(p) == SentryConfig.SUIT_SUN_GAIN, "the wearable suit on top adds nothing");
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		p.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+		helper.assertFalse(SentrySuit.toggle(p), "a tap while it forms does nothing");
+		SentryState back = SentryState.load(Sentry.state(p).save());
+		helper.assertTrue(back.suitOn && !back.suitAuto, "saved");
+		edit(p, s -> s.suitChangedAt -= SentryConfig.SUIT_UP_TICKS);
+		helper.assertTrue(!SentrySuit.suitingUp(p) && SentrySuit.toggle(p), "formed: the next tap lets it go");
+		helper.assertFalse(Sentry.suitWorn(p), "off");
+		helper.assertTrue(SentrySuit.shown(p), "still drawn while it comes apart");
+		helper.succeed();
+	}
+
+	/** v0.18.11: merging brings the Void suit (no bonus) and returning takes it away; a suit put on by hand stays. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theVoidSuitComesAndGoesWithTheMerge(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		helper.assertTrue(LetItOut.begin(p), "the trial");
+		long now = p.level().getGameTime();
+		edit(p, s -> s.letOutTrialStart = now - SentryConfig.TRIAL_MIN_WIN_TICKS - 5);
+		helper.assertTrue(LetItOut.report(p, true) == LetItOut.Result.WON, "won");
+		helper.assertTrue(Sentry.state(p).voidForm, "merged");
+		helper.assertTrue(Sentry.state(p).suitOn && Sentry.state(p).suitAuto && !Sentry.suitWorn(p), "the Void suit, no bonus");
+		SentryAbilityManager.pressH(p);
+		helper.assertFalse(Sentry.state(p).suitOn || Sentry.state(p).voidForm, "gone with the Void");
 		helper.succeed();
 	}
 

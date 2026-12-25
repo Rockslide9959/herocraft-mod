@@ -62,7 +62,9 @@ public final class SentryMod {
 			} else if (payload.action() == com.projecthero.mod.sentry.network.SentryActionPayload.TRIAL_RESULT) {
 				LetItOut.report(p, payload.won());
 			} else if (payload.action() == com.projecthero.mod.sentry.network.SentryActionPayload.LET_IT_OUT) {
-				SentryAbilityManager.pressH(p); // round 3: H = Let It Out / back to the Sentry
+				SentryAbilityManager.pressH(p); // round 3: H = Let It Out / back to the Sentry (v0.18.11: H held)
+			} else if (payload.action() == com.projecthero.mod.sentry.network.SentryActionPayload.SUIT) {
+				SentrySuit.toggle(p); // v0.18.11: H tapped
 			}
 		});
 		// round 3: sleeping lowers the Void (a night slept through: a big chunk), harvesting ripe crops is a calm task
