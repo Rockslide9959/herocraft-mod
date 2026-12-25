@@ -342,6 +342,10 @@ public final class AbilityRouter {
 			return;
 		}
 		// v0.17.3: Black Panther, on the same terms
+		if (com.projecthero.mod.doomarmour.DoomArmourKeys.hasContext(player)) { // v0.18.11: Doom's Armour
+			com.projecthero.mod.doomarmour.DoomArmourKeys.handle(player, slot, pressed);
+			return;
+		}
 		if (com.projecthero.mod.blackpanther.BlackPantherAbilityManager.hasContext(player)) {
 			com.projecthero.mod.blackpanther.BlackPantherAbilityManager.handle(player, slot, pressed);
 			return;
@@ -533,6 +537,7 @@ public final class AbilityRouter {
 		// v0.16.5: Blue Beetle -- Scarab Energy, the wings, Adaptation clock, the running moves
 		com.projecthero.mod.bluebeetle.BlueBeetle.tick(player);
 		com.projecthero.mod.blackpanther.BlackPanther.tick(player); // v0.17.3
+		com.projecthero.mod.doomarmour.DoomArmour.tick(player); // v0.18.11
 		com.projecthero.mod.undead.Undead.tick(player); // v0.17.3
 		com.projecthero.mod.saiyan.potara.PotaraEarringItem.enforce(player); // v0.18.2: only a Saiyan wears a Potara Earring
 		com.projecthero.mod.saiyan.item.SaiyanOutfitItem.enforce(player); // v0.18.2: only a Saiyan wears the Goku and Vegeta outfits -- checked for everyone

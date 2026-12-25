@@ -249,6 +249,7 @@
 		"BlackPantherFirstPersonArmMixin",
 		"BlackPantherFlipMixin",
 		"ItemInHandRendererBlackPantherMixin",
+		"ItemInHandRendererDoomArmourMixin",
 		"ItemInHandRendererIronManMk1Mixin",
 		"ItemInHandRendererSneakCEraOneMixin",
 		"SneakCEraOneBodyMixin",

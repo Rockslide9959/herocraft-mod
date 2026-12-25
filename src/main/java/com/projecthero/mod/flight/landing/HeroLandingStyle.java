@@ -55,6 +55,8 @@ public enum HeroLandingStyle {
 	RAVEN(31, Pose.WINGS, 0xE0C8FF, 0x6A2BD0, Element.SHADOW, 16, 4),
 	/** v0.17.3 Doctor Fate: a golden ankh shockwave (ids 24/25 leave room for the landings built alongside). */
 	DOCTOR_FATE(24, Pose.FIST, 0xFFF4C8, 0xFFB020, Element.IMPACT, 18, 4),
+	/** v0.18.11 Doom's Armour: a crater and a ring of green light. */
+	DOOM(52, Pose.FIST, 0xC8FFD8, 0x3CFF6A, Element.CRATER, 18, 4),
 	/** v0.17.3 Shazam: a lightning-crack ground slam. */
 	SHAZAM(25, Pose.FIST, 0xFFFFFF, 0xFFC93A, Element.THUNDER, 18, 4),
 	/** v0.17.5 Sentry (round 3, user: "Give sentry a landing slam animation thing like the other flight powers"): a golden impact crater. */

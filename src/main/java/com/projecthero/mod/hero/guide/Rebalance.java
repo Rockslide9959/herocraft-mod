@@ -58,6 +58,7 @@ public final class Rebalance {
 			"projecthero.guide.undead", // v0.18.2 (user): "please remove the cap"
 			"projecthero.guide.titan_shifter", // v0.18.2 (user): its damage cap removed
 			// v0.18.2 (user): "make those powers unable to wear armour while transformed" -- the ones that could still wear armour before
+			"projecthero.guide.doom_armour", // v0.18.11: new
 			"projecthero.guide.nova",
 			"projecthero.guide.black_panther",
 			"projecthero.guide.blue_beetle",
