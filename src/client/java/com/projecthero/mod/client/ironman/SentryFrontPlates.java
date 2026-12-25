@@ -50,9 +50,22 @@ public final class SentryFrontPlates {
 	private SentryFrontPlates() {
 	}
 
+	private static boolean drawing;
+	/** Head joints moved for this draw, and where they were. */
+	private static final java.util.Map<net.minecraft.client.model.geom.ModelPart, Float> HEADS = new java.util.IdentityHashMap<>();
+
+	/** An armour stand's head joint is 1 px lower than a player's: for a sentry's own draw it goes where the wearer's is, or the helmet hops up as it closes. */
+	public static void playerHead(net.minecraft.client.model.HumanoidModel<?> model) {
+		if (drawing) { // every piece: the layer copies the stand's own joints in again before each one
+			HEADS.putIfAbsent(model.head, model.head.y);
+			model.head.y = 0f;
+		}
+	}
+
 	/** Before a sentry's armour stand is drawn. */
 	static void begin(IronManSentryEntity sentry, float partialTick) {
 		RAILS.clear();
+		drawing = true;
 		active = false;
 		for (int i = 0; i < OPEN.length; i++) {
 			OPEN[i] = sentry.plate(i, partialTick);
@@ -73,6 +86,9 @@ public final class SentryFrontPlates {
 	/** After it: the inner frame's light. */
 	static void end(MultiBufferSource buffers) {
 		active = false;
+		drawing = false;
+		HEADS.forEach((joint, y) -> joint.y = y);
+		HEADS.clear();
 		hideHead = false;
 		inside = false;
 		if (RAILS.isEmpty()) {

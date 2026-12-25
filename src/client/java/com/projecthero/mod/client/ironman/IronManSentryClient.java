@@ -390,6 +390,71 @@ public final class IronManSentryClient {
 		}
 	}
 
+	/** Inside this far off the suit's middle (blocks) a stepping player is drawn lined up with it. */
+	private static final double LINE_UP = 0.5;
+
+	/**
+	 * v0.18.11: how far to draw a stepping player from where they really are (world space), or null. The walk is a client's own
+	 * movement, so it stops a few hundredths of a block off the suit's middle -- enough to put their back out through the shell's.
+	 * Drawn: never behind the middle, and eased onto it sideways as they get there. Not in their own first-person view.
+	 */
+	public static net.minecraft.world.phys.Vec3 stepOffset(Player player, float partialTick) {
+		IronManSentryEntity s = stepping(player);
+		Minecraft mc = Minecraft.getInstance();
+		if (s == null || "mark_8".equals(s.suitId()) || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
+			return null;
+		}
+		net.minecraft.world.phys.Vec3 off = player.getPosition(partialTick).subtract(s.getPosition(partialTick));
+		net.minecraft.world.phys.Vec3 fwd = net.minecraft.world.phys.Vec3.directionFromRotation(0f, s.getViewYRot(partialTick));
+		double ahead = off.x * fwd.x + off.z * fwd.z, side = off.x * -fwd.z + off.z * fwd.x;
+		if (Math.abs(ahead) > LINE_UP || Math.abs(side) > LINE_UP) {
+			return null;
+		}
+		double to = Math.max(0.0, ahead) - ahead;
+		double across = -side * (1.0 - Math.max(0.0, ahead) / LINE_UP);
+		if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
+			to = -ahead;
+			across = -side;
+		}
+		return new net.minecraft.world.phys.Vec3(fwd.x * to - fwd.z * across, 0.0, fwd.z * to + fwd.x * across);
+	}
+
+	/** v0.18.11: is the chest of the suit {@code player} is standing in (as good as) shut over them? */
+	public static boolean chestShut(Player player, float partialTick) {
+		IronManSentryEntity s = stepping(player);
+		return s != null && !"mark_8".equals(s.suitId()) && s.stepKind() == IronManSentryEntity.STEP_WRAP
+				&& s.plate(com.projecthero.mod.ironman.entity.SentryPlates.CHEST, partialTick) < 0.12f;
+	}
+
+	/** How far into the suit's shell a stepping player is: 1 = in it, 0 = clear of it. */
+	private static float insideShell(Player player, IronManSentryEntity s, float partialTick) {
+		if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
+			return 1f;
+		}
+		double off = player.getPosition(partialTick).subtract(s.getPosition(partialTick)).horizontalDistance();
+		return 1f - Mth.clamp(((float) off - 0.1f) / 0.6f, 0f, 1f);
+	}
+
+	/** v0.18.11: in the shell, a skin's raised outer layer (hair, jacket, sleeves, trousers) is pressed flat: it stood out through the plates. */
+	public static void flattenSkin(Player player, net.minecraft.client.model.PlayerModel<?> model) {
+		IronManSentryEntity s = stepping(player);
+		if (s == null || "mark_8".equals(s.suitId())) {
+			return;
+		}
+		float k = insideShell(player, s, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		if (k <= 0f) {
+			return;
+		}
+		model.hat.xScale = model.hat.zScale = Mth.lerp(k, 1f, 0.892f); // a hair over the head itself: the shell is only 0.05 px off it
+		model.hat.yScale = Mth.lerp(k, 1f, 0.944f);
+		for (var part : new net.minecraft.client.model.geom.ModelPart[] { model.jacket, model.leftSleeve, model.rightSleeve, model.leftPants, model.rightPants }) {
+			boolean sleeve = part == model.leftSleeve || part == model.rightSleeve; // (its joint is off its middle)
+			part.xScale = Mth.lerp(k, 1f, part == model.jacket ? 0.95f : sleeve ? 0.83f : 0.9f);
+			part.zScale = Mth.lerp(k, 1f, 0.895f);
+			part.yScale = Mth.lerp(k, 1f, sleeve ? 0.9f : 0.98f);
+		}
+	}
+
 	/** v0.18.11: the stepping player's arms: 1 = in the suit's own sleeves, 0 = their own. */
 	private static float inSleeves(IronManSentryEntity s, float partialTick) {
 		float age = s.stepAge(partialTick);
@@ -455,6 +520,11 @@ public final class IronManSentryClient {
 				model.head.xRot = 0f;
 				model.head.yRot = 0f;
 				model.hat.copyFrom(model.head);
+			} else {
+				// a stride this close to the shell would put a heel out through its back
+				float stride = 1f - insideShell(player, s, pt);
+				model.rightLeg.xRot *= stride;
+				model.leftLeg.xRot *= stride;
 			}
 			return;
 		}
