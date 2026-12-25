@@ -260,6 +260,7 @@ public final class IronManSentryClient {
 		CATCHES.clear();
 		LENT.clear();
 		OUT.clear();
+		waiting = false;
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
@@ -279,6 +280,9 @@ public final class IronManSentryClient {
 			if (e instanceof IronManSentryEntity s && (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
 					&& mc.player != null && mc.player.getUUID().equals(s.ownerId())) {
 				OUT.add(s);
+			}
+			if (e instanceof IronManSentryEntity s && s.waitingOutside() && mc.player != null && mc.player.getUUID().equals(s.ownerId())) {
+				waiting = true;
 			}
 			if (e instanceof IronManSentryEntity s && s.catching() && s.stepperId() >= 0) {
 				CATCHES.put(s.stepperId(), s);
@@ -670,6 +674,13 @@ public final class IronManSentryClient {
 
 	// ------------------------------------------------------------------ HUD
 
+	private static boolean waiting;
+
+	/** v0.18.11: does one of the local player's suits wait outside somewhere, with no way in? */
+	static boolean waitingOutside() {
+		return waiting;
+	}
+
 	/** The local player's own sentry, if one is loaded on this client (rescanned once a tick). */
 	public static IronManSentryEntity mine() {
 		Minecraft mc = Minecraft.getInstance();
@@ -727,9 +738,12 @@ public final class IronManSentryClient {
 			head = IronManGui.fit(font, who, Math.max(24, room)) + ": " + suitName;
 			ef = s.lentCharge() / 100f;
 		}
+		if (s.waitingOutside()) { // v0.18.11: on its way to somebody or somewhere, and there is no way in
+			head = Component.translatable("hud.projecthero.ironman.sentry_waiting").getString();
+		}
 		panelOf = s.getId();
 		panelAt = s.level().getGameTime();
-		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
+		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() || s.waitingOutside() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
 		y += 12;
 		// v0.18.11: the bars in one plate under it, nothing touching
 		int rows = s.eraThree() || worn ? 2 : 1;
