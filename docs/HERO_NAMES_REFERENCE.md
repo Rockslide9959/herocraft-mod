@@ -30,6 +30,7 @@ question is answered fresh. On a client the finished text is kept for the tick (
 
 One tag only: GeckoLib's `GeoReplacedEntityRenderer` (the Hulk, the Symbiote monster, the Hulkbuster, Wildmutt) draws the name tag in
 `renderFinal` and once more in `postRender`, smaller and lower. `GeoReplacedOneNameTagMixin` drops the second.
+`BigPlayerNameTagMixin` lifts the tag a little over a player who has grown (vanilla's half block hid it in the Hulk's hair).
 
 ## Names
 

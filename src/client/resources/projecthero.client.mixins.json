@@ -134,6 +134,7 @@
 		"FirstPersonBodyHandsMixin",
 		"FirstPersonBodyGeoArmorMixin",
 		"GeoReplacedOneNameTagMixin",
+		"BigPlayerNameTagMixin",
 		"FirstPersonBodyParticleMixin",
 		"ItemInHandRendererComboMixin",
 		"ItemInHandLayerPowerBatteryMixin",
