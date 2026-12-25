@@ -103,6 +103,7 @@ public final class HulkbusterBuildView {
 	private static void clear() {
 		WATCHES.clear();
 		HulkbusterCracks.clear();
+		HulkbusterSteps.clear();
 		level = null;
 	}
 
@@ -169,6 +170,7 @@ public final class HulkbusterBuildView {
 		for (AbstractClientPlayer p : mc.level.players()) {
 			Watch w = of(p);
 			if (w == null) {
+				HulkbusterSteps.tick(mc, p);
 				continue;
 			}
 			w.clock += 1.0;

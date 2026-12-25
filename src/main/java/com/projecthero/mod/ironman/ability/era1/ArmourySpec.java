@@ -284,7 +284,7 @@ public final class ArmourySpec {
 				24f, 14, 15f,
 				14f, s(9), 36f,
 				26f, s(4), 30f,
-				28f, s(7), 22f,
+				28f, s(6), 22f,
 				UnibeamKind.VENTED, 22f, 0, VENT_RELEASE_COOLDOWN_TICKS, 22f, 15f,
 				List.of(W_JACKHAMMER, W_CONTAINMENT, W_VERONICA, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
 				200f, 11f, 13f, 19f));

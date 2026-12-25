@@ -220,7 +220,7 @@ public final class EraThreeHulkbuster {
 		}
 		begin(s, Act.PILE);
 		s.target = t.getId();
-		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_THROW, 10);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_PILE, PILE_FIRST + (PILE_BLOWS - 1) * PILE_EVERY + 7);
 		IronManSounds.play(p, IronManSounds.CLAMP, 1.2f, 0.7f);
 		return true;
 	}
@@ -241,7 +241,6 @@ public final class EraThreeHulkbuster {
 		boolean last = blow >= PILE_BLOWS;
 		ServerLevel level = p.serverLevel();
 		blow(p, t, last ? PILE_LAST : PILE_DAMAGE);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK7_SHIELD_BASH, 6);
 		Vec3 c = EraOneMk34Access.centre(t);
 		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 16, 0.3, 0.3, 0.3, 0.4);
 		EraOneMk34Access.sound(p, IronManSounds.PUNCH, 1.2f, 0.6f + blow * 0.05f);
@@ -267,7 +266,7 @@ public final class EraThreeHulkbuster {
 		}
 		begin(s, Act.BALL);
 		s.target = t.getId();
-		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_THROW, 10);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_BALL, BALL_RELEASE + 8);
 		IronManSounds.play(p, IronManSounds.SERVO, 1.2f, 0.6f);
 		return true;
 	}
@@ -295,7 +294,6 @@ public final class EraThreeHulkbuster {
 				}
 			}
 			quake(level, at, BALL_RADIUS);
-			EraOneMk34Access.pose(p, IronManAbilityFx.MK2_POUND_SLAM, 9);
 			EraOneMk34Access.soundAt(level, at, SoundEvents.GENERIC_EXPLODE, 0.8f, 0.7f);
 			EraOneMk34Access.soundAt(level, at, SoundEvents.ANVIL_LAND, 0.8f, 0.5f);
 		}
@@ -309,7 +307,6 @@ public final class EraThreeHulkbuster {
 			s.thrown = t.getId();
 			s.thrownTicks = 40;
 		}
-		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_THROW, 10);
 		EraOneMk34Access.sound(p, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.3f, 0.6f);
 		return false;
 	}
@@ -357,7 +354,7 @@ public final class EraThreeHulkbuster {
 		ServerLevel level = p.serverLevel();
 		double done = p.position().subtract(s.from).dot(s.dir);
 		boolean over = done >= s.length - 0.4 || s.tick > TRAIN_BLOCKS / TRAIN_SPEED + 6 || s.tick > 3 && p.horizontalCollision;
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK7_SHIELD_BASH, 4);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_TRAIN, 5);
 		p.resetFallDistance();
 		Vec3 body = p.position().add(0, p.getBbHeight() * 0.4, 0);
 		for (LivingEntity e : EraOneMk34Access.along(p, body, body.add(s.dir.scale(2.6)), TRAIN_WIDTH)) {
@@ -414,7 +411,7 @@ public final class EraThreeHulkbuster {
 		} else {
 			EraOneMk34Access.launch(p, new Vec3(s.dir.x * 0.25, 0.85, s.dir.z * 0.25));
 		}
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK2_POUND_DIVE, 30);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_FAULT_LEAP, 80);
 		EraOneMk34Access.sound(p, IronManSounds.FLIGHT_BURST, 1.0f, 0.7f);
 		return true;
 	}
@@ -439,7 +436,7 @@ public final class EraThreeHulkbuster {
 		}
 		quake(level, at, FAULT_STOMP_RADIUS);
 		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.3, at.z, 2, 0.6, 0.1, 0.6, 0);
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK2_POUND_SLAM, IronManAbilityFx.MK2_SLAM_TICKS);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_FAULT_STOMP, 18);
 		EraOneMk34Access.soundAt(level, at, SoundEvents.GENERIC_EXPLODE, 1.3f, 0.5f);
 		EraOneMk34Access.sound(p, IronManSounds.POD_LAND, 1.2f, 0.6f);
 		s.act = Act.FAULT_SPLIT;
@@ -491,7 +488,7 @@ public final class EraThreeHulkbuster {
 	private static boolean tickSide(ServerPlayer p, S s) {
 		EraOneMk34Access.launch(p, new Vec3(0, p.onGround() || com.projecthero.mod.ironman.IronManFlight.isFlying(p) ? 0 : -0.4, 0)); // bolted down
 		p.resetFallDistance();
-		IronManAbilityFx.hold(p, IronManAbilityFx.MK9I_OVERLOAD_CHARGE);
+		IronManAbilityFx.hold(p, IronManAbilityFx.HB2_BROADSIDE);
 		Vec3 chest = EraOneMk34Access.chest(p);
 		if (s.tick < SIDE_BRACE) {
 			p.serverLevel().sendParticles(ParticleTypes.END_ROD, chest.x, chest.y, chest.z, 3, 0.3, 0.3, 0.3, 0.05);
@@ -549,6 +546,7 @@ public final class EraThreeHulkbuster {
 			return false;
 		}
 		begin(s, Act.JACK);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_JACK, JACK_TICKS + 3);
 		IronManSounds.play(p, IronManSounds.MINIGUN_SPIN, 1.0f, 0.6f);
 		return true;
 	}
@@ -559,7 +557,6 @@ public final class EraThreeHulkbuster {
 		}
 		ServerLevel level = p.serverLevel();
 		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
-		EraOneMk34Access.pose(p, IronManAbilityFx.MK7_SHIELD_BASH, 5);
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye.add(0, -1.0, 0), look, JACK_REACH, 32.0)) {
 			blow(p, e, JACK_DAMAGE);
 			e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 2, false, false), p);
@@ -583,7 +580,7 @@ public final class EraThreeHulkbuster {
 		}
 		com.projecthero.mod.ironman.entity.BarrierEntity.cage(p, t);
 		EraOneMk34Access.hit(p, t, CAGE_DAMAGE);
-		EraOneMk34Access.pose(p, IronManAbilityFx.COMIC_THROW, 10);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_CAGE, 14);
 		EraOneMk34Access.soundAt(p.serverLevel(), t.position(), IronManSounds.POD_LAND, 1.0f, 1.1f);
 		return true;
 	}
@@ -593,6 +590,7 @@ public final class EraThreeHulkbuster {
 		Vec3 spot = EraOneMk34Access.groundAt(p, (t != null ? t.position() : EraOneMk34Access.aimPoint(p, DROP_RANGE)).add(0, 1, 0));
 		ServerLevel level = p.serverLevel();
 		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 1.0f, 0.7f);
+		EraOneMk34Access.pose(p, IronManAbilityFx.HB2_DROP, DROP_WARN_TICKS + 8);
 		for (int i = 0; i < DROP_WARN_TICKS; i += 4) {
 			EraOneMk34Access.later(p, i, w -> EraOneMk34Access.ring(w.serverLevel(), spot.add(0, 0.2, 0), DROP_RADIUS, IronManArmoury.SHIELD_STYLE.dustBig(), 36));
 		}

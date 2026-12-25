@@ -29,7 +29,7 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class IronManAbilityPose {
 	/** anim, start game time (with the partial added at read), length. */
-	record Play(int anim, long start, int ticks) {
+	public record Play(int anim, long start, int ticks) {
 	}
 
 	private static final Map<Integer, Play> PLAYS = new HashMap<>();
@@ -77,6 +77,7 @@ public final class IronManAbilityPose {
 	}
 
 	public static void apply(Player player, HumanoidModel<?> m, float ageInTicks) {
+		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.gait(player, m, ageInTicks); // v0.18.11: the Hulkbuster V2 walks its own way
 		Play p = current(player);
 		if (p == null) {
 			IronManMk2Pose.skating(player, m, ageInTicks); // v0.17.7 (user): the Mk II's skating stride (no move playing)
@@ -119,6 +120,10 @@ public final class IronManAbilityPose {
 		}
 		if (IronManAbilityFx.isMkNineInfernoPose(p.anim())) {
 			IronManInfernoPose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk IX Inferno moveset's own poses
+			return;
+		}
+		if (IronManAbilityFx.isHulkbusterTwoPose(p.anim())) {
+			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11
 			return;
 		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;
