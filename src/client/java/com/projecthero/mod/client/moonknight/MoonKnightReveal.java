@@ -54,6 +54,11 @@ public final class MoonKnightReveal {
 		return forming(player) && swapFrom(player) == null && !MoonKnightWeave.headCovered(MoonKnight.alter(player), scene(player, 0f));
 	}
 
+	/** Is everything below his neck wrapped? His jacket, sleeves and trousers layers would poke through from then on. */
+	public static boolean bodyCovered(Player player) {
+		return scene(player, 0f) >= MoonKnightWeave.done(MoonKnight.alter(player), MoonKnightWeave.BODY) - 0.5f;
+	}
+
 	/** The suit's texture as far as it has formed. */
 	public static ResourceLocation texture(Player player, ResourceLocation whole, float partialTick) {
 		return forming(player) ? MoonKnightSuitForm.texture(swapFrom(player), MoonKnight.alter(player), scene(player, partialTick)) : whole;
