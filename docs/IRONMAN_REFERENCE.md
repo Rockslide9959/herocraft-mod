@@ -5381,6 +5381,8 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
   Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
   after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
+  Log-out: Fabric fires `ServerPlayConnectionEvents.DISCONNECT` on the NETWORK thread, so a hand-over there can race the server tick or the save (it made a fifth piece); `MicroRepeaterCall.loggedOut` runs on the
+  server thread only, else `JOIN` puts the saved pieces on. `MicroRepeaterSchedule.takenOver`: the parts are drawn until the worn item has arrived on the client and shows whole.
   Under a roof the way is found leg by leg, and a leg is only flown when it ends at least 24 blocks nearer the player (`GAIN`); else the same look goes on from there
   (`keepLimit`, up to 6 M cells) until it knows a way round -- flying to the nearest dead end each time sent a suit back and forth for ever. Within 150 blocks the player's side is asked first.
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player

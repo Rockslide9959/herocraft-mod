@@ -649,11 +649,22 @@ public final class MicroRepeaterClient {
 
 	/** Is part {@code p}'s slot already worn and showing (so the real armour draws it, not us)? */
 	private static boolean takenOver(Player player, Live l, Part p, float partial) {
-		if (!l.state().worn(p.slot)) {
-			return false;
+		boolean there = player.getItemBySlot(p.slot).getItem() instanceof IronManArmorItem;
+		long key = ((long) player.getId() << 3) | MicroRepeaterCall.bit(p.slot);
+		boolean worn = l.state().worn(p.slot);
+		if (worn && there) {
+			ARRIVED.put(key, l.state().start());
 		}
-		return !(player.getItemBySlot(p.slot).getItem() instanceof IronManArmorItem)
-				|| IronManSuitReveal.progress(player, p.slot, partial) >= 1f;
+		Long seen = ARRIVED.get(key);
+		return MicroRepeaterSchedule.takenOver(worn, there, seen != null && seen == l.state().start(), l.age() - l.timing().equipAt(p.slot),
+				worn && there ? IronManSuitReveal.progress(player, p.slot, partial) : 0f);
+	}
+
+	/** Per (player, slot): the start of the call whose piece has reached that slot on this client. */
+	private static final java.util.Map<Long, Long> ARRIVED = new java.util.HashMap<>();
+
+	static void forgetArrived() {
+		ARRIVED.clear();
 	}
 
 	/**

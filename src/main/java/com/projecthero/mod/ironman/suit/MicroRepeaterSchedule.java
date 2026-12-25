@@ -343,4 +343,24 @@ public final class MicroRepeaterSchedule {
 	public static float clamp01(float x) {
 		return x < 0f ? 0f : x > 1f ? 1f : x;
 	}
+
+	/** The worn bit is set but the item isn't on this client: this long it may still be on its way. */
+	public static final int ITEM_LATE = 40;
+
+	/**
+	 * Has the worn armour taken over drawing its slot from the parts? The call's state and the item come in different packets, and not always in
+	 * that order: until the item has been seen there, whole, the parts go on being drawn (else there is a moment with a bare body).
+	 *
+	 * @param worn the call says the piece is on
+	 * @param there the piece is in the slot on this client
+	 * @param seen it was there before in this call (so now it was taken off again)
+	 * @param since ticks since it was due on
+	 * @param progress how much of the worn piece is drawn (0..1)
+	 */
+	public static boolean takenOver(boolean worn, boolean there, boolean seen, float since, float progress) {
+		if (!worn) {
+			return false;
+		}
+		return there ? progress >= 1f : seen || since > ITEM_LATE;
+	}
 }
