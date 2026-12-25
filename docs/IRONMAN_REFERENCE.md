@@ -5416,13 +5416,7 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
   difference), `DogClimbRig.Outfit` its plates by part and index. Every animal: `JAVA_TOOL_OPTIONS="-Dpet=cat"` (`-Dride=1` with
   riders, `-Dcheck=1` lists blocks that hang loose or go through the rider).
-- **Climbing ON (preview only, not in the game yet)**: `DogClimbRig.ON` / `solveOn` / `hull` / `flyOn`, 50 ticks (`PetClimb.ON_TICKS`). The suit goes down
-  on one knee beside the dog, lays its near arm over the back (14.5), and its blocks slide up its body and along that arm, turn over on the hand like
-  cards and slide on round the dog: chest and back, sides, legs, tail, head; the hand folds into the two emitters under it last. The same 50 groups
-  of plates as the climb off, but out of other blocks (the ends of the body first, so what is left always hangs on the arm). `lookSide` / `lookUp`
-  turn the dog's head to it. A frame: `solveOn`, `hull` with every plate's bone, then `flyOn` for each piece. Only looked at on a standing dog;
-  sitting dogs and other animals have not been. Draw it with `JAVA_TOOL_OPTIONS="-Don=1"` and `preview.sh`; `-Dcheck=1` lists loose plates, plates
-  that go into the dog, and jumps. In a new worktree the Minecraft jars' paths are too long for javac: copy them somewhere short.
+  In a new worktree the Minecraft jars' paths are too long for javac: copy them somewhere short (`JARS=`).
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
