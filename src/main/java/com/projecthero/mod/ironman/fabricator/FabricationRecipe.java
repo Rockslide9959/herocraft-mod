@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
  * inputs are order-independent stacks, not a shaped/shapeless grid.
  *
  * @param id                 stable id, also the lang key suffix
- * @param inputs             required input stacks (item + count); matched against the 9 input slots
+ * @param inputs             required input stacks (item + count); matched against the material tray
  * @param timeTicks          fabrication time (spec section 11: higher tier = longer)
  * @param result             the produced stack
  * @param requiredTechLevel  minimum {@link com.projecthero.mod.ironman.TonyStark} tech level; also the
@@ -45,11 +45,11 @@ public record FabricationRecipe(
 		return new Input(item, count);
 	}
 
-	/** Does the container's input region (slots 0..8) hold enough of every required input? */
+	/** Does the container's material tray hold enough of every required input? */
 	public boolean matches(Container container) {
 		for (Input input : inputs) {
 			int found = 0;
-			for (int slot = 0; slot < 9; slot++) {
+			for (int slot : StarkFabricatorBlockEntity.tray(container)) {
 				ItemStack stack = container.getItem(slot);
 				if (stack.is(input.item())) {
 					found += stack.getCount();
@@ -62,11 +62,11 @@ public record FabricationRecipe(
 		return true;
 	}
 
-	/** Consume the inputs from slots 0..8. Assumes {@link #matches} already returned true. */
+	/** Consume the inputs from the tray. Assumes {@link #matches} already returned true. */
 	public void consume(Container container) {
 		for (Input input : inputs) {
 			int remaining = input.count();
-			for (int slot = 0; slot < 9 && remaining > 0; slot++) {
+			for (int slot : StarkFabricatorBlockEntity.tray(container)) {
 				ItemStack stack = container.getItem(slot);
 				if (stack.is(input.item())) {
 					int take = Math.min(remaining, stack.getCount());

@@ -287,7 +287,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		for (FabricationRecipe.Input in : recipe.inputs()) {
 			helper.assertTrue(StarkWorkbench.countInInventory(tony.getInventory(), in.item()) == 0, "every component moved into the grid");
 		}
-		helper.assertTrue(recipe.matches(be), "the grid now satisfies the helmet recipe");
+		helper.assertTrue(be.view().building(), "with every part there already it goes straight to building the helmet");
 		helper.assertTrue(be.jobSuit().equals(suitId), "the hologram job is the suit");
 		for (int t = 0; t < recipe.timeTicks() + 2; t++) {
 			StarkFabricatorBlockEntity.serverTick(helper.getLevel(), abs, helper.getLevel().getBlockState(abs), be);
@@ -373,7 +373,7 @@ public class StarkWorkbenchGameTests implements FabricGameTest {
 		menu.clickMenuButton(tony, StarkWorkbench.buildButtonId(IronManItems.MARK_ORDER.indexOf(suitId), 1));
 		helper.assertTrue(be.getItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT).is(IronManItems.blueprintFor(suitId)),
 				"Build stamped and loaded the Mk VI blueprint");
-		helper.assertTrue(recipe.matches(be), "the grid satisfies the Mk VI helmet recipe");
+		helper.assertTrue(be.running() && be.view().building(), "and the Mk VI helmet is being built");
 		helper.succeed();
 	}
 }

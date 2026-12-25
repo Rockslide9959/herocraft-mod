@@ -558,8 +558,8 @@ public final class IronManUiLayout {
 	// ------------------------------------------------------------------ Stark Workbench (320 x 236, panel-relative)
 	// v0.16.7 (user): the Stark Fabricator rebuilt as the Stark Workbench. Panel 320 x 236 (fits a 320 x 240 screen):
 	//   y 0..18     title + era tabs
-	//   y 22..146   suit list (left) | hologram preview + piece toggles (middle) | stats, recipe slots, Build (right)
-	//   y 150..236  player inventory (left) | blueprint, 3x3 inputs, output, status (right)
+	//   y 22..146   suit list (left) | hologram preview + piece toggles (middle) | stats / progress, shopping list, Fabricate + Fill (right)
+	//   y 150..236  player inventory (left) | 7x3 material tray (or the shelf of made parts), blueprint, 4 outputs (right)
 
 	public static final int FAB_W = 320;
 	public static final int FAB_H = 236;
@@ -580,12 +580,14 @@ public final class IronManUiLayout {
 	public static final int FAB_HOLO_X = 88;
 	public static final int FAB_HOLO_Y = 22;
 	public static final int FAB_HOLO_W = 102;
-	public static final int FAB_HOLO_H = 92;
+	public static final int FAB_HOLO_H = 78; // v0.18.11: was 92, the "Whole suit" button sits under the piece toggles
 	public static final int FAB_TAB_X = 88;
-	public static final int FAB_TAB_Y = 117;
+	public static final int FAB_TAB_Y = 103;
 	public static final int FAB_TAB_W = 24;
 	public static final int FAB_TAB_H = 29;
 	public static final int FAB_TAB_GAP = 2;
+	public static final int FAB_WHOLE_Y = 135;
+	public static final int FAB_WHOLE_H = 12;
 	/** Right column: stats, recipe slots, Build. */
 	public static final int FAB_RIGHT_X = 194;
 	public static final int FAB_RIGHT_W = 120;
@@ -597,23 +599,64 @@ public final class IronManUiLayout {
 	public static final int FAB_BOX_W = FAB_RIGHT_W;
 	public static final int FAB_BOX_H = 66;
 	public static final int FAB_MORE_W = 40;
-	public static final int FAB_CHECK_PER_ROW = 3;
-	public static final int FAB_CHECK_CELL_W = 39;
-	public static final int FAB_CHECK_ROW_H = 18;
-	public static final int FAB_CHECK_TOP = FAB_BOX_Y + 12;
+	/** v0.18.11: the shopping list -- four rows in view, the rest scrolls. */
+	public static final int FAB_NEED_TOP = FAB_BOX_Y + 13;
+	public static final int FAB_NEED_ROW_H = 13;
+	public static final int FAB_NEED_ROWS = 4;
+	/** The strip of a row its have / need numbers get, at {@link #FAB_SMALL} scale. */
+	public static final int FAB_NEED_COUNT_W = 34;
+	public static final float FAB_SMALL = 0.75f;
 	public static final int FAB_BUILD_Y = 135;
-	public static final int FAB_BUILD_W = 60; // v0.17.2: FABRICATE / CANCEL (was Build)
+	public static final int FAB_BUILD_W = 72; // v0.17.2: FABRICATE / CANCEL (was Build)
+	public static final int FAB_FILL_W = 45; // v0.18.11: FILL
 	public static final int FAB_BUILD_H = 12;
-	/** Bottom-right machine area: the two status lines (v0.17.2: the energy gauge is gone). */
-	public static final int FAB_STATUS_X = 178;
-	public static final int FAB_STATUS_Y = 213;
+	/** Bottom-right machine area: the two page tabs (materials / made parts) over the 7 x 3 tray. */
+	public static final int FAB_MACHINE_X = 185;
+	public static final int FAB_PAGE_Y = 151;
+	public static final int FAB_PAGE_H = 10;
+	public static final int FAB_TRAY_Y = 163;
+	public static final int FAB_TRAY_COLS = 7;
+	public static final int FAB_OUT_Y = 218;
+	public static final int FAB_OUT_X = 240;
 	/** Player inventory rows / hotbar. */
 	public static final int FAB_INV_Y = 154;
 	public static final int FAB_HOTBAR_Y = 212;
-	/** Every slot the Workbench menu places (item top-left), for overlap checks: 9 inputs, blueprint, output. */
-	public static final int[][] FAB_SLOTS = {
-			{ 200, 154 }, { 218, 154 }, { 236, 154 }, { 200, 172 }, { 218, 172 }, { 236, 172 }, { 200, 190 }, { 218, 190 }, { 236, 190 },
-			{ 180, 172 }, { 282, 172 } };
+	/**
+	 * Every slot the Workbench menu places (item top-left), in menu order: tray 1-9, blueprint, output 1, tray 10-21, outputs
+	 * 2-4, and the shelf's 21 in the same place as the tray (one of the two shows at a time).
+	 */
+	public static final int[][] FAB_SLOTS = fabSlots();
+
+	private static int[][] fabSlots() {
+		int[][] out = new int[47][];
+		for (int i = 0; i < 47; i++) {
+			int tray = i < 9 ? i : i >= 11 && i < 23 ? i - 2 : i >= 26 ? i - 26 : -1;
+			int output = i == 10 ? 0 : i >= 23 && i < 26 ? i - 22 : -1;
+			out[i] = tray >= 0 ? new int[] { FAB_MACHINE_X + tray % FAB_TRAY_COLS * 18, FAB_TRAY_Y + tray / FAB_TRAY_COLS * 18 }
+					: output >= 0 ? new int[] { FAB_OUT_X + output * 18, FAB_OUT_Y } : new int[] { FAB_MACHINE_X, FAB_OUT_Y };
+		}
+		return out;
+	}
+
+	/** v0.18.11: "Whole suit", under the four piece toggles. */
+	public static Rect fabWhole() {
+		return new Rect(FAB_TAB_X, FAB_WHOLE_Y, FAB_HOLO_W, FAB_WHOLE_H);
+	}
+
+	/** v0.18.11: Fill, right of Fabricate. */
+	public static Rect fabFill() {
+		return new Rect(FAB_RIGHT_X + FAB_RIGHT_W - FAB_FILL_W, FAB_BUILD_Y, FAB_FILL_W, FAB_BUILD_H);
+	}
+
+	/** v0.18.11: page tab 0 = materials, 1 = made parts. */
+	public static Rect fabPage(int i) {
+		return new Rect(FAB_MACHINE_X - 1 + i * 64, FAB_PAGE_Y, 62, FAB_PAGE_H);
+	}
+
+	/** v0.18.11: visible shopping list row {@code i}. */
+	public static Rect fabNeedRow(int i) {
+		return new Rect(FAB_BOX_X + 2, FAB_NEED_TOP + i * FAB_NEED_ROW_H, FAB_BOX_W - 8, FAB_NEED_ROW_H - 1);
+	}
 
 	/** Piece toggle {@code i} (0 = helmet .. 3 = boots) under the hologram. */
 	public static Rect fabTab(int i) {

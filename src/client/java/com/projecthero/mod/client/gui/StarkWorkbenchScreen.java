@@ -3,6 +3,8 @@ package com.projecthero.mod.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.ToIntFunction;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -11,7 +13,10 @@ import com.projecthero.mod.client.render.workbench.WorkbenchBuildFx;
 import com.projecthero.mod.client.render.workbench.WorkbenchHolo;
 import com.projecthero.mod.client.render.workbench.WorkbenchHoloRenderType;
 import com.projecthero.mod.ironman.data.TonyStarkState;
+import com.projecthero.mod.ironman.fabricator.FabricationPlan;
 import com.projecthero.mod.ironman.fabricator.FabricationRecipe;
+import com.projecthero.mod.ironman.fabricator.PartBook;
+import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorMenu;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
 import com.projecthero.mod.ironman.item.BlueprintItem;
@@ -26,7 +31,6 @@ import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ArmorItem;
@@ -34,27 +38,27 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * v0.16.7 (user): the Stark Workbench screen -- a front end for the Fabricator logic (recipes, progress, the blueprint
- * and nine input slots), laid out like the approved mockup (geometry in {@link IronManUiLayout}, 320 x 236 so it fits a
- * 320 x 240 GUI):
+ * v0.16.7 (user): the Stark Workbench screen -- a front end for the Fabricator logic, laid out like the approved mockup
+ * (geometry in {@link IronManUiLayout}, 320 x 236 so it fits a 320 x 240 GUI):
  * <pre>
- *   STARK WORKBENCH                                [ERA I][ERA II][ERA III][ERA IV]   (III-IV locked, "coming soon")
- *   suit list           | the real piece, turning        | stat bars: Armour / Integrity / Reactor / Flight
- *   (owned / buildable  | (drag to spin; the same model   | "Helmet needs:"                    [View more]
- *    / locked)          |  + build as on the desk)       | recipe slots: icon + have/need (missing in red)
- *                       | [helm][chest][legs][boots]     | [FABRICATE] / [CANCEL] ===progress===
- *   player inventory                                     | blueprint  3x3 inputs  -> output
- *                                                        | status, or why Fabricate cannot run (wrapped)
+ *   STARK WORKBENCH                                [ERA I][ERA II][ERA III][ERA IV]   (IV locked, "coming soon")
+ *   suit list           | the real piece, turning        | stat bars; while it works: which part, step + job bars
+ *   (owned / buildable  | (drag to spin; the same model  | "Helmet needs:"                    [View more]
+ *    / locked)          |  + build as on the desk)       | the RAW materials: icon, name, have/need (scrolls)
+ *                       | [helm][chest][legs][boots]     |
+ *                       | [        WHOLE SUIT        ]   | [FABRICATE] / [CANCEL]  [FILL]
+ *   player inventory                                     | [materials][made parts]  7 x 3 slots
+ *                                                        | blueprint  ->  4 outputs
  * </pre>
- * Browsing the list and the piece toggles is local to the screen. v0.17.2 (user): no energy, and nothing builds until
- * FABRICATE is pressed: it sends the suit + piece to the server ({@link StarkWorkbench#fabricate}), which loads the
- * blueprint and the components from the inventory into the machine and starts the job; with a component laid out by hand
- * in the grid it fabricates that instead ({@link StarkWorkbench#FABRICATE_BUTTON}); while a job runs it is CANCEL (nothing
- * is consumed until the job finishes, so nothing is lost). It is greyed, with the reason in the status lines and its
- * tooltip, when it cannot run (the same rule as the server, {@link StarkWorkbench#blocker}).
- * "have" counts what the grid + your inventory hold, i.e. what Fabricate can load. The old screen's "View more" panel (every
- * component, cost, the suit's stats and moves) is kept, and the machine slots stay usable by hand. A suit outside Era I
- * that sits in the blueprint slot (an older save) still shows and builds here, so nothing is stranded.
+ * Browsing the list and the piece toggles is local to the screen. Nothing builds until FABRICATE is pressed: it sends the
+ * suit + piece to the server ({@link StarkWorkbench#fabricate}), which loads the blueprint and the materials from the
+ * inventory into the machine and starts the job; with a part laid out by hand in the tray it makes that instead
+ * ({@link StarkWorkbench#FABRICATE_BUTTON}); while a job runs it is CANCEL. It is greyed, with the reason under the preview and
+ * in its tooltip, when it cannot run (the same rule as the server, {@link StarkWorkbench#decide}).
+ *
+ * <p>v0.18.11 (user: "you just need to put in the cost materials"): the list shows raw materials only ({@link FabricationPlan})
+ * -- the machine makes every part from them. "have" counts what the machine + your inventory hold, i.e. what Fabricate and
+ * FILL can load, and finished parts lower the need.
  */
 public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricatorMenu> {
 	private static final String[] PIECE_KEYS = { "helmet", "chestplate", "leggings", "boots" };
@@ -81,6 +85,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	/** v0.17.3: the shared scroll logic (VanillaMenu.Scroll) for the View-more modal and the suit list: wheel, drag, click to page. */
 	private final VanillaMenu.Scroll infoBar = new VanillaMenu.Scroll(12, 1).glass(7);
 	private final VanillaMenu.Scroll listBar = new VanillaMenu.Scroll(IronManUiLayout.FAB_LIST_ROW_H, IronManUiLayout.FAB_LIST_ROW_H).glass(5);
+	private final VanillaMenu.Scroll needBar = new VanillaMenu.Scroll(IronManUiLayout.FAB_NEED_ROW_H, IronManUiLayout.FAB_NEED_ROW_H).glass(5);
 	private List<Component> pendingTip;
 
 	public StarkWorkbenchScreen(StarkFabricatorMenu menu, Inventory inv, Component title) {
@@ -133,37 +138,100 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		browsePiece = StarkWorkbench.firstUnbuiltPiece(s, browseSuit);
 	}
 
-	private FabricationRecipe recipe() {
-		return StarkWorkbench.recipe(browseSuit, browsePiece);
+	// ---- v0.18.11: the shopping list for the browsed choice, worked out ten times a second
+
+	/** One line: a raw material (or the missing blueprint), what the machine and the pack hold of it, and how many it takes. */
+	private record Need(ItemStack icon, int inMachine, int inPack, int need) {
+		int have() {
+			return inMachine + inPack;
+		}
+
+		boolean ok() {
+			return have() >= need;
+		}
+	}
+
+	private PartBook book;
+	private FabricationPlan plan;
+	private List<FabricationRecipe> targets = List.of();
+	private List<Need> needs = List.of();
+	private boolean firstPieceReady;
+	private int choiceTicks;
+	private long workedOutAt;
+	private String workedOutFor = "";
+
+	private void workOut() {
+		long now = Util.getMillis();
+		StarkFabricatorBlockEntity be = menu.machine();
+		String key = browseSuit + "/" + browsePiece + "/" + era;
+		if (now - workedOutAt < 100 && key.equals(workedOutFor)) {
+			return;
+		}
+		if (!key.equals(workedOutFor)) {
+			needBar.jump(0);
+		}
+		workedOutAt = now;
+		workedOutFor = key;
+		needs = List.of();
+		targets = List.of();
+		plan = null;
+		if (be == null || browseSuit == null || minecraft == null || minecraft.level == null) {
+			return;
+		}
+		book = PartBook.of(minecraft.level);
+		Inventory inv = playerInventoryOf();
+		ToIntFunction<Item> supply = StarkWorkbench.supply(book, be, inv);
+		targets = StarkWorkbench.targets(book, be, browseSuit, browsePiece);
+		plan = FabricationPlan.of(book, targets, supply);
+		choiceTicks = FabricationPlan.ticks(book, targets, supply);
+		firstPieceReady = !targets.isEmpty() && FabricationPlan.of(book, targets.subList(0, 1), supply).missing(supply).isEmpty();
+		List<Need> missing = new ArrayList<>();
+		List<Need> there = new ArrayList<>();
+		if (!hasBlueprint()) {
+			missing.add(new Need(new ItemStack(IronManItems.blueprintFor(browseSuit)), 0, 0, 1));
+		}
+		for (Map.Entry<Item, Integer> e : plan.raw().entrySet()) {
+			Need n = new Need(new ItemStack(e.getKey()), be.stock(e.getKey()), StarkWorkbench.countInInventory(inv, e.getKey()), e.getValue());
+			(n.ok() ? there : missing).add(n);
+		}
+		there.sort(java.util.Comparator.comparingInt(n -> -n.need())); // what is missing first, then the big amounts
+		missing.addAll(there);
+		needs = missing;
+	}
+
+	/** The suit's blueprint in the slot or the pack, or a Blank Blueprint to stamp. */
+	private boolean hasBlueprint() {
+		Item wanted = IronManItems.blueprintFor(browseSuit);
+		return browsingJob() || wanted == null || StarkWorkbench.countInInventory(playerInventoryOf(), wanted) > 0
+				|| StarkWorkbench.countInInventory(playerInventoryOf(), IronManItems.BLANK_BLUEPRINT) > 0;
+	}
+
+	/** The job on the machine, as last synced. */
+	private StarkFabricatorBlockEntity.View view() {
+		StarkFabricatorBlockEntity be = menu.machine();
+		return be == null ? null : be.view();
+	}
+
+	/** Is what is being browsed also what the machine is working on? */
+	private boolean showingJob() {
+		StarkFabricatorBlockEntity.View v = view();
+		return v != null && v.running() && v.suit().equals(browseSuit) && (v.whole() ? browsePiece == StarkWorkbench.WHOLE_SUIT : browsePiece == v.piece());
+	}
+
+	/** The piece the preview shows: the browsed one; for the whole suit the one being built, or each in turn. */
+	private int shownPiece() {
+		if (browsePiece != StarkWorkbench.WHOLE_SUIT) {
+			return browsePiece;
+		}
+		return showingJob() ? view().piece() : 1 + (int) (Util.getMillis() / 1800 % 4);
 	}
 
 	private boolean browsingJob() {
 		return browseSuit != null && browseSuit.equals(jobSuit());
 	}
 
-	/** Grid + inventory: what Build could load. */
-	private int have(Item item) {
-		int n = 0;
-		for (int i = 0; i < 9; i++) {
-			ItemStack s = menu.slots.get(i).getItem();
-			if (s.is(item)) {
-				n += s.getCount();
-			}
-		}
-		return n + StarkWorkbench.countInInventory(playerInventoryOf(), item);
-	}
-
 	private Inventory playerInventoryOf() {
 		return minecraft.player.getInventory();
-	}
-
-	private boolean missingAny(FabricationRecipe recipe) {
-		for (FabricationRecipe.Input in : recipe.inputs()) {
-			if (have(in.item()) < in.count()) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private float progressFrac() {
@@ -175,7 +243,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	}
 
 	private Component pieceName(int piece) {
-		return Component.translatable("screen.projecthero.stark_fabricator.piece." + PIECE_KEYS[piece - 1]);
+		return piece == StarkWorkbench.WHOLE_SUIT ? Component.translatable("screen.projecthero.stark_workbench.whole_suit")
+				: Component.translatable("screen.projecthero.stark_fabricator.piece." + PIECE_KEYS[piece - 1]);
 	}
 
 	private Component suitName(String id) {
@@ -188,6 +257,8 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	@Override
 	protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
 		ensureBrowse();
+		workOut();
+		computeAction();
 		int x = leftPos;
 		int y = topPos;
 		IronManGui.panel(g, x, y, imageWidth, imageHeight, BG, LINE, IronManGui.CYAN);
@@ -198,14 +269,17 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		section(g, x + IronManUiLayout.FAB_RIGHT_X, y + IronManUiLayout.FAB_STATS_Y, IronManUiLayout.FAB_RIGHT_W, 43);
 		section(g, x + IronManUiLayout.FAB_BOX_X, y + IronManUiLayout.FAB_BOX_Y, IronManUiLayout.FAB_BOX_W, IronManUiLayout.FAB_BOX_H);
 		g.fill(x + 4, y + 149, x + imageWidth - 4, y + 150, IronManGui.alpha(IronManGui.CYAN_DIM, 0.5f));
-		for (int i = 0; i < 36; i++) {
-			var sl = menu.slots.get(11 + i);
-			IronManGui.well(g, x + sl.x - 1, y + sl.y - 1, 18, 18);
-		}
-		for (int i = 0; i < 11; i++) {
+		for (int i = 0; i < menu.slots.size(); i++) {
 			var sl = menu.slots.get(i);
+			if (!sl.isActive()) {
+				continue;
+			}
 			IronManGui.well(g, x + sl.x - 1, y + sl.y - 1, 18, 18);
-			g.renderOutline(x + sl.x - 1, y + sl.y - 1, 18, 18, i >= 9 ? IronManGui.alpha(IronManGui.GOLD, 0.6f) : LINE);
+			if (i < StarkFabricatorMenu.MACHINE_SLOTS) {
+				boolean gold = sl.y == IronManUiLayout.FAB_OUT_Y;
+				g.renderOutline(x + sl.x - 1, y + sl.y - 1, 18, 18, gold ? IronManGui.alpha(IronManGui.GOLD, 0.6f)
+						: menu.shelfShown() ? IronManGui.CYAN_DIM : LINE);
+			}
 		}
 		renderEraTabs(g, x, y, mouseX, mouseY);
 		renderList(g, x, y, mouseX, mouseY);
@@ -369,9 +443,12 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		lastFrameMs = now;
 		float ticks = now / 50f;
 		IronManSuit suit = IronManSuits.byId(browseSuit);
-		int piece = browsePiece;
+		int piece = shownPiece();
 		Item armour = suit == null || piece < 1 ? null : suit.armor(PIECE_TYPES[piece - 1]);
-		boolean job = browsingJob() && menu.running() && menu.selectedPiece() == piece;
+		boolean showing = showingJob();
+		StarkFabricatorBlockEntity.View v = view();
+		boolean job = showing && v.building();
+		Item part = v != null && v.running() && !v.building() && (showing || v.piece() == 0) ? v.product() != null ? v.product() : v.waitItem() : null;
 		float flourish = flourishT(now);
 		if (!browsingJob()) {
 			flourish = -1f; // the finish plays on the piece that was made
@@ -396,17 +473,35 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		ps.mulPose(Axis.XP.rotationDegrees(-10f));
 		ps.mulPose(Axis.YP.rotationDegrees(yaw));
 		VertexConsumer vc = g.bufferSource().getBuffer(WorkbenchHoloRenderType.HOLO);
-		WorkbenchHolo.beam(vc, ps.last().pose(), 3f, 4.5f, 3f, job ? 1.3f : 1f);
-		WorkbenchHolo.ring(vc, ps.last().pose(), now / (job ? 400f : 1200f), 15f, 19f, 0.9f);
+		boolean busy = job || part != null;
+		WorkbenchHolo.beam(vc, ps.last().pose(), 3f, 4.5f, 3f, busy ? 1.3f : 1f);
+		WorkbenchHolo.ring(vc, ps.last().pose(), now / (busy ? 400f : 1200f), 15f, 19f, 0.9f);
 		g.flush();
 		ps.popPose();
-		if (armour != null) {
-			float size = 76f * WorkbenchBuildFx.displayScale(piece);
+		if (part != null) { // v0.18.11: the part being made (or, dimly, the material it waits for)
+			boolean made = v.product() != null;
+			float grow = made ? 0.35f + 0.65f * smoothProgress(partialTick) : 0.8f + 0.06f * (float) Math.sin(now / 250.0);
+			ps.pushPose();
+			ps.translate(x0 + w / 2f, y0 + h / 2f - 4, 150);
+			ps.scale(2.4f * grow, 2.4f * grow, 1f);
+			g.renderFakeItem(new ItemStack(part), -8, -8);
+			ps.popPose();
+			g.flush();
+			if (made) {
+				float scan = smoothProgress(partialTick);
+				int sy = y0 + h / 2 + 18 - Math.round(44 * scan);
+				ps.pushPose();
+				ps.translate(0, 0, 320);
+				g.fill(x0 + w / 2 - 24, sy, x0 + w / 2 + 24, sy + 1, IronManGui.alpha(IronManGui.CYAN, 0.7f));
+				ps.popPose();
+			}
+		} else if (armour != null) {
+			float size = 62f * WorkbenchBuildFx.displayScale(piece);
 			if (flourish >= 0f) {
 				size *= flourish < 0.3f ? 1f + 0.1f * (float) Math.sin(Math.PI * flourish / 0.3f) : 1f;
 			}
 			ps.pushPose();
-			ps.translate(x0 + w / 2f, y0 + h / 2f - 2, 150);
+			ps.translate(x0 + w / 2f, y0 + h / 2f - 4, 150);
 			ps.scale(size, size, -size);
 			ps.mulPose(Axis.ZP.rotationDegrees(180f));
 			ps.mulPose(Axis.XP.rotationDegrees(-12f));
@@ -433,30 +528,59 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			ps.popPose();
 		}
 		g.disableScissor();
-		String hint = IronManGui.fit(font, Component.translatable(job ? "screen.projecthero.stark_workbench.fabricating_piece"
+		String hint = IronManGui.fit(font, Component.translatable(busy ? "screen.projecthero.stark_workbench.fabricating_piece"
 				: ghost ? "screen.projecthero.stark_workbench.blueprint_view" : "screen.projecthero.stark_workbench.drag"),
 				(int) ((w - 6) / 0.75f));
+		small(g, FormattedCharSequence.forward(hint, net.minecraft.network.chat.Style.EMPTY), x0 + 3, y0 + 3, busy ? IronManGui.GREEN : IronManGui.TEXT_MUTED);
+		renderStatus(g, x0, y0, w, h);
+	}
+
+	/** What pressing Fabricate would do, or why it can't: up to three small lines along the bottom of the preview. */
+	private void renderStatus(GuiGraphics g, int x0, int y0, int w, int h) {
+		Component text = switch (act) {
+			case CANCEL -> null; // the progress panel says it all
+			case PIECE -> Component.translatable("screen.projecthero.stark_workbench.ready", seconds(choiceTicks));
+			case GRID -> Component.translatable("screen.projecthero.stark_workbench.ready_part", actRecipe.result().getHoverName());
+			default -> why;
+		};
+		if (text == null) {
+			return;
+		}
+		List<FormattedCharSequence> lines = font.split(text, (int) ((w - 6) / IronManUiLayout.FAB_SMALL));
+		int n = Math.min(3, lines.size());
+		int top = y0 + h - 2 - n * 7;
 		g.pose().pushPose();
-		g.pose().translate(x0 + 3, y0 + 3, 300);
-		g.pose().scale(0.75f, 0.75f, 1f);
-		g.drawString(font, hint, 0, 0, job ? IronManGui.GREEN : IronManGui.TEXT_MUTED, false);
+		g.pose().translate(0, 0, 330);
+		g.fill(x0 + 1, top - 2, x0 + w - 1, y0 + h - 1, 0xD0070C12);
+		g.pose().popPose();
+		for (int i = 0; i < n; i++) {
+			small(g, lines.get(i), x0 + 3, top + i * 7, act == Act.NONE ? IronManGui.ORANGE : IronManGui.CYAN);
+		}
+	}
+
+	/** A line at three quarters size, above the 3D preview. */
+	private void small(GuiGraphics g, FormattedCharSequence line, float x, float y, int colour) {
+		g.pose().pushPose();
+		g.pose().translate(x, y, 340);
+		g.pose().scale(IronManUiLayout.FAB_SMALL, IronManUiLayout.FAB_SMALL, 1f);
+		g.drawString(font, line, 0, 0, colour, false);
 		g.pose().popPose();
 	}
 
 	// ---- the preview's job clock (client): the synced progress run on between ticks, never backwards; the finish flourish
 
 	private float drawnProgress;
-	private boolean wasRunning;
 	private String runningKey = "";
 	private long flourishAtMs = -1;
 
 	private float smoothProgress(float partialTick) {
 		float raw = progressFrac();
-		if (menu.maxProgress() > 0 && machine() instanceof com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity be
-				&& be.advancing()) {
+		if (menu.maxProgress() > 0 && menu.machine() != null
+				&& menu.machine().advancing()) {
 			raw = IronManUiLayout.clamp01((menu.progress() + partialTick) / (float) menu.maxProgress());
 		}
-		String key = jobSuit() + "/" + menu.selectedPiece() + "/" + menu.maxProgress();
+		StarkFabricatorBlockEntity.View v = view();
+		String key = v == null ? "" : v.target() + "/" + v.step() + "/" + v.building() + "/" + menu.maxProgress();
 		if (!key.equals(runningKey) || raw + 0.15f < drawnProgress) {
 			runningKey = key;
 			drawnProgress = raw;
@@ -465,21 +589,15 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		return drawnProgress;
 	}
 
-	private int outWhileRunning;
+	private int doneSeen = -1;
 
-	/**
-	 * Watches the job finish (running -> stopped with more in the output slot than while it ran; a Cancel adds nothing):
-	 * the preview's flourish clock 0..1, or -1.
-	 */
+	/** Watches the machine's counter of finished pieces: the preview's flourish clock 0..1, or -1. */
 	private float flourishT(long now) {
-		boolean running = menu.running();
-		int out = menu.slots.get(10).getItem().getCount();
-		if (running) {
-			outWhileRunning = out;
-		} else if (wasRunning && out > outWhileRunning) {
+		int done = menu.machine() == null ? 0 : menu.machine().completions();
+		if (doneSeen >= 0 && done > doneSeen) {
 			flourishAtMs = now;
 		}
-		wasRunning = running;
+		doneSeen = done;
 		if (flourishAtMs < 0) {
 			return -1f;
 		}
@@ -515,9 +633,57 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			String t = IronManGui.fit(font, label, r.w() - 2);
 			g.drawString(font, t, rx + (r.w() - font.width(t)) / 2, ry + 19, built ? IronManGui.GREEN : IronManGui.TEXT_DIM, false);
 		}
+		Rect r = IronManUiLayout.fabWhole();
+		boolean sel = browsePiece == StarkWorkbench.WHOLE_SUIT;
+		boolean hover = in(r, mx, my, x, y);
+		g.fill(x + r.x(), y + r.y(), x + r.right(), y + r.bottom(), sel ? 0xF0183044 : hover ? 0xE0142230 : 0xD00C121A);
+		g.renderOutline(x + r.x(), y + r.y(), r.w(), r.h(), sel ? IronManGui.GOLD : hover ? IronManGui.CYAN : LINE);
+		String label = IronManGui.fit(font, pieceName(StarkWorkbench.WHOLE_SUIT).getString(), r.w() - 6);
+		g.drawString(font, label, x + r.x() + (r.w() - font.width(label)) / 2, y + r.y() + 2, sel ? IronManGui.GOLD : IronManGui.TEXT, false);
+	}
+
+	/** While a job is on, the stats' place: which part it makes and how far, or what it waits for; a bar for it and one for all. */
+	private void renderProgress(GuiGraphics g, int x, int y, StarkFabricatorBlockEntity.View v) {
+		int rx = x + IronManUiLayout.FAB_RIGHT_X + 4;
+		int ry = y + IronManUiLayout.FAB_STATS_Y + 3;
+		int w = IronManUiLayout.FAB_RIGHT_W - 8;
+		boolean waits = !v.waiting().isEmpty();
+		boolean paused = !waits && !v.advancing();
+		int col = waits || paused ? IronManGui.ORANGE : IronManGui.GREEN;
+		List<FormattedCharSequence> lines = font.split(paused ? Component.translatable("screen.projecthero.stark_workbench.paused") : jobLine(v),
+				(int) (w / IronManUiLayout.FAB_SMALL));
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			small(g, lines.get(i), rx, ry + i * 7, col);
+		}
+		VanillaBars.bar(g, rx, ry + 15, w, progressFrac(), col);
+		Component all = v.piece() == 0 ? Component.empty() : v.whole()
+				? Component.translatable("screen.projecthero.stark_workbench.job_suit", pieceName(v.piece()), v.piece())
+				: Component.translatable("screen.projecthero.stark_workbench.job_piece", pieceName(v.piece()));
+		small(g, font.split(all, (int) (w / IronManUiLayout.FAB_SMALL)).stream().findFirst().orElse(FormattedCharSequence.EMPTY), rx, ry + 23, IronManGui.TEXT_DIM);
+		VanillaBars.bar(g, rx, ry + 31, w, menu.jobFraction(), IronManGui.CYAN);
+	}
+
+	/** "Making Titanium-Gold Plate, 3 of 9" / "Building the Helmet" / "Waiting for 4 more Gold Ingot". */
+	private Component jobLine(StarkFabricatorBlockEntity.View v) {
+		if ("material".equals(v.waiting()) && v.waitItem() != null) {
+			Component name = new ItemStack(v.waitItem()).getHoverName();
+			return v.waitMore() > 0 ? Component.translatable("screen.projecthero.stark_workbench.wait.material_more", v.waitCount(), name, v.waitMore())
+					: Component.translatable("screen.projecthero.stark_workbench.wait.material", v.waitCount(), name);
+		}
+		if (!v.waiting().isEmpty()) {
+			return Component.translatable("screen.projecthero.stark_workbench.wait." + v.waiting());
+		}
+		Component name = v.product() == null ? Component.empty() : new ItemStack(v.product()).getHoverName();
+		return v.building() ? Component.translatable("screen.projecthero.stark_workbench.building", v.piece() > 0 ? pieceName(v.piece()) : name)
+				: Component.translatable("screen.projecthero.stark_workbench.making", name, v.step(), v.steps());
 	}
 
 	private void renderStats(GuiGraphics g, int x, int y, int mx, int my) {
+		StarkFabricatorBlockEntity.View job = view();
+		if (job != null && job.running()) {
+			renderProgress(g, x, y, job);
+			return;
+		}
 		IronManSuit suit = IronManSuits.byId(browseSuit);
 		float[] bars = suit != null && era <= StarkWorkbench.liveEras() ? StarkWorkbench.statBars(suit) : new float[4];
 		int rx = x + IronManUiLayout.FAB_RIGHT_X + 4;
@@ -561,53 +727,77 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 		TonyStarkState s = stark();
 		StarkWorkbench.Status st = StarkWorkbench.status(s, browseSuit);
-		FabricationRecipe recipe = recipe();
-		if (st == StarkWorkbench.Status.LOCKED || recipe == null) {
-			Component msg = st == StarkWorkbench.Status.LOCKED
-					? Component.translatable("screen.projecthero.stark_workbench.locked_hint",
-							suitName(IronManItems.prerequisiteSuit(browseSuit)))
-					: Component.translatable("screen.projecthero.stark_workbench.table_hint");
+		if (st == StarkWorkbench.Status.LOCKED) {
 			int ty = by + 15;
-			for (FormattedCharSequence line : font.split(msg, tw)) {
+			for (FormattedCharSequence line : font.split(Component.translatable("screen.projecthero.stark_workbench.locked_hint",
+					suitName(IronManItems.prerequisiteSuit(browseSuit))), tw)) {
 				if (ty > by + IronManUiLayout.FAB_BOX_H - 9) {
 					break;
 				}
-				g.drawString(font, line, bx + 4, ty, st == StarkWorkbench.Status.LOCKED ? IronManGui.ORANGE : IronManGui.TEXT_DIM, false);
+				g.drawString(font, line, bx + 4, ty, IronManGui.ORANGE, false);
 				ty += 10;
 			}
 			return;
 		}
 		Component header = Component.translatable("screen.projecthero.stark_fabricator.needs_short", pieceName(browsePiece));
 		g.drawString(font, IronManGui.fit(font, header, tw - more.w() - 2), bx + 4, by + 2, IronManGui.GOLD, false);
-		List<FabricationRecipe.Input> inputs = recipe.inputs();
-		int max = IronManUiLayout.FAB_CHECK_PER_ROW * 3;
-		for (int i = 0; i < inputs.size() && i < max; i++) {
-			FabricationRecipe.Input inp = inputs.get(i);
-			Rect c = IronManUiLayout.checklistCell(i, IronManUiLayout.FAB_BOX_X + 1, IronManUiLayout.FAB_CHECK_TOP,
-					IronManUiLayout.FAB_CHECK_PER_ROW, IronManUiLayout.FAB_CHECK_CELL_W, IronManUiLayout.FAB_CHECK_ROW_H);
-			int have = have(inp.item());
-			boolean ok = have >= inp.count();
-			int cx = x + c.x();
-			int cy = y + c.y();
-			g.fill(cx, cy, cx + c.w() - 1, cy + c.h() - 1, ok ? 0x6010303A : 0x60401010);
-			g.renderOutline(cx, cy, c.w() - 1, c.h() - 1, ok ? LINE : 0xFF7A2A2A);
-			ItemStack stack = new ItemStack(inp.item());
-			g.renderFakeItem(stack, cx + 1, cy);
-			String t = Math.min(have, 999) + "/" + inp.count();
+		int top = y + IronManUiLayout.FAB_NEED_TOP;
+		int bottom = top + IronManUiLayout.FAB_NEED_ROWS * IronManUiLayout.FAB_NEED_ROW_H;
+		if (needs.isEmpty()) {
+			int ty = top + 4;
+			for (FormattedCharSequence line : font.split(Component.translatable("screen.projecthero.stark_workbench.all_in"), (int) (tw / IronManUiLayout.FAB_SMALL))) {
+				small(g, line, bx + 4, ty, IronManGui.GREEN);
+				ty += 8;
+			}
+			return;
+		}
+		int right = bx + IronManUiLayout.FAB_BOX_W - 6;
+		needBar.layout(bx, top, right, bottom, right);
+		needBar.content(needs.size() * IronManUiLayout.FAB_NEED_ROW_H);
+		int first = needBar.offset() / IronManUiLayout.FAB_NEED_ROW_H;
+		for (int row = 0; row < IronManUiLayout.FAB_NEED_ROWS && row + first < needs.size(); row++) {
+			Need n = needs.get(row + first);
+			Rect r = IronManUiLayout.fabNeedRow(row);
+			int cx = x + r.x();
+			int cy = y + r.y();
+			boolean ok = n.ok();
+			g.fill(cx, cy, cx + r.w(), cy + r.h(), ok ? 0x6010303A : 0x60401010);
 			g.pose().pushPose();
-			g.pose().translate(cx + 17, cy + 6, 200);
-			g.pose().scale(0.7f, 0.7f, 1f);
-			g.drawString(font, IronManGui.fit(font, t, (int) ((c.w() - 18) / 0.7f)), 0, 0, ok ? IronManGui.GREEN : MISSING, false);
+			g.pose().translate(cx + 1, cy, 0);
+			g.pose().scale(IronManUiLayout.FAB_SMALL, IronManUiLayout.FAB_SMALL, 1f);
+			g.renderFakeItem(n.icon(), 0, 0);
 			g.pose().popPose();
-			if (mx >= cx && mx < cx + c.w() - 1 && my >= cy && my < cy + c.h() - 1) {
-				pendingTip = List.of(stack.getHoverName(),
-						Component.translatable("screen.projecthero.stark_fabricator.have_need", have + " / " + inp.count())
+			int colour = ok ? IronManGui.GREEN : MISSING;
+			String count = Math.min(n.have(), 999) + "/" + n.need();
+			int cw = Math.round(font.width(count) * IronManUiLayout.FAB_SMALL);
+			small(g, FormattedCharSequence.forward(count, net.minecraft.network.chat.Style.EMPTY), cx + r.w() - 2 - cw, cy + 3, colour);
+			needName(g, n.icon().getHoverName(), cx + 15, cy, r.w() - 15 - Math.max(cw, 16) - 5);
+			if (in(r, mx, my, x, y)) {
+				boolean blueprint = n.icon().getItem() instanceof BlueprintItem;
+				pendingTip = blueprint ? List.of(n.icon().getHoverName(), Component.translatable("screen.projecthero.stark_workbench.why.blueprint").withStyle(ChatFormatting.RED))
+						: List.of(n.icon().getHoverName(), Component.translatable("screen.projecthero.stark_workbench.need_tip", n.need(), n.inMachine(), n.inPack())
 								.withStyle(ok ? ChatFormatting.GRAY : ChatFormatting.RED));
 			}
 		}
-		if (inputs.size() > max) {
-			g.drawString(font, "+" + (inputs.size() - max), bx + IronManUiLayout.FAB_BOX_W - 16, by + IronManUiLayout.FAB_BOX_H - 9,
-					IronManGui.TEXT_DIM, false);
+		if (needBar.max() > 0) {
+			needBar.renderGlass(g, IronManGui.CYAN_DIM, mx, my);
+		}
+	}
+
+	/** A material's name in {@code w} px: small on one line, or smaller on two when it is a long one. */
+	private void needName(GuiGraphics g, Component name, int x, int y, int w) {
+		if (font.width(name) * IronManUiLayout.FAB_SMALL <= w) {
+			small(g, name.getVisualOrderText(), x, y + 3, IronManGui.TEXT);
+			return;
+		}
+		float sc = 0.6f;
+		List<FormattedCharSequence> lines = font.split(name, (int) (w / sc));
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			g.pose().pushPose();
+			g.pose().translate(x, y + 1 + i * 5.5f, 340);
+			g.pose().scale(sc, sc, 1f);
+			g.drawString(font, lines.get(i), 0, 0, IronManGui.TEXT, false);
+			g.pose().popPose();
 		}
 	}
 
@@ -632,9 +822,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 	}
 
 	/**
-	 * The client copy of the server's rule ({@link StarkWorkbench#blocker} plus the loading step): Cancel while a job runs;
-	 * else Fabricate the browsed piece when the grid + inventory hold all of it and the output has room; else Fabricate
-	 * what the grid makes by hand (a component); else greyed with the browsed piece's reason.
+	 * The client copy of the server's rule ({@link StarkWorkbench#decide} plus the loading step): Cancel while a job runs; a
+	 * part laid out by hand in the tray; else the browsed piece when machine + inventory hold every material for it (for a
+	 * whole suit: for its first piece) and the output has room; else greyed with the reason.
 	 */
 	private void computeAction() {
 		actRecipe = null;
@@ -643,39 +833,34 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			act = Act.CANCEL;
 			return;
 		}
-		Component pieceWhy;
-		FabricationRecipe r = recipe();
-		if (era > StarkWorkbench.liveEras() || browseSuit == null) {
-			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.why.nothing");
-		} else if (StarkWorkbench.status(stark(), browseSuit) == StarkWorkbench.Status.LOCKED) {
-			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.locked_hint", suitName(IronManItems.prerequisiteSuit(browseSuit)));
-		} else if (r == null) {
-			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.table_hint");
-		} else if (missingAny(r)) {
-			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.why.missing");
-		} else if (!StarkWorkbench.canOutput(machine(), r)) {
-			pieceWhy = Component.translatable("screen.projecthero.stark_workbench.why.output");
-		} else {
-			act = Act.PIECE;
-			actRecipe = r;
-			return;
-		}
-		FabricationRecipe grid = com.projecthero.mod.ironman.fabricator.FabricatorRecipes.find(machine(), techLevel(), menu.selectedPiece());
-		if (grid != null && StarkWorkbench.canOutput(machine(), grid)) {
+		FabricationRecipe hand = StarkWorkbench.handPart(machine(), techLevel());
+		if (hand != null && StarkWorkbench.canOutput(machine(), hand)) {
 			act = Act.GRID;
-			actRecipe = grid;
+			actRecipe = hand;
 			return;
 		}
 		act = Act.NONE;
-		why = pieceWhy;
+		if (era > StarkWorkbench.liveEras() || browseSuit == null || targets.isEmpty()) {
+			why = Component.translatable("screen.projecthero.stark_workbench.why.nothing");
+		} else if (StarkWorkbench.status(stark(), browseSuit) == StarkWorkbench.Status.LOCKED) {
+			why = Component.translatable("screen.projecthero.stark_workbench.locked_hint", suitName(IronManItems.prerequisiteSuit(browseSuit)));
+		} else if (!hasBlueprint()) {
+			why = Component.translatable("screen.projecthero.stark_workbench.why.blueprint");
+		} else if (!firstPieceReady) {
+			why = Component.translatable("screen.projecthero.stark_workbench.why.missing");
+		} else if (!StarkWorkbench.canOutput(machine(), targets.get(0))) {
+			why = Component.translatable("screen.projecthero.stark_workbench.why.output");
+		} else {
+			act = Act.PIECE;
+			actRecipe = targets.get(0);
+		}
 	}
 
-	private static String seconds(FabricationRecipe r) {
-		return String.format(Locale.ROOT, "%.1f", r.timeTicks() / 20.0);
+	private static String seconds(int ticks) {
+		return String.valueOf(Math.max(1, Math.round(ticks / 20f)));
 	}
 
 	private void renderBuild(GuiGraphics g, int x, int y, int mx, int my) {
-		computeAction();
 		Rect b = IronManUiLayout.fabBuild();
 		boolean active = act != Act.NONE;
 		boolean cancel = act == Act.CANCEL;
@@ -696,101 +881,73 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		String t = IronManGui.fit(font, label, b.w() - 4);
 		int tc = !active ? IronManGui.TEXT_MUTED : hover ? 0xFFFFFFFF : cancel ? IronManGui.ORANGE : IronManGui.CYAN;
 		g.drawString(font, t, bx + (b.w() - font.width(t)) / 2, by + 2, tc, false);
-		// the fabrication progress bar (the real job)
-		int px = bx + b.w() + 4;
-		int pw = IronManUiLayout.FAB_RIGHT_X + IronManUiLayout.FAB_RIGHT_W - b.right() - 4;
-		int py = by + 4;
-		float pf = progressFrac();
-		int fw = Math.round(pw * pf);
-		VanillaBars.bar(g, px, py, pw, pf, IronManGui.CYAN);
-		if (menu.running()) {
-			long ms = Util.getMillis();
-			int glow = (int) ((ms / 8) % (pw + 20)) - 10;
-			for (int k = -5; k <= 5; k++) {
-				int gx = px + glow + k;
-				if (gx >= px && gx < px + fw) {
-					g.fill(gx, py + 1, gx + 1, py + 4, ((Math.round(140 * (1f - Math.abs(k) / 6f))) << 24) | 0xFFFFFF);
-				}
-			}
+		Rect fr = IronManUiLayout.fabFill();
+		boolean canFill = canFill();
+		boolean fillHover = canFill && in(fr, mx, my, x, y);
+		g.fill(x + fr.x(), y + fr.y(), x + fr.right(), y + fr.bottom(), !canFill ? 0xC0101318 : fillHover ? 0xF0204A5E : 0xF0143444);
+		g.renderOutline(x + fr.x(), y + fr.y(), fr.w(), fr.h(), !canFill ? 0xFF262C36 : fillHover ? 0xFFFFFFFF : IronManGui.CYAN_DIM);
+		String fl = IronManGui.fit(font, Component.translatable("screen.projecthero.stark_workbench.fill").getString().toUpperCase(Locale.ROOT), fr.w() - 4);
+		g.drawString(font, fl, x + fr.x() + (fr.w() - font.width(fl)) / 2, y + fr.y() + 2, !canFill ? IronManGui.TEXT_MUTED : fillHover ? 0xFFFFFFFF : IronManGui.TEXT, false);
+		if (in(fr, mx, my, x, y)) {
+			pendingTip = List.of(Component.translatable("screen.projecthero.stark_workbench.fill_tip"));
 		}
 		if (in(b, mx, my, x, y)) {
 			pendingTip = switch (act) {
 				case CANCEL -> List.of(Component.translatable("screen.projecthero.stark_workbench.cancel_tip"));
 				case PIECE -> List.of(Component.translatable("screen.projecthero.stark_workbench.fabricate_tip", pieceName(browsePiece),
-						suitName(browseSuit), seconds(actRecipe)));
+						suitName(browseSuit), seconds(choiceTicks)));
 				case GRID -> List.of(Component.translatable("screen.projecthero.stark_workbench.fabricate_grid_tip",
-						actRecipe.result().getHoverName(), seconds(actRecipe)));
+						actRecipe.result().getHoverName(), seconds(actRecipe.timeTicks())));
 				default -> List.of(why);
 			};
 		}
 	}
 
-	private void renderMachine(GuiGraphics g, int x, int y, int mx, int my) {
-		// arrow from the grid to the output, filling with progress
-		int ax = x + 258;
-		int ay = y + 178;
-		VanillaBars.bar(g, ax - 2, ay, 14, progressFrac(), IronManGui.CYAN);
-		g.blitSprite(net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/villager/trade_arrow"), ax + 12, ay - 2, 10, 9);
-		// empty blueprint slot ghost
-		if (menu.blueprintStack().isEmpty()) {
-			var sl = menu.slots.get(9);
-			g.renderFakeItem(new ItemStack(IronManItems.BLANK_BLUEPRINT), x + sl.x, y + sl.y);
-			g.fill(x + sl.x, y + sl.y, x + sl.x + 16, y + sl.y + 16, 0xC0070C12);
+	/** Is there anything in the pack that the browsed choice still needs in the machine? */
+	private boolean canFill() {
+		if (plan == null || browseSuit == null || StarkWorkbench.status(stark(), browseSuit) == StarkWorkbench.Status.LOCKED) {
+			return false;
 		}
-		// status: two wrapped lines -- what it is doing, or why Fabricate cannot run
-		int sx = x + IronManUiLayout.FAB_STATUS_X;
-		int sw = IronManUiLayout.FAB_W - IronManUiLayout.FAB_STATUS_X - 6;
-		Component head;
-		Component sub = null;
-		int col;
-		if (menu.running()) {
-			head = Component.translatable("screen.projecthero.stark_fabricator.fabricating", Math.round(100f * progressFrac()));
-			col = IronManGui.GREEN;
-			FabricationRecipe job = runningRecipe();
-			if (machine() instanceof com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity be && !be.advancing()) {
-				sub = Component.translatable("screen.projecthero.stark_workbench.paused");
-			} else if (job != null) {
-				sub = job.result().getHoverName();
-			}
-		} else if (act == Act.NONE) {
-			head = why;
-			col = IronManGui.ORANGE;
-		} else {
-			head = Component.translatable("screen.projecthero.stark_fabricator.status.ready");
-			col = IronManGui.CYAN;
-			sub = actRecipe == null ? null : Component.translatable("screen.projecthero.stark_workbench.takes", seconds(actRecipe));
-		}
-		List<FormattedCharSequence> lines = new ArrayList<>(font.split(head, sw));
-		int headLines = lines.size();
-		if (sub != null && lines.size() < 2) {
-			lines.add(font.split(sub, sw).get(0));
-		}
-		for (int i = 0; i < Math.min(2, lines.size()); i++) {
-			g.drawString(font, lines.get(i), sx, y + IronManUiLayout.FAB_STATUS_Y + i * 11, i < headLines ? col : IronManGui.TEXT_MUTED, false);
-		}
-		if (lines.size() > 2 && mx >= sx && mx < sx + sw && my >= y + IronManUiLayout.FAB_STATUS_Y && my < y + IronManUiLayout.FAB_STATUS_Y + 22) {
-			pendingTip = List.of(head); // cut to two lines: the whole reason on hover
-		}
-	}
-
-	/** The running job's recipe as the menu sees it (the blueprint's suit + the selected piece, or the grid's component). */
-	private FabricationRecipe runningRecipe() {
-		FabricationRecipe piece = StarkWorkbench.recipe(jobSuit(), menu.selectedPiece());
-		return piece != null ? piece : com.projecthero.mod.ironman.fabricator.FabricatorRecipes.find(machine(), techLevel(), menu.selectedPiece());
-	}
-
-	/** The job (what is in the slots) is missing something that sits in the grid -- the machine's own rule. */
-	private boolean jobMissing(FabricationRecipe recipe) {
-		List<ItemStack> grid = new ArrayList<>(9);
-		for (int i = 0; i < 9; i++) {
-			grid.add(menu.slots.get(i).getItem());
-		}
-		for (FabricationRecipe.Input in : recipe.inputs()) {
-			if (IronManUiLayout.have(grid, in.item()) < in.count()) {
+		for (Need n : needs) {
+			if (n.inPack() > 0 && n.inMachine() < n.need()) {
 				return true;
 			}
 		}
-		return false;
+		StarkFabricatorBlockEntity be = menu.machine();
+		return be != null && plan.used().entrySet().stream().anyMatch(e -> e.getValue() > be.stock(e.getKey()) + be.pending(e.getKey()));
+	}
+
+	private void renderMachine(GuiGraphics g, int x, int y, int mx, int my) {
+		int shelf = 0;
+		for (int slot : StarkFabricatorBlockEntity.SHELF) {
+			shelf += machine().getItem(slot).isEmpty() ? 0 : 1;
+		}
+		for (int i = 0; i < 2; i++) {
+			Rect r = IronManUiLayout.fabPage(i);
+			boolean sel = menu.shelfShown() == (i == 1);
+			boolean hover = in(r, mx, my, x, y);
+			g.fill(x + r.x(), y + r.y(), x + r.right(), y + r.bottom(), sel ? 0xF0123040 : hover ? 0xF0102230 : 0xD0080E14);
+			g.renderOutline(x + r.x(), y + r.y(), r.w(), r.h(), sel ? IronManGui.CYAN : LINE);
+			Component label = i == 0 ? Component.translatable("screen.projecthero.stark_workbench.page.materials")
+					: Component.translatable("screen.projecthero.stark_workbench.page.parts", shelf);
+			String t = IronManGui.fit(font, label, (int) ((r.w() - 4) / IronManUiLayout.FAB_SMALL));
+			small(g, FormattedCharSequence.forward(t, net.minecraft.network.chat.Style.EMPTY), x + r.x() + (r.w() - font.width(t) * IronManUiLayout.FAB_SMALL) / 2f,
+					y + r.y() + 2, sel ? IronManGui.CYAN : i == 1 && shelf > 0 ? IronManGui.GOLD : IronManGui.TEXT_DIM);
+			if (hover) {
+				pendingTip = List.of(Component.translatable("screen.projecthero.stark_workbench.page_tip." + (i == 0 ? "materials" : "parts")));
+			}
+		}
+		// blueprint -> finished pieces, the arrow filling with the whole job
+		int ax = x + IronManUiLayout.FAB_MACHINE_X + 20;
+		int ay = y + IronManUiLayout.FAB_OUT_Y + 6;
+		VanillaBars.bar(g, ax, ay, 20, menu.jobFraction(), IronManGui.CYAN);
+		g.blitSprite(net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/villager/trade_arrow"), ax + 22, ay - 2, 10, 9);
+		// empty blueprint slot ghost
+		if (menu.blueprintStack().isEmpty()) {
+			var sl = menu.slots.get(StarkFabricatorMenu.BLUEPRINT);
+			g.renderFakeItem(new ItemStack(IronManItems.BLANK_BLUEPRINT), x + sl.x, y + sl.y);
+			g.fill(x + sl.x, y + sl.y, x + sl.x + 16, y + sl.y + 16, 0xC0070C12);
+		}
 	}
 
 	@Override
@@ -842,6 +999,11 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 					return;
 				}
 			}
+			if (browseSuit != null && in(IronManUiLayout.fabWhole(), mouseX, mouseY, x, y)) {
+				renderWrapped(g, List.of(pieceName(StarkWorkbench.WHOLE_SUIT),
+						Component.translatable("screen.projecthero.stark_workbench.whole_tip").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+				return;
+			}
 			for (int i = 0; i < 4 && browseSuit != null; i++) {
 				if (in(IronManUiLayout.fabTab(i), mouseX, mouseY, x, y)) {
 					boolean built = StarkWorkbench.pieceBuilt(stark(), browseSuit, i + 1);
@@ -851,12 +1013,12 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 				}
 			}
 		}
-		if (menu.blueprintStack().isEmpty() && in(slotRect(9), mouseX, mouseY, x, y)) {
+		if (menu.blueprintStack().isEmpty() && in(slotRect(StarkFabricatorMenu.BLUEPRINT), mouseX, mouseY, x, y)) {
 			renderWrapped(g, List.of(Component.translatable("screen.projecthero.stark_fabricator.blueprint"),
 					Component.translatable("screen.projecthero.stark_workbench.blueprint_tip").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
 			return;
 		}
-		if (menu.slots.get(10).getItem().isEmpty() && in(slotRect(10), mouseX, mouseY, x, y)) {
+		if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.y == IronManUiLayout.FAB_OUT_Y && hoveredSlot.container == machine()) {
 			renderWrapped(g, List.of(Component.translatable("screen.projecthero.stark_fabricator.output")), mouseX, mouseY);
 			return;
 		}
@@ -917,24 +1079,30 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 		pose.popPose();
 	}
 
+	private static Component partLine(Item item, int n) {
+		return Component.literal(" " + n + "x ").withStyle(ChatFormatting.GRAY).append(new ItemStack(item).getHoverName().copy().withStyle(ChatFormatting.WHITE));
+	}
+
 	private List<Component> buildInfoLines(IronManSuit suit) {
 		List<Component> out = new ArrayList<>();
-		FabricationRecipe recipe = recipe();
-		if (recipe != null) {
+		if (plan != null) {
 			out.add(Component.translatable("screen.projecthero.stark_fabricator.needs_for", pieceName(browsePiece)).withStyle(ChatFormatting.GOLD));
-			for (FabricationRecipe.Input in : recipe.inputs()) {
-				int have = have(in.item());
-				boolean ok = have >= in.count();
-				MutableComponent line = Component.literal(ok ? " ✓ " : " ✗ ").withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)
-						.append(Component.literal(in.count() + "x ").withStyle(ChatFormatting.GRAY))
-						.append(new ItemStack(in.item()).getHoverName().copy().withStyle(ChatFormatting.WHITE))
-						.append(Component.literal(ok ? "" : "  (" + have + ")").withStyle(ChatFormatting.DARK_GRAY));
-				out.add(line);
+			for (Need n : needs) {
+				boolean ok = n.ok();
+				out.add(Component.literal(ok ? " ✓ " : " ✗ ").withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)
+						.append(Component.literal(n.need() + "x ").withStyle(ChatFormatting.GRAY))
+						.append(n.icon().getHoverName().copy().withStyle(ChatFormatting.WHITE))
+						.append(Component.literal(ok ? "" : "  (" + n.have() + ")").withStyle(ChatFormatting.DARK_GRAY)));
 			}
-			out.add(Component.translatable("screen.projecthero.stark_fabricator.cost", seconds(recipe)).withStyle(ChatFormatting.DARK_GRAY));
-			out.add(Component.empty());
-		} else {
-			out.add(Component.translatable("screen.projecthero.stark_workbench.table_hint").withStyle(ChatFormatting.GRAY));
+			if (!plan.used().isEmpty()) {
+				out.add(Component.translatable("screen.projecthero.stark_workbench.uses_parts").withStyle(ChatFormatting.GOLD));
+				plan.used().forEach((item, n) -> out.add(partLine(item, n)));
+			}
+			if (!plan.steps().isEmpty()) {
+				out.add(Component.translatable("screen.projecthero.stark_workbench.makes_parts").withStyle(ChatFormatting.GOLD));
+				plan.steps().forEach(s -> out.add(partLine(s.item(), s.makes())));
+			}
+			out.add(Component.translatable("screen.projecthero.stark_fabricator.cost", seconds(choiceTicks)).withStyle(ChatFormatting.DARK_GRAY));
 			out.add(Component.empty());
 		}
 		if (suit != null) {
@@ -964,6 +1132,10 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			listScroll = Math.max(0, listScroll - (int) Math.signum(dy));
 			return true;
 		}
+		if (needBar.inView(mx, my)) {
+			needBar.mouseScrolled(dy);
+			return true;
+		}
 		return super.mouseScrolled(mx, my, dx, dy);
 	}
 
@@ -981,9 +1153,19 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			listScroll = listBar.offset() / IronManUiLayout.FAB_LIST_ROW_H;
 			return true;
 		}
+		if (needBar.mouseClicked(mx, my, button)) {
+			return true;
+		}
 		int x = leftPos;
 		int y = topPos;
 		if (button == 0) {
+			for (int i = 0; i < 2; i++) {
+				if (in(IronManUiLayout.fabPage(i), mx, my, x, y)) {
+					menu.showShelf(i == 1);
+					click();
+					return true;
+				}
+			}
 			for (int i = 0; i < StarkWorkbench.liveEras(); i++) {
 				if (in(IronManUiLayout.fabEraTab(i), mx, my, x, y)) {
 					if (era != i + 1) {
@@ -1022,12 +1204,25 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 						return true;
 					}
 				}
+				if (in(IronManUiLayout.fabWhole(), mx, my, x, y)) {
+					browsePiece = StarkWorkbench.WHOLE_SUIT;
+					click();
+					return true;
+				}
+				if (in(IronManUiLayout.fabFill(), mx, my, x, y)) {
+					if (canFill() && IronManItems.MARK_ORDER.contains(browseSuit)) {
+						press(StarkWorkbench.fillButtonId(IronManItems.MARK_ORDER.indexOf(browseSuit), browsePiece));
+					}
+					return true;
+				}
 				if (in(IronManUiLayout.fabMore(), mx, my, x, y) && browseSuit != null) {
 					showInfo = true;
 					infoBar.jump(0);
 					return true;
 				}
 				if (in(IronManUiLayout.fabBuild(), mx, my, x, y)) {
+					workedOutAt = 0;
+					workOut();
 					computeAction();
 					int id = switch (act) {
 						case CANCEL -> StarkWorkbench.CANCEL_BUTTON;
@@ -1036,10 +1231,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 						case GRID -> StarkWorkbench.FABRICATE_BUTTON;
 						default -> -1;
 					};
-					if (id >= 0 && minecraft != null && minecraft.gameMode != null) {
-						minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
-						click();
-					}
+					press(id);
 					return true;
 				}
 				if (in(new Rect(IronManUiLayout.FAB_HOLO_X, IronManUiLayout.FAB_HOLO_Y, IronManUiLayout.FAB_HOLO_W, IronManUiLayout.FAB_HOLO_H),
@@ -1050,6 +1242,14 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			}
 		}
 		return super.mouseClicked(mx, my, button);
+	}
+
+	private void press(int buttonId) {
+		if (buttonId >= 0 && minecraft != null && minecraft.gameMode != null) {
+			minecraft.gameMode.handleInventoryButtonClick(menu.containerId, buttonId);
+			workedOutAt = 0;
+			click();
+		}
 	}
 
 	private void click() {
@@ -1068,6 +1268,9 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 			listScroll = listBar.offset() / IronManUiLayout.FAB_LIST_ROW_H;
 			return true;
 		}
+		if (needBar.mouseDragged(mx, my, button)) {
+			return true;
+		}
 		if (dragging && button == 0) {
 			yaw += (float) dx * 2.5f;
 			lastDragMs = Util.getMillis();
@@ -1078,7 +1281,7 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 	@Override
 	public boolean mouseReleased(double mx, double my, int button) {
-		if (infoBar.mouseReleased(button) | listBar.mouseReleased(button)) {
+		if (infoBar.mouseReleased(button) | listBar.mouseReleased(button) | needBar.mouseReleased(button)) {
 			return true;
 		}
 		if (dragging && button == 0) {

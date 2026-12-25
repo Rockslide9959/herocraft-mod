@@ -1,0 +1,582 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.ironman.IronManBlocks;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.fabricator.FabricationPlan;
+import com.projecthero.mod.ironman.fabricator.PartBook;
+import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock;
+import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
+import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
+import com.projecthero.mod.ironman.fabricator.WorkbenchPart;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.IronManSuits;
+import com.projecthero.mod.ironman.ui.IronManUiLayout;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): plays the Stark Workbench like a survival player, by its own mouse. run/easysuit.flag: line 1 = output folder, line 2 = shots | one | suit. */
+public final class EasySuitHarness {
+	private static String job = "shots";
+	private static File out;
+	private static boolean created;
+	private static int wait, in;
+	private static BlockPos o, desk;
+	private static final ArrayDeque<BooleanSupplier> STEPS = new ArrayDeque<>();
+	private static double cx = -1, cy = -1;
+	private static File rec;
+	private static int recN, sub = 1;
+	private static long last = -1;
+
+	public static void init() {
+		Path f = Path.of("easysuit.flag");
+		if (!Files.exists(f)) {
+			return;
+		}
+		try {
+			List<String> l = Files.readAllLines(f);
+			out = new File(l.get(0).trim());
+			job = l.get(1).trim();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(EasySuitHarness::tick);
+		ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> ScreenEvents.afterRender(screen).register((s, g, mx, my, d) -> {
+			if (s instanceof AbstractContainerScreen<?> && cx >= 0) { // the mouse pointer (a screenshot has none)
+				g.pose().pushPose();
+				g.pose().translate(cx, cy, 900);
+				for (int i = 0; i < 9; i++) {
+					g.fill(0, i, Math.max(1, i * 3 / 4 + 1) + 1, i + 1, 0xFF000000);
+					g.fill(0, i, Math.max(1, i * 3 / 4 + 1), i + 1, 0xFFFFFFFF);
+				}
+				g.pose().popPose();
+			}
+		}));
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG");
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	/** From the frame mixin: one picture per 1/sub tick. */
+	public static void frame(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (rec == null || mc.level == null) {
+			return;
+		}
+		long at = (long) Math.floor((mc.level.getGameTime() + partial) * sub);
+		if (at <= last) {
+			return;
+		}
+		last = at;
+		Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			wait++;
+			if (wait % 100 == 0 && !created && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && wait > 40) {
+				created = true;
+				mc.getWindow().setWindowed(1280, 720);
+				LevelSettings s = new LevelSettings("ES_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+						new GameRules(), WorldDataConfiguration.DEFAULT);
+				mc.execute(() -> mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+								.createWorldDimensions(), mc.screen));
+			}
+			return;
+		}
+		if (++in == 80) {
+			mc.options.bobView().set(false);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			script(mc);
+		}
+		if (in > 80) {
+			while (!STEPS.isEmpty() && STEPS.peek().getAsBoolean()) {
+				STEPS.poll();
+			}
+		}
+	}
+
+	// ---- the little language
+	private static void run(Runnable r) {
+		STEPS.add(() -> {
+			r.run();
+			return true;
+		});
+	}
+
+	private static void hold(int ticks) {
+		int[] n = { ticks };
+		STEPS.add(() -> n[0]-- <= 0);
+	}
+
+	private static void until(BooleanSupplier c, int most) {
+		int[] n = { most };
+		STEPS.add(() -> {
+			if (n[0]-- <= 0) {
+				System.out.println("[HARNESS] gave up waiting");
+				return true;
+			}
+			return c.getAsBoolean();
+		});
+	}
+
+	private static void shot(String name) {
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
+			Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+			});
+			System.out.println("[HARNESS] shot " + name);
+		});
+		hold(1);
+	}
+
+	private static void pointer(double x, double y) {
+		cx = x;
+		cy = y;
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			double k = mc.getWindow().getGuiScale();
+			for (String[] f : new String[][] { { "xpos", "" + x * k }, { "ypos", "" + y * k } }) {
+				var field = MouseHandler.class.getDeclaredField(f[0]);
+				field.setAccessible(true);
+				field.setDouble(mc.mouseHandler, Double.parseDouble(f[1]));
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static int left() {
+		return (Minecraft.getInstance().screen.width - IronManUiLayout.FAB_W) / 2;
+	}
+
+	private static int top() {
+		return (Minecraft.getInstance().screen.height - IronManUiLayout.FAB_H) / 2;
+	}
+
+	private static void move(int px, int py, int ticks) {
+		double[] s = { -1, 0, 0 };
+		STEPS.add(() -> {
+			if (Minecraft.getInstance().screen == null) {
+				System.out.println("[HARNESS] no screen");
+				return true;
+			}
+			if (s[0] < 0) {
+				s[0] = 0;
+				s[1] = cx < 0 ? left() + 160 : cx;
+				s[2] = cy < 0 ? top() + 200 : cy;
+			}
+			double t = Math.min(1, ++s[0] / ticks);
+			t = t * t * (3 - 2 * t);
+			pointer(s[1] + (left() + px - s[1]) * t, s[2] + (top() + py - s[2]) * t);
+			return s[0] >= ticks;
+		});
+	}
+
+	private static void click(IronManUiLayout.Rect r) {
+		move(r.x() + r.w() / 2, r.y() + r.h() / 2, 12);
+		hold(4);
+		press(false);
+		hold(6);
+	}
+
+	private static void press(boolean shift) {
+		run(() -> {
+			var scr = Minecraft.getInstance().screen;
+			if (scr != null) {
+				scr.mouseClicked(cx, cy, 0);
+				scr.mouseReleased(cx, cy, 0);
+			}
+		});
+	}
+
+	private static void away() {
+		move(IronManUiLayout.FAB_HOLO_X + 30, 226, 8);
+	}
+
+	private static void open() {
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
+			cx = cy = -1;
+			KeyMapping.click(mc.options.keyUse.getDefaultKey()); // a real right-click on the desk in front of the player
+		});
+		until(() -> Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>, 60);
+		hold(8);
+	}
+
+	private static void close() {
+		run(() -> Minecraft.getInstance().player.closeContainer());
+		hold(3);
+	}
+
+	private static StarkFabricatorBlockEntity be() {
+		return (StarkFabricatorBlockEntity) Minecraft.getInstance().level.getBlockEntity(desk);
+	}
+
+	private static StarkFabricatorBlockEntity be(ServerPlayer p) {
+		return (StarkFabricatorBlockEntity) p.serverLevel().getBlockEntity(desk);
+	}
+
+	private static void look(double x, double y, double z) {
+		server(p -> {
+			Vec3 c = StarkFabricatorBlock.deskCentre(p.serverLevel().getBlockState(desk), desk);
+			Vec3 eye = c.add(x, y, z);
+			Vec3 to = c.add(0, 0.55, 0);
+			double dx = to.x - eye.x, dz = to.z - eye.z, dy = to.y - (o.getY() + p.getEyeHeight());
+			p.teleportTo(p.serverLevel(), eye.x, o.getY(), eye.z, (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0),
+					(float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+		});
+	}
+
+	private static void give(String suit, int piece, double share, Item... without) {
+		run(() -> server(p -> {
+			PartBook book = PartBook.of(p.serverLevel());
+			FabricationPlan.of(book, book.choice(suit, piece), be(p)::stock).missing(be(p)::stock).forEach((item, n) -> {
+				if (!List.of(without).contains(item)) {
+					p.getInventory().add(new ItemStack(item, (int) Math.ceil(n * share)));
+				}
+			});
+		}));
+		hold(3);
+	}
+
+	private static void suitsUpTo(String suit) {
+		run(() -> server(p -> {
+			for (String id : IronManItems.MARK_ORDER) {
+				if (id.equals(suit)) {
+					break;
+				}
+				TonyStark.markBuilt(p, IronManSuits.byId(id));
+			}
+		}));
+		hold(3);
+	}
+
+	private static void pick(String suit) {
+		int era = StarkWorkbench.eraSuits(1).contains(suit) ? 1 : StarkWorkbench.eraSuits(2).contains(suit) ? 2 : 3;
+		click(IronManUiLayout.fabEraTab(era - 1));
+		click(IronManUiLayout.fabListRow(StarkWorkbench.eraSuits(era).indexOf(suit)));
+	}
+
+	private static void empty() {
+		run(() -> server(p -> {
+			be(p).cancel();
+			be(p).clearContent();
+			p.getInventory().clearContent();
+			p.getInventory().add(new ItemStack(IronManItems.BLANK_BLUEPRINT, 4));
+		}));
+		hold(4);
+	}
+
+	private static void script(Minecraft mc) {
+		run(() -> server(p -> {
+			ServerLevel l = p.serverLevel();
+			l.setDayTime(13500L);
+			l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			o = p.blockPosition();
+			for (int x = -5; x <= 5; x++) {
+				for (int z = -6; z <= 4; z++) {
+					l.setBlock(o.offset(x, -1, z), ((x + z) & 1) == 0 ? Blocks.POLISHED_DEEPSLATE.defaultBlockState() : Blocks.DEEPSLATE_TILES.defaultBlockState(), 3);
+				}
+				for (int y = 0; y <= 4; y++) {
+					l.setBlock(o.offset(x, y, -6), Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
+				}
+			}
+			for (int x : new int[] { -4, 4 }) {
+				l.setBlock(o.offset(x, 0, -5), Blocks.SEA_LANTERN.defaultBlockState(), 3);
+			}
+			desk = o.offset(0, 0, -4);
+			BlockState main = IronManBlocks.STARK_FABRICATOR.defaultBlockState().setValue(StarkFabricatorBlock.FACING, Direction.SOUTH)
+					.setValue(StarkFabricatorBlock.PART, WorkbenchPart.MAIN);
+			l.setBlock(desk, main, 3);
+			l.setBlock(desk.relative(StarkFabricatorBlock.sideDirection(Direction.SOUTH)), main.setValue(StarkFabricatorBlock.PART, WorkbenchPart.SIDE), 3);
+			TonyStark.grant(p);
+			p.getInventory().clearContent();
+			p.getInventory().add(new ItemStack(IronManItems.BLANK_BLUEPRINT, 4));
+		}));
+		hold(30);
+		run(() -> look(0.3, 0, 1.7));
+		hold(20);
+		switch (job) {
+			case "shots" -> shots();
+			case "one" -> one();
+			default -> suit();
+		}
+		run(() -> {
+			rec = null;
+			System.out.println("[HARNESS] DONE frames " + recN);
+		});
+		hold(40);
+		run(() -> Runtime.getRuntime().halt(0));
+	}
+
+	/** The materials table of the report, from the real plan. */
+	private static void table() {
+		run(() -> server(p -> {
+			PartBook book = PartBook.of(p.serverLevel());
+			for (String suit : IronManItems.MARK_ORDER) {
+				StringBuilder b = new StringBuilder("[RAW] " + suit);
+				FabricationPlan.of(book, book.choice(suit, StarkWorkbench.WHOLE_SUIT), i -> 0).raw()
+						.forEach((item, n) -> b.append(" | ").append(new ItemStack(item).getHoverName().getString()).append(" ").append(n));
+				System.out.println(b);
+				for (int i = 1; i <= 4; i++) {
+					var plan = FabricationPlan.of(book, book.choice(suit, i), x -> 0);
+					System.out.println("[TIME] " + suit + " " + i + " parts " + plan.steps().stream().mapToInt(FabricationPlan.Step::ticks).sum() / 20.0
+							+ " s, piece " + book.piece(suit, i).timeTicks() / 20.0 + " s, steps " + plan.steps().size());
+				}
+			}
+		}));
+	}
+
+	private static void shots() {
+		table();
+		// a first-time Tony Stark: empty machine, an ordinary pack
+		run(() -> server(p -> {
+			for (ItemStack s : new ItemStack[] { new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.COPPER_INGOT, 12), new ItemStack(Items.REDSTONE, 20),
+					new ItemStack(Items.BREAD, 9), new ItemStack(Items.TORCH, 31) }) {
+				p.getInventory().add(s);
+			}
+		}));
+		hold(5);
+		open();
+		shot("01_mk1_opened");
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.QUARTZ, 5))));
+		hold(5);
+		click(IronManUiLayout.fabFill());
+		away();
+		shot("02_mk1_filled");
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(20);
+		shot("03_mk1_working");
+		click(IronManUiLayout.fabMore());
+		shot("04_mk1_more_working");
+		press(false);
+		until(() -> be().view().building(), 600);
+		hold(60);
+		shot("05_mk1_building");
+		until(() -> !be().running(), 600);
+		hold(20);
+		click(IronManUiLayout.fabPage(1));
+		away();
+		shot("06_mk1_done_made_parts");
+		// a middle suit, part of the materials there
+		close();
+		empty();
+		suitsUpTo("mark_6");
+		give("mark_6", 2, 0.5);
+		open();
+		pick("mark_6");
+		click(IronManUiLayout.fabTab(1));
+		away();
+		shot("07_mk7_half_there");
+		click(IronManUiLayout.fabMore());
+		shot("08_mk7_more");
+		press(false);
+		click(IronManUiLayout.fabFill());
+		click(IronManUiLayout.fabNeedRow(1));
+		shot("09_mk7_need_tooltip");
+		// the dearest suit there is, whole, and it runs dry
+		close();
+		empty();
+		suitsUpTo("hulkbuster_2");
+		give("hulkbuster_2", 1, 1);
+		open();
+		pick("hulkbuster_2");
+		click(IronManUiLayout.fabWhole());
+		away();
+		shot("10_hb2_whole");
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(60);
+		shot("11_hb2_working");
+		until(() -> !be().view().waiting().isEmpty(), 1200);
+		hold(10);
+		shot("12_hb2_waiting");
+		// small window: GUI scale 2
+		run(() -> {
+			Minecraft.getInstance().getWindow().setWindowed(854, 480);
+			Minecraft.getInstance().resizeDisplay();
+		});
+		hold(10);
+		shot("13_small_window");
+		run(() -> {
+			Minecraft.getInstance().getWindow().setWindowed(1280, 720);
+			Minecraft.getInstance().resizeDisplay();
+		});
+		close();
+		// the machine itself
+		empty();
+		give("mark_iii", 2, 1);
+		run(() -> server(p -> {
+			be(p).setItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT, ItemStack.EMPTY);
+			StarkWorkbench.fabricate(p, be(p), "mark_iii", 2);
+			look(0.45, 0, 1.45);
+		}));
+		run(() -> Minecraft.getInstance().options.hideGui = true);
+		hold(18);
+		for (int i = 0; i < 9; i++) {
+			shot("2" + i + "_desk");
+			hold(33);
+		}
+		until(() -> be().view().building(), 400);
+		for (int i = 0; i < 6; i++) {
+			hold(32);
+			shot("3" + i + "_desk_building");
+		}
+		until(() -> !be().running(), 400);
+		hold(12);
+		shot("39_desk_finish");
+	}
+
+	private static void start(int perTick) {
+		run(() -> {
+			rec = new File(out, job);
+			rec.mkdirs();
+			sub = perTick;
+			recN = 0;
+		});
+		hold(12);
+	}
+
+	private static void mark(String what) {
+		run(() -> System.out.println("[HARNESS] MARK " + recN + " " + what));
+	}
+
+	private static void one() {
+		suitsUpTo("mark_iii");
+		give("mark_iii", 2, 1);
+		start(2);
+		mark("desk");
+		open();
+		hold(15);
+		mark("pick");
+		pick("mark_iii");
+		click(IronManUiLayout.fabTab(1));
+		hold(30);
+		mark("fill");
+		click(IronManUiLayout.fabFill());
+		hold(20);
+		mark("fabricate");
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(100);
+		mark("world");
+		close();
+		run(() -> look(0.45, 0, 1.45));
+		run(() -> Minecraft.getInstance().options.hideGui = true);
+		until(() -> be().view().building(), 800);
+		mark("building");
+		until(() -> !be().running(), 600);
+		hold(35);
+		mark("take");
+		run(() -> Minecraft.getInstance().options.hideGui = false);
+		open();
+		hold(40);
+		mark("end");
+	}
+
+	private static void suit() {
+		suitsUpTo("mark_iii");
+		give("mark_iii", 5, 1, Items.GOLD_INGOT);
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 14))));
+		start(1);
+		mark("open");
+		open();
+		pick("mark_iii");
+		click(IronManUiLayout.fabWhole());
+		hold(30);
+		mark("fabricate");
+		click(IronManUiLayout.fabFill());
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(120);
+		mark("world");
+		close();
+		run(() -> look(0.45, 0, 1.45));
+		run(() -> Minecraft.getInstance().options.hideGui = true);
+		until(() -> !be().view().waiting().isEmpty(), 3000);
+		mark("waiting");
+		hold(20);
+		run(() -> Minecraft.getInstance().options.hideGui = false);
+		open();
+		hold(50);
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 10))));
+		hold(15);
+		mark("topup");
+		click(IronManUiLayout.fabFill());
+		away();
+		hold(50);
+		close();
+		mark("world2");
+		run(() -> Minecraft.getInstance().options.hideGui = true);
+		until(() -> !be().running(), 4000);
+		hold(30);
+		mark("done");
+		run(() -> Minecraft.getInstance().options.hideGui = false);
+		open();
+		hold(60);
+		mark("end");
+	}
+}
