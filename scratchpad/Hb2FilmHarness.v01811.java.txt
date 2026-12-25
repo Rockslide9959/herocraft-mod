@@ -736,7 +736,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		if (!v.equals("fp")) {
 			follow = () -> {
 				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("left") ? 215 : v.equals("behind") ? 20 : 145);
-				Vec3 look = b(0, 1.9, 0);
+				Vec3 look = v.equals("air") ? mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.9, 0) : b(0, 1.9, 0); // air: goes with the suit
 				return new Vec3[] { look.add(Math.sin(a) * dist, 0.9, Math.cos(a) * dist), look };
 			};
 		}
@@ -778,7 +778,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				at(t + 170, () -> press(mc, GLFW.GLFW_KEY_W, false));
 			}
 			if (how.equals("fly")) {
-				at(t + 14, () -> server(mc, p -> { // film with "third": the other cameras stay on the ground
+				at(t + 14, () -> server(mc, p -> { // film with "air": the other cameras stay on the ground
 					p.connection.teleport(p.getX(), p.getY() + 14, p.getZ(), 180f, 0f);
 					com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
 				}));
