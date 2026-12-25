@@ -90,6 +90,10 @@ public final class IronManAbilityPose {
 		if (w <= 0.001f) {
 			return;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.isPose(p.anim())) {
+			SneakCEraOnePose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11 (user): the Mk I-V Sneak+C attacks
+			return;
+		}
 		if (IronManAbilityFx.isMkTwoPose(p.anim())) {
 			IronManMk2Pose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk II moveset's own poses
 			return;
@@ -122,8 +126,16 @@ public final class IronManAbilityPose {
 			IronManInfernoPose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk IX Inferno moveset's own poses
 			return;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.sneakc.EraTwoSneakC.isPose(p.anim())) {
+			EraTwoSneakCPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11 (user): the Mk VI-IX Sneak+C attacks
+			return;
+		}
 		if (IronManAbilityFx.isHulkbusterTwoPose(p.anim())) {
 			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11
+			return;
+		}
+		if (com.projecthero.mod.client.ironman.sneakc.EraThreeSneakPose.owns(p.anim())) {
+			com.projecthero.mod.client.ironman.sneakc.EraThreeSneakPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11: the Sentry Age Sneak+C moves
 			return;
 		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;
