@@ -125,6 +125,9 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		// v0.17.3: Shazam's suit (the user's skin, cut out where his own skin shows) keeps the wearer's hat / hair; the rest of
 		// the wearer's outer layer would poke through the suit's mostly-clear outer layer, so it goes
 		if (com.projecthero.mod.client.shazam.ShazamSuitLayer.hidesSkinOverlay(player)) {
+			if (com.projecthero.mod.client.shazam.ShazamSuitLayer.hidesHat(player)) {
+				model.hat.visible = false; // v0.18.11: the hood is the head's second layer now
+			}
 			model.jacket.visible = false;
 			model.leftSleeve.visible = false;
 			model.rightSleeve.visible = false;
@@ -147,8 +150,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			}
 			return;
 		}
-		// v0.13.20: same for Moon Knight's pixel-by-pixel suit
-		if (com.projecthero.mod.client.moonknight.MoonKnightReveal.progress(player, 0.0f) < 1.0f) {
+		// v0.18.11: same for Moon Knight, until the wrapping has covered his head
+		if (com.projecthero.mod.client.moonknight.MoonKnightReveal.skinShows(player)) {
 			return;
 		}
 		// v0.14.11: and through the Flash Suit pouring out of / back into the ring

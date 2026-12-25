@@ -37,10 +37,14 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	private static final ResourceLocation FAMILY = tex("shazam_suit_family");
 	private static final ResourceLocation FAMILY_SLIM = tex("shazam_suit_family_slim");
 
-	/** v0.18.2: the hood (N while transformed), white with gold trim ({@code scratchpad/shazam/make_shazam_hood.js}). */
+	/**
+	 * v0.18.2: the hood (N while transformed), white with gold trim. v0.18.11 (user: "just a second skin layer please"): the skin's two
+	 * head layers over again; his own hat layer is hidden while it is up ({@link #hidesHat}); painted by {@code scratchpad/shazam/make_shazam_hood.js}.
+	 */
 	private static final ResourceLocation HOOD = tex("shazam_hood");
-	/** Just outside the skin's hat layer (0.5), so hair and hats never poke through; one pixel lower than the head, over the collar. */
-	private static final float HOOD_INFLATE = 0.75f;
+	private static final float HOOD_INFLATE = 0.6f;
+	/** The cloth under it: his head would show where the hood's corners and hem are cut away. */
+	private static final float HOOD_UNDER = 0.25f;
 	private static ModelPart hood;
 
 	private static PlayerModel<LivingEntity> wide;
@@ -90,12 +94,12 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		// v0.17.4 (user): no glowing eyes and no arcs round his hands any more (v0.17.3 drew them while charged)
 	}
 
-	/** The hood: a box round the head, 8 wide, 9 tall (down past the jaw to the collar), 8 deep; open at the face and underneath. */
+	/** The hood: the skin's second head layer, with its own painting on it. */
 	private static ModelPart hood() {
 		if (hood == null) {
 			MeshDefinition mesh = new MeshDefinition();
-			mesh.getRoot().addOrReplaceChild("hood", CubeListBuilder.create().texOffs(0, 0).addBox(-4f, -8f, -4f, 8f, 9f, 8f,
-					new CubeDeformation(HOOD_INFLATE)), PartPose.ZERO);
+			mesh.getRoot().addOrReplaceChild("hood", CubeListBuilder.create().texOffs(0, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f,
+					new CubeDeformation(HOOD_UNDER)).texOffs(32, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f, new CubeDeformation(HOOD_INFLATE)), PartPose.ZERO);
 			hood = LayerDefinition.create(mesh, 64, 32).bakeRoot().getChild("hood");
 		}
 		return hood;
@@ -126,10 +130,15 @@ public class ShazamSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 
 	/**
 	 * From {@code PlayerModelMixin}: while the suit is on, the wearer's jacket / sleeve / trouser layers are hidden (the suit's own
-	 * outer layer is mostly clear now, so they would poke through it); the hat layer stays, it's his own head.
+	 * outer layer is mostly clear now, so they would poke through it); the hat layer stays, it's his own head (but see {@link #hidesHat}).
 	 */
 	public static boolean hidesSkinOverlay(net.minecraft.world.entity.player.Player player) {
 		return !player.isInvisible() && Shazam.transformed(player);
+	}
+
+	/** From {@code PlayerModelMixin}: with the hood up the wearer's own hat layer (hair, a painted cap) is under it, not through it. */
+	public static boolean hidesHat(net.minecraft.world.entity.player.Player player) {
+		return !player.isInvisible() && ShazamHood.up(player);
 	}
 
 	/** Copies the wearer's pose onto the suit model; the head stays the wearer's own. */

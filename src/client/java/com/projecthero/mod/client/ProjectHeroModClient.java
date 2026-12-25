@@ -124,6 +124,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.AllMightHud::render);
 		com.projecthero.mod.client.allmight.AllMightClient.initialize(); // v0.16.6: Output glow layer + the Pass On / Lend screen
 		// v0.13.19: Moon Knight (Phase 1 -- lunar power, Vengeance, alter, resurrection, the six keys)
+		HudRenderCallback.EVENT.register(com.projecthero.mod.client.moonknight.MoonKnightWrapHud::render); // v0.18.11 under his HUD
 		HudRenderCallback.EVENT.register(com.projecthero.mod.client.gui.MoonKnightHud::render);
 		// Moon Knight Phases 5 + 6: radial alter picker, Scholar's Sight outlines, Moonbeam / Eye of Khonshu / resurrection FX
 		com.projecthero.mod.client.moonknight.MoonKnightAltersKhonshuClient.initialize();
@@ -421,6 +422,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 						registrationHelper.register(new com.projecthero.mod.client.spider.SpiderHandTrackerLayer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteBladeRenderer.Layer(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.symbiote.SymbioteWingsRenderer.Layer(playerRenderer)); // v0.17.5
+						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightWrap(playerRenderer));
 						registrationHelper.register(new com.projecthero.mod.client.moonknight.MoonKnightCapeLayer(playerRenderer));
 						// v0.13.22: mutation overlays (stone skin, frost armour, glowing eyes, ...)
 						registrationHelper.register(new com.projecthero.mod.client.mutation.MutationOverlayLayer(playerRenderer));
