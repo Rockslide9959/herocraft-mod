@@ -58,6 +58,7 @@ final class SentryPet {
 	SentryPet(IronManSentryEntity suit, UUID id) {
 		this.suit = suit;
 		this.id = id;
+		suit.setInvisible(false); // a parked Wraith is cloaked; it hides again once it stands guard
 	}
 
 	/** Which pets can wear one at all. (Another kind needs its own layer on the client; the rest is the same.) */

@@ -1,6 +1,6 @@
 // v0.18.11: films a suit climbing off a dog, frame by frame, no camera mixin (the player is the camera).
 //   node scratchpad/v01811/dogclimb/film.js install|remove ; DOGCLIMB="suit:view:mode:pose:ground,..." DOGCLIMB_OUT=<new dir> ./gradlew runClient
-//   view front|side|back|far, mode shift|h|hmr|shiftmr, pose stand|sit, ground flat|wallr|step|walls ; frames <out>/<n>_<job>/f0000.png at 60 a second
+//   view front|side|back|far, mode shift|h|hmr|shiftmr, pose stand|sit, ground flat|wallr|step|steps|edge|walls ; frames <out>/<n>_<job>/f0000.png at 60 a second
 package com.projecthero.mod.client;
 
 import java.util.function.Consumer;
@@ -170,8 +170,11 @@ public final class DogClimbFilm implements ClientModInitializer {
 							suit = e instanceof IronManSentryEntity s ? s : suit;
 						}
 						Wolf w = EntityType.WOLF.create(p.serverLevel());
-						double off = 0.5;
-						w.moveTo(base.getX() + off, base.getY(), base.getZ() + 0.5, 180f, 0f);
+						double off = 0.5, up = j[4].equals("edge") ? 0.5 : 0;
+						if (up > 0) {
+							p.serverLevel().setBlockAndUpdate(base, Blocks.STONE_SLAB.defaultBlockState());
+						}
+						w.moveTo(base.getX() + off, base.getY() + up, base.getZ() + 0.5, 180f, 0f);
 						w.setYBodyRot(180f);
 						w.setYHeadRot(180f);
 						w.tame(p);
@@ -196,6 +199,10 @@ public final class DogClimbFilm implements ClientModInitializer {
 								if (j[4].equals("walls")) {
 									p.serverLevel().setBlockAndUpdate(base.offset(-1, y, z), stone);
 								}
+							}
+							if (j[4].equals("steps")) {
+								p.serverLevel().setBlockAndUpdate(base.offset(1, 0, z), Blocks.STONE_SLAB.defaultBlockState());
+								p.serverLevel().setBlockAndUpdate(base.offset(-1, 0, z), stone);
 							}
 							if (j[4].equals("step")) {
 								p.serverLevel().setBlockAndUpdate(r.offset(0, 0, z), Blocks.STONE_SLAB.defaultBlockState());
