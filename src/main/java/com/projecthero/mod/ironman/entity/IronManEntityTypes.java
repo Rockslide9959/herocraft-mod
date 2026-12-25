@@ -64,17 +64,7 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_aegis_dome"));
 
-	/** v0.18.11: the Mk XIII Leviathan's Tidal Wall (drawn only, never saved). */
-	public static final EntityType<TidalWallEntity> TIDAL_WALL = register("iron_man_tidal_wall",
-			EntityType.Builder.<TidalWallEntity>of(TidalWallEntity::new, MobCategory.MISC)
-					.sized(0.5f, 0.5f)
-					.fireImmune()
-					.clientTrackingRange(8)
-					.updateInterval(1)
-					.noSave()
-					.build("iron_man_tidal_wall"));
-
-	/** v0.18.11: the Mk XIV Starbound's Orbital Lance (never saved). */
+	/** v0.18.11: the Mk XIII Starbound's Orbital Lance (never saved). */
 	public static final EntityType<OrbitalLanceEntity> ORBITAL_LANCE = register("iron_man_orbital_lance",
 			EntityType.Builder.<OrbitalLanceEntity>of(OrbitalLanceEntity::new, MobCategory.MISC)
 					.sized(0.5f, 0.5f)

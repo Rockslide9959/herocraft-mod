@@ -9,7 +9,6 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
-import com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
 import com.projecthero.mod.ironman.ability.era1.EraThreeStarbound;
 import com.projecthero.mod.ironman.ability.era1.EraThreeWraith;
@@ -191,7 +190,6 @@ public final class IronManComicKit {
 				Items.FIREWORK_STAR), com.projecthero.mod.ironman.ability.era1.ArmourySpec.ROCKETLET_ENERGY);
 		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_PRESSOR, com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_COOLDOWN_TICKS, 0f,
 				Items.PISTON), com.projecthero.mod.ironman.ability.era1.ArmourySpec.PRESSOR_ENERGY);
-		en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_TORPEDOES, EraThreeLeviathan.FAN_COOLDOWN_TICKS, 0f, Items.PRISMARINE_SHARD), EraThreeLeviathan.FAN_ENERGY); // v0.18.11
 		// v0.17.7 (user): the Mk 7 Shoulder Miniguns (held; spin-up, then 10 rounds a second, on the heat vent)
 		enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MINIGUNS, 0, com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_DAMAGE, Items.CROSSBOW), com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_ENERGY_PER_SECOND);
 		enPerSecond(en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES, 0, EraOneMk7Moves.WHIRL_DAMAGE, Items.IRON_SWORD),
@@ -384,17 +382,7 @@ public final class IronManComicKit {
 				armouryZ("mark_12"), armouryV("mark_12"),
 				reg(new Move(EraThreeWraith.C_ID, Input.HOLD, 0, 0f, Items.COBWEB, EraThreeWraith.C_ID)));
 
-		// MK XIII LEVIATHAN (mark_13): G Hydro Claw / Tidal Wall, X Riptide Surge / Undertow, C tap Deep Sonar / hold Reactor Overload
-		en(tap(EraThreeLeviathan.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
-		kit6("mark_13", armouryR("mark_13"),
-				key(en(tap(EraThreeLeviathan.CLAW_ID, EraThreeLeviathan.CLAW_COOLDOWN_TICKS, EraThreeLeviathan.CLAW_DAMAGE, Items.NAUTILUS_SHELL), EraThreeLeviathan.CLAW_ENERGY),
-						en(tap(EraThreeLeviathan.WALL_ID, EraThreeLeviathan.WALL_COOLDOWN_TICKS, EraThreeLeviathan.WALL_DAMAGE, Items.WATER_BUCKET), EraThreeLeviathan.WALL_ENERGY)),
-				key(en(tap(EraThreeLeviathan.SURGE_ID, EraThreeLeviathan.SURGE_COOLDOWN_TICKS, EraThreeLeviathan.SURGE_DAMAGE, Items.TRIDENT), EraThreeLeviathan.SURGE_ENERGY),
-						en(tap(EraThreeLeviathan.UNDERTOW_ID, EraThreeLeviathan.UNDERTOW_COOLDOWN_TICKS, EraThreeLeviathan.UNDERTOW_DAMAGE, Items.FISHING_ROD), EraThreeLeviathan.UNDERTOW_ENERGY)),
-				armouryZ("mark_13"), armouryV("mark_13"),
-				reg(new Move(EraThreeLeviathan.C_ID, Input.HOLD, 0, 0f, Items.HEART_OF_THE_SEA, EraThreeLeviathan.C_ID)));
-
-		// MK XIV STARBOUND (mark_14): G Star Cutter / Orbital Lance, X Blink (two charges, EraThreeStarbound times them) / Slingshot Point,
+		// MK XIII STARBOUND (mark_14): G Star Cutter / Orbital Lance, X Blink (two charges, EraThreeStarbound times them) / Slingshot Point,
 		// C tap Star Mark / hold Reactor Overload
 		en(tap(EraThreeStarbound.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
 		kit6("mark_14", armouryR("mark_14"),
@@ -405,7 +393,7 @@ public final class IronManComicKit {
 				armouryZ("mark_14"), armouryV("mark_14"),
 				reg(new Move(EraThreeStarbound.C_ID, Input.HOLD, 0, 0f, Items.NETHER_STAR, EraThreeStarbound.C_ID)));
 
-		// MK XV LEGION COMMAND (mark_15): G Commander's Blow / House Party, X Vanguard Dash / Trade Places, C tap Order / hold Reactor Overload
+		// MK XIV LEGION COMMAND (mark_15): G Commander's Blow / House Party, X Vanguard Dash / Trade Places, C tap Order / hold Reactor Overload
 		en(tap(EraThreeLegion.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
 		kit6("mark_15", armouryR("mark_15"),
 				key(en(tap(EraThreeLegion.BLOW_ID, EraThreeLegion.BLOW_COOLDOWN_TICKS, EraThreeLegion.BLOW_DAMAGE, Items.MACE), EraThreeLegion.BLOW_ENERGY),

@@ -78,7 +78,6 @@ public enum FlightSpeeds {
 	IRON_MAN_HULKBUSTER(15, 25, 35, 0x9FE8FF),
 	IRON_MAN_MK11(17, 36, 52, 0x9FE8FF), // v0.18.11 Sentinel: the slowest of Era III
 	IRON_MAN_MK12(20, 52, 75, 0xB59CFF), // Wraith
-	IRON_MAN_MK13(17, 36, 52, 0x3FE6D2), // Leviathan (under water: EraThreeLeviathan)
 	IRON_MAN_MK14(20, 58, 90, 0x9FC4FF), // Starbound: the fastest of Era III
 	IRON_MAN_MK15(20, 52, 75, 0xFFD24A), // Legion Command
 
@@ -157,7 +156,6 @@ public enum FlightSpeeds {
 			case "mark_8" -> IRON_MAN_HULKBUSTER;
 			case "mark_11" -> IRON_MAN_MK11; // v0.18.11 Era III
 			case "mark_12" -> IRON_MAN_MK12;
-			case "mark_13" -> IRON_MAN_MK13;
 			case "mark_14" -> IRON_MAN_MK14;
 			case "mark_15" -> IRON_MAN_MK15;
 			default -> null;
@@ -312,8 +310,8 @@ public enum FlightSpeeds {
 		if (suit == null || !suit.sprintFlight() || !(p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem)) {
 			return null; // boots alone never sprint-fly
 		}
-		if (("mark_4".equals(suit.id()) || "mark_13".equals(suit.id())) && p.isInWater()) {
-			return null; // the Hydro (and Leviathan) flight has its own speeds and its own boost
+		if ("mark_4".equals(suit.id()) && p.isInWater()) {
+			return null; // the Hydro flight has its own speeds and its own boost
 		}
 		return ironMan(suit.id());
 	}

@@ -121,9 +121,9 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void eraOneOrderNamesAndStats(GameTestHelper h) {
 		h.assertTrue(IronManItems.MARK_ORDER.equals(java.util.List.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v",
-				"mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_13", "mark_14", "mark_15")), "the Era I order, then the later suits: " + IronManItems.MARK_ORDER);
+				"mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15")), "the Era I order, then the later suits: " + IronManItems.MARK_ORDER);
 		h.assertTrue(FabricatorRecipes.ARMOR_BUILD_ORDER.equals(java.util.List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2",
-				"mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_13", "mark_14", "mark_15")), "the Fabricator build order follows it");
+				"mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15")), "the Fabricator build order follows it");
 		h.assertTrue("mark_v".equals(IronManItems.prerequisiteSuit("mark_2")) && "mark_4".equals(IronManItems.prerequisiteSuit("mark_v"))
 				&& "mark_2".equals(IronManItems.prerequisiteSuit("mark_6")), "blueprint prerequisites follow the order");
 		float[] integ = { 600, 700, 900, 1000, 800 }; // v0.17.7 (user, one armour system): no absorb share on any suit

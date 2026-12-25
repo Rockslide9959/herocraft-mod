@@ -971,13 +971,6 @@ public final class IronManArmoury {
 					IronManEraOne.payAmount(p, suit, ArmourySpec.ROCKETLET_ENERGY);
 				}
 			}
-			case ArmourySpec.W_TORPEDOES -> { // v0.18.11 Mk XIII
-				if (pressed && ready(p, spec, w) && IronManEraOne.canPayAmount(p, suit, EraThreeLeviathan.FAN_ENERGY)) {
-					EraThreeLeviathan.torpedoFan(p, spec.rocketletDamage());
-					cooldown(p, spec, w, EraThreeLeviathan.FAN_COOLDOWN_TICKS);
-					IronManEraOne.payAmount(p, suit, EraThreeLeviathan.FAN_ENERGY);
-				}
-			}
 			case ArmourySpec.W_PRESSOR -> {
 				if (pressed && ready(p, spec, w) && IronManEraOne.canPayAmount(p, suit, ArmourySpec.PRESSOR_ENERGY)) {
 					pressureBurst(p, spec);

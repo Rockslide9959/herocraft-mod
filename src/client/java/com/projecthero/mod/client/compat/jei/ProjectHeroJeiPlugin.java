@@ -503,6 +503,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 		for (net.minecraft.world.item.Item i : com.projecthero.mod.ironman.item.IronManItems.retiredFormItems()) {
 			legacy.add(new ItemStack(i));
 		}
+		com.projecthero.mod.ironman.item.IronManItems.retiredLeviathanItems().forEach(i -> legacy.add(new ItemStack(i))); // v0.18.11
 		// v0.18.7: the dead alarm blocks (old worlds only) and the retired site ward stone
 		for (net.minecraft.world.item.Item i : new net.minecraft.world.item.Item[] { com.projecthero.mod.alarm.block.AlarmBlocks.PANEL_ITEM,
 				com.projecthero.mod.alarm.block.AlarmBlocks.LAMP_ITEM, com.projecthero.mod.alarm.block.AlarmBlocks.CAMERA_ITEM,

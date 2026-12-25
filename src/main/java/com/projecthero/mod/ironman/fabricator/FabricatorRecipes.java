@@ -230,9 +230,8 @@ public final class FabricatorRecipes {
 		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) {
 			eraThreeSet("mark_11", 8, IronManItems.HYDRAULIC_FRAME); // v0.18.11: Mk XI SENTINEL
 			eraThreeSet("mark_12", 9, IronManItems.STEALTH_COATING); // Mk XII WRAITH
-			eraThreeSet("mark_13", 10, IronManItems.PRESSURE_HULL); // Mk XIII LEVIATHAN
-			eraThreeSet("mark_14", 11, IronManItems.THERMAL_SHIELDING); // Mk XIV STARBOUND
-			eraThreeSet("mark_15", 12, IronManItems.AI_CORE); // Mk XV LEGION COMMAND: an AI Core in every piece, a Nether Star in the chest
+			eraThreeSet("mark_14", 10, IronManItems.THERMAL_SHIELDING); // Mk XIII STARBOUND
+			eraThreeSet("mark_15", 11, IronManItems.AI_CORE); // Mk XIV LEGION COMMAND: an AI Core in every piece, a Nether Star in the chest
 		}
 	}
 
@@ -281,7 +280,7 @@ public final class FabricatorRecipes {
 	}
 
 	/** v0.14.21: the build order of the Fabricator-built marks, cheapest first. */
-	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_13", "mark_14", "mark_15"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
+	public static final List<String> ARMOR_BUILD_ORDER = List.of("mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15"); // v0.18.11: + Era III // v0.16.7: the Era I order (+ the Era II Mk IX Inferno)
 
 	/** "changes 18/19": true if this suit has Fabricator armour recipes (i.e. everything except the Mark 1). */
 	public static boolean hasArmorRecipes(String suitId) {

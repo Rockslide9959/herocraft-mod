@@ -375,9 +375,9 @@ public class IronManSentryEntity extends Entity {
 	private int quietTicks;
 	/** v0.18.11 Era III: ticks until its own job (the Sentinel's dome) is ready again. */
 	private int jobCooldown;
-	/** v0.18.11: where a suit in Stay was left -- what the Leviathan swims round and the Starbound hovers over. */
+	/** v0.18.11: where a suit in Stay was left -- what the Starbound hovers over. */
 	private Vec3 post;
-	/** v0.18.11: what the Mk XV Legion Command told this suit to do; null = its own mode. Never saved. */
+	/** v0.18.11: what the Mk XIV Legion Command told this suit to do; null = its own mode. Never saved. */
 	private com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command command;
 	/** Near enough to its commander for the Command Link. */
 	private boolean linked;
@@ -1325,6 +1325,12 @@ public class IronManSentryEntity extends Entity {
 		}
 		if (pieceCount() == 0) {
 			discard();
+			return;
+		}
+		if (com.projecthero.mod.ironman.item.RetiredLeviathanItem.isRetired(stacks[0], stacks[1], stacks[2], stacks[3])) {
+			// v0.18.11: a Leviathan parked in an old world: its materials, to its owner or where it stood
+			com.projecthero.mod.ironman.item.RetiredLeviathanItem.handOver(level, position(), owner(level), List.of(takeAll()));
+			finish();
 			return;
 		}
 		if (getY() < level.getMinBuildHeight() - 16) {
@@ -3145,9 +3151,6 @@ public class IronManSentryEntity extends Entity {
 		} else if (post == null || command == null && !returning && post.distanceToSqr(position()) > 64 * 64) {
 			post = position();
 		}
-		if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && tickCount % 5 == 0) {
-			com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.sentryDrag(this, owner, tickCount % 20 == 0); // v0.18.11: enemies in the water round it are pulled under
-		}
 		boolean wraith = com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(suitId());
 		if (!wraith) {
 			updateLight(level);
@@ -3193,7 +3196,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			if (star) {
 				highWatch(level, owner);
-			} else if (!(com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && patrolWater(level, owner))) {
+			} else {
 				walk(Vec3.ZERO); // Stay: it holds its spot
 			}
 		} else {
@@ -3240,7 +3243,7 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
-	// ------------------------------------------------------------------ v0.18.11: led by the Mk XV Legion Command (EraThreeLegion)
+	// ------------------------------------------------------------------ v0.18.11: led by the Mk XIV Legion Command (EraThreeLegion)
 
 	public com.projecthero.mod.ironman.ability.era1.EraThreeLegion.Command command() {
 		return command;
@@ -3390,32 +3393,7 @@ public class IronManSentryEntity extends Entity {
 		return false;
 	}
 
-	/**
-	 * v0.18.11 Mk XIII Leviathan: swims a circle round its post while there is water there (smaller where the water is), and waits for its
-	 * owner when they come close. False = no water, it stands on land.
-	 */
-	private boolean patrolWater(ServerLevel level, ServerPlayer owner) {
-		if (distanceTo(owner) < 5.0 && isInWater()) {
-			swim(position(), owner.position());
-			return true;
-		}
-		double ang = level.getGameTime() * 0.028;
-		for (double r = com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.PATROL_RADIUS; r >= 3.0; r -= 3.0) {
-			Vec3 at = waterAt(level, post.x + Math.cos(ang) * r, post.z + Math.sin(ang) * r);
-			if (at != null) {
-				swim(at, null);
-				return true;
-			}
-		}
-		if (isInWater()) {
-			Vec3 at = waterAt(level, post.x, post.z);
-			swim(at == null ? post : at, null);
-			return true;
-		}
-		return false;
-	}
-
-	/** v0.18.11 Mk XIV Starbound in Stay: its owner's Star Mark first, then whoever hit them, then the enemy nearest its post. */
+	/** v0.18.11 Mk XIII Starbound in Stay: its owner's Star Mark first, then whoever hit them, then the enemy nearest its post. */
 	private LivingEntity watchTarget(ServerLevel level, ServerPlayer owner) {
 		LivingEntity marked = com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.sentryMark(this, owner, e -> canSee(level, e));
 		if (marked != null) {
@@ -3436,7 +3414,7 @@ public class IronManSentryEntity extends Entity {
 		return best;
 	}
 
-	/** v0.18.11 Mk XIV Starbound: hovers over its post (lower under a roof) and comes down while its owner stands by the post. */
+	/** v0.18.11 Mk XIII Starbound: hovers over its post (lower under a roof) and comes down while its owner stands by the post. */
 	private void highWatch(ServerLevel level, ServerPlayer owner) {
 		Vec3 to = owner.position().subtract(post);
 		if (to.horizontalDistance() < com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.COME_DOWN && Math.abs(to.y) < 6) {
@@ -3456,21 +3434,6 @@ public class IronManSentryEntity extends Entity {
 			top = new Vec3(post.x, Math.max(post.y, roof.getLocation().y - 2.4), post.z);
 		}
 		swim(top.add(0, Math.sin(tickCount * 0.06) * 0.15, 0), null);
-	}
-
-	/** A spot to swim at in this column, up to three blocks under the surface; null = no water near the post's height. */
-	private Vec3 waterAt(ServerLevel level, double x, double z) {
-		BlockPos.MutableBlockPos p = BlockPos.containing(x, post.y + 3, z).mutable();
-		for (int i = 0; i < 16; i++, p.move(0, -1, 0)) {
-			if (level.isLoaded(p) && level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) {
-				double y = p.getY();
-				for (int d = 0; d < 3 && level.getFluidState(p.move(0, -1, 0)).is(net.minecraft.tags.FluidTags.WATER); d++) {
-					y = p.getY();
-				}
-				return new Vec3(x, y, z);
-			}
-		}
-		return null;
 	}
 
 	private void swim(Vec3 to, Vec3 face) {
@@ -3533,10 +3496,6 @@ public class IronManSentryEntity extends Entity {
 			boltCooldown = d.rocketTicks();
 			fireCooldown = MIN_SHOT_COOLDOWN;
 			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.9f, 1.3f);
-		} else if (com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SUIT.equals(suitId()) && (isInWater() || t.isInWater())) {
-			com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.sentryTorpedo(owner, shoulders, t); // v0.18.11 Mk XIII: torpedoes wherever there is water
-			fireCooldown = com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.SENTRY_TORPEDO_TICKS;
-			IronManSounds.play(this, IronManSounds.MISSILE_LAUNCH, 0.8f, 0.8f);
 		} else {
 			IronManBeamPayload beam = new IronManBeamPayload(origin, end, com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.SUIT.equals(suitId()) ? com.projecthero.mod.ironman.ability.era1.EraThreeStarbound.BEAM_STAR : 0);
 			for (ServerPlayer viewer : level.players()) {

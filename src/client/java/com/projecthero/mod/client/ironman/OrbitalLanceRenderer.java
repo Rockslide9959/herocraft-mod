@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
-/** v0.18.11: the Mk XIV Starbound's Orbital Lance: a white core in two blue shells, falling out of the sky, with a burning disc at its foot. */
+/** v0.18.11: the Mk XIII Starbound's Orbital Lance: a white core in two blue shells, falling out of the sky, with a burning disc at its foot. */
 public class OrbitalLanceRenderer extends EntityRenderer<OrbitalLanceEntity> {
 	private static final int SIDES = 16;
 

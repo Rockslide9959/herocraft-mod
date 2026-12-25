@@ -36,7 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 Era III: the Mk XIV STARBOUND's own moves (docs/IRONMAN_ERA3_PLAN.md). The orbital suit: G Star Cutter / Orbital Lance, X Blink
+ * v0.18.11 Era III: the Mk XIII STARBOUND's own moves (docs/IRONMAN_ERA3_PLAN.md). The orbital suit: G Star Cutter / Orbital Lance, X Blink
  * (two charges) / Slingshot Point, C tap Star Mark. No height limit; its reactor fills twice as fast in daylight under the open sky and
  * half as fast under a roof, where the lance can't reach either.
  */

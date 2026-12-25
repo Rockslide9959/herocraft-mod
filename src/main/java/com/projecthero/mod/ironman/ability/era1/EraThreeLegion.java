@@ -34,7 +34,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 Era III: the Mk XV LEGION COMMAND's own moves (docs/IRONMAN_ERA3_PLAN.md). The field commander: G Commander's Blow / House
+ * v0.18.11 Era III: the Mk XIV LEGION COMMAND's own moves (docs/IRONMAN_ERA3_PLAN.md). The field commander: G Commander's Blow / House
  * Party, X Vanguard Dash / Trade Places, C tap Order. It commands up to three of its owner's own suits standing in Sentry Mode; the order
  * itself lives on each suit ({@link Command}, carried out by {@link IronManSentryEntity}) and is never saved: a suit that loses its
  * commander goes back to where it was left.
@@ -93,8 +93,7 @@ public final class EraThreeLegion {
 	public static final float COMMAND_COST = 2f;
 
 	/** Which suits can join (never a second Legion). */
-	private static final Set<String> JOINS = Set.of("mark_2", "mark_6", "mark_vii", "mark_9", EraThree.SENTINEL, EraThree.WRAITH, EraThree.LEVIATHAN,
-			EraThree.STARBOUND);
+	private static final Set<String> JOINS = Set.of("mark_2", "mark_6", "mark_vii", "mark_9", EraThree.SENTINEL, EraThree.WRAITH, EraThree.STARBOUND);
 
 	public enum Kind {
 		ATTACK, HOLD, REGROUP
