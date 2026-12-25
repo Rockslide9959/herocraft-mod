@@ -13,7 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Bridges the universal ability slots to Ghost Rider (v0.16.5). {@link com.projecthero.mod.hero.AbilityRouter} hands him
  * the slots when {@link #hasContext} is true -- has the power and no mutation selected. Shift is read server-side off the
- * player's sneak state. The moves themselves check the form ({@link GhostRider#canAct}).
+ * player's sneak state. The moves themselves check the form
+ * ({@link GhostRider#canAct}); the chain's (Combo, Hook, Cyclone, Guard) need the Spirit.
  *
  * <pre>
  *   R (1)  Chain Combo / hold: Hellfire Breath     Shift+R  Hellfire Shotgun
@@ -145,13 +146,13 @@ public final class GhostRiderAbilityManager {
 
 	/** The two moves on one key on foot: [plain, shift]. */
 	public static String[] idsOf(AbilitySlot slot) {
-		return idsOf(slot, false);
+		return idsOf(slot, false, true);
 	}
 
-	/** The two moves on one key, on foot or on the Hell Cycle: [plain, shift]. */
-	public static String[] idsOf(AbilitySlot slot, boolean riding) {
+	/** The two moves on one key, on foot or on the Hell Cycle: [plain, shift]. Without the {@code chain} R is only the held breath. */
+	public static String[] idsOf(AbilitySlot slot, boolean riding, boolean chain) {
 		return switch (slot) {
-			case SLOT_1 -> new String[] { GhostRiderAbilities.COMBO, GhostRiderAbilities.SHOTGUN };
+			case SLOT_1 -> new String[] { chain ? GhostRiderAbilities.COMBO : GhostRiderAbilities.BREATH, GhostRiderAbilities.SHOTGUN };
 			case SLOT_2 -> new String[] { GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE };
 			case SLOT_3 -> riding ? new String[] { GhostRiderAbilities.CYCLE_JUMP, GhostRiderAbilities.CYCLE }
 					: new String[] { GhostRiderAbilities.CYCLE, GhostRiderAbilities.RUSH };
@@ -159,6 +160,14 @@ public final class GhostRiderAbilityManager {
 			case SLOT_5 -> new String[] { GhostRiderAbilities.POSSESS, GhostRiderAbilities.FIRE_WALK };
 			case SLOT_6 -> new String[] { riding ? GhostRiderAbilities.DRIFT : GhostRiderAbilities.GUARD, GhostRiderAbilities.MARK };
 			default -> new String[0];
+		};
+	}
+
+	/** Does this move need the chain, so the Spirit? */
+	public static boolean chainMove(String id) {
+		return switch (id) {
+			case GhostRiderAbilities.COMBO, GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE, GhostRiderAbilities.GUARD -> true;
+			default -> false;
 		};
 	}
 

@@ -141,10 +141,19 @@ public final class GhostRiderChain {
 		return h == null ? null : h.target;
 	}
 
-	/** The chain's own sounds: a human has none (user), {@link GhostRiderChainWear#there}. */
-	private static void rattle(ServerPlayer p, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
-		if (GhostRider.transformed(p)) {
-			GhostRiderAbilities.sound(p, sound, volume, pitch);
+	/** User: "Only transformed". Without the whole chain ({@link GhostRiderChainWear#ready}) none of its moves start: no cost, no cooldown, no swing. */
+	private static boolean noChain(ServerPlayer p) {
+		if (GhostRiderChainWear.ready(GhostRider.state(p), p.level().getGameTime())) {
+			return false;
+		}
+		needsSpirit(p);
+		return true;
+	}
+
+	/** Tells a human why (not somebody who is changing already). */
+	static void needsSpirit(ServerPlayer p) {
+		if (!GhostRider.transformed(p) && GhostRider.canAct(p)) {
+			GhostRider.say(p, "message.projecthero.ghost_rider.not_transformed", ChatFormatting.GRAY);
 		}
 	}
 
@@ -167,6 +176,9 @@ public final class GhostRiderChain {
 	}
 
 	public static void lash(ServerPlayer p) {
+		if (!GhostRiderChainWear.ready(GhostRider.state(p), p.level().getGameTime())) {
+			return; // (R is also the breath, which a human has: a short tap tells him, GhostRiderFire#releaseR)
+		}
 		if (busy(p) || GhostRiderFire.breathing(p) || GhostRiderFire.shooting(p)) {
 			return;
 		}
@@ -194,7 +206,7 @@ public final class GhostRiderChain {
 		c.at = now;
 		COMBOS.put(p.getUUID(), c);
 		GhostRider.setAnim(p, GhostRiderState.ANIM_LASH_1 + step);
-		rattle(p, SoundEvents.CHAIN_PLACE, 1.2f, step == 3 ? 0.45f : 0.65f + step * 0.1f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.2f, step == 3 ? 0.45f : 0.65f + step * 0.1f);
 		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, step == 3 ? 0.45f : 0.6f + step * 0.1f);
 	}
 
@@ -225,7 +237,7 @@ public final class GhostRiderChain {
 		c.at = now;
 		COMBOS.put(p.getUUID(), c);
 		GhostRider.setAnim(p, step == 0 ? GhostRiderState.ANIM_RIDE_LASH_RIGHT : GhostRiderState.ANIM_RIDE_LASH_LEFT);
-		rattle(p, SoundEvents.CHAIN_PLACE, 1.2f, 0.7f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.2f, 0.7f);
 		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.6f);
 	}
 
@@ -355,9 +367,7 @@ public final class GhostRiderChain {
 	}
 
 	private static void hitSound(ServerPlayer p, Vec3 at) {
-		if (GhostRider.transformed(p)) {
-			p.level().playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 1.4f, 0.7f);
-		}
+		p.level().playSound(null, at.x, at.y, at.z, SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 1.4f, 0.7f);
 	}
 
 	// ================================================================ G: Chain Hook
@@ -378,7 +388,7 @@ public final class GhostRiderChain {
 		h.down = true;
 		h.angle = angleTo(p, h.target);
 		setMode(p, h, GhostRiderState.HOOK_HAUL);
-		rattle(p, SoundEvents.CHAIN_BREAK, 1.2f, 0.5f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_BREAK, 1.2f, 0.5f);
 	}
 
 	public static void releaseG(ServerPlayer p) {
@@ -393,7 +403,7 @@ public final class GhostRiderChain {
 	}
 
 	private static void cast(ServerPlayer p) {
-		if (busy(p) || GhostRiderFire.breathing(p) || GhostRiderFire.shooting(p)
+		if (noChain(p) || busy(p) || GhostRiderFire.breathing(p) || GhostRiderFire.shooting(p)
 				|| !GhostRiderAbilities.begin(p, GhostRiderAbilities.HOOK, GhostRiderConfig.HOOK_COST)) {
 			return;
 		}
@@ -403,7 +413,7 @@ public final class GhostRiderChain {
 		if (target != null && (!GhostRiderCombat.isTarget(p, target) || onAnyHook(target))) {
 			target = null;
 		}
-		rattle(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.8f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.8f);
 		GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, 0.8f);
 		GhostRiderState n = GhostRider.state(p).copy();
 		n.animId = GhostRiderState.ANIM_HOOK;
@@ -620,7 +630,7 @@ public final class GhostRiderChain {
 		t.setDeltaMovement(p.getLookAngle().scale(speed).add(0, 0.25, 0));
 		t.hurtMarked = true;
 		THROWN.put(p.getUUID(), new Thrown(t, p.level().getGameTime()));
-		rattle(p, SoundEvents.CHAIN_BREAK, 1.2f, 0.7f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_BREAK, 1.2f, 0.7f);
 	}
 
 	private static void tickThrown(ServerPlayer p, Thrown th, long now) {
@@ -690,7 +700,7 @@ public final class GhostRiderChain {
 	// ================================================================ Shift+G: Chain Cyclone
 
 	public static void cyclone(ServerPlayer p) {
-		if (busy(p) || GhostRiderFire.breathing(p) || GhostRiderFire.shooting(p)
+		if (noChain(p) || busy(p) || GhostRiderFire.breathing(p) || GhostRiderFire.shooting(p)
 				|| !GhostRiderAbilities.begin(p, GhostRiderAbilities.CYCLONE, GhostRiderConfig.CYCLONE_COST)) {
 			return;
 		}
@@ -703,7 +713,7 @@ public final class GhostRiderChain {
 		n.animId = GhostRiderState.ANIM_SPIN;
 		n.animStart = now;
 		GhostRider.save(p, n);
-		rattle(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.5f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.4f, 0.5f);
 	}
 
 	private static void tickCyclone(ServerPlayer p, long start, long now) {
@@ -739,7 +749,7 @@ public final class GhostRiderChain {
 		}
 		if (age % 6 == 0) {
 			GhostRiderAbilities.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 0.5f + age * 0.012f);
-			rattle(p, SoundEvents.CHAIN_HIT, 0.6f, 0.8f);
+			GhostRiderAbilities.sound(p, SoundEvents.CHAIN_HIT, 0.6f, 0.8f);
 		}
 	}
 
@@ -755,7 +765,7 @@ public final class GhostRiderChain {
 	// ================================================================ C: Chain Guard
 
 	public static void guard(ServerPlayer p) {
-		if (busy(p) || GhostRiderFire.shooting(p) || !GhostRiderAbilities.begin(p, GhostRiderAbilities.GUARD, GhostRiderConfig.GUARD_COST)) {
+		if (noChain(p) || busy(p) || GhostRiderFire.shooting(p) || !GhostRiderAbilities.begin(p, GhostRiderAbilities.GUARD, GhostRiderConfig.GUARD_COST)) {
 			return;
 		}
 		dropCombo(p);
@@ -767,7 +777,7 @@ public final class GhostRiderChain {
 		n.guardUntil = now + GhostRiderConfig.GUARD_MAX_TICKS;
 		n.animId = GhostRiderState.ANIM_NONE;
 		GhostRider.save(p, n);
-		rattle(p, SoundEvents.CHAIN_PLACE, 1.2f, 1.0f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_PLACE, 1.2f, 1.0f);
 	}
 
 	public static void releaseGuard(ServerPlayer p) {
@@ -853,7 +863,7 @@ public final class GhostRiderChain {
 			shot.discard();
 		}
 		level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.1, 0.1, 0.1, 0.1);
-		rattle(p, SoundEvents.CHAIN_HIT, 1.0f, 1.3f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_HIT, 1.0f, 1.3f);
 	}
 
 	/** A shot that reached him anyway (too fast to be seen coming): does the chain stop it? (Damage veto.) */
@@ -869,7 +879,7 @@ public final class GhostRiderChain {
 		if (from == null || !inFront(p, from)) {
 			return false;
 		}
-		rattle(p, SoundEvents.CHAIN_HIT, 1.0f, 1.3f);
+		GhostRiderAbilities.sound(p, SoundEvents.CHAIN_HIT, 1.0f, 1.3f);
 		return true;
 	}
 

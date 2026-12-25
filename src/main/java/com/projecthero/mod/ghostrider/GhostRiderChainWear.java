@@ -9,8 +9,8 @@ import com.projecthero.mod.ghostrider.data.GhostRiderState;
  * {@link GhostRiderState} say it all, so every viewer sees the same chain; only their edges are sent. Looks only: no move waits for it.
  *
  * <p>User: "players with the ghost rider powers shouldnt have the chains when not transformed". The chain is the Spirit's: {@link #there} says
- * how much of it exists. It forges itself round him during the change, burns away with the last flames as he turns back, and a human has none
- * (his moves never take it, {@link #onSave}). Everything that draws, poses or sounds the chain goes through here.
+ * how much of it exists. It forges itself round him during the change, burns away with the last flames as he turns back, and a human has none:
+ * its moves need all of it ({@link #ready}; user: "Only transformed"). Everything that draws, poses or sounds the chain goes through here.
  */
 public final class GhostRiderChainWear {
 	/** From his body into his fist (inside the wind-up of the move). */
@@ -63,6 +63,11 @@ public final class GhostRiderChainWear {
 		return since >= BURN_END ? 0f : changedWith(s, 1f) * (1f - smooth((float) (since - BURN_START) / (BURN_END - BURN_START)));
 	}
 
+	/** A Spirit with the whole chain on him: its moves can start. Client-safe. */
+	public static boolean ready(GhostRiderState s, long now) {
+		return s.transformed && there(s, now) >= 1f;
+	}
+
 	/** How much there was as the change began: another one may still have been under way ({@link #change}). */
 	private static float changedWith(GhostRiderState s, float usual) {
 		return s.chainAt == s.formChangeAt ? s.chainFrom : usual;
@@ -100,7 +105,7 @@ public final class GhostRiderChainWear {
 
 	/** On every save: a chain move that has just begun takes it off his body, from wherever it is by then. */
 	static void onSave(GhostRiderState n, long now) {
-		if (n.chainHold != IN_USE && n.transformed && inUse(n, now) && there(n, now) >= 1f) {
+		if (n.chainHold != IN_USE && inUse(n, now)) {
 			n.chainFrom = out(n, now);
 			n.chainAt = now;
 			n.chainHold = IN_USE;

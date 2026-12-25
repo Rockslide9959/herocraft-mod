@@ -701,19 +701,19 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		float mid = chainThere(helper, p, ticks / 2);
 		helper.assertTrue(mid > 0.1f && mid < 0.9f, "it burns away with the fire, " + mid);
 		helper.assertTrue(chainThere(helper, p, ticks) == 0f, "gone with the last flames");
-		// a human's chain moves still work, but take no chain
+		// user: "Only transformed": no chain move starts, and trying costs nothing
 		GhostRiderState n = GhostRider.state(p).copy();
 		n.formChangeAt = 0L;
 		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
-		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
-		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
-		helper.assertTrue(GhostRider.state(p).animId == GhostRiderState.ANIM_LASH_1, "the lash itself is as it was");
+		GhostRider.setHellfire(p, GhostRiderConfig.HELLFIRE_MAX);
+		noChainMoves(helper, p, "a human");
 		helper.assertTrue(GhostRider.state(p).chainHold == 0L && chainOut(helper, p) == 0f && chainThere(helper, p, 0) == 0f, "but there is no chain in his hand");
 		GhostRider.clearTransient(p);
 		GhostRider.onPlayerJoin(p);
 		helper.assertTrue(chainThere(helper, p, 0) == 0f, "nor after another dimension or a relog");
 		GhostRider.transform(p);
 		helper.assertTrue(chainThere(helper, p, 0) == 0f && chainThere(helper, p, GhostRiderConfig.ACT_TICK) == 1f, "forged by the time he can move");
+		noChainMoves(helper, p, "while the chain is still forging");
 		GhostRider.onPlayerRespawn(p);
 		helper.assertTrue(chainThere(helper, p, 0) == 0f && chainThere(helper, p, 60) == 0f, "nor after a death halfway through the change");
 		helper.succeed();
@@ -754,6 +754,42 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		GhostRider.transform(p);
 		helper.assertTrue(Math.abs(chainThere(helper, p, 0) - half) < 1.0e-4f && chainThere(helper, p, GhostRiderConfig.ACT_TICK) == 1f, "it goes on from there, no jump");
 		helper.succeed();
+	}
+
+	private static void noChainMoves(GameTestHelper helper, ServerPlayer p, String who) {
+		int anim = GhostRider.state(p).animId;
+		float hellfire = GhostRider.hellfire(p);
+		for (AbilitySlot slot : new AbilitySlot[] { AbilitySlot.SLOT_1, AbilitySlot.SLOT_2, AbilitySlot.SLOT_6 }) {
+			GhostRiderAbilityManager.handle(p, slot, true);
+			GhostRiderAbilityManager.handle(p, slot, false);
+		}
+		GhostRiderChain.cyclone(p);
+		GhostRiderState s = GhostRider.state(p);
+		helper.assertTrue(s.animId == anim && s.guardUntil == 0L && s.spinUntil == 0L && s.hookTarget == -1 && s.chainUntil == 0L, who + ": no chain move starts, no arm swings");
+		helper.assertTrue(GhostRider.hellfire(p) == hellfire, who + ": no Hellfire spent");
+		for (String id : new String[] { GhostRiderAbilities.COMBO, GhostRiderAbilities.HOOK, GhostRiderAbilities.CYCLONE, GhostRiderAbilities.GUARD }) {
+			helper.assertTrue(GhostRiderAbilityManager.chainMove(id) && GhostRider.cooldownRemaining(p, id) == 0, who + ": no cooldown on " + id);
+		}
+	}
+
+	/** The Half Spirit has the chain, so its moves; R held is still a human's breath. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theHalfSpiritHasTheChainAndAHumanTheBreath(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.half = true;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		GhostRiderChain.guard(p);
+		helper.assertTrue(GhostRider.guardUp(p), "the Half Spirit guards");
+		GhostRider.revert(p);
+		helper.assertFalse(GhostRider.guardUp(p), "turning back ends it cleanly");
+		pump(helper, p);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		helper.runAfterDelay(GhostRiderConfig.BREATH_HOLD_TICKS + 4, () -> {
+			helper.assertTrue(GhostRiderFire.breathing(p), "R held: a human still breathes hellfire");
+			GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
+			helper.succeed();
+		});
 	}
 
 	private static float chainThere(GameTestHelper helper, ServerPlayer p, int later) {
