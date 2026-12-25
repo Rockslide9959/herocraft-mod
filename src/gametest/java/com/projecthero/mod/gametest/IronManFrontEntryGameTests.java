@@ -60,10 +60,10 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 	public void theOwnerTurnsRoundAndStepsBackwardsIn(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
-		s.moveTo(s.getX(), s.getY(), s.getZ() + 2.5, 0f, 0f);
-		p.moveTo(s.getX(), s.getY(), s.getZ() - 1.8, 0f, 0f); // behind it, looking at its back
+		s.moveTo(s.getX(), s.getY(), s.getZ() + 1.0, 0f, 0f);
+		p.moveTo(s.getX() + 1.2, s.getY(), s.getZ() + 0.6, 90f, 0f); // at its side, a little in front of it
 		tap(p, AbilitySlot.SLOT_6, true);
-		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "Shift+C: walked round it first");
+		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "Shift+C: walked round to its front first");
 		boolean[] sawIn = { false };
 		h.onEachTick(() -> {
 			if (s.isRemoved() || p.isRemoved()) {

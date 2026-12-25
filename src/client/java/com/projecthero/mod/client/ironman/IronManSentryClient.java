@@ -410,8 +410,9 @@ public final class IronManSentryClient {
 		if (Math.abs(ahead) > LINE_UP || Math.abs(side) > LINE_UP) {
 			return null;
 		}
-		double to = Math.max(0.0, ahead) - ahead;
-		double across = -side * (1.0 - Math.max(0.0, ahead) / LINE_UP);
+		double clear = s.back() ? Math.min(0.0, ahead) : Math.max(0.0, ahead); // on the open side of the middle
+		double to = clear - ahead;
+		double across = -side * (1.0 - Math.abs(clear) / LINE_UP);
 		if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
 			to = -ahead;
 			across = -side;
@@ -463,7 +464,8 @@ public final class IronManSentryClient {
 			// out: one foot, the other, the arms last
 			case IronManSentryEntity.STEP_OUT -> 1f - Mth.clamp((age - 7f) / 10f, 0f, 1f);
 			// in: arms spread as they turn, into the sleeves as they step back
-			case IronManSentryEntity.STEP_IN -> Mth.clamp((age - 2f) / 8f, 0f, 1f);
+			case IronManSentryEntity.STEP_IN -> s.back() ? Mth.clamp((age - 5f) / 9f, 0f, 1f) // walking in: reaching into the sleeves ahead
+					: Mth.clamp((age - 2f) / 8f, 0f, 1f);
 			default -> 0f;
 		};
 	}
