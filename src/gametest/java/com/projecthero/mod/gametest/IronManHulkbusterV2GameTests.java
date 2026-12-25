@@ -1,5 +1,7 @@
 package com.projecthero.mod.gametest;
 
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
 import com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster;
@@ -222,5 +224,26 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 			}
 		}
 		return p;
+	}
+
+	/** Sentry Mode: twice the size, and the husks near it leave its owner alone and wear it down at half strength. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void parkedItIsTheWall(GameTestHelper h) {
+		ServerPlayer p = worn(h);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(s != null && s.getBbHeight() > 3.7f && s.getBbWidth() > 1.1f, "the parked suit is as big as the worn one");
+		float whole = s.integrity();
+		h.assertTrue(s.hurt(p.damageSources().generic(), 40f) && near(whole - s.integrity(), 20f), "it takes half: " + (whole - s.integrity()));
+		net.minecraft.world.entity.monster.Husk m = h.spawn(net.minecraft.world.entity.EntityType.HUSK, new BlockPos(6, 2, 6));
+		m.setTarget(p);
+		h.succeedWhen(() -> {
+			HulkbusterWall.tick(s, p, false);
+			h.assertTrue(HulkbusterWall.holds(m) && m.getTarget() == null, "the husk is still after its owner");
+			m.setTarget(p);
+			h.assertTrue(m.getTarget() == null, "and stays off them");
+			s.discard();
+			m.discard();
+			leave(h, p);
+		});
 	}
 }

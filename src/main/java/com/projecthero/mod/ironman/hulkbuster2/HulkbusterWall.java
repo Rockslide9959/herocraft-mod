@@ -1,6 +1,9 @@
 package com.projecthero.mod.ironman.hulkbuster2;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import com.projecthero.mod.combat.HeroTargets;
 import com.projecthero.mod.ironman.IronManSounds;
@@ -21,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.18.11 Hulkbuster V2 in Sentry Mode: the wall. Enemies near it (not bosses) leave its owner alone and go for the suit, which takes
- * half of what they do; when three of them crowd it, it stamps. Nothing is kept here: who is drawn is worked out again every time.
+ * half of what they do; when three of them crowd it, it stamps.
  */
 public final class HulkbusterWall {
 	public static final double DRAW_RANGE = 12.0, STAMP_RANGE = 4.5;
@@ -29,7 +32,23 @@ public final class HulkbusterWall {
 	/** Damage the parked suit lets through, and what its stamp does. */
 	public static final float TAKES = 0.5f, STAMP_DAMAGE = 14f;
 
+	/** Who is drawn, and until which game time (ids only). While it lasts they take nobody as a target ({@code HulkbusterWallMobMixin}). */
+	private static final Map<UUID, Long> DRAWN_UNTIL = new HashMap<>();
+
 	private HulkbusterWall() {
+	}
+
+	public static void clearSessionState() {
+		DRAWN_UNTIL.clear();
+	}
+
+	/** Is this mob busy with a parked Hulkbuster V2? */
+	public static boolean holds(Mob m) {
+		if (DRAWN_UNTIL.isEmpty()) {
+			return false;
+		}
+		Long until = DRAWN_UNTIL.get(m.getUUID());
+		return until != null && m.level().getGameTime() <= until;
 	}
 
 	public static boolean is(IronManSentryEntity s) {
@@ -42,6 +61,10 @@ public final class HulkbusterWall {
 			return false;
 		}
 		ServerLevel level = (ServerLevel) s.level();
+		if (s.tickCount % 40 == 0) {
+			long now = level.getGameTime();
+			DRAWN_UNTIL.values().removeIf(until -> until < now);
+		}
 		List<LivingEntity> near = HeroTargets.hostiles(level, owner, HeroTargets.around(s.position(), DRAW_RANGE));
 		near.removeIf(e -> e.distanceTo(s) > DRAW_RANGE || !e.isAlive());
 		int drawn = 0, close = 0;
@@ -73,6 +96,7 @@ public final class HulkbusterWall {
 
 	/** This one goes for the suit: it walks up to it and hits it with its own strength. */
 	private static void draw(IronManSentryEntity s, Mob m) {
+		DRAWN_UNTIL.put(m.getUUID(), m.level().getGameTime() + 4);
 		m.setTarget(null);
 		m.getLookControl().setLookAt(s, 30f, 30f);
 		double reach = 1.4 + (m.getBbWidth() + s.getBbWidth()) * 0.5;

@@ -575,12 +575,18 @@ public final class EraThreeHulkbuster {
 		return s.tick < JACK_TICKS;
 	}
 
-	static boolean containmentCage(ServerPlayer p) {
-		LivingEntity t = EraOneMk34Access.target(p, CAGE_RANGE);
-		if (t == null) { // whoever is nearest the crosshair will do
-			List<LivingEntity> near = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), CAGE_RANGE, 18.0);
-			t = near.isEmpty() ? null : near.get(0);
+	/** Whoever is under the crosshair, else nearest to it: from eyes that high a level look goes over everybody's head. */
+	private static LivingEntity pick(ServerPlayer p, double range) {
+		LivingEntity t = EraOneMk34Access.target(p, range);
+		if (t != null) {
+			return t;
 		}
+		List<LivingEntity> near = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), range, 18.0);
+		return near.isEmpty() ? null : near.get(0);
+	}
+
+	static boolean containmentCage(ServerPlayer p) {
+		LivingEntity t = pick(p, CAGE_RANGE);
 		if (t == null) {
 			return noTarget(p);
 		}
@@ -592,7 +598,9 @@ public final class EraThreeHulkbuster {
 	}
 
 	static boolean veronicaDrop(ServerPlayer p) {
-		LivingEntity t = EraOneMk34Access.target(p, DROP_RANGE);
+		// looking at the ground picks that ground; looking out level, the nearest enemy that way
+		boolean ground = p.getXRot() > 12f && EraOneMk34Access.wallDistance(p, p.getEyePosition(), p.getLookAngle(), DROP_RANGE) < DROP_RANGE - 0.01;
+		LivingEntity t = ground ? EraOneMk34Access.target(p, DROP_RANGE) : pick(p, DROP_RANGE);
 		Vec3 spot = EraOneMk34Access.groundAt(p, (t != null ? t.position() : EraOneMk34Access.aimPoint(p, DROP_RANGE)).add(0, 1, 0));
 		ServerLevel level = p.serverLevel();
 		IronManSounds.play(p, IronManSounds.TARGET_LOCK, 1.0f, 0.7f);
