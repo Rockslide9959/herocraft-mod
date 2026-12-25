@@ -352,8 +352,9 @@ public final class PetArmourFilm implements ClientModInitializer {
 			camLook = b(0, 1, -6);
 		});
 		String[] view = { "side", "behind", "eyes" };
-		for (int n = 0; n < 3; n++) {
-			int i = n, t = 190 + n * 350;
+		boolean only = plan.equals("eyes"); // straight after the suit is on: a mount brought from out of sight and ridden at once stands still for its client
+		for (int n = only ? 2 : 0; n < (only ? 3 : 2); n++) {
+			int i = n, t = 190 + n % 2 * 350;
 			at(t, () -> server(p -> {
 				Vec3 at = b(0, 0, -6);
 				p.stopRiding();
@@ -409,7 +410,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				}));
 			}
 		}
-		at(190 + 700 + 480, PetArmourFilm::done);
+		at(190 + (only ? 480 : 680), PetArmourFilm::done);
 	}
 
 	private static Entity foe(ServerPlayer p, double x, double z) {
@@ -722,7 +723,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				case "trip" -> trip();
 				case "suits" -> suitsInit();
 				case "ride" -> ride();
-				case "fly" -> fly();
+				case "fly", "eyes" -> fly();
 				case "compare" -> compare();
 				default -> looks();
 			}

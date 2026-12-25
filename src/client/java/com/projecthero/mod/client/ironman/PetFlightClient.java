@@ -158,6 +158,15 @@ public final class PetFlightClient {
 		leg(leftHind, in, fast * 0.8f + Mth.sin(t + 3.3f) * stride);
 	}
 
+	/** A camel's long neck stays up in the air: its leap and its gallop would throw it down between its legs. */
+	public static void neck(AbstractHorse h, float age, ModelPart neck) {
+		Look l = look(h);
+		if (l != null) {
+			float in = Mth.lerp(age - Mth.floor(age), l.inO, l.in);
+			neck.xRot = Mth.lerp(in, neck.xRot, Mth.clamp(neck.xRot, -0.3f, 0.3f));
+		}
+	}
+
 	private static void leg(ModelPart p, float in, float xRot) {
 		p.xRot = Mth.lerp(in, p.xRot, xRot);
 		p.zRot = Mth.lerp(in, p.zRot, 0f);
