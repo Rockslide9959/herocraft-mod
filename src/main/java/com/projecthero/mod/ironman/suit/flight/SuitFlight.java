@@ -777,7 +777,8 @@ public final class SuitFlight {
 		if (b.route == plan.route && b.route == b.on && b.aim > b.reached) {
 			b.loops = 0;
 		}
-		if (b.route != b.on || b.lost == 0 && b.route == plan.route && (b.aim > b.reached || b.aim >= b.route.size() - 1)) {
+		// (a way of its own is no progress yet: a part that keeps finding one and gets nowhere on it must not start its count again)
+		if (b.route == plan.route && (b.route != b.on || b.lost == 0 && (b.aim > b.reached || b.aim >= b.route.size() - 1))) {
 			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
@@ -913,13 +914,17 @@ public final class SuitFlight {
 				return Vec3.ZERO;
 			}
 		}
+		if (b.pos.distanceTo(to) > 4) {
+			b.rail = Math.max(b.rail, 10); // a long straight leg: see it through
+		}
 		return exact(b, to);
 	}
 
 	private static Vec3 exact(FlightBody b, Vec3 to) {
 		Vec3 d = to.subtract(b.pos);
 		double len = d.length();
-		return len <= 0.35 ? d : d.scale(0.35 / len);
+		double v = Mth.clamp(0.2 * len, 0.35, 1.4); // (the line is clear all the way, so a long one needn't be crawled)
+		return len <= v ? d : d.scale(v / len);
 	}
 
 	/** Out of sight of its own way: the nearest point of the plan it can see, else a search of its own, else -- much later -- {@link #join}. */
@@ -929,8 +934,9 @@ public final class SuitFlight {
 			if (b.search.isDone()) {
 				PathSearch.Result r = b.search.join();
 				b.search = null;
-				if (r.found()) {
-					b.route = FlightPlanner.aloneRoute(b.searchSnap, r);
+				FlightRoute way = r.found() ? onto(b.pos, FlightPlanner.aloneRoute(b.searchSnap, r)) : null;
+				if (way != null) { // (one it can't get onto from here is no way: the count goes on, and the next look differs)
+					b.route = way;
 					b.aim = 0;
 					b.rail = 30;
 					b.lost = 0;
@@ -986,6 +992,47 @@ public final class SuitFlight {
 			join(b, "lost its way");
 		}
 		return Vec3.ZERO;
+	}
+
+	/**
+	 * {@code way} from exactly here. It starts in the middle of the block the part is in, which may be round a corner from the part itself:
+	 * then one axis after the other, and if that is no good either, from the next point along that can be reached. Null when none can.
+	 */
+	private FlightRoute onto(Vec3 from, FlightRoute way) {
+		for (int k = 0; k < Math.min(4, way.size()); k++) {
+			Vec3 to = way.at(k);
+			Vec3[] bends = null;
+			if (!air.sweep(from, to)) {
+				for (int o = 0; o < AXES.length && bends == null; o++) {
+					Vec3 a = from.with(AXES[o][0], to.get(AXES[o][0])), c = a.with(AXES[o][1], to.get(AXES[o][1]));
+					if (air.sweep(from, a) && air.sweep(a, c) && air.sweep(c, to)) {
+						bends = new Vec3[] { a, c };
+					}
+				}
+				if (bends == null) {
+					continue;
+				}
+			}
+			FlightRoute n = new FlightRoute();
+			if (bends != null) {
+				n.add(bends[0], 0);
+				n.add(bends[1], 0);
+			}
+			for (int i = k; i < way.size(); i++) {
+				n.add(way.at(i), way.is(i, FlightRoute.BREAK) ? FlightRoute.BREAK : 0);
+			}
+			return n;
+		}
+		return null;
+	}
+
+	private static final net.minecraft.core.Direction.Axis[][] AXES = axes();
+
+	private static net.minecraft.core.Direction.Axis[][] axes() {
+		var x = net.minecraft.core.Direction.Axis.X;
+		var y = net.minecraft.core.Direction.Axis.Y;
+		var z = net.minecraft.core.Direction.Axis.Z;
+		return new net.minecraft.core.Direction.Axis[][] { { y, x }, { y, z }, { x, y }, { z, y }, { x, z }, { z, x } };
 	}
 
 	private static Vec3 nearest(FlightRoute r, Vec3 p) {
