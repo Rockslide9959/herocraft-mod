@@ -426,8 +426,8 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		});
 		int c = scene.equals("air") ? t + 4 : t + 30;
 		at(Math.max(t + 1, c - 4), () -> record(scene + "_up_" + v, 100000));
-		at(c, () -> press(mc, GLFW.GLFW_KEY_C, true));
-		at(c + 2, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(c, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(c + 2, () -> press(mc, GLFW.GLFW_KEY_H, false));
 		at(c + 20, () -> say(mc, scene + " started"));
 		if (scene.equals("rush")) {
 			at(c + 60, () -> mobs(mc, true, 0, -9));
@@ -456,9 +456,9 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		if (down) {
 			at(d, () -> record(scene + "_down_" + v, 100000));
 			at(d + 2, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
-			at(d + 5, () -> press(mc, GLFW.GLFW_KEY_C, true));
-			at(d + 7, () -> press(mc, GLFW.GLFW_KEY_C, false));
-			at(d + 10, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			at(d + 5, () -> press(mc, GLFW.GLFW_KEY_H, true));
+			at(d + 21, () -> press(mc, GLFW.GLFW_KEY_H, false));
+			at(d + 23, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
 			at(d + 180, () -> {
 				rec = null;
 				say(mc, scene + " down done");
@@ -580,19 +580,19 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		});
 		int c = t + 30, out = c + (how.equals("worn") ? 4 : how.equals("parked") ? 90 : how.equals("call") ? 130 : 80);
 		if (!how.equals("worn")) {
-			boolean shift = !how.equals("build"), hold = how.equals("parked") || how.equals("call");
+			boolean shift = how.equals("down"), hold = !how.equals("build");
 			if (shift) {
 				at(c - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
 			}
-			at(c, () -> press(mc, GLFW.GLFW_KEY_C, true));
-			at(c + (hold ? 16 : 2), () -> press(mc, GLFW.GLFW_KEY_C, false));
+			at(c, () -> press(mc, GLFW.GLFW_KEY_H, true));
+			at(c + (hold ? 14 : 2), () -> press(mc, GLFW.GLFW_KEY_H, false));
 			if (shift) {
 				at(c + 18, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
 			}
 			if (how.equals("call")) {
 				at(c + 90, () -> server(mc, p -> p.connection.teleport(base.getX() + 200.5, base.getY(), base.getZ() + 0.5, 180f, 0f)));
-				at(c + 110, () -> press(mc, GLFW.GLFW_KEY_C, true));
-				at(c + 112, () -> press(mc, GLFW.GLFW_KEY_C, false));
+				at(c + 110, () -> press(mc, GLFW.GLFW_KEY_H, true));
+				at(c + 112, () -> press(mc, GLFW.GLFW_KEY_H, false));
 			}
 		}
 		at(out - 2, () -> count2(mc, scene + " before"));
@@ -761,10 +761,8 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			});
 		});
 		at(t + 26, () -> record("parked_out_" + v, 100000));
-		at(t + 28, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
-		at(t + 31, () -> press(mc, GLFW.GLFW_KEY_C, true));
-		at(t + 48, () -> press(mc, GLFW.GLFW_KEY_C, false));
-		at(t + 49, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+		at(t + 31, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(t + 48, () -> press(mc, GLFW.GLFW_KEY_H, false));
 		at(t + 110, () -> {
 			rec = null;
 			say(mc, "parked out");
@@ -804,7 +802,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		});
 	}
 
-	/** "call/200", "call/20/fall", "call/20/roof" (2 blocks of room, open beside it), "call/200/again" (C twice), "call/200/die", "call/200/nether". */
+	/** "call/200", "call/20/fall", "call/20/roof" (2 blocks of room, open beside it), "call/200/again" (H twice), "call/200/die", "call/200/nether". */
 	private static int call(Minecraft mc, int t, String scene, String v) {
 		suit = "hulkbuster_2";
 		String[] a = scene.split("/");
@@ -839,11 +837,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			record(name + "_" + v, 100000);
 		});
 		int k = how.equals("fall") ? c - 26 : c;
-		at(k, () -> press(mc, GLFW.GLFW_KEY_C, true));
-		at(k + 2, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(k, () -> press(mc, GLFW.GLFW_KEY_H, true));
+		at(k + 2, () -> press(mc, GLFW.GLFW_KEY_H, false));
 		if (how.equals("again")) {
-			at(k + 12, () -> press(mc, GLFW.GLFW_KEY_C, true));
-			at(k + 14, () -> press(mc, GLFW.GLFW_KEY_C, false));
+			at(k + 12, () -> press(mc, GLFW.GLFW_KEY_H, true));
+			at(k + 14, () -> press(mc, GLFW.GLFW_KEY_H, false));
 		}
 		if (how.equals("die")) {
 			at(k + 20, () -> cmd(mc, "gamerule doImmediateRespawn true"));
