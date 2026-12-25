@@ -53,7 +53,7 @@ read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView` (`HulkbusterR
 | Leg | The same at the hip; the suit leans on the other leg until the new one stamps down | 3.8 s |
 
 Nothing of the wearer is ever drawn. Dropped pieces lie where they fell until the change is over. First person: the pod at the bottom of the view,
-a new arm coming in beside it, or the visor blinking for the helmet.
+a new arm coming in beside it, or the visor blinking for the helmet. A spare is used up only once the new part is on.
 
 ## Suit-up
 

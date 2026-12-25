@@ -713,7 +713,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		view(mc, v);
 		if (!v.equals("fp")) {
 			follow = () -> {
-				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("behind") ? 20 : 145);
+				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("left") ? 215 : v.equals("behind") ? 20 : 145);
 				Vec3 look = b(0, 1.9, 0);
 				return new Vec3[] { look.add(Math.sin(a) * dist, 0.9, Math.cos(a) * dist), look };
 			};
@@ -726,7 +726,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String s : scene.substring(scene.indexOf('/') + 1).split("/")) {
 			int part = Integer.parseInt(s);
 			at(t, () -> {
-				round(mc, v, v.equals("ahead") ? 8.0 : 7.5);
+				round(mc, v, v.equals("ahead") || v.equals("left") ? 8.0 : 7.5);
 				mobs(mc, false);
 				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part <= 1 ? 12f : 5f;
 				server(mc, p -> {
