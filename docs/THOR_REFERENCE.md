@@ -930,6 +930,9 @@ find an open path". Mjolnir and Stormbreaker share all of this; older sections t
   out, and is an entity again within 90 blocks of any player. A recall of a weapon in unloaded land starts from where the registry last saw it.
   More than 1,200 blocks away it leaves its place for real, then skips the empty sky to 1,000 blocks out. Another dimension, an ender chest or an
   unknown place: it comes out of the sky near the owner (in the Nether out of the open air they can see).
+- **Soft blocks, only if it has to**: the called armour's rule and tag (`SoftBlocks`, `projecthero:suit_can_break`). With no open way anywhere the planner marks `BREAK`
+  points; `SoloFlight.make` clears one point a tick and a door shuts again behind it. Where that is refused (mobGriefing off, protected land) it
+  breaks nothing for the rest of the trip.
 - **No way in**: it hangs at the best opening, still `RETURNING` (`waitingOutside`), and looks again every second. R then calls `leaveHere`: it
   rests there, still theirs. A weapon walled in where it lies can't come either.
 - **Never lost or doubled**: owner dead, gone or in another dimension -> it rests where it is (`FarReturn` loads that land for a moment to set it

@@ -150,7 +150,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		ticks(60); owner = Minecraft.getInstance().player.getUUID();
 		cl(mc -> { GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480); mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); });
 		sv(p -> { p.serverLevel().setDayTime(4000); for (var e : List.of(MobEffects.NIGHT_VISION, MobEffects.FIRE_RESISTANCE, MobEffects.DAMAGE_RESISTANCE)) p.addEffect(new MobEffectInstance(e, -1, 4, false, false, false)); return null; });
-		for (String s : scenes) { say("== " + s); axe = s.startsWith("axe"); try { switch (s) { case "field" -> trip("field", 60, 0, 0); case "forest" -> forest(); case "corner" -> corner(); case "cave" -> cave(); case "door" -> house(true); case "sealed" -> house(false); case "nether" -> nether(); case "far", "axefar" -> far(s, 620); case "farthest" -> far(s, 1500); case "watch" -> watch(); case "fight" -> fight(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rest(); owner = Minecraft.getInstance().player.getUUID(); ticks(10); }
+		for (String s : scenes) { say("== " + s); axe = s.startsWith("axe"); try { switch (s) { case "field" -> trip("field", 60, 0, 0); case "forest" -> forest(); case "corner" -> corner(); case "glass" -> soft("glass", false); case "shut" -> soft("shut", true); case "cave" -> cave(); case "door" -> house(true); case "sealed" -> house(false); case "nether" -> nether(); case "far", "axefar" -> far(s, 620); case "farthest" -> far(s, 1500); case "watch" -> watch(); case "fight" -> fight(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rest(); owner = Minecraft.getInstance().player.getUUID(); ticks(10); }
 	}
 	static void trip(String n, int dist, int x, int z) throws Exception {
 		BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); a[0] = dry(l, x, z); BlockPos b = dry(l, a[0].getX() + dist, a[0].getZ() + 10); p.teleportTo(l, a[0].getX() + 0.5, a[0].getY(), a[0].getZ() + 0.5, 0, 0); lay(p, l, Vec3.atBottomCenterOf(b).add(0, 0.3, 0)); return null; });
@@ -187,6 +187,12 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		boolean w = until(400, () -> sWait > 0); say(n + " waits " + w + " after " + (ticks - t) + " " + report); ticks(40); view(false, false); camAbs = null; ticks(45); view(true, true); aim(v.x + 4.5, v.y + 3, v.z + 9.5, v.x - 0.8, v.y + 1.1, v.z + 3); ticks(10);
 		sv(p -> { ServerLevel l = p.serverLevel(); for (int y = 0; y < 2; y++) { BlockPos b = a[0].offset(0, y, 3); if (door) l.setBlock(b, l.getBlockState(b).setValue(DoorBlock.OPEN, true), 10); else l.destroyBlock(b, false); } return null; }); long o = ticks;
 		boolean ok = home(300); say(n + " in after opening: " + (ticks - o) + " ticks"); result(n, ok, t); ticks(20); rest();
+	}
+	/** No open way, only a pane of glass or a shut door: it lets itself in. */
+	static void soft(String n, boolean door) throws Exception {
+		BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); BlockPos g = a[0] = dry(l, door ? 520 : 460, 480); house(l, g, door); if (!door) l.setBlock(g.offset(0, 1, 3), Blocks.GLASS.defaultBlockState(), 3); p.teleportTo(l, g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 0, 0); lay(p, l, Vec3.atBottomCenterOf(g).add(-4, 0.3, 12)); return null; });
+		ticks(70); view(true, true); Vec3 v = Vec3.atBottomCenterOf(a[0]); aim(v.x + 3, v.y + 2.2, v.z + 7.5, v.x - 0.4, v.y + 1.1, v.z + 3); calm(); ticks(5); slow(10); record(n); ticks(5); reset(); key(GLFW.GLFW_KEY_R, 1); long t = ticks; boolean ok = home(600); result(n, ok, t); ticks(14);
+		say(n + " afterwards: " + sv(p -> { ServerLevel l = p.serverLevel(); StringBuilder b = new StringBuilder(); for (int y = 0; y < 2; y++) b.append(l.getBlockState(a[0].offset(0, y, 3))).append(' '); return b.toString(); })); slow(20); rest();
 	}
 	static void nether() throws Exception {
 		for (int i = 0; i < 3; i++) { int k = i; BlockPos[] a = new BlockPos[2]; sv(p -> { arm(p); ServerLevel l = p.server.getLevel(Level.NETHER); a[0] = spot(l, 80 * k, 40); a[1] = spot(l, 80 * k + 50, 60); p.teleportTo(l, a[0].getX() + 0.5, a[0].getY(), a[0].getZ() + 0.5, 0, 0); lay(p, l, Vec3.atBottomCenterOf(a[1]).add(0, 0.3, 0)); return null; });
