@@ -36,13 +36,13 @@ function box(out, m, [x0, y0, z0, x1, y1, z1], u, t, w, h, d, tex, mirror) {
 	const R = [[u + d, t, u + d + w, t + d], [u + d + w, t + d, u + d + 2 * w, t], [u, t + d, u + d, t + d + h], [u + d, t + d, u + d + w, t + d + h], [u + d + w, t + d, u + 2 * d + w, t + d + h], [u + 2 * d + w, t + d, u + 2 * d + 2 * w, t + d + h]];
 	const F = [[5, 4, 0, 1], [2, 3, 7, 6], [0, 4, 7, 3], [1, 0, 3, 2], [5, 1, 2, 6], [4, 5, 6, 7]], N = [[0, -1, 0], [0, 1, 0], [-1, 0, 0], [0, 0, -1], [1, 0, 0], [0, 0, 1]];
 	F.forEach((f, i) => { const r = R[mirror && i === 2 ? 4 : mirror && i === 4 ? 2 : i], n = [0, 1, 2].map(e => m[e * 4] * N[i][0] + m[e * 4 + 1] * N[i][1] + m[e * 4 + 2] * N[i][2]); const a = mirror ? [r[0], r[2]] : [r[2], r[0]];
-		out.push({ v: f.map(e => v[e]), uv: [[a[0], r[1]], [a[1], r[1]], [a[1], r[3]], [a[0], r[3]]], t: tex, light: 0.72 - n[1] * 0.22 - n[2] * 0.06 + Math.abs(n[0]) * -0.05 }); });
+		out.push({ v: f.map(e => v[e]), uv: [[a[0], r[1]], [a[1], r[1]], [a[1], r[3]], [a[0], r[3]]].map(q => q.map(e => e * (tex.k || 1))), t: tex, light: 0.72 - n[1] * 0.22 - n[2] * 0.06 + Math.abs(n[0]) * -0.05 }); });
 }
 BODIES.wolf = DOG;
 const Q = +(process.argv[6] || 1), cw = 300 * Q, ch = 270 * Q, VIEWS = [['stand', 0, 0], ['stand', H, 0.06], ['stand', Math.PI, 0.15], ['alt', 0.65, 0.35], ['alt', -2.4, 0.4]], rows = [];
 for (const who of WHO.split(',')) for (const id of WEAR.split(',')) rows.push([who, id]);
 const W = cw * VIEWS.length, HH = ch * rows.length, img = Buffer.alloc(W * HH * 4, 255); for (let i = 0; i < img.length; i += 4) { img[i] = 172; img[i + 1] = 202; img[i + 2] = 240; }
-const show = id => id.split(':');
+
 rows.forEach(([who, id], r) => {
 	if (who === 'player') { // in the suit itself
 		const s = PNG.read(`src/main/resources/assets/projecthero/textures/armor/${id}.png`), g = PNG.read(`src/main/resources/assets/projecthero/textures/armor/${id}_glowmask.png`), px = Buffer.from(s.px), gl = Buffer.from(g.px);
@@ -53,7 +53,7 @@ rows.forEach(([who, id], r) => {
 			render(img, W, c * cw, r * ch, cw, ch, q, [yaw, pitch], 6.6 * Q, [0, 8, 0]); });
 		return;
 	}
-	const [kind, body = who] = show(who), B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id] || 'mark_vii'), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl };
+	const [kind, body = who] = [who], B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id.split(':')[0]] || 'mark_vii', +(id.split(':')[1] || 0)), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl, k: a.T / B.tex };
 	const coat = PNG.read(path.join(TEX, m.tex)); const van = { W: coat.W, H: coat.H, px: coat.px };
 	if (r === 0 || rows[r - 1][0] !== who) console.log(who, B.plates.length, 'plates, texture to row', used, 'of', a.T);
 	VIEWS.forEach(([pose, yaw, pitch], c) => {

@@ -64,7 +64,7 @@ box('EMITTER', 'EMITTER', 'pod', -0.7, -1.15, -1.35, 0.7, 0.15, 0.95, 'main');
 box('EMITTER', 'EMITTER', 'lens', -0.45, -0.95, -1.65, 0.45, -0.05, -1.25, 'lens');
 
 // ---- packed and painted like every other pet's (petarmor/skin.js: out of the suit's own skin)
-const { pack, paint, SUITS } = require('./petarmor/paint.js');
+const { pack, paint, SUITS, STAGES } = require('./petarmor/paint.js');
 const DOG = { name: 'wolf', tex: T, turned: ['MANE', 'BODY'], cx: { HEAD: 1, MANE: 1, LEG: 1, TAIL: 1 }, emitter: { bone: 'MANE', at: [-3.2, -4.9, 0.4], size: 1 }, plates: B.map(b => {
 	const t = b.bone === 'MANE' || b.bone === 'BODY'; // the way it stands: y down, z back
 	return { bone: b.bone, part: b.part, name: b.name.replace(/_[rl]$/, ''), m: b.m, limb: -1, x0: b.x0, x1: b.x1, y0: t ? -b.z1 : b.y0, y1: t ? -b.z0 : b.y1, z0: t ? b.y0 : b.z0, z1: t ? b.y1 : b.z1 };
@@ -74,7 +74,7 @@ if (require.main !== module) return;
 console.log('packed to row', pack(DOG), 'of', T);
 DOG.plates.forEach((q, i) => Object.assign(B[i], { u: q.u, v: q.v, w: q.w, h: q.h, d: q.d }));
 fs.mkdirSync(RES, { recursive: true });
-for (const id of Object.keys(SUITS)) { const { px, gl } = paint(DOG, id); PNG.write(`${RES}/${id}.png`, T, T, px); PNG.write(`${RES}/${id}_glow.png`, T, T, gl); }
+for (const id of Object.keys(SUITS)) [0, ...STAGES].forEach((tier, n) => { const { T: size, px, gl } = paint(DOG, id, tier), at = `${RES}/${id}${n ? '_hurt' + n : ''}`; PNG.write(`${at}.png`, size, size, px); PNG.write(`${at}_glow.png`, size, size, gl); });
 
 // ---- the client's table
 const f = n => (Math.round(n * 100) / 100) + 'f';

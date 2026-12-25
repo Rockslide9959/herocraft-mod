@@ -9,8 +9,8 @@ const wrap = (q, n) => { q = ((q % (2 * n)) + 2 * n) % (2 * n); return q < n ? q
 
 function skin(id) {
 	const s = PNG.read(ARMOR + id + '.png'), g = PNG.read(ARMOR + id + '_glowmask.png');
-	const raw = (x, y) => { const i = (y * 64 + x) * 4; return s.px[i + 3] > 100 ? { c: [s.px[i], s.px[i + 1], s.px[i + 2]], g: g.px[i + 3] > 20 && lum([g.px[i], g.px[i + 1], g.px[i + 2]]) > 20 ? [g.px[i], g.px[i + 1], g.px[i + 2]] : null } : null; };
-	const over = (x, y, dx, dy) => raw(x + dx, y + dy) || raw(x, y) || { c: [0, 0, 0], g: null };
+	const raw = (x, y) => { const i = (y * 64 + x) * 4; return s.px[i + 3] > 100 ? { c: [s.px[i], s.px[i + 1], s.px[i + 2]], g: g.px[i + 3] > 20 && lum([g.px[i], g.px[i + 1], g.px[i + 2]]) > 20 ? [g.px[i], g.px[i + 1], g.px[i + 2]] : null, at: [x, y] } : null; };
+	const over = (x, y, dx, dy) => { const top = raw(x + dx, y + dy), low = raw(x, y); return top ? { ...top, low } : low || { c: [0, 0, 0], g: null }; };
 	const K = {
 		id,
 		face: (x, y) => raw(56 + clamp(x, 0, 7), clamp(y, 0, 7)) || over(8 + clamp(x, 0, 7), 8 + clamp(y, 0, 7), 32, 0),
@@ -113,8 +113,17 @@ function pick(K, body, H, b, dir, sideLeft, X, Y, Z) {
 	return K.torso(backC, row);
 }
 
-function paint(body, id) {
-	const K = skin(id), T = body.tex, px = Buffer.alloc(T * T * 4), gl = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
+/** The suit's own battle damage (textures/armor/damage: its skin twice as fine, tiers 1-9 under each other). */
+const atlases = {};
+function damage(id, tier) {
+	const [base, glow, hot] = ['', '_glow', '_hot'].map(n => atlases[id + n] || (atlases[id + n] = PNG.read(`${ARMOR}damage/${id}${n}.png`)));
+	const read = (im, x, y) => { const i = (((tier - 1) * 128 + y) * im.W + x) * 4; return im.px[i + 3] > 40 ? [im.px[i], im.px[i + 1], im.px[i + 2]] : null; };
+	return (q, x, y) => { for (let l = q; l && l.at; l = l.low) { const X = l.at[0] * 2 + x, Y = l.at[1] * 2 + y, c = read(base, X, Y); if (c) return { c, g: read(glow, X, Y), hot: read(hot, X, Y) }; } return null; };
+}
+
+/** tier 0: the clean suit; else twice as fine, with that tier's damage. */
+function paint(body, id, tier = 0) {
+	const K = skin(id), n = tier ? 2 : 1, T = body.tex * n, hurt = tier ? damage(id, tier) : null, px = Buffer.alloc(T * T * 4), gl = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
 	const H = Object.fromEntries(['helm', 'face', 'chest', 'reactor'].map(n => [n, body.plates.find(b => b.name === n)]));
 	const put = (buf, [x, y], c) => { const i = (y * T + x) * 4; for (let e = 0; e < 3; e++) buf[i + e] = clamp(Math.round(c[e]), 0, 255); buf[i + 3] = 255; };
 	const MAIN = b => b.part === 'EMITTER' || b.part === 'HELMET' || b.bone === 'LEG' || b.part === 'COLLAR' || b.part === 'TAIL' ? null : b.part === 'FACE' ? b.name === 'face' ? 'front' : null : b.part === 'CHEST' ? body.reactorDown ? 'down' : 'front'
@@ -129,8 +138,12 @@ function paint(body, id) {
 			if (q && q.g && b.part === 'COLLAR') for (let n = 1; q.g && n < 8; n++) q = pick(K, body, H, b, shown ? dir : main, F.left, X, Y + n, Z + n); // no second reactor on the neck
 			if (q && q.g && b.part === 'COLLAR') q = null;
 			if (!q) { const n = b.m === 'ribs' ? dir === 'side' && !body.wings ? Z : Y : -1; c = n < 0 ? K.dark[1] : K.dark[n % 2 ? 3 : 0]; q = { c }; }
-			c = q.c; if (!shown) c = c.map(e => e * 0.78); else if (/^(spine|crest)/.test(b.name)) c = c.map(e => e * 1.08);
-			put(px, F.at(i, j), c); if (q.g && shown) put(gl, F.at(i, j), q.g.map(e => e * 0.55));
+			const shade = !shown ? 0.78 : /^(spine|crest)/.test(b.name) ? 1.08 : 1, [tx, ty] = F.at(i, j);
+			for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+				const h = hurt ? hurt(q, x, y) || { c: hurt && q.at ? K.dark[3] : q.c.map(e => e * (1 - tier * 0.03)) } : q, to = [tx * n + x, ty * n + y];
+				put(px, to, h.c.map(e => e * shade));
+				const g = h.hot || (shown ? h.g : null); if (g) put(gl, to, g.map(e => e * (h.hot ? 0.8 : 0.55)));
+			}
 		}
 	}
 	return { T, px, gl };

@@ -30,4 +30,4 @@ function faces(b) {
 		f('maxX', 'side', h, d, (i, j) => [d - 1 - j, i]), f('minY', 'front', w, d, (i, j) => [i, j]), f('maxY', 'back', w, d, (i, j) => [i, j])];
 }
 
-module.exports = { SUITS: Object.fromEntries(SKIN.IDS.map(i => [i, i])), pack, paint: (body, id) => SKIN.paint(body, id), faces };
+module.exports = { SUITS: Object.fromEntries(SKIN.IDS.map(i => [i, i])), pack, paint: SKIN.paint, STAGES: [3, 6, 9], faces };

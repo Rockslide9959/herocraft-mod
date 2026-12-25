@@ -73,7 +73,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 			rigged = getParentModel();
 			rig = PetArmorRig.of(kind, rigged);
 		}
-		ResourceLocation[] tex = textures(suit.suitId());
+		ResourceLocation[] tex = textures(suit.suitId() + WolfArmorClient.hurt(suit));
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), pet, suit, light, partialTick, false);
 		if (PetFlightClient.burning(pet)) {
 			nozzles(pose, pet);
