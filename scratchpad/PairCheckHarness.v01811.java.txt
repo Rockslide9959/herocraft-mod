@@ -1,0 +1,289 @@
+// TEMP-HARNESS copy (v0.18.11): two real clients. Pilot opens its world to LAN, Watcher joins; Shazam's hood on a family member and in both
+// inventory screens, then Moon Knight's suit-up as the Watcher sees it.   bash scratchpad/pair/pair.sh <out dir>   (installs, runs, removes)
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+
+import com.projecthero.mod.hero.PowerGrants;
+import com.projecthero.mod.moonknight.MoonKnight;
+import com.projecthero.mod.shazam.Shazam;
+import com.projecthero.mod.shazam.ShazamFamily;
+import com.projecthero.mod.shazam.ShazamHood;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). */
+public final class PairCheckHarness implements ClientModInitializer {
+	private static final boolean WATCH = Boolean.getBoolean("pair.watch");
+	private static final Path CUES = Path.of(System.getProperty("pair.cues", "none"));
+	private static final File OUT = new File(System.getProperty("pair.out", "."));
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	private static boolean made;
+	private static int wait, t, start, read, recN;
+	private static File rec;
+	private static BlockPos base;
+
+	@Override
+	public void onInitializeClient() {
+		if (System.getProperty("pair.cues") == null) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(PairCheckHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(300_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "pair-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!WATCH && !made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+				made = true;
+				mc.execute(PairCheckHarness::world);
+			}
+			return;
+		}
+		if (++t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 480);
+			mc.options.framerateLimit().set(60);
+			mc.options.fov().set(60);
+			mc.options.bobView().set(false);
+			mc.options.hideGui = true;
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+		}
+		if (WATCH) {
+			try {
+				List<String> all = Files.exists(CUES) ? Files.readAllLines(CUES) : List.of();
+				while (read < all.size()) {
+					act(mc, all.get(read++));
+				}
+			} catch (java.io.IOException e) {
+				read += 0; // being written: next tick
+			}
+		} else {
+			host(mc);
+		}
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%05d.png", recN++), mc.getMainRenderTarget(), m -> { });
+		}
+	}
+
+	/** What either client can be told to do. */
+	private static void act(Minecraft mc, String cue) {
+		String[] c = cue.trim().split(" ");
+		switch (c[0]) {
+			case "shot" -> Screenshot.grab(OUT, c[1] + ".png", mc.getMainRenderTarget(), m -> { });
+			case "rec" -> {
+				rec = new File(OUT, c[1]);
+				rec.mkdirs();
+				recN = 0;
+			}
+			case "stop" -> rec = null;
+			case "down" -> press(mc, c[1].charAt(0), 1);
+			case "up" -> press(mc, c[1].charAt(0), 0);
+			case "inv" -> mc.setScreen(new InventoryScreen(mc.player));
+			case "close" -> mc.setScreen(null);
+			case "sneak" -> mc.options.keyShift.setDown(c[1].equals("on"));
+			case "quit" -> new Thread(() -> {
+				try {
+					Thread.sleep(WATCH ? 2500 : 4500);
+				} catch (InterruptedException e) {
+					return;
+				}
+				Runtime.getRuntime().halt(0);
+			}).start();
+			default -> { }
+		}
+	}
+
+	private static void press(Minecraft mc, int key, int action) {
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), key, GLFW.glfwGetKeyScancode(key), action, 0);
+	}
+
+	private static void cue(String s) {
+		try {
+			Files.writeString(CUES, s + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		} catch (java.io.IOException e) {
+			e.printStackTrace();
+		}
+	}
+
+	private static void at(int when, Runnable r) {
+		AT.computeIfAbsent(when, k -> new ArrayList<>()).add(r);
+	}
+
+	/** Server side, with (pilot, watcher). */
+	private static void both(BiConsumer<ServerPlayer, ServerPlayer> fn) {
+		var srv = Minecraft.getInstance().getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				var l = srv.getPlayerList();
+				fn.accept(l.getPlayerByName("Pilot"), l.getPlayerByName("Watcher"));
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] error: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void put(ServerPlayer p, double z, float yaw, float pitch) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5 + z, yaw, pitch);
+	}
+
+	private static void say(ServerPlayer p, String c) {
+		p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack(), c);
+	}
+
+	private static void host(Minecraft mc) {
+		if (t == 60) {
+			both((p, w) -> {
+				base = p.blockPosition();
+				p.serverLevel().setDayTime(3500L);
+				p.server.setUsesAuthentication(false);
+				System.out.println("[HARNESS] open=" + ((IntegratedServer) p.server).publishServer(GameType.SURVIVAL, true, 25633));
+			});
+		}
+		if (mc.getSingleplayerServer() == null || start == 0 && mc.getSingleplayerServer().getPlayerCount() < 2) {
+			return;
+		}
+		if (start == 0) {
+			start = t + 80;
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(t - start);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+
+	private static void plan(Minecraft mc) {
+		at(0, () -> both((p, w) -> {
+			for (ServerPlayer o : List.of(p, w)) {
+				o.getInventory().clearContent();
+			}
+			put(p, 0, 180f, 0f);
+			put(w, -2.1, 0f, 0f);
+			System.out.println("[HARNESS] " + PowerGrants.grantHero(p, "shazam", true));
+			say(p, "squad create Pair");
+			say(p, "squad invite Watcher");
+		}));
+		at(10, () -> both((p, w) -> say(w, "squad accept")));
+		at(20, () -> both((p, w) -> System.out.println("[HARNESS] champion " + Shazam.speak(p))));
+		at(60, () -> both((p, w) -> System.out.println("[HARNESS] shared " + ShazamFamily.share(p, w))));
+		at(70, () -> both((p, w) -> System.out.println("[HARNESS] member " + Shazam.speak(w))));
+		at(185, () -> both((p, w) -> {
+			put(p, 0, 180f, 0f);
+			put(w, -2.1, 0f, 0f);
+		}));
+		at(190, () -> {
+			press(mc, 'N', 1);
+			cue("down N");
+		});
+		at(192, () -> {
+			press(mc, 'N', 0);
+			cue("up N");
+		});
+		at(205, () -> both((p, w) -> System.out.println("[HARNESS] hood champion " + ShazamHood.up(p) + ", member " + ShazamHood.up(w) + ", family " + Shazam.isFamily(w))));
+		at(210, () -> {
+			act(mc, "shot family_front");
+			cue("shot champion_front");
+			both((p, w) -> put(w, -2.1, 215f, 0f));
+		});
+		at(230, () -> {
+			act(mc, "shot family_back");
+			cue("sneak on");
+			both((p, w) -> put(w, -2.1, 35f, 0f));
+		});
+		at(250, () -> {
+			act(mc, "shot family_sneak");
+			cue("sneak off");
+			act(mc, "inv");
+			cue("inv");
+		});
+		at(270, () -> {
+			act(mc, "shot champion_inventory");
+			cue("shot family_inventory");
+		});
+		at(275, () -> {
+			act(mc, "close");
+			cue("close");
+		});
+		at(280, () -> both((p, w) -> {
+			PowerGrants.revokeHeroTier(p, "shazam");
+			System.out.println("[HARNESS] member after the champion lost it: hood " + ShazamHood.up(w) + ", transformed " + Shazam.transformed(w));
+		}));
+		at(400, () -> both((p, w) -> System.out.println("[HARNESS] " + PowerGrants.grantHero(p, "moon_knight", true))));
+		int s = 430;
+		for (String take : System.getProperty("pair.takes", "marc_front,marc_back,steven_front,jake_front").split(",")) {
+			int alter = take.startsWith("steven") ? 1 : take.startsWith("jake") ? 2 : 0;
+			boolean back = take.endsWith("back");
+			at(s, () -> both((p, w) -> {
+				var c = MoonKnight.state(p).copy();
+				c.alter = alter;
+				MoonKnight.saveState(p, c);
+				p.setHealth(p.getMaxHealth());
+				put(p, 0, 180f, 0f);
+				put(w, back ? 3.4 : -3.4, back ? 180f : 0f, 12f);
+			}));
+			at(s + 20, () -> cue("rec " + take));
+			at(s + 24, () -> press(mc, 'H', 1));
+			at(s + 26, () -> press(mc, 'H', 0));
+			at(s + 100, () -> both((p, w) -> System.out.println("[HARNESS] " + take + " suited " + MoonKnight.isTransformed(p))));
+			at(s + 104, () -> press(mc, 'H', 1));
+			at(s + 106, () -> press(mc, 'H', 0));
+			at(s + 155, () -> both((p, w) -> System.out.println("[HARNESS] " + take + " off again " + !MoonKnight.isTransformed(p))));
+			at(s + 160, () -> cue("stop"));
+			s += 165;
+		}
+		at(s + 5, () -> {
+			System.out.println("[HARNESS] done");
+			cue("quit");
+			act(mc, "quit");
+		});
+	}
+
+	private static void world() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("PAIR_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+}
