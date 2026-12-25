@@ -141,6 +141,8 @@ const SUITS = [
 	{ src: 'mark_12_stealth', set: 'mark_12', palms: true, anywhere: true, glow: 'ember', flatten: true, geo: false },
 	{ src: 'mark_vii_deepspace', set: 'mark_14', palms: true, recolour: 'starbound', geo: false },
 	{ src: 'mark_15_model37', set: 'mark_15', palms: true, anywhere: true, glow: 'cyan', flatten: true, geo: false },
+	// Mk XV Hulkbuster V2: 'Hulkbuster' by Duvain Feynorim, https://www.planetminecraft.com/skin/hulkbuster-4269320/ (used as it is)
+	{ src: 'hulkbuster_2', set: 'hulkbuster_2', palms: true, anywhere: true, glow: 'hulkbuster', geo: false },
 ];
 const onlyArg = process.argv.indexOf('--only');
 const ONLY = onlyArg >= 0 ? new Set(process.argv[onlyArg + 1].split(',')) : null;
@@ -241,6 +243,7 @@ const PALM_PINK = [255, 120, 150, 255]; // v0.17.7 (user): Mk IX palms in the sk
 
 // v0.18.11 Era III lights: the Sentinel's and Legion Command's cyan-white ones, the Wraith's red ones (its half-clear eye glaze included)
 const cyanLight = ([r, g, b, a]) => a > 0 && b >= 235 && g >= 200 && b > r;
+const hulkbusterLight = ([r, g, b, a]) => a > 0 && r > 120 && g > 195 && b > 200 && g - r > 12; // eyes, reactor, knees, back lights
 const emberLight = ([r, g, b, a]) => a > 0 && r >= 200 && g < 150 && b < 160;
 const PALM_AMBER = [255, 160, 64, 255];
 
@@ -289,7 +292,7 @@ function glowmask(t, palms, kind, only, anywhere) {
 	for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
 		const c = t.get(x, y);
 		const inArea = anywhere ? used(x, y) : areas.some(r => inRect(x, y, r));
-		const lit = only ? only.has(x + ',' + y) : inArea && (red ? redLight(c) : ember ? emberLight(c) : cyan ? cyanLight(c) : (lava || pink) ? lavaLight(c) : bright(c));
+		const lit = only ? only.has(x + ',' + y) : inArea && (red ? redLight(c) : ember ? emberLight(c) : cyan ? cyanLight(c) : kind === 'hulkbuster' ? hulkbusterLight(c) : (lava || pink) ? lavaLight(c) : bright(c));
 		if (lit) { g.set(x, y, lava ? lavaColour(c).concat([255]) : ember ? [255, 52, 58, 255] : [c[0], c[1], c[2], 255]); n++; }
 	}
 	if (palms) for (const [u, v] of PALMS) for (let y = 1; y < 3; y++) for (let x = 1; x < 3; x++) { g.set(u + x, v + y, red || ember ? PALM_RED : amber ? PALM_AMBER : lava ? PALM_LAVA : pink ? PALM_PINK : PALM_WHITE); n++; }

@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves;
 import com.projecthero.mod.ironman.ability.era1.EraThreeCommon;
+import com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster;
 import com.projecthero.mod.ironman.ability.era1.EraThreeLegion;
 import com.projecthero.mod.ironman.ability.era1.EraThreeSentinel;
 import com.projecthero.mod.ironman.ability.era1.EraThreeStarbound;
@@ -201,7 +202,8 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_shock_darts", Items.SPECTRAL_ARROW), java.util.Map.entry("imw_decoy_drone", Items.PLAYER_HEAD),
 				java.util.Map.entry("imw_gravity_well", Items.HEART_OF_THE_SEA), java.util.Map.entry("imw_solar_flare", Items.SUNFLOWER),
 				java.util.Map.entry("imw_meteor_shot", Items.FIRE_CHARGE), java.util.Map.entry("imw_drone_swarm", Items.HONEYCOMB),
-				java.util.Map.entry("imw_airstrike", Items.TNT));
+				java.util.Map.entry("imw_airstrike", Items.TNT), java.util.Map.entry("imw_jackhammer_arm", Items.IRON_PICKAXE),
+				java.util.Map.entry("imw_containment_cage", Items.TRIAL_SPAWNER), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
 			en(tap(w.id(), w.cooldown(), w.damage(), icons.get(w.id())), w.energy());
 		}
@@ -413,6 +415,16 @@ public final class IronManComicKit {
 						en(tap(EraThreeLegion.TRADE_ID, EraThreeLegion.TRADE_COOLDOWN_TICKS, 0f, Items.ENDER_PEARL), EraThreeLegion.TRADE_ENERGY)),
 				armouryZ("mark_15"), armouryV("mark_15"),
 				reg(new Move(EraThreeLegion.C_ID, Input.HOLD, 0, 0f, Items.GOLDEN_HELMET, EraThreeLegion.C_ID)));
+
+		// MK XV HULKBUSTER V2 (hulkbuster_2): G Piledriver / Wrecking Ball, X Freight Train / Fault Line, C tap Broadside / hold Reactor Overload
+		en(tap(EraThreeHulkbuster.OVERLOAD_ID, EraThreeCommon.OVERLOAD_COOLDOWN_TICKS, 0f, Items.REDSTONE_BLOCK), EraThreeCommon.OVERLOAD_ENERGY);
+		kit6("hulkbuster_2", armouryR("hulkbuster_2"),
+				key(en(tap(EraThreeHulkbuster.PILE_ID, EraThreeHulkbuster.PILE_COOLDOWN_TICKS, EraThreeHulkbuster.PILE_DAMAGE, Items.PISTON), EraThreeHulkbuster.PILE_ENERGY),
+						en(tap(EraThreeHulkbuster.BALL_ID, EraThreeHulkbuster.BALL_COOLDOWN_TICKS, EraThreeHulkbuster.BALL_DAMAGE, Items.CHAIN), EraThreeHulkbuster.BALL_ENERGY)),
+				key(en(tap(EraThreeHulkbuster.TRAIN_ID, EraThreeHulkbuster.TRAIN_COOLDOWN_TICKS, EraThreeHulkbuster.TRAIN_DAMAGE, Items.MINECART), EraThreeHulkbuster.TRAIN_ENERGY),
+						en(tap(EraThreeHulkbuster.FAULT_ID, EraThreeHulkbuster.FAULT_COOLDOWN_TICKS, EraThreeHulkbuster.FAULT_DAMAGE, Items.CRACKED_STONE_BRICKS), EraThreeHulkbuster.FAULT_ENERGY)),
+				armouryZ("hulkbuster_2"), armouryV("hulkbuster_2"),
+				reg(new Move(EraThreeHulkbuster.C_ID, Input.HOLD, 0, 0f, Items.NETHERITE_BLOCK, EraThreeHulkbuster.C_ID)));
 
 		// HULKBUSTER I (mark_8): v0.17.7 (user-approved) its own moveset -- EraTwoHulkbusterMoves (every number a named constant there; the
 		// damage numbers are placeholders for the user to tune). R Palm Repulsor / hold Palm Cannon, G Hammer Combo (a HOLD key: holding a

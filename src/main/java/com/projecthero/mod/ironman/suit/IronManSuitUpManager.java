@@ -95,6 +95,9 @@ public final class IronManSuitUpManager {
 		if (inTransition(player)) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && hasAllFourPieces(player, suitId) && quickEquip(player, suitId)) {
+			return true; // v0.18.11: the Hulkbuster V2 always goes on its own way
+		}
 		// v0.16.7 (user): an Era I suit goes on only in a Stark Gantry (its arms fit it with receivePart directly)
 		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId) || EmergencyExit.refuses(player, suitId)) {
 			return false; // v0.18.11: nor a suit at 0 integrity
@@ -168,6 +171,11 @@ public final class IronManSuitUpManager {
 					Component.translatable(suit.nameKey())), true);
 			return false;
 		}
+		boolean giant = com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && hasAllFourPieces(player, suitId);
+		if (giant && com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.room(player) == null) {
+			com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.noRoom(player); // v0.18.11: nothing is touched
+			return true;
+		}
 		int[] at = new int[4];
 		int found = 0;
 		for (int bit = 0; bit < 4; bit++) {
@@ -192,10 +200,14 @@ public final class IronManSuitUpManager {
 		for (int bit = 0; bit < 4; bit++) {
 			if (at[bit] >= 0) {
 				ItemStack piece = player.getInventory().getItem(at[bit]).split(1);
-				if (!receivePart(player, piece, false)) {
+				if (!(giant ? wearClosed(player, piece) : receivePart(player, piece, false))) {
 					giveBack(player, piece);
 				}
 			}
+		}
+		if (giant && com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startUp(player)) {
+			player.containerMenu.broadcastChanges();
+			return true; // v0.18.11: the pieces are worn, now they are seen flying in and closing round the pilot
 		}
 		net.minecraft.server.level.ServerLevel level = player.serverLevel();
 		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
@@ -281,6 +293,10 @@ public final class IronManSuitUpManager {
 		// v0.15.15, explicit user request: the Mark 1 is pulled off by hand (IronManSuitRemoval); v0.15.19: Marks 2-7 are
 		// unbuilt off the body by hand the same way (wrench in place of the hammer); the Mark 8 and later keep the
 		// reverse build
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId) && mask == 0xF) {
+			com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.startDown(player); // v0.18.11: its suit-up in reverse; the pieces are stored at the end
+			return true;
+		}
 		int removal = IronManSuitRemoval.kindFor(suitId);
 		if (removal >= 0) {
 			IronManSuitRemoval.start(player, suit, removal, mask);
@@ -616,6 +632,17 @@ public final class IronManSuitUpManager {
 		}
 	}
 
+	/** v0.18.11: the worn {@code suitId} piece of that slot, with its charge, into the main inventory (or at the feet if it has filled up). */
+	public static void storeWorn(ServerPlayer player, String suitId, EquipmentSlot slot) {
+		if (!IronManArmor.isPieceWorn(player, slot, suitId)) {
+			return;
+		}
+		ItemStack out = player.getItemBySlot(slot).copy();
+		IronManEnergy.stampStack(out, IronManEnergy.energy(player, suitId), IronManEnergy.integrity(player, suitId));
+		player.setItemSlot(slot, ItemStack.EMPTY);
+		giveBack(player, out);
+	}
+
 	/** Suit-up: the real stack for this slot, out of the inventory. EMPTY if it is gone. */
 	private static ItemStack takeForSuitUp(ServerPlayer player, TonyStarkState s, EquipmentSlot slot) {
 		int idx = findInInventory(player, s.transitionSuit, typeOf(slot));
@@ -731,7 +758,7 @@ public final class IronManSuitUpManager {
 	// ---------------- helpers ----------------
 
 	public static boolean inTransition(ServerPlayer player) {
-		return !TonyStark.state(player).transitionSuit.isEmpty();
+		return !TonyStark.state(player).transitionSuit.isEmpty() || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player);
 	}
 
 	/**
@@ -740,7 +767,7 @@ public final class IronManSuitUpManager {
 	 */
 	public static boolean assembling(ServerPlayer player) {
 		TonyStarkState s = TonyStark.state(player);
-		return !s.transitionSuit.isEmpty() && s.transitionUp;
+		return !s.transitionSuit.isEmpty() && s.transitionUp || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player);
 	}
 
 	/** {@link #assembling}, telling the player so (action bar) when {@code notify}. */

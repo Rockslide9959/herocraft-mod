@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 public final class IronManSkinSuits {
 	/** The suits on the skin-tight PMC skins. */
 	public static final Set<String> SETS = Set.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9",
-			"mark_11", "mark_12", "mark_14", "mark_15"); // v0.18.11: + Era III
+			"mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2"); // v0.18.11: + Era III
 	/** The suit drawn translucent: the Mk IV Hydro's glass dome. */
 	public static final String GLASS_HELMET = "mark_4";
 

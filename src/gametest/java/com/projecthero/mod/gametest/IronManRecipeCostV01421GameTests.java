@@ -130,6 +130,7 @@ public class IronManRecipeCostV01421GameTests implements FabricGameTest {
 			// v0.15.9: the Mark 8 is deliberately the priciest suit (user decision) -- capped a little higher
 			// v0.16.7 (user) Era II: the Mk IX Inferno sits between the Mk VIII Space and the Hulkbuster, so it shares the higher cap
 			double cap = "mark_8".equals(suit) || "mark_9".equals(suit) ? 185
+					: com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suit) ? 290 // the Hulkbuster V2, last and priciest
 					: com.projecthero.mod.ironman.suit.EraThree.is(suit) ? 270 : 160; // v0.18.11: Era III costs a netherite ingot and an echo shard more (the Mk XV: four AI Cores)
 			helper.assertTrue(cost < cap, suit + " raw cost " + cost + " should be about half the old ~260");
 			previous = cost;

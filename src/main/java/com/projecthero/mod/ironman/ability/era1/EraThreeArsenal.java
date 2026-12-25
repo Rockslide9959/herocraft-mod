@@ -109,6 +109,9 @@ public final class EraThreeArsenal {
 		put(ArmourySpec.W_SOLAR_FLARE, FLARE_ENERGY, FLARE_COOLDOWN_TICKS, FLARE_DAMAGE, EraThreeArsenal::solarFlare);
 		put(ArmourySpec.W_METEOR, METEOR_ENERGY, METEOR_COOLDOWN_TICKS, METEOR_DAMAGE_MAX, EraThreeArsenal::meteor);
 		put(ArmourySpec.W_SWARM, SWARM_ENERGY, SWARM_COOLDOWN_TICKS, SWARM_DAMAGE, EraThreeArsenal::swarm);
+		put(ArmourySpec.W_JACKHAMMER, EraThreeHulkbuster.JACK_ENERGY, EraThreeHulkbuster.JACK_COOLDOWN_TICKS, EraThreeHulkbuster.JACK_DAMAGE, EraThreeHulkbuster::jackhammer);
+		put(ArmourySpec.W_CONTAINMENT, EraThreeHulkbuster.CAGE_ENERGY, EraThreeHulkbuster.CAGE_COOLDOWN_TICKS, EraThreeHulkbuster.CAGE_DAMAGE, EraThreeHulkbuster::containmentCage);
+		put(ArmourySpec.W_VERONICA, EraThreeHulkbuster.DROP_ENERGY, EraThreeHulkbuster.DROP_COOLDOWN_TICKS, EraThreeHulkbuster.DROP_DAMAGE, EraThreeHulkbuster::veronicaDrop);
 		put(ArmourySpec.W_AIRSTRIKE, STRIKE_ENERGY, STRIKE_COOLDOWN_TICKS, STRIKE_DAMAGE, EraThreeArsenal::airstrike);
 	}
 

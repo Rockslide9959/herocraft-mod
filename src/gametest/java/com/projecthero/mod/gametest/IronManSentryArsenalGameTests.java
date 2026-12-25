@@ -42,7 +42,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 (user): ten wheel weapons on each Sentry Age suit: the lists, the Sentinel's barriers and their costs, and the eight new weapons. */
 public class IronManSentryArsenalGameTests implements FabricGameTest {
-	private static final List<String> SUITS = List.of(EraThree.SENTINEL, EraThree.WRAITH, EraThree.STARBOUND, EraThree.LEGION);
+	private static final List<String> SUITS = List.of(EraThree.SENTINEL, EraThree.WRAITH, EraThree.STARBOUND, EraThree.LEGION, EraThree.HULKBUSTER);
 
 	private static float fire(ServerPlayer p, String suit, String weapon) {
 		float was = IronManEnergy.energy(p, suit);

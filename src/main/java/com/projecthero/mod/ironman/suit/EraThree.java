@@ -29,6 +29,10 @@ public final class EraThree {
 	public static final String STARBOUND = "mark_14";
 	/** Shown Mk XIV. (Shown Mk XV is the Hulkbuster V2, a suit with an id of its own.) */
 	public static final String LEGION = "mark_15";
+	/** Shown Mk XV: the Hulkbuster V2 (docs/HULKBUSTER_V2.md). Its id is its own: never mark_13 or a second mark_15. */
+	public static final String HULKBUSTER = "hulkbuster_2";
+	/** A player at twice the size: 3.75 blocks tall. The pilot inside stays normal size. */
+	public static final float HULKBUSTER_SCALE = 2.0f;
 
 	/** How a suit behaves in Sentry Mode. Ranges in blocks, times in ticks. {@code rocketTicks} 0 = it has no rockets. */
 	public record SentryDef(double stayRange, float repulsor, int repulsorTicks, float rocket, int rocketTicks) {
@@ -53,6 +57,8 @@ public final class EraThree {
 				new SentryDef(48.0, 22f, 40, 0f, 0)));
 		put(new Def(LEGION, 14, 5, LEGION, new int[] { 5, 9, 8, 5 }, 5.0f, 2, 1800f, 2400f, 3.5f, 9f,
 				new SentryDef(24.0, 20f, 30, 0f, 0)));
+		put(new Def(HULKBUSTER, 15, 5, HULKBUSTER, new int[] { 5, 10, 9, 6 }, 6.0f, 2, 2600f, 2800f, 3.0f, 26f,
+				new SentryDef(20.0, 24f, 40, 0f, 0)));
 	}
 
 	/** The Era III suit ids in build order. */

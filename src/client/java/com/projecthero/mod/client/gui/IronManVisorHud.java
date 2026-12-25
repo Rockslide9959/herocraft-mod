@@ -384,7 +384,7 @@ public final class IronManVisorHud {
 			p.xRotO = -4f;
 			p.yHeadRot = yaw - 10f;
 			p.yHeadRotO = yaw - 10f;
-			float h = 1.8f; // a fixed frame (a crouch or a flight pose must not zoom the doll)
+			float h = 1.8f * p.getScale(); // a fixed frame (a crouch or a flight pose must not zoom the doll); v0.18.11: the Hulkbuster V2 fits it too
 			float scale = (y1 - y0) * 0.88f / h;
 			float cx = (x0 + x1) / 2f;
 			float cy = (y0 + y1) / 2f + 1f;

@@ -108,6 +108,7 @@ public final class IronManEraOne {
 			EraThreeWraith.init(); // v0.18.11: the Mk XII Wraith
 			EraThreeStarbound.init(); // v0.18.11: the Mk XIII Starbound
 			EraThreeLegion.init(); // v0.18.11: the Mk XIV Legion Command
+			EraThreeHulkbuster.init(); // v0.18.11: the Mk XV Hulkbuster V2
 			IronManArmoury.init(); // v0.17.7 (user): the unified kit shared by the Mk 2, 3, 6, 7, 8 and 9
 			ArmouryMelee.init(); // v0.17.7 (user): the unified kit's new close-combat moves
 		}
@@ -122,6 +123,7 @@ public final class IronManEraOne {
 		EraTwoMk8Moves.initialize(); // v0.17.7 (user): the Mk VIII Space (beams, wheel weapons, mines, flares, strikes)
 		EraTwoMk9Moves.initialize(); // v0.17.7 (user): the Mk IX Inferno (Heat, stream, bombs, burning patches, the Nova)
 		EraTwoHulkbusterMoves.initialize(); // v0.17.7 (user-approved): the Hulkbuster (grab, charge, slam, beam, stomps)
+		EraThreeHulkbuster.initialize(); // v0.18.11: the Mk XV Hulkbuster V2 (running moves)
 		EraThreeSentinel.initialize(); // v0.18.11: the Mk XI Sentinel (charge, leap, taunt, the Aegis Dome)
 		com.projecthero.mod.ironman.entity.SentryLend.initialize(); // v0.18.11: suiting up a squad mate
 		com.projecthero.mod.ironman.entity.SentryCatch.initialize(); // v0.18.11: the mid-air catch

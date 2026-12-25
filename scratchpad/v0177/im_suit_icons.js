@@ -37,6 +37,7 @@ const SUITS = [
 	{ item: 'mark_12', tex: 'mark_12', label: 'MK XII' },
 	{ item: 'mark_14', tex: 'mark_14', label: 'MK XIII' },
 	{ item: 'mark_15', tex: 'mark_15', label: 'MK XIV' },
+	{ item: 'hulkbuster_2', tex: 'hulkbuster_2', label: 'MK XV' },
 ].filter(s => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(s.item));
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
 
