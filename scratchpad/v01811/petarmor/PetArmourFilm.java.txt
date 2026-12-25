@@ -247,6 +247,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 			at(t, () -> server(p -> {
 				PETS.values().forEach(Entity::discard);
 				PETS.clear();
+				p.serverLevel().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(Entity::discard);
 				for (int i = 0; i < kinds.length; i++) {
 					LivingEntity e = pet(p, kinds[i], xs[i], -10, false);
 					PETS.put(kinds[i], e);
@@ -275,8 +276,8 @@ public final class PetArmourFilm implements ClientModInitializer {
 						p.connection.teleport(at.x, at.y, at.z, turn, 0f);
 					});
 					Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
-					camPos = b(v == 0 ? 3.7 : 4.2, 1.3, v == 0 ? -4.6 : -4.0);
-					camLook = b(v == 0 ? 3.7 : 4.2, 0.85, -10);
+					camPos = b(v == 0 ? 3.7 : 4.0, 1.5, -2.6);
+					camLook = b(v == 0 ? 3.7 : 4.0, 0.95, -10);
 				});
 				at(when + 5, () -> {
 					var p = Minecraft.getInstance().player;
@@ -543,6 +544,9 @@ public final class PetArmourFilm implements ClientModInitializer {
 				p.getInventory().clearContent();
 				TonyStark.grant(p);
 				p.getInventory().clearContent();
+				var st = TonyStark.state(p).copy();
+				st.mobHighlightOn = false; // no outlines round the pets
+				TonyStark.setState(p, st);
 				base = p.blockPosition();
 			});
 		}
