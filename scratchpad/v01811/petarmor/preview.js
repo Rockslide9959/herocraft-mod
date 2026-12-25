@@ -1,6 +1,6 @@
 // v0.18.11 pet armour on the vanilla models, without a client. node preview.js <vanilla assets/minecraft/textures/entity> <out.png> <body,...> <suit,...>
 'use strict';
-const path = require('path'), PNG = require('../../pnglib.js'), { BODIES } = require('./tables.js'), { SUITS, pack, paint } = require('./paint.js');
+const path = require('path'), PNG = require('../../pnglib.js'), { BODIES } = require('./tables.js'), { DOG } = require('../make_wolf_armor.js'), { SUITS, pack, paint } = require('./paint.js');
 const [, , TEX, OUT, WHO = 'cat,parrot,horse', WEAR = 'mark_vii,mark_11'] = process.argv;
 const M = (a, b) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) o.push(a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c === 3 ? a[r * 4 + 3] : 0)); return o; };
 const T = (x, y, z) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z], S = k => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0];
@@ -38,12 +38,22 @@ function box(out, m, [x0, y0, z0, x1, y1, z1], u, t, w, h, d, tex, mirror) {
 	F.forEach((f, i) => { const r = R[mirror && i === 2 ? 4 : mirror && i === 4 ? 2 : i], n = [0, 1, 2].map(e => m[e * 4] * N[i][0] + m[e * 4 + 1] * N[i][1] + m[e * 4 + 2] * N[i][2]); const a = mirror ? [r[0], r[2]] : [r[2], r[0]];
 		out.push({ v: f.map(e => v[e]), uv: [[a[0], r[1]], [a[1], r[1]], [a[1], r[3]], [a[0], r[3]]], t: tex, light: 0.72 - n[1] * 0.22 - n[2] * 0.06 + Math.abs(n[0]) * -0.05 }); });
 }
-const cw = 300, ch = 270, VIEWS = [['stand', 0, 0], ['stand', H, 0.06], ['stand', Math.PI, 0.15], ['alt', 0.65, 0.35], ['alt', -2.4, 0.4]], rows = [];
+BODIES.wolf = DOG;
+const Q = +(process.argv[6] || 1), cw = 300 * Q, ch = 270 * Q, VIEWS = [['stand', 0, 0], ['stand', H, 0.06], ['stand', Math.PI, 0.15], ['alt', 0.65, 0.35], ['alt', -2.4, 0.4]], rows = [];
 for (const who of WHO.split(',')) for (const id of WEAR.split(',')) rows.push([who, id]);
 const W = cw * VIEWS.length, HH = ch * rows.length, img = Buffer.alloc(W * HH * 4, 255); for (let i = 0; i < img.length; i += 4) { img[i] = 172; img[i + 1] = 202; img[i + 2] = 240; }
 const show = id => id.split(':');
 rows.forEach(([who, id], r) => {
-	const [kind, body = who] = show(MODELS[who].body ? who + ':' + MODELS[who].body : who), B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id] || SUITS.mark_vii), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl };
+	if (who === 'player') { // in the suit itself
+		const s = PNG.read(`src/main/resources/assets/projecthero/textures/armor/${id}.png`), g = PNG.read(`src/main/resources/assets/projecthero/textures/armor/${id}_glowmask.png`), px = Buffer.from(s.px), gl = Buffer.from(g.px);
+		for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const a = (y * 64 + 56 + x) * 4, b = ((8 + y) * 64 + 40 + x) * 4; if (s.px[a + 3] > 100) { s.px.copy(px, b, a, a + 4); g.px.copy(gl, b, a, a + 4); } }
+		const t = { W: 64, H: 64, px, gl };
+		VIEWS.forEach(([pose, yaw, pitch], c) => { const q = []; for (const [u, v, x, y, z, w, h, d, u2, v2, gr] of [[0, 0, -4, -8, -4, 8, 8, 8, 32, 0, 0.5], [16, 16, -4, 0, -2, 8, 12, 4, 16, 32, 0.25], [40, 16, -8, 0, -2, 4, 12, 4, 40, 32, 0.25], [32, 48, 4, 0, -2, 4, 12, 4, 48, 48, 0.25], [0, 16, -4, 12, -2, 4, 12, 4, 0, 32, 0.25], [16, 48, 0, 12, -2, 4, 12, 4, 0, 48, 0.25]])
+			for (const [uu, vv, e] of [[u, v, 0], [u2, v2, gr]]) box(q, T(0, 0, 0), [x - e, y - e, z - e, x + w + e, y + h + e, z + d + e], uu, vv, w, h, d, t);
+			render(img, W, c * cw, r * ch, cw, ch, q, [yaw, pitch], 6.6 * Q, [0, 8, 0]); });
+		return;
+	}
+	const [kind, body = who] = show(who), B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id] || 'mark_vii'), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl };
 	const coat = PNG.read(path.join(TEX, m.tex)); const van = { W: coat.W, H: coat.H, px: coat.px };
 	if (r === 0 || rows[r - 1][0] !== who) console.log(who, B.plates.length, 'plates, texture to row', used, 'of', a.T);
 	VIEWS.forEach(([pose, yaw, pitch], c) => {
@@ -53,9 +63,10 @@ rows.forEach(([who, id], r) => {
 			const l = [b.u, b.v, b.w, b.h, b.d, tex];
 			if (b.bone === 'EMITTER') for (const s of [0, 1]) { const e = B.emitter, X = s ? -e.at[0] : e.at[0], t = B.turned.includes(e.bone), at = t ? [X, e.at[2], -e.at[1]] : [X, e.at[1], e.at[2]], bone = bones[m.map[e.bone]], up = c >= 3;
 				const rx = Math.atan2(bone[9], bone[5]); let mm = M(bone, M(T(...at), RX(up ? -rx : t ? -H : 0))); if (!up) mm = M(mm, M(T(0, 1.15 * e.size, 0), RY(s ? -H : H))); box(quads, mm, b.local, ...l); }
+			else if (b.bone === 'LEG' && b.limb < 0) for (const n of m.map.LEG) box(quads, bones[n], b.local, ...l);
 			else { const names = [].concat(m.map[b.bone]); box(quads, bones[names[b.limb > 0 && names.length > 1 ? b.limb : 0]], b.local, ...l); }
 		}
-		render(img, W, c * cw, r * ch, cw, ch, quads, [yaw, pitch], m.zoom, m.mid);
+		render(img, W, c * cw, r * ch, cw, ch, quads, [yaw, pitch], m.zoom * Q, m.mid);
 	});
 });
 PNG.write(OUT, W, HH, img); console.log('->', OUT);
