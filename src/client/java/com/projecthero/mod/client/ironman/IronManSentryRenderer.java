@@ -42,7 +42,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 
 	@Override
 	protected float getShadowRadius(IronManSentryEntity sentry) {
-		return sentry.away() ? 0f : super.getShadowRadius(sentry);
+		return sentry.away() ? 0f : super.getShadowRadius(sentry) * (DogClimbClient.climbing(sentry) ? DogClimbClient.shadow(sentry) : 1f);
 	}
 
 	@Override
@@ -50,6 +50,10 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			MultiBufferSource buffers, int packedLight) {
 		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.away()) {
 			return;
+		}
+		boolean climbing = DogClimbClient.climbing(sentry);
+		if (climbing && !DogClimbClient.drawing()) {
+			return; // v0.18.11: coming off a dog, drawn after the entities, when the dog's plates are known
 		}
 		if ("mark_8".equals(sentry.suitId())) {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
@@ -65,7 +69,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 				stand.setItemSlot(IronManSentryEntity.SLOTS[i], want.copy());
 			}
 		}
-		float yaw = sentry.getViewYRot(partialTick);
+		float yaw = climbing ? DogClimbClient.yaw() : sentry.getViewYRot(partialTick);
 		boolean powered = sentry.powered();
 		// every limb from the entity's eased pose channels (IronManSentryEntity#animate): no snapping between states
 		stand.setHeadPose(new Rotations(sentry.pose(IronManSentryEntity.P_HEAD_X, partialTick),
@@ -78,8 +82,8 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 				1f + sentry.pose(IronManSentryEntity.P_RLEG_Z, partialTick)));
 		stand.setLeftLegPose(new Rotations(sentry.pose(IronManSentryEntity.P_LLEG_X, partialTick), 0f,
 				-1f + sentry.pose(IronManSentryEntity.P_LLEG_Z, partialTick)));
-		float lean = sentry.pose(IronManSentryEntity.P_LEAN, partialTick);
-		float bob = sentry.pose(IronManSentryEntity.P_BOB, partialTick);
+		float lean = climbing ? 0f : sentry.pose(IronManSentryEntity.P_LEAN, partialTick);
+		float bob = climbing ? 0f : sentry.pose(IronManSentryEntity.P_BOB, partialTick);
 
 		pose.pushPose();
 		float pitch = 0f;
@@ -109,7 +113,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		SentryFrontPlates.begin(sentry, partialTick); // v0.18.11: the front opens
 		IronManSentryClient.dark = !powered;
 		IronManSentryClient.ghost = sentry.isInvisible();
-		IronManSentryClient.flash = sentry.pose(IronManSentryEntity.P_FLASH, partialTick);
+		IronManSentryClient.flash = Math.max(DogClimbClient.flash(), sentry.pose(IronManSentryEntity.P_FLASH, partialTick));
 		IronManBattleDamage.renderingIntegrity = IronManBattleDamage.sentryIntegrity(sentry); // v0.15.15 battle damage
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
@@ -122,7 +126,9 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			dispatcher.setRenderShadow(true);
 			pose.popPose();
 		}
-		super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
+		if (!climbing) {
+			super.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
+		}
 	}
 
 	/** v0.18.11 Mk XII Wraith: only its owner and their squad see the parked, cloaked suit. */

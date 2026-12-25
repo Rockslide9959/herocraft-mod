@@ -69,8 +69,9 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		ReleaseGate.forceForTests(false);
 		try {
 			for (String id : EraThree.SUITS) {
-				h.assertTrue(EraThree.hidden(id) && !IronManItems.visibleMarks().contains(id), id + ": a public install doesn't offer it");
-				h.assertTrue(ReleaseGate.hiddenFeatureItems().stream().anyMatch(s -> s.is(IronManItems.blueprintFor(id))), id + ": JEI hides it there");
+				// 2026-12-25 (user: "make sure nothing is held back"): the Sentry Age is public
+				h.assertTrue(!EraThree.hidden(id) && IronManItems.visibleMarks().contains(id), id + ": a public install offers it");
+				h.assertTrue(ReleaseGate.hiddenFeatureItems().stream().noneMatch(s -> s.is(IronManItems.blueprintFor(id))), id + ": JEI shows it there");
 			}
 		} finally {
 			ReleaseGate.forceForTests(null);

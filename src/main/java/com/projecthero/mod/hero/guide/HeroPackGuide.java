@@ -1412,7 +1412,6 @@ public final class HeroPackGuide {
 				: chapter == viltrumInvasionChapterIndex() ? "projecthero.guide.viltrum_invasion" // v0.18.7 held back
 				: chapter == doctorDoomChapterIndex() ? "projecthero.guide.doctor_doom" // v0.18.7 held back
 				: chapter == astaChapterIndex() ? "projecthero.guide.asta" // v0.18.8 held back
-				: chapter == antManChapterIndex() ? "projecthero.guide.ant_man" // v0.18.11 held back
 				: chapter == luffyChapterIndex() ? "projecthero.guide.luffy" // v0.18.8 held back
 				: chapters != null ? titleKey(chapter) : null;
 		return com.projecthero.mod.hero.ReleaseGate.hidesGuideChapter(key);
@@ -3764,7 +3763,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.ghost_rider", CH_GHOST_RIDER);
 		link(marvel, "projecthero.guide.nova", CH_NOVA);
 		link(marvel, "projecthero.guide.falcon", CH_FALCON); // v0.17.1
-		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power, held back)
+		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power)
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5

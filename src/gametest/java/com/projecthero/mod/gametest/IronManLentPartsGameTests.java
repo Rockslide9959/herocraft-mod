@@ -143,7 +143,7 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 		c.h.assertTrue(c.suit().partsForTests() == -1, "and none in the air");
 	}
 
-	/** On, one part after another, and home again the same way. */
+	/** On, one part after another, and home again: the same way off a friend, climbing off by itself off a dog. */
 	private static void thereAndBack(GameTestHelper h, String suit, boolean dog) {
 		Case c = start(h, suit, dog);
 		int[] last = { 0, 0 };
@@ -160,7 +160,8 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 			h.assertTrue(last[1] >= 10, "one after another, not at once (" + last[1] + " landings)");
 			later(h, 12, () -> {
 				h.assertTrue(c.on() && c.send(), "called back");
-				h.assertTrue(c.suit().stepKind() == IronManSentryEntity.STEP_PARTS_BACK && !c.on(), "it leaves them in parts");
+				h.assertTrue(c.suit().stepKind() == (dog ? IronManSentryEntity.STEP_PET_RISE : IronManSentryEntity.STEP_PARTS_BACK) && !c.on(),
+						dog ? "it climbs off the dog" : "it leaves them in parts");
 				h.assertTrue(dog || SentryLend.sentTo(c.friend()) == null && c.friend().getAttached(ModAttachments.LENT_SUIT) == null, "they are out of it");
 				h.succeedWhen(() -> {
 					h.assertTrue(c.idle() && c.suit().position().distanceTo(c.home) < 0.6 && c.suit().canLend(), "whole again where it stood");
@@ -177,7 +178,7 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
-	public void toADogAndBackInParts(GameTestHelper h) {
+	public void toADogInPartsAndClimbingBack(GameTestHelper h) {
 		thereAndBack(h, EraThree.WRAITH, true);
 	}
 

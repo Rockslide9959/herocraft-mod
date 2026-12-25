@@ -9,7 +9,6 @@ import com.projecthero.mod.antman.AntManConfig;
 import com.projecthero.mod.antman.AntManItems;
 import com.projecthero.mod.antman.entity.AntEntity;
 import com.projecthero.mod.antman.entity.AntKind;
-import com.projecthero.mod.hero.ReleaseGate;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -170,7 +169,7 @@ public class AnthillBlockEntity extends BlockEntity {
 	}
 
 	public static void serverTick(Level level, BlockPos pos, BlockState state, AnthillBlockEntity be) {
-		if (!(level instanceof ServerLevel sl) || ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN)) {
+		if (!(level instanceof ServerLevel sl)) {
 			return;
 		}
 		long now = level.getGameTime();

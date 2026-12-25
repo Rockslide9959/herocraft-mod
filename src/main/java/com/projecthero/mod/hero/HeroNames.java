@@ -210,8 +210,7 @@ public final class HeroNames {
 		suit("flash", com.projecthero.mod.flash.FlashSuit::wearsFull);
 		suit("captain_america", p -> set(p, com.projecthero.mod.supersoldier.item.SuperSoldierArmorItem.class, FOUR)
 				|| set(p, com.projecthero.mod.supersoldier.item.CapBattleSuitItem.class, FOUR));
-		suit("ant_man", p -> !ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN) // Hank Pym's and Scott Lang's
-				&& com.projecthero.mod.antman.AntManItems.suitWorn(p) != com.projecthero.mod.antman.data.AntManState.SUIT_NONE);
+		suit("ant_man", p -> com.projecthero.mod.antman.AntManItems.suitWorn(p) != com.projecthero.mod.antman.data.AntManState.SUIT_NONE);
 		suit("wolverine", p -> set(p, com.projecthero.mod.wolverine.item.WolverineArmorItem.class, FOUR));
 		suit("falcon", com.projecthero.mod.falcon.item.FalconItems::fullSet);
 		suit("punisher", com.projecthero.mod.punisher.PunisherArmorSet::fullSet);

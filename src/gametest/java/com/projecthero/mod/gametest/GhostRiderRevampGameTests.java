@@ -690,6 +690,76 @@ public class GhostRiderRevampGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** User: "players with the ghost rider powers shouldnt have the chains when not transformed". */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void aHumanHasNoChain(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		helper.assertTrue(chainThere(helper, p, 0) == 1f, "the Spirit wears it");
+		GhostRider.revert(p);
+		int ticks = GhostRiderConfig.REVERT_TICKS;
+		helper.assertTrue(chainThere(helper, p, 0) == 1f, "still all there as he starts to turn back");
+		float mid = chainThere(helper, p, ticks / 2);
+		helper.assertTrue(mid > 0.1f && mid < 0.9f, "it burns away with the fire, " + mid);
+		helper.assertTrue(chainThere(helper, p, ticks) == 0f, "gone with the last flames");
+		// a human's chain moves still work, but take no chain
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.formChangeAt = 0L;
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
+		helper.assertTrue(GhostRider.state(p).animId == GhostRiderState.ANIM_LASH_1, "the lash itself is as it was");
+		helper.assertTrue(GhostRider.state(p).chainHold == 0L && chainOut(helper, p) == 0f && chainThere(helper, p, 0) == 0f, "but there is no chain in his hand");
+		GhostRider.clearTransient(p);
+		GhostRider.onPlayerJoin(p);
+		helper.assertTrue(chainThere(helper, p, 0) == 0f, "nor after another dimension or a relog");
+		GhostRider.transform(p);
+		helper.assertTrue(chainThere(helper, p, 0) == 0f && chainThere(helper, p, GhostRiderConfig.ACT_TICK) == 1f, "forged by the time he can move");
+		GhostRider.onPlayerRespawn(p);
+		helper.assertTrue(chainThere(helper, p, 0) == 0f && chainThere(helper, p, 60) == 0f, "nor after a death halfway through the change");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theChainInHisHandBurnsAwayThere(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		pump(helper, p);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, true);
+		GhostRiderAbilityManager.handle(p, AbilitySlot.SLOT_1, false);
+		helper.runAfterDelay(6, () -> {
+			GhostRider.revert(p);
+			long now = helper.getLevel().getGameTime();
+			GhostRiderState s = GhostRider.state(p);
+			helper.assertTrue(GhostRiderChainWear.out(s, now + GhostRiderConfig.REVERT_TICKS - 1) == 1f, "it stays in his hand, it does not jump back on him");
+		});
+		helper.runAfterDelay(6 + GhostRiderConfig.REVERT_TICKS + 4, () -> {
+			helper.assertTrue(GhostRider.state(p).chainHold == 0L && chainThere(helper, p, 0) == 0f, "all gone");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void changingAgainHalfwayKeepsTheChainThatIsThere(GameTestHelper helper) {
+		ServerPlayer p = rider(helper, 3.5, 2.0, 3.5);
+		long now = helper.getLevel().getGameTime();
+		GhostRider.revert(p);
+		GhostRiderState n = GhostRider.state(p).copy();
+		n.formChangeAt = n.chainAt = now - GhostRiderConfig.REVERT_TICKS / 2;
+		if (n.formChangeAt <= 0L) { // (a very young world)
+			helper.succeed();
+			return;
+		}
+		p.setAttached(ModAttachments.GHOST_RIDER_STATE, n);
+		float half = chainThere(helper, p, 0);
+		helper.assertTrue(half > 0.1f && half < 0.9f, "half gone, " + half);
+		GhostRider.transform(p);
+		helper.assertTrue(Math.abs(chainThere(helper, p, 0) - half) < 1.0e-4f && chainThere(helper, p, GhostRiderConfig.ACT_TICK) == 1f, "it goes on from there, no jump");
+		helper.succeed();
+	}
+
+	private static float chainThere(GameTestHelper helper, ServerPlayer p, int later) {
+		return GhostRiderChainWear.there(GhostRider.state(p), helper.getLevel().getGameTime() + later);
+	}
+
 	private static float chainOut(GameTestHelper helper, ServerPlayer p) {
 		return GhostRiderChainWear.out(GhostRider.state(p), helper.getLevel().getGameTime());
 	}

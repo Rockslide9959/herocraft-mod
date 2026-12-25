@@ -8,6 +8,7 @@ import java.util.Map;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.client.quirk.QuirkFirstPersonPose;
 import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.ghostrider.GhostRiderChainWear;
 import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.ghostrider.data.GhostRiderState;
 
@@ -302,8 +303,9 @@ public final class GhostRiderChainRenderer {
 		TextureAtlas atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
 		for (Player player : mc.level.players()) {
 			GhostRiderState s = GhostRiderMotion.state(player);
-			float out = s == null || player.isInvisible() || player.isSpectator() || s.pillarUntil > 0L ? 0f
-					: com.projecthero.mod.ghostrider.GhostRiderChainWear.out(s, mc.level.getGameTime() + (double) partial);
+			double now = mc.level.getGameTime() + (double) partial;
+			float there = s == null || player.isInvisible() || player.isSpectator() || s.pillarUntil > 0L ? 0f : GhostRiderChainWear.there(s, now);
+			float out = there <= 0f ? 0f : GhostRiderChainWear.out(s, now); // (a human has no chain)
 			if (out <= 0f) {
 				FLOWS.remove(player.getId());
 				continue;
@@ -317,14 +319,14 @@ public final class GhostRiderChainRenderer {
 			Vec3 base = player.getPosition(partial);
 			pose.translate(base.x, base.y, base.z);
 			boolean blue = GhostRider.blue(player);
-			float flames = blue ? 1.3f : s.transformed ? 1f : 0f; // a human's chain is cold iron
+			float flames = blue ? 1.3f : 1f;
 			List<Vec3> pts = loose(mc, player, s, out, partial, fp, camera, time);
 			if (pts == null) {
 				guard(pose, context, atlas, player, s, partial, fp, camera, base, time, flames, blue);
 			} else {
 				pts.replaceAll(v -> v.subtract(base));
-				ChainMesh.draw(pose, context.consumers(), atlas, pts, time, flames, blue, fp ? camera.getPosition().subtract(base) : null, s.transformed ? -1f : 0f,
-						s.transformed ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, player.blockPosition().above()), null);
+				ChainMesh.draw(pose, context.consumers(), atlas, ChainMesh.cut(pts, there), time, flames, blue, fp ? camera.getPosition().subtract(base) : null, -1f,
+						net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, null, there < 1f);
 			}
 			pose.popPose();
 		}

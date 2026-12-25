@@ -54,8 +54,8 @@ final class GhostRiderWornChain {
 		TAILS.clear();
 	}
 
-	/** {@code out} of it is in his hand: the rest is drawn round his body. {@code ember} 0 cold iron .. 1 smouldering. */
-	static void worn(PoseStack pose, MultiBufferSource buffers, Player p, HumanoidModel<?> model, float out, float ember, boolean blue, float time, float partial, int light, float cloth) {
+	/** {@code out} of it is in his hand: the rest is drawn round his body, as much as there is of it ({@code there}). */
+	static void worn(PoseStack pose, MultiBufferSource buffers, Player p, HumanoidModel<?> model, float out, float there, boolean blue, float time, float partial, float cloth) {
 		if (out >= 1f) {
 			return;
 		}
@@ -107,26 +107,15 @@ final class GhostRiderWornChain {
 			path.add(at(hipX + m * (0.9f * in - i * side), dy * cos + dz * sin, dz * cos - dy * sin));
 			outward.add(turned.lerp(new Vec3(0, 0, 1), in));
 		}
-		double[] far = new double[path.size()];
-		for (int i = 1; i < far.length; i++) {
-			far[i] = far[i - 1] + path.get(i).distanceTo(path.get(i - 1));
-		}
-		double left = far[far.length - 1] * (1.0 - out);
-		int n = 1;
-		while (n < far.length - 1 && far[n] < left) {
-			n++;
-		}
-		Vec3 end = path.get(n - 1).lerp(path.get(n), Mth.clamp((left - far[n - 1]) / Math.max(1.0e-6, far[n] - far[n - 1]), 0.0, 1.0));
-		List<Vec3> on = new ArrayList<>(path.subList(0, n));
-		on.add(end);
-		List<Vec3> off = outward.subList(0, n + 1);
+		List<Vec3> on = ChainMesh.cut(path, (1.0 - out) * there), off = outward.subList(0, on.size());
+		Vec3 end = on.get(on.size() - 1);
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
 		pose.scale(-1f, -1f, 1f);
 		Vector3f v = pose.last().pose().transformPosition(end.toVector3f());
 		TAILS.put(p.getId(), new Tail(new Vec3(v.x, v.y, v.z), p.level().getGameTime()));
-		ChainMesh.draw(pose, buffers, Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS), on, time, 0.45f * ember, blue, null, 0.72f * ember,
-				ember > 0.3f ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : light, off);
+		ChainMesh.draw(pose, buffers, Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS), on, time, 0.45f, blue, null, 0.72f,
+				net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, off, there < 1f);
 		pose.popPose();
 	}
 
