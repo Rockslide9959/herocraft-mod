@@ -298,19 +298,23 @@ public final class GantryTimeline {
 		return panel(FRONT_PANEL, t, plan);
 	}
 
-	/** Where a panel is on its way ({@link #panel}): {outward, up (blocks), tilt (degrees, its inner edge up)}. The whole slab unlocks and lifts first. */
+	/** How thick a panel is (blocks). */
+	public static final float SLAB = 3f / 16f;
+
+	/** Where a panel is on its way ({@link #panel}): {outward, up (blocks), tilt (degrees, its inner edge up)}. The whole slab unlocks and lifts first, clear of the tile it slides out over. */
 	public static float[] slab(float k) {
 		float up = smooth(k / 0.3f), out = smooth((k - 0.22f) / 0.68f);
-		return new float[] { 1.03f * out, 0.1f * up, 5f * up + 9f * smooth((k - 0.4f) / 0.6f) };
+		return new float[] { 1.03f * out, (SLAB + 0.02f) * up, 4f * up + 10f * smooth((k - 0.4f) / 0.6f) };
 	}
 
-	/** How far (0..1) the trays with the suit's parts are up from under the pit's floor; {@code swapOff} / {@code swapOn}: the two halves of a swap. */
+	/** How far (0..1) the trays with the suit's parts are up from under the pit's floor: in a swap the old suit goes down and the new one comes up on them. */
 	public static float trays(float t, Plan plan, boolean swapOff, boolean swapOn) {
-		if (swapOn && t < plan.low() + BOOT_GRIP) {
-			return smooth((t - LEAD) / 6f);
-		}
-		return smooth((t - 6f) / 14f) * (swapOff ? 1f - smooth((t - plan.out() + 7f) / 6f) : 1f);
+		return swapOn ? smooth((t - LEAD) / 6f) : swapOff ? 1f - smooth((t - plan.out() + 6f) / 6f) : 1f;
 	}
+
+	/** The trays in the pit: {out, back (blocks from the lift's middle), half-width, 1 = one a side, the rack slot it holds}. */
+	public static final double[][] TRAYS = { { 0.92, -1.12, 0.17, 1, LEGS }, { 0.92, 0.62, 0.2, 1, HEAD }, { 0, -0.98, 0.26, 0, CHEST }, { 0, 0.72, 0.26, 0, CHEST },
+			{ -0.62, 1.16, 0.18, 0, HEAD }, { 0.6, 1.12, 0.22, 0, HEAD }, { 1.2, 1.16, 0.15, 1, FEET }, { 0.94, -0.5, 0.17, 1, CHEST } };
 
 	/** Arm masts: 0 sunk in the floor .. 1 fully up. */
 	public static float rise(float t, Plan plan) {

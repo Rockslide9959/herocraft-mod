@@ -8,6 +8,7 @@ import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.IronManFaceplate;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.gantry.GantryArms;
 import com.projecthero.mod.ironman.gantry.GantryTimeline;
 import com.projecthero.mod.ironman.gantry.StarkGantry;
 import com.projecthero.mod.ironman.gantry.StarkGantryFloorBlock;
@@ -295,7 +296,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ putting a suit on
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 560)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
 	public void equipFitsTheSuitPieceByPieceAndEmptiesThePlatform(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		floor(h, CENTRE);
@@ -351,7 +352,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ taking it off
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 560)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
 	public void unequipTakesTheSuitOffHelmetFirstAndRacksIt(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		floor(h, CENTRE);
@@ -408,7 +409,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ interruptions: nothing lost, nothing duplicated
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 480)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void loggingOutMidEquipSendsTheRestBackToThePlatform(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		floor(h, CENTRE);
@@ -428,7 +429,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 480)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void breakingAFloorTileMidEquipLosesNothing(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		floor(h, CENTRE);
@@ -446,7 +447,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 480)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void sneakingCancelsMidUnequipWithNothingLost(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		floor(h, CENTRE);
@@ -467,7 +468,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 560)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
 	public void breakingTheSourcePlatformMidEquipStillFinishes(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		floor(h, CENTRE);
@@ -484,7 +485,7 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 560)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
 	public void breakingTheTargetPlatformMidUnequipHandsThePiecesBack(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		floor(h, CENTRE);
@@ -506,7 +507,46 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 480)
+	/**
+	 * v0.18.11 round 2 (user: "the arms bend the wrong way inside the player"): no link, elbow or mast of any arm comes into the wearer's
+	 * suited body at any tick of any sequence, a side arm's elbow is always on its outer side, and no elbow flips over.
+	 */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theArmsNeverBendIntoTheWearer(GameTestHelper h) {
+		for (int k = 0; k < 4; k++) {
+			boolean dome = (k & 1) != 0, up = (k & 2) != 0;
+			for (int mask : dome ? new int[] { 15 } : new int[] { 15, 1, 2, 4, 8, 6 }) {
+				GantryTimeline.Plan plan = GantryTimeline.plan(mask, dome, up);
+				String name = "plan " + mask + (dome ? " domed" : "") + (up ? " on" : " off");
+				for (double round : mask == 15 ? new double[] { GantryTimeline.OUT_Y, 0.34 } : new double[] { GantryTimeline.OUT_Y }) {
+					GantryArms.Arm[] was = null;
+					for (int t = 0; t <= plan.total(); t++) {
+						float[] pose = GantryTimeline.pose(t, plan, (float) round), key = new float[pose.length - 1];
+						for (int i = 0; i < key.length; i++) {
+							key[i] = pose[i + 1] * pose[0];
+						}
+						List<GantryArms.Box> body = GantryArms.body(new Vec3(0, GantryTimeline.lift(t, plan), -GantryTimeline.step(t, plan)), key);
+						GantryArms.Arm[] arms = GantryArms.arms(new GantryArms.Work(plan, t, round), null);
+						for (int a = 0; a < arms.length; a++) {
+							GantryArms.Arm arm = arms[a];
+							double room = GantryArms.clearance(arm, body);
+							h.assertTrue(room > 0.02, name + ": arm " + a + " is " + room + " from the wearer at " + t);
+							h.assertTrue(arm.wrist().distanceTo(arm.pose().wrist()) < 0.05, name + ": arm " + a + " can't reach at " + t);
+							if (a <= GantryTimeline.ARM_LEFT && GantryTimeline.unfold(t, plan) == 1f) {
+								double s = a == GantryTimeline.ARM_RIGHT ? 1 : -1;
+								h.assertTrue(arm.elbow().x * s > (arm.shoulder().x + arm.wrist().x) * 0.5 * s, name + ": arm " + a + "'s elbow points in at " + t);
+							}
+							h.assertTrue(was == null || was[a].elbow().distanceTo(arm.elbow()) < 0.95, name + ": arm " + a + "'s elbow flips at " + t);
+						}
+						was = arms;
+					}
+				}
+			}
+		}
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void aSecondPlayerCantUseABusyGantry(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		ServerPlayer q = stark(h);
@@ -546,14 +586,14 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 		h.assertTrue(hydro == GantryTimeline.plan(15, true, true) && hydro.dome() && !GantryTimeline.FULL.dome(), "the domed plan is cached on its own");
 		h.assertTrue(GantryTimeline.pieceOf(GantryTimeline.DOME) == GantryTimeline.HEAD, "it belongs to the helmet");
 		// on: helmet, faceplate, then the dome comes up out of the floor and over it
-		h.assertTrue(hydro.equipTick(GantryTimeline.HEAD) == hydro.head() + 1 && hydro.faceTick() > hydro.head() + GantryTimeline.HELM_FIT,
+		h.assertTrue(hydro.equipTick(GantryTimeline.HEAD) < hydro.head() + GantryTimeline.FACE_GRIP + 1 && hydro.faceTick() > hydro.head() + GantryTimeline.HELM_FIT,
 				"the real helmet stack goes on with the helmet; the faceplate after it");
-		h.assertTrue(GantryTimeline.carry(GantryTimeline.C_DOME, hydro.faceTick() - 1, hydro) == null, "no dome before the faceplate is shut");
+		h.assertTrue(GantryTimeline.stowed(GantryTimeline.C_DOME, hydro.faceTick() - 1, hydro), "no dome before the faceplate is shut");
 		h.assertTrue(atRest(GantryTimeline.carry(GantryTimeline.C_DOME, hydro.domeAt() + GantryTimeline.DOME_FIT, hydro))
 				&& hydro.domeAt() + GantryTimeline.DOME_FIT <= hydro.out(), "seated over the sealed helmet inside the work");
-		h.assertTrue(hydro.total() > GantryTimeline.FULL.total() && hydro.total() <= 190, "the Hydro stays under 9.5 s, got " + hydro.total());
-		// off: the dome is under the floor before the helmet goes, and the visor is live until the faceplate lifts
-		h.assertTrue(GantryTimeline.carry(GantryTimeline.C_DOME, off.domeAt() + GantryTimeline.OFF_DOME_SUNK, off) == null
+		h.assertTrue(hydro.total() > GantryTimeline.FULL.total() && hydro.total() <= 256, "the Hydro stays under 13 s, got " + hydro.total());
+		// off: the dome is back in the pit before the helmet goes, and the visor is live until the faceplate lifts
+		h.assertTrue(GantryTimeline.stowed(GantryTimeline.C_DOME, off.domeAt() + GantryTimeline.OFF_DOME_PAD, off)
 				&& atRest(GantryTimeline.carry(GantryTimeline.C_FACE, off.domeAt() + GantryTimeline.OFF_DOME_PAD, off)), "dome off first, the face still on");
 		h.assertTrue(GantryTimeline.faceplateOn(off, off.faceTick() - 1) && !GantryTimeline.faceplateOn(off, off.faceTick() + 1),
 				"between the dome and the faceplate coming off the visor is still live");
@@ -594,54 +634,57 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 
 	/**
 	 * v0.18.11 (user: "remake the gantry animations to match more what happens in the video"): both timetables, for every set of
-	 * pieces: a stack is on the body the whole time any of its plates is off the floor, every carried part comes home and goes
-	 * back under the floor, and nothing jumps.
+	 * pieces: a stack is on the body the whole time any of its plates is off its tray in the pit, every carried part comes home and goes
+	 * back to its tray, and nothing jumps. Round 2 (user: "slow the whole thing down a bit"): about a quarter longer.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void timetablesAreOrderedAndNothingJumps(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL, off = GantryTimeline.FULL_OFF;
-		h.assertTrue(full.total() >= 150 && full.total() <= 176 && off.total() <= 176, "no longer than before: " + full.total() + ", " + off.total());
+		h.assertTrue(full.total() >= 210 && full.total() <= 230 && off.total() >= 185 && off.total() <= 230, "about 11 s: " + full.total() + ", " + off.total());
 		h.assertTrue(full.equipTick(3) <= full.equipTick(2) && full.equipTick(2) < full.equipTick(1) && full.equipTick(1) < full.equipTick(0),
 				"on from the ground up");
 		h.assertTrue(off.removeTick(0, false) < off.removeTick(1, false) && off.removeTick(1, false) < off.removeTick(2, false)
 				&& off.removeTick(2, false) < off.removeTick(3, false), "off from the head down, the boots last");
 		int[] pieceOfPart = { GantryTimeline.LEGS, GantryTimeline.HEAD, GantryTimeline.CHEST, GantryTimeline.CHEST, GantryTimeline.HEAD,
-				GantryTimeline.HEAD };
+				GantryTimeline.HEAD, GantryTimeline.FEET };
 		for (int mask = 1; mask < 16; mask++) {
 			for (int k = 0; k < 4; k++) {
 				boolean dome = (k & 1) != 0, up = (k & 2) != 0;
 				GantryTimeline.Plan p = GantryTimeline.plan(mask, dome, up);
 				String name = "plan " + mask + (dome ? " domed" : "") + (up ? " on" : " off");
-				h.assertTrue(p.total() - p.out() == GantryTimeline.OUTRO && p.total() <= 190, name + " total " + p.total());
+				h.assertTrue(p.total() - p.out() == GantryTimeline.OUTRO && p.total() <= 256, name + " total " + p.total());
 				for (int idx = 0; idx < 4; idx++) {
 					int at = up ? p.equipTick(idx) : p.removeTick(idx, false), swap = up ? at : p.removeTick(idx, true);
 					h.assertTrue(p.has(idx) ? at >= GantryTimeline.LEAD && at < p.total() && swap < p.out() : at < 0, name + ": piece " + idx + " at " + at);
 				}
 				for (int c = 0; c < pieceOfPart.length; c++) {
 					int idx = pieceOfPart[c];
-					if (!p.has(idx) || c == GantryTimeline.C_DOME && !p.dome()) {
+					if (!p.has(idx) || c == GantryTimeline.C_DOME && !p.dome() || c == GantryTimeline.C_BOOT && !up) {
 						continue;
 					}
 					int stack = up ? p.equipTick(idx) : p.removeTick(idx, false);
 					float[] was = null;
 					for (int t = 0; t <= p.total(); t++) {
 						float[] now = GantryTimeline.carry(c, t, p);
-						if (now != null) {
-							h.assertTrue(up ? t >= stack : t <= stack, name + ": part " + c + " shows at " + t + " without its stack on the body");
-						}
-						if (now != null && was != null) {
+						h.assertTrue((up ? t >= stack : t <= stack) || GantryTimeline.stowed(c, t, p),
+								name + ": part " + c + " is off its tray at " + t + " without its stack on the body");
+						if (was != null) {
 							float step = Math.abs(now[0] - was[0]) + Math.abs(now[1] - was[1]) + Math.abs(now[2] - was[2]);
 							h.assertTrue(step < 0.95f, name + ": part " + c + " jumps " + step + " at " + t);
 						}
 						was = now;
 					}
-					h.assertTrue(up ? atRest(GantryTimeline.carry(c, p.out(), p)) : atRest(GantryTimeline.carry(c, GantryTimeline.LEAD, p)) && was == null,
+					h.assertTrue(up ? atRest(GantryTimeline.carry(c, p.out(), p)) : atRest(GantryTimeline.carry(c, GantryTimeline.LEAD, p)) && GantryTimeline.stowed(c, p.out(), p),
 							name + ": part " + c + " ends where it belongs");
 				}
 			}
 		}
 		h.assertTrue(GantryTimeline.lift(0, full) == 0f && GantryTimeline.lift(full.total() / 2f, full) == GantryTimeline.LIFT, "the lift raises 0.5");
-		h.assertTrue(GantryTimeline.hatch(0, full) == 0f && GantryTimeline.hatch(full.total() / 2f, full) == 1f, "the hatches open and shut");
+		h.assertTrue(GantryTimeline.hatch(0, full) == 0f && GantryTimeline.hatch(full.total() / 2f, full) == 1f, "the panels open and shut");
+		for (int i = 0; i < GantryTimeline.RING.length; i++) {
+			h.assertTrue(GantryTimeline.panel(i, full.total() / 2f, full) == 1f && GantryTimeline.panel(i, full.total() - GantryTimeline.HATCH_FROM, full) == 0f
+					&& (i == 0 || GantryTimeline.panel(i, 12f, full) < GantryTimeline.panel(i - 1, 12f, full)), "panel " + i + " goes after the one before it");
+		}
 		// he steps out of the boots only once the lift is down, onto a shut front hatch; in a swap he stays up
 		float stepping = off.out() + GantryTimeline.OUT_STEP + 1;
 		h.assertTrue(GantryTimeline.lift(stepping, off) == 0f && GantryTimeline.frontHatch(stepping, off) == 0f

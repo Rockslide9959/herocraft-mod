@@ -154,7 +154,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ swap from a platform
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1100)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1300)
 	public void swapRacksTheOldSuitAndPutsThePickedOneOnInOneSequence(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		IronManGantryV0154GameTests.floor(h, CENTRE);
@@ -242,7 +242,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 
 	// ------------------------------------------------------------------ swap from / to the pack
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1100)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1300)
 	public void swapWithNoRoomSendsTheOldSuitToThePackAndTakesTheNewOneFromIt(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		IronManGantryV0154GameTests.floor(h, CENTRE);
@@ -271,7 +271,7 @@ public class IronManV0159GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void cancellingASuitUpFromThePackPutsItBackInThePack(GameTestHelper h) {
 		ServerPlayer p = stark(h);
 		IronManGantryV0154GameTests.floor(h, CENTRE);
