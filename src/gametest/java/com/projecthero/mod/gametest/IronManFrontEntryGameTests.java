@@ -127,24 +127,80 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
-	public void aCalledSuitLandsBehindItsOwnerAlreadyOpening(GameTestHelper h) {
+	/**
+	 * Called with H from a suit parked {@code x}, {@code z} off the middle, its owner in the middle looking south (+z): v0.18.11 (user: "if the
+	 * suit is in front of you it opens up in the bsck ... if its behind you it opens up in front"). {@code turn}: they look round once it is close.
+	 */
+	private static void called(GameTestHelper h, double x, double z, boolean backOpens, boolean turn) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
-		s.moveTo(s.getX() + 3, s.getY(), s.getZ() + 5);
-		p.moveTo(p.getX(), p.getY(), p.getZ() + 2.5, 0f, 0f); // room behind them
+		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 4.0));
+		s.moveTo(mid.x + x, s.getY(), mid.z + z);
+		p.moveTo(mid.x, p.getY(), mid.z, 0f, 0f);
 		EraThreeTestKit.tapH(p, false);
 		h.assertTrue(s.calledIn(), "H: on its way");
-		boolean[] seen = { false };
+		boolean[] seen = { false, false };
 		h.onEachTick(() -> {
-			if (!s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_IN && !seen[0]) {
+			if (s.isRemoved() || p.isRemoved()) {
+				return;
+			}
+			if (s.isOpen()) {
+				h.assertTrue(s.back() == backOpens, "the " + (backOpens ? "back" : "front") + " opens, and it never swaps");
+				if (turn && !seen[1]) {
+					seen[1] = true;
+					p.setYRot(170f);
+				}
+			}
+			if (s.stepKind() == IronManSentryEntity.STEP_IN && !seen[0]) {
 				seen[0] = true;
 				h.assertTrue(s.isOpen(), "open");
-				h.assertTrue(along(s, p) > 0.9, "it stands behind them (" + along(s, p) + ")");
+				h.assertTrue(along(s, p) * (backOpens ? -1 : 1) > 0.9, "they stand on its open side (" + along(s, p) + ")");
+				h.assertTrue(Math.abs(Mth.wrapDegrees(s.getYRot())) < 1f, "facing the way they looked (" + s.getYRot() + ")");
 			}
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL) && seen[0], "they stepped back into it");
+			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL) && seen[0], "it closed round them");
+			leave(h, p);
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aCalledSuitInFrontOpensItsBack(GameTestHelper h) {
+		called(h, 0.5, 2.6, true, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aCalledSuitBehindOpensItsFront(GameTestHelper h) {
+		called(h, 0.5, -2.6, false, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aCalledSuitBesideThemOpensItsBack(GameTestHelper h) {
+		called(h, 2.8, 0.0, true, false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void lookingRoundAtTheLastMomentChangesNothing(GameTestHelper h) {
+		called(h, 0.5, 2.6, true, true);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void aWallInFrontOfThemBringsItRoundBehind(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity s = park(h, p);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 2; y < 5; y++) {
+				h.setBlock(new BlockPos(x, y, 5), x == 7 && y > 2 ? Blocks.AIR : Blocks.STONE); // a way through at the end
+			}
+		}
+		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 4.5));
+		s.moveTo(mid.x + 2.5, s.getY(), mid.z + 2.2);
+		p.moveTo(mid.x, p.getY(), mid.z, 0f, 0f);
+		EraThreeTestKit.tapH(p, false);
+		h.assertTrue(s.calledIn(), "H: on its way");
+		h.onEachTick(() -> h.assertTrue(s.isRemoved() || !s.isOpen() || !s.back(), "no room in front of them: it opens at the front, behind them"));
+		h.succeedWhen(() -> {
+			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "it closed round them");
 			leave(h, p);
 		});
 	}

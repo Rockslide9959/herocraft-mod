@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 Era III (user: "when the armour is put into sentry mode then the player can call it to their location without any stark
  * gear"): the call. With no Iron Man armour on, tap H (it was C) and the Era III suit you parked last flies to you, lands just behind you, already opening,
- * and you step back into it; hold H with two or more parked to choose from the list. It really
+ * and you step into it ({@code entity.SentryCallSide}); hold H with two or more parked to choose from the list. It really
  * flies the whole way ({@code flight.SuitFlight}), however far that is; with no way in it waits outside. Same dimension only.
  *
  * <p>The suit is a real sentry the whole time (the land round it is held by short tickets), so logging out, dying or changing
