@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.item.SuitcaseContents;
+import com.projecthero.mod.ironman.suit.AttacheFilm;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 import com.projecthero.mod.ironman.gantry.GantryTimeline;
@@ -127,26 +128,35 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		h.assertTrue(PortableForms.byPoseKind(up) == PortableForms.MK3_ATTACHE_UNFOLD
 				&& PortableForms.byPoseKind(down) == PortableForms.MK3_ATTACHE_FOLD, "their pose kinds carry them to every viewer");
 		h.assertTrue(PortableForms.MK3_ATTACHE_UNFOLD.beats().total() == EraOneAttache.UNFOLD_TICKS
-				&& PortableForms.MK3_ATTACHE_FOLD.beats().total() == EraOneAttache.FOLD_TICKS, "3 s each, as the logic");
-		// v0.17.7 (user) round 2: out from the chest -- the chest first, then the legs and boots, the helmet last
+				&& PortableForms.MK3_ATTACHE_FOLD.beats().total() == EraOneAttache.FOLD_TICKS, "the same length as the logic");
+		// v0.18.11 (user: "according to the video"): he steps into the boots, pulls the chest unit up, the plates run out from the
+		// chest over the arms and legs, the helmet comes from behind the neck and the faceplate drops last
 		PortableForm u = PortableForms.MK3_ATTACHE_UNFOLD;
-		h.assertTrue(u.pieceOnAt(1) < u.pieceOnAt(2) && u.pieceOnAt(2) <= u.pieceOnAt(3) && u.pieceOnAt(3) < u.pieceOnAt(0),
-				"chest, legs + boots, helmet last");
+		h.assertTrue(u.pieceOnAt(3) < u.pieceOnAt(1) && u.pieceOnAt(1) < u.pieceOnAt(2) && u.pieceOnAt(2) < u.pieceOnAt(0),
+				"boots, chest, legs, helmet last");
 		h.assertTrue(u.firstAppear(GantryTimeline.TORSO_TOP, GantryTimeline.JACKET) < u.firstAppear(GantryTimeline.R_SLEEVE)
-				&& u.firstAppear(GantryTimeline.TORSO_TOP) < u.firstAppear(GantryTimeline.PANTS)
 				&& u.firstAppear(GantryTimeline.R_SLEEVE) < u.firstAppear(GantryTimeline.R_GAUNTLET)
-				&& u.firstAppear(GantryTimeline.PANTS) < u.firstAppear(GantryTimeline.R_BOOT)
 				&& u.firstAppear(GantryTimeline.R_GAUNTLET) < u.firstAppear(GantryTimeline.HELMET)
 				&& u.firstAppear(GantryTimeline.HELMET) < u.firstAppear(GantryTimeline.FACEPLATE),
-				"torso -> arms / legs -> hands / feet -> helmet -> faceplate");
-		h.assertTrue(u.direction() == PortableForm.Direction.CHEST_OUT
-				&& PortableForms.MK3_ATTACHE_FOLD.direction() == PortableForm.Direction.CHEST_OUT
-				&& java.util.Arrays.deepEquals(u.stageWindows(), PortableForms.MK3_ATTACHE_FOLD.stageWindows()),
-				"the fold is the exact reverse: the same frames played backwards");
+				"torso -> arms -> hands -> helmet -> faceplate");
+		for (int part = AttacheFilm.BODY; part <= AttacheFilm.L_BOOT; part++) {
+			for (float late = 0f; late <= 2f; late += 0.5f) {
+				int bit = part >= AttacheFilm.R_BOOT ? 3 : part >= AttacheFilm.R_LEG ? 2 : 1;
+				float shut = AttacheFilm.shutAt(part, 0, late);
+				h.assertTrue(shut >= u.pieceOnAt(bit) && shut + AttacheFilm.PLATE <= AttacheFilm.UP_TOTAL,
+						"a plate never moves before its piece is worn, and shuts before the end: part " + part);
+				float open = AttacheFilm.openAt(part, 0, late);
+				h.assertTrue(open >= AttacheFilm.DOWN_FACE && open + AttacheFilm.PLATE < AttacheFilm.DOWN_TOTAL,
+						"every plate is open before the case shuts: part " + part);
+			}
+		}
+		h.assertTrue(AttacheFilm.face(true, AttacheFilm.UP_FACE) == 0f && AttacheFilm.face(true, AttacheFilm.UP_SEAL) == 1f
+				&& AttacheFilm.face(false, 0f) == 1f && AttacheFilm.face(false, AttacheFilm.DOWN_HELMET + 1) == 0f,
+				"the faceplate is the last on and the first off");
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 140)
 	public void unfoldPutsThePiecesOnStageByStage(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		IronManEnergy.setIntegrity(p, MK3, 834f);
@@ -157,15 +167,15 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 				&& fx.poseKind() == PortableForms.poseKind(PortableForms.MK3_ATTACHE_UNFOLD, true), "the synced unfold clock");
 		h.assertTrue(PortableDeploy.running(p) && IronManSuitPlatformBlockEntity.isFrozen(p), "held still, abilities locked");
 		h.runAfterDelay(8, () -> {
-			h.assertTrue(worn(p) == 0 && SuitcaseContents.nonEmpty(c).size() == 4, "nothing on yet while the case is raised");
+			h.assertTrue(worn(p) == 0 && SuitcaseContents.nonEmpty(c).size() == 4, "nothing on yet while the case drops and opens");
 		});
-		h.runAfterDelay(17, () -> {
-			h.assertTrue(worn(p) == 0b0010, "the chest first, got " + Integer.toBinaryString(worn(p)));
+		h.runAfterDelay(20, () -> {
+			h.assertTrue(worn(p) == 0b1000, "the boots first, got " + Integer.toBinaryString(worn(p)));
 			h.assertTrue(SuitcaseContents.nonEmpty(p.getMainHandItem()).size() == 3, "the rest still in the case");
 			h.assertTrue(IronManSuitPlatformBlockEntity.isFrozen(p), "the stray-freeze release leaves it alone");
 		});
-		h.runAfterDelay(30, () -> h.assertTrue(worn(p) == 0b1110, "+ the legs and boots, got " + Integer.toBinaryString(worn(p))));
-		h.runAfterDelay(46, () -> {
+		h.runAfterDelay(57, () -> h.assertTrue(worn(p) == 0b1110, "+ the chest and legs, got " + Integer.toBinaryString(worn(p))));
+		h.runAfterDelay(65, () -> {
 			h.assertTrue(worn(p) == 0b1111 && EraOneAttache.unfolding(p), "all four on, the faceplate still to seal");
 		});
 		h.runAfterDelay(EraOneAttache.UNFOLD_TICKS + 5, () -> {
@@ -186,11 +196,11 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		IronManEnergy.setIntegrity(p, MK3, 777f);
 		folded(h, p);
 		h.assertTrue(EraOneAttache.beginUnfold(p, InteractionHand.MAIN_HAND), "unfolding");
-		h.runAfterDelay(30, () -> {
-			h.assertTrue(worn(p) == 0b1110, "three pieces on at 1.5 s, got " + Integer.toBinaryString(worn(p)));
+		h.runAfterDelay(57, () -> {
+			h.assertTrue(worn(p) == 0b1110, "three pieces on by then, got " + Integer.toBinaryString(worn(p)));
 			p.setShiftKeyDown(true);
 		});
-		h.runAfterDelay(34, () -> {
+		h.runAfterDelay(61, () -> {
 			p.setShiftKeyDown(false);
 			h.assertFalse(EraOneAttache.unfolding(p), "cancelled");
 			h.assertTrue(worn(p) == 0 && !IronManArmor.wearingAnyIronMan(p), "every piece came back off");
@@ -211,11 +221,11 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 		p.getInventory().selected = 0;
 		folded(h, p);
 		h.assertTrue(EraOneAttache.beginUnfold(p, InteractionHand.MAIN_HAND), "unfolding");
-		h.runAfterDelay(28, () -> {
+		h.runAfterDelay(57, () -> {
 			h.assertTrue(worn(p) == 0b1110, "chest, legs + boots on");
 			p.getInventory().selected = 4; // scrolled away
 		});
-		h.runAfterDelay(32, () -> {
+		h.runAfterDelay(61, () -> {
 			h.assertFalse(EraOneAttache.unfolding(p) || IronManArmor.wearingAnyIronMan(p), "cancelled, nothing worn");
 			ItemStack c = p.getInventory().items.get(0);
 			h.assertTrue(c.is(IronManItems.STARK_ATTACHE) && SuitcaseContents.nonEmpty(c).size() == 4, "back in the same case");
@@ -230,7 +240,7 @@ public class EraOneMk3AttacheAnimGameTests implements FabricGameTest {
 	 * seconds and then the animation happens instead of the player having to hold c". Letting go before the fold hold is done
 	 * does nothing; once it is done the fold plays by itself with the keys released, and packs the case at its end.
 	 */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 160)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void foldHoldCompletesThenTheFoldPlaysByItself(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		int kind = PortableForms.poseKind(PortableForms.MK3_ATTACHE_FOLD, false);

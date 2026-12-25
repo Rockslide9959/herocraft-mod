@@ -84,9 +84,10 @@ public final class IronManPortableClient {
 		// v0.17.7 (user): the Mk VI briefcase / Mk VII backpack / Mk VIII thruster pack / Mk IX heat case props are gone with
 		// their forms
 		// v0.17.7 (user): the Mk III attache case (visual-only forms driven by EraOneAttache)
-		registerProp(PortableForms.MK3_ATTACHE_UNFOLD.propId(), new Mk3AttacheProp(false));
-		registerProp(PortableForms.MK3_ATTACHE_FOLD.propId(), new Mk3AttacheProp(true));
+		registerProp(PortableForms.MK3_ATTACHE_UNFOLD.propId(), new AttacheFilmProp(true));
+		registerProp(PortableForms.MK3_ATTACHE_FOLD.propId(), new AttacheFilmProp(false));
 		Mk3AttacheProp.registerModels();
+		IronManFilmVisor.initialize();
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new BodyLayer(playerRenderer));
@@ -203,6 +204,9 @@ public final class IronManPortableClient {
 	public static ResourceLocation texture(Player player, String setId, EquipmentSlot slot, ResourceLocation base,
 			float partialTick) {
 		float f = frame(player, partialTick);
+		if (!Float.isNaN(f) && AttachePlates.film(form(player))) {
+			return base; // v0.18.11: the attache opens and closes the suit in plates (IronManPlates), the texture stays whole
+		}
 		return Float.isNaN(f) ? null : IronManGantryBuild.portableTexture(form(player), setId, slot, base, f);
 	}
 

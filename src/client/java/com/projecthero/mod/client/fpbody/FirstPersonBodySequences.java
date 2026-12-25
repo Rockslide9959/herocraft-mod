@@ -156,6 +156,10 @@ public final class FirstPersonBodySequences {
 			return false;
 		}
 		int kind = fx.poseKind();
+		if (fx.portable() && com.projecthero.mod.client.ironman.AttachePlates.film(com.projecthero.mod.ironman.suit.PortableForms.byPoseKind(kind))
+				&& com.projecthero.mod.ironman.suit.PortableForms.deployPose(kind)) {
+			return true; // v0.18.11: out of the attache -- to the end of the clock (the faceplate drops after the helmet is in its slot)
+		}
 		boolean down = kind == IronManSuitFx.POSE_SUIT_DOWN || kind == IronManSuitFx.POSE_CASE_DOWN
 				|| kind == IronManSuitFx.POSE_PLATFORM_OFF || kind == IronManSuitFx.POSE_MK5_DOWN
 				|| IronManSuitFx.removalPose(kind)

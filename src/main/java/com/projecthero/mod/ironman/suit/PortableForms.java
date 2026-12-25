@@ -1,22 +1,5 @@
 package com.projecthero.mod.ironman.suit;
 
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.FACEPLATE;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.HELMET;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.JACKET;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.L_ARM;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.L_BOOT;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.L_GAUNTLET;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.L_SLEEVE;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.PANTS;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.R_ARM;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.R_BOOT;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.R_GAUNTLET;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.R_SLEEVE;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.THIGH_BOTTOM;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.THIGH_TOP;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.TORSO_BOTTOM;
-import static com.projecthero.mod.ironman.gantry.GantryTimeline.TORSO_TOP;
-import static com.projecthero.mod.ironman.suit.PortableForm.poseKey;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,73 +60,23 @@ public final class PortableForms {
 	// prop pass. They are never returned by byId / byItem / byStack / all(), so C, Shift+C, the platform and the packing code
 	// never see a "portable" Mk III.
 	//
-	// Round 2 (user: "when putting on the armour the suit starts unfolding from the chest ... and do the same for the
-	// reverse"): both forms share ONE timetable, out from the chest. The unfold plays it forwards, the fold (Shift+C held
-	// for the fold hold, then it runs by itself) plays the very same frames backwards.
+	// v0.18.11 (user: "the suitcase suitups and suitdowns can be changed please and made better according to the video"): each way
+	// has its own timetable now (AttacheFilm): the case opens on the floor and the suit is pulled up out of it, and it is taken off
+	// in its own order. The armour is not built texel by texel any more -- the client opens and closes it in plates
+	// (client IronManPlates) over a silver inner frame.
 
-	/** Shared beats: in the hand 0-3, up to the chest 3-11, pressed on and split 11-16, its halves gone into the torso by 22. */
-	private static PortableForm.Beats mk3AttacheBeats() {
-		return new PortableForm.Beats(3, 11, 16, 55, 22, 60);
-	}
-
-	/**
-	 * Shared stage windows, out from the arc reactor: the torso spreads from the chest plate 13-26, the arms run shoulder to
-	 * fingers 21-35 (gauntlets 28-35), the legs hips to soles 22-38 (boots 31-38), the helmet comes up from the neck 38-50 and
-	 * the faceplate closes 49-55.
-	 */
-	private static int[][] mk3AttacheStages() {
-		return PortableForm.stages(PortableForm.noStages(),
-				TORSO_TOP, 13, 24, TORSO_BOTTOM, 14, 26, JACKET, 13, 26,
-				R_ARM, 21, 27, L_ARM, 21, 27, R_SLEEVE, 21, 33, L_SLEEVE, 21, 33,
-				R_GAUNTLET, 28, 35, L_GAUNTLET, 28, 35,
-				THIGH_TOP, 22, 28, THIGH_BOTTOM, 25, 32, PANTS, 22, 38,
-				R_BOOT, 31, 38, L_BOOT, 31, 38,
-				HELMET, 38, 50, FACEPLATE, 49, 55);
-	}
-
-	/** Shared body pose (the fold runs it backwards). */
-	private static float[][] mk3AttachePoses() {
-		return new float[][] {
-				// carrying the case at the side
-				poseKey(0, 0f, 0f, 0.05f, 0f, 0f, -0.05f, 0f, 0f, 0f, 0f, 0.1f, 0f),
-				poseKey(3, -0.1f, 0f, 0.05f, 0f, 0f, -0.05f, 0f, 0f, 0f, 0f, 0.15f, 0f),
-				// both hands hold it by its lower corners against the chest (clear of its face), eyes on it
-				poseKey(11, -0.62f, -0.08f, 0.02f, -0.62f, 0.08f, -0.02f, 0f, 0.02f, 0f, -0.02f, 0.4f, 0f),
-				// pressed on: it splits and its halves swing round the torso -- the hands follow them out
-				poseKey(15, -0.5f, 0.05f, 0.25f, -0.5f, -0.05f, -0.25f, 0f, 0.03f, 0f, -0.03f, 0.35f, 0f),
-				// the torso spreads from the chest: the hands let go and open out
-				poseKey(20, -0.3f, 0f, 0.7f, -0.3f, 0f, -0.7f, 0f, 0.06f, 0f, -0.06f, 0.15f, 0f),
-				// the arms run out to the fingers: arms out wide, feet apart for the legs
-				poseKey(27, -0.05f, 0f, 1.2f, -0.05f, 0f, -1.2f, 0f, 0.12f, 0f, -0.12f, 0.05f, -0.2f),
-				// the gauntlets close: both hands up in front of the chest, watching them
-				poseKey(34, -1.2f, -0.1f, 0.25f, -1.2f, 0.1f, -0.25f, 0f, 0.12f, 0f, -0.12f, 0.4f, 0f),
-				// the boots: arms down, looking at the feet
-				poseKey(40, 0f, 0f, 0.25f, 0f, 0f, -0.25f, 0f, 0.1f, 0f, -0.1f, 0.35f, 0f),
-				// the helmet comes up from the neck: chin up
-				poseKey(47, 0f, 0f, 0.28f, 0f, 0f, -0.28f, 0f, 0.08f, 0f, -0.08f, -0.18f, 0f),
-				// the faceplate snaps down: a small nod, then settle
-				poseKey(55, 0f, 0f, 0.15f, 0f, 0f, -0.15f, 0f, 0.05f, 0f, -0.05f, 0.12f, 0f),
-				poseKey(60, 0f, 0f, 0.08f, 0f, 0f, -0.08f, 0f, 0.03f, 0f, -0.03f, 0f, 0f) };
-	}
-
-	/**
-	 * Unfold (right-click the case), 3 s, out from the chest: the case is raised from the hand to the chest, pressed flat on
-	 * it and split, its halves swinging round the torso and sinking in while the chest plate spreads from the arc reactor;
-	 * then the shoulders, arms and hands, the hips, legs and feet, the neck and helmet, and the faceplate snaps down last.
-	 */
+	/** Unfold (right-click the case): {@link AttacheFilm}, the up timetable. */
 	public static final PortableForm MK3_ATTACHE_UNFOLD = registerVisual(new PortableForm("mark_iii",
-			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.HAND, mk3AttacheBeats(),
-			mk3AttacheStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_unfold", mk3AttachePoses()));
+			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.FLOOR, AttacheFilm.upBeats(),
+			AttacheFilm.upStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_unfold", AttacheFilm.upPoses()));
 
 	/**
-	 * Fold (Shift+C held for the fold hold, then it runs by itself), 3 s, the unfold's frames backwards: the faceplate lifts,
-	 * the helmet folds down into the neck, the hands and feet fold in, the arms and legs collapse toward the body, the torso
-	 * shrinks into the arc reactor, and the case's halves swing out of the torso sides, close in front of the chest and the
-	 * right hand takes the case down to the side.
+	 * Fold (Shift+C held for the fold hold, then it runs by itself): {@link AttacheFilm}, the down timetable. The framework plays a
+	 * fold's frames backwards, so its tables are written on {@code total - age}.
 	 */
 	public static final PortableForm MK3_ATTACHE_FOLD = registerVisual(new PortableForm("mark_iii",
-			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.HAND, mk3AttacheBeats(),
-			mk3AttacheStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_fold", mk3AttachePoses()));
+			() -> IronManItems.STARK_ATTACHE, PortableForm.Place.HAND, PortableForm.Place.FLOOR, AttacheFilm.downBeats(),
+			AttacheFilm.downStages(), PortableForm.Direction.CHEST_OUT, "mk3_attache_fold", AttacheFilm.downPoses()));
 	// ---- end Mk III attache ----
 
 	private PortableForms() {

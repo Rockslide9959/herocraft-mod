@@ -96,7 +96,8 @@ public final class JarvisDialogue {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
 		boolean anyWorn = IronManArmor.wearingAnyIronMan(player);
-		boolean online = suit != null && IronManArmor.wearingFullSuit(player, suitId) && !IronManSuitUpManager.inTransition(player);
+		boolean online = suit != null && IronManArmor.wearingFullSuit(player, suitId) && !IronManSuitUpManager.inTransition(player)
+				&& !com.projecthero.mod.ironman.suit.AttacheFilm.visorOff(player); // v0.18.11: once the faceplate has sealed
 
 		Seen prev = SEEN.get(player.getUUID());
 		Seen cur = prev == null ? new Seen() : prev;
