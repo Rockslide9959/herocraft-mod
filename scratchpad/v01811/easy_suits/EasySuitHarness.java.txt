@@ -257,7 +257,7 @@ public final class EasySuitHarness {
 	}
 
 	private static void away() {
-		move(IronManUiLayout.FAB_HOLO_X + 30, 226, 8);
+		move(140, 150, 8);
 	}
 
 	private static void open() {
@@ -326,6 +326,8 @@ public final class EasySuitHarness {
 
 	private static void pick(String suit) {
 		int era = StarkWorkbench.eraSuits(1).contains(suit) ? 1 : StarkWorkbench.eraSuits(2).contains(suit) ? 2 : 3;
+		IronManUiLayout.Rect p = IronManUiLayout.fabPick();
+		click(new IronManUiLayout.Rect(p.x() + 40, p.y(), p.w() - 80, p.h()));
 		click(IronManUiLayout.fabEraTab(era - 1));
 		click(IronManUiLayout.fabListRow(StarkWorkbench.eraSuits(era).indexOf(suit)));
 	}
@@ -372,6 +374,9 @@ public final class EasySuitHarness {
 		hold(20);
 		switch (job) {
 			case "shots" -> shots();
+			case "hulk" -> {
+				jei();
+			}
 			case "one" -> one();
 			case "both" -> {
 				one();
@@ -413,105 +418,189 @@ public final class EasySuitHarness {
 		}));
 	}
 
+	/** With the JEI jar in run/mods: the armour at the end of the line opens the raw-material pages. */
+	private static void jei() {
+		empty();
+		suitsUpTo("mark_6");
+		give("mark_6", 2, 1);
+		open();
+		pick("mark_6");
+		click(IronManUiLayout.fabTab(1));
+		hover(IronManUiLayout.fabGoal(), "41_jei_goal");
+		run(() -> { // a click as the game gives it to JEI
+			var scr = Minecraft.getInstance().screen;
+			net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(scr).invoker().allowMouseClick(scr, cx, cy, 0);
+			net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseRelease(scr).invoker().allowMouseRelease(scr, cx, cy, 0);
+		});
+		hold(10);
+		shot("42_jei_pages");
+		run(() -> { // JEI's "+" (GUI scale 3, 1280 x 720)
+			var scr = Minecraft.getInstance().screen;
+			scr.mouseClicked(292.5, 193.5, 0);
+			scr.mouseReleased(292.5, 193.5, 0);
+		});
+		hold(20);
+		run(() -> {
+			if (!(Minecraft.getInstance().screen instanceof com.projecthero.mod.client.gui.StarkWorkbenchScreen)) {
+				Minecraft.getInstance().screen.keyPressed(256, 0, 0);
+			}
+		});
+		hold(10);
+		shot("43_jei_plus_filled");
+		close();
+	}
+
+	/** The Hulkbuster I (its own body) and a finished build. */
+	private static void hulk() {
+		empty();
+		suitsUpTo("mark_8");
+		run(() -> server(p -> TonyStark.recordSuitPiece(p, "mark_8", net.minecraft.world.item.ArmorItem.Type.HELMET)));
+		give("mark_8", 2, 1);
+		open();
+		pick("mark_8");
+		click(IronManUiLayout.fabTab(1));
+		away();
+		hold(20);
+		shot("31_hb1_chest_choosing");
+		click(IronManUiLayout.fabWhole());
+		away();
+		hold(40);
+		shot("32_hb1_whole");
+		click(IronManUiLayout.fabTab(1));
+		click(IronManUiLayout.fabBuild());
+		away();
+		until(() -> be().view().building(), 1200);
+		hold(60);
+		shot("33_hb1_building");
+		until(() -> !be().running(), 900);
+		hold(30);
+		shot("34_hb1_done");
+	}
+
+	private static void window(int w, int h, int gui) {
+		run(() -> {
+			Minecraft mc = Minecraft.getInstance();
+			mc.options.guiScale().set(gui);
+			mc.getWindow().setWindowed(w, h);
+			mc.resizeDisplay();
+		});
+		hold(12);
+	}
+
+	private static void hover(IronManUiLayout.Rect r, String name) {
+		move(r.x() + r.w() / 2, r.y() + r.h() / 2, 6);
+		hold(3);
+		shot(name);
+	}
+
 	private static void shots() {
-		table();
-		// a first-time Tony Stark: empty machine, an ordinary pack
-		run(() -> server(p -> {
-			for (ItemStack s : new ItemStack[] { new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.COPPER_INGOT, 12), new ItemStack(Items.REDSTONE, 20),
-					new ItemStack(Items.BREAD, 9), new ItemStack(Items.TORCH, 31) }) {
-				p.getInventory().add(s);
+		empty();
+		suitsUpTo("mark_6");
+		run(() -> server(p -> TonyStark.recordSuitPiece(p, "mark_6", net.minecraft.world.item.ArmorItem.Type.HELMET)));
+		give("mark_6", 2, 1);
+		run(() -> server(p -> { // two gold short, no blaze powder
+			var inv = p.getInventory();
+			for (int i = 0; i < 36; i++) {
+				if (inv.getItem(i).is(Items.GOLD_INGOT)) {
+					inv.getItem(i).shrink(2);
+				} else if (inv.getItem(i).is(Items.BLAZE_POWDER)) {
+					inv.setItem(i, ItemStack.EMPTY);
+				}
 			}
 		}));
 		hold(5);
 		open();
-		shot("01_mk1_opened");
-		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.QUARTZ, 5))));
-		hold(5);
-		click(IronManUiLayout.fabFill());
-		away();
-		shot("02_mk1_filled");
-		click(IronManUiLayout.fabBuild());
-		away();
-		hold(20);
-		shot("03_mk1_working");
-		click(IronManUiLayout.fabMore());
-		shot("04_mk1_more_working");
-		press(false);
-		until(() -> be().view().building(), 600);
-		hold(60);
-		shot("05_mk1_building");
-		until(() -> !be().running(), 600);
-		hold(20);
-		click(IronManUiLayout.fabPage(1));
-		away();
-		shot("06_mk1_done_made_parts");
-		// a middle suit, part of the materials there
-		close();
-		empty();
-		suitsUpTo("mark_6");
-		give("mark_6", 2, 0.5);
-		open();
 		pick("mark_6");
 		click(IronManUiLayout.fabTab(1));
 		away();
-		shot("07_mk7_half_there");
-		click(IronManUiLayout.fabMore());
-		shot("08_mk7_more");
-		press(false);
+		hold(20);
+		shot("01_mk7_chest_choosing");
+		hover(IronManUiLayout.fabNeedRow(0), "02_tip_material");
+		hover(IronManUiLayout.fabChip(4), "03_tip_part");
+		hover(IronManUiLayout.fabBuild(), "04_tip_button");
+		run(() -> server(p -> {
+			p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 2));
+			p.getInventory().add(new ItemStack(Items.BLAZE_POWDER, 1));
+		}));
+		hold(4);
 		click(IronManUiLayout.fabFill());
-		click(IronManUiLayout.fabNeedRow(1));
-		shot("09_mk7_need_tooltip");
-		// the dearest suit there is, whole, and it runs dry
+		away();
+		shot("05_mk7_ready");
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(110);
+		shot("06_mk7_chest_working");
+		until(() -> be().view().building(), 900);
+		hold(70);
+		shot("07_mk7_building");
+		until(() -> !be().running(), 900);
+		hold(30);
+		shot("08_mk7_done");
+		click(IronManUiLayout.fabPage(1));
+		away();
+		shot("09_left_over");
+		click(IronManUiLayout.fabPick());
+		click(IronManUiLayout.fabEraTab(1));
+		hover(IronManUiLayout.fabListRow(3), "10_suit_list");
+		run(() -> Minecraft.getInstance().screen.keyPressed(256, 0, 0));
+		click(IronManUiLayout.fabMore());
+		shot("11_view_more");
+		press(false);
+		close();
+		empty();
+		suitsUpTo("mark_15");
+		give("mark_15", 2, 0.6);
+		open();
+		pick("mark_15");
+		click(IronManUiLayout.fabTab(1));
+		away();
+		hold(20);
+		shot("12_mk14_chest_choosing");
+		close();
+		empty();
+		give("mark_15", 2, 1);
+		open();
+		pick("mark_15");
+		click(IronManUiLayout.fabTab(1));
+		click(IronManUiLayout.fabBuild());
+		away();
+		hold(150);
+		shot("13_mk14_chest_working");
+		close();
+		empty();
+		give("mark_6", 5, 1, Items.GOLD_INGOT);
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 16))));
+		open();
+		pick("mark_6");
+		click(IronManUiLayout.fabWhole());
+		away();
+		hold(20);
+		shot("14_whole_choosing");
+		click(IronManUiLayout.fabBuild());
+		away();
+		until(() -> !be().view().waiting().isEmpty(), 2400);
+		hold(20);
+		shot("15_whole_waiting");
 		close();
 		empty();
 		suitsUpTo("hulkbuster_2");
-		give("hulkbuster_2", 1, 1);
+		give("hulkbuster_2", 5, 0.5);
 		open();
 		pick("hulkbuster_2");
 		click(IronManUiLayout.fabWhole());
 		away();
-		shot("10_hb2_whole");
-		click(IronManUiLayout.fabBuild());
+		hold(20);
+		shot("16_hb2_whole");
+		pick("mark_8");
+		click(IronManUiLayout.fabTab(1));
 		away();
-		hold(60);
-		shot("11_hb2_working");
-		until(() -> !be().view().waiting().isEmpty(), 1200);
-		hold(10);
-		shot("12_hb2_waiting");
-		// small window: GUI scale 2
-		run(() -> {
-			Minecraft.getInstance().getWindow().setWindowed(854, 480);
-			Minecraft.getInstance().resizeDisplay();
-		});
-		hold(10);
-		shot("13_small_window");
-		run(() -> {
-			Minecraft.getInstance().getWindow().setWindowed(1280, 720);
-			Minecraft.getInstance().resizeDisplay();
-		});
-		close();
-		// the machine itself
-		empty();
-		give("mark_iii", 2, 1);
-		run(() -> server(p -> {
-			be(p).setItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT, ItemStack.EMPTY);
-			StarkWorkbench.fabricate(p, be(p), "mark_iii", 2);
-			look(0.45, 0.5, 1.45);
-		}));
-		run(() -> Minecraft.getInstance().options.hideGui = true);
-		hold(18);
-		for (int i = 0; i < 9; i++) {
-			shot("2" + i + "_desk");
-			hold(33);
+		hold(20);
+		shot("17_hb1");
+		for (int i = 1; i <= 4; i++) {
+			window(320 * i, 240 * i, i);
+			shot("2" + i + "_scale_" + i);
 		}
-		until(() -> be().view().building(), 400);
-		for (int i = 0; i < 6; i++) {
-			hold(32);
-			shot("3" + i + "_desk_building");
-		}
-		until(() -> !be().running(), 400);
-		hold(12);
-		shot("39_desk_finish");
+		window(1280, 720, 0);
 	}
 
 	private static void start(String name, int perTick, float rate) {
@@ -531,14 +620,14 @@ public final class EasySuitHarness {
 	}
 
 	private static void one() {
-		suitsUpTo("mark_iii");
-		give("mark_iii", 2, 1);
+		suitsUpTo("mark_6");
+		give("mark_6", 2, 1);
 		start("one", 2, 7f);
 		mark("desk");
 		open();
 		hold(15);
 		mark("pick");
-		pick("mark_iii");
+		pick("mark_6");
 		click(IronManUiLayout.fabTab(1));
 		hold(30);
 		mark("fill");
@@ -547,61 +636,47 @@ public final class EasySuitHarness {
 		mark("fabricate");
 		click(IronManUiLayout.fabBuild());
 		away();
-		hold(100);
-		mark("world");
-		close();
-		run(() -> look(0.45, 0.5, 1.45));
-		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> be().view().building(), 800);
 		mark("building");
+		hold(50);
+		close();
+		mark("world");
+		run(() -> look(0.45, 0.5, 1.45));
+		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> !be().running(), 600);
 		hold(35);
 		mark("take");
 		run(() -> Minecraft.getInstance().options.hideGui = false);
 		open();
+		away();
 		hold(40);
 		mark("end");
 	}
 
 	private static void suit() {
-		suitsUpTo("mark_iii");
-		give("mark_iii", 5, 1, Items.GOLD_INGOT);
-		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 14))));
+		suitsUpTo("mark_6");
+		give("mark_6", 5, 1, Items.GOLD_INGOT);
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 16))));
 		start("suit", 1, 14f);
 		mark("open");
 		open();
-		pick("mark_iii");
+		pick("mark_6");
 		click(IronManUiLayout.fabWhole());
 		hold(30);
 		mark("fabricate");
 		click(IronManUiLayout.fabFill());
 		click(IronManUiLayout.fabBuild());
 		away();
-		hold(120);
-		mark("world");
-		close();
-		run(() -> look(0.45, 0.5, 1.45));
-		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> !be().view().waiting().isEmpty(), 3000);
 		mark("waiting");
-		hold(20);
-		run(() -> Minecraft.getInstance().options.hideGui = false);
-		open();
 		hold(50);
-		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 10))));
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 11))));
 		hold(15);
 		mark("topup");
 		click(IronManUiLayout.fabFill());
 		away();
-		hold(50);
-		close();
-		mark("world2");
-		run(() -> Minecraft.getInstance().options.hideGui = true);
 		until(() -> !be().running(), 4000);
-		hold(30);
 		mark("done");
-		run(() -> Minecraft.getInstance().options.hideGui = false);
-		open();
 		hold(60);
 		mark("end");
 	}
