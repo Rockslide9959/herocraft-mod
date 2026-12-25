@@ -266,6 +266,9 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 		pose("saiyan_ssj4", 100, p -> { com.projecthero.mod.saiyan.Saiyan.grant(p); com.projecthero.mod.saiyan.SaiyanForms.unlockAll(p, true); com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSJ4); });
 		pose("vision", 20, com.projecthero.mod.vision.Vision::grant);
 		pose("adam_warlock", 20, com.projecthero.mod.adamwarlock.AdamWarlock::grant);
+		pose("cyborg", 40, com.projecthero.mod.cyborg.Cyborg::grant);
+		pose("sentry", 40, com.projecthero.mod.sentry.Sentry::grant);
+		pose("sentry_suited", 120, p -> { com.projecthero.mod.sentry.Sentry.grant(p); com.projecthero.mod.sentry.SentrySuit.toggle(p); });
 		pose("silver_surfer", 20, com.projecthero.mod.silversurfer.SilverSurfer::grant);
 		pose("undead_lost_arm", 20, p -> { com.projecthero.mod.undead.Undead.grant(p); com.projecthero.mod.undead.Undead.breakPart(p, com.projecthero.mod.undead.data.UndeadState.RIGHT_ARM, 0); });
 		pose("max_steel", 260, p -> { com.projecthero.mod.maxsteel.MaxSteel.bond(p); com.projecthero.mod.maxsteel.MaxSteelTransform.beginSuitUp(p, false); });
@@ -295,7 +298,7 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 			ItemStack st = new ItemStack(it);
 			client(() -> MC.setScreen(new TooltipScreen(List.of(st))));
 			ticks(6);
-			shot("tooltip_" + st.getItem());
+			shot("tooltip_" + st.getItem().toString().replace(':', '_'));
 		}
 		client(() -> MC.setScreen(null));
 
@@ -353,7 +356,7 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 			server(change);
 			ticks(wait);
 			server(p -> { p.connection.teleport(c.x, c.y, c.z, 180, 0); report(name, p); });
-			client(() -> { MC.setScreen(null); MC.gui.getChat().clearMessages(true); MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT); });
+			client(() -> { MC.setScreen(null); MC.gui.getChat().clearMessages(true); MC.gui.clear(); MC.particleEngine.setLevel(MC.level); MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT); });
 			ticks(6);
 			shot(name + "_front");
 			client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));

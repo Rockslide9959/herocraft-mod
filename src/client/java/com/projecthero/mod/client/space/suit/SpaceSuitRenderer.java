@@ -42,7 +42,7 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, ItemStack stack, LivingEntity entity, EquipmentSlot slot, int light,
 			HumanoidModel<LivingEntity> m) {
-		if (entity instanceof Player p && TransformArmourLock.coversSpaceSuit(p)) {
+		if (entity instanceof Player p && covered(p)) {
 			return; // v0.18.11: the form's own costume or body shows instead
 		}
 		boolean foil = stack.hasFoil();
@@ -81,9 +81,20 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 		return s != null && s.hasPower && s.broken(part);
 	}
 
+	/** The suit works but isn't drawn: a changed form, or a look worn armour never shows over (the Sentry's suit of light, Cyborg's body). */
+	private static boolean covered(Player p) {
+		return TransformArmourLock.coversSpaceSuit(p) || com.projecthero.mod.client.sentry.SentrySuitLayer.hidesArmour(p)
+				|| com.projecthero.mod.sentry.Sentry.inTakeover(p) || com.projecthero.mod.client.cyborg.CyborgRender.hidesSkinOverlay(p);
+	}
+
 	/** The chestpiece is on and drawn (its air pack is on the back, its sleeves on the arms). */
 	public static boolean chestShows(Player p) {
-		return SpaceSuit.chest(p) && !TransformArmourLock.coversSpaceSuit(p);
+		return SpaceSuit.chest(p) && !covered(p);
+	}
+
+	/** The leggings are on and drawn. */
+	public static boolean legsShow(Player p) {
+		return p.getItemBySlot(EquipmentSlot.LEGS).is(SpaceSuit.LEGGINGS) && !covered(p);
 	}
 
 	private static boolean slim(LivingEntity e) {
@@ -112,7 +123,7 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 			m.leftSleeve.visible = false;
 			m.rightSleeve.visible = false;
 		}
-		if (p.getItemBySlot(EquipmentSlot.LEGS).is(SpaceSuit.LEGGINGS) && !TransformArmourLock.coversSpaceSuit(p)) {
+		if (legsShow(p)) {
 			m.leftPants.visible = false;
 			m.rightPants.visible = false;
 		}

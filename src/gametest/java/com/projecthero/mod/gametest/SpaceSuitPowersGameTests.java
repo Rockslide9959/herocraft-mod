@@ -111,6 +111,7 @@ public class SpaceSuitPowersGameTests implements FabricGameTest {
 			h.assertTrue(slot.mayPlace(s), s + ": the armour slot takes it");
 			p.setItemInHand(InteractionHand.MAIN_HAND, s);
 			s.use(p.level(), p, InteractionHand.MAIN_HAND);
+			p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY); // the mock player counts as creative: the item stays in hand
 		}
 		stillOn(h, p, "Kryptonian");
 		h.assertTrue(TransformArmourLock.refuses(p, new ItemStack(GearItems.CELESTIAL_HELMET)), "a Celestial helmet is still refused");
@@ -135,6 +136,7 @@ public class SpaceSuitPowersGameTests implements FabricGameTest {
 		h.assertFalse(TransformArmourLock.refuses(p, chest), "it can be put on while suited");
 		p.setItemInHand(InteractionHand.MAIN_HAND, chest);
 		chest.use(p.level(), p, InteractionHand.MAIN_HAND);
+		p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY); // (creative mock player)
 		stillOn(h, p, "put on while suited");
 		Nova.suitDown(p);
 		for (int i = 0; i < TransformArmourLock.RESTORE_WINDOW_TICKS + 2; i++) {
