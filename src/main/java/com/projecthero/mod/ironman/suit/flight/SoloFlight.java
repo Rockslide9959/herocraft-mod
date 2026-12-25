@@ -2,7 +2,9 @@ package com.projecthero.mod.ironman.suit.flight;
 
 import java.util.List;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -31,10 +33,13 @@ public final class SoloFlight {
 	private Vec3 pos;
 	private int aim, ticks, held;
 	private boolean direct;
+	/** Something soft in its way may not be broken here (protected land): no more trying on this trip. */
+	private boolean gentle;
+	private long flown;
 	private Vec3 target = Vec3.ZERO;
 
 	// for the trials
-	public int restarts;
+	public int restarts, smashed;
 	public long nanos, worst;
 
 	private SoloFlight(ServerLevel level, FlightAir air, Entity player, Vec3 at) {
@@ -45,7 +50,7 @@ public final class SoloFlight {
 	}
 
 	private void start(Entity player) {
-		plan = new FlightPlanner(level, air, FlightSize.PART, pos, false);
+		plan = new FlightPlanner(level, air, FlightSize.PART, pos, !gentle && player instanceof ServerPlayer p && SoftBlocks.allowed(level, p));
 		route = plan.route;
 		aim = 0;
 		held = 0;
@@ -220,6 +225,7 @@ public final class SoloFlight {
 		Vec3 from = pos, at = pos;
 		double left = speed;
 		int sweeps = 24;
+		flown = level.getGameTime();
 		while (left > 1e-3 && sweeps > 0) {
 			int n = route.size();
 			aim = Math.min(aim, n - 1);
@@ -229,6 +235,11 @@ public final class SoloFlight {
 					break;
 				}
 				aim++;
+			}
+			if (aim < n - 1 && at.distanceTo(route.at(aim)) < 0.05 && !air.sweep(at, route.at(aim + 1))
+					&& (route.is(aim, FlightRoute.BREAK) && make(player, route.at(aim)) // (a shut door stands at the edge of the block it is in by now)
+							|| route.is(aim + 1, FlightRoute.BREAK) && make(player, route.at(aim + 1)))) {
+				break; // (the hole is there for the next step)
 			}
 			Vec3 to = route.at(aim), d = to.subtract(at);
 			double len = d.length();
@@ -256,6 +267,33 @@ public final class SoloFlight {
 		air.rest();
 		count(t0);
 		return pos;
+	}
+
+	/**
+	 * No open way in anywhere, only something soft (leaves, glass, dirt, a door): the called armour's own rule for what may go ({@link SoftBlocks}).
+	 * Break or open what stands at {@code to}. True when that did something.
+	 */
+	private boolean make(Entity player, Vec3 to) {
+		int was = smashed;
+		for (BlockPos b : BlockPos.betweenClosed(BlockPos.containing(to.x - air.HW, to.y - air.HH, to.z - air.HW),
+				BlockPos.containing(to.x + air.HW, to.y + air.HH, to.z + air.HW))) {
+			if (!air.settled(b.getX(), b.getZ())) {
+				return false; // (land still coming in next door)
+			}
+			if (!air.brittle(b.getX(), b.getY(), b.getZ())) {
+				continue;
+			}
+			BlockPos hole = b.immutable();
+			Vec3 mid = Vec3.atCenterOf(hole);
+			// a door shuts again once this is well past it, or is home
+			if (!(player instanceof ServerPlayer p) || !SoftBlocks.clear(level, p, hole, () -> level.getGameTime() - flown > 10 || pos.distanceTo(mid) > 2.5)) {
+				gentle = true; // not to be touched here: a way that breaks nothing, or wait
+				start(player);
+				return true;
+			}
+			smashed++;
+		}
+		return smashed > was;
 	}
 
 	/** Have the land under it, and what it is about to fly over, loaded (for a flight no entity's own chunks look after). */
@@ -291,7 +329,7 @@ public final class SoloFlight {
 
 	/** Outside whatever shuts the player in, or shut in itself, with nothing to do but wait. */
 	public boolean waiting() {
-		return !direct && (plan.suitShut || plan.shut && plan.route.waiting && pos.distanceTo(plan.route.tail()) < 2);
+		return !direct && (plan.neverGotOut() || (plan.suitShut || plan.shut && plan.route.waiting) && pos.distanceTo(plan.route.tail()) < 2);
 	}
 
 	/** In the open sky. */
@@ -300,7 +338,7 @@ public final class SoloFlight {
 	}
 
 	public String report() {
-		return "ticks " + ticks + " searches " + plan.searches + " search_ms " + plan.searchNanos / 1_000_000 + " restarts " + restarts + " tick_us "
+		return "ticks " + ticks + " searches " + plan.searches + " search_ms " + plan.searchNanos / 1_000_000 + " restarts " + restarts + " smashed " + smashed + " tick_us "
 				+ nanos / 1000 / Math.max(1, ticks) + " worst_us " + worst / 1000 + " route " + route.size() + " aim " + aim + " " + plan.goal
 				+ (plan.shut ? " shut" : "") + (direct ? " direct" : "") + " " + plan.trace;
 	}

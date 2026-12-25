@@ -2056,6 +2056,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				t = r + len + 20;
 			}
 		}
+		if (only.contains("far")) {
+			t = planFar(mc, t);
+		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
 				boolean fp = i % 2 == 1, gear = i > 1;
@@ -2115,6 +2118,168 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static Vec3 farTo, farSuit;
+	private static int farSent, farOn;
+
+	/** Dry open ground about {@code dist} from the start, nearest to {@code deg} (offsets from the start). */
+	private static Vec3 dry(ServerLevel level, double dist, double deg) {
+		for (int i = 0; i < 72; i++) {
+			double a = Math.toRadians(deg + (i % 2 == 0 ? i : -i) * 2.5);
+			double x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+			Vec3 v = b(x, 0, z);
+			level.getChunk(net.minecraft.util.Mth.floor(v.x) >> 4, net.minecraft.util.Mth.floor(v.z) >> 4);
+			Vec3 q = g(level, x, z);
+			BlockPos under = BlockPos.containing(q).below();
+			if (level.getFluidState(under).isEmpty() && level.getBlockState(under).isFaceSturdy(level, under, net.minecraft.core.Direction.UP) && level.canSeeSky(under.above(2))) {
+				return new Vec3(x, q.y, z);
+			}
+		}
+		return new Vec3(dist, g(level, dist, 0).y, 0);
+	}
+
+	/** v0.18.11: somebody about 95 blocks off, your suit a few hundred, real land between; by the real keys from your eyes, then the same trip from behind it and beside them. */
+	private static int planFar(Minecraft mc, int t) {
+		net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
+		mc.options.renderDistance().set(16);
+		for (String kind : new String[] { "plain", "geared", "dog" }) {
+			for (String a : new String[] { "eyes", "suit", "there" }) {
+				if (only.contains("only") && !only.contains("only" + kind) || only.contains("view") && !only.contains("view" + a)) {
+					continue;
+				}
+				boolean pet = kind.equals("dog"), gear = kind.equals("geared"), eyes = a.equals("eyes"), behind = a.equals("suit");
+				String who = pet ? "Your dog" : "Your friend", with = gear ? "with Micro-Repeaters" : "without Micro-Repeaters";
+				at(t, () -> server(mc, p -> {
+					ServerLevel level = p.serverLevel();
+					p.setGameMode(GameType.SURVIVAL);
+					if (mock == null) {
+						mock = mockPlayer(p.server, level);
+						squadUp(p, mock);
+					}
+					Vec3 to = dry(level, 95, -90), from = dry(level, 260, 60);
+					farSent = farOn = -1;
+					eased = null;
+					partsAt = null;
+					ready(p, suit, from.x, from.z);
+					geared(p, gear);
+					label = "";
+					farTo = b(to.x, 0, to.z).multiply(1, 0, 1).add(0, to.y, 0);
+					farSuit = b(from.x, 0, from.z).multiply(1, 0, 1).add(0, from.y, 0);
+					mock.setNoGravity(false);
+					if (pet) {
+						hound = dog(p, to.x, to.z, 0f);
+						hound.moveTo(farTo.x, farTo.y, farTo.z, 0f, 0f);
+						hound.setOrderedToSit(true);
+						hound.setInSittingPose(true);
+						mock.moveTo(farSuit.x, farSuit.y + 60, farSuit.z); // out of the way
+						mock.setNoGravity(true);
+					} else {
+						mock.moveTo(farTo.x, farTo.y, farTo.z, 20f, 0f);
+						mock.setYHeadRot(20f);
+						mock.setYBodyRot(20f);
+						mock.setOnGround(true);
+					}
+					if (eyes) {
+						go(p, 0, 0, 180f, 0f);
+					} else {
+						p.setGameMode(GameType.SPECTATOR);
+						Vec3 q = behind ? farSuit : farTo;
+						p.connection.teleport(q.x, q.y + 8, q.z, 0f, 0f);
+					}
+					System.out.println("[HARNESS] far " + kind + " " + a + " to " + farTo + " (" + farTo.distanceTo(b(0, 0, 0)) + ") suit " + farSuit + " (" + farSuit.distanceTo(b(0, 0, 0)) + ")");
+				}));
+				int r = t + 160; // (the land comes in)
+				if (eyes) {
+					for (int i = r - 40; i < r + 900; i++) {
+						at(i, () -> {
+							if (farTo != null) {
+								aim(mc, farTo.add(0, pet ? 0.5 : 1.0, 0));
+							}
+						});
+					}
+				}
+				begin(mc, r, "far_" + kind + "_" + a, eyes, () -> {
+					if (behind && farOn < 0) {
+						Vec3 q = partsAt;
+						if (q == null) {
+							return bySuit(mc);
+						}
+						Vec3 way = farTo.subtract(q).multiply(1, 0, 1);
+						Vec3 eye = q.add(way.normalize().scale(-5)).add(0, 1.8, 0);
+						eased = eased == null || eased.distanceTo(eye) > 20 ? eye : eased.lerp(eye, 0.3);
+						return new Vec3[] { eased, q };
+					}
+					Vec3 side = farTo.subtract(farSuit).multiply(1, 0, 1).normalize();
+					Vec3 eye = farTo.add(side.scale(pet ? 2.6 : 3.4)).add(side.z * 2.4, pet ? 1.6 : 2.0, -side.x * 2.4);
+					return new Vec3[] { eye, farTo.add(0, pet ? 0.5 : 1.0, 0) };
+				});
+				String line = who + ": 95 blocks away. Your suit: " + 260 + " blocks away, " + with;
+				at(r + 2, () -> label = line);
+				if (eyes) {
+					at(r + 40, () -> label = "Hold Shift + H");
+					at(r + 40, () -> press(mc, mc.options.keyShift, true));
+					at(r + 46, () -> press(mc, hKey, true));
+					at(r + 70, () -> press(mc, hKey, false));
+					at(r + 74, () -> press(mc, mc.options.keyShift, false));
+				} else {
+					at(r + 40, () -> server(mc, p -> {
+						Vec3 was = p.position();
+						p.setPos(b(0, 0, 0));
+						System.out.println("[HARNESS] far sent " + com.projecthero.mod.ironman.entity.SentrySend.send(p, pet ? hound : mock));
+						p.setPos(was);
+					}));
+				}
+				Vec3[] was = { null };
+				for (int k = 0; k < 900; k++) {
+					int n = k;
+					at(r + 41 + k, () -> server(mc, p -> {
+						IronManSentryEntity x = trip(p);
+						if (x == null) {
+							partsAt = null;
+							return;
+						}
+						partsAt = x.partsAtForTests();
+						Vec3 q = partsAt == null ? x.position() : partsAt;
+						if (farSent < 0 && x.lending()) {
+							farSent = n;
+						}
+						if (farSent < 0) {
+							return;
+						}
+						boolean on = pet ? x.stepKind() == IronManSentryEntity.STEP_PET : com.projecthero.mod.ironman.entity.SentryLend.wornBy(mock) == x;
+						if (on && farOn < 0) {
+							farOn = n;
+							System.out.println("[HARNESS] far " + kind + " " + a + " ON after " + (n - farSent) + " ticks");
+						}
+						int time = (farOn < 0 ? n : farOn) - farSent;
+						if (!on || n - farOn < 60) {
+							label = String.format(java.util.Locale.ROOT, on ? who + " has it: %2$.1f s" : "%1$.0f blocks to go, %2$.1f s, " + with, q.distanceTo(farTo), time / 20.0);
+						}
+						if (farOn >= 0 && n - farOn == 70) {
+							rec = null;
+						}
+						if (behind && farOn < 0 && n % 4 == 0) {
+							p.connection.teleport(q.x, q.y + 6, q.z, 0f, 0f);
+						}
+						if (partsAt == null && !x.noPhysics && !p.serverLevel().noCollision(x, x.getBoundingBox().deflate(0.1))) {
+							System.out.println("[HARNESS] IN A BLOCK far t" + n + " " + q);
+						}
+						if (partsAt == null && was[0] != null && q.distanceTo(was[0]) > 4.5) {
+							System.out.println("[HARNESS] JUMP far t" + n + " " + q.distanceTo(was[0]));
+						}
+						was[0] = partsAt == null ? q : null;
+						if (n % 60 == 0) {
+							System.out.println("[HARNESS] far t" + n + " " + q + " to go " + q.distanceTo(farTo) + " kind " + x.stepKind());
+						}
+					}));
+				}
+				cut(mc, r + 945, "far_" + kind + "_" + a);
+				t = r + 960;
+			}
+		}
+		return t;
+	}
+
+	private static Vec3 partsAt;
 	private static Vec3 tripAt;
 
 	/** Your suit (the nearest, on whoever has it). */

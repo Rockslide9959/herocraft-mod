@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 final class FlightRoute {
 	/** The point is in the open sky, well clear of everything: no need to look before flying on to the next one. */
 	static final int FREE = 1;
-	/** The point's cell holds leaves or glass to smash. */
+	/** The point's cell holds something soft to break or a door to open. */
 	static final int BREAK = 2;
 
 	final List<Vec3> pts = new ArrayList<>();

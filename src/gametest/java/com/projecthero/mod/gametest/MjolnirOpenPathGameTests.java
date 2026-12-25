@@ -198,6 +198,88 @@ public class MjolnirOpenPathGameTests implements FabricGameTest {
 		h.succeedWhen(() -> h.assertTrue(open[0] && p.getMainHandItem().is(ModItems.MJOLNIR) && copies(h, id(p), p) == 1, "in through the hole"));
 	}
 
+	/** No open way, but one pane of the wall is glass: that one block goes and nothing else. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_soft", timeoutTicks = 400)
+	public void shutInItBreaksTheOneSoftBlock(GameTestHelper h) {
+		room(h);
+		h.setBlock(new BlockPos(2, 3, 3), Blocks.GLASS);
+		realTime(h);
+		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
+		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
+		neverInside(h, e);
+		h.runAfterDelay(3, () -> MjolnirRecall.call(p));
+		h.succeedWhen(() -> {
+			h.assertTrue(p.getMainHandItem().is(ModItems.MJOLNIR) && copies(h, id(p), p) == 1, "in through the glass");
+			h.assertBlockPresent(Blocks.AIR, new BlockPos(2, 3, 3));
+			h.assertBlockPresent(Blocks.STONE, new BlockPos(2, 2, 3));
+			h.assertBlockPresent(Blocks.STONE, new BlockPos(3, 3, 2));
+		});
+	}
+
+	/** An open way always wins: a wall of leaves stays whole. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_leaves", timeoutTicks = 200)
+	public void withAnOpenWayNothingIsBroken(GameTestHelper h) {
+		for (int y = 1; y <= 7; y++) {
+			for (int z = 0; z <= 6; z++) {
+				h.setBlock(new BlockPos(4, y, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+			}
+		}
+		realTime(h);
+		ServerPlayer p = thor(h, new Vec3(1.5, 2, 1.5));
+		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 1.5));
+		neverInside(h, e);
+		h.runAfterDelay(3, () -> MjolnirRecall.call(p));
+		h.succeedWhen(() -> {
+			h.assertTrue(p.getMainHandItem().is(ModItems.MJOLNIR), "back in his hand");
+			for (int y = 1; y <= 7; y++) {
+				for (int z = 0; z <= 6; z++) {
+					h.assertBlockPresent(Blocks.OAK_LEAVES, new BlockPos(4, y, z));
+				}
+			}
+		});
+	}
+
+	/** Mob griefing off: glass counts as stone, it waits. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_no_griefing", timeoutTicks = 400)
+	public void whereNothingMayBreakItWaits(GameTestHelper h) {
+		room(h);
+		h.setBlock(new BlockPos(2, 3, 3), Blocks.GLASS);
+		realTime(h);
+		var rule = h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING);
+		boolean was = rule.get();
+		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
+		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
+		h.runAfterDelay(3, () -> {
+			rule.set(false, h.getLevel().getServer());
+			MjolnirRecall.call(p);
+		});
+		int[] waited = new int[1];
+		h.onEachTick(() -> {
+			if (e.waitingOutside() && ++waited[0] == 40) {
+				rule.set(was, h.getLevel().getServer());
+				h.assertBlockPresent(Blocks.GLASS, new BlockPos(2, 3, 3));
+				h.succeed();
+			}
+		});
+	}
+
+	/** A shut wooden door is opened, and shut again behind it. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_door", timeoutTicks = 500)
+	public void aDoorIsOpenedAndShutAgain(GameTestHelper h) {
+		room(h);
+		var door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH);
+		h.setBlock(new BlockPos(2, 2, 3), door);
+		h.setBlock(new BlockPos(2, 3, 3), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+		realTime(h);
+		ServerPlayer p = thor(h, new Vec3(2.5, 2, 2.5));
+		MjolnirEntity e = lay(h, p, new Vec3(6.5, 2, 6.5));
+		h.runAfterDelay(3, () -> MjolnirRecall.call(p));
+		h.succeedWhen(() -> {
+			h.assertTrue(p.getMainHandItem().is(ModItems.MJOLNIR) && copies(h, id(p), p) == 1, "in through the door");
+			h.assertBlockProperty(new BlockPos(2, 2, 3), net.minecraft.world.level.block.DoorBlock.OPEN, false);
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, batch = "open_path_death", timeoutTicks = 300)
 	public void deathOnTheWayLeavesItLying(GameTestHelper h) {
 		room(h);
