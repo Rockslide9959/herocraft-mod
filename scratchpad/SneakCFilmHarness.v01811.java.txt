@@ -286,14 +286,15 @@ public final class SneakCFilmHarness implements ClientModInitializer {
 			follow = fp ? null : () -> {
 				Vec3 at = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
 				boolean far = !name.equals("flares") && !name.equals("decoys");
-				double a = Math.toRadians(v.equals("back") ? 24 : v.equals("ahead") ? 150 : 72), d = name.equals("asteroid") ? 13 : far ? 9.5 : 8;
-				Vec3 look = at.add(0, 1.6, name.equals("asteroid") ? -6 : far ? -3.5 : 0);
+				double a = Math.toRadians(v.equals("back") ? (far ? 24 : 12) : v.equals("ahead") ? 150 : 72), d = name.equals("asteroid") ? 13 : far ? 9.5 : 12;
+				Vec3 look = at.add(0, v.equals("back") && !far ? 3 : 1.6, name.equals("asteroid") ? -6 : far ? -3.5 : 0);
 				return new Vec3[] { look.add(Math.sin(a) * d, 2.0, Math.cos(a) * d), look };
 			};
 			server(mc, p -> {
 				put(p, net.minecraft.world.level.block.Blocks.AIR, -16, 0, -30, 16, 14, 16);
 				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
 				p.removeAllEffects();
+				p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Entity.class, p.getBoundingBox().inflate(60), e -> e != p && !(e instanceof Mob)).forEach(net.minecraft.world.entity.Entity::discard);
 				p.clearFire();
 				home(p);
 				wear(p);
@@ -339,9 +340,13 @@ public final class SneakCFilmHarness implements ClientModInitializer {
 			at(t + 34, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
 			at(t + 38, () -> press(mc, GLFW.GLFW_KEY_I, true));
 			at(t + 39, () -> press(mc, GLFW.GLFW_KEY_I, false));
-			at(t + 52, () -> shot(mc, "page_" + s));
-			at(t + 54, () -> mc.setScreen(null));
-			t += 58;
+			for (int i = 0; i < 9; i++) {
+				int n = i;
+				at(t + 46 + i * 3, () -> shot(mc, "page_" + s + "_" + n));
+				at(t + 47 + i * 3, () -> mc.screen.mouseScrolled(200, 120, 0, -8));
+			}
+			at(t + 74, () -> mc.setScreen(null));
+			t += 78;
 		}
 		return t;
 	}

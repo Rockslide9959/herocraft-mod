@@ -78,9 +78,9 @@ public final class Mk6FlareBurst {
 			out = 0.30 + 0.05 * (i % 2);
 		} else {
 			int k = i - BACK;
-			side = (k % 2 == 0 ? 1 : -1) * (0.66 - 0.1 * (k / 2));
+			side = (k % 2 == 0 ? 1 : -1) * (0.44 + 0.11 * (k / 2)); // the first pair forward, where the wearer sees them
 			up = 0.10 + 0.07 * (k / 2);
-			out = -0.16 + 0.24 * (k / 2);
+			out = -0.62 + 0.38 * (k / 2);
 		}
 		double glide = (1 - Math.pow(0.88, t)) / 0.12;
 		return from.add(back.scale(0.25 + out * glide)).add(right.scale(side * glide)).add(0, up * glide - 0.055 * t, 0);
@@ -208,7 +208,8 @@ public final class Mk6FlareBurst {
 				n++;
 			}
 		}
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 14, 0.5, 0.3, 0.5, 0.05);
+		Vec3 back = c.subtract(EraTwoSneakC.flat(p).scale(1.6)); // not in the wearer's own face
+		level.sendParticles(ParticleTypes.LARGE_SMOKE, back.x, back.y, back.z, 10, 0.4, 0.3, 0.4, 0.02);
 		IronManSounds.move(p, IronManSounds.FLARE_LAUNCH, 1.2f, 0.85f);
 		IronManSounds.move(p, IronManSounds.FLARE_CRACKLE, 1.0f, 1.0f);
 		EraOneMk34Access.sound(p, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 0.9f, 0.8f);

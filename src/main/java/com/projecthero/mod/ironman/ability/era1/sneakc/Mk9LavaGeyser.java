@@ -48,7 +48,7 @@ public final class Mk9LavaGeyser {
 	}
 
 	public static void registerSneakC() {
-		IronManSneakC.register(EraTwoMk9Moves.SUIT, IronManSneakC.tap(ID, COOLDOWN_TICKS, DAMAGE, Items.LAVA_BUCKET, ENERGY), (p, pressed) -> {
+		IronManSneakC.register(EraTwoMk9Moves.SUIT, IronManSneakC.tap(ID, COOLDOWN_TICKS, DAMAGE, Items.MAGMA_BLOCK, ENERGY), (p, pressed) -> {
 			if (pressed && crack(p)) {
 				IronManSneakC.wentOff(p, EraTwoMk9Moves.SUIT);
 			}

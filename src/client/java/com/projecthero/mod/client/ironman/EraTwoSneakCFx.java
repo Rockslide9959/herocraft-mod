@@ -181,6 +181,11 @@ public final class EraTwoSneakCFx {
 		return Mth.clamp((f.life - age) / over, 0f, 1f);
 	}
 
+	/** 1 from {@code full} blocks away, less nearer: a glow at the wearer's own hand must not white out their first-person view. */
+	private static float near(Vec3 cam, Vec3 at, double full) {
+		return Mth.clamp((float) (cam.distanceTo(at) / full), 0.12f, 1f);
+	}
+
 	/** The wearer's right palm (or, {@code up}, held high), wherever they are looking. */
 	private static Vec3 palm(Minecraft mc, Fx f, float pt, double up) {
 		if (!(mc.level.getEntity(f.owner) instanceof Player p)) {
@@ -218,6 +223,7 @@ public final class EraTwoSneakCFx {
 					float t = age - 3f - k * 3.2f;
 					if (t > 0) {
 						Vec3 s = floor(Mk6FlareBurst.flare(i, t, f.a, yaw), f.b.y).add(0, 0.05 * (age - t), 0);
+						s = s.add(s.subtract(cam).normalize().scale(1.2)); // behind its flare from here, so it never cuts one in half
 						SentryAgeDraw.puff(vc, m, s, cam, 0.16 + 0.035 * (age - t), 0x8C8782, 0.26f * fade * (1f - k / 6f));
 					}
 				}
@@ -271,7 +277,8 @@ public final class EraTwoSneakCFx {
 					double t = s / 12.0;
 					Vec3 to = hand.add(axis.scale(len * t)).add(way.scale(Math.sin(Math.PI * t) * bow));
 					float run = 0.25f + 0.75f * (float) Math.pow(0.5 + 0.5 * Math.sin(t * 9 + age * 0.9 + i), 3);
-					BeamDraw.segment(vc, last, from, to, cam, 0.022f, 0.022f, ICE, in * run, in * run);
+					float thin = near(cam, from, 3);
+					BeamDraw.segment(vc, last, from, to, cam, 0.022f * thin, 0.022f * thin, ICE, in * run, in * run);
 					from = to;
 				}
 			}
@@ -280,7 +287,8 @@ public final class EraTwoSneakCFx {
 				double r = 3.4 * (1 - p) + 0.4;
 				SentryAgeDraw.ring(vc, m, f.a, u.scale(Math.cos(i)).add(axis.scale(Math.sin(i))), v, r, r + 0.10, 36, 0, 0xFFFFFF, in * p * 0.8f, ICE, 0f);
 			}
-			SentryAgeDraw.puff(vc, m, hand, cam, 0.30 + 0.05 * Mth.sin(age * 2f), 0xE8F8FF, 0.85f * in);
+			float own = near(cam, hand, 3);
+			SentryAgeDraw.puff(vc, m, hand, cam, (0.30 + 0.05 * Mth.sin(age * 2f)) * own, 0xE8F8FF, 0.85f * in);
 			SentryAgeDraw.puff(vc, m, f.a, cam, 0.5 + 0.5 * k, ICE, 0.35f * k);
 		} else {
 			for (int i = 0; i < 70; i++) { // iron filings streaming in
@@ -384,20 +392,20 @@ public final class EraTwoSneakCFx {
 		}
 		Matrix4f m = last.pose();
 		boolean thrown = f.kind == EraTwoSneakCPayload.HURL;
-		float in = thrown ? 1f : Mth.clamp(age / 5f, 0f, 1f);
+		float in = thrown ? 1f : Mth.clamp(age / 5f, 0f, 1f), own = near(cam, at, 5);
 		if (!glow) {
-			SentryAgeDraw.puff(vc, m, at, cam, 1.7, VIOLET, 0.20f * in);
+			SentryAgeDraw.puff(vc, m, at, cam, 1.7, VIOLET, 0.20f * in * own);
 			return;
 		}
-		SentryAgeDraw.puff(vc, m, at, cam, 1.55 + 0.08 * Math.sin(age * 0.9), VIOLET, 0.34f * in);
+		SentryAgeDraw.puff(vc, m, at, cam, 1.55 + 0.08 * Math.sin(age * 0.9), VIOLET, 0.34f * in * own);
 		for (int i = 0; i < 3; i++) { // tilted orbits
 			double tilt = 0.5 + i * 1.05, spin = age * (0.10 + 0.03 * i);
 			Vec3 u = new Vec3(Math.cos(spin), 0, Math.sin(spin)), side = new Vec3(-u.z, 0, u.x);
 			Vec3 v = side.scale(Math.cos(tilt)).add(Y.scale(Math.sin(tilt)));
 			double r = 1.25 + 0.12 * i;
-			SentryAgeDraw.ring(vc, m, at, u, v, r, r + 0.07, 40, 0, PALE, 0.85f * in, VIOLET, 0f);
+			SentryAgeDraw.ring(vc, m, at, u, v, r, r + 0.07 * own, 40, 0, PALE, 0.85f * in, VIOLET, 0f);
 			double a = age * 0.45 + i * 2.1;
-			SentryAgeDraw.puff(vc, m, at.add(u.scale(Math.cos(a) * r)).add(v.scale(Math.sin(a) * r)), cam, 0.16, 0xFFFFFF, 0.9f * in);
+			SentryAgeDraw.puff(vc, m, at.add(u.scale(Math.cos(a) * r)).add(v.scale(Math.sin(a) * r)), cam, 0.16 * own, 0xFFFFFF, 0.9f * in);
 		}
 		if (thrown) { // the wake
 			Vec3 way = f.b.normalize();
@@ -414,11 +422,11 @@ public final class EraTwoSneakCFx {
 					double t = s / 7.0, wob = Math.sin(Math.PI * t) * 0.22;
 					int h = (int) (age / 1.5f) * 17 + i * 40 + s;
 					Vec3 to = hand.lerp(at, t).add((rnd(f, h) - 0.5) * 2 * wob, (rnd(f, h + 7) - 0.5) * 2 * wob, (rnd(f, h + 13) - 0.5) * 2 * wob);
-					BeamDraw.segment(vc, last, from, to, cam, 0.03f, 0.02f, i % 2 == 0 ? PALE : VIOLET, 0.8f * in, 0.8f * in);
+					BeamDraw.segment(vc, last, from, to, cam, 0.03f * near(cam, from, 3), 0.02f * near(cam, to, 3), i % 2 == 0 ? PALE : VIOLET, 0.8f * in, 0.8f * in);
 					from = to;
 				}
 			}
-			SentryAgeDraw.puff(vc, m, hand, cam, 0.28, PALE, 0.8f * in);
+			SentryAgeDraw.puff(vc, m, hand, cam, 0.28 * near(cam, hand, 3), PALE, 0.8f * in);
 		}
 		float left = Mth.clamp(1f - age / 14f, 0f, 1f);
 		ring(vc, m, f.a.add(0, 0.05, 0), 1.0 + 0.08 * age, 0.5, VIOLET, 0.7f * left * in); // where it came out
