@@ -43,6 +43,10 @@ public final class HulkbusterPlateSkin {
 			{ 32, 48, 32, 16, HulkbusterPlates.LARM },
 			{ 0, 0, 64, 64, HulkbusterPlates.HEAD } };
 
+	/** The front of the chest, both layers: left out while the pod works on it (the clip draws it then). */
+	private static final int[][] FRONT = { { 20, 20, 8, 9 }, { 20, 36, 8, 9 } };
+	private static final int OPEN = 20;
+
 	/** The clean picture and the nine tiers, for: the plates, their lights, what still glows with the lights out. */
 	private static final NativeImage[][] SOURCES = new NativeImage[3][];
 	private static final Map<Integer, ResourceLocation> MADE = new LinkedHashMap<>(16, 0.75f, true);
@@ -56,7 +60,7 @@ public final class HulkbusterPlateSkin {
 		int key = kind;
 		boolean clean = true;
 		for (int t : tiers) {
-			key = key * 11 + t;
+			key = key * 31 + t;
 			clean &= t == 0;
 		}
 		if (clean) {
@@ -88,6 +92,9 @@ public final class HulkbusterPlateSkin {
 		for (int y = 0; y < SIZE; y++) {
 			for (int x = 0; x < SIZE; x++) {
 				int tier = tiers[partAt(x / 2, y / 2)];
+				if (tier >= OPEN) {
+					tier = front(x / 2, y / 2) ? OFF : tier - OPEN;
+				}
 				if (tier < OFF && src[tier == 0 ? 0 : 1] != null) {
 					out.setPixelRGBA(x, y, tier == 0 ? src[0].getPixelRGBA(x * src[0].getWidth() / SIZE, y * src[0].getHeight() / SIZE)
 							: src[1].getPixelRGBA(x, y + (tier - 1) * SIZE));
@@ -97,6 +104,15 @@ public final class HulkbusterPlateSkin {
 		ResourceLocation id = ProjectHeroMod.id("dynamic/hulkbuster_2_plates/" + serial++);
 		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(out));
 		return id;
+	}
+
+	private static boolean front(int x, int y) {
+		for (int[] a : FRONT) {
+			if (x >= a[0] && x < a[0] + a[2] && y >= a[1] && y < a[1] + a[3]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int partAt(int x, int y) {
@@ -157,7 +173,11 @@ public final class HulkbusterPlateSkin {
 	private static int[] tiers(@Nullable Entity wearer, @Nullable ItemStack piece, float fraction) {
 		if (wearer instanceof Player p && HulkbusterPlates.wearing(p)) {
 			HulkbusterSwap swap = HulkbusterPlates.swap(p);
-			return tiers(HulkbusterPlates.of(p), swap.active() && HulkbusterSwapView.off(p, swap) ? swap.part() : -1);
+			int[] t = tiers(HulkbusterPlates.of(p), swap.active() && HulkbusterSwapView.off(p, swap) ? swap.part() : -1);
+			if (HulkbusterSwapView.mending(p)) {
+				t[HulkbusterPlates.TORSO] = OPEN + (HulkbusterSwapView.lit(p) ? IronManDamageTiers.tier(HulkbusterPlates.SPARE) : IronManDamageTiers.MAX_TIER);
+			}
+			return t;
 		}
 		ItemStack chest = wearer instanceof LivingEntity e ? e.getItemBySlot(EquipmentSlot.CHEST) : piece;
 		return tiers(HulkbusterPlates.read(chest, fraction * IronManEnergy.maxIntegrity(SET)), -1);
@@ -173,6 +193,14 @@ public final class HulkbusterPlateSkin {
 	public static @Nullable ResourceLocation lights(@Nullable Entity wearer, @Nullable ItemStack piece, float fraction, boolean flicker, ResourceLocation clean) {
 		ResourceLocation id = get(flicker ? 2 : 1, tiers(wearer, piece, fraction));
 		return id != null ? id : flicker ? null : clean;
+	}
+
+	/** What a spare looks like: as worn as the integrity it brings. */
+	static ResourceLocation fresh() {
+		int[] t = new int[HulkbusterPlates.COUNT];
+		java.util.Arrays.fill(t, IronManDamageTiers.tier(HulkbusterPlates.SPARE));
+		ResourceLocation id = get(0, t);
+		return id == null ? ProjectHeroMod.id("textures/armor/" + SET + ".png") : id;
 	}
 
 	/** Every part wrecked: what drops off. */

@@ -59,7 +59,7 @@ public final class HulkbusterPose {
 			set(m.leftArm, w, swing * 0.55f * go + breath, 0f, -out);
 		}
 		m.body.yRot += swing * 0.07f * go * w;
-		HipBend.pitch(m, w, 0.07f * go + breath * 0.5f);
+		HipBend.pitch(m, w, 0.07f * go + breath * 0.5f + HulkbusterSwapView.rock(p, partial) * Mth.DEG_TO_RAD);
 	}
 
 	/** One move's pose ({@code t} ticks in, weight {@code w}). */

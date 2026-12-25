@@ -309,7 +309,7 @@ public final class HulkbusterPlates {
 		HulkbusterSwap swap = swap(p);
 		if (swap.active()) {
 			boolean on = wearing(p) && p.isAlive() && !HulkbusterBuild.of(p).active() && IronManEnergy.integrity(p, SUIT) > 0f;
-			boolean done = p.level().getGameTime() - swap.start() >= HulkbusterSwap.TICKS;
+			boolean done = p.level().getGameTime() - swap.start() >= swap.ticks();
 			if (on && done) {
 				fitted(p, swap.part());
 			}

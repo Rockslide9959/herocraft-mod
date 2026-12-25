@@ -151,6 +151,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 	}
 
 	private static void home(ServerPlayer p) {
+		com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
 		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
 		p.setYHeadRot(180f);
 		p.setYBodyRot(180f);
