@@ -4,20 +4,17 @@ import java.util.ArrayDeque;
 import java.util.List;
 
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.hero.power.p05.GeoTerrain;
 import com.projecthero.mod.ironman.suit.MicroRepeaterPaths;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
 
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -103,6 +100,11 @@ public final class SuitFlight {
 	 * way: a big cave or hall is never called closed here. A quick look at the press, not a search on another thread.
 	 */
 	public static boolean sealedIn(Entity player, Vec3 feet, Vec3 fallback) {
+		return sealedIn(player, feet, fallback, player instanceof ServerPlayer p ? p : null);
+	}
+
+	/** {@code owner}: whose suit it is (it may be sent to somebody else), so who has to be allowed to break anything. */
+	public static boolean sealedIn(Entity player, Vec3 feet, Vec3 fallback, ServerPlayer owner) {
 		ServerLevel level = (ServerLevel) player.level();
 		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 c = null;
@@ -112,7 +114,7 @@ public final class SuitFlight {
 				break;
 			}
 		}
-		return c == null || FlightPlanner.sealed(level, FlightSize.PART, c, player, maySmash(player, level));
+		return c == null || FlightPlanner.sealed(level, FlightSize.PART, c, player, SoftBlocks.allowed(level, owner));
 	}
 
 	private SuitFlight(Entity player, ServerLevel level, FlightAir air, Vec3 centre, Vec3 feet, float yaw, long seed, Vec3 drift, boolean rush) {
@@ -124,7 +126,8 @@ public final class SuitFlight {
 		this.started = level.getGameTime();
 		this.whole = false;
 		this.bodies = new FlightBody[MicroRepeaterSchedule.COUNT];
-		this.plan = new FlightPlanner(level, air, FlightSize.PART, centre, maySmash(player, level));
+		this.plan = new FlightPlanner(level, air, FlightSize.PART, centre, player instanceof ServerPlayer p && SoftBlocks.allowed(level, p));
+		this.owner = new java.lang.ref.WeakReference<>(player instanceof ServerPlayer p ? p : null);
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			bodies[p.ordinal()] = new FlightBody(p.ordinal(), mass(p), centre, plan.route);
 		}
@@ -248,7 +251,8 @@ public final class SuitFlight {
 		this.whole = true;
 		this.leaving = new ArrayDeque<>();
 		this.body = null;
-		this.plan = new FlightPlanner(level, air, FlightSize.SUIT, centre, maySmash(player, level));
+		this.plan = new FlightPlanner(level, air, FlightSize.SUIT, centre, player instanceof ServerPlayer p && SoftBlocks.allowed(level, p));
+		this.owner = new java.lang.ref.WeakReference<>(player instanceof ServerPlayer p ? p : null);
 		this.bodies = new FlightBody[] { new FlightBody(0, 1.6, centre, plan.route) };
 		this.bodies[0].to(FlightBody.FOLLOW);
 	}
@@ -278,7 +282,7 @@ public final class SuitFlight {
 			return false; // can't tell yet: the flight itself finds out
 		}
 		Vec3 c = room(air, feet);
-		return c == null || FlightPlanner.sealed(level, FlightSize.SUIT, c, player, maySmash(player, level));
+		return c == null || FlightPlanner.sealed(level, FlightSize.SUIT, c, player, SoftBlocks.allowed(level, player instanceof ServerPlayer p ? p : null));
 	}
 
 	private static double mass(Part p) {
@@ -291,10 +295,15 @@ public final class SuitFlight {
 		};
 	}
 
-	/** Leaves and glass: the ability terrain setting, mobGriefing and the player's own right to build all have to allow it. */
-	static boolean maySmash(Entity e, ServerLevel level) {
-		return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && com.projecthero.mod.hero.power.AbilityHelpers.canGrief()
-				&& e instanceof ServerPlayer p && p.mayBuild();
+	/** Whose suit it is: they have to be allowed to break what it breaks. */
+	private java.lang.ref.WeakReference<ServerPlayer> owner;
+	private long lastTick;
+
+	/** It flies to somebody else, but it is {@code who}'s (before its first tick). */
+	public SuitFlight by(ServerPlayer who) {
+		owner = new java.lang.ref.WeakReference<>(who);
+		plan.smash = SoftBlocks.allowed(level, who);
+		return this;
 	}
 
 	private static float yaw(Entity who) {
@@ -352,12 +361,12 @@ public final class SuitFlight {
 
 	/** Waiting outside: there is no way in right now, and they have got as near as they can. */
 	public boolean waiting() {
-		return plan.shut && plan.route.waiting && nearEnd();
+		return (plan.shut && plan.route.waiting || plan.held()) && nearEnd();
 	}
 
 	/** The suit can't get out of where it stood. */
 	public boolean shutIn() {
-		return plan.suitShut;
+		return plan.neverGotOut();
 	}
 
 	private boolean nearEnd() {
@@ -487,6 +496,7 @@ public final class SuitFlight {
 	public void tick(Entity player, Host host) {
 		long t0 = System.nanoTime();
 		ticks++;
+		lastTick = level.getGameTime();
 		Vec3 me = plan.inside(player);
 		Vec3 feet = player.position();
 		Vec3 v = playerPos == null ? Vec3.ZERO : me.subtract(playerPos);
@@ -609,7 +619,7 @@ public final class SuitFlight {
 		if (b.state != FlightBody.BURST && (ticks + b.index) % 3 == 0) {
 			boolean d = toMe < (b.fast ? RESCUE_RANGE : SIGHT) && air.sweep(b.pos, me); // (a fall can't wait for a search when the sky between is clear)
 			if (d && !b.direct && !plan.route.complete && b.state == FlightBody.FOLLOW) {
-				plan.inSight(b.pos);
+				plan.inSight(b.pos, b.route == plan.route ? b.aim : -1);
 			}
 			b.direct = d;
 		}
@@ -635,7 +645,7 @@ public final class SuitFlight {
 			}
 			default -> {
 				if (whole) {
-					want = b.direct ? come(b, me, toMe) : follow(b, player, me);
+					want = b.direct ? come(b, me, toMe) : follow(b, me);
 					push = 0.17 + 0.12 * b.vel.length();
 					break;
 				}
@@ -644,7 +654,7 @@ public final class SuitFlight {
 				} else if (b.state == FlightBody.ORBIT && (!b.direct || toMe > 13)) {
 					b.to(FlightBody.FOLLOW);
 				}
-				want = b.state == FlightBody.ORBIT ? orbit(b, me) : b.direct ? homing(b, me, toMe) : follow(b, player, me);
+				want = b.state == FlightBody.ORBIT ? orbit(b, me) : b.direct ? homing(b, me, toMe) : follow(b, me);
 				push = b.fast ? 1.6 : b.state == FlightBody.ORBIT ? 0.2 : 0.17 + 0.12 * b.vel.length();
 			}
 		}
@@ -817,7 +827,7 @@ public final class SuitFlight {
 		return to.normalize().scale(Math.min(top(b), 0.35 + (b.fast ? 0.5 : 0.13) * d)).add(playerVel.scale(d < 14 ? 0.8 : 0));
 	}
 
-	private Vec3 follow(FlightBody b, Entity player, Vec3 me) {
+	private Vec3 follow(FlightBody b, Vec3 me) {
 		if (b.route == plan.route && b.route == b.on && b.aim > b.reached) {
 			b.loops = 0;
 		}
@@ -826,11 +836,11 @@ public final class SuitFlight {
 			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
-		} else if (++b.away > 500) {
+		} else if (++b.away > (b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE) /* (land that is slow to come) */ || plan.route.waiting || plan.held() || b.cutOff ? 1200 : 500)) {
 			b.away = 0;
 			b.reached = 0;
 			join(b, "got no further");
-		} else if (b.away % 100 == 60 && b.lost == 0) {
+		} else if (b.away % 100 == 60 && b.lost == 0 && !b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE)) {
 			b.rail = 80; // back and forth at the same bend: take it exactly
 		}
 		if (b.lost > 0) {
@@ -840,7 +850,7 @@ public final class SuitFlight {
 		int n = r.size();
 		b.aim = Math.min(b.aim, n - 1);
 		if (b.rail > 0) {
-			return creep(b, player);
+			return creep(b);
 		}
 		// look on along the way for as long as the straight line there is clear
 		int tries = b.fast ? 10 : SWEEPS;
@@ -853,7 +863,7 @@ public final class SuitFlight {
 				b.aim++;
 				continue;
 			}
-			if (r.is(b.aim + 1, FlightRoute.BREAK) && d < 1.1 && !smash(b, player, r.at(b.aim + 1))) {
+			if (r.is(b.aim + 1, FlightRoute.BREAK) && d < 1.1 && !smash(b, r.at(b.aim + 1))) {
 				return Vec3.ZERO;
 			}
 			if (d > 26 || tries-- <= 0 || !air.sweep(b.pos, r.at(b.aim + 1))) {
@@ -862,7 +872,7 @@ public final class SuitFlight {
 			b.aim++;
 		}
 		if (r.is(b.aim, FlightRoute.BREAK)) {
-			smash(b, player, r.at(b.aim));
+			smash(b, r.at(b.aim));
 		}
 		Vec3 to = r.at(b.aim);
 		boolean free = r.is(b.aim, FlightRoute.FREE);
@@ -894,6 +904,7 @@ public final class SuitFlight {
 			}
 		}
 		if (end && !r.complete) {
+			b.loops = r == plan.route ? 0 : b.loops; // (waiting with the others is not going round in circles)
 			// the way isn't known further than this yet: wait there, moving a little
 			double a = ticks * 0.06 + b.index * 0.52;
 			Vec3 near = to.add(Math.cos(a) * 1.3, Math.sin(a * 1.7) * 0.5 + 0.2, Math.sin(a) * 1.3);
@@ -919,7 +930,7 @@ public final class SuitFlight {
 	}
 
 	/** After getting stuck: from point to point, exactly, slowly. A way that was found can always be flown like this. */
-	private Vec3 creep(FlightBody b, Entity player) {
+	private Vec3 creep(FlightBody b) {
 		FlightRoute r = b.route;
 		Vec3 to = r.at(b.aim);
 		if (!air.sweep(b.pos, to)) {
@@ -936,7 +947,7 @@ public final class SuitFlight {
 		}
 		if (b.pos.distanceTo(to) < 0.02 && b.aim < r.size() - 1) {
 			Vec3 next = r.at(b.aim + 1);
-			if (r.is(b.aim + 1, FlightRoute.BREAK) && !smash(b, player, next)) {
+			if (r.is(b.aim + 1, FlightRoute.BREAK) && !smash(b, next)) {
 				return Vec3.ZERO;
 			}
 			if (air.sweep(b.pos, next)) {
@@ -958,7 +969,7 @@ public final class SuitFlight {
 				return Vec3.ZERO;
 			}
 		}
-		if (b.pos.distanceTo(to) > 4) {
+		if (b.pos.distanceTo(to) > 4 && !r.is(b.aim, FlightRoute.FREE)) { // (in the open sky there is nothing to be exact about for long)
 			b.rail = Math.max(b.rail, 10); // a long straight leg: see it through
 		}
 		return exact(b, to);
@@ -978,6 +989,8 @@ public final class SuitFlight {
 			if (b.search.isDone()) {
 				PathSearch.Result r = b.search.join();
 				b.search = null;
+				b.dig = r.status() == PathSearch.Status.SEALED; // (shut in: something it may break its way out of?)
+				b.cutOff = !r.found(); // (a door shut behind the others: it waits for it a good while)
 				FlightRoute way = r.found() ? onto(b.pos, FlightPlanner.aloneRoute(b.searchSnap, r)) : null;
 				if (way != null) { // (one it can't get onto from here is no way: the count goes on, and the next look differs)
 					b.route = way;
@@ -1029,10 +1042,10 @@ public final class SuitFlight {
 		}
 		if (b.lost % 40 == 4) {
 			WorldSnapshot[] s = new WorldSnapshot[1];
-			b.search = plan.alone(b.pos, nearest(plan.route, b.pos), b.lost % 80 >= 40, s);
+			b.search = plan.alone(b.pos, nearest(plan.route, b.pos), b.lost % 80 >= 40, b.dig, s);
 			b.searchSnap = s[0];
 		}
-		if (b.lost > 300) {
+		if (b.lost > (b.cutOff ? 1200 : 300)) {
 			join(b, "lost its way");
 		}
 		return Vec3.ZERO;
@@ -1093,27 +1106,44 @@ public final class SuitFlight {
 		return best;
 	}
 
-	/** Break the leaves / glass a body at {@code p} would touch. True when nothing is in the way there any more. */
-	private boolean smash(FlightBody b, Entity player, Vec3 p) {
+	/** The first to break something: the heaviest pieces. */
+	private static final Part[] RAMS = { Part.CHEST, Part.RIGHT_BOOT, Part.LEFT_BOOT };
+	/** How long the others wait for one of those. */
+	private static final int RAM_WAIT = 30;
+	private int ramAt = -1;
+
+	/** Break (or open) what a body at {@code p} would touch. True when nothing is in the way there any more. */
+	private boolean smash(FlightBody b, Vec3 p) {
+		if (b.pos.distanceTo(p) > 1.7 || air.sweep(b.pos, p)) { // (a door stands at the edge of its block: the middle is free)
+			return true; // (or not there yet)
+		}
 		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
-			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, player, p, at.immutable())) {
+			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, at.immutable())) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	private boolean smash(FlightBody b, Entity who, Vec3 p, BlockPos at) {
-		if (b.pos.distanceTo(p) > 1.7) {
-			return true; // not there yet
-		}
+	private boolean smash(FlightBody b, BlockPos at) {
 		if (!air.settled(at.getX(), at.getZ())) {
 			return false; // (land still coming in next door)
 		}
-		BlockState s = level.getBlockState(at);
-		if (!maySmash(who, level) || !(who instanceof ServerPlayer player) || !GeoTerrain.canEdit(player, level, at)
-				|| player.blockActionRestricted(level, at, player.gameMode.getGameModeForPlayer())
-				|| !PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, at, s, null)) {
+		if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
+			return true;
+		}
+		boolean door = SoftBlocks.opens(level.getBlockState(at));
+		if (!door && !whole && waitForRam(b)) {
+			return false;
+		}
+		if (door && !clearOfTheSwing(at)) {
+			return false;
+		}
+		ServerPlayer who = owner.get();
+		if (who != null && level.getServer().getPlayerList().getPlayer(who.getUUID()) != null) {
+			who = level.getServer().getPlayerList().getPlayer(who.getUUID()); // (a new one after a respawn)
+		}
+		if (who == null || !SoftBlocks.clear(level, who, at, through(at, b.pos))) {
 			plan.smash = false; // it is protected: find a way that breaks nothing
 			FlightRoute r = b.route;
 			if (r == plan.route) {
@@ -1122,12 +1152,96 @@ public final class SuitFlight {
 			}
 			return false;
 		}
-		level.destroyBlock(at, false, player);
+		if (door) {
+			return true;
+		}
+		ramAt = -1;
 		smashed++;
 		b.bumps++;
 		b.vel = b.vel.scale(0.6);
 		b.stun = 3;
 		return true;
+	}
+
+	private int swingWait;
+
+	/** A door swings into the space beside it: parts hanging there back off first (for a second at most). */
+	private boolean clearOfTheSwing(BlockPos at) {
+		List<AABB> panel = new java.util.ArrayList<>();
+		for (int y = -1; y <= 1; y++) {
+			BlockPos p = at.above(y);
+			BlockState s = level.getBlockState(p);
+			if (y == 0 || s.is(level.getBlockState(at).getBlock()) && s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) {
+				BlockState open = s.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN, true);
+				open.getCollisionShape(level, p).toAabbs().forEach(a -> panel.add(a.move(p).inflate(0.05)));
+			}
+		}
+		// off to the side of the shut door they are on, never sideways into its frame
+		BlockState shut = level.getBlockState(at);
+		Direction.Axis axis = shut.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock || !shut.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+				? Direction.Axis.Y : shut.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getAxis();
+		net.minecraft.world.phys.shapes.VoxelShape leaf = shut.getCollisionShape(level, at);
+		double mid = at.get(axis) + (leaf.isEmpty() ? 0.5 : (leaf.min(axis) + leaf.max(axis)) / 2);
+		boolean clear = true;
+		for (FlightBody o : bodies) {
+			if (o.state == FlightBody.LANDED) {
+				continue;
+			}
+			AABB me = AABB.ofSize(o.pos, 2 * air.HW, 2 * air.HH, 2 * air.HW);
+			for (AABB a : panel) {
+				if (a.intersects(me)) {
+					clear = false;
+					o.vel = Vec3.ZERO.with(axis, o.pos.get(axis) < mid ? -0.25 : 0.25);
+					o.stun = Math.max(o.stun, 2);
+				}
+			}
+		}
+		swingWait = clear ? 0 : swingWait + 1;
+		if (swingWait > 40) {
+			swingWait = 0;
+			return true;
+		}
+		return clear;
+	}
+
+	private boolean waitForRam(FlightBody b) {
+		boolean coming = false;
+		for (Part p : RAMS) {
+			FlightBody o = bodies[p.ordinal()];
+			if (o == b) {
+				return false;
+			}
+			coming |= o.state <= FlightBody.FOLLOW && o.route == b.route && o.pos.distanceToSqr(b.pos) < 24 * 24;
+		}
+		if (ramAt < 0 || ticks - ramAt > RAM_WAIT + 40) {
+			ramAt = ticks;
+		}
+		return coming && ticks - ramAt < RAM_WAIT;
+	}
+
+	/** For a door they opened: true once every part has come out on its other side (or the flight is over). */
+	private java.util.function.BooleanSupplier through(BlockPos at, Vec3 opener) {
+		Vec3 c = Vec3.atCenterOf(at), side = opener.subtract(c);
+		net.minecraft.core.Direction out = net.minecraft.core.Direction.getNearest(side.x, side.y, side.z);
+		Vec3 front = Vec3.atLowerCornerOf(out.getNormal());
+		AABB doorway = new AABB(at).inflate(air.HW + 0.3, air.HH + 1, air.HW + 0.3);
+		boolean[] seen = new boolean[bodies.length];
+		return () -> {
+			if (level.getGameTime() - lastTick > 3) {
+				return true;
+			}
+			boolean all = true;
+			for (int i = 0; i < bodies.length; i++) {
+				FlightBody o = bodies[i];
+				if (o.state == FlightBody.LANDED) {
+					continue;
+				}
+				Vec3 d = o.pos.subtract(c);
+				seen[i] |= d.lengthSqr() < 3 * 3;
+				all &= seen[i] && d.dot(front) < 0 && !doorway.contains(o.pos);
+			}
+			return all;
+		};
 	}
 
 	// ------------------------------------------------------------------ at the player

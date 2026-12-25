@@ -21,7 +21,7 @@ public class PathTests {
 			int v = c[i(x, y, z)];
 			if (v == 1) return SOLID; if (v == 2) return SOLID | DOOR;
 			boolean sky = true; for (int k = y + 1; k < h && sky; k++) sky = c[i(x, k, z)] == 0;
-			return FlightGrid.open(v == 3 ? 40 : v == 4 ? 8 : 1, PLAIN | (sky ? SKY : 0) | (v == 4 ? BREAK : 0));
+			return v == 5 ? FlightGrid.open(4, PLAIN | BREAK) : FlightGrid.open(v == 3 ? 40 : v == 4 ? 8 : 1, PLAIN | (sky ? SKY : 0));
 		}
 		public boolean link(int a, int b, int e, int f, int g, int j) { return true; }
 	}
@@ -52,9 +52,27 @@ public class PathTests {
 		System.out.printf("%-28s %-6s cells %-7d cost %8.1f nodes %-8d %.1f ms%n", name, s.status(), s.path().length, s.cost(), s.nodes(), s.nanos() / 1e6);
 	}
 	public static void main(String[] a) {
-		if (a[0].equals("hand")) hand(); else if (a[0].equals("grow")) grow(Integer.parseInt(a[1]), Integer.parseInt(a[2])); else if (a[0].equals("hall")) hall(); else mazes(Integer.parseInt(a[0]), Integer.parseInt(a[1]));
+		if (a[0].equals("hand")) { hand(); dig(); been(); } else if (a[0].equals("grow")) grow(Integer.parseInt(a[1]), Integer.parseInt(a[2])); else if (a[0].equals("hall")) hall(); else mazes(Integer.parseInt(a[0]), Integer.parseInt(a[1]));
 		System.out.println(String.join(" ", a) + ": ok " + ok + " bad " + bad); System.exit(bad == 0 ? 0 : 1);
 	}
+	/** Soft walls (4): as few as possible, six at most, and never while there is an open way. */
+	static void dig() {
+		for (int thick = 1; thick <= 8; thick++) {
+			Box b = new Box(30, 10, 11); b.fill(0, 9, 0, 29, 9, 10, 1); b.fill(0, 0, 0, 29, 0, 10, 1); b.fill(10, 1, 0, 9 + thick, 8, 10, 5); var s = PathSearch.run(b, rq(3, 4, 5, 25, 4, 5));
+			check(s.found() == thick <= 6, "dig " + thick + " thick: " + s.status()); if (s.found()) check(soft(b, s.path()) == thick, "dig " + thick + ": " + soft(b, s.path()) + " broken");
+			b.fill(10, 1, 0, 9 + thick, 1, 0, 0); s = PathSearch.run(b, rq(3, 4, 5, 25, 4, 5)); check(s.found() && soft(b, s.path()) == 0, "an open way beside " + thick + " soft blocks wins");
+		}
+		Box b = new Box(30, 10, 31); b.fill(0, 9, 0, 29, 9, 30, 1); b.fill(0, 0, 0, 29, 0, 30, 1); b.fill(10, 1, 0, 15, 8, 30, 5); b.fill(10, 1, 28, 13, 8, 30, 0); var s = PathSearch.run(b, rq(3, 4, 2, 25, 4, 2));
+		check(s.found() && soft(b, s.path()) == 2, "the thin place, though further: " + soft(b, s.path()));
+	}
+	/** A tunnel shut ahead, land not there behind: with "been" behind them they go to the shut end, not back. */
+	static void been() {
+		Box b = new Box(120, 5, 5); b.fill(0, 0, 0, 119, 4, 4, 1); b.fill(0, 1, 1, 110, 3, 3, 0); b.edgeUnknown = true;
+		var q = rq(60, 2, 2, 118, 2, 2); var s = PathSearch.run(b, q); check(s.status() == PathSearch.Status.EDGE && FlightGrid.x(s.path()[s.path().length - 1]) == 0, "without: back to the open end");
+		q = rq(60, 2, 2, 118, 2, 2); q.been = new java.util.HashSet<>(); for (int x = -1; x < 3; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) q.been.add(FlightGrid.pack(x, y, z));
+		s = PathSearch.run(b, q); check(s.status() == PathSearch.Status.EDGE && FlightGrid.x(s.path()[s.path().length - 1]) == 110, "with: up to the shut end, " + s.status());
+	}
+	static int soft(Box b, long[] p) { int n = 0; for (long c : p) n += b.in(FlightGrid.x(c), FlightGrid.y(c), FlightGrid.z(c)) && b.c[b.i(FlightGrid.x(c), FlightGrid.y(c), FlightGrid.z(c))] == 5 ? 1 : 0; return n; }
 	static void hand() {
 		for (int v : new int[] { 0, 1, -1, 2047, -2048, 33554431, -33554432 }) for (int y : new int[] { -2048, -64, 0, 319, 2047 }) { long c = FlightGrid.pack(v, y, -v - 1 < -33554432 ? 5 : -v - 1); check(FlightGrid.x(c) == v && FlightGrid.y(c) == y, "pack " + v + " " + y); }
 		// U-shaped trap: straight at the target is a dead end

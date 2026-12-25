@@ -11,7 +11,7 @@ public interface FlightGrid {
 	int PLAIN = 4;
 	/** Nothing above this cell up to the sky. */
 	int SKY = 8;
-	/** Leaves or glass the suit may smash through. */
+	/** Something to break or a door to open first (only in a look that may: {@link SoftBlocks}); its cost counts in {@link PathSearch#DIG_COST}. */
 	int BREAK = 16;
 	/** A solid cell that is a closed door, trapdoor or gate. */
 	int DOOR = 32;

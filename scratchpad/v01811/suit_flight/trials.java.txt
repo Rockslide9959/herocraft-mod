@@ -78,8 +78,9 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			var hit = o.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(b)).orElse(false), z.offset(r.nextInt(2000) - 1000, 40, r.nextInt(2000) - 1000), 4000, 64, 64);
 			if (hit != null) BIOMES.put(b, hit.getFirst());
 		}
+		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } TODO.add(new ArrayDeque<>(List.of(new Trial(Integer.parseInt(a[1]), "overworld", "course", "course", 2000, "stand", "")))); return; } // course,N,LATE[,open]: N % 3 == 1 is a whole suit
 		System.out.println("[SF] located in " + (System.nanoTime() - t0) / 1_000_000 + " ms: villages " + VILLAGES + " shafts " + SHAFTS + " biomes " + BIOMES);
-		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1" };
+		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1", "soft", "soft", "soft" };
 		String[] ss = { "surface", "surface", "base", "cave", "surface", "tunnel" };
 		String[] ms = { "stand", "stand", "walk", "stand", "fly", "walk" };
 		int[] ds = { 20, 60, 150, 500, 60, 1000, 20, 150, 2500, 500, 60, 1000, 150, 5000, 60, 500 };
@@ -98,7 +99,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 
 	static void server(MinecraftServer s) throws IOException {
 		if (s.getPlayerList().getPlayers().isEmpty()) return;
-		if (log == null) { log = new PrintWriter(new FileWriter("sf_trials_" + seed + ".jsonl"), true); plan(s); begun = System.nanoTime(); for (int i = 0; i < lanes; i++) LANES.add(new Lane(i)); return; }
+		if (log == null) { net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((w, who, at, st, be) -> { for (Lane k : LANES) if (k.p == who) k.touch(at, st); return true; }); log = new PrintWriter(new FileWriter("sf_trials_" + seed + ".jsonl"), true); plan(s); begun = System.nanoTime(); for (int i = 0; i < lanes; i++) LANES.add(new Lane(i)); return; }
 		boolean any = false;
 		cost = 0; flying = 0;
 		for (Lane l : LANES) any |= l.tick(s);
@@ -107,16 +108,24 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 
 	// ------------------------------------------------------------------ one trial after another
+	static long late; static int built, suitAt = LongCourse.SUIT;
+	/** The 2,000-block closed course (long_course.java.txt), slice by slice as the land under it is there. */
+	static boolean course(Lane a) {
+		for (int k = 0; k < 12 && built < LongCourse.LENGTH; k++) { BlockPos b = LongCourse.O.offset(built, 0, 0); if (k == 0) for (int i = 0; i < 6; i++) a.hold(b.offset(i * 16, 0, 0), 3); if (!a.ready(b, 2)) return false; LongCourse.slice(a.l, built++, false); }
+		if (built < LongCourse.LENGTH) return false; if (suitAt > 40) for (int y = -14; y <= 40; y++) for (int z = -18; z <= 18; z++) a.l.setBlock(LongCourse.O.offset(suitAt - 40, y, z), Blocks.BEDROCK.defaultBlockState(), 2);
+		a.pAt = LongCourse.O.offset(LongCourse.PLAYER, 1, 0); a.sAt = LongCourse.O.offset(suitAt, 1, 0); return true;
+	}
+
 	static final class Lane {
 		final int id; ArrayDeque<Trial> mine; Trial t; int phase, ticks; FakePlayer p; ServerLevel l; BlockPos pAt, sAt; RandomSource r; String suit; Vec3 vel = Vec3.ZERO; double heading;
-		int overlap, through, lava, maxShut, waitTicks, bumps; boolean waited; long startNs; List<AABB> last = List.of(); String verdict = "", biomeP = "", biomeS = "", note = ""; int landedAt = -1; double startDist, flown, flownBefore; int openedAt = -1; String phaseNote = ""; int moved; SuitFlight fl; int bootsAt = -1, groundAt = -1, firstAt = -1; boolean edge, whole;
+		int overlap, through, lava, maxShut, waitTicks, bumps; boolean waited; long startNs; List<AABB> last = List.of(); String verdict = "", biomeP = "", biomeS = "", note = ""; int broke, needless, unsure; String what = ""; int landedAt = -1; double startDist, flown, flownBefore; int openedAt = -1; String phaseNote = ""; int moved; SuitFlight fl; int bootsAt = -1, groundAt = -1, firstAt = -1; boolean edge, whole;
 		Lane(int id) { this.id = id; }
 
 		boolean tick(MinecraftServer s) {
 			if (t == null) {
 				while (mine != null && mine.isEmpty() || mine == null) { mine = TODO.poll(); if (mine == null) return false; } t = mine.poll();
 				l = s.getLevel(t.dim.equals("nether") ? Level.NETHER : t.dim.equals("end") ? Level.END : Level.OVERWORLD);
-				r = RandomSource.create(seed * 1000003L + t.n * 7919L); phase = 0; ticks = shutTicks = 0; overlap = through = lava = maxShut = waitTicks = bumps = moved = 0; waited = false; last = List.of(); verdict = note = phaseNote = ""; whole = false; openedAt = landedAt = bootsAt = groundAt = firstAt = -1; flown = flownBefore = 0; vel = Vec3.ZERO; fl = null;
+				r = RandomSource.create(seed * 1000003L + t.n * 7919L); phase = 0; ticks = shutTicks = 0; overlap = through = lava = maxShut = waitTicks = bumps = moved = 0; waited = false; last = List.of(); verdict = note = phaseNote = what = ""; broke = needless = unsure = 0; whole = false; openedAt = landedAt = bootsAt = groundAt = firstAt = -1; flown = flownBefore = 0; vel = Vec3.ZERO; fl = null;
 				RandomSource keep = r; r = RandomSource.create(seed * 1000003L + t.n / SITE * 104729L); BlockPos c = new BlockPos(r.nextInt(24000) - 12000, 64, r.nextInt(24000) - 12000);
 				if (!t.near.isEmpty()) c = BIOMES.get(t.near).offset(r.nextInt(80) - 40, 0, r.nextInt(80) - 40);
 				if (t.p.equals("village") && !VILLAGES.isEmpty()) c = VILLAGES.get(r.nextInt(VILLAGES.size()));
@@ -126,6 +135,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				r = keep; pAt = c; double a = r.nextDouble() * Math.PI * 2; sAt = c.offset((int) (Math.cos(a) * t.dist), 0, (int) (Math.sin(a) * t.dist)); heading = r.nextDouble() * Math.PI * 2;
 				suit = SUITS[r.nextInt(SUITS.length)];
 			}
+			if (t.p.equals("course")) { if (phase == 0 && !course(this)) return true; LongCourse.doors(l, ticks, late); }
 			ticks++;
 			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
 			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, LAND); }
@@ -141,7 +151,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 
 		boolean setup(MinecraftServer s) {
 			whole = t.n % 3 == 1;
-			BlockPos a = place(t.p, pAt, true), b = place(t.s, sAt, false);
+			BlockPos a = t.p.equals("course") ? pAt : place(t.p, pAt, true), b = t.s.equals("course") ? sAt : place(t.s, sAt, false);
 			if (a == null || b == null) { note = a == null ? "no spot for the player: " + t.p : "no spot for the suit: " + t.s; return false; }
 			p = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, id * 1000L + t.n), "sf" + t.n));
 			p.setGameMode(GameType.SURVIVAL); TonyStark.grant(p); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
@@ -166,7 +176,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		BlockPos place(String kind, BlockPos c, boolean player) {
 			boolean roof = l.dimensionType().hasCeiling();
 			switch (kind) {
-				case "surface", "sky", "door_open", "door_shut", "window", "gap", "hole1", "base", "tunnel" -> {
+				case "surface", "sky", "door_open", "door_shut", "window", "gap", "hole1", "soft", "base", "tunnel" -> {
 					BlockPos g = null;
 					for (int i = 0; i < 400 && g == null; i++) { int x = c.getX() + r.nextInt(40) - 20, z = c.getZ() + r.nextInt(40) - 20;
 						if (roof) { int y = 34 + r.nextInt(80); BlockPos q = new BlockPos(x, y, z); if (stand(q)) g = q; }
@@ -175,7 +185,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 					if (l.getFluidState(g.below()).is(FluidTags.WATER)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) l.setBlock(g.offset(x, -1, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
 					if (kind.equals("sky")) return g.above(Math.min(120, l.getMaxBuildHeight() - 4 - g.getY()));
 					if (kind.equals("tunnel")) return tunnel(g);
-					if (!kind.equals("surface")) house(g, kind.equals("base") ? new String[] { "gap", "door_open", "window" }[r.nextInt(3)] : kind);
+					if (!kind.equals("surface")) house(g, kind.equals("base") ? new String[] { "gap", "door_open", "window", "soft", "door_shut" }[r.nextInt(5)] : kind);
 					return g;
 				}
 				case "cave" -> { BlockPos q = null; int top; for (int i = 0; i < 9000 && q == null; i++) { int x = c.getX() + r.nextInt(48) - 24, z = c.getZ() + r.nextInt(48) - 24; top = roof ? 118 : l.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 12; int lo = roof ? 5 : -58; if (top <= lo) continue; BlockPos b = new BlockPos(x, lo + r.nextInt(top - lo), z); if (stand(b)) q = b; } return q; }
@@ -198,6 +208,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				case "gap" -> { set(d, Blocks.AIR.defaultBlockState()); set(d.above(), Blocks.AIR.defaultBlockState()); }
 				case "door_open", "door_shut" -> { BlockState o = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.OPEN, kind.equals("door_open")); set(d.above(), Blocks.AIR.defaultBlockState()); l.setBlock(d, o.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 18); l.setBlock(d.above(), o.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18); }
 				case "window" -> set(d.above(), Blocks.GLASS.defaultBlockState());
+				case "soft" -> { Block[] k = { Blocks.OAK_LEAVES, Blocks.DIRT, Blocks.SAND, Blocks.GRAVEL, Blocks.OAK_FENCE, Blocks.IRON_BARS, Blocks.CHAIN, Blocks.WHITE_WOOL, Blocks.OAK_TRAPDOOR, Blocks.GLASS_PANE }; set(d.above(), k[r.nextInt(k.length)].defaultBlockState()); }
 				case "hole1" -> set(d.above(2), Blocks.AIR.defaultBlockState());
 			}
 		}
@@ -225,7 +236,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			if (st == null || st.allOn()) { end(st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p) ? "GONE" : openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
 			if (bootsAt < 0 && st.worn(EquipmentSlot.FEET)) bootsAt = ticks;
 			if (f != null && f.waiting() && !f.docking()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
-			if (waitTicks == 160 && openedAt < 0) {
+			if (waitTicks == 160 && openedAt < 0 && !t.p.equals("course")) {
 				verdict = flood(p.position().add(0, 0.5, 0), 14_000_000);
 				if (!verdict.equals("shut")) { note = f.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
 				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
@@ -234,24 +245,33 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks;
 			}
-			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
 		void TonyStarkTick() { }
+		/** Something is about to be broken or opened for {@code p}. Was there really no open way? (This flood takes leaves, glass and doors for walls.) */
+		void touch(BlockPos at, BlockState s) {
+			what += (broke > 0 ? "," : "") + s.getBlock().builtInRegistryHolder().key().location().getPath();
+			if (broke++ > 0 || last.isEmpty()) return;
+			String a = flood(p.position().add(0, whole ? 1 : 0.5, 0), 6_000_000); if (a.startsWith("reaches")) { needless++; phaseNote += " NEEDLESS " + s + " at " + at + ": " + a; return; }
+			if (a.equals("shut")) return;
+			String b = flood(last.get(0).getCenter(), 6_000_000); if (b.equals("shut")) return;
+			if (a.startsWith("open") && b.startsWith("open")) { needless++; phaseNote += " NEEDLESS " + s + " at " + at + ": player " + a + ", part " + b; } else { unsure++; phaseNote += " unsure at " + at + ": player " + a + ", part " + b; }
+		}
 		void runWhole() {
 			server = Thread.currentThread(); long c0 = inside = System.nanoTime(); boolean there = fl.tickWhole(p, fl.feet().distanceTo(p.position()) < 24 ? p.position() : null); inside = 0; cost += System.nanoTime() - c0; flying++;
 			watch(fl);
 			if (there) { end(openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
 			shutTicks += fl.shutIn() ? 1 : 0; if (shutTicks > 100) { verdict = flood(fl.feet().add(0, 1, 0), 14_000_000); note = "said it was shut in " + fl.describe(); end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
 			if (fl.waiting()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
-			if (waitTicks == 160 && openedAt < 0) { verdict = flood(p.position().add(0, 1, 0), 14_000_000);
+			if (waitTicks == 160 && openedAt < 0 && !t.p.equals("course")) { verdict = flood(p.position().add(0, 1, 0), 14_000_000);
 				if (!verdict.equals("shut")) { note = fl.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
 				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks; }
-			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
@@ -307,15 +327,15 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		int grown; int shutTicks;
 		boolean wall(AABB b) {
 			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null && ++grown < 500) { l.getChunkSource().addRegionTicket(HOLD, new ChunkPos(x >> 4, z >> 4), 0, id); ch = l.getChunk(x >> 4, z >> 4); } if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
-				if (s.getFluidState().is(FluidTags.LAVA) && y >= Math.floor(b.minY)) return true; if (s.is(BlockTags.LEAVES) || s.getBlock() instanceof TransparentBlock || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE)) continue;
+				if (s.getFluidState().is(FluidTags.LAVA) && y >= Math.floor(b.minY)) return true;
 				for (AABB a : s.getCollisionShape(l, q).toAabbs()) if (a.move(q).intersects(b)) return true; }
 			return false;
 		}
 
 		void end(String result) {
 			int items = whole ? 4 : 0; if (p != null && !whole) { for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && p.getItemBySlot(e).getItem() instanceof IronManArmorItem) items++; for (ItemStack k : MicroRepeaterCall.inFlight(p)) if (!k.isEmpty()) items++; for (ItemStack k : p.getInventory().items) if (k.getItem() instanceof IronManArmorItem) items++; if (l.getBlockEntity(sAt) instanceof IronManSuitPlatformBlockEntity be) for (ItemStack k : be.pieces()) if (!k.isEmpty()) items++; }
-			log.printf(Locale.ROOT, "{\"seed\":%d,\"n\":%d,\"dim\":\"%s\",\"p\":\"%s\",\"s\":\"%s\",\"whole\":%b,\"move\":\"%s\",\"biomeP\":\"%s\",\"biomeS\":\"%s\",\"P\":\"%s\",\"S\":\"%s\",\"dist\":%.0f,\"result\":\"%s\",\"ticks\":%d,\"flown\":%.0f,\"overlap\":%d,\"through\":%d,\"lava\":%d,\"wait\":%d,\"opened\":%d,\"first\":%d,\"boots\":%d,\"ground\":%d,\"items\":%d,\"verdict\":\"%s\",\"report\":\"%s\",\"note\":\"%s\"}%n",
-					seed, t.n, t.dim, t.p, t.s, whole, t.move, biomeP, biomeS, pAt == null ? "" : pAt.toShortString(), sAt.toShortString(), startDist, result, ticks, flown, overlap, through, lava, maxShut, openedAt, firstAt, bootsAt, groundAt, items, verdict, fl == null ? "" : fl.report(), (phaseNote + " " + note).replace("\"", "'"));
+			log.printf(Locale.ROOT, "{\"seed\":%d,\"n\":%d,\"dim\":\"%s\",\"p\":\"%s\",\"s\":\"%s\",\"whole\":%b,\"move\":\"%s\",\"biomeP\":\"%s\",\"biomeS\":\"%s\",\"P\":\"%s\",\"S\":\"%s\",\"dist\":%.0f,\"result\":\"%s\",\"ticks\":%d,\"flown\":%.0f,\"overlap\":%d,\"broke\":%d,\"needless\":%d,\"unsure\":%d,\"what\":\"%s\",\"through\":%d,\"lava\":%d,\"wait\":%d,\"opened\":%d,\"first\":%d,\"boots\":%d,\"ground\":%d,\"items\":%d,\"verdict\":\"%s\",\"report\":\"%s\",\"note\":\"%s\"}%n",
+					seed, t.n, t.dim, t.p, t.s, whole, t.move, biomeP, biomeS, pAt == null ? "" : pAt.toShortString(), sAt.toShortString(), startDist, result, ticks, flown, overlap, broke, needless, unsure, what, through, lava, maxShut, openedAt, firstAt, bootsAt, groundAt, items, verdict, fl == null ? "" : fl.report(), (phaseNote + " " + note).replace("\"", "'"));
 			System.out.printf("[SF] %d/%d #%d %s %s<-%s%s %s d=%.0f %s in %d%n", ++done, count, t.n, t.dim, t.p, t.s, whole ? " WHOLE" : "", t.move, startDist, result, ticks);
 			if (p != null) { if (!whole) MicroRepeaterCall.finishNow(p); MicroRepeaterCall.forceSituation(p, null); if (IronManFlight.isFlying(p)) IronManFlight.setFlying(p, false); p.discard(); }
 			p = null; t = null; startDist = 0;
