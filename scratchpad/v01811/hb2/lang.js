@@ -39,6 +39,10 @@ K['message.projecthero.gantry.hulkbuster_2_worn']='The Hulkbuster V2 is too big 
 K[`message.projecthero.ironman.${S}.waiting`]='No room for it here: the Hulkbuster V2 is waiting %s blocks %s (the column of light)';
 for(const [a,b] of [['north','north'],['south','south'],['east','east'],['west','west'],['above','above you']])K[`message.projecthero.ironman.${S}.way.${a}`]=b;
 K[`message.projecthero.ironman.${S}.no_target`]='No enemy in reach';
+K[`message.projecthero.ironman.${S}.part_gone`]='%s DESTROYED: quick Shift+V calls a new one';
+K[`message.projecthero.ironman.${S}.no_spare`]='Veronica is out of spare parts: next one in %s s';
+K[`message.projecthero.ironman.${S}.spare`]='Veronica: new %s on its way (%s spares left)';
+K[`message.projecthero.ironman.${S}.fitted`]='%s back in place';
 const L=t.split(nl);let add=[];
 for(const k in K){const line=`  ${JSON.stringify(k)}: ${JSON.stringify(K[k])}`,i=L.findIndex(l=>l.startsWith(`  ${JSON.stringify(k)}:`));if(i>=0)L[i]=line+(L[i].trimEnd().endsWith(',')?',':'');else add.push(line+',');}
 if(add.length){const i=L.findIndex(l=>l.includes('"entity.projecthero.iron_man_barrier"'));L.splice(i,0,...add);}

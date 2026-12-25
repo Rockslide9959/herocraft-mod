@@ -804,7 +804,8 @@ public final class IronManSuitUpManager {
 
 	public static boolean inTransition(ServerPlayer player) {
 		return !TonyStark.state(player).transitionSuit.isEmpty() || MicroRepeaterCall.active(player) // v0.18.11: + a called suit on its way
-				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player);
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
+				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player); // in the Hulkbuster I's workshop pod
 	}
 
 	/**
@@ -813,7 +814,8 @@ public final class IronManSuitUpManager {
 	 */
 	public static boolean assembling(ServerPlayer player) {
 		TonyStarkState s = TonyStark.state(player);
-		return !s.transitionSuit.isEmpty() && s.transitionUp || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player);
+		return !s.transitionSuit.isEmpty() && s.transitionUp || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
+				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player);
 	}
 
 	/** {@link #assembling}, telling the player so (action bar) when {@code notify}. */

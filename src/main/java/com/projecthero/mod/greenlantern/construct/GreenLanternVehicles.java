@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.projecthero.mod.greenlantern.GreenLantern;
 import com.projecthero.mod.greenlantern.GreenLanternConfig;
 import com.projecthero.mod.greenlantern.GreenLanternEnergy;
 import com.projecthero.mod.greenlantern.GreenLanternRanks;
@@ -75,7 +76,16 @@ public final class GreenLanternVehicles {
 	/** Every live vehicle entity's UUID (a stray copy -- not in here -- removes itself). */
 	private static final Set<UUID> LIVE = ConcurrentHashMap.newKeySet();
 	/** Pilots holding R in a Jet. */
-	private static final Set<UUID> FIRING = ConcurrentHashMap.newKeySet();
+	/** Who is holding the Jet's cannons, and since when. */
+	private static final java.util.Map<UUID, Long> FIRING = new ConcurrentHashMap<>();
+	/** v0.18.11: the cannons' cooldown, from letting go or after the longest burst. */
+	public static final String CANNON_CD = "carry_jet_cannons";
+
+	private static void ceaseFire(ServerPlayer p) {
+		if (FIRING.remove(p.getUUID()) != null) {
+			GreenLantern.triggerCooldown(p, CANNON_CD, GreenLanternConfig.VEHICLE_JET_CANNON_COOLDOWN_TICKS);
+		}
+	}
 	/** Player -> game time their next Shift+R boost is ready. */
 	private static final Map<UUID, Long> BOOST_READY = new ConcurrentHashMap<>();
 
@@ -367,7 +377,9 @@ public final class GreenLanternVehicles {
 			level.playSound(null, m.x, m.y, m.z, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 0.9f, 1.3f);
 		}
 		for (Entity r : e.getPassengers()) {
-			FIRING.remove(r.getUUID());
+			if (r instanceof ServerPlayer sp) {
+				ceaseFire(sp);
+			}
 		}
 		if (e instanceof HardLightVehicleEntity v) {
 			v.reshaping = !dissolveFx; // a reshape re-seats everyone at once (cycle's cushion covers a miss)
@@ -393,7 +405,11 @@ public final class GreenLanternVehicles {
 		}
 		v.setFollowTarget(c.toggledOn && owner.level() == v.level() && !owner.isSpectator() ? owner : null);
 		if (v instanceof HardLightJetEntity jet && jet.getControllingPassenger() instanceof ServerPlayer pilot
-				&& FIRING.contains(pilot.getUUID())) {
+				&& FIRING.containsKey(pilot.getUUID())) {
+			if (c.level.getGameTime() - FIRING.get(pilot.getUUID()) >= GreenLanternConfig.VEHICLE_JET_CANNON_MAX_TICKS) {
+				ceaseFire(pilot);
+				return true;
+			}
 			if (c.level.getGameTime() % GreenLanternConfig.VEHICLE_JET_CANNON_INTERVAL_TICKS == 0) {
 				fireCannons(pilot, jet);
 			}
@@ -406,18 +422,22 @@ public final class GreenLanternVehicles {
 	/** The GL R key while riding a hard-light vehicle. True = handled here (the ring bolt / beam does not fire). */
 	public static boolean ringKey(ServerPlayer p, boolean pressed) {
 		if (!(p.getVehicle() instanceof HardLightVehicleEntity v) || v.getControllingPassenger() != p) {
-			FIRING.remove(p.getUUID());
+			ceaseFire(p);
 			return false;
 		}
 		if (v instanceof HardLightJetEntity) {
 			if (!pressed) {
-				FIRING.remove(p.getUUID());
+				ceaseFire(p);
 			} else if (p.isShiftKeyDown()) {
 				v.noteShiftUsed(p);
 				boost(p, v, GreenLanternConfig.VEHICLE_JET_BOOST_COST, GreenLanternConfig.VEHICLE_JET_BOOST_TICKS,
 						GreenLanternConfig.VEHICLE_JET_BOOST_COOLDOWN_TICKS);
 			} else {
-				FIRING.add(p.getUUID());
+				if (!GreenLantern.abilityReady(p, CANNON_CD)) {
+					GreenLanternEnergy.feedback(p, "message.projecthero.green_lantern.jet_cannons_cooling");
+					return true;
+				}
+				FIRING.put(p.getUUID(), p.level().getGameTime());
 				if (p.level().getGameTime() % GreenLanternConfig.VEHICLE_JET_CANNON_INTERVAL_TICKS != 0) {
 					fireCannons(p, (HardLightJetEntity) v); // the first pair goes the moment R does
 				}
@@ -435,7 +455,7 @@ public final class GreenLanternVehicles {
 
 	/** Whether {@code p} is holding the Jet's cannons (gametests). */
 	public static boolean firing(ServerPlayer p) {
-		return FIRING.contains(p.getUUID());
+		return FIRING.containsKey(p.getUUID());
 	}
 
 	private static void boost(ServerPlayer p, HardLightVehicleEntity v, float cost, int ticks, int cooldown) {
@@ -473,7 +493,7 @@ public final class GreenLanternVehicles {
 	 */
 	public static void fireCannons(ServerPlayer pilot, HardLightJetEntity jet) {
 		if (!GreenLanternEnergy.spend(pilot, GreenLanternConfig.VEHICLE_JET_CANNON_COST)) {
-			FIRING.remove(pilot.getUUID());
+			ceaseFire(pilot);
 			GreenLanternEnergy.feedback(pilot, "message.projecthero.ability.low_charge");
 			return;
 		}

@@ -5415,6 +5415,37 @@ damage, what it does); `IronManArmoury.use` checks and pays. A use that finds no
 Suit-ups play sounds cut from the films through `IronManSuitUpSounds`, not the layered vanilla ones in `IronManSounds` (which abilities
 still use). Where each comes from and where it plays: `docs/IRONMAN_SUITUP_SOUNDS.md`.
 
+## v0.18.11 -- Hulkbuster I: the pod is the workshop (user: "make it slightly better, but not better than the hb 2")
+
+Replaces the 12 folded panels of v0.17.7 (and the older plate-by-plate cascade, now deleted). Those older sections above are history for the
+whole suit-up; `HulkbusterCallSchedule` / `HulkbusterBuildClient` still build a single **replacement part**.
+
+**What happens** (149 ticks = 7.5 s, then the pod leaves until 159): the pod slams down behind you (22), its doors open, two arms take you by the
+shoulders (35) and seat you inside (47); legs, chest and forearms of the inner layer close (51-80), about twelve thick outer plates go on, the
+helmet closes (110-113), faceplate (118), reactor (120), eyes (123); it lets go (127) and you step out.
+
+**Where it lives**
+* `assets/projecthero/hulkbuster_1/workshop.bin`: every shape, piece track, light, sound cue and landing, baked by `scratchpad/v01811/hb1/export.js`
+  from the approved preview (`up.js`, `bare.js`, `parts.js`). Four clips: `ground`, `air`, `hover`, `bare` (62 ticks, no pod). Change the animation
+  there and run the exporter; never edit numbers in Java.
+* `ironman/hulkbuster1/`: `WorkshopClip` (reads and plays the file), `WorkshopTime` (the one clock), `WorkshopRoom` (which side, which clip).
+* `HulkbusterPodEntity` `MODE_BUILD` and `MODE_TAKEOFF` (5): the server half. It holds the pilot and moves the four pieces once.
+* `client/ironman/hulkbuster1/`: `WorkshopView` (clock, pose, cameras, sounds), `WorkshopRenderer`, `WorkshopFx`, `WorkshopSounds`; mixins
+  `HulkbusterWorkshopCameraMixin`, `HulkbusterWorkshopInputMixin`, and hooks in the older Hulkbuster player / hand mixins.
+
+**Rules**
+* Everything is worked out from the synced start, hurry time and plan (`PLAN`: clip, hovering, damage tier). Nothing is sent while it runs.
+* The pieces are worn from `eyes` (6.2 s) going on, and go to orbit as the faceplate opens (`visor`) coming off. Taking off is the same clip
+  backwards at 2x (about 3.3 s until you are let go).
+* The pilot is held from the first tick (they used to be free to move) and cannot be hurt or use abilities until let go
+  (`IronManSuitUpManager.inTransition / assembling`). Falling stops at once.
+* In danger (hit in the last 5 s, or a mob after you within 24 blocks) it runs 2.5x as fast from that moment.
+* Room: the pilot's own way round first, then the nearest free side in 15 degree steps. Level ground: `ground`; uneven ground or water: `hover`;
+  flying or falling: `air`; no side free: `bare`. A roof does not stop it: the pod comes through with some rubble (no block is changed).
+* Log-out, another dimension or being carried off: it finishes at once. Death: what is still aboard goes back to orbit.
+* A plain Uplink call on the ground now builds onto you too; Sneak + right-click keeps the landing pod (`MODE_DELIVER`). The Uplink used in the suit
+  takes it off; hold H still climbs out and leaves it standing.
+
 ## v0.18.11 -- The H key (user)
 
 "I think i wanna change the sentry mode and suit unequip to H instead of C"; "Tapping H stays the helmet toggle but holding H makes you step
@@ -5459,3 +5490,41 @@ takes it off, with no suit on Sneak + hold H opens the power selector.
 * **C**: with no suit on it only says which key to press. In a suit Sneak + C is the suit's `IronManSneakC` move or nothing. Tap C and hold C
   (Reactor Overload) are unchanged. A sentry's mode is changed with Sneak + right-click on it; the Mk VII family's C cycling is gone.
 * **Tests** `IronManHKeyGameTests` (one per row and edge), `IronManSuitKeyGameTests` (calling), `IronManSentryMk89GameTests`.
+
+## v0.18.11 -- Sneak+C attacks, Mk I to Mk V (user)
+
+"You must put more moves on the c key". One attack per suit on Sneak + tap C, through `IronManSneakC` (cooldown, energy and the disabled-suit
+check are done there; the move calls `wentOff` when it goes off). Code: `ability/era1/sneakc/`, one class per move, wired by
+`EraOneSneakC.registerAll`. Tap C and hold C (Reactor Overload) are unchanged.
+
+| Suit | Move | Damage | Cooldown | Energy | Notes |
+|---|---|---|---|---|---|
+| Mk I | Iron Charge | 18 | 9 s | 20 | 8 blocks after a 0.3 s wind-up, 1.2 blocks either side, once each, stops at walls |
+| Mk II | Golden Spin | 4 x 5 = 20 | 9 s | 20 | 3.5 blocks round, the last turn throws back; the jet skates show for the spin even when Skates are off |
+| Mk III | Shock Burst | 22 / 17 / 12 | 12 s | 25 | 3 arcs within 8 blocks, 2 jumps of up to 5, enemies only, needs a clear line, Slowness III 1 s |
+| Mk IV | Depth Charge | 28 land, 40 water | 12 s | 25 | 4 / 6 blocks, full within 2, half at the edge; 2.5 s fuse or first enemy to touch it after 0.6 s |
+| Mk V | Shock Trap | 20 | 8 s | 15 | 2.5 blocks, stun 2.5 s (bosses: Slowness II 1.5 s), 3 out, 60 s each, never doubled by Ambush |
+
+- What runs over several ticks is an `EraOneSneakC.Run`, one per player; suit off, suit broken, death or log-out ends it.
+- `DepthChargeEntity` breaks blocks on the same rule as the torpedo (`HydroTorpedoEntity.breaksBlocks`) and puts the water back.
+- `ShockTrapEntity.broadcastToPlayer`: the server only sends the trap to its owner and allies, so other clients never know it is there.
+- Neither entity is saved; both go when their owner logs out, dies or changes dimension.
+- Pose ids 600-604 and beam kinds 60-62 live in `EraOneSneakC`. Client: `SneakCEraOnePose / FirstPerson / Visuals`,
+  `SneakCEraOneBodyMixin` (whole-body turn, kneel), `DepthChargeRenderer`, `ShockTrapRenderer`.
+
+**Tests:** `IronManSneakCEraOneGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sneak_c/`.
+
+## The folding helmet, Mk X to XV (v0.18.11, user: "the entire helmet folds back to the behind of the players head")
+
+Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet into a housing on the back of the collar. The state is still
+`IRON_MAN_FACEPLATE_OPEN` (air, damage, auto-close, HUD: unchanged); only the picture is different.
+
+* **Timetable** `ironman/IronManFoldingHelmet`: fold f 0 (shut) .. 1 (packed), 18 ticks, every beat a pure function of f, so shutting is the
+  exact reverse and H half way turns it round. Eyes out, unseal, housing up, faceplate, jaw round the sides, crown over the top, tuck, lid.
+* **Shape** `ironman/IronManHelmetFoldMesh` (plain maths, no Minecraft): 4 crown strips, 3 jaw slices a side and the faceplate, cut out of the
+  suit skin's own 8 px head box and slid along its outline; the housing uses the back's own texels. Slices blend from the head's frame to the
+  body's as they tuck; `keepOut` holds them off a turned head. `coverageFaults` / `deepestInHead` are the test hooks.
+* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), `big(..)` for the
+  Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
+  While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
+* Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.

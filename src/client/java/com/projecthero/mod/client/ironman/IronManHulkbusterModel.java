@@ -101,8 +101,5 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 				getBone(FOREARM_BONES[k]).ifPresent(b -> b.setRotX(b.getRotX() - straighten));
 			}
 		}
-		// v0.17.7 (user) Veronica: the mid-air build no longer moves any bone -- the body stands at rest and its plates are drawn face
-		// by face (HulkbusterBuildClient through IronManHulkbusterRenderer#renderCubesOfBone), so nothing here can leave an unkeyed
-		// bone (the shoulders) off its rest pose.
 	}
 }

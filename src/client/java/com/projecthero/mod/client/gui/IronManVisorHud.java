@@ -449,11 +449,20 @@ public final class IronManVisorHud {
 		net.minecraft.world.item.ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
 		int broken = HulkbusterParts.brokenPieces(chest), missing = HulkbusterParts.missingPieces(chest);
 		boolean blink = (now % 16) < 9;
+		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.State plates = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(player) ? com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(player) : null;
+		if (plates != null) { // v0.18.11 Hulkbuster V2: every part has an integrity of its own
+			broken = plates.broken();
+			com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap swap = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(player);
+			missing = swap.active() ? 1 << swap.part() : 0;
+		}
 		for (int k = 0; k < PIECE_BOX.length; k++) {
 			int[] b = PIECE_BOX[k];
 			int x0 = x + b[0] * 2, y0 = y + b[1] * 2, x1 = x0 + b[2] * 2, y1 = y0 + b[3] * 2;
 			boolean gone = (missing & (1 << k)) != 0, bad = (broken & (1 << k)) != 0;
 			int c = gone ? (blink ? 0xFFB01818 : 0x60B01818) : bad ? 0xFFE03030 : 0xFF3FA9FF;
+			if (plates != null && !gone && !bad && plates.health(k) < 0.6f) {
+				c = plates.health(k) < 0.3f ? 0xFFF08030 : 0xFFE8C040; // worn, then badly
+			}
 			g.fill(x0, y0, x1, y1, 0xC0101418);
 			g.fill(x0, y0, x1 - (b[2] > 1 ? 1 : 0), y1 - (b[3] > 1 ? 1 : 0), c);
 		}

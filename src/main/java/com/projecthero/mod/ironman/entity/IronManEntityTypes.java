@@ -126,6 +126,17 @@ public final class IronManEntityTypes {
 					.updateInterval(1)
 					.build("hulkbuster_crate"));
 
+	/** v0.18.11: the crate of the Hulkbuster V2's Veronica Drop (a picture; never saved). */
+	public static final EntityType<com.projecthero.mod.ironman.hulkbuster2.VeronicaCrateEntity> VERONICA_CRATE = register("veronica_crate",
+			EntityType.Builder.<com.projecthero.mod.ironman.hulkbuster2.VeronicaCrateEntity>of(
+					com.projecthero.mod.ironman.hulkbuster2.VeronicaCrateEntity::new, MobCategory.MISC)
+					.sized(2.0f, 2.7f)
+					.noSave()
+					.fireImmune()
+					.clientTrackingRange(10)
+					.updateInterval(20)
+					.build("veronica_crate"));
+
 	/** v0.16.7 (user): the Hulkbuster's support pod -- the Replacement Pod repair and the mid-air build (one synced clock). */
 	public static final EntityType<HulkbusterPodEntity> HULKBUSTER_POD = register("hulkbuster_pod",
 			EntityType.Builder.<HulkbusterPodEntity>of(HulkbusterPodEntity::new, MobCategory.MISC)
@@ -181,6 +192,26 @@ public final class IronManEntityTypes {
 					.clientTrackingRange(8)
 					.updateInterval(2)
 					.build("scrap_mine"));
+
+	/** v0.18.11 (user): the Mk IV's Sneak+C Depth Charge (never saved). */
+	public static final EntityType<DepthChargeEntity> DEPTH_CHARGE = register("iron_man_depth_charge",
+			EntityType.Builder.<DepthChargeEntity>of(DepthChargeEntity::new, MobCategory.MISC)
+					.sized(0.7f, 0.7f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(2)
+					.noSave()
+					.build("iron_man_depth_charge"));
+
+	/** v0.18.11 (user): the Mk V's Sneak+C Shock Trap, sent only to its owner and their squad (never saved). */
+	public static final EntityType<ShockTrapEntity> SHOCK_TRAP = register("iron_man_shock_trap",
+			EntityType.Builder.<ShockTrapEntity>of(ShockTrapEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.1f)
+					.fireImmune()
+					.clientTrackingRange(4)
+					.updateInterval(4)
+					.noSave()
+					.build("iron_man_shock_trap"));
 
 	private IronManEntityTypes() {
 	}

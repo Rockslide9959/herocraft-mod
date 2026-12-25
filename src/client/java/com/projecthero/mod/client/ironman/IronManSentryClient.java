@@ -91,6 +91,8 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.SUIT_CRATE_FOLD, SuitCrateFoldRenderer::new); // v0.16.7 (user): the eject's folding suit
 		EntityRendererRegistry.register(IronManEntityTypes.STANDING_SUIT, StandingSuitRenderer::new); // v0.17.7 (user): Mk I / Mk II standing eject
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
+		EntityRendererRegistry.register(IronManEntityTypes.DEPTH_CHARGE, DepthChargeRenderer::new); // v0.18.11 (user): Mk IV Sneak+C
+		EntityRendererRegistry.register(IronManEntityTypes.SHOCK_TRAP, ShockTrapRenderer::new); // v0.18.11 (user): Mk V Sneak+C
 		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
 		EntityRendererRegistry.register(IronManEntityTypes.AEGIS_DOME, AegisDomeRenderer::new); // v0.18.11: the Mk XI Sentinel's dome
 		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIII Starbound's beam from the sky
@@ -417,11 +419,12 @@ public final class IronManSentryClient {
 		if (s == null || "mark_8".equals(s.suitId()) || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
 			return null;
 		}
+		double lift = com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.stepLift(player, s, partialTick); // v0.18.11: up into its chest
 		net.minecraft.world.phys.Vec3 off = player.getPosition(partialTick).subtract(s.getPosition(partialTick));
 		net.minecraft.world.phys.Vec3 fwd = net.minecraft.world.phys.Vec3.directionFromRotation(0f, s.getViewYRot(partialTick));
 		double ahead = off.x * fwd.x + off.z * fwd.z, side = off.x * -fwd.z + off.z * fwd.x;
 		if (Math.abs(ahead) > LINE_UP || Math.abs(side) > LINE_UP) {
-			return null;
+			return lift > 0.0 ? new net.minecraft.world.phys.Vec3(0.0, lift, 0.0) : null;
 		}
 		double clear = s.back() ? Math.min(0.0, ahead) : Math.max(0.0, ahead); // on the open side of the middle
 		double to = clear - ahead;
@@ -430,7 +433,7 @@ public final class IronManSentryClient {
 			to = -ahead;
 			across = -side;
 		}
-		return new net.minecraft.world.phys.Vec3(fwd.x * to - fwd.z * across, 0.0, fwd.z * to + fwd.x * across);
+		return new net.minecraft.world.phys.Vec3(fwd.x * to - fwd.z * across, lift, fwd.z * to + fwd.x * across);
 	}
 
 	/** v0.18.11: is the chest of the suit {@code player} is standing in (as good as) shut over them? */

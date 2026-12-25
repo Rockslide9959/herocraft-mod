@@ -5,6 +5,7 @@
 	"mixins": [
 		"ServerStopUnloadMixin",
 		"AntManArmourSlotMixin",
+		"FloatingTicksAccessor",
 		"AntManCreativeSlotMixin",
 		"SquadLootContainerMixin",
 		"SquadLootSaveMixin",
@@ -139,7 +140,8 @@
 		"BlackPantherSilentPawsMixin",
 		"IronManMk5MobMixin",
 		"IronManMk5VisibilityMixin",
-		"IronManSmokeMobMixin",
+		"HulkbusterWallMobMixin",
+    "IronManSmokeMobMixin",
 		"LivingEntityHydroWalkMixin",
 		"PlayerHydroNoSwimMixin",
 		"IronManTractorFlightKickMixin",

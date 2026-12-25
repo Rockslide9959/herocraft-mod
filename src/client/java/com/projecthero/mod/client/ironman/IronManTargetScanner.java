@@ -313,7 +313,7 @@ public final class IronManTargetScanner {
 		}
 		// v0.16.7 (user) Veronica: a Hulkbuster with its head broken has no targeting
 		if (com.projecthero.mod.ironman.HulkbusterParts.broken(com.projecthero.mod.ironman.HulkbusterParts.of(mc.player)[
-				com.projecthero.mod.ironman.HulkbusterParts.HEAD])) {
+				com.projecthero.mod.ironman.HulkbusterParts.HEAD]) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(mc.player)) {
 			return;
 		}
 		boolean locked = reticleLocked || (lockTarget() == target);

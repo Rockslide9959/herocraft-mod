@@ -23,7 +23,7 @@ for (const n in TILE) { const [U, V] = TILE[n], S = n === 'inside' ? 32 : 16; fo
 	else { c = [44 + h * 9, 46 + h * 9, 54 + h * 9]; if (x % 8 === 0 || y % 8 === 0) c = [22, 23, 28]; else if (h2 > 0.72) c = y % 2 ? [112, 116, 126] : [74, 78, 88]; else if (h2 > 0.6) c = x % 2 ? [150, 40, 26] : [96, 26, 18]; else if (h2 > 0.54) c = [168, 130, 58]; if (h2 < 0.045 && x % 4 > 0 && y % 4 > 0) { c = [110, 210, 240]; g = [90, 190, 235]; } }
 	const d = at(U + x, V + y); for (let k = 0; k < 3; k++) { tex[d + k] = Math.min(255, c[k]); if (g) glow[d + k] = g[k]; } tex[d + 3] = 255; if (g) glow[d + 3] = 255; } }
 // ---- rig
-const M = { TW: AW, TH: AH, tex, glow, bones: [], B: {}, quads: [], slabs: [], real };
+let M = { TW: AW, TH: AH, tex, glow, bones: [], B: {}, quads: [], slabs: [], real };
 const bone = (n, parent, pivot) => { if (M.B[n]) throw new Error('twice ' + n); M.bones.push(M.B[n] = { name: n, parent, pivot }); return n; };
 const quad = (b, p, n, uv, o = {}) => M.quads.push(Object.assign({ b, p, n, uv }, o));
 const tileUv = (n, w, h, ox, oy) => { const [U, V] = TILE[n], S = n === 'inside' ? 32 : 16; w = Math.min(S, Math.max(0.5, w * 2)); h = Math.min(S, Math.max(0.5, h * 2)); const a = U + ((((ox * 2) % S) + S) % S), c = V + ((((oy * 2) % S) + S) % S), x = Math.min(a, U + S - w), y = Math.min(c, V + S - h); return [[x, y + h], [x + w, y + h], [x + w, y], [x, y]]; };
@@ -96,4 +96,6 @@ function build() {
 M.world = pose => { const W = {}, H = {}; for (const b of M.bones) { const q = pose[b.name] || {}, m = L.rotJ(q.r || [0, 0, 0]), S = q.s || [1, 1, 1], A = m.map(r => r.map((v, k) => v * S[k])), mp = L.mv3(A, b.pivot), o = q.p || [0, 0, 0], l = q.m ? q.m : L.aff(A, [0, 1, 2].map(i => b.pivot[i] + o[i] - mp[i])); W[b.name] = b.parent ? L.affMul(W[b.parent], l) : l; H[b.name] = !!q.hide || !!(b.parent && H[b.parent] && !q.show); } W.$hid = H; return W; };
 // the uncut player body, for the "closed = finished" check and for the finished suit
 function whole() { const Q = []; for (const n in PARTS) for (const f in N) for (const over of [0, 1]) { const P = PARTS[n], [a, c, k] = AX[f], bx = P.b, q = corners(f, [bx[a], bx[a + 3]], [bx[c], bx[c + 3]], N[f][k] < 0 ? bx[k] : bx[k + 3]), i = over ? P.inf : 0; Q.push({ b: n, p: q.map(p => p.map((v, z) => v + (v === bx[z] ? -i : i))), n: N[f], uv: q.map(p => uvAt(P, over ? P.ov : P.uv, f, p)), skin: 1, over }); } return Q; }
-build(); module.exports = { M, PARTS, whole, T, SEG, uvAt };
+// the same drawing tools on another set of bones and faces (the repair rig: repair.js)
+function into(target, fn) { const was = M; M = target; try { fn({ bone, quad, box, piece, tileUv }); } finally { M = was; } return target; }
+build(); module.exports = { M, PARTS, whole, T, SEG, uvAt, into, tex, glow };

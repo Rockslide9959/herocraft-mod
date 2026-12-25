@@ -26,6 +26,7 @@ public final class IronManEntityRenderers {
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_DEBRIS, com.projecthero.mod.client.ironman.HulkbusterDebrisRenderer::new);
 		// v0.16.7 (user) Era II: the Hulkbuster I drop crate
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_CRATE, com.projecthero.mod.client.ironman.HulkbusterCrateRenderer::new);
+		EntityRendererRegistry.register(IronManEntityTypes.VERONICA_CRATE, com.projecthero.mod.client.ironman.hulkbuster2.VeronicaCrateRenderer::new);
 		// v0.16.7 (user) Veronica: the Hulkbuster's Replacement Pod / mid-air build pod, its plates, part damage FX
 		EntityRendererRegistry.register(IronManEntityTypes.HULKBUSTER_POD, com.projecthero.mod.client.ironman.HulkbusterPodRenderer::new);
 		com.projecthero.mod.client.ironman.HulkbusterVeronicaClient.initialize();

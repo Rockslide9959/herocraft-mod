@@ -142,14 +142,6 @@ public class HulkbusterCrateEntity extends Entity {
 		return c;
 	}
 
-	/** A fold crate: comes down open round {@code owner}, who is wearing the suit. */
-	static HulkbusterCrateEntity foldOver(ServerLevel level, ServerPlayer owner, float height) {
-		HulkbusterCrateEntity c = new HulkbusterCrateEntity(IronManEntityTypes.HULKBUSTER_CRATE, level);
-		c.init(owner, owner.position(), owner.getYRot(), height);
-		c.setPhase(P_FOLD_DROP);
-		level.addFreshEntity(c);
-		return c;
-	}
 
 	private void init(ServerPlayer owner, Vec3 at, float yaw, float height) {
 		ownerId = owner.getUUID();

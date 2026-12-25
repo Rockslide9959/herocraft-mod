@@ -272,6 +272,11 @@ public final class ModAttachments {
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_build"),
 					builder -> builder.syncWith(com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Hulkbuster V2: a destroyed part being replaced on the worn suit, synced to every viewer, never persisted. */
+	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap> HULKBUSTER_2_SWAP =
+			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_swap"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	/** v0.14.21: the Iron Man suit-up / suit-down animation clocks, synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.suit.IronManSuitFx> IRON_MAN_SUIT_FX =
 			AttachmentRegistry.create(ProjectHeroMod.id("iron_man_suit_fx"),

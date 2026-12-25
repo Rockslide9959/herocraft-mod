@@ -139,9 +139,11 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.IronManComicState.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.IronManArmoury.clearSessionState(); // v0.17.7 unified Iron Man kit (UUID map: charge, vent, shield, tap)
 		com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.clearSessionState(); // v0.18.11 Era III: charge, leap, challenge, the C hold (ids only)
+		com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.clearSessionState(); // v0.18.11: mobs a parked Hulkbuster V2 holds (ids only)
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.clearSessionState(); // v0.18.11: where a called Hulkbuster V2 waits (ids + spots)
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.clearSessionState(); // v0.18.11: Hulkbuster V2 suit-ups under way (positions + dimension keys)
 		com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster.clearSessionState(); // v0.18.11: its running moves (ids only)
+		com.projecthero.mod.ironman.ability.era3.sneakc.EraThreeSneakC.clearSessionState(); // v0.18.11: the Sentry Age Sneak+C moves under way
 		com.projecthero.mod.ironman.suit.EmergencyExit.clearSessionState(); // v0.18.11: suits about to throw their wearer out
 		com.projecthero.mod.ironman.entity.SentryLend.clearSessionState(); // v0.18.11: suits lent to squad mates (entities)
 		com.projecthero.mod.ironman.entity.SentryCatch.clearSessionState(); // v0.18.11: catches waiting for their boots (ids only)
@@ -156,6 +158,8 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era1.EraOneMk12State.clearSessionState(); // v0.16.7 Era I Mk I / Mk II running moves
 		com.projecthero.mod.ironman.ability.era1.EraOneMk2State.clearSessionState(); // v0.17.7 Mk II moveset: skates, searchlight lights, holograms
 		com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.clearSessionState(); // v0.17.7 Mk VI moveset: beams, marks, overcharge, ram (UUIDs only)
+		com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.clearSessionState(); // v0.18.11: Mk I-V Sneak+C moves still running
+		com.projecthero.mod.ironman.ability.era1.sneakc.EraTwoSneakC.clearSessionState(); // v0.18.11 Sneak+C attacks in progress (UUIDs only)
 		com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke.clearSessionState(); // v0.17.7 round 2: Mk I Smoke Screen clouds (hide players)
 		com.projecthero.mod.ironman.IronManIntegrity.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.EraOneEject.clearSessionState(); // v0.16.7: the eject holds + launches

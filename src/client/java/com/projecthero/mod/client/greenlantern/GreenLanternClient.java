@@ -12,6 +12,9 @@ public final class GreenLanternClient {
 	}
 
 	public static void initialize() {
+		// v0.18.11: the suit-up's textures are freed when nobody is changing, and all of them on leaving a world
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> GreenLanternSuitBuild.tick());
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> c.execute(GreenLanternSuitBuild::clear));
 		GreenLanternShieldRenderer.initialize();
 		GreenLanternDomeRenderer.initialize(); // v0.15.1: hard-light dome model
 		GreenLanternAutoProtectRenderer.initialize(); // v0.17.1: Ring Auto-Protection's shells and the Fall Cushion pad

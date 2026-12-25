@@ -36,6 +36,9 @@ public abstract class Hulkbuster2CameraMixin {
 	protected abstract void setPosition(Vec3 pos);
 
 	@Shadow
+	protected abstract void setRotation(float yaw, float pitch);
+
+	@Shadow
 	public abstract Vec3 getPosition();
 
 	@ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
@@ -53,6 +56,10 @@ public abstract class Hulkbuster2CameraMixin {
 			Vec3 eyes = HulkbusterBuildView.eyes(p, partial);
 			if (eyes != null) {
 				setPosition(p.getPosition(partial).add(eyes));
+				float[] glance = HulkbusterBuildView.glance(p, p.getViewYRot(partial), p.getViewXRot(partial), partial);
+				if (glance != null) {
+					setRotation(glance[0], glance[1]);
+				}
 			}
 			return;
 		}
