@@ -35,6 +35,7 @@
 		"SentryMidnightMixin",
 		"SquadKnockdownInputMixin",
 		"IronManStepInputMixin",
+		"IronManCatchTumbleMixin",
 		"SquadKnockdownGlowMixin",
 		"SquadReviveInputMixin",
 		"SquadKnockdownGlowColorMixin",

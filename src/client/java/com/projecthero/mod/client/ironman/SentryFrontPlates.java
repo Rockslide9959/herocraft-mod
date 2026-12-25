@@ -63,7 +63,8 @@ public final class SentryFrontPlates {
 		// moment its HUD is on
 		Minecraft mc = Minecraft.getInstance();
 		inside = mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
-				&& mc.player.distanceToSqr(sentry) < 0.09;
+				&& (sentry.catching() ? sentry.stepKind() == IronManSentryEntity.STEP_CATCH && sentry.stepperId() == mc.player.getId()
+						: mc.player.distanceToSqr(sentry) < 0.09);
 		hideHead = inside && mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
 				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP;
 		active |= inside;

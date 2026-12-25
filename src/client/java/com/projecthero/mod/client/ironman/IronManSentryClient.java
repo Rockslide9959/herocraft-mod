@@ -253,12 +253,19 @@ public final class IronManSentryClient {
 	private static void tick() {
 		Minecraft mc = Minecraft.getInstance();
 		STEPPERS.clear();
+		CATCHES.clear();
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
 			return;
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
+			if (e instanceof IronManSentryEntity s && s.catching() && s.stepperId() >= 0) {
+				CATCHES.put(s.stepperId(), s);
+				if (s.stepKind() == IronManSentryEntity.STEP_CATCH) {
+					CLOSED.put(s.stepperId(), clock);
+				}
+			}
 			if (!(e instanceof IronManSentryEntity s) || s.stepperId() < 0 || !locked(s.stepKind())) {
 				continue;
 			}
@@ -280,6 +287,28 @@ public final class IronManSentryClient {
 				}
 			}
 		}
+	}
+
+	/** v0.18.11: player entity id -> the suit catching them out of the air, rebuilt every client tick. */
+	private static final java.util.Map<Integer, IronManSentryEntity> CATCHES = new java.util.HashMap<>();
+
+	/** The suit catching {@code player} right now, or null. */
+	public static IronManSentryEntity catching(Player player) {
+		IronManSentryEntity s = CATCHES.get(player.getId());
+		return s != null && !s.isRemoved() && s.catching() && s.stepperId() == player.getId() ? s : null;
+	}
+
+	/**
+	 * How far {@code player} -- and the suit with them -- is pitched forward in a mid-air catch (degrees): over into the dive, then on
+	 * over and up straight as it closes. Not in their own first-person view: there the world stays level.
+	 */
+	public static float catchPitch(Player player, float partialTick) {
+		IronManSentryEntity s = catching(player);
+		Minecraft mc = Minecraft.getInstance();
+		if (s == null || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
+			return 0f;
+		}
+		return com.projecthero.mod.ironman.entity.SentryCatch.pitch(s.stepKind() == IronManSentryEntity.STEP_CATCH, s.stepAge(partialTick), s.catchTicks(), s.catchRushed());
 	}
 
 	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */
@@ -335,6 +364,28 @@ public final class IronManSentryClient {
 	 * arm swing, so the closing shell meets the arms where they are.
 	 */
 	public static void applyStepPose(Player player, HumanoidModel<?> model) {
+		IronManSentryEntity caught = catching(player);
+		if (caught != null) {
+			// v0.18.11 mid-air catch: arms and legs thrown wide by the fall, then into the suit's sleeves
+			float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+			boolean closing = caught.stepKind() == IronManSentryEntity.STEP_CATCH;
+			float in = closing ? Mth.clamp(caught.stepAge(pt) / 4f, 0f, 1f) : 0f;
+			float w = closing ? 1f : Mth.clamp(caught.stepAge(pt) / 6f, 0f, 1f);
+			float flail = Mth.sin((player.tickCount + pt) * 0.9f) * 0.22f;
+			model.rightArm.xRot = Mth.lerp(w, model.rightArm.xRot, Mth.lerp(in, -0.5f + flail, caught.pose(IronManSentryEntity.P_RARM_X, pt) * Mth.DEG_TO_RAD));
+			model.leftArm.xRot = Mth.lerp(w, model.leftArm.xRot, Mth.lerp(in, -0.5f - flail, caught.pose(IronManSentryEntity.P_LARM_X, pt) * Mth.DEG_TO_RAD));
+			model.rightArm.yRot = model.leftArm.yRot = 0f;
+			model.rightArm.zRot = Mth.lerp(w, model.rightArm.zRot, Mth.lerp(in, 1.5f, caught.pose(IronManSentryEntity.P_RARM_Z, pt) * Mth.DEG_TO_RAD));
+			model.leftArm.zRot = Mth.lerp(w, model.leftArm.zRot, Mth.lerp(in, -1.5f, caught.pose(IronManSentryEntity.P_LARM_Z, pt) * Mth.DEG_TO_RAD));
+			model.rightLeg.xRot = Mth.lerp(w, model.rightLeg.xRot, (1f - in) * (0.25f + flail));
+			model.leftLeg.xRot = Mth.lerp(w, model.leftLeg.xRot, (1f - in) * (0.25f - flail));
+			model.rightLeg.zRot = w * (1f - in) * 0.25f;
+			model.leftLeg.zRot = -w * (1f - in) * 0.25f;
+			model.head.xRot = Mth.lerp(w, model.head.xRot, (1f - in) * -0.5f);
+			model.head.yRot *= 1f - w;
+			model.hat.copyFrom(model.head);
+			return;
+		}
 		IronManSentryEntity s = stepping(player);
 		if (s == null) {
 			return;

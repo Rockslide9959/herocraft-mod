@@ -16,6 +16,7 @@ import net.minecraft.core.Rotations;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.15.9 Sentry Mode: the suit's real GeckoLib armour on an invisible, reusable client {@link ArmorStand} (the same trick
@@ -70,7 +71,20 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		float bob = sentry.pose(IronManSentryEntity.P_BOB, partialTick);
 
 		pose.pushPose();
+		float pitch = 0f;
+		if (sentry.catching() && sentry.level().getEntity(sentry.stepperId()) instanceof net.minecraft.world.entity.player.Player who) {
+			// v0.18.11 mid-air catch: drawn from its owner's own place in this frame, and turned over with them
+			Vec3 to = who.getPosition(partialTick).subtract(sentry.getPosition(partialTick)).add(sentry.catchOffset(partialTick));
+			pose.translate(to.x, to.y, to.z);
+			yaw = net.minecraft.util.Mth.rotLerp(partialTick, who.yBodyRotO, who.yBodyRot);
+			pitch = IronManSentryClient.catchPitch(who, partialTick);
+		}
 		pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+		if (pitch != 0f) {
+			pose.translate(0.0, 0.95, 0.0);
+			pose.mulPose(Axis.XP.rotationDegrees(pitch));
+			pose.translate(0.0, -0.95, 0.0);
+		}
 		pose.translate(0.0, bob, 0.0);
 		if (Math.abs(lean) > 0.05f) {
 			pose.translate(0.0, 1.0, 0.0);

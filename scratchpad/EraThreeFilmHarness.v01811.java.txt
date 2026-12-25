@@ -54,7 +54,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -75,6 +75,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			sentryOnly = lines.length > 2 && lines[2].trim().equals("sentry");
 			extras = lines.length > 2 && lines[2].trim().equals("extras");
 			stepsOnly = lines.length > 2 && lines[2].trim().equals("steps");
+			catchOnly = lines.length > 2 && lines[2].trim().equals("catch");
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
@@ -998,6 +999,64 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	/** v0.18.11 mid-air catch: thrown off a height, C on the way down -- side, front, own eyes, sneaking (lands it), and too late. */
+	private static void planCatch(Minecraft mc) {
+		locked = false;
+		String[] names = { "side", "front", "first_person", "sneak_landing", "too_late" };
+		int t = 10;
+		for (int i = 0; i < names.length; i++) {
+			String n = names[i];
+			Vec3 off = i == 1 ? new Vec3(1.2, 0.4, -5.2) : new Vec3(5.6, 0.3, -1.6);
+			at(t, () -> {
+				mc.options.setCameraType(n.equals("first_person") ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				mc.options.hideGui = false;
+				server(mc, p -> {
+					for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+						if (e instanceof IronManSentryEntity s) {
+							s.discard();
+						}
+					}
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+					wear(p);
+					home(p);
+				});
+			});
+			at(t + 14, () -> key(mc, AbilitySlot.SLOT_6, true, true));
+			at(t + 30, () -> key(mc, AbilitySlot.SLOT_6, true, false));
+			at(t + 100, () -> server(mc, p -> {
+				p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+				p.connection.teleport(base.getX() + 9.5, base.getY() + (n.equals("too_late") ? 30 : 95), base.getZ() - 6.5, 180f, 0f);
+			}));
+			at(t + 101, () -> {
+				follow = () -> {
+					if (mc.player == null) {
+						return null;
+					}
+					Vec3 p = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+					return new Vec3[] { p.add(off), p.add(0, 0.9, 0) };
+				};
+				record("catch_" + n, 1000);
+			});
+			tapC(mc, t + 118, false);
+			if (n.equals("sneak_landing")) {
+				at(t + 140, () -> mc.options.keyShift.setDown(true));
+				at(t + 215, () -> mc.options.keyShift.setDown(false));
+			}
+			at(t + 122, () -> log(mc, n + " called"));
+			at(t + 160, () -> log(mc, n + " mid"));
+			at(t + 225, () -> {
+				rec = null;
+				follow = null;
+				log(mc, n + " end flying=" + com.projecthero.mod.ironman.IronManFlight.isFlying(mc.getSingleplayerServer().getPlayerList().getPlayers().get(0)));
+			});
+			t += 240;
+		}
+		at(t, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	private static void planSentry(Minecraft mc) {
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		server(mc, p -> {
@@ -1256,6 +1315,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (catchOnly) {
+				planCatch(mc);
+				return;
+			}
 			if (stepsOnly) {
 				planSteps(mc);
 			} else if (cOnly) {
