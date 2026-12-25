@@ -255,6 +255,18 @@ public final class MjolnirRegistry extends SavedData {
 				status));
 	}
 
+	/** v0.18.11: records that it is on its way home (or about to be set down) through land where it can't be an entity ({@link FarReturn}). */
+	void noteFlying(ItemStack stack, ServerLevel level, BlockPos pos, MjolnirStatus status) {
+		UUID id = identify(stack);
+		update(id, stack, existing -> existing.withPlacement(
+				HammerRecord.Placement.UNKNOWN,
+				Optional.empty(),
+				Optional.empty(),
+				level.dimension(),
+				pos.immutable(),
+				status));
+	}
+
 	/**
 	 * v0.14.16: records that the hammer is sitting in a container (seen while somebody had it open), so a
 	 * recall knows which loaded chunks to search -- and can MOVE the real hammer out -- before it ever

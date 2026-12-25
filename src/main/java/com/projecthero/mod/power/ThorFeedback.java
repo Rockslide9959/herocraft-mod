@@ -44,6 +44,11 @@ public final class ThorFeedback {
 		thunderCue(player, 0.8f);
 	}
 
+	/** v0.18.11: called again while it waited for a way in: it lies where it is. */
+	public static void recallLeft(Player player, ThorWeapon weapon) {
+		actionBar(player, key("message.projecthero.recall.left", weapon), ChatFormatting.GRAY);
+	}
+
 	public static void recallArrived(Player player) {
 		recallArrived(player, ThorWeapon.MJOLNIR);
 	}
