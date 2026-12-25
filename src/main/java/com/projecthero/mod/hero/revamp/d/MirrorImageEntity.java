@@ -105,7 +105,7 @@ public class MirrorImageEntity extends PathfinderMob {
 			ItemStack worn = owner.getItemBySlot(slot);
 			setItemSlot(slot, worn.isEmpty() ? ItemStack.EMPTY : illusion(worn));
 		}
-		setCustomName(owner.getName());
+		setCustomName(owner.getDisplayName()); // v0.18.11: the hero name, or a copy would give its owner away
 		setCustomNameVisible(false);
 	}
 

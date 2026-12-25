@@ -909,9 +909,9 @@ public class IronManSentryEntity extends Entity {
 		return calledIn;
 	}
 
-	/** v0.18.11 Era III: fly over to {@code owner} and open for them (the C call within reach). */
+	/** v0.18.11: fly over to {@code owner} and open for them (an Era III suit's call; any suit off a squad mate or a dog). */
 	public void callTo(ServerPlayer owner, float cost) {
-		setEnergy(reactor - IronManEnergy.capacity(suitId()) * cost);
+		charge(-IronManEnergy.capacity(suitId()) * cost);
 		calledIn = true;
 		calledMode = mode();
 		command = null;
@@ -2544,6 +2544,7 @@ public class IronManSentryEntity extends Entity {
 	private LentFlight lentFlight;
 	/** Its owner's C: off whoever has it, and it stands ready to be called. */
 	private boolean lendRecall;
+	private long lentSince;
 	private long lastTaken = Long.MIN_VALUE / 2;
 	private float lastTakenAmount;
 
@@ -2576,6 +2577,7 @@ public class IronManSentryEntity extends Entity {
 		clearLight();
 		lentTo = who.getUUID();
 		lendRecall = false;
+		lentSince = level().getGameTime();
 		called = false;
 		calledFor = 0;
 		lendHome = position();
@@ -2619,6 +2621,7 @@ public class IronManSentryEntity extends Entity {
 	/** Its owner wants it back: with Micro-Repeaters on, it comes off part by part. */
 	void callBack() {
 		called = true;
+		lendRecall = false;
 		endLend();
 	}
 
@@ -2754,16 +2757,30 @@ public class IronManSentryEntity extends Entity {
 		setPhase(PHASE_LEND);
 	}
 
-	/** v0.18.11: its owner calls it (C) while somebody has it: off them, and it stands there ready to come. */
+	/** When it was sent off. */
+	long lentSince() {
+		return lentSince;
+	}
+
+	/** Is it already coming off somebody to go to its owner? */
+	boolean recalling() {
+		return phase == PHASE_LEND && lendRecall;
+	}
+
+	/** v0.18.11: its owner calls it (H) while somebody has it: off them, and it stands there ready to come. */
 	public void recall() {
 		if (phase != PHASE_LEND) {
 			return;
 		}
-		lendRecall = true;
 		if (lendStage == LEND_BACK) {
+			lendRecall = true;
 			standReady();
-		} else if (lendStage != LEND_PARTS_BACK) { // (then it comes as soon as it is whole)
-			callBack();
+		} else if (lendStage == LEND_PARTS_BACK) {
+			lendRecall = true; // it comes as soon as it is whole
+		} else {
+			called = true;
+			lendRecall = true;
+			endLend();
 		}
 	}
 
@@ -2850,7 +2867,7 @@ public class IronManSentryEntity extends Entity {
 		lendRecall = false;
 		setPhase(PHASE_IDLE);
 		if (call && owner((ServerLevel) level()) != null) {
-			com.projecthero.mod.ironman.suit.EraThreeCall.callSuit(owner((ServerLevel) level()), suitId());
+			com.projecthero.mod.ironman.suit.EraThreeCall.bring(owner((ServerLevel) level()), this);
 		}
 	}
 
@@ -3116,11 +3133,18 @@ public class IronManSentryEntity extends Entity {
 			} else {
 				phaseTicks = Math.min(phaseTicks, SentryPlates.CLOSE_TICKS + 3);
 				walk(Vec3.ZERO);
+				if (++calledFor > 400) {
+					standReady(); // its place never turns up: it stands guard where it came off
+				}
 			}
 			return;
 		}
 		double hd = spot.subtract(position()).horizontalDistance();
 		boolean late = phaseTicks > ARRIVE_TIMEOUT;
+		if (late && lendHome != null && !level.noCollision(this, getDimensions(getPose()).makeBoundingBox(spot).deflate(0.01))) {
+			standReady(); // walled up since: here will do
+			return;
+		}
 		if (late) {
 			moveTo(spot.x, spot.y, spot.z, lendHomeYaw, 0f);
 		} else if (hd > 0.5) {
@@ -3377,7 +3401,7 @@ public class IronManSentryEntity extends Entity {
 			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
 			setOpen(false);
 		}
-		if (calledIn && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+		if (calledIn && eraThree() && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
 			flight = null;
 			beginCatch(owner);
 			return;
@@ -5064,6 +5088,7 @@ public class IronManSentryEntity extends Entity {
 		if (tag.contains("LendHomeY")) { // v0.18.11: saved while a squad mate or a dog had it
 			lendHome = new Vec3(tag.getDouble("LendHomeX"), tag.getDouble("LendHomeY"), tag.getDouble("LendHomeZ"));
 			lendHomeYaw = tag.getFloat("LendHomeYaw");
+			lentSince = tag.getLong("LentSince");
 			setOpen(false);
 			if (tag.hasUUID("LendPet")) { // still on the dog
 				lentTo = tag.getUUID("LendPet");
@@ -5127,6 +5152,7 @@ public class IronManSentryEntity extends Entity {
 			tag.putDouble("LendHomeY", lendHome.y);
 			tag.putDouble("LendHomeZ", lendHome.z);
 			tag.putFloat("LendHomeYaw", lendHomeYaw);
+			tag.putLong("LentSince", lentSince);
 			if (pet != null && (lendStage == LEND_CLOSE || lendStage == LEND_WORN)) {
 				tag.putUUID("LendPet", pet.id);
 			}

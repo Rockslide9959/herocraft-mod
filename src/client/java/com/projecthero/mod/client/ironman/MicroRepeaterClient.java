@@ -1380,7 +1380,7 @@ public final class MicroRepeaterClient {
 			boolean slim = slimOf(player);
 			boolean worn = st.kind() == MicroRepeaterSchedule.KIND_WORN; // (coming off somebody: drawn on them)
 			// 1. the suit walking off its pad
-			if (l.age() < l.timing().walk && level.isLoaded(BlockPos.containing(st.origin()))) {
+			if (!worn && l.age() < l.timing().walk && level.isLoaded(BlockPos.containing(st.origin()))) {
 				drawStand(pose, buffers, cam, l, partial);
 			}
 			// 2. what is left of the suit while it comes apart

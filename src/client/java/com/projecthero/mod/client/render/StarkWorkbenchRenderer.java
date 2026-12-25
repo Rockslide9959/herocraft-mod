@@ -10,7 +10,6 @@ import com.projecthero.mod.client.render.workbench.WorkbenchBuildFx;
 import com.projecthero.mod.client.render.workbench.WorkbenchHolo;
 import com.projecthero.mod.client.render.workbench.WorkbenchHoloRenderType;
 import com.projecthero.mod.ironman.data.TonyStarkState;
-import com.projecthero.mod.ironman.fabricator.FabricationRecipe;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlock;
 import com.projecthero.mod.ironman.fabricator.StarkFabricatorBlockEntity;
 import com.projecthero.mod.ironman.fabricator.StarkWorkbench;
@@ -55,6 +54,10 @@ import org.joml.Matrix4f;
  * read off the synced job ({@link StarkFabricatorBlockEntity#getUpdateTag}: piece, item, progress, advancing, the
  * completion counter) and run on smoothly with the partial tick between syncs.
  *
+ * <p>v0.18.11 (user): the machine makes every part first. Each one grows over the lens in turn, flashes when it is done and
+ * moves out into a ring of finished parts turning round the lens; when the armour piece itself is built the ring draws in
+ * and the parts disappear into it. While the job waits, the material it needs hangs there, small and pulsing.
+ *
  * <p>Cheap by construction: drawn only within {@value #RANGE} blocks (and fading out towards that); the holograms go into
  * {@link WorkbenchHoloRenderType} (additive, full-bright, depth-tested without depth writes), so they never z-fight and
  * walls in front still hide them.
@@ -84,6 +87,9 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 		int completions = -1;
 		float flourishAt = Float.NaN;
 		Item flourishItem;
+		/** v0.18.11: how many made parts are in the ring, and when the last one came. */
+		int ring;
+		float ringAt = Float.NaN;
 	}
 
 	private static final Map<StarkFabricatorBlockEntity, Fx> FX = new WeakHashMap<>();
@@ -98,6 +104,10 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 			{ 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f },
 			{ 0.1f, 0.26f, 0.38f, 0.5f, 0.7f, 0.84f } };
 	private static final float[] COMPONENT_BEATS = { 0.2f, 0.4f, 0.6f, 0.8f };
+	/** A part on the way to an armour piece is done in about a second: one clank. */
+	private static final float[] PART_BEATS = { 0.5f };
+	/** How long a finished part takes from the lens to its place in the ring (ticks). */
+	private static final float RING_TICKS = 9f;
 
 	@Override
 	public void render(StarkFabricatorBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
@@ -132,11 +142,19 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 		float flourishT = flourishT(be, fx, time);
 		String suitId = be.holoSuit();
 		Item job = be.jobItem();
-		if (job != null && be.maxProgress() > 0) {
-			drawJob(vc, pose, buffers, be, fx, job, suitId, centre, facing, time, partialTick, k, single);
-		} else if (flourishT >= 0f && fx.flourishItem != null) {
+		StarkFabricatorBlockEntity.View view = be.view();
+		partDone(be, fx, view, time);
+		if (flourishT >= 0f && fx.flourishItem != null) { // (a whole suit goes straight on: the finished piece still gets its moment)
 			drawFlourish(vc, pose, buffers, fx, flourishT, time, partialTick, k, single);
 			drawScreens(buffers, pose, be, suitId, 1f, k, single);
+		} else if (job != null && be.maxProgress() > 0) {
+			drawJob(vc, pose, buffers, be, fx, job, suitId, centre, facing, time, partialTick, k, single);
+			drawRing(pose, buffers, be, fx, view, view.building() ? fx.drawn : 0f, time, single);
+		} else if (view.running()) {
+			fx.job = null;
+			drawWaiting(vc, pose, buffers, view, time, k, single);
+			drawRing(pose, buffers, be, fx, view, 0f, time, single);
+			drawScreens(buffers, pose, be, suitId, 0f, k, single);
 		} else if (suitId == null || IronManSuits.byId(suitId) == null) {
 			fx.job = null;
 			drawIdle(vc, pose, time, k);
@@ -276,6 +294,75 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 		pose.popPose();
 	}
 
+	/** Waiting for a material: it hangs over the lens, small and pulsing (nothing hangs there when it is the output that is full). */
+	private static void drawWaiting(VertexConsumer vc, PoseStack pose, MultiBufferSource buffers, StarkFabricatorBlockEntity.View view, float time,
+			float k, boolean single) {
+		Matrix4f m = pose.last().pose();
+		WorkbenchHolo.beam(vc, m, 2.2f, 4.0f, FIGURE_BASE + 2f, k * 0.6f);
+		WorkbenchHolo.ring(vc, m, time * 0.02f, 9.5f, PIECE_LIFT * 16f, k * 0.5f);
+		if (view.waitItem() != null) {
+			item(pose, buffers, view.waitItem(), 0, PIECE_LIFT, 0, time * 2f, (single ? 0.2f : 0.26f) * (1f + 0.12f * (float) Math.sin(time * 0.25f)));
+		}
+	}
+
+	/** One item at a point over the lens (blocks), turned by {@code spin} degrees. */
+	private static void item(PoseStack pose, MultiBufferSource buffers, Item item, double x, double y, double z, float spin, float scale) {
+		if (scale < 0.01f) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		pose.pushPose();
+		pose.scale(16f, 16f, 16f);
+		pose.translate(x, y, z);
+		pose.mulPose(Axis.YP.rotationDegrees(spin));
+		pose.scale(scale, scale, scale);
+		mc.getItemRenderer().renderStatic(new ItemStack(item), ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose,
+				buffers, mc.level, 0);
+		pose.popPose();
+	}
+
+	/** A part was finished since the last frame: a chime (a little higher each time), sparks, and it sets off into the ring. */
+	private static void partDone(StarkFabricatorBlockEntity be, Fx fx, StarkFabricatorBlockEntity.View view, float time) {
+		int n = view.made().size();
+		if (n == fx.ring) {
+			return;
+		}
+		boolean more = n > fx.ring;
+		boolean first = Float.isNaN(fx.ringAt) && n > 1; // came into view with the job half done: no burst for old parts
+		fx.ring = n;
+		fx.ringAt = first ? time - RING_TICKS : time;
+		if (!more || first) {
+			return;
+		}
+		Level level = be.getLevel();
+		Vec3 mid = StarkFabricatorBlock.deskCentre(be.getBlockState(), be.getBlockPos()).add(0, PIECE_LIFT, 0);
+		play(level, mid, SoundEvents.AMETHYST_BLOCK_CHIME, 0.8f, 0.9f + 0.05f * Math.min(n, 18));
+		play(level, mid, SoundEvents.SMITHING_TABLE_USE, 0.25f, 1.6f);
+		for (int i = 0; i < 7; i++) {
+			level.addParticle(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, (level.random.nextDouble() - 0.5) * 0.3, level.random.nextDouble() * 0.15,
+					(level.random.nextDouble() - 0.5) * 0.3);
+		}
+	}
+
+	/** The finished parts, turning round the lens; {@code into} (0..1, the piece's build) draws them into the middle. */
+	private static void drawRing(PoseStack pose, MultiBufferSource buffers, StarkFabricatorBlockEntity be, Fx fx, StarkFabricatorBlockEntity.View view,
+			float into, float time, boolean single) {
+		int n = view.made().size();
+		float in = smooth(into / 0.35f);
+		if (n == 0 || in >= 1f) {
+			return;
+		}
+		float radius = (single ? 0.4f : 0.56f) * (1f - in);
+		float size = (single ? 0.13f : 0.17f) * (1f - 0.6f * in);
+		for (int i = 0; i < n; i++) {
+			float out = i == n - 1 ? smooth((time - fx.ringAt) / RING_TICKS) : 1f;
+			double a = Math.toRadians(time * (1.5f + 6f * in) + i * 360f / Math.max(8, n));
+			double y = PIECE_LIFT + (0.02 * Math.sin(time * 0.1 + i) - 0.12) * out * (1f - in);
+			float big = single ? 0.32f : 0.42f; // it leaves the lens at the size it was made in
+			item(pose, buffers, view.made().get(i), Math.cos(a) * radius * out, y, Math.sin(a) * radius * out, time * 3f, big + (size - big) * out);
+		}
+	}
+
 	private void drawFlourish(VertexConsumer vc, PoseStack pose, MultiBufferSource buffers, Fx fx, float t, float time, float partialTick,
 			float k, boolean single) {
 		Matrix4f m = pose.last().pose();
@@ -326,8 +413,7 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 		WorkbenchHolo.statsScreen(vc, pose.last().pose(), w, h, bars == null ? NO_BARS : bars, k * 0.9f);
 		pose.popPose();
 
-		FabricationRecipe recipe = StarkWorkbench.recipe(suitId, be.selectedPiece());
-		int slots = recipe == null ? 0 : be.slotCount();
+		int slots = be.slotCount();
 		pose.pushPose();
 		pose.translate(off, y, 2.5f);
 		pose.mulPose(Axis.YP.rotationDegrees(-28f));
@@ -354,7 +440,7 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 	}
 
 	private static float[] beatsOf(StarkFabricatorBlockEntity be, Item job) {
-		return job instanceof IronManArmorItem a ? BEATS[pieceOf(a) - 1] : COMPONENT_BEATS;
+		return job instanceof IronManArmorItem a ? BEATS[pieceOf(a) - 1] : be.view().building() ? COMPONENT_BEATS : PART_BEATS;
 	}
 
 	private static int pieceOf(IronManArmorItem a) {
@@ -388,7 +474,7 @@ public class StarkWorkbenchRenderer implements BlockEntityRenderer<StarkFabricat
 				play(level, mid, SoundEvents.BEACON_AMBIENT, 0.3f, 1.7f);
 			}
 		}
-		float[] beats = piece > 0 ? BEATS[piece - 1] : COMPONENT_BEATS;
+		float[] beats = beatsOf(be, fx.job);
 		while (fx.beat < beats.length && prog >= beats[fx.beat]) {
 			boolean last = fx.beat == beats.length - 1 && piece > 0;
 			fx.beat++;

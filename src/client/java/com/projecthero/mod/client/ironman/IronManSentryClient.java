@@ -686,6 +686,9 @@ public final class IronManSentryClient {
 			for (Entity e : mc.level.entitiesForRendering()) {
 				if (e instanceof IronManSentryEntity s && !s.isRemoved() && me.equals(s.ownerId())) {
 					double d = s.distanceToSqr(mc.player);
+					if (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET) {
+						d -= 1.0e9; // v0.18.11: the one somebody has comes first, as H takes it first
+					}
 					if (d < best) {
 						best = d;
 						cached = s;

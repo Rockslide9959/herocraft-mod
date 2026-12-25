@@ -1476,6 +1476,14 @@ public final class HeroPackGuide {
 			para(lines, "projecthero.guide.comma_menu.armour");
 			blank(lines);
 			para(lines, "projecthero.guide.comma_menu.title");
+			// v0.18.11 (user): a super suit changes your name
+			blank(lines);
+			head(lines, "projecthero.guide.hero_names");
+			para(lines, "projecthero.guide.hero_names.body");
+			blank(lines);
+			para(lines, "projecthero.guide.hero_names.rules");
+			blank(lines);
+			para(lines, "projecthero.guide.hero_names.account");
 		}));
 
 		out.add(chapter("projecthero.guide.mutation", lines -> {

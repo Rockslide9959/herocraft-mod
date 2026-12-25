@@ -244,8 +244,8 @@ public final class EraThreeCall {
 	/** The player's parked Era III suits in this dimension: loaded ones first (parked last = first), then the unloaded ones. */
 	private static List<Parked> parked(ServerPlayer p) {
 		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
-				s -> EraThree.is(s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
-						&& (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
+				s -> s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0 // (an older suit only while somebody has it)
+						&& (EraThree.is(s.suitId()) && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
 		loaded.sort(Comparator.comparingInt(s -> s.tickCount));
 		List<Parked> out = new ArrayList<>();
 		for (IronManSentryEntity s : loaded) {
@@ -271,6 +271,39 @@ public final class EraThreeCall {
 		}
 		float share = s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId()));
 		return !s.powered() || share < EraThree.callCost(distance) ? "low_charge" : null;
+	}
+
+	/** Can't this suit come off whoever has it and to {@code p} (then a line has said why)? */
+	public static boolean refuses(ServerPlayer p, IronManSentryEntity s) {
+		double distance = s.position().distanceTo(p.position());
+		boolean parts = com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(p) && MicroRepeaterCall.callable(s.suitId());
+		String why = refusal(s, distance);
+		if (parts && s.integrity() > 0f) {
+			if (MicroRepeaterCall.refuseLowPower(p, s.suit(), s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())), distance)) {
+				return true;
+			}
+		} else if (why != null) {
+			sayRefusal(p, why, s.suitId(), distance);
+			return true;
+		}
+		if (parts ? com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedIn(p, s.position(), s.position())
+				: com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.position())) {
+			shutIn(p, s.suitId());
+			return true;
+		}
+		return false;
+	}
+
+	/** It has come off somebody and stands ready: over to its owner, unless they have a suit on by now (then it stands guard there). */
+	public static void bring(ServerPlayer p, IronManSentryEntity s) {
+		if (TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p) && !IronManSuitUpManager.inTransition(p) && !onItsWay(p) && !arriving(p)) {
+			call(p, new Parked(s, s.getUUID(), s.suitId(), s.blockPosition(), s.position().distanceTo(p.position())));
+		}
+	}
+
+	/** Is a suit already on its way to them, or going on? */
+	static boolean coming(ServerPlayer p) {
+		return onItsWay(p) || arriving(p) || MicroRepeaterCall.active(p) || MicroRepeaterCall.locating(p) || IronManSuitUpManager.inTransition(p);
 	}
 
 	private static void sayRefusal(ServerPlayer p, String why, String suitId, double distance) {

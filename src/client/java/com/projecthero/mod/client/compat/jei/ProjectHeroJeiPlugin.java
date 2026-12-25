@@ -24,6 +24,9 @@ import net.minecraft.world.item.ItemStack;
 public final class ProjectHeroJeiPlugin implements IModPlugin {
 	public static final RecipeType<FabricationRecipe> FABRICATOR = RecipeType.create(ProjectHeroMod.MOD_ID, "stark_fabricator",
 			FabricationRecipe.class);
+	/** v0.18.11: what an Iron Man piece costs in raw materials (the Workbench makes the parts itself). */
+	public static final RecipeType<StarkRawCategory.Raw> FABRICATOR_RAW = RecipeType.create(ProjectHeroMod.MOD_ID, "stark_workbench_raw",
+			StarkRawCategory.Raw.class);
 
 	@Override
 	public ResourceLocation getPluginUid() {
@@ -32,12 +35,13 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 
 	@Override
 	public void registerCategories(IRecipeCategoryRegistration registration) {
-		registration.addRecipeCategories(new StarkFabricatorCategory(registration.getJeiHelpers().getGuiHelper()));
+		registration.addRecipeCategories(new StarkRawCategory(registration.getJeiHelpers().getGuiHelper()), new StarkFabricatorCategory(registration.getJeiHelpers().getGuiHelper()));
 	}
 
 	@Override
 	public void registerRecipes(IRecipeRegistration registration) {
 		registration.addRecipes(FABRICATOR, FabricatorRecipes.all());
+		registration.addRecipes(FABRICATOR_RAW, StarkRawCategory.all());
 		lootInfo(registration);
 		com.projecthero.mod.client.prison.PrisonJei.info(registration); // v0.18.7: Supervillain Prison items
 		superSoldierSerum(registration);
@@ -484,7 +488,7 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 
 	@Override
 	public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-		registration.addRecipeCatalyst(new ItemStack(IronManBlocks.STARK_FABRICATOR_ITEM), FABRICATOR);
+		registration.addRecipeCatalyst(new ItemStack(IronManBlocks.STARK_FABRICATOR_ITEM), FABRICATOR_RAW, FABRICATOR);
 	}
 
 	/** JEI's runtime once it is up (null without JEI) -- for opening a recipe page from our own screens / harnesses. */
