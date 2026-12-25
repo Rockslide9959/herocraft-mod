@@ -145,6 +145,21 @@ public final class VoidMatterData extends SavedData {
 		return n;
 	}
 
+	/** v0.18.11: this Sentry's Void is back in this world before all of it had healed: the rest waits for the end again. */
+	public void unschedule(UUID owner) {
+		boolean changed = false;
+		for (Entry e : entries.values()) {
+			if (e.dueAt != 0L && e.owner.equals(owner)) {
+				e.dueAt = 0L;
+				changed = true;
+			}
+		}
+		if (changed) {
+			scheduled.removeIf(e -> e.dueAt == 0L);
+			setDirty();
+		}
+	}
+
 	/** Pending entries (dueAt 0) whose owner {@code stillEating} says no longer has a takeover: give them a due time. */
 	public void adoptOrphans(java.util.function.Predicate<UUID> stillEating, long due) {
 		boolean changed = false;

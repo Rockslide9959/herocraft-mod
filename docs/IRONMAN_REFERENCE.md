@@ -3890,7 +3890,7 @@ is held and the synced module-out flag is set; `EraOneMk7Moves.useKey`):
   the Afterburner runs.
 * Melee 9 (unchanged `.strength(9)`), Resistance I, self-repair 8/s as before.
 
-**Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the usual back-opens walk-out); it
+**Sentry Mode** (the shared `IronManSentryEntity`; `centurion()` = suit id mark_6): C tap steps out (the front-opens walk-out, v0.18.11); it
 stays powered (eyes / reactor lit by the renderer while powered, a light block) and runs `tickCenturion` instead of the shared idle:
 * **Stay** (`REGULAR`): holds its spot, shoots the nearest visible hostile within 20 of itself.
 * **Follow**: the shared follow (walk / fly / teleport) and fights: whoever hurt the owner lately, else what the owner attacked
@@ -3903,7 +3903,7 @@ stays powered (eyes / reactor lit by the renderer while powered, a light block) 
   sentry).
 * **Controls (my picks)**: Sneak + right-click the suit cycles Stay -> Defense -> Follow (the shared control); plain right-click walks
   you back in (the shared step-in, like the Mk I / II standing suit's right-click entry). Unsuited with your Centurion sentry within
-  64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you walk in, further it switches
+  64 blocks: **C** cycles its mode remotely, **Sneak+C** calls it back -- within 5 blocks it opens and you step back into it, further it switches
   to Follow and comes to you ("Sneak+C again when it is close"). Without such a sentry C / Sneak+C do their usual things (the
   backpack, the bracelets, the glasses picker). Mode names on the action bar: `message.projecthero.ironman.sentry.mode.stay /
   defense / follow`.
@@ -5236,6 +5236,24 @@ change to Straight once (a file without the key reads 0: it cannot tell "never t
 then). Bent stays one click away on the Stark Gear screen's Limbs button; its tooltip and the Guidebook say Straight is the default.
 Films refilmed in Straight with the calmer body: `straight_run`, `straight_jump`, `straight_fall`, `straight_close`, `straight_fp`.
 
+### v0.18.11 -- Sentry Mode opens at the front (user, from the film)
+
+User: "change how the player enters and exits the suit in sentry mode please and how the suit opens and closes around the player
+aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VIII, IX, XI-XV); the Hulkbuster keeps its climb.
+* **Plates** (`SentryPlates`, 14 of them, one clock): faceplate, helmet, chest, belly, upper arms, forearms, thighs, shins, boots.
+  Open in 14 ticks (faceplate lifts first), shut in 25 (arms, legs, chest, belly, helmet up from behind with the face showing, a
+  pause, faceplate last). Drawn by `SentryFrontPlates`: the suit's own boxes cut into a standing back shell and hinged front plates,
+  a dark lining and a thin lit frame inside. Nothing is added to the models.
+* **Out:** walks FORWARD 1.3 blocks, one foot then the other, the arms last; the suit seals itself behind them, eyes on, a palm up.
+* **In:** right in front of the suit they turn their back to it (6 ticks, the view eases round) and step BACKWARDS in (16 ticks).
+* **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
+* **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
+* **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
+* **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
+  `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
+
+**Tests:** `IronManFrontEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+
 ### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
 
 `suit.MicroRepeaterPaths`: pure, picked by the call's seed so every viewer sees the same. Each part draws one of the ways that suit
@@ -5267,3 +5285,21 @@ added some. `MicroRepeaterPose` now:
   Bent brace 16.8 -> 11.1 (a hip part readying its leg). Head lean with the suit off to the side: 13.8 (19.2 without the limit)
 * **Films:** `docs/screenshots/v0.18.11/call_legs/` (before | after). Harness `scratchpad/MicroRepeaterPoseHarness.v01811.java.txt`
   (installer `scratchpad/v01811/call_legs_harness.js`, encoder `call_legs_films.js`); it prints a `STAT` line per call.
+
+### v0.18.11 -- the mid-air catch (user, from the film)
+
+Falling, C on a parked Era III suit (no gear) sends the whole suit diving after you; it closes round you as you tumble, turns you upright
+and fires its boots just above the ground. The Defense stance does the same by itself, for **every** suit with Sentry Mode, when the fall
+would kill its owner (it used to have no way to: the old rescue was never reached by these suits).
+* `entity.SentryCatch`: is there time (the fall played forward against dive + close + reserve), the shared pitch / ease sums, the boots.
+  A normal catch is 10-26 ticks of dive + 16 of closing (plates at double speed), 6 to spare; with less time the **rushed** one is 5-16 + 12,
+  3 to spare. About 35 blocks of drop is the least from a suit close by. No time: "can't reach you before you land", and the ordinary call.
+* `IronManSentryEntity.PHASE_CATCH`, steps `STEP_DIVE` / `STEP_CATCH`: the suit is placed relative to its owner each tick; the stacks stay in
+  it until the faceplate is down. A ledge, water, wings or another suit ends it as an ordinary call; ground too soon closes it at once.
+  Unhurtable from the closing on. Logout, death, another dimension: the suit keeps everything and carries on as a sentry.
+* Boots: 6 ticks above the ground, or after 16 ticks with none near -> normal flight. Holding sneak: it drops and lands (the fall landing).
+  No charge: lands on its feet, no fall damage as ever in a suit.
+* Client: drawn from the owner's own drawn place (`catchOffset`), both turned over by `IronManCatchTumbleMixin`; no roll in first person.
+* C order when falling: a parked Era III suit that can make it, then the Micro-Repeaters (unchanged, Mk VI-IX still need them).
+
+**Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).

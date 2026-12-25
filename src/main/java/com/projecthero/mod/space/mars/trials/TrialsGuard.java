@@ -163,7 +163,7 @@ public final class TrialsGuard {
 			step("Shazam", p -> com.projecthero.mod.shazam.Shazam.forceUntransform(p)),
 			step("Sentry", p -> {
 				if (com.projecthero.mod.sentry.Sentry.inTakeover(p)) {
-					com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.LOGGED_OUT);
+					com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.FORCED);
 				}
 				com.projecthero.mod.sentry.Sentry.leaveVoid(p);
 			}),

@@ -16,11 +16,12 @@ import net.minecraft.core.Rotations;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * v0.15.9 Sentry Mode: the suit's real GeckoLib armour on an invisible, reusable client {@link ArmorStand} (the same trick
- * as {@code IronManDroneRenderer}), so the standing suit looks exactly like the worn one, lights included. Its back opens
- * as back panels swung open like doors ({@link IronManSentryClient#openDeg}, drawn by {@code SuperheroArmorRenderer}); every limb follows the
+ * as {@code IronManDroneRenderer}), so the standing suit looks exactly like the worn one, lights included. Its front opens
+ * plate by plate (v0.18.11, {@link SentryFrontPlates}, drawn by {@code SuperheroArmorRenderer}); every limb follows the
  * entity's eased pose channels ({@code IronManSentryEntity#animate}); a powered-down suit's lights are off.
  */
 public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
@@ -70,7 +71,20 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		float bob = sentry.pose(IronManSentryEntity.P_BOB, partialTick);
 
 		pose.pushPose();
+		float pitch = 0f;
+		if (sentry.catching() && sentry.level().getEntity(sentry.stepperId()) instanceof net.minecraft.world.entity.player.Player who) {
+			// v0.18.11 mid-air catch: drawn from its owner's own place in this frame, and turned over with them
+			Vec3 to = who.getPosition(partialTick).subtract(sentry.getPosition(partialTick)).add(sentry.catchOffset(partialTick));
+			pose.translate(to.x, to.y, to.z);
+			yaw = net.minecraft.util.Mth.rotLerp(partialTick, who.yBodyRotO, who.yBodyRot);
+			pitch = IronManSentryClient.catchPitch(who, partialTick);
+		}
 		pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+		if (pitch != 0f) {
+			pose.translate(0.0, 0.95, 0.0);
+			pose.mulPose(Axis.XP.rotationDegrees(pitch));
+			pose.translate(0.0, -0.95, 0.0);
+		}
 		pose.translate(0.0, bob, 0.0);
 		if (Math.abs(lean) > 0.05f) {
 			pose.translate(0.0, 1.0, 0.0);
@@ -79,7 +93,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		}
 		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 		dispatcher.setRenderShadow(false);
-		IronManSentryClient.openDeg = sentry.openProgress(partialTick) * IronManSentryClient.OPEN_DEG;
+		SentryFrontPlates.begin(sentry, partialTick); // v0.18.11: the front opens
 		IronManSentryClient.dark = !powered;
 		IronManSentryClient.ghost = sentry.isInvisible();
 		IronManSentryClient.flash = sentry.pose(IronManSentryEntity.P_FLASH, partialTick);
@@ -87,7 +101,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		} finally {
-			IronManSentryClient.openDeg = 0f;
+			SentryFrontPlates.end(buffers);
 			IronManSentryClient.dark = false;
 			IronManSentryClient.ghost = false;
 			IronManSentryClient.flash = 0f;

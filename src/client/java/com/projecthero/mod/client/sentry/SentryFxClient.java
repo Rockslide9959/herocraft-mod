@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * translucent one; every glow first, every core second (a batched buffer can't interleave two render types).
  */
 public final class SentryFxClient {
-	private record Fx(SentryFxPayload p, long start) {
+	record Fx(SentryFxPayload p, long start) {
 	}
 
 	private record Seg(Vec3 a, Vec3 b, float wa, float wb, int rgb, float aa, float ab) {
@@ -68,6 +68,15 @@ public final class SentryFxClient {
 		if (p.kind() == SentryFxPayload.SHADE) {
 			ShadeFigures.receive(p, mc.level.getGameTime()); // round 3: the shadow figures are thin translucent player models
 			return;
+		}
+		if (p.kind() == SentryFxPayload.STAGGER) { // v0.18.11: its darkness lets go
+			ACTIVE.removeIf(f -> f.p.owner() == p.owner() && (f.p.kind() == SentryFxPayload.ECLIPSE || f.p.kind() == SentryFxPayload.SHROUD
+					|| f.p.kind() == SentryFxPayload.FIELD || f.p.kind() == SentryFxPayload.POOL));
+		}
+		if (mc.player != null && p.owner() == mc.player.getId() && (p.kind() == SentryFxPayload.LIGHT_STEP || p.kind() == SentryFxPayload.REFORM)) {
+			flashAt = net.minecraft.Util.getMillis();
+			flashStrength = p.kind() == SentryFxPayload.REFORM ? 0.8f : 0.3f;
+			flashColour = 0xFFDC90;
 		}
 		if (ACTIVE.size() >= MAX) {
 			ACTIVE.remove(0);
@@ -135,6 +144,7 @@ public final class SentryFxClient {
 			draw(level, f.p, age, partial, context.camera().getPosition(), light, dark);
 		}
 		Vec3 cam = context.camera().getPosition();
+		SentryGlowFx.render(level, ACTIVE, now, partial, cam, buffers); // v0.18.11: the soft-light effects
 		ShadeFigures.render(pose, buffers, cam, level.getGameTime(), partial); // round 3: the clones and nightmare figures
 		if (light.isEmpty() && dark.isEmpty()) {
 			return;
@@ -388,6 +398,22 @@ public final class SentryFxClient {
 				ring(at.add(0, 0.05, 0), new Vec3(0, 1, 0), r, 0.5f * fade, 0x050008, 0.8f * fade, dark);
 				dark.add(new Seg(at.add(0, 2.0 * fade, 0), at, 0.6f * fade, 0.1f, 0x050008, 0.7f * fade, 0.2f));
 			}
+			case SentryFxPayload.FIELD -> {
+				// v0.18.11: the tendrils bursting up out of a spot that darkened (the warning: SentryGlowFx)
+				float up = age - SentryConfig.FIELD_WARN_TICKS;
+				if (up >= 0f) {
+					float rise = 1f - (1f - Mth.clamp(up / 3.5f, 0f, 1f)) * (1f - Mth.clamp(up / 3.5f, 0f, 1f));
+					float sink = smooth((up - SentryConfig.FIELD_RISE_TICKS + 6f) / 6f);
+					for (int i = 0; i < 5; i++) {
+						int id = (int) (Math.abs(p.x() * 7 + p.z() * 13)) * 5 + i;
+						double a = i * Math.PI * 0.4 + hash(id, 41) * 1.2;
+						double d = i == 0 ? 0.0 : p.size() * (0.35 + 0.45 * hash(id, 42));
+						Vec3 foot = at.add(Math.cos(a) * d, -0.2, Math.sin(a) * d);
+						float h = (float) ((i == 0 ? 3.1 : 1.7 + 1.1 * hash(id, 43)) * rise * (1f - sink));
+						spike(foot, new Vec3(Math.cos(a) * (i == 0 ? 0.25 : 0.75), 0, Math.sin(a) * (i == 0 ? 0.25 : 0.75)), h, (i == 0 ? 0.3f : 0.2f) * (1f - 0.5f * sink), up + i, dark, light);
+					}
+				}
+			}
 			case SentryFxPayload.PILLAR -> {
 				float grow = smooth(Math.min(1f, age / 5f));
 				Vec3 top = at.add(0, p.size() * grow, 0);
@@ -495,6 +521,24 @@ public final class SentryFxClient {
 			float w1 = (float) (width * (1.0 - t * 0.7));
 			dark.add(new Seg(prev, pt, w0, w1, 0x050008, 0.92f * fade, 0.92f * fade));
 			light.add(new Seg(prev, pt, w0 * 0.18f, w1 * 0.18f, 0xFFB52A, 0.6f * fade, 0.6f * fade));
+			prev = pt;
+		}
+	}
+
+	/** v0.18.11: one tendril standing up out of the ground, thick at the foot, its tip curling over toward {@code lean}. */
+	private static void spike(Vec3 foot, Vec3 lean, float h, float width, float age, List<Seg> dark, List<Seg> light) {
+		if (h < 0.05f) {
+			return;
+		}
+		int seg = 8;
+		Vec3 prev = foot;
+		for (int i = 1; i <= seg; i++) {
+			float t = i / (float) seg, t0 = (i - 1) / (float) seg;
+			double curl = t * t * (0.55 + 0.12 * Math.sin(age * 0.5)) * h * 0.5;
+			Vec3 side = new Vec3(-lean.z, 0, lean.x).scale(Math.sin(t * 5.0 + age * 0.45) * 0.12 * t);
+			Vec3 pt = foot.add(lean.x * curl + side.x, h * (t - 0.12 * t * t * t), lean.z * curl + side.z);
+			dark.add(new Seg(prev, pt, width * (1f - t0 * 0.95f), width * (1f - t * 0.95f), 0x050008, 0.97f, 0.97f));
+			light.add(new Seg(prev, pt, width * 0.16f * (1f - t0), width * 0.16f * (1f - t), 0xC02048, 0.8f * (1f - t0), 0.8f * (1f - t)));
 			prev = pt;
 		}
 	}

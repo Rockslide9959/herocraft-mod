@@ -53,6 +53,7 @@ public abstract class HumanoidArmorLayerMixin {
 				|| com.projecthero.mod.client.bluebeetle.BlueBeetleRender.hidesSkinOverlay(player)
 				// v0.17.1: and the Falcon's suit (the full gear set is drawn as the suit, not as armour)
 				|| com.projecthero.mod.client.falcon.FalconRender.hidesSkinOverlay(player)
+				|| com.projecthero.mod.client.sentry.SentrySuitLayer.hidesArmour(player) // v0.18.11 the Sentry's suit of light
 				|| com.projecthero.mod.client.antman.AntManRender.hidesSkinOverlay(player))) { // v0.18.11 the Ant-Man suit
 			ci.cancel();
 		}

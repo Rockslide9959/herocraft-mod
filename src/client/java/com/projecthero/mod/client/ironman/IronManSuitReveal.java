@@ -88,7 +88,7 @@ public final class IronManSuitReveal {
 			MONO.remove(key);
 			boolean fresh = item instanceof com.projecthero.mod.ironman.item.IronManArmorItem
 					&& clientTicks - seen.since() <= AWAIT_CLOCK_TICKS;
-			return fresh ? 0f : 1f;
+			return fresh && !IronManSentryClient.closedRound(player) ? 0f : 1f; // v0.18.11: a sentry's plates are already shut
 		}
 		boolean up = fx.assembling(bit);
 		float raw = fx.pieceProgress(slot, now, partialTick);

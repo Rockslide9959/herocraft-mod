@@ -84,6 +84,11 @@ public final class SentryHud {
 		voidLine(hud, s, now, partial);
 		sunLine(hud, s, now, partial);
 		hud.title(Component.translatable(dark ? "hud.projecthero.sentry.title_void" : "hud.projecthero.sentry.title"), dark ? VOID_TEXT : GOLD_TEXT);
+		float hold = SentryClient.holdFraction(partial);
+		if (hold > 0f) { // v0.18.11: H held -- the second it takes, filling
+			hud.meter(Component.translatable("projecthero.sentry.ability." + (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT)), hold,
+					dark ? 0xFFC83A : 0xB01830, "H", VanillaHud.WHITE, BAR);
+		}
 		List<VanillaHud.Tag> tags = new ArrayList<>();
 		if (s.flying) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.flying").getString(), VanillaHud.WHITE));
@@ -112,25 +117,34 @@ public final class SentryHud {
 		if (Sentry.suitWorn(p)) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.suit").getString(), 0xFF7FA8FF));
 		}
+		if (!dark) { // v0.18.11: a killing blow would be a Reform -- ready, what it lacks, or the time to it
+			int cd = Sentry.cooldownRemaining(p, SentryAbilityManager.REFORM);
+			boolean ready = com.projecthero.mod.sentry.SentryReform.ready(p);
+			String reform = Component.translatable("hud.projecthero.sentry.reform").getString();
+			tags.add(new VanillaHud.Tag(cd > 0 ? reform + " " + clock(cd) : ready ? reform
+					: Component.translatable("hud.projecthero.sentry.reform_sun", Math.round(SentryConfig.REFORM_SUN)).getString(), ready ? GOLD_TEXT : 0xFFAAAAAA));
+		}
 		if (s.letOutTrialStart != 0L) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.trial").getString(), VOID_TEXT));
 		}
 		if (s.letOutLockedUntil > now) {
 			tags.add(new VanillaHud.Tag(Component.translatable("hud.projecthero.sentry.locked").getString() + " " + clock(s.letOutLockedUntil - now), 0xFFAAAAAA));
 		}
+		tags.addAll(SentryClocHud.tags(p, partial));
 		hud.tags(tags);
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		if (MoveListOverlay.held()) {
-			// round 3: H is Let It Out (merged: Return); Shift+H stays the power wheel
-			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), Component.translatable("projecthero.sentry.ability."
-					+ (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT)), null));
+			// v0.18.11: H tapped is the suit, held Let It Out (merged: Return); Shift+H stays the power wheel
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), Component.translatable("hud.projecthero.sentry.h_keys", Component.translatable(
+					"projecthero.sentry.ability." + (dark ? SentryAbilityManager.RETURN : SentryAbilityManager.LET_IT_OUT))), null));
 			for (AbilitySlot slot : SLOTS) {
 				String[] ids = SentryAbilityManager.idsOf(slot, dark);
 				if (ids.length == 0) {
 					continue;
 				}
 				if (slot == AbilitySlot.SLOT_3 && !dark) {
-					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("hud.projecthero.sentry.x_ground"), null));
+					rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("hud.projecthero.sentry.x_ground"),
+							Component.translatable("projecthero.sentry.ability." + SentryAbilityManager.LIGHT_STEP)));
 					continue;
 				}
 				rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(slot), Component.translatable("projecthero.sentry.ability." + ids[0]),
@@ -299,6 +313,9 @@ public final class SentryHud {
 		int valueColour = s.voidLevel >= SentryConfig.VOID_DIMMING ? 0xFFFF5555 : s.voidLevel >= SentryConfig.VOID_WHISPERS ? 0xFFFF8A8A : VanillaHud.WHITE;
 		Component label = Component.translatable("hud.projecthero.sentry.void");
 		String value = String.valueOf(Math.round(s.voidLevel));
+		if (!s.voidForm && s.voidLevel >= SentryConfig.VOID_WHISPERS) { // v0.18.11: what the Void tempts him with
+			value += " +" + Math.round(((s.voidLevel >= SentryConfig.VOID_MISFIRE ? SentryConfig.TEMPT_DAMAGE_HIGH : SentryConfig.TEMPT_DAMAGE) - 1f) * 100f) + "%";
+		}
 		hud.meter(label, frac, 0xE23030, value, valueColour, BAR);
 		MeterMarks.marks(hud, label, value, 0xFF1A0000, SentryConfig.VOID_WHISPERS / SentryConfig.VOID_MAX,
 				SentryConfig.VOID_MISFIRE / SentryConfig.VOID_MAX, SentryConfig.VOID_DIMMING / SentryConfig.VOID_MAX);

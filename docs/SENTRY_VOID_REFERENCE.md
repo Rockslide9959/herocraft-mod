@@ -10,7 +10,48 @@ the takeover body, suit icons, preview sheet). Lang: `node scratchpad/lang_sentr
 `scratchpad/SentryMovesHarness.v0175.java.txt` -> `docs/screenshots/v0175/sentry_moves/` (`node scratchpad/sentry/films_moves.js`), lang
 `node scratchpad/sentry/lang_sentry_moveset2_v0175.js`.
 
-## Round 3 (2026-11-18, user) -- the current layout and rules
+## v0.18.11 revamp (2026-12-25, user) -- wins over everything below
+
+The user: stronger, a suit on H built out of light, better flight animations, more of his comic powers, the Void stronger and unkillable ("the only
+way to beat the void is to make him lose control of the players body"). Films: `scratchpad/SentryFilmHarness.v01811.java.txt` (+ `SentryFilmCamMixin`),
+`node scratchpad/sentry_film_v01811.js <frames> [dest]` -> `docs/screenshots/v0.18.11/sentry_revamp/`.
+
+**The suit on H** (`SentrySuit`, client `SentrySuitUp`, `SentrySuitTextures`, `SentrySuitLayer`, `SentryCapeLayer`, `SentryFxRenderType`)
+- Tap H (acts on release) = suit on / off (`SentryActionPayload.SUIT`); held `H_HOLD_TICKS` (20) = Let It Out / Return. The HUD fills a bar meanwhile. Shift+H = the wheel.
+- State `suitOn`, `suitAuto` (came by itself with merging, goes with it), `suitChangedAt`. No items, no slots; worn armour is only hidden. Survives relog, dimension change and death.
+- 80 ticks up, 30 down. Every mote's path comes from its index and the start tick: no packets, no particles; fewer motes from afar. Landing order = `SentrySuitTextures.formAt`.
+- Drawn twice: the colour laid over (`DARK`), then the light added (`LIGHT`): adding gold to a bright sky only makes white. The cape turns from light to cloth along a line, never as a blend (gold into blue goes grey).
+- Both recipes are gone; the two items stay registered, out of the creative tab; their bonus never adds to his own suit's.
+
+**Flight poses** (`SentryFlightPose`): take-off crouch, flash and launch, hover, cruise, one fist at speed, both boosting, bank, a roll in hard turns, upright braking. The Void: upright, still, trailing smoke;
+the takeover's body has a dim violet edge so it can be seen in the dark it brings. Speeds unchanged. The take-off also counts from a jump (double-tap starts with one).
+
+**Numbers**: every Sentry and Void move +25%: Fury 27/27/42 (wall 15), Flare 30..15, Gaze 5, Disassemble 2.5/62/15, Hurl 20/38, Sunfall 42/15, Suns 200..90, dash 17, landing 10+17, undead 15;
+Lash 20, Impale 38, Erase 138, Pool 5, Sphere 7.5/23, Nightmare 10, Eclipse 7.5/50, Blot Out / Clones / Shadow Step 12.5. Takeover: x`TAKEOVER_DAMAGE` 1.2 on top (= +50%), fists 23, one attack every 24 ticks.
+Costs, health and resistance unchanged.
+
+**His new powers**
+- *Temptation* (`Sentry.temptation`): unmerged hits x1.1 from 50 Void, x1.2 from 75. Shown next to the Void number.
+- *Light Step* (Shift+X, `SentryMoves.lightStep`): up to 40 blocks, 10 Sun, 160 ticks. Ray from the eye, then back in half blocks until his standing box fits. A utility: never misfires.
+- *Reform* (`SentryReform`): an `ALLOW_DEATH` phase of its own before the default one, so before every other listener and before a totem. Not for `GENERIC_KILL` / `FELL_OUT_OF_WORLD`. >= 25 Sun (all of it), +40 Void flat,
+  half health, 40 ticks untouchable, 12000 ticks cooldown in `abilityReadyAt` (saved). `tryBegin` refuses while he reforms. The body isn't drawn for the first 28 ticks (`SentryGlowFx.hides`, `PlayerRendererMixin`).
+- *Calm* (in Golden Guardian): hostile, liftable, not `#c:bosses`: no target for 80 ticks, let go when hurt; a rampaging Hulk player: `HulkControl.calm`.
+- *CLOC* (`SentryCloc`, `SentryClocPayload`, client `SentryClocHud`): the nearest active event in his dimension he isn't inside of; 240 ticks, again after 2400. A tag in his own HUD column, so it wraps and covers nothing.
+
+**The Void with the body** (`VoidTakeover`)
+- Unkillable: `SentryDamage.allowDamage` refuses everything but `GENERIC_KILL`, health is refilled each tick, `SentryReform` is the last net in `ALLOW_DEATH`; below the world it is lifted back up.
+- *Control* = `SentryState.grip`, 100..0. A room cleared: -33.3 for good (`ceiling(room)`); a failed one gives a third back. Helpers: 0.2 a held click (every 4 ticks, so about 1 a second each; x1.2 day, x0.8 night, x2 staggered).
+  It creeps back (0.25 day / 1 night a second) only up to the ceiling and only 60 ticks after the last helper. At 0: `End.WON`, half health at most. Boss bar for players within 96, the owner's own bar in `VoidTakeoverClient.control` (also in the rooms).
+- *Stagger* (`struck`): 12 after resistance (60 before) within 40 ticks from living attackers, vanilla-style half-second windows per attacker -> 60 ticks still, then 200 immune. Clears its zones.
+- *Tendril field* (`VoidMoves.tendrilField`, takeover only, no key): 11 spots within 5 blocks of the target, 16 ticks of warning, 24 (x1.2), knock-up 0.9, 20 ticks slowed, 160 ticks cooldown.
+- *Logging out* doesn't end it: `suspend` (restore scheduled), `takeoverSeen` saved every tick, `resume` shifts the clocks by the time away and `VoidMatterData.unschedule`s what hasn't healed yet. `changedWorld` does the same between dimensions.
+  A crash: `adoptOrphans` schedules whatever has no owner in that world. `End.FORCED` = the Trials of Ares.
+- 12000 ticks at most: control is capped by a line to 0 over the last 1200.
+- Merged by choice: a killing blow starts the takeover instead of a death (not `/kill`, not the world's void).
+
+Fx kinds 25 LIGHT_STEP, 26 REFORM, 27 FIELD, 28 STAGGER: soft light in `SentryGlowFx`, the tendrils in `SentryFxClient.spike`.
+
+## Round 3 (2026-11-18, user) -- the layout and rules before that
 
 Design + the user's words: `docs/SENTRY_VOID_DESIGN.md` ("Round 3"). Lang `node scratchpad/sentry/lang_sentry_round3_v0175.js`; films / stills
 `scratchpad/SentryRound3Harness.v0175.java.txt` -> `docs/screenshots/v0175/sentry_round3/` (`node scratchpad/sentry/films_round3.js`).

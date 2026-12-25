@@ -508,12 +508,12 @@ public final class HeroPackGuide {
 			{ "Shift+X", "density_dive" }, { "C", "grip" }, { "Shift+C", "diamond_density" }, { "V", "hologram" }, { "Shift+V", "intangibility" } };
 
 	/** v0.17.5 Sentry: the chapter's control rows {key, ability id}; each shows {@code projecthero.sentry.ability.<id>} and its {@code .desc}. */
-	public static final String[][] SENTRY_CONTROLS = { { "H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },
+	public static final String[][] SENTRY_CONTROLS = { { "H", "suit" }, { "Hold H", "let_it_out" }, { "R", "golden_fury" }, { "Shift+R", "solar_flare" },
 			{ "Hold G", "solar_gaze" }, { "Hold Shift+G", "disassemble" }, { "Z", "sunfall" }, { "Shift+Z", "million_suns" }, { "C", "golden_guardian" },
-			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "V", "molecular_shield" },
+			{ "Shift+C", "skyward_hurl" }, { "X", "sonic_dash" }, { "Shift+X", "light_step" }, { "V", "molecular_shield" },
 			{ "Shift+V", "golden_sense" }, { "2x Space", "flight" } }; // round 3 (2026-11-18)
 	/** v0.17.5 the Void's rows (merged; round 3). */
-	public static final String[][] VOID_CONTROLS = { { "H", "return" }, { "R", "tendril_lash" }, { "Shift+R", "erase" }, { "G", "shadow_pool" },
+	public static final String[][] VOID_CONTROLS = { { "H", "void_suit" }, { "Hold H", "return" }, { "R", "tendril_lash" }, { "Shift+R", "erase" }, { "G", "shadow_pool" },
 			{ "Shift+G", "void_sphere" }, { "Z", "nightmare" }, { "Shift+Z", "shadow_eclipse" }, { "C", "blot_out" }, { "Shift+C", "shadow_clones" },
 			{ "X", "shadow_step" }, { "V", "umbral_shroud" }, { "Shift+V", "shadow_meld" }, { "2x Space", "flight" } };
 
@@ -3303,7 +3303,7 @@ public final class HeroPackGuide {
 			lines.add(Component.translatable("projecthero.guide.sentry.tier").withStyle(ChatFormatting.GOLD));
 			para(lines, "projecthero.guide.sentry.body");
 			blank(lines);
-			for (String section : new String[] { "getting", "meters", "thresholds", "body_stats", "suit", "trial" }) { // v0.17.5 rework: + the suit, the trial
+			for (String section : new String[] { "getting", "meters", "thresholds", "body_stats", "suit", "reform", "cloc", "trial" }) { // v0.17.5 rework: + the suit, the trial; v0.18.11: Reform, CLOC
 				head(lines, "projecthero.guide.sentry." + section);
 				para(lines, "projecthero.guide.sentry." + section + ".body");
 				blank(lines);
@@ -3322,7 +3322,7 @@ public final class HeroPackGuide {
 				para(lines, "projecthero.sentry.ability." + row[1] + ".desc");
 			}
 			blank(lines);
-			for (String section : new String[] { "takeover", "world", "rooms", "help", "ending" }) {
+			for (String section : new String[] { "takeover", "control", "world", "rooms", "help", "ending" }) {
 				head(lines, "projecthero.guide.sentry." + section);
 				para(lines, "projecthero.guide.sentry." + section + ".body");
 				blank(lines);

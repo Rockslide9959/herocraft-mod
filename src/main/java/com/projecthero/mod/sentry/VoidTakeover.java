@@ -40,19 +40,23 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>The Void flies it on its own and attacks <b>everything living</b> around it -- mobs, players, squadmates and pets (user
  *   decision) -- with the Void kit at full strength ({@link VoidMoves}) and its own fists, but (moveset 2, user: "when the void takes
- *   control only make him attack once every 2 seconds with an ability or an M1") never more than one attack every 2 s: one shared
+ *   control only make him attack once every 2 seconds with an ability or an M1"; v0.18.11: every 1.2 s) never more than one attack at a time: one shared
  *   cooldown for every move and fist swing ({@link SentryConfig#TAKEOVER_ATTACK_INTERVAL}). Rework 2 (2026-11-17): it rises 50
  *   blocks above the ground and hangs there looking down at the world it is eating ({@link #hover}); it comes down -- slowly -- only for
  *   players and strong enemies ({@link #isStrong}) within 64 ({@link #engage}), and goes back up when there are none. Weak mobs are left
  *   to the spreading destruction (void damage every second). It flies by direct steering and never gets stuck: walls in its way and
  *   dead ends are decayed ({@link #steer}), and it climbs out of its own crater before crossing to a target up on the ground. Kills are
- *   absorbed: each heals it 4.</li>
+ *   absorbed.</li>
+ *   <li><b>v0.18.11: it can't be killed</b> (only {@code /kill}). Nothing lowers its health and falling out of the world lifts it back up; a big
+ *   hit staggers it for 3 s ({@link #struck}). The one way to beat it is its <b>control</b> of the body ({@code SentryState.grip}, 100 .. 0,
+ *   shown to everybody near as a boss bar): at 0 the player is back.</li>
  *   <li>It eats the world ({@link VoidMatter}); the sky goes dark and the clock shows midnight near it (client only).</li>
- *   <li>Getting control back: nothing for the first 30 s; then the Shame Rooms mind screen ({@link ShameRooms}) -- three rooms, a failed
- *   one sends you back a room and adds 20 s. Other players can reach you: holding right click on the body with an empty hand drains the
- *   Void's grip ({@link #help}); at 0 the current room breaks open on its own. Daylight weakens the grip, night strengthens it.</li>
- *   <li>Winning all three rooms throws the Void out: a golden flash, the kneel, Void 40, Shift+V locked for 5 minutes. Death ends it
- *   (Void 60 on respawn); so does logging out (and a server stop: the next join ends it), each time the eaten world comes back.</li>
+ *   <li>Getting control back: nothing for the first 30 s; then the Shame Rooms mind screen ({@link ShameRooms}) -- three rooms, each
+ *   worth a third of its control; a failed one sends you back a room and adds 20 s. Other players can reach you: holding right click on the
+ *   body with an empty hand drains its control ({@link #help}), twice as fast while it is staggered. Daylight weakens it, night strengthens it.</li>
+ *   <li>No control left throws the Void out: a golden flash, the kneel, Void 40, Let It Out locked for 5 minutes, half health at most, and the
+ *   eaten world comes back. After 10 minutes of it its control runs out by itself. Logging out, a server stop or another dimension don't end
+ *   it ({@link #suspend}, {@link #resume}, {@link #changedWorld}): the world left behind heals, and it goes on with the control it had.</li>
  * </ul>
  * The player's keys are dead meanwhile ({@code SentryAbilityManager}), his own clicks are refused ({@code SentryMod}), and his client
  * pulls the camera out behind the body. Session data (the brain) is keyed by player id only and cleared on server stop.
@@ -60,7 +64,8 @@ import net.minecraft.world.phys.Vec3;
 public final class VoidTakeover {
 	/** Why a takeover ended. */
 	public enum End {
-		WON, DIED, LOGGED_OUT, REVOKED, COMMAND
+		/** FORCED: something bigger takes him out of it (the Trials of Ares). */
+		WON, DIED, FORCED, REVOKED, COMMAND
 	}
 
 	/** What the Void is doing (tests, the camera): rising / hanging over the destruction, or down fighting a strong target. */
@@ -99,15 +104,25 @@ public final class VoidTakeover {
 		/** How many times it decayed its way out (tests). */
 		int unsticks;
 		int carved;
+		// v0.18.11: control, staggering
+		/** Everybody near sees its control (the owner has his own bar); made on the first tick. */
+		net.minecraft.server.level.ServerBossEvent bar;
+		/** Helper -> the last click that counted. */
+		final Map<UUID, Long> clicks = new HashMap<>();
+		/** Attacker entity id -> {when, how hard}: like vanilla's hurt time, only what is above the last hit counts within half a second. */
+		final Map<Integer, float[]> hurts = new HashMap<>();
+		final java.util.ArrayDeque<float[]> pain = new java.util.ArrayDeque<>();
+		long lastFlash;
 	}
 
 	private static final Map<UUID, Brain> BRAINS = new ConcurrentHashMap<>();
 
 	/**
 	 * The takeover's own per-move cooldowns (ticks), separate from the player's -- and on top of the one shared attack cooldown
-	 * ({@link SentryConfig#TAKEOVER_ATTACK_INTERVAL}: moveset 2, one attack every 2 s, a Void move or a fist alike).
+	 * ({@link SentryConfig#TAKEOVER_ATTACK_INTERVAL}: a Void move or a fist alike).
 	 */
 	private static final Map<String, Integer> COOLDOWNS = Map.of(
+			SentryAbilityManager.TENDRIL_FIELD, SentryConfig.FIELD_COOLDOWN,
 			SentryAbilityManager.TENDRIL_LASH, 40,
 			SentryAbilityManager.ERASE, 240,
 			SentryAbilityManager.SHADOW_POOL, 200,
@@ -121,7 +136,23 @@ public final class VoidTakeover {
 	}
 
 	static void clearSessionState() {
+		BRAINS.values().forEach(VoidTakeover::hideBar);
 		BRAINS.clear();
+	}
+
+	private static void hideBar(Brain b) {
+		if (b.bar != null) {
+			b.bar.removeAllPlayers();
+			b.bar = null;
+		}
+	}
+
+	/** The brain goes, and its bar off everybody's screen. */
+	private static void dropBrain(UUID id) {
+		Brain b = BRAINS.remove(id);
+		if (b != null) {
+			hideBar(b);
+		}
 	}
 
 	static Brain brain(ServerPlayer p) {
@@ -156,7 +187,7 @@ public final class VoidTakeover {
 	/** The Void reached 100: it takes the body (not for creative players, nor inside spawn protection). True if it began. */
 	public static boolean tryBegin(ServerPlayer p) {
 		SentryState s = Sentry.state(p);
-		if (!s.hasPower || s.inTakeover() || !p.isAlive() || p.isSpectator() || Sentry.free(p)) {
+		if (!s.hasPower || s.inTakeover() || !p.isAlive() || p.isSpectator() || Sentry.free(p) || SentryReform.reforming(p)) {
 			return false;
 		}
 		if (p.getServer() != null && p.getServer().isUnderSpawnProtection(p.serverLevel(), p.blockPosition(), p)) {
@@ -193,8 +224,12 @@ public final class VoidTakeover {
 		n.mindLockedUntil = n.takeoverStart + SentryConfig.MIND_DELAY_TICKS;
 		n.grip = 100f;
 		n.takeoverTarget = -1;
+		n.takeoverSeen = n.takeoverStart;
+		n.staggerUntil = 0L;
+		n.staggerReadyAt = 0L;
+		n.reformUntil = 0L;
 		Sentry.save(p, n);
-		BRAINS.put(p.getUUID(), new Brain());
+		dropBrain(p.getUUID());
 		Sentry.reconcile(p);
 		if (!p.getAbilities().instabuild) {
 			p.getAbilities().mayfly = true;
@@ -229,6 +264,11 @@ public final class VoidTakeover {
 		n.takeoverStart = 0L;
 		n.voidForm = false;
 		n.formChangedAt = now; // the suit fades back from the Void suit
+		if (n.suitAuto) { // v0.18.11: the Void suit that came with merging goes with it
+			n.suitOn = false;
+			n.suitAuto = false;
+		}
+		n.suitChangedAt = 0L;
 		n.flying = false;
 		n.takeoverTarget = -1;
 		n.room = 0;
@@ -236,6 +276,9 @@ public final class VoidTakeover {
 		n.roomStartedAt = 0L;
 		n.mindLockedUntil = 0L;
 		n.nightfallUntil = 0L;
+		n.takeoverSeen = 0L;
+		n.staggerUntil = 0L;
+		n.staggerReadyAt = 0L;
 		switch (why) {
 			case WON, COMMAND -> {
 				n.voidLevel = SentryConfig.VOID_AFTER_WIN;
@@ -245,7 +288,7 @@ public final class VoidTakeover {
 			default -> n.voidLevel = SentryConfig.VOID_AFTER_DEATH;
 		}
 		Sentry.save(p, n);
-		BRAINS.remove(p.getUUID());
+		dropBrain(p.getUUID());
 		VoidMoves.forget(p.getUUID());
 		if (!p.getAbilities().instabuild && !p.isSpectator()) {
 			p.getAbilities().mayfly = false;
@@ -253,6 +296,9 @@ public final class VoidTakeover {
 			p.onUpdateAbilities();
 		}
 		Sentry.reconcile(p);
+		if (why != End.DIED && why != End.COMMAND && p.getHealth() > p.getMaxHealth() * 0.5f) {
+			p.setHealth(p.getMaxHealth() * 0.5f); // v0.18.11: the Void's full health isn't his: the takeover is no way to heal
+		}
 		ServerLevel level = p.serverLevel();
 		VoidMatter.scheduleRestore(level, p);
 		if (why == End.WON || why == End.COMMAND) {
@@ -272,11 +318,194 @@ public final class VoidTakeover {
 		}
 	}
 
+	// ---------------------------------------------------------------- away and back (v0.18.11)
+
+	/** He logs out (or the server stops) in the Void's hands: it is saved as it is; the world it ate starts to heal meanwhile. */
+	public static void suspend(ServerPlayer p) {
+		dropBrain(p.getUUID());
+		VoidMoves.forget(p.getUUID());
+		VoidMatter.scheduleRestore(p.serverLevel(), p);
+	}
+
+	/** He is back: it goes on where it was, the time away taken out of it. */
+	public static void resume(ServerPlayer p) {
+		long now = p.level().getGameTime();
+		SentryState n = Sentry.state(p).copy();
+		long away = n.takeoverSeen > 0L ? Math.max(0L, now - n.takeoverSeen) : 0L;
+		n.takeoverStart += away;
+		n.roomStartedAt += away;
+		n.mindLockedUntil += away;
+		n.takeoverSeen = now;
+		n.takeoverTarget = -1;
+		n.staggerUntil = 0L;
+		Sentry.save(p, n);
+		dropBrain(p.getUUID());
+		VoidMatterData.get(p.serverLevel()).unschedule(p.getUUID());
+		Sentry.say(p, "message.projecthero.sentry.takeover.back", ChatFormatting.DARK_RED);
+	}
+
+	/** A portal or a teleport takes the body to another world: the one it left heals, it goes on in the new one. */
+	static void changedWorld(ServerPlayer p, ServerLevel from, ServerLevel to) {
+		VoidMatter.scheduleRestore(from, p);
+		VoidMatterData.get(to).unschedule(p.getUUID());
+		dropBrain(p.getUUID());
+		VoidMoves.forget(p.getUUID());
+		SentryState n = Sentry.state(p).copy();
+		n.takeoverTarget = -1;
+		Sentry.save(p, n);
+	}
+
+	// ---------------------------------------------------------------- control (v0.18.11)
+
+	/** Below this it has none left. */
+	static final float NO_CONTROL = 0.05f;
+
+	/** The most control the Void can have with this many rooms cleared (each takes a third for good). Client-safe. */
+	public static float ceiling(int room) {
+		return Math.max(0f, 100f - SentryConfig.ROOM_CONTROL * room);
+	}
+
+	/** Its control right now, 0..100. Client-safe. */
+	public static float control(Player p) {
+		SentryState s = Sentry.peek(p);
+		return s == null || !s.inTakeover() ? 0f : s.grip;
+	}
+
+	/** Reeling from a big hit. Client-safe. */
+	public static boolean staggered(Player p) {
+		SentryState s = Sentry.peek(p);
+		return s != null && s.inTakeover() && s.staggerUntil > p.level().getGameTime();
+	}
+
+	/** Control creeps back, runs out after 10 minutes, and the bar shows it. False: it was the end. */
+	private static boolean tickControl(ServerPlayer p, Brain b, long now, long ticks) {
+		SentryState s = Sentry.state(p);
+		float grip = s.grip;
+		if (p.tickCount % 20 == 0 && s.staggerUntil <= now && now - b.helpedAt > SentryConfig.GRIP_REGEN_DELAY) {
+			// it creeps back (night more than day), never above what the cleared rooms left it
+			float top = ceiling(s.room);
+			grip = grip >= top ? top : Math.min(top, grip + (p.level().isDay() ? SentryConfig.GRIP_REGEN_DAY : SentryConfig.GRIP_REGEN_NIGHT));
+		}
+		long left = SentryConfig.TAKEOVER_MAX_TICKS - ticks;
+		if (left <= SentryConfig.TAKEOVER_FADE_TICKS) {
+			grip = Math.min(grip, 100f * Math.max(0L, left) / SentryConfig.TAKEOVER_FADE_TICKS);
+			if (left == SentryConfig.TAKEOVER_FADE_TICKS) {
+				Sentry.say(p, "message.projecthero.sentry.control_fading", ChatFormatting.GOLD);
+			}
+		}
+		if (grip != s.grip && (p.tickCount % 10 == 0 || grip <= NO_CONTROL)) {
+			SentryState n = s.copy();
+			n.grip = grip;
+			Sentry.save(p, n);
+		}
+		if (grip <= NO_CONTROL) {
+			end(p, End.WON);
+			return false;
+		}
+		if (b.bar == null || p.tickCount % 10 == 0) {
+			showBar(p, b, grip, s.staggerUntil > now);
+		}
+		return true;
+	}
+
+	/** Everybody near sees how much of him it holds. */
+	private static void showBar(ServerPlayer p, Brain b, float grip, boolean staggered) {
+		if (b.bar == null) {
+			b.bar = new net.minecraft.server.level.ServerBossEvent(Component.translatable("bossbar.projecthero.sentry.control", p.getDisplayName()),
+					net.minecraft.world.BossEvent.BossBarColor.PURPLE, net.minecraft.world.BossEvent.BossBarOverlay.PROGRESS);
+		}
+		b.bar.setProgress(Mth.clamp(grip / 100f, 0f, 1f));
+		b.bar.setColor(staggered ? net.minecraft.world.BossEvent.BossBarColor.YELLOW : net.minecraft.world.BossEvent.BossBarColor.PURPLE);
+		double r = SentryConfig.CONTROL_BAR_RANGE;
+		for (ServerPlayer o : new java.util.ArrayList<>(b.bar.getPlayers())) {
+			if (o.level() != p.level() || o.isRemoved() || o.distanceToSqr(p) > (r + 8) * (r + 8)) {
+				b.bar.removePlayer(o);
+			}
+		}
+		for (ServerPlayer o : p.serverLevel().players()) {
+			if (o != p && o.distanceToSqr(p) <= r * r) {
+				b.bar.addPlayer(o);
+			}
+		}
+	}
+
+	/** Who sees the control bar now (tests). */
+	public static int barViewers(ServerPlayer p) {
+		Brain b = BRAINS.get(p.getUUID());
+		return b == null || b.bar == null ? 0 : b.bar.getPlayers().size();
+	}
+
+	// ---------------------------------------------------------------- staggering it (v0.18.11)
+
+	/**
+	 * Something hit it ({@code amount} after its resistance): it isn't hurt, but {@link SentryConfig#STAGGER_DAMAGE} within
+	 * {@link SentryConfig#STAGGER_WINDOW} ticks from living attackers staggers it, then not again for {@link SentryConfig#STAGGER_IMMUNE_TICKS}.
+	 */
+	static void struck(ServerPlayer p, net.minecraft.world.damagesource.DamageSource source, float amount) {
+		Entity by = source.getEntity();
+		if (amount <= 0f || by == null || by == p) {
+			return;
+		}
+		long now = p.level().getGameTime();
+		Brain b = brain(p);
+		if (now - b.lastFlash >= 10) {
+			b.lastFlash = now;
+			p.level().broadcastDamageEvent(p, source); // it flinches and flashes, no more than that
+		}
+		float[] last = b.hurts.get(by.getId());
+		float counted = last != null && now - (long) last[0] < 10 ? amount - last[1] : amount;
+		if (counted <= 0f) {
+			return;
+		}
+		if (last == null || now - (long) last[0] >= 10) {
+			b.hurts.put(by.getId(), new float[] { now, amount });
+		} else {
+			last[1] = amount;
+		}
+		SentryState s = Sentry.state(p);
+		if (now < s.staggerReadyAt) {
+			return;
+		}
+		b.pain.addLast(new float[] { now, counted });
+		float sum = 0f;
+		for (java.util.Iterator<float[]> it = b.pain.iterator(); it.hasNext();) {
+			float[] h = it.next();
+			if (now - (long) h[0] > SentryConfig.STAGGER_WINDOW) {
+				it.remove();
+			} else {
+				sum += h[1];
+			}
+		}
+		if (sum >= SentryConfig.STAGGER_DAMAGE) {
+			stagger(p);
+		}
+	}
+
+	/** It reels: no attack, no move, its darkness lets go, and everybody holding on counts double. */
+	public static void stagger(ServerPlayer p) {
+		long now = p.level().getGameTime();
+		Brain b = brain(p);
+		b.pain.clear();
+		b.hurts.clear();
+		SentryState n = Sentry.state(p).copy();
+		n.staggerUntil = now + SentryConfig.STAGGER_TICKS;
+		n.staggerReadyAt = n.staggerUntil + SentryConfig.STAGGER_IMMUNE_TICKS;
+		n.pose = 0;
+		n.shroudUntil = 0L;
+		Sentry.save(p, n);
+		VoidMoves.forget(p.getUUID());
+		b.nextAttack = n.staggerUntil + 10;
+		ServerLevel level = p.serverLevel();
+		SentryFx.send(level, SentryFxPayload.STAGGER, p.position(), p.getBbHeight(), SentryConfig.STAGGER_TICKS, null, p.getId());
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_HURT, net.minecraft.sounds.SoundSource.PLAYERS, 2.0f, 0.6f);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, net.minecraft.sounds.SoundSource.PLAYERS, 1.6f, 0.6f);
+	}
+
 	// ---------------------------------------------------------------- outside help
 
 	/**
-	 * {@code helper} holds right click on {@code body} with an empty hand: the Void's grip drains (more by day, less by night), and the
-	 * Void turns on them. True if it counted.
+	 * {@code helper} holds right click on {@code body} with an empty hand: the Void's control drains (more by day, less by night, twice as
+	 * fast while it is staggered), and the Void turns on them. True if it counted.
 	 */
 	public static boolean help(ServerPlayer helper, ServerPlayer body) {
 		if (helper == body || !Sentry.inTakeover(body) || !helper.getMainHandItem().isEmpty() || helper.isSpectator() || !helper.isAlive()) {
@@ -286,10 +515,16 @@ public final class VoidTakeover {
 			return false;
 		}
 		SentryState s = Sentry.state(body);
-		float amount = SentryConfig.HELP_PER_CLICK * (body.level().isDay() ? 1.2f : 0.8f);
 		Brain b = brain(body);
+		long now = body.level().getGameTime();
+		Long click = b.clicks.get(helper.getUUID());
+		if (click != null && now - click < SentryConfig.HELP_INTERVAL && now >= click) {
+			return true; // still holding on: a held click counts once
+		}
+		b.clicks.put(helper.getUUID(), now);
+		float amount = SentryConfig.HELP_PER_CLICK * (body.level().isDay() ? 1.2f : 0.8f) * (staggered(body) ? SentryConfig.HELP_STAGGERED : 1f);
 		b.helper = helper.getUUID();
-		b.helpedAt = body.level().getGameTime();
+		b.helpedAt = now;
 		SentryState n = s.copy();
 		n.grip = Math.max(0f, s.grip - amount);
 		Sentry.save(body, n);
@@ -299,24 +534,10 @@ public final class VoidTakeover {
 					body.position().add(0, 1.0, 0), helper.getId());
 		}
 		level.sendParticles(Sentry.dust(Sentry.GOLD, 1.0f), body.getX(), body.getY() + 1.0, body.getZ(), 3, 0.3, 0.5, 0.3, 0.0);
-		if (n.grip <= 0f) {
-			breakRoom(body);
-		}
-		return true;
-	}
-
-	/** The grip hit 0: the current room breaks open on its own. */
-	static void breakRoom(ServerPlayer body) {
-		SentryState n = Sentry.state(body).copy();
-		n.room = Math.min(SentryConfig.ROOMS, n.room + 1);
-		n.grip = SentryConfig.GRIP_AFTER_BREAK;
-		long now = body.level().getGameTime();
-		n.roomStartedAt = Math.max(now, n.mindLockedUntil);
-		Sentry.save(body, n);
-		Sentry.say(body, "message.projecthero.sentry.room_broken", ChatFormatting.GOLD);
-		if (n.room >= SentryConfig.ROOMS) {
+		if (n.grip <= NO_CONTROL) {
 			end(body, End.WON);
 		}
+		return true;
 	}
 
 	/** A kill by the Void: it absorbs it (heals). */
@@ -342,25 +563,41 @@ public final class VoidTakeover {
 			p.onUpdateAbilities();
 		}
 		p.resetFallDistance();
+		s.takeoverSeen = now; // (in place: saved with him, nobody needs it synced)
+		// v0.18.11: nothing kills it -- its health is always full, and the bottom of the world gives it back
+		if (p.getHealth() < p.getMaxHealth()) {
+			p.setHealth(p.getMaxHealth());
+		}
+		p.setAirSupply(p.getMaxAirSupply());
+		int bottom = p.level().getMinBuildHeight();
+		if (p.getY() < bottom) {
+			double up = Math.max(groundUnder(p.serverLevel(), p.getX(), p.getZ()), bottom + 64.0) + 10.0;
+			p.teleportTo(p.getX(), up, p.getZ());
+			b.anchor = null;
+		}
+		if (!tickControl(p, b, now, ticks)) {
+			return;
+		}
+		s = Sentry.state(p);
+		boolean reeling = s.staggerUntil > now;
 		if (p.tickCount % 20 == 0) {
 			Sentry.reconcile(p);
-			// the grip creeps back (night more than day)
-			float regen = p.level().isDay() ? SentryConfig.GRIP_REGEN_DAY : SentryConfig.GRIP_REGEN_NIGHT;
-			if (s.grip < 100f) {
-				SentryState n = s.copy();
-				n.grip = Math.min(100f, s.grip + regen);
-				Sentry.save(p, n);
-			}
 		}
-		VoidMoves.tick(p);
+		if (!reeling) {
+			VoidMoves.tick(p);
+		}
 		boolean disc = !p.getTags().contains(TEST_NO_DISC);
 		if (disc) {
 			VoidMatter.tickRing(p, ticks);
 		}
-		if (disc && ticks > 0 && ticks % 20 == 0) {
+		if (disc && !reeling && ticks > 0 && ticks % 20 == 0) {
 			consumeWeak(p, VoidMatter.radius(ticks));
 		}
-		fight(p, b, now);
+		if (reeling) {
+			AbilityHelpers.launchSelf(p, new Vec3(0, -0.03, 0)); // it sags where it is
+		} else {
+			fight(p, b, now);
+		}
 		if (p.tickCount % 2 == 0) {
 			ServerLevel level = p.serverLevel();
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.3, 0.8, 0.3, 0.01);
@@ -550,6 +787,7 @@ public final class VoidTakeover {
 		face(p, at);
 		double dist = Math.sqrt(target.distanceToSqr(p));
 		Vec3 want = target.position().add(0, Math.max(1.0, target.getBbHeight() * 0.6), 0);
+		want = new Vec3(want.x, Math.max(want.y, p.level().getMinBuildHeight() + 3.0), want.z); // never after somebody falling out of the world
 		Vec3 to = want.subtract(p.position());
 		double len = to.length();
 		want = len > 3.0 ? p.position().add(to.scale((len - 3.0) / len)) : new Vec3(p.getX(), want.y, p.getZ());
@@ -561,7 +799,7 @@ public final class VoidTakeover {
 		}
 		b.hoverY = want.y;
 		steer(p, b, want, hSpeed, now);
-		// moveset 2: one attack every 2 s at most -- a Void move or a fist swing, the same shared cooldown
+		// moveset 2: one attack at a time (v0.18.11: every 1.2 s) -- a Void move or a fist swing, the same shared cooldown
 		if (now < b.nextAttack) {
 			return;
 		}
@@ -608,11 +846,14 @@ public final class VoidTakeover {
 				|| target.getType().is(ConventionalEntityTypeTags.BOSSES)) && dist <= SentryConfig.ECLIPSE_RADIUS * 0.7) {
 			return SentryAbilityManager.SHADOW_ECLIPSE;
 		}
-		if (ready(b, SentryAbilityManager.BLOT_OUT, now) && p.getHealth() < p.getMaxHealth() * 0.7f && dist <= SentryConfig.BLOT_RADIUS) {
+		if (ready(b, SentryAbilityManager.BLOT_OUT, now) && Sentry.state(p).grip < 70f && dist <= SentryConfig.BLOT_RADIUS) {
 			return SentryAbilityManager.BLOT_OUT;
 		}
 		if (ready(b, SentryAbilityManager.ERASE, now) && sight && dist <= 20.0) {
 			return SentryAbilityManager.ERASE;
+		}
+		if (ready(b, SentryAbilityManager.TENDRIL_FIELD, now) && dist <= SentryConfig.FIELD_RANGE && dist > 3.0 && sight) {
+			return SentryAbilityManager.TENDRIL_FIELD;
 		}
 		if (ready(b, SentryAbilityManager.SHADOW_CLONES, now) && crowd >= 2) {
 			return SentryAbilityManager.SHADOW_CLONES;

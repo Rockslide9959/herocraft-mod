@@ -61,9 +61,37 @@ public final class SentryClient {
 		return exp == null || exp.activePower.isEmpty();
 	}
 
+	/** Ticks H has been down (-1: not held). */
+	private static int hTicks = -1;
+
+	/** v0.18.11 (user: "Make it so that pressing H equips his suit"): H went down. Let go within a second: the suit; held that long: Let It Out / Return. */
 	public static void pressH() {
-		ClientPlayNetworking.send(new com.projecthero.mod.sentry.network.SentryActionPayload(
-				com.projecthero.mod.sentry.network.SentryActionPayload.LET_IT_OUT, false));
+		hTicks = 0;
+	}
+
+	/** Every client tick after the keys: counts the hold, and acts on the release or when the second is up. */
+	private static void tickH(net.minecraft.client.Minecraft mc) {
+		if (hTicks < 0) {
+			return;
+		}
+		if (mc.screen != null || !ownsH(mc.player)) {
+			hTicks = -1;
+		} else if (!com.projecthero.mod.client.ModKeyBindings.POWER_SELECT.isDown()) {
+			hTicks = -1;
+			sendH(com.projecthero.mod.sentry.network.SentryActionPayload.SUIT);
+		} else if (++hTicks >= com.projecthero.mod.sentry.SentryConfig.H_HOLD_TICKS) {
+			hTicks = -1;
+			sendH(com.projecthero.mod.sentry.network.SentryActionPayload.LET_IT_OUT);
+		}
+	}
+
+	private static void sendH(int action) {
+		ClientPlayNetworking.send(new com.projecthero.mod.sentry.network.SentryActionPayload(action, false));
+	}
+
+	/** How full the hold bar is, 0..1 (0 for the first moments, so a tap never flashes it). */
+	static float holdFraction(float partial) {
+		return hTicks < 4 ? 0f : Math.min(1f, (hTicks + partial) / com.projecthero.mod.sentry.SentryConfig.H_HOLD_TICKS);
 	}
 
 	public static void toggleFlight() {
@@ -75,11 +103,20 @@ public final class SentryClient {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new SentrySuitLayer(playerRenderer));
+				helper.register(new SentryFlightPose(playerRenderer)); // v0.18.11: the take-off flash, the Void's smoke
+				helper.register(new SentryGlowFx(playerRenderer)); // v0.18.11: rebuilt out of light; the Void staggered
+				helper.register(new SentrySuitUp(playerRenderer)); // v0.18.11: the light round the suit as it forms
 			}
 		});
 		com.projecthero.mod.client.render.FlowingCapeLayer.register(SentryCapeLayer::new);
 		SentrySuitTextures.initialize();
 		ClientTickEvents.END_CLIENT_TICK.register(SentryClient::openTrial);
+		ClientTickEvents.END_CLIENT_TICK.register(SentryClient::tickH);
+		ClientTickEvents.END_CLIENT_TICK.register(SentryFlightPose::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(SentrySuitUp::tick);
+		com.projecthero.mod.client.fpbody.FirstPersonBody.register(com.projecthero.mod.sentry.SentrySuit::suitingUp); // v0.18.11: he watches his own arms
+		com.projecthero.mod.client.fpbody.FirstPersonBody.register(SentryGlowFx::ownBody);
+		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.sentry.network.SentryClocPayload.TYPE, (payload, context) -> SentryClocHud.receive(payload));
 		HudRenderCallback.EVENT.register(SentryHud::render);
 		HudRenderCallback.EVENT.register(VoidTakeoverClient::renderHud);
 		HudRenderCallback.EVENT.register(SentryFxClient::renderFlash);
@@ -93,9 +130,12 @@ public final class SentryClient {
 		ClientTickEvents.START_CLIENT_TICK.register(VoidTakeoverClient::startTick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SentryFxClient.reset();
+			SentryClocHud.clear();
 			VoidTakeoverClient.reset();
 			VoidDecayClient.reset();
 			trialShown = 0L;
+			hTicks = -1;
+			SentryFlightPose.clear();
 		});
 		BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.sentry.block.SentryBlocks.BURNT_SHADOW, RenderType.translucent());
 		BlockRenderLayerMap.INSTANCE.putBlock(com.projecthero.mod.sentry.block.SentryBlocks.SERUM_VAT, RenderType.cutout());

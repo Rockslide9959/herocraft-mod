@@ -29,6 +29,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.npc.AbstractVillager;
@@ -81,6 +82,8 @@ public final class SentryMoves {
 	}
 
 	private static final Map<UUID, Launch> LAUNCH = new ConcurrentHashMap<>();
+	/** v0.18.11: mobs his light has calmed: entity id -> {until, the mob's age then}. */
+	private static final Map<UUID, Map<Integer, long[]>> CALMED = new ConcurrentHashMap<>();
 
 	private SentryMoves() {
 	}
@@ -92,6 +95,7 @@ public final class SentryMoves {
 		GRIP_HELD.clear();
 		SUNFALL.clear();
 		LAUNCH.clear();
+		CALMED.clear();
 	}
 
 	static void forget(UUID id) {
@@ -101,6 +105,7 @@ public final class SentryMoves {
 		GRIP_HELD.remove(id);
 		SUNFALL.remove(id);
 		LAUNCH.remove(id);
+		CALMED.remove(id);
 	}
 
 	/** Leaping / diving right now (no fall damage). */
@@ -137,6 +142,7 @@ public final class SentryMoves {
 					case SentryAbilityManager.GOLDEN_FURY -> goldenFury(p);
 					case SentryAbilityManager.SOLAR_FLARE -> solarFlare(p);
 					case SentryAbilityManager.GOLDEN_SENSE -> goldenSense(p);
+					case SentryAbilityManager.LIGHT_STEP -> lightStep(p);
 					case SentryAbilityManager.SOLAR_GAZE -> startGaze(p, slot);
 					case SentryAbilityManager.DISASSEMBLE -> startDisassemble(p);
 					case SentryAbilityManager.SKYWARD_HURL -> skywardHurl(p);
@@ -877,13 +883,14 @@ public final class SentryMoves {
 		return e instanceof AbstractVillager || e instanceof IronGolem || HeroTargets.isOwnedBy(e, p);
 	}
 
-	static boolean goldenGuardian(ServerPlayer p) {
+	public static boolean goldenGuardian(ServerPlayer p) {
 		if (!Sentry.spendSun(p, SentryConfig.GUARDIAN_COST)) {
 			return false;
 		}
 		ServerLevel level = p.serverLevel();
 		double r = SentryConfig.GUARDIAN_RADIUS;
 		int others = 0;
+		int calmed = 0;
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> e.isAlive()
 				&& e.distanceToSqr(p) <= r * r)) {
 			if (healable(p, e)) {
@@ -912,6 +919,15 @@ public final class SentryMoves {
 				Vec3 c = centre(e);
 				level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 8, 0.3, 0.5, 0.3, 0.02);
 			}
+			// v0.18.11: his presence calms -- the hostile leave off, a rampaging Hulk comes back to himself
+			if (e instanceof ServerPlayer hulk && hulk != p ? com.projecthero.mod.hulk.HulkControl.calm(hulk) : e instanceof Mob m && calm(p, m)) {
+				Vec3 c = centre(e);
+				level.sendParticles(Sentry.dust(Sentry.GOLD, 1.0f), c.x, e.getY() + e.getBbHeight() + 0.3, c.z, 6, 0.25, 0.1, 0.25, 0.0);
+				calmed++;
+			}
+		}
+		if (calmed > 0) {
+			Sentry.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 0.7f);
 		}
 		Sentry.addVoid(p, SentryConfig.GUARDIAN_VOID + SentryConfig.GUARDIAN_VOID_PER_ALLY * others);
 		Sentry.pose(p, SentryState.POSE_GUARDIAN, 20);
@@ -919,6 +935,121 @@ public final class SentryMoves {
 		Sentry.sound(p, SoundEvents.BEACON_POWER_SELECT, 1.0f, 1.8f);
 		Sentry.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 1.2f);
 		return true;
+	}
+
+	/** Whether his light can calm {@code m}: hostile (or hunting somebody), not a boss, not too big. */
+	static boolean calmable(ServerPlayer p, Mob m) {
+		return m.isAlive() && !healable(p, m) && (m instanceof net.minecraft.world.entity.monster.Enemy || m.getTarget() != null) && liftable(m)
+				&& !m.getType().is(net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags.BOSSES);
+	}
+
+	private static boolean calm(ServerPlayer p, Mob m) {
+		if (!calmable(p, m)) {
+			return false;
+		}
+		CALMED.computeIfAbsent(p.getUUID(), k -> new ConcurrentHashMap<>()).put(m.getId(),
+				new long[] { p.level().getGameTime() + SentryConfig.CALM_TICKS, m.tickCount });
+		leaveOff(m);
+		m.getNavigation().stop();
+		return true;
+	}
+
+	/** It forgets whom it was after. */
+	private static void leaveOff(Mob m) {
+		m.setTarget(null);
+		m.setAggressive(false);
+		if (m.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET)) {
+			m.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+		}
+		if (m instanceof net.minecraft.world.entity.NeutralMob angry && angry.isAngry()) {
+			angry.stopBeingAngry();
+		}
+		if (m instanceof net.minecraft.world.entity.monster.Creeper creeper && !creeper.isIgnited()) {
+			creeper.setSwellDir(-1);
+		}
+	}
+
+	/** How many mobs his light holds calm right now (tests). */
+	public static int calmed(Player p) {
+		Map<Integer, long[]> m = CALMED.get(p.getUUID());
+		return m == null ? 0 : m.size();
+	}
+
+	/** The calmed stay calm until the time is up, or somebody hurts them. */
+	private static void tickCalm(ServerPlayer p, long now) {
+		Map<Integer, long[]> held = CALMED.get(p.getUUID());
+		if (held == null) {
+			return;
+		}
+		held.entrySet().removeIf(en -> {
+			if (now >= en.getValue()[0] || !(p.level().getEntity(en.getKey()) instanceof Mob m) || !m.isAlive()
+					|| m.getLastHurtByMob() != null && m.getLastHurtByMobTimestamp() > en.getValue()[1]) {
+				return true;
+			}
+			leaveOff(m);
+			return false;
+		});
+		if (held.isEmpty()) {
+			CALMED.remove(p.getUUID());
+		}
+	}
+
+	// ---------------------------------------------------------------- Shift+X: Light Step (v0.18.11)
+
+	/** He turns to light and is up to 40 blocks along his look the next moment: short of walls, never inside a block. False with no room (nothing spent). */
+	public static boolean lightStep(ServerPlayer p) {
+		if (!Sentry.hasSun(p, SentryConfig.LIGHT_STEP_COST)) {
+			Sentry.spendSun(p, SentryConfig.LIGHT_STEP_COST); // (says so)
+			return false;
+		}
+		ServerLevel level = p.serverLevel();
+		Vec3 dest = lightStepSpot(p);
+		if (dest == null) {
+			return false;
+		}
+		Sentry.spendSun(p, SentryConfig.LIGHT_STEP_COST);
+		boolean flying = Sentry.selfFlying(p);
+		Vec3 from = p.position();
+		if (p.isPassenger()) {
+			p.stopRiding();
+		}
+		SentryFx.send(level, SentryFxPayload.LIGHT_STEP, from, p.getBbHeight(), 16, dest, p.getId());
+		level.playSound(null, from.x, from.y, from.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 1.9f);
+		p.teleportTo(dest.x, dest.y, dest.z);
+		p.resetFallDistance();
+		if (flying) {
+			AbilityHelpers.launchSelf(p, p.getLookAngle().scale(0.6)); // out of the light still flying
+		}
+		level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.6f, 2.0f);
+		level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.FIREWORK_ROCKET_BLAST_FAR, SoundSource.PLAYERS, 0.5f, 1.8f);
+		return true;
+	}
+
+	/** Where a Light Step would put him (null: no room to go anywhere). */
+	public static Vec3 lightStepSpot(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		Vec3 eye = p.getEyePosition();
+		Vec3 dir = p.getLookAngle();
+		double range = SentryConfig.LIGHT_STEP_RANGE;
+		BlockHitResult bh = level.clip(new ClipContext(eye, eye.add(dir.scale(range)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		double dist = bh.getType() == HitResult.Type.MISS ? range : bh.getLocation().distanceTo(eye) - 0.6;
+		var size = p.getDimensions(net.minecraft.world.entity.Pose.STANDING);
+		for (double d = dist; d >= 1.5; d -= 0.5) {
+			// his eyes on the line he looks along; where the ground is in the way, stood up onto it (never past the line itself)
+			Vec3 onRay = eye.add(dir.scale(d));
+			if (!level.isLoaded(BlockPos.containing(onRay))) {
+				continue;
+			}
+			for (double up = 0; up <= size.eyeHeight() + 0.01; up += size.eyeHeight() / 8.0) {
+				Vec3 at = onRay.add(0, up - size.eyeHeight(), 0);
+				AABB box = size.makeBoundingBox(at);
+				if (box.minY >= level.getMinBuildHeight() && box.maxY < level.getMaxBuildHeight() + 32
+						&& level.getWorldBorder().isWithinBounds(box) && level.noCollision(p, box)) {
+					return at;
+				}
+			}
+		}
+		return null;
 	}
 
 	// ---------------------------------------------------------------- V: Molecular Shield (round 3: V; was Shift+C)
@@ -1038,5 +1169,6 @@ public final class SentryMoves {
 			n.senseUntil = 0L;
 			Sentry.save(p, n);
 		}
+		tickCalm(p, now);
 	}
 }

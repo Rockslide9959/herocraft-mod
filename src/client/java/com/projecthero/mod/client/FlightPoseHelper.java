@@ -560,6 +560,8 @@ public final class FlightPoseHelper {
 		base = com.projecthero.mod.client.raven.RavenPose.adjustLean(player, base, partialTick);
 		// v0.18.11: the Kryptonian laid along a flying punch or a fast pass
 		base = com.projecthero.mod.client.kryptonian.KryptonianPose.adjustLean(player, base, partialTick);
+		// v0.18.11: the Sentry's own (and the Void, who never leans)
+		base = com.projecthero.mod.client.sentry.SentryFlightPose.adjustLean(player, base, partialTick);
 		// v0.16.5 Flight rework: a Dive Bomb lies head-first along the dive, a dash / punch along its line
 		// v0.17.1: a superhero landing straightens the body out of the dive at once (its pose takes over)
 		return com.projecthero.mod.client.mutation.FlightClient.adjustLean(player, base, partialTick)

@@ -84,7 +84,8 @@ public class ShameRoomsScreen extends Screen {
 		long ticks = mc.level == null ? 0L : Math.max(0L, mc.level.getGameTime() - s.takeoverStart);
 		float roomK = 1.0f + 0.32f * room;
 		float lengthK = 1.0f + Math.min(1.0f, ticks / 1200f * 0.25f);
-		float gripK = 0.6f + 0.4f * Mth.clamp(s.grip / 100f, 0f, 1f);
+		// v0.18.11: friends holding on make it easier (the rooms already cleared don't count: they are meant to get harder)
+		float gripK = 0.6f + 0.4f * Mth.clamp(s.grip / Math.max(1f, com.projecthero.mod.sentry.VoidTakeover.ceiling(s.room)), 0f, 1f);
 		return roomK * lengthK * gripK;
 	}
 
@@ -290,6 +291,10 @@ public class ShameRoomsScreen extends Screen {
 		for (FormattedCharSequence line : font.split(Component.translatable("screen.projecthero.shame_rooms.hint"), Math.min(320, width - 40))) {
 			g.drawCenteredString(font, line, width / 2, y, 0xFF9A90B0);
 			y += 10;
+		}
+		SentryState st = state();
+		if (st != null) {
+			VoidTakeoverClient.control(g, st, width / 2, y + 6, Math.min(182, width - 40), t);
 		}
 		if (ms < verdictUntil) {
 			Component v = Component.translatable(verdictWin ? "screen.projecthero.shame_rooms.cleared" : "screen.projecthero.shame_rooms.failed");

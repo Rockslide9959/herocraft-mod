@@ -254,7 +254,29 @@ public final class VoidTakeoverClient {
 			sub = Component.translatable("hud.projecthero.sentry.mind_open");
 		}
 		g.drawCenteredString(font, sub, w / 2, band / 2 + 18, 0xFFBBBBBB);
-		Component rooms = Component.translatable("hud.projecthero.sentry.rooms", s.room, SentryConfig.ROOMS, Math.round(s.grip));
-		g.drawCenteredString(font, rooms, w / 2, band / 2 + 30, 0xFFAA88FF);
+		control(g, s, w / 2, band / 2 + 32, Math.min(182, w - band - 24), t);
+	}
+
+	/** The last control shown, gliding to the real one. */
+	private static float shownControl = -1f;
+
+	/** v0.18.11: the Void's control of him, {@code width} wide round {@code cx}: each room's third marked, gold while it is staggered. */
+	static void control(GuiGraphics g, SentryState s, int cx, int y, int width, float t) {
+		Minecraft mc = Minecraft.getInstance();
+		float real = Mth.clamp(s.grip / 100f, 0f, 1f);
+		shownControl = shownControl < 0f || Math.abs(shownControl - real) > 0.5f ? real : Mth.lerp(0.12f, shownControl, real);
+		boolean staggered = s.staggerUntil > mc.level.getGameTime();
+		int x = cx - width / 2, fill = Math.round((width - 2) * shownControl);
+		g.fill(x, y, x + width, y + 7, 0xFF000000);
+		g.fill(x + 1, y + 1, x + width - 1, y + 6, 0xFF241430);
+		int body = staggered ? 0xFFFFC83A : 0xFF7A35C8, top = staggered ? 0xFFFFE9A8 : 0xFFA868F0;
+		g.fill(x + 1, y + 1, x + 1 + fill, y + 6, body);
+		g.fill(x + 1, y + 1, x + 1 + fill, y + 2, top);
+		for (int i = 1; i < SentryConfig.ROOMS; i++) {
+			int nx = x + Math.round(width * i / (float) SentryConfig.ROOMS);
+			g.fill(nx, y + 1, nx + 1, y + 6, 0xC0000000);
+		}
+		g.drawCenteredString(mc.font, Component.translatable(staggered ? "hud.projecthero.sentry.control_staggered" : "hud.projecthero.sentry.control", Math.round(s.grip)),
+				cx, y + 10, staggered ? 0xFFFFC83A : 0xFFC8A8FF);
 	}
 }

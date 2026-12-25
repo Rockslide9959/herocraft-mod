@@ -446,6 +446,19 @@ public final class HulkControl {
 		player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.GREEN), true);
 	}
 
+	/** v0.18.11: someone talks him down (the Sentry's Golden Guardian): the rampage ends as if he had won it back. True if he was rampaging. */
+	public static boolean calm(ServerPlayer player) {
+		if (!rampaging(player) || Hulk.state(player).dying()) {
+			return false;
+		}
+		if (Hulk.state(player).wild.kind == HulkState.RAMPAGE_TAKEOVER) {
+			endTakeover(player);
+		} else {
+			endRampage(player, true);
+		}
+		return true;
+	}
+
 	/**
 	 * v0.16.4 (user): "they need to right click the screen to regain control of the hulk" -- the client says the player walked
 	 * the mind hall up to the screen and right-clicked it. Only counts during a mind rampage, and not before

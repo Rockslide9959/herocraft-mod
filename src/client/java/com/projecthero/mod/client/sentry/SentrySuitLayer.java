@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.sentry.Sentry;
 import com.projecthero.mod.sentry.SentryConfig;
 import com.projecthero.mod.sentry.data.SentryState;
-import com.projecthero.mod.sentry.item.SentrySuitItem;
+import com.projecthero.mod.sentry.SentrySuit;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
@@ -33,7 +33,8 @@ import net.minecraft.world.entity.player.Player;
  * and uses the let it out move make the players suit look like its slowly fading into this suit ... When the void consumes the players
  * body make the entire players body go black and their cape if theyre wearing the suit and only have tiny glowing white pixels for eyes"):
  * <ul>
- *   <li><b>The Sentry Suit item</b> ({@link SentrySuitItem}) is what draws the suit now -- the power alone draws nothing. The top draws
+ *   <li>v0.18.11: <b>the suit of light</b> ({@link SentrySuit}, H) draws it whole, forming and coming apart texel by texel
+ *   ({@link SentrySuitTextures#form}, the show round it is {@link SentrySuitUp}). <b>The old wearable Sentry Suit</b> still draws it too: the top draws
  *   the body and arms, the trousers the legs; the head is never covered (his own face and hair).</li>
  *   <li><b>Merged with the Void</b> (a won Let It Out) the suit dissolves into the Void suit over {@link SentryConfig#FORM_FADE_TICKS}
  *   ticks (per pixel, outward from the heart: {@link SentrySuitTextures#step}); leaving the mode runs it back. Round 3 (user: "If player
@@ -105,6 +106,16 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		};
 	}
 
+	/** v0.18.11: worn armour is hidden under the suit of light (once his glow covers the change) and under the Void suit of a merge. Client-safe. */
+	public static boolean hidesArmour(Player player) {
+		if (!SentrySuit.shown(player) || Sentry.inTakeover(player)) {
+			return false;
+		}
+		float age = SentrySuit.age(player, 0f);
+		return age < 0f ? !Sentry.peek(player).suitAuto || voidFade(player, 0f) > 0.2f
+				: SentrySuit.suitingUp(player) ? age > 14f : age < SentryConfig.SUIT_DOWN_TICKS - 12f;
+	}
+
 	/** {base, glow} for this player and mode at this point of the fade. */
 	static ResourceLocation[] textures(Player player, Mode mode, boolean slimArms, float partial) {
 		if (mode == Mode.BLACK) {
@@ -112,6 +123,10 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			return new ResourceLocation[] { SentrySuitTextures.base(SentrySuitTextures.Look.BLACK, slimArms), null };
 		}
 		int k = Math.round(voidFade(player, partial) * SentrySuitTextures.STEPS);
+		if (mode == Mode.SUIT && SentrySuit.age(player, partial) >= 0f) {
+			return SentrySuitTextures.form(k * 2 >= SentrySuitTextures.STEPS ? SentrySuitTextures.Look.VOID_SUIT : SentrySuitTextures.Look.SUIT, slimArms,
+					Math.round(SentrySuitUp.formed(player, partial) * SentrySuitTextures.FORM_STEPS)); // v0.18.11: being built of light
+		}
 		if (mode == Mode.SUIT) {
 			return SentrySuitTextures.step(SentrySuitTextures.Look.SUIT, SentrySuitTextures.Look.VOID_SUIT, slimArms, k);
 		}
@@ -133,7 +148,8 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			m.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), light, OverlayTexture.NO_OVERLAY);
 		}
 		if (tex[1] != null) {
-			int glow = mode == Mode.BLACK ? 0xFFFFFFFF : glowColour(player, ageInTicks, voidFade(player, partialTick) >= 0.5f);
+			int glow = mode == Mode.BLACK || SentrySuit.age(player, partialTick) >= 0f ? 0xFFFFFFFF
+					: glowColour(player, ageInTicks, voidFade(player, partialTick) >= 0.5f);
 			if (glow != 0) {
 				m.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(tex[1])), 0xF000F0, OverlayTexture.NO_OVERLAY, glow);
 			}
@@ -215,7 +231,7 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 	public static void renderArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart arm, boolean right,
 			float partial) {
 		Mode mode = mode(player, partial);
-		if (mode == Mode.NONE || (mode == Mode.SUIT && !SentrySuitItem.topWorn(player))) {
+		if (mode == Mode.NONE || (mode == Mode.SUIT && !SentrySuit.top(player))) {
 			return;
 		}
 		boolean slimArms = player.getSkin().model() == PlayerSkin.Model.SLIM;
@@ -233,7 +249,8 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 			sleeve.render(pose, vc, light, OverlayTexture.NO_OVERLAY);
 		}
 		if (tex[1] != null) {
-			int glow = mode == Mode.BLACK ? 0xFFFFFFFF : glowColour(player, player.tickCount + partial, voidFade(player, partial) >= 0.5f);
+			int glow = mode == Mode.BLACK || SentrySuit.age(player, partial) >= 0f ? 0xFFFFFFFF
+					: glowColour(player, player.tickCount + partial, voidFade(player, partial) >= 0.5f);
 			if (glow != 0) {
 				a.render(pose, buffers.getBuffer(RenderType.eyes(tex[1])), 0xF000F0, OverlayTexture.NO_OVERLAY, glow);
 			}
@@ -251,8 +268,9 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 				return false;
 			}
 			case SUIT -> {
-				boolean top = SentrySuitItem.topWorn(player);
-				boolean legs = SentrySuitItem.trousersWorn(player);
+				float formed = SentrySuitUp.formed(player, 0f); // v0.18.11: his own sleeves go as the piece over them forms
+				boolean top = SentrySuit.top(player) && formed > 0.55f;
+				boolean legs = SentrySuit.legs(player) && formed > 0.2f;
 				if (top) {
 					model.jacket.visible = false;
 					model.leftSleeve.visible = false;
@@ -294,8 +312,8 @@ public class SentrySuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		m.head.visible = head;
 		m.hat.visible = head;
 		if (mode == Mode.SUIT) {
-			boolean top = SentrySuitItem.topWorn(player);
-			boolean legs = SentrySuitItem.trousersWorn(player);
+			boolean top = SentrySuit.top(player);
+			boolean legs = SentrySuit.legs(player);
 			m.body.visible = top;
 			m.jacket.visible = top;
 			m.leftArm.visible = top;

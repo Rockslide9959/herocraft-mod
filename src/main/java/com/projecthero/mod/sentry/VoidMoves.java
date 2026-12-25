@@ -59,7 +59,7 @@ import net.minecraft.world.phys.Vec3;
  * a world or an entity), and are cleared on server stop.
  */
 public final class VoidMoves {
-	static final int POOL = 0, SPHERE = 1, ECLIPSE = 2, FEAR = 3, ERASE = 4, CLONE = 5;
+	static final int POOL = 0, SPHERE = 1, ECLIPSE = 2, FEAR = 3, ERASE = 4, CLONE = 5, FIELD = 6;
 
 	/** A running effect: who, which kind, where, since / until, the creature it holds (-1 none). Clones move ({@link #at}). */
 	static final class Zone {
@@ -163,6 +163,7 @@ public final class VoidMoves {
 			case SentryAbilityManager.SHADOW_ECLIPSE -> eclipse(p);
 			case SentryAbilityManager.BLOT_OUT -> blotOut(p) >= 0;
 			case SentryAbilityManager.SHADOW_CLONES -> clones(p);
+			case SentryAbilityManager.TENDRIL_FIELD -> tendrilField(p, target);
 			case SentryAbilityManager.SHADOW_STEP -> shadowStep(p);
 			case SentryAbilityManager.UMBRAL_SHROUD -> shroud(p);
 			case SentryAbilityManager.SHADOW_MELD -> meld(p);
@@ -606,6 +607,77 @@ public final class VoidMoves {
 		}
 	}
 
+	// ---------------------------------------------------------------- the takeover's own: the tendril field (v0.18.11)
+
+	/** Where the field's tendrils come up round its centre: under the target, then a ring of 4 and a ring of 6, turned by the zone's id (x, z). */
+	static double[][] fieldSpots(Zone z) {
+		double[][] out = new double[SentryConfig.FIELD_SPOTS][];
+		out[0] = new double[] { z.at.x, z.at.z };
+		for (int i = 1; i < out.length; i++) {
+			boolean inner = i <= 4;
+			double a = (inner ? (i - 1) / 4.0 : (i - 5) / (double) (out.length - 5)) * Math.PI * 2.0 + z.id * 0.7 + (inner ? 0.0 : 0.4);
+			double r = SentryConfig.FIELD_RADIUS * (inner ? 0.48 : 0.92);
+			out[i] = new double[] { z.at.x + Math.cos(a) * r, z.at.z + Math.sin(a) * r };
+		}
+		return out;
+	}
+
+	/** The ground darkens in spots all round {@code target}; {@link SentryConfig#FIELD_WARN_TICKS} later tendrils burst up out of them. */
+	public static boolean tendrilField(ServerPlayer p, LivingEntity target) {
+		if (target == null || target.distanceTo(p) > SentryConfig.FIELD_RANGE + 2.0) {
+			return false;
+		}
+		ServerLevel level = p.serverLevel();
+		Vec3 feet = target.position().add(0, 0.5, 0);
+		Vec3 g = ground(level, feet);
+		if (g == feet || feet.y - g.y > 4.0) {
+			return false; // up in the air: nothing to come out of
+		}
+		long now = level.getGameTime();
+		Zone z = new Zone(p.getUUID(), level.dimension(), FIELD, g, now, now + SentryConfig.FIELD_WARN_TICKS, -1);
+		ZONES.add(z);
+		for (double[] s : fieldSpots(z)) {
+			Vec3 spot = ground(level, new Vec3(s[0], g.y + 2.5, s[1]));
+			SentryFx.send(level, SentryFxPayload.FIELD, spot.add(0, 0.03, 0), (float) SentryConfig.FIELD_SPOT_RADIUS,
+					SentryConfig.FIELD_WARN_TICKS + SentryConfig.FIELD_RISE_TICKS, null, p.getId());
+		}
+		Sentry.pose(p, SentryState.POSE_POOL, SentryConfig.FIELD_WARN_TICKS + 6);
+		level.playSound(null, g.x, g.y, g.z, SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.PLAYERS, 1.2f, 0.6f);
+		return true;
+	}
+
+	private static void tickField(ServerLevel level, ServerPlayer owner, Zone z, long now) {
+		if (now < z.until) {
+			return;
+		}
+		ZONES.remove(z);
+		double r = SentryConfig.FIELD_SPOT_RADIUS;
+		double[][] spots = fieldSpots(z);
+		AABB box = new AABB(z.at, z.at).inflate(SentryConfig.FIELD_RADIUS + 2.0, 3.0, SentryConfig.FIELD_RADIUS + 2.0);
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> Sentry.areaVictim(owner, e))) {
+			double reach = r + e.getBbWidth() * 0.5;
+			for (double[] s : spots) {
+				double dx = e.getX() - s[0], dz = e.getZ() - s[1];
+				if (dx * dx + dz * dz > reach * reach) {
+					continue;
+				}
+				Sentry.hit(owner, e, SentryConfig.FIELD_DAMAGE, true);
+				if (e.isAlive()) {
+					AbilityHelpers.applyControl(e, MobEffects.MOVEMENT_SLOWDOWN, SentryConfig.FIELD_HOLD_TICKS, 3);
+					if (SentryMoves.liftable(e)) {
+						AbilityHelpers.push(e, new Vec3(0, SentryConfig.FIELD_KNOCK_UP, 0));
+					}
+				}
+				break; // once, however many are round it
+			}
+		}
+		for (double[] s : spots) {
+			level.sendParticles(ParticleTypes.SQUID_INK, s[0], z.at.y + 0.6, s[1], 6, 0.3, 0.6, 0.3, 0.05);
+		}
+		level.playSound(null, z.at.x, z.at.y, z.at.z, SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.PLAYERS, 1.6f, 0.6f);
+		level.playSound(null, z.at.x, z.at.y, z.at.z, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.PLAYERS, 1.4f, 0.6f);
+	}
+
 	// ---------------------------------------------------------------- C: Blot Out
 
 	/** Drains life and light around him to heal. Returns how many it drained. */
@@ -905,7 +977,7 @@ public final class VoidMoves {
 				continue;
 			}
 			ServerPlayer owner = level.getServer().getPlayerList().getPlayer(z.owner);
-			boolean timed = z.kind != ERASE && z.kind != SPHERE && z.kind != ECLIPSE && z.kind != CLONE; // these end themselves
+			boolean timed = z.kind != ERASE && z.kind != SPHERE && z.kind != ECLIPSE && z.kind != CLONE && z.kind != FIELD; // these end themselves
 			if ((timed && now >= z.until) || now > z.until + 2 || owner == null || owner.level() != level || !owner.isAlive()) {
 				ZONES.remove(z);
 				continue;
@@ -917,6 +989,7 @@ public final class VoidMoves {
 				case FEAR -> tickFear(level, z, now);
 				case ERASE -> tickErase(level, owner, z, now);
 				case CLONE -> tickClone(level, owner, z, now);
+				case FIELD -> tickField(level, owner, z, now);
 				default -> ZONES.remove(z);
 			}
 		}
