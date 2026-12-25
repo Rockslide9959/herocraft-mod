@@ -4,9 +4,10 @@ import com.projecthero.mod.moonknight.MoonKnight;
 import com.projecthero.mod.moonknight.MoonKnightAlter;
 import com.projecthero.mod.moonknight.MoonKnightAnim;
 import com.projecthero.mod.moonknight.MoonKnightConfig;
+import com.projecthero.mod.moonknight.MoonKnightTransform;
 import com.projecthero.mod.moonknight.data.MoonKnightAction;
-import com.projecthero.mod.moonknight.data.MoonKnightState;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -20,20 +21,42 @@ public final class MoonKnightReveal {
 	private MoonKnightReveal() {
 	}
 
-	public static float progress(Player player, float partialTick) {
-		MoonKnightState s = MoonKnight.peek(player);
-		if (s == null) {
-			return 1.0f;
-		}
+	/**
+	 * v0.18.11: where the suit-up stands, 0..60 ({@link MoonKnightTransform#scene}): the H suit-up, the same running back as it comes off,
+	 * or a short one while another alter's suit forms over this one. 60 with the suit simply on.
+	 */
+	public static float scene(Player player, float partialTick) {
 		MoonKnightAction a = MoonKnightAnim.action(player);
-		float elapsed = player.level().getGameTime() - s.transformStart + partialTick;
-		if (a.has(MoonKnightAction.FLAG_TRANSFORMING)) {
-			return clamp(elapsed / (float) MoonKnightConfig.TRANSFORM_TICKS);
+		if (a.has(MoonKnightAction.FLAG_TRANSFORMING) || a.has(MoonKnightAction.FLAG_UNTRANSFORMING)) {
+			return MoonKnightTransform.scene(a, player.level().getGameTime(), partialTick);
 		}
-		if (a.has(MoonKnightAction.FLAG_UNTRANSFORMING)) {
-			return clamp(1.0f - elapsed / (float) MoonKnightConfig.UNTRANSFORM_TICKS);
-		}
-		return 1.0f;
+		return swapProgress(player, partialTick) * MoonKnightConfig.TRANSFORM_TICKS;
+	}
+
+	/** Is any of that going on? */
+	public static boolean forming(Player player) {
+		MoonKnightAction a = MoonKnightAnim.action(player);
+		return a.has(MoonKnightAction.FLAG_TRANSFORMING) || a.has(MoonKnightAction.FLAG_UNTRANSFORMING) || swapFrom(player) != null;
+	}
+
+	/** Coming off. */
+	public static boolean leaving(Player player) {
+		return MoonKnightAnim.flag(player, MoonKnightAction.FLAG_UNTRANSFORMING);
+	}
+
+	/** Whose suit is forming (or on). */
+	public static MoonKnightAlter wearing(Player player) {
+		return MoonKnight.alter(player);
+	}
+
+	/** Has the wrapping not yet covered his head? Until then his own skin's outer layers show. */
+	public static boolean skinShows(Player player) {
+		return forming(player) && swapFrom(player) == null && !MoonKnightWeave.headCovered(MoonKnight.alter(player), scene(player, 0f));
+	}
+
+	/** The suit's texture as far as it has formed. */
+	public static ResourceLocation texture(Player player, ResourceLocation whole, float partialTick) {
+		return forming(player) ? MoonKnightSuitForm.texture(swapFrom(player), MoonKnight.alter(player), scene(player, partialTick)) : whole;
 	}
 
 	/**

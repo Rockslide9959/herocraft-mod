@@ -757,18 +757,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 				&& com.projecthero.mod.symbiote.SymbioteHunger.takingOver(tp)) {
 			texture = TAKEOVER_TEXTURE;
 		}
-		// v0.13.20: Moon Knight's suit materialises one pixel at a time too (and dissolves the same way on H)
+		// v0.18.11: Moon Knight's suit forms under the wrapping, from his back round (and one alter's over another's)
 		if (getCurrentEntity() instanceof Player mk && animatable instanceof com.projecthero.mod.moonknight.item.MoonKnightArmorItem) {
-			float reveal = com.projecthero.mod.client.moonknight.MoonKnightReveal.progress(mk, partialTick);
-			com.projecthero.mod.moonknight.MoonKnightAlter from = com.projecthero.mod.client.moonknight.MoonKnightReveal.swapFrom(mk);
-			if (reveal < 1.0f) {
-				texture = com.projecthero.mod.client.symbiote.SymbioteDissolve.texture(texture, reveal);
-			} else if (from != null) {
-				// v0.13.21: a new alter's suit rematerialises over the old one, pixel by pixel
-				texture = com.projecthero.mod.client.moonknight.MoonKnightSuitSwap.texture(
-						com.projecthero.mod.ProjectHeroMod.id(from.suitTexture()), texture,
-						com.projecthero.mod.client.moonknight.MoonKnightReveal.swapProgress(mk, partialTick));
-			}
+			texture = com.projecthero.mod.client.moonknight.MoonKnightReveal.texture(mk, texture, partialTick);
 		}
 		// v0.14.2: Max Steel's nanotech reveal / power-down / mode swap, one texel at a time from the chest core
 		if (getCurrentEntity() instanceof Player ms && animatable instanceof com.projecthero.mod.maxsteel.item.MaxSteelArmorItem) {

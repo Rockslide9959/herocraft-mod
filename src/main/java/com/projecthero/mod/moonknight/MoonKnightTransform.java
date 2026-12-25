@@ -6,32 +6,50 @@ import com.projecthero.mod.moonknight.data.MoonKnightAction;
 import com.projecthero.mod.moonknight.data.MoonKnightState;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 
 /**
- * H: the suit. Pressing it (with the pact) starts a 1.5 s transformation: the suit goes into the armour slots at once
- * (whatever armour they were wearing is stowed, and handed back exactly as it was when they press H again) and
- * materialises on the player <b>one pixel at a time</b> over the 1.5 s (the client draws a pixel-dissolve copy of the
- * suit texture matching the clock -- see {@code SuperheroArmorRenderer#getRenderType}), while white bandages spiral up
- * the body and the player can't be hurt. H again dissolves it away pixel by pixel before it is stripped -- also over
- * 1.5 s since v0.13.21 ({@link MoonKnightConfig#UNTRANSFORM_TICKS}). v0.13.21 also lets a hard hit call the suit on
- * its own ({@link #autoSuit}).
+ * H: the suit. Pressing it (with the pact) starts a 3 s transformation: the suit goes into the armour slots at once
+ * (whatever armour they were wearing is stowed, and handed back exactly as it was when they press H again) but is only
+ * <em>seen</em> as it forms. v0.18.11 (user: "start from the back ... bandages need to fold around the players body"): cloth
+ * strips come out of his back and fold round him, the suit's outer layer forms over them, cape and hood last. The server
+ * keeps nothing but the clock ({@link #scene}); every client draws the same thing from it (client {@code MoonKnightReveal},
+ * {@code MoonKnightWrap}). H again plays it backwards in 2 s before the suit is stripped. A hard hit calls the suit on its own
+ * ({@link #autoSuit}), and then, or when he is hurt on the way, it goes twice as fast.
  */
 public final class MoonKnightTransform {
-	private static final DustParticleOptions BANDAGE = new DustParticleOptions(new org.joml.Vector3f(0.95f, 0.93f, 0.88f), 1.1f);
-	private static final DustParticleOptions BANDAGE_SHADE = new DustParticleOptions(new org.joml.Vector3f(0.78f, 0.76f, 0.70f), 0.9f);
-
 	private MoonKnightTransform() {
 	}
 
 	public static boolean isTransforming(ServerPlayer player) {
 		return MoonKnightAnim.flag(player, MoonKnightAction.FLAG_TRANSFORMING);
+	}
+
+	/** The suit has only just begun to form: nothing can hurt him yet. */
+	public static boolean untouchable(ServerPlayer player) {
+		return isTransforming(player) && player.level().getGameTime() - MoonKnight.state(player).transformStart < MoonKnightConfig.TRANSFORM_INVULNERABLE_TICKS;
+	}
+
+	/** Where the suit-up stands, 0 .. {@link MoonKnightConfig#TRANSFORM_TICKS}; coming off it runs back to 0. */
+	public static float scene(MoonKnightAction a, long now, float partial) {
+		return Math.max(0f, Math.min(MoonKnightConfig.TRANSFORM_TICKS, a.sceneFrom + (now - a.sceneStart + partial) * a.sceneRate));
+	}
+
+	private static void clock(ServerPlayer player, float from, float rate) {
+		MoonKnightAction c = MoonKnightAnim.action(player).copy();
+		c.sceneStart = player.level().getGameTime();
+		c.sceneFrom = from;
+		c.sceneRate = rate;
+		MoonKnightAnim.save(player, c);
+	}
+
+	/** Hurt while it forms: the rest of it goes twice as fast. */
+	private static void hurry(ServerPlayer player) {
+		MoonKnightAction a = MoonKnightAnim.action(player);
+		if (a.has(MoonKnightAction.FLAG_TRANSFORMING) && a.sceneRate < MoonKnightConfig.TRANSFORM_HURRY) {
+			clock(player, scene(a, player.level().getGameTime(), 0f), MoonKnightConfig.TRANSFORM_HURRY);
+		}
 	}
 
 	/** True while the suit is still on the player but coming or going (it must not be audited away). */
@@ -54,24 +72,21 @@ public final class MoonKnightTransform {
 			suitDown(player, true);
 			return;
 		}
-		begin(player);
+		begin(player, 1f);
 	}
 
-	/** Start the 1.5 s suit-up (the checks are the caller's). */
-	private static void begin(ServerPlayer player) {
+	/** Start the suit-up (the checks are the caller's). */
+	private static void begin(ServerPlayer player, float rate) {
 		long now = player.level().getGameTime();
-		// the suit goes on now, invisible -- the client reveals it pixel by pixel over the transformation clock
+		// the suit goes on now, unseen -- the client shows what has formed of it by the clock
 		MoonKnightSuit.suitUp(player);
 		MoonKnightState c = MoonKnight.state(player).copy();
 		c.transformStart = now;
 		MoonKnight.saveState(player, c);
 		MoonKnightAnim.setFlag(player, MoonKnightAction.FLAG_TRANSFORMING, true);
+		clock(player, 0f, rate);
 		MoonKnightAnim.play(player, MoonKnightAnim.TRANSFORM);
-		ServerLevel level = player.serverLevel();
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(),
-				SoundSource.PLAYERS, 1.0f, 0.7f);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT,
-				SoundSource.PLAYERS, 0.6f, 1.6f);
+		MoonKnightSounds.play(player, -1f, 0f);
 	}
 
 	/**
@@ -85,11 +100,12 @@ public final class MoonKnightTransform {
 
 	/**
 	 * v0.13.21: Khonshu will not let his fist fall -- a pact-holder out of the suit who is hit hard, or left badly
-	 * hurt ({@link #callsTheSuit}), starts suiting up on his own (the same 1.5 s, invulnerable while it forms).
+	 * hurt ({@link #callsTheSuit}), starts suiting up on his own (twice as fast: 1.5 s, untouchable throughout).
 	 * Not while it is already coming or going, and not within {@link MoonKnightConfig#AUTO_SUIT_GRACE_TICKS} of
 	 * taking it off with H. Called after every hit the player survives; returns true if it started the suit-up.
 	 */
 	public static boolean autoSuit(ServerPlayer player, float hit) {
+		hurry(player);
 		MoonKnightState s = MoonKnight.state(player);
 		if (!s.hasPact || s.transformed || !player.isAlive() || player.isSpectator() || inTransition(player)
 				|| !callsTheSuit(hit, player.getHealth())) {
@@ -99,13 +115,13 @@ public final class MoonKnightTransform {
 		if (now - s.transformStart < MoonKnightConfig.AUTO_SUIT_GRACE_TICKS) {
 			return false;
 		}
-		begin(player);
+		begin(player, MoonKnightConfig.TRANSFORM_HURRY);
 		player.displayClientMessage(Component.translatable("message.projecthero.moon_knight.auto_suit")
 				.withStyle(ChatFormatting.WHITE, ChatFormatting.ITALIC), true);
 		return true;
 	}
 
-	/** Instantly on (tests / commands): skip the 1.5 s wrap. */
+	/** Instantly on (tests / commands): skip the wrap. */
 	public static void suitUpNow(ServerPlayer player) {
 		MoonKnightState s = MoonKnight.state(player);
 		if (!s.hasPact || s.transformed) {
@@ -115,7 +131,7 @@ public final class MoonKnightTransform {
 	}
 
 	/**
-	 * Take the suit off. {@code animate} (the H key) dissolves it away pixel by pixel over
+	 * Take the suit off. {@code animate} (the H key) plays the suit-up backwards over
 	 * {@link MoonKnightConfig#UNTRANSFORM_TICKS} before it is stripped and the stowed armour handed back; otherwise
 	 * (death, revoke, commands) it comes off at once.
 	 */
@@ -142,24 +158,15 @@ public final class MoonKnightTransform {
 			MoonKnightSuit.suitDown(player);
 		}
 		if (animate) {
+			clock(player, MoonKnightConfig.TRANSFORM_TICKS, -MoonKnightConfig.TRANSFORM_TICKS / (float) MoonKnightConfig.UNTRANSFORM_TICKS);
 			MoonKnightAnim.play(player, MoonKnightAnim.UNTRANSFORM);
-			ServerLevel level = player.serverLevel();
-			for (int i = 0; i < 40; i++) {
-				double y = player.getY() + 2.0 - i * 0.05;
-				double ang = i * 0.6;
-				level.sendParticles(BANDAGE, player.getX() + Math.cos(ang) * 0.6, y, player.getZ() + Math.sin(ang) * 0.6,
-						1, 0.05, 0.02, 0.05, 0.02);
-			}
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(),
-					SoundSource.PLAYERS, 0.8f, 1.3f);
 		}
 	}
 
-	/** Per tick: advance a transformation in progress (or finish dissolving the suit away). */
+	/** Per tick: advance a transformation in progress (or finish taking the suit off). */
 	public static void tick(ServerPlayer player) {
 		if (MoonKnightAnim.flag(player, MoonKnightAction.FLAG_UNTRANSFORMING)) {
-			long gone = player.level().getGameTime() - MoonKnight.state(player).transformStart;
-			if (gone >= MoonKnightConfig.UNTRANSFORM_TICKS || !MoonKnight.state(player).hasPact) {
+			if (sounds(player) <= 0f || !MoonKnight.state(player).hasPact) {
 				MoonKnightSuit.suitDown(player);
 				MoonKnightAnim.setFlag(player, MoonKnightAction.FLAG_UNTRANSFORMING, false);
 			}
@@ -173,31 +180,18 @@ public final class MoonKnightTransform {
 			MoonKnightAnim.setFlag(player, MoonKnightAction.FLAG_TRANSFORMING, false);
 			return;
 		}
-		long elapsed = player.level().getGameTime() - s.transformStart;
-		ServerLevel level = player.serverLevel();
-		// the bandages: two strips spiralling up the body, the band rising with the clock
-		double frac = Math.min(1.0, elapsed / (double) MoonKnightConfig.TRANSFORM_TICKS);
-		double h = player.getBbHeight();
-		for (int strip = 0; strip < 2; strip++) {
-			for (int k = 0; k < 4; k++) {
-				double t = frac - k * 0.03;
-				if (t < 0) {
-					continue;
-				}
-				double ang = t * Math.PI * 7 + strip * Math.PI;
-				double y = player.getY() + t * h * 1.05;
-				double r = 0.45 + 0.08 * Math.sin(t * 20);
-				level.sendParticles(k == 0 ? BANDAGE : BANDAGE_SHADE, player.getX() + Math.cos(ang) * r, y,
-						player.getZ() + Math.sin(ang) * r, 1, 0.01, 0.01, 0.01, 0.0);
-			}
-		}
-		if (elapsed % 6 == 0) {
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WOOL_PLACE,
-					SoundSource.PLAYERS, 0.5f, 0.8f + (float) frac * 0.8f);
-		}
-		if (elapsed >= MoonKnightConfig.TRANSFORM_TICKS) {
+		if (sounds(player) >= MoonKnightConfig.TRANSFORM_TICKS) {
 			finish(player);
 		}
+	}
+
+	/** Plays what is heard between the last tick and this one; returns where the clock stands. */
+	private static float sounds(ServerPlayer player) {
+		MoonKnightAction a = MoonKnightAnim.action(player);
+		long now = player.level().getGameTime();
+		float at = scene(a, now, 0f);
+		MoonKnightSounds.play(player, scene(a, now - 1L, 0f), at);
+		return at;
 	}
 
 	private static void finish(ServerPlayer player) {
@@ -208,14 +202,6 @@ public final class MoonKnightTransform {
 		MoonKnight.saveState(player, c);
 		MoonKnightAnim.setFlag(player, MoonKnightAction.FLAG_TRANSFORMING, false);
 		MoonKnightAlters.reconcile(player);
-		ServerLevel level = player.serverLevel();
-		level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.4, 0.8, 0.4, 0.05);
-		level.sendParticles(BANDAGE, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.5, 0.9, 0.5, 0.1);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(),
-				SoundSource.PLAYERS, 1.0f, 0.8f);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE,
-				SoundSource.PLAYERS, 1.0f, 0.6f);
-		player.displayClientMessage(Component.translatable("message.projecthero.moon_knight.suited")
-				.withStyle(ChatFormatting.WHITE), true);
+		player.displayClientMessage(Component.empty(), true); // "Khonshu's fist rises" is drawn by his HUD, which is there from now on
 	}
 }

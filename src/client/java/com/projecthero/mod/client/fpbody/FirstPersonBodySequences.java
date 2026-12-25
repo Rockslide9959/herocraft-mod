@@ -10,8 +10,6 @@ import com.projecthero.mod.client.symbiote.SymbioteReveal;
 import com.projecthero.mod.greenlantern.GreenLanternConfig;
 import com.projecthero.mod.greenlantern.data.GreenLanternState;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
-import com.projecthero.mod.moonknight.MoonKnightAnim;
-import com.projecthero.mod.moonknight.data.MoonKnightAction;
 import com.projecthero.mod.nova.NovaConfig;
 import com.projecthero.mod.nova.data.NovaState;
 import com.projecthero.mod.power.ThorFx;
@@ -98,11 +96,7 @@ public final class FirstPersonBodySequences {
 		FirstPersonBody.register(com.projecthero.mod.client.mutation.ElasticityClient::showsBodyInFirstPerson);
 
 		// Moon Knight: the transformation, the untransformation and an alter's suit swap
-		FirstPersonBody.register(p -> {
-			MoonKnightAction a = MoonKnightAnim.action(p);
-			return a != null && (a.has(MoonKnightAction.FLAG_TRANSFORMING) || a.has(MoonKnightAction.FLAG_UNTRANSFORMING))
-					|| MoonKnightReveal.swapFrom(p) != null;
-		});
+		FirstPersonBody.register(MoonKnightReveal::forming);
 
 		// All Might: the form change (the body grows / shrinks and the costume goes on / comes off)
 		FirstPersonBody.register(p -> {

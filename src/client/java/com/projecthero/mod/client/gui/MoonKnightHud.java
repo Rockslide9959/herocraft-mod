@@ -161,6 +161,8 @@ public final class MoonKnightHud {
 		}
 		st.tags(tags);
 
+		risen(g, mc, st, now - s.transformStart + delta.getGameTimeDeltaPartialTick(false));
+
 		// v0.16.6: Left-Alt -> the shared move list (each key: tap move + Sneak move)
 		List<MoveListOverlay.Row> rows = new ArrayList<>();
 		for (int i = 0; i < 6; i++) {
@@ -169,6 +171,20 @@ public final class MoonKnightHud {
 					Component.translatable("projecthero.moon_knight.move." + SNEAK_MOVES[i])));
 		}
 		st.moveList(rows);
+	}
+
+	/** v0.18.11: "Khonshu's fist rises" as the suit is on: where the game puts such a line, or above the keys if it would run into them. */
+	private static void risen(GuiGraphics g, Minecraft mc, VanillaHud.Stack st, float age) {
+		int alpha = (int) (255f * Math.min(1f, (60f - age) / 20f));
+		if (age < 0f || alpha < 8) {
+			return;
+		}
+		Component text = Component.translatable("message.projecthero.moon_knight.suited");
+		int w = mc.font.width(text), x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 72;
+		if (x + w + 4 > st.x0) {
+			y = Math.min(y, st.top() - 14);
+		}
+		g.drawString(mc.font, text, x, y, alpha << 24 | 0xFFFFFF, true);
 	}
 
 	/**

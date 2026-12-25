@@ -432,6 +432,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	}
 
 	private static final List<IronManSentryEntity> SQUAD = new ArrayList<>();
+	private static final java.util.Map<IronManSentryEntity, Vec3> LINE = new java.util.HashMap<>();
 
 	/** Three of the player's suits standing in Stay at these spots, and the player home in the Mk XV. */
 	private static void squadOut(Minecraft mc, double... xz) {
@@ -1643,7 +1644,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			t += 80;
 			if (only.equals("line_up")) {
 				AT.clear();
-				t = 2;
+				t = 210; // the suit settles first, or the parked ones go off on their own
 			} else {
 			wheelShot(mc, t, 1280, 720, 1);
 			wheelShot(mc, t + 30, 1280, 720, 2);
@@ -1680,9 +1681,14 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					mc.options.hideGui = true;
 					cam(b(0.85, 1.6, -5.4), b(0.85, 1.0, 0));
 				});
-				for (int i = 1; i < 46; i++) {
+				for (int i = 1; i < 106; i++) {
 					at(t + i, () -> { // nobody looks about
 						server(mc, p -> SQUAD.forEach(q -> {
+							if (p.tickCount % 10 == 0) {
+								home(p);
+							}
+							q.setDeltaMovement(Vec3.ZERO);
+							q.setPos(LINE.computeIfAbsent(q, IronManSentryEntity::position));
 							q.setYRot(180f);
 							q.setYBodyRot(180f);
 							q.setYHeadRot(180f);
@@ -1695,9 +1701,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 					});
 				}
-				at(t + 40, () -> shot(mc, "line_up_front"));
-				at(t + 41, () -> cam(b(0.85, 1.6, 5.4), b(0.85, 1.0, 0)));
-				at(t + 46, () -> {
+				at(t + 100, () -> shot(mc, "line_up_front"));
+				at(t + 101, () -> cam(b(0.85, 1.6, 5.4), b(0.85, 1.0, 0)));
+				at(t + 106, () -> {
 					shot(mc, "line_up_back");
 					mc.options.hideGui = false;
 					server(mc, p -> {
@@ -1705,7 +1711,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						SQUAD.clear();
 					});
 				});
-				t += 52;
+				t += 112;
 			}
 		}
 		Vec3 sideCam = b(8.5, 4, 2), mid = b(0, 1.2, -4), high = b(12, 6.5, 4), far = b(0, 1.2, -7);

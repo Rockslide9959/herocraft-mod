@@ -146,14 +146,7 @@ public final class SuperheroFirstPersonArm {
 			float partial = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 			net.minecraft.world.item.Item chestItem = local.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem();
 			if (chestItem instanceof com.projecthero.mod.moonknight.item.MoonKnightArmorItem) {
-				float reveal = com.projecthero.mod.client.moonknight.MoonKnightReveal.progress(local, partial);
-				com.projecthero.mod.moonknight.MoonKnightAlter from = com.projecthero.mod.client.moonknight.MoonKnightReveal.swapFrom(local);
-				if (reveal < 1.0f) {
-					texture = com.projecthero.mod.client.symbiote.SymbioteDissolve.texture(texture, reveal);
-				} else if (from != null) {
-					texture = com.projecthero.mod.client.moonknight.MoonKnightSuitSwap.texture(ProjectHeroMod.id(from.suitTexture()), texture,
-							com.projecthero.mod.client.moonknight.MoonKnightReveal.swapProgress(local, partial));
-				}
+				texture = com.projecthero.mod.client.moonknight.MoonKnightReveal.texture(local, texture, partial);
 			} else if (chestItem instanceof com.projecthero.mod.thorarmor.ThorArmorItem) {
 				// v0.17.7: the armoured sleeve (shoulder plate, arm strap, bracer) appears with the chestplate on the suit clock; Thor's
 				// own hand is cleared out of the texture, so the player's hand shows through under it

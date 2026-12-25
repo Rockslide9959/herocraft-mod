@@ -80,8 +80,8 @@ rig (as Thor's and the Hulk's skins were) and hangs the cape off `Body` (-> `arm
 - **Items:** `moonknight/item/MoonKnightArmorItem` (set id `moon_knight`; resolves `moon_knight_<alter>` first if registered --
   the per-alter texture hook) + `MoonKnightItems`. Pieces are synthesised by `MoonKnightSuit`: Curse of Binding, unbreakable,
   deleted if found anywhere but the armour slots (inventory, cursor, a dropped item entity).
-- **H:** `MoonKnightTransform.toggle` (client -> `MoonKnightActionPayload.TOGGLE_SUIT`). 30 ticks of spiralling bandage
-  particles, invulnerable (`MoonKnightDamage`), then `MoonKnightSuit.suitUp` stows the worn armour in `MoonKnightState.storedArmor`.
+- **H:** `MoonKnightTransform.toggle` (client -> `MoonKnightActionPayload.TOGGLE_SUIT`). 60 ticks of bandages folding round him from the back
+  ("The suit-up (v0.18.11)"; untouchable for the first 30, `MoonKnightDamage`); `MoonKnightSuit.suitUp` stows the worn armour in `MoonKnightState.storedArmor`.
   H again (or death / revoke) strips the suit and hands the armour back into the slots (on death before vanilla drops, so
   keepInventory rules apply to the player's own gear).
 - **Cape:** `client/moonknight/MoonKnightCapeLayer` -- 20 px long, with a hood flap. Since v0.18.11 it hangs as simulated cloth
@@ -161,7 +161,7 @@ rebirth ticks. Both are in the Superheroes creative tab.
 
 ## Phase 8 (v0.13.20)
 
-- The suit materialises one pixel at a time (the suit is equipped at the start of H and revealed with `SymbioteDissolve` over the transformation clock -- `client/moonknight/MoonKnightReveal`; H again dissolves it before it is stripped).
+- v0.18.11: the suit wraps on from his back (see "The suit-up (v0.18.11)"); it used to materialise one pixel at a time.
 - Screenshot-checked in the dev client: suit, cape (idle / shroud / glide), pixel reveal + dissolve, Temple exterior / hall / oculus, darts, truncheon, staff spin, Moonbeam, the Eye of Khonshu skull. Harness kept at `scratchpad/MkDebugHarness.java.txt`.
 - Not verified: real multiplayer, glide feel under lag, the radial picker and Scholar's Sight outlines in play, natural temple generation in a desert.
 
@@ -198,11 +198,10 @@ Dart damage 5 -> 15 (cooldown stays 20 = 1 s). Grapple range 24 x power -> a fla
   goes the moment the suit comes off).
 - Every hit x0.8 (`MoonKnightDamage.incomingFactor`), stacking with the Cape Block (x0.7) and Steven (melee x0.85).
 - Auto suit-up (`MoonKnightTransform.autoSuit`, from `AFTER_DAMAGE`): an unsuited pact-holder hit for more than 10 in
-  one hit **or** left under 8 HP starts the normal 1.5 s suit-up (invulnerable while it forms). The user wrote "more
+  one hit **or** left under 8 HP starts the suit-up at double speed (30 ticks, invulnerable throughout). The user wrote "more
   than 10 damage and below 4 hearts"; either condition triggers (`callsTheSuit`). The hit size is the hit's base
   damage (before armour). Not within 3 s (`AUTO_SUIT_GRACE_TICKS`) of taking it off with H, so it can still come off.
-- Suit up and suit down both take exactly 30 ticks; `MoonKnightReveal` maps the pixel reveal / dissolve onto the whole
-  30 (the v0.13.20 reveal finished 4 ticks early and the dissolve took 10).
+- Suit up takes 60 ticks and suit down 40 (v0.18.11; both were 30). See "The suit-up (v0.18.11)".
 
 **Three alter suits.** `scratchpad/gen_moonknight_alters.js` converts the user's `moonknightmarc.bbmodel`,
 `moonknightsteven.bbmodel` (Mr. Knight) and `moonknightJake.bbmodel`. The script checks the three rigs are identical
@@ -215,8 +214,7 @@ Steven crisp white without crescents, Jake charcoal with pale crescents.
 
 **Alter swap rematerialise.** `MoonKnightAction.swapFrom / swapStart` (synced; set by `MoonKnightAnim.markSwap` on a
 switch, a Fracture and a Fracture ending). For `ALTER_SWAP_TICKS` (30) the armour renderer draws
-`client/moonknight/MoonKnightSuitSwap`'s composite texture: 32 frames per (old, new) pair, each taking a few more
-pixels from the new suit (the same chest -> limbs -> head random sweep as the H reveal). One shared geometry means no
+`client/moonknight/MoonKnightSuitForm`'s texture for the pair: the new suit forms over the old one in the new alter's own order. One shared geometry means no
 second, z-fighting pass. The cape changes over halfway through.
 
 **Cape Glide rework.** Server: `MoonKnightCape.tickGlide` -- airborne 3+ ticks with Sneak held starts it; releasing
@@ -383,3 +381,25 @@ refund (+20 Vengeance, 3 hearts) is gone; the target dying just ends it.
 Not verified in a real client: the HUD sun / moon icons and kick label layout, the lock-on ring, the capeless Steven
 render and swap, how the locked fan darts look in flight, the step assist feel, the Eye's strike cadence in a big fight.
 
+
+## The suit-up (v0.18.11)
+
+User: "start from the back, bandages need to fold around the players body from the back and then the second layer materialises over the
+body and then the cape and the hood materialises last". The hood is the painted outer head layer, not a model.
+
+- **One clock.** `MoonKnightAction.sceneStart / sceneFrom / sceneRate` (synced, not saved); `MoonKnightTransform.scene` turns it into
+  0..60 for everyone. Rate 1 for H, 2 (`TRANSFORM_HURRY`) when the suit answers a hit or he is hurt while it forms, -1.5 coming off
+  (60 in `UNTRANSFORM_TICKS` = 40). Everything drawn, posed or heard is a function of that number, so it runs backwards as it is.
+- **Untouchable** for the first `TRANSFORM_INVULNERABLE_TICKS` (30) only. He can walk. The armour is stowed at the first tick and handed
+  back at the last, as before.
+- **When** (`client/moonknight/MoonKnightWeave`): by body part, height and how far round from the spine a spot is. A pixel of the suit
+  shows only once a wrap has passed over it. Marc: strips 0-28, outer layer 29.5-43, cape and hood 42-55, eyes and crescent moon last.
+- **What** : `MoonKnightSuitForm` (the suit's texture for the moment, moonlit at the forming edge, gold catching light), `MoonKnightWrap`
+  (render layer: the strips, loose ends, settling plates, eyes, moon), `MoonKnightPose` (his body), `MoonKnightSounds` (server, on the
+  beat, both ways). Strips are geometry, not particles, so they show on every particle setting.
+- **Thin wraps** (user: "Make the wraps thinner please"): Marc's strips are 1.3 px wide, 0.74 px apart, 0.35 px off the skin, with
+  tapering tails. Past 18 blocks (`FAR`) half as many are drawn, wider. 13 people wrapping at once: about 45 fps on the test client,
+  39 with all of them simply wearing the suit.
+- **His own view**: `MoonKnightPose.ownArms` raises both forearms to be wrapped and sleeved; `MoonKnightWrapHud` draws strips along the
+  top and bottom of the screen while his face is wrapped. Never black.
+- **Steven**: white threads weave the suit, jacket, buttons, tie and cuffs, mask last, no cape. **Jake**: dark ribbons that snap on.

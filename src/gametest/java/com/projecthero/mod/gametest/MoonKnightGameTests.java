@@ -171,17 +171,20 @@ public class MoonKnightGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	/** Phase 2: H wraps the suit on over 1.5 s, untouchable while it forms. */
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	/** Phase 2: H wraps the suit on (v0.18.11: 60 ticks, untouchable for the first 30), and H again unwraps it in 40. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
 	public void transformationTakesAMomentAndIsInvulnerable(GameTestHelper helper) {
 		ServerPlayer p = knight(helper);
 		com.projecthero.mod.moonknight.MoonKnightTransform.toggle(p);
 		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightTransform.isTransforming(p), "the bandages start");
 		helper.assertFalse(MoonKnight.isTransformed(p), "not suited yet");
-		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightSuit.wearing(p), "the suit is already on, materialising pixel by pixel");
+		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightSuit.wearing(p), "the suit is already on, under the bandages");
+		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightTransform.untouchable(p), "untouchable as it starts");
+		var scene = com.projecthero.mod.moonknight.MoonKnightAnim.action(p);
+		helper.assertTrue(scene.sceneRate == 1f && scene.sceneFrom == 0f, "at the normal pace, from the start (" + scene.sceneRate + ")");
 		helper.onEachTick(() -> com.projecthero.mod.moonknight.MoonKnightTransform.tick(p));
 		helper.runAfterDelay(com.projecthero.mod.moonknight.MoonKnightConfig.TRANSFORM_TICKS + 5, () -> {
-			helper.assertTrue(MoonKnight.isTransformed(p), "suited after 1.5 s");
+			helper.assertTrue(MoonKnight.isTransformed(p), "suited once it has run through");
 			helper.assertFalse(com.projecthero.mod.moonknight.MoonKnightTransform.isTransforming(p), "and the wrap has ended");
 			// past the H anti-spam window
 			com.projecthero.mod.moonknight.data.MoonKnightState st = MoonKnight.state(p).copy();
@@ -189,7 +192,8 @@ public class MoonKnightGameTests implements FabricGameTest {
 			p.setAttached(com.projecthero.mod.attachment.ModAttachments.MOON_KNIGHT_STATE, st);
 			com.projecthero.mod.moonknight.MoonKnightTransform.toggle(p);
 			helper.assertFalse(MoonKnight.isTransformed(p), "H again: abilities off at once");
-			helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightSuit.wearing(p), "while the suit dissolves away");
+			helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightSuit.wearing(p), "while it unwraps");
+			helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightAnim.action(p).sceneRate == -1.5f, "the scene runs backwards, 60 in 40 ticks");
 			helper.runAfterDelay(com.projecthero.mod.moonknight.MoonKnightConfig.UNTRANSFORM_TICKS + 3, () -> {
 				helper.assertFalse(com.projecthero.mod.moonknight.MoonKnightSuit.wearing(p), "and then it is gone");
 				helper.succeed();
@@ -235,7 +239,9 @@ public class MoonKnightGameTests implements FabricGameTest {
 		helper.assertFalse(com.projecthero.mod.moonknight.MoonKnightTransform.autoSuit(p, 4.0f), "a light hit: nothing");
 		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightTransform.autoSuit(p, 11.0f), "a big hit: the suit answers");
 		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightTransform.isTransforming(p),
-				"the normal 1.5 s suit-up (invulnerable) has started");
+				"the suit-up has started");
+		helper.assertTrue(com.projecthero.mod.moonknight.MoonKnightAnim.action(p).sceneRate == MoonKnightConfig.TRANSFORM_HURRY,
+				"at double speed: untouchable all the way through");
 		helper.assertFalse(com.projecthero.mod.moonknight.MoonKnightTransform.autoSuit(p, 11.0f), "not twice");
 
 		ServerPlayer q = knight(helper);

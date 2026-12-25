@@ -80,8 +80,8 @@ public final class MoonKnightDamage {
 		}
 		float factor = 1.0f;
 		if (victim instanceof ServerPlayer player && MoonKnight.hasPower(player)) {
-			if (MoonKnightTransform.isTransforming(player)) {
-				return false; // the suit is forming: untouchable
+			if (MoonKnightTransform.untouchable(player)) {
+				return false; // the suit has begun to form
 			}
 			if (MoonKnight.isTransformed(player)) {
 				if (source.is(DamageTypeTags.IS_FALL) && MoonKnightCape.negatesFall(player)) {
