@@ -37,6 +37,9 @@ import net.minecraft.world.entity.player.Player;
  * {@code IronManHighlightPrivacyGameTests} pins all of this down.
  */
 public final class IronManHighlight {
+	/** v0.18.11: is this one of the animals in a suit? Set by the client, which alone knows; those are never outlined. */
+	public static java.util.function.Predicate<Entity> armouredPet = e -> false;
+
 	private IronManHighlight() {
 	}
 
@@ -103,6 +106,9 @@ public final class IronManHighlight {
 			return false;
 		}
 		if (!(viewer.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem helmet)) {
+			return false;
+		}
+		if (target.level().isClientSide() && armouredPet.test(target)) {
 			return false;
 		}
 		// v0.15.15, explicit user request: on a Stark Gantry the highlight goes dark with the FACEPLATE (lifted off first when

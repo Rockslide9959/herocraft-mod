@@ -177,6 +177,12 @@ public final class PetFlightClient {
 		l.drawn = pet.level().getGameTime();
 	}
 
+	/** Is the viewer sitting on {@code mount} and looking out of their own eyes, with a suit on it? */
+	public static boolean fromTheSaddle(AbstractHorse mount) {
+		Minecraft mc = Minecraft.getInstance();
+		return mount.level().isClientSide() && mc.player != null && mc.player.getVehicle() == mount && mc.options.getCameraType().isFirstPerson() && WolfArmorClient.on(mount) != null;
+	}
+
 	static boolean burning(LivingEntity pet) {
 		Look l = look(pet);
 		return l != null && l.thrust > 0.02f;

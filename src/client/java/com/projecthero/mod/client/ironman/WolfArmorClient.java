@@ -55,6 +55,7 @@ public final class WolfArmorClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
 		PetFlightClient.initialize();
+		com.projecthero.mod.ironman.IronManHighlight.armouredPet = e -> e instanceof LivingEntity pet && on(pet) != null;
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
 		WorldRenderEvents.AFTER_ENTITIES.register(DogClimbClient::render);
 	}

@@ -151,6 +151,13 @@ const HORSE = body({ name: 'horse', onSuit: 0.6, tex: 256, texels: 2, turned: []
 	box('HEAD', 'HELMET', 'jaw', [-2.4, 2.4], [-6.4, -5.5], [-6.2, -1.6]);
 	sides('HEAD', 'HELMET', 'cheek', [-4.0, -3.4], [-9.4, -5.9], [0.4, 4.2]);
 	sides('HEAD', 'HELMET', 'ear', [-2.85, -0.35], [-13.0, -11.3], [3.2, 4.1]);
+	// what its rider looks at: the back of the ears and of the neck, and a jointed guard over the mane
+	sides('HEAD', 'HELMET', 'earback', [-2.75, -0.4], [-13.05, -11.2], [4.85, 5.4], 'main');
+	box('HEAD', 'HELMET', 'helmback', [-3.4, 3.4], [-11.35, -5.75], [4.5, 5.45], 'main');
+	box('HEAD', 'COLLAR', 'neckback1', [-2.5, 2.5], [-5.6, -2.6], [4.7, 5.4], 'main');
+	box('HEAD', 'COLLAR', 'neckback3', [-2.5, 2.5], [-2.5, 0.4], [4.7, 5.4], 'main');
+	box('HEAD', 'COLLAR', 'neckback5', [-2.55, 2.55], [0.5, 5.2], [4.7, 5.45], 'main');
+	for (let i = 0; i < 6; i++) box('HEAD', 'COLLAR', 'neckguard' + (i + 1), i % 2 ? [-1.2, 1.2] : [-1.45, 1.45], [-11.5 + i * 2.8, -11.5 + (i + 1) * 2.8 + (i % 2 ? 0 : 0.1)], [5.0, i % 2 ? 7.2 : 7.5], i % 2 ? 'dark' : 'trim');
 	box('HEAD', 'FACE', 'face', [-3.65, 3.65], [-11.7, -8.3], [-3.0, -0.8]);
 	box('HEAD', 'FACE', 'snout', [-2.45, 2.45], [-11.45, -7.6], [-6.1, -2.8]);
 	box('HEAD', 'COLLAR', 'collar', [-2.75, 2.75], [3.0, 5.4], [-2.7, 5.2]);
