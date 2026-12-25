@@ -71,6 +71,14 @@ public final class IronManTargetScanner {
 		return "mark_2".equals(suit.id()) ? 25.0 : 100.0;
 	}
 
+	private static Rect card;
+	private static long cardAt;
+
+	/** Where the target panel is on screen right now, or null (the J.A.R.V.I.S. line keeps clear of it). */
+	public static Rect cardOnScreen() {
+		return card != null && System.currentTimeMillis() - cardAt < 150L ? card : null;
+	}
+
 	public static LivingEntity lockTarget() {
 		Minecraft mc = Minecraft.getInstance();
 		if (lockId < 0 || mc.level == null) {
@@ -216,6 +224,8 @@ public final class IronManTargetScanner {
 		}
 		int h = 4 + 10 + 10 + 8 + 13 + reasons.size() * 9 + (power.isEmpty() ? 0 : 3 + power.size() * 9) + 3;
 		Rect card = IronManUiLayout.targetCard(g.guiWidth(), g.guiHeight(), w, h);
+		IronManTargetScanner.card = card;
+		cardAt = System.currentTimeMillis();
 		int x = card.x();
 		int y = card.y();
 
