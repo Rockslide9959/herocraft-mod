@@ -161,9 +161,13 @@ For scale: a Kryptonian's solar flare is 120 every 90 s. Judgement Day is 117 wi
 User: "add a chain model thats wrapped around his torso and make him grab it when he uses his chains moves and make it stay in his hands for a
 bit after using them and after 3 seconds he wraps it back around his body".
 
-- **Worn**: over his off shoulder, across the chest and twice round him, the loose end swinging at his chain hand's hip. Every form has it,
-  because the human has the chain moves too: cold iron as a human, glowing embers and small flames as either Spirit, blue in blue fire. It
-  heats up over the change and goes cold on the way back. A human's chestplate covers it.
+- **Worn**: over his off shoulder, across the chest and twice round him, the loose end swinging at his chain hand's hip. Glowing embers and
+  small flames, blue in blue fire.
+- **Only the Spirits have it** (user: "players with the ghost rider powers shouldnt have the chains when not transformed").
+  `GhostRiderChainWear.there` says how much of it exists: it forges itself round him over ticks 40-88 of the change (from the loops to the
+  loose end, its end white hot) and burns away the same way over ticks 6-42 of turning back, in his hand if that is where it is. A human has 0:
+  `onSave` never takes the chain for him, so nothing is drawn, posed or simulated, and `GhostRiderChain.rattle` leaves its sounds out. His
+  chain **moves still work** at 60% as before, only without a chain to see. Judgement Day's ground chains are not his and stay.
 - **Thickness** (user: "make the chains much thinner please, its way to thick right now"): every link is 40% of what it first was,
   1.1 pixels wide, with small flames to match, in `ChainMesh`. Worn links lie flat and edge-on by turns, set down on the surface of his
   leather or jacket (`GhostRiderWornChain.lay`). Past 14 blocks links grow with the distance, so there are fewer and they do not flicker.

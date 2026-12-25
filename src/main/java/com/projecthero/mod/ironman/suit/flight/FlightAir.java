@@ -201,14 +201,13 @@ final class FlightAir {
 		return t != Integer.MIN_VALUE && p.y >= t;
 	}
 
-	/** The block a part may smash at this cell: leaves or glass. */
+	/** Is there something in this cell a part may break, or a shut door it may open ({@link SoftBlocks})? */
 	boolean brittle(int x, int y, int z) {
 		LevelChunk c = chunk(x >> 4, z >> 4);
 		if (c == null) {
 			return false;
 		}
-		byte k = WorldSnapshot.kindOf(c.getBlockState(at.set(x, y, z)));
-		return k == WorldSnapshot.K_LEAF || k == WorldSnapshot.K_GLASS;
+		return WorldSnapshot.special(c.getBlockState(at.set(x, y, z))) != 0;
 	}
 
 	boolean inWater(Vec3 p) {

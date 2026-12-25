@@ -236,7 +236,7 @@ public class IronManSentryEntity extends Entity {
 	public static final double STEP_SNAP = 0.8;
 	/** Step-in only starts from within this distance of the suit. */
 	public static final double STEP_REACH = 5.0;
-	/** A called suit and a Defensive rescue land this far BEHIND their owner, facing their way, already opening (v0.18.11). */
+	/** A Defensive rescue lands this far BEHIND its owner, facing their way, already opening (v0.18.11); a called suit: {@link SentryCallSide}. */
 	public static final double LAND_BEHIND = 1.3;
 	/** v0.15.15: Follow drains this share of the suit's capacity a second... */
 	public static final float FOLLOW_DRAIN_PER_SEC = 0.01f;
@@ -392,6 +392,8 @@ public class IronManSentryEntity extends Entity {
 	private boolean catchRush;
 	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
 	private boolean calledIn;
+	/** v0.18.11: which side of its owner a called suit comes down on, and so which of its own sides opens. */
+	private SentryCallSide callSide = new SentryCallSide();
 	private int calledMode;
 	/** v0.18.11 Era III: it ran dry -- dark until its reactor is back to {@code EraThree.WAKE_AT}. */
 	private boolean asleep;
@@ -941,6 +943,7 @@ public class IronManSentryEntity extends Entity {
 	public void callTo(ServerPlayer owner, float cost) {
 		charge(-IronManEnergy.capacity(suitId()) * cost);
 		calledIn = true;
+		callSide = new SentryCallSide();
 		calledMode = mode();
 		command = null;
 		returning = false;
@@ -1024,6 +1027,9 @@ public class IronManSentryEntity extends Entity {
 	public void setOpen(boolean open) {
 		if (open && !isOpen()) {
 			getEntityData().set(BACK, false); // the front, unless its owner is about to walk in from behind (beginStepIn)
+		}
+		if (open && isInvisible()) {
+			setInvisible(false); // a cloaked Mk XII shows itself as it opens, or its owner shows through its plates until it is on
 		}
 		getEntityData().set(OPEN, open);
 	}
@@ -1644,7 +1650,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/** The owner if they are online, alive and in this dimension (found by level so mock players count), else null. */
-	private ServerPlayer owner(ServerLevel level) {
+	ServerPlayer owner(ServerLevel level) {
 		if (ownerId == null) {
 			return null;
 		}
@@ -2285,7 +2291,7 @@ public class IronManSentryEntity extends Entity {
 		setDeltaMovement(Vec3.ZERO);
 		sealing = -1;
 		if (!hulkbuster()) {
-			stepInDist = behind ? STEP_FRONT : turnToRoom((ServerLevel) level(), owner, STEP_FRONT);
+			stepInDist = behind ? stepBehind(owner) : turnToRoom((ServerLevel) level(), owner, STEP_FRONT);
 		}
 		boolean shut = !isOpen();
 		setOpen(true);
@@ -2305,6 +2311,16 @@ public class IronManSentryEntity extends Entity {
 		} else if (shut) {
 			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
 		}
+	}
+
+	/** v0.18.11: how far behind it they walk in from: {@link #STEP_FRONT}, or from where they stand when there is no room for that. */
+	private double stepBehind(ServerPlayer owner) {
+		if (roomAt((ServerLevel) level(), owner, true)) {
+			return STEP_FRONT;
+		}
+		Vec3 off = position().subtract(owner.position()).multiply(1, 0, 1);
+		double along = off.dot(forward());
+		return off.lengthSqr() - along * along < 0.25 ? Mth.clamp(along, 0.0, STEP_FRONT) : 0.0;
 	}
 
 	/** The spot the owner gets into the suit from: in front of its open front, or behind its open back (v0.18.11); the Hulkbuster: behind its open back. */
@@ -3572,7 +3588,11 @@ public class IronManSentryEntity extends Entity {
 	public Vec3 landingSpot(ServerLevel level, ServerPlayer owner) {
 		Vec3 fwd = Vec3.directionFromRotation(0f, owner.getYRot());
 		Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
-		if (calledIn) { // v0.18.11: a suit they are about to step back into comes down behind them, else beside, else in front
+		if (calledIn) { // v0.18.11: on the side of them it comes from (SentryCallSide); with no level ground there, wherever there is any
+			Vec3 at = callSide.spot(owner.position(), tries -> groundNear(level, owner, tries));
+			if (at != null) {
+				return at;
+			}
 			Vec3 b = groundNear(level, owner, new Vec3[] { fwd.scale(-LAND_BEHIND), fwd.scale(-1.0), right.scale(1.3).add(fwd.scale(-0.8)),
 					right.scale(-1.3).add(fwd.scale(-0.8)), right.scale(1.5), right.scale(-1.5), fwd.scale(1.4) });
 			return b != null ? b : owner.position();
@@ -3680,7 +3700,13 @@ public class IronManSentryEntity extends Entity {
 	/** v0.18.11: one tick of the real flight: round, over and through whatever is in the way, never through a block. */
 	private void flyHere(ServerLevel level, ServerPlayer owner) {
 		double dist = distanceTo(owner);
+		if (calledIn) {
+			callSide.watch(position(), owner.position(), owner.getYRot());
+		}
 		Vec3 spot = dist < 24 ? landingSpot(level, owner) : null;
+		if (calledIn && dist < SentryCallSide.SETTLE) {
+			callSide.settle();
+		}
 		boolean there = flight.tickWhole(owner, spot);
 		Vec3 to = flight.feet(), v = to.subtract(position());
 		flying = true;
@@ -3690,14 +3716,18 @@ public class IronManSentryEntity extends Entity {
 		outOfTheFloor();
 		float yaw = getYRot();
 		if (dist < 5) {
-			yaw = calledIn ? owner.getYRot() : (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
+			yaw = calledIn ? callSide.yaw() : (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
 		} else if (v.horizontalDistanceSqr() > 0.0025) {
 			yaw = (float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f;
 		}
 		setYRot(Mth.approachDegrees(getYRot(), yaw, 25f));
 		setYHeadRot(getYRot());
-		if (calledIn && dist < 5.0 && !isOpen()) {
-			setOpen(true); // it comes down behind them already opening
+		if (calledIn && dist < SentryCallSide.SETTLE) {
+			if (!isOpen()) {
+				setOpen(true); // it comes down already opening: its back in front of them, its front behind them
+				getEntityData().set(BACK, callSide.front());
+			}
+			there &= callSide.turned(getYRot()); // round first, then down
 		}
 		if (tickCount % 20 == 0) {
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, 1.0f);
@@ -3749,9 +3779,9 @@ public class IronManSentryEntity extends Entity {
 			setPhase(PHASE_IDLE);
 			IronManSounds.play(this, IronManSounds.POD_LAND, 0.5f, 1.3f);
 			if (owner != null && canWrap(owner)) {
-				setYRot(owner.getYRot());
-				setYHeadRot(owner.getYRot());
-				beginStepIn(owner);
+				setYRot(callSide.yaw());
+				setYHeadRot(callSide.yaw());
+				beginStepIn(owner, callSide.front());
 			} else {
 				setOpen(false);
 			}

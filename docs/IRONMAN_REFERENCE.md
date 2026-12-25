@@ -5274,14 +5274,21 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
-  Out is always the front, and a called suit, a rescue, a mid-air catch and a lent suit always open at the front.
-* **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
+  Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
+* **Called with H** (user: "if the suit is in front of you it opens up in the bsck and equips that way but if its behind you it opens up in
+  front and equips that way"; `entity/SentryCallSide`): in front of its owner it comes down 1.3 blocks ahead with its back to them, the back
+  opens and they walk forward in; behind them, 1.3 blocks back, the front opens and they step back in. Both ways it faces the way they looked.
+  The side is where the suit really is as it flies in, against their look; from the side the nearer one, the back when exactly level. Inside
+  5 blocks side and facing are settled (looking round changes nothing), it turns round and opens, and it only touches down once turned. No level
+  ground on that side: the other one. Not for the Hulkbusters, nor for parts flown with Micro-Repeaters.
+  A cloaked Mk XII uncloaks as it opens (`setOpen`), so its owner never shows through its plates.
+* **Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
 * **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
 * **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
   `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
 
-**Tests:** `IronManFrontEntryGameTests`, `IronManBackEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+**Tests:** `IronManFrontEntryGameTests` (calls too), `IronManBackEntryGameTests`. Call films: `docs/screenshots/v0.18.11/call_side/`, harness `scratchpad/v01811/callside/`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
 
 ### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
 
@@ -5478,8 +5485,14 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   is the suit's feet, so there is no extra traffic. The screen (`MicroRepeaterClient.drawLeft`) draws the rest of the suit with its lean, its recoil
   and the dark frame inside; a part leaves from exactly where it was drawn (`SuitFlightClient.drawnOn`).
 - **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
-  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
-  (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
+  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Closed doors, walls
+  and lava are never a way.
+- **Soft blocks, only if they have to** (user): an open way always wins, however long. Only when the search has ended without one (`FlightPlanner.noWay`, Kind `DIG`; again every 5 s while they
+  wait) is the same land copied once more with `WorldSnapshot.dig`, where a block of the tag `projecthero:suit_can_break` is a cell to break (4 x `PathSearch.DIG_COST`) and a door, trapdoor or gate a
+  hand can open one to open (1 x). `DIG_MOST` = six blocks and a door or two. `SoftBlocks` holds the rules: no block entity, not unbreakable, no water or lava touching it, no more than 6 falling
+  blocks over it (those go first, from the top), never the ground under the player. `SoftBlocks.clear(level, player, pos, through)` is the one place that breaks: mobGriefing, the ability terrain setting,
+  `GeoTerrain.canEdit` and `PlayerBlockBreakEvents.BEFORE` (dungeons, cities) all have to allow it, else they wait outside; drops as with Silk Touch. `FlightDoors` shuts what was opened once every part is
+  through, and parts beside one back off before it swings (`clearOfTheSwing`). The chest or a boot goes first (`SuitFlight.waitForRam`). `sealed` (the refusal at the press) counts a soft way out as a way.
   Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
   after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
   Log-out: Fabric fires `ServerPlayConnectionEvents.DISCONNECT` on the NETWORK thread, so a hand-over there can race the server tick or the save (it made a fifth piece); `MicroRepeaterCall.loggedOut` runs on the
@@ -5488,7 +5501,11 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   (`keepLimit`, up to 6 M cells) until it knows a way round -- flying to the nearest dead end each time sent a suit back and forth for ever. Within 150 blocks the player's side is asked first.
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
   moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
-- **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **No way in**: the parts wait at the best opening found (the fewest walls: a shut door before a roof. When the way behind a door runs on past the land looked at, `breach` looks further before it settles for the roof, or they waited over the player's head and flew all the way back once it opened) and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **Long closed tunnels, doors that open and shut**: a search from the suit's end never ends at unknown land beside the way it came (`FlightPlanner.been`; that
+  sent suits back and forth for ever), so they stop at whatever is shut and take a short fresh look every half second (`fruitless`), moving up one door at a
+  time. Between two shut doors they wait (`neverGotOut` = really shut in where the suit stood). A part left behind a door waits up to 60 s for it (`cutOff`).
+  Checked on the closed 2,000-block course: `server.js run 81:1:1:course,0,1200` (parts) and `82:1:1:course,1,1200` (whole suit).
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.
 - **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow
@@ -5678,7 +5695,7 @@ be crafted by hand; every part recipe still works by hand.
 * **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and
   the suit picker on top (arrows and wheel step through every suit; its name opens the list with the era tabs, stat bars and what unlocks a suit);
   the assembly line (`FabricationPlan.line`: the parts in the order the machine makes them, the pieces between them for a whole suit, the last piece
-  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons with a tick when built; the whole suit in 3D (the
+  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons (no job: a check = built before; during a job of this suit: a turning ring on the piece in work, orange and still while it waits, a check only on pieces this job finished, nothing on the rest); the whole suit in 3D (the
   chosen piece lit, unbuilt ones as blueprints, the one in work filling in: its parts are the first half, putting it together the second); the
   materials in two columns, missing first; Fill and the main button, which names what is missing; tray / Left over tabs, blueprint, four outputs,
   inventory. While a job runs the line always shows the job, whatever is being browsed. Short material names are `stark_workbench.short.<item>`, where

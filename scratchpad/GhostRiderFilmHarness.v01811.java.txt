@@ -531,6 +531,7 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 				n.formChangeAt = 0L;
 				n.animId = 0;
 				n.bonded = true;
+				n.clearChain();
 				p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, n);
 				p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, cam == null ? 12f : 0f);
 			});
@@ -562,6 +563,12 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		}
 	}
 
+	/** In so many game ticks, on the server. */
+	private static void later(int ticks, Consumer<ServerPlayer> fn) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> at(inWorldTicks - 120 + ticks, () -> server(mc, fn)));
+	}
+
 	private static void changes(Minecraft mc) {
 		smooth = !"no".equals(System.getProperty("grsmooth"));
 		at(100, () -> server(mc, p -> p.server.tickRateManager().setTickRate(8f)));
@@ -576,6 +583,38 @@ public final class GhostRiderFilmHarness implements ClientModInitializer {
 		});
 		double[] front = { 0.35, 1.35, 3.1 }, quarter = { 2.1, 1.75, 2.3 }, side = { 3.0, 1.3, 0.1 }, back = { -0.7, 1.7, -3.0 }, face = { 0.35, 1.7, 1.55 }, far = { 2.6, 2.2, 5.2 };
 		Consumer<ServerPlayer> full = p -> GhostRider.transform(p, false), half = p -> GhostRider.transform(p, true);
+		Consumer<ServerPlayer> none = p -> {
+		};
+		double[] near = { 0.35, 1.35, 2.2 }, behind = { -0.35, 1.35, -2.2 };
+		change(mc, "human_front", near, 1.05, false, true, 0, 12, none);
+		change(mc, "human_back", behind, 1.05, false, true, 0, 12, none);
+		change(mc, "human_lash", quarter, 1.05, false, true, 0, 40, p -> {
+			key(p, R, true);
+			key(p, R, false);
+		});
+		change(mc, "human_lash_fp", null, 0, false, true, 0, 40, p -> {
+			key(p, R, true);
+			key(p, R, false);
+		});
+		change(mc, "human_inventory", near, 1.05, false, true, 0, 12, p -> mc.execute(() -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player))));
+		at(cursor, () -> mc.setScreen(null));
+		change(mc, "spirit_front", near, 1.05, false, false, 2, 12, none);
+		change(mc, "spirit_back", behind, 1.05, false, false, 2, 12, none);
+		change(mc, "chain_on_front", near, 1.05, false, false, 0, 150, full);
+		change(mc, "chain_on_back", behind, 1.05, false, false, 0, 150, full);
+		change(mc, "chain_off_front", near, 1.05, false, false, 2, 56, GhostRider::revert);
+		change(mc, "chain_off_back", behind, 1.05, false, false, 2, 56, GhostRider::revert);
+		change(mc, "chain_off_half", near, 1.05, false, true, 1, 56, GhostRider::revert);
+		// turned back with the chain still in his hand, and H again while it is going
+		change(mc, "chain_off_hand", quarter, 1.05, false, false, 2, 90, p -> {
+			key(p, R, true);
+			key(p, R, false);
+			later(28, GhostRider::revert);
+		});
+		change(mc, "chain_off_on", near, 1.05, false, false, 2, 90, p -> {
+			GhostRider.revert(p);
+			later(22, q -> GhostRider.transform(q, false));
+		});
 		change(mc, "skin_front", front, 0.95, false, false, 2, 24, p -> {
 		});
 		change(mc, "skin_quarter", quarter, 0.95, false, true, 2, 24, p -> {
