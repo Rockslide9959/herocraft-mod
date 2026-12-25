@@ -191,7 +191,7 @@ public final class EraOneMk5Stealth {
 	}
 
 	/** Run {@code r} with the ambush x2 switched off (the Takedown has its own x2; the Phantom Strike never stacks it). */
-	static void withoutAmbush(Runnable r) {
+	public static void withoutAmbush(Runnable r) {
 		boolean was = NO_AMBUSH.get();
 		NO_AMBUSH.set(true);
 		try {

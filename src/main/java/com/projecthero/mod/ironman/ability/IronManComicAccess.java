@@ -83,6 +83,11 @@ public final class IronManComicAccess {
 		return IronManComicFx.beam(p, from, dir, range, width, pierce, kind, damage, knock);
 	}
 
+	/** v0.18.11: draws a beam payload for everyone near it (kinds: {@code IronManAbilityVisuals}); hits nothing. */
+	public static void drawBeam(ServerPlayer p, Vec3 from, Vec3 to, int kind) {
+		IronManAbilities.broadcastBeam(p, from, to, kind);
+	}
+
 	public static LivingEntity repulsor(ServerPlayer p, float damage, double range, int kind) {
 		return IronManComicFx.repulsor(p, damage, range, kind);
 	}
