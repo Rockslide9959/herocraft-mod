@@ -153,6 +153,11 @@ public final class PetArmourFilm implements ClientModInitializer {
 			tag.put("Trusted", l);
 			fox.readAdditionalSaveData(tag);
 		}
+		if (e instanceof net.minecraft.world.entity.animal.Ocelot o) {
+			net.minecraft.nbt.CompoundTag tag = o.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+			tag.putBoolean("Trusting", true);
+			o.readAdditionalSaveData(tag);
+		}
 		if (e instanceof net.minecraft.world.entity.animal.axolotl.Axolotl || e instanceof net.minecraft.world.entity.animal.Ocelot) {
 			e.setAttached(com.projecthero.mod.attachment.ModAttachments.PET_KEEPER, p.getUUID());
 		}

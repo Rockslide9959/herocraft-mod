@@ -14,7 +14,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -427,6 +426,9 @@ final class SentryPet {
 		if (pet instanceof Mob m) {
 			m.getNavigation().stop();
 		}
+		if (pet instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h && h.isEating()) {
+			h.setEating(false); // head up: the faceplate is on its way there
+		}
 		pet.setDeltaMovement(0.0, Math.min(0.0, pet.getDeltaMovement().y), 0.0);
 	}
 
@@ -464,12 +466,9 @@ final class SentryPet {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + pet.getBbHeight() * 0.6, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
 	}
 
-	/** The wolf's own shake, as after a swim; any other pet has something to say about it. */
+	/** A word about it from the pet; not from a dog, and no shaking itself dry either (the user didn't want that). */
 	private static void shake(ServerLevel level, LivingEntity pet) {
-		if (pet instanceof Wolf) {
-			level.broadcastEntityEvent(pet, (byte) 8);
-			level.playSound(null, pet.getX(), pet.getY(), pet.getZ(), SoundEvents.WOLF_SHAKE, SoundSource.NEUTRAL, 0.5f, 1.0f);
-		} else if (pet instanceof Mob m) {
+		if (!(pet instanceof Wolf) && pet instanceof Mob m) {
 			m.playAmbientSound();
 		}
 	}
