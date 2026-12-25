@@ -4,6 +4,7 @@ import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.flight.SuitFlight;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
@@ -57,6 +58,10 @@ final class SentryTrip {
 			if (flight == null) {
 				shut++;
 				return false;
+			}
+			ServerPlayer owner = suit.owner((ServerLevel) suit.level());
+			if (owner != null) {
+				flight.by(owner); // (theirs to open doors and break soft blocks with, whoever it goes to)
 			}
 		}
 		double dist = suit.distanceTo(to);

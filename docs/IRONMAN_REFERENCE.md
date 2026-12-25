@@ -5347,6 +5347,7 @@ whole suit, to somebody or to a place (a `Marker` that is in no world), on the c
 ticks it and drops it as soon as something else moves the suit. It is used for: over to a friend or a dog, back home, Follow and Legion Command when
 the owner is more than 48 blocks off or something is in the way (no teleport any more), Defense's rescue, the way back to its post, the way to and from
 an Airstrike's line, and home to a Suit Platform.
+- **No open way:** as a called suit it opens a door or breaks a few soft blocks, with its owner's rights (`SuitFlight.by`), whoever it goes to.
 - **No way in:** it waits as near as it can get. Synced `waitingOutside()`: the panel says "Waits: no way in" and the little suit at the screen's left
   edge is amber. To a friend or dog it waits until there is a way or it is called off (H onto you, Shift + H home). To a place it gives up after 10 s
   and stands guard where it is, with a line in the action bar.
