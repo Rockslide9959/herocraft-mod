@@ -1,4 +1,4 @@
-// node film.js <run dir> <A|B> <out base> <title> uncut|cut|stats     films and numbers of one run of the long course
+// node film.js <run dir> <A|B> <out base> <title> uncut|cut|show|stats     films and numbers of one run of the long course
 // A raw film frame is a third of a tick, so 60 frames a second is normal speed. Labels come from the run's own log.
 const {execFile}=require('child_process'),fs=require('fs'),path=require('path');
 const FF='C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe';
@@ -38,6 +38,25 @@ function plan(r,cut){
  out.push([arr,z,1]);
  return out.filter(q=>q[1]-q[0]>1).reduce((o,q)=>{const l=o[o.length-1];if(l&&l[2]===q[2])l[1]=q[1];else o.push(q.slice());return o},[]);
 }
+// show: normal speed where the pieces turn, climb, dodge or queue, fast where they fly straight; as much at normal speed as LEN seconds allow
+function show(r){
+ const a=r.H-20,z=(r.at(r.ev.suited)||r.T[r.T.length-1].t)+50,arr=(r.at(r.ev.first)||z)-+(process.env.ARRIVE||100),fast=+(process.env.FAST||6),LEN=+(process.env.LEN||110);
+ const X=r.T.filter(x=>x.t>=a&&x.t<arr),n=X.length,W=10,turn=new Float64Array(n);
+ for(let i=0;i<n;i++){const p=X[Math.max(0,i-W)].p,q=X[Math.min(n-1,i+W)].p,m=X[i].p;let c=0;
+  for(let k=0;k<m.length;k++){if(!p[k]||!q[k]||m[k].k||p[k].k||q[k].k)continue;const u=m[k].v.map((v,d)=>v-p[k].v[d]),w=q[k].v.map((v,d)=>v-m[k].v[d]),U=Math.hypot(...u),V=Math.hypot(...w);
+   turn[i]+=U<1||V<1?1:Math.acos(Math.max(-1,Math.min(1,u.reduce((o,v,d)=>o+v*w[d],0)/U/V)));c++}
+  if(c)turn[i]/=c}
+ const soft=turn.map((_,i)=>{let o=0,c=0;for(let k=Math.max(0,i-25);k<=Math.min(n-1,i+25);k++){o+=turn[k];c++}return o/c});
+ const make=lim=>{const f=Array.from(soft,v=>v<lim);for(let i=0;i<n&&X[i].t<r.H+80;i++)f[i]=false;
+  for(let k=0;k<r.sec.length;k++){const b=X.map((x,i)=>i).filter(i=>X[i].t>=r.sec[k]&&X[i].t<(r.sec[k+1]||arr));if(!b.length)continue;const top=b.reduce((o,i)=>soft[i]>soft[o]?i:o,b[0]);for(const i of b)if(Math.abs(i-top)<=40)f[i]=false}
+  const runs=()=>{const o=[];for(let i=0;i<n;i++){const l=o[o.length-1];if(l&&l[2]===f[i])l[1]=i;else o.push([i,i,f[i]])}return o};
+  for(const [i,j,q] of runs())if(!q&&j-i<40)f.fill(true,i,j+1);          // no flicker: normal speed lasts 2 s or more,
+  for(const [i,j,q] of runs())if(q&&j-i<20*fast)f.fill(false,i,j+1);      // fast lasts a second on the screen or more
+  const o=runs().map(([i,j,q])=>[i?X[i].t:a,j===n-1?arr:X[j+1].t,q?fast:1]);const l=o[o.length-1];if(l&&l[2]===1)l[1]=z;else o.push([arr,z,1]);return o};
+ let lo=0,hi=4,best=make(4);const len=o=>o.reduce((q,[i,j,v])=>q+(j-i)/20/v,0);
+ for(let q=0;q<24;q++){const m=(lo+hi)/2,o=make(m);if(len(o)>LEN)lo=m;else{hi=m;best=o}}
+ return best;
+}
 function label(r,job,t){
  if(!r.by)r.by=new Map(r.T.map(x=>[x.t,x]));let x=null;for(let q=0;q<12&&!x;q++)x=r.by.get(Math.floor(t)-q);
  const fin=r.at(r.ev.suited),best=Math.max(0,r.sec.filter(s=>s<=t).length-1);
@@ -48,14 +67,14 @@ async function main(){
  const [,,dir,job,out,title,mode]=process.argv,r=read(dir,job,mode==='plainstats');
  if(/stats/.test(mode)){console.log(r.E.join('\n'));console.log(stats(r).join('\n'));console.log('H -> suited',r.ev.suited?((r.at(r.ev.suited)-r.H)/20).toFixed(1)+' s':'never');return}
  const T=out+'_tmp';fs.mkdirSync(T,{recursive:true});fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf',T+'/f.ttf');
- const segs=plan(r,mode==='cut'),raw=path.resolve(dir,job+'_'+(process.env.VIEW||'main')+'_raw.mp4'),f0=r.first[process.env.VIEW||'main'];
+ const segs=mode==='show'?show(r):plan(r,mode==='cut'),raw=path.resolve(dir,job+'_'+(process.env.VIEW||'main')+'_raw.mp4'),f0=r.first[process.env.VIEW||'main'];
  const fin=r.at(r.ev.suited),parts=[];let last=null,dur=0;
  const jobs=segs.map(([a,b,sp],k)=>async()=>{
   const cmd=[],esc=s=>s.replace(/\\/g,'').replace(/'/g,'').replace(/:/g,'\\:').replace(/%/g,'');const stepT=Math.max(2,Math.round(2*sp));let state=null;
   for(let t=a;t<b;t+=stepT){const l=label(r,job,t),s1=l.name,s2=`${l.left} blocks left     ${l.time}`;const at=((t-a)/20/sp).toFixed(3);if(state!==s1+s2){cmd.push(`${at} drawtext@a reinit 'text=${esc(s1)}', drawtext@b reinit 'text=${esc(s2)}';`);state=s1+s2}}
   fs.writeFileSync(`${T}/c${k}.txt`,cmd.join('\n'));
   const d=(id,x,y,s,txt)=>`drawtext@${id}=fontfile=f.ttf:fontsize=${s}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=14:x=${x}:y=${y}:text='${esc(txt)}'`;
-  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60','scale=out_color_matrix=bt709',`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode==='cut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
+  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60','scale=out_color_matrix=bt709',`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode!=='uncut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
   const from=(a*3-f0)/60,len=(b-a)*3/60;dur+=len/sp;
   await run(['-ss',Math.max(0,from).toFixed(4),'-t',len.toFixed(4),'-i',raw,'-vf',vf,'-an','-c:v','h264_nvenc','-preset','p6','-rc','vbr','-cq',process.env.CQ||'24','-b:v','0','-maxrate',process.env.MAX||'9M','-bufsize','18M','-pix_fmt','yuv420p','-video_track_timescale','60000',`p${k}.mp4`],T);
  });
@@ -65,5 +84,5 @@ async function main(){
  await run(['-i',path.resolve(out+'.mp4'),'-vf',`fps=${(20/dur).toFixed(5)},scale=640:-2,tile=4x5:padding=4`,'-frames:v','1','-q:v','3',path.resolve(out+'_sheet.jpg')]);
  fs.rmSync(T,{recursive:true,force:true});console.log(out,(fs.statSync(out+'.mp4').size/1e6).toFixed(1)+' MB',dur.toFixed(1)+' s',JSON.stringify(segs.map(s=>[(s[0]-r.H)/20,(s[1]-r.H)/20,s[2]])));
 }
-module.exports={read,stats,plan,label,NAMES,mmss,run};
+module.exports={read,stats,plan,show,label,NAMES,mmss,run};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exit(1)});
