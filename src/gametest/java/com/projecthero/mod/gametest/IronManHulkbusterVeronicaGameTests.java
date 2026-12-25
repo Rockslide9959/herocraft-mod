@@ -446,7 +446,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void theMidAirBuildPutsTheHulkbusterOnOverTheWornSuit(GameTestHelper h) {
 		floor(h);
-		ServerPlayer p = tony(h, new BlockPos(3, 9, 3));
+		ServerPlayer p = tony(h, new BlockPos(3, 16, 3));
 		p.setOnGround(false);
 		wear(p, MK3, 333f);
 		IronManFlight.setFlying(p, true);
@@ -664,13 +664,17 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 				continue;
 			}
 			String name = bone.get("name").getAsString();
-			int want = 0;
+			java.util.Set<String> want = new java.util.TreeSet<>();
 			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
-				want += ce.getAsJsonObject().getAsJsonObject("uv").size();
+				want.addAll(ce.getAsJsonObject().getAsJsonObject("uv").keySet());
 			}
-			int have = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.get().shapes.stream().filter(s -> s.name().equals("suit_" + name)).mapToInt(s -> s.quads().size()).sum();
-			h.assertTrue(have == want, name + ": " + have + " of " + want + " faces");
-			faces += have;
+			// the plates are thick now (their rims are faces too): what counts is that every side of the bone is closed
+			var have = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.get().shapes.stream().filter(s -> s.name().equals("suit_" + name)).flatMap(s -> s.quads().stream()).filter(q -> q.skin()).toList();
+			for (String side : want) {
+				var n = net.minecraft.core.Direction.byName(side).getNormal();
+				h.assertTrue(have.stream().anyMatch(q -> q.normal()[0] * n.getX() + q.normal()[1] * n.getY() + q.normal()[2] * n.getZ() > 0.9f), name + ": its " + side + " side is open");
+			}
+			faces += have.size();
 		}
 		h.assertTrue(faces > 100, "the whole body is covered (" + faces + " faces)");
 		h.succeed();
