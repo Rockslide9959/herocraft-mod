@@ -13,7 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
  * <ul>
  *   <li>Only during a takeover, only once the mind is open (30 s in, or after a failed room's 20 s), only for the room he is in.</li>
  *   <li>A win counts only if the room ran at least {@link SentryConfig#ROOM_MIN_TICKS} on the server's clock and at least five lights
- *   were caught (a loose check: nobody honest wins faster). Three wins throw the Void out.</li>
+ *   were caught (a loose check: nobody honest wins faster). Each win takes a third of the Void's control for good (v0.18.11); three wins, or fewer with friends draining
+ *   the rest, throw it out.</li>
  *   <li>A loss sends him back a room and shuts the mind for 20 s more.</li>
  * </ul>
  */
@@ -40,6 +41,9 @@ public final class ShameRooms {
 		if (!r.won()) {
 			SentryState n = s.copy();
 			n.room = Math.max(0, s.room - 1);
+			if (n.room < s.room) { // v0.18.11: the lost room gives the Void its third back
+				n.grip = Math.min(VoidTakeover.ceiling(n.room), s.grip + SentryConfig.ROOM_CONTROL);
+			}
 			n.mindLockedUntil = now + SentryConfig.ROOM_FAIL_TICKS;
 			n.roomStartedAt = n.mindLockedUntil;
 			Sentry.save(p, n);
@@ -53,8 +57,9 @@ public final class ShameRooms {
 		SentryState n = s.copy();
 		n.room = s.room + 1;
 		n.roomStartedAt = now;
+		n.grip = Math.min(VoidTakeover.ceiling(n.room), Math.max(0f, s.grip - SentryConfig.ROOM_CONTROL)); // v0.18.11: a third of its control, for good
 		Sentry.save(p, n);
-		if (n.room >= SentryConfig.ROOMS) {
+		if (n.room >= SentryConfig.ROOMS || n.grip <= VoidTakeover.NO_CONTROL) {
 			VoidTakeover.end(p, VoidTakeover.End.WON);
 			return Result.WON;
 		}

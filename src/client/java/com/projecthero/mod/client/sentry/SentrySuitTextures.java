@@ -62,6 +62,9 @@ public final class SentrySuitTextures {
 	private static final List<ResourceLocation> DYNAMIC = new ArrayList<>();
 	private static final List<NativeImage> IMAGES = new ArrayList<>();
 	private static float[] order;
+	private static float[] formOrder;
+	/** v0.18.11: how many steps the suit of light forms in (one a tick). */
+	public static final int FORM_STEPS = com.projecthero.mod.sentry.SentryConfig.SUIT_FORM_TICKS;
 
 	private SentrySuitTextures() {
 	}
@@ -267,13 +270,144 @@ public final class SentrySuitTextures {
 		}
 		float[] o = new float[64 * 64];
 		java.util.Arrays.fill(o, 0.999f);
+		float[] dist = new float[64 * 64];
+		java.util.Arrays.fill(dist, -1f);
+		float[] top = { 0f };
+		texels((part, tx, ty, ox, oy, px, py, pz) -> {
+			// the heart: the front of the chest, a little left of centre
+			float dx = px - 0.5f, dy = py - 4f, dz = pz + 2f;
+			float dd = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+			dist[ty * 64 + tx] = dd;
+			dist[oy * 64 + ox] = dd + 0.6f; // the outer layer a breath after the base under it
+			top[0] = Math.max(top[0], dd + 0.6f);
+		});
+		float max = top[0];
+		for (int k = 0; k < o.length; k++) {
+			if (dist[k] >= 0f) {
+				o[k] = Math.min(0.999f, 0.75f * dist[k] / max + 0.25f * noise(k));
+			}
+		}
+		order = o;
+		return o;
+	}
+
+	private static float noise(int k) {
+		int x = k % 64, y = k / 64;
+		int hsh = (x * 374761393 + y * 668265263);
+		hsh = (hsh ^ (hsh >>> 13)) * 1274126177;
+		return ((hsh ^ (hsh >>> 16)) & 0xFFFF) / 65535f;
+	}
+
+	/**
+	 * v0.18.11: when the suit of light forms at a point of the body, 0..1: boots, legs, belt, chest, arms, collar, one after the other with a
+	 * little overlap; each piece has its own way of closing (up the leg, round the waist from the buckle, down the arm to the glove).
+	 * {@code part}: {@link SentrySuitUp#BOXES}; x y z in model pixels, body frame.
+	 */
+	static float formAt(int part, float x, float y, float z) {
+		return switch (part) {
+			case 0 -> {
+				if (y < 1.2f) {
+					yield 0.9f + 0.08f * Math.min(1f, Math.abs(x) / 4f);
+				}
+				if (y > 8.6f) {
+					yield 0.34f + 0.1f * (Math.min(1f, Math.abs(x) / 4f) * 0.5f + Math.min(1f, Math.max(0f, z + 2f) / 4f) * 0.5f);
+				}
+				yield 0.43f + 0.24f * (1f - (y - 1.2f) / 7.4f);
+			}
+			case 1, 2 -> 0.6f + 0.3f * Math.max(0f, Math.min(1f, y / 12f));
+			case 3, 4 -> y > 18.5f ? 0.16f * (1f - Math.min(1f, (y - 18.5f) / 5.5f)) : 0.14f + 0.22f * (1f - Math.max(0f, y - 12f) / 6.5f);
+			default -> 2f;
+		};
+	}
+
+	private static float[] formOrder() {
+		if (formOrder != null) {
+			return formOrder;
+		}
+		float[] o = new float[64 * 64];
+		java.util.Arrays.fill(o, 0.99f);
+		texels((part, tx, ty, ox, oy, px, py, pz) -> {
+			if (part >= 0) {
+				float at = formAt(part, px, py, pz);
+				o[ty * 64 + tx] = Math.min(0.985f, at + 0.03f * noise(ty * 64 + tx));
+				o[oy * 64 + ox] = Math.min(0.99f, at + 0.015f + 0.03f * noise(oy * 64 + ox));
+			}
+		});
+		formOrder = o;
+		return o;
+	}
+
+	/**
+	 * v0.18.11: the suit {@code k} of {@link #FORM_STEPS} steps into being made of light ({@code to}: which suit), {base, glow}. The base has only
+	 * the texels already there; the glow has a white-hot front that cools through gold (the Void: red) behind it, and a faint light on the bare
+	 * skin just ahead of it. Same cache as {@link #step}.
+	 */
+	static ResourceLocation[] form(Look to, boolean slim, int k) {
+		k = Math.max(0, Math.min(FORM_STEPS, k));
+		if (k == 0) {
+			return new ResourceLocation[2];
+		}
+		String key = "form>" + to + (slim ? "_slim_" : "_wide_") + k;
+		ResourceLocation[] cached = STEP_CACHE.get(key);
+		if (cached != null) {
+			return cached;
+		}
+		Pair b = look(to, slim);
+		ResourceLocation[] out = new ResourceLocation[2];
+		if (b != null && b.base != null) {
+			boolean dark = to != Look.SUIT;
+			float t = k / (float) FORM_STEPS;
+			float[] ord = formOrder();
+			NativeImage base = new NativeImage(64, 64, true);
+			NativeImage glow = new NativeImage(64, 64, true);
+			for (int y = 0; y < 64; y++) {
+				for (int x = 0; x < 64; x++) {
+					int px = b.base.getPixelRGBA(x, y);
+					if (((px >>> 24) & 0xFF) == 0) {
+						continue;
+					}
+					float since = t - ord[y * 64 + x];
+					if (since < 0f) {
+						float near = Math.max(0f, 1f + since * 22f); // about to form: the light gathers there first
+						glow.setPixelRGBA(x, y, heat(dark, 0.35f * near * near, 0));
+						continue;
+					}
+					base.setPixelRGBA(x, y, px);
+					int own = b.glow == null ? 0 : b.glow.getPixelRGBA(x, y);
+					glow.setPixelRGBA(x, y, heat(dark, Math.max(0f, 1f - since / 0.2f), own));
+				}
+			}
+			String n = to.name().toLowerCase() + (slim ? "_slim_" : "_wide_") + k;
+			out[0] = register("form_" + n, base);
+			out[1] = register("form_glow_" + n, glow);
+			base.close();
+			glow.close();
+		}
+		STEP_CACHE.put(key, out);
+		return out;
+	}
+
+	/** The glow texel (ABGR) {@code h} hot over the suit's own glow {@code own}: white, then gold or red, then nothing. */
+	private static int heat(boolean dark, float h, int own) {
+		float r = h * h * (3f - 2f * h), w = h * h * h;
+		int or = own & 0xFF, og = (own >>> 8) & 0xFF, ob = (own >>> 16) & 0xFF;
+		int cr = Math.max(or, Math.round(255 * r));
+		int cg = Math.max(og, Math.round(255 * (dark ? 0.1f * r + 0.6f * w : 0.6f * r + 0.38f * w)));
+		int cb = Math.max(ob, Math.round(255 * (dark ? 0.08f * r + 0.5f * w : 0.12f * r + 0.75f * w)));
+		return cr + cg + cb == 0 ? 0 : 0xFF000000 | (cb << 16) | (cg << 8) | cr;
+	}
+
+	/** Every texel of the player-skin unwrap with its place on the model. {@code part}: {@link SentrySuitUp#BOXES}, -1 the head. */
+	private interface Texel {
+		void at(int part, int tx, int ty, int ox, int oy, float px, float py, float pz);
+	}
+
+	private static void texels(Texel visit) {
 		// {u, v, w, h, d, x0, y0, z0} in model pixels (y down, z toward the back), the wide layout (slim arms are inside these)
 		int[][] boxes = { { 0, 0, 8, 8, 8, -4, -8, -4 }, { 16, 16, 8, 12, 4, -4, 0, -2 }, { 40, 16, 4, 12, 4, -8, 0, -2 },
 				{ 32, 48, 4, 12, 4, 4, 0, -2 }, { 0, 16, 4, 12, 4, -4, 12, -2 }, { 16, 48, 4, 12, 4, 0, 12, -2 } };
 		int[][] overlays = { { 32, 0 }, { 16, 32 }, { 40, 32 }, { 48, 48 }, { 0, 32 }, { 0, 48 } };
-		float max = 0f;
-		float[] dist = new float[64 * 64];
-		java.util.Arrays.fill(dist, -1f);
+		int[] part = { -1, 0, 1, 2, 3, 4 };
 		for (int bi = 0; bi < boxes.length; bi++) {
 			int[] b = boxes[bi];
 			int u = b[0], v = b[1], w = b[2], h = b[3], d = b[4];
@@ -299,31 +433,78 @@ public final class SentrySuitTextures {
 							case 4 -> { px = x0 + w; py = y0 + j + 0.5f; pz = z0 + i + 0.5f; }
 							default -> { px = x0 + w - i - 0.5f; py = y0 + j + 0.5f; pz = z0 + d; }
 						}
-						// the heart: the front of the chest, a little left of centre
-						float dx = px - 0.5f, dy = py - 4f, dz = pz + 2f;
-						float dd = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 						int tx = fu + i, ty = fv + j;
-						dist[ty * 64 + tx] = dd;
-						int ox = overlays[bi][0] + (tx - u), oy = overlays[bi][1] + (ty - v);
-						if (ox >= 0 && ox < 64 && oy >= 0 && oy < 64) {
-							dist[oy * 64 + ox] = dd + 0.6f; // the outer layer a breath after the base under it
-						}
-						max = Math.max(max, dd + 0.6f);
+						visit.at(part[bi], tx, ty, overlays[bi][0] + (tx - u), overlays[bi][1] + (ty - v), px, py, pz);
 					}
 				}
 			}
 		}
-		for (int k = 0; k < o.length; k++) {
-			if (dist[k] >= 0f) {
-				int x = k % 64, y = k / 64;
-				int hsh = (x * 374761393 + y * 668265263);
-				hsh = (hsh ^ (hsh >>> 13)) * 1274126177;
-				float noise = ((hsh ^ (hsh >>> 16)) & 0xFFFF) / 65535f;
-				o[k] = Math.min(0.999f, 0.75f * dist[k] / max + 0.25f * noise);
-			}
+	}
+
+	/** The steps the cape cools in. */
+	private static final int COOL = 20;
+
+	/** v0.18.11: the light added on the cape while it is still made of light: strongest along the line where it is turning to cloth. */
+	static @Nullable ResourceLocation capeGlow(float heat, boolean dark) {
+		return cooling(heat, dark, true);
+	}
+
+	/**
+	 * v0.18.11: the cape while it is still made of light ({@code heat} 1 all gold .. 0 cloth; {@code dark}: the black one, red-hot). It turns to
+	 * cloth from the collar down, thread by thread -- never as a blend of the two (gold into blue goes through grey).
+	 */
+	static @Nullable ResourceLocation capeHot(float heat, boolean dark) {
+		return cooling(heat, dark, false);
+	}
+
+	private static @Nullable ResourceLocation cooling(float heat, boolean dark, boolean glow) {
+		int k = Math.max(glow ? 1 : 0, Math.round(Math.max(0f, Math.min(1f, heat)) * COOL));
+		ResourceLocation plain = cape(dark ? 1f : 0f, false);
+		if (k == 0 || plain == null) {
+			return plain;
 		}
-		order = o;
-		return o;
+		String key = (glow ? "cape_glow_" : "cape_hot_") + dark + k;
+		ResourceLocation[] cached = STEP_CACHE.get(key);
+		if (cached != null) {
+			return cached[0];
+		}
+		ResourceLocation id = plain;
+		NativeImage a = readCape(tex(dark ? "sentry_cape_black" : "sentry_cape_blue"));
+		if (a != null) {
+			int w = a.getWidth(), h = a.getHeight();
+			NativeImage out = new NativeImage(w, h, true);
+			float front = 1.12f * (1f - k / (float) COOL) - 0.06f;
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					int p = a.getPixelRGBA(x, y);
+					int hash = (x * 73856093) ^ (y * 19349663);
+					float below = y / (float) h + 0.09f * (((hash ^ hash >>> 13) & 0xFF) / 255f - 0.5f) - front; // > 0: still light
+					float edge = Math.max(0f, 1f - Math.abs(below) * 9f);
+					int r, g, b;
+					if (glow) {
+						float s = below > 0f ? 0.3f + 0.7f * edge : 0.45f * edge * edge;
+						r = Math.round(255 * s);
+						g = Math.round((dark ? 45 : 165) * s);
+						b = Math.round((dark ? 30 : 45) * s);
+					} else if (below > 0f) {
+						float shade = 0.82f + 0.18f * (Math.max(p & 0xFF, Math.max((p >>> 8) & 0xFF, (p >>> 16) & 0xFF)) / 255f);
+						r = Math.round(255 * shade);
+						g = Math.round((dark ? 52 : 184) * shade);
+						b = Math.round((dark ? 38 : 56) * shade);
+					} else {
+						r = p & 0xFF;
+						g = (p >>> 8) & 0xFF;
+						b = (p >>> 16) & 0xFF;
+					}
+					out.setPixelRGBA(x, y, (p & 0xFF000000) | (b << 16) | (g << 8) | r);
+				}
+			}
+			a.close();
+			id = Minecraft.getInstance().getTextureManager().register("projecthero_sentry_" + key.toLowerCase(), new DynamicTexture(out));
+			DYNAMIC.add(id);
+		}
+		STEP_CACHE.put(key, new ResourceLocation[] { id });
+		return id;
 	}
 
 	/**

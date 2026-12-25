@@ -30,6 +30,15 @@ import net.minecraft.util.Mth;
  */
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerRendererMixin {
+	/** v0.18.11: the Sentry burst into light (Reform): no body until the light has gathered into one. */
+	@Inject(method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("HEAD"), cancellable = true)
+	private void projecthero$sentryReforming(AbstractClientPlayer player, float yaw, float partialTicks, PoseStack poseStack,
+			net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {
+		if (com.projecthero.mod.client.sentry.SentryGlowFx.hides(player)) {
+			ci.cancel();
+		}
+	}
+
 	/**
 	 * Ceiling crawling: turn the model over.
 	 *
@@ -153,7 +162,9 @@ public abstract class PlayerRendererMixin {
 		// top toward -X, hence the minus. (IronManFlightFxClient mirrors this order for the boot jets.)
 		// v0.17.3 flight feel: every other flight's hover bob too (FlightPoseHelper#bob; 0 for Iron Man)
 		float bob = com.projecthero.mod.client.ironman.IronManFlightPose.bootsBob(player, partialTicks)
-				+ FlightPoseHelper.bob(player, partialTicks);
+				+ FlightPoseHelper.bob(player, partialTicks)
+				+ com.projecthero.mod.client.sentry.SentrySuitUp.lift(player, partialTicks) // v0.18.11: he floats while his suit forms
+				+ com.projecthero.mod.client.sentry.SentryFlightPose.lift(player, partialTicks); // v0.18.11: the crouch of his take-off
 		if (bob != 0.0f) {
 			poseStack.translate(0.0f, bob, 0.0f);
 		}
@@ -166,7 +177,8 @@ public abstract class PlayerRendererMixin {
 		// the forward axis while still fairly upright, along the body once laid out flat or diving. Before the lean, so
 		// it turns the already-leaned body; a positive roll drops the flier's right side (local +X).
 		float physicsRoll = FlightPoseHelper.roll(player, partialTicks)
-				+ com.projecthero.mod.client.mutation.FlightClient.barrelRoll(player, partialTicks); // v0.16.5 Barrel Roll spin
+				+ com.projecthero.mod.client.mutation.FlightClient.barrelRoll(player, partialTicks) // v0.16.5 Barrel Roll spin
+				+ com.projecthero.mod.client.sentry.SentryFlightPose.roll(player, partialTicks); // v0.18.11: his deep turns and rolls
 		if (Math.abs(physicsRoll) >= 0.05f) {
 			float l = lean * Mth.DEG_TO_RAD;
 			float axis = Math.max(lean, 90.0f) * Mth.DEG_TO_RAD;

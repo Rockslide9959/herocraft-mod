@@ -93,12 +93,17 @@ public final class SentryFlight {
 		STARTED.put(p.getUUID(), p.level().getGameTime());
 		grantAbilities(p);
 		p.resetFallDistance();
-		if (p.onGround()) {
+		// v0.18.11: a double-tap starts from a jump, so that counts as taking off from the ground too
+		if (p.onGround() || !p.level().noCollision(p, p.getBoundingBox().move(0, -1.5, 0))) {
 			AbilityHelpers.launchSelf(p, new Vec3(0, 0.6, 0));
 		}
 		ServerLevel level = p.serverLevel();
-		level.sendParticles(Sentry.dust(Sentry.GOLD, 1.4f), p.getX(), p.getY() + 0.3, p.getZ(), 16, 0.4, 0.2, 0.4, 0.0);
-		Sentry.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.4f, 1.8f);
+		if (Sentry.voidForm(p)) {
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 0.3, p.getZ(), 10, 0.4, 0.2, 0.4, 0.01);
+			Sentry.sound(p, SoundEvents.BEACON_DEACTIVATE, 0.4f, 0.6f);
+		} else {
+			Sentry.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.4f, 1.8f); // (the flash itself: the client's SentryFlightPose)
+		}
 	}
 
 	static void grantAbilities(ServerPlayer p) {

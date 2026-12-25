@@ -17,7 +17,8 @@ import net.minecraft.world.entity.player.Player;
  *
  * <pre>
  *   Sentry                                               The Void (merged)
- *   H        Let It Out (the trial)                       H        Return to the Sentry (below 90 Void)
+ *   H        the suit of light on / off (v0.18.11)        H        the Void suit on / off
+ *   Hold H   Let It Out (the trial)                       Hold H   Return to the Sentry (below 90 Void)
  *   R        Golden Fury (combo, 3rd = Haymaker)          R        Tendril Lash (combo, 3rd = Impale)
  *   Shift+R  Solar Flare (AoE burst)                      Shift+R  Erase
  *   G        Solar Gaze (hold: eye beams)                 G        Shadow Pool
@@ -26,7 +27,8 @@ import net.minecraft.world.entity.player.Player;
  *   Shift+Z  A Million Suns (4 s wind-up)                 Shift+Z  Shadow Eclipse
  *   C        Golden Guardian                              C        Blot Out
  *   Shift+C  Skyward Hurl                                 Shift+C  Shadow Clones
- *   X        Sonic Boom (dash); flying: Flight Boost      X        Shadow Step (blink)
+ *   X        Sonic Boom (dash)                            X        Shadow Step (blink)
+ *   Shift+X  Light Step (a blink, v0.18.11)
  *   V        Molecular Shield                             V        Umbral Shroud
  *   Shift+V  Golden Sense                                 Shift+V  Shadow Meld
  *   2x Space  Flight (both forms)
@@ -48,7 +50,10 @@ public final class SentryAbilityManager {
 	public static final String GOLDEN_SENSE = "golden_sense";
 	public static final String FLIGHT = "flight";
 	public static final String DASH = "sonic_dash";
+	public static final String LIGHT_STEP = "light_step";
 	public static final String LET_IT_OUT = "let_it_out";
+	/** Not a key: the cooldown of {@link SentryReform}. */
+	public static final String REFORM = "reform";
 
 	// the Void
 	public static final String TENDRIL_LASH = "tendril_lash";
@@ -63,6 +68,8 @@ public final class SentryAbilityManager {
 	public static final String UMBRAL_SHROUD = "umbral_shroud";
 	public static final String SHADOW_MELD = "shadow_meld";
 	public static final String RETURN = "return";
+	/** The takeover's own (v0.18.11): no key sends it. */
+	public static final String TENDRIL_FIELD = "tendril_field";
 
 	/** Every Void attack (the takeover picks from these). */
 	public static final String[] VOID_ATTACKS = { TENDRIL_LASH, ERASE, SHADOW_POOL, SWALLOW, NIGHTMARE, SHADOW_ECLIPSE, BLOT_OUT, SHADOW_CLONES };
@@ -86,7 +93,7 @@ public final class SentryAbilityManager {
 			return;
 		}
 		SentryState s = Sentry.state(player);
-		if (s.inTakeover()) {
+		if (s.inTakeover() || SentryReform.reforming(player)) {
 			return;
 		}
 		boolean shift = player.isShiftKeyDown();
@@ -116,7 +123,7 @@ public final class SentryAbilityManager {
 	}
 
 	/**
-	 * H (round 3, user: "Make let it out his H ability"): as the Sentry, Let It Out (the trial); merged with the Void, back to the Sentry
+	 * H held for a second (v0.18.11: a tap is the suit, {@link SentrySuit#toggle}; round 3, user: "Make let it out his H ability"): as the Sentry, Let It Out (the trial); merged with the Void, back to the Sentry
 	 * (only below 90 Void). Nothing in the takeover, or while A Million Suns charges. From {@code SentryActionPayload.LET_IT_OUT}.
 	 */
 	public static void pressH(ServerPlayer player) {
@@ -124,7 +131,7 @@ public final class SentryAbilityManager {
 			return;
 		}
 		SentryState s = Sentry.state(player);
-		if (s.inTakeover() || s.sunsStart != 0L) {
+		if (s.inTakeover() || s.sunsStart != 0L || SentryReform.reforming(player)) {
 			return;
 		}
 		if (s.voidForm) {
@@ -139,7 +146,7 @@ public final class SentryAbilityManager {
 		return switch (slot) {
 			case SLOT_1 -> shift ? SOLAR_FLARE : GOLDEN_FURY;
 			case SLOT_2 -> shift ? DISASSEMBLE : SOLAR_GAZE;
-			case SLOT_3 -> DASH; // X: the dash on the ground, nothing while flying; flight is double-tap Space
+			case SLOT_3 -> shift ? LIGHT_STEP : DASH; // X: the dash, on the ground; flight is double-tap Space
 			case SLOT_4 -> shift ? MILLION_SUNS : SUNFALL;
 			case SLOT_5 -> shift ? GOLDEN_SENSE : MOLECULAR_SHIELD;
 			case SLOT_6 -> shift ? SKYWARD_HURL : GOLDEN_GUARDIAN;
@@ -198,6 +205,7 @@ public final class SentryAbilityManager {
 			case MOLECULAR_SHIELD -> SentryConfig.MSHIELD_COST;
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COST;
 			case DASH -> SentryConfig.DASH_COST;
+			case LIGHT_STEP -> SentryConfig.LIGHT_STEP_COST;
 			default -> 0f;
 		};
 	}
@@ -234,6 +242,8 @@ public final class SentryAbilityManager {
 			case MOLECULAR_SHIELD -> SentryConfig.MSHIELD_COOLDOWN;
 			case GOLDEN_SENSE -> SentryConfig.SENSE_COOLDOWN;
 			case DASH -> SentryConfig.DASH_COOLDOWN;
+			case LIGHT_STEP -> SentryConfig.LIGHT_STEP_COOLDOWN;
+			case REFORM -> SentryConfig.REFORM_COOLDOWN;
 			case TENDRIL_LASH -> SentryConfig.LASH_COOLDOWN;
 			case ERASE -> SentryConfig.ERASE_COOLDOWN;
 			case SHADOW_POOL -> SentryConfig.POOL_COOLDOWN;

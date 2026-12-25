@@ -26,8 +26,8 @@ import net.minecraft.world.entity.monster.Zombie;
  * v0.17.5 the Void's takeover: it begins at 100 Void (not for creative players), the body attacks a nearby mob and may hit any player
  * (a squadmate too), the keys are dead, eaten blocks are recorded (never bedrock or a chest) and come back after it ends, the
  * {@code projectheroVoidGriefing} gamerule makes it permanent, the Shame Rooms are server-authoritative (nothing for the first 30 s,
- * too-quick wins refused, a loss sends you back a room and adds 20 s, three wins throw the Void out), outside help drains the grip,
- * and death ends it at 60 Void. Rework 2: blocks fade (the decay state) before they go, the destruction grows a fixed step a second,
+ * too-quick wins refused, a loss sends you back a room and adds 20 s, three wins throw the Void out), outside help drains the control,
+ * and only /kill ends it by death (60 Void; v0.18.11: nothing else hurts it, a big hit staggers it, logging out carries it on). Rework 2: blocks fade (the decay state) before they go, the destruction grows a fixed step a second,
  * the body rises toward its hover height, comes down only for a strong target (a weak mob is consumed instead), decays its way out
  * of a stone cell, and a whole carved patch comes back. Mock players from other tests may linger, so nothing asserts "no player near".
  */
@@ -85,12 +85,12 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 	}
 
 	/**
-	 * Moveset 2 (user: "when the void takes control only make him attack once every 2 seconds with an ability or an M1"): one shared
+	 * Moveset 2 (user: "when the void takes control only make him attack once every 2 seconds with an ability or an M1"; v0.18.11: 1.2 s): one shared
 	 * cooldown for every attack. The body is ticked by the server and again here (a second tick in the same game tick must not attack
 	 * again); asserted on the steps between attacks, never on a total.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 260)
-	public void theVoidAttacksAtMostOnceEveryTwoSeconds(GameTestHelper helper) {
+	public void theVoidNeverAttacksFasterThanItsInterval(GameTestHelper helper) {
 		ServerPlayer p = takenOver(helper, 2, 2);
 		Zombie z = SentryGameTests.zombie(helper, 3.5, 2, 1000);
 		helper.onEachTick(() -> {
@@ -347,9 +347,11 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(1, true, 20)) == ShameRooms.Result.IGNORED, "only the room he is in");
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 2)) == ShameRooms.Result.TOO_FAST, "two lights can't fill the bar");
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(0, true, 20)) == ShameRooms.Result.ADVANCED, "room 1 cleared");
+		helper.assertTrue(Math.abs(Sentry.state(p).grip - (100f - SentryConfig.ROOM_CONTROL)) < 0.5f, "a room takes a third of its control: " + Sentry.state(p).grip);
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(1, true, 20)) == ShameRooms.Result.TOO_FAST, "room 2 can't be won at once");
 		helper.assertTrue(ShameRooms.report(p, new ShameRoomPayload(1, false, 3)) == ShameRooms.Result.FAILED, "room 2 failed");
 		helper.assertTrue(Sentry.state(p).room == 0, "back a room");
+		helper.assertTrue(Math.abs(Sentry.state(p).grip - 100f) < 0.5f, "and the Void has its third back: " + Sentry.state(p).grip);
 		helper.assertTrue(Sentry.state(p).mindLockedUntil - now == SentryConfig.ROOM_FAIL_TICKS, "the mind shut for 20 s more (step)");
 		// win all three
 		for (int r = 0; r < SentryConfig.ROOMS; r++) {
@@ -372,18 +374,26 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 		ServerPlayer p = takenOver(helper, 2, 2);
 		ServerPlayer friend = SentryGameTests.mock(helper, 3, 3);
 		friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		VoidTakeover.tick(p);
+		helper.assertTrue(VoidTakeover.barViewers(p) >= 1, "players near see the control bar");
 		float before = Sentry.state(p).grip;
 		helper.assertTrue(VoidTakeover.help(friend, p), "an empty hand reaches him");
 		float step = before - Sentry.state(p).grip;
 		helper.assertTrue(step > 0f && step <= SentryConfig.HELP_PER_CLICK * 1.2f + 1.0e-3f, "one click drains the grip a step: " + step);
 		friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
 		helper.assertFalse(VoidTakeover.help(friend, p), "not with something in hand");
-		set(p, s -> s.grip = 0.5f);
+		set(p, s -> s.grip = 0.1f);
 		friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
-		VoidTakeover.help(friend, p);
-		helper.assertTrue(Sentry.state(p).room == 1, "the grip broke: a room breaks open");
-		VoidTakeover.end(p, VoidTakeover.End.COMMAND);
-		helper.succeed();
+		helper.assertTrue(VoidTakeover.help(friend, p), "a held click");
+		helper.assertTrue(Sentry.inTakeover(p), "but two clicks in one tick count once");
+		helper.runAfterDelay(SentryConfig.HELP_INTERVAL + 1, () -> {
+			set(p, s -> s.grip = 0.1f);
+			VoidTakeover.help(friend, p);
+			helper.assertFalse(Sentry.inTakeover(p), "no control left: he is back");
+			helper.assertTrue(Sentry.state(p).voidLevel == SentryConfig.VOID_AFTER_WIN, "the same ending as the rooms");
+			helper.assertTrue(p.getHealth() <= p.getMaxHealth() * 0.5f + 0.01f, "half health at most");
+			helper.succeed();
+		});
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
@@ -396,15 +406,114 @@ public class VoidTakeoverGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void loggingOutEndsItAndTheWorldComesBack(GameTestHelper helper) {
+	public void nothingKillsTheVoid(GameTestHelper helper) {
+		ServerPlayer p = takenOver(helper, 2, 2);
+		p.hurt(p.damageSources().generic(), 5000f);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().wither(), 5000f);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().fellOutOfWorld(), 5000f);
+		helper.assertTrue(p.isAlive() && Sentry.inTakeover(p), "nothing kills it");
+		helper.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "or hurts it");
+		p.setPos(p.getX(), helper.getLevel().getMinBuildHeight() - 20.0, p.getZ());
+		VoidTakeover.tick(p);
+		helper.assertTrue(p.getY() > helper.getLevel().getMinBuildHeight(), "the bottom of the world gives it back (y " + p.getY() + ")");
+		VoidTakeover.end(p, VoidTakeover.End.COMMAND);
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aBigHitStaggersTheVoidOnce(GameTestHelper helper) {
+		ServerPlayer p = takenOver(helper, 2, 2);
+		Zombie z = SentryGameTests.zombie(helper, 5, 5, 200);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().mobAttack(z), 5f);
+		helper.assertFalse(VoidTakeover.staggered(p), "a small hit doesn't");
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().mobAttack(z), 1000f);
+		helper.assertTrue(VoidTakeover.staggered(p), "a big one does");
+		long until = Sentry.state(p).staggerUntil;
+		VoidTakeover.tick(p);
+		helper.assertTrue(VoidTakeover.attackTimes(p).isEmpty(), "it doesn't attack");
+		set(p, s -> s.staggerUntil = 0L);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().mobAttack(z), 5000f);
+		helper.assertFalse(VoidTakeover.staggered(p), "and not again right after (was until " + until + ")");
+		VoidTakeover.end(p, VoidTakeover.End.COMMAND);
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void tendrilsBurstUpAfterAWarning(GameTestHelper helper) {
+		ServerPlayer p = takenOver(helper, 2, 2);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+			}
+		}
+		Zombie z = SentryGameTests.zombie(helper, 5, 5, 500);
+		helper.assertTrue(com.projecthero.mod.sentry.VoidMoves.tendrilField(p, z), "there is ground to come out of");
+		helper.assertTrue(z.getHealth() == 500f, "first only a warning");
+		helper.runAfterDelay(SentryConfig.FIELD_WARN_TICKS + 3, () -> {
+			helper.assertTrue(500f - z.getHealth() >= SentryConfig.FIELD_DAMAGE * 0.8f, "then they hit (" + z.getHealth() + ")");
+			VoidTakeover.end(p, VoidTakeover.End.COMMAND);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void tenMinutesIsTheLimit(GameTestHelper helper) {
+		ServerPlayer p = takenOver(helper, 2, 2);
+		long now = helper.getLevel().getGameTime();
+		set(p, s -> s.takeoverStart = now - SentryConfig.TAKEOVER_MAX_TICKS + SentryConfig.TAKEOVER_FADE_TICKS / 2);
+		for (int i = 0; i < 10 && Sentry.inTakeover(p); i++) {
+			p.tickCount = i;
+			VoidTakeover.tick(p);
+		}
+		helper.assertTrue(Sentry.inTakeover(p) && Sentry.state(p).grip <= 50.5f, "its control runs out by itself: " + Sentry.state(p).grip);
+		set(p, s -> s.takeoverStart = now - SentryConfig.TAKEOVER_MAX_TICKS - 1);
+		VoidTakeover.tick(p);
+		helper.assertFalse(Sentry.inTakeover(p), "over at 10 minutes");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aKillingBlowWhileMergedStartsTheTakeover(GameTestHelper helper) {
+		ServerPlayer p = SentryGameTests.sentry(helper, 2, 2);
+		set(p, s -> s.voidForm = true);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5000f);
+		helper.assertTrue(p.isAlive() && Sentry.inTakeover(p), "he doesn't die: the Void takes the body");
+		VoidTakeover.end(p, VoidTakeover.End.COMMAND);
+		ServerPlayer q = SentryGameTests.sentry(helper, 5, 5);
+		set(q, s -> s.voidForm = true);
+		q.kill();
+		helper.assertFalse(Sentry.inTakeover(q), "not for /kill");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void loggingOutCarriesItOnAndTheWorldHealsMeanwhile(GameTestHelper helper) {
 		ServerPlayer p = takenOver(helper, 2, 2);
 		ServerLevel level = helper.getLevel();
 		BlockPos stone = helper.absolutePos(new BlockPos(6, 1, 6));
 		level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
 		VoidMatter.eat(level, p, stone);
-		VoidTakeover.end(p, VoidTakeover.End.LOGGED_OUT);
-		helper.assertFalse(Sentry.inTakeover(p), "ended");
+		long now = level.getGameTime();
+		set(p, s -> {
+			s.grip = 61f;
+			s.takeoverStart = now - 1500;
+			s.takeoverSeen = now - 1000;
+		});
+		VoidTakeover.suspend(p);
+		helper.assertTrue(Sentry.inTakeover(p), "still the Void's");
 		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt > 0L, "scheduled to come back");
+		VoidTakeover.resume(p);
+		helper.assertTrue(Sentry.inTakeover(p) && Sentry.state(p).grip == 61f, "back with the control it had");
+		helper.assertTrue(now - Sentry.state(p).takeoverStart == 500, "the time away doesn't count (" + (now - Sentry.state(p).takeoverStart) + ")");
+		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt == 0L, "what is still eaten waits for the end again");
+		VoidTakeover.end(p, VoidTakeover.End.WON);
+		helper.assertTrue(VoidMatterData.get(level).entry(stone).dueAt > 0L, "and comes back then");
 		VoidMatter.restoreNow(level, p.getUUID());
 		helper.assertTrue(level.getBlockState(stone).is(Blocks.STONE), "back");
 		helper.succeed();

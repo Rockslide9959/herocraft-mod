@@ -88,6 +88,7 @@ public final class Sentry {
 		SentryFlight.clearSessionState();
 		VoidTakeover.clearSessionState();
 		SentryCalmTasks.clearSessionState();
+		SentryCloc.clearSessionState();
 	}
 
 	static void forget(UUID id) {
@@ -98,6 +99,7 @@ public final class Sentry {
 		VoidMoves.forget(id);
 		SentryFlight.forget(id);
 		SentryCalmTasks.forget(id);
+		SentryCloc.forget(id);
 	}
 
 	// ---------------------------------------------------------------- state (client and server)
@@ -145,9 +147,10 @@ public final class Sentry {
 		return s != null && s.hasPower && s.voidForm && !s.inTakeover();
 	}
 
-	/** The Sentry Suit (top + trousers) is worn. Client-safe (armour is synced). */
+	/** The suit's bonus counts: the suit of light put on with H, or the old wearable one (top + trousers), never twice. Client-safe. */
 	public static boolean suitWorn(Player player) {
-		return com.projecthero.mod.sentry.item.SentrySuitItem.suitWorn(player);
+		SentryState s = peek(player);
+		return s != null && s.hasPower && s.suitOn && !s.suitAuto || com.projecthero.mod.sentry.item.SentrySuitItem.suitWorn(player);
 	}
 
 	/** What every Void gain is multiplied by right now: x0.6 in the suit, x1.5 merged with the Void (both: x0.9). */
@@ -196,10 +199,12 @@ public final class Sentry {
 		if (inTakeover(player)) {
 			return Look.BLACK;
 		}
-		boolean suit = com.projecthero.mod.sentry.item.SentrySuitItem.topWorn(player)
-				|| com.projecthero.mod.sentry.item.SentrySuitItem.trousersWorn(player);
+		boolean suit = SentrySuit.top(player) || SentrySuit.legs(player); // v0.18.11: the suit of light too
 		if (!hasPower(player) || (fade <= 0f && !peek(player).voidForm)) { // (merged counts from its first tick, fade 0)
 			return suit ? Look.SUIT : Look.NONE;
+		}
+		if (!suit && peek(player).voidForm && !peek(player).suitOn) {
+			return Look.NONE; // v0.18.11: merged, and he let the Void suit go (H)
 		}
 		return suit ? Look.VOID_OVER_SUIT : Look.VOID_OVER_SKIN;
 	}
@@ -431,6 +436,8 @@ public final class Sentry {
 		}
 		if (!takeover && merged(player)) {
 			amount *= SentryConfig.MERGED_DAMAGE; // merged with the Void: +50% (round 3)
+		} else {
+			amount *= takeover ? SentryConfig.TAKEOVER_DAMAGE : temptation(player); // v0.18.11
 		}
 		DamageSource source = voidDamage ? voidSource(player) : lightSource(player);
 		float before = target.getHealth();
@@ -452,6 +459,15 @@ public final class Sentry {
 			shadow(player.serverLevel(), target);
 		}
 		return hurt;
+	}
+
+	/** v0.18.11: the Void tempts him -- the more of it in him, the harder his own hits land (x1.1 from 50, x1.2 from 75; never merged). Client-safe. */
+	public static float temptation(Player player) {
+		if (voidForm(player)) {
+			return 1f;
+		}
+		float v = voidLevel(player);
+		return v >= SentryConfig.VOID_MISFIRE ? SentryConfig.TEMPT_DAMAGE_HIGH : v >= SentryConfig.VOID_WHISPERS ? SentryConfig.TEMPT_DAMAGE : 1f;
 	}
 
 	/** May an area of his touch {@code e}: never him, never a squadmate, never a protected target (the takeover: everything). */
@@ -517,7 +533,7 @@ public final class Sentry {
 		VoidMoves.forget(player.getUUID());
 		if (s.beamStart != 0L || s.sunsStart != 0L || s.shieldUntil != 0L || s.nightfallUntil != 0L || s.gripTarget >= 0 || s.calming
 				|| s.flying || s.letOutTrialStart != 0L || s.pose != 0 || s.senseUntil != 0L || s.shroudUntil != 0L
-				|| s.meldUntil != 0L) {
+				|| s.meldUntil != 0L || s.reformUntil != 0L) {
 			SentryState n = state(player).copy();
 			n.senseUntil = 0L;
 			n.shroudUntil = 0L;
@@ -531,6 +547,7 @@ public final class Sentry {
 			n.flying = false;
 			n.letOutTrialStart = 0L;
 			n.pose = 0;
+			n.reformUntil = 0L;
 			save(player, n);
 		}
 		reconcile(player);
@@ -550,7 +567,17 @@ public final class Sentry {
 			return;
 		}
 		n.voidForm = on;
-		n.formChangedAt = now(player);
+		// v0.18.11: merging brings the Void suit by itself; returning takes that one away again (nothing to fade if he had let it go)
+		n.formChangedAt = !on && !n.suitOn && !com.projecthero.mod.sentry.item.SentrySuitItem.topWorn(player) ? 0L : now(player);
+		if (on && !n.suitOn) {
+			n.suitOn = true;
+			n.suitAuto = true;
+			n.suitChangedAt = 0L;
+		} else if (!on && n.suitAuto) {
+			n.suitOn = false;
+			n.suitAuto = false;
+			n.suitChangedAt = 0L;
+		}
 		n.letOutTrialStart = 0L;
 		n.beamStart = 0L;
 		n.sunsStart = 0L;
@@ -603,6 +630,9 @@ public final class Sentry {
 			VoidTakeover.tick(player);
 			return;
 		}
+		if (SentryReform.tick(player)) {
+			return; // light, gathering back into a body: nothing else runs
+		}
 		player.getFoodData().setExhaustion(0f);
 		if (player.tickCount % 20 == 0) {
 			tickMeters(player);
@@ -621,6 +651,8 @@ public final class Sentry {
 		VoidMoves.tick(player);
 		SentryFlight.tick(player);
 		LetItOut.tick(player);
+		SentrySuit.tick(player);
+		SentryCloc.tick(player);
 	}
 
 	/**
@@ -672,8 +704,7 @@ public final class Sentry {
 			return;
 		}
 		if (s.inTakeover()) {
-			// left in the Void's grip (a crash, a server stop): the takeover ends cleanly and the world comes back
-			VoidTakeover.end(player, VoidTakeover.End.LOGGED_OUT);
+			VoidTakeover.resume(player); // v0.18.11: logging out doesn't get him out of it: it goes on where it was
 		}
 		clearTransient(player);
 	}

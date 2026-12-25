@@ -10,6 +10,7 @@ import com.projecthero.mod.sentry.LetItOut;
 import com.projecthero.mod.sentry.SentryDamage;
 import com.projecthero.mod.sentry.SentryFlight;
 import com.projecthero.mod.sentry.SentryMoves;
+import com.projecthero.mod.sentry.SentrySuit;
 import com.projecthero.mod.sentry.VoidMoves;
 import com.projecthero.mod.sentry.block.SentryBlocks;
 import com.projecthero.mod.sentry.block.SerumVatBlock;
@@ -986,14 +987,55 @@ public class SentryGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void suitIsCraftable(GameTestHelper helper) {
+	public void suitIsNoLongerCraftable(GameTestHelper helper) {
 		boolean top = false, trousers = false;
 		for (RecipeHolder<?> r : helper.getLevel().getServer().getRecipeManager().getRecipes()) {
 			ItemStack out = r.value().getResultItem(helper.getLevel().registryAccess());
 			top |= out.is(SentrySuitItem.TOP);
 			trousers |= out.is(SentrySuitItem.TROUSERS);
 		}
-		helper.assertTrue(top && trousers, "both suit pieces have a recipe");
+		helper.assertFalse(top || trousers, "v0.18.11: H makes the suit, neither piece has a recipe");
+		helper.succeed();
+	}
+
+	/** v0.18.11: the suit of light: no items, the bonus once, taps ignored while it forms, still there after a save and a respawn copy. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hMakesAndUnmakesTheSuitOfLight(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		ItemStack plate = new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+		p.setItemSlot(EquipmentSlot.CHEST, plate);
+		helper.assertTrue(SentrySuit.toggle(p), "a tap puts it on");
+		helper.assertTrue(Sentry.suitWorn(p) && SentrySuit.suitingUp(p) && SentrySuit.top(p) && SentrySuit.legs(p), "on, and forming");
+		helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST) == plate && p.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "no armour slot touched");
+		helper.assertTrue(Math.abs(Sentry.voidGainScale(p) - SentryConfig.SUIT_VOID_GAIN) < 1.0e-4f, "the Void x0.6");
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SentrySuitItem.TOP));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SentrySuitItem.TROUSERS));
+		helper.assertTrue(Math.abs(Sentry.voidGainScale(p) - SentryConfig.SUIT_VOID_GAIN) < 1.0e-4f
+				&& Sentry.sunGainScale(p) == SentryConfig.SUIT_SUN_GAIN, "the wearable suit on top adds nothing");
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		p.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+		helper.assertFalse(SentrySuit.toggle(p), "a tap while it forms does nothing");
+		SentryState back = SentryState.load(Sentry.state(p).save());
+		helper.assertTrue(back.suitOn && !back.suitAuto, "saved");
+		edit(p, s -> s.suitChangedAt -= SentryConfig.SUIT_UP_TICKS);
+		helper.assertTrue(!SentrySuit.suitingUp(p) && SentrySuit.toggle(p), "formed: the next tap lets it go");
+		helper.assertFalse(Sentry.suitWorn(p), "off");
+		helper.assertTrue(SentrySuit.shown(p), "still drawn while it comes apart");
+		helper.succeed();
+	}
+
+	/** v0.18.11: merging brings the Void suit (no bonus) and returning takes it away; a suit put on by hand stays. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theVoidSuitComesAndGoesWithTheMerge(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		helper.assertTrue(LetItOut.begin(p), "the trial");
+		long now = p.level().getGameTime();
+		edit(p, s -> s.letOutTrialStart = now - SentryConfig.TRIAL_MIN_WIN_TICKS - 5);
+		helper.assertTrue(LetItOut.report(p, true) == LetItOut.Result.WON, "won");
+		helper.assertTrue(Sentry.state(p).voidForm, "merged");
+		helper.assertTrue(Sentry.state(p).suitOn && Sentry.state(p).suitAuto && !Sentry.suitWorn(p), "the Void suit, no bonus");
+		SentryAbilityManager.pressH(p);
+		helper.assertFalse(Sentry.state(p).suitOn || Sentry.state(p).voidForm, "gone with the Void");
 		helper.succeed();
 	}
 
@@ -1118,6 +1160,111 @@ public class SentryGameTests implements FabricGameTest {
 		ItemStack left = serum.finishUsingItem(helper.getLevel(), p);
 		helper.assertTrue(Sentry.hasPower(p), "drunk: the Sentry");
 		helper.assertTrue(left.is(net.minecraft.world.item.Items.GLASS_BOTTLE) || left.isEmpty(), "a bottle left");
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- v0.18.11: the comics
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theVoidTemptsHimWithDamage(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		edit(p, s -> s.voidLevel = 49f);
+		helper.assertTrue(Sentry.temptation(p) == 1f, "nothing below 50");
+		edit(p, s -> s.voidLevel = 50f);
+		helper.assertTrue(Sentry.temptation(p) == SentryConfig.TEMPT_DAMAGE, "+10% at 50");
+		edit(p, s -> s.voidLevel = 80f);
+		helper.assertTrue(Sentry.temptation(p) == SentryConfig.TEMPT_DAMAGE_HIGH, "+20% at 75");
+		edit(p, s -> s.voidForm = true);
+		helper.assertTrue(Sentry.temptation(p) == 1f, "not on top of being merged");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void lightStepStopsShortOfWalls(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 1; y < 6; y++) {
+				helper.setBlock(new BlockPos(x, y, 7), net.minecraft.world.level.block.Blocks.STONE);
+			}
+		}
+		Sentry.setSun(p, 50f);
+		p.setYRot(0f); // south, +z
+		p.setYHeadRot(0f);
+		p.setXRot(0f);
+		double from = p.getZ();
+		helper.assertTrue(SentryAbilityManager.LIGHT_STEP.equals(SentryAbilityManager.sentryMoveFor(AbilitySlot.SLOT_3, true)), "on Shift+X");
+		helper.assertTrue(com.projecthero.mod.sentry.SentryMoves.lightStep(p), "there is room to go");
+		helper.assertTrue(p.getZ() - from > 1.0, "he moved (" + (p.getZ() - from) + ")");
+		helper.assertTrue(p.getZ() < helper.absolutePos(new BlockPos(0, 0, 7)).getZ(), "not into or through the wall");
+		helper.assertTrue(helper.getLevel().noCollision(p, p.getBoundingBox()), "never inside a block");
+		helper.assertTrue(Math.abs(Sentry.state(p).sun - (50f - SentryConfig.LIGHT_STEP_COST)) < 0.01f, "10 Sun");
+		Sentry.setSun(p, 0f);
+		helper.assertFalse(com.projecthero.mod.sentry.SentryMoves.lightStep(p), "not without Sun");
+		// looking at the ground a few blocks ahead (how most people look): he stands there
+		p.moveTo(helper.absolutePos(new BlockPos(2, 1, 2)).getX() + 0.5, p.getY(), from, 0f, 25f);
+		p.setYHeadRot(0f);
+		Sentry.setSun(p, 50f);
+		helper.assertTrue(com.projecthero.mod.sentry.SentryMoves.lightStep(p), "looking down at the floor works too");
+		helper.assertTrue(p.getZ() - from > 1.0 && helper.getLevel().noCollision(p, p.getBoundingBox()), "forward, standing free");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void reformRebuildsHimOnceEveryTenMinutes(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		edit(p, s -> {
+			s.sun = 60f;
+			s.voidLevel = 30f;
+		});
+		p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5000f);
+		helper.assertTrue(p.isAlive() && com.projecthero.mod.sentry.SentryReform.reforming(p), "he bursts into light instead of dying");
+		helper.assertTrue(!p.getOffhandItem().isEmpty(), "before the totem, which is kept");
+		helper.assertTrue(Math.abs(p.getHealth() - p.getMaxHealth() * SentryConfig.REFORM_HEALTH) < 0.01f, "half health");
+		helper.assertTrue(Sentry.state(p).sun == 0f && Math.abs(Sentry.state(p).voidLevel - 70f) < 0.01f, "all his Sun, +40 Void");
+		float hp = p.getHealth();
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5000f);
+		helper.assertTrue(p.getHealth() == hp, "nothing hurts light");
+		// whole again, full of Sun, but it is on cooldown
+		p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		edit(p, s -> {
+			s.reformUntil = 0L;
+			s.sun = 100f;
+		});
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5000f);
+		helper.assertFalse(p.isAlive(), "not twice in 10 minutes");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void reformNeedsSunAndNotKill(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		edit(p, s -> s.sun = 20f);
+		p.invulnerableTime = 0;
+		p.hurt(p.damageSources().generic(), 5000f);
+		helper.assertFalse(p.isAlive(), "under 25 Sun he dies");
+		ServerPlayer q = sentry(helper, 5, 5);
+		edit(q, s -> s.sun = 100f);
+		q.kill();
+		helper.assertFalse(q.isAlive(), "/kill kills");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hisPresenceCalmsTheHostile(GameTestHelper helper) {
+		ServerPlayer p = sentry(helper, 2, 2);
+		var husk = helper.spawn(net.minecraft.world.entity.EntityType.VINDICATOR, new BlockPos(5, 1, 5));
+		husk.setTarget(p);
+		Sentry.setSun(p, 100f);
+		com.projecthero.mod.sentry.SentryMoves.goldenGuardian(p);
+		helper.assertTrue(husk.getTarget() == null && com.projecthero.mod.sentry.SentryMoves.calmed(p) > 0, "it leaves off");
+		husk.setTarget(p);
+		com.projecthero.mod.sentry.SentryMoves.tick(p);
+		helper.assertTrue(husk.getTarget() == null, "and stays calm for a while");
+		husk.discard();
 		helper.succeed();
 	}
 }

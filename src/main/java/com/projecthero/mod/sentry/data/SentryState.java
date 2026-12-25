@@ -19,6 +19,10 @@ public final class SentryState {
 	public float sun;
 	/** The Void meter (the danger), 0..100. */
 	public float voidLevel;
+	/** v0.18.11: the suit of light (H) is on; {@code suitAuto}: only because he merged with the Void; when it last started forming / going (0 never). */
+	public boolean suitOn;
+	public boolean suitAuto;
+	public long suitChangedAt;
 	/** Void Form (Shift+V, or forced by the takeover). */
 	public boolean voidForm;
 	public boolean flying;
@@ -57,6 +61,9 @@ public final class SentryState {
 	public long shroudUntil;
 	public long meldUntil;
 
+	/** v0.18.11: a killing blow burst him into light: he rebuilds until (0 = never). */
+	public long reformUntil;
+
 	// ---------------------------------------------------------------- the takeover
 	/** The Void has the body since (0 = no takeover). */
 	public long takeoverStart;
@@ -66,8 +73,13 @@ public final class SentryState {
 	public long roomStartedAt;
 	/** The mind screen is shut until (the first 30 s, and +20 s after a failed room). */
 	public long mindLockedUntil;
-	/** The Void's grip, 100 .. 0: outside help drains it; at 0 a room breaks open on its own. */
+	/** The Void's control of the body, 100 .. 0 (v0.18.11): each room cleared takes a third, helpers drain it; at 0 he is free ({@code VoidTakeover.control}). */
 	public float grip = 100f;
+	/** v0.18.11: staggered by a big hit until (it can't be again before {@code staggerReadyAt}). */
+	public long staggerUntil;
+	public long staggerReadyAt;
+	/** The last tick he was here in the takeover: the time away is taken out of it when he comes back. */
+	public long takeoverSeen;
 	/** The entity the Void is after right now (-1 none), so the owner's client faces it. */
 	public int takeoverTarget = -1;
 
@@ -94,6 +106,9 @@ public final class SentryState {
 		n.sun = sun;
 		n.voidLevel = voidLevel;
 		n.voidForm = voidForm;
+		n.suitOn = suitOn;
+		n.suitAuto = suitAuto;
+		n.suitChangedAt = suitChangedAt;
 		n.flying = flying;
 		n.calming = calming;
 		n.abilityReadyAt = new HashMap<>(abilityReadyAt);
@@ -119,6 +134,10 @@ public final class SentryState {
 		n.mindLockedUntil = mindLockedUntil;
 		n.grip = grip;
 		n.takeoverTarget = takeoverTarget;
+		n.staggerUntil = staggerUntil;
+		n.staggerReadyAt = staggerReadyAt;
+		n.takeoverSeen = takeoverSeen;
+		n.reformUntil = reformUntil;
 		return n;
 	}
 
@@ -128,6 +147,9 @@ public final class SentryState {
 		t.putFloat("sun", sun);
 		t.putFloat("void", voidLevel);
 		t.putBoolean("void_form", voidForm);
+		t.putBoolean("suit_on", suitOn);
+		t.putBoolean("suit_auto", suitAuto);
+		t.putLong("suit_changed", suitChangedAt);
 		t.putBoolean("flying", flying);
 		t.putBoolean("calming", calming);
 		CompoundTag cds = new CompoundTag();
@@ -155,6 +177,10 @@ public final class SentryState {
 		t.putLong("mind_locked", mindLockedUntil);
 		t.putFloat("grip", grip);
 		t.putInt("takeover_target", takeoverTarget);
+		t.putLong("stagger_until", staggerUntil);
+		t.putLong("stagger_ready", staggerReadyAt);
+		t.putLong("takeover_seen", takeoverSeen);
+		t.putLong("reform_until", reformUntil);
 		return t;
 	}
 
@@ -164,6 +190,10 @@ public final class SentryState {
 		s.sun = t.getFloat("sun");
 		s.voidLevel = t.getFloat("void");
 		s.voidForm = t.getBoolean("void_form");
+		boolean merged = s.voidForm && t.getLong("takeover_start") == 0L;
+		s.suitOn = t.contains("suit_on") ? t.getBoolean("suit_on") : merged; // (merged before v0.18.11: the Void suit was simply there)
+		s.suitAuto = t.contains("suit_auto") ? t.getBoolean("suit_auto") : merged;
+		s.suitChangedAt = t.getLong("suit_changed");
 		s.flying = t.getBoolean("flying");
 		s.calming = t.getBoolean("calming");
 		CompoundTag cds = t.getCompound("ready_at");
@@ -193,6 +223,10 @@ public final class SentryState {
 		s.mindLockedUntil = t.getLong("mind_locked");
 		s.grip = t.contains("grip") ? t.getFloat("grip") : 100f;
 		s.takeoverTarget = t.contains("takeover_target") ? t.getInt("takeover_target") : -1;
+		s.staggerUntil = t.getLong("stagger_until");
+		s.staggerReadyAt = t.getLong("stagger_ready");
+		s.takeoverSeen = t.getLong("takeover_seen");
+		s.reformUntil = t.getLong("reform_until");
 		return s;
 	}
 

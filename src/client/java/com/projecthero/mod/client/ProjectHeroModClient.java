@@ -1165,7 +1165,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				// v0.15.13: H as Nova -- the Nova Corps uniform on / off (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.nova.NovaClient.pressH();
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.sentry.SentryClient.ownsH(client.player)) {
-				// v0.17.5 round 3 (user: "Make let it out his H ability"): H as the Sentry -- Let It Out, or back to the Sentry when merged
+				// v0.18.11: H as the Sentry -- tap: the suit of light, hold a second: Let It Out, or back to the Sentry when merged
 				// (Shift+H still opens the power wheel).
 				com.projecthero.mod.client.sentry.SentryClient.pressH();
 			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.client.doctorfate.DoctorFateClient.ownsH(client.player)) {
