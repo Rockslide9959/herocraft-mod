@@ -353,6 +353,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.no_charges").withStyle(ChatFormatting.RED), true);
 			return null;
 		}
+		com.projecthero.mod.ironman.IronManFaceplate.autoClose(owner); // v0.18.11 (user): nothing of the pilot shows in a swap
 		ServerLevel level = owner.serverLevel();
 		HulkbusterPodEntity pod = new HulkbusterPodEntity(IronManEntityTypes.HULKBUSTER_POD, level);
 		pod.ownerId = owner.getUUID();

@@ -19,7 +19,7 @@ Remake after a change: `node scratchpad/v0177/make_im_suits.js --only <ids>`, th
 | Mk XII | Wraith | `mark_12` |
 | Mk XIII | Starbound | `mark_14` |
 | Mk XIV | Legion Command | `mark_15` |
-| Mk XV | Hulkbuster V2 (built apart) | an id of its own |
+| Mk XV | Hulkbuster V2 (`docs/HULKBUSTER_V2.md`) | `hulkbuster_2` |
 
 Ids never change and are never reused. The Leviathan (`mark_13`) was removed before release (user, 2026-12-25). In an old test world its
 pieces turn into what they were built from and its blueprint into a Blank Blueprint, in an inventory, on a Suit Platform or parked

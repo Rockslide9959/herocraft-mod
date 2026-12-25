@@ -721,6 +721,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls the pod for it");
 		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
 		h.assertTrue(pod != null && pod.repairsInPlace(), "a repair pod");
+		h.assertFalse(com.projecthero.mod.ironman.IronManFaceplate.toggle(p), "the helmet stays shut while a pod is at work");
 		int hooked = com.projecthero.mod.ironman.hulkbuster1.RepairTime.START + com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOOK;
 		h.runAfterDelay(hooked + 10, () -> {
 			h.assertTrue(HulkbusterParts.missingPieces(chest(p)) == 0 && HulkbusterParts.brokenPieces(chest(p)) == torso, "nothing has come off");

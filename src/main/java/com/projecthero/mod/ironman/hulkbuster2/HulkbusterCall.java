@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryCatch;
 import com.projecthero.mod.ironman.suit.EraThree;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -31,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * tick, so whatever happens on the way (a log-out, a death, a portal) they are always in exactly one place.
  */
 public final class HulkbusterCall {
-	private static final int NEAR_TICKS = 30, FALLING_TICKS = 8;
+	private static final int NEAR_TICKS = 30, FALLING_TICKS = 8, GROUND_TICKS = 30;
+	private static final double CATCH_RANGE = 200.0;
 	/** How far round the caller it looks for somewhere to stand. */
 	private static final int SEARCH = 24;
 	private static final int LIGHT_TICKS = 600;
@@ -55,8 +57,13 @@ public final class HulkbusterCall {
 
 	/** How long until the pods are here, for a parked suit that far off. */
 	public static int ticks(ServerPlayer p, double distance) {
-		return distance > EraThree.CALL_NEAR ? EraThree.callTicks(distance)
-				: com.projecthero.mod.ironman.entity.SentryCatch.falling(p) ? FALLING_TICKS : NEAR_TICKS;
+		int calm = distance > EraThree.CALL_NEAR ? EraThree.callTicks(distance) : NEAR_TICKS;
+		return SentryCatch.falling(p) && catches(distance) && SentryCatch.ticksToGround(p, 60) <= GROUND_TICKS ? FALLING_TICKS : calm;
+	}
+
+	/** Is the parked suit near enough for Veronica to be round its falling owner before the ground is? (Asked every tick of the call.) */
+	public static boolean catches(double distance) {
+		return distance <= CATCH_RANGE;
 	}
 
 	/** The call has run its time: {@code s} (loaded, whole, theirs) is built round {@code p}, or set down where it fits. */

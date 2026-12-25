@@ -52,8 +52,8 @@ toggle) feeds the HUD's Points meter, the menu's header, pips and detail panel.
 | Battering Ram | 0 | 20 -> 60 | - | 4 s |
 | Buzzsaw | 0 | 35 -> 105 | - | 6 s |
 | Anvil Drop | 0 | 60 -> 180 | - | 12 s |
-| Energy Blade | 1 | 0 | 2 -> 6 (while on) | - |
-| Emerald Mace | 1 | 0 | 2 -> 6 | - |
+| Energy Blade | 1 | 0 | 2 -> 6 (while on) | none -> 6 s after it is switched off |
+| Emerald Mace | 1 | 0 | 2 -> 6 | none -> 8 s after it is put away; its shockwave 4 s |
 | Sniper Rifle | 1 | 20 -> 60, shot 25 -> 75 | 1 -> 3 | 1 s a shot |
 | Containment Cage | 2 | 20 | 1 | - |
 | Wall | 1 | 20 | 1 | 5 s after it ends |
@@ -68,6 +68,27 @@ toggle) feeds the HUD's Points meter, the menu's header, pips and detail panel.
 
 Ring moves that are not constructs (Ring Bolt, Beam, Fist, Hammer, Blast Wave, Gatling, Missile Barrage, Giant Hand), flight and the
 shields were not touched. Tests: `GreenLanternBalanceV01811GameTests`.
+
+## v0.18.11 suit-up, Customize tab, last cooldowns
+
+**Suit-up** (user: "just make it the ring glow and then the suit materialized and spreads out through to the rest of the body starting
+from the ring and there should be a green glow where the suit starts to build on"; a first version with veins, a flash, a pulse and a
+timing per body part was turned down). `GreenLanternSuitPath` gives every point ONE distance from the ring through the joined-up body:
+straight on the ring arm, elsewhere the shortest line through the shoulder, hip and neck openings, so nothing starts by itself.
+`GreenLanternSuitClock` (72 ticks): arm up 0-9, ring glows 4-19, the front leaves at 20 and covers 0.88 px a tick, arm down by the end.
+A suit-down is the same clock backwards; a change of look is the same front, new over old. The server's sounds, the pose, the ring and
+the suit all read it off the synced start tick. `client/greenlantern/GreenLanternSuitBuild` paints the suit so far (per Lantern, freed
+1.5 s after) and the green glow at the front (shared, freed after 30 s), which `GreenLanternSuitLight` draws a hair above the suit.
+Do not add effects here.
+
+**Look.** `GreenLanternLook` = suit, mask, mask on/off, mask height, green, mask green; stored as `GreenLanternState.custom` (null = the
+suit as it came, so old saves are unchanged) and synced with the state. The Customize tab sends one `GreenLanternLookPayload` on Apply;
+`GreenLanternSuit.applyLook` checks the power, runs `sane()` and re-forms the suit once. `GreenLanternSuitTextures` builds one texture
+per combination in use (40 at most). `GreenLanternShade` moves only texels that are really green. Append to the enums only.
+
+**Cooldowns.** `GreenLanternLookV01811GameTests.everyConstructThatHurtsHasACooldown` fails for a new construct with no cooldown that is not
+on its no-damage list. The Turret and Blade cool down however they end (N was a way round it). The ring's Beam (1.5 s), the Carry Jet's
+cannons (3 s, 8 s burst at most) and the mech's chest beam (3 s) start theirs when they stop. The Containment Cage has none on purpose.
 
 ## Slot mapping (deviates from a literal R/G/H/Z/X/C reading)
 

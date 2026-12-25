@@ -530,7 +530,8 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 	/** The right arm wrecked by a hit, then V: thrown off, and the new one docking ("swap:front,fp"). */
 	/** "part-view", e.g. rarm-front; no part = the right arm. */
 	private static int swap(Minecraft mc, int t, String job) {
-		String v = job.substring(job.indexOf('-') + 1), pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
+		boolean opened = job.endsWith("O"); // the helmet folded back when V is pressed
+		String name = job.substring(job.indexOf('-') + 1), v = opened ? name.substring(0, name.length() - 1) : name, pn = job.contains("-") ? job.substring(0, job.indexOf('-')) : "rarm";
 		int part = java.util.List.of("head", "torso", "larm", "rarm", "lleg", "rleg").indexOf(pn);
 		boolean leg = pn.endsWith("leg");
 		at(t, () -> {
@@ -564,7 +565,10 @@ public final class Hb1FilmHarness implements ClientModInitializer {
 			});
 		});
 		int c = t + 90;
-		at(c - 22, () -> record("swap_" + pn + "_" + v, 100000));
+		at(c - 22, () -> record("swap_" + pn + "_" + name, 100000));
+		if (opened) {
+			at(c - 10, () -> server(mc, p -> System.out.println("[HARNESS] helmet opened " + com.projecthero.mod.ironman.IronManFaceplate.toggle(p))));
+		}
 		at(c, () -> server(mc, p -> { // one hard hit: under the first 15% step
 			float now = IronManEnergy.maxIntegrity(suit), then = now * 0.84f;
 			IronManEnergy.setIntegrity(p, suit, then);

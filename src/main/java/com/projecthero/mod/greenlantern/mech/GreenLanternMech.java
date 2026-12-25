@@ -586,6 +586,9 @@ public final class GreenLanternMech {
 	}
 
 	public static boolean beamStart(HardLightMechEntity m, ServerPlayer p) {
+		if (!m.ready(HardLightMechEntity.CD_BEAM)) {
+			return false; // the HUD counts it down, like the other moves
+		}
 		if (!GreenLanternEnergy.canSpend(p, GreenLanternMechConfig.BEAM_DRAIN_PER_SEC / 20f)) {
 			GreenLanternEnergy.feedback(p, "message.projecthero.ability.low_charge");
 			return false;

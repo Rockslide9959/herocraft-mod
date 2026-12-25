@@ -807,7 +807,8 @@ public final class IronManArmoury {
 		boolean opened = s.wheelOpened;
 		s.wheelDownAt = -1L;
 		s.wheelOpened = false;
-		if (!opened && working(p, spec)) {
+		if (!opened && working(p, spec) && !(com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.SUIT.equals(spec.suit())
+				&& com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.callSpare(p))) { // v0.18.11: a destroyed part comes first
 			altAction(p, spec, selectedWeapon(TonyStark.state(p), spec.suit()));
 		}
 		return false;

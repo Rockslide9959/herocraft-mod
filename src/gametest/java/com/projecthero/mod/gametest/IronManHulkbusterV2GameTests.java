@@ -1,5 +1,12 @@
 package com.projecthero.mod.gametest;
 
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
+import com.projecthero.mod.ironman.ability.era1.EraThreeHulkbuster;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.HulkbusterParts;
 import static com.projecthero.mod.gametest.EraThreeTestKit.TYPES;
 import static com.projecthero.mod.gametest.EraThreeTestKit.leave;
 import static com.projecthero.mod.gametest.EraThreeTestKit.tony;
@@ -149,5 +156,94 @@ public class IronManHulkbusterV2GameTests implements FabricGameTest {
 			h.assertTrue(Math.abs(low) < 0.3f && high > 31.9f && high < 32.6f, "stands on the floor, 32 units tall: " + low + " .. " + high);
 		}
 		h.succeed();
+	}
+
+	/** Six pools make up the suit's integrity; a hit wears the part it struck, the rest goes to the chest. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyPartHasItsOwnIntegrity(GameTestHelper h) {
+		ServerPlayer p = worn(h);
+		float max = IronManEnergy.maxIntegrity(ID), all = 0f;
+		for (float f : HulkbusterPlates.POOL) {
+			all += f;
+		}
+		h.assertTrue(Math.abs(all - max) < 0.01f, "the pools add up to " + max + ", not " + all);
+		h.assertTrue(HulkbusterPlates.of(p).broken() == 0 && HulkbusterPlates.damageFactor(p) == 1f, "whole");
+		strike(p, HulkbusterPlates.RARM, 300f);
+		h.assertTrue(near(HulkbusterPlates.of(p).health(HulkbusterPlates.RARM), 0.25f) && near(HulkbusterPlates.of(p).health(HulkbusterPlates.TORSO), 1f), "only the arm is worn");
+		strike(p, HulkbusterPlates.RARM, 150f);
+		HulkbusterPlates.State s = HulkbusterPlates.of(p);
+		h.assertTrue(s.gone(HulkbusterPlates.RARM) && s.arms() == 1 && near(s.damage()[HulkbusterPlates.TORSO], 50f), "the arm is gone, the last 50 went to the chest");
+		h.assertTrue(HulkbusterPlates.damageFactor(p) < 1f, "it hits less hard");
+		h.assertTrue("arm".equals(HulkbusterPlates.blockedBy(EraThreeHulkbuster.BALL_ID, s)) && HulkbusterPlates.blockedBy(EraThreeHulkbuster.PILE_ID, s) == null,
+				"no Wrecking Ball with one arm, Piledriver still works");
+		// a platform's repair: a little brings back nothing, a lot brings the arm back
+		IronManEnergy.setIntegrity(p, ID, max - 400f);
+		h.assertTrue(HulkbusterPlates.of(p).gone(HulkbusterPlates.RARM), "a little repair does not mend an arm");
+		IronManEnergy.setIntegrity(p, ID, max);
+		h.assertTrue(HulkbusterPlates.of(p).broken() == 0, "a full one does");
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** Quick Shift+V: one charge, one new part at half its integrity; three charges, then none. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void veronicaBringsANewPart(GameTestHelper h) {
+		ServerPlayer p = worn(h);
+		h.assertFalse(HulkbusterPlates.callSpare(p), "nothing is destroyed: the key does its other job");
+		strike(p, HulkbusterPlates.LLEG, 400f);
+		h.assertTrue(HulkbusterPlates.of(p).legs() == 1, "a leg is gone");
+		float before = IronManEnergy.integrity(p, ID);
+		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterPlates.swap(p).part() == HulkbusterPlates.LLEG, "a new leg is on its way");
+		h.assertTrue(HulkbusterPlates.callSpare(p) && HulkbusterParts.podCharges(p.getItemBySlot(EquipmentSlot.CHEST), p.level().getGameTime()) == 2, "one at a time, one charge");
+		h.onEachTick(() -> HulkbusterPlates.tick(p));
+		h.succeedWhen(() -> {
+			h.assertFalse(HulkbusterPlates.swap(p).active(), "still flying in");
+			HulkbusterPlates.State s = HulkbusterPlates.of(p);
+			h.assertTrue(s.broken() == 0 && near(s.health(HulkbusterPlates.LLEG), HulkbusterPlates.SPARE), "the new leg at half its integrity, not " + s.health(HulkbusterPlates.LLEG));
+			h.assertTrue(near(IronManEnergy.integrity(p, ID) - before, 200f), "and the suit's integrity is up by as much");
+			leave(h, p);
+		});
+	}
+
+	private static boolean near(float a, float b) {
+		return Math.abs(a - b) < 0.02f * Math.max(1f, Math.abs(b));
+	}
+
+	private static void strike(ServerPlayer p, int part, float amount) {
+		IronManEnergy.setIntegrity(p, ID, IronManEnergy.integrity(p, ID) - amount);
+		HulkbusterPlates.struck(p, part, amount);
+	}
+
+	private static ServerPlayer worn(GameTestHelper h) {
+		ServerPlayer p = carrying(h);
+		for (int i = 0; i < p.getInventory().items.size(); i++) {
+			ItemStack s = p.getInventory().items.get(i);
+			if (s.getItem() instanceof IronManArmorItem a && a.suitId().equals(ID)) {
+				p.setItemSlot(a.getEquipmentSlot(), s.copy());
+				p.getInventory().items.set(i, ItemStack.EMPTY);
+			}
+		}
+		return p;
+	}
+
+	/** Sentry Mode: twice the size, and the husks near it leave its owner alone and wear it down at half strength. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void parkedItIsTheWall(GameTestHelper h) {
+		ServerPlayer p = worn(h);
+		IronManSentryEntity s = IronManSentryEntity.deploy(p);
+		h.assertTrue(s != null && s.getBbHeight() > 3.7f && s.getBbWidth() > 1.1f, "the parked suit is as big as the worn one");
+		float whole = s.integrity();
+		h.assertTrue(s.hurt(p.damageSources().generic(), 40f) && near(whole - s.integrity(), 20f), "it takes half: " + (whole - s.integrity()));
+		net.minecraft.world.entity.monster.Husk m = h.spawn(net.minecraft.world.entity.EntityType.HUSK, new BlockPos(6, 2, 6));
+		m.setTarget(p);
+		h.succeedWhen(() -> {
+			HulkbusterWall.tick(s, p, false);
+			h.assertTrue(HulkbusterWall.holds(m) && m.getTarget() == null, "the husk is still after its owner");
+			m.setTarget(p);
+			h.assertTrue(m.getTarget() == null, "and stays off them");
+			s.discard();
+			m.discard();
+			leave(h, p);
+		});
 	}
 }

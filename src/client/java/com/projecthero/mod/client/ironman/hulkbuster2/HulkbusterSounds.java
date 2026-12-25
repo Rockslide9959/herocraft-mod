@@ -82,6 +82,15 @@ final class HulkbusterSounds {
 		}
 	}
 
+	/** One slot on its own, at a place in the world (a part being changed). */
+	static void play(AbstractClientPlayer p, String slot, Vec3 at, boolean on) {
+		Voice v = voice(slot);
+		SoundEvent s = v == null ? null : on ? v.on() : v.off();
+		if (s != null) {
+			sound(p, at.subtract(p.position()), s, v.volume(), v.pitch());
+		}
+	}
+
 	private static void sound(AbstractClientPlayer p, Vec3 at, SoundEvent s, float volume, float pitch) {
 		p.clientLevel.playLocalSound(p.getX() + at.x, p.getY() + at.y, p.getZ() + at.z, s, SoundSource.PLAYERS, volume, pitch, false);
 	}

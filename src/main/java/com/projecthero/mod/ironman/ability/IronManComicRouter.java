@@ -157,6 +157,9 @@ public final class IronManComicRouter {
 
 	/** v0.16.7 (user): why a broken Hulkbuster part blocks {@code m} (lang key tail), or null. */
 	static String partBlock(ServerPlayer player, IronManSuit suit, IronManComicKit.Move m) {
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.SUIT.equals(suit.id())) {
+			return com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blockedBy(m.id(), com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(player)); // v0.18.11
+		}
 		if (!com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id())) {
 			return null;
 		}

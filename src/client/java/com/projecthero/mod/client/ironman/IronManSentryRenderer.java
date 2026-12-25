@@ -92,7 +92,8 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			pose.translate(0.0, -0.95, 0.0);
 		}
 		pose.translate(0.0, bob, 0.0);
-		pose.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+		float size = PLAYER_SCALE * (com.projecthero.mod.ironman.hulkbuster2.HulkbusterWall.is(sentry) ? com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER_SCALE : 1f); // v0.18.11
+		pose.scale(size, size, size);
 		if (Math.abs(lean) > 0.05f) {
 			pose.translate(0.0, 1.0, 0.0);
 			pose.mulPose(Axis.XP.rotationDegrees(lean));

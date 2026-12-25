@@ -78,8 +78,8 @@ public final class IronManHud {
 	 */
 	public static void render(GuiGraphics g, DeltaTracker delta) {
 		Player pl = Minecraft.getInstance().player;
-		if (pl != null && !Minecraft.getInstance().options.hideGui && com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
-				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl)) {
+		if (pl != null && !Minecraft.getInstance().options.hideGui && (com.projecthero.mod.ironman.HulkbusterParts.wearing(pl)
+				&& !com.projecthero.mod.ironman.HulkbusterParts.helmetWorks(pl) || com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(pl))) {
 			long ms = net.minecraft.Util.getMillis();
 			if (HudGlitch.cut(ms)) {
 				HudGlitch.overlay(g, ms, true);
@@ -172,7 +172,8 @@ public final class IronManHud {
 			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 			return;
 		}
-		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)
+				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.sealed(player); // v0.18.11: a folding helmet lights up once it is shut
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through
 			darkVisor(g, font, now, minimalHud);
@@ -204,7 +205,8 @@ public final class IronManHud {
 
 		// ---- the target scanner (Mark II+, visor closed): v0.16.7 (user) holographic reticle + threat card
 		boolean hbBlind = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id())
-				&& com.projecthero.mod.ironman.HulkbusterParts.broken(com.projecthero.mod.ironman.HulkbusterParts.of(player)[0]);
+				&& com.projecthero.mod.ironman.HulkbusterParts.broken(com.projecthero.mod.ironman.HulkbusterParts.of(player)[0])
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blind(player); // v0.18.11
 		// v0.16.7 (user): a Hulkbuster with its head broken has no targeting HUD
 		if (!minimalHud && visorClosed && !hbBlind && !MoveListOverlay.held()) { // the Left-Alt move list takes the space while held
 			com.projecthero.mod.client.ironman.IronManTargetScanner.renderPanel(g, font, player, suit, delta.getGameTimeDeltaPartialTick(false));
@@ -432,7 +434,9 @@ public final class IronManHud {
 		}
 
 		boolean hulkbuster = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suit.id());
-		float[] parts = hulkbuster ? com.projecthero.mod.ironman.HulkbusterParts.of(player) : null;
+		boolean plates = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(player);
+		// v0.18.11: the Hulkbuster V2 shows its six parts and Veronica's spares too (the diagram reads the suit itself)
+		float[] parts = hulkbuster || plates ? com.projecthero.mod.ironman.HulkbusterParts.of(player) : null;
 		Component name = Component.translatable(suit.nameKey());
 
 		// ---- sharing the top edge: the telemetry strip (visor closed, Mark II+) keeps clear of the block, and on a screen too
@@ -834,7 +838,8 @@ public final class IronManHud {
 				|| o + 1 == 1 && shift && ModKeyBindings.ABILITY_SLOTS[0].isDown()
 				|| o + 1 == 2 && !shift && ModKeyBindings.ABILITY_SLOTS[1].isDown());
 		boolean blocked = com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId) && com.projecthero.mod.ironman.HulkbusterParts
-				.blockedBy(shown.id(), com.projecthero.mod.ironman.HulkbusterParts.of(player)) != null;
+				.blockedBy(shown.id(), com.projecthero.mod.ironman.HulkbusterParts.of(player)) != null
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.SUIT.equals(suitId) && com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.blockedBy(shown.id(), com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(player)) != null;
 
 		// v0.17.7 (user) Mk II: the X box lit (+ a small SKATES tag) while the Jet Skates are out, the Z box while the searchlight is on
 		boolean mk2Skates = com.projecthero.mod.ironman.ability.era1.EraOneMk2Moves.SUIT.equals(suitId) && o + 1 == 3
