@@ -50,6 +50,8 @@ public final class HulkbusterBuildRenderer {
 	/** Which lights each quad belongs to, worked out once. */
 	private static int[] groups;
 	private static int[] roots;
+	/** The bones that would stand in front of the lens once the helmet is shut. */
+	private static boolean[] helmet;
 
 	private HulkbusterBuildRenderer() {
 	}
@@ -64,6 +66,10 @@ public final class HulkbusterBuildRenderer {
 			String n = c.bones.get(q.bone()).name();
 			g[i] = (q.flags() & (4 | 8 | 16)) != 0 ? MACHINE : n.startsWith("visor") || n.contains("helm") || n.contains("head") ? EYES
 					: n.contains("reactor") ? REACTOR : n.contains("back") ? BACK : KNEES;
+		}
+		helmet = new boolean[c.bones.size()];
+		for (int i = 0; i < helmet.length; i++) {
+			helmet[i] = c.bones.get(i).name().matches("visor|head|helm_.*|collar_.*");
 		}
 		int[] r = new int[c.bones.size()];
 		for (int i = 0; i < r.length; i++) {
@@ -106,6 +112,14 @@ public final class HulkbusterBuildRenderer {
 		if (HulkbusterCracks.any()) {
 			HulkbusterCracks.render(mc.level, pose.last().pose(), context.consumers().getBuffer(RenderType.debugQuads()), cam, partial);
 		}
+		for (HulkbusterBuildView.Watch w : HulkbusterBuildView.embers()) {
+			HulkbusterBuildFx fx = new HulkbusterBuildFx(HulkbusterClip.get(), w, w.looseTime(partial), HulkbusterClip.get().play(w.track(), w.time(partial), null));
+			fx.gather();
+			pose.pushPose();
+			pose.translate(w.at.x - cam.x, w.at.y - cam.y, w.at.z - cam.z);
+			fx.draw(place(pose, w), context.consumers().getBuffer(RenderType.debugQuads()), daylight(mc.level, w.at));
+			pose.popPose();
+		}
 		if (ownEyes(mc.player)) {
 			HulkbusterBuildView.Watch w = HulkbusterBuildView.of(mc.player);
 			if (w != null) {
@@ -126,20 +140,28 @@ public final class HulkbusterBuildRenderer {
 		float t = w.time(partial);
 		HulkbusterClip.Frame f = c.play(w.track(), t, handOver(c, w, p, t, partial));
 		underCeiling(c, f, w.build.headroom());
-		HulkbusterBuildFx fx = new HulkbusterBuildFx(c, w, t, f);
+		HulkbusterBuildFx fx = new HulkbusterBuildFx(c, w, w.looseTime(partial), f);
 		fx.gather();
 		int lit = LightTexture.pack(Math.max(LightTexture.block(light), Math.min(15, Math.round(fx.flash() * 6f))), LightTexture.sky(light));
 		pose.pushPose();
-		pose.mulPose(new Quaternionf().rotationY((180f - w.build.yaw()) * Mth.DEG_TO_RAD));
-		pose.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
-		Matrix4f base = new Matrix4f(pose.last().pose());
+		Matrix4f base = place(pose, w);
 		if (!f.closed && !p.isInvisible()) {
 			pilot(p, f, pose, buffers, lit, inside);
 		}
 		pose.popPose();
 		suit(p, c, w, f, t, base, buffers, lit, inside);
-		float bright = Mth.clamp(p.level().getMaxLocalRawBrightness(p.blockPosition()) / 15f, 0.22f, 1f);
-		fx.draw(base, buffers.getBuffer(RenderType.debugQuads()), bright);
+		fx.draw(base, buffers.getBuffer(RenderType.debugQuads()), daylight(p.level(), p.position()));
+	}
+
+	/** From the pilot's feet into the clip's own space: its units, its way round, mirrored. */
+	private static Matrix4f place(PoseStack pose, HulkbusterBuildView.Watch w) {
+		pose.mulPose(new Quaternionf().rotationY((180f - w.build.yaw()) * Mth.DEG_TO_RAD));
+		pose.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
+		return new Matrix4f(pose.last().pose());
+	}
+
+	private static float daylight(net.minecraft.world.level.Level level, Vec3 at) {
+		return Mth.clamp(level.getMaxLocalRawBrightness(net.minecraft.core.BlockPos.containing(at)) / 15f, 0.22f, 1f);
 	}
 
 	/** The last ticks: the head already looks where the pilot looks, the arms sway and the body turns as the worn suit's will. */
@@ -158,19 +180,24 @@ public final class HulkbusterBuildRenderer {
 	}
 
 	/** Pieces on their way in stay under a low ceiling: heights over the finished suit are squeezed into what room there is. */
-	private static void underCeiling(HulkbusterClip c, HulkbusterClip.Frame f, float headroom) {
+	static void underCeiling(HulkbusterClip c, HulkbusterClip.Frame f, float headroom) {
 		if (headroom >= 23.5f) {
 			return;
 		}
+		prepare(c);
 		float knee = 32.5f, cap = Math.max(knee + 1f, headroom / HulkbusterClip.UNIT - 3f);
+		float[] down = new float[f.bones.length]; // all worked out before anything moves: the parts of a pod go by the pod
 		for (int i = 0; i < f.bones.length; i++) {
 			float[] j = f.bones[i] == null ? null : c.joint(f, roots[i]);
-			if (j == null || j[1] <= knee) {
-				continue;
+			if (j != null && j[1] > knee) {
+				down[i] = knee + (cap - knee) * (1f - (float) Math.exp(-(j[1] - knee) / (cap - knee))) - j[1];
 			}
-			float y = knee + (cap - knee) * (1f - (float) Math.exp(-(j[1] - knee) / (cap - knee)));
-			f.bones[i] = f.bones[i].clone();
-			f.bones[i][7] += y - j[1];
+		}
+		for (int i = 0; i < down.length; i++) {
+			if (down[i] != 0f) {
+				f.bones[i] = f.bones[i].clone();
+				f.bones[i][7] += down[i];
+			}
 		}
 	}
 
@@ -255,7 +282,7 @@ public final class HulkbusterBuildRenderer {
 		boolean lights = kind >= 2, skin = kind % 2 == 0;
 		for (int i = 0; i < quads.size(); i++) {
 			HulkbusterClip.Quad q = quads.get(i);
-			if (q.skin() != skin || at[q.bone()] == null || noHelmet && groups[i] == EYES) {
+			if (q.skin() != skin || at[q.bone()] == null || noHelmet && helmet[q.bone()]) {
 				continue;
 			}
 			int g = groups[i];

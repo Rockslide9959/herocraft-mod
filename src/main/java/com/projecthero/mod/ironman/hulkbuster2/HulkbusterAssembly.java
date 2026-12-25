@@ -65,6 +65,7 @@ public final class HulkbusterAssembly {
 	}
 
 	public static void initialize() {
+		net.minecraft.Util.backgroundExecutor().execute(HulkbusterClip::get); // read before anybody needs it, off the game's own thread
 		ServerTickEvents.END_SERVER_TICK.register(HulkbusterAssembly::serverTick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> RUNS.remove(handler.getPlayer().getUUID()));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -179,6 +180,7 @@ public final class HulkbusterAssembly {
 		}
 		start(p, HulkbusterBuild.UP, at);
 		p.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		p.displayClientMessage(Component.empty(), true); // "online" is said when it is
 		if (inDanger(p)) {
 			hurry(p);
 		}
@@ -308,7 +310,7 @@ public final class HulkbusterAssembly {
 		if (b.up()) {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
 					Component.translatable("projecthero.ironman.suit." + SUIT + ".name")).withStyle(ChatFormatting.AQUA), true);
-			if (b.air()) {
+			if (b.air() && !p.isInWater() && Double.isNaN(groundUnder(p.serverLevel(), p.position()))) {
 				IronManFlight.setFlying(p, true);
 			}
 			return true;

@@ -48,13 +48,19 @@ public record HulkbusterBuild(int kind, long start, long rush, float yaw, boolea
 
 	/** The clip time at {@code now} (game time + partial tick), held at its ends. */
 	public float clipTime(double now) {
+		float t = looseTime(now);
+		return up() ? Math.min(HulkbusterClip.get().length, t) : Math.max(DOWN_END, t);
+	}
+
+	/** The same, running on past the ends (dust and sparks outlive the clip). */
+	public float looseTime(double now) {
 		HulkbusterClip c = HulkbusterClip.get();
 		double e = Math.max(0.0, now - start);
 		if (rush != 0L && now > rush) {
 			e += (now - Math.max(rush, start)) * (RUSH - 1f);
 		}
 		double t = e * c.rate;
-		return up() ? (float) Math.min(c.length, t) : (float) Math.max(DOWN_END, c.length - t * DOWN_SPEED);
+		return up() ? (float) t : (float) (c.length - t * DOWN_SPEED);
 	}
 
 	public boolean over(double now) {

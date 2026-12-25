@@ -34,6 +34,8 @@ public final class HulkbusterBuildView {
 	static final double SUIT_EYES = 1.62 * EraThree.HULKBUSTER_SCALE, PILOT_EYES = 1.62;
 	/** The first person view stays put this long after the end (vanilla eases the eye height in). */
 	private static final int EYES_SETTLE_TICKS = 10;
+	/** Smoke, dust and sparks burn out after the pieces have become the worn suit. */
+	private static final int EMBERS_TICKS = 30;
 	private static final float THIRD_PERSON_TICKS = 14f;
 
 	/** One build being watched. */
@@ -45,6 +47,8 @@ public final class HulkbusterBuildView {
 		/** Suit-down: which way the body stood when it began, against the clip. */
 		float startTurn;
 		boolean released;
+		/** Where it is happening. */
+		Vec3 at;
 		int releasedFor;
 		private final Map<Integer, HulkbusterClip.Frame> frames = new LinkedHashMap<>() {
 			@Override
@@ -56,12 +60,17 @@ public final class HulkbusterBuildView {
 		Watch(HulkbusterBuild b, long now, Player p) {
 			build = b;
 			clock = now;
+			at = p.position();
 			heard = b.up() ? -1f : HulkbusterClip.get().length + 1f;
 			startTurn = b.up() ? 0f : Mth.wrapDegrees(p.yBodyRot - b.yaw());
 		}
 
 		float time(float partial) {
 			return build.clipTime(clock + partial);
+		}
+
+		float looseTime(float partial) {
+			return build.looseTime(clock + partial);
 		}
 
 		HulkbusterClip.Track track() {
@@ -71,7 +80,11 @@ public final class HulkbusterBuildView {
 		/** A nearby moment for the trails (to a quarter tick, kept). */
 		HulkbusterClip.Frame near(float t) {
 			int k = Math.round(t * 4f);
-			return frames.computeIfAbsent(k, q -> HulkbusterClip.get().play(track(), q / 4f, null));
+			return frames.computeIfAbsent(k, q -> {
+				HulkbusterClip.Frame f = HulkbusterClip.get().play(track(), q / 4f, null);
+				HulkbusterBuildRenderer.underCeiling(HulkbusterClip.get(), f, build.headroom());
+				return f;
+			});
 		}
 	}
 
@@ -107,11 +120,19 @@ public final class HulkbusterBuildView {
 			w = new Watch(b, p.level().getGameTime(), p);
 			WATCHES.put(p.getUUID(), w);
 		}
+		if (!w.released) {
+			w.at = p.position();
+		}
 		w.build = b;
 		if (!w.released && w.build.over(w.clock)) {
 			w.released = b.up() ? p.getScale() >= EraThree.HULKBUSTER_SCALE - 0.01f : !IronManArmor.wearingAnyIronMan(p);
 		}
 		return w.released ? null : w;
+	}
+
+	/** Builds whose pieces are gone from the picture, their smoke not yet. */
+	static java.util.List<Watch> embers() {
+		return WATCHES.values().stream().filter(w -> w.released && w.releasedFor <= EMBERS_TICKS).toList();
 	}
 
 	/** Is this player's suit-up or suit-down on screen? */
@@ -162,10 +183,12 @@ public final class HulkbusterBuildView {
 			Map.Entry<UUID, Watch> e = it.next();
 			Watch w = e.getValue();
 			Player p = mc.level.getPlayerByUUID(e.getKey());
-			if (p == null || !HulkbusterBuild.of(p).active() && (!w.released || !w.build.up() || ++w.releasedFor > EYES_SETTLE_TICKS)) {
-				it.remove();
-			} else if (w.released && HulkbusterBuild.of(p).active()) {
+			if (w.released) {
+				w.clock += 1.0;
 				w.releasedFor++;
+			}
+			if (p == null || !w.released && !HulkbusterBuild.of(p).active() || w.releasedFor > EMBERS_TICKS && !HulkbusterBuild.of(p).active()) {
+				it.remove();
 			}
 		}
 	}
@@ -177,7 +200,8 @@ public final class HulkbusterBuildView {
 		float t = w.time(0f), was = w.heard;
 		w.heard = t;
 		for (HulkbusterClip.Cue cue : c.cues) {
-			if (up ? cue.at() > was && cue.at() <= t : cue.at() < was && cue.at() >= t) {
+			float at = HulkbusterSounds.start(cue, up);
+			if (up ? at > was && at <= t : at < was && at >= t) {
 				HulkbusterSounds.play(p, w, cue, up);
 			}
 		}

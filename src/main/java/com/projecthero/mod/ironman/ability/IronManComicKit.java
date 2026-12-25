@@ -202,7 +202,8 @@ public final class IronManComicKit {
 				java.util.Map.entry("imw_shock_darts", Items.SPECTRAL_ARROW), java.util.Map.entry("imw_decoy_drone", Items.PLAYER_HEAD),
 				java.util.Map.entry("imw_gravity_well", Items.HEART_OF_THE_SEA), java.util.Map.entry("imw_solar_flare", Items.SUNFLOWER),
 				java.util.Map.entry("imw_meteor_shot", Items.FIRE_CHARGE), java.util.Map.entry("imw_drone_swarm", Items.HONEYCOMB),
-				java.util.Map.entry("imw_airstrike", Items.TNT));
+				java.util.Map.entry("imw_airstrike", Items.TNT), java.util.Map.entry("imw_jackhammer_arm", Items.IRON_PICKAXE),
+				java.util.Map.entry("imw_containment_cage", Items.TRIAL_SPAWNER), java.util.Map.entry("imw_veronica_drop", Items.CHEST));
 		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
 			en(tap(w.id(), w.cooldown(), w.damage(), icons.get(w.id())), w.energy());
 		}

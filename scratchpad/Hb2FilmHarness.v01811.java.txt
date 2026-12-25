@@ -1,0 +1,611 @@
+// TEMP-HARNESS (v0.18.11 Hulkbuster V2): its suit-up and suit-down with the real C key, from the preview's own cameras.
+//   node scratchpad/v01811/hb2/harness.js install ; run/hb2film.flag = "<absolute out dir>\n" then "sub:<frames a tick>:<ticks a second>" and jobs
+//   "<scene>:<views>" (ground,air,water,low,tiny,stairs,rush,nether,kill : front,back,side,wide,low,fp,third)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient ; ... remove.  Closes itself; watchdog 20 minutes.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.IronManBlocks;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/hb2film.flag. */
+public final class Hb2FilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	public static volatile java.util.function.Supplier<Vec3[]> follow;
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static float lockPitch = 0f;
+	private static String suit = "mark_11";
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks;
+	private static BlockPos base;
+	private static File out, rec;
+	private static int recN, recMax;
+	private static final java.util.Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static final List<Mob> MOBS = new ArrayList<>();
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("hb2film.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			for (int i = 1; i < lines.length; i++) {
+				if (lines[i].trim().equals("watch")) {
+					watch = true;
+				} else if (lines[i].trim().equals("host")) {
+					host = true;
+				} else if (lines[i].startsWith("sub:")) {
+					String[] s = lines[i].trim().split(":");
+					sub = Integer.parseInt(s[1]);
+					rate = Float.parseFloat(s[2]);
+				} else {
+					jobs.add(lines[i].trim());
+				}
+			}
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(Hb2FilmHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(1_200_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "hb2film-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void cmd(Minecraft mc, String c) {
+		server(mc, p -> p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void record(String name, int max) {
+		File r = new File(out, name);
+		r.mkdirs();
+		recN = 0;
+		recMax = sub > 0 ? max * sub : max;
+		subLast = -1;
+		rec = r;
+	}
+
+	private static Vec3 b(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static void cam(Vec3 pos, Vec3 look) {
+		camPos = pos;
+		camLook = look;
+	}
+
+	private static void home(ServerPlayer p) {
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+		p.setYHeadRot(180f);
+		p.setYBodyRot(180f);
+	}
+
+	private static boolean locked = true;
+
+	private static void lock(Minecraft mc) {
+		if (!locked || mc.player == null) {
+			return;
+		}
+		var p = mc.player;
+		p.setYRot(180f);
+		p.yRotO = 180f;
+		p.setXRot(lockPitch);
+		p.xRotO = lockPitch;
+		p.yBodyRot = 180f;
+		p.yBodyRotO = 180f;
+		p.yHeadRot = 180f;
+		p.yHeadRotO = 180f;
+	}
+
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.NORMAL, true);
+		p.setGameMode(GameType.SURVIVAL);
+		p.getInventory().clearContent();
+		TonyStark.grant(p);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		home(p);
+	}
+
+	private static void wear(ServerPlayer p) {
+		for (int i = 0; i < 4; i++) {
+			p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, suit);
+		full(p);
+	}
+
+	private static void full(ServerPlayer p) {
+		IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+		IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		p.setHealth(p.getMaxHealth());
+	}
+
+	private static void mobs(Minecraft mc, boolean ai, double... xz) {
+		server(mc, p -> {
+			MOBS.forEach(m -> m.discard());
+			MOBS.clear();
+			for (int i = 0; i + 1 < xz.length; i += 2) {
+				Mob m = EntityType.HUSK.create(p.serverLevel());
+				Vec3 at = b(xz[i], 0, xz[i + 1]);
+				m.moveTo(at.x, at.y, at.z, 0f, 0f);
+				m.setBaby(false);
+				m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
+				m.setHealth(200f);
+				m.setNoAi(!ai);
+				m.setPersistenceRequired();
+				p.serverLevel().addFreshEntity(m);
+				MOBS.add(m);
+			}
+		});
+	}
+
+	private static void key(Minecraft mc, AbilitySlot slot, boolean shift, boolean down) {
+		server(mc, p -> {
+			p.setShiftKeyDown(shift);
+			IronManAbilityManager.handle(p, slot, down);
+			if (!down) {
+				p.setShiftKeyDown(false);
+			}
+		});
+	}
+
+	private static void log(Minecraft mc, String what) {
+		server(mc, p -> {
+			StringBuilder sb = new StringBuilder();
+			for (Mob m : MOBS) {
+				sb.append(String.format(java.util.Locale.ROOT, " %.0f", m.getHealth()));
+			}
+			System.out.println("[HARNESS] " + what + " at=" + p.position() + " hp=" + p.getHealth() + "+" + p.getAbsorptionAmount() + " en=" + IronManEnergy.energy(p, suit)
+					+ " int=" + IronManEnergy.integrity(p, suit) + " suited=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, suit) + " mobs" + sb);
+		});
+	}
+
+
+	private static final double U = com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip.UNIT;
+	private static volatile String view = "";
+	private static long viewStart;
+	private static String held = "";
+	private static java.io.FileWriter times;
+
+	/** Clip time of the local suit-up at this moment, or the seconds since the view began when none runs. */
+	private static double clip(float partial) {
+		var p = star();
+		if (p == null) {
+			return -1;
+		}
+		var b = com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(p);
+		return b.active() ? b.clipTime(p.level().getGameTime() + partial) : -1;
+	}
+
+	private static double k(double t, double... ks) {
+		if (t <= ks[0]) {
+			return ks[1];
+		}
+		for (int i = 2; i < ks.length; i += 2) {
+			if (t < ks[i]) {
+				double x = (t - ks[i - 2]) / (ks[i] - ks[i - 2]);
+				x = x * x * (3 - 2 * x);
+				return ks[i - 1] + (ks[i + 1] - ks[i - 1]) * x;
+			}
+		}
+		return ks[ks.length - 1];
+	}
+
+	/** The preview's cameras, in its own units: the suit faces -z (north here, yaw 180), its right hand at -x ... mirrored in the game. */
+	private static Vec3[] orbit(double yaw, double pitch, double dist, double lx, double ly, double lz) {
+		double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+		Vec3 look = new Vec3(-lx, ly, lz).scale(U), eye = new Vec3(-(lx + Math.sin(a) * Math.cos(b) * dist), ly + Math.sin(b) * dist, lz - Math.cos(a) * Math.cos(b) * dist).scale(U);
+		Vec3 o = new Vec3(base.getX() + 0.5, base.getY() + lift, base.getZ() + 0.5);
+		return new Vec3[] { o.add(eye), o.add(look) };
+	}
+
+	private static double lift;
+	/** "watch": this client only looks on; "host": it opens its world to the watcher first. */
+	private static boolean watch, host;
+
+	private static net.minecraft.world.entity.player.Player star() {
+		Minecraft mc = Minecraft.getInstance();
+		if (!watch) {
+			return mc.player;
+		}
+		return mc.level == null ? null : mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElse(null);
+	}
+
+	/** The watcher's whole evening: films the other player from the front for as long as they build. */
+	private static void onlook(Minecraft mc) {
+		var s = star();
+		if (s == null) {
+			return;
+		}
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		mc.options.fov().set(38);
+		mc.options.fovEffectScale().set(0.0);
+		mc.options.framerateLimit().set(60);
+		base = s.blockPosition();
+		view = "front";
+		follow = Hb2FilmHarness::camera;
+		boolean on = clip(0f) >= 0;
+		if (on && rec == null) {
+			var b = com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(s);
+			record("watched_" + (b.up() ? "up" : "down"), 100000);
+			System.out.println("[HARNESS] watcher sees it: scale=" + s.getScale() + " pose=" + s.getPose());
+		} else if (!on && rec != null && ++after > 40) {
+			rec = null;
+			after = 0;
+			System.out.println("[HARNESS] watcher: over, scale=" + s.getScale() + " worn=" + com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(s));
+		}
+	}
+
+	private static int after;
+
+	private static Vec3[] camera() {
+		double t = clip(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
+		if (t < 0) {
+			t = lastClip;
+		}
+		lastClip = t;
+		return switch (view) {
+			case "front" -> orbit(k(t, 0, -34, 60, -40, 120, -22, 185, -30, 226, -36), k(t, 0, 3, 40, 5, 150, 9, 226, 4),
+					k(t, 0, 66, 30, 66, 50, 64, 62, 56, 92, 58, 112, 72, 142, 64, 172, 40, 196, 36, 208, 56, 226, 64), 0,
+					k(t, 0, 16, 26, 15, 50, 15, 70, 14, 150, 17, 172, 24, 196, 25, 210, 16, 226, 15), k(t, 0, 5, 200, 9, 226, 1));
+			case "back" -> orbit(k(t, 0, 146, 120, 158, 226, 142), 9, k(t, 0, 78, 100, 66, 130, 80, 226, 76), 0, 15, k(t, 0, 6, 200, 9, 226, 2));
+			case "side" -> orbit(-90, 4, 74, 0, 15, 6);
+			case "wide" -> orbit(-38, 14, 100, 0, 18, 6);
+			case "low" -> orbit(-30, 2, 60, 0, 13, 6);
+			default -> null;
+		};
+	}
+
+	private static double lastClip;
+
+	private static void view(Minecraft mc, String v) {
+		view = v;
+		follow = v.equals("fp") || v.equals("third") ? null : Hb2FilmHarness::camera;
+		boolean fp = v.equals("fp");
+		mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = !fp && !v.equals("third");
+		mc.options.fov().set(fp || v.equals("third") ? 70 : 38);
+		lockPitch = fp ? 12f : 0f;
+		locked = true;
+	}
+
+	/** The real thing: what the window hears when a key goes down or up. */
+	private static void press(Minecraft mc, int key, boolean down) {
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), key, GLFW.glfwGetKeyScancode(key), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+	}
+
+	private static void pieces(ServerPlayer p) {
+		p.getInventory().clearContent();
+		for (EquipmentSlot s : SLOTS) {
+			p.setItemSlot(s, ItemStack.EMPTY);
+		}
+		for (int i = 0; i < 4; i++) {
+			p.getInventory().add(new ItemStack(IronManItems.armor(suit, TYPES[i])));
+		}
+		TonyStark.setActiveSuit(p, "");
+	}
+
+	private static void put(ServerPlayer p, net.minecraft.world.level.block.Block block, int x0, int y0, int z0, int x1, int y1, int z1) {
+		for (BlockPos q : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+			p.serverLevel().setBlock(q, block.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	private static int count(ServerPlayer p) {
+		int n = 0;
+		for (EquipmentSlot s : SLOTS) {
+			n += com.projecthero.mod.ironman.IronManArmor.wornSuitId(p) != null && p.getItemBySlot(s).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem ? 1 : 0;
+		}
+		for (int i = 0; i < 36; i++) {
+			n += p.getInventory().getItem(i).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem ? 1 : 0;
+		}
+		return n;
+	}
+
+	private static void say(Minecraft mc, String what) {
+		server(mc, p -> System.out.println("[HARNESS] " + what + ": pieces=" + count(p) + " full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, suit) + " scale=" + p.getScale()
+				+ " running=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(p) + " at=" + p.position() + " fly=" + p.getAbilities().flying + "/" + p.getAbilities().mayfly + " hp=" + p.getHealth()));
+	}
+
+	/** scene: ground, air, water, low (4 blocks of room), tiny (3), stairs, rush (a husk comes), nether, kill, gone (put away again). */
+	private static int build(Minecraft mc, int t, String scene, String v) {
+		suit = "hulkbuster_2";
+		at(t, () -> {
+			view(mc, v);
+			lastClip = 0;
+			lift = scene.equals("air") ? 8 : 0;
+			server(mc, p -> {
+				MOBS.forEach(m -> m.discard());
+				MOBS.clear();
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -9, 9, 14, 9);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -9, 9, -1, 9);
+				switch (scene) {
+					case "water" -> put(p, net.minecraft.world.level.block.Blocks.WATER, -9, 0, -9, 9, 5, 9);
+					case "low" -> put(p, net.minecraft.world.level.block.Blocks.SMOOTH_STONE, -5, 4, -3, 5, 4, 5);
+					case "tiny" -> put(p, net.minecraft.world.level.block.Blocks.SMOOTH_STONE, -5, 3, -5, 5, 3, 5);
+					case "stairs" -> {
+						for (int i = 1; i < 6; i++) {
+							put(p, net.minecraft.world.level.block.Blocks.STONE, -4, 0, i, 4, i - 1, i);
+						}
+					}
+					default -> { }
+				}
+				p.setHealth(p.getMaxHealth());
+				p.removeAllEffects();
+				home(p);
+				pieces(p);
+				if (scene.equals("air")) {
+					p.connection.teleport(base.getX() + 0.5, base.getY() + 9, base.getZ() + 0.5, 180f, 0f);
+				}
+			});
+		});
+		int c = scene.equals("air") ? t + 4 : t + 30;
+		at(Math.max(t + 1, c - 4), () -> record(scene + "_up_" + v, 100000));
+		at(c, () -> press(mc, GLFW.GLFW_KEY_C, true));
+		at(c + 2, () -> press(mc, GLFW.GLFW_KEY_C, false));
+		at(c + 20, () -> say(mc, scene + " started"));
+		if (scene.equals("rush")) {
+			at(c + 60, () -> mobs(mc, true, 0, -9));
+		}
+		if (scene.equals("kill")) {
+			at(c + 80, () -> cmd(mc, "gamerule doImmediateRespawn true"));
+			at(c + 90, () -> cmd(mc, "kill @a"));
+			at(c + 130, () -> {
+				say(mc, "after death");
+				server(mc, p -> System.out.println("[HARNESS] dropped=" + p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(60),
+						e -> e.getItem().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem).size()));
+			});
+		}
+		if (scene.equals("nether")) {
+			at(c + 90, () -> cmd(mc, "execute in minecraft:the_nether run tp @p 0 200 0"));
+			at(c + 130, () -> say(mc, "in the nether"));
+			at(c + 134, () -> cmd(mc, "execute in minecraft:overworld run tp @p " + base.getX() + " " + base.getY() + " " + base.getZ()));
+		}
+		int up = 204 + 24;
+		at(c + up, () -> {
+			rec = null;
+			say(mc, scene + " up done");
+		});
+		int d = c + up + 6;
+		boolean down = scene.equals("ground") || scene.equals("air") || scene.equals("low");
+		if (down) {
+			at(d, () -> record(scene + "_down_" + v, 100000));
+			at(d + 2, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+			at(d + 5, () -> press(mc, GLFW.GLFW_KEY_C, true));
+			at(d + 7, () -> press(mc, GLFW.GLFW_KEY_C, false));
+			at(d + 10, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			at(d + 180, () -> {
+				rec = null;
+				say(mc, scene + " down done");
+			});
+			d += 184;
+		}
+		return d + 4;
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		for (String job : jobs) {
+			String[] j = job.split(":");
+			for (String v : j[1].split(",")) {
+				t = build(mc, t, j[0], v);
+			}
+		}
+		at(t + 4, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static int sub;
+	private static float rate = 20f;
+	private static long subLast = -1;
+	private static int subMissed;
+
+	/** After every drawn frame (the cam mixin): keeps the ones that first reach the next 1/n of a tick. */
+	public static void frame(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		File r = rec;
+		if (sub <= 0 || r == null || mc.level == null || recN >= recMax) {
+			return;
+		}
+		long at = (long) Math.floor((mc.level.getGameTime() + partial) * sub);
+		if (at <= subLast) {
+			return;
+		}
+		if (subLast >= 0 && at > subLast + 1) {
+			subMissed += at - subLast - 1;
+			System.out.println("[HARNESS] missed in-between frames, so far " + subMissed);
+		}
+		subLast = at;
+		try (java.io.FileWriter w = new java.io.FileWriter(new File(r, "times.txt"), true)) {
+			w.write(String.format(java.util.Locale.ROOT, "%d %.3f%n", recN, clip(partial)));
+		} catch (java.io.IOException e) {
+			e.printStackTrace();
+		}
+		Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+		});
+	}
+
+	private static int s0;
+	private static List<String> jobs = new ArrayList<>();
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (watch && inWorldTicks > 0) {
+				mc.stop();
+			}
+			if (!watch && !createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(Hb2FilmHarness::createWorld);
+			}
+			return;
+		}
+		if (watch) {
+			inWorldTicks++;
+			onlook(mc);
+			return;
+		}
+		lock(mc);
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(60);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.damageTiltStrength().set(0.0);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			server(mc, Hb2FilmHarness::stage);
+			if (sub > 0) {
+				mc.options.framerateLimit().set(60);
+				server(mc, p -> p.server.tickRateManager().setTickRate(rate));
+			}
+		}
+		if (t < 120 || base == null) {
+			return;
+		}
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		if (host) {
+			if (t == 120) {
+				server(mc, p -> {
+					p.server.setUsesAuthentication(false);
+					System.out.println("[HARNESS] open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.SPECTATOR, false, 25611));
+				});
+			}
+			if (mc.level.players().size() < 2 && s0 == 0) {
+				return;
+			}
+			if (s0 == 0) {
+				s0 = t + 60;
+			}
+			if (t < s0) {
+				return;
+			}
+		}
+		int s = t - (host ? s0 : 120);
+		if (s == 0) {
+			plan(mc);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] step failed: " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		File r = rec; // one frame a tick: 20 frames a second
+		if (sub == 0 && r != null && recN < recMax) {
+			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		// no random Quirk / calling on join (its aura particles got in the shots)
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings settings = new LevelSettings("HB2_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

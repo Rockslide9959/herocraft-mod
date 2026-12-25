@@ -83,6 +83,8 @@ public final class SentryShiftC {
 			Long at = DOWN_AT.remove(p.getUUID());
 			if (at != null && hulkbuster(p) && p.level().getGameTime() - at < HB_CLIMB_HOLD_TICKS) {
 				EraTwoHulkbusterMoves.palmShockwave(p); // a tap: the Shift+C move
+			} else if (at != null && com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(IronManArmor.wornSuitId(p))) {
+				com.projecthero.mod.ironman.suit.IronManSuitUpManager.beginSuitDown(p, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER); // v0.18.11 Hulkbuster V2: a tap takes it apart where it stands
 			}
 			return;
 		}
