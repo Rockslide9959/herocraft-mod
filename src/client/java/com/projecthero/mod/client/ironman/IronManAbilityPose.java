@@ -122,6 +122,10 @@ public final class IronManAbilityPose {
 			IronManInfernoPose.apply(m, p.anim(), t, w, ageInTicks); // v0.17.7 (user): the Mk IX Inferno moveset's own poses
 			return;
 		}
+		if (com.projecthero.mod.ironman.ability.era1.sneakc.EraTwoSneakC.isPose(p.anim())) {
+			EraTwoSneakCPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11 (user): the Mk VI-IX Sneak+C attacks
+			return;
+		}
 		if (IronManAbilityFx.isHulkbusterTwoPose(p.anim())) {
 			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11
 			return;

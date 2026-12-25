@@ -248,6 +248,7 @@
 		"ItemInHandRendererIronManMk4Mixin",
 		"Hulkbuster2MoveHandsMixin",
 		"EraThreeSneakHandsMixin",
+		"EraTwoSneakCHandsMixin",
 		"IronManTractorScrollMixin",
 		"ItemInHandRendererIronManMk5Mixin",
 		"ItemInHandRendererIronManMk6Mixin",
