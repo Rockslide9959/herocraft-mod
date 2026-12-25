@@ -71,6 +71,11 @@ public final class StarkGearLayout {
 	 * Hulkbuster Uplink.
 	 */
 	public static List<Row> rows(boolean repeaters, int platforms, int callable, boolean uplink) {
+		return rows(repeaters, platforms, callable, uplink, false);
+	}
+
+	/** v0.18.11: as above, saying whose Uplink it is: the Hulkbuster I's, the V2's ({@code uplink2}) or both. */
+	public static List<Row> rows(boolean repeaters, int platforms, int callable, boolean uplink, boolean uplink2) {
 		List<Row> out = new ArrayList<>();
 		out.add(repeaters ? new Row(P + "calling", P + "on", new Object[0], Tone.GOOD)
 				: new Row(P + "calling", P + "off", new Object[0], Tone.BAD));
@@ -80,7 +85,7 @@ public final class StarkGearLayout {
 		} else {
 			out.add(new Row(P + "suits", P + "count", new Object[] { callable }, callable > 0 ? Tone.GOOD : Tone.WARN));
 		}
-		out.add(uplink ? new Row(P + "uplink", P + "carried", new Object[0], Tone.GOOD)
+		out.add(uplink || uplink2 ? new Row(P + "uplink", P + (!uplink2 ? "carried" : uplink ? "carried_both" : "carried_v2"), new Object[0], Tone.GOOD)
 				: new Row(P + "uplink", P + "none", new Object[0], Tone.OFF));
 		return out;
 	}
@@ -98,7 +103,7 @@ public final class StarkGearLayout {
 	}
 
 	public static String[] allValueKeys() {
-		return new String[] { P + "on", P + "off", P + "count", P + "none", P + "carried" };
+		return new String[] { P + "on", P + "off", P + "count", P + "none", P + "carried", P + "carried_v2", P + "carried_both" };
 	}
 
 	public static String[] allInfoKeys() {

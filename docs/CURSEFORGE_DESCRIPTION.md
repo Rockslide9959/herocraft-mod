@@ -45,6 +45,7 @@ Works in single-player and on dedicated servers. Every power is a survival progr
 - Cyborg
 - Blue Beetle
 - Falcon
+- Ant-Man (Hank Pym and Scott Lang)
 - Silver Surfer
 - Nova
 - Black Panther
@@ -58,6 +59,8 @@ Works in single-player and on dedicated servers. Every power is a survival progr
 - Beast Boy
 - Titan Shifter
 - Saiyan
+- Asta (Black Clover)
+- Luffy (the Gum-Gum Fruit)
 - Arthur Pendragon
 - Undead (Undead Unluck)
 - Spin (Steel Ball Run)
@@ -115,10 +118,10 @@ Mix up to three of 13 mutations, and unlock combo moves when the right two are p
 
 ## Also in the mod
 
-- **Raids and world events:** Zombie Raid, Supervillain Raid, Apokolips Invasion, Ultron Uprising, Sentinel Purge, Frost Giant Assault, Galactus and more
+- **Raids and world events:** Zombie Raid, Supervillain Raid, Apokolips Invasion, Ultron Uprising, Sentinel Purge, Frost Giant Assault, Galactus, the Doomsday Clock (Doctor Doom), the Viltrumite Invasion and more
 - **Bosses:** The Titan, the Oathbreaker, Doomsday, Darkseid, Carnage, Kingpin and many more
 - **Cities** with their own services, street crime and villain hideouts
-- **Space travel** to the Moon and Mars
+- **Space travel** to the Moon, Mars and beyond (Planet Viltrum)
 - **Squads:** team up with friends, with friendly fire off
 - Dungeons, rare structures, loot and hundreds of items, all visible in JEI
 

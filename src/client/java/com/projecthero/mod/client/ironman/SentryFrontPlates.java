@@ -87,7 +87,7 @@ public final class SentryFrontPlates {
 		active |= inside;
 		leaving = sentry.stepKind() == IronManSentryEntity.STEP_PET_ON || sentry.stepKind() == IronManSentryEntity.STEP_PET_OFF ? sentry : null;
 		leavingAge = sentry.stepAge(partialTick);
-		active |= leaving != null;
+		active |= leaving != null || DogClimbClient.drawing();
 	}
 
 	/** v0.18.11: this one is going to a dog (or coming back) plate by plate ({@code WolfArmorLayer} draws what has left): what is still here. */
@@ -179,6 +179,10 @@ public final class SentryFrontPlates {
 	/** Draw one bone: its shell and its plates. {@code frame} = also leave its piece of the lit inner frame (not the glow pass). */
 	public static void draw(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour, int lining,
 			boolean frame) {
+		if (DogClimbClient.drawing()) { // v0.18.11: climbing off a dog
+			DogClimbClient.bone(bone, buffer, light, overlay, colour, lining, !frame);
+			return;
+		}
 		String name = bone.getName();
 		float[] xz = IronManBraceletClient.bounds(bone);
 		float x0 = xz[0], x1 = xz[1], z0 = xz[2], z1 = xz[3];
@@ -364,7 +368,7 @@ public final class SentryFrontPlates {
 		}
 	}
 
-	private static IronManBraceletClient.Vert[] cut(GeoQuad quad, float x0, float x1, float y0, float y1, float z0, float z1) {
+	static IronManBraceletClient.Vert[] cut(GeoQuad quad, float x0, float x1, float y0, float y1, float z0, float z1) {
 		var vs = quad.vertices();
 		IronManBraceletClient.Vert[] v = new IronManBraceletClient.Vert[vs.length];
 		for (int i = 0; i < vs.length; i++) {

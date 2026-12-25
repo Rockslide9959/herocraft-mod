@@ -20,8 +20,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 (user: "i want to add ant man to the mod as a secondary power, his suit would be created and you'd get the powers
  * while the suit is active"): the suit is a Secondary power. Wearing it grants the kit, V shrinks (Red), Shift+V grows into
- * Giant-Man (Blue, Scott bigger than Hank), and taking it off puts him back to full size with no kit. Ant-Man is held back,
- * so the tests open the gate. Mock players are not ticked by the server, so the tests drive {@link AntMan#tick} themselves.
+ * Giant-Man (Blue, Scott bigger than Hank), and taking it off puts him back to full size with no kit. Ant-Man was held back
+ * while it was built (the tests still open the gate, harmlessly); since 2026-12-25 he is public. Mock players are not ticked by the server, so the tests drive {@link AntMan#tick} themselves.
  */
 public class AntManGameTests implements FabricGameTest {
 	private static ServerPlayer mock(GameTestHelper helper) {
@@ -304,13 +304,14 @@ public class AntManGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theSuitIsGoneWhenTheGateIsClosed(GameTestHelper helper) {
+	public void theSuitWorksInAPublicInstall(GameTestHelper helper) {
+		// 2026-12-25 (user: "dont make ant man held back anymore please"): a public install (gate off) gets the full power
 		ReleaseGate.forceForTests(false);
 		try {
 			ServerPlayer p = mock(helper);
 			wear(p, AntManState.SUIT_HANK);
 			AntMan.tick(p);
-			helper.assertFalse(AntMan.hasPower(p) || AntMan.state(p).anim == AntManState.ANIM_SUIT_ON, "a public install: the held-back suit grants nothing");
+			helper.assertTrue(AntMan.hasPower(p), "a public install: the worn suit gives the power");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}

@@ -53,10 +53,59 @@ public final class SquadLocatorBarHud {
 	private SquadLocatorBarHud() {
 	}
 
+	/** Half a face hangs over each end of the bar; and the gap kept to whatever is beside it. */
+	private static final int OVERHANG = MAX_ICON_SIZE / 2 + 1, GAP = 6;
+	/** The bar stays in the middle while it can be this long there; shorter than that and it moves aside instead. */
+	private static final int CENTRED_MIN = 120;
+
+	/** Where the bar is: its middle, the top of its row (faces included) and its length. */
+	private record Place(int centerX, int top, int width) {
+	}
+
+	/**
+	 * v0.18.11: in the middle at the top, as ever -- except under an Iron Man helmet, whose suit block and heading strip are there: then under
+	 * the strip (or the boss bars) and right of the block, shorter if it has to be.
+	 */
+	private static Place place(int guiWidth) {
+		IronManHud.TopEdge taken = IronManHud.topEdge();
+		if (taken == null) {
+			Minecraft client = Minecraft.getInstance();
+			// Tony Stark out of his suit: under the boss bars too, as his sentry panel starts under this bar
+			int bosses = com.projecthero.mod.ironman.TonyStark.hasPower(client.player) ? IronManVisorHud.bossBars(client) : 0;
+			return new Place(guiWidth / 2, bosses > 0 ? Math.max(BAR_TOP, 19 * bosses + 2) : BAR_TOP, BAR_WIDTH);
+		}
+		int top = Math.max(BAR_TOP, taken.stripBottom() + 2);
+		int left = (top < taken.blockBottom() ? taken.blockRight() + GAP : GAP) + OVERHANG;
+		int icons = top < HulkbusterUplinkHud.effectsBottom(Minecraft.getInstance().player) ? 25 * mostEffects() : 0;
+		int right = guiWidth - icons - GAP - OVERHANG, mid = guiWidth / 2;
+		int centred = Math.min(BAR_WIDTH, 2 * Math.min(mid - left, right - mid));
+		if (centred >= CENTRED_MIN) {
+			return new Place(mid, top, centred);
+		}
+		int width = Math.max(40, Math.min(BAR_WIDTH, right - left));
+		return new Place(left + width / 2, top, width);
+	}
+
+	/** The longer of the game's two rows of effect icons in the top right corner. */
+	private static int mostEffects() {
+		int good = 0, bad = 0;
+		for (var e : Minecraft.getInstance().player.getActiveEffects()) {
+			if (e.showIcon()) {
+				if (e.getEffect().value().isBeneficial()) {
+					good++;
+				} else {
+					bad++;
+				}
+			}
+		}
+		return Math.max(good, bad);
+	}
+
 	/** v0.18.11: where a panel {@code w} wide at ({@code x}, {@code y}) in the top row has to start: under the bar if it would run into it. */
 	public static int clear(int guiWidth, int x, int y, int w) {
-		int half = BAR_WIDTH / 2 + MAX_ICON_SIZE / 2 + 3, mid = guiWidth / 2;
-		return x < mid + half && x + w > mid - half && showing() ? Math.max(y, BAR_TOP + MAX_ICON_SIZE + 5) : y;
+		Place at = place(guiWidth);
+		int half = at.width() / 2 + OVERHANG + 2;
+		return x < at.centerX() + half && x + w > at.centerX() - half && y < at.top() + MAX_ICON_SIZE + 5 && showing() ? at.top() + MAX_ICON_SIZE + 5 : y;
 	}
 
 	/** Is the bar on the screen right now? */
@@ -85,10 +134,11 @@ public final class SquadLocatorBarHud {
 		SquadInfoPayload squad = SquadClient.get();
 		String myDimension = player.level().dimension().location().getPath();
 
-		int centerX = graphics.guiWidth() / 2;
-		int halfBar = BAR_WIDTH / 2;
-		int hairlineY = BAR_TOP + MAX_ICON_SIZE / 2 - HAIRLINE_HEIGHT / 2;
-		VanillaBars.locator(graphics, centerX, hairlineY + HAIRLINE_HEIGHT / 2, BAR_WIDTH);
+		Place at = place(graphics.guiWidth());
+		int centerX = at.centerX();
+		int halfBar = at.width() / 2;
+		int hairlineY = at.top() + MAX_ICON_SIZE / 2 - HAIRLINE_HEIGHT / 2;
+		VanillaBars.locator(graphics, centerX, hairlineY + HAIRLINE_HEIGHT / 2, at.width());
 
 		Vec3 look = player.getViewVector(1.0f);
 		Vec3 flatLook = new Vec3(look.x, 0.0, look.z);

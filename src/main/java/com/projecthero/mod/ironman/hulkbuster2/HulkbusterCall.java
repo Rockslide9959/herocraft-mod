@@ -82,7 +82,7 @@ public final class HulkbusterCall {
 	}
 
 	/** The parked suit is taken up: a burst where it stood. */
-	private static void leave(IronManSentryEntity s) {
+	static void leave(IronManSentryEntity s) {
 		ServerLevel level = (ServerLevel) s.level();
 		level.sendParticles(ParticleTypes.CLOUD, s.getX(), s.getY() + 0.3, s.getZ(), 40, 0.9, 0.2, 0.9, 0.12);
 		for (int i = 0; i < 10; i++) {

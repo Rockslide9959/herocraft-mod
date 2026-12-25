@@ -85,7 +85,6 @@ const L = {
 	'message.projecthero.antman.antony': 'On Antony. Look to steer, W to fly, Shift+X to get off.',
 	'message.projecthero.antman.recalled': 'Your ants went home.',
 	'message.projecthero.antman.commanded': '%s ants are on it.',
-	'message.projecthero.antman.bench_dormant': 'The workbench is cold.',
 	'message.projecthero.antman.bench_need': '%s x %s',
 	'message.projecthero.antman.bench_missing_hank': "For Hank Pym's suit you still need:",
 	'message.projecthero.antman.bench_missing_scott': "To upgrade into Scott Lang's suit you still need:",
@@ -169,8 +168,6 @@ Object.assign(L, {
 	[G + '.controls_tiny']: 'Tiny changes',
 	[G + '.controls_giant']: 'Giant-Man keys',
 	[G + '.controls_wheel']: 'The ant wheel (hold C)',
-	[G + '.later']: 'Coming later',
-	[G + '.later.body']: 'The Quantum Realm, Yellowjacket and the Wasp.',
 });
 fs.mkdirSync('src/main/resources/assets/projecthero_antman/lang', { recursive: true });
 fs.writeFileSync('src/main/resources/assets/projecthero_antman/lang/en_us.json', JSON.stringify(L, null, 2) + '\n');
