@@ -187,6 +187,11 @@ public final class EraThreeCall {
 		}
 	}
 
+	/** Does one of their parked suits have what it takes to come (one in an unloaded chunk: tried, and found out on the way)? */
+	static boolean anyCanCome(ServerPlayer p) {
+		return parked(p).stream().anyMatch(s -> s.sentry() == null || refusal(s.sentry(), s.distance()) == null);
+	}
+
 	/** v0.18.11: is one of {@code p}'s parked suits able to catch them out of the fall they are in? */
 	public static boolean catchable(ServerPlayer p) {
 		return com.projecthero.mod.ironman.entity.SentryCatch.falling(p) && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p)

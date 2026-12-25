@@ -137,6 +137,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		Vec3 mid = h.absoluteVec(new Vec3(4.0, 2.0, 4.0));
 		s.moveTo(mid.x + x, s.getY(), mid.z + z);
 		p.moveTo(mid.x, p.getY(), mid.z, 0f, 0f);
+		s.setInvisible(true); // as a parked Mk XII is
 		EraThreeTestKit.tapH(p, false);
 		h.assertTrue(s.calledIn(), "H: on its way");
 		boolean[] seen = { false, false };
@@ -146,6 +147,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 			}
 			if (s.isOpen()) {
 				h.assertTrue(s.back() == backOpens, "the " + (backOpens ? "back" : "front") + " opens, and it never swaps");
+				h.assertTrue(!s.isInvisible(), "no cloak while it opens and closes");
 				if (turn && !seen[1]) {
 					seen[1] = true;
 					p.setYRot(170f);

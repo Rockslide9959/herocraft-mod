@@ -71,8 +71,8 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 		this.access = access;
 		checkContainerSize(container, StarkFabricatorBlockEntity.SIZE);
 
-		// v0.16.7 (user): the Stark Workbench screen -- the machine slots sit bottom-right beside the player inventory
-		// (IronManUiLayout.FAB_SLOTS); the suit list / hologram / stats / recipe live above them
+		// v0.18.11 (user): the assembly line screen -- the machine slots sit bottom-left beside the player inventory
+		// (IronManUiLayout.FAB_SLOTS); the line of parts, the suit and the materials are above them
 		int[][] at = com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_SLOTS;
 		for (int i = 0; i < MACHINE_SLOTS; i++) {
 			int slot = MACHINE[i];
@@ -92,15 +92,15 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 			});
 		}
 
-		// player inventory (bottom-left; v0.16.7 (user): FAB_INV_Y / FAB_HOTBAR_Y are the Workbench layout)
+		// player inventory (bottom-right; v0.18.11: FAB_INV_Y / FAB_HOTBAR_Y are the Workbench layout)
 		for (int row = 0; row < 3; row++) {
 			for (int col = 0; col < 9; col++) {
-				addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18,
+				addSlot(new Slot(playerInv, col + row * 9 + 9, com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_INV_X + col * 18,
 						com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_INV_Y + row * 18));
 			}
 		}
 		for (int col = 0; col < 9; col++) {
-			addSlot(new Slot(playerInv, col, 8 + col * 18, com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_HOTBAR_Y));
+			addSlot(new Slot(playerInv, col, com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_INV_X + col * 18, com.projecthero.mod.ironman.ui.IronManUiLayout.FAB_HOTBAR_Y));
 		}
 
 		addDataSlots(data);
@@ -128,6 +128,31 @@ public class StarkFabricatorMenu extends AbstractContainerMenu {
 	/** How far the whole job is, 0..1. */
 	public float jobFraction() {
 		return running() ? Math.max(0f, Math.min(1f, (data.get(3) + progress()) / (float) data.get(4))) : 0f;
+	}
+
+	/** What is left of the whole job, in ticks. */
+	public int ticksLeft() {
+		return running() ? Math.max(0, data.get(4) - data.get(3) - progress()) : 0;
+	}
+
+	private String wantedSuit;
+	private int wantedPiece;
+
+	/** Client: something else (JEI's "+") asks the screen to show this piece. */
+	public void want(String suit, int piece) {
+		wantedSuit = suit;
+		wantedPiece = piece;
+	}
+
+	/** Client: the suit asked for by {@link #want}, once; null = none. */
+	public String takeWantedSuit() {
+		String suit = wantedSuit;
+		wantedSuit = null;
+		return suit;
+	}
+
+	public int wantedPiece() {
+		return wantedPiece;
 	}
 
 	/** Client: show the shelf of made parts in the tray's place. */

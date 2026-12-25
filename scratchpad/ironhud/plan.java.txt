@@ -1,0 +1,188 @@
+	/** {window w, window h, gui scale}: scales 2, 3, 4 and two small windows. */
+	private static final int[][] SIZES = { { 1280, 720, 2 }, { 1280, 720, 3 }, { 1280, 960, 4 }, { 960, 540, 2 }, { 640, 480, 2 } };
+	private static boolean mates;
+
+	/** Three squad mates that aren't there (the roster is all the locator bar reads): left, ahead, right. */
+	private static void mates(Minecraft mc) {
+		if (!mates) {
+			return;
+		}
+		var p = mc.player;
+		String dim = p.level().dimension().location().getPath();
+		java.util.List<com.projecthero.mod.network.SquadInfoPayload.Member> all = new java.util.ArrayList<>();
+		int[][] at = { { -40, -14 }, { 3, -9 }, { 60, -30 } };
+		for (int i = 0; i < 3; i++) {
+			all.add(new com.projecthero.mod.network.SquadInfoPayload.Member(new java.util.UUID(7, i), "Mate" + i, true, 20f, 20f, 0f,
+					p.getBlockX() + at[i][0], p.getBlockY(), p.getBlockZ() + at[i][1], dim, "", false));
+		}
+		com.projecthero.mod.client.squad.SquadClient.accept(new com.projecthero.mod.network.SquadInfoPayload("Avengers", all));
+	}
+
+	private static void size(int[] s) {
+		then(2, () -> org.lwjgl.glfw.GLFW.glfwSetWindowSize(Minecraft.getInstance().getWindow().getWindow(), s[0], s[1]));
+		then(3, () -> {
+			Minecraft.getInstance().options.guiScale().set(s[2]);
+			Minecraft.getInstance().resizeDisplay();
+		});
+	}
+
+	private static void sizes(String name) {
+		for (int[] s : SIZES) {
+			size(s);
+			then(3, () -> shot(name + "_" + s[0] + "x" + s[1] + "_gui" + s[2]));
+		}
+	}
+
+	private static void bare(boolean repeaters) {
+		then(1, () -> server(p -> {
+			p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, p.getBoundingBox().inflate(80), e -> e != p).forEach(net.minecraft.world.entity.Entity::discard);
+			p.getInventory().clearContent();
+			for (EquipmentSlot s : SLOTS) {
+				p.setItemSlot(s, ItemStack.EMPTY);
+			}
+			p.removeAllEffects();
+			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, repeaters ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+			p.connection.teleport(0.5, p.getY(), 0.5, 180f, 5f);
+		}));
+		then(25, () -> {
+		});
+	}
+
+	/** One suit standing four blocks ahead. */
+	private static void parked(String suit, boolean repeaters) {
+		bare(repeaters);
+		wear(suit);
+		then(1, () -> server(p -> System.out.println("[HARNESS] deploy " + IronManSentryEntity.deploy(p))));
+		then(90, () -> server(p -> p.connection.teleport(0.5, p.getY(), 0.5, 180f, 5f)));
+		then(20, () -> {
+		});
+	}
+
+	private static void wolf(String name) {
+		then(1, () -> server(p -> {
+			var w = net.minecraft.world.entity.EntityType.WOLF.create(p.serverLevel());
+			w.moveTo(2.5, p.getY(), -3.5, 0f, 0f);
+			w.tame(p);
+			w.setOrderedToSit(true);
+			if (name != null) {
+				w.setCustomName(net.minecraft.network.chat.Component.literal(name));
+			}
+			p.serverLevel().addFreshEntity(w);
+			System.out.println("[HARNESS] lent to the wolf " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, w));
+		}));
+		then(140, () -> {
+		});
+	}
+
+	private static void effects(boolean on) {
+		then(1, () -> server(p -> {
+			p.removeAllEffects();
+			if (on) {
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 9999));
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.JUMP, 9999));
+				p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 9999));
+			}
+		}));
+		then(5, () -> {
+		});
+	}
+
+	private static void boss(boolean on) {
+		then(1, () -> server(p -> {
+			for (String c : on ? new String[] { "bossbar add t:a \"Oathbreaker\"", "bossbar set t:a players @a", "bossbar add t:b \"Behemoth\"", "bossbar set t:b players @a" }
+					: new String[] { "bossbar remove t:a", "bossbar remove t:b" }) {
+				p.server.getCommands().performPrefixedCommand(p.server.createCommandSourceStack(), c);
+			}
+		}));
+		then(5, () -> {
+		});
+	}
+
+	private static void plan() {
+		Minecraft mc = Minecraft.getInstance();
+		boolean all = Files.exists(Path.of("ironhud_all.flag"));
+		then(5, () -> {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mates = true;
+		});
+		bare(false);
+		wear("mark_9");
+		then(60, () -> {
+		});
+		sizes("suit_mark_9");
+		effects(true);
+		sizes("suit_mark_9_effects");
+		boss(true);
+		sizes("suit_mark_9_bosses");
+		boss(false);
+		effects(false);
+		press(2, false);
+		then(15, () -> {
+		});
+		sizes("suit_mark_9_visor_open");
+		if (all) {
+			for (com.projecthero.mod.ironman.suit.IronManSuit s : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
+				wear(s.id());
+				then(45, () -> {
+				});
+				for (int[] z : new int[][] { SIZES[3], SIZES[2] }) {
+					size(z);
+					then(3, () -> shot("suit_" + s.id() + "_" + z[0] + "x" + z[1] + "_gui" + z[2]));
+				}
+			}
+		}
+		size(SIZES[0]);
+		bare(false);
+		check(1, "hint none no repeaters", () -> true);
+		bare(true);
+		check(1, "hint none with repeaters", () -> true);
+		then(1, () -> server(p -> p.getInventory().add(new ItemStack(IronManItems.armor("mark_6", TYPES[0])))));
+		check(15, "hint one loose piece with repeaters", () -> true);
+		parked("mark_6", true);
+		check(10, "hint parked mk7 with repeaters", () -> true);
+		press(2, false);
+		check(12, "hint while it flies in", () -> true);
+		parked("mark_6", false);
+		check(10, "hint parked mk7 no repeaters", () -> true);
+		parked("mark_11", false);
+		check(10, "hint parked mk11 no repeaters", () -> true);
+		then(1, () -> server(p -> sentryOf(p).setEnergy(0f)));
+		check(20, "hint parked mk11 without charge", () -> true);
+		parked("mark_11", false);
+		wolf(null);
+		sizes("wolf_mark_11");
+		effects(true);
+		sizes("wolf_mark_11_effects");
+		effects(false);
+		boss(true);
+		sizes("wolf_mark_11_bosses");
+		boss(false);
+		then(1, () -> mates = false);
+		then(1, () -> com.projecthero.mod.client.squad.SquadClient.clear());
+		sizes("wolf_mark_11_alone");
+		then(1, () -> mates = true);
+		then(1, () -> server(p -> p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, p.getBoundingBox().inflate(30))
+				.forEach(w -> w.setCustomName(net.minecraft.network.chat.Component.literal("Sir Barksalot the Third of Queens")))));
+		then(5, () -> {
+		});
+		sizes("wolf_long_name");
+		then(1, () -> server(p -> {
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_9", TYPES[i])));
+			}
+			TonyStark.setActiveSuit(p, "mark_9");
+			IronManEnergy.setIntegrity(p, "mark_9", IronManEnergy.maxIntegrity("mark_9"));
+			IronManEnergy.setEnergy(p, "mark_9", IronManEnergy.capacity("mark_9"));
+		}));
+		then(60, () -> {
+		});
+		sizes("wolf_while_in_mark_9");
+		then(20, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static IronManSentryEntity sentryOf(ServerPlayer p) {
+		return p.serverLevel().getEntitiesOfClass(IronManSentryEntity.class, p.getBoundingBox().inflate(60)).get(0);
+	}
