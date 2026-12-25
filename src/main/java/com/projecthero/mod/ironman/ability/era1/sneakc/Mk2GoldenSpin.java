@@ -96,11 +96,16 @@ public final class Mk2GoldenSpin {
 			boolean last = turn == HITS;
 			Vec3 c = p.position().add(0, p.getBbHeight() * 0.5, 0);
 			for (LivingEntity e : IronManComicAccess.around(p, c, RADIUS)) {
+				Vec3 before = e.getDeltaMovement();
 				if (e instanceof IronManHoloDecoyEntity || !IronManComicAccess.hit(p, e, DAMAGE)) {
 					continue;
 				}
 				if (last) {
 					IronManComicAccess.shove(e, p.position(), LAST_KNOCK, LAST_LIFT);
+				} else {
+					// the hit's ordinary knockback would throw them out of reach of the next turn
+					e.setDeltaMovement(before);
+					e.hurtMarked = true;
 				}
 				Vec3 at = IronManComicAccess.centre(e);
 				level.sendParticles(GOLD, at.x, at.y, at.z, 8, 0.3, 0.35, 0.3, 0);

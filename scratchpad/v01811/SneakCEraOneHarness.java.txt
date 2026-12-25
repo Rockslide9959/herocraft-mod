@@ -67,17 +67,17 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 	}
 
 	private static final List<Shot> SHOTS = List.of(
-			new Shot("mk1_iron_charge", "mark_1", 14, 58, new double[] { 7.5, 3.2, 3.0, 0, 1.1, 4.2 }, 8f, p -> {
+			new Shot("mk1_iron_charge", "mark_1", 14, 58, new double[] { 5.4, 2.4, 1.6, 0, 1.0, 3.6 }, 8f, p -> {
 				husk(p, 0.2, 3.2);
 				husk(p, -0.4, 5.2);
 				husk(p, 0.5, 7.0);
 			}),
-			new Shot("mk2_golden_spin", "mark_1_v2", 14, 66, new double[] { 3.6, 3.0, 5.6, 0, 1.0, 0.3 }, 12f, p -> {
+			new Shot("mk2_golden_spin", "mark_1_v2", 14, 66, new double[] { 3.0, 2.7, 4.0, 0, 0.9, 0.2 }, 12f, p -> {
 				husk(p, 0, 2.6);
 				husk(p, 2.4, -0.8);
 				husk(p, -2.5, 0.2);
 			}),
-			new Shot("mk3_shock_burst", "mark_iii", 14, 54, new double[] { 7.0, 3.6, -3.6, 0, 1.1, 3.4 }, 5f, p -> {
+			new Shot("mk3_shock_burst", "mark_iii", 14, 54, new double[] { 4.4, 2.6, -2.6, 0, 1.1, 2.6 }, 5f, p -> {
 				husk(p, 0, 4.0);
 				husk(p, 3.0, 4.0);
 				husk(p, -3.0, 3.6);
@@ -85,18 +85,17 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 				husk(p, -3.4, 8.0);
 				husk(p, -2.0, 11.6);
 			}),
-			new Shot("mk4_depth_charge_land", "mark_4", 14, 96, new double[] { 7.5, 3.0, 1.0, 0, 1.0, 3.6 }, 10f, p -> {
+			new Shot("mk4_depth_charge_land", "mark_4", 14, 96, new double[] { 5.8, 2.4, 0.4, 0, 0.9, 3.4 }, 10f, p -> {
 				husk(p, 1.2, 8.0);
-				husk(p, -1.6, 7.2);
+				husk(p, -0.8, 7.2);
 			}),
-			new Shot("mk4_depth_charge_water", "mark_4", 14, 100, new double[] { 5.6, -2.0, 5.5, 0, -2.6, 5.0 }, 30f, p -> {
+			new Shot("mk4_depth_charge_water", "mark_4", 14, 100, new double[] { 11.0, 4.6, 2.0, 0, 2.8, 4.6 }, 30f, p -> {
 				pool(p);
-				for (int i = 0; i < 3; i++) {
-					husk(p, i == 0 ? 2.5 : i == 1 ? -2.0 : 0.5, 3.6 + i * 1.6).moveTo(base.getX() + 0.5 + (i == 0 ? 2.5 : i == 1 ? -2.0 : 0.5), base.getY() - 5,
-							base.getZ() + 0.5 + 3.6 + i * 1.6, 180f, 0f);
-				}
+				husk(p, 2.6, 4.0);
+				husk(p, -2.0, 5.2);
+				husk(p, 0.5, 7.4);
 			}),
-			new Shot("mk5_shock_trap", "mark_v", 14, 104, new double[] { 3.6, 2.2, 3.4, 0, 0.8, 1.2 }, 35f, p -> {
+			new Shot("mk5_shock_trap", "mark_v", 14, 104, new double[] { 3.4, 1.9, 0.2, 0, 0.8, 1.4 }, 35f, p -> {
 			}));
 
 	@Override
@@ -167,10 +166,15 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 	}
 
 	private static void pool(ServerPlayer p) {
-		for (BlockPos b : BlockPos.betweenClosed(base.offset(-6, -6, 1), base.offset(6, -1, 12))) {
-			boolean edge = b.getY() == base.getY() - 6;
-			p.serverLevel().setBlock(b, (edge ? Blocks.SANDSTONE : Blocks.WATER).defaultBlockState(), 2);
+		// a glass tank five deep, him on a ledge at its lip
+		for (BlockPos b : BlockPos.betweenClosed(base.offset(-6, 0, 1), base.offset(6, 4, 11))) {
+			boolean edge = Math.abs(b.getX() - base.getX()) == 6 || b.getZ() == base.getZ() + 1 || b.getZ() == base.getZ() + 11;
+			p.serverLevel().setBlock(b, (edge ? Blocks.GLASS : Blocks.WATER).defaultBlockState(), 2);
 		}
+		for (BlockPos b : BlockPos.betweenClosed(base.offset(-2, 4, -2), base.offset(2, 4, 1))) {
+			p.serverLevel().setBlock(b, Blocks.SMOOTH_SANDSTONE.defaultBlockState(), 2);
+		}
+		p.connection.teleport(base.getX() + 0.5, base.getY() + 5, base.getZ() + 1.0, 0f, 30f);
 	}
 
 	private static void reset(ServerPlayer p, String suit, float pitch) {
@@ -178,7 +182,7 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 		for (Entity e : level.getEntitiesOfClass(Entity.class, new AABB(base).inflate(30), e -> e != p)) {
 			e.discard();
 		}
-		for (BlockPos b : BlockPos.betweenClosed(base.offset(-14, -7, -10), base.offset(14, 3, 16))) {
+		for (BlockPos b : BlockPos.betweenClosed(base.offset(-14, -4, -10), base.offset(14, 6, 16))) {
 			level.setBlock(b, (b.getY() >= base.getY() ? Blocks.AIR : b.getY() == base.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
 		}
 		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, pitch);
@@ -236,10 +240,10 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 		sneakC(mc, go);
 		if (s.name().equals("mk5_shock_trap")) {
 			at(go + 40, () -> server(mc, p -> {
-				Husk h = husk(p, 0, 5.0);
+				Husk h = husk(p, 0, 4.2);
 				h.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.3);
 				h.setTarget(p);
-				husk(p, 1.8, 1.8);
+				husk(p, -2.0, 1.4);
 			}));
 		}
 		at(go + s.to() - 14, () -> server(mc, p -> {
@@ -336,6 +340,7 @@ public final class SneakCEraOneHarness implements ClientModInitializer {
 		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
 		rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
 		rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 		LevelSettings settings = new LevelSettings("SNEAKC1_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.EASY, true,
 				rules, WorldDataConfiguration.DEFAULT);
 		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),

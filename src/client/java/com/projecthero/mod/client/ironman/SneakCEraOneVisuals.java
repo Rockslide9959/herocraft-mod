@@ -45,7 +45,7 @@ final class SneakCEraOneVisuals {
 		boolean trap = kind == EraOneSneakC.BEAM_TRAP;
 		// a new crooked path every other tick, the same for both passes
 		long seed = born * 31 + (int) (age / 2f) * 7919L + Double.hashCode(b.x * 13 + b.y * 7 + b.z) + Double.hashCode(a.x + a.z * 3);
-		arc(vc, glow, pose, a, b, new Random(seed), trap ? 0.08f : 0.1f, trap ? TRAP : SHOCK, trap ? TRAP_CORE : SHOCK_CORE, fade, cam, true);
+		arc(vc, glow, pose, a, b, new Random(seed), trap ? 0.1f : 0.15f, trap ? TRAP : SHOCK, trap ? TRAP_CORE : SHOCK_CORE, fade, cam, true);
 	}
 
 	/** One crooked bolt from {@code a} to {@code b}, with a stray fork or two. */
@@ -71,6 +71,8 @@ final class SneakCEraOneVisuals {
 
 	private static void line(VertexConsumer vc, boolean glow, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 cam, float width, int colour, int core,
 			float alpha) {
+		// thinner right up against the eye, or one arc fills the screen
+		width *= Mth.clamp((float) a.add(b).scale(0.5).distanceTo(cam) / 4f, 0.15f, 1f);
 		if (glow) {
 			BeamDraw.segment(vc, pose, a, b, cam, width, width, colour, alpha * 0.5f, alpha * 0.5f);
 		} else {

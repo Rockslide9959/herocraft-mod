@@ -78,12 +78,31 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 		return player(h, suit, 1, 3);
 	}
 
+	/** Stone under everything: the test area has no floor at the height the mobs stand, and a trap or barrel drops to what is there. */
+	private static void floor(GameTestHelper h) {
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+			}
+		}
+	}
+
 	private static Spider dummy(GameTestHelper h, int x, int y, int z) {
 		Spider s = h.spawn(EntityType.SPIDER, new BlockPos(x, y, z));
 		s.setNoAi(true);
 		s.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
 		s.setHealth(HP);
 		s.setPersistenceRequired();
+		return s;
+	}
+
+	/** Like {@link #dummy}, but knockback really moves it (it stands still by itself): what a move does to a live mob. */
+	private static Spider loose(GameTestHelper h, int x, int y, int z) {
+		Spider s = dummy(h, x, y, z);
+		s.setNoAi(false);
+		s.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+		s.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(0.0);
+		s.goalSelector.removeAllGoals(g -> true);
 		return s;
 	}
 
@@ -159,8 +178,9 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, batch = "sneakc_e1_spin", timeoutTicks = 100)
 	public void goldenSpinHitsOncePerTurn(GameTestHelper h) {
 		ServerPlayer p = player(h, Mk2GoldenSpin.SUIT, 3, 3);
-		Spider front = dummy(h, 5, 1, 3);
-		Spider back = dummy(h, 1, 1, 3);
+		// loose ones: each turn's ordinary knockback must not carry them out of the next (it did, in the first real client)
+		Spider front = loose(h, 5, 1, 3);
+		Spider back = loose(h, 1, 1, 3);
 		tap(h, p, Mk2GoldenSpin.SUIT, Mk2GoldenSpin.ID, Mk2GoldenSpin.ENERGY, Mk2GoldenSpin.COOLDOWN_TICKS);
 		h.runAfterDelay(Mk2GoldenSpin.SPIN_TICKS + 6, () -> {
 			took(h, front, Mk2GoldenSpin.DAMAGE * Mk2GoldenSpin.HITS, "in front, every turn");
@@ -193,6 +213,7 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "sneakc_e1_depth_land", timeoutTicks = 120)
 	public void depthChargeRollsIntoAnEnemy(GameTestHelper h) {
+		floor(h);
 		ServerPlayer p = tony(h, Mk4DepthCharge.SUIT);
 		Spider s = dummy(h, 5, 1, 3);
 		tap(h, p, Mk4DepthCharge.SUIT, Mk4DepthCharge.ID, Mk4DepthCharge.ENERGY, Mk4DepthCharge.COOLDOWN_TICKS);
@@ -250,6 +271,7 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, batch = "sneakc_e1_trap", timeoutTicks = 120)
 	public void shockTrapWaitsArmsAndGoesOff(GameTestHelper h) {
+		floor(h);
 		ServerPlayer p = tony(h, Mk5ShockTrap.SUIT);
 		tap(h, p, Mk5ShockTrap.SUIT, Mk5ShockTrap.ID, Mk5ShockTrap.ENERGY, Mk5ShockTrap.COOLDOWN_TICKS);
 		h.assertTrue(ShockTrapEntity.owned(p).size() == 1, "one trap down");
@@ -318,6 +340,7 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 
 	/** A squad mate stands in the middle of it, an enemy right beside them: only the enemy is hurt. */
 	private static void sparesMate(GameTestHelper h, String suit, int ticks) {
+		floor(h);
 		ServerPlayer p = tony(h, suit);
 		ServerPlayer mate = player(h, null, 3, 3);
 		Squad squad = squad(h, p, mate);

@@ -42,7 +42,9 @@ public final class Mk1IronCharge {
 	private static final int STRIDE_TICKS = 4;
 	/** How long the run itself takes. */
 	public static final int BLOCKS_TICKS = (int) Math.ceil(BLOCKS / SPEED);
-	private static final int POSE_TICKS = WINDUP_TICKS + BLOCKS_TICKS + 5;
+	/** The body lags its server clock a little: up to this many ticks more to finish the distance. */
+	private static final int CATCH_UP_TICKS = 4;
+	private static final int POSE_TICKS = WINDUP_TICKS + BLOCKS_TICKS + CATCH_UP_TICKS + 3;
 
 	private Mk1IronCharge() {
 	}
@@ -108,6 +110,12 @@ public final class Mk1IronCharge {
 			}
 			double fall = Math.min(p.getDeltaMovement().y, 0.0);
 			if (b >= len - 1.0e-3) {
+				double left = len - p.position().subtract(from).dot(dir);
+				if (left > 0.3 && step < Math.ceil(len / SPEED) + CATCH_UP_TICKS) {
+					double v = Math.min(SPEED, left);
+					IronManComicAccess.launch(p, new Vec3(dir.x * v, fall, dir.z * v));
+					return true;
+				}
 				IronManComicAccess.launch(p, new Vec3(dir.x * 0.08, fall, dir.z * 0.08));
 				stop(p, level);
 				return false;
