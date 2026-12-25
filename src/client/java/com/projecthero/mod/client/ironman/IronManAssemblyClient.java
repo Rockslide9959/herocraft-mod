@@ -114,7 +114,7 @@ public final class IronManAssemblyClient {
 				// sealed: white eye flash + a little sparkle at the eyes
 				EYE_FLASH_AT.put(p.getId(), mc.level.getGameTime());
 				Vec3 eye = p.getEyePosition().add(p.getViewVector(1f).scale(0.33));
-				for (int i = 0; i < 3; i++) {
+				for (int i = 0; i < 3 && !IronManFoldingHelmetClient.wears(p); i++) {
 					mc.level.addParticle(ParticleTypes.END_ROD, eye.x + (i - 1) * 0.08, eye.y + 0.02, eye.z, 0, 0.01, 0);
 				}
 			}

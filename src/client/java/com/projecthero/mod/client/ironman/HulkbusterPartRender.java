@@ -67,6 +67,9 @@ public final class HulkbusterPartRender {
 	 */
 	public static int wrecked, missing;
 
+	/** v0.18.11: a damage tier's own plating is being drawn (not its lights). */
+	static boolean plating;
+
 	/** v0.17.7: the parts whose glowmask is lit in this draw (the HUD doll's flickering eyes / sputtering reactor); ALL elsewhere. */
 	public static int glowMask = (1 << HulkbusterParts.COUNT) - 1;
 
@@ -234,18 +237,18 @@ public final class HulkbusterPartRender {
 				showTier(bakedModel, tiers, visible, tier);
 				drew = true;
 				RenderType type = RenderType.entityCutoutNoCull(base);
+				plating = true;
 				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, type, bufferSource.getBuffer(type), partialTick,
 						packedLight, packedOverlay, 0xFFFFFFFF);
+				plating = false;
 				ResourceLocation glow = IronManBattleDamage.hulkbusterBody(tier, true);
 				if (glow != null && (glowMask & mask) != 0) {
 					if (glowMask != ALL) {
 						hideOutside(bakedModel, glowMask);
 					}
 					RenderType eyes = RenderType.eyes(glow);
-					IronManFoldingHelmetClient.bigGlow = true;
 					getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, eyes, bufferSource.getBuffer(eyes), partialTick,
 							LightTexture.FULL_SKY, packedOverlay, 0xFFFFFFFF);
-					IronManFoldingHelmetClient.bigGlow = false;
 				}
 			}
 			if (drew) {

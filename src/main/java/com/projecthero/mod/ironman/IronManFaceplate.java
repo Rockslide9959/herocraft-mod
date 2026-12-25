@@ -48,6 +48,9 @@ public final class IronManFaceplate {
 		if (!IronManArmor.wearingAnyIronMan(player)) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player)) {
+			return false; // v0.18.11: Veronica is still putting the Hulkbuster round them
+		}
 		boolean open = !isOpen(player);
 		if (open && sealed(player)) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.hydro_sealed"), true);

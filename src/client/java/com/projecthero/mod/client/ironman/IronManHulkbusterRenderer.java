@@ -31,9 +31,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 					com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
 				// v0.17.7 (user): the lights stay dark while the plates build on, then flicker on as the faceplate shuts
 				if (plates == null || HulkbusterBuildClient.lights(plates)) {
-					IronManFoldingHelmetClient.bigGlow = true;
 					super.render(poseStack, animatable, model, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
-					IronManFoldingHelmetClient.bigGlow = false;
 				}
 			}
 		});
@@ -164,11 +162,14 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			ps.last().pose().set(at.pose());
 			ps.last().normal().set(at.normal());
 			ps.scale(-1f, -1f, 1f); // model space: y down, x mirrored (as LivingEntityRenderer does)
+			if (i == PILOT_HEAD) {
+				ps.scale(0.9375f, 0.9375f, 0.9375f); // v0.18.11: a player's own size, the neck where the build seats it (PILOT_LIFT)
+			}
 			net.minecraft.client.model.geom.ModelPart[] parts = i == PILOT_HEAD ? new net.minecraft.client.model.geom.ModelPart[] { m.head, m.hat }
 					: i == PILOT_RARM ? new net.minecraft.client.model.geom.ModelPart[] { m.rightArm, m.rightSleeve }
 					: new net.minecraft.client.model.geom.ModelPart[] { m.leftArm, m.leftSleeve };
 			for (net.minecraft.client.model.geom.ModelPart part : parts) {
-				part.setPos(i == PILOT_RARM ? -3.5f : i == PILOT_LARM ? 3.5f : 0f, i == PILOT_HEAD ? 1.5f : 2f, 0f); // hanging out of the socket, clear of the chest plates
+				part.setPos(i == PILOT_RARM ? -3.5f : i == PILOT_LARM ? 3.5f : 0f, i == PILOT_HEAD ? -0.73f : 2f, 0f); // hanging out of the socket, clear of the chest plates
 				part.setRotation(0f, 0f, 0f);
 				part.visible = part != m.hat || IronManFoldingHelmetClient.hairFree(player);
 				part.render(ps, vc, light, overlay);
@@ -269,6 +270,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 				poseStack.popPose();
 			}
 		}
+		IronManFoldingHelmetClient.bigGlow = isReRender && !HulkbusterPartRender.plating; // v0.18.11: a second pass that is not a damage tier's
 		super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
 				packedOverlay, colour);
 	}

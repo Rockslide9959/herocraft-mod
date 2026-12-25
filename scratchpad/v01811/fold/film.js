@@ -6,7 +6,7 @@ const [, , src, suit, name, clips] = process.argv, out = path.join(root, 'docs/s
 fs.mkdirSync(out, { recursive: true });
 const C = clips.split(',').map(c => { const d = path.join(src, suit + '_' + c, 'screenshots'); return fs.readdirSync(d).filter(x => /^f\d{4}/.test(x)).sort().slice(4).map(x => path.join(d, x)); });
 const sheet = [];
-for (const f of C) for (let i = 0; i < 8; i++) sheet.push(f[Math.min(f.length - 1, 4 + Math.round(i * 114 / 7))]);
+for (const f of C) for (let i = 0; i < 8; i++) sheet.push(f[Math.min(f.length - 1, 8 + Math.round(i * 116 / 7))]);
 execFileSync('node', [path.join(root, 'scratchpad/contact_sheet.js'), path.join(out, name + '_sheet.png'), '8', '0.3', ...sheet]);
 const seq = [];
 for (const f of C) seq.push(...f.filter((x, i) => i % 2 === 0));

@@ -51,6 +51,13 @@ public final class FoldFilmHarness implements ClientModInitializer {
 	private static final int RATE = 3, SUB = 6;
 	private static List<String> jobs = new ArrayList<>();
 	private static float headYaw, headPitch;
+	/** Where the head is and how big the suit: the Hulkbusters stand taller. */
+	private static double eye = 1.62, big = 1;
+
+	private static void size(String suit) {
+		eye = suit.equals("mark_8") ? 2.55 : suit.equals("hulkbuster_2") ? 3.15 : 1.62;
+		big = suit.equals("mark_8") ? 1.5 : suit.equals("hulkbuster_2") ? 2 : 1;
+	}
 	private static boolean locked = true, created;
 	private static int waits, ticks, recN;
 	private static BlockPos base;
@@ -151,8 +158,9 @@ public final class FoldFilmHarness implements ClientModInitializer {
 	}
 
 	private static void look(double x, double y, double z, double s) {
-		camPos = b(x * s, 1.62 + (y - 1.62) * s, z * s);
-		camLook = b(0, 1.62 * 1 + (y > 2.6 ? 0 : 0.02), 0);
+		s *= big;
+		camPos = b(x * s, eye + (y - 1.62) * s, z * s);
+		camLook = b(0, eye + 0.02, 0);
 	}
 
 	/** The player faces -z; their left is -x. */
@@ -212,7 +220,7 @@ public final class FoldFilmHarness implements ClientModInitializer {
 	private static void pressH() {
 		Minecraft mc = Minecraft.getInstance();
 		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), GLFW.GLFW_KEY_H, 0, 1, 0);
-		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), GLFW.GLFW_KEY_H, 0, 0, 0);
+		at(ticks + 2, () -> mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), GLFW.GLFW_KEY_H, 0, 0, 0));
 	}
 
 	private static int film(int t, String suit, String[] angles, double s, float yaw, float pitch, String tag) {
@@ -224,6 +232,7 @@ public final class FoldFilmHarness implements ClientModInitializer {
 		t += 30;
 		for (String a : angles) {
 			at(t, () -> {
+				size(suit);
 				angle(a, s);
 				headYaw = yaw;
 				headPitch = pitch;
@@ -244,7 +253,10 @@ public final class FoldFilmHarness implements ClientModInitializer {
 
 	private static int still(int t, String suit, String name, String... angles) {
 		for (String a : angles) {
-			at(t, () -> angle(a, 1));
+			at(t, () -> {
+				size(suit);
+				angle(a, 1);
+			});
 			at(t + 2, () -> shot(suit + "_" + name + "_" + a));
 			t += 3;
 		}

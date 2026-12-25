@@ -179,7 +179,7 @@ public final class IronManFoldingHelmetClient {
 		});
 	}
 
-	/** Set round the Hulkbuster I body's glow passes. */
+	/** The Hulkbuster I body's lights are being drawn, not its plating ({@link IronManHulkbusterRenderer#renderRecursively}). */
 	static boolean bigGlow;
 	/** The Hulkbuster I: a player's own skin layout, half as big again (its head box 12.24 and 13.1 px over a 12 px head). */
 	private static final float BIG = 1.5f;
