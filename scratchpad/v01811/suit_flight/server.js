@@ -80,9 +80,9 @@ if (cmd === 'run') {
 	const cf = args.findIndex(a => a.startsWith('-Dfabric.dli.config=')); fs.writeFileSync(cls + '/launch.cfg', swap(fs.readFileSync('.gradle/loom-cache/launch.cfg', 'utf8'))); args[cf] = '-Dfabric.dli.config=' + (cls + '\\launch.cfg').replace(/ /g, '@@0020');
 	if (!fs.readFileSync(cls + '/args', 'utf8').includes('cls')) throw new Error('classpath not swapped');
 	for (const spec of process.argv.slice(3)) {
-		const [seed, , , only, ms] = spec.split(':'), dir = path.resolve('build/sf/' + seed + (/\+/.test(only || '') ? '_' + only.replace(/\W/g, '_') : '')); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-		const av = args.filter(a => !/^-Xmx/.test(a) && !/gametest\.filter/.test(a)); av.unshift('-Xmx4g', '-Dsf.trials=' + spec.split(':').slice(0, 4).join(':').replace(/:$/, ''), '-Dsf.ms=' + (ms || 20));
+		const [seed, , , only, ms, land] = spec.split(':'), dir = path.resolve('build/sf/' + seed + (/\+/.test(only || '') ? '_' + only.replace(/\W/g, '_') : '') + (land ? '_land' + land : '')); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+		const av = args.filter(a => !/^-Xmx/.test(a) && !/gametest\.filter/.test(a)); av.unshift('-Xmx4g', '-Dsf.trials=' + spec.split(':').slice(0, 4).join(':').replace(/:$/, ''), '-Dsf.ms=' + (ms || 20), '-Dsf.land=' + (land || 2));
 		const out = fs.openSync(dir + '/log.txt', 'w'); const p = cp.spawn(exe, av, { cwd: dir, stdio: ['ignore', out, out] });
-		fs.appendFileSync(cls + '/pids', p.pid + '\n'); require('os').setPriority(p.pid, 10); console.log(spec, 'pid', p.pid); const k = setTimeout(() => { console.log(spec, 'TOO LONG, stopped'); p.kill(); }, 1500000); p.on('exit', () => clearTimeout(k)); p.on('exit', c => console.log(spec, 'exit', c));
+		fs.appendFileSync(cls + '/pids', p.pid + '\n'); require('os').setPriority(p.pid, 0); console.log(spec, 'pid', p.pid); const k = setTimeout(() => { console.log(spec, 'TOO LONG, stopped'); p.kill(); }, 5400000); p.on('exit', () => clearTimeout(k)); p.on('exit', c => console.log(spec, 'exit', c));
 	}
 }
