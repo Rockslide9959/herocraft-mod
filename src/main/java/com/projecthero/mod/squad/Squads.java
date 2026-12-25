@@ -332,7 +332,8 @@ public final class Squads {
 					member.level().dimension().location().getPath(),
 					HeroIdentity.describe(member),
 					id.equals(squad.leader()),
-					SquadKnockdown.ticksLeft(member))); // v0.17.5: shown on the roster and the locator bar
+					SquadKnockdown.ticksLeft(member), // v0.17.5: shown on the roster and the locator bar
+					com.projecthero.mod.hero.HeroNames.heroName(member))); // v0.18.11
 		}
 		return new SquadInfoPayload(squad.name(), out, squad.friendlyFire());
 	}

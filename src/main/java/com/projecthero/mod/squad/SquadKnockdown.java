@@ -544,7 +544,7 @@ public final class SquadKnockdown {
 		forgetAsTarget(p);
 		if (fresh) {
 			p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.9f, 0.7f);
-			tellSquad(p, Component.translatable("projecthero.knockdown.down", p.getGameProfile().getName())
+			tellSquad(p, Component.translatable("projecthero.knockdown.down", p.getDisplayName())
 					.withStyle(ChatFormatting.RED), false);
 		}
 	}
@@ -665,8 +665,8 @@ public final class SquadKnockdown {
 		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.3f, 1.6f);
 		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.35f, 1.4f);
 		if (reviver != null) {
-			tellSquad(p, Component.translatable("projecthero.knockdown.revived", reviver.getGameProfile().getName(),
-					p.getGameProfile().getName()).withStyle(ChatFormatting.GREEN), true);
+			tellSquad(p, Component.translatable("projecthero.knockdown.revived", reviver.getDisplayName(),
+					p.getDisplayName()).withStyle(ChatFormatting.GREEN), true);
 		}
 	}
 
@@ -794,11 +794,11 @@ public final class SquadKnockdown {
 
 		// the countdown bar under the knocked player's crosshair drains with this, and turns white while a revive pauses it
 		sendHud(p, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_KNOCKED, k.ticksLeft, k.total, k.progress, REVIVE_UNITS,
-				reviver == null ? "" : reviver.getGameProfile().getName()));
+				reviver == null ? "" : reviver.getDisplayName().getString()));
 		for (ServerPlayer r : revivers) {
 			// every reviver sees the one shared bar
 			sendHud(r, new SquadKnockdownHudPayload(SquadKnockdownHudPayload.MODE_REVIVING, k.ticksLeft, k.total, k.progress,
-					REVIVE_UNITS, p.getGameProfile().getName()));
+					REVIVE_UNITS, p.getDisplayName().getString()));
 		}
 	}
 

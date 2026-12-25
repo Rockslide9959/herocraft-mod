@@ -2,11 +2,16 @@ package com.projecthero.mod.network;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+
+import org.jetbrains.annotations.Nullable;
 
 import com.projecthero.mod.ProjectHeroMod;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -30,12 +35,24 @@ public record SquadInfoPayload(String squadName, List<Member> members, boolean f
 	 * @param identityKey translation key for the hero identity currently holding their ability slots
 	 *                    (see {@code HeroIdentity}), or {@code ""} for none
 	 * @param knockedTicks v0.17.5: ticks left on their knockdown countdown, 0 when they are not knocked down
+	 * @param hero v0.18.11: the hero they are dressed as ({@code HeroNames}), or null. {@link #name()} stays the account name
 	 */
 	public record Member(UUID id, String name, boolean online, float health, float maxHealth, float absorption,
-			int x, int y, int z, String dimension, String identityKey, boolean leader, int knockedTicks) {
+			int x, int y, int z, String dimension, String identityKey, boolean leader, int knockedTicks,
+			@Nullable Component hero) {
 		public Member(UUID id, String name, boolean online, float health, float maxHealth, float absorption,
 				int x, int y, int z, String dimension, String identityKey, boolean leader) {
-			this(id, name, online, health, maxHealth, absorption, x, y, z, dimension, identityKey, leader, 0);
+			this(id, name, online, health, maxHealth, absorption, x, y, z, dimension, identityKey, leader, 0, null);
+		}
+
+		/** What the squad screen calls them: the hero they are dressed as, or their own name. */
+		public Component shownName() {
+			return hero != null ? hero : Component.literal(name);
+		}
+
+		/** The same with the account name behind a hero name, for picking the right person: "Iron Man (Alex)". */
+		public Component fullName() {
+			return hero != null ? Component.translatable("screen.projecthero.squad.hero_name", hero, name) : Component.literal(name);
 		}
 
 		public boolean knocked() {
@@ -70,6 +87,7 @@ public record SquadInfoPayload(String squadName, List<Member> members, boolean f
 			buf.writeUtf(m.identityKey());
 			buf.writeBoolean(m.leader());
 			buf.writeVarInt(m.knockedTicks()); // v0.17.5
+			ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buf, Optional.ofNullable(m.hero())); // v0.18.11
 		}
 		buf.writeBoolean(payload.friendlyFire); // v0.14.16
 	}
@@ -81,7 +99,8 @@ public record SquadInfoPayload(String squadName, List<Member> members, boolean f
 		for (int i = 0; i < n; i++) {
 			out.add(new Member(buf.readUUID(), buf.readUtf(), buf.readBoolean(), buf.readFloat(), buf.readFloat(),
 					buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-					buf.readUtf(), buf.readUtf(), buf.readBoolean(), buf.readVarInt()));
+					buf.readUtf(), buf.readUtf(), buf.readBoolean(), buf.readVarInt(),
+					ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buf).orElse(null)));
 		}
 		return new SquadInfoPayload(name, out, buf.readBoolean());
 	}
