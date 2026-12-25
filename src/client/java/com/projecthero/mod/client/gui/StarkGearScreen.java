@@ -236,8 +236,9 @@ public class StarkGearScreen extends AbstractContainerScreen<StarkGearMenu> {
 		TonyStarkState st = p == null ? null : p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);
 		long now = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
 		boolean on = p != null && StarkGear.hasRepeaters(p);
-		boolean uplink = p != null && p.getInventory().contains(new ItemStack(IronManItems.HULKBUSTER_UPLINK));
-		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(on, com.projecthero.mod.client.ironman.StarkGearClient.platforms, com.projecthero.mod.client.ironman.StarkGearClient.callable, uplink);
+		boolean uplink = p != null && p.getInventory().contains(s -> s.is(IronManItems.HULKBUSTER_UPLINK));
+		boolean uplink2 = p != null && p.getInventory().contains(s -> s.is(IronManItems.HULKBUSTER_2_UPLINK)); // v0.18.11
+		List<StarkGearLayout.Row> rows = StarkGearLayout.rows(on, com.projecthero.mod.client.ironman.StarkGearClient.platforms, com.projecthero.mod.client.ironman.StarkGearClient.callable, uplink, uplink2);
 		for (StarkGearLayout.Row row : rows) {
 			int colour = switch (row.tone()) {
 				case GOOD -> IronManGui.GREEN;

@@ -12,6 +12,7 @@ import com.projecthero.mod.ironman.IronManSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
+import com.projecthero.mod.ironman.item.HulkbusterUplinkItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.item.SuitcaseContents;
 import com.projecthero.mod.ironman.suit.IronManPlatformReturn;
@@ -138,7 +139,8 @@ public final class HulkbusterCrate {
 	 * holding the stacks moves them up into a new slot. Either way it is the same Uplink afterwards, now a key.
 	 */
 	public static HulkbusterOrbit.Slot resolve(ServerPlayer player, ItemStack key) {
-		if (!key.is(IronManItems.HULKBUSTER_UPLINK)) {
+		String suit = HulkbusterUplinkItem.suitOf(key);
+		if (suit == null) {
 			return null;
 		}
 		HulkbusterOrbit orbit = HulkbusterOrbit.get(player.getServer());
@@ -149,12 +151,12 @@ public final class HulkbusterCrate {
 		float integrity;
 		if (SuitcaseContents.isLegacyEmpty(key)) {
 			for (int bit = 0; bit < 4; bit++) {
-				pieces.add(new ItemStack(IronManItems.armor(SUIT_ID, IronManSuitUpManager.typeOf(SLOTS[bit]))));
+				pieces.add(new ItemStack(IronManItems.armor(suit, IronManSuitUpManager.typeOf(SLOTS[bit]))));
 			}
-			integrity = IronManEnergy.maxIntegrity(SUIT_ID);
+			integrity = IronManEnergy.maxIntegrity(suit);
 		} else if (!SuitcaseContents.isEmpty(key)) {
 			pieces.addAll(SuitcaseContents.nonEmpty(key));
-			integrity = IronManEnergy.stackIntegrity(key, SUIT_ID);
+			integrity = IronManEnergy.stackIntegrity(key, suit);
 		} else {
 			return null; // emptied by the old single-use rules: nothing to bind
 		}
@@ -188,11 +190,11 @@ public final class HulkbusterCrate {
 			return;
 		}
 		HulkbusterOrbit orbit = HulkbusterOrbit.get(level.getServer());
-		HulkbusterOrbit.Slot slot = orbit.slot(HulkbusterOrbit.linkOf(stacks));
+		HulkbusterOrbit.Slot slot = orbit.slotOfPieces(stacks);
 		if (slot != null && !slot.inOrbit) {
 			orbit.store(slot, stacks, integrity);
 			if (owner != null) {
-				owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_crate.in_orbit", slot.integrityPct())
+				owner.displayClientMessage(Component.translatable(HulkbusterUplinkItem.lang("message.projecthero.ironman.hb_crate.in_orbit", slot.suit), slot.integrityPct())
 						.withStyle(ChatFormatting.AQUA), true);
 			}
 			return;
@@ -215,11 +217,11 @@ public final class HulkbusterCrate {
 		}
 		slot = orbit.create(ownerId, stacks, integrity);
 		if (owner != null) {
-			ItemStack key = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+			ItemStack key = HulkbusterUplinkItem.forSuit(slot.suit);
 			HulkbusterOrbit.bindKey(key, slot);
 			IronManSuitUpManager.placeSuitcase(owner, key);
 			owner.getInventory().setChanged();
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_crate.in_orbit_new")
+			owner.displayClientMessage(Component.translatable(HulkbusterUplinkItem.lang("message.projecthero.ironman.hb_crate.in_orbit_new", slot.suit))
 					.withStyle(ChatFormatting.AQUA), true);
 		}
 	}
@@ -238,7 +240,7 @@ public final class HulkbusterCrate {
 				stacks.add(s);
 			}
 		}
-		HulkbusterOrbit.Slot slot = orbit.slot(HulkbusterOrbit.linkOf(stacks));
+		HulkbusterOrbit.Slot slot = orbit.slotOfPieces(stacks);
 		if (slot != null && !slot.inOrbit) {
 			orbit.store(slot, stacks, integrity);
 			slot.owner = player.getUUID();
@@ -246,7 +248,7 @@ public final class HulkbusterCrate {
 		} else {
 			slot = orbit.create(player.getUUID(), stacks, integrity);
 		}
-		ItemStack up = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		ItemStack up = HulkbusterUplinkItem.forSuit(slot.suit);
 		HulkbusterOrbit.bindKey(up, slot);
 		IronManSuitUpManager.placeSuitcase(player, up);
 		player.getInventory().setChanged();
@@ -265,7 +267,7 @@ public final class HulkbusterCrate {
 			return null;
 		}
 		orbit.bump(slot);
-		ItemStack up = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		ItemStack up = HulkbusterUplinkItem.forSuit(slot.suit);
 		HulkbusterOrbit.bindKey(up, slot);
 		IronManSuitUpManager.placeSuitcase(player, up);
 		player.getInventory().setChanged();
@@ -435,6 +437,10 @@ public final class HulkbusterCrate {
 				|| IronManSuitUpManager.inTransition(player) || crateOf(player) != null) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.hulkbuster2.HulkbusterUplink.wearsPiece(player)) {
+			refuse(player, "other_on"); // v0.18.11: never one Hulkbuster inside the other
+			return false;
+		}
 		HulkbusterOrbit orbit = HulkbusterOrbit.get(player.getServer());
 		float integrity = slot.integrity;
 		List<ItemStack> pieces = orbit.takeDown(slot);
@@ -503,7 +509,7 @@ public final class HulkbusterCrate {
 
 	/** v0.16.7 (user): the platform can't take this Uplink -- the lang key tail of why, or null if it can. */
 	public static String rackRefusal(MinecraftServer server, ItemStack uplink) {
-		if (!uplink.is(IronManItems.HULKBUSTER_UPLINK)) {
+		if (HulkbusterUplinkItem.suitOf(uplink) == null) {
 			return "uplink_refused";
 		}
 		if (!HulkbusterOrbit.isKey(uplink)) {

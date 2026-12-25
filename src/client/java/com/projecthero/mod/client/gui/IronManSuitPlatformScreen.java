@@ -168,7 +168,8 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		// v0.15.4: the Stark Gantry hint, word-wrapped into the old button strip (y 97..115)
 		// v0.16.7: an Era I suit says whether a Gantry is in range (it is only repaired / fast-charged then)
 		// v0.16.7 (user): the Hulkbuster never goes on at a Gantry -- the hint points at its Uplink tab instead
-		String hintKey = suit != null && suit.hulkbuster() ? "screen.projecthero.suit_platform.hulkbuster_hint"
+		String hintKey = suit != null && com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(suit.id())
+				? com.projecthero.mod.ironman.item.HulkbusterUplinkItem.lang("screen.projecthero.suit_platform.hulkbuster_hint", suit.id())
 				: !eraOne ? "screen.projecthero.suit_platform.gantry_hint"
 				: gantry ? "screen.projecthero.suit_platform.gantry_ok" : "screen.projecthero.suit_platform.no_gantry";
 		int gy = 97;
@@ -221,10 +222,12 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 		super.render(g, mouseX, mouseY, partialTick);
 		this.renderTooltip(g, mouseX, mouseY);
 		if (relink != null && relink.visible && relink.isHovered()) {
-			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.relink_tip"), 160), mouseX, mouseY);
+			g.renderTooltip(font, font.split(Component.translatable(
+					com.projecthero.mod.ironman.item.HulkbusterUplinkItem.lang("screen.projecthero.suit_platform.relink_tip", menu.relinkSuit())), 160), mouseX, mouseY);
 		}
 		if (uplink != null && uplink.visible && uplink.isHovered()) {
-			g.renderTooltip(font, font.split(Component.translatable("screen.projecthero.suit_platform.uplink_tip"), 160),
+			g.renderTooltip(font, font.split(Component.translatable(
+					com.projecthero.mod.ironman.item.HulkbusterUplinkItem.lang("screen.projecthero.suit_platform.uplink_tip", storedSuitId())), 160),
 					mouseX, mouseY);
 		}
 		if (mouseX >= leftPos + 136 && mouseX < leftPos + 170 && mouseY >= topPos + 29 && mouseY < topPos + 51) {

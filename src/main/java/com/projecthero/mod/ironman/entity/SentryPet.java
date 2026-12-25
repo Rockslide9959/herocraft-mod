@@ -14,7 +14,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -133,7 +132,7 @@ final class SentryPet {
 					IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.5f, 1.0f + t * 0.01f);
 				}
 				if (t >= PetPlates.OFF_TICKS) {
-					shake(level, pet);
+					speak(pet);
 					suit.lendDone();
 				}
 			}
@@ -146,7 +145,7 @@ final class SentryPet {
 		suit.setStepper(pet, IronManSentryEntity.STEP_PET);
 		suit.lendStage(IronManSentryEntity.LEND_WORN);
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
-		shake(level, pet);
+		speak(pet);
 	}
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
@@ -280,7 +279,7 @@ final class SentryPet {
 		}
 		if (PetClimb.at(t, quick, PetClimb.WHOLE)) {
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 1.0f);
-			shake(level, pet); // it is rid of the lot
+			speak(pet); // it is rid of the lot
 		}
 		if (PetClimb.at(t, quick, PetClimb.EYES)) {
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.REACTOR_ON, 0.6f, 1.2f);
@@ -455,12 +454,9 @@ final class SentryPet {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + pet.getBbHeight() * 0.6, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
 	}
 
-	/** The wolf's own shake, as after a swim; any other pet has something to say about it. */
-	private static void shake(ServerLevel level, LivingEntity pet) {
-		if (pet instanceof Wolf) {
-			level.broadcastEntityEvent(pet, (byte) 8);
-			level.playSound(null, pet.getX(), pet.getY(), pet.getZ(), SoundEvents.WOLF_SHAKE, SoundSource.NEUTRAL, 0.5f, 1.0f);
-		} else if (pet instanceof Mob m) {
+	/** A pet has something to say about it. Not the dog: its shake is the wet one, with drops flying off a dry dog (user: "is it a bug?"). */
+	private static void speak(LivingEntity pet) {
+		if (!(pet instanceof Wolf) && pet instanceof Mob m) {
 			m.playAmbientSound();
 		}
 	}

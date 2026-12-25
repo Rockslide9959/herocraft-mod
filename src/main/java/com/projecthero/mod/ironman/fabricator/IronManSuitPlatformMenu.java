@@ -70,12 +70,13 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 			addSlot(new Slot(playerInv, col, 8 + col * 18, 182));
 		}
 		addDataSlots(data);
-		// v0.16.7 (user): 1 while this player has a Hulkbuster (in orbit or down) whose Uplink they don't carry -- the
+		// v0.16.7 (user): not 0 (v0.18.11: 1 the first one, 2 the V2) while this player has a Hulkbuster (in orbit or down) whose Uplink they don't carry -- the
 		// "Re-link" tab. Worked out per player on the server; a plain synced slot on the client.
 		this.relink = playerInv.player instanceof ServerPlayer sp ? new net.minecraft.world.inventory.DataSlot() {
 			@Override
 			public int get() {
-				return sp.getServer() != null && com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(sp.getServer()).keyless(sp) != null ? 1 : 0;
+				var lost = sp.getServer() == null ? null : com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(sp.getServer()).keyless(sp);
+				return lost == null ? 0 : com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(lost.suit) ? 2 : 1;
 			}
 
 			@Override
@@ -199,11 +200,13 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 		if (be != null) {
 			return be.holdsHulkbuster();
 		}
+		String suit = null;
 		for (int i = 0; i < 4; i++) {
-			if (!(getSlot(i).getItem().getItem() instanceof IronManArmorItem a)
-					|| !com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(a.suitId())) {
+			if (!(getSlot(i).getItem().getItem() instanceof IronManArmorItem a) || !com.projecthero.mod.ironman.item.HulkbusterUplinkItem.has(a.suitId())
+					|| suit != null && !suit.equals(a.suitId())) {
 				return false;
 			}
+			suit = a.suitId();
 		}
 		return true;
 	}
@@ -213,7 +216,12 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 
 	/** v0.16.7 (user): offer "Re-link" (same spot as the Uplink tab, never both)? */
 	public boolean offersRelink() {
-		return !offersUplink() && relink.get() == 1;
+		return !offersUplink() && relink.get() != 0;
+	}
+
+	/** v0.18.11: whose Uplink "Re-link" makes again (it names the suit). */
+	public String relinkSuit() {
+		return relink.get() == 2 ? com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER : com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID;
 	}
 
 	@Override
@@ -221,7 +229,8 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 		if (player instanceof ServerPlayer sp && id == RELINK_BUTTON) {
 			ItemStack key = com.projecthero.mod.ironman.crate.HulkbusterCrate.relink(sp);
 			sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(key != null
-					? "message.projecthero.suit_platform.uplink_relinked" : "message.projecthero.suit_platform.uplink_cant_relink")
+					? com.projecthero.mod.ironman.item.HulkbusterUplinkItem.lang("message.projecthero.suit_platform.uplink_relinked",
+							com.projecthero.mod.ironman.item.HulkbusterUplinkItem.suitOf(key)) : "message.projecthero.suit_platform.uplink_cant_relink")
 					.withStyle(key != null ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD), true);
 			if (key != null) {
 				com.projecthero.mod.ironman.IronManSounds.play(sp, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.1f);
@@ -262,7 +271,7 @@ public class IronManSuitPlatformMenu extends AbstractContainerMenu {
 			if (!moveItemStackTo(stack, platformSlots, platformSlots + 36, true)) {
 				return ItemStack.EMPTY;
 			}
-		} else if (stack.is(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_UPLINK)) {
+		} else if (com.projecthero.mod.ironman.item.HulkbusterUplinkItem.suitOf(stack) != null) {
 			// v0.16.7 (user): shift-clicking a loaded Uplink racks the Hulkbuster (the Uplink stays, emptied)
 			if (container instanceof IronManSuitPlatformBlockEntity be && be.getLevel() != null && !be.getLevel().isClientSide()) {
 				IronManSuitPlatformBlock.rackUplink(be.getLevel(), be.getBlockPos(), be, player, stack);

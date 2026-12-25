@@ -81,7 +81,6 @@
   "message.projecthero.antman.antony": "On Antony. Look to steer, W to fly, Shift+X to get off.",
   "message.projecthero.antman.recalled": "Your ants went home.",
   "message.projecthero.antman.commanded": "%s ants are on it.",
-  "message.projecthero.antman.bench_dormant": "The workbench is cold.",
   "message.projecthero.antman.bench_need": "%s x %s",
   "message.projecthero.antman.bench_missing_hank": "For Hank Pym's suit you still need:",
   "message.projecthero.antman.bench_missing_scott": "To upgrade into Scott Lang's suit you still need:",
@@ -196,7 +195,5 @@
   "projecthero.guide.ant_man.controls": "Moves (normal size)",
   "projecthero.guide.ant_man.controls_tiny": "Tiny changes",
   "projecthero.guide.ant_man.controls_giant": "Giant-Man keys",
-  "projecthero.guide.ant_man.controls_wheel": "The ant wheel (hold C)",
-  "projecthero.guide.ant_man.later": "Coming later",
-  "projecthero.guide.ant_man.later.body": "The Quantum Realm, Yellowjacket and the Wasp."
+  "projecthero.guide.ant_man.controls_wheel": "The ant wheel (hold C)"
 }

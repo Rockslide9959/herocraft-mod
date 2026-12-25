@@ -5387,7 +5387,7 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
+last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
 - Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and

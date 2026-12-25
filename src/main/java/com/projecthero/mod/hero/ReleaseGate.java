@@ -48,6 +48,19 @@ import net.minecraft.world.item.ItemStack;
  * modpack, the Drive jar and the next public release -- has them, preview file or not. The gate itself stays, empty, so a future
  * power can be held back the same way (see the paragraph above). The JVM flag {@code -Dprojecthero.releaseGate.off=true} makes
  * {@link #enabled()} ignore the dev environment, to try a dev client the way a public install sees it.
+ *
+ * <p>v0.18.11 (2026-12-25, user: "dont make ant man held back anymore please"): Ant-Man ships to everyone -- the test modpack, the
+ * Drive jar and the next public release, preview file or not. His {@code ANT_MAN} feature key, Guidebook key and item special case
+ * are gone, and the {@code preview_enabled} condition is off his recipes; anthills generate, the Pym Workbench works and a worn suit
+ * gives the power everywhere.
+ *
+ * <p>Later the same day (user: "make sure nothing is held back but dont release the update yet please"): EVERYTHING ships.
+ * {@link #HELD_HERO_KEYS}, {@link #HELD_FEATURES} and {@link #HELD_GUIDE_KEYS} are empty and no resource carries the
+ * {@code preview_enabled} condition any more (the gametest {@code nothingIsHeldBack} fails if either comes back). Asta and Luffy
+ * wake up exactly as they were (their saved attachment was never touched); Doctor Doom's Doomsday Clock and the Viltrumite
+ * invasion run under their own rules in every world; the Iron Man Era III (Sentry Age) suits, Ant-Man and the Star Chart are
+ * reachable everywhere. The gate itself stays, empty, so a future feature can be held back the same way: add its key here and the
+ * condition to its recipes, and its call sites ({@link #hidesHero}, {@link #hidesFeature}, {@link #hidesGuideChapter}) still work.
  */
 public final class ReleaseGate {
 	/** The file in the config folder that turns the held-back features on (the test modpack has it). */
@@ -64,18 +77,12 @@ public final class ReleaseGate {
 	 * {@code hasPower} check, the HUD, the moves, the tick and the attributes treat him as powerless. The saved attachment is never
 	 * touched, so the power (mastery, forms, Gears) comes back exactly as it was once the gate lets it through again.
 	 */
-	public static final Set<String> HELD_HERO_KEYS = Set.of("asta", "luffy");
+	public static final Set<String> HELD_HERO_KEYS = Set.of(); // 2026-12-25: Asta and Luffy are public again (they wake up as they were)
 
 	/** Doctor Doom and his Doomsday Clock event (held back from the v0.18.7 release). */
 	public static final String DOCTOR_DOOM = "doctor_doom";
 	/** The Viltrumite invasion, its scout, outposts and bosses, and Planet Viltrum with its Star Chart (held back from v0.18.7). */
 	public static final String VILTRUMITES = "viltrumites";
-	/**
-	 * v0.18.11: Ant-Man (held back while it is built and tested): no anthills generate, the anthill ants and the mushrooms stop, the
-	 * Pym Workbench refuses, a worn suit gives no power, the recipes don't load, its items leave the creative tab and JEI and its
-	 * Guidebook chapter is hidden.
-	 */
-	public static final String ANT_MAN = "ant_man";
 	/**
 	 * v0.18.11: the Iron Man Era III suits (the Sentry Age, {@code EraThree}), held back while they wear the Mk VI's body: no
 	 * blueprint, no Workbench tab, no recipes, no Guidebook pages, not in the creative tab or JEI. A worn suit still works.
@@ -92,12 +99,10 @@ public final class ReleaseGate {
 	 * ({@link #hiddenFeatureItems}); their Guidebook chapters and the four Viltrum sections of the Space chapter are hidden.
 	 * Registries are untouched, so a world that already has any of it still loads.
 	 */
-	public static final Set<String> HELD_FEATURES = Set.of(DOCTOR_DOOM, VILTRUMITES, ANT_MAN, SENTRY_AGE);
+	public static final Set<String> HELD_FEATURES = Set.of(); // 2026-12-25: Doom, the Viltrumites, Ant-Man and the Sentry Age are public
 
 	/** The Guidebook chapters (title keys) held back: since v0.18.7 only Doctor Doom's and the Viltrumite invasion's. */
-	public static final Set<String> HELD_GUIDE_KEYS = Set.of("projecthero.guide.doctor_doom", "projecthero.guide.viltrum_invasion",
-			"projecthero.guide.asta", "projecthero.guide.luffy", // v0.18.8: Asta and Luffy held back again
-			"projecthero.guide.ant_man"); // v0.18.11
+	public static final Set<String> HELD_GUIDE_KEYS = Set.of(); // 2026-12-25: every chapter is public
 
 	/**
 	 * The gate-able powers' creative-tab adders, by the hero key that decides whether they show. The creative tab calls the same
@@ -168,9 +173,6 @@ public final class ReleaseGate {
 		if (all || hidesFeature(VILTRUMITES)) {
 			com.projecthero.mod.viltrumite.ViltrumiteMod.addToCreativeTab(item -> out.add(new ItemStack(item)));
 			com.projecthero.mod.space.viltrum.ViltrumItems.addToCreativeTab(item -> out.add(new ItemStack(item)));
-		}
-		if (all || hidesFeature(ANT_MAN)) {
-			com.projecthero.mod.antman.AntManItems.addToCreativeTab((stack, visibility) -> out.add(stack)); // v0.18.11
 		}
 		if (all || hidesFeature(SENTRY_AGE)) {
 			com.projecthero.mod.ironman.item.IronManItems.eraThreeItems().forEach(item -> out.add(new ItemStack(item))); // v0.18.11
