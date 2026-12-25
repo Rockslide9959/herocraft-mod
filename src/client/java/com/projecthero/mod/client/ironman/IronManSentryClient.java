@@ -267,6 +267,12 @@ public final class IronManSentryClient {
 			return;
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
+			if (e instanceof IronManSentryEntity s && s.stepKind() == IronManSentryEntity.STEP_PET && s.targetId() >= 0
+					&& mc.level.getEntity(s.stepperId()) instanceof LivingEntity dog && mc.level.getEntity(s.targetId()) instanceof LivingEntity foe
+					&& Math.hypot(dog.getX() - dog.xo, dog.getZ() - dog.zo) < 0.01) { // v0.18.11: it faces what it shoots
+				com.projecthero.mod.ironman.entity.SentryLend.turnBody(dog,
+						(float) Math.toDegrees(Math.atan2(foe.getZ() - dog.getZ(), foe.getX() - dog.getX())) - 90f);
+			}
 			if (e instanceof IronManSentryEntity s && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() >= 0) {
 				LENT.put(s.stepperId(), s);
 			}

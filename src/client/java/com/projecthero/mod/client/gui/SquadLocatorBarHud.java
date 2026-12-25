@@ -53,33 +53,37 @@ public final class SquadLocatorBarHud {
 	private SquadLocatorBarHud() {
 	}
 
-	public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
-		if (!SquadLocatorClient.isEnabled()) {
-			return;
-		}
+	/** v0.18.11: where a panel {@code w} wide at ({@code x}, {@code y}) in the top row has to start: under the bar if it would run into it. */
+	public static int clear(int guiWidth, int x, int y, int w) {
+		int half = BAR_WIDTH / 2 + MAX_ICON_SIZE / 2 + 3, mid = guiWidth / 2;
+		return x < mid + half && x + w > mid - half && showing() ? Math.max(y, BAR_TOP + MAX_ICON_SIZE + 5) : y;
+	}
+
+	/** Is the bar on the screen right now? */
+	private static boolean showing() {
 		Minecraft client = Minecraft.getInstance();
 		Player player = client.player;
-		if (player == null || client.options.hideGui || !SquadClient.inSquad()) {
-			return;
+		if (!SquadLocatorClient.isEnabled() || player == null || client.options.hideGui || !SquadClient.inSquad()
+				|| com.projecthero.mod.squad.SquadKnockdown.isKnocked(player)) {
+			return false;
 		}
-		// v0.17.5: knocked down, the top of the screen is the knockdown bar's alone (user: the only indication on screen)
-		if (com.projecthero.mod.squad.SquadKnockdown.isKnocked(player)) {
-			return;
-		}
-
-		SquadInfoPayload squad = SquadClient.get();
 		String myDimension = player.level().dimension().location().getPath();
-
-		boolean anyVisible = false;
-		for (SquadInfoPayload.Member m : squad.members()) {
+		for (SquadInfoPayload.Member m : SquadClient.get().members()) {
 			if (isLocatable(m, player, myDimension)) {
-				anyVisible = true;
-				break;
+				return true;
 			}
 		}
-		if (!anyVisible) {
+		return false;
+	}
+
+	public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+		// v0.17.5: knocked down, the top of the screen is the knockdown bar's alone (user: the only indication on screen)
+		if (!showing()) {
 			return;
 		}
+		Player player = Minecraft.getInstance().player;
+		SquadInfoPayload squad = SquadClient.get();
+		String myDimension = player.level().dimension().location().getPath();
 
 		int centerX = graphics.guiWidth() / 2;
 		int halfBar = BAR_WIDTH / 2;

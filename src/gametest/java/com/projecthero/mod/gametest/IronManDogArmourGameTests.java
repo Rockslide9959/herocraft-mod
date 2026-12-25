@@ -341,6 +341,50 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 		});
 	}
 
+	/** Whatever it looked at before, sitting: at every shot its head and the front of its body are towards what it hits. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void itTurnsToWhatItShoots(GameTestHelper h) {
+		Trio t = trio(h, EraThree.SENTINEL);
+		t.dog.setNoAi(false);
+		t.dog.setOrderedToSit(true);
+		Mob[] husk = { null };
+		int[] seen = { 0, 0 };
+		// (watched from the start of the next tick: the head as it was sent to the screens when the shot went off)
+		float[] was = { 0f, 0f };
+		// (asked for up here: from inside another check it would upset the list the test framework is going through)
+		h.onEachTick(() -> {
+			if (husk[0] != null && husk[0].isAlive() && t.suit.shotCounter() > seen[0]) {
+				seen[0] = t.suit.shotCounter();
+				seen[1]++;
+				Vec3 to = husk[0].position().subtract(t.dog.position());
+				float yaw = (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90f;
+				float head = net.minecraft.util.Mth.degreesDifferenceAbs(was[0], yaw), body = net.minecraft.util.Mth.degreesDifferenceAbs(was[1], yaw);
+				h.assertTrue(head < 25f, "its head is on them (" + head + " off)");
+				h.assertTrue(body < 50f, "and they are in front of it (" + body + " off)");
+			}
+			was[0] = t.dog.getYHeadRot();
+			was[1] = t.dog.yBodyRot;
+		});
+		click(t, t.dog);
+		untilOn(t, () -> {
+			Vec3 back = t.dog.position().subtract(Vec3.directionFromRotation(0f, t.dog.yBodyRot).scale(2.5));
+			husk[0] = mob(h, back);
+			EraThreeTestKit.later(h, 110, () -> {
+				h.assertTrue(seen[1] >= 2, "it shot (" + seen[1] + ")");
+				h.assertTrue(t.dog.isInSittingPose(), "still sitting");
+				husk[0].discard();
+				husk[0] = mob(h, t.dog.position().subtract(Vec3.directionFromRotation(0f, t.dog.yBodyRot).scale(2.5)));
+				int now = seen[1];
+				EraThreeTestKit.later(h, 80, () -> {
+					h.assertTrue(seen[1] > now, "and at one behind it again");
+					husk[0].discard();
+					t.end();
+					h.succeed();
+				});
+			});
+		});
+	}
+
 	private static LivingEntity still(GameTestHelper h, Mob m, Vec3 at) {
 		Vec3 p = h.absoluteVec(at);
 		m.moveTo(p.x, p.y, p.z, 0f, 0f);
