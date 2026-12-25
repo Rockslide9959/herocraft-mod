@@ -299,6 +299,7 @@
       "com.projecthero.mod.gametest.IronManRetiredFormsGameTests",
       "com.projecthero.mod.gametest.IronManSentryMk89GameTests",
       "com.projecthero.mod.gametest.IronManSentinelGameTests",
+      "com.projecthero.mod.gametest.IronManSentryArsenalGameTests",
       "com.projecthero.mod.gametest.IronManWraithGameTests",
       "com.projecthero.mod.gametest.IronManLineUpGameTests",
       "com.projecthero.mod.gametest.IronManStarboundGameTests",

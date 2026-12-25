@@ -194,6 +194,17 @@ public final class IronManComicKit {
 		enPerSecond(hold(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MINIGUNS, 0, com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_DAMAGE, Items.CROSSBOW), com.projecthero.mod.ironman.ability.era1.ArmourySpec.MINIGUN_ENERGY_PER_SECOND);
 		enPerSecond(en(tap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES, 0, EraOneMk7Moves.WHIRL_DAMAGE, Items.IRON_SWORD),
 				com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_DEPLOY_ENERGY), com.projecthero.mod.ironman.ability.era1.ArmourySpec.BLADES_ENERGY_PER_SECOND);
+		// v0.18.11 (user): the Sentry Age suits' own weapons
+		java.util.Map<String, net.minecraft.world.item.Item> icons = java.util.Map.ofEntries(java.util.Map.entry("imw_barrier_wall", Items.LIGHT_BLUE_STAINED_GLASS_PANE),
+				java.util.Map.entry("imw_barrier_disc", Items.MUSIC_DISC_RELIC), java.util.Map.entry("imw_barrier_cage", Items.IRON_BARS),
+				java.util.Map.entry("imw_guardian_link", Items.TOTEM_OF_UNDYING), java.util.Map.entry("imw_smoke_veil", Items.GUNPOWDER),
+				java.util.Map.entry("imw_shock_darts", Items.SPECTRAL_ARROW), java.util.Map.entry("imw_decoy_drone", Items.PLAYER_HEAD),
+				java.util.Map.entry("imw_gravity_well", Items.HEART_OF_THE_SEA), java.util.Map.entry("imw_solar_flare", Items.SUNFLOWER),
+				java.util.Map.entry("imw_meteor_shot", Items.FIRE_CHARGE), java.util.Map.entry("imw_drone_swarm", Items.HONEYCOMB),
+				java.util.Map.entry("imw_airstrike", Items.TNT));
+		for (com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.Weapon w : com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.all()) {
+			en(tap(w.id(), w.cooldown(), w.damage(), icons.get(w.id())), w.energy());
+		}
 	}
 
 	// ------------------------------------------------------------------ the nine kits

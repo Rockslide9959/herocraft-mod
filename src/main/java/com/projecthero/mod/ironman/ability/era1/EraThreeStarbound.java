@@ -328,7 +328,7 @@ public final class EraThreeStarbound {
 	// ================================================================== passive
 
 	/** Reactor regen: x2 in daylight under the open sky, half under a roof, 1 otherwise (night, rain, space). */
-	static float regenFactor(ServerPlayer p) {
+	public static float regenFactor(ServerPlayer p) {
 		if (EraTwoMk8Moves.inSunlight(p)) {
 			return SUN_REGEN;
 		}

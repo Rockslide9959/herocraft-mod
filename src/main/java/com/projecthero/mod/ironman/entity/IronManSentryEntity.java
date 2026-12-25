@@ -327,6 +327,11 @@ public class IronManSentryEntity extends Entity {
 	// server-only bookkeeping (never saved: a reload starts the suit idle)
 	private int phase = PHASE_IDLE;
 	private int phaseTicks;
+	/** v0.18.11 Mk XIV Airstrike: the run it is flying ({@code at, way}, how high) and where it goes back to; null = none. */
+	private Vec3 strikeAt, strikeWay, strikeHome;
+	private double strikeHeight;
+	private int strikeAge;
+	private float strikeYaw;
 	private int fireCooldown;
 	private int firePose;
 	/** v0.18.11 step-in: how far in front of the suit there is room to stand. */
@@ -965,7 +970,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: the owner is being walked / closed into the suit. */
 	public boolean busy() {
-		return getEntityData().get(BUSY);
+		return getEntityData().get(BUSY) || strikeHome != null;
 	}
 
 	public boolean firing() {
@@ -978,6 +983,67 @@ public class IronManSentryEntity extends Entity {
 
 	public int phase() {
 		return phase;
+	}
+
+	/** v0.18.11: is it on an Airstrike run (or on its way back from one)? */
+	public boolean striking() {
+		return strikeHome != null;
+	}
+
+	/** v0.18.11 Mk XIV Airstrike: fly {@code strike}'s line, then go back to where it stood. */
+	public void strafe(ServerPlayer owner, ArsenalEntity strike) {
+		strikeHome = position();
+		strikeYaw = getYRot();
+		strikeAt = strike.position();
+		strikeWay = strike.along();
+		strikeHeight = strike.size();
+		strikeAge = 0;
+		spend(owner, com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.STRIKE_SUIT_COST);
+		IronManSounds.play(this, IronManSounds.FLIGHT_BURST, 1.0f, 1.1f);
+	}
+
+	private void endStrike() {
+		strikeHome = null;
+		noPhysics = false;
+		setNoGravity(false);
+		flying = false;
+	}
+
+	/** Out to the start of the line, along it, and home, all on a set path (it passes through what is in between). */
+	private void tickStrike() {
+		int warn = com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.STRIKE_WARN_TICKS, run = com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.STRIKE_RUN_TICKS, back = 26;
+		strikeAge++;
+		noPhysics = true;
+		setNoGravity(true);
+		flying = true;
+		Vec3 to;
+		if (strikeAge <= warn) {
+			double k = strikeAge / (double) warn;
+			k = k * k * (3 - 2 * k);
+			to = strikeHome.lerp(com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.strikePath(strikeAt, strikeWay, strikeHeight, 0), k).add(0, Math.sin(k * Math.PI) * 4, 0);
+		} else if (strikeAge <= warn + run) {
+			to = com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.strikePath(strikeAt, strikeWay, strikeHeight, strikeAge);
+			getEntityData().set(FIRING, true);
+			firePose = 6;
+		} else {
+			double k = Math.min(1.0, (strikeAge - warn - run) / (double) back);
+			k = k * k * (3 - 2 * k);
+			to = com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.strikePath(strikeAt, strikeWay, strikeHeight, warn + run).lerp(strikeHome, k).add(0, Math.sin(k * Math.PI) * 4, 0);
+		}
+		Vec3 v = to.subtract(position());
+		setDeltaMovement(Vec3.ZERO);
+		if (v.horizontalDistanceSqr() > 0.0025) {
+			setYRot((float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f);
+			setYHeadRot(getYRot());
+		}
+		setPos(to.x, to.y, to.z);
+		if (strikeAge >= warn + run + back) {
+			setPos(strikeHome.x, strikeHome.y, strikeHome.z);
+			setYRot(strikeYaw);
+			setYHeadRot(strikeYaw);
+			endStrike();
+			IronManSounds.play(this, IronManSounds.CLAMP, 0.6f, 0.8f);
+		}
 	}
 
 	private void setPhase(int p) {
@@ -1232,7 +1298,7 @@ public class IronManSentryEntity extends Entity {
 	 * Ignored while the suit is busy (stepping out, closing around someone, flying to the rescue).
 	 */
 	public boolean use(ServerPlayer owner, boolean sneak) {
-		if (phase != PHASE_IDLE || isRemoved()) {
+		if (phase != PHASE_IDLE || isRemoved() || strikeHome != null) {
 			return false;
 		}
 		if (hulkbuster() && sneak && (wreckUntil > 0L || integrity() <= 0f)) {
@@ -1347,6 +1413,14 @@ public class IronManSentryEntity extends Entity {
 		ServerPlayer owner = owner(level);
 		if (wrecked()) {
 			tickWreck(level, owner);
+		}
+		if (strikeHome != null && phase == PHASE_IDLE && !wrecked()) { // v0.18.11
+			tickStrike();
+			getEntityData().set(FLYING, flying);
+			return;
+		}
+		if (strikeHome != null) {
+			endStrike(); // called away, or wrecked on the run
 		}
 		switch (phase) {
 			case PHASE_EJECT -> {
@@ -4482,6 +4556,9 @@ public class IronManSentryEntity extends Entity {
 		setOpen(tag.getBoolean("Open"));
 		getEntityData().set(BACK, tag.getBoolean("OpenBack")); // v0.18.11
 		crated = tag.getBoolean("Crated");
+		if (tag.contains("StrikeHomeY")) { // v0.18.11: saved in the middle of an Airstrike: back where it stood
+			setPos(tag.getDouble("StrikeHomeX"), tag.getDouble("StrikeHomeY"), tag.getDouble("StrikeHomeZ"));
+		}
 		post = tag.contains("PostY") ? new Vec3(tag.getDouble("PostX"), tag.getDouble("PostY"), tag.getDouble("PostZ")) : null; // v0.18.11
 		returning = post != null && tag.getBoolean("Returning");
 		int wreckLeft = tag.getInt("WreckTicks"); // v0.16.7 (user)
@@ -4521,6 +4598,11 @@ public class IronManSentryEntity extends Entity {
 		tag.putBoolean("Open", isOpen());
 		tag.putBoolean("OpenBack", isOpen() && back());
 		tag.putBoolean("Crated", crated);
+		if (strikeHome != null) {
+			tag.putDouble("StrikeHomeX", strikeHome.x);
+			tag.putDouble("StrikeHomeY", strikeHome.y);
+			tag.putDouble("StrikeHomeZ", strikeHome.z);
+		}
 		tag.putBoolean("Returning", returning || command != null && mode() == REGULAR); // v0.18.11: an order never outlives the session
 		if (post != null) { // v0.18.11
 			tag.putDouble("PostX", post.x);

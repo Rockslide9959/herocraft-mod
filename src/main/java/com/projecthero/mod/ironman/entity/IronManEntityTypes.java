@@ -64,6 +64,26 @@ public final class IronManEntityTypes {
 					.noSave()
 					.build("iron_man_aegis_dome"));
 
+	/** v0.18.11: the Mk XI Sentinel's wheel barriers, and the pieces of a broken one (never saved). */
+	public static final EntityType<BarrierEntity> BARRIER = register("iron_man_barrier",
+			EntityType.Builder.<BarrierEntity>of(BarrierEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_barrier"));
+
+	/** v0.18.11: what the Mk XII, XIII and XIV wheel weapons leave in the world (never saved). */
+	public static final EntityType<ArsenalEntity> ARSENAL = register("iron_man_arsenal",
+			EntityType.Builder.<ArsenalEntity>of(ArsenalEntity::new, MobCategory.MISC)
+					.sized(0.5f, 0.5f)
+					.fireImmune()
+					.clientTrackingRange(8)
+					.updateInterval(1)
+					.noSave()
+					.build("iron_man_arsenal"));
+
 	/** v0.18.11: the Mk XIII Starbound's Orbital Lance (never saved). */
 	public static final EntityType<OrbitalLanceEntity> ORBITAL_LANCE = register("iron_man_orbital_lance",
 			EntityType.Builder.<OrbitalLanceEntity>of(OrbitalLanceEntity::new, MobCategory.MISC)

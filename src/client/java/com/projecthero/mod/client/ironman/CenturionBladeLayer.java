@@ -37,7 +37,6 @@ import net.minecraft.world.entity.player.Player;
  */
 public class CenturionBladeLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation WHITE = ProjectHeroMod.id("textures/entity/mutation/white.png");
-	private static final String SUIT = "mark_6";
 	private static final float PX = 1f / 16f;
 	private static final int EDGE = 0xF6F9FF, FACE = 0xD4DAE3, SPINE = 0xA3ACB9;
 	private static final int H_SILVER = 0xC9CFD8, H_DARK = 0x5E6672, H_RED = 0xB51D2A, H_RED_DARK = 0x6A0E16, SLOT = 0x15181D;
@@ -59,7 +58,7 @@ public class CenturionBladeLayer extends RenderLayer<AbstractClientPlayer, Playe
 	/** Is the Silver Centurion worn (its blades can show)? */
 	public static boolean wearing(Player player) {
 		return !player.isInvisible() && player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem a
-				&& SUIT.equals(a.suitId());
+				&& com.projecthero.mod.ironman.ability.IronManCenturionBlades.has(a.suitId()); // v0.18.11: + the Mk XII and Mk XIV
 	}
 
 	@Override

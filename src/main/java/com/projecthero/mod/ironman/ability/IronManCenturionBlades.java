@@ -38,6 +38,14 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class IronManCenturionBlades {
 	public static final String SUIT = "mark_6";
+	/** v0.18.11: the suits with these blades: the Mk VII, the Mk XII Wraith and the Mk XIV Legion Command. */
+	public static final java.util.Set<String> SUITS = java.util.Set.of(SUIT, "mark_12", "mark_15");
+
+	/** Has this suit these blades? Either side. */
+	public static boolean has(String suitId) {
+		return suitId != null && SUITS.contains(suitId);
+	}
+
 	public static final float SWEEP_DAMAGE = 6f;
 	public static final double SWEEP_RADIUS = 2.5;
 	public static final double WHIRL_RADIUS = 4.5;
@@ -60,7 +68,7 @@ public final class IronManCenturionBlades {
 
 	/** Are the Silver Centurion's blades out on {@code p}? */
 	public static boolean out(ServerPlayer p) {
-		return SUIT.equals(IronManArmor.wornSuitId(p)) && IronManBlade.active(p);
+		return has(IronManArmor.wornSuitId(p)) && IronManBlade.active(p);
 	}
 
 	/** v0.17.7 (user) the Mk VII weapon module ({@code era1.EraOneMk7Moves}): slide the blades out. */
@@ -127,7 +135,7 @@ public final class IronManCenturionBlades {
 		for (int i = 0; i < WHIRL_HITS.length; i++) {
 			final int n = i;
 			IronManComicState.later(p, WHIRL_HITS[i], w -> {
-				if (!SUIT.equals(IronManArmor.wornSuitId(w))) {
+				if (!has(IronManArmor.wornSuitId(w))) {
 					return;
 				}
 				ServerLevel level = IronManComicFx.level(w);

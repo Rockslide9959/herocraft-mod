@@ -954,6 +954,13 @@ public final class EraOneMk7Moves {
 	 * press grabs, the release throws.
 	 */
 	public static void useKey(ServerPlayer p, boolean down) {
+		if (!wearing(p) && IronManCenturionBlades.out(p)) { // v0.18.11: the Mk XII's and Mk XIV's blades: right-click = the Blade Whirl
+			ArmourySpec.Spec spec = ArmourySpec.of(IronManArmor.wornSuitId(p));
+			if (down && spec != null && IronManArmoury.bladesOut(p)) {
+				IronManArmoury.altAction(p, spec, ArmourySpec.W_BLADES);
+			}
+			return;
+		}
 		C7 s = peek(p);
 		if (s == null || !s.moduleOut || !working(p)) {
 			if (s != null && !down) {

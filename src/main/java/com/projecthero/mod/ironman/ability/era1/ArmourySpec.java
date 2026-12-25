@@ -36,9 +36,23 @@ public final class ArmourySpec {
 	public static final String W_BLADES = "imw_blades";
 	/** v0.17.7 (user: "Mark 7: add shoulder miniguns to the weapon wheel please"). */
 	public static final String W_MINIGUNS = "imw_shoulder_miniguns";
+	// v0.18.11 (user): the Sentry Age suits' own wheel weapons (EraThreeBarriers, EraThreeArsenal)
+	public static final String W_BARRIER_WALL = "imw_barrier_wall";
+	public static final String W_BARRIER_DISC = "imw_barrier_disc";
+	public static final String W_BARRIER_CAGE = "imw_barrier_cage";
+	public static final String W_GUARDIAN_LINK = "imw_guardian_link";
+	public static final String W_SMOKE = "imw_smoke_veil";
+	public static final String W_DARTS = "imw_shock_darts";
+	public static final String W_DECOY_DRONE = "imw_decoy_drone";
+	public static final String W_GRAVITY_WELL = "imw_gravity_well";
+	public static final String W_SOLAR_FLARE = "imw_solar_flare";
+	public static final String W_METEOR = "imw_meteor_shot";
+	public static final String W_SWARM = "imw_drone_swarm";
+	public static final String W_AIRSTRIKE = "imw_airstrike";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
-			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS);
+			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS, W_BARRIER_WALL, W_BARRIER_DISC, W_BARRIER_CAGE, W_GUARDIAN_LINK,
+			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -90,6 +104,15 @@ public final class ArmourySpec {
 
 		public boolean hasBarrage() {
 			return barrageShot > 0f;
+		}
+
+		/** One Shoulder Minigun round (v0.18.11: the later Sentry Age suits hit harder). */
+		public float minigunDamage() {
+			return switch (suit) {
+				case "mark_14" -> 3.5f;
+				case "mark_15" -> 4f;
+				default -> MINIGUN_DAMAGE;
+			};
 		}
 
 		public boolean has(String weapon) {
@@ -222,7 +245,7 @@ public final class ArmourySpec {
 				20f, s(3), 24f,
 				22f, s(6), 18f,
 				UnibeamKind.VENTED, 18f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
+				List.of(W_SHIELD, W_BARRIER_WALL, W_BARRIER_DISC, W_BARRIER_CAGE, W_GUARDIAN_LINK, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_POWER_TAP),
 				180f, 8f, 10f, 16f));
 		// MARK 12 WRAITH: the lightest hitter of Era III
 		put(new Spec("mark_12", "im12",
@@ -231,8 +254,8 @@ public final class ArmourySpec {
 				19f, s(3), 24f,
 				19f, s(6), 18f,
 				UnibeamKind.VENTED, 16f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT, W_SHIELD),
-				90f, 7f, 9f, 0f));
+				List.of(W_BLADES, W_SMOKE, W_DARTS, W_DECOY_DRONE, W_LASERS, W_ROCKETS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
+				90f, 7f, 9f, 14f));
 		// MARK 13 STARBOUND (mark_14): the strongest Unibeam of Era III
 		put(new Spec("mark_14", "im14",
 				18f, 10, 12f,
@@ -240,8 +263,8 @@ public final class ArmourySpec {
 				21f, s(3), 24f,
 				21f, s(6), 18f,
 				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
-				110f, 9f, 10f, 0f));
+				List.of(W_LASERS, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
+				110f, 9f, 10f, 16f));
 		// MARK 14 LEGION COMMAND (mark_15): the biggest shield and arsenal of Era III
 		put(new Spec("mark_15", "im15",
 				20f, 10, 12f,
@@ -249,7 +272,7 @@ public final class ArmourySpec {
 				22f, s(3), 24f,
 				23f, s(6), 18f,
 				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
-				List.of(W_SHIELD, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SEARCHLIGHT),
+				List.of(W_LASERS, W_SWARM, W_AIRSTRIKE, W_ROCKETS, W_MINIGUNS, W_BLADES, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
 				150f, 10f, 12f, 17f));
 	}
 
@@ -278,6 +301,16 @@ public final class ArmourySpec {
 	/** Energy Shield: drains this a second while up; after a hit it waits {@link #SHIELD_REGEN_DELAY_TICKS}, then refills. */
 	public static final float SHIELD_ENERGY_PER_SECOND = 3f;
 	public static final float SHIELD_RAISE_ENERGY = 10f;
+
+	/** v0.18.11 (user: "these barrier abilities need to take more power"): the Sentinel's shield costs more, and what it stops costs too. */
+	public static float shieldRaiseEnergy(String suitId) {
+		return EraThreeSentinel.SUIT.equals(suitId) ? EraThreeBarriers.SHIELD_RAISE_ENERGY : SHIELD_RAISE_ENERGY;
+	}
+
+	public static float shieldEnergyPerSecond(String suitId) {
+		return EraThreeSentinel.SUIT.equals(suitId) ? EraThreeBarriers.SHIELD_ENERGY_PER_SECOND : SHIELD_ENERGY_PER_SECOND;
+	}
+
 	public static final int SHIELD_REGEN_DELAY_TICKS = 3 * 20;
 	/** Refills this share of its max a second (down or up, not broken). */
 	public static final float SHIELD_REGEN_SHARE_PER_SECOND = 0.08f;

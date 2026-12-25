@@ -51,7 +51,7 @@ public final class EraThreeSentinel {
 	public static final float BASH_DAMAGE = 26f;
 	public static final double BASH_SHOVE = 1.5;
 	public static final int BASH_SLOW_TICKS = 40;
-	public static final float BASH_ENERGY = 14f;
+	public static final float BASH_ENERGY = 30f; // v0.18.11 (user): barrier moves take more power (was 14)
 	public static final int BASH_COOLDOWN_TICKS = 60;
 
 	public static final double CHALLENGE_RADIUS = 10.0;
@@ -69,7 +69,7 @@ public final class EraThreeSentinel {
 	public static final double CHARGE_WIDTH = 1.4;
 	public static final float CHARGE_DAMAGE = 22f;
 	public static final float CHARGE_WALL_DAMAGE = 12f;
-	public static final float CHARGE_ENERGY = 18f;
+	public static final float CHARGE_ENERGY = 45f; // was 18
 	public static final int CHARGE_COOLDOWN_TICKS = 120;
 
 	public static final double LEAP_RANGE = 30.0;
@@ -85,7 +85,7 @@ public final class EraThreeSentinel {
 	public static final float DOME_RADIUS = 7f;
 	public static final int DOME_TICKS = 240;
 	public static final float DOME_HP = 400f;
-	public static final float DOME_ENERGY = 60f;
+	public static final float DOME_ENERGY = 220f; // was 60
 	public static final int DOME_COOLDOWN_TICKS = 900;
 
 	/** Guard Plating. */
@@ -285,17 +285,17 @@ public final class EraThreeSentinel {
 		s.carried.clear();
 	}
 
-	/** The friend the player is looking at within {@link #LEAP_RANGE} (a player or pet you can't harm, or a villager...), or null. */
-	private static LivingEntity friendInSight(ServerPlayer p) {
+	/** The friend the player is looking at within {@code range} (a player or pet you can't harm, or a villager...), or null. */
+	static LivingEntity friendInSight(ServerPlayer p, double range) {
 		Vec3 eye = p.getEyePosition();
 		Vec3 look = p.getLookAngle();
 		LivingEntity best = null;
 		double bestDot = Math.cos(Math.toRadians(7.0));
-		for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(LEAP_RANGE),
+		for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range),
 				e -> e != p && e.isAlive() && !e.isSpectator() && friend(p, e))) {
 			Vec3 to = EraOneMk34Access.centre(e).subtract(eye);
 			double dot = to.normalize().dot(look);
-			if (to.length() <= LEAP_RANGE && dot > bestDot && p.hasLineOfSight(e)) {
+			if (to.length() <= range && dot > bestDot && p.hasLineOfSight(e)) {
 				bestDot = dot;
 				best = e;
 			}
@@ -311,7 +311,7 @@ public final class EraThreeSentinel {
 
 	private static boolean leap(ServerPlayer p) {
 		S s = state(p);
-		LivingEntity friend = friendInSight(p);
+		LivingEntity friend = friendInSight(p, LEAP_RANGE);
 		Vec3 to;
 		if (friend != null) {
 			Vec3 back = p.position().subtract(friend.position()).multiply(1, 0, 1);
