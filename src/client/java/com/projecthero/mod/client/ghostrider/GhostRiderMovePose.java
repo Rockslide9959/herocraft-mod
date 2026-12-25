@@ -69,13 +69,13 @@ public final class GhostRiderMovePose {
 		boolean riding = p.isPassenger();
 		float in = GhostRiderMotion.smooth((float) (t - (s.chainHold - GhostRiderChainWear.HOLD_TICKS)) / 5f);
 		float wrap = GhostRiderChainWear.wrapping(s, t);
-		float w = (wrap < 0f ? t < s.chainHold ? in : 0f : 1f - GhostRiderMotion.smooth(wrap / 4f)) * (m.attackTime > 0f ? 0.2f : p.getMainHandItem().isEmpty() ? 0.75f : 0.3f);
+		float w = (wrap < 0f ? t < s.chainHold ? in : 0f : 1f - GhostRiderMotion.smooth(wrap / 4f)) * (m.attackTime > 0f ? 0.2f : p.getMainHandItem().isEmpty() ? 0.75f : 0.3f) * GhostRiderChainWear.there(s, t);
 		if (w > 0f) {
 			set(fist, w, riding ? -0.25f : -0.42f, 0f, (riding ? 0.6f : 0.22f) * side);
 		}
 		if (wrap >= 0f) {
 			float a = wrap / GhostRiderChainWear.WRAP_TICKS * Mth.TWO_PI * 2f;
-			float k = Math.min(1f, wrap / 3f) * GhostRiderMotion.smooth((GhostRiderChainWear.WRAP_TICKS - wrap) / 5f);
+			float k = Math.min(1f, wrap / 3f) * GhostRiderMotion.smooth((GhostRiderChainWear.WRAP_TICKS - wrap) / 5f) * GhostRiderChainWear.there(s, t);
 			set(fist, k, -1.55f - 0.65f * Mth.cos(a), (-0.45f - 0.6f * Mth.sin(a)) * side, 0.1f * side);
 			set(other, k * 0.8f, -0.15f, 0f, -0.6f * side);
 			if (!riding) {
@@ -402,7 +402,7 @@ public final class GhostRiderMovePose {
 			float n = (float) (t % 100000.0), a = Math.max(0f, wrap) / GhostRiderChainWear.WRAP_TICKS * Mth.TWO_PI * 2f, k = wrap < 0f ? 0f : Math.min(1f, wrap / 3f);
 			float in = GhostRiderMotion.smooth((float) (t - (s.chainHold - GhostRiderChainWear.HOLD_TICKS)) / 5f), off = GhostRiderMotion.smooth((GhostRiderChainWear.WRAP_TICKS - wrap) / 5f);
 			return new QuirkFirstPersonPose.Sample(f(0, -4 + 1.5f * Mth.sin(n * 0.09f) - 6 * k * Mth.sin(a * 0.5f), 0, 52 + 16 * k * Mth.sin(a),
-					-0.02f + 0.16f * k * Mth.sin(a), 0.24f + 0.008f * Mth.sin(n * 0.13f) + 0.06f * k * (1f - Mth.cos(a)), -0.2f, 0, 0, 0, 0, 0, 0), wrap < 0f ? in : off, false);
+					-0.02f + 0.16f * k * Mth.sin(a), 0.24f + 0.008f * Mth.sin(n * 0.13f) + 0.06f * k * (1f - Mth.cos(a)), -0.2f, 0, 0, 0, 0, 0, 0), (wrap < 0f ? in : off) * GhostRiderChainWear.there(s, t), false);
 		}
 		return at;
 	}

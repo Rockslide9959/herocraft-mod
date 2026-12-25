@@ -35,13 +35,14 @@ final class ChainMesh {
 	/** Draws the chain through {@code pts} (relative to the pose's origin). {@code flames} = how much of it burns, 0..1.
 	 * {@code eye} (first person only, else null): links close to it are drawn finer, or the ones at his own fist fill the screen. */
 	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye) {
-		draw(pose, buffers, atlas, pts, time, flames, blue, eye, -1f, LightTexture.FULL_BRIGHT, null);
+		draw(pose, buffers, atlas, pts, time, flames, blue, eye, -1f, LightTexture.FULL_BRIGHT, null, false);
 	}
 
 	/** {@code ember}: 0..1 = it smoulders evenly along its length (worn), below 0 = dark at the hand and hot at the tip.
-	 * {@code out} (worn, else null): which way is off his body at each point, for every other link to lie flat on him. */
+	 * {@code out} (worn, else null): which way is off his body at each point, for every other link to lie flat on him.
+	 * {@code changing}: it is being forged or is burning away, and its end is white hot. */
 	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye,
-			float ember, int light, List<Vec3> out) {
+			float ember, int light, List<Vec3> out, boolean changing) {
 		double[] far = new double[pts.size()]; // how far along the chain each point is
 		for (int i = 1; i < far.length; i++) {
 			far[i] = far[i - 1] + pts.get(i).distanceTo(pts.get(i - 1));
@@ -80,12 +81,33 @@ final class ChainMesh {
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
 			float hot = ember < 0f ? (float) (at / total) : ember * (0.62f + 0.38f * Mth.sin(time * 0.11f + i * 0.52f));
+			float end = changing ? Mth.clamp(1f - (float) (total - at) / 0.45f, 0f, 1f) : 0f;
+			hot = Math.max(hot, end);
 			link(vc, last, steel, c, dir, flat ? side : up, flat ? up : side, hot, size, blue, light);
 			if (flames > 0f && i % FLAME_EVERY == 1) {
 				flame(vc, last, fire[(i / FLAME_EVERY) & 1], c, side, (0.06f + 0.06f * hot) * size * flames * (0.8f + 0.25f * Mth.sin(time * 0.9f + i * 1.7f)));
 			}
 			at += STEP * size;
+			if (changing && at > total) {
+				flame(vc, last, fire[0], c, side, 0.17f * size * (0.85f + 0.2f * Mth.sin(time * 1.3f)));
+			}
 		}
+	}
+
+	/** The first {@code share} of a line. */
+	static List<Vec3> cut(List<Vec3> pts, double share) {
+		if (share >= 1.0 || pts.size() < 2) {
+			return pts;
+		}
+		double[] far = new double[pts.size()];
+		for (int i = 1; i < far.length; i++) {
+			far[i] = far[i - 1] + pts.get(i).distanceTo(pts.get(i - 1));
+		}
+		double left = far[far.length - 1] * Math.max(0.0, share);
+		int n = piece(far, left);
+		List<Vec3> cut = new java.util.ArrayList<>(pts.subList(0, n));
+		cut.add(pts.get(n - 1).lerp(pts.get(n), Mth.clamp((left - far[n - 1]) / Math.max(1.0e-6, far[n] - far[n - 1]), 0.0, 1.0)));
+		return cut;
 	}
 
 	/** The piece of the line ({@code i - 1} to {@code i}) that {@code at} falls in. */
