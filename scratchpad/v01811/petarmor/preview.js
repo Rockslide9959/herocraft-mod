@@ -53,7 +53,7 @@ rows.forEach(([who, id], r) => {
 			render(img, W, c * cw, r * ch, cw, ch, q, [yaw, pitch], 6.6 * Q, [0, 8, 0]); });
 		return;
 	}
-	const [kind, body = who] = [who], B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id.split(':')[0]] || 'mark_vii', +(id.split(':')[1] || 0)), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl, k: a.T / B.tex };
+	const [kind, body = who] = [who], B = BODIES[body], m = MODELS[kind]; const used = pack(B); const a = paint(B, SUITS[id.split(':')[0]] || 'mark_vii', +(id.split(':')[1] || 0), process.env.STYLE), tex = { W: a.T, H: a.T, px: a.px, gl: a.gl, k: a.T / B.tex };
 	const coat = PNG.read(path.join(TEX, m.tex)); const van = { W: coat.W, H: coat.H, px: coat.px };
 	if (r === 0 || rows[r - 1][0] !== who) console.log(who, B.plates.length, 'plates, texture to row', used, 'of', a.T);
 	VIEWS.forEach(([pose, yaw, pitch], c) => {

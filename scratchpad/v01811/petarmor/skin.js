@@ -113,6 +113,61 @@ function pick(K, body, H, b, dir, sideLeft, X, Y, Z) {
 	return K.torso(backC, row);
 }
 
+// ---- the clean plates (style 'plates'): the skin stays on face, helmet, chest and lower legs; back, flanks, neck, haunches and upper legs are whole
+// panels in the skin's own shades, the same left and right. main / trim: its two colours (snapped to the skin's); trim2: a third. shoulder, haunch,
+// thigh: the colour of the panel in the middle of it ('' = none, 'band' = a stripe low on it); back: 'pair' = two stripes along the body, 'spine' = one down the middle.
+const CLEAN = {
+	mark_2: { main: 'a81c14', trim: 'cfa552', back: 'spine', shoulder: '', haunch: 'trim', thigh: 'trim' },
+	mark_6: { main: 'ad1f16', trim: 'c3cbcf', back: 'spine', shoulder: 'trim', haunch: 'trim', thigh: 'trim' },
+	mark_vii: { main: 'b22118', trim: 'f5a623', back: 'pair', shoulder: 'band', haunch: 'trim', thigh: '' },
+	mark_9: { main: '211c27', trim: 'b89850', back: 'spine', shoulder: 'trim', haunch: 'trim', thigh: 'trim' },
+	mark_11: { main: '2580bd', trim: 'c2cccd', back: 'spine', shoulder: 'trim', haunch: 'trim', thigh: 'trim' },
+	mark_12: { main: '1a1e2a', trim: '384666', back: 'spine', shoulder: 'trim', haunch: 'trim', thigh: '' },
+	mark_14: { main: 'd3d9e3', trim: 'f59f1f', back: 'pair', shoulder: 'trim', haunch: 'trim', thigh: '' },
+	mark_15: { main: 'b82322', trim: 'd2b066', back: 'pair', shoulder: 'trim', haunch: 'trim', thigh: 'trim' },
+};
+/** [light, mid, dark, line] of both colours, each the closest shade the skin really has. */
+function shades(K, s) {
+	const all = []; for (let c = 0; c < 24; c++) for (let r = 0; r < 12; r++) all.push(K.torso(c, r)); for (const arm of [true, false]) for (let c = 0; c < 16; c++) for (let r = 0; r < 12; r++) all.push(K.limb(arm, false, c, r));
+	const own = all.filter(q => !q.g).map(q => q.c), hex = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), dist = (a, b) => a.reduce((n, q, i) => n + (q - b[i]) ** 2, 0);
+	const near = c => own.reduce((a, b) => dist(b, c) < dist(a, c) ? b : a);
+	const ramp = h => { const m = near(hex(h)), n = k => { const want = m.map(q => q * k), got = near(want); return dist(got, want) < 900 ? got : want; }; return [n(1.13), m, n(0.8), n(0.58)]; };
+	return { main: ramp(s.main), trim: ramp(s.trim) };
+}
+/** The colour of a clean plate's texel; null = this plate keeps the skin. */
+function plate(pal, s, b, dir, X, Y, Z, wings) {
+	const { name, part, gw, gh, gd } = b, M = pal.main, R = pal.trim, along = wings ? Y : Z, len = wings ? gh : gd;
+	const lit = (p, j, n) => p[n < 3 ? 1 : j === 0 ? 0 : j === n - 1 ? 2 : 1], under = dir === 'down';
+	if (part === 'EMITTER' && name !== 'lens' && name !== 'mount') return M[dir === 'up' ? 0 : 1];
+	if (/^BACK/.test(part) || name === 'rump' || name === 'rump_low') {
+		if (name === 'strap2') return R[under ? 2 : 1];
+		if (name.startsWith('spine')) return (s.back === 'spine' ? R : M)[dir === 'up' || dir === 'back' && wings ? 0 : 2];
+		const edge = Math.min(X, gw - 1 - X); // from either side
+		if (name === 'rump' || name === 'rump_low' || name === 'front') return s.back === 'pair' && edge === 1 && gw > 5 ? R[1] : lit(M, Y, gh);
+		if (dir === (wings ? 'back' : 'up')) return s.back === 'pair' && edge === 1 && gw > 5 ? R[1] : along === len - 1 && len > 2 ? M[2] : edge === 0 ? M[1] : M[0];
+		return M[2];
+	}
+	if (part.startsWith('FLANK') || part.startsWith('SHOULDER')) {
+		const w = wings ? gd : gd, i = Math.min(Z, gd - 1 - Z), j = Math.min(Y, gh - 1 - Y);
+		if (dir !== 'side') return M[dir === 'up' ? 0 : under ? 3 : 2];
+		if (name === 'flank1') return gh > 2 && Y === (gh >> 1) ? R[1] : gh > 4 && Y === (gh >> 1) + 1 ? R[2] : lit(M, Y, gh); // one stripe along the body
+		const want = name === 'shoulder' ? s.shoulder : s.haunch;
+		if (want === 'band') return Y >= gh - 2 && Y < gh - 1 || gh < 4 && Y === gh - 1 ? R[1] : lit(M, Y, gh);
+		if (want && i > 0 && j > 0 && w > 3 && gh > 2) return lit(R, Y - 1, gh - 2);
+		return lit(M, Y, gh);
+	}
+	if (part === 'COLLAR') return name === 'collar' && (gd > gh || wings ? Y === gh - 1 : Z === gd - 1) ? R[1] : dir === 'up' ? M[0] : lit(M, Y, gh);
+	if (part === 'TAIL') return (name === 'tail2' ? R : M)[under ? 2 : dir === 'up' ? 0 : 1];
+	if (name === 'kneecap') return R[Y === 0 ? 0 : 1];
+	if (name === 'thigh') {
+		if (dir === 'up') return M[1];
+		const i = dir === 'side' ? Math.min(Z, gd - 1 - Z) : Math.min(X, gw - 1 - X), band = Y === gh - 1 && gh > 2;
+		if (s.thigh) return Y === 0 && gh > 2 ? M[1] : lit(R, Y - 1, gh - 1);
+		return band ? R[1] : lit(M, Y, gh - 1);
+	}
+	return null;
+}
+
 /** The suit's own battle damage (textures/armor/damage: its skin twice as fine, tiers 1-9 under each other). */
 const atlases = {};
 function damage(id, tier) {
@@ -122,10 +177,11 @@ function damage(id, tier) {
 }
 
 /** tier 0: the clean suit; else twice as fine, with that tier's damage. */
-function paint(body, id, tier = 0) {
+function paint(body, id, tier = 0, style = 'skin') {
 	const K = skin(id), n = tier ? 2 : 1, T = body.tex * n, hurt = tier ? damage(id, tier) : null, px = Buffer.alloc(T * T * 4), gl = Buffer.alloc(T * T * 4), { faces } = require('./paint.js');
 	const H = Object.fromEntries(['helm', 'face', 'chest', 'reactor'].map(n => [n, body.plates.find(b => b.name === n)]));
 	const put = (buf, [x, y], c) => { const i = (y * T + x) * 4; for (let e = 0; e < 3; e++) buf[i + e] = clamp(Math.round(c[e]), 0, 255); buf[i + 3] = 255; };
+	const clean = style === 'plates' ? CLEAN[id] : null, pal = clean && shades(K, clean), like = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 60;
 	const MAIN = b => b.part === 'EMITTER' || b.part === 'HELMET' || b.bone === 'LEG' || b.part === 'COLLAR' || b.part === 'TAIL' ? null : b.part === 'FACE' ? b.name === 'face' ? 'front' : null : b.part === 'CHEST' ? body.reactorDown ? 'down' : 'front'
 		: b.part.startsWith('SHOULDER') || b.part.startsWith('FLANK') ? 'side' : b.name === 'rump' || b.name === 'rump_low' ? 'back' : b.name === 'front' ? 'front' : b.name === 'strap2' ? null : body.wings ? 'back' : 'up';
 	for (const b of body.plates) {
@@ -138,11 +194,13 @@ function paint(body, id, tier = 0) {
 			if (q && q.g && b.part === 'COLLAR') for (let n = 1; q.g && n < 8; n++) q = pick(K, body, H, b, shown ? dir : main, F.left, X, Y + n, Z + n); // no second reactor on the neck
 			if (q && q.g && b.part === 'COLLAR') q = null;
 			if (!q) { const n = b.m === 'ribs' ? dir === 'side' && !body.wings ? Z : Y : -1; c = n < 0 ? K.dark[1] : K.dark[n % 2 ? 3 : 0]; q = { c }; }
-			const shade = !shown ? 0.78 : /^(spine|crest)/.test(b.name) ? 1.08 : 1, [tx, ty] = F.at(i, j);
+			const drawn = clean && q.at !== undefined && plate(pal, clean, b, dir, X, Y, Z, body.wings);
+			if (drawn) q = { ...q, c: drawn, skin: q.c, g: null };
+			const shade = drawn ? 1 : !shown ? 0.78 : /^(spine|crest)/.test(b.name) ? 1.08 : 1, [tx, ty] = F.at(i, j);
 			for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
 				const h = hurt ? hurt(q, x, y) || { c: hurt && q.at ? K.dark[3] : q.c.map(e => e * (1 - tier * 0.03)) } : q, to = [tx * n + x, ty * n + y];
-				put(px, to, h.c.map(e => e * shade));
-				const g = h.hot || (shown ? h.g : null); if (g) put(gl, to, g.map(e => e * (h.hot ? 0.8 : 0.55)));
+				put(px, to, (drawn && hurt && like(h.c, q.skin) ? drawn.map(e => e * (1 - tier * 0.03)) : h.c).map(e => e * shade));
+				const g = h.hot || (shown && !drawn ? h.g : null); if (g) put(gl, to, g.map(e => e * (h.hot ? 0.8 : 0.55)));
 			}
 		}
 	}
