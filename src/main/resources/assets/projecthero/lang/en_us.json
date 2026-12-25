@@ -3040,6 +3040,7 @@
   "__comment_ironman_era2_c": "v0.16.7 (user) Iron Man Era II energy + C utility + Silver Centurion blades",
   "hud.projecthero.ironman.era2.fold": "FOLD",
   "hud.projecthero.ironman.era2.fold_move": "Fold (hold)",
+  "screen.projecthero.ironman_comic.move_line_sneak_c": "[Shift+%s] %s",
   "screen.projecthero.ironman_comic.move_line_c_fold": "[%s] %s / Shift (hold): fold into its portable form",
   "entity.projecthero.iron_man_missile": "Micro-Missile",
   "entity.projecthero.iron_man_suit_part": "Iron Man Armour Piece",

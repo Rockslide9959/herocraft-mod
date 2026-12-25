@@ -250,6 +250,10 @@ public final class IronManSuitPage {
 						"projecthero.guide.iron_man.comic." + EraOneMk2Moves.SKATES_ID);
 			}
 			if (slot == 6) {
+				IronManComicKit.Move sneakC = com.projecthero.mod.ironman.ability.IronManSneakC.move(suit.id()); // v0.18.11 (user)
+				if (sneakC != null) {
+					move(out, suit, "[Shift+" + label + "]", sneakC);
+				}
 				// the C key's extras: the hold moves, then Shift+C
 				if ("mark_1".equals(suit.id())) {
 					// v0.17.7 (user): the Mk I's C held 1 s = Reactor Overload (its own cooldown / energy, EraOneMk1Moves)
@@ -335,11 +339,6 @@ public final class IronManSuitPage {
 							Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID),
 							stats(0f, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_COOLDOWN_TICKS, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ENERGY, 0f, false),
 							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.OVERLOAD_ID);
-					// v0.17.7 (user: "Give shift+C an ability and make shift+holdC the climb out move with an animation")
-					line(out, "[Shift+" + label + "]", Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ID),
-							stats(com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_DAMAGE, com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_COOLDOWN_TICKS,
-									com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ENERGY, 0f, false),
-							"projecthero.guide.iron_man.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.CLAP_ID);
 					line(out, Component.translatable(P + "move.hold", "Shift+" + label).getString(), Component.translatable(P + "move.hbm_exit"),
 							Component.translatable(P + "move.free").getString(), P + "move.hbm_sentry.desc");
 				}

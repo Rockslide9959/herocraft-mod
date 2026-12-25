@@ -435,9 +435,13 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	public void shiftCStepsOutAndTheUplinkPodTakesTheSuitAway(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		p.setShiftKeyDown(true);
-		// v0.17.7 (user): a Shift+C TAP is the Palm Shockwave -- you stay in
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, true);
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.key(p, false);
+		// v0.18.11 (user): Shift+C is the Palm Shockwave (IronManSneakC) -- you stay in
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, 6, true);
+		h.assertTrue(com.projecthero.mod.ironman.ability.IronManSneakC.holding(p), "the press reached the Sneak+C move");
+		p.setShiftKeyDown(false); // Shift let go first: the release still arrives
+		com.projecthero.mod.hero.AbilityRouter.handleInput(p, 6, false);
+		h.assertFalse(com.projecthero.mod.ironman.ability.IronManSneakC.holding(p), "and so did the release");
+		p.setShiftKeyDown(true);
 		h.assertTrue(HulkbusterParts.wearing(p), "Shift+C tap: still in the suit");
 		h.assertFalse(com.projecthero.mod.ironman.TonyStark.abilityReady(p, HB, EraTwoHulkbusterMoves.CLAP_ID), "the Palm Shockwave fired (on cooldown)");
 		// Shift + HOLD C (0.9 s) climbs out -- and the climb plays even with Shift still held

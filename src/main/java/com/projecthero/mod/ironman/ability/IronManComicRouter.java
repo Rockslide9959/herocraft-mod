@@ -39,10 +39,12 @@ public final class IronManComicRouter {
 
 	public static void forget(UUID player) {
 		PRESSED.remove(player);
+		IronManSneakC.forget(player);
 	}
 
 	/** Drop every remembered press (the suit shut down) -- held moves get their release so they can let go. */
 	static void releaseAll(ServerPlayer player) {
+		IronManSneakC.release(player);
 		String[] pressed = PRESSED.remove(player.getUUID());
 		if (pressed == null) {
 			return;
