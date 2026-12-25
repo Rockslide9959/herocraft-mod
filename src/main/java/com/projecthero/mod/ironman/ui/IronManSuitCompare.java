@@ -162,17 +162,23 @@ public final class IronManSuitCompare {
 				com.projecthero.mod.ironman.ability.IronManComicKit.Kit kit = com.projecthero.mod.ironman.ability.IronManComicKit.kit(suit.id());
 				if (kit != null) {
 					out.add(kit.key(slot).tap().nameKey());
-					// v0.16.7: an Era I C key has no Shift move (Shift+C is the emergency eject)
-					out.add(kit.key(slot).shift() != null ? kit.key(slot).shift().nameKey()
-							// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker
-							: com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suit.id()) ? "hud.projecthero.ironman.e1mk5.pick_move"
-							: suit.eraOne() ? "hud.projecthero.ironman.era1.eject_move" : "hud.projecthero.ironman.era2.fold_move");
+					com.projecthero.mod.ironman.ability.IronManComicKit.Move sneakC = slot == 6 ? com.projecthero.mod.ironman.ability.IronManSneakC.move(suit.id()) : null;
+					if (sneakC != null) { // v0.18.11 (user): the suit's Sneak+C move
+						out.add(sneakC.nameKey());
+						continue;
+					}
+					if (kit.key(slot).shift() != null) {
+						out.add(kit.key(slot).shift().nameKey());
+					}
 				}
 				continue;
 			}
 			// the Mark 7's wheel-bound slot has no name of its own (the HUD shows whichever weapon is picked)
 			out.add(IronManAbilities.WEAPON_WHEEL_SLOT.equals(id) ? "screen.projecthero.suit_call.cmp.wheel_weapon"
 					: "hud.projecthero.ironman.ability." + id);
+		}
+		if (com.projecthero.mod.ironman.ability.IronManComicKit.kit(suit.id()) != null) {
+			out.add(com.projecthero.mod.ironman.ability.IronManHKey.moveKey(suit.id())); // v0.18.11 (user): what H does
 		}
 		return out;
 	}

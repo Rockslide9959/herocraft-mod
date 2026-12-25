@@ -364,6 +364,9 @@ public class IronManSentryEntity extends Entity {
 	private int lastCombatTick;
 	private int seenHurtStamp = Integer.MIN_VALUE;
 	// v0.15.15 call arrival / send-home
+	/** v0.18.11: the real flight of a called suit, block by block ({@code SuitFlight}); null when it isn't on one. Never saved: it stands where it is. */
+	private com.projecthero.mod.ironman.suit.flight.SuitFlight flight;
+	private int flightKnocks, flightShut;
 	private Vec3 arriveBest;
 	private int arriveStuck;
 	private BlockPos homeDock;
@@ -647,6 +650,24 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/**
+	 * v0.18.11: a call given up while the suit's parts waited outside -- they put it together again where they are ({@code at}), standing
+	 * in Sentry Mode. Null (nothing done) when there is no room to stand there.
+	 */
+	public static IronManSentryEntity standAgain(ServerPlayer owner, String suitId, List<ItemStack> pieces, Vec3 at, float yaw, float integrity) {
+		ServerLevel level = owner.serverLevel();
+		var dims = IronManEntityTypes.SENTRY.getDimensions();
+		for (Vec3 c : new Vec3[] { at.subtract(0, 0.9, 0), at.subtract(0, 0.3, 0), at.subtract(0, 1.5, 0) }) {
+			if (level.isPositionEntityTicking(BlockPos.containing(c)) && level.noCollision(dims.makeBoundingBox(c).deflate(0.01))) {
+				IronManSentryEntity s = standInCrate(level, owner.getUUID(), suitId, pieces, c, yaw, integrity);
+				s.crated = false;
+				s.recordPosition(level);
+				return s;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * v0.16.7 (user) Era II: the Hulkbuster fold -- its wearer steps out backwards (the ordinary eject) into the crate that
 	 * came down round them; the suit stands facing {@code yaw}, in Regular, and the crate takes it. Null if it can't.
 	 */
@@ -892,24 +913,10 @@ public class IronManSentryEntity extends Entity {
 		setNoGravity(true);
 		arriveBest = null;
 		arriveStuck = 0;
+		flight = null;
+		flightShut = 0;
 		setPhase(PHASE_ARRIVE);
 		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
-	}
-
-	/** v0.18.11 Era III: the far C call's last leg -- the same four stacks leave {@code from} and drop in round {@code owner} at once. */
-	public static IronManSentryEntity dropIn(ServerPlayer owner, IronManSentryEntity from, float cost) {
-		String suitId = from.suitId();
-		int mode = from.mode();
-		float charge = from.reactorCharge() - IronManEnergy.capacity(suitId) * cost;
-		float integrity = from.integrity();
-		((ServerLevel) from.level()).sendParticles(ParticleTypes.CLOUD, from.getX(), from.getY() + 0.3, from.getZ(), 20, 0.4, 0.2, 0.4, 0.08);
-		IronManSounds.play(from, IronManSounds.FLIGHT_BURST, 1.0f, 1.0f);
-		List<ItemStack> pieces = new java.util.ArrayList<>(List.of(from.takeAll()));
-		from.discard();
-		IronManSentryEntity s = flyIn(owner, suitId, pieces, null, charge, integrity);
-		s.calledIn = true;
-		s.calledMode = mode;
-		return s;
 	}
 
 	/** v0.18.11 Era III, once a second: Follow / Defense run the reactor down, a quiet suit in Stay (or a dark one) fills back up. */
@@ -2988,12 +2995,12 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/**
-	 * v0.15.15: the called suit's flight in -- cruise towards the landing spot in front of the owner (above the line to
-	 * it, climbing over anything in the way), then sink onto it facing them, closed, Regular. Owner gone: it just comes
-	 * down where it is. Stuck or too long: set down on the spot.
+	 * v0.15.15: the called suit's flight in, onto the landing spot by the owner. v0.18.11: a real flight ({@code SuitFlight}) with
+	 * no clock and no teleport; only the Hulkbuster keeps the old one. Owner gone: it just comes down where it is.
 	 */
 	private void tickArrive(ServerLevel level, ServerPlayer owner) {
 		if (owner == null) {
+			flight = null; // v0.18.11: they are gone (logged out, another dimension): it comes down where it is and stands there
 			if (settle(position().add(0, -1.0, 0), null) || phaseTicks > ARRIVE_TIMEOUT) {
 				land(null);
 			}
@@ -3004,7 +3011,20 @@ public class IronManSentryEntity extends Entity {
 			setOpen(false);
 		}
 		if (calledIn && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+			flight = null;
 			beginCatch(owner);
+			return;
+		}
+		if (!hulkbuster()) { // (the Hulkbuster still drops out of orbit, below)
+			if (flight == null) {
+				flight = com.projecthero.mod.ironman.suit.flight.SuitFlight.whole(owner, position(), getYRot());
+				flightKnocks = 0;
+			}
+			if (flight != null) {
+				flyHere(level, owner);
+			} else if (++flightShut > 100) {
+				cantCome(owner);
+			}
 			return;
 		}
 		Vec3 spot = landingSpot(level, owner);
@@ -3036,8 +3056,66 @@ public class IronManSentryEntity extends Entity {
 		}
 	}
 
+	/** v0.18.11: one tick of the real flight: round, over and through whatever is in the way, never through a block. */
+	private void flyHere(ServerLevel level, ServerPlayer owner) {
+		double dist = distanceTo(owner);
+		Vec3 spot = dist < 24 ? landingSpot(level, owner) : null;
+		boolean there = flight.tickWhole(owner, spot);
+		Vec3 to = flight.feet(), v = to.subtract(position());
+		flying = true;
+		setNoGravity(true);
+		setDeltaMovement(v);
+		setPos(to.x, to.y, to.z);
+		float yaw = getYRot();
+		if (dist < 5) {
+			yaw = calledIn ? owner.getYRot() : (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
+		} else if (v.horizontalDistanceSqr() > 0.0025) {
+			yaw = (float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f;
+		}
+		setYRot(Mth.approachDegrees(getYRot(), yaw, 25f));
+		setYHeadRot(getYRot());
+		if (calledIn && dist < 5.0 && !isOpen()) {
+			setOpen(true); // it comes down behind them already opening
+		}
+		if (tickCount % 20 == 0) {
+			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, 1.0f);
+		}
+		if (flight.knocks() != flightKnocks) {
+			flightKnocks = flight.knocks();
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 12, 0.3, 0.6, 0.3, 0.15);
+			IronManSounds.play(this, IronManSounds.CLAMP, 0.8f, 1.1f);
+		}
+		flight.send(owner, suitId());
+		com.projecthero.mod.ironman.suit.EraThreeCall.escort(this);
+		if (there) {
+			if (spot != null && position().distanceTo(spot) < 0.6) {
+				setPos(spot.x, spot.y, spot.z);
+			}
+			flight = null;
+			land(owner);
+		} else if (flight.shutIn() && ++flightShut > 100) {
+			cantCome(owner);
+		}
+	}
+
+	/** Shut in where it stands: it says so and stays there. */
+	private void cantCome(ServerPlayer owner) {
+		com.projecthero.mod.ironman.suit.EraThreeCall.shutIn(owner, suitId());
+		flight = null;
+		flying = false;
+		setNoGravity(false);
+		setDeltaMovement(Vec3.ZERO);
+		if (calledIn) {
+			calledIn = false;
+			setMode(calledMode);
+		}
+		setOpen(false);
+		setPhase(PHASE_IDLE);
+	}
+
 	/** Down and standing, closed, in Regular mode, facing its owner. */
 	private void land(ServerPlayer owner) {
+		flight = null;
 		flying = false;
 		setNoGravity(false);
 		setDeltaMovement(Vec3.ZERO);
@@ -3065,8 +3143,6 @@ public class IronManSentryEntity extends Entity {
 				setYRot(yaw);
 				setYHeadRot(yaw);
 			}
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.mark8.landed")
-					.withStyle(ChatFormatting.AQUA), true);
 		}
 		setMode(REGULAR);
 		setOpen(false);

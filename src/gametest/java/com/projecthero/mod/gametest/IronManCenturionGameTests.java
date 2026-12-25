@@ -256,10 +256,8 @@ public class IronManCenturionGameTests implements FabricGameTest {
 		p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
 		h.assertFalse(EraOneMk7Moves.cKeyForTests(p, 2), "C tap: not the overload");
 		h.assertTrue(EraOneMk7Moves.wearing(p), "still suited after a tap");
-		p.setShiftKeyDown(true);
-		h.assertFalse(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS - 2), "Shift+C let go early: nothing");
-		h.assertTrue(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS), "Shift + hold C (0.5 s): Sentry Mode");
-		p.setShiftKeyDown(false);
+		h.assertFalse(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS - 2), "H let go early: nothing");
+		h.assertTrue(EraOneMk7Moves.shiftCHoldForTests(p, EraOneMk7Moves.SENTRY_HOLD_TICKS), "hold H (0.5 s): Sentry Mode");
 		IronManSentryEntity s = sentry(h, p);
 		h.assertTrue(s.centurion() && s.powered(), "a powered Centurion sentry");
 		s.finishEjectForTests();

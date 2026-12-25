@@ -39,9 +39,10 @@ public final class IronManSuitTicker {
 		com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.tick(player); // v0.18.11: the Hulkbuster V2's parts
 		IronManArmor.enforce(player);
 		IronManHandEquip.tick(player); // v0.17.7 (user): armour put on / taken off by hand -- adopt / stamp the suit's charge
-		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the Shift+C emergency eject hold
+		com.projecthero.mod.ironman.ability.era1.EraOneEject.tick(player); // v0.16.7: the emergency eject hold
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(player); // v0.16.7 (user) Era II: the Shift+C fold hold
-		com.projecthero.mod.ironman.ability.era1.SentryShiftC.tick(player); // v0.17.7 (user): the Mk VIII / Mk IX Shift + hold C Sentry Mode
+		com.projecthero.mod.ironman.ability.era1.SentryShiftC.tick(player); // v0.17.7 (user): the Sentry Mode hold
+		com.projecthero.mod.ironman.ability.IronManHKey.tick(player); // v0.18.11 (user): the H key's own holds
 		JarvisDialogue.tick(player); // v0.14.29 agent F: JARVIS voice lines
 		// "changes 19": a lifted faceplate / extended blades must not survive the armour coming off.
 		IronManFaceplate.reconcile(player);

@@ -139,7 +139,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		});
 	}
 
-	/** Two parked: C held lists both, and the one picked comes. */
+	/** Two parked: H held lists both, and the one picked comes. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void holdCListsTheParkedSuitsAndThePickComes(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
@@ -150,7 +150,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		a.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		b.moveTo(away.getX() - 4.5, away.getY(), away.getZ() + 0.5);
 		h.assertTrue(EraThreeCall.key(p, true) && !a.calledIn() && !b.calledIn(), "the press alone calls neither");
-		h.assertTrue(EraThreeCall.options(p).size() == 2, "both are on the list");
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.hOptions(p).size() == 2, "both are on the list");
 		EraThreeCall.callSuit(p, EraThree.SENTINEL);
 		h.assertTrue(a.calledIn() && !b.calledIn(), "the one he picked");
 		h.succeedWhen(() -> {
@@ -161,7 +161,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		});
 	}
 
-	/** With Micro-Repeaters on, C still brings the parked suit in, whole, and nothing is left behind or doubled. */
+	/** With Micro-Repeaters on, H still brings the parked suit in, whole, and nothing is left behind or doubled. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
 	public void cWithMicroRepeatersBringsTheParkedSuitToo(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
@@ -170,7 +170,7 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 		s.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
-		tap(p, AbilitySlot.SLOT_6, false);
+		EraThreeTestKit.tapH(p, false);
 		h.succeedWhen(() -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL) && !IronManSuitUpManager.inTransition(p), "worn");
 			h.assertTrue(near(IronManEnergy.integrity(p, EraThree.SENTINEL), 1234), "with its integrity: " + IronManEnergy.integrity(p, EraThree.SENTINEL));

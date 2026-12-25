@@ -165,10 +165,11 @@ public class IronManSuitInfoScreen extends Screen {
 
 		// v0.17.7 (user: "make it more fleshed out ... as if its a regular power"): the rest of the page is the shared suit page --
 		// stats, every key with its numbers and what it does, passives, how to get / wear it, the HUD and tips (IronManSuitPage)
-		String[] keys = new String[6];
+		String[] keys = new String[7];
 		for (int i = 0; i < 6; i++) {
 			keys[i] = ModKeyBindings.ABILITY_SLOTS[i].getTranslatedKeyMessage().getString();
 		}
+		keys[6] = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage().getString(); // v0.18.11: H
 		for (Component line : com.projecthero.mod.ironman.ui.IronManSuitPage.details(suit, keys)) {
 			wrap(line, wrap);
 		}

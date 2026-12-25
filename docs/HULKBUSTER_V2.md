@@ -24,8 +24,8 @@ The last and biggest Sentry Age suit. It has its own id; `mark_8` (Hulkbuster I)
 
 10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
 as fast. All four pieces are worn from the first tick and stay worn until the last one of the suit-down, so a log-out, a death or a portal
-half-way always leaves the armour in one place. It needs 1.2 x 3.65 blocks; where that isn't there, C says so. On a ledge or stairs it is
-built hovering. Shift+C tapped takes it off; held 0.5 s it is Sentry Mode.
+half-way always leaves the armour in one place. It needs 1.2 x 3.65 blocks; where that isn't there, H says so. On a ledge or stairs it is
+built hovering. Sneak + hold H takes it off; hold H 0.5 s is Sentry Mode.
 
 ## Moves
 
@@ -69,7 +69,7 @@ The pilot jumps down out of its chest, and hops back up into it.
 
 ## Calling it
 
-C with no suit on, as for every Sentry Age suit, but it never flies itself: it fits through no door. After the usual travel time
+A tap of H with no suit on, as for every Sentry Age suit, but it never flies itself: it fits through no door. After the usual travel time
 `HulkbusterCall.arrive` takes the four pieces off the parked suit and puts them on the caller within one tick, and it is built round them where they
 are, hovering if they fall or fly. No room: it is set down whole at the nearest firm, dry, open place within 24 blocks (or on the surface) with a column of
 light only its owner sees and a line saying how far and which way. No such place: it stays where it was. Until it arrives it is an

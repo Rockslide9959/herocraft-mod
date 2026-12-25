@@ -78,15 +78,15 @@ public final class EraThree {
 	public static final int QUIET_TICKS = 100;
 
 	// ------------------------------------------------------------------ the C call
-	/** Up to this far (and loaded) the suit simply flies over. */
+	/** A suit this near can still catch a falling owner. */
 	public static final double CALL_NEAR = 48.0;
-	public static final int CALL_BASE_TICKS = 40;
-	public static final double CALL_BLOCKS_PER_SECOND = 80.0;
-	public static final int CALL_MAX_TICKS = 400;
 	public static final float CALL_COST_BASE = 0.03f;
 	public static final double CALL_BLOCKS_PER_PERCENT = 40.0;
 	public static final float CALL_COST_MAX = 0.30f;
 	/** Hold C this long (with two or more suits out) for the list. */
+	public static final int CALL_BASE_TICKS = 40;
+	public static final int CALL_MAX_TICKS = 400;
+	public static final double CALL_BLOCKS_PER_SECOND = 80.0;
 	public static final int CALL_HOLD_TICKS = 10;
 
 	private EraThree() {
@@ -119,7 +119,7 @@ public final class EraThree {
 		return ReleaseGate.hidesFeature(ReleaseGate.SENTRY_AGE);
 	}
 
-	/** Ticks a far call takes before the suit drops in. */
+	/** How long Veronica takes over a far call of the Hulkbuster V2 (every other suit really flies: {@code flight.SuitFlight}). */
 	public static int callTicks(double distance) {
 		return (int) Math.min(CALL_MAX_TICKS, CALL_BASE_TICKS + Math.round(Math.max(0.0, distance) / CALL_BLOCKS_PER_SECOND * 20.0));
 	}
