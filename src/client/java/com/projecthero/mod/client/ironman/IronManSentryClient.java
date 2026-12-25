@@ -423,6 +423,9 @@ public final class IronManSentryClient {
 	/** v0.18.11: is the chest of the suit {@code player} is standing in (as good as) shut over them? */
 	public static boolean chestShut(Player player, float partialTick) {
 		IronManSentryEntity s = stepping(player);
+		if (s != null && s.back() && !"mark_8".equals(s.suitId())) {
+			return s.stepKind() == IronManSentryEntity.STEP_WRAP || s.stepKind() == IronManSentryEntity.STEP_IN && insideShell(player, s, partialTick) > 0.3f; // coming in from behind, its chest never opened
+		}
 		return s != null && !"mark_8".equals(s.suitId()) && s.stepKind() == IronManSentryEntity.STEP_WRAP
 				&& s.plate(com.projecthero.mod.ironman.entity.SentryPlates.CHEST, partialTick) < 0.12f;
 	}

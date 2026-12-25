@@ -5246,13 +5246,18 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   a dark lining and a thin lit frame inside. Nothing is added to the models.
 * **Out:** walks FORWARD 1.3 blocks, one foot then the other, the arms last; the suit seals itself behind them, eyes on, a palm up.
 * **In:** right in front of the suit they turn their back to it (6 ticks, the view eases round) and step BACKWARDS in (16 ticks).
+* **In from the back** (user: "enter from the back and the front"): `sideFor(owner)` picks the side when they right-click (or Shift+C):
+  the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
+  on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
+  doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
+  Out is always the front, and a called suit, a rescue, a mid-air catch and a lent suit always open at the front.
 * **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
 * **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
 * **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
   `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
 
-**Tests:** `IronManFrontEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+**Tests:** `IronManFrontEntryGameTests`, `IronManBackEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
 
 ### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
 
