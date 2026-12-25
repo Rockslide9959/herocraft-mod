@@ -25,6 +25,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(StarkGantryActionPayload.TYPE, StarkGantryActionPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playS2C().register(StarkGantryMenuPayload.TYPE, StarkGantryMenuPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playC2S().register(IronManWeaponWheelPayload.TYPE, IronManWeaponWheelPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.ironman.suit.flight.SuitFlightPayload.TYPE, com.projecthero.mod.ironman.suit.flight.SuitFlightPayload.CODEC); // v0.18.11: where a called suit's parts are
 		PayloadTypeRegistry.playC2S().register(AttacheFoldPayload.TYPE, AttacheFoldPayload.CODEC); // v0.17.7 (user): middle-click fold
 		PayloadTypeRegistry.playC2S().register(IronManBlueprintChoicePayload.TYPE, IronManBlueprintChoicePayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderActionPayload.TYPE, SpiderActionPayload.CODEC);
@@ -185,18 +186,23 @@ public final class ModNetworking {
 				// v0.17.7 round 2 (user): the Mk IV Hydro Boost (double-tap sprint while sprint-flying underwater; re-validated)
 				case HYDRO_BOOST -> com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.requestWaterBoost(context.player());
 				// v0.17.7 (user): the Mk VI Flight Boost (double-tap sprint while sprint-flying; re-validated)
-				// v0.17.7 (user): the Mk V's Shift+hold C picker (re-validated in EraOneMk5Cloak)
+				// v0.17.7 (user): the Mk V's hold-H choice (re-validated in EraOneMk5Cloak)
 				case MK5_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.SUITCASE);
 				case MK5_CLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.CLOAK);
 				case MK5_DECLOAK -> com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.DECLOAK);
-				// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker (re-validated in EraTwoMk6Moves.choose)
+				// v0.17.7 Mk VI round (user): the Mk VI's hold-H choice (re-validated in EraTwoMk6Moves.choose)
 				case MK6_SUITCASE -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.PICK_SUITCASE);
 				case MK6_SENTRY -> com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.choose(context.player(),
 						com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.PICK_SENTRY);
+				// v0.18.11 (user): H -- helmet, stepping out, taking the suit off, calling one
+				case H_DOWN -> com.projecthero.mod.ironman.ability.IronManHKey.press(context.player(), false);
+				case H_DOWN_SNEAK -> com.projecthero.mod.ironman.ability.IronManHKey.press(context.player(), true);
+				case H_UP -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), false);
+				case H_CANCEL -> com.projecthero.mod.ironman.ability.IronManHKey.release(context.player(), true);
 			}
 		});
 

@@ -94,6 +94,9 @@ public class IronManThrusterSoundInstance extends AbstractTickableSoundInstance 
 			}
 		}
 		// v0.16.7 (user): under water the jets are a muffled, lower rumble (the Hydro's water-jet propulsors)
+		// v0.18.11 (user): during a call the repulsor whirr is the palms' -- none of it before the first gauntlet, half with one
+		float loose = com.projecthero.mod.ironman.suit.MicroRepeaterCall.unsteady(player);
+		base *= layer == Layer.WHINE ? 1f - loose : 1f - 0.35f * loose;
 		boolean under = player.isUnderWater();
 		this.volume = base * fade * (boots ? 0.6f : 1f) * (under ? 0.6f : 1f);
 		this.pitch = pitch * (under ? 0.7f : 1f);

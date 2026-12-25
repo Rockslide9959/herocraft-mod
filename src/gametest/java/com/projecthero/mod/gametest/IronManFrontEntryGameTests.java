@@ -62,8 +62,8 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		IronManSentryEntity s = park(h, p);
 		s.moveTo(s.getX(), s.getY(), s.getZ() + 1.0, 0f, 0f);
 		p.moveTo(s.getX() + 1.2, s.getY(), s.getZ() + 0.6, 90f, 0f); // at its side, a little in front of it
-		tap(p, AbilitySlot.SLOT_6, true);
-		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "Shift+C: walked round to its front first");
+		com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p);
+		h.assertTrue(s.stepKind() == IronManSentryEntity.STEP_APPROACH, "recalled: walked round to its front first");
 		boolean[] sawIn = { false };
 		h.onEachTick(() -> {
 			if (s.isRemoved() || p.isRemoved()) {
@@ -118,7 +118,7 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);
 		h.runAfterDelay(IronManSentryEntity.EJECT_CLOSE_TICK + SentryPlates.CLOSE_TICKS + 5, () -> {
 			h.assertTrue(worn(p) == 0 && s.pieceCount() == 4 && h.getLevel().noCollision(p), "out of it where they stand");
-			tap(p, AbilitySlot.SLOT_6, true);
+			com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(p);
 			h.assertTrue(s.stepperId() == p.getId(), "and it opens for them again");
 			h.succeedWhen(() -> {
 				h.assertTrue(IronManArmor.wearingFullSuit(p, EraThree.SENTINEL), "back in it");
@@ -133,8 +133,8 @@ public class IronManFrontEntryGameTests implements FabricGameTest {
 		IronManSentryEntity s = park(h, p);
 		s.moveTo(s.getX() + 3, s.getY(), s.getZ() + 5);
 		p.moveTo(p.getX(), p.getY(), p.getZ() + 2.5, 0f, 0f); // room behind them
-		tap(p, AbilitySlot.SLOT_6, false);
-		h.assertTrue(s.calledIn(), "C: on its way");
+		EraThreeTestKit.tapH(p, false);
+		h.assertTrue(s.calledIn(), "H: on its way");
 		boolean[] seen = { false };
 		h.onEachTick(() -> {
 			if (!s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_IN && !seen[0]) {
