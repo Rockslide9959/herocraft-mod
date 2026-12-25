@@ -1,0 +1,1133 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.function.Consumer;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+
+import com.projecthero.mod.ironman.IronManArmor;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.suit.MicroRepeaterCall;
+import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
+import com.projecthero.mod.ironman.suit.flight.SuitFlightPayload;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.system.MemoryUtil;
+
+/**
+ * TEST TOOL (not shipped): calls Iron Man armour through {@link LongCourse} with the real H key and films it. run/longcourse.flag:
+ * line 1 = output folder, line 2 = ffmpeg, line 3 = job (over | A | B), line 4 = ticks a second, line 5 = film (slanted view from above) | chase (from behind) | plain.
+ *
+ * <p>The player stays 2,000 blocks away the whole time, so nothing about the call changes. Only this screen is told more than usual: the
+ * course's chunks are handed to the client once (copies made after building, the server keeps none of it loaded), its view is centred on the
+ * camera, and it hears of the suit every tick.
+ */
+public final class LongCourseFilm implements ClientModInitializer {
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final MicroRepeaterSchedule.Part[] PARTS = MicroRepeaterSchedule.PARTS;
+	private static final int SUB = 3, W = 1920, H = 1080;
+	private static File out;
+	private static String ffmpeg, job = "", suit = "mark_6";
+	private static float rate = 20f;
+	private static boolean film, chase, on, made;
+	private static int wait, ticks;
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	static volatile BlockPos o;
+	private static PrintWriter log;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("longcourse.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] a = Files.readString(flag).trim().split("\\R");
+			out = new File(a[0].trim());
+			ffmpeg = a[1].trim();
+			job = a[2].trim();
+			rate = Float.parseFloat(a[3].trim());
+			film = !a[4].trim().equals("plain");
+			chase = a[4].trim().equals("chase");
+			out.mkdirs();
+			log = new PrintWriter(new File(out, job + (chase ? "_chase" : film ? "" : "_plain") + ".log"), "UTF-8");
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		on = true;
+		suit = job.startsWith("B") ? "mark_11" : "mark_6";
+		ClientTickEvents.END_CLIENT_TICK.register(LongCourseFilm::tick);
+		ServerTickEvents.END_SERVER_TICK.register(LongCourseFilm::serverTick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(75 * 60_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			say("watchdog");
+			log.flush();
+			Runtime.getRuntime().halt(3);
+		}, "longcourse-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static synchronized void say(String s) {
+		log.println(s);
+		if (!s.startsWith("P ")) {
+			log.flush();
+			System.out.println("[LONG] " + s);
+		}
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		srv.execute(() -> {
+			try {
+				fn.accept(srv.getPlayerList().getPlayers().get(0));
+			} catch (Throwable e) {
+				say("error " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 c(double x, double y, double z) {
+		return LongCourse.at(LongCourse.SUIT + x, y, z);
+	}
+
+	// ------------------------------------------------------------------ the world
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		LevelSettings s = new LevelSettings("LONGCOURSE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules,
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+	}
+
+	private static final Map<Long, ClientboundLevelChunkWithLightPacket> CHUNKS = Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+	private static final List<ClientboundLevelChunkWithLightPacket> FEED = new ArrayList<>();
+	private static volatile int step;
+	private static volatile long stepAt;
+	private static int built;
+
+	private static final int CX0 = -2, CX1 = 127, OPEN_TO = 1986; // (the player's own room stays closed on the screen too)
+
+	/** Puts the course up a piece a tick, copies its chunks for the screen, and lets go of it again. */
+	private static void prepare(ServerPlayer p, long now) {
+		ServerLevel l = p.serverLevel();
+		boolean cut = film && !chase;
+		switch (step) {
+			case 1 -> {
+				for (int i = 0; i < 6 && built <= CX1 - CX0; i++, built++) {
+					for (int z = -3; z <= 2; z++) {
+						l.setChunkForced(CX0 + built, z, true);
+						l.getChunk(CX0 + built, z);
+					}
+				}
+				if (built > CX1 - CX0) {
+					built = 0;
+					step = 2;
+				}
+			}
+			case 2 -> {
+				for (int i = 0; i < 24 && built < LongCourse.LENGTH; i++, built++) {
+					LongCourse.slice(l, built, cut && (built < OPEN_TO || job.equals("over")));
+					if (cut) {
+						open(l, built);
+					}
+				}
+				if (built >= LongCourse.LENGTH) {
+					stepAt = now;
+					step = 3;
+				}
+			}
+			case 3 -> { // (light is worked out on another thread)
+				if (now - stepAt > 60 && !l.getChunkSource().getLightEngine().hasLightWork() || now - stepAt > 1200) {
+					for (int x = CX0; x <= CX1; x++) {
+						for (int z = -3; z <= 2; z++) {
+							var ch = l.getChunk(x, z);
+							CHUNKS.put(ch.getPos().toLong(), new ClientboundLevelChunkWithLightPacket(ch, l.getChunkSource().getLightEngine(), null, null));
+						}
+					}
+					say("chunks copied " + CHUNKS.size() + " after " + (now - stepAt) + " ticks");
+					built = 0;
+					step = 31;
+				}
+			}
+			case 31 -> { // the real one: every wall and roof solid
+				for (int i = 0; i < 24 && built < LongCourse.LENGTH && !job.equals("over"); i++, built++) {
+					LongCourse.slice(l, built, false);
+				}
+				if (built >= LongCourse.LENGTH || job.equals("over")) {
+					if (!job.equals("over")) {
+						check(l);
+					}
+					for (int x = CX0; x <= CX1; x++) {
+						for (int z = -3; z <= 2; z++) {
+							l.setChunkForced(x, z, false);
+						}
+					}
+					step = 4;
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** For the picture only: the near row of houses in the street, and what the cut leaves of near walls. */
+	private static void open(ServerLevel l, int s) {
+		if (LongCourse.section(s) == 7 && s % 200 != 0) {
+			for (int y = 1; y <= 26; y++) {
+				for (int z = 10; z <= 17; z++) {
+					l.setBlock(LongCourse.O.offset(s, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+				}
+			}
+		}
+	}
+
+
+	/** Is it closed all round, and can a body one wide and two high get from the suit to the player (doors taken as open)? */
+	private static void check(ServerLevel l) {
+		int w = LongCourse.LENGTH + 6, h = 62, d = 41, x0 = -3, y0 = -18, z0 = -20;
+		byte[] air = new byte[w * h * d];
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		for (int x = 0; x < w; x++) {
+			for (int y = 0; y < h; y++) {
+				for (int z = 0; z < d; z++) {
+					m.set(LongCourse.O.getX() + x + x0, LongCourse.O.getY() + y + y0, LongCourse.O.getZ() + z + z0);
+					var b = l.getBlockState(m);
+					air[(x * h + y) * d + z] = (byte) (b.getCollisionShape(l, m).isEmpty() && !b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) ? 1 : 0);
+				}
+			}
+		}
+		for (int u : new int[] { 20, 40, 60, 80, 100, 120, 140, 160, LongCourse.LATE }) { // the moving doors, open
+			int aside = new int[] { 0, -3, 3, 0, 3, -3, 0, 3, 0 }[u == LongCourse.LATE ? 8 : u / 20 - 1];
+			for (int y = 1; y <= 4; y++) {
+				for (int z = -1; z <= 1; z++) {
+					air[((1800 + u - x0) * h + y - y0) * d + aside + z - z0] = 1;
+				}
+			}
+		}
+		for (int tall = 1; tall <= 2; tall++) {
+			int[] q = new int[w * h * d], dist = new int[w * h * d];
+			int head = 0, tail = 0, start = ((LongCourse.SUIT - x0) * h + 1 - y0) * d - z0, end = ((LongCourse.PLAYER - x0) * h + 1 - y0) * d - z0, out = 0;
+			int[] at = new int[11], ways = { h * d, -h * d, d, -d, 1, -1 };
+			dist[start] = 1;
+			q[tail++] = start;
+			while (head < tail) {
+				int c = q[head++], x = c / (h * d), y = c / d % h, z = c % d, s = x + x0;
+				if (s >= 0 && s % 200 == 0 && at[s / 200] == 0) {
+					at[s / 200] = dist[c];
+				}
+				if (x == 0 || y == 0 || z == 0 || x == w - 1 || y >= h - 2 || z == d - 1) {
+					out++;
+					continue;
+				}
+				for (int n : ways) {
+					if (dist[c + n] == 0 && air[c + n] == 1 && (tall < 2 || air[c + n + d] == 1)) {
+						dist[c + n] = dist[c] + 1;
+						q[tail++] = c + n;
+					}
+				}
+			}
+			say("check: body " + tall + " high, steps to the player " + (dist[end] - 1) + ", leaks " + out + ", steps at each section's start " + java.util.Arrays.toString(at));
+		}
+	}
+
+	/** The course's chunks, for this screen only. */
+	private static void feed(Minecraft mc) {
+		if (FEED.isEmpty()) {
+			return;
+		}
+		for (int i = 0; i < 24 && !FEED.isEmpty(); i++) {
+			mc.getConnection().handleLevelChunkWithLight(FEED.remove(0));
+		}
+		if (FEED.isEmpty()) {
+			say("client chunks " + mc.level.getChunkSource().getLoadedChunksCount());
+		}
+	}
+
+	private static void big(Minecraft mc) {
+		mc.options.renderDistance().set(job.equals("over") ? 20 : 8);
+		mc.options.simulationDistance().set(8);
+		mc.options.entityDistanceScaling().set(2.0);
+		mc.options.gamma().set(0.5);
+		mc.smartCull = false;
+		mc.options.framerateLimit().set(260);
+		mc.options.guiScale().set(4);
+		mc.options.broadcastOptions();
+		mc.getWindow().setWidth(W);
+		mc.getWindow().setHeight(H);
+		mc.resizeDisplay();
+	}
+
+	// ------------------------------------------------------------------ the run
+
+	private static final class Run {
+		volatile boolean pressed, called, near, arriving, done, ended;
+		volatile int n, doneAt = -1, doorAt = -1, reach10 = -1;
+		volatile double front, best = -1e9;
+		volatile int bestAt;
+		int inside, cut, waited;
+		final Vec3[] was = new Vec3[12];
+		final List<double[]> path = Collections.synchronizedList(new ArrayList<>());
+		final List<Vec3[]> all = new ArrayList<>();
+		final List<Long> clock = new ArrayList<>();
+	}
+
+	private static final Run R = new Run();
+	private static java.lang.reflect.Method payload;
+	private static java.lang.reflect.Field sentryFlight;
+
+	private static void serverTick(MinecraftServer srv) {
+		if (srv.getPlayerList().getPlayers().isEmpty() || step == 0) {
+			return;
+		}
+		ServerPlayer p = srv.getPlayerList().getPlayers().get(0);
+		try {
+			long now = p.serverLevel().getGameTime();
+			if (step >= 1 && step <= 3 || step == 31) {
+				prepare(p, now);
+			}
+			if (R.pressed && !R.ended) {
+				watch(srv, p, now);
+			}
+			if (rolling) {
+				int k = ++serverTicks;
+				hold(() -> clientTicks < k);
+			}
+		} catch (Throwable e) {
+			say("error " + e);
+			e.printStackTrace();
+			step = 99;
+		}
+	}
+
+	private static IronManSentryEntity sentry(ServerLevel l) {
+		for (var e : l.getAllEntities()) {
+			if (e instanceof IronManSentryEntity s && !s.isRemoved()) {
+				return s;
+			}
+		}
+		return null;
+	}
+
+	private static boolean there(ServerLevel l, Vec3 v) {
+		return l.getChunkSource().getChunkNow(((int) Math.floor(v.x)) >> 4, ((int) Math.floor(v.z)) >> 4) != null;
+	}
+
+	/** Once a server tick: where everything is, my own checks, the gates and the last door. */
+	private static void watch(MinecraftServer srv, ServerPlayer p, long now) throws Exception {
+		ServerLevel l = p.serverLevel();
+		int n = ++R.n;
+		boolean whole = job.startsWith("B");
+		SuitFlight f;
+		IronManSentryEntity s = whole ? sentry(l) : null;
+		var st = MicroRepeaterCall.state(p);
+		if (whole) {
+			if (sentryFlight == null) {
+				sentryFlight = IronManSentryEntity.class.getDeclaredField("flight");
+				sentryFlight.setAccessible(true);
+			}
+			f = s == null ? null : (SuitFlight) sentryFlight.get(s);
+		} else {
+			f = MicroRepeaterCall.flight(p);
+		}
+		if (!R.called && f != null) {
+			R.called = true;
+			say("E called n " + n + " t " + now);
+		}
+		long ms = srv.getTickTimesNanos()[Math.floorMod(srv.getTickCount() - 1, 100)] / 1000;
+		StringBuilder sb = new StringBuilder("P ").append(n).append(' ').append(now).append(" ms ").append(ms).append(" w ").append(f != null && f.waiting() ? 1 : 0);
+		double front = -1e9;
+		Vec3 lead = null;
+		int count = whole ? 1 : f == null ? 0 : PARTS.length;
+		for (int i = 0; i < count; i++) {
+			Vec3 at;
+			boolean held = false, landed = false;
+			if (whole) {
+				if (s == null) {
+					break;
+				}
+				at = s.position().add(0, 1.0, 0);
+			} else {
+				at = f.pos(PARTS[i]);
+				held = f.held(PARTS[i]);
+				landed = f.landed(PARTS[i]);
+			}
+			Vec3 r = at.subtract(c(0, 0, 0));
+			sb.append(String.format(Locale.ROOT, " %s%.2f,%.2f,%.2f", held ? "h" : landed ? "L" : "", r.x, r.y, r.z));
+			if (landed || f == null) {
+				continue;
+			}
+			front = Math.max(front, r.x);
+			if (whole || PARTS[i] == MicroRepeaterSchedule.Part.CHEST) {
+				lead = at;
+			}
+			if (held || !there(l, at)) {
+				R.was[i] = null;
+				continue;
+			}
+			AABB box = whole ? s.getBoundingBox().deflate(0.02) : new AABB(at, at).inflate(0.24);
+			boolean in = false;
+			for (var v : l.getBlockCollisions(null, box)) {
+				in |= !v.isEmpty();
+			}
+			if (in) {
+				R.inside++;
+				say("E inside n " + n + " part " + (whole ? "SUIT" : PARTS[i]) + " at " + fmt(r) + " block " + l.getBlockState(BlockPos.containing(at)).getBlock());
+			}
+			Vec3 was = R.was[i];
+			if (was != null && there(l, was) && was.distanceToSqr(at) > 1e-6
+					&& l.clip(new ClipContext(was, at, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS) {
+				R.cut++;
+				say("E cuts n " + n + " part " + (whole ? "SUIT" : PARTS[i]) + " " + fmt(was.subtract(c(0, 0, 0))) + " -> " + fmt(r));
+			}
+			R.was[i] = at;
+		}
+		if (f != null || s != null) {
+			say(sb.toString());
+		}
+		{
+			Vec3[] all = new Vec3[count];
+			for (int i = 0; i < count; i++) {
+				all[i] = whole ? s == null ? null : s.position().add(0, 1, 0) : f.landed(PARTS[i]) ? null : f.pos(PARTS[i]);
+			}
+			synchronized (R.all) {
+				R.all.add(all);
+				R.clock.add(now);
+			}
+		}
+		if (lead != null) {
+			R.path.add(new double[] { now, lead.x, lead.y, lead.z });
+		}
+		if (front > -1e8) {
+			R.front = front;
+			R.best = Math.max(R.best, front);
+			if (front > mark + 8) {
+				mark = front;
+				R.bestAt = n;
+			}
+		}
+		R.near |= R.called && R.front > 1962;
+		if (f != null) {
+			if (film && !whole && st != null) { // the player's screen hears of a far suit every 4th tick only; the camera wants them all
+				if (payload == null) {
+					payload = SuitFlight.class.getDeclaredMethod("payload", net.minecraft.world.entity.Entity.class, String.class);
+					payload.setAccessible(true);
+				}
+				ServerPlayNetworking.send(p, (SuitFlightPayload) payload.invoke(f, p, st.suitId()));
+			}
+			if (n % 40 == 0) {
+				say("D " + n + " " + f.describe().replace('\n', ' '));
+			}
+			if (f.waiting() && R.waited++ == 0) {
+				say("E waiting outside n " + n + " front " + String.format(Locale.ROOT, "%.1f", front) + " chest " + (lead == null ? "" : fmt(lead.subtract(c(0, 0, 0)))));
+			}
+			if (!whole && f.docking() && !R.arriving) {
+				R.arriving = true;
+				say("E first part on n " + n);
+			}
+		}
+		if (whole && s != null && R.called && s.distanceTo(p) < 5 && !R.arriving) {
+			R.arriving = true;
+			say("E opens up n " + n);
+		}
+		// the doors
+		LongCourse.doors(l, n, R.doorAt);
+		if (R.reach10 < 0 && R.front + LongCourse.SUIT >= 1800 + LongCourse.LATE - 8) {
+			R.reach10 = n;
+			say("E at the last door n " + n);
+		}
+		if (R.doorAt < 0 && R.reach10 > 0 && n >= R.reach10 + 80) {
+			R.doorAt = n;
+			l.playSound(null, BlockPos.containing(LongCourse.at(1800 + LongCourse.LATE, 2, 0)), net.minecraft.sounds.SoundEvents.PISTON_EXTEND, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.7f);
+			say("E last door opens n " + n);
+		}
+		boolean suited = IronManArmor.wearingFullSuit(p, suit);
+		if (!R.done && R.called && (suited && (whole || st == null || st.allOn()))) {
+			R.done = true;
+			R.doneAt = n;
+			say("E suited n " + n + " inside " + R.inside + " cuts " + R.cut + (f == null ? "" : " " + f.report()));
+		}
+		boolean given = R.called && !R.done && f == null && (whole ? s == null || s.phase() == IronManSentryEntity.PHASE_IDLE : st == null);
+		String why = R.done && n > R.doneAt + 70 ? "done" : given && ++gone > 100 ? "the call was given up" : !R.called && n > 400 ? "never set off"
+				: n - R.bestAt > (film ? 700 : 3600) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
+		if (why != null) {
+			R.ended = true;
+			say("E end n " + n + " " + why + " best x " + String.format(Locale.ROOT, "%.1f", R.best) + " front " + String.format(Locale.ROOT, "%.1f", R.front) + " suited " + suited
+					+ " inside " + R.inside + " cuts " + R.cut + (f == null ? "" : " " + f.report()));
+		}
+	}
+
+	private static int gone;
+	private static double mark = -1e9;
+
+	private static String fmt(Vec3 v) {
+		return String.format(Locale.ROOT, "%.2f,%.2f,%.2f", v.x, v.y, v.z);
+	}
+
+	/** For the mixin: the suit in flight is shown on this screen however far away it is. */
+	public static boolean shows(net.minecraft.world.entity.Entity e) {
+		return on && film && R.pressed && e instanceof IronManSentryEntity;
+	}
+
+	// ------------------------------------------------------------------ the camera
+
+	public static volatile Vec3 camPos, camLook;
+	private static String view = "main";
+	private static double back = 4;
+	private static float lastNow = -1;
+	private static Vec3 eye, aim;
+	private static double camGoal;
+
+	private static Vec3 along(double[][] a, double[] len, double s) {
+		if (s <= 0) {
+			return new Vec3(a[0][1], a[0][2], a[0][3]);
+		}
+		int i = 1;
+		while (i < a.length - 1 && len[i] < s) {
+			i++;
+		}
+		double d = len[i] - len[i - 1], q = d < 1e-6 ? 1 : Math.min(1, (s - len[i - 1]) / d);
+		return new Vec3(a[i - 1][1], a[i - 1][2], a[i - 1][3]).lerp(new Vec3(a[i][1], a[i][2], a[i][3]), q);
+	}
+
+	private static boolean sees(Minecraft mc, Vec3 a, Vec3 b) {
+		return a.distanceToSqr(b) < 1e-6
+				|| mc.level.clip(new ClipContext(a, b, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getType() == HitResult.Type.MISS;
+	}
+
+	/** Behind them on the very way they flew, as far back as it can still see them. */
+	private static void chase(Minecraft mc, float partial) {
+		double[][] a;
+		synchronized (R.path) {
+			int n = R.path.size(), k = Math.min(n, 260);
+			a = R.path.subList(n - k, n).toArray(new double[0][]);
+		}
+		if (a.length < 2) {
+			camPos = c(-2.6, 2.6, 1.6);
+			camLook = c(0.6, 1.2, 0);
+			eye = camPos;
+			aim = camLook;
+			return;
+		}
+		double now = now(mc, partial), t = now - (job.startsWith("B") ? 3.0 : 2.0), s = 0, before = 0;
+		double[] len = new double[a.length];
+		for (int i = 1; i < a.length; i++) {
+			len[i] = len[i - 1] + Math.sqrt(sq(a[i][1] - a[i - 1][1]) + sq(a[i][2] - a[i - 1][2]) + sq(a[i][3] - a[i - 1][3]));
+			if (a[i - 1][0] <= t) {
+				s = len[i - 1] + (len[i] - len[i - 1]) * Math.min(1, t - a[i - 1][0]);
+			}
+			if (a[i - 1][0] <= t - 20) {
+				before = len[i];
+			}
+		}
+		Vec3 target = along(a, len, s);
+		float dt = lastNow < 0 ? 0 : Math.max(0, Math.min(3, (float) (now - camGoal)));
+		camGoal = now;
+		lastNow = 1;
+		boolean hang = a.length > 40 && s - before < 4; // hardly moving: hold the camera still
+		if (!hang || aim == null || !sees(mc, eye, target)) {
+			double best = 1.2;
+			for (double b = 5.6; b >= 1.2; b -= 0.4) {
+				Vec3 q = along(a, len, s - b);
+				if (q.distanceTo(target) > 0.8 && sees(mc, q, target)) {
+					best = b;
+					break;
+				}
+			}
+			back += Math.max(-0.9 * dt, Math.min(0.12 * dt, best - back));
+			Vec3 raw = along(a, len, s - back), sm = Vec3.ZERO;
+			for (int i = -4; i <= 4; i++) {
+				sm = sm.add(along(a, len, s - back + i * 0.22).scale(1 / 9.0));
+			}
+			Vec3 pos = sees(mc, raw, sm) ? sm : raw, up = pos.add(0, 0.55, 0);
+			if (s < 6 && a[0][0] > now - 300 && R.path.size() < 260) { // the start: from behind the suit
+				pos = c(-2.6, 2.6, 1.6).lerp(pos, Math.max(0, (s - 1.5) / 4.5));
+			} else if (sees(mc, pos, up.add(0, 0.25, 0)) && sees(mc, up, target)) {
+				pos = up;
+			}
+			double g = 1 - Math.exp(-dt * 0.8);
+			Vec3 to = eye == null ? pos : eye.lerp(pos, g);
+			eye = eye != null && sees(mc, pos, to) && to.distanceTo(pos) < 3 ? to : pos;
+		}
+		double g = 1 - Math.exp(-dt * (hang ? 0.12 : 0.6));
+		aim = aim == null ? target : aim.lerp(target, g);
+		camPos = eye;
+		camLook = aim;
+	}
+
+	private static double sq(double v) {
+		return v * v;
+	}
+
+	/** The overview: along the south side from the player to the suit's end ... and one still picture a section. */
+	private static void flyOver(double n) {
+		double s = -24 + 2060 * Math.max(0, Math.min(1, n / OVER));
+		camPos = c(s, 34, 34);
+		camLook = c(s + 28, 2, 0);
+	}
+
+	private static final int OVER = 900; // ticks: 45 seconds
+
+	private static final Vec3[] SIDE = { LongCourse.at(2000.6, 3.2, 4.6), LongCourse.at(2003.8, 1.25, -0.1) };
+	/** Where the slanted camera may be, seen from what it follows: along, up, near. The first is the one it likes best. */
+	private static final double[][] SPOTS = { { -3, 7.5, 9.5 }, { 3, 7.5, 9.5 }, { -1, 11, 7 }, { 0, 4.5, 12 }, { -7, 7, 8 }, { 7, 7, 8 }, { 0, 14, 3.5 }, { -4, 13, 5 }, { 4, 13, 5 }, { 0, 1.5, 12.5 }, { -5, 2.5, 7 },
+			{ 5, 2.5, 7 }, { 0, 5, 6 }, { -3, 3, 4 }, { 3, 3, 4 } };
+	private static int spot, leader = 0;
+	private static long thought = -1;
+	private static double wantFor;
+	private static Vec3 mid, off;
+	private static double slantAt;
+
+	/** From above at a slant, going along with them; it changes side for whichever place shows most of them. */
+	private static void slant(Minecraft mc, float partial) {
+		double now = now(mc, partial), t = now - (job.startsWith("B") ? 3.0 : 2.0);
+		Vec3[] a, b;
+		double q;
+		synchronized (R.all) {
+			int n = R.all.size();
+			if (n < 3) {
+				camPos = c(-3, 6.5, 9);
+				camLook = c(0.4, 1.4, 0);
+				return;
+			}
+			double i = Math.max(0, Math.min(n - 1.001, t - R.clock.get(0)));
+			a = R.all.get((int) i);
+			b = R.all.get((int) i + 1);
+			q = i - (int) i;
+		}
+		Vec3[] at = new Vec3[a.length];
+		Vec3 any = null;
+		for (int i = 0; i < a.length; i++) {
+			if (a[i] != null && b.length > i && b[i] != null) {
+				at[i] = a[i].lerp(b[i], q);
+				any = at[i];
+			}
+		}
+		if (any == null) {
+			return;
+		}
+		long tick = (long) t;
+		if (tick != thought) {
+			thought = tick;
+			// whom to stay with: the thick of them, not changing its mind for one or two
+			int best = -1, most = 0, mine = 0;
+			for (int i = 0; i < at.length; i++) {
+				int k = 0;
+				for (Vec3 v : at) {
+					k += at[i] != null && v != null && v.distanceToSqr(at[i]) < 12 * 12 ? 1 : 0;
+				}
+				if (k > most || k == most && best >= 0 && at[i] != null && at[i].x > at[best].x + 14) {
+					most = k;
+					best = i;
+				}
+				mine = i == leader ? k : mine;
+			}
+			wantFor = most >= mine + 3 ? wantFor + 1 : 0;
+			if (leader >= at.length || at[leader] == null || wantFor > 24) {
+				leader = best;
+				wantFor = 0;
+			}
+		}
+		Vec3 m = Vec3.ZERO;
+		int k = 0;
+		for (Vec3 v : at) {
+			if (v != null && v.distanceToSqr(at[leader]) < 7 * 7) {
+				m = m.add(v);
+				k++;
+			}
+		}
+		m = m.scale(1.0 / k).lerp(at[leader], 0.35);
+		float dt = mid == null ? 0 : (float) Math.max(0, Math.min(3, now - slantAt));
+		slantAt = now;
+		double far = mid == null ? 0 : mid.distanceTo(m);
+		mid = mid == null ? m : mid.lerp(m, 1 - Math.exp(-dt * (far > 14 ? 0.16 : 0.42)));
+		if (m.x > c(1983 - LongCourse.SUIT, 0, 0).x) { // in the player's room, whose walls the screen does show
+			camPos = SIDE[0];
+			camLook = SIDE[1];
+			zoom(mc, 75);
+			return;
+		}
+		double top = -1e9;
+		int pick = spot;
+		for (int i = 0; i < SPOTS.length; i++) {
+			Vec3 eye = mid.add(SPOTS[i][0], SPOTS[i][1], SPOTS[i][2]);
+			double score = -i * 0.12 + (i == spot ? 1.6 : 0);
+			if (!mc.level.getBlockState(BlockPos.containing(eye)).isAir()) {
+				score -= 6;
+			}
+			for (int j = 0; j < at.length; j++) {
+				if (at[j] != null && at[j].distanceToSqr(mid) < 15 * 15) {
+					boolean sees = sees(mc, eye, at[j]);
+					score += sees ? j == leader ? 4 : 1 : j == leader ? -4 : 0;
+				}
+			}
+			if (score > top) {
+				top = score;
+				pick = i;
+			}
+		}
+		if (pick != spot && ++patience > 8 * 3) {
+			spot = pick;
+			patience = 0;
+		} else if (pick == spot) {
+			patience = 0;
+		}
+		Vec3 o2 = new Vec3(SPOTS[spot][0], SPOTS[spot][1], SPOTS[spot][2]);
+		off = off == null ? o2 : off.lerp(o2, 1 - Math.exp(-dt * 0.2));
+		camPos = mid.add(off);
+		camLook = mid;
+		zoom(mc, 50);
+	}
+
+	private static int zoomed = 75;
+
+	private static void zoom(Minecraft mc, int fov) {
+		if (zoomed != fov) {
+			zoomed = fov;
+			mc.options.fov().set(fov);
+		}
+	}
+
+	private static int patience;
+
+	// ------------------------------------------------------------------ film time: three pictures to every tick, whatever the computer is doing
+
+	private static long clock = -1;
+	private static volatile int clientTicks, serverTicks;
+	private static int slips;
+
+	/** From the timer mixin, once a picture. Is film time in charge? */
+	public static boolean filming() {
+		return on && rolling && Minecraft.getInstance().level != null;
+	}
+
+	/** The next picture: how many ticks to run before it (0 or 1). The server is one tick ahead at most and never further behind. */
+	public static int next() {
+		clock = clock < 0 ? (Minecraft.getInstance().level.getGameTime() + 1) * SUB : clock + 1;
+		if (clock % SUB != 0) {
+			return 0;
+		}
+		int k = ++clientTicks;
+		hold(() -> serverTicks < k);
+		try {
+			Thread.sleep(2); // its packets are on their way
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		return 1;
+	}
+
+	public static float part() {
+		return (clock % SUB) / (float) SUB;
+	}
+
+	private static void hold(java.util.function.BooleanSupplier until) {
+		long t = System.nanoTime();
+		while (rolling && until.getAsBoolean()) {
+			if (System.nanoTime() - t > 5_000_000_000L) {
+				if (++slips <= 5) {
+					say("E film time slipped, client " + clientTicks + " server " + serverTicks);
+				}
+				return;
+			}
+			java.util.concurrent.locks.LockSupport.parkNanos(300_000);
+		}
+	}
+
+	private static double now(Minecraft mc, float partial) {
+		return clock >= 0 && rolling ? clock / (double) SUB : mc.level.getGameTime() + partial;
+	}
+
+	/** From the camera mixin. */
+	public static Vec3[] camera(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!on || camPos == null && !rolling || mc.level == null) {
+			return null;
+		}
+		if (view.equals("side")) {
+			return SIDE;
+		}
+		if (view.equals("eyes")) {
+			return null;
+		}
+		if (job.equals("over") && rolling && still < 0) {
+			flyOver(now(mc, partial) - rollAt);
+		} else if (still < 0 && rolling) {
+			if (chase) {
+				chase(mc, partial);
+			} else {
+				slant(mc, partial);
+			}
+		}
+		return camPos == null ? null : new Vec3[] { camPos, camLook };
+	}
+
+	/** Where the terrain drawn is centred. */
+	public static double centre(double player, boolean x) {
+		return !on || camPos == null ? player : x ? camPos.x : camPos.z;
+	}
+
+	// ------------------------------------------------------------------ frames straight into ffmpeg
+
+	private static final class Sink {
+		final String name;
+		final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(6), full = new ArrayBlockingQueue<>(6);
+		final Map<ByteBuffer, Integer> times = Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+		final Process ff;
+		final Thread t;
+		volatile boolean end;
+		long last = -1;
+		int frames, repeated;
+
+		Sink(String name) throws Exception {
+			this.name = name;
+			for (int i = 0; i < 6; i++) {
+				free.add(MemoryUtil.memAlloc(W * H * 4));
+			}
+			// (a Windows pipe manages 20 of these frames a second, a local socket over 100)
+			java.nio.channels.ServerSocketChannel door = java.nio.channels.ServerSocketChannel.open();
+			door.bind(new java.net.InetSocketAddress("127.0.0.1", 0));
+			ff = new ProcessBuilder(ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", W + "x" + H, "-r", "60", "-i", "tcp://127.0.0.1:" + ((java.net.InetSocketAddress) door.getLocalAddress()).getPort(), "-vf", "vflip",
+					"-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "19", "-b:v", "0", "-maxrate", "60M", "-bufsize", "120M", "-g", "60",
+					new File(out, name + "_raw.mp4").getAbsolutePath()).redirectErrorStream(true).redirectOutput(new File(out, name + "_ffmpeg.txt")).start();
+			t = new Thread(() -> {
+				try (door; java.nio.channels.SocketChannel ch = door.accept()) {
+					ch.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 16 << 20);
+					while (true) {
+						ByteBuffer b = full.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+						if (b == null) {
+							if (end) {
+								break;
+							}
+							continue;
+						}
+						for (int k = times.getOrDefault(b, 1); k > 0; k--) {
+							b.rewind();
+							while (b.hasRemaining()) {
+								ch.write(b);
+							}
+						}
+						b.clear();
+						free.add(b);
+					}
+				} catch (Exception e) {
+					say("error sink " + name + " " + e);
+				}
+			}, "sink-" + name);
+			t.start();
+		}
+
+		/** One frame for sub-tick {@code at}; a sub-tick no frame was drawn in shows this one too, so film time stays game time. */
+		void take(Minecraft mc, long at) {
+			int k = last < 0 ? 1 : (int) (at - last);
+			if (last < 0) {
+				say("F " + name + " first " + at);
+			}
+			last = at;
+			repeated += k - 1;
+			frames += k;
+			try {
+				ByteBuffer b = free.take();
+				RenderSystem.bindTexture(mc.getMainRenderTarget().getColorTextureId());
+				GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+				GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, b);
+				times.put(b, k);
+				full.put(b);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+
+		void close() {
+			end = true;
+			try {
+				t.join(120_000);
+				ff.waitFor();
+			} catch (InterruptedException e) {
+				// closing anyway
+			}
+			say("F " + name + " frames " + frames + " repeated " + repeated + " ffmpeg " + ff.exitValue());
+		}
+	}
+
+	private static final Map<String, Sink> SINKS = new java.util.LinkedHashMap<>();
+	private static volatile boolean rolling;
+	private static long rollAt;
+	private static int still = -1;
+	private static boolean again;
+
+	private static Sink sink(String n) {
+		return SINKS.computeIfAbsent(n, k -> {
+			try {
+				return new Sink(job + (chase ? "_chase" : "") + "_" + k);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
+	/** After every drawn frame. */
+	public static void frame(float partial) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!on || !rolling || again || mc.level == null || mc.getMainRenderTarget().width != W) {
+			return;
+		}
+		long at = clock;
+		if (at < 0) {
+			return;
+		}
+		Sink main = sink("main");
+		if (at <= main.last) {
+			return;
+		}
+		main.take(mc, at);
+		if (R.near && !chase && !job.equals("over")) { // the last stretch: the same moment again, from the side and through the player's eyes
+			again = true;
+			try {
+				for (String v : new String[] { "eyes" }) { // (the main camera goes to the side by itself)
+					view = v;
+					mc.options.setCameraType(v.equals("eyes") ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+					mc.options.fov().set(v.equals("eyes") ? 75 : 62);
+					mc.gameRenderer.render(mc.getTimer(), true);
+					sink(v).take(mc, at);
+				}
+			} finally {
+				view = "main";
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				mc.options.fov().set(zoomed);
+				again = false;
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ the timetable
+
+	private static void lock(Minecraft mc) {
+		var p = mc.player;
+		if (!R.pressed || p == null) {
+			return;
+		}
+		p.setYRot(90f);
+		p.yRotO = 90f;
+		p.setXRot(2f);
+		p.xRotO = 2f;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!made && ++wait > 40 && mc.getOverlay() == null && mc.screen instanceof TitleScreen) {
+				made = true;
+				mc.execute(LongCourseFilm::createWorld);
+			}
+			return;
+		}
+		int t = ++ticks;
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+		}
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 360);
+		}
+		if (t == 40) {
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.fov().set(75);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			server(mc, p -> {
+				ServerLevel l = p.serverLevel();
+				l.setDayTime(5000L);
+				for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE)) {
+					l.getGameRules().getRule(r).set(false, p.server);
+				}
+				o = LongCourse.O;
+				p.setGameMode(GameType.CREATIVE);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.connection.teleport(1000.5, 40, 0.5, 90f, 0f);
+				TonyStark.grant(p);
+				p.getInventory().clearContent();
+				step = 1;
+			});
+		}
+		feed(mc);
+		lock(mc);
+		if (step == 99) {
+			finish(mc, 20);
+			step = 100;
+		}
+		if (step == 4) {
+			step = 5;
+			if (job.equals("over")) {
+				overview(mc, t + 5);
+			} else {
+				call(mc, t + 5);
+			}
+		}
+		List<Runnable> todo = AT.remove(t);
+		if (todo != null) {
+			for (Runnable r : todo) {
+				try {
+					r.run();
+				} catch (Throwable e) {
+					say("error " + e);
+					e.printStackTrace();
+				}
+			}
+		}
+		if (R.ended && step == 5) {
+			step = 6;
+			finish(mc, 10);
+		}
+	}
+
+	private static void finish(Minecraft mc, int in) {
+		at(ticks + in, () -> {
+			rolling = false;
+			SINKS.values().forEach(Sink::close);
+			say("finished");
+			mc.stop();
+		});
+	}
+
+	private static void show(Minecraft mc) {
+		mc.level.getChunkSource().updateViewRadius(140);
+		FEED.addAll(CHUNKS.values());
+		mc.options.hideGui = true;
+	}
+
+	private static void overview(Minecraft mc, int t) {
+		at(t, () -> {
+			flyOver(0);
+			big(mc);
+		});
+		at(t + 20, () -> show(mc));
+		at(t + 160, () -> server(mc, p -> p.server.tickRateManager().setTickRate(rate)));
+		at(t + 200, () -> {
+			rollAt = mc.level.getGameTime();
+			rolling = true;
+		});
+		int s = t + 200 + OVER + 20;
+		at(s, () -> rolling = false);
+		at(s + 20, () -> finish(mc, 5));
+	}
+
+	private static void call(Minecraft mc, int t) {
+		boolean whole = job.startsWith("B");
+		at(t, () -> server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			TonyStark.unlockTech(p, 99);
+			p.getInventory().clearContent();
+			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, whole ? ItemStack.EMPTY : new ItemStack(IronManItems.MICRO_REPEATERS));
+			Vec3 a = c(0, 1, 0);
+			p.connection.teleport(a.x, a.y, a.z, -90f, 0f);
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
+			}
+			TonyStark.setActiveSuit(p, suit);
+			IronManEnergy.setIntegrity(p, suit, IronManEnergy.maxIntegrity(suit));
+			IronManEnergy.setEnergy(p, suit, IronManEnergy.capacity(suit));
+		}));
+		at(t + 40, () -> server(mc, p -> say("E parked " + IronManSentryEntity.deploy(p))));
+		at(t + 125, () -> server(mc, p -> {
+			IronManSentryEntity s = sentry(p.serverLevel());
+			Vec3 a = c(0, 1, 0), b = c(2000, 1, 0);
+			s.moveTo(a.x, a.y, a.z, -90f, 0f);
+			s.setYHeadRot(-90f);
+			s.setYBodyRot(-90f);
+			say("E suit stands at 0, phase " + s.phase() + " " + suit);
+			p.connection.teleport(b.x, b.y, b.z, 90f, 0f);
+			p.setHealth(p.getMaxHealth());
+		}));
+		at(t + 150, () -> big(mc));
+		int go = t + 520; // long enough for the server to let go of the course
+		if (film) {
+			at(t + 200, () -> show(mc));
+			at(t + 330, () -> {
+				camPos = c(-2.6, 2.6, 1.6);
+				camLook = c(0.6, 1.2, 0);
+			});
+		}
+		at(go - 20, () -> server(mc, p -> {
+			int there = 0;
+			for (int x = 0; x < 125; x++) {
+				there += p.serverLevel().getChunkSource().getChunkNow(x, 0) != null ? 1 : 0;
+			}
+			say("E course chunks still loaded on the server before the call: " + there + " of 125 (those round the player included), player at " + fmt(p.position().subtract(c(0, 0, 0)))
+					+ " bare " + !IronManArmor.wearingAnyIronMan(p));
+			p.server.tickRateManager().setTickRate(rate);
+		}));
+		long win = mc.getWindow().getWindow();
+		at(go - 6, () -> {
+			mc.setScreen(null);
+			rolling = film;
+			rollAt = mc.level.getGameTime();
+			R.pressed = true;
+			say("E tick rate " + rate);
+		});
+		at(go, () -> {
+			say("E H pressed n " + R.n + " t " + mc.level.getGameTime());
+			mc.keyboardHandler.keyPress(win, GLFW.GLFW_KEY_H, GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_H), 1, 0);
+		});
+		at(go + 2, () -> mc.keyboardHandler.keyPress(win, GLFW.GLFW_KEY_H, GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_H), 0, 0));
+	}
+}
