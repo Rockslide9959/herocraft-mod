@@ -19,8 +19,6 @@ import com.projecthero.mod.kryptonian.SupermanSuit;
 import com.projecthero.mod.moonknight.MoonKnight;
 import com.projecthero.mod.spider.item.SpiderItems;
 import com.projecthero.mod.supersoldier.item.SuperSoldierItems;
-import com.projecthero.mod.symbiote.item.SymbioteHostItems;
-import com.projecthero.mod.thorarmor.ThorArmorItems;
 import com.projecthero.mod.wolverine.item.WolverineItems;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -92,11 +90,15 @@ public final class HeroNamesHarness implements ClientModInitializer {
 			mc.options.framerateLimit().set(60);
 			mc.options.fov().set(60);
 			mc.options.bobView().set(false);
+			mc.options.chatWidth().set(0.3);
+			mc.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.FULL);
+			mc.options.broadcastOptions();
 			mc.options.hideGui = false;
 			mc.options.guiScale().set(2);
 			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 			mc.resizeDisplay();
 		}
+		mc.getToasts().clear();
 		if (WATCH) {
 			try {
 				List<String> all = Files.exists(CUES) ? Files.readAllLines(CUES) : List.of();
@@ -191,7 +193,7 @@ public final class HeroNamesHarness implements ClientModInitializer {
 				base = p.blockPosition();
 				p.serverLevel().setDayTime(3500L);
 				p.server.setUsesAuthentication(false);
-				PowerGrants.grantHero(p, "flash", true);
+				PowerGrants.grantHero(p, "speed_force_speedster", true);
 				wear(p, FlashSuit.HELMET, FlashSuit.CHESTPLATE, FlashSuit.LEGGINGS, FlashSuit.BOOTS); // on before the Watcher joins
 				System.out.println("[HARNESS] open=" + ((IntegratedServer) p.server).publishServer(GameType.SURVIVAL, true, 25633));
 			});
@@ -247,7 +249,7 @@ public final class HeroNamesHarness implements ClientModInitializer {
 		cue("check The Flash"); // chat is still empty: tag and tab are what count (a late joiner)
 		at(0, () -> both((p, w) -> {
 			put(p, 0, 180f, 0f);
-			put(w, -4.2, 0f, -6f);
+			put(w, -4.6, 0f, -14f);
 			say(p, "squad create Pair");
 			say(p, "squad invite Watcher");
 			wear(p);
@@ -261,19 +263,18 @@ public final class HeroNamesHarness implements ClientModInitializer {
 		step(mc, s += n, "Pilot", "helmet off", p -> p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY));
 		step(mc, s += n, "Spider-Man", "new suit", p -> { PowerGrants.grantHero(p, "spider_man", true);
 			wear(p, SpiderItems.SUIT_HELMET, SpiderItems.SUIT_CHESTPLATE, SpiderItems.SUIT_LEGGINGS, SpiderItems.SUIT_BOOTS); });
-		step(mc, s += n, "Thor", "for Asgard", p -> { PowerGrants.grantHero(p, "thor", true);
-			wear(p, ThorArmorItems.CHESTPLATE, ThorArmorItems.LEGGINGS, ThorArmorItems.BOOTS); });
+		step(mc, s += n, "Thor", "for Asgard", p -> { wear(p); PowerGrants.grantHero(p, "thor", true);
+			p.setAttached(com.projecthero.mod.attachment.ModAttachments.BOUND_HAMMER_ID, java.util.UUID.randomUUID()); com.projecthero.mod.thorarmor.ThorArmor.toggle(p); });
 		step(mc, s += n, "Superman", "up and away", p -> { PowerGrants.grantHero(p, "kryptonian", true); wear(p, SupermanSuit.CHESTPLATE, SupermanSuit.LEGGINGS); });
 		step(mc, s += n, "Captain America", "all day", p -> { PowerGrants.grantHero(p, "super_soldier", true);
 			wear(p, SuperSoldierItems.HELMET, SuperSoldierItems.CHESTPLATE, SuperSoldierItems.LEGGINGS, SuperSoldierItems.BOOTS); });
 		step(mc, s += n, "Wolverine", "bub", p -> { PowerGrants.grantHero(p, "wolverine", true);
 			wear(p, WolverineItems.SUIT_HELMET, WolverineItems.SUIT_CHESTPLATE, WolverineItems.SUIT_LEGGINGS, WolverineItems.SUIT_BOOTS); });
-		step(mc, s += n, "Agent Venom", "on duty", p -> wear(p, SymbioteHostItems.AGENT_VENOM_HELMET, SymbioteHostItems.AGENT_VENOM_CHESTPLATE,
-				SymbioteHostItems.AGENT_VENOM_LEGGINGS, SymbioteHostItems.AGENT_VENOM_BOOTS));
+		step(mc, s += n, "Shazam", "one word", p -> { wear(p); PowerGrants.grantHero(p, "shazam", true); com.projecthero.mod.shazam.Shazam.speak(p); });
 		step(mc, s += n, "Moon Knight", "good evening", p -> { wear(p); PowerGrants.grantHero(p, "moon_knight", true); MoonKnight.setTransformedForTesting(p, true); });
 		step(mc, s += n, "Hulk", "SMASH", p -> { MoonKnight.setTransformedForTesting(p, false); PowerGrants.grantHero(p, "hulk", true); Hulk.transform(p, true); });
 		step(mc, s += n, "Pilot", "Banner again", p -> Hulk.revert(p, false));
-		step(mc, s += n, "The Flash", "back in red", p -> { PowerGrants.grantHero(p, "flash", true);
+		step(mc, s += n, "The Flash", "back in red", p -> { PowerGrants.grantHero(p, "speed_force_speedster", true);
 			wear(p, FlashSuit.HELMET, FlashSuit.CHESTPLATE, FlashSuit.LEGGINGS, FlashSuit.BOOTS); });
 		// the squad screen, then another dimension and back, then a death
 		at(s += n, () -> {
@@ -287,13 +288,13 @@ public final class HeroNamesHarness implements ClientModInitializer {
 		at(s += 60, () -> both((p, w) -> {
 			say(p, "execute in minecraft:overworld run tp @s " + base.getX() + ".5 " + base.getY() + " " + base.getZ() + ".5 180 0");
 		}));
-		at(s += 60, () -> cue("tab on"));
+		at(s += 110, () -> cue("tab on"));
 		step(mc, s, "The Flash", "back from the Nether", p -> put(p, 0, 180f, 0f));
 		at(s += n, () -> both((p, w) -> { // out of the squad, or the blow only knocks down
 			say(w, "squad leave");
 			say(p, "squad disband");
 		}));
-		at(s += 10, () -> both((p, w) -> p.hurt(w.damageSources().playerAttack(w), 10000f)));
+		at(s += 10, () -> both((p, w) -> p.hurt(w.damageSources().genericKill(), Float.MAX_VALUE)));
 		at(s + 25, () -> {
 			cue("shot death");
 			cue("lastchat");
