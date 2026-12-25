@@ -12,6 +12,9 @@ public final class PetClimb {
 	public static final int TICKS = 47, QUICK_TICKS = 24;
 	/** Moments in it: the hand hits the ground, the helmet is shut, the last plate is home, the eyes light. */
 	public static final float SLAM = 14.5f, PUSH = 19f, FACE = 37.5f, WHOLE = 41f, EYES = 43f;
+	/** The other way, a suit climbing ON ({@code DogClimbRig.ON}; only previewed so far): how long, its arm lands on the back, its first plate goes, its hand folds away. */
+	public static final int ON_TICKS = 50;
+	public static final float ON_HOLD = 14.5f, ON_FIRST = 15.6f, ON_LAST = 49.2f;
 
 	/**
 	 * Where on an animal it happens, in blocks from the middle between its feet: how far beside it the suit stands up, the top of its back, how
