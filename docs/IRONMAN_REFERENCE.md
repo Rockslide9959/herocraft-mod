@@ -5511,3 +5511,23 @@ check are done there; the move calls `wentOff` when it goes off). Code: `ability
   `SneakCEraOneBodyMixin` (whole-body turn, kneel), `DepthChargeRenderer`, `ShockTrapRenderer`.
 
 **Tests:** `IronManSneakCEraOneGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sneak_c/`.
+
+## v0.18.11 -- Hulkbuster I: replacing parts without showing the pilot (user)
+
+"for hb calling new armour pieces shouldnt show your limbs underneath ... for replacing the head or chest find a different way to do it, maybe a
+repair pod comes in". Rule: no part of the player is ever drawn during a swap. V, the 3 pod charges, the 20 HP pod and the +10% (up to 55%)
+are unchanged.
+
+* **Arms and legs** (`HulkbusterSocket`): the wrecked limb drops, thrown a little to the side, topples and lies flat (`HulkbusterDebrisEntity`). What
+  stays is a closed metal socket. With a leg gone the suit leans on the other one, held by a jet from the socket. The new limb docks as before.
+* **Chest and helmet** never come off: `HulkbusterParts.missingPieces` is masked to the limbs (an old save with the helmet off loads it back on,
+  wrecked), `ejectPiece` ignores them. The pod (`HulkbusterPodEntity.repairsInPlace`) comes down beside the suit in 40 ticks, then hangs on it
+  (`RepairTime.podPos`) and works through a 112-tick clip: hooked on 19, plates off 24-56, new ones on 60-87, welds to 93, lights 95 (the piece
+  works again, 6.75 s after the call), gone at 112. Shot down (age 38-100): the piece stays on, wrecked.
+* **Clip** `assets/projecthero/hulkbuster_1/repair.bin` + `hulkbuster_1_repair(.png, _glowmask.png)`: animated in `scratchpad/v01811/hb1/repair.js`,
+  baked by `export_repair.js`, read by `WorkshopClip.repair`. Track 0 chest, 1 helmet, in the chest bone's space.
+* **Client** `client/ironman/hulkbuster1/RepairRig` (drawn after the body; by the pod's renderer in first person), `RepairFx` (burners, sparks, weld).
+  While a piece is open the body leaves out the `head` bone / the chest's front, and the clip has a closed box of machinery there. Torn-off plates fall
+  in world coordinates. First person: chest = the pod's arms low in the view, helmet = a short visor flicker only.
+
+**Tests:** `IronManHulkbusterMovesetGameTests` (`theChestIsRepairedWhereItIs`, `theRepairClipsAreWhole`). **Films:** `docs/screenshots/v0.18.11/hulkbuster_1/swaps/`.

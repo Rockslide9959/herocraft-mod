@@ -114,13 +114,17 @@ public final class HulkbusterVeronicaClient {
 			}
 			// v0.17.7 (user-approved moveset): each part shows its own damage -- sparks from half gone, smoke from three quarters,
 			// and an ejected part's stump smokes and sparks hard
+			com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.Job repair = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.on(e, 0f);
 			for (int i = 0; i < HulkbusterParts.COUNT; i++) {
 				float d = eff[i];
+				if (repair != null && repair.t() > -2f && repair.pod().part() == i) {
+					continue; // v0.18.11: the repair pod makes its own sparks there
+				}
 				if (d < 0.5f) {
 					continue;
 				}
 				// in first person, not from your own head (it would fill the view)
-				if (e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && i < HulkbusterParts.LLEG) {
+				if (e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
 					continue;
 				}
 				boolean gone = HulkbusterParts.broken(d);

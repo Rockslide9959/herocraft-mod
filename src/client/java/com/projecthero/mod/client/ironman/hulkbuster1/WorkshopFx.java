@@ -156,6 +156,11 @@ final class WorkshopFx {
 	}
 
 	static void draw(List<Bit> bits, Matrix4f base, VertexConsumer vc, float bright) {
+		draw(bits, base, vc, bright, 0.4f);
+	}
+
+	/** {@code near}: how close (blocks) to the camera one may still be. */
+	static void draw(List<Bit> bits, Matrix4f base, VertexConsumer vc, float bright, float near) {
 		if (bits.isEmpty()) {
 			return;
 		}
@@ -172,7 +177,7 @@ final class WorkshopFx {
 		for (int i : order) {
 			Bit b = bits.get(i);
 			Vector3f p = at[i];
-			if (p.lengthSquared() < 0.16f) {
+			if (p.lengthSquared() < near * near) {
 				continue; // never over the lens
 			}
 			float s = b.size / 16f * 0.5f, k = b.glows ? 1f : bright;

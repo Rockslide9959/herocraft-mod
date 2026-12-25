@@ -562,7 +562,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			level.playSound(null, at.x, at.y, at.z, SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 1.0f, 0.6f);
 			IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.RELEASE, 1.0f, 0.8f);
 		}
-		if (t % 3 == 0 && age < arriveTicks()) {
+		if (t % 3 == 0 && age < arriveTicks() && !repairsInPlace()) {
 			level.sendParticles(ParticleTypes.FLAME, at.x, at.y - 0.2, at.z, 3, 0.15, 0.1, 0.15, 0.01);
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.6, at.z, 2, 0.2, 0.3, 0.2, 0.01);
 		}
@@ -887,7 +887,9 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			HulkbusterParts.restore(owner, part);
 			entityData.set(DONE, true);
 			Vec3 c = HulkbusterParts.partPos(owner, HulkbusterParts.partOf(part));
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
+			if (!repair) {
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
+			}
 			IronManSounds.playAt(level, c.x, c.y, c.z, IronManSounds.POWER_UP, 0.8f, 1.1f);
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod." + (repair ? "part_repaired" : "part_docked"),
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.GREEN), true);

@@ -237,16 +237,19 @@ public final class RepairRig {
 			(was ? old : rest).add(q.shape());
 			(was ? oldAt : restAt).add(m);
 		}
+		List<WorkshopClip.Shape> down = new ArrayList<>();
+		List<Matrix4f> downAt = new ArrayList<>();
 		if (j.open || !DROPS.getOrDefault(j.pod.getId(), Map.of()).isEmpty()) {
-			fallen(j, base, cam, old, oldAt);
+			fallen(j, base, cam, down, downAt);
 		}
 		int own = IronManDamageTiers.tier(HulkbusterParts.integrityFraction((Player) j.pod.level().getEntity(j.pod.targetId())));
-		draw(old, oldAt, IronManDamageTiers.MAX_TIER, j, t, buffers, light);
-		draw(rest, restAt, own, j, t, buffers, light);
-		new RepairFx(j, t, podAt, base).draw(buffers, WorkshopRenderer.daylight(j.pod.level(), j.pod));
+		draw(old, oldAt, IronManDamageTiers.MAX_TIER, j, t, buffers, light, true);
+		draw(down, downAt, IronManDamageTiers.MAX_TIER, j, t, buffers, light, false); // dead metal: no lights
+		draw(rest, restAt, own, j, t, buffers, light, true);
+		new RepairFx(j, t, podAt, base).draw(buffers, WorkshopRenderer.daylight(j.pod.level(), j.pod), inside);
 	}
 
-	private static void draw(List<WorkshopClip.Shape> shapes, List<Matrix4f> at, int tier, Job j, float t, MultiBufferSource buffers, int light) {
+	private static void draw(List<WorkshopClip.Shape> shapes, List<Matrix4f> at, int tier, Job j, float t, MultiBufferSource buffers, int light, boolean lit) {
 		if (shapes.isEmpty()) {
 			return;
 		}
@@ -255,6 +258,9 @@ public final class RepairRig {
 		ResourceLocation skin = IronManBattleDamage.hulkbusterBody(tier, false), glow = IronManBattleDamage.hulkbusterBody(tier, true);
 		WorkshopRenderer.pass(s, m, s.length, buffers.getBuffer(RenderType.entityCutoutNoCull(skin == null ? IronManHulkbusterModel.TEXTURE : skin)), light, true, null, t);
 		WorkshopRenderer.pass(s, m, s.length, buffers.getBuffer(RenderType.entityCutoutNoCull(ATLAS)), light, false, null, t);
+		if (!lit) {
+			return;
+		}
 		WorkshopRenderer.pass(s, m, s.length, buffers.getBuffer(RenderType.eyes(glow == null ? SKIN_GLOW : glow)), LightTexture.FULL_BRIGHT, true, j.track, t);
 		WorkshopRenderer.pass(s, m, s.length, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, false, j.track, t);
 	}

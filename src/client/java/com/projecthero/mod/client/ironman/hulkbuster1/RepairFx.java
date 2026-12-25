@@ -101,11 +101,12 @@ final class RepairFx {
 		}
 	}
 
-	void draw(MultiBufferSource buffers, float bright) {
+	/** {@code inside}: seen by the pilot, who gets no sparks or smoke right on the lens. */
+	void draw(MultiBufferSource buffers, float bright, boolean inside) {
 		var vc = buffers.getBuffer(RenderType.debugQuads());
 		if (pod != null) {
 			WorkshopFx.draw(onPod, pod, vc, bright);
 		}
-		WorkshopFx.draw(onSuit, suit, vc, Mth.clamp(bright, 0.2f, 1f));
+		WorkshopFx.draw(onSuit, suit, vc, Mth.clamp(bright, 0.2f, 1f), inside ? 1.15f : 0.4f);
 	}
 }
