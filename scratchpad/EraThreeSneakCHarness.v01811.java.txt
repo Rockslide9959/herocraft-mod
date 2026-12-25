@@ -179,8 +179,8 @@ public final class EraThreeSneakCHarness implements ClientModInitializer {
 			locked = lock;
 			press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], true);
 		});
-		at(t + 38, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], false));
-		at(t + 32, () -> press(mc, mc.options.keyShift, false)); // before C: let go of C first and the Hulkbuster V2 came off (until H has that)
+		at(t + 32, () -> press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[AbilitySlot.SLOT_6.ordinal()], false));
+		at(t + 34, () -> press(mc, mc.options.keyShift, false));
 		at(t + 30 + len, () -> {
 			rec = null;
 			log(mc, name + " after", suit);
