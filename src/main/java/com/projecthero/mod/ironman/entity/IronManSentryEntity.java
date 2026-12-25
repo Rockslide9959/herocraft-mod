@@ -1030,6 +1030,9 @@ public class IronManSentryEntity extends Entity {
 			k = k * k * (3 - 2 * k);
 			to = com.projecthero.mod.ironman.ability.era1.EraThreeArsenal.strikePath(strikeAt, strikeWay, strikeHeight, warn + run).lerp(strikeHome, k).add(0, Math.sin(k * Math.PI) * 4, 0);
 		}
+		if (level() instanceof ServerLevel sl && !sl.isPositionEntityTicking(BlockPos.containing(to))) {
+			to = position(); // the edge of the running world: it would freeze out there, so it waits here for the way back
+		}
 		Vec3 v = to.subtract(position());
 		setDeltaMovement(Vec3.ZERO);
 		if (v.horizontalDistanceSqr() > 0.0025) {

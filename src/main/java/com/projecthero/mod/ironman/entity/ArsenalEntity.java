@@ -268,7 +268,8 @@ public class ArsenalEntity extends Entity {
 		Vec3 from = position();
 		if (homing != null && homing.isAlive()) {
 			Vec3 want = EraOneMk34Access.centre(homing).subtract(from);
-			way = way.scale(0.55).add(want.normalize().scale(0.45 + Math.min(0.5, tickCount * 0.1))).normalize();
+			double bend = want.length() <= EraThreeArsenal.DART_SPEED * 1.5 ? 1.0 : Math.min(1.0, 0.35 + tickCount * 0.15); // never past it
+			way = way.scale(1 - bend).add(want.normalize().scale(bend)).normalize();
 			face(way);
 		}
 		Vec3 to = from.add(way.scale(EraThreeArsenal.DART_SPEED));

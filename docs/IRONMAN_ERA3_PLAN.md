@@ -68,13 +68,22 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 
 | Key | Move | Does | Dmg | Energy | CD |
 |---|---|---|---|---|---|
-| G | Bulwark Bash | Shield arm smash, reach 6, big shove, Slowness II 2 s | 26 | 14 | 3 s |
+| G | Bulwark Bash | Shield arm smash, reach 6, big shove, Slowness II 2 s | 26 | 30 | 3 s |
 | Shift+G | Guardian's Challenge | Pulse, radius 10. Every enemy hit attacks YOU for 8 s and you take 30% less damage meanwhile | 16 | 25 | 16 s |
-| X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 18 | 6 s |
+| X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 45 | 6 s |
 | Shift+X | Guardian Leap | Jet to the friend you look at (30 blocks), or where you look. Lands with a shockwave (radius 4). You and friends there get 4 bonus hearts for 8 s | 18 | 22 | 10 s |
-| C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 60 | 45 s |
+| C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 220 | 45 s |
 
-- Wheel: Energy Shield, Wrist Lasers 8, Shoulder Rockets 10 x4, Pressure Burst 16, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Energy Shield | 180 HP bubble | - | 20 + 10/s + 0.5 per damage stopped | 12 s if broken |
+| Barrier Wall | 7 x 4, 3 blocks ahead, 12 s, 260 HP. Stops enemy shots and enemies; friends shoot and walk through. Pushing wears it: 3/s an enemy, 20/s a boss | - | 120 | 18 s |
+| Barrier Disc | Thrown, up to 6 enemies, bounces within 10, comes back | 14 | 60 | 8 s |
+| Barrier Cage | One enemy (24 blocks), 5 s, 1.25 s for a boss. Its own blows hit the cage (150 HP) | - | 110 | 20 s |
+| Guardian Link | Barrier on the friend you look at (30) or yourself, 100 HP, 10 s, one at a time | - | 90 | 20 s |
+
+- Also on the wheel (10 in all): Wrist Lasers 8, Shoulder Rockets 10 x4, Shoulder Miniguns 3, Pressure Burst 16, Power Tap.
+- Every barrier used without a break empties the 2,200 reactor in about a minute (a test holds that between 45 and 75 s).
 - Passive, Guard Plating: hits from in front do 20% less.
 - Weakness: thin back. Hits from behind do 20% more. Slowest flyer of the five.
 - **Sentry job, guards the base:** Stay radius 24 (others 20). Repulsor 18 every 1.5 s, rockets 10 x4 every 5 s. Raises a dome
@@ -90,7 +99,13 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Full Cloak | Toggle. Suit and wearer vanish, silent flight, mobs forget you. Attacking breaks it for 3 s | - | 4/s | 3 s |
 | C | Ghost Net | Marks up to 8 enemies within 40 through walls, 15 s. Marked take 15% more from you and your squad | - | 20 | 14 s |
 
-- Wheel: Wrist Lasers 7, Shoulder Rockets 9 x4, Tractor Beam, Power Tap, Searchlight, Energy Shield.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Smoke Veil | Radius 5, 8 s, aimed (16). Blinds and slows enemies in it; mobs lose you and friends inside unless within 2.5 | - | 20 | 16 s |
+| Shock Darts | 5 seeking darts (28), each then shocks 3 times over 3 s and holds | 4 + 3 x 1.5 | 16 | 6 s |
+| Decoy Drone | Projects a walking image 8 s, then blows, radius 4 | 22 | 22 | 16 s |
+
+- Also on the wheel (10 in all): Blades, Wrist Lasers 7, Shoulder Rockets 9 x4, Pressure Burst 14, Tractor Beam, Power Tap, Energy Shield 90.
 - Passive: first hit out of cloak x1.6 (Mk V is x2 of much smaller hits). No sculk, no footsteps, no jet sound.
 - Weakness: lowest integrity; water or rain shows its outline while cloaked.
 - **Sentry job, scouts:** invisible. Marks enemies within 48 through walls, only you and your squad see it. Shoots (15, silent) only
@@ -106,7 +121,13 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Slingshot Point | Press to leave a point, press again within 30 s (100 blocks) to snap back | - | 20 | 15 s |
 | C | Star Mark | Marks a target (64 blocks) 12 s. It takes 15% more from you, and your Starbound sentry fires at it | - | 12 | 6 s |
 
-- Wheel: Energy Shield, Wrist Lasers 9, Shoulder Rockets 10 x4, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Gravity Well | Aimed (28), pulls within 8 for 4 s, then collapses. Bosses are hurt, not pulled | 3 per 0.5 s, then 16 | 35 | 16 s |
+| Solar Flare | Radius 9, fire 4 s, blind 3 s. x1.5 in daylight under open sky | 22 | 30 | 12 s |
+| Meteor Shot | Grows over 30 blocks, radius 2.5 to 4.5, sets fire, breaks no blocks | 20 to 40 | 28 | 9 s |
+
+- Also on the wheel (10 in all): Wrist Lasers 9, Shoulder Rockets 10 x4, Shoulder Miniguns 3.5, Pressure Burst 16, Tractor Beam, Power Tap, Energy Shield 110.
 - Passive: safe in space, no height limit, energy regen x2 under open daylight sky.
 - Weakness: under a roof no Orbital Lance, and its regen drops to half.
 - **Sentry job, high watch:** hovers 16 blocks above its post (lower under a roof). Laser 22 every 2 s, range 48, at what you marked
@@ -122,7 +143,12 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Trade Places | Swap with the suit you look at (or the nearest) within 64 | - | 20 | 8 s |
 | C | Order | On an enemy: attack it. On the ground: go there and hold. On yourself (look up): regroup | - | 5 | 1 s |
 
-- Wheel: Energy Shield, Wrist Lasers 10, Shoulder Rockets 12 x4, Shoulder Miniguns, Pressure Burst 17, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Drone Swarm | 6 drones, 12 s, nearest enemy within 16, 4 shots a second | 3 a shot | 40 | 26 s |
+| Airstrike | 14-block line (48 away), 8 blasts, at most 2 on one enemy. The nearest parked suit flies it (2% of its charge) and goes back to its spot; with none out, two drones | 16 a blast | 45 | 24 s |
+
+- Also on the wheel (10 in all): Blades, Wrist Lasers 10, Shoulder Rockets 12 x4, Shoulder Miniguns 4, Pressure Burst 17, Tractor Beam, Power Tap, Energy Shield 150.
 - Passive, Command Link: your commanded suits do 25% more damage and use half the energy within 48 blocks.
 - Weakness: costs 2 energy/s per commanded suit. Weakest armour bonus of its class when alone (no passive).
 - **Sentry job, field commander:** fights beside you (repulsor 20 every 1.5 s) and commands up to 3 parked suits within 48.

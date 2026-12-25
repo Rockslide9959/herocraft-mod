@@ -5340,3 +5340,16 @@ the suit on and drops it like any armour.
 - A suit at 0 is refused everywhere it could go on (sentry, standing suit, attache case, C from the pack). If one gets on another way it comes off
   into the pack after 30 ticks; a Gantry floor repairs it before that.
 - Protocol Phoenix has been retired since v0.17.7, and a Totem simply works first: the wearer lives and is then thrown out.
+
+### Sentry Age wheel weapons (v0.18.11)
+
+Ten weapons on each Era III wheel (lists in `ArmourySpec`). The twelve new ones are V taps in `era1/EraThreeArsenal` (id, energy, cooldown,
+damage, what it does); `IronManArmoury.use` checks and pays. A use that finds nothing to do (no target for the cage) is free.
+
+- Barriers: `era1/EraThreeBarriers` + `entity/BarrierEntity` (WALL, DISC, CAGE, LINK, SHARDS), drawn by `client/ironman/BarrierRenderer`. They
+  take hits in `AegisDomeEntity`'s damage phase, before any suit rule. Broken ones, the dome too, leave a SHARDS entity.
+- The Sentinel's Energy Shield has its own costs (`ArmourySpec.shieldRaiseEnergy / shieldEnergyPerSecond`, half of what it stops).
+- The rest: `entity/ArsenalEntity` + `ArsenalRenderer`. None are saved, none break blocks, all end when their owner is gone.
+- Airstrike: `IronManSentryEntity.strafe` flies the same path the renderer uses (`EraThreeArsenal.strikePath`), with no collision, and returns to the
+  exact spot; it waits at the edge of the ticking chunks instead of freezing past them, and a save mid-run puts it back where it stood.
+- Blades: `IronManCenturionBlades.SUITS` (Mk VII, XII, XIV). The Mk VII keeps its module; the others use `IronManArmoury.bladesOut`.
