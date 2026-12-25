@@ -11,6 +11,10 @@ import com.projecthero.mod.ironman.IronManIntegrity;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
+import com.projecthero.mod.ironman.ability.era1.sneakc.Mk6FlareBurst;
+import com.projecthero.mod.ironman.ability.era1.sneakc.Mk7MagneticCrush;
+import com.projecthero.mod.ironman.ability.era1.sneakc.Mk8AsteroidThrow;
+import com.projecthero.mod.ironman.ability.era1.sneakc.Mk9LavaGeyser;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuits;
 
@@ -62,8 +66,13 @@ public final class IronManSneakC {
 		}
 		initialized = true;
 		// ---- Era I (Mk I-V): mark_1, mark_1_v2, mark_iii, mark_4, mark_v
+		com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.registerAll();
 
 		// ---- Era II (Mk VI-IX): mark_2, mark_6, mark_vii, mark_9
+		Mk6FlareBurst.registerSneakC();
+		Mk7MagneticCrush.registerSneakC();
+		Mk8AsteroidThrow.registerSneakC();
+		Mk9LavaGeyser.registerSneakC();
 
 		// ---- the Hulkbuster I
 		register(EraTwoHulkbusterMoves.SUIT, tap(EraTwoHulkbusterMoves.CLAP_ID, EraTwoHulkbusterMoves.CLAP_COOLDOWN_TICKS,

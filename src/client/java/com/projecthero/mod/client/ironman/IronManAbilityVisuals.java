@@ -96,6 +96,7 @@ public final class IronManAbilityVisuals {
 			case 41 -> 5; // v0.18.11 Mk XIII star laser (Star Cutter, its sentry)
 			case 39, 40 -> 3; // v0.17.7 (user) Mk IX pink-red Unibeam / Wrist Lasers (re-sent every 2 ticks while held)
 			case 17, 18, 19, 20, 21 -> IronManMk4Visuals.life(kind); // v0.17.7 (user) the Mk IV Hydro's air / eel / tractor / harpoon
+			case 60, 61, 62 -> SneakCEraOneVisuals.life(kind); // v0.18.11 (user) the Mk I-V Sneak+C attacks
 			default -> 6;
 		};
 	}
@@ -175,7 +176,9 @@ public final class IronManAbilityVisuals {
 					// v0.17.7 (user): the Mk VIII Space moveset (its overload charge draws like the Mk I's)
 					case IronManAbilityFx.MK8S_OVERLOAD_CHARGE -> mk1Overload(vc, glow, last, p, pt, age, cam);
 					default -> {
-						if (IronManAbilityFx.isMkThreePose(play.anim())) {
+						if (com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.isPose(play.anim())) {
+							SneakCEraOneVisuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.18.11 (user)
+						} else if (IronManAbilityFx.isMkThreePose(play.anim())) {
 							IronManMk3Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam);
 						} else if (IronManAbilityFx.isMkFourPose(play.anim())) {
 							IronManMk4Visuals.draw(vc, glow, last, p, play.anim(), pt, age, now, cam); // v0.17.7 (user) Mk IV Hydro
@@ -199,6 +202,10 @@ public final class IronManAbilityVisuals {
 		float age = now - b.born();
 		float fade = Mth.clamp(1f - age / life(b.kind()), 0f, 1f);
 		if (fade <= 0f) {
+			return;
+		}
+		if (com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.isBeam(b.kind())) {
+			SneakCEraOneVisuals.beam(vc, glow, pose, b.a(), b.b(), b.kind(), age, b.born(), cam); // v0.18.11 (user)
 			return;
 		}
 		if (IronManMk4Visuals.owns(b.kind())) {
