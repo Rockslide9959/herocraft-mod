@@ -329,7 +329,7 @@ public final class SoloFlight {
 
 	/** Outside whatever shuts the player in, or shut in itself, with nothing to do but wait. */
 	public boolean waiting() {
-		return !direct && (plan.suitShut || plan.shut && plan.route.waiting && pos.distanceTo(plan.route.tail()) < 2);
+		return !direct && (plan.neverGotOut() || (plan.suitShut || plan.shut && plan.route.waiting) && pos.distanceTo(plan.route.tail()) < 2);
 	}
 
 	/** In the open sky. */
