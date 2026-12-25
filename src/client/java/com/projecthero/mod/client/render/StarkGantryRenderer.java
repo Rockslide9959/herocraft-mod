@@ -179,7 +179,8 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 						level.random.nextFloat() * 0.08f, (level.random.nextFloat() - 0.5f) * 0.12f);
 			}
 		}
-		if (GantryTimeline.hatch(f, plan) > 0.4f && !Minecraft.getInstance().isPaused() && level.random.nextFloat() < 0.05f) {
+		if (GantryTimeline.hatch(f, plan) > 0.95f && level.getGameTime() >= be.pitMist + 5 || be.pitMist > level.getGameTime()) {
+			be.pitMist = level.getGameTime();
 			// a little mist out of the machinery
 			int[] at = GantryTimeline.RING[level.random.nextInt(GantryTimeline.RING.length)];
 			mist(level, origin.add(at[0] * 1.1 + (level.random.nextFloat() - 0.5) * 0.6, -0.7, at[1] * 1.1 + (level.random.nextFloat() - 0.5) * 0.6));
@@ -188,8 +189,17 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 	}
 
 	private static void mist(Level level, Vec3 at) {
-		level.addParticle(ParticleTypes.CLOUD, at.x, at.y, at.z, (level.random.nextFloat() - 0.5f) * 0.02f, 0.02 + 0.02 * level.random.nextFloat(),
+		var mc = Minecraft.getInstance();
+		if (mc.options.particles().get() == net.minecraft.client.ParticleStatus.MINIMAL) {
+			return;
+		}
+		var wisp = mc.particleEngine.createParticle(ParticleTypes.CLOUD, at.x, at.y, at.z, (level.random.nextFloat() - 0.5f) * 0.02f, 0.012 + 0.012 * level.random.nextFloat(),
 				(level.random.nextFloat() - 0.5f) * 0.02f);
+		if (wisp != null) { // dim and blue from the lights down there, gone before the panels close over it
+			float g = 0.8f + 0.2f * level.random.nextFloat();
+			wisp.setColor(0.42f * g, 0.54f * g, 0.63f * g);
+			wisp.setLifetime(12 + level.random.nextInt(8));
+		}
 	}
 
 	private static boolean isOpen(Level level, BlockPos p) {
@@ -222,6 +232,9 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 			VertexConsumer blocks = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
 			pose.pushPose();
 			pose.translate(tile.getX() - pos.getX(), 0, tile.getZ() - pos.getZ());
+			if (isOpen(level, tile)) {
+				drawWalls(pose, blocks, sp, level, tile, light);
+			}
 			if (s == WalkOff.BOOTS) {
 				if (w.sinceOut(t) < WalkOff.BOOTS_END) {
 					drawLift(pose, blocks, sp, -0.75f * WalkOff.pad(w.sinceOut(t)), light);
@@ -393,6 +406,20 @@ public class StarkGantryRenderer implements BlockEntityRenderer<StarkGantryFloor
 		for (double[] m : masts) {
 			float x = (float) m[0], z = (float) m[1];
 			box(pose, vc, x - 0.17f, floor, z - 0.17f, x + 0.17f, floor + 0.07f, z + 0.17f, sp.side, 0f, 0f, 1f, 0.2f, sp.side, light);
+		}
+		tint = -1;
+	}
+
+	/** Steel down the sides of one open tile of the walk-off (it has no pit of its own), except where the next tile is open too. */
+	private static void drawWalls(PoseStack pose, VertexConsumer vc, Sprites sp, Level level, BlockPos tile, int light) {
+		tint = STEEL;
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			if (isOpen(level, tile.relative(d))) {
+				continue;
+			}
+			float x = 0.5f + d.getStepX() * 0.49f, z = 0.5f + d.getStepZ() * 0.49f;
+			float hx = d.getStepX() != 0 ? 0.008f : 0.498f, hz = d.getStepZ() != 0 ? 0.008f : 0.498f;
+			box(pose, vc, x - hx, 0.06f, z - hz, x + hx, 0.998f, z + hz, sp.side, 0f, 0f, 1f, 1f, sp.side, light);
 		}
 		tint = -1;
 	}

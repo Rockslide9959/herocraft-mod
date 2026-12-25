@@ -130,7 +130,7 @@ public final class GantryTimeline {
 	public static final int LEG_GRIP = 33, LEG_FIT = 47, LEG_BOLT = 53, LEG_FREE = 55;
 	/** On, from {@link Plan#chest}. */
 	public static final int BACK_GRIP = 9, BACK_FIT = 21, FRAME = 20, REACTOR = 35;
-	public static final int RING_GRIP = 33, RING_HAND = 43, RING_SHOULDER = 61, RING_GONE = 71;
+	public static final int RING_GRIP = 33, RING_HAND = 43, RING_SHOULDER = 61, RING_CLEAR = 65, RING_GONE = 72;
 	public static final int FRONT_GRIP = 37, FRONT_UP = 48, FRONT_FIT = 60, WAIST = 60, CHEST_BOLT = 66;
 	/** On, from {@link Plan#head}. */
 	public static final int HELM_GRIP = 18, HELM_FIT = 32, FACE_GRIP = 9, FACE_SWING = 36, FACE_SHUT = 41;
@@ -450,19 +450,33 @@ public final class GantryTimeline {
 				: Math.max(1f - clamp(a / OFF_FACE_UP), smooth((a - 18) / 7f));
 	}
 
+	/** How far down the faceplate is over his own eyes: 0 while it is off him, however it hangs. */
+	public static float visor(float t, Plan plan) {
+		float a = t - plan.head();
+		return !plan.has(HEAD) ? 0f : plan.up() ? clamp((a - FACE_SWING) / (FACE_SHUT - FACE_SWING)) : 1f - clamp(a / OFF_FACE_UP);
+	}
+
+	/** How far down his arm (pixels from the shoulder joint) the ring runs: from beyond the hand to high on the upper arm. */
+	private static final float RING_OUT = 13.5f, RING_TOP = 4.5f;
+
 	/** The arm ring: {how far along its way from the pit to the arm (0..1), pixels down the arm from the shoulder}; null without a chestplate. */
 	public static float[] ring(float t, Plan plan) {
+		// it stops high on the upper arm: any further and its bars would be in his face and chest
 		if (!plan.has(CHEST)) {
 			return null;
 		}
-		float a = t - plan.chest(), hand = 13.5f, shoulder = -0.5f;
+		float a = t - plan.chest();
 		if (plan.up()) {
-			float way = a < RING_SHOULDER ? smooth((a - RING_GRIP) / (RING_HAND - RING_GRIP)) : 1f - smooth((a - RING_SHOULDER - 1) / (RING_GONE - RING_SHOULDER - 1));
-			return new float[] { way, hand + (shoulder - hand) * clamp((a - RING_HAND) / (RING_SHOULDER - RING_HAND)) };
+			if (a <= RING_SHOULDER + 1) {
+				return new float[] { smooth((a - RING_GRIP) / (RING_HAND - RING_GRIP)), RING_OUT + (RING_TOP - RING_OUT) * clamp((a - RING_HAND) / (RING_SHOULDER - RING_HAND)) };
+			}
+			// back off over his hand the way it came, then down
+			return new float[] { 1f - smooth((a - RING_CLEAR + 0.5f) / (RING_GONE - RING_CLEAR + 0.5f)),
+					RING_TOP + (RING_OUT - RING_TOP) * smooth((a - RING_SHOULDER - 1) / (RING_CLEAR - RING_SHOULDER - 1f)) };
 		}
 		float way = a < OFF_RING_OFF ? smooth((a - OFF_RING_GRIP) / (OFF_RING_HAND - OFF_RING_GRIP)) : 1f - smooth((a - OFF_RING_OFF) / (OFF_RING_GONE - OFF_RING_OFF));
-		float d = a < OFF_RING_SHOULDER ? hand + (shoulder - hand) * smooth((a - OFF_RING_HAND) / (OFF_RING_SHOULDER - OFF_RING_HAND))
-				: shoulder + (hand - shoulder) * clamp((a - OFF_RING_SHOULDER - 1) / (OFF_RING_OFF - OFF_RING_SHOULDER - 1));
+		float d = a < OFF_RING_SHOULDER ? RING_OUT + (RING_TOP - RING_OUT) * smooth((a - OFF_RING_HAND) / (OFF_RING_SHOULDER - OFF_RING_HAND))
+				: RING_TOP + (RING_OUT - RING_TOP) * clamp((a - OFF_RING_SHOULDER - 1) / (OFF_RING_OFF - OFF_RING_SHOULDER - 1));
 		return new float[] { way, d };
 	}
 
@@ -477,7 +491,10 @@ public final class GantryTimeline {
 
 	/** The tick (from {@link Plan#chest}) the ring passes {@code d} pixels down the arm, doing its work. */
 	public static float ringAt(float d, Plan plan) {
-		float k = (13.5f - d) / 14f;
+		if (d < RING_TOP) { // over the shoulder itself, right as the ring stops below it (or comes to it)
+			return plan.up() ? RING_SHOULDER + (RING_TOP - d) * 0.7f : OFF_RING_SHOULDER + 1 - (RING_TOP - d) * 0.35f;
+		}
+		float k = (RING_OUT - d) / (RING_OUT - RING_TOP);
 		return plan.up() ? RING_HAND + k * (RING_SHOULDER - RING_HAND) : OFF_RING_OFF - k * (OFF_RING_OFF - OFF_RING_SHOULDER - 1);
 	}
 

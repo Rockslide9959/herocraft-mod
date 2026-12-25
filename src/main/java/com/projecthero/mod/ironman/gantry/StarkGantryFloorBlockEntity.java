@@ -262,6 +262,8 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 
 	/** CLIENT: the armour stand wearing the pieces that are in the pit (the renderer's own; kept here so it goes with the tile). */
 	public Object pitStand;
+	/** CLIENT: the last tick a wisp of mist rose out of the pit. */
+	public long pitMist;
 
 	/** CLIENT: is this putting-on the second half of a swap (it began at the end of its lead-in)? */
 	public boolean swappedIn() {

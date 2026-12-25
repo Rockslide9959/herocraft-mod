@@ -530,7 +530,11 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 						for (int a = 0; a < arms.length; a++) {
 							GantryArms.Arm arm = arms[a];
 							double room = GantryArms.clearance(arm, body);
-							h.assertTrue(room > 0.02, name + ": arm " + a + " is " + room + " from the wearer at " + t);
+							h.assertTrue(room > 0.03, name + ": arm " + a + " is " + room + " from the wearer at " + t);
+							if (arm.pose().open() == 0.5f && GantryTimeline.unfold(t, plan) == 1f) { // waiting, with nothing to do
+								double jaws = GantryArms.jawClearance(arm, body);
+								h.assertTrue(jaws > 0.04, name + ": the idle jaws of arm " + a + " are " + jaws + " from the wearer at " + t);
+							}
 							h.assertTrue(arm.wrist().distanceTo(arm.pose().wrist()) < 0.05, name + ": arm " + a + " can't reach at " + t);
 							if (a <= GantryTimeline.ARM_LEFT && GantryTimeline.unfold(t, plan) == 1f) {
 								double s = a == GantryTimeline.ARM_RIGHT ? 1 : -1;
@@ -691,6 +695,13 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 				&& GantryTimeline.step(off.out(), off) == 0.0 && GantryTimeline.step(off.total(), off) == GantryTimeline.STEP, "the step out of the boots");
 		h.assertTrue(GantryTimeline.lift(off.out(), off) == GantryTimeline.LIFT && GantryTimeline.hatch(off.out(), off) == 1f,
 				"a swap hands over with the lift up and the floor open");
+		// his own view is clear whenever the faceplate is not on him (it hangs shut on its tray)
+		for (int t = 0; t <= full.total(); t++) {
+			h.assertTrue(GantryTimeline.visor(t, full) == (t <= full.head() + GantryTimeline.FACE_SWING ? 0f : GantryTimeline.face(t, full)), "putting on: the view at " + t);
+		}
+		for (int t = off.head() + GantryTimeline.OFF_FACE_UP; t <= off.total(); t++) {
+			h.assertTrue(GantryTimeline.visor(t, off) == 0f, "taking off: the view is clear at " + t);
+		}
 		for (GantryTimeline.Plan p : new GantryTimeline.Plan[] { full, off }) {
 			h.assertTrue(GantryTimeline.pose(0f, p)[0] < 0.01f && GantryTimeline.pose(p.total(), p)[0] < 0.01f
 					&& GantryTimeline.pose(p.total() / 2f, p)[0] > 0.99f, "the pose eases in and is gone by the end");

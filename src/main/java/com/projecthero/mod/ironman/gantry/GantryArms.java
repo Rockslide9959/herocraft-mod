@@ -137,7 +137,9 @@ public final class GantryArms {
 			Pose p = from.lerp(g, k);
 			// to and from the top of his head it goes up and over, not through
 			double over = dir.y < -0.9 ? 4 * k * (1 - k) * 0.9 * GantryTimeline.smooth((float) (at.y - 1.5) * 2f) : 0;
-			return over > 0 ? new Pose(p.wrist().add(0, over, 0), p.dir(), p.open(), p.pole(), p.roll()) : p;
+			// and the side arms swing wide of his arms on the way to and from his head
+			double wide = Math.abs(dir.x) > 0.9 ? 4 * k * (1 - k) * 0.35 * GantryTimeline.smooth((float) (at.y - 1.2) * 2f) : 0;
+			return over > 0 || wide > 0 ? new Pose(p.wrist().add(-dir.x * wide, over, 0), p.dir(), p.open(), p.pole(), p.roll()) : p;
 		}
 	}
 
@@ -257,9 +259,10 @@ public final class GantryArms {
 	private static Pose ready(int a, Vec3 s) {
 		Vec3 pole = pole(a);
 		return switch (a) {
-			case GantryTimeline.ARM_BACK -> new Pose(s.add(0.26, -0.2, -0.5), new Vec3(0, -0.6, -1).normalize(), 0.5f, pole, 0f);
+			case GantryTimeline.ARM_BACK -> new Pose(s.add(0.26, -0.15, -0.3), new Vec3(0, -0.8, -1).normalize(), 0.5f, pole, 0f);
 			case GantryTimeline.ARM_FRONT -> new Pose(s.add(-0.3, -0.15, 0.12), new Vec3(-0.3, -0.4, 1).normalize(), 0.5f, pole, 0f);
-			default -> new Pose(s.add(inward(a).scale(0.16)).add(0, -0.12, -0.62), inward(a).scale(0.5).add(0, -0.7, -0.5).normalize(), 0.5f, pole, 0f);
+			// (well outside his hands: the jaws hang down there, open)
+			default -> new Pose(s.add(inward(a).scale(-0.12)).add(0, -0.1, -0.62), inward(a).scale(-0.1).add(0, -0.8, -0.5).normalize(), 0.5f, pole, 0f);
 		};
 	}
 
@@ -348,6 +351,18 @@ public final class GantryArms {
 				for (Box b : body) {
 					least = Math.min(least, b.distance(p) - THICK);
 				}
+			}
+		}
+		return least;
+	}
+
+	/** The same for the tool head: from the wrist to the tips of its fingers. (With a part in its jaws, or closing on one, it is meant to be near.) */
+	public static double jawClearance(Arm arm, List<Box> body) {
+		double least = Double.MAX_VALUE;
+		for (int k = 0; k <= 8; k++) {
+			Vec3 p = arm.wrist().add(arm.pose().dir().scale(k / 8.0 * 7 / 16));
+			for (Box b : body) {
+				least = Math.min(least, b.distance(p) - 0.15);
 			}
 		}
 		return least;

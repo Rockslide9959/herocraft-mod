@@ -38,11 +38,11 @@ public final class IronManGantryPlates {
 		Plan plan = be.plan();
 		float t = be.frameAt(partialTick), a = t - plan.head();
 		if (plan.up()) {
-			return new IronManFilmVisor.Helmet(GantryTimeline.smooth((a - GantryTimeline.HELM_FIT + 5) / 6f), GantryTimeline.face(t, plan),
+			return new IronManFilmVisor.Helmet(GantryTimeline.smooth((a - GantryTimeline.HELM_FIT + 5) / 6f), GantryTimeline.visor(t, plan),
 					a - GantryTimeline.FACE_SHUT);
 		}
 		return a < 0f ? null : new IronManFilmVisor.Helmet(1f - GantryTimeline.smooth((a - GantryTimeline.OFF_HELM_GRIP - 1) / 5f),
-				GantryTimeline.face(t, plan), -1f);
+				GantryTimeline.visor(t, plan), -1f);
 	}
 
 	static IronManPlates.Choreo of(Player player, float partialTick) {

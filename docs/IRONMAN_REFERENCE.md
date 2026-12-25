@@ -793,12 +793,16 @@ window, so it can never hide a piece equipped some other way later.
   * **Arms:** all posing is in common code, `gantry.GantryArms` (renderer and test use the same). Cause of the bend: the elbow's pole was worked
     out each frame from the target back to the mast, so it swung through the wearer as the target passed him. Now each arm has one fixed
     pole (side arms out, rear arm up, front arm forward) and arcs round him between jobs. `GantryArms.clearance` = distance from the links to his
-    suited body; worst 0.034 blocks (side arms), 0.045 (rear), 0.2 (front), walk-off 0.049. Test: `theArmsNeverBendIntoTheWearer`.
+    suited body; worst 0.096 blocks (side arms), 0.052 (rear), 0.2 (front), walk-off 0.049. Test: `theArmsNeverBendIntoTheWearer`.
+    Filming found what the links alone did not show: waiting jaws hang open outside his hands (`jawClearance`), and the arm rings stop high on
+    the upper arm (`RING_TOP`; further in, their bars were in his face), then slide back off over the hand by `RING_CLEAR`.
+  * **First person:** the visor over his own eyes follows `GantryTimeline.visor`, 0 while the faceplate is off him. `face` is only how the
+    plate hangs: it hangs shut on its tray, which had left the view black for most of the sequence.
   * **Length:** on 225 ticks (Hydro 253), off 194 (220); lead-in and outro 44.
   * **Pit:** all 8 tiles round the lift open (`GantryTimeline.RING`, `panel(i, t, plan)`, 1.6 ticks apart). A panel is a whole slab:
     unlocks and lifts, slides out a block, stands tilted (`slab(k)`); closing is the reverse, each dropping flush with a clunk. In the film the
     closing panels slide in level and then drop; the tilt is from its workshop shots. The open block model is only the pit's bottom plate.
-    Taking off, the front panel shuts first so he can step out onto it. The walk-off strip's tiles use the same panel, going right and left in turn.
+    Taking off, the front panel shuts first so he can step out onto it. The walk-off strip's tiles use the same panel, going right and left in turn, and get steel sides (`drawWalls`), or raw dirt shows.
   * **Parts in the pit:** pieces whose real stacks are in the floor are drawn by an armour stand (`be.pitStand`, client only) at the wearer's
     place with `IronManPlates.stand = IronManGantryPlates.standing`, i.e. the same choreography, so nothing jumps when the stack moves onto him.
     `GantryTimeline.carry` never returns null now; `stowed` = on its tray (`TRAYS`, `PARK`). The arm rings and sleeves stand there too.
