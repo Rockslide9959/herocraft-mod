@@ -156,6 +156,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era1.EraOneMk12State.clearSessionState(); // v0.16.7 Era I Mk I / Mk II running moves
 		com.projecthero.mod.ironman.ability.era1.EraOneMk2State.clearSessionState(); // v0.17.7 Mk II moveset: skates, searchlight lights, holograms
 		com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.clearSessionState(); // v0.17.7 Mk VI moveset: beams, marks, overcharge, ram (UUIDs only)
+		com.projecthero.mod.ironman.ability.era1.sneakc.EraOneSneakC.clearSessionState(); // v0.18.11: Mk I-V Sneak+C moves still running
 		com.projecthero.mod.ironman.ability.era1.sneakc.EraTwoSneakC.clearSessionState(); // v0.18.11 Sneak+C attacks in progress (UUIDs only)
 		com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke.clearSessionState(); // v0.17.7 round 2: Mk I Smoke Screen clouds (hide players)
 		com.projecthero.mod.ironman.IronManIntegrity.clearSessionState();
