@@ -44,8 +44,32 @@ public class HulkbusterUplinkItem extends Item {
 	/** Higher than this above the ground counts as "in the air" for the mid-air build. */
 	public static final double AIRBORNE_HEIGHT = 2.5;
 
-	public HulkbusterUplinkItem(Properties properties) {
+	/** v0.18.11: the suit this Uplink belongs to -- the Hulkbuster I ({@code mark_8}) or the Hulkbuster V2, each its own item. */
+	private final String suit;
+
+	public HulkbusterUplinkItem(Properties properties, String suit) {
 		super(properties);
+		this.suit = suit;
+	}
+
+	/** The suit id an Uplink stack belongs to, or null if it is no Uplink. */
+	public static String suitOf(ItemStack stack) {
+		return stack.getItem() instanceof HulkbusterUplinkItem u ? u.suit : null;
+	}
+
+	/** Does this suit wait in orbit behind an Uplink of its own? */
+	public static boolean has(String suitId) {
+		return HulkbusterCrate.SUIT_ID.equals(suitId) || com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId);
+	}
+
+	/** A new, unbound Uplink for {@code suitId}. */
+	public static ItemStack forSuit(String suitId) {
+		return new ItemStack(com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId) ? IronManItems.HULKBUSTER_2_UPLINK : IronManItems.HULKBUSTER_UPLINK);
+	}
+
+	/** The lang key for {@code suitId}'s own wording of {@code key} (the V2's end in ".v2"). */
+	public static String lang(String key, String suitId) {
+		return com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId) ? key + ".v2" : key;
 	}
 
 	@Override
@@ -60,6 +84,9 @@ public class HulkbusterUplinkItem extends Item {
 		if (!TonyStark.hasPower(sp)) {
 			sp.displayClientMessage(Component.translatable("message.projecthero.ironman.armor_rejects").withStyle(ChatFormatting.RED), true);
 			return InteractionResultHolder.fail(stack);
+		}
+		if (com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suit)) { // v0.18.11 (user): the V2 has its own way down and up
+			return com.projecthero.mod.ironman.hulkbuster2.HulkbusterUplink.use(sp, stack) ? InteractionResultHolder.success(stack) : InteractionResultHolder.fail(stack);
 		}
 		// v0.16.7 (user): its own crate down with the suit in it -- send it back up (unchanged)
 		if (!com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(sp) && HulkbusterCrate.recall(sp)) {
@@ -99,26 +126,26 @@ public class HulkbusterUplinkItem extends Item {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-		tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.reusable").withStyle(ChatFormatting.GOLD));
+		tooltip.add(Component.translatable(getDescriptionId() + ".reusable").withStyle(ChatFormatting.GOLD));
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
 		int view = data == null ? 0 : data.copyTag().getInt(HulkbusterOrbit.VIEW_KEY);
 		if (HulkbusterOrbit.isKey(stack)) {
 			switch (view) {
-				case HulkbusterOrbit.VIEW_ORBIT -> tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.in_orbit",
+				case HulkbusterOrbit.VIEW_ORBIT -> tooltip.add(Component.translatable(getDescriptionId() + ".in_orbit",
 						data.copyTag().getInt(HulkbusterOrbit.PCT_KEY)).withStyle(ChatFormatting.AQUA));
-				case HulkbusterOrbit.VIEW_DOWN -> tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.down")
+				case HulkbusterOrbit.VIEW_DOWN -> tooltip.add(Component.translatable(getDescriptionId() + ".down")
 						.withStyle(ChatFormatting.YELLOW));
-				case HulkbusterOrbit.VIEW_UNLINKED -> tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.unlinked")
+				case HulkbusterOrbit.VIEW_UNLINKED -> tooltip.add(Component.translatable(getDescriptionId() + ".unlinked")
 						.withStyle(ChatFormatting.RED));
 				default -> {
 				}
 			}
 		} else if (SuitcaseContents.isLegacyEmpty(stack) || !SuitcaseContents.isEmpty(stack)) {
-			tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.fresh").withStyle(ChatFormatting.AQUA));
+			tooltip.add(Component.translatable(getDescriptionId() + ".fresh").withStyle(ChatFormatting.AQUA));
 		} else {
-			tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.spent_tip").withStyle(ChatFormatting.GRAY));
+			tooltip.add(Component.translatable(getDescriptionId() + ".spent_tip").withStyle(ChatFormatting.GRAY));
 		}
-		tooltip.add(Component.translatable("item.projecthero.hulkbuster_uplink.hint").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+		tooltip.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
 		tooltip.add(Component.translatable("item.projecthero.ironman.requires_tony_stark").withStyle(ChatFormatting.DARK_AQUA));
 	}
 }

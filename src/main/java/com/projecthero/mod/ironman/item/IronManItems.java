@@ -111,7 +111,10 @@ public final class IronManItems {
 			"iron_man_mark_13_leggings", "iron_man_mark_13_boots", "mark_13_blueprint").<Item>map(id -> register(id, new RetiredLeviathanItem(new Item.Properties().stacksTo(1)))).toList();
 	/** v0.16.7 (user) Era II: the beacon the Hulkbuster I waits "in orbit" in (holds its four stacks); C calls the drop crate. */
 	public static final Item HULKBUSTER_UPLINK = register("hulkbuster_uplink", new HulkbusterUplinkItem(
-			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC), "mark_8"));
+	/** v0.18.11 (user): the Mk XV Hulkbuster V2's own Uplink (hulkbuster2.HulkbusterUplink). */
+	public static final Item HULKBUSTER_2_UPLINK = register("hulkbuster_2_uplink", new HulkbusterUplinkItem(
+			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC), "hulkbuster_2"));
 	/** v0.17.7 (user): the Stark attache case the Mk III Classic folds into on Shift+C (ability.era1.EraOneAttache); never burns. */
 	public static final Item STARK_ATTACHE = register("stark_attache", new StarkAttacheItem(
 			new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant()));
@@ -351,6 +354,7 @@ public final class IronManItems {
 		output.accept(MARK_9_BLUEPRINT); // v0.16.7 (user) Era II: the Mk IX Inferno
 		output.accept(MARK_8_BLUEPRINT); // v0.15.9
 		if (!com.projecthero.mod.ironman.suit.EraThree.hidden()) { // v0.18.11
+			output.accept(HULKBUSTER_2_UPLINK);
 			ERA_THREE_BLUEPRINTS.values().forEach(output::accept);
 			output.accept(ARC_REACTOR_MK3);
 			output.accept(AI_CORE);
