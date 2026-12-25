@@ -71,14 +71,16 @@ public final class IronManBlade {
 	public static void tick(ServerPlayer player) {
 		String worn = IronManArmor.wornSuitId(player);
 		// v0.16.7 (user): the Mk VII Silver Centurion deploys blades too (V) -- they drain 1 energy/s while out
-		boolean centurion = "mark_6".equals(worn);
+		boolean centurion = com.projecthero.mod.ironman.ability.IronManCenturionBlades.has(worn);
 		boolean want = active(player) && ("mark_v".equals(worn) || centurion)
 				&& IronManArmor.canOperate(player)
 				&& IronManEnergy.energy(player, worn) > 0f
 				&& !TonyStark.overloaded(player);
 		// v0.17.7 (user): the Mk VII's blades are a weapon module now -- EraOneMk7Moves drains the module (and retracts it on a dry
 		// reactor); here they only stay out while that module is the deployed one
-		if (want && centurion && !(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOut(player)
+		if (want && centurion && !"mark_6".equals(worn)) {
+			want = com.projecthero.mod.ironman.ability.era1.IronManArmoury.bladesOut(player); // v0.18.11: the Mk XII and Mk XIV
+		} else if (want && centurion && !(com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOut(player)
 				&& com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.module(player)
 						== com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODULE_BLADES)) {
 			want = false;

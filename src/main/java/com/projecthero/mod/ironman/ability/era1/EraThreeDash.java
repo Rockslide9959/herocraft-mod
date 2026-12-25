@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 Era III: a straight dash along the look (flat while standing), stopped by walls -- the X moves of the Wraith, Leviathan and
+ * v0.18.11 Era III: a straight dash along the look (flat while standing), stopped by walls -- the X moves of the Wraith and
  * Legion Command. Each tick hands the suit's own {@link Step} the stretch covered. One a player; ids only.
  */
 final class EraThreeDash {

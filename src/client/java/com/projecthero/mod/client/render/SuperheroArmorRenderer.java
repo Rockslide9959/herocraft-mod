@@ -294,6 +294,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 					: com.projecthero.mod.client.ironman.IronManPlates.stand;
 			if (c != null) {
 				com.projecthero.mod.client.ironman.IronManPlates.begin(bone, c);
+				if (!(getCurrentEntity() instanceof Player) && !com.projecthero.mod.client.ironman.IronManPlates.active()) {
+					return; // (in the gantry's pit) a small extra that is no plate of its own has no place there
+				}
 				plates = true;
 				try {
 					renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);

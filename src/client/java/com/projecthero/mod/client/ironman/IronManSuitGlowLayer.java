@@ -42,7 +42,8 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * visibility) stay hidden because the re-render goes through the same bone-visibility pass.
  */
 public class IronManSuitGlowLayer extends GeoRenderLayer<SuperheroArmorItem> {
-	public static final Set<String> MARKS = Set.of("mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9"); // v0.16.7: + Mk IX
+	public static final Set<String> MARKS = Set.of("mark_1", "mark_1_v2", "mark_2", "mark_iii", "mark_4", "mark_v", "mark_6", "mark_vii", "mark_8", "mark_9",
+			"mark_11", "mark_12", "mark_14", "mark_15"); // v0.16.7: + Mk IX
 	private static final Map<String, ResourceLocation> GLOWMASKS = new HashMap<>();
 	/** v0.16.7 (user): marks whose eyes / reactor / palms glow orange (their flash passes stay orange, see render). */
 	private static final Set<String> ORANGE_GLOW = Set.of(); // v0.17.7 (user): the Mk IX now glows its skin's own pink-red

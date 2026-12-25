@@ -139,10 +139,10 @@ public class IronManSentinelGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ the base
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theSentinelLooksLikeTheMkSixAndIsItsOwnSuit(GameTestHelper h) {
+	public void theSentinelHasItsOwnLookAndIsItsOwnSuit(GameTestHelper h) {
 		IronManArmorItem chest = (IronManArmorItem) IronManItems.armor(SUIT, ArmorItem.Type.CHESTPLATE);
-		h.assertTrue(chest.suitId().equals(SUIT) && chest.armorSetId().equals("mark_2"), "own id, the Mk VI's body");
-		h.assertTrue(SuperheroArmorVisuals.get(SUIT) == SuperheroArmorVisuals.get("mark_2"), "the same visuals");
+		h.assertTrue(chest.suitId().equals(SUIT) && chest.armorSetId().equals(SUIT), "own id, own body (the user's skin)");
+		h.assertTrue(SuperheroArmorVisuals.get(SUIT) != SuperheroArmorVisuals.get("mark_2"), "its own visuals");
 		h.assertTrue(IronManItems.blueprintFor(SUIT) != null && "mark_8".equals(IronManItems.prerequisiteSuit(SUIT)), "a blueprint after the Hulkbuster");
 		var suit = IronManSuits.byId(SUIT);
 		h.assertTrue(suit.maxIntegrity() == 2000f && suit.energyCapacity() == 2200f && suit.markNumber() == 11, "its numbers");
@@ -169,7 +169,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		h.assertTrue(near(lost(front), EraThreeSentinel.BASH_DAMAGE), "Bulwark Bash 26: " + lost(front));
 		h.assertTrue(front.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && front.getDeltaMovement().z > 0.3, "shoved and slowed");
 		h.assertTrue(lost(behind) == 0f, "only what is in front");
-		h.assertTrue(near(e - IronManEnergy.energy(p, SUIT), EraThreeSentinel.BASH_ENERGY), "paid 14");
+		h.assertTrue(near(e - IronManEnergy.energy(p, SUIT), EraThreeSentinel.BASH_ENERGY), "paid 30");
 		tap(p, AbilitySlot.SLOT_2, false);
 		h.assertTrue(near(lost(front), EraThreeSentinel.BASH_DAMAGE), "on cooldown");
 		leave(h, p);

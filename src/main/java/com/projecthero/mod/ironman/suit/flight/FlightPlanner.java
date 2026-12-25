@@ -755,6 +755,9 @@ final class FlightPlanner {
 			if (need > t.y + step * 1.3) {
 				route.add(new Vec3(t.x, need - step * 0.9, t.z), clearSky(t.x, t.z, t.y) ? FlightRoute.FREE : 0); // a steep start: straight up first
 				t = route.tail();
+			} else if (!clearSky(t.x, t.z, t.y) && !air.sweep(t, new Vec3(t.x + nx * step, need, t.z + nz * step))) {
+				route.add(new Vec3(t.x, need, t.z), 0); // low over a roof or a bank: the slope would cut through its next step
+				t = route.tail();
 			}
 			Vec3 n = new Vec3(t.x + nx * step, need, t.z + nz * step);
 			route.add(n, clearSky(n.x, n.z, n.y) && (clearSky(t.x, t.z, t.y) || route.is(route.size() - 1, FlightRoute.FREE)) ? FlightRoute.FREE : 0);

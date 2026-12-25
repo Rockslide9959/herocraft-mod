@@ -104,6 +104,8 @@ public final class IronManFlightLook {
 			case "mark_v" -> AIR_THRUST;
 			case "mark_6" -> 0xA8DCFF; // the Silver Centurion's ice blue
 			case "mark_9" -> 0xFF7A1E; // v0.16.7 (user) Era II: the Mk IX Inferno's fiery orange
+			case "mark_12" -> 0xFF4A50; // v0.18.11: the Wraith's red lights
+			case "mark_14" -> 0xFFB45A; // the Starbound's amber
 			default -> DEFAULT_THRUST;
 		};
 	}

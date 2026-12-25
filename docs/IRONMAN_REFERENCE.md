@@ -787,6 +787,29 @@ window, so it can never hide a piece equipped some other way later.
   * **Gotcha:** `IronManGantryBuild` (the texel build) is only used by the other portable forms now; an incomplete set in a gantry
     also goes through the plates.
   * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/gantry_*`; harness `scratchpad/v01811/suitup_harness.js`.
+* **v0.18.11 round 2** (user: "the arms bend the wrong way inside the player. Slow the whole thing down a bit ... more of the floor opens up for
+  arms to come out of and pieces to be grabbed from the open floor ... how the floor opens to match how it opens in the movie"). Where it differs
+  from the notes above, this holds.
+  * **Arms:** all posing is in common code, `gantry.GantryArms` (renderer and test use the same). Cause of the bend: the elbow's pole was worked
+    out each frame from the target back to the mast, so it swung through the wearer as the target passed him. Now each arm has one fixed
+    pole (side arms out, rear arm up, front arm forward) and arcs round him between jobs. `GantryArms.clearance` = distance from the links to his
+    suited body; worst 0.096 blocks (side arms), 0.052 (rear), 0.2 (front), walk-off 0.049. Test: `theArmsNeverBendIntoTheWearer`.
+    Filming found what the links alone did not show: waiting jaws hang open outside his hands (`jawClearance`), and the arm rings stop high on
+    the upper arm (`RING_TOP`; further in, their bars were in his face), then slide back off over the hand by `RING_CLEAR`.
+  * **First person:** the visor over his own eyes follows `GantryTimeline.visor`, 0 while the faceplate is off him. `face` is only how the
+    plate hangs: it hangs shut on its tray, which had left the view black for most of the sequence.
+  * **Length:** on 225 ticks (Hydro 253), off 194 (220); lead-in and outro 44.
+  * **Pit:** all 8 tiles round the lift open (`GantryTimeline.RING`, `panel(i, t, plan)`, 1.6 ticks apart). A panel is a whole slab:
+    unlocks and lifts, slides out a block, stands tilted (`slab(k)`); closing is the reverse, each dropping flush with a clunk. In the film the
+    closing panels slide in level and then drop; the tilt is from its workshop shots. The open block model is only the pit's bottom plate.
+    Taking off, the front panel shuts first so he can step out onto it. The walk-off strip's tiles use the same panel, going right and left in turn, and get steel sides (`drawWalls`), or raw dirt shows.
+  * **Parts in the pit:** pieces whose real stacks are in the floor are drawn by an armour stand (`be.pitStand`, client only) at the wearer's
+    place with `IronManPlates.stand = IronManGantryPlates.standing`, i.e. the same choreography, so nothing jumps when the stack moves onto him.
+    `GantryTimeline.carry` never returns null now; `stowed` = on its tray (`TRAYS`, `PARK`). The arm rings and sleeves stand there too.
+  * **Helmet crowns** (all wearers, not just the gantry): on Mk III, IV, VI, VII, IX, XI and XII the skin paints the middle of the hat layer's top
+    but nothing round its upper edge, so it hung half a pixel over the head as loose dashes. `scratchpad/v01811/lay_crown.js` moves that paint
+    onto the head's own top (suit, lights and battle damage); both texture generators run it.
+  * **Sounds:** each fires on one exact tick, within a tick of its movement (measured); the panels' clunk is 0.6, as the old floor.
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the
@@ -5352,13 +5375,26 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
   (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
 - **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
-- **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`.
+- **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.
 - **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow
   and light belongs to its own gauntlet; boots alone hover, slower and wobblier.
 - **Nothing can be lost**: the stacks are on the player (parts) or in the sentry (whole suits) the entire time; the bodies only carry positions.
 - **Screen**: `SuitFlightHud`, a little suit whose parts light as they lock on and an arrow at the edge of the view (amber = waiting outside). No text;
   only refusals say something.
-- **Safeguard**: a part that is lost for 300 ticks (or buried) turns up beside another flying part; the only hop there is, never used by a whole suit. It is logged
+- **Safeguard**: a part that is lost for 300 ticks, gets no further for 500, or is buried turns up beside another flying part; the only hop there is, never used by a whole suit. It is logged
   (`suit flight:`) and counted in `SuitFlight.report()`.
 - **Tests**: `scratchpad/v01811/suit_flight`: `pure/` (path search alone), `trials.java.txt` + `server.js` (calls in natural terrain on headless servers), `sum.js`.
+
+### Sentry Age wheel weapons (v0.18.11)
+
+Ten weapons on each Era III wheel (lists in `ArmourySpec`). The twelve new ones are V taps in `era1/EraThreeArsenal` (id, energy, cooldown,
+damage, what it does); `IronManArmoury.use` checks and pays. A use that finds nothing to do (no target for the cage) is free.
+
+- Barriers: `era1/EraThreeBarriers` + `entity/BarrierEntity` (WALL, DISC, CAGE, LINK, SHARDS), drawn by `client/ironman/BarrierRenderer`. They
+  take hits in `AegisDomeEntity`'s damage phase, before any suit rule. Broken ones, the dome too, leave a SHARDS entity.
+- The Sentinel's Energy Shield has its own costs (`ArmourySpec.shieldRaiseEnergy / shieldEnergyPerSecond`, half of what it stops).
+- The rest: `entity/ArsenalEntity` + `ArsenalRenderer`. None are saved, none break blocks, all end when their owner is gone.
+- Airstrike: `IronManSentryEntity.strafe` flies the same path the renderer uses (`EraThreeArsenal.strikePath`), with no collision, and returns to the
+  exact spot; it waits at the edge of the ticking chunks instead of freezing past them, and a save mid-run puts it back where it stood.
+- Blades: `IronManCenturionBlades.SUITS` (Mk VII, XII, XIV). The Mk VII keeps its module; the others use `IronManArmoury.bladesOut`.

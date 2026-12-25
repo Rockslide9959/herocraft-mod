@@ -33,7 +33,11 @@ const SUITS = [
 	{ item: 'mark_7', tex: 'mark_vii', label: 'MK VIII' },
 	{ item: 'mark_9', tex: 'mark_9', label: 'MK IX' },
 	{ item: 'mark_8', tex: 'hulkbuster_body', label: 'HB', bulky: true },
-];
+	{ item: 'mark_11', tex: 'mark_11', label: 'MK XI' }, // v0.18.11 Era III
+	{ item: 'mark_12', tex: 'mark_12', label: 'MK XII' },
+	{ item: 'mark_14', tex: 'mark_14', label: 'MK XIII' },
+	{ item: 'mark_15', tex: 'mark_15', label: 'MK XIV' },
+].filter(s => !process.argv.includes('--only') || process.argv[process.argv.indexOf('--only') + 1].split(',').includes(s.item));
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots'];
 
 // ---------------------------------------------------------------- the skin's front faces (base layer, outer layer over it)

@@ -1,8 +1,29 @@
 # Iron Man Era III: the Sentry Age (v0.18.11)
 
-Five suits, Mk XI to Mk XV. Every one has Sentry Mode with its own job, and comes when you press C with no Stark Gear on.
-All five wear the **Mk VI look** for now (user, 2026-12-24); the real designs swap in later (`EraThree.Def.look`).
-Ids: `mark_11` to `mark_15`. They never change.
+Mk XI to Mk XV. Every one has Sentry Mode with its own job, and comes when you press C with no Stark Gear on.
+Looks (user, 2026-12-25), all on the Mk VI's skin rig (`geo/mark_2`), one texture set each (`EraThree.Def.look`):
+
+| Suit | Skin |
+|---|---|
+| Sentinel | PlanetMinecraft "Giant Man (Armored Avengers)", slim arms widened |
+| Wraith | PlanetMinecraft "Iron Man - Stealth" |
+| Starbound | the Mk VIII's skin: red to white / silver, bronze to orange, amber lights |
+| Legion Command | PlanetMinecraft "Iron Man, Model 37" |
+
+Remake after a change: `node scratchpad/v0177/make_im_suits.js --only <ids>`, then `make_im_battle_damage.js --only <ids>` and
+`node scratchpad/v01811/era3_icons.js` (blueprints).
+
+| Shown | Suit | Id |
+|---|---|---|
+| Mk XI | Sentinel | `mark_11` |
+| Mk XII | Wraith | `mark_12` |
+| Mk XIII | Starbound | `mark_14` |
+| Mk XIV | Legion Command | `mark_15` |
+| Mk XV | Hulkbuster V2 (built apart) | an id of its own |
+
+Ids never change and are never reused. The Leviathan (`mark_13`) was removed before release (user, 2026-12-25). In an old test world its
+pieces turn into what they were built from and its blueprint into a Blank Blueprint, in an inventory, on a Suit Platform or parked
+(`RetiredLeviathanItem`).
 
 Status: see "Build stages" at the end.
 
@@ -29,9 +50,8 @@ Shared numbers (damage; the Unibeam is per half second, the charged shot per arm
 | Mk VII (best now) | 17 | 19 x2 | 12 x10 | 20 | 17 | 120 |
 | XI Sentinel | 18 | 20 x2 | 12 x10 | 22 | 18 | 180 |
 | XII Wraith | 16 | 19 x2 | 10 x10 | 19 | 16 | 90 |
-| XIII Leviathan | 17 | 20 x2 | 11 x10 | 24 | 17 | 120 |
-| XIV Starbound | 18 | 21 x2 | 12 x10 | 21 | 20 | 110 |
-| XV Legion Command | 20 | 22 x2 | 13 x10 | 23 | 20 | 150 |
+| XIII Starbound | 18 | 21 x2 | 12 x10 | 21 | 20 | 110 |
+| XIV Legion Command | 20 | 22 x2 | 13 x10 | 23 | 20 | 150 |
 
 Compared with: Mk VI to IX (R 13-17, rocket 17-20, Unibeam 13-17) and the Hulkbuster (palm 24, cannon 60, slam 34).
 Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's single hits, which leaves room for Nanotech.
@@ -41,21 +61,29 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Mk IX (now) | 4/9/7/4 | 4.5 | II | 1500 | 1700 | 2.5/s | 25 / 40 |
 | XI | 5/9/8/4 | 5 | II | 2000 | 2200 | 3/s | 22 / 36 |
 | XII | 4/9/7/4 | 4 | I | 1300 | 1900 | 3/s | 28 / 46 |
-| XIII | 4/9/7/4 | 4.5 | I | 1600 | 2000 | 3/s | 22 / 36 (water 24 / 40) |
-| XIV | 4/9/7/4 | 4.5 | I | 1600 | 2100 | 3/s | 30 / 52 |
-| XV | 5/9/8/5 | 5 | II | 1800 | 2400 | 3.5/s | 28 / 46 |
+| XIII | 4/9/7/4 | 4.5 | I | 1600 | 2100 | 3/s | 30 / 52 |
+| XIV | 5/9/8/5 | 5 | II | 1800 | 2400 | 3.5/s | 28 / 46 |
 
 ## Mk XI Sentinel
 
 | Key | Move | Does | Dmg | Energy | CD |
 |---|---|---|---|---|---|
-| G | Bulwark Bash | Shield arm smash, reach 6, big shove, Slowness II 2 s | 26 | 14 | 3 s |
+| G | Bulwark Bash | Shield arm smash, reach 6, big shove, Slowness II 2 s | 26 | 30 | 3 s |
 | Shift+G | Guardian's Challenge | Pulse, radius 10. Every enemy hit attacks YOU for 8 s and you take 30% less damage meanwhile | 16 | 25 | 16 s |
-| X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 18 | 6 s |
+| X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 45 | 6 s |
 | Shift+X | Guardian Leap | Jet to the friend you look at (30 blocks), or where you look. Lands with a shockwave (radius 4). You and friends there get 4 bonus hearts for 8 s | 18 | 22 | 10 s |
-| C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 60 | 45 s |
+| C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 220 | 45 s |
 
-- Wheel: Energy Shield, Wrist Lasers 8, Shoulder Rockets 10 x4, Pressure Burst 16, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Energy Shield | 180 HP bubble | - | 20 + 10/s + 0.5 per damage stopped | 12 s if broken |
+| Barrier Wall | 7 x 4, 3 blocks ahead, 12 s, 260 HP. Stops enemy shots and enemies; friends shoot and walk through. Pushing wears it: 3/s an enemy, 20/s a boss | - | 120 | 18 s |
+| Barrier Disc | Thrown, up to 6 enemies, bounces within 10, comes back | 14 | 60 | 8 s |
+| Barrier Cage | One enemy (24 blocks), 5 s, 1.25 s for a boss. Its own blows hit the cage (150 HP) | - | 110 | 20 s |
+| Guardian Link | Barrier on the friend you look at (30) or yourself, 100 HP, 10 s, one at a time | - | 90 | 20 s |
+
+- Also on the wheel (10 in all): Wrist Lasers 8, Shoulder Rockets 10 x4, Shoulder Miniguns 3, Pressure Burst 16, Power Tap.
+- Every barrier used without a break empties the 2,200 reactor in about a minute (a test holds that between 45 and 75 s).
 - Passive, Guard Plating: hits from in front do 20% less.
 - Weakness: thin back. Hits from behind do 20% more. Slowest flyer of the five.
 - **Sentry job, guards the base:** Stay radius 24 (others 20). Repulsor 18 every 1.5 s, rockets 10 x4 every 5 s. Raises a dome
@@ -71,29 +99,19 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Full Cloak | Toggle. Suit and wearer vanish, silent flight, mobs forget you. Attacking breaks it for 3 s | - | 4/s | 3 s |
 | C | Ghost Net | Marks up to 8 enemies within 40 through walls, 15 s. Marked take 15% more from you and your squad | - | 20 | 14 s |
 
-- Wheel: Wrist Lasers 7, Shoulder Rockets 9 x4, Tractor Beam, Power Tap, Searchlight, Energy Shield.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Smoke Veil | Radius 5, 8 s, aimed (16). Blinds and slows enemies in it; mobs lose you and friends inside unless within 2.5 | - | 20 | 16 s |
+| Shock Darts | 5 seeking darts (28), each then shocks 3 times over 3 s and holds | 4 + 3 x 1.5 | 16 | 6 s |
+| Decoy Drone | Projects a walking image 8 s, then blows, radius 4 | 22 | 22 | 16 s |
+
+- Also on the wheel (10 in all): Blades, Wrist Lasers 7, Shoulder Rockets 9 x4, Pressure Burst 14, Tractor Beam, Power Tap, Energy Shield 90.
 - Passive: first hit out of cloak x1.6 (Mk V is x2 of much smaller hits). No sculk, no footsteps, no jet sound.
 - Weakness: lowest integrity; water or rain shows its outline while cloaked.
 - **Sentry job, scouts:** invisible. Marks enemies within 48 through walls, only you and your squad see it. Shoots (15, silent) only
   in Defense or when something hits you.
 
-## Mk XIII Leviathan
-
-| Key | Move | Does | Dmg | Energy | CD |
-|---|---|---|---|---|---|
-| G | Hydro Claw | Grab and crush, reach 6. x1.25 in water | 26 | 14 | 3 s |
-| Shift+G | **Tidal Wall** (signature) | A wall of water 9 wide rolls 20 blocks and carries every enemy with it. No water blocks stay | 38 | 50 | 40 s |
-| X | Riptide Surge | Rush 20 blocks in water, 10 on land, pulling enemies along | 18 | 14 | 4 s |
-| Shift+X | Undertow | Hook a target within 24. In water: dragged 12 blocks down. On land: slammed down | 24 | 20 | 9 s |
-| C | Deep Sonar | Shows every creature within 48 for 12 s; enemies in water are stunned 2 s | 8 | 18 | 12 s |
-
-- Wheel: Torpedo Fan (4 homing, 14 each, full speed underwater, 8 s), Wrist Lasers 7, Pressure Burst 15, Tractor Beam, Power Tap, Searchlight, Energy Shield.
-- Passive: clear sight and full-speed mining underwater; repairs 10 integrity/s in water.
-- Weakness: lightning does 50% more. On dry land for 5 minutes, energy regen halves until it touches water.
-- **Sentry job, patrols water:** swims a 24-block circle round its post. Drags enemies in water under (8 a second). Torpedo 16 every
-  3 s. On land it stands guard with a repulsor (17).
-
-## Mk XIV Starbound
+## Mk XIII Starbound
 
 | Key | Move | Does | Dmg | Energy | CD |
 |---|---|---|---|---|---|
@@ -103,13 +121,19 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Slingshot Point | Press to leave a point, press again within 30 s (100 blocks) to snap back | - | 20 | 15 s |
 | C | Star Mark | Marks a target (64 blocks) 12 s. It takes 15% more from you, and your Starbound sentry fires at it | - | 12 | 6 s |
 
-- Wheel: Energy Shield, Wrist Lasers 9, Shoulder Rockets 10 x4, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Gravity Well | Aimed (28), pulls within 8 for 4 s, then collapses. Bosses are hurt, not pulled | 3 per 0.5 s, then 16 | 35 | 16 s |
+| Solar Flare | Radius 9, fire 4 s, blind 3 s. x1.5 in daylight under open sky | 22 | 30 | 12 s |
+| Meteor Shot | Grows over 30 blocks, radius 2.5 to 4.5, sets fire, breaks no blocks | 20 to 40 | 28 | 9 s |
+
+- Also on the wheel (10 in all): Wrist Lasers 9, Shoulder Rockets 10 x4, Shoulder Miniguns 3.5, Pressure Burst 16, Tractor Beam, Power Tap, Energy Shield 110.
 - Passive: safe in space, no height limit, energy regen x2 under open daylight sky.
 - Weakness: under a roof no Orbital Lance, and its regen drops to half.
 - **Sentry job, high watch:** hovers 16 blocks above its post (lower under a roof). Laser 22 every 2 s, range 48, at what you marked
   first, then what attacks you or comes near the post.
 
-## Mk XV Legion Command
+## Mk XIV Legion Command
 
 | Key | Move | Does | Dmg | Energy | CD |
 |---|---|---|---|---|---|
@@ -119,11 +143,16 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | Shift+X | Trade Places | Swap with the suit you look at (or the nearest) within 64 | - | 20 | 8 s |
 | C | Order | On an enemy: attack it. On the ground: go there and hold. On yourself (look up): regroup | - | 5 | 1 s |
 
-- Wheel: Energy Shield, Wrist Lasers 10, Shoulder Rockets 12 x4, Shoulder Miniguns, Pressure Burst 17, Tractor Beam, Power Tap, Searchlight.
+| Wheel weapon | Does | Dmg | Energy | CD |
+|---|---|---|---|---|
+| Drone Swarm | 6 drones, 12 s, nearest enemy within 16, 4 shots a second | 3 a shot | 40 | 26 s |
+| Airstrike | 14-block line (48 away), 8 blasts, at most 2 on one enemy. The nearest parked suit flies it (2% of its charge) and goes back to its spot; with none out, two drones | 16 a blast | 45 | 24 s |
+
+- Also on the wheel (10 in all): Blades, Wrist Lasers 10, Shoulder Rockets 12 x4, Shoulder Miniguns 4, Pressure Burst 17, Tractor Beam, Power Tap, Energy Shield 150.
 - Passive, Command Link: your commanded suits do 25% more damage and use half the energy within 48 blocks.
 - Weakness: costs 2 energy/s per commanded suit. Weakest armour bonus of its class when alone (no passive).
 - **Sentry job, field commander:** fights beside you (repulsor 20 every 1.5 s) and commands up to 3 parked suits within 48.
-- **Which suits can join:** any Mk VI, VII, VIII, IX, XI, XII, XIII, XIV standing in Sentry Mode, powered, in a loaded chunk, yours.
+- **Which suits can join:** any Mk VI, VII, VIII, IX, XI, XII, XIII standing in Sentry Mode, powered, in a loaded chunk, yours.
   Nearest three. Never a second Legion. It never loads chunks and never commands other players' suits.
 
 ## Sentry Mode rules (all five)
@@ -150,17 +179,17 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 
 ## Recipes and unlock order
 
-- Unlock: after the Hulkbuster I, in order XI, XII, XIII, XIV, XV. Each needs the whole suit before it, like today.
+- Unlock: after the Hulkbuster I, in order XI, XII, XIII, XIV (then XV, the Hulkbuster V2). Each needs the whole suit before it, like today.
 - **Arc Reactor Mk3** (Fabricator): 1 Advanced Arc Reactor, 1 Netherite Ingot, 2 Titanium-Gold Plate, 1 Stark Circuit.
 - **AI Core** (Fabricator): 1 Suit Computer, 1 Targeting Module, 1 Echo Shard, 2 Amethyst Shard.
 - Every suit: helmet takes an AI Core, chest an Arc Reactor Mk3, plus a signature part in all four pieces:
-  XI Hydraulic Frame, XII Stealth Coating, XIII Pressure Hull, XIV Thermal Shielding.
-- XV: an AI Core in every piece, a Nether Star in the chest.
+  XI Hydraulic Frame, XII Stealth Coating, XIII Thermal Shielding.
+- XIV: an AI Core in every piece, a Nether Star in the chest.
 
 ## Build stages
 
 1. Shared base, C call, Sentry rules, Mk XI Sentinel.
-2. Mk XII Wraith. 3. Mk XIII Leviathan. 4. Mk XIV Starbound. 5. Mk XV Legion Command.
+2. Mk XII Wraith. 3. Mk XIII Starbound. 4. Mk XIV Legion Command. 5. Mk XV Hulkbuster V2 (its own session).
 6. Real looks, one suit at a time.
 
 Held back from public builds by `ReleaseGate.SENTRY_AGE`; on in any install with `projecthero-preview.txt`.
@@ -180,16 +209,15 @@ suits and moves don't change.
 - Adding the next suit: a `Def` in `EraThree.SUITS`, an `ArmourySpec` row, a moves class with `EraThreeCommon.registerC`, its kit in `IronManComicKit`, its recipes, the
   mark in `scratchpad/im_era3/assets.js` and its text in `scratchpad/im_era3/lang.js`.
 
-## Build notes: Mk XII to XV (v0.18.11)
+## Build notes: Mk XII to XIV (v0.18.11)
 
-All four are in, on the Mk VI look with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. Numbers are the constants at the top of each class.
+All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. Numbers are the constants at the top of each class.
 
 - **C call without Stark Gear is Era III only** (user, 2026-12-25: "New suits only"). Mk VI to IX keep needing Micro-Repeaters.
 - **Mk XII Wraith** (`EraThreeWraith`): a parked one is invisible; its owner and squad see a ghost of it. In Stay and Follow it only shoots what hit its owner.
-- **Mk XIII Leviathan** (`EraThreeLeviathan`, `TidalWallEntity`, `HydroTorpedoEntity`): the Tidal Wall leaves no water. In Stay it circles its post only while there is water there.
-- **Mk XIV Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): no height limit and hazard immune, like the Mk VIII. The lance stops at a roof's edge.
+- **Mk XIII Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): no height limit and hazard immune, like the Mk VIII. The lance stops at a roof's edge.
   The parked suit comes down while its owner stands within 4 blocks of its post, so it can be used. Unmarked enemies are shot within 24 blocks of the post.
-- **Mk XV Legion Command** (`EraThreeLegion`): the order lives on each suit (`IronManSentryEntity.command`), is never saved, and overrides its own mode.
+- **Mk XIV Legion Command** (`EraThreeLegion`): the order lives on each suit (`IronManSentryEntity.command`), is never saved, and overrides its own mode.
   - Look up + C gathers the suits; a second time sends them back to their posts. Changing a suit's mode by hand also ends its order.
   - An ordered attack ends in a regroup. The ones Commander's Blow or a parked Legion start last 10 s at most, then the suit goes back to what it did.
   - A suit over 72 blocks from its commander drops out. A regrouping one catches up instead.

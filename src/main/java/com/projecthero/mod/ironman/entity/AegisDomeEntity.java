@@ -58,7 +58,7 @@ public class AegisDomeEntity extends Entity {
 	/** Before the suits' own damage rules, so a hit the dome takes costs the wearer no integrity either. */
 	public static void initialize() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(DOME_PHASE, Event.DEFAULT_PHASE);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(DOME_PHASE, (victim, source, amount) -> !absorb(victim, source, amount));
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(DOME_PHASE, (victim, source, amount) -> !absorb(victim, source, amount) && !BarrierEntity.absorb(victim, source, amount));
 	}
 
 	public static AegisDomeEntity raise(ServerPlayer owner, Vec3 at, float radius, float hp, int ticks) {
@@ -134,6 +134,7 @@ public class AegisDomeEntity extends Entity {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.1);
 		IronManSounds.play(this, IronManSounds.SHIELD_DEFLECT, 0.7f, 1.0f);
 		if (hp <= 0f) {
+			BarrierEntity.shatter(level, position(), 0f, radius(), 0f, false);
 			drop();
 		}
 	}

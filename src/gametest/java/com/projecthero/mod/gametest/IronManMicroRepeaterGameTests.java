@@ -199,7 +199,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 	public void repeatersCallMarkSixAndLaterOnly(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
 		wearRepeaters(p);
-		for (String id : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_11", "mark_12", "mark_13", "mark_14", "mark_15" }) {
+		for (String id : new String[] { "mark_2", "mark_6", "mark_vii", "mark_9", "mark_11", "mark_12", "mark_14", "mark_15" }) {
 			h.assertTrue(IronManSuits.byId(id) != null, "suit exists: " + id);
 			h.assertTrue(StarkGear.canCall(p, id), "the repeaters call " + id);
 		}

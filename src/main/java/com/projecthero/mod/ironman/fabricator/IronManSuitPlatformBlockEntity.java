@@ -127,6 +127,12 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 		if (be.owner == null) {
 			be.tryAdoptOwner(serverLevel);
 		}
+		if (com.projecthero.mod.ironman.item.RetiredLeviathanItem.isRetired(be.pieces.toArray(ItemStack[]::new))) { // v0.18.11: a racked Leviathan from an old world
+			com.projecthero.mod.ironman.item.RetiredLeviathanItem.handOver(serverLevel, pos.getCenter().add(0, 1.0, 0), null, new java.util.ArrayList<>(be.pieces));
+			be.pieces.clear();
+			be.setChanged();
+			level.sendBlockUpdated(pos, state, state, 3);
+		}
 
 		float intake = be.intakeAge(0f); // v0.17.7 (user): the arms racking an attache case
 		if (intake >= 0f) {

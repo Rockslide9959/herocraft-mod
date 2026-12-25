@@ -848,7 +848,7 @@ public final class IronManHud {
 		boolean aLit = aV && (com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_LASERS.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.lasersSynced(state, suitId)
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_MINIGUNS.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.minigunSynced(state, suitId) > 0L
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_SHIELD.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.shieldUpSynced(state, suitId)
-				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES.equals(aPick) && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOutSynced(state)
+				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_BLADES.equals(aPick) && (com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.moduleOutSynced(state) || player.getAttachedOrElse(ModAttachments.IRON_MAN_BLADES, false))
 				|| com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_POWER_TAP.equals(aPick) && com.projecthero.mod.ironman.ability.era1.IronManArmoury.tapSynced(state, suitId) > 0L)
 				|| armoury && o + 1 == 1 && com.projecthero.mod.ironman.ability.era1.IronManArmoury.chargeSynced(state, suitId) > 0L
 				|| armoury && o + 1 == 4 && shift && com.projecthero.mod.ironman.ability.era1.IronManArmoury.unibeamChargeSynced(state, suitId) > 0L;

@@ -145,6 +145,7 @@ public final class IronManArmoury {
 		long wheelDownAt = -1L;
 		boolean wheelOpened;
 		boolean lasers;
+		boolean blades; // v0.18.11: the Mk XII's and Mk XIV's (the Mk VII keeps its own module)
 		long lasersStart;
 		// the shoulder miniguns (Mk 7)
 		boolean minigun;
@@ -871,7 +872,9 @@ public final class IronManArmoury {
 			case ArmourySpec.W_OIL -> EraOneMk3Moves.oilKey(p, false);
 			case ArmourySpec.W_TRACTOR -> EraOneMk4Moves.tractorThrow(p, 0.0);
 			case ArmourySpec.W_BLADES -> {
-				if (EraOneMk7Moves.moduleOut(p)) {
+				if (!EraOneMk7Moves.SUIT.equals(spec.suit())) {
+					bladesIn(p, s, true);
+				} else if (EraOneMk7Moves.moduleOut(p)) {
 					EraOneMk7Moves.moduleKey(p, suit(spec));
 				}
 			}
@@ -971,13 +974,6 @@ public final class IronManArmoury {
 					IronManEraOne.payAmount(p, suit, ArmourySpec.ROCKETLET_ENERGY);
 				}
 			}
-			case ArmourySpec.W_TORPEDOES -> { // v0.18.11 Mk XIII
-				if (pressed && ready(p, spec, w) && IronManEraOne.canPayAmount(p, suit, EraThreeLeviathan.FAN_ENERGY)) {
-					EraThreeLeviathan.torpedoFan(p, spec.rocketletDamage());
-					cooldown(p, spec, w, EraThreeLeviathan.FAN_COOLDOWN_TICKS);
-					IronManEraOne.payAmount(p, suit, EraThreeLeviathan.FAN_ENERGY);
-				}
-			}
 			case ArmourySpec.W_PRESSOR -> {
 				if (pressed && ready(p, spec, w) && IronManEraOne.canPayAmount(p, suit, ArmourySpec.PRESSOR_ENERGY)) {
 					pressureBurst(p, spec);
@@ -986,7 +982,15 @@ public final class IronManArmoury {
 				}
 			}
 			case ArmourySpec.W_BLADES -> {
-				if (pressed) {
+				if (pressed && !EraOneMk7Moves.SUIT.equals(spec.suit())) { // v0.18.11: the Mk XII and Mk XIV, without the Mk VII's module
+					if (s.blades) {
+						bladesIn(p, s, true);
+					} else if (IronManEraOne.canPayAmount(p, suit, ArmourySpec.BLADES_DEPLOY_ENERGY)) {
+						s.blades = true;
+						com.projecthero.mod.ironman.ability.IronManCenturionBlades.deploy(p);
+						IronManEraOne.payAmount(p, suit, ArmourySpec.BLADES_DEPLOY_ENERGY);
+					}
+				} else if (pressed) {
 					boolean wasOut = EraOneMk7Moves.moduleOut(p);
 					if (wasOut || IronManEraOne.canPayAmount(p, suit, ArmourySpec.BLADES_DEPLOY_ENERGY)) {
 						EraOneMk7Moves.state(p).module = EraOneMk7Moves.MODULE_BLADES;
@@ -997,8 +1001,26 @@ public final class IronManArmoury {
 				}
 			}
 			default -> {
+				EraThreeArsenal.Weapon own = EraThreeArsenal.of(w); // v0.18.11: the Sentry Age suits' own weapons
+				if (own != null && pressed && ready(p, spec, w) && IronManEraOne.canPayAmount(p, suit, own.energy()) && own.fire().test(p)) {
+					cooldown(p, spec, w, own.cooldown());
+					IronManEraOne.payAmount(p, suit, own.energy());
+				}
 			}
 		}
+	}
+
+	private static void bladesIn(ServerPlayer p, S s, boolean announce) {
+		if (s.blades) {
+			s.blades = false;
+			com.projecthero.mod.ironman.ability.IronManCenturionBlades.retract(p, announce);
+		}
+	}
+
+	/** v0.18.11: are the blades of a suit other than the Mk VII out ({@code IronManBlade} keeps them out while they are)? */
+	public static boolean bladesOut(ServerPlayer p) {
+		S s = peek(p);
+		return s != null && s.blades;
 	}
 
 	/** Shift + tap V: the equipped weapon's second use (Magnetism pull, the Pressure Burst barrage, the Blade Whirl); else a hint. */
@@ -1164,6 +1186,7 @@ public final class IronManArmoury {
 
 	/** One round from a shoulder: a hitscan tracer with spread, {@link ArmourySpec#MINIGUN_DAMAGE} to the first thing on it. Public for the tests. */
 	public static LivingEntity minigunRound(ServerPlayer p, boolean left) {
+		ArmourySpec.Spec worn = ArmourySpec.of(com.projecthero.mod.ironman.IronManArmor.wornSuitId(p));
 		Vec3 from = minigunMuzzle(p, left);
 		Vec3 dir = IronManTargeting.aim(p, from, p.getLookAngle(), ArmourySpec.MINIGUN_RANGE).normalize();
 		double r = Math.toRadians(ArmourySpec.MINIGUN_SPREAD_DEG);
@@ -1175,7 +1198,7 @@ public final class IronManArmoury {
 		LivingEntity e = hits.isEmpty() ? null : hits.get(0);
 		if (e != null) {
 			end = EraOneMk34Access.centre(e);
-			EraOneMk34Access.hit(p, e, ArmourySpec.MINIGUN_DAMAGE);
+			EraOneMk34Access.hit(p, e, worn == null ? ArmourySpec.MINIGUN_DAMAGE : worn.minigunDamage());
 			level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 3, 0.1, 0.1, 0.1, 0.05);
 		} else {
 			level.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 1, 0.05, 0.05, 0.05, 0.0);
@@ -1397,10 +1420,10 @@ public final class IronManArmoury {
 			say(p, "shield_broken", String.format(Locale.ROOT, "%.1f", (s.shieldBrokenUntil - now) / 20f));
 			return;
 		}
-		if (!IronManEraOne.canPayAmount(p, suit(spec), ArmourySpec.SHIELD_RAISE_ENERGY)) {
+		if (!IronManEraOne.canPayAmount(p, suit(spec), ArmourySpec.shieldRaiseEnergy(spec.suit()))) {
 			return;
 		}
-		IronManEraOne.payAmount(p, suit(spec), ArmourySpec.SHIELD_RAISE_ENERGY);
+		IronManEraOne.payAmount(p, suit(spec), ArmourySpec.shieldRaiseEnergy(spec.suit()));
 		shieldHp(spec, s);
 		s.shieldUp = true;
 		syncKey(p, spec.suit(), SHIELD_UP_KEY, Long.MAX_VALUE);
@@ -1431,6 +1454,10 @@ public final class IronManArmoury {
 		}
 		long now = p.level().getGameTime();
 		s.shieldHitAt = now;
+		if (EraThreeSentinel.SUIT.equals(spec.suit())) { // v0.18.11 (user): what its barrier stops costs power too
+			float stopped = Math.min(amount, shieldHp(spec, s));
+			IronManEnergy.setEnergy(p, spec.suit(), Math.max(0f, IronManEnergy.energy(p, spec.suit()) - stopped * EraThreeBarriers.SHIELD_ENERGY_PER_DAMAGE));
+		}
 		setShieldHp(p, spec, s, shieldHp(spec, s) - amount);
 		ForceBubble.absorb(p, source, shieldStyle(spec.suit()), e -> false);
 		if (s.shieldHp <= 0f) {
@@ -1460,7 +1487,8 @@ public final class IronManArmoury {
 		if (!s.shieldUp) {
 			return;
 		}
-		if (!IronManEraOne.drainTick(p, suit(spec), ArmourySpec.W_SHIELD)) {
+		float extra = ArmourySpec.shieldEnergyPerSecond(spec.suit()) - ArmourySpec.SHIELD_ENERGY_PER_SECOND;
+		if (!IronManEraOne.drainTick(p, suit(spec), ArmourySpec.W_SHIELD) || extra > 0f && !IronManEnergy.drainRunning(p, spec.suit(), extra / 20f)) {
 			dropShield(p, spec, s, true);
 			return;
 		}
@@ -1594,6 +1622,9 @@ public final class IronManArmoury {
 		tickVent(p, spec, s, now);
 		tickWheel(p, spec, s, now);
 		tickShield(p, spec, s, now);
+		if (s.blades && (!IronManEraOne.drainTick(p, suit(spec), ArmourySpec.W_BLADES) || !com.projecthero.mod.ironman.IronManBlade.active(p))) {
+			bladesIn(p, s, true);
+		}
 		tickTap(p, spec, s, now);
 		if (spec.has(ArmourySpec.W_OIL) && !EraOneMk3Moves.SUIT.equals(spec.suit())) {
 			// the Mk III ticks its own reserve; every other suit with the Oil Slick ticks the same one here
@@ -1625,6 +1656,7 @@ public final class IronManArmoury {
 		stopLasers(p, spec, s);
 		stopMinigun(p, spec, s);
 		dropShield(p, spec, s, false);
+		bladesIn(p, s, false);
 		if (s.tapStart != 0L && !p.isAlive()) {
 			endTap(p, spec, s, false);
 		}

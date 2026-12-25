@@ -32,8 +32,9 @@ public final class IronManMk7Client {
 		}
 		boolean suited = EraOneMk7Moves.wearing(p);
 		// ---- right-click with a module out
-		boolean want = suited && mc.screen == null && mc.options.keyUse.isDown()
-				&& EraOneMk7Moves.moduleOutSynced(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null));
+		boolean blades = !suited && CenturionBladeLayer.wearing(p) && p.getAttachedOrElse(ModAttachments.IRON_MAN_BLADES, false); // v0.18.11: the Mk XII's and Mk XIV's
+		boolean want = mc.screen == null && mc.options.keyUse.isDown()
+				&& (blades || suited && EraOneMk7Moves.moduleOutSynced(p.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null)));
 		if (want != useSent && ClientPlayNetworking.canSend(CenturionActionPayload.TYPE)) {
 			useSent = want;
 			ClientPlayNetworking.send(new CenturionActionPayload(want ? CenturionActionPayload.Action.USE_DOWN : CenturionActionPayload.Action.USE_UP));
