@@ -806,6 +806,10 @@ window, so it can never hide a piece equipped some other way later.
   * **Parts in the pit:** pieces whose real stacks are in the floor are drawn by an armour stand (`be.pitStand`, client only) at the wearer's
     place with `IronManPlates.stand = IronManGantryPlates.standing`, i.e. the same choreography, so nothing jumps when the stack moves onto him.
     `GantryTimeline.carry` never returns null now; `stowed` = on its tray (`TRAYS`, `PARK`). The arm rings and sleeves stand there too.
+  * **Helmet crowns** (all wearers, not just the gantry): on Mk III, IV, VI, VII, IX, XI and XII the skin paints the middle of the hat layer's top
+    but nothing round its upper edge, so it hung half a pixel over the head as loose dashes. `scratchpad/v01811/lay_crown.js` moves that paint
+    onto the head's own top (suit, lights and battle damage); both texture generators run it.
+  * **Sounds:** each fires on one exact tick, within a tick of its movement (measured); the panels' clunk is 0.6, as the old floor.
 * **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
   * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
     own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the
