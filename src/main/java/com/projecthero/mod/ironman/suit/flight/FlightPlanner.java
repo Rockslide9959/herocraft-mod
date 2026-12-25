@@ -63,6 +63,9 @@ final class FlightPlanner {
 		long until;
 		/** What the look before this one has explored already. */
 		PathSearch from;
+		/** How much land that one knew, and what more it wanted. */
+		int had;
+		java.util.Set<Long> wanted = java.util.Set.of();
 		/** Land it would like as well, but doesn't wait for. */
 		LongArrayList ahead = new LongArrayList();
 		boolean toPlayer;
@@ -122,6 +125,13 @@ final class FlightPlanner {
 	private Vec3 lastSeen;
 	private final Long2IntOpenHashMap tried = new Long2IntOpenHashMap();
 	private int fruitless;
+	/** Under a roof: a long look found no way that brings the parts nearer, so they feel their way from dead end to dead end until this near. */
+	private double lost = -1;
+	/** The player's side was asked from here already (and goes on for ever too). */
+	private boolean askedNear;
+	/** Under a roof the parts only set off along an unfinished way that ends this much nearer. */
+	private static final double GAIN = 24;
+	private static final int DEEPER = 40, DEEP_NODES = 6_000_000;
 
 	// counters for the trials
 	int searches, replans;
@@ -172,6 +182,8 @@ final class FlightPlanner {
 		if (lastSeen != null && lastSeen.distanceTo(now) > 12) {
 			epoch++; // gone in a blink (a pearl, a command): their steps no longer lead to them
 			crumbs.clear();
+			lost = -1;
+			askedNear = false;
 			crumbs.add(now);
 			goal = Goal.NONE;
 			gather = null;
@@ -395,7 +407,7 @@ final class FlightPlanner {
 					}
 				}
 			}
-			if (ring == 0 && more.isEmpty() && j.stage == WIDE) {
+			if (ring == 0 && more.isEmpty() && j.stage == WIDE && !(j.rq.keepLimit && j.rq.kept != null)) {
 				return false;
 			}
 		}
@@ -411,6 +423,8 @@ final class FlightPlanner {
 		g.toPlayer = j.toPlayer;
 		g.round = j.round + 1;
 		g.from = j.rq.kept;
+		g.had = j.snap.size();
+		g.wanted = j.rq.wanted;
 		g.until = now + 160;
 		g.todo = new LongArrayList(more);
 		// and what lies round it: the cave most likely goes on there, and land takes long to be made
@@ -518,14 +532,25 @@ final class FlightPlanner {
 		rq.wanted = new java.util.HashSet<>();
 		rq.keep = g.kind != Kind.BREACH;
 		rq.from = g.from;
+		if (g.from != null && g.snap.size() == g.had) {
+			rq.sameLand = true;
+			rq.wanted.addAll(g.wanted);
+		}
 		rq.maxNodes = pocket ? NODES[0] : nodes(g.stage);
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {
 			rq.starts = cells(g.snap, t);
 			Vec3 to = g.toPlayer ? me : goalPts.get(0);
 			target(rq, g.snap, to);
-			if (roof) {
+			if (roof && lost >= 0) {
 				rq.tried = c -> tried.get(c) * 40.0;
+			}
+			if (roof && lost < 0 && goal == Goal.OPEN && !pocket) {
+				rq.keepLimit = true;
+				if (g.round > 0) {
+					rq.maxNodes = DEEP_NODES;
+					rq.maxNanos = NANOS[0];
+				}
 			}
 		} else {
 			rq.starts = cells(g.snap, me);
@@ -776,6 +801,27 @@ final class FlightPlanner {
 					return;
 				}
 				long[] p = r.path();
+				if (roof && goal == Goal.OPEN) {
+					// an unfinished way is only worth flying when it ends nearer to them; else look on from here until one does.
+					// (Going to the nearest dead end each time is how a suit flies back and forth in front of a wall for ever.)
+					double from = toTarget(j, p[0]), to = toTarget(j, p[p.length - 1]);
+					if (lost >= 0 && to < lost - GAIN) {
+						lost = -1;
+						tried.clear();
+					} else if (lost < 0 && from - to < Math.min(GAIN, from * 0.3)) {
+						if (!askedNear && from < 150) {
+							askedNear = true; // this near, look from their side first: a closed place shows at once there
+							goal = Goal.NONE;
+							return;
+						}
+						if (j.round < DEEPER && r.nodes() < DEEP_NODES && grow(j, now, Vec3.ZERO)) {
+							return;
+						}
+						lost = from;
+					} else {
+						askedNear = false;
+					}
+				}
 				int n = r.status() == PathSearch.Status.EDGE ? p.length : Math.max(1, p.length - 2);
 				append(j.snap, p, n);
 				for (int i = 0; i < n; i += 6) {
@@ -803,6 +849,11 @@ final class FlightPlanner {
 				}
 			}
 		}
+	}
+
+	private static double toTarget(Job j, long c) {
+		double x = FlightGrid.x(c) - j.rq.tx, y = FlightGrid.y(c) - j.rq.ty, z = FlightGrid.z(c) - j.rq.tz;
+		return Math.sqrt(x * x + y * y + z * z);
 	}
 
 	private static int info(WorldSnapshot s, long c) {
