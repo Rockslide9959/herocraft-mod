@@ -133,8 +133,8 @@ public final class IronManFoldingHelmetClient {
 			return false;
 		}
 		float f = IronManAssemblyClient.lift(p, partial);
-		if (f <= 0f || IronManPlates.of(p, partial) != null) {
-			return false; // shut, or a suit-up is moving the helmet's plates itself
+		if (f <= 0f || IronManPlates.of(p, partial) != null || com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.active(p)) {
+			return false; // shut, or a suit-up is moving the helmet itself
 		}
 		if (f <= IronManFoldingHelmet.STILL) {
 			return "faceplate".equals(bone.getName());
@@ -151,7 +151,7 @@ public final class IronManFoldingHelmetClient {
 		IronManPlates.base(b);
 		RenderUtil.prepMatrixForBone(b, body);
 		pixels(BODY.set(b.last().pose()));
-		float bag = com.projecthero.mod.client.backpack.BackpackLayer.backClearance(p, 2.0f); // a worn backpack: the pack sits on it
+		float bag = com.projecthero.mod.client.backpack.BackpackLayer.backClearance(p, 3.1f); // a worn backpack: the housing sits against it, over its pocket
 		if (bag > 0f) {
 			BODY.translate(0f, 0f, bag);
 		}

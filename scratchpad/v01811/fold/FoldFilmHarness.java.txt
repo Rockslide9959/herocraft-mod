@@ -1,7 +1,7 @@
 // TEMP-HARNESS (v0.18.11 folding helmets). From the worktree root:
 //   node scratchpad/v01811/fold/harness.js install ; write run/fold.flag = "<out dir>\n<job>\n<job>..." ; low_graphics_options.js ; runClient ; harness.js remove
 // Jobs: "film <suit> <angle,angle..>" (slowed game: 120 real frames a game second), "looks <suit>" (stills in every pose),
-// "first <suit>" (first person film). Closes itself; a watchdog halts it after 9 minutes.
+// "first <suit>" (first person film). Closes itself; a watchdog halts it after 12 minutes.
 package com.projecthero.mod.client;
 
 import java.io.File;
@@ -92,7 +92,7 @@ public final class FoldFilmHarness implements ClientModInitializer {
 		});
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(540_000L);
+				Thread.sleep(760_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -334,6 +334,84 @@ public final class FoldFilmHarness implements ClientModInitializer {
 		return t + 94;
 	}
 
+	private static void key(int down) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), GLFW.GLFW_KEY_H, 0, down, 0);
+	}
+
+	private static ServerPlayer mock;
+
+	/** Flying, a backpack, another player, and out of the suit / back in with the helmet folded away. */
+	private static int extra(int t, String suit) {
+		at(t, () -> server(p -> {
+			wear(p, suit);
+			home(p);
+		}));
+		at(t + 1, () -> open(false));
+		at(t + 20, () -> server(p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true)));
+		at(t + 24, () -> open(true));
+		t = still(t + 46, suit, "flying", "side", "backq", "back");
+		at(t, () -> server(p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, false)));
+		at(t + 2, () -> server(p -> {
+			p.getInventory().setItem(5, new ItemStack(com.projecthero.mod.backpack.BackpackMod.LEATHER));
+			System.out.println("[HARNESS] backpack " + com.projecthero.mod.backpack.BackpackMod.equip(p, 5));
+			if (!IronManFaceplate.isOpen(p)) {
+				IronManFaceplate.toggle(p);
+			}
+		}));
+		t = still(t + 28, suit, "backpack", "side", "backq", "above");
+		at(t, () -> server(p -> {
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SquadMate"), false);
+			mock = new ServerPlayer(p.server, p.serverLevel(), cookie.gameProfile(), cookie.clientInformation());
+			var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(conn);
+			p.server.getPlayerList().placeNewPlayer(conn, mock, cookie);
+			mock.setGameMode(GameType.SURVIVAL);
+			TonyStark.grant(mock);
+			mock.teleportTo(p.serverLevel(), base.getX() - 1.2, base.getY(), base.getZ() + 0.5, 180f, 0f);
+			mock.setYHeadRot(180f);
+			mock.setYBodyRot(180f);
+		}));
+		at(t + 6, () -> server(p -> {
+			wear(mock, "mark_15");
+			var worn = new ArrayList<com.mojang.datafixers.util.Pair<EquipmentSlot, ItemStack>>(); // nobody ticks a mock player, so its armour is sent by hand
+			for (EquipmentSlot e : SLOTS) {
+				worn.add(com.mojang.datafixers.util.Pair.of(e, mock.getItemBySlot(e).copy()));
+			}
+			p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(mock.getId(), worn));
+			mock.setYHeadRot(200f);
+		}));
+		at(t + 40, () -> server(p -> System.out.println("[HARNESS] other " + mock.getItemBySlot(EquipmentSlot.HEAD) + " " + IronManFaceplate.toggle(mock))));
+		t += 20;
+		at(t + 29, () -> {
+			camPos = b(-3.4, 2.3, 2.6);
+			camLook = b(-0.7, 1.55, 0);
+			shot(suit + "_other_moving");
+		});
+		at(t + 50, () -> shot(suit + "_other_open"));
+		at(t + 52, () -> server(p -> p.server.getPlayerList().remove(mock)));
+		at(t + 56, () -> {
+			angle("side", 2.6);
+			locked = false;
+			record(suit + "_stepout");
+			key(1);
+		});
+		at(t + 70, () -> key(0));
+		at(t + 130, () -> server(p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity n) {
+					System.out.println("[HARNESS] step in " + n.use(p, false));
+				}
+			}
+		}));
+		at(t + 230, () -> {
+			rec = null;
+			locked = true;
+			shot(suit + "_back_in");
+		});
+		return t + 234;
+	}
+
 	private static int first(int t, String suit) {
 		Minecraft mc = Minecraft.getInstance();
 		at(t, () -> server(p -> {
@@ -404,6 +482,7 @@ public final class FoldFilmHarness implements ClientModInitializer {
 					case "film" -> film(s, a[1], a[2].split(","), 1, 0, 0, "");
 					case "turned" -> film(s, a[1], a[2].split(","), 1, 45, 25, "turned_");
 					case "looks" -> looks(s, a[1]);
+					case "extra" -> extra(s, a[1]);
 					case "first" -> first(s, a[1]);
 					default -> s;
 				};

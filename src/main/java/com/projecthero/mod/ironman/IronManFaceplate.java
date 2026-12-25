@@ -48,8 +48,9 @@ public final class IronManFaceplate {
 		if (!IronManArmor.wearingAnyIronMan(player)) {
 			return false;
 		}
-		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player)) {
-			return false; // v0.18.11: Veronica is still putting the Hulkbuster round them
+		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player)
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(player).active()) {
+			return false; // v0.18.11: a Hulkbuster is still going on round them, or coming off
 		}
 		boolean open = !isOpen(player);
 		if (open && sealed(player)) {
