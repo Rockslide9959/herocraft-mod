@@ -1,5 +1,7 @@
 package com.projecthero.mod.client.ironman;
 
+import com.projecthero.mod.ironman.HulkbusterCallSchedule;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -49,14 +51,51 @@ public final class IronManHulkbusterFirstPerson {
 		renderer.rightTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.RARM];
 		renderer.leftTier = HulkbusterPartRender.tiers(eff)[com.projecthero.mod.ironman.HulkbusterParts.LARM];
 		// v0.17.7 (user-approved moveset): an ejected arm leaves no gauntlet in view
-		boolean rightGone = false; // v0.17.7 (user): a destroyed arm stays on (its damaged texture)
-		boolean leftGone = false;
-		if (!rightGone) {
-			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f, -1.12f + bob, -2.0f - punch * 0.75f, punch);
+		// v0.17.7 (user): a destroyed arm stays on (its damaged texture); v0.18.11: until a replacement is called -- then it drops, and
+		// the new one comes in from its side, twists, locks, and its fist clenches and opens (HulkbusterCallSchedule's clock)
+		if (swap(player, true, partialTick)) {
+			drawArm(poseStack, buffer, packedLight, partialTick, true, 1.18f + sx, -1.12f + bob + sy, -2.0f - punch * 0.75f, punch);
 		}
-		if (!leftGone) {
-			drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f, -1.17f - bob, -2.05f, 0f);
+		if (swap(player, false, partialTick)) {
+			drawArm(poseStack, buffer, packedLight, partialTick, false, -1.18f - sx, -1.17f - bob + sy, -2.05f, 0f);
 		}
+	}
+
+	/** This frame's arm: how far out to its side / up, degrees left to twist, how clenched. */
+	private static float sx, sy, twist, fist;
+
+	/** Work out where the arm of a running replacement is; false = there is none on him now. */
+	private static boolean swap(LocalPlayer player, boolean right, float partialTick) {
+		sx = sy = twist = fist = 0f;
+		int part = right ? com.projecthero.mod.ironman.HulkbusterParts.RARM : com.projecthero.mod.ironman.HulkbusterParts.LARM;
+		boolean gone = (com.projecthero.mod.ironman.HulkbusterParts.missingPieces(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))
+				& 1 << part) != 0;
+		com.projecthero.mod.ironman.entity.HulkbusterPodEntity pod = HulkbusterVeronicaClient.partPod(player);
+		if (pod == null || pod.part() != part) {
+			return !gone;
+		}
+		float t = pod.age(partialTick) - com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH;
+		if (t < 0f) {
+			if (!gone) {
+				return true;
+			}
+			float d = pod.age(partialTick) - HulkbusterCallSchedule.EJECT_AT;
+			sx = 0.03f * d;
+			sy = -0.022f * d * d;
+			twist = 4f * d;
+			return d < 12f;
+		}
+		float in = 1f - Mth.clamp(t / HulkbusterCallSchedule.LIMB_FLIGHT, 0f, 1f), since = t - HulkbusterCallSchedule.LIMB_LOCK;
+		sx = 1.1f * HulkbusterCallSchedule.limbAway(t) + 3.5f * in * in - (since > 0f && since < 4f ? 0.09f * Mth.sin(since / 4f * Mth.PI) : 0f);
+		sy = 0.25f * HulkbusterCallSchedule.limbAway(t) + 0.9f * in * in + 0.3f * HulkbusterCallSchedule.forearmUp(t);
+		twist = HulkbusterCallSchedule.limbTurn(t);
+		fist = HulkbusterCallSchedule.fist(t);
+		if (right) {
+			renderer.rightTier = 0;
+		} else {
+			renderer.leftTier = 0;
+		}
+		return true;
 	}
 
 	private static void drawArm(PoseStack poseStack, MultiBufferSource buffer, int light, float partialTick, boolean right, float x, float y,
@@ -70,6 +109,7 @@ public final class IronManHulkbusterFirstPerson {
 		// lay the forearm along the view, raised: the elbow (model +Y) down and back toward the camera, the fist up and
 		// leading into the screen
 		poseStack.mulPose(Axis.XP.rotationDegrees(118f));
+		poseStack.mulPose(Axis.YP.rotationDegrees(right ? twist : -twist)); // about its own length
 		renderer.side = right;
 		renderer.render(poseStack, ARMS, buffer, null, null, light, partialTick);
 		poseStack.popPose();
@@ -125,6 +165,7 @@ public final class IronManHulkbusterFirstPerson {
 			}
 			// centre the forearm + fist (v0.16.7 player-model rig: x 6..12 px, y 18..27 px) on the origin (drawArm has already laid it along the view)
 			float cx = (side ? -9f : 9f) / 16f;
+			model.getBone(side ? "hand_r" : "hand_l").ifPresent(h -> h.updateScale(1f - 0.12f * fist, 1f - 0.32f * fist, 1f - 0.12f * fist)); // v0.18.11
 			poseStack.translate(cx, -22.5f / 16f, 0f); // GeckoLib mirrors bedrock X, so the right forearm sits at +cx
 		}
 

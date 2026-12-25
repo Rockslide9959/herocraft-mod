@@ -770,6 +770,41 @@ window, so it can never hide a piece equipped some other way later.
 * **H** as Tony Stark on the floor (no Shift; `GantryClient.wantsH`, first branch of the H chain) -> `StarkGantryActionPayload.OPEN`
   -> `StarkGantryMenuPayload`: unsuited, every suit racked on a Suit Platform within 20 blocks of the floor's edge (yours or
   unowned, nearest first); suited, "Remove armour" racked on the platform it came from, else the nearest in range with room.
+* **v0.18.11 -- the film version** (user: "remake the gantry animations to match more what happens in the video"). Replaces every
+  timetable, beat and texel build described for the gantry below and under "v0.17.7 Stark Gantry third arm"; the block, menu,
+  range, swap, cancelling and no-loss rules still hold, and so do the three masts, four hatches and both lifts.
+  * **Timetable:** `gantry.GantryTimeline`, pure functions of (ticks since start, `Plan(mask, dome, up)`), read by the server, the
+    renderer, the plates and the tests. Off is **its own table**, not the reverse. On 172 ticks (Hydro 190): boots + leg shells from
+    40, back / inner frame / arm rings / chest plate from 54, helmet halves + faceplate from 96, fold away 132. Off 156 (Hydro 170):
+    dome, face + helmet 40, rings + chest 56, legs 94, 116 the lift comes down, he steps `STEP` (1 block) forward out of the boots
+    and they sink. In a swap he stays on the lift, the boots sink from under him and the next suit starts at once.
+  * **Stacks:** `Plan.equipTick` / `removeTick(slot, swap)`: a piece is on the body from the tick its first plate shows to the tick its
+    last plate is under the floor (on: feet, legs, chest, head; off: head, chest, legs, feet). The arms carry **the worn piece's own
+    plates**, moved by `GantryTimeline.carry`, so nothing is drawn twice and there is no cargo model.
+  * **Client:** `IronManGantryPlates` (every plate's way, on the suitcase's `IronManPlates` + `IronManInnerFrame`),
+    `StarkGantryRenderer` (which arm does what: `Task`; the rings, bolts, pads). First person holds the arms further round to the
+    front (`armsRound`) so the rings and the closing plates are in view; the rings use the same pose.
+  * **Gotcha:** `IronManGantryBuild` (the texel build) is only used by the other portable forms now; an incomplete set in a gantry
+    also goes through the plates.
+  * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/gantry_*`; harness `scratchpad/v01811/suitup_harness.js`.
+* **v0.18.11 -- the walk-off** (film 2:24-2:36; approved plan). `gantry.WalkOff` + `MODE_WALK` on the centre tile.
+  * **Strip:** `WalkOff.STRIP` = 4 floor tiles in a line from the middle of a side (tiles 3-6 from the centre; 1 and 2 are the gantry's
+    own), 2 blocks of clear air over them. Remove Suit walks when he faces such a line (`StarkGantry.walksOff`), else it runs on the
+    spot; a longer line works, only the first 4 count. Swap is always on the spot.
+  * **Stages:** one per tile, begun when he is `due(s)` along (helmet, sleeves, chest plate, back + frame, leg shells, boots), at
+    least `GAP` 7 ticks apart. Each has its own clock: grip 5, loose 8, under the floor 17, tile shut 23. The arms come out of the
+    tile he has just **left**, so they never stand in his way. The boots clamp him (pace almost 0) for 8 ticks, then stay as he
+    steps out; leaving them (0.5 block, any way) starts the sink.
+  * **Stacks:** slot -> floor in one tick when the last plate is under (`State.off`); racked at the end by the ordinary flush.
+    Stopped early, a part already loose in the arms counts as off, anything else stays worn. The chestplate is one item, so it only
+    counts from the back stage on.
+  * **Ends early:** sneak, a hit (hurt clock or integrity drop), more than 0.95 off the line, more than about 2 tiles back from the
+    furthest one reached, a broken tile, logout, death, dimension, unload. One tile back, or standing still, only waits.
+  * **Pace:** `WalkOff.pace` recomputes one transient modifier so he always walks at 0.038 (about 12 ticks a tile), no jump, no sprint;
+    `releaseStrayFreeze` lifts it if it is ever left behind. His look is free; every client holds the walker's *body* to the strip
+    (`IronManWalkOff.faceAlong`), since plates are carried in the body's frame.
+  * **Client:** `IronManWalkOff` (plates, frame, skin, visor, arm pose), `StarkGantryRenderer.renderWalk`. `clientSequenceOf` returns null
+    for a walk -- use `clientWalkOf`.
 * **Timetable** (v0.17.7: three arms, 176 ticks -- see "v0.17.7 Stark Gantry third arm") `gantry.GantryTimeline`: 200 ticks; lead-in 0-40 (lift +0.5 by 14, hatches 3-15, masts 14-32, unfold 30-40), 30
   ticks per piece (elevator up 0-28%, grip 26-36%, carry 36-75%, **on the body at 75%**: 63 / 93 / 123 / 153), outro = lead-in
   mirrored. Taking off is the same timetable backwards (`frame = 200 - t`; off the body at 47 / 77 / 107 / 137, helmet first).
@@ -2734,6 +2769,25 @@ magnetic tricks, the briefcase fold, recharging from electricity). Every number 
   an unfolding player) and abilities locked (`PortableDeploy.running` includes `EraOneAttache.unfolding`); the armour slots are
   locked (`IronManHandEquip.locked`: `unfolding` + `foldAnimating`) through both the unfold and the fold animation. JEI info page
   (`item.projecthero.stark_attache.jei`); creative tab after the Suit Crate.
+* **v0.18.11 -- the film version** (user: "the suitcase suitups and suitdowns can be changed please and made better according to the
+  video": the Monaco suitcase suit). Replaces every picture described under "Attache animations" below (the texel build, folding
+  faces, chest halves); the triggers, packing, cancelling and locks there still hold.
+  * **Timetable:** `suit/AttacheFilm` (pure numbers, read by the server, the plates, the prop and the tests). Up 78 ticks: case thrown
+    down 2-7, flips open by 12, boots close 15 / 18, bends to the handles 27, chest unit clamps on 38 (the case halves become the
+    shoulders), inner frame out 39-50, reactor flash 50, coloured plates from 51 (chest outward), helmet from behind the neck 61,
+    faceplate 70-74. Down 76, its own staging: face 1, helmet 4, plates open 9 (hands and feet first), frame withdraws 24, chest
+    unit pulled off 36 and set down 46, boots open 45, steps out 49, halves flip shut 56-62, picks it up 66. Pieces go on at
+    boots 14, chest 50, legs 54, helmet 60.
+  * **Plates:** `client/ironman/IronManPlates` cuts the worn armour's own quads into hinged plates with a thickness; a
+    `Choreo` places each one (`AttachePlates` here). `SuperheroArmorRenderer` hands it every quad. Any skin, any damage texture,
+    nothing baked. `IronManInnerFrame` draws the silver skeleton on the player's body parts (texture from
+    `scratchpad/v01811/gen_inner_frame.js`). Both are reusable by other sequences.
+  * **Case, chest unit:** `client/ironman/AttacheFilmProp`; `Mk3AttacheProp` is now only its drawing helpers.
+  * **First person:** `IronManFilmVisor` (the view bends down with him via `mixin.IronManFilmCameraMixin`, arms held up in front so the
+    plates close in view, the helmet's sides and faceplate shut over the screen, the display wakes). The HUD, the highlight and
+    J.A.R.V.I.S. wait for the faceplate (`AttacheFilm.visorOff`). Gotcha: a NaN camera (the clock's last frame) hangs the game in
+    `Frustum.offsetToFullyIncludeCameraCube`; `lean` returns null then.
+  * Films: `docs/screenshots/v0.18.11/ironman_film_suitups/suitcase_*`; harness `scratchpad/v01811/suitup_harness.js`.
 * **Attache animations** (user: "add an animation for the armour folding into the suitcase ... make a 3d model ... an animation
   for the armour folding back onto the players body"). Both ride the Era II portable framework through two VISUAL-ONLY forms,
   `PortableForms.MK3_ATTACHE_UNFOLD` / `MK3_ATTACHE_FOLD` (`registerVisual`: they get pose kinds, so the synced `IronManSuitFx` clock
@@ -4698,6 +4752,8 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
 
 ## v0.17.7 Stark Gantry third arm (user: "add a third arm to the gantry suitup so thats its a bit faster please")
 
+**Superseded in v0.18.11** (see "Stark Gantry": the film version); kept for history.
+
 * **Length**: a full suit **250 -> 176 ticks (12.5 s -> 8.8 s, 30 % shorter)**; the Mk IV Hydro (domed plan) 270 -> 190. Taking a
   suit off and Swap are the same timetable backwards (`GantryTimeline.frame`), so they are 30 % shorter too. Lead-in / outro (40 each),
   `CARRY` 30, `BUILD` 16 and every carry fraction are unchanged; only the beat and who carries what changed.
@@ -4770,6 +4826,19 @@ Supersedes the per-part integrity above. The suit has ONE integrity pool (1000);
   first version -- step-off 24 (walk 14), arrival gap 5, latch 3, unfold 15, visible flight 10 + 0.5 / block in 14..30 -- and the
   fold-flat at the burst is 7 ticks. Everything else from round 2 stays (picker, sentry calls, distance cost, the unseen far travel
   0.45 ticks / block and its ETA). A suit next to you is about 5-6 s again.
+
+### v0.18.11 -- a replacement limb docks like Veronica's (approved from the film sheet, 6:56-7:12)
+
+Arms and legs only; the head and torso keep the unfolding build. The clock is `HulkbusterCallSchedule` (`LIMB_*`, `FIST_*`, `STAMP*`),
+counted from `PART_LAUNCH`; **the old one still goes at `EJECT_AT`, `partDone`, pod charges and integrity are unchanged.**
+* What is left of the old limb lets go and drops beside him (`HulkbusterDebrisEntity.spawn`: little speed, sparks, no explosion).
+* The new one flies in whole and full-size (0-16), stops 0.85 block off its socket, turns 130 degrees (a leg 60) while it closes in (16-24), rams
+  home with a clank and sparks (28), then the forearm comes up, the fist clenches (33) and opens (37), down by 43. A leg lifts and
+  stamps (38, dust on the ground).
+* Client only: `HulkbusterBuildClient.renderLimbBone` moves the bones' own plates in world axes about the socket noted from the arm /
+  thigh bone that frame, so it follows whatever clip plays. `part_dock` starts at launch + 4 for a limb: its clamp is tick 24.
+* First person (`IronManHulkbusterFirstPerson.swap`): the old arm drops out of view, the new one follows the same clock.
+* Test `aNewLimbTwistsHomeAndIsStillWhenThePodIsDone`.
 
 ## v0.17.7 -- the unified Iron Man kit (Mk 2, 3, 6, 7, 8, 9) (user)
 
@@ -5111,7 +5180,7 @@ the top right of the Stark Gear screen, wrapped tooltip `screen.projecthero.star
 every pose is written once with elbow / knee flex. Bent hands the flex to `JointedLimbs` (the shared mitred elbow / knee renderer --
 skin, sleeves and armour all bend). Straight folds it into the shoulder / hip angle (55% of an elbow, 50% of a knee) so the hand / foot
 lands about where the bent limb puts it, lifts the boot leg straight, and takes a dip with a straight-legged splay instead of bent
-knees.
+knees (that splay is gone since v0.18.11, see below).
 
 **MK42 fold / unfold** (`MicroRepeaterClient.foldPlan` / `folded`, replaces the plates growing out of an edge): each plate gets hinges
 and a segment slide. *Folded* (flying, and at the burst off the standing suit): every side face of the part is swung 90 degrees flat
@@ -5184,3 +5253,35 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
 
 **Tests:** `IronManFrontEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+
+### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
+
+`suit.MicroRepeaterPaths`: pure, picked by the call's seed so every viewer sees the same. Each part draws one of the ways that suit
+where it lands: OVER (the old arc), LOW (skims the ground, up at the last), BEHIND (round to his back; the back plate always),
+ABOVE (up, then down on him), ROUND (a wide curve to the far side); the faceplate always OVER. One part a call, in half the calls two,
+shoots 1.5 blocks past him and swings back (arms, shoulders, hips only). Rushed (fall rescue) and rescued parts keep the plain arc.
+**Only the way changes:** launch, arrival, order and rescue stay `MicroRepeaterSchedule`'s, and `MicroRepeaterPose` is untouched
+(IMPACT_SCALE, head spring, leg caps). His head and arms follow the **plain** arc (`flyingPos`), not the part's real way: chasing parts
+round his back took the head's travel from 1.7 to 4.9 rad a call. Test `thePartsComeInDifferentWaysAndAllLand`.
+Measured on three filmed calls (round 2 in brackets): head yaw step 0.05-0.10 (0.07), pitch step 0.12-0.15 (0.14), yaw travel 1.4-2.1
+(1.7), torso pitch range 0.17-0.23 (0.18), torso yaw 0.07-0.10 (0.07), arm travel 4.0-4.2 (3.9), leg out 0.079 (cap 0.08).
+
+### v0.18.11 -- the legs stay under him during a call (user)
+
+User: "iron man players do this weird suitup pose sometimes when calling the armours, please fix this i dont want the legs to be spread
+out like this its really weird". Straight limbs paid for every hip dip with a splay of acos(1 - dip / 12): steep near zero, so half a
+pixel opened each leg 17 degrees. The brace (one standing call in three, two in three in combat) dips more than a pixel, and every hit
+added some. `MicroRepeaterPose` now:
+* **Straight:** the hips never dip and the outward leg angle eases into a cap: 0.08 rad (4.6 degrees) standing / running
+  (`LEG_OUT_GROUND`), 0.12 rad (6.9) in the air (`LEG_OUT_AIR`). Standing, the knee flex is no longer folded into the hips, so the
+  legs stand straight down. The brace reads through the lean, the fists and a small front / back foot offset.
+* **Both limb styles:** the brace opens the legs 0.08 (was 0.18), the jump spread 0.12 (0.30), the falling starfish 0.12 (0.35), the
+  tumble 0.12 (0.15). Bent keeps its bent-knee dip.
+* **Head:** the tipped-over head came from watching a part, not from the torso roll: a head turned far to the side and pitched too leans
+  onto the shoulder seen from the front. `levelPitch` shrinks the pitch as the head turns, keeping that lean under 0.26 rad (15 degrees,
+  `HEAD_LEAN`). The spring is unchanged.
+* **Widest outward leg angle per call, before -> after (degrees):** catch 26.2 -> 4.5, brace 46.2 -> 4.5, defiant 24.4 -> 4.5,
+  combat 45.8 -> 4.5, sprint 11.7 -> 2.3, shield 36.1 -> 3.7, reach 11.5 -> 3.1, tuck 13.4 -> 4.5, spread 30.8 -> 5.2, fall 20.1 -> 5.2,
+  Bent brace 16.8 -> 11.1 (a hip part readying its leg). Head lean with the suit off to the side: 13.8 (19.2 without the limit)
+* **Films:** `docs/screenshots/v0.18.11/call_legs/` (before | after). Harness `scratchpad/MicroRepeaterPoseHarness.v01811.java.txt`
+  (installer `scratchpad/v01811/call_legs_harness.js`, encoder `call_legs_films.js`); it prints a `STAT` line per call.

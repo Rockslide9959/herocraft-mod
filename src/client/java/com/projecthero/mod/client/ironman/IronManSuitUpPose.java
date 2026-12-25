@@ -37,6 +37,10 @@ public final class IronManSuitUpPose {
 		}
 		// v0.18.7 (user): a Micro-Repeaters call has its own body language (stances by movement, anticipation of the next part,
 		// impacts) -- it owns the body for the call and its fade-out; flying mid-call it only adds reactions over the flight pose
+		if (IronManWalkOff.pose(player, model, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) {
+			model.hat.copyFrom(model.head);
+			return;
+		}
 		boolean repeaters = MicroRepeaterPose.apply(player, model);
 		IronManSuitFx fx = IronManSuitFx.of(player);
 		if (fx == IronManSuitFx.EMPTY) {
@@ -90,14 +94,14 @@ public final class IronManSuitUpPose {
 						}
 					}
 					case IronManSuitFx.POSE_PLATFORM, IronManSuitFx.POSE_PLATFORM_OFF -> {
-						// v0.15.4: arms down and out for the Stark Gantry's robotic arms, head following the work up the
-						// body (and back down it, the timetable run backwards, while they take the suit off)
-						// v0.15.5: the plan (which parts, how long) comes from the sequence the player stands in
+						// v0.18.11: standing still for the Stark Gantry, arms held out while the rings run up them, the head following the work;
+						// the plan (which parts, how long) comes from the sequence the player stands in
 						var seq = IronManGantryBuild.sequence(player);
-						var plan = seq != null ? seq.plan() : com.projecthero.mod.ironman.gantry.GantryTimeline.FULL;
-						float pa = seq != null ? seq.frameAt(partial) : com.projecthero.mod.ironman.gantry.GantryTimeline.frame(
-								fx.poseKind() == IronManSuitFx.POSE_PLATFORM, age, plan);
-						float[] pk = com.projecthero.mod.ironman.gantry.GantryTimeline.pose(pa, plan);
+						boolean on = fx.poseKind() == IronManSuitFx.POSE_PLATFORM;
+						var plan = seq != null ? seq.plan() : on ? com.projecthero.mod.ironman.gantry.GantryTimeline.FULL
+								: com.projecthero.mod.ironman.gantry.GantryTimeline.FULL_OFF;
+						float[] pk = com.projecthero.mod.ironman.gantry.GantryTimeline.pose(seq != null ? seq.frameAt(partial) : age, plan,
+								IronManGantryPlates.armsRound(player));
 						if (pk[0] > 0.001f) {
 							apply(model, pk[0], java.util.Arrays.copyOfRange(pk, 1, pk.length));
 							touched = true;
@@ -123,6 +127,28 @@ public final class IronManSuitUpPose {
 						if (pk != null && pk[0] > 0.001f) {
 							apply(model, pk[0], java.util.Arrays.copyOfRange(pk, 1, pk.length));
 							touched = true;
+						}
+						// v0.18.11: bending down to the attache's handles
+						com.projecthero.mod.ironman.suit.PortableForm form = IronManPortableClient.form(player);
+						float frame = IronManPortableClient.frame(player, partial);
+						if (form != null && AttachePlates.film(form) && !Float.isNaN(frame)) {
+							float filmAge = AttachePlates.age(form, frame);
+							if (com.projecthero.mod.client.fpbody.FirstPersonBody.renderingSelf(player)) {
+								// his own view: arms out to the sides would be out of sight, so he holds them up in front of him
+								float up = IronManFilmVisor.armsUp(AttachePlates.up(form), filmAge);
+								if (up > 0.001f) {
+									model.rightArm.xRot = Mth.lerp(up, model.rightArm.xRot, -1.38f);
+									model.rightArm.yRot = Mth.lerp(up, model.rightArm.yRot, 0.02f);
+									model.rightArm.zRot = Mth.lerp(up, model.rightArm.zRot, 0f);
+									model.leftArm.xRot = Mth.lerp(up, model.leftArm.xRot, -1.38f);
+									model.leftArm.yRot = Mth.lerp(up, model.leftArm.yRot, -0.02f);
+									model.leftArm.zRot = Mth.lerp(up, model.leftArm.zRot, 0f);
+								}
+							}
+							float bend = com.projecthero.mod.ironman.suit.AttacheFilm.bend(AttachePlates.up(form), filmAge);
+							if (Math.abs(bend) > 0.001f) {
+								com.projecthero.mod.client.HipBend.pitch(model, 1f, bend);
+							}
 						}
 					}
 				}

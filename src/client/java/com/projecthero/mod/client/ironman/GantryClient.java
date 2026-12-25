@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GantryClient {
 	private static boolean locked;
+	private static boolean walking;
 	private static float yaw;
 	private static boolean ownNoGravity;
 
@@ -40,17 +41,24 @@ public final class GantryClient {
 		return locked;
 	}
 
+	/** True while the local player is walking out of his suit (he looks and walks as he likes; his pace is the server's). */
+	public static boolean walking() {
+		return walking;
+	}
+
 	/**
 	 * The gantry pins the wearer with a zero movement speed, and vanilla derives the field of view from movement speed --
 	 * so without this the view zoomed in for the whole sequence. True while the FOV should be held neutral.
 	 */
 	public static boolean holdFov() {
-		return locked;
+		return locked || walking;
 	}
 
 	public static void tick(Minecraft mc) {
 		LocalPlayer p = mc.player;
 		locked = false;
+		walking = p != null && mc.level != null && IronManWalkOff.of(p) != null;
+		IronManWalkOff.faceAlong(mc);
 		if (p == null || mc.level == null) {
 			ownNoGravity = false;
 			return;
@@ -68,7 +76,7 @@ public final class GantryClient {
 		apply(p);
 		// ride the lift: where the pad will be next tick (the renderer lerps from here to there)
 		float f = be.frameAt(1f);
-		Vec3 at = be.standAt().add(0, GantryTimeline.lift(f, be.plan()), 0);
+		Vec3 at = be.standAt(f); // on the lift; taking a suit off, forward out of the boots at the end
 		if (p.position().distanceToSqr(at) < 4.0) {
 			p.setPos(at.x, at.y, at.z);
 			p.setDeltaMovement(Vec3.ZERO);
@@ -98,7 +106,7 @@ public final class GantryClient {
 				for (int dz = -2; dz <= 2; dz++) {
 					m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
 					if (mc.level.getBlockEntity(m) instanceof StarkGantryFloorBlockEntity be && be.running()
-							&& be.playerEntity() == p.getId()) {
+							&& be.mode() != StarkGantryFloorBlockEntity.MODE_WALK && be.playerEntity() == p.getId()) {
 						return be;
 					}
 				}

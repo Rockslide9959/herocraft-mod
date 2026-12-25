@@ -261,14 +261,14 @@ public class IronManV01515GameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void gantryFaceplateTimesTheHudAndHighlight(GameTestHelper h) {
 		GantryTimeline.Plan full = GantryTimeline.FULL;
-		float at = full.appear(GantryTimeline.FACEPLATE, 0f);
-		float helmet = full.appear(GantryTimeline.HELMET, 0f);
-		h.assertTrue(!Float.isNaN(at) && at > helmet, "the faceplate goes on after the helmet");
+		float at = full.faceTick();
+		float helmet = full.equipTick(GantryTimeline.HEAD);
+		h.assertTrue(at > helmet, "the faceplate goes on after the helmet");
 		h.assertFalse(GantryTimeline.faceplateOn(full, at - 1f), "before it is fitted (and once lifted off) the visor is dark");
 		h.assertTrue(GantryTimeline.faceplateOn(full, at), "fitted: the HUD / highlight come on");
 		h.assertFalse(GantryTimeline.faceplateOn(full, (at + helmet) * 0.5f),
 				"between the helmet and the faceplate the visor is dark -- taking the suit off it goes with the faceplate");
-		h.assertTrue(GantryTimeline.faceplateOn(GantryTimeline.plan(0b1110), 0f), "no helmet in the plan: never dark");
+		h.assertTrue(GantryTimeline.faceplateOn(GantryTimeline.plan(0b1110, false, true), 0f), "no helmet in the plan: never dark");
 		h.succeed();
 	}
 

@@ -46,7 +46,7 @@ import net.minecraft.world.entity.player.Player;
  * The worn piece is drawn with every texel whose stage has not reached it yet transparent ({@link #texture}), built
  * texels flashing a white-hot then cyan seam for a few ticks (v0.16.7: not on the gantry any more -- its base plates slide
  * out from under the carried parts and the outer layer builds on plain, see {@link #slides}); the piece the arm is carrying is drawn with only its own
- * stage's texels ({@link #solo}). Taking the suit off plays the same frames backwards. Textures are made lazily and
+ * stage's texels. Taking the suit off plays the same frames backwards. Textures are made lazily and
  * shared between every frame that looks the same (a frame is "how many texels are on", unless a seam is still hot).
  *
  * <p>v0.15.8, user request: the <b>Mark 5 suitcase</b> builds on the same way, with its own scheme ({@link Timing#mk5}):
@@ -128,24 +128,6 @@ public final class IronManGantryBuild {
 		}
 		Timed t = timed(def.geometry(), def.texture(), bit, new PortableTiming(form));
 		return t != null && frame < t.last;
-	}
-
-	private record GantryTiming(GantryTimeline.Plan plan) implements Timing {
-		public String key() {
-			return "g" + plan.mask() + (plan.dome() ? "d" : "");
-		}
-
-		public int scheme() {
-			return S_GANTRY;
-		}
-
-		public float appear(int stage, float k) {
-			return domeFallback(plan.appear(stage, k), stage, () -> plan.appear(GantryTimeline.FACEPLATE, 1f));
-		}
-
-		public boolean whole(int stage) {
-			return GantryTimeline.carried(stage);
-		}
 	}
 
 	/**
@@ -322,15 +304,9 @@ public final class IronManGantryBuild {
 
 	private static final Map<String, Parts> PARTS = new HashMap<>();
 	private static final Map<String, Timed> TIMED = new HashMap<>();
-	private static final Map<String, ResourceLocation> SOLO = new HashMap<>();
 	private static final Map<String, NativeImage> SOURCES = new HashMap<>();
 	private static int made;
 
-	/**
-	 * The stage whose part the gantry renderer is drawing in a clamp right now, or -1. Set around one draw call of the
-	 * carried piece's armour stand, render thread only.
-	 */
-	public static int solo = -1;
 
 	private IronManGantryBuild() {
 	}
@@ -341,11 +317,9 @@ public final class IronManGantryBuild {
 		for (Timed t : TIMED.values()) {
 			t.bySignature.values().forEach(mc.getTextureManager()::release);
 		}
-		SOLO.values().forEach(mc.getTextureManager()::release);
 		SOURCES.values().forEach(NativeImage::close);
 		PARTS.clear();
 		TIMED.clear();
-		SOLO.clear();
 		SOURCES.clear();
 		StarkGantryFloorBlockEntity.clearClient();
 	}
@@ -362,17 +336,9 @@ public final class IronManGantryBuild {
 	 * it off, or null when no sequence is (the caller then draws as usual).
 	 */
 	public static ResourceLocation texture(Player player, String setId, EquipmentSlot slot, ResourceLocation base, float partialTick) {
-		StarkGantryFloorBlockEntity be = sequence(player);
-		int bit = IronManSuitFx.bit(slot);
-		if (be == null || bit < 0) {
-			return null;
-		}
-		ArmorVisualDefinition def = SuperheroArmorVisuals.get(setId);
-		if (def == null) {
-			return base;
-		}
-		return frame(def.geometry(), base, bit, new GantryTiming(be.plan()), be.frameAt(partialTick));
+		return sequence(player) == null ? null : base; // v0.18.11: it goes on in plates (IronManGantryPlates), wearing the whole texture
 	}
+
 
 	/** v0.15.8: the Mark 5 suitcase frame {@code player} is at (suit-up timetable), or NaN outside that sequence. */
 	private static float mk5Frame(Player player, float partialTick) {
@@ -435,44 +401,14 @@ public final class IronManGantryBuild {
 	/** Is any part of {@code player}'s piece in {@code slot} still missing (its lights stay dark until it is whole)? */
 	public static boolean incomplete(Player player, EquipmentSlot slot, String setId, float partialTick) {
 		StarkGantryFloorBlockEntity be = sequence(player);
-		int bit = IronManSuitFx.bit(slot);
-		ArmorVisualDefinition def = SuperheroArmorVisuals.get(setId);
-		if (be == null || bit < 0 || def == null) {
-			return false;
+		StarkGantryFloorBlockEntity walk = IronManWalkOff.of(player);
+		if (walk != null) {
+			return IronManWalkOff.dark(walk, slot, partialTick);
 		}
-		Timed t = timed(def.geometry(), def.texture(), bit, new GantryTiming(be.plan()));
-		return t != null && be.frameAt(partialTick) < t.last;
+		return be != null && IronManGantryPlates.open(be, slot, partialTick);
 	}
 
-	/** The texture of the stand-drawn piece while {@link #solo} is set: only that stage's texels. */
-	public static ResourceLocation soloTexture(String setId, EquipmentSlot slot, ResourceLocation base) {
-		int bit = IronManSuitFx.bit(slot);
-		ArmorVisualDefinition def = SuperheroArmorVisuals.get(setId);
-		if (solo < 0 || bit < 0 || def == null) {
-			return base;
-		}
-		int stage = solo;
-		String key = def.geometry() + "|" + base + "|" + bit + "|solo" + stage;
-		ResourceLocation got = SOLO.get(key);
-		if (got != null) {
-			return got;
-		}
-		Parts parts = parts(def.geometry(), base, bit, S_GANTRY);
-		NativeImage src = SOURCES.get(def.geometry() + "|" + base + "|" + bit);
-		if (parts == null || src == null) {
-			return base;
-		}
-		NativeImage img = new NativeImage(parts.w(), parts.h(), true);
-		img.copyFrom(src);
-		for (int i = 0; i < parts.stage().length; i++) {
-			if (parts.stage()[i] >= 0 && parts.stage()[i] != stage) {
-				img.setPixelRGBA(i % parts.w(), i / parts.w(), 0);
-			}
-		}
-		ResourceLocation id = register("solo_" + bit + "_" + stage, img);
-		SOLO.put(key, id);
-		return id;
-	}
+
 
 	// ---------------- frames ----------------
 

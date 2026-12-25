@@ -312,6 +312,7 @@
 		"IronManMk5PickerMouseMixin",
 		"PunisherLockOnMouseMixin",
 		"PunisherKickCameraMixin",
+		"IronManFilmCameraMixin",
 		"MiraculousSequenceCameraMixin",
 		"GalactusCinematicCameraMixin",
 		"GalactusCinematicGuiMixin",

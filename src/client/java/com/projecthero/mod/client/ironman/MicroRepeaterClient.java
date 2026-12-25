@@ -114,7 +114,8 @@ public final class MicroRepeaterClient {
 		if (l == null) {
 			return null;
 		}
-		Frame fr = partFrame(player, l, p, partial);
+		// v0.18.11: his head and arms follow the plain arc, not the part's own way round him (they stay as calm as they were)
+		Frame fr = partFrame(player, l, p, partial, true);
 		return fr == null ? null : fr.pos();
 	}
 
@@ -1174,6 +1175,11 @@ public final class MicroRepeaterClient {
 	 * dies out before it lands.
 	 */
 	private static Frame partFrame(Player player, Live l, Part p, float partial) {
+		return partFrame(player, l, p, partial, false);
+	}
+
+	/** {@code plain}: on the plain arc whatever way the part really takes ({@code MicroRepeaterPaths}). */
+	private static Frame partFrame(Player player, Live l, Part p, float partial, boolean plain) {
 		MicroRepeaterCall.State st = l.state();
 		MicroRepeaterSchedule.Timing t = l.timing();
 		float age = l.age();
@@ -1212,15 +1218,9 @@ public final class MicroRepeaterClient {
 		}
 		float f = t.flightProgress(p, age);
 		Vec3 stop = end.pos();
-		Vec3 mid = start.lerp(stop, 0.5);
-		double dist = start.distanceTo(stop);
-		Vec3 dir = stop.subtract(start);
-		Vec3 side = new Vec3(-dir.z, 0, dir.x);
-		side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
-		double sway = ((p.ordinal() % 2 == 0) ? 1 : -1) * (0.12 + 0.05 * (p.ordinal() % 3)) * dist;
-		Vec3 ctrl = mid.add(0, 0.22 * dist + 0.6, 0).add(side.scale(sway));
-		float e = easeInOut(f);
-		Vec3 pos = start.scale((1 - e) * (1 - e)).add(ctrl.scale(2 * (1 - e) * e)).add(stop.scale(e * e));
+		float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+		Vec3 pos = com.projecthero.mod.ironman.suit.MicroRepeaterPaths.at(p, st.seed(), plain || t.rush || t.rescued(p), start, stop,
+				player.getPosition(partial), bodyYaw, f); // v0.18.11: each part its own way in
 		Quaternionf rot = new Quaternionf(startRot).slerp(end.rot(), smooth(f));
 		float tumble = (1f - f) * (1f - f) * (st.stepOff() ? 360f : 540f);
 		rot.mul(new Quaternionf().rotateAxis((float) Math.toRadians(tumble), tumbleAxis(p)));
@@ -1432,8 +1432,4 @@ public final class MicroRepeaterClient {
 		return x * x * (3f - 2f * x);
 	}
 
-	private static float easeInOut(float x) {
-		x = Math.max(0f, Math.min(1f, x));
-		return x < 0.5f ? 2f * x * x : 1f - (float) Math.pow(-2f * x + 2f, 2) / 2f;
-	}
 }

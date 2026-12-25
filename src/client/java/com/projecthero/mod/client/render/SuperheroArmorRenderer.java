@@ -64,6 +64,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			net.minecraft.client.renderer.RenderType renderType, net.minecraft.client.renderer.MultiBufferSource bufferSource,
 			VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
 		String name = bone.getName();
+		if (bone.getParent() == null) {
+			com.projecthero.mod.client.ironman.IronManPlates.base(poseStack.last().pose()); // v0.18.11: what a carried plate moves in
+		}
 		// v0.17.5: a suit's own back pack (Max Steel's flight pack with its wings, the strength power pack) mounts on the outer face of a
 		// worn backpack instead of disappearing into it (the packs start at z 2.2; their wings and fins are children, so they follow)
 		if (("flt_pack".equals(name) || "str_power_pack".equals(name)) && getCurrentEntity() instanceof Player bp) {
@@ -224,6 +227,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	 */
 	private boolean slimArmCubes;
 
+	/** v0.18.11: drawing a bone through {@link com.projecthero.mod.client.ironman.IronManPlates}. */
+	private boolean plates;
+
 	private boolean slimSymbioteArm(software.bernie.geckolib.cache.object.GeoBone bone) {
 		// v0.17.7: Thor's Armour too -- its arms are mostly see-through now (the wearer's own arm shows between the shoulder plate and
 		// the bracer), so on a slim player the 4 px shell would float a pixel off the 3 px arm
@@ -244,6 +250,9 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 	@Override
 	public void renderCube(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoCube cube, VertexConsumer buffer, int packedLight,
 			int packedOverlay, int colour) {
+		if (com.projecthero.mod.client.ironman.IronManPlates.active()) {
+			com.projecthero.mod.client.ironman.IronManPlates.cube(cube);
+		}
 		if (slimArmCubes) {
 			float min = Float.MAX_VALUE, max = -Float.MAX_VALUE;
 			for (software.bernie.geckolib.cache.object.GeoQuad q : cube.quads()) {
@@ -276,6 +285,25 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// on) -- the helmet's other cubes as usual (back doors and all), the dome cube tipped or left out (IronManMk4DomeClient);
 		// a loose dome (GlassDomeRenderer) draws ONLY the dome cube
 		boolean domeOnly = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeOnly;
+		// v0.18.11 (user: suit-ups "to match more what happens in the video"): a suit going on or coming off at the gantry or out of the
+		// attache is drawn plate by plate (IronManPlates, per quad in createVerticesOfQuad)
+		if (!plates && !domeOnly && !bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
+			com.projecthero.mod.client.ironman.IronManPlates.Choreo c = getCurrentEntity() instanceof Player pp
+					? com.projecthero.mod.client.ironman.IronManPlates.of(pp,
+							net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))
+					: com.projecthero.mod.client.ironman.IronManPlates.stand;
+			if (c != null) {
+				com.projecthero.mod.client.ironman.IronManPlates.begin(bone, c);
+				plates = true;
+				try {
+					renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+				} finally {
+					plates = false;
+					com.projecthero.mod.client.ironman.IronManPlates.end();
+				}
+				return;
+			}
+		}
 		if (domeOnly || !bone.isHidden() && getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem dm
 				&& com.projecthero.mod.ironman.ability.era1.EraOneEject.domed(dm.armorSetId()) && "helmet".equals(bone.getName())) {
 			int idx = com.projecthero.mod.client.ironman.IronManMk4DomeClient.domeIndex(bone);
@@ -553,6 +581,10 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		if (skipNorthFaces && quad.direction() == net.minecraft.core.Direction.NORTH) {
 			return;
 		}
+		if (com.projecthero.mod.client.ironman.IronManPlates.active() && com.projecthero.mod.client.ironman.IronManPlates.quad(quad, poseState,
+				buffer, packedLight, packedOverlay, colour, com.projecthero.mod.client.ironman.IronManAssemblyClient.glowPass)) {
+			return;
+		}
 		if (com.projecthero.mod.client.render.workbench.WorkbenchBuildFx.active() && !(getCurrentEntity() instanceof Player)
 				&& getAnimatable() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
 			org.joml.Matrix4f m = com.projecthero.mod.client.render.workbench.WorkbenchBuildFx.quad(quad, poseState, colour,
@@ -746,10 +778,6 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 		// v0.14.21: an Iron Man piece builds on plate by plate as it locks on (and breaks away coming off)
 		if (getCurrentEntity() instanceof Player im && animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima) {
 			texture = com.projecthero.mod.client.ironman.IronManSuitReveal.texture(im, ima.armorSetId(), getCurrentSlot(), texture, partialTick);
-		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima3
-				&& com.projecthero.mod.client.ironman.IronManGantryBuild.solo >= 0) {
-			// v0.15.5: the part a Stark Gantry arm is carrying -- only that part of the piece
-			texture = com.projecthero.mod.client.ironman.IronManGantryBuild.soloTexture(ima3.armorSetId(), getCurrentSlot(), texture);
 		} else if (animatable instanceof com.projecthero.mod.ironman.item.IronManArmorItem ima5
 				&& com.projecthero.mod.client.ironman.IronManGantryBuild.standForm != null) {
 			// v0.16.7 (user): a racked Era II suit folding into / unfolding out of its briefcase / pack / case on the platform

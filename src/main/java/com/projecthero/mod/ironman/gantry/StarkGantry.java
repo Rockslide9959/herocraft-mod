@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -133,8 +134,16 @@ public final class StarkGantry {
 		return tile == null ? null : findCentre(player.level(), tile);
 	}
 
-	/** A running sequence on this gantry -- or on any gantry sharing a tile with it -- or null. */
+	/** A running sequence on this gantry -- or on any gantry (or walk-off strip) sharing a tile with it -- or null. */
 	public static StarkGantryFloorBlockEntity runningOn(Level level, BlockPos centre) {
+		for (int dx = -HALF - WalkOff.LAST; dx <= HALF + WalkOff.LAST; dx++) {
+			for (int dz = -HALF - WalkOff.LAST; dz <= HALF + WalkOff.LAST; dz++) {
+				if (Math.min(Math.abs(dx), Math.abs(dz)) <= HALF && level.getBlockEntity(centre.offset(dx, 0, dz)) instanceof StarkGantryFloorBlockEntity be
+						&& be.mode() == StarkGantryFloorBlockEntity.MODE_WALK && be.walksOver(centre)) {
+					return be;
+				}
+			}
+		}
 		for (int dx = -2 * HALF; dx <= 2 * HALF; dx++) {
 			for (int dz = -2 * HALF; dz <= 2 * HALF; dz++) {
 				if (level.getBlockEntity(centre.offset(dx, 0, dz)) instanceof StarkGantryFloorBlockEntity be && be.running()) {
@@ -571,7 +580,28 @@ public final class StarkGantry {
 		return true;
 	}
 
-	/** The player chose "Remove armour". Re-validated; true if the sequence started. */
+	/** Would "Remove armour" be walked off along a strip from here ({@link WalkOff}), rather than done on the spot? Both sides. */
+	public static boolean walksOff(Player player, BlockPos centre) {
+		Direction dir = Direction.fromYRot(player.getYRot());
+		if (!WalkOff.strip(player.level(), centre, dir)) {
+			return false;
+		}
+		for (int i = HALF + 1; i <= WalkOff.LAST; i++) {
+			for (int dx = -HALF; dx <= HALF; dx++) {
+				for (int dz = -HALF; dz <= HALF; dz++) {
+					if (player.level().getBlockEntity(centre.relative(dir, i).offset(dx, 0, dz)) instanceof StarkGantryFloorBlockEntity be && be.running()) {
+						return false; // the strip crosses another gantry that is at work
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The player chose "Remove armour": along the strip he is facing if there is one, else on the spot. Re-validated; true if the
+	 * sequence started.
+	 */
 	public static boolean beginUnequip(ServerPlayer player) {
 		BlockPos centre = centreUnder(player);
 		String why = blocker(player, centre);
@@ -588,7 +618,11 @@ public final class StarkGantry {
 			tell(player, why == null ? "message.projecthero.gantry.incomplete" : why, ChatFormatting.GOLD);
 			return false;
 		}
-		be.beginUnequip(player, worn, target);
+		if (walksOff(player, centre)) {
+			be.beginWalk(player, worn, target);
+		} else {
+			be.beginUnequip(player, worn, target);
+		}
 		return true;
 	}
 
@@ -596,14 +630,18 @@ public final class StarkGantry {
 
 	/** A floor tile is being broken: stop any sequence it belongs to; a broken centre drops what its floor still held. */
 	static void floorRemoved(ServerLevel level, BlockPos pos) {
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			for (int i = HALF + 1; i <= WalkOff.LAST; i++) {
+				if (level.getBlockEntity(pos.relative(d, i)) instanceof StarkGantryFloorBlockEntity be
+						&& be.mode() == StarkGantryFloorBlockEntity.MODE_WALK && be.facing() == d.getOpposite()) {
+					stopFor(level, be);
+				}
+			}
+		}
 		for (int dx = -HALF; dx <= HALF; dx++) {
 			for (int dz = -HALF; dz <= HALF; dz++) {
 				if (level.getBlockEntity(pos.offset(dx, 0, dz)) instanceof StarkGantryFloorBlockEntity be && be.running()) {
-					ServerPlayer p = be.playerId() == null ? null : level.getServer().getPlayerList().getPlayer(be.playerId());
-					if (p != null) {
-						p.displayClientMessage(Component.translatable("message.projecthero.gantry.broken").withStyle(ChatFormatting.RED), true);
-					}
-					be.abort(p);
+					stopFor(level, be);
 				}
 			}
 		}
@@ -611,5 +649,13 @@ public final class StarkGantry {
 			be.flushBuffer(null);
 			be.dropBuffer(level);
 		}
+	}
+
+	private static void stopFor(ServerLevel level, StarkGantryFloorBlockEntity be) {
+		ServerPlayer p = be.playerId() == null ? null : level.getServer().getPlayerList().getPlayer(be.playerId());
+		if (p != null) {
+			p.displayClientMessage(Component.translatable("message.projecthero.gantry.broken").withStyle(ChatFormatting.RED), true);
+		}
+		be.abort(p);
 	}
 }

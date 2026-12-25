@@ -29,6 +29,14 @@ public final class IronManSkinOverlay {
 		if (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player)) {
 			return true; // v0.17.7 (user): the Mk V's Cloak -- no suit drawn, the whole skin (hat, jacket, sleeves, trousers) shows
 		}
+		com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity gantry = IronManGantryBuild.sequence(player);
+		com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity walk = IronManWalkOff.of(player);
+		if (walk != null) {
+			return IronManWalkOff.bare(walk, region);
+		}
+		if (gantry != null) {
+			return IronManGantryPlates.bare(gantry, region, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+		}
 		IronManSuitFx fx = IronManSuitFx.of(player);
 		int kind = fx.poseKind();
 		float age = fx.poseAge(player.level().getGameTime(), 0f);
