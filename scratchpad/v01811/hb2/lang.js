@@ -34,6 +34,8 @@ K[P+S+'.tips']='Hold them with Piledriver, run them into a wall with Freight Tra
 K[`projecthero.jei.ironman_${S}`]='Mk XV Hulkbuster V2: 3.75 blocks tall, built round you piece by piece. Repulsor Blast 24, hold R for 26 + 26, Shift+R a 10-shot Barrage (14 each), G Piledriver (four blows of 12, then 26), Shift+G Wrecking Ball (16, 16, then 28), Z Arm Rocket 28, Shift+Z a vented Unibeam (22 every 0.5 s), X Freight Train 24, Shift+X Fault Line 30, C Broadside. Wheel: Jackhammer Arm, Containment Cage, Veronica Drop and seven more weapons.';
 K[`projecthero.jei.ironman_${S}.sentry`]='Hold Shift+C: Sentry Mode. It stands guard beside you.';
 K[`message.projecthero.ironman.${S}.no_room`]='Not enough room here: the Hulkbuster V2 needs a space 4 blocks high';
+K[`message.projecthero.ironman.${S}.waiting`]='No room for it here: the Hulkbuster V2 is waiting %s blocks %s (the column of light)';
+for(const [a,b] of [['north','north'],['south','south'],['east','east'],['west','west'],['above','above you']])K[`message.projecthero.ironman.${S}.way.${a}`]=b;
 K[`message.projecthero.ironman.${S}.no_target`]='No enemy in reach';
 const L=t.split(nl);let add=[];
 for(const k in K){const line=`  ${JSON.stringify(k)}: ${JSON.stringify(K[k])}`,i=L.findIndex(l=>l.startsWith(`  ${JSON.stringify(k)}:`));if(i>=0)L[i]=line+(L[i].trimEnd().endsWith(',')?',':'');else add.push(line+',');}

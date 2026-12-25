@@ -564,7 +564,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 					System.out.println("[HARNESS] open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.SPECTATOR, false, 25611));
 				});
 			}
-			if (mc.level.players().size() < 2 && s0 == 0) {
+			if (mc.getSingleplayerServer().getPlayerCount() < 2 && s0 == 0) {
 				return;
 			}
 			if (s0 == 0) {

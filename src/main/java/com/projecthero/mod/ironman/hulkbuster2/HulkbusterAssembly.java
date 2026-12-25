@@ -110,7 +110,7 @@ public final class HulkbusterAssembly {
 		return new AABB(at.x - WIDTH / 2, at.y + 0.01, at.z - WIDTH / 2, at.x + WIDTH / 2, at.y + HEIGHT, at.z + WIDTH / 2);
 	}
 
-	private static boolean fits(ServerPlayer p, ServerLevel level, Vec3 at) {
+	static boolean fits(ServerPlayer p, ServerLevel level, Vec3 at) {
 		return level.noCollision(p, box(at));
 	}
 

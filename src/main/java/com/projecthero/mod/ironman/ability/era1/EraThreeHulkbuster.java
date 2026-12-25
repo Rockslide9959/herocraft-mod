@@ -130,6 +130,7 @@ public final class EraThreeHulkbuster {
 
 	static void initialize() {
 		HulkbusterAssembly.initialize();
+		com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.initialize();
 		ServerTickEvents.END_SERVER_TICK.register(EraThreeHulkbuster::serverTick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PLAYERS.remove(handler.getPlayer().getUUID()));
 	}
