@@ -1,0 +1,266 @@
+// v0.18.11: Hulkbuster 1 part swaps with a real second player watching, in flight, cut short by a death and by leaving the world.
+//   node scratchpad/v01811/hb1/pair.js install|remove ; ./gradlew clientClasses configureClientLaunch ; bash scratchpad/v01811/hb1/pair.sh <new out dir>
+package com.projecthero.mod.client;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.hero.AbilitySlot;
+import com.projecthero.mod.ironman.HulkbusterParts;
+import com.projecthero.mod.ironman.IronManEnergy;
+import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.ability.IronManAbilityManager;
+import com.projecthero.mod.ironman.entity.HulkbusterPodEntity;
+import com.projecthero.mod.ironman.item.IronManItems;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+
+public final class Hb1Pair implements ClientModInitializer {
+	private static final String ROLE = System.getProperty("hb1.pair", ""), OUT = System.getProperty("hb1.out", ".");
+	private static final String HB = "mark_8";
+	private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
+	private static int ticks, waits, s0, shots;
+	private static boolean made, flying, rejoin;
+	private static String world;
+	private static Vec3 home;
+
+	@Override
+	public void onInitializeClient() {
+		if (ROLE.isEmpty()) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(ROLE.equals("pilot") ? Hb1Pair::pilot : Hb1Pair::watcher);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(420_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// ------------------------------------------------------------------ the second player: only looks and takes pictures
+
+	private static void watcher(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (s0 > 200) {
+				mc.stop(); // the pilot's world is gone
+			}
+			return;
+		}
+		s0++;
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		mc.options.hideGui = true;
+		boolean pod = false;
+		for (var e : mc.level.entitiesForRendering()) {
+			pod |= e instanceof HulkbusterPodEntity;
+		}
+		if (pod && ++ticks % 4 == 0) {
+			Screenshot.grab(new java.io.File(OUT), String.format("w%04d.png", shots++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	// ------------------------------------------------------------------ the pilot
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		var srv = mc.getSingleplayerServer();
+		srv.execute(() -> fn.accept(srv.getPlayerList().getPlayerByName("Pilot")));
+	}
+
+	private static void say(Minecraft mc, String what) {
+		server(mc, p -> {
+			ItemStack c = p.getItemBySlot(EquipmentSlot.CHEST);
+			int pods = 0;
+			for (var e : p.serverLevel().getAllEntities()) {
+				pods += e instanceof HulkbusterPodEntity ? 1 : 0;
+			}
+			HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
+			System.out.printf(java.util.Locale.ROOT, "[HARNESS] %s: worn=%b broken=%d missing=%d spares=%d podEntities=%d pod-to-suit=%.1f integrity=%.0f chests=%d y=%.0f z=%.0f%n", what,
+					HulkbusterParts.wearing(p), HulkbusterParts.brokenPieces(c), HulkbusterParts.missingPieces(c), HulkbusterParts.podCharges(p), pods,
+					pod == null ? -1.0 : pod.position().distanceTo(p.position()), IronManEnergy.integrity(p, HB),
+					p.getInventory().countItem(IronManItems.armor(HB, ArmorItem.Type.CHESTPLATE)), p.getY(), p.getZ());
+		});
+	}
+
+	private static void ready(Minecraft mc, int part, Vec3 camera) {
+		server(mc, p -> {
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(HB, TYPES[i])));
+			}
+			TonyStark.setActiveSuit(p, HB);
+			IronManEnergy.setEnergy(p, HB, IronManEnergy.capacity(HB));
+			p.setHealth(p.getMaxHealth());
+			p.connection.teleport(home.x, home.y, home.z, 180f, 0f);
+			float max = IronManEnergy.maxIntegrity(HB);
+			IronManEnergy.setIntegrity(p, HB, max * 0.84f);
+			HulkbusterParts.breakCrossed(p, part, max, max * 0.84f);
+			watch(p, camera);
+		});
+	}
+
+	private static void watch(ServerPlayer p, Vec3 from) {
+		ServerPlayer w = p.server.getPlayerList().getPlayerByName("Watcher");
+		if (w != null) {
+			w.setGameMode(GameType.SPECTATOR);
+			Vec3 at = p.position().add(from);
+			w.teleportTo(p.serverLevel(), at.x, at.y, at.z, 0f, 0f);
+			w.lookAt(EntityAnchorArgument.Anchor.EYES, p.position().add(0, 1.6, 0));
+		}
+	}
+
+	private static void v(Minecraft mc) {
+		server(mc, p -> {
+			IronManAbilityManager.handle(p, AbilitySlot.SLOT_5, true);
+			IronManAbilityManager.handle(p, AbilitySlot.SLOT_5, false);
+		});
+	}
+
+	private static void plan(Minecraft mc) {
+		int t = 0;
+		// 1: the chest, on the ground, walking about, the second player watching
+		at(t, () -> ready(mc, HulkbusterParts.TORSO, new Vec3(3.2, 1.2, -4.6)));
+		at(t + 20, () -> v(mc));
+		at(t + 22, () -> say(mc, "chest called"));
+		at(t + 95, () -> mc.options.keyUp.setDown(true));
+		at(t + 125, () -> mc.options.keyUp.setDown(false));
+		at(t + 126, () -> say(mc, "chest, after walking"));
+		at(t + 190, () -> say(mc, "chest END (want broken 0, spares 2)"));
+		// 2: the right arm, flying off at full speed
+		int a = 220;
+		at(a, () -> ready(mc, HulkbusterParts.RARM, new Vec3(4, 1, -6)));
+		at(a + 20, () -> v(mc));
+		at(a + 30, () -> {
+			server(mc, p -> IronManFlight.setFlying(p, true));
+			flying = true;
+		});
+		at(a + 100, () -> say(mc, "arm, flying"));
+		at(a + 150, () -> say(mc, "arm, flying"));
+		at(a + 185, () -> {
+			say(mc, "arm END, flying (want broken 0, missing 0, spares 2)");
+			flying = false;
+			server(mc, p -> IronManFlight.setFlying(p, false));
+		});
+		// 3: the helmet, killed half way
+		int h = 440;
+		at(h, () -> ready(mc, HulkbusterParts.HEAD, new Vec3(3, 1.6, -4.4)));
+		at(h + 20, () -> v(mc));
+		at(h + 90, () -> say(mc, "helmet, before the death"));
+		at(h + 95, () -> server(mc, ServerPlayer::kill));
+		at(h + 115, () -> mc.player.respawn());
+		at(h + 140, () -> say(mc, "helmet, after the death (want broken 1, spares 3, no pods, 1 chest)"));
+		at(h + 150, () -> v(mc));
+		at(h + 310, () -> say(mc, "helmet called again END (want broken 0, spares 2)"));
+		// 4: the left arm, out of the world with the socket empty, and back
+		int l = 770;
+		at(l, () -> ready(mc, HulkbusterParts.LARM, new Vec3(-3.5, 1.2, -5)));
+		at(l + 20, () -> v(mc));
+		at(l + 120, () -> say(mc, "left arm, before leaving (want missing 4)"));
+		at(l + 125, () -> mc.execute(() -> {
+			world = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+			mc.level.disconnect();
+			mc.disconnect(new TitleScreen());
+			rejoin = true;
+			waits = 0;
+		}));
+		at(l + 185, () -> say(mc, "left arm, back in the world (want broken 4, missing 4, spares 3, no pods, 1 chest)"));
+		at(l + 190, () -> v(mc));
+		at(l + 360, () -> say(mc, "left arm called again END (want broken 0, missing 0, spares 2)"));
+		at(l + 370, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static void pilot(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waits > 40) {
+				if (rejoin) {
+					rejoin = false;
+					mc.createWorldOpenFlows().openWorld(world, () -> {
+					});
+				} else if (!made) {
+					made = true;
+					GameRules rules = new GameRules();
+					rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+					rules.getRule(GameRules.RULE_KEEPINVENTORY).set(true, null);
+					rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+					LevelSettings st = new LevelSettings("HB1P_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules,
+							WorldDataConfiguration.DEFAULT);
+					mc.createWorldOpenFlows().createFreshLevel(st.levelName(), st, new WorldOptions(424242L, false, false),
+							reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+							mc.screen);
+				}
+			}
+			return;
+		}
+		int t = ++ticks;
+		if (t == 40) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				TonyStark.grant(p);
+				BlockPos b = p.blockPosition();
+				home = Vec3.atBottomCenterOf(b);
+				p.server.setUsesAuthentication(false);
+				System.out.println("[HARNESS] open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.SURVIVAL, false, 25637));
+			});
+		}
+		if (s0 == 0) {
+			if (t > 60 && mc.getSingleplayerServer().getPlayerCount() >= 2) {
+				s0 = t + 80;
+				System.out.println("[HARNESS] the second player is here");
+			}
+			return;
+		}
+		if (t == s0) {
+			plan(mc);
+		}
+		if (flying) {
+			mc.player.setDeltaMovement(0.15, mc.player.getY() < home.y + 25 ? 0.7 : 0, -1.4);
+			server(mc, p -> watch(p, new Vec3(4, 1, -6)));
+		}
+		List<Runnable> todo = t < s0 ? null : AT.remove(t - s0);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+	}
+}

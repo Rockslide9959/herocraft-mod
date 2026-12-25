@@ -5560,6 +5560,9 @@ are unchanged.
   wrecked), `ejectPiece` ignores them. The pod (`HulkbusterPodEntity.repairsInPlace`) comes down beside the suit in 40 ticks, then hangs on it
   (`RepairTime.podPos`) and works through a 112-tick clip: hooked on 19, plates off 24-56, new ones on 60-87, welds to 93, lights 95 (the piece
   works again, 6.75 s after the call), gone at 112. Shot down (age 38-100): the piece stays on, wrecked.
+* **Spares and flying**: a pod charge is spent when the new part is on or the pod is shot down, never on a death, log-out or suit-off (a saved part pod
+  is dropped on load). The pod stays within `HulkbusterPodEntity.LEASH` (8 blocks) of its spot beside a suit that flies off. Two-client check:
+  `scratchpad/v01811/hb1/pair.sh`.
 * **Clip** `assets/projecthero/hulkbuster_1/repair.bin` + `hulkbuster_1_repair(.png, _glowmask.png)`: animated in `scratchpad/v01811/hb1/repair.js`,
   baked by `export_repair.js`, read by `WorkshopClip.repair`. Track 0 chest, 1 helmet, in the chest bone's space.
 * **Client** `client/ironman/hulkbuster1/RepairRig` (drawn after the body; by the pod's renderer in first person), `RepairFx` (burners, sparks, weld).

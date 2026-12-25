@@ -89,7 +89,7 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 		if (target == null) {
 			return;
 		}
-		Vec3 hatch = pod.podAt(age, partialTick).add(0, 1.2, 0);
+		Vec3 hatch = pod.podAt(age).add(0, 1.2, 0);
 		VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(PLATE_TEX));
 		Minecraft mc = Minecraft.getInstance();
 		boolean selfFp = target == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
