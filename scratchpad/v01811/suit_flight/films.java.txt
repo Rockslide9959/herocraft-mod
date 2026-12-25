@@ -200,7 +200,8 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		if (open) return; open = true; cl(mc -> { var s = mc.getSingleplayerServer(); say("open to LAN " + s.publishServer(GameType.SPECTATOR, true, PORT)); s.setUsesAuthentication(false); });
 		for (int i = 0; i < 600 && !sv(p -> cam(p.getServer()) != null); i++) Thread.sleep(500); sv(p -> { ServerPlayer v = cam(p.getServer()); v.setGameMode(GameType.SPECTATOR); v.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); return null; }); say("the second player is here");
 	}
-	static BlockPos at(String s) { String[] a = s.split("_"); return new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])); }
+	/** x_y_z, or x_g_z for dry ground there. */
+	static BlockPos at(String s) throws Exception { String[] a = s.split("_"); if (a[1].equals("g")) return sv(p -> dry(p.serverLevel(), Integer.parseInt(a[0]), Integer.parseInt(a[2]))); return new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])); }
 	/** nat:NAME:SUIT:player:suit -- a real call with H across land as it was made; A films from the caller's eyes, B films the parts. */
 	static void nat(String[] a) throws Exception {
 		String n = a[1], suit = a[2]; BlockPos me = at(a[3]), pad = at(a[4]); double dist = Math.sqrt(me.distSqr(pad)); lan();

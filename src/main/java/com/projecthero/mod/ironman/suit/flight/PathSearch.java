@@ -41,6 +41,8 @@ public final class PathSearch {
 		public float greed = 1.12f;
 		/** Extra cost of a coarse (8-block) cell already tried on this trip, or null. */
 		public java.util.function.LongToDoubleFunction tried;
+		/** Places (16 x 16 x 16, packed) they came through: unknown land beside those is only the way back, so EDGE never ends there. Or null. */
+		public java.util.Set<Long> been;
 		/** Filled with the unknown columns of 16 x 16 the search ran into ({@link FlightGrid#pack} of their x, 0, z), or null. */
 		public java.util.Set<Long> wanted;
 		/** Keep what an EDGE answer has explored in {@link #kept}, so the next look can carry on from there. */
@@ -339,7 +341,7 @@ public final class PathSearch {
 				int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
 				float e = page(x, y, z).g[idx(x, y, z)] + 1.3f * straight(x, y, z);
 				unknown = true;
-				if (e < bestEdge) {
+				if (e < bestEdge && !been(x, y, z)) {
 					bestEdge = e;
 					edgeCell = c;
 				}
@@ -441,7 +443,7 @@ public final class PathSearch {
 							rq.wanted.add(FlightGrid.pack(nx >> 4, 0, nz >> 4));
 						}
 						float e = g + 1.3f * near + tried(x, y, z);
-						if (e < bestEdge) {
+						if (e < bestEdge && !been(x, y, z)) {
 							bestEdge = e;
 							edgeCell = c;
 						}
@@ -506,6 +508,10 @@ public final class PathSearch {
 		long[] path = trace(end);
 		int ex = FlightGrid.x(end), ey = FlightGrid.y(end), ez = FlightGrid.z(end);
 		return new Result(status, path, page(ex, ey, ez).g[idx(ex, ey, ez)], nodes, unknown, System.nanoTime() - t0);
+	}
+
+	private boolean been(int x, int y, int z) {
+		return rq.been != null && rq.been.contains(FlightGrid.pack(x >> 4, y >> 4, z >> 4));
 	}
 
 	private float tried(int x, int y, int z) {

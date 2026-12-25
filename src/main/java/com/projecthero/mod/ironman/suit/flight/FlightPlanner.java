@@ -132,6 +132,8 @@ final class FlightPlanner {
 	private Vec3 lastSeen;
 	private final Long2IntOpenHashMap tried = new Long2IntOpenHashMap();
 	private int fruitless;
+	/** So many looks (two seconds apart) that led nowhere, and they may go back where they came from. */
+	private static final int PATIENCE = 8;
 	/** Under a roof: a long look found no way that brings the parts nearer, so they feel their way from dead end to dead end until this near. */
 	private double lost = -1;
 	/** The player's side was asked from here already (and goes on for ever too). */
@@ -566,6 +568,9 @@ final class FlightPlanner {
 			rq.starts = cells(g.snap, t);
 			Vec3 to = g.toPlayer ? me : goalPts.get(0);
 			target(rq, g.snap, to);
+			if (!roof && (shut || goal == Goal.SHUT && !meanwhile || fruitless <= PATIENCE)) {
+				rq.been = been();
+			}
 			if (roof && lost >= 0) {
 				rq.tried = c -> tried.get(c) * 40.0;
 			}
@@ -605,6 +610,34 @@ final class FlightPlanner {
 			rq.tried = c -> copy.get(c) * 40.0;
 		}
 		job = new Job(g.kind, SearchPool.submit(g.snap, rq), g.snap, rq, g.stage, now, epoch, crumbs.size() - 1, g.cut, g.toPlayer, g.round);
+	}
+
+	/**
+	 * Where the way has been, a little round it, but for its last stretch. In a long tunnel shut at the far end the only land not looked
+	 * at yet is what lies behind them: going there, and forward again from there, is how a suit flew back and forth for ever. They go as near
+	 * as they get and look again from there. (Back it is only when that has come to nothing for a while and the player isn't shut in.)
+	 */
+	private it.unimi.dsi.fastutil.longs.LongOpenHashSet been() {
+		var out = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+		Vec3 tail = route.tail();
+		long last = Long.MIN_VALUE;
+		for (int i = 0; i < route.size(); i++) {
+			Vec3 p = route.at(i);
+			int x = Mth.floor(p.x) >> 4, y = Mth.floor(p.y) >> 4, z = Mth.floor(p.z) >> 4;
+			long k = FlightGrid.pack(x, y, z);
+			if (k == last || route.is(i, FlightRoute.FREE) || p.distanceToSqr(tail) < 64 * 64) {
+				continue;
+			}
+			last = k;
+			for (int a = -1; a <= 1; a++) {
+				for (int b = -1; b <= 1; b++) {
+					for (int c = -1; c <= 1; c++) {
+						out.add(FlightGrid.pack(x + a, y + b, z + c));
+					}
+				}
+			}
+		}
+		return out;
 	}
 
 	private static void target(PathSearch.Request rq, WorldSnapshot snap, Vec3 p) {
@@ -907,6 +940,8 @@ final class FlightPlanner {
 				retryAt = now + (fruitless > 2 ? 40 : 0);
 				if (goal == Goal.OPEN && !roof) {
 					goal = Goal.NONE;
+				} else if (!roof && fruitless > 0 && now - goalAt > 200) {
+					goal = Goal.NONE; // stuck in front of something: has a way opened on the player's side?
 				} else if (roof && goal == Goal.OPEN) {
 					// near enough for the player's own search to reach us? then ask that way round
 					Vec3 t = route.tail();
