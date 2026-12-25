@@ -18,6 +18,7 @@ import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
 import com.projecthero.mod.ironman.ability.era1.SentryShiftC;
+import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
@@ -46,13 +47,15 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>Mk IV (sealed helmet)</td><td>power selector</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td>(power selector)</td></tr>
+ *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
+ *       off them, back to Sentry Mode; hold: as above</td></tr>
  *   <tr><td>No suit on, nothing to call</td><td colspan="3">power selector</td></tr>
  * </table>
  *
  * <p><b>Who gets H when several things want it</b> (first match): Power Armour / the Symbiote suit over a Primary / Falcon gear / the Ant-Man
  * suit while they own the keys; a mutation's Alt + H; the Stark Gantry floor (plain H); the worn Iron Man suit; a suit to call or put on
  * (plain H, not while wielding Thor's hammer); everything else as before. With a dormant Symbiote stacked on Tony Stark, the Symbiote is on
- * Sneak + tap H whenever plain H is Iron Man's.
+ * Sneak + tap H whenever plain H is Iron Man's, except while a suit is lent out (it gets the key back once that is home).
  */
 public final class IronManHKey {
 	/** A release before this is a tap; the step-out, take-off and list holds go off at it. */
@@ -152,7 +155,7 @@ public final class IronManHKey {
 		Press press = new Press(p.level().getGameTime(), sneak, worn);
 		DOWN.put(p.getUUID(), press);
 		if (!worn) {
-			if (EraThreeCall.catchable(p)) { // falling: no time to wait for the release
+			if (!sneak && EraThreeCall.catchable(p)) { // falling: no time to wait for the release
 				press.done = true;
 				IronManSuitCall.tapH(p);
 			}
@@ -183,6 +186,9 @@ public final class IronManHKey {
 				|| press.worn != IronManArmor.wearingAnyIronMan(p)) {
 			return;
 		}
+		if (press.sneak && SentryLend.sendHome(p)) {
+			return; // v0.18.11 (user)
+		}
 		if (press.worn) {
 			IronManFaceplate.toggle(p);
 		} else {
@@ -203,6 +209,10 @@ public final class IronManHKey {
 			if (ready != p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false)) {
 				p.setAttached(ModAttachments.IRON_MAN_H_READY, ready);
 			}
+			boolean out = TonyStark.hasPower(p) && SentryLend.out(p) != null;
+			if (out != p.getAttachedOrElse(ModAttachments.IRON_MAN_LENT_OUT, false)) {
+				p.setAttached(ModAttachments.IRON_MAN_LENT_OUT, out);
+			}
 		}
 	}
 
@@ -222,7 +232,9 @@ public final class IronManHKey {
 		}
 		if (!press.worn) {
 			press.done = true;
-			IronManSuitCall.openHList(p);
+			if (!press.sneak) { // (with Sneak the client opens the power selector)
+				IronManSuitCall.openHList(p);
+			}
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);

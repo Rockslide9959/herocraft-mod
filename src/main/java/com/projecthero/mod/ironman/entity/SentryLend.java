@@ -164,26 +164,59 @@ public final class SentryLend {
 		return s.phase() == IronManSentryEntity.PHASE_LEND;
 	}
 
+	/** The suit of theirs that somebody has (or that is on its way to them), the one sent last if there are several; null with none out. */
+	public static IronManSentryEntity out(ServerPlayer owner) {
+		IronManSentryEntity last = null;
+		for (IronManSentryEntity s : LENT.values()) {
+			if (!s.isRemoved() && s.isOwner(owner) && s.lending() && s.level() == owner.level() && (last == null || s.lentSince() > last.lentSince())) {
+				last = s;
+			}
+		}
+		return last;
+	}
+
 	/**
-	 * C with nothing standing ready, but one of their suits (any age) on somebody: it comes off them and goes home. An Era III suit
-	 * comes to its owner instead ({@code EraThreeCall}).
+	 * v0.18.11 (user: "pressing H when the friend has the armour calls the suit onto you"): H with no suit on. True when one of theirs
+	 * was out, whether it comes or a line says why it can't.
 	 */
+	public static boolean takeBack(ServerPlayer owner) {
+		IronManSentryEntity s = out(owner);
+		if (s == null) {
+			return false;
+		}
+		fetch(owner, s);
+		return true;
+	}
+
+	/** v0.18.11 (user: "pressing shift+H returns it to sentry mode off the friend"): off them, back to where it stood, its orders as they were. */
+	public static boolean sendHome(ServerPlayer owner) {
+		IronManSentryEntity s = out(owner);
+		if (s == null) {
+			return false;
+		}
+		say(owner, ChatFormatting.AQUA, "going_home", name(s));
+		s.callBack();
+		return true;
+	}
+
+	/** One already flying home, when nothing else would come. */
 	public static boolean fetch(ServerPlayer owner) {
 		for (IronManSentryEntity s : owner.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
-				e -> !e.isRemoved() && e.isOwner(owner) && e.lending())) {
+				e -> !e.isRemoved() && e.isOwner(owner) && fetchable(e))) {
 			fetch(owner, s);
 			return true;
 		}
 		return false;
 	}
 
-	/** Off whoever has it; an Era III suit then comes to its owner, an older one flies home. */
+	/** Off whoever has it and to its owner; without the charge for that, or shut in, it stays where it is and a line says so. */
 	public static void fetch(ServerPlayer owner, IronManSentryEntity s) {
+		if (!s.recalling() && com.projecthero.mod.ironman.suit.EraThreeCall.refuses(owner, s)) {
+			return;
+		}
 		say(owner, ChatFormatting.GOLD, "fetched", name(s));
-		if (s.eraThree()) {
+		if (!s.recalling()) {
 			s.recall();
-		} else {
-			s.callBack();
 		}
 	}
 

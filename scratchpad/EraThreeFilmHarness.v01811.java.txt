@@ -1899,6 +1899,61 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				t = w + 340;
 			}
 		}
+		if (only.contains("home") || only.contains("back")) { // the real H: off the friend or the dog and onto you ("back": Shift+H, to Sentry Mode)
+			boolean back = only.contains("back");
+			String keys = back ? "Shift+H" : "H";
+			net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
+			for (String who : new String[] { "friend", "dog" }) {
+				for (boolean gear : new boolean[] { false, true }) {
+					for (boolean fp : new boolean[] { true, false }) {
+						boolean pet = who.equals("dog");
+						if (only.contains("only") && !only.contains("only" + who) || only.contains("gearside") && (!gear || fp)) {
+							continue;
+						}
+						String with = gear ? "with Micro-Repeaters" : "without Micro-Repeaters";
+						String name = (back ? "back_" : "home_") + who + (gear ? "_geared" : "_plain") + (fp ? "_eyes" : "_side");
+						at(t, () -> {
+							press(mc, hKey, false);
+							press(mc, mc.options.keyShift, false);
+							server(mc, p -> {
+								if (mock == null) {
+									mock = mockPlayer(p.server, p.serverLevel());
+									squadUp(p, mock);
+								}
+								ready(p, suit, back ? 4 : 9, back ? -3 : 5);
+								geared(p, gear);
+								label = pet ? "Your dog has your suit" : "Your friend has your suit";
+								go(p, 0, 0, 180f, pet ? 10f : 4f);
+								Vec3 f = pet ? g(p.serverLevel(), -9, 7) : g(p.serverLevel(), 0.5, -7);
+								mock.moveTo(f.x, f.y, f.z, 0f, 0f);
+								mock.setYHeadRot(0f);
+								mock.setYBodyRot(0f);
+								mock.setOnGround(true);
+								if (pet) {
+									hound = dog(p, 0.4, -5.5, 20f);
+									hound.setOrderedToSit(true);
+									hound.setInSittingPose(true);
+								}
+								System.out.println("[HARNESS] " + name + " sent " + (pet ? com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound)
+										: com.projecthero.mod.ironman.entity.SentryLend.use(p, mock)));
+							});
+						});
+						int s = t + (gear ? 260 : 170);
+						begin(mc, s, name, fp, () -> new Vec3[] { b(back ? -6.5 : 6.5, 2.3, -2.6), b(0.2, 1.1, -3.4) });
+						at(s + 24, () -> label = "Press " + keys + "  (" + with + ")");
+						if (back) {
+							at(s + 24, () -> press(mc, mc.options.keyShift, true));
+						}
+						at(s + 28, () -> press(mc, hKey, true));
+						at(s + 31, () -> press(mc, hKey, false));
+						at(s + 36, () -> press(mc, mc.options.keyShift, false));
+						at(s + 200, () -> log(mc, name));
+						cut(mc, s + 250, name);
+						t = s + 260;
+					}
+				}
+			}
+		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
 				boolean fp = i % 2 == 1, gear = i > 1;
