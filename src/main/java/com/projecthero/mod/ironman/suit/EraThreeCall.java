@@ -491,7 +491,7 @@ public final class EraThreeCall {
 		}
 	}
 
-	private static Component name(String suitId) {
+	public static Component name(String suitId) {
 		IronManSuit suit = IronManSuits.byId(suitId);
 		return suit == null ? Component.literal(suitId) : Component.translatable(suit.nameKey());
 	}

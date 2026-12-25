@@ -1,4 +1,4 @@
-// TEMP-HARNESS copy (v0.18.11): two real clients; the Watcher films the Pilot's name while suits go on and off.  bash scratchpad/hero_names/pair.sh <out dir>
+// TEMP-HARNESS copy (v0.18.11): two real clients; the Watcher films the Pilot's name while suits go on and off.  bash scratchpad/hero_names/pair.sh <out dir>  (TAKES=back: only the changes back, Hulk first)
 package com.projecthero.mod.client;
 
 import java.io.File;
@@ -100,6 +100,7 @@ public final class HeroNamesHarness implements ClientModInitializer {
 		}
 		mc.getToasts().clear();
 		if (WATCH) {
+			trace(mc);
 			try {
 				List<String> all = Files.exists(CUES) ? Files.readAllLines(CUES) : List.of();
 				while (read < all.size()) {
@@ -245,7 +246,53 @@ public final class HeroNamesHarness implements ClientModInitializer {
 		at(at + 32, () -> cue("shot " + name.replaceAll("[^A-Za-z]", "_")));
 	}
 
+	/** Changing back: the name must go with the last of the look. The Watcher logs every change of either ({@link #trace}). */
+	private static void back(Minecraft mc) {
+		at(0, () -> both((p, w) -> {
+			put(p, 0, 180f, 0f);
+			put(w, -8.5, 0f, -14f);
+			wear(p);
+		}));
+		at(30, () -> cue("rec film"));
+		form(40, p -> { PowerGrants.grantHero(p, "hulk", true); Hulk.transform(p, true); }, 90, p -> Hulk.revert(p, false));
+		form(220, p -> { PowerGrants.grantHero(p, "ghost_rider", true); var s = com.projecthero.mod.ghostrider.GhostRider.state(p).copy();
+			s.transformed = true; s.formChangeAt = p.level().getGameTime(); p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, s); }, 60, p -> { var s = com.projecthero.mod.ghostrider.GhostRider.state(p).copy();
+			s.transformed = false; s.formChangeAt = p.level().getGameTime(); p.setAttached(com.projecthero.mod.attachment.ModAttachments.GHOST_RIDER_STATE, s); });
+		form(350, p -> { PowerGrants.grantHero(p, "all_might", true); com.projecthero.mod.allmight.AllMight.toggleForm(p); }, 60, p -> com.projecthero.mod.allmight.AllMight.toggleForm(p));
+		at(480, () -> cue("stop"));
+		at(485, () -> {
+			System.out.println("[HARNESS] done");
+			cue("quit");
+			act(mc, "quit");
+		});
+	}
+
+	private static void form(int at, java.util.function.Consumer<ServerPlayer> on, int hold, java.util.function.Consumer<ServerPlayer> off) {
+		at(at, () -> both((p, w) -> on.accept(p)));
+		at(at + hold, () -> both((p, w) -> off.accept(p)));
+	}
+
+	private static String traced = "";
+
+	private static void trace(Minecraft mc) {
+		for (var p : mc.level.players()) {
+			if (p.getGameProfile().getName().equals("Pilot")) {
+				String now = "tag=" + p.getDisplayName().getString() + " hulk=" + com.projecthero.mod.client.hulk.HulkMorph.phase(p, 0f)
+						+ " rider=" + com.projecthero.mod.ghostrider.GhostRider.transformed(p) + " might=" + com.projecthero.mod.allmight.AllMight.isFullPower(p)
+						+ " bigger=" + (p.getScale() > 1.001f);
+				if (!now.equals(traced)) {
+					traced = now;
+					System.out.println("[HARNESS] f" + recN + " " + now);
+				}
+			}
+		}
+	}
+
 	private static void plan(Minecraft mc) {
+		if ("back".equals(System.getProperty("pair.takes"))) {
+			back(mc);
+			return;
+		}
 		cue("check The Flash"); // chat is still empty: tag and tab are what count (a late joiner)
 		at(0, () -> both((p, w) -> {
 			put(p, 0, 180f, 0f);
