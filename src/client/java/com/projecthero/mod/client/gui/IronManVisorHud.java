@@ -40,6 +40,9 @@ public final class IronManVisorHud {
 	private IronManVisorHud() {
 	}
 
+	/** v0.18.11: where the top-left block drawn last ended (the squad locator bar keeps clear of it). */
+	static int blockRight, blockBottom;
+
 	/** One "[bar] Label (value)" row of the top-left block. */
 	public record Row(Component label, String value, float frac, int colour, int labelColour, int valueColour) {
 	}
@@ -254,6 +257,8 @@ public final class IronManVisorHud {
 		int rowsTop = y0 + rowsTopOff;
 		int infoH = rowsTopOff + 2 + rows.size() * rowH + partsH + noteLines.size() * 9 + 2;
 		int blockH = Math.max(dollH, infoH);
+		blockRight = infoX + infoW + 3;
+		blockBottom = y0 + blockH;
 		int nameRoom = Math.max(30, nameRight - infoX);
 		Component bold = name == null ? Component.empty() : name.copy().withStyle(ChatFormatting.BOLD);
 		String sub = subtitle == null ? "" : subtitle.getString();

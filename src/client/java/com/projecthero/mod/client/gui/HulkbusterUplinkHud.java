@@ -52,7 +52,8 @@ public final class HulkbusterUplinkHud {
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterUplink.wearsPiece(player)) {
 			return;
 		}
-		int y = effectsBottom(player) + 3;
+		int sw = g.guiWidth(), w = Math.min(MAX_W, sw / 3);
+		int y = SquadLocatorBarHud.clear(sw, sw - w - 4, effectsBottom(player) + 3, w); // v0.18.11: under the squad locator bar where they would meet
 		for (ItemStack key : uplinks(player)) {
 			y = panel(g, font, key, y) + 3;
 		}

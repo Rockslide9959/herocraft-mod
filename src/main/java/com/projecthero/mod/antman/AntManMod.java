@@ -6,7 +6,6 @@ import com.projecthero.mod.antman.entity.AntManEntityTypes;
 import com.projecthero.mod.antman.network.AntManActionPayload;
 import com.projecthero.mod.antman.network.AntManShakePayload;
 import com.projecthero.mod.antman.worldgen.AnthillFeature;
-import com.projecthero.mod.hero.ReleaseGate;
 
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -40,7 +39,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
  * {@code ProjectHeroMod.onInitialize} -- the blocks and items, the four ants, the anthill worldgen, the H / N payload, the damage
  * rules (tiny: no fall damage and 40% of mob hits miss; giant: no fall damage) and the lifecycle hooks. The per-player tick runs
  * from {@code AbilityRouter.serverTick}; static state is dropped by {@code ServerStateReset} through {@link #clearSessionState}.
- * Held back from public builds by {@code ReleaseGate.ANT_MAN}.
+ * Shipped to everyone since 2026-12-25 (it was behind the release gate while it was built).
  */
 public final class AntManMod {
 	public static final ResourceKey<PlacedFeature> ANTHILL_PLACED = ResourceKey.create(Registries.PLACED_FEATURE, ProjectHeroMod.id("anthill"));
@@ -130,11 +129,6 @@ public final class AntManMod {
 			return false;
 		}
 		return true;
-	}
-
-	/** The anthill only generates while Ant-Man isn't held back (the feature checks too). */
-	public static boolean generates() {
-		return !ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN);
 	}
 
 	/** Every summoned ant near {@code player} (tests / commands). */

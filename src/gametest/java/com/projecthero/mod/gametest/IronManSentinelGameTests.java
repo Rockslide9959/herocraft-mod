@@ -148,9 +148,10 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		h.assertTrue(suit.maxIntegrity() == 2000f && suit.energyCapacity() == 2200f && suit.markNumber() == 11, "its numbers");
 		ReleaseGate.forceForTests(false);
 		try {
-			h.assertTrue(EraThree.hidden(SUIT) && StarkWorkbench.eraSuits(3).isEmpty() && StarkWorkbench.liveEras() == 2
-					&& !IronManItems.visibleMarks().contains(SUIT), "a public install doesn't offer it");
-			h.assertTrue(ReleaseGate.hiddenFeatureItems().stream().anyMatch(s -> s.is(chest)), "JEI hides it there");
+			// 2026-12-25 (user: "make sure nothing is held back"): the Sentry Age is public
+			h.assertTrue(!EraThree.hidden(SUIT) && !StarkWorkbench.eraSuits(3).isEmpty() && StarkWorkbench.liveEras() == 3
+					&& IronManItems.visibleMarks().contains(SUIT), "a public install offers it");
+			h.assertTrue(ReleaseGate.hiddenFeatureItems().stream().noneMatch(s -> s.is(chest)), "JEI shows it there");
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
