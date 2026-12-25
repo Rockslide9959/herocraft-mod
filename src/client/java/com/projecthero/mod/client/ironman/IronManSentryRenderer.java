@@ -37,6 +37,9 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		this.hulkbuster = new IronManHulkbusterSentryRenderer(context);
 	}
 
+	/** v0.18.11: players are drawn at this scale and armour stands are not -- without it a suit shrank as it closed round its owner. */
+	private static final float PLAYER_SCALE = 0.9375f;
+
 	@Override
 	public void render(IronManSentryEntity sentry, float entityYaw, float partialTick, PoseStack pose,
 			MultiBufferSource buffers, int packedLight) {
@@ -86,6 +89,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			pose.translate(0.0, -0.95, 0.0);
 		}
 		pose.translate(0.0, bob, 0.0);
+		pose.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
 		if (Math.abs(lean) > 0.05f) {
 			pose.translate(0.0, 1.0, 0.0);
 			pose.mulPose(Axis.XP.rotationDegrees(lean));
@@ -123,7 +127,8 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	/** v0.18.11 Era III: the five suits share one body for now, so a parked one carries its name. */
 	@Override
 	protected boolean shouldShowName(IronManSentryEntity sentry) {
-		return sentry.eraThree() && !sentry.busy() && (!sentry.isInvisible() || seesGhost(sentry)) && entityRenderDispatcher.distanceToSqr(sentry) < 16 * 16 || super.shouldShowName(sentry);
+		// (F1 hides it, like every other name)
+		return Minecraft.renderNames() && sentry.eraThree() && !sentry.busy() && (!sentry.isInvisible() || seesGhost(sentry)) && entityRenderDispatcher.distanceToSqr(sentry) < 16 * 16 || super.shouldShowName(sentry);
 	}
 
 	private static ArmorStand makeStand(IronManSentryEntity sentry) {

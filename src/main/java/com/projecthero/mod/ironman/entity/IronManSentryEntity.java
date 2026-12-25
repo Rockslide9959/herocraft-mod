@@ -110,6 +110,8 @@ import net.minecraft.world.phys.Vec3;
  *       ({@link #tickSealing}), eyes lighting, a palm coming up on guard.</li>
  *   <li>In: the owner stands in front of it, turns round ({@link #STEP_TURN_TICKS}) and steps BACKWARDS in, arms going into
  *       the suit's arms; arms, legs, chest and helmet close round them and the faceplate drops last.</li>
+ *   <li>In from behind ({@link #back}): an owner who right-clicks it standing at its BACK walks forward into it through its back,
+ *       which opens on the same clock and seals at the nape last ({@link #sideFor}); the faceplate never moves.</li>
  *   <li>A called suit and a rescue land BEHIND the owner, facing their way, already opening.</li>
  *   <li>No room in front (a wall, a drop): the suit turns on the spot to the nearest side with room first
  *       ({@link #turnToRoom}).</li>
@@ -296,6 +298,8 @@ public class IronManSentryEntity extends Entity {
 	private static final EntityDataAccessor<Boolean> BUSY = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	/** v0.15.15: entity id of the player being walked out of / into the suit (-1 = none). */
 	private static final EntityDataAccessor<Integer> STEPPER = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.INT);
+	/** v0.18.11 (user: "enter from the back and the front"): it is the back that is (or was last) open, not the front. */
+	private static final EntityDataAccessor<Boolean> BACK = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BOOLEAN);
 	/** v0.15.15: which part of the walk ({@link #STEP_OUT} .. {@link #STEP_WRAP}). */
 	private static final EntityDataAccessor<Byte> STEP_KIND = SynchedEntityData.defineId(IronManSentryEntity.class, EntityDataSerializers.BYTE);
 	/** v0.15.15: in Defensive because its owner got hurt (it goes back to its old mode once the fight is over). */
@@ -399,6 +403,7 @@ public class IronManSentryEntity extends Entity {
 	public float openAnimO;
 	/** v0.18.11: each front plate's opening, 0 shut .. 1 open ({@link SentryPlates}). */
 	private final float[] plate = new float[SentryPlates.COUNT];
+	private boolean plateBack;
 	private final float[] plateO = new float[SentryPlates.COUNT];
 	private int plateClock;
 	private boolean plateOpening;
@@ -936,7 +941,15 @@ public class IronManSentryEntity extends Entity {
 		return getEntityData().get(OPEN);
 	}
 
+	/** v0.18.11: is it the back that opens (or is closing), not the front? Never the Hulkbuster, whose climb is its own. */
+	public boolean back() {
+		return getEntityData().get(BACK);
+	}
+
 	public void setOpen(boolean open) {
+		if (open && !isOpen()) {
+			getEntityData().set(BACK, false); // the front, unless its owner is about to walk in from behind (beginStepIn)
+		}
 		getEntityData().set(OPEN, open);
 	}
 
@@ -1054,7 +1067,7 @@ public class IronManSentryEntity extends Entity {
 		if (phase != PHASE_IDLE || isRemoved() || !canWrap(owner) || owner.distanceTo(this) > STEP_REACH) {
 			return false;
 		}
-		beginStepIn(owner);
+		beginStepIn(owner, sideFor(owner));
 		return true;
 	}
 
@@ -1068,6 +1081,7 @@ public class IronManSentryEntity extends Entity {
 		builder.define(INTEGRITY, 0f);
 		builder.define(MODE, (byte) REGULAR);
 		builder.define(OPEN, false);
+		builder.define(BACK, false);
 		builder.define(FIRING, false);
 		builder.define(FLYING, false);
 		builder.define(OWNER, Optional.empty());
@@ -1263,7 +1277,7 @@ public class IronManSentryEntity extends Entity {
 						.withStyle(ChatFormatting.RED), true);
 				return false;
 			}
-			beginStepIn(owner);
+			beginStepIn(owner, sideFor(owner));
 			return true;
 		}
 		if (sneak) {
@@ -1457,6 +1471,35 @@ public class IronManSentryEntity extends Entity {
 			}
 		}
 		return 0.0;
+	}
+
+	/** v0.18.11: can {@code owner} stand {@link #STEP_FRONT} in front of (or behind) the suit as it faces now, on solid ground, with the way clear? */
+	private boolean roomAt(ServerLevel level, ServerPlayer owner, boolean behind) {
+		var dims = owner.getDimensions(net.minecraft.world.entity.Pose.STANDING);
+		Vec3 way = forward().scale(behind ? -STEP_FRONT : STEP_FRONT);
+		Vec3 at = position().add(way);
+		return level.noCollision(owner, dims.makeBoundingBox(at.add(0, 0.05, 0)).deflate(0.02))
+				&& level.noCollision(owner, dims.makeBoundingBox(position().add(way.scale(0.5)).add(0, 0.05, 0)).deflate(0.02))
+				&& !level.noCollision(owner, dims.makeBoundingBox(at.add(0, -1.1, 0)));
+	}
+
+	/**
+	 * v0.18.11 (user: "enter from the back and the front"): which side opens for {@code owner} -- true = the back. The one they are nearer
+	 * to; the other if that one has no room; the front (which then turns to a side that has it, {@link #turnToRoom}) if neither has. A
+	 * suit that already stands open, or is still shutting, keeps to its side.
+	 */
+	public boolean sideFor(ServerPlayer owner) {
+		if (hulkbuster() || crated || !(level() instanceof ServerLevel level)) {
+			return false;
+		}
+		if (isOpen()) {
+			return back();
+		}
+		if (sealing()) {
+			return false;
+		}
+		boolean behind = owner.position().subtract(position()).dot(forward()) < 0.0;
+		return roomAt(level, owner, behind) ? behind : roomAt(level, owner, !behind) && !behind;
 	}
 
 	/** v0.18.11: a front plate locking home. */
@@ -1860,7 +1903,9 @@ public class IronManSentryEntity extends Entity {
 		updateLight(level);
 		if (isOpen()) {
 			walk(Vec3.ZERO); // waiting for its owner to step in
-			faceTowards(owner.position());
+			if (!back()) {
+				faceTowards(owner.position());
+			}
 			return;
 		}
 		if (mode == DEFENSIVE) {
@@ -1950,15 +1995,21 @@ public class IronManSentryEntity extends Entity {
 	 * parts ({@link #beginWrap}). They can't be hurt from here until the suit is on (or the step-in is abandoned).
 	 */
 	private void beginStepIn(ServerPlayer owner) {
+		beginStepIn(owner, false);
+	}
+
+	/** {@code behind} = v0.18.11: in through its back, walking forward ({@link #sideFor}). */
+	private void beginStepIn(ServerPlayer owner, boolean behind) {
 		target = null;
 		flying = false;
 		setNoGravity(false);
 		setDeltaMovement(Vec3.ZERO);
 		sealing = -1;
 		if (!hulkbuster()) {
-			stepInDist = turnToRoom((ServerLevel) level(), owner, STEP_FRONT);
+			stepInDist = behind ? STEP_FRONT : turnToRoom((ServerLevel) level(), owner, STEP_FRONT);
 		}
 		setOpen(true);
+		getEntityData().set(BACK, behind);
 		stepFrom = owner.position();
 		stepYawFrom = owner.getYRot();
 		stepStage = 0;
@@ -1972,9 +2023,9 @@ public class IronManSentryEntity extends Entity {
 		IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 0.9f);
 	}
 
-	/** The spot the owner gets into the suit from: in front of its open front (v0.18.11); the Hulkbuster: behind its open back. */
+	/** The spot the owner gets into the suit from: in front of its open front, or behind its open back (v0.18.11); the Hulkbuster: behind its open back. */
 	public Vec3 entrySpot() {
-		return position().add(forward().scale(hulkbuster() ? -HulkbusterClimb.DROP_BACK : stepInDist)); // v0.16.7: the climb's spot
+		return position().add(forward().scale(hulkbuster() ? -HulkbusterClimb.DROP_BACK : back() ? -stepInDist : stepInDist)); // v0.16.7: the climb's spot
 	}
 
 	private void tickStepping(ServerLevel level, ServerPlayer owner) {
@@ -2011,7 +2062,7 @@ public class IronManSentryEntity extends Entity {
 			Vec3 rel = owner.position().subtract(position());
 			Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
 			Vec3 aim = entry;
-			double way = hulkbuster() ? -1.0 : 1.0; // which side of the suit they get in from
+			double way = hulkbuster() || back() ? -1.0 : 1.0; // which side of the suit they get in from
 			if (rel.dot(fwd) * way < 0.6 && rel.horizontalDistance() < 3.0) {
 				double side = rel.dot(right) >= 0 ? 1 : -1;
 				aim = position().add(right.scale(side * 1.2)).add(fwd.scale(0.7 * way)); // round the side, clear of the suit
@@ -2050,7 +2101,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		// v0.18.11: their back to the open suit, then backwards into it
+		// v0.18.11: their back to the open suit, then backwards into it (at its open back: squared up to it, then forward)
 		int stepped = phaseTicks - stepStageAt - (hulkbuster() ? 0 : STEP_TURN_TICKS);
 		float t0 = Mth.clamp(stepped / (float) STEP_TICKS, 0f, 1f);
 		float t1 = Mth.clamp((stepped + 1) / (float) STEP_TICKS, 0f, 1f);
@@ -4137,6 +4188,7 @@ public class IronManSentryEntity extends Entity {
 		boolean open = isOpen();
 		if (!platesSet) {
 			platesSet = true;
+			plateBack = back();
 			plateOpening = open;
 			plateClock = 100;
 			// first seen standing open: already open; first seen stepping its owner out: opens from shut
@@ -4145,6 +4197,12 @@ public class IronManSentryEntity extends Entity {
 			if (open && fresh) {
 				plateClock = 0;
 			}
+		}
+		if (back() != plateBack) { // the other side opens: from shut
+			plateBack = back();
+			java.util.Arrays.fill(plate, 0f);
+			plateOpening = open;
+			plateClock = 0;
 		}
 		if (open != plateOpening) {
 			plateOpening = open;
@@ -4463,6 +4521,7 @@ public class IronManSentryEntity extends Entity {
 		setIntegrity(tag.contains("Integrity") ? IronManEnergy.rescale(suitId(), tag.getFloat("Integrity"), tag.contains("IntegrityMax") ? tag.getFloat("IntegrityMax") : null) : IronManEnergy.maxIntegrity(suitId()));
 		setMode(tag.getInt("Mode"));
 		setOpen(tag.getBoolean("Open"));
+		getEntityData().set(BACK, tag.getBoolean("OpenBack")); // v0.18.11
 		crated = tag.getBoolean("Crated");
 		post = tag.contains("PostY") ? new Vec3(tag.getDouble("PostX"), tag.getDouble("PostY"), tag.getDouble("PostZ")) : null; // v0.18.11
 		returning = post != null && tag.getBoolean("Returning");
@@ -4501,6 +4560,7 @@ public class IronManSentryEntity extends Entity {
 		tag.putFloat("IntegrityMax", IronManEnergy.maxIntegrity(suitId())); // v0.17.7
 		tag.putInt("Mode", prevMode >= 0 ? prevMode : mode()); // v0.15.15: an auto-defend saves the mode it came from
 		tag.putBoolean("Open", isOpen());
+		tag.putBoolean("OpenBack", isOpen() && back());
 		tag.putBoolean("Crated", crated);
 		tag.putBoolean("Returning", returning || command != null && mode() == REGULAR); // v0.18.11: an order never outlives the session
 		if (post != null) { // v0.18.11
