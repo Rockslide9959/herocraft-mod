@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
@@ -367,7 +368,7 @@ public class IronManDeliveryPodEntity extends Entity implements GeoEntity {
 						Vec3 door = position().add(0, 1.1, 0).add(Vec3.directionFromRotation(0, getYRot()).scale(0.5));
 						// v0.15.6: a bracelet call's piece wraps on bracelet-style; a falling owner's races in
 						IronManSuitPartEntity.spawn(level, door, owner, piece, 0).falling(falling).braceletWrap(fast);
-						IronManSounds.play(this, IronManSounds.RELEASE, 0.8f, 1.2f);
+						IronManSuitUpSounds.play(this, IronManSuitUpSounds.UNLOCK, 0.9f, 1.0f);
 						level.sendParticles(ParticleTypes.ELECTRIC_SPARK, door.x, door.y, door.z, 8, 0.2, 0.2, 0.2, 0.08);
 					}
 				}
@@ -376,7 +377,7 @@ public class IronManDeliveryPodEntity extends Entity implements GeoEntity {
 					waitTicks++;
 					if (suitDone(owner) || waitTicks > SUIT_WAIT_TIMEOUT) {
 						setPhase(CLOSE);
-						IronManSounds.play(this, IronManSounds.SERVO, 0.9f, 1.0f);
+						IronManSuitUpSounds.play(this, IronManSuitUpSounds.SLIDE, 0.9f, 1.0f);
 					}
 				}
 			}
@@ -455,7 +456,7 @@ public class IronManDeliveryPodEntity extends Entity implements GeoEntity {
 			owner.resetFallDistance();
 			level.sendParticles(ParticleTypes.FLASH, getX(), getY() + 1.0, getZ(), 1, 0, 0, 0, 0);
 			level.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 16, 0.6, 0.6, 0.6, 0.08);
-			IronManSounds.play(this, IronManSounds.SERVO, 1.0f, 1.3f);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 0.9f, 1.0f);
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.orbital_catch")
 					.withStyle(ChatFormatting.AQUA), true);
 		} else {
@@ -470,7 +471,7 @@ public class IronManDeliveryPodEntity extends Entity implements GeoEntity {
 			level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY() + 0.2, getZ(), 6, 0.6, 0.1, 0.6, 0.02);
 			level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.4f);
 			IronManSounds.play(this, IronManSounds.POD_LAND, 1.0f, 0.9f);
-			IronManSounds.play(this, IronManSounds.SERVO, 1.0f, 0.8f);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 0.9f, 0.9f);
 		}
 		setPhase(OPEN);
 	}
@@ -499,7 +500,7 @@ public class IronManDeliveryPodEntity extends Entity implements GeoEntity {
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, q.x, q.y, q.z, 1, 0.03, 0.03, 0.03, 0.01);
 		}
 		level.sendParticles(ParticleTypes.END_ROD, slot.x, slot.y, slot.z, 6, 0.25, 0.2, 0.25, 0.03);
-		IronManSounds.play(this, IronManSounds.RELEASE, 0.8f, 1.4f);
+		IronManSuitUpSounds.play(this, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f);
 	}
 
 	/** v0.15.6: how often a piece leaves the pod: catch mode clamps fast, a bracelet call spits fast; double rate falling. */

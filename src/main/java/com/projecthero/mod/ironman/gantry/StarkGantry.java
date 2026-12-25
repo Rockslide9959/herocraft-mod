@@ -156,6 +156,13 @@ public final class StarkGantry {
 
 	// ---------------- the Suit Platforms in range ----------------
 
+	/** v0.18.11: is a gantry working on {@code player} right now? */
+	public static boolean running(Player player) {
+		BlockPos centre = centreUnder(player);
+		StarkGantryFloorBlockEntity be = centre == null ? null : runningOn(player.level(), centre);
+		return be != null && player.getUUID().equals(be.playerId());
+	}
+
 	/** Distance from a Suit Platform to the nearest point of the 5x5 floor centred on {@code centre}. */
 	public static double distanceToFloor(BlockPos centre, BlockPos platform) {
 		double dx = Math.max(0, Math.abs(platform.getX() - centre.getX()) - HALF);

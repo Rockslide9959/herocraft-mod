@@ -42,6 +42,7 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 			case ArsenalEntity.WELL -> well(a, pose, buffers, cam, age);
 			case ArsenalEntity.FLARE -> flare(a, pose, buffers, cam, age);
 			case ArsenalEntity.METEOR -> meteor(a, pose, buffers, cam, age, pt);
+			case ArsenalEntity.BURST -> burst(a, pose, buffers, cam, age);
 			case ArsenalEntity.SWARM -> swarm(a, pose, buffers, at, cam, age, pt, light);
 			case ArsenalEntity.STRIKE -> strike(a, pose, buffers, cam, age, light);
 			default -> {
@@ -233,6 +234,29 @@ public class ArsenalRenderer extends EntityRenderer<ArsenalEntity> {
 			Vec3 o = u.scale(Math.cos(t) * w).add(v.scale(Math.sin(t) * w));
 			BeamDraw.segment(g, last, o, o.scale(0.3).subtract(f.scale(len)), cam, s * 0.24f, 0.01f, i % 3 == 0 ? 0xFFE08A : 0xFF6A1A, 0.75f, 0f);
 		}
+	}
+
+	/** The meteor going off: a white heart, a ball of fire, a ring along the ground and glowing rock thrown out. */
+	private void burst(ArsenalEntity a, PoseStack pose, MultiBufferSource buffers, Vec3 cam, float age) {
+		float k = Mth.clamp(age / 16f, 0f, 1f), fade = (1 - k) * (1 - k);
+		double full = a.size(), r = full * (1 - Math.pow(1 - k, 3));
+		VertexConsumer g = buffers.getBuffer(RenderType.lightning());
+		PoseStack.Pose last = pose.last();
+		Matrix4f m = last.pose();
+		SentryAgeDraw.puff(g, m, Vec3.ZERO, cam, 0.8 + r * 1.1, 0xFF7A1E, 0.85f * fade);
+		SentryAgeDraw.puff(g, m, Vec3.ZERO, cam, 0.5 + r * 0.55, 0xFFF0B8, fade);
+		SentryAgeDraw.ball(g, m, Vec3.ZERO, r * 0.8, 8, 16, 0xFF5A14, 0.3f * fade);
+		SentryAgeDraw.ring(g, m, new Vec3(0, -0.7, 0), X, Z, r * 0.75, r * 1.1, 32, 0, 0xFF5A14, 0f, 0xFFD070, 0.9f * fade);
+		SentryAgeDraw.ring(g, m, new Vec3(0, -0.7, 0), X, Z, r * 1.1, r * 1.2, 32, 0, 0xFFD070, 0.9f * fade, 0xFF5A14, 0f);
+		for (int i = 0; i < 18; i++) { // rock and fire, up and out, falling back
+			double t = i * 2.399 + a.getId(), out = full * (0.7 + 0.8 * SentryAgeDraw.rnd(a.getId(), i)), up = 1.2 + 2.6 * SentryAgeDraw.rnd(a.getId(), i + 40);
+			Vec3 now = flung(t, out, up, k), was = flung(t, out, up, Math.max(0f, k - 0.13f));
+			BeamDraw.segment(g, last, was, now, cam, 0.02f, 0.13f, i % 3 == 0 ? 0xFFE9A0 : 0xFF7A1E, 0f, 0.95f * (1 - k));
+		}
+	}
+
+	private static Vec3 flung(double turn, double out, double up, float k) {
+		return new Vec3(Math.cos(turn) * out * k, up * 4 * k * (1.1 - k) - 0.3, Math.sin(turn) * out * k);
 	}
 
 	// ---- the Legion Command

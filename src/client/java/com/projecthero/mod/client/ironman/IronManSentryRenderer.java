@@ -50,6 +50,9 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 			hulkbuster.render(sentry, entityYaw, partialTick, pose, buffers, packedLight);
 			return;
 		}
+		if (IronManSentryClient.wornAlready(sentry)) {
+			return;
+		}
 		ArmorStand stand = STANDS.computeIfAbsent(sentry, IronManSentryRenderer::makeStand);
 		for (int i = 0; i < 4; i++) {
 			ItemStack want = sentry.stack(i);

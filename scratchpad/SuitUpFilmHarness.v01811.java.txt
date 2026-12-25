@@ -85,6 +85,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(SuitUpFilmHarness::tick);
+		new File(out, "oggs").mkdirs();
 		Thread wd = new Thread(() -> {
 			try {
 				Thread.sleep(1_200_000L);
@@ -318,7 +319,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 			String[] j = job.split(":");
 			for (String v : (j.length > 2 ? j[2] : "front,side,fp").split(",")) {
 				t = j[0].equals("case") ? attache(mc, t, j[1], v) : j[0].equals("walk") ? walk(mc, t, j[1], v) : j[0].equals("ghost") ? ghost(mc, t, j[1], v)
-						: j[0].equals("mr") ? repeaters(mc, t, j[1], v) : j[0].equals("hb") ? limb(mc, t, Integer.parseInt(j[1]), v)
+						: j[0].equals("sentry") ? sentry(mc, t, j[1], v) : j[0].equals("cut") ? cut(mc, t, j[1]) : j[0].equals("mr") ? repeaters(mc, t, j[1], v) : j[0].equals("hb") ? limb(mc, t, Integer.parseInt(j[1]), v)
 						: gantry(mc, t, j[1], v);
 			}
 		}
@@ -326,6 +327,105 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] done");
 			mc.stop();
 		});
+	}
+
+	private static boolean listening;
+	private static final java.util.Set<String> DUMPED = new java.util.HashSet<>();
+
+	/** Every sound the game really starts: [SND] film frame, game tick, event, file, gain at the camera, pitch. The files land in <out>/oggs. */
+	private static void listen(Minecraft mc) {
+		if (listening) {
+			return;
+		}
+		listening = true;
+		mc.getSoundManager().addListener((in, set, range) -> {
+			LIVE.add(in);
+			var file = in.getSound();
+			Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
+			double d = ear.distanceTo(new Vec3(in.getX(), in.getY(), in.getZ()));
+			float vol = in.getVolume();
+			double gain = Math.min(1f, vol) * (in.getAttenuation() == net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE ? 1 : Math.max(0, 1 - d / range));
+			String id = file.getLocation().toString().replace(':', '_').replace('/', '_');
+			if (DUMPED.add(id)) {
+				try (var is = mc.getResourceManager().open(file.getPath())) {
+					Files.write(new File(out, "oggs/" + id + ".ogg").toPath(), is.readAllBytes());
+				} catch (Exception e) {
+					System.out.println("[HARNESS] no file " + id);
+				}
+			}
+			System.out.println(String.format(java.util.Locale.ROOT, "[SND] %s %d %d %s %s %.3f %.3f at %.2f %.2f %.2f", rec == null ? "-" : rec.getName(), recN, mc.level == null ? 0 : mc.level.getGameTime(),
+					in.getLocation(), id, gain, in.getPitch(), in.getX() - base.getX() - 0.5, in.getY() - base.getY(), in.getZ() - base.getZ() - 0.5));
+		});
+	}
+
+	/** Sentry Mode: out of the front, then back in ("back": from behind). */
+	private static int sentry(Minecraft mc, int t, String id, String v) {
+		boolean behind = v.equals("back");
+		var made = new com.projecthero.mod.ironman.entity.IronManSentryEntity[1];
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				p.serverLevel().getEntitiesOfClass(com.projecthero.mod.ironman.entity.IronManSentryEntity.class, p.getBoundingBox().inflate(60)).forEach(e -> e.discard());
+				p.getInventory().clearContent();
+				wear(p);
+				home(p);
+			});
+			view(mc, behind ? "back" : "front");
+			cam(behind ? b(2.7, 2.0, 3.3) : b(-2.2, 1.9, -4.1), b(0, 1.0, behind ? 0.4 : -0.5));
+		});
+		at(t + 14, () -> record("sentry_" + id + "_out_" + v, 1000));
+		at(t + 18, () -> {
+			locked = false;
+			server(mc, p -> made[0] = com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p));
+		});
+		at(t + 90, () -> {
+			rec = null;
+			if (behind) {
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 2.4, 180f, 0f));
+			}
+		});
+		at(t + 104, () -> record("sentry_" + id + "_in_" + v, 1000));
+		at(t + 108, () -> server(mc, p -> System.out.println("[HARNESS] recall " + made[0].recall(p) + " open=" + made[0].isOpen())));
+		at(t + 215, () -> {
+			rec = null;
+			locked = true;
+			server(mc, p -> System.out.println("[HARNESS] sentry done full=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id)));
+		});
+		return t + 220;
+	}
+
+	/** The suitcase cut short while its plates are landing: what is still heard right after. */
+	private static int cut(Minecraft mc, int t, String id) {
+		at(t, () -> {
+			suit = id;
+			server(mc, p -> {
+				home(p);
+				p.getInventory().clearContent();
+				wear(p);
+				com.projecthero.mod.ironman.ability.era1.EraOneAttache.fold(p);
+			});
+		});
+		at(t + 14, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+		at(t + 14 + 56, () -> System.out.println("[HARNESS] CUT now, " + playing(mc)));
+		at(t + 14 + 56, () -> server(mc, p -> com.projecthero.mod.ironman.ability.era1.EraOneAttache.cancel(p, false)));
+		at(t + 14 + 59, () -> System.out.println("[HARNESS] CUT after, " + playing(mc)));
+		return t + 90;
+	}
+
+	private static final List<net.minecraft.client.resources.sounds.SoundInstance> LIVE = new ArrayList<>();
+
+	private static String playing(Minecraft mc) {
+		try { // the engine's own channels: isActive() keeps a sound "active" for a second after it was stopped
+			var ef = net.minecraft.client.sounds.SoundManager.class.getDeclaredField("soundEngine");
+			ef.setAccessible(true);
+			var cf = net.minecraft.client.sounds.SoundEngine.class.getDeclaredField("instanceToChannel");
+			cf.setAccessible(true);
+			var map = (java.util.Map<?, ?>) cf.get(ef.get(mc.getSoundManager()));
+			LIVE.removeIf(i -> !(map.get(i) instanceof net.minecraft.client.sounds.ChannelAccess.ChannelHandle h) || h.isStopped());
+		} catch (Exception e) {
+			System.out.println("[HARNESS] " + e);
+		}
+		return "playing " + LIVE.stream().map(i -> i.getLocation().getPath()).toList();
 	}
 
 	private static void send(Minecraft mc, int action, BlockPos pos) {
@@ -727,6 +827,7 @@ public final class SuitUpFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			listen(mc);
 			plan(mc);
 		}
 		List<Runnable> todo = AT.remove(s);

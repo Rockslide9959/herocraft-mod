@@ -3,6 +3,7 @@ const fs = require('fs'), path = require('path');
 const root = process.cwd(), mode = process.argv[2];
 const H = path.join(root, 'src/client/java/com/projecthero/mod/client/EraThreeFilmHarness.java');
 const M = path.join(root, 'src/client/java/com/projecthero/mod/client/mixin/EraThreeFilmCamMixin.java');
+const M2 = path.join(root, 'src/client/java/com/projecthero/mod/client/mixin/EraThreeFilmCardMixin.java');
 const MJ = path.join(root, 'src/client/resources/projecthero.client.mixins.json');
 const FM = path.join(root, 'src/main/resources/fabric.mod.json');
 const strip = s => s.slice(s.indexOf('package '));
@@ -10,11 +11,12 @@ function edit(f, fn) { let t = fs.readFileSync(f, 'utf8'); const crlf = t.includ
 if (mode === 'install') {
 	fs.writeFileSync(H, strip(fs.readFileSync(path.join(root, 'scratchpad/EraThreeFilmHarness.v01811.java.txt'), 'utf8')));
 	fs.writeFileSync(M, fs.readFileSync(path.join(root, 'scratchpad/EraThreeFilmCamMixin.v01811.java.txt'), 'utf8'));
-	edit(MJ, t => t.includes('EraThreeFilmCamMixin') ? t : t.replace('"mixins": [\n', '"mixins": [\n\t\t"EraThreeFilmCamMixin",\n'));
+	fs.writeFileSync(M2, fs.readFileSync(path.join(root, 'scratchpad/EraThreeFilmCardMixin.v01811.java.txt'), 'utf8'));
+	for (const n of ['EraThreeFilmCamMixin', 'EraThreeFilmCardMixin']) edit(MJ, t => t.includes(n) ? t : t.replace('"mixins": [\n', '"mixins": [\n\t\t"' + n + '",\n'));
 	edit(FM, t => t.includes('EraThreeFilmHarness') ? t : t.replace('"com.projecthero.mod.client.ProjectHeroModClient"', '"com.projecthero.mod.client.ProjectHeroModClient",\n\t\t\t"com.projecthero.mod.client.EraThreeFilmHarness"'));
 } else {
-	fs.rmSync(H, { force: true }); fs.rmSync(M, { force: true });
-	edit(MJ, t => t.replace('\t\t"EraThreeFilmCamMixin",\n', ''));
+	fs.rmSync(H, { force: true }); fs.rmSync(M, { force: true }); fs.rmSync(M2, { force: true });
+	edit(MJ, t => t.replace('\t\t"EraThreeFilmCamMixin",\n', '').replace('\t\t"EraThreeFilmCardMixin",\n', ''));
 	edit(FM, t => t.replace(',\n\t\t\t"com.projecthero.mod.client.EraThreeFilmHarness"', ''));
 }
 console.log(mode, 'done');

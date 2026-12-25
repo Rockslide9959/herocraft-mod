@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.IronManDamage;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
@@ -507,8 +508,12 @@ public class IronManSentryEntity extends Entity {
 		s.recordPosition(level); // v0.17.7: recallable by the Micro-Repeaters from the moment it stands
 		TonyStark.setActiveSuit(player, "");
 		player.inventoryMenu.broadcastChanges();
-		IronManSounds.play(s, IronManSounds.RELEASE, 0.9f, 0.9f);
-		IronManSounds.play(s, IronManSounds.SERVO, 0.7f, 0.8f);
+		if (s.hulkbuster()) {
+			IronManSounds.play(s, IronManSounds.RELEASE, 0.9f, 0.9f);
+			IronManSounds.play(s, IronManSounds.SERVO, 0.7f, 0.8f);
+		} else { // v0.18.11: the film's own opening
+			IronManSuitUpSounds.play(s, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
+		}
 		if (announce) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.deployed",
 					s.modeLabel()).withStyle(ChatFormatting.AQUA), true);
@@ -1364,8 +1369,7 @@ public class IronManSentryEntity extends Entity {
 		}
 		boolean open = !isOpen();
 		setOpen(open);
-		IronManSounds.play(this, open ? IronManSounds.RELEASE : IronManSounds.CLAMP, 0.8f, open ? 1.0f : 1.1f);
-		IronManSounds.play(this, IronManSounds.SERVO, 0.6f, open ? 0.9f : 1.1f);
+		IronManSuitUpSounds.play(this, open ? IronManSuitUpSounds.SUIT_OPEN : IronManSuitUpSounds.SUIT_CLOSE, 1.0f, 1.0f);
 		if (open) {
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.opened")
 					.withStyle(ChatFormatting.AQUA), true);
@@ -1497,7 +1501,7 @@ public class IronManSentryEntity extends Entity {
 			if (phaseTicks < EJECT_PUSH_TICK) {
 				setStepper(owner, STEP_WRAP); // held inside while the front opens
 				if (phaseTicks == 3 || phaseTicks == 6 || phaseTicks == 9) {
-					plateClick(0.9f + phaseTicks * 0.05f);
+					IronManSuitUpSounds.playOn(this, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.6f, 0.9f + phaseTicks * 0.05f);
 				}
 				guide(level, owner, position(), position(), getYRot());
 			} else {
@@ -1587,22 +1591,22 @@ public class IronManSentryEntity extends Entity {
 
 	/** v0.18.11: a front plate locking home. */
 	private void plateClick(float pitch) {
-		level().playSound(null, getX(), getY() + 1.0, getZ(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 0.45f, pitch);
+		IronManSuitUpSounds.playOn(this, 1.0, 0, IronManSuitUpSounds.LOCK, 0.6f, pitch);
 	}
 
 	/** v0.18.11: the closing's sounds, in step with the plates ({@link SentryPlates}); {@code t} ticks since it started. */
 	private void closingSound(int t) {
 		if (t == 1) {
-			IronManSounds.play(this, IronManSounds.SERVO, 0.7f, 1.1f);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_CLOSE, 0.9f, 1.0f);
 		}
 		if (SentryPlates.clicks(t)) {
 			plateClick(1.0f + t * 0.02f);
 		}
 		if (t == SentryPlates.FACE_DROP_TICK) {
-			IronManSounds.play(this, IronManSounds.SERVO, 0.4f, 1.6f);
+			IronManSuitUpSounds.playOn(this, 1.6, 0, IronManSuitUpSounds.SLIDE, 0.5f, 1.2f);
 		}
 		if (t == SentryPlates.CLOSE_TICKS) {
-			IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 1.2f);
+			IronManSuitUpSounds.playOn(this, 1.6, 0, back() ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f); // from behind: the nape plate
 		}
 	}
 
@@ -1623,7 +1627,7 @@ public class IronManSentryEntity extends Entity {
 		if (sealing >= SentryPlates.CLOSE_TICKS) {
 			sealing = -1;
 			if (powered()) {
-				IronManSounds.play(this, IronManSounds.POWER_UP, 0.5f, 1.4f);
+				IronManSuitUpSounds.playOn(this, 1.2, 0, IronManSuitUpSounds.REACTOR_ON, 0.5f, 1.2f);
 			}
 		}
 		flying = false;
@@ -2091,6 +2095,7 @@ public class IronManSentryEntity extends Entity {
 		if (!hulkbuster()) {
 			stepInDist = behind ? STEP_FRONT : turnToRoom((ServerLevel) level(), owner, STEP_FRONT);
 		}
+		boolean shut = !isOpen();
 		setOpen(true);
 		getEntityData().set(BACK, behind);
 		stepFrom = owner.position();
@@ -2103,7 +2108,11 @@ public class IronManSentryEntity extends Entity {
 		getEntityData().set(BUSY, true);
 		setStepper(owner, STEP_APPROACH);
 		STEPPING.add(owner.getUUID());
-		IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 0.9f);
+		if (hulkbuster()) {
+			IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 0.9f);
+		} else if (shut) {
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.SUIT_OPEN, 1.0f, 1.0f);
+		}
 	}
 
 	/** The spot the owner gets into the suit from: in front of its open front, or behind its open back (v0.18.11); the Hulkbuster: behind its open back. */
@@ -2211,6 +2220,7 @@ public class IronManSentryEntity extends Entity {
 		} else if (ownerId != null) {
 			STEPPING.remove(ownerId);
 		}
+		IronManSuitUpSounds.cut(this);
 		getEntityData().set(BUSY, false);
 		setStepper(null, STEP_NONE);
 		setPhase(PHASE_IDLE);
@@ -2234,7 +2244,9 @@ public class IronManSentryEntity extends Entity {
 		flying = false;
 		setDeltaMovement(Vec3.ZERO);
 		pin(owner);
-		IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 1.0f);
+		if (hulkbuster()) { // the others: closingSound
+			IronManSounds.play(this, IronManSounds.SERVO, 0.8f, 1.0f);
+		}
 	}
 
 	private void pin(ServerPlayer owner) {
@@ -2359,7 +2371,7 @@ public class IronManSentryEntity extends Entity {
 			setYHeadRot(owner.getYRot());
 			if (phaseTicks == Math.max(1, catchLength - SentryCatch.OPEN_BEFORE)) {
 				setOpen(true);
-				IronManSounds.play(owner, IronManSounds.SERVO, 0.8f, 1.2f);
+				IronManSuitUpSounds.play(owner, IronManSuitUpSounds.SUIT_OPEN, 0.9f, 1.1f);
 			}
 			if (phaseTicks % 8 == 0) {
 				IronManSounds.play(owner, IronManSounds.THRUSTER, 0.6f, 1.3f);
@@ -2371,7 +2383,7 @@ public class IronManSentryEntity extends Entity {
 			phaseTicks = 0;
 			STEPPING.add(owner.getUUID());
 			setStepper(owner, STEP_CATCH);
-			IronManSounds.play(owner, IronManSounds.CLAMP, 0.8f, 1.2f);
+			IronManSuitUpSounds.play(owner, IronManSuitUpSounds.SUIT_CLOSE, 0.9f, 1.1f);
 			return;
 		}
 		owner.resetFallDistance();
@@ -2684,7 +2696,7 @@ public class IronManSentryEntity extends Entity {
 		Vec3 fwd = forward();
 		if (phaseTicks < EJECT_PUSH_TICK) {
 			if (phaseTicks % 3 == 0) {
-				plateClick(0.9f + phaseTicks * 0.05f);
+				IronManSuitUpSounds.playOn(this, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.6f, 0.9f + phaseTicks * 0.05f);
 			}
 			guide(level, friend, position(), position(), getYRot());
 			return;
@@ -4039,9 +4051,11 @@ public class IronManSentryEntity extends Entity {
 		IronManEnergy.setEnergy(owner, sid, e);
 		IronManEnergy.setIntegrity(owner, sid, i);
 		owner.inventoryMenu.broadcastChanges();
-		IronManSounds.play(owner, IronManSounds.POWER_UP, 0.9f, 1.0f);
 		if (hulkbuster()) {
+			IronManSounds.play(owner, IronManSounds.POWER_UP, 0.9f, 1.0f);
 			((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0, getZ(), 10, 0.3, 0.5, 0.3, 0.05);
+		} else {
+			IronManSuitUpSounds.reactor(owner, 0.9f, 1.0f);
 		}
 		// the suit stays drawn, shut around its owner, for a few ticks while the worn pieces come into view (a freshly
 		// equipped piece is hidden for ~3 ticks on the client), then it is gone; the real stacks are already on them
@@ -4512,7 +4526,12 @@ public class IronManSentryEntity extends Entity {
 		if (!posed) {
 			posed = true;
 			System.arraycopy(w, 0, pose, 0, POSE_CHANNELS); // first tick: start in pose, no swoop from zero
-			System.arraycopy(w, 0, poseO, 0, POSE_CHANNELS);
+			if (stepKind() == STEP_WRAP && !hulkbuster() && level().getEntity(stepperId()) instanceof LivingEntity wearer) {
+				// v0.18.11: the helmet starts where its wearer was looking and eases level
+				pose[P_HEAD_X] = wearer.getXRot();
+				pose[P_HEAD_Y] = Mth.clamp(Mth.wrapDegrees(wearer.yHeadRot - getYRot()), -60f, 60f);
+			}
+			System.arraycopy(pose, 0, poseO, 0, POSE_CHANNELS);
 		}
 		// v0.15.15: the walk cycle's limbs follow almost directly (a 30% ease flattened the swing to a shuffle)
 		boolean striding = walkAmt > 0.05f && !flying() && !isOpen() && !busy() && powered();

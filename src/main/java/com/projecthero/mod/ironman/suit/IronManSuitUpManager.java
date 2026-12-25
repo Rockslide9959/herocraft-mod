@@ -5,6 +5,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
@@ -200,8 +201,8 @@ public final class IronManSuitUpManager {
 		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
 		level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 		level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.6, 0.3, 0.06);
-		com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.CLAMP, 1.0f, 1.1f);
-		com.projecthero.mod.ironman.IronManSounds.play(player, com.projecthero.mod.ironman.IronManSounds.SERVO, 0.8f, 1.3f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.SLIDE, 0.8f, 1.0f);
 		if (IronManArmor.wearingFullSuit(player, suitId)) {
 			faceplateClose(player, suitId);
 		}
@@ -426,7 +427,7 @@ public final class IronManSuitUpManager {
 			return false;
 		}
 		evictSlot(player, slot);
-		player.setItemSlot(slot, piece.copyAndClear());
+		IronManSuitUpSounds.wear(player, slot, piece.copyAndClear());
 		TonyStark.setActiveSuit(player, suitId);
 		IronManSuitFx fxNow = IronManSuitFx.of(player);
 		if (!buildOn) {
@@ -523,7 +524,7 @@ public final class IronManSuitUpManager {
 						continue; // gone (dropped, traded, died) -- skip the stage rather than conjure one
 					}
 					evictSlot(player, slot);
-					player.setItemSlot(slot, piece);
+					IronManSuitUpSounds.wear(player, slot, piece);
 					IronManSuitFx.markPiece(player, slot, true);
 					if (bracelet && bit == 0) {
 						// v0.15.4: the helmet comes without its faceplate -- it is up, and closes last (FACEPLATE_CLOSE_AT)
@@ -531,7 +532,7 @@ public final class IronManSuitUpManager {
 					}
 					if (sequential || bracelet) {
 						// v0.14.27: the piece starts building on -- a servo whirr now, the clamp when it is done
-						IronManSounds.play(player, IronManSounds.SERVO, 0.7f, 0.85f + bit * 0.08f);
+						IronManSuitUpSounds.play(player, IronManSuitUpSounds.ARM_SERVO, 0.7f, 0.85f + bit * 0.08f);
 					} else {
 						stageFx(player, slot, true);
 					}
@@ -539,7 +540,7 @@ public final class IronManSuitUpManager {
 					// suit-down: the plates break away first; the piece leaves the slot when that finishes
 					s.transitionReleaseMask |= 1 << bit;
 					IronManSuitFx.markPiece(player, slot, false);
-					IronManSounds.play(player, IronManSounds.RELEASE, 0.7f, 1.0f + bit * 0.05f);
+					IronManSuitUpSounds.play(player, IronManSuitUpSounds.UNLOCK, 0.8f, 1.0f + bit * 0.05f);
 				}
 			}
 			// 2. a released piece whose break-away has finished (or the sequence is ending)
@@ -552,10 +553,7 @@ public final class IronManSuitUpManager {
 		}
 
 		// v0.14.27: no more continuous particle sweep up / down the body (its end rods drifted on long after the suit
-		// was on) -- just the quiet servo ticking while the sequence runs
-		if (elapsed % 10 == 0 && s.transitionTicks > 0) {
-			IronManSounds.play(player, IronManSounds.SERVO, 0.3f, 1.1f + level.random.nextFloat() * 0.3f);
-		}
+		// was on). v0.18.11: nor the servo ticking under it all -- every piece has its own film sound now
 
 		if (bracelet && elapsed == IronManBraceletSuitUp.FACEPLATE_CLOSE_AT
 				&& player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)) {
@@ -698,12 +696,15 @@ public final class IronManSuitUpManager {
 		double y = player.getY() + slotHeight(slot);
 		// v0.14.27: short-lived sparks only -- the old end rods drifted down the finished suit for seconds
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), up ? 18 : 10, 0.35, 0.15, 0.35, 0.12);
-		IronManSounds.play(player, up ? IronManSounds.CLAMP : IronManSounds.RELEASE, 0.8f, up ? 1.0f : 0.9f);
+		if (up && (MicroRepeaterCall.active(player) || com.projecthero.mod.ironman.gantry.StarkGantry.running(player))) {
+			return; // the arms / the flying parts play their own, on the tick the plates land
+		}
+		IronManSuitUpSounds.playOn(player, slotHeight(slot), 0, up ? IronManSuitUpSounds.LOCK : IronManSuitUpSounds.UNLOCK, 0.9f, up ? 1.0f : 0.9f);
 	}
 
 	private static void launchFx(ServerPlayer player, boolean up) {
 		// v0.14.27: sound only -- the crit burst that rained down the body is gone
-		IronManSounds.play(player, IronManSounds.SERVO, 0.9f, up ? 0.9f : 0.8f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.ARM_SERVO, 0.9f, up ? 0.9f : 0.8f);
 	}
 
 	/** The faceplate-close beat that ends a suit-up: the visor swings shut (animated for every viewer), seal + power-up. */
@@ -713,8 +714,8 @@ public final class IronManSuitUpManager {
 			player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		}
 		IronManSuitFx.faceplateMoved(player);
-		IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.9f, 1.0f);
-		IronManSounds.play(player, IronManSounds.POWER_UP, 0.7f, 1.0f);
+		IronManSuitUpSounds.faceplateShut(player, 1.0f);
+		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
 		// v0.16.7 (user) Era II fold polish: the seal sparks are for everyone ELSE -- at eye height they burst as big white
 		// crosses right over the wearer's own first-person view
 		for (ServerPlayer viewer : level.players()) {

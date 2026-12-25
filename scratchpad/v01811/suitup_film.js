@@ -3,7 +3,7 @@ const { execFileSync } = require('child_process'), fs = require('fs'), path = re
 const ff = 'C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe';
 const [, , src, out, every = '4', only = '', sub = '1'] = process.argv;
 fs.mkdirSync(out, { recursive: true });
-for (const d of fs.readdirSync(src).filter(d => fs.statSync(path.join(src, d)).isDirectory() && d.includes(only))) {
+for (const d of fs.readdirSync(src).filter(d => fs.statSync(path.join(src, d)).isDirectory() && d.includes(only) && d !== 'oggs')) {
   const fr = fs.existsSync(path.join(src, d, 'screenshots')) ? path.join(src, d, 'screenshots') : path.join(src, d); const n = fs.readdirSync(fr).length; if (n < 5) continue;
   const inp = path.join(fr, 'f%04d.png');
   try {

@@ -40,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * airstrike. It ends when its owner is gone, breaks no blocks and is never saved.
  */
 public class ArsenalEntity extends Entity {
-	public static final int SMOKE = 0, DART = 1, DECOY = 2, WELL = 3, FLARE = 4, METEOR = 5, SWARM = 6, STRIKE = 7;
+	public static final int SMOKE = 0, DART = 1, DECOY = 2, WELL = 3, FLARE = 4, METEOR = 5, SWARM = 6, STRIKE = 7, BURST = 8;
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(ArsenalEntity.class, EntityDataSerializers.INT);
@@ -204,6 +204,8 @@ public class ArsenalEntity extends Entity {
 			case METEOR -> tickMeteor(level, p);
 			case SWARM -> tickSwarm(level, p);
 			case STRIKE -> tickStrike(level, p);
+			case BURST -> {
+			}
 			default -> discard();
 		}
 		if (!isRemoved() && tickCount >= life()) {
@@ -407,6 +409,13 @@ public class ArsenalEntity extends Entity {
 		return EraThreeStarbound.regenFactor(p) > 1f;
 	}
 
+	/** A ball of fire {@code size} blocks wide each way: only the look of it, the damage is the caller's. */
+	private static void burst(ServerPlayer p, ServerLevel level, Vec3 at, float size) {
+		ArsenalEntity burst = make(p, BURST, at, 18);
+		burst.getEntityData().set(SIZE, size);
+		level.addFreshEntity(burst);
+	}
+
 	private void tickMeteor(ServerLevel level, ServerPlayer p) {
 		Vec3 from = position(), to = from.add(way.scale(EraThreeArsenal.METEOR_SPEED));
 		BlockHitResult wall = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
@@ -434,6 +443,7 @@ public class ArsenalEntity extends Entity {
 			}
 			level.sendParticles(ParticleTypes.LAVA, to.x, to.y, to.z, 10 + (int) (grown * 20), r * 0.3, 0.3, r * 0.3, 0);
 			level.sendParticles(ParticleTypes.FLAME, to.x, to.y, to.z, 40, r * 0.3, 0.4, r * 0.3, 0.15);
+			burst(p, level, to, (float) r);
 			EraOneMk34Access.soundAt(level, to, SoundEvents.GENERIC_EXPLODE, 1.2f + grown, 1.0f - grown * 0.4f);
 			EraOneMk34Access.soundAt(level, to, SoundEvents.DEEPSLATE_BREAK, 1.5f, 0.6f);
 			discard();
@@ -499,6 +509,7 @@ public class ArsenalEntity extends Entity {
 					EraOneMk34Access.shove(e, hit, 0.35, 0.2);
 				}
 			}
+			burst(p, level, hit.add(0, 0.7, 0), 1.9f);
 			level.sendParticles(ParticleTypes.EXPLOSION, hit.x, hit.y + 0.4, hit.z, 1, 0, 0, 0, 0);
 			level.sendParticles(ParticleTypes.FLAME, hit.x, hit.y + 0.2, hit.z, 14, 0.5, 0.2, 0.5, 0.08);
 			level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, hit.x, hit.y + 0.3, hit.z, 3, 0.4, 0.1, 0.4, 0.02);
