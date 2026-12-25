@@ -54,7 +54,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly, backOnly;
 	private static int slowRate = 2, slowSub = 9;
 	private static String slowAngles = "";
 	private static double slowNext;
@@ -80,7 +80,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			stepsOnly = lines.length > 2 && lines[2].trim().equals("steps");
 			catchOnly = lines.length > 2 && lines[2].trim().equals("catch");
 			exitOnly = lines.length > 2 && lines[2].trim().equals("exit");
-			slowOnly = lines.length > 2 && lines[2].trim().equals("slow"); // 4th line: "<ticks a second> <frames a tick> <angles>"
+			backOnly = lines.length > 2 && lines[2].trim().equals("back"); // 4th line as for slow; angle "cases" = every side, walls, a second player
+			slowOnly = backOnly || lines.length > 2 && lines[2].trim().equals("slow"); // 4th line: "<ticks a second> <frames a tick> <angles>"
 			if (slowOnly && lines.length > 3) {
 				String[] o = lines[3].trim().split(" ");
 				slowRate = Integer.parseInt(o[0]);
@@ -1090,6 +1091,138 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	/** The suit alone at the base, facing -z, shut; {@code who} at (x, z) looking at it. */
+	private static void backSet(Minecraft mc, int t, double x, double z) {
+		at(t, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof IronManSentryEntity) {
+					e.discard();
+				}
+			}
+			wear(p);
+			home(p);
+			IronManSentryEntity.deploy(p);
+		}));
+		at(t + 74, () -> server(mc, p -> {
+			IronManSentryEntity s = sentry(p);
+			Vec3 o = b(0, 0, 0), from = b(x, 0, z);
+			s.moveTo(o.x, o.y, o.z, 180f, 0f);
+			s.setYHeadRot(180f);
+			p.connection.teleport(from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(x, -z)), 12f);
+		}));
+	}
+
+	private static void use(Minecraft mc) {
+		net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyUse));
+	}
+
+	/** v0.18.11 (user: "enter from the back and the front"): films of the back entry, or ("cases") every side, walls, a second player. */
+	private static void planBack(Minecraft mc) {
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		mc.options.framerateLimit().set(200);
+		mc.options.fov().set(40);
+		mc.getWindow().setWindowed(1280, 720);
+		locked = false;
+		int t = 20;
+		if (slowAngles.equals("cases")) {
+			// x, z (the suit faces -z), wall behind, wall in front, the back expected
+			double[][] cases = { { 0, 1.9, 0, 0, 1 }, { 0, -1.9, 0, 0, 0 }, { 1.7, 0.4, 0, 0, 1 }, { 1.7, -0.4, 0, 0, 0 }, { -1.7, 0.4, 0, 0, 1 }, { -1.7, -0.4, 0, 0, 0 },
+					{ 1.4, 1.4, 0, 0, 1 }, { -1.4, -1.4, 0, 0, 0 }, { 1.7, 0.4, 1, 0, 0 }, { 1.7, -0.4, 0, 1, 1 } };
+			for (int i = 0; i < cases.length; i++) {
+				double[] c = cases[i];
+				String n = "case" + i;
+				at(t, () -> {
+					cam(b(-3.4, 2.2, c[4] == 1 ? 3.0 : -3.0), b(0, 0.9, 0));
+				});
+				backSet(mc, t, c[0], c[1]);
+				at(t + 76, () -> {
+					for (int side = 0; side < 2; side++) {
+						if (c[2 + side] == 1) {
+							int z = base.getZ() + (side == 0 ? 1 : -1);
+							cmd(mc, "fill " + (base.getX() - 1) + " " + base.getY() + " " + z + " " + (base.getX() + 1) + " " + (base.getY() + 2) + " " + z + " glass");
+						}
+					}
+				});
+				at(t + 82, () -> use(mc));
+				at(t + 92, () -> server(mc, p -> System.out.println("[HARNESS] " + n + " back=" + sentry(p).back() + " wanted=" + (c[4] == 1) + " kind=" + sentry(p).stepKind() + " yaw=" + sentry(p).getYRot())));
+				at(t + 104, () -> shot(mc, n));
+				at(t + 150, () -> {
+					log(mc, n);
+					cmd(mc, "fill " + (base.getX() - 1) + " " + base.getY() + " " + (base.getZ() - 1) + " " + (base.getX() + 1) + " " + (base.getY() + 2) + " " + (base.getZ() + 1) + " air");
+				});
+				t += 154;
+			}
+			at(t, () -> server(mc, p -> { // a second player: their suit, seen from here
+				p.connection.teleport(b(-3.4, 0, 3.0).x, base.getY(), b(0, 0, 3.0).z, 220f, 10f);
+				mock = mockPlayer(p.server, p.serverLevel());
+				TonyStark.grant(mock);
+				Vec3 o = b(0, 0, 0);
+				mock.moveTo(o.x, o.y, o.z, 180f, 0f);
+				wear(mock);
+				IronManSentryEntity.deploy(mock);
+			}));
+			at(t + 74, () -> server(mc, p -> {
+				IronManSentryEntity s = sentry(mock);
+				Vec3 o = b(0, 0, 0), from = b(0, 0, 1.9);
+				s.moveTo(o.x, o.y, o.z, 180f, 0f);
+				mock.moveTo(from.x, from.y, from.z, 180f, 0f);
+			}));
+			at(t + 76, () -> cam(b(-3.4, 2.2, 3.0), b(0, 0.9, 0)));
+			at(t + 78, () -> record("second_player", 700));
+			at(t + 82, () -> server(mc, p -> System.out.println("[HARNESS] second player in: " + sentry(mock).use(mock, false) + " back=" + sentry(mock).back())));
+			at(t + 100, () -> {
+				for (var e : mc.level.entitiesForRendering()) {
+					if (e instanceof IronManSentryEntity s) {
+						System.out.println("[HARNESS] seen from here: back=" + s.back() + " open=" + s.isOpen());
+					}
+				}
+			});
+			at(t + 160, () -> {
+				rec = null;
+				server(mc, p -> System.out.println("[HARNESS] second player suited=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(mock, suit)));
+			});
+			at(t + 170, () -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+			return;
+		}
+		java.util.Map<String, Vec3[]> cams = new java.util.LinkedHashMap<>();
+		cams.put("behind", new Vec3[] { b(1.3, 2.0, 4.4), b(0, 0.95, 0.4) });
+		cams.put("side", new Vec3[] { b(4.4, 1.5, 0.7), b(0, 0.95, 0.6) });
+		cams.put("three_quarter", new Vec3[] { b(-3.3, 1.9, 2.9), b(0, 0.95, 0.4) });
+		cams.put("close_up", new Vec3[] { b(-1.5, 2.1, 1.9), b(0, 1.4, 0.1) });
+		cams.put("first_person", null);
+		for (var e : cams.entrySet()) {
+			String n = e.getKey();
+			if (!java.util.List.of(slowAngles.split(",")).contains(n)) {
+				continue;
+			}
+			at(t, () -> {
+				mc.options.setCameraType(e.getValue() == null ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				mc.options.fov().set(e.getValue() == null ? 70 : 40);
+				if (e.getValue() != null) {
+					cam(e.getValue()[0], e.getValue()[1]);
+				}
+			});
+			backSet(mc, t, 0, 1.9);
+			at(t + 84, () -> cmd(mc, "tick rate " + slowRate));
+			at(t + 86, () -> record("in_" + n, 2000));
+			at(t + 88, () -> use(mc));
+			at(t + 154, () -> {
+				rec = null;
+				cmd(mc, "tick rate 20");
+				log(mc, "back " + n);
+			});
+			t += 164;
+		}
+		at(t, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	private static ServerPlayer mock;
 
 	/** v0.18.11 emergency exit: a real hit takes the last integrity -- from the side, from the front, first person, and out of the air. */
@@ -1612,6 +1745,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (backOnly) {
+				planBack(mc);
+				return;
+			}
 			if (slowOnly) {
 				planSlow(mc);
 				return;
