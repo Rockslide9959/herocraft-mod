@@ -5,20 +5,36 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 import com.mojang.brigadier.StringReader;
+import com.projecthero.mod.allmight.AllMight;
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.beastboy.BeastBoy;
+import com.projecthero.mod.beastboy.BeastBoyConfig;
+import com.projecthero.mod.beastboy.BeastForm;
+import com.projecthero.mod.beastboy.data.BeastBoyState;
+import com.projecthero.mod.blackpanther.BlackPanther;
+import com.projecthero.mod.blackpanther.BlackPantherConfig;
+import com.projecthero.mod.bluebeetle.BlueBeetle;
+import com.projecthero.mod.bluebeetle.BlueBeetleConfig;
 import com.projecthero.mod.cosmetic.ArmourLook;
 import com.projecthero.mod.cosmetic.CosmeticsMod;
 import com.projecthero.mod.cosmetic.HeroTitles;
 import com.projecthero.mod.flash.FlashSuit;
+import com.projecthero.mod.ghostrider.GhostRider;
+import com.projecthero.mod.ghostrider.GhostRiderConfig;
 import com.projecthero.mod.hero.HeroConfig;
 import com.projecthero.mod.hero.HeroNames;
 import com.projecthero.mod.hulk.Hulk;
+import com.projecthero.mod.hulk.HulkConfig;
 import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.kryptonian.SupermanSuit;
 import com.projecthero.mod.miraculous.Kwami;
 import com.projecthero.mod.miraculous.Miraculous;
 import com.projecthero.mod.network.SquadInfoPayload;
+import com.projecthero.mod.nova.Nova;
+import com.projecthero.mod.nova.NovaConfig;
 import com.projecthero.mod.space.mars.fighters.GladiatorGear;
 import com.projecthero.mod.spider.item.SpiderItems;
 import com.projecthero.mod.spin.GyroSuitItem;
@@ -47,6 +63,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -177,12 +195,97 @@ public class HeroNamesGameTests implements FabricGameTest {
 		s.hulk = true;
 		Hulk.save(p, s);
 		named(h, p, hero("hulk")); // over whatever he wears
+		Hulk.revert(p, false);
+		h.assertFalse(Hulk.isHulk(p), "turning back");
+		named(h, p, hero("hulk")); // big and green for another second and a half
+		s = Hulk.state(p).copy();
+		s.formChangedAt = p.level().getGameTime() - HulkConfig.GROWTH_TICKS + 1;
+		Hulk.save(p, s);
+		named(h, p, hero("hulk")); // to the last tick of it
 		s = s.copy();
-		s.hulk = false;
+		s.formChangedAt--;
 		Hulk.save(p, s);
 		named(h, p, hero("flash"));
 		wear(p);
 		ownName(h, p, "back");
+		EraThreeTestKit.leave(h, p);
+		h.succeed();
+	}
+
+	/** Out: the name. Turned back just now: still the name. The change back over, or never made: your own. */
+	private static void leaves(GameTestHelper h, ServerPlayer p, String key, int ticks, BiConsumer<Boolean, Long> set) {
+		long now = p.level().getGameTime();
+		set.accept(false, 0L);
+		ownName(h, p, key + " never out");
+		set.accept(true, now);
+		named(h, p, key);
+		set.accept(false, now);
+		named(h, p, key);
+		set.accept(false, now - ticks + 1);
+		named(h, p, key);
+		set.accept(false, now - ticks);
+		ownName(h, p, key + " gone");
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aFormKeepsItsNameUntilItsLookIsGone(GameTestHelper h) {
+		ServerPlayer p = mock(h);
+		leaves(h, p, hero("ghost_rider"), GhostRiderConfig.REVERT_TICKS, (on, at) -> {
+			var s = GhostRider.state(p).copy();
+			s.hasPower = true;
+			s.transformed = on;
+			s.formChangeAt = at;
+			p.setAttached(ModAttachments.GHOST_RIDER_STATE, s);
+		});
+		p.removeAttached(ModAttachments.GHOST_RIDER_STATE);
+		leaves(h, p, hero("black_panther"), BlackPantherConfig.SUIT_DOWN_TICKS, (on, at) -> {
+			var s = BlackPanther.state(p).copy();
+			s.hasPower = true;
+			s.suited = on;
+			s.suitChangeAt = at;
+			p.setAttached(ModAttachments.BLACK_PANTHER_STATE, s);
+		});
+		p.removeAttached(ModAttachments.BLACK_PANTHER_STATE);
+		leaves(h, p, hero("blue_beetle"), BlueBeetleConfig.SUIT_DOWN_TICKS, (on, at) -> {
+			var s = BlueBeetle.state(p).copy();
+			s.hasPower = true;
+			s.suited = on;
+			s.suitChangeAt = at;
+			p.setAttached(ModAttachments.BLUE_BEETLE_STATE, s);
+		});
+		p.removeAttached(ModAttachments.BLUE_BEETLE_STATE);
+		leaves(h, p, hero("nova"), NovaConfig.SUIT_DOWN_TICKS, (on, at) -> {
+			var s = Nova.state(p).copy();
+			s.hasPower = true;
+			s.suited = on;
+			s.suitChangeAt = at;
+			p.setAttached(ModAttachments.NOVA_STATE, s);
+		});
+		p.removeAttached(ModAttachments.NOVA_STATE);
+		leaves(h, p, hero("beast_boy"), BeastBoyConfig.MORPH_TICKS, (on, at) -> {
+			var s = BeastBoy.state(p).copy();
+			s.hasPower = true;
+			s.form = (on ? BeastForm.GORILLA : BeastForm.HUMAN).ordinal();
+			s.morph = at == 0L ? BeastBoyState.Morph.NONE : new BeastBoyState.Morph((on ? BeastForm.HUMAN : BeastForm.GORILLA).ordinal(), at);
+			p.setAttached(ModAttachments.BEAST_BOY_STATE, s);
+		});
+		p.removeAttached(ModAttachments.BEAST_BOY_STATE);
+		EraThreeTestKit.leave(h, p);
+		h.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void allMightKeepsHisNameWhileHeShrinks(GameTestHelper h) {
+		ServerPlayer p = mock(h);
+		var s = AllMight.state(p).copy();
+		s.hasPower = true;
+		p.setAttached(ModAttachments.ALL_MIGHT_STATE, s);
+		ownName(h, p, "the Base Form");
+		var size = p.getAttribute(Attributes.SCALE);
+		size.addOrUpdateTransientModifier(new AttributeModifier(AllMight.SCALE_ID, 0.2, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+		named(h, p, hero("all_might"));
+		size.removeModifier(AllMight.SCALE_ID);
+		ownName(h, p, "back to his own size");
 		EraThreeTestKit.leave(h, p);
 		h.succeed();
 	}

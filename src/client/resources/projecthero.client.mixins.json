@@ -133,6 +133,7 @@
 		"FirstPersonBodyHeadMixin",
 		"FirstPersonBodyHandsMixin",
 		"FirstPersonBodyGeoArmorMixin",
+		"GeoReplacedOneNameTagMixin",
 		"FirstPersonBodyParticleMixin",
 		"ItemInHandRendererComboMixin",
 		"ItemInHandLayerPowerBatteryMixin",
