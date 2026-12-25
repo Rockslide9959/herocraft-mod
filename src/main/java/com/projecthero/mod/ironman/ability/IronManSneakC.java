@@ -83,6 +83,7 @@ public final class IronManSneakC {
 				});
 
 		// ---- Era III (Mk XI-XV): mark_11, mark_12, mark_14, mark_15, hulkbuster_2
+		com.projecthero.mod.ironman.ability.era3.sneakc.EraThreeSneakC.registerSneakC();
 
 	}
 

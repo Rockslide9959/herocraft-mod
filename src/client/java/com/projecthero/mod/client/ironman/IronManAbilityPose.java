@@ -134,6 +134,10 @@ public final class IronManAbilityPose {
 			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11
 			return;
 		}
+		if (com.projecthero.mod.client.ironman.sneakc.EraThreeSneakPose.owns(p.anim())) {
+			com.projecthero.mod.client.ironman.sneakc.EraThreeSneakPose.apply(m, p.anim(), t, w, ageInTicks); // v0.18.11: the Sentry Age Sneak+C moves
+			return;
+		}
 		float aimX = -Mth.HALF_PI + m.head.xRot;
 		float aimY = m.head.yRot;
 		switch (p.anim()) {
