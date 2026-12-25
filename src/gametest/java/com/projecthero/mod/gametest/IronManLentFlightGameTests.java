@@ -123,6 +123,32 @@ public class IronManLentFlightGameTests implements FabricGameTest {
 		});
 	}
 
+	/** Sneak flies down; held on past the landing it doesn't open the suit, pressed again it does. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
+	public void sneakHeldThroughALandingDoesntOpenIt(GameTestHelper h) {
+		Pair t = pair(h, "mark_2");
+		SentryLend.use(t.owner(), t.friend());
+		untilWorn(h, t, () -> {
+			up(h, t);
+			t.friend().setShiftKeyDown(true);
+			EraThreeTestKit.later(h, 5, () -> {
+				down(h, t.friend());
+				EraThreeTestKit.later(h, 40, () -> {
+					h.assertTrue(SentryLend.wornBy(t.friend()) == t.suit() && !IronManFlight.isFlying(t.friend()), "landed, and still in it");
+					t.friend().setShiftKeyDown(false);
+					EraThreeTestKit.later(h, 3, () -> {
+						t.friend().setShiftKeyDown(true);
+						h.succeedWhen(() -> {
+							h.assertTrue(SentryLend.wornBy(t.friend()) == null, "held again, it opens");
+							t.friend().setShiftKeyDown(false);
+							t.end();
+						});
+					});
+				});
+			});
+		});
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void dryItGlidesDownAndStaysOn(GameTestHelper h) {
 		Pair t = pair(h, "mark_9");

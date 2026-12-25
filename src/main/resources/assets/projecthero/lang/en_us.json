@@ -19983,7 +19983,7 @@
   "projecthero.jei.ironman_era3.parts": "For the Era III (Sentry Age) suits: the Arc Reactor Mk3 goes in each chestplate, the AI Core in each helmet. Craft them here or in the Stark Workbench.",
   "hud.projecthero.ironman.lent": "%s: integrity %s%%, energy %s%% (hold sneak to leave)",
   "hud.projecthero.ironman.lent_air": "%s: integrity %s%%, energy %s%%",
-  "hud.projecthero.ironman.lent_out": "%s has the %s: integrity %s%%, energy %s%%",
+  "hud.projecthero.ironman.lent_out": "%s: %s, %s%%",
   "message.projecthero.ironman.broken.wreck": "Your suit is wrecked and threw you out. Right-click it with iron to repair it",
   "message.projecthero.ironman.broken.ejected": "Your suit is broken and threw you out. Repair it before you wear it again",
   "message.projecthero.ironman.broken.pack": "Your suit is broken and threw you out. Its pieces are in your inventory",

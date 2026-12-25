@@ -46,7 +46,7 @@ final class SentryPet {
 	private final IronManSentryEntity suit;
 	private LivingEntity dog;
 	private Vec3 spot;
-	private int lost, quiet, nextShot;
+	private int lost, quiet = PetPlates.FOLD_AFTER, nextShot;
 
 	SentryPet(IronManSentryEntity suit, UUID id) {
 		this.suit = suit;
@@ -192,6 +192,10 @@ final class SentryPet {
 		}
 		LivingEntity t = owner == null || !suit.powered() || suit.reactorCharge() <= 1f ? null : target(level, owner, pet);
 		suit.petTarget(t);
+		if (t != null && quiet >= PetPlates.FOLD_AFTER) { // they rise and turn first
+			nextShot = Math.max(nextShot, PetPlates.UNFOLD);
+			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.45f, 1.5f);
+		}
 		quiet = t == null ? quiet + 1 : 0;
 		if (t != null && nextShot == 0) {
 			nextShot = SHOT_TICKS;

@@ -115,9 +115,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				g.pose().pushPose();
-				g.pose().translate(g.guiWidth() / 2f, 26, 400);
-				g.pose().scale(1.6f, 1.6f, 1f);
 				int w = font.width(label);
+				if (sendOnly) { // bottom left, clear of names and bars
+					g.pose().translate(8 + w / 2f, g.guiHeight() - 62, 400);
+				} else {
+					g.pose().translate(g.guiWidth() / 2f, 26, 400);
+					g.pose().scale(1.6f, 1.6f, 1f);
+				}
 				g.fill(-w / 2 - 5, -4, w / 2 + 5, 12, 0xB0000000);
 				g.drawString(font, label, -w / 2, 0, 0xFFFFFF);
 				g.pose().popPose();
@@ -225,17 +229,22 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		p.getInventory().clearContent();
 		TonyStark.grant(p);
 		p.getInventory().clearContent();
-		base = sendOnly ? meadow(level, p.blockPosition()) : p.blockPosition();
+		base = sendOnly ? meadow(level, plains(level, p.blockPosition())) : p.blockPosition();
 		home(p);
+	}
+
+	private static BlockPos plains(ServerLevel level, BlockPos from) {
+		var at = level.findClosestBiome3d(h -> h.is(net.minecraft.world.level.biome.Biomes.PLAINS) || h.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS), from, 4000, 64, 64);
+		return at == null ? from : at.getFirst().offset(40, 0, 40);
 	}
 
 	/** The flattest grass near the spawn of a natural world. */
 	private static BlockPos meadow(ServerLevel level, BlockPos from) {
 		BlockPos best = from;
 		int least = 9999;
-		for (int i = -9; i <= 9; i++) {
-			for (int j = -9; j <= 9; j++) {
-				int x = from.getX() + i * 12, z = from.getZ() + j * 12, off = 0;
+		for (int i = -4; i <= 4; i++) {
+			for (int j = -4; j <= 4; j++) {
+				int x = from.getX() + i * 6, z = from.getZ() + j * 6, off = 0;
 				int y = level.getChunk(x >> 4, z >> 4).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
 				for (int a = -9; a <= 9; a += 2) {
 					for (int b = -9; b <= 9; b += 2) {
@@ -1528,6 +1537,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static final net.minecraft.world.item.Item GEAR = IronManItems.MICRO_REPEATERS;
 	private static net.minecraft.world.entity.animal.Wolf hound;
 
 	/** A fresh scene: {@code owner}'s suit standing at (x, z), nobody in anything. */
@@ -1538,6 +1548,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			}
 		}
 		TonyStark.grant(owner);
+		java.util.Collections.fill(owner.getInventory().items, ItemStack.EMPTY);
 		for (int i = 0; i < 4; i++) {
 			owner.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(id, TYPES[i])));
 		}
@@ -1551,6 +1562,11 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		s.finishEjectForTests();
 		owner.moveTo(back.x, back.y, back.z, 180f, 0f);
 		return s;
+	}
+
+	private static void geared(ServerPlayer p, boolean on) {
+		com.projecthero.mod.ironman.gear.StarkGear.setGear(p, on ? new ItemStack(GEAR) : ItemStack.EMPTY);
+		label = on ? "With Micro-Repeaters" : "Without Micro-Repeaters";
 	}
 
 	private static void go(ServerPlayer p, double x, double z, float yaw, float pitch) {
@@ -1595,7 +1611,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		at(t, () -> press(mc, mc.options.keyJump, true));
 		at(t + 2, () -> press(mc, mc.options.keyJump, false));
 		at(t + 4, () -> press(mc, mc.options.keyJump, true));
-		at(t + 28, () -> press(mc, mc.options.keyJump, false));
+		at(t + 52, () -> press(mc, mc.options.keyJump, false));
 	}
 
 	private static void begin(Minecraft mc, int t, String name, boolean first, java.util.function.Supplier<Vec3[]> cam) {
@@ -1644,17 +1660,27 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	/** v0.18.11 a suit sent to a friend and to a dog, in a natural world, by the real keys. */
 	private static void planSend(Minecraft mc) {
 		locked = false;
+		if (slowOnly) {
+			mc.options.framerateLimit().set(200);
+		}
 		mc.options.fov().set(70);
 		int t = 60;
-		if (only.contains("friend")) {
-			for (int i = 0; i < 2; i++) { // you send it: your own eyes, then from the side
-				boolean fp = i == 0;
+		for (int v = 0; v < 2; v++) { // you send it to a squad mate: without, then with Micro-Repeaters, from every side
+			boolean gear = v == 1;
+			if (!only.contains(gear ? "geared" : "plain")) {
+				continue;
+			}
+			String[] angles = slowOnly ? new String[] { "slow" } : new String[] { "eyes", "owner", "friend", "wide", "close" };
+			for (String a : angles) {
+				boolean fp = a.equals("eyes");
 				at(t, () -> server(mc, p -> {
+					com.projecthero.mod.ironman.gear.StarkGear.setGear(p, gear ? new ItemStack(GEAR) : ItemStack.EMPTY);
+					label = gear ? "With Micro-Repeaters" : "Without Micro-Repeaters";
 					if (mock == null) {
 						mock = mockPlayer(p.server, p.serverLevel());
 						squadUp(p, mock);
 					}
-					ready(p, suit, 6, 3);
+					ready(p, suit, 9, 5);
 					go(p, 0, 0, 180f, 6f);
 					Vec3 f = g(p.serverLevel(), 0, -2.6);
 					mock.moveTo(f.x, f.y, f.z, 20f, 0f);
@@ -1662,8 +1688,28 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					mock.setYBodyRot(20f);
 					mock.setOnGround(true);
 				}));
-				begin(mc, t + 20, fp ? "send_your_eyes" : "send_side", fp, () -> new Vec3[] { b(4.6, 1.9, -5.4), b(0.2, 1.0, -1.8) });
+				Vec3[] c = switch (a) {
+					case "owner" -> new Vec3[] { b(-1.3, 2.1, 2.6), b(0.3, 1.1, -2.6) };
+					case "friend" -> new Vec3[] { b(1.7, 1.9, -5.4), b(-0.1, 1.1, -0.6) };
+					case "wide" -> new Vec3[] { b(-7.0, 2.3, -1.4), b(0.8, 1.2, -1.0) };
+					default -> new Vec3[] { b(1.6, 1.6, -0.6), b(-0.1, 1.05, -2.6) };
+				};
+				String tag = (gear ? "geared_" : "plain_") + a;
 				sneakClick(mc, t + 26);
+				if (slowOnly) {
+					at(t + 38, () -> cmd(mc, "tick rate " + slowRate));
+					begin(mc, t + 40, tag + "_on", false, () -> c);
+					cut(mc, t + 118, "slow on");
+					at(t + 119, () -> cmd(mc, "tick rate 20"));
+					sneakClick(mc, t + 140);
+					at(t + 147, () -> cmd(mc, "tick rate " + slowRate));
+					begin(mc, t + 148, tag + "_off", false, () -> new Vec3[] { b(2.8, 1.7, -0.9), b(0.2, 1.0, -2.8) });
+					cut(mc, t + 212, "slow off");
+					at(t + 213, () -> cmd(mc, "tick rate 20"));
+					t += 230;
+					continue;
+				}
+				begin(mc, t + 20, tag, fp, () -> c);
 				for (int k = 0; k < 60; k++) {
 					int n = k;
 					at(t + 170 + k, () -> server(mc, p -> {
@@ -1683,17 +1729,17 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					mock.setOnGround(true);
 				}));
 				sneakClick(mc, t + 240);
-				cut(mc, t + 370, fp ? "sent by eyes" : "sent from side");
+				cut(mc, t + 370, tag);
 				t += 380;
 			}
 		}
 		if (only.contains("mate") || only.contains("fly") || only.contains("recall")) {
-			String[] clips = { "mate", "fly_outside", "fly_eyes", "recall" };
+			String[] clips = { "mate", "mate_geared", "fly_outside", "fly_eyes", "recall" };
 			for (String c : clips) { // you are the friend; the owner is the other player
 				if (!only.contains(c.substring(0, 3))) {
 					continue;
 				}
-				boolean fp = c.equals("mate") || c.equals("fly_eyes");
+				boolean mate = c.startsWith("mate"), fp = mate || c.equals("fly_eyes");
 				at(t, () -> server(mc, p -> {
 					if (mock == null) {
 						mock = mockPlayer(p.server, p.serverLevel());
@@ -1706,7 +1752,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
 					TonyStark.revoke(p);
 					go(p, 0, 0, 180f, 0f);
-					ready(mock, suit, 4, -5);
+					com.projecthero.mod.ironman.gear.StarkGear.setGear(mock, c.equals("mate_geared") ? new ItemStack(GEAR) : ItemStack.EMPTY);
+					label = !mate ? "" : c.equals("mate") ? "Friend's eyes, sender without Micro-Repeaters" : "Friend's eyes, sender with Micro-Repeaters";
+					ready(mock, suit, 6, -7);
 					Vec3 f = g(p.serverLevel(), -0.6, -3.2);
 					mock.moveTo(f.x, f.y, f.z, 0f, 0f);
 					mock.setYHeadRot(0f);
@@ -1714,12 +1762,12 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					mock.setOnGround(true);
 				}));
 				int s = t + 24;
-				if (c.equals("mate")) {
-					begin(mc, t + 20, "friend_your_eyes", true, null);
+				if (mate) {
+					begin(mc, t + 20, c, true, null);
 				}
 				at(s, () -> server(mc, p -> System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(mock, p))));
 				int w = s + 130;
-				if (c.equals("mate")) {
+				if (mate) {
 					at(w, () -> server(mc, p -> p.hurt(p.damageSources().generic(), 12f)));
 					at(w + 6, () -> log(mc, "friend hit in it"));
 					at(w + 20, () -> press(mc, mc.options.keyShift, true));
@@ -1731,7 +1779,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				begin(mc, w, c, fp, byMe(mc, 4.2, 1.8, 3.6));
 				at(w, () -> mc.player.setXRot(fp ? 6f : 0f));
 				takeOff(mc, w + 8);
-				at(w + 40, () -> press(mc, mc.options.keyUp, true));
+				at(w + 62, () -> press(mc, mc.options.keyUp, true));
 				at(w + 80, () -> press(mc, mc.options.keySprint, true));
 				at(w + 82, () -> log(mc, c + " cruising"));
 				at(w + 102, () -> log(mc, c + " a second on"));
@@ -1749,17 +1797,17 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					t = w + 430;
 				} else {
 					at(w + 140, () -> press(mc, mc.options.keyShift, true));
-					at(w + 200, () -> press(mc, mc.options.keyShift, false));
-					at(w + 210, () -> log(mc, c + " down, still in it " + (com.projecthero.mod.ironman.entity.LentFlight.suitId(mc.player) != null)));
-					cut(mc, w + 226, c);
-					t = w + 236;
+					at(w + 250, () -> press(mc, mc.options.keyShift, false));
+					at(w + 256, () -> log(mc, c + " down, still in it " + (com.projecthero.mod.ironman.entity.LentFlight.suitId(mc.player) != null)));
+					cut(mc, w + 270, c);
+					t = w + 280;
 				}
 			}
 		}
 		if (only.contains("dog")) {
-			String[] clips = slowOnly ? new String[] { "dog_slow_on", "dog_slow_off" } : new String[] { "dog_your_eyes", "dog_side" };
+			String[] clips = slowOnly ? new String[] { "dog_slow_on", "dog_slow_off" } : new String[] { "dog_your_eyes", "dog_side", "dog_your_eyes_geared", "dog_side_geared" };
 			for (String c : clips) {
-				boolean fp = c.equals("dog_your_eyes"), off = c.equals("dog_slow_off");
+				boolean fp = c.startsWith("dog_your_eyes"), off = c.equals("dog_slow_off");
 				at(t, () -> {
 					if (slowOnly) {
 						mc.options.framerateLimit().set(200);
@@ -1768,10 +1816,15 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}
 					server(mc, p -> {
 						ready(p, suit, 5, 2);
+						if (!slowOnly) {
+							geared(p, c.endsWith("geared"));
+						}
 						go(p, slowOnly ? 4 : 0, slowOnly ? 4 : 0, 180f, 14f);
 						hound = dog(p, 0, -2.6, 20f);
 						Vec3 q = g(p.serverLevel(), 0, -2.6);
-						hound.moveTo(q.x, q.y, q.z, 20f, 0f);
+						hound.moveTo(q.x, q.y, q.z, slowOnly ? 215f : 20f, 0f);
+						hound.setYHeadRot(hound.getYRot());
+						hound.setYBodyRot(hound.getYRot());
 						if (slowOnly || !fp) {
 							hound.setNoAi(slowOnly);
 						}
@@ -1824,10 +1877,11 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			}
 		}
 		if (only.contains("fight")) {
-			for (int i = 0; i < 2; i++) {
-				boolean fp = i == 1;
+			for (int i = 0; i < 4; i++) {
+				boolean fp = i % 2 == 1, gear = i > 1;
 				at(t, () -> server(mc, p -> {
 					ready(p, suit, 3, 3);
+					geared(p, gear);
 					go(p, 0, 0, 180f, 8f);
 					p.setInvulnerable(true);
 					p.getInventory().setItem(p.getInventory().selected, ItemStack.EMPTY);
@@ -1847,7 +1901,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						MOBS.add(m);
 					}
 				}));
-				begin(mc, t + 146, fp ? "dog_fight_eyes" : "dog_fight", fp, byDog(mc, 3.4, 2.2, 3.8));
+				begin(mc, t + 146, (fp ? "dog_fight_eyes" : "dog_fight") + (gear ? "_geared" : ""), fp, byDog(mc, 3.4, 2.2, 3.8));
 				for (int k = 150; k < 420; k++) {
 					at(t + k, () -> {
 						net.minecraft.world.entity.Entity best = null;
@@ -2539,6 +2593,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			mc.options.guiScale().set(2);
 			mc.resizeDisplay();
 			server(mc, EraThreeFilmHarness::stage);
+		}
+		if (t >= 119 && base == null) {
+			inWorldTicks = 118;
+			return;
 		}
 		if (t < 120 || base == null) {
 			return;

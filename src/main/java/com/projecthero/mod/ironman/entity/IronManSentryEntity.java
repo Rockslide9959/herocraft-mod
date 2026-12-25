@@ -2708,7 +2708,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void showCharge() {
-		if (tickCount % 20 == 0) {
+		if (tickCount % 20 == 0 || getEntityData().get(STEP_TICK) == 0) {
 			getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
 		}
 	}
@@ -2843,7 +2843,8 @@ public class IronManSentryEntity extends Entity {
 				if (grounded && tickCount % 20 == 0 && suit() != null) {
 					charge(suit().energyRegenPerSecond()); // as when it is worn
 				}
-				lendSneak = grounded && friend.isShiftKeyDown() ? lendSneak + 1 : 0; // in the air sneak flies down
+				// in the air sneak flies down; still held at touchdown it means nothing until it has been let go
+				lendSneak = !friend.isShiftKeyDown() ? 0 : !grounded || lendSneak < 0 ? -1 : lendSneak + 1;
 				if (integrity <= 0f || lendSneak >= SentryLend.LEAVE_TICKS || !SentryLend.fits(friend) || lentFlight.landing()
 						|| tickCount % 20 == 0 && !com.projecthero.mod.squad.Squads.areAllies(owner, friend)) {
 					endLend();

@@ -328,8 +328,8 @@ public final class IronManSentryClient {
 	}
 
 	/**
-	 * One small line over the hotbar: in a squad mate's suit, which one, its integrity and energy, and (standing) how to get out; and for
-	 * each of your own suits somebody has, who has it and how it is doing.
+	 * In a squad mate's suit: one small line over the hotbar, which suit, its integrity and energy, and (standing) how to get out. For each
+	 * of your own suits somebody has: a small line in the bottom right corner, unless the sentry panel already shows that suit.
 	 */
 	private static void lentHud(GuiGraphics g) {
 		Minecraft mc = Minecraft.getInstance();
@@ -342,13 +342,13 @@ public final class IronManSentryClient {
 			boolean grounded = mc.player.onGround() && !mc.player.getAbilities().flying;
 			hudLine(g, Component.translatable(grounded ? "hud.projecthero.ironman.lent" : "hud.projecthero.ironman.lent_air",
 					suitName(in), percent(in), in.lentCharge()), y, in);
-			y -= 16;
 		}
+		y = g.guiHeight() - 11;
 		int lines = 0;
 		for (IronManSentryEntity s : OUT) {
-			if (lines < 3 && s != in && !s.isRemoved() && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
-				hudLine(g, Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s), s.lentCharge()), y, s);
-				y -= 16;
+			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
+				cornerLine(g, Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s)), y, s);
+				y -= 12;
 				lines++;
 			}
 		}
@@ -362,6 +362,23 @@ public final class IronManSentryClient {
 		float max = IronManEnergy.maxIntegrity(s.suitId());
 		return max <= 0f ? 0 : Mth.ceil(100f * s.integrity() / max);
 	}
+
+	/** Right of the hotbar, as small as it has to be to stay clear of it. */
+	private static void cornerLine(GuiGraphics g, Component line, int y, IronManSentryEntity s) {
+		Minecraft mc = Minecraft.getInstance();
+		int w = mc.font.width(line) + 6;
+		float k = Mth.clamp((g.guiWidth() / 2f - 97f) / w, 0.5f, 0.8f);
+		g.pose().pushPose();
+		g.pose().translate(g.guiWidth() - 2f, y, 0f);
+		g.pose().scale(k, k, 1f);
+		g.fill(-w, -2, 0, 10, 0x8C050B12);
+		g.drawString(mc.font, line, -w + 3, 0, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
+		g.pose().popPose();
+	}
+
+	/** The suit the sentry panel drew last, and when. */
+	private static int panelOf = -1;
+	private static long panelAt;
 
 	private static void hudLine(GuiGraphics g, Component line, int y, IronManSentryEntity s) {
 		Minecraft mc = Minecraft.getInstance();
@@ -685,9 +702,19 @@ public final class IronManSentryClient {
 		if (!s.powered()) {
 			head = Component.translatable("hud.projecthero.ironman.sentry_offline").getString();
 		}
+		boolean worn = (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
+				&& s.level().getEntity(s.stepperId()) instanceof LivingEntity;
+		if (worn) { // v0.18.11: a squad mate or a dog has it -- who, and which suit
+			String suitName = suitName(s).getString(), who = s.level().getEntity(s.stepperId()).getDisplayName().getString();
+			int room = w - 14 - font.width(": " + suitName);
+			head = (font.width(who) > room ? font.plainSubstrByWidth(who, Math.max(20, room - 4)) + "." : who) + ": " + suitName;
+			ef = s.lentCharge() / 100f;
+		}
+		panelOf = s.getId();
+		panelAt = s.level().getGameTime();
 		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
 		y += 13;
-		if (s.eraThree()) { // v0.18.11 Era III: a parked suit runs on its real reactor
+		if (s.eraThree() || worn) { // v0.18.11 Era III: a parked suit runs on its real reactor
 			g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
 			IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
 					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);

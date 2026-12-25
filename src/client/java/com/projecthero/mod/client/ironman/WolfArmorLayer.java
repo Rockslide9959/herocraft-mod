@@ -38,6 +38,7 @@ import net.minecraft.world.phys.Vec3;
 public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	/** Where the emitters sit on the mane (its own space, pixels). */
 	private static final float[][] EMITTERS = { { -2.7f, 0.4f, 5.5f }, { 4.7f, 0.4f, 5.5f } };
+	private static final float FOLD_DOWN = 1.15f;
 	private static final Map<String, ResourceLocation[]> TEXTURES = new HashMap<>();
 	private static final Map<String, List<WolfArmorPlates.Plate>> BY_PART = new HashMap<>();
 
@@ -110,10 +111,15 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				float[] at = EMITTERS[part.limb()];
 				mane.translateAndRotate(pose);
 				pose.translate(at[0] / 16f, at[1] / 16f, at[2] / 16f);
-				pose.mulPose(Axis.XP.rotation(-mane.xRot)); // level, whatever the dog does
 				float[] aim = WolfArmorClient.aim(wolf, suit, partialTick);
-				pose.mulPose(Axis.YP.rotationDegrees(aim[0]));
-				pose.mulPose(Axis.XP.rotationDegrees(aim[1]));
+				// folded: flat on the back, lens in towards the spine; first it rises, then it swings round to the target
+				float up = Mth.clamp(aim[3] * 2f, 0f, 1f), swing = Mth.clamp(aim[3] * 2f - 1f, 0f, 1f);
+				up = up * up * (3f - 2f * up);
+				swing = swing * swing * (3f - 2f * swing);
+				pose.mulPose(Axis.XP.rotation(-Mth.lerp(up, Mth.HALF_PI, mane.xRot))); // up, it is level whatever the dog does
+				pose.translate(0f, (1f - up) * FOLD_DOWN / 16f, 0f);
+				pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(swing, part.limb() == 0 ? -90f : 90f, aim[0])));
+				pose.mulPose(Axis.XP.rotationDegrees(aim[1] * swing));
 				pose.translate(0f, 0f, aim[2] / 16f); // recoil
 				if (suit.stepKind() == IronManSentryEntity.STEP_PET) {
 					WolfArmorClient.muzzle(suit, part.limb(), pose.last().pose().transformPosition(new Vector3f(0f, -0.5f / 16f, -1.8f / 16f)));

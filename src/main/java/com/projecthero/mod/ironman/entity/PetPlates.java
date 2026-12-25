@@ -31,6 +31,9 @@ public final class PetPlates {
 	/** Coming off goes twice as fast. */
 	public static final int OFF_TICKS = ON_TICKS / 2 + 1;
 
+	/** The shoulder emitters lie folded on the back: up this many ticks after a target is seen, down again after this many without one. */
+	public static final int UNFOLD = 8, FOLD_AFTER = 40;
+
 	private PetPlates() {
 	}
 

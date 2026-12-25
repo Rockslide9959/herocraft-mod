@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.projecthero.mod.ironman.IronManFlightLook;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.PetPlates;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class WolfArmorClient {
 	/** Wolf entity id -> the suit on it (or going on / off); rebuilt every tick from the suits themselves. */
 	private static final Map<Integer, IronManSentryEntity> WORN = new HashMap<>();
-	/** Suit entity id -> yaw, pitch, recoil: last tick's and this one's. */
+	/** Suit entity id -> yaw, pitch, recoil, unfolded (0..1): this tick's and the last one's; then ticks without a target. */
 	private static final Map<Integer, float[]> AIM = new HashMap<>();
 	private static final Map<Integer, Integer> SHOTS = new HashMap<>();
 
@@ -81,8 +82,10 @@ public final class WolfArmorClient {
 	}
 
 	private static void aimTick(Wolf wolf, IronManSentryEntity s) {
-		float[] a = AIM.computeIfAbsent(s.getId(), k -> new float[6]);
-		System.arraycopy(a, 0, a, 3, 3);
+		float[] a = AIM.computeIfAbsent(s.getId(), k -> new float[] { 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, PetPlates.FOLD_AFTER });
+		System.arraycopy(a, 0, a, 4, 4);
+		a[8] = s.targetId() >= 0 && s.stepKind() == IronManSentryEntity.STEP_PET ? 0f : a[8] + 1f;
+		a[3] = Mth.clamp(a[3] + (a[8] < PetPlates.FOLD_AFTER ? 1f / PetPlates.UNFOLD : -1f / 12f), 0f, 1f);
 		float yaw = 0f, pitch = 0f;
 		if (s.targetId() >= 0 && wolf.level().getEntity(s.targetId()) instanceof Entity t) {
 			Vec3 to = t.getBoundingBox().getCenter().subtract(wolf.position().add(0, 0.95, 0));
@@ -157,9 +160,10 @@ public final class WolfArmorClient {
 		}
 	}
 
-	/** The emitters' yaw and pitch from the dog's own facing (degrees) and how far they kick back (pixels). */
+	/** The emitters' yaw and pitch from the dog's own facing (degrees), how far they kick back (pixels) and how far they are unfolded (0..1). */
 	static float[] aim(Wolf wolf, IronManSentryEntity s, float partialTick) {
 		float[] a = AIM.get(s.getId());
-		return a == null ? new float[3] : new float[] { Mth.rotLerp(partialTick, a[3], a[0]), Mth.lerp(partialTick, a[4], a[1]), Mth.lerp(partialTick, a[5], a[2]) };
+		return a == null ? new float[4] : new float[] { Mth.rotLerp(partialTick, a[4], a[0]), Mth.lerp(partialTick, a[5], a[1]), Mth.lerp(partialTick, a[6], a[2]),
+				Mth.lerp(partialTick, a[7], a[3]) };
 	}
 }

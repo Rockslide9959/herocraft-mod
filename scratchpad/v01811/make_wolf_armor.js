@@ -30,17 +30,24 @@ box('MANE', 'CHEST', 'reactor', -0.1, -4.5, -4.9, 2.1, -4.0, -2.7, 'reactor');
 box('MANE', 'BACK_1', 'saddle', -2.7, -1.5, 3.7, 4.7, 3.3, 4.75, 'saddle');
 box('MANE', 'BACK_1', 'spine0', 0.2, -1.2, 4.6, 1.8, 3.1, 5.3, 'trim');
 box('MANE', 'BACK_1', 'strap0', -3.2, -0.6, -3.5, 5.2, 0.9, -2.9, 'dark');
+box('MANE', 'BACK_1', 'mane_belly', -2.9, 0.8, -3.45, 4.9, 3.05, -2.95, 'ribs');
 both('MANE', 'SHOULDER', 'shoulder', 1, -4.0, -2.0, -0.6, -2.9, 2.9, 4.3, 'shoulder');
 both('MANE', 'SHOULDER', 'shoulder_low', 1, -3.7, -1.5, -2.9, -2.9, 2.5, -0.8, 'dark');
 // body: two back segments, two flank plates a side, straps, rump
 box('BODY', 'BACK_2', 'back2', -2.6, -1.3, 2.8, 2.6, 2.6, 3.75, 'main');
 box('BODY', 'BACK_2', 'spine2', -0.7, 0.4, 3.6, 0.7, 2.4, 4.25, 'trim');
-box('BODY', 'BACK_2', 'strap2', -3.2, 1.0, -3.45, 3.2, 2.3, -2.8, 'dark');
+box('BODY', 'BACK_2', 'strap2', -3.55, 1.2, -3.8, 3.55, 2.3, -2.9, 'trim');
+box('BODY', 'BACK_2', 'belly1', -2.9, -1.9, -3.55, 2.9, 2.0, -2.95, 'ribs');
+box('BODY', 'BACK_3', 'belly2', -2.9, 2.15, -3.5, 2.9, 6.9, -2.95, 'ribs');
+box('BODY', 'BACK_3', 'rump_low', -2.6, 6.6, -3.3, 2.6, 7.3, -0.5, 'dark');
 box('BODY', 'BACK_3', 'back3', -2.6, 2.85, 2.8, 2.6, 6.8, 3.75, 'main');
 box('BODY', 'BACK_3', 'spine3', -0.7, 3.1, 3.6, 0.7, 6.6, 4.25, 'trim');
 box('BODY', 'BACK_3', 'rump', -2.7, 6.7, -0.6, 2.7, 7.45, 3.4, 'main');
 both('BODY', 'FLANK', 'flank1', 0, -3.65, -1.2, -1.9, -2.8, 2.6, 2.75, 'flank');
 both('BODY', 'FLANK', 'flank2', 0, -3.75, 2.85, -1.5, -2.8, 7.0, 2.75, 'flank2');
+// what bends: ribbed segments from under the shoulder plate back, and along the lower side
+both('BODY', 'FLANK', 'rib0', 0, -3.4, -2.7, -3.2, -2.75, -0.9, 2.95, 'ribs');
+both('BODY', 'FLANK', 'rib_low', 0, -3.45, -1.0, -3.3, -2.9, 6.95, -1.7, 'ribs');
 // legs (drawn at each leg's own bone)
 box('LEG', 'GUARD', 'thigh', -0.42, 0.3, -1.5, 2.42, 3.7, 1.5, 'thigh');
 box('LEG', 'GUARD', 'knee', -0.25, 3.5, -1.25, 2.25, 4.6, 1.25, 'dark');
@@ -92,7 +99,7 @@ function paint(id, s) {
 	for (const b of B) {
 		const { u, v, w, h, d } = b;
 		const F = { minY: [u + d, v, w, d], maxY: [u + d + w, v, w, d], minX: [u, v + d, d, h], minZ: [u + d, v + d, w, h], maxX: [u + d + w, v + d, d, h], maxZ: [u + 2 * d + w, v + d, w, h] };
-		const base = b.m === 'dark' ? dark : b.m === 'trim' || b.m === 'collar' || s.accent.includes(b.m) ? pal('trim') : b.m === 'face' || b.m === 'snout' ? pal('face') : pal('main');
+		const base = b.m === 'dark' || b.m === 'ribs' ? dark : b.m === 'trim' || b.m === 'collar' || s.accent.includes(b.m) ? pal('trim') : b.m === 'face' || b.m === 'snout' ? pal('face') : pal('main');
 		const other = base === dark ? pal('trim') : b.m === 'trim' || b.m === 'collar' || s.accent.includes(b.m) ? pal('main') : pal('trim');
 		const turned = b.bone === 'MANE' || b.bone === 'BODY';
 		const outer = turned ? 'maxZ' : b.bone === 'EMITTER' ? 'minY' : null; // the side that faces the sky
@@ -151,6 +158,7 @@ function paint(id, s) {
 			if (s.stripes) for (let y = 1; y < h - 1; y++) at(f, up(6), y, other[1]);
 		}
 		if (b.m === 'shoulder') for (const f of ['minX', 'maxX']) { const W = F[f][2], up = x => f === 'minX' ? x : W - 1 - x; for (let y = 2; y < h - 2; y++) for (let q = 3; q < W - 3; q++) at(f, up(q), y, (y === 2 || y === h - 3 || q === 3 || q === W - 4) ? base[3] : base[0]); if (s.discs || s.dots) disc(f, up((W - 1) / 2), (h - 1) / 2, s.discs ? 1.5 : 0.8); }
+		if (b.m === 'ribs') for (const f of ['minX', 'maxX', 'minZ']) for (let y = 0; y < h; y++) for (let x = 0; x < F[f][2]; x++) at(f, x, y, y % 3 === 0 ? dark[0].map(q => q * 1.25) : y % 3 === 1 ? dark[1] : dark[3]);
 		if (b.m === 'thigh') for (const f of ['minX', 'maxX']) for (let x = 1; x < F[f][2] - 1; x++) { at(f, x, h - 2, other[1]); if (x > 1 && x < F[f][2] - 2) at(f, x, 2, base[3]); }
 		if (b.m === 'boot') for (const f of ['minX', 'maxX', 'minZ', 'maxZ']) for (let x = 0; x < F[f][2]; x++) at(f, x, h - 1, dark[1]);
 		if (b.m === 'boot') disc('maxY', (w - 1) / 2, d / 2, 1.1);

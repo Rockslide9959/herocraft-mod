@@ -5337,7 +5337,8 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 `SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
 one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
 time limit and no cooldown. The same click again calls it back, and so does C: an Era III suit then comes to its owner (`recall` ->
-`standReady` -> `EraThreeCall.callSuit`), an older one flies home. A real right-click reaches `UseEntityCallback` twice; only the second counts.
+`standReady` -> `EraThreeCall.callSuit`), an older one flies home (one method for any key: `SentryLend.fetch(owner)`). Micro-Repeaters change nothing
+about sending a suit or getting it back. A real right-click reaches `UseEntityCallback` twice; only the second counts.
 
 - **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
   nothing to give back twice. While worn the entity sits on the wearer, undrawn, unpickable and unhittable.
@@ -5358,6 +5359,8 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Off again at twice the speed. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Another kind of pet needs a layer of its own and a line in `SentryPet.kind`.
+- The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
+  shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
   who hit the owner, who hit the dog, what the owner is fighting, the nearest `HeroTargets.isHostile`; in sight; never villagers or anybody's tamed
   animal. The hit is the owner's (credit and boss threat).
