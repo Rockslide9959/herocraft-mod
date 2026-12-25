@@ -1,0 +1,105 @@
+	public static boolean noCard = true;
+
+	private static void rate(Minecraft mc, float r) {
+		server(mc, p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	/** One take: "from" = front / behind / side, "v" = view:mark, e.g. call:front:side-mark_11,fp-mark_11. */
+	private static int call(Minecraft mc, int t0, String from, String vm) {
+		String v = vm.split("-")[0], id = vm.split("-")[1], tag = from + "_" + v + "_" + id;
+		double[] park = from.equals("front") ? new double[] { -4, -17 } : from.equals("behind") ? new double[] { 4, 17 } : new double[] { 17, 0 };
+		int t = t0;
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			locked = true;
+			suit = id;
+			rate(mc, 20f);
+			server(mc, p -> {
+				for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+					if (!(e instanceof ServerPlayer)) {
+						e.discard();
+					}
+				}
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				TonyStark.unlockTech(p, 99);
+				p.getInventory().clearContent();
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, ItemStack.EMPTY);
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 10, () -> {
+			locked = false;
+			server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p));
+		});
+		com.projecthero.mod.ironman.entity.IronManSentryEntity[] s0 = { null };
+		at(t + 80, () -> {
+			locked = true;
+			server(mc, p -> {
+				home(p);
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+						Vec3 at = b(park[0], 0, park[1]);
+						float yaw = (float) Math.toDegrees(Math.atan2(at.x - p.getX(), p.getZ() - at.z));
+						s.moveTo(at.x, at.y, at.z, yaw, 0f);
+						s.setYHeadRot(yaw);
+						s.setYBodyRot(yaw);
+						s0[0] = s;
+					}
+				}
+			});
+		});
+		t += 92;
+		int go = t + 8;
+		at(t, () -> {
+			boolean fp = v.equals("fp");
+			mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = !fp;
+			mc.options.fov().set(fp ? 80 : 55);
+			double z = from.equals("front") || from.equals("side") ? -0.7 : 0.7;
+			switch (v) {
+				case "side" -> cam(b(4.6, 1.7, z - 0.3), b(0, 1.05, z));
+				case "back" -> cam(b(2.3, 1.9, 3.9), b(0, 1.0, z));
+				case "front" -> cam(b(-2.2, 1.8, -4.4), b(0, 1.0, z));
+				default -> { }
+			}
+		});
+		at(t + 1, () -> rate(mc, rate));
+		at(t + 2, () -> record(tag, 1000));
+		boolean era3 = com.projecthero.mod.ironman.suit.EraThree.is(id);
+		if (era3) {
+			at(go, () -> slot(mc, AbilitySlot.SLOT_6.number(), false, true));
+			at(go + 2, () -> slot(mc, AbilitySlot.SLOT_6.number(), false, false));
+			at(go, () -> server(mc, p -> com.projecthero.mod.ironman.suit.EraThreeCall.callSuit(p, id)));
+		} else { // called off a friend: these only fly over whole that way
+			at(go, () -> server(mc, p -> s0[0].callTo(p, 0f)));
+		}
+		int end = go + 122;
+		boolean[] on = { false, false };
+		for (int i = go + 1; i < end; i++) {
+			int k = i - go;
+			at(i, () -> server(mc, p -> {
+				var s = s0[0];
+				if (s != null && !s.isRemoved() && s.isOpen() && !on[1]) {
+					on[1] = true;
+					System.out.println("[HARNESS] " + tag + " opens its " + (s.back() ? "BACK" : "FRONT") + " at " + k + ", frame " + recN + ", " + s.position().subtract(p.position()));
+				}
+				if (!on[0] && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id)) {
+					on[0] = true;
+					System.out.println("[HARNESS] SUITED " + tag + " at " + k + ", frame " + recN + ", yaw " + p.getYRot());
+				}
+			}));
+		}
+		at(end, () -> {
+			rec = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN + " on=" + on[0]);
+		});
+		return end + 4;
+	}

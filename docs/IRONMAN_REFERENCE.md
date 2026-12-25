@@ -5274,14 +5274,21 @@ aswell according to whats in the video". Every Sentry Mode suit (Mk VI, VII, VII
   the nearer of front and back, the other if that one has a wall or a drop, and only then `turnToRoom`. Synced as `back()`. The back opens
   on the same clock as the front (`SentryFrontPlates.back` mirrors the cut: the front stands, the backs swing out, the helmet's back is two
   doors, and the nape folds down first and seals last on the faceplate's window); the owner walks FORWARD in. The faceplate never moves.
-  Out is always the front, and a called suit, a rescue, a mid-air catch and a lent suit always open at the front.
-* **C call / Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
+  Out is always the front, and a rescue, a mid-air catch and a lent suit always open at the front.
+* **Called with H** (user: "if the suit is in front of you it opens up in the bsck and equips that way but if its behind you it opens up in
+  front and equips that way"; `entity/SentryCallSide`): in front of its owner it comes down 1.3 blocks ahead with its back to them, the back
+  opens and they walk forward in; behind them, 1.3 blocks back, the front opens and they step back in. Both ways it faces the way they looked.
+  The side is where the suit really is as it flies in, against their look; from the side the nearer one, the back when exactly level. Inside
+  5 blocks side and facing are settled (looking round changes nothing), it turns round and opens, and it only touches down once turned. No level
+  ground on that side: the other one. Not for the Hulkbusters, nor for parts flown with Micro-Repeaters.
+  A cloaked Mk XII uncloaks as it opens (`setOpen`), so its owner never shows through its plates.
+* **Defensive rescue:** lands 1.3 blocks behind the owner, facing the same way, already opening. A mid-air rescue wraps at once.
 * **Room:** no room in front (wall, ledge, water) -> the suit turns to a side that has it; boxed in all round -> it opens on the spot.
 * **Hand-over:** `IronManSuitUpManager.wearClosed` -- the pieces are simply worn from then on (no sparks, clamps or second faceplate).
 * **First person:** the suit is drawn unculled round the lens (`FirstPersonBody.companion` says no to it), dark inside until its HUD is on.
   `IronManStepInputMixin` stands the owner up while they step (sneak + C would leave them crouched in it).
 
-**Tests:** `IronManFrontEntryGameTests`, `IronManBackEntryGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
+**Tests:** `IronManFrontEntryGameTests` (calls too), `IronManBackEntryGameTests`. Call films: `docs/screenshots/v0.18.11/call_side/`, harness `scratchpad/v01811/callside/`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/front_entry/` (harness mode `steps`).
 
 ### v0.18.11 -- the parts come in from everywhere (approved from the film sheet, 3:36-3:57)
 
