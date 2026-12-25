@@ -367,7 +367,7 @@ public class SentryGameTests implements FabricGameTest {
 		// Heat Vision parity: the same damage a second, range and fire
 		float gazeDps = SentryConfig.GAZE_DAMAGE * 20f / SentryConfig.GAZE_DAMAGE_INTERVAL;
 		float heatDps = com.projecthero.mod.kryptonian.KryptonianConfig.HEAT_DAMAGE * 20f / com.projecthero.mod.kryptonian.KryptonianConfig.HEAT_HIT_INTERVAL;
-		helper.assertTrue(Math.abs(gazeDps - heatDps) < 1.0e-3f, "the same DPS as heat vision: " + gazeDps + " vs " + heatDps);
+		helper.assertTrue(Math.abs(gazeDps - heatDps * 1.25f) < 1.0e-3f, "v0.18.11: a quarter over heat vision: " + gazeDps + " vs " + heatDps);
 		helper.assertTrue(SentryConfig.GAZE_RANGE == com.projecthero.mod.kryptonian.KryptonianConfig.HEAT_RANGE
 				&& SentryConfig.GAZE_FIRE_SECONDS == com.projecthero.mod.kryptonian.KryptonianConfig.HEAT_FIRE_SECONDS, "same range and fire");
 		// no time cap: held a whole minute on, still burning

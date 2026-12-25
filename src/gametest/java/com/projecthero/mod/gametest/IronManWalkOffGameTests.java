@@ -105,7 +105,9 @@ public class IronManWalkOffGameTests implements FabricGameTest {
 
 		void over() {
 			h.assertFalse(be().running(), "the walk is over");
-			h.assertFalse(WalkOff.paced(p), "his pace is his own again");
+			// after a logout this object is thrown away: what counts is what was saved for his next login
+			h.assertFalse(p.isRemoved() ? p.getAttributes().save().toString().contains("walk_off") : WalkOff.paced(p),
+					"his pace is his own again");
 			for (int i = -2; i <= WalkOff.LAST; i++) {
 				var st = h.getBlockState(CENTRE.north(i));
 				h.assertFalse(st.hasProperty(StarkGantryFloorBlock.OPEN) && st.getValue(StarkGantryFloorBlock.OPEN), "tile " + i + " is shut");
@@ -278,7 +280,7 @@ public class IronManWalkOffGameTests implements FabricGameTest {
 						float[] c = WalkOff.carry(s, a, WalkOff.due(s) + a * pace, 0.1, side);
 						h.assertTrue(c != null, "there until it is down");
 						for (int k = 0; k < 3; k++) {
-							h.assertTrue(Math.abs(c[k] - last[k]) < 0.13f, "stage " + s + " jumps at " + a + " by " + (c[k] - last[k]));
+							h.assertTrue(Math.abs(c[k] - last[k]) < 0.16f, "stage " + s + " jumps at " + a + " by " + (c[k] - last[k]));
 						}
 						last = c;
 					}

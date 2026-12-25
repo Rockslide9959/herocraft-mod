@@ -381,17 +381,15 @@ public final class VoidTakeover {
 	private static boolean tickControl(ServerPlayer p, Brain b, long now, long ticks) {
 		SentryState s = Sentry.state(p);
 		float grip = s.grip;
-		if (p.tickCount % 20 == 0 && s.staggerUntil <= now && now - b.helpedAt > SentryConfig.GRIP_REGEN_DELAY) {
+		if (grip > NO_CONTROL && p.tickCount % 20 == 0 && s.staggerUntil <= now && now - b.helpedAt > SentryConfig.GRIP_REGEN_DELAY) {
 			// it creeps back (night more than day), never above what the cleared rooms left it
 			float top = ceiling(s.room);
 			grip = grip >= top ? top : Math.min(top, grip + (p.level().isDay() ? SentryConfig.GRIP_REGEN_DAY : SentryConfig.GRIP_REGEN_NIGHT));
 		}
 		long left = SentryConfig.TAKEOVER_MAX_TICKS - ticks;
-		if (left <= SentryConfig.TAKEOVER_FADE_TICKS) {
-			grip = Math.min(grip, 100f * Math.max(0L, left) / SentryConfig.TAKEOVER_FADE_TICKS);
-			if (left == SentryConfig.TAKEOVER_FADE_TICKS) {
-				Sentry.say(p, "message.projecthero.sentry.control_fading", ChatFormatting.GOLD);
-			}
+		grip = Math.min(grip, limit(ticks));
+		if (left == SentryConfig.TAKEOVER_FADE_TICKS) {
+			Sentry.say(p, "message.projecthero.sentry.control_fading", ChatFormatting.GOLD);
 		}
 		if (grip != s.grip && (p.tickCount % 10 == 0 || grip <= NO_CONTROL)) {
 			SentryState n = s.copy();
@@ -406,6 +404,11 @@ public final class VoidTakeover {
 			showBar(p, b, grip, s.staggerUntil > now);
 		}
 		return true;
+	}
+
+	/** The most control it can have after {@code ticks}: all of it, then a line down to nothing at ten minutes. */
+	public static float limit(long ticks) {
+		return 100f * Mth.clamp((SentryConfig.TAKEOVER_MAX_TICKS - ticks) / (float) SentryConfig.TAKEOVER_FADE_TICKS, 0f, 1f);
 	}
 
 	/** Everybody near sees how much of him it holds. */
