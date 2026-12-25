@@ -231,7 +231,20 @@ public final class MicroRepeaterCall {
 	private static final java.util.Map<UUID, Run> RUNS = new java.util.HashMap<>();
 
 	public static void initialize() {
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finishNow(handler.player));
+		// (this event comes on the network's own thread while the server may be handing over a piece or saving the player: a hand-over
+		// here made a fifth piece. The pieces are safe on the player; if there is no time left, JOIN puts them on)
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ServerPlayer p = handler.player;
+			if (!server.isStopped()) {
+				server.execute(() -> loggedOut(server, p));
+			}
+		});
+		// home from the End through the credits: a new player object, and no "changed world" event
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((old, now, alive) -> {
+			if (alive) {
+				finishNow(now);
+			}
+		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> finishNow(handler.player)); // saved mid-call
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> finishNow(player));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -655,7 +668,6 @@ public final class MicroRepeaterCall {
 			if (run.wearer != null) {
 				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
 			}
-			level.playSound(null, o.x, o.y + 1, o.z, IronManSuitUpSounds.SUIT_OPEN, SoundSource.PLAYERS, 0.9f, 1.0f);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 		}
 		if (run.flight != null && !st.allOn()) {
@@ -1087,6 +1099,20 @@ public final class MicroRepeaterCall {
 	}
 
 	// ---------------------------------------------------------------- safety
+
+	/** On the server's thread: finish the call of a player who is leaving -- but only before they were saved and gone, never on what is left of them. */
+	public static void loggedOut(net.minecraft.server.MinecraftServer server, ServerPlayer player) {
+		if (!server.isSameThread()) {
+			return; // (the server stopped just now and ran this where it was asked)
+		}
+		ServerPlayer there = server.getPlayerList().getPlayer(player.getUUID());
+		if (there == player) {
+			finishNow(player);
+		} else if (there == null) {
+			LOCATING.remove(player.getUUID());
+			RUNS.remove(player.getUUID());
+		}
+	}
 
 	/** Logout, a dimension change or a join with a call saved mid-way: everything still on its way goes on now. */
 	public static void finishNow(ServerPlayer player) {

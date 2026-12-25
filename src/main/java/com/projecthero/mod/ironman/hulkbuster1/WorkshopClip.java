@@ -159,6 +159,24 @@ public final class WorkshopClip {
 			return out;
 		}
 
+		/** A shape's last moment in the clip. */
+		public record Last(Shape shape, float at, float[] matrix) {
+		}
+
+		/** When and where every shape whose name has {@code tag} in it is seen last. */
+		public List<Last> ends(String tag) {
+			List<Last> out = new ArrayList<>();
+			for (Mover m : movers) {
+				Shape s = shapes.get(m.shape);
+				if (s.name().contains(tag)) {
+					Span span = m.spans[m.spans.length - 1];
+					int n = span.times.length - 1;
+					out.add(new Last(s, span.times[n] / 4f, span.matrices[n]));
+				}
+			}
+			return out;
+		}
+
 		/** One of the pilot's tracks ({@link #PILOT}, {@link #EYE}, a limb), or null while the suit is shut. */
 		public float[] pilot(String id, float t) {
 			Mover m = pilot.get(id);
@@ -175,21 +193,33 @@ public final class WorkshopClip {
 	public final List<Shape> shapes;
 	private final Track[] tracks;
 
-	private static WorkshopClip instance;
+	private static WorkshopClip instance, repairs;
 
 	/** The baked suit-up (read once from the mod's own files). */
 	public static synchronized WorkshopClip get() {
 		if (instance == null) {
-			try (InputStream raw = WorkshopClip.class.getResourceAsStream("/assets/projecthero/hulkbuster_1/workshop.bin")) {
-				if (raw == null) {
-					throw new IllegalStateException("Missing workshop.bin");
-				}
-				instance = new WorkshopClip(new DataInputStream(new BufferedInputStream(raw)));
-			} catch (IOException e) {
-				throw new IllegalStateException("Could not read workshop.bin", e);
-			}
+			instance = read("workshop.bin");
 		}
 		return instance;
+	}
+
+	/** v0.18.11: the pod repairing the chest or the helmet of a worn suit, in the chest bone's own space (written by {@code export_repair.js}). */
+	public static synchronized Track repair(int part) {
+		if (repairs == null) {
+			repairs = read("repair.bin");
+		}
+		return repairs.tracks[part == com.projecthero.mod.ironman.HulkbusterParts.HEAD ? 1 : 0];
+	}
+
+	private static WorkshopClip read(String file) {
+		try (InputStream raw = WorkshopClip.class.getResourceAsStream("/assets/projecthero/hulkbuster_1/" + file)) {
+			if (raw == null) {
+				throw new IllegalStateException("Missing " + file);
+			}
+			return new WorkshopClip(new DataInputStream(new BufferedInputStream(raw)));
+		} catch (IOException e) {
+			throw new IllegalStateException("Could not read " + file, e);
+		}
 	}
 
 	public static Track track(int variant) {

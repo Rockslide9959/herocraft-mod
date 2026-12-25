@@ -125,16 +125,19 @@ public final class HulkbusterParts {
 		if (v == null) {
 			return 0;
 		}
-		return (v & SIX) != 0 ? (v >>> 12) & 0x3F : legacy((v >>> 12) & 0xFFF);
+		return ((v & SIX) != 0 ? (v >>> 12) & 0x3F : legacy((v >>> 12) & 0xFFF)) & LIMBS;
 	}
+
+	/** v0.18.11 (user): only arms and legs ever come off; the chest and the helmet are repaired where they are. */
+	private static final int LIMBS = 1 << LARM | 1 << RARM | 1 << LLEG | 1 << RLEG;
 
 	/** Store the masks (missing implies destroyed). */
 	public static void setPieces(ItemStack chest, int broken, int missing) {
 		if (chest == null || chest.isEmpty()) {
 			return;
 		}
-		missing &= 0x3F;
 		broken = (broken | missing) & 0x3F;
+		missing &= LIMBS;
 		if (broken == 0) {
 			chest.remove(ModDataComponents.HULKBUSTER_PIECES);
 		} else {
@@ -469,29 +472,24 @@ public final class HulkbusterParts {
 				Component.translatable("hud.projecthero.ironman.hb_piece." + pieceName(k))).withStyle(ChatFormatting.RED), true);
 	}
 
-	/** A destroyed piece blown off (2.5 s into a replacement): debris, smoke, a clank; it is gone from the suit until the new one docks. */
+	/** A destroyed arm or leg lets go (2.5 s into a replacement) and falls; it is gone from the suit until the new one docks. */
 	public static void ejectPiece(ServerPlayer p, int k) {
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
 		if (!wearing(p)) {
 			return;
 		}
 		int broken = brokenPieces(chest), missing = missingPieces(chest);
-		if ((broken & (1 << k)) == 0 || (missing & (1 << k)) != 0) {
+		if ((LIMBS & (1 << k)) == 0 || (broken & (1 << k)) == 0 || (missing & (1 << k)) != 0) {
 			return;
 		}
 		setPieces(chest, broken, missing | (1 << k));
 		ServerLevel level = p.serverLevel();
 		Vec3 at = partPos(p, partOf(k));
 		com.projecthero.mod.ironman.entity.HulkbusterDebrisEntity.spawn(p, partOf(k), at);
-		boolean drops = HulkbusterCallSchedule.limb(partOf(k)); // v0.18.11: a limb lets go and falls; the head / torso shell is still blown off
-		level.sendParticles(drops ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.EXPLOSION, at.x, at.y, at.z, drops ? 16 : 1, 0, 0, 0, drops ? 0.2 : 0);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, drops ? 8 : 16, 0.3, 0.3, 0.3, 0.04);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 16, 0, 0, 0, 0.2);
+		level.sendParticles(ParticleTypes.SMOKE, at.x, at.y, at.z, 5, 0.3, 0.3, 0.3, 0.04);
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 1.0f, 0.5f);
-		if (drops) {
-			level.playSound(null, at.x, at.y, at.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 1.0f, 0.7f);
-		} else {
-			level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, 1.3f);
-		}
+		level.playSound(null, at.x, at.y, at.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 1.0f, 0.7f);
 		IronManAbilityFx.play(p, IronManAbilityFx.HBM_EJECT, IronManAbilityFx.HBM_EJECT_TICKS);
 	}
 

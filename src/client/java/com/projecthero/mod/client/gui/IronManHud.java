@@ -120,7 +120,7 @@ public final class IronManHud {
 		if (!(helmet.getItem() instanceof IronManArmorItem helmetPiece)) {
 			// no helmet: a Tony Stark player who isn't suited up can always try to call the armour (the server
 			// decides whether anything is actually reachable).
-			int y = IronManUiLayout.HUD_Y;
+			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w); // v0.18.11: under the squad's locator bar on a narrow screen
 			// v0.15.9: one of your suits standing as a sentry -- its mode, energy and integrity
 			y = com.projecthero.mod.client.ironman.IronManSentryClient.renderHud(g, font, x, y, w);
 			// v0.15.1: suit calling and Protocol Phoenix need the Stark Glasses (Stark Gear slot, Shift+N)
@@ -168,7 +168,7 @@ public final class IronManHud {
 			if (font.width(chip) > w - 8) {
 				chip = font.plainSubstrByWidth(chip, w - 8); // never sprawl past the chip
 			}
-			IronManGui.chip(g, font, x, IronManUiLayout.HUD_Y, w, chip, IronManGui.CYAN);
+			IronManGui.chip(g, font, x, SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w), w, chip, IronManGui.CYAN);
 			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 			return;
 		}

@@ -61,9 +61,13 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 			com.projecthero.mod.client.ironman.hulkbuster1.WorkshopRenderer.render(pod, partialTick, poseStack, buffer, packedLight);
 			return;
 		}
+		if (pod.repairsInPlace()) { // v0.18.11: hooked onto the suit, drawn with it
+			com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.alone(pod, pod.getPosition(partialTick), poseStack, buffer, packedLight, partialTick);
+			return;
+		}
 		float age = pod.age(partialTick);
 		Vec3 lerped = pod.getPosition(partialTick);
-		Vec3 exact = pod.podAt(age);
+		Vec3 exact = pod.podAt(age, partialTick);
 		poseStack.pushPose();
 		// on the clock, not the network position (smooth even when packets are late)
 		poseStack.translate(exact.x - lerped.x, exact.y - lerped.y, exact.z - lerped.z);
@@ -163,7 +167,7 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 
 	@Override
 	protected float getShadowRadius(HulkbusterPodEntity pod) {
-		return pod.workshop() ? 0f : super.getShadowRadius(pod);
+		return pod.workshop() || pod.repairsInPlace() ? 0f : super.getShadowRadius(pod);
 	}
 
 	static final class Model extends GeoModel<HulkbusterPodEntity> {

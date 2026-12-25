@@ -68,6 +68,7 @@ public final class IronManAssemblyClient {
 			PORTABLE_SEALED.clear();
 			SNAPPED.clear();
 			IronManSuitReveal.clear();
+			MicroRepeaterClient.forgetArrived();
 			IronManGantryBuild.clear();
 			HulkbusterBuildClient.clear(); // v0.16.7 (user)
 			return;

@@ -74,6 +74,11 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
+	private static net.minecraft.world.item.ItemStack chestOf(Entity e) {
+		return e instanceof Player p ? p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) : e instanceof IronManSentryEntity s ? s.stack(1)
+				: net.minecraft.world.item.ItemStack.EMPTY;
+	}
+
 	/** v0.17.7 (user-approved moveset): the part pod bringing {@code p} a new part, while it builds on (null otherwise). */
 	public static HulkbusterPodEntity partPod(Player p) {
 		if (p == null || !(p.level() instanceof ClientLevel level)) {
@@ -98,7 +103,7 @@ public final class HulkbusterVeronicaClient {
 		RandomSource r = level.random;
 		for (Entity e : level.entitiesForRendering()) {
 			if (e instanceof HulkbusterPodEntity pod) {
-				if (!pod.workshop()) { // v0.18.11: the suit-up's own fire and dust are drawn with it
+				if (!pod.workshop() && !pod.repairsInPlace()) { // v0.18.11: the suit-up's own fire and dust are drawn with it
 					podFx(level, pod, r);
 				}
 				continue;
@@ -109,17 +114,29 @@ public final class HulkbusterVeronicaClient {
 			}
 			// v0.17.7 (user-approved moveset): each part shows its own damage -- sparks from half gone, smoke from three quarters,
 			// and an ejected part's stump smokes and sparks hard
+			com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.Job repair = com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.on(e, 0f);
 			for (int i = 0; i < HulkbusterParts.COUNT; i++) {
 				float d = eff[i];
+				if (repair != null && repair.t() > -2f && repair.pod().part() == i) {
+					continue; // v0.18.11: the repair pod makes its own sparks there
+				}
 				if (d < 0.5f) {
 					continue;
 				}
 				// in first person, not from your own head (it would fill the view)
-				if (e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && i < HulkbusterParts.LLEG) {
+				if (e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
 					continue;
 				}
 				boolean gone = HulkbusterParts.broken(d);
 				Vec3 at = partWorld(e, i, 1f);
+				if ((HulkbusterParts.missingPieces(chestOf(e)) & 1 << i) != 0) { // v0.18.11: a bare socket only spits a spark now and then
+					if (r.nextInt(9) == 0) {
+						for (int n = 0; n < 3; n++) {
+							level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.3, at.z, r.nextGaussian() * 0.08, 0.02 + r.nextFloat() * 0.06, r.nextGaussian() * 0.08);
+						}
+					}
+					continue;
+				}
 				if (d >= 0.75f && (e.tickCount + i * 3) % (gone ? 4 : 7) == 0) {
 					level.addParticle(ParticleTypes.SMOKE, at.x + r.nextGaussian() * 0.1, at.y, at.z + r.nextGaussian() * 0.1, 0, 0.03, 0);
 				}

@@ -29,6 +29,8 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 			{ -3f, 9f } }; // right leg
 
 	private int part;
+	/** v0.18.11: its joint end this frame. */
+	private org.joml.Matrix4f end;
 
 	public HulkbusterDebrisRenderer(EntityRendererProvider.Context context) {
 		super(context, new IronManHulkbusterModel<>());
@@ -44,6 +46,25 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 			showOnly(bone);
 		}
 		super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+	}
+
+	@Override
+	public void render(HulkbusterDebrisEntity entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light) {
+		end = null;
+		super.render(entity, yaw, partialTick, poseStack, buffers, light);
+		if (end != null) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.plug(end, entity.part(), buffers, light);
+		}
+	}
+
+	@Override
+	public void renderRecursively(PoseStack poseStack, HulkbusterDebrisEntity animatable, GeoBone bone, net.minecraft.client.renderer.RenderType renderType,
+			MultiBufferSource bufferSource, com.mojang.blaze3d.vertex.VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight,
+			int packedOverlay, int colour) {
+		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part) && !bone.isHidden() && (bone.getName().startsWith("arm_") || bone.getName().startsWith("thigh_"))) {
+			end = IronManHulkbusterRenderer.boneAt(poseStack, bone);
+		}
+		super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
 	}
 
 	private void showOnly(GeoBone bone) {
@@ -78,7 +99,8 @@ public class HulkbusterDebrisRenderer extends GeoEntityRenderer<HulkbusterDebris
 		super.applyRotations(entity, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
 		float a = entity.alpha(partialTick);
 		float k = a * a * (3f - 2f * a);
-		poseStack.translate(0f, 0.35f, 0f);
+		float lying = Mth.abs(Mth.sin(Mth.lerp(partialTick, entity.tumbleO, entity.tumble) * Mth.DEG_TO_RAD));
+		poseStack.translate(0f, com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(entity.part()) ? Mth.lerp(lying, 0.6f, 0.24f) : 0.35f, 0f); // v0.18.11: it lies on the ground, not in it
 		poseStack.scale(k, k, k);
 		poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, entity.tumbleO, entity.tumble)));
 		float[] c = CENTRE[entity.part()];

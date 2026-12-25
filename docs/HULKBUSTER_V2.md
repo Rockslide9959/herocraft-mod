@@ -37,14 +37,23 @@ can be shot off.
 ## The wearer is never seen
 
 Inside this suit the player's own body is not drawn at all (`HulkbusterPose.hideWearer`, user's rule 2026-12-25), only the head when the helmet is
-folded open. While an arm or a leg is changed its place is simply empty; the chest and the helmet stay on.
+folded open.
 
-## The chest is mended (quick Shift+V)
+## A part is changed (quick Shift+V)
 
-The chest never comes off. A repair pod with jointed arms hooks on to the belt, undoes four wrecked plates, drops them, leaves only machinery to see,
-presses four new ones home, welds them, and the reactor lights: 5.6 s, walking or flying. The clip is baked by `scratchpad/v01811/hb2/repair.js`
-(`node repair.js bake`) into `assets/projecthero/hulkbuster_2/repair_chest.json`, read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView`.
-A spare is used up only once the new part is on: a log-out, a death or stepping out half way costs nothing.
+A repair pod with jointed arms does it; it hooks on to the suit and moves with it. Everything is baked by `scratchpad/v01811/hb2/repair.js`
+(`node repair.js bake`, `HB2_PART=head node repair.js bake`) and `limb.js` (`node limb.js bake`) into `assets/projecthero/hulkbuster_2/repair_*.json`,
+read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView` (`HulkbusterRepairLayer` for everybody else, `HulkbusterSwapView.render` from inside).
+
+| Part | What happens | Time |
+|---|---|---|
+| Chest | Stays on. Four wrecked plates unbolted, lifted off and dropped, machinery behind them, four new ones pressed home and welded, the reactor lights | 5.6 s |
+| Helmet | Stays on. The same from behind and above, five plates, a dark inner helmet with two dim lights under them; the head is held straight | 5.6 s |
+| Arm | Drops off a closed shoulder joint; the pod plugs in a whole new one, turns it home, bolts it, the fist turns once | 3.8 s |
+| Leg | The same at the hip; the suit leans on the other leg until the new one stamps down | 3.8 s |
+
+Nothing of the wearer is ever drawn. Dropped pieces lie where they fell until the change is over. First person: the pod at the bottom of the view,
+a new arm coming in beside it, or the visor blinking for the helmet. A spare is used up only once the new part is on.
 
 ## Suit-up
 

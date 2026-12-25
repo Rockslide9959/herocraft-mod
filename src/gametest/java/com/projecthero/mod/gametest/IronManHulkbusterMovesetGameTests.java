@@ -711,6 +711,67 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.11 (user): the chest and the helmet never come off: the pod repairs them on the suit, and one shot down leaves them wrecked but on. */
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 300)
+	public void theChestIsRepairedWhereItIs(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		int torso = 1 << HulkbusterParts.TORSO;
+		damageTo(p, IronManEnergy.maxIntegrity(HB) * 0.84f, HulkbusterParts.TORSO);
+		h.assertTrue(HulkbusterParts.brokenPieces(chest(p)) == torso, "the chest is wrecked");
+		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls the pod for it");
+		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
+		h.assertTrue(pod != null && pod.repairsInPlace(), "a repair pod");
+		h.assertFalse(com.projecthero.mod.ironman.IronManFaceplate.toggle(p), "the helmet stays shut while a pod is at work");
+		int hooked = com.projecthero.mod.ironman.hulkbuster1.RepairTime.START + com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOOK;
+		h.runAfterDelay(hooked + 10, () -> {
+			h.assertTrue(HulkbusterParts.missingPieces(chest(p)) == 0 && HulkbusterParts.brokenPieces(chest(p)) == torso, "nothing has come off");
+			h.assertTrue(pod.position().distanceTo(p.position()) < 2.5, "it hangs on the suit: " + pod.position().distanceTo(p.position()));
+			h.assertTrue(pod.waiting(), "and can still be shot down");
+			pod.finishPartForTests();
+			h.assertTrue(HulkbusterParts.brokenPieces(chest(p)) == 0, "whole again");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.18.11: a pod keeps up with a suit that flies off, and a repair cut short (suit off, death, log-out) costs no charge. */
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 200)
+	public void aPodKeepsUpAndACutShortRepairIsFree(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		damageTo(p, IronManEnergy.maxIntegrity(HB) * 0.84f, HulkbusterParts.RARM);
+		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls the pod");
+		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
+		p.setPos(p.getX(), p.getY() + 60, p.getZ());
+		h.assertTrue(pod.podAt(HulkbusterPodEntity.PART_ARRIVE).distanceTo(p.position()) < 10, "it hovers beside the suit, 60 blocks up");
+		ItemStack c = chest(p);
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		h.runAfterDelay(3, () -> {
+			h.assertTrue(HulkbusterPodEntity.activePart(p) == null, "the suit is off: the pod gives up");
+			h.assertTrue(HulkbusterParts.podCharges(c, h.getLevel().getGameTime()) == 3, "and no charge is lost");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** v0.18.11: both repair clips, played through: a closed box of machinery behind every plate that is off, four old plates off, four new ones on. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theRepairClipsAreWhole(GameTestHelper h) {
+		for (int part : new int[] { HulkbusterParts.HEAD, HulkbusterParts.TORSO }) {
+			h.assertTrue(HulkbusterCallSchedule.partDone(part) == com.projecthero.mod.ironman.hulkbuster1.RepairTime.done(), "done with the clip");
+			com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track k = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.repair(part);
+			h.assertTrue(k.length == com.projecthero.mod.ironman.hulkbuster1.RepairTime.END && k.light == com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOME, "the game's clock is the clip's");
+			h.assertTrue(k.ends(".old_").size() == 4 && k.ends(".new_").size() == 4, "four plates off, four on");
+			for (float t = 0; t < k.length; t += 0.5f) {
+				h.assertTrue(k.play(t).stream().anyMatch(q -> q.shape().name().startsWith("bay")), "the box is there at " + t);
+			}
+			for (com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Placed q : k.play(com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOME)) {
+				float[] m = q.matrix();
+				h.assertTrue(!q.shape().name().contains(".new_") || Math.abs(m[3]) + Math.abs(m[7]) + Math.abs(m[11]) + Math.abs(m[0] - 1) + Math.abs(m[5] - 1) < 0.05f, q.shape().name() + " is home");
+			}
+		}
+		h.succeed();
+	}
+
 	/** v0.18.11: a new limb docks whole inside the old time: lined up, twisted home, clank, fist / stamp, all before the pod is done. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void aNewLimbTwistsHomeAndIsStillWhenThePodIsDone(GameTestHelper h) {
@@ -745,12 +806,12 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		// an old (12-piece) save: the right gauntlet and the faceplate -> the right arm and the head
 		c.set(com.projecthero.mod.item.ModDataComponents.HULKBUSTER_PIECES, (1 << 4) | (1 << 11) | ((1 << 11) << 12));
 		h.assertTrue(HulkbusterParts.brokenPieces(c) == ((1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.HEAD)), "old saves map onto the six");
-		h.assertTrue(HulkbusterParts.missingPieces(c) == (1 << HulkbusterParts.HEAD), "and what was ejected stays ejected");
-		// a head blown off when its pod was shot down comes first, every time (it used to wait behind the rest)
+		h.assertTrue(HulkbusterParts.missingPieces(c) == 0, "a helmet an old save had off is back on, wrecked: only limbs come off now");
+		// a leg that dropped when its pod was shot down comes first, every time (it used to wait behind the rest)
 		IronManEnergy.setIntegrity(p, HB, IronManEnergy.maxIntegrity(HB) * 0.5f);
-		HulkbusterParts.setPieces(c, (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG) | (1 << HulkbusterParts.HEAD), 1 << HulkbusterParts.HEAD);
+		HulkbusterParts.setPieces(c, (1 << HulkbusterParts.RARM) | (1 << HulkbusterParts.LLEG) | (1 << HulkbusterParts.HEAD), 1 << HulkbusterParts.LLEG | 1 << HulkbusterParts.HEAD);
 		for (int i = 0; i < 20; i++) {
-			h.assertTrue(HulkbusterParts.randomDestroyed(p) == HulkbusterParts.HEAD, "the ejected head first");
+			h.assertTrue(HulkbusterParts.randomDestroyed(p) == HulkbusterParts.LLEG, "the lost leg first");
 		}
 		// a replacement arm brings both of its call pieces (shoulder, then gauntlet); nothing of the other limbs
 		int mine = 0;
