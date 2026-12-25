@@ -1,7 +1,12 @@
 package com.projecthero.mod.client.ironman;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -52,27 +57,110 @@ final class DogClimbRig {
 		}
 	}
 
-	/** Plates of the dog (one or a few that move as one, the first leads) that become one block of the suit. */
-	record Piece(List<WolfArmorPlates.Plate> plates, String part, int limb, Cell cell, Cell mirror, float start, float cx, float cy, float cz, boolean viaHip) {
+	/** Plates of an animal (its part's {@code boxes}: one or a few that move as one, the first leads) that become one block of the suit. */
+	record Piece(int index, int[] boxes, String part, int limb, Cell cell, Cell mirror, float start, float cx, float cy, float cz, boolean viaHip) {
 	}
 
 	static final List<Piece> PIECES = new ArrayList<>();
-	/** Plate boxes of the dog's part {@code name}, in the table's order. */
-	private static List<WolfArmorPlates.Plate> of(String name) {
-		return WolfArmorPlates.ALL.stream().filter(p -> p.part().equals(name)).toList();
+
+	/** An animal's plates: those of part {@code name} (as in {@code PetPlates}) on limb {@code limb}, the dog's first and in the dog's order. */
+	interface Plates {
+		List<WolfArmorPlates.Plate> of(String name, int limb);
+	}
+
+	/** What one kind of animal wears: which of its plates each piece is, getting up on either side, and which way they face. */
+	static final class Outfit {
+		static final Outfit DOG = new Outfit((name, limb) -> WolfArmorPlates.ALL.stream().filter(p -> p.part().equals(name)).toList(), true);
+
+		private final List<List<WolfArmorPlates.Plate>> right = new ArrayList<>(), left = new ArrayList<>();
+		private final Map<WolfArmorPlates.Plate, Vector3f> out = new IdentityHashMap<>();
+
+		Outfit(Plates from) {
+			this(from, false);
+		}
+
+		private Outfit(Plates from, boolean dog) {
+			fill(from, false, right);
+			fill(from, true, left);
+			Map<String, float[]> around = new HashMap<>(); // the middle of all the plates on a bone: near enough the middle of the bone
+			for (int pass = 0; pass < 2; pass++) {
+				for (Piece p : PIECES) {
+					for (WolfArmorPlates.Plate q : plates(p, false)) {
+						look(q, limb(p, false), around, pass, dog);
+					}
+					for (WolfArmorPlates.Plate q : plates(p, true)) {
+						look(q, limb(p, true), around, pass, dog);
+					}
+				}
+			}
+		}
+
+		private static void fill(Plates from, boolean mirror, List<List<WolfArmorPlates.Plate>> to) {
+			Map<String, Integer> last = new HashMap<>();
+			Map<String, Set<Integer>> used = new HashMap<>();
+			for (Piece p : PIECES) {
+				List<WolfArmorPlates.Plate> all = from.of(part(p, mirror), limb(p, mirror)), some = new ArrayList<>();
+				for (int b : p.boxes()) {
+					some.add(all.get(b));
+					used.computeIfAbsent(part(p, mirror) + limb(p, mirror), k -> new HashSet<>()).add(b);
+				}
+				last.put(part(p, mirror) + limb(p, mirror), to.size());
+				to.add(some);
+			}
+			for (Piece p : PIECES) { // plates this animal has more of than the dog go with the last of their part
+				String key = part(p, mirror) + limb(p, mirror);
+				if (last.get(key) == p.index()) {
+					List<WolfArmorPlates.Plate> all = from.of(part(p, mirror), limb(p, mirror));
+					for (int b = 0; b < all.size(); b++) {
+						if (!used.get(key).contains(b)) {
+							to.get(p.index()).add(all.get(b));
+						}
+					}
+				}
+			}
+		}
+
+		private void look(WolfArmorPlates.Plate q, int limb, Map<String, float[]> around, int pass, boolean dog) {
+			if (dog) {
+				out.put(q, facing(q, middle(q.bone())));
+				return;
+			}
+			String bone = switch (q.bone()) {
+				case MANE, BODY -> "BODY"; // one part of every other model
+				case LEG -> "LEG" + limb;
+				default -> q.bone().name();
+			};
+			IronManBoxes.Box b = q.box();
+			float[] a = around.computeIfAbsent(bone, k -> new float[] { 99f, 99f, 99f, -99f, -99f, -99f });
+			if (pass == 0) {
+				float[] lo = { b.x0(), b.y0(), b.z0() }, hi = { b.x1(), b.y1(), b.z1() };
+				for (int i = 0; i < 3; i++) {
+					a[i] = Math.min(a[i], lo[i]);
+					a[i + 3] = Math.max(a[i + 3], hi[i]);
+				}
+			} else {
+				out.put(q, facing(q, new float[] { (a[0] + a[3]) * 0.5f, (a[1] + a[4]) * 0.5f, (a[2] + a[5]) * 0.5f }));
+			}
+		}
+
+		/** The plates of piece {@code p}, the leading one first, when the suit gets up on the animal's left or right. */
+		List<WolfArmorPlates.Plate> plates(Piece p, boolean mirror) {
+			return (mirror ? left : right).get(p.index());
+		}
+
+		/** Which side of a plate is its outside, in its bone's space. */
+		Vector3f outside(WolfArmorPlates.Plate q) {
+			return out.get(q);
+		}
 	}
 
 	/** {@code limb}: legs 0 near front, 1 far front, 2 near hind, 3 far hind; sides 0 near, 1 far (near: where the suit gets up); -1 neither. */
 	private static void piece(String part, int limb, int[] boxes, Cell cell, float start) {
-		List<WolfArmorPlates.Plate> all = of(part.endsWith("_") ? part + "R" : part), some = new ArrayList<>();
-		for (int b : boxes) {
-			some.add(all.get(b));
-		}
 		// on its way it passes the shoulder the arm grows out of (the first arm's plates run down it), or the hips
 		boolean arm = cell.seg().name().startsWith("R_") && cell.seg().ordinal() <= Seg.R_HAND.ordinal();
 		boolean leg = cell.seg().ordinal() >= Seg.R_THIGH.ordinal();
 		float cx = arm ? 9f * PX : leg ? (cell.x0() + cell.x1()) * 0.5f : 5f * PX, cy = arm ? 21f * PX : leg ? 12f * PX : 19f * PX;
-		PIECES.add(new Piece(some, part, limb, cell, cell.mirrored(), start, cx, cy, cell.nz() * 4.5f * PX, leg));
+		PIECES.add(new Piece(PIECES.size(), boxes, part, limb, cell, cell.mirrored(), start, cx, cy, cell.nz() * 4.5f * PX, leg));
 	}
 
 	private static Cell cell(Seg s, double x0, double y0, double z0, double x1, double y1, double z1, int nz) {
@@ -207,18 +295,20 @@ final class DogClimbRig {
 	private boolean mirror;
 
 	/**
-	 * {@code tick}: of the full show. {@code left}: it gets up on the dog's left. {@code dog}: the dog's middle, from the spot, not mirrored.
+	 * {@code on}: the animal's points. {@code tick}: of the full show. {@code left}: it gets up on its left. {@code dog}: its middle, from the spot, not mirrored.
 	 * {@code hand, near, far}: the ground there, from the spot. {@code rest}: the standing pose it ends in -- right arm x, z, left arm x, z,
 	 * head x, y in degrees.
 	 */
-	void solve(float tick, boolean left, Vector3f dog, float hand, float near, float far, float[] rest) {
+	void solve(PetClimb.Points on, float tick, boolean left, Vector3f dog, float hand, float near, float far, float[] rest) {
 		t = tick;
 		mirror = left;
-		float off = smooth((t - 15f) / 20f), dy = dog.y * (1f - off); // on the dog's own height first, on the ground's at last
-		float side = (left ? -dog.x : dog.x) * (1f - off) - PetClimb.BESIDE * off, back = dog.z * (1f - off);
+		PetClimb.Points dogs = PetClimb.Points.DOG;
+		float up = on.back() - dogs.back(), ahead = on.shoulderFwd() - dogs.shoulderFwd(), gone = smooth((t - 30.5f) / 5f); // (gone: the hand lets go)
+		float off = smooth((t - 15f) / 20f), dy = (dog.y + up) * (1f - off); // on the animal's own height first, on the ground's at last
+		float side = (left ? -dog.x : dog.x) * (1f - off) - PetClimb.BESIDE * off, back = (dog.z - ahead) * (1f - off);
 		Vector3f hip = new Vector3f(at(BODY, 1, t) + side, at(BODY, 2, t) + dy, at(BODY, 3, t) + back);
 		float down = smooth((t - 10f) / 4.5f) * (1f - smooth((t - 30f) / 6f));
-		hip.y += Math.max(-0.12f, Math.min(1.1f, hand - dog.y)) * down * (1f - off) * 0.6f;
+		hip.y += Math.max(-0.12f, Math.min(1.1f, hand - dog.y - (on.onBack() ? up : 0f))) * down * (1f - off) * 0.6f;
 		Quaternionf body = new Quaternionf().rotateY(rad(at(BODY, 6, t))).rotateZ(-rad(at(BODY, 5, t))).rotateX(-rad(at(BODY, 4, t)));
 		float hx = at(HEAD, 1, t), hy = at(HEAD, 2, t), done = smooth((t - 39f) / 6f);
 		put(Seg.TORSO, hip, body, 0f, 12f, 0f);
@@ -226,8 +316,9 @@ final class DogClimbRig {
 		put(Seg.HEAD, point(Seg.TORSO, 0f, 24f, 0f), head, 0f, 24f, 0f);
 
 		float plant = at(NEAR, 4, t);
-		Vector3f w = new Vector3f(at(NEAR, 1, t) + handSide(dog), at(NEAR, 2, t), at(NEAR, 3, t) + dog.z);
-		w.y += lerp(plant, dog.y * (1f - off), hand) + plant * 2f * PX * SIZE;
+		Vector3f w = new Vector3f(at(NEAR, 1, t) + handSide(dog) + lerp(gone, on.handSide() - dogs.handSide(), on.beside() - dogs.beside()), at(NEAR, 2, t),
+				at(NEAR, 3, t) + dog.z - (on.handFwd() - dogs.handFwd()) * (1f - gone));
+		w.y += lerp(plant, dy, hand) + plant * 2f * PX * SIZE;
 		arm(true, w, plant, done, rest);
 		w.set(at(FAR, 1, t) + side, at(FAR, 2, t) + dy, at(FAR, 3, t) + back);
 		arm(false, w, 0f, done, rest);
@@ -356,15 +447,6 @@ final class DogClimbRig {
 		return p.part().endsWith("_") ? p.part() + (limb(p, left) == 0 ? "R" : "L") : p.part();
 	}
 
-	/** Its plates on that side of the dog (the two sides have boxes of their own). */
-	static List<WolfArmorPlates.Plate> plates(Piece p, boolean left) {
-		if (!p.part().endsWith("_") || limb(p, left) == 0) {
-			return p.plates();
-		}
-		List<WolfArmorPlates.Plate> r = of(p.part() + "R"), l = of(p.part() + "L");
-		return p.plates().stream().map(q -> l.get(r.indexOf(q))).toList();
-	}
-
 	/** Out: how the dog's plates move, bone space (px / 16) -> spot frame. */
 	final Matrix4f dogSide = new Matrix4f();
 	/** Out: the suit's block, model at rest -> spot frame. */
@@ -458,10 +540,9 @@ final class DogClimbRig {
 		return r;
 	}
 
-	/** Which side of a plate is its outside, in its bone's space: across its thinnest side, away from the middle of the bone. */
-	static Vector3f outside(WolfArmorPlates.Plate p) {
-		IronManBoxes.Box b = p.box();
-		float[] mid = switch (p.bone()) { // px, about the middle of the wolf's own box
+	/** px, about the middle of the wolf's own boxes. */
+	private static float[] middle(WolfArmorPlates.Bone bone) {
+		return switch (bone) {
 			case HEAD -> new float[] { 1f, 0f, 0f };
 			case MANE -> new float[] { 1f, 0f, 0.5f };
 			case BODY -> new float[] { 0f, 2.5f, 0f };
@@ -469,6 +550,11 @@ final class DogClimbRig {
 			case TAIL -> new float[] { 1f, 4f, 0f };
 			case EMITTER -> new float[] { 0f, 1f, 0f };
 		};
+	}
+
+	/** Which side of a plate is its outside: across its thinnest side, away from {@code mid}, the middle of its bone. */
+	private static Vector3f facing(WolfArmorPlates.Plate p, float[] mid) {
+		IronManBoxes.Box b = p.box();
 		float[] c = { (b.x0() + b.x1()) * 0.5f - mid[0], (b.y0() + b.y1()) * 0.5f - mid[1], (b.z0() + b.z1()) * 0.5f - mid[2] };
 		float[] h = { b.x1() - b.x0(), b.y1() - b.y0(), b.z1() - b.z0() };
 		int n = 0;

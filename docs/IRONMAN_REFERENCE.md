@@ -5398,6 +5398,9 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
+  Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
+  difference), `DogClimbRig.Outfit` its plates by part and index. Only the dog is on (`PetClimbs.ready`); another animal needs its layer to call
+  `DogClimbClient.onPet` while `climbing(suit)`, then a look at it in game, then its name in `ready`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:

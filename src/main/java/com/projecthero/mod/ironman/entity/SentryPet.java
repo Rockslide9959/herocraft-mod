@@ -190,11 +190,11 @@ final class SentryPet {
 			suit.lendDone();
 			return;
 		}
-		// v0.18.11: with Micro-Repeaters it flies to its owner in parts, but back to its place it climbs off a dog by itself
-		if ((suit.recalling() || !(pet instanceof Wolf)) && suit.partsBack(pet)) {
+		// v0.18.11: with Micro-Repeaters it flies to its owner in parts, but back to its place it climbs off by itself (whom: PetClimbs)
+		if ((suit.recalling() || PetClimbs.of(pet) == null) && suit.partsBack(pet)) {
 			return;
 		}
-		if (pet instanceof Wolf && climbOff((ServerLevel) suit.level(), pet)) {
+		if (climbOff((ServerLevel) suit.level(), pet)) {
 			return;
 		}
 		if (suit.lendStage() == IronManSentryEntity.LEND_WORN) {
@@ -211,7 +211,8 @@ final class SentryPet {
 
 	/** Off it by itself (user: "build arm off of the dog and then pick itself off of the dog"): false when it is broken or has no room beside it. */
 	private boolean climbOff(ServerLevel level, LivingEntity pet) {
-		Vec3 at = suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet);
+		PetClimb.Points on = PetClimbs.of(pet);
+		Vec3 at = on == null || suit.integrity() <= 0f || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : climbSpot(level, pet, on);
 		if (at == null) {
 			return false;
 		}
@@ -226,13 +227,14 @@ final class SentryPet {
 	}
 
 	/** Beside the dog, on the ground there: room to stand, and ground for the hand it gets up on. Level ground first, its right side first. */
-	private Vec3 climbSpot(ServerLevel level, LivingEntity pet) {
+	private Vec3 climbSpot(ServerLevel level, LivingEntity pet, PetClimb.Points on) {
 		Vec3 best = null;
 		for (float side : new float[] { 1f, -1f }) {
 			Vec3 right = Vec3.directionFromRotation(0f, pet.yBodyRot + 90f).scale(side), fwd = Vec3.directionFromRotation(0f, pet.yBodyRot);
-			Vec3 at = ground(level, pet, pet.position().add(right.scale(PetClimb.BESIDE)));
-			Vec3 hand = ground(level, pet, pet.position().add(right.scale(0.76)).add(fwd.scale(0.4)));
-			if (at == null || hand == null || Math.abs(hand.y - at.y) > 0.6
+			Vec3 at = ground(level, pet, pet.position().add(right.scale(on.beside())));
+			Vec3 hand = pet.position().add(right.scale(on.handSide())).add(fwd.scale(on.handFwd()));
+			hand = on.onBack() ? hand.add(0, on.back(), 0) : ground(level, pet, hand);
+			if (at == null || hand == null || !on.onBack() && Math.abs(hand.y - at.y) > 0.6
 					|| !level.noCollision(suit, suit.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at).deflate(0.02))
 					|| !level.noCollision(suit, new net.minecraft.world.phys.AABB(hand, hand.add(0, 1.0, 0)).inflate(0.11, 0, 0.11).move(0, 0.02, 0))) {
 				continue;
@@ -262,13 +264,14 @@ final class SentryPet {
 		if (PetClimb.at(t, quick, 2f) || PetClimb.at(t, quick, PetClimb.PUSH)) {
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, quick ? 1.4f : 1.0f);
 		}
-		if (PetClimb.at(t, quick, PetClimb.SLAM)) {
+		PetClimb.Points on = PetClimbs.of(pet);
+		if (PetClimb.at(t, quick, PetClimb.SLAM) && on != null) {
 			Vec3 out = suit.position().subtract(pet.position()).multiply(1, 0, 1).normalize();
-			Vec3 hand = pet.position().add(out.scale(0.76)).add(Vec3.directionFromRotation(0f, suit.getYRot()).scale(0.4));
-			Vec3 on = ground(level, pet, hand);
-			hand = on == null ? hand : on;
+			Vec3 hand = pet.position().add(out.scale(on.handSide())).add(Vec3.directionFromRotation(0f, suit.getYRot()).scale(on.handFwd()));
+			Vec3 floor = on.onBack() ? hand.add(0, on.back(), 0) : ground(level, pet, hand);
+			hand = floor == null ? hand : floor;
 			var under = level.getBlockState(net.minecraft.core.BlockPos.containing(hand.add(0, -0.1, 0)));
-			if (!under.isAir()) {
+			if (!under.isAir() && !on.onBack()) {
 				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, under), hand.x, hand.y + 0.05, hand.z, 14, 0.15, 0.02, 0.15, 0.08);
 				level.playSound(null, hand.x, hand.y, hand.z, under.getSoundType().getHitSound(), SoundSource.NEUTRAL, 0.9f, 0.7f);
 			}
