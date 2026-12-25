@@ -1137,6 +1137,11 @@ public class IronManSentryEntity extends Entity {
 		return trip != null && trip.shutIn();
 	}
 
+	/** Gametests and trials: the trip it is on, in a line. */
+	public String tripForTests() {
+		return travelling() ? trip.describe() : "no trip";
+	}
+
 	/** The trip's own step. */
 	void carry(Vec3 feet) {
 		Vec3 v = feet.subtract(position());
@@ -1144,12 +1149,23 @@ public class IronManSentryEntity extends Entity {
 		setNoGravity(true);
 		setDeltaMovement(v);
 		setPos(feet.x, feet.y, feet.z);
+		outOfTheFloor();
 		if (v.horizontalDistanceSqr() > 0.0025) {
 			setYRot(Mth.approachDegrees(getYRot(), (float) (Mth.atan2(v.z, v.x) * (180.0 / Math.PI)) - 90f, 25f));
 			setYHeadRot(getYRot());
 		}
 		if (tickCount % 20 == 0) {
 			IronManSounds.play(this, IronManSounds.THRUSTER, 0.35f, 1.0f);
+		}
+	}
+
+	/** A flying suit is reckoned a hair shorter than it is: its feet can be in the floor, and let go like that it would sink through. */
+	private void outOfTheFloor() {
+		for (double up = 0.035; up < 0.11 && !level().noCollision(this); up += 0.035) {
+			var box = getBoundingBox().move(0, up, 0);
+			if (level().noCollision(this, box)) {
+				setPos(getX(), getY() + up, getZ());
+			}
 		}
 	}
 
@@ -2853,7 +2869,7 @@ public class IronManSentryEntity extends Entity {
 		return lentFlight;
 	}
 
-	int lendStage() {
+	public int lendStage() {
 		return lendStage;
 	}
 
@@ -3556,6 +3572,7 @@ public class IronManSentryEntity extends Entity {
 		setNoGravity(true);
 		setDeltaMovement(v);
 		setPos(to.x, to.y, to.z);
+		outOfTheFloor();
 		float yaw = getYRot();
 		if (dist < 5) {
 			yaw = calledIn ? owner.getYRot() : (float) (Mth.atan2(owner.getZ() - getZ(), owner.getX() - getX()) * (180.0 / Math.PI)) - 90f;
