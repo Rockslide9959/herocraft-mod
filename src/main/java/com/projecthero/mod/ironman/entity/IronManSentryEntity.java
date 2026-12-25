@@ -1626,7 +1626,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	/** The owner if they are online, alive and in this dimension (found by level so mock players count), else null. */
-	private ServerPlayer owner(ServerLevel level) {
+	ServerPlayer owner(ServerLevel level) {
 		if (ownerId == null) {
 			return null;
 		}

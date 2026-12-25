@@ -231,6 +231,8 @@ public final class MicroRepeaterCall {
 	private static final java.util.Map<UUID, Run> RUNS = new java.util.HashMap<>();
 
 	public static void initialize() {
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> com.projecthero.mod.ironman.suit.flight.FlightDoors.tick());
+		net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents.TAGS_LOADED.register((r, client) -> com.projecthero.mod.ironman.suit.flight.WorldSnapshot.forget());
 		// (this event comes on the network's own thread while the server may be handing over a piece or saving the player: a hand-over
 		// here made a fifth piece. The pieces are safe on the player; if there is no time left, JOIN puts them on)
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -900,6 +902,7 @@ public final class MicroRepeaterCall {
 		LOCATING.clear();
 		RUNS.clear();
 		com.projecthero.mod.ironman.suit.flight.WorldSnapshot.forget();
+		com.projecthero.mod.ironman.suit.flight.FlightDoors.clearSessionState();
 	}
 
 	/** Ticks since the last hit by a mob that still count as "in combat". */

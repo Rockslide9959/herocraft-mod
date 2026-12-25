@@ -41,6 +41,11 @@ public final class PathSearch {
 		public float greed = 1.12f;
 		/** Extra cost of a coarse (8-block) cell already tried on this trip, or null. */
 		public java.util.function.LongToDoubleFunction tried;
+		/** A cell to look out for, and whether it was among those reached (filled in; exact when the answer is SEALED). */
+		public long home;
+		public boolean homeReached;
+		/** Places (16 x 16 x 16, packed) they came through: unknown land beside those is only the way back, so EDGE never ends there. Or null. */
+		public java.util.Set<Long> been;
 		/** Filled with the unknown columns of 16 x 16 the search ran into ({@link FlightGrid#pack} of their x, 0, z), or null. */
 		public java.util.Set<Long> wanted;
 		/** Keep what an EDGE answer has explored in {@link #kept}, so the next look can carry on from there. */
@@ -52,6 +57,8 @@ public final class PathSearch {
 		public PathSearch from;
 		/** No land was added since {@link #from}: the cells at the edge of what is known needn't look round again. */
 		public boolean sameLand;
+		/** Filled in: the least it cost to get to land that wasn't there (infinite when none was touched). */
+		public float edge = Float.POSITIVE_INFINITY;
 	}
 
 	/** {@code path}: packed cells from a start to the end (for EDGE / LIMIT the best cell to carry on from). */
@@ -63,6 +70,11 @@ public final class PathSearch {
 
 	/** What a solid cell costs a {@link Request#breach} search: a closed door is tried before any wall. */
 	static final float DOOR_COST = 20_000f, WALL_COST = 100_000f;
+	/**
+	 * A cell to dig through ({@link FlightGrid#BREAK}) costs its own cost times this, far more than any open way: so as few as possible. And
+	 * no way costs more than {@code DIG_MOST} in all: six blocks (4 each) and a door or two.
+	 */
+	static final float DIG_COST = 5_000f, DIG_MOST = 138_000f;
 
 	private static final int[] DX = new int[26], DY = new int[26], DZ = new int[26];
 	private static final float[] LEN = new float[26];
@@ -227,7 +239,7 @@ public final class PathSearch {
 	/** As {@link #raw} with the walls round the cell added to its cost (once). */
 	private int weighed(int x, int y, int z) {
 		int v = raw(x, y, z);
-		if ((v & WEIGHED) != 0 || (v & FlightGrid.KIND) != FlightGrid.OPEN) {
+		if ((v & WEIGHED) != 0 || (v & FlightGrid.KIND) != FlightGrid.OPEN || (v & FlightGrid.BREAK) != 0) {
 			return v;
 		}
 		int walls = 0;
@@ -332,7 +344,7 @@ public final class PathSearch {
 				int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
 				float e = page(x, y, z).g[idx(x, y, z)] + 1.3f * straight(x, y, z);
 				unknown = true;
-				if (e < bestEdge) {
+				if (e < bestEdge && !been(x, y, z)) {
 					bestEdge = e;
 					edgeCell = c;
 				}
@@ -421,6 +433,7 @@ public final class PathSearch {
 				float step = LEN[d];
 				if (kind == FlightGrid.UNKNOWN) {
 					unknown = true;
+					rq.edge = Math.min(rq.edge, g);
 					if (!edge && rq.keep) {
 						edge = true;
 						if (borderN == border.length) {
@@ -433,7 +446,7 @@ public final class PathSearch {
 							rq.wanted.add(FlightGrid.pack(nx >> 4, 0, nz >> 4));
 						}
 						float e = g + 1.3f * near + tried(x, y, z);
-						if (e < bestEdge) {
+						if (e < bestEdge && !been(x, y, z)) {
 							bestEdge = e;
 							edgeCell = c;
 						}
@@ -447,7 +460,7 @@ public final class PathSearch {
 					step += (ni & FlightGrid.DOOR) != 0 ? DOOR_COST : WALL_COST;
 				} else {
 					if (d >= 6) {
-						if ((ni & FlightGrid.PLAIN) == 0 || !clear(x, y, z, d)) {
+						if ((ni & (FlightGrid.PLAIN | FlightGrid.BREAK)) != FlightGrid.PLAIN || !clear(x, y, z, d)) {
 							continue;
 						}
 					} else if (!solidHere && (!plain || (ni & FlightGrid.PLAIN) == 0) && !grid.link(x, y, z, nx, ny, nz)) {
@@ -456,12 +469,15 @@ public final class PathSearch {
 						}
 						step += DOOR_COST;
 					}
-					step *= FlightGrid.cost(ni);
+					step = (ni & FlightGrid.BREAK) != 0 ? step + DIG_COST * FlightGrid.cost(ni) : step * FlightGrid.cost(ni);
 				}
 				if (rq.tried != null) {
 					step += LEN[d] * tried(nx, ny, nz);
 				}
 				float ng = g + step;
+				if (ng > DIG_MOST && !rq.breach && (ni & (FlightGrid.KIND | FlightGrid.BREAK)) == (FlightGrid.OPEN | FlightGrid.BREAK)) {
+					continue; // too much to dig through
+				}
 				Page np = page(nx, ny, nz);
 				int n = idx(nx, ny, nz);
 				if (ng < np.g[n] && (np.from[n] & 64) == 0) {
@@ -492,9 +508,17 @@ public final class PathSearch {
 			before = Math.max(1, nodes);
 			rq.kept = this;
 		}
+		if (rq.home != 0L) {
+			int hx = FlightGrid.x(rq.home), hy = FlightGrid.y(rq.home), hz = FlightGrid.z(rq.home);
+			rq.homeReached = (page(hx, hy, hz).from[idx(hx, hy, hz)] & 64) != 0;
+		}
 		long[] path = trace(end);
 		int ex = FlightGrid.x(end), ey = FlightGrid.y(end), ez = FlightGrid.z(end);
 		return new Result(status, path, page(ex, ey, ez).g[idx(ex, ey, ez)], nodes, unknown, System.nanoTime() - t0);
+	}
+
+	private boolean been(int x, int y, int z) {
+		return rq.been != null && rq.been.contains(FlightGrid.pack(x >> 4, y >> 4, z >> 4));
 	}
 
 	private float tried(int x, int y, int z) {

@@ -173,22 +173,23 @@ public class IronManSuitPlatformScreen extends AbstractContainerScreen<IronManSu
 				: !eraOne ? "screen.projecthero.suit_platform.gantry_hint"
 				: gantry ? "screen.projecthero.suit_platform.gantry_ok" : "screen.projecthero.suit_platform.no_gantry";
 		int gy = 97;
+		if (!menu.hasStoredSuit()) { // v0.18.11: first, so the hint below always starts clear of it
+			int ty = 57;
+			for (var line : font.split(Component.translatable("screen.projecthero.suit_platform.empty_hint"), MW)) {
+				if (ty > 86) {
+					break;
+				}
+				g.drawString(font, line, MX + 1, ty, IronManGui.TEXT_MUTED, false);
+				ty += 9;
+			}
+			gy = Math.max(gy, ty + 4);
+		}
+		int last = gy + 9;
 		for (var line : font.split(Component.translatable(hintKey), MW)) {
 			g.drawString(font, line, MX + 1, gy, eraOne && !gantry ? IronManGui.GOLD : IronManGui.CYAN_DIM, false);
 			gy += 9;
-			if (gy > 106) {
+			if (gy > last) {
 				break;
-			}
-		}
-		if (!menu.hasStoredSuit()) {
-			String hint = Component.translatable("screen.projecthero.suit_platform.empty_hint").getString();
-			int ty = 60;
-			for (var line : font.split(Component.literal(hint), MW)) {
-				g.drawString(font, line, MX + 1, ty, IronManGui.TEXT_MUTED, false);
-				ty += 10;
-				if (ty > 90) {
-					break;
-				}
 			}
 		}
 	}
