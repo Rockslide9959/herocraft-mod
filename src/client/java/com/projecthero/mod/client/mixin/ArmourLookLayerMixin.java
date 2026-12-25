@@ -41,11 +41,34 @@ public abstract class ArmourLookLayerMixin {
 	@Unique
 	private float projecthero$alpha = 1f;
 
+	/**
+	 * v0.18.11: in a squad mate's Iron Man suit, that is what shows, whole and with its own battle damage. Round the whole layer, because
+	 * GeckoLib draws its pieces before any single piece's call.
+	 */
+	@com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V")
+	private void projecthero$lentSuit(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity entity, float swing, float swingAmount,
+			float partial, float age, float yaw, float pitch, Operation<Void> original) {
+		var lent = com.projecthero.mod.client.ironman.IronManSentryClient.lent(entity);
+		if (lent == null) {
+			original.call(pose, buffers, light, entity, swing, swingAmount, partial, age, yaw, pitch);
+			return;
+		}
+		com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent = entity;
+		com.projecthero.mod.client.ironman.IronManBattleDamage.renderingIntegrity =
+				com.projecthero.mod.client.ironman.IronManBattleDamage.sentryIntegrity(lent);
+		try {
+			original.call(pose, buffers, light, entity, swing, swingAmount, partial, age, yaw, pitch);
+		} finally {
+			com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent = null;
+			com.projecthero.mod.client.ironman.IronManBattleDamage.renderingIntegrity = Float.NaN;
+		}
+	}
+
 	@WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V"))
 	private void projecthero$armourLookPiece(HumanoidArmorLayer<?, ?, ?> layer, PoseStack pose, MultiBufferSource buffers, LivingEntity entity,
 			EquipmentSlot slot, int light, HumanoidModel<?> model, Operation<Void> original) {
-		float alpha = ArmourLookClient.covers(entity.getItemBySlot(slot)) ? ArmourLookClient.alpha(entity, slot) : 1f;
+		float alpha = com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent == null && ArmourLookClient.covers(entity.getItemBySlot(slot)) ? ArmourLookClient.alpha(entity, slot) : 1f;
 		if (alpha <= 0.004f) {
 			return;
 		}

@@ -40,7 +40,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	@Override
 	public void render(IronManSentryEntity sentry, float entityYaw, float partialTick, PoseStack pose,
 			MultiBufferSource buffers, int packedLight) {
-		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry)) {
+		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.stepKind() == IronManSentryEntity.STEP_LENT) {
 			return;
 		}
 		if ("mark_8".equals(sentry.suitId())) {

@@ -94,6 +94,17 @@ public final class IronManDamage {
 		if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity) {
 			scaled *= com.projecthero.mod.ironman.ability.era1.EraThreeMarks.factor(attacker, entity); // v0.18.11: Ghost Net / Star Mark, the squad's hits too
 		}
+		if (entity instanceof ServerPlayer friend) {
+			// v0.18.11: in a suit a squad mate sent them -- it takes what a suit can take, whoever they are
+			com.projecthero.mod.ironman.entity.IronManSentryEntity lent = com.projecthero.mod.ironman.entity.SentryLend.sentTo(friend);
+			if (lent != null) {
+				float through = lent.takeFor(friend, source, scaled);
+				if (through <= 0f) {
+					return false;
+				}
+				scaled = through;
+			}
+		}
 		if (!(entity instanceof ServerPlayer player) || !TonyStark.hasPower(player)) {
 			return settle(entity, source, amount, scaled);
 		}

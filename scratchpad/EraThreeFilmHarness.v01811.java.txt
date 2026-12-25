@@ -54,7 +54,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -76,6 +76,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			extras = lines.length > 2 && lines[2].trim().equals("extras");
 			stepsOnly = lines.length > 2 && lines[2].trim().equals("steps");
 			catchOnly = lines.length > 2 && lines[2].trim().equals("catch");
+			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
@@ -999,6 +1000,154 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	private static ServerPlayer mock;
+
+	/** A second player: a real player-list entry over an embedded channel (they stand where they are put). */
+	private static ServerPlayer mockPlayer(MinecraftServer srv, ServerLevel level) {
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SquadMate"), false);
+		ServerPlayer sp = new ServerPlayer(srv, level, cookie.gameProfile(), cookie.clientInformation());
+		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		srv.getPlayerList().placeNewPlayer(conn, sp, cookie);
+		sp.setGameMode(GameType.SURVIVAL);
+		return sp;
+	}
+
+	private static void squadUp(ServerPlayer lead, ServerPlayer mate) {
+		var m = com.projecthero.mod.squad.SquadManager.get(lead.server);
+		if (m.squadOf(lead.getUUID()) != null) {
+			m.disband(m.squadOf(lead.getUUID()));
+		}
+		m.addMember(m.create("film" + lead.tickCount, lead.getUUID()), mate.getUUID());
+	}
+
+	/** v0.18.11 suit up a friend: (1) you send it, by a real sneak + right-click on them; (2) you are the friend, first and third person. */
+	private static void planLend(Minecraft mc) {
+		locked = false;
+		int t = 10;
+		at(t, () -> {
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			server(mc, p -> {
+				wear(p);
+				home(p);
+			});
+		});
+		at(t + 14, () -> key(mc, AbilitySlot.SLOT_6, true, true));
+		at(t + 30, () -> key(mc, AbilitySlot.SLOT_6, true, false));
+		at(t + 90, () -> {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				p.setGameMode(GameType.SURVIVAL);
+				mock = mockPlayer(p.server, p.serverLevel());
+				squadUp(p, mock);
+				Vec3 f = b(0, 0, -2.4), o = b(0, 0, 0);
+				mock.moveTo(f.x, f.y, f.z, 30f, 0f);
+				mock.setYHeadRot(30f);
+				mock.setYBodyRot(30f);
+				mock.setOnGround(true);
+				p.connection.teleport(o.x, o.y, o.z, 180f, 8f);
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof IronManSentryEntity s) {
+						Vec3 at = b(7, 0, 5);
+						s.moveTo(at.x, at.y, at.z, 180f, 0f);
+					}
+				}
+			});
+		});
+		at(t + 110, () -> record("send_first_person", 1000));
+		at(t + 116, () -> press(mc, mc.options.keyShift, true));
+		at(t + 124, () -> net.minecraft.client.KeyMapping.click(net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyUse)));
+		at(t + 128, () -> {
+			press(mc, mc.options.keyShift, false);
+			log(mc, "sent");
+		});
+		at(t + 150, () -> {
+			rec = null;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			cam(b(2.6, 1.7, -5.6), b(0, 1.0, -2.2));
+			record("send_third_person", 1000);
+		});
+		for (int i = 0; i < 70; i++) { // worn: they walk about and turn
+			int k = i;
+			at(t + 262 + i, () -> server(mc, p -> {
+				Vec3 f = b(Math.sin(k * 0.09) * 1.3, 0, -2.4 + Math.sin(k * 0.05) * 0.6);
+				mock.moveTo(f.x, f.y, f.z, 30f + k * 5f, 0f);
+				mock.setYHeadRot(mock.getYRot());
+				mock.setOnGround(true);
+				if (k == 40) {
+					mock.hurt(p.damageSources().generic(), 60f);
+					System.out.println("[HARNESS] friend hp " + mock.getHealth() + " suit " + com.projecthero.mod.ironman.entity.SentryLend.wornBy(mock).integrity());
+				}
+			}));
+		}
+		at(t + 340, () -> {
+			log(mc, "worn, about to call back");
+			server(mc, p -> com.projecthero.mod.ironman.entity.SentryLend.use(p, mock));
+		});
+		at(t + 460, () -> {
+			rec = null;
+			log(mc, "back");
+		});
+		// (2) the friend's side
+		for (int i = 0; i < 2; i++) {
+			int u = t + 480 + i * 330;
+			boolean fp = i == 0;
+			at(u, () -> {
+				mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				if (!fp) {
+					follow = () -> {
+						Vec3 q = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+						return new Vec3[] { q.add(2.4, 1.4, -3.6), q.add(0, 1.0, 0) };
+					};
+				}
+				server(mc, p -> {
+					for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+						if (e instanceof IronManSentryEntity s) {
+							s.discard();
+						}
+					}
+					String[] ids = { suit };
+					TonyStark.grant(mock);
+					ItemStack[] four = new ItemStack[4];
+					ArmorItem.Type[] ty = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
+					EquipmentSlot[] sl = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+					for (int k = 0; k < 4; k++) {
+						mock.setItemSlot(sl[k], new ItemStack(IronManItems.armor(ids[0], ty[k])));
+					}
+					IronManEnergy.setIntegrity(mock, suit, IronManEnergy.maxIntegrity(suit));
+					IronManEnergy.setEnergy(mock, suit, IronManEnergy.capacity(suit));
+					Vec3 o = b(4, 0, 6);
+					mock.moveTo(o.x, o.y, o.z, 180f, 0f);
+					mock.setOnGround(true);
+					IronManSentryEntity s = IronManSentryEntity.deploy(mock);
+					s.finishEjectForTests();
+					p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+					home(p);
+				});
+			});
+			at(u + 20, () -> {
+				record(fp ? "friend_first_person" : "friend_third_person", 1000);
+				server(mc, p -> System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(mock, p)));
+			});
+			at(u + 130, () -> press(mc, mc.options.keyUp, true));
+			at(u + 165, () -> press(mc, mc.options.keyUp, false));
+			at(u + 170, () -> {
+				server(mc, p -> p.hurt(p.damageSources().generic(), 30f));
+				log(mc, "friend hit in it");
+			});
+			at(u + 190, () -> press(mc, mc.options.keyShift, true)); // hold sneak: out early
+			at(u + 215, () -> press(mc, mc.options.keyShift, false));
+			at(u + 300, () -> {
+				rec = null;
+				log(mc, "friend out");
+			});
+		}
+		at(t + 480 + 660, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	/** v0.18.11 mid-air catch: thrown off a height, C on the way down -- side, front, own eyes, sneaking (lands it), and too late. */
 	private static void planCatch(Minecraft mc) {
 		locked = false;
@@ -1315,6 +1464,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (lendOnly) {
+				planLend(mc);
+				return;
+			}
 			if (catchOnly) {
 				planCatch(mc);
 				return;

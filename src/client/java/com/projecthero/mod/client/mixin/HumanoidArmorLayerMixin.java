@@ -28,7 +28,8 @@ public abstract class HumanoidArmorLayerMixin {
 	private void projecthero$hideArmorWhileCloaked(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
 			LivingEntity entity, float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
 			float netHeadYaw, float headPitch, CallbackInfo ci) {
-		if (entity instanceof Player player && (InvisibilityLightHandlers.hideArmor(player)
+		if (entity instanceof Player player && com.projecthero.mod.client.ironman.IronManSentryClient.lent(player) == null // v0.18.11: a lent suit shows on anyone
+				&& (InvisibilityLightHandlers.hideArmor(player)
 				// v0.11.18: the Symbiote's sneak-cloak -- the GeckoLib suit would otherwise stay visible on an invisible host
 				|| (player.isInvisible() && com.projecthero.mod.symbiote.Symbiote.isActive(player))
 				// v0.16.1: the Iron Man Chameleon Cloak / Chameleon Effect (Mark 5 Stealth, Mark 6 Centurion) hides the suit too

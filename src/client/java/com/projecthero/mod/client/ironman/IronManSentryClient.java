@@ -96,6 +96,7 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.TIDAL_WALL, TidalWallRenderer::new); // v0.18.11: the Mk XIII Leviathan's wave
 		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIV Starbound's beam from the sky
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, delta) -> lentHud(g));
 		WorldRenderEvents.START.register(context -> turnView()); // v0.18.11: turning your back to the open suit
 		// v0.15.15: short-lived thruster jets (vanilla flames live ~1 s and settled on the ground as little fires)
 		IronManSentryEntity.thrusterSink = (type, at, v, life) -> {
@@ -254,12 +255,16 @@ public final class IronManSentryClient {
 		Minecraft mc = Minecraft.getInstance();
 		STEPPERS.clear();
 		CATCHES.clear();
+		LENT.clear();
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
 			return;
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
+			if (e instanceof IronManSentryEntity s && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() >= 0) {
+				LENT.put(s.stepperId(), s);
+			}
 			if (e instanceof IronManSentryEntity s && s.catching() && s.stepperId() >= 0) {
 				CATCHES.put(s.stepperId(), s);
 				if (s.stepKind() == IronManSentryEntity.STEP_CATCH) {
@@ -287,6 +292,46 @@ public final class IronManSentryClient {
 				}
 			}
 		}
+	}
+
+	/** v0.18.11: player entity id -> the squad mate's suit they are in ({@code SentryLend}), rebuilt every client tick. */
+	private static final java.util.Map<Integer, IronManSentryEntity> LENT = new java.util.HashMap<>();
+
+	/** Set by {@code ArmourLookLayerMixin} around the draw of a lent piece ({@code LentSuitSlotMixin}). */
+	public static net.minecraft.world.entity.LivingEntity drawingLent;
+
+	/** The squad mate's suit shut round {@code e} right now, or null: its pieces are drawn on them over whatever they wear. */
+	public static IronManSentryEntity lent(Entity e) {
+		IronManSentryEntity s = e instanceof Player && !LENT.isEmpty() ? LENT.get(e.getId()) : null;
+		return s != null && !s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() == e.getId() ? s : null;
+	}
+
+	/** What {@code e} is drawn wearing in {@code slot}: the lent suit's piece, else {@code own}. */
+	public static net.minecraft.world.item.ItemStack drawnPiece(Entity e, net.minecraft.world.entity.EquipmentSlot slot, net.minecraft.world.item.ItemStack own) {
+		IronManSentryEntity s = lent(e);
+		if (s != null) {
+			for (int i = 0; i < 4; i++) {
+				if (IronManSentryEntity.SLOTS[i] == slot) {
+					return s.stack(i);
+				}
+			}
+		}
+		return own;
+	}
+
+	/** In a squad mate's suit: one small line over the hotbar -- the time and the integrity left, and how to get out. */
+	private static void lentHud(GuiGraphics g) {
+		Minecraft mc = Minecraft.getInstance();
+		IronManSentryEntity s = mc.player == null || mc.options.hideGui ? null : lent(mc.player);
+		if (s == null) {
+			return;
+		}
+		float max = IronManEnergy.maxIntegrity(s.suitId());
+		int percent = max <= 0f ? 0 : Mth.ceil(100f * s.integrity() / max);
+		Component line = Component.translatable("hud.projecthero.ironman.lent", (s.lentTicks() + 19) / 20, percent);
+		int w = mc.font.width(line), x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 84;
+		g.fill(x - 4, y - 3, x + w + 4, y + 11, 0x8C050B12);
+		g.drawString(mc.font, line, x, y, percent > 25 ? IronManGui.CYAN : IronManGui.RED);
 	}
 
 	/** v0.18.11: player entity id -> the suit catching them out of the air, rebuilt every client tick. */

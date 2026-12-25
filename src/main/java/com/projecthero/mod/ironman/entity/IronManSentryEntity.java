@@ -134,6 +134,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int PHASE_HOME = 6;
 	/** v0.18.11: diving after its falling owner and closing round them in the air ({@link SentryCatch}). */
 	public static final int PHASE_CATCH = 7;
+	/** v0.18.11: sent to a squad mate ({@link SentryLend}): over to them, round them, off them, back. */
+	public static final int PHASE_LEND = 8;
 
 	// ---- v0.15.15: who is being walked out of / into the suit (synced for the player's pose and body lock) ----
 	public static final int STEP_NONE = 0;
@@ -153,6 +155,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_DIVE = 7;
 	/** ...and closing round them as they both fall. */
 	public static final int STEP_CATCH = 8;
+	/** v0.18.11: shut round a squad mate, who moves about freely in it; drawn on them, not here. */
+	public static final int STEP_LENT = 9;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -1295,6 +1299,7 @@ public class IronManSentryEntity extends Entity {
 			case PHASE_ARRIVE -> tickArrive(level, owner);
 			case PHASE_HOME -> tickHome(level, owner);
 			case PHASE_CATCH -> tickCatch(level, owner);
+			case PHASE_LEND -> tickLend(level, owner);
 			default -> tickIdle(level, owner);
 		}
 		if (!isRemoved()) {
@@ -2235,6 +2240,290 @@ public class IronManSentryEntity extends Entity {
 	@Override
 	public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
 		return catching() ? getBoundingBox().inflate(24.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
+	}
+
+	// ------------------------------------------------------------------ v0.18.11: suiting up a squad mate
+
+	private static final int LEND_FLY = 0;
+	private static final int LEND_CLOSE = 1;
+	private static final int LEND_WORN = 2;
+	private static final int LEND_OPEN = 3;
+	private static final int LEND_BACK = 4;
+
+	/** The squad mate this suit was sent to, where it stood before, and how far along it is. Not saved: a reload finds it standing. */
+	private UUID lentTo;
+	private int lendStage;
+	private Vec3 lendHome;
+	private float lendHomeYaw;
+	private long lendReadyAt;
+	private int lendSneak;
+	private long lastTaken = Long.MIN_VALUE / 2;
+	private float lastTakenAmount;
+
+	/** Standing about, whole and powered: can it be sent to somebody? */
+	public boolean canLend() {
+		return phase == PHASE_IDLE && modeSentry() && !hulkbuster() && !crated && !busy() && !isOpen() && !sealing() && powered() && !asleep
+				&& pieceCount() == 4;
+	}
+
+	public long lendCooldown() {
+		return Math.max(0L, lendReadyAt - level().getGameTime());
+	}
+
+	public boolean lending() {
+		return phase == PHASE_LEND && lendStage != LEND_BACK;
+	}
+
+	/** Off to {@code friend} ({@link SentryLend#use} did the checks). */
+	void lendTo(ServerPlayer friend) {
+		target = null;
+		command = null;
+		returning = false;
+		clearLight();
+		lentTo = friend.getUUID();
+		lendHome = position();
+		lendHomeYaw = getYRot();
+		lendSneak = 0;
+		SentryLend.LENT.put(lentTo, this);
+		flying = true;
+		setNoGravity(true);
+		getEntityData().set(BUSY, true);
+		lendStage(LEND_FLY);
+		IronManSounds.play(this, IronManSounds.THRUSTER, 1.0f, 1.0f);
+	}
+
+	private void lendStage(int stage) {
+		lendStage = stage;
+		setPhase(PHASE_LEND);
+	}
+
+	/** Called back, time up, or worn out: open and let them out (or, not there yet, turn round). */
+	public void endLend() {
+		if (!lending()) {
+			return;
+		}
+		ServerPlayer friend = level().getPlayerByUUID(lentTo) instanceof ServerPlayer sp && sp.isAlive() ? sp : null;
+		if (lendStage == LEND_WORN && friend != null && friend.onGround() && !friend.isPassenger()) {
+			noPhysics = false;
+			moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
+			setYHeadRot(friend.getYRot());
+			stepOutDist = turnToRoom((ServerLevel) level(), friend, STEP_OUT_DIST);
+			setOpen(true);
+			STEPPING.add(lentTo);
+			setStepper(friend, STEP_WRAP);
+			IronManSounds.play(this, IronManSounds.RELEASE, 0.9f, 1.0f);
+			lendStage(LEND_OPEN);
+		} else if (lendStage != LEND_OPEN) {
+			lendDone(); // in the air, gone, or never in it: it simply comes off
+		}
+	}
+
+	/** Nobody in it any more: close and go home. */
+	private void lendDone() {
+		if (lentTo != null) {
+			STEPPING.remove(lentTo);
+			SentryLend.LENT.remove(lentTo, this);
+			lentTo = null;
+		}
+		boolean worn = lendStage != LEND_FLY;
+		setStepper(null, STEP_NONE);
+		getEntityData().set(BUSY, false);
+		noPhysics = false;
+		setOpen(false);
+		if (worn) {
+			lendReadyAt = level().getGameTime() + SentryLend.COOLDOWN_TICKS;
+		}
+		arriveBest = null;
+		arriveStuck = 0;
+		if (powered()) {
+			lendStage(LEND_BACK);
+		} else {
+			flying = false; // out of integrity: it stays where they left it
+			setNoGravity(false);
+			setPhase(PHASE_IDLE);
+		}
+	}
+
+	/**
+	 * A hit on the squad mate it was sent to: how much of it still lands on them. Closing and opening nothing does; worn, it comes
+	 * off this suit's own integrity (with the usual half second between hits), and a hit that breaks it lets the rest through. What no
+	 * armour helps against is theirs.
+	 */
+	public float takeFor(ServerPlayer friend, DamageSource source, float amount) {
+		if (source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
+				|| source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD) || lendStage == LEND_FLY) {
+			return amount;
+		}
+		if (lendStage != LEND_WORN || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
+			friend.resetFallDistance();
+			return 0f;
+		}
+		if (!com.projecthero.mod.ironman.IronManDamage.absorbable(source)) {
+			return amount;
+		}
+		long now = level().getGameTime();
+		float fresh = amount;
+		if (now - lastTaken < 10) {
+			fresh = amount - lastTakenAmount;
+			if (fresh <= 0f) {
+				return 0f;
+			}
+		} else {
+			lastTaken = now;
+		}
+		lastTakenAmount = amount;
+		float left = integrity - fresh;
+		setIntegrity(Math.max(0f, left));
+		ServerLevel level = (ServerLevel) level();
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, friend.getX(), friend.getY() + 1.0, friend.getZ(), 8, 0.3, 0.5, 0.3, 0.08);
+		level.playSound(null, friend.getX(), friend.getY(), friend.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25f, 1.8f);
+		if (left > 0f) {
+			return 0f;
+		}
+		IronManSounds.play(friend, IronManSounds.POWER_FAIL, 1.0f, 1.0f);
+		SentryLend.say(friend, ChatFormatting.RED, "worn_out");
+		return -left;
+	}
+
+	private void tickLend(ServerLevel level, ServerPlayer owner) {
+		if (lendStage == LEND_BACK) {
+			tickLendBack(level, owner);
+			return;
+		}
+		Player at = lentTo == null ? null : level.getPlayerByUUID(lentTo);
+		ServerPlayer friend = at instanceof ServerPlayer sp && sp.isAlive() && !sp.isRemoved() && !sp.isSpectator() ? sp : null;
+		if (friend == null) {
+			lendDone(); // they left, died or changed dimension: the suit has everything it came with
+			return;
+		}
+		if (owner == null && lendStage != LEND_OPEN) {
+			endLend();
+			return;
+		}
+		switch (lendStage) {
+			case LEND_FLY -> {
+				if (!SentryLend.fits(friend) || phaseTicks > SentryLend.REACH_TICKS || distanceTo(friend) > SentryLend.RANGE * 2) {
+					SentryLend.say(owner, ChatFormatting.RED, "cant_reach", friend.getDisplayName());
+					lendDone();
+					return;
+				}
+				Vec3 behind = friend.position().add(Vec3.directionFromRotation(0f, friend.getYRot()).scale(-1.2));
+				double hd = behind.subtract(position()).horizontalDistance();
+				if (hd > 2.5 && !noPhysics) {
+					flyTowards(behind.add(0, Math.min(3.0, 0.4 + hd * 0.15), 0), Math.min(1.3, 0.3 + hd * 0.1));
+					if (phaseTicks % 60 == 59 && horizontalCollision) {
+						moveTo(behind.x, behind.y + 1.0, behind.z, getYRot(), 0f); // it can't find its way in
+					}
+					return;
+				}
+				noPhysics = true; // the last steps: in behind them, already open, then on
+				setOpen(true);
+				lendSneak++;
+				Vec3 goal = lendSneak < 12 || !friend.onGround() ? behind : friend.position();
+				Vec3 step = goal.subtract(position()).scale(0.4);
+				moveTo(getX() + step.x, getY() + step.y, getZ() + step.z, Mth.approachDegrees(getYRot(), friend.getYRot(), 30f), 0f);
+				setYHeadRot(getYRot());
+				if (lendSneak >= 14 && friend.onGround() && distanceTo(friend) < 0.35) {
+					noPhysics = false;
+					flying = false;
+					setDeltaMovement(Vec3.ZERO);
+					moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
+					STEPPING.add(lentTo);
+					setStepper(friend, STEP_WRAP);
+					pin(friend);
+					lendSneak = 0;
+					lendStage(LEND_CLOSE);
+				}
+			}
+			case LEND_CLOSE -> {
+				pin(friend);
+				if (phaseTicks == FRONT_CLOSE_TICK) {
+					setOpen(false);
+				}
+				if (phaseTicks > FRONT_CLOSE_TICK) {
+					closingSound(phaseTicks - FRONT_CLOSE_TICK);
+				}
+				if (phaseTicks >= FRONT_DONE_TICK) {
+					STEPPING.remove(lentTo);
+					noPhysics = true;
+					getEntityData().set(STEP_TICK, SentryLend.WORN_TICKS);
+					setStepper(friend, STEP_LENT);
+					IronManSounds.play(friend, IronManSounds.POWER_UP, 0.9f, 1.0f);
+					lendStage(LEND_WORN);
+				}
+			}
+			case LEND_WORN -> {
+				moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
+				setYHeadRot(friend.getYRot());
+				setDeltaMovement(Vec3.ZERO);
+				int left = SentryLend.WORN_TICKS - phaseTicks;
+				if (left % 20 == 0) {
+					getEntityData().set(STEP_TICK, left);
+				}
+				lendSneak = friend.isShiftKeyDown() ? lendSneak + 1 : 0;
+				if (left <= 0 || integrity <= 0f || lendSneak >= SentryLend.LEAVE_TICKS || !SentryLend.fits(friend)) {
+					endLend();
+				}
+			}
+			default -> tickLendOpen(level, friend);
+		}
+	}
+
+	/** The front opens and they walk out of it, as an owner does. */
+	private void tickLendOpen(ServerLevel level, ServerPlayer friend) {
+		Vec3 fwd = forward();
+		if (phaseTicks < EJECT_PUSH_TICK) {
+			if (phaseTicks % 3 == 0) {
+				plateClick(0.9f + phaseTicks * 0.05f);
+			}
+			guide(level, friend, position(), position(), getYRot());
+			return;
+		}
+		if (phaseTicks < EJECT_CLOSE_TICK) {
+			setStepper(friend, STEP_OUT);
+			float t0 = Math.min(1f, (phaseTicks - EJECT_PUSH_TICK) / (float) STEP_OUT_TICKS);
+			float t1 = Math.min(1f, (phaseTicks + 1 - EJECT_PUSH_TICK) / (float) STEP_OUT_TICKS);
+			guide(level, friend, position().add(fwd.scale(stepOutDist * smooth(t0))), position().add(fwd.scale(stepOutDist * smooth(t1))), getYRot());
+			return;
+		}
+		Vec3 clear = position().add(fwd.scale(stepOutDist));
+		if (friend.position().subtract(clear).horizontalDistance() > 0.35) {
+			friend.teleportTo(level, clear.x, friend.getY(), clear.z, friend.getYRot(), friend.getXRot());
+		}
+		lendDone();
+	}
+
+	/** Back to where it stood; from too far off, to its owner; and if it can't get there, there it is. */
+	private void tickLendBack(ServerLevel level, ServerPlayer owner) {
+		if (phaseTicks < SentryPlates.CLOSE_TICKS + 2) {
+			walk(Vec3.ZERO); // closing up first
+			return;
+		}
+		Vec3 spot = lendHome;
+		if (spot == null || spot.distanceTo(position()) > 96.0 && owner != null) {
+			spot = owner == null ? position() : landingSpot(level, owner);
+		}
+		double hd = spot.subtract(position()).horizontalDistance();
+		boolean late = phaseTicks > ARRIVE_TIMEOUT;
+		if (late) {
+			moveTo(spot.x, spot.y, spot.z, lendHomeYaw, 0f);
+		} else if (hd > 0.5) {
+			flyTowards(spot.add(0, Math.min(3.0, 0.4 + hd * 0.15), 0), Math.min(1.3, 0.3 + hd * 0.1));
+			return;
+		}
+		if (late || settle(spot, spot.add(Vec3.directionFromRotation(0f, lendHomeYaw).scale(4.0)))) {
+			flying = false;
+			setNoGravity(false);
+			setDeltaMovement(Vec3.ZERO);
+			lendHome = null;
+			setPhase(PHASE_IDLE);
+			IronManSounds.play(this, IronManSounds.POD_LAND, 0.5f, 1.3f);
+		}
+	}
+
+	/** v0.18.11 (synced): ticks left on a suit lent to a squad mate (to the second). */
+	public int lentTicks() {
+		return stepKind() == STEP_LENT ? getEntityData().get(STEP_TICK) : 0;
 	}
 
 	// ------------------------------------------------------------------ movement
@@ -3463,8 +3752,8 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (level().isClientSide() || isRemoved() || linger > 0 || isInvulnerableTo(source) || amount <= 0f) {
-			return false;
+		if (level().isClientSide() || isRemoved() || linger > 0 || isInvulnerableTo(source) || amount <= 0f || stepKind() == STEP_LENT) {
+			return false; // v0.18.11: round a squad mate it is hit through them (takeFor), never twice
 		}
 		Entity attacker = source.getEntity();
 		if (attacker != null && attacker.getUUID().equals(ownerId)) {
@@ -3503,7 +3792,7 @@ public class IronManSentryEntity extends Entity {
 
 	@Override
 	public boolean isPickable() {
-		return !isRemoved();
+		return !isRemoved() && !catching() && stepKind() != STEP_LENT; // v0.18.11: never in the way of whoever is in it
 	}
 
 	@Override
@@ -3673,6 +3962,10 @@ public class IronManSentryEntity extends Entity {
 			} else if (reason == RemovalReason.UNLOADED_TO_CHUNK || reason == RemovalReason.UNLOADED_WITH_PLAYER) {
 				recordPosition(sl);
 			}
+		}
+		if (!level().isClientSide() && lentTo != null) {
+			STEPPING.remove(lentTo);
+			SentryLend.LENT.remove(lentTo, this);
 		}
 		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT || phase == PHASE_CATCH)) {
 			STEPPING.remove(ownerId); // v0.16.7: + a Hulkbuster climb-out

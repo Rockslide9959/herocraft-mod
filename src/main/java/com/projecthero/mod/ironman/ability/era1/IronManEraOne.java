@@ -124,6 +124,7 @@ public final class IronManEraOne {
 		EraTwoMk9Moves.initialize(); // v0.17.7 (user): the Mk IX Inferno (Heat, stream, bombs, burning patches, the Nova)
 		EraTwoHulkbusterMoves.initialize(); // v0.17.7 (user-approved): the Hulkbuster (grab, charge, slam, beam, stomps)
 		EraThreeSentinel.initialize(); // v0.18.11: the Mk XI Sentinel (charge, leap, taunt, the Aegis Dome)
+		com.projecthero.mod.ironman.entity.SentryLend.initialize(); // v0.18.11: suiting up a squad mate
 		com.projecthero.mod.ironman.entity.SentryCatch.initialize(); // v0.18.11: the mid-air catch
 		com.projecthero.mod.ironman.suit.EraThreeCall.initialize(); // v0.18.11: C calls an Era III sentry with no Stark Gear
 		IronManArmoury.initialize(); // v0.17.7 (user): the unified kit (charge, barrage, unibeam / vent, wheel weapons, shield)

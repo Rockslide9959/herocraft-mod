@@ -67,7 +67,7 @@ public final class IronManSuitReveal {
 	 * its clock did stays at 0 instead of flashing in whole for a frame.
 	 */
 	public static float progress(Player player, EquipmentSlot slot, float partialTick) {
-		if (slot == null || player.level() == null) {
+		if (slot == null || player.level() == null || IronManSentryClient.lent(player) != null) { // v0.18.11: a lent suit came on whole
 			return 1f;
 		}
 		int bit = IronManSuitFx.bit(slot);
@@ -119,6 +119,9 @@ public final class IronManSuitReveal {
 	/** The texture to draw an Iron Man piece in {@code slot} with right now (the plain one outside a lock-on / release). */
 	public static ResourceLocation texture(Player player, String setId, EquipmentSlot slot, ResourceLocation base,
 			float partialTick) {
+		if (IronManSentryClient.lent(player) != null) {
+			return base; // v0.18.11: a squad mate's suit is not theirs to build
+		}
 		// v0.15.5: on a Stark Gantry the suit goes on / comes off part by part (IronManGantryBuild)
 		ResourceLocation gantry = IronManGantryBuild.texture(player, setId, slot, base, partialTick);
 		if (gantry != null) {

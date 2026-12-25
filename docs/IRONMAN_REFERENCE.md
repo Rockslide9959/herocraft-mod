@@ -5303,3 +5303,19 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 * C order when falling: a parked Era III suit that can make it, then the Micro-Repeaters (unchanged, Mk VI-IX still need them).
 
 **Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
+
+### Suiting up a friend (v0.18.11)
+
+`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate with an empty main hand while one of your own Sentry Mode
+suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). Stages: fly over, open behind them and
+slide on, close (the step-in's own wrap), worn (`STEP_LENT`, up to 600 ticks), open and walk out, fly back to its post (or to the owner if
+that is over 96 blocks off). The same click again calls it back; the friend holds sneak for a second to leave. 60 s before that suit can go again.
+
+- The four stacks stay in the sentry the whole time and the friend's slots are never touched. `ArmourLookLayerMixin` + `LentSuitSlotMixin` make
+  the slots read as the suit's pieces only while that player's armour layer is being drawn; the sentry itself is not drawn while worn.
+- `IronManDamage.onAllowDamage` asks `SentryLend.sentTo` first: what a worn suit could absorb comes off the suit's integrity 1:1 (half a second
+  between hits, as usual), falls do nothing, drowning / void / kill are the friend's own. The hit that breaks it lets the rest through and ends it.
+- No weapons, flight or HUD beyond one line (time and integrity).
+- Friend logs out, dies or changes dimension: the suit closes and flies back. Owner gone: it lets them out. Not saved mid-loan: a reload finds a
+  standing sentry with all four pieces.
+- A real right-click reaches `UseEntityCallback` twice (with and without a hit point); only the second counts.
