@@ -274,7 +274,7 @@ public final class IronManSuitUpManager {
 		if (suit == null) {
 			return false;
 		}
-		// v0.16.7 (user): an Era I suit comes off only in a Stark Gantry (or by the Shift+C emergency eject)
+		// v0.16.7 (user): an Era I suit comes off only in a Stark Gantry (or by the emergency eject)
 		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId)) {
 			return false;
 		}
@@ -630,6 +630,55 @@ public final class IronManSuitUpManager {
 		if (!s.transitionUp && !IronManArmor.wearingAnyIronMan(player)) {
 			TonyStark.setActiveSuit(player, "");
 		}
+	}
+
+	/** Is any worn piece an Era I one (those only come off in a Stark Gantry or by the eject)? */
+	public static boolean wearsEraOne(ServerPlayer player) {
+		for (EquipmentSlot slot : SLOT_BY_BIT) {
+			if (player.getItemBySlot(slot).getItem() instanceof IronManArmorItem a
+					&& com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(a.suitId())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * v0.18.11 (user): Sneak + hold H -- {@link #quickEquip} in reverse: every worn Iron Man piece snaps off into the inventory at once, its
+	 * charge and integrity on it. Refused with a line when they don't all fit. The two Hulkbusters keep their own suit-downs.
+	 */
+	public static boolean quickStore(ServerPlayer player) {
+		if (inTransition(player)) {
+			return false;
+		}
+		String suitId = IronManArmor.wornSuitId(player);
+		if (com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId)
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.SUIT.equals(suitId)) {
+			return beginSuitDown(player, suitId);
+		}
+		int worn = 0;
+		for (EquipmentSlot slot : SLOT_BY_BIT) {
+			worn += player.getItemBySlot(slot).getItem() instanceof IronManArmorItem ? 1 : 0;
+		}
+		long free = player.getInventory().items.stream().filter(ItemStack::isEmpty).count();
+		if (worn == 0 || free < worn) {
+			player.displayClientMessage(Component.translatable("message.projecthero.ironman.no_space_to_store")
+					.withStyle(ChatFormatting.RED), true);
+			return false;
+		}
+		com.projecthero.mod.ironman.IronManSuitTicker.shutDownAllSystems(player, TonyStark.state(player), suitId == null ? null : IronManSuits.byId(suitId));
+		for (EquipmentSlot slot : SLOT_BY_BIT) {
+			if (player.getItemBySlot(slot).getItem() instanceof IronManArmorItem a) {
+				storeWorn(player, a.suitId(), slot);
+			}
+		}
+		TonyStark.setActiveSuit(player, "");
+		net.minecraft.world.phys.Vec3 c = player.position().add(0, player.getBbHeight() * 0.6, 0);
+		player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.6, 0.3, 0.06);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 0.8f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.SLIDE, 0.9f, 0.9f);
+		player.containerMenu.broadcastChanges();
+		return true;
 	}
 
 	/** v0.18.11: the worn {@code suitId} piece of that slot, with its charge, into the main inventory (or at the feet if it has filled up). */

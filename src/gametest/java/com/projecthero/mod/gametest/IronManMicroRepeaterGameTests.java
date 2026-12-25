@@ -469,11 +469,9 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 						"the picker lists the sentry");
 				h.assertTrue(opts.stream().anyMatch(o -> o.source() == IronManSuitListPayload.SOURCE_PLATFORM && o.suitId().equals("mark_9")),
 						"and the racked suit");
-				// Shift+C: the picker, nothing called
-				p.setShiftKeyDown(true);
-				h.assertTrue(IronManSuitCall.repeaterKey(p), "Shift+C belongs to the repeaters");
-				p.setShiftKeyDown(false);
-				h.assertFalse(MicroRepeaterCall.active(p) || sentry.isRemoved(), "Shift+C opens the picker, it calls nothing itself");
+				// H held: the picker, nothing called
+				IronManSuitCall.openHList(p);
+				h.assertFalse(MicroRepeaterCall.active(p) || sentry.isRemoved(), "holding H opens the picker, it calls nothing itself");
 				// C: that sentry comes back
 				h.assertTrue(IronManSuitCall.repeaterKey(p), "C belongs to the repeaters");
 				h.assertTrue(MicroRepeaterCall.active(p), "C calls the sentry back");

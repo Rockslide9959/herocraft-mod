@@ -333,7 +333,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ the C call
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
-	public void tapCBringsTheParkedSuitWithNoGear(GameTestHelper h) {
+	public void tapHBringsTheParkedSuitWithNoGear(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		IronManEnergy.setIntegrity(p, SUIT, 1234f);
 		IronManSentryEntity s = park(h, p);
@@ -341,7 +341,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 		s.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		float charge = s.reactorCharge();
-		tap(p, AbilitySlot.SLOT_6, false);
+		EraThreeTestKit.tapH(p, false);
 		h.assertTrue(s.calledIn() && s.phase() == IronManSentryEntity.PHASE_ARRIVE, "one tap and it takes off");
 		h.assertTrue(near(charge - s.reactorCharge(), IronManEnergy.capacity(SUIT) * EraThree.callCost(5.8)) || charge > s.reactorCharge(), "for a little charge");
 		h.succeedWhen(() -> {
@@ -397,9 +397,9 @@ public class IronManSentinelGameTests implements FabricGameTest {
 				.thenExecute(() -> {
 					h.assertTrue(StarkSentryRegistry.get(level.getServer()).ownedBy(p.getUUID()).size() == 1, "its place is remembered");
 					called[0] = level.getGameTime();
-					tap(p, AbilitySlot.SLOT_6, false);
+					EraThreeTestKit.tapH(p, false);
 					h.assertTrue(EraThreeCall.onItsWay(p), "on its way");
-					tap(p, AbilitySlot.SLOT_6, false);
+					EraThreeTestKit.tapH(p, false);
 				})
 				.thenWaitUntil(() -> h.assertTrue(wearingAll(p) && !IronManSuitUpManager.inTransition(p), "it dropped in and he stepped in"))
 				.thenExecute(() -> {
