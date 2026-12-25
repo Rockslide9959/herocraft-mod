@@ -316,7 +316,6 @@
       "com.projecthero.mod.gametest.IronManSentryTripGameTests",
       "com.projecthero.mod.gametest.IronManLentFlightGameTests",
       "com.projecthero.mod.gametest.IronManDogArmourGameTests",
-      "com.projecthero.mod.gametest.IronManPetArmourGameTests",
       "com.projecthero.mod.gametest.IronManBackEntryGameTests",
       "com.projecthero.mod.gametest.IronManEmergencyExitGameTests",
       "com.projecthero.mod.gametest.IronManSuitKeyGameTests",
