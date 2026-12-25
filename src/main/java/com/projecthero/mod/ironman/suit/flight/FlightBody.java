@@ -1,0 +1,69 @@
+package com.projecthero.mod.ironman.suit.flight;
+
+import java.util.concurrent.CompletableFuture;
+
+import net.minecraft.world.phys.Vec3;
+
+/** v0.18.11 suit flight: one flying part. Only a body in the air: the real armour stays with the player's call the whole time. */
+final class FlightBody {
+	/** BURST: coming off the suit. FOLLOW: on the way. ORBIT: there, waiting its turn. DOCK: going on. LANDED: on the player. */
+	static final int BURST = 0, FOLLOW = 1, ORBIT = 2, DOCK = 3, LANDED = 4;
+
+	final int index;
+	/** 1 = a gauntlet; the chest is heavier, the faceplate lighter. */
+	final double mass;
+	Vec3 pos;
+	Vec3 vel = Vec3.ZERO;
+	int state = BURST;
+	/** Ticks in this state. */
+	int age;
+
+	FlightRoute route;
+	/** The point of the route it is flying to. */
+	int aim;
+	/** It sees the player: no route needed. */
+	boolean direct;
+	/** Ticks left of creeping exactly along the route (after getting stuck). */
+	int rail;
+	int stuck, blocked;
+	private Vec3 mark = Vec3.ZERO;
+	/** Ticks since a knock: it tumbles and can't push hard. */
+	int stun;
+	/** Bumps so far, only ever counted up (the client plays one for every change). */
+	int bumps;
+	/** Ticks with no way of its own. */
+	int lost;
+	CompletableFuture<PathSearch.Result> search;
+	WorldSnapshot searchSnap;
+	int searchCrumb;
+	/** A rescue part: flies as fast as it can. */
+	boolean fast;
+	/** The way round the player it comes in by, reached. */
+	boolean turned;
+
+	FlightBody(int index, double mass, Vec3 pos, FlightRoute route) {
+		this.index = index;
+		this.mass = mass;
+		this.pos = pos;
+		this.route = route;
+	}
+
+	void to(int s) {
+		if (state != s) {
+			state = s;
+			age = 0;
+			turned = false;
+		}
+	}
+
+	/** True once every {@code ticks} ticks if it has hardly moved since the last time. */
+	boolean still(int ticks) {
+		if (++stuck < ticks) {
+			return false;
+		}
+		stuck = 0;
+		boolean s = pos.distanceToSqr(mark) < 0.5 * 0.5;
+		mark = pos;
+		return s;
+	}
+}

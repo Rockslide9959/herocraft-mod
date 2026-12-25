@@ -38,7 +38,9 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 
 	
 
-	private static final class Chunk {
+	/** One chunk's blocks as they were at {@code taken}. Never changed again, so searches on other threads can share it. */
+	static final class Chunk {
+		long taken;
 		/** Per section: null = all air, {@link #FULL} = nothing but full blocks, else the copied states. */
 		Object[] sections;
 		short[] top;
@@ -60,17 +62,48 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		this.smash = smash;
 	}
 
-	/** Copy one chunk if it is loaded; false when it is not. Server thread. */
-	public boolean add(ServerLevel level, int cx, int cz) {
+	/** Copies of chunks taken a moment ago, shared by the searches of one flight. */
+	static final class Copies {
+		private final Long2ObjectOpenHashMap<Chunk> kept = new Long2ObjectOpenHashMap<>();
+		int copied;
+
+		void clear() {
+			kept.clear();
+		}
+	}
+
+	/** Put one chunk in if it is loaded (a copy at most {@code maxAge} ticks old will do); false when it is not. Server thread. */
+	boolean add(ServerLevel level, int cx, int cz, Copies copies, int maxAge) {
 		long key = ChunkPos.asLong(cx, cz);
 		if (chunks.containsKey(key)) {
 			return true;
 		}
-		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-		if (chunk == null) {
+		long now = level.getGameTime();
+		Chunk old = copies.kept.get(key);
+		if (old != null && now - old.taken <= maxAge) {
+			chunks.put(key, old);
+			return true;
+		}
+		Chunk c = copy(level, cx, cz);
+		if (c == null) {
 			return false;
 		}
+		copies.copied++;
+		copies.kept.put(key, c);
+		if (copies.kept.size() > 900) {
+			copies.kept.values().removeIf(k -> now - k.taken > maxAge);
+		}
+		chunks.put(key, c);
+		return true;
+	}
+
+	private static Chunk copy(ServerLevel level, int cx, int cz) {
+		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+		if (chunk == null) {
+			return null;
+		}
 		Chunk c = new Chunk();
+		c.taken = level.getGameTime();
 		LevelChunkSection[] src = chunk.getSections();
 		c.sections = new Object[src.length];
 		for (int i = 0; i < src.length; i++) {
@@ -84,8 +117,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 				c.top[x << 4 | z] = (short) map.getFirstAvailable(x, z);
 			}
 		}
-		chunks.put(key, c);
-		return true;
+		return c;
 	}
 
 	public int size() {
@@ -121,6 +153,11 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	/** Tags can change with a data reload: forget what was worked out. */
 	public static void forget() {
 		kinds = new byte[0];
+	}
+
+	/** Nothing to bump into: air, water, lava, webs, fire. */
+	static boolean thin(byte k) {
+		return k == K_AIR || k >= K_WATER && k <= K_FIRE;
 	}
 
 	static byte kindOf(BlockState s) {
