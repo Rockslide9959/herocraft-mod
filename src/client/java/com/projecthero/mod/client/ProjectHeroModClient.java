@@ -354,6 +354,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				(payload, context) -> context.client().execute(() -> com.projecthero.mod.client.gui.BifrostScreen.receive(payload)));
 
 		com.projecthero.mod.client.ironman.IronManArmouryClient.init(); // v0.17.7 (user): the unified kit's Energy Shield bubble
+		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.initialize(); // v0.18.11: the Hulkbuster V2 suit-up
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {

@@ -1,0 +1,41 @@
+// the Hulkbuster V2's texts, added key by key (re-runnable)
+const fs=require('fs');const F='src/main/resources/assets/projecthero/lang/en_us.json';let t=fs.readFileSync(F,'utf8');const nl=t.includes('\r\n')?'\r\n':'\n';
+const S='hulkbuster_2',N='Mk XV Hulkbuster V2',c='hud.projecthero.ironman.comic.',g='projecthero.guide.iron_man.comic.',P='projecthero.ironman_page.',K={};
+K[`item.projecthero.${S}_blueprint`]=`${N} Blueprint`;K[`projecthero.ironman.suit.${S}.name`]='Mk XV';K[`projecthero.ironman.suit.${S}.short`]='Mk XV';K[`projecthero.ironman.suit.${S}.comic`]='Hulkbuster V2';K[`projecthero.guide.iron_man.${S}`]=N;
+for(const [p,n] of [['helmet','Helmet'],['chestplate','Chestplate'],['leggings','Leggings'],['boots','Boots']])K[`item.projecthero.iron_man_${S}_${p}`]=`${N} ${n}`;
+K[`screen.projecthero.ironman_comic.special.${S}`]='Nearly four blocks of armour that closes round you, piece by piece';
+K[`projecthero.guide.iron_man.step.${S}`]='Develop the Mk XV Hulkbuster V2 (an AI Core in every piece, a Nether Star in the chest)';
+K[`projecthero.guide.iron_man.${S}.body`]='The HULKBUSTER V2, the last and biggest suit of the Sentry Age: 3.75 blocks tall and built round you where you stand. The boots land first, the legs and back follow, you are lifted in, and the chest, arms and helmet close over you.';
+const mv=(id,n,d)=>{K[c+id]=n;K[g+id]=d;};
+mv('e3hb2_piledriver','Piledriver','Grab whoever is in front (6 blocks) and hammer them into the ground: four blows of 12 and a last one of 26. Bosses can\'t be held, but take every blow. Costs 45 power, 10 s cooldown.');
+mv('e3hb2_wrecking_ball','Wrecking Ball','Pick an enemy up (6 blocks), slam them down on one side, then the other (16 each, 9 to whoever stands near), and throw them: 28, plus 9 to anyone they hit. Bosses take the blows standing. Costs 60 power, 14 s cooldown.');
+mv('e3hb2_freight_train','Freight Train','Charge 20 blocks. Everyone you hit takes 24 and is carried along; if a wall stops you they take 20 more, and the wall breaks (mobGriefing + terrain damage on). Costs 50 power, 9 s cooldown.');
+mv('e3hb2_fault_line','Fault Line','Leap and stamp: 20 within 5 blocks, then the ground splits 14 blocks ahead of you, 30 to everyone on the crack, thrown into the air. Costs 55 power, 12 s cooldown.');
+mv('e3hb2_broadside','Broadside','Tap C: your feet lock down and everything fires for 4 s where you look: the reactor beam (11 every half second), both palms (9 each) and shoulder rockets (14 each). You can turn but not walk. Costs 260 power, 60 s cooldown.');
+mv('e3hulkbuster_2_reactor_overload','Reactor Overload','Hold C 1 s: the reactor surges and your next hit deals double damage.');
+const im=(id,n,d)=>mv('imhb2_'+id,n,d);
+im('repulsor','Repulsor Blast','Tap R: a palm blast from alternating hands, 24 to the first thing on the aim, every 0.7 s. Hold R: Charged Repulsor Blast.');
+im('charged','Charged Repulsor Blast','Hold R: both palms charge (full in 1 s), let go to fire both at once, 26 each (52 in total), with great knockback.');
+im('barrage','Repulsor Blast Barrage','Fires 10 repulsor blasts on its own (no need to hold it), alternating hands, 14 each. 9 s cooldown.');
+im('arm_rocket','Arm Rocket','A forearm rocket: 28 to what it hits, half that round the blast. Breaks blocks (mobGriefing + terrain damage on). 7 s cooldown.');
+im('unibeam','Unibeam Blast','Hold: 1 s charge, then 22 every 0.5 s where you aim. Fills the heat vent (full in 10 s, locks at 100, vents 4/s). Let go = 3 s cooldown.');
+im('weapon','Use Weapon','V: use the weapon picked on the weapon wheel.');
+im('wheel','Weapon Wheel','Shift + hold V: open the weapon wheel, let go over a weapon to put it on V. A quick Shift + V is the weapon\'s second use.');
+const w=(id,n,d,s,tag)=>{mv(id,n,d);K['screen.projecthero.weapon_wheel.desc.armoury.'+id]=s;K['hud.projecthero.ironman.armoury.tag.'+id]=tag;};
+w('imw_jackhammer_arm','Jackhammer Arm','Drill straight ahead for 2 s (5.5 blocks): 7 five times a second to everyone in front, slowed while it runs. Digs through blocks (mobGriefing + terrain damage on). Costs 26 power, 8 s cooldown.','Drills through enemies and walls','DRILL');
+w('imw_containment_cage','Containment Cage','Lock the enemy you look at (26 blocks) in a cage of light: 14 damage, and they can\'t leave until it breaks or runs out. Bosses break out quickly. Costs 40 power, 20 s cooldown.','Locks one enemy in','CAGE');
+w('imw_veronica_drop','Veronica Drop','Veronica drops a crate on the spot you look at (48 blocks), just over a second later: 42 where it lands, 25 within 5 blocks. Costs 60 power, 26 s cooldown.','A crate from orbit on their heads','DROP');
+K[P+`move.${S}_sentry.desc`]='Hold Shift+C for half a second: you step out and the Hulkbuster stands guard beside you with a Repulsor Blast (24 every 2 s).';
+K[P+S+'.lore']='The HULKBUSTER V2: red and gold plate as thick as a wall, white lights at the knees and down the back, made to stand up to the biggest things there are.';
+K[P+S+'.passive']='GIANT: 3.75 blocks tall, with the reach, the punch and the plating to match. It needs that much room, too: no doorways, no small caves.';
+K[P+S+'.obtain']='Fabricate it at the Stark Workbench (Era III tab) with a Mk XV Hulkbuster V2 Blueprint, which unlocks once the whole Mk XIV Legion Command is built (Arc Reactor Mk3, an AI Core in every piece, a Nether Star in the chest).';
+K[P+S+'.wear']='Carry all four pieces and tap C: it is built round you in 10 seconds, and twice as fast or more if something attacks you. It needs a space 4 blocks high. Tap C again to take it off.';
+K[P+S+'.tips']='Hold them with Piledriver, run them into a wall with Freight Train, and save Broadside for a boss that can\'t dodge. The reactor is hungry: land between fights. On the weapon wheel: Jackhammer Arm, Containment Cage and Veronica Drop.';
+K[`projecthero.jei.ironman_${S}`]='Mk XV Hulkbuster V2: 3.75 blocks tall, built round you piece by piece. Repulsor Blast 24, hold R for 26 + 26, Shift+R a 10-shot Barrage (14 each), G Piledriver (four blows of 12, then 26), Shift+G Wrecking Ball (16, 16, then 28), Z Arm Rocket 28, Shift+Z a vented Unibeam (22 every 0.5 s), X Freight Train 24, Shift+X Fault Line 30, C Broadside. Wheel: Jackhammer Arm, Containment Cage, Veronica Drop and seven more weapons.';
+K[`projecthero.jei.ironman_${S}.sentry`]='Hold Shift+C: Sentry Mode. It stands guard beside you.';
+K[`message.projecthero.ironman.${S}.no_room`]='Not enough room here: the Hulkbuster V2 needs a space 4 blocks high';
+K[`message.projecthero.ironman.${S}.no_target`]='No enemy in reach';
+const L=t.split(nl);let add=[];
+for(const k in K){const line=`  ${JSON.stringify(k)}: ${JSON.stringify(K[k])}`,i=L.findIndex(l=>l.startsWith(`  ${JSON.stringify(k)}:`));if(i>=0)L[i]=line+(L[i].trimEnd().endsWith(',')?',':'');else add.push(line+',');}
+if(add.length){const i=L.findIndex(l=>l.includes('"entity.projecthero.iron_man_barrier"'));L.splice(i,0,...add);}
+t=L.join(nl).replace('3.5 on the Mk XIII and 4 on the Mk XIV, a little spread','3.5 on the Mk XIII, 4 on the Mk XIV and 4.5 on the Mk XV, a little spread');JSON.parse(t);fs.writeFileSync(F,t);console.log('added',add.length,'of',Object.keys(K).length);

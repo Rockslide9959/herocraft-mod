@@ -80,6 +80,7 @@ public enum FlightSpeeds {
 	IRON_MAN_MK12(20, 52, 75, 0xB59CFF), // Wraith
 	IRON_MAN_MK14(20, 58, 90, 0x9FC4FF), // Starbound: the fastest of Era III
 	IRON_MAN_MK15(20, 52, 75, 0xFFD24A), // Legion Command
+	IRON_MAN_HULKBUSTER_2(15, 27, 38, 0x9FE8FF), // Hulkbuster V2: heavy, a little quicker than Hulkbuster I
 
 	SAIYAN_BASE(15, 45, 65, 0xEFF4FF),
 	SAIYAN_KAIOKEN_1(15, 47, 68, 0xFF5A4A),
@@ -158,6 +159,7 @@ public enum FlightSpeeds {
 			case "mark_12" -> IRON_MAN_MK12;
 			case "mark_14" -> IRON_MAN_MK14;
 			case "mark_15" -> IRON_MAN_MK15;
+			case "hulkbuster_2" -> IRON_MAN_HULKBUSTER_2;
 			default -> null;
 		};
 	}

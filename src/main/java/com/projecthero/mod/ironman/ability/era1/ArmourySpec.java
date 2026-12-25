@@ -49,10 +49,14 @@ public final class ArmourySpec {
 	public static final String W_METEOR = "imw_meteor_shot";
 	public static final String W_SWARM = "imw_drone_swarm";
 	public static final String W_AIRSTRIKE = "imw_airstrike";
+	// v0.18.11 the Hulkbuster V2's own (EraThreeHulkbuster)
+	public static final String W_JACKHAMMER = "imw_jackhammer_arm";
+	public static final String W_CONTAINMENT = "imw_containment_cage";
+	public static final String W_VERONICA = "imw_veronica_drop";
 	/** Every wheel weapon, in a stable order. */
 	public static final List<String> ALL_WEAPONS = List.of(W_MAGNETISM, W_SEARCHLIGHT, W_IMAGE, W_OIL, W_TRACTOR, W_POWER_TAP, W_SHIELD,
 			W_LASERS, W_ROCKETS, W_PRESSOR, W_BLADES, W_MINIGUNS, W_BARRIER_WALL, W_BARRIER_DISC, W_BARRIER_CAGE, W_GUARDIAN_LINK,
-			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE);
+			W_SMOKE, W_DARTS, W_DECOY_DRONE, W_GRAVITY_WELL, W_SOLAR_FLARE, W_METEOR, W_SWARM, W_AIRSTRIKE, W_JACKHAMMER, W_CONTAINMENT, W_VERONICA);
 
 	/**
 	 * One suit's numbers. Damage is per bolt / per arm / per rocket / per damage tick; {@code barrageShot} 0 = no barrage (the Mk 2's
@@ -111,6 +115,7 @@ public final class ArmourySpec {
 			return switch (suit) {
 				case "mark_14" -> 3.5f;
 				case "mark_15" -> 4f;
+				case "hulkbuster_2" -> 4.5f;
 				default -> MINIGUN_DAMAGE;
 			};
 		}
@@ -274,6 +279,15 @@ public final class ArmourySpec {
 				UnibeamKind.VENTED, 20f, 0, VENT_RELEASE_COOLDOWN_TICKS, 18f, 12f,
 				List.of(W_LASERS, W_SWARM, W_AIRSTRIKE, W_ROCKETS, W_MINIGUNS, W_BLADES, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
 				150f, 10f, 12f, 17f));
+		// MARK 15 HULKBUSTER V2: the heaviest hits of Era III, slower between shots and hungrier
+		put(new Spec("hulkbuster_2", "imhb2",
+				24f, 14, 15f,
+				14f, s(9), 36f,
+				26f, s(4), 30f,
+				28f, s(7), 22f,
+				UnibeamKind.VENTED, 22f, 0, VENT_RELEASE_COOLDOWN_TICKS, 22f, 15f,
+				List.of(W_JACKHAMMER, W_CONTAINMENT, W_VERONICA, W_LASERS, W_ROCKETS, W_MINIGUNS, W_PRESSOR, W_TRACTOR, W_POWER_TAP, W_SHIELD),
+				200f, 11f, 13f, 19f));
 	}
 
 	private ArmourySpec() {
