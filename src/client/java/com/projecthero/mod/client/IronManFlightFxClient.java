@@ -305,6 +305,11 @@ public final class IronManFlightFxClient {
 	 * ticks); always 1 otherwise. Every viewer works it out from the same synced call.
 	 */
 	public static float lit(Player player, int i, float partial) {
+		if (i <= 3 && com.projecthero.mod.ironman.HulkbusterParts.wearing(player)) { // v0.18.11: no jet where the Hulkbuster has lost that limb
+			int part = i == 0 ? com.projecthero.mod.ironman.HulkbusterParts.RLEG : i == 1 ? com.projecthero.mod.ironman.HulkbusterParts.LLEG
+					: i == 2 ? com.projecthero.mod.ironman.HulkbusterParts.RARM : com.projecthero.mod.ironman.HulkbusterParts.LARM;
+			return (com.projecthero.mod.ironman.HulkbusterParts.missingPieces(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)) & 1 << part) != 0 ? 0f : 1f;
+		}
 		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(player);
 		if (st == null || i > 3) {
 			return 1f;

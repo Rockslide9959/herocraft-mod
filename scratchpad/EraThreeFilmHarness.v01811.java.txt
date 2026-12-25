@@ -1911,7 +1911,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					go(p, 1.8, 0.6, 180f, 8f);
 					p.setInvulnerable(true);
 					p.getInventory().setItem(p.getInventory().selected, ItemStack.EMPTY);
-					hound = dog(p, 0.8, -2.0, 180f);
+					hound = dog(p, 0.8, -2.0, 0f);
 					System.out.println("[HARNESS] to dog " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound));
 				}));
 				at(t + 150, () -> server(mc, p -> {

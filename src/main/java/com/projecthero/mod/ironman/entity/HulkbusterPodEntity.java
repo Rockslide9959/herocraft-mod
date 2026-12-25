@@ -240,15 +240,38 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 
 	/** Where the pod is at {@code age}: in from the sky (eased out), hovering with a slow bob, then climbing away. */
 	public Vec3 podAt(float age) {
+		return podAt(age, 1f);
+	}
+
+	/** v0.18.11: MODE_PART keeps up with a suit that flies off: never more than this far (blocks) from where it would wait beside it. */
+	public static final double LEASH = 8;
+
+	private Vec3 leash(float partial) {
+		Entity suit = mode() == MODE_PART ? level().getEntity(targetId()) : null;
+		if (suit == null) {
+			return Vec3.ZERO;
+		}
+		Vec3 off = suit.getPosition(partial).subtract(anchor());
+		double far = off.length();
+		return far <= LEASH ? Vec3.ZERO : off.scale(1 - LEASH / far);
+	}
+
+	/** {@link #podAt} between two ticks. */
+	public Vec3 podAt(float age, float partial) {
 		if (workshop()) {
 			return hold();
 		}
-		Vec3 a = anchor();
+		Vec3 leash = leash(partial);
+		Vec3 a = anchor().add(leash);
 		int arrive = arriveTicks();
+		if (repairsInPlace() && age >= arrive) { // v0.18.11: from beside the suit onto it, and along with it
+			Entity suit = level().getEntity(targetId());
+			return suit == null ? a : a.lerp(com.projecthero.mod.ironman.hulkbuster1.RepairTime.podPos(suit, part(), age - arrive), com.projecthero.mod.ironman.hulkbuster1.RepairTime.swing(age - arrive));
+		}
 		if (age < arrive) {
 			float u = age / arrive;
 			float e = 1f - (1f - u) * (1f - u) * (1f - u);
-			Vec3 f = from();
+			Vec3 f = from().add(leash);
 			Vec3 p = f.add(a.subtract(f).scale(e));
 			// a little overshoot below the hover point that settles back (it brakes hard)
 			double settle = u > 0.75f ? -0.35 * Mth.sin((u - 0.75f) / 0.25f * Mth.PI) : 0.0;
@@ -266,6 +289,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	/** MODE_PART: the part being replaced. */
 	public int part() {
 		return Math.floorMod(entityData.get(PLAN), HulkbusterParts.PIECES); // v0.17.7: one of the 12 pieces
+	}
+
+	/** v0.18.11: MODE_PART for the chest / helmet: it hooks onto the suit and repairs it ({@link com.projecthero.mod.ironman.hulkbuster1.RepairTime}). */
+	public boolean repairsInPlace() {
+		return mode() == MODE_PART && com.projecthero.mod.ironman.hulkbuster1.RepairTime.repairs(part());
 	}
 
 	/** REPAIR: the plan -- the plate count. */
@@ -328,7 +356,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 	/**
 	 * v0.17.7 (user-approved moveset): a Veronica pod with a new {@code part} for {@code owner}'s worn Hulkbuster -- it drops
 	 * out of the sky over {@link #PART_ARRIVE}, hovers {@link #PART_HOVER_UP} up and the part flies out and builds on plate by
-	 * plate ({@code HulkbusterPlateSchedule#partOffset}); docked = {@code HulkbusterParts#restore}. Costs one pod charge. Null
+	 * plate ({@code HulkbusterPlateSchedule#partOffset}); docked = {@code HulkbusterParts#restore}. Costs one pod charge (when it is on). Null
 	 * (with a reason) with no charge left or one already on its way.
 	 */
 	public static HulkbusterPodEntity callPart(ServerPlayer owner, int part) {
@@ -340,10 +368,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			return null;
 		}
 		ItemStack chest = owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
-		if (!HulkbusterParts.spendPodCharge(chest, owner.level().getGameTime())) {
+		if (HulkbusterParts.podCharges(chest, owner.level().getGameTime()) <= 0) { // v0.18.11: spent once the new part is on, or the pod is shot down
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.no_charges").withStyle(ChatFormatting.RED), true);
 			return null;
 		}
+		com.projecthero.mod.ironman.IronManFaceplate.autoClose(owner); // v0.18.11 (user): nothing of the pilot shows in a swap
 		ServerLevel level = owner.serverLevel();
 		HulkbusterPodEntity pod = new HulkbusterPodEntity(IronManEntityTypes.HULKBUSTER_POD, level);
 		pod.ownerId = owner.getUUID();
@@ -351,6 +380,9 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		Vec3 call = owner.position();
 		Vec3 side = Vec3.directionFromRotation(0f, owner.getYRot() + 90f).scale(PART_SIDE);
 		Vec3 anchor = landingSpot(level, call.add(side), owner.onGround());
+		if (com.projecthero.mod.ironman.hulkbuster1.RepairTime.repairs(part)) {
+			anchor = anchor.add(0, com.projecthero.mod.ironman.hulkbuster1.RepairTime.HOVER, 0); // it never lands
+		}
 		double a = owner.getRandom().nextDouble() * Math.PI * 2;
 		Vec3 from = anchor.add(Math.cos(a) * 4, SKY_UP, Math.sin(a) * 4);
 		pod.entityData.set(MODE, (byte) MODE_PART);
@@ -361,7 +393,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		pod.start(level, from, owner.getYRot());
 		IronManSounds.play(owner, IronManSounds.TARGET_LOCK, 1.0f, 0.6f);
 		owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.part_inbound",
-				Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part)), HulkbusterParts.podCharges(owner))
+				Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part)), HulkbusterParts.podCharges(owner) - 1)
 				.withStyle(ChatFormatting.AQUA), true);
 		return pod;
 	}
@@ -538,6 +570,10 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 			return;
 		}
 		ServerLevel level = (ServerLevel) level();
+		if (loadedAge >= 0 && mode() == MODE_PART) {
+			discard(); // v0.18.11: cut off by the save; its charge was never spent, so it is simply called again
+			return;
+		}
 		if (loadedAge >= 0) {
 			entityData.set(START, level.getGameTime() - loadedAge);
 			loadedAge = -1;
@@ -546,11 +582,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		if (t == arriveTicks() - 8) {
 			IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.THRUSTER, 2.0f, 0.7f);
 		}
-		if (t == arriveTicks()) {
+		if (t == arriveTicks() && !repairsInPlace()) {
 			level.playSound(null, at.x, at.y, at.z, SoundEvents.PISTON_EXTEND, SoundSource.NEUTRAL, 1.0f, 0.6f);
 			IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.RELEASE, 1.0f, 0.8f);
 		}
-		if (t % 3 == 0 && age < arriveTicks()) {
+		if (t % 3 == 0 && age < arriveTicks() && !repairsInPlace()) {
 			level.sendParticles(ParticleTypes.FLAME, at.x, at.y - 0.2, at.z, 3, 0.15, 0.1, 0.15, 0.01);
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 0.6, at.z, 2, 0.2, 0.3, 0.2, 0.01);
 		}
@@ -563,7 +599,7 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		} else {
 			tickRepair(level, age);
 		}
-		if (t == departAt()) {
+		if (t == departAt() && !repairsInPlace()) {
 			IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.CLAMP, 1.0f, 0.8f);
 			IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.THRUSTER, 2.0f, 0.8f);
 		}
@@ -808,6 +844,9 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 1.2f, 0.9f);
 		ServerPlayer owner = owner(level);
 		if (owner != null) {
+			if (HulkbusterParts.wearing(owner)) {
+				HulkbusterParts.spendPodCharge(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), level.getGameTime());
+			}
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.destroyed",
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part()))).withStyle(ChatFormatting.RED), true);
 			IronManSounds.play(owner, IronManSounds.POWER_FAIL, 0.8f, 0.9f);
@@ -826,7 +865,11 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		ServerPlayer owner = owner(level);
 		if (owner == null || !HulkbusterParts.wearing(owner) || !owner.isAlive()) {
-			entityData.set(DONE, true); // the suit is gone: it leaves (the charge is spent)
+			entityData.set(DONE, true); // the suit is gone: it leaves (v0.18.11: with its charge unspent)
+			if (repairsInPlace()) {
+				discard(); // it was hanging on it
+				return;
+			}
 			long start = level.getGameTime() - departAt();
 			if (start > entityData.get(START)) {
 				entityData.set(START, start);
@@ -835,7 +878,12 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		int part = part();
 		int launch = com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH;
-		if (t >= PART_ARRIVE && t < launch) {
+		boolean repair = repairsInPlace();
+		if (repair && t == PART_ARRIVE) {
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.repairing",
+					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
+		}
+		if (!repair && t >= PART_ARRIVE && t < launch) {
 			// the countdown: a charging hum rising, a ring of light climbing the pod, the seconds on the pilot's bar
 			Vec3 c = position();
 			float k = (t - PART_ARRIVE) / (float) (launch - PART_ARRIVE);
@@ -852,24 +900,26 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 						Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part)), secs).withStyle(ChatFormatting.AQUA), true);
 			}
 		}
-		if (t == launch) {
+		if (!repair && t == launch) {
 			// replace the "1 s" countdown on the action bar (it would otherwise linger ~3 s while vanilla fades it)
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.launched",
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.AQUA), true);
 		}
 		// (v0.17.7 (user): the old piece is ejected 2.5 s after the call by the Uplink itself -- even if this pod is shot down)
 		// (v0.18.11: his dock clip clamps on its tick 24: with a limb that is the tick the limb rams home)
-		if (t == com.projecthero.mod.ironman.HulkbusterPlateSchedule.PART_LAUNCH
-				+ (com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part) ? com.projecthero.mod.ironman.HulkbusterCallSchedule.LIMB_LOCK - 24 : -4)) {
+		if (!repair && t == launch + com.projecthero.mod.ironman.HulkbusterCallSchedule.LIMB_LOCK - 24) {
 			com.projecthero.mod.ironman.IronManAbilityFx.play(owner, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK, com.projecthero.mod.ironman.IronManAbilityFx.HBM_DOCK_TICKS);
 		}
 		if (t >= com.projecthero.mod.ironman.HulkbusterCallSchedule.partDone(part)) {
 			HulkbusterParts.restore(owner, part);
+			HulkbusterParts.spendPodCharge(owner.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), level.getGameTime());
 			entityData.set(DONE, true);
 			Vec3 c = HulkbusterParts.partPos(owner, HulkbusterParts.partOf(part));
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
+			if (!repair) {
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.4, 0.4, 0.15);
+			}
 			IronManSounds.playAt(level, c.x, c.y, c.z, IronManSounds.POWER_UP, 0.8f, 1.1f);
-			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod.part_docked",
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_pod." + (repair ? "part_repaired" : "part_docked"),
 					Component.translatable("hud.projecthero.ironman.hb_piece." + HulkbusterParts.pieceName(part))).withStyle(ChatFormatting.GREEN), true);
 		}
 	}

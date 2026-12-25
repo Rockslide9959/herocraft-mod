@@ -62,7 +62,7 @@ public class HulkbusterDebrisEntity extends Entity implements GeoEntity {
 			d.entityData.set(SPIN, (owner.getRandom().nextFloat() - 0.5f) * 14f);
 		}
 		d.moveTo(at.x, at.y - 0.3, at.z, owner.getYRot(), 0f);
-		d.setDeltaMovement(out.scale(drops ? com.projecthero.mod.ironman.HulkbusterCallSchedule.arm(part) ? 0.11 : 0.3 : BLAST_OUT).add(0, drops ? 0.02 : BLAST_UP, 0));
+		d.setDeltaMovement(out.scale(drops ? com.projecthero.mod.ironman.HulkbusterCallSchedule.arm(part) ? 0.14 : 0.45 : BLAST_OUT).add(0, drops ? 0.02 : BLAST_UP, 0));
 		level.addFreshEntity(d);
 		return d;
 	}
@@ -101,7 +101,9 @@ public class HulkbusterDebrisEntity extends Entity implements GeoEntity {
 		setDeltaMovement(ground ? new Vec3(v.x, 0, v.z) : v);
 		if (ground) {
 			tumbleSpeed *= 0.6f;
-			tumble = Math.round(tumble / 90f) * 90f * 0.15f + tumble * 0.85f; // rolls onto a flat side
+			// rolls onto a flat side; v0.18.11: an arm or leg topples over, it never stands up like a post
+			float flat = com.projecthero.mod.ironman.HulkbusterCallSchedule.limb(part()) ? 90f + Math.round((tumble - 90f) / 180f) * 180f : Math.round(tumble / 90f) * 90f;
+			tumble += (flat - tumble) * 0.22f;
 		} else {
 			tumble += tumbleSpeed;
 		}

@@ -38,6 +38,9 @@ final class SentryPet {
 	static final int SHOT_TICKS = 30;
 	static final float SHOT_DAMAGE = 4f;
 	static final double SHOT_RANGE = 16.0;
+	/** Its head turns this far from its body; and so long before a shot it stops to turn round. */
+	static final float NECK = 30f;
+	private static final int TURN_TICKS = 10;
 	private static final double BESIDE = 1.35;
 	/** The dog is nowhere to be found (its chunk still loading, or it is gone for good): this long, then home. */
 	private static final int LOST_TICKS = 200;
@@ -47,6 +50,10 @@ final class SentryPet {
 	private LivingEntity dog;
 	private Vec3 spot;
 	private int lost, quiet = PetPlates.FOLD_AFTER, nextShot;
+	/** Who it is shooting at, which way its head is turned for that, and whether it has them in front of it. */
+	private LivingEntity foe;
+	private float headYaw, headPitch;
+	private boolean turning, faced;
 
 	SentryPet(IronManSentryEntity suit, UUID id) {
 		this.suit = suit;
@@ -212,12 +219,16 @@ final class SentryPet {
 		}
 		LivingEntity t = owner == null || !suit.powered() || suit.reactorCharge() <= 1f ? null : target(level, owner, pet);
 		suit.petTarget(t);
+		if (t != foe) {
+			foe = t;
+			faced = false;
+		}
 		if (t != null && quiet >= PetPlates.FOLD_AFTER) { // they rise and turn first
 			nextShot = Math.max(nextShot, PetPlates.UNFOLD);
 			IronManSuitUpSounds.playOn(suit, 1.0, 0, IronManSuitUpSounds.UNLOCK, 0.45f, 1.5f);
 		}
 		quiet = t == null ? quiet + 1 : 0;
-		if (t != null && nextShot == 0) {
+		if (t != null && nextShot == 0 && faced) {
 			nextShot = SHOT_TICKS;
 			shoot(level, owner, pet, t);
 		} else if (quiet >= EraThree.QUIET_TICKS && suit.tickCount % 20 == 0) {
@@ -225,14 +236,50 @@ final class SentryPet {
 		}
 	}
 
-	/** Whoever hurt its owner, whoever hurt it, what its owner is fighting, else the nearest threat: in reach and in sight, by the Sentry's own rules. */
+	/**
+	 * v0.18.11 (user's film: "the sitting dog fires while its head and body face the other way"): it looks at what it shoots, all the while; with
+	 * them behind it, its body turns too, sitting or not (on the move it stops for that, just before the shot). After everything has ticked,
+	 * or the dog's own wish to look at its owner would pull its head away again.
+	 */
+	void look() {
+		LivingEntity pet = foe == null || suit.lendStage() != IronManSentryEntity.LEND_WORN ? null : wearer();
+		if (pet == null || foe.isRemoved() || foe.level() != pet.level()) {
+			foe = null;
+			turning = faced = false;
+			return;
+		}
+		if (!turning) {
+			turning = true;
+			headYaw = pet.getYHeadRot();
+			headPitch = pet.getXRot();
+		}
+		Vec3 to = foe.getBoundingBox().getCenter().subtract(pet.getEyePosition());
+		float yaw = to.horizontalDistanceSqr() < 0.01 ? headYaw : (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90f;
+		float pitch = Mth.clamp((float) (-Mth.atan2(to.y, to.horizontalDistance()) * Mth.RAD_TO_DEG), -40f, 30f);
+		float off = Mth.degreesDifferenceAbs(pet.yBodyRot, yaw);
+		boolean walking = pet instanceof Mob m && !m.getNavigation().isDone();
+		if (off > NECK && walking && nextShot <= TURN_TICKS) {
+			((Mob) pet).getNavigation().stop();
+			walking = false;
+		}
+		if (!walking) {
+			SentryLend.turnBody(pet, yaw);
+		}
+		headYaw = Mth.approachDegrees(headYaw, pet.yBodyRot + Mth.clamp(Mth.wrapDegrees(yaw - pet.yBodyRot), -NECK - 10f, NECK + 10f), 24f);
+		headPitch = Mth.approachDegrees(headPitch, pitch, 12f);
+		pet.setYHeadRot(headYaw);
+		pet.setXRot(headPitch);
+		faced = Mth.degreesDifferenceAbs(headYaw, yaw) < 12f && Mth.degreesDifferenceAbs(pet.yBodyRot, yaw) < NECK + 10f;
+	}
+
+	/** What it is biting, whoever hurt its owner, whoever hurt it, what its owner is fighting, else the nearest threat: in reach and in sight, by the Sentry's own rules. */
 	private LivingEntity target(ServerLevel level, ServerPlayer owner, LivingEntity pet) {
-		LivingEntity[] first = {
+		LivingEntity[] first = { pet instanceof Mob m ? m.getTarget() : null,
 				owner.tickCount - owner.getLastHurtByMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS ? owner.getLastHurtByMob() : null,
 				pet.tickCount - pet.getLastHurtByMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS ? pet.getLastHurtByMob() : null,
 				owner.tickCount - owner.getLastHurtMobTimestamp() < HeroTargets.RECENT_ATTACK_TICKS ? owner.getLastHurtMob() : null };
 		for (int i = 0; i < first.length; i++) {
-			if (first[i] != null && mayShoot(level, owner, pet, first[i], i == 1)) {
+			if (first[i] != null && mayShoot(level, owner, pet, first[i], i == 2)) {
 				return first[i];
 			}
 		}

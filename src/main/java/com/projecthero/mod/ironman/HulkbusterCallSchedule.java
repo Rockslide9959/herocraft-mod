@@ -92,6 +92,9 @@ public final class HulkbusterCallSchedule {
 
 	/** Pod age a replacement of body part {@code piece} has docked (every call piece of it unfolded and settled). */
 	public static int partDone(int piece) {
+		if (com.projecthero.mod.ironman.hulkbuster1.RepairTime.repairs(piece)) {
+			return com.projecthero.mod.ironman.hulkbuster1.RepairTime.done(); // v0.18.11: repaired where it is
+		}
 		int last = HulkbusterPlateSchedule.PART_LAUNCH;
 		for (int k = 0; k < PARTS.size(); k++) {
 			last = Math.max(last, partLaunch(k, piece));
