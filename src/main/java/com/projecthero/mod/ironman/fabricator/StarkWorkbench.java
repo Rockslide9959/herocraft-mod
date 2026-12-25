@@ -2,8 +2,12 @@ package com.projecthero.mod.ironman.fabricator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.ToIntFunction;
 
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
@@ -30,8 +34,8 @@ import net.minecraft.world.item.ItemStack;
  * which suits each era tab lists (read from the progression {@link IronManItems#MARK_ORDER} -- never hardcoded), the
  * owned / buildable / locked state of a suit and its four pieces (from the synced {@link TonyStarkState}, so the client
  * screen and the server agree), the normalised stat bars, and the Fabricate button (v0.17.2; was Build): load the selected
- * piece's blueprint and components from the player's inventory into the machine, then start the job
- * ({@link StarkFabricatorBlockEntity#tryStart}), which only advances while a Tony Stark is near. {@link #blocker} is the
+ * piece's blueprint and materials from the player's inventory into the machine, then start the job
+ * ({@link StarkFabricatorBlockEntity#tryStart}), which only advances while a Tony Stark is near. {@link #decide} is the
  * one rule for "why can Fabricate not run", shared by the greyed button (client) and the server.
  */
 public final class StarkWorkbench {
@@ -46,14 +50,18 @@ public final class StarkWorkbench {
 
 
 	/**
-	 * Menu button ids: {@code BUILD_BASE + suitIndex * 10 + piece} = Fabricate that piece (1..4) of
+	 * Menu button ids: {@code BUILD_BASE + suitIndex * 10 + piece} = Fabricate that piece (1..4, or {@link #WHOLE_SUIT}) of
 	 * {@code MARK_ORDER[suitIndex]} (load its blueprint + components from the inventory, then start).
 	 */
 	public static final int BUILD_BASE = 1000;
 	/** v0.17.2: Fabricate whatever the slots make as they are (a component by hand, or the loaded piece). */
 	public static final int FABRICATE_BUTTON = 900;
-	/** v0.17.2: Cancel the running job (nothing was consumed yet, so nothing is lost). */
+	/** v0.17.2: Cancel the running job (v0.18.11: made parts stay, the materials of the one in progress go back). */
 	public static final int CANCEL_BUTTON = 901;
+	/** v0.18.11: {@code FILL_BASE + suitIndex * 10 + piece} = put what that piece needs from the inventory into the machine. */
+	public static final int FILL_BASE = 2000;
+	/** v0.18.11: the fifth choice beside the four pieces: all of them, one after another. */
+	public static final int WHOLE_SUIT = 5;
 
 	private static final String[] PIECES = { "helmet", "chestplate", "leggings", "boots" };
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE,
@@ -66,6 +74,10 @@ public final class StarkWorkbench {
 
 	public static int buildButtonId(int suitIndex, int piece) {
 		return BUILD_BASE + suitIndex * 10 + piece;
+	}
+
+	public static int fillButtonId(int suitIndex, int piece) {
+		return FILL_BASE + suitIndex * 10 + piece;
 	}
 
 	/**
@@ -140,7 +152,7 @@ public final class StarkWorkbench {
 		return 1;
 	}
 
-	/** The Workbench recipe for one piece, or null (the Mk I is built at a crafting table). */
+	/** The Workbench's own recipe for one piece, or null (the Mk I's are crafting-table recipes: {@link PartBook#piece}). */
 	public static FabricationRecipe recipe(String suitId, int piece) {
 		ArmorItem.Type type = pieceType(piece);
 		return suitId == null || type == null ? null : FabricatorRecipes.byId("iron_man_" + suitId + "_" + type.getName());
@@ -210,39 +222,204 @@ public final class StarkWorkbench {
 
 	// ------------------------------------------------------------------ the Fabricate button (shared rule)
 
-	/** Room in the output slot for one run of {@code recipe}? */
+	/** Room in the output slots for one run of {@code recipe}? */
 	public static boolean canOutput(Container c, FabricationRecipe recipe) {
-		ItemStack out = c.getItem(StarkFabricatorBlockEntity.OUTPUT_SLOT);
-		return out.isEmpty() || (out.is(recipe.result().getItem())
-				&& out.getCount() + recipe.result().getCount() <= out.getMaxStackSize());
+		int[] outputs = c.getContainerSize() >= StarkFabricatorBlockEntity.SIZE ? StarkFabricatorBlockEntity.OUTPUTS
+				: new int[] { StarkFabricatorBlockEntity.OUTPUT_SLOT };
+		for (int slot : outputs) {
+			ItemStack out = c.getItem(slot);
+			if (out.isEmpty() || (out.is(recipe.result().getItem())
+					&& out.getCount() + recipe.result().getCount() <= out.getMaxStackSize())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** How many of {@code item} the machine {@code c} holds: its tray and its shelf. */
+	public static int stock(Container c, Item item) {
+		int n = 0;
+		for (int slot : StarkFabricatorBlockEntity.tray(c)) {
+			n += c.getItem(slot).is(item) ? c.getItem(slot).getCount() : 0;
+		}
+		if (c.getContainerSize() >= StarkFabricatorBlockEntity.SIZE) {
+			for (int slot : StarkFabricatorBlockEntity.SHELF) {
+				n += c.getItem(slot).is(item) ? c.getItem(slot).getCount() : 0;
+			}
+		}
+		return n;
 	}
 
 	/**
-	 * Why Fabricate cannot start right now on this machine, as a {@code screen.projecthero.stark_workbench.why.*} key
-	 * suffix, or null when it can: {@code running} (a job is on), {@code nothing} (no piece picked / no blueprint, and the
-	 * grid makes no component either), {@code blueprint} (the blueprint is too early for the piece), {@code missing}
-	 * (components missing from the grid) or {@code output} (the output slot is full or holds something else).
+	 * The part somebody laid out by hand: its ingredients are all in the tray and <em>nothing else is</em>. (v0.18.11: a tray
+	 * of raw materials for a suit happens to hold the ingredients of half the parts; that is not what is being asked for.)
 	 */
+	public static FabricationRecipe handPart(Container c, int techLevel) {
+		Set<Item> kinds = new HashSet<>();
+		for (int slot : StarkFabricatorBlockEntity.tray(c)) {
+			if (!c.getItem(slot).isEmpty()) {
+				kinds.add(c.getItem(slot).getItem());
+			}
+		}
+		if (kinds.isEmpty()) {
+			return null;
+		}
+		for (FabricationRecipe r : FabricatorRecipes.all()) {
+			if (!(r.result().getItem() instanceof IronManArmorItem) && r.requiredTechLevel() <= techLevel && r.inputs().size() == kinds.size()
+					&& r.inputs().stream().allMatch(in -> kinds.contains(in.item())) && r.matches(c)) {
+				return r;
+			}
+		}
+		return null;
+	}
+
+	/** What Fabricate does with the machine as it is: {@code target} first ({@code part}: a part, not armour), or {@code why} not. */
+	public record Decision(FabricationRecipe target, boolean part, String why) {
+	}
+
+	/**
+	 * The one rule behind Fabricate, for the screen and the server: a part laid out by hand, else the selected piece of the
+	 * suit whose blueprint is in the slot, when every raw material for it is there (a whole suit starts with the materials of
+	 * its first piece; the rest may follow while it works). {@code why} is a {@code screen.projecthero.stark_workbench.why.*}
+	 * suffix: {@code nothing}, {@code missing} or {@code output}.
+	 */
+	public static Decision decide(PartBook book, Container c, int techLevel, int piece, boolean pieceOnly) {
+		FabricationRecipe hand = pieceOnly ? null : handPart(c, techLevel);
+		String suit = c.getItem(StarkFabricatorBlockEntity.BLUEPRINT_SLOT).getItem() instanceof BlueprintItem bp ? bp.suitId() : null;
+		List<FabricationRecipe> pieces = book.choice(suit, piece);
+		if (hand == null && !pieces.isEmpty()) {
+			FabricationRecipe first = pieces.get(0);
+			ToIntFunction<Item> stock = item -> stock(c, item);
+			if (FabricationPlan.of(book, List.of(first), stock).missing(stock).isEmpty()) {
+				return new Decision(first, false, canOutput(c, first) ? null : "output");
+			}
+		}
+		if (hand == null && !pieceOnly) {
+			hand = FabricatorRecipes.find(c, techLevel, 0); // a part whose ingredients lie between other things
+		}
+		if (hand != null) {
+			return new Decision(hand, true, canOutput(c, hand) ? null : "output");
+		}
+		return new Decision(null, false, pieces.isEmpty() ? "nothing" : "missing");
+	}
+
+	/** Why Fabricate cannot start right now on this machine (a {@code why.*} suffix; {@code running} = a job is on), or null. */
 	public static String blocker(Container c, int techLevel, int piece, boolean running) {
 		if (running) {
 			return "running";
 		}
-		FabricationRecipe recipe = FabricatorRecipes.find(c, techLevel, piece);
-		if (recipe == null) {
-			FabricationRecipe selected = FabricatorRecipes.selectedArmorRecipe(c, piece);
-			if (selected == null) {
-				return "nothing";
+		return c instanceof StarkFabricatorBlockEntity be && be.getLevel() != null
+				? decide(PartBook.of(be.getLevel()), c, techLevel, piece, false).why() : "nothing";
+	}
+
+	// ------------------------------------------------------------------ the shopping list (screen + Fill)
+
+	/** Plain (never enchanted, damaged or named) ones of {@code item} in the main inventory: only those are taken as parts. */
+	public static int plainInInventory(Inventory inv, Item item) {
+		int n = 0;
+		for (ItemStack s : inv.items) {
+			if (s.is(item) && s.getComponentsPatch().isEmpty()) {
+				n += s.getCount();
 			}
-			return selected.matches(c) ? "blueprint" : "missing";
 		}
-		return canOutput(c, recipe) ? null : "output";
+		return n;
+	}
+
+	/** What there is to build with: the machine, what it is just finishing, and (parts only if plain) the player's inventory. */
+	public static ToIntFunction<Item> supply(PartBook book, StarkFabricatorBlockEntity be, Inventory inv) {
+		Map<Item, Integer> seen = new HashMap<>();
+		return item -> seen.computeIfAbsent(item, i -> be.stock(i) + be.pending(i)
+				+ (book.isPart(i) ? plainInInventory(inv, i) : countInInventory(inv, i)));
+	}
+
+	/** What a choice still has to build: the running job's rest if that is what is chosen, else all of it. */
+	public static List<FabricationRecipe> targets(PartBook book, StarkFabricatorBlockEntity be, String suitId, int piece) {
+		StarkFabricatorBlockEntity.View v = be.view();
+		boolean same = v.running() && v.suit().equals(suitId) && (v.whole() ? piece == WHOLE_SUIT : piece == v.piece());
+		return same ? be.remaining(book) : book.choice(suitId, piece);
+	}
+
+	/** The plan for a choice with everything the machine and the player have. */
+	public static FabricationPlan plan(PartBook book, StarkFabricatorBlockEntity be, Inventory inv, String suitId, int piece) {
+		return FabricationPlan.of(book, targets(book, be, suitId, piece), supply(book, be, inv));
+	}
+
+	/**
+	 * Fill: put what the choice needs from the player's inventory into the machine -- finished parts it can use onto the shelf,
+	 * raw materials into the tray, never more than needed. Returns what is still missing (raw material -> count).
+	 */
+	public static Map<Item, Integer> fill(ServerPlayer player, StarkFabricatorBlockEntity be, String suitId, int piece) {
+		PartBook book = PartBook.of(player.level());
+		Inventory inv = player.getInventory();
+		FabricationPlan plan = plan(book, be, inv, suitId, piece);
+		plan.used().forEach((item, n) -> move(inv, be, item, n - be.stock(item) - be.pending(item), true));
+		plan.raw().forEach((item, n) -> move(inv, be, item, n - be.stock(item), false));
+		be.setChanged();
+		player.containerMenu.broadcastChanges();
+		Map<Item, Integer> missing = new LinkedHashMap<>();
+		plan.raw().forEach((item, n) -> {
+			if (be.stock(item) < n) {
+				missing.put(item, n - be.stock(item));
+			}
+		});
+		return missing;
+	}
+
+	/** Moves up to {@code count} of {@code item} into the machine, plain ones first; a part only if it is plain. */
+	private static void move(Inventory inv, StarkFabricatorBlockEntity be, Item item, int count, boolean part) {
+		for (int pass = 0; pass < (part ? 1 : 2); pass++) {
+			for (int i = 0; i < inv.items.size() && count > 0; i++) {
+				ItemStack src = inv.items.get(i);
+				if (!src.is(item) || (pass == 0 && !src.getComponentsPatch().isEmpty())) {
+					continue;
+				}
+				ItemStack moving = src.split(Math.min(count, src.getCount()));
+				count -= moving.getCount();
+				if (part) {
+					be.insert(moving, StarkFabricatorBlockEntity.SHELF);
+				}
+				be.insert(moving, StarkFabricatorBlockEntity.TRAY);
+				if (!moving.isEmpty()) { // the tray is full: the rest stays where it was
+					if (src.isEmpty()) {
+						inv.items.set(i, moving);
+					} else {
+						src.grow(moving.getCount());
+					}
+					return;
+				}
+			}
+		}
+	}
+
+	/** "3 Gold Ingot, 1 Diamond and 2 more" -- the missing materials, for the action bar. */
+	private static Component list(Map<Item, Integer> missing) {
+		net.minecraft.network.chat.MutableComponent out = Component.empty();
+		int n = 0;
+		for (Map.Entry<Item, Integer> e : missing.entrySet()) {
+			if (n == 3) {
+				return out.append(Component.translatable("message.projecthero.stark_workbench.and_more", missing.size() - 3));
+			}
+			out.append(n++ == 0 ? "" : ", ").append(e.getValue() + " ").append(new ItemStack(e.getKey()).getHoverName());
+		}
+		return out;
+	}
+
+	/** The screen's Fill button: {@link #fill} and a line on the action bar about what is still missing. */
+	public static void fillButton(ServerPlayer player, StarkFabricatorBlockEntity be, String suitId, int piece) {
+		if (!TonyStark.hasPower(player) || IronManSuits.byId(suitId) == null) {
+			return;
+		}
+		Map<Item, Integer> missing = fill(player, be, suitId, piece);
+		say(player, missing.isEmpty() ? Component.translatable("message.projecthero.stark_workbench.filled")
+				: Component.translatable("message.projecthero.stark_workbench.missing", list(missing)),
+				missing.isEmpty() ? ChatFormatting.GREEN : ChatFormatting.GOLD);
 	}
 
 	// ------------------------------------------------------------------ the Fabricate button (server)
 
 	/**
-	 * v0.17.2: the screen's Fabricate for a suit piece: {@link #build} (load the blueprint + components) and, when that left
-	 * the recipe complete, start the job. Refused outright while a job runs (nothing is moved). Reports on the action bar.
+	 * v0.17.2: the screen's Fabricate for a suit piece (or the whole suit): {@link #build} (load the blueprint + materials)
+	 * and, when that is enough, start the job. Refused outright while a job runs (nothing is moved). Reports on the action bar.
 	 */
 	public static void fabricate(ServerPlayer player, StarkFabricatorBlockEntity be, String suitId, int piece) {
 		if (be.running()) {
@@ -250,13 +427,17 @@ public final class StarkWorkbench {
 			return;
 		}
 		if (build(player, be, suitId, piece)) {
-			start(player, be);
+			start(player, be, true);
 		}
 	}
 
 	/** Start the job the machine holds; reports the result on the action bar. */
 	public static void start(ServerPlayer player, StarkFabricatorBlockEntity be) {
-		Component why = be.tryStart(player);
+		start(player, be, false);
+	}
+
+	private static void start(ServerPlayer player, StarkFabricatorBlockEntity be, boolean pieceOnly) {
+		Component why = be.tryStart(player, pieceOnly);
 		if (why != null) {
 			say(player, why, ChatFormatting.RED);
 			return;
@@ -269,13 +450,13 @@ public final class StarkWorkbench {
 	// ------------------------------------------------------------------ loading (server)
 
 	/**
-	 * Build piece {@code piece} of {@code suitId}: put that suit's blueprint into the blueprint slot (from the player's
-	 * inventory; a Blank Blueprint is stamped first if they have one and the suit is unlocked -- the same unlock rule as
-	 * the Blank Blueprint picker), select the piece, and move every missing component from the player's inventory into the
-	 * input grid. Returns true when everything the recipe needs is now in the grid (a problem is reported on the action bar).
+	 * Get ready to build piece {@code piece} of {@code suitId} (1..4, or {@link #WHOLE_SUIT}): put that suit's blueprint into
+	 * the blueprint slot (from the player's inventory; a Blank Blueprint is stamped first if they have one and the suit is
+	 * unlocked -- the same unlock rule as the Blank Blueprint picker), select the piece and {@link #fill} in the materials.
+	 * Returns true when the machine now holds enough to start (a problem is reported on the action bar).
 	 */
 	public static boolean build(ServerPlayer player, StarkFabricatorBlockEntity be, String suitId, int piece) {
-		if (!TonyStark.hasPower(player) || IronManSuits.byId(suitId) == null || piece < 1 || piece > 4) {
+		if (!TonyStark.hasPower(player) || IronManSuits.byId(suitId) == null || piece < 1 || piece > WHOLE_SUIT) {
 			return false;
 		}
 		TonyStarkState s = state(player);
@@ -285,9 +466,9 @@ public final class StarkWorkbench {
 					pre != null ? Component.translatable(pre.nameKey()) : Component.literal("?")), ChatFormatting.RED);
 			return false;
 		}
-		FabricationRecipe recipe = recipe(suitId, piece);
-		if (recipe == null) {
-			say(player, Component.translatable("message.projecthero.stark_workbench.table_built"), ChatFormatting.GOLD);
+		PartBook book = PartBook.of(player.level());
+		List<FabricationRecipe> pieces = book.choice(suitId, piece);
+		if (pieces.isEmpty()) {
 			return false;
 		}
 		if (!loadBlueprint(player, be, suitId)) {
@@ -295,19 +476,9 @@ public final class StarkWorkbench {
 			return false;
 		}
 		be.setSelectedPiece(piece);
-		int missing = 0;
-		for (FabricationRecipe.Input in : recipe.inputs()) {
-			int have = haveInGrid(be, in.item());
-			int need = in.count() - have;
-			if (need > 0) {
-				need -= moveIntoGrid(player.getInventory(), be, in.item(), need);
-			}
-			missing += Math.max(0, need);
-		}
-		be.setChanged();
-		player.containerMenu.broadcastChanges();
-		if (missing > 0) {
-			say(player, Component.translatable("message.projecthero.stark_workbench.missing", missing), ChatFormatting.RED);
+		Map<Item, Integer> missing = fill(player, be, suitId, piece);
+		if (!FabricationPlan.of(book, List.of(pieces.get(0)), be::stock).missing(be::stock).isEmpty()) {
+			say(player, Component.translatable("message.projecthero.stark_workbench.missing", list(missing)), ChatFormatting.RED);
 			return false;
 		}
 		return true;
@@ -315,17 +486,6 @@ public final class StarkWorkbench {
 
 	private static void say(ServerPlayer player, Component c, ChatFormatting colour) {
 		player.displayClientMessage(c.copy().withStyle(colour), true);
-	}
-
-	private static int haveInGrid(StarkFabricatorBlockEntity be, Item item) {
-		int n = 0;
-		for (int i = 0; i < 9; i++) {
-			ItemStack s = be.getItem(i);
-			if (s.is(item)) {
-				n += s.getCount();
-			}
-		}
-		return n;
 	}
 
 	/** The suit's blueprint into the slot (swapping any other blueprint back into the player's inventory). */
@@ -366,33 +526,5 @@ public final class StarkWorkbench {
 			}
 		}
 		return -1;
-	}
-
-	/** Moves up to {@code count} of {@code item} from the inventory into the input grid. Returns how many moved. */
-	private static int moveIntoGrid(Inventory inv, StarkFabricatorBlockEntity be, Item item, int count) {
-		int moved = 0;
-		for (int i = 0; i < inv.items.size() && moved < count; i++) {
-			ItemStack src = inv.items.get(i);
-			if (!src.is(item)) {
-				continue;
-			}
-			// first top up stacks of the same item already in the grid, then use empty cells
-			for (int pass = 0; pass < 2 && moved < count && !src.isEmpty(); pass++) {
-				for (int g = 0; g < 9 && moved < count && !src.isEmpty(); g++) {
-					ItemStack dst = be.getItem(g);
-					if (pass == 0 && ItemStack.isSameItemSameComponents(dst, src) && dst.getCount() < dst.getMaxStackSize()) {
-						int n = Math.min(Math.min(count - moved, src.getCount()), dst.getMaxStackSize() - dst.getCount());
-						dst.grow(n);
-						src.shrink(n);
-						moved += n;
-					} else if (pass == 1 && dst.isEmpty()) {
-						int n = Math.min(Math.min(count - moved, src.getCount()), src.getMaxStackSize());
-						be.setItem(g, src.split(n));
-						moved += n;
-					}
-				}
-			}
-		}
-		return moved;
 	}
 }

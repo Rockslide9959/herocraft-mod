@@ -1899,6 +1899,163 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				t = w + 340;
 			}
 		}
+		if (only.contains("home") || only.contains("back")) { // the real H: off the friend or the dog and onto you ("back": Shift+H, to Sentry Mode)
+			boolean back = only.contains("back");
+			String keys = back ? "Shift+H" : "H";
+			net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
+			for (String who : new String[] { "friend", "dog" }) {
+				for (boolean gear : new boolean[] { false, true }) {
+					for (boolean fp : new boolean[] { true, false }) {
+						boolean pet = who.equals("dog");
+						if (only.contains("only") && !only.contains("only" + who) || only.contains("gearside") && (!gear || fp)) {
+							continue;
+						}
+						String with = gear ? "with Micro-Repeaters" : "without Micro-Repeaters";
+						String name = (back ? "back_" : "home_") + who + (gear ? "_geared" : "_plain") + (fp ? "_eyes" : "_side");
+						at(t, () -> {
+							press(mc, hKey, false);
+							press(mc, mc.options.keyShift, false);
+							server(mc, p -> {
+								if (mock == null) {
+									mock = mockPlayer(p.server, p.serverLevel());
+									squadUp(p, mock);
+								}
+								ready(p, suit, back ? 4 : 9, back ? -3 : 5);
+								geared(p, gear);
+								label = pet ? "Your dog has your suit" : "Your friend has your suit";
+								go(p, 0, 0, 180f, pet ? 10f : 4f);
+								Vec3 f = pet ? g(p.serverLevel(), -9, 7) : g(p.serverLevel(), 0.5, -7);
+								mock.moveTo(f.x, f.y, f.z, 0f, 0f);
+								mock.setYHeadRot(0f);
+								mock.setYBodyRot(0f);
+								mock.setOnGround(true);
+								if (pet) {
+									hound = dog(p, 0.4, -5.5, 20f);
+									hound.setOrderedToSit(true);
+									hound.setInSittingPose(true);
+								}
+								System.out.println("[HARNESS] " + name + " sent " + (pet ? com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound)
+										: com.projecthero.mod.ironman.entity.SentryLend.use(p, mock)));
+							});
+						});
+						int s = t + (gear ? 260 : 170);
+						begin(mc, s, name, fp, () -> new Vec3[] { b(back ? -6.5 : 6.5, 2.3, -2.6), b(0.2, 1.1, -3.4) });
+						at(s + 24, () -> label = "Press " + keys + "  (" + with + ")");
+						if (back) {
+							at(s + 24, () -> press(mc, mc.options.keyShift, true));
+						}
+						at(s + 28, () -> press(mc, hKey, true));
+						at(s + 31, () -> press(mc, hKey, false));
+						at(s + 36, () -> press(mc, mc.options.keyShift, false));
+						at(s + 200, () -> log(mc, name));
+						cut(mc, s + 250, name);
+						t = s + 260;
+					}
+				}
+			}
+		}
+		if (only.contains("trip")) { // round blocks: a house with its door on the far side, a dog in it, a sealed room, a cave, the Nether
+			net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
+			for (String c : new String[] { "house", "dog", "sealed", "cave", "nether" }) {
+				if (only.contains("only") && !only.contains("only" + c)) {
+					continue;
+				}
+				boolean pet = c.equals("dog"), sealed = c.equals("sealed"), far = c.equals("cave") || c.equals("nether");
+				int s = t;
+				if (c.equals("nether")) {
+					at(s, () -> cmd(mc, "execute in minecraft:the_nether run tp @s 0 70 0"));
+					s += 200;
+				}
+				at(s, () -> server(mc, p -> {
+					if (mock == null || mock.serverLevel() != p.serverLevel()) {
+						if (mock != null) {
+							p.server.getPlayerList().remove(mock);
+						}
+						mock = mockPlayer(p.server, p.serverLevel());
+						squadUp(p, mock);
+					}
+					tripAt = null;
+					if (far) {
+						BlockPos hole = hole(p.serverLevel(), c.equals("nether") ? new BlockPos(0, 60, 0) : base.below(35), c.equals("cave") ? 0 : 1);
+						BlockPos me = c.equals("nether") ? hole(p.serverLevel(), hole.offset(30, 0, 20), 2) : base;
+						System.out.println("[HARNESS] trip " + c + " friend " + hole + " you " + me);
+						if (c.equals("nether")) {
+							base = me;
+							p.connection.teleport(me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+						}
+						tripAt = Vec3.atBottomCenterOf(hole);
+						if (c.equals("nether")) { // it stands beside you
+							wear(p);
+							p.setOnGround(true);
+							IronManSentryEntity.deploy(p).finishEjectForTests();
+						}
+					} else {
+						house(p.serverLevel(), !sealed);
+						tripAt = b(0, 0, -8);
+					}
+					if (!c.equals("nether")) {
+						ready(p, suit, 3, -1);
+						go(p, 0, 0, 180f, 4f);
+					}
+					geared(p, false);
+					label = "";
+					if (pet) {
+						hound = dog(p, 0, -8, 180f);
+						hound.moveTo(tripAt.x, tripAt.y, tripAt.z, 180f, 0f);
+						hound.setOrderedToSit(true);
+						hound.setInSittingPose(true);
+					} else {
+						mock.setNoGravity(false);
+						mock.moveTo(tripAt.x, tripAt.y, tripAt.z, 180f, 0f);
+						mock.setYHeadRot(180f);
+						mock.setYBodyRot(180f);
+						mock.setOnGround(true);
+					}
+				}));
+				int r = s + 60;
+				begin(mc, r, "trip_" + c, sealed, far ? () -> bySuit(mc) : () -> new Vec3[] { b(8.5, 6.5, -17), b(1.0, 0.8, -6.5) });
+				at(r + 10, () -> server(mc, p -> {
+					label = pet ? "Sent to your dog: round the house, in at the door" : sealed ? "Your friend is in a sealed stone room" : c.equals("house") ? "Sent to your friend: round the house, in at the door"
+							: c.equals("cave") ? "Your friend is in a cave below you" : "In the Nether";
+					IronManSentryEntity n = trip(p);
+					boolean ok = pet ? com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound) : com.projecthero.mod.ironman.entity.SentryLend.use(p, mock);
+					System.out.println("[HARNESS] trip " + c + " sent " + ok + " from " + (n == null ? null : n.position()) + " dist " + (n == null ? 0 : n.position().distanceTo(tripAt)));
+				}));
+				int len = far ? 900 : 420, back = far ? 460 : 230;
+				Vec3[] was = { null };
+				for (int k = 0; k < len; k++) {
+					int n = k;
+					at(r + 11 + k, () -> server(mc, p -> {
+						IronManSentryEntity x = trip(p);
+						if (x == null) {
+							return;
+						}
+						Vec3 q = x.position();
+						if (!x.noPhysics && !p.serverLevel().noCollision(x, x.getBoundingBox().deflate(0.1))) {
+							System.out.println("[HARNESS] IN A BLOCK " + c + " t" + n + " " + q);
+						}
+						if (was[0] != null && q.distanceTo(was[0]) > 4.5) {
+							System.out.println("[HARNESS] JUMP " + c + " t" + n + " " + q.distanceTo(was[0]));
+						}
+						was[0] = q;
+						if (n % 40 == 0) {
+							System.out.println("[HARNESS] trip " + c + " t" + n + " " + q + " kind " + x.stepKind() + " phase " + x.phase() + " waits " + x.waitingOutside() + " " + x.tripForTests().substring(0, Math.min(60, x.tripForTests().length())));
+						}
+					}));
+				}
+				if (sealed) {
+					at(r + back, () -> label = "Press H: called off, onto you");
+				} else {
+					at(r + back, () -> label = "Press Shift+H: out the same way and home");
+					at(r + back, () -> press(mc, mc.options.keyShift, true));
+				}
+				at(r + back + 6, () -> press(mc, hKey, true));
+				at(r + back + 9, () -> press(mc, hKey, false));
+				at(r + back + 14, () -> press(mc, mc.options.keyShift, false));
+				cut(mc, r + len, "trip_" + c);
+				t = r + len + 20;
+			}
+		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
 				boolean fp = i % 2 == 1, gear = i > 1;
@@ -1956,6 +2113,72 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			System.out.println("[HARNESS] done");
 			mc.stop();
 		});
+	}
+
+	private static Vec3 tripAt;
+
+	/** Your suit (the nearest, on whoever has it). */
+	private static IronManSentryEntity trip(ServerPlayer p) {
+		IronManSentryEntity best = null;
+		for (var e : p.serverLevel().getAllEntities()) {
+			if (e instanceof IronManSentryEntity s && !s.isRemoved() && s.pieceCount() > 0) {
+				best = s;
+			}
+		}
+		return best;
+	}
+
+	/** Behind the flying suit, eased. */
+	private static Vec3 eased;
+
+	private static Vec3[] bySuit(Minecraft mc) {
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof IronManSentryEntity s) {
+				Vec3 q = s.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.2, 0);
+				Vec3 back = Vec3.directionFromRotation(0f, s.getYRot()).scale(-3.2).add(0, 0.8, 0);
+				var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(q, q.add(back), net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+				Vec3 eye = q.add(back.scale(Math.max(0.2, hit.getLocation().distanceTo(q) / back.length() - 0.08)));
+				eased = eased == null || eased.distanceTo(eye) > 12 ? eye : eased.lerp(eye, 0.35);
+				return new Vec3[] { eased, q };
+			}
+		}
+		return null;
+	}
+
+	/** Planks, 7 by 7 and 4 high round (0, -8), its door on the side away from you; or all stone with no way in. */
+	private static void house(ServerLevel level, boolean door) {
+		var wall = (door ? net.minecraft.world.level.block.Blocks.OAK_PLANKS : net.minecraft.world.level.block.Blocks.STONE_BRICKS).defaultBlockState();
+		for (int x = -4; x <= 4; x++) {
+			for (int z = -12; z <= -4; z++) {
+				for (int y = -1; y <= 9; y++) {
+					boolean in = Math.abs(x) <= 3 && z >= -11 && z <= -5, edge = Math.abs(x) == 3 || z == -11 || z == -5;
+					boolean solid = in && (y == -1 || y == 4 || y >= 0 && y < 4 && edge && !(door && z == -11 && x == 0 && y < 2));
+					level.setBlock(base.offset(x, y, z), solid ? wall : y == -1 ? level.getBlockState(base.offset(x, y, z)) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+				}
+			}
+		}
+	}
+
+	/** Standing room under a roof near {@code from}; {@code skip} finds passed over first. */
+	private static BlockPos hole(ServerLevel level, BlockPos from, int skip) {
+		for (int r = 0; r < 60; r += 2) {
+			for (int i = 0; i < 160; i++) {
+				var rnd = new java.util.Random(r * 1000L + i);
+				BlockPos q = from.offset(rnd.nextInt(2 * r + 1) - r, rnd.nextInt(17) - 8, rnd.nextInt(2 * r + 1) - r);
+				boolean room = level.getBlockState(q.below()).isSolid();
+				for (int y = 0; y < 3 && room; y++) {
+					for (int x = -1; x <= 1 && room; x++) {
+						for (int z = -1; z <= 1 && room; z++) {
+							room = level.getBlockState(q.offset(x, y, z)).isAir();
+						}
+					}
+				}
+				if (room && !level.canSeeSky(q) && skip-- <= 0) {
+					return q;
+				}
+			}
+		}
+		return from;
 	}
 
 	private static net.minecraft.world.entity.animal.Wolf dog(ServerPlayer p, double x, double z, float yaw) {

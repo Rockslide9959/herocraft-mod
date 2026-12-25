@@ -159,7 +159,7 @@ public class RenaIllusionEntity extends PathfinderMob implements OwnableEntity {
 			getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(meleeDamage);
 			getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.36);
 		}
-		setCustomName(owner.getName());
+		setCustomName(owner.getDisplayName()); // v0.18.11: the hero name, or a copy would give its owner away
 		setCustomNameVisible(false);
 	}
 

@@ -163,7 +163,8 @@ suit instead of 20.
 ## 4. Stark Fabricator
 
 `StarkFabricatorBlock` (BaseEntityBlock) + `StarkFabricatorBlockEntity` + `StarkFabricatorMenu` +
-`StarkFabricatorScreen`. Slots: 9 component inputs, 1 blueprint slot, 1 output slot.
+`StarkWorkbenchScreen`. **v0.18.11: it builds from raw materials**, see "Suits from raw materials" at the end; where the
+notes below differ (nine inputs, one output, inputs consumed on completion), that section is right.
 
 * **Access:** right-click without the Tony Stark power → **"You don't understand Stark technology."**
   and the interface does not open. `StarkFabricatorMenu.stillValid()` re-checks the power every tick,
@@ -5332,12 +5333,38 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 
 **Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
 
+### Sentry trips go round blocks (v0.18.11)
+
+User: "it cant return to the player through blocks it must find an open path similar to the micro repeaters". `entity/SentryTrip` is one trip of a
+whole suit, to somebody or to a place (a `Marker` that is in no world), on the called suits' own `SuitFlight.whole`; `IronManSentryEntity.travel(who, spot)`
+ticks it and drops it as soon as something else moves the suit. It is used for: over to a friend or a dog, back home, Follow and Legion Command when
+the owner is more than 48 blocks off or something is in the way (no teleport any more), Defense's rescue, the way back to its post, the way to and from
+an Airstrike's line, and home to a Suit Platform.
+- **No way in:** it waits as near as it can get. Synced `waitingOutside()`: the panel says "Waits: no way in" and the little suit at the screen's left
+  edge is amber. To a friend or dog it waits until there is a way or it is called off (H onto you, Shift + H home). To a place it gives up after 10 s
+  and stands guard where it is, with a line in the action bar.
+- **The mid-air catch** only dives along a line its body fits through (`clearTo`); a wall in between turns it back into an ordinary flight.
+- **An Airstrike's run** keeps its set line, lifted up to 8 blocks over what stands in it; with no room there either it holds until the line is clear.
+- **A platform** more than 192 blocks off, or not loadable: it flies up into the open and is handed over there, as before.
+- Still through a body, never through the world: closing round a friend, the last step beside a dog, riding on the dog.
+- **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
+- The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
+
 ### Sending a suit to a friend or to your dog (v0.18.11)
 
 `SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
 one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
-time limit and no cooldown. The same click again calls it back, and so does H: an Era III suit then comes to its owner (`recall` ->
-`standReady` -> `EraThreeCall.callSuit`), an older one flies home (one method for any key: `SentryLend.fetch(owner)`). What Micro-Repeaters change is
+time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
+you, pressing shift+H returns it to sentry mode off the friend"):
+- **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
+  catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
+  (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
+- **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
+  If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
+  true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
+- The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
+
+What Micro-Repeaters change is
 under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
 
 - **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
@@ -5345,7 +5372,7 @@ under **In pieces** below. A real right-click reaches `UseEntityCallback` twice;
 - Saved: where it stood (`LendHome*`) and, on a dog, whose (`LendPet`). A reload finds it on the same dog, or flying home from a friend.
 - Hits: `IronManDamage.onAllowDamage` -> `takeFor`: 1:1 off the suit's integrity; the hit that breaks it lets the rest through and ends it.
 - `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
-  Farther than 96 blocks from home it doesn't fly bit by bit: it asks for the home chunk and comes down there.
+- Every trip, there and back, goes round blocks: see "Sentry trips go round blocks" below.
 
 **A friend** (`LentFlight`): fly over, open behind them, close (the step-in's own wrap), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
 jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
@@ -5411,8 +5438,14 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   is the suit's feet, so there is no extra traffic. The screen (`MicroRepeaterClient.drawLeft`) draws the rest of the suit with its lean, its recoil
   and the dark frame inside; a part leaves from exactly where it was drawn (`SuitFlightClient.drawnOn`).
 - **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
-  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
-  (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
+  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Closed doors, walls
+  and lava are never a way.
+- **Soft blocks, only if they have to** (user): an open way always wins, however long. Only when the search has ended without one (`FlightPlanner.noWay`, Kind `DIG`; again every 5 s while they
+  wait) is the same land copied once more with `WorldSnapshot.dig`, where a block of the tag `projecthero:suit_can_break` is a cell to break (4 x `PathSearch.DIG_COST`) and a door, trapdoor or gate a
+  hand can open one to open (1 x). `DIG_MOST` = six blocks and a door or two. `SoftBlocks` holds the rules: no block entity, not unbreakable, no water or lava touching it, no more than 6 falling
+  blocks over it (those go first, from the top), never the ground under the player. `SoftBlocks.clear(level, player, pos, through)` is the one place that breaks: mobGriefing, the ability terrain setting,
+  `GeoTerrain.canEdit` and `PlayerBlockBreakEvents.BEFORE` (dungeons, cities) all have to allow it, else they wait outside; drops as with Silk Touch. `FlightDoors` shuts what was opened once every part is
+  through, and parts beside one back off before it swings (`clearOfTheSwing`). The chest or a boot goes first (`SuitFlight.waitForRam`). `sealed` (the refusal at the press) counts a soft way out as a way.
   Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
   after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
   Log-out: Fabric fires `ServerPlayConnectionEvents.DISCONNECT` on the NETWORK thread, so a hand-over there can race the server tick or the save (it made a fifth piece); `MicroRepeaterCall.loggedOut` runs on the
@@ -5421,7 +5454,11 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   (`keepLimit`, up to 6 M cells) until it knows a way round -- flying to the nearest dead end each time sent a suit back and forth for ever. Within 150 blocks the player's side is asked first.
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
   moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
-- **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **No way in**: the parts wait at the best opening found (the fewest walls: a shut door before a roof. When the way behind a door runs on past the land looked at, `breach` looks further before it settles for the roof, or they waited over the player's head and flew all the way back once it opened) and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **Long closed tunnels, doors that open and shut**: a search from the suit's end never ends at unknown land beside the way it came (`FlightPlanner.been`; that
+  sent suits back and forth for ever), so they stop at whatever is shut and take a short fresh look every half second (`fruitless`), moving up one door at a
+  time. Between two shut doors they wait (`neverGotOut` = really shut in where the suit stood). A part left behind a door waits up to 60 s for it (`cutOff`).
+  Checked on the closed 2,000-block course: `server.js run 81:1:1:course,0,1200` (parts) and `82:1:1:course,1,1200` (whole suit).
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.
 - **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow
@@ -5587,3 +5624,47 @@ Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet 
   Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
   While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
 * Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.
+
+## Suits from raw materials (v0.18.11, user: "you just need to put in the cost materials")
+
+The Stark Workbench takes plain materials, makes every in-between part itself, one after the other, and then builds the armour. No part has to
+be crafted by hand; every part recipe still works by hand.
+
+* **`fabricator/PartBook`**: every part recipe, read from the running level each time (never cached). The world's own crafting-table recipe wins
+  over the in-code one, so a datapack or a cost change can't make the list wrong. Also knows redstone block, iron block, glowstone, the plain
+  iron armour inside the Mk I and the Mk I pieces. Whatever no part recipe makes is **raw** (earlier-Mark pieces, Nether Stars, netherite, pistons...).
+* **`fabricator/FabricationPlan`**: pure. Targets + what is in stock -> steps in order (whole runs, shared leftovers), `raw()`, `used()`, `missing()`.
+  A recipe loop is cut by treating the closing part as raw. The screen, JEI, Fill and the machine all use it.
+* **Slots** (`StarkFabricatorBlockEntity`, 47): 0-8 tray, 9 output, 10 blueprint (as in old saves), 11-22 more tray (21 in all), 23-25 more
+  outputs (4), 26-46 the shelf of made parts. Hoppers fill the tray and take from the outputs only.
+* **A job**: a step takes its materials when it **starts**; after every step the rest is planned again from what is really there. Short of a
+  material it waits, names it, and looks again every 5 ticks; a full output or shelf waits too. Cancel, breaking the desk or taking the blueprint out
+  gives back the step in progress and keeps the made parts. The job is saved with the block. A job from an older save is dropped: it had
+  taken nothing.
+* **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
+* **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
+* **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
+* **Client**: `StarkWorkbenchScreen` (shopping list, progress), `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
+  piece), JEI category `StarkRawCategory`.
+
+**Raw materials for a whole suit** (from the plan; all four pieces, leftovers shared):
+
+| Suit | Iron | Gold | Redstone | Copper | Quartz | Diamond | Glowstone dust | Amethyst | Blaze powder | Eye of ender | Also |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mk I Cave-Forged | 37 | - | 3 | 1 | 1 | - | - | - | - | - | - |
+| Mk II Golden Avenger | 4 | 7 | 3 | 1 | - | - | - | - | 1 | - | the whole Mk I |
+| Mk III Classic | 26 | 20 | 26 | 2 | 3 | 5 | 4 | 3 | 2 | 1 | - |
+| Mk IV Hydro | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 12 Prismarine Shard, 3 Nautilus Shell |
+| Mk V Stealth | 32 | 21 | 23 | 2 | 2 | 5 | 4 | 6 | 2 | 1 | 6 Black Dye, 3 Echo Shard, 3 Phantom Membrane |
+| Mk VI Suitcase | 35 | 24 | 24 | 2 | 2 | 5 | 4 | 3 | 4 | 1 | - |
+| Mk VII Centurion | 38 | 27 | 25 | 2 | 2 | 5 | 4 | 5 | 3 | 1 | - |
+| Mk VIII Space | 41 | 30 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 6 Magma Cream, 3 Blue Ice |
+| Mk IX Inferno | 38 | 27 | 23 | 2 | 2 | 5 | 4 | 3 | 2 | 1 | 5 Magma Cream, 1 Netherite Scrap, 1 Blaze Rod |
+| Hulkbuster I | 93 | 33 | 30 | 3 | 2 | 5 | 4 | 3 | 2 | 1 | 10 Piston |
+| Mk XI Sentinel | 93 | 34 | 32 | 3 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 10 Piston, 1 Echo Shard |
+| Mk XII Wraith | 53 | 37 | 25 | 2 | 3 | 5 | 4 | 8 | 2 | 2 | 1 Netherite Ingot, 6 Black Dye, 4 Echo Shard, 3 Phantom Membrane |
+| Mk XIII Starbound | 56 | 40 | 25 | 2 | 3 | 5 | 4 | 5 | 2 | 2 | 1 Netherite Ingot, 6 Magma Cream, 3 Blue Ice, 1 Echo Shard |
+| Mk XIV Legion Command | 56 | 42 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
+| Mk XV Hulkbuster V2 | 62 | 48 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
+
+**Tests:** `StarkWorkbenchRawGameTests` (every Mark and piece from raw against an independent by-hand count, and every awkward moment).

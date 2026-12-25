@@ -123,9 +123,7 @@ public class IronManBlocksV01421GameTests implements FabricGameTest {
 		helper.assertTrue(helper.getLevel().getBlockState(abs).getValue(StarkFabricatorBlock.WORKING),
 				"fabricating (alloy recipe in the tray, Tony Stark at the bench) must set working=true");
 		helper.assertTrue(helper.getLevel().getBlockState(abs).getLightEmission() > 7, "a working fabricator glows brighter");
-		for (int i = 0; i < 3; i++) {
-			be.setItem(i, ItemStack.EMPTY);
-		}
+		be.cancel();
 		for (int t = 0; t < StarkFabricatorBlockEntity.WORKING_LINGER_TICKS - 1; t++) {
 			StarkFabricatorBlockEntity.serverTick(helper.getLevel(), abs, helper.getLevel().getBlockState(abs), be);
 		}

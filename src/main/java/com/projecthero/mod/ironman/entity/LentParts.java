@@ -61,7 +61,7 @@ public final class LentParts implements SuitFlight.Host {
 		Vec3 feet = wearer == null ? suit.position() : wearer.position();
 		float yaw = wearer == null ? suit.getYRot() : wearer.yBodyRot;
 		long seed = level.random.nextLong();
-		if (SuitFlight.sealedIn(to, feet, feet)) {
+		if (SuitFlight.sealedIn(to, feet, feet, suit.owner(level))) {
 			return null;
 		}
 		SuitFlight f = SuitFlight.burst(to, feet, yaw, feet, seed, Vec3.ZERO, false);
@@ -69,6 +69,9 @@ public final class LentParts implements SuitFlight.Host {
 			return null;
 		}
 		f.off(wearer);
+		if (suit.owner(level) != null) {
+			f.by(suit.owner(level)); // (theirs to break things with, whoever it goes to)
+		}
 		MicroRepeaterCall.State st = new MicroRepeaterCall.State(suit.suitId(), level.getGameTime(), seed,
 				wearer == null ? MicroRepeaterSchedule.KIND_LENT : MicroRepeaterSchedule.KIND_WORN, Optional.empty(), feet.x, feet.y, feet.z, yaw, 0,
 				MicroRepeaterSchedule.CALM, false, -1, MicroRepeaterCall.State.NONE);
@@ -134,6 +137,10 @@ public final class LentParts implements SuitFlight.Host {
 	}
 
 	/** Nothing gets through to them, or out of where it stood. */
+	boolean shutIn() {
+		return flight.shutIn();
+	}
+
 	boolean stuck() {
 		return flight.shutIn() || flight.waiting();
 	}

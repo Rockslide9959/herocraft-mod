@@ -55,6 +55,13 @@ public final class HeroConfig {
 	/** The most extra max health all owned mutations may add together (16 = 8 hearts). */
 	public double mutationMaxBonusHealth = 16.0;
 
+	// ---- names ----
+	/**
+	 * v0.18.11 (user: "wearing any super suit changes your name to that hero"): if false, everyone always goes by their own name
+	 * (suits, Miraculous, Ben 10 aliens and fusions). The server decides for all its players. See {@code HeroNames}.
+	 */
+	public boolean heroNames = true;
+
 	// ---- worldgen ----
 	/** Multiplier on structure spacing (>1 = rarer). Applied by the placement config where possible. */
 	public double structureRarityMultiplier = 1.0;

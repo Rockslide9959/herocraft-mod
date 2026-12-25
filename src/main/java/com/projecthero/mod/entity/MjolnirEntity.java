@@ -163,6 +163,20 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		return data != null && data.get(DATA_PINNED);
 	}
 
+	/** v0.18.11: where it is this tick on a way home that isn't the straight line ({@link com.projecthero.mod.hammer.HomeFlight}). */
+	private static final EntityDataAccessor<org.joml.Vector3f> DATA_GUIDE =
+			SynchedEntityData.defineId(MjolnirEntity.class, EntityDataSerializers.VECTOR3);
+	/** v0.18.11 (user: "it cant return to the player through blocks it must find an open path"). */
+	private final com.projecthero.mod.hammer.HomeFlight home = new com.projecthero.mod.hammer.HomeFlight(this);
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (DATA_GUIDE.equals(key) && home != null && level().isClientSide()) {
+			home.guide(this.entityData.get(DATA_GUIDE));
+		}
+	}
+
 	private static final String TAG_STATE = "ProjectHeroState";
 	private static final String TAG_TICKS_ALIVE = "ProjectHeroTicksAlive";
 	private static final String TAG_PICKUP_DELAY = "ProjectHeroPickupDelay";
@@ -211,13 +225,13 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		THROWN,
 		/** Just struck something; held in place for a beat before turning for home. */
 		IMPACT,
-		/** Flying home (impact, throw timeout, or the call keybind). Phases through terrain. */
+		/** Flying home (impact, throw timeout, or the call keybind). v0.18.11: along an open way, never through a block. */
 		RETURNING,
 		/** Lying in the world: dropped, ejected, or set down. Waits to be picked up or called. */
 		RESTING,
 		/** v0.13.4: "Hammer Volley" -- autonomously strikes nearby enemies in sequence for a fixed
 		 * duration, or orbits and re-strikes a single target if there is only one. Phases through
-		 * terrain like {@link #RETURNING}; ends early into {@link #RETURNING} if recalled. See
+		 * terrain (unlike {@link #RETURNING}); ends early into {@link #RETURNING} if recalled. See
 		 * {@link com.projecthero.mod.power.ThorPowers#hammerVolley}. */
 		VOLLEY;
 
@@ -304,6 +318,7 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		builder.define(DATA_VOLLEY_ORBITING, false);
 		builder.define(DATA_PINNED, false);
 		builder.define(DATA_CATCH_HAND, com.projecthero.mod.hammer.ThorWeaponHands.HAND_NONE);
+		builder.define(DATA_GUIDE, com.projecthero.mod.hammer.HomeFlight.NO_GUIDE);
 	}
 
 	/**
@@ -363,6 +378,38 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		entity.beginReturn();
 		entity.announceArrival = true;
 		return entity;
+	}
+
+	/** v0.18.11: one that flew the empty stretch as a {@link com.projecthero.mod.hammer.FarReturn} is in sight again. */
+	public static MjolnirEntity comingHome(Level level, Player owner, ItemStack stack, com.projecthero.mod.ironman.suit.flight.SoloFlight flight,
+			double speed, boolean announce, InteractionHand from) {
+		MjolnirEntity entity = createReturning(level, owner, stack, flight.pos());
+		entity.home.take(flight);
+		entity.returnSpeed = speed;
+		entity.announceArrival = announce;
+		entity.thrownFrom = from;
+		return entity;
+	}
+
+	/** v0.18.11: it can't get in to its owner (or out to them) and waits there. Server. */
+	public boolean waitingOutside() {
+		return getState() == State.RETURNING && home.waiting();
+	}
+
+	/** v0.18.11: called again while it waits: it lies down where it is, still theirs. */
+	public void leaveHere() {
+		settleAsResting();
+	}
+
+	/** v0.18.11: for the tests and trials. */
+	public com.projecthero.mod.hammer.HomeFlight homeFlight() {
+		return home;
+	}
+
+	/** v0.18.11: its way home may lead past a portal; it doesn't go in. */
+	@Override
+	public boolean canUsePortal(boolean allowPassengers) {
+		return getState() != State.RETURNING && super.canUsePortal(allowPassengers);
 	}
 
 	public void throwFromPlayer(Player player, Vec3 direction) {
@@ -475,12 +522,23 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		}
 
 		double errorSqr = this.distanceToSqr(x, y, z);
+		if (home.guided() && errorSqr < 8 * 8) {
+			return; // v0.18.11: it flies from guide to guide; a correction would pull it off the way
+		}
 		if (errorSqr < CORRECTION_TOLERANCE_SQR) {
 			this.correction = Vec3.ZERO;
 			this.correctionTicks = 0;
 			return;
 		}
 
+		if (getState() == State.RETURNING && (errorSqr > 16 * 16 || !home.clear(this.position(), new Vec3(x, y, z)))) {
+			this.correction = Vec3.ZERO; // v0.18.11: far behind, or something solid in between: there at once, never drawn through it
+			this.correctionTicks = 0;
+			this.home.clearGuide();
+			this.setPos(x, y, z);
+			this.setOldPosAndRot();
+			return;
+		}
 		this.correction = new Vec3(x, y, z).subtract(this.position());
 		this.correctionTicks = CORRECTION_TICKS;
 	}
@@ -520,6 +578,10 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 
 		State state = getState();
 
+		if (!level().isClientSide() && state != State.RESTING && state != State.RETURNING) {
+			home.outbound(resolveOwner(), state == State.VOLLEY); // v0.18.11: the owner's steps are its way back
+		}
+
 		if (state == State.RESTING) {
 			// See TickWatchdog's javadoc -- a permanent, silent-unless-anomalous timing guard around
 			// exactly the tick path a "the world sometimes completely freezes" report named (a
@@ -554,7 +616,13 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 					return;
 				}
 			}
-			case THROWN -> tickThrown();
+			case THROWN -> {
+				tickThrown();
+				if (atTheEdge(this)) { // v0.18.11: it would stop there, out of everyone's reach
+					beginReturn();
+					return;
+				}
+			}
 			default -> {
 			}
 		}
@@ -644,10 +712,29 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 							announceArrival)));
 		}
 		Vec3 target = catchTarget(owner);
+		if (level().isClientSide()) {
+			if (home.guided()) { // v0.18.11: round something, from guide to guide
+				Vec3 next = home.next();
+				if (next == null) {
+					return hold();
+				}
+				returnSpeed = Math.min(RETURN_SPEED_MAX, returnSpeed + RETURN_ACCELERATION);
+				this.setDeltaMovement(next.subtract(this.position()));
+				return true;
+			}
+		} else {
+			if (!home.look(owner, target)) {
+				this.entityData.set(DATA_GUIDE, this.position().toVector3f());
+				return hold();
+			}
+			if (home.direct()) {
+				target = home.flight().target();
+			}
+		}
 		Vec3 toTarget = target.subtract(this.position());
 		double distance = toTarget.length();
 
-		if (distance < RETURN_CATCH_DISTANCE) {
+		if (distance < RETURN_CATCH_DISTANCE && (level().isClientSide() || home.direct())) {
 			if (!level().isClientSide()) {
 				catchBy(owner);
 			}
@@ -656,7 +743,7 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 
 		returnSpeed = Math.min(RETURN_SPEED_MAX, returnSpeed + RETURN_ACCELERATION);
 		double speed = returnSpeed;
-		if (distance < RETURN_EASE_DISTANCE) {
+		if (distance < RETURN_EASE_DISTANCE && (level().isClientSide() || home.direct())) {
 			// Ease the last few blocks so the catch decelerates into the hand.
 			speed = Math.min(speed, Math.max(RETURN_SPEED_MIN * 0.6, distance * RETURN_EASE_FACTOR));
 		}
@@ -667,8 +754,48 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		// angle, or lying somewhere off to the side) it produced a wide, looping arc before the
 		// hammer even pointed at the player, which read as wrong, not smooth. Direct homing is what
 		// "just fly back to me" actually looks like.
-		this.setDeltaMovement(toTarget.scale(speed / distance));
+		if (level().isClientSide()) {
+			Vec3 step = toTarget.scale(speed / distance);
+			if (!home.clear(this.position(), this.position().add(step))) {
+				return hold(); // v0.18.11: the server's word on the way round is still coming
+			}
+			this.setDeltaMovement(step);
+			return true;
+		}
+		// v0.18.11: the server flies it, straight at the hand when that can be seen, else along the open way
+		Vec3 next = home.fly(owner, speed);
+		if (home.waiting()) {
+			returnSpeed = RETURN_SPEED_MIN;
+		}
+		if (owner instanceof net.minecraft.server.level.ServerPlayer sp && this.getItem().has(com.projecthero.mod.item.ModDataComponents.HAMMER_ID)
+				&& !((ServerLevel) level()).isPositionEntityTicking(net.minecraft.core.BlockPos.containing(next))) {
+			com.projecthero.mod.hammer.FarReturn.carryOn(sp, com.projecthero.mod.hammer.ThorWeapon.MJOLNIR, this.getItem(), home.flight(), returnSpeed,
+					announceArrival, thrownFrom);
+			this.discard();
+			return false;
+		}
+		this.entityData.set(DATA_GUIDE, home.direct() ? com.projecthero.mod.hammer.HomeFlight.NO_GUIDE : next.toVector3f());
+		Vec3 step = next.subtract(this.position());
+		if (step.lengthSqr() < 1.0E-6) {
+			return hold();
+		}
+		this.setDeltaMovement(step);
 		return true;
+	}
+
+	/** v0.18.11: it hangs where it is for this tick, facing the way it came. */
+	private boolean hold() {
+		this.setDeltaMovement(Vec3.ZERO);
+		this.setOldPosAndRot();
+		if (this.tickCount % 12 == 0 && level() instanceof ServerLevel serverLevel) {
+			serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY(), this.getZ(), 1, 0.15, 0.15, 0.15, 0.0);
+		}
+		return false;
+	}
+
+	/** Its next step would take it out of the land that is ticking. */
+	public static boolean atTheEdge(Entity e) {
+		return e.level() instanceof ServerLevel l && !l.isPositionEntityTicking(net.minecraft.core.BlockPos.containing(e.position().add(e.getDeltaMovement())));
 	}
 
 	private void tickThrown() {
@@ -874,10 +1001,14 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		if (getState() == State.RETURNING) {
 			return;
 		}
+		if (getState() == State.RESTING) { // seen to stay put until its first tick on the way: its land may not be ticking yet
+			this.entityData.set(DATA_GUIDE, this.position().toVector3f());
+		}
 		setState(State.RETURNING);
 		this.ticksAlive = 0;
 		this.impactTicks = 0;
 		this.returnSpeed = RETURN_SPEED_MIN;
+		this.home.begin();
 		this.hitDuringReturn.clear();
 		this.hasImpulse = true;
 	}
@@ -993,9 +1124,8 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		State state = getState();
 
 		if (state == State.RETURNING || state == State.VOLLEY) {
-			// Phases through terrain: flying home, or autonomously hunting volley targets, either way
-			// the hammer is unstoppable. Doing nothing here means the block hit is ignored and flight
-			// continues unimpeded.
+			// Hunting volley targets it phases through terrain. Flying home (v0.18.11) its steps are already
+			// checked against the blocks, so all that can be met here is a graze. Either way the hit is ignored.
 			//
 			// It also has to stay a no-op rather than "stop and re-home": ThrowableProjectile.tick()
 			// re-reads deltaMovement *after* onHitBlock, so zeroing the velocity while the homing
@@ -1120,6 +1250,7 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 		if (announceArrival) {
 			ThorFeedback.recallArrived(player);
 		}
+		this.home.end();
 		this.discard();
 	}
 
@@ -1165,6 +1296,10 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 	 */
 	private void settleAsResting(Vec3 velocity) {
 		setState(State.RESTING);
+		if (!level().isClientSide()) {
+			this.home.end();
+			this.entityData.set(DATA_GUIDE, com.projecthero.mod.hammer.HomeFlight.NO_GUIDE);
+		}
 		this.ticksAlive = 0;
 		this.impactTicks = 0;
 		this.pickupDelay = PICKUP_DELAY_TICKS;

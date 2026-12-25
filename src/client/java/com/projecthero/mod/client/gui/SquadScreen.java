@@ -113,7 +113,7 @@ public final class SquadScreen extends Screen {
 	}
 
 	/** v0.18.5: a card's Kick button this frame (drawn by hand, since the cards scroll under a scissor). */
-	private record KickBox(int x0, int y0, int x1, int y1, UUID id, String name) {
+	private record KickBox(int x0, int y0, int x1, int y1, UUID id, Component name) {
 		boolean contains(double x, double y) {
 			return x >= x0 && x < x1 && y >= y0 && y < y1;
 		}
@@ -153,7 +153,7 @@ public final class SquadScreen extends Screen {
 	private final List<KickBox> kickHitBoxes = new ArrayList<>();
 	/** v0.18.5: the member a "Kick <name>?" confirmation is open for, or null. */
 	private UUID confirmKickId;
-	private String confirmKickName = "";
+	private Component confirmKickName = Component.empty();
 	private FlatButton confirmYesButton;
 	private FlatButton confirmCancelButton;
 	private int confirmX;
@@ -314,7 +314,7 @@ public final class SquadScreen extends Screen {
 	// v0.18.5: kicking (leader only, offline members too)
 	// =====================================================================================================
 
-	private void openKickConfirm(UUID id, String name) {
+	private void openKickConfirm(UUID id, Component name) {
 		confirmKickId = id;
 		confirmKickName = name;
 		layout();
@@ -322,7 +322,7 @@ public final class SquadScreen extends Screen {
 
 	private void closeKickConfirm() {
 		confirmKickId = null;
-		confirmKickName = "";
+		confirmKickName = Component.empty();
 		layout();
 	}
 
@@ -362,7 +362,7 @@ public final class SquadScreen extends Screen {
 			}
 			if (!stillThere || !leading(squad)) {
 				confirmKickId = null;
-				confirmKickName = "";
+				confirmKickName = Component.empty();
 			}
 		}
 		boolean open = kickConfirmOpen();
@@ -603,15 +603,15 @@ public final class SquadScreen extends Screen {
 				if (kickable) {
 					int x1 = viewX + viewW - 6;
 					int y0 = y + (CARD_H - KICK_H) / 2;
-					KickBox box = new KickBox(x1 - (kickReserve(true) - 6), y0, x1, y0 + KICK_H, m.id(), m.name());
+					KickBox box = new KickBox(x1 - (kickReserve(true) - 6), y0, x1, y0 + KICK_H, m.id(), m.fullName());
 					boolean hot = hovered && box.contains(mouseX, mouseY);
 					renderKickButton(g, box, hot);
 					// only the part inside the scrolling view is clickable
 					kickHitBoxes.add(new KickBox(box.x0(), Math.max(box.y0(), viewY), box.x1(),
-							Math.min(box.y1(), viewY + viewH), m.id(), m.name()));
+							Math.min(box.y1(), viewY + viewH), m.id(), m.fullName()));
 					if (hot) {
 						tooltip = new ArrayList<>(TooltipWrap.wrap(this.font,
-								Component.translatable("screen.projecthero.squad.kick.tooltip", m.name())));
+								Component.translatable("screen.projecthero.squad.kick.tooltip", m.fullName())));
 						hovered = false;
 					}
 				}
@@ -657,7 +657,8 @@ public final class SquadScreen extends Screen {
 		} else {
 			int base = nameColor(m.name());
 			g.fillGradient(fx, fy, fx + FACE, fy + FACE, base, lerpColor(base, 0xFF000000, 0.45f));
-			String initial = m.name().isEmpty() ? "?" : m.name().substring(0, 1).toUpperCase(Locale.ROOT);
+			String shown = m.shownName().getString();
+			String initial = shown.isEmpty() ? "?" : shown.substring(0, 1).toUpperCase(Locale.ROOT);
 			g.drawCenteredString(this.font, initial, fx + FACE / 2, fy + (FACE - 8) / 2, TEXT_BRIGHT);
 		}
 		if (!online) {
@@ -679,7 +680,7 @@ public final class SquadScreen extends Screen {
 		int tx = fx + FACE + 8;
 		int colRight = rx - rightW - 6;
 		int nameColor = !online ? OFFLINE : (self ? TEXT_BRIGHT : TEXT);
-		MutableComponent name = Component.literal(m.name());
+		MutableComponent name = m.shownName().copy(); // v0.18.11: the hero they are dressed as
 		if (self) {
 			name.withStyle(ChatFormatting.BOLD);
 		}
@@ -781,7 +782,7 @@ public final class SquadScreen extends Screen {
 
 	private List<Component> cardTooltip(SquadInfoPayload.Member m) {
 		List<Component> lines = new ArrayList<>();
-		MutableComponent title = Component.literal(m.name()).withStyle(ChatFormatting.BOLD);
+		MutableComponent title = m.fullName().copy().withStyle(ChatFormatting.BOLD);
 		if (m.leader()) {
 			title.append(Component.literal("  ")).append(Component.translatable("screen.projecthero.squad.role.leader")
 					.withStyle(s -> s.withColor(GOLD & 0xFFFFFF).withBold(false)));
