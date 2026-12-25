@@ -3,19 +3,18 @@ package com.projecthero.mod.greenlantern;
 import com.projecthero.mod.greenlantern.data.GreenLanternState;
 import com.projecthero.mod.greenlantern.item.GreenLanternSuitArmor;
 
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 
-import org.joml.Vector3f;
 
 /**
- * Suit Up / Suit Down (H since v0.15.15, V before; tap). 0.8s animation, 10 charge on activation (v0.11.5, was 100), plus 1
+ * <b>v0.18.11 (user: "make the ring glow first and then the suit spreads out onto the player starting from the ring"): the whole
+ * change now runs on {@link GreenLanternSuitClock} -- the ring charges alone, then the suit pours out of it along the body, the mask
+ * last. This class keeps the state and plays the sounds; the client draws it. The notes below are its history.</b>
+ *
+ * <p>Suit Up / Suit Down (H since v0.15.15, V before; tap). 0.8s animation, 10 charge on activation (v0.11.5, was 100), plus 1
  * charge every 5 seconds while worn (ticked in {@code GreenLanternAbilityManager#serverTick}) -- the
  * suit is no longer free to keep on. A 0.25s debounce stops a double-tap from immediately reversing the
  * animation, and suit-down is refused while battery-recharging (Phase 4).
@@ -35,11 +34,7 @@ import org.joml.Vector3f;
  * ({@link GreenLanternSuitStyle}), picked on N ({@link #selectStyle}).
  */
 public final class GreenLanternSuit {
-	/** Lantern-Corps green, matching every other hard-light effect's dust colour in this power. */
-	private static final ParticleOptions SUIT_DUST = new DustParticleOptions(new Vector3f(0.45f, 1.0f, 0.6f), 0.55f);
-	/** v0.15.15: the bright burst at the ring while the suit pours out of it. */
-	private static final ParticleOptions RING_FLARE = new DustParticleOptions(new Vector3f(0.75f, 1.0f, 0.8f), 0.9f);
-	private static final int RING_POINTS = 8;
+	/** v0.18.11: the few sparks thrown off the ring as the light bursts out of it (the client draws everything else). */
 
 	private GreenLanternSuit() {
 	}
@@ -112,21 +107,38 @@ public final class GreenLanternSuit {
 					Component.translatable(style.nameKey())), true);
 			return false;
 		}
+		// v0.18.11: the suit alone changes; the mask and the greens stay as they are
+		return applyLook(player, s.look().withSuit(ordinal));
+	}
+
+	/**
+	 * v0.18.11, the Customize tab's Apply: stores the whole look (brought back to real choices first) and, if the suit is on and
+	 * settled, pours the new one over the old out of the ring -- once, free of charge, the armour staying on throughout. Returns
+	 * whether anything changed.
+	 */
+	public static boolean applyLook(ServerPlayer player, GreenLanternLook wanted) {
+		if (!GreenLanternAbilityManager.hasContext(player)) {
+			return false;
+		}
+		GreenLanternState s = GreenLantern.state(player);
+		GreenLanternLook before = s.look();
+		GreenLanternLook look = wanted.sane();
+		if (look.equals(before)) {
+			return false;
+		}
 		GreenLanternState c = s.copy();
-		c.suitStyle = ordinal;
-		boolean reform = c.suited && c.suitAnimDir == GreenLanternState.SUIT_IDLE;
+		c.suitStyle = look.suit();
+		c.custom = look.equals(GreenLanternLook.own(look.suit())) ? null : look;
+		boolean reform = c.suited && c.suitAnimDir == GreenLanternState.SUIT_IDLE && look.drawKey() != before.drawKey();
 		if (reform) {
 			c.suitAnimDir = GreenLanternState.SUIT_SUITING_UP;
 			c.suitAnimStartTick = player.level().getGameTime();
+			c.lookBefore = before;
 		}
 		GreenLantern.save(player, c);
-		if (reform) {
-			player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE,
-					SoundSource.PLAYERS, 0.5f, 1.6f);
-		}
 		player.displayClientMessage(Component.translatable(reform
 				? "message.projecthero.green_lantern.suit_style_reform" : "message.projecthero.green_lantern.suit_style_set",
-				Component.translatable(style.nameKey())), true);
+				Component.translatable(look.suitStyle().nameKey())), true);
 		return true;
 	}
 
@@ -147,12 +159,9 @@ public final class GreenLanternSuit {
 	private static void beginTransition(ServerPlayer player, int dir) {
 		GreenLanternState c = GreenLantern.state(player).copy();
 		c.suitAnimDir = dir;
+		c.lookBefore = null;
 		c.suitAnimStartTick = player.level().getGameTime();
 		GreenLantern.save(player, c);
-		ServerLevel level = player.serverLevel();
-		level.playSound(null, player.getX(), player.getY(), player.getZ(),
-				dir == GreenLanternState.SUIT_SUITING_UP ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE,
-				SoundSource.PLAYERS, 0.5f, 1.6f);
 	}
 
 	/** Per-player server tick -- progresses the suit-up/suit-down animation. */
@@ -162,9 +171,7 @@ public final class GreenLanternSuit {
 			return;
 		}
 		long elapsed = player.level().getGameTime() - s.suitAnimStartTick;
-		if (elapsed % 2 == 0) {
-			emitSuitRing(player, s.suitAnimDir, elapsed); // v0.13.21: every other tick, finer dust -- it used to bury the sweep
-		}
+		beat(player, s.suitAnimDir, (int) elapsed);
 		if (elapsed < GreenLanternConfig.SUIT_UP_TICKS) {
 			return;
 		}
@@ -172,6 +179,7 @@ public final class GreenLanternSuit {
 		GreenLanternState c = s.copy();
 		c.suited = suitingUp;
 		c.suitAnimDir = GreenLanternState.SUIT_IDLE;
+		c.lookBefore = null;
 		GreenLantern.save(player, c);
 		if (suitingUp) {
 			GreenLanternSuitArmor.reequipMissing(player);
@@ -188,61 +196,34 @@ public final class GreenLanternSuit {
 				? "message.projecthero.green_lantern.suited_up" : "message.projecthero.green_lantern.suited_down"), true);
 	}
 
-	/**
-	 * A ring of green particles riding the leading edge of the suit's pixel-row sweep, so the hard-light suit reads
-	 * as materialising/dissolving along the body rather than just popping on. v0.13.21: shoulders -> feet on suit-up,
-	 * feet -> shoulders on suit-down, matching the client-side reveal (it used to climb feet -> head on suit-up).
-	 */
-	private static void emitSuitRing(ServerPlayer player, int dir, long elapsed) {
-		// v0.15.15: the suit pours out of the ring (and back into it) -- the ring flares, and a scatter of light rides the
-		// sweep's front as it spreads over the body from the ring hand (GreenLanternSuitReveal draws the same front)
-		float progress = Mth.clamp(elapsed / (float) GreenLanternConfig.SUIT_UP_TICKS, 0f, 1f);
-		float coverage = dir == GreenLanternState.SUIT_SUITING_UP ? progress : 1f - progress;
-		ServerLevel level = player.serverLevel();
-		net.minecraft.world.phys.Vec3 ring = ringHand(player);
-		// not to the Lantern themself: in first person the raised ring is right in front of the camera and the dust
-		// buried the view (they see the ring blaze on their own hand instead)
-		send(level, player, RING_FLARE, ring.x, ring.y, ring.z, 3, 0.05);
-		// the farthest point of the suit from the raised ring is about 1.9 blocks away (the far foot)
-		double front = coverage * 1.9;
-		net.minecraft.util.RandomSource r = player.getRandom();
-		int placed = 0;
-		for (int tries = 0; tries < 60 && placed < RING_POINTS; tries++) {
-			double x = player.getX() + (r.nextDouble() - 0.5) * player.getBbWidth() * 1.1;
-			double y = player.getY() + r.nextDouble() * player.getBbHeight() * (24.5 / 32.0 + 0.2);
-			double z = player.getZ() + (r.nextDouble() - 0.5) * player.getBbWidth() * 1.1;
-			double d = ring.distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
-			if (Math.abs(d - front) < 0.18) {
-				send(level, player, SUIT_DUST, x, y, z, 1, 0.0);
-				placed++;
-			}
+	/** What is heard (and the few sparks thrown) {@code tick} ticks into a change; a suit-down hits the same marks backwards. */
+	private static void beat(ServerPlayer player, int dir, int tick) {
+		boolean up = dir == GreenLanternState.SUIT_SUITING_UP;
+		int t = up ? tick : GreenLanternSuitClock.LENGTH - tick;
+		int charge = GreenLanternSuitClock.START, done = GreenLanternSuitClock.DONE;
+		if (t >= GreenLanternSuitClock.GLOW && t < charge && t % 3 == 0) {
+			// the ring's hum, a step higher (going down: lower) every beat
+			sound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.35f + 0.35f * t / charge, 0.6f + 0.9f * t / charge);
+		}
+		if (tick == 0) {
+			sound(player, up ? SoundEvents.BEACON_AMBIENT : SoundEvents.AMETHYST_BLOCK_CHIME, 0.9f, up ? 1.7f : 0.8f);
+		}
+		if (t == charge) {
+			sound(player, up ? SoundEvents.BEACON_POWER_SELECT : SoundEvents.BEACON_DEACTIVATE, 0.55f, up ? 1.5f : 1.8f);
+		}
+		if (t > charge && t < done && (t - charge) % 6 == 3) {
+			// the pour: running water, bright and quiet
+			sound(player, SoundEvents.AMETHYST_CLUSTER_STEP, 0.5f, 0.75f + 0.5f * (t - charge) / (done - charge));
+			sound(player, SoundEvents.BUCKET_EMPTY, 0.16f, 1.5f + 0.3f * (t - charge) / (done - charge));
+		}
+		if (up && t == done) {
+			sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.35f);
+			sound(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.35f, 1.5f);
 		}
 	}
 
-	private static void send(ServerLevel level, ServerPlayer owner, ParticleOptions particle, double x, double y, double z, int count,
-			double spread) {
-		for (ServerPlayer viewer : level.players()) {
-			if (viewer != owner) {
-				level.sendParticles(viewer, particle, false, x, y, z, count, spread, spread, spread, 0.0);
-			}
-		}
+	private static void sound(ServerPlayer player, net.minecraft.sounds.SoundEvent event, float volume, float pitch) {
+		player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), event, SoundSource.PLAYERS, volume, pitch);
 	}
 
-	/**
-	 * Where the ring is while the suit forms: the right fist raised out in front ({@code GreenLanternPose}'s suit-up pose),
-	 * worked out from the body's facing -- right shoulder, then most of an arm's length forward and a little up.
-	 */
-	public static net.minecraft.world.phys.Vec3 ringHand(ServerPlayer player) {
-		double yaw = Math.toRadians(player.yBodyRot);
-		double fx = -Math.sin(yaw);
-		double fz = Math.cos(yaw);
-		// the player's right is (-fz, fx) rotated: right = (-cos, -sin)
-		double rx = -Math.cos(yaw);
-		double rz = -Math.sin(yaw);
-		double scale = player.getBbHeight() / 1.8;
-		return new net.minecraft.world.phys.Vec3(
-				player.getX() + (fx * 0.58 + rx * 0.3) * scale,
-				player.getY() + 1.47 * scale,
-				player.getZ() + (fz * 0.58 + rz * 0.3) * scale);
-	}
 }

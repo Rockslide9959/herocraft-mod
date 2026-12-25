@@ -62,7 +62,7 @@ public final class GreenLanternOutline {
 	 */
 	public static void render(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
 			float strength, float boost, boolean forceWide) {
-		if (player.isInvisible() || strength <= 0.01f) {
+		if (player.isInvisible() || strength <= 0.01f || GreenLanternSuitReveal.preview != null) { // the suit screen shows the suit alone
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -113,8 +113,8 @@ public final class GreenLanternOutline {
 			return 0f;
 		}
 		if (stack.getItem() instanceof GreenLanternArmorItem) {
-			var st = player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_STATE, null);
-			boolean defaultRig = st == null || GreenLanternSuitStyle.byOrdinal(st.suitStyle) == GreenLanternSuitStyle.DEFAULT;
+			GreenLanternSuitStyle style = GreenLanternSuitReveal.style(player);
+			boolean defaultRig = style == null || style == GreenLanternSuitStyle.DEFAULT;
 			return slot == EquipmentSlot.HEAD ? (defaultRig ? 0.8f : 0.62f) : (defaultRig ? 0.55f : 0.3f);
 		}
 		return slot == EquipmentSlot.LEGS ? 0.5f : 1.0f;

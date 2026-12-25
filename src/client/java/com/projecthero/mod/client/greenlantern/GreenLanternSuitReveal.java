@@ -1,33 +1,28 @@
 package com.projecthero.mod.client.greenlantern;
 
-import com.projecthero.mod.armor.ArmorVisualDefinition;
-import com.projecthero.mod.armor.SuperheroArmorVisuals;
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.greenlantern.GreenLanternConfig;
-import com.projecthero.mod.greenlantern.GreenLanternSuitStyle;
+import com.projecthero.mod.greenlantern.GreenLanternLook;
+import com.projecthero.mod.greenlantern.GreenLanternSuitClock;
 import com.projecthero.mod.greenlantern.data.GreenLanternState;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.13.21: how much of the Green Lantern suit is on right now, read off the synced suit clock
- * ({@link GreenLanternState#suitAnimStartTick} / {@code suitAnimDir}), so every viewer sees the same texels: 0 -> 1 over a
- * suit-up (the pieces are worn from its first tick), 1 -> 0 over a suit-down, 1 while suited. Worn but neither suited nor
- * animating (the instant between the server swapping the equipment and the state reaching this client) counts as 0, so
+ * v0.13.21: what of the Green Lantern suit is on right now, read off the synced suit clock
+ * ({@link GreenLanternState#suitAnimStartTick} / {@code suitAnimDir}), so every viewer sees the same thing. Worn but neither suited
+ * nor animating (the instant between the server swapping the equipment and the state reaching this client) counts as not on, so
  * the suit never flashes fully on.
  *
- * <p>v0.15.15, explicit user request: the suit no longer sweeps from the chest down -- it spreads outward from the Power
- * Ring on the right hand ({@code ArmorSweepReveal.Sweep#radialVia}: up the ring arm to the shoulder first, then out over the
- * body and head), behind a white-green edge; suit-down plays it backwards, the suit receding into the ring. The suit drawn
- * is the wearer's chosen {@link GreenLanternSuitStyle} (N); every style shares the geometry, so the same sweep serves all.
- * {@link #ringGlow} is how hard the ring blazes while the suit forms.
- *
- * <p>v0.15.18 (user: "the suit has to build outwards onto the body starting from the ring"): the straight-line sweep is
- * replaced by {@link GreenLanternSuitBuild} -- a per-texel wave measured ALONG the body from the ring finger (up the ring
- * arm, across the chest, down the legs, up over the head and down the other arm) behind a white-green forming edge.
+ * <p>v0.18.11 (user: the ring glows first, then the suit spreads from it): everything runs on {@link GreenLanternSuitClock} --
+ * {@link #clock} is its tick, running backwards for a suit-down -- and the suit is drawn from the wearer's whole
+ * {@link GreenLanternLook} (suit, mask, greens). Changing look while suited pours the new one over the old
+ * ({@link GreenLanternState#lookBefore}).
  */
 public final class GreenLanternSuitReveal {
+	/** Set only while the suit screen draws its preview: the local player wears this look, fully on, whatever is on for real. */
+	public static GreenLanternLook preview;
+
 	private GreenLanternSuitReveal() {
 	}
 
@@ -35,61 +30,56 @@ public final class GreenLanternSuitReveal {
 		return player.getAttachedOrElse(ModAttachments.GREEN_LANTERN_STATE, null);
 	}
 
-	public static float progress(Player player, float partialTick) {
+	/** The suit {@code player} is drawn in (its rig and its bare hands follow it), or null without a state. */
+	public static com.projecthero.mod.greenlantern.GreenLanternSuitStyle style(Player player) {
+		if (preview != null) {
+			return preview.suitStyle();
+		}
+		GreenLanternState s = state(player);
+		return s == null ? null : com.projecthero.mod.greenlantern.GreenLanternSuitStyle.byOrdinal(s.suitStyle);
+	}
+
+	/** Is the suit forming, leaving or changing on {@code player}? */
+	public static boolean changing(Player player) {
+		GreenLanternState s = state(player);
+		return preview == null && s != null && s.hasPower && s.suitAnimDir != GreenLanternState.SUIT_IDLE && player.level() != null;
+	}
+
+	/** The suit clock's tick (0 = nothing on, {@link GreenLanternSuitClock#LENGTH} = fully on). */
+	public static float clock(Player player, float partialTick) {
 		GreenLanternState s = state(player);
 		if (s == null || !s.hasPower) {
-			return 1.0f;
+			return GreenLanternSuitClock.LENGTH;
 		}
-		float elapsed = player.level().getGameTime() - s.suitAnimStartTick + partialTick;
-		if (s.suitAnimDir == GreenLanternState.SUIT_SUITING_UP) {
-			// fully on a couple of ticks before the clock ends, so the last texels land as the server finishes
-			return clamp(elapsed / (GreenLanternConfig.SUIT_UP_TICKS - 2.0f));
+		if (s.suitAnimDir == GreenLanternState.SUIT_IDLE || player.level() == null) {
+			return s.suited ? GreenLanternSuitClock.LENGTH : 0f;
 		}
-		if (s.suitAnimDir == GreenLanternState.SUIT_SUITING_DOWN) {
-			return clamp(1.0f - elapsed / (GreenLanternConfig.SUIT_UP_TICKS - 2.0f));
-		}
-		return s.suited ? 1.0f : 0.0f;
+		float t = Math.max(0f, Math.min(GreenLanternSuitClock.LENGTH, player.level().getGameTime() - s.suitAnimStartTick + partialTick));
+		return s.suitAnimDir == GreenLanternState.SUIT_SUITING_UP ? t : GreenLanternSuitClock.LENGTH - t;
 	}
 
-	/**
-	 * 0..1: how brightly the ring blazes for the suit -- ramps up over the first few ticks of a suit-up / suit-down, stays
-	 * lit while the suit pours out of (or back into) it, and fades over the last few. 0 outside a transition.
-	 */
+	/** How brightly the ring burns for the suit (0 outside a change, about 1 at its peak). */
 	public static float ringGlow(Player player, float partialTick) {
-		GreenLanternState s = state(player);
-		if (s == null || !s.hasPower || s.suitAnimDir == GreenLanternState.SUIT_IDLE || player.level() == null) {
-			return 0f;
-		}
-		float t = player.level().getGameTime() - s.suitAnimStartTick + partialTick;
-		float len = GreenLanternConfig.SUIT_UP_TICKS;
-		if (t < 0f || t > len) {
-			return 0f;
-		}
-		return clamp(Math.min(t / 3f, (len - t) / 5f));
+		return changing(player) ? GreenLanternSuitClock.ring(clock(player, partialTick)) : 0f;
 	}
 
-	/** The wearer's chosen suit texture (the default suit when none is chosen). */
-	public static ResourceLocation styleTexture(Player player, ResourceLocation fallback) {
-		GreenLanternState s = state(player);
-		if (s == null) {
-			return fallback;
-		}
-		GreenLanternSuitStyle style = GreenLanternSuitStyle.byOrdinal(s.suitStyle);
-		return style == GreenLanternSuitStyle.DEFAULT ? fallback : style.texture();
-	}
-
-	/** The suit texture to draw on {@code player} right now: their chosen style, built on / off from the ring outside a settled suit. */
+	/** The suit texture to draw on {@code player} right now; {@code base} for anyone without the power. */
 	public static ResourceLocation texture(Player player, ResourceLocation base, float partialTick) {
-		ResourceLocation tex = styleTexture(player, base);
-		float p = progress(player, partialTick);
-		if (p >= 1.0f) {
-			return tex;
+		GreenLanternState s = state(player);
+		if (preview != null) {
+			return GreenLanternSuitTextures.texture(preview);
 		}
-		ArmorVisualDefinition def = SuperheroArmorVisuals.get("green_lantern");
-		return def == null ? tex : GreenLanternSuitBuild.texture(def.geometry(), tex, p);
+		if (s == null || !s.hasPower) {
+			return base;
+		}
+		float t = clock(player, partialTick);
+		return t >= GreenLanternSuitClock.LENGTH ? GreenLanternSuitTextures.texture(s.look())
+				: GreenLanternSuitBuild.suit(player.getUUID(), s.look(), s.lookBefore, t);
 	}
 
-	private static float clamp(float v) {
-		return Math.max(0.0f, Math.min(1.0f, v));
+	/** The light on the forming mask, or null. */
+	static ResourceLocation maskLight(Player player, float partialTick) {
+		GreenLanternState s = state(player);
+		return s == null ? null : GreenLanternSuitBuild.maskLight(player.getUUID(), s.look(), s.lookBefore, clock(player, partialTick));
 	}
 }

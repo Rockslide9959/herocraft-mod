@@ -1670,7 +1670,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			if (!only.contains(gear ? "geared" : "plain")) {
 				continue;
 			}
-			String[] angles = slowOnly ? new String[] { "slow" } : new String[] { "eyes", "owner", "friend", "wide", "close" };
+			String[] angles = slowOnly ? new String[] { "slow" } : only.contains("wideonly") ? new String[] { "wide" } : new String[] { "eyes", "owner", "friend", "wide", "close" };
 			for (String a : angles) {
 				boolean fp = a.equals("eyes");
 				at(t, () -> server(mc, p -> {
@@ -1680,7 +1680,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						mock = mockPlayer(p.server, p.serverLevel());
 						squadUp(p, mock);
 					}
-					ready(p, suit, 9, 5);
+					ready(p, suit, slowOnly && gear ? 4.6 : 9, slowOnly && gear ? -1.4 : 5);
 					go(p, 0, 0, 180f, 6f);
 					Vec3 f = g(p.serverLevel(), 0, -2.6);
 					mock.moveTo(f.x, f.y, f.z, 20f, 0f);
@@ -1691,7 +1691,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				Vec3[] c = switch (a) {
 					case "owner" -> new Vec3[] { b(-1.3, 2.1, 2.6), b(0.3, 1.1, -2.6) };
 					case "friend" -> new Vec3[] { b(1.7, 1.9, -5.4), b(-0.1, 1.1, -0.6) };
-					case "wide" -> new Vec3[] { b(-7.0, 2.3, -1.4), b(0.8, 1.2, -1.0) };
+					case "wide" -> gear ? new Vec3[] { b(9.5, 3.2, -6.5), b(3.6, 1.6, 0.9) } : new Vec3[] { b(-7.0, 2.3, -1.4), b(0.8, 1.2, -1.0) };
 					default -> new Vec3[] { b(1.6, 1.6, -0.6), b(-0.1, 1.05, -2.6) };
 				};
 				String tag = (gear ? "geared_" : "plain_") + a;
@@ -1699,12 +1699,12 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				sneakClick(mc, t + 26);
 				if (slowOnly) {
 					at(t + (gear ? 24 : 38), () -> cmd(mc, "tick rate " + slowRate));
-					begin(mc, t + (gear ? 26 : 40), tag + "_on", false, () -> gear ? new Vec3[] { b(3.6, 1.8, 0.4), b(0.6, 1.0, -2.2) } : c);
+					begin(mc, t + (gear ? 26 : 40), tag + "_on", false, () -> gear ? new Vec3[] { b(2.7, 1.9, 2.4), b(2.0, 1.2, -2.2) } : c);
 					cut(mc, t + 118 + y, "slow on");
 					at(t + 119 + y, () -> cmd(mc, "tick rate 20"));
 					sneakClick(mc, t + 140 + y);
 					at(t + (gear ? 210 : 147), () -> cmd(mc, "tick rate " + slowRate));
-					begin(mc, t + (gear ? 212 : 148), tag + "_off", false, () -> new Vec3[] { b(2.8, 1.7, -0.9), b(0.2, 1.0, -2.8) });
+					begin(mc, t + (gear ? 212 : 148), tag + "_off", false, () -> gear ? new Vec3[] { b(2.7, 1.9, 2.4), b(2.0, 1.2, -2.2) } : new Vec3[] { b(2.8, 1.7, -0.9), b(0.2, 1.0, -2.8) });
 					cut(mc, t + (gear ? 330 : 212), "slow off");
 					at(t + (gear ? 331 : 213), () -> cmd(mc, "tick rate 20"));
 					t += gear ? 350 : 230;

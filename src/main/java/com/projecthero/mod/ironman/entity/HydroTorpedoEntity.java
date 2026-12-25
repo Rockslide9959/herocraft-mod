@@ -226,7 +226,7 @@ public class HydroTorpedoEntity extends IronManMissileEntity {
 	}
 
 	/** Underwater the holes the blast leaves fill back with water (top down, so each fill feeds the one under it). */
-	private static void refill(ServerLevel level, List<BlockPos> blown) {
+	static void refill(ServerLevel level, List<BlockPos> blown) {
 		List<BlockPos> holes = new ArrayList<>(blown);
 		holes.sort((a, b) -> Integer.compare(b.getY(), a.getY()));
 		for (BlockPos pos : holes) {

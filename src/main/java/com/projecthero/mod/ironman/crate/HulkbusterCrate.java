@@ -43,12 +43,10 @@ import net.minecraft.world.phys.Vec3;
  * to a Suit Platform when its Uplink is put into one. See {@code docs/HULKBUSTER_V0167.md}.
  *
  * <ul>
- *   <li><b>C</b> (no suit on, an Uplink whose suit is in orbit): the crate drops where you look, 5..40 blocks out, onto
- *       open ground under open sky, where you may build ({@link #call}). With the suit already down it is recalled.</li>
- *   <li><b>C</b> again with the suit still standing in the crate: it shuts and lifts back off ({@link #recall}).</li>
- *   <li><b>Walk into its open back / right-click it</b>: the Sentry Mode step-in closes it round you.</li>
- *   <li><b>Hold Shift+C</b> in the Hulkbuster: the crate comes down round you, you step out, it folds shut and lifts off
- *       ({@link #fold}, reached through {@code PortableDeploy.fold}).</li>
+ *   <li><b>Right-click the Uplink</b>, suit in orbit: the workshop pod builds it round you, on the ground or in the air ({@link #buildInAir}).</li>
+ *   <li><b>Sneak + right-click</b> on the ground: a pod sets the suit down standing where you look ({@link #deliverTo}).</li>
+ *   <li><b>Right-click it in the suit</b>: the pod comes back and takes it off you, up to orbit ({@link #fold}).</li>
+ *   <li><b>Right-click it with the suit standing somewhere</b>: it is recalled to orbit ({@link #recall}).</li>
  * </ul>
  */
 public final class HulkbusterCrate {
@@ -76,9 +74,9 @@ public final class HulkbusterCrate {
 		FOLDING.remove(player);
 	}
 
-	/** Is a fold crate coming down round {@code player} (they are held still, nothing fires)? */
+	/** Is {@code player} held still while a pod (or an old save's fold crate) puts the suit on or takes it away (nothing fires)? */
 	public static boolean folding(ServerPlayer player) {
-		return FOLDING.contains(player.getUUID());
+		return FOLDING.contains(player.getUUID()) || com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player);
 	}
 
 	/** {@code player}'s crate in their level, or null. */
@@ -302,14 +300,18 @@ public final class HulkbusterCrate {
 	}
 
 	/**
-	 * v0.16.7 (user): the Uplink used (right-click or C). It is <b>not</b> used up. Suit in orbit: on the ground the drop
-	 * crate falls where you look, in the air the pod builds it round you. Suit already down: it is recalled to orbit.
+	 * v0.16.7 (user): the Uplink used (right-click). It is <b>not</b> used up. v0.18.11: suit in orbit -- the workshop pod comes and
+	 * builds it on, on the ground and in the air; Sneak + use on the ground still has the pod set it down standing where you look.
+	 * Suit on you: the pod comes back for it ({@link #fold}). Suit already down: it is recalled to orbit.
 	 */
 	public static boolean use(ServerPlayer player, ItemStack key, boolean airborne) {
 		if (!TonyStark.hasPower(player) || IronManSuitUpManager.inTransition(player)) {
 			return false;
 		}
 		if (com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(player)) {
+			if (IronManArmor.wearingFullSuit(player, SUIT_ID)) {
+				return fold(player);
+			}
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.portable_fold_hint").withStyle(ChatFormatting.GRAY), true);
 			return false;
 		}
@@ -323,25 +325,20 @@ public final class HulkbusterCrate {
 		if (!slot.inOrbit) {
 			return recallDown(player, slot);
 		}
-		// v0.17.7 (user: "make the hulkbusters suit calling work similar to the micro-repeater calling animation"): on the ground
-		// too, the Veronica pod comes and the suit flies onto you in 12 parts (the drop crate is no longer the call)
-		if (airborne || com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS) {
+		if (airborne || !player.isShiftKeyDown()) {
+			if (!airborne && isProtected(player.serverLevel(), player, player.position())) {
+				refuse(player, "protected");
+				return false;
+			}
 			return buildInAir(player, slot);
 		}
+		// v0.17.7 (user): the pod lands where you look (else just in front of you), opens and reveals the standing suit
 		Vec3 ground = aim(player);
-		if (com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY) {
-			// v0.17.7 (user): on the ground the pod lands (where you look, else just in front of you), opens and reveals the suit
-			if (ground == null) {
-				Vec3 f = Vec3.directionFromRotation(0f, player.getYRot()).scale(3.5);
-				ground = player.position().add(f.x, 0, f.z);
-			}
-			return deliverTo(player, slot, ground);
-		}
 		if (ground == null) {
-			refuse(player, "look_at_ground");
-			return false;
+			Vec3 f = Vec3.directionFromRotation(0f, player.getYRot()).scale(3.5);
+			ground = player.position().add(f.x, 0, f.z);
 		}
-		return callTo(player, slot, ground);
+		return deliverTo(player, slot, ground);
 	}
 
 	/**
@@ -416,7 +413,7 @@ public final class HulkbusterCrate {
 		return true;
 	}
 
-	/** v0.16.7 (user) Veronica: the Uplink used in the air (public for the gametests): the pod builds the suit round you. */
+	/** The Uplink {@code player} carries calls the pod that builds the suit round them, wherever they are (public for the gametests). */
 	public static boolean buildInAir(ServerPlayer player) {
 		int idx = findKey(player);
 		HulkbusterOrbit.Slot slot = idx < 0 ? null : resolve(player, player.getInventory().items.get(idx));
@@ -430,8 +427,8 @@ public final class HulkbusterCrate {
 	}
 
 	/**
-	 * v0.16.7 (user) Veronica: no crate -- a pod comes in above and behind {@code player} and the Hulkbuster builds itself
-	 * round them ({@code HulkbusterPodEntity#callBuild}), over whatever they wear. The Uplink stays.
+	 * The workshop pod comes in behind {@code player} and builds the Hulkbuster round them ({@code HulkbusterPodEntity#callBuild}), over
+	 * whatever they wear. The Uplink stays.
 	 */
 	static boolean buildInAir(ServerPlayer player, HulkbusterOrbit.Slot slot) {
 		if (!TonyStark.hasPower(player) || com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(player)
@@ -559,8 +556,7 @@ public final class HulkbusterCrate {
 	 * open sky (centre and corners), with room for the closed crate.
 	 */
 	static String landingProblem(ServerLevel level, ServerPlayer player, Vec3 ground, boolean room) {
-		BlockPos pos = BlockPos.containing(ground);
-		if (!player.mayBuild() || !level.mayInteract(player, pos) || !level.getWorldBorder().isWithinBounds(pos)) {
+		if (isProtected(level, player, ground)) {
 			return "protected";
 		}
 		int top = (int) Math.ceil(ground.y - 1.0e-3);
@@ -579,6 +575,11 @@ public final class HulkbusterCrate {
 		return null;
 	}
 
+	private static boolean isProtected(ServerLevel level, ServerPlayer player, Vec3 ground) {
+		BlockPos pos = BlockPos.containing(ground);
+		return !player.mayBuild() || !level.mayInteract(player, pos) || !level.getWorldBorder().isWithinBounds(pos);
+	}
+
 	private static void refuse(ServerPlayer player, String key) {
 		player.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_crate." + key).withStyle(ChatFormatting.RED), true);
 	}
@@ -586,8 +587,8 @@ public final class HulkbusterCrate {
 	// ======================================================================== Shift+C: fold
 
 	/**
-	 * Hold Shift+C in the full Hulkbuster: the crate comes down round you, you step out, it folds shut and lifts off with
-	 * the suit. False (with a reason) if it cannot.
+	 * v0.18.11: the Uplink used in the full Hulkbuster -- the workshop pod comes back, takes the suit off you and carries it up to orbit.
+	 * False (with a reason) if it cannot.
 	 */
 	public static boolean fold(ServerPlayer player) {
 		if (!IronManArmor.wearingFullSuit(player, SUIT_ID) || IronManSuitUpManager.inTransition(player) || folding(player)) {
@@ -603,18 +604,11 @@ public final class HulkbusterCrate {
 			return false;
 		}
 		ServerLevel level = player.serverLevel();
-		String problem = landingProblem(level, player, player.position(), false);
-		if (problem != null) {
-			refuse(player, problem);
+		if (isProtected(level, player, player.position())) {
+			refuse(player, "protected");
 			return false;
 		}
-		FOLDING.add(player.getUUID());
-		IronManSuitPlatformBlockEntity.setFrozen(player, true);
-		float h = Math.max(10f, Math.min(FOLD_HEIGHT, level.getMaxBuildHeight() - (float) player.getY() - 6f));
-		HulkbusterCrateEntity.foldOver(level, player, h);
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_crate.folding")
-				.withStyle(ChatFormatting.AQUA), true);
-		return true;
+		return com.projecthero.mod.ironman.entity.HulkbusterPodEntity.callTakeOff(player) != null;
 	}
 
 	static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };

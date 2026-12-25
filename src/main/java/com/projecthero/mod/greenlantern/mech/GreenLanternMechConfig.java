@@ -83,6 +83,8 @@ public final class GreenLanternMechConfig {
 	// ---- Z (hold): Chest Lantern Beam
 	public static final float BEAM_DAMAGE = 8f;
 	public static final int BEAM_INTERVAL_TICKS = 5;
+	/** v0.18.11: after the beam stops. */
+	public static final int BEAM_COOLDOWN_TICKS = 3 * 20;
 	public static final float BEAM_DRAIN_PER_SEC = 50f;
 	public static final double BEAM_RANGE = 48.0;
 

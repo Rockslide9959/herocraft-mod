@@ -67,15 +67,25 @@ public final class GreenLanternState {
 	 * {@code DEATH_SAVE}, ...). 0 = everything on (the default), so an old save loads with every save switched on.
 	 */
 	public int autoProtectOff;
+	/**
+	 * v0.18.11 Customize tab: the mask, its height and the greens. Null = never customised (every older save): the suit drawn just as
+	 * it came. {@link #suitStyle} stays the suit; read both through {@link #look()}.
+	 */
+	public com.projecthero.mod.greenlantern.GreenLanternLook custom;
+	/** v0.18.11: what the wearer had on when the ring started re-forming the suit (the new one flows over it); null otherwise. */
+	public com.projecthero.mod.greenlantern.GreenLanternLook lookBefore;
 
 	public GreenLanternState() {
 		this(false, GreenLanternConfig.MAX_RING_CHARGE, false, SUIT_IDLE, 0L,
-				ConstructType.HARD_LIGHT_WALL.ordinal(), new HashMap<>(), 0, true, true, new HashMap<>(), 0L, 0);
+				ConstructType.HARD_LIGHT_WALL.ordinal(), new HashMap<>(), 0, true, true, new HashMap<>(), 0L, 0, null, null);
 	}
 
 	public GreenLanternState(boolean hasPower, float ringCharge, boolean suited, int suitAnimDir,
 			long suitAnimStartTick, int selectedConstruct, Map<String, Long> abilityReadyAt, int suitStyle,
-			boolean bodyGlow, boolean flightTrail, Map<String, String> bindings, long willpowerXp, int autoProtectOff) {
+			boolean bodyGlow, boolean flightTrail, Map<String, String> bindings, long willpowerXp, int autoProtectOff,
+			com.projecthero.mod.greenlantern.GreenLanternLook custom, com.projecthero.mod.greenlantern.GreenLanternLook lookBefore) {
+		this.custom = custom;
+		this.lookBefore = lookBefore;
 		this.autoProtectOff = autoProtectOff;
 		this.bindings = new HashMap<>(bindings);
 		this.willpowerXp = willpowerXp;
@@ -93,7 +103,12 @@ public final class GreenLanternState {
 
 	public GreenLanternState copy() {
 		return new GreenLanternState(hasPower, ringCharge, suited, suitAnimDir, suitAnimStartTick,
-				selectedConstruct, abilityReadyAt, suitStyle, bodyGlow, flightTrail, bindings, willpowerXp, autoProtectOff);
+				selectedConstruct, abilityReadyAt, suitStyle, bodyGlow, flightTrail, bindings, willpowerXp, autoProtectOff, custom, lookBefore);
+	}
+
+	/** v0.18.11: the suit, mask and greens this Lantern wears (always valid choices). */
+	public com.projecthero.mod.greenlantern.GreenLanternLook look() {
+		return custom == null ? com.projecthero.mod.greenlantern.GreenLanternLook.own(suitStyle) : custom.withSuit(suitStyle).sane();
 	}
 
 	public ConstructType selectedConstructType() {
@@ -116,6 +131,10 @@ public final class GreenLanternState {
 			Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("bindings", new HashMap<>())
 					.forGetter(s -> new HashMap<>(s.bindings)),
 			Codec.LONG.optionalFieldOf("willpower_xp", 0L).forGetter(s -> s.willpowerXp),
-			Codec.INT.optionalFieldOf("auto_protect_off", 0).forGetter(s -> s.autoProtectOff)
-	).apply(instance, GreenLanternState::new));
+			Codec.INT.optionalFieldOf("auto_protect_off", 0).forGetter(s -> s.autoProtectOff),
+			com.projecthero.mod.greenlantern.GreenLanternLook.CODEC.optionalFieldOf("look").forGetter(s -> java.util.Optional.ofNullable(s.custom)),
+			com.projecthero.mod.greenlantern.GreenLanternLook.CODEC.optionalFieldOf("look_before").forGetter(s -> java.util.Optional.ofNullable(s.lookBefore))
+	).apply(instance, (hasPower, charge, suited, dir, start, construct, ready, style, glow, trail, binds, xp, auto, look, before) ->
+			new GreenLanternState(hasPower, charge, suited, dir, start, construct, ready, style, glow, trail, binds, xp, auto,
+					look.orElse(null), before.orElse(null))));
 }

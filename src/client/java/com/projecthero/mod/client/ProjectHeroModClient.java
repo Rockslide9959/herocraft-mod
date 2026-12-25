@@ -290,6 +290,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			}
 		});
 		IronManBeamClient.register();
+		com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.initialize(); // v0.18.11: Mk X to XV fold the whole helmet away on H
 		com.projecthero.mod.client.ironman.IronManHClient.initialize(); // v0.18.11 (user): Tony Stark's H key and its fill bar
 		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V / Mk VI hold-H choices
 		com.projecthero.mod.client.ironman.IronManPulseBoltClient.initialize(); // v0.17.7 Mk VII round (user): the drawn Pulse Bolts
@@ -298,6 +299,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.ironman.IronManTargetScanner.initialize(); // v0.14.26: Iron Man target scanner + Mark III lock
 		com.projecthero.mod.client.ironman.IronManAbilityPose.initialize(); // v0.14.26: Iron Man attack animations
 		com.projecthero.mod.client.ironman.IronManAbilityVisuals.initialize(); // v0.14.26: Iron Man ability models
+		com.projecthero.mod.client.ironman.sneakc.EraThreeSneakVisuals.initialize(); // v0.18.11: the Sentry Age Sneak+C moves
 		com.projecthero.mod.client.ironman.EraTwoSneakCFx.initialize(); // v0.18.11 (user): the Mk VI-IX Sneak+C attacks
 		com.projecthero.mod.client.ironman.IronManMk9Client.initialize(); // v0.16.7 Era II: Mk IX lava swimming + lava visor
 		com.projecthero.mod.client.ironman.IronManThrusterParticleClient.register(); // v0.16.7 (user): thrust / air-jet puffs
@@ -359,6 +361,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 
 		com.projecthero.mod.client.ironman.IronManArmouryClient.init(); // v0.17.7 (user): the unified kit's Energy Shield bubble
 		com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.initialize(); // v0.18.11: the Hulkbuster V2 suit-up
+		com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.initialize(); // v0.18.11: the Hulkbuster I suit-up and take-off
 		// Mark 7 weapon wheel ("changes 16"): server tells us to open it (empty ability string).
 		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.network.IronManWeaponWheelPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> {
