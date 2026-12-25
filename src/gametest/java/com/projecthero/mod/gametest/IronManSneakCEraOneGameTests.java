@@ -344,7 +344,7 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 		ServerPlayer p = tony(h, suit);
 		ServerPlayer mate = player(h, null, 3, 3);
 		Squad squad = squad(h, p, mate);
-		Spider s = dummy(h, 4, 1, 3);
+		Spider s = dummy(h, 3, 1, 4);
 		h.assertTrue(IronManSneakC.tapForTests(p), "goes off");
 		h.runAfterDelay(ticks, () -> {
 			SquadManager.get(h.getLevel().getServer()).disband(squad);
