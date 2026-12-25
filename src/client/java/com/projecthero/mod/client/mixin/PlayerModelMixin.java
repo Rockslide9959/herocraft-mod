@@ -152,6 +152,13 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 		}
 		// v0.18.11: same for Moon Knight, until the wrapping has covered his head
 		if (com.projecthero.mod.client.moonknight.MoonKnightReveal.skinShows(player)) {
+			if (com.projecthero.mod.client.moonknight.MoonKnightReveal.bodyCovered(player)) { // Steven's mask comes long after his suit
+				model.jacket.visible = false;
+				model.leftSleeve.visible = false;
+				model.rightSleeve.visible = false;
+				model.leftPants.visible = false;
+				model.rightPants.visible = false;
+			}
 			return;
 		}
 		// v0.14.11: and through the Flash Suit pouring out of / back into the ring
