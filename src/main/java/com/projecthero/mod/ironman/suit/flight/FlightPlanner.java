@@ -61,6 +61,8 @@ final class FlightPlanner {
 		/** How often this look has been carried on into more land ({@link #grow}). */
 		int round;
 		long until;
+		/** Land it would like as well, but doesn't wait for. */
+		LongArrayList ahead = new LongArrayList();
 		boolean toPlayer;
 	}
 
@@ -74,7 +76,7 @@ final class FlightPlanner {
 	private static final int[] STAGES = { 2, 5, 20 };
 	private static final int[] NODES = { 250_000, 1_200_000, 7_000_000 };
 	private static final long[] NANOS = { 2_000_000_000L, 6_000_000_000L, 25_000_000_000L };
-	private static final int WIDE = 2, ROUNDS = 28, GROW = 150;
+	private static final int WIDE = 2, ROUNDS = 28, GROW = 150, AHEAD = 60;
 	/** After a widest look found nothing, only quick ones for this long (unless the player moves on). */
 	private static final int REST = 600;
 	/** A long search under a roof covers this many chunks ahead. */
@@ -86,6 +88,8 @@ final class FlightPlanner {
 	final FlightSize size;
 	private final WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
 	private final boolean roof;
+	/** The search that is out only asks whether the parts are in a closed hole. */
+	private boolean pocket;
 	/** Leaves and glass may be smashed. */
 	boolean smash;
 
@@ -368,12 +372,12 @@ final class FlightPlanner {
 		return g;
 	}
 
-	/** Carry on a look that ran into land that isn't there: load just that, and look again. False when there is nothing more to load. */
 	/** How far a look goes. Under a roof (the Nether) the open air never ends: a way that isn't found in a third of it is as good as none. */
 	private int nodes(int stage) {
 		return stage == WIDE && level.dimensionType().hasCeiling() ? NODES[WIDE] / 3 : NODES[stage];
 	}
 
+	/** Carry on a look that ran into land that isn't there: load just that, and look again. False when there is nothing more to load. */
 	private boolean grow(Job j, long now, Vec3 me) {
 		Vec3 c = j.kind == Kind.LEG ? route.at(Math.min(j.cut, route.size() - 1)) : me;
 		int cx = Mth.floor(c.x) >> 4, cz = Mth.floor(c.z) >> 4, most = STAGES[WIDE];
@@ -406,6 +410,19 @@ final class FlightPlanner {
 		g.round = j.round + 1;
 		g.until = now + 160;
 		g.todo = new LongArrayList(more);
+		// and what lies round it: the cave most likely goes on there, and land takes long to be made
+		var ahead = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
+		for (long w : more) {
+			for (int x = -1; x <= 1; x++) {
+				for (int z = -1; z <= 1; z++) {
+					int wx = ChunkPos.getX(w) + x, wz = ChunkPos.getZ(w) + z;
+					if (ahead.size() < AHEAD && Math.abs(wx - cx) <= most && Math.abs(wz - cz) <= most && !j.snap.has(wx, wz) && !more.contains(ChunkPos.asLong(wx, wz))) {
+						ahead.add(ChunkPos.asLong(wx, wz));
+					}
+				}
+			}
+		}
+		g.ahead = new LongArrayList(ahead);
 		gather = g;
 		return true;
 	}
@@ -434,6 +451,17 @@ final class FlightPlanner {
 		}
 		g.next += g.todo.size() - left.size();
 		g.todo = left;
+		LongArrayList rest = new LongArrayList();
+		for (int i = 0; i < g.ahead.size(); i++) {
+			long c = g.ahead.getLong(i);
+			int x = ChunkPos.getX(c), z = ChunkPos.getZ(c);
+			boolean busy = copies.copied - before >= COPIES || copies.copied > before && System.nanoTime() - t0 > COPY_NANOS;
+			if (busy || !g.snap.add(level, x, z, copies, g.maxAge)) {
+				FlightTickets.want(level, x, z);
+				rest.add(c);
+			}
+		}
+		g.ahead = rest;
 		// all there, or most of it and the rest is slow to come
 		// (nothing new: the same look again would tell nothing -- wait for it, up to half a minute)
 		if (left.isEmpty() || now > g.until - 120 && g.next >= Math.min(left.size(), 8) || now > g.until && g.next > 0 || now > g.until + 440) {
@@ -480,11 +508,12 @@ final class FlightPlanner {
 	// ------------------------------------------------------------------ asking
 
 	private void submit(Gather g, long now, Vec3 me) {
+		pocket &= g.kind == Kind.LEG;
 		PathSearch.Request rq = new PathSearch.Request();
 		Vec3 t = route.at(Math.min(g.cut, route.size() - 1));
 		rq.sky = 0f;
 		rq.wanted = new java.util.HashSet<>();
-		rq.maxNodes = nodes(g.stage);
+		rq.maxNodes = pocket ? NODES[0] : nodes(g.stage);
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {
 			rq.starts = cells(g.snap, t);
@@ -506,6 +535,10 @@ final class FlightPlanner {
 			if (g.kind == Kind.LEG) {
 				retryAt = now + 20;
 				copies.clear();
+				if (pocket) {
+					pocket = false;
+					gather(Kind.GOAL, 1, now, me, route.size() - 1, 100);
+				}
 				return;
 			}
 			// the player is somewhere no part fits (in a block, in a one-pixel gap): start from the cell they are in all the same
@@ -610,6 +643,10 @@ final class FlightPlanner {
 				if (roof && !near) {
 					goal = Goal.OPEN;
 					shut = false;
+				} else if (j.stage == 0 && roof && route.size() == 1) {
+					// before looking far and wide from the player's side (it never ends under a roof): are the parts themselves in a closed hole?
+					pocket = true;
+					gather(Kind.LEG, 1, now, me, route.size() - 1, 100).toPlayer = true;
 				} else if (j.stage == 0) {
 					gather(Kind.GOAL, 1, now, me, j.cut, 100);
 				} else if ((j.stage == 1 || r.status() == PathSearch.Status.EDGE) && grow(j, now, me)) {
@@ -699,6 +736,12 @@ final class FlightPlanner {
 	/** The suit's own end: out to the sky, or on under the roof. */
 	private void leg(Job j, PathSearch.Result r, long now) {
 		suitShut = false;
+		boolean first = pocket;
+		pocket = false;
+		if (first && (r.status() == PathSearch.Status.EDGE || r.status() == PathSearch.Status.LIMIT)) {
+			gather(Kind.GOAL, 1, now, crumbs.get(crumbs.size() - 1), route.size() - 1, 100);
+			return;
+		}
 		switch (r.status()) {
 			case TARGET -> {
 				append(j.snap, r.path(), r.path().length);

@@ -77,6 +77,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		if (f == null) { now = null; return; }
 		Vec3[] n = new Vec3[Part.values().length]; for (Part q : Part.values()) n[q.ordinal()] = f.landed(q) ? null : f.pos(q);
 		now = n;
+		Vec3 sum = Vec3.ZERO; int c = 0; for (Part q : Part.values()) if (f.held(q)) { sum = f.pos(q); c++; } if (c > 0) on = sum;
 		if (lead < 0 || n[lead] == null || ticks % 60 == 0) { double best = -1; for (int i = 0; i < n.length; i++) if (n[i] != null && n[i].distanceTo(p.position()) > best) { best = n[i].distanceTo(p.position()); lead = i; } }
 		if (n[lead] != null) synchronized (PATH) { PATH.addLast(n[lead]); while (PATH.size() > 60) PATH.removeFirst(); }
 		if (fake != null && chase && !s.getPlayerList().getPlayers().isEmpty() && n[lead] != null) { ServerPlayer v = s.getPlayerList().getPlayers().get(0); if (v.position().distanceTo(n[lead]) > 12) v.teleportTo(v.serverLevel(), n[lead].x, n[lead].y + 8, n[lead].z, 0, 0); }
@@ -84,6 +85,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	/** Called by the camera mixin every frame. */
 	public static void frame(float partial) {
 		if (everyFrame && rec != null && System.nanoTime() - lastShot > 30_000_000L) { lastShot = System.nanoTime(); Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), Minecraft.getInstance().getMainRenderTarget(), m -> { }); }
+		Vec3 o = off, w0 = on; if (o != null && w0 != null) { if (seen == null) seen = w0; seen = seen.add(w0.subtract(seen).scale(0.05)); Vec3 q = seen; aim(q.x + o.x, q.y + o.y, q.z + o.z, q.x, q.y - 0.1, q.z); return; }
 		if (!chase) return;
 		Vec3 at = null, look = null;
 		synchronized (PATH) { if (PATH.isEmpty()) return; look = PATH.peekLast(); double d = 0; Vec3 q = look; for (Iterator<Vec3> it = PATH.descendingIterator(); it.hasNext(); ) { Vec3 v = it.next(); d += v.distanceTo(q); q = v; at = v; if (d > back) break; } }
@@ -94,7 +96,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	static void aim(double x, double y, double z, double lx, double ly, double lz) { double dx = lx - x, dy = ly - y, dz = lz - z; camAbs = new double[] { x, y, z, Math.toDegrees(Math.atan2(-dx, dz)), -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) }; }
 	static void chase(double b, double u) { synchronized (PATH) { PATH.clear(); } smooth = null; lead = -1; back = b; up = u; chase = true; }
-	static void rest() { chase = false; camAbs = null; camPose = null; }
+	static void rest() { off = null; chase = false; camAbs = null; camPose = null; }
 	static void ticks(int n) throws InterruptedException { long to = ticks + n; synchronized (TICK) { while (ticks < to) TICK.wait(5000); } }
 	static boolean until(int most, BooleanSupplier c) throws InterruptedException { for (int i = 0; i < most; i++) { if (c.getAsBoolean()) return true; ticks(1); } return false; }
 	static <T> T sv(Function<ServerPlayer, T> f) throws Exception { MinecraftServer s = Minecraft.getInstance().getSingleplayerServer(); CompletableFuture<T> c = new CompletableFuture<>(); s.execute(() -> { try { c.complete(f.apply(s.getPlayerList().getPlayers().get(0))); } catch (Throwable e) { c.completeExceptionally(e); } }); return c.get(120, TimeUnit.SECONDS); }
@@ -137,6 +139,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		for (String s : scenes) { say("== " + s); alive(); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "apart" -> apart(); case "look" -> look(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "logout" -> { for (int i = 0; i < 20; i++) logout(500 + 700 * (i % 5), 1300 + 500 * i); } case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
 	}
 
+	static volatile Vec3 on, off; static Vec3 seen;
 	static volatile boolean everyFrame; static long lastShot;
 	/** The suit coming undone: {suit, how}. Side view to the end, close up in real slow motion, and from the player's eyes. */
 	static void apart() throws Exception { take("mark_2", "pad", "side"); take("mark_2", "pad", "close"); take("mark_9", "stand", "side"); take("mark_9", "stand", "close"); take("mark_9", "stand", "eyes"); take(EraThree.SENTINEL, "stand", "side"); take(EraThree.SENTINEL, "stand", "close"); take(EraThree.SENTINEL, "stand", "eyes"); take("mark_9", "air", "side"); take("mark_9", "air", "close"); take("mark_2", "pad", "eyes"); }
@@ -148,11 +151,11 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		if (!how.equals("pad")) { ticks(30); sv(p -> { e[0] = IronManSentryEntity.deploy(p); e[0].finishEjectForTests(); return null; }); ticks(20); }
 		Vec3 me = Vec3.atBottomCenterOf(at[0]), s0 = Vec3.atBottomCenterOf(at[1]); boolean air = how.equals("air");
 		go(at[0], (float) Math.toDegrees(Math.atan2(-(s0.x - me.x), s0.z - me.z))); Vec3 s = s0.add(0, air ? 6 : 0, how.equals("pad") ? -1.1 : 0);
-		view(!cam.equals("eyes"), true); if (cam.equals("side")) aim(s.x + 4.2, s.y + 1.9, s.z - 2.6, s.x - 0.8, s.y + 1.0, s.z - 0.9); else if (cam.equals("close")) aim(s.x + 1.5, s.y + 1.75, s.z - 1.9, s.x, s.y + 1.05, s.z - 0.2); else camAbs = null;
+		view(!cam.equals("eyes"), true); if (cam.equals("side")) aim(s.x + 4.2, s.y + 1.9, s.z - 2.6, s.x - 0.8, s.y + 1.0, s.z - 0.9); else if (cam.equals("close")) { on = null; seen = null; aim(s.x + 1.9, s.y + 1.7, s.z - 2.3, s.x, s.y + 0.85, s.z); off = new Vec3(1.9, 0.75, -2.3); } else camAbs = null;
 		ticks(10); boolean slow = cam.equals("close"); if (slow) sv(p -> { p.getServer().tickRateManager().setTickRate(5f); return null; });
 		sv(p -> { if (how.equals("pad")) IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM); else { if (air) { e[0].setPos(s.x, s.y, s.z); e[0].setOnGround(false); e[0].setDeltaMovement(-0.12, 0.05, -0.25); } say("called " + MicroRepeaterCall.callSentry(p, e[0])); } return null; });
 		everyFrame = slow; record("apart_" + suit + "_" + how + "_" + cam); String was = "";
-		for (int i = 0; i < (slow ? 44 : 260); i++) { ticks(1); if (!slow && i > 20 && (st() == null || st().allOn())) break; if (cam.equals("side") && i == 62) { Vec3 v = me; aim(v.x - 2.8, v.y + 1.9, v.z + 3.2, v.x + 0.3, v.y + 1.1, v.z + 0.4); } }
+		for (int i = 0; i < (slow ? 40 : 260); i++) { ticks(1); if (!slow && i > 20 && (st() == null || st().allOn())) break; if (cam.equals("side") && i == 62) { Vec3 v = me; aim(v.x - 2.8, v.y + 1.9, v.z + 3.2, v.x + 0.3, v.y + 1.1, v.z + 0.4); } }
 		if (!slow) ticks(12); rec = null; everyFrame = false; sv(p -> { p.getServer().tickRateManager().setTickRate(20f); return null; }); ticks(slow ? 30 : 2); say("take " + suit + " " + how + " " + cam + " frames " + frame);
 		until(260, () -> st() == null); say("  items " + sv(SuitFlightHarness::items)); rest();
 	}
