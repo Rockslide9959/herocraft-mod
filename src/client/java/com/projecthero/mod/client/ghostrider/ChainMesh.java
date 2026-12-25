@@ -42,10 +42,11 @@ final class ChainMesh {
 	 * {@code out} (worn, else null): which way is off his body at each point, for every other link to lie flat on him. */
 	static void draw(PoseStack pose, MultiBufferSource buffers, TextureAtlas atlas, List<Vec3> pts, float time, float flames, boolean blue, Vec3 eye,
 			float ember, int light, List<Vec3> out) {
-		double total = 0;
-		for (int i = 1; i < pts.size(); i++) {
-			total += pts.get(i).distanceTo(pts.get(i - 1));
+		double[] far = new double[pts.size()]; // how far along the chain each point is
+		for (int i = 1; i < far.length; i++) {
+			far[i] = far[i - 1] + pts.get(i).distanceTo(pts.get(i - 1));
 		}
+		double total = far[far.length - 1];
 		if (total < 0.06) {
 			return;
 		}
@@ -53,36 +54,28 @@ final class ChainMesh {
 		TextureAtlasSprite steel = atlas.getSprite(STEEL);
 		TextureAtlasSprite[] fire = { GhostRiderRender.fire(0, blue), GhostRiderRender.fire(1, blue) };
 		PoseStack.Pose last = pose.last();
-		float far = 1f;
+		float grown = 1f;
 		org.joml.Vector3f scale = last.pose().getScale(new org.joml.Vector3f());
 		if (eye == null && scale.x < 8f) { // (not his picture in the inventory)
 			Vec3 p = pts.get(pts.size() / 2);
-			far = Mth.clamp(last.pose().transformPosition(p.toVector3f()).length() / FAR, 1f, FAR_MOST);
+			grown = Mth.clamp(last.pose().transformPosition(p.toVector3f()).length() / FAR, 1f, FAR_MOST);
 		}
-		int seg = 1;
-		double done = 0;
-		double segLen = pts.get(1).distanceTo(pts.get(0));
 		double at = 0;
 		for (int i = 0; at <= total; i++) {
-			while (seg < pts.size() - 1 && done + segLen < at) {
-				done += segLen;
-				seg++;
-				segLen = pts.get(seg).distanceTo(pts.get(seg - 1));
-			}
-			Vec3 a = pts.get(seg - 1), b = pts.get(seg);
-			if (segLen < 1.0e-5) {
-				at += STEP;
+			Vec3 c = along(pts, far, at);
+			float size = eye == null ? grown : Mth.clamp((float) c.distanceTo(eye) / 1.8f, 0.45f, 1f);
+			// both its ends lie on the line, so that it takes a bend with its neighbours instead of standing off it
+			double half = (LENGTH - BAR) / 2 * size;
+			Vec3 from = along(pts, far, Math.max(0, at - half)), to = along(pts, far, Math.min(total, at + half)), dir = to.subtract(from);
+			if (dir.lengthSqr() < 1.0e-8) {
+				at += STEP * size;
 				continue;
 			}
-			double t = Mth.clamp((at - done) / segLen, 0.0, 1.0);
-			Vec3 seg0 = b.subtract(a), m0 = bend(pts, seg - 1).scale(segLen), m1 = bend(pts, seg).scale(segLen);
-			// (a smooth curve through the points: the links are shorter than the pieces between them)
-			double t2 = t * t, t3 = t2 * t;
-			Vec3 c = a.add(seg0.scale(3 * t2 - 2 * t3)).add(m0.scale(t3 - 2 * t2 + t)).add(m1.scale(t3 - t2));
-			Vec3 dir = seg0.scale(6 * t - 6 * t2).add(m0.scale(3 * t2 - 4 * t + 1)).add(m1.scale(3 * t2 - 2 * t));
-			dir = dir.lengthSqr() < 1.0e-10 ? seg0.normalize() : dir.normalize();
-			float size = eye == null ? far : Mth.clamp((float) c.distanceTo(eye) / 1.8f, 0.45f, 1f);
-			Vec3 up = out != null ? out.get(seg - 1).lerp(out.get(seg), t) : Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+			dir = dir.normalize();
+			c = c.lerp(from.lerp(to, 0.5), at < half || at > total - half ? 0 : 0.65);
+			int seg = piece(far, at);
+			Vec3 up = out != null ? out.get(seg - 1).lerp(out.get(seg), Mth.clamp((at - far[seg - 1]) / Math.max(1.0e-6, far[seg] - far[seg - 1]), 0.0, 1.0))
+					: Math.abs(dir.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
 			Vec3 side = dir.cross(up).normalize();
 			up = side.cross(dir).normalize();
 			boolean flat = (i & 1) == 0;
@@ -93,6 +86,24 @@ final class ChainMesh {
 			}
 			at += STEP * size;
 		}
+	}
+
+	/** The piece of the line ({@code i - 1} to {@code i}) that {@code at} falls in. */
+	private static int piece(double[] far, double at) {
+		int i = java.util.Arrays.binarySearch(far, at);
+		return Mth.clamp(i < 0 ? -i - 1 : i, 1, far.length - 1);
+	}
+
+	/** A smooth curve through the points (the links are shorter than the pieces between them), {@code at} blocks along. */
+	private static Vec3 along(List<Vec3> pts, double[] far, double at) {
+		int i = piece(far, at);
+		Vec3 a = pts.get(i - 1), b = pts.get(i);
+		double len = far[i] - far[i - 1];
+		if (len < 1.0e-5) {
+			return b;
+		}
+		double t = Mth.clamp((at - far[i - 1]) / len, 0.0, 1.0), t2 = t * t, t3 = t2 * t;
+		return a.add(b.subtract(a).scale(3 * t2 - 2 * t3)).add(bend(pts, i - 1).scale(len * (t3 - 2 * t2 + t))).add(bend(pts, i).scale(len * (t3 - t2)));
 	}
 
 	/** Which way the line runs through its {@code i}th point: halfway between the pieces that meet there. */

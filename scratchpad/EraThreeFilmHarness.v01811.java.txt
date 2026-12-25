@@ -16,7 +16,6 @@ import com.projecthero.mod.hero.AbilitySlot;
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
-import com.projecthero.mod.ironman.ability.IronManAbilityManager;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.item.IronManItems;
 
@@ -55,7 +54,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -75,6 +74,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			suit = lines.length > 1 ? lines[1].trim() : suit;
 			sentryOnly = lines.length > 2 && lines[2].trim().equals("sentry");
 			extras = lines.length > 2 && lines[2].trim().equals("extras");
+			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
 			pickerOnly = lines.length > 2 && lines[2].trim().equals("picker");
 		} catch (Exception e) {
@@ -216,13 +216,141 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	}
 
 	private static void key(Minecraft mc, AbilitySlot slot, boolean shift, boolean down) {
+		// the real thing: Minecraft's own keyboard callback (what GLFW calls for a physical key), never a server call
+		if (down && shift) {
+			press(mc, mc.options.keyShift, true);
+		}
+		press(mc, com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[slot.ordinal()], down);
+		if (!down) {
+			press(mc, mc.options.keyShift, false);
+		}
+	}
+
+	private static void press(Minecraft mc, net.minecraft.client.KeyMapping k, boolean down) {
+		int code = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(k).getValue();
+		mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, 0, down ? 1 : 0, 0);
+	}
+
+	private static void said(Minecraft mc, String what) {
+		server(mc, p -> System.out.println("[HARNESS] said after " + what + ": " + com.projecthero.mod.ironman.suit.EraThreeCall.takeLastSaid(p)));
+	}
+
+	/** v0.18.11 (user: "why doesnt the armour come?"): C with no suit on, by the real key, as the user had it. */
+	private static void planC(Minecraft mc) {
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = false;
 		server(mc, p -> {
-			p.setShiftKeyDown(shift);
-			IronManAbilityManager.handle(p, slot, down);
-			if (!down) {
-				p.setShiftKeyDown(false);
+			for (EquipmentSlot s : SLOTS) {
+				p.setItemSlot(s, ItemStack.EMPTY);
 			}
+			p.getInventory().clearContent();
+			TonyStark.revoke(p);
+			com.projecthero.mod.ghostrider.GhostRider.grant(p);
+			TonyStark.grant(p);
+			p.getInventory().clearContent();
+			home(p);
+			System.out.println("[HARNESS] built on record " + TonyStark.builtSuitIds(p) + " ghost rider " + com.projecthero.mod.ghostrider.GhostRider.hasPower(p));
 		});
+		int t = 90;
+		at(t - 40, () -> cam(b(5.5, 2.8, 4.5), b(-1.5, 2, -4)));
+		tapC(mc, t, false);
+		at(t + 6, () -> {
+			said(mc, "C with nothing parked");
+			shot(mc, "c_nothing_parked");
+		});
+		// park it with Shift + hold C, 24 blocks off, and call it
+		t += 20;
+		stepOut(mc, t, "mark_11", -14, -20);
+		at(t + 100, () -> record("real_c_near", 1000));
+		tapC(mc, t + 110, false);
+		at(t + 116, () -> {
+			said(mc, "C near");
+			shot(mc, "real_c_near_message");
+		});
+		at(t + 240, () -> {
+			rec = null;
+			log(mc, "real C near");
+		});
+		// far: it stays, and the player goes 300 blocks off
+		t += 250;
+		stepOut(mc, t, "mark_11", 0, -5);
+		at(t + 90, () -> server(mc, p -> {
+			base = base.offset(0, 0, 300);
+			home(p);
+		}));
+		t += 50;
+		at(t + 100, () -> {
+			cam(b(4.5, 1.8, -6), b(0, 2.6, 0));
+			record("real_c_far", 1000);
+		});
+		tapC(mc, t + 110, false);
+		at(t + 116, () -> {
+			said(mc, "C far");
+			shot(mc, "real_c_far_message");
+		});
+		at(t + 330, () -> {
+			rec = null;
+			log(mc, "real C far");
+		});
+		// two parked: a tap calls the one parked last
+		t += 340;
+		stepOut(mc, t, "mark_11", -4, -6);
+		stepOut(mc, t + 90, "mark_12", 4, -6);
+		at(t + 185, () -> {
+			cam(b(5.5, 3.2, 5), b(0, 1.4, -3));
+			record("real_c_two_parked", 1000);
+		});
+		tapC(mc, t + 195, false);
+		at(t + 201, () -> said(mc, "C with two parked"));
+		at(t + 320, () -> {
+			rec = null;
+			server(mc, p -> System.out.println("[HARNESS] two parked: wearing " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)));
+		});
+		// the Silver Centurion: C its mode, Shift+C back in
+		t += 330;
+		stepOut(mc, t, "mark_6", 1.5, -1.5);
+		tapC(mc, t + 100, false);
+		at(t + 106, () -> {
+			server(mc, p -> System.out.println("[HARNESS] centurion mode " + sentry(p).mode()));
+			shot(mc, "centurion_c_mode");
+		});
+		tapC(mc, t + 120, true);
+		at(t + 200, () -> {
+			server(mc, p -> System.out.println("[HARNESS] centurion back: wearing " + com.projecthero.mod.ironman.IronManArmor.wornSuitId(p)));
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
+	private static void tapC(Minecraft mc, int t, boolean shift) {
+		at(t, () -> key(mc, AbilitySlot.SLOT_6, shift, true));
+		at(t + 2, () -> key(mc, AbilitySlot.SLOT_6, shift, false));
+	}
+
+	/** Every sentry gone but the last one kept, the suit put on, Shift + C held to step out, and the sentry then stood at (x, z). */
+	private static void stepOut(Minecraft mc, int t, String id, double x, double z) {
+		at(t, () -> server(mc, p -> {
+			for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+				if (e instanceof IronManSentryEntity s && !id.equals("mark_12")) {
+					s.discard();
+				}
+			}
+			suit = id;
+			wear(p);
+			home(p);
+		}));
+		at(t + 20, () -> key(mc, AbilitySlot.SLOT_6, true, true));
+		at(t + 36, () -> key(mc, AbilitySlot.SLOT_6, true, false));
+		at(t + 84, () -> server(mc, p -> {
+			home(p);
+			for (var e : p.serverLevel().getAllEntities()) {
+				if (e instanceof IronManSentryEntity s && s.suitId().equals(id)) {
+					Vec3 at = b(x, 0, z);
+					s.moveTo(at.x, at.y, at.z);
+					System.out.println("[HARNESS] parked " + id + " phase=" + s.phase() + " wearing=" + com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p));
+				}
+			}
+		}));
 	}
 
 	private static void log(Minecraft mc, String what) {
@@ -1057,7 +1185,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
-			if (ordersOnly) {
+			if (cOnly) {
+				planC(mc);
+			} else if (ordersOnly) {
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 				server(mc, EraThreeFilmHarness::wear);
 				legion(mc, 10);

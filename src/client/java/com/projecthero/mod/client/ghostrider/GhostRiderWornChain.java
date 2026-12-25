@@ -35,8 +35,8 @@ final class GhostRiderWornChain {
 	 */
 	private static final float[][] ROUND = { { 0.5f, 8.2f, 2.7f }, { 2.3f, 4.8f, 2.7f }, { 3.4f, 1.6f, 2.7f }, { 4.3f, -0.8f, 2.6f }, { 4.6f, -0.8f, 0f }, { 4.3f, -0.8f, -2.6f },
 			{ 3.4f, 1.6f, -2.7f }, { 0.9f, 5.0f, -2.7f }, { -2.6f, 7.4f, -2.7f }, { -4.6f, 8.2f, -1.4f }, { -4.6f, 8.4f, 1.4f }, { -2.6f, 8.5f, 2.7f }, { 0.5f, 8.2f, 2.7f }, { 2.8f, 7.7f, 2.7f },
-			{ 4.6f, 7.4f, 1.4f }, { 4.6f, 7.5f, -1.4f }, { 2.6f, 8.4f, -2.7f }, { 0f, 10.0f, -2.7f }, { -2.6f, 10.9f, -2.7f }, { -4.6f, 11.1f, -1.4f }, { -4.6f, 11.2f, 1.4f },
-			{ -3.4f, 11.3f, 2.7f } };
+			{ 4.6f, 7.4f, 1.4f }, { 4.6f, 7.5f, -1.4f }, { 2.6f, 8.4f, -2.7f }, { 0f, 9.6f, -2.7f }, { -2.6f, 10.1f, -2.7f }, { -4.6f, 10.2f, -1.4f }, { -4.6f, 10.4f, 0.6f },
+			{ -4.4f, 11.1f, 2.3f } };
 	/** How far the middle of the chain is off the cloth, in pixels (half a link stood on edge), and how wide it takes his corners: links have to turn there. */
 	private static final float OFF = 0.48f, TURN = 1.15f;
 	private static final int PER = 6;
@@ -84,8 +84,11 @@ final class GhostRiderWornChain {
 		float side = 0.06f * Mth.sin(time * 0.07f + 1f);
 		float[] hip = ROUND[ROUND.length - 1];
 		float hipZ = 2f + cloth + OFF;
+		lay(path, outward, m, hip[0], hip[1], hip[2], cloth, lift);
+		Vec3 last = path.remove(path.size() - 1), turned = outward.remove(outward.size() - 1);
+		float hipX = (float) last.x * -16f, hipY = (float) last.y * -16f, hipBack = (float) last.z * 16f;
 		// (in the model's own space, where the legs are; then back into the body's)
-		float y0 = model.body.y + hip[1] * cos - hipZ * sin, z0 = model.body.z + hip[1] * sin + hipZ * cos;
+		float y0 = model.body.y + hipY * cos - hipBack * sin, z0 = model.body.z + hipY * sin + hipBack * cos;
 		float legSin = Mth.sin(leg.xRot), legCos = Mth.cos(leg.xRot);
 		int hang = p.isPassenger() ? 3 : 8;
 		float angle = Math.max((float) Math.atan(swing), p.isPassenger() ? 0.2f : leg.xRot);
@@ -100,8 +103,9 @@ final class GhostRiderWornChain {
 				}
 			}
 			float dy = y - model.body.y, dz = z - model.body.z;
-			path.add(at(m * (hip[0] - i * side), dy * cos + dz * sin, dz * cos - dy * sin));
-			outward.add(new Vec3(0, 0, 1));
+			float in = GhostRiderMotion.smooth(i / 4f); // (it comes round the corner of his hip on its way down)
+			path.add(at(hipX + m * (0.9f * in - i * side), dy * cos + dz * sin, dz * cos - dy * sin));
+			outward.add(turned.lerp(new Vec3(0, 0, 1), in));
 		}
 		double[] far = new double[path.size()];
 		for (int i = 1; i < far.length; i++) {
@@ -137,7 +141,7 @@ final class GhostRiderWornChain {
 			}
 		}
 		float high = Mth.clamp((1.5f - y) / 2f, 0f, 1f);
-		float turn = Mth.lerp(high, TURN, 2.2f), in = turn - OFF; // (wider over the shoulder: a link standing off that edge would reach his jaw)
+		float turn = Mth.lerp(high, TURN, 1.6f), in = turn - OFF; // (wider over the shoulder: a link standing off that edge would reach his jaw)
 		float qx = Mth.clamp(x, in - w, w - in), qy = Math.max(y, top + in), qz = Mth.clamp(z, in - d, d - in);
 		Vec3 n = new Vec3(x - qx, y - qy, z - qz);
 		n = n.lengthSqr() < 1.0e-8 ? new Vec3(0, -1, 0) : n.normalize();

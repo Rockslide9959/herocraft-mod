@@ -35,6 +35,11 @@ public final class AbilityRouter {
 		if (slotNumber < 1 || slotNumber > 8) {
 			return;
 		}
+		// v0.18.11: letting go of a C that began an Iron Man suit call (two or more suits parked) always ends that call, whatever
+		// power or context would take the key now -- its press was the call's
+		if (!pressed && slotNumber == AbilitySlot.SLOT_6.number() && com.projecthero.mod.ironman.suit.EraThreeCall.key(player, false)) {
+			return;
+		}
 		// v0.16.1: an Ultron Hijacker's latch / Prime's Network Override jams ability keys (presses only; releases pass)
 		if (com.projecthero.mod.ultron.UltronJam.blocks(player, slotNumber, pressed)) {
 			return;
@@ -207,7 +212,8 @@ public final class AbilityRouter {
 			// complete suit in the pack) opens the call-armour picker.
 			// v0.15.7: with the Colantotte Bracelets on, plain C calls the Mark 7
 			// v0.15.15, explicit user request: the call picker only opens with the Stark Glasses on
-			com.projecthero.mod.ironman.suit.IronManSuitCall.unsuitedC(player);
+			// v0.18.11: the one shared order (Micro-Repeaters, a parked Era III suit, a sentry's modes, a carried suit)
+			com.projecthero.mod.ironman.suit.IronManSuitCall.unarmouredC(player);
 			return;
 		}
 
