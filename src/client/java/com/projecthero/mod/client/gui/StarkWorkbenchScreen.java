@@ -663,13 +663,55 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 
 	// ------------------------------------------------------------------ the pieces and the turning suit
 
-	private void renderPieces(GuiGraphics g, int x, int y, int mx, int my) {
+	/** The sign on a piece's button. Without a job: MADE = built at some time. While this suit is being made only the job counts. */
+	private enum Mark { NONE, MADE, WORKING, FINISHED, LATER }
+
+	private Mark mark(int piece) {
+		StarkFabricatorBlockEntity.View v = view();
+		if (v != null && v.running() && v.suit().equals(browseSuit)) {
+			if (piece == v.piece() || v.whole() && piece == StarkWorkbench.WHOLE_SUIT) {
+				return Mark.WORKING;
+			}
+			return !v.whole() ? Mark.NONE : piece < v.piece() ? Mark.FINISHED : Mark.LATER;
+		}
 		TonyStarkState s = stark();
+		return (piece == StarkWorkbench.WHOLE_SUIT ? StarkWorkbench.owned(s, browseSuit) : StarkWorkbench.pieceBuilt(s, browseSuit, piece)) ? Mark.MADE : Mark.NONE;
+	}
+
+	private Component markTip(Mark m, int piece) {
+		StarkFabricatorBlockEntity.View v = view();
+		boolean whole = piece == StarkWorkbench.WHOLE_SUIT;
+		return switch (m) {
+			case MADE -> Component.translatable(T + (whole ? "whole_built" : "piece_built")).withStyle(ChatFormatting.GREEN);
+			case FINISHED -> Component.translatable(T + "piece_finished").withStyle(ChatFormatting.GREEN);
+			case WORKING -> Component.translatable(T + (v.waiting().isEmpty() ? "chip.now" : "piece_waiting")).withStyle(ChatFormatting.GOLD);
+			case LATER -> Component.translatable(T + "piece_later").withStyle(ChatFormatting.GRAY);
+			case NONE -> whole ? null : Component.translatable(T + (StarkWorkbench.pieceBuilt(stark(), browseSuit, piece) ? "piece_built" : "piece_not_built")).withStyle(ChatFormatting.GRAY);
+		};
+	}
+
+	/** A turning ring of eight dots (9 x 9); orange and standing still while the job waits. */
+	private void workingIcon(GuiGraphics g, int x, int y) {
+		StarkFabricatorBlockEntity.View v = view();
+		boolean moving = v.waiting().isEmpty() && v.advancing();
+		int colour = moving ? IronManGui.GOLD : IronManGui.ORANGE;
+		int head = moving ? (int) (Util.getMillis() / 110 % 8) : -1;
+		int[] dx = { 3, 6, 7, 6, 3, 1, 0, 1 };
+		int[] dy = { 0, 1, 4, 6, 7, 6, 4, 1 };
+		for (int i = 0; i < 8; i++) {
+			int behind = Math.floorMod(head - i, 8);
+			float lit = !moving ? (i % 2 == 0 ? 1f : 0.25f) : behind == 0 ? 1f : behind == 1 ? 0.75f : behind == 2 ? 0.5f : 0.2f;
+			g.fill(x + dx[i], y + dy[i], x + dx[i] + 2, y + dy[i] + 2, IronManGui.alpha(colour, lit));
+		}
+	}
+
+	private void renderPieces(GuiGraphics g, int x, int y, int mx, int my) {
 		for (int i = 0; i < 5; i++) {
 			Rect r = IronManUiLayout.fabTab(i);
 			boolean sel = browsePiece == i + 1;
 			boolean hot = in(r, mx, my, x, y);
-			boolean built = i == 4 ? StarkWorkbench.owned(s, browseSuit) : StarkWorkbench.pieceBuilt(s, browseSuit, i + 1);
+			Mark mark = mark(i + 1);
+			boolean signed = mark != Mark.NONE && mark != Mark.LATER;
 			box(g, x, y, r, sel ? 0xFF183044 : hot ? 0xFF142230 : 0xFF0C121A, sel ? IronManGui.CYAN : hot ? IronManGui.CYAN_DIM : EDGE);
 			Item item = armour(browseSuit, i + 1);
 			int tx = 5;
@@ -677,14 +719,23 @@ public class StarkWorkbenchScreen extends AbstractContainerScreen<StarkFabricato
 				icon(g, new ItemStack(item), x + r.x() + 2, y + r.y() + 1, 14);
 				tx = 19;
 			}
-			words(g, pieceName(i + 1).getString(), x + r.x() + tx, y + r.y() + r.h() / 2f, r.w() - tx - (built ? 11 : 3), 1f,
+			words(g, pieceName(i + 1).getString(), x + r.x() + tx, y + r.y() + r.h() / 2f, r.w() - tx - (signed ? 11 : 3), 1f,
 					sel ? 0xFFFFFFFF : hot ? IronManGui.TEXT : IronManGui.TEXT_DIM, -1);
-			if (built) {
+			if (mark == Mark.WORKING) {
+				workingIcon(g, x + r.right() - 11, y + r.y() + r.h() / 2 - 4);
+			} else if (signed) {
 				checkIcon(g, x + r.right() - 10, y + r.y() + 4, IronManGui.GREEN);
 			}
 			if (hot) {
-				pendingTip = i == 4 ? List.of(pieceName(5), Component.translatable(T + "whole_tip").withStyle(ChatFormatting.GRAY))
-						: List.of(pieceName(i + 1), Component.translatable(T + (built ? "piece_built" : "piece_not_built")).withStyle(built ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+				List<Component> tip = new ArrayList<>(List.of(pieceName(i + 1)));
+				Component says = markTip(mark, i + 1);
+				if (says != null) {
+					tip.add(says);
+				}
+				if (i == 4 && mark != Mark.WORKING) {
+					tip.add(Component.translatable(T + "whole_tip").withStyle(ChatFormatting.GRAY));
+				}
+				pendingTip = tip;
 			}
 		}
 	}

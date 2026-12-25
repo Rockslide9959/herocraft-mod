@@ -4,7 +4,6 @@ import com.projecthero.mod.ProjectHeroMod;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
-import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -50,25 +49,28 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 
 	private final Long2ObjectOpenHashMap<Chunk> chunks = new Long2ObjectOpenHashMap<>();
 	private final int minY, height, maxY;
-	private final boolean smash;
+	/** The other way of looking: soft blocks and doors a hand can open are ways too, at a price ({@link SoftBlocks}). */
+	final boolean dig;
+	/** Where the player stands: the ground there is never dug away. */
+	BlockPos stand;
 	final FlightSize size;
 	private long lastKey = Long.MIN_VALUE;
 	private Chunk last;
 	private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 
-	public WorldSnapshot(ServerLevel level, boolean smash) {
-		this(level, smash, FlightSize.PART);
+	public WorldSnapshot(ServerLevel level, boolean dig) {
+		this(level, dig, FlightSize.PART);
 	}
 
-	WorldSnapshot(ServerLevel level, boolean smash, FlightSize size) {
+	WorldSnapshot(ServerLevel level, boolean dig, FlightSize size) {
 		this.size = size;
 		this.minY = level.getMinBuildHeight();
 		this.height = level.getHeight();
 		this.maxY = level.getMaxBuildHeight();
-		this.smash = smash;
+		this.dig = dig;
 	}
 
-	/** Copies of chunks taken a moment ago, shared by the searches of one flight. */
+	/** Copies of chunks taken a moment ago, shared by the searches of one flight (one of these for each way of looking). */
 	static final class Copies {
 		private final Long2ObjectOpenHashMap<Chunk> kept = new Long2ObjectOpenHashMap<>();
 		int copied;
@@ -90,7 +92,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 			chunks.put(key, old);
 			return true;
 		}
-		Chunk c = copy(level, cx, cz);
+		Chunk c = copy(level, cx, cz, dig);
 		if (c == null) {
 			return false;
 		}
@@ -103,7 +105,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		return true;
 	}
 
-	private static Chunk copy(ServerLevel level, int cx, int cz) {
+	private static Chunk copy(ServerLevel level, int cx, int cz, boolean dig) {
 		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
 		if (chunk == null) {
 			return null;
@@ -114,7 +116,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		c.sections = new Object[src.length];
 		for (int i = 0; i < src.length; i++) {
 			LevelChunkSection s = src[i];
-			c.sections[i] = s.hasOnlyAir() ? null : !s.maybeHas(b -> kindOf(b) != K_FULL) ? FULL : s.getStates().copy();
+			c.sections[i] = s.hasOnlyAir() ? null : !s.maybeHas(b -> kindOf(b) != K_FULL || dig && special(b) != 0) ? FULL : s.getStates().copy();
 		}
 		c.top = new short[256];
 		Heightmap map = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING);
@@ -144,7 +146,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	}
 
 	@SuppressWarnings("unchecked")
-	private BlockState state(Chunk c, int x, int y, int z) {
+	private BlockState real(Chunk c, int x, int y, int z) {
 		if (y < minY || y >= maxY) {
 			return Blocks.AIR.defaultBlockState();
 		}
@@ -153,11 +155,20 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 				: ((PalettedContainer<BlockState>) s).get(x & 15, y & 15, z & 15);
 	}
 
+	/** What is there -- to a look that may open doors, with those open. */
+	private BlockState state(Chunk c, int x, int y, int z) {
+		BlockState s = real(c, x, y, z);
+		return dig && (special(s) & SWING) != 0 ? s.setValue(BlockStateProperties.OPEN, true) : s;
+	}
+
 	// ------------------------------------------------------------------ what a block is to a flying part
 
 	/** Kinds of block state, worked out once each (numbers only: nothing here keeps a world alive). */
-	static final byte K_AIR = 1, K_FULL = 2, K_PART = 3, K_TALL = 4, K_LEAF = 5, K_GLASS = 6, K_WATER = 7, K_LAVA = 8, K_STICKY = 9,
+	static final byte K_AIR = 1, K_FULL = 2, K_PART = 3, K_TALL = 4, K_WATER = 7, K_LAVA = 8, K_STICKY = 9,
 			K_FIRE = 10, K_DOOR = 11;
+	/** Added to the kind: may be broken, may be opened ({@link SoftBlocks}). */
+	static final byte SOFT = 32, SWING = 64;
+	private static final int KIND_BITS = 31;
 	private static volatile byte[] kinds = new byte[0];
 
 	/** Tags can change with a data reload: forget what was worked out. */
@@ -171,6 +182,15 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	}
 
 	static byte kindOf(BlockState s) {
+		return (byte) (known(s) & KIND_BITS);
+	}
+
+	/** {@link #SOFT} and {@link #SWING} of a block that is in the way (0 for one that isn't). */
+	static int special(BlockState s) {
+		return known(s) & (SOFT | SWING);
+	}
+
+	private static byte known(BlockState s) {
 		if (s.isAir()) {
 			return K_AIR;
 		}
@@ -181,18 +201,16 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		}
 		byte v = k[id];
 		if (v == 0) {
-			k[id] = v = work(s);
+			v = work(s);
+			if (!thin(v)) {
+				v |= (SoftBlocks.soft(s) ? SOFT : 0) | (SoftBlocks.opens(s) ? SWING : 0);
+			}
+			k[id] = v;
 		}
 		return v;
 	}
 
 	private static byte work(BlockState s) {
-		if (s.is(BlockTags.LEAVES)) {
-			return K_LEAF;
-		}
-		if (s.is(ConventionalBlockTags.GLASS_BLOCKS) || s.is(ConventionalBlockTags.GLASS_PANES)) {
-			return s.getDestroySpeed(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0 ? K_FULL : K_GLASS;
-		}
 		if (s.hasProperty(BlockStateProperties.OPEN) && !s.getValue(BlockStateProperties.OPEN)
 				&& (s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.FENCE_GATES))) {
 			return K_DOOR;
@@ -226,6 +244,51 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 
 	@Override
 	public int info(int x, int y, int z) {
+		int v = asItIs(x, y, z);
+		if (!dig || (v & KIND) == UNKNOWN || y < minY || y >= maxY) {
+			return v;
+		}
+		return (v & KIND) == SOLID ? broken(x, y, z) : opened(x, y, z, v);
+	}
+
+	/** What breaking a block costs a look that may, and opening a door ({@link PathSearch#DIG_COST} each). */
+	private static final float DUG = 4f, SWUNG = 1f, FALLS = 0.1875f;
+
+	/** An open cell that is only open because a door in it would be opened. */
+	private int opened(int x, int y, int z, int v) {
+		Chunk c = chunk(x, z);
+		boolean door = (special(real(c, x, y, z)) & SWING) != 0 || size.tall() && (special(real(c, x, y + 1, z)) & SWING) != 0;
+		return door ? FlightGrid.open(SWUNG, BREAK | v & ANCHOR_MASK) : v;
+	}
+
+	/** A solid cell: could it be broken? */
+	private int broken(int x, int y, int z) {
+		Chunk c = chunk(x, z);
+		if (y > minY && tall(state(c, x, y - 1, z)) || stand != null && y < stand.getY() && y > stand.getY() - 5
+				&& Math.abs(x - stand.getX()) <= 1 && Math.abs(z - stand.getZ()) <= 1) {
+			return SOLID;
+		}
+		int most = 0;
+		for (int k = 0; k <= (size.tall() ? 1 : 0); k++) {
+			BlockState s = real(c, x, y + k, z);
+			byte kind = kindOf(s);
+			if (kind == K_LAVA || !thin(kind) && (special(s) & SOFT) == 0) {
+				return SOLID;
+			}
+			if (thin(kind)) {
+				continue;
+			}
+			BlockPos p = new BlockPos(x, y + k, z);
+			int n = SoftBlocks.pile(this, p);
+			if (n < 0 || SoftBlocks.wet(this, p) || !has(x - 1 >> 4, z >> 4) || !has(x + 1 >> 4, z >> 4) || !has(x >> 4, z - 1 >> 4) || !has(x >> 4, z + 1 >> 4)) {
+				return SOLID;
+			}
+			most = n;
+		}
+		return FlightGrid.open(DUG + FALLS * most, PLAIN | BREAK);
+	}
+
+	private int asItIs(int x, int y, int z) {
 		if (y < minY || y >= maxY + OVER_TOP) {
 			return SOLID;
 		}
@@ -251,16 +314,11 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 			int a = s.is(BlockTags.TRAPDOORS) ? anchor(c, x, y, z, s, tallBelow) : -1;
 			return a < 0 ? SOLID | DOOR : FlightGrid.open(1.3f, a << ANCHOR_SHIFT);
 		}
-		if (k == K_PART || k == K_TALL || tallBelow || (k == K_LEAF || k == K_GLASS) && !smash) {
-			if (k == K_LEAF) {
-				return SOLID;
-			}
+		if (k == K_PART || k == K_TALL || tallBelow) {
 			int a = anchor(c, x, y, z, s, tallBelow);
 			return a < 0 ? SOLID : FlightGrid.open(1.3f, a << ANCHOR_SHIFT | sky);
 		}
 		return switch (k) {
-			case K_LEAF -> FlightGrid.open(9f, PLAIN | BREAK);
-			case K_GLASS -> FlightGrid.open(45f, PLAIN | BREAK);
 			case K_WATER -> FlightGrid.open(1.8f, PLAIN | sky);
 			case K_STICKY -> FlightGrid.open(8f, PLAIN | sky);
 			case K_FIRE -> FlightGrid.open(6f, PLAIN | sky);
@@ -278,28 +336,17 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		if ((k == K_DOOR || u == K_DOOR) && !(k == K_DOOR && s.is(BlockTags.TRAPDOORS))) {
 			return SOLID | DOOR;
 		}
-		boolean a = passable(k), b = passable(u);
+		boolean a = thin(k), b = thin(u);
 		float cost = Math.max(cost(k), cost(u));
 		if (a && b && !(y > minY && tall(state(c, x, y - 1, z)))) {
-			boolean breaks = k == K_LEAF || k == K_GLASS || u == K_LEAF || u == K_GLASS;
-			return FlightGrid.open(cost, PLAIN | (breaks ? BREAK : sky));
-		}
-		if (k == K_LEAF || u == K_LEAF) {
-			return SOLID;
+			return FlightGrid.open(cost, PLAIN | sky);
 		}
 		int i = anchor(c, x, y, z, s, y > minY && tall(state(c, x, y - 1, z)));
 		return i < 0 ? SOLID : FlightGrid.open(Math.max(1.3f, cost), i << ANCHOR_SHIFT | sky);
 	}
 
-	/** Nothing in the block's way, or something that may be smashed. */
-	private boolean passable(byte k) {
-		return thin(k) || smash && (k == K_LEAF || k == K_GLASS);
-	}
-
 	private static float cost(byte k) {
 		return switch (k) {
-			case K_LEAF -> 9f;
-			case K_GLASS -> 45f;
 			case K_WATER -> 1.8f;
 			case K_STICKY -> 8f;
 			case K_FIRE -> 6f;
@@ -360,6 +407,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	@Override
 	public boolean link(int x, int y, int z, int nx, int ny, int nz) {
 		Vec3 a = point(x, y, z), b = point(nx, ny, nz);
+		boolean ba = dig && breaks(x, y, z), bb = dig && breaks(nx, ny, nz);
 		// every block that can reach the way between the two places
 		int x0 = Math.min(x, nx), x1 = Math.max(x, nx), y0 = Math.min(y, ny) - 1, y1 = Math.max(y, ny) + (size.tall() ? 1 : 0), z0 = Math.min(z, nz), z1 = Math.max(z, nz);
 		for (int i = x0; i <= x1; i++) {
@@ -372,7 +420,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 					BlockState s = state(c, i, j, k);
 					byte kind = kindOf(s);
 					if (kind == K_AIR || kind == K_WATER || kind == K_LAVA || kind == K_STICKY || kind == K_FIRE
-							|| smash && (kind == K_LEAF || kind == K_GLASS) && (own(i, j, k, x, y, z) || own(i, j, k, nx, ny, nz)) || j == y0 && !tall(s)) {
+							|| ba && own(i, j, k, x, y, z) || bb && own(i, j, k, nx, ny, nz) || j == y0 && !tall(s)) {
 						continue;
 					}
 					VoxelShape shape = shape(s, i, j, k);
@@ -388,7 +436,12 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		return true;
 	}
 
-	/** Is this block one a body in that cell fills? (Only those are broken for it: glass or leaves it would brush past on the way are a wall.) */
+	/** Would the blocks in this cell be broken (not just opened)? */
+	private boolean breaks(int x, int y, int z) {
+		return (info(x, y, z) & (BREAK | PLAIN)) == (BREAK | PLAIN);
+	}
+
+	/** Is this block one a body in that cell fills? (Only those are broken for it: what it would brush past on the way is a wall.) */
 	private boolean own(int i, int j, int k, int x, int y, int z) {
 		return i == x && k == z && (j == y || size.tall() && j == y + 1);
 	}
