@@ -314,6 +314,11 @@ public final class IronManSentryClient {
 		return s != null && !s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() == e.getId() ? s : null;
 	}
 
+	/** Do parts of a suit on its way to {@code e}, or off them, hide some of what they wear themself? */
+	public static boolean partsOver(Entity e) {
+		return LentPartsClient.coversAny(e);
+	}
+
 	/** What {@code e} is drawn wearing in {@code slot}: the lent suit's piece, else {@code own}. */
 	public static net.minecraft.world.item.ItemStack drawnPiece(Entity e, net.minecraft.world.entity.EquipmentSlot slot, net.minecraft.world.item.ItemStack own) {
 		IronManSentryEntity s = lent(e);
@@ -324,7 +329,7 @@ public final class IronManSentryClient {
 				}
 			}
 		}
-		return own;
+		return LentPartsClient.covers(e, slot) ? net.minecraft.world.item.ItemStack.EMPTY : own;
 	}
 
 	/**

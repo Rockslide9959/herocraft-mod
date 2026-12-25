@@ -78,7 +78,8 @@ public final class WolfArmorClient {
 	}
 
 	public static IronManSentryEntity on(Wolf wolf) {
-		return WORN.isEmpty() ? null : WORN.get(wolf.getId());
+		IronManSentryEntity s = WORN.isEmpty() ? null : WORN.get(wolf.getId());
+		return s != null && s.onPet() && s.stepperId() == wolf.getId() ? s : null;
 	}
 
 	private static void aimTick(Wolf wolf, IronManSentryEntity s) {

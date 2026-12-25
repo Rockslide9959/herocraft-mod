@@ -61,13 +61,41 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, Wolf wolf, float limbSwing, float limbAmount, float partialTick,
 			float age, float headYaw, float headPitch) {
 		IronManSentryEntity suit = WolfArmorClient.on(wolf);
-		if (suit == null || wolf.isInvisible()) {
+		if (wolf.isInvisible()) {
+			return;
+		}
+		if (suit == null) { // v0.18.11: sent with Micro-Repeaters on: each part that lands folds out into its plates
+			String id = LentPartsClient.suitOn(wolf);
+			if (id != null) {
+				inParts(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(textures(id)[0])), wolf, light, partialTick);
+			}
 			return;
 		}
 		ResourceLocation[] tex = textures(suit.suitId());
 		draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex[0])), wolf, suit, light, partialTick, false);
 		if (suit.powered()) {
 			draw(pose, buffers.getBuffer(RenderType.eyes(tex[1])), wolf, suit, LightTexture.FULL_BRIGHT, partialTick, true);
+		}
+	}
+
+	private void inParts(PoseStack pose, VertexConsumer vc, Wolf wolf, int light, float partialTick) {
+		WolfModelAccessor m = (WolfModelAccessor) getParentModel();
+		for (PetPlates.Part part : PetPlates.PARTS) {
+			var from = PetPlates.from(part);
+			float on = LentPartsClient.onDog(wolf, from, partialTick);
+			if (on <= 0f) {
+				continue;
+			}
+			pose.pushPose();
+			if (on < 1f) {
+				float body = Mth.rotLerp(partialTick, wolf.yBodyRotO, wolf.yBodyRot);
+				move(pose, m, part, wolf, null, 1f - on, PetPlates.spot(from, body, 1f), partialTick, 0f, 70f, 0.4f - 1f);
+			}
+			bone(pose, m, part, wolf, null, partialTick);
+			for (WolfArmorPlates.Plate p : BY_PART.get(part.name())) {
+				IronManBoxes.draw(pose, vc, p.box(), WolfArmorPlates.TEX, WolfArmorPlates.TEX, light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+			}
+			pose.popPose();
 		}
 	}
 
@@ -111,7 +139,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				float[] at = EMITTERS[part.limb()];
 				mane.translateAndRotate(pose);
 				pose.translate(at[0] / 16f, at[1] / 16f, at[2] / 16f);
-				float[] aim = WolfArmorClient.aim(wolf, suit, partialTick);
+				float[] aim = suit == null ? new float[4] : WolfArmorClient.aim(wolf, suit, partialTick);
 				// folded: flat on the back, lens in towards the spine; first it rises, then it swings round to the target
 				float up = Mth.clamp(aim[3] * 2f, 0f, 1f), swing = Mth.clamp(aim[3] * 2f - 1f, 0f, 1f);
 				up = up * up * (3f - 2f * up);
@@ -121,7 +149,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(swing, part.limb() == 0 ? -90f : 90f, aim[0])));
 				pose.mulPose(Axis.XP.rotationDegrees(aim[1] * swing));
 				pose.translate(0f, 0f, aim[2] / 16f); // recoil
-				if (suit.stepKind() == IronManSentryEntity.STEP_PET) {
+				if (suit != null && suit.stepKind() == IronManSentryEntity.STEP_PET) {
 					WolfArmorClient.muzzle(suit, part.limb(), pose.last().pose().transformPosition(new Vector3f(0f, -0.5f / 16f, -1.8f / 16f)));
 				}
 			}
@@ -139,23 +167,28 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 
 	/** In the wolf model's space: from the part's place on the standing suit to its place on the dog, over a small arc, turning as it goes. */
 	private static void fly(PoseStack pose, WolfModelAccessor m, PetPlates.Part part, Wolf wolf, IronManSentryEntity suit, float on, float partialTick) {
+		float yaw = suit.getViewYRot(partialTick);
+		Vec3 fwd = Vec3.directionFromRotation(0f, yaw), right = new Vec3(-fwd.z, 0, fwd.x);
+		Vec3 from = suit.getPosition(partialTick).add(right.scale(part.right())).add(0, part.up(), 0).add(fwd.scale(part.forward())).subtract(wolf.getPosition(partialTick));
+		move(pose, m, part, wolf, suit, 1f - on, from, partialTick, 0.35f, 200f, 0.25f);
+	}
+
+	/** {@code k} (1..0) of the way from {@code from} (off the dog's feet) to its place: over an arc, turning, and {@code grow} bigger there. */
+	private static void move(PoseStack pose, WolfModelAccessor m, PetPlates.Part part, Wolf wolf, IronManSentryEntity suit, float k, Vec3 from, float partialTick,
+			float arc, float turn, float more) {
 		PoseStack at = new PoseStack();
 		bone(at, m, part, wolf, suit, partialTick);
 		IronManBoxes.Box b = BY_PART.get(part.name()).get(0).box();
 		Vector3f home = new Matrix4f(at.last().pose()).transformPosition(new Vector3f((b.x0() + b.x1()) / 32f, (b.y0() + b.y1()) / 32f, (b.z0() + b.z1()) / 32f));
-		float yaw = suit.getViewYRot(partialTick);
-		Vec3 fwd = Vec3.directionFromRotation(0f, yaw), right = new Vec3(-fwd.z, 0, fwd.x);
-		Vec3 from = suit.getPosition(partialTick).add(right.scale(part.right())).add(0, part.up(), 0).add(fwd.scale(part.forward())).subtract(wolf.getPosition(partialTick));
 		float body = Mth.rotLerp(partialTick, wolf.yBodyRotO, wolf.yBodyRot);
 		Vec3 local = from.yRot((180f - body) * -Mth.DEG_TO_RAD);
-		float k = 1f - on;
 		k = k * k * (3f - 2f * k);
 		float x = (float) -local.x - home.x(), y = 1.501f - (float) local.y - home.y(), z = (float) local.z - home.z();
-		pose.translate(x * k, y * k - Mth.sin(k * Mth.PI) * 0.35f, z * k);
+		pose.translate(x * k, y * k - Mth.sin(k * Mth.PI) * arc, z * k);
 		pose.translate(home.x(), home.y(), home.z());
-		pose.mulPose(Axis.YP.rotationDegrees(k * 200f));
-		pose.mulPose(Axis.XP.rotationDegrees(k * 120f));
-		float grow = 1f + 0.25f * k;
+		pose.mulPose(Axis.YP.rotationDegrees(k * turn));
+		pose.mulPose(Axis.XP.rotationDegrees(k * turn * 0.6f));
+		float grow = 1f + more * k;
 		pose.scale(grow, grow, grow);
 		pose.translate(-home.x(), -home.y(), -home.z());
 	}

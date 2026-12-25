@@ -69,6 +69,7 @@ public final class SentryLend {
 			return ours ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			LentParts.tickAll();
 			for (IronManSentryEntity s : LENT.values()) {
 				keepUp(s);
 			}
@@ -82,6 +83,7 @@ public final class SentryLend {
 	public static void clearSessionState() {
 		LENT.clear();
 		DRIFTING.clear();
+		LentParts.clearSessionState();
 	}
 
 	/** Its wearer teleported: the suit goes after them, and its chunk stays loaded until it can. */
@@ -114,7 +116,7 @@ public final class SentryLend {
 		}
 	}
 
-	private static void ticket(ServerLevel level, BlockPos pos) {
+	static void ticket(ServerLevel level, BlockPos pos) {
 		ChunkPos cp = new ChunkPos(pos);
 		level.getChunkSource().addRegionTicket(MicroRepeaterCall.SENTRY_TICKET, cp, 2, cp);
 	}
@@ -172,8 +174,14 @@ public final class SentryLend {
 		if (s.eraThree()) {
 			s.recall();
 		} else {
-			s.endLend();
+			s.callBack();
 		}
+	}
+
+	/** {@code MicroRepeaterCall}: the parts of its owner's own call come off {@code wearer}. */
+	public static void comesOff(LivingEntity wearer, ServerPlayer owner, String suitId, com.projecthero.mod.ironman.suit.flight.SuitFlight f) {
+		f.off(wearer);
+		LentParts.giving(wearer, owner, suitId, f);
 	}
 
 	/** Sneak + right-click on a mate (public for the gametests). True when it was ours to answer. */
@@ -184,7 +192,7 @@ public final class SentryLend {
 		IronManSentryEntity already = sentTo(friend);
 		if (already != null) {
 			if (already.isOwner(owner)) {
-				already.endLend(); // the same again: come back
+				already.callBack(); // the same again: come back
 				return true;
 			}
 			return false;
@@ -213,7 +221,7 @@ public final class SentryLend {
 			if (!already.isOwner(owner)) {
 				return false;
 			}
-			already.endLend();
+			already.callBack();
 			return true;
 		}
 		IronManSentryEntity best = nearest(owner, pet);

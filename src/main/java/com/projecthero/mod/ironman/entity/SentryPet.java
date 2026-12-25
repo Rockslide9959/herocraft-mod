@@ -90,6 +90,18 @@ final class SentryPet {
 		int t = suit.stageTicks();
 		switch (suit.lendStage()) {
 			case IronManSentryEntity.LEND_FLY -> fly(level, owner, pet, t);
+			case IronManSentryEntity.LEND_PARTS -> {
+				if (owner == null || !fits((TamableAnimal) pet)) {
+					suit.lendDone();
+				} else {
+					if (suit.partsDocking()) {
+						hold(pet);
+					}
+					if (suit.partsOn()) {
+						on(level, pet);
+					}
+				}
+			}
 			case IronManSentryEntity.LEND_CLOSE -> {
 				hold(pet);
 				for (PetPlates.Part p : PetPlates.PARTS) {
@@ -101,11 +113,7 @@ final class SentryPet {
 					}
 				}
 				if (t >= PetPlates.ON_TICKS) {
-					suit.noPhysics = true;
-					suit.setStepper(pet, IronManSentryEntity.STEP_PET);
-					suit.lendStage(IronManSentryEntity.LEND_WORN);
-					IronManSuitUpSounds.playOn(suit, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
-					shake(level, pet);
+					on(level, pet);
 				}
 			}
 			case IronManSentryEntity.LEND_WORN -> worn(level, owner, pet);
@@ -120,6 +128,15 @@ final class SentryPet {
 				}
 			}
 		}
+	}
+
+	/** All of it is on. */
+	private void on(ServerLevel level, LivingEntity pet) {
+		suit.noPhysics = true;
+		suit.setStepper(pet, IronManSentryEntity.STEP_PET);
+		suit.lendStage(IronManSentryEntity.LEND_WORN);
+		IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.REACTOR_ON, 0.7f, 1.3f);
+		shake(level, pet);
 	}
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
@@ -165,8 +182,11 @@ final class SentryPet {
 		if (suit.lendStage() == IronManSentryEntity.LEND_OPEN) {
 			return;
 		}
-		if (pet == null || suit.lendStage() == IronManSentryEntity.LEND_FLY) {
+		if (pet == null || suit.lendStage() == IronManSentryEntity.LEND_FLY || suit.lendStage() == IronManSentryEntity.LEND_PARTS) {
 			suit.lendDone();
+			return;
+		}
+		if (suit.partsBack(pet)) {
 			return;
 		}
 		if (suit.lendStage() == IronManSentryEntity.LEND_WORN) {
@@ -183,7 +203,7 @@ final class SentryPet {
 
 	private void worn(ServerLevel level, ServerPlayer owner, LivingEntity pet) {
 		suit.follow(pet);
-		if (suit.integrity() <= 0f || pet instanceof TamableAnimal a && !suit.ownerId().equals(a.getOwnerUUID())) {
+		if (suit.calledBack() || suit.integrity() <= 0f || pet instanceof TamableAnimal a && !suit.ownerId().equals(a.getOwnerUUID())) {
 			end();
 			return;
 		}
