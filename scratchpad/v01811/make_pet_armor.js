@@ -1,14 +1,14 @@
 // v0.18.11 the Iron Man armour of every pet but the dog (that one: make_wolf_armor.js). petarmor/tables.js -> the client's PetArmorPlates.java and
 // textures/entity/ironman_pets/<body>/<suit>.png + <suit>_glow.png. Run from the worktree root: node scratchpad/v01811/make_pet_armor.js
 'use strict';
-const fs = require('fs'), PNG = require('../pnglib.js'), { BODIES } = require('./petarmor/tables.js'), { SUITS, pack, paint } = require('./petarmor/paint.js');
+const fs = require('fs'), PNG = require('../pnglib.js'), { BODIES } = require('./petarmor/tables.js'), { SUITS, STAGES, pack, paint } = require('./petarmor/paint.js');
 const RES = 'src/main/resources/assets/projecthero/textures/entity/ironman_pets', JAVA = 'src/client/java/com/projecthero/mod/client/ironman/PetArmorPlates.java';
 const f = n => (Math.round(n * 1000) / 1000) + 'f';
 const tables = [];
 for (const [name, B] of Object.entries(BODIES)) {
 	console.log(name, B.plates.length, 'plates, to row', pack(B), 'of', B.tex);
 	fs.mkdirSync(`${RES}/${name}`, { recursive: true });
-	for (const [id, s] of Object.entries(SUITS)) { const { T, px, gl } = paint(B, s); PNG.write(`${RES}/${name}/${id}.png`, T, T, px); PNG.write(`${RES}/${name}/${id}_glow.png`, T, T, gl); }
+	for (const id of Object.keys(SUITS)) [0, ...STAGES].forEach((tier, n) => { const { T, px, gl } = paint(B, id, tier), at = `${RES}/${name}/${id}${n ? '_hurt' + n : ''}`; PNG.write(`${at}.png`, T, T, px); PNG.write(`${at}_glow.png`, T, T, gl); });
 	const e = B.emitter, turned = B.turned.includes(e.bone), at = turned ? [e.at[0], e.at[2], -e.at[1]] : e.at;
 	tables.push(`	private static Table ${name}() {
 		return new Table("${name}", ${B.tex}, ${turned}, new float[] { ${[...at, e.size].map(f).join(', ')} }, ${f(B.onSuit)}, List.of(
