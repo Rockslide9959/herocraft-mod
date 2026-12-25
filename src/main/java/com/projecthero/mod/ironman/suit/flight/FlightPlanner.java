@@ -739,6 +739,10 @@ final class FlightPlanner {
 		boolean first = pocket;
 		pocket = false;
 		if (first && (r.status() == PathSearch.Status.EDGE || r.status() == PathSearch.Status.LIMIT)) {
+			if (r.status() == PathSearch.Status.EDGE && j.round < 8 && grow(j, now, Vec3.ZERO)) {
+				pocket = true; // only land that wasn't there yet: see that first
+				return;
+			}
 			gather(Kind.GOAL, 1, now, crumbs.get(crumbs.size() - 1), route.size() - 1, 100);
 			return;
 		}
