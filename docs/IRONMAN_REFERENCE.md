@@ -5336,9 +5336,9 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 
 `SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
 one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
-time limit and no cooldown. The same click again calls it back, and so does C: an Era III suit then comes to its owner (`recall` ->
-`standReady` -> `EraThreeCall.callSuit`), an older one flies home (one method for any key: `SentryLend.fetch(owner)`). Micro-Repeaters change nothing
-about sending a suit or getting it back. A real right-click reaches `UseEntityCallback` twice; only the second counts.
+time limit and no cooldown. The same click again calls it back, and so does H: an Era III suit then comes to its owner (`recall` ->
+`standReady` -> `EraThreeCall.callSuit`), an older one flies home (one method for any key: `SentryLend.fetch(owner)`). What Micro-Repeaters change is
+under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
 
 - **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
   nothing to give back twice. While worn the entity sits on the wearer, undrawn, unpickable and unhittable.
@@ -5366,7 +5366,20 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Another kind 
   animal. The hit is the owner's (credit and boss threat).
 - Dog dead, in another dimension or not found for 10 s: the suit has everything and flies home. Owner away: the dog keeps it, but it doesn't shoot.
 
-**Tests:** `IronManLendGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`. **Pictures and films:**
+**In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
+suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
+order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can be sent can go this way.
+- Only a show: the four stacks stay in the suit's entity, which waits unseen at its place (`STEP_PARTS` / `STEP_PARTS_BACK`). If the friend or dog
+  dies, leaves or changes dimension, or the owner leaves or calls it back, it pulls itself together where most of it is and flies home whole.
+- Synced: `LENT_PARTS` (a `MicroRepeaterCall.State`) on whoever the parts fly to; `LENT_LEAVING` (whom they fly to) on whoever they come off. Client
+  code reads `MicroRepeaterCall.shown(entity)`, so the pose, first-person arms, little suit on the HUD and hidden skin layer are the caller's own.
+  Their own armour disappears slot by slot as parts land (`LentPartsClient.covers`). `LENT_PARTS` stays 6 ticks longer than needed, so there is no
+  gap before the whole suit is drawn.
+- Called back: in the air they are set down first. An Era III suit called with H goes straight onto its owner (`callSentry(owner, suit, wearer)`, an
+  ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
+- A dog: `PetPlates.from` says which plates fold out of which part.
+
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`. **Pictures and films:**
 `docs/screenshots/v0.18.11/iron_man_sentry_age/dog/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)

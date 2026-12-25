@@ -34,7 +34,7 @@ public final class LentParts implements SuitFlight.Host {
 	/** Who still has parts coming off them -> the flight those are in (entities: cleared in {@code ServerStateReset}). */
 	private static final Map<LivingEntity, Giving> GIVING = new ConcurrentHashMap<>();
 	/** Whose timetable may go in this many ticks: by then every screen draws the suit itself. */
-	private static final Map<Entity, Integer> DONE = new ConcurrentHashMap<>();
+	private static final Map<Entity, int[]> DONE = new ConcurrentHashMap<>();
 	private static final int LINGER = 6;
 
 	private final IronManSentryEntity suit;
@@ -149,7 +149,7 @@ public final class LentParts implements SuitFlight.Host {
 			IronManSuitFx.endPose(p);
 		}
 		if (whole) {
-			DONE.put(to, LINGER);
+			DONE.put(to, new int[] { LINGER });
 		} else {
 			to.removeAttached(ModAttachments.LENT_PARTS);
 		}
@@ -201,11 +201,10 @@ public final class LentParts implements SuitFlight.Host {
 			return false;
 		});
 		DONE.entrySet().removeIf(e -> {
-			if (e.getKey().isRemoved() || e.getValue() <= 0) {
+			if (e.getKey().isRemoved() || --e.getValue()[0] <= 0) {
 				e.getKey().removeAttached(ModAttachments.LENT_PARTS);
 				return true;
 			}
-			e.setValue(e.getValue() - 1);
 			return false;
 		});
 	}
