@@ -106,6 +106,16 @@ public final class IronManDamage {
 				scaled = through;
 			}
 		}
+		if (!(entity instanceof net.minecraft.world.entity.player.Player)) {
+			com.projecthero.mod.ironman.entity.IronManSentryEntity onDog = com.projecthero.mod.ironman.entity.SentryLend.onPet(entity); // v0.18.11: a dog in armour
+			if (onDog != null) {
+				float through = onDog.takeFor(entity, source, scaled);
+				if (through <= 0f) {
+					return false;
+				}
+				scaled = through;
+			}
+		}
 		if (!(entity instanceof ServerPlayer player) || !TonyStark.hasPower(player)) {
 			return settle(entity, source, amount, scaled);
 		}

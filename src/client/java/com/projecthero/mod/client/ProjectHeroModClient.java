@@ -1711,6 +1711,16 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			return;
 		}
 
+		// v0.18.11: in a squad mate's Iron Man suit the double tap is that suit's, whatever power they have (the server checks)
+		if (com.projecthero.mod.ironman.entity.LentFlight.suitId(player) != null) {
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			if (!player.onGround()) {
+				ClientPlayNetworking.send(new com.projecthero.mod.network.IronManActionPayload(
+						com.projecthero.mod.network.IronManActionPayload.Action.TOGGLE_FLIGHT));
+			}
+			return;
+		}
+
 		// v0.17.5: the Falcon gear is a Secondary power that owns the moveset while worn -- its take-off comes before any Primary's
 		if (com.projecthero.mod.falcon.Falcon.ownsKeys(player)) {
 			if (com.projecthero.mod.client.falcon.FalconFlightClient.wantsTakeOff(player)) {

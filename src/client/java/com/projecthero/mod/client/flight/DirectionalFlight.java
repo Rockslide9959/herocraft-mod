@@ -257,6 +257,12 @@ public final class DirectionalFlight {
 		}
 		// Iron Man suit flight (double-tap jump, Mark 1 timed flight, supersonic burst)
 		if (player.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)) {
+			String lent = com.projecthero.mod.ironman.entity.LentFlight.suitId(player);
+			if (lent != null && IronManSuits.byId(lent) != null) { // v0.18.11: a squad mate's suit cruises, nothing faster
+				IronManSuit s = IronManSuits.byId(lent);
+				return DirectionalFlightModel.ironManSuit(s.flightSpeed(), s.flightAcceleration(), s.maxFlightSpeedMps(),
+						com.projecthero.mod.ironman.entity.LentFlight.cruise(s), false, false, 1.0);
+			}
 			IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
 					? IronManSuits.byId(piece.suitId()) : null;
 			TonyStarkState ts = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);

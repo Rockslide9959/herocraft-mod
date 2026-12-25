@@ -3,7 +3,9 @@ package com.projecthero.mod.ironman.entity;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.flight.FlightLanding;
 import com.projecthero.mod.flight.FlightSpeeds;
+import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
+import com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 
@@ -55,8 +57,9 @@ public final class LentFlight {
 
 	/** Blocks a second a lent suit cruises at. */
 	public static double cruise(IronManSuit suit) {
+		double bps = suit == null ? 0.0 : suit.flightCruiseFor(false);
 		FlightSpeeds f = suit == null ? null : FlightSpeeds.ironMan(suit.id());
-		return f == null ? 15.0 : f.cruise;
+		return bps > 0.0 ? bps : f == null ? 15.0 : f.cruise;
 	}
 
 	/** Double-tap jump: true when it was a lent suit's to answer. */
@@ -76,6 +79,10 @@ public final class LentFlight {
 			IronManFlight.setFlying(p, true);
 		}
 		return true;
+	}
+
+	boolean landing() {
+		return landing;
 	}
 
 	/** Called back, or broken, in the air: down first. Over nothing at all they keep flying until there is ground to go to. */
@@ -99,7 +106,7 @@ public final class LentFlight {
 			IronManSuit def = suit.suit();
 			if (p.getAbilities().instabuild || FlightLanding.landed(p, FlightLanding.IRON_MAN)) {
 				IronManFlight.setFlying(p, false);
-			} else if (!suit.drain((def == null ? IronManSuit.DEFAULT_FLIGHT_DRAIN_PER_SECOND : def.flatFlightDrainPerSecond()) / 20f)) {
+			} else if (!suit.drain(IronManEnergy.ERA_ONE_FLIGHT_PER_SECOND * (EraOneMk7Moves.SUIT.equals(suit.suitId()) ? EraOneMk7Moves.FLIGHT_DRAIN_MULTIPLIER : 1f) / 20f)) {
 				IronManFlight.setFlying(p, false);
 			} else {
 				p.getAbilities().flying = true;
@@ -125,7 +132,7 @@ public final class LentFlight {
 			room = most * BURST_TICKS;
 			return;
 		}
-		double gone = now.subtract(last).horizontalDistance();
+		double gone = Math.max(now.subtract(last).horizontalDistance(), Math.abs(now.y - last.y));
 		room = Math.min(room + most, most * BURST_TICKS);
 		if (gone > TELEPORT) {
 			last = now;

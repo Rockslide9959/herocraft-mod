@@ -5332,21 +5332,39 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 
 **Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
 
-### Suiting up a friend (v0.18.11)
+### Sending a suit to a friend or to your dog (v0.18.11)
 
-`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate with an empty main hand while one of your own Sentry Mode
-suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). Stages: fly over, open behind them and
-slide on, close (the step-in's own wrap), worn (`STEP_LENT`, up to 600 ticks), open and walk out, fly back to its post (or to the owner if
-that is over 96 blocks off). The same click again calls it back; the friend holds sneak for a second to leave. 60 s before that suit can go again.
+`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
+one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
+time limit and no cooldown. The same click again calls it back, and so does C: an Era III suit then comes to its owner (`recall` ->
+`standReady` -> `EraThreeCall.callSuit`), an older one flies home. A real right-click reaches `UseEntityCallback` twice; only the second counts.
 
-- The four stacks stay in the sentry the whole time and the friend's slots are never touched. `ArmourLookLayerMixin` + `LentSuitSlotMixin` make
-  the slots read as the suit's pieces only while that player's armour layer is being drawn; the sentry itself is not drawn while worn.
-- `IronManDamage.onAllowDamage` asks `SentryLend.sentTo` first: what a worn suit could absorb comes off the suit's integrity 1:1 (half a second
-  between hits, as usual), falls do nothing, drowning / void / kill are the friend's own. The hit that breaks it lets the rest through and ends it.
-- No weapons, flight or HUD beyond one line (time and integrity).
-- Friend logs out, dies or changes dimension: the suit closes and flies back. Owner gone: it lets them out. Not saved mid-loan: a reload finds a
-  standing sentry with all four pieces.
-- A real right-click reaches `UseEntityCallback` twice (with and without a hit point); only the second counts.
+- **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
+  nothing to give back twice. While worn the entity sits on the wearer, undrawn, unpickable and unhittable.
+- Saved: where it stood (`LendHome*`) and, on a dog, whose (`LendPet`). A reload finds it on the same dog, or flying home from a friend.
+- Hits: `IronManDamage.onAllowDamage` -> `takeFor`: 1:1 off the suit's integrity; the hit that breaks it lets the rest through and ends it.
+- `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
+  Farther than 96 blocks from home it doesn't fly bit by bit: it asks for the home chunk and comes down there.
+
+**A friend** (`LentFlight`): fly over, open behind them, close (the step-in's own wrap), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
+jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
+`LENT_SUIT` attachment tells the client's flight tune, pose and jets which suit it is, and `holdToCruise` puts back whoever goes faster
+(x1.15 for lag). No sprint, boost, slam, moves or weapons, and no Tony Stark power needed or left behind. 2 energy a second in the air (Mk VII 3),
+the suit's own recharge on the ground. Called back, broken, out of the squad or owner gone while in the air: `land` first (Slow Falling, no fall
+damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` is saved on the player, so after a crash, a log-out or a portal
+`SentryLend.watch` finds them without the suit, clears the flight and floats them down.
+
+**A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
+last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Off again at twice the speed. Client: `WolfArmorLayer` (boxes in
+`WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
+standing suit, `WolfArmorClient` for the emitters and their bolts. Another kind of pet needs a layer of its own and a line in `SentryPet.kind`.
+- Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
+  who hit the owner, who hit the dog, what the owner is fighting, the nearest `HeroTargets.isHostile`; in sight; never villagers or anybody's tamed
+  animal. The hit is the owner's (credit and boss threat).
+- Dog dead, in another dimension or not found for 10 s: the suit has everything and flies home. Owner away: the dog keeps it, but it doesn't shoot.
+
+**Tests:** `IronManLendGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`. **Pictures and films:**
+`docs/screenshots/v0.18.11/iron_man_sentry_age/dog/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)
 

@@ -115,6 +115,9 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 				pose.mulPose(Axis.YP.rotationDegrees(aim[0]));
 				pose.mulPose(Axis.XP.rotationDegrees(aim[1]));
 				pose.translate(0f, 0f, aim[2] / 16f); // recoil
+				if (suit.stepKind() == IronManSentryEntity.STEP_PET) {
+					WolfArmorClient.muzzle(suit, part.limb(), pose.last().pose().transformPosition(new Vector3f(0f, -0.5f / 16f, -1.8f / 16f)));
+				}
 			}
 		}
 	}

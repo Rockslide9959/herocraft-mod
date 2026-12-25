@@ -156,7 +156,9 @@ public final class IronManSuitCall {
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
 			return;
 		}
-		EraThreeCall.explain(player);
+		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) { // v0.18.11: home from whoever has it
+			EraThreeCall.explain(player);
+		}
 	}
 
 	// ---------------- v0.14.27: send carried pieces back to a platform ----------------
@@ -1015,6 +1017,9 @@ public final class IronManSuitCall {
 		if (!far.isEmpty()) {
 			MicroRepeaterCall.recallFarSentry(player, far.get(0)); // v0.17.7 (user): a sentry in an unloaded chunk
 			return true;
+		}
+		if (com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) {
+			return true; // v0.18.11: only one on a squad mate or a dog
 		}
 		if (autoEquipInventorySuit(player)) {
 			return true;

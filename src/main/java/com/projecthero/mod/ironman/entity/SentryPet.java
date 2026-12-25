@@ -11,7 +11,6 @@ import com.projecthero.mod.ironman.suit.EraThree;
 import com.projecthero.mod.ironman.IronManSuitUpSounds;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -75,6 +74,9 @@ final class SentryPet {
 		boolean dead = dog != null && (dog.isDeadOrDying() || dog.getRemovalReason() != null && dog.getRemovalReason().shouldDestroy());
 		boolean left = dog != null && dog.getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION;
 		LivingEntity pet = wearer();
+		if (pet != null) {
+			SentryLend.LENT.putIfAbsent(id, suit); // after a reload
+		}
 		if (pet == null) {
 			if (left && owner != null) {
 				SentryLend.say(owner, ChatFormatting.GOLD, "pet_left", SentryLend.name(suit));
@@ -188,14 +190,14 @@ final class SentryPet {
 		if (nextShot > 0) {
 			nextShot--;
 		}
-		LivingEntity t = owner == null || !suit.powered() ? null : target(level, owner, pet);
+		LivingEntity t = owner == null || !suit.powered() || suit.reactorCharge() <= 1f ? null : target(level, owner, pet);
 		suit.petTarget(t);
 		quiet = t == null ? quiet + 1 : 0;
 		if (t != null && nextShot == 0) {
 			nextShot = SHOT_TICKS;
 			shoot(level, owner, pet, t);
-		} else if (quiet >= EraThree.QUIET_TICKS && suit.eraThree() && suit.tickCount % 20 == 0) {
-			suit.setEnergy(suit.reactorCharge() + IronManEnergy.capacity(suit.suitId()) * EraThree.QUIET_REGEN); // as a quiet suit in Stay does
+		} else if (quiet >= EraThree.QUIET_TICKS && suit.tickCount % 20 == 0) {
+			suit.charge(IronManEnergy.capacity(suit.suitId()) * EraThree.QUIET_REGEN); // as a quiet suit in Stay does
 		}
 	}
 

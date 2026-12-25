@@ -15,6 +15,7 @@ import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.StarkSentryRegistry;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.network.IronManSuitListPayload;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -174,7 +175,7 @@ public final class EraThreeCall {
 	}
 
 	private static boolean canCatch(ServerPlayer p, Parked s) {
-		return s.sentry() != null && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
+		return s.sentry() != null && !SentryLend.fetchable(s.sentry()) && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
 				&& com.projecthero.mod.ironman.entity.SentryCatch.inTime(p, s.distance());
 	}
 
@@ -215,7 +216,7 @@ public final class EraThreeCall {
 	private static List<Parked> parked(ServerPlayer p) {
 		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
 				s -> EraThree.is(s.suitId()) && s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0
-						&& s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy()));
+						&& (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
 		loaded.sort(Comparator.comparingInt(s -> s.tickCount));
 		List<Parked> out = new ArrayList<>();
 		for (IronManSentryEntity s : loaded) {
@@ -252,6 +253,10 @@ public final class EraThreeCall {
 	}
 
 	private static void call(ServerPlayer p, Parked s) {
+		if (s.sentry() != null && SentryLend.fetchable(s.sentry())) {
+			SentryLend.fetch(p, s.sentry()); // a squad mate or a dog has it: off them first, then it is called
+			return;
+		}
 		if (s.sentry() != null) {
 			String why = refusal(s.sentry(), s.distance());
 			if (why != null) {
@@ -351,6 +356,11 @@ public final class EraThreeCall {
 			ticket(level, t.pos());
 		}
 		if (level.getEntity(t.sentry()) instanceof IronManSentryEntity s && !s.isRemoved()) {
+			if (SentryLend.fetchable(s)) {
+				TRIPS.remove(p.getUUID());
+				SentryLend.fetch(p, s);
+				return;
+			}
 			String why = refusal(s, t.distance());
 			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
 				TRIPS.remove(p.getUUID());
