@@ -133,14 +133,14 @@ public final class GantryTimeline {
 	public static final int RING_GRIP = 33, RING_HAND = 43, RING_SHOULDER = 61, RING_GONE = 71;
 	public static final int FRONT_GRIP = 37, FRONT_UP = 48, FRONT_FIT = 60, WAIST = 60, CHEST_BOLT = 66;
 	/** On, from {@link Plan#head}. */
-	public static final int HELM_GRIP = 14, HELM_FIT = 28, FACE_GRIP = 9, FACE_SWING = 33, FACE_SHUT = 38;
+	public static final int HELM_GRIP = 18, HELM_FIT = 32, FACE_GRIP = 9, FACE_SWING = 36, FACE_SHUT = 41;
 	/** On, from {@link Plan#domeAt}. */
-	public static final int DOME_GRIP = 8, DOME_FIT = 22;
+	public static final int DOME_GRIP = 11, DOME_FIT = 25;
 
 	/** Off, from {@link Plan#domeAt}. */
 	public static final int OFF_DOME_GRIP = 5, OFF_DOME_PAD = 19;
 	/** Off, from {@link Plan#head}. */
-	public static final int OFF_FACE_UP = 5, OFF_FACE_GRIP = 7, OFF_FACE_PAD = 24, OFF_HELM_GRIP = 6, OFF_HELM_HATCH = 21, OFF_HEAD = 25;
+	public static final int OFF_FACE_UP = 5, OFF_FACE_GRIP = 11, OFF_FACE_PAD = 28, OFF_HELM_GRIP = 9, OFF_HELM_HATCH = 24, OFF_HEAD = 29;
 	/** Off, from {@link Plan#chest}. */
 	public static final int OFF_RING_GRIP = 8, OFF_RING_HAND = 17, OFF_RING_SHOULDER = 25, OFF_RING_OFF = 40, OFF_RING_GONE = 50;
 	public static final int OFF_BOLT = 9, OFF_FRONT = 16, OFF_FRONT_OUT = 24, OFF_FRONT_SUNK = 36;
@@ -166,15 +166,15 @@ public final class GantryTimeline {
 			if (up) {
 				low = LEAD;
 				chest = lows ? low + 28 : LEAD;
-				head = chests ? chest + 62 : lows ? low + 55 : LEAD;
-				domeAt = head + 39;
-				out = this.dome ? domeAt + 28 : heads ? head + 42 : chests ? chest + 76 : lows ? low + 62 : LEAD;
+				head = chests ? chest + 64 : lows ? low + 55 : LEAD;
+				domeAt = head + 42;
+				out = this.dome ? domeAt + 31 : heads ? head + 45 : chests ? chest + 76 : lows ? low + 62 : LEAD;
 			} else {
 				domeAt = LEAD;
-				head = this.dome ? domeAt + 20 : LEAD;
-				chest = heads ? head + 20 : LEAD;
-				low = chests ? chest + 46 : heads ? head + 23 : LEAD;
-				out = lows ? low + 36 : chests ? chest + 64 : heads ? head + 32 : LEAD;
+				head = this.dome ? domeAt + 26 : LEAD;
+				chest = heads ? head + 24 : LEAD;
+				low = chests ? chest + 46 : heads ? head + 27 : LEAD;
+				out = lows ? low + 36 : chests ? chest + 64 : heads ? head + 36 : LEAD;
 			}
 			total = out + OUTRO;
 		}
@@ -367,19 +367,19 @@ public final class GantryTimeline {
 	/** {tick, out to its side, up, back} (blocks from its place on the body). */
 	private static final float[][][] ON = {
 			{ pit(LEG_GRIP + 1, C_LEG), { 40, 0.78f, 0.06f, -0.5f }, { 44, 0.4f, 0.05f, -0.12f }, { LEG_FIT, 0f, 0f, 0f } },
-			{ pit(HELM_GRIP + 1, C_HELM), { 22, 0.74f, -0.05f, 0.3f }, { 26, 0.34f, 0.01f, 0f }, { HELM_FIT, 0f, 0f, 0f } },
+			{ pit(HELM_GRIP + 1, C_HELM), { 26, 0.74f, -0.05f, 0.3f }, { 30, 0.34f, 0.01f, 0f }, { HELM_FIT, 0f, 0f, 0f } },
 			{ pit(FRONT_GRIP + 1, C_FRONT), { FRONT_UP, 0f, 0f, -0.86f }, { FRONT_UP + 2, 0f, 0f, -0.84f }, { FRONT_FIT, 0f, 0f, 0f } },
 			{ pit(BACK_GRIP + 1, C_BACK), { 17, 0f, 0.04f, 0.5f }, { BACK_FIT, 0f, 0f, 0f } },
-			{ pit(FACE_GRIP + 1, C_FACE), { 21, -0.64f, -0.54f, 1.02f }, { 28, 0f, 0.42f, -0.02f }, { FACE_SWING, 0f, 0f, 0f } },
-			{ pit(DOME_GRIP + 1, C_DOME), { 15, 0.64f, -0.6f, 0.85f }, { 20, 0f, 0.5f, 0f }, { DOME_FIT, 0f, 0f, 0f } },
+			{ pit(FACE_GRIP + 1, C_FACE), { 21, -0.64f, -0.7f, 1.02f }, { 28, 0f, 0.42f, -0.02f }, { FACE_SWING, 0f, 0f, 0f } },
+			{ pit(DOME_GRIP + 1, C_DOME), { 18, 0.75f, -1.0f, 0.95f }, { 23, 0f, 0.5f, 0f }, { DOME_FIT, 0f, 0f, 0f } },
 			{ pit(BOOT_GRIP + 1, C_BOOT), { 14, 0.85f, 0.14f, 0.6f }, { 18, 0.42f, 0.07f, 0.08f }, { BOOT_FIT, 0f, 0f, 0f } } };
 	private static final float[][][] OFF = {
 			{ { OFF_LEG, 0f, 0f, 0f }, { 18, 0.4f, 0.05f, -0.12f }, { 22, 0.78f, 0.06f, -0.5f }, pit(OFF_LEG_HATCH, C_LEG) },
-			{ { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 10, 0.34f, 0.01f, 0f }, { 14, 0.74f, -0.05f, 0.3f }, pit(OFF_HELM_HATCH, C_HELM) },
+			{ { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 13, 0.34f, 0.01f, 0f }, { 17, 0.74f, -0.05f, 0.3f }, pit(OFF_HELM_HATCH, C_HELM) },
 			{ { OFF_FRONT, 0f, 0f, 0f }, { OFF_FRONT_OUT, 0f, 0f, -0.86f }, pit(OFF_FRONT_SUNK, C_FRONT) },
 			{ { OFF_BACK - 4, 0f, 0f, 0f }, { OFF_BACK, 0f, 0.04f, 0.5f }, pit(OFF_BACK_PAD, C_BACK) },
-			{ { OFF_FACE_GRIP + 1, 0f, 0f, 0f }, { 11, 0f, 0.42f, -0.02f }, { 17, -0.64f, -0.54f, 1.02f }, pit(OFF_FACE_PAD, C_FACE) },
-			{ { OFF_DOME_GRIP + 1, 0f, 0f, 0f }, { 9, 0f, 0.5f, 0f }, { 14, 0.64f, -0.6f, 0.85f }, pit(OFF_DOME_PAD, C_DOME) },
+			{ { OFF_FACE_GRIP + 1, 0f, 0f, 0f }, { 15, 0f, 0.42f, -0.02f }, { 21, -0.64f, -0.7f, 1.02f }, pit(OFF_FACE_PAD, C_FACE) },
+			{ { OFF_DOME_GRIP + 1, 0f, 0f, 0f }, { 9, 0f, 0.5f, 0f }, { 14, 0.75f, -1.0f, 0.95f }, pit(OFF_DOME_PAD, C_DOME) },
 			{ { 0, 0f, 0f, 0f } } };
 
 	private static float[] pit(int tick, int c) {
@@ -443,7 +443,7 @@ public final class GantryTimeline {
 	public static float face(float t, Plan plan) {
 		float a = t - plan.head();
 		return plan.up() ? Math.max(1f - smooth((a - FACE_GRIP - 5) / 7f), clamp((a - FACE_SWING) / (FACE_SHUT - FACE_SWING)))
-				: Math.max(1f - clamp(a / OFF_FACE_UP), smooth((a - 14) / 7f));
+				: Math.max(1f - clamp(a / OFF_FACE_UP), smooth((a - 18) / 7f));
 	}
 
 	/** The arm ring: {how far along its way from the pit to the arm (0..1), pixels down the arm from the shoulder}; null without a chestplate. */
