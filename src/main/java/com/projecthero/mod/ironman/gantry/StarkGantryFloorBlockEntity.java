@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFaceplate;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
@@ -401,7 +402,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		player.teleportTo((ServerLevel) level, at.x, at.y, at.z, yaw, player.getXRot());
 		holdWalker(player);
 		WalkOff.pace(player, false);
-		IronManSounds.play(player, IronManSounds.SERVO, 1.0f, 0.7f);
+		IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.7f);
 		player.displayClientMessage(Component.translatable("message.projecthero.gantry.walk_off").withStyle(ChatFormatting.AQUA), true);
 		changed();
 	}
@@ -469,14 +470,14 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		s.transitionPlan = 0;
 		IronManSuitFx.startPose(player, newMode == MODE_EQUIP ? IronManSuitFx.POSE_PLATFORM : IronManSuitFx.POSE_PLATFORM_OFF,
 				plan.total() - skip, IronManSuitFx.STYLE_PLATES, 0);
-		IronManSounds.play(player, IronManSounds.SERVO, 1.0f, 0.7f);
+		IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.7f);
 		if (newMode == MODE_EQUIP) {
 			IronManSounds.play(player, IronManSounds.HUD_ON, 0.6f, 0.9f);
 		}
 		player.displayClientMessage(Component.translatable(newMode == MODE_EQUIP ? "message.projecthero.gantry.equipping"
 				: "message.projecthero.gantry.unequipping").withStyle(ChatFormatting.AQUA), true);
 		if (skip == 0) {
-			sl.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.7f, 0.7f);
+			tile(sl, worldPosition, IronManSuitUpSounds.FLOOR_OPEN, 0.7f, 0.7f);
 		}
 		setOpen(sl, true);
 		changed();
@@ -579,7 +580,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		boolean loose = w.at()[WalkOff.BOOTS] >= 0 && t - w.at()[WalkOff.BOOTS] >= WalkOff.BOOTS_LOOSE;
 		if (loose && walkOut < 0 && Math.hypot(p - WalkOff.LAST, side) > 0.5) {
 			walkOut = t; // out of the boots, whichever way he went
-			sl.playSound(null, strip(WalkOff.LAST), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.6f, 0.8f);
+			tile(sl, strip(WalkOff.LAST), IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.8f);
 			changed();
 		}
 		int next = w.next();
@@ -599,7 +600,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		if (next < WalkOff.STAGES && p >= WalkOff.due(next) && (w.latest() < 0 || t - w.at()[w.latest()] >= WalkOff.GAP)) {
 			walkAt[next] = t;
 			setTile(sl, strip(next == WalkOff.BOOTS ? WalkOff.LAST : next), true);
-			sl.playSound(null, strip(next), SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.6f, 1.2f);
+			tile(sl, strip(next), IronManSuitUpSounds.FLOOR_OPEN, 0.6f, 1.2f);
 			changed();
 		}
 		for (int s = 0; s < WalkOff.STAGES; s++) {
@@ -649,29 +650,30 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			if (a == 1) {
 				grip(player);
 			} else if (a == 4 || a == 6) {
-				IronManSounds.play(player, IronManSounds.RELEASE, 0.6f, a == 4 ? 1.0f : 1.1f);
+				IronManSuitUpSounds.playOn(player, 0.15, a == 4 ? 0.2 : -0.2, IronManSuitUpSounds.UNLOCK, 0.7f, 1.0f);
 			}
 			return;
 		}
 		switch (a) {
 			case 1 -> {
-				IronManSounds.play(player, IronManSounds.SERVO, 0.6f, 1.2f + 0.05f * s);
+				IronManSuitUpSounds.play(player, IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.2f + 0.05f * s);
 				if (s == WalkOff.HELM) {
-					IronManSounds.play(player, IronManSounds.FACEPLATE_OPEN, 0.7f, 1.0f);
+					IronManSuitUpSounds.playOn(player, 1.6, 0, IronManSuitUpSounds.FACEPLATE_OPEN, 0.8f, 1.0f);
 					if (walk().dome()) {
 						domeSounds(player, false);
 					}
 				}
 			}
 			case WalkOff.GRIP - 1 -> grip(player);
-			case WalkOff.GRIP + 1 -> bolt(player, 1.2f - 0.08f * s);
+			case WalkOff.GRIP + 1 -> bolt(player, 1.1, 1.2f - 0.08f * s);
 			case WalkOff.FREE -> {
-				IronManSounds.play(player, IronManSounds.RELEASE, 0.7f, 1.1f - 0.07f * s);
+				IronManSuitUpSounds.play(player, IronManSuitUpSounds.UNLOCK, 0.8f, 1.1f - 0.07f * s);
+				IronManSuitUpSounds.play(player, IronManSuitUpSounds.SLIDE, 0.5f, 1.0f);
 				if (s == WalkOff.BACK) {
 					IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
 				}
 			}
-			case WalkOff.DOWN + 2 -> sl.playSound(null, strip(s), SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.5f, 0.9f);
+			case WalkOff.DOWN + 2 -> tile(sl, strip(s), IronManSuitUpSounds.LOCK_HEAVY, 0.5f, 0.9f);
 			default -> {
 			}
 		}
@@ -719,7 +721,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			// the floor closes and the sequence ends as an ordinary Remove Suit would -- no snap
 			return;
 		}
-		IronManSounds.play(player, IronManSounds.CLAMP, 0.6f, 0.8f);
+		IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.6f, 1.0f);
 		continuing = true;
 		if (platform != null) {
 			beginEquip(player, platform);
@@ -760,22 +762,25 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		for (int i = 0; i < ring.length; i++) {
 			int off = Math.round(GantryTimeline.PANEL_GAP * i);
 			if (t == GantryTimeline.HATCH_FROM + off) { // a panel unlocks and lifts, then slides
-				sl.playSound(null, ring[i], SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.5f, 0.6f + 0.02f * i);
-				if (i % 3 == 0) {
-					sl.playSound(null, ring[i], SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.45f, 0.8f + 0.04f * i);
+				tile(sl, ring[i], IronManSuitUpSounds.UNLOCK, 0.4f, 0.8f + 0.03f * i);
+				if (i % 3 == 0) { // three slides cover the eight panels: they run into each other
+					tile(sl, ring[i], IronManSuitUpSounds.FLOOR_OPEN, 0.6f, 0.8f + 0.04f * i);
 				}
 			}
 			// each one drops flush with a clunk
 			if (!swapping && t == (steps && i == GantryTimeline.FRONT_PANEL ? plan().out() + GantryTimeline.OUT_SHUT : total - GantryTimeline.HATCH_FROM - off)) {
-				sl.playSound(null, ring[i], SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.6f, 0.6f + 0.03f * i);
-				sl.playSound(null, ring[i], SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.45f, 0.55f + 0.02f * i);
+				tile(sl, ring[i], IronManSuitUpSounds.FLOOR_SHUT, 0.6f, 0.8f + 0.03f * i);
 			}
 		}
 		if (t == GantryTimeline.RISE_FROM || t == total - GantryTimeline.RISE_TO) {
-			sl.playSound(null, worldPosition, IronManSounds.SERVO, SoundSource.BLOCKS, 0.9f, 0.75f);
+			tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.9f, 0.75f);
+		}
+		if (t == GantryTimeline.UNFOLD_FROM) { // the arms come up out of the floor
+			tile(sl, ring[1], IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
+			tile(sl, ring[5], IronManSuitUpSounds.ARM_SERVO, 0.6f, 1.0f);
 		}
 		if (t == total - 1) {
-			sl.playSound(null, worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.7f, 0.7f);
+			tile(sl, worldPosition, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 0.8f);
 		}
 	}
 
@@ -794,24 +799,25 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		int a = t - plan.low();
 		if (plan.has(GantryTimeline.FEET)) {
 			if (a == 0) {
-				IronManSounds.play(player, IronManSounds.SERVO, 0.5f, 1.3f);
+				IronManSuitUpSounds.playOn(player, 0.2, 0, IronManSuitUpSounds.ARM_SERVO, 0.5f, 1.3f);
 			}
 			if (a == GantryTimeline.BOOT_GRIP) {
 				grip(player);
 			}
 			if (a == GantryTimeline.BOOT_R || a == GantryTimeline.BOOT_L) {
-				lock(player, a == GantryTimeline.BOOT_R ? 0.9f : 0.96f);
+				boolean right = a == GantryTimeline.BOOT_R;
+				IronManSuitUpSounds.playOn(player, 0.15, right ? 0.2 : -0.2, IronManSuitUpSounds.LOCK, 0.8f, right ? 0.9f : 0.96f);
 			}
 		}
 		if (plan.has(GantryTimeline.LEGS)) {
 			if (a == GantryTimeline.LEG_GRIP) {
 				grip(player);
 			} else if (a == GantryTimeline.LEG_FIT) {
-				lock(player, 1.05f);
+				lock(player, 0.5, 1.05f);
 			} else if (a == GantryTimeline.LEG_FIT + 1) {
-				bolt(player, 1.15f);
+				bolt(player, 0.5, 1.15f);
 			} else if (a == GantryTimeline.LEG_BOLT) {
-				IronManSounds.play(player, IronManSounds.CLAMP, 0.5f, 1.5f);
+				IronManSuitUpSounds.playOn(player, 0.5, 0, IronManSuitUpSounds.BOLT, 0.7f, 1.0f);
 			}
 		}
 		a = t - plan.chest();
@@ -819,23 +825,24 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			switch (a) {
 				case GantryTimeline.BACK_GRIP, GantryTimeline.RING_GRIP, GantryTimeline.FRONT_GRIP -> grip(player);
 				case GantryTimeline.BACK_FIT -> {
-					lock(player, 0.8f);
-					bolt(player, 0.95f);
+					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 0.9f);
+					bolt(player, 1.1, 0.95f);
 				}
-				case GantryTimeline.REACTOR -> IronManSounds.play(player, SoundEvents.BEACON_ACTIVATE, 0.5f, 1.8f);
-				case GantryTimeline.RING_HAND + 1 -> IronManSounds.play(player, IronManSounds.SERVO, 0.7f, 1.15f);
-				case GantryTimeline.FRONT_UP -> IronManSounds.play(player, SoundEvents.PISTON_EXTEND, 0.6f, 1.1f);
+				case GantryTimeline.REACTOR -> IronManSuitUpSounds.reactor(player, 0.8f, 1.0f);
+				case GantryTimeline.RING_HAND + 1 -> IronManSuitUpSounds.playOn(player, 0.9, 0.5, IronManSuitUpSounds.ARM_SERVO, 0.7f, 1.15f);
+				case GantryTimeline.FRONT_UP -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.7f, 0.9f);
 				case GantryTimeline.FRONT_FIT -> {
-					lock(player, 0.72f);
-					IronManSounds.play(player, SoundEvents.PISTON_CONTRACT, 0.5f, 1.4f);
+					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 1.0f, 1.0f);
+					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.SLIDE, 0.6f, 1.0f);
 				}
-				case GantryTimeline.CHEST_BOLT -> bolt(player, 1.05f);
+				case GantryTimeline.CHEST_BOLT -> bolt(player, 1.1, 1.05f);
 				default -> {
 				}
 			}
 			// each band of plates the rings leave behind them clicks shut
 			if (a > GantryTimeline.RING_HAND && a <= GantryTimeline.RING_SHOULDER && (a - GantryTimeline.RING_HAND) % 4 == 2) {
-				IronManSounds.play(player, IronManSounds.CLAMP, 0.4f, 1.25f + 0.02f * (a - GantryTimeline.RING_HAND));
+				IronManSuitUpSounds.playOn(player, 1.1, (a - GantryTimeline.RING_HAND) % 8 == 2 ? 0.5 : -0.5, IronManSuitUpSounds.LOCK, 0.6f,
+						1.0f + 0.01f * (a - GantryTimeline.RING_HAND));
 			}
 		}
 		a = t - plan.head();
@@ -843,14 +850,11 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			switch (a) {
 				case GantryTimeline.FACE_GRIP, GantryTimeline.HELM_GRIP -> grip(player);
 				case GantryTimeline.HELM_FIT -> {
-					lock(player, 1.1f);
-					bolt(player, 1.35f);
+					lock(player, 1.6, 1.1f);
+					bolt(player, 1.6, 1.2f);
 				}
-				case GantryTimeline.FACE_SWING -> IronManSounds.play(player, IronManSounds.SERVO, 0.5f, 1.5f);
-				case GantryTimeline.FACE_SHUT -> {
-					IronManSounds.play(player, IronManSounds.CLAMP, 0.6f, 0.9f);
-					IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.8f, 1.0f);
-				}
+				case GantryTimeline.FACE_SWING -> IronManSuitUpSounds.playOn(player, 1.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.4f, 1.3f);
+				case GantryTimeline.FACE_SHUT -> IronManSuitUpSounds.faceplateShut(player, 1.0f);
 				default -> {
 				}
 			}
@@ -862,18 +866,22 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 
 	/** A tool head's jaws closing on a part. */
 	private static void grip(ServerPlayer player) {
-		IronManSounds.play(player, IronManSounds.CLAMP, 0.45f, 1.55f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.BOLT, 0.5f, 0.9f);
 	}
 
 	/** Plates landing home. */
-	private static void lock(ServerPlayer player, float pitch) {
-		IronManSounds.play(player, IronManSounds.CLAMP, 0.7f, pitch);
+	private static void lock(ServerPlayer player, double up, float pitch) {
+		IronManSuitUpSounds.playOn(player, up, 0, IronManSuitUpSounds.LOCK, 0.9f, pitch);
 	}
 
 	/** A tool head driving its bolts in or out. */
-	private static void bolt(ServerPlayer player, float pitch) {
-		IronManSounds.play(player, IronManSounds.SERVO, 0.45f, pitch * 1.4f);
-		IronManSounds.play(player, IronManSounds.RELEASE, 0.35f, pitch * 1.2f);
+	private static void bolt(ServerPlayer player, double up, float pitch) {
+		IronManSuitUpSounds.playOn(player, up, 0, IronManSuitUpSounds.RATCHET, 0.6f, pitch);
+	}
+
+	/** Part of the floor. */
+	private static void tile(ServerLevel sl, BlockPos at, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+		IronManSuitUpSounds.playAt(sl, at.getX() + 0.5, at.getY() + 0.9, at.getZ() + 0.5, sound, SoundSource.BLOCKS, volume, pitch);
 	}
 
 	/**
@@ -925,49 +933,50 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				domeSounds(player, false);
 			}
 			if (a == 0) {
-				IronManSounds.play(player, IronManSounds.FACEPLATE_OPEN, 0.7f, 1.0f);
+				IronManSuitUpSounds.playOn(player, 1.6, 0, IronManSuitUpSounds.FACEPLATE_OPEN, 0.8f, 1.0f);
 			} else if (a == GantryTimeline.OFF_HELM_GRIP) {
-				bolt(player, 1.3f);
+				bolt(player, 1.6, 1.2f);
 			} else if (a == GantryTimeline.OFF_HELM_HATCH) {
-				IronManSounds.play(player, IronManSounds.CLAMP, 0.4f, 0.9f);
+				IronManSuitUpSounds.play(player, IronManSuitUpSounds.LOCK, 0.5f, 0.9f);
 			}
 		}
 		if (plan.has(GantryTimeline.CHEST)) {
 			int a = t - plan.chest();
 			switch (a) {
-				case 1 -> IronManSounds.play(player, SoundEvents.PISTON_EXTEND, 0.6f, 1.1f);
+				case 1 -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.7f, 0.9f);
 				case GantryTimeline.OFF_RING_GRIP -> grip(player);
-				case GantryTimeline.OFF_BOLT -> bolt(player, 1.0f);
+				case GantryTimeline.OFF_BOLT -> bolt(player, 1.1, 1.0f);
 				case GantryTimeline.OFF_FRONT -> {
-					IronManSounds.play(player, IronManSounds.RELEASE, 0.8f, 0.8f);
-					IronManSounds.play(player, SoundEvents.FIRE_EXTINGUISH, 0.2f, 1.6f);
+					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.UNLOCK, 0.9f, 0.9f);
+					IronManSuitUpSounds.playOn(player, 1.1, 0, IronManSuitUpSounds.SLIDE, 0.7f, 1.0f);
 				}
-				case GantryTimeline.OFF_FRONT_OUT -> IronManSounds.play(player, SoundEvents.PISTON_CONTRACT, 0.5f, 0.9f);
-				case GantryTimeline.OFF_FRONT_SUNK -> IronManSounds.play(player, IronManSounds.CLAMP, 0.45f, 0.8f);
+				case GantryTimeline.OFF_FRONT_OUT -> IronManSuitUpSounds.playOn(player, 0.6, 0, IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f);
+				case GantryTimeline.OFF_FRONT_SUNK -> IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.5f, 0.9f);
 				case GantryTimeline.OFF_REACTOR -> IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
-				case GantryTimeline.OFF_BACK_GRIP -> bolt(player, 0.9f);
-				case GantryTimeline.OFF_BACK_PAD -> IronManSounds.play(player, IronManSounds.CLAMP, 0.5f, 0.75f);
+				case GantryTimeline.OFF_BACK_GRIP -> bolt(player, 1.1, 0.9f);
+				case GantryTimeline.OFF_BACK_PAD -> IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.6f, 0.8f);
 				default -> {
 				}
 			}
 			if (a > GantryTimeline.OFF_RING_SHOULDER && a <= GantryTimeline.OFF_RING_OFF && (a - GantryTimeline.OFF_RING_SHOULDER) % 3 == 1) {
-				IronManSounds.play(player, IronManSounds.RELEASE, 0.4f, 1.6f - 0.03f * (a - GantryTimeline.OFF_RING_SHOULDER));
+				IronManSuitUpSounds.playOn(player, 1.1, (a - GantryTimeline.OFF_RING_SHOULDER) % 6 == 1 ? 0.5 : -0.5, IronManSuitUpSounds.UNLOCK, 0.6f,
+						1.2f - 0.02f * (a - GantryTimeline.OFF_RING_SHOULDER));
 			}
 		}
 		int a = t - plan.low();
 		if (plan.has(GantryTimeline.LEGS)) {
 			if (a == GantryTimeline.OFF_LEG_GRIP) {
-				bolt(player, 1.1f);
+				bolt(player, 0.5, 1.1f);
 			} else if (a == GantryTimeline.OFF_LEG_HATCH) {
-				IronManSounds.play(player, IronManSounds.CLAMP, 0.45f, 0.85f);
+				IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK, 0.5f, 0.85f);
 			}
 		}
 		if (plan.has(GantryTimeline.FEET)) {
 			if (a == GantryTimeline.OFF_BOOTS || a == GantryTimeline.OFF_BOOTS + 2) {
-				IronManSounds.play(player, IronManSounds.RELEASE, 0.6f, a == GantryTimeline.OFF_BOOTS ? 1.0f : 1.1f);
+				IronManSuitUpSounds.playOn(player, 0.15, a == GantryTimeline.OFF_BOOTS ? 0.2 : -0.2, IronManSuitUpSounds.UNLOCK, 0.7f, 1.0f);
 			}
 			if (swapSuit == null && t == plan.out() + GantryTimeline.OUT_SINK) {
-				sl.playSound(null, worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.5f, 0.8f);
+				tile(sl, worldPosition, IronManSuitUpSounds.ARM_SERVO, 0.5f, 0.8f);
 			}
 		}
 	}
@@ -986,7 +995,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			IronManEnergy.stampStack(copy, IronManEnergy.energy(player, suit), IronManEnergy.integrity(player, suit));
 			player.setItemSlot(slot, ItemStack.EMPTY);
 			buffer.set(idx, copy);
-			IronManSounds.play(player, IronManSounds.RELEASE, 0.6f, 1.1f);
+			IronManSuitUpSounds.play(player, IronManSuitUpSounds.UNLOCK, 0.4f, 1.1f);
 			if (idx == 0) {
 				player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 			}
@@ -1015,7 +1024,9 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 				StarkGantry.rememberOrigin(player, platformPos);
 			}
 			if (mode == MODE_UNEQUIP || walk) {
-				IronManSounds.play(player, IronManSounds.CLAMP, 0.6f, 0.8f);
+				if (walk) { // (the ordinary one ends on the floor closing, tickSounds)
+					IronManSuitUpSounds.playOn(player, 0.1, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.6f, 1.0f);
+				}
 				if (!IronManArmor.wearingAnyIronMan(player)) {
 					TonyStark.setActiveSuit(player, "");
 				}
@@ -1046,6 +1057,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		}
 		if (player != null) {
 			IronManSuitFx.endPose(player);
+			IronManSuitUpSounds.cut(player);
 		}
 		end(player);
 	}

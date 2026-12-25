@@ -70,6 +70,48 @@ public class IronManSoundsV01431GameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.11: the film-cut suit-up sounds -- every event has its subtitle, and every ogg it names is in the mod and mono. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everySuitUpSoundIsThere(GameTestHelper h) throws Exception {
+		JsonObject sounds = read("/assets/projecthero/sounds.json");
+		JsonObject lang = read("/assets/projecthero/lang/en_us.json");
+		int events = 0;
+		for (java.lang.reflect.Field f : com.projecthero.mod.ironman.IronManSuitUpSounds.class.getFields()) {
+			if (f.getType() != SoundEvent.class) {
+				continue;
+			}
+			events++;
+			ResourceLocation id = ((SoundEvent) f.get(null)).getLocation();
+			h.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(id), "registered: " + id);
+			h.assertTrue(sounds.has(id.getPath()), "sounds.json defines " + id);
+			JsonObject def = sounds.getAsJsonObject(id.getPath());
+			h.assertTrue(lang.has(def.get("subtitle").getAsString()), "subtitle text for " + id);
+			for (JsonElement e : def.getAsJsonArray("sounds")) {
+				String name = ResourceLocation.parse(e.isJsonPrimitive() ? e.getAsString() : e.getAsJsonObject().get("name").getAsString()).getPath();
+				try (InputStream in = IronManSoundsV01431GameTests.class.getResourceAsStream("/assets/projecthero/sounds/" + name + ".ogg")) {
+					h.assertTrue(in != null, "missing file " + name);
+					byte[] head = in.readNBytes(64);
+					// Ogg page header (28 bytes with one segment), then the Vorbis id header: its 12th byte is the channel count
+					h.assertTrue(head[28] == 1 && head[39] == 1, "mono, or it has no position in the world: " + name);
+				}
+			}
+		}
+		h.assertTrue(events >= 29, "all the suit-up sounds, found " + events);
+		h.succeed();
+	}
+
+	/** v0.18.11: a suit piece goes on without vanilla's equip clink, and the wearer isn't left silent. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void suitUpWearLeavesNobodySilent(GameTestHelper h) {
+		net.minecraft.server.level.ServerPlayer p = h.makeMockServerPlayerInLevel();
+		var boots = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_BOOTS);
+		com.projecthero.mod.ironman.IronManSuitUpSounds.wear(p, net.minecraft.world.entity.EquipmentSlot.FEET, boots);
+		h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(net.minecraft.world.item.Items.IRON_BOOTS), "the piece is on");
+		h.assertFalse(p.isSilent(), "silent only while it goes on");
+		p.discard();
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everySoundsJsonEntryParses(GameTestHelper h) {
 		JsonObject sounds = read("/assets/projecthero/sounds.json");

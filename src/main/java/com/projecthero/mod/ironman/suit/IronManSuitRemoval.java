@@ -29,6 +29,7 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
@@ -768,7 +769,7 @@ public final class IronManSuitRemoval {
 		player.setAttached(ModAttachments.IRON_MAN_SUIT_FX, new IronManSuitFx(0L, 0L, 0L, 0L, 0, style(kind),
 				player.level().getGameTime(), sch.total(), poseKind(kind), fx.faceplateAt(),
 				IronManManualSuitUp.variant(suit.id(), mask)));
-		IronManSounds.play(player, IronManSounds.SERVO, 0.8f, kind == KIND_MK1 ? 0.7f : 0.85f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.ARM_SERVO, 0.8f, kind == KIND_MK1 ? 0.7f : 0.85f);
 	}
 
 	/** One server tick ({@code IronManManualSuitUp#tick} hands it over while a removal runs). */
@@ -821,20 +822,19 @@ public final class IronManSuitRemoval {
 						&& !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)) {
 					player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, true);
 					IronManSuitFx.faceplateMoved(player);
-					IronManSounds.play(player, IronManSounds.FACEPLATE_OPEN, 0.8f, mk1 ? 0.8f : 1.0f);
+					IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_OPEN, 0.9f, mk1 ? 0.8f : 1.0f);
 				}
 			}
 			case EV_POWER_DOWN -> {
 				IronManSounds.play(player, IronManSounds.HUD_OFF, 0.7f, 0.9f);
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.SERVO, 0.6f, 0.6f);
+				IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.6f);
 			}
 			case EV_RETRACT -> {
 				// a soft ripple of panel clicks while the plates fold away
-				IronManManualSuitUp.playAt(player, SoundEvents.LEVER_CLICK, e, 0.18f, 1.7f + level.random.nextFloat() * 0.3f);
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.CLAMP, 0.18f, 1.6f + level.random.nextFloat() * 0.2f);
+				IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.UNLOCK, 0.25f, 1.0f + level.random.nextFloat() * 0.4f);
 			}
 			case EV_GONE -> {
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.RELEASE, 0.6f, 1.25f + e.bit() * 0.05f);
+				IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.SLIDE, 0.7f, 1.0f + e.bit() * 0.05f);
 				// (the wearer's own first-person view drops bursts this close to the camera: IronManRemovalParticleMixin)
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 4, 0.2, 0.12, 0.2, 0.05);
 			}
@@ -867,12 +867,11 @@ public final class IronManSuitRemoval {
 			case IronManManualSuitUp.EV_TOOL -> IronManManualSuitUp.playAt(player, SoundEvents.CHAIN_PLACE, e, 0.5f, 1.4f);
 			case IronManManualSuitUp.EV_RATCHET -> {
 				if (pieceOn) {
-					IronManManualSuitUp.playAt(player, SoundEvents.LEVER_CLICK, e, 0.35f, 1.7f);
-					IronManManualSuitUp.playAt(player, SoundEvents.TRIPWIRE_CLICK_OFF, e, 0.3f, 1.4f);
+					IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.BOLT, 0.6f, 0.9f);
 				}
 			}
 			case IronManManualSuitUp.EV_CLAMP -> {
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.RELEASE, 0.6f, 0.8f);
+				IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.UNLOCK, 0.7f, 0.9f);
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 3, 0.08, 0.05, 0.08, 0.05);
 			}
 			case IronManManualSuitUp.EV_SETTLE -> IronManManualSuitUp.playAt(player, SoundEvents.ARMOR_EQUIP_GENERIC.value(), e, 0.5f, 1.1f);
