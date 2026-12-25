@@ -69,7 +69,10 @@ public final class SquadLocatorBarHud {
 	private static Place place(int guiWidth) {
 		IronManHud.TopEdge taken = IronManHud.topEdge();
 		if (taken == null) {
-			return new Place(guiWidth / 2, BAR_TOP, BAR_WIDTH);
+			Minecraft client = Minecraft.getInstance();
+			// Tony Stark out of his suit: under the boss bars too, as his sentry panel starts under this bar
+			int bosses = com.projecthero.mod.ironman.TonyStark.hasPower(client.player) ? IronManVisorHud.bossBars(client) : 0;
+			return new Place(guiWidth / 2, bosses > 0 ? Math.max(BAR_TOP, 19 * bosses + 2) : BAR_TOP, BAR_WIDTH);
 		}
 		int top = Math.max(BAR_TOP, taken.stripBottom() + 2);
 		int left = (top < taken.blockBottom() ? taken.blockRight() + GAP : GAP) + OVERHANG;

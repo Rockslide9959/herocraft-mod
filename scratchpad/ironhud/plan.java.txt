@@ -123,9 +123,10 @@
 		if (all) {
 			for (com.projecthero.mod.ironman.suit.IronManSuit s : com.projecthero.mod.ironman.suit.IronManSuits.all()) {
 				wear(s.id());
-				then(45, () -> {
+				then(1, () -> server(p -> p.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)));
+				then(60, () -> {
 				});
-				for (int[] z : new int[][] { SIZES[3], SIZES[2] }) {
+				for (int[] z : new int[][] { SIZES[0], SIZES[3], SIZES[2] }) {
 					size(z);
 					then(3, () -> shot("suit_" + s.id() + "_" + z[0] + "x" + z[1] + "_gui" + z[2]));
 				}
