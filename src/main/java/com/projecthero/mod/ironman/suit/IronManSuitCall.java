@@ -148,6 +148,10 @@ public final class IronManSuitCall {
 	 * </ol>
 	 */
 	public static void unarmouredC(ServerPlayer player) {
+		// v0.18.11: falling, with a parked Era III suit that can still be on you before you land -- that comes first
+		if (EraThreeCall.catchable(player) && EraThreeCall.key(player, true)) {
+			return;
+		}
 		if (repeaterKey(player) || EraThreeCall.key(player, true)
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
 			return;

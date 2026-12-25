@@ -132,6 +132,8 @@ public class IronManSentryEntity extends Entity {
 	public static final int PHASE_ARRIVE = 5;
 	/** v0.15.15: send-home -- flying back to its Suit Platform. */
 	public static final int PHASE_HOME = 6;
+	/** v0.18.11: diving after its falling owner and closing round them in the air ({@link SentryCatch}). */
+	public static final int PHASE_CATCH = 7;
 
 	// ---- v0.15.15: who is being walked out of / into the suit (synced for the player's pose and body lock) ----
 	public static final int STEP_NONE = 0;
@@ -147,6 +149,10 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_CLIMB_OUT = 5;
 	/** v0.16.7 (user): climbing up into a Hulkbuster's open back ({@link HulkbusterClimb#in}), riding the suit. */
 	public static final int STEP_CLIMB_IN = 6;
+	/** v0.18.11 mid-air catch: the suit is diving after them ({@link #catchTicks} long), their body their own... */
+	public static final int STEP_DIVE = 7;
+	/** ...and closing round them as they both fall. */
+	public static final int STEP_CATCH = 8;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -346,6 +352,10 @@ public class IronManSentryEntity extends Entity {
 	private BlockPos homeDock;
 	private boolean homeSkyward;
 	private double homeSpeed;
+	/** v0.18.11 mid-air catch: from the owner to where the suit was when it began, and how long its dive takes. */
+	private Vec3 catchFrom = Vec3.ZERO;
+	private int catchLength;
+	private boolean catchRush;
 	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
 	private boolean calledIn;
 	private int calledMode;
@@ -1284,6 +1294,7 @@ public class IronManSentryEntity extends Entity {
 			case PHASE_RESCUE -> tickRescue(level, owner);
 			case PHASE_ARRIVE -> tickArrive(level, owner);
 			case PHASE_HOME -> tickHome(level, owner);
+			case PHASE_CATCH -> tickCatch(level, owner);
 			default -> tickIdle(level, owner);
 		}
 		if (!isRemoved()) {
@@ -1748,6 +1759,13 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 		}
+		if (owner != null && mode == DEFENSIVE && !hulkbuster() && !isOpen() && canWrap(owner) && distanceTo(owner) <= RESCUE_RANGE
+				&& SentryCatch.deadly(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+			beginCatch(owner); // v0.18.11: Defense does not let its owner fall to their death
+			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.rescue")
+					.withStyle(ChatFormatting.GOLD), true);
+			return;
+		}
 		if (owner != null && modeSentry()) {
 			tickCenturion(level, owner, mode); // v0.17.7 (user): Stay / Follow / Defense, powered on
 			return;
@@ -2050,6 +2068,10 @@ public class IronManSentryEntity extends Entity {
 			setPhase(PHASE_IDLE);
 			return;
 		}
+		if (!hulkbuster() && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+			beginCatch(owner);
+			return;
+		}
 		// v0.18.11 (user, from the film): land just BEHIND the owner, facing the way they face, already opening -- they step
 		// back into it
 		Vec3 spot = owner.position().add(Vec3.directionFromRotation(0f, owner.getYRot()).scale(-LAND_BEHIND));
@@ -2073,6 +2095,146 @@ public class IronManSentryEntity extends Entity {
 			return;
 		}
 		flyTowards(spot.add(0, 0.3, 0), Math.min(1.1, 0.35 + dist * 0.08));
+	}
+
+	// ------------------------------------------------------------------ v0.18.11: the mid-air catch
+
+	/** There is time ({@link SentryCatch#inTime}): dive after the falling owner. Called suits and Defense's own rescue alike. */
+	private void beginCatch(ServerPlayer owner) {
+		target = null;
+		command = null;
+		returning = false;
+		clearLight();
+		catchFrom = position().subtract(owner.position());
+		catchRush = SentryCatch.rushed(owner, catchFrom.length());
+		catchLength = SentryCatch.diveTicks(catchFrom.length(), catchRush);
+		getEntityData().set(STEP_TICK, catchRush ? -catchLength : catchLength);
+		setOpen(false);
+		flying = true;
+		setNoGravity(true);
+		noPhysics = true;
+		setPhase(PHASE_CATCH);
+		getEntityData().set(BUSY, true);
+		setStepper(owner, STEP_DIVE);
+		IronManSounds.play(this, IronManSounds.FLIGHT_BURST, 1.0f, 1.0f);
+		IronManSounds.play(owner, IronManSounds.THRUSTER, 1.0f, 1.3f);
+	}
+
+	/**
+	 * The dive and the closing. The suit is placed relative to its owner every tick -- they fall on as they were, their client in
+	 * charge of it -- so it can neither overshoot nor be outrun. The real pieces stay in it until the faceplate is down. Anything
+	 * that ends the fall early (a ledge, water, wings, another suit on) turns it back into an ordinary call; if the ground comes
+	 * up faster than it should have, it closes on them at once, and nothing hurts them from there on.
+	 */
+	private void tickCatch(ServerLevel level, ServerPlayer owner) {
+		boolean closing = stepKind() == STEP_CATCH;
+		if (owner == null || !canWrap(owner)) {
+			endCatch(owner);
+			return;
+		}
+		if (!closing) {
+			boolean down = SentryCatch.falling(owner) && SentryCatch.ticksToGround(owner, 3) < 3;
+			if (!down && !SentryCatch.falling(owner)) {
+				endCatch(owner);
+				return;
+			}
+			float k = SentryCatch.ease(phaseTicks / (float) catchLength);
+			Vec3 at = owner.position().add(catchFrom.scale(1f - k));
+			moveTo(at.x, at.y, at.z, owner.getYRot(), 0f);
+			setYHeadRot(owner.getYRot());
+			if (phaseTicks == Math.max(1, catchLength - SentryCatch.OPEN_BEFORE)) {
+				setOpen(true);
+				IronManSounds.play(owner, IronManSounds.SERVO, 0.8f, 1.2f);
+			}
+			if (phaseTicks % 8 == 0) {
+				IronManSounds.play(owner, IronManSounds.THRUSTER, 0.6f, 1.3f);
+			}
+			if (phaseTicks < catchLength && !down) {
+				return;
+			}
+			setOpen(true);
+			phaseTicks = 0;
+			STEPPING.add(owner.getUUID());
+			setStepper(owner, STEP_CATCH);
+			IronManSounds.play(owner, IronManSounds.CLAMP, 0.8f, 1.2f);
+			return;
+		}
+		owner.resetFallDistance();
+		moveTo(owner.getX(), owner.getY(), owner.getZ(), owner.getYRot(), 0f);
+		setYHeadRot(owner.getYRot());
+		if (phaseTicks == SentryCatch.DRAW_IN_TICKS) {
+			setOpen(false);
+		}
+		if (phaseTicks > SentryCatch.DRAW_IN_TICKS) {
+			for (int i = SentryCatch.plateSpeed(catchRush) - 1; i >= 0; i--) {
+				closingSound((phaseTicks - SentryCatch.DRAW_IN_TICKS) * SentryCatch.plateSpeed(catchRush) - i);
+			}
+		}
+		if (phaseTicks >= SentryCatch.closeTicks(catchRush)) {
+			if (calledIn) {
+				setMode(calledMode);
+			}
+			equipOnto(owner);
+			SentryCatch.caught(owner);
+			discard(); // it falls with them: no lingering behind in the air
+		}
+	}
+
+	/** The fall ended some other way: a called suit comes in as usual, Defense's goes back to its own work. Nothing changed hands. */
+	private void endCatch(ServerPlayer owner) {
+		if (ownerId != null) {
+			STEPPING.remove(ownerId);
+		}
+		setStepper(null, STEP_NONE);
+		getEntityData().set(BUSY, false);
+		noPhysics = false;
+		setOpen(false);
+		if (!level().noCollision(this)) {
+			Vec3 out = owner != null ? owner.position() : position().subtract(catchFrom);
+			moveTo(out.x, out.y, out.z, getYRot(), 0f); // caught mid-wall: come out where there was room for a player
+		}
+		arriveBest = null;
+		arriveStuck = 0;
+		setPhase(calledIn ? PHASE_ARRIVE : PHASE_IDLE);
+	}
+
+	/** v0.18.11 (synced): how long the dive of a catch takes. */
+	public int catchTicks() {
+		return Math.abs(getEntityData().get(STEP_TICK));
+	}
+
+	/** v0.18.11 (synced): the quick version of the catch, when the ground is near? */
+	public boolean catchRushed() {
+		return getEntityData().get(STEP_TICK) < 0;
+	}
+
+	/** v0.18.11: is this suit in the middle of a mid-air catch? */
+	public boolean catching() {
+		int kind = stepKind();
+		return kind == STEP_DIVE || kind == STEP_CATCH;
+	}
+
+	/** Client: where the suit started its dive, from its owner (kept from the first frame of it). */
+	private Vec3 diveFrom = Vec3.ZERO;
+
+	/**
+	 * Client: where to draw a catching suit from its owner's own drawn position -- both sides run the same sum, so nothing lags a
+	 * fall at three blocks a tick. It comes in at their back (which, pitched forward, is above them) and is drawn in from there.
+	 */
+	public Vec3 catchOffset(float partialTick) {
+		boolean closing = stepKind() == STEP_CATCH;
+		float age = stepAge(partialTick);
+		float pitch = (float) Math.toRadians(SentryCatch.pitch(closing, age, catchTicks(), catchRushed()));
+		double near = closing ? 1f - SentryCatch.ease(age / SentryCatch.DRAW_IN_TICKS) : SentryCatch.ease(age / (float) Math.max(1, catchTicks()));
+		Vec3 fwd = forward();
+		// "behind" in a body pitched forward by this much
+		Vec3 back = fwd.scale(-Mth.cos(pitch)).add(0, Mth.sin(pitch), 0).scale(0.95 * near);
+		return closing ? back : diveFrom.scale(1f - SentryCatch.ease(age / (float) Math.max(1, catchTicks()))).add(back);
+	}
+
+	@Override
+	public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+		return catching() ? getBoundingBox().inflate(24.0) : super.getBoundingBoxForCulling(); // drawn at its owner, not where it is
 	}
 
 	// ------------------------------------------------------------------ movement
@@ -2309,6 +2471,10 @@ public class IronManSentryEntity extends Entity {
 		if (calledIn && !canWrap(owner)) {
 			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
 			setOpen(false);
+		}
+		if (calledIn && SentryCatch.falling(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
+			beginCatch(owner);
+			return;
 		}
 		Vec3 spot = landingSpot(level, owner);
 		double hd = spot.subtract(position()).horizontalDistance();
@@ -3508,7 +3674,7 @@ public class IronManSentryEntity extends Entity {
 				recordPosition(sl);
 			}
 		}
-		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT)) {
+		if (!level().isClientSide() && ownerId != null && (phase == PHASE_STEP_IN || phase == PHASE_WRAP || phase == PHASE_EJECT || phase == PHASE_CATCH)) {
 			STEPPING.remove(ownerId); // v0.16.7: + a Hulkbuster climb-out
 		}
 		if (!level().isClientSide()) {
@@ -3614,12 +3780,18 @@ public class IronManSentryEntity extends Entity {
 			plateOpening = open;
 			plateClock = 0;
 		}
-		for (int i = 0; i < plate.length; i++) {
-			plateO[i] = plate[i];
-			plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
+		System.arraycopy(plate, 0, plateO, 0, plate.length);
+		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
+			for (int i = 0; i < plate.length; i++) {
+				plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
+			}
+			plateClock++;
 		}
-		plateClock++;
 		int kind = stepKind();
+		if (kind == STEP_DIVE && stepAgeKind != STEP_DIVE) {
+			Entity who = level().getEntity(stepperId());
+			diveFrom = who == null ? Vec3.ZERO : position().subtract(who.position());
+		}
 		stepAge = kind == stepAgeKind ? stepAge + 1 : 0;
 		stepAgeKind = kind;
 		if (kind == STEP_OUT) {
@@ -3657,6 +3829,18 @@ public class IronManSentryEntity extends Entity {
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */
 	private void thrusterFx(float hspeed) {
 		if (isInvisible()) {
+			return;
+		}
+		if (catching()) { // v0.18.11: burning after its owner, wherever that is by now
+			Entity who = level().getEntity(stepperId());
+			if (who != null && stepKind() == STEP_DIVE) {
+				Vec3 at = who.position().add(catchOffset(0f)).add(0, 1.0, 0);
+				for (int i = 0; i < 4; i++) {
+					thruster(ParticleTypes.FLAME, at.add((random.nextFloat() - 0.5) * 0.4, random.nextFloat() * 0.8, (random.nextFloat() - 0.5) * 0.4),
+							new Vec3(0, 0.05, 0), 8);
+				}
+				thruster(ParticleTypes.CLOUD, at.add(0, 0.6, 0), new Vec3(0, 0.05, 0), 10);
+			}
 			return;
 		}
 		float lean = (float) Math.toRadians(pose[P_LEAN]);
@@ -3741,6 +3925,13 @@ public class IronManSentryEntity extends Entity {
 			w[P_LEAN] = 8f;
 			w[P_BOB] = -0.04f;
 			flourish = 0;
+		} else if (stepKind() == STEP_DIVE && !isOpen()) {
+			// v0.18.11: diving after them, arms back along the body
+			w[P_RARM_X] = 14f;
+			w[P_LARM_X] = 14f;
+			w[P_RARM_Z] = 8f;
+			w[P_LARM_Z] = -8f;
+			w[P_HEAD_X] = -40f;
 		} else if (!hulkbuster() && (platesMoving() || isOpen() || busy())) {
 			// v0.18.11 (from the film): stepping out, the arms stay up in front; waiting for its owner they are held out to the
 			// sides; they come down once the arm plates have closed on somebody

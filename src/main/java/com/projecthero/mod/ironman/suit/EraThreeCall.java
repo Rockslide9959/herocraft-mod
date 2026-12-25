@@ -102,6 +102,10 @@ public final class EraThreeCall {
 		if (out.isEmpty() || IronManSuitUpManager.inTransition(p)) {
 			return sayNotReady(p); // else C's other uses still run
 		}
+		if (com.projecthero.mod.ironman.entity.SentryCatch.falling(p)) {
+			callFalling(p, out); // no time for a list
+			return true;
+		}
 		if (out.size() > 1) {
 			HOLDS.put(p.getUUID(), p.level().getGameTime()); // a tap calls the last one, a hold opens the list
 			return true;
@@ -159,6 +163,38 @@ public final class EraThreeCall {
 		}
 		if (!out.isEmpty()) {
 			call(p, out.get(0)); // says why not
+		}
+	}
+
+	/** v0.18.11: is one of {@code p}'s parked suits able to catch them out of the fall they are in? */
+	public static boolean catchable(ServerPlayer p) {
+		return com.projecthero.mod.ironman.entity.SentryCatch.falling(p) && TonyStark.hasPower(p) && !IronManArmor.wearingAnyIronMan(p)
+				&& !IronManSuitUpManager.inTransition(p) && !onItsWay(p) && !arriving(p)
+				&& parked(p).stream().anyMatch(s -> canCatch(p, s));
+	}
+
+	private static boolean canCatch(ServerPlayer p, Parked s) {
+		return s.sentry() != null && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
+				&& com.projecthero.mod.ironman.entity.SentryCatch.inTime(p, s.distance());
+	}
+
+	private static double flatDistance(ServerPlayer p, Parked s) {
+		return Math.hypot(s.sentry().getX() - p.getX(), s.sentry().getZ() - p.getZ());
+	}
+
+	/** Falling: the first suit that can be there in time dives after them; with none, the usual call, and a line that says so. */
+	private static void callFalling(ServerPlayer p, List<Parked> out) {
+		for (Parked s : out) {
+			if (canCatch(p, s)) {
+				s.sentry().callTo(p, EraThree.callCost(s.distance()));
+				say(p, ChatFormatting.GOLD, "catching", name(s.suitId()));
+				return;
+			}
+		}
+		callNewest(p);
+		String said = SAID.get(p.getUUID());
+		if ("coming".equals(said) || "coming_far".equals(said)) {
+			say(p, ChatFormatting.RED, "too_late", name(out.get(0).suitId()));
 		}
 	}
 

@@ -5285,3 +5285,21 @@ added some. `MicroRepeaterPose` now:
   Bent brace 16.8 -> 11.1 (a hip part readying its leg). Head lean with the suit off to the side: 13.8 (19.2 without the limit)
 * **Films:** `docs/screenshots/v0.18.11/call_legs/` (before | after). Harness `scratchpad/MicroRepeaterPoseHarness.v01811.java.txt`
   (installer `scratchpad/v01811/call_legs_harness.js`, encoder `call_legs_films.js`); it prints a `STAT` line per call.
+
+### v0.18.11 -- the mid-air catch (user, from the film)
+
+Falling, C on a parked Era III suit (no gear) sends the whole suit diving after you; it closes round you as you tumble, turns you upright
+and fires its boots just above the ground. The Defense stance does the same by itself, for **every** suit with Sentry Mode, when the fall
+would kill its owner (it used to have no way to: the old rescue was never reached by these suits).
+* `entity.SentryCatch`: is there time (the fall played forward against dive + close + reserve), the shared pitch / ease sums, the boots.
+  A normal catch is 10-26 ticks of dive + 16 of closing (plates at double speed), 6 to spare; with less time the **rushed** one is 5-16 + 12,
+  3 to spare. About 35 blocks of drop is the least from a suit close by. No time: "can't reach you before you land", and the ordinary call.
+* `IronManSentryEntity.PHASE_CATCH`, steps `STEP_DIVE` / `STEP_CATCH`: the suit is placed relative to its owner each tick; the stacks stay in
+  it until the faceplate is down. A ledge, water, wings or another suit ends it as an ordinary call; ground too soon closes it at once.
+  Unhurtable from the closing on. Logout, death, another dimension: the suit keeps everything and carries on as a sentry.
+* Boots: 6 ticks above the ground, or after 16 ticks with none near -> normal flight. Holding sneak: it drops and lands (the fall landing).
+  No charge: lands on its feet, no fall damage as ever in a suit.
+* Client: drawn from the owner's own drawn place (`catchOffset`), both turned over by `IronManCatchTumbleMixin`; no roll in first person.
+* C order when falling: a parked Era III suit that can make it, then the Micro-Repeaters (unchanged, Mk VI-IX still need them).
+
+**Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
