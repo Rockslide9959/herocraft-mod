@@ -141,6 +141,14 @@ public class VisionSuitLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		renderOn(pose, buffers, light, parent, slimArms, dense, phased, time, true, true);
 	}
 
+	/** v0.18.11: Vision's face, drawn before the Space Helmet's glass (which would hide it: this layer comes after the armour). */
+	public static void renderHeadInHelmet(PoseStack pose, MultiBufferSource buffers, int light, HumanoidModel<?> parent, AbstractClientPlayer player) {
+		if (suitShows(player)) {
+			renderOn(pose, buffers, light, parent, player.getSkin().model() == PlayerSkin.Model.SLIM, Vision.dense(player), Vision.phased(player),
+					player.tickCount, false, false);
+		}
+	}
+
 	private static void show(PlayerModel<?> m, boolean top, boolean legs) {
 		m.setAllVisible(true);
 		m.body.visible = m.jacket.visible = m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = top;

@@ -51,6 +51,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SpaceSuitPowersHarness implements ClientModInitializer {
 	private static final Minecraft MC = Minecraft.getInstance();
 	private static File out;
+	private static String only;
 	private static volatile String filming;
 	private static volatile int ticks;
 	private static int frame;
@@ -63,7 +64,9 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 			return;
 		}
 		try {
-			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			only = lines.length > 1 ? lines[1].trim() : null; // a second line: just this power's pictures
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
@@ -283,6 +286,9 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 		pose("hulk", 160, p -> { com.projecthero.mod.hulk.Hulk.grant(p); com.projecthero.mod.hulk.Hulk.transform(p, false); });
 		pose("omnitrix_alien", 200, p -> { com.projecthero.mod.omnitrix.Omnitrix.grant(p); com.projecthero.mod.omnitrix.Omnitrix.transform(p); });
 
+		if (only != null) {
+			return;
+		}
 		// ---- 2. the Guidebook pages
 		server(com.projecthero.mod.hero.HeroTiers::wipeAll);
 		client(() -> MC.options.guiScale().set(2));
@@ -344,6 +350,9 @@ public final class SpaceSuitPowersHarness implements ClientModInitializer {
 
 	/** Wipes every power, puts the suit on, does {@code change}, waits, then shoots front, back and the first-person hand. */
 	private static void pose(String name, int wait, Consumer<ServerPlayer> change) {
+		if (only != null && !only.equals(name)) {
+			return;
+		}
 		try {
 			server(p -> {
 				com.projecthero.mod.hero.HeroTiers.wipeAll(p);

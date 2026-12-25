@@ -49,6 +49,9 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 		switch (slot) {
 			case HEAD -> {
 				if (!lost(entity, UndeadState.HEAD)) {
+					if (entity instanceof AbstractClientPlayer p) {
+						com.projecthero.mod.client.vision.VisionSuitLayer.renderHeadInHelmet(pose, buffers, light, m, p);
+					}
 					part(pose, buffers, m.head, "head", light, foil, false);
 				}
 			}
