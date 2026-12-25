@@ -120,6 +120,8 @@ delivery pod's model and clips at 1.6x.
 
 ### Mid-air build
 
+> **v0.18.11:** the suit-up is the workshop pod, on the ground too: see `IRONMAN_REFERENCE.md`, "the pod is the workshop". All of this section is history.
+>
 > **v0.17.7 (user):** the mid-air build is now plate by plate (every face of the body flies on from the pod, the Age of Ultron
 > way) and the inner frame / under-suit and the pilot tuck are gone (the pilot is lifted into the suit's torso instead). The
 > "pieces fly on whole", "inner frame" and "build-on" notes below are history; see `IRONMAN_REFERENCE.md`, "Veronica build, plate by plate".

@@ -75,11 +75,14 @@ public class HardLightMechEntity extends Mob implements GeoEntity {
 	public static final int CD_DRILL = 5, CD_KATANA = 6, CD_SLASH = 7, CD_IAIDO = 8, CD_SPIN = 9;
 	/** v0.17.1 round 2 mech combos: the Meteor Mace, the Wrecking Whirl and the Lantern Cannon. */
 	public static final int CD_MACE = 10, CD_WHIRL = 11, CD_CANNON = 12;
+	/** v0.18.11: the chest beam, once it stops. */
+	public static final int CD_BEAM = 13;
 	public static final int[] CD_LENGTHS = { GreenLanternMechConfig.PUNCH_COOLDOWN_TICKS, GreenLanternMechConfig.ROCKET_COOLDOWN_TICKS,
 			GreenLanternMechConfig.SLAM_COOLDOWN_TICKS, GreenLanternMechConfig.DASH_COOLDOWN_TICKS, GreenLanternMechConfig.MISSILE_COOLDOWN_TICKS,
 			GreenLanternMechConfig.DRILL_COOLDOWN_TICKS, GreenLanternMechConfig.KATANA_TOGGLE_COOLDOWN_TICKS,
 			GreenLanternMechConfig.SLASH_COOLDOWN_TICKS[2], GreenLanternMechConfig.IAIDO_COOLDOWN_TICKS, GreenLanternMechConfig.SPIN_COOLDOWN_TICKS,
-			GreenLanternMechConfig.MACE_COOLDOWN_TICKS, GreenLanternMechConfig.WHIRL_COOLDOWN_TICKS, GreenLanternMechConfig.CANNON_COOLDOWN_TICKS };
+			GreenLanternMechConfig.MACE_COOLDOWN_TICKS, GreenLanternMechConfig.WHIRL_COOLDOWN_TICKS, GreenLanternMechConfig.CANNON_COOLDOWN_TICKS,
+			GreenLanternMechConfig.BEAM_COOLDOWN_TICKS };
 
 	/**
 	 * v0.17.1 round 2: the one-shot combo move playing right now ({@link #move()}), synced: none, the Meteor Mace smash,
@@ -349,6 +352,9 @@ public class HardLightMechEntity extends Mob implements GeoEntity {
 		int n = on ? v | f : v & ~f;
 		if (n != v) {
 			this.entityData.set(FLAGS, n);
+			if (f == FLAG_BEAM && !on && !level().isClientSide) {
+				startCooldown(CD_BEAM, GreenLanternMechConfig.BEAM_COOLDOWN_TICKS); // v0.18.11: however it stopped
+			}
 		}
 	}
 

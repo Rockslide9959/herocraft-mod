@@ -73,7 +73,7 @@ public final class HardLightVehicleHud {
 			rows.add(new Row(ad, act("jet.yaw")));
 			rows.add(new Row(space, act("jet.rise")));
 			rows.add(new Row(shift, act("jet.descend")));
-			rows.add(new Row(Component.translatable("hud.projecthero.green_lantern.vehicle.hold", r), act("jet.cannons")));
+			rows.add(new Row(Component.translatable("hud.projecthero.green_lantern.vehicle.hold", r), cannons(mc.player)));
 			rows.add(new Row(shiftR, act("jet.afterburner")));
 			rows.add(new Row(holdShift, act("jet.exit")));
 		} else {
@@ -135,6 +135,12 @@ public final class HardLightVehicleHud {
 
 	private static Component pair(KeyMapping a, KeyMapping b) {
 		return Component.empty().append(a.getTranslatedKeyMessage()).append("/").append(b.getTranslatedKeyMessage());
+	}
+
+	/** v0.18.11: "Hard-light cannons", or its seconds left while they cool. */
+	private static Component cannons(net.minecraft.world.entity.player.Player p) {
+		int left = com.projecthero.mod.greenlantern.GreenLantern.cooldownRemaining(p, com.projecthero.mod.greenlantern.construct.GreenLanternVehicles.CANNON_CD);
+		return left <= 0 ? act("jet.cannons") : Component.translatable("message.projecthero.green_lantern.construct_cooldown", (left + 19) / 20);
 	}
 
 	private static Component act(String id) {

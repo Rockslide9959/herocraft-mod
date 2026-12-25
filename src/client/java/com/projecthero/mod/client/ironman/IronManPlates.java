@@ -152,6 +152,11 @@ public final class IronManPlates {
 		BASE.set(m);
 	}
 
+	/** v0.18.11: puts that frame into {@code pose} (the folded helmet sits on the body, not on the head). */
+	static void base(com.mojang.blaze3d.vertex.PoseStack pose) {
+		pose.last().pose().set(BASE);
+	}
+
 	/** Set around drawing one piece on a stand (a gantry arm's cargo); render thread only. */
 	public static Choreo stand;
 

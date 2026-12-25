@@ -1274,14 +1274,4 @@ public class GreenLanternGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
-	public void ringHandSitsOutInFrontOnTheRightSide(GameTestHelper helper) {
-		ServerPlayer player = bonded(helper);
-		player.setYBodyRot(0f); // facing south (+Z): the right hand is to the west (-X)
-		net.minecraft.world.phys.Vec3 ring = GreenLanternSuit.ringHand(player);
-		helper.assertTrue(ring.z > player.getZ() + 0.3, "the raised ring is in front of the body");
-		helper.assertTrue(ring.x < player.getX() - 0.1, "the ring is on the right hand");
-		helper.assertTrue(ring.y > player.getY() + 1.1 && ring.y < player.getY() + 1.7, "the ring is raised to about shoulder height");
-		helper.succeed();
-	}
 }

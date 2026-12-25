@@ -57,6 +57,10 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 	@Override
 	public void render(HulkbusterPodEntity pod, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer,
 			int packedLight) {
+		if (pod.workshop()) { // v0.18.11: the suit-up and take-off, a workshop of its own
+			com.projecthero.mod.client.ironman.hulkbuster1.WorkshopRenderer.render(pod, partialTick, poseStack, buffer, packedLight);
+			return;
+		}
 		float age = pod.age(partialTick);
 		Vec3 lerped = pod.getPosition(partialTick);
 		Vec3 exact = pod.podAt(age);
@@ -67,8 +71,6 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 		poseStack.popPose();
 		if (pod.mode() == HulkbusterPodEntity.MODE_REPAIR) {
 			renderPlates(pod, age, lerped, poseStack, buffer, packedLight, partialTick);
-		} else {
-			renderFirstPersonBuild(pod, lerped, partialTick, poseStack, buffer, packedLight);
 		}
 	}
 
@@ -159,26 +161,9 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 				.setNormal(pose, nx, ny, nz);
 	}
 
-	// ======================================================================== BUILD, first person
-
-	private void renderFirstPersonBuild(HulkbusterPodEntity pod, Vec3 origin, float partial, PoseStack poseStack, MultiBufferSource buffer,
-			int light) {
-		Minecraft mc = Minecraft.getInstance();
-		Entity e = pod.level().getEntity(pod.targetId());
-		if (!(e instanceof AbstractClientPlayer p) || p != mc.getCameraEntity() || !mc.options.getCameraType().isFirstPerson()) {
-			return; // third person / other players: drawn with the player (PlayerRendererHulkbusterMixin)
-		}
-		IronManHulkbusterRenderer r = IronManHulkbusterRenderer.get();
-		if (r == null || HulkbusterParts.wearing(p) || HulkbusterVeronicaClient.buildPose(p, partial) == null) {
-			return;
-		}
-		Vec3 at = p.getPosition(partial);
-		poseStack.pushPose();
-		poseStack.translate(at.x - origin.x, at.y - origin.y, at.z - origin.z);
-		IronManHulkbusterRenderer.hideNext = (1 << HulkbusterParts.HEAD) | (1 << HulkbusterParts.TORSO);
-		int bodyLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(p.level(), p.blockPosition());
-		r.renderBody(p, net.minecraft.util.Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot), partial, poseStack, buffer, bodyLight);
-		poseStack.popPose();
+	@Override
+	protected float getShadowRadius(HulkbusterPodEntity pod) {
+		return pod.workshop() ? 0f : super.getShadowRadius(pod);
 	}
 
 	static final class Model extends GeoModel<HulkbusterPodEntity> {

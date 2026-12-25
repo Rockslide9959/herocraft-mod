@@ -446,7 +446,7 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void theMidAirBuildPutsTheHulkbusterOnOverTheWornSuit(GameTestHelper h) {
 		floor(h);
-		ServerPlayer p = tony(h, new BlockPos(3, 9, 3));
+		ServerPlayer p = tony(h, new BlockPos(3, 16, 3));
 		p.setOnGround(false);
 		wear(p, MK3, 333f);
 		IronManFlight.setFlying(p, true);
@@ -458,24 +458,23 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		h.assertTrue(slot != null && !slot.inOrbit, "the Uplink stays (v0.16.7 (user): reusable); its suit is on its way down");
 		HulkbusterPodEntity pod = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80), x -> p.getUUID().equals(x.ownerUuid())).get(0);
 		h.assertTrue(slot.id.equals(pod.carriedLink()), "the pod carries that suit");
-		h.assertTrue(p.getVehicle() == null && HulkbusterPodEntity.building(p), "v0.17.7 (user): free to move while it builds");
-		h.assertTrue(wearsMk3(p), "the Mk III stays on while the pieces fly in");
-		Vec3 back = Vec3.directionFromRotation(0f, p.getYRot()).scale(-1);
-		h.assertTrue(pod.anchor().subtract(p.position()).dot(back) > 1.5 && pod.anchor().y > p.getY() + 1.5, "it hovers above and behind");
+		h.assertTrue(p.getVehicle() == null && HulkbusterPodEntity.building(p), "v0.18.11: held by the pod, not riding it");
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitUpManager.assembling(p) && com.projecthero.mod.ironman.IronManDamage.suitUpImmune(p), "and protected");
+		h.assertTrue(wearsMk3(p), "the Mk III stays on while the pieces go on over it");
+		h.assertTrue(pod.goingOn() && pod.plan().hovering() && pod.track().pod(), "the pod has flown up to hold them in the air");
+		Vec3 held = pod.hold();
 		HulkbusterInnerSuit.tick(p);
 		h.assertFalse(HulkbusterInnerSuit.has(p), "nothing stashed yet");
+		h.runAtTickTime(h.getTick() + 40, () -> h.assertTrue(p.position().distanceTo(held) < 0.5 && p.fallDistance == 0f, "they don't fall meanwhile"));
 		h.runAtTickTime(h.getTick() + HulkbusterPodEntity.BUILD_DONE + 3, () -> {
 			h.assertTrue(IronManArmor.wearingFullSuit(p, HB), "the Hulkbuster built round them");
 			h.assertTrue(HulkbusterInnerSuit.has(p) && MK3.equals(HulkbusterInnerSuit.stashedSuit(p)), "the Mk III kept underneath");
 			h.assertFalse(p.isPassenger() || HulkbusterPodEntity.building(p), "let go");
 			h.assertTrue(IronManFlight.isFlying(p), "flying in the Hulkbuster");
-			h.assertTrue(BUILD_SECONDS_OK, "the build takes 6-8.5 s (v0.17.7: Micro-Repeaters pace)");
 			leave(h, p);
 			h.succeed();
 		});
 	}
-
-	private static final boolean BUILD_SECONDS_OK = HulkbusterPodEntity.BUILD_DONE >= 120 && HulkbusterPodEntity.BUILD_DONE <= 170; // v0.17.7 (user): the Micro-Repeaters pace
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
 	public void aLogoutMidBuildFinishesIt(GameTestHelper h) {
@@ -530,60 +529,125 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 		leave(h, p);
 		h.succeed();
 	}
-	// ------------------------------------------------------------------ v0.17.7 (user) plate-by-plate build
+	// ------------------------------------------------------------------ v0.18.11: the workshop pod's timetable
 
 	/**
-	 * v0.17.7 (user: "make each face of the armour come and build itself onto the armour 1 by one"): the plate cascade fits
-	 * inside the unchanged server build -- nothing leaves the pod before it has arrived, the torso shell goes first, the
-	 * faceplate last, the lights come on after it, and all of it before the pilot is let go.
+	 * v0.18.11 ("the pod is the workshop"): the pod has its arms on the pilot before the first piece, the inner layer goes on before the big
+	 * plates, the helmet and faceplate last, the lights after it, and the pilot is let go at 7.5 s in a suit already theirs.
 	 */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void thePlateCascadeFitsTheServerBuild(GameTestHelper h) {
-		List<HulkbusterPlateSchedule.Group> groups = HulkbusterPlateSchedule.GROUPS;
-		h.assertTrue(HulkbusterPodEntity.BUILD_DONE == 148, "the build lets go at 7.4 s (v0.17.7 user: Micro-Repeaters pace)");
-		h.assertTrue(groups.size() >= 30, "split into many plate groups, not a few big parts");
-		int first = Integer.MAX_VALUE;
-		for (HulkbusterPlateSchedule.Group g : groups) {
-			h.assertTrue(g.launch() >= HulkbusterPodEntity.BUILD_ARRIVE, g.bone() + " " + g.faces() + " leaves only once the pod is there");
-			h.assertTrue(g.flight() >= 8 && g.flight() <= 14, g.bone() + " flies 0.4-0.7 s");
-			h.assertTrue(g.lock() < HulkbusterPlateSchedule.POWER_ON, g.bone() + " " + g.faces() + " is on before the power-on");
-			first = Math.min(first, g.launch());
-		}
-		h.assertTrue(groups.get(0).bone().equals("chest") && groups.get(0).launch() == first, "the torso shell goes first");
-		HulkbusterPlateSchedule.Group last = groups.get(groups.size() - 1);
-		h.assertTrue(last.bone().equals("head") && last.faces().equals("N") && last.kind() == HulkbusterPlateSchedule.VISOR
-				&& last.lock() == HulkbusterPlateSchedule.lastLock(), "the faceplate closes last");
-		for (HulkbusterPlateSchedule.Group g : groups) {
-			if (g.part() == HulkbusterParts.HEAD) {
-				continue;
+	public void theWorkshopBuildsTheSuitInOrder(GameTestHelper h) {
+		for (int v : new int[] { com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.GROUND, com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.AIR, com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.HOVER, com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.BARE }) {
+			com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track k = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.track(v);
+			h.assertTrue(k.visor < k.light && k.light < k.eyes && k.eyes < k.end && k.end <= k.length, k.name + ": shut, powered, worn, let go, over");
+			h.assertTrue(k.pod() == (v != com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.BARE), k.name + ": only the short one has no pod");
+			h.assertTrue(k.pod() ? Math.round(k.end) == HulkbusterPodEntity.BUILD_DONE : k.end <= 80f, k.name + ": 7.5 s, or a short one without the pod");
+			float leg = first(k, "legF"), chest = first(k, "chestF"), helm = first(k, "helm"), visor = first(k, "visor"), whole = first(k, "suit_chest");
+			h.assertTrue(leg <= chest && chest < helm && helm <= visor + 12f && visor < whole, k.name + ": legs, chest, helmet, faceplate, whole: " + leg + " " + chest + " "
+					+ helm + " " + visor + " " + whole);
+			h.assertTrue(whole >= k.visor - 0.5f, k.name + ": the whole suit only once the faceplate is shut");
+			h.assertTrue(k.pilot(com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.PILOT, 0f) != null && k.pilot(com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.PILOT, k.end) == null, k.name + ": the pilot is seen until they are shut in");
+			for (float t = 0f; t <= k.length; t += 1f) {
+				h.assertTrue(k.pilot(com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.EYE, t) != null, k.name + ": first person has eyes at " + t);
 			}
-			h.assertTrue(g.launch() < groups.stream().filter(x -> x.part() == HulkbusterParts.HEAD).mapToInt(HulkbusterPlateSchedule.Group::launch)
-					.min().orElse(0), "the helmet only once the body is built: " + g.bone());
+			h.assertTrue(k.light(0, k.visor - 1f) == 0f && k.light(1, k.visor - 1f) == 0f && k.light(0, k.end) == 1f && k.light(1, k.end) == 1f, k.name + ": dark while it builds, lit at the end");
 		}
-		h.assertTrue(HulkbusterPlateSchedule.POWER_ON + HulkbusterPlateSchedule.POWER_FLICKER <= HulkbusterPodEntity.BUILD_DONE,
-				"the eyes and reactor are lit before the pilot is let go");
-		h.assertFalse(HulkbusterPlateSchedule.lightsOn(HulkbusterPlateSchedule.POWER_ON - 1), "dark while building");
-		h.assertTrue(HulkbusterPlateSchedule.lightsOn(HulkbusterPlateSchedule.POWER_ON + HulkbusterPlateSchedule.POWER_FLICKER),
-				"steady once powered");
-		// v0.17.7 (user: "I dont want the black underarmour thing ... make it look good with the player"): the normal-sized pilot is
-		// held up into the 3-block suit -- a 0.5-block head (1.5..2.0 standing) inside the Hulkbuster helmet (35.45..48.55 px)
-		float k = HulkbusterPlateSchedule.PILOT_SCALE; // v0.17.7 (user): the pilot drawn bigger so head / chest / legs line up
-		// (the player renderer draws the model at 0.9375: neck 1.501, head top 2.001 model units above the feet)
-		float headLow = HulkbusterPlateSchedule.PILOT_NECK * k + HulkbusterPlateSchedule.PILOT_LIFT;
-		float headHigh = 2.001f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
-		float hips = 0.75f * 0.9375f * k + HulkbusterPlateSchedule.PILOT_LIFT;
-		h.assertTrue(hips > 17.4f / 16f && hips < 27f / 16f && HulkbusterPlateSchedule.PILOT_LIFT < 18f / 16f, "the pilot's hips in the suit's waist, legs down into its thighs");
-		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f, "the pilot's head sits in the helmet");
-		// v0.17.7 round 9 (user): the pilot's neck on the top of the suit's torso, so the head comes out of it (never wholly inside the chest)
-		h.assertTrue(Math.abs(headLow - 36.6f / 16f) < 0.02f, "the pilot's neck lines up with the top of the torso: " + headLow);
-		h.assertTrue(HulkbusterPlateSchedule.LIFT_START + HulkbusterPlateSchedule.LIFT_TICKS
-				< com.projecthero.mod.ironman.HulkbusterCallSchedule.PARTS.get(0).land(), "the pilot is fully lifted before the chest panel lands");
+		// one clock for everybody: the same three numbers give the same moment, hurrying never jumps, off is on backwards and shorter
+		com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track g = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.track(com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.GROUND);
+		h.assertTrue(com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.clip(1050, 1000, 0, true, g) == 50f, "50 ticks in");
+		float before = com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.clip(1050, 1000, 1050, true, g), after = com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.clip(1051, 1000, 1050, true, g);
+		h.assertTrue(before == 50f && Math.abs(after - before - com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.RUSH) < 1e-3f, "in danger it speeds up from where it is");
+		h.assertTrue(com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.clip(1000, 1000, 0, false, g) == g.length && com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.clip(1010, 1000, 0, false, g) < g.length, "coming off it runs back");
+		int off = com.projecthero.mod.ironman.hulkbuster1.WorkshopTime.ticks(false, g);
+		h.assertTrue(off >= 60 && off <= 90, "off you in 3-4.5 s: " + off);
+		// the pilot's own size inside the suit (unchanged): the neck on the top of its torso, the head in the helmet
+		float headLow = HulkbusterPlateSchedule.PILOT_NECK + HulkbusterPlateSchedule.PILOT_LIFT, headHigh = 2.001f * 0.9375f + HulkbusterPlateSchedule.PILOT_LIFT;
+		h.assertTrue(headLow >= 35.45f / 16f && headHigh <= 48.55f / 16f && Math.abs(headLow - 36.6f / 16f) < 0.02f, "the pilot's head sits in the helmet: " + headLow);
 		h.succeed();
 	}
 
-	/** Every face of every cube of the Hulkbuster body belongs to exactly one plate group (nothing pops in at the end). */
+	/** The clip time at which the first piece called {@code name}... shows. */
+	private static float first(com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Track k, String name) {
+		for (float t = 0f; t <= k.length; t += 0.5f) {
+			for (com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.Placed q : k.play(t)) {
+				if (q.shape().name().startsWith(name)) {
+					return t;
+				}
+			}
+		}
+		return Float.MAX_VALUE;
+	}
+
+	/** Coming off: 4 pieces go up to orbit at the moment the faceplate opens, what was worn underneath is back, the pilot is let go. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void theUplinkTakesTheWornSuitBackToOrbit(GameTestHelper h) {
+		floor(h);
+		ServerPlayer p = tony(h, new BlockPos(3, 9, 3));
+		p.setOnGround(false);
+		wear(p, MK3, 333f);
+		ItemStack key = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
+		p.getInventory().items.set(0, key);
+		h.assertTrue(HulkbusterCrate.buildInAir(p), "called");
+		HulkbusterPodEntity.completeFor(p);
+		h.assertTrue(IronManArmor.wearingFullSuit(p, HB) && HulkbusterInnerSuit.has(p), "worn over the Mk III");
+		HulkbusterOrbit.Slot slot = HulkbusterOrbit.get(h.getLevel().getServer()).slotOfKey(p.getInventory().items.get(0));
+		p.setOnGround(true);
+		IronManFlight.setFlying(p, false);
+		h.runAfterDelay(30, () -> {
+			h.assertTrue(HulkbusterCrate.use(p, p.getInventory().items.get(0), false), "the Uplink, used in the suit, brings the pod back");
+			h.assertTrue(HulkbusterPodEntity.building(p) && IronManArmor.wearingFullSuit(p, HB), "held, still in it");
+			h.assertFalse(HulkbusterCrate.use(p, p.getInventory().items.get(0), false), "not twice at once");
+		});
+		h.runAfterDelay(30 + 60, () -> {
+			h.assertTrue(wearsMk3(p) && !HulkbusterInnerSuit.has(p), "back in the Mk III");
+			h.assertTrue(slot != null && slot.inOrbit && slot.pieces().size() == 4, "all four pieces in orbit");
+		});
+		h.runAfterDelay(30 + 90, () -> {
+			h.assertFalse(HulkbusterPodEntity.building(p), "let go");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** Dying in the pod's arms before the suit is theirs: it goes back up, nothing is dropped or doubled. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void aDeathInThePodSendsTheSuitBackToOrbit(GameTestHelper h) {
+		floor(h);
+		ServerPlayer p = tony(h, new BlockPos(3, 2, 3));
+		p.getInventory().items.set(0, new ItemStack(IronManItems.HULKBUSTER_UPLINK));
+		h.assertTrue(HulkbusterCrate.buildInAir(p), "called");
+		HulkbusterOrbit.Slot slot = HulkbusterOrbit.get(h.getLevel().getServer()).slotOfKey(p.getInventory().items.get(0));
+		h.runAfterDelay(20, () -> p.setHealth(0f));
+		h.runAfterDelay(25, () -> {
+			h.assertTrue(slot.inOrbit && slot.pieces().size() == 4, "the four pieces are back in orbit");
+			h.assertFalse(HulkbusterPodEntity.building(p), "nobody held");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
+	/** Tight places: a wall behind turns the pod round, no room at all builds the suit without it. */
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void everyFaceOfTheBodyIsAPlate(GameTestHelper h) {
+	public void thePodTurnsToAFreeSideOrStaysAway(GameTestHelper h) {
+		floor(h);
+		ServerPlayer p = tony(h, new BlockPos(3, 2, 3));
+		for (BlockPos q : BlockPos.betweenClosed(new BlockPos(1, 2, 1), new BlockPos(5, 6, 5))) {
+			if (Math.abs(q.getX() - 3) > 1 || Math.abs(q.getZ() - 3) > 1 || q.getY() > 5) {
+				h.setBlock(q, net.minecraft.world.level.block.Blocks.STONE);
+			}
+		}
+		h.assertTrue(com.projecthero.mod.ironman.hulkbuster1.WorkshopRoom.find(p).variant() == com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.BARE, "walled in: no pod");
+		p.getInventory().items.set(0, new ItemStack(IronManItems.HULKBUSTER_UPLINK));
+		h.assertTrue(HulkbusterCrate.use(p, p.getInventory().items.get(0), false), "but the call still works");
+		HulkbusterPodEntity.completeFor(p);
+		h.assertTrue(IronManArmor.wearingFullSuit(p, HB), "and the suit goes on");
+		leave(h, p);
+		h.succeed();
+	}
+
+	/** The whole suit the pod leaves you in has every face of the real body. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theFinishedSuitHasEveryFaceOfTheBody(GameTestHelper h) {
 		com.google.gson.JsonObject root;
 		try (java.io.InputStream in = IronManHulkbusterVeronicaGameTests.class
 				.getResourceAsStream("/assets/projecthero/geo/ironman/hulkbuster_body.geo.json")) {
@@ -600,19 +664,17 @@ public class IronManHulkbusterVeronicaGameTests implements FabricGameTest {
 				continue;
 			}
 			String name = bone.get("name").getAsString();
+			java.util.Set<String> want = new java.util.TreeSet<>();
 			for (com.google.gson.JsonElement ce : bone.getAsJsonArray("cubes")) {
-				for (String face : ce.getAsJsonObject().getAsJsonObject("uv").keySet()) {
-					char c = Character.toUpperCase(face.charAt(0));
-					int hits = 0;
-					for (HulkbusterPlateSchedule.Group g : HulkbusterPlateSchedule.GROUPS) {
-						if (g.bone().equals(name) && g.faces().indexOf(c) >= 0) {
-							hits++;
-						}
-					}
-					h.assertTrue(hits == 1, name + " " + face + " is in exactly one plate group (" + hits + ")");
-					faces++;
-				}
+				want.addAll(ce.getAsJsonObject().getAsJsonObject("uv").keySet());
 			}
+			// the plates are thick now (their rims are faces too): what counts is that every side of the bone is closed
+			var have = com.projecthero.mod.ironman.hulkbuster1.WorkshopClip.get().shapes.stream().filter(s -> s.name().equals("suit_" + name)).flatMap(s -> s.quads().stream()).filter(q -> q.skin()).toList();
+			for (String side : want) {
+				var n = net.minecraft.core.Direction.byName(side).getNormal();
+				h.assertTrue(have.stream().anyMatch(q -> q.normal()[0] * n.getX() + q.normal()[1] * n.getY() + q.normal()[2] * n.getZ() > 0.9f), name + ": its " + side + " side is open");
+			}
+			faces += have.size();
 		}
 		h.assertTrue(faces > 100, "the whole body is covered (" + faces + " faces)");
 		h.succeed();

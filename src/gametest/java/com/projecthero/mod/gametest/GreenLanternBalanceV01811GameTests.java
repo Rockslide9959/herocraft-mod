@@ -98,7 +98,9 @@ public class GreenLanternBalanceV01811GameTests implements FabricGameTest {
 				Map.entry(ConstructType.FLY_SWATTER, new int[] { 8, 10 }), Map.entry(ConstructType.CATAPULT, new int[] { 8, 10 }),
 				Map.entry(ConstructType.BULLDOZER, new int[] { 8, 10 }), Map.entry(ConstructType.EMERALD_CANNON, new int[] { 8, 10 }),
 				Map.entry(ConstructType.EMERALD_TENTACLES, new int[] { 15, 20 }), Map.entry(ConstructType.MED_BAY, new int[] { 15, 20 }),
-				Map.entry(ConstructType.FIGHTER_JET, new int[] { 30, 40 }), Map.entry(ConstructType.EMERALD_DRAGON, new int[] { 30, 40 }));
+				Map.entry(ConstructType.FIGHTER_JET, new int[] { 30, 40 }), Map.entry(ConstructType.EMERALD_DRAGON, new int[] { 30, 40 }),
+				Map.entry(ConstructType.ENERGY_BLADE, new int[] { 6, 6 }), Map.entry(ConstructType.EMERALD_MACE, new int[] { 8, 8 }),
+				Map.entry(ConstructType.SENTRY_TURRET, new int[] { 20, 20 }));
 		ranges.forEach((t, r) -> {
 			int cd = GreenLanternConstructs.fullCooldown(t);
 			helper.assertTrue(cd >= r[0] * 20 && cd <= r[1] * 20, t + " cools down in " + cd / 20f + " s");
@@ -178,6 +180,37 @@ public class GreenLanternBalanceV01811GameTests implements FabricGameTest {
 			helper.assertTrue(cooldown(p, ConstructType.EMERALD_DRAGON) > 0 && used(p) == 0, "dismissing the dragon starts its cooldown");
 			helper.succeed();
 		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theBladeAndTheMaceCoolDownOncePutAway(GameTestHelper helper) {
+		ServerPlayer p = lantern(helper);
+		deploy(p, ConstructType.ENERGY_BLADE); // form it
+		deploy(p, ConstructType.ENERGY_BLADE); // on
+		helper.assertTrue(cooldown(p, ConstructType.ENERGY_BLADE) == 0, "nothing while it is out");
+		deploy(p, ConstructType.ENERGY_BLADE); // off
+		helper.assertTrue(cooldown(p, ConstructType.ENERGY_BLADE) > 0, "switched off: it cools down");
+		deploy(p, ConstructType.ENERGY_BLADE);
+		helper.assertFalse(GreenLanternConstructs.of(p.getUUID()).stream().anyMatch(c -> c.type == ConstructType.ENERGY_BLADE && c.toggledOn),
+				"and can't be switched straight back on");
+		deploy(p, ConstructType.EMERALD_MACE);
+		helper.assertTrue(GreenLanternArsenal.maceOn(p) && cooldown(p, ConstructType.EMERALD_MACE) == 0, "the mace is out");
+		deploy(p, ConstructType.EMERALD_MACE);
+		helper.assertTrue(!GreenLanternArsenal.maceOn(p) && cooldown(p, ConstructType.EMERALD_MACE) > 0, "put away: it cools down");
+		deploy(p, ConstructType.EMERALD_MACE);
+		helper.assertFalse(GreenLanternArsenal.maceOn(p), "and doesn't come back yet");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void dismissingIsNoWayRoundTheTurretOrTheBlade(GameTestHelper helper) {
+		ServerPlayer p = lantern(helper);
+		deploy(p, ConstructType.SENTRY_TURRET);
+		deploy(p, ConstructType.ENERGY_BLADE);
+		deploy(p, ConstructType.ENERGY_BLADE);
+		GreenLanternAbilityManager.clearConstructs(p);
+		helper.assertTrue(cooldown(p, ConstructType.SENTRY_TURRET) > 0 && cooldown(p, ConstructType.ENERGY_BLADE) > 0, "N starts both cooldowns");
+		helper.succeed();
 	}
 
 	// ---------------------------------------------------------------- the limit
