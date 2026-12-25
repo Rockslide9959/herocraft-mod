@@ -213,7 +213,7 @@ public final class SuitFlightClient {
 				level.addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, out.x * 0.15 + level.random.nextGaussian() * 0.1,
 						out.y * 0.15 + level.random.nextGaussian() * 0.1, out.z * 0.15 + level.random.nextGaussian() * 0.1);
 			}
-			level.playLocalSound(at.x, at.y, at.z, IronManSuitUpSounds.UNLOCK, SoundSource.PLAYERS, 0.55f, 1.05f + level.random.nextFloat() * 0.35f, false);
+			level.playLocalSound(at.x, at.y, at.z, IronManSuitUpSounds.UNLOCK, SoundSource.PLAYERS, 0.6f, 1.05f + level.random.nextFloat() * 0.35f, false);
 		}
 
 		private static Vec3 feet(SuitFlightPayload p, int i) {

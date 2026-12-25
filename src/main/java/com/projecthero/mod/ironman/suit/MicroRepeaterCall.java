@@ -647,7 +647,6 @@ public final class MicroRepeaterCall {
 				failSealed(player, st);
 				return;
 			}
-			level.playSound(null, o.x, o.y + 1, o.z, IronManSuitUpSounds.SUIT_OPEN, SoundSource.PLAYERS, 0.9f, 1.0f);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 		}
 		if (run.flight != null && !st.allOn()) {
