@@ -125,7 +125,8 @@ public final class IronManHud {
 			// v0.15.1: suit calling and Protocol Phoenix need the Stark Glasses (Stark Gear slot, Shift+N)
 			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
 			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
-			if (glasses && !wearingAnyIronMan(player)) {
+			// v0.18.11: nor while a suit is on its way (the little suit and its arrow say it all)
+			if (glasses && !wearingAnyIronMan(player) && !com.projecthero.mod.client.ironman.MicroRepeaterClient.calling(player)) {
 				String call = Component.translatable("hud.projecthero.ironman.call_armor",
 						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()).getString(); // v0.18.11: H calls
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);

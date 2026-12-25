@@ -66,9 +66,9 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 	public void theKeyStartsAFarCall(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
-		s.moveTo(s.getX(), s.getY(), s.getZ() + EraThree.CALL_NEAR + 12);
+		s.moveTo(s.getX(), s.getY() + 40, s.getZ() + EraThree.CALL_NEAR + 12); // (up in the open: another test may be standing there)
 		tapH(p, false);
-		h.assertTrue(EraThreeCall.onItsWay(p) && "coming_far".equals(EraThreeCall.takeLastSaid(p)), "a far one sets off");
+		h.assertTrue(s.calledIn() && "coming".equals(EraThreeCall.takeLastSaid(p)), "a far one sets off");
 		tapH(p, false);
 		h.assertTrue("on_its_way".equals(EraThreeCall.takeLastSaid(p)), "pressing again says it is on its way");
 		s.discard();

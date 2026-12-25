@@ -4569,7 +4569,7 @@ how far you are from the suit ..."
 * **Slower** (`MicroRepeaterSchedule`): step-off 24 -> 36 ticks (walk 14 -> 22), arrival gap 5 -> 9, latch 3 -> 5, unfold 15 -> 28, visible
   flight 16 + 0.6 / block in 24..56 (was 10 + 0.5 in 14..30). A suit next to you takes ~10 s.
 * **Source kinds** (`State.kind`): `KIND_PLATFORM` (walks off its pad), `KIND_SENTRY` (a standing sentry powers up -- small lift and
-  shiver -- and comes apart where it stands), `KIND_FAR` (more than 64 blocks, or not entity-ticking: the parts travel unseen for
+  shiver -- and comes apart where it stands; since v0.18.11 piece by piece, see "Real flight of called armour"), `KIND_FAR` (more than 64 blocks, or not entity-ticking: the parts travel unseen for
   `travelTicks` = 0.45 / block beyond the 28-block far origin, at most 600 = 30 s, then come in from the source's bearing). The State
   codec gained `kind` / `travel` (optional, so an old saved call still loads); `stepOff()` is now `kind != FAR`.
 * **Unloaded platforms** with the repeaters on skip the old courier travel wait: `callFromPlatform` loads the pad through
@@ -5363,6 +5363,37 @@ the suit on and drops it like any armour.
 - A suit at 0 is refused everywhere it could go on (sentry, standing suit, attache case, C from the pack). If one gets on another way it comes off
   into the pack after 30 ticks; a Gantry floor repairs it before that.
 - Protocol Phoenix has been retired since v0.17.7, and a Totem simply works first: the wearer lives and is then thrown out.
+
+### Real flight of called armour (v0.18.11, user)
+
+Package `ironman/suit/flight`. A called suit is no longer on a clock: it is really somewhere, every tick, on the server.
+
+- **`SuitFlight`**: one call. Micro-Repeaters = twelve `FlightBody` parts (0.52 wide); a called Sentry Mode suit (`SuitFlight.whole`) = one
+  upright body as big as the sentry (`FlightSize.SUIT`). About 44 blocks a second in the open. Every move is swept against the true block shapes
+  (`FlightAir`), so nothing ever enters a solid block; a knock sparks, spins and slows, light parts more than the chest.
+- **Coming apart, one piece at a time**: `MicroRepeaterSchedule.leaving` works the order out from the call's seed and which side the player is on (outside in, a
+  covered part never first; quickening, about 1.5 s in all; in a fall boots and gauntlets at once). `SuitFlight.comeApart` flies what is left of the
+  suit on along the way meanwhile, swept as a whole suit, and lets go of each part (`FlightBody.HELD` -> `BURST`). A held part's place in the payload
+  is the suit's feet, so there is no extra traffic. The screen (`MicroRepeaterClient.drawLeft`) draws the rest of the suit with its lean, its recoil
+  and the dark frame inside; a part leaves from exactly where it was drawn (`SuitFlightClient.drawnOn`).
+- **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
+  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
+  (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
+  Two looks in land that is loaded anyway (2, then 5 chunks each way); then, for a cave whose way out is far off, the same look is carried on round
+  after round, loading only the chunks the cave really runs into, up to 20 chunks each way (`PathSearch.kept`: a round carries on from where the last one ended, about a sixth of the work of starting over).
+  Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
+  moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
+- **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
+  Only `getChunkNow` is used, so the server never waits for land: the suit does.
+- **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow
+  and light belongs to its own gauntlet; boots alone hover, slower and wobblier.
+- **Nothing can be lost**: the stacks are on the player (parts) or in the sentry (whole suits) the entire time; the bodies only carry positions.
+- **Screen**: `SuitFlightHud`, a little suit whose parts light as they lock on and an arrow at the edge of the view (amber = waiting outside). No text;
+  only refusals say something.
+- **Safeguard**: a part that is lost for 300 ticks, gets no further for 500, or is buried turns up beside another flying part; the only hop there is, never used by a whole suit. It is logged
+  (`suit flight:`) and counted in `SuitFlight.report()`.
+- **Tests**: `scratchpad/v01811/suit_flight`: `pure/` (path search alone, against a plain flood fill; `grow` = land that turns up bit by bit), `trials.java.txt` + `server.js` (calls in natural terrain on headless servers), `sum.js`.
 
 ### Sentry Age wheel weapons (v0.18.11)
 

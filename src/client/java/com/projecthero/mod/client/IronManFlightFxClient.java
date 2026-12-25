@@ -184,6 +184,7 @@ public final class IronManFlightFxClient {
 		HulkbusterLocators.tick(client); // v0.16.7 (user)
 		if (level == null || client.player == null) {
 			SOUNDS.clear();
+			LIT.clear();
 			SHOCKS.clear();
 			FLASHES.clear();
 			return;
@@ -240,6 +241,7 @@ public final class IronManFlightFxClient {
 			if (mk3 != null && mk3.evJetBoost && !hidden) {
 				jetBoostBurst(level, player, a);
 			}
+			palmsLighting(level, player);
 			if (a.evSupersonic) {
 				supersonicBoom(level, player, a);
 			}
@@ -295,6 +297,40 @@ public final class IronManFlightFxClient {
 			}
 		}
 		return n;
+	}
+
+	/**
+	 * v0.18.11 (user: "dont make the gauntlet repulsors have flight and vfx if the gauntlets are not equipped yet"): how lit nozzle {@code i}
+	 * is, 0..1 -- during a Micro-Repeaters call each boot and each palm only once that very part has locked on (it lights over a few
+	 * ticks); always 1 otherwise. Every viewer works it out from the same synced call.
+	 */
+	public static float lit(Player player, int i, float partial) {
+		var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(player);
+		if (st == null || i > 3) {
+			return 1f;
+		}
+		var part = switch (i) {
+			case 0 -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.RIGHT_BOOT;
+			case 1 -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.LEFT_BOOT;
+			case 2 -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.RIGHT_GAUNTLET;
+			default -> com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part.LEFT_GAUNTLET;
+		};
+		return !st.on(part) ? 0f : Mth.clamp((player.level().getGameTime() - st.start() + partial - st.timing().arrive(part)) / 5f, 0f, 1f);
+	}
+
+	private static final Map<UUID, Integer> LIT = new HashMap<>();
+
+	/** A palm coming alight while flying mid-call: a short kick of its own. */
+	private static void palmsLighting(ClientLevel level, Player player) {
+		if (com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(player) == null) {
+			LIT.remove(player.getUUID());
+			return;
+		}
+		int now = (lit(player, 2, 0f) > 0f ? 1 : 0) | (lit(player, 3, 0f) > 0f ? 2 : 0);
+		Integer was = LIT.put(player.getUUID(), now);
+		if (was != null && (now & ~was) != 0) {
+			level.playLocalSound(player.getX(), player.getY(), player.getZ(), TAKEOFF_KICK, SoundSource.PLAYERS, 0.4f, 1.6f, false);
+		}
 	}
 
 	/** Fills {@link #POS} (relative to the feet) / {@link #DIR} for this flier's nozzles; returns how many (2 or 4). */
@@ -382,8 +418,10 @@ public final class IronManFlightFxClient {
 		if (IronManMk3Flight.owns(player)) {
 			// the Mk III's ground blast follows its thrust (a launch or a landing flare blasts the ground, a light hover barely stirs it)
 			float time = level.getGameTime();
-			float push = 0.25f * (IronManMk3Flight.thrust(player, 0, 1f, time) + IronManMk3Flight.thrust(player, 1, 1f, time)
-					+ IronManMk3Flight.thrust(player, 2, 1f, time) + IronManMk3Flight.thrust(player, 3, 1f, time));
+			float push = 0f;
+			for (int i = 0; i < 4; i++) {
+				push += 0.25f * IronManMk3Flight.thrust(player, i, 1f, time) * lit(player, i, 1f);
+			}
 			wash = Math.min(1.4f, wash * (0.55f + 0.5f * push));
 		}
 		if (wash <= 0.02f) {
@@ -668,6 +706,7 @@ public final class IronManFlightFxClient {
 			// nozzle 4 (the Hulkbuster's back pack) burns with the boots
 			float t = i < 4 ? IronManMk3Flight.thrust(player, i, partial, time)
 					: 0.5f * (IronManMk3Flight.thrust(player, 0, partial, time) + IronManMk3Flight.thrust(player, 1, partial, time));
+			t *= lit(player, i, partial); // v0.18.11: no jet, glow or trail where the armour isn't on yet
 			if (t < 0.05f) {
 				continue; // dark: the Mk I's rocket has stopped burning
 			}
@@ -890,6 +929,9 @@ public final class IronManFlightFxClient {
 			}
 			Vector3f p = POS[i];
 			Vector3f d = DIR[i];
+			if (lit(player, i, 1f) <= 0f) {
+				continue; // v0.18.11
+			}
 			float w = boot ? 1f : IronManFlightLook.palmWeight(js);
 			float f = IronManFlightLook.flicker(time, i);
 			Vec3 at = new Vec3(fx + p.x() + d.x() * 0.03, fy + p.y() + d.y() * 0.03, fz + p.z() + d.z() * 0.03);
