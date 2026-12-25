@@ -270,6 +270,12 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 (user): Tony Stark out of his suit has something H would call or put on ({@code IronManHKey}); only its owner's client reads it. */
+	public static final AttachmentType<Boolean> IRON_MAN_H_READY = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_h_ready"),
+			builder -> builder.initializer(() -> false)
+					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11 Hulkbuster V2: its running suit-up / suit-down, synced to every viewer, never persisted (a log-out just leaves the suit worn). */
 	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild> HULKBUSTER_2_BUILD =
 			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_build"),

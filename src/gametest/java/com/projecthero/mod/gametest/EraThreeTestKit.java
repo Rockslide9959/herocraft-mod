@@ -125,6 +125,14 @@ final class EraThreeTestKit {
 		p.setShiftKeyDown(false);
 	}
 
+	/** v0.18.11: a quick H, as the client sends it ({@code sneak} = Shift was down at the press). */
+	static void tapH(ServerPlayer p, boolean sneak) {
+		p.setShiftKeyDown(sneak);
+		com.projecthero.mod.ironman.ability.IronManHKey.press(p, sneak);
+		com.projecthero.mod.ironman.ability.IronManHKey.release(p, false);
+		p.setShiftKeyDown(false);
+	}
+
 	/** The worn suit stepped out of and standing idle. */
 	static IronManSentryEntity park(GameTestHelper h, ServerPlayer p) {
 		IronManSentryEntity s = IronManSentryEntity.deploy(p);

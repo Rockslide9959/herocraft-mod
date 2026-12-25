@@ -30,7 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The "call armour" flow behind the {@code C} key when no suit is worn (spec "changes 9").
+ * The "call armour" flow behind the {@code H} key when no suit is worn (spec "changes 9").
  *
  * <p>Pressing the key asks the server for {@link #openMenu} a list of every suit the player can
  * actually assemble right now -- one that is fully in their inventory, or one bound to a Suit Platform
@@ -124,41 +124,142 @@ public final class IronManSuitCall {
 	}
 
 	/**
-	 * v0.15.15, explicit user request: C with no suit on. v0.17.7 (user): with the Subdermal Micro-Repeaters worn they own C /
-	 * Shift+C ({@link #repeaterKey}); without them plain C calls the Hulkbuster's crate or puts on a suit carried in the pack, and
-	 * nothing is ever called (silent, v0.15.7).
+	 * No suit on: with the Subdermal Micro-Repeaters worn they own the key ({@link #repeaterKey}); without them a suit carried in the pack
+	 * goes on.
 	 */
 	public static boolean unsuitedC(ServerPlayer player) {
-		// v0.16.7 (user) Era II: C calls the Hulkbuster's drop crate (its Uplink) -- first, before the other C actions
 		if (repeaterKey(player)) {
-			return true; // v0.17.7 (user): the Micro-Repeaters own unsuited C / Shift+C
+			return true;
 		}
-		return !player.isShiftKeyDown() && (PortableDeploy.deployFromC(player) || autoEquipInventorySuit(player));
+		return PortableDeploy.deployFromC(player) || autoEquipInventorySuit(player);
 	}
 
 	/**
-	 * v0.18.11: a C press with no Iron Man suit on, the whole of it and in this order. The only entry point: both the router's Call
-	 * Armour block and {@code IronManAbilityManager} come here, so neither can miss a step the other has.
+	 * v0.18.11 (user: it was C): H tapped with no Iron Man suit on, the whole of it and in this order ({@code IronManHKey}):
 	 * <ol>
-	 *   <li>Micro-Repeaters worn: they own the key ({@link #repeaterKey});</li>
-	 *   <li>a parked Era III suit comes with no Stark Gear ({@link EraThreeCall#key});</li>
-	 *   <li>a sentry suit standing near: C cycles its mode, Shift+C calls it back in ({@code EraOneMk7Moves.unsuitedC});</li>
+	 *   <li>falling, a parked Era III suit that can still reach you;</li>
+	 *   <li>Micro-Repeaters worn: they own the call ({@link #repeaterKey});</li>
+	 *   <li>the suit parked last: a Mk VI-IX sentry near you, or an Era III suit from anywhere in this dimension with no Stark Gear;</li>
 	 *   <li>a suit carried in the pack goes on;</li>
 	 *   <li>nothing of that: a line saying why ({@link EraThreeCall#explain}), never silence.</li>
 	 * </ol>
 	 */
+	public static void tapH(ServerPlayer player) {
+		unarmouredC(player);
+		EraThreeCall.key(player, false); // two or more parked: it was a tap, so the last one comes now
+	}
+
+	/** {@link #tapH} up to the point where, with two or more Era III suits parked, letting go of the key decides. */
 	public static void unarmouredC(ServerPlayer player) {
-		// v0.18.11: falling, with a parked Era III suit that can still be on you before you land -- that comes first
 		if (EraThreeCall.catchable(player) && EraThreeCall.key(player, true)) {
 			return;
 		}
-		if (repeaterKey(player) || EraThreeCall.key(player, true)
+		if (repeaterKey(player)) {
+			return;
+		}
+		com.projecthero.mod.ironman.entity.IronManSentryEntity last = parkedLastNear(player);
+		if (last != null && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.recall(player, last)) {
+			return;
+		}
+		if (EraThreeCall.key(player, true)
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
 			return;
 		}
 		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) { // v0.18.11: home from whoever has it
 			EraThreeCall.explain(player);
 		}
+	}
+
+	/** The suit parked last, when it is a Mk VI-IX sentry near enough to come back by itself; null when an Era III suit was parked later. */
+	private static com.projecthero.mod.ironman.entity.IronManSentryEntity parkedLastNear(ServerPlayer player) {
+		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
+			if (e.dimension() != player.level().dimension()) {
+				continue;
+			}
+			if (EraThree.is(e.suitId())) {
+				return null;
+			}
+			for (var s : nearSentries(player)) {
+				if (s.getUUID().equals(e.sentry())) {
+					return s;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** This player's Mk VI-IX sentries standing within the recall range, nearest first (Era III suits have their own call). */
+	private static List<com.projecthero.mod.ironman.entity.IronManSentryEntity> nearSentries(ServerPlayer player) {
+		double range = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_KEY_RANGE;
+		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = new ArrayList<>(player.level().getEntitiesOfClass(
+				com.projecthero.mod.ironman.entity.IronManSentryEntity.class, player.getBoundingBox().inflate(range),
+				e -> e.modeSentry() && !EraThree.is(e.suitId()) && e.isOwner(player) && !e.isRemoved() && e.distanceToSqr(player) <= range * range));
+		out.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(player)));
+		return out;
+	}
+
+	/** v0.18.11 (user): what holding H with no suit on lists -- every parked suit that could come; with the Micro-Repeaters, all they can call. */
+	public static List<IronManSuitListPayload.Option> hOptions(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			return repeaterOptions(player);
+		}
+		List<IronManSuitListPayload.Option> out = new ArrayList<>(EraThreeCall.options(player));
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (var s : nearSentries(player)) {
+			if (seen.add(s.suitId())) {
+				out.add(new IronManSuitListPayload.Option(s.suitId(), IronManSuitListPayload.SOURCE_SENTRY,
+						s.reactorCharge() / Math.max(1f, IronManEnergy.capacity(s.suitId())),
+						s.integrity() / IronManEnergy.maxIntegrity(s.suitId()), (int) s.distanceTo(player)));
+			}
+		}
+		return out;
+	}
+
+	/** v0.18.11 (user): H held with no suit on -- the list. Nothing to list, or a suit already coming: a line that says so. */
+	public static void openHList(ServerPlayer player) {
+		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player)) {
+			return;
+		}
+		if (MicroRepeaterCall.active(player) || MicroRepeaterCall.locating(player) || EraThreeCall.onItsWay(player)
+				|| IronManSuitUpManager.inTransition(player)) {
+			EraThreeCall.sayOnItsWay(player);
+			return;
+		}
+		if (com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			openRepeaterMenu(player);
+			return;
+		}
+		List<IronManSuitListPayload.Option> options = hOptions(player);
+		if (options.isEmpty()) {
+			EraThreeCall.explain(player);
+		} else if (ServerPlayNetworking.canSend(player, IronManSuitListPayload.TYPE)) {
+			ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
+		}
+	}
+
+	/**
+	 * v0.18.11 (user): would H with no suit on do anything (else it stays the power selector)? A parked suit in this dimension that can come,
+	 * a call on its way, a later-than-Era-I piece in the pack, or -- with the Micro-Repeaters -- anything they could call.
+	 */
+	public static boolean hasSomethingForH(ServerPlayer player) {
+		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player)) {
+			return false;
+		}
+		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
+			return true;
+		}
+		for (ItemStack s : player.getInventory().items) {
+			if (s.getItem() instanceof IronManArmorItem a && !com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(a.suitId())) {
+				return true;
+			}
+		}
+		for (var e : com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).ownedBy(player.getUUID())) {
+			if (EraThree.is(e.suitId()) && e.dimension() == player.level().dimension()) {
+				return true;
+			}
+		}
+		return !nearSentries(player).isEmpty()
+				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
 	// ---------------- v0.14.27: send carried pieces back to a platform ----------------
@@ -625,7 +726,18 @@ public final class IronManSuitCall {
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
 			if (EraThree.is(suitId) && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-C list
+				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-H list
+				return;
+			}
+			if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+				if (!IronManArmor.wearingAnyIronMan(player) && !IronManSuitUpManager.inTransition(player)) {
+					for (com.projecthero.mod.ironman.entity.IronManSentryEntity s : nearSentries(player)) {
+						if (s.suitId().equals(suitId)) {
+							com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.recall(player, s);
+							return;
+						}
+					}
+				}
 				return;
 			}
 			// v0.17.7 (user): a Micro-Repeaters pick -- that suit's youngest sentry comes back as twelve parts
@@ -651,8 +763,6 @@ public final class IronManSuitCall {
 		}
 		var s = TonyStark.state(player);
 		if (suitId.equals(s.transitionSuit) && s.transitionTicks > 0) {
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming",
-					Component.translatable(suit.nameKey())), true);
 			return;
 		}
 
@@ -812,12 +922,10 @@ public final class IronManSuitCall {
 				registry.nearestHolding(player.getUUID(), level.dimension(), suitId, here);
 		if (entry.isPresent() && com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId)
 				&& !com.projecthero.mod.ironman.gear.StarkGear.plainCallForTests(player)) {
-			// v0.17.7 (user): the Micro-Repeaters own the travel time (by distance, in their timetable) -- load the platform now
-			IronManSuitPlatformBlockEntity far = IronManChunkTickets.loadPlatform(level, entry.get().blockPos());
-			if (far != null && MicroRepeaterCall.applies(player, suit, far)) {
-				MicroRepeaterCall.start(player, suit, far, false);
-				return;
-			}
+			// v0.18.11: the Micro-Repeaters' suit really flies the whole way -- its platform's land is loaded first (without holding up the
+			// server), then it sets off
+			MicroRepeaterCall.callFarPlatform(player, suit, entry.get().blockPos());
+			return;
 		}
 		if (entry.isPresent()) {
 			if (IronManMark8Call.applies(player, suit)
@@ -830,8 +938,6 @@ public final class IronManSuitCall {
 					net.minecraft.core.GlobalPos.of(level.dimension(), entry.get().blockPos()), delay));
 			level.playSound(null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8f, 0.7f);
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming_far",
-					Component.translatable(suit.nameKey()), (int) dist).withStyle(ChatFormatting.AQUA), true);
 			return;
 		}
 
@@ -856,7 +962,7 @@ public final class IronManSuitCall {
 		String suitId = suit.id();
 		if (MicroRepeaterCall.applies(player, suit, be)) {
 			// v0.17.7 (user): the Subdermal Micro-Repeaters -- the suit steps off its platform and builds on in twelve parts
-			MicroRepeaterCall.start(player, suit, be, straightFromPlatform && origin != null);
+			MicroRepeaterCall.start(player, suit, be);
 			return;
 		}
 
@@ -942,8 +1048,6 @@ public final class IronManSuitCall {
 		chargeCall(player, suit); // v0.15.15: the Mark 7 pays 10% of its power for the call
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.NETHERITE_BLOCK_FALL, SoundSource.PLAYERS, 1.0f, 0.8f);
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming",
-				Component.translatable(suit.nameKey())).withStyle(ChatFormatting.AQUA), true);
 
 		var s = TonyStark.state(player);
 		s.transitionSuit = suitId;
@@ -979,10 +1083,11 @@ public final class IronManSuitCall {
 	}
 
 	/**
-	 * v0.17.7 (user): unsuited C / Shift+C with the Micro-Repeaters worn. False (the key does its usual thing) without them.
+	 * v0.17.7 (user): H tapped (v0.18.11; it was C) with no suit on and the Micro-Repeaters worn. False (the key does its usual thing)
+	 * without them.
 	 * <ul>
-	 *   <li>Shift+C: the picker, always -- even with a suit out in Sentry Mode, so another one can be called;</li>
-	 *   <li>C: the Hulkbuster Uplink first (unchanged), then the suit you last stepped out of into Sentry Mode comes straight
+	 *   <li>holding H: the picker, always ({@link #openHList}) -- even with a suit out in Sentry Mode, so another one can be called;</li>
+	 *   <li>a tap: the Hulkbuster Uplink first (unchanged), then the suit you last stepped out of into Sentry Mode comes straight
 	 *       back as twelve parts; else a suit carried in the pack goes on (unchanged); else -- every suit on its platform -- the
 	 *       picker.</li>
 	 * </ul>
@@ -994,18 +1099,14 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)) {
-			EraThreeCall.sayOnItsWay(player);
+			// v0.18.11: waiting outside with no way in, C sends them home; otherwise nothing to say -- the screen shows where they are
+			MicroRepeaterCall.callOffKey(player);
 			return true; // a call (or another suit-up) is already under way
-		}
-		if (player.isShiftKeyDown()) {
-			openRepeaterMenu(player);
-			return true;
 		}
 		if (PortableDeploy.deployFromC(player)) {
 			return true;
 		}
 		if (MicroRepeaterCall.locating(player)) {
-			EraThreeCall.sayOnItsWay(player);
 			return true; // a far sentry is being located
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> out = MicroRepeaterCall.sentries(player);
@@ -1204,10 +1305,6 @@ public final class IronManSuitCall {
 		}
 		if (p.ticksLeft() > 0) {
 			PENDING.put(player.getUUID(), p.tick());
-			if (p.ticksLeft() % 40 == 0) {
-				player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_eta",
-						Component.translatable(suit.nameKey()), p.ticksLeft() / 20).withStyle(ChatFormatting.GRAY), true);
-			}
 			return;
 		}
 		PENDING.remove(player.getUUID());

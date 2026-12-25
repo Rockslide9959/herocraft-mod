@@ -13,6 +13,7 @@ import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -102,12 +103,16 @@ public class IronManMidAirCatchGameTests implements FabricGameTest {
 	public void withNoTimeItSaysSoAndPromisesNothing(GameTestHelper h) {
 		ServerPlayer p = suited(h, EraThree.SENTINEL);
 		IronManSentryEntity s = park(h, p);
-		dropFrom(p, 26); // over the cage, the ground close
+		IronManSentinelGameTests.openAbove(h.getLevel(), s.blockPosition()); // (shut in the cage it couldn't set off at all)
+		BlockPos ledge = s.blockPosition().above(25);
+		h.getLevel().setBlockAndUpdate(ledge, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+		dropFrom(p, 30); // over the cage, a ledge close below
 		h.assertTrue(SentryCatch.falling(p) && !EraThreeCall.catchable(p), "too low for it");
 		IronManSuitCall.unarmouredC(p);
 		h.assertTrue("too_late".equals(EraThreeCall.takeLastSaid(p)), "said so");
 		h.runAfterDelay(3, () -> {
 			h.assertTrue(!s.catching() && s.calledIn() && s.pieceCount() == 4 && worn(p) == 0, "it sets off the usual way");
+			h.getLevel().setBlockAndUpdate(ledge, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
 			s.discard();
 			leave(h, p);
 			h.succeed();

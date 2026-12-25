@@ -290,13 +290,15 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			}
 		});
 		IronManBeamClient.register();
-		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V / Mk VI Shift+hold C pickers
+		com.projecthero.mod.client.ironman.IronManHClient.initialize(); // v0.18.11 (user): Tony Stark's H key and its fill bar
+		com.projecthero.mod.client.ironman.IronManMk5CPicker.initialize(); // v0.17.7 (user): Mk V / Mk VI hold-H choices
 		com.projecthero.mod.client.ironman.IronManPulseBoltClient.initialize(); // v0.17.7 Mk VII round (user): the drawn Pulse Bolts
 		com.projecthero.mod.client.ironman.IronManMk5CloakClient.initialize(); // v0.17.7 (user): Mk V cloak / decloak shimmer
 		com.projecthero.mod.client.ironman.IronManOilRenderer.initialize(); // v0.17.7 round 3: Mk III oil puddles on the ground
 		com.projecthero.mod.client.ironman.IronManTargetScanner.initialize(); // v0.14.26: Iron Man target scanner + Mark III lock
 		com.projecthero.mod.client.ironman.IronManAbilityPose.initialize(); // v0.14.26: Iron Man attack animations
 		com.projecthero.mod.client.ironman.IronManAbilityVisuals.initialize(); // v0.14.26: Iron Man ability models
+		com.projecthero.mod.client.ironman.EraTwoSneakCFx.initialize(); // v0.18.11 (user): the Mk VI-IX Sneak+C attacks
 		com.projecthero.mod.client.ironman.IronManMk9Client.initialize(); // v0.16.7 Era II: Mk IX lava swimming + lava visor
 		com.projecthero.mod.client.ironman.IronManThrusterParticleClient.register(); // v0.16.7 (user): thrust / air-jet puffs
 		com.projecthero.mod.client.ironman.JarvisClient.initialize(); // v0.14.29 agent F: JARVIS voice box + /jarvis
@@ -1061,11 +1063,30 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				|| com.projecthero.mod.client.flash.FlashClient.ownsH(p)
 				|| com.projecthero.mod.client.blackpanther.BlackPantherClient.ownsH(p) // v0.17.7: the necklace
 				|| wearingAnyIronMan(p)
+				|| com.projecthero.mod.client.ironman.IronManHClient.ownsH(p) // v0.18.11: a suit to call
 				|| com.projecthero.mod.maxsteel.MaxSteel.hasPower(p)
 				|| com.projecthero.mod.wolverine.Wolverine.hasPower(p)
 				|| p.getAttachedOrElse(ModAttachments.BOUND_HAMMER_ID, null) != null
 				|| (greenLanternHasWheelContext(p) && greenLanternHBound(p, false))
 				|| mutationHasUtility(client, 7);
+	}
+
+	/** The power selector, when there is something to select. */
+	public static void openPowerWheel(Minecraft client) {
+		if (powerWheelAvailable(client)) {
+			client.setScreen(new PowerWheelScreen());
+		}
+	}
+
+	/** What a plain H does when nothing else wants it: the mutation's Utility 1, else the power selector. False when neither is there. */
+	public static boolean powerSelectorTap(Minecraft client) {
+		if (mutationHasUtility(client, 7)) {
+			pressUtility(7);
+			return true;
+		}
+		boolean wheel = powerWheelAvailable(client);
+		openPowerWheel(client);
+		return wheel;
 	}
 
 	private static void handlePowerSelect(Minecraft client) {
@@ -1079,6 +1100,11 @@ public class ProjectHeroModClient implements ClientModInitializer {
 			glHKey = null;
 		}
 		if (handleUtilityEdge(client, down, powerSelectWasDown, 7)) {
+			powerSelectWasDown = down;
+			return;
+		}
+		// v0.18.11 (user): Tony Stark's H -- helmet, stepping out, taking the suit off, calling one (who gets H when: IronManHKey)
+		if (down && !powerSelectWasDown && symbioteHoldTicks < 0 && com.projecthero.mod.client.ironman.IronManHClient.press(client)) {
 			powerSelectWasDown = down;
 			return;
 		}
@@ -1277,6 +1303,8 @@ public class ProjectHeroModClient implements ClientModInitializer {
 				pressUtility(7);
 			} else if (powerWheelAvailable(client)) {
 				client.setScreen(new PowerWheelScreen());
+			} else if (client.player != null && !Screen.hasShiftDown() && com.projecthero.mod.ironman.TonyStark.hasPower(client.player)) {
+				com.projecthero.mod.client.ironman.IronManHClient.explain(); // v0.18.11: no suit to call and no selector -- say so
 			}
 			// v0.17.3 (user): when H has nothing to do it does nothing -- no "No power wheel" message for any power
 		}
