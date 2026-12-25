@@ -1695,24 +1695,25 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					default -> new Vec3[] { b(1.6, 1.6, -0.6), b(-0.1, 1.05, -2.6) };
 				};
 				String tag = (gear ? "geared_" : "plain_") + a;
+				int x = gear ? 80 : 0, y = gear ? 70 : 0; // (piece by piece takes longer)
 				sneakClick(mc, t + 26);
 				if (slowOnly) {
-					at(t + 38, () -> cmd(mc, "tick rate " + slowRate));
-					begin(mc, t + 40, tag + "_on", false, () -> c);
-					cut(mc, t + 118, "slow on");
-					at(t + 119, () -> cmd(mc, "tick rate 20"));
-					sneakClick(mc, t + 140);
-					at(t + 147, () -> cmd(mc, "tick rate " + slowRate));
-					begin(mc, t + 148, tag + "_off", false, () -> new Vec3[] { b(2.8, 1.7, -0.9), b(0.2, 1.0, -2.8) });
-					cut(mc, t + 212, "slow off");
-					at(t + 213, () -> cmd(mc, "tick rate 20"));
-					t += 230;
+					at(t + (gear ? 24 : 38), () -> cmd(mc, "tick rate " + slowRate));
+					begin(mc, t + (gear ? 26 : 40), tag + "_on", false, () -> gear ? new Vec3[] { b(3.6, 1.8, 0.4), b(0.6, 1.0, -2.2) } : c);
+					cut(mc, t + 118 + y, "slow on");
+					at(t + 119 + y, () -> cmd(mc, "tick rate 20"));
+					sneakClick(mc, t + 140 + y);
+					at(t + (gear ? 210 : 147), () -> cmd(mc, "tick rate " + slowRate));
+					begin(mc, t + (gear ? 212 : 148), tag + "_off", false, () -> new Vec3[] { b(2.8, 1.7, -0.9), b(0.2, 1.0, -2.8) });
+					cut(mc, t + (gear ? 330 : 212), "slow off");
+					at(t + (gear ? 331 : 213), () -> cmd(mc, "tick rate 20"));
+					t += gear ? 350 : 230;
 					continue;
 				}
 				begin(mc, t + 20, tag, fp, () -> c);
 				for (int k = 0; k < 60; k++) {
 					int n = k;
-					at(t + 170 + k, () -> server(mc, p -> {
+					at(t + 170 + x + k, () -> server(mc, p -> {
 						Vec3 f = g(p.serverLevel(), Math.sin(n * 0.1) * 1.2, -2.6 + (1 - Math.cos(n * 0.1)) * -0.5);
 						mock.moveTo(f.x, f.y, f.z, 20f + n * 6f, 0f);
 						mock.setYHeadRot(mock.getYRot());
@@ -1723,20 +1724,25 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 					}));
 				}
-				at(t + 232, () -> server(mc, p -> {
+				at(t + 232 + x, () -> server(mc, p -> {
 					Vec3 f = g(p.serverLevel(), 0, -2.6);
 					mock.moveTo(f.x, f.y, f.z, 20f, 0f);
 					mock.setOnGround(true);
 				}));
-				sneakClick(mc, t + 240);
-				cut(mc, t + 370, tag);
-				t += 380;
+				if (gear && a.equals("owner")) { // H: straight onto you
+					at(t + 240 + x, () -> server(mc, p -> System.out.println("[HARNESS] H, off them onto you " + com.projecthero.mod.ironman.entity.SentryLend.fetch(p))));
+					at(t + 240 + x, () -> label = "Called with H: off them, onto you");
+				} else {
+					sneakClick(mc, t + 240 + x);
+				}
+				cut(mc, t + 370 + x + y, tag);
+				t += 380 + x + y;
 			}
 		}
 		if (only.contains("mate") || only.contains("fly") || only.contains("recall")) {
-			String[] clips = { "mate", "mate_geared", "fly_outside", "fly_eyes", "recall" };
+			String[] clips = { "mate", "mate_geared", "fly_outside", "fly_eyes", "recall", "recall_geared" };
 			for (String c : clips) { // you are the friend; the owner is the other player
-				if (!only.contains(c.substring(0, 3))) {
+				if (!only.contains(c.substring(0, 3)) || only.contains("gearmate") && !c.endsWith("geared")) {
 					continue;
 				}
 				boolean mate = c.startsWith("mate"), fp = mate || c.equals("fly_eyes");
@@ -1752,8 +1758,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
 					TonyStark.revoke(p);
 					go(p, 0, 0, 180f, 0f);
-					com.projecthero.mod.ironman.gear.StarkGear.setGear(mock, c.equals("mate_geared") ? new ItemStack(GEAR) : ItemStack.EMPTY);
-					label = !mate ? "" : c.equals("mate") ? "Friend's eyes, sender without Micro-Repeaters" : "Friend's eyes, sender with Micro-Repeaters";
+					com.projecthero.mod.ironman.gear.StarkGear.setGear(mock, c.endsWith("_geared") ? new ItemStack(GEAR) : ItemStack.EMPTY);
+					label = c.equals("recall_geared") ? "Called back in the air, with Micro-Repeaters" : !mate ? "" : c.equals("mate") ? "Friend's eyes, sender without Micro-Repeaters" : "Friend's eyes, sender with Micro-Repeaters";
 					ready(mock, suit, 6, -7);
 					Vec3 f = g(p.serverLevel(), -0.6, -3.2);
 					mock.moveTo(f.x, f.y, f.z, 0f, 0f);
@@ -1766,14 +1772,19 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					begin(mc, t + 20, c, true, null);
 				}
 				at(s, () -> server(mc, p -> System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(mock, p))));
-				int w = s + 130;
+				boolean gear = c.endsWith("_geared");
+				int w = s + (gear ? 210 : 130);
 				if (mate) {
 					at(w, () -> server(mc, p -> p.hurt(p.damageSources().generic(), 12f)));
 					at(w + 6, () -> log(mc, "friend hit in it"));
-					at(w + 20, () -> press(mc, mc.options.keyShift, true));
-					at(w + 48, () -> press(mc, mc.options.keyShift, false));
-					cut(mc, w + 130, "friend left it");
-					t = w + 140;
+					if (gear) {
+						at(w + 30, () -> server(mc, p -> com.projecthero.mod.ironman.entity.SentryLend.use(mock, p)));
+					} else {
+						at(w + 20, () -> press(mc, mc.options.keyShift, true));
+						at(w + 48, () -> press(mc, mc.options.keyShift, false));
+					}
+					cut(mc, w + (gear ? 190 : 130), "friend left it");
+					t = w + (gear ? 200 : 140);
 					continue;
 				}
 				begin(mc, w, c, fp, byMe(mc, 4.2, 1.8, 3.6));
@@ -1785,7 +1796,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				at(w + 102, () -> log(mc, c + " a second on"));
 				at(w + 104, () -> press(mc, mc.options.keySprint, false));
 				at(w + 130, () -> press(mc, mc.options.keyUp, false));
-				if (c.equals("recall")) {
+				if (c.startsWith("recall")) {
 					at(w + 134, () -> server(mc, p -> {
 						System.out.println("[HARNESS] called back in the air at " + p.position());
 						mock.moveTo(p.getX() + 4, p.getY(), p.getZ(), 0f, 0f);
@@ -1808,6 +1819,9 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			String[] clips = slowOnly ? new String[] { "dog_slow_on", "dog_slow_off" } : new String[] { "dog_your_eyes", "dog_side", "dog_your_eyes_geared", "dog_side_geared" };
 			for (String c : clips) {
 				boolean fp = c.startsWith("dog_your_eyes"), off = c.equals("dog_slow_off");
+				if (!slowOnly && only.contains("geared") && !c.endsWith("geared")) {
+					continue;
+				}
 				at(t, () -> {
 					if (slowOnly) {
 						mc.options.framerateLimit().set(200);
@@ -1832,24 +1846,26 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				});
 				if (slowOnly) {
 					at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] to dog " + com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound))));
-					int from = off ? t + 160 : t + 36;
+					boolean gear = only.contains("geared");
+					at(t + 2, () -> server(mc, p -> geared(p, gear)));
+					int from = off ? t + (gear ? 230 : 160) : t + (gear ? 14 : 36);
 					if (off) {
-						at(t + 164, () -> server(mc, p -> com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound)));
+						at(from + 4, () -> server(mc, p -> com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound)));
 					}
 					at(from - 2, () -> cmd(mc, "tick rate " + slowRate));
 					begin(mc, from, c, false, () -> new Vec3[] { b(off ? 2.6 : 2.9, 1.5, off ? -5.4 : -5.0), b(-0.2, 0.75, -2.7) });
-					cut(mc, from + (off ? 62 : 106), c);
-					at(from + (off ? 63 : 107), () -> cmd(mc, "tick rate 20"));
-					t = from + 150;
+					cut(mc, from + (gear ? 150 : off ? 62 : 106), c);
+					at(from + (gear ? 151 : off ? 63 : 107), () -> cmd(mc, "tick rate 20"));
+					t = from + (gear ? 200 : 150);
 					continue;
 				}
 				aimDog(mc, t + 8, t + 45);
 				begin(mc, t + 20, c, fp, byDog(mc, 2.9, 1.4, -2.9));
 				sneakClick(mc, t + 26);
 				if (fp) {
-					aimDog(mc, t + 45, t + 175);
+					aimDog(mc, t + 45, t + (c.endsWith("geared") ? 245 : 175));
 				}
-				int w = t + 190;
+				int w = t + (c.endsWith("geared") ? 260 : 190);
 				at(w, () -> press(mc, mc.options.keyUp, true)); // it comes along
 				for (int k = 0; k < 24; k++) {
 					at(w + k, () -> mc.player.setYRot(mc.player.getYRot() + 5f));
@@ -1872,13 +1888,16 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					aimDog(mc, w + 150, w + 220);
 				}
 				at(w + 146, () -> server(mc, p -> System.out.println("[HARNESS] called off dog: " + (com.projecthero.mod.ironman.entity.SentryLend.sentTo(hound) != null ? "coming off" : "gone"))));
-				cut(mc, w + 260, c);
-				t = w + 270;
+				cut(mc, w + 330, c);
+				t = w + 340;
 			}
 		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
 				boolean fp = i % 2 == 1, gear = i > 1;
+				if (only.contains("geared") && !gear) {
+					continue;
+				}
 				at(t, () -> server(mc, p -> {
 					ready(p, suit, 3, 3);
 					geared(p, gear);
@@ -1950,7 +1969,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		IronManSentryEntity s = IronManSentryEntity.standInCrate(p.serverLevel(), p.getUUID(), id, four, w.position(), w.getYRot(), IronManEnergy.maxIntegrity(id));
 		try {
-			var m = IronManSentryEntity.class.getDeclaredMethod("setStepper", net.minecraft.world.entity.LivingEntity.class, int.class);
+			var m = IronManSentryEntity.class.getDeclaredMethod("setStepper", net.minecraft.world.entity.Entity.class, int.class);
 			m.setAccessible(true);
 			m.invoke(s, w, IronManSentryEntity.STEP_PET);
 		} catch (ReflectiveOperationException e) {
