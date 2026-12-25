@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 /**
  * v0.18.11 Ant-Man's Guidebook chapter ({@link HeroPackGuide#antManChapterIndex}): the anthills and feeding, the mushrooms, Pym
  * Particles, the workbench and the two suits, the tanks, the three sizes and every move. Text lives in
- * {@code assets/projecthero_antman/lang/en_us.json}. Held back with the rest of Ant-Man ({@code ReleaseGate.ANT_MAN}).
+ * {@code assets/projecthero_antman/lang/en_us.json}. Public since 2026-12-25.
  */
 public final class AntManGuide {
 	static final String[] SECTIONS = { "anthills", "feeding", "particles", "workbench", "suits", "suitup", "tanks", "stacking", "tiny", "giant",
@@ -44,8 +44,6 @@ public final class AntManGuide {
 		controls(lines, "projecthero.guide.ant_man.controls_tiny", TINY);
 		controls(lines, "projecthero.guide.ant_man.controls_giant", GIANT);
 		controls(lines, "projecthero.guide.ant_man.controls_wheel", WHEEL);
-		head(lines, "projecthero.guide.ant_man.later");
-		para(lines, "projecthero.guide.ant_man.later.body");
 		return new HeroPackGuide.Chapter(Component.translatable("projecthero.guide.ant_man"), lines);
 	}
 
