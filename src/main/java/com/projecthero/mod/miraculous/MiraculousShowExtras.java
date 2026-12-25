@@ -1,6 +1,5 @@
 package com.projecthero.mod.miraculous;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,7 +11,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,7 +22,7 @@ import net.minecraft.world.entity.player.Player;
  * <ul>
  *   <li><b>Secret identity</b>: transformed, nobody sees who you are -- your display name (name tag, chat, death
  *       messages; {@code MiraculousIdentityMixin}) and your tab-list entry become your hero name in your Kwami's colour.
- *       The tab list is re-sent the moment you transform or change back.</li>
+ *       v0.18.11: {@code hero.HeroNames} asks {@link #heroName} and keeps the tab list in step.</li>
  *   <li><b>Kwami chatter</b>: your Kwami speaks up in chat now and then, in its own voice -- the countdown nearly out, a
  *       danger near while you are not transformed, badly hurt in a fight, a big win, and the odd idle remark. Never more
  *       than one line every {@link #MIN_GAP} ticks.</li>
@@ -41,7 +39,6 @@ public final class MiraculousShowExtras {
 	/** How many lines each event has in the lang file (keys {@code message.projecthero.kwami_chat.<kwami>.<event>.<i>}). */
 	static final Map<String, Integer> LINES = Map.of("countdown", 2, "danger", 2, "hurt", 2, "victory", 2, "idle", 3);
 
-	private static final Map<UUID, Boolean> WAS_TRANSFORMED = new ConcurrentHashMap<>();
 	/** player -> [last line, last danger, last hurt, last victory, next idle, countdown end already warned] */
 	private static final Map<UUID, long[]> CHAT = new ConcurrentHashMap<>();
 
@@ -64,7 +61,6 @@ public final class MiraculousShowExtras {
 	}
 
 	public static void clearSessionState() {
-		WAS_TRANSFORMED.clear();
 		CHAT.clear();
 	}
 
@@ -107,22 +103,11 @@ public final class MiraculousShowExtras {
 		return true;
 	}
 
-	private static void refreshTabList(MinecraftServer server, ServerPlayer p) {
-		server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(
-				EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME), List.of(p)));
-	}
-
 	// ---------------------------------------------------------------- the tick
 
 	private static void serverTick(MinecraftServer server) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			boolean has = Miraculous.hasPower(p);
-			boolean now = has && Miraculous.transformed(p);
-			Boolean was = WAS_TRANSFORMED.put(p.getUUID(), now);
-			if (was != null && was != now) {
-				refreshTabList(server, p);
-			}
-			if (has && p.tickCount % 20 == 0) {
+			if (p.tickCount % 20 == 0 && Miraculous.hasPower(p)) {
 				chatterTick(p);
 			}
 		}

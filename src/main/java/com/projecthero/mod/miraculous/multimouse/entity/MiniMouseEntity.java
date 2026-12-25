@@ -102,7 +102,7 @@ public class MiniMouseEntity extends PathfinderMob implements OwnableEntity {
 		this.maxLife = lifeTicks;
 		this.bite = biteDamage;
 		this.forcedTarget = target == null ? -1 : target.getId();
-		setCustomName(owner.getName());
+		setCustomName(owner.getDisplayName()); // v0.18.11: the hero name, or a copy would give its owner away
 		setCustomNameVisible(false);
 		setYRot(owner.getYRot());
 		yBodyRot = owner.getYRot();

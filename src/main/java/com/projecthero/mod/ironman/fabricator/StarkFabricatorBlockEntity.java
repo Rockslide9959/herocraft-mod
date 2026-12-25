@@ -1,6 +1,10 @@
 package com.projecthero.mod.ironman.fabricator;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 import com.projecthero.mod.ironman.IronManBlocks;
 import com.projecthero.mod.ironman.TonyStark;
@@ -13,6 +17,9 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -23,6 +30,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -36,43 +44,90 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The Stark Workbench's state (it is still the Stark Fabricator underneath): 9 component-input slots, 1 output slot,
- * 1 blueprint slot and a fabrication job (spec sections 8-11).
+ * The Stark Workbench's state (it is still the Stark Fabricator underneath): the material tray, the shelf of parts it made,
+ * the blueprint, the output slots and one fabrication job (spec sections 8-11).
  *
- * <p>v0.17.2 (user): no energy any more, and nothing starts by itself -- a job runs only once the operator presses
- * Fabricate ({@link #tryStart}; the menu's button). The inputs are consumed on <b>completion</b>: until then they stay
- * in the grid, so Cancel ({@link #cancel}) loses nothing, and a job whose inputs, blueprint, piece or output room go away
- * mid-build cancels itself the same way. The per-piece build time is unchanged ({@link FabricationRecipe#timeTicks}).
+ * <p>v0.18.11 (user: "you just need to put in the cost materials"): the machine makes every in-between part itself. A job has
+ * a target (an armour piece, or all four of a suit one after another; or one part laid out by hand) and is worked off in
+ * steps: whenever a step ends, {@link #nextStep} looks at what the machine holds <em>now</em> ({@link FabricationPlan}) and
+ * starts the next part whose materials are there, or the piece itself once all its parts are. Nothing is planned ahead or
+ * remembered, so taking things out, adding some, or a reload in the middle can never confuse it; it just carries on from
+ * what is there, or waits and says for what.
+ *
+ * <p><b>Where the items are.</b> Every item is in exactly one place: a slot, or {@link #taken} -- what the running step has
+ * taken out of the slots. When the step ends, {@code taken} is dropped for its product in the same tick; Cancel, breaking
+ * the block and a job that can't go on put {@code taken} back ({@link #giveBack}). It is saved with the block entity.
  *
  * <p>Operating restriction (spec section 6): it only makes progress while a player with the Tony Stark power is within
  * {@value #OPERATOR_RADIUS} blocks (it pauses, keeping its progress, while nobody is), and only such a player in range
  * can start it. That is what stops a player without the power from driving it with hoppers or other automation.
  *
- * <p>v0.16.7 (user): the client draws the holograms ({@code StarkWorkbenchRenderer}) from a small synced "job" (which
- * suit / piece / item, progress, whether it is advancing, which recipe slots are filled, a completion counter for the
- * finish flourish; see {@link #getUpdateTag}). The block entity lives on the main half of the two-block desk (or the one
- * block of an old {@link WorkbenchPart#SINGLE} fabricator, which claims its side half here once that block is air).
+ * <p>The client draws the holograms ({@code StarkWorkbenchRenderer}) and the screen's progress from a small synced
+ * {@link View} (never the inventory). The block entity lives on the main half of the two-block desk (or the one block of an
+ * old {@link WorkbenchPart#SINGLE} fabricator, which claims its side half here once that block is air).
  */
 public class StarkFabricatorBlockEntity extends BlockEntity implements Container, ExtendedScreenHandlerFactory<BlockPos> {
-	public static final int SIZE = 11;
+	/**
+	 * Slots 0..8 the first nine tray slots, 9 the output, 10 the blueprint -- as every older save has them -- then (v0.18.11)
+	 * the rest of the tray, three more outputs (a whole suit is four pieces) and the shelf of made parts.
+	 */
+	public static final int SIZE = 47;
 	public static final int OUTPUT_SLOT = 9;
 	public static final int BLUEPRINT_SLOT = 10;
+	/** Where materials go (21), what the machine made and has left over (21), and the finished pieces (4). */
+	public static final int[] TRAY = slots(0, 9, 11, 23);
+	public static final int[] OUTPUTS = slots(OUTPUT_SLOT, OUTPUT_SLOT + 1, 23, 26);
+	public static final int[] SHELF = slots(26, SIZE, 0, 0);
 	public static final double OPERATOR_RADIUS = 6.0;
 
+	/** The tray slots {@code c} really has (a bare container of the old 11 slots has the first nine). */
+	public static int[] tray(Container c) {
+		return c.getContainerSize() >= SIZE ? TRAY : java.util.stream.IntStream.range(0, Math.min(9, c.getContainerSize())).toArray();
+	}
+
+	private static int[] slots(int a0, int a1, int b0, int b1) {
+		return java.util.stream.IntStream.concat(java.util.stream.IntStream.range(a0, a1), java.util.stream.IntStream.range(b0, b1)).toArray();
+	}
+
 	private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+	/** The running step: ticks done / how long it takes (0 = no step running: idle, or waiting for something). */
 	private int progress;
 	private int maxProgress;
-	/** The running job's recipe id; empty = idle. */
+	/** The running job's target recipe (the piece being built now, or a part made by hand); empty = idle. */
 	private String activeRecipeId = "";
+	/** The suit and the piece (1..4) being built; piece 0 = the job is a single part. */
+	private String activeSuit = "";
+	private int activePiece;
+	/** Go on with the next piece when this one is done? */
+	private boolean wholeSuit;
+	/** What the running step makes, and whether that is the target itself (else a part for it). */
+	private ItemStack product = ItemStack.EMPTY;
+	private boolean building;
+	/** What the running step has taken out of the slots. */
+	private final List<ItemStack> taken = new ArrayList<>();
+	/** Steps of the current piece finished / still to do (the running one included). */
+	private int stepsDone;
+	private int stepsLeft;
+	/** Ticks of finished steps in the whole job, and the estimate for all of it. */
+	private int jobDone;
+	private int jobTotal;
+	/** The parts made for the current piece so far, in order (they float round the hologram). */
+	private final List<Item> made = new ArrayList<>();
+	/** Why the job stands still: "" = it doesn't, "material", "output" or "shelf". */
+	private String waiting = "";
+	private Item waitItem;
+	private int waitCount;
+	private int waitMore;
+	private int waitCheck;
 	/** Who pressed Fabricate (credited with the piece when they are still in range at the end). */
 	private UUID starter;
-	/** "changes 18": which suit piece the operator picked (0 = none, 1 = helmet, 2 = chest, 3 = legs, 4 = boots). */
+	/** "changes 18": what the operator picked (0 = none, 1 = helmet, 2 = chest, 3 = legs, 4 = boots, 5 = the whole suit). */
 	private int selectedPiece;
 	/** Did the job make progress this tick (an operator in range)? */
 	private boolean advancing;
 
 	// ---- v0.16.7 (user): the hologram job, synced to every client in range (not the inventory)
-	/** Bit i set = recipe input i of the selected piece is satisfied by the grid. */
+	/** Bit i set = raw material i of the selected piece is there in full (while a job runs: step i is done). */
 	private int slotMask;
 	private int slotCount;
 	/** v0.17.2: bumped on every finished job, with what it made -- the client plays the finish flourish when it changes. */
@@ -92,6 +147,8 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 				case 0 -> progress;
 				case 1 -> maxProgress;
 				case 2 -> selectedPiece;
+				case 3 -> Math.min(Short.MAX_VALUE, jobDone);
+				case 4 -> Math.min(Short.MAX_VALUE, jobTotal);
 				default -> 0;
 			};
 		}
@@ -102,13 +159,15 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 				case 0 -> progress = value;
 				case 1 -> maxProgress = value;
 				case 2 -> selectedPiece = value;
+				case 3 -> jobDone = value;
+				case 4 -> jobTotal = value;
 				default -> { }
 			}
 		}
 
 		@Override
 		public int getCount() {
-			return 3;
+			return 5;
 		}
 	};
 
@@ -140,9 +199,9 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		return selectedPiece;
 	}
 
-	/** Pick the piece to fabricate. Changing it while a job runs cancels the job (nothing is lost). */
+	/** Pick the piece to fabricate. Changing it while a job runs cancels the job ({@link #cancel}). */
 	public void setSelectedPiece(int piece) {
-		int clamped = Math.max(0, Math.min(4, piece));
+		int clamped = Math.max(0, Math.min(StarkWorkbench.WHOLE_SUIT, piece));
 		if (clamped == selectedPiece) {
 			return;
 		}
@@ -156,66 +215,285 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 
 	// ---------------- v0.17.2 (user): the Fabricate button ----------------
 
-	/** Is a job running (started with Fabricate, not finished or cancelled)? */
+	/** Is a job on (started with Fabricate, not finished or cancelled)? It may be waiting for a material. */
 	public boolean running() {
-		return !activeRecipeId.isEmpty();
+		return level != null && level.isClientSide() ? clientView.running() : !activeRecipeId.isEmpty();
 	}
 
-	/** The running job's recipe, or null when idle. */
+	/** The recipe of the piece (or part) the job is working towards, or null when idle. */
 	public FabricationRecipe activeRecipe() {
-		return running() ? FabricatorRecipes.byId(activeRecipeId) : null;
+		return running() && level != null ? PartBook.of(level).byId(activeRecipeId) : null;
 	}
 
 	/**
-	 * Fabricate: start the job the grid + blueprint + selected piece make right now. Refused (with the reason, for the
-	 * action bar) unless {@code player} has the Tony Stark power and stands within {@value #OPERATOR_RADIUS} blocks, nothing
-	 * is running, the recipe is complete in the grid and the output slot has room. Returns null when it started.
+	 * Fabricate: start the job the tray + blueprint + selected piece make right now (a part laid out by hand, else the
+	 * selected piece). Refused (with the reason, for the action bar) unless {@code player} has the Tony Stark power and stands
+	 * within {@value #OPERATOR_RADIUS} blocks, nothing is running, the materials are there and the output has room. Returns
+	 * null when it started.
 	 */
 	public Component tryStart(ServerPlayer player) {
+		return tryStart(player, false);
+	}
+
+	/** As {@link #tryStart(ServerPlayer)}; {@code pieceOnly} = the selected armour, never a part that happens to fit the tray. */
+	public Component tryStart(ServerPlayer player, boolean pieceOnly) {
 		if (!TonyStark.hasPower(player)) {
 			return Component.translatable("message.projecthero.stark_fabricator.no_understanding");
 		}
 		if (!new AABB(worldPosition).inflate(OPERATOR_RADIUS).contains(player.position())) {
 			return Component.translatable("screen.projecthero.stark_workbench.why.too_far");
 		}
-		String why = StarkWorkbench.blocker(this, TonyStark.techLevel(player), selectedPiece, running());
-		if (why != null) {
-			return Component.translatable("screen.projecthero.stark_workbench.why." + why);
+		if (running()) {
+			return Component.translatable("screen.projecthero.stark_workbench.why.running");
 		}
-		FabricationRecipe recipe = FabricatorRecipes.find(this, TonyStark.techLevel(player), selectedPiece);
-		activeRecipeId = recipe.id();
-		progress = 0;
-		maxProgress = recipe.timeTicks();
+		PartBook book = PartBook.of(level);
+		StarkWorkbench.Decision what = StarkWorkbench.decide(book, this, TonyStark.techLevel(player), selectedPiece, pieceOnly);
+		if (what.why() != null) {
+			return Component.translatable("screen.projecthero.stark_workbench.why." + what.why());
+		}
+		clearJob();
+		activeRecipeId = what.target().id();
+		if (!what.part()) {
+			activeSuit = jobSuit();
+			wholeSuit = selectedPiece == StarkWorkbench.WHOLE_SUIT;
+			activePiece = wholeSuit ? 1 : selectedPiece;
+		}
 		starter = player.getUUID();
-		advancing = false;
-		holoDirty = true;
-		syncCountdown = 0;
-		setChanged();
-		if (level != null) {
-			level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.7f, 1.5f);
-		}
+		nextStep(book);
+		level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.7f, 1.5f);
 		return null;
 	}
 
-	/** Stop the running job. The inputs were never taken, so nothing needs refunding. */
+	/** Stop the job: the parts already made stay on the shelf, the materials of the one in progress go back. */
 	public void cancel() {
 		if (!running()) {
 			return;
 		}
+		giveBack();
 		clearJob();
 		if (level != null && !level.isClientSide()) {
 			level.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.6f, 1.4f);
 		}
 	}
 
+	/** Put back what the running step had taken: parts to the shelf, materials to the tray, anything without room on the floor. */
+	public void giveBack() {
+		if (taken.isEmpty() || level == null) {
+			return;
+		}
+		PartBook book = PartBook.of(level);
+		List<ItemStack> back = new ArrayList<>(taken);
+		taken.clear();
+		for (ItemStack stack : back) {
+			boolean part = activePiece > 0 && book.isPart(stack.getItem()); // (a part laid out by hand goes back where it was laid)
+			insert(stack, part ? SHELF : TRAY);
+			insert(stack, part ? TRAY : SHELF);
+			if (!stack.isEmpty()) {
+				Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, stack);
+			}
+		}
+		product = ItemStack.EMPTY;
+		setChanged();
+	}
+
 	private void clearJob() {
 		activeRecipeId = "";
+		activeSuit = "";
+		activePiece = 0;
+		wholeSuit = false;
+		clearStep();
+		stepsDone = 0;
+		stepsLeft = 0;
+		jobDone = 0;
+		jobTotal = 0;
+		made.clear();
+		starter = null;
+		setChanged();
+	}
+
+	private void clearStep() {
+		taken.clear();
+		product = ItemStack.EMPTY;
+		building = false;
 		progress = 0;
 		maxProgress = 0;
-		starter = null;
 		advancing = false;
+		waiting = "";
+		waitItem = null;
+		waitCount = 0;
+		waitMore = 0;
+		sendNow();
+	}
+
+	private void sendNow() {
 		holoDirty = true;
+		syncCountdown = 0;
+	}
+
+	// ---------------- v0.18.11: what is in the machine ----------------
+
+	/** How many of {@code item} lie in the tray and on the shelf. */
+	public int stock(Item item) {
+		return count(items, item, TRAY) + count(items, item, SHELF);
+	}
+
+	private static int count(List<ItemStack> items, Item item, int[] slots) {
+		int n = 0;
+		for (int slot : slots) {
+			if (items.get(slot).is(item)) {
+				n += items.get(slot).getCount();
+			}
+		}
+		return n;
+	}
+
+	/** How many of {@code item} the running step is about to put on the shelf. */
+	public int pending(Item item) {
+		View v = view();
+		return v.running() && !v.building() && v.product() == item ? v.count() : 0;
+	}
+
+	/** Put as much of {@code stack} as fits into {@code slots} (matching stacks first); {@code stack} keeps the rest. */
+	public void insert(ItemStack stack, int[] slots) {
+		for (int pass = 0; pass < 2; pass++) {
+			for (int slot : slots) {
+				if (stack.isEmpty()) {
+					return;
+				}
+				ItemStack there = items.get(slot);
+				if (pass == 0 && ItemStack.isSameItemSameComponents(there, stack)) {
+					int n = Math.min(stack.getCount(), there.getMaxStackSize() - there.getCount());
+					if (n > 0) {
+						there.grow(n);
+						stack.shrink(n);
+						setChanged();
+					}
+				} else if (pass == 1 && there.isEmpty()) {
+					items.set(slot, stack.split(stack.getMaxStackSize()));
+					setChanged();
+				}
+			}
+		}
+	}
+
+	private int room(ItemStack stack, int[] slots) {
+		int n = 0;
+		for (int slot : slots) {
+			ItemStack there = items.get(slot);
+			if (there.isEmpty()) {
+				n += stack.getMaxStackSize();
+			} else if (ItemStack.isSameItemSameComponents(there, stack)) {
+				n += there.getMaxStackSize() - there.getCount();
+			}
+		}
+		return n;
+	}
+
+	/** Take {@code count} of {@code item} out of the slots for the running step: the tray first, plain ones before special ones. */
+	private void take(Item item, int count) {
+		for (int[] slots : new int[][] { TRAY, SHELF }) {
+			for (int pass = 0; pass < 2; pass++) {
+				for (int slot : slots) {
+					ItemStack there = items.get(slot);
+					if (count > 0 && there.is(item) && (pass == 1 || there.getComponentsPatch().isEmpty())) {
+						ItemStack part = there.split(Math.min(count, there.getCount()));
+						count -= part.getCount();
+						taken.add(part);
+					}
+				}
+			}
+		}
+	}
+
+	// ---------------- v0.18.11: the steps of a job ----------------
+
+	/** What the job still has to build, the piece in hand first ({@code building} it already = without that one). */
+	public List<FabricationRecipe> remaining(PartBook book) {
+		View v = view();
+		List<FabricationRecipe> out = new ArrayList<>(4);
+		if (!v.running()) {
+			return out;
+		}
+		if (v.piece() == 0) {
+			FabricationRecipe r = book.byId(v.target());
+			if (r != null && !v.building()) {
+				out.add(r);
+			}
+			return out;
+		}
+		for (int p = v.piece() + (v.building() ? 1 : 0); p <= (v.whole() ? 4 : v.piece()); p++) {
+			FabricationRecipe r = book.piece(v.suit(), p);
+			if (r != null) {
+				out.add(r);
+			}
+		}
+		return out;
+	}
+
+	/** Start whatever can be done next with what the machine holds, or wait and say what for. */
+	private void nextStep(PartBook book) {
+		clearStep();
+		FabricationRecipe target = book.byId(activeRecipeId);
+		if (target == null) {
+			clearJob();
+			return;
+		}
+		FabricationPlan plan = FabricationPlan.of(book, List.of(target), this::stock);
+		stepsLeft = plan.steps().size();
+		boolean full = false;
+		if (plan.steps().isEmpty()) {
+			if (plan.missing(this::stock).isEmpty()) {
+				if (StarkWorkbench.canOutput(this, target)) {
+					begin(book, target, 1, true, target.timeTicks());
+				} else {
+					waitFor("output", null, 0, 0);
+				}
+				return;
+			}
+		} else {
+			for (FabricationPlan.Step step : plan.steps()) {
+				ItemStack one = step.recipe().result();
+				int runs = Math.min(step.runs(), Math.max(1, one.getMaxStackSize() / one.getCount()));
+				if (step.recipe().inputs().stream().anyMatch(in -> stock(in.item()) < in.count() * runs)) {
+					continue; // something it needs isn't there (yet): do another part meanwhile
+				}
+				if (room(one, SHELF) + room(one, TRAY) < one.getCount() * runs) {
+					full = true;
+					continue;
+				}
+				begin(book, step.recipe(), runs, false, FabricationPlan.partTicks(step.recipe(), runs));
+				return;
+			}
+		}
+		Map<Item, Integer> missing = plan.missing(this::stock);
+		if (full || missing.isEmpty()) {
+			waitFor("shelf", null, 0, 0);
+			return;
+		}
+		Map.Entry<Item, Integer> first = missing.entrySet().iterator().next();
+		waitFor("material", first.getKey(), first.getValue(), missing.size() - 1);
+	}
+
+	private void begin(PartBook book, FabricationRecipe recipe, int runs, boolean build, int ticks) {
+		for (FabricationRecipe.Input in : recipe.inputs()) {
+			take(in.item(), in.count() * runs);
+		}
+		product = recipe.result().copyWithCount(recipe.result().getCount() * runs);
+		building = build;
+		maxProgress = Math.max(1, ticks);
+		waitCheck = 0;
+		ToIntFunction<Item> after = item -> stock(item) + pending(item);
+		jobTotal = jobDone + maxProgress + FabricationPlan.ticks(book, remaining(book), after);
 		setChanged();
+	}
+
+	private void waitFor(String why, Item item, int count, int more) {
+		waiting = why;
+		waitItem = item;
+		waitCount = count;
+		waitMore = more;
+		waitCheck = 5;
+		jobTotal = Math.max(jobTotal, jobDone + 1);
 	}
 
 	// ---------------- v0.16.7 (user): the job the hologram shows ----------------
@@ -225,28 +503,47 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		return items.get(BLUEPRINT_SLOT).getItem() instanceof com.projecthero.mod.ironman.item.BlueprintItem bp ? bp.suitId() : null;
 	}
 
+	/**
+	 * What everybody in range is told about the job. {@code suit} / {@code piece} / {@code whole} / {@code target}: what it is
+	 * working towards; {@code product} x {@code count}: what the running step makes (null while waiting); {@code building}:
+	 * that is the target itself; {@code step} of {@code steps}: which part of the current piece; {@code waiting}: why it stands
+	 * still ("material" / "output" / "shelf", "" = it doesn't) and for what; {@code made}: the parts made for this piece.
+	 */
+	public record View(boolean running, String suit, int piece, boolean whole, String target, Item product, int count, boolean building,
+			boolean advancing, int step, int steps, String waiting, Item waitItem, int waitCount, int waitMore, List<Item> made) {
+		static final View IDLE = new View(false, "", 0, false, "", null, 0, false, false, 0, 0, "", null, 0, 0, List.of());
+	}
+
+	private View clientView = View.IDLE;
 	private String clientJobSuit;
-	private Item clientJobItem;
-	private boolean clientAdvancing;
 	private Item clientDoneItem;
+
+	/** The job as it is now (on a client: as last synced). */
+	public View view() {
+		if (level != null && level.isClientSide()) {
+			return clientView;
+		}
+		if (activeRecipeId.isEmpty()) {
+			return View.IDLE;
+		}
+		return new View(true, activeSuit, activePiece, wholeSuit, activeRecipeId, product.isEmpty() ? null : product.getItem(), product.getCount(),
+				building, advancing, Math.min(stepsDone + 1, stepsDone + stepsLeft), stepsDone + stepsLeft, waiting, waitItem, waitCount, waitMore,
+				List.copyOf(made));
+	}
 
 	/** Client: the synced job suit (the client block entity does not know the inventory unless a menu is open). */
 	public String holoSuit() {
 		return level != null && level.isClientSide() ? clientJobSuit : jobSuit();
 	}
 
-	/** What the running job makes (synced to clients), or null when idle. */
+	/** What the running step makes, a part or the piece itself (synced to clients), or null when idle or waiting. */
 	public Item jobItem() {
-		if (level != null && level.isClientSide()) {
-			return clientJobItem;
-		}
-		FabricationRecipe r = activeRecipe();
-		return r == null ? null : r.result().getItem();
+		return view().product();
 	}
 
 	/** Is the job advancing right now (synced: an operator is in range)? */
 	public boolean advancing() {
-		return level != null && level.isClientSide() ? clientAdvancing : advancing;
+		return level != null && level.isClientSide() ? clientView.advancing() : advancing;
 	}
 
 	/** Finished jobs so far (synced); {@link #doneItem} is what the last one made. */
@@ -282,22 +579,22 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 	}
 
 	private void updateSlotMask() {
-		FabricationRecipe recipe = StarkWorkbench.recipe(jobSuit(), selectedPiece);
 		int mask = 0;
 		int count = 0;
-		if (recipe != null) {
-			count = Math.min(recipe.inputs().size(), 9);
+		if (running()) {
+			count = Math.min(8, stepsDone + stepsLeft);
 			for (int i = 0; i < count; i++) {
-				FabricationRecipe.Input in = recipe.inputs().get(i);
-				int have = 0;
-				for (int s = 0; s < 9; s++) {
-					if (items.get(s).is(in.item())) {
-						have += items.get(s).getCount();
-					}
-				}
-				if (have >= in.count()) {
+				if ((i + 1) * (stepsDone + stepsLeft) <= stepsDone * count) {
 					mask |= 1 << i;
 				}
+			}
+		} else if (jobSuit() != null && selectedPiece > 0) {
+			PartBook book = PartBook.of(level);
+			for (Map.Entry<Item, Integer> e : FabricationPlan.of(book, book.choice(jobSuit(), selectedPiece), this::stock).raw().entrySet()) {
+				if (count < 8 && stock(e.getKey()) >= e.getValue()) {
+					mask |= 1 << count;
+				}
+				count = Math.min(8, count + 1);
 			}
 		}
 		if (mask != slotMask || count != slotCount) {
@@ -312,7 +609,7 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		if (--syncCountdown > 0) {
 			return;
 		}
-		syncCountdown = 10;
+		syncCountdown = 10; // (a step that starts or ends asks for the very next tick, see sendNow)
 		updateSlotMask();
 		syncChecks++;
 		if (holoDirty || (advancing && syncChecks % 4 == 0)) {
@@ -353,17 +650,6 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		return level.getBlockState(pos);
 	}
 
-	/** Is the running job still the one the slots make (inputs all there, its blueprint / piece unchanged, output room)? */
-	private boolean jobStillValid(FabricationRecipe recipe) {
-		if (recipe == null || !recipe.matches(this) || !canOutput(recipe)) {
-			return false;
-		}
-		if (recipe.result().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem) {
-			return FabricatorRecipes.selectedArmorRecipe(this, selectedPiece) == recipe;
-		}
-		return true;
-	}
-
 	private void tickFabrication(Level level, BlockPos pos) {
 		boolean wasAdvancing = advancing;
 		advancing = false;
@@ -373,9 +659,8 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			}
 			return;
 		}
-		FabricationRecipe recipe = activeRecipe();
-		if (!jobStillValid(recipe)) {
-			cancel(); // a component, the blueprint or the piece changed under it: stop, nothing was taken
+		if (activePiece > 0 && !activeSuit.equals(jobSuit())) {
+			cancel(); // its blueprint was taken out: stop, giving back what the step had taken
 			return;
 		}
 		ServerPlayer operator = operator(level, pos);
@@ -385,41 +670,80 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 			}
 			return;
 		}
+		if (maxProgress <= 0) { // waiting: look again now and then
+			if (--waitCheck > 0) {
+				return;
+			}
+			String before = waiting + waitItem + waitCount + "/" + waitMore;
+			int quiet = syncCountdown;
+			boolean dirty = holoDirty;
+			nextStep(PartBook.of(level));
+			if (maxProgress <= 0) {
+				if (before.equals(waiting + waitItem + waitCount + "/" + waitMore)) {
+					syncCountdown = quiet; // nothing new to tell
+					holoDirty = dirty;
+				}
+				return;
+			}
+		}
 		advancing = true;
 		if (!wasAdvancing) {
 			holoDirty = true;
 		}
-		progress++;
-		if (progress >= recipe.timeTicks()) {
-			finish(level, pos, recipe, operator);
+		progress = Math.min(maxProgress, progress + 1);
+		if (progress >= maxProgress) {
+			finishStep(level, pos, operator);
 		}
 		setChanged();
 	}
 
-	private void finish(Level level, BlockPos pos, FabricationRecipe recipe, ServerPlayer operator) {
-		recipe.consume(this);
-		ItemStack out = items.get(OUTPUT_SLOT);
-		if (out.isEmpty()) {
-			items.set(OUTPUT_SLOT, recipe.result().copy());
-		} else {
-			out.grow(recipe.result().getCount());
+	private void finishStep(Level level, BlockPos pos, ServerPlayer operator) {
+		int[] where = building ? OUTPUTS : SHELF;
+		int room = room(product, where) + (building ? 0 : room(product, TRAY));
+		if (room < product.getCount()) { // somebody filled it up meanwhile: hold the finished thing until there is room
+			String why = building ? "output" : "shelf";
+			if (!why.equals(waiting)) {
+				waiting = why;
+				sendNow();
+			}
+			advancing = false;
+			return;
+		}
+		ItemStack out = product;
+		boolean target = building;
+		jobDone += maxProgress;
+		clearStep(); // what it took is used up ...
+		ItemStack done = out.copy(); // ... and here is what became of it, in the same tick
+		insert(done, where);
+		insert(done, target ? OUTPUTS : TRAY);
+		PartBook book = PartBook.of(level);
+		if (!target) {
+			made.remove(out.getItem());
+			made.add(out.getItem());
+			stepsDone++;
+			nextStep(book);
+			advancing = maxProgress > 0;
+			return;
 		}
 		// "changes 21": record every armour piece the Fabricator turns out. When the fourth piece of a
 		// mark lands, TonyStark.recordSuitPiece promotes the mark into builtSuits -- which is what
 		// unlocks the next mark's blueprint in the Blank Blueprint picker (linear progression).
-		if (recipe.result().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour) {
+		if (out.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem armour) {
 			TonyStark.recordSuitPiece(operator, armour.suitId(), armour.getType());
 		}
 		completions++;
-		doneItem = BuiltInRegistries.ITEM.getKey(recipe.result().getItem()).toString();
-		clearJob();
-		syncCountdown = 0; // the finish flourish goes out this tick
+		doneItem = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
+		if (wholeSuit && activePiece < 4) {
+			activePiece++;
+			activeRecipeId = book.piece(activeSuit, activePiece).id();
+			stepsDone = 0;
+			made.clear();
+			nextStep(book);
+		} else {
+			clearJob();
+		}
 		level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.2f);
 		level.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.45f, 1.6f);
-	}
-
-	private boolean canOutput(FabricationRecipe recipe) {
-		return StarkWorkbench.canOutput(this, recipe);
 	}
 
 	/** The player driving the job: whoever pressed Fabricate if they are still in range, else any Tony Stark in range. */
@@ -498,8 +822,8 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 
 	@Override
 	public boolean canPlaceItem(int slot, ItemStack stack) {
-		if (slot == OUTPUT_SLOT) {
-			return false;
+		if (slot == OUTPUT_SLOT || slot >= TRAY[TRAY.length - 1] + 1) {
+			return false; // the outputs and the shelf are filled by the machine only
 		}
 		if (slot == BLUEPRINT_SLOT) {
 			return stack.getItem() instanceof com.projecthero.mod.ironman.item.BlueprintItem;
@@ -507,9 +831,17 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		return !(stack.getItem() instanceof com.projecthero.mod.ironman.item.BlueprintItem);
 	}
 
+	/** v0.18.11: a hopper under the desk gets the finished pieces, not the materials, the shelf or the blueprint. */
+	@Override
+	public boolean canTakeItem(Container target, int slot, ItemStack stack) {
+		return slot == OUTPUT_SLOT || slot >= OUTPUTS[1] && slot <= OUTPUTS[OUTPUTS.length - 1];
+	}
+
 	@Override
 	public void clearContent() {
 		items.clear();
+		taken.clear();
+		clearJob();
 	}
 
 	// ---------------- menu ----------------
@@ -537,22 +869,22 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		if (tag.contains("Items")) { // the client job sync carries no inventory -- keep the menu's copy
 			items.clear();
 			ContainerHelper.loadAllItems(tag, items, registries);
+			loadJob(tag, registries);
 		}
 		// v0.17.2: an old save's "Energy" is simply ignored (the Workbench has no charge any more)
-		progress = tag.getInt("Progress");
-		maxProgress = tag.getInt("MaxProgress");
-		if (tag.contains("ActiveRecipe")) {
-			activeRecipeId = tag.getString("ActiveRecipe");
+		if (tag.contains("Holo")) {
+			progress = tag.getInt("Progress");
+			maxProgress = tag.getInt("MaxProgress");
+			jobDone = tag.getInt("JobDone");
+			jobTotal = tag.getInt("JobTotal");
 		}
-		starter = tag.hasUUID("Starter") ? tag.getUUID("Starter") : null;
 		completions = tag.getInt("Completions");
 		doneItem = tag.getString("DoneItem");
 		selectedPiece = tag.getInt("SelectedPiece");
 		if (tag.contains("Holo")) {
 			CompoundTag h = tag.getCompound("Holo");
 			clientJobSuit = h.getString("Suit").isEmpty() ? null : h.getString("Suit");
-			clientJobItem = h.getString("Job").isEmpty() ? null : itemById(h.getString("Job"));
-			clientAdvancing = h.getBoolean("Adv");
+			clientView = readView(h);
 			clientDoneItem = doneItem.isEmpty() ? null : itemById(doneItem);
 			slotMask = h.getInt("Mask");
 			slotCount = h.getInt("Slots");
@@ -562,15 +894,119 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		}
 	}
 
+	/**
+	 * The job of a full save. A job from before v0.18.11 has no "Job" tag: it took its components only at the end, so they
+	 * are all still in the tray and the job simply isn't on any more.
+	 */
+	private void loadJob(CompoundTag tag, HolderLookup.Provider registries) {
+		clearJob();
+		if (!tag.contains("Job")) {
+			return;
+		}
+		CompoundTag j = tag.getCompound("Job");
+		activeRecipeId = j.getString("Target");
+		activeSuit = j.getString("Suit");
+		activePiece = j.getInt("Piece");
+		wholeSuit = j.getBoolean("Whole");
+		building = j.getBoolean("Building");
+		product = ItemStack.parseOptional(registries, j.getCompound("Product"));
+		for (Tag t : j.getList("Taken", Tag.TAG_COMPOUND)) {
+			ItemStack.parse(registries, t).ifPresent(taken::add);
+		}
+		stepsDone = j.getInt("StepsDone");
+		stepsLeft = j.getInt("StepsLeft");
+		jobDone = j.getInt("Done");
+		jobTotal = j.getInt("Total");
+		progress = product.isEmpty() ? 0 : tag.getInt("Progress"); // (nothing in hand = it was waiting, and looks again)
+		maxProgress = product.isEmpty() ? 0 : tag.getInt("MaxProgress");
+		for (Tag t : j.getList("Made", Tag.TAG_STRING)) {
+			Item item = itemById(t.getAsString());
+			if (item != null) {
+				made.add(item);
+			}
+		}
+		starter = tag.hasUUID("Starter") ? tag.getUUID("Starter") : null;
+	}
+
+	private static String id(Item item) {
+		return item == null ? "" : BuiltInRegistries.ITEM.getKey(item).toString();
+	}
+
+	private static ListTag ids(List<Item> list) {
+		ListTag out = new ListTag();
+		list.forEach(i -> out.add(StringTag.valueOf(id(i))));
+		return out;
+	}
+
+	private static CompoundTag writeView(View v) {
+		CompoundTag h = new CompoundTag();
+		h.putBoolean("Run", v.running());
+		if (v.running()) {
+			h.putString("JobSuit", v.suit());
+			h.putInt("Piece", v.piece());
+			h.putBoolean("Whole", v.whole());
+			h.putString("Target", v.target());
+			h.putString("Job", id(v.product()));
+			h.putInt("Count", v.count());
+			h.putBoolean("Building", v.building());
+			h.putBoolean("Adv", v.advancing());
+			h.putInt("Step", v.step());
+			h.putInt("Steps", v.steps());
+			h.putString("Wait", v.waiting());
+			h.putString("WaitItem", id(v.waitItem()));
+			h.putInt("WaitCount", v.waitCount());
+			h.putInt("WaitMore", v.waitMore());
+			h.put("Made", ids(v.made()));
+		}
+		return h;
+	}
+
+	private static View readView(CompoundTag h) {
+		if (!h.getBoolean("Run")) {
+			return View.IDLE;
+		}
+		List<Item> made = new ArrayList<>();
+		for (Tag t : h.getList("Made", Tag.TAG_STRING)) {
+			Item item = itemById(t.getAsString());
+			if (item != null) {
+				made.add(item);
+			}
+		}
+		return new View(true, h.getString("JobSuit"), h.getInt("Piece"), h.getBoolean("Whole"), h.getString("Target"),
+				itemOrNull(h.getString("Job")), h.getInt("Count"), h.getBoolean("Building"), h.getBoolean("Adv"), h.getInt("Step"), h.getInt("Steps"),
+				h.getString("Wait"), itemOrNull(h.getString("WaitItem")), h.getInt("WaitCount"), h.getInt("WaitMore"), List.copyOf(made));
+	}
+
+	private static Item itemOrNull(String id) {
+		return id.isEmpty() ? null : itemById(id);
+	}
+
 	@Override
 	protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
 		super.saveAdditional(tag, registries);
 		ContainerHelper.saveAllItems(tag, items, registries);
 		tag.putInt("Progress", progress);
 		tag.putInt("MaxProgress", maxProgress);
-		tag.putString("ActiveRecipe", activeRecipeId);
-		if (starter != null) {
-			tag.putUUID("Starter", starter);
+		if (!activeRecipeId.isEmpty()) {
+			CompoundTag j = new CompoundTag();
+			j.putString("Target", activeRecipeId);
+			j.putString("Suit", activeSuit);
+			j.putInt("Piece", activePiece);
+			j.putBoolean("Whole", wholeSuit);
+			j.putBoolean("Building", building);
+			j.put("Product", product.saveOptional(registries));
+			ListTag held = new ListTag();
+			taken.forEach(s -> held.add(s.save(registries)));
+			j.put("Taken", held);
+			j.putInt("StepsDone", stepsDone);
+			j.putInt("StepsLeft", stepsLeft);
+			j.putInt("Done", jobDone);
+			j.putInt("Total", jobTotal);
+			j.put("Made", ids(made));
+			tag.put("Job", j);
+			if (starter != null) {
+				tag.putUUID("Starter", starter);
+			}
 		}
 		tag.putInt("Completions", completions);
 		tag.putString("DoneItem", doneItem);
@@ -586,12 +1022,11 @@ public class StarkFabricatorBlockEntity extends BlockEntity implements Container
 		tag.putInt("SelectedPiece", selectedPiece);
 		tag.putInt("Completions", completions);
 		tag.putString("DoneItem", doneItem);
-		CompoundTag h = new CompoundTag();
+		tag.putInt("JobDone", jobDone);
+		tag.putInt("JobTotal", jobTotal);
+		CompoundTag h = writeView(view());
 		String suit = jobSuit();
 		h.putString("Suit", suit == null ? "" : suit);
-		Item job = jobItem();
-		h.putString("Job", job == null ? "" : BuiltInRegistries.ITEM.getKey(job).toString());
-		h.putBoolean("Adv", advancing);
 		h.putInt("Mask", slotMask);
 		h.putInt("Slots", slotCount);
 		tag.put("Holo", h);
