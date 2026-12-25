@@ -375,7 +375,7 @@ public final class EasySuitHarness {
 		switch (job) {
 			case "shots" -> shots();
 			case "hulk" -> {
-				jei();
+				marks();
 			}
 			case "one" -> one();
 			case "both" -> {
@@ -416,6 +416,28 @@ public final class EasySuitHarness {
 				}
 			}
 		}));
+	}
+
+	/** The signs on the piece buttons: a suit built before, built again. */
+	private static void marks() {
+		empty();
+		suitsUpTo("mark_vii"); // the Mk VII is built
+		give("mark_6", 5, 1, Items.GOLD_INGOT);
+		run(() -> server(p -> p.getInventory().add(new ItemStack(Items.GOLD_INGOT, 16))));
+		open();
+		pick("mark_6");
+		click(IronManUiLayout.fabWhole());
+		hover(IronManUiLayout.fabTab(1), "51_marks_built_before");
+		click(IronManUiLayout.fabBuild());
+		away();
+		until(() -> be().view().piece() == 2 && be().view().building(), 2400);
+		hold(3);
+		shot("52_marks_chest_in_work");
+		until(() -> !be().view().waiting().isEmpty(), 2400);
+		hold(20);
+		shot("53_marks_waiting");
+		hover(IronManUiLayout.fabTab(0), "54_marks_finished_tip");
+		close();
 	}
 
 	/** With the JEI jar in run/mods: the armour at the end of the line opens the raw-material pages. */

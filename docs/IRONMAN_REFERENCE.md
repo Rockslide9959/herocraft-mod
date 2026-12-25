@@ -5651,7 +5651,7 @@ be crafted by hand; every part recipe still works by hand.
 * **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and
   the suit picker on top (arrows and wheel step through every suit; its name opens the list with the era tabs, stat bars and what unlocks a suit);
   the assembly line (`FabricationPlan.line`: the parts in the order the machine makes them, the pieces between them for a whole suit, the last piece
-  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons with a tick when built; the whole suit in 3D (the
+  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons (no job: a check = built before; during a job of this suit: a turning ring on the piece in work, orange and still while it waits, a check only on pieces this job finished, nothing on the rest); the whole suit in 3D (the
   chosen piece lit, unbuilt ones as blueprints, the one in work filling in: its parts are the first half, putting it together the second); the
   materials in two columns, missing first; Fill and the main button, which names what is missing; tray / Left over tabs, blueprint, four outputs,
   inventory. While a job runs the line always shows the job, whatever is being browsed. Short material names are `stark_workbench.short.<item>`, where
