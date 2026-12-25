@@ -1,0 +1,324 @@
+package com.projecthero.mod.client;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.tags.*;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.*;
+import com.projecthero.mod.ironman.*;
+import com.projecthero.mod.ironman.fabricator.*;
+import com.projecthero.mod.ironman.item.*;
+import com.projecthero.mod.ironman.suit.*;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
+
+/** TEMP-HARNESS (not shipped): calls in natural terrain. run/sflight.flag = "trials SEED COUNT LANES". One JSON line a trial in run/sf_trials_SEED.jsonl. */
+public final class SuitFlightHarness implements ClientModInitializer {
+	public static volatile double[] camPose, camAbs;
+	static final TicketType<Integer> HOLD = TicketType.create("sf_trial", Comparator.<Integer>naturalOrder(), 60);
+	static boolean made; static int wait, seed, count, lanes; static String only = "";
+	static final List<Lane> LANES = new ArrayList<>();
+	static final ArrayDeque<ArrayDeque<Trial>> TODO = new ArrayDeque<>(); static final int SITE = 6; // calls at one generated place
+	static long cost; static int flying; static final TreeMap<Integer, List<Long>> COST = new TreeMap<>();
+	static int done; static PrintWriter log; static long begun, lastTick; static final long[] SLOW = new long[4];
+	static final List<BlockPos> VILLAGES = new ArrayList<>(), SHAFTS = new ArrayList<>(); static final Map<String, BlockPos> BIOMES = new LinkedHashMap<>();
+	static final String[] SUITS = { "mark_6", "mark_vii", "mark_9" };
+
+	record Trial(int n, String dim, String p, String s, int dist, String move, String near) { }
+
+	@Override public void onInitializeClient() {
+		Path f = Path.of("sflight.flag");
+		if (!Files.exists(f)) return;
+		try { String[] a = Files.readString(f).trim().split("\\s+"); seed = Integer.parseInt(a[1]); count = Integer.parseInt(a[2]); lanes = Integer.parseInt(a[3]); if (a.length > 4) only = a[4]; } catch (Exception e) { throw new RuntimeException(e); }
+		ClientTickEvents.END_CLIENT_TICK.register(SuitFlightHarness::client);
+		ServerTickEvents.END_SERVER_TICK.register(s -> { try { server(s); } catch (Throwable e) { e.printStackTrace(); stop(5); } });
+		Thread w = new Thread(() -> { try { Thread.sleep(1_500_000L); } catch (InterruptedException e) { return; } System.out.println("[SF] watchdog"); Runtime.getRuntime().halt(3); }); w.setDaemon(true); w.start();
+	}
+	/** Who is holding the server up? Samples its stack while one flight tick takes longer than 25 ms. */
+	static volatile long inside; static volatile Thread server; static int shown;
+	static { Thread w = new Thread(() -> { long said = 0; while (true) { try { Thread.sleep(4); } catch (InterruptedException e) { return; } long t = inside; if (t != 0 && t != said && System.nanoTime() - t > 25_000_000L && shown < 40) { said = t; shown++; StringBuilder b = new StringBuilder("[SF] SLOW " + (System.nanoTime() - t) / 1_000_000 + " ms:"); int n = 0; for (StackTraceElement e : server.getStackTrace()) if (n++ < 16) b.append(" < ").append(e.getClassName().replaceAll(".*\\.", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()); System.out.println(b); } } }); w.setDaemon(true); w.start(); }
+	static void stop(int code) { if (log != null) log.flush(); System.out.println("[SF] end " + code); Runtime.getRuntime().halt(code); }
+
+	static void client(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null && !made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) { made = true;
+			var gr = new GameRules(); gr.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null); gr.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+			var set = new LevelSettings("SFT_" + seed, GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, gr, WorldDataConfiguration.DEFAULT);
+			mc.createWorldOpenFlows().createFreshLevel(set.levelName(), set, new WorldOptions(seed, true, false), r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen); }
+		if (mc.level != null && mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
+	}
+
+	static void plan(MinecraftServer s) {
+		ServerLevel o = s.overworld(); BlockPos z = BlockPos.ZERO; long t0 = System.nanoTime();
+		RandomSource r = RandomSource.create(seed * 77L + 5);
+		for (int i = 0; i < 2; i++) {
+			BlockPos from = z.offset(i * 3000 - 1500, 0, i * 2000);
+			var v = o.findNearestMapStructure(StructureTags.VILLAGE, from, 60, false); if (v != null) VILLAGES.add(v);
+			var m = o.findNearestMapStructure(StructureTags.MINESHAFT, from, 40, false); if (m != null) SHAFTS.add(m);
+		}
+		for (String b : new String[] { "jungle", "dark_forest", "badlands", "jagged_peaks", "deep_dark", "lush_caves", "dripstone_caves", "ocean", "windswept_hills", "old_growth_pine_taiga" }) {
+			var hit = o.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(b)).orElse(false), z.offset(r.nextInt(2000) - 1000, 40, r.nextInt(2000) - 1000), 4000, 64, 64);
+			if (hit != null) BIOMES.put(b, hit.getFirst());
+		}
+		System.out.println("[SF] located in " + (System.nanoTime() - t0) / 1_000_000 + " ms: villages " + VILLAGES + " shafts " + SHAFTS + " biomes " + BIOMES);
+		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1" };
+		String[] ss = { "surface", "surface", "base", "cave", "surface", "tunnel" };
+		String[] ms = { "stand", "stand", "walk", "stand", "fly", "walk" };
+		int[] ds = { 20, 60, 150, 500, 60, 1000, 20, 150, 2500, 500, 60, 1000, 150, 5000, 60, 500 };
+		List<String> near = new ArrayList<>(BIOMES.keySet());
+		String nbS = ""; for (int i = 0; i < count; i++) { int si = i / SITE; if (i % SITE == 0) { TODO.add(new ArrayDeque<>()); nbS = !near.isEmpty() && r.nextInt(5) > 0 ? near.get(r.nextInt(near.size())) : ""; }
+			String dim = si % 6 == 3 ? "nether" : si % 9 == 7 ? "end" : "overworld", p = ps[r.nextInt(ps.length)], sp = ss[r.nextInt(ss.length)], m = ms[r.nextInt(ms.length)];
+			int d = ds[r.nextInt(ds.length)];
+			if (!dim.equals("overworld")) { d = Math.min(d, 1000); if (!p.equals("cave") && !p.equals("surface") && !p.equals("door_open") && !p.equals("door_shut") && !p.equals("tunnel")) p = "surface"; if (sp.equals("cave") && dim.equals("end")) sp = "surface"; if (dim.equals("end") && p.equals("cave")) p = "surface"; }
+			if (p.equals("sky")) m = "fall"; if (p.equals("water")) m = r.nextBoolean() ? "stand" : "swim";
+			String nb = dim.equals("overworld") ? nbS : "";
+			if (p.equals("water") && !nb.equals("ocean") || p.equals("village") && si % 6 != 1 || p.equals("mineshaft") && si % 6 != 2) p = "cave"; if (si % 6 == 1 && dim.equals("overworld")) p = "village"; if (si % 6 == 2 && dim.equals("overworld")) p = "mineshaft";
+			if (only.startsWith("far")) { p = "surface"; sp = "surface"; m = i % 2 == 0 ? "stand" : "fly"; dim = "overworld"; d = new int[] { 500, 1000, 2500, 5000 }[i % 4]; if (i % SITE != 0) TODO.add(new ArrayDeque<>()); }
+			if (only.contains("+") ? java.util.Arrays.asList(only.substring(only.indexOf('+') + 1).split("_")).contains("" + i) : only.equals("far") || only.isEmpty() || only.equals(dim) || only.equals(p)) TODO.peekLast().add(new Trial(i, dim, p, sp, d, m, nb));
+		}
+	}
+
+	static void server(MinecraftServer s) throws IOException {
+		if (s.getPlayerList().getPlayers().isEmpty()) return;
+		if (log == null) { log = new PrintWriter(new FileWriter("sf_trials_" + seed + ".jsonl"), true); plan(s); begun = System.nanoTime(); for (int i = 0; i < lanes; i++) LANES.add(new Lane(i)); return; }
+		boolean any = false;
+		cost = 0; flying = 0;
+		for (Lane l : LANES) any |= l.tick(s);
+		if (flying > 0) COST.computeIfAbsent(flying, k -> new ArrayList<>()).add(cost); if (!any) COST.forEach((k, v) -> { Collections.sort(v); double sum = 0; for (long x : v) sum += x; System.out.printf(Locale.ROOT, "[SF] cost of %d calls at once: %d ticks, mean %.3f ms, median %.3f, 95%% %.3f, 99%% %.3f, worst %.1f%n", k, v.size(), sum / v.size() / 1e6, v.get(v.size() / 2) / 1e6, v.get(v.size() * 95 / 100) / 1e6, v.get(v.size() * 99 / 100) / 1e6, v.get(v.size() - 1) / 1e6); });
+		if (!any) { System.out.printf("[SF] ALL DONE %d trials in %d s%n", done, (System.nanoTime() - begun) / 1_000_000_000L); s.halt(false); new Thread(() -> { try { Thread.sleep(8000); } catch (Exception e) { } stop(0); }).start(); }
+	}
+
+	// ------------------------------------------------------------------ one trial after another
+	static final class Lane {
+		final int id; ArrayDeque<Trial> mine; Trial t; int phase, ticks; FakePlayer p; ServerLevel l; BlockPos pAt, sAt; RandomSource r; String suit; Vec3 vel = Vec3.ZERO; double heading;
+		int overlap, through, lava, maxShut, waitTicks, bumps; boolean waited; long startNs; List<AABB> last = List.of(); String verdict = "", biomeP = "", biomeS = "", note = ""; int landedAt = -1; double startDist, flown, flownBefore; int openedAt = -1; String phaseNote = ""; int moved; SuitFlight fl; int bootsAt = -1, groundAt = -1, firstAt = -1; boolean edge, whole;
+		Lane(int id) { this.id = id; }
+
+		boolean tick(MinecraftServer s) {
+			if (t == null) {
+				while (mine != null && mine.isEmpty() || mine == null) { mine = TODO.poll(); if (mine == null) return false; } t = mine.poll();
+				l = s.getLevel(t.dim.equals("nether") ? Level.NETHER : t.dim.equals("end") ? Level.END : Level.OVERWORLD);
+				r = RandomSource.create(seed * 1000003L + t.n * 7919L); phase = 0; ticks = shutTicks = 0; overlap = through = lava = maxShut = waitTicks = bumps = moved = 0; waited = false; last = List.of(); verdict = note = phaseNote = ""; whole = false; openedAt = landedAt = bootsAt = groundAt = firstAt = -1; flown = flownBefore = 0; vel = Vec3.ZERO; fl = null;
+				RandomSource keep = r; r = RandomSource.create(seed * 1000003L + t.n / SITE * 104729L); BlockPos c = new BlockPos(r.nextInt(24000) - 12000, 64, r.nextInt(24000) - 12000);
+				if (!t.near.isEmpty()) c = BIOMES.get(t.near).offset(r.nextInt(80) - 40, 0, r.nextInt(80) - 40);
+				if (t.p.equals("village") && !VILLAGES.isEmpty()) c = VILLAGES.get(r.nextInt(VILLAGES.size()));
+				if (t.p.equals("mineshaft") && !SHAFTS.isEmpty()) c = SHAFTS.get(r.nextInt(SHAFTS.size()));
+				if (t.dim.equals("end")) c = r.nextInt(3) == 0 ? new BlockPos(r.nextInt(80) - 40, 64, r.nextInt(80) - 40) : new BlockPos(r.nextInt(3000) + 1100, 64, r.nextInt(3000) + 1100);
+				if (t.dim.equals("nether")) c = new BlockPos(c.getX() / 6, 64, c.getZ() / 6);
+				r = keep; pAt = c; double a = r.nextDouble() * Math.PI * 2; sAt = c.offset((int) (Math.cos(a) * t.dist), 0, (int) (Math.sin(a) * t.dist)); heading = r.nextDouble() * Math.PI * 2;
+				suit = SUITS[r.nextInt(SUITS.length)];
+			}
+			ticks++;
+			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
+			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, 2); }
+			switch (phase) {
+				case 0 -> { if (ready(pAt, 2) && ready(sAt, 1)) { if (!setup(s)) { end("skip"); } } else if (ticks > 9000) end("no_land"); }
+				case 1 -> run();
+			}
+			return true;
+		}
+		String missing() { if (last.isEmpty()) return ""; StringBuilder o = new StringBuilder(); ChunkPos c = new ChunkPos(BlockPos.containing(last.get(0).getCenter())); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (l.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) o.append(" MISSING ").append(c.x + x).append(",").append(c.z + z).append(" ").append(l.getChunkSource().getChunkDebugData(new ChunkPos(c.x + x, c.z + z)).replace("\n", " ")); return o + " pending " + l.getChunkSource().getPendingTasksCount() + " " + l.getChunkSource().gatherStats(); }
+		void hold(BlockPos b, int rad) { ChunkPos c = new ChunkPos(b); l.getChunkSource().addRegionTicket(HOLD, c, rad, id); }
+		boolean ready(BlockPos b, int rad) { ChunkPos c = new ChunkPos(b); for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++) if (l.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) return false; return true; }
+
+		boolean setup(MinecraftServer s) {
+			whole = t.n % 3 == 1;
+			BlockPos a = place(t.p, pAt, true), b = place(t.s, sAt, false);
+			if (a == null || b == null) { note = a == null ? "no spot for the player: " + t.p : "no spot for the suit: " + t.s; return false; }
+			p = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, id * 1000L + t.n), "sf" + t.n));
+			p.setGameMode(GameType.SURVIVAL); TonyStark.grant(p); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+			p.moveTo(a.getX() + 0.5, a.getY() + (t.p.equals("sky") ? 0 : 0.0), a.getZ() + 0.5, r.nextInt(360), 0); p.yBodyRot = p.getYRot(); p.setOnGround(!t.p.equals("sky"));
+			if (whole) { sAt = b; pAt = a; biomeP = biome(a); biomeS = biome(b); startDist = Math.sqrt(a.distSqr(b)); Vec3 feet = Vec3.atBottomCenterOf(b);
+				if (SuitFlight.sealedInWhole(p, feet) || (fl = SuitFlight.whole(p, feet, 0)) == null) { verdict = flood(feet.add(0, 1, 0), 400_000); note = "whole suit is " + verdict; phase = 1; end(verdict.equals("shut") ? "refused_ok" : "REFUSED_WRONG"); return true; }
+				phase = 1; ticks = 0; startNs = System.nanoTime(); return true; }
+			Direction f = Direction.NORTH; for (Direction d : Direction.Plane.HORIZONTAL) if (l.getBlockState(b.relative(d)).isAir() && l.getBlockState(b.relative(d).above()).isAir()) { f = d; break; }
+			l.setBlock(b, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState().setValue(IronManSuitPlatformBlock.FACING, f), 3);
+			for (int y = 1; y < 3; y++) if (!l.getBlockState(b.above(y)).isAir()) l.setBlock(b.above(y), Blocks.AIR.defaultBlockState(), 3);
+			var be = (IronManSuitPlatformBlockEntity) l.getBlockEntity(b); be.bindTo(p.getUUID());
+			for (var ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) { ItemStack k = new ItemStack(IronManItems.armor(suit, ty)); IronManEnergy.stampStack(k, IronManEnergy.capacity(suit), IronManEnergy.maxIntegrity(suit)); be.store(k); }
+			sAt = b; pAt = a; biomeP = biome(a); biomeS = biome(b); startDist = Math.sqrt(a.distSqr(b));
+			MicroRepeaterCall.forceSituation(p, t.p.equals("sky") ? MicroRepeaterSchedule.FALLING : t.p.equals("water") ? MicroRepeaterSchedule.UNDERWATER : r.nextInt(4) == 0 ? MicroRepeaterSchedule.COMBAT : MicroRepeaterSchedule.CALM);
+			boolean ok = MicroRepeaterCall.start(p, IronManSuits.byId(suit), be);
+			if (!ok) { verdict = flood(Vec3.atCenterOf(b.relative(f)), 400_000); note = "suit is " + verdict; phase = 1; end(verdict.equals("shut") ? "refused_ok" : "REFUSED_WRONG"); return true; }
+			phase = 1; ticks = 0; startNs = System.nanoTime(); return true;
+		}
+		String biome(BlockPos b) { return l.getBiome(b).unwrapKey().map(k -> k.location().getPath()).orElse("?"); }
+
+		// ---------------- places
+		BlockPos place(String kind, BlockPos c, boolean player) {
+			boolean roof = l.dimensionType().hasCeiling();
+			switch (kind) {
+				case "surface", "sky", "door_open", "door_shut", "window", "gap", "hole1", "base", "tunnel" -> {
+					BlockPos g = null;
+					for (int i = 0; i < 400 && g == null; i++) { int x = c.getX() + r.nextInt(40) - 20, z = c.getZ() + r.nextInt(40) - 20;
+						if (roof) { int y = 34 + r.nextInt(80); BlockPos q = new BlockPos(x, y, z); if (stand(q)) g = q; }
+						else { int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z); BlockPos q = new BlockPos(x, y, z); if (y > l.getMinBuildHeight() + 2 && (stand(q) || i > 200 && l.getFluidState(q.below()).is(FluidTags.WATER))) g = q; } }
+					if (g == null) return null;
+					if (l.getFluidState(g.below()).is(FluidTags.WATER)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) l.setBlock(g.offset(x, -1, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+					if (kind.equals("sky")) return g.above(Math.min(120, l.getMaxBuildHeight() - 4 - g.getY()));
+					if (kind.equals("tunnel")) return tunnel(g);
+					if (!kind.equals("surface")) house(g, kind.equals("base") ? new String[] { "gap", "door_open", "window" }[r.nextInt(3)] : kind);
+					return g;
+				}
+				case "cave" -> { BlockPos q = null; int top; for (int i = 0; i < 9000 && q == null; i++) { int x = c.getX() + r.nextInt(48) - 24, z = c.getZ() + r.nextInt(48) - 24; top = roof ? 118 : l.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 12; int lo = roof ? 5 : -58; if (top <= lo) continue; BlockPos b = new BlockPos(x, lo + r.nextInt(top - lo), z); if (stand(b)) q = b; } return q; }
+				case "water" -> { for (int i = 0; i < 400; i++) { int x = c.getX() + r.nextInt(48) - 24, z = c.getZ() + r.nextInt(48) - 24; int fl = l.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), y = l.getHeight(Heightmap.Types.WORLD_SURFACE, x, z); if (y - fl >= 6) return new BlockPos(x, fl + 1 + r.nextInt(y - fl - 4), z); } return null; }
+				case "village", "mineshaft" -> { boolean v = kind.equals("village"); List<BlockPos> hit = new ArrayList<>(); ChunkPos cp = new ChunkPos(c);
+					for (int x = cp.getMinBlockX() - 32; x < cp.getMinBlockX() + 48; x++) for (int z = cp.getMinBlockZ() - 32; z < cp.getMinBlockZ() + 48; z++) for (int y = v ? 50 : -40; y < (v ? 160 : 60); y++) { BlockPos b = new BlockPos(x, y, z); BlockState st = l.getBlockState(b); if (v ? st.is(BlockTags.BEDS) : st.is(Blocks.RAIL) || st.is(Blocks.COBWEB)) hit.add(b); }
+					for (int i = 0; i < 60 && !hit.isEmpty(); i++) { BlockPos b = hit.get(r.nextInt(hit.size())).offset(r.nextInt(3) - 1, 0, r.nextInt(3) - 1); if (stand(b)) return b; } return null; }
+			}
+			return null;
+		}
+		boolean stand(BlockPos b) { return open(b) && open(b.above()) && l.getBlockState(b.below()).isFaceSturdy(l, b.below(), Direction.UP) && l.getFluidState(b.below()).isEmpty(); }
+		boolean open(BlockPos b) { return l.getBlockState(b).getCollisionShape(l, b).isEmpty() && l.getFluidState(b).isEmpty(); }
+		void set(BlockPos b, BlockState s) { l.setBlock(b, s, 3); }
+		void house(BlockPos g, String kind) {
+			BlockState w = Blocks.STONE_BRICKS.defaultBlockState();
+			for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) set(g.offset(x, y, z), Math.abs(x) == 3 || Math.abs(z) == 3 || y == -1 || y == 4 ? w : Blocks.AIR.defaultBlockState());
+			for (int x = -3; x <= 3; x++) for (int z = 4; z <= 5; z++) for (int y = 0; y <= 2; y++) set(g.offset(x, y, z), Blocks.AIR.defaultBlockState());
+			BlockPos d = g.offset(r.nextInt(3) - 1, 0, 3);
+			switch (kind) {
+				case "gap" -> { set(d, Blocks.AIR.defaultBlockState()); set(d.above(), Blocks.AIR.defaultBlockState()); }
+				case "door_open", "door_shut" -> { BlockState o = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.OPEN, kind.equals("door_open")); set(d.above(), Blocks.AIR.defaultBlockState()); l.setBlock(d, o.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 18); l.setBlock(d.above(), o.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18); }
+				case "window" -> set(d.above(), Blocks.GLASS.defaultBlockState());
+				case "hole1" -> set(d.above(2), Blocks.AIR.defaultBlockState());
+			}
+		}
+		BlockPos tunnel(BlockPos g) {
+			int down = Math.min(18 + r.nextInt(25), g.getY() - l.getMinBuildHeight() - 8); if (down < 6) return null; Direction d = Direction.Plane.HORIZONTAL.getRandomDirection(r); BlockPos b = g;
+			for (int i = 0; i < down; i++) { if (i > 0 && i % 9 == 0) d = r.nextBoolean() ? d.getClockWise() : d.getCounterClockWise(); b = b.relative(d).below(); dig(b, 3); }
+			for (int i = 0; i < 10 + r.nextInt(14); i++) { if (i % 6 == 5) d = r.nextBoolean() ? d.getClockWise() : d.getCounterClockWise(); b = b.relative(d); dig(b, 2); }
+			for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) dig(b.offset(x, 0, z), 3);
+			return b;
+		}
+		void dig(BlockPos b, int h) { for (int y = 0; y < h; y++) set(b.above(y), Blocks.AIR.defaultBlockState()); if (l.getBlockState(b.below()).getCollisionShape(l, b.below()).isEmpty()) set(b.below(), Blocks.COBBLESTONE.defaultBlockState());
+			for (Direction d : Direction.values()) for (int y = 0; y < h; y++) { BlockPos q = b.above(y).relative(d); if (!l.getFluidState(q).isEmpty()) set(q, Blocks.STONE.defaultBlockState()); } }
+
+		// ---------------- the flight
+		void run() {
+			move();
+			if (p.getY() < l.getMinBuildHeight() - 40) { end("player_fell_out"); return; } // (a real one is dead by now)
+			if (whole) { runWhole(); return; }
+			server = Thread.currentThread(); long c0 = inside = System.nanoTime(); MicroRepeaterCall.tick(p); inside = 0; if (MicroRepeaterCall.flight(p) != null) { cost += System.nanoTime() - c0; flying++; }
+			TonyStarkTick();
+			SuitFlight f = MicroRepeaterCall.flight(p); if (f != null) fl = f;
+			if (f != null) watch(f);
+			var st = MicroRepeaterCall.state(p);
+			if (st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p)) { verdict = fl == null || last.isEmpty() ? "?" : flood(last.get(0).getCenter(), 14_000_000); note = "said it was shut in"; end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
+			if (st == null || st.allOn()) { end(st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p) ? "GONE" : openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
+			if (bootsAt < 0 && st.worn(EquipmentSlot.FEET)) bootsAt = ticks;
+			if (f != null && f.waiting() && !f.docking()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
+			if (waitTicks == 160 && openedAt < 0) {
+				verdict = flood(p.position().add(0, 0.5, 0), 14_000_000);
+				if (!verdict.equals("shut")) { note = f.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
+				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
+				// it is right to wait: now open a shaft from the player to the sky and see that it comes in
+				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
+				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
+				openedAt = ticks;
+			}
+			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
+			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
+		}
+		void TonyStarkTick() { }
+		void runWhole() {
+			server = Thread.currentThread(); long c0 = inside = System.nanoTime(); boolean there = fl.tickWhole(p, fl.feet().distanceTo(p.position()) < 24 ? p.position() : null); inside = 0; cost += System.nanoTime() - c0; flying++;
+			watch(fl);
+			if (there) { end(openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
+			shutTicks += fl.shutIn() ? 1 : 0; if (shutTicks > 100) { verdict = flood(fl.feet().add(0, 1, 0), 14_000_000); note = "said it was shut in " + fl.describe(); end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
+			if (fl.waiting()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
+			if (waitTicks == 160 && openedAt < 0) { verdict = flood(p.position().add(0, 1, 0), 14_000_000);
+				if (!verdict.equals("shut")) { note = fl.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
+				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
+				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
+				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
+				openedAt = ticks; }
+			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
+			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
+		}
+		void watch(SuitFlight f) {
+			if (firstAt < 0 && f.near(9)) firstAt = ticks;
+			List<AABB> now = f.boxes();
+			for (AABB b : now) if (hits(b.deflate(1e-4))) { overlap++; if (overlap == 1) phaseNote = "overlap at " + b.getCenter() + " in " + l.getBlockState(BlockPos.containing(b.getCenter())); }
+			for (AABB b : now) if (l.getFluidState(BlockPos.containing(b.getCenter())).is(FluidTags.LAVA)) lava++;
+			if (now.size() == last.size()) for (int i = 0; i < now.size(); i++) { Vec3 a = last.get(i).getCenter(), c = now.get(i).getCenter(); double d = a.distanceTo(c); flown += d / now.size(); if (d > 0.01 && d < 60 && l.isLoaded(BlockPos.containing(a)) && solidBetween(a, c)) { through++; if (through == 1) phaseNote += " through " + a + " -> " + c; } }
+			last = now;
+		}
+		/** The harness's own test, block by block against the true shapes (not the flight's code). */
+		boolean hits(AABB b) {
+			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) {
+				var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null) continue; BlockPos q = new BlockPos(x, y, z); BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
+				for (AABB a : s.getCollisionShape(l, q).toAabbs()) if (a.move(q).intersects(b)) return true; }
+			return false;
+		}
+		/** Was there a full wall between where a part was and where it is? (Corners it went round are longer than the straight line: only whole blocks two deep count.) */
+		boolean solidBetween(Vec3 a, Vec3 c) { int deep = 0, n = (int) Math.ceil(a.distanceTo(c) / 0.25); for (int i = 1; i < n; i++) { Vec3 q = a.lerp(c, i / (double) n); BlockPos b = BlockPos.containing(q); if (l.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4) == null) return false; if (l.getBlockState(b).isCollisionShapeFullBlock(l, b)) { if (++deep >= 5) return true; } else deep = 0; } return false; }
+
+		void move() {
+			Vec3 v; boolean g = p.onGround();
+			switch (t.move) {
+				case "walk" -> { if (p.horizontalCollision && r.nextInt(3) == 0) heading += 1 + r.nextDouble() * 3; double vy = g ? (p.horizontalCollision ? 0.42 : -0.08) : vel.y * 0.98 - 0.078; v = new Vec3(Math.cos(heading) * 0.22, vy, Math.sin(heading) * 0.22); }
+				case "fly" -> { if (p.horizontalCollision || p.verticalCollision) heading += 0.7 + r.nextDouble(); int surf = l.dimensionType().hasCeiling() ? p.getBlockY() : l.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ()); boolean up = t.p.equals("surface") && p.getY() < surf + 12; v = new Vec3(Math.cos(heading) * 0.6, up ? 0.3 : p.horizontalCollision ? 0.3 : 0.02 * Math.sin(ticks * 0.1), Math.sin(heading) * 0.6); }
+				case "swim" -> { if (p.horizontalCollision) heading += 1.3; v = new Vec3(Math.cos(heading) * 0.1, p.horizontalCollision ? 0.1 : 0, Math.sin(heading) * 0.1); }
+				case "fall" -> { v = bootsAt >= 0 ? new Vec3(0, Math.min(0, vel.y * 0.55), 0) : new Vec3(0, (vel.y - 0.08) * 0.98, 0); if (g && groundAt < 0) { groundAt = ticks; MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.CALM); } }
+				default -> v = t.p.equals("water") ? Vec3.ZERO : new Vec3(0, g ? -0.08 : (vel.y - 0.08) * 0.98, 0);
+			}
+			if (!ready(p.blockPosition(), 1)) return; // (a real player waits for the land too)
+			vel = v; p.setDeltaMovement(v); p.move(MoverType.SELF, v); p.yBodyRot = p.getYRot(); if (p.onGround()) vel = new Vec3(vel.x, 0, vel.z);
+		}
+
+		/** Slow and simple, not the flight's code: from {@code from}, can a part's body get out (to the open sky, to the parts, or just very far)? */
+		String flood(Vec3 from, int max) {
+			double w = whole ? 0.301 : 0.26, h = whole ? 0.93 : 0.24; BlockPos o = BlockPos.containing(from); it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); edge = false; grown = 0; it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue q = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+			Long2 at = (x, y, z) -> new Vec3(o.getX() + 0.5 + x * 0.5, o.getY() + 0.5 + y * 0.25, o.getZ() + 0.5 + z * 0.5);
+			for (int x = -1; x <= 1; x++) for (int y = -2; y <= 6; y++) for (int z = -1; z <= 1; z++) { Vec3 c = at.at(x, y, z); if (Math.abs(c.x - p.getX()) < 0.6 && Math.abs(c.z - p.getZ()) < 0.6 && !wall(box(c, w, h))) { long k = BlockPos.asLong(x, y, z); if (seen.add(k)) q.enqueue(k); } }
+			if (from.distanceTo(p.position()) > 3) { long k = BlockPos.asLong(0, 0, 0); seen.add(k); q.enqueue(k); }
+			it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap by = only.contains("+") ? new it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap() : null;
+			int[][] d = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 }, { 0, -1, 0 } };
+			while (!q.isEmpty()) { long k = q.dequeueLong(); int x = BlockPos.getX(k), y = BlockPos.getY(k), z = BlockPos.getZ(k); Vec3 c = at.at(x, y, z);
+				if (!l.dimensionType().hasCeiling() && l.getChunkSource().getChunkNow((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4) != null && c.y > l.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(c.x), (int) Math.floor(c.z)) + 0.5) { if (by != null) gap(k, by, d, at); return "open to the sky after " + seen.size() + " at " + c.x + " " + c.y + " " + c.z; }
+				if (from.distanceTo(p.position()) < 4) for (AABB b : last) if (b.getCenter().distanceToSqr(c) < 1 && !wall(box(c, w, h).minmax(b.deflate(1e-3)))) return "reaches the parts after " + seen.size();
+				if (seen.size() > max) return "goes on and on";
+				for (int[] e : d) { int nx = x + e[0], ny = y + e[1], nz = z + e[2]; if (Math.abs(ny) > 1900) continue; long n = BlockPos.asLong(nx, ny, nz); if (seen.contains(n)) continue; Vec3 m = at.at(nx, ny, nz); if (m.y < l.getMinBuildHeight() || wall(box(c, w, h).minmax(box(m, w, h)))) continue; seen.add(n); q.enqueue(n); if (by != null) by.put(n, (byte) (java.util.Arrays.asList(d).indexOf(e) + 1)); } }
+			return edge ? "edge of the loaded land after " + seen.size() : "shut";
+		}
+		void gap(long k, it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap by, int[][] d, Long2 at) { ArrayList<Vec3> way = new ArrayList<>(); while (true) { int x = BlockPos.getX(k), y = BlockPos.getY(k), z = BlockPos.getZ(k); way.add(at.at(x, y, z)); int i = by.get(k); if (i == 0) break; k = BlockPos.asLong(x - d[i - 1][0], y - d[i - 1][1], z - d[i - 1][2]); } Collections.reverse(way); System.out.println("[SF] #" + t.n + " " + com.projecthero.mod.ironman.suit.flight.FlightGap.find(l, way, whole)); }
+		interface Long2 { Vec3 at(int x, int y, int z); }
+		static AABB box(Vec3 c, double w, double h) { return new AABB(c.x - w, c.y - h, c.z - w, c.x + w, c.y + h, c.z + w).deflate(1e-5); }
+		int grown; int shutTicks;
+		boolean wall(AABB b) {
+			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null && ++grown < 500) { l.getChunkSource().addRegionTicket(HOLD, new ChunkPos(x >> 4, z >> 4), 0, id); ch = l.getChunk(x >> 4, z >> 4); } if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
+				if (s.getFluidState().is(FluidTags.LAVA) && y >= Math.floor(b.minY)) return true; if (s.is(BlockTags.LEAVES) || s.getBlock() instanceof TransparentBlock || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE)) continue;
+				for (AABB a : s.getCollisionShape(l, q).toAabbs()) if (a.move(q).intersects(b)) return true; }
+			return false;
+		}
+
+		void end(String result) {
+			int items = whole ? 4 : 0; if (p != null && !whole) { for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && p.getItemBySlot(e).getItem() instanceof IronManArmorItem) items++; for (ItemStack k : MicroRepeaterCall.inFlight(p)) if (!k.isEmpty()) items++; for (ItemStack k : p.getInventory().items) if (k.getItem() instanceof IronManArmorItem) items++; if (l.getBlockEntity(sAt) instanceof IronManSuitPlatformBlockEntity be) for (ItemStack k : be.pieces()) if (!k.isEmpty()) items++; }
+			log.printf(Locale.ROOT, "{\"seed\":%d,\"n\":%d,\"dim\":\"%s\",\"p\":\"%s\",\"s\":\"%s\",\"whole\":%b,\"move\":\"%s\",\"biomeP\":\"%s\",\"biomeS\":\"%s\",\"P\":\"%s\",\"S\":\"%s\",\"dist\":%.0f,\"result\":\"%s\",\"ticks\":%d,\"flown\":%.0f,\"overlap\":%d,\"through\":%d,\"lava\":%d,\"wait\":%d,\"opened\":%d,\"first\":%d,\"boots\":%d,\"ground\":%d,\"items\":%d,\"verdict\":\"%s\",\"report\":\"%s\",\"note\":\"%s\"}%n",
+					seed, t.n, t.dim, t.p, t.s, whole, t.move, biomeP, biomeS, pAt == null ? "" : pAt.toShortString(), sAt.toShortString(), startDist, result, ticks, flown, overlap, through, lava, maxShut, openedAt, firstAt, bootsAt, groundAt, items, verdict, fl == null ? "" : fl.report(), (phaseNote + " " + note).replace("\"", "'"));
+			System.out.printf("[SF] %d/%d #%d %s %s<-%s%s %s d=%.0f %s in %d%n", ++done, count, t.n, t.dim, t.p, t.s, whole ? " WHOLE" : "", t.move, startDist, result, ticks);
+			if (p != null) { if (!whole) MicroRepeaterCall.finishNow(p); MicroRepeaterCall.forceSituation(p, null); if (IronManFlight.isFlying(p)) IronManFlight.setFlying(p, false); p.discard(); }
+			p = null; t = null; startDist = 0;
+		}
+	}
+}

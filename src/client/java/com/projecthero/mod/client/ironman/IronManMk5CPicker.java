@@ -3,7 +3,6 @@ package com.projecthero.mod.client.ironman;
 import java.util.List;
 
 import com.projecthero.mod.attachment.ModAttachments;
-import com.projecthero.mod.client.ModKeyBindings;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak;
 import com.projecthero.mod.ironman.ability.era1.EraOneMk5Moves;
@@ -24,7 +23,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.17.7 (user) the <b>Shift + hold C</b> two-option picker -- options either side of the crosshair, the Moon Knight alter picker's
+ * v0.17.7 (user) the <b>hold H</b> (v0.18.11; it was Shift + hold C) two-option picker -- options either side of the crosshair, the Moon Knight alter picker's
  * controls. Per suit ({@link #optionsFor}):
  * <ul>
  *   <li><b>Mk V Stealth</b>: Suitcase (left) / Cloak (right); while cloaked the same hold DECLOAKS straight away (no picker).</li>
@@ -32,11 +31,11 @@ import net.minecraft.world.entity.player.Player;
  *       powered Stay / Defense / Follow sentry with the Mk VI's guns).</li>
  * </ul>
  * <ol>
- *   <li>hold Shift+C for {@link EraOneMk5Cloak#PICK_HOLD_TICKS}: the picker opens and the camera holds still;</li>
+ *   <li>hold H for {@link EraOneMk5Cloak#PICK_HOLD_TICKS}: the picker opens and the camera holds still;</li>
  *   <li>move the mouse toward an option (the mouse steers a small cursor, {@code mixin.IronManMk5PickerMouseMixin}) -- it lights up;</li>
- *   <li>let go of C, or click, to pick it. Letting go with the cursor still in the middle picks nothing.</li>
+ *   <li>let go of H, or click, to pick it. Letting go with the cursor still in the middle picks nothing.</li>
  * </ol>
- * Plain C (no Shift) is never this. The choice goes to the server as an {@link IronManActionPayload}, re-checked there
+ * {@link IronManHClient} owns the key and says when it is held for this. The choice goes to the server as an {@link IronManActionPayload}, re-checked there
  * ({@code EraOneMk5Cloak.choose} / {@code EraTwoMk6Moves.choose}). Every line of text is wrapped to its box ({@link Font#split}), per
  * the TooltipWrap rule.
  */
@@ -64,7 +63,6 @@ public final class IronManMk5CPicker {
 			"hud.projecthero.ironman.e2mk6.pick_suitcase", "hud.projecthero.ironman.e2mk6.pick_sentry");
 
 	private static boolean wasDown;
-	private static boolean shiftPress;
 	private static int heldTicks;
 	private static boolean done;
 	private static boolean open;
@@ -81,7 +79,7 @@ public final class IronManMk5CPicker {
 		HudRenderCallback.EVENT.register(IronManMk5CPicker::render);
 	}
 
-	/** Does this suit's Shift + hold C open the picker (the Mk V, the Mk VI)? Either side. */
+	/** Does holding H in this suit open the picker (the Mk V, the Mk VI)? Either side. */
 	public static boolean hasPicker(String suitId) {
 		return optionsFor(suitId) != null;
 	}
@@ -98,11 +96,6 @@ public final class IronManMk5CPicker {
 
 	public static boolean isOpen() {
 		return open;
-	}
-
-	/** 0..1 of the Shift+C hold (the HUD's C cell fills with it), or 0 when not holding. */
-	public static float holdProgress() {
-		return shiftPress && wasDown && !done ? Math.min(1f, heldTicks / (float) EraOneMk5Cloak.PICK_HOLD_TICKS) : open ? 1f : 0f;
 	}
 
 	private static String wornPickerSuit(Minecraft mc) {
@@ -122,15 +115,15 @@ public final class IronManMk5CPicker {
 			return;
 		}
 		Player player = mc.player;
-		boolean down = ModKeyBindings.ABILITY_SLOTS[5].isDown(); // C
+		boolean down = IronManHClient.holdingForChoice();
 		if (down && !wasDown) {
-			shiftPress = player.isShiftKeyDown();
 			heldTicks = 0;
 			done = false;
 		}
-		if (down && shiftPress && !done) {
+		if (down && !done) {
 			heldTicks++;
 			if (!open && heldTicks >= EraOneMk5Cloak.PICK_HOLD_TICKS) {
+				IronManHClient.choiceOpened();
 				if (EraOneMk5Moves.SUIT.equals(suit) && EraOneMk5Cloak.cloaked(player)) {
 					// the Mk V cloaked: the hold decloaks, no picker
 					ClientPlayNetworking.send(new IronManActionPayload(IronManActionPayload.Action.MK5_DECLOAK));
@@ -162,7 +155,7 @@ public final class IronManMk5CPicker {
 		}
 		boolean stillDown = wasDown;
 		reset();
-		done = stillDown; // a click while C is still held: nothing more until C is let go
+		done = stillDown; // a click while H is still held: nothing more until H is let go
 	}
 
 	private static void reset() {
@@ -171,7 +164,6 @@ public final class IronManMk5CPicker {
 		highlighted = NONE;
 		cursorX = 0.0;
 		if (!wasDown) {
-			shiftPress = false;
 			done = false;
 		}
 	}

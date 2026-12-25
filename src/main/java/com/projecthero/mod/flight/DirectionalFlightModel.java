@@ -84,6 +84,12 @@ public final class DirectionalFlightModel {
 			double idle, double maxHorizontal, double forcedForward, boolean sneakBoosts, int pushCarryTicks,
 			boolean adoptPushes) {
 
+		/** The same flight at {@code k} of its speed. */
+		public Tune slowed(double k) {
+			return new Tune(speed * k, verticalSpeed * k, strafeScale, acceleration * k, reverse, idle, maxHorizontal, forcedForward, sneakBoosts,
+					pushCarryTicks, adoptPushes);
+		}
+
 		public Tune withMaxHorizontal(double max) {
 			return new Tune(speed, verticalSpeed, strafeScale, acceleration, reverse, idle, max, forcedForward,
 					sneakBoosts, pushCarryTicks, adoptPushes);

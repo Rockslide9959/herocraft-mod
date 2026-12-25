@@ -16,9 +16,8 @@ import net.minecraft.server.level.ServerPlayer;
  * power) whenever {@link #hasContext} is true. Two states:
  * <ul>
  *   <li><b>wearing a suit</b> -- all six slots route to that suit's ability layout;</li>
- *   <li><b>not wearing, but has developed a suit</b> -- only slot 6 ({@code C}) is live, and it
- *       <b>calls the armour to you</b> (spec "changes 8" -- the Tony Stark power's summon ability).
- *       Slots 1-5 just remind you to suit up first.</li>
+ *   <li><b>not wearing, but has developed a suit</b> -- no key does anything but say that {@code H} calls or puts on a suit
+ *       ({@link IronManHKey}).</li>
  * </ul>
  */
 public final class IronManAbilityManager {
@@ -71,55 +70,27 @@ public final class IronManAbilityManager {
 			if (com.projecthero.mod.ironman.ability.era1.EraOneEject.domeBusy(player)) {
 				return;
 			}
-			// v0.17.7 Mk VI / Mk VII round (user): no portable fold on these two any more -- the Mk VI's Shift + hold C is the client's
-			// Sentry Mode / Suitcase picker (its choice comes as an IronManActionPayload), the Mk VII's is Sentry Mode (held 0.5 s)
-			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ownsShiftC(suit.id())
-					&& player.isShiftKeyDown()) {
-				return;
-			}
-			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.ownsShiftC(suit.id())
-					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.holdingShiftC(player))) {
-				com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.shiftCKey(player, pressed);
-				return;
-			}
-			// v0.16.7 (user) Era II: on a suit with a portable form (v0.17.7: only the Hulkbuster's crate), HOLD Shift+C folds it back in
-			if (slot == AbilitySlot.SLOT_6 && com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suit.id())
-					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.suit.PortableDeploy.holdingFold(player))) {
-				com.projecthero.mod.ironman.suit.PortableDeploy.foldKey(player, suit, pressed);
-				return;
-			}
-			// v0.16.7 (user) Era I: Shift+C is the emergency eject (hold 3 s) -- straight to it, past the overload / ceiling
-			// locks (it is how you get out of a wrecked or locked suit); its release always reaches it too
-			if (slot == AbilitySlot.SLOT_6 && suit.eraOne()
-					&& (player.isShiftKeyDown() || com.projecthero.mod.ironman.ability.era1.EraOneEject.holding(player))) {
-				com.projecthero.mod.ironman.ability.era1.IronManEraOne.ejectKey(player, suit, pressed);
+			// v0.18.11 (user): Shift+C = the suit's own Sneak+C move and nothing else (stepping out, folding and ejecting are on H now,
+			// IronManHKey); its release is taken at the top of AbilityRouter.handleInput
+			if (slot == AbilitySlot.SLOT_6 && pressed && player.isShiftKeyDown()) {
+				if (IronManSneakC.move(suit.id()) != null) {
+					com.projecthero.mod.ironman.IronManFaceplate.autoClose(player);
+					IronManSneakC.handle(player, suit.id(), true);
+				}
 				return;
 			}
 			// v0.15.3, explicit user request: using any suit ability seals an open faceplate (C -- store the suit -- doesn't)
 			if (pressed && !IronManAbilities.SUIT_TOGGLE.equals(suit.abilityInSlot(slot.number()))) {
 				com.projecthero.mod.ironman.IronManFaceplate.autoClose(player);
 			}
-			// v0.14.29 (agent D): Sneak+C while suited opens the Call Armour picker with "send home" for the worn suit
-			// (it flies itself back to its platform for repair). Plain C is still suit-down; a suitcase mark (Mark 5)
-			// keeps its own Sneak+C fold.
-			// v0.15.15, explicit user request: Sneak+C (the picker / send home) is the Mark 8's alone -- on Marks 1-7 it does
-			// nothing at all (plain C still takes the suit off)
-			if (slot == AbilitySlot.SLOT_6 && player.isShiftKeyDown() && suit.markNumber() < 8) {
-				return;
-			}
 			IronManAbilities.trigger(player, suit, slot.number(), pressed);
 			return;
 		}
 
-		// Not wearing a valid suit -> slot 6 opens the call-armour picker, everything else nudges you to suit up.
-		if (!pressed) {
-			return; // (the release of a C that began a suit call is taken at the top of AbilityRouter.handleInput)
-		}
-		if (slot == AbilitySlot.SLOT_6) {
-			com.projecthero.mod.ironman.suit.IronManSuitCall.unarmouredC(player); // v0.18.11: shared with AbilityRouter's Call Armour block
-		} else {
+		// No suit on: H calls one or puts one on (v0.18.11, user: it was C); every key says so
+		if (pressed) {
 			player.displayClientMessage(Component.translatable("message.projecthero.ironman.call_armor_first",
-					Component.keybind("key.projecthero.ability_6")), true);
+					Component.keybind("key.projecthero.power_select")), true);
 		}
 	}
 }

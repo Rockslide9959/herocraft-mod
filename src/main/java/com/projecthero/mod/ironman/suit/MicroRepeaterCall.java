@@ -21,6 +21,7 @@ import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
 import com.projecthero.mod.ironman.gear.StarkGear;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -67,8 +68,6 @@ public final class MicroRepeaterCall {
 	/** Mk VI ({@code mark_2}), Mk VII Centurion ({@code mark_6}), Mk VIII Space ({@code mark_vii}), Mk IX Inferno ({@code mark_9}). */
 	public static final Set<String> SUITS = java.util.stream.Stream.concat(java.util.stream.Stream.of("mark_2", "mark_6", "mark_vii", "mark_9"),
 			EraThree.SUITS.stream()).collect(java.util.stream.Collectors.toUnmodifiableSet()); // v0.18.11: + Era III
-	/** A loaded platform within this range lets its suit visibly step off (the couriers' straight-flight range). */
-	public static final double STEP_OFF_RANGE = IronManSuitCall.STRAIGHT_FLIGHT_RANGE;
 	/** How far in front of the pad's centre the suit stands once it has stepped off (blocks). */
 	public static final double STEP_DISTANCE = 1.1;
 	/**
@@ -84,62 +83,71 @@ public final class MicroRepeaterCall {
 	}
 
 	/**
-	 * The synced timetable of one call. {@code kind} ({@link MicroRepeaterSchedule#KIND_FAR} / {@code KIND_PLATFORM} /
-	 * {@code KIND_SENTRY}) says where the parts come from; {@code platform} is the pad the suit walked off (platform kind only),
-	 * {@code origin} the point the parts leave from (the stepped-off / standing suit's feet, or the far point on the source's
-	 * bearing); {@code travel} the unseen ticks a far source's parts take before they appear. {@code equipped} has a bit per slot
-	 * (0 head .. 3 feet) once its real piece is worn.
+	 * One call, as every viewer knows it. {@code kind} ({@link MicroRepeaterSchedule#KIND_PLATFORM} / {@code KIND_SENTRY}) says what the
+	 * suit stood on; {@code platform} is the pad it walked off, {@code origin} where it comes apart; {@code equipped} has a bit per slot
+	 * (0 head .. 3 feet) once its real piece is worn. {@code dock}: the age at which the first part began its last stretch onto the body
+	 * (-1 = none has yet). {@code landed}: per part the age it locked on at, times two, plus one if it came as a rescue part; -1 = still in
+	 * the air. Where the ones in the air are is not here: that comes every tick ({@code flight.SuitFlightPayload}).
 	 */
-	public record State(String suitId, long start, long seed, int flight, int kind, int travel, Optional<BlockPos> platform,
-			double ox, double oy, double oz, float facingYaw, int equipped, long order, int situation, boolean rush, int rescue) {
+	public record State(String suitId, long start, long seed, int kind, Optional<BlockPos> platform, double ox, double oy, double oz,
+			float facingYaw, int equipped, int situation, boolean rush, int dock, List<Integer> landed) {
+		private static final List<Integer> NONE = java.util.Collections.nCopies(MicroRepeaterSchedule.COUNT, -1);
 		public static final Codec<State> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("suit").forGetter(State::suitId),
 				Codec.LONG.fieldOf("start").forGetter(State::start),
 				Codec.LONG.fieldOf("seed").forGetter(State::seed),
-				Codec.INT.fieldOf("flight").forGetter(State::flight),
-				Codec.INT.optionalFieldOf("kind", MicroRepeaterSchedule.KIND_FAR).forGetter(State::kind),
-				Codec.INT.optionalFieldOf("travel", 0).forGetter(State::travel),
+				Codec.INT.optionalFieldOf("kind", MicroRepeaterSchedule.KIND_PLATFORM).forGetter(State::kind),
 				BlockPos.CODEC.optionalFieldOf("platform").forGetter(State::platform),
 				Codec.DOUBLE.fieldOf("ox").forGetter(State::ox),
 				Codec.DOUBLE.fieldOf("oy").forGetter(State::oy),
 				Codec.DOUBLE.fieldOf("oz").forGetter(State::oz),
 				Codec.FLOAT.fieldOf("yaw").forGetter(State::facingYaw),
 				Codec.INT.fieldOf("equipped").forGetter(State::equipped),
-				Codec.LONG.optionalFieldOf("order", -1L).forGetter(State::order),
 				Codec.INT.optionalFieldOf("situation", MicroRepeaterSchedule.CALM).forGetter(State::situation),
 				Codec.BOOL.optionalFieldOf("rush", false).forGetter(State::rush),
-				Codec.INT.optionalFieldOf("rescue", -1).forGetter(State::rescue)).apply(i, State::new));
+				Codec.INT.optionalFieldOf("dock", -1).forGetter(State::dock),
+				Codec.INT.listOf().optionalFieldOf("landed", NONE).forGetter(State::landed)).apply(i, State::new));
 
 		public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.of(State::write, State::read);
+
+		public State {
+			landed = landed.size() == MicroRepeaterSchedule.COUNT ? List.copyOf(landed) : NONE;
+		}
 
 		private static void write(RegistryFriendlyByteBuf buf, State s) {
 			buf.writeUtf(s.suitId);
 			buf.writeLong(s.start);
 			buf.writeLong(s.seed);
-			buf.writeVarInt(s.flight);
 			buf.writeVarInt(s.kind);
-			buf.writeVarInt(s.travel);
 			buf.writeOptional(s.platform, (b, p) -> b.writeBlockPos(p));
 			buf.writeDouble(s.ox);
 			buf.writeDouble(s.oy);
 			buf.writeDouble(s.oz);
 			buf.writeFloat(s.facingYaw);
 			buf.writeVarInt(s.equipped);
-			buf.writeLong(s.order);
 			buf.writeVarInt(s.situation);
 			buf.writeBoolean(s.rush);
-			buf.writeVarInt(s.rescue + 1);
+			buf.writeVarInt(s.dock + 1);
+			for (int v : s.landed) {
+				buf.writeVarInt(v + 1);
+			}
 		}
 
 		private static State read(RegistryFriendlyByteBuf buf) {
-			return new State(buf.readUtf(), buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-					buf.readOptional(b -> b.readBlockPos()), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-					buf.readFloat(), buf.readVarInt(), buf.readLong(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt() - 1);
-		}
-
-		/** The parts leave a source in sight (a walking platform suit or a standing sentry), not a far point. */
-		public boolean stepOff() {
-			return kind != MicroRepeaterSchedule.KIND_FAR;
+			String suit = buf.readUtf();
+			long start = buf.readLong(), seed = buf.readLong();
+			int kind = buf.readVarInt();
+			Optional<BlockPos> pad = buf.readOptional(b -> b.readBlockPos());
+			double x = buf.readDouble(), y = buf.readDouble(), z = buf.readDouble();
+			float yaw = buf.readFloat();
+			int equipped = buf.readVarInt(), sit = buf.readVarInt();
+			boolean rush = buf.readBoolean();
+			int dock = buf.readVarInt() - 1;
+			List<Integer> landed = new ArrayList<>();
+			for (int i = 0; i < MicroRepeaterSchedule.COUNT; i++) {
+				landed.add(buf.readVarInt() - 1);
+			}
+			return new State(suit, start, seed, kind, pad, x, y, z, yaw, equipped, sit, rush, dock, landed);
 		}
 
 		public boolean sentry() {
@@ -150,13 +158,15 @@ public final class MicroRepeaterCall {
 			return new Vec3(ox, oy, oz);
 		}
 
-		/** The arrival order: the situational one ({@code order}), or -- a call saved before it existed -- the seed's shuffle. */
-		public MicroRepeaterSchedule.Part[] parts() {
-			return order >= 0 ? MicroRepeaterSchedule.unpack(order) : MicroRepeaterSchedule.order(seed);
-		}
-
 		public MicroRepeaterSchedule.Timing timing() {
-			return new MicroRepeaterSchedule.Timing(parts(), flight, kind, travel, rush, rescue);
+			int[] at = new int[MicroRepeaterSchedule.COUNT];
+			boolean[] fast = new boolean[MicroRepeaterSchedule.COUNT];
+			for (int i = 0; i < at.length; i++) {
+				int v = landed.get(i);
+				at[i] = v < 0 ? -1 : v >> 1;
+				fast[i] = v >= 0 && (v & 1) != 0;
+			}
+			return new MicroRepeaterSchedule.Timing(kind, rush, at, fast);
 		}
 
 		/** Has part {@code p} finished building on at {@code age}? (Both sides: what is online.) */
@@ -164,23 +174,56 @@ public final class MicroRepeaterCall {
 			return age >= timing().done(p);
 		}
 
+		/** Is part {@code p} on the body (locked on, whether or not it has unfolded yet)? */
+		public boolean on(MicroRepeaterSchedule.Part p) {
+			return landed.get(p.ordinal()) >= 0;
+		}
+
+		public boolean allOn() {
+			for (int v : landed) {
+				if (v < 0) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		public boolean worn(EquipmentSlot slot) {
 			return (equipped & (1 << bit(slot))) != 0;
 		}
 
 		State withEquipped(int mask) {
-			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, mask, order, situation, rush, rescue);
+			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, mask, situation, rush, dock, landed);
 		}
 
-		State withOrder(MicroRepeaterSchedule.Part[] parts, int sit) {
-			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, equipped,
-					MicroRepeaterSchedule.pack(parts), sit, rush, rescue);
+		State withSituation(int sit) {
+			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, sit, rush, dock, landed);
 		}
 
-		State withRescue(int at) {
-			return new State(suitId, start, seed, flight, kind, travel, platform, ox, oy, oz, facingYaw, equipped, order, situation, rush, at);
+		State withDock(int at) {
+			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, situation, rush, at, landed);
+		}
+
+		State withLanded(MicroRepeaterSchedule.Part p, int age, boolean fast) {
+			List<Integer> l = new ArrayList<>(landed);
+			l.set(p.ordinal(), age << 1 | (fast ? 1 : 0));
+			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, situation, rush, dock, l);
 		}
 	}
+
+	/** What a running call needs beyond the synced {@link State}: its flight. Rebuilt never -- a call without one finishes at once. */
+	private static final class Run {
+		SuitFlight flight;
+		/** The pad's middle: where the parts start if the suit's own place is walled in. */
+		Vec3 pad;
+		/** How the suit was moving when it was called. */
+		Vec3 drift = Vec3.ZERO;
+		/** When the next part may start its last stretch, and since when its turn has been waited for. */
+		long nextAt, turnSince = -1;
+		int stuckIn;
+	}
+
+	private static final java.util.Map<UUID, Run> RUNS = new java.util.HashMap<>();
 
 	public static void initialize() {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finishNow(handler.player));
@@ -206,7 +249,7 @@ public final class MicroRepeaterCall {
 
 	/** Is {@code suitId} a suit the Micro-Repeaters can call (Mk VI or later, not the Hulkbuster)? */
 	public static boolean callable(String suitId) {
-		return suitId != null && SUITS.contains(suitId);
+		return suitId != null && SUITS.contains(suitId) && !EraThree.HULKBUSTER.equals(suitId); // (too big: Veronica brings that one)
 	}
 
 	/** The real stacks still on their way (a copy, head / chest / legs / feet). */
@@ -264,7 +307,7 @@ public final class MicroRepeaterCall {
 			net.minecraft.server.level.TicketType.create("projecthero_sentry_call", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 200);
 
 	/** A sentry recall waiting for the sentry's chunk to load (server only, cleared by ServerStateReset; nothing is taken until found). */
-	private record Locating(UUID sentry, BlockPos pos, long since, String suitId) {
+	private record Locating(Optional<UUID> sentry, BlockPos pos, long since, String suitId) {
 	}
 
 	private static final java.util.Map<UUID, Locating> LOCATING = new java.util.HashMap<>();
@@ -305,12 +348,59 @@ public final class MicroRepeaterCall {
 		}
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(e.pos());
 		player.serverLevel().getChunkSource().addRegionTicket(SENTRY_TICKET, cp, 2, cp);
-		LOCATING.put(player.getUUID(), new Locating(e.sentry(), e.pos(), player.level().getGameTime(), e.suitId()));
-		IronManSuit suit = IronManSuits.byId(e.suitId());
-		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.locating",
-				suit == null ? Component.literal(e.suitId()) : Component.translatable(suit.nameKey()),
-				(int) Math.sqrt(e.pos().distSqr(player.blockPosition()))).withStyle(ChatFormatting.AQUA), true);
+		LOCATING.put(player.getUUID(), new Locating(Optional.of(e.sentry()), e.pos(), player.level().getGameTime(), e.suitId()));
+		heard(player);
 		return true;
+	}
+
+	/** v0.18.11: call the suit off a platform that isn't loaded -- its land is asked for and the call starts once it is there. */
+	public static void callFarPlatform(ServerPlayer player, IronManSuit suit, BlockPos pad) {
+		LOCATING.put(player.getUUID(), new Locating(Optional.empty(), pad.immutable(), player.level().getGameTime(), suit.id()));
+		if (!tickPlatform(player, LOCATING.get(player.getUUID()))) {
+			heard(player);
+		}
+	}
+
+	/** The repeaters answer the key: a small tone, no words. */
+	static void heard(ServerPlayer player) {
+		player.playNotifySound(SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.4f, 1.6f);
+	}
+
+	/** True once the wait is over (the call has started, or there is nothing there). */
+	private static boolean tickPlatform(ServerPlayer player, Locating loc) {
+		ServerLevel level = player.serverLevel();
+		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(loc.pos());
+		boolean here = true;
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				here &= level.getChunkSource().getChunkNow(cp.x + x, cp.z + z) != null;
+			}
+		}
+		long waited = level.getGameTime() - loc.since();
+		if (!here && waited < LOCATE_TICKS * 2) {
+			if (waited % 20 == 0) {
+				level.getChunkSource().addRegionTicket(SENTRY_TICKET, cp, 1, cp);
+			}
+			return false;
+		}
+		LOCATING.remove(player.getUUID());
+		IronManSuit suit = IronManSuits.byId(loc.suitId());
+		if (IronManSuitUpManager.inTransition(player) || IronManArmor.wearingAnyIronMan(player)) {
+			return true;
+		}
+		IronManSuitPlatformBlockEntity be = here ? IronManChunkTickets.loadPlatform(level, loc.pos()) : null;
+		if (be == null || !applies(player, suit, be)) {
+			lost(player, loc.suitId());
+			return true;
+		}
+		start(player, suit, be);
+		return true;
+	}
+
+	private static void lost(ServerPlayer player, String suitId) {
+		IronManSuit suit = IronManSuits.byId(suitId);
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.lost",
+				suit == null ? Component.literal(suitId) : Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
 	}
 
 	private static void tickLocating(ServerPlayer player) {
@@ -318,17 +408,16 @@ public final class MicroRepeaterCall {
 		if (loc == null) {
 			return;
 		}
+		if (loc.sentry().isEmpty()) {
+			tickPlatform(player, loc);
+			return;
+		}
 		ServerLevel level = player.serverLevel();
-		net.minecraft.world.entity.Entity ent = level.getEntity(loc.sentry());
+		UUID id = loc.sentry().get();
+		net.minecraft.world.entity.Entity ent = level.getEntity(id);
 		if (ent instanceof IronManSentryEntity s && sentryCallable(player, s)) {
 			LOCATING.remove(player.getUUID());
-			if (!callSentry(player, s)) {
-				IronManSuit suit = s.suit();
-				if (!active(player)) { // (callSentry says why when it is the power)
-					player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.lost",
-							suit == null ? Component.literal(loc.suitId()) : Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
-				}
-			}
+			callSentry(player, s); // (says why when it can't)
 			return;
 		}
 		long waited = level.getGameTime() - loc.since();
@@ -340,11 +429,9 @@ public final class MicroRepeaterCall {
 			LOCATING.remove(player.getUUID());
 			if (ent == null && level.getChunkSource().getChunkNow(cp.x, cp.z) != null) {
 				// the chunk is here and the sentry is not: the record is stale (it was taken some other way)
-				com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).remove(loc.sentry());
+				com.projecthero.mod.ironman.data.StarkSentryRegistry.get(player.getServer()).remove(id);
 			}
-			IronManSuit suit = IronManSuits.byId(loc.suitId());
-			player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.lost",
-					suit == null ? Component.literal(loc.suitId()) : Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
+			lost(player, loc.suitId());
 		}
 	}
 
@@ -389,17 +476,24 @@ public final class MicroRepeaterCall {
 
 	/**
 	 * Start the call off a platform: the four real stacks leave {@code be} for the player's in-flight store and the timetable
-	 * starts. {@code straight}: the platform is loaded, entity-ticking and in range, so the suit walks off it where it stands;
-	 * otherwise its parts travel unseen for a time set by the real distance and come in from its bearing. Refused (false, nothing
-	 * moved) when the suit cannot pay the distance's energy cost.
+	 * starts. Its chunk is loaded. Refused (false, nothing moved) when the suit cannot pay the distance's energy cost or stands
+	 * somewhere with no way out.
 	 */
-	public static boolean start(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be, boolean straight) {
+	public static boolean start(ServerPlayer player, IronManSuit suit, IronManSuitPlatformBlockEntity be) {
 		ServerLevel level = player.serverLevel();
 		String suitId = suit.id();
 		BlockPos pad = be.getBlockPos();
 		double dist = Vec3.atCenterOf(pad).distanceTo(player.position());
 		float energyFrac = be.suitEnergy() / Math.max(1f, suit.energyCapacity());
 		if (refuseLowPower(player, suit, energyFrac, dist)) {
+			return false;
+		}
+		Direction facing = be.getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
+				? be.getBlockState().getValue(IronManSuitPlatformBlock.FACING) : Direction.NORTH;
+		Vec3 stand = new Vec3(pad.getX() + 0.5 + facing.getStepX() * STEP_DISTANCE, pad.getY() + 0.2,
+				pad.getZ() + 0.5 + facing.getStepZ() * STEP_DISTANCE);
+		Vec3 over = new Vec3(pad.getX() + 0.5, pad.getY() + 0.3, pad.getZ() + 0.5);
+		if (refuseSealed(player, suit, stand, over)) {
 			return false;
 		}
 		if (be.owner().isEmpty()) {
@@ -415,19 +509,14 @@ public final class MicroRepeaterCall {
 			}
 			taken.add(stack);
 		}
-		Direction facing = be.getBlockState().hasProperty(IronManSuitPlatformBlock.FACING)
-				? be.getBlockState().getValue(IronManSuitPlatformBlock.FACING) : Direction.NORTH;
-		Vec3 stand = new Vec3(pad.getX() + 0.5 + facing.getStepX() * STEP_DISTANCE, pad.getY() + 0.2,
-				pad.getZ() + 0.5 + facing.getStepZ() * STEP_DISTANCE);
-		begin(player, suit, taken, energyFrac, integrity, Vec3.atCenterOf(pad), straight ? MicroRepeaterSchedule.KIND_PLATFORM
-				: MicroRepeaterSchedule.KIND_FAR, straight ? Optional.of(pad) : Optional.empty(), stand, facing.toYRot());
+		begin(player, suit, taken, energyFrac, integrity, Vec3.atCenterOf(pad), MicroRepeaterSchedule.KIND_PLATFORM, Optional.of(pad), stand,
+				over, facing.toYRot());
 		return true;
 	}
 
 	/**
-	 * v0.17.7 (user): call a suit standing in Sentry Mode back as twelve parts -- it bursts apart where it stands (in sight) or its
-	 * parts travel in from its bearing (far / not ticking). The sentry's own charge and integrity come with it. False (nothing
-	 * moved) if it cannot be called or cannot pay the distance's energy cost.
+	 * v0.17.7 (user): call a suit standing in Sentry Mode back as twelve parts -- it comes apart where it stands. The sentry's own charge
+	 * and integrity come with it. False (nothing moved) if it cannot be called, cannot pay the distance's energy cost or has no way out.
 	 */
 	public static boolean callSentry(ServerPlayer player, IronManSentryEntity s) {
 		if (!StarkGear.hasRepeaters(player) || active(player) || IronManSuitUpManager.inTransition(player)
@@ -441,72 +530,73 @@ public final class MicroRepeaterCall {
 			return false;
 		}
 		float integrity = s.integrity();
-		boolean inSight = dist <= MicroRepeaterSchedule.NEAR_RANGE && IronManChunkTickets.entityTicking(player.serverLevel(), s.position());
 		Vec3 feet = s.position();
+		if (refuseSealed(player, suit, feet, feet)) {
+			return false;
+		}
 		float yaw = s.getYRot();
+		Vec3 drift = s.onGround() ? Vec3.ZERO : s.getDeltaMovement(); // in the air it flies on while it comes apart
 		List<ItemStack> taken = new ArrayList<>(s.packIntoCrate()); // the four stamped stacks; the sentry is gone
 		while (taken.size() < 4) {
 			taken.add(ItemStack.EMPTY);
 		}
-		begin(player, suit, taken, energyFrac, integrity, feet, inSight ? MicroRepeaterSchedule.KIND_SENTRY : MicroRepeaterSchedule.KIND_FAR,
-				Optional.empty(), feet, yaw);
+		begin(player, suit, taken, energyFrac, integrity, feet, MicroRepeaterSchedule.KIND_SENTRY, Optional.empty(), feet, feet, yaw);
+		RUNS.get(player.getUUID()).drift = drift;
 		return true;
 	}
 
-	/** The shared start: store the stacks, pay the energy, set up the timetable and the suit-up transition. */
+	/** Refuse when the suit stands somewhere closed all round: it could never set off (its door has to be open). */
+	private static boolean refuseSealed(ServerPlayer player, IronManSuit suit, Vec3 stand, Vec3 over) {
+		if (!SuitFlight.sealedIn(player, stand, over)) {
+			return false;
+		}
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.sealed_in",
+				Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
+		return true;
+	}
+
+	/** The shared start: store the stacks, pay the energy, and let the suit set off. */
 	private static void begin(ServerPlayer player, IronManSuit suit, List<ItemStack> taken, float energyFrac, float integrity, Vec3 source,
-			int kind, Optional<BlockPos> pad, Vec3 stand, float yaw) {
+			int kind, Optional<BlockPos> pad, Vec3 stand, Vec3 over, float yaw) {
 		ServerLevel level = player.serverLevel();
 		String suitId = suit.id();
 		double dist = source.distanceTo(player.position());
-		Vec3 origin;
-		int travel = 0;
-		if (kind != MicroRepeaterSchedule.KIND_FAR) {
-			origin = stand;
-		} else {
-			Vec3 d = new Vec3(source.x - player.getX(), 0, source.z - player.getZ());
-			if (d.lengthSqr() < 1.0e-4) {
-				double ang = level.random.nextDouble() * Math.PI * 2;
-				d = new Vec3(Math.cos(ang), 0, Math.sin(ang));
-			}
-			origin = player.position().add(d.normalize().scale(MicroRepeaterSchedule.FAR_ORIGIN_DISTANCE))
-					.add(0, MicroRepeaterSchedule.FAR_ORIGIN_HEIGHT, 0);
-			travel = MicroRepeaterSchedule.travelTicks(dist);
-		}
-		int flight = MicroRepeaterSchedule.flightTicks(origin.distanceTo(player.position()));
-		long seed = level.random.nextLong();
 		int situation = situation(player);
-		boolean rush = situation == MicroRepeaterSchedule.FALLING; // falling: burst at once, parts close together
-		State st = new State(suitId, level.getGameTime(), seed, flight, kind, travel, pad, origin.x, origin.y, origin.z,
-				yaw, 0, MicroRepeaterSchedule.pack(MicroRepeaterSchedule.situationalOrder(situation, seed)), situation, rush, rush ? 0 : -1);
+		State st = new State(suitId, level.getGameTime(), level.random.nextLong(), kind, pad, stand.x, stand.y, stand.z, yaw, 0, situation,
+				situation == MicroRepeaterSchedule.FALLING, -1, State.NONE);
 		player.setAttached(ModAttachments.MICRO_REPEATER_STACKS, taken);
 		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st);
+		Run run = new Run();
+		run.pad = over;
+		RUNS.put(player.getUUID(), run);
 
 		// v0.17.7 (user): the call drains the called suit by distance (3 % + 1 % per 40 blocks, at most 30 %)
 		float cap = suit.energyCapacity();
 		IronManEnergy.setEnergy(player, suitId, Math.max(0f, (energyFrac - costFraction(suit, dist)) * cap));
 		IronManEnergy.setIntegrity(player, suitId, integrity);
 
-		int total = st.timing().total() + 2;
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.6f, 1.6f);
+		level.playSound(null, stand.x, stand.y, stand.z, SoundEvents.NETHERITE_BLOCK_STEP, SoundSource.PLAYERS, 1.0f, 0.8f);
+	}
+
+	/**
+	 * The first part is on its last stretch: the suit-up proper begins (arms out, abilities and other suit-ups held). Until then the player
+	 * was simply waiting for a suit.
+	 */
+	private static State receive(ServerPlayer player, State st, int age) {
 		TonyStarkState s = TonyStark.state(player);
-		s.transitionSuit = suitId;
+		s.transitionSuit = st.suitId();
 		s.transitionUp = true;
-		s.transitionTotal = total;
-		s.transitionTicks = total;
+		s.transitionTotal = 40;
+		s.transitionTicks = 40;
 		s.transitionMask = 0;
 		s.transitionReleaseMask = 0;
 		s.transitionPlan = 0;
 		s.transitionBracelet = false;
-		// arms out to receive the parts (every viewer sees it); the parts' own build is drawn by MicroRepeaterClient
-		IronManSuitFx.startPose(player, IronManSuitFx.POSE_RECEIVE, total, IronManSuitFx.STYLE_PLATES, 0);
-
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.6f, 1.6f);
-		if (kind != MicroRepeaterSchedule.KIND_FAR) {
-			level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.NETHERITE_BLOCK_STEP, SoundSource.PLAYERS, 1.0f, 0.8f);
-		}
-		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.incoming_eta",
-				Component.translatable(suit.nameKey()), (int) dist, Math.max(1, Math.round(total / 20f)),
-				Math.round(costFraction(suit, dist) * 100f)).withStyle(ChatFormatting.AQUA), true);
+		IronManSuitFx.startPose(player, IronManSuitFx.POSE_RECEIVE, 200, IronManSuitFx.STYLE_PLATES, 0);
+		State next = st.withDock(age);
+		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, next);
+		return next;
 	}
 
 	// ---------------------------------------------------------------- tick
@@ -521,29 +611,56 @@ public final class MicroRepeaterCall {
 		if (!player.isAlive()) {
 			return; // AFTER_DEATH resolves it
 		}
-		long age = player.level().getGameTime() - st.start();
+		Run run = RUNS.get(player.getUUID());
+		if (run == null || !st.allOn() && (player.isSpectator() || IronManArmor.wornSuitId(player) != null
+				&& !st.suitId().equals(IronManArmor.wornSuitId(player)))) {
+			if (run == null) {
+				finishNow(player); // (a call whose flight is gone: never keep the armour waiting on nothing)
+			} else {
+				callOff(player, false); // they put on another suit: this one goes home
+			}
+			return;
+		}
+		int age = (int) (player.level().getGameTime() - st.start());
 		ServerLevel level = player.serverLevel();
-		st = resituate(player, st, age);
+		st = resituate(player, st);
 		MicroRepeaterSchedule.Timing t = st.timing();
-		MicroRepeaterSchedule.Timing t0 = t;
-		earlyAbilities(player, st, t0, age);
-		if (st.stepOff() && age == t0.walk) {
-			// the suit comes apart in front of its platform
+		earlyAbilities(player, st, t, age);
+		if (run.flight == null && age >= t.walk && SuitFlight.landThere(level, st.origin())) { // (its land may have been let go meanwhile)
+			// the suit comes apart
 			Vec3 o = st.origin();
+			run.flight = SuitFlight.burst(player, o, st.facingYaw(), run.pad, st.seed(), run.drift, st.rush());
+			if (run.flight == null) {
+				failSealed(player, st);
+				return;
+			}
 			level.playSound(null, o.x, o.y + 1, o.z, IronManSuitUpSounds.SUIT_OPEN, SoundSource.PLAYERS, 0.9f, 1.0f);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 		}
+		if (run.flight != null && !st.allOn()) {
+			if (st.situation() == MicroRepeaterSchedule.FALLING && situation(player) == MicroRepeaterSchedule.FALLING) {
+				run.flight.rescue(player);
+			}
+			run.flight.tick(player, new Turns(player, run, age));
+			st = state(player); // (parts that landed this tick)
+			t = st.timing();
+			if (st.dock() < 0 && run.flight.docking()) {
+				st = receive(player, st, age);
+			}
+			run.flight.send(player, st.suitId());
+			if (run.flight.shutIn() && st.dock() < 0 && ++run.stuckIn > 100) {
+				failSealed(player, st);
+				return;
+			}
+		}
+		if (st.dock() >= 0) {
+			TonyStarkState s = TonyStark.state(player);
+			if (st.suitId().equals(s.transitionSuit) && !(st.allOn() && age >= t.total())) {
+				s.transitionTicks = 3; // the suit-up runs until the last part has built itself on, however long they take
+				s.transitionTotal = 3 + age - st.dock();
+			}
+		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {
-			if (age == t.launch(p)) {
-				Vec3 o = st.origin();
-				IronManSuitUpSounds.playAt(level, o.x, o.y + 1, o.z, IronManSuitUpSounds.THRUSTER, 0.7f, 1.0f);
-			}
-			if (age == t.arrive(p)) {
-				// the latch: a clank, a jolt of sparks at the body part
-				double y = player.getY() + partHeight(p) * player.getScale();
-				IronManSuitUpSounds.playAt(level, player.getX(), y, player.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
-			}
 			if (age == t.arrive(p) + t.latch(p)) {
 				IronManSuitUpSounds.playAt(level, player.getX(), player.getY() + partHeight(p) * player.getScale(), player.getZ(), IronManSuitUpSounds.LOCK, 0.7f,
 						0.9f + level.random.nextFloat() * 0.3f);
@@ -564,8 +681,9 @@ public final class MicroRepeaterCall {
 			player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st);
 		}
 		// v0.17.7 (user: "when repulsor flight comes online then make it actual cruising repulsor flight instead of just the player
-		// floating doing the armour calling pose"): boots worn + gauntlets built while airborne -> the suit's real flight (the shared
-		// directional flight, flight pose and thrusters); the rest of the parts keep coming in onto the flying wearer
+		// floating doing the armour calling pose"): boots worn while airborne -> the suit's real flight (the shared directional flight,
+		// flight pose and thrusters); the rest of the parts keep coming in onto the flying wearer. v0.18.11: on the boot jets alone until
+		// the gauntlets are on -- slower and wobblier (client DirectionalFlight, MicroRepeaterClient), and no palm lights up before its gauntlet is there
 		if (!IronManFlight.isFlying(player) && flightOnline(player) && !player.onGround() && !player.isInWater() && !player.isPassenger()
 				&& !player.isFallFlying() && !player.getAbilities().instabuild) {
 			IronManSuit flier = IronManSuits.byId(st.suitId());
@@ -573,7 +691,7 @@ public final class MicroRepeaterCall {
 				IronManFlight.setFlying(player, true);
 			}
 		}
-		if (mask == 15 && age >= t.total() + LINGER_TICKS) {
+		if (mask == 15 && st.allOn() && age >= t.total() + LINGER_TICKS) {
 			clear(player);
 			// still in the air when the suit is on (a falling call): it is flying now, not dropping
 			IronManSuit suit = IronManSuits.byId(st.suitId());
@@ -601,8 +719,124 @@ public final class MicroRepeaterCall {
 						0.2, 0.05);
 			}
 		}
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
-				Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.AQUA), true);
+	}
+
+	// ---------------------------------------------------------------- v0.18.11: whose turn it is, and calling it off
+
+	/** Which part goes on next: the situation's order among those that are there, one after another, the faceplate last. */
+	private record Turns(ServerPlayer player, Run run, int age) implements SuitFlight.Host {
+		@Override
+		public Part next(java.util.function.Predicate<Part> ready) {
+			State st = state(player);
+			if (st == null || age < run.nextAt) {
+				return null;
+			}
+			MicroRepeaterSchedule.Timing t = st.timing();
+			boolean falling = st.situation() == MicroRepeaterSchedule.FALLING;
+			boolean first = true;
+			for (Part p : MicroRepeaterSchedule.situationalOrder(st.situation(), st.seed())) {
+				if (st.on(p)) {
+					continue;
+				}
+				if (p == Part.FACEPLATE) {
+					for (Part o : MicroRepeaterSchedule.PARTS) {
+						if (o != p && !st.on(o)) {
+							return null;
+						}
+					}
+					if (age < t.done(Part.HELMET) + MicroRepeaterSchedule.FACEPLATE_AFTER_SHELL - 6) {
+						return null;
+					}
+				}
+				if (ready.test(p)) {
+					if (first || run.turnSince >= 0 && age - run.turnSince > 10) {
+						boolean flier = falling && (p.slot == EquipmentSlot.FEET || p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET);
+						run.nextAt = age + (flier ? MicroRepeaterSchedule.RESCUE_GAP : falling ? MicroRepeaterSchedule.RUSH_GAP
+								: MicroRepeaterSchedule.ARRIVAL_GAP);
+						run.turnSince = -1;
+						return p;
+					}
+					if (run.turnSince < 0) {
+						run.turnSince = age; // it isn't its turn yet: give the one before it half a second to turn up
+					}
+					return null;
+				}
+				if (run.flight != null && run.flight.held(p)) {
+					run.turnSince = -1; // still on the suit: it goes on in its turn all the same, the others wait round the player for it
+					if (age - run.nextAt < 60) {
+						return null;
+					}
+				}
+				first = false;
+			}
+			return null;
+		}
+
+		@Override
+		public void landed(Part p, boolean fast) {
+			State st = state(player);
+			ServerLevel level = player.serverLevel();
+			player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st.withLanded(p, age, fast));
+			// the latch: a clank, a jolt of sparks at the body part
+			double y = player.getY() + partHeight(p) * player.getScale();
+			IronManSuitUpSounds.playAt(level, player.getX(), y, player.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
+		}
+	}
+
+	/** The flight of this player's call, or null (the harness and gametests read it). */
+	public static SuitFlight flight(ServerPlayer player) {
+		Run run = RUNS.get(player.getUUID());
+		return run == null ? null : run.flight;
+	}
+
+	/** The suit turned out to have no way to set off: it stays / goes back, and the player is told. */
+	private static void failSealed(ServerPlayer player, State st) {
+		callOff(player, false);
+		IronManSuit suit = IronManSuits.byId(st.suitId());
+		player.displayClientMessage(Component.translatable("message.projecthero.micro_repeaters.sealed_in",
+				Component.translatable(suit.nameKey())).withStyle(ChatFormatting.RED), true);
+	}
+
+	/**
+	 * C while the parts can't get in: call it off. True when that is what the key did. Only while no part is on yet and they really are
+	 * waiting outside -- a suit on its way is never turned round by an impatient second press.
+	 */
+	public static boolean callOffKey(ServerPlayer player) {
+		State st = state(player);
+		SuitFlight f = flight(player);
+		if (st == null || f == null || st.dock() >= 0 || !f.waiting() && !f.shutIn()) {
+			return false;
+		}
+		callOff(player, true);
+		return true;
+	}
+
+	/**
+	 * End the call with the armour whole: pieces that came off a platform go back to it; a suit that stood in Sentry Mode stands again,
+	 * where its parts are now. Pieces already worn stay on.
+	 */
+	private static void callOff(ServerPlayer player, boolean key) {
+		State st = state(player);
+		SuitFlight f = flight(player);
+		Vec3 at = f == null ? st.origin() : f.pos(Part.CHEST);
+		List<ItemStack> left = inFlight(player);
+		clear(player);
+		TonyStarkState s = TonyStark.state(player);
+		if (st.suitId().equals(s.transitionSuit)) {
+			s.transitionTicks = Math.min(s.transitionTicks, 1);
+		}
+		List<ItemStack> homeless = sendHome(player, left);
+		if (homeless.size() == 4 && IronManSentryEntity.standAgain(player, st.suitId(), homeless, at, st.facingYaw(),
+				IronManEnergy.integrity(player, st.suitId())) != null) {
+			homeless = List.of();
+		}
+		for (ItemStack stack : homeless) {
+			IronManSuitUpManager.giveBack(player, stack);
+		}
+		if (key) {
+			player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.5f, 1.6f);
+		}
 	}
 
 	// ---------------------------------------------------------------- v0.17.7 (user): situations + early abilities
@@ -623,6 +857,8 @@ public final class MicroRepeaterCall {
 	public static void clearSessionState() {
 		FORCED.clear();
 		LOCATING.clear();
+		RUNS.clear();
+		com.projecthero.mod.ironman.suit.flight.WorldSnapshot.forget();
 	}
 
 	/** Ticks since the last hit by a mob that still count as "in combat". */
@@ -672,28 +908,38 @@ public final class MicroRepeaterCall {
 		return true;
 	}
 
-	/**
-	 * Each tick: if the situation has become more urgent (calm -> combat -> underwater -> falling), the parts still waiting re-plan
-	 * behind the ones already in the air -- jump off something mid-call and the boots and gauntlets come next.
-	 */
-	private static State resituate(ServerPlayer player, State st, long age) {
+	/** Each tick: a more urgent situation (calm -> combat -> underwater -> falling) changes which of the parts still out goes on next. */
+	private static State resituate(ServerPlayer player, State st) {
 		int now = situation(player);
 		if (now <= st.situation()) {
 			return st;
 		}
-		MicroRepeaterSchedule.Timing t = st.timing();
-		java.util.Set<Part> launched = java.util.EnumSet.noneOf(Part.class);
-		for (Part p : MicroRepeaterSchedule.PARTS) {
-			if (age >= t.launch(p)) {
-				launched.add(p);
-			}
-		}
-		State next = st.withOrder(MicroRepeaterSchedule.reorder(st.parts(), launched, now, st.seed()), now);
-		if (now == MicroRepeaterSchedule.FALLING && next.rescue() < 0) {
-			next = next.withRescue((int) age); // v0.17.7 (user): a fall mid-call rushes the boots and gauntlets in (RESCUE_FLIGHT)
-		}
+		State next = st.withSituation(now);
 		player.setAttached(ModAttachments.MICRO_REPEATER_CALL, next);
 		return next;
+	}
+
+	/** Is any part on, or on its last stretch? (Both sides: from here on the player is suiting up, before it only waiting.) */
+	public static boolean receiving(net.minecraft.world.entity.player.Player player) {
+		State st = state(player);
+		return st != null && st.dock() >= 0;
+	}
+
+	/** One gauntlet has locked on: only then does that palm have a repulsor (its jet, glow, sound and light). */
+	public static boolean palmOn(net.minecraft.world.entity.player.Player player, boolean right) {
+		State st = state(player);
+		return st == null || st.on(right ? Part.RIGHT_GAUNTLET : Part.LEFT_GAUNTLET);
+	}
+
+	/** How unsteady flight is for want of palm jets: 1 on the boots alone, less with one gauntlet on, 0 with both (or no call). */
+	public static float unsteady(net.minecraft.world.entity.player.Player player) {
+		return (palmOn(player, true) ? 0f : 0.5f) + (palmOn(player, false) ? 0f : 0.5f);
+	}
+
+	/** One boot has locked on. */
+	public static boolean bootOn(net.minecraft.world.entity.player.Player player, boolean right) {
+		State st = state(player);
+		return st == null || st.on(right ? Part.RIGHT_BOOT : Part.LEFT_BOOT);
 	}
 
 	/** Both gauntlets have built on: Repulsor Blast works before the rest of the suit. */
@@ -711,12 +957,12 @@ public final class MicroRepeaterCall {
 	}
 
 	/**
-	 * v0.17.7: repulsor flight is online mid-call -- the boots are worn (their real piece is on) and both gauntlets have built on. Real
-	 * flight starts by itself if airborne, and the double-tap take-off works from here on.
+	 * v0.17.7: repulsor flight is online mid-call -- v0.18.11 (user): as soon as the boots are worn, on their jets alone; the gauntlets add
+	 * theirs one by one. Real flight starts by itself if airborne, and the double-tap take-off works from here on.
 	 */
 	public static boolean flightOnline(net.minecraft.world.entity.player.Player player) {
 		State st = state(player);
-		return st != null && st.worn(EquipmentSlot.FEET) && gauntletsOnline(player);
+		return st != null && st.worn(EquipmentSlot.FEET);
 	}
 
 	/** Chest and back plates have built on: their share of protection (Resistance I until the chestplate itself is worn). */
@@ -739,7 +985,7 @@ public final class MicroRepeaterCall {
 	/** Effects the early parts give: short, hidden-particle, non-ambient (so the full suit's own Resistance never mistakes them). */
 	public static final int EARLY_EFFECT_TICKS = 30;
 
-	private static void earlyAbilities(ServerPlayer player, State st, MicroRepeaterSchedule.Timing t, long age) {
+	private static void earlyAbilities(ServerPlayer player, State st, MicroRepeaterSchedule.Timing t, int age) {
 		if (st.built(Part.RIGHT_BOOT, age) && st.built(Part.LEFT_BOOT, age) && !player.onGround()) {
 			player.fallDistance = 0f; // the boots hold you up (the hover itself is the client's, MicroRepeaterClient)
 		}
@@ -806,6 +1052,7 @@ public final class MicroRepeaterCall {
 	}
 
 	private static void clear(ServerPlayer player) {
+		RUNS.remove(player.getUUID());
 		player.removeAttached(ModAttachments.MICRO_REPEATER_CALL);
 		player.removeAttached(ModAttachments.MICRO_REPEATER_STACKS);
 	}
@@ -840,6 +1087,20 @@ public final class MicroRepeaterCall {
 		List<ItemStack> left = inFlight(player);
 		clear(player);
 		// v0.17.7 (user): the call is cancelled and the suit flies back to the platform it came off (each piece remembers it)
+		List<ItemStack> homeless = sendHome(player, left);
+		boolean keep = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+		for (ItemStack stack : homeless) {
+			if (keep && player.getInventory().add(stack)) {
+				continue;
+			}
+			ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY() + 0.5, player.getZ(), stack);
+			item.setDefaultPickUpDelay();
+			player.level().addFreshEntity(item);
+		}
+	}
+
+	/** Put the pieces back on the platforms they came off; what has none is returned. */
+	private static List<ItemStack> sendHome(ServerPlayer player, List<ItemStack> left) {
 		java.util.Map<net.minecraft.core.GlobalPos, List<ItemStack>> home = new java.util.LinkedHashMap<>();
 		List<ItemStack> homeless = new ArrayList<>();
 		for (ItemStack stack : left) {
@@ -858,15 +1119,7 @@ public final class MicroRepeaterCall {
 				homeless.addAll(e.getValue());
 			}
 		}
-		boolean keep = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
-		for (ItemStack stack : homeless) {
-			if (keep && player.getInventory().add(stack)) {
-				continue;
-			}
-			ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY() + 0.5, player.getZ(), stack);
-			item.setDefaultPickUpDelay();
-			player.level().addFreshEntity(item);
-		}
+		return homeless;
 	}
 
 	public static int bit(EquipmentSlot slot) {

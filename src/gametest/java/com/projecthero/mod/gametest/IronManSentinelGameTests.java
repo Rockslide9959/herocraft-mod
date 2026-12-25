@@ -154,8 +154,6 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		} finally {
 			ReleaseGate.forceForTests(null);
 		}
-		h.assertTrue(EraThree.callTicks(0) == 40 && EraThree.callTicks(800) == 240 && EraThree.callTicks(1.0e6) == EraThree.CALL_MAX_TICKS,
-				"2 s + 1 s per 80 blocks, 20 s at most");
 		h.assertTrue(near(EraThree.callCost(400) * 100, 13) && EraThree.callCost(1.0e6) == EraThree.CALL_COST_MAX, "3% + 1% per 40 blocks, 30% at most");
 		h.succeed();
 	}
@@ -333,7 +331,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 	// ------------------------------------------------------------------ the C call
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
-	public void tapCBringsTheParkedSuitWithNoGear(GameTestHelper h) {
+	public void tapHBringsTheParkedSuitWithNoGear(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		IronManEnergy.setIntegrity(p, SUIT, 1234f);
 		IronManSentryEntity s = park(h, p);
@@ -341,7 +339,7 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
 		s.moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
 		float charge = s.reactorCharge();
-		tap(p, AbilitySlot.SLOT_6, false);
+		EraThreeTestKit.tapH(p, false);
 		h.assertTrue(s.calledIn() && s.phase() == IronManSentryEntity.PHASE_ARRIVE, "one tap and it takes off");
 		h.assertTrue(near(charge - s.reactorCharge(), IronManEnergy.capacity(SUIT) * EraThree.callCost(5.8)) || charge > s.reactorCharge(), "for a little charge");
 		h.succeedWhen(() -> {
@@ -379,11 +377,26 @@ public class IronManSentinelGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** The roof of the test's cage off over {@code pos}: a suit that really flies needs a way in and out. */
+	static void openAbove(ServerLevel level, BlockPos pos) {
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				for (int y = 2; y < 24; y++) {
+					if (level.getBlockState(pos.offset(x, y, z)).is(Blocks.BARRIER)) {
+						level.setBlockAndUpdate(pos.offset(x, y, z), Blocks.AIR.defaultBlockState());
+					}
+				}
+			}
+		}
+	}
+
+	/** v0.18.11: it flies the whole 640 blocks from land that wasn't loaded, and in through the only opening. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 2000)
 	public void aSuitInAnUnloadedChunkDropsIn(GameTestHelper h) {
 		ServerPlayer p = suited(h);
 		ServerLevel level = h.getLevel();
 		IronManSentryEntity s = park(h, p);
+		openAbove(level, p.blockPosition());
 		BlockPos far = p.blockPosition().offset(0, 0, 640);
 		IronManChunkTickets.hold(level, far);
 		level.getChunk(far);
@@ -397,13 +410,13 @@ public class IronManSentinelGameTests implements FabricGameTest {
 				.thenExecute(() -> {
 					h.assertTrue(StarkSentryRegistry.get(level.getServer()).ownedBy(p.getUUID()).size() == 1, "its place is remembered");
 					called[0] = level.getGameTime();
-					tap(p, AbilitySlot.SLOT_6, false);
+					EraThreeTestKit.tapH(p, false);
 					h.assertTrue(EraThreeCall.onItsWay(p), "on its way");
-					tap(p, AbilitySlot.SLOT_6, false);
+					EraThreeTestKit.tapH(p, false);
 				})
 				.thenWaitUntil(() -> h.assertTrue(wearingAll(p) && !IronManSuitUpManager.inTransition(p), "it dropped in and he stepped in"))
 				.thenExecute(() -> {
-					h.assertTrue(level.getGameTime() - called[0] >= EraThree.callTicks(630), "after the trip's time");
+					h.assertTrue(level.getGameTime() - called[0] >= 200, "it flew the 640 blocks: " + (level.getGameTime() - called[0]) + " ticks");
 					h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "the whole suit");
 				})
 				// (the landed suit stays drawn round him for a few ticks, then it is gone)

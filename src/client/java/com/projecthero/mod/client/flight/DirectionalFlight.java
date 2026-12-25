@@ -285,7 +285,11 @@ public final class DirectionalFlight {
 			double k = speeds == null || cruise <= 0.0 ? burst : speeds.bps(suitSprint, boost, burst) / cruise;
 			// a broken Hulkbuster leg's boot jet: x0.7, x0.45 with both; the Mk VIII above y 200: x1.2
 			k *= com.projecthero.mod.ironman.HulkbusterParts.flightFactor(player) * com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.altitudeMultiplier(player);
-			return DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(), suit.maxFlightSpeedMps(), cruise, suitSprint, supersonic, k);
+			// v0.18.11 (user): mid-call on the boots alone: about half as fast, quicker with each gauntlet
+			float loose = com.projecthero.mod.ironman.suit.MicroRepeaterCall.unsteady(player);
+			DirectionalFlightModel.Tune whole = DirectionalFlightModel.ironManSuit(suit.flightSpeed(), suit.flightAcceleration(),
+					suit.maxFlightSpeedMps(), cruise, suitSprint, supersonic, k);
+			return loose <= 0f ? whole : whole.slowed(1.0 - 0.45 * loose);
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {
 			return DirectionalFlightModel.repulsorBoots(false); // v0.14.26: boots only -- no sprint flight
