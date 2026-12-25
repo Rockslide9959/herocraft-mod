@@ -1,5 +1,5 @@
 	/** {window w, window h, gui scale}: scales 2, 3, 4 and two small windows. */
-	private static final int[][] SIZES = { { 1280, 720, 2 }, { 1280, 720, 3 }, { 1280, 960, 4 }, { 854, 480, 2 }, { 640, 480, 2 } };
+	private static final int[][] SIZES = { { 1280, 720, 2 }, { 1280, 720, 3 }, { 1280, 960, 4 }, { 960, 540, 2 }, { 640, 480, 2 } };
 	private static boolean mates;
 
 	/** Three squad mates that aren't there (the roster is all the locator bar reads): left, ahead, right. */
@@ -125,7 +125,10 @@
 				wear(s.id());
 				then(45, () -> {
 				});
-				sizes("suit_" + s.id());
+				for (int[] z : new int[][] { SIZES[3], SIZES[2] }) {
+					size(z);
+					then(3, () -> shot("suit_" + s.id() + "_" + z[0] + "x" + z[1] + "_gui" + z[2]));
+				}
 			}
 		}
 		size(SIZES[0]);
