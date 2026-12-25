@@ -360,12 +360,18 @@ public final class IronManSentryClient {
 			hudLine(g, Component.translatable(grounded ? "hud.projecthero.ironman.lent" : "hud.projecthero.ironman.lent_air",
 					suitName(in), percent(in), in.lentCharge()), y, in);
 		}
-		y = g.guiHeight() - 11;
+		int under = com.projecthero.mod.client.gui.IronManHud.underBlock(); // in a suit the keys have that corner: under the suit block then
+		y = under >= 0 ? under + 4 : g.guiHeight() - 11;
 		int lines = 0;
 		for (IronManSentryEntity s : OUT) {
 			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
-				cornerLine(g, Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s)), y, s);
-				y -= 12;
+				Component line = Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s));
+				if (under >= 0) {
+					y = IronManGui.chips(g, mc.font, IronManUiLayout.HUD_X, y, Math.min(IronManUiLayout.HUD_W, g.guiWidth() / 2 - 24), line, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
+				} else {
+					cornerLine(g, line, y, s);
+					y -= 12;
+				}
 				lines++;
 			}
 		}

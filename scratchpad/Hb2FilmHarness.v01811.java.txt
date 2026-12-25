@@ -945,12 +945,210 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return k + wait + 5;
 	}
 
+	private static void orbit(Minecraft mc, String what) {
+		server(mc, p -> {
+			var all = com.projecthero.mod.ironman.crate.HulkbusterOrbit.get(p.server).all();
+			System.out.println("[HARNESS] orbit " + what + ": " + all.stream().map(o -> o.suit + (o.inOrbit ? " UP " : " down ") + o.pieces().size() + " int=" + o.integrity + " gen=" + o.gen).toList()
+					+ " uplinks=" + p.getInventory().items.stream().filter(i -> com.projecthero.mod.ironman.item.HulkbusterUplinkItem.suitOf(i) != null).map(i -> i.getHoverName().getString()).toList()
+					+ " here=" + count(p) + " worn=" + com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, suit) + " int=" + IronManEnergy.integrity(p, suit) + " dropped="
+					+ p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(200), e -> e.getItem().getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem).size()
+					+ " running=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(p) + " dim=" + p.level().dimension().location() + " at=" + p.position());
+		});
+	}
+
+	private static void point(Minecraft mc, double x, double y) {
+		double k = mc.getWindow().getGuiScale();
+		try { // (an unfocused window gets no cursor)
+			for (String n : new String[] { "xpos", "ypos" }) {
+				var q = net.minecraft.client.MouseHandler.class.getDeclaredField(n);
+				q.setAccessible(true);
+				q.setDouble(mc.mouseHandler, (n.equals("xpos") ? x : y) * k);
+			}
+		} catch (ReflectiveOperationException e) {
+			e.printStackTrace();
+		}
+	}
+
+	private static List<ItemStack> fresh(String id) {
+		List<ItemStack> l = new ArrayList<>();
+		for (ArmorItem.Type y : TYPES) {
+			l.add(new ItemStack(IronManItems.armor(id, y)));
+		}
+		return l;
+	}
+
+	private static void use(Minecraft mc) {
+		mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+		mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+	}
+
+	/** "uplink/screen|ground|fall|nether|die|dieup|leave|leaveup|low:view": the Mk XV's Uplink (v0.18.11). */
+	private static int uplink(Minecraft mc, int t, String scene, String v) {
+		String how = scene.substring(7);
+		BlockPos start = base;
+		boolean screen = how.equals("screen");
+		at(t, () -> {
+			suit = "hulkbuster_2";
+			mobs(mc, false);
+			round(mc, v, 14);
+			mc.player.getInventory().selected = 0;
+			server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+				home(p);
+				p.getInventory().clearContent();
+				TonyStark.setActiveSuit(p, "");
+				p.setHealth(p.getMaxHealth());
+				if (screen) {
+					p.serverLevel().setBlock(base.offset(0, 0, -4), IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState(), 3);
+					var be = (com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(base.offset(0, 0, -4));
+					be.bindTo(p.getUUID());
+					for (ItemStack piece : fresh(suit)) {
+						IronManEnergy.stampStack(piece, IronManEnergy.FULL, 2000f);
+						be.store(piece);
+					}
+				} else {
+					com.projecthero.mod.ironman.crate.HulkbusterCrate.mintUplink(p, fresh(suit), 2000f, p.serverLevel(), base);
+				}
+				if (how.equals("low")) {
+					put(p, net.minecraft.world.level.block.Blocks.SMOOTH_STONE, -5, 3, -5, 5, 3, 5);
+				}
+			});
+		});
+		int c = t + 40;
+		if (screen) {
+			at(c - 10, () -> record("uplink_screen_" + v, 100000));
+			at(c, () -> mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(
+					Vec3.atCenterOf(base.offset(0, 0, -4)), net.minecraft.core.Direction.SOUTH, base.offset(0, 0, -4), false)));
+			int[] at = new int[2];
+			at(c + 12, () -> {
+				at[0] = (mc.getWindow().getGuiScaledWidth() - 176) / 2 + 176 + 30;
+				at[1] = ((net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) mc.screen).children().stream().filter(w -> w instanceof net.minecraft.client.gui.components.AbstractWidget a && a.visible)
+						.mapToInt(w -> ((net.minecraft.client.gui.components.AbstractWidget) w).getY() + 7).max().orElse(150);
+				point(mc, 20, 20);
+			});
+			at(c + 25, () -> shot(mc, "platform_button"));
+			at(c + 28, () -> point(mc, at[0], at[1]));
+			at(c + 50, () -> shot(mc, "platform_button_tip"));
+			at(c + 60, () -> System.out.println("[HARNESS] click " + mc.screen.mouseClicked(at[0], at[1], 0)));
+			at(c + 80, () -> shot(mc, "platform_after"));
+			at(c + 85, () -> {
+				rec = null;
+				orbit(mc, "after the button");
+				server(mc, p -> p.getInventory().clearContent());
+			});
+			at(c + 100, () -> shot(mc, "platform_relink"));
+			at(c + 120, () -> System.out.println("[HARNESS] relink " + mc.screen.mouseClicked(at[0], at[1], 0)));
+			at(c + 135, () -> {
+				orbit(mc, "after Re-link");
+				server(mc, p -> com.projecthero.mod.ironman.crate.HulkbusterCrate.mintUplink(p, fresh("mark_8"), 1200f, p.serverLevel(), base));
+				mc.player.closeContainer();
+			});
+			at(c + 140, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+			for (int i = 0; i < 2; i++) {
+				int n = i;
+				at(c + 165 + i * 40, () -> point(mc, (mc.getWindow().getGuiScaledWidth() - 176) / 2.0 + 16 + 18 * n, (mc.getWindow().getGuiScaledHeight() - 166) / 2.0 + 150));
+				at(c + 195 + i * 40, () -> shot(mc, "tooltip" + n));
+			}
+			at(c + 245, () -> {
+				mc.player.closeContainer();
+				server(mc, p -> {
+					for (int i = 0; i < 4; i++) {
+						p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor("mark_vii", TYPES[i])));
+					}
+					TonyStark.setActiveSuit(p, "mark_vii");
+				});
+			});
+			at(c + 290, () -> shot(mc, "hud_both"));
+			at(c + 294, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS))));
+			at(c + 300, () -> server(mc, p -> {
+				for (EquipmentSlot q : SLOTS) {
+					p.setItemSlot(q, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, ItemStack.EMPTY);
+				p.getInventory().clearContent();
+			}));
+			return c + 310;
+		}
+		String name = "uplink_" + how;
+		boolean film = how.equals("ground") || how.equals("fall");
+		if (how.equals("fall")) {
+			at(c - 14, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 90, base.getZ() + 0.5, 180f, 0f)));
+		}
+		if (how.equals("nether")) {
+			at(c - 30, () -> cmd(mc, "execute in minecraft:the_nether run tp @p 0 200 0"));
+			at(c - 28, () -> server(mc, p -> base = new BlockPos(0, 200, 0)));
+			at(c - 20, () -> server(mc, p -> {
+				put(p, net.minecraft.world.level.block.Blocks.AIR, -6, 0, -6, 6, 8, 6);
+				put(p, net.minecraft.world.level.block.Blocks.NETHERRACK, -6, -1, -6, 6, -1, 6);
+				home(p);
+			}));
+		}
+		if (film) {
+			at(c - 6, () -> record(name + "_" + v, 100000));
+		}
+		at(c - 2, () -> orbit(mc, how + " before"));
+		at(c, () -> use(mc));
+		at(c + 6, () -> orbit(mc, how + " called"));
+		int mid = c + 60, end = c + 290;
+		if (how.equals("die")) {
+			at(mid, () -> cmd(mc, "kill @a"));
+		}
+		if (how.equals("leave")) {
+			quit(mc, mid);
+		}
+		at(end, () -> orbit(mc, how + " END down"));
+		if (how.equals("low") || how.equals("die") || how.equals("leave") || how.equals("fall")) {
+			at(end + 5, () -> {
+				rec = null;
+				base = start;
+				home2(mc);
+				server(mc, p -> {
+					for (EquipmentSlot q : SLOTS) {
+						p.setItemSlot(q, ItemStack.EMPTY);
+					}
+				});
+			});
+			return end + 25;
+		}
+		int u = end + 20;
+		at(u, () -> use(mc));
+		if (how.equals("dieup")) {
+			at(u + 60, () -> cmd(mc, "kill @a"));
+		}
+		if (how.equals("leaveup")) {
+			quit(mc, u + 60);
+		}
+		at(u + 230, () -> {
+			rec = null;
+			orbit(mc, how + " END up");
+			cmd(mc, "execute in minecraft:overworld run tp @p " + start.getX() + " " + start.getY() + " " + start.getZ());
+			base = start;
+		});
+		at(u + 250, () -> server(mc, p -> {
+			for (EquipmentSlot q : SLOTS) {
+				p.setItemSlot(q, ItemStack.EMPTY);
+			}
+		}));
+		return u + 270;
+	}
+
+	private static void quit(Minecraft mc, int t) {
+		at(t, () -> mc.execute(() -> {
+			world = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+			mc.level.disconnect();
+			mc.disconnect(new TitleScreen());
+			rejoin = true;
+			waitTicks = 0;
+		}));
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 0;
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("uplink/") ? uplink(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

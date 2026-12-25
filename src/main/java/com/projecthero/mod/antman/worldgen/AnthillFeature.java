@@ -1,7 +1,6 @@
 package com.projecthero.mod.antman.worldgen;
 
 import com.projecthero.mod.antman.AntManItems;
-import com.projecthero.mod.hero.ReleaseGate;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
@@ -25,9 +24,6 @@ public class AnthillFeature extends Feature<NoneFeatureConfiguration> {
 
 	@Override
 	public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-		if (ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN)) {
-			return false;
-		}
 		WorldGenLevel level = ctx.level();
 		RandomSource r = ctx.random();
 		BlockPos origin = ctx.origin();

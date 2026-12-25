@@ -5394,7 +5394,7 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 `SentryLend.watch` finds them without the suit, clears the flight and floats them down.
 
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
-last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
+last, 84 ticks). Never the wolf's shake (event 8): that is the wet one, drops and all. Vanilla wolf armour stays on underneath. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
 standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
 - Off again it **climbs off by itself** (user: "build arm off of the dog and then pick itself off of the dog ... the suit pieces come off the dog and
@@ -5405,6 +5405,9 @@ standing suit, `WolfArmorClient` for the emitters and their bolts. Every other p
   Dogs only (its pieces are the dog's plates); every other pet still gives the suit back plate by plate, or in parts with Micro-Repeaters.
   `DogClimbRig` is the sums (50 pieces; each is a few dog plates on one face and a block of the suit on the other, turning over on the way, so
   nothing shows twice), `DogClimbClient` the drawing. Look at it without a client: `scratchpad/v01811/dogclimb/preview.sh`.
+  Where it happens comes from the animal: `PetClimbs.of(pet)` gives its `PetClimb.Points` (from `PetBody`; the poses are the dog's, moved by the
+  difference), `DogClimbRig.Outfit` its plates by part and index. Only the dog is on (`PetClimbs.ready`); another animal needs its layer to call
+  `DogClimbClient.onPet` while `climbing(suit)`, then a look at it in game, then its name in `ready`.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
