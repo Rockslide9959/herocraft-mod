@@ -1,0 +1,368 @@
+// v0.18.11 Space Suit with powers: picture harness (self-driving, self-closing, 9 min limit). TEMP: kept as scratchpad/SpaceSuitPowersHarness.v01811.java.txt.
+// To use: copy to src/client/java/com/projecthero/mod/client/SpaceSuitPowersHarness.java, add it to the client entrypoints in
+// fabric.mod.json, write run/space_suit_powers.flag = "<out dir>", run `node scratchpad/low_graphics_options.js run/options.txt`, then
+// ./gradlew runClient. Remove all of it from src before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.gear.GearItems;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+import com.projecthero.mod.kryptonian.Kryptonian;
+import com.projecthero.mod.space.SpaceItems;
+import com.projecthero.mod.space.gear.SpaceGear;
+import com.projecthero.mod.space.mars.fighters.GladiatorGear;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped). */
+public final class SpaceSuitPowersHarness implements ClientModInitializer {
+	private static final Minecraft MC = Minecraft.getInstance();
+	private static File out;
+	private static volatile String filming;
+	private static volatile int ticks;
+	private static int frame;
+	private static Vec3 c;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("space_suit_powers.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim().split("\\R")[0].trim());
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		out.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			ticks++;
+			String f = filming;
+			if (f != null && mc.level != null && ticks % 2 == 0) {
+				File dir = new File(out, "film_" + f);
+				dir.mkdirs();
+				Screenshot.grab(dir, String.format("f%04d.png", frame++), mc.getMainRenderTarget(), m -> {
+				});
+			}
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(540_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			log("watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "pa-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+		Thread th = new Thread(() -> {
+			try {
+				play();
+				log("done");
+			} catch (Throwable e) {
+				log("FAILED " + e);
+				e.printStackTrace();
+			}
+			filming = null;
+			sleep(1500);
+			Runtime.getRuntime().halt(0);
+		}, "pa-film");
+		th.setDaemon(true);
+		th.start();
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void ticks(int n) {
+		int end = ticks + n;
+		while (ticks < end) {
+			sleep(5);
+		}
+	}
+
+	private static void until(String what, int max, BooleanSupplier s) {
+		int end = ticks + max;
+		while (!s.getAsBoolean()) {
+			if (ticks > end) {
+				throw new IllegalStateException("never: " + what);
+			}
+			sleep(5);
+		}
+	}
+
+	private static void client(Runnable r) {
+		MC.submit(r).join();
+	}
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer s = MC.getSingleplayerServer();
+		s.submit(() -> fn.accept(s.getPlayerList().getPlayer(MC.player.getUUID()))).join();
+	}
+
+	private static void shot(String name) {
+		ticks(3);
+		client(() -> MC.getToasts().clear());
+		ticks(1);
+		client(() -> Screenshot.grab(out, name + ".png", MC.getMainRenderTarget(), m -> {
+		}));
+		ticks(3);
+	}
+
+	/** Draws the item tooltips side by side, over the world, the way hovering them in an inventory shows them. */
+	private static final class TooltipScreen extends Screen {
+		private final List<ItemStack> stacks;
+
+		TooltipScreen(List<ItemStack> stacks) {
+			super(Component.literal("tooltips"));
+			this.stacks = stacks;
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mx, int my, float pt) {
+			super.render(g, mx, my, pt);
+			int n = stacks.size();
+			for (int i = 0; i < n; i++) {
+				int x = 4 + i * (width / n);
+				g.renderItem(stacks.get(i), x + 4, 12);
+				g.renderTooltip(font, stacks.get(i), x - 8, 46);
+			}
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+	}
+
+	private static int[] findGuideLine(String phrase) {
+		List<HeroPackGuide.Chapter> all = HeroPackGuide.chapters();
+		for (int ch = 0; ch < all.size(); ch++) {
+			List<Component> lines = all.get(ch).lines();
+			for (int i = 0; i < lines.size(); i++) {
+				if (lines.get(i).getString().contains(phrase)) {
+					return new int[] { ch, i };
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void guide(String name, String phrase) {
+		client(() -> {
+			int[] at = findGuideLine(phrase);
+			log("guide " + name + " at " + (at == null ? "none" : at[0] + ":" + at[1]));
+			if (at == null) {
+				return;
+			}
+			try {
+				HeroPackGuideScreen s = new HeroPackGuideScreen();
+				MC.setScreen(s);
+				java.lang.reflect.Method m = HeroPackGuideScreen.class.getDeclaredMethod("openChapter", int.class, int.class);
+				m.setAccessible(true);
+				m.invoke(s, at[0], Math.max(0, at[1] - 1));
+			} catch (ReflectiveOperationException e) {
+				log("guide error " + e);
+			}
+		});
+		ticks(30);
+		shot("guide_" + name);
+		client(() -> MC.setScreen(null));
+		ticks(3);
+	}
+
+	private static void play() {
+		until("title", 4000, () -> MC.getOverlay() == null && MC.screen instanceof TitleScreen && ticks > 60);
+		client(() -> {
+			MC.getWindow().setWindowed(1280, 960);
+			String world = "PWRLESS88_" + System.currentTimeMillis() % 100000;
+			GameRules rules = new GameRules();
+			LevelSettings s = new LevelSettings(world, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+			MC.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(5175L, false, false),
+					ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), MC.screen);
+		});
+		until("world", 4000, () -> MC.level != null && MC.player != null && MC.screen == null);
+		ticks(40);
+		client(() -> {
+			MC.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			MC.options.fov().set(70);
+			MC.options.guiScale().set(3);
+			MC.resizeDisplay();
+			MC.options.hideGui = false;
+			MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+		});
+		server(p -> {
+			ServerLevel l = p.serverLevel();
+			GameRules g = l.getGameRules();
+			g.getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+			g.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+			g.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+			l.setDayTime(6000);
+			try {
+				g.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, p.server);
+			} catch (Throwable ignored) {
+			}
+			int x = p.getBlockX(), z = p.getBlockZ();
+			c = new Vec3(x + 0.5, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z + 0.5);
+			for (int dx = -4; dx <= 4; dx++) {
+				for (int dy = 0; dy < 5; dy++) {
+					l.setBlockAndUpdate(BlockPos.containing(c.x + dx, c.y + dy, c.z + 6), Blocks.SMOOTH_STONE.defaultBlockState());
+				}
+			}
+			p.connection.teleport(c.x, c.y, c.z, 180, 0); // facing -z, the wall behind the front camera
+			p.getInventory().clearContent();
+		});
+		ticks(60);
+		client(() -> MC.gui.getChat().clearMessages(true));
+
+		// ---- 1. each power, normal and changed
+		pose("0_no_power", 5, p -> { });
+		pose("kryptonian", 20, Kryptonian::grant);
+		pose("saiyan_ssj", 100, p -> { com.projecthero.mod.saiyan.Saiyan.grant(p); com.projecthero.mod.saiyan.SaiyanForms.unlockAll(p, true); com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSJ); });
+		pose("saiyan_ssj4", 100, p -> { com.projecthero.mod.saiyan.Saiyan.grant(p); com.projecthero.mod.saiyan.SaiyanForms.unlockAll(p, true); com.projecthero.mod.saiyan.SaiyanForms.set(p, com.projecthero.mod.saiyan.SaiyanForm.SSJ4); });
+		pose("vision", 20, com.projecthero.mod.vision.Vision::grant);
+		pose("adam_warlock", 20, com.projecthero.mod.adamwarlock.AdamWarlock::grant);
+		pose("silver_surfer", 20, com.projecthero.mod.silversurfer.SilverSurfer::grant);
+		pose("undead_lost_arm", 20, p -> { com.projecthero.mod.undead.Undead.grant(p); com.projecthero.mod.undead.Undead.breakPart(p, com.projecthero.mod.undead.data.UndeadState.RIGHT_ARM, 0); });
+		pose("max_steel", 260, p -> { com.projecthero.mod.maxsteel.MaxSteel.bond(p); com.projecthero.mod.maxsteel.MaxSteelTransform.beginSuitUp(p, false); });
+		pose("moon_knight_normal", 20, p -> com.projecthero.mod.moonknight.MoonKnight.grant(p, false));
+		pose("moon_knight", 60, p -> { com.projecthero.mod.moonknight.MoonKnight.grant(p, false); com.projecthero.mod.moonknight.MoonKnight.setTransformedForTesting(p, true); });
+		pose("all_might", 100, p -> { com.projecthero.mod.allmight.AllMight.grant(p); com.projecthero.mod.allmight.AllMight.toggleForm(p); });
+		pose("nova_normal", 20, com.projecthero.mod.nova.Nova::grant);
+		pose("nova_suited", 120, p -> { com.projecthero.mod.nova.Nova.grant(p); com.projecthero.mod.nova.Nova.suitUp(p); });
+		pose("ladybug", 200, p -> { com.projecthero.mod.miraculous.Miraculous.grant(p, com.projecthero.mod.miraculous.Kwami.TIKKI); com.projecthero.mod.miraculous.Miraculous.transform(p); });
+		pose("shazam", 120, p -> { com.projecthero.mod.shazam.Shazam.grant(p); com.projecthero.mod.shazam.Shazam.speak(p); });
+		pose("ghost_rider", 200, p -> { com.projecthero.mod.ghostrider.GhostRider.grant(p); com.projecthero.mod.ghostrider.GhostRider.transform(p); });
+		pose("hulk", 160, p -> { com.projecthero.mod.hulk.Hulk.grant(p); com.projecthero.mod.hulk.Hulk.transform(p, false); });
+		pose("omnitrix_alien", 200, p -> { com.projecthero.mod.omnitrix.Omnitrix.grant(p); com.projecthero.mod.omnitrix.Omnitrix.transform(p); });
+
+		// ---- 2. the Guidebook pages
+		server(com.projecthero.mod.hero.HeroTiers::wipeAll);
+		client(() -> MC.options.guiScale().set(2));
+		client(MC::resizeDisplay);
+		ticks(3);
+		guide("space_suit", "Four pieces: the Space Helmet");
+		guide("no_powers", "If you can't breathe in space");
+		client(() -> MC.options.guiScale().set(3));
+		client(MC::resizeDisplay);
+		server(Kryptonian::grant);
+		ticks(110);
+		for (var it : List.of(SpaceItems.SPACE_HELMET, com.projecthero.mod.space.suit.SpaceSuit.CHESTPLATE)) {
+			ItemStack st = new ItemStack(it);
+			client(() -> MC.setScreen(new TooltipScreen(List.of(st))));
+			ticks(6);
+			shot("tooltip_" + st.getItem());
+		}
+		client(() -> MC.setScreen(null));
+
+		// ---- 3. space: the HUD, the air and the jets, changed (Nova) and not (Kryptonian)
+		server(p -> {
+			ServerLevel sp = p.server.getLevel(com.projecthero.mod.space.SpaceDimensions.SPACE);
+			com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+			com.projecthero.mod.maxsteel.MaxSteel.bond(p);
+			dress(p);
+			p.teleportTo(sp, 0.5, 200, 0.5, 180, 0);
+		});
+		ticks(120);
+		until("space", 1000, () -> MC.screen == null && MC.level != null && MC.level.dimension() == com.projecthero.mod.space.SpaceDimensions.SPACE);
+		ticks(60);
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		client(() -> MC.options.keyJump.setDown(true));
+		ticks(12);
+		shot("space_jets_maxsteel_human");
+		client(() -> MC.options.keyJump.setDown(false));
+		client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+		shot("space_first_person");
+		server(p -> { com.projecthero.mod.maxsteel.MaxSteelTransform.beginSuitUp(p, false); });
+		ticks(300);
+		server(p -> report("space, Max Steel suited", p));
+		client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		shot("space_maxsteel_suited");
+		log("filmed");
+	}
+
+	private static void dress(ServerPlayer p) {
+		p.getInventory().clearContent();
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SpaceItems.SPACE_HELMET));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(com.projecthero.mod.space.suit.SpaceSuit.CHESTPLATE));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(com.projecthero.mod.space.suit.SpaceSuit.LEGGINGS));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(com.projecthero.mod.space.suit.SpaceSuit.BOOTS));
+	}
+
+	private static void report(String n, ServerPlayer p) {
+		log(n + ": full=" + com.projecthero.mod.space.suit.SpaceSuit.full(p) + " covered="
+				+ com.projecthero.mod.armor.TransformArmourLock.coversSpaceSuit(p) + " air=" + com.projecthero.mod.space.suit.SpaceSuit.air(p)
+				+ " armour=" + p.getArmorValue() + " health=" + p.getHealth() + " slots=" + java.util.stream.StreamSupport.stream(p.getArmorSlots().spliterator(), false).toList());
+	}
+
+	/** Wipes every power, puts the suit on, does {@code change}, waits, then shoots front, back and the first-person hand. */
+	private static void pose(String name, int wait, Consumer<ServerPlayer> change) {
+		try {
+			server(p -> {
+				com.projecthero.mod.hero.HeroTiers.wipeAll(p);
+				p.removeAllEffects();
+				p.setHealth(p.getMaxHealth());
+				p.connection.teleport(c.x, c.y, c.z, 180, 0);
+				dress(p);
+			});
+			ticks(10);
+			server(change);
+			ticks(wait);
+			server(p -> { p.connection.teleport(c.x, c.y, c.z, 180, 0); report(name, p); });
+			client(() -> { MC.setScreen(null); MC.gui.getChat().clearMessages(true); MC.options.setCameraType(CameraType.THIRD_PERSON_FRONT); });
+			ticks(6);
+			shot(name + "_front");
+			client(() -> MC.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			shot(name + "_back");
+			client(() -> MC.options.setCameraType(CameraType.FIRST_PERSON));
+			shot(name + "_hand");
+		} catch (RuntimeException e) {
+			log(name + " FAILED " + e);
+			e.printStackTrace();
+		}
+	}
+}

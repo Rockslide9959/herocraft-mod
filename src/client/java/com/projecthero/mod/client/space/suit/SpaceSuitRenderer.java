@@ -2,7 +2,10 @@ package com.projecthero.mod.client.space.suit;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.armor.TransformArmourLock;
 import com.projecthero.mod.space.suit.SpaceSuit;
+import com.projecthero.mod.undead.Undead;
+import com.projecthero.mod.undead.data.UndeadState;
 
 import net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer;
 
@@ -39,14 +42,25 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, ItemStack stack, LivingEntity entity, EquipmentSlot slot, int light,
 			HumanoidModel<LivingEntity> m) {
+		if (entity instanceof Player p && TransformArmourLock.coversSpaceSuit(p)) {
+			return; // v0.18.11: the form's own costume or body shows instead
+		}
 		boolean foil = stack.hasFoil();
 		switch (slot) {
-			case HEAD -> part(pose, buffers, m.head, "head", light, foil, false);
+			case HEAD -> {
+				if (!lost(entity, UndeadState.HEAD)) {
+					part(pose, buffers, m.head, "head", light, foil, false);
+				}
+			}
 			case CHEST -> {
 				String slim = slim(entity) ? "_slim" : "";
 				part(pose, buffers, m.body, "body", light, foil, entity instanceof Player p && (SpaceSuit.thrust(p) & (SpaceSuit.UP | SpaceSuit.MOVE)) != 0);
-				part(pose, buffers, m.rightArm, "right_arm" + slim, light, foil, false);
-				part(pose, buffers, m.leftArm, "left_arm" + slim, light, foil, false);
+				if (!lost(entity, UndeadState.RIGHT_ARM)) {
+					part(pose, buffers, m.rightArm, "right_arm" + slim, light, foil, false);
+				}
+				if (!lost(entity, UndeadState.LEFT_ARM)) {
+					part(pose, buffers, m.leftArm, "left_arm" + slim, light, foil, false);
+				}
 			}
 			case LEGS -> {
 				part(pose, buffers, m.rightLeg, "right_leg", light, foil, false);
@@ -59,6 +73,17 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 			default -> {
 			}
 		}
+	}
+
+	/** v0.18.11: the Undead's head or arm is off, so nothing hangs in the air there (a lost torso, leg or foot drops its piece). */
+	private static boolean lost(LivingEntity e, int part) {
+		UndeadState s = e instanceof Player p ? Undead.peek(p) : null;
+		return s != null && s.hasPower && s.broken(part);
+	}
+
+	/** The chestpiece is on and drawn (its air pack is on the back, its sleeves on the arms). */
+	public static boolean chestShows(Player p) {
+		return SpaceSuit.chest(p) && !TransformArmourLock.coversSpaceSuit(p);
 	}
 
 	private static boolean slim(LivingEntity e) {
@@ -82,12 +107,12 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 
 	/** The wearer's second skin layer goes under the pieces that cover it. The hat layer stays: it is inside the helmet. */
 	public static void hideOverlays(Player p, PlayerModel<?> m) {
-		if (SpaceSuit.chest(p)) {
+		if (chestShows(p)) {
 			m.jacket.visible = false;
 			m.leftSleeve.visible = false;
 			m.rightSleeve.visible = false;
 		}
-		if (p.getItemBySlot(EquipmentSlot.LEGS).is(SpaceSuit.LEGGINGS)) {
+		if (p.getItemBySlot(EquipmentSlot.LEGS).is(SpaceSuit.LEGGINGS) && !TransformArmourLock.coversSpaceSuit(p)) {
 			m.leftPants.visible = false;
 			m.rightPants.visible = false;
 		}
@@ -95,7 +120,7 @@ public final class SpaceSuitRenderer implements ArmorRenderer {
 
 	/** Your own sleeve and glove in first person. */
 	public static void renderHand(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, ModelPart arm, boolean right) {
-		if (SpaceSuit.chest(p)) {
+		if (chestShows(p)) {
 			part(pose, buffers, arm, (right ? "right_arm" : "left_arm") + (slim(p) ? "_slim" : ""), light, false, false);
 		}
 	}

@@ -29,10 +29,9 @@ import net.minecraft.world.item.ItemStack;
  * ... the armours are made for people without powers"). The mod's craftable armour sets are for players without powers:
  *
  * <ul>
- * <li><b>Blocked sets</b> ({@link #powerlessOnly}): Hero Alloy, Vibranium and Celestial (the gear tiers), the Space Suit (Space Helmet,
- * chestpiece, leggings, magnetic boots), Star Alloy and Crimsonite (the Mars gladiators' set). Picked by armour material, so every piece of
+ * <li><b>Blocked sets</b> ({@link #powerlessOnly}): Hero Alloy, Vibranium and Celestial (the gear tiers), Star Alloy and Crimsonite (the Mars gladiators' set). Picked by armour material, so every piece of
  * a set counts. Power Armour, hero suits (Iron Man, the Superman / Sentry / Undead suits and the rest), vanilla and other mods' armour
- * are not touched.</li>
+ * are not touched. v0.18.11 (user): nor is the Space Suit, which anyone can wear.</li>
  * <li><b>Who counts as powered</b> ({@link #powered}): the same rule as the Grimoire's "a player with any power" -- any Hero-Tier power
  * (Primary powers, the Miraculous, Quirks, the Omnitrix, Stands...), any experimental mutation, a bonded Symbiote
  * ({@link HeroTiers#hasAnyPower}), or the Falcon kit.</li>
@@ -64,7 +63,7 @@ public final class PowerlessArmour {
 	/** The armour materials made for players without powers. */
 	private static List<Holder<ArmorMaterial>> materials() {
 		return List.of(com.projecthero.mod.gear.GearMaterials.HERO_ALLOY, com.projecthero.mod.gear.GearMaterials.VIBRANIUM,
-				com.projecthero.mod.gear.GearMaterials.CELESTIAL, com.projecthero.mod.space.SpaceItems.SPACE_SUIT,
+				com.projecthero.mod.gear.GearMaterials.CELESTIAL,
 				com.projecthero.mod.space.gear.SpaceGear.STAR_ALLOY, com.projecthero.mod.space.mars.fighters.GladiatorGear.MATERIAL);
 	}
 

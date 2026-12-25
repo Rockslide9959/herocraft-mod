@@ -397,6 +397,7 @@
       "com.projecthero.mod.gametest.SaiyanOutfitGameTests",
       "com.projecthero.mod.gametest.TransformArmourLockGameTests",
       "com.projecthero.mod.gametest.PowerlessArmourGameTests",
+      "com.projecthero.mod.gametest.SpaceSuitPowersGameTests",
       "com.projecthero.mod.gametest.PotaraGameTests",
       "com.projecthero.mod.gametest.PotaraSuitGameTests",
       "com.projecthero.mod.gametest.SaiyanSignatureGameTests",
