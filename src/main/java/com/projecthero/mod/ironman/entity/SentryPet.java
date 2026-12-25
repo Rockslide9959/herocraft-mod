@@ -145,7 +145,7 @@ final class SentryPet {
 	}
 
 	private void fly(ServerLevel level, ServerPlayer owner, LivingEntity pet, int t) {
-		if (owner == null || t > SentryLend.REACH_TICKS || suit.distanceTo(pet) > SentryLend.RANGE * 2) {
+		if (owner == null || suit.tripShutIn() || suit.distanceTo(pet) > SentryLend.RANGE * 2) {
 			if (owner != null) {
 				SentryLend.say(owner, ChatFormatting.RED, "cant_reach", pet.getDisplayName());
 			}
@@ -155,13 +155,8 @@ final class SentryPet {
 		if (spot == null || !suit.noPhysics && t % 5 == 0) {
 			spot = beside(level, pet);
 		}
-		double hd = spot.subtract(suit.position()).horizontalDistance();
-		if (hd > 1.6 && !suit.noPhysics) {
-			suit.flyTowards(spot.add(0, Math.min(3.0, 0.4 + hd * 0.15), 0), Math.min(1.3, 0.3 + hd * 0.1));
-			if (t % 60 == 59 && suit.horizontalCollision) {
-				suit.moveTo(spot.x, spot.y + 1.0, spot.z, suit.getYRot(), 0f);
-			}
-			return;
+		if (!suit.noPhysics && !suit.travel(pet, spot)) {
+			return; // v0.18.11: round what is in the way; no way in: it waits outside
 		}
 		suit.noPhysics = true; // the last steps: down beside it
 		hold(pet);
