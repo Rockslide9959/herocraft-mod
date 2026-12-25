@@ -1,0 +1,199 @@
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.*;
+import com.projecthero.mod.ironman.*;
+import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.fabricator.*;
+import com.projecthero.mod.ironman.item.*;
+import com.projecthero.mod.ironman.suit.*;
+import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
+import com.projecthero.mod.ironman.suit.flight.SuitFlight;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * TEMP-HARNESS (not shipped): films, the real C key and the safety cases in a real client. run/sflight.flag = "films SEED scene,scene,..." with
+ * scenes far cave wait boots hud whole safety crash1 crash2. Frames in run/screenshots/sf/<scene>_NNNN.png.
+ */
+public final class SuitFlightHarness implements ClientModInitializer {
+	public static volatile double[] camPose, camAbs;
+	static final File OUT = new File(".");
+	static long seed; static Set<String> scenes = new LinkedHashSet<>(); static boolean made; static int wait;
+	static final Object TICK = new Object(); static volatile long ticks; static volatile String rec; static int frame;
+	static volatile FakePlayer fake; static volatile Vec3[] now; static final ArrayDeque<Vec3> PATH = new ArrayDeque<>(); static volatile boolean chase; static int lead = -1; static double[] smooth; static volatile double back = 7, up = 1.6;
+	static BlockPos home;
+
+	@Override public void onInitializeClient() {
+		Path f = Path.of("sflight.flag"); if (!Files.exists(f)) return;
+		try { String[] a = Files.readString(f).trim().split("\\s+"); if (!a[0].equals("films")) return; seed = Long.parseLong(a[1]); scenes.addAll(List.of(a[2].split(","))); } catch (Exception e) { throw new RuntimeException(e); }
+		new File("screenshots/sf").mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(SuitFlightHarness::client);
+		ServerTickEvents.END_SERVER_TICK.register(SuitFlightHarness::server);
+		Thread w = new Thread(() -> { try { Thread.sleep(840_000L); } catch (InterruptedException e) { return; } say("watchdog"); Runtime.getRuntime().halt(3); }); w.setDaemon(true); w.start();
+		Thread s = new Thread(() -> { try { script(); say("DONE"); } catch (Throwable e) { e.printStackTrace(); } Runtime.getRuntime().halt(0); }, "sf-script"); s.setDaemon(true); s.start();
+	}
+	static void say(String s) { System.out.println("[SF] " + s); }
+
+	// ------------------------------------------------------------ plumbing
+	static void client(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null && !made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++wait > 40) {
+			made = true; String name = "SFT_film_" + seed;
+			if (scenes.contains("crash2")) { mc.createWorldOpenFlows().openWorld(name, () -> { }); }
+			else { var gr = new GameRules(); gr.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null); gr.getRule(GameRules.RULE_DAYLIGHT).set(false, null); gr.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+				var set = new LevelSettings(name, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, gr, WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(name, set, new WorldOptions(seed, true, false), r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen); }
+		}
+		if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
+		if (rec != null && mc.level != null) Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), mc.getMainRenderTarget(), m -> { });
+		synchronized (TICK) { ticks++; TICK.notifyAll(); }
+	}
+	static void server(MinecraftServer s) {
+		ServerPlayer p = fake != null ? fake : s.getPlayerList().getPlayers().isEmpty() ? null : s.getPlayerList().getPlayers().get(0);
+		if (fake != null) { fake.setOnGround(true); MicroRepeaterCall.tick(fake); }
+		SuitFlight f = p == null ? null : MicroRepeaterCall.flight(p);
+		if (f == null) { now = null; return; }
+		Vec3[] n = new Vec3[Part.values().length]; for (Part q : Part.values()) n[q.ordinal()] = f.landed(q) ? null : f.pos(q);
+		now = n;
+		if (lead < 0 || n[lead] == null || ticks % 60 == 0) { double best = -1; for (int i = 0; i < n.length; i++) if (n[i] != null && n[i].distanceTo(p.position()) > best) { best = n[i].distanceTo(p.position()); lead = i; } }
+		if (n[lead] != null) synchronized (PATH) { PATH.addLast(n[lead]); while (PATH.size() > 60) PATH.removeFirst(); }
+		if (fake != null && chase && !s.getPlayerList().getPlayers().isEmpty() && n[lead] != null) { ServerPlayer v = s.getPlayerList().getPlayers().get(0); if (v.position().distanceTo(n[lead]) > 12) v.teleportTo(v.serverLevel(), n[lead].x, n[lead].y + 8, n[lead].z, 0, 0); }
+	}
+	/** Called by the camera mixin every frame. */
+	public static void frame(float partial) {
+		if (!chase) return;
+		Vec3 at = null, look = null;
+		synchronized (PATH) { if (PATH.isEmpty()) return; look = PATH.peekLast(); double d = 0; Vec3 q = look; for (Iterator<Vec3> it = PATH.descendingIterator(); it.hasNext(); ) { Vec3 v = it.next(); d += v.distanceTo(q); q = v; at = v; if (d > back) break; } }
+		at = at.add(0, up, 0);
+		if (smooth == null) smooth = new double[] { at.x, at.y, at.z, look.x, look.y, look.z };
+		double k = 0.16; double[] w = { at.x, at.y, at.z, look.x, look.y, look.z }; for (int i = 0; i < 6; i++) smooth[i] += (w[i] - smooth[i]) * k;
+		aim(smooth[0], smooth[1], smooth[2], smooth[3], smooth[4], smooth[5]);
+	}
+	static void aim(double x, double y, double z, double lx, double ly, double lz) { double dx = lx - x, dy = ly - y, dz = lz - z; camAbs = new double[] { x, y, z, Math.toDegrees(Math.atan2(-dx, dz)), -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) }; }
+	static void chase(double b, double u) { synchronized (PATH) { PATH.clear(); } smooth = null; lead = -1; back = b; up = u; chase = true; }
+	static void rest() { chase = false; camAbs = null; camPose = null; }
+	static void ticks(int n) throws InterruptedException { long to = ticks + n; synchronized (TICK) { while (ticks < to) TICK.wait(5000); } }
+	static boolean until(int most, BooleanSupplier c) throws InterruptedException { for (int i = 0; i < most; i++) { if (c.getAsBoolean()) return true; ticks(1); } return false; }
+	static <T> T sv(Function<ServerPlayer, T> f) throws Exception { MinecraftServer s = Minecraft.getInstance().getSingleplayerServer(); CompletableFuture<T> c = new CompletableFuture<>(); s.execute(() -> { try { c.complete(f.apply(s.getPlayerList().getPlayers().get(0))); } catch (Throwable e) { c.completeExceptionally(e); } }); return c.get(120, TimeUnit.SECONDS); }
+	static void cl(Consumer<Minecraft> f) throws Exception { Minecraft mc = Minecraft.getInstance(); CompletableFuture<Void> c = new CompletableFuture<>(); mc.execute(() -> { try { f.accept(mc); c.complete(null); } catch (Throwable e) { c.completeExceptionally(e); } }); c.get(60, TimeUnit.SECONDS); }
+	/** The real key, through the game's own keyboard handler. */
+	static void key(int code, int held) throws Exception { cl(mc -> mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, GLFW.glfwGetKeyScancode(code), 1, 0)); ticks(held); cl(mc -> mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, GLFW.glfwGetKeyScancode(code), 0, 0)); }
+	static void record(String n) { frame = 0; rec = n; }
+	static void view(boolean third, boolean hideGui) throws Exception { cl(mc -> { mc.options.setCameraType(third ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON); mc.options.hideGui = hideGui; }); }
+
+	// ------------------------------------------------------------ the world
+	static BlockPos ground(ServerLevel l, int x, int z) { l.getChunk(x >> 4, z >> 4); return new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z); }
+	static BlockPos dry(ServerLevel l, int x, int z) { for (int i = 0; i < 300; i++) { BlockPos g = ground(l, x + (i % 17) * 5, z + (i / 17) * 5); if (l.getFluidState(g.below()).isEmpty() && l.getBlockState(g.below()).isSolidRender(l, g.below())) return g; } return ground(l, x, z); }
+	static void rack(ServerPlayer owner, ServerLevel l, BlockPos b, String suit) {
+		for (int x = -1; x <= 1; x++) for (int z = -2; z <= 1; z++) for (int y = 0; y < 4; y++) l.setBlock(b.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+		for (int x = -1; x <= 1; x++) for (int z = -2; z <= 1; z++) l.setBlock(b.offset(x, -1, z), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+		l.setBlock(b, IronManBlocks.IRON_MAN_SUIT_PLATFORM.defaultBlockState().setValue(IronManSuitPlatformBlock.FACING, Direction.NORTH), 3);
+		var be = (IronManSuitPlatformBlockEntity) l.getBlockEntity(b); be.bindTo(owner.getUUID());
+		for (var ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) { ItemStack k = new ItemStack(IronManItems.armor(suit, ty)); IronManEnergy.stampStack(k, IronManEnergy.capacity(suit), IronManEnergy.maxIntegrity(suit)); be.store(k); }
+	}
+	static void tony(ServerPlayer p) { TonyStark.grant(p); TonyStark.unlockTech(p, 99); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS)); }
+	static void strip(ServerPlayer p) { for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor()) p.setItemSlot(e, ItemStack.EMPTY); p.getInventory().clearContent(); if (IronManFlight.isFlying(p)) IronManFlight.setFlying(p, false); p.setHealth(p.getMaxHealth()); }
+	static int items(ServerPlayer p) { int n = 0; for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && p.getItemBySlot(e).getItem() instanceof IronManArmorItem) n++; for (ItemStack k : p.getInventory().items) if (k.getItem() instanceof IronManArmorItem) n++; for (ItemStack k : MicroRepeaterCall.inFlight(p)) if (!k.isEmpty()) n++;
+		for (ServerLevel l : p.getServer().getAllLevels()) for (Entity e : l.getAllEntities()) { if (e instanceof net.minecraft.world.entity.item.ItemEntity i && i.getItem().getItem() instanceof IronManArmorItem) n++; if (e instanceof IronManSentryEntity s) n += s.pieceCount(); }
+		if (home != null) for (ServerLevel l : p.getServer().getAllLevels()) if (l.dimension() == Level.OVERWORLD) { l.getChunk(home); if (l.getBlockEntity(home) instanceof IronManSuitPlatformBlockEntity be) for (ItemStack k : be.pieces()) if (!k.isEmpty()) n++; } return n; }
+	static void dig(ServerLevel l, BlockPos b, int h) { for (int y = 0; y < h; y++) l.setBlock(b.above(y), Blocks.AIR.defaultBlockState(), 3); if (l.getBlockState(b.below()).getCollisionShape(l, b.below()).isEmpty()) l.setBlock(b.below(), Blocks.COBBLESTONE.defaultBlockState(), 3); for (Direction d : Direction.values()) for (int y = 0; y < h; y++) { BlockPos q = b.above(y).relative(d); if (!l.getFluidState(q).isEmpty()) l.setBlock(q, Blocks.STONE.defaultBlockState(), 3); } }
+	static BlockPos tunnel(ServerLevel l, BlockPos g) { Direction d = Direction.EAST; BlockPos b = g; for (int i = 0; i < 22; i++) { if (i == 11) d = d.getClockWise(); b = b.relative(d).below(); dig(l, b, 4); dig(l, b.relative(d.getClockWise()), 4); if (i % 5 == 0) l.setBlock(b.relative(d.getCounterClockWise()).above(1), Blocks.GLOWSTONE.defaultBlockState(), 3); } for (int i = 0; i < 14; i++) { if (i == 7) d = d.getCounterClockWise(); b = b.relative(d); dig(l, b, 3); if (i % 5 == 0) l.setBlock(b.relative(d.getCounterClockWise()).above(1), Blocks.GLOWSTONE.defaultBlockState(), 3); } for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) dig(l, b.offset(x, 0, z), 4); l.setBlock(b.offset(3, 3, 3), Blocks.GLOWSTONE.defaultBlockState(), 3); l.setBlock(b.offset(-3, 3, -3), Blocks.GLOWSTONE.defaultBlockState(), 3); return b; }
+	static BlockPos house(ServerLevel l, BlockPos g) { BlockState w = Blocks.STONE_BRICKS.defaultBlockState(); for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) l.setBlock(g.offset(x, y, z), Math.abs(x) == 3 || Math.abs(z) == 3 || y == -1 || y == 4 ? w : Blocks.AIR.defaultBlockState(), 3); for (int x = -4; x <= 4; x++) for (int z = 4; z <= 14; z++) for (int y = 0; y <= 6; y++) l.setBlock(g.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3); return g; }
+	static void go(BlockPos b, float yaw) throws Exception { sv(p -> { p.teleportTo(p.serverLevel(), b.getX() + 0.5, b.getY(), b.getZ() + 0.5, yaw, 0); p.fallDistance = 0; return null; }); ticks(60); }
+	static MicroRepeaterCall.State st() { var p = Minecraft.getInstance().player; return p == null ? null : MicroRepeaterCall.state(p); }
+	/** Press C for real; with a list on the screen the first card is picked the way a click does. */
+	static void pressC() throws Exception { key(GLFW.GLFW_KEY_C, 2); ticks(8); String[] s = new String[1]; cl(mc -> { s[0] = String.valueOf(mc.screen); }); say("C pressed, screen " + s[0] + ", call " + (st() != null)); }
+
+	static void script() throws Exception {
+		while (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) Thread.sleep(200);
+		ticks(60);
+		cl(mc -> GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480));
+		sv(p -> { p.serverLevel().setDayTime(4000); tony(p); p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); return null; });
+		for (String s : scenes) { say("== " + s); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
+	}
+
+	static void far() throws Exception {
+		BlockPos[] at = new BlockPos[2];
+		sv(p -> { ServerLevel l = p.serverLevel(); at[0] = dry(l, 300, 300); at[1] = dry(l, 300 + 620, 300 + 260); FakePlayer f = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, 1), "sf")); f.setGameMode(GameType.SURVIVAL); tony(f); f.moveTo(at[0].getX() + 0.5, at[0].getY(), at[0].getZ() + 0.5, 0, 0); rack(f, l, at[1], "mark_vii"); p.setGameMode(GameType.SPECTATOR); fake = f; return null; });
+		go(at[1].above(6), 0); view(true, true); ticks(60);
+		sv(p -> { boolean ok = MicroRepeaterCall.start(fake, IronManSuits.byId("mark_vii"), (IronManSuitPlatformBlockEntity) p.serverLevel().getBlockEntity(at[1])); say("far call started " + ok + " " + at[0] + " <- " + at[1]); return null; });
+		aim(at[1].getX() + 5, at[1].getY() + 3, at[1].getZ() - 7, at[1].getX() + 0.5, at[1].getY() + 1.2, at[1].getZ() + 0.5); record("far");
+		ticks(26); chase(9, 2.2); boolean ok = until(900, () -> { SuitFlight f = MicroRepeaterCall.flight(fake); return f == null && now == null || f != null && f.near(3); }); ticks(20); rec = null; say("far there " + ok + " frames " + frame);
+		sv(p -> { MicroRepeaterCall.finishNow(fake); fake.discard(); fake = null; p.setGameMode(GameType.SURVIVAL); return null; });
+	}
+	static void cave() throws Exception {
+		BlockPos[] at = new BlockPos[2];
+		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); BlockPos g = dry(l, 300, 700); at[0] = tunnel(l, g); at[1] = dry(l, 250, 640); rack(p, l, at[1], "mark_6"); home = at[1]; return null; });
+		go(at[0], 90); view(true, true); pick("mark_6"); chase(5, 0.2); record("cave");
+		until(700, () -> st() == null || st().dock() >= 0); say("cave first part on after " + frame + " frames, " + report());
+		chase = false; Vec3 v = Vec3.atBottomCenterOf(at[0]); aim(v.x - 2.6, v.y + 1.9, v.z + 2.4, v.x, v.y + 1, v.z); until(260, () -> st() == null || st().allOn()); ticks(15); rec = null; say("cave done items " + sv(SuitFlightHarness::items));
+	}
+	static String report() throws Exception { return sv(p -> { SuitFlight f = MicroRepeaterCall.flight(p); return f == null ? "-" : f.report(); }); }
+	/** Call the way the player does: the C key; if several suits make it open its list, the server gets the pick the list sends. */
+	static void pick(String suit) throws Exception { pressC(); if (st() == null) { cl(mc -> mc.setScreen(null)); sv(p -> { IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM); return null; }); ticks(4); say("picked from the list: call " + (st() != null)); } }
+	static void waiting() throws Exception {
+		BlockPos[] at = new BlockPos[2];
+		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = house(l, dry(l, 420, 420)); at[1] = dry(l, 480, 470); rack(p, l, at[1], "mark_9"); home = at[1]; return null; });
+		go(at[0], 0); view(true, true); Vec3 v = Vec3.atBottomCenterOf(at[0]); aim(v.x + 6.5, v.y + 3.2, v.z + 11, v.x, v.y + 1.4, v.z + 3); pick("mark_9"); record("wait");
+		boolean w = until(500, () -> { try { return sv(p -> { SuitFlight f = MicroRepeaterCall.flight(p); return f != null && f.waiting(); }); } catch (Exception e) { return false; } }); say("waiting outside " + w + " " + report()); ticks(50);
+		view(false, false); camAbs = null; ticks(40); view(true, true); aim(v.x + 6.5, v.y + 3.2, v.z + 11, v.x, v.y + 1.4, v.z + 3);
+		sv(p -> { for (int x = 0; x <= 1; x++) for (int y = 0; y < 2; y++) p.serverLevel().destroyBlock(at[0].offset(x, y, 3), false); return null; });
+		until(300, () -> st() == null || st().dock() >= 0); aim(v.x + 2.3, v.y + 2.2, v.z - 2.3, v.x, v.y + 1, v.z); until(200, () -> st() == null || st().allOn()); ticks(12); rec = null; say("wait done items " + sv(SuitFlightHarness::items));
+	}
+	static void boots() throws Exception {
+		BlockPos[] at = new BlockPos[2];
+		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 600, 420); at[1] = dry(l, 640, 440); rack(p, l, at[1], "mark_6"); home = at[1]; return null; });
+		go(at[0], 0); view(true, true); camPose = new double[] { 1.6, 1.5, 2.9, 150, 12 };
+		sv(p -> { p.teleportTo(p.serverLevel(), at[0].getX() + 0.5, at[0].getY() + 70, at[0].getZ() + 0.5, 0f, 0f); return null; }); ticks(6); pressC(); if (st() == null) pick("mark_6"); record("boots");
+		String was = ""; for (int i = 0; i < 260 && st() != null && !st().allOn(); i++) { var s = st(); var me = Minecraft.getInstance().player; String is = "boots " + s.on(Part.RIGHT_BOOT) + s.on(Part.LEFT_BOOT) + " gauntlets R" + s.on(Part.RIGHT_GAUNTLET) + " L" + s.on(Part.LEFT_GAUNTLET) + " palm R" + MicroRepeaterCall.palmOn(me, true) + " L" + MicroRepeaterCall.palmOn(me, false) + " vy " + (Math.abs(me.getDeltaMovement().y) < 0.12 ? "hover" : "moving"); if (!is.equals(was)) say("frame " + frame + " " + (was = is)); ticks(1); }
+		ticks(10); rec = null; say("boots done items " + sv(SuitFlightHarness::items) + " height left " + (Minecraft.getInstance().player.getY() - at[0].getY()));
+	}
+	static void hud() throws Exception {
+		BlockPos[] at = new BlockPos[2];
+		for (int scale = 1; scale <= 4; scale++) { int sc = scale;
+			sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 700, 700); at[1] = dry(l, 780, 760); rack(p, l, at[1], "mark_vii"); home = at[1]; return null; });
+			cl(mc -> { mc.options.guiScale().set(sc); mc.resizeDisplay(); }); go(at[0], 180); view(false, false); pick("mark_vii"); record("hud" + sc); until(400, () -> st() == null || st().allOn()); ticks(4); rec = null; }
+		cl(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
+	}
+	static void whole() throws Exception {
+		BlockPos[] at = new BlockPos[2]; String suit = "mark_11"; String id = EraThree.SENTINEL;
+		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, ItemStack.EMPTY); at[0] = dry(l, 900, 420); at[1] = dry(l, 980, 480); p.teleportTo(l, at[1].getX() + 0.5, at[1].getY(), at[1].getZ() + 0.5, 0, 0);
+			ArmorItem.Type[] ty = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }; EquipmentSlot[] sl = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }; for (int i = 0; i < 4; i++) p.setItemSlot(sl[i], new ItemStack(IronManItems.armor(id, ty[i]))); TonyStark.setActiveSuit(p, id); IronManEnergy.setIntegrity(p, id, IronManEnergy.maxIntegrity(id)); IronManEnergy.setEnergy(p, id, IronManEnergy.capacity(id)); return null; });
+		ticks(30); IronManSentryEntity[] e = new IronManSentryEntity[1]; sv(p -> { e[0] = IronManSentryEntity.deploy(p); e[0].finishEjectForTests(); home = null; return null; }); ticks(20);
+		go(at[0], 0); say("before the call: worn " + sv(p -> IronManArmor.wearingAnyIronMan(p)) + " items " + sv(SuitFlightHarness::items)); view(false, false); pressC(); record("whole"); ticks(70); view(true, true); camPose = new double[] { 4.5, 2.2, 4.5, 135, 12 };
+		boolean on = until(700, () -> { try { return sv(p -> IronManArmor.wearingFullSuit(p, id) && !IronManSuitUpManager.inTransition(p)); } catch (Exception x) { return false; } }); ticks(20); rec = null; say("whole suit worn " + on + " items " + sv(SuitFlightHarness::items)); sv(p -> { tony(p); return null; });
+	}
+
+	// ------------------------------------------------------------ nothing is ever lost
+	static BlockPos set(int x, int z) throws Exception { BlockPos[] at = new BlockPos[2]; sv(p -> { ServerLevel l = p.serverLevel(); for (Entity e : l.getAllEntities()) if (e instanceof IronManSentryEntity || e instanceof net.minecraft.world.entity.item.ItemEntity) e.discard(); strip(p); at[0] = dry(l, x, z); at[1] = dry(l, x + 260, z + 40); rack(p, l, at[1], "mark_vii"); home = at[1]; return null; }); go(at[0], 0); return at[0]; }
+	static void safety() throws Exception {
+		set(500, 900); pick("mark_vii"); ticks(60); say("death: mid-flight items " + sv(SuitFlightHarness::items) + " flying " + (now != null)); sv(p -> { p.kill(); return null; }); ticks(20); cl(mc -> { mc.player.respawn(); mc.setScreen(null); }); ticks(60); say("RESULT death items " + sv(SuitFlightHarness::items) + " call left " + sv(p -> MicroRepeaterCall.active(p)));
+		set(500, 1100); pick("mark_vii"); ticks(60); say("dimension: mid-flight items " + sv(SuitFlightHarness::items) + " flying " + (now != null)); sv(p -> { p.teleportTo(p.getServer().getLevel(Level.END), 100.5, 60, 0.5, 0, 0); return null; }); ticks(100); say("RESULT dimension items " + sv(SuitFlightHarness::items) + " call left " + sv(p -> MicroRepeaterCall.active(p))); sv(p -> { p.teleportTo(p.getServer().overworld(), 500, 120, 900, 0, 0); p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 400)); return null; }); ticks(60);
+		set(500, 1300); pick("mark_vii"); ticks(60); say("log out + server stop: mid-flight items " + sv(SuitFlightHarness::items) + " flying " + (now != null)); cl(mc -> { mc.level.disconnect(); mc.disconnect(); mc.setScreen(new TitleScreen()); }); while (Minecraft.getInstance().getSingleplayerServer() != null) Thread.sleep(200); Thread.sleep(2000);
+		cl(mc -> mc.createWorldOpenFlows().openWorld("SFT_film_" + seed, () -> { })); while (Minecraft.getInstance().player == null) Thread.sleep(200); ticks(80); say("RESULT server stop items " + sv(SuitFlightHarness::items) + " call left " + sv(p -> MicroRepeaterCall.active(p)));
+	}
+	static void crash1() throws Exception { set(500, 1500); pick("mark_vii"); ticks(60); say("crash: mid-flight items " + sv(SuitFlightHarness::items) + " flying " + (now != null) + " home " + home.toShortString()); Files.writeString(Path.of("sf_home.txt"), home.getX() + " " + home.getY() + " " + home.getZ()); sv(p -> { p.getServer().saveEverything(true, true, true); return null; }); ticks(20); say("pulling the plug"); Runtime.getRuntime().halt(9); }
+	static void crash2() throws Exception { String[] a = Files.readString(Path.of("sf_home.txt")).split(" "); home = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])); ticks(60); say("RESULT crash items " + sv(SuitFlightHarness::items) + " call left " + sv(p -> MicroRepeaterCall.active(p))); }
+}

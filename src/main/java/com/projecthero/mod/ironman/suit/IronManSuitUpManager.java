@@ -435,8 +435,6 @@ public final class IronManSuitUpManager {
 			if (quiet) {
 				if (IronManArmor.wearingFullSuit(player, suitId)) {
 					player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
-					player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
-							Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.AQUA), true);
 				}
 				return true;
 			}
@@ -723,8 +721,6 @@ public final class IronManSuitUpManager {
 						8, 0.2, 0.1, 0.2, 0.05);
 			}
 		}
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
-				Component.translatable("projecthero.ironman.suit." + suitId + ".name")).withStyle(ChatFormatting.AQUA), true);
 	}
 
 	// ---------------- helpers ----------------

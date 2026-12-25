@@ -16,7 +16,8 @@ const remove = () => {
 remove();
 if (process.argv[2] === 'remove') { console.log('removed'); process.exit(0); }
 fs.copyFileSync(dir + process.argv[2], javaPath);
-fs.writeFileSync(camPath, cam);
+const hook = 'double[] a = com.projecthero.mod.client.SuitFlightHarness.camAbs;';
+fs.writeFileSync(camPath, fs.readFileSync(javaPath, 'utf8').includes('static void frame(') ? cam.replace(hook, () => 'com.projecthero.mod.client.SuitFlightHarness.frame(partial);\n\t\t' + hook) : cam);
 edit(modJson, t => t.replace('"com.projecthero.mod.client.ProjectHeroModClient"', '"com.projecthero.mod.client.ProjectHeroModClient",\n\t\t\t' + ENTRY));
 edit(mixJson, t => { if (!t.includes('"client": []')) throw new Error('client mixin list not empty'); return t.replace('"client": []', '"client": [' + MIX + ']'); });
 console.log('installed ' + process.argv[2]);

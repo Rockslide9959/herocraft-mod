@@ -33,10 +33,16 @@ final class SuitFlightHud {
 			return;
 		}
 		MicroRepeaterCall.State st = MicroRepeaterCall.state(mc.player);
+		float partial = delta.getGameTimeDeltaPartialTick(false);
 		if (st == null) {
+			SuitFlightClient.Flight w = SuitFlightClient.whole(mc.player.getId());
+			if (w != null) { // a suit that comes in one piece: the same little suit, breathing, and the same arrow
+				float time = mc.player.level().getGameTime() % 24000 + partial;
+				figure(g, null, time, w.waiting());
+				arrow(g, mc, w, partial, time, w.waiting());
+			}
 			return;
 		}
-		float partial = delta.getGameTimeDeltaPartialTick(false);
 		float age = mc.player.level().getGameTime() - st.start() + partial;
 		SuitFlightClient.Flight f = SuitFlightClient.of(mc.player.getId());
 		boolean waiting = f != null && f.waiting();
@@ -48,6 +54,15 @@ final class SuitFlightHud {
 
 	private static void figure(GuiGraphics g, MicroRepeaterCall.State st, float age, boolean waiting) {
 		int x = X, y = g.guiHeight() / 2 - H / 2;
+		if (st == null) {
+			int c = mix(DARK, waiting ? AMBER : LIT, 0.35f + 0.2f * Mth.sin(age * 0.2f));
+			for (Part p : Part.values()) {
+				int[] r = box(p);
+				g.fill(x + r[0] - 1, y + r[1] - 1, x + r[2] + 1, y + r[3] + 1, EDGE);
+				g.fill(x + r[0], y + r[1], x + r[2], y + r[3], c);
+			}
+			return;
+		}
 		var t = st.timing();
 		for (Part p : Part.values()) {
 			int[] r = box(p);

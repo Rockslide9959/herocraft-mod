@@ -186,6 +186,10 @@ public final class SuitFlightClient {
 
 	private static void take(SuitFlightPayload p) {
 		if (Minecraft.getInstance().level != null) {
+			Flight old = FLIGHTS.get(p.player());
+			if (old != null && old.newest().whole() != p.whole()) {
+				FLIGHTS.remove(p.player());
+			}
 			FLIGHTS.computeIfAbsent(p.player(), Flight::new).add(p);
 		}
 	}
@@ -197,11 +201,19 @@ public final class SuitFlightClient {
 	}
 
 	static Flight of(int player) {
-		return FLIGHTS.get(player);
+		Flight f = FLIGHTS.get(player);
+		return f == null || f.newest().whole() ? null : f;
 	}
 
+	/** A whole suit on its way to this player, or null. */
+	static Flight whole(int player) {
+		Flight f = FLIGHTS.get(player);
+		return f != null && f.newest().whole() ? f : null;
+	}
+
+	/** Suits that come in twelve parts (a whole one is an entity and draws itself). */
 	static Iterable<Flight> all() {
-		return FLIGHTS.values();
+		return FLIGHTS.values().stream().filter(f -> !f.newest().whole())::iterator;
 	}
 
 	/** How a flat part lies in the air: nose along its way, banked by how much it climbs, plus its tumble. */

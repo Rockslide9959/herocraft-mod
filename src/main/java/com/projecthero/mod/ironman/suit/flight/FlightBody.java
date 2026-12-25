@@ -33,9 +33,10 @@ final class FlightBody {
 	int bumps;
 	/** Ticks with no way of its own. */
 	int lost;
+	/** Ticks since it was last getting on along the others' way, and how far along it that was. */
+	int away, reached;
 	CompletableFuture<PathSearch.Result> search;
 	WorldSnapshot searchSnap;
-	int searchCrumb;
 	/** A rescue part: flies as fast as it can. */
 	boolean fast;
 	/** The point it turns at on its way onto the body (from its place there; null = straight on), and whether it has. */

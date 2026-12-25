@@ -649,8 +649,6 @@ public final class IronManSuitCall {
 		}
 		var s = TonyStark.state(player);
 		if (suitId.equals(s.transitionSuit) && s.transitionTicks > 0) {
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming",
-					Component.translatable(suit.nameKey())), true);
 			return;
 		}
 
@@ -826,8 +824,6 @@ public final class IronManSuitCall {
 					net.minecraft.core.GlobalPos.of(level.dimension(), entry.get().blockPos()), delay));
 			level.playSound(null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8f, 0.7f);
-			player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming_far",
-					Component.translatable(suit.nameKey()), (int) dist).withStyle(ChatFormatting.AQUA), true);
 			return;
 		}
 
@@ -938,8 +934,6 @@ public final class IronManSuitCall {
 		chargeCall(player, suit); // v0.15.15: the Mark 7 pays 10% of its power for the call
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.NETHERITE_BLOCK_FALL, SoundSource.PLAYERS, 1.0f, 0.8f);
-		player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_incoming",
-				Component.translatable(suit.nameKey())).withStyle(ChatFormatting.AQUA), true);
 
 		var s = TonyStark.state(player);
 		s.transitionSuit = suitId;
@@ -1197,10 +1191,6 @@ public final class IronManSuitCall {
 		}
 		if (p.ticksLeft() > 0) {
 			PENDING.put(player.getUUID(), p.tick());
-			if (p.ticksLeft() % 40 == 0) {
-				player.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_eta",
-						Component.translatable(suit.nameKey()), p.ticksLeft() / 20).withStyle(ChatFormatting.GRAY), true);
-			}
 			return;
 		}
 		PENDING.remove(player.getUUID());

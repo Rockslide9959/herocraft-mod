@@ -15,7 +15,7 @@ public interface FlightGrid {
 	int BREAK = 16;
 	/** A solid cell that is a closed door, trapdoor or gate. */
 	int DOOR = 32;
-	/** The body's place in a partly filled cell (an index into {@link WorldSnapshot}'s anchors). */
+	/** The body's place in a partly filled cell (an index into {@link FlightSize#anchors}). */
 	int ANCHOR_SHIFT = 8, ANCHOR_MASK = 0xF << ANCHOR_SHIFT;
 	/** How dear the cell is to fly through, in sixteenths (16 = plain air). */
 	int COST_SHIFT = 12, COST_MASK = 0x3FF << COST_SHIFT;

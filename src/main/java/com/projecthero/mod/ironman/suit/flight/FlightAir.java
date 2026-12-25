@@ -1,16 +1,18 @@
 package com.projecthero.mod.ironman.suit.flight;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -18,7 +20,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * how far can I move. Server thread only. Never loads a chunk: an unloaded one counts as not free.
  */
 final class FlightAir {
-	static final double HW = WorldSnapshot.HALF_W, HH = WorldSnapshot.HALF_H;
+	/** Half the width and height of what flies. */
+	final double HW, HH;
 	private static final double EPS = 1.0e-5;
 
 	private final ServerLevel level;
@@ -27,7 +30,9 @@ final class FlightAir {
 	private LevelChunk last;
 	private long lastTick = -1;
 
-	FlightAir(ServerLevel level) {
+	FlightAir(ServerLevel level, FlightSize size) {
+		this.HW = size.hw();
+		this.HH = size.hh();
 		this.level = level;
 	}
 
@@ -52,7 +57,7 @@ final class FlightAir {
 		return chunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4) != null;
 	}
 
-	static AABB box(Vec3 p) {
+	AABB box(Vec3 p) {
 		return new AABB(p.x - HW, p.y - HH, p.z - HW, p.x + HW, p.y + HH, p.z + HW);
 	}
 
@@ -110,9 +115,58 @@ final class FlightAir {
 		return true;
 	}
 
-	/** How much of {@code d} the body can really move, axis by axis against the blocks' true shapes. */
+	/**
+	 * How much of {@code d} the body can really move, axis by axis against the blocks' true shapes. (Not {@code Entity.collideBoundingBox}:
+	 * that asks the level for its chunks, and one that is still being generated would hold up the whole server until it is done.)
+	 */
 	Vec3 move(Vec3 p, Vec3 d) {
-		return Entity.collideBoundingBox(null, d, box(p), level, List.of());
+		AABB box = box(p), way = box.expandTowards(d);
+		List<VoxelShape> shapes = new ArrayList<>();
+		int x0 = Mth.floor(way.minX - EPS), x1 = Mth.floor(way.maxX + EPS), y0 = Mth.floor(way.minY - EPS) - 1, y1 = Mth.floor(way.maxY + EPS),
+				z0 = Mth.floor(way.minZ - EPS), z1 = Mth.floor(way.maxZ + EPS);
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z <= z1; z++) {
+				LevelChunk c = chunk(x >> 4, z >> 4);
+				if (c == null) {
+					shapes.add(Shapes.create(x, way.minY - 1, z, x + 1, way.maxY + 1, z + 1)); // not there yet: a wall
+					continue;
+				}
+				for (int y = y0; y <= y1; y++) {
+					BlockState s = c.getBlockState(at.set(x, y, z));
+					if (WorldSnapshot.thin(WorldSnapshot.kindOf(s))) {
+						continue;
+					}
+					VoxelShape shape = s.getCollisionShape(level, at);
+					if (!shape.isEmpty()) {
+						shapes.add(shape.move(x, y, z));
+					}
+				}
+			}
+		}
+		if (shapes.isEmpty()) {
+			return d;
+		}
+		double y = d.y == 0 ? 0 : Shapes.collide(Direction.Axis.Y, box, shapes, d.y);
+		box = box.move(0, y, 0);
+		boolean zFirst = Math.abs(d.x) < Math.abs(d.z);
+		double x = 0, z = 0;
+		if (zFirst && d.z != 0) {
+			z = Shapes.collide(Direction.Axis.Z, box, shapes, d.z);
+			box = box.move(0, 0, z);
+		}
+		if (d.x != 0) {
+			x = Shapes.collide(Direction.Axis.X, box, shapes, d.x);
+			box = box.move(x, 0, 0);
+		}
+		if (!zFirst && d.z != 0) {
+			z = Shapes.collide(Direction.Axis.Z, box, shapes, d.z);
+		}
+		return new Vec3(x, y, z);
+	}
+
+	/** This chunk and the ones round it: a block may be broken here without the server having to fetch land for its neighbours. */
+	boolean settled(int x, int z) {
+		return loaded(x - 2, z - 2) && loaded(x + 2, z - 2) && loaded(x - 2, z + 2) && loaded(x + 2, z + 2);
 	}
 
 	/** First free height over the ground / water / leaves at a column, or MIN_VALUE when its chunk isn't loaded. */

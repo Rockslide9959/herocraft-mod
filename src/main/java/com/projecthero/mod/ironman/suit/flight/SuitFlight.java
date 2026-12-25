@@ -51,7 +51,9 @@ public final class SuitFlight {
 	public final ServerLevel level;
 	final FlightAir air;
 	final FlightPlanner plan;
-	private final FlightBody[] bodies = new FlightBody[MicroRepeaterSchedule.COUNT];
+	private final FlightBody[] bodies;
+	/** Not twelve parts but the whole suit, upright, as one body. */
+	private final boolean whole;
 	private final long seed;
 	private final Vec3 from;
 	private final float yaw;
@@ -69,7 +71,7 @@ public final class SuitFlight {
 	 */
 	public static SuitFlight burst(ServerPlayer player, Vec3 feet, float yaw, Vec3 fallback, long seed) {
 		ServerLevel level = player.serverLevel();
-		FlightAir air = new FlightAir(level);
+		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 centre = null;
 		for (Vec3 c : new Vec3[] { feet.add(0, 1.0, 0), feet.add(0, 0.5, 0), feet.add(0, 1.5, 0), fallback.add(0, 1.0, 0), fallback.add(0, 0.5, 0),
 				fallback.add(0, 1.6, 0) }) {
@@ -81,13 +83,28 @@ public final class SuitFlight {
 		return centre == null ? null : new SuitFlight(player, level, air, centre, yaw, seed);
 	}
 
+	/** Is the land where the suit stands loaded? If not it is asked for: try again next tick. */
+	public static boolean landThere(ServerLevel level, Vec3 feet) {
+		boolean all = true;
+		int cx = Mth.floor(feet.x) >> 4, cz = Mth.floor(feet.z) >> 4;
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) {
+				if (level.getChunkSource().getChunkNow(cx + x, cz + z) == null) {
+					FlightTickets.want(level, cx + x, cz + z);
+					all = false;
+				}
+			}
+		}
+		return all;
+	}
+
 	/**
 	 * Is a suit standing here closed in on all sides (no way to the open sky or to the player, doors as they are now)? Only looks a little
 	 * way: a big cave or hall is never called closed here. A quick look at the press, not a search on another thread.
 	 */
 	public static boolean sealedIn(ServerPlayer player, Vec3 feet, Vec3 fallback) {
 		ServerLevel level = player.serverLevel();
-		FlightAir air = new FlightAir(level);
+		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 c = null;
 		for (Vec3 v : new Vec3[] { feet.add(0, 1.0, 0), feet.add(0, 0.5, 0), fallback.add(0, 1.0, 0), fallback.add(0, 0.5, 0) }) {
 			if (air.free(v)) {
@@ -95,7 +112,7 @@ public final class SuitFlight {
 				break;
 			}
 		}
-		return c == null || FlightPlanner.sealed(level, c, player, maySmash(player, level));
+		return c == null || FlightPlanner.sealed(level, FlightSize.PART, c, player, maySmash(player, level));
 	}
 
 	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw, long seed) {
@@ -105,7 +122,9 @@ public final class SuitFlight {
 		this.from = centre;
 		this.yaw = yaw;
 		this.started = level.getGameTime();
-		this.plan = new FlightPlanner(level, air, centre, maySmash(player, level));
+		this.whole = false;
+		this.bodies = new FlightBody[MicroRepeaterSchedule.COUNT];
+		this.plan = new FlightPlanner(level, air, FlightSize.PART, centre, maySmash(player, level));
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			Vec3 at = centre.subtract(0, 1, 0).add(spot(p, yaw, 1));
 			if (!air.sweep(centre, at)) {
@@ -116,6 +135,43 @@ public final class SuitFlight {
 			b.vel = out.lengthSqr() < 1e-3 ? new Vec3(0, 0.12, 0) : out.normalize().scale(0.16 / b.mass).add(0, 0.08, 0);
 			bodies[p.ordinal()] = b;
 		}
+	}
+
+	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw) {
+		this.level = level;
+		this.air = air;
+		this.seed = 0;
+		this.from = centre;
+		this.yaw = yaw;
+		this.started = level.getGameTime();
+		this.whole = true;
+		this.plan = new FlightPlanner(level, air, FlightSize.SUIT, centre, maySmash(player, level));
+		this.bodies = new FlightBody[] { new FlightBody(0, 1.6, centre, plan.route) };
+		this.bodies[0].to(FlightBody.FOLLOW);
+	}
+
+	/** A whole suit standing (or hanging in the air) at {@code feet} sets off, upright and in one piece. Null when it has no room there. */
+	public static SuitFlight whole(ServerPlayer player, Vec3 feet, float yaw) {
+		FlightAir air = new FlightAir(player.serverLevel(), FlightSize.SUIT);
+		Vec3 c = room(air, feet);
+		return c == null ? null : new SuitFlight(player, player.serverLevel(), air, c, yaw);
+	}
+
+	private static Vec3 room(FlightAir air, Vec3 feet) {
+		for (double up : new double[] { 0, 0.25, 0.55 }) {
+			Vec3 c = FlightSize.SUIT.centre(feet).add(0, up, 0);
+			if (air.free(c)) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	/** As {@link #sealedIn(ServerPlayer, Vec3, Vec3)}, for a whole suit: is it shut in where it stands? */
+	public static boolean sealedInWhole(ServerPlayer player, Vec3 feet) {
+		ServerLevel level = player.serverLevel();
+		Vec3 c = room(new FlightAir(level, FlightSize.SUIT), feet);
+		return c == null || FlightPlanner.sealed(level, FlightSize.SUIT, c, player, maySmash(player, level));
 	}
 
 	private static double mass(Part p) {
@@ -163,6 +219,11 @@ public final class SuitFlight {
 	}
 
 	// ------------------------------------------------------------------ asked by the call
+
+	/** Knocks so far. */
+	public int knocks() {
+		return bumps;
+	}
 
 	public boolean landed(Part p) {
 		return bodies[p.ordinal()].state == FlightBody.LANDED;
@@ -239,6 +300,52 @@ public final class SuitFlight {
 			}
 		}
 		return s.toString();
+	}
+
+	// ------------------------------------------------------------------ the whole suit
+
+	private Vec3 landAt;
+
+	/** One tick of a whole suit on its way to come down at {@code spot} (feet; null while that is still far off). True once it is there. */
+	public boolean tickWhole(ServerPlayer player, Vec3 spot) {
+		landAt = spot == null ? null : FlightSize.SUIT.centre(spot);
+		tick(player, NOBODY);
+		FlightBody b = bodies[0];
+		return b.direct && (landAt != null && b.pos.distanceTo(landAt) < 0.3
+				|| b.pos.distanceTo(playerPos) < 1.7 && (landAt == null || !air.sweep(b.pos, landAt)));
+	}
+
+	private static final Host NOBODY = new Host() {
+		@Override
+		public Part next(java.util.function.Predicate<Part> ready) {
+			return null;
+		}
+
+		@Override
+		public void landed(Part p, boolean fast) {
+		}
+	};
+
+	/** Where the whole suit's feet are. */
+	public Vec3 feet() {
+		return FlightSize.SUIT.feet(bodies[0].pos);
+	}
+
+	public Vec3 velocity() {
+		return bodies[0].vel;
+	}
+
+	/** In sight of the player with nothing between: straight down onto the landing spot, slowing. */
+	private Vec3 come(FlightBody b, Vec3 me, double toMe) {
+		if (landAt == null || toMe > 20 || !air.sweep(b.pos, landAt)) {
+			return homing(b, me, toMe);
+		}
+		b.aim = b.route.size() - 1;
+		b.lost = 0;
+		b.still(20);
+		Vec3 d = landAt.subtract(b.pos);
+		double len = d.length();
+		return len < 1e-3 ? Vec3.ZERO : d.scale(Math.min(len, Math.min(top(b), 0.1 + 0.14 * len)) / len).add(playerVel);
 	}
 
 	// ------------------------------------------------------------------ the tick
@@ -331,9 +438,12 @@ public final class SuitFlight {
 			}
 		}
 		double dx = me.x - lead.x, dz = me.z - lead.z, d = Math.hypot(dx, dz);
-		int far = (int) Math.min(9, d / 16);
-		for (int i = 1; i <= far; i++) {
-			around(lead.add(dx / d * 16 * i, 0, dz / d * 16 * i), 1);
+		// further on only what the line itself passes over: land nobody has seen yet has to be made first, and that is what they wait for
+		double ux = d < 1 ? 0 : dx / d, uz = d < 1 ? 0 : dz / d;
+		for (double s = 8; s <= Math.min(150, d); s += 8) {
+			for (int k = -4; k <= 4; k += 4) {
+				FlightTickets.want(level, Mth.floor(lead.x + ux * s - uz * k) >> 4, Mth.floor(lead.z + uz * s + ux * k) >> 4);
+			}
 		}
 		tickets += FlightTickets.take();
 	}
@@ -388,6 +498,11 @@ public final class SuitFlight {
 				push = b.fast ? 1.4 : 0.42;
 			}
 			default -> {
+				if (whole) {
+					want = b.direct ? come(b, me, toMe) : follow(b, player, me);
+					push = 0.17 + 0.12 * b.vel.length();
+					break;
+				}
 				if (b.direct && toMe < 9) {
 					b.to(FlightBody.ORBIT);
 				} else if (b.state == FlightBody.ORBIT && (!b.direct || toMe > 13)) {
@@ -500,7 +615,8 @@ public final class SuitFlight {
 			return;
 		}
 		safeguards++;
-		ProjectHeroMod.LOGGER.warn("suit flight: part {} {} at {} -- brought to {}", MicroRepeaterSchedule.PARTS[b.index], why, b.pos, at);
+		ProjectHeroMod.LOGGER.warn("suit flight: part {} {} at {} in {} (route point nearest {}) -- brought to {}", MicroRepeaterSchedule.PARTS[b.index], why, b.pos,
+				level.getBlockState(BlockPos.containing(b.pos)), nearest(plan.route, b.pos), at);
 		b.pos = at;
 		b.vel = Vec3.ZERO;
 		b.lost = 0;
@@ -561,6 +677,14 @@ public final class SuitFlight {
 	}
 
 	private Vec3 follow(FlightBody b, ServerPlayer player, Vec3 me) {
+		if (b.lost == 0 && b.route == plan.route && (b.aim > b.reached || b.aim >= b.route.size() - 1 || !b.route.complete)) {
+			b.reached = b.aim;
+			b.away = 0;
+		} else if (++b.away > 500) {
+			b.away = 0;
+			b.reached = 0;
+			join(b, "got no further");
+		}
 		if (b.lost > 0) {
 			return lost(b, me);
 		}
@@ -699,8 +823,7 @@ public final class SuitFlight {
 				PathSearch.Result r = b.search.join();
 				b.search = null;
 				if (r.found()) {
-					FlightRoute own = plan.aloneRoute(b.searchSnap, r, b.searchCrumb);
-					b.route = own;
+					b.route = FlightPlanner.aloneRoute(b.searchSnap, r);
 					b.aim = 0;
 					b.rail = 30;
 					b.lost = 0;
@@ -712,8 +835,18 @@ public final class SuitFlight {
 		if (b.lost % 5 == 2) {
 			FlightRoute r = plan.route;
 			int seen = -1;
-			double best = 24 * 24;
-			for (int k = r.size() - 1, tested = 0; k >= 0 && tested < 24; k--) {
+			// close by first (the way may wind about for hundreds of points between here and its end), the furthest along of those
+			for (int k = r.size() - 1, tested = 0; k >= 0 && tested < 30; k--) {
+				if (r.at(k).distanceToSqr(b.pos) < 3.5 * 3.5) {
+					tested++;
+					if (air.sweep(b.pos, r.at(k))) {
+						seen = k;
+						break;
+					}
+				}
+			}
+			double best = 40 * 40;
+			for (int k = r.size() - 1, tested = 0; seen < 0 && k >= 0 && tested < 24; k--) {
 				if (r.at(k).distanceToSqr(b.pos) < best) {
 					tested++;
 					if (air.sweep(b.pos, r.at(k))) {
@@ -723,6 +856,7 @@ public final class SuitFlight {
 				}
 			}
 			if (seen >= 0) {
+				b.search = null;
 				b.route = r;
 				b.aim = seen;
 				b.lost = 0;
@@ -732,8 +866,7 @@ public final class SuitFlight {
 		}
 		if (b.lost % 40 == 4) {
 			WorldSnapshot[] s = new WorldSnapshot[1];
-			b.searchCrumb = plan.crumbs.size() - 1;
-			b.search = plan.alone(b.pos, me, s);
+			b.search = plan.alone(b.pos, nearest(plan.route, b.pos), b.lost % 80 >= 40, s);
 			b.searchSnap = s[0];
 		}
 		if (b.lost > 300) {
@@ -742,14 +875,32 @@ public final class SuitFlight {
 		return Vec3.ZERO;
 	}
 
-	/** Break the leaves / glass in the cell at {@code p}. True when nothing is in the way there any more. */
-	private boolean smash(FlightBody b, ServerPlayer player, Vec3 p) {
-		BlockPos at = BlockPos.containing(p);
-		if (!air.brittle(at.getX(), at.getY(), at.getZ())) {
-			return true;
+	private static Vec3 nearest(FlightRoute r, Vec3 p) {
+		Vec3 best = r.tail();
+		for (Vec3 v : r.pts) {
+			if (v.distanceToSqr(p) < best.distanceToSqr(p)) {
+				best = v;
+			}
 		}
+		return best;
+	}
+
+	/** Break the leaves / glass a body at {@code p} would touch. True when nothing is in the way there any more. */
+	private boolean smash(FlightBody b, ServerPlayer player, Vec3 p) {
+		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
+			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, player, p, at.immutable())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean smash(FlightBody b, ServerPlayer player, Vec3 p, BlockPos at) {
 		if (b.pos.distanceTo(p) > 1.7) {
 			return true; // not there yet
+		}
+		if (!air.settled(at.getX(), at.getZ())) {
+			return false; // (land still coming in next door)
 		}
 		BlockState s = level.getBlockState(at);
 		if (!maySmash(player, level) || !GeoTerrain.canEdit(player, level, at)
@@ -822,9 +973,9 @@ public final class SuitFlight {
 	private Vec3 latch(ServerPlayer player, Part p) {
 		Vec3 at = player.position().add(spot(p, player.yBodyRot, player.getScale()));
 		AABB box = player.getBoundingBox();
-		double w = Math.max(0, box.getXsize() / 2 - FlightAir.HW), y0 = Math.min(box.minY + FlightAir.HH + 0.01, box.getCenter().y);
+		double w = Math.max(0, box.getXsize() / 2 - air.HW), y0 = Math.min(box.minY + air.HH + 0.01, box.getCenter().y);
 		double cx = player.getX(), cz = player.getZ();
-		Vec3 in = new Vec3(Mth.clamp(at.x, cx - w, cx + w), Mth.clamp(at.y, y0, Math.max(y0, box.maxY - FlightAir.HH - 0.01)), Mth.clamp(at.z, cz - w, cz + w));
+		Vec3 in = new Vec3(Mth.clamp(at.x, cx - w, cx + w), Mth.clamp(at.y, y0, Math.max(y0, box.maxY - air.HH - 0.01)), Mth.clamp(at.z, cz - w, cz + w));
 		return air.free(at) ? at : in;
 	}
 
@@ -837,7 +988,8 @@ public final class SuitFlight {
 		if (before.add(d.scale(t)).length() > 0.5 && player.getBoundingBox().distanceToSqr(b.pos) > 0.12 * 0.12) {
 			return false;
 		}
-		return level.clip(new ClipContext(b.pos, stop, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+		return air.loaded(b.pos.x, b.pos.z) && air.loaded(stop.x, stop.z)
+				&& level.clip(new ClipContext(b.pos, stop, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
 	}
 
 	// ------------------------------------------------------------------ for the screen
@@ -852,7 +1004,7 @@ public final class SuitFlight {
 					d = Math.min(d, b.pos.distanceToSqr(v.position()));
 				}
 			}
-			if (d < 128 * 128 || v == owner && ticks % 4 == 0) {
+			if (whole ? v == owner && ticks % 2 == 0 : d < 128 * 128 || v == owner && ticks % 4 == 0) { // (a whole suit is an entity: seen anyway)
 				if (all == null) {
 					all = payload(owner, suitId);
 				}
@@ -865,6 +1017,13 @@ public final class SuitFlight {
 
 	private SuitFlightPayload payload(ServerPlayer owner, String suitId) {
 		float[] xyz = new float[MicroRepeaterSchedule.COUNT * 3];
+		if (whole) {
+			Vec3 at = bodies[0].pos;
+			byte[] all = new byte[MicroRepeaterSchedule.COUNT];
+			java.util.Arrays.fill(all, (byte) FlightBody.FOLLOW);
+			return new SuitFlightPayload(owner.getId(), level.getGameTime(), suitId, yaw, waiting() || shutIn(), true, at.x, at.y, at.z,
+					owner.getX(), owner.getY(), owner.getZ(), all, xyz);
+		}
 		byte[] st = new byte[MicroRepeaterSchedule.COUNT];
 		Vec3 base = null;
 		for (FlightBody b : bodies) {
@@ -882,7 +1041,7 @@ public final class SuitFlight {
 			xyz[i * 3 + 2] = (float) (b.pos.z - base.z);
 			st[i] = (byte) (b.state | (b.bumps & 15) << 3);
 		}
-		return new SuitFlightPayload(owner.getId(), level.getGameTime(), suitId, yaw, waiting() || shutIn(), base.x, base.y, base.z,
+		return new SuitFlightPayload(owner.getId(), level.getGameTime(), suitId, yaw, waiting() || shutIn(), false, base.x, base.y, base.z,
 				owner.getX(), owner.getY(), owner.getZ(), st, xyz);
 	}
 
@@ -891,7 +1050,7 @@ public final class SuitFlight {
 		List<AABB> out = new java.util.ArrayList<>();
 		for (FlightBody b : bodies) {
 			if (b.state != FlightBody.LANDED) {
-				out.add(FlightAir.box(b.pos));
+				out.add(air.box(b.pos));
 			}
 		}
 		return out;

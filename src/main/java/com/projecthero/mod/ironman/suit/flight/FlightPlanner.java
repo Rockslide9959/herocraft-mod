@@ -62,8 +62,9 @@ final class FlightPlanner {
 		boolean toPlayer;
 	}
 
-	/** Chunks copied a tick at most. */
+	/** Chunks copied a tick at most, and for how long at most (one always). */
 	private static final int COPIES = 40;
+	private static final long COPY_NANOS = 1_200_000L;
 	/** Half the side of the searched square, in chunks, for a first look, a wider one and the widest. */
 	private static final int[] STAGES = { 2, 5, 10 };
 	private static final int[] NODES = { 250_000, 1_200_000, 4_000_000 };
@@ -74,6 +75,7 @@ final class FlightPlanner {
 
 	final ServerLevel level;
 	final FlightAir air;
+	final FlightSize size;
 	private final WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
 	private final boolean roof;
 	/** Leaves and glass may be smashed. */
@@ -106,7 +108,8 @@ final class FlightPlanner {
 	int searches, replans;
 	long nodes, searchNanos, longest;
 
-	FlightPlanner(ServerLevel level, FlightAir air, Vec3 start, boolean smash) {
+	FlightPlanner(ServerLevel level, FlightAir air, FlightSize size, Vec3 start, boolean smash) {
+		this.size = size;
 		this.level = level;
 		this.air = air;
 		this.smash = smash;
@@ -118,9 +121,25 @@ final class FlightPlanner {
 
 	/** A place inside the player where a part's body fits (or just their middle). */
 	Vec3 inside(ServerPlayer p) {
+		if (size.tall()) {
+			Vec3 v = size.centre(p.position());
+			for (double r : new double[] { 0, 0.3, 0.6, 1.0 }) { // (a player in the air can be where a standing suit just doesn't fit)
+				for (int y = -1; y <= 1; y++) {
+					for (int x = -1; x <= 1; x++) {
+						for (int z = -1; z <= 1; z++) {
+							Vec3 w = v.add(x * r, y * r, z * r);
+							if (air.free(w)) {
+								return w;
+							}
+						}
+					}
+				}
+			}
+			return v.add(0, 0.5, 0);
+		}
 		double h = p.getBbHeight();
 		for (double f : new double[] { 0.55, 0.75, 0.3 }) {
-			Vec3 v = new Vec3(p.getX(), p.getY() + Math.max(FlightAir.HH + 0.02, h * f), p.getZ());
+			Vec3 v = new Vec3(p.getX(), p.getY() + Math.max(air.HH + 0.02, h * f), p.getZ());
 			if (air.free(v)) {
 				return v;
 			}
@@ -139,9 +158,30 @@ final class FlightPlanner {
 			tailSky = air.underSky(route.tail());
 			replans++;
 		} else if (crumbs.isEmpty() || crumbs.get(crumbs.size() - 1).distanceToSqr(now) > 0.36) {
+			if (!crumbs.isEmpty()) {
+				corner(crumbs.get(crumbs.size() - 1), now);
+			}
 			crumbs.add(now);
 		}
 		lastSeen = now;
+	}
+
+	/** They slid round a corner between two steps: the straight line would clip it, so go round it as they did. */
+	private void corner(Vec3 a, Vec3 b) {
+		if (air.sweep(a, b)) {
+			return;
+		}
+		Vec3[][] ways = {
+				{ new Vec3(a.x, b.y, a.z), new Vec3(b.x, b.y, a.z) }, { new Vec3(a.x, b.y, a.z), new Vec3(a.x, b.y, b.z) },
+				{ new Vec3(b.x, a.y, a.z), new Vec3(b.x, a.y, b.z) }, { new Vec3(a.x, a.y, b.z), new Vec3(b.x, a.y, b.z) },
+				{ new Vec3(b.x, a.y, a.z), new Vec3(b.x, b.y, a.z) }, { new Vec3(a.x, a.y, b.z), new Vec3(a.x, b.y, b.z) } };
+		for (Vec3[] w : ways) {
+			if (air.sweep(a, w[0]) && air.sweep(w[0], w[1]) && air.sweep(w[1], b)) {
+				crumbs.add(w[0]);
+				crumbs.add(w[1]);
+				return;
+			}
+		}
 	}
 
 	// ------------------------------------------------------------------ every tick
@@ -240,7 +280,7 @@ final class FlightPlanner {
 		g.stage = stage;
 		g.cut = cut;
 		g.maxAge = maxAge;
-		g.snap = new WorldSnapshot(level, smash);
+		g.snap = new WorldSnapshot(level, smash, size);
 		g.until = now + 60;
 		Vec3 t = route.at(Math.min(cut, route.size() - 1));
 		int r = STAGES[stage];
@@ -296,8 +336,9 @@ final class FlightPlanner {
 	private void gatherSome(long now, Vec3 me) {
 		Gather g = gather;
 		int before = copies.copied;
+		long t0 = System.nanoTime();
 		boolean wait = g.kind == Kind.LEG && now < g.until; // the suit's side: its land may still be loading
-		while (g.next < g.todo.size() && copies.copied - before < COPIES) {
+		while (g.next < g.todo.size() && copies.copied - before < COPIES && (copies.copied == before || System.nanoTime() - t0 < COPY_NANOS)) {
 			long c = g.todo.getLong(g.next);
 			int x = ChunkPos.getX(c), z = ChunkPos.getZ(c);
 			if (!g.snap.add(level, x, z, copies, g.maxAge)) {
@@ -675,20 +716,22 @@ final class FlightPlanner {
 			double nx = dx / d, nz = dz / d, step = Math.min(4, d);
 			// how high it has to be at the next point, seen from everything ahead: up at most 0.9 a block, down at most 0.4
 			double need = Double.NEGATIVE_INFINITY;
-			int look = 0;
+			boolean there = true;
 			for (double s = 0; s <= Math.min(d, step + 72); s += 2) {
 				double gx = t.x + nx * s, gz = t.z + nz * s;
 				int g = ground(gx, gz, nx, nz);
 				if (g == Integer.MIN_VALUE) {
-					FlightTickets.want(level, Mth.floor(gx) >> 4, Mth.floor(gz) >> 4);
+					for (int k = -3; k <= 3; k += 3) {
+						FlightTickets.want(level, Mth.floor(gx - nz * k) >> 4, Mth.floor(gz + nx * k) >> 4);
+					}
+					there = s >= step + 24;
 					break;
 				}
-				look = (int) s;
 				double margin = Math.min(MARGIN, 1.6 + 0.35 * Math.max(0, d - s));
 				double y = Math.max(g + margin, Math.min(end.y, t.y)); // (over the void: no lower than the lower end)
 				need = Math.max(need, s <= step ? y : y - 0.9 * (s - step));
 			}
-			if (look < Math.min(d, step + 24)) {
+			if (!there) {
 				return; // the land ahead isn't there yet
 			}
 			need = Math.max(need, t.y - 0.4 * step);
@@ -739,9 +782,9 @@ final class FlightPlanner {
 		finish(n, crumbs.size() - 1);
 	}
 
-	/** Look for a way for one part that lost the others (its own search, off the server thread). */
-	CompletableFuture<PathSearch.Result> alone(Vec3 from, Vec3 me, WorldSnapshot[] out) {
-		WorldSnapshot s = new WorldSnapshot(level, false);
+	/** Look for a way back to {@code to} for one part that lost the others, or out to the sky (its own search, off the server thread). */
+	CompletableFuture<PathSearch.Result> alone(Vec3 from, Vec3 to, boolean sky, WorldSnapshot[] out) {
+		WorldSnapshot s = new WorldSnapshot(level, smash, size);
 		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;
 		for (int x = -2; x <= 2; x++) {
 			for (int z = -2; z <= 2; z++) {
@@ -753,30 +796,27 @@ final class FlightPlanner {
 		if (rq.starts.length == 0) {
 			return null;
 		}
-		target(rq, s, me);
+		target(rq, s, to);
+		rq.sky = sky ? 0f : -1f;
 		rq.maxNodes = 300_000;
 		out[0] = s;
 		searches++;
 		return SearchPool.submit(s, rq);
 	}
 
-	/** Its answer as a route (complete when it got to the player). */
-	FlightRoute aloneRoute(WorldSnapshot s, PathSearch.Result r, int crumb) {
+	/** Its answer as a route of its own, back to the others' way. */
+	static FlightRoute aloneRoute(WorldSnapshot s, PathSearch.Result r) {
 		FlightRoute n = new FlightRoute();
-		for (Vec3 p : points(s, r.path(), false)) {
-			n.add(p, 0);
-		}
-		if (r.status() == PathSearch.Status.TARGET) {
-			for (int i = Math.max(0, crumb); i < crumbs.size(); i++) {
-				n.add(crumbs.get(i), 0);
-			}
-			n.complete = true;
+		List<Vec3> way = points(s, r.path(), false);
+		boolean[] br = breaks(s, r.path(), false);
+		for (int i = 0; i < way.size(); i++) {
+			n.add(way.get(i), br[i] ? FlightRoute.BREAK : 0);
 		}
 		return n;
 	}
 
-	static boolean sealed(ServerLevel level, Vec3 from, ServerPlayer player, boolean smash) {
-		WorldSnapshot s = new WorldSnapshot(level, smash);
+	static boolean sealed(ServerLevel level, FlightSize size, Vec3 from, ServerPlayer player, boolean smash) {
+		WorldSnapshot s = new WorldSnapshot(level, smash, size);
 		WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
 		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;
 		for (int x = -1; x <= 1; x++) {

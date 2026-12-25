@@ -33,18 +33,22 @@ import net.minecraft.world.phys.Vec3;
 /**
  * v0.18.11 Era III (user: "when the armour is put into sentry mode then the player can call it to their location without any stark
  * gear"): the C call. With no Iron Man armour on, tap C and the Era III suit you parked last flies to you, lands just behind you, already opening,
- * and you step back into it; hold C with two or more parked to choose from the list. Within {@link EraThree#CALL_NEAR} blocks it simply flies
- * over; from further (a loaded chunk or not) it takes {@link EraThree#callTicks} and drops in from the sky. Same dimension only.
+ * and you step back into it; hold C with two or more parked to choose from the list. It really
+ * flies the whole way ({@code flight.SuitFlight}), however far that is; with no way in it waits outside. Same dimension only.
  *
- * <p>The suit stays a standing sentry until the moment it arrives (its chunk is held by a short ticket), so logging out, dying or
- * changing dimension on the way just calls the trip off: nothing is ever in limbo.
+ * <p>The suit is a real sentry the whole time (the land round it is held by short tickets), so logging out, dying or changing
+ * dimension on the way just leaves it standing where it had got to: nothing is ever in limbo.
  */
 public final class EraThreeCall {
 	/** Ticks a far suit has to turn up once its chunk is asked for. */
 	private static final int LOCATE_TICKS = 120;
 
-	/** A far suit on its way (ids and numbers only). */
-	private record Trip(UUID sentry, String suitId, BlockPos pos, double distance, long start, long arriveAt) {
+	/** A far suit whose land is being loaded before it can set off (ids and numbers only). */
+	private record Trip(UUID sentry, String suitId, BlockPos pos, double distance, long start) {
+	}
+
+	/** A suit in the air: where it was last seen and where it will be in a second (the land there has to be loaded and ticking). */
+	private record Escort(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level, BlockPos pos, BlockPos ahead, long seen) {
 	}
 
 	/** One suit that could be called: loaded ({@code sentry}) or known from the registry only. */
@@ -52,6 +56,7 @@ public final class EraThreeCall {
 	}
 
 	private static final Map<UUID, Trip> TRIPS = new HashMap<>();
+	private static final Map<UUID, Escort> ESCORTS = new HashMap<>();
 	/** When C went down (only while two or more suits are out and a hold would open the list). */
 	private static final Map<UUID, Long> HOLDS = new HashMap<>();
 
@@ -75,6 +80,7 @@ public final class EraThreeCall {
 
 	public static void clearSessionState() {
 		TRIPS.clear();
+		ESCORTS.clear();
 		HOLDS.clear();
 		SAID.clear();
 	}
@@ -154,6 +160,17 @@ public final class EraThreeCall {
 
 	static void sayOnItsWay(ServerPlayer p) {
 		say(p, ChatFormatting.AQUA, "on_its_way");
+	}
+
+	/** Called by a suit in flight every tick: keep the land under and ahead of it loaded and ticking. */
+	public static void escort(IronManSentryEntity s) {
+		ESCORTS.put(s.getUUID(), new Escort(s.level().dimension(), s.blockPosition(), BlockPos.containing(s.position().add(s.getDeltaMovement().scale(20))),
+				s.level().getGameTime()));
+	}
+
+	/** It turned out there is no way out of where it stands. */
+	public static void shutIn(ServerPlayer p, String suitId) {
+		say(p, ChatFormatting.RED, "sealed_in", name(suitId));
 	}
 
 	private static void callNewest(ServerPlayer p) {
@@ -261,17 +278,18 @@ public final class EraThreeCall {
 				sayRefusal(p, why, s.suitId(), s.distance());
 				return;
 			}
-			if (s.distance() <= EraThree.CALL_NEAR) {
-				s.sentry().callTo(p, EraThree.callCost(s.distance()));
-				say(p, ChatFormatting.AQUA, "coming", name(s.suitId()));
+			if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.sentry().position())) {
+				shutIn(p, s.suitId());
 				return;
 			}
+			s.sentry().callTo(p, EraThree.callCost(s.distance()));
+			say(p, ChatFormatting.AQUA, "coming", name(s.suitId()));
+			return;
 		}
 		long now = p.level().getGameTime();
-		int ticks = EraThree.callTicks(s.distance());
 		ticket(p.serverLevel(), s.pos());
-		TRIPS.put(p.getUUID(), new Trip(s.id(), s.suitId(), s.pos(), s.distance(), now, now + ticks));
-		say(p, ChatFormatting.AQUA, "coming_far", name(s.suitId()), (int) s.distance(), (ticks + 19) / 20);
+		TRIPS.put(p.getUUID(), new Trip(s.id(), s.suitId(), s.pos(), s.distance(), now));
+		say(p, ChatFormatting.AQUA, "coming_far", name(s.suitId()));
 	}
 
 	private static void ticket(ServerLevel level, BlockPos pos) {
@@ -282,6 +300,18 @@ public final class EraThreeCall {
 	// ------------------------------------------------------------------ tick
 
 	private static void serverTick(MinecraftServer server) {
+		if (!ESCORTS.isEmpty() && server.getTickCount() % 5 == 0) {
+			for (Iterator<Escort> it = ESCORTS.values().iterator(); it.hasNext(); ) {
+				Escort e = it.next();
+				ServerLevel level = server.getLevel(e.level());
+				if (level == null || level.getGameTime() - e.seen() > 400) { // (landed or gone; while its land loads it can't report)
+					it.remove();
+				} else {
+					ticket(level, e.pos());
+					ticket(level, e.ahead());
+				}
+			}
+		}
 		if (!HOLDS.isEmpty()) {
 			for (Iterator<Map.Entry<UUID, Long>> it = HOLDS.entrySet().iterator(); it.hasNext(); ) {
 				Map.Entry<UUID, Long> e = it.next();
@@ -358,9 +388,9 @@ public final class EraThreeCall {
 			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
 				TRIPS.remove(p.getUUID());
 				sayRefusal(p, why == null ? "lost" : why, t.suitId(), t.distance());
-			} else if (level.getGameTime() >= t.arriveAt()) {
+			} else {
 				TRIPS.remove(p.getUUID());
-				IronManSentryEntity.dropIn(p, s, EraThree.callCost(t.distance()));
+				call(p, new Parked(s, s.getUUID(), t.suitId(), s.blockPosition(), t.distance())); // it is here: off it goes
 			}
 			return;
 		}

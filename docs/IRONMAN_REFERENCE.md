@@ -5340,3 +5340,25 @@ the suit on and drops it like any armour.
 - A suit at 0 is refused everywhere it could go on (sentry, standing suit, attache case, C from the pack). If one gets on another way it comes off
   into the pack after 30 ticks; a Gantry floor repairs it before that.
 - Protocol Phoenix has been retired since v0.17.7, and a Totem simply works first: the wearer lives and is then thrown out.
+
+### Real flight of called armour (v0.18.11, user)
+
+Package `ironman/suit/flight`. A called suit is no longer on a clock: it is really somewhere, every tick, on the server.
+
+- **`SuitFlight`**: one call. Micro-Repeaters = twelve `FlightBody` parts (0.52 wide); a called Sentry Mode suit (`SuitFlight.whole`) = one
+  upright body as big as the sentry (`FlightSize.SUIT`). About 44 blocks a second in the open. Every move is swept against the true block shapes
+  (`FlightAir`), so nothing ever enters a solid block; a knock sparks, spins and slows, light parts more than the chest.
+- **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
+  *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
+  (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.
+- **No way in**: the parts wait at the best opening found and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`.
+  Only `getChunkNow` is used, so the server never waits for land: the suit does.
+- **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow
+  and light belongs to its own gauntlet; boots alone hover, slower and wobblier.
+- **Nothing can be lost**: the stacks are on the player (parts) or in the sentry (whole suits) the entire time; the bodies only carry positions.
+- **Screen**: `SuitFlightHud`, a little suit whose parts light as they lock on and an arrow at the edge of the view (amber = waiting outside). No text;
+  only refusals say something.
+- **Safeguard**: a part that is lost for 300 ticks (or buried) turns up beside another flying part; the only hop there is, never used by a whole suit. It is logged
+  (`suit flight:`) and counted in `SuitFlight.report()`.
+- **Tests**: `scratchpad/v01811/suit_flight`: `pure/` (path search alone), `trials.java.txt` + `server.js` (calls in natural terrain on headless servers), `sum.js`.

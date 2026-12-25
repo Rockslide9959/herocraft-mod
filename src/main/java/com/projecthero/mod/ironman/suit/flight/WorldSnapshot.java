@@ -51,11 +51,17 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	private final Long2ObjectOpenHashMap<Chunk> chunks = new Long2ObjectOpenHashMap<>();
 	private final int minY, height, maxY;
 	private final boolean smash;
+	final FlightSize size;
 	private long lastKey = Long.MIN_VALUE;
 	private Chunk last;
 	private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 
 	public WorldSnapshot(ServerLevel level, boolean smash) {
+		this(level, smash, FlightSize.PART);
+	}
+
+	WorldSnapshot(ServerLevel level, boolean smash, FlightSize size) {
+		this.size = size;
 		this.minY = level.getMinBuildHeight();
 		this.height = level.getHeight();
 		this.maxY = level.getMaxBuildHeight();
@@ -214,11 +220,6 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 
 	// ------------------------------------------------------------------ the grid
 
-	/** Where in a partly filled cell the body fits, tried in this order (its centre, from the cell's corner). */
-	static final double[][] ANCHORS = { { 0.5, 0.5, 0.5 }, { 0.5, 0.75, 0.5 }, { 0.5, 0.25, 0.5 }, { 0.27, 0.5, 0.5 }, { 0.73, 0.5, 0.5 },
-			{ 0.5, 0.5, 0.27 }, { 0.5, 0.5, 0.73 }, { 0.27, 0.5, 0.27 }, { 0.73, 0.5, 0.27 }, { 0.27, 0.5, 0.73 }, { 0.73, 0.5, 0.73 },
-			{ 0.27, 0.75, 0.5 }, { 0.73, 0.75, 0.5 }, { 0.5, 0.75, 0.27 }, { 0.5, 0.75, 0.73 } };
-
 	@Override
 	public int info(int x, int y, int z) {
 		if (y < minY || y >= maxY + OVER_TOP) {
@@ -234,8 +235,11 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		}
 		BlockState s = state(c, x, y, z);
 		byte k = kindOf(s);
-		if (k == K_FULL) {
-			return SOLID;
+		if (k == K_FULL || k == K_LAVA) {
+			return SOLID; // (lava is never a way)
+		}
+		if (size.tall()) {
+			return upright(c, x, y, z, s, k, sky);
 		}
 		boolean tallBelow = y > minY && tall(state(c, x, y - 1, z));
 		if (k == K_DOOR) {
@@ -254,10 +258,48 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 			case K_LEAF -> FlightGrid.open(9f, PLAIN | BREAK);
 			case K_GLASS -> FlightGrid.open(45f, PLAIN | BREAK);
 			case K_WATER -> FlightGrid.open(1.8f, PLAIN | sky);
-			case K_LAVA -> FlightGrid.open(60f, PLAIN | sky);
 			case K_STICKY -> FlightGrid.open(8f, PLAIN | sky);
 			case K_FIRE -> FlightGrid.open(6f, PLAIN | sky);
 			default -> FlightGrid.open(1f, PLAIN | sky);
+		};
+	}
+
+	/** As {@link #info} for a whole suit: this cell and the one above it. */
+	private int upright(Chunk c, int x, int y, int z, BlockState s, byte k, int sky) {
+		BlockState o = state(c, x, y + 1, z);
+		byte u = kindOf(o);
+		if (u == K_FULL || u == K_LAVA) {
+			return SOLID;
+		}
+		if ((k == K_DOOR || u == K_DOOR) && !(k == K_DOOR && s.is(BlockTags.TRAPDOORS))) {
+			return SOLID | DOOR;
+		}
+		boolean a = passable(k), b = passable(u);
+		float cost = Math.max(cost(k), cost(u));
+		if (a && b && !(y > minY && tall(state(c, x, y - 1, z)))) {
+			boolean breaks = k == K_LEAF || k == K_GLASS || u == K_LEAF || u == K_GLASS;
+			return FlightGrid.open(cost, PLAIN | (breaks ? BREAK : sky));
+		}
+		if (k == K_LEAF || u == K_LEAF) {
+			return SOLID;
+		}
+		int i = anchor(c, x, y, z, s, y > minY && tall(state(c, x, y - 1, z)));
+		return i < 0 ? SOLID : FlightGrid.open(Math.max(1.3f, cost), i << ANCHOR_SHIFT | sky);
+	}
+
+	/** Nothing in the block's way, or something that may be smashed. */
+	private boolean passable(byte k) {
+		return thin(k) || smash && (k == K_LEAF || k == K_GLASS);
+	}
+
+	private static float cost(byte k) {
+		return switch (k) {
+			case K_LEAF -> 9f;
+			case K_GLASS -> 45f;
+			case K_WATER -> 1.8f;
+			case K_STICKY -> 8f;
+			case K_FIRE -> 6f;
+			default -> 1f;
 		};
 	}
 
@@ -278,9 +320,12 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	private int anchor(Chunk c, int x, int y, int z, BlockState s, boolean tallBelow) {
 		VoxelShape here = shape(s, x, y, z);
 		VoxelShape under = tallBelow ? shape(state(c, x, y - 1, z), x, y - 1, z) : null;
-		for (int i = 0; i < ANCHORS.length; i++) {
-			double[] a = ANCHORS[i];
-			if (!hits(here, a[0], a[1], a[2]) && (under == null || !hits(under, a[0], a[1] + 1, a[2]))) {
+		VoxelShape over = size.tall() ? shape(state(c, x, y + 1, z), x, y + 1, z) : null;
+		double[][] anchors = size.anchors();
+		for (int i = 0; i < anchors.length; i++) {
+			double[] a = anchors[i];
+			if (!hits(here, a[0], a[1], a[2]) && (under == null || !hits(under, a[0], a[1] + 1, a[2]))
+					&& (over == null || !hits(over, a[0], a[1] - 1, a[2]))) {
 				return i;
 			}
 		}
@@ -288,13 +333,14 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	}
 
 	/** Does the body centred at (x, y, z) in the shape's own block touch it? */
-	private static boolean hits(VoxelShape shape, double x, double y, double z) {
+	private boolean hits(VoxelShape shape, double x, double y, double z) {
+		double w = size.hw(), h = size.hh();
 		if (shape.isEmpty()) {
 			return false;
 		}
 		for (AABB b : shape.toAabbs()) {
-			if (b.maxX > x - HALF_W + 1e-6 && b.minX < x + HALF_W - 1e-6 && b.maxY > y - HALF_H + 1e-6 && b.minY < y + HALF_H - 1e-6
-					&& b.maxZ > z - HALF_W + 1e-6 && b.minZ < z + HALF_W - 1e-6) {
+			if (b.maxX > x - w + 1e-6 && b.minX < x + w - 1e-6 && b.maxY > y - h + 1e-6 && b.minY < y + h - 1e-6
+					&& b.maxZ > z - w + 1e-6 && b.minZ < z + w - 1e-6) {
 				return true;
 			}
 		}
@@ -303,7 +349,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 
 	/** The body's place in an open cell. */
 	public Vec3 point(int x, int y, int z) {
-		double[] a = ANCHORS[(info(x, y, z) & ANCHOR_MASK) >> ANCHOR_SHIFT];
+		double[] a = size.anchors()[(info(x, y, z) & ANCHOR_MASK) >> ANCHOR_SHIFT];
 		return new Vec3(x + a[0], y + a[1], z + a[2]);
 	}
 
@@ -311,7 +357,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 	public boolean link(int x, int y, int z, int nx, int ny, int nz) {
 		Vec3 a = point(x, y, z), b = point(nx, ny, nz);
 		// every block that can reach the way between the two places
-		int x0 = Math.min(x, nx), x1 = Math.max(x, nx), y0 = Math.min(y, ny) - 1, y1 = Math.max(y, ny), z0 = Math.min(z, nz), z1 = Math.max(z, nz);
+		int x0 = Math.min(x, nx), x1 = Math.max(x, nx), y0 = Math.min(y, ny) - 1, y1 = Math.max(y, ny) + (size.tall() ? 1 : 0), z0 = Math.min(z, nz), z1 = Math.max(z, nz);
 		for (int i = x0; i <= x1; i++) {
 			for (int k = z0; k <= z1; k++) {
 				Chunk c = chunk(i, k);

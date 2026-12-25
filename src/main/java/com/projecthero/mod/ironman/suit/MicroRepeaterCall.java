@@ -621,7 +621,7 @@ public final class MicroRepeaterCall {
 		st = resituate(player, st);
 		MicroRepeaterSchedule.Timing t = st.timing();
 		earlyAbilities(player, st, t, age);
-		if (run.flight == null && age >= t.walk) {
+		if (run.flight == null && age >= t.walk && SuitFlight.landThere(level, st.origin())) { // (its land may have been let go meanwhile)
 			// the suit comes apart
 			Vec3 o = st.origin();
 			run.flight = SuitFlight.burst(player, o, st.facingYaw(), run.pad, st.seed());
@@ -675,7 +675,7 @@ public final class MicroRepeaterCall {
 		// v0.17.7 (user: "when repulsor flight comes online then make it actual cruising repulsor flight instead of just the player
 		// floating doing the armour calling pose"): boots worn while airborne -> the suit's real flight (the shared directional flight,
 		// flight pose and thrusters); the rest of the parts keep coming in onto the flying wearer. v0.18.11: on the boot jets alone until
-		// the gauntlets are on -- slower and wobblier (MicroRepeaterFlight), and no palm lights up before its gauntlet is there
+		// the gauntlets are on -- slower and wobblier (client DirectionalFlight, MicroRepeaterClient), and no palm lights up before its gauntlet is there
 		if (!IronManFlight.isFlying(player) && flightOnline(player) && !player.onGround() && !player.isInWater() && !player.isPassenger()
 				&& !player.isFallFlying() && !player.getAbilities().instabuild) {
 			IronManSuit flier = IronManSuits.byId(st.suitId());

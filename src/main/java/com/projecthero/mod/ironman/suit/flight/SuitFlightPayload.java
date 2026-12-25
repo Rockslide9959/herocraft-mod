@@ -12,7 +12,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * {@link FlightBody} state in the low three bits, its count of knocks (a running number) above. {@code xyz}: offsets from the base; {@code w}: the wearer's feet.
  * {@code suitId} / {@code yaw}: what it looks like and how it stood, for those who see it pass without seeing its owner.
  */
-public record SuitFlightPayload(int player, long time, String suitId, float yaw, boolean waiting, double x, double y, double z,
+public record SuitFlightPayload(int player, long time, String suitId, float yaw, boolean waiting, boolean whole, double x, double y, double z,
 		double wx, double wy, double wz, byte[] state, float[] xyz)
 		implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<SuitFlightPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("suit_flight"));
@@ -22,6 +22,7 @@ public record SuitFlightPayload(int player, long time, String suitId, float yaw,
 		buf.writeUtf(p.suitId);
 		buf.writeFloat(p.yaw);
 		buf.writeBoolean(p.waiting);
+		buf.writeBoolean(p.whole);
 		buf.writeDouble(p.x);
 		buf.writeDouble(p.y);
 		buf.writeDouble(p.z);
@@ -41,7 +42,7 @@ public record SuitFlightPayload(int player, long time, String suitId, float yaw,
 		long time = buf.readVarLong();
 		String suit = buf.readUtf();
 		float yaw = buf.readFloat();
-		boolean waiting = buf.readBoolean();
+		boolean waiting = buf.readBoolean(), whole = buf.readBoolean();
 		double x = buf.readDouble(), y = buf.readDouble(), z = buf.readDouble();
 		double wx = buf.readDouble(), wy = buf.readDouble(), wz = buf.readDouble();
 		byte[] state = new byte[MicroRepeaterSchedule.COUNT];
@@ -54,7 +55,7 @@ public record SuitFlightPayload(int player, long time, String suitId, float yaw,
 				}
 			}
 		}
-		return new SuitFlightPayload(player, time, suit, yaw, waiting, x, y, z, wx, wy, wz, state, xyz);
+		return new SuitFlightPayload(player, time, suit, yaw, waiting, whole, x, y, z, wx, wy, wz, state, xyz);
 	});
 
 	/** Just coming off the suit. */

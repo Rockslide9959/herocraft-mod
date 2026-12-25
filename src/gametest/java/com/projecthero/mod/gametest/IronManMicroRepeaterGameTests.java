@@ -311,12 +311,58 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		}
 	}
 
+	/** A wall right across the arena, with a floor under everything (the arena's own ground is a block lower). */
 	private static void wall(GameTestHelper h, int z, net.minecraft.world.level.block.Block b) {
+		for (int x = 0; x < 8; x++) {
+			for (int k = 0; k < 8; k++) {
+				h.setBlock(new BlockPos(x, 0, k), b);
+			}
+		}
 		for (int x = 0; x < 8; x++) {
 			for (int y = 1; y < 8; y++) {
 				h.setBlock(new BlockPos(x, y, z), b);
 			}
 		}
+	}
+
+	/** The player's side of that wall as a closed room. */
+	private static void room(GameTestHelper h) {
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 3; z++) {
+				h.setBlock(new BlockPos(x, 5, z), net.minecraft.world.level.block.Blocks.STONE);
+				for (int y = 1; y < 5; y++) {
+					if (x == 0 || x == 7 || z == 0) {
+						h.setBlock(new BlockPos(x, y, z), net.minecraft.world.level.block.Blocks.STONE);
+					}
+				}
+			}
+		}
+	}
+
+	/** v0.18.11: a whole suit (Sentry Mode) in one piece through a window two blocks high: it breaks both panes and touches nothing else. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 800)
+	public void aWholeSuitComesThroughATallWindow(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wall(h, 3, net.minecraft.world.level.block.Blocks.STONE);
+		room(h);
+		for (int y = 1; y < 3; y++) {
+			h.setBlock(new BlockPos(5, y, 3), net.minecraft.world.level.block.Blocks.GLASS);
+		}
+		var level = h.getLevel();
+		var flight = com.projecthero.mod.ironman.suit.flight.SuitFlight.whole(p, h.absoluteVec(new Vec3(2.5, 1, 6.5)), 0f);
+		h.assertTrue(flight != null, "it sets off");
+		boolean[] there = { false };
+		h.onEachTick(() -> {
+			if (!there[0]) {
+				there[0] = flight.tickWhole(p, p.position());
+				h.assertTrue(level.noCollision(null, flight.boxes().get(0).deflate(1.0e-3)), "never inside a block");
+			}
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(there[0], "it is there");
+			h.assertBlockPresent(net.minecraft.world.level.block.Blocks.AIR, new BlockPos(5, 1, 3));
+			h.assertBlockPresent(net.minecraft.world.level.block.Blocks.AIR, new BlockPos(5, 2, 3));
+		});
 	}
 
 	/** v0.18.11 (user: "not fly through blocks in order to get to you"): walled off, the parts wait; a gap opens and in they come. */
@@ -328,6 +374,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		MicroRepeaterCall.start(p, IronManSuits.byId("mark_6"), be);
 		h.assertTrue(MicroRepeaterCall.active(p), "the call starts");
 		wall(h, 3, net.minecraft.world.level.block.Blocks.STONE);
+		room(h);
 		long t0 = h.getLevel().getGameTime();
 		boolean[] open = { false };
 		h.onEachTick(() -> {
