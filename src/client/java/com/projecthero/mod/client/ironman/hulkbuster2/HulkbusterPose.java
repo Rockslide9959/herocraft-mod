@@ -169,7 +169,7 @@ public final class HulkbusterPose {
 				float up = smooth(t / 5f), down = smooth((t - 19f) / 4f);
 				set(m.rightArm, w, Mth.lerp(down, Mth.lerp(up, 0f, -2.95f), aimX + 0.3f), -0.05f, 0.05f);
 				HipBend.pitch(m, w, Mth.lerp(down, -0.1f * up, 0.22f));
-				m.head.xRot = Mth.lerp(w, m.head.xRot, Mth.lerp(down, Mth.lerp(up, m.head.xRot, -0.55f), m.head.xRot));
+				m.head.xRot = Mth.lerp(w, m.head.xRot, Mth.lerp(down, Mth.lerp(up, m.head.xRot, -0.25f), m.head.xRot));
 			}
 			default -> {
 			}

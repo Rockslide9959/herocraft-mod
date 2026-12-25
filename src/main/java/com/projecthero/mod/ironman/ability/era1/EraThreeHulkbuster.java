@@ -557,12 +557,14 @@ public final class EraThreeHulkbuster {
 		}
 		ServerLevel level = p.serverLevel();
 		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+		Vec3 struck = null;
 		for (LivingEntity e : EraOneMk34Access.cone(p, eye.add(0, -1.0, 0), look, JACK_REACH, 32.0)) {
+			struck = struck == null ? EraOneMk34Access.centre(e) : struck;
 			blow(p, e, JACK_DAMAGE);
 			e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 2, false, false), p);
 		}
 		double wall = EraOneMk34Access.wallDistance(p, eye, look, JACK_REACH);
-		Vec3 tip = eye.add(look.scale(wall));
+		Vec3 tip = struck != null ? struck : eye.add(look.scale(wall));
 		if (wall < JACK_REACH - 0.01) {
 			breakAt(p, eye.add(look.scale(wall + 0.6)), 1);
 		}
@@ -575,6 +577,10 @@ public final class EraThreeHulkbuster {
 
 	static boolean containmentCage(ServerPlayer p) {
 		LivingEntity t = EraOneMk34Access.target(p, CAGE_RANGE);
+		if (t == null) { // whoever is nearest the crosshair will do
+			List<LivingEntity> near = EraOneMk34Access.cone(p, p.getEyePosition(), p.getLookAngle(), CAGE_RANGE, 18.0);
+			t = near.isEmpty() ? null : near.get(0);
+		}
 		if (t == null) {
 			return noTarget(p);
 		}

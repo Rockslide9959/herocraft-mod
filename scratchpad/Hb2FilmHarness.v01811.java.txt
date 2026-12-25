@@ -467,12 +467,87 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		return d + 4;
 	}
 
+	/** Every move with real keys: "moves:side,fp", or only some: "moves/pile/ball:side". */
+	private static final Object[][] MOVES = {
+			// name, key, shift, how long it is filmed, husks (x, z pairs)
+			{ "pile", GLFW.GLFW_KEY_G, false, 46, new double[] { 0, -3 } },
+			{ "ball", GLFW.GLFW_KEY_G, true, 60, new double[] { 0, -3, -3, -4, 3, -4, 0, -9 } },
+			{ "train", GLFW.GLFW_KEY_X, false, 50, new double[] { 0, -5, 0.5, -8, -0.5, -11 } },
+			{ "fault", GLFW.GLFW_KEY_X, true, 60, new double[] { 0, -4, 0.5, -7, -0.5, -10 } },
+			{ "broadside", GLFW.GLFW_KEY_C, false, 110, new double[] { 0, -12, 2, -14, -2, -14 } },
+			{ "W_JACKHAMMER", GLFW.GLFW_KEY_V, false, 56, new double[] { 0, -3 } },
+			{ "W_CONTAINMENT", GLFW.GLFW_KEY_V, false, 50, new double[] { 0, -9 } },
+			{ "W_VERONICA", GLFW.GLFW_KEY_V, false, 60, new double[] { 0, -10, 2, -11, -2, -11 } },
+			{ "walk", GLFW.GLFW_KEY_W, false, 60, new double[] {} }, { "jump", GLFW.GLFW_KEY_SPACE, false, 36, new double[] {} },
+			{ "idle", 0, false, 40, new double[] {} } };
+
+	private static int moves(Minecraft mc, int t0, String scene, String v) {
+		int t = t0;
+		suit = "hulkbuster_2";
+		List<String> only = List.of(scene.split("/")).subList(1, scene.split("/").length);
+		for (Object[] mv : MOVES) {
+			String name = (String) mv[0];
+			if (!only.isEmpty() && !only.contains(name)) {
+				continue;
+			}
+			int key = (Integer) mv[1], len = (Integer) mv[3];
+			boolean shift = (Boolean) mv[2];
+			at(t, () -> {
+				view(mc, v);
+				if (!v.equals("fp")) {
+					follow = () -> {
+						Vec3 at = mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true));
+						double a = Math.toRadians(v.equals("side") ? 62 : v.equals("ahead") ? 160 : 35), d = 11.5;
+						Vec3 look = at.add(0, 1.9, -1.5);
+						return new Vec3[] { look.add(Math.sin(a) * d, 1.6, Math.cos(a) * d * (v.equals("ahead") ? 1 : 1)), look };
+					};
+				}
+				server(mc, p -> {
+					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
+					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+					home(p);
+					wear(p);
+					if (name.startsWith("W_")) {
+						String w = switch (name) {
+							case "W_JACKHAMMER" -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_JACKHAMMER;
+							case "W_CONTAINMENT" -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_CONTAINMENT;
+							default -> com.projecthero.mod.ironman.ability.era1.ArmourySpec.W_VERONICA;
+						};
+						System.out.println("[HARNESS] picked " + w + " " + com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, w));
+					}
+				});
+				mobs(mc, false, (double[]) mv[4]);
+			});
+			int c = t + 30;
+			at(c - 6, () -> record(name + "_" + v, 100000));
+			if (shift) {
+				at(c - 3, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+			}
+			if (key != 0) {
+				at(c, () -> press(mc, key, true));
+				at(c + (name.equals("walk") ? 50 : 2), () -> press(mc, key, false));
+			}
+			if (shift) {
+				at(c + 5, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			}
+			at(c + len, () -> {
+				rec = null;
+				log(mc, name);
+			});
+			t = c + len + 45; // the cooldowns run out between two moves of one key
+			if (!name.equals("pile") && !name.equals("ball") && !name.equals("train") && !name.equals("fault") && !name.startsWith("W_")) {
+				t = c + len + 5;
+			}
+		}
+		return t;
+	}
+
 	private static void plan(Minecraft mc) {
 		int t = 0;
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {
