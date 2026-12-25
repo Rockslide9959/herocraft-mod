@@ -150,7 +150,7 @@ final class SuitFlightHud {
 		int shade = (argb >>> 24) * 3 / 5 << 24 | 0x101418;
 		for (int i = -4; i <= 4; i++) {
 			int a = 4 - Math.abs(i);
-			g.fill(a - 4, i - 1, a + 2, i + 2, shade & 0x50FFFFFF);
+			g.fill(a - 4, i - 1, a + 2, i + 2, shade);
 		}
 		for (int i = -3; i <= 3; i++) {
 			int a = 3 - Math.abs(i);

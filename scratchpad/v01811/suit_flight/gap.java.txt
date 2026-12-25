@@ -1,0 +1,35 @@
+package com.projecthero.mod.ironman.suit.flight;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/** TEMP-HARNESS (not shipped): where along a way the slow checker found does the real search say it stops? */
+public final class FlightGap {
+	public static String find(ServerLevel l, List<Vec3> way, boolean whole) {
+		FlightSize size = whole ? FlightSize.SUIT : FlightSize.PART;
+		WorldSnapshot s = new WorldSnapshot(l, true, size); WorldSnapshot.Copies cp = new WorldSnapshot.Copies();
+		Set<Long> tube = new HashSet<>(); int off = whole ? 1 : 0;
+		for (Vec3 v : way) { s.add(l, (int) Math.floor(v.x) >> 4, (int) Math.floor(v.z) >> 4, cp, 9999); for (int x = -3; x <= 3; x++) for (int y = -4; y <= 4; y++) for (int z = -3; z <= 3; z++) tube.add(FlightGrid.pack((int) Math.floor(v.x) + x, (int) Math.floor(v.y) + y, (int) Math.floor(v.z) + z)); }
+		for (Vec3 v : way) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.add(l, ((int) Math.floor(v.x) >> 4) + x, ((int) Math.floor(v.z) >> 4) + z, cp, 9999);
+		FlightGrid g = new FlightGrid() {
+			@Override public int info(int x, int y, int z) { return tube.contains(FlightGrid.pack(x, y, z)) ? s.info(x, y, z) : SOLID; }
+			@Override public boolean link(int x, int y, int z, int a, int b, int c) { return s.link(x, y, z, a, b, c); }
+		};
+		long start = 0; int from = 0;
+		for (; from < way.size(); from++) { long c = cell(s, way.get(from), off); if (c != 0) { start = c; break; } }
+		int bad = -1;
+		for (int k = from; k < way.size(); k += 6) {
+			long c = cell(s, way.get(k), off); if (c == 0) continue;
+			PathSearch.Request r = new PathSearch.Request(); r.starts = new long[] { start }; r.tx = FlightGrid.x(c); r.ty = FlightGrid.y(c); r.tz = FlightGrid.z(c); r.maxNodes = 5_000_000; r.maxNanos = 60_000_000_000L;
+			if (PathSearch.run(g, r).status() != PathSearch.Status.TARGET) { bad = k; break; }
+			start = c;
+		}
+		if (bad < 0) return "no gap, " + way.size() + " steps";
+		StringBuilder b = new StringBuilder("GAP at step " + bad + " of " + way.size() + ":");
+		for (int k = Math.max(0, bad - 14); k <= Math.min(way.size() - 1, bad + 2); k++) { Vec3 v = way.get(k); BlockPos q = BlockPos.containing(v); b.append("\n   ").append(v.x).append(' ').append(v.y).append(' ').append(v.z).append(" cell ").append(Integer.toHexString(s.info(q.getX(), q.getY() - off, q.getZ()))); for (int y = 2; y >= -2; y--) b.append(" | ").append(l.getBlockState(q.above(y)).toString().replace("Block{minecraft:", "").replace("}", "")); }
+		return b.toString();
+	}
+	private static long cell(WorldSnapshot s, Vec3 v, int off) { int x = (int) Math.floor(v.x), y = (int) Math.floor(v.y) - off, z = (int) Math.floor(v.z); return (s.info(x, y, z) & FlightGrid.KIND) == FlightGrid.OPEN ? FlightGrid.pack(x, y, z) : 0; }
+}

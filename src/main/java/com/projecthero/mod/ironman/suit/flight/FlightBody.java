@@ -37,6 +37,8 @@ final class FlightBody {
 	/** The route {@link #reached} counts on. */
 	FlightRoute on;
 	int away, reached;
+	/** Searches of its own that led straight back to where it was. */
+	int loops;
 	CompletableFuture<PathSearch.Result> search;
 	WorldSnapshot searchSnap;
 	/** A rescue part: flies as fast as it can. */

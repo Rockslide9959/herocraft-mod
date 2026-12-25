@@ -4,8 +4,9 @@
 // "run" needs build/sf/cmd.json, written once by "capture" while ./gradlew runGameTest is running.
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const D = 'src/gametest/java/com/projecthero/mod/gametest/', J = D + 'SuitFlightTrials.java', M = D + 'mixin/SuitFlightTrialsMixin.java', X = 'src/gametest/resources/projecthero-gametest.mixins.json';
+const G = 'src/gametest/java/com/projecthero/mod/ironman/suit/flight/FlightGap.java';
 const edit = (f, fn) => { let t = fs.readFileSync(f, 'utf8'); const nl = t.includes('\r\n') ? '\r\n' : '\n'; fs.writeFileSync(f, fn(t.replace(/\r\n/g, '\n')).replace(/\n/g, nl)); };
-const remove = () => { for (const f of [J, M]) if (fs.existsSync(f)) fs.unlinkSync(f); edit(X, t => t.replace('\n\t\t"SuitFlightTrialsMixin",', '')); };
+const remove = () => { for (const f of [J, M, G]) if (fs.existsSync(f)) fs.unlinkSync(f); edit(X, t => t.replace('\n\t\t"SuitFlightTrialsMixin",', '')); };
 const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('missing: ' + a.slice(0, 80)); return s.replace(a, () => b); };
 const cmd = process.argv[2];
 if (cmd === 'remove') { remove(); console.log('removed'); }
@@ -29,7 +30,7 @@ if (cmd === 'install') {
 	s = s.slice(0, c) + s.slice(d);
 	s = rep(s, '		if (s.getPlayerList().getPlayers().isEmpty()) return;\n', '');
 	s = rep(s, 's.halt(false); new Thread(() -> { try { Thread.sleep(8000); } catch (Exception e) { } stop(0); }).start();', 'stop(0);');
-	fs.writeFileSync(J, s);
+	fs.writeFileSync(J, s); fs.mkdirSync(path.dirname(G), { recursive: true }); fs.copyFileSync('scratchpad/v01811/suit_flight/gap.java.txt', G);
 	fs.writeFileSync(M, `package com.projecthero.mod.gametest.mixin;
 
 import java.util.function.BooleanSupplier;

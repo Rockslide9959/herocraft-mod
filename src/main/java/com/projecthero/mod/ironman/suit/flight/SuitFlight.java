@@ -695,6 +695,9 @@ public final class SuitFlight {
 	}
 
 	private Vec3 follow(FlightBody b, ServerPlayer player, Vec3 me) {
+		if (b.route == plan.route && b.route == b.on && b.aim > b.reached) {
+			b.loops = 0;
+		}
 		if (b.route != b.on || b.lost == 0 && b.route == plan.route && (b.aim > b.reached || b.aim >= b.route.size() - 1)) {
 			b.on = b.route;
 			b.reached = b.aim;
@@ -761,6 +764,10 @@ public final class SuitFlight {
 			b.route = plan.route; // that way led nowhere: find the others
 			b.aim = plan.route.size() - 1;
 			b.lost = 1;
+			if (++b.loops > 8) {
+				b.loops = 0;
+				join(b, "went round in circles");
+			}
 		}
 		if (end && !r.complete) {
 			// the way isn't known further than this yet: wait there, moving a little
@@ -857,13 +864,19 @@ public final class SuitFlight {
 			FlightRoute r = plan.route;
 			int seen = -1;
 			// close by first (the way may wind about for hundreds of points between here and its end), the furthest along of those
-			for (int k = r.size() - 1, tested = 0; k >= 0 && tested < 30; k--) {
+			for (int k = r.size() - 1, tested = 0; k >= 0 && tested < 60; k--) {
 				if (r.at(k).distanceToSqr(b.pos) < 3.5 * 3.5) {
 					tested++;
 					if (air.sweep(b.pos, r.at(k))) {
 						seen = k;
 						break;
 					}
+				}
+			}
+			if (seen < 0) {
+				int k = nearestAt(r, b.pos); // (the way may pass here more than once: the very nearest point always gets its turn)
+				if (air.sweep(b.pos, r.at(k))) {
+					seen = k;
 				}
 			}
 			double best = 40 * 40;
@@ -897,10 +910,14 @@ public final class SuitFlight {
 	}
 
 	private static Vec3 nearest(FlightRoute r, Vec3 p) {
-		Vec3 best = r.tail();
-		for (Vec3 v : r.pts) {
-			if (v.distanceToSqr(p) < best.distanceToSqr(p)) {
-				best = v;
+		return r.at(nearestAt(r, p));
+	}
+
+	private static int nearestAt(FlightRoute r, Vec3 p) {
+		int best = r.size() - 1;
+		for (int k = best - 1; k >= 0; k--) {
+			if (r.at(k).distanceToSqr(p) < r.at(best).distanceToSqr(p)) {
+				best = k;
 			}
 		}
 		return best;

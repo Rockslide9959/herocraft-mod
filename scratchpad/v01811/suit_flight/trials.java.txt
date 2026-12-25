@@ -92,7 +92,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			String nb = dim.equals("overworld") ? nbS : "";
 			if (p.equals("water") && !nb.equals("ocean") || p.equals("village") && si % 6 != 1 || p.equals("mineshaft") && si % 6 != 2) p = "cave"; if (si % 6 == 1 && dim.equals("overworld")) p = "village"; if (si % 6 == 2 && dim.equals("overworld")) p = "mineshaft";
 			if (only.startsWith("far")) { p = "surface"; sp = "surface"; m = i % 2 == 0 ? "stand" : "fly"; dim = "overworld"; d = new int[] { 500, 1000, 2500, 5000 }[i % 4]; if (i % SITE != 0) TODO.add(new ArrayDeque<>()); }
-			if (only.contains("+") ? Integer.parseInt(only.substring(only.indexOf('+') + 1)) == i : only.equals("far") || only.isEmpty() || only.equals(dim) || only.equals(p)) TODO.peekLast().add(new Trial(i, dim, p, sp, d, m, nb));
+			if (only.contains("+") ? java.util.Arrays.asList(only.substring(only.indexOf('+') + 1).split("_")).contains("" + i) : only.equals("far") || only.isEmpty() || only.equals(dim) || only.equals(p)) TODO.peekLast().add(new Trial(i, dim, p, sp, d, m, nb));
 		}
 	}
 
@@ -292,14 +292,16 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			Long2 at = (x, y, z) -> new Vec3(o.getX() + 0.5 + x * 0.5, o.getY() + 0.5 + y * 0.25, o.getZ() + 0.5 + z * 0.5);
 			for (int x = -1; x <= 1; x++) for (int y = -2; y <= 6; y++) for (int z = -1; z <= 1; z++) { Vec3 c = at.at(x, y, z); if (Math.abs(c.x - p.getX()) < 0.6 && Math.abs(c.z - p.getZ()) < 0.6 && !wall(box(c, w, h))) { long k = BlockPos.asLong(x, y, z); if (seen.add(k)) q.enqueue(k); } }
 			if (from.distanceTo(p.position()) > 3) { long k = BlockPos.asLong(0, 0, 0); seen.add(k); q.enqueue(k); }
+			it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap by = only.contains("+") ? new it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap() : null;
 			int[][] d = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 }, { 0, -1, 0 } };
 			while (!q.isEmpty()) { long k = q.dequeueLong(); int x = BlockPos.getX(k), y = BlockPos.getY(k), z = BlockPos.getZ(k); Vec3 c = at.at(x, y, z);
-				if (!l.dimensionType().hasCeiling() && l.getChunkSource().getChunkNow((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4) != null && c.y > l.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(c.x), (int) Math.floor(c.z)) + 0.5) return "open to the sky after " + seen.size();
+				if (!l.dimensionType().hasCeiling() && l.getChunkSource().getChunkNow((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4) != null && c.y > l.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(c.x), (int) Math.floor(c.z)) + 0.5) { if (by != null) gap(k, by, d, at); return "open to the sky after " + seen.size() + " at " + c.x + " " + c.y + " " + c.z; }
 				if (from.distanceTo(p.position()) < 4) for (AABB b : last) if (b.getCenter().distanceToSqr(c) < 1 && !wall(box(c, w, h).minmax(b.deflate(1e-3)))) return "reaches the parts after " + seen.size();
 				if (seen.size() > max) return "goes on and on";
-				for (int[] e : d) { int nx = x + e[0], ny = y + e[1], nz = z + e[2]; if (Math.abs(ny) > 1900) continue; long n = BlockPos.asLong(nx, ny, nz); if (seen.contains(n)) continue; Vec3 m = at.at(nx, ny, nz); if (m.y < l.getMinBuildHeight() || wall(box(c, w, h).minmax(box(m, w, h)))) continue; seen.add(n); q.enqueue(n); } }
+				for (int[] e : d) { int nx = x + e[0], ny = y + e[1], nz = z + e[2]; if (Math.abs(ny) > 1900) continue; long n = BlockPos.asLong(nx, ny, nz); if (seen.contains(n)) continue; Vec3 m = at.at(nx, ny, nz); if (m.y < l.getMinBuildHeight() || wall(box(c, w, h).minmax(box(m, w, h)))) continue; seen.add(n); q.enqueue(n); if (by != null) by.put(n, (byte) (java.util.Arrays.asList(d).indexOf(e) + 1)); } }
 			return edge ? "edge of the loaded land after " + seen.size() : "shut";
 		}
+		void gap(long k, it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap by, int[][] d, Long2 at) { ArrayList<Vec3> way = new ArrayList<>(); while (true) { int x = BlockPos.getX(k), y = BlockPos.getY(k), z = BlockPos.getZ(k); way.add(at.at(x, y, z)); int i = by.get(k); if (i == 0) break; k = BlockPos.asLong(x - d[i - 1][0], y - d[i - 1][1], z - d[i - 1][2]); } Collections.reverse(way); System.out.println("[SF] #" + t.n + " " + com.projecthero.mod.ironman.suit.flight.FlightGap.find(l, way, whole)); }
 		interface Long2 { Vec3 at(int x, int y, int z); }
 		static AABB box(Vec3 c, double w, double h) { return new AABB(c.x - w, c.y - h, c.z - w, c.x + w, c.y + h, c.z + w).deflate(1e-5); }
 		int grown; int shutTicks;
