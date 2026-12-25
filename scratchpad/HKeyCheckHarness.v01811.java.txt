@@ -58,6 +58,11 @@ public final class HKeyCheckHarness implements ClientModInitializer {
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(HKeyCheckHarness::tick);
+		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, overlay) -> {
+			if (overlay) {
+				lastLine = m.getString();
+			}
+		});
 		Thread wd = new Thread(() -> {
 			try {
 				Thread.sleep(480_000L);
@@ -69,6 +74,8 @@ public final class HKeyCheckHarness implements ClientModInitializer {
 		wd.setDaemon(true);
 		wd.start();
 	}
+
+	private static String lastLine = "";
 
 	private static void server(Consumer<ServerPlayer> fn) {
 		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
@@ -221,12 +228,16 @@ public final class HKeyCheckHarness implements ClientModInitializer {
 			for (EquipmentSlot s : SLOTS) {
 				p.setItemSlot(s, ItemStack.EMPTY);
 			}
+			p.getInventory().add(new ItemStack(IronManItems.armor("mark_11", TYPES[0]))); // (with no armour at all C is not Iron Man's)
+			lastLine = "";
 		}));
 		then(15, () -> ModKeyBindings.ABILITY_SLOTS[5].setDown(true));
 		then(2, () -> ModKeyBindings.ABILITY_SLOTS[5].setDown(false));
-		check(3, "17 C with no suit says press H", () -> !suited());
+		check(3, "17 C with no suit says press H", () -> !suited() && lastLine.contains("call your armour with H"));
+		then(1, () -> server(p -> p.getInventory().clearContent()));
+		then(10, () -> lastLine = "");
 		press(2, false);
-		check(4, "18 H with nothing to call says so", () -> !suited());
+		check(4, "18 H with nothing to call says so", () -> !suited() && lastLine.startsWith("No suit to call"));
 		then(20, () -> {
 			System.out.println("[HARNESS] done, " + fails + " failed");
 			mc.stop();

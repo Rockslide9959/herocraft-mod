@@ -195,7 +195,9 @@ public class IronManHKeyGameTests implements FabricGameTest {
 		h.assertTrue(!IronManHKey.holding(p) && worn(p) == 4, "forgotten: it stays on");
 		IronManHKey.press(p, false);
 		h.assertTrue(EraOneMk7Moves.holdingShiftC(p), "stepping out");
-		leave(h, p); // logs out in the middle
+		// logs out in the middle (taking a mock player off the list doesn't fire the event a real log-out does)
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(p.connection, h.getLevel().getServer());
+		leave(h, p);
 		h.assertFalse(IronManHKey.holding(p), "a log-out ends it");
 		h.assertTrue(worn(p) == 4 && sentries(h, p).isEmpty(), "in the suit they logged out in");
 		h.succeed();

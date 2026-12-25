@@ -73,6 +73,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | X | Shield Charge | Ram 12 blocks behind the shield. Carries enemies along; a wall adds 12 | 22 | 45 | 6 s |
 | Shift+X | Guardian Leap | Jet to the friend you look at (30 blocks), or where you look. Lands with a shockwave (radius 4). You and friends there get 4 bonus hearts for 8 s | 18 | 22 | 10 s |
 | C | **Aegis Dome** (signature) | Dome, radius 7, 12 s, 400 HP. Stops enemy shots, pushes enemies out. Friends walk and shoot through | - | 220 | 45 s |
+| Shift+C | Fortress Fall | A shield of light forms in the sky and slams down on the spot aimed at (32), radius 5. Slowness II 2 s. Breaks no blocks | 36 under it, 27 at the edge | 110 | 16 s |
 
 | Wheel weapon | Does | Dmg | Energy | CD |
 |---|---|---|---|---|
@@ -98,6 +99,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | X | Ghost Step | Dash 12 blocks through mobs. Leaves an image enemies attack for 3 s | - | 14 | 4 s |
 | Shift+X | Full Cloak | Toggle. Suit and wearer vanish, silent flight, mobs forget you. Attacking breaks it for 3 s | - | 4/s | 3 s |
 | C | Ghost Net | Marks up to 8 enemies within 40 through walls, 15 s. Marked take 15% more from you and your squad | - | 20 | 14 s |
+| Shift+C | Thousand Cuts | Vanish, five cuts round up to 5 enemies within 10, end behind the last. Bosses too | 26 first cut, 6 each repeat | 40 | 13 s |
 
 | Wheel weapon | Does | Dmg | Energy | CD |
 |---|---|---|---|---|
@@ -120,6 +122,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | X | Blink | Teleport up to 16 blocks where you look. 2 charges | - | 14 | 6 s each |
 | Shift+X | Slingshot Point | Press to leave a point, press again within 30 s (100 blocks) to snap back | - | 20 | 15 s |
 | C | Star Mark | Marks a target (64 blocks) 12 s. It takes 15% more from you, and your Starbound sentry fires at it | - | 12 | 6 s |
+| Shift+C | Warp Punch | Portal at the fist, portal behind the enemy (40, in sight). Knocks them toward you, not bosses | 38 | 30 | 9 s |
 
 | Wheel weapon | Does | Dmg | Energy | CD |
 |---|---|---|---|---|
@@ -142,6 +145,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 | X | Vanguard Dash | 14-block dash that trails repulsor fire | 20 | 14 | 4 s |
 | Shift+X | Trade Places | Swap with the suit you look at (or the nearest) within 64 | - | 20 | 8 s |
 | C | Order | On an enemy: attack it. On the ground: go there and hold. On yourself (look up): regroup | - | 5 | 1 s |
+| Shift+C | Twin Beam | A hologram steps out beside you, both fire for 2 s (40). Your beam can clash | 8 a beam per 0.5 s, 64 in all | 55 | 18 s |
 
 | Wheel weapon | Does | Dmg | Energy | CD |
 |---|---|---|---|---|
@@ -224,3 +228,13 @@ All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. 
   - House Party is one hit of 30 + 15 a suit, only for suits with a clear line. It gives no order.
   - Recipe: one AI Core a piece, one Nether Star in the chest.
 - Recipes rise strictly in cost: cost tiers 8, 9, 10, 11, 12.
+
+## Build notes: Sneak + C (v0.18.11)
+
+One class each in `ironman/ability/era3/sneakc/` (numbers are the constants at the top), run by `EraThreeSneakC`, hooked up through `IronManSneakC`. Drawn by
+`client/ironman/sneakc/EraThreeSneakVisuals` and `EraThreeSneakPose` (poses 460 to 466) from `EraThreeSneakFxPayload`.
+
+- **Mk XV Hulkbuster V2, Grab and Hurl:** reach 6, grip 12, landing 40 (+14 on a wall), 26 to whoever they hit, 55 energy, 12 s. Bosses and anything wider than 2.6 or
+  taller than 4.2 blocks are squeezed 3 x 22 instead. The wall cracks only with terrain damage and mobGriefing on.
+- A move ends when the suit comes off or is disabled, on death, a change of world or a log-out.
+- The hologram is light only: clients draw it, nothing can hit it.
