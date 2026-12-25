@@ -1,0 +1,24 @@
+// node cut.js OUT TITLE SPEC...   SPEC = NAME|label|from|to  (NAME: frames NAME_#####.png by thirds of a tick + NAME.events, in run/screenshots/sf or run/b/screenshots/sf; from/to in thirds, optional)
+// One MP4 (60 a second = real time) with the label, the time since H and how far the parts have to go, and a frame sheet. Stretches filmed every few ticks only are played that much faster.
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const FF = 'C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe', [, , out, title, ...specs] = process.argv, T = path.resolve(out + '_tmp'); fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
+fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf', T + '/f.ttf'); const run = (...a) => cp.execFileSync(FF, ['-nostdin', '-y', '-v', 'error', ...a], { cwd: T, maxBuffer: 1e8, stdio: ['ignore', 'inherit', 'inherit'] });
+const parts = []; let sum = 0;
+specs.forEach((sp, si) => {
+	const [name, label, a, b] = sp.split('|'); const dir = ['run/screenshots/sf', 'run/b/screenshots/sf'].map(d => path.resolve(d)).find(d => fs.existsSync(d) && fs.readdirSync(d).some(f => f.startsWith(name + '_0')));
+	const f = fs.readdirSync(dir).filter(x => new RegExp('^' + name + '_\\d+\\.png$').test(x)).map(x => +x.slice(name.length + 1, -4)).sort((x, y) => x - y).filter(n => (!a || n >= +a) && (!b || n <= +b));
+	const evf = path.resolve('run/screenshots/sf/' + name.replace(/_(chase|eyes)$/, '_eyes') + '.events'); const ev = fs.readFileSync(evf, 'utf8').trim().split('\n').map(l => { const i = l.indexOf(' '); return [+l.slice(0, i), l.slice(i + 1)]; });
+	// each picture is shown until the next one; long steps (the fast middle) are shown for one frame each
+	const show = []; let slow = 0; for (let i = 0; i < f.length; i++) { const d = i + 1 < f.length ? f[i + 1] - f[i] : 1; const fast = d >= 9 && i > 5 && f[i] - f[i - 1] >= 9; if (fast) slow = Math.max(slow, d); show.push([f[i], fast ? 1 : Math.min(d, 30)]); }
+	fs.writeFileSync(`${T}/l${si}.txt`, show.map(([n, d]) => `file '${dir.replace(/\\/g, '/')}/${name}_${String(n).padStart(5, '0')}.png'\nduration ${(d / 60).toFixed(6)}`).join('\n') + `\n`);
+	const H = (ev.find(e => e[1] === 'H') || [0])[0], ON = (ev.find(e => e[1] === 'ON') || [1e9])[0]; const at = ev.filter(e => e[1].startsWith('AT ')).map(e => [e[0], +e[1].slice(3)]); const dist = n => { let r = at[0] ? at[0][1] : 0; for (const [t, d] of at) { if (t > n) break; r = d; } return r; };
+	const clock = (n) => { const s = Math.max(0, Math.min(n, ON) - H) / 60; return s.toFixed(1) + ' s'; }; const calls = []; let film = 0, last = '';
+	const far = at.length && at[0][1] > 60; for (const [n, d] of show) { const fast = d === 1 && slow && dist(n) > 100; const t = n < H ? 'before H' : clock(n) + (far && n < ON && dist(n) > 12 ? `   ${dist(n)} blocks to go` : '') + (fast && slow >= 9 ? `   (sped up x${slow})` : ''); const k = Math.floor(film / 6) + t.replace(/^[\d.]+ s/, ''); if (k !== last) { calls.push([film / 60, t]); last = k; } film += d; }
+	// subtitles would need libass: numbers through sendcmd instead
+	fs.writeFileSync(`${T}/c${si}.cmd`, calls.map(([t, x]) => `${t.toFixed(3)} drawtext@c reinit 'text=${x.replace(/:/g, '\\\\:').replace(/'/g, '')}';`).join('\n')); fs.writeFileSync(`${T}/t${si}.txt`, title); fs.writeFileSync(`${T}/b${si}.txt`, label);
+	const box = 'fontfile=f.ttf:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=9'; const done = ev.filter(e => e[1].startsWith('TOUCH ')).map((e, i, all) => { let s = 0, q = 0; for (const [n, d] of show) { if (n >= e[0]) break; q += d; } fs.writeFileSync(`${T}/e${si}_${i}.txt`, e[1].slice(6)); return `drawtext=${box}:textfile=e${si}_${i}.txt:fontsize=24:x=22:y=${112 + i * 44}:enable='gte(t,${(q / 60).toFixed(3)})'`; });
+	const vf = [`fps=60`, `scale=1280:720`, `sendcmd=f=c${si}.cmd`, `drawtext=${box}:textfile=b${si}.txt:fontsize=26:x=22:y=18`, `drawtext@c=${box}:text='before H':fontsize=24:x=22:y=66`, ...done.slice(0, 6), 'setsar=1'];
+	run('-f', 'concat', '-safe', '0', '-i', `l${si}.txt`, '-vf', vf.join(','), '-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-pix_fmt', 'yuv420p', `p${si}.mp4`); parts.push(`file 'p${si}.mp4'`); sum += film; console.log(name, f.length, 'pictures', (film / 60).toFixed(1) + ' s', slow ? 'x' + slow : '', 'on after', ((ON - H) / 60).toFixed(1) + ' s');
+});
+fs.writeFileSync(T + '/all.txt', parts.join('\n')); run('-f', 'concat', '-safe', '0', '-i', 'all.txt', '-c', 'copy', '-movflags', '+faststart', path.resolve(out + '.mp4'));
+run('-i', path.resolve(out + '.mp4'), '-vf', `select='not(mod(n,${Math.max(1, Math.floor(sum / 24))}))',scale=480:-2,tile=4x6:padding=4`, '-frames:v', '1', '-q:v', '4', path.resolve(out + '_sheet.jpg')); fs.rmSync(T, { recursive: true, force: true }); console.log(out, (fs.statSync(out + '.mp4').size / 1e6).toFixed(1) + ' MB', (sum / 60).toFixed(1) + ' s');
