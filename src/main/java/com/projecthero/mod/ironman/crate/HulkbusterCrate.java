@@ -43,12 +43,10 @@ import net.minecraft.world.phys.Vec3;
  * to a Suit Platform when its Uplink is put into one. See {@code docs/HULKBUSTER_V0167.md}.
  *
  * <ul>
- *   <li><b>C</b> (no suit on, an Uplink whose suit is in orbit): the crate drops where you look, 5..40 blocks out, onto
- *       open ground under open sky, where you may build ({@link #call}). With the suit already down it is recalled.</li>
- *   <li><b>C</b> again with the suit still standing in the crate: it shuts and lifts back off ({@link #recall}).</li>
- *   <li><b>Walk into its open back / right-click it</b>: the Sentry Mode step-in closes it round you.</li>
- *   <li><b>Hold Shift+C</b> in the Hulkbuster: the crate comes down round you, you step out, it folds shut and lifts off
- *       ({@link #fold}, reached through {@code PortableDeploy.fold}).</li>
+ *   <li><b>Right-click the Uplink</b>, suit in orbit: the workshop pod builds it round you, on the ground or in the air ({@link #buildInAir}).</li>
+ *   <li><b>Sneak + right-click</b> on the ground: a pod sets the suit down standing where you look ({@link #deliverTo}).</li>
+ *   <li><b>Right-click it in the suit</b>: the pod comes back and takes it off you, up to orbit ({@link #fold}).</li>
+ *   <li><b>Right-click it with the suit standing somewhere</b>: it is recalled to orbit ({@link #recall}).</li>
  * </ul>
  */
 public final class HulkbusterCrate {

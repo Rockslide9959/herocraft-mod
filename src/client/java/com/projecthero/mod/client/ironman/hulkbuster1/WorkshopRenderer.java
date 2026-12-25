@@ -44,6 +44,7 @@ public final class WorkshopRenderer {
 	private static final ResourceLocation SKIN_GLOW = ProjectHeroMod.id("textures/armor/hulkbuster_body_glowmask.png");
 	private static final float PX = 1f / 16f;
 	private static final int HEAD_SLOT = 3;
+	private static final float COLLAR_SINK = 14f;
 
 	/** The pilot is being drawn for their own first person view: no head, no helmet round the lens. */
 	static boolean inside;
@@ -131,6 +132,8 @@ public final class WorkshopRenderer {
 		pose.scale(-PX, PX, PX);
 		Matrix4f base = new Matrix4f(pose.last().pose());
 		pose.popPose();
+		// from inside, the eyes come down to the worn suit's as it steps out: the collar goes down out of their way as the readouts light
+		float sink = own && WorkshopView.shut(w, t) ? COLLAR_SINK * WorkshopView.ease(t, track.eyes - 1f, Math.min(track.eyes + 12f, track.end)) : 0f;
 		int n = 0;
 		WorkshopClip.Shape[] shapes = new WorkshopClip.Shape[all.size()];
 		Matrix4f[] at = new Matrix4f[all.size()];
@@ -141,7 +144,11 @@ public final class WorkshopRenderer {
 				continue;
 			}
 			shapes[n] = q.shape();
-			at[n++] = new Matrix4f(base).mul(matrix(q.matrix()));
+			Matrix4f m = new Matrix4f(base);
+			if (sink > 0f && name.startsWith("suit_") && !name.contains("arm") && !name.contains("Arm")) {
+				m.translate(0f, -sink, 0f);
+			}
+			at[n++] = m.mul(matrix(q.matrix()));
 		}
 		int tier = pod.plan().damageTier();
 		ResourceLocation skin = IronManBattleDamage.hulkbusterBody(tier, false), glow = IronManBattleDamage.hulkbusterBody(tier, true);

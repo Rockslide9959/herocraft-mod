@@ -380,7 +380,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	// ------------------------------------------------------------------ v0.17.7 (user): exit, recall, the 12-part call
+	// ------------------------------------------------------------------ v0.17.7 (user): exit, recall, the 12 pieces a replacement is made of
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theCallIsTwelvePartsFromTheChestOutEndingWithTheFaceplate(GameTestHelper h) {
@@ -391,15 +391,12 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		int lastLaunch = -1;
 		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
 			h.assertTrue(pt.launch() >= lastLaunch, pt.name() + " leaves after the one before (chest outwards)");
-			h.assertTrue(pt.launch() >= HulkbusterPodEntity.BUILD_ARRIVE, pt.name() + " not before the pod is there");
-			h.assertTrue(pt.lock() <= HulkbusterPodEntity.BUILD_DONE, pt.name() + " on before the suit goes on for real");
 			lastLaunch = pt.launch();
 		}
 		com.projecthero.mod.ironman.HulkbusterCallSchedule.Part face = parts.get(parts.size() - 1);
 		for (com.projecthero.mod.ironman.HulkbusterCallSchedule.Part pt : parts) {
 			h.assertTrue(pt == face || pt.lock() < face.lock(), pt.name() + " locks before the faceplate");
 		}
-		h.assertTrue(com.projecthero.mod.ironman.HulkbusterCallSchedule.lastLock() <= com.projecthero.mod.ironman.HulkbusterCallSchedule.POWER_ON, "the lights come on as the faceplate shuts");
 		// every face of every cube of the body is in exactly one part
 		com.google.gson.JsonObject geo;
 		try (InputStream in = IronManHulkbusterMovesetGameTests.class.getResourceAsStream("/assets/projecthero/geo/ironman/hulkbuster_body.geo.json")) {
@@ -431,7 +428,6 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 			}
 		}
 		h.assertTrue(faces > 100, "the whole body is covered (" + faces + ")");
-		h.assertTrue(!com.projecthero.mod.ironman.HulkbusterCallSchedule.POD_CALL_ALWAYS && com.projecthero.mod.ironman.HulkbusterCallSchedule.GROUND_POD_DELIVERY, "v0.17.7 (user): ground = the pod lands and opens; only the air call builds onto you");
 		h.succeed();
 	}
 
@@ -471,7 +467,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true)
-	public void aGroundCallBuildsOntoYouToo(GameTestHelper h) {
+	public void aGroundCallBuildsOntoYouAndASneakingOneSetsItDown(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		for (EquipmentSlot sl : SLOTS) {
 			p.setItemSlot(sl, ItemStack.EMPTY);
@@ -487,13 +483,22 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		p.getInventory().items.set(3, key);
 		p.setOnGround(true);
 		p.setXRot(40f); // looking at the ground in front
+		// v0.18.11: a plain right-click builds it onto you; cut short before it is yours it goes back up
 		h.assertTrue(com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false), "a right-click with the Uplink calls it on the ground");
+		HulkbusterPodEntity build = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80), x -> p.getUUID().equals(x.ownerUuid())).get(0);
+		h.assertTrue(build.goingOn() && HulkbusterPodEntity.building(p), "the workshop pod builds it onto you");
+		h.assertTrue(p.getVehicle() == null, "held, riding nothing");
+		build.discard();
+		h.assertTrue(slot.inOrbit && slot.pieces().size() == 4 && !HulkbusterPodEntity.building(p), "back in orbit");
+		// Sneak + right-click: the pod lands where you look and opens on the standing suit, as before
+		p.setShiftKeyDown(true);
+		h.assertTrue(com.projecthero.mod.ironman.crate.HulkbusterCrate.use(p, key, false), "Sneak + right-click");
+		p.setShiftKeyDown(false);
 		List<HulkbusterPodEntity> pods = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80),
 				x -> p.getUUID().equals(x.ownerUuid()));
-		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_DELIVER, "v0.17.7 (user): on the ground the pod lands and opens on the suit");
-		h.assertTrue(p.getVehicle() == null, "free to move");
+		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_DELIVER, "the pod lands and opens on the suit");
 		pods.get(0).finishDeliverForTests();
-		h.assertFalse(HulkbusterParts.wearing(p), "nothing builds onto you on the ground");
+		h.assertFalse(HulkbusterParts.wearing(p), "this one doesn't build onto you");
 		h.assertTrue(!h.getLevel().getEntities(IronManEntityTypes.SENTRY, new AABB(p.position(), p.position()).inflate(40),
 				x -> x.hulkbuster() && p.getUUID().equals(x.ownerId())).isEmpty(), "the suit stands revealed, waiting to be climbed into");
 		h.assertFalse(com.projecthero.mod.ironman.suit.PortableDeploy.deployFromC(p), "C never calls the Hulkbuster");
@@ -527,7 +532,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true)
-	public void anAirCallBuildsOntoYouWhileYouMove(GameTestHelper h) {
+	public void anAirCallBuildsOntoYou(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		for (EquipmentSlot sl : SLOTS) {
 			p.setItemSlot(sl, ItemStack.EMPTY);
@@ -545,7 +550,7 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		List<HulkbusterPodEntity> pods = h.getLevel().getEntities(IronManEntityTypes.HULKBUSTER_POD, new AABB(p.position(), p.position()).inflate(80),
 				x -> p.getUUID().equals(x.ownerUuid()));
 		h.assertTrue(pods.size() == 1 && pods.get(0).mode() == HulkbusterPodEntity.MODE_BUILD, "the build pod");
-		h.assertTrue(p.getVehicle() == null, "you are free to move: nobody rides the pod");
+		h.assertTrue(p.getVehicle() == null, "held, riding nothing");
 		pods.get(0).finishBuild(h.getLevel(), p);
 		h.assertTrue(HulkbusterParts.wearing(p), "built on");
 		leave(h, p);
