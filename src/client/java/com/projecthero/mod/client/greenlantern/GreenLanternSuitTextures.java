@@ -52,7 +52,7 @@ public final class GreenLanternSuitTextures {
 	}
 
 	/** The look's 64 x 64 texels (ARGB); do not write to it. */
-	static int[] pixels(GreenLanternLook look) {
+	public static int[] pixels(GreenLanternLook look) {
 		return entry(look).pixels;
 	}
 
