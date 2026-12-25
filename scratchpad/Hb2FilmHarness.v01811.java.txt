@@ -721,9 +721,9 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String s : scene.substring(5).split("/")) {
 			int part = Integer.parseInt(s);
 			at(t, () -> {
-				round(mc, v, v.equals("ahead") ? 13.5 : 10.5);
+				round(mc, v, v.equals("ahead") ? 8.0 : 7.5);
 				mobs(mc, false);
-				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part == 1 ? 38f : 5f;
+				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part <= 1 ? 12f : 5f;
 				server(mc, p -> {
 					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
 					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
@@ -742,11 +742,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			at(t + 47, () -> press(mc, GLFW.GLFW_KEY_V, true));
 			at(t + 49, () -> press(mc, GLFW.GLFW_KEY_V, false));
 			at(t + 52, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
-			at(t + 145, () -> {
+			at(t + 172, () -> {
 				rec = null;
 				log(mc, "swap " + part);
 			});
-			t += 150;
+			t += 178;
 		}
 		return t;
 	}

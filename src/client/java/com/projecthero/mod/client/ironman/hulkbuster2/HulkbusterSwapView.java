@@ -110,7 +110,7 @@ final class HulkbusterSwapView {
 		return mending(p) ? HulkbusterRepairView.rock((float) age(p, HulkbusterPlates.swap(p), partial)) : 0f;
 	}
 
-	static void mend(AbstractClientPlayer p, float partial, Matrix4f base, net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+	static void mend(AbstractClientPlayer p, float partial, Matrix4f base, net.minecraft.client.renderer.MultiBufferSource buffers, int light, boolean inside) {
 		Seen s = SEEN.get(p.getUUID());
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 		Matrix4f[] fell = new Matrix4f[HulkbusterRepairView.PLATES.length];
@@ -120,7 +120,7 @@ final class HulkbusterSwapView {
 				fell[i] = stood(new Matrix4f(), new Vec3(f[0], f[1], f[2]).subtract(cam), (float) f[3]);
 			}
 		}
-		HulkbusterRepairView.draw(p, (float) age(p, HulkbusterPlates.swap(p), partial), base, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell);
+		HulkbusterRepairView.draw(p, (float) age(p, HulkbusterPlates.swap(p), partial), base, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell, inside);
 	}
 
 	/** The suit's own space for a wearer who stands at {@code at} (from the camera), facing {@code yaw}. */
@@ -130,7 +130,7 @@ final class HulkbusterSwapView {
 	}
 
 	/** From inside only the pod's arms and the plates in them come up into the bottom of the view. */
-	private static final float LIFT = 3.5f, AHEAD = -3f;
+	private static final float LIFT = 2f, AHEAD = -4f;
 
 	static void clear() {
 		SEEN.clear();
@@ -192,7 +192,7 @@ final class HulkbusterSwapView {
 			if (mending(p) && !p.isInvisible() && HulkbusterBuildRenderer.ownEyes(p)) {
 				Matrix4f base = stood(new Matrix4f(context.matrixStack().last().pose()), p.getPosition(partial).subtract(context.camera().getPosition()), p.getViewYRot(partial))
 						.translate(0f, LIFT, AHEAD);
-				mend(p, partial, base, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial));
+				mend(p, partial, base, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), true);
 				continue;
 			}
 			if (!swap.active() || !HulkbusterPlates.wearing(p) || p.isInvisible() || staysOn(swap.part()) || HulkbusterBuildRenderer.ownEyes(p)) {

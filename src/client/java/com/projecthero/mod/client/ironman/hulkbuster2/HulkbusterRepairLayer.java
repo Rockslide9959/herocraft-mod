@@ -29,6 +29,6 @@ final class HulkbusterRepairLayer extends RenderLayer<AbstractClientPlayer, Play
 		// model parts hang down from the neck in sixteenths; the clip stands on its soles in the skin's own pixels
 		Matrix4f base = new Matrix4f(pose.last().pose()).scale(1f / 16f, -1f / 16f, 1f / 16f).translate(0f, -24f, 0f);
 		pose.popPose();
-		HulkbusterSwapView.mend(p, partial, base, buffers, light);
+		HulkbusterSwapView.mend(p, partial, base, buffers, light, false);
 	}
 }

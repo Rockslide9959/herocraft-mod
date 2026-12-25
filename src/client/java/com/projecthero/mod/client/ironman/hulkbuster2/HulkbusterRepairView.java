@@ -74,9 +74,19 @@ final class HulkbusterRepairView {
 
 	/** {@code base}: the chest's own space (suit units, y up from the soles, facing -z); {@code dropped}: the same as it stood when a plate was let go. */
 	static void draw(AbstractClientPlayer p, float t, Matrix4f base, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
-			Matrix4f[] dropped) {
+			Matrix4f[] dropped, boolean inside) {
 		HulkbusterRepairClip c = HulkbusterRepairClip.chest();
 		Matrix4f[] at = c.at(t, base);
+		if (base.getScale(new Vector3f()).x > 1f) { // the small figure in the visor: just the state of the chest
+			dropped = new Matrix4f[PLATES.length];
+			for (int i = 0; i < at.length; i++) {
+				String n = c.bones.get(i);
+				boolean plate = n.startsWith("old_") || n.startsWith("new_");
+				if (at[i] != null && !n.equals("bay") && !n.equals("core") && !(plate && seated(at[i], base))) {
+					at[i] = null;
+				}
+			}
+		}
 		for (int i = 0; i < at.length; i++) {
 			String n = c.bones.get(i);
 			if (at[i] != null && n.startsWith("old_")) {
@@ -86,13 +96,30 @@ final class HulkbusterRepairView {
 				}
 			}
 		}
+		if (inside) { // from his own eyes: the pod, its arms and the plates they carry, not the chest right under the chin
+			for (int i = 0; i < at.length; i++) {
+				String n = c.bones.get(i);
+				if (at[i] != null && (n.equals("bay") || n.equals("core") || n.equals("gear") || (n.startsWith("old_") || n.startsWith("new_")) && seated(at[i], base))) {
+					at[i] = null;
+				}
+			}
+		}
 		float lit = c.beat("lit"), core = core(c, t), reactor = t < lit ? 0f : t < lit + 1f ? 1f : t < lit + 2f ? 0.2f : 1f;
 		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(wrecked)), light, (n, skin) -> skin && n.startsWith("old_") ? 1f : 0f);
 		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(fresh)), light, (n, skin) -> skin && n.startsWith("new_") ? 1f : 0f);
 		c.draw(at, buffers.getBuffer(RenderType.armorCutoutNoCull(ATLAS)), light, (n, skin) -> skin ? 0f : 1f);
 		c.draw(at, buffers.getBuffer(RenderType.eyes(ATLAS_GLOW)), LightTexture.FULL_BRIGHT, (n, skin) -> skin ? 0f : n.equals("core") ? core : n.startsWith("old_") ? 0f : 1f);
 		c.draw(at, buffers.getBuffer(RenderType.eyes(SKIN_GLOW)), LightTexture.FULL_BRIGHT, (n, skin) -> skin && n.equals("new_c") ? reactor : 0f);
+		if (base.getScale(new Vector3f()).x > 1f) {
+			return;
+		}
 		sparks(c, t, base, at, buffers.getBuffer(RenderType.debugQuads()));
+	}
+
+	/** Is a plate still (or again) on the chest? */
+	private static boolean seated(Matrix4f plate, Matrix4f base) {
+		Vector3f mid = new Vector3f(0f, 20f, -2.4f);
+		return plate.transformPosition(mid, new Vector3f()).distance(base.transformPosition(mid, new Vector3f())) < 0.9f * base.getScale(new Vector3f()).x;
 	}
 
 	private static float core(HulkbusterRepairClip c, float t) {
