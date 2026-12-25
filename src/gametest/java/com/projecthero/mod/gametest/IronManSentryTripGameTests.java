@@ -178,6 +178,7 @@ public class IronManSentryTripGameTests implements FabricGameTest {
 	/** Whoever it was for is gone while it waits outside: home, whole. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
 	public void theFriendIsGoneOnTheWay(GameTestHelper h) {
+		h.onEachTick(() -> EraThreeTestKit.pump(h));
 		IronManLendGameTests.Pair t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
 		Vec3 home = t.suit().position();
 		hut(h, false);
@@ -195,6 +196,7 @@ public class IronManSentryTripGameTests implements FabricGameTest {
 	/** Its owner logs out on the way: the suit is still there afterwards, once, whole, in open air. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1200)
 	public void theOwnerIsGoneOnTheWay(GameTestHelper h) {
+		h.onEachTick(() -> EraThreeTestKit.pump(h));
 		IronManLendGameTests.Pair t = IronManLendGameTests.pair(h, EraThree.SENTINEL);
 		hut(h, true);
 		h.assertTrue(SentryLend.use(t.owner(), t.friend()), "sent");
