@@ -1209,7 +1209,19 @@ public class HulkbusterPodEntity extends Entity implements GeoEntity {
 		}
 		hooked = true;
 		net.minecraft.Util.backgroundExecutor().execute(WorkshopClip::get); // read before anybody needs it, off the game's own thread
-		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> completeFor(handler.getPlayer()));
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ServerPlayer p = handler.getPlayer();
+			if (!server.isStopped()) {
+				server.execute(() -> loggedOut(server, p)); // (the event can come on the network's own thread, in the middle of a hand-over)
+			}
+		});
+	}
+
+	/** On the server's own thread. Too late (they are saved and gone): the pod finds nobody and takes what is still aboard back to orbit. */
+	private static void loggedOut(net.minecraft.server.MinecraftServer server, ServerPlayer p) {
+		if (server.getPlayerList().getPlayer(p.getUUID()) == p) {
+			completeFor(p);
+		}
 	}
 
 	/** Logout / server stop half-way: it ends now -- the suit is on, or in orbit. */

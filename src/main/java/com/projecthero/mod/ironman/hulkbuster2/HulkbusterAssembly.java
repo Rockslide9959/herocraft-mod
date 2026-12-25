@@ -1,6 +1,5 @@
 package com.projecthero.mod.ironman.hulkbuster2;
 
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
@@ -59,7 +58,7 @@ public final class HulkbusterAssembly {
 		}
 	}
 
-	private static final Map<UUID, Run> RUNS = new HashMap<>();
+	private static final Map<UUID, Run> RUNS = new java.util.concurrent.ConcurrentHashMap<>(); // a disconnect can be told on the network thread
 
 	private HulkbusterAssembly() {
 	}
