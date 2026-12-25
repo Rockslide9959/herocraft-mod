@@ -62,6 +62,8 @@ import org.lwjgl.system.MemoryUtil;
  * TEST TOOL (not shipped): calls Iron Man armour through {@link LongCourse} with the real H key and films it. run/longcourse.flag:
  * line 1 = output folder, line 2 = ffmpeg, line 3 = job (over | A | B), line 4 = ticks a second, line 5 = film (slanted view from above) | chase (from behind) | plain.
  *
+ * <p>line 6 (not there for the course) = a call in a natural world: SEED PLACE DISTANCE, place = cave | jungle | mountain | far.
+ *
  * <p>The player stays 2,000 blocks away the whole time, so nothing about the call changes. Only this screen is told more than usual: the
  * course's chunks are handed to the client once (copies made after building, the server keeps none of it loaded), its view is centred on the
  * camera, and it hears of the suit every tick.
@@ -74,7 +76,15 @@ public final class LongCourseFilm implements ClientModInitializer {
 	private static File out;
 	private static String ffmpeg, job = "", suit = "mark_6";
 	private static float rate = 20f;
-	private static boolean film, chase, on, made;
+	private static boolean film, chase, on, made, wild;
+	/** Two clients (pair.sh): one plays, the other is a real second player who only watches. No film clock then: both run on the game's own time. */
+	private static boolean pair, watcher;
+	private static long seed;
+	private static String place = "";
+	private static int dist;
+	/** In a natural world: where the player and the suit stand (feet). */
+	private static volatile Vec3 playerAt, suitAt;
+	private static float lockYaw = 90f;
 	private static int wait, ticks;
 	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
 	static volatile BlockPos o;
@@ -94,12 +104,22 @@ public final class LongCourseFilm implements ClientModInitializer {
 			rate = Float.parseFloat(a[3].trim());
 			film = !a[4].trim().equals("plain");
 			chase = a[4].trim().equals("chase");
+			if (a.length > 5 && !a[5].isBlank()) {
+				String[] w = a[5].trim().split("\\s+");
+				wild = true;
+				seed = Long.parseLong(w[0]);
+				place = w[1];
+				dist = Integer.parseInt(w[2]);
+				pair = place.equals("pair");
+				LongCourseWild.want(seed, place, dist);
+			}
 			out.mkdirs();
 			log = new PrintWriter(new File(out, job + (chase ? "_chase" : film ? "" : "_plain") + ".log"), "UTF-8");
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
 		on = true;
+		watcher = job.equals("W");
 		suit = job.startsWith("B") ? "mark_11" : "mark_6";
 		ClientTickEvents.END_CLIENT_TICK.register(LongCourseFilm::tick);
 		ServerTickEvents.END_SERVER_TICK.register(LongCourseFilm::serverTick);
@@ -154,8 +174,8 @@ public final class LongCourseFilm implements ClientModInitializer {
 		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
 		LevelSettings s = new LevelSettings("LONGCOURSE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.NORMAL, true, rules,
 				WorldDataConfiguration.DEFAULT);
-		mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(424242L, false, false),
-				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
+		mc.createWorldOpenFlows().createFreshLevel(s.levelName(), s, new WorldOptions(wild ? seed : 424242L, wild, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(wild ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
 	}
 
 	private static final Map<Long, ClientboundLevelChunkWithLightPacket> CHUNKS = Collections.synchronizedMap(new java.util.LinkedHashMap<>());
@@ -227,6 +247,30 @@ public final class LongCourseFilm implements ClientModInitializer {
 			default -> {
 			}
 		}
+	}
+
+	/** From LongCourseWild: the places are chosen and the land between them is copied for the screen. */
+	static void ready(Vec3 player, Vec3 suit) {
+		playerAt = player;
+		suitAt = suit;
+		lockYaw = (float) Math.toDegrees(Math.atan2(player.x - suit.x, suit.z - player.z));
+		step = 4;
+	}
+
+	static boolean filmed() {
+		return film;
+	}
+
+	static void copy(net.minecraft.world.level.chunk.LevelChunk ch, ServerLevel l) {
+		CHUNKS.put(ch.getPos().toLong(), new ClientboundLevelChunkWithLightPacket(ch, l.getChunkSource().getLightEngine(), null, null));
+	}
+
+	static void tell(String s) {
+		say(s);
+	}
+
+	private static Vec3 base() {
+		return wild ? playerAt : c(0, 0, 0);
 	}
 
 	/** For the picture only: the near row of houses in the street, and what the cut leaves of near walls. */
@@ -303,7 +347,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 	}
 
 	private static void big(Minecraft mc) {
-		mc.options.renderDistance().set(job.equals("over") ? 20 : 8);
+		mc.options.renderDistance().set(job.equals("over") ? 20 : wild ? 10 : 8);
 		mc.options.simulationDistance().set(8);
 		mc.options.entityDistanceScaling().set(2.0);
 		mc.options.gamma().set(0.5);
@@ -324,7 +368,8 @@ public final class LongCourseFilm implements ClientModInitializer {
 		volatile double front, best = -1e9;
 		volatile int bestAt;
 		int inside, cut, waited;
-		final Vec3[] was = new Vec3[12];
+		final Vec3[] was = new Vec3[12], go = new Vec3[12];
+		int bumps;
 		final List<double[]> path = Collections.synchronizedList(new ArrayList<>());
 		final List<Vec3[]> all = new ArrayList<>();
 		final List<Long> clock = new ArrayList<>();
@@ -342,12 +387,16 @@ public final class LongCourseFilm implements ClientModInitializer {
 		try {
 			long now = p.serverLevel().getGameTime();
 			if (step >= 1 && step <= 3 || step == 31) {
-				prepare(p, now);
+				if (wild) {
+					LongCourseWild.prepare(p);
+				} else {
+					prepare(p, now);
+				}
 			}
 			if (R.pressed && !R.ended) {
 				watch(srv, p, now);
 			}
-			if (rolling) {
+			if (rolling && !pair) {
 				int k = ++serverTicks;
 				hold(() -> clientTicks < k);
 			}
@@ -396,6 +445,8 @@ public final class LongCourseFilm implements ClientModInitializer {
 		StringBuilder sb = new StringBuilder("P ").append(n).append(' ').append(now).append(" ms ").append(ms).append(" w ").append(f != null && f.waiting() ? 1 : 0);
 		double front = -1e9;
 		Vec3 lead = null;
+		double hard = 0;
+		int who = -1;
 		int count = whole ? 1 : f == null ? 0 : PARTS.length;
 		for (int i = 0; i < count; i++) {
 			Vec3 at;
@@ -410,12 +461,12 @@ public final class LongCourseFilm implements ClientModInitializer {
 				held = f.held(PARTS[i]);
 				landed = f.landed(PARTS[i]);
 			}
-			Vec3 r = at.subtract(c(0, 0, 0));
+			Vec3 r = at.subtract(base());
 			sb.append(String.format(Locale.ROOT, " %s%.2f,%.2f,%.2f", held ? "h" : landed ? "L" : "", r.x, r.y, r.z));
 			if (landed || f == null) {
 				continue;
 			}
-			front = Math.max(front, r.x);
+			front = Math.max(front, wild ? suitAt.distanceTo(playerAt) - at.distanceTo(p.position()) : r.x);
 			if (whole || PARTS[i] == MicroRepeaterSchedule.Part.CHEST) {
 				lead = at;
 			}
@@ -436,9 +487,23 @@ public final class LongCourseFilm implements ClientModInitializer {
 			if (was != null && there(l, was) && was.distanceToSqr(at) > 1e-6
 					&& l.clip(new ClipContext(was, at, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS) {
 				R.cut++;
-				say("E cuts n " + n + " part " + (whole ? "SUIT" : PARTS[i]) + " " + fmt(was.subtract(c(0, 0, 0))) + " -> " + fmt(r));
+				say("E cuts n " + n + " part " + (whole ? "SUIT" : PARTS[i]) + " " + fmt(was.subtract(base())) + " -> " + fmt(r));
+			}
+			if (was != null) {
+				Vec3 go = at.subtract(was);
+				if (R.go[i] != null && go.distanceTo(R.go[i]) > hard) {
+					hard = go.distanceTo(R.go[i]);
+					who = i;
+				}
+				R.go[i] = go;
 			}
 			R.was[i] = at;
+		}
+		if (f != null && f.bumps > R.bumps) {
+			R.bumps = f.bumps;
+			if (who >= 0) {
+				say("E bump n " + n + " part " + (whole ? "SUIT" : PARTS[who]) + " " + who + " hard " + String.format(Locale.ROOT, "%.2f", hard) + " all " + f.bumps);
+			}
 		}
 		if (f != null || s != null) {
 			say(sb.toString());
@@ -464,7 +529,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 				R.bestAt = n;
 			}
 		}
-		R.near |= R.called && R.front > 1962;
+		R.near |= R.called && (wild ? suitAt.distanceTo(playerAt) - R.front < 45 : R.front > 1962);
 		if (f != null) {
 			if (film && !whole && st != null) { // the player's screen hears of a far suit every 4th tick only; the camera wants them all
 				if (payload == null) {
@@ -477,7 +542,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 				say("D " + n + " " + f.describe().replace('\n', ' '));
 			}
 			if (f.waiting() && R.waited++ == 0) {
-				say("E waiting outside n " + n + " front " + String.format(Locale.ROOT, "%.1f", front) + " chest " + (lead == null ? "" : fmt(lead.subtract(c(0, 0, 0)))));
+				say("E waiting outside n " + n + " front " + String.format(Locale.ROOT, "%.1f", front) + " chest " + (lead == null ? "" : fmt(lead.subtract(base()))));
 			}
 			if (!whole && f.docking() && !R.arriving) {
 				R.arriving = true;
@@ -489,8 +554,10 @@ public final class LongCourseFilm implements ClientModInitializer {
 			say("E opens up n " + n);
 		}
 		// the doors
-		LongCourse.doors(l, n, R.doorAt);
-		if (R.reach10 < 0 && R.front + LongCourse.SUIT >= 1800 + LongCourse.LATE - 8) {
+		if (!wild) {
+			LongCourse.doors(l, n, R.doorAt);
+		}
+		if (!wild && R.reach10 < 0 && R.front + LongCourse.SUIT >= 1800 + LongCourse.LATE - 8) {
 			R.reach10 = n;
 			say("E at the last door n " + n);
 		}
@@ -507,7 +574,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 		}
 		boolean given = R.called && !R.done && f == null && (whole ? s == null || s.phase() == IronManSentryEntity.PHASE_IDLE : st == null);
 		String why = R.done && n > R.doneAt + 70 ? "done" : given && ++gone > 100 ? "the call was given up" : !R.called && n > 400 ? "never set off"
-				: n - R.bestAt > (film ? 700 : 3600) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
+				: n - R.bestAt > (!film ? 3600 : wild ? 1500 : 700) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
 		if (why != null) {
 			R.ended = true;
 			say("E end n " + n + " " + why + " best x " + String.format(Locale.ROOT, "%.1f", R.best) + " front " + String.format(Locale.ROOT, "%.1f", R.front) + " suited " + suited
@@ -561,8 +628,9 @@ public final class LongCourseFilm implements ClientModInitializer {
 			a = R.path.subList(n - k, n).toArray(new double[0][]);
 		}
 		if (a.length < 2) {
-			camPos = c(-2.6, 2.6, 1.6);
-			camLook = c(0.6, 1.2, 0);
+			Vec3 st = wild ? suitAt : c(0, 1, 0);
+			camPos = st.add(-2.6, 1.6, 1.6);
+			camLook = st.add(0.6, 0.2, 0);
 			eye = camPos;
 			aim = camLook;
 			return;
@@ -598,7 +666,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 				sm = sm.add(along(a, len, s - back + i * 0.22).scale(1 / 9.0));
 			}
 			Vec3 pos = sees(mc, raw, sm) ? sm : raw, up = pos.add(0, 0.55, 0);
-			if (s < 6 && a[0][0] > now - 300 && R.path.size() < 260) { // the start: from behind the suit
+			if (!wild && s < 6 && a[0][0] > now - 300 && R.path.size() < 260) { // the start: from behind the suit
 				pos = c(-2.6, 2.6, 1.6).lerp(pos, Math.max(0, (s - 1.5) / 4.5));
 			} else if (sees(mc, pos, up.add(0, 0.25, 0)) && sees(mc, up, target)) {
 				pos = up;
@@ -644,8 +712,9 @@ public final class LongCourseFilm implements ClientModInitializer {
 		synchronized (R.all) {
 			int n = R.all.size();
 			if (n < 3) {
-				camPos = c(-3, 6.5, 9);
-				camLook = c(0.4, 1.4, 0);
+				Vec3 st = wild ? suitAt : c(0, 1, 0);
+				camPos = clear(mc, st.add(0, 1.2, 0), st.add(-3, 5.5, 9));
+				camLook = st.add(0.4, 0.4, 0);
 				return;
 			}
 			double i = Math.max(0, Math.min(n - 1.001, t - R.clock.get(0)));
@@ -699,7 +768,26 @@ public final class LongCourseFilm implements ClientModInitializer {
 		slantAt = now;
 		double far = mid == null ? 0 : mid.distanceTo(m);
 		mid = mid == null ? m : mid.lerp(m, 1 - Math.exp(-dt * (far > 14 ? 0.16 : 0.42)));
-		if (m.x > c(1983 - LongCourse.SUIT, 0, 0).x) { // in the player's room, whose walls the screen does show
+		if (wild && (arrival != null || mid.distanceTo(playerAt) < 11)) { // the last blocks: a place near the player that sees them, and stays
+			if (arrival == null) {
+				double best = -1;
+				Vec3 chest = playerAt.add(0, 1.1, 0);
+				for (int i = 0; i < 48; i++) {
+					double w = Math.PI * 2 * i / 16;
+					Vec3 to = chest.add(Math.cos(w) * 4.6, 0.4 + i / 16 * 0.9, Math.sin(w) * 4.6), got = clear(mc, chest, to);
+					double front = Math.cos(w - Math.toRadians(lockYaw + 90)), v = got.distanceTo(chest) + 0.8 * front + (sees(mc, got, mid) ? 1 : 0);
+					if (v > best) {
+						best = v;
+						arrival = got;
+					}
+				}
+			}
+			camPos = arrival;
+			camLook = playerAt.add(0, 1.1, 0);
+			zoom(mc, 70);
+			return;
+		}
+		if (!wild && m.x > c(1983 - LongCourse.SUIT, 0, 0).x) { // in the player's room, whose walls the screen does show
 			camPos = SIDE[0];
 			camLook = SIDE[1];
 			zoom(mc, 75);
@@ -712,6 +800,11 @@ public final class LongCourseFilm implements ClientModInitializer {
 			double score = -i * 0.12 + (i == spot ? 1.6 : 0);
 			if (!mc.level.getBlockState(BlockPos.containing(eye)).isAir()) {
 				score -= 6;
+			}
+			if (wild) { // the way to it may be rock or leaves: the further it really gets the better
+				double got = clear(mc, mid, eye).distanceTo(mid), want = eye.distanceTo(mid);
+				eye = clear(mc, mid, eye);
+				score += 10 * Math.min(1, got / want) - 4;
 			}
 			for (int j = 0; j < at.length; j++) {
 				if (at[j] != null && at[j].distanceToSqr(mid) < 15 * 15) {
@@ -735,9 +828,29 @@ public final class LongCourseFilm implements ClientModInitializer {
 		camPos = mid.add(off);
 		camLook = mid;
 		zoom(mc, 50);
+		if (wild) {
+			camPos = clear(mc, mid, camPos);
+			double d = camPos.distanceTo(mid);
+			if (d < 3 || behind > 0) { // no room beside them: from behind, on the way they flew
+				behind = d < 3 ? 30 : behind - 1;
+				chase(mc, partial);
+			}
+			zoom(mc, camPos.distanceTo(mid) < 7 ? 70 : 50);
+		}
 	}
 
-	private static int zoomed = 75;
+	private static int zoomed = 75, behind;
+	private static Vec3 arrival;
+
+	/** As far from {@code from} towards {@code to} as there is nothing in the way. */
+	private static Vec3 clear(Minecraft mc, Vec3 from, Vec3 to) {
+		var hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+		if (hit.getType() == HitResult.Type.MISS) {
+			return to;
+		}
+		double d = hit.getLocation().distanceTo(from);
+		return from.lerp(to, Math.max(0, d - 0.35) / from.distanceTo(to));
+	}
 
 	private static void zoom(Minecraft mc, int fov) {
 		if (zoomed != fov) {
@@ -756,7 +869,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 
 	/** From the timer mixin, once a picture. Is film time in charge? */
 	public static boolean filming() {
-		return on && rolling && Minecraft.getInstance().level != null;
+		return on && !pair && rolling && Minecraft.getInstance().level != null;
 	}
 
 	/** The next picture: how many ticks to run before it (0 or 1). The server is one tick ahead at most and never further behind. */
@@ -799,7 +912,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 	/** From the camera mixin. */
 	public static Vec3[] camera(float partial) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!on || camPos == null && !rolling || mc.level == null) {
+		if (!on || watcher || camPos == null && !rolling || mc.level == null) {
 			return null;
 		}
 		if (view.equals("side")) {
@@ -930,7 +1043,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 		if (!on || !rolling || again || mc.level == null || mc.getMainRenderTarget().width != W) {
 			return;
 		}
-		long at = clock;
+		long at = pair ? (long) Math.floor((mc.level.getGameTime() + partial) * SUB) : clock;
 		if (at < 0) {
 			return;
 		}
@@ -965,14 +1078,63 @@ public final class LongCourseFilm implements ClientModInitializer {
 		if (!R.pressed || p == null) {
 			return;
 		}
-		p.setYRot(90f);
-		p.yRotO = 90f;
+		p.setYRot(lockYaw);
+		p.yRotO = lockYaw;
 		p.setXRot(2f);
 		p.xRotO = 2f;
 	}
 
+	private static boolean cue(String n) {
+		return new File(out, "cue_" + n).exists();
+	}
+
+	private static void cue(String n, String text) {
+		try {
+			Files.writeString(new File(out, "cue_" + n).toPath(), text);
+		} catch (Exception e) {
+			say("error " + e);
+		}
+	}
+
+	/** The second player: joins, stands where the server puts it, and films what its own screen shows. */
+	private static void watch(Minecraft mc) {
+		if (mc.level == null || mc.player == null) {
+			return;
+		}
+		int t = ++ticks;
+		if (t == 40) {
+			big(mc);
+			mc.options.hideGui = true;
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			mc.options.bobView().set(false);
+			mc.options.fov().set(70);
+			say("watching as " + mc.player.getScoreboardName());
+		}
+		if (t % 10 == 0) {
+			mc.getToasts().clear();
+			if (mc.screen != null) {
+				mc.setScreen(null);
+			}
+		}
+		if (t == 120) {
+			cue("watching", "yes");
+		}
+		if (t > 120 && !rolling && cue("roll") && step == 0) {
+			step = 1;
+			rolling = true;
+		}
+		if (step == 1 && cue("stop")) {
+			step = 2;
+			finish(mc, 5);
+		}
+	}
+
 	private static void tick(Minecraft mc) {
 		mc.options.pauseOnLostFocus = false;
+		if (watcher) {
+			watch(mc);
+			return;
+		}
 		if (mc.level == null || mc.player == null) {
 			if (!made && ++wait > 40 && mc.getOverlay() == null && mc.screen instanceof TitleScreen) {
 				made = true;
@@ -1003,7 +1165,9 @@ public final class LongCourseFilm implements ClientModInitializer {
 				p.setGameMode(GameType.CREATIVE);
 				p.getAbilities().flying = true;
 				p.onUpdateAbilities();
-				p.connection.teleport(1000.5, 40, 0.5, 90f, 0f);
+				if (!wild) {
+					p.connection.teleport(1000.5, 40, 0.5, 90f, 0f);
+				}
 				TonyStark.grant(p);
 				p.getInventory().clearContent();
 				step = 1;
@@ -1015,8 +1179,27 @@ public final class LongCourseFilm implements ClientModInitializer {
 			finish(mc, 20);
 			step = 100;
 		}
-		if (step == 4) {
+		if (step == 4 && pair && !opened) {
+			opened = true;
+			server(mc, p -> {
+				p.server.setUsesAuthentication(false);
+				say("open=" + ((net.minecraft.client.server.IntegratedServer) p.server).publishServer(GameType.SURVIVAL, true, 25641));
+			});
+		}
+		if (step == 4 && (!pair || cue("watching"))) {
 			step = 5;
+			if (pair) {
+				server(mc, p -> {
+					for (ServerPlayer w : p.server.getPlayerList().getPlayers()) {
+						if (w != p) {
+							Vec3 at = LongCourseWild.beside(p.serverLevel(), playerAt, suitAt), to = playerAt.lerp(suitAt, 0.45).add(0, 1, 0).subtract(at.add(0, 1.6, 0));
+							w.setGameMode(GameType.CREATIVE);
+							w.connection.teleport(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)), (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+							say("E second player " + w.getScoreboardName() + " at " + fmt(at));
+						}
+					}
+				});
+			}
 			if (job.equals("over")) {
 				overview(mc, t + 5);
 			} else {
@@ -1040,7 +1223,13 @@ public final class LongCourseFilm implements ClientModInitializer {
 		}
 	}
 
+	private static boolean opened;
+
 	private static void finish(Minecraft mc, int in) {
+		if (pair && !watcher) {
+			cue("stop", "yes");
+			in += 100; // the guest leaves first
+		}
 		at(ticks + in, () -> {
 			rolling = false;
 			SINKS.values().forEach(Sink::close);
@@ -1050,7 +1239,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 	}
 
 	private static void show(Minecraft mc) {
-		mc.level.getChunkSource().updateViewRadius(140);
+		mc.level.getChunkSource().updateViewRadius(wild ? dist / 16 + 40 : 140);
 		FEED.addAll(CHUNKS.values());
 		mc.options.hideGui = true;
 	}
@@ -1078,8 +1267,8 @@ public final class LongCourseFilm implements ClientModInitializer {
 			TonyStark.unlockTech(p, 99);
 			p.getInventory().clearContent();
 			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, whole ? ItemStack.EMPTY : new ItemStack(IronManItems.MICRO_REPEATERS));
-			Vec3 a = c(0, 1, 0);
-			p.connection.teleport(a.x, a.y, a.z, -90f, 0f);
+			Vec3 a = wild ? suitAt : c(0, 1, 0);
+			p.connection.teleport(a.x, a.y, a.z, wild ? lockYaw + 180f : -90f, 0f);
 			for (int i = 0; i < 4; i++) {
 				p.setItemSlot(SLOTS[i], new ItemStack(IronManItems.armor(suit, TYPES[i])));
 			}
@@ -1090,12 +1279,16 @@ public final class LongCourseFilm implements ClientModInitializer {
 		at(t + 40, () -> server(mc, p -> say("E parked " + IronManSentryEntity.deploy(p))));
 		at(t + 125, () -> server(mc, p -> {
 			IronManSentryEntity s = sentry(p.serverLevel());
-			Vec3 a = c(0, 1, 0), b = c(2000, 1, 0);
-			s.moveTo(a.x, a.y, a.z, -90f, 0f);
-			s.setYHeadRot(-90f);
-			s.setYBodyRot(-90f);
+			Vec3 a = c(0, 1, 0), b = wild ? playerAt : c(2000, 1, 0);
+			if (wild) {
+				suitAt = s.position();
+			} else {
+				s.moveTo(a.x, a.y, a.z, -90f, 0f);
+				s.setYHeadRot(-90f);
+				s.setYBodyRot(-90f);
+			}
 			say("E suit stands at 0, phase " + s.phase() + " " + suit);
-			p.connection.teleport(b.x, b.y, b.z, 90f, 0f);
+			p.connection.teleport(b.x, b.y, b.z, lockYaw, 0f);
 			p.setHealth(p.getMaxHealth());
 		}));
 		at(t + 150, () -> big(mc));
@@ -1103,16 +1296,20 @@ public final class LongCourseFilm implements ClientModInitializer {
 		if (film) {
 			at(t + 200, () -> show(mc));
 			at(t + 330, () -> {
-				camPos = c(-2.6, 2.6, 1.6);
-				camLook = c(0.6, 1.2, 0);
+				Vec3 a = wild ? suitAt : c(0, 1, 0);
+				camPos = a.add(-2.6, 1.6, 1.6);
+				camLook = a.add(0.6, 0.2, 0);
+				if (place.equals("cave")) { // (the screen only: the way there would be a black picture)
+					mc.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1, 0, false, false, false));
+				}
 			});
 		}
 		at(go - 20, () -> server(mc, p -> {
 			int there = 0;
-			for (int x = 0; x < 125; x++) {
+			for (int x = 0; x < 125 && !wild; x++) {
 				there += p.serverLevel().getChunkSource().getChunkNow(x, 0) != null ? 1 : 0;
 			}
-			say("E course chunks still loaded on the server before the call: " + there + " of 125 (those round the player included), player at " + fmt(p.position().subtract(c(0, 0, 0)))
+			say("E course chunks still loaded on the server before the call: " + there + " of 125 (those round the player included), player at " + fmt(p.position().subtract(base())) + " feet " + fmt(p.position())
 					+ " bare " + !IronManArmor.wearingAnyIronMan(p));
 			p.server.tickRateManager().setTickRate(rate);
 		}));
@@ -1120,6 +1317,9 @@ public final class LongCourseFilm implements ClientModInitializer {
 		at(go - 6, () -> {
 			mc.setScreen(null);
 			rolling = film;
+			if (pair) {
+				cue("roll", "yes");
+			}
 			rollAt = mc.level.getGameTime();
 			R.pressed = true;
 			say("E tick rate " + rate);

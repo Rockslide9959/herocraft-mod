@@ -23,6 +23,8 @@ public final class LongCourse {
 	/** Moving doors: where along section 9, and how far to the side. */
 	private static final int[] DOORS = { 20, 40, 60, 80, 100, 120, 140, 160 }, ASIDE = { 0, -3, 3, 0, 3, -3, 0, 3 };
 	public static final int LATE = 185;
+	/** The eight moving doors of the last section stand open (to compare with). */
+	public static boolean heldOpen;
 
 	private LongCourse() {
 	}
@@ -302,7 +304,7 @@ public final class LongCourse {
 			k = Math.max(0, k - 1);
 		}
 		return b(switch (k) {
-			case 0 -> roof && u % 6 < 3 && Math.abs(z) % 6 == 3 ? Blocks.SEA_LANTERN : floor ? (u + z & 1) == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.LIGHT_GRAY_CONCRETE : Blocks.QUARTZ_BRICKS;
+			case 0 -> roof && u % 6 < 4 && Math.abs(z) % 6 == 3 || !roof && !floor && u % 7 < 2 && (y == 3 || y == 7) || floor && u % 7 == 3 && Math.abs(z) == 5 ? Blocks.SEA_LANTERN : floor ? (u + z & 1) == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.LIGHT_GRAY_CONCRETE : Blocks.QUARTZ_BRICKS;
 			case 1 -> floor ? h % 3 == 0 ? Blocks.PODZOL : Blocks.MOSS_BLOCK : roof ? h % 11 == 0 ? Blocks.SHROOMLIGHT : Blocks.DARK_OAK_PLANKS
 					: h % 23 == 0 ? Blocks.SHROOMLIGHT : Blocks.MUD_BRICKS;
 			case 2 -> roof && u % 8 == 0 && Math.abs(z) % 4 == 0 ? Blocks.GLOWSTONE : floor ? h % 4 == 0 ? Blocks.CRIMSON_NYLIUM : Blocks.NETHERRACK : u % 8 == 0 && y == 3 ? Blocks.GLOWSTONE
@@ -369,6 +371,9 @@ public final class LongCourse {
 
 	/** How many of a door's four rows are up at this moment. */
 	private static int rows(int i, long clock) {
+		if (heldOpen) {
+			return 4;
+		}
 		int t = (int) Math.floorMod(clock + i * 37L, 120L);
 		return t < 50 ? 0 : t < 58 ? (t - 50) / 2 : t < 112 ? 4 : 3 - (t - 112) / 2;
 	}
@@ -398,5 +403,47 @@ public final class LongCourse {
 				}
 			}
 		}
+	}
+
+	/** Is there a way from the suit to the player through the blocks as they really are (moving doors taken as open)? Plain steps to the six neighbours, lava never. */
+	public static String reach(ServerLevel l, boolean suit) {
+		it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+		it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue todo = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+		BlockPos start = BlockPos.containing(at(SUIT, 1, 0));
+		todo.enqueue(start.asLong());
+		seen.add(start.asLong());
+		int far = 0, lo = 999, hi = -999, wide = 0;
+		boolean there = false;
+		while (!todo.isEmpty()) {
+			BlockPos p = BlockPos.of(todo.dequeueLong());
+			int s = p.getX() - O.getX();
+			far = Math.max(far, s);
+			lo = Math.min(lo, p.getY() - O.getY());
+			hi = Math.max(hi, p.getY() - O.getY());
+			wide = Math.max(wide, Math.abs(p.getZ() - O.getZ()));
+			there |= s == PLAYER && p.getY() == O.getY() + 1 && p.getZ() == O.getZ();
+			for (Direction d : Direction.values()) {
+				BlockPos q = p.relative(d);
+				if (s > -30 && s < LENGTH + 30 && !seen.contains(q.asLong()) && open(l, q) && (!suit || open(l, q.above()))) {
+					seen.add(q.asLong());
+					todo.enqueue(q.asLong());
+				}
+			}
+		}
+		return (suit ? "whole suit" : "one part") + ": player reached " + there + ", farthest " + far + ", cells " + seen.size() + ", heights " + lo + ".." + hi + ", sideways " + wide;
+	}
+
+	private static boolean open(ServerLevel l, BlockPos p) {
+		int u = p.getX() - O.getX() - 1800, y = p.getY() - O.getY(), z = p.getZ() - O.getZ();
+		for (int i = 0; i < DOORS.length; i++) {
+			if (u == DOORS[i] && y >= 1 && doorway(y, z, ASIDE[i])) {
+				return true;
+			}
+		}
+		if (u == LATE && y >= 1 && doorway(y, z, 0)) {
+			return true;
+		}
+		BlockState b = l.getBlockState(p);
+		return b.getCollisionShape(l, p).isEmpty() && !b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
 	}
 }

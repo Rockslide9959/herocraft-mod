@@ -55,7 +55,7 @@ async function main(){
   for(let t=a;t<b;t+=stepT){const l=label(r,job,t),s1=l.name,s2=`${l.left} blocks left     ${l.time}`;const at=((t-a)/20/sp).toFixed(3);if(state!==s1+s2){cmd.push(`${at} drawtext@a reinit 'text=${esc(s1)}', drawtext@b reinit 'text=${esc(s2)}';`);state=s1+s2}}
   fs.writeFileSync(`${T}/c${k}.txt`,cmd.join('\n'));
   const d=(id,x,y,s,txt)=>`drawtext@${id}=fontfile=f.ttf:fontsize=${s}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=14:x=${x}:y=${y}:text='${esc(txt)}'`;
-  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60',`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode==='cut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
+  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60','scale=out_color_matrix=bt709',`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode==='cut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
   const from=(a*3-f0)/60,len=(b-a)*3/60;dur+=len/sp;
   await run(['-ss',Math.max(0,from).toFixed(4),'-t',len.toFixed(4),'-i',raw,'-vf',vf,'-an','-c:v','h264_nvenc','-preset','p6','-rc','vbr','-cq',process.env.CQ||'24','-b:v','0','-maxrate',process.env.MAX||'9M','-bufsize','18M','-pix_fmt','yuv420p','-video_track_timescale','60000',`p${k}.mp4`],T);
  });
