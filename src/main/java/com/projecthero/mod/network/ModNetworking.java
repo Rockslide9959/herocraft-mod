@@ -54,6 +54,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(ThorSuitPayload.TYPE, ThorSuitPayload.CODEC); // v0.18.3
 		PayloadTypeRegistry.playC2S().register(FlightAttitudePayload.TYPE, FlightAttitudePayload.CODEC); // v0.16.2
 		PayloadTypeRegistry.playS2C().register(IronManBeamPayload.TYPE, IronManBeamPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(EraThreeSneakFxPayload.TYPE, EraThreeSneakFxPayload.CODEC); // v0.18.11 the Sentry Age Sneak+C moves
 		PayloadTypeRegistry.playS2C().register(PulseBoltPayload.TYPE, PulseBoltPayload.CODEC); // v0.17.7 Mk VII round: the drawn Pulse Bolt
 		PayloadTypeRegistry.playS2C().register(IronManOilPayload.TYPE, IronManOilPayload.CODEC); // v0.17.7 round 3: Mk III oil puddles
 		PayloadTypeRegistry.playS2C().register(IronManLockPayload.TYPE, IronManLockPayload.CODEC); // v0.14.26

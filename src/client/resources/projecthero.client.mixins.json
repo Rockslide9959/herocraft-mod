@@ -247,6 +247,7 @@
 		"ItemInHandRendererIronManMk3Mixin",
 		"ItemInHandRendererIronManMk4Mixin",
 		"Hulkbuster2MoveHandsMixin",
+		"EraThreeSneakHandsMixin",
 		"IronManTractorScrollMixin",
 		"ItemInHandRendererIronManMk5Mixin",
 		"ItemInHandRendererIronManMk6Mixin",
