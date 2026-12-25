@@ -1,0 +1,20 @@
+package com.projecthero.mod.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.projecthero.mod.client.Hb1FilmHarness;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.GameRenderer;
+
+/** TEMP-HARNESS (not shipped): tells the film harness each time a whole frame is drawn, and at what partial tick. */
+@Mixin(GameRenderer.class)
+public abstract class Hb1FilmFrameMixin {
+	@Inject(method = "render", at = @At("TAIL"))
+	private void projecthero$hb1FilmFrame(DeltaTracker tracker, boolean renderLevel, CallbackInfo ci) {
+		Hb1FilmHarness.frame(tracker.getGameTimeDeltaPartialTick(true));
+	}
+}

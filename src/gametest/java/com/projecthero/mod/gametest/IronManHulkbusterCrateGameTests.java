@@ -214,15 +214,13 @@ public class IronManHulkbusterCrateGameTests implements FabricGameTest {
 		ItemStack emptied = new ItemStack(IronManItems.HULKBUSTER_UPLINK);
 		SuitcaseContents.write(emptied, NonNullList.withSize(SuitcaseContents.SLOTS, ItemStack.EMPTY));
 		p.getInventory().items.set(5, emptied);
-		h.assertTrue(PortableDeploy.fold(p, SUIT), "Shift+C (the portable fold) brings the crate down round you");
+		h.assertTrue(PortableDeploy.fold(p, SUIT), "the fold brings the workshop pod back for the suit");
 		h.assertTrue(PortableDeploy.running(p), "held still, abilities locked, while it comes down");
-		HulkbusterCrateEntity c = crate(h, p);
-		h.assertTrue(c != null && c.phase() == HulkbusterCrateEntity.P_FOLD_DROP && !c.carrying(), "an open crate is coming down");
+		h.assertTrue(com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(p) && crate(h, p) == null, "v0.18.11: the pod, no crate");
 		h.assertTrue(IronManArmor.wearingFullSuit(p, SUIT), "still wearing it while it lands");
 		h.startSequence()
-				.thenWaitUntil(() -> h.assertFalse(IronManArmor.wearingAnyIronMan(p), "stepped out of it"))
-				.thenExecute(() -> h.assertFalse(PortableDeploy.running(p), "free again once out"))
-				.thenWaitUntil(() -> h.assertTrue(crate(h, p) == null, "it shut and lifted off"))
+				.thenWaitUntil(() -> h.assertFalse(IronManArmor.wearingAnyIronMan(p), "taken off"))
+				.thenWaitUntil(() -> h.assertFalse(PortableDeploy.running(p), "free again once out"))
 				.thenExecute(() -> {
 					// v0.16.7 (user): the suit goes back up to ORBIT as it is -- this one had no orbit slot yet (put on by
 					// hand), so it gets one and its owner a new Uplink; the old spent Uplink stays spent

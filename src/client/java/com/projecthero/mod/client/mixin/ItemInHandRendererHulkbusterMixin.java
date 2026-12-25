@@ -20,6 +20,10 @@ public abstract class ItemInHandRendererHulkbusterMixin {
 	@Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
 	private void projecthero$hulkbusterArms(float partialTicks, PoseStack poseStack, MultiBufferSource.BufferSource buffer,
 			LocalPlayer player, int packedLight, CallbackInfo ci) {
+		if (com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(player)) {
+			ci.cancel(); // v0.18.11: in the workshop pod you see your own arms in it
+			return;
+		}
 		if (IronManHulkbusterAnimatable.active(player) && !player.isInvisible()) {
 			ci.cancel();
 			IronManHulkbusterFirstPerson.render(partialTicks, poseStack, buffer, player, packedLight);

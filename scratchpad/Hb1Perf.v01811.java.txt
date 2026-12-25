@@ -1,0 +1,129 @@
+// v0.18.11: how long the world takes to draw with nothing / during the Hulkbuster I suit-up / wearing it. Compiles on the old and the new build.
+//   node scratchpad/v01811/hb1/perf.js install|remove (worktree root); echo x > run/hb1perf.flag; ./gradlew runClient. Prints [PERF] lines, closes itself.
+package com.projecthero.mod.client;
+
+import java.util.Arrays;
+
+import com.projecthero.mod.ironman.IronManItems;
+import com.projecthero.mod.ironman.TonyStark;
+import com.projecthero.mod.ironman.crate.HulkbusterCrate;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+public final class Hb1Perf implements ClientModInitializer {
+	private static final long[] TOOK = new long[200000];
+	private static int n, ticks, waits;
+	private static long from;
+	private static boolean made;
+
+	@Override
+	public void onInitializeClient() {
+		if (!java.nio.file.Files.exists(java.nio.file.Path.of("hb1perf.flag"))) {
+			return;
+		}
+		WorldRenderEvents.START.register(c -> from = System.nanoTime());
+		WorldRenderEvents.LAST.register(c -> {
+			if (n < TOOK.length) {
+				TOOK[n++] = System.nanoTime() - from;
+			}
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(Hb1Perf::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(900_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		});
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void report(String what) {
+		long[] s = Arrays.copyOf(TOOK, n);
+		Arrays.sort(s);
+		if (n > 0) {
+			System.out.printf(java.util.Locale.ROOT, "[PERF] %s: median %.3f ms, mean of the middle 80%% %.3f, 95%% under %.3f (%d frames)%n", what, s[n / 2] / 1e6,
+					Arrays.stream(s, n / 10, n - n / 10).average().orElse(0) / 1e6, s[n * 95 / 100] / 1e6, n);
+		}
+		n = 0;
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<ServerPlayer> fn) {
+		var srv = mc.getSingleplayerServer();
+		srv.execute(() -> fn.accept(srv.getPlayerList().getPlayers().get(0)));
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			if (!made && mc.getOverlay() == null && mc.screen instanceof TitleScreen && ++waits > 40) {
+				made = true;
+				GameRules rules = new GameRules();
+				rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+				rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+				LevelSettings st = new LevelSettings("HBP_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, rules,
+						WorldDataConfiguration.DEFAULT);
+				mc.createWorldOpenFlows().createFreshLevel(st.levelName(), st, new WorldOptions(424242L, false, false),
+						reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+						mc.screen);
+			}
+			return;
+		}
+		int t = ++ticks;
+		if (t == 40) {
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			server(mc, p -> TonyStark.grant(p));
+		}
+		int run = (t - 200) / 340, k = (t - 200) % 340;
+		if (t < 200) {
+			return;
+		}
+		if (run >= 3) {
+			System.out.println("[PERF] done");
+			mc.stop();
+			return;
+		}
+		switch (k) {
+			case 0 -> {
+				server(mc, p -> {
+					for (EquipmentSlot s : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
+						p.setItemSlot(s, ItemStack.EMPTY);
+					}
+					TonyStark.setActiveSuit(p, "");
+					p.getInventory().clearContent();
+					p.getInventory().setItem(0, new ItemStack(IronManItems.HULKBUSTER_UPLINK));
+				});
+			}
+			case 30 -> n = 0;
+			case 90 -> {
+				report("run " + run + " before");
+				server(mc, p -> System.out.println("[PERF] called: " + HulkbusterCrate.buildInAir(p)));
+			}
+			case 115 -> n = 0;
+			case 195 -> report("run " + run + " suit-up");
+			case 270 -> n = 0;
+			case 330 -> report("run " + run + " worn");
+			default -> { }
+		}
+	}
+}

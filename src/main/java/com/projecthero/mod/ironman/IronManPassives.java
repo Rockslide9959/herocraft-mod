@@ -86,7 +86,9 @@ public final class IronManPassives {
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, frac >= 1.0);
 
 		// v0.18.11: the Hulkbuster V2 grows round its pilot only once its suit-up has shut
-		double suitScale = suit == null || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player) ? 1.0 : suit.scale();
+		// (the Hulkbuster I likewise: only once its pod has let them go)
+		double suitScale = suit == null || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player)
+				|| com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player) ? 1.0 : suit.scale();
 		set(player, Attributes.SCALE, SCALE, suitScale - 1.0,
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, frac >= 1.0 && suitScale != 1.0);
 
