@@ -5350,9 +5350,9 @@ an Airstrike's line, and home to a Suit Platform.
 - **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
 - The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
 
-### Sending a suit to a friend or to your dog (v0.18.11)
+### Sending a suit to a friend or to your pet (v0.18.11)
 
-`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
+`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or a grown pet of your own, with an empty main hand while
 one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
 time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
 you, pressing shift+H returns it to sentry mode off the friend"):
@@ -5385,13 +5385,27 @@ damage), then it opens. Dry: the same way down, still in the suit. `LENT_SUIT` i
 **A dog** (`SentryPet`, plates and clock in `PetPlates`): it lands beside the dog, 22 parts go over one at a time (boots first, helmet and face
 last, 84 ticks), the dog shakes itself. Vanilla wolf armour stays on underneath. Off again at twice the speed. Client: `WolfArmorLayer` (boxes in
 `WolfArmorPlates` + 128 px textures, both written by `scratchpad/v01811/make_wolf_armor.js`), `SentryFrontPlates.drawLeaving` for what is left of the
-standing suit, `WolfArmorClient` for the emitters and their bolts. Another kind of pet needs a layer of its own and a line in `SentryPet.kind`.
+standing suit, `WolfArmorClient` for the emitters and their bolts. Every other pet: next part.
 - The emitters lie folded flat on the back, lens in to the spine. A target makes them rise and swing round (`PetPlates.UNFOLD` 8 ticks, the first
   shot waits for it); 2 s without one and they fold away again.
 - Shoulder emitters: 4 damage, every 30 ticks, range 16, `EraThree.SHOT_COST` of the reactor a shot; quiet for 5 s it recharges. Targets in order:
   who hit the owner, who hit the dog, what the owner is fighting, the nearest `HeroTargets.isHostile`; in sight; never villagers or anybody's tamed
   animal. The hit is the owner's (credit and boss threat).
 - Dog dead, in another dimension or not found for 10 s: the suit has everything and flies home. Owner away: the dog keeps it, but it doesn't shoot.
+
+**Every other pet** (user: "make it so that the iron man armour can be put on all pets not just dogs, that includes horses, cats, parrots and all other
+pets"). `PetBody` says which animals, whose they are (`mine`) and how big they are where it matters (emitters, where the parts fly to, how far off the
+suit stands). Everything the dog does, they do, through the same `SentryPet`.
+- In: wolf, cat, parrot, horse, donkey, mule, llama, trader llama (tamed); fox (trusts you); ocelot (trusts, and you fed it last); allay (carries for
+  you); camel, skeleton and zombie horse (you rode it last); axolotl (you fed it last). The last two rules are the `PET_KEEPER` attachment, which stays
+  as it is while the animal is in a suit. Out: babies, wild animals and fish, pigs and striders (nobody's), golems, villagers, and everything of the
+  mod's own (only the exact vanilla types count): summons, illusions, quest animals, Zords, vehicles.
+- Plates: `node scratchpad/v01811/make_pet_armor.js` writes `PetArmorPlates` and `textures/entity/ironman_pets/<body>/<suit>.png` from the table per
+  body in `petarmor/tables.js`; `petarmor/preview.js` draws them on the vanilla model without the game. Same 22 parts and clock as the dog's.
+  `PetArmorRig` finds the animal's own bones, `PetArmorLayer` draws on them, so any pose carries the plates. The rows for saddles, a llama's carpet and
+  the camel's hump leave them in sight.
+- A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
+  doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
 
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
@@ -5406,8 +5420,8 @@ order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can 
   ordinary call that pays the ordinary energy); everything else rebuilds itself where it stood. Let go with sneak, or broken, it opens as without them.
 - A dog: `PetPlates.from` says which plates fold out of which part.
 
-**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`. **Pictures and films:**
-`docs/screenshots/v0.18.11/iron_man_sentry_age/dog/` and `.../lend/`.
+**Tests:** `IronManLendGameTests`, `IronManLentPartsGameTests`, `IronManLentFlightGameTests`, `IronManDogArmourGameTests`, `IronManPetArmourGameTests`. **Pictures and films:**
+`docs/screenshots/v0.18.11/iron_man_sentry_age/dog/`, `.../pets/` and `.../lend/`.
 
 ### Emergency exit (v0.18.11)
 
@@ -5634,7 +5648,17 @@ be crafted by hand; every part recipe still works by hand.
 * **Pace**: a part takes 1 to 1.7 s (`FabricationPlan.partTicks`), a piece's own build time is unchanged.
 * **Whole suit** = piece 5: helmet, chestplate, leggings, boots, always all four. It may start with the first piece's materials.
 * **Fill** (`StarkWorkbench.fill`): raw to the tray, finished parts to the shelf, never more than is missing, never a named or enchanted item.
-* **Client**: `StarkWorkbenchScreen` (shopping list, progress), `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
+* **The screen** (user: "use the assembly line layout please"; geometry in `IronManUiLayout` `FAB_*` / `fab*()`, 320 x 236): title, View more and
+  the suit picker on top (arrows and wheel step through every suit; its name opens the list with the era tabs, stat bars and what unlocks a suit);
+  the assembly line (`FabricationPlan.line`: the parts in the order the machine makes them, the pieces between them for a whole suit, the last piece
+  as the goal; follows the running part, scrolls by wheel or the arrows at its ends); piece buttons with a tick when built; the whole suit in 3D (the
+  chosen piece lit, unbuilt ones as blueprints, the one in work filling in: its parts are the first half, putting it together the second); the
+  materials in two columns, missing first; Fill and the main button, which names what is missing; tray / Left over tabs, blueprint, four outputs,
+  inventory. While a job runs the line always shows the job, whatever is being browsed. Short material names are `stark_workbench.short.<item>`, where
+  to get one `stark_workbench.get.<item>` (a new raw material needs a `get` line, a test checks it).
+* **JEI** (`StarkWorkbenchJei`): "+" on a raw-material page shows that piece and presses Fill; the armour at the end of the line opens those pages;
+  R / U work on every icon of the line and the list.
+* **Client**: `StarkWorkbenchScreen`, `StarkWorkbenchRenderer` (each part grows over the lens, circles the desk, goes into the
   piece), JEI category `StarkRawCategory`.
 
 **Raw materials for a whole suit** (from the plan; all four pieces, leftovers shared):

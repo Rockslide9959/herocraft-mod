@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.projecthero.mod.ironman.IronManFlightLook;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.PetBody;
 import com.projecthero.mod.ironman.entity.PetPlates;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -21,7 +22,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.WolfRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11: which dog wears which suit on this client, and where its shoulder emitters point. */
@@ -48,6 +49,8 @@ public final class WolfArmorClient {
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof WolfRenderer wolves) {
 				helper.register(new WolfArmorLayer(wolves));
+			} else if (PetBody.of(type) != null && PetArmorPlates.has(PetBody.of(type))) {
+				helper.register(PetArmorLayer.of(renderer, PetBody.of(type)));
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
@@ -66,7 +69,7 @@ public final class WolfArmorClient {
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e instanceof IronManSentryEntity s && s.onPet() && !s.isRemoved()) {
 				WORN.put(s.stepperId(), s);
-				if (mc.level.getEntity(s.stepperId()) instanceof Wolf wolf) {
+				if (mc.level.getEntity(s.stepperId()) instanceof LivingEntity wolf) {
 					aimTick(wolf, s);
 				}
 			}
@@ -77,19 +80,19 @@ public final class WolfArmorClient {
 		BOLTS.removeIf(b -> mc.level.getGameTime() - b.born() > BOLT_LIFE + 1);
 	}
 
-	public static IronManSentryEntity on(Wolf wolf) {
+	public static IronManSentryEntity on(LivingEntity wolf) {
 		IronManSentryEntity s = WORN.isEmpty() ? null : WORN.get(wolf.getId());
 		return s != null && s.onPet() && s.stepperId() == wolf.getId() ? s : null;
 	}
 
-	private static void aimTick(Wolf wolf, IronManSentryEntity s) {
+	private static void aimTick(LivingEntity wolf, IronManSentryEntity s) {
 		float[] a = AIM.computeIfAbsent(s.getId(), k -> new float[] { 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, PetPlates.FOLD_AFTER });
 		System.arraycopy(a, 0, a, 4, 4);
 		a[8] = s.targetId() >= 0 && s.stepKind() == IronManSentryEntity.STEP_PET ? 0f : a[8] + 1f;
 		a[3] = Mth.clamp(a[3] + (a[8] < PetPlates.FOLD_AFTER ? 1f / PetPlates.UNFOLD : -1f / 12f), 0f, 1f);
 		float yaw = 0f, pitch = 0f;
 		if (s.targetId() >= 0 && wolf.level().getEntity(s.targetId()) instanceof Entity t) {
-			Vec3 to = t.getBoundingBox().getCenter().subtract(wolf.position().add(0, 0.95, 0));
+			Vec3 to = t.getBoundingBox().getCenter().subtract(PetBody.shoulders(wolf));
 			yaw = Mth.wrapDegrees((float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90f - wolf.yBodyRot);
 			pitch = (float) -(Mth.atan2(to.y, to.horizontalDistance()) * Mth.RAD_TO_DEG);
 		}
@@ -101,7 +104,7 @@ public final class WolfArmorClient {
 		a[2] = shot ? 1.2f : a[2] * 0.6f;
 		if (shot && wolf.level().getEntity(s.targetId()) instanceof Entity t) {
 			Vec3[] at = MUZZLES.get(s.getId());
-			Vec3 from = at == null || at[shots & 1] == null || at[shots & 1].distanceTo(wolf.position()) > 3.0 ? wolf.position().add(0, 0.95, 0) : at[shots & 1];
+			Vec3 from = at == null || at[shots & 1] == null || at[shots & 1].distanceTo(wolf.position()) > 3.0 + wolf.getBbHeight() ? PetBody.shoulders(wolf) : at[shots & 1];
 			BOLTS.add(new Bolt(from, t.getBoundingBox().getCenter(), IronManFlightLook.thrustColour(s.suitId()), wolf.level().getGameTime()));
 		}
 	}
@@ -162,7 +165,7 @@ public final class WolfArmorClient {
 	}
 
 	/** The emitters' yaw and pitch from the dog's own facing (degrees), how far they kick back (pixels) and how far they are unfolded (0..1). */
-	static float[] aim(Wolf wolf, IronManSentryEntity s, float partialTick) {
+	static float[] aim(LivingEntity wolf, IronManSentryEntity s, float partialTick) {
 		float[] a = AIM.get(s.getId());
 		return a == null ? new float[4] : new float[] { Mth.rotLerp(partialTick, a[4], a[0]), Mth.lerp(partialTick, a[5], a[1]), Mth.lerp(partialTick, a[6], a[2]),
 				Mth.lerp(partialTick, a[7], a[3]) };

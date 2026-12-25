@@ -25,8 +25,8 @@ import net.minecraft.world.item.Item;
  * make one) is cut by treating the part that closes it as a raw material.
  */
 public final class FabricationPlan {
-	/** Make {@code recipe} {@code runs} times. */
-	public record Step(FabricationRecipe recipe, int runs) {
+	/** Make {@code recipe} {@code runs} times; {@code build} = it is one of the finished pieces asked for, not a part. */
+	public record Step(FabricationRecipe recipe, int runs, boolean build) {
 		public Item item() {
 			return recipe.result().getItem();
 		}
@@ -36,7 +36,7 @@ public final class FabricationPlan {
 		}
 
 		public int ticks() {
-			return partTicks(recipe, runs);
+			return build ? recipe.timeTicks() : partTicks(recipe, runs);
 		}
 	}
 
@@ -87,7 +87,7 @@ public final class FabricationPlan {
 			}
 			FabricationRecipe recipe = book.part(item);
 			int runs = (make + recipe.result().getCount() - 1) / recipe.result().getCount();
-			down.add(new Step(recipe, runs));
+			down.add(new Step(recipe, runs, false));
 			for (FabricationRecipe.Input in : recipe.inputs()) {
 				need.merge(in.item(), in.count() * runs, Integer::sum);
 			}
@@ -151,17 +151,22 @@ public final class FabricationPlan {
 		return out;
 	}
 
-	/**
-	 * How long it takes to build {@code targets} one after another starting with the parts in {@code stock} (ticks), each
-	 * piece handing its leftovers to the next.
-	 */
+	/** How long it takes to build {@code targets} one after another starting with the parts in {@code stock} (ticks). */
 	public static int ticks(PartBook book, List<FabricationRecipe> targets, ToIntFunction<Item> stock) {
+		return line(book, targets, stock).stream().mapToInt(Step::ticks).sum();
+	}
+
+	/**
+	 * Everything the machine does to build {@code targets} one after another, in order: the parts of the first piece, that
+	 * piece, the parts of the second... each piece handing its leftovers to the next.
+	 */
+	public static List<Step> line(PartBook book, List<FabricationRecipe> targets, ToIntFunction<Item> stock) {
+		List<Step> out = new ArrayList<>();
 		Map<Item, Integer> shelf = new HashMap<>();
 		ToIntFunction<Item> view = item -> shelf.computeIfAbsent(item, stock::applyAsInt);
-		int ticks = 0;
 		for (FabricationRecipe target : targets) {
 			for (Step step : of(book, List.of(target), view).steps()) {
-				ticks += step.ticks();
+				out.add(step);
 				for (FabricationRecipe.Input in : step.recipe().inputs()) {
 					shelf.put(in.item(), view.applyAsInt(in.item()) - in.count() * step.runs());
 				}
@@ -170,8 +175,8 @@ public final class FabricationPlan {
 			for (FabricationRecipe.Input in : target.inputs()) {
 				shelf.put(in.item(), view.applyAsInt(in.item()) - in.count());
 			}
-			ticks += target.timeTicks();
+			out.add(new Step(target, 1, true));
 		}
-		return ticks;
+		return out;
 	}
 }
