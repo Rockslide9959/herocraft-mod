@@ -5511,3 +5511,18 @@ check are done there; the move calls `wentOff` when it goes off). Code: `ability
   `SneakCEraOneBodyMixin` (whole-body turn, kneel), `DepthChargeRenderer`, `ShockTrapRenderer`.
 
 **Tests:** `IronManSneakCEraOneGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sneak_c/`.
+
+## The folding helmet, Mk X to XV (v0.18.11, user: "the entire helmet folds back to the behind of the players head")
+
+Tapping H on a Mk X to XV (`IronManFoldingHelmet.SUITS`) folds the whole helmet into a housing on the back of the collar. The state is still
+`IRON_MAN_FACEPLATE_OPEN` (air, damage, auto-close, HUD: unchanged); only the picture is different.
+
+* **Timetable** `ironman/IronManFoldingHelmet`: fold f 0 (shut) .. 1 (packed), 18 ticks, every beat a pure function of f, so shutting is the
+  exact reverse and H half way turns it round. Eyes out, unseal, housing up, faceplate, jaw round the sides, crown over the top, tuck, lid.
+* **Shape** `ironman/IronManHelmetFoldMesh` (plain maths, no Minecraft): 4 crown strips, 3 jaw slices a side and the faceplate, cut out of the
+  suit skin's own 8 px head box and slid along its outline; the housing uses the back's own texels. Slices blend from the head's frame to the
+  body's as they tuck; `keepOut` holds them off a turned head. `coverageFaults` / `deepestInHead` are the test hooks.
+* **Drawing** `client/ironman/IronManFoldingHelmetClient`: `bone(..)` for the armour suits (hook in `SuperheroArmorRenderer`), `big(..)` for the
+  Hulkbuster I body (hook in `IronManHulkbusterRenderer.renderCubesOfBone`), sounds, the first-person view. f <= 0 draws nothing of its own.
+  While `IronManPlates` moves the helmet (a suit-up) it stands aside. A Hulkbuster V2 pilot's head is drawn at 1 / the suit's scale.
+* Offline viewer: `bash scratchpad/v01811/fold/view.sh mark_11 out.png 0.2,0.5,1 q,bq`; film harness: `scratchpad/v01811/fold/harness.js`.

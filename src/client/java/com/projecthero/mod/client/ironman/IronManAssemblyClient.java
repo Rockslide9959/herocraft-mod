@@ -62,6 +62,7 @@ public final class IronManAssemblyClient {
 	private static void tick(Minecraft mc) {
 		if (mc.level == null) {
 			LIFT.clear();
+			IronManFoldingHelmetClient.clear();
 			EYE_FLASH_AT.clear();
 			LAST_CLICK.clear();
 			PORTABLE_SEALED.clear();
@@ -97,20 +98,23 @@ public final class IronManAssemblyClient {
 			float[] s = LIFT.get(p.getId());
 			if (s == null) {
 				if (!open) {
+					IronManFoldingHelmetClient.seen(p);
 					continue;
 				}
 				s = new float[2];
 				LIFT.put(p.getId(), s);
 			}
 			s[0] = s[1];
-			s[1] = IronManFaceplateLook.step(s[1], open);
+			// v0.18.11: Mk X to XV fold the whole helmet away (slower, with its own sounds)
+			s[1] = IronManFoldingHelmetClient.wears(p) ? IronManFoldingHelmetClient.step(p, s[1], open) : IronManFaceplateLook.step(s[1], open);
+			IronManFoldingHelmetClient.seen(p);
 			// v0.15.15: only a real seal -- a helmet taken off with its faceplate up (the C removals) also lets the lift
 			// fall to 0, and that used to puff the sparkle right in front of the wearer's own eyes
 			if (s[0] > 0f && s[1] == 0f && p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof IronManArmorItem) {
 				// sealed: white eye flash + a little sparkle at the eyes
 				EYE_FLASH_AT.put(p.getId(), mc.level.getGameTime());
 				Vec3 eye = p.getEyePosition().add(p.getViewVector(1f).scale(0.33));
-				for (int i = 0; i < 3; i++) {
+				for (int i = 0; i < 3 && !IronManFoldingHelmetClient.wears(p); i++) {
 					mc.level.addParticle(ParticleTypes.END_ROD, eye.x + (i - 1) * 0.08, eye.y + 0.02, eye.z, 0, 0.01, 0);
 				}
 			}

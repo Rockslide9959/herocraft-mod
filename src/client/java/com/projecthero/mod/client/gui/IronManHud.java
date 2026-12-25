@@ -172,7 +172,8 @@ public final class IronManHud {
 			column(g, font, player, state, suit, suitId, now, minimalHud, offline, overloaded);
 			return;
 		}
-		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		boolean visorClosed = !player.getAttachedOrElse(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false)
+				&& com.projecthero.mod.client.ironman.IronManFoldingHelmetClient.sealed(player); // v0.18.11: a folding helmet lights up once it is shut
 		if (visorClosed && disabled) {
 			// v0.16.1: a disabled suit -- the visor is dark, only the failure readout flickers through
 			darkVisor(g, font, now, minimalHud);

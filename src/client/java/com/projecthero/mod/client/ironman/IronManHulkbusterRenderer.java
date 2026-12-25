@@ -48,6 +48,9 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 	public void renderCubesOfBone(PoseStack poseStack, software.bernie.geckolib.cache.object.GeoBone bone,
 			com.mojang.blaze3d.vertex.VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
 		if (plates == null || bone.isHidden()) {
+			if (currentEntity != null && IronManFoldingHelmetClient.big(poseStack, bone, currentEntity, frameTick, buffer, packedLight, packedOverlay, colour)) {
+				return; // v0.18.11 (user): its helmet folds back behind the neck
+			}
 			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
 			return;
 		}
@@ -148,13 +151,16 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 			ps.last().pose().set(at.pose());
 			ps.last().normal().set(at.normal());
 			ps.scale(-1f, -1f, 1f); // model space: y down, x mirrored (as LivingEntityRenderer does)
+			if (i == PILOT_HEAD) {
+				ps.scale(0.9375f, 0.9375f, 0.9375f); // v0.18.11: a player's own size, the neck where the build seats it (PILOT_LIFT)
+			}
 			net.minecraft.client.model.geom.ModelPart[] parts = i == PILOT_HEAD ? new net.minecraft.client.model.geom.ModelPart[] { m.head, m.hat }
 					: i == PILOT_RARM ? new net.minecraft.client.model.geom.ModelPart[] { m.rightArm, m.rightSleeve }
 					: new net.minecraft.client.model.geom.ModelPart[] { m.leftArm, m.leftSleeve };
 			for (net.minecraft.client.model.geom.ModelPart part : parts) {
-				part.setPos(i == PILOT_RARM ? -3.5f : i == PILOT_LARM ? 3.5f : 0f, i == PILOT_HEAD ? 1.5f : 2f, 0f); // hanging out of the socket, clear of the chest plates
+				part.setPos(i == PILOT_RARM ? -3.5f : i == PILOT_LARM ? 3.5f : 0f, i == PILOT_HEAD ? -0.73f : 2f, 0f); // hanging out of the socket, clear of the chest plates
 				part.setRotation(0f, 0f, 0f);
-				part.visible = true;
+				part.visible = part != m.hat || IronManFoldingHelmetClient.hairFree(player);
 				part.render(ps, vc, light, overlay);
 			}
 		}
@@ -234,7 +240,8 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 				HulkbusterLocators.capturePart(currentEntity, part, bone, poseStack, origin);
 			}
 			int pilot = switch (bone.getName()) {
-				case "head" -> (gone & (1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD)) != 0 && !fpFrame ? PILOT_HEAD : -1;
+				case "head" -> !fpFrame && ((gone & (1 << com.projecthero.mod.ironman.HulkbusterParts.HEAD)) != 0
+						|| plates == null && IronManFoldingHelmetClient.bares(currentEntity, frameTick)) ? PILOT_HEAD : -1;
 				case "arm_r" -> (gone & (1 << com.projecthero.mod.ironman.HulkbusterParts.RARM)) != 0 ? PILOT_RARM : -1;
 				case "arm_l" -> (gone & (1 << com.projecthero.mod.ironman.HulkbusterParts.LARM)) != 0 ? PILOT_LARM : -1;
 				default -> -1;
@@ -248,6 +255,7 @@ public class IronManHulkbusterRenderer extends GeoReplacedEntityRenderer<Abstrac
 				poseStack.popPose();
 			}
 		}
+		IronManFoldingHelmetClient.bigGlow = isReRender && !HulkbusterPartRender.plating; // v0.18.11: a second pass that is not a damage tier's
 		super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
 				packedOverlay, colour);
 	}
