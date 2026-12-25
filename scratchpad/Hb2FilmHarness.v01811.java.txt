@@ -778,9 +778,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				at(t + 170, () -> press(mc, GLFW.GLFW_KEY_W, false));
 			}
 			if (how.equals("fly")) {
-				at(t + 58, () -> server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true)));
-				at(t + 60, () -> press(mc, GLFW.GLFW_KEY_SPACE, true));
-				at(t + 78, () -> press(mc, GLFW.GLFW_KEY_SPACE, false));
+				at(t + 14, () -> server(mc, p -> { // film with "third": the other cameras stay on the ground
+					p.connection.teleport(p.getX(), p.getY() + 14, p.getZ(), 180f, 0f);
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				}));
+				at(t + 79, () -> press(mc, GLFW.GLFW_KEY_SPACE, true)); // (Shift+V sinks it)
+				at(t + 100, () -> press(mc, GLFW.GLFW_KEY_SPACE, false));
 				at(t + 110, () -> press(mc, GLFW.GLFW_KEY_W, true));
 				at(t + 160, () -> press(mc, GLFW.GLFW_KEY_W, false));
 			}
