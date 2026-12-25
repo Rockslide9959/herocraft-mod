@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.Player;
  * Model 42", https://www.planetminecraft.com/skin/iron-man-model-42-6824167/, its lights glowing lava-orange); the Mk II Golden Avenger ({@code mark_1_v2}) shares the Mk I's rig
  * and is the Mk I skin recoloured in the Mk III's golds. Textures, glowmasks and the thin rigs ({@code geo/<set>.geo.json}: base layer 0.05 px over the body, outer layer
  * at vanilla's overlay inflation) come from {@code scratchpad/v0177/make_im_suits.js}; the sources are listed there.
+ * v0.18.11 Era III: Mk XI Sentinel = PMC "Giant Man (Armored Avengers)", Mk XII Wraith = "Iron Man - Stealth", Mk XIV Legion Command
+ * = "Iron Man | Model 37", Mk XIII Starbound = the Mk VIII's skin in white, silver and gold.
  *
  * <p>One wide texture per suit serves every wearer: on a slim (3 px arm) wearer {@code SuperheroArmorRenderer} narrows the arm
  * cubes by a pixel (the 4-texel faces squeezed, not cropped), so the build reveal, the gantry part textures, battle damage and the
@@ -23,7 +25,8 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class IronManSkinSuits {
 	/** The suits on the skin-tight PMC skins. */
-	public static final Set<String> SETS = Set.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9");
+	public static final Set<String> SETS = Set.of("mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9",
+			"mark_11", "mark_12", "mark_14", "mark_15"); // v0.18.11: + Era III
 	/** The suit drawn translucent: the Mk IV Hydro's glass dome. */
 	public static final String GLASS_HELMET = "mark_4";
 

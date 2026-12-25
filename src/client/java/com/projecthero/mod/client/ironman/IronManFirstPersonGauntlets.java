@@ -80,9 +80,8 @@ public final class IronManFirstPersonGauntlets {
 	private static final List<Part> SKIN_ARM = List.of(p(Panel.BASE, -3, -2, -2, 1, 10, 2, 0.05f), p(Panel.SHELL, -3, -2, -2, 1, 10, 2, 0.25f));
 	private static final List<Part> SKIN_ARM_SLIM = List.of(p(Panel.BASE, -2, -2, -2, 1, 10, 2, 0.05f), p(Panel.SHELL, -2, -2, -2, 1, 10, 2, 0.25f));
 
-	private static final Map<String, List<Part>> DESIGNS = Map.of(
-			"mark_1", SKIN_ARM, "mark_1_v2", SKIN_ARM, "mark_2", SKIN_ARM, "mark_iii", SKIN_ARM, "mark_4", SKIN_ARM,
-			"mark_v", SKIN_ARM, "mark_6", SKIN_ARM, "mark_vii", SKIN_ARM, "mark_9", SKIN_ARM); // v0.16.7: + Mk IX; v0.17.7: the Mk VIII / Mk IX wear PMC skins too; v0.17.7 skins round 2: the Mk V Stealth is a skin suit too; v0.16.7 (user): no Mark 8 -- the Hulkbuster is never player armour (its own first-person fists)
+	private static final Map<String, List<Part>> DESIGNS = IronManSkinSuits.SETS.stream() // v0.18.11: every skin suit, + Era III; no Mark 8: the Hulkbuster is never player armour (its own first-person fists)
+			.collect(java.util.stream.Collectors.toUnmodifiableMap(set -> set, set -> SKIN_ARM));
 
 	/** Mark V blade in right-arm space: housing, blade, tip (blade swatch painted at 0..8 x 0..8 of mark_v.png). */
 	private static final float BLADE_TOP = 4.6f;

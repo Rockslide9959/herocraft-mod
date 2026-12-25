@@ -106,10 +106,9 @@ public final class EraThreeCommon {
 		return state == null ? 0L : state.abilityReadyAt.getOrDefault(suit + "/e3_lit_" + cell, 0L);
 	}
 
-	/** A worn Era III suit's reactor regen: the Leviathan dried out (x0.5), the Starbound in the sun (x2) or under a roof (x0.5). */
+	/** A worn Era III suit's reactor regen: the Starbound in the sun (x2) or under a roof (x0.5). */
 	public static float regenFactor(ServerPlayer p, String suitId) {
-		return EraThreeLeviathan.SUIT.equals(suitId) ? EraThreeLeviathan.regenFactor(p)
-				: EraThreeStarbound.SUIT.equals(suitId) ? EraThreeStarbound.regenFactor(p) : 1f;
+		return EraThreeStarbound.SUIT.equals(suitId) ? EraThreeStarbound.regenFactor(p) : 1f;
 	}
 
 	static boolean wearing(ServerPlayer p, String suit) {
@@ -169,7 +168,6 @@ public final class EraThreeCommon {
 	static void serverTick(MinecraftServer server) {
 		EraThreeDash.serverTick(server);
 		EraThreeWraith.serverTick(server);
-		EraThreeLeviathan.serverTick(server);
 		EraThreeStarbound.serverTick(server);
 		EraThreeLegion.serverTick(server);
 		for (Iterator<Map.Entry<UUID, Held>> it = HELD.entrySet().iterator(); it.hasNext(); ) {
@@ -208,7 +206,6 @@ public final class EraThreeCommon {
 		EraThreeDash.clear();
 		EraThreeMarks.clear();
 		EraThreeWraith.clear();
-		EraThreeLeviathan.clear();
 		EraThreeStarbound.clear();
 	}
 }

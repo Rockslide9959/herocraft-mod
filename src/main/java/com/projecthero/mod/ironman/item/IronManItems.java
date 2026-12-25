@@ -106,6 +106,9 @@ public final class IronManItems {
 			new Item.Properties().stacksTo(1), "mark_vii"));
 	public static final Item RETIRED_MK9_HEAT_CASE = register("mark_9_heat_case", new RetiredSuitFormItem(
 			new Item.Properties().stacksTo(1).fireResistant(), "mark_9"));
+	/** v0.18.11 (user: "remove the leviathan armour"): never released; old test worlds only. Each piece turns into what it was built from. */
+	private static final List<Item> RETIRED_LEVIATHAN = java.util.stream.Stream.of("iron_man_mark_13_helmet", "iron_man_mark_13_chestplate",
+			"iron_man_mark_13_leggings", "iron_man_mark_13_boots", "mark_13_blueprint").<Item>map(id -> register(id, new RetiredLeviathanItem(new Item.Properties().stacksTo(1)))).toList();
 	/** v0.16.7 (user) Era II: the beacon the Hulkbuster I waits "in orbit" in (holds its four stacks); C calls the drop crate. */
 	public static final Item HULKBUSTER_UPLINK = register("hulkbuster_uplink", new HulkbusterUplinkItem(
 			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
@@ -317,6 +320,11 @@ public final class IronManItems {
 	public static Item[] retiredFormItems() {
 		return new Item[] { RETIRED_MK6_BRIEFCASE, RETIRED_MK7_BACKPACK, RETIRED_MK8_THRUSTER_PACK, RETIRED_MK9_HEAT_CASE,
 				STARK_GLASSES, COLANTOTTE_BRACELETS }; // v0.17.7: + the retired Stark Gear
+	}
+
+	/** v0.18.11: the removed Leviathan's pieces and blueprint (old saves only; kept out of JEI). */
+	public static List<Item> retiredLeviathanItems() {
+		return RETIRED_LEVIATHAN;
 	}
 
 	public static void addToCreativeTab(CreativeModeTab.Output output) {

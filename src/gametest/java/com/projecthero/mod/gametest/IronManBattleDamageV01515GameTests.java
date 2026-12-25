@@ -40,9 +40,10 @@ public class IronManBattleDamageV01515GameTests implements FabricGameTest {
 
 	/** Every suit the battle damage draws on (the ten marks + the Hulkbuster body). */
 	private static final String[] DAMAGED_SETS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii",
-			"mark_9", "mark_8", "hulkbuster_body" };
+			"mark_9", "mark_8", "hulkbuster_body", "mark_11", "mark_12", "mark_14", "mark_15" };
 	/** The PMC suits whose lifted faceplate has its own texture corner (u 56-63, v 0-7), composited from the face + hat front. */
-	private static final String[] PLATE_SETS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9" };
+	private static final String[] PLATE_SETS = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9",
+			"mark_11", "mark_12", "mark_14", "mark_15" };
 
 	private static BufferedImage png(String path) throws Exception {
 		try (InputStream in = IronManBattleDamageV01515GameTests.class.getResourceAsStream(path)) {

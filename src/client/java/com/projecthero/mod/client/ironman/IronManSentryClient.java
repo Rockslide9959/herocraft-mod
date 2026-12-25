@@ -93,8 +93,7 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.GLASS_DOME, GlassDomeRenderer::new); // v0.17.7 (user): the Mk IV dome off the head
 		EntityRendererRegistry.register(IronManEntityTypes.SCRAP_MINE, ScrapMineRenderer::new); // v0.17.7 (user): Mk I Shift+V
 		EntityRendererRegistry.register(IronManEntityTypes.AEGIS_DOME, AegisDomeRenderer::new); // v0.18.11: the Mk XI Sentinel's dome
-		EntityRendererRegistry.register(IronManEntityTypes.TIDAL_WALL, TidalWallRenderer::new); // v0.18.11: the Mk XIII Leviathan's wave
-		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIV Starbound's beam from the sky
+		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIII Starbound's beam from the sky
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, delta) -> lentHud(g));
 		WorldRenderEvents.START.register(context -> turnView()); // v0.18.11: turning your back to the open suit

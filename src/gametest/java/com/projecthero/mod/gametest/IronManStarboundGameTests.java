@@ -28,7 +28,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 Era III: the Mk XIV Starbound -- the sweep, the beam from the sky, the blinks, the snap-back, the mark and the high watch. */
+/** v0.18.11 Era III: the Mk XIII Starbound -- the sweep, the beam from the sky, the blinks, the snap-back, the mark and the high watch. */
 public class IronManStarboundGameTests implements FabricGameTest {
 	private static final String SUIT = EraThree.STARBOUND;
 

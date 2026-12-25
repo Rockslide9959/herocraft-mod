@@ -24,7 +24,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11: the Mk XIV Starbound's Orbital Lance. A beam from the sky that burns where it stands and creeps after its owner's aim, never
+ * v0.18.11: the Mk XIII Starbound's Orbital Lance. A beam from the sky that burns where it stands and creeps after its owner's aim, never
  * under a roof. It breaks no blocks and is never saved.
  */
 public class OrbitalLanceEntity extends Entity {

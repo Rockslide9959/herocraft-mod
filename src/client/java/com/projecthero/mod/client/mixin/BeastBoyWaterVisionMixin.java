@@ -21,8 +21,7 @@ public abstract class BeastBoyWaterVisionMixin {
 	private void projecthero$beastWaterVision(CallbackInfoReturnable<Float> cir) {
 		// v0.17.7 (user): + the Iron Man Mk IV Hydro's dome (full, bright water vision the moment you go under)
 		if (BeastBoyForms.waterBody((LocalPlayer) (Object) this)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.clearWaterVision((LocalPlayer) (Object) this)
-				|| com.projecthero.mod.ironman.ability.era1.EraThreeLeviathan.clearWaterVision((LocalPlayer) (Object) this)) {
+				|| com.projecthero.mod.ironman.ability.era1.EraOneMk4Moves.clearWaterVision((LocalPlayer) (Object) this)) {
 			cir.setReturnValue(1.0f);
 		}
 	}

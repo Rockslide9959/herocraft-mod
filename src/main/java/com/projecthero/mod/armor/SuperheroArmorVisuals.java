@@ -56,6 +56,12 @@ public final class SuperheroArmorVisuals {
 		// with its own skin (scratchpad/install_ironman_era1_art.js); both geos are the same thin skin rig, so it stays shared
 		register("mark_1_v2", new ArmorVisualDefinition(ProjectHeroMod.id("geo/mark_1.geo.json"),
 				ProjectHeroMod.id("textures/armor/mark_1_v2.png"), SHARED_ANIMATION));
+		// v0.18.11 Era III (user): Mk XI Sentinel, Mk XII Wraith and Mk XIV Legion Command wear the user's PlanetMinecraft skins, the Mk XIII
+		// Starbound a white and gold Mk VIII. Same thin skin rig as the Mk VI, so they share its geo (sources: make_im_suits.js)
+		for (String setId : new String[] { "mark_11", "mark_12", "mark_14", "mark_15" }) {
+			register(setId, new ArmorVisualDefinition(ProjectHeroMod.id("geo/mark_2.geo.json"),
+					ProjectHeroMod.id("textures/armor/" + setId + ".png"), SHARED_ANIMATION));
+		}
 	}
 
 	private SuperheroArmorVisuals() {

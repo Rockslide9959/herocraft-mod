@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11 Era III: the Mk XV Legion Command -- who joins, the three orders, the brief attack, the party, the swap, the link, the parked commander. */
+/** v0.18.11 Era III: the Mk XIV Legion Command -- who joins, the three orders, the brief attack, the party, the swap, the link, the parked commander. */
 public class IronManLegionGameTests implements FabricGameTest {
 	private static final String SUIT = EraThree.LEGION;
 
