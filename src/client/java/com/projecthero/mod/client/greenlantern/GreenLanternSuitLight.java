@@ -28,9 +28,9 @@ import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 
 /**
- * v0.18.11: the light of the Green Lantern suit-up ({@link GreenLanternSuitBuild#light}), the suit model drawn once more a little
- * proud of itself, so the pour lies on the body instead of being painted into it. Full bright. A no-op for every other suit and
- * whenever nothing is forming.
+ * v0.18.11: the soft green glow where the Green Lantern suit is building on ({@link GreenLanternSuitBuild#light}), the suit model drawn
+ * once more a hair outside itself. Full bright, hidden by the body like the suit. A no-op for every other suit and whenever nothing is
+ * forming.
  */
 public final class GreenLanternSuitLight extends GeoRenderLayer<SuperheroArmorItem> {
 	/** How far above the suit the light lies (blocks; 0.2 px). */
@@ -52,10 +52,8 @@ public final class GreenLanternSuitLight extends GeoRenderLayer<SuperheroArmorIt
 			return;
 		}
 		float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
-		ResourceLocation light = armor.getCurrentSlot() == EquipmentSlot.HEAD ? GreenLanternSuitReveal.maskLight(wearer, partial) : null;
-		if (light == null) {
-			light = GreenLanternSuitBuild.light(GreenLanternSuitReveal.clock(wearer, partial)); // on the head: the ring's light on the face
-		}
+		ResourceLocation light = armor.getCurrentSlot() == EquipmentSlot.HEAD ? GreenLanternSuitReveal.maskLight(wearer, partial)
+				: GreenLanternSuitBuild.light(GreenLanternSuitReveal.clock(wearer, partial));
 		if (light == null) {
 			return;
 		}

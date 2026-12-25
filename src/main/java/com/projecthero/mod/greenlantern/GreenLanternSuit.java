@@ -3,15 +3,11 @@ package com.projecthero.mod.greenlantern;
 import com.projecthero.mod.greenlantern.data.GreenLanternState;
 import com.projecthero.mod.greenlantern.item.GreenLanternSuitArmor;
 
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-import org.joml.Vector3f;
 
 /**
  * <b>v0.18.11 (user: "make the ring glow first and then the suit spreads out onto the player starting from the ring"): the whole
@@ -39,7 +35,6 @@ import org.joml.Vector3f;
  */
 public final class GreenLanternSuit {
 	/** v0.18.11: the few sparks thrown off the ring as the light bursts out of it (the client draws everything else). */
-	private static final ParticleOptions SUIT_DUST = new DustParticleOptions(new Vector3f(0.45f, 1.0f, 0.6f), 0.55f);
 
 	private GreenLanternSuit() {
 	}
@@ -205,8 +200,8 @@ public final class GreenLanternSuit {
 	private static void beat(ServerPlayer player, int dir, int tick) {
 		boolean up = dir == GreenLanternState.SUIT_SUITING_UP;
 		int t = up ? tick : GreenLanternSuitClock.LENGTH - tick;
-		int charge = GreenLanternSuitClock.CHARGE, done = GreenLanternSuitClock.BODY_DONE;
-		if (t >= GreenLanternSuitClock.GLOW - 1 && t < charge && t % 3 == 0) {
+		int charge = GreenLanternSuitClock.START, done = GreenLanternSuitClock.DONE;
+		if (t >= GreenLanternSuitClock.GLOW && t < charge && t % 3 == 0) {
 			// the ring's hum, a step higher (going down: lower) every beat
 			sound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.35f + 0.35f * t / charge, 0.6f + 0.9f * t / charge);
 		}
@@ -215,17 +210,13 @@ public final class GreenLanternSuit {
 		}
 		if (t == charge) {
 			sound(player, up ? SoundEvents.BEACON_POWER_SELECT : SoundEvents.BEACON_DEACTIVATE, 0.55f, up ? 1.5f : 1.8f);
-			if (up) {
-				net.minecraft.world.phys.Vec3 ring = ringHand(player);
-				send(player.serverLevel(), player, SUIT_DUST, ring.x, ring.y, ring.z, 5, 0.09);
-			}
 		}
 		if (t > charge && t < done && (t - charge) % 6 == 3) {
 			// the pour: running water, bright and quiet
 			sound(player, SoundEvents.AMETHYST_CLUSTER_STEP, 0.5f, 0.75f + 0.5f * (t - charge) / (done - charge));
 			sound(player, SoundEvents.BUCKET_EMPTY, 0.16f, 1.5f + 0.3f * (t - charge) / (done - charge));
 		}
-		if (up && t == (int) GreenLanternSuitClock.PULSE) {
+		if (up && t == done) {
 			sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.35f);
 			sound(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.35f, 1.5f);
 		}
@@ -235,30 +226,4 @@ public final class GreenLanternSuit {
 		player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), event, SoundSource.PLAYERS, volume, pitch);
 	}
 
-	private static void send(ServerLevel level, ServerPlayer owner, ParticleOptions particle, double x, double y, double z, int count,
-			double spread) {
-		for (ServerPlayer viewer : level.players()) {
-			if (viewer != owner) {
-				level.sendParticles(viewer, particle, false, x, y, z, count, spread, spread, spread, 0.0);
-			}
-		}
-	}
-
-	/**
-	 * Where the ring is while the suit forms: the right fist held up in front of the chest ({@code GreenLanternPose}'s suit-up pose),
-	 * worked out from the body's facing.
-	 */
-	public static net.minecraft.world.phys.Vec3 ringHand(ServerPlayer player) {
-		double yaw = Math.toRadians(player.yBodyRot);
-		double fx = -Math.sin(yaw);
-		double fz = Math.cos(yaw);
-		// the player's right is (-fz, fx) rotated: right = (-cos, -sin)
-		double rx = -Math.cos(yaw);
-		double rz = -Math.sin(yaw);
-		double scale = player.getBbHeight() / 1.8;
-		return new net.minecraft.world.phys.Vec3(
-				player.getX() + (fx * 0.52 + rx * 0.16) * scale,
-				player.getY() + 1.24 * scale,
-				player.getZ() + (fz * 0.52 + rz * 0.16) * scale);
-	}
 }

@@ -366,7 +366,7 @@ public final class GreenLanternSuitScreen extends Screen {
 		}
 		List<net.minecraft.util.FormattedCharSequence> hint = this.font.split(Component.translatable(KEY + "drag"), viewW - 6);
 		int hy = viewY + viewH - 3 - hint.size() * 9;
-		preview(g, hy - 3);
+		preview(g, hy - 9);
 		for (var line : hint) {
 			g.drawCenteredString(this.font, line, viewX + viewW / 2, hy, MUTED);
 			hy += 9;

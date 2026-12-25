@@ -62,7 +62,7 @@ public final class GreenLanternOutline {
 	 */
 	public static void render(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
 			float strength, float boost, boolean forceWide) {
-		if (player.isInvisible() || strength <= 0.01f) {
+		if (player.isInvisible() || strength <= 0.01f || GreenLanternSuitReveal.preview != null) { // the suit screen shows the suit alone
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();

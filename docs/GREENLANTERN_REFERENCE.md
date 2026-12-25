@@ -71,13 +71,15 @@ shields were not touched. Tests: `GreenLanternBalanceV01811GameTests`.
 
 ## v0.18.11 suit-up, Customize tab, last cooldowns
 
-**Suit-up** (user: "make the ring glow first and then the suit spreads out onto the player starting from the ring"; timing approved
-from a preview film). `GreenLanternSuitClock` holds every beat (76 ticks): fist up 0-8, ring charging 7-23 (motes, light on the face
-and chest), flash 23, pour 23-54, mask 52-60, one pulse 60-69, arm down by 76. A suit-down is the same clock backwards. The server's
-sounds, the pose (`GreenLanternPose.SUIT`), the ring (`GreenLanternHandRenderer.forming`) and the suit all read it off the synced
-start tick. `client/greenlantern/GreenLanternSuitBuild` gives every texel an arrival tick, measured along the body from the ring, and
-paints two textures: the suit so far (per Lantern, freed 1.5 s after) and the light over it (edge, veins, chest emblem, pulse; shared
-by everyone, freed after 30 s). `GreenLanternSuitLight` draws the light 0.2 px above the suit, depth-tested, so a body hides it.
+**Suit-up** (user: "just make it the ring glow and then the suit materialized and spreads out through to the rest of the body starting
+from the ring and there should be a green glow where the suit starts to build on"; a first version with veins, a flash, a pulse and a
+timing per body part was turned down). `GreenLanternSuitPath` gives every point ONE distance from the ring through the joined-up body:
+straight on the ring arm, elsewhere the shortest line through the shoulder, hip and neck openings, so nothing starts by itself.
+`GreenLanternSuitClock` (72 ticks): arm up 0-9, ring glows 4-19, the front leaves at 20 and covers 0.88 px a tick, arm down by the end.
+A suit-down is the same clock backwards; a change of look is the same front, new over old. The server's sounds, the pose, the ring and
+the suit all read it off the synced start tick. `client/greenlantern/GreenLanternSuitBuild` paints the suit so far (per Lantern, freed
+1.5 s after) and the green glow at the front (shared, freed after 30 s), which `GreenLanternSuitLight` draws a hair above the suit.
+Do not add effects here.
 
 **Look.** `GreenLanternLook` = suit, mask, mask on/off, mask height, green, mask green; stored as `GreenLanternState.custom` (null = the
 suit as it came, so old saves are unchanged) and synced with the state. The Customize tab sends one `GreenLanternLookPayload` on Apply;

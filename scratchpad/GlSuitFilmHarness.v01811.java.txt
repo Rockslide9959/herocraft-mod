@@ -155,9 +155,19 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 			}));
 			boolean fly = j.length > 4 && j[4].equals("fly"), hit = j.length > 4 && j[4].equals("hit");
 			if (fly) {
-				at(t + 4, () -> server(mc, com.projecthero.mod.greenlantern.GreenLanternAbilityManager::toggleFlight));
-				at(t + 6, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY() + 0.6, base.getZ() + 0.5, 180f, pitch)));
-				at(t + 106, () -> server(mc, com.projecthero.mod.greenlantern.GreenLanternAbilityManager::toggleFlight));
+				at(t + 1, () -> {
+					server(mc, p -> {
+						p.connection.teleport(base.getX() + 0.5, base.getY() + 6, base.getZ() + 0.5, 180f, pitch);
+						com.projecthero.mod.greenlantern.GreenLanternAbilityManager.toggleFlight(p);
+					});
+					camPos = camPos.add(0, 6, 0);
+					camLook = camLook.add(0, 6, 0);
+				});
+				at(t + 50, () -> server(mc, p -> System.out.println("[HARNESS] film flying " + com.projecthero.mod.greenlantern.GreenLanternFlight.isFlying(p) + " " + p.getY())));
+				at(t + 107, () -> server(mc, p -> {
+					com.projecthero.mod.greenlantern.GreenLanternAbilityManager.toggleFlight(p);
+					p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, pitch);
+				}));
 			}
 			if (hit) {
 				at(t + 17 + 42, () -> key(mc, "G", true));
@@ -327,6 +337,10 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 			case "cd" -> {
 				return cooldowns(mc, t0);
 			}
+			case "cd2" -> {
+				second = true;
+				return cooldowns(mc, t0);
+			}
 			default -> {
 				return 0;
 			}
@@ -437,10 +451,15 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.projecthero.mod.network.GreenLanternMenuPayload(action, key, entry, true));
 	}
 
+	private static boolean second;
+
 	private static int cooldowns(Minecraft mc, int t0) {
 		var K = com.projecthero.mod.client.ModKeyBindings.class;
 		String[] routes = { "C", "wheel", "G", "H", "Z", "X", "V", "SG", "SZ", "SX", "SC", "SV" };
 		String[] settings = { "survival+suit", "creative,no suit", "survival,oath,flying" };
+		if (second) {
+			settings = new String[] { "survival,flying" };
+		}
 		var types = new com.projecthero.mod.greenlantern.construct.ConstructType[] { com.projecthero.mod.greenlantern.construct.ConstructType.BOXING_GLOVE,
 				com.projecthero.mod.greenlantern.construct.ConstructType.FLY_SWATTER, com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_CANNON };
 		int t = t0;
@@ -463,8 +482,11 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 					GreenLanternSuitArmor.strip(p);
 				}
 				if (set.contains("flying")) {
+					p.connection.teleport(base.getX() + 0.5, base.getY() + 8, base.getZ() + 0.5, 180f, 0f);
 					com.projecthero.mod.greenlantern.GreenLanternAbilityManager.toggleFlight(p);
-					com.projecthero.mod.greenlantern.GreenLanternOath.onPress(p);
+					if (set.contains("oath")) {
+						com.projecthero.mod.greenlantern.GreenLanternOath.onPress(p);
+					}
 				}
 			}));
 			if (set.contains("oath")) {
@@ -519,17 +541,18 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 					st.ringCharge = 1000f;
 					GreenLantern.save(p, st);
 				});
+				System.out.println("[HARNESS] flying " + mc.player.getY());
 				watching = type;
 				uses = 0;
 				lastReady = 0;
-				route = "C";
+				route = type == com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_CANNON ? "wheel" : "C";
 				spam = true;
 				verbose = true;
 			});
 			at(t + 420, () -> {
 				spam = false;
 				verbose = false;
-				key(mc, "C", false);
+				key(mc, route, false);
 			});
 			t += 426;
 		}
@@ -578,7 +601,10 @@ public final class GlSuitFilmHarness implements ClientModInitializer {
 		if (watching == null) {
 			return;
 		}
-		if (spam && t % 2 == 0) {
+		boolean slow = route != null && route.equals("wheel") && watching == com.projecthero.mod.greenlantern.construct.ConstructType.EMERALD_CANNON;
+		if (spam && slow && t % 50 == 0) { // a menu spawn holds the cannon by itself: asking again too soon only restarts it
+			key(mc, route, true);
+		} else if (spam && !slow && t % 2 == 0) {
 			key(mc, route, t % 4 == 0);
 		}
 		Long at = mc.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.GREEN_LANTERN_STATE, null).abilityReadyAt

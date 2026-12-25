@@ -1,48 +1,46 @@
 package com.projecthero.mod.greenlantern;
 
 /**
- * v0.18.11, explicit user request ("make the ring glow first and then the suit spreads out onto the player starting from the
- * ring"): the beats of the suit-up, in ticks of {@link GreenLanternConfig#SUIT_UP_TICKS}. The server plays the sounds and every
- * client draws the ring, the suit, the arm pose and the light from these same numbers off the synced start tick. A suit-down is
- * the same clock run backwards (mask first, everything back into the ring, the ring dims).
+ * v0.18.11, explicit user request ("just make it the ring glow and then the suit materialized and spreads out through to the rest of
+ * the body starting from the ring"): the suit-up in ticks of {@link GreenLanternConfig#SUIT_UP_TICKS}. The ring arm lifts, the ring
+ * glows alone, then one front leaves the ring and crosses the whole body at one even speed ({@link GreenLanternSuitPath}). The server
+ * plays the sounds and every client draws from these same numbers off the synced start tick; a suit-down is the clock run backwards.
  */
 public final class GreenLanternSuitClock {
-	/** The ring alone: the fist comes up, the ring goes from a spark to a bright pulse. No suit yet. */
-	public static final int CHARGE = 23;
-	/** The fist is up and the ring starts to glow. */
-	public static final int GLOW = 7;
-	/** The suit has poured over everything but the face by now. */
-	public static final int BODY_DONE = 54;
-	/** The mask forms from here... */
-	public static final float MASK = 52.5f;
-	/** ...and its eyes flash here. */
-	public static final float EYES = 57f;
-	/** One pulse runs from the ring over the whole suit. */
-	public static final float PULSE = 60f, PULSE_END = 69f;
+	/** The ring starts to glow. */
+	public static final int GLOW = 4;
+	/** The suit starts to spread from the ring. */
+	public static final int START = 20;
+	/** Skin pixels the front covers each tick (17.6 a second). */
+	public static final float SPEED = 0.88f;
+	/** How far (px) behind the front the suit has settled into its own colours. */
+	public static final float SETTLE = 6f;
+	/** How far (px) ahead of the front its light reaches. */
+	public static final float REACH = 2.5f;
+	/** The front has crossed everything and the last of it has settled. */
+	public static final int DONE = START + (int) Math.ceil((GreenLanternSuitPath.LONGEST + SETTLE) / SPEED);
 	public static final int LENGTH = GreenLanternConfig.SUIT_UP_TICKS;
 
 	private GreenLanternSuitClock() {
 	}
 
-	/** How bright the ring burns (0..about 1.2) at {@code t} ticks of the (forward) clock. */
-	public static float ring(float t) {
-		if (t <= 0f || t >= LENGTH) {
-			return 0f;
-		}
-		if (t < CHARGE) {
-			float u = Math.max(0f, t - GLOW) / (CHARGE - GLOW);
-			return 0.06f + 0.94f * (float) Math.pow(u, 1.6);
-		}
-		float flash = Math.max(0f, 1f - (t - CHARGE) / 5f) * 0.25f;
-		if (t < BODY_DONE) {
-			return 0.75f + flash + 0.25f * Math.max(0f, 1f - (t - CHARGE) / 8f);
-		}
-		float pulse = Math.max(0f, 1f - Math.abs(t - PULSE) / 2.5f) * 0.35f;
-		return 0.75f * Math.max(0f, 1f - Math.max(0f, t - PULSE) / (LENGTH - PULSE)) + pulse;
+	/** Pixels from the ring the front has come at {@code t}; negative before it starts. */
+	public static float front(float t) {
+		return (t - START) * SPEED;
 	}
 
-	/** 0..1..0: the light bursting off the ring as the suit starts to pour. */
-	public static float flash(float t) {
-		return t < CHARGE - 1f || t > CHARGE + 6f ? 0f : t < CHARGE ? t - (CHARGE - 1f) : 1f - (t - CHARGE) / 6f;
+	/** How bright the ring glows, 0..1. */
+	public static float ring(float t) {
+		return smooth((t - GLOW) / (START - 1f - GLOW)) * (1f - smooth((t - DONE + 2f) / 10f));
+	}
+
+	/** How far the ring arm is up, 0..1. */
+	public static float raise(float t) {
+		return smooth(t / 9f) * (1f - smooth((t - DONE + 1f) / (LENGTH - DONE + 1f)));
+	}
+
+	private static float smooth(float x) {
+		x = Math.max(0f, Math.min(1f, x));
+		return x * x * (3f - 2f * x);
 	}
 }

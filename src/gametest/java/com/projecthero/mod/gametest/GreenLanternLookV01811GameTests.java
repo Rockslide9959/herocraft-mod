@@ -11,8 +11,10 @@ import com.projecthero.mod.greenlantern.GreenLanternLook;
 import com.projecthero.mod.greenlantern.GreenLanternMask;
 import com.projecthero.mod.greenlantern.GreenLanternShade;
 import com.projecthero.mod.greenlantern.GreenLanternSuit;
-import com.projecthero.mod.greenlantern.GreenLanternSuitArmor;
+import com.projecthero.mod.greenlantern.item.GreenLanternSuitArmor;
 import com.projecthero.mod.greenlantern.GreenLanternSuitClock;
+import com.projecthero.mod.greenlantern.GreenLanternSuitPath;
+import com.projecthero.mod.greenlantern.GreenLanternSuitPath.Part;
 import com.projecthero.mod.greenlantern.GreenLanternSuitStyle;
 import com.projecthero.mod.greenlantern.construct.ConstructType;
 import com.projecthero.mod.greenlantern.construct.GreenLanternConstructs;
@@ -170,19 +172,90 @@ public class GreenLanternLookV01811GameTests implements FabricGameTest {
 	// ---------------------------------------------------------------- the suit-up
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void theRingGlowsBeforeTheSuitForms(GameTestHelper helper) {
-		helper.assertTrue(GreenLanternSuitClock.ring(GreenLanternSuitClock.GLOW) < 0.1f, "dark while the fist comes up");
+	public void theRingGlowsBeforeTheSuitSpreads(GameTestHelper helper) {
+		helper.assertTrue(GreenLanternSuitClock.ring(GreenLanternSuitClock.GLOW) == 0f, "dark while the arm comes up");
 		float last = 0f;
-		for (int t = GreenLanternSuitClock.GLOW; t < GreenLanternSuitClock.CHARGE; t++) {
+		for (int t = GreenLanternSuitClock.GLOW; t < GreenLanternSuitClock.START; t++) {
 			float g = GreenLanternSuitClock.ring(t);
-			helper.assertTrue(g >= last, "brighter every tick, " + t);
+			helper.assertTrue(g >= last && GreenLanternSuitClock.front(t) < 0f, "brighter every tick with no suit yet, " + t);
 			last = g;
 		}
-		helper.assertTrue(last > 0.8f, "bright before anything pours, " + last);
-		helper.assertTrue(GreenLanternSuitClock.CHARGE < GreenLanternSuitClock.BODY_DONE && GreenLanternSuitClock.MASK < GreenLanternSuitClock.EYES
-				&& GreenLanternSuitClock.EYES < GreenLanternSuitClock.PULSE && GreenLanternSuitClock.PULSE_END < GreenLanternSuitClock.LENGTH,
-				"ring, body, mask, eyes, pulse, arm down");
-		helper.assertTrue(GreenLanternSuitClock.ring(GreenLanternSuitClock.LENGTH) == 0f, "and the ring is quiet again");
+		helper.assertTrue(last > 0.9f, "bright before anything spreads, " + last);
+		helper.assertTrue(GreenLanternSuitClock.front(GreenLanternSuitClock.LENGTH) >= GreenLanternSuitPath.LONGEST + GreenLanternSuitClock.SETTLE,
+				"every pixel has settled by the end");
+		helper.assertTrue(GreenLanternSuitClock.ring(GreenLanternSuitClock.LENGTH) == 0f && GreenLanternSuitClock.raise(GreenLanternSuitClock.LENGTH) == 0f,
+				"the ring is quiet and the arm is down again");
 		helper.succeed();
+	}
+
+	/** The parts as boxes: the lowest corner and the size, in the units of {@link GreenLanternSuitPath}. */
+	private static float[] box(Part part) {
+		return switch (part) {
+			case RIGHT_ARM -> new float[] { -8, 12, -2, 4, 12, 4 };
+			case BODY -> new float[] { -4, 12, -2, 8, 12, 4 };
+			case LEFT_ARM -> new float[] { 4, 12, -2, 4, 12, 4 };
+			case RIGHT_LEG -> new float[] { -4, 0, -2, 4, 12, 4 };
+			case LEFT_LEG -> new float[] { 0, 0, -2, 4, 12, 4 };
+			case HEAD -> new float[] { -4, 24, -4, 8, 8, 8 };
+		};
+	}
+
+	/** The front must cross every joint without a break: the pixel on one side and its neighbour on the other are about as far away. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theSuitCrossesEveryJointInOneGo(GameTestHelper helper) {
+		for (float s = 0.5f; s < 4f; s++) {
+			float z = s - 2f;
+			for (float y = 20.5f; y < 24f; y++) {
+				joint(helper, "right shoulder", Part.RIGHT_ARM, -4.5f, y, z, Part.BODY, -3.5f, y, z);
+				joint(helper, "left shoulder", Part.BODY, 3.5f, y, z, Part.LEFT_ARM, 4.5f, y, z);
+			}
+			for (float x = 0.5f; x < 4f; x++) {
+				joint(helper, "right hip", Part.BODY, -x, 12.5f, z, Part.RIGHT_LEG, -x, 11.5f, z);
+				joint(helper, "left hip", Part.BODY, x, 12.5f, z, Part.LEFT_LEG, x, 11.5f, z);
+				joint(helper, "neck", Part.BODY, -x, 23.5f, z, Part.HEAD, -x, 24.5f, z);
+				joint(helper, "neck", Part.BODY, x, 23.5f, z, Part.HEAD, x, 24.5f, z);
+			}
+		}
+		helper.succeed();
+	}
+
+	private static void joint(GameTestHelper helper, String name, Part a, float ax, float ay, float az, Part b, float bx, float by, float bz) {
+		float da = GreenLanternSuitPath.distance(a, ax, ay, az), db = GreenLanternSuitPath.distance(b, bx, by, bz);
+		helper.assertTrue(Math.abs(da - db) <= 2f, name + " at y " + ay + " z " + az + ": " + da + " px on one side, " + db + " on the other");
+	}
+
+	/** Nowhere but the ring hand may the suit appear out of nothing: every other pixel has a neighbour (maybe across a joint) nearer the ring. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theSuitStartsOnlyAtTheRing(GameTestHelper helper) {
+		for (Part part : Part.values()) {
+			float[] b = box(part);
+			for (float x = b[0] + 0.5f; x < b[0] + b[3]; x++) {
+				for (float y = b[1] + 0.5f; y < b[1] + b[4]; y++) {
+					for (float z = b[2] + 0.5f; z < b[2] + b[5]; z++) {
+						float d = GreenLanternSuitPath.distance(part, x, y, z);
+						helper.assertTrue(d <= GreenLanternSuitPath.LONGEST, part + " is " + d + " px away");
+						if (part == Part.RIGHT_ARM && d < 2f) {
+							continue; // the ring hand
+						}
+						helper.assertTrue(nearer(x, y, z, d), "the suit would start by itself on " + part + " at " + x + " " + y + " " + z);
+					}
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	private static boolean nearer(float x, float y, float z, float d) {
+		for (int i = 0; i < 27; i++) {
+			float nx = x + i % 3 - 1, ny = y + i / 3 % 3 - 1, nz = z + i / 9 - 1;
+			for (Part part : Part.values()) {
+				float[] b = box(part);
+				if (nx > b[0] && nx < b[0] + b[3] && ny > b[1] && ny < b[1] + b[4] && nz > b[2] && nz < b[2] + b[5]
+						&& GreenLanternSuitPath.distance(part, nx, ny, nz) < d - 0.01f) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }
