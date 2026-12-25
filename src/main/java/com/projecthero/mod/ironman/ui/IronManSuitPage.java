@@ -122,7 +122,9 @@ public final class IronManSuitPage {
 		head(out, "obtain");
 		para(out, P + suit.id() + ".obtain");
 		head(out, "wear");
-		para(out, P + "wear." + era(suit));
+		if (!com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suit.id())) { // too big for the Gantry the era's lines speak of
+			para(out, P + "wear." + era(suit));
+		}
 		para(out, P + suit.id() + ".wear");
 		head(out, "hud");
 		out.addAll(hud(suit));

@@ -88,6 +88,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	/** Called by the camera mixin every frame. */
 	public static void frame(float partial) {
+		probe(partial);
 		if (everyFrame && rec != null && System.nanoTime() - lastShot > 30_000_000L) { lastShot = System.nanoTime(); Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), Minecraft.getInstance().getMainRenderTarget(), m -> { }); }
 		Vec3 o = off, w0 = on; if (o != null && w0 != null) { if (seen == null) seen = w0; seen = seen.add(w0.subtract(seen).scale(0.05)); Vec3 q = seen; aim(q.x + o.x, q.y + o.y, q.z + o.z, q.x, q.y - 0.1, q.z); return; }
 		if (!chase) return;
@@ -133,14 +134,14 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	static void go(BlockPos b, float yaw) throws Exception { sv(p -> { p.teleportTo(p.serverLevel(), b.getX() + 0.5, b.getY(), b.getZ() + 0.5, yaw, 0); p.fallDistance = 0; return null; }); ticks(60); }
 	static MicroRepeaterCall.State st() { var p = Minecraft.getInstance().player; return p == null ? null : MicroRepeaterCall.state(p); }
 	/** Press C for real; with a list on the screen the first card is picked the way a click does. */
-	static void pressC() throws Exception { key(GLFW.GLFW_KEY_C, 2); ticks(8); String[] s = new String[1]; cl(mc -> { s[0] = String.valueOf(mc.screen); }); say("C pressed, screen " + s[0] + ", call " + (st() != null)); }
+	static void pressC() throws Exception { key(GLFW.GLFW_KEY_H, 2); ticks(8); String[] s = new String[1]; cl(mc -> { s[0] = String.valueOf(mc.screen); }); say("H pressed, screen " + s[0] + ", call " + (st() != null)); }
 
 	static void script() throws Exception {
 		while (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) Thread.sleep(200);
 		ticks(60);
 		cl(mc -> GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480));
 		sv(p -> { p.serverLevel().setDayTime(4000); tony(p); p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); return null; });
-		for (String s : scenes) { say("== " + s); alive(); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "apart" -> apart(); case "look" -> look(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "logout" -> { for (int i = 0; i < 20; i++) logout(500 + 700 * (i % 5), 1300 + 500 * i); } case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
+		for (String s : scenes) { say("== " + s); alive(); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "apart" -> apart(); case "look" -> look(); case "swap" -> swap(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "logout" -> { for (int i = 0; i < 20; i++) logout(500 + 700 * (i % 5), 1300 + 500 * i); } case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
 	}
 
 	static volatile Vec3 on, off; static Vec3 seen;
@@ -208,6 +209,22 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 700, 700); at[1] = dry(l, 780, 760); rack(p, l, at[1], "mark_vii"); home = at[1]; return null; });
 			cl(mc -> { mc.options.guiScale().set(sc); mc.resizeDisplay(); }); go(at[0], 180); view(false, false); pick("mark_vii"); record("hud" + sc); until(400, () -> st() == null || st().allOn()); ticks(4); rec = null; }
 		cl(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
+	}
+	static final Map<String, Integer> HOLES = new TreeMap<>(); static int frames, lateItem; static boolean probing;
+	/** Every frame: is each worn slot drawn by somebody -- the parts, or the armour whole? */
+	static void probe(float partial) {
+		var me = Minecraft.getInstance().player; var s = st(); if (!probing || me == null || s == null) return; frames++;
+		for (EquipmentSlot e : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) { if (!s.worn(e)) continue; boolean there = me.getItemBySlot(e).getItem() instanceof IronManArmorItem; if (!there) lateItem++;
+			if (!com.projecthero.mod.client.ironman.MicroRepeaterClient.stillDrawing(me, e, partial) && !(there && com.projecthero.mod.client.ironman.IronManSuitReveal.progress(me, e, partial) >= 1f)) HOLES.merge(e.getName(), 1, Integer::sum); }
+	}
+	static void swap() throws Exception {
+		for (String suit : new String[] { "mark_6", "mark_vii", "mark_11" }) { BlockPos[] at = new BlockPos[2]; HOLES.clear(); frames = lateItem = 0;
+			sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 600, 420); at[1] = dry(l, 616, 430); p.teleportTo(l, at[1].getX() + 0.5, at[1].getY(), at[1].getZ() + 0.5, 0, 0); sentry(p, suit); home = null; return null; });
+			ticks(30); sv(p -> { IronManSentryEntity.deploy(p).finishEjectForTests(); return null; }); ticks(20); go(at[0], 0); view(true, true); camPose = new double[] { 1.2, 1.5, 2.3, 152, 10 };
+			calm(); pressC(); if (st() == null) pick(suit); until(300, () -> st() == null || st().dock() >= 0);
+			sv(p -> { p.getServer().tickRateManager().setTickRate(6); return null; }); everyFrame = true; probing = true; record("swap_" + suit);
+			for (int i = 0; i < 900 && st() != null; i++) Thread.sleep(100); Thread.sleep(1500); rec = null; probing = false; everyFrame = false; sv(p -> { p.getServer().tickRateManager().setTickRate(20); return null; }); ticks(20);
+			say("RESULT swap " + suit + " frames " + frames + " item-late frames " + lateItem + " holes " + HOLES + " items " + sv(SuitFlightHarness::items)); }
 	}
 	static void whole() throws Exception {
 		BlockPos[] at = new BlockPos[2]; String suit = "mark_11"; String id = EraThree.SENTINEL;

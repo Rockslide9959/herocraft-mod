@@ -219,6 +219,10 @@ public final class EraThreeCall {
 		}
 		callNewest(p);
 		String said = SAID.get(p.getUUID());
+		Parked first = out.get(0);
+		if (heavy(first.suitId()) && com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.catches(first.distance())) {
+			return; // Veronica races this fall: not too late
+		}
 		if ("coming".equals(said) || "coming_far".equals(said)) {
 			say(p, ChatFormatting.RED, "too_late", name(out.get(0).suitId()));
 		}

@@ -163,7 +163,7 @@ public final class WorkshopRenderer {
 		new WorkshopFx(w, t, all).draw(base, buffers.getBuffer(RenderType.debugQuads()), daylight(pod.level(), pod));
 	}
 
-	private static float daylight(Level level, Entity e) {
+	static float daylight(Level level, Entity e) {
 		return Mth.clamp(level.getMaxLocalRawBrightness(e.blockPosition().above()) / 15f, 0.22f, 1f);
 	}
 
@@ -182,12 +182,12 @@ public final class WorkshopRenderer {
 		}
 	}
 
-	private static Matrix4f matrix(float[] m) {
+	static Matrix4f matrix(float[] m) {
 		return new Matrix4f(m[0], m[4], m[8], 0f, m[1], m[5], m[9], 0f, m[2], m[6], m[10], 0f, m[3], m[7], m[11], 1f);
 	}
 
 	/** The skin faces or the machinery; {@code lights} not null = only what glows. */
-	private static void pass(WorkshopClip.Shape[] shapes, Matrix4f[] at, int count, VertexConsumer vc, int light, boolean skin, WorkshopClip.Track lights,
+	static void pass(WorkshopClip.Shape[] shapes, Matrix4f[] at, int count, VertexConsumer vc, int light, boolean skin, WorkshopClip.Track lights,
 			float t) {
 		Vector3f v = new Vector3f(), n = new Vector3f();
 		for (int s = 0; s < count; s++) {

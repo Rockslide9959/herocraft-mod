@@ -44,13 +44,20 @@ final class HulkbusterRepairClip {
 	final List<Burst> bursts = new ArrayList<>();
 	private final List<float[]> seams = new ArrayList<>();
 	private final java.util.Map<String, Float> beats = new java.util.HashMap<>();
-	private static @Nullable HulkbusterRepairClip chest;
+	/** By part ({@link HulkbusterPlates}' numbers). */
+	private static final String[] FILES = { "head", "chest", "arm_l", "arm_r", "leg_l", "leg_r" };
+	private static final @Nullable HulkbusterRepairClip[] CLIPS = new HulkbusterRepairClip[FILES.length];
+	/** The plates it changes, and when each wrecked one is let go. */
+	final List<String> plates = new ArrayList<>();
+	final List<Float> letGo = new ArrayList<>();
+	/** Out of the worked side of the suit. */
+	final float[] out;
 
-	static HulkbusterRepairClip chest() {
-		if (chest == null) {
-			chest = new HulkbusterRepairClip("repair_chest.json");
+	static HulkbusterRepairClip of(int part) {
+		if (CLIPS[part] == null) {
+			CLIPS[part] = new HulkbusterRepairClip("repair_" + FILES[part] + ".json");
 		}
-		return chest;
+		return CLIPS[part];
 	}
 
 	private HulkbusterRepairClip(String file) {
@@ -62,7 +69,12 @@ final class HulkbusterRepairClip {
 		}
 		length = o.get("len").getAsFloat();
 		o.getAsJsonObject("beats").entrySet().forEach(e -> beats.put(e.getKey(), e.getValue().getAsFloat()));
-		o.getAsJsonArray("seams").forEach(e -> seams.add(floats(e.getAsJsonArray(), 0, 4)));
+		o.getAsJsonArray("seams").forEach(e -> seams.add(floats(e.getAsJsonArray(), 0, 6)));
+		out = floats(o.getAsJsonArray("out"), 0, 3);
+		o.getAsJsonObject("drops").entrySet().forEach(e -> {
+			plates.add(e.getKey());
+			letGo.add(e.getValue().getAsJsonArray().get(1).getAsFloat());
+		});
 		for (JsonElement e : o.getAsJsonArray("bursts")) {
 			float[] b = floats(e.getAsJsonArray(), 0, 6);
 			bursts.add(new Burst(b[0], b[1], b[2], b[3], Math.round(b[4]), b[5] > 0f));
@@ -104,18 +116,18 @@ final class HulkbusterRepairClip {
 	float[] weld(float k) {
 		float all = 0f;
 		for (float[] s : seams) {
-			all += Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]);
+			all += Math.abs(s[3] - s[0]) + Math.abs(s[4] - s[1]);
 		}
 		float left = Math.min(1f, Math.max(0f, k)) * all;
 		for (float[] s : seams) {
-			float l = Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]);
+			float l = Math.abs(s[3] - s[0]) + Math.abs(s[4] - s[1]);
 			if (left <= l) {
-				return new float[] { s[0] + (s[2] - s[0]) * left / l, s[1] + (s[3] - s[1]) * left / l };
+				return new float[] { s[0] + (s[3] - s[0]) * left / l, s[1] + (s[4] - s[1]) * left / l, s[2] };
 			}
 			left -= l;
 		}
 		float[] s = seams.get(seams.size() - 1);
-		return new float[] { s[2], s[3] };
+		return new float[] { s[3], s[4], s[5] };
 	}
 
 	/** Every bone at {@code t} on a chest at {@code base}; null = not there. */

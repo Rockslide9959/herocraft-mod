@@ -4,62 +4,48 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.projecthero.mod.client.quirk.QuirkCameraFx;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterClip;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates;
 import com.projecthero.mod.ironman.hulkbuster2.HulkbusterSwap;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11 Hulkbuster V2: a wrecked part drops off the worn suit and Veronica's new one closes round the limb -- that part's own stretch
- * of the suit-up, played on the suit as it stands or walks (measured from the part it hangs on, so it moves with the body).
+ * v0.18.11 Hulkbuster V2: a wrecked part is changed on the worn suit by Veronica's repair pod ({@link HulkbusterRepairClip}). The chest and
+ * the helmet are mended where they are; a lost arm or leg drops off a closed joint and the pod plugs in a whole new one.
  *
- * <p>The wearer is never drawn while a part changes ({@link HulkbusterPose#hideWearer}). The chest and the helmet never come off.
+ * <p>The wearer is never drawn meanwhile ({@link HulkbusterPose#hideWearer}), whatever part it is and from whichever side (user's rule).
  */
 final class HulkbusterSwapView {
 	private static final Map<UUID, Seen> SEEN = new HashMap<>();
-	private static final float DROP_TICKS = 22f, BLEND = 8f;
+	/** From inside only the pod's arms and the plates in them come up into the bottom of the view; a new arm comes in beside it. */
+	private static final float LIFT = 2f, AHEAD = -4f, ARM_LIFT = 1f, ARM_AHEAD = -9f;
+	/** How far (degrees) the suit leans on the leg it still has. */
+	private static final float LEAN = 5f;
 
 	/** One swap as this client sees it. */
 	private static final class Seen {
 		long start;
 		double clock;
 		float heard;
-		/** The chest repair: where the wearer stood when each wrecked plate was let go (x, y, z, yaw). */
-		final double[][] fell = new double[HulkbusterRepairView.PLATES.length][];
-	}
-
-	/** What is played: the bones, what they hang on, the clip's stretch. */
-	private record Stretch(String bones, String anchor, float from, float to) {
-	}
-
-	private static final Stretch[] STRETCHES = new Stretch[HulkbusterPlates.COUNT];
-	static {
-		STRETCHES[HulkbusterPlates.HEAD] = new Stretch("head|helm_.*|visor", "torso", 155f, 197f);
-		STRETCHES[HulkbusterPlates.TORSO] = new Stretch("torso|chest_.|side_.|fl_back.*|collar_.*|belly|spine|reactor|belt_.", "hips", 12f, 117f);
-		STRETCHES[HulkbusterPlates.RARM] = new Stretch("(arm|fore|fist|upper|ring|fl_fore|fl_upper|pauld)_r|pod_r.*", "torso", 64f, 160f);
-		STRETCHES[HulkbusterPlates.LARM] = new Stretch("(arm|fore|fist|upper|ring|fl_fore|fl_upper|pauld)_l|pod_l.*", "torso", 73f, 164f);
-		STRETCHES[HulkbusterPlates.RLEG] = new Stretch(leg("r"), "hips", 7f, 62f);
-		STRETCHES[HulkbusterPlates.LLEG] = new Stretch(leg("l"), "hips", 12f, 64f);
+		/** Where the wearer stood when each wrecked plate or limb was let go (x, y, z, yaw). */
+		final double[][] fell = new double[8][];
 	}
 
 	private HulkbusterSwapView() {
-	}
-
-	private static String leg(String s) {
-		return "(thigh|shin|foot|toe|heel|sole|frame_s|frame_t|shinF|shinB|knee|thighF|thighB|gus|fl_shin|fl_thighA|fl_thighB)_" + s;
 	}
 
 	private static double age(Player p, HulkbusterSwap swap, float partial) {
@@ -67,60 +53,114 @@ final class HulkbusterSwapView {
 		return s != null && s.start == swap.start() ? s.clock + partial : p.level().getGameTime() + partial - swap.start();
 	}
 
-	/** The chest and the helmet are mended where they are. */
-	private static boolean staysOn(int part) {
-		return part == HulkbusterPlates.TORSO || part == HulkbusterPlates.HEAD;
+	private static float age(Player p, float partial) {
+		return (float) age(p, HulkbusterPlates.swap(p), partial);
 	}
 
-	/** Is the part off the worn suit's own picture now? */
-	static boolean off(Player p, HulkbusterSwap swap) {
-		return !staysOn(swap.part()) && age(p, swap, 0f) >= HulkbusterSwap.DROP;
+	/** The part the pod works on, or -1. */
+	static int mending(Player p) {
+		HulkbusterSwap swap = HulkbusterPlates.swap(p);
+		return swap.active() && HulkbusterPlates.wearing(p) ? swap.part() : -1;
+	}
+
+	static boolean arm(int part) {
+		return part == HulkbusterPlates.RARM || part == HulkbusterPlates.LARM;
+	}
+
+	static boolean leg(int part) {
+		return part == HulkbusterPlates.RLEG || part == HulkbusterPlates.LLEG;
 	}
 
 	/** First person: how far the hand of a changing arm is out of view, 0..1. */
 	static float handAway(Player p, boolean right, float partial) {
-		HulkbusterSwap swap = HulkbusterPlates.swap(p);
-		if (!swap.active() || swap.part() != (right ? HulkbusterPlates.RARM : HulkbusterPlates.LARM)) {
+		if (mending(p) != (right ? HulkbusterPlates.RARM : HulkbusterPlates.LARM)) {
 			return 0f;
 		}
-		double a = age(p, swap, partial);
-		return HulkbusterBuildView.ease((float) a, 0f, HulkbusterSwap.DROP) * (1f - HulkbusterBuildView.ease((float) a, HulkbusterSwap.TICKS - 9f, HulkbusterSwap.TICKS));
+		float a = age(p, partial);
+		return HulkbusterBuildView.ease(a, 0f, HulkbusterSwap.DROP) * (1f - HulkbusterBuildView.ease(a, HulkbusterSwap.TICKS - 9f, HulkbusterSwap.TICKS));
 	}
 
-	private static float clipTime(Stretch s, double age) {
-		float k = Mth.clamp((float) (age - HulkbusterSwap.DROP) / (HulkbusterSwap.TICKS - HulkbusterSwap.DROP), 0f, 1f);
-		return Mth.lerp(k, s.from, s.to);
+	/** From inside the helmet: how much of the view is dark while its visor is off and coming back, 0..1. */
+	static float blackout(Player p, float partial) {
+		if (mending(p) != HulkbusterPlates.HEAD) {
+			return 0f;
+		}
+		float t = age(p, partial);
+		float[] at = { 28f, 90f, 95f }, lasts = { 5f, 4f, 3f };
+		for (int i = 0; i < at.length; i++) {
+			float d = t - at[i];
+			if (d >= 0f && d < lasts[i]) {
+				return ((int) (d * 1.3f) % 2 == 0 ? 0.6f : 0.25f) * (1f - d / lasts[i] * 0.5f);
+			}
+		}
+		return 0f;
 	}
 
-	// ------------------------------------------------------------------ the chest: mended where it is
-
-	/** Is the repair pod at work on this player's chest? */
-	static boolean mending(Player p) {
-		HulkbusterSwap swap = HulkbusterPlates.swap(p);
-		return swap.active() && swap.part() == HulkbusterPlates.TORSO && HulkbusterPlates.wearing(p);
-	}
-
-	/** Has the mended chest its lights back? */
+	/** Has the mended part its lights back? */
 	static boolean lit(Player p) {
-		return age(p, HulkbusterPlates.swap(p), 0f) >= HulkbusterRepairClip.chest().beat("lit");
+		return age(p, 0f) >= HulkbusterRepairClip.of(mending(p)).beat("lit");
 	}
 
 	/** Degrees the suit rocks under the pod's arms. */
 	static float rock(Player p, float partial) {
-		return mending(p) ? HulkbusterRepairView.rock((float) age(p, HulkbusterPlates.swap(p), partial)) : 0f;
+		int part = mending(p);
+		return part < 0 ? 0f : HulkbusterRepairView.rock(part, age(p, partial));
 	}
 
-	static void mend(AbstractClientPlayer p, float partial, Matrix4f base, net.minecraft.client.renderer.MultiBufferSource buffers, int light, boolean inside) {
+	/** The whole suit leans on the leg it still has until the new one stamps down; {@code pose} stands on the ground, its right at +x. */
+	public static void lean(Player p, PoseStack pose, float partial) {
+		int part = mending(p);
+		if (!leg(part)) {
+			return;
+		}
+		float t = age(p, partial), k = HulkbusterBuildView.ease(t, 3f, 11f) * (1f - HulkbusterBuildView.ease(t, 58f, 61f)), side = part == HulkbusterPlates.RLEG ? 1f : -1f;
+		float foot = -side * 2f * 0.9375f / 16f;
+		pose.translate(foot, 0f, 0f);
+		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * LEAN * k));
+		pose.translate(-foot, 0f, 0f);
+	}
+
+	/** The pod, the wreck, the new plates or limb, on the worn suit; {@code pose} is the player model's. */
+	static void hang(AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> m, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+		int part = mending(p);
+		Matrix4f base = part(pose, m.body, PartPose.ZERO);
+		float t = age(p, partial);
+		Matrix4f turned = null;
+		if (part == HulkbusterPlates.HEAD) { // it looks where he looks until the pod hooks on, and again once it has gone
+			turned = part(pose, m.head, PartPose.ZERO).lerp(base, HulkbusterBuildView.ease(t, 4f, 17f) * (1f - HulkbusterBuildView.ease(t, 100f, 111f)));
+		} else if (part != HulkbusterPlates.TORSO) { // the pod holds it still; then it swings with his stride again
+			ModelPart limb = part == HulkbusterPlates.RARM ? m.rightArm : part == HulkbusterPlates.LARM ? m.leftArm : part == HulkbusterPlates.RLEG ? m.rightLeg : m.leftLeg;
+			turned = part(pose, limb, limb.getInitialPose()).lerp(base, HulkbusterBuildView.ease(t, 0f, 2.5f) * (1f - HulkbusterBuildView.ease(t, 63f, 74f)));
+		}
+		mend(p, part, t, base, turned, buffers, light, false);
+	}
+
+	/** The suit's own space (its skin's pixels, y up from the soles, facing -z) on a part of the model as it is posed now, at full size. */
+	private static Matrix4f part(PoseStack pose, ModelPart part, PartPose rest) {
+		float x = part.xScale, y = part.yScale, z = part.zScale; // the pilot's own head is drawn small inside the helmet
+		part.xScale = part.yScale = part.zScale = 1f;
+		pose.pushPose();
+		part.translateAndRotate(pose);
+		Matrix4f out = new Matrix4f(pose.last().pose()).translate(-rest.x / 16f, -rest.y / 16f, -rest.z / 16f).scale(1f / 16f, -1f / 16f, 1f / 16f).translate(0f, -24f, 0f);
+		pose.popPose();
+		part.xScale = x;
+		part.yScale = y;
+		part.zScale = z;
+		return out;
+	}
+
+	private static void mend(AbstractClientPlayer p, int part, float t, Matrix4f base, @Nullable Matrix4f turned, MultiBufferSource buffers, int light, boolean inside) {
 		Seen s = SEEN.get(p.getUUID());
 		Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-		Matrix4f[] fell = new Matrix4f[HulkbusterRepairView.PLATES.length];
+		HulkbusterRepairClip clip = HulkbusterRepairClip.of(part);
+		Matrix4f[] fell = new Matrix4f[clip.plates.size()];
 		for (int i = 0; s != null && i < fell.length; i++) {
 			double[] f = s.fell[i];
 			if (f != null) {
 				fell[i] = stood(new Matrix4f(), new Vec3(f[0], f[1], f[2]).subtract(cam), (float) f[3]);
 			}
 		}
-		HulkbusterRepairView.draw(p, (float) age(p, HulkbusterPlates.swap(p), partial), base, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell, inside);
+		HulkbusterRepairView.draw(clip, part, t, base, turned, HulkbusterPlateSkin.wrecked(), HulkbusterPlateSkin.fresh(), buffers, light, fell, inside);
 	}
 
 	/** The suit's own space for a wearer who stands at {@code at} (from the camera), facing {@code yaw}. */
@@ -128,9 +168,6 @@ final class HulkbusterSwapView {
 		return from.translate((float) at.x, (float) at.y, (float) at.z).rotateY((180f - yaw) * Mth.DEG_TO_RAD)
 				.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
 	}
-
-	/** From inside only the pod's arms and the plates in them come up into the bottom of the view. */
-	private static final float LIFT = 2f, AHEAD = -4f;
 
 	static void clear() {
 		SEEN.clear();
@@ -153,90 +190,31 @@ final class HulkbusterSwapView {
 		s.clock += 1.0;
 		double off = mc.level.getGameTime() - swap.start() - s.clock;
 		s.clock += Math.abs(off) > 20 ? off : off * 0.1;
-		if (swap.part() == HulkbusterPlates.TORSO) {
-			HulkbusterRepairView.sounds(p, s.heard, (float) s.clock);
-			s.heard = (float) s.clock;
-			for (int i = 0; i < s.fell.length; i++) {
-				if (s.fell[i] == null && s.clock >= HulkbusterRepairView.LET_GO[i]) {
-					s.fell[i] = new double[] { p.getX(), p.getY(), p.getZ(), p.yBodyRot };
-				}
-			}
-			return;
-		}
-		HulkbusterClip c = HulkbusterClip.get();
-		Stretch st = STRETCHES[swap.part()];
-		float t = clipTime(st, s.clock);
-		Vec3 at = HulkbusterPlates.at(p, swap.part());
-		if (s.heard == 0f && s.clock >= HulkbusterSwap.DROP) {
-			HulkbusterSounds.play(p, "arm_lock", at, false);
-		}
-		for (HulkbusterClip.Cue cue : c.cues) {
-			float when = HulkbusterSounds.start(cue, true);
-			if (when > Math.max(s.heard, st.from) && when <= t && c.bones.get(cue.bone()).name().matches(st.bones)) {
-				HulkbusterSounds.play(p, cue.slot(), at, true);
+		HulkbusterRepairClip clip = HulkbusterRepairClip.of(swap.part());
+		HulkbusterRepairView.sounds(p, swap.part(), s.heard, (float) s.clock);
+		s.heard = (float) s.clock;
+		for (int i = 0; i < clip.letGo.size(); i++) {
+			if (s.fell[i] == null && s.clock >= clip.letGo.get(i)) {
+				s.fell[i] = new double[] { p.getX(), p.getY(), p.getZ(), p.yBodyRot };
 			}
 		}
-		for (HulkbusterClip.Hit hit : c.hits) {
-			if (mc.player == p && hit.power() >= 0.5f && hit.at() > Math.max(s.heard, st.from) && hit.at() <= t
-					&& c.bones.get(hit.bone()).name().matches(st.bones)) {
-				QuirkCameraFx.shake(0.2f * hit.power(), 6);
-			}
-		}
-		s.heard = s.clock >= HulkbusterSwap.DROP ? Math.max(t, 0.01f) : 0f;
 	}
 
+	/** From the wearer's own eyes (everybody else sees {@link HulkbusterRepairLayer}). */
 	static void render(WorldRenderContext context, float partial) {
 		Minecraft mc = Minecraft.getInstance();
-		for (AbstractClientPlayer p : mc.level.players()) {
-			HulkbusterSwap swap = HulkbusterPlates.swap(p);
-			if (mending(p) && !p.isInvisible() && HulkbusterBuildRenderer.ownEyes(p)) {
-				Matrix4f base = stood(new Matrix4f(context.matrixStack().last().pose()), p.getPosition(partial).subtract(context.camera().getPosition()), p.getViewYRot(partial))
-						.translate(0f, LIFT, AHEAD);
-				mend(p, partial, base, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), true);
-				continue;
-			}
-			if (!swap.active() || !HulkbusterPlates.wearing(p) || p.isInvisible() || staysOn(swap.part()) || HulkbusterBuildRenderer.ownEyes(p)) {
-				continue;
-			}
-			Vec3 at = p.getPosition(partial).subtract(context.camera().getPosition());
-			PoseStack pose = context.matrixStack();
-			pose.pushPose();
-			pose.translate(at.x, at.y, at.z);
-			pose.mulPose(new Quaternionf().rotationY((180f - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot)) * Mth.DEG_TO_RAD));
-			pose.scale(-HulkbusterClip.UNIT, HulkbusterClip.UNIT, HulkbusterClip.UNIT);
-			draw(p, swap, partial, pose, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial));
-			pose.popPose();
+		AbstractClientPlayer p = mc.player;
+		int part = p == null ? -1 : mending(p);
+		if (part < 0 || part == HulkbusterPlates.HEAD || p.isInvisible() || !HulkbusterBuildRenderer.ownEyes(p)) {
+			return; // the helmet's pod is behind and above him: only the visor blinks
 		}
+		float t = age(p, partial), down = HulkbusterBuildView.ease(t, 61f, 72f);
+		Matrix4f base = stood(new Matrix4f(context.matrixStack().last().pose()), p.getPosition(partial).subtract(context.camera().getPosition()), p.getViewYRot(partial));
+		if (arm(part)) {
+			base.translate(0f, Mth.lerp(down, ARM_LIFT, -9f), Mth.lerp(down, ARM_AHEAD, -3f));
+		} else if (!leg(part)) {
+			base.translate(0f, LIFT, AHEAD);
+		}
+		mend(p, part, t, base, null, context.consumers(), mc.getEntityRenderDispatcher().getPackedLightCoords(p, partial), true);
 	}
-
-	private static void draw(AbstractClientPlayer p, HulkbusterSwap swap, float partial, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
-		HulkbusterClip c = HulkbusterClip.get();
-		Stretch st = STRETCHES[swap.part()];
-		float age = (float) age(p, swap, partial);
-		if (age < HulkbusterSwap.DROP) {
-			return;
-		}
-		float fall = age - HulkbusterSwap.DROP;
-		Matrix4f base = new Matrix4f(pose.last().pose());
-		if (fall < DROP_TICKS) { // the old one: lets go, swings out and drops
-			HulkbusterClip.Frame shut = c.play(c.track(true, false), c.length, null);
-			float side = swap.part() == HulkbusterPlates.RARM || swap.part() == HulkbusterPlates.RLEG ? -1f : 1f;
-			float[] mid = c.bones.get(c.bone(st.bones.startsWith("(arm") ? side < 0 ? "arm_r" : "arm_l" : st.bones.startsWith("(") ? side < 0 ? "shin_r" : "shin_l"
-					: swap.part() == HulkbusterPlates.HEAD ? "head" : "belly")).pivot();
-			boolean front = swap.part() == HulkbusterPlates.HEAD || swap.part() == HulkbusterPlates.TORSO;
-			float y = Math.max(-mid[1] + 2f, -0.105f * fall * fall);
-			Matrix4f gone = new Matrix4f(base).translate(front ? 0f : side * fall * 0.35f, y, front ? -fall * 0.6f : 0f)
-					.translate(mid[0], mid[1], mid[2]).rotateZ(front ? 0f : side * fall * 0.05f).rotateX(front ? -fall * 0.06f : fall * 0.02f)
-					.translate(-mid[0], -mid[1], -mid[2]);
-			HulkbusterBuildRenderer.pieces(c, shut, st.bones, gone, HulkbusterPlateSkin.wrecked(), null, 0f, buffers, light);
-		}
-		float t = clipTime(st, age);
-		HulkbusterClip.Frame f = c.play(c.track(true, false), t, null);
-		// from the joint it hangs on: the suit's own body stands where the clip's would
-		Matrix4f hung = new Matrix4f(base).mul(HulkbusterBuildRenderer.matrix(f.bones[c.bone(st.anchor)]).invert());
-		float blend = Mth.clamp((age - HulkbusterSwap.TICKS + BLEND) / BLEND, 0f, 1f);
-		java.util.Arrays.fill(f.lights, blend);
-		HulkbusterBuildRenderer.pieces(c, f, st.bones, hung, null, base, blend, buffers, light);
-	}
-
 }

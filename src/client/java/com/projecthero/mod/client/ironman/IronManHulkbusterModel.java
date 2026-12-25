@@ -68,6 +68,12 @@ public class IronManHulkbusterModel<T extends GeoAnimatable> extends GeoModel<T>
 			yawDeg = Mth.clamp(Mth.wrapDegrees(headYaw - body), -HEAD_YAW_LIMIT, HEAD_YAW_LIMIT);
 			pitchDeg = Mth.clamp(Mth.wrapDegrees(Mth.lerp(pt, le.xRotO, le.getXRot())), -HEAD_PITCH_LIMIT, HEAD_PITCH_LIMIT);
 		}
+		if (yawDeg != 0f || pitchDeg != 0f) { // v0.18.11: held still while the repair pod works on the helmet
+			float free = 1f - com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.holdsHead(
+					com.projecthero.mod.client.ironman.hulkbuster1.RepairRig.on(state.getData(DataTickets.ENTITY), state.getPartialTick()));
+			yawDeg *= free;
+			pitchDeg *= free;
+		}
 		final float yawRad = -yawDeg * Mth.DEG_TO_RAD, pitchRad = -pitchDeg * Mth.DEG_TO_RAD; // GeckoLib's sign (data is negated)
 		getBone("head").ifPresent(head -> {
 			head.setRotX(pitchRad); // same sign as the Hulk model

@@ -59,6 +59,8 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 	private int[] partTiers;
 	private int visible = HulkbusterPartRender.ALL;
 	private final org.joml.Matrix4f origin = new org.joml.Matrix4f();
+	/** v0.18.11: the chest as drawn, for the sockets of lost limbs. */
+	private org.joml.Matrix4f chestAt;
 
 	@Override
 	public int[] partTiers() {
@@ -74,7 +76,17 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 	public void render(IronManSentryEntity entity, float entityYaw, float partialTick, com.mojang.blaze3d.vertex.PoseStack poseStack,
 			net.minecraft.client.renderer.MultiBufferSource bufferSource, int packedLight) {
 		origin.set(poseStack.last().pose());
+		chestAt = null;
 		super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+		if (chestAt != null) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.sockets(chestAt, com.projecthero.mod.ironman.HulkbusterParts.missingPieces(entity.stack(1)),
+					bufferSource, packedLight, entity.tickCount + partialTick, held(entity));
+		}
+	}
+
+	/** 1 = its hip jet holds it up on one leg (not the HUD doll, not a wreck). */
+	private static float held(IronManSentryEntity s) {
+		return s.wrecked() || HulkbusterDisplay.poweredDoll(s) ? 0f : 1f;
 	}
 
 	/** v0.16.7 (user) Veronica: where each part is (the Replacement Pod's plates fly there, sparks / smoke). */
@@ -83,6 +95,9 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 			software.bernie.geckolib.cache.object.GeoBone bone, net.minecraft.client.renderer.RenderType renderType,
 			net.minecraft.client.renderer.MultiBufferSource bufferSource, com.mojang.blaze3d.vertex.VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, int colour) {
+		if (!isReRender && "chest".equals(bone.getName())) {
+			chestAt = IronManHulkbusterRenderer.boneAt(poseStack, bone);
+		}
 		if (!isReRender && currentEntity != null) {
 			int part = HulkbusterLocators.partSlotOf(bone);
 			if (part >= 0) {
@@ -130,6 +145,10 @@ public class IronManHulkbusterSentryRenderer extends GeoReplacedEntityRenderer<I
 			float partialTick, float nativeScale) {
 		float yaw = currentEntity == null ? rotationYaw : currentEntity.getViewYRot(partialTick);
 		super.applyRotations(animatable, poseStack, ageInTicks, yaw, partialTick, nativeScale);
+		if (currentEntity != null) {
+			com.projecthero.mod.client.ironman.hulkbuster1.HulkbusterSocket.lean(poseStack,
+					com.projecthero.mod.ironman.HulkbusterParts.missingPieces(currentEntity.stack(1)), held(currentEntity));
+		}
 	}
 
 	/** The sentry's animatable (one singleton, keyed per entity by GeckoLib). */

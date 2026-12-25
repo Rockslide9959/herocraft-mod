@@ -4,7 +4,7 @@ package com.projecthero.mod.client;
 
 import java.util.Arrays;
 
-import com.projecthero.mod.ironman.IronManItems;
+import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.crate.HulkbusterCrate;
 

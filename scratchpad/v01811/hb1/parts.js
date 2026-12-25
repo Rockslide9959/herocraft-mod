@@ -78,4 +78,4 @@ R.paint((c, f, s, t, p, q) => { const h = L.hash3(Math.round(p[0] * 2) + 99, Mat
 const RF = {}; const RN = N; for (const b of R.bones) RF[b.name] = b.cubes.flatMap(c => L.FACES.map(f => { const r = c.uv[f]; return { p: [[0, 1], [1, 1], [1, 0], [0, 0]].map(([s, t]) => fp(c, f, s, t)), n: RN[f], uv: [[0, 1], [1, 1], [1, 0], [0, 0]].map(([s, t]) => [r.u + s * r.w, r.v + t * r.h]), M: R, l: 'pod', metal: 0.7 }; }));
 // ---- the pilot, 1.8 blocks, by parts
 const PER = SC.person(), PF = {}; for (const b of PER.bones) PF[b.name] = b.cubes.flatMap(c => L.FACES.map(f => { const r = c.uv[f]; return { p: [[0, 1], [1, 1], [1, 0], [0, 0]].map(([s, t]) => fp(c, f, s, t).map(v => v * 0.9375)), n: N[f], uv: [[0, 1], [1, 1], [1, 0], [0, 0]].map(([s, t]) => [r.u + s * r.w, r.v + t * r.h]), M: PER, l: 'one', metal: 0 }; }));
-module.exports = { L, P, whole, bones, RF, PF, HB };
+module.exports = { L, P, whole, bones, RF, PF, HB, slab };

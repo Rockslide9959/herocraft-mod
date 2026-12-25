@@ -470,6 +470,45 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** Fabric tells of a log-out on the network's thread: nothing may be handed over there (it was how a fifth piece came about). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aLogoutHandsThePiecesOverOnceOnTheServerThread(GameTestHelper h) throws Exception {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_vii", 1, 6, 900f, 4);
+		IronManSuitCall.execute(p, "mark_vii", IronManSuitListPayload.SOURCE_PLATFORM);
+		h.assertTrue(MicroRepeaterCall.active(p), "the call runs");
+		Thread net = new Thread(() -> MicroRepeaterCall.loggedOut(h.getLevel().getServer(), p));
+		net.start();
+		net.join(5000);
+		h.assertTrue(MicroRepeaterCall.active(p) && !wearingAll(p, "mark_vii"), "nothing moves off the server thread");
+		h.assertTrue(pieces(h, p, "mark_vii", be) == 4, "four pieces, still on their way");
+		// saved like this and back again: JOIN puts them on, once
+		net.minecraft.nbt.CompoundTag saved = p.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+		ServerPlayer back = tony(h, 3, 3);
+		back.load(saved);
+		h.assertTrue(MicroRepeaterCall.inFlight(back).stream().filter(s -> !s.isEmpty()).count() == 4, "the pieces are saved on the player");
+		MicroRepeaterCall.finishNow(back);
+		MicroRepeaterCall.finishNow(back);
+		h.assertTrue(wearingAll(back, "mark_vii") && pieces(h, back, "mark_vii", be) == 4, "back with exactly four pieces");
+		h.assertTrue(back.getInventory().items.stream().noneMatch(s -> s.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem), "none in the pack");
+		MicroRepeaterCall.finishNow(p);
+		h.succeed();
+	}
+
+	/** The item reaches a client after the call's state, or before it: at no moment do neither the parts nor the armour show. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thePartsAreDrawnUntilTheWornPieceShows(GameTestHelper h) {
+		h.assertFalse(MicroRepeaterSchedule.takenOver(false, true, false, 0, 1f), "item first: the parts go on until the call says worn");
+		h.assertFalse(MicroRepeaterSchedule.takenOver(true, false, false, 0, 0f), "state first: the item isn't here yet");
+		h.assertFalse(MicroRepeaterSchedule.takenOver(true, false, false, 20, 0f), "...even a second late");
+		h.assertFalse(MicroRepeaterSchedule.takenOver(true, true, true, 1, 0f), "here, but not drawn yet");
+		h.assertTrue(MicroRepeaterSchedule.takenOver(true, true, true, 4, 1f), "drawn whole: the armour has it");
+		h.assertTrue(MicroRepeaterSchedule.takenOver(true, false, true, 10, 0f), "taken off again: no ghost parts");
+		h.assertTrue(MicroRepeaterSchedule.takenOver(true, false, false, MicroRepeaterSchedule.ITEM_LATE + 1, 0f), "never came: no ghost parts");
+		h.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
 	public void deathMidCallSendsTheSuitBackToItsPlatform(GameTestHelper h) {
 		ServerPlayer p = tony(h, 1, 1);
