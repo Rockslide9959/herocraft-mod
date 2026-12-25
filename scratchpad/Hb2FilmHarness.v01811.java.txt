@@ -509,6 +509,28 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		};
 	}
 
+	/** "gui:x": the suit's own page (I key, also its Guidebook section), top to bottom. */
+	private static int gui(Minecraft mc, int t) {
+		at(t, () -> {
+			suit = "hulkbuster_2";
+			view(mc, "fp");
+			mobs(mc, false);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 30, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitInfoScreen()));
+		for (int i = 0; i < 8; i++) {
+			float k = i / 7f;
+			int n = i;
+			at(t + 40 + i * 6, () -> ((com.projecthero.mod.client.gui.IronManSuitInfoScreen) mc.screen).scrollFraction(k));
+			at(t + 43 + i * 6, () -> shot(mc, "page" + n));
+		}
+		at(t + 95, () -> mc.setScreen(null));
+		return t + 100;
+	}
+
 	/** "look/plain|glint|invis|many|mark_8|bare:view": a still picture and what a frame costs (nothing is filmed meanwhile). */
 	private static int look(Minecraft mc, int t, String scene, String v) {
 		String how = scene.substring(5);
@@ -713,8 +735,8 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		view(mc, v);
 		if (!v.equals("fp")) {
 			follow = () -> {
-				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("behind") ? 20 : 145);
-				Vec3 look = b(0, 1.9, 0);
+				double a = Math.toRadians(v.equals("side") ? 90 : v.equals("left") ? 215 : v.equals("behind") ? 20 : 145);
+				Vec3 look = v.equals("air") ? mc.player.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.9, 0) : b(0, 1.9, 0); // air: goes with the suit
 				return new Vec3[] { look.add(Math.sin(a) * dist, 0.9, Math.cos(a) * dist), look };
 			};
 		}
@@ -726,7 +748,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String s : scene.substring(scene.indexOf('/') + 1).split("/")) {
 			int part = Integer.parseInt(s);
 			at(t, () -> {
-				round(mc, v, v.equals("ahead") ? 8.0 : 7.5);
+				round(mc, v, v.equals("ahead") || v.equals("left") ? 8.0 : 7.5);
 				mobs(mc, false);
 				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part <= 1 ? 12f : 5f;
 				server(mc, p -> {
@@ -756,9 +778,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				at(t + 170, () -> press(mc, GLFW.GLFW_KEY_W, false));
 			}
 			if (how.equals("fly")) {
-				at(t + 58, () -> server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true)));
-				at(t + 60, () -> press(mc, GLFW.GLFW_KEY_SPACE, true));
-				at(t + 78, () -> press(mc, GLFW.GLFW_KEY_SPACE, false));
+				at(t + 14, () -> server(mc, p -> { // film with "air": the other cameras stay on the ground
+					p.connection.teleport(p.getX(), p.getY() + 14, p.getZ(), 180f, 0f);
+					com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
+				}));
+				at(t + 79, () -> press(mc, GLFW.GLFW_KEY_SPACE, true)); // (Shift+V sinks it)
+				at(t + 100, () -> press(mc, GLFW.GLFW_KEY_SPACE, false));
 				at(t + 110, () -> press(mc, GLFW.GLFW_KEY_W, true));
 				at(t + 160, () -> press(mc, GLFW.GLFW_KEY_W, false));
 			}
@@ -925,7 +950,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {

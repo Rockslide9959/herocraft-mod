@@ -111,6 +111,13 @@ public final class HulkbusterBuildView {
 				helper.register(new HulkbusterRepairLayer(players));
 			}
 		});
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g, delta) -> { // the visor goes dark for a moment while it is changed
+			Minecraft mc = Minecraft.getInstance();
+			float dark = mc.player == null || !mc.options.getCameraType().isFirstPerson() ? 0f : HulkbusterSwapView.blackout(mc.player, delta.getGameTimeDeltaPartialTick(false));
+			if (dark > 0f) {
+				g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int) (dark * 255f) << 24 | 0x05080C);
+			}
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
 	}
 

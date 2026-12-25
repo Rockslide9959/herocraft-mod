@@ -173,8 +173,8 @@ public final class HulkbusterPlateSkin {
 	private static int[] tiers(@Nullable Entity wearer, @Nullable ItemStack piece, float fraction) {
 		if (wearer instanceof Player p && HulkbusterPlates.wearing(p)) {
 			HulkbusterSwap swap = HulkbusterPlates.swap(p);
-			int[] t = tiers(HulkbusterPlates.of(p), swap.active() && HulkbusterSwapView.off(p, swap) ? swap.part() : -1);
-			if (HulkbusterSwapView.mending(p)) {
+			int[] t = tiers(HulkbusterPlates.of(p), swap.active() && swap.part() != HulkbusterPlates.TORSO ? swap.part() : -1);
+			if (HulkbusterSwapView.mending(p) == HulkbusterPlates.TORSO) {
 				t[HulkbusterPlates.TORSO] = OPEN + (HulkbusterSwapView.lit(p) ? IronManDamageTiers.tier(HulkbusterPlates.SPARE) : IronManDamageTiers.MAX_TIER);
 			}
 			return t;
