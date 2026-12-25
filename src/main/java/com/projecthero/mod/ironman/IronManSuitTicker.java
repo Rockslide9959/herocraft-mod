@@ -315,7 +315,7 @@ public final class IronManSuitTicker {
 		if (s.barrierHeld) {
 			IronManAbilities.stopBarrier(player, suit, false);
 		}
-		if (IronManFlight.isFlying(player)) {
+		if (com.projecthero.mod.ironman.entity.LentFlight.suitId(player) == null && IronManFlight.isFlying(player)) {
 			IronManFlight.setFlying(player, false);
 		}
 		// "changes 15": end a Mark 1 flight burst cleanly (clears the synced timer + starts its 13 s cd)

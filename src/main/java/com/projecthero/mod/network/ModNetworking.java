@@ -183,7 +183,8 @@ public final class ModNetworking {
 				// "changes 22": the same gesture drives bare Repulsor boots when there is no suit to fly.
 				// The suit path gets first refusal; RepulsorBoots.toggle no-ops unless the boots are on.
 				case TOGGLE_FLIGHT -> {
-					if (!com.projecthero.mod.ironman.RepulsorBoots.worn(context.player())
+					if (com.projecthero.mod.ironman.entity.LentFlight.suitId(context.player()) != null
+							|| !com.projecthero.mod.ironman.RepulsorBoots.worn(context.player())
 							&& !com.projecthero.mod.ironman.RepulsorBoots.isFlying(context.player())) {
 						com.projecthero.mod.ironman.IronManFlight.toggle(context.player());
 					} else {

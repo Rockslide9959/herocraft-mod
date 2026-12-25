@@ -22,6 +22,9 @@ public final class IronManFlight {
 
 	/** Called on the double-tap-jump request. Validates suit + power + energy before taking off. */
 	public static void toggle(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.entity.LentFlight.toggle(player)) {
+			return; // v0.18.11: in a squad mate's suit
+		}
 		if (isFlying(player)) {
 			// landing early cancels a Mark 1 timed burst too -- and puts it on its 13 s cooldown
 			com.projecthero.mod.ironman.ability.IronManAbilities.endTimedFlight(player, IronManArmor.wornSuitId(player));
@@ -99,6 +102,10 @@ public final class IronManFlight {
 		if (!isFlying(player)) {
 			return;
 		}
+		if (com.projecthero.mod.ironman.entity.LentFlight.suitId(player) != null) {
+			setFlying(player, false); // v0.18.11: a lent suit only lands, no slam
+			return;
+		}
 		IronManLandingSlam.onLanded(player); // v0.14.27: flew into the ground hard -> slam the area
 		String suitId = IronManArmor.wornSuitId(player);
 		if (suitId != null) {
@@ -109,7 +116,7 @@ public final class IronManFlight {
 
 	/** Per-tick while flying: drain energy and end conditions (the thruster FX are client-side since v0.14.21). */
 	public static void tick(ServerPlayer player) {
-		if (!isFlying(player)) {
+		if (!isFlying(player) || com.projecthero.mod.ironman.entity.LentFlight.suitId(player) != null) { // v0.18.11: a lent suit flies itself (LentFlight)
 			return;
 		}
 		if (player.getAbilities().instabuild) {

@@ -273,6 +273,7 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		com.projecthero.mod.client.render.IronManEntityRenderers.initialize();
 		com.projecthero.mod.client.ironman.IronManDroneClient.initialize(); // v0.14.29 agent E: Remote Pilot
 		com.projecthero.mod.client.ironman.IronManSentryClient.initialize(); // v0.15.9: Sentry Mode
+		com.projecthero.mod.client.ironman.WolfArmorClient.initialize(); // v0.18.11: a suit on a dog
 		com.projecthero.mod.client.sorter.StarkSorterClient.initialize(); // v0.14.16: Sorting Station screen + Sorter Bot renderer
 		com.projecthero.mod.client.city.CityClient.initialize(); // v0.16.2 City part B: the Safe Deposit screen
 		com.projecthero.mod.client.render.RaidEntityRenderers.initialize();
@@ -1738,6 +1739,16 @@ public class ProjectHeroModClient implements ClientModInitializer {
 		ticksSinceJumpPress = 0;
 
 		if (!doubleTap) {
+			return;
+		}
+
+		// v0.18.11: in a squad mate's Iron Man suit the double tap is that suit's, whatever power they have (the server checks)
+		if (com.projecthero.mod.ironman.entity.LentFlight.suitId(player) != null) {
+			ticksSinceJumpPress = Integer.MAX_VALUE;
+			if (!player.onGround()) {
+				ClientPlayNetworking.send(new com.projecthero.mod.network.IronManActionPayload(
+						com.projecthero.mod.network.IronManActionPayload.Action.TOGGLE_FLIGHT));
+			}
 			return;
 		}
 

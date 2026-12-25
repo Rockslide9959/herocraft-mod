@@ -31,6 +31,25 @@ final class EraThreeTestKit {
 	private EraThreeTestKit() {
 	}
 
+	private record Later(long due, Runnable run) {
+	}
+
+	private static final java.util.Map<GameTestHelper, java.util.List<Later>> LATER = new java.util.WeakHashMap<>();
+
+	/** {@code runAfterDelay} that may be called from another delayed step (vanilla's breaks there); the test calls {@link #pump} every tick. */
+	static void later(GameTestHelper h, int ticks, Runnable run) {
+		LATER.computeIfAbsent(h, k -> new java.util.ArrayList<>()).add(new Later(h.getTick() + ticks, run));
+	}
+
+	static void pump(GameTestHelper h) {
+		for (Later l : java.util.List.copyOf(LATER.getOrDefault(h, java.util.List.of()))) {
+			if (h.getTick() >= l.due) {
+				LATER.get(h).remove(l);
+				l.run.run();
+			}
+		}
+	}
+
 	/** Tony Stark on a stone floor (y 1), looking south from (3, 2, 1). */
 	static ServerPlayer tony(GameTestHelper h) {
 		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);

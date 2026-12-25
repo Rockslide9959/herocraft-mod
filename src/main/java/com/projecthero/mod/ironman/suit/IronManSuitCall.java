@@ -165,7 +165,9 @@ public final class IronManSuitCall {
 				|| com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.unsuitedC(player) || unsuitedC(player)) {
 			return;
 		}
-		EraThreeCall.explain(player);
+		if (player.isShiftKeyDown() || !com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) { // v0.18.11: home from whoever has it
+			EraThreeCall.explain(player);
+		}
 	}
 
 	/** The suit parked last, when it is a Mk VI-IX sentry near enough to come back by itself; null when an Era III suit was parked later. */
@@ -1121,6 +1123,9 @@ public final class IronManSuitCall {
 			EraThreeCall.key(player, true); // v0.18.11: parked, but nothing the repeaters can bring (the Hulkbuster V2): Veronica does
 			EraThreeCall.key(player, false);
 			return true;
+		}
+		if (com.projecthero.mod.ironman.entity.SentryLend.fetch(player)) {
+			return true; // v0.18.11: only one on a squad mate or a dog
 		}
 		if (autoEquipInventorySuit(player)) {
 			return true;

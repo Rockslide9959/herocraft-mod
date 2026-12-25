@@ -231,7 +231,7 @@ public final class IronManFlightPose {
 		a.kind = kind;
 		if (a.flying) {
 			a.shownKind = kind;
-			a.suitId = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
+			a.suitId = com.projecthero.mod.ironman.entity.LentFlight.flownSuit(player);
 		}
 		// v0.17.7 (all suits): the Mk I / Mk II air moves fly with the shared flight look
 		boolean air = !a.flying && airMove(player, a, now);
@@ -240,7 +240,7 @@ public final class IronManFlightPose {
 				a.flightStart = a.hopStart; // the launch envelope (arms driven down, full blast) from the hop
 			}
 			a.shownKind = Kind.SUIT;
-			a.suitId = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
+			a.suitId = com.projecthero.mod.ironman.entity.LentFlight.flownSuit(player);
 		}
 		a.airMove = air;
 		// v0.16.7 (user): the sprint-flight boost burst -- sprinting in the air after flying along without it
@@ -327,7 +327,7 @@ public final class IronManFlightPose {
 	 * {@code MK2_GLIDE}, until it lands. Sets {@link Anim#airBurn} and, on a new launch, {@link Anim#flightStart}.
 	 */
 	private static boolean airMove(Player player, Anim a, long now) {
-		String suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece ? piece.suitId() : null;
+		String suit = com.projecthero.mod.ironman.entity.LentFlight.flownSuit(player);
 		IronManAbilityPose.Play play = suit == null ? null : IronManAbilityPose.current(player);
 		if ("mark_1".equals(suit)) {
 			if (play != null && play.anim() == com.projecthero.mod.ironman.IronManAbilityFx.COMIC_LAUNCH && play.start() != a.hopPlay) {
@@ -432,8 +432,7 @@ public final class IronManFlightPose {
 
 	public static Kind kindOf(Player player) {
 		if (player.getAttachedOrElse(ModAttachments.IRON_MAN_FLYING, false)) {
-			IronManSuit suit = player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof IronManArmorItem piece
-					? IronManSuits.byId(piece.suitId()) : null;
+			IronManSuit suit = IronManSuits.byId(java.util.Objects.requireNonNullElse(com.projecthero.mod.ironman.entity.LentFlight.flownSuit(player), ""));
 			return suit != null && suit.noFlightLean() ? Kind.MARK_ONE : Kind.SUIT;
 		}
 		if (player.getAttachedOrElse(ModAttachments.REPULSOR_BOOTS_FLYING, false)) {

@@ -153,7 +153,7 @@ public final class MicroRepeaterPose {
 		if (player.level() == null) {
 			return false;
 		}
-		MicroRepeaterCall.State st = MicroRepeaterCall.state(player);
+		MicroRepeaterCall.State st = MicroRepeaterCall.shown(player);
 		Track tr = TRACKS.get(player.getId());
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
 		long now = player.level().getGameTime();
@@ -882,7 +882,7 @@ public final class MicroRepeaterPose {
 	/** Your own call: a small camera kick when a heavy part lands (scaled by the vanilla Distortion Effects slider). */
 	static void tickShake(Player self) {
 		Track tr = TRACKS.get(self.getId());
-		MicroRepeaterCall.State st = MicroRepeaterCall.state(self);
+		MicroRepeaterCall.State st = MicroRepeaterCall.shown(self);
 		if (tr == null || st == null || tr.timing == null || self.level() == null) {
 			return;
 		}
