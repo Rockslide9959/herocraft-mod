@@ -267,8 +267,8 @@ public class IronManEquipMeleeV0177GameTests implements FabricGameTest {
 	public void everySuitHasTheUsersMeleeNumbers(GameTestHelper h) {
 		// id -> display: mark_1 Mk I, mark_1_v2 Mk II, mark_iii Mk III, mark_4 Mk IV, mark_v Mk V, mark_2 Mk VI Suitcase,
 		// mark_6 Mk VII Centurion, mark_vii Mk VIII Space, mark_9 Mk IX Inferno, mark_8 the Hulkbuster ("Mark 10")
-		String[] ids = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15" };
-		float[] melee = { 6, 6, 7, 6, 6, 8, 9, 7, 7, 24, 9, 9, 9, 9 }; // v0.18.11: + the Mk XI Sentinel // v0.17.7 (user): the Hulkbuster is S tier (melee 21-28)
+		String[] ids = { "mark_1", "mark_1_v2", "mark_iii", "mark_4", "mark_v", "mark_2", "mark_6", "mark_vii", "mark_9", "mark_8", "mark_11", "mark_12", "mark_14", "mark_15", "hulkbuster_2" };
+		float[] melee = { 6, 6, 7, 6, 6, 8, 9, 7, 7, 24, 9, 9, 9, 9, 26 }; // v0.18.11: + the Mk XI Sentinel // v0.17.7 (user): the Hulkbuster is S tier (melee 21-28)
 		h.assertTrue(IronManSuits.all().size() == ids.length, "ten suits, the Hulkbuster the tenth");
 		for (int i = 0; i < ids.length; i++) {
 			h.assertTrue(IronManSuits.byId(ids[i]).strengthBonus() == melee[i], ids[i] + " melee " + melee[i]);

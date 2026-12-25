@@ -194,8 +194,13 @@ public final class EraThreeCall {
 	}
 
 	private static boolean canCatch(ServerPlayer p, Parked s) {
-		return s.sentry() != null && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
+		return s.sentry() != null && !heavy(s.suitId()) && refusal(s.sentry(), s.distance()) == null && flatDistance(p, s) <= EraThree.CALL_NEAR
 				&& com.projecthero.mod.ironman.entity.SentryCatch.inTime(p, s.distance());
+	}
+
+	/** The Hulkbuster V2 fits through no door: Veronica brings it ({@code hulkbuster2.HulkbusterCall}), it never flies here itself. */
+	private static boolean heavy(String suitId) {
+		return EraThree.HULKBUSTER.equals(suitId);
 	}
 
 	private static double flatDistance(ServerPlayer p, Parked s) {
@@ -276,6 +281,12 @@ public final class EraThreeCall {
 			String why = refusal(s.sentry(), s.distance());
 			if (why != null) {
 				sayRefusal(p, why, s.suitId(), s.distance());
+				return;
+			}
+			if (heavy(s.suitId())) {
+				ticket(p.serverLevel(), s.pos());
+				TRIPS.put(p.getUUID(), new Trip(s.id(), s.suitId(), s.pos(), s.distance(), p.level().getGameTime()));
+				say(p, ChatFormatting.AQUA, "coming_far", name(s.suitId()));
 				return;
 			}
 			if (com.projecthero.mod.ironman.suit.flight.SuitFlight.sealedInWhole(p, s.sentry().position())) {
@@ -388,6 +399,11 @@ public final class EraThreeCall {
 			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
 				TRIPS.remove(p.getUUID());
 				sayRefusal(p, why == null ? "lost" : why, t.suitId(), t.distance());
+			} else if (heavy(t.suitId())) {
+				if (waited >= com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.ticks(p, t.distance())) {
+					TRIPS.remove(p.getUUID());
+					com.projecthero.mod.ironman.hulkbuster2.HulkbusterCall.arrive(p, s, EraThree.callCost(t.distance()));
+				}
 			} else {
 				TRIPS.remove(p.getUUID());
 				call(p, new Parked(s, s.getUUID(), t.suitId(), s.blockPosition(), t.distance())); // it is here: off it goes

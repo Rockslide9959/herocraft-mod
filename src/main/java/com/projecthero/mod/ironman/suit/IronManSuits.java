@@ -313,6 +313,8 @@ public final class IronManSuits {
 				own.stealth(); // silent steps, jets and landings; sculk hears nothing
 			} else if (EraThree.STARBOUND.equals(id)) {
 				own.hazardImmune(); // vacuum cold and re-entry heat
+			} else if (EraThree.HULKBUSTER.equals(id)) {
+				own.scale(EraThree.HULKBUSTER_SCALE).noFlightLean();
 			}
 			register(own
 					.tech(d.tech(), d.mark())
@@ -324,7 +326,7 @@ public final class IronManSuits {
 					.waterBreathing()
 					.targeting()
 					.coloredGlow()
-					.flight(1.7f, 0.14f)
+					.flight(EraThree.HULKBUSTER.equals(id) ? 1.1f : 1.7f, EraThree.HULKBUSTER.equals(id) ? 0.07f : 0.14f)
 					.flightSpeeds(FlightSpeeds.ironMan(id))
 					.repulsorTap(com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(id).repulsor(), 0f, 10)
 					.unibeam(30.0f)

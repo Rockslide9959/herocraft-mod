@@ -1,0 +1,5 @@
+// for scratchpad/capes/live.sh only: a client whose classes can be swapped while it runs, and its classpath on file for javac
+allprojects { afterEvaluate { tasks.matching { it.name == 'runClient' }.configureEach { t ->
+	t.jvmArgs '-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5017'
+	t.doFirst { file('run/live.cp').text = t.classpath.files.join(File.pathSeparator) }
+} } }

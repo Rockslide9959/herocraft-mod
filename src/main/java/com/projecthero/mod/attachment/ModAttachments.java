@@ -261,6 +261,11 @@ public final class ModAttachments {
 			builder -> builder.initializer(() -> false)
 					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11 Hulkbuster V2: its running suit-up / suit-down, synced to every viewer, never persisted (a log-out just leaves the suit worn). */
+	public static final AttachmentType<com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild> HULKBUSTER_2_BUILD =
+			AttachmentRegistry.create(ProjectHeroMod.id("hulkbuster_2_build"),
+					builder -> builder.syncWith(com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
 	/** v0.14.21: the Iron Man suit-up / suit-down animation clocks, synced to every viewer, never persisted. */
 	public static final AttachmentType<com.projecthero.mod.ironman.suit.IronManSuitFx> IRON_MAN_SUIT_FX =
 			AttachmentRegistry.create(ProjectHeroMod.id("iron_man_suit_fx"),

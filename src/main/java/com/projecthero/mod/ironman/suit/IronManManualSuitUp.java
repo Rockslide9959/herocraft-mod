@@ -8,6 +8,7 @@ import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity;
@@ -1014,7 +1015,7 @@ public final class IronManManualSuitUp {
 			return;
 		}
 		IronManSuitUpManager.evictSlot(player, slot);
-		player.setItemSlot(slot, piece);
+		IronManSuitUpSounds.wear(player, slot, piece);
 		IronManSuitFx.markPiece(player, slot, true);
 		if (bit == 0) {
 			// the helmet goes on with its faceplate up; it is pulled down last (EV_FACEPLATE)
@@ -1057,14 +1058,12 @@ public final class IronManManualSuitUp {
 				if (!pieceOn) {
 					return;
 				}
-				IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.CLAMP, 0.75f, kind == KIND_MK1 ? 0.8f : 1.05f);
-				playAt(player, SoundEvents.IRON_TRAPDOOR_CLOSE, e, 0.4f, kind == KIND_MK1 ? 0.9f : 1.4f);
+				IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.LOCK, 0.8f, kind == KIND_MK1 ? 0.7f : 1.0f);
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 3, 0.08, 0.05, 0.08, 0.05);
 			}
 			case EV_RATCHET -> {
 				if (pieceOn) {
-					playAt(player, SoundEvents.LEVER_CLICK, e, 0.35f, 1.9f);
-					playAt(player, SoundEvents.TRIPWIRE_CLICK_ON, e, 0.3f, 1.6f);
+					IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.BOLT, 0.6f, 1.0f);
 				}
 			}
 			case EV_STRAP -> {
@@ -1074,7 +1073,7 @@ public final class IronManManualSuitUp {
 			}
 			case EV_SERVO -> {
 				if (pieceOn) {
-					IronManSounds.playAt(level, at.x, at.y, at.z, IronManSounds.SERVO, 0.7f, 1.0f);
+					IronManSuitUpSounds.playAt(level, at.x, at.y, at.z, IronManSuitUpSounds.ARM_SERVO, 0.7f, 1.0f);
 				}
 			}
 			case EV_FACEPLATE -> closeFaceplate(player, s.transitionSuit);
@@ -1094,7 +1093,7 @@ public final class IronManManualSuitUp {
 		}
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		IronManSuitFx.faceplateMoved(player);
-		IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.8f, 1.0f);
+		IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 0.9f, 1.0f);
 	}
 
 	/** The last tick: the suit is on and online, the player can move again. */

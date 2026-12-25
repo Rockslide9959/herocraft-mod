@@ -28,7 +28,7 @@ public abstract class CapeFilmCamMixin {
 		if (!detached || rel == null) {
 			return;
 		}
-		Vec3 look = entity.getPosition(partialTick).add(0, CapeFilmHarness.camY, 0);
+		Vec3 look = entity.getPosition(partialTick).add(0, CapeFilmHarness.camY, -CapeFilmHarness.ahead);
 		setRotation((float) Math.toDegrees(Math.atan2(rel.x, -rel.z)), (float) Math.toDegrees(Math.atan2(rel.y, Math.sqrt(rel.x * rel.x + rel.z * rel.z))));
 		setPosition(look.add(rel));
 	}

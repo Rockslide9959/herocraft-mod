@@ -85,7 +85,8 @@ public final class IronManPassives {
 		set(player, Attributes.BLOCK_BREAK_SPEED, MINE, 0.5 + 0.4 * markScale,
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, frac >= 1.0);
 
-		double suitScale = suit == null ? 1.0 : suit.scale();
+		// v0.18.11: the Hulkbuster V2 grows round its pilot only once its suit-up has shut
+		double suitScale = suit == null || com.projecthero.mod.ironman.hulkbuster2.HulkbusterAssembly.running(player) ? 1.0 : suit.scale();
 		set(player, Attributes.SCALE, SCALE, suitScale - 1.0,
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, frac >= 1.0 && suitScale != 1.0);
 

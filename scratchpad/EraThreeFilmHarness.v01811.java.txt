@@ -432,6 +432,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	}
 
 	private static final List<IronManSentryEntity> SQUAD = new ArrayList<>();
+	private static final java.util.Map<IronManSentryEntity, Vec3> LINE = new java.util.HashMap<>();
 
 	/** Three of the player's suits standing in Stay at these spots, and the player home in the Mk XV. */
 	private static void squadOut(Minecraft mc, double... xz) {
@@ -1621,7 +1622,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		server(mc, EraThreeFilmHarness::wear);
 		int t = 2;
-		if (only.equals("all") || only.contains("stills")) {
+		if (only.equals("all") || only.contains("stills") || only.equals("line_up")) {
 			at(t, () -> cam(b(1.3, 1.7, -2.9), b(0, 1.05, 0)));
 			at(t + 34, () -> shot(mc, suit + "_worn_front"));
 			at(t + 35, () -> cam(b(-1.4, 1.8, 2.9), b(0, 1.05, 0)));
@@ -1641,6 +1642,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			at(t + 75, () -> shot(mc, suit + "_night"));
 			at(t + 76, () -> server(mc, p -> p.serverLevel().setDayTime(6000L)));
 			t += 80;
+			if (only.equals("line_up")) {
+				AT.clear();
+				t = 210; // the suit settles first, or the parked ones go off on their own
+			} else {
 			wheelShot(mc, t, 1280, 720, 1);
 			wheelShot(mc, t + 30, 1280, 720, 2);
 			wheelShot(mc, t + 60, 1280, 720, 3);
@@ -1651,6 +1656,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			});
 			at(t + 122, mc::resizeDisplay);
 			t += 126;
+			}
 			if (suit.equals("mark_12")) { // the Wraith worn (parked it is invisible), the other three parked beside it
 				at(t, () -> server(mc, p -> {
 					String[] ids = { "mark_11", "mark_14", "mark_15" };
@@ -1675,9 +1681,29 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					mc.options.hideGui = true;
 					cam(b(0.85, 1.6, -5.4), b(0.85, 1.0, 0));
 				});
-				at(t + 40, () -> shot(mc, "line_up_front"));
-				at(t + 41, () -> cam(b(0.85, 1.6, 5.4), b(0.85, 1.0, 0)));
-				at(t + 46, () -> {
+				for (int i = 1; i < 106; i++) {
+					at(t + i, () -> { // nobody looks about
+						server(mc, p -> SQUAD.forEach(q -> {
+							if (p.tickCount % 10 == 0) {
+								home(p);
+							}
+							q.setDeltaMovement(Vec3.ZERO);
+							q.setPos(LINE.computeIfAbsent(q, IronManSentryEntity::position));
+							q.setYRot(180f);
+							q.setYBodyRot(180f);
+							q.setYHeadRot(180f);
+						}));
+						for (var e : mc.level.entitiesForRendering()) {
+							if (e instanceof IronManSentryEntity q) {
+								q.setYRot(180f);
+								q.yRotO = 180f;
+							}
+						}
+					});
+				}
+				at(t + 100, () -> shot(mc, "line_up_front"));
+				at(t + 101, () -> cam(b(0.85, 1.6, 5.4), b(0.85, 1.0, 0)));
+				at(t + 106, () -> {
 					shot(mc, "line_up_back");
 					mc.options.hideGui = false;
 					server(mc, p -> {
@@ -1685,7 +1711,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						SQUAD.clear();
 					});
 				});
-				t += 52;
+				t += 112;
 			}
 		}
 		Vec3 sideCam = b(8.5, 4, 2), mid = b(0, 1.2, -4), high = b(12, 6.5, 4), far = b(0, 1.2, -7);
@@ -1771,7 +1797,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					spawn(p, EntityType.HUSK, 0, -9, true);
 					spawn(p, EntityType.HUSK, 4, -10, true);
 				});
-				t = weapon(mc, t, "airstrike", "Airstrike: a parked suit", 2, 90, b(15, 7, 2), b(0, 3, -12), 0, false, p -> {
+				t = weapon(mc, t, "airstrike", "Airstrike: a parked suit", 2, 90, b(17, 4, 6), b(0, 6, -11), 0, false, p -> {
 					suit = "mark_2";
 					wear(p);
 					IronManSentryEntity a = IronManSentryEntity.deploy(p);
@@ -1780,7 +1806,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					Vec3 at = b(3, 0, 1);
 					a.moveTo(at.x, at.y, at.z, 180f, 0f);
 					SQUAD.add(a);
-					suit = "mark_15";
+					suit = "mark_15"; // (husks beyond the parked suit's own reach would be out of the strike's too)
 					wear(p);
 					home(p);
 					com.projecthero.mod.ironman.ability.era1.IronManArmoury.selectWeapon(p, "imw_airstrike");
@@ -1792,7 +1818,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					SQUAD.forEach(IronManSentryEntity::discard);
 					SQUAD.clear();
 				}));
-				t = weapon(mc, t, "airstrike", "Airstrike: two drones", 2, 64, b(15, 7, 2), b(0, 3, -12), 0, false, p -> {
+				t = weapon(mc, t, "airstrike", "Airstrike: two drones", 2, 64, b(17, 4, 6), b(0, 6, -11), 0, false, p -> {
 					spawn(p, EntityType.HUSK, 0, -12, false);
 					spawn(p, EntityType.HUSK, 1, -16, false);
 				});

@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.entity.IronManEntityTypes;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
@@ -570,12 +571,11 @@ public class StandingSuitEntity extends Entity {
 				sl.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.2, 0.1, 0.2, 0.1);
 			}
 			if (t == start + OPEN_SWING_TICKS && !stack(slot).isEmpty()) {
-				IronManSounds.playAt(sl, at.x, at.y, at.z, IronManSounds.RELEASE, 0.5f, 0.6f);
+				IronManSuitUpSounds.playAt(sl, at.x, at.y, at.z, IronManSuitUpSounds.UNLOCK, 0.7f, 0.8f);
 			}
 			int closeAt = STEP_END + (3 - slot) * CLOSE_EACH_TICKS;
 			if (t == closeAt + CLOSE_EACH_TICKS - 2 && !stack(slot).isEmpty()) {
-				sl.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.9f, 0.7f + slot * 0.05f);
-				IronManSounds.playAt(sl, at.x, at.y, at.z, IronManSounds.CLAMP, 0.7f, 0.8f);
+				IronManSuitUpSounds.playAt(sl, at.x, at.y, at.z, IronManSuitUpSounds.LOCK_HEAVY, 0.8f, 0.8f + slot * 0.05f);
 				sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.25, 0.1, 0.25, 0.1);
 			}
 		}
@@ -606,7 +606,7 @@ public class StandingSuitEntity extends Entity {
 				if (!old.isEmpty() && !p.getInventory().add(old.copy())) {
 					p.drop(old.copy(), false);
 				}
-				p.setItemSlot(EQUIP[i], s.copy());
+				IronManSuitUpSounds.wear(p, EQUIP[i], s.copy());
 			}
 		}
 		emptied = true;

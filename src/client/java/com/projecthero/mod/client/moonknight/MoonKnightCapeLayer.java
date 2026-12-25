@@ -81,7 +81,11 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float pt, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (player.isInvisible() || !MoonKnight.isTransformed(player)) {
+		if (player.isInvisible() || !MoonKnight.isTransformed(player) && !MoonKnightReveal.forming(player)) {
+			return;
+		}
+		float let = letOut(player, pt, false), up = letOut(player, pt, true);
+		if (let <= 0.01f && up <= 0.01f) {
 			return;
 		}
 		MoonKnightAlter shown = shownAlter(player, pt);
@@ -109,7 +113,10 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 			}
 			pose.translate(0.0F, 0.0F, 0.125F + 0.07F); // behind the back, clear of the suit's inflated body
 		}
-		drawHood(vc, pose.last(), light);
+		if (up > 0.02f) {
+			pose.scale(1f, up, 1f);
+			drawHood(vc, pose.last(), light);
+		}
 		pose.popPose();
 		Vec3[][] web = glide > 0.01 ? webbing(getParentModel(), ageInTicks + pt, Math.max(WEB_BACK, bagZ)) : null;
 		if (glide > 0.97) {
@@ -121,6 +128,7 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 		CapeCloth.Look look = cloth.look.reset();
 		look.pinY = 0f;
 		look.collar = false;
+		look.shown = let;
 		if (onBag) {
 			look.bag = true;
 			look.back = BackpackLayer.outerZ(player) / 16f;
@@ -190,13 +198,27 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 		return new float[] { 6.0F + back / 2.0F + lift, side };
 	}
 
+	/** How much of the cape (or of the hood) is out, 0..1: last to come and first to go; one alter's goes before the next one's comes. */
+	private static float letOut(AbstractClientPlayer player, float pt, boolean hood) {
+		if (!MoonKnightReveal.forming(player)) {
+			return 1f;
+		}
+		float scene = MoonKnightReveal.scene(player, pt), v;
+		if (MoonKnightReveal.swapFrom(player) != null && scene < SWAP_AT) {
+			v = 1f - scene / (SWAP_AT - 6f);
+		} else {
+			v = hood ? (scene - MoonKnightWeave.HOOD_FROM) / (MoonKnightWeave.HOOD_TO - MoonKnightWeave.HOOD_FROM)
+					: (scene - MoonKnightWeave.CAPE_FROM) / (MoonKnightWeave.CAPE_TO - MoonKnightWeave.CAPE_FROM);
+		}
+		return Mth.clamp(v, 0f, 1f);
+	}
+
+	private static final float SWAP_AT = 30f;
+
 	/** Whose cape is shown: this alter's; during an alter swap the old one until halfway through. */
 	private static MoonKnightAlter shownAlter(AbstractClientPlayer player, float pt) {
 		MoonKnightAlter from = MoonKnightReveal.swapFrom(player);
-		if (from != null && MoonKnightReveal.swapProgress(player, pt) < 0.5f) {
-			return from;
-		}
-		return MoonKnight.alter(player);
+		return from != null && MoonKnightReveal.scene(player, pt) < SWAP_AT ? from : MoonKnight.alter(player);
 	}
 
 	// ---------------------------------------------------------------- the glide webbing (v0.13.21)
@@ -370,8 +392,8 @@ public class MoonKnightCapeLayer extends RenderLayer<AbstractClientPlayer, Playe
 		Vec3[][] rim = new Vec3[n + 1][5];
 		for (int r = 0; r <= n; r++) {
 			double t = (double) r / n; // 0 at the shoulders, 1 at the top of the hood
-			double y = -0.34 * t;
-			double z = 0.02 + 0.11 * Math.sin(t * Math.PI * 0.5);
+			double y = -0.1 * t; // v0.18.11: a low collar (it was 0.34, and came out through the back of his painted hood)
+			double z = 0.02 + 0.045 * Math.sin(t * Math.PI * 0.5);
 			double half = 0.33 - 0.08 * t * t;
 			for (int c = 0; c <= 4; c++) {
 				double u = c / 4.0;

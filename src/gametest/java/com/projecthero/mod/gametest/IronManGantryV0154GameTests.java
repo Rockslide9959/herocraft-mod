@@ -326,8 +326,9 @@ public class IronManGantryV0154GameTests implements FabricGameTest {
 			h.runAfterDelay(at - 2, () -> {
 				h.assertTrue(p.getItemBySlot(SLOT_OF[idx]).isEmpty(), SLOT_OF[idx].getName() + " not on before tick " + at);
 				h.assertTrue(worn(p) <= k, "never ahead of its turn, got " + worn(p));
-				p.setYRot(-30f); // try to turn
 			});
+			// try to turn (not at - 2: that is the very tick the piece before is checked, the chest follows the leggings by 4)
+			h.runAfterDelay(at - 1, () -> p.setYRot(-30f));
 			h.runAfterDelay(at + 2, () -> {
 				h.assertTrue(isMarked(p.getItemBySlot(SLOT_OF[idx]), TYPES[idx]), SLOT_OF[idx].getName() + " on by tick " + (at + 2));
 				h.assertTrue(Math.abs(Mth.wrapDegrees(p.getYRot() - 90f)) < 0.5f, "the heading is held");

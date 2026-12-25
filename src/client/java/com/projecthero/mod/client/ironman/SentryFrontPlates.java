@@ -218,8 +218,10 @@ public final class SentryFrontPlates {
 		float cut = z1 - 1.6f * PX, mid = (x0 + x1) * 0.5f, y0 = 24f * PX, split = y0 + 2.6f * PX;
 		boolean open = doors > 0.001f || nape > 0.001f;
 		p.part(null, -9f, 9f, -9f, 9f, -9f, cut, open);
-		p.part(door(x0, cut, -1, 106f * doors, doors), -9f, mid, split, 9f, cut, 9f, open);
-		p.part(door(x1, cut, 1, 106f * doors, doors), mid, 9f, split, 9f, cut, 9f, open);
+		// hinged on the wall you see, not on the mostly clear layer round it, and back on its seat once it is round: no gap beside the head
+		float wall = wallHalfWidth(p.bone(), mid), off = doors * (1f - doors);
+		p.part(door(mid - wall, cut, -1, 106f * doors, off), -9f, mid, split, 9f, cut, 9f, open);
+		p.part(door(mid + wall, cut, 1, 106f * doors, off), mid, 9f, split, 9f, cut, 9f, open);
 		Matrix4f fold = new Matrix4f().translate(0f, y0, cut + 0.35f * PX * Math.min(1f, nape * 4f)).rotateX((float) Math.toRadians(96f * nape))
 				.translate(0f, -y0, -cut);
 		p.part(fold, -9f, 9f, -9f, split, cut, 9f, open);
@@ -227,6 +229,25 @@ public final class SentryFrontPlates {
 			p.rail(null, mid - 2.6f * PX, mid - 2.2f * PX, y0 + 1f * PX, y0 + 6f * PX, z0 + 0.8f * PX, doors);
 			p.rail(null, mid + 2.2f * PX, mid + 2.6f * PX, y0 + 1f * PX, y0 + 6f * PX, z0 + 0.8f * PX, doors);
 		}
+	}
+
+	/** Half the width of the helmet's innermost box: its solid wall (the layer round it only carries the raised parts). */
+	private static float wallHalfWidth(GeoBone bone, float mid) {
+		float least = Float.MAX_VALUE;
+		for (GeoCube cube : bone.getCubes()) {
+			float half = 0f;
+			for (GeoQuad quad : cube.quads()) {
+				if (quad != null) {
+					for (var v : quad.vertices()) {
+						half = Math.max(half, Math.abs(v.position().x() - mid));
+					}
+				}
+			}
+			if (half > 3f * PX) { // a horn or a fin is no wall
+				least = Math.min(least, half);
+			}
+		}
+		return least == Float.MAX_VALUE ? 4f * PX : least;
 	}
 
 	/** A plate hinged at ({@code hingeX}, {@code hingeZ}): it pops a little off its seat, then swings out to that side. */

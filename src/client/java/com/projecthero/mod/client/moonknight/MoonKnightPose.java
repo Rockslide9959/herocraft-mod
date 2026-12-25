@@ -44,16 +44,48 @@ public final class MoonKnightPose {
 		return f(tick);
 	}
 
+	// v0.18.11: the suit-up, on the scene's own clock (MoonKnightReveal.scene), backwards as the suit comes off
+	/** Marc: jerked upright by the first strips, holds his arms out to be wrapped, bows his head into it, and lifts it as his eyes light. */
 	private static final Pose TRANSFORM = new Pose(new float[][] {
 			rest(0),
-			f(6, -0.2f, 0, 0.55f, -0.2f, 0, -0.55f, 0, 0, 0, 0, -0.25f),
-			f(22, -0.25f, 0, 0.65f, -0.25f, 0, -0.65f, -0.08f, 0, 0, 0, -0.35f),
-			f(26, -1.2f, 0.5f, 0, -1.2f, -0.5f, 0, 0.2f, 0, 0, 0, 0.2f),
-			rest(MoonKnightConfig.TRANSFORM_TICKS + 4) }, false, false);
-	private static final Pose UNTRANSFORM = new Pose(new float[][] {
+			f(3, 0.35f, 0, 0.3f, 0.35f, 0, -0.3f, -0.12f, 0, 0, 0, -0.25f),
+			f(6, -0.35f, 0, 0.4f, -0.35f, 0, -0.4f, 0.05f, 0, 0, 0, 0.1f),
+			f(10, -1.0f, 0.1f, 0.35f, -0.95f, -0.1f, -0.35f, 0.04f, 0, 0, 0, 0.3f),
+			f(12, -0.9f, 0.1f, 0.42f, -1.0f, -0.1f, -0.4f, -0.04f, 0.07f, 0, 0, 0.25f),
+			f(19, -1.1f, 0.12f, 0.3f, -1.1f, -0.12f, -0.3f, 0.03f, -0.04f, 0, 0, 0.32f),
+			f(21, -0.95f, 0.1f, 0.4f, -1.0f, -0.1f, -0.42f, -0.04f, 0.04f, 0, 0, 0.1f),
+			f(27, -0.3f, 0, 0.35f, -0.3f, 0, -0.35f, 0.12f, 0, 0, 0, 0.35f),
+			f(30, 0.15f, 0, 0.45f, 0.15f, 0, -0.45f, -0.1f, 0, 0, 0, -0.1f),
+			f(40, 0.05f, 0, 0.42f, 0.05f, 0, -0.42f, -0.05f, 0, 0, 0, 0.12f),
+			f(46, 0.1f, 0, 0.35f, 0.1f, 0, -0.35f, 0.06f, 0, 0, 0, 0.42f),
+			f(51, 0.05f, 0, 0.25f, 0.05f, 0, -0.25f, 0.04f, 0, 0, 0, 0.4f),
+			f(54, 0.12f, 0, 0.3f, 0.12f, 0, -0.3f, -0.06f, 0, 0, 0, -0.06f),
+			rest(60) }, false, false);
+	/** Steven: stands straight, buttons himself up, sees to the tie and each cuff. */
+	private static final Pose TRANSFORM_STEVEN = new Pose(new float[][] {
 			rest(0),
-			f(4, -0.4f, 0, 0.4f, -0.4f, 0, -0.4f, 0, 0, 0, 0, -0.1f),
-			rest(12) }, false, false);
+			f(5, -0.1f, 0, 0.3f, -0.1f, 0, -0.3f, 0, 0, 0, 0, 0.1f),
+			f(24, -0.25f, 0, 0.35f, -0.25f, 0, -0.35f, 0, 0, 0, 0, 0.2f),
+			f(34, -0.75f, -0.7f, 0.1f, -0.75f, 0.7f, -0.1f, 0, 0, 0, 0, 0.4f),
+			f(43, -1.35f, -0.6f, 0.05f, -1.3f, 0.6f, -0.05f, 0, 0, 0, 0, 0.1f),
+			f(46, -1.4f, -0.55f, 0, -1.35f, 0.55f, 0, 0, 0.05f, 0, 0, -0.08f),
+			f(50, -1.1f, -0.85f, 0, -1.15f, 0.2f, 0, 0, -0.08f, 0, 0, 0.2f),
+			f(54, -1.15f, -0.2f, 0, -1.1f, 0.85f, 0, 0, 0.08f, 0, 0, 0.1f),
+			rest(60) }, false, false);
+	/** Jake: snatched about by the ribbons, shrugs the rest on, tugs the gloves tight and the hood down. */
+	private static final Pose TRANSFORM_JAKE = new Pose(new float[][] {
+			rest(0),
+			f(3, 0.5f, 0, 0.35f, 0.2f, 0, -0.2f, -0.16f, 0.2f, 0, 0, -0.2f),
+			f(8, -0.9f, 0.2f, 0.5f, 0.3f, 0, -0.5f, 0.06f, -0.22f, 0, 0, 0.15f),
+			f(12, 0.2f, 0, 0.6f, -1.0f, -0.2f, -0.4f, 0.02f, 0.24f, 0, 0, 0.1f),
+			f(17, -0.9f, 0.1f, 0.4f, -0.8f, 0, -0.5f, 0.1f, -0.12f, 0, 0, 0.3f),
+			f(24, -0.4f, 0, 0.5f, -0.4f, 0, -0.5f, 0.1f, 0, 0, 0, 0.35f),
+			f(28, 0.5f, 0, 0.7f, 0.5f, 0, -0.7f, -0.14f, 0, 0, 0, -0.1f),
+			f(36, -1.15f, -0.75f, 0, -1.2f, 0.25f, 0, 0.04f, -0.08f, 0, 0, 0.3f),
+			f(41, -1.2f, -0.25f, 0, -1.15f, 0.75f, 0, 0.04f, 0.08f, 0, 0, 0.3f),
+			f(48, -2.5f, -0.35f, 0, 0.1f, 0, -0.2f, 0.05f, 0, 0, 0, 0.35f),
+			f(54, -2.2f, -0.35f, 0, 0.1f, 0, -0.15f, 0, 0, 0, 0, 0.3f),
+			rest(60) }, false, false);
 	private static final Pose DART_THROW = new Pose(new float[][] {
 			f(0, -2.6f, -0.3f, 0, 0.2f, 0, 0, 0, 0.3f, 0, 0, 0),
 			f(3, -1.4f, 0.1f, 0, 0.3f, 0, 0, 0.1f, -0.3f, 0, 0, 0),
@@ -157,8 +189,7 @@ public final class MoonKnightPose {
 
 	private static Pose poseFor(int id) {
 		return switch (id) {
-			case MoonKnightAnim.TRANSFORM -> TRANSFORM;
-			case MoonKnightAnim.UNTRANSFORM -> UNTRANSFORM;
+			case MoonKnightAnim.TRANSFORM, MoonKnightAnim.UNTRANSFORM -> TRANSFORM;
 			case MoonKnightAnim.DART_THROW -> DART_THROW;
 			case MoonKnightAnim.DART_FAN -> DART_FAN;
 			case MoonKnightAnim.MOON_MARK -> MOON_MARK;
@@ -241,11 +272,44 @@ public final class MoonKnightPose {
 		}
 		if (a.animId != MoonKnightAnim.NONE) {
 			Pose p = poseFor(a.animId);
-			if (p != null) {
+			if (p == TRANSFORM) {
+				if (MoonKnightReveal.forming(player)) {
+					p = switch (MoonKnight.alter(player)) {
+						case STEVEN -> TRANSFORM_STEVEN;
+						case JAKE -> TRANSFORM_JAKE;
+						default -> TRANSFORM;
+					};
+					float scene = MoonKnightReveal.scene(player, partial);
+					blend(m, p.frames(), scene, false, false);
+					if (com.projecthero.mod.client.fpbody.FirstPersonBody.renderingSelf(player)) {
+						ownArms(m, scene, player.getViewXRot(partial) * Mth.DEG_TO_RAD);
+					}
+				}
+			} else if (p != null) {
 				blend(m, p.frames(), now - a.animStart + partial, p.aimRight(), p.aimLeft());
 			}
 			MoonKnightTruncheonPose.apply(m, a, now, partial); // v0.14.4: the truncheon's moves
 		}
+	}
+
+	/** v0.18.11: in his own view he holds his hands up before him, wherever he looks, and watches them being wrapped. */
+	private static void ownArms(HumanoidModel<?> m, float scene, float look) {
+		float w = Mth.clamp((scene - 1f) / 6f, 0f, 1f) * Mth.clamp((56f - scene) / 10f, 0f, 1f);
+		w = w * w * (3f - 2f * w);
+		float x = Mth.clamp(-1.93f + look * 0.78f, -2.6f, -0.6f), sway = Mth.sin(scene * 0.5f) * 0.03f;
+		m.rightArm.xRot = Mth.lerp(w, m.rightArm.xRot, x + sway);
+		m.leftArm.xRot = Mth.lerp(w, m.leftArm.xRot, x - sway);
+		m.rightArm.yRot = Mth.lerp(w, m.rightArm.yRot, -0.12f);
+		m.leftArm.yRot = Mth.lerp(w, m.leftArm.yRot, 0.12f);
+		m.rightArm.zRot = Mth.lerp(w, m.rightArm.zRot, 0f);
+		m.leftArm.zRot = Mth.lerp(w, m.leftArm.zRot, 0f);
+		// a little lower and further out than his shoulders are, clear of what the view cuts away round his head (CullingBufferSource)
+		m.rightArm.y += 1.8f * w;
+		m.leftArm.y += 1.8f * w;
+		m.rightArm.x -= 1.1f * w;
+		m.leftArm.x += 1.1f * w;
+		m.rightArm.z -= 3f * w;
+		m.leftArm.z -= 3f * w;
 	}
 
 	/** v0.13.21: is this player in a Cape Glide (synced flag, suited)? */

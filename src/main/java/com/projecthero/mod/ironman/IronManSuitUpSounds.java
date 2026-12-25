@@ -4,8 +4,24 @@ import com.projecthero.mod.ProjectHeroMod;
 
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * v0.18.11 (user: "can you add the sound effects from the suitups from the video to the suitups in game please"): the suit-up
@@ -13,8 +29,7 @@ import net.minecraft.sounds.SoundEvent;
  * which holds the time of every cut. {@link #REACTOR_HUM} is the only recreated one (the film's hum always has music over it).
  * docs/IRONMAN_SUITUP_SOUNDS.md says which scene each comes from and where it plays.
  *
- * <p>Play them with {@link IronManSounds#play} / {@link IronManSounds#playAt} on the tick the piece moves, once. Every one is short
- * (1.6 s at most), so a suit-up that is cut short goes quiet by itself.
+ * <p>Play them with {@link #play} / {@link #playAt} on the tick the piece moves, once; {@link #cut} when a suit-up is cut short.
  */
 public final class IronManSuitUpSounds {
 	/** A robot arm or a suit's motor turning: 0.3-0.7 s, five of them. */
@@ -73,7 +88,113 @@ public final class IronManSuitUpSounds {
 	/** The rising whine as it powers up: 0.8 s. */
 	public static final SoundEvent HB_CHARGE = register("hb_charge");
 
+	/** The ones long enough to run on after a suit-up is cut short. */
+	private static final SoundEvent[] LONG = { ARM_SERVO, RATCHET, HELMET_CLOSE, FACEPLATE_OPEN, REACTOR_ON, REACTOR_HUM, THRUSTER, FLOOR_OPEN, CASE_OPEN,
+			CASE_PLATES, SUIT_OPEN, SUIT_CLOSE, HB_SERVO, HB_ARM_IN, HB_RATCHET, HB_FLY, HB_HELMET, HB_CHARGE };
+	/** Several people suiting up side by side: at most this many of one sound start together within {@link #CROWD} blocks. */
+	private static final int SAME = 3;
+	private static final double CROWD = 24.0;
+
+	/** What has started this tick (no world is held: only its key). */
+	private record Started(ResourceKey<Level> dimension, SoundEvent event, Vec3 at) {
+	}
+
+	private static final List<Started> STARTED = new ArrayList<>();
+	private static long startedAt = -1;
+
+	/** Who has just had their faceplate clunk shut, and on which server tick: the "suit online" beat after it doesn't play it twice. */
+	private static final Map<UUID, Integer> SHUT = new HashMap<>();
+	private static final int SHUT_MEMORY = 120;
+
 	private IronManSuitUpSounds() {
+	}
+
+	public static void clearSessionState() {
+		STARTED.clear();
+		SHUT.clear();
+		startedAt = -1;
+	}
+
+	/** The faceplate lands shut; silent if this suit-up already played it. */
+	public static void faceplateShut(ServerPlayer player, float volume) {
+		int now = player.server.getTickCount();
+		Integer last = SHUT.put(player.getUUID(), now);
+		if (last == null || now - last > SHUT_MEMORY) {
+			playOn(player, 1.6, 0, FACEPLATE_SHUT, volume, 1.0f);
+		}
+	}
+
+	/** Puts a suit piece on without vanilla's own "equip" clink: the suit-up plays the film's sound for it. */
+	public static void wear(ServerPlayer player, EquipmentSlot slot, ItemStack piece) {
+		boolean silent = player.isSilent();
+		player.setSilent(true);
+		try {
+			player.setItemSlot(slot, piece);
+		} finally {
+			player.setSilent(silent);
+		}
+	}
+
+	/** At an entity, heard by everyone nearby. */
+	public static void play(Entity at, SoundEvent event, float volume, float pitch) {
+		playAt(at.level(), at.getX(), at.getY() + at.getBbHeight() * 0.6, at.getZ(), event, volume, pitch);
+	}
+
+	/** On a body: {@code up} blocks over the feet and {@code right} blocks to the right, so a piece is heard where it goes on. */
+	public static void playOn(Entity body, double up, double right, SoundEvent event, float volume, float pitch) {
+		double yaw = Math.toRadians(body.getYRot());
+		playAt(body.level(), body.getX() - Math.cos(yaw) * right, body.getY() + up, body.getZ() - Math.sin(yaw) * right, event, volume, pitch);
+	}
+
+	public static void playAt(Level level, double x, double y, double z, SoundEvent event, float volume, float pitch) {
+		playAt(level, x, y, z, event, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	/** {@code pitch} is brought most of the way back to 1: a recording played much faster or slower stops sounding like the film. */
+	public static void playAt(Level level, double x, double y, double z, SoundEvent event, SoundSource source, float volume, float pitch) {
+		if (!(level instanceof ServerLevel server) || crowded(server, new Vec3(x, y, z), event)) {
+			return;
+		}
+		server.playSound(null, x, y, z, event, source, volume, 1f + (pitch - 1f) * 0.4f);
+	}
+
+	private static boolean crowded(ServerLevel level, Vec3 at, SoundEvent event) {
+		long now = level.getServer().getTickCount();
+		if (now != startedAt) {
+			STARTED.clear();
+			startedAt = now;
+		}
+		int same = 0;
+		for (Started s : STARTED) {
+			if (s.event == event && s.dimension == level.dimension() && s.at.distanceToSqr(at) < CROWD * CROWD) {
+				same++;
+			}
+		}
+		if (same >= SAME) {
+			return true;
+		}
+		STARTED.add(new Started(level.dimension(), event, at));
+		return false;
+	}
+
+	/** The reactor lighting: the film's rising tone with the hum under it. */
+	public static void reactor(Entity at, float volume, float pitch) {
+		playOn(at, at.getBbHeight() * 0.65, 0, REACTOR_ON, volume, pitch);
+		playOn(at, at.getBbHeight() * 0.65, 0, REACTOR_HUM, volume * 0.45f, pitch);
+	}
+
+	/** A suit-up was cut short: whatever is still running stops for everyone who could hear it. */
+	public static void cut(Entity at) {
+		if (!(at.level() instanceof ServerLevel level)) {
+			return;
+		}
+		for (ServerPlayer p : level.players()) {
+			if (p.distanceToSqr(at) < 40 * 40) {
+				for (SoundEvent e : LONG) {
+					p.connection.send(new ClientboundStopSoundPacket(e.getLocation(), null));
+				}
+			}
+		}
 	}
 
 	public static void initialize() {

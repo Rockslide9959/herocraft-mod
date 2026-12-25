@@ -5401,3 +5401,8 @@ damage, what it does); `IronManArmoury.use` checks and pays. A use that finds no
 - Airstrike: `IronManSentryEntity.strafe` flies the same path the renderer uses (`EraThreeArsenal.strikePath`), with no collision, and returns to the
   exact spot; it waits at the edge of the ticking chunks instead of freezing past them, and a save mid-run puts it back where it stood.
 - Blades: `IronManCenturionBlades.SUITS` (Mk VII, XII, XIV). The Mk VII keeps its module; the others use `IronManArmoury.bladesOut`.
+
+## v0.18.11 -- film sounds in every suit-up (user)
+
+Suit-ups play sounds cut from the films through `IronManSuitUpSounds`, not the layered vanilla ones in `IronManSounds` (which abilities
+still use). Where each comes from and where it plays: `docs/IRONMAN_SUITUP_SOUNDS.md`.

@@ -12,6 +12,7 @@ import com.mojang.math.Axis;
 import com.projecthero.mod.ironman.IronManFaceplate;
 import com.projecthero.mod.ironman.IronManFaceplateLook;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManAssemblyPlan;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
@@ -345,8 +346,8 @@ public final class IronManAssemblyClient {
 		Long last = LAST_CLICK.get(player.getId());
 		if (last == null || now - last >= 2) {
 			LAST_CLICK.put(player.getId(), now);
-			mc.level.playLocalSound(at.x, at.y, at.z, IronManSounds.CLAMP, SoundSource.PLAYERS, 0.22f,
-					1.7f + rnd.nextFloat() * 0.25f, false);
+			mc.level.playLocalSound(at.x, at.y, at.z, IronManSuitUpSounds.LOCK, SoundSource.PLAYERS, 0.22f,
+					1.0f + rnd.nextFloat() * 0.15f, false);
 		}
 	}
 

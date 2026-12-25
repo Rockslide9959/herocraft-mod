@@ -139,6 +139,15 @@ public final class IronManAbilityFx {
 	/** hold C: the Reactor Overload charge (overload_charge, held). */
 	public static final int HBM_OVERLOAD = 382;
 	public static final int HBM_LAST = 382;
+
+	/** v0.18.11 Mk XV Hulkbuster V2 ({@code HulkbusterPose}): Piledriver, Wrecking Ball, Freight Train, Fault Line (up, then the stomp), Broadside. */
+	public static final int HB2_PILE = 383, HB2_BALL = 384, HB2_TRAIN = 385, HB2_FAULT_LEAP = 386, HB2_FAULT_STOMP = 387, HB2_BROADSIDE = 388;
+	/** ... and its own weapons: Jackhammer Arm, Containment Cage, Veronica Drop. */
+	public static final int HB2_JACK = 389, HB2_CAGE = 390, HB2_DROP = 391;
+
+	public static boolean isHulkbusterTwoPose(int anim) {
+		return anim >= HB2_PILE && anim <= HB2_DROP;
+	}
 	/** Clip lengths (ticks) the server plays them for. */
 	public static final int HBM_PALM_TICKS = 12, HBM_CANNON_FIRE_TICKS = 16, HBM_JAB_TICKS = 14, HBM_HAMMER_TICKS = 24,
 			HBM_POUND_TICKS = 16, HBM_THROW_TICKS = 14, HBM_GROUND_POUND_TICKS = 30, HBM_MISSILES_TICKS = 40, HBM_SLAM_LAND_TICKS = 28,

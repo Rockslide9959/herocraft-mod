@@ -63,10 +63,14 @@ public final class MoonKnightConfig {
 
 	// ---------------------------------------------------------------- suit (Phase 2)
 
-	/** The H transformation: bandages spiral up the body for this long, invulnerable, then the suit is on. */
-	public static final int TRANSFORM_TICKS = 30;
-	/** Un-transforming: the suit dissolves away pixel by pixel for this long (v0.13.21: 10 -> 30, 1.5 s like the suit-up). */
-	public static final int UNTRANSFORM_TICKS = 30;
+	/** The H transformation: he is wrapped from the back, the suit forms over the wrapping, then cape and hood (v0.18.11: 30 -> 60). */
+	public static final int TRANSFORM_TICKS = 60;
+	/** Untouchable for this long from the start of it (what the whole transformation used to take). */
+	public static final int TRANSFORM_INVULNERABLE_TICKS = 30;
+	/** How much faster it goes when a hit called the suit, or he is hurt on the way: 60 -> 30 ticks. */
+	public static final float TRANSFORM_HURRY = 2f;
+	/** Un-transforming: the same backwards, faster, for this long. */
+	public static final int UNTRANSFORM_TICKS = 40;
 	/** Anti-spam gate on H. */
 	public static final int TOGGLE_DEBOUNCE_TICKS = 15;
 

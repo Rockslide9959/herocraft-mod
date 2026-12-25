@@ -22,7 +22,7 @@ public final class MoonKnightAction {
 	public static final int FLAG_STAFF = 1 << 3;
 	/** A HOLD is charging (R fan, Z Eye of Khonshu): see {@link #chargeKey} / {@link #chargeStart}. */
 	public static final int FLAG_CHARGING = 1 << 4;
-	/** Mid transformation (bandages spiralling up). */
+	/** Mid transformation (the bandages wrapping him, the suit forming over them). */
 	public static final int FLAG_TRANSFORMING = 1 << 5;
 	/** Diving (SNEAK+C in the air, or the G grapple kick). */
 	public static final int FLAG_DIVING = 1 << 6;
@@ -56,13 +56,20 @@ public final class MoonKnightAction {
 	 */
 	public int swapFrom;
 	public long swapStart;
+	/**
+	 * v0.18.11: the suit-up's clock ({@code MoonKnightTransform.scene}): at game time {@link #sceneStart} it stood at {@link #sceneFrom} ticks
+	 * and has moved on {@link #sceneRate} ticks a tick since (below 0 while the suit comes off).
+	 */
+	public long sceneStart;
+	public float sceneFrom;
+	public float sceneRate;
 
 	public MoonKnightAction() {
-		this(0, 0, 0L, 0, 0L, -1, 0.0, 0.0, 0.0, -1L, -1, 0L);
+		this(0, 0, 0L, 0, 0L, -1, 0.0, 0.0, 0.0, -1L, -1, 0L, 0L, 0f, 1f);
 	}
 
 	public MoonKnightAction(int flags, int animId, long animStart, int chargeKey, long chargeStart, int lineTargetId,
-			double lineX, double lineY, double lineZ, long lineStart, int swapFrom, long swapStart) {
+			double lineX, double lineY, double lineZ, long lineStart, int swapFrom, long swapStart, long sceneStart, float sceneFrom, float sceneRate) {
 		this.flags = flags;
 		this.animId = animId;
 		this.animStart = animStart;
@@ -75,6 +82,9 @@ public final class MoonKnightAction {
 		this.lineStart = lineStart;
 		this.swapFrom = swapFrom;
 		this.swapStart = swapStart;
+		this.sceneStart = sceneStart;
+		this.sceneFrom = sceneFrom;
+		this.sceneRate = sceneRate;
 	}
 
 	public boolean has(int flag) {
@@ -89,7 +99,7 @@ public final class MoonKnightAction {
 
 	public MoonKnightAction copy() {
 		return new MoonKnightAction(flags, animId, animStart, chargeKey, chargeStart, lineTargetId, lineX, lineY, lineZ,
-				lineStart, swapFrom, swapStart);
+				lineStart, swapFrom, swapStart, sceneStart, sceneFrom, sceneRate);
 	}
 
 	public static final Codec<MoonKnightAction> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -104,6 +114,9 @@ public final class MoonKnightAction {
 			Codec.DOUBLE.optionalFieldOf("line_z", 0.0).forGetter(s -> s.lineZ),
 			Codec.LONG.optionalFieldOf("line_start", -1L).forGetter(s -> s.lineStart),
 			Codec.INT.optionalFieldOf("swap_from", -1).forGetter(s -> s.swapFrom),
-			Codec.LONG.optionalFieldOf("swap_start", 0L).forGetter(s -> s.swapStart)
+			Codec.LONG.optionalFieldOf("swap_start", 0L).forGetter(s -> s.swapStart),
+			Codec.LONG.optionalFieldOf("scene_start", 0L).forGetter(s -> s.sceneStart),
+			Codec.FLOAT.optionalFieldOf("scene_from", 0f).forGetter(s -> s.sceneFrom),
+			Codec.FLOAT.optionalFieldOf("scene_rate", 1f).forGetter(s -> s.sceneRate)
 	).apply(i, MoonKnightAction::new));
 }

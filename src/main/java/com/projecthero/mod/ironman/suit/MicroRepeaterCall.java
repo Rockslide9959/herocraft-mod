@@ -13,6 +13,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManEnergy;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.TonyStark;
 import com.projecthero.mod.ironman.data.TonyStarkState;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
@@ -246,7 +247,7 @@ public final class MicroRepeaterCall {
 
 	/** Is {@code suitId} a suit the Micro-Repeaters can call (Mk VI or later, not the Hulkbuster)? */
 	public static boolean callable(String suitId) {
-		return suitId != null && SUITS.contains(suitId);
+		return suitId != null && SUITS.contains(suitId) && !EraThree.HULKBUSTER.equals(suitId); // (too big: Veronica brings that one)
 	}
 
 	/** The real stacks still on their way (a copy, head / chest / legs / feet). */
@@ -629,8 +630,7 @@ public final class MicroRepeaterCall {
 				failSealed(player, st);
 				return;
 			}
-			level.playSound(null, o.x, o.y + 1, o.z, IronManSounds.RELEASE, SoundSource.PLAYERS, 0.9f, 1.2f);
-			level.playSound(null, o.x, o.y + 1, o.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.9f, 1.4f);
+			level.playSound(null, o.x, o.y + 1, o.z, IronManSuitUpSounds.SUIT_OPEN, SoundSource.PLAYERS, 0.9f, 1.0f);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 		}
 		if (run.flight != null && !st.allOn()) {
@@ -658,8 +658,12 @@ public final class MicroRepeaterCall {
 		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			if (age == t.arrive(p) + t.latch(p)) {
-				IronManSounds.play(player, IronManSounds.SERVO, 0.5f, 1.1f + level.random.nextFloat() * 0.3f);
+				IronManSuitUpSounds.playAt(level, player.getX(), player.getY() + partHeight(p) * player.getScale(), player.getZ(), IronManSuitUpSounds.LOCK, 0.7f,
+						0.9f + level.random.nextFloat() * 0.3f);
 			}
+		}
+		if (age == t.done(Part.FACEPLATE)) {
+			IronManSuitUpSounds.faceplateShut(player, 1.0f);
 		}
 		int mask = st.equipped();
 		for (int i = 0; i < 4; i++) {
@@ -703,8 +707,7 @@ public final class MicroRepeaterCall {
 			return;
 		}
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
-		IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.9f, 1.0f);
-		IronManSounds.play(player, IronManSounds.POWER_UP, 0.7f, 1.0f);
+		IronManSuitUpSounds.reactor(player, 0.7f, 1.0f);
 		ServerLevel level = player.serverLevel();
 		for (ServerPlayer viewer : level.players()) {
 			if (viewer != player) {
@@ -766,7 +769,7 @@ public final class MicroRepeaterCall {
 			player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st.withLanded(p, age, fast));
 			// the latch: a clank, a jolt of sparks at the body part
 			double y = player.getY() + partHeight(p) * player.getScale();
-			IronManSounds.play(player, IronManSounds.CLAMP, 0.8f, 0.9f + level.random.nextFloat() * 0.3f);
+			IronManSuitUpSounds.playAt(level, player.getX(), y, player.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
 		}
 	}

@@ -102,7 +102,8 @@ public final class IronManHud {
 		}
 		Minecraft client = Minecraft.getInstance();
 		Player player = client.player;
-		if (player == null || client.options.hideGui) {
+		if (player == null || client.options.hideGui
+				|| com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterBuildView.helmetDark(player)) { // v0.18.11: no suit HUD before its eyes are lit
 			return;
 		}
 		TonyStarkState state = player.getAttachedOrElse(ModAttachments.TONY_STARK_STATE, null);

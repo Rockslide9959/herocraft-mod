@@ -47,9 +47,11 @@ deleted and should be there when he detransforms again / give him resistance 1".
 
 - **The hood** (`ShazamHood`, `ShazamState.hood`, drawn in `ShazamSuitLayer`): N while transformed, champion or family (Billy's N
   stays his size). Down by default; saved in the synced state, so it is kept through transforms, death and relogs and every player sees
-  it. A box on the head, 8x9x8 inflated 0.75 (outside the hat layer), one pixel past the jaw over the collar, open at the face and
-  underneath; texture `shazam_hood.png` from `scratchpad/shazam/make_shazam_hood.js` (the cape's off-white and gold: gold rim round the
-  face opening and along the bottom edge). HUD: a wrapped grey "N: hood up / down" line under the keys (no key box).
+  it. v0.18.11 (user: "just a second skin layer please"; it was a box, 8x9x8 inflated 0.75): painted like Moon Knight's hood, on two layers
+  the shape of the skin's own head layers (cloth at 0.25, the hood with its corners and hem cut away at 0.6). The wearer's own hat layer
+  is hidden while it is up (`hidesHat`, `PlayerModelMixin`).
+  Texture `shazam_hood.png` from `scratchpad/shazam/make_shazam_hood.js`: five steps from near white to blue-grey, folds from the brow
+  over the top and down the back, a thin broken gold line round the face. HUD: a wrapped grey "N: hood up / down" line under the keys (no key box).
 - **No other armour** (`ShazamArmour`): the word puts the four armour slots (an Elytra too, it is the chest slot) into
   `ModAttachments.SHAZAM_ARMOUR` (persistent, copied through death, server only, not synced) in the same tick the slots empty, so a
   logout, server stop or crash keeps it. Every turn-back gives it back exactly (the word, `forceUntransform` -- family time, journey,
