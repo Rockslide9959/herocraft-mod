@@ -723,7 +723,7 @@ public final class IronManSuitCall {
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
-			if (EraThree.is(suitId) && !com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
+			if (EraThree.is(suitId) && !(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId))) {
 				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-H list
 				return;
 			}
@@ -1117,6 +1117,11 @@ public final class IronManSuitCall {
 			MicroRepeaterCall.recallFarSentry(player, far.get(0)); // v0.17.7 (user): a sentry in an unloaded chunk
 			return true;
 		}
+		if (EraThreeCall.options(player).stream().anyMatch(o -> !MicroRepeaterCall.callable(o.suitId()))) {
+			EraThreeCall.key(player, true); // v0.18.11: parked, but nothing the repeaters can bring (the Hulkbuster V2): Veronica does
+			EraThreeCall.key(player, false);
+			return true;
+		}
 		if (autoEquipInventorySuit(player)) {
 			return true;
 		}
@@ -1135,6 +1140,11 @@ public final class IronManSuitCall {
 		for (IronManSuitListPayload.Option o : repeaterCandidates(player)) {
 			if (callableNow(o)) {
 				out.add(o);
+			}
+		}
+		for (IronManSuitListPayload.Option o : EraThreeCall.options(player)) {
+			if (!MicroRepeaterCall.callable(o.suitId())) {
+				out.add(o); // v0.18.11: the Hulkbuster V2, which Veronica brings whatever he wears
 			}
 		}
 		return out;

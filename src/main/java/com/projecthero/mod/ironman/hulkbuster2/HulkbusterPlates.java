@@ -278,7 +278,7 @@ public final class HulkbusterPlates {
 		}
 		ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
 		long now = p.level().getGameTime();
-		if (!HulkbusterParts.spendPodCharge(chest, now)) {
+		if (HulkbusterParts.podCharges(chest, now) <= 0) { // (spent when the part is on: a log-out, a death or stepping out half way costs nothing)
 			int secs = (HulkbusterParts.nextChargeIn(chest, now) + 19) / 20;
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.no_spare", secs).withStyle(ChatFormatting.RED), true);
 			return true;
@@ -287,7 +287,7 @@ public final class HulkbusterPlates {
 			com.projecthero.mod.ironman.IronManFaceplate.autoClose(p);
 		}
 		p.setAttached(ModAttachments.HULKBUSTER_2_SWAP, new HulkbusterSwap(part, now));
-		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.spare", name(part), HulkbusterParts.podCharges(chest, now))
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.spare", name(part), HulkbusterParts.podCharges(chest, now) - 1)
 				.withStyle(ChatFormatting.AQUA), true);
 		return true;
 	}
@@ -301,6 +301,7 @@ public final class HulkbusterPlates {
 		d[part] -= gained;
 		IronManEnergy.setIntegrity(p, SUIT, IronManEnergy.integrity(p, SUIT) + gained);
 		write(chest, new State(d, s.broken & ~(1 << part)));
+		HulkbusterParts.spendPodCharge(chest, p.level().getGameTime());
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.fitted", name(part)).withStyle(ChatFormatting.GREEN), true);
 	}
 

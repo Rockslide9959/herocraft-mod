@@ -111,13 +111,17 @@ public final class IronManArmoury {
 
 	/** The shield style for this suit (either side). */
 	public static ForceBubble.Style shieldStyle(String suitId) {
-		return pink(suitId) ? SHIELD_STYLE_MK9 : SHIELD_STYLE;
+		return pink(suitId) ? SHIELD_STYLE_MK9 : com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(suitId) ? SHIELD_STYLE_HULKBUSTER : SHIELD_STYLE;
 	}
 
 	/** The Iron Man energy shield: arc-reactor cyan with a white lattice. */
 	public static final ForceBubble.Style SHIELD_STYLE = new ForceBubble.Style(0x5FD8FF, 0xE0FAFF, 0xFFD27A,
 			new DustParticleOptions(new org.joml.Vector3f(0.4f, 0.85f, 1f), 1.3f),
 			new DustParticleOptions(new org.joml.Vector3f(0.6f, 0.92f, 1f), 2.2f), ArmourySpec.SHIELD_RADIUS);
+
+	/** The same round the Hulkbuster V2, 3.75 blocks tall: all of it inside. */
+	public static final ForceBubble.Style SHIELD_STYLE_HULKBUSTER = new ForceBubble.Style(SHIELD_STYLE.rgb(), SHIELD_STYLE.hotRgb(), SHIELD_STYLE.accentRgb(),
+			SHIELD_STYLE.dust(), SHIELD_STYLE.dustBig(), 2.7);
 
 	private static final DustParticleOptions BLUE = new DustParticleOptions(new org.joml.Vector3f(0.6f, 0.9f, 1f), 1.2f);
 	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(1f, 0.15f, 0.1f), 1.0f);
