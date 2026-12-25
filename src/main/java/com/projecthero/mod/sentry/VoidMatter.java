@@ -344,7 +344,7 @@ public final class VoidMatter {
 		if (now % 100 == 0 && data.size() > 0) {
 			data.adoptOrphans(owner -> {
 				ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
-				return p != null && Sentry.inTakeover(p);
+				return p != null && p.level() == level && Sentry.inTakeover(p);
 			}, now + SentryConfig.RESTORE_DELAY_TICKS);
 		}
 		// 4. the restore: from the front of the due queue; an unloaded chunk's entry waits at the back

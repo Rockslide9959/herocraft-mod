@@ -43,18 +43,24 @@ public final class SentryPose {
 			SentryFlightPose.pose(player, m, partial); // v0.18.11: his own flight, and the Void's (the takeover too); any move below wins
 			SentrySuitUp.pose(player, m, partial); // v0.18.11: the suit-up
 		}
+		if (s.inTakeover() && s.staggerUntil > now) { // v0.18.11: it hangs there, folded over itself, shaking
+			float left = s.staggerUntil - now, k = ease(Math.min(1f, (SentryConfig.STAGGER_TICKS - left + 1f) / 4f)) * ease(Math.min(1f, left / 8f));
+			float shake = 0.05f * Mth.sin(age * 2.3f);
+			m.head.xRot = Mth.lerp(k, m.head.xRot, 0.85f + shake);
+			m.head.zRot = 0.18f * k;
+			m.rightArm.xRot = Mth.lerp(k, m.rightArm.xRot, -0.75f + shake);
+			m.leftArm.xRot = Mth.lerp(k, m.leftArm.xRot, -0.55f - shake);
+			m.rightArm.zRot = Mth.lerp(k, m.rightArm.zRot, -0.12f);
+			m.leftArm.zRot = Mth.lerp(k, m.leftArm.zRot, 0.12f);
+			m.rightLeg.xRot = Mth.lerp(k, m.rightLeg.xRot, 0.35f - shake);
+			m.leftLeg.xRot = Mth.lerp(k, m.leftLeg.xRot, 0.1f + shake);
+			m.hat.copyFrom(m.head);
+			return;
+		}
 		if (s.inTakeover() && pose == 0) {
 			return;
 		}
-		if (s.kneelUntil > now) {
-			m.head.xRot = 0.7f;
-			m.rightLeg.xRot = -1.45f;
-			m.rightLeg.yRot = 0.1f;
-			m.leftLeg.xRot = 0.0f;
-			m.rightArm.xRot = -0.3f;
-			m.leftArm.xRot = 0.4f;
-			m.rightArm.zRot = 0.1f;
-			m.leftArm.zRot = -0.1f;
+		if (age != 0f && SentryFlightPose.kneel(player, m, age, net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))) {
 			return;
 		}
 		if (s.sunsStart != 0L) {

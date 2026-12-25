@@ -441,32 +441,29 @@ public final class SentrySuitTextures {
 		}
 	}
 
-	/** v0.18.11: one flat colour, {@code heat} strong, for the added light on the cape. */
-	static ResourceLocation capeGlow(float heat, boolean dark) {
-		int k = Math.max(1, Math.round(Math.max(0f, Math.min(1f, heat)) * 8f));
-		String key = "cape_glow_" + dark + k;
-		ResourceLocation[] cached = STEP_CACHE.get(key);
-		if (cached != null) {
-			return cached[0];
-		}
-		NativeImage out = new NativeImage(4, 4, false);
-		float t = k / 8f * 0.8f;
-		int r = Math.round(255 * t), g = Math.round((dark ? 40 : 178) * t), b = Math.round((dark ? 30 : 62) * t);
-		out.fillRect(0, 0, 4, 4, 0xFF000000 | (b << 16) | (g << 8) | r);
-		ResourceLocation id = Minecraft.getInstance().getTextureManager().register("projecthero_sentry_" + key, new DynamicTexture(out));
-		DYNAMIC.add(id);
-		STEP_CACHE.put(key, new ResourceLocation[] { id });
-		return id;
+	/** The steps the cape cools in. */
+	private static final int COOL = 20;
+
+	/** v0.18.11: the light added on the cape while it is still made of light: strongest along the line where it is turning to cloth. */
+	static @Nullable ResourceLocation capeGlow(float heat, boolean dark) {
+		return cooling(heat, dark, true);
 	}
 
-	/** v0.18.11: the cape while it is still made of light ({@code heat} 1 white-gold .. 0 cloth; {@code dark}: the black one, red-hot). */
+	/**
+	 * v0.18.11: the cape while it is still made of light ({@code heat} 1 all gold .. 0 cloth; {@code dark}: the black one, red-hot). It turns to
+	 * cloth from the collar down, thread by thread -- never as a blend of the two (gold into blue goes through grey).
+	 */
 	static @Nullable ResourceLocation capeHot(float heat, boolean dark) {
-		int k = Math.round(Math.max(0f, Math.min(1f, heat)) * 8f);
+		return cooling(heat, dark, false);
+	}
+
+	private static @Nullable ResourceLocation cooling(float heat, boolean dark, boolean glow) {
+		int k = Math.max(glow ? 1 : 0, Math.round(Math.max(0f, Math.min(1f, heat)) * COOL));
 		ResourceLocation plain = cape(dark ? 1f : 0f, false);
 		if (k == 0 || plain == null) {
 			return plain;
 		}
-		String key = "cape_hot_" + dark + k;
+		String key = (glow ? "cape_glow_" : "cape_hot_") + dark + k;
 		ResourceLocation[] cached = STEP_CACHE.get(key);
 		if (cached != null) {
 			return cached[0];
@@ -474,17 +471,32 @@ public final class SentrySuitTextures {
 		ResourceLocation id = plain;
 		NativeImage a = readCape(tex(dark ? "sentry_cape_black" : "sentry_cape_blue"));
 		if (a != null) {
-			NativeImage out = new NativeImage(a.getWidth(), a.getHeight(), true);
-			int[] hot = dark ? new int[] { 255, 60, 44 } : new int[] { 255, 222, 140 };
-			float t = k / 8f * 0.85f;
-			for (int y = 0; y < a.getHeight(); y++) {
-				for (int x = 0; x < a.getWidth(); x++) {
-					int p = a.getPixelRGBA(x, y), c = p & 0xFF000000;
-					for (int i = 0; i < 3; i++) {
-						int v = (p >>> (i * 8)) & 0xFF;
-						c |= Math.round(v + (hot[i] - v) * t) << (i * 8);
+			int w = a.getWidth(), h = a.getHeight();
+			NativeImage out = new NativeImage(w, h, true);
+			float front = 1.12f * (1f - k / (float) COOL) - 0.06f;
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					int p = a.getPixelRGBA(x, y);
+					int hash = (x * 73856093) ^ (y * 19349663);
+					float below = y / (float) h + 0.09f * (((hash ^ hash >>> 13) & 0xFF) / 255f - 0.5f) - front; // > 0: still light
+					float edge = Math.max(0f, 1f - Math.abs(below) * 9f);
+					int r, g, b;
+					if (glow) {
+						float s = below > 0f ? 0.3f + 0.7f * edge : 0.45f * edge * edge;
+						r = Math.round(255 * s);
+						g = Math.round((dark ? 45 : 165) * s);
+						b = Math.round((dark ? 30 : 45) * s);
+					} else if (below > 0f) {
+						float shade = 0.82f + 0.18f * (Math.max(p & 0xFF, Math.max((p >>> 8) & 0xFF, (p >>> 16) & 0xFF)) / 255f);
+						r = Math.round(255 * shade);
+						g = Math.round((dark ? 52 : 184) * shade);
+						b = Math.round((dark ? 38 : 56) * shade);
+					} else {
+						r = p & 0xFF;
+						g = (p >>> 8) & 0xFF;
+						b = (p >>> 16) & 0xFF;
 					}
-					out.setPixelRGBA(x, y, c);
+					out.setPixelRGBA(x, y, (p & 0xFF000000) | (b << 16) | (g << 8) | r);
 				}
 			}
 			a.close();

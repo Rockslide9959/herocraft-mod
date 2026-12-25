@@ -30,6 +30,15 @@ import net.minecraft.util.Mth;
  */
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerRendererMixin {
+	/** v0.18.11: the Sentry burst into light (Reform): no body until the light has gathered into one. */
+	@Inject(method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("HEAD"), cancellable = true)
+	private void projecthero$sentryReforming(AbstractClientPlayer player, float yaw, float partialTicks, PoseStack poseStack,
+			net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {
+		if (com.projecthero.mod.client.sentry.SentryGlowFx.hides(player)) {
+			ci.cancel();
+		}
+	}
+
 	/**
 	 * Ceiling crawling: turn the model over.
 	 *

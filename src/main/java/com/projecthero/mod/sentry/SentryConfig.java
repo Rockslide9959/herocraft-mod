@@ -76,14 +76,14 @@ public final class SentryConfig {
 	 * golden lunge; the 3rd punch is the Haymaker that launches it far (a launched creature that slams into a wall takes
 	 * {@link #FURY_IMPACT_DAMAGE} more: "through the mountain").
 	 */
-	public static final float FURY_DAMAGE = 22f;
-	public static final float FURY_HAYMAKER_DAMAGE = 34f;
+	public static final float FURY_DAMAGE = 27f;
+	public static final float FURY_HAYMAKER_DAMAGE = 42f;
 	public static final double FURY_REACH = 4.5;
 	public static final double FURY_LUNGE_RANGE = 9.0;
 	public static final double FURY_LAUNCH_SPEED = 3.0;
 	public static final double FURY_LAUNCH_LIFT = 0.75;
 	public static final int FURY_LAUNCH_TICKS = 30;
-	public static final float FURY_IMPACT_DAMAGE = 12f;
+	public static final float FURY_IMPACT_DAMAGE = 15f;
 	public static final int FURY_COOLDOWN = 8;
 	public static final int FURY_COMBO_WINDOW = 30;
 	public static final float FURY_COST = 2f;
@@ -95,7 +95,7 @@ public final class SentryConfig {
 	 * along his look (an exact ray, no snapping onto creatures near it). The colour still heats to orange after {@link #GAZE_HOT_TICKS}
 	 * (looks only).
 	 */
-	public static final float GAZE_DAMAGE = 4f;
+	public static final float GAZE_DAMAGE = 5f;
 	public static final int GAZE_DAMAGE_INTERVAL = 5;
 	public static final int GAZE_FIRE_SECONDS = 5;
 	public static final int GAZE_HOT_TICKS = 40;
@@ -107,12 +107,12 @@ public final class SentryConfig {
 
 	/** Hold G Disassemble: the creature is lifted (bosses pinned) and unravels; at {@link #UNMAKE_TEAR_TICKS} it comes apart. Let go early: thrown. */
 	public static final double UNMAKE_RANGE = 20.0;
-	public static final float UNMAKE_TICK_DAMAGE = 2f;
+	public static final float UNMAKE_TICK_DAMAGE = 2.5f;
 	public static final int UNMAKE_TICK_INTERVAL = 5;
 	public static final int UNMAKE_TEAR_TICKS = 40;
-	public static final float UNMAKE_TEAR_DAMAGE = 50f;
+	public static final float UNMAKE_TEAR_DAMAGE = 62f;
 	public static final int UNMAKE_MAX_TICKS = 100;
-	public static final float UNMAKE_THROW_DAMAGE = 12f;
+	public static final float UNMAKE_THROW_DAMAGE = 15f;
 	public static final double UNMAKE_THROW_SPEED = 2.4;
 	public static final float UNMAKE_COST = 10f;
 	public static final float UNMAKE_TEAR_VOID = 1.7f;
@@ -120,10 +120,10 @@ public final class SentryConfig {
 
 	/** Shift+G Skyward Hurl: grab the creature in reach and throw it straight up into the sky (the fall does the rest). */
 	public static final double HURL_REACH = 6.0;
-	public static final float HURL_DAMAGE = 16f;
+	public static final float HURL_DAMAGE = 20f;
 	public static final double HURL_SPEED = 3.2;
 	/** A boss (not liftable) is slammed instead: this much, and Slowness III for {@link #HURL_BOSS_SLOW_TICKS}. */
-	public static final float HURL_BOSS_DAMAGE = 30f;
+	public static final float HURL_BOSS_DAMAGE = 38f;
 	public static final int HURL_BOSS_SLOW_TICKS = 60;
 	public static final float HURL_COST = 14f;
 	public static final int HURL_COOLDOWN = 200;
@@ -133,9 +133,9 @@ public final class SentryConfig {
 	public static final int SUNFALL_LEAP_TICKS = 14;
 	public static final double SUNFALL_SPEED = 2.8;
 	public static final int SUNFALL_MAX_TICKS = 60;
-	public static final float SUNFALL_DAMAGE = 34f;
+	public static final float SUNFALL_DAMAGE = 42f;
 	public static final double SUNFALL_RADIUS = 6.0;
-	public static final float SUNFALL_RING_DAMAGE = 12f;
+	public static final float SUNFALL_RING_DAMAGE = 15f;
 	public static final double SUNFALL_RING_RADIUS = 11.0;
 	public static final float SUNFALL_COST = 12f;
 	public static final int SUNFALL_COOLDOWN = 140;
@@ -143,8 +143,8 @@ public final class SentryConfig {
 	/** Shift+Z A Million Suns: a 4 s wind-up rising into the air (damage taken halved meanwhile), then the explosion of light. */
 	public static final int SUNS_CHARGE_TICKS = 80;
 	public static final float SUNS_CHARGE_RESIST = 0.5f;
-	public static final float SUNS_DAMAGE = 150f;
-	public static final float SUNS_EDGE_DAMAGE = 70f;
+	public static final float SUNS_DAMAGE = 200f;
+	public static final float SUNS_EDGE_DAMAGE = 90f;
 	public static final double SUNS_RADIUS = 14.0;
 	public static final float SUNS_COST = 60f;
 	public static final float SUNS_VOID = 8f;
@@ -155,7 +155,7 @@ public final class SentryConfig {
 	public static final float GUARDIAN_HEAL = 8f;
 	public static final int GUARDIAN_REGEN_TICKS = 120;
 	public static final int GUARDIAN_ABSORB_TICKS = 200;
-	public static final float GUARDIAN_UNDEAD_DAMAGE = 12f;
+	public static final float GUARDIAN_UNDEAD_DAMAGE = 15f;
 	public static final float GUARDIAN_COST = 20f;
 	public static final float GUARDIAN_VOID = -8f;
 	public static final float GUARDIAN_VOID_PER_ALLY = -1f;
@@ -167,8 +167,8 @@ public final class SentryConfig {
 	 * Glowing), the undead burn x{@link #FLARE_UNDEAD} and catch fire.
 	 */
 	public static final double FLARE_RADIUS = 8.0;
-	public static final float FLARE_DAMAGE = 24f;
-	public static final float FLARE_EDGE_DAMAGE = 12f;
+	public static final float FLARE_DAMAGE = 30f;
+	public static final float FLARE_EDGE_DAMAGE = 15f;
 	public static final float FLARE_UNDEAD = 1.5f;
 	public static final int FLARE_BLIND_TICKS = 60;
 	public static final double FLARE_KNOCKBACK = 1.6;
@@ -191,14 +191,14 @@ public final class SentryConfig {
 	public static final int MSHIELD_TICKS = 160;
 	public static final float MSHIELD_SUN_PER_PROJECTILE = 2f;
 	public static final float MSHIELD_RESIST = 0.4f;
-	public static final float MSHIELD_DEFLECT_DAMAGE = 6f;
+	public static final float MSHIELD_DEFLECT_DAMAGE = 7.5f;
 	public static final float MSHIELD_COST = 15f;
 	public static final int MSHIELD_COOLDOWN = 400;
 
 	/** A take-off this soon after a landing is ignored (vanilla double-tap can drop flight the same tick). */
 	public static final int FLIGHT_TOGGLE_DEBOUNCE = 6;
 	public static final double DASH_BLOCKS = 18.0;
-	public static final float DASH_DAMAGE = 14f;
+	public static final float DASH_DAMAGE = 17f;
 	public static final float DASH_COST = 5f;
 	public static final int DASH_COOLDOWN = 80;
 	/**
@@ -208,8 +208,8 @@ public final class SentryConfig {
 	 */
 
 	/** Round 3: the superhero landing (fast flight touchdown, the shared {@code HeroLanding}): an impact around him, by its strength 0..1. */
-	public static final float LANDING_DAMAGE = 8f;
-	public static final float LANDING_DAMAGE_PER_STRENGTH = 14f;
+	public static final float LANDING_DAMAGE = 10f;
+	public static final float LANDING_DAMAGE_PER_STRENGTH = 17f;
 	public static final double LANDING_RADIUS = 3.0;
 	public static final double LANDING_RADIUS_PER_STRENGTH = 2.5;
 	public static final int FLIGHT_LIFTOFF_GRACE = 10;
@@ -230,11 +230,46 @@ public final class SentryConfig {
 	/** The suit fades between the Sentry and the Void suit over this many ticks. */
 	public static final int FORM_FADE_TICKS = 50;
 
+	// ---------------------------------------------------------------- v0.18.11: the comics
+	/** The Void tempts him: his own hits do this much more from 50 / 75 Void (never merged: that has {@link #MERGED_DAMAGE}). */
+	public static final float TEMPT_DAMAGE = 1.10f;
+	public static final float TEMPT_DAMAGE_HIGH = 1.20f;
+	/** Shift+X Light Step: he turns to light and is up to this far along his look the next moment. */
+	public static final double LIGHT_STEP_RANGE = 40.0;
+	public static final float LIGHT_STEP_COST = 10f;
+	public static final int LIGHT_STEP_COOLDOWN = 160;
+	/** Reform: a killing blow bursts him into light and he rebuilds (at this share of his health). Needs this much Sun, uses all of it, adds Void. */
+	public static final int REFORM_TICKS = 40;
+	/** ...he can be seen again from here (the light has gathered into a body). */
+	public static final int REFORM_SHOWN_TICK = 28;
+	public static final float REFORM_SUN = 25f;
+	public static final float REFORM_HEALTH = 0.5f;
+	public static final float REFORM_VOID = 40f;
+	public static final int REFORM_COOLDOWN = 12000;
+	/** Golden Guardian's calm: hostile mobs in the light (not bosses) leave off for this long. */
+	public static final int CALM_TICKS = 80;
+	/** CLOC: how often it looks, how long a line shows, how long before it names the same event again. */
+	public static final int CLOC_INTERVAL = 40;
+	public static final int CLOC_SHOW_TICKS = 240;
+	public static final int CLOC_REPEAT_TICKS = 2400;
+
 	// ---------------------------------------------------------------- Void Form kit (moveset 2, 2026-11-18)
+	/** v0.18.11, the takeover only: a field of tendrils bursts out of the ground round its target after {@link #FIELD_WARN_TICKS} of warning. */
+	public static final double FIELD_RANGE = 24.0;
+	public static final double FIELD_RADIUS = 5.0;
+	public static final int FIELD_SPOTS = 11;
+	public static final double FIELD_SPOT_RADIUS = 1.25;
+	public static final int FIELD_WARN_TICKS = 16;
+	public static final int FIELD_RISE_TICKS = 16;
+	public static final float FIELD_DAMAGE = 24f;
+	public static final double FIELD_KNOCK_UP = 0.9;
+	public static final int FIELD_HOLD_TICKS = 20;
+	public static final int FIELD_COOLDOWN = 160;
+
 	/** R Tendril Lash: two whips (a 100-degree cone), then the Impale (one creature, further out, pinned and pulled in). */
-	public static final float LASH_DAMAGE = 16f;
+	public static final float LASH_DAMAGE = 20f;
 	public static final double LASH_RANGE = 6.0;
-	public static final float IMPALE_DAMAGE = 30f;
+	public static final float IMPALE_DAMAGE = 38f;
 	public static final double IMPALE_RANGE = 9.0;
 	public static final int IMPALE_PIN_TICKS = 20;
 	public static final int LASH_COOLDOWN = 10;
@@ -242,7 +277,7 @@ public final class SentryConfig {
 	public static final float LASH_VOID = 0.3f;
 
 	/** Shift+R Erase: the creature is seized and darkens for {@link #ERASE_DELAY_TICKS}, then wiped into a burnt shadow. */
-	public static final float ERASE_DAMAGE = 110f;
+	public static final float ERASE_DAMAGE = 138f;
 	public static final double ERASE_RANGE = 24.0;
 	public static final int ERASE_DELAY_TICKS = 15;
 	public static final int ERASE_COOLDOWN = 400;
@@ -254,7 +289,7 @@ public final class SentryConfig {
 	public static final double POOL_RADIUS = 6.0;
 	public static final int POOL_GROW_TICKS = 40;
 	public static final int POOL_TICKS = 120;
-	public static final float POOL_DAMAGE = 4f;
+	public static final float POOL_DAMAGE = 5f;
 	public static final int POOL_DAMAGE_INTERVAL = 10;
 	public static final int POOL_COOLDOWN = 240;
 	public static final float POOL_VOID = 1f;
@@ -262,9 +297,9 @@ public final class SentryConfig {
 	/** Shift+G Swallow: the creature is shut inside a black void sphere (held, blind), then spat out. */
 	public static final double SPHERE_RANGE = 16.0;
 	public static final int SPHERE_TICKS = 60;
-	public static final float SPHERE_DAMAGE = 6f;
+	public static final float SPHERE_DAMAGE = 7.5f;
 	public static final int SPHERE_DAMAGE_INTERVAL = 10;
-	public static final float SPHERE_SPIT_DAMAGE = 18f;
+	public static final float SPHERE_SPIT_DAMAGE = 23f;
 	/** A creature that dies inside is absorbed: the body heals this much. */
 	public static final float SPHERE_ABSORB_HEAL = 6f;
 	public static final int SPHERE_COOLDOWN = 360;
@@ -272,7 +307,7 @@ public final class SentryConfig {
 
 	/** Z Nightmare: a wave of horror; mobs flee, players see darkness and reel. */
 	public static final double NIGHTMARE_RADIUS = 12.0;
-	public static final float NIGHTMARE_DAMAGE = 8f;
+	public static final float NIGHTMARE_DAMAGE = 10f;
 	public static final int NIGHTMARE_TICKS = 100;
 	public static final int NIGHTMARE_COOLDOWN = 400;
 	public static final float NIGHTMARE_VOID = 1.7f;
@@ -281,15 +316,15 @@ public final class SentryConfig {
 	public static final int ECLIPSE_WINDUP_TICKS = 30;
 	public static final double ECLIPSE_RADIUS = 16.0;
 	public static final int ECLIPSE_TICKS = 200;
-	public static final float ECLIPSE_DAMAGE = 6f;
+	public static final float ECLIPSE_DAMAGE = 7.5f;
 	public static final float ECLIPSE_HEAL = 2f;
-	public static final float ECLIPSE_COLLAPSE_DAMAGE = 40f;
+	public static final float ECLIPSE_COLLAPSE_DAMAGE = 50f;
 	public static final int ECLIPSE_COOLDOWN = 1200;
 	public static final float ECLIPSE_VOID = 3f;
 
 	/** C Blot Out: drains life and light around him to heal (his remaining Sun burns into health too). */
 	public static final double BLOT_RADIUS = 10.0;
-	public static final float BLOT_DAMAGE = 10f;
+	public static final float BLOT_DAMAGE = 12.5f;
 	public static final float BLOT_HEAL_PER_VICTIM = 3f;
 	public static final float BLOT_HEAL_MAX = 15f;
 	/** Each this much Sun burned heals 1. */
@@ -302,14 +337,14 @@ public final class SentryConfig {
 	public static final int CLONE_TICKS = 160;
 	public static final double CLONE_SPEED = 0.35;
 	public static final double CLONE_HUNT_RANGE = 16.0;
-	public static final float CLONE_DAMAGE = 10f;
+	public static final float CLONE_DAMAGE = 12.5f;
 	public static final int CLONE_STRIKE_INTERVAL = 20;
 	public static final int CLONE_COOLDOWN = 600;
 	public static final float CLONE_VOID = 2f;
 
 	/** X Shadow Step (moveset 2): a blink along his look through a smear of shadow (no light rule any more); things on the path are hit. */
 	public static final double STEP_RANGE = 24.0;
-	public static final float STEP_DAMAGE = 10f;
+	public static final float STEP_DAMAGE = 12.5f;
 	public static final int STEP_COOLDOWN = 60;
 	public static final float STEP_VOID = 0.35f;
 
@@ -338,11 +373,11 @@ public final class SentryConfig {
 	public static final float RETURN_MAX_VOID = 90f;
 
 	// ---------------------------------------------------------------- the takeover
-	/** Moveset 2 (user: "when the void takes control only make him attack once every 2 seconds with an ability or an M1"): one shared cooldown
+	/** Moveset 2 (user: "when the void takes control only make him attack once every 2 seconds with an ability or an M1"; v0.18.11, user: every 1.2 s): one shared cooldown
 	 * for every attack of the takeover's brain -- a Void move or a fist swing alike. (The decay disc and its weak-mob damage are not attacks.) */
-	public static final int TAKEOVER_ATTACK_INTERVAL = 40;
+	public static final int TAKEOVER_ATTACK_INTERVAL = 24;
 	/** Its fists (an M1). */
-	public static final float TAKEOVER_FIST_DAMAGE = 18f;
+	public static final float TAKEOVER_FIST_DAMAGE = 23f;
 	public static final double TAKEOVER_FIST_REACH = 3.5;
 	/** Nothing for the first 30 s. */
 	public static final int MIND_DELAY_TICKS = 600;
@@ -351,13 +386,32 @@ public final class SentryConfig {
 	/** A room can't honestly be won faster than this (server check). */
 	public static final int ROOM_MIN_TICKS = 80;
 	public static final int ROOMS = 3;
-	/** Outside help: grip drained per right-click tick of a helper (held use repeats every 4 ticks). */
-	public static final float HELP_PER_CLICK = 2.0f;
-	/** Grip creeps back a second (day / night). */
+	/**
+	 * v0.18.11: the Void's control of the body, 0..100 ({@code SentryState.grip}): the one way to beat it. Each Shame Room cleared takes a third for
+	 * good; helpers holding on drain it (this per counted click, a held click comes every 4 ticks and counts at most every {@link #HELP_INTERVAL}: about 1 a second each,
+	 * x1.2 by day, x0.8 by night, doubled while the Void is staggered).
+	 */
+	public static final float HELP_PER_CLICK = 0.2f;
+	public static final int HELP_INTERVAL = 3;
+	public static final float HELP_STAGGERED = 2.0f;
+	public static final float ROOM_CONTROL = 100f / 3f;
+	/** Control creeps back a second when nobody holds on (day / night), never above what the cleared rooms left it. */
 	public static final float GRIP_REGEN_DAY = 0.25f;
 	public static final float GRIP_REGEN_NIGHT = 1.0f;
-	/** When the grip breaks a room open it comes back to this. */
-	public static final float GRIP_AFTER_BREAK = 60f;
+	/** Nobody has reached it for this long: the control starts to creep back. */
+	public static final int GRIP_REGEN_DELAY = 60;
+	/** The Void can't be killed. A big hit (after its resist; hits within {@link #STAGGER_WINDOW} add up) staggers it, then it can't be staggered again for a while. */
+	public static final float STAGGER_DAMAGE = 12f;
+	public static final int STAGGER_WINDOW = 40;
+	public static final int STAGGER_TICKS = 60;
+	public static final int STAGGER_IMMUNE_TICKS = 200;
+	/** The Void with the body hits this much harder than merged by choice does unscaled (with the +25% on every move: +50% over v0.18.10). */
+	public static final float TAKEOVER_DAMAGE = 1.2f;
+	/** The safety limit: from {@code TAKEOVER_FADE_TICKS} before {@code TAKEOVER_MAX_TICKS} of takeover (time online) its control runs out by itself. */
+	public static final int TAKEOVER_MAX_TICKS = 12000;
+	public static final int TAKEOVER_FADE_TICKS = 1200;
+	/** Nearby players see the control bar within this. */
+	public static final double CONTROL_BAR_RANGE = 96.0;
 	/** The body flies at this (blocks a tick) and hunts within this. */
 	public static final double TAKEOVER_SPEED = 0.55;
 	public static final double TAKEOVER_HUNT_RANGE = 24.0;
@@ -379,7 +433,7 @@ public final class SentryConfig {
 	public static final double TAKEOVER_CARVE_RADIUS = 2.5;
 	public static final int TAKEOVER_CARVE_MAX = 96;
 	/** Weak mobs inside the spreading destruction take this much every second. */
-	public static final float TAKEOVER_CONSUME_DAMAGE = 6f;
+	public static final float TAKEOVER_CONSUME_DAMAGE = 7.5f;
 	/** A kill is absorbed: it heals the body this much. */
 	public static final float ABSORB_HEAL = 4f;
 	/** Void after the takeover: thrown out, death. */

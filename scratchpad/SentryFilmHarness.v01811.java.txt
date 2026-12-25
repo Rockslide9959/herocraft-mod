@@ -189,6 +189,7 @@ public final class SentryFilmHarness implements ClientModInitializer {
 		edit(p, s -> {
 			s.sun = 100f;
 			s.voidLevel = 0f;
+			s.abilityReadyAt.clear();
 		});
 		p.setHealth(p.getMaxHealth());
 	}
@@ -293,7 +294,9 @@ public final class SentryFilmHarness implements ClientModInitializer {
 			all.add(112 + i);
 			all.add((Runnable) () -> mc.player.turn(75.0, 0.0));
 		}
-		clip(mc, name, 180, () -> { stand(mc, false, !dark, dark); cam(mc, type, null, null, rel, 1.0); }, all.toArray());
+		clip(mc, name, 180, () -> { stand(mc, false, true, dark); server(mc, p -> fill(p, -9, 0, -13, 9, 7, 3, net.minecraft.world.level.block.Blocks.AIR));
+				server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, -3f));
+				cam(mc, type, null, null, rel, 1.0); }, all.toArray());
 	}
 
 	private static void plan(Minecraft mc) {
@@ -330,9 +333,42 @@ public final class SentryFilmHarness implements ClientModInitializer {
 			fly(mc, v + "fly_back", tp, new Vec3(1.2, 1.5, 3.9), dark);
 			fly(mc, v + "fly_fp", fp, null, dark);
 		}
-		clip(mc, "takeover_fly", 120, () -> { stand(mc, false, true, false); cam(mc, tp, null, null, new Vec3(2.6, 0.7, -3.2), 1.0); }, 4, srv(p -> com.projecthero.mod.sentry.VoidTakeover.begin(p)));
+		clip(mc, "takeover_fly", 120, () -> { stand(mc, false, true, false); server(mc, p -> fill(p, -9, 0, -13, 9, 7, 3, net.minecraft.world.level.block.Blocks.AIR)); cam(mc, tp, null, null, new Vec3(2.6, 0.7, -3.2), 1.0); }, 4, srv(p -> { p.addTag(com.projecthero.mod.sentry.VoidTakeover.TEST_NO_DISC); com.projecthero.mod.sentry.VoidTakeover.begin(p); }));
 		at(cursor, srv(p -> com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.COMMAND)));
 		cursor += 5;
+		// ---- part 3: his new powers
+		int x = GLFW.GLFW_KEY_X, sh = GLFW.GLFW_KEY_LEFT_SHIFT;
+		Runnable clear = () -> server(mc, p -> fill(p, -9, 0, -13, 9, 7, 3, net.minecraft.world.level.block.Blocks.AIR));
+		for (boolean own : new boolean[] { false, true }) {
+			clip(mc, own ? "lightstep_fp" : "lightstep_side", 50, () -> { stand(mc, false, true, false); server(mc, p -> fill(p, -3, 0, -13, 3, 5, -13, net.minecraft.world.level.block.Blocks.STONE_BRICKS));
+					cam(mc, own ? fp : tp, own ? null : new Vec3(8.5, 2.2, -6), own ? null : new Vec3(0, 1.2, -5.5), null, 1); },
+					4, key(sh, true), 6, key(x, true), 9, key(x, false), 11, key(sh, false));
+			clip(mc, own ? "reform_fp" : "reform_front", 76, () -> { stand(mc, false, true, false); clear.run(); cam(mc, own ? fp : tp, own ? null : new Vec3(0.9, 1.5, -4.1), own ? null : mid, null, 1); },
+					6, srv(p -> p.hurt(p.damageSources().generic(), 5000f)));
+		}
+		clip(mc, "reform_night", 76, () -> { stand(mc, true, true, false); clear.run(); cam(mc, tp, new Vec3(-1.4, 1.5, -3.9), mid, null, 1); }, 6, srv(p -> p.hurt(p.damageSources().generic(), 5000f)));
+		clip(mc, "hud_tempt_cloc", 40, () -> { stand(mc, false, true, false); cam(mc, fp, null, null, null, 1);
+				server(mc, p -> { edit(p, s -> { s.voidLevel = 62f; s.abilityReadyAt.clear(); });
+						net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new com.projecthero.mod.sentry.network.SentryClocPayload(
+								net.minecraft.network.chat.Component.literal("Zombie Raid"), base.offset(300, 0, -340), 240)); }); });
+		clip(mc, "guardian_calm", 60, () -> { ground(mc, 0, 180f, 4f, 3, 2, -3, 3, 0, 5); cam(mc, tp, new Vec3(5.5, 3.6, 3.4), new Vec3(-0.5, 0.8, -2), null, 1); }, 6, key(GLFW.GLFW_KEY_C, true), 9, key(GLFW.GLFW_KEY_C, false));
+		// ---- part 4: the Void with the body
+		Consumer<ServerPlayer> take = p -> { p.addTag(com.projecthero.mod.sentry.VoidTakeover.TEST_NO_DISC); com.projecthero.mod.sentry.VoidTakeover.begin(p); };
+		Consumer<ServerPlayer> letGo = p -> com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.COMMAND);
+		clip(mc, "stagger", 110, () -> { stand(mc, false, true, false); clear.run(); cam(mc, tp, null, null, new Vec3(1.0, 0.5, -3.3), 1.0); server(mc, take); },
+				20, srv(com.projecthero.mod.sentry.VoidTakeover::stagger));
+		at(cursor, srv(letGo));
+		cursor += 5;
+		clip(mc, "stagger_view", 90, () -> { stand(mc, false, true, false); clear.run(); cam(mc, tp, null, null, null, 1.0); mc.options.hideGui = false; server(mc, take); },
+				30, srv(p -> edit(p, s -> s.grip = 58f)), 40, srv(com.projecthero.mod.sentry.VoidTakeover::stagger));
+		at(cursor, srv(letGo));
+		cursor += 5;
+		clip(mc, "tendril_field", 70, () -> { ground(mc, 0, 180f, 4f, 0, 7); clear.run(); cam(mc, tp, new Vec3(5.2, 3.4, -2.2), new Vec3(-0.6, 0.9, -7.2), null, 1);
+				server(mc, p -> { take.accept(p); }); },
+				6, srv(p -> com.projecthero.mod.sentry.VoidMoves.tendrilField(p, DUMMIES.get(0))));
+		at(cursor, srv(letGo));
+		cursor += 5;
+		clip(mc, "won", 80, () -> { stand(mc, false, true, false); clear.run(); cam(mc, tp, null, null, new Vec3(1.4, 0.6, -4.0), 1.0); server(mc, take); }, 10, srv(p -> com.projecthero.mod.sentry.VoidTakeover.end(p, com.projecthero.mod.sentry.VoidTakeover.End.WON)));
 		at(cursor + 5, () -> {
 			System.out.println("[HARNESS] done");
 			Runtime.getRuntime().halt(0);

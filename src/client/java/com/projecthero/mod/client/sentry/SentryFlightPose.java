@@ -2,6 +2,8 @@ package com.projecthero.mod.client.sentry;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import org.joml.Vector3f;
 import com.projecthero.mod.client.FlightPoseHelper;
 import com.projecthero.mod.client.flight.HeroLandingClient;
 import com.projecthero.mod.flight.FlightBoost;
@@ -61,10 +63,13 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 	}
 
 	private static final class Track {
-		final Ease air = new Ease(), go = new Ease(), fast = new Ease(), boost = new Ease(), brake = new Ease(), dark = new Ease(), turn = new Ease();
+		final Ease air = new Ease(), go = new Ease(), fast = new Ease(), boost = new Ease(), brake = new Ease(), dark = new Ease(), turn = new Ease(), limp = new Ease(), kneel = new Ease();
 		double x, y, z, speed;
 		float yaw;
-		boolean known, on, grounded;
+		boolean known, on;
+		/** Ticks since he last stood on something (a double-tap always starts from a jump), and how high that was. */
+		int offGround = 99;
+		double groundY;
 		int launch = -1;
 		double launchY;
 		int roll = -1, rollDir = 1, rollWait;
@@ -116,7 +121,13 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		boolean dark = Sentry.voidForm(p) || Sentry.inTakeover(p);
 		FlightPoseHelper.Tier tier = FlightPoseHelper.tier(p);
 		boolean fast = on && tier == FlightPoseHelper.Tier.FAST && speed > 0.2;
-		if (on && !t.on && t.known && !dark && t.grounded) {
+		if (p.onGround()) {
+			t.offGround = 0;
+			t.groundY = p.getY();
+		} else {
+			t.offGround++;
+		}
+		if (on && !t.on && t.known && !dark && t.offGround < 16) {
 			t.launch = 0;
 			t.launchY = t.y;
 		} else if (t.launch >= 0 && (++t.launch > 26 || !on)) {
@@ -127,6 +138,10 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		t.fast.to(fast ? 1f : 0f, 0.2f);
 		t.boost.to(fast && FlightBoost.on(p) ? 1f : 0f, 0.22f);
 		t.dark.to(dark ? 1f : 0f, 0.12f);
+		com.projecthero.mod.sentry.data.SentryState st = Sentry.peek(p);
+		boolean spent = st != null && st.kneelUntil > p.level().getGameTime(); // the Void was just thrown out of him
+		t.limp.to(spent ? 1f : 0f, 0.25f);
+		t.kneel.to(spent && p.onGround() ? 1f : 0f, spent ? 0.5f : 0.25f);
 		// braking: the speed he had, against the speed he has
 		double before = t.speed;
 		t.speed += (speed - t.speed) * (speed > t.speed ? 0.35 : 0.14);
@@ -158,7 +173,6 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		t.yaw = yaw;
 		t.known = true;
 		t.on = on;
-		t.grounded = p.onGround();
 		t.age++;
 	}
 
@@ -174,6 +188,23 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		return t.launch < 0 ? -1f : t.launch + partial;
 	}
 
+	/** Thrown clear of the Void: limp in the air, and down on both knees (his shins behind him, {@link #lift} lower) once he is on the ground. */
+	static boolean kneel(Player p, HumanoidModel<?> m, float age, float partial) {
+		Track t = track(p);
+		float w = t == null ? 0f : t.limp.at(partial), k = t == null ? 0f : t.kneel.at(partial);
+		if (w <= 0f && k <= 0f) {
+			return false;
+		}
+		float breath = 0.05f * Mth.sin(age * 0.22f);
+		set(m.head, w, 0.75f + breath, 0f, 0f);
+		set(m.rightArm, w, Mth.lerp(k, 0.15f, -0.32f) + breath, 0f, 0.14f);
+		set(m.leftArm, w, Mth.lerp(k, 0.15f, -0.24f) + breath, 0f, -0.14f);
+		set(m.rightLeg, Math.max(w, k), Mth.lerp(k, 0.12f, 1.36f), 0.06f * k, 0.03f);
+		set(m.leftLeg, Math.max(w, k), Mth.lerp(k, -0.05f, 1.36f), -0.06f * k, -0.03f);
+		m.hat.copyFrom(m.head);
+		return true;
+	}
+
 	private static float crouch(float age) {
 		return age < 0f ? 0f : smooth(0f, 1.5f, age) * (1f - smooth(3f, 5f, age));
 	}
@@ -186,7 +217,7 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		}
 		float age = launchAge(t, partial);
 		if (age < 0f) {
-			return 0f;
+			return -0.44f * t.kneel.at(partial);
 		}
 		double y = Mth.lerp(partial, p.yo, p.getY());
 		float back = (float) Mth.clamp(t.launchY - y, -3.5, 0.0) * (1f - smooth(3f, 8f, age));
@@ -272,7 +303,7 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 			// hover -> cruise
 			float fx = Mth.lerp(go, 0.02f + 0.05f * slow, 0.42f), fy = 0f, fz = Mth.lerp(go, 0.15f + 0.03f * slow2, 0.2f);
 			float ox = Mth.lerp(go, 0.02f - 0.05f * slow, 0.42f), oz = Mth.lerp(go, 0.17f + 0.03f * slow, 0.2f);
-			float lx = Mth.lerp(go, -0.22f + 0.05f * slow2, 0.1f), tx = Mth.lerp(go, 0.12f - 0.04f * slow, 0.16f);
+			float lx = Mth.lerp(go, -0.1f + 0.05f * slow2, 0.1f), tx = Mth.lerp(go, 0.24f - 0.04f * slow, 0.16f);
 			// sprint: the fist goes out, the other arm lies back along him; boost: both
 			fx = Mth.lerp(fast, fx, ahead + wind);
 			fz = Mth.lerp(fast, fz, -0.06f);
@@ -342,7 +373,7 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 			SentrySuitUp.aim();
 			VertexConsumer vc = buffers.getBuffer(SentryFxRenderType.LIGHT);
 			float flash = smooth(1f, 3.5f, age) * (1f - smooth(4f, 13f, age)), grow = smooth(2.5f, 14f, age);
-			float x = (float) (here.x - cam.x), y = (float) (t.launchY - cam.y), z = (float) (here.z - cam.z);
+			float x = (float) (here.x - cam.x), y = (float) (t.groundY - cam.y), z = (float) (here.z - cam.z);
 			SentrySuitUp.sprite(vc, x, y + 0.5f, z, 1.1f + 1.4f * grow, 0xFFA62A, 0.6f * flash);
 			SentrySuitUp.sprite(vc, x, y + 0.3f, z, 0.5f + 0.7f * grow, 0xFFF4D0, 0.7f * flash);
 			SentrySuitUp.ring(vc, x, y, z, 0.3f + 2.9f * grow, 0.3f, 0xFFD070, 0.8f * flash);
@@ -354,6 +385,10 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 			}
 		}
 		float dark = t.dark.at(partial) * t.air.at(partial);
+		if (dark > 0.02f && Sentry.inTakeover(player)) {
+			// the takeover brings the night with it: a dim edge of violet, so its shape can be seen against the sky
+			SentrySuitUp.shine(pose, getParentModel(), buffers.getBuffer(SentryFxRenderType.LIGHT), 0x8A40E0, 0.75f * dark * (0.9f + 0.1f * Mth.sin((t.age + partial) * 0.09f)));
+		}
 		if (dark > 0.02f && !player.isSpectator()) {
 			smoke(buffers.getBuffer(SentryFxRenderType.DARK), player, t, cam, here, partial, dark);
 		}
@@ -364,23 +399,33 @@ public final class SentryFlightPose extends RenderLayer<AbstractClientPlayer, Pl
 		SentrySuitUp.aim();
 		boolean near = here.distanceToSqr(cam) < 32 * 32;
 		float time = t.age + partial;
-		for (int i = 1; i < TRAIL; i++) {
-			Vec3 at = t.trail[i], ahead = t.trail[i - 1];
-			if (at == null || ahead == null) {
-				break;
-			}
-			float k = (i - 1 + partial) / (TRAIL - 1f);
-			int puffs = near ? 3 : 1;
-			for (int j = 0; j < puffs; j++) {
-				Vec3 q = at.lerp(ahead, j / (double) puffs);
-				double gap = q.distanceToSqr(here);
-				if (gap < 0.12) {
-					continue; // he is still there
+		// strands of smoke along the way he came, winding round each other (strips, not puffs: at speed puffs come apart into beads)
+		int strands = near ? 4 : 2, cuts = near ? 3 : 1;
+		Vector3f from = new Vector3f(), to = new Vector3f();
+		for (int s = 0; s < strands; s++) {
+			float alphaFrom = -1f, wideFrom = 0f;
+			for (int i = 0; i < (TRAIL - 1) * cuts; i++) {
+				int seg = 1 + i / cuts;
+				Vec3 at = t.trail[seg], ahead = t.trail[seg - 1];
+				if (at == null || ahead == null) {
+					break;
 				}
-				float n = (t.age - i) * 2.4f + j * 1.7f;
-				float r = 0.24f + 0.42f * k;
-				SentrySuitUp.sprite(vc, (float) (q.x - cam.x) + 0.2f * Mth.sin(n) * (0.4f + k), (float) (q.y - cam.y) + 0.75f + 0.5f * Mth.sin(n * 1.31f) - 0.25f * k,
-						(float) (q.z - cam.z) + 0.2f * Mth.cos(n * 1.17f) * (0.4f + k), r, 0x08040A, 0.5f * dark * (1f - k) * (float) Math.min(1.0, gap * 1.5));
+				float in = (i % cuts) / (float) cuts;
+				Vec3 q = ahead.lerp(at, in);
+				float k = Mth.clamp((seg - 1 + in + partial) / (TRAIL - 1f), 0f, 1f);
+				float n = (t.age - (seg - 1) - in) * 0.55f + s * Mth.TWO_PI / strands;
+				float r = 0.16f + 0.3f * k;
+				to.set((float) (q.x - cam.x) + r * Mth.sin(n * 0.83f + s), (float) (q.y - cam.y) + 0.8f + (0.32f + 0.2f * k) * Mth.sin(n) - 0.25f * k,
+						(float) (q.z - cam.z) + r * Mth.cos(n * 0.83f + s));
+				// none where he still is, and none ahead of him (he is drawn up to a tick behind the newest point)
+				float gap = seg - 1 + in < 1f - partial ? 0f : (float) Mth.clamp((q.distanceTo(here) - 0.35) / 1.1, 0.0, 1.0);
+				float alpha = 0.5f * dark * gap * (1f - k) * (1f - 0.35f * k), wide = 0.13f + 0.42f * k;
+				if (alphaFrom >= 0f) {
+					SentrySuitUp.strip(vc, from, to, wideFrom, wide, 0x08040A, alphaFrom, alpha);
+				}
+				from.set(to);
+				alphaFrom = alpha;
+				wideFrom = wide;
 			}
 		}
 		int drips = near ? 12 : 4;

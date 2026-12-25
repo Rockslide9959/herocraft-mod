@@ -11,7 +11,7 @@ async function one(d) {
 	const step = Math.max(1, (n - 1) / 15);
 	const pick = [...new Set(Array.from({ length: 16 }, (_, i) => Math.min(n - 1, Math.round(i * step))))].map(i => 'eq(n\\,' + i + ')').join('+');
 	await run(FF, ['-y', '-v', 'error', '-framerate', '20', '-i', seq, '-c:v', 'h264_mf', '-b:v', '4M', '-pix_fmt', 'yuv420p', path.join(out, d + '.mp4')]);
-	await run(FF, ['-y', '-v', 'error', '-i', seq, '-vf', "select='" + pick + "',scale=480:-2,tile=4x4:padding=4", '-frames:v', '1', '-fps_mode', 'vfr', path.join(out, d + '_sheet.png')]);
+	await run(FF, ['-y', '-v', 'error', '-i', seq, '-vf', "select='" + pick + "',scale=480:-2,tile=4x4:padding=4", '-frames:v', '1', '-fps_mode', 'vfr', path.join(out, d + '_sheet.jpg')]);
 	console.log(d, n);
 }
 (async () => { await Promise.all([0, 1, 2, 3].map(async () => { while (clips.length) await one(clips.shift()); })); })();

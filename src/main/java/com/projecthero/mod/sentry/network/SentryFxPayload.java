@@ -63,6 +63,14 @@ public record SentryFxPayload(int kind, double x, double y, double z, float size
 	/** Round 3, the Void: Umbral Shroud (a dark swirl round {@code owner} for {@code ticks}) and Shadow Meld (an ink burst). */
 	public static final int SHROUD = 23;
 	public static final int MELD = 24;
+	/** v0.18.11: Light Step -- a streak of light from x/y/z to tx/ty/tz ({@code owner} went). */
+	public static final int LIGHT_STEP = 25;
+	/** v0.18.11: Reform -- {@code owner} bursts into light here and gathers again (tx = the way his body faced, degrees). */
+	public static final int REFORM = 26;
+	/** v0.18.11, the takeover: one spot of the tendril field (the ground there darkens for {@code ticks}, then tendrils burst up; size = radius). */
+	public static final int FIELD = 27;
+	/** v0.18.11: a big hit staggered the Void {@code owner}: gold cracks through the black. */
+	public static final int STAGGER = 28;
 
 	public static final CustomPacketPayload.Type<SentryFxPayload> TYPE = new CustomPacketPayload.Type<>(ProjectHeroMod.id("sentry_fx"));
 

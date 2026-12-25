@@ -17,7 +17,8 @@ import net.minecraft.world.entity.player.Player;
  *   <li>Round 3 (user: "only make the players void bar increase when they use their powers"): heavy hits taken and kills no longer feed
  *   the Void. In the takeover a kill is still absorbed (it heals the body). Merged, the Umbral Shroud cuts hits by 40% more and
  *   withers whoever strikes him in melee.</li>
- *   <li>Dying in the takeover ends it (Void 60 on respawn).</li>
+ *   <li>v0.18.11: the takeover can't be hurt at all (only {@code /kill}): a big hit staggers it ({@link VoidTakeover#struck}). What a killing blow
+ *   does to the Sentry, or merged, is {@link SentryReform}.</li>
  * </ul>
  * A changed hit is cancelled and re-issued behind a re-entrancy guard, vanilla's difficulty scaling undone first (Shazam's pattern).
  */
@@ -28,6 +29,7 @@ public final class SentryDamage {
 	}
 
 	public static void initialize() {
+		SentryReform.initialize();
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SentryDamage::allowDamage);
 		ServerLivingEntityEvents.AFTER_DEATH.register(SentryDamage::afterDeath);
 	}
@@ -65,6 +67,14 @@ public final class SentryDamage {
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
 		if (REENTRANT.get() || amount <= 0f || !(entity instanceof ServerPlayer victim)) {
 			return true;
+		}
+		if (SentryReform.untouchable(victim, source)) {
+			return false;
+		}
+		if (Sentry.inTakeover(victim) && !source.is(DamageTypes.GENERIC_KILL)) {
+			VoidMoves.retaliate(victim, source);
+			VoidTakeover.struck(victim, source, amount * factor(victim, source)); // v0.18.11: nothing hurts it; enough at once staggers it
+			return false;
 		}
 		if (Sentry.hasPower(victim)) {
 			SentryMoves.deflect(victim, source); // moveset 2: melee into the Molecular Shield comes back

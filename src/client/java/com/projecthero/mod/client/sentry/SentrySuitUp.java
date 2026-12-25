@@ -86,7 +86,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 		if (age < 0f) {
 			return 0f;
 		}
-		return SentrySuit.suitingUp(player) ? 1f - smooth(68f, 80f, age) : smooth(0f, 8f, age);
+		return SentrySuit.suitingUp(player) ? 1f - smooth(64f, 80f, age) : smooth(0f, 8f, age);
 	}
 
 	/** How strongly the pose holds him, 0..1 (eased in and out). */
@@ -117,12 +117,16 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 		float open = smooth(8f, 40f, age);
 		boolean own = player == Minecraft.getInstance().player && FirstPersonBody.active();
 		if (own) {
-			// both hands held up before him, turning over as the sleeves close
-			float turn = 0.25f * Mth.sin(age * 0.06f);
+			// both arms held out before him, a little further than they reach (so he sees the sleeves close over them), turning over
+			float turn = 0.22f * Mth.sin(age * 0.06f);
 			m.rightArm.xRot = Mth.lerp(w, m.rightArm.xRot, -1.42f + breath);
 			m.leftArm.xRot = Mth.lerp(w, m.leftArm.xRot, -1.42f - breath);
-			m.rightArm.yRot = Mth.lerp(w, m.rightArm.yRot, -0.05f);
-			m.leftArm.yRot = Mth.lerp(w, m.leftArm.yRot, 0.05f);
+			m.rightArm.z -= 11f * w; // forearms in the lower corners: any nearer and they wall the view in
+			m.leftArm.z -= 11f * w;
+			m.rightArm.y += 4.2f * w;
+			m.leftArm.y += 4.2f * w;
+			m.rightArm.yRot = Mth.lerp(w, m.rightArm.yRot, -0.12f);
+			m.leftArm.yRot = Mth.lerp(w, m.leftArm.yRot, 0.12f);
 			m.rightArm.zRot = Mth.lerp(w, m.rightArm.zRot, turn);
 			m.leftArm.zRot = Mth.lerp(w, m.leftArm.zRot, -turn);
 		} else {
@@ -148,7 +152,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 			return;
 		}
 		for (Player p : mc.level.players()) {
-			if (SentrySuit.suitingUp(p) && !p.isPassenger()) {
+			if ((SentrySuit.suitingUp(p) || com.projecthero.mod.sentry.SentryReform.reforming(p)) && !p.isPassenger()) {
 				p.yBodyRot = p.yBodyRotO + Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRotO) * 0.4f;
 			}
 		}
@@ -223,14 +227,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 		boolean dark = s != null && s.voidForm;
 		boolean own = FirstPersonBody.renderingSelf(player);
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
-		ModelPart[] mp = { m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, m.head };
-		for (int i = 0; i < mp.length; i++) {
-			pose.pushPose();
-			mp[i].translateAndRotate(pose);
-			pose.translate(-PIVOT[i][0] / 16f, -PIVOT[i][1] / 16f, -PIVOT[i][2] / 16f);
-			parts[i].set(pose.last().pose());
-			pose.popPose();
-		}
+		place(pose, m);
 		Vector3f foot = model.transformPosition(0f, 1.5f, 0f, new Vector3f());
 		Vector3f chest = parts[0].transformPosition(0f, 4f / 16f, 0f, new Vector3f());
 		float distance = chest.length();
@@ -248,6 +245,41 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 		draw(veil, true, n, age, up, dark, foot, chest, distance, own);
 		draw(buffers.getBuffer(SentryFxRenderType.LIGHT), false, n, age, up, dark, foot, chest, distance, own);
 		skinGlow(buffers.getBuffer(SaiyanAuraRenderType.GLOW), age, up, dark, slim, own);
+	}
+
+	/** Where each part of the body is right now ({@link #parts}). */
+	static void place(PoseStack pose, PlayerModel<?> m) {
+		ModelPart[] mp = { m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, m.head };
+		for (int i = 0; i < mp.length; i++) {
+			pose.pushPose();
+			mp[i].translateAndRotate(pose);
+			pose.translate(-PIVOT[i][0] / 16f, -PIVOT[i][1] / 16f, -PIVOT[i][2] / 16f);
+			parts[i].set(pose.last().pose());
+			pose.popPose();
+		}
+	}
+
+	/** A spot of part {@code i} (model pixels) where it is right now, after {@link #place}. */
+	static void at(int i, float x, float y, float z, Vector3f out) {
+		parts[i].transformPosition(x / 16f, y / 16f, z / 16f, out);
+	}
+
+	/** The light sinking into him once he has rebuilt out of it (Reform), {@code age} ticks since the body showed. */
+	static void afterglow(PoseStack pose, PlayerModel<?> m, MultiBufferSource buffers, AbstractClientPlayer player, float age) {
+		aim();
+		place(pose, m);
+		boolean own = FirstPersonBody.renderingSelf(player);
+		if (!own) {
+			hug(buffers.getBuffer(SentryFxRenderType.DARK), 0xFFB638, 0.6f * (1f - smooth(2f, 20f, age)));
+		}
+		skinGlow(buffers.getBuffer(SaiyanAuraRenderType.GLOW), age, false, false, player.getSkin().model() == PlayerSkin.Model.SLIM, own);
+	}
+
+	/** A soft edge of light round the body (the Void in the dark, a rebuilding Sentry). */
+	static void shine(PoseStack pose, PlayerModel<?> m, VertexConsumer vc, int rgb, float k) {
+		aim();
+		place(pose, m);
+		hug(vc, rgb, k);
 	}
 
 	private static void draw(VertexConsumer vc, boolean veil, int motes, float age, boolean up, boolean dark, Vector3f foot, Vector3f chest, float distance, boolean own) {
@@ -269,7 +301,10 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 	private static void halo(VertexConsumer vc, float age, boolean up, boolean dark) {
 		float k = up ? smooth(4f, 24f, age) * (1f - smooth(64f, 80f, age)) : 0.7f * (1f - smooth(4f, 22f, age));
 		k += up ? 0.8f * spike(age, SentryConfig.SUIT_FLASH_TICK, 3f, 9f) : 0f;
-		int rgb = dark ? 0xC81420 : 0xFFB638;
+		hug(vc, dark ? 0xC81420 : 0xFFB638, 0.4f * k);
+	}
+
+	static void hug(VertexConsumer vc, int rgb, float alpha) {
 		Vector3f p = new Vector3f(), away = new Vector3f();
 		for (int i = 0; i < BOXES.length; i++) {
 			float[] b = BOXES[i];
@@ -277,7 +312,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 			for (int j = 0; j < steps; j++) {
 				parts[i].transformPosition((b[0] + b[3] / 2f) / 16f, (b[1] + b[4] * (j + 0.5f) / steps) / 16f, 0f, p);
 				p.add(away.set(p).normalize(0.3f)); // behind the limb: it shows only round its edge
-				sprite(vc, p.x, p.y, p.z, i == 5 ? 0.52f : i == 0 ? 0.46f : 0.33f, rgb, 0.4f * k);
+				sprite(vc, p.x, p.y, p.z, i == 5 ? 0.52f : i == 0 ? 0.46f : 0.33f, rgb, alpha);
 			}
 		}
 	}
@@ -292,11 +327,12 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 		Vector3f p = new Vector3f();
 		if (own) {
 			strength *= 0.55f;
-			flash *= 0.4f;
+			flash *= 0.12f;
 		}
+		Vector3f normal = new Vector3f();
 		for (int i = 0; i < (own ? 3 : BOXES.length); i++) {
 			float[] b = BOXES[i];
-			float grow = i == 5 ? 0.52f : 0.28f;
+			float grow = i == 5 ? 0.51f : 0.27f;
 			float x0 = b[0] - grow, y0 = b[1] - grow, z0 = b[2] - grow, x1 = b[0] + b[3] + grow, y1 = b[1] + b[4] + grow, z1 = b[2] + b[5] + grow;
 			if (slim && i == 1) {
 				x0 += 1f;
@@ -304,11 +340,20 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 				x1 -= 1f;
 			}
 			for (int f = 0; f < 6; f++) {
-				int nu = 2, nv = f < 4 ? 6 : 2;
-				for (int u = 0; u < nu; u++) {
-					for (int v = 0; v < nv; v++) {
+				// only the sides turned to the camera: the far ones would show past his outline as a hard bright line
+				parts[i].transformPosition((f == 2 ? x0 : f == 3 ? x1 : (x0 + x1) / 2f) / 16f, (f == 4 ? y0 : f == 5 ? y1 : (y0 + y1) / 2f) / 16f,
+						(f == 0 ? z0 : f == 1 ? z1 : (z0 + z1) / 2f) / 16f, p);
+				parts[i].transformDirection(f == 2 ? -1f : f == 3 ? 1f : 0f, f == 4 ? -1f : f == 5 ? 1f : 0f, f == 0 ? -1f : f == 1 ? 1f : 0f, normal);
+				if (normal.dot(p) >= 0f) {
+					continue;
+				}
+				float[] us = ACROSS, vs = f < 4 ? ALONG : ACROSS;
+				for (int u = 0; u < us.length - 1; u++) {
+					for (int v = 0; v < vs.length - 1; v++) {
 						for (int c = 0; c < 4; c++) {
-							float fu = (u + (c == 1 || c == 2 ? 1 : 0)) / (float) nu, fv = (v + (c >= 2 ? 1 : 0)) / (float) nv;
+							float fu = us[u + (c == 1 || c == 2 ? 1 : 0)], fv = vs[v + (c >= 2 ? 1 : 0)];
+							// thin at the very edges, so it never stands round him as a hard line
+							float soft = fu == 0f || fu == 1f || fv == 0f || fv == 1f ? 0.12f : 1f;
 							float x, y, z;
 							switch (f) {
 								case 0 -> { x = Mth.lerp(fu, x0, x1); y = Mth.lerp(fv, y0, y1); z = z0; }
@@ -329,7 +374,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 							}
 							a += flash * 0.7f;
 							parts[i].transformPosition(x / 16f, y / 16f, z / 16f, p);
-							float w = Math.min(1f, a);
+							float w = Math.min(1f, a) * soft;
 							vc.addVertex(p.x, p.y, p.z).setColor(1f, dark ? 0.12f + 0.25f * w : 0.72f + 0.2f * w, dark ? 0.08f + 0.2f * w : 0.26f + 0.45f * w, w * 0.8f);
 						}
 					}
@@ -337,6 +382,9 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 			}
 		}
 	}
+
+	/** Where the glow's faces are cut: a narrow band along each edge. */
+	private static final float[] ACROSS = { 0f, 0.14f, 0.5f, 0.86f, 1f }, ALONG = { 0f, 0.06f, 0.2f, 0.4f, 0.6f, 0.8f, 0.94f, 1f };
 
 	private static float spike(float age, float at, float rise, float fall) {
 		return age < at ? smooth(at - rise, at, age) : 1f - smooth(at, at + fall, age);
@@ -507,7 +555,7 @@ public final class SentrySuitUp extends RenderLayer<AbstractClientPlayer, Player
 
 	// ---------------------------------------------------------------- quads (camera space)
 
-	private static void put(VertexConsumer vc, float x, float y, float z, float u, float v, int rgb, float alpha) {
+	static void put(VertexConsumer vc, float x, float y, float z, float u, float v, int rgb, float alpha) {
 		vc.addVertex(x, y, z).setColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, (int) (255 * Mth.clamp(alpha, 0f, 1f))).setUv(u, v)
 				.setLight(LightTexture.FULL_BRIGHT).setNormal(0f, 1f, 0f);
 	}

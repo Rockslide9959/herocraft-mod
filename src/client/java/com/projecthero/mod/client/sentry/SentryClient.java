@@ -104,6 +104,7 @@ public final class SentryClient {
 			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
 				helper.register(new SentrySuitLayer(playerRenderer));
 				helper.register(new SentryFlightPose(playerRenderer)); // v0.18.11: the take-off flash, the Void's smoke
+				helper.register(new SentryGlowFx(playerRenderer)); // v0.18.11: rebuilt out of light; the Void staggered
 				helper.register(new SentrySuitUp(playerRenderer)); // v0.18.11: the light round the suit as it forms
 			}
 		});
@@ -114,6 +115,8 @@ public final class SentryClient {
 		ClientTickEvents.END_CLIENT_TICK.register(SentryFlightPose::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(SentrySuitUp::tick);
 		com.projecthero.mod.client.fpbody.FirstPersonBody.register(com.projecthero.mod.sentry.SentrySuit::suitingUp); // v0.18.11: he watches his own arms
+		com.projecthero.mod.client.fpbody.FirstPersonBody.register(SentryGlowFx::ownBody);
+		ClientPlayNetworking.registerGlobalReceiver(com.projecthero.mod.sentry.network.SentryClocPayload.TYPE, (payload, context) -> SentryClocHud.receive(payload));
 		HudRenderCallback.EVENT.register(SentryHud::render);
 		HudRenderCallback.EVENT.register(VoidTakeoverClient::renderHud);
 		HudRenderCallback.EVENT.register(SentryFxClient::renderFlash);
@@ -127,6 +130,7 @@ public final class SentryClient {
 		ClientTickEvents.START_CLIENT_TICK.register(VoidTakeoverClient::startTick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SentryFxClient.reset();
+			SentryClocHud.clear();
 			VoidTakeoverClient.reset();
 			VoidDecayClient.reset();
 			trialShown = 0L;

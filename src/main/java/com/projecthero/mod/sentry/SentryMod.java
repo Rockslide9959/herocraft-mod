@@ -46,6 +46,8 @@ public final class SentryMod {
 		SentryItems.initialize();
 		SentryDamage.initialize();
 		VoidMatter.initialize();
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.sentry.network.SentryClocPayload.TYPE,
+				com.projecthero.mod.sentry.network.SentryClocPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SentryFxPayload.TYPE, SentryFxPayload.CODEC);
 		// rework 2: blocks fading to black under the Void, in batches
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.sentry.network.VoidDecayPayload.TYPE,
@@ -87,21 +89,21 @@ public final class SentryMod {
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Sentry.onPlayerRespawn(newPlayer));
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
 			if (Sentry.inTakeover(player)) {
-				VoidTakeover.end(player, VoidTakeover.End.LOGGED_OUT); // a portal / teleport mid-takeover lets go (both worlds heal)
+				VoidTakeover.changedWorld(player, origin, destination); // v0.18.11: it goes on in the new world; the old one heals
 			}
 			Sentry.clearTransient(player);
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer p = handler.getPlayer();
 			if (Sentry.inTakeover(p)) {
-				VoidTakeover.end(p, VoidTakeover.End.LOGGED_OUT);
+				VoidTakeover.suspend(p); // v0.18.11: saved, and it goes on when he is back; the eaten world heals meanwhile
 			}
 			Sentry.clearTransient(p);
 			Sentry.forget(p.getUUID());
 		});
 		// the body is the Void's: his own clicks do nothing (round 3: Calm is gone)
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+				!level.isClientSide() && (Sentry.inTakeover(player) || SentryReform.reforming(player)) ? InteractionResult.FAIL : InteractionResult.PASS);
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) ->
 				!level.isClientSide() && Sentry.inTakeover(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
