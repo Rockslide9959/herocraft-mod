@@ -529,7 +529,7 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		} else if (!level().isClientSide()) {
 			flown += this.getDeltaMovement().length();
 			sweepPath();
-			if (!isReturning() && flown >= MAX_RANGE) {
+			if (!isReturning() && (flown >= MAX_RANGE || com.projecthero.mod.entity.MjolnirEntity.atTheEdge(this))) {
 				beginReturn();
 			}
 		}

@@ -616,7 +616,13 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 					return;
 				}
 			}
-			case THROWN -> tickThrown();
+			case THROWN -> {
+				tickThrown();
+				if (atTheEdge(this)) { // v0.18.11: it would stop there, out of everyone's reach
+					beginReturn();
+					return;
+				}
+			}
 			default -> {
 			}
 		}
@@ -785,6 +791,11 @@ public class MjolnirEntity extends ThrowableItemProjectile {
 			serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY(), this.getZ(), 1, 0.15, 0.15, 0.15, 0.0);
 		}
 		return false;
+	}
+
+	/** Its next step would take it out of the land that is ticking. */
+	public static boolean atTheEdge(Entity e) {
+		return e.level() instanceof ServerLevel l && !l.isPositionEntityTicking(net.minecraft.core.BlockPos.containing(e.position().add(e.getDeltaMovement())));
 	}
 
 	private void tickThrown() {

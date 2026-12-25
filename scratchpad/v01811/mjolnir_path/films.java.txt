@@ -138,7 +138,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	/** Press R for real and wait until it is in the hand (or waits outside). */
 	static boolean home(int most) throws Exception { return until(most, () -> { try { return sv(p -> has(who(p))); } catch (Exception e) { return false; } }); }
 	static void result(String n, boolean ok, long t0) throws Exception { trace = false; if (sFar > 0 && !ok) sv(p -> { FarReturn f = FarReturn.of(idOf(who(p))); if (f != null) say("still far: " + far(f) + " at " + f.pos()); return null; }); say("RESULT " + n + " home " + ok + " ticks " + (ticks - t0) + " copies " + sv(p -> copies(who(p))) + " | server entity ticks " + sTicks + " INSIDE " + sIn + " waiting " + sWait + " far " + sFar + " maxstep " + String.format("%.2f", sJump) + " | client ticks " + cTicks + " INSIDE " + cIn + " maxstep " + String.format("%.2f", cJump) + " apart " + String.format("%.1f", apart) + " | " + report); }
-	static void callR() throws Exception { calm(); reset(); tr = 0; trace = true; key(GLFW.GLFW_KEY_R, 2); }
+	static void callR() throws Exception { String n = rec; rec = null; calm(); rec = n; reset(); tr = 0; trace = true; key(GLFW.GLFW_KEY_R, 2); }
 
 	static void script() throws Exception {
 		while (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) Thread.sleep(200);
@@ -152,13 +152,15 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		ticks(70); view(false, false); callR(); long t = ticks; result(n, home(600), t);
 	}
 	static void forest() throws Exception { var q = sv(p -> p.serverLevel().findClosestBiome3d(b -> b.is(BiomeTags.IS_FOREST), p.blockPosition(), 2000, 32, 64)); if (q == null) { say("no forest"); return; } BlockPos c = q.getFirst(); for (int i = 0; i < 3; i++) trip("forest" + i, 45, c.getX() + 24 * i, c.getZ() + 16 * i); }
+	/** Closed at his end, stone walls, a glass roof to see in by: the only way is in at the far end and round the bend. */
 	static void corner() throws Exception {
-		BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); BlockPos g = a[0] = dry(l, 420, 160); BlockState w = Blocks.STONE_BRICKS.defaultBlockState();
-			for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) { for (int y = 0; y < 12; y++) l.setBlock(g.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); l.setBlock(g.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); }
-			for (int i = -9; i <= 3; i++) for (int y = 0; y < 9; y++) { l.setBlock(g.offset(i, y, 0), w, 2); l.setBlock(g.offset(3, y, Math.min(0, -(i + 9) / 2)), w, 2); }
-			p.teleportTo(l, g.getX() - 0.5, g.getY(), g.getZ() - 3.5, 180, 0); lay(p, l, Vec3.atBottomCenterOf(g).add(-1, 0.3, 8)); return null; });
-		ticks(70); view(true, true); Vec3 v = Vec3.atBottomCenterOf(a[0]); aim(v.x + 10, v.y + 12.5, v.z - 2, v.x + 0.5, v.y, v.z + 0.5); record("corner"); ticks(15); callR(); long t = ticks; boolean ok = home(300); result("corner", ok, t); ticks(20); rest();
+		BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); BlockPos g = a[0] = dry(l, 420, 160);
+			for (int x = -8; x <= 18; x++) for (int z = -8; z <= 18; z++) { for (int y = 0; y < 14; y++) l.setBlock(g.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); l.setBlock(g.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); }
+			for (int x = -2; x <= 12; x++) for (int z = -2; z <= 10; z++) { boolean in = in(x, z), by = false; for (int q = -1; q <= 1; q++) for (int k = -1; k <= 1; k++) by |= in(x + q, z + k); if (!by) continue; for (int y = 0; y < 4; y++) l.setBlock(g.offset(x, y, z), in ? y == 3 ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState(), 2); if (in) l.setBlock(g.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 2); }
+			p.teleportTo(l, g.getX() + 0.5, g.getY(), g.getZ() + 0.5, -90, 0); lay(p, l, Vec3.atBottomCenterOf(g).add(3, 0.3, 9)); return null; });
+		ticks(90); view(true, true); Vec3 v = Vec3.atBottomCenterOf(a[0]); aim(v.x + 5.5, v.y + 15, v.z - 4.5, v.x + 5, v.y, v.z + 4.2); record("corner"); ticks(15); callR(); long t = ticks; boolean ok = home(300); result("corner", ok, t); ticks(20); rest();
 	}
+	static boolean in(int x, int z) { return x >= -1 && x <= 11 && z >= -1 && z <= 1 || x >= 9 && x <= 11 && z >= -1 && z <= 10; }
 	/** The way the air goes from the open into the ground: a real cave the world made. */
 	static BlockPos[] findCave(ServerLevel l, int cx, int cz) {
 		int R = 72; Map<BlockPos, Integer> d = new HashMap<>(); Map<BlockPos, BlockPos> from = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); Map<Long, Integer> top = new HashMap<>();
@@ -176,8 +178,8 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	static void house(boolean door) throws Exception {
 		String n = door ? "door" : "sealed"; BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); a[0] = dry(l, door ? 520 : 460, 420); house(l, a[0], door); BlockPos g = a[0]; p.teleportTo(l, g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 0, 0); lay(p, l, Vec3.atBottomCenterOf(g).add(-4, 0.3, 12)); return null; });
-		ticks(70); view(true, true); Vec3 v = Vec3.atBottomCenterOf(a[0]); aim(v.x + 7.5, v.y + 4.2, v.z + 11, v.x - 0.5, v.y + 1.2, v.z + 3); record(n); ticks(10); callR(); long t = ticks;
-		boolean w = until(400, () -> sWait > 0); say(n + " waits " + w + " after " + (ticks - t) + " " + report); ticks(40); view(false, false); camAbs = null; ticks(45); view(true, true); aim(v.x + 7.5, v.y + 4.2, v.z + 11, v.x - 0.5, v.y + 1.2, v.z + 3); ticks(10);
+		ticks(70); view(true, true); Vec3 v = Vec3.atBottomCenterOf(a[0]); aim(v.x + 4.5, v.y + 3, v.z + 9.5, v.x - 0.8, v.y + 1.1, v.z + 3); record(n); ticks(10); callR(); long t = ticks;
+		boolean w = until(400, () -> sWait > 0); say(n + " waits " + w + " after " + (ticks - t) + " " + report); ticks(40); view(false, false); camAbs = null; ticks(45); view(true, true); aim(v.x + 4.5, v.y + 3, v.z + 9.5, v.x - 0.8, v.y + 1.1, v.z + 3); ticks(10);
 		sv(p -> { ServerLevel l = p.serverLevel(); for (int y = 0; y < 2; y++) { BlockPos b = a[0].offset(0, y, 3); if (door) l.setBlock(b, l.getBlockState(b).setValue(DoorBlock.OPEN, true), 10); else l.destroyBlock(b, false); } return null; }); long o = ticks;
 		boolean ok = home(300); say(n + " in after opening: " + (ticks - o) + " ticks"); result(n, ok, t); ticks(20); rest();
 	}
@@ -188,7 +190,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	static BlockPos spot(ServerLevel l, int x, int z) { for (int i = 0; i < 400; i++) { int X = x + i % 20, Z = z + i / 20; l.getChunk(X >> 4, Z >> 4); for (int y = 34; y < 100; y++) { BlockPos b = new BlockPos(X, y, Z); boolean air = l.getBlockState(b.below()).isSolidRender(l, b.below()); for (int q = 0; q < 5 && air; q++) air = l.getBlockState(b.above(q)).isAir(); if (air) return b; } } return new BlockPos(x, 64, z); }
 	static void far(String n, int dist) throws Exception {
-		see(6); BlockPos[] a = new BlockPos[2]; int x0 = dist > 1000 ? -2400 : axe ? -900 : 60; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); a[0] = dry(l, x0, 300); a[1] = dry(l, x0 + dist, 300 + dist / 3); p.teleportTo(l, a[1].getX() + 0.5, a[1].getY(), a[1].getZ() + 0.5, 0, 0); return null; });
+		see(6); BlockPos[] a = new BlockPos[2]; int x0 = dist > 1000 ? -2400 : axe ? -900 : 60; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); a[0] = dry(l, x0, 300); a[1] = dry(l, x0 + dist, 300 + dist / 3); for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) { for (int y = 0; y < 24; y++) l.setBlock(a[0].offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); l.setBlock(a[0].offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); } p.teleportTo(l, a[1].getX() + 0.5, a[1].getY(), a[1].getZ() + 0.5, 0, 0); return null; });
 		ticks(60); sv(p -> { lay(p, p.serverLevel(), Vec3.atBottomCenterOf(a[1]).add(0, 0.3, 0)); return null; }); ticks(30);
 		sv(p -> { p.teleportTo(p.serverLevel(), a[0].getX() + 0.5, a[0].getY(), a[0].getZ() + 0.5, (float) Math.toDegrees(Math.atan2(-(a[1].getX() - a[0].getX()), a[1].getZ() - a[0].getZ())), -12); return null; }); ticks(200);
 		view(false, false); record(n); ticks(10); callR(); long t = ticks; boolean ok = home(1800); result(n + " " + (int) Math.sqrt(a[0].distSqr(a[1])) + " blocks", ok, t); ticks(20); rest(); see(2);
@@ -198,14 +200,14 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		BlockPos[] a = new BlockPos[1]; sv(p -> { ServerLevel l = p.serverLevel(); p.getInventory().clearContent(); a[0] = dry(l, 620, 200); house(l, a[0], true); BlockPos b = a[0]; for (int y = 0; y < 2; y++) l.setBlock(b.offset(0, y, 3), l.getBlockState(b.offset(0, y, 3)).setValue(DoorBlock.OPEN, true), 10);
 			var prof = new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes("thor2".getBytes()), "thor2"); var info = net.minecraft.server.level.ClientInformation.createDefault(); ServerPlayer o = new ServerPlayer(p.server, l, prof, info); var c = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND); new io.netty.channel.embedded.EmbeddedChannel(c); p.server.getPlayerList().placeNewPlayer(c, o, net.minecraft.server.network.CommonListenerCookie.createInitial(prof, false));
 			o.setGameMode(GameType.SURVIVAL); o.teleportTo(l, b.getX() + 0.5, b.getY(), b.getZ() - 1.5, 0, 0); owner = o.getUUID(); arm(o); lay(o, l, Vec3.atBottomCenterOf(b).add(-6, 0.3, -4)); p.teleportTo(l, b.getX() + 7.5, b.getY(), b.getZ() + 9.5, 145, 5); return null; });
-		ticks(70); view(false, true); record("watch"); ticks(5); reset(); sv(p -> { say("watch answered " + MjolnirRecall.call(who(p))); return null; }); long t = ticks; boolean ok = home(300); result("watch", ok, t); ticks(10); rec = null;
+		ticks(70); view(false, true); record("watch"); ticks(5); calm(); reset(); tr = 0; trace = true; sv(p -> { say("watch answered " + MjolnirRecall.call(who(p))); return null; }); long t = ticks; boolean ok = home(300); result("watch", ok, t); ticks(10); rec = null;
 		sv(p -> { who(p).connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("bye"))); return null; });
 	}
 	static void fight() throws Exception {
 		BlockPos[] a = new BlockPos[1]; sv(p -> { arm(p); ServerLevel l = p.serverLevel(); BlockPos g = a[0] = dry(l, 560, 160); for (int x = -10; x <= 10; x++) for (int z = -6; z <= 22; z++) { for (int y = 0; y < 9; y++) l.setBlock(g.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); l.setBlock(g.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); } p.teleportTo(l, g.getX() + 0.5, g.getY(), g.getZ() + 0.5, 0, 4);
 			for (int i = 0; i < 5; i++) { Zombie z = EntityType.ZOMBIE.create(l); z.moveTo(g.getX() - 2 + i, g.getY(), g.getZ() + 12 + i % 2 * 2, 180, 0); z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(60); z.setHealth(60); l.addFreshEntity(z); } return null; });
-		ticks(30); view(false, false); record("fight");
-		for (int i = 0; i < 4; i++) { reset(); long t = ticks; cl(mc -> mc.options.keyUse.setDown(true)); ticks(2); cl(mc -> mc.options.keyUse.setDown(false)); boolean gone = until(20, () -> { try { return !sv(p -> has(p)); } catch (Exception e) { return false; } }); boolean ok = home(200); say("  thrown " + gone); result("fight" + i, ok, t); ticks(14); if (i == 1) view(true, false); }
-		sv(p -> { float h = 0; int n = 0; for (Entity e : p.serverLevel().getAllEntities()) if (e instanceof Zombie z) { h += z.getHealth(); n++; } say("zombies left " + n + " health " + h); for (Entity e : p.serverLevel().getAllEntities()) if (e instanceof Zombie) e.discard(); return null; }); rest();
+		see(6); ticks(60); view(false, false); record("fight");
+		for (int i = 0; i < 4; i++) { reset(); tr = 0; trace = true; long t = ticks; cl(mc -> mc.options.keyUse.setDown(true)); ticks(2); cl(mc -> mc.options.keyUse.setDown(false)); boolean gone = until(20, () -> { try { return !sv(p -> has(p)); } catch (Exception e) { return false; } }); boolean ok = home(200); say("  thrown " + gone); result("fight" + i, ok, t); ticks(14); if (i == 1) view(true, false); }
+		sv(p -> { float h = 0; int n = 0; for (Entity e : p.serverLevel().getAllEntities()) if (e instanceof Zombie z) { h += z.getHealth(); n++; } say("zombies left " + n + " health " + h); for (Entity e : p.serverLevel().getAllEntities()) if (e instanceof Zombie) e.discard(); return null; }); rest(); see(2);
 	}
 }

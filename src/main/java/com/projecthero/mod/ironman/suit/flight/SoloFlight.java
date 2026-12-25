@@ -224,9 +224,8 @@ public final class SoloFlight {
 			int n = route.size();
 			aim = Math.min(aim, n - 1);
 			while (aim < n - 1 && sweeps-- > 0) { // as far on as it can see
-				boolean sky = route.is(aim, FlightRoute.FREE) && route.is(aim + 1, FlightRoute.FREE) && at.distanceTo(route.at(aim)) < 12;
 				// (a leg may be longer than that, a long way down from the clouds say: then from its very start)
-				if (!sky && (at.distanceTo(route.at(aim + 1)) > 32 && at.distanceTo(route.at(aim)) > 0.01 || !air.sweep(at, route.at(aim + 1)))) {
+				if (at.distanceTo(route.at(aim + 1)) > 32 && at.distanceTo(route.at(aim)) > 0.01 || !air.sweep(at, route.at(aim + 1))) {
 					break;
 				}
 				aim++;
@@ -246,9 +245,12 @@ public final class SoloFlight {
 		boolean end = aim == route.size() - 1 && at.distanceTo(route.at(aim)) < 0.5;
 		if (end || at.distanceToSqr(from) > 1e-4) {
 			held = 0;
-		} else if (++held % 4 == 0 && air.loaded(pos.x, pos.z) && !seek() && held >= (restarts > 8 ? 60 : 12)) {
-			restarts++; // out of sight of its own way: think again from here
-			start(player);
+		} else if (++held % 4 == 0 && air.loaded(pos.x, pos.z)) {
+			int was = aim;
+			if ((!seek() || aim == was) && held >= (restarts > 8 ? 60 : 12)) {
+				restarts++; // out of sight of its own way, or that is shut just ahead: think again from here
+				start(player);
+			}
 		}
 		pos = at;
 		air.rest();
