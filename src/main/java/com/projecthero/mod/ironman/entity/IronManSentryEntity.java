@@ -2878,6 +2878,13 @@ public class IronManSentryEntity extends Entity {
 		setDeltaMovement(Vec3.ZERO);
 	}
 
+	/** After everything has ticked: the dog looks at what it shoots. */
+	void petLook() {
+		if (pet != null && !isRemoved()) {
+			pet.look();
+		}
+	}
+
 	void petTarget(LivingEntity t) {
 		getEntityData().set(TARGET_ID, t == null ? -1 : t.getId());
 	}

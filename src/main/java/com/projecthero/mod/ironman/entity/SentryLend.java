@@ -72,11 +72,20 @@ public final class SentryLend {
 			LentParts.tickAll();
 			for (IronManSentryEntity s : LENT.values()) {
 				keepUp(s);
+				s.petLook();
 			}
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				watch(p);
 			}
 		});
+	}
+
+	/** A dog's body round to what it shoots, a step a tick: on the server and on every screen (each works a mob's body out for itself). */
+	public static void turnBody(LivingEntity pet, float yaw) {
+		if (net.minecraft.util.Mth.degreesDifferenceAbs(pet.yBodyRot, yaw) > SentryPet.NECK) {
+			pet.setYRot(net.minecraft.util.Mth.approachDegrees(pet.yBodyRot, yaw, 20f));
+			pet.setYBodyRot(pet.getYRot());
+		}
 	}
 
 	/** {@code ServerStateReset}. */
