@@ -844,6 +844,7 @@ public class SuperheroArmorRenderer extends GeoArmorRenderer<SuperheroArmorItem>
 			net.minecraft.client.renderer.MultiBufferSource bufferSource, float partialTick, float limbSwing,
 			float limbSwingAmount, float netHeadYaw, float headPitch) {
 		com.projecthero.mod.armor.ArmorRenderContext.set(entity);
+		com.projecthero.mod.client.ironman.SentryFrontPlates.playerHead(baseModel); // v0.18.11
 		super.prepForRender(entity, stack, slot, baseModel, bufferSource, partialTick, limbSwing,
 				limbSwingAmount, netHeadYaw, headPitch);
 	}

@@ -99,6 +99,8 @@
 		"HumanoidModelLimbRegistryMixin",
 		"PlayerModelLimbRegistryMixin",
 		"PlayerRendererJointMixin",
+		"IronManStepAlignMixin",
+		"IronManStepSkinMixin",
 		"AbstractClientPlayerHulkFovMixin",
 		"GuiHulkRampageMixin",
 		"MouseHandlerHulkMindMixin",

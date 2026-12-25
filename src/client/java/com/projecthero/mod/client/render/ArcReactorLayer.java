@@ -48,6 +48,9 @@ public class ArcReactorLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 		if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof IronManArmorItem) {
 			return;
 		}
+		if (com.projecthero.mod.client.ironman.IronManSentryClient.chestShut(player, partialTick)) {
+			return; // v0.18.11: under the plate of the suit closing round them
+		}
 		pose.pushPose();
 		getParentModel().body.translateAndRotate(pose);
 		// body pivot is at the neck (model y points down); the sternum, on the chest's front face (z = -2 px), and the

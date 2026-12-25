@@ -54,7 +54,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly, slowOnly;
+	private static int slowRate = 2, slowSub = 9;
+	private static String slowAngles = "";
+	private static double slowNext;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -77,6 +80,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			stepsOnly = lines.length > 2 && lines[2].trim().equals("steps");
 			catchOnly = lines.length > 2 && lines[2].trim().equals("catch");
 			exitOnly = lines.length > 2 && lines[2].trim().equals("exit");
+			slowOnly = lines.length > 2 && lines[2].trim().equals("slow"); // 4th line: "<ticks a second> <frames a tick> <angles>"
+			if (slowOnly && lines.length > 3) {
+				String[] o = lines[3].trim().split(" ");
+				slowRate = Integer.parseInt(o[0]);
+				slowSub = Integer.parseInt(o[1]);
+				slowAngles = o[2];
+			}
 			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
@@ -86,9 +96,12 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		out.mkdirs();
 		ClientTickEvents.END_CLIENT_TICK.register(EraThreeFilmHarness::tick);
+		if (slowOnly) {
+			net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(ctx -> slowFrame(Minecraft.getInstance(), ctx.tickCounter().getGameTimeDeltaPartialTick(true)));
+		}
 		Thread wd = new Thread(() -> {
 			try {
-				Thread.sleep(480_000L);
+				Thread.sleep(slowOnly ? 580_000L : 480_000L);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -1001,6 +1014,82 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		});
 	}
 
+	/** Slow motion: the whole game runs at slowRate ticks a second and a frame is taken every 1/slowSub of a tick, so nothing is stretched. */
+	private static void slowFrame(Minecraft mc, float partial) {
+		File r = rec;
+		if (r == null || recN >= recMax) {
+			return;
+		}
+		double now = inWorldTicks + partial;
+		if (recN == 0) {
+			slowNext = now;
+		}
+		if (now >= slowNext) {
+			slowNext += 1.0 / slowSub;
+			if (now - slowNext > 1.5 / slowSub) {
+				System.out.println("[HARNESS] late frame " + recN + " by " + (now - slowNext));
+			}
+			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	/** v0.18.11: step out and step in, slowed down, from behind, two three-quarter views and close up on the chest and helmet. */
+	private static void planSlow(Minecraft mc) {
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		mc.options.framerateLimit().set(200);
+		mc.options.fov().set(34);
+		mc.getWindow().setWindowed(1280, 720);
+		locked = false;
+		java.util.Map<String, Vec3[]> cams = new java.util.LinkedHashMap<>();
+		cams.put("behind", new Vec3[] { b(1.0, 1.9, 3.5), b(0.1, 1.0, -0.3) });
+		cams.put("front_three_quarter", new Vec3[] { b(-3.3, 1.7, -2.9), b(0, 0.98, -0.45) });
+		cams.put("rear_three_quarter", new Vec3[] { b(-3.0, 1.8, 2.4), b(0, 0.98, -0.4) });
+		cams.put("close_up", new Vec3[] { b(-2.1, 1.75, -1.25), b(0, 1.45, -0.1) });
+		int t = 30;
+		for (var e : cams.entrySet()) {
+			String n = e.getKey();
+			if (!slowAngles.contains(n)) {
+				continue;
+			}
+			at(t, () -> {
+				cam(e.getValue()[0], e.getValue()[1]);
+				server(mc, p -> {
+					for (var x : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+						if (x instanceof IronManSentryEntity s) {
+							s.discard();
+						}
+					}
+					wear(p);
+					home(p);
+				});
+			});
+			at(t + 14, () -> key(mc, AbilitySlot.SLOT_6, true, true));
+			at(t + 24, () -> cmd(mc, "tick rate " + slowRate));
+			at(t + 26, () -> record("out_" + n, 2000));
+			at(t + 30, () -> key(mc, AbilitySlot.SLOT_6, true, false));
+			at(t + 100, () -> {
+				rec = null;
+				cmd(mc, "tick rate 20");
+			});
+			at(t + 118, () -> server(mc, p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() - 1.3, 0f, 0f)));
+			at(t + 124, () -> cmd(mc, "tick rate " + slowRate));
+			at(t + 126, () -> record("in_" + n, 2000));
+			tapC(mc, t + 128, true);
+			at(t + 200, () -> {
+				rec = null;
+				cmd(mc, "tick rate 20");
+				log(mc, "slow " + n);
+			});
+			t += 216;
+		}
+		at(t, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	private static ServerPlayer mock;
 
 	/** v0.18.11 emergency exit: a real hit takes the last integrity -- from the side, from the front, first person, and out of the air. */
@@ -1523,6 +1612,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (slowOnly) {
+				planSlow(mc);
+				return;
+			}
 			if (exitOnly) {
 				planExit(mc);
 				return;
@@ -1569,7 +1662,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			}
 		}
 		File r = rec; // one frame a tick: 20 frames a second
-		if (r != null && recN < recMax) {
+		if (r != null && recN < recMax && !slowOnly) {
 			Screenshot.grab(r, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
 			});
 		}

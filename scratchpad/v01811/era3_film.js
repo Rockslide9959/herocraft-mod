@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const FF = 'C:/Users/ethan/AppData/Local/CapCut/Apps/9.5.0.4050/ffmpeg.exe';
 const src = process.argv[2], root = process.cwd();
 const out = path.join(root, 'docs', 'screenshots', 'v0.18.11', 'iron_man_sentry_age', process.argv[3] || '');
+const FPS = process.argv[4] || '20', WIDTH = process.argv[5] || '960'; // slow motion: 60 1280
 const CS = path.join(root, 'scratchpad', 'contact_sheet.js');
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(path.join(src, 'screenshots')).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(src, 'screenshots', f), path.join(out, f));
@@ -18,7 +19,7 @@ for (const dir of fs.readdirSync(src).filter(d => d !== 'screenshots')) {
 	const tmp = path.join(film, '_seq');
 	fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
 	frames.forEach((f, i) => fs.copyFileSync(path.join(film, f), path.join(tmp, String(i).padStart(4, '0') + '.png')));
-	execFileSync(FF, ['-y', '-loglevel', 'error', '-framerate', '20', '-i', path.join(tmp, '%04d.png'), '-vf', 'scale=960:-2', '-c:v', 'h264_mf', '-b:v', '4M',
+	execFileSync(FF, ['-y', '-loglevel', 'error', '-framerate', FPS, '-i', path.join(tmp, '%04d.png'), '-vf', 'scale=' + WIDTH + ':-2', '-c:v', 'h264_mf', '-b:v', FPS === '20' ? '4M' : '10M',
 		'-pix_fmt', 'yuv420p', path.join(out, dir + '.mp4')]);
 	fs.rmSync(tmp, { recursive: true, force: true });
 	console.log(dir, frames.length);
