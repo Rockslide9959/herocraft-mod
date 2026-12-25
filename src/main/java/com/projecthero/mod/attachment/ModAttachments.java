@@ -253,6 +253,10 @@ public final class ModAttachments {
 			ProjectHeroMod.id("iron_man_lent_parts"),
 			builder -> builder.syncWith(com.projecthero.mod.ironman.suit.MicroRepeaterCall.State.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: who looks after an animal that can't be tamed (last rode or fed it), so a suit can go to it ({@code PetBody}). */
+	public static final AttachmentType<java.util.UUID> PET_KEEPER = AttachmentRegistry.create(
+			ProjectHeroMod.id("pet_keeper"), builder -> builder.persistent(UUIDUtil.CODEC));
+
 	/** v0.18.11: a lent suit coming off this entity in twelve parts, and whom those fly to. */
 	public static final AttachmentType<com.projecthero.mod.ironman.entity.LentParts.Leaving> LENT_LEAVING = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_lent_leaving"),
