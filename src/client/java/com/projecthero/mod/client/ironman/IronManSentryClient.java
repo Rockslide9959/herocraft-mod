@@ -364,7 +364,9 @@ public final class IronManSentryClient {
 		int lines = 0;
 		for (IronManSentryEntity s : OUT) {
 			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
-				cornerLine(g, Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s)), y, s);
+				cornerLine(g, com.projecthero.mod.ironman.entity.PetFlight.kind(who) // v0.18.11: what a mount flies on
+						? Component.translatable("hud.projecthero.ironman.lent_out_mount", who.getDisplayName(), suitName(s), percent(s), s.lentCharge())
+						: Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s)), y, s);
 				y -= 12;
 				lines++;
 			}

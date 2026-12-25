@@ -5407,6 +5407,19 @@ suit stands). Everything the dog does, they do, through the same `SentryPet`.
 - A mount with a rider (or a camel lying down) is never turned to what it shoots: only the emitters swing round (`PetBody.steered`). A parrot in a suit
   doesn't get on a shoulder. In a bucket, dead or in another dimension: the suit has everything and flies home.
 
+**A mount that flies** (`PetFlight`, user: "Yes, let it fly", to "Should a horse wearing the armour be able to fly while you ride it?"). Horse body and
+camel, saddled, the suit all on, the suit's owner in the saddle.
+- Keys: the riding keys only. Double-tap jump (`IronManActionPayload.TOGGLE_FLIGHT`, asked before any flight of the rider's own) takes off and lands; W
+  goes where they look (12 degrees up or down still count as level), jump climbs. `canJump` is false in the air, so there is no jump bar.
+- 1.1 blocks a tick (`CRUISE`; the fastest horse gallops 0.71), 2 energy a second, a word at 15%.
+- State: the synced `PET_FLIGHT` attachment on the mount, FLYING or SINKING with the tick it began. The server sets it (`toggle`, `tick`); the rider's
+  client moves the mount (`ridden`, in place of `LivingEntity.travelRidden`). `isNoGravity` is true meanwhile, which also keeps the server's check on
+  floating vehicles quiet.
+- Whatever ends it (dry, called back, broken, the rider gone, Shift) makes it SINK: 0.32 a tick, 0.13 over the last five blocks. The suit comes off
+  after it lands (`SentryPet.end` -> `PetFlight.land`). Unridden, the server lets it down itself.
+- Shift follows `SaddleShift` in this saddle, on the ground too, because of Shift + H; in the air it only ever sets the mount down.
+- Client: `PetFlightClient` (tilt round the saddle, rider included; legs; jets at the hooves and shoulders, placed by `PetArmorLayer.nozzles`; engine loop).
+
 **In pieces** (`LentParts`, user: "for micro repeaters sending suits should fly in pieces"): the sender wears Micro-Repeaters (looked at when the
 suit is sent, and again when it is called back). The same twelve parts, the same flight (`SuitFlight`, whose target may be any entity) and the same
 order (`MicroRepeaterCall.nextPart`) as a called suit. All eight suits that can be sent can go this way.

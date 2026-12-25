@@ -11,8 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projecthero.mod.ironman.IronManDamage;
+import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import com.projecthero.mod.ironman.entity.PetBody;
+import com.projecthero.mod.ironman.entity.PetFlight;
 import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.suit.EraThree;
 
@@ -215,6 +217,102 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 			end(h, owner, suit, parrot);
 			h.succeed();
 		});
+	}
+
+	private static AbstractHorse saddled(GameTestHelper h, ServerPlayer owner) {
+		AbstractHorse horse = animal(h, EntityType.HORSE, new Vec3(4.5, 2, 4.5));
+		horse.tameWithName(owner);
+		horse.equipSaddle(new ItemStack(Items.SADDLE), null);
+		horse.setNoAi(false); // (without it nothing moves it, not even down)
+		return horse;
+	}
+
+	/** Up in the air, the owner in the saddle, flying. */
+	private static void takeOff(GameTestHelper h, ServerPlayer owner, AbstractHorse horse) {
+		horse.setPos(horse.getX(), horse.getY() + 4, horse.getZ());
+		horse.setOnGround(false);
+		h.assertTrue(owner.startRiding(horse, true), "in the saddle");
+		IronManFlight.toggle(owner);
+		h.assertTrue(PetFlight.state(horse) == PetFlight.FLYING && horse.isNoGravity() && !horse.canJump(), "double-tap jump: it flies");
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
+	public void whenAMountFlies(GameTestHelper h) {
+		ServerPlayer owner = suited(h, EraThree.SENTINEL);
+		IronManSentryEntity suit = park(h, owner);
+		AbstractHorse horse = saddled(h, owner);
+		owner.startRiding(horse, true);
+		h.assertTrue(!PetFlight.toggle(owner) && !PetFlight.airborne(horse), "no suit, no flight");
+		owner.stopRiding();
+		SentryLend.useOnPet(owner, horse);
+		untilOn(h, suit, horse, () -> {
+			takeOff(h, owner, horse);
+			float energy = suit.reactorCharge();
+			later(h, 10, () -> {
+				h.assertTrue(suit.reactorCharge() < energy, "on the suit's energy");
+				h.assertFalse(PetFlight.dismounts(owner, true), "Shift doesn't get anybody off up there");
+				h.assertTrue(PetFlight.state(horse) == PetFlight.SINKING && owner.getVehicle() == horse, "it sets them down instead");
+				IronManFlight.toggle(owner);
+				h.assertTrue(PetFlight.state(horse) == PetFlight.FLYING, "and double-tap jump takes it up again");
+				suit.emptyForTests();
+				later(h, 3, () -> {
+					h.assertTrue(PetFlight.state(horse) == PetFlight.SINKING, "out of energy: down, not a fall");
+					end(h, owner, suit, horse);
+					h.succeed();
+				});
+			});
+		});
+	}
+
+	/** Its rider gone in the air: down by itself, unhurt; called back then, the suit waits for the ground. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
+	public void itSinksGentlyAndThenTheSuitComesOff(GameTestHelper h) {
+		ServerPlayer owner = suited(h, "mark_vii");
+		IronManSentryEntity suit = park(h, owner);
+		AbstractHorse horse = saddled(h, owner);
+		SentryLend.useOnPet(owner, horse);
+		double[] was = { Double.NaN };
+		h.onEachTick(() -> { // (up here: from inside another check it would upset the list the test framework is going through)
+			if (!Double.isNaN(was[0])) {
+				h.assertTrue(was[0] - horse.getY() < 0.5, "never a fall (" + (was[0] - horse.getY()) + ")");
+				h.assertTrue(!PetFlight.airborne(horse) || suit.stepKind() == IronManSentryEntity.STEP_PET, "the suit stays on until it stands");
+				was[0] = horse.getY();
+			}
+		});
+		untilOn(h, suit, horse, () -> {
+			takeOff(h, owner, horse);
+			owner.stopRiding();
+			SentryLend.useOnPet(owner, horse);
+			h.assertTrue(PetFlight.state(horse) == PetFlight.SINKING && suit.stepKind() == IronManSentryEntity.STEP_PET, "still in it on the way down");
+			was[0] = horse.getY();
+			float hp = horse.getHealth();
+			h.succeedWhen(() -> {
+				h.assertTrue(!PetFlight.airborne(horse) && !horse.isNoGravity() && horse.getHealth() == hp, "down, unhurt");
+				h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && SentryLend.onPet(horse) == null, "and the suit is home");
+				end(h, owner, suit, horse);
+			});
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void howFastItGoes(GameTestHelper h) {
+		for (float pitch : new float[] { -90f, -45f, 0f, 10f, 45f, 90f }) {
+			for (boolean climb : new boolean[] { false, true }) {
+				Vec3 v = Vec3.ZERO;
+				for (int i = 0; i < 200; i++) {
+					v = PetFlight.steer(v, 30f, pitch, 1f, 1f, climb, 0.0, 100);
+				}
+				h.assertTrue(v.length() <= PetFlight.CRUISE + 0.001, "a cruise, no more (" + v.length() + ")");
+			}
+		}
+		Vec3 level = Vec3.ZERO, still = new Vec3(1, 0.4, 0);
+		for (int i = 0; i < 200; i++) {
+			level = PetFlight.steer(level, 0f, 10f, 0.98f, 0f, false, 0.0, 100);
+			still = PetFlight.steer(still, 0f, 40f, 0f, 0f, false, 0.0, 100);
+		}
+		h.assertTrue(level.horizontalDistance() > 0.9 && Math.abs(level.y) < 0.01, "looking a little down is still level flight");
+		h.assertTrue(still.length() < 0.01, "no key: it hovers");
+		h.succeed();
 	}
 
 	/** Ridden: the emitters shoot what is behind it too, and the horse stays the rider's to turn. */

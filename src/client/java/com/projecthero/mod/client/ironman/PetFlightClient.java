@@ -25,6 +25,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -65,6 +66,16 @@ public final class PetFlightClient {
 				&& (PetFlight.airborne(h) || WolfArmorClient.on(h) != null && WolfArmorClient.on(h).stepKind() == IronManSentryEntity.STEP_PET);
 	}
 
+	/** Ticks in this saddle; a word about the keys once vanilla's own (how to get off) has gone. */
+	private static int saddled;
+
+	private static void hint(Minecraft mc) {
+		saddled = mc.player != null && mounted(mc.player) && ((AbstractHorse) mc.player.getVehicle()).isSaddled() ? saddled + 1 : 0;
+		if (saddled == 70 && !PetFlight.airborne(mc.player.getVehicle())) {
+			mc.gui.setOverlayMessage(Component.translatable("message.projecthero.ironman.lend.pet_fly_hint", mc.options.keyJump.getTranslatedKeyMessage()), false);
+		}
+	}
+
 	private static void tick(Minecraft mc) {
 		if (mc.level == null) {
 			LOOKS.clear();
@@ -73,6 +84,7 @@ public final class PetFlightClient {
 		if (mc.isPaused()) {
 			return;
 		}
+		hint(mc);
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e instanceof AbstractHorse h && PetFlight.airborne(h) && !LOOKS.containsKey(h.getId())) {
 				LOOKS.put(h.getId(), new Look());
