@@ -509,6 +509,28 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		};
 	}
 
+	/** "gui:x": the suit's own page (I key, also its Guidebook section), top to bottom. */
+	private static int gui(Minecraft mc, int t) {
+		at(t, () -> {
+			suit = "hulkbuster_2";
+			view(mc, "fp");
+			mobs(mc, false);
+			server(mc, p -> {
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 30, () -> mc.setScreen(new com.projecthero.mod.client.gui.IronManSuitInfoScreen()));
+		for (int i = 0; i < 8; i++) {
+			float k = i / 7f;
+			int n = i;
+			at(t + 40 + i * 6, () -> ((com.projecthero.mod.client.gui.IronManSuitInfoScreen) mc.screen).scrollFraction(k));
+			at(t + 43 + i * 6, () -> shot(mc, "page" + n));
+		}
+		at(t + 95, () -> mc.setScreen(null));
+		return t + 100;
+	}
+
 	/** "look/plain|glint|invis|many|mark_8|bare:view": a still picture and what a frame costs (nothing is filmed meanwhile). */
 	private static int look(Minecraft mc, int t, String scene, String v) {
 		String how = scene.substring(5);
@@ -925,7 +947,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		for (String job : jobs) {
 			String[] j = job.split(":");
 			for (String v : j[1].split(",")) {
-				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
+				t = j[0].startsWith("moves") ? moves(mc, t, j[0], v) : j[0].equals("gui") ? gui(mc, t) : j[0].startsWith("swap") ? swap(mc, t, j[0], v) : j[0].equals("parked") ? parked(mc, t, v) : j[0].startsWith("look/") ? look(mc, t, j[0], v) : j[0].startsWith("logout/") ? logout(mc, t, j[0], v) : j[0].startsWith("call/") ? call(mc, t, j[0], v) : build(mc, t, j[0], v);
 			}
 		}
 		at(t + 4, () -> {
