@@ -1,0 +1,331 @@
+package com.projecthero.mod.ironman.suit.flight;
+
+import com.projecthero.mod.ProjectHeroMod;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * v0.18.11 suit flight: a copy of the blocks round a flight, taken on the server thread chunk by chunk and then read by a search on
+ * another thread. All-air and all-stone sections are only marked, not copied, so a chunk costs a few microseconds. Chunks that are not
+ * loaded stay {@link FlightGrid#UNKNOWN}; nothing here ever loads one.
+ */
+public final class WorldSnapshot implements FlightGrid, BlockGetter {
+	/** Half the width and height of the body the ways are searched for (the chest plate, the biggest part). */
+	public static final double HALF_W = 0.26, HALF_H = 0.24;
+	/** Cells above the build limit that still count as sky. */
+	static final int OVER_TOP = 24;
+
+	
+
+	private static final class Chunk {
+		/** Per section: null = all air, {@link #FULL} = nothing but full blocks, else the copied states. */
+		Object[] sections;
+		short[] top;
+	}
+
+	private static final Object FULL = new Object();
+
+	private final Long2ObjectOpenHashMap<Chunk> chunks = new Long2ObjectOpenHashMap<>();
+	private final int minY, height, maxY;
+	private final boolean smash;
+	private long lastKey = Long.MIN_VALUE;
+	private Chunk last;
+	private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+
+	public WorldSnapshot(ServerLevel level, boolean smash) {
+		this.minY = level.getMinBuildHeight();
+		this.height = level.getHeight();
+		this.maxY = level.getMaxBuildHeight();
+		this.smash = smash;
+	}
+
+	/** Copy one chunk if it is loaded; false when it is not. Server thread. */
+	public boolean add(ServerLevel level, int cx, int cz) {
+		long key = ChunkPos.asLong(cx, cz);
+		if (chunks.containsKey(key)) {
+			return true;
+		}
+		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+		if (chunk == null) {
+			return false;
+		}
+		Chunk c = new Chunk();
+		LevelChunkSection[] src = chunk.getSections();
+		c.sections = new Object[src.length];
+		for (int i = 0; i < src.length; i++) {
+			LevelChunkSection s = src[i];
+			c.sections[i] = s.hasOnlyAir() ? null : !s.maybeHas(b -> kindOf(b) != K_FULL) ? FULL : s.getStates().copy();
+		}
+		c.top = new short[256];
+		Heightmap map = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING);
+		for (int x = 0; x < 16; x++) {
+			for (int z = 0; z < 16; z++) {
+				c.top[x << 4 | z] = (short) map.getFirstAvailable(x, z);
+			}
+		}
+		chunks.put(key, c);
+		return true;
+	}
+
+	public int size() {
+		return chunks.size();
+	}
+
+	private Chunk chunk(int x, int z) {
+		long key = ChunkPos.asLong(x >> 4, z >> 4);
+		if (key != lastKey) {
+			lastKey = key;
+			last = chunks.get(key);
+		}
+		return last;
+	}
+
+	@SuppressWarnings("unchecked")
+	private BlockState state(Chunk c, int x, int y, int z) {
+		if (y < minY || y >= maxY) {
+			return Blocks.AIR.defaultBlockState();
+		}
+		Object s = c.sections[y - minY >> 4];
+		return s == null ? Blocks.AIR.defaultBlockState() : s == FULL ? Blocks.STONE.defaultBlockState()
+				: ((PalettedContainer<BlockState>) s).get(x & 15, y & 15, z & 15);
+	}
+
+	// ------------------------------------------------------------------ what a block is to a flying part
+
+	/** Kinds of block state, worked out once each (numbers only: nothing here keeps a world alive). */
+	static final byte K_AIR = 1, K_FULL = 2, K_PART = 3, K_TALL = 4, K_LEAF = 5, K_GLASS = 6, K_WATER = 7, K_LAVA = 8, K_STICKY = 9,
+			K_FIRE = 10, K_DOOR = 11;
+	private static volatile byte[] kinds = new byte[0];
+
+	/** Tags can change with a data reload: forget what was worked out. */
+	public static void forget() {
+		kinds = new byte[0];
+	}
+
+	static byte kindOf(BlockState s) {
+		if (s.isAir()) {
+			return K_AIR;
+		}
+		int id = Block.getId(s);
+		byte[] k = kinds;
+		if (id >= k.length) {
+			k = kinds = java.util.Arrays.copyOf(k, Math.max(id + 1, Block.BLOCK_STATE_REGISTRY.size()));
+		}
+		byte v = k[id];
+		if (v == 0) {
+			k[id] = v = work(s);
+		}
+		return v;
+	}
+
+	private static byte work(BlockState s) {
+		if (s.is(BlockTags.LEAVES)) {
+			return K_LEAF;
+		}
+		if (s.is(ConventionalBlockTags.GLASS_BLOCKS) || s.is(ConventionalBlockTags.GLASS_PANES)) {
+			return s.getDestroySpeed(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0 ? K_FULL : K_GLASS;
+		}
+		if (s.hasProperty(BlockStateProperties.OPEN) && !s.getValue(BlockStateProperties.OPEN)
+				&& (s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.FENCE_GATES))) {
+			return K_DOOR;
+		}
+		VoxelShape shape;
+		try {
+			shape = s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+		} catch (RuntimeException e) {
+			return K_FULL; // a modded shape that needs the real world: keep out of it
+		}
+		if (shape.isEmpty()) {
+			FluidState f = s.getFluidState();
+			if (f.getType().isSame(Fluids.LAVA)) {
+				return K_LAVA;
+			}
+			if (!f.isEmpty()) {
+				return K_WATER;
+			}
+			if (s.is(Blocks.COBWEB) || s.is(Blocks.POWDER_SNOW) || s.is(Blocks.SWEET_BERRY_BUSH)) {
+				return K_STICKY;
+			}
+			return s.is(BlockTags.FIRE) ? K_FIRE : K_AIR;
+		}
+		if (Block.isShapeFullBlock(shape)) {
+			return K_FULL;
+		}
+		return shape.max(net.minecraft.core.Direction.Axis.Y) > 1.0 ? K_TALL : K_PART;
+	}
+
+	// ------------------------------------------------------------------ the grid
+
+	/** Where in a partly filled cell the body fits, tried in this order (its centre, from the cell's corner). */
+	static final double[][] ANCHORS = { { 0.5, 0.5, 0.5 }, { 0.5, 0.75, 0.5 }, { 0.5, 0.25, 0.5 }, { 0.27, 0.5, 0.5 }, { 0.73, 0.5, 0.5 },
+			{ 0.5, 0.5, 0.27 }, { 0.5, 0.5, 0.73 }, { 0.27, 0.5, 0.27 }, { 0.73, 0.5, 0.27 }, { 0.27, 0.5, 0.73 }, { 0.73, 0.5, 0.73 },
+			{ 0.27, 0.75, 0.5 }, { 0.73, 0.75, 0.5 }, { 0.5, 0.75, 0.27 }, { 0.5, 0.75, 0.73 } };
+
+	@Override
+	public int info(int x, int y, int z) {
+		if (y < minY || y >= maxY + OVER_TOP) {
+			return SOLID;
+		}
+		Chunk c = chunk(x, z);
+		if (c == null) {
+			return UNKNOWN;
+		}
+		int sky = y >= c.top[(x & 15) << 4 | z & 15] ? SKY : 0;
+		if (y >= maxY) {
+			return FlightGrid.open(1f, PLAIN | SKY);
+		}
+		BlockState s = state(c, x, y, z);
+		byte k = kindOf(s);
+		if (k == K_FULL) {
+			return SOLID;
+		}
+		boolean tallBelow = y > minY && tall(state(c, x, y - 1, z));
+		if (k == K_DOOR) {
+			// shut: a way for nobody, unless it leaves room beside it (a trapdoor flat on the floor)
+			int a = s.is(BlockTags.TRAPDOORS) ? anchor(c, x, y, z, s, tallBelow) : -1;
+			return a < 0 ? SOLID | DOOR : FlightGrid.open(1.3f, a << ANCHOR_SHIFT);
+		}
+		if (k == K_PART || k == K_TALL || tallBelow || (k == K_LEAF || k == K_GLASS) && !smash) {
+			if (k == K_LEAF) {
+				return SOLID;
+			}
+			int a = anchor(c, x, y, z, s, tallBelow);
+			return a < 0 ? SOLID : FlightGrid.open(1.3f, a << ANCHOR_SHIFT | sky);
+		}
+		return switch (k) {
+			case K_LEAF -> FlightGrid.open(9f, PLAIN | BREAK);
+			case K_GLASS -> FlightGrid.open(45f, PLAIN | BREAK);
+			case K_WATER -> FlightGrid.open(1.8f, PLAIN | sky);
+			case K_LAVA -> FlightGrid.open(60f, PLAIN | sky);
+			case K_STICKY -> FlightGrid.open(8f, PLAIN | sky);
+			case K_FIRE -> FlightGrid.open(6f, PLAIN | sky);
+			default -> FlightGrid.open(1f, PLAIN | sky);
+		};
+	}
+
+	private static boolean tall(BlockState s) {
+		byte k = kindOf(s);
+		return k == K_TALL || k == K_DOOR && s.is(BlockTags.FENCE_GATES);
+	}
+
+	private VoxelShape shape(BlockState s, int x, int y, int z) {
+		try {
+			return s.getCollisionShape(this, at.set(x, y, z));
+		} catch (RuntimeException e) {
+			ProjectHeroMod.LOGGER.debug("suit flight: no shape for {}", s);
+			return net.minecraft.world.phys.shapes.Shapes.block();
+		}
+	}
+
+	private int anchor(Chunk c, int x, int y, int z, BlockState s, boolean tallBelow) {
+		VoxelShape here = shape(s, x, y, z);
+		VoxelShape under = tallBelow ? shape(state(c, x, y - 1, z), x, y - 1, z) : null;
+		for (int i = 0; i < ANCHORS.length; i++) {
+			double[] a = ANCHORS[i];
+			if (!hits(here, a[0], a[1], a[2]) && (under == null || !hits(under, a[0], a[1] + 1, a[2]))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** Does the body centred at (x, y, z) in the shape's own block touch it? */
+	private static boolean hits(VoxelShape shape, double x, double y, double z) {
+		if (shape.isEmpty()) {
+			return false;
+		}
+		for (AABB b : shape.toAabbs()) {
+			if (b.maxX > x - HALF_W + 1e-6 && b.minX < x + HALF_W - 1e-6 && b.maxY > y - HALF_H + 1e-6 && b.minY < y + HALF_H - 1e-6
+					&& b.maxZ > z - HALF_W + 1e-6 && b.minZ < z + HALF_W - 1e-6) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The body's place in an open cell. */
+	public Vec3 point(int x, int y, int z) {
+		double[] a = ANCHORS[(info(x, y, z) & ANCHOR_MASK) >> ANCHOR_SHIFT];
+		return new Vec3(x + a[0], y + a[1], z + a[2]);
+	}
+
+	@Override
+	public boolean link(int x, int y, int z, int nx, int ny, int nz) {
+		Vec3 a = point(x, y, z), b = point(nx, ny, nz);
+		// every block that can reach the way between the two places
+		int x0 = Math.min(x, nx), x1 = Math.max(x, nx), y0 = Math.min(y, ny) - 1, y1 = Math.max(y, ny), z0 = Math.min(z, nz), z1 = Math.max(z, nz);
+		for (int i = x0; i <= x1; i++) {
+			for (int k = z0; k <= z1; k++) {
+				Chunk c = chunk(i, k);
+				if (c == null) {
+					return false;
+				}
+				for (int j = y0; j <= y1; j++) {
+					BlockState s = state(c, i, j, k);
+					byte kind = kindOf(s);
+					if (kind == K_AIR || kind == K_WATER || kind == K_LAVA || kind == K_STICKY || kind == K_FIRE
+							|| smash && (kind == K_LEAF || kind == K_GLASS) || j == y0 && !tall(s)) {
+						continue;
+					}
+					VoxelShape shape = shape(s, i, j, k);
+					for (int n = 0; n <= 8; n++) {
+						double f = n / 8.0;
+						if (hits(shape, a.x + (b.x - a.x) * f - i, a.y + (b.y - a.y) * f - j, a.z + (b.z - a.z) * f - k)) {
+							return false;
+						}
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	// ------------------------------------------------------------------ BlockGetter, for shapes that look at their neighbours
+
+	@Override
+	public BlockEntity getBlockEntity(BlockPos pos) {
+		return null;
+	}
+
+	@Override
+	public BlockState getBlockState(BlockPos pos) {
+		Chunk c = chunk(pos.getX(), pos.getZ());
+		return c == null ? Blocks.AIR.defaultBlockState() : state(c, pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	@Override
+	public FluidState getFluidState(BlockPos pos) {
+		return getBlockState(pos).getFluidState();
+	}
+
+	@Override
+	public int getHeight() {
+		return height;
+	}
+
+	@Override
+	public int getMinBuildHeight() {
+		return minY;
+	}
+}

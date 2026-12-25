@@ -99,6 +99,8 @@ public final class PathSearch {
 	private static final int SPARE_MAX = 700;
 	/** Page flag in {@code info}: the wall count is already in the cost. */
 	private static final int WEIGHED = 1 << 30;
+	/** What 0..6 walls round a cell add to it (sixteenths): a one-block crack counts for four blocks. */
+	private static final int[] WALLS = { 0, 2, 4, 8, 48, 52, 52 };
 
 	private final FlightGrid grid;
 	private final Request rq;
@@ -209,7 +211,7 @@ public final class PathSearch {
 		}
 		if (walls > 0) {
 			int c = (v & FlightGrid.COST_MASK) >>> FlightGrid.COST_SHIFT;
-			c = Math.min(0x3FF, c + walls * 2);
+			c = Math.min(0x3FF, c + WALLS[walls]);
 			v = v & ~FlightGrid.COST_MASK | c << FlightGrid.COST_SHIFT;
 		}
 		v |= WEIGHED;
