@@ -106,6 +106,11 @@ public final class HulkbusterBuildView {
 	public static void initialize() {
 		ClientTickEvents.END_CLIENT_TICK.register(HulkbusterBuildView::tick);
 		WorldRenderEvents.AFTER_ENTITIES.register(HulkbusterBuildRenderer::renderWorld);
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+			if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer players) {
+				helper.register(new HulkbusterRepairLayer(players));
+			}
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
 	}
 

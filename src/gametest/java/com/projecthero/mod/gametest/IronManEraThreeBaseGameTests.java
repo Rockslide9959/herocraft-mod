@@ -180,4 +180,18 @@ public class IronManEraThreeBaseGameTests implements FabricGameTest {
 			leave(h, p);
 		});
 	}
+
+	/** The Hulkbuster V2 is too big for the Micro-Repeaters: with them on, Veronica brings it all the same. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
+	public void withMicroRepeatersVeronicaStillBringsTheHulkbuster(GameTestHelper h) {
+		ServerPlayer p = suited(h, EraThree.HULKBUSTER);
+		IronManSentryEntity s = park(h, p);
+		StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS));
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.repeaterOptions(p).stream().anyMatch(o -> o.suitId().equals(EraThree.HULKBUSTER)), "on the hold-H list");
+		EraThreeTestKit.tapH(p, false);
+		h.assertTrue(com.projecthero.mod.ironman.suit.EraThreeCall.onItsWay(p) || s.isRemoved() || IronManArmor.wearingAnyIronMan(p), "H calls it");
+		s.discard();
+		leave(h, p);
+		h.succeed();
+	}
 }

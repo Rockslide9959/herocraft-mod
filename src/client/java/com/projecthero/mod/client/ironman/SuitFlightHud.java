@@ -32,7 +32,7 @@ final class SuitFlightHud {
 		if (mc.player == null || mc.options.hideGui || mc.screen != null) {
 			return;
 		}
-		MicroRepeaterCall.State st = MicroRepeaterCall.state(mc.player);
+		MicroRepeaterCall.State st = MicroRepeaterCall.shown(mc.player);
 		float partial = delta.getGameTimeDeltaPartialTick(false);
 		if (st == null) {
 			SuitFlightClient.Flight w = SuitFlightClient.whole(mc.player.getId());

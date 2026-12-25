@@ -20,7 +20,10 @@ public abstract class LentSuitSlotMixin {
 	@Inject(method = "getItemBySlot", at = @At("HEAD"), cancellable = true)
 	private void projecthero$lentPiece(EquipmentSlot slot, CallbackInfoReturnable<ItemStack> cir) {
 		if (IronManSentryClient.drawingLent == (Object) this && slot.isArmor()) {
-			cir.setReturnValue(IronManSentryClient.drawnPiece((Player) (Object) this, slot, ItemStack.EMPTY));
+			ItemStack piece = IronManSentryClient.drawnPiece((Player) (Object) this, slot, null);
+			if (piece != null) {
+				cir.setReturnValue(piece);
+			}
 		}
 	}
 }

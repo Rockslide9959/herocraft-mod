@@ -15,6 +15,6 @@ for (const c of clips) {
 	console.log(c, frames.length);
 }
 execFileSync('node', [path.join(root, 'scratchpad', 'contact_sheet.js'), path.join(out, name + '_sheet.png'), String(per > 4 ? 4 : per), '0.6', ...sheet]);
-execFileSync(FF, ['-y', '-loglevel', 'error', '-framerate', '20', '-i', path.join(seq, '%05d.png'), '-vf', 'scale=960:-2', '-c:v', 'h264_mf', '-b:v', '5M', '-pix_fmt', 'yuv420p', path.join(out, name + '.mp4')]);
+execFileSync(FF, ['-y', '-loglevel', 'error', '-framerate', '20', '-i', path.join(seq, '%05d.png'), '-vf', 'scale=960:-2', '-c:v', 'h264_mf', '-b:v', process.env.RATE || '5M', '-pix_fmt', 'yuv420p', path.join(out, name + '.mp4')]);
 fs.rmSync(seq, { recursive: true, force: true });
 console.log(name, n, 'frames');

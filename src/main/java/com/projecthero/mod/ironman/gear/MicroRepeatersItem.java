@@ -49,5 +49,6 @@ public class MicroRepeatersItem extends Item {
 		tooltip.add(Component.translatable("item.projecthero.micro_repeaters.tooltip").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable("item.projecthero.micro_repeaters.tooltip2").withStyle(ChatFormatting.AQUA));
 		tooltip.add(Component.translatable("item.projecthero.micro_repeaters.tooltip3").withStyle(ChatFormatting.AQUA));
+		tooltip.add(Component.translatable("item.projecthero.micro_repeaters.tooltip4").withStyle(ChatFormatting.AQUA));
 	}
 }

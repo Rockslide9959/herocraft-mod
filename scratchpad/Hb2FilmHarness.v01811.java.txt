@@ -310,10 +310,15 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 		base = s.blockPosition();
 		view = "front";
 		follow = Hb2FilmHarness::camera;
-		boolean on = clip(0f) >= 0;
+		boolean swapping = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(s).active(), on = clip(0f) >= 0 || swapping;
+		if (swapping) {
+			double a = Math.toRadians(45);
+			Vec3 at = s.position().add(0, 2.2, 0);
+			follow = () -> new Vec3[] { at.add(-Math.sin(a) * 8.0, 0.8, -Math.cos(a) * 8.0), at };
+		}
 		if (on && rec == null) {
 			var b = com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(s);
-			record("watched_" + (b.up() ? "up" : "down"), 100000);
+			record("watched_" + (swapping ? "swap" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(s).part() : b.up() ? "up" : "down"), 100000);
 			System.out.println("[HARNESS] watcher sees it: scale=" + s.getScale() + " pose=" + s.getPose());
 		} else if (!on && rec != null && ++after > 40) {
 			rec = null;
@@ -718,12 +723,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 	/** "swap/0/2:ahead,fp": that part (HulkbusterPlates' numbers) is shot off and the quick Shift+V brings a new one. */
 	private static int swap(Minecraft mc, int t, String scene, String v) {
 		suit = "hulkbuster_2";
-		for (String s : scene.substring(5).split("/")) {
+		for (String s : scene.substring(scene.indexOf('/') + 1).split("/")) {
 			int part = Integer.parseInt(s);
 			at(t, () -> {
-				round(mc, v, v.equals("ahead") ? 13.5 : 10.5);
+				round(mc, v, v.equals("ahead") ? 8.0 : 7.5);
 				mobs(mc, false);
-				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part == 1 ? 38f : 5f;
+				lockPitch = v.equals("fp") && part >= 4 ? 40f : v.equals("fp") && part <= 1 ? 12f : 5f;
 				server(mc, p -> {
 					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
 					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
@@ -732,21 +737,59 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 					wear(p);
 				});
 			});
-			at(t + 20, () -> server(mc, p -> {
-				float all = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[part];
-				IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - all);
-				com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, part, all);
-			}));
-			at(t + 8, () -> record("swap" + part + "_" + v, 100000));
-			at(t + 44, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
-			at(t + 47, () -> press(mc, GLFW.GLFW_KEY_V, true));
-			at(t + 49, () -> press(mc, GLFW.GLFW_KEY_V, false));
-			at(t + 52, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
-			at(t + 145, () -> {
+			String how = scene.substring(4, scene.indexOf('/'));
+			for (int hit = 0; hit < 5; hit++) { // healthy at first, then hit until it breaks
+				boolean last = hit == 4;
+				at(t + 24 + hit * 8, () -> server(mc, p -> {
+					float some = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[part] / 5f + (last ? 1f : 0f);
+					IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - some);
+					com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, part, some);
+					boolean arm = part == 2 || part == 3, leg = part >= 4;
+					Vec3 on = p.position().add((part % 2 == 1 ? 1 : -1) * (arm ? 0.8 : leg ? 0.3 : 0), part == 0 ? 3.3 : leg ? 0.8 : 2.2, -0.5);
+					p.serverLevel().sendParticles(last ? net.minecraft.core.particles.ParticleTypes.EXPLOSION : net.minecraft.core.particles.ParticleTypes.CRIT, on.x, on.y, on.z, last ? 2 : 14, 0.2, 0.2, 0.2, 0.3);
+					p.serverLevel().playSound(null, p.blockPosition(), last ? net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value() : net.minecraft.sounds.SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, last ? 1.1f : 1.3f);
+				}));
+			}
+			at(t + 10, () -> record((how.isEmpty() ? "swap" : "swap" + how) + part + "_" + v, 100000));
+			if (how.equals("walk")) {
+				at(t + 78, () -> press(mc, GLFW.GLFW_KEY_W, true));
+				at(t + 170, () -> press(mc, GLFW.GLFW_KEY_W, false));
+			}
+			if (how.equals("fly")) {
+				at(t + 58, () -> server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true)));
+				at(t + 60, () -> press(mc, GLFW.GLFW_KEY_SPACE, true));
+				at(t + 78, () -> press(mc, GLFW.GLFW_KEY_SPACE, false));
+				at(t + 110, () -> press(mc, GLFW.GLFW_KEY_W, true));
+				at(t + 160, () -> press(mc, GLFW.GLFW_KEY_W, false));
+			}
+			at(t + 68, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, true));
+			at(t + 71, () -> press(mc, GLFW.GLFW_KEY_V, true));
+			at(t + 73, () -> press(mc, GLFW.GLFW_KEY_V, false));
+			at(t + 76, () -> press(mc, GLFW.GLFW_KEY_LEFT_SHIFT, false));
+			at(t + 120, () -> server(mc, p -> System.out.println("[HARNESS] " + scene + " half way: part " + part + " swap=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(p) + " gone=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).gone(part) + " flying=" + com.projecthero.mod.ironman.IronManFlight.isFlying(p) + " at=" + p.position())));
+			if (how.equals("die")) {
+				at(t + 121, () -> cmd(mc, "gamerule doImmediateRespawn true"));
+				at(t + 124, () -> cmd(mc, "kill @a"));
+			}
+			if (how.equals("leave")) {
+				at(t + 124, () -> mc.execute(() -> {
+					rec = null;
+					world = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+					mc.level.disconnect();
+					mc.disconnect(new TitleScreen());
+					rejoin = true;
+					waitTicks = 0;
+				}));
+			}
+			int end = how.equals("leave") || how.equals("die") ? 280 : part <= 1 ? 212 : 172;
+			at(t + end, () -> {
 				rec = null;
-				log(mc, "swap " + part);
+				log(mc, scene + " part " + part + " END");
+				server(mc, p -> System.out.println("[HARNESS] " + scene + " END: swap=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(p) + " gone=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).gone(part) + " health=" + com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).health(part)
+						+ " spares=" + com.projecthero.mod.ironman.HulkbusterParts.podCharges(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST), p.level().getGameTime())));
+				count2(mc, scene + " END");
 			});
-			t += 150;
+			t += end + 6;
 		}
 		return t;
 	}
@@ -821,6 +864,14 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			home(p);
 			wear(p);
 		}));
+		at(t + 12, () -> server(mc, p -> com.projecthero.mod.ironman.gear.StarkGear.setGear(p, how.equals("repeaters") ? new ItemStack(com.projecthero.mod.ironman.item.IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY)));
+		if (how.equals("broken")) {
+			at(t + 20, () -> server(mc, p -> {
+				float all = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.POOL[3];
+				IronManEnergy.setIntegrity(p, suit, IronManEnergy.integrity(p, suit) - all);
+				com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.struck(p, 3, all);
+			}));
+		}
 		at(t + 30, () -> server(mc, p -> com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
 		at(t + 100, () -> server(mc, p -> {
 			base = start.offset(far, 0, 0);

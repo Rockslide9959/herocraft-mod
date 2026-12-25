@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
@@ -57,7 +58,7 @@ public final class SuitFlight {
 	private final boolean whole;
 	private final long seed;
 	private final Vec3 from;
-	private final float yaw;
+	private float yaw;
 	public final long started;
 	private int ticks;
 	private Vec3 playerPos, playerVel = Vec3.ZERO;
@@ -70,8 +71,8 @@ public final class SuitFlight {
 	 * The suit comes apart at {@code feet}, facing {@code yaw}. {@code fallback}: where the parts go if that spot is walled in (over the
 	 * pad). Null when there isn't room for a single part.
 	 */
-	public static SuitFlight burst(ServerPlayer player, Vec3 feet, float yaw, Vec3 fallback, long seed, Vec3 drift, boolean rush) {
-		ServerLevel level = player.serverLevel();
+	public static SuitFlight burst(Entity player, Vec3 feet, float yaw, Vec3 fallback, long seed, Vec3 drift, boolean rush) {
+		ServerLevel level = (ServerLevel) player.level();
 		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 centre = null;
 		for (Vec3 c : new Vec3[] { feet.add(0, 1.0, 0), feet.add(0, 0.5, 0), feet.add(0, 1.5, 0), fallback.add(0, 1.0, 0), fallback.add(0, 0.5, 0),
@@ -101,8 +102,8 @@ public final class SuitFlight {
 	 * Is a suit standing here closed in on all sides (no way to the open sky or to the player, doors as they are now)? Only looks a little
 	 * way: a big cave or hall is never called closed here. A quick look at the press, not a search on another thread.
 	 */
-	public static boolean sealedIn(ServerPlayer player, Vec3 feet, Vec3 fallback) {
-		ServerLevel level = player.serverLevel();
+	public static boolean sealedIn(Entity player, Vec3 feet, Vec3 fallback) {
+		ServerLevel level = (ServerLevel) player.level();
 		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 c = null;
 		for (Vec3 v : new Vec3[] { feet.add(0, 1.0, 0), feet.add(0, 0.5, 0), fallback.add(0, 1.0, 0), fallback.add(0, 0.5, 0) }) {
@@ -114,7 +115,7 @@ public final class SuitFlight {
 		return c == null || FlightPlanner.sealed(level, FlightSize.PART, c, player, maySmash(player, level));
 	}
 
-	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, Vec3 feet, float yaw, long seed, Vec3 drift, boolean rush) {
+	private SuitFlight(Entity player, ServerLevel level, FlightAir air, Vec3 centre, Vec3 feet, float yaw, long seed, Vec3 drift, boolean rush) {
 		this.level = level;
 		this.air = air;
 		this.seed = seed;
@@ -148,6 +149,21 @@ public final class SuitFlight {
 	 */
 	private void comeApart() {
 		if (leaving.isEmpty()) {
+			return;
+		}
+		if (wearer != null) { // still on somebody: it goes where they go
+			hullVel = wearer.position().subtract(hull);
+			hullVel = hullVel.length() > 0.8 ? Vec3.ZERO : hullVel;
+			hull = wearer.position();
+			yaw = yaw(wearer);
+			for (FlightBody o : bodies) {
+				if (o.state == FlightBody.HELD) {
+					o.pos = hull.add(core);
+				}
+			}
+			while (!leaving.isEmpty() && leaving.peek().at() <= ticks) {
+				letGo(bodies[leaving.poll().part().ordinal()]);
+			}
 			return;
 		}
 		int gone = MicroRepeaterSchedule.COUNT - leaving.size();
@@ -191,9 +207,23 @@ public final class SuitFlight {
 		}
 	}
 
+	/** v0.18.11: whoever the suit is coming off, or null when it comes apart empty. */
+	private Entity wearer;
+
+	/** The suit is on {@code who} and comes apart round them ({@code SentryLend}: a squad mate or a dog gives it back). */
+	public SuitFlight off(Entity who) {
+		wearer = who;
+		return this;
+	}
+
+	/** Has every part let go of it? */
+	public boolean undone() {
+		return leaving.isEmpty();
+	}
+
 	/** Off the suit: from its own place, straight out along the side it sat on. */
 	private void letGo(FlightBody b) {
-		Vec3 centre = hull.add(core), at = hull.add(spot(MicroRepeaterSchedule.PARTS[b.index], yaw, 1));
+		Vec3 centre = hull.add(core), at = hull.add(wearer != null ? place(wearer, MicroRepeaterSchedule.PARTS[b.index]) : spot(MicroRepeaterSchedule.PARTS[b.index], yaw, 1));
 		if (!air.sweep(centre, at)) {
 			at = centre;
 		}
@@ -208,7 +238,7 @@ public final class SuitFlight {
 		return !whole && bodies[p.ordinal()].state == FlightBody.HELD;
 	}
 
-	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw) {
+	private SuitFlight(Entity player, ServerLevel level, FlightAir air, Vec3 centre, float yaw) {
 		this.level = level;
 		this.air = air;
 		this.seed = 0;
@@ -224,10 +254,10 @@ public final class SuitFlight {
 	}
 
 	/** A whole suit standing (or hanging in the air) at {@code feet} sets off, upright and in one piece. Null when it has no room there. */
-	public static SuitFlight whole(ServerPlayer player, Vec3 feet, float yaw) {
-		FlightAir air = new FlightAir(player.serverLevel(), FlightSize.SUIT);
+	public static SuitFlight whole(Entity player, Vec3 feet, float yaw) {
+		FlightAir air = new FlightAir((ServerLevel) player.level(), FlightSize.SUIT);
 		Vec3 c = room(air, feet);
-		return c == null ? null : new SuitFlight(player, player.serverLevel(), air, c, yaw);
+		return c == null ? null : new SuitFlight(player, (ServerLevel) player.level(), air, c, yaw);
 	}
 
 	private static Vec3 room(FlightAir air, Vec3 feet) {
@@ -240,9 +270,9 @@ public final class SuitFlight {
 		return null;
 	}
 
-	/** As {@link #sealedIn(ServerPlayer, Vec3, Vec3)}, for a whole suit: is it shut in where it stands? */
-	public static boolean sealedInWhole(ServerPlayer player, Vec3 feet) {
-		ServerLevel level = player.serverLevel();
+	/** As {@link #sealedIn(Entity, Vec3, Vec3)}, for a whole suit: is it shut in where it stands? */
+	public static boolean sealedInWhole(Entity player, Vec3 feet) {
+		ServerLevel level = (ServerLevel) player.level();
 		FlightAir air = new FlightAir(level, FlightSize.SUIT);
 		if (!air.loaded(feet.x, feet.z)) {
 			return false; // can't tell yet: the flight itself finds out
@@ -262,9 +292,23 @@ public final class SuitFlight {
 	}
 
 	/** Leaves and glass: the ability terrain setting, mobGriefing and the player's own right to build all have to allow it. */
-	static boolean maySmash(ServerPlayer p, ServerLevel level) {
+	static boolean maySmash(Entity e, ServerLevel level) {
 		return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && com.projecthero.mod.hero.power.AbilityHelpers.canGrief()
-				&& p.mayBuild();
+				&& e instanceof ServerPlayer p && p.mayBuild();
+	}
+
+	private static float yaw(Entity who) {
+		return who instanceof net.minecraft.world.entity.LivingEntity l ? l.yBodyRot : who.getYRot();
+	}
+
+	private static float scale(Entity who) {
+		return who instanceof net.minecraft.world.entity.LivingEntity l ? l.getScale() : 1f;
+	}
+
+	/** Where part {@code p} sits on {@code who} right now (from their feet): on a dog, where its own armour goes. */
+	public static Vec3 place(Entity who, Part p) {
+		return who instanceof net.minecraft.world.entity.animal.Wolf
+				? com.projecthero.mod.ironman.entity.PetPlates.spot(p, yaw(who), scale(who)) : spot(p, yaw(who), scale(who));
 	}
 
 	/** Roughly where part {@code p} sits on a body (from its feet), blocks. */
@@ -345,7 +389,7 @@ public final class SuitFlight {
 	}
 
 	/** A fall: the parts that stop it fly for all they are worth, if they have a chance. */
-	public void rescue(ServerPlayer player) {
+	public void rescue(Entity player) {
 		for (Part p : MicroRepeaterSchedule.RESCUE_PARTS) {
 			FlightBody b = bodies[p.ordinal()];
 			b.fast |= b.state != FlightBody.LANDED && b.pos.distanceTo(player.position()) <= RESCUE_RANGE;
@@ -397,7 +441,7 @@ public final class SuitFlight {
 	private Vec3 landAt;
 
 	/** One tick of a whole suit on its way to come down at {@code spot} (feet; null while that is still far off). True once it is there. */
-	public boolean tickWhole(ServerPlayer player, Vec3 spot) {
+	public boolean tickWhole(Entity player, Vec3 spot) {
 		landAt = spot == null ? null : FlightSize.SUIT.centre(spot);
 		tick(player, NOBODY);
 		FlightBody b = bodies[0];
@@ -440,7 +484,7 @@ public final class SuitFlight {
 
 	// ------------------------------------------------------------------ the tick
 
-	public void tick(ServerPlayer player, Host host) {
+	public void tick(Entity player, Host host) {
 		long t0 = System.nanoTime();
 		ticks++;
 		Vec3 me = plan.inside(player);
@@ -551,7 +595,7 @@ public final class SuitFlight {
 
 	// ------------------------------------------------------------------ one part, one tick
 
-	private void step(FlightBody b, ServerPlayer player, Vec3 me) {
+	private void step(FlightBody b, Entity player, Vec3 me) {
 		b.age++;
 		if (!air.free(b.pos)) {
 			if (!air.loaded(b.pos.x, b.pos.z)) {
@@ -773,7 +817,7 @@ public final class SuitFlight {
 		return to.normalize().scale(Math.min(top(b), 0.35 + (b.fast ? 0.5 : 0.13) * d)).add(playerVel.scale(d < 14 ? 0.8 : 0));
 	}
 
-	private Vec3 follow(FlightBody b, ServerPlayer player, Vec3 me) {
+	private Vec3 follow(FlightBody b, Entity player, Vec3 me) {
 		if (b.route == plan.route && b.route == b.on && b.aim > b.reached) {
 			b.loops = 0;
 		}
@@ -875,7 +919,7 @@ public final class SuitFlight {
 	}
 
 	/** After getting stuck: from point to point, exactly, slowly. A way that was found can always be flown like this. */
-	private Vec3 creep(FlightBody b, ServerPlayer player) {
+	private Vec3 creep(FlightBody b, Entity player) {
 		FlightRoute r = b.route;
 		Vec3 to = r.at(b.aim);
 		if (!air.sweep(b.pos, to)) {
@@ -1050,7 +1094,7 @@ public final class SuitFlight {
 	}
 
 	/** Break the leaves / glass a body at {@code p} would touch. True when nothing is in the way there any more. */
-	private boolean smash(FlightBody b, ServerPlayer player, Vec3 p) {
+	private boolean smash(FlightBody b, Entity player, Vec3 p) {
 		for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(p.x - air.HW, p.y - air.HH, p.z - air.HW), BlockPos.containing(p.x + air.HW, p.y + air.HH, p.z + air.HW))) {
 			if (air.brittle(at.getX(), at.getY(), at.getZ()) && !smash(b, player, p, at.immutable())) {
 				return false;
@@ -1059,7 +1103,7 @@ public final class SuitFlight {
 		return true;
 	}
 
-	private boolean smash(FlightBody b, ServerPlayer player, Vec3 p, BlockPos at) {
+	private boolean smash(FlightBody b, Entity who, Vec3 p, BlockPos at) {
 		if (b.pos.distanceTo(p) > 1.7) {
 			return true; // not there yet
 		}
@@ -1067,7 +1111,7 @@ public final class SuitFlight {
 			return false; // (land still coming in next door)
 		}
 		BlockState s = level.getBlockState(at);
-		if (!maySmash(player, level) || !GeoTerrain.canEdit(player, level, at)
+		if (!maySmash(who, level) || !(who instanceof ServerPlayer player) || !GeoTerrain.canEdit(player, level, at)
 				|| player.blockActionRestricted(level, at, player.gameMode.getGameModeForPlayer())
 				|| !PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, at, s, null)) {
 			plan.smash = false; // it is protected: find a way that breaks nothing
@@ -1107,13 +1151,13 @@ public final class SuitFlight {
 	}
 
 	/** Its turn: round to the side it comes in from (when there is room), then onto its place. */
-	private Vec3 dock(FlightBody b, ServerPlayer player, Vec3 me) {
+	private Vec3 dock(FlightBody b, Entity player, Vec3 me) {
 		Part p = MicroRepeaterSchedule.PARTS[b.index];
 		Vec3 stop = latch(player, p);
 		if (!b.turned && !b.fast) {
 			if (b.age <= 1) {
 				Vec3 on = new Vec3(stop.x - b.pos.x, 0, stop.z - b.pos.z);
-				b.turn = MicroRepeaterPaths.turn(p, seed, on.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : on.normalize(), player.yBodyRot, stop.y - player.getY());
+				b.turn = MicroRepeaterPaths.turn(p, seed, on.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : on.normalize(), yaw(player), stop.y - player.getY());
 			}
 			Vec3 via = b.turn == null ? null : stop.add(b.turn);
 			if (via == null || b.age > 16 || b.pos.distanceTo(via) < 0.7 || !air.sweep(b.pos, via) || !air.sweep(via, stop)) {
@@ -1134,8 +1178,8 @@ public final class SuitFlight {
 	}
 
 	/** Where the part goes on, kept where its body has room (a player against a wall is still inside their own box). */
-	private Vec3 latch(ServerPlayer player, Part p) {
-		Vec3 at = player.position().add(spot(p, player.yBodyRot, player.getScale()));
+	private Vec3 latch(Entity player, Part p) {
+		Vec3 at = player.position().add(place(player, p));
 		AABB box = player.getBoundingBox();
 		double w = Math.max(0, box.getXsize() / 2 - air.HW), y0 = Math.min(box.minY + air.HH + 0.01, box.getCenter().y);
 		double cx = player.getX(), cz = player.getZ();
@@ -1144,7 +1188,7 @@ public final class SuitFlight {
 	}
 
 	/** Is it there? Near its place on the body (or passing it this tick), with nothing solid between. */
-	private boolean touches(FlightBody b, ServerPlayer player, Vec3 feet) {
+	private boolean touches(FlightBody b, Entity player, Vec3 feet) {
 		Vec3 stop = latch(player, MicroRepeaterSchedule.PARTS[b.index]);
 		Vec3 rel = b.pos.subtract(stop), before = rel.subtract(b.vel.subtract(playerVel));
 		Vec3 d = rel.subtract(before);
@@ -1159,7 +1203,7 @@ public final class SuitFlight {
 	// ------------------------------------------------------------------ for the screen
 
 	/** Send where everything is: every tick to those who can see it, now and then to the player it is coming for. */
-	public void send(ServerPlayer owner, String suitId) {
+	public void send(Entity owner, String suitId) {
 		SuitFlightPayload all = null;
 		for (ServerPlayer v : level.players()) {
 			double d = Double.MAX_VALUE;
@@ -1184,7 +1228,7 @@ public final class SuitFlight {
 		return b.state == FlightBody.HELD ? hull : b.pos;
 	}
 
-	private SuitFlightPayload payload(ServerPlayer owner, String suitId) {
+	private SuitFlightPayload payload(Entity owner, String suitId) {
 		float[] xyz = new float[MicroRepeaterSchedule.COUNT * 3];
 		if (whole) {
 			Vec3 at = bodies[0].pos;

@@ -85,11 +85,64 @@ public final class SentryFrontPlates {
 		hideHead = inside && mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
 				.getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem && sentry.stepKind() != IronManSentryEntity.STEP_WRAP;
 		active |= inside;
+		leaving = sentry.stepKind() == IronManSentryEntity.STEP_PET_ON || sentry.stepKind() == IronManSentryEntity.STEP_PET_OFF ? sentry : null;
+		leavingAge = sentry.stepAge(partialTick);
+		active |= leaving != null;
+	}
+
+	/** v0.18.11: this one is going to a dog (or coming back) plate by plate ({@code WolfArmorLayer} draws what has left): what is still here. */
+	private static IronManSentryEntity leaving;
+	private static float leavingAge;
+
+	private static boolean gone(String part, int limb) {
+		for (com.projecthero.mod.ironman.entity.PetPlates.Part p : com.projecthero.mod.ironman.entity.PetPlates.PARTS) {
+			if (p.name().equals(part) && p.limb() == limb) {
+				return com.projecthero.mod.ironman.entity.PetPlates.on(p, leavingAge, leaving.stepKind() == IronManSentryEntity.STEP_PET_OFF) > 0f;
+			}
+		}
+		return false;
+	}
+
+	/** One bone of a suit that is leaving: the halves of it that haven't gone yet. */
+	private static void drawLeaving(Pass p, String name, float z0) {
+		int side = name.startsWith("right_") ? 0 : 1;
+		boolean top, low;
+		float split = -9f;
+		if (name.equals("helmet")) {
+			float cut = z0 + 1.6f * PX;
+			if (!gone("HELMET", 0)) {
+				p.part(null, -9f, 9f, -9f, 9f, cut, 9f, true);
+			}
+			if (!gone("FACE", 0)) {
+				p.part(null, -9f, 9f, -9f, 9f, -9f, cut, true);
+			}
+			return;
+		}
+		if (name.endsWith("_boot")) {
+			top = low = !gone("BOOT", side);
+		} else if (name.endsWith("_thigh")) {
+			top = low = !gone("GUARD", side);
+		} else if (name.endsWith("_upper_arm")) {
+			split = 18f * PX;
+			top = !gone("EMITTER", side);
+			low = !gone(side == 0 ? "SHOULDER_R" : "SHOULDER_L", 0);
+		} else {
+			split = 17f * PX;
+			top = !gone("BACK_1", 0);
+			low = !gone("FLANK_R", 0);
+		}
+		if (top) {
+			p.part(null, -9f, 9f, split, 9f, -9f, 9f, true);
+		}
+		if (low && split > -9f) {
+			p.part(null, -9f, 9f, -9f, split, -9f, 9f, true);
+		}
 	}
 
 	/** After it: the inner frame's light. */
 	static void end(MultiBufferSource buffers) {
 		active = false;
+		leaving = null;
 		drawing = false;
 		HEADS.forEach((joint, y) -> joint.y = y);
 		HEADS.clear();
@@ -135,6 +188,10 @@ public final class SentryFrontPlates {
 		float railZ = back ? z0 + 0.5f * PX : z1 - 0.5f * PX;
 		float mid = (x0 + x1) * 0.5f;
 		Pass p = new Pass(pose, bone, buffer, light, overlay, colour, lining);
+		if (leaving != null) {
+			drawLeaving(p, name, z0);
+			return;
+		}
 		if (name.equals("helmet")) {
 			if (hideHead) {
 				return;

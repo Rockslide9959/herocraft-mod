@@ -41,9 +41,14 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 	private static final float PLAYER_SCALE = 0.9375f;
 
 	@Override
+	protected float getShadowRadius(IronManSentryEntity sentry) {
+		return sentry.away() ? 0f : super.getShadowRadius(sentry);
+	}
+
+	@Override
 	public void render(IronManSentryEntity sentry, float entityYaw, float partialTick, PoseStack pose,
 			MultiBufferSource buffers, int packedLight) {
-		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.stepKind() == IronManSentryEntity.STEP_LENT) {
+		if (sentry.level() == null || sentry.isInvisible() && !seesGhost(sentry) || sentry.away()) {
 			return;
 		}
 		if ("mark_8".equals(sentry.suitId())) {

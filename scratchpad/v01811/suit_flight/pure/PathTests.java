@@ -102,7 +102,7 @@ public class PathTests {
 	/** An open hall of 2 million cells flooded to the end. */
 	/** Land that turns up bit by bit: a look carried on from the last one must end as a fresh look over everything does, for far less work. */
 	static void grow(int from, int to) {
-		long resumed = 0, fresh = 0;
+		long resumed = 0, fresh = 0, bites = 0;
 		for (int n = from; n < to; n++) {
 			var rnd = new Random(n * 77L + 5); var b = new Box(96, 12 + rnd.nextInt(20), 96); double dens = 0.2 + rnd.nextDouble() * 0.25; boolean roof = rnd.nextInt(3) > 0;
 			for (int i = 0; i < b.c.length; i++) b.c[i] = (byte) (rnd.nextDouble() < dens ? 1 : 0);
@@ -118,7 +118,10 @@ public class PathTests {
 			for (int round = 0; round < 40; round++) {
 				if (n % 4 == 0 && round == 2) { int k; do { tx = rnd.nextInt(96); tz = rnd.nextInt(96); ty = 1 + rnd.nextInt(b.h - 3); } while (b.solid(tx, ty, tz)); } // the player walks on
 				var q = rq(48, 5, 48, tx, ty, tz); q.sky = sky; q.keep = true; q.from = kept; q.wanted = new HashSet<>(); int was = b.calls;
-				res = PathSearch.run(g, q); kept = q.kept; resumed += b.calls - was;
+				if (n % 2 == 0) { q.keepLimit = true; q.maxNodes = 1500; } // in small bites, each carrying on from the last
+				res = PathSearch.run(g, q); kept = q.kept;
+				for (int bite = 0; bite < 400 && res.status() == PathSearch.Status.LIMIT; bite++) { var m = rq(48, 5, 48, tx, ty, tz); m.sky = sky; m.keep = m.keepLimit = m.sameLand = true; m.from = kept; m.wanted = q.wanted; m.maxNodes = res.nodes() + 1500; res = PathSearch.run(g, m); kept = m.kept; bites++; }
+				resumed += b.calls - was;
 				check(legal(b, res.path()), "grow " + n + ": illegal path in round " + round);
 				var one = rq(48, 5, 48, tx, ty, tz); one.sky = sky; was = b.calls; var all = PathSearch.run(g, one); fresh += b.calls - was;
 				check(all.found() == res.found() && (all.status() == PathSearch.Status.SEALED) == (res.status() == PathSearch.Status.SEALED), "grow " + n + " round " + round + ": carried on " + res.status() + ", fresh " + all.status());
@@ -129,7 +132,7 @@ public class PathTests {
 			}
 			int[] f = flood(b, 48, 5, 48, tx, ty, tz); check((f[0] == 1 || sky >= 0 && f[1] == 1) == res.found(), "grow " + n + ": the flood disagrees with " + res.status());
 		}
-		System.out.println("grow: blocks looked at " + resumed + " carried on, " + fresh + " starting over");
+		System.out.println("grow: blocks looked at " + resumed + " carried on, " + fresh + " starting over, " + bites + " more bites");
 	}
 	static void hall() {
 		Box b = new Box(200, 60, 200); b.fill(0, 59, 0, 199, 59, 199, 1); b.fill(150, 20, 150, 152, 22, 152, 1); var r = rq(5, 5, 5, 151, 21, 151); r.maxNodes = 5_000_000; r.maxNanos = 60_000_000_000L; var s = PathSearch.run(b, r); System.out.printf("flood of %d cells: %.0f ms (%s)%n", s.nodes(), s.nanos() / 1e6, s.status()); check(s.status() == PathSearch.Status.SEALED, "hall");

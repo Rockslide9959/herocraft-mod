@@ -55,6 +55,8 @@ public final class MicroRepeaterSchedule {
 	public static final int FACEPLATE_AFTER_SHELL = 2;
 	/** {@link #KIND_PLATFORM} = the suit walks off its pad first; {@link #KIND_SENTRY} = a sentry suit comes apart where it is, at once. */
 	public static final int KIND_PLATFORM = 1, KIND_SENTRY = 2;
+	/** v0.18.11: {@code KIND_LENT}: a parked suit goes over to a squad mate or a dog. {@code KIND_WORN}: it comes off one of them. */
+	public static final int KIND_LENT = 3, KIND_WORN = 4;
 	/** How long before it lands a part is felt coming (the body's anticipation, {@code MicroRepeaterPose}). */
 	public static final int APPROACH_TICKS = 14, RESCUE_APPROACH_TICKS = 8;
 	/** Energy the call takes off the called suit: {@link #COST_BASE} plus 1 % per {@link #COST_BLOCKS_PER_PERCENT} blocks, at most {@link #COST_MAX}. */
@@ -219,7 +221,7 @@ public final class MicroRepeaterSchedule {
 		public Timing(int kind, boolean rush, int[] landed, boolean[] fast) {
 			this.kind = kind;
 			this.rush = rush;
-			this.walk = rush || kind == KIND_SENTRY ? 0 : STEP_WALK;
+			this.walk = rush || kind != KIND_PLATFORM ? 0 : STEP_WALK;
 			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
 			this.unfold = rush ? RUSH_UNFOLD : UNFOLD_TICKS;
 			for (int i = 0; i < COUNT; i++) {

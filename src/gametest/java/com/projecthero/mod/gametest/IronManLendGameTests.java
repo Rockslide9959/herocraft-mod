@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  * them out and goes home; its pieces never leave it and their own armour never moves, whoever dies, leaves or changes their mind.
  */
 public class IronManLendGameTests implements FabricGameTest {
-	private record Pair(ServerPlayer owner, ServerPlayer friend, IronManSentryEntity suit, Squad squad, GameTestHelper h) {
+	record Pair(ServerPlayer owner, ServerPlayer friend, IronManSentryEntity suit, Squad squad, GameTestHelper h) {
 		void end() {
 			SquadManager.get(h.getLevel().getServer()).disband(squad);
 			if (!suit.isRemoved()) {
@@ -40,7 +40,7 @@ public class IronManLendGameTests implements FabricGameTest {
 		}
 	}
 
-	private static Pair pair(GameTestHelper h, String suitId) {
+	static Pair pair(GameTestHelper h, String suitId) {
 		ServerPlayer owner = suited(h, suitId);
 		IronManSentryEntity s = park(h, owner);
 		ServerPlayer friend = h.makeMockServerPlayerInLevel();
@@ -57,15 +57,16 @@ public class IronManLendGameTests implements FabricGameTest {
 		return new Pair(owner, friend, s, squad, h);
 	}
 
-	private static void whole(GameTestHelper h, Pair t) {
+	static void whole(GameTestHelper h, Pair t) {
 		h.assertTrue(t.suit.pieceCount() == 4 && !t.suit.isRemoved(), "all four pieces stay in the suit");
 		h.assertTrue(t.friend.getItemBySlot(EquipmentSlot.CHEST).is(Items.LEATHER_CHESTPLATE) && !IronManArmor.wearingAnyIronMan(t.friend),
 				"their own armour stays where it was");
 	}
 
-	private static void untilWorn(GameTestHelper h, Pair t, Runnable then) {
+	static void untilWorn(GameTestHelper h, Pair t, Runnable then) {
 		boolean[] done = { false };
 		h.onEachTick(() -> {
+			EraThreeTestKit.pump(h);
 			if (!done[0] && !t.friend.isRemoved()) {
 				whole(h, t);
 				if (SentryLend.wornBy(t.friend) == t.suit) {
@@ -101,7 +102,7 @@ public class IronManLendGameTests implements FabricGameTest {
 			h.succeedWhen(() -> {
 				h.assertTrue(t.suit.phase() == IronManSentryEntity.PHASE_IDLE && t.suit.position().distanceTo(home) < 1.0, "back where it stood");
 				h.assertTrue(SentryLend.sentTo(t.friend) == null && !IronManSentryEntity.steppingIn(t.friend), "nothing left on them");
-				h.assertTrue(t.suit.lendCooldown() > 0 && !t.suit.busy(), "resting before it can go again");
+				h.assertTrue(t.suit.canLend(), "and can go again at once");
 				whole(h, t);
 				t.end();
 			});
