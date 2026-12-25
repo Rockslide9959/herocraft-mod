@@ -9,7 +9,6 @@ import com.projecthero.mod.antman.entity.AntEntity;
 import com.projecthero.mod.antman.item.PymParticlesItem;
 import com.projecthero.mod.attachment.ModAttachments;
 import com.projecthero.mod.hero.PowerClass;
-import com.projecthero.mod.hero.ReleaseGate;
 import com.projecthero.mod.hero.power.PowerToggles;
 
 import net.minecraft.ChatFormatting;
@@ -42,8 +41,8 @@ import org.joml.Vector3f;
  * Wearing Hank Pym's or Scott Lang's suit in the chestplate slot gives the kit on top of any Primary (or none), the Falcon's terms:
  * while it is on ({@link #ownsKeys}) the kit owns R / G / Z / X / C / V ahead of every Primary, <b>H and N are the suit's</b>
  * (round 10, the user assigned them: H shrinks the suit into its miniature, N the helmet; V is the size), so the power selector waits until the suit comes off; the
- * Primary's passives keep running and its keys come back the moment the suit comes off. Power Armour comes first. Held back from
- * public builds ({@link ReleaseGate#ANT_MAN}): there the suit is an ordinary chestplate.
+ * Primary's passives keep running and its keys come back the moment the suit comes off. Power Armour comes first. Shipped to
+ * everyone since 2026-12-25 (no longer behind the release gate).
  *
  * <h2>Size</h2>
  * Vanilla {@code SCALE} (hitbox, camera, eye height), eased geometrically over {@link AntManConfig#RESIZE_TICKS} from wherever he
@@ -563,7 +562,7 @@ public final class AntMan {
 			s = state(player);
 			packed = true;
 		}
-		if (worn == AntManState.SUIT_NONE || ReleaseGate.hidesFeature(ReleaseGate.ANT_MAN)) {
+		if (worn == AntManState.SUIT_NONE) {
 			if (s.anim == AntManState.ANIM_SUIT_ON) {
 				AntManSuitUp.stop(player);
 				s = state(player);

@@ -1,0 +1,382 @@
+// 2026-12-25 "nothing held back" public-view harness: the client runs as a public install (JAVA_TOOL_OPTIONS=-Dprojecthero.releaseGate.off=true,
+// no preview file). Logs the gate, every recipe file vs what loaded, anthills around a plains spawn; shoots an anthill, the suit on,
+// tiny + giant, creative search for each newly public feature, every Guidebook category and the Ant-Man / Doom / Viltrum / Asta / Luffy chapters.
+// Install: node scratchpad/v01811/gate_harness.js install|remove ; flag run/gate.flag = out dir. Remove before committing.
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.client.gui.HeroPackGuideScreen;
+import com.projecthero.mod.hero.ReleaseGate;
+import com.projecthero.mod.hero.guide.HeroPackGuide;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** TEMP-HARNESS (not shipped). Kept as scratchpad/ReleaseGateHarness.v01811.java.txt. */
+public final class ReleaseGateHarness implements ClientModInitializer {
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, planTick;
+	private static final List<Runnable> PLAN = new ArrayList<>();
+	private static File out;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("gate.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			out = new File(Files.readString(flag).trim());
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		new File(out, "screenshots").mkdirs();
+		System.out.println("[HARNESS] gate enabled()=" + ReleaseGate.enabled() + " dev=" + net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()
+				+ " previewFile=" + Files.exists(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(ReleaseGate.PREVIEW_FILE)));
+		System.out.println("[HARNESS] gate enabled()=" + ReleaseGate.enabled());
+		ClientTickEvents.END_CLIENT_TICK.register(ReleaseGateHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(600_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "gate-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		mc.gui.getChat().clearMessages(false);
+		mc.getToasts().clear();
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	static void at(int ticks, Runnable r) {
+		while (PLAN.size() < ticks) {
+			PLAN.add(() -> {
+			});
+		}
+		Runnable prev = PLAN.get(ticks - 1);
+		PLAN.set(ticks - 1, () -> {
+			try {
+				prev.run();
+				r.run();
+			} catch (Throwable e) {
+				System.out.println("[HARNESS] step failed: " + e);
+				e.printStackTrace();
+			}
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.getWindow().setWindowed(1280, 720);
+				mc.execute(ReleaseGateHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 30) {
+			mc.options.guiScale().set(2);
+			mc.resizeDisplay();
+			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+		}
+		if (t == 46) {
+			buildPlan(mc);
+		}
+		if (t < 60) {
+			return;
+		}
+		if (planTick < PLAN.size()) {
+			PLAN.get(planTick++).run();
+		} else if (PLAN.size() > 0) {
+			Runtime.getRuntime().halt(0);
+		}
+	}
+
+	private static Object call(Object target, String name, Object... args) {
+		try {
+			for (Method m : target.getClass().getDeclaredMethods()) {
+				if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+					m.setAccessible(true);
+					return m.invoke(target, args);
+				}
+			}
+			System.out.println("[HARNESS] no method " + name);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] " + name + " failed: " + e);
+		}
+		return null;
+	}
+
+	private static void mouseAway(Minecraft mc) {
+		try {
+			java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+			java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+			fx.setAccessible(true);
+			fy.setAccessible(true);
+			fx.setDouble(mc.mouseHandler, 4);
+			fy.setDouble(mc.mouseHandler, 4);
+		} catch (Exception e) {
+			System.out.println("[HARNESS] mouse failed: " + e);
+		}
+	}
+
+	private static void jeiFilter(String text) {
+		try {
+			Class<?> plugin = Class.forName("com.projecthero.mod.client.compat.jei.ProjectHeroJeiPlugin");
+			Object rt = plugin.getField("runtime").get(null);
+			if (rt == null) {
+				System.out.println("[HARNESS] JEI runtime missing");
+				return;
+			}
+			Object filter = rt.getClass().getMethod("getIngredientFilter").invoke(rt);
+			for (Method m : filter.getClass().getMethods()) {
+				if (m.getName().equals("setFilterText")) {
+					m.setAccessible(true);
+					m.invoke(filter, text);
+				}
+			}
+		} catch (Throwable e) {
+			System.out.println("[HARNESS] JEI filter failed: " + e);
+		}
+	}
+
+	private static void creativeSearch(Minecraft mc, String q) {
+		try {
+			java.lang.reflect.Field sel = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+			sel.setAccessible(true);
+			sel.set(null, net.minecraft.world.item.CreativeModeTabs.searchTab());
+		} catch (Exception e) {
+			System.out.println("[HARNESS] selectedTab failed: " + e);
+		}
+		mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), true));
+		mouseAway(mc);
+	}
+
+	private static void typeSearch(Minecraft mc, String q) {
+		try {
+			java.lang.reflect.Field sb = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("searchBox");
+			sb.setAccessible(true);
+			((net.minecraft.client.gui.components.EditBox) sb.get(mc.screen)).setValue(q);
+			call(mc.screen, "refreshSearchResults");
+		} catch (Exception e) {
+			System.out.println("[HARNESS] creative search failed: " + e);
+		}
+	}
+
+	private static net.minecraft.core.BlockPos anthill;
+
+	private static void buildPlan(Minecraft mc) {
+		System.out.println("[HARNESS] held heroes=" + ReleaseGate.HELD_HERO_KEYS + " features=" + ReleaseGate.HELD_FEATURES + " chapters=" + ReleaseGate.HELD_GUIDE_KEYS);
+		System.out.println("[HARNESS] hiddenItems=" + ReleaseGate.hiddenItems().size() + " hiddenFeatureItems=" + ReleaseGate.hiddenFeatureItems().size()
+				+ " doomHeld=" + com.projecthero.mod.doctordoom.DoctorDoom.held() + " viltrumHeld=" + com.projecthero.mod.viltrumite.ViltrumiteMod.held()
+				+ " eraThreeHidden=" + com.projecthero.mod.ironman.suit.EraThree.hidden() + " liveEras=" + com.projecthero.mod.ironman.fabricator.StarkWorkbench.liveEras());
+		int t = 10;
+		// 1. every recipe file of the mod loads; anthills near a plains spawn
+		at(t, () -> server(mc, p -> {
+			var rm = p.server.getResourceManager();
+			int files = 0, loaded = 0;
+			List<String> missing = new ArrayList<>();
+			for (var e : rm.listResources("recipe", id -> id.getPath().endsWith(".json")).entrySet()) {
+				if (!e.getKey().getNamespace().equals(com.projecthero.mod.ProjectHeroMod.MOD_ID)) {
+					continue;
+				}
+				files++;
+				String path = e.getKey().getPath();
+				var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(e.getKey().getNamespace(), path.substring("recipe/".length(), path.length() - 5));
+				if (p.server.getRecipeManager().byKey(id).isPresent()) {
+					loaded++;
+				} else {
+					missing.add(id.toString());
+				}
+			}
+			System.out.println("[HARNESS] recipes files=" + files + " loaded=" + loaded + " missing=" + missing);
+			for (String r : new String[] { "pym_workbench", "red_pym_particles", "blue_pym_particles", "viltrum_star_chart", "ai_core", "arc_reactor_mk3" }) {
+				System.out.println("[HARNESS] recipe " + r + " loaded=" + p.server.getRecipeManager().byKey(com.projecthero.mod.ProjectHeroMod.id(r)).isPresent());
+			}
+			p.setGameMode(GameType.CREATIVE);
+			var found = p.serverLevel().findClosestBiome3d(h -> h.is(net.minecraft.world.level.biome.Biomes.PLAINS), p.blockPosition(), 6400, 32, 64);
+			if (found != null) {
+				var pos = found.getFirst();
+				p.teleportTo(pos.getX() + 0.5, 140, pos.getZ() + 0.5);
+				System.out.println("[HARNESS] plains at " + pos);
+			}
+		}));
+		t += 260;
+		at(t, () -> server(mc, p -> {
+			var lvl = p.serverLevel();
+			int chunks = 0, hills = 0;
+			var c0 = p.chunkPosition();
+			double best = 1e9;
+			for (int dx = -8; dx <= 8; dx++) {
+				for (int dz = -8; dz <= 8; dz++) {
+					var ch = lvl.getChunkSource().getChunkNow(c0.x + dx, c0.z + dz);
+					if (ch == null) {
+						continue;
+					}
+					chunks++;
+					for (var be : ch.getBlockEntities().values()) {
+						if (be.getBlockState().is(com.projecthero.mod.antman.AntManItems.ANTHILL)) {
+							hills++;
+							double d = be.getBlockPos().distSqr(p.blockPosition());
+							if (d < best) {
+								best = d;
+								anthill = be.getBlockPos();
+							}
+						}
+					}
+				}
+			}
+			System.out.println("[HARNESS] anthills=" + hills + " in loaded chunks=" + chunks + " nearest=" + anthill);
+			if (anthill != null) {
+				p.teleportTo(anthill.getX() + 3.5, anthill.getY() + 1, anthill.getZ() + 3.5);
+				p.setYRot(135f);
+				p.setYHeadRot(135f);
+				p.setXRot(25f);
+				p.connection.teleport(anthill.getX() + 3.5, anthill.getY() + 1, anthill.getZ() + 3.5, 135f, 25f);
+			}
+		}));
+		at(t + 80, () -> shot(mc, "01_anthill_in_a_new_world"));
+		t += 86;
+		// 2. the suit: Pym Workbench recipe already logged; wear Scott's four pieces -> the power, then tiny and giant
+		at(t, () -> server(mc, p -> {
+			p.setGameMode(GameType.SURVIVAL);
+			p.getAbilities().invulnerable = true;
+			var types = new net.minecraft.world.entity.EquipmentSlot[] { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+					net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
+			for (int i = 0; i < 4; i++) {
+				p.setItemSlot(types[i], new net.minecraft.world.item.ItemStack(com.projecthero.mod.antman.AntManItems.PIECES[com.projecthero.mod.antman.data.AntManState.SUIT_SCOTT][i]));
+			}
+		}));
+		at(t + 10, () -> server(mc, p -> System.out.println("[HARNESS] suit worn: hasPower=" + com.projecthero.mod.antman.AntMan.hasPower(p))));
+		at(t + 12, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+		at(t + 40, () -> shot(mc, "02_scott_suit_on"));
+		at(t + 42, () -> server(mc, p -> com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_TINY)));
+		at(t + 90, () -> server(mc, p -> System.out.println("[HARNESS] tiny scale=" + p.getScale())));
+		at(t + 92, () -> shot(mc, "03_tiny"));
+		at(t + 94, () -> server(mc, p -> com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL)));
+		at(t + 130, () -> server(mc, p -> com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_GIANT)));
+		at(t + 190, () -> server(mc, p -> System.out.println("[HARNESS] giant scale=" + p.getScale())));
+		at(t + 192, () -> shot(mc, "04_giant"));
+		at(t + 194, () -> server(mc, p -> com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL)));
+		at(t + 230, () -> {
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			server(mc, p -> {
+				for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) {
+					if (sl.isArmor()) {
+						p.setItemSlot(sl, net.minecraft.world.item.ItemStack.EMPTY);
+					}
+				}
+				p.setGameMode(GameType.CREATIVE);
+			});
+		});
+		t += 250;
+		// 3. creative search for each newly public feature
+		String eraThree = com.projecthero.mod.ironman.item.IronManItems.eraThreeItems().isEmpty() ? "sentinel"
+				: new net.minecraft.world.item.ItemStack(com.projecthero.mod.ironman.item.IronManItems.eraThreeItems().get(0)).getHoverName().getString();
+		System.out.println("[HARNESS] era three search: " + eraThree);
+		for (String q : new String[] { "pym", "ant", "doom", "viltrum", "grimoire", "gum", eraThree.toLowerCase() }) {
+			at(t, () -> creativeSearch(mc, q));
+			at(t + 4, () -> typeSearch(mc, q));
+			at(t + 12, () -> shot(mc, "05_creative_search_" + q.replaceAll("[^a-z0-9]+", "_")));
+			at(t + 14, () -> mc.setScreen(null));
+			t += 18;
+		}
+		// 4. the Guidebook: every category page, then the chapters that were held
+		for (HeroPackGuide.Category cat : HeroPackGuide.Category.values()) {
+			String cn = cat.name().toLowerCase();
+			at(t, () -> {
+				HeroPackGuideScreen.open();
+				call(mc.screen, "openCategory", cat);
+				mouseAway(mc);
+			});
+			at(t + 10, () -> shot(mc, "06_guide_category_" + cn));
+			t += 14;
+		}
+		int[] chapters = { HeroPackGuide.antManChapterIndex(), HeroPackGuide.doctorDoomChapterIndex(), HeroPackGuide.viltrumInvasionChapterIndex(),
+				HeroPackGuide.astaChapterIndex(), HeroPackGuide.luffyChapterIndex() };
+		String[] names = { "ant_man", "doctor_doom", "viltrum_invasion", "asta", "luffy" };
+		for (int i = 0; i < chapters.length; i++) {
+			int ch = chapters[i];
+			String n = names[i];
+			at(t, () -> {
+				HeroPackGuideScreen.open();
+				call(mc.screen, "openChapter", ch, 0);
+				mouseAway(mc);
+				System.out.println("[HARNESS] chapter " + n + " hidden=" + HeroPackGuide.hidden(ch));
+			});
+			at(t + 10, () -> shot(mc, "07_guide_chapter_" + n));
+			t += 14;
+		}
+		at(t, () -> mc.setScreen(null));
+		at(t + 4, () -> System.out.println("[HARNESS] done failures=" + HeroPackGuideScreen.failures));
+	}
+
+	static final class BuiltInRegistriesHolder {
+		static net.minecraft.world.item.CreativeModeTab firstModTab() {
+			for (var e : net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.entrySet()) {
+				if (e.getKey().location().getNamespace().equals(com.projecthero.mod.ProjectHeroMod.MOD_ID)) {
+					return e.getValue();
+				}
+			}
+			return null;
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(com.projecthero.mod.calling.SpawnCallings.RULE).set(false, null);
+		rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("GATE_" + System.currentTimeMillis() % 100000, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+				rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(17051L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
