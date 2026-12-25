@@ -61,6 +61,8 @@ final class FlightPlanner {
 		/** How often this look has been carried on into more land ({@link #grow}). */
 		int round;
 		long until;
+		/** What the look before this one has explored already. */
+		PathSearch from;
 		/** Land it would like as well, but doesn't wait for. */
 		LongArrayList ahead = new LongArrayList();
 		boolean toPlayer;
@@ -76,7 +78,7 @@ final class FlightPlanner {
 	private static final int[] STAGES = { 2, 5, 20 };
 	private static final int[] NODES = { 250_000, 1_200_000, 7_000_000 };
 	private static final long[] NANOS = { 2_000_000_000L, 6_000_000_000L, 25_000_000_000L };
-	private static final int WIDE = 2, ROUNDS = 28, GROW = 150, AHEAD = 60;
+	private static final int WIDE = 2, ROUNDS = 45, GROW = 150, AHEAD = 60;
 	/** After a widest look found nothing, only quick ones for this long (unless the player moves on). */
 	private static final int REST = 600;
 	/** A long search under a roof covers this many chunks ahead. */
@@ -408,6 +410,7 @@ final class FlightPlanner {
 		g.snap = j.snap;
 		g.toPlayer = j.toPlayer;
 		g.round = j.round + 1;
+		g.from = j.rq.kept;
 		g.until = now + 160;
 		g.todo = new LongArrayList(more);
 		// and what lies round it: the cave most likely goes on there, and land takes long to be made
@@ -464,7 +467,7 @@ final class FlightPlanner {
 		g.ahead = rest;
 		// all there, or most of it and the rest is slow to come
 		// (nothing new: the same look again would tell nothing -- wait for it, up to half a minute)
-		if (left.isEmpty() || now > g.until - 120 && g.next >= Math.min(left.size(), 8) || now > g.until && g.next > 0 || now > g.until + 440) {
+		if (left.isEmpty() || now > g.until - 140 && g.next >= Math.min(left.size(), 8) || now > g.until && g.next > 0 || now > g.until + 440) {
 			if (g.next == 0 && !left.isEmpty()) {
 				g.round = ROUNDS; // nothing comes: this is the last look
 			}
@@ -513,6 +516,8 @@ final class FlightPlanner {
 		Vec3 t = route.at(Math.min(g.cut, route.size() - 1));
 		rq.sky = 0f;
 		rq.wanted = new java.util.HashSet<>();
+		rq.keep = g.kind != Kind.BREACH;
+		rq.from = g.from;
 		rq.maxNodes = pocket ? NODES[0] : nodes(g.stage);
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {

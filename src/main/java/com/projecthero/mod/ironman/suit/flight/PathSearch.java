@@ -43,6 +43,11 @@ public final class PathSearch {
 		public java.util.function.LongToDoubleFunction tried;
 		/** Filled with the unknown columns of 16 x 16 the search ran into ({@link FlightGrid#pack} of their x, 0, z), or null. */
 		public java.util.Set<Long> wanted;
+		/** Keep what an EDGE answer has explored in {@link #kept}, so the next look can carry on from there. */
+		public boolean keep;
+		public PathSearch kept;
+		/** What an earlier look over the same grid (with land added since) kept. Used when it began in the same place. */
+		public PathSearch from;
 	}
 
 	/** {@code path}: packed cells from a start to the end (for EDGE / LIMIT the best cell to carry on from). */
@@ -105,7 +110,13 @@ public final class PathSearch {
 	private static final int[] WALLS = { 0, 2, 4, 8, 48, 52, 52 };
 
 	private final FlightGrid grid;
-	private final Request rq;
+	private Request rq;
+	/** Cells that touched land that wasn't there. */
+	private long[] border = new long[256];
+	private int borderN;
+	private int before;
+	private float bestNear = Float.POSITIVE_INFINITY;
+	private long nearCell;
 	private long[] keys = new long[256];
 	private Page[] pages = new Page[256];
 	private int pageCount;
@@ -122,17 +133,24 @@ public final class PathSearch {
 	}
 
 	public static Result run(FlightGrid grid, Request rq) {
-		PathSearch s = new PathSearch(grid, rq);
+		PathSearch s = rq.from != null && rq.from.fits(grid, rq) ? rq.from : new PathSearch(grid, rq);
+		rq.from = null;
 		try {
-			return s.search();
+			return s.search(rq);
 		} finally {
+			if (rq.kept == null) {
 			ArrayDeque<Page> spare = SPARE.get();
 			for (Page p : s.pages) {
 				if (p != null && spare.size() < SPARE_MAX) {
 					spare.push(p);
 				}
 			}
+			}
 		}
+	}
+
+	private boolean fits(FlightGrid g, Request r) {
+		return g == grid && r.breach == rq.breach && r.sky >= 0f == rq.sky >= 0f && r.tried == null && rq.tried == null && Arrays.equals(r.starts, rq.starts);
 	}
 
 	private Page page(int x, int y, int z) {
@@ -194,7 +212,10 @@ public final class PathSearch {
 		Page p = page(x, y, z);
 		int i = idx(x, y, z), v = p.info[i];
 		if (v == 0) {
-			p.info[i] = v = grid.info(x, y, z);
+			v = grid.info(x, y, z);
+			if ((v & FlightGrid.KIND) != FlightGrid.UNKNOWN) { // (it may be there the next time round)
+				p.info[i] = v;
+			}
 		}
 		return v;
 	}
@@ -284,14 +305,37 @@ public final class PathSearch {
 		return rq.greed * (rq.sky >= 0f ? Math.min(straight(x, y, z), flat(x, z) + rq.sky) : straight(x, y, z));
 	}
 
-	private Result search() {
+	private Result search(Request now) {
 		long t0 = System.nanoTime();
-		int nodes = 0;
+		int nodes = before;
+		boolean carryOn = before > 0;
+		rq = now;
 		boolean unknown = false;
-		float bestSky = Float.POSITIVE_INFINITY, bestEdge = Float.POSITIVE_INFINITY, bestNear = Float.POSITIVE_INFINITY;
-		long skyCell = 0L, edgeCell = 0L, nearCell = 0L;
-		boolean any = false;
-		for (long c : rq.starts) {
+		float bestSky = Float.POSITIVE_INFINITY, bestEdge = Float.POSITIVE_INFINITY;
+		long skyCell = 0L, edgeCell = 0L;
+		boolean any = carryOn;
+		if (carryOn) {
+			// everything explored stays as it is; only the cells at the edge of what was known look round again
+			Page p = page(rq.tx, rq.ty, rq.tz);
+			int i = idx(rq.tx, rq.ty, rq.tz);
+			if ((p.from[i] & 64) != 0) { // (the target moved to where it has been already)
+				p.from[i] &= ~64;
+				push(0f, FlightGrid.pack(rq.tx, rq.ty, rq.tz));
+			}
+			int n = borderN;
+			borderN = 0;
+			for (int k = 0; k < n; k++) {
+				long c = border[k];
+				int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
+				p = page(x, y, z);
+				i = idx(x, y, z);
+				if ((p.from[i] & 64) != 0) {
+					p.from[i] &= ~64;
+					push(p.g[i] + guess(x, y, z), c);
+				}
+			}
+		}
+		for (long c : carryOn ? new long[0] : rq.starts) {
 			int x = FlightGrid.x(c), y = FlightGrid.y(c), z = FlightGrid.z(c);
 			if (!rq.breach && (raw(x, y, z) & FlightGrid.KIND) != FlightGrid.OPEN) {
 				continue;
@@ -350,6 +394,7 @@ public final class PathSearch {
 			}
 			boolean plain = (info & FlightGrid.PLAIN) != 0;
 			boolean solidHere = (info & FlightGrid.KIND) != FlightGrid.OPEN;
+			boolean edge = false;
 			for (int d = 0; d < 26; d++) {
 				if (d >= 6 && !plain) {
 					break; // only straight steps out of a partly filled cell
@@ -360,6 +405,13 @@ public final class PathSearch {
 				float step = LEN[d];
 				if (kind == FlightGrid.UNKNOWN) {
 					unknown = true;
+					if (!edge && rq.keep) {
+						edge = true;
+						if (borderN == border.length) {
+							border = Arrays.copyOf(border, borderN * 2);
+						}
+						border[borderN++] = c;
+					}
 					if (d < 6) {
 						if (rq.wanted != null) {
 							rq.wanted.add(FlightGrid.pack(nx >> 4, 0, nz >> 4));
@@ -419,6 +471,10 @@ public final class PathSearch {
 			end = edgeCell != 0L ? edgeCell : nearCell;
 		} else if (status == Status.LIMIT || status == Status.SEALED) {
 			end = nearCell;
+		}
+		if (rq.keep && status == Status.EDGE) {
+			before = Math.max(1, nodes);
+			rq.kept = this;
 		}
 		long[] path = trace(end);
 		int ex = FlightGrid.x(end), ey = FlightGrid.y(end), ez = FlightGrid.z(end);

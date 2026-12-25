@@ -52,7 +52,7 @@ public class PathTests {
 		System.out.printf("%-28s %-6s cells %-7d cost %8.1f nodes %-8d %.1f ms%n", name, s.status(), s.path().length, s.cost(), s.nodes(), s.nanos() / 1e6);
 	}
 	public static void main(String[] a) {
-		if (a[0].equals("hand")) hand(); else if (a[0].equals("hall")) hall(); else mazes(Integer.parseInt(a[0]), Integer.parseInt(a[1]));
+		if (a[0].equals("hand")) hand(); else if (a[0].equals("grow")) grow(Integer.parseInt(a[1]), Integer.parseInt(a[2])); else if (a[0].equals("hall")) hall(); else mazes(Integer.parseInt(a[0]), Integer.parseInt(a[1]));
 		System.out.println(String.join(" ", a) + ": ok " + ok + " bad " + bad); System.exit(bad == 0 ? 0 : 1);
 	}
 	static void hand() {
@@ -100,6 +100,37 @@ public class PathTests {
 		System.out.printf("mazes: %d with a way, %d without, slowest %.1f ms%n", found, sealed, worst / 1e6);
 	}
 	/** An open hall of 2 million cells flooded to the end. */
+	/** Land that turns up bit by bit: a look carried on from the last one must end as a fresh look over everything does, for far less work. */
+	static void grow(int from, int to) {
+		long resumed = 0, fresh = 0;
+		for (int n = from; n < to; n++) {
+			var rnd = new Random(n * 77L + 5); var b = new Box(96, 12 + rnd.nextInt(20), 96); double dens = 0.2 + rnd.nextDouble() * 0.25; boolean roof = rnd.nextInt(3) > 0;
+			for (int i = 0; i < b.c.length; i++) b.c[i] = (byte) (rnd.nextDouble() < dens ? 1 : 0);
+			if (roof) b.fill(0, b.h - 1, 0, 95, b.h - 1, 95, 1); b.fill(0, 0, 0, 95, 0, 95, 1);
+			if (roof && rnd.nextInt(2) == 0) b.set(rnd.nextInt(96), b.h - 1, rnd.nextInt(96), 0);
+			b.fill(47, 5, 47, 49, 6, 49, 0); int tx = rnd.nextInt(96), tz = rnd.nextInt(96), ty = 1 + rnd.nextInt(b.h - 3); b.set(tx, ty, tz, 0);
+			boolean[] there = new boolean[36]; there[2 * 6 + 2] = there[2 * 6 + 3] = there[3 * 6 + 2] = there[3 * 6 + 3] = true;
+			var g = new FlightGrid() {
+				public int info(int x, int y, int z) { return x >= 0 && z >= 0 && x < 96 && z < 96 && !there[(x >> 4) * 6 + (z >> 4)] ? UNKNOWN : b.info(x, y, z); }
+				public boolean link(int a, int q, int e, int f, int h, int j) { return true; }
+			};
+			PathSearch kept = null; PathSearch.Result res = null; float sky = rnd.nextBoolean() ? 0f : -1f;
+			for (int round = 0; round < 40; round++) {
+				if (n % 4 == 0 && round == 2) { int k; do { tx = rnd.nextInt(96); tz = rnd.nextInt(96); ty = 1 + rnd.nextInt(b.h - 3); } while (b.solid(tx, ty, tz)); } // the player walks on
+				var q = rq(48, 5, 48, tx, ty, tz); q.sky = sky; q.keep = true; q.from = kept; q.wanted = new HashSet<>(); int was = b.calls;
+				res = PathSearch.run(g, q); kept = q.kept; resumed += b.calls - was;
+				check(legal(b, res.path()), "grow " + n + ": illegal path in round " + round);
+				var one = rq(48, 5, 48, tx, ty, tz); one.sky = sky; was = b.calls; var all = PathSearch.run(g, one); fresh += b.calls - was;
+				check(all.found() == res.found() && (all.status() == PathSearch.Status.SEALED) == (res.status() == PathSearch.Status.SEALED), "grow " + n + " round " + round + ": carried on " + res.status() + ", fresh " + all.status());
+				if (all.found()) check(res.cost() < all.cost() * 2.5f + 20, "grow " + n + ": a long way round, " + res.cost() + " against " + all.cost());
+				if (res.status() != PathSearch.Status.EDGE) break;
+				var list = new ArrayList<>(q.wanted); Collections.sort(list); int add = 1 + rnd.nextInt(3);
+				for (int i = 0; i < add && !list.isEmpty(); i++) { long w = list.remove(rnd.nextInt(list.size())); there[FlightGrid.x(w) * 6 + FlightGrid.z(w)] = true; }
+			}
+			int[] f = flood(b, 48, 5, 48, tx, ty, tz); check((f[0] == 1 || sky >= 0 && f[1] == 1) == res.found(), "grow " + n + ": the flood disagrees with " + res.status());
+		}
+		System.out.println("grow: blocks looked at " + resumed + " carried on, " + fresh + " starting over");
+	}
 	static void hall() {
 		Box b = new Box(200, 60, 200); b.fill(0, 59, 0, 199, 59, 199, 1); b.fill(150, 20, 150, 152, 22, 152, 1); var r = rq(5, 5, 5, 151, 21, 151); r.maxNodes = 5_000_000; r.maxNanos = 60_000_000_000L; var s = PathSearch.run(b, r); System.out.printf("flood of %d cells: %.0f ms (%s)%n", s.nodes(), s.nanos() / 1e6, s.status()); check(s.status() == PathSearch.Status.SEALED, "hall");
 	}
