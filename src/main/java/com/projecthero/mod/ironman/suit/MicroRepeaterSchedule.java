@@ -43,7 +43,7 @@ public final class MicroRepeaterSchedule {
 	public static final int COUNT = PARTS.length;
 	/** The suit walks off the pad (0..{@link #STEP_WALK}) and comes apart into the twelve blocks (..{@link #STEP_OFF_TICKS}). */
 	public static final int STEP_OFF_TICKS = 24;
-	public static final int STEP_WALK = 14;
+	public static final int STEP_WALK = 10;
 	/** Ticks between one part's arrival and the next (v0.17.7 user: back to the first version's speed after the round-2 slowdown, "kinda too slow now"). */
 	public static final int ARRIVAL_GAP = 5;
 	/** The latch: the panel hits its spot and the body jolts. */
@@ -53,7 +53,7 @@ public final class MicroRepeaterSchedule {
 	public static final int BUILD_TICKS = LATCH_TICKS + UNFOLD_TICKS;
 	/** The faceplate never latches before the helmet shell has finished building plus this. */
 	public static final int FACEPLATE_AFTER_SHELL = 2;
-	/** {@link #KIND_PLATFORM} = the suit walks off its pad first; {@link #KIND_SENTRY} = a standing sentry suit comes apart where it stands. */
+	/** {@link #KIND_PLATFORM} = the suit walks off its pad first; {@link #KIND_SENTRY} = a sentry suit comes apart where it is, at once. */
 	public static final int KIND_PLATFORM = 1, KIND_SENTRY = 2;
 	/** How long before it lands a part is felt coming (the body's anticipation, {@code MicroRepeaterPose}). */
 	public static final int APPROACH_TICKS = 14, RESCUE_APPROACH_TICKS = 8;
@@ -119,6 +119,89 @@ public final class MicroRepeaterSchedule {
 		};
 	}
 
+	// ------------------------------------------------------------------ v0.18.11 (user): the suit comes apart one piece at a time
+
+	/** One part leaving the suit: which, and how many ticks after the suit began to come apart. */
+	public record Leaving(Part part, int at) {
+	}
+
+	/**
+	 * How this suit comes undone (user: "make the armour break off one piece at a time please procedurally"), worked out for every call: always
+	 * the outermost part nearest the player's side of those that nothing covers any more, with a little chance in it. {@code yaw}: how the
+	 * suit stands, {@code toX / toZ}: which way the player is. {@code rush}: boots and gauntlets go at once, the rest right behind them.
+	 */
+	public static java.util.List<Leaving> leaving(long seed, float yaw, double toX, double toZ, boolean rush) {
+		java.util.Random r = new java.util.Random(seed * 31L + 17L);
+		double flat = Math.hypot(toX, toZ), rad = Math.toRadians(yaw), sin = Math.sin(rad), cos = Math.cos(rad);
+		double left = flat < 1.0e-3 ? 0 : (toX * cos + toZ * sin) / flat, front = flat < 1.0e-3 ? 0 : (-toX * sin + toZ * cos) / flat;
+		double[] score = new double[COUNT];
+		for (Part p : PARTS) {
+			score[p.ordinal()] = layer(p) - 1.1 * (side(p) * left + face(p) * front) + r.nextDouble() * 0.9;
+		}
+		java.util.List<Leaving> out = new java.util.ArrayList<>();
+		java.util.EnumSet<Part> on = java.util.EnumSet.allOf(Part.class);
+		if (rush) {
+			for (Part p : RESCUE_PARTS) {
+				out.add(new Leaving(p, 0));
+				on.remove(p);
+			}
+		}
+		double at = rush ? 0 : 2;
+		while (!on.isEmpty()) {
+			Part best = null;
+			for (Part p : on) {
+				if (!covered(p, on) && (best == null || score[p.ordinal()] < score[best.ordinal()])) {
+					best = p;
+				}
+			}
+			on.remove(best);
+			at += rush ? 1 : 0;
+			out.add(new Leaving(best, (int) Math.round(at)));
+			// the first ones one by one, quickening towards the end
+			at += rush ? 0 : Math.max(1, 3.4 - 0.25 * out.size() + (r.nextDouble() - 0.5) * 1.2);
+		}
+		return out;
+	}
+
+	/** Outside in: 0 leaves first. */
+	private static double layer(Part p) {
+		return switch (p) {
+			case RIGHT_GAUNTLET, LEFT_GAUNTLET -> 0;
+			case RIGHT_SHOULDER, LEFT_SHOULDER -> 1.6;
+			case HELMET -> 2.6;
+			case CHEST, BACK -> 4;
+			case FACEPLATE -> 5;
+			case RIGHT_HIP, LEFT_HIP -> 6;
+			case RIGHT_BOOT, LEFT_BOOT -> 7.5;
+		};
+	}
+
+	/** Is something still on the suit that sits over this part? */
+	private static boolean covered(Part p, java.util.Set<Part> on) {
+		return switch (p) {
+			case RIGHT_SHOULDER -> on.contains(Part.RIGHT_GAUNTLET);
+			case LEFT_SHOULDER -> on.contains(Part.LEFT_GAUNTLET);
+			case CHEST, BACK -> on.contains(Part.RIGHT_SHOULDER) && on.contains(Part.LEFT_SHOULDER);
+			case FACEPLATE -> on.contains(Part.HELMET);
+			case RIGHT_HIP, LEFT_HIP -> on.contains(Part.CHEST) && on.contains(Part.BACK);
+			case RIGHT_BOOT -> on.contains(Part.RIGHT_HIP);
+			case LEFT_BOOT -> on.contains(Part.LEFT_HIP);
+			default -> false;
+		};
+	}
+
+	private static int side(Part p) {
+		return switch (p) {
+			case LEFT_GAUNTLET, LEFT_SHOULDER, LEFT_HIP, LEFT_BOOT -> 1;
+			case RIGHT_GAUNTLET, RIGHT_SHOULDER, RIGHT_HIP, RIGHT_BOOT -> -1;
+			default -> 0;
+		};
+	}
+
+	private static int face(Part p) {
+		return p == Part.CHEST || p == Part.FACEPLATE ? 1 : p == Part.BACK || p == Part.HELMET ? -1 : 0;
+	}
+
 	/** A part that has not landed yet: later than anything. */
 	public static final int NOT_YET = 1_000_000;
 
@@ -136,7 +219,7 @@ public final class MicroRepeaterSchedule {
 		public Timing(int kind, boolean rush, int[] landed, boolean[] fast) {
 			this.kind = kind;
 			this.rush = rush;
-			this.walk = rush ? 0 : STEP_WALK;
+			this.walk = rush || kind == KIND_SENTRY ? 0 : STEP_WALK;
 			this.latch = rush ? RUSH_LATCH : LATCH_TICKS;
 			this.unfold = rush ? RUSH_UNFOLD : UNFOLD_TICKS;
 			for (int i = 0; i < COUNT; i++) {

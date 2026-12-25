@@ -63,6 +63,11 @@ public record SuitFlightPayload(int player, long time, String suitId, float yaw,
 		return (state[part] & 7) == FlightBody.BURST;
 	}
 
+	/** Still on the suit: its {@code xyz} is where the suit's feet are. */
+	public boolean held(int part) {
+		return (state[part] & 7) == FlightBody.HELD;
+	}
+
 	public boolean landed(int part) {
 		return (state[part] & 7) == FlightBody.LANDED;
 	}

@@ -531,6 +531,67 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.11 (user: "make the armour break off one piece at a time"): outside in, a covered part never first, about a second and a half. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theSuitComesUndoneFromTheOutsideIn(GameTestHelper h) {
+		java.util.Set<String> orders = new java.util.HashSet<>();
+		for (long seed = 0; seed < 200; seed++) {
+			double a = seed * 0.7;
+			var out = MicroRepeaterSchedule.leaving(seed, seed * 33f, Math.cos(a), Math.sin(a), false);
+			Part[] o = out.stream().map(MicroRepeaterSchedule.Leaving::part).toArray(Part[]::new);
+			orders.add(java.util.Arrays.toString(o));
+			h.assertTrue(java.util.Set.of(o).size() == 12, "every part once");
+			for (int i = 1; i < 12; i++) {
+				int gap = out.get(i).at() - out.get(i - 1).at();
+				h.assertTrue(gap >= 1 && gap <= 5, "one after another, seed " + seed + " gap " + gap);
+			}
+			h.assertTrue(out.get(11).at() <= 32, "all gone in time, seed " + seed + ": " + out.get(11).at());
+			h.assertTrue(idx(o, Part.RIGHT_GAUNTLET) < idx(o, Part.RIGHT_SHOULDER) && idx(o, Part.LEFT_GAUNTLET) < idx(o, Part.LEFT_SHOULDER), "gauntlet off before its shoulder");
+			h.assertTrue(idx(o, Part.HELMET) < idx(o, Part.FACEPLATE), "the helmet's back before the faceplate");
+			h.assertTrue(Math.min(idx(o, Part.CHEST), idx(o, Part.BACK)) > Math.min(idx(o, Part.RIGHT_SHOULDER), idx(o, Part.LEFT_SHOULDER)), "a shoulder before the chest");
+			h.assertTrue(idx(o, Part.RIGHT_HIP) < idx(o, Part.RIGHT_BOOT) && idx(o, Part.LEFT_HIP) < idx(o, Part.LEFT_BOOT), "hips before boots");
+			var rush = MicroRepeaterSchedule.leaving(seed, 0f, 1, 0, true);
+			for (int i = 0; i < 4; i++) {
+				h.assertTrue(rush.get(i).at() == 0 && java.util.List.of(MicroRepeaterSchedule.RESCUE_PARTS).contains(rush.get(i).part()), "a fall: boots and gauntlets at once");
+			}
+			h.assertTrue(rush.size() == 12 && rush.get(11).at() <= 9, "and the rest right behind them");
+		}
+		h.assertTrue(orders.size() > 20, "never the same show twice: " + orders.size());
+		h.succeed();
+	}
+
+	/** ...and for real: the suit loses its parts one by one, what is left of it moves on, and nothing stays behind. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 1600)
+	public void aCalledSentryShedsItsPartsOneByOne(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		var sentry = sentryOut(p, "mark_6");
+		int[] last = { 12 }, steps = { 0 };
+		boolean[] called = { false };
+		h.onEachTick(() -> {
+			if (!called[0]) {
+				if (MicroRepeaterCall.sentryCallable(p, sentry)) {
+					called[0] = MicroRepeaterCall.callSentry(p, sentry);
+				}
+				return;
+			}
+			var f = MicroRepeaterCall.flight(p);
+			if (f == null) {
+				return;
+			}
+			int on = (int) java.util.Arrays.stream(MicroRepeaterSchedule.PARTS).filter(f::held).count();
+			h.assertTrue(on <= last[0] && last[0] - on <= 2, "a part or two at a time, never the whole suit at once: " + last[0] + " -> " + on);
+			steps[0] += on < last[0] ? 1 : 0;
+			last[0] = on;
+			nothingInsideABlock(h, p);
+		});
+		h.succeedWhen(() -> {
+			h.assertTrue(called[0] && last[0] == 0 && steps[0] >= 9, "all parts left, one by one: " + steps[0]);
+			h.assertTrue(wearingAll(p, "mark_6") && !MicroRepeaterCall.active(p), "and the suit is on");
+			h.assertTrue(pieces(h, p, "mark_6", null) == 4, "exactly four pieces");
+		});
+	}
+
 	/** Put {@code suitId} on {@code p} whole and step out into Sentry Mode; returns the sentry. */
 	private static com.projecthero.mod.ironman.entity.IronManSentryEntity sentryOut(ServerPlayer p, String suitId) {
 		for (int i = 0; i < 4; i++) {

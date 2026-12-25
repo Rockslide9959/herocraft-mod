@@ -369,6 +369,11 @@ final class FlightPlanner {
 	}
 
 	/** Carry on a look that ran into land that isn't there: load just that, and look again. False when there is nothing more to load. */
+	/** How far a look goes. Under a roof (the Nether) the open air never ends: a way that isn't found in a third of it is as good as none. */
+	private int nodes(int stage) {
+		return stage == WIDE && level.dimensionType().hasCeiling() ? NODES[WIDE] / 3 : NODES[stage];
+	}
+
 	private boolean grow(Job j, long now, Vec3 me) {
 		Vec3 c = j.kind == Kind.LEG ? route.at(Math.min(j.cut, route.size() - 1)) : me;
 		int cx = Mth.floor(c.x) >> 4, cz = Mth.floor(c.z) >> 4, most = STAGES[WIDE];
@@ -430,7 +435,8 @@ final class FlightPlanner {
 		g.next += g.todo.size() - left.size();
 		g.todo = left;
 		// all there, or most of it and the rest is slow to come
-		if (left.isEmpty() || now > g.until || now > g.until - 120 && g.next >= left.size()) {
+		// (nothing new: the same look again would tell nothing -- wait for it, up to half a minute)
+		if (left.isEmpty() || now > g.until - 120 && g.next >= Math.min(left.size(), 8) || now > g.until && g.next > 0 || now > g.until + 440) {
 			if (g.next == 0 && !left.isEmpty()) {
 				g.round = ROUNDS; // nothing comes: this is the last look
 			}
@@ -478,7 +484,7 @@ final class FlightPlanner {
 		Vec3 t = route.at(Math.min(g.cut, route.size() - 1));
 		rq.sky = 0f;
 		rq.wanted = new java.util.HashSet<>();
-		rq.maxNodes = NODES[g.stage];
+		rq.maxNodes = nodes(g.stage);
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {
 			rq.starts = cells(g.snap, t);

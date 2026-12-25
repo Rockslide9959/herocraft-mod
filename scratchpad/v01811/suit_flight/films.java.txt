@@ -67,7 +67,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				mc.createWorldOpenFlows().createFreshLevel(name, set, new WorldOptions(seed, true, false), r -> r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen); }
 		}
 		if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
-		if (rec != null && mc.level != null) Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), mc.getMainRenderTarget(), m -> { });
+		if (rec != null && !everyFrame && mc.level != null) Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), mc.getMainRenderTarget(), m -> { });
 		synchronized (TICK) { ticks++; TICK.notifyAll(); }
 	}
 	static void server(MinecraftServer s) {
@@ -83,6 +83,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	/** Called by the camera mixin every frame. */
 	public static void frame(float partial) {
+		if (everyFrame && rec != null && System.nanoTime() - lastShot > 30_000_000L) { lastShot = System.nanoTime(); Screenshot.grab(OUT, "sf/" + rec + String.format("_%04d.png", frame++), Minecraft.getInstance().getMainRenderTarget(), m -> { }); }
 		if (!chase) return;
 		Vec3 at = null, look = null;
 		synchronized (PATH) { if (PATH.isEmpty()) return; look = PATH.peekLast(); double d = 0; Vec3 q = look; for (Iterator<Vec3> it = PATH.descendingIterator(); it.hasNext(); ) { Vec3 v = it.next(); d += v.distanceTo(q); q = v; at = v; if (d > back) break; } }
@@ -133,9 +134,28 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		ticks(60);
 		cl(mc -> GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480));
 		sv(p -> { p.serverLevel().setDayTime(4000); tony(p); p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); return null; });
-		for (String s : scenes) { say("== " + s); alive(); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "logout" -> { for (int i = 0; i < 20; i++) logout(500 + 700 * (i % 5), 1300 + 500 * i); } case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
+		for (String s : scenes) { say("== " + s); alive(); try { switch (s) { case "far" -> far(); case "cave" -> cave(); case "wait" -> waiting(); case "boots" -> boots(); case "apart" -> apart(); case "look" -> look(); case "hud" -> hud(); case "whole" -> whole(); case "safety" -> safety(); case "logout" -> { for (int i = 0; i < 20; i++) logout(500 + 700 * (i % 5), 1300 + 500 * i); } case "crash1" -> crash1(); case "crash2" -> crash2(); } } catch (Throwable e) { say("FAILED " + s + " " + e); e.printStackTrace(); } rec = null; rest(); }
 	}
 
+	static volatile boolean everyFrame; static long lastShot;
+	/** The suit coming undone: {suit, how}. Side view to the end, close up in real slow motion, and from the player's eyes. */
+	static void apart() throws Exception { take("mark_2", "pad", "side"); take("mark_2", "pad", "close"); take("mark_9", "stand", "side"); take("mark_9", "stand", "close"); take("mark_9", "stand", "eyes"); take(EraThree.SENTINEL, "stand", "side"); take(EraThree.SENTINEL, "stand", "close"); take(EraThree.SENTINEL, "stand", "eyes"); take("mark_9", "air", "side"); take("mark_9", "air", "close"); take("mark_2", "pad", "eyes"); }
+	static void look() throws Exception { take("mark_9", "stand", "close"); take("mark_2", "pad", "side"); }
+	static void take(String suit, String how, String cam) throws Exception {
+		BlockPos[] at = new BlockPos[2]; IronManSentryEntity[] e = new IronManSentryEntity[1];
+		sv(p -> { ServerLevel l = p.serverLevel(); for (Entity x : l.getAllEntities()) if (x instanceof IronManSentryEntity) x.discard(); strip(p); if (at[0] == null) { at[0] = dry(l, 1200, 300); } BlockPos g = at[0]; for (int x = -14; x <= 14; x++) for (int z = -14; z <= 14; z++) { for (int y = 0; y < 14; y++) l.setBlock(g.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); l.setBlock(g.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); }
+			at[1] = g.offset(4, 0, 9); if (how.equals("pad")) { rack(p, l, at[1], suit); home = at[1]; } else { home = null; p.teleportTo(l, at[1].getX() + 0.5, at[1].getY(), at[1].getZ() + 0.5, 160, 0); sentry(p, suit); } return null; });
+		if (!how.equals("pad")) { ticks(30); sv(p -> { e[0] = IronManSentryEntity.deploy(p); e[0].finishEjectForTests(); return null; }); ticks(20); }
+		Vec3 me = Vec3.atBottomCenterOf(at[0]), s0 = Vec3.atBottomCenterOf(at[1]); boolean air = how.equals("air");
+		go(at[0], (float) Math.toDegrees(Math.atan2(-(s0.x - me.x), s0.z - me.z))); Vec3 s = s0.add(0, air ? 6 : 0, how.equals("pad") ? -1.1 : 0);
+		view(!cam.equals("eyes"), true); if (cam.equals("side")) aim(s.x + 4.2, s.y + 1.9, s.z - 2.6, s.x - 0.8, s.y + 1.0, s.z - 0.9); else if (cam.equals("close")) aim(s.x + 1.5, s.y + 1.75, s.z - 1.9, s.x, s.y + 1.05, s.z - 0.2); else camAbs = null;
+		ticks(10); boolean slow = cam.equals("close"); if (slow) sv(p -> { p.getServer().tickRateManager().setTickRate(5f); return null; });
+		sv(p -> { if (how.equals("pad")) IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM); else { if (air) { e[0].setPos(s.x, s.y, s.z); e[0].setOnGround(false); e[0].setDeltaMovement(-0.12, 0.05, -0.25); } say("called " + MicroRepeaterCall.callSentry(p, e[0])); } return null; });
+		everyFrame = slow; record("apart_" + suit + "_" + how + "_" + cam); String was = "";
+		for (int i = 0; i < (slow ? 44 : 260); i++) { ticks(1); if (!slow && i > 20 && (st() == null || st().allOn())) break; if (cam.equals("side") && i == 62) { Vec3 v = me; aim(v.x - 2.8, v.y + 1.9, v.z + 3.2, v.x + 0.3, v.y + 1.1, v.z + 0.4); } }
+		if (!slow) ticks(12); rec = null; everyFrame = false; sv(p -> { p.getServer().tickRateManager().setTickRate(20f); return null; }); ticks(slow ? 30 : 2); say("take " + suit + " " + how + " " + cam + " frames " + frame);
+		until(260, () -> st() == null); say("  items " + sv(SuitFlightHarness::items)); rest();
+	}
 	static void far() throws Exception {
 		BlockPos[] at = new BlockPos[2];
 		sv(p -> { ServerLevel l = p.serverLevel(); at[0] = dry(l, 300, 300); at[1] = dry(l, 300 + 620, 300 + 260); FakePlayer f = FakePlayer.get(l, new com.mojang.authlib.GameProfile(new UUID(77, 1), "sf")); f.setGameMode(GameType.SURVIVAL); tony(f); f.moveTo(at[0].getX() + 0.5, at[0].getY(), at[0].getZ() + 0.5, 0, 0); rack(f, l, at[1], "mark_vii"); p.setGameMode(GameType.SPECTATOR); fake = f; for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) l.setChunkForced((at[0].getX() >> 4) + x, (at[0].getZ() >> 4) + z, true); return null; });

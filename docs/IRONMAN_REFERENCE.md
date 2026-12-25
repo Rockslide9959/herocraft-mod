@@ -5371,6 +5371,11 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
 - **`SuitFlight`**: one call. Micro-Repeaters = twelve `FlightBody` parts (0.52 wide); a called Sentry Mode suit (`SuitFlight.whole`) = one
   upright body as big as the sentry (`FlightSize.SUIT`). About 44 blocks a second in the open. Every move is swept against the true block shapes
   (`FlightAir`), so nothing ever enters a solid block; a knock sparks, spins and slows, light parts more than the chest.
+- **Coming apart, one piece at a time**: `MicroRepeaterSchedule.leaving` works the order out from the call's seed and which side the player is on (outside in, a
+  covered part never first; quickening, about 1.5 s in all; in a fall boots and gauntlets at once). `SuitFlight.comeApart` flies what is left of the
+  suit on along the way meanwhile, swept as a whole suit, and lets go of each part (`FlightBody.HELD` -> `BURST`). A held part's place in the payload
+  is the suit's feet, so there is no extra traffic. The screen (`MicroRepeaterClient.drawLeft`) draws the rest of the suit with its lean, its recoil
+  and the dark frame inside; a part leaves from exactly where it was drawn (`SuitFlightClient.drawnOn`).
 - **`FlightPlanner`**: a cruise over the land (heights only), then a weighted A* in the air round the player. The search runs off-thread on
   *copies* of the chunks (`WorldSnapshot`, at most 1.2 ms of copying a tick) and never touches the live world. Glass and leaves may be broken
   (mobGriefing and the mod's protection hooks permitting); closed doors, walls and lava are never a way.

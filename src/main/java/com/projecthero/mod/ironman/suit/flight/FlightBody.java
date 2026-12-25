@@ -6,15 +6,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** v0.18.11 suit flight: one flying part. Only a body in the air: the real armour stays with the player's call the whole time. */
 final class FlightBody {
-	/** BURST: coming off the suit. FOLLOW: on the way. ORBIT: there, waiting its turn. DOCK: going on. LANDED: on the player. */
-	static final int BURST = 0, FOLLOW = 1, ORBIT = 2, DOCK = 3, LANDED = 4;
+	/** HELD: still on the suit (its place is the suit's). BURST: coming off the suit. FOLLOW: on the way. ORBIT: there, waiting its turn. DOCK: going on. LANDED: on the player. */
+	static final int BURST = 0, FOLLOW = 1, ORBIT = 2, DOCK = 3, LANDED = 4, HELD = 5;
 
 	final int index;
 	/** 1 = a gauntlet; the chest is heavier, the faceplate lighter. */
 	final double mass;
 	Vec3 pos;
 	Vec3 vel = Vec3.ZERO;
-	int state = BURST;
+	int state = HELD;
 	/** Ticks in this state. */
 	int age;
 

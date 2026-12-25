@@ -1,5 +1,6 @@
 package com.projecthero.mod.ironman.suit.flight;
 
+import java.util.ArrayDeque;
 import java.util.List;
 
 import com.projecthero.mod.ProjectHeroMod;
@@ -69,7 +70,7 @@ public final class SuitFlight {
 	 * The suit comes apart at {@code feet}, facing {@code yaw}. {@code fallback}: where the parts go if that spot is walled in (over the
 	 * pad). Null when there isn't room for a single part.
 	 */
-	public static SuitFlight burst(ServerPlayer player, Vec3 feet, float yaw, Vec3 fallback, long seed) {
+	public static SuitFlight burst(ServerPlayer player, Vec3 feet, float yaw, Vec3 fallback, long seed, Vec3 drift, boolean rush) {
 		ServerLevel level = player.serverLevel();
 		FlightAir air = new FlightAir(level, FlightSize.PART);
 		Vec3 centre = null;
@@ -80,7 +81,7 @@ public final class SuitFlight {
 				break;
 			}
 		}
-		return centre == null ? null : new SuitFlight(player, level, air, centre, yaw, seed);
+		return centre == null ? null : new SuitFlight(player, level, air, centre, feet, yaw, seed, drift, rush);
 	}
 
 	/** Is the land where the suit stands loaded? If not it is asked for: try again next tick. */
@@ -113,7 +114,7 @@ public final class SuitFlight {
 		return c == null || FlightPlanner.sealed(level, FlightSize.PART, c, player, maySmash(player, level));
 	}
 
-	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw, long seed) {
+	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, Vec3 feet, float yaw, long seed, Vec3 drift, boolean rush) {
 		this.level = level;
 		this.air = air;
 		this.seed = seed;
@@ -124,15 +125,87 @@ public final class SuitFlight {
 		this.bodies = new FlightBody[MicroRepeaterSchedule.COUNT];
 		this.plan = new FlightPlanner(level, air, FlightSize.PART, centre, maySmash(player, level));
 		for (Part p : MicroRepeaterSchedule.PARTS) {
-			Vec3 at = centre.subtract(0, 1, 0).add(spot(p, yaw, 1));
-			if (!air.sweep(centre, at)) {
-				at = centre;
-			}
-			FlightBody b = new FlightBody(p.ordinal(), mass(p), at, plan.route);
-			Vec3 out = at.subtract(centre);
-			b.vel = out.lengthSqr() < 1e-3 ? new Vec3(0, 0.12, 0) : out.normalize().scale(0.16 / b.mass).add(0, 0.08, 0);
-			bodies[p.ordinal()] = b;
+			bodies[p.ordinal()] = new FlightBody(p.ordinal(), mass(p), centre, plan.route);
 		}
+		this.leaving = new ArrayDeque<>(MicroRepeaterSchedule.leaving(seed, yaw, player.getX() - feet.x, player.getZ() - feet.z, rush));
+		this.body = new FlightAir(level, FlightSize.SUIT);
+		this.hull = feet;
+		this.core = centre.subtract(feet);
+		this.hullVel = drift.length() > 0.8 ? drift.scale(0.8 / drift.length()) : drift;
+	}
+
+	// ------------------------------------------------------------------ v0.18.11 (user): one piece at a time
+
+	/** The parts still on the suit, the next one to go first (empty for a suit that comes whole). */
+	private final ArrayDeque<MicroRepeaterSchedule.Leaving> leaving;
+	/** What is left of the suit: air for all of it, where its feet are, where a part is taken to be while it is still on, and how it moves. */
+	private final FlightAir body;
+	private Vec3 hull, core, hullVel;
+
+	/**
+	 * What is left of the suit flies on along the way while it comes undone -- faster the less there is of it, never through anything a whole
+	 * suit wouldn't fit through -- and lets go of the parts whose turn it is.
+	 */
+	private void comeApart() {
+		if (leaving.isEmpty()) {
+			return;
+		}
+		int gone = MicroRepeaterSchedule.COUNT - leaving.size();
+		FlightBody b = bodies[leaving.peek().part().ordinal()];
+		FlightRoute r = b.route;
+		b.aim = Math.min(b.aim, r.size() - 1);
+		Vec3 at = hull.add(core);
+		while (b.aim < r.size() - 1 && !r.is(b.aim + 1, FlightRoute.BREAK) && at.distanceTo(r.at(b.aim)) < 0.6) {
+			b.aim++;
+		}
+		Vec3 way = r.at(b.aim).subtract(at);
+		double far = way.length(), top = Math.min(0.45, Math.max(0.03 + 0.035 * gone, hullVel.length()));
+		Vec3 want = far < 0.3 ? Vec3.ZERO : way.scale(Math.min(top, far * 0.5) / far);
+		Vec3 dv = want.subtract(hullVel);
+		hullVel = dv.length() > 0.05 ? hullVel.add(dv.scale(0.05 / dv.length())) : want;
+		body.hot = air.hot;
+		Vec3 c = FlightSize.SUIT.centre(hull);
+		if (hullVel.lengthSqr() > 1.0e-7 && body.free(c)) {
+			Vec3 m = body.move(c, hullVel);
+			if (body.free(c.add(m)) && air.free(at.add(m))) {
+				hull = hull.add(m);
+				hullVel = m;
+			} else {
+				hullVel = Vec3.ZERO;
+			}
+		} else {
+			hullVel = Vec3.ZERO;
+		}
+		body.rest();
+		at = hull.add(core);
+		for (FlightBody o : bodies) {
+			if (o.state == FlightBody.HELD) {
+				o.pos = at;
+				if (o.route == b.route) {
+					o.aim = b.aim;
+				}
+			}
+		}
+		while (!leaving.isEmpty() && leaving.peek().at() <= ticks) {
+			letGo(bodies[leaving.poll().part().ordinal()]);
+		}
+	}
+
+	/** Off the suit: from its own place, straight out along the side it sat on. */
+	private void letGo(FlightBody b) {
+		Vec3 centre = hull.add(core), at = hull.add(spot(MicroRepeaterSchedule.PARTS[b.index], yaw, 1));
+		if (!air.sweep(centre, at)) {
+			at = centre;
+		}
+		Vec3 out = at.subtract(centre);
+		b.pos = at;
+		b.vel = (out.lengthSqr() < 1e-3 ? new Vec3(0, 0.12, 0) : out.normalize().scale(0.16 / b.mass).add(0, 0.08, 0)).add(hullVel);
+		b.to(FlightBody.BURST);
+	}
+
+	/** Is {@code p} still on the suit? */
+	public boolean held(Part p) {
+		return !whole && bodies[p.ordinal()].state == FlightBody.HELD;
 	}
 
 	private SuitFlight(ServerPlayer player, ServerLevel level, FlightAir air, Vec3 centre, float yaw) {
@@ -143,6 +216,8 @@ public final class SuitFlight {
 		this.yaw = yaw;
 		this.started = level.getGameTime();
 		this.whole = true;
+		this.leaving = new ArrayDeque<>();
+		this.body = null;
 		this.plan = new FlightPlanner(level, air, FlightSize.SUIT, centre, maySmash(player, level));
 		this.bodies = new FlightBody[] { new FlightBody(0, 1.6, centre, plan.route) };
 		this.bodies[0].to(FlightBody.FOLLOW);
@@ -273,7 +348,10 @@ public final class SuitFlight {
 	public void rescue(ServerPlayer player) {
 		for (Part p : MicroRepeaterSchedule.RESCUE_PARTS) {
 			FlightBody b = bodies[p.ordinal()];
-			b.fast |= b.pos.distanceTo(player.position()) <= RESCUE_RANGE;
+			b.fast |= b.state != FlightBody.LANDED && b.pos.distanceTo(player.position()) <= RESCUE_RANGE;
+			if (b.fast && b.state == FlightBody.HELD && leaving.removeIf(l -> l.part() == p)) {
+				letGo(b);
+			}
 			if (b.fast && b.state == FlightBody.BURST) {
 				b.to(FlightBody.FOLLOW);
 			}
@@ -398,8 +476,9 @@ public final class SuitFlight {
 		if (ticks % 10 == 1) {
 			askForLand(first.pos, me);
 		}
+		comeApart();
 		for (FlightBody b : bodies) {
-			if (b.state != FlightBody.LANDED) {
+			if (b.state != FlightBody.LANDED && b.state != FlightBody.HELD) {
 				step(b, player, me);
 			}
 		}
@@ -655,7 +734,7 @@ public final class SuitFlight {
 	private Vec3 apart(FlightBody b) {
 		double x = 0, y = 0, z = 0;
 		for (FlightBody o : bodies) {
-			if (o == b || o.state == FlightBody.LANDED) {
+			if (o == b || o.state == FlightBody.LANDED || o.state == FlightBody.HELD) {
 				continue;
 			}
 			double dx = b.pos.x - o.pos.x, dy = b.pos.y - o.pos.y, dz = b.pos.z - o.pos.z, d2 = dx * dx + dy * dy + dz * dz;
@@ -1053,6 +1132,11 @@ public final class SuitFlight {
 		}
 	}
 
+	/** A part still on the suit is wherever the suit's feet are: the screens put it in its place there. */
+	private Vec3 shown(FlightBody b) {
+		return b.state == FlightBody.HELD ? hull : b.pos;
+	}
+
 	private SuitFlightPayload payload(ServerPlayer owner, String suitId) {
 		float[] xyz = new float[MicroRepeaterSchedule.COUNT * 3];
 		if (whole) {
@@ -1066,7 +1150,7 @@ public final class SuitFlight {
 		Vec3 base = null;
 		for (FlightBody b : bodies) {
 			if (b.state != FlightBody.LANDED && base == null) {
-				base = b.pos;
+				base = shown(b);
 			}
 		}
 		if (base == null) {
@@ -1074,9 +1158,10 @@ public final class SuitFlight {
 		}
 		for (FlightBody b : bodies) {
 			int i = b.index;
-			xyz[i * 3] = (float) (b.pos.x - base.x);
-			xyz[i * 3 + 1] = (float) (b.pos.y - base.y);
-			xyz[i * 3 + 2] = (float) (b.pos.z - base.z);
+			Vec3 at = shown(b);
+			xyz[i * 3] = (float) (at.x - base.x);
+			xyz[i * 3 + 1] = (float) (at.y - base.y);
+			xyz[i * 3 + 2] = (float) (at.z - base.z);
 			st[i] = (byte) (b.state | (b.bumps & 15) << 3);
 		}
 		return new SuitFlightPayload(owner.getId(), level.getGameTime(), suitId, yaw, waiting() || shutIn(), false, base.x, base.y, base.z,

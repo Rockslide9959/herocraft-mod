@@ -216,6 +216,8 @@ public final class MicroRepeaterCall {
 		SuitFlight flight;
 		/** The pad's middle: where the parts start if the suit's own place is walled in. */
 		Vec3 pad;
+		/** How the suit was moving when it was called. */
+		Vec3 drift = Vec3.ZERO;
 		/** When the next part may start its last stretch, and since when its turn has been waited for. */
 		long nextAt, turnSince = -1;
 		int stuckIn;
@@ -533,11 +535,13 @@ public final class MicroRepeaterCall {
 			return false;
 		}
 		float yaw = s.getYRot();
+		Vec3 drift = s.onGround() ? Vec3.ZERO : s.getDeltaMovement(); // in the air it flies on while it comes apart
 		List<ItemStack> taken = new ArrayList<>(s.packIntoCrate()); // the four stamped stacks; the sentry is gone
 		while (taken.size() < 4) {
 			taken.add(ItemStack.EMPTY);
 		}
 		begin(player, suit, taken, energyFrac, integrity, feet, MicroRepeaterSchedule.KIND_SENTRY, Optional.empty(), feet, feet, yaw);
+		RUNS.get(player.getUUID()).drift = drift;
 		return true;
 	}
 
@@ -625,7 +629,7 @@ public final class MicroRepeaterCall {
 		if (run.flight == null && age >= t.walk && SuitFlight.landThere(level, st.origin())) { // (its land may have been let go meanwhile)
 			// the suit comes apart
 			Vec3 o = st.origin();
-			run.flight = SuitFlight.burst(player, o, st.facingYaw(), run.pad, st.seed());
+			run.flight = SuitFlight.burst(player, o, st.facingYaw(), run.pad, st.seed(), run.drift, st.rush());
 			if (run.flight == null) {
 				failSealed(player, st);
 				return;
@@ -756,6 +760,12 @@ public final class MicroRepeaterCall {
 						run.turnSince = age; // it isn't its turn yet: give the one before it half a second to turn up
 					}
 					return null;
+				}
+				if (run.flight != null && run.flight.held(p)) {
+					run.turnSince = -1; // still on the suit: it goes on in its turn all the same, the others wait round the player for it
+					if (age - run.nextAt < 60) {
+						return null;
+					}
 				}
 				first = false;
 			}
