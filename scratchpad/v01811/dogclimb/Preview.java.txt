@@ -75,7 +75,7 @@ public class Preview {
 		Matrix4f L=new Matrix4f().translation(dogAt).translate(0,1.501f,0).scale(-1,-1,1);DogClimbRig rig=new DogClimbRig();Map<String,float[]> loose=new TreeMap<>(),through=new TreeMap<>();Map<Integer,float[]> last=new HashMap<>();
 		for(int vi=0;vi<views.length;vi++)for(int f=0;f<n;f++){float t=n==1?t0:t0+(t1-t0)*f/(n-1);px=new int[W*H];zb=new float[W*H];Arrays.fill(px,0xFF9FB4C8);
 			float cxm=-.45f*s;Vector3f eye=switch(views[vi]){case "side"->new Vector3f(3.7f*s,1.1f,-.1f);case "back"->new Vector3f(1.6f*s,1.5f,2.6f);case "ahead"->new Vector3f(.35f*s,1.45f,-3.5f);case "other"->new Vector3f(-3.5f*s,1.7f,-1.5f);case "top"->new Vector3f(0,4f,.01f);case "far"->new Vector3f(-2.6f*s,1.3f,-1.6f);default->new Vector3f(1.7f*s,1.3f,-3.0f);};
-			cam=new Matrix4f().perspective(.72f,(float)W/H,.05f,50).lookAt(eye.x,eye.y,eye.z,cxm,.85f,-.05f,0,1,0);
+			cam=new Matrix4f().perspective(ON?.82f:.72f,(float)W/H,.05f,50).lookAt(eye.x,eye.y,eye.z,cxm,ON?1f:.85f,-.05f,0,1,0);
 			if(ON){float ly=(float)java.lang.Math.toRadians(DogClimbRig.lookSide(t))*(left?-1:1),lx=(float)java.lang.Math.toRadians(DogClimbRig.lookUp(t));head=new Matrix4f().translate(-1*P,13.5f*P,-7*P).translate(P,0,0).rotateY(ly).rotateX(lx).translate(-P,0,0);}
 			int G=fr==null?3:12;for(int i=-G;i<G;i++)for(int k=-G;k<G;k++){float y=g[0]!=0&&i*s>-1&&false?g[0]:java.lang.Math.min(0,g[3]);quad(new Matrix4f(),new float[][]{{i*.5f,y,k*.5f},{i*.5f+.5f,y,k*.5f},{i*.5f+.5f,y,k*.5f+.5f},{i*.5f,y,k*.5f+.5f}},new float[][]{{0,0,(i+k&1)==0?0x6E9A4E:0x648E47},{0,0},{0,0},{0,0}},null);}
 			float[][] F0={{0,0,0xB8B0A8},{0,0},{0,0},{0,0}};
