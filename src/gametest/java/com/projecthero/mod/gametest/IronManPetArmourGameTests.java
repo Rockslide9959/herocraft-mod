@@ -129,9 +129,11 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	/** On, a hit stops at the suit, called back, home again: for {@code pet}, made {@code owner}'s by the caller. */
+	/** On, a hit stops at the suit, called back, it climbs off by itself, home again: for {@code pet}, made {@code owner}'s by the caller. */
 	private static void there(GameTestHelper h, ServerPlayer owner, IronManSentryEntity suit, LivingEntity pet) {
 		Vec3 home = suit.position();
+		boolean[] rose = { false };
+		h.onEachTick(() -> rose[0] |= suit.stepKind() == IronManSentryEntity.STEP_PET_RISE || suit.stepKind() == IronManSentryEntity.STEP_PET_RISE_QUICK);
 		h.assertTrue(SentryLend.useOnPet(owner, pet) && SentryLend.onPet(pet) == suit, "on its way");
 		untilOn(h, suit, pet, () -> {
 			float before = suit.integrity(), hp = pet.getHealth();
@@ -141,6 +143,7 @@ public class IronManPetArmourGameTests implements FabricGameTest {
 				h.assertTrue(SentryLend.useOnPet(owner, pet), "called back");
 				h.succeedWhen(() -> {
 					h.assertTrue(suit.phase() == IronManSentryEntity.PHASE_IDLE && suit.position().distanceTo(home) < 1.0 && SentryLend.onPet(pet) == null, "home");
+					h.assertTrue(rose[0], "it got up off it by itself");
 					end(h, owner, suit, pet);
 				});
 			});
