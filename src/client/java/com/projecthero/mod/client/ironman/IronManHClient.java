@@ -80,6 +80,13 @@ public final class IronManHClient {
 		return p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false) && !IronManArmor.wearingAnyIronMan(p) && !ThorPowers.wieldsThorWeapon(p);
 	}
 
+	/** Would a tap of H bring a suit in this moment (the HUD's hint)? Not where something else has the key. */
+	public static boolean wouldCall(LocalPlayer p) {
+		return p.getAttachedOrElse(ModAttachments.IRON_MAN_H_CALLS, false) && canCall(p) && mode == Mode.IDLE
+				&& p.level().dimension() != com.projecthero.mod.hulk.HulkMind.DIMENSION && !com.projecthero.mod.client.omnitrix.AlienWheelScreen.wants(p)
+				&& !GantryClient.locked() && !GantryClient.wantsH(p);
+	}
+
 	/** Does a squad mate or the dog have one of our suits? */
 	public static boolean lentOut(LocalPlayer p) {
 		return p.getAttachedOrElse(ModAttachments.IRON_MAN_LENT_OUT, false);

@@ -68,6 +68,17 @@ public final class IronManHud {
 	/** v0.17.7 (user) Mk IX: the skin's pink-red (White-Hot). */
 	private static final int MK9_PINK = 0xFFFF6A80;
 
+	/** v0.18.11: what the suit's own HUD takes along the top edge: the block on the left, the heading strip / boss bars in the middle. */
+	record TopEdge(int blockRight, int blockBottom, int stripBottom) {
+	}
+
+	private static TopEdge edge, edgeNow;
+
+	/** The top edge as it was drawn last, or null with no suit HUD on the screen. */
+	static TopEdge topEdge() {
+		return edge;
+	}
+
 	private IronManHud() {
 	}
 
@@ -87,12 +98,18 @@ public final class IronManHud {
 			}
 			g.pose().pushPose();
 			g.pose().translate(HudGlitch.jitter(ms), 0f, 0f);
-			renderHud(g, delta);
+			drawHud(g, delta);
 			g.pose().popPose();
 			HudGlitch.overlay(g, ms, false);
 			return;
 		}
+		drawHud(g, delta);
+	}
+
+	private static void drawHud(GuiGraphics g, DeltaTracker delta) {
+		edgeNow = null;
 		renderHud(g, delta);
+		edge = edgeNow;
 	}
 
 	private static void renderHud(GuiGraphics g, DeltaTracker delta) {
@@ -120,26 +137,20 @@ public final class IronManHud {
 		if (!(helmet.getItem() instanceof IronManArmorItem helmetPiece)) {
 			// no helmet: a Tony Stark player who isn't suited up can always try to call the armour (the server
 			// decides whether anything is actually reachable).
-			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, IronManUiLayout.HUD_Y, w); // v0.18.11: under the squad's locator bar on a narrow screen
+			// v0.18.11: under the effect icons, and under the squad's locator bar on a narrow screen
+			int y = SquadLocatorBarHud.clear(g.guiWidth(), x, Math.max(IronManUiLayout.HUD_Y, HulkbusterUplinkHud.effectsBottom(player) + 3), w);
 			// v0.15.9: one of your suits standing as a sentry -- its mode, energy and integrity
 			y = com.projecthero.mod.client.ironman.IronManSentryClient.renderHud(g, font, x, y, w);
-			// v0.15.1: suit calling and Protocol Phoenix need the Stark Glasses (Stark Gear slot, Shift+N)
-			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
-			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
-			// v0.18.11: nor while a suit is on its way (the little suit and its arrow say it all)
 			if (!wearingAnyIronMan(player) && com.projecthero.mod.client.ironman.IronManHClient.lentOut((net.minecraft.client.player.LocalPlayer) player)) {
 				// v0.18.11 (user): a squad mate or the dog has one of your suits -- both things H does about it
 				Component h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
 				for (String line : new String[] { "hud.projecthero.ironman.lent_call", "hud.projecthero.ironman.lent_home" }) {
-					String text = Component.translatable(line, h).getString();
-					IronManGui.chip(g, font, x, y, w, font.width(text) > w - 8 ? font.plainSubstrByWidth(text, w - 8) : text, IronManGui.CYAN);
-					y += 13;
+					y = IronManGui.chips(g, font, x, y, w, Component.translatable(line, h), IronManGui.CYAN);
 				}
-			} else if (glasses && !wearingAnyIronMan(player) && !com.projecthero.mod.client.ironman.MicroRepeaterClient.calling(player)) {
-				String call = Component.translatable("hud.projecthero.ironman.call_armor",
-						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()).getString(); // v0.18.11: H calls
-				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);
-				y += 13;
+			} else if (com.projecthero.mod.client.ironman.IronManHClient.wouldCall((net.minecraft.client.player.LocalPlayer) player)) {
+				// v0.18.11: only while a tap of H would bring a suit in (the server works it out: IronManSuitCall.wouldCall), Micro-Repeaters or not
+				IronManGui.chips(g, font, x, y, w, Component.translatable("hud.projecthero.ironman.call_armor",
+						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()), IronManGui.CYAN);
 			}
 			return;
 		}
@@ -465,6 +476,8 @@ public final class IronManHud {
 
 		IronManVisorHud.topLeft(g, font, player, retro, hulkbuster, null, null, rows, parts, notes, pills,
 				moved ? 0 : bossBars, arcHalf, y0, now);
+		int strip = arcHalf > 0 ? IronManUiLayout.visorArcTop(bossBars, g.guiHeight()) + 13 + IronManUiLayout.VISOR_ARC_DEPTH : bossBars > 0 ? 19 * bossBars : 0;
+		edgeNow = new TopEdge(IronManVisorHud.blockRight, IronManVisorHud.blockBottom, strip);
 	}
 
 	/** v0.17.7: the helmet-less Hulkbuster HUD's dropouts -- off a few ticks in every couple of seconds, irregularly. */

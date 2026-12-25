@@ -43,6 +43,12 @@ public final class IronManSuitTicker {
 		com.projecthero.mod.ironman.suit.PortableDeploy.holdTick(player); // v0.16.7 (user) Era II: the Shift+C fold hold
 		com.projecthero.mod.ironman.ability.era1.SentryShiftC.tick(player); // v0.17.7 (user): the Sentry Mode hold
 		com.projecthero.mod.ironman.ability.IronManHKey.tick(player); // v0.18.11 (user): the H key's own holds
+		if (player.tickCount % 10 == 0) { // v0.18.11: the HUD's "CALL ARMOUR" hint
+			boolean calls = IronManSuitCall.wouldCall(player);
+			if (calls != player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, false)) {
+				player.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_H_CALLS, calls);
+			}
+		}
 		JarvisDialogue.tick(player); // v0.14.29 agent F: JARVIS voice lines
 		// "changes 19": a lifted faceplate / extended blades must not survive the armour coming off.
 		IronManFaceplate.reconcile(player);

@@ -111,6 +111,37 @@ public class IronManSuitKeyGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
+	/** v0.18.11: the HUD's "CALL ARMOUR" is only up while the tap would bring a suit, Micro-Repeaters or not. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theHintIsUpOnlyWhileTheKeyCalls(GameTestHelper h) {
+		for (boolean repeaters : new boolean[] { false, true }) {
+			String way = repeaters ? "with Micro-Repeaters: " : "without: ";
+			ServerPlayer p = tony(h);
+			com.projecthero.mod.ironman.gear.StarkGear.setGear(p, repeaters ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+			h.assertTrue(!hint(p), way + "nothing parked");
+			p.getInventory().add(new ItemStack(IronManItems.armor(EraThree.SENTINEL, net.minecraft.world.item.ArmorItem.Type.HELMET)));
+			h.assertTrue(!hint(p), way + "a piece in the pack goes on, it is not called");
+			p.getInventory().clearContent();
+			wear(p, EraThree.SENTINEL);
+			h.assertTrue(!hint(p), way + "in a suit");
+			IronManSentryEntity s = away(h, park(h, p), 6, 6);
+			h.assertTrue(hint(p), way + "one parked");
+			s.setEnergy(IronManEnergy.capacity(EraThree.SENTINEL) * 0.01f);
+			h.assertTrue(!hint(p), way + "too little charge to come");
+			s.setEnergy(IronManEnergy.capacity(EraThree.SENTINEL));
+			h.assertTrue(hint(p), way + "charged again");
+			tapH(p, false);
+			h.assertTrue(!hint(p), way + "on its way");
+			s.discard();
+			leave(h, p);
+		}
+		h.succeed();
+	}
+
+	private static boolean hint(ServerPlayer p) {
+		return com.projecthero.mod.ironman.suit.IronManSuitCall.wouldCall(p);
+	}
+
 	/** Whatever stops a call, there is a line for it. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theKeyIsNeverSilent(GameTestHelper h) {

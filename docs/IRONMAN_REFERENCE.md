@@ -5346,6 +5346,10 @@ you, pressing shift+H returns it to sentry mode off the friend"):
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
   true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
 - The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
+- CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
+  `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
+- The squad locator bar keeps out of the suit HUD: under the heading strip and boss bars, right of the suit block, shorter or moved aside on a
+  narrow screen (`SquadLocatorBarHud.place`, which reads `IronManHud.topEdge`). The sentry panel starts under the effect icons and that bar.
 
 What Micro-Repeaters change is
 under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
