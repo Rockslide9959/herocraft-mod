@@ -368,7 +368,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 					BlockState s = state(c, i, j, k);
 					byte kind = kindOf(s);
 					if (kind == K_AIR || kind == K_WATER || kind == K_LAVA || kind == K_STICKY || kind == K_FIRE
-							|| smash && (kind == K_LEAF || kind == K_GLASS) || j == y0 && !tall(s)) {
+							|| smash && (kind == K_LEAF || kind == K_GLASS) && (own(i, j, k, x, y, z) || own(i, j, k, nx, ny, nz)) || j == y0 && !tall(s)) {
 						continue;
 					}
 					VoxelShape shape = shape(s, i, j, k);
@@ -382,6 +382,11 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 			}
 		}
 		return true;
+	}
+
+	/** Is this block one a body in that cell fills? (Only those are broken for it: glass or leaves it would brush past on the way are a wall.) */
+	private boolean own(int i, int j, int k, int x, int y, int z) {
+		return i == x && k == z && (j == y || size.tall() && j == y + 1);
 	}
 
 	// ------------------------------------------------------------------ BlockGetter, for shapes that look at their neighbours

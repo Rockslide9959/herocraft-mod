@@ -339,6 +339,31 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 		}
 	}
 
+	/** v0.18.11: somebody flying about (faster than half a block a tick) is caught up with and locked on to just the same. */
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 700)
+	public void thePartsLockOnToAPlayerFlyingRound(GameTestHelper h) {
+		ServerPlayer p = tony(h, 1, 1);
+		wearRepeaters(p);
+		IronManSuitPlatformBlockEntity be = rack(h, p, "mark_6", 4, 6, -1, 4);
+		IronManSentinelGameTests.openAbove(h.getLevel(), be.getBlockPos());
+		IronManSentinelGameTests.openAbove(h.getLevel(), be.getBlockPos().north());
+		Vec3 mid = p.position().add(3, 20, 3);
+		int[] t = { 0 };
+		h.onEachTick(() -> { // round and round at 0.7 a tick, over the arena
+			double a = t[0]++ * 0.7 / 6;
+			p.setPos(mid.x + Math.cos(a) * 6, mid.y, mid.z + Math.sin(a) * 6);
+			p.setOnGround(false);
+			p.fallDistance = 0f;
+		});
+		MicroRepeaterCall.forceSituation(p, MicroRepeaterSchedule.CALM);
+		h.assertTrue(MicroRepeaterCall.start(p, IronManSuits.byId("mark_6"), be), "the call starts");
+		h.succeedWhen(() -> {
+			h.assertTrue(wearingAll(p, "mark_6") && !MicroRepeaterCall.active(p), "all of it is on");
+			h.assertTrue(pieces(h, p, "mark_6", be) == 4, "four pieces");
+			MicroRepeaterCall.forceSituation(p, null);
+		});
+	}
+
 	/** v0.18.11: a whole suit (Sentry Mode) in one piece through a window two blocks high: it breaks both panes and touches nothing else. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 800)
 	public void aWholeSuitComesThroughATallWindow(GameTestHelper h) {

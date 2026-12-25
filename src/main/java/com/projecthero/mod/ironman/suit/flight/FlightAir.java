@@ -53,6 +53,11 @@ final class FlightAir {
 		lastX = Integer.MIN_VALUE;
 	}
 
+	/** Higher than anything can be built: nothing to run into there, whatever the land below. */
+	boolean over(double y) {
+		return y - HH - 1 > level.getMaxBuildHeight();
+	}
+
 	boolean loaded(double x, double z) {
 		return chunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4) != null;
 	}
@@ -65,7 +70,7 @@ final class FlightAir {
 		return free(p.x, p.y, p.z);
 	}
 
-	/** Nothing solid touches the body at this place (and its chunks are loaded). */
+	/** Nothing solid touches the body at this place (and its chunks are loaded, or it is over the top of the world). */
 	boolean free(double px, double py, double pz) {
 		double ax = px - HW + EPS, bx = px + HW - EPS, ay = py - HH + EPS, by = py + HH - EPS, az = pz - HW + EPS, bz = pz + HW - EPS;
 		int x0 = Mth.floor(ax), x1 = Mth.floor(bx), y0 = Mth.floor(ay), y1 = Mth.floor(by), z0 = Mth.floor(az), z1 = Mth.floor(bz);
@@ -73,6 +78,9 @@ final class FlightAir {
 			for (int z = z0; z <= z1; z++) {
 				LevelChunk c = chunk(x >> 4, z >> 4);
 				if (c == null) {
+					if (over(py)) {
+						continue;
+					}
 					return false;
 				}
 				for (int y = y0 - 1; y <= y1; y++) { // one lower: fences and walls stick up out of their block

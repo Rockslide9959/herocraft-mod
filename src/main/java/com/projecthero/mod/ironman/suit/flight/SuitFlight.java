@@ -170,7 +170,11 @@ public final class SuitFlight {
 	/** As {@link #sealedIn(ServerPlayer, Vec3, Vec3)}, for a whole suit: is it shut in where it stands? */
 	public static boolean sealedInWhole(ServerPlayer player, Vec3 feet) {
 		ServerLevel level = player.serverLevel();
-		Vec3 c = room(new FlightAir(level, FlightSize.SUIT), feet);
+		FlightAir air = new FlightAir(level, FlightSize.SUIT);
+		if (!air.loaded(feet.x, feet.z)) {
+			return false; // can't tell yet: the flight itself finds out
+		}
+		Vec3 c = room(air, feet);
 		return c == null || FlightPlanner.sealed(level, FlightSize.SUIT, c, player, maySmash(player, level));
 	}
 
@@ -292,11 +296,21 @@ public final class SuitFlight {
 	/** One line on where everything is, for the trials. */
 	public String describe() {
 		StringBuilder s = new StringBuilder("route " + plan.route.size() + (plan.route.complete ? " whole" : "") + (plan.shut ? " shut" : "")
-				+ (plan.busy() ? " searching" : ""));
+				+ (plan.busy() ? " searching" : "") + " " + plan.goal);
 		for (FlightBody b : bodies) {
 			if (b.state != FlightBody.LANDED) {
 				s.append(String.format(java.util.Locale.ROOT, " | %d s%d %.1f %.1f %.1f v%.2f aim %d/%d%s%s", b.index, b.state, b.pos.x, b.pos.y, b.pos.z,
 						b.vel.length(), b.aim, b.route.size(), b.direct ? " D" : "", b.rail > 0 ? " R" : ""));
+				if (b.aim < b.route.size() - 1 && b.pos.distanceTo(b.route.at(b.aim)) < 2 && !air.sweep(b.route.at(b.aim), b.route.at(b.aim + 1))) {
+					Vec3 p = b.route.at(b.aim), q = b.route.at(b.aim + 1);
+					s.append(String.format(java.util.Locale.ROOT, " NO WAY %s -> %s%s", p, q, b.route.is(b.aim + 1, FlightRoute.BREAK) ? " (break)" : ""));
+					for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(air.box(p).minmax(air.box(q)).getMinPosition()),
+							BlockPos.containing(air.box(p).minmax(air.box(q)).getMaxPosition()))) {
+						if (!level.getBlockState(at).isAir()) {
+							s.append(" ").append(at.toShortString()).append("=").append(level.getBlockState(at));
+						}
+					}
+				}
 			}
 		}
 		return s.toString();
@@ -343,7 +357,7 @@ public final class SuitFlight {
 		b.aim = b.route.size() - 1;
 		b.lost = 0;
 		b.still(20);
-		Vec3 d = landAt.subtract(b.pos);
+		Vec3 d = landAt.subtract(playerVel).subtract(b.pos); // (their step of this tick is added at the end: don't count it twice)
 		double len = d.length();
 		return len < 1e-3 ? Vec3.ZERO : d.scale(Math.min(len, Math.min(top(b), 0.1 + 0.14 * len)) / len).add(playerVel);
 	}
@@ -542,7 +556,7 @@ public final class SuitFlight {
 		for (int i = 0; i < n; i++) {
 			Vec3 d = b.vel.scale(1.0 / n);
 			Vec3 to = b.pos.add(d);
-			if (!air.loaded(to.x + Math.signum(d.x), to.z + Math.signum(d.z))) {
+			if (!air.over(to.y) && !air.loaded(to.x + Math.signum(d.x), to.z + Math.signum(d.z))) {
 				starved++;
 				b.vel = Vec3.ZERO;
 				return;
@@ -554,7 +568,12 @@ public final class SuitFlight {
 			Vec3 m = air.move(b.pos, d);
 			Vec3 at = b.pos.add(m);
 			if (!air.free(at)) {
-				overlaps++; // (never seen: the move itself is swept)
+				if (air.loaded(at.x - air.HW, at.z - air.HW) && air.loaded(at.x + air.HW, at.z + air.HW) && air.loaded(at.x - air.HW, at.z + air.HW)
+						&& air.loaded(at.x + air.HW, at.z - air.HW)) {
+					overlaps++; // (never seen: the move itself is swept)
+				} else {
+					starved++;
+				}
 				b.vel = Vec3.ZERO;
 				return;
 			}
@@ -937,7 +956,7 @@ public final class SuitFlight {
 		if (to == null) {
 			to = b.pos.distanceTo(me) > 2.2 ? me : b.pos;
 		}
-		Vec3 d = to.subtract(b.pos);
+		Vec3 d = to.subtract(playerVel).subtract(b.pos);
 		double len = d.length();
 		return (len < 1e-3 ? Vec3.ZERO : d.scale(Math.min(0.75, 0.24 * len) / len)).add(playerVel);
 	}
@@ -955,11 +974,11 @@ public final class SuitFlight {
 			if (via == null || b.age > 16 || b.pos.distanceTo(via) < 0.7 || !air.sweep(b.pos, via) || !air.sweep(via, stop)) {
 				b.turned = true;
 			} else {
-				Vec3 d = via.subtract(b.pos);
+				Vec3 d = via.subtract(playerVel).subtract(b.pos);
 				return d.normalize().scale(Math.min(0.8, 0.25 + 0.3 * d.length())).add(playerVel);
 			}
 		}
-		Vec3 d = stop.subtract(b.pos);
+		Vec3 d = stop.subtract(playerVel).subtract(b.pos); // (see come)
 		double len = d.length();
 		if (len < 1e-3) {
 			return playerVel;

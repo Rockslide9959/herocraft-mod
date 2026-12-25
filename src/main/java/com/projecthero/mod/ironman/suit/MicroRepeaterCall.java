@@ -845,6 +845,7 @@ public final class MicroRepeaterCall {
 		FORCED.clear();
 		LOCATING.clear();
 		RUNS.clear();
+		com.projecthero.mod.ironman.suit.flight.WorldSnapshot.forget();
 	}
 
 	/** Ticks since the last hit by a mob that still count as "in combat". */

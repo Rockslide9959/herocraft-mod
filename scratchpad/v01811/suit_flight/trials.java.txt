@@ -113,7 +113,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			if (t == null) {
 				while (mine != null && mine.isEmpty() || mine == null) { mine = TODO.poll(); if (mine == null) return false; } t = mine.poll();
 				l = s.getLevel(t.dim.equals("nether") ? Level.NETHER : t.dim.equals("end") ? Level.END : Level.OVERWORLD);
-				r = RandomSource.create(seed * 1000003L + t.n * 7919L); phase = 0; ticks = 0; overlap = through = lava = maxShut = waitTicks = bumps = moved = 0; waited = false; last = List.of(); verdict = note = phaseNote = ""; whole = false; openedAt = landedAt = bootsAt = groundAt = firstAt = -1; flown = flownBefore = 0; vel = Vec3.ZERO; fl = null;
+				r = RandomSource.create(seed * 1000003L + t.n * 7919L); phase = 0; ticks = shutTicks = 0; overlap = through = lava = maxShut = waitTicks = bumps = moved = 0; waited = false; last = List.of(); verdict = note = phaseNote = ""; whole = false; openedAt = landedAt = bootsAt = groundAt = firstAt = -1; flown = flownBefore = 0; vel = Vec3.ZERO; fl = null;
 				RandomSource keep = r; r = RandomSource.create(seed * 1000003L + t.n / SITE * 104729L); BlockPos c = new BlockPos(r.nextInt(24000) - 12000, 64, r.nextInt(24000) - 12000);
 				if (!t.near.isEmpty()) c = BIOMES.get(t.near).offset(r.nextInt(80) - 40, 0, r.nextInt(80) - 40);
 				if (t.p.equals("village") && !VILLAGES.isEmpty()) c = VILLAGES.get(r.nextInt(VILLAGES.size()));
@@ -124,7 +124,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				suit = SUITS[r.nextInt(SUITS.length)];
 			}
 			ticks++;
-			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report()))); }
+			if (ticks % (whole && ticks > 800 ? 100 : 600) == 0) { SuitFlight q = p == null ? null : whole ? fl : MicroRepeaterCall.flight(p); System.out.println("[SF] at #" + t.n + " lane " + id + " phase " + phase + " tick " + ticks + (phase == 0 ? " land " + ready(pAt, 2) + " " + ready(sAt, 1) : " flown " + (int) flown + " me " + p.position() + " v " + vel + (q == null ? "" : " " + q.describe()) + (q == null ? "" : " " + q.report() + missing()))); }
 			if (ticks % 20 == 1) { hold(p != null && phase > 0 ? p.blockPosition() : pAt, 6); if (phase == 0) hold(sAt, 2); }
 			switch (phase) {
 				case 0 -> { if (ready(pAt, 2) && ready(sAt, 1)) { if (!setup(s)) { end("skip"); } } else if (ticks > 9000) end("no_land"); }
@@ -132,6 +132,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			}
 			return true;
 		}
+		String missing() { if (last.isEmpty()) return ""; StringBuilder o = new StringBuilder(); ChunkPos c = new ChunkPos(BlockPos.containing(last.get(0).getCenter())); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (l.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) o.append(" MISSING ").append(c.x + x).append(",").append(c.z + z).append(" ").append(l.getChunkSource().getChunkDebugData(new ChunkPos(c.x + x, c.z + z)).replace("\n", " ")); return o + " pending " + l.getChunkSource().getPendingTasksCount() + " " + l.getChunkSource().gatherStats(); }
 		void hold(BlockPos b, int rad) { ChunkPos c = new ChunkPos(b); l.getChunkSource().addRegionTicket(HOLD, c, rad, id); }
 		boolean ready(BlockPos b, int rad) { ChunkPos c = new ChunkPos(b); for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++) if (l.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) return false; return true; }
 
@@ -210,6 +211,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		// ---------------- the flight
 		void run() {
 			move();
+			if (p.getY() < l.getMinBuildHeight() - 40) { end("player_fell_out"); return; } // (a real one is dead by now)
 			if (whole) { runWhole(); return; }
 			server = Thread.currentThread(); inside = System.nanoTime(); MicroRepeaterCall.tick(p); inside = 0;
 			TonyStarkTick();
@@ -238,6 +240,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			server = Thread.currentThread(); inside = System.nanoTime(); boolean there = fl.tickWhole(p, fl.feet().distanceTo(p.position()) < 24 ? p.position() : null); inside = 0;
 			watch(fl);
 			if (there) { end(openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
+			shutTicks = fl.shutIn() ? shutTicks + 1 : 0; if (shutTicks > 100) { verdict = flood(fl.feet().add(0, 1, 0), 3_000_000); note = "said it was shut in " + fl.describe(); end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
 			if (fl.waiting()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
 			if (waitTicks == 160 && openedAt < 0) { verdict = flood(p.position().add(0, 1, 0), 5_000_000);
 				if (!verdict.equals("shut")) { note = fl.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
@@ -282,7 +285,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 
 		/** Slow and simple, not the flight's code: from {@code from}, can a part's body get out (to the open sky, to the parts, or just very far)? */
 		String flood(Vec3 from, int max) {
-			double w = whole ? 0.301 : 0.26, h = whole ? 0.93 : 0.24; BlockPos o = BlockPos.containing(from); it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); edge = false; it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue q = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+			double w = whole ? 0.301 : 0.26, h = whole ? 0.93 : 0.24; BlockPos o = BlockPos.containing(from); it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); edge = false; grown = 0; it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue q = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
 			Long2 at = (x, y, z) -> new Vec3(o.getX() + 0.5 + x * 0.5, o.getY() + 0.5 + y * 0.25, o.getZ() + 0.5 + z * 0.5);
 			for (int x = -1; x <= 1; x++) for (int y = -2; y <= 6; y++) for (int z = -1; z <= 1; z++) { Vec3 c = at.at(x, y, z); if (Math.abs(c.x - p.getX()) < 0.6 && Math.abs(c.z - p.getZ()) < 0.6 && !wall(box(c, w, h))) { long k = BlockPos.asLong(x, y, z); if (seen.add(k)) q.enqueue(k); } }
 			if (from.distanceTo(p.position()) > 3) { long k = BlockPos.asLong(0, 0, 0); seen.add(k); q.enqueue(k); }
@@ -296,8 +299,9 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		}
 		interface Long2 { Vec3 at(int x, int y, int z); }
 		static AABB box(Vec3 c, double w, double h) { return new AABB(c.x - w, c.y - h, c.z - w, c.x + w, c.y + h, c.z + w).deflate(1e-5); }
+		int grown; int shutTicks;
 		boolean wall(AABB b) {
-			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
+			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null && ++grown < 250) { l.getChunkSource().addRegionTicket(HOLD, new ChunkPos(x >> 4, z >> 4), 0, id); ch = l.getChunk(x >> 4, z >> 4); } if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
 				if (s.getFluidState().is(FluidTags.LAVA) && y >= Math.floor(b.minY)) return true; if (s.is(BlockTags.LEAVES) || s.getBlock() instanceof TransparentBlock || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE)) continue;
 				for (AABB a : s.getCollisionShape(l, q).toAabbs()) if (a.move(q).intersects(b)) return true; }
 			return false;

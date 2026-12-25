@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * looked for. All searches run on {@link SearchPool} over copied blocks; this class only ever reads loaded chunks.
  */
 final class FlightPlanner {
-	private enum Goal {
+	enum Goal {
 		/** Nothing known yet. */
 		NONE,
 		/** The player's end reaches the open sky. */
@@ -83,7 +83,7 @@ final class FlightPlanner {
 
 	FlightRoute route = new FlightRoute();
 	private boolean tailSky;
-	private Goal goal = Goal.NONE;
+	Goal goal = Goal.NONE;
 	private List<Vec3> goalPts = List.of();
 	private boolean[] goalBreak = new boolean[0];
 	private Vec3 goalRoot = Vec3.ZERO;
@@ -700,7 +700,15 @@ final class FlightPlanner {
 		return h;
 	}
 
-	/** Carry the route on through the sky as far as the land is loaded, a little ahead of the parts. */
+	/** Ticks the parts have hung about for land that is slow to come, and whether that has been long enough: see {@link #cruise}. */
+	private int stalled;
+	private boolean high;
+
+	/**
+	 * Carry the route on through the sky as far as the land is loaded, a little ahead of the parts. Land that takes too long to come (nobody
+	 * has ever been there and the server is busy making it) is taken to be as high as the world can be built: they climb over all of it,
+	 * where there can't be a block, and come down again where the land is known.
+	 */
 	private void cruise(int lead) {
 		Vec3 end = goalPts.get(0);
 		for (int round = 0; round < 12; round++) {
@@ -720,6 +728,9 @@ final class FlightPlanner {
 			for (double s = 0; s <= Math.min(d, step + 72); s += 2) {
 				double gx = t.x + nx * s, gz = t.z + nz * s;
 				int g = ground(gx, gz, nx, nz);
+				if (g == Integer.MIN_VALUE && high) {
+					g = level.getMaxBuildHeight();
+				}
 				if (g == Integer.MIN_VALUE) {
 					for (int k = -3; k <= 3; k += 3) {
 						FlightTickets.want(level, Mth.floor(gx - nz * k) >> 4, Mth.floor(gz + nx * k) >> 4);
@@ -732,9 +743,12 @@ final class FlightPlanner {
 				need = Math.max(need, s <= step ? y : y - 0.9 * (s - step));
 			}
 			if (!there) {
+				if (route.size() - 1 - lead < 8 && ++stalled > 40 && !level.dimensionType().hasCeiling()) {
+					high = true;
+				}
 				return; // the land ahead isn't there yet
 			}
-			need = Math.max(need, t.y - 0.4 * step);
+			need = Math.max(need, t.y - Mth.clamp((t.y - end.y) / Math.max(d, 1), 0.4, 1.6) * step);
 			if (d - step < 1.0E-3) {
 				need = Math.max(need, end.y);
 			}
@@ -752,7 +766,7 @@ final class FlightPlanner {
 		for (int i = -2; i <= 2; i += 2) {
 			for (int k = -2; k <= 2; k += 2) {
 				int t = air.top(Mth.floor(x) + i, Mth.floor(z) + k);
-				if (t == Integer.MIN_VALUE || y < t + 1.2) {
+				if (t == Integer.MIN_VALUE && !air.over(y) || y < t + 1.2) {
 					return false;
 				}
 			}
