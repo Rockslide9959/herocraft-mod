@@ -152,7 +152,10 @@ public final class GreenLanternCombat {
 	}
 
 	public static void beamStop(ServerPlayer player) {
-		BEAM_CHANNEL.remove(player.getUUID());
+		if (BEAM_CHANNEL.remove(player.getUUID()) != null) {
+			// v0.18.11: letting go just before the 8 s limit was a way round it
+			GreenLantern.triggerCooldown(player, BEAM_CD, GreenLanternConfig.BEAM_FORCED_COOLDOWN_TICKS);
+		}
 		GreenLanternVisuals.channel(player, com.projecthero.mod.greenlantern.data.GreenLanternFx.CH_BEAM, false);
 		GreenLanternConstructAttacks.beamVisualEnd(player);
 	}
@@ -169,7 +172,6 @@ public final class GreenLanternCombat {
 		}
 		if (ticks >= GreenLanternConfig.BEAM_MAX_CHANNEL_TICKS) {
 			beamStop(player);
-			GreenLantern.triggerCooldown(player, BEAM_CD, GreenLanternConfig.BEAM_FORCED_COOLDOWN_TICKS);
 			return;
 		}
 		player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 6, movementPenaltyAmplifier(), false, false, false));

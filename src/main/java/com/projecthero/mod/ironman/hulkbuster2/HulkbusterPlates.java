@@ -283,6 +283,9 @@ public final class HulkbusterPlates {
 			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.no_spare", secs).withStyle(ChatFormatting.RED), true);
 			return true;
 		}
+		if (part == HEAD) {
+			com.projecthero.mod.ironman.IronManFaceplate.autoClose(p);
+		}
 		p.setAttached(ModAttachments.HULKBUSTER_2_SWAP, new HulkbusterSwap(part, now));
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.spare", name(part), HulkbusterParts.podCharges(chest, now))
 				.withStyle(ChatFormatting.AQUA), true);

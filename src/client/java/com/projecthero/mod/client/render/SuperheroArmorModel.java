@@ -39,8 +39,8 @@ public class SuperheroArmorModel extends GeoModel<SuperheroArmorItem> {
 			software.bernie.geckolib.renderer.GeoRenderer<SuperheroArmorItem> renderer) {
 		if ("green_lantern".equals(animatable.armorSetId()) && renderer instanceof software.bernie.geckolib.renderer.GeoArmorRenderer<?> armor
 				&& armor.getCurrentEntity() instanceof net.minecraft.world.entity.player.Player wearer) {
-			var st = wearer.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.GREEN_LANTERN_STATE, null);
-			if (st != null && com.projecthero.mod.greenlantern.GreenLanternSuitStyle.byOrdinal(st.suitStyle)
+			var style = com.projecthero.mod.client.greenlantern.GreenLanternSuitReveal.style(wearer);
+			if (style != null && style
 					!= com.projecthero.mod.greenlantern.GreenLanternSuitStyle.DEFAULT) {
 				return GREEN_LANTERN_SLIM;
 			}

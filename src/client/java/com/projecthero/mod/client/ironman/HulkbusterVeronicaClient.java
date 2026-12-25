@@ -21,8 +21,6 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>broken parts smoke and spark at the part (worn bodies and Sentries, everyone sees it);</li>
  *   <li>the Replacement Pod's welding sparks where each plate is being welded on;</li>
- *   <li>the mid-air build: whether one runs on a player ({@link #buildPose}); v0.17.7 the plates themselves are
- *       {@link HulkbusterBuildClient}.</li>
  * </ul>
  */
 public final class HulkbusterVeronicaClient {
@@ -76,26 +74,6 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
-	// ======================================================================== the build
-
-	/** The build pod working on {@code p}, or null. */
-	public static HulkbusterPodEntity buildPod(Player p) {
-		if (p == null || !(p.level() instanceof ClientLevel level)) {
-			return null;
-		}
-		if (p.getVehicle() instanceof HulkbusterPodEntity pod && pod.mode() == HulkbusterPodEntity.MODE_BUILD) {
-			return pod;
-		}
-		// just let go: keep drawing the build until the real suit shows (a tick or two)
-		for (Entity e : level.entitiesForRendering()) {
-			if (e instanceof HulkbusterPodEntity pod && pod.mode() == HulkbusterPodEntity.MODE_BUILD && pod.targetId() == p.getId()
-					&& pod.age(0f) < HulkbusterPodEntity.BUILD_DONE + 12 && !HulkbusterParts.wearing(p)) {
-				return pod;
-			}
-		}
-		return null;
-	}
-
 	/** v0.17.7 (user-approved moveset): the part pod bringing {@code p} a new part, while it builds on (null otherwise). */
 	public static HulkbusterPodEntity partPod(Player p) {
 		if (p == null || !(p.level() instanceof ClientLevel level)) {
@@ -110,19 +88,6 @@ public final class HulkbusterVeronicaClient {
 		return null;
 	}
 
-	/**
-	 * One frame of the build. v0.17.7 (user): the plates are drawn face by face by {@link HulkbusterBuildClient}; the body
-	 * itself stands at rest, so this only says that a build is running (every part is there to be drawn).
-	 */
-	public static final class BuildPose {
-		public int visible = HulkbusterPartRender.ALL;
-	}
-
-	/** The build pose of {@code p} this frame, or null when no build is running. */
-	public static BuildPose buildPose(Player p, float partial) {
-		return buildPod(p) == null ? null : new BuildPose();
-	}
-
 	// ======================================================================== per tick
 
 	private static void tick(Minecraft mc) {
@@ -133,11 +98,13 @@ public final class HulkbusterVeronicaClient {
 		RandomSource r = level.random;
 		for (Entity e : level.entitiesForRendering()) {
 			if (e instanceof HulkbusterPodEntity pod) {
-				podFx(level, pod, r);
+				if (!pod.workshop()) { // v0.18.11: the suit-up's own fire and dust are drawn with it
+					podFx(level, pod, r);
+				}
 				continue;
 			}
 			float[] eff = (e instanceof Player p && HulkbusterParts.wearing(p)) || e instanceof IronManSentryEntity ? damageOf(e) : null;
-			if (eff == null || e.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > 64 * 64) {
+			if (eff == null || com.projecthero.mod.client.ironman.hulkbuster1.WorkshopView.active(e) || e.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > 64 * 64) {
 				continue;
 			}
 			// v0.17.7 (user-approved moveset): each part shows its own damage -- sparks from half gone, smoke from three quarters,

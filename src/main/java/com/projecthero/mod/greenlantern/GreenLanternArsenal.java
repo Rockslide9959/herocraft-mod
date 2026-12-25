@@ -157,7 +157,7 @@ public final class GreenLanternArsenal {
 
 	// ---------------------------------------------------------------- cooldowns (v0.18.11)
 
-	/** Each construct's own cooldown id, null if it has none (the utility ones: Mirror Shield, Grappling Claw, Emerald Mace). */
+	/** Each construct's own cooldown id, null if it has none (the utility ones: Mirror Shield, Grappling Claw). */
 	public static String cooldownIdFor(ConstructType type) {
 		if (type == ConstructType.HARD_LIGHT_MECH) {
 			return com.projecthero.mod.greenlantern.mech.GreenLanternMechConfig.COOLDOWN_ID;
@@ -165,7 +165,7 @@ public final class GreenLanternArsenal {
 		return cooldownTicksFor(type) > 0 ? "construct_" + type.name().toLowerCase(java.util.Locale.ROOT) : null;
 	}
 
-	/** Starts after a use that went off; for the Fighter Jet and the Emerald Dragon, once they are gone. 0 = none. */
+	/** Starts after a use that went off; for the Fighter Jet, the Emerald Dragon and the Emerald Mace, once they are gone. 0 = none. */
 	public static int cooldownTicksFor(ConstructType type) {
 		return switch (type) {
 			case BOXING_GLOVE -> GreenLanternConfig.GLOVE_COOLDOWN_TICKS;
@@ -180,6 +180,7 @@ public final class GreenLanternArsenal {
 			case MED_BAY -> GreenLanternConfig.MEDBAY_COOLDOWN_TICKS;
 			case FIGHTER_JET -> GreenLanternConfig.JET_COOLDOWN_TICKS;
 			case EMERALD_DRAGON -> GreenLanternConfig.DRAGON_COOLDOWN_TICKS;
+			case EMERALD_MACE -> GreenLanternConfig.MACE_COOLDOWN_TICKS;
 			default -> 0;
 		};
 	}
@@ -200,10 +201,11 @@ public final class GreenLanternArsenal {
 		return true;
 	}
 
-	/** A Fighter Jet or Emerald Dragon that is gone (timer, empty ring, N, death, logout, world change) starts its cooldown. */
+	/** A Fighter Jet, Emerald Dragon or Emerald Mace that is gone (timer, empty ring, N, death, logout, world change) starts its cooldown. */
 	private static void ended(ServerPlayer p, HardLightConstructEntity e) {
 		ConstructType type = e.shape() == Shape.JET ? ConstructType.FIGHTER_JET
-				: e.shape() == Shape.DRAGON ? ConstructType.EMERALD_DRAGON : null;
+				: e.shape() == Shape.DRAGON ? ConstructType.EMERALD_DRAGON
+				: e.shape() == Shape.MACE ? ConstructType.EMERALD_MACE : null;
 		if (type != null && p != null && GreenLantern.hasPower(p)) {
 			GreenLantern.triggerCooldown(p, cooldownIdFor(type), cooldownTicksFor(type));
 		}
@@ -773,6 +775,7 @@ public final class GreenLanternArsenal {
 		HardLightConstructEntity out = first(p.getUUID(), Shape.MACE);
 		if (out != null) {
 			out.discard();
+			reap(p); // its cooldown starts here
 			maceModifiers(p, false);
 			sound(p.serverLevel(), p.position(), SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.4f);
 			return;
@@ -800,11 +803,14 @@ public final class GreenLanternArsenal {
 		}
 	}
 
-	/** A melee hit by a Lantern with the mace out: a small shockwave round the target. */
+	private static final String MACE_WAVE_CD = "mace_shockwave";
+
+	/** A melee hit by a Lantern with the mace out: a small shockwave round the target (v0.18.11: once every 4 s). */
 	public static void onMeleeHit(ServerPlayer p, LivingEntity target) {
-		if (!maceOn(p)) {
+		if (!maceOn(p) || !GreenLantern.abilityReady(p, MACE_WAVE_CD)) {
 			return;
 		}
+		boolean struck = false;
 		ServerLevel level = p.serverLevel();
 		Vec3 c = target.position();
 		float dmg = GreenLanternConfig.MACE_SHOCKWAVE_DAMAGE * GreenLanternRanks.power(p);
@@ -812,6 +818,10 @@ public final class GreenLanternArsenal {
 				x -> x != target && canHit(p, x))) {
 			hit(p, t, dmg);
 			AbilityHelpers.knockbackFrom(t, c, 0.5);
+			struck = true;
+		}
+		if (struck) { // a blow with nobody else near spends nothing
+			GreenLantern.triggerCooldown(p, MACE_WAVE_CD, GreenLanternConfig.MACE_SHOCKWAVE_COOLDOWN_TICKS);
 		}
 		ring(level, c, GreenLanternConfig.MACE_SHOCKWAVE_RADIUS);
 		sound(level, c, SoundEvents.MACE_SMASH_GROUND, 0.8f, 1.2f);

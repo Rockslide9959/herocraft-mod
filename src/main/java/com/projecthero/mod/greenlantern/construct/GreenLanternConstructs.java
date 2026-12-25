@@ -293,6 +293,7 @@ public final class GreenLanternConstructs {
 						GreenLanternConfig.ENERGY_BLADE_REACH - 3.0, AttributeModifier.Operation.ADD_VALUE);
 			} else {
 				removeMeleeBuff(c);
+				applyEndCooldown(player, c); // v0.18.11
 			}
 		}
 		syncHandConstructs(player);
@@ -383,6 +384,11 @@ public final class GreenLanternConstructs {
 		if (TOGGLE_TYPES.contains(type)) {
 			Construct existing = firstOfType(player.getUUID(), type);
 			if (existing != null) {
+				// v0.18.11: a blade just switched off cannot be flicked straight back on
+				if (type == ConstructType.ENERGY_BLADE && !existing.toggledOn && !GreenLantern.abilityReady(player, cooldownIdFor(type))) {
+					feedbackCooldown(player, cooldownIdFor(type));
+					return;
+				}
 				toggleConstruct(player, existing);
 				return;
 			}
@@ -570,6 +576,7 @@ public final class GreenLanternConstructs {
 		// v0.15.16: cooldowns are back (user: "green lantern is too op at the moment"); time limits stay removed
 		return switch (type) {
 			case SENTRY_TURRET -> "construct_turret";
+			case ENERGY_BLADE -> "construct_energy_blade"; // v0.18.11
 			case HARD_LIGHT_WALL -> "construct_wall";
 			case ITEM_NET -> com.projecthero.mod.greenlantern.GreenLanternSurvival.NET_COOLDOWN_ID; // v0.17.1 (HUD only: the net checks its own)
 			case HARD_LIGHT_GATEWAY -> com.projecthero.mod.greenlantern.recon.GreenLanternReconConfig.GATEWAY_COOLDOWN_ID; // v0.17.1 (HUD only)
@@ -611,12 +618,14 @@ public final class GreenLanternConstructs {
 	/** v0.18.11: whether {@code type}'s cooldown only starts once it is gone, not when it is shaped. */
 	public static boolean coolsAfterItEnds(ConstructType type) {
 		return type == ConstructType.SENTRY_TURRET || type == ConstructType.HARD_LIGHT_WALL
-				|| type == ConstructType.FIGHTER_JET || type == ConstructType.EMERALD_DRAGON;
+				|| type == ConstructType.FIGHTER_JET || type == ConstructType.EMERALD_DRAGON
+				|| type == ConstructType.ENERGY_BLADE || type == ConstructType.EMERALD_MACE;
 	}
 
 	private static int cooldownTicksFor(ConstructType type) {
 		return switch (type) {
 			case SENTRY_TURRET -> GreenLanternConfig.TURRET_COOLDOWN_TICKS;
+			case ENERGY_BLADE -> GreenLanternConfig.ENERGY_BLADE_COOLDOWN_TICKS;
 			case HARD_LIGHT_WALL -> GreenLanternConfig.WALL_COOLDOWN_TICKS;
 			default -> 0;
 		};
@@ -624,7 +633,7 @@ public final class GreenLanternConstructs {
 
 	private static void applyEndCooldown(ServerPlayer owner, Construct c) {
 		String id = cooldownIdFor(c.type);
-		if (id != null) {
+		if (id != null && GreenLantern.hasPower(owner)) {
 			GreenLantern.triggerCooldown(owner, id, cooldownTicksFor(c.type));
 		}
 	}
@@ -1586,6 +1595,14 @@ public final class GreenLanternConstructs {
 
 	/** Everything a construct owns goes away: its blocks, displays, seats, granted tools and buffs -- in a scatter of light. */
 	private static void end(Construct c) {
+		// v0.18.11: an attack cools down however it ends -- N, a logout and an empty ring were ways round the turret's
+		if (c.type == ConstructType.SENTRY_TURRET || (c.type == ConstructType.ENERGY_BLADE && c.toggledOn)) {
+			MinecraftServer s = c.level.getServer();
+			ServerPlayer o = s == null ? null : s.getPlayerList().getPlayer(c.owner);
+			if (o != null) {
+				applyEndCooldown(o, c);
+			}
+		}
 		emitDissolve(c);
 		GreenLanternConstructHealth.onEnded(c); // v0.17.1: its cracks / tint go with it
 		restore(c);

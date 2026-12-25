@@ -1,216 +1,299 @@
 package com.projecthero.mod.client.greenlantern;
 
-import java.io.InputStream;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.Optional;
-
-import org.joml.Vector3f;
-
-import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.client.render.ArmorSweepReveal;
+import java.util.UUID;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.client.render.ArmorSweepReveal;
+import com.projecthero.mod.greenlantern.GreenLanternLook;
+import com.projecthero.mod.greenlantern.GreenLanternSuitClock;
+import com.projecthero.mod.greenlantern.GreenLanternSuitPath;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.Mth;
 
 /**
- * v0.15.18, explicit user request ("the suit has to build outwards onto the body starting from the ring"): the Green Lantern
- * suit grows over the wearer texel by texel, like Max Steel's nanotech reveal, starting at the Power Ring on the right fist.
- *
- * <p>Every texel of the suit gets an <em>order</em>: how far it is from the ring measured <b>along the body</b>, not in a
- * straight line through space -- ring -&gt; up the ring arm -&gt; right shoulder, then across the chest, down through the hips
- * into each leg, up the neck over the head, and over the far shoulder down the other arm. (The 0.15.15 sweep measured a
- * straight-line sphere out of the shoulder, which reached the whole chest, the head and the far arm within a couple of
- * frames, and quantised it to one-pixel rows, so in game the suit looked like it simply faded on everywhere at once.) A
- * little per-texel jitter breaks the front up into a crawling nanite edge. The texels right at the front are painted a
- * white-hot green fading back into Lantern green over a short band, so a bright forming edge visibly travels from the ring
- * outward. Suit-down plays the same frames backwards: the suit recedes into the ring.
- *
- * <p>Works on every {@link com.projecthero.mod.greenlantern.GreenLanternSuitStyle} (they all share the 64x64 player-skin UV
- * layout of {@code geo/green_lantern.geo.json} -- the slim rig of the skin-based suits uses the same UVs), so third person,
- * other viewers, the first-person sleeve ({@code SuperheroFirstPersonArm}) and the first-person body all show it. Frames are
- * built lazily, {@link #STEPS} + 1 per suit texture, and kept for the session.
+ * v0.18.11, explicit user request ("just make it the ring glow and then the suit materialized and spreads out through to the rest of
+ * the body starting from the ring and there should be a green glow where the suit starts to build on"): the Green Lantern suit
+ * spreading from the Power Ring. One front crosses the joined-up body at one even speed ({@link GreenLanternSuitPath},
+ * {@link GreenLanternSuitClock#front}); nothing else happens. Two pictures are drawn from it:
+ * <ul>
+ *   <li>{@link #suit}: the suit as it stands now -- nothing (or the suit being replaced) ahead of the front, soft green right behind
+ *   it, its own colours {@link GreenLanternSuitClock#SETTLE} px later. One small texture per Lantern who is changing, repainted as the
+ *   front moves and freed soon after;</li>
+ *   <li>{@link #light}: the soft green glow at the front, over the new suit and a little way ahead on the wearer's skin and clothes.
+ *   It depends only on the clock, never on the suit, so every Lantern shares the same few frames.</li>
+ * </ul>
+ * A suit-down plays the same clock backwards.
  */
 public final class GreenLanternSuitBuild {
-	/** Frames over the whole build: finer than the 30-tick suit-up's 20 tps, so the edge moves every frame-ish. */
-	public static final int STEPS = 120; // v0.17.1: the 3 s build gets more frames
-	/** Width of the glowing forming edge, as a fraction of the whole build. */
-	private static final float EDGE = 0.05f; // v0.17.1: a thin crawling edge, like Cat Noir's (was 0.085)
-	/** White-hot front and Lantern-green trail (ARGB). */
-	private static final int FRONT_ARGB = 0xFFEAFFEF;
-	private static final int TRAIL_ARGB = 0xFF4DFF85;
-	/** How much (model px) the nanite jitter can delay a texel. */
-	private static final float JITTER = 1.6f;
+	private static final ResourceLocation GEOMETRY = ProjectHeroMod.id("geo/green_lantern_slim.geo.json");
+	private static final int SIZE = GreenLanternSuitTextures.SIZE;
+	/** Light texels per skin pixel. */
+	private static final int FINE = 2;
+	private static final int FINE_SIZE = SIZE * FINE;
+	/** Light frames a tick. */
+	private static final int LIGHT_RATE = 2;
+	/** Suit repaints a tick. */
+	private static final int SUIT_RATE = 3;
+	/** The glow at the front, at its strongest. */
+	private static final float GLOW_ALPHA = 0.55f;
+	private static final long LIGHT_KEEP_MS = 30_000L;
+	private static final long SUIT_KEEP_MS = 1_500L;
 
-	// ---- the body path, in the geometry's own model units (y up, the right arm on -x; the ring hand is the right one,
-	// see PowerRingLayer / HandRing: band at y = 8.5 down the arm from the shoulder pivot (22) on the knuckles)
-	private static final Vector3f RING = new Vector3f(-5.5f, 13.5f, -1.5f);
-	private static final Vector3f R_SHOULDER = new Vector3f(-5.0f, 22.5f, 0.0f);
-	private static final Vector3f L_SHOULDER = new Vector3f(5.0f, 22.5f, 0.0f);
-	private static final Vector3f NECK = new Vector3f(0.0f, 24.0f, 0.0f);
-	private static final Vector3f R_HIP = new Vector3f(-1.9f, 12.0f, 0.0f);
-	private static final Vector3f L_HIP = new Vector3f(1.9f, 12.0f, 0.0f);
+	/** Pixels from the ring per skin texel, NaN off the model. */
+	private static float[] distance;
+	/** The same for the glow's texels: those on the outer layer, the head left out (no light over the hair). */
+	private static int[] fineIndex;
+	private static float[] fineDistance;
+	private static boolean failed;
 
-	private static final Map<ResourceLocation, Frames> CACHE = new HashMap<>();
+	private static final ResourceLocation[] LIGHT = new ResourceLocation[GreenLanternSuitClock.LENGTH * LIGHT_RATE + 1];
+	private static long lightUsed;
 
-	private static final class Frames {
-		final NativeImage src;
-		final float[] order; // 0..1, NaN = not on the model
-		final ResourceLocation[] ids = new ResourceLocation[STEPS + 1];
-		final String tag;
-
-		Frames(NativeImage src, float[] order, String tag) {
-			this.src = src;
-			this.order = order;
-			this.tag = tag;
-		}
+	private static final class Worn {
+		final DynamicTexture suit = new DynamicTexture(SIZE, SIZE, true);
+		final DynamicTexture mask = new DynamicTexture(SIZE, SIZE, true);
+		ResourceLocation suitId;
+		ResourceLocation maskId;
+		long key = Long.MIN_VALUE;
+		int step = -1;
+		long used;
 	}
+
+	private static final Map<UUID, Worn> WORN = new HashMap<>();
 
 	private GreenLanternSuitBuild() {
 	}
 
-	/**
-	 * The texture to draw a suit that is {@code progress} (0..1) built, {@code base} at 1 (or if anything could not be
-	 * read). {@code geometry} is the suit rig whose UVs the texture follows.
-	 */
-	public static ResourceLocation texture(ResourceLocation geometry, ResourceLocation base, float progress) {
-		if (progress >= 0.999f) {
-			return base;
-		}
-		Frames f = CACHE.computeIfAbsent(base, b -> build(geometry, b));
-		if (f == null) {
-			return base;
-		}
-		int step = Math.max(0, Math.min(STEPS, Math.round(progress * STEPS)));
-		if (f.ids[step] == null) {
-			f.ids[step] = paint(f, step);
-		}
-		return f.ids[step];
+	// ---------------------------------------------------------------- the suit
+
+	/** {@code wearer}'s suit texture at clock {@code t}: {@code look} coming over {@code before} (null: over nothing). */
+	static ResourceLocation suit(UUID wearer, GreenLanternLook look, GreenLanternLook before, float t) {
+		Worn w = worn(wearer, look, before, t);
+		return w == null ? GreenLanternSuitTextures.texture(look) : w.suitId;
 	}
 
-	/** How far along the body (model px) a point on {@code rootBone} is from the ring. */
-	static float bodyDistance(String rootBone, Vector3f p) {
-		float toShoulder = RING.distance(R_SHOULDER);
-		switch (rootBone) {
-			case "armorRightArm":
-				return p.distance(RING);
-			case "armorBody":
-				return toShoulder + p.distance(R_SHOULDER);
-			case "armorHead":
-				return toShoulder + R_SHOULDER.distance(NECK) + p.distance(NECK);
-			case "armorLeftArm":
-				return toShoulder + R_SHOULDER.distance(L_SHOULDER) + p.distance(L_SHOULDER);
-			case "armorRightLeg":
-			case "armorRightBoot":
-				return toShoulder + R_SHOULDER.distance(R_HIP) + p.distance(R_HIP);
-			case "armorLeftLeg":
-			case "armorLeftBoot":
-				return toShoulder + R_SHOULDER.distance(L_HIP) + p.distance(L_HIP);
-			default:
-				return toShoulder + p.distance(R_SHOULDER);
-		}
-	}
-
-	private static Frames build(ResourceLocation geometry, ResourceLocation base) {
-		NativeImage src = read(base);
-		if (src == null) {
+	/** The glow on the forming mask, or null when there is none right now. */
+	static ResourceLocation maskLight(UUID wearer, GreenLanternLook look, GreenLanternLook before, float t) {
+		if (!look.maskOn() || t <= GreenLanternSuitClock.START) {
 			return null;
 		}
-		int w = src.getWidth();
-		int h = src.getHeight();
-		float[] dist = new float[w * h];
-		java.util.Arrays.fill(dist, Float.NaN);
-		boolean ok = ArmorSweepReveal.forEachTexel(geometry, w, h, (i, bone, p) -> {
-			// deterministic per-texel jitter so the front crawls instead of advancing as a clean line
-			int hsh = i * 0x9E3779B1;
-			hsh ^= hsh >>> 15;
-			hsh *= 0x85EBCA6B;
-			hsh ^= hsh >>> 13;
-			float d = bodyDistance(bone, p) + JITTER * ((hsh >>> 8) & 0xFFFF) / 65535f;
-			// a texel shared by several faces forms with the earliest of them
-			if (Float.isNaN(dist[i]) || d < dist[i]) {
-				dist[i] = d;
-			}
+		Worn w = worn(wearer, look, before, t);
+		return w == null ? null : w.maskId;
+	}
+
+	private static Worn worn(UUID wearer, GreenLanternLook look, GreenLanternLook before, float t) {
+		if (!ensure()) {
+			return null;
+		}
+		Worn w = WORN.computeIfAbsent(wearer, id -> {
+			Worn n = new Worn();
+			String tag = id.toString().replace('-', '_');
+			n.suitId = ProjectHeroMod.id("dynamic/gl_suit_build/" + tag);
+			n.maskId = ProjectHeroMod.id("dynamic/gl_suit_build/" + tag + "_mask");
+			Minecraft.getInstance().getTextureManager().register(n.suitId, n.suit);
+			Minecraft.getInstance().getTextureManager().register(n.maskId, n.mask);
+			return n;
 		});
-		float max = 0f;
-		for (float d : dist) {
-			if (!Float.isNaN(d)) {
-				max = Math.max(max, d);
-			}
+		w.used = System.currentTimeMillis();
+		long key = (long) look.drawKey() << 32 | (before == null ? 0xFFFFFFFFL : before.drawKey() & 0xFFFFFFFFL);
+		int step = Math.round(t * SUIT_RATE);
+		if (w.step != step || w.key != key) {
+			w.step = step;
+			w.key = key;
+			paint(w, look, before, step / (float) SUIT_RATE);
 		}
-		if (!ok || max <= 0f) {
-			src.close();
-			return null;
-		}
-		for (int i = 0; i < dist.length; i++) {
-			dist[i] = Float.isNaN(dist[i]) ? Float.NaN : dist[i] / max;
-		}
-		String tag = base.getPath().replaceAll("[^a-z0-9_]", "_");
-		return new Frames(src, dist, tag);
+		return w;
 	}
 
-	private static ResourceLocation paint(Frames f, int step) {
-		NativeImage src = f.src;
-		int w = src.getWidth();
-		int h = src.getHeight();
-		NativeImage img = new NativeImage(w, h, true);
-		img.copyFrom(src);
-		// the front runs a little past 1 so the last texels finish glowing and settle before the clock ends
-		float front = step / (float) STEPS * (1.0f + EDGE);
-		for (int y = 0; y < h; y++) {
-			for (int x = 0; x < w; x++) {
-				float o = f.order[y * w + x];
-				if (Float.isNaN(o)) {
-					continue; // not on the model: nothing draws it
-				}
-				int px = src.getPixelRGBA(x, y);
-				if (o > front) {
-					img.setPixelRGBA(x, y, 0);
-				} else if (front - o < EDGE && ((px >>> 24) & 0xFF) != 0) {
-					// 0 at the very front (white-hot) .. 1 at the back of the band (the suit's own colour)
-					float t = (front - o) / EDGE;
-					int edge = t < 0.45f ? lerpArgb(FRONT_ARGB, TRAIL_ARGB, t / 0.45f)
-							: lerpArgb(TRAIL_ARGB, abgrToArgb(px) | 0xFF000000, (t - 0.45f) / 0.55f);
-					img.setPixelRGBA(x, y, argbToAbgr(edge));
-				}
+	private static void paint(Worn w, GreenLanternLook look, GreenLanternLook before, float t) {
+		int[] next = GreenLanternSuitTextures.pixels(look);
+		int[] prev = before == null ? null : GreenLanternSuitTextures.pixels(before);
+		NativeImage suit = w.suit.getPixels(), mask = w.mask.getPixels();
+		float front = GreenLanternSuitClock.front(t);
+		for (int i = 0; i < distance.length; i++) {
+			int x = i % SIZE, y = i / SIZE;
+			float behind = Float.isNaN(distance[i]) ? -1f : front - distance[i];
+			int px = behind < 0f ? prev == null ? 0 : prev[i] : next[i];
+			float q = behind < 0f || (px >>> 24) == 0 ? 0f : settle(behind);
+			if (q > 0f) {
+				px = px & 0xFF000000 | mix(px, green(q), 0.93f * q);
+			}
+			suit.setPixelRGBA(x, y, GreenLanternSuitTextures.abgr(px));
+			if (y < GreenLanternSuitTextures.HEAD_ROWS) {
+				mask.setPixelRGBA(x, y, GreenLanternSuitTextures.abgr(q > 0f ? Math.round(q * GLOW_ALPHA * 255f) << 24 | green(q) : 0));
 			}
 		}
-		ResourceLocation id = ProjectHeroMod.id("dynamic/gl_suit_build/" + f.tag + "_" + step);
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(img));
+		w.suit.upload();
+		w.mask.upload();
+	}
+
+	/** 1 at the front, 0 where the suit has settled. */
+	private static float settle(float behind) {
+		float e = Math.max(0f, 1f - behind / GreenLanternSuitClock.SETTLE);
+		return e * e * (3f - 2f * e);
+	}
+
+	private static int green(float q) {
+		return Math.round(45f + 45f * q) << 16 | Math.round(215f + 35f * q) << 8 | Math.round(95f + 45f * q);
+	}
+
+	// ---------------------------------------------------------------- the light
+
+	/** The glow over the body at clock {@code t}, or null if there is none. */
+	static ResourceLocation light(float t) {
+		if (t <= GreenLanternSuitClock.START || GreenLanternSuitClock.front(t) >= GreenLanternSuitPath.LONGEST + GreenLanternSuitClock.SETTLE
+				|| !ensure()) {
+			return null;
+		}
+		lightUsed = System.currentTimeMillis();
+		int step = Mth.clamp(Math.round(t * LIGHT_RATE), 0, LIGHT.length - 1);
+		if (LIGHT[step] == null) {
+			LIGHT[step] = paintLight(step);
+		}
+		return LIGHT[step];
+	}
+
+	private static ResourceLocation paintLight(int step) {
+		float front = GreenLanternSuitClock.front(step / (float) LIGHT_RATE);
+		NativeImage img = new NativeImage(FINE_SIZE, FINE_SIZE, true);
+		for (int k = 0; k < fineIndex.length; k++) {
+			float behind = front - fineDistance[k], a;
+			int c;
+			if (behind >= 0f) {
+				float q = settle(behind);
+				a = q * GLOW_ALPHA;
+				c = green(q);
+			} else {
+				float e = Math.max(0f, 1f + behind / GreenLanternSuitClock.REACH);
+				a = e * e * GLOW_ALPHA;
+				c = 0x32DC64;
+			}
+			if (a > 0.01f) {
+				img.setPixelRGBA(fineIndex[k] % FINE_SIZE, fineIndex[k] / FINE_SIZE, GreenLanternSuitTextures.abgr(Math.round(a * 255f) << 24 | c));
+			}
+		}
+		ResourceLocation id = ProjectHeroMod.id("dynamic/gl_suit_light/" + step);
+		DynamicTexture tex = new DynamicTexture(img);
+		Minecraft.getInstance().getTextureManager().register(id, tex);
+		tex.setPixels(null); // uploaded: the copy in memory is not needed again (closes it)
 		return id;
 	}
 
-	private static int lerpArgb(int a, int b, float t) {
-		t = Math.max(0f, Math.min(1f, t));
-		int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
-		int g = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
-		int bl = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
-		return 0xFF000000 | (r << 16) | (g << 8) | bl;
+	// ---------------------------------------------------------------- how far everything is from the ring
+
+	/** {@link ArmorSweepReveal#forEachTexel} hands out each part's texels left for right, so x is turned round inside the part again. */
+	private static float distance(GreenLanternSuitPath.Part part, org.joml.Vector3f p) {
+		float middle = switch (part) {
+			case RIGHT_ARM -> -6f;
+			case LEFT_ARM -> 6f;
+			case RIGHT_LEG -> -2f;
+			case LEFT_LEG -> 2f;
+			case BODY, HEAD -> 0f;
+		};
+		return GreenLanternSuitPath.distance(part, 2f * middle - p.x, p.y, p.z);
 	}
 
-	/** NativeImage pixels are ABGR. */
-	private static int argbToAbgr(int argb) {
-		return (argb & 0xFF00FF00) | ((argb >> 16) & 0xFF) | ((argb & 0xFF) << 16);
+	private static GreenLanternSuitPath.Part part(String rootBone) {
+		return switch (rootBone) {
+			case "armorRightArm" -> GreenLanternSuitPath.Part.RIGHT_ARM;
+			case "armorLeftArm" -> GreenLanternSuitPath.Part.LEFT_ARM;
+			case "armorRightLeg", "armorRightBoot" -> GreenLanternSuitPath.Part.RIGHT_LEG;
+			case "armorLeftLeg", "armorLeftBoot" -> GreenLanternSuitPath.Part.LEFT_LEG;
+			case "armorHead" -> GreenLanternSuitPath.Part.HEAD;
+			default -> GreenLanternSuitPath.Part.BODY;
+		};
 	}
 
-	private static int abgrToArgb(int abgr) {
-		return (abgr & 0xFF00FF00) | ((abgr >> 16) & 0xFF) | ((abgr & 0xFF) << 16);
-	}
-
-	private static NativeImage read(ResourceLocation id) {
-		Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(id);
-		if (res.isEmpty()) {
-			return null;
+	private static boolean ensure() {
+		if (distance != null) {
+			return true;
 		}
-		try (InputStream in = res.get().open()) {
-			return NativeImage.read(in);
-		} catch (Exception e) {
-			ProjectHeroMod.LOGGER.warn("[ProjectHero] could not read {} for the Green Lantern suit build: {}", id, e.toString());
-			return null;
+		if (failed) {
+			return false;
 		}
+		float[] skin = new float[SIZE * SIZE], fine = new float[FINE_SIZE * FINE_SIZE];
+		java.util.Arrays.fill(skin, Float.NaN);
+		java.util.Arrays.fill(fine, Float.NaN);
+		boolean ok = ArmorSweepReveal.forEachTexel(GEOMETRY, SIZE, SIZE, (i, bone, p) -> {
+			float d = distance(part(bone), p);
+			skin[i] = Float.isNaN(skin[i]) ? d : Math.min(skin[i], d);
+		});
+		ok &= ArmorSweepReveal.forEachTexel(GEOMETRY, FINE_SIZE, FINE_SIZE, (i, bone, p) -> {
+			if (outer(i % FINE_SIZE / FINE, i / FINE_SIZE / FINE)) {
+				fine[i] = distance(part(bone), p);
+			}
+		});
+		if (!ok) {
+			failed = true;
+			return false;
+		}
+		fineIndex = java.util.stream.IntStream.range(0, fine.length).filter(i -> !Float.isNaN(fine[i])).toArray();
+		fineDistance = new float[fineIndex.length];
+		for (int k = 0; k < fineIndex.length; k++) {
+			fineDistance[k] = fine[fineIndex[k]];
+		}
+		distance = skin;
+		return true;
+	}
+
+	/** Is this skin texel on the outer layer of the body (jacket, sleeves, trouser legs)? The glow lies on that one only. */
+	private static boolean outer(int x, int y) {
+		return y >= 32 && y < 48 || y >= 48 && (x < 16 || x >= 48);
+	}
+
+	private static int mix(int a, int b, float t) {
+		int r = Math.round(Mth.lerp(t, (a >> 16) & 0xFF, (b >> 16) & 0xFF));
+		int g = Math.round(Mth.lerp(t, (a >> 8) & 0xFF, (b >> 8) & 0xFF));
+		return r << 16 | g << 8 | Math.round(Mth.lerp(t, a & 0xFF, b & 0xFF));
+	}
+
+	// ---------------------------------------------------------------- upkeep
+
+	/** Every client tick: frees what nobody is using any more. */
+	public static void tick() {
+		if (WORN.isEmpty() && lightUsed == 0L) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		for (Iterator<Worn> it = WORN.values().iterator(); it.hasNext();) {
+			Worn w = it.next();
+			if (now - w.used > SUIT_KEEP_MS) {
+				free(w);
+				it.remove();
+			}
+		}
+		if (lightUsed != 0L && now - lightUsed > LIGHT_KEEP_MS) {
+			freeLight();
+		}
+	}
+
+	private static void free(Worn w) {
+		Minecraft.getInstance().getTextureManager().release(w.suitId);
+		Minecraft.getInstance().getTextureManager().release(w.maskId);
+	}
+
+	private static void freeLight() {
+		for (int i = 0; i < LIGHT.length; i++) {
+			if (LIGHT[i] != null) {
+				Minecraft.getInstance().getTextureManager().release(LIGHT[i]);
+				LIGHT[i] = null;
+			}
+		}
+		lightUsed = 0L;
+	}
+
+	/** Leaving a world. */
+	public static void clear() {
+		WORN.values().forEach(GreenLanternSuitBuild::free);
+		WORN.clear();
+		freeLight();
+		GreenLanternSuitTextures.clear();
 	}
 }

@@ -5,6 +5,7 @@
 	"mixins": [
 		"ServerStopUnloadMixin",
 		"AntManArmourSlotMixin",
+		"FloatingTicksAccessor",
 		"AntManCreativeSlotMixin",
 		"SquadLootContainerMixin",
 		"SquadLootSaveMixin",
