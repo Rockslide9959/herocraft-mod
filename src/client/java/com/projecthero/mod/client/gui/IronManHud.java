@@ -125,9 +125,10 @@ public final class IronManHud {
 			// v0.15.1: suit calling and Protocol Phoenix need the Stark Glasses (Stark Gear slot, Shift+N)
 			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
 			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
-			if (glasses && !wearingAnyIronMan(player)) {
+			// v0.18.11: nor while a suit is on its way (the little suit and its arrow say it all)
+			if (glasses && !wearingAnyIronMan(player) && !com.projecthero.mod.client.ironman.MicroRepeaterClient.calling(player)) {
 				String call = Component.translatable("hud.projecthero.ironman.call_armor",
-						ModKeyBindings.ABILITY_SLOTS[5].getTranslatedKeyMessage()).getString();
+						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()).getString(); // v0.18.11: H calls
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);
 				y += 13;
 			}
@@ -138,9 +139,6 @@ public final class IronManHud {
 		if (suit == null) {
 			return;
 		}
-		// v0.16.7 (user) Era I: the Shift+C emergency eject bar -- drawn first, so it shows on a wrecked (dark-visor) suit too
-		ejectBar(g, font, player, suit, now);
-		IronManFoldHoldBar.render(g, font, player, suit, now, delta.getGameTimeDeltaPartialTick(false)); // v0.16.7 (user) Era II: the Shift+C fold hold
 		HulkbusterUplinkHud.render(g, font, player); // v0.17.7 (user): the Hulkbuster Uplink line, top right (not inside the Hulkbuster)
 		if (com.projecthero.mod.ironman.gantry.StarkGantryFloorBlockEntity.visorDark(player)) {
 			// v0.15.15, explicit user request: on a Stark Gantry the HUD goes off the moment the arms lift the faceplate
@@ -755,6 +753,10 @@ public final class IronManHud {
 			}
 			rows.add(MoveListOverlay.inline(MoveListOverlay.key(slot), Component.translatable(nameKey(suit, abilityId, effectiveId))));
 		}
+		if (com.projecthero.mod.ironman.ability.IronManComicKit.kit(suitId) != null) { // v0.18.11: H, a line in the list and no box
+			rows.add(MoveListOverlay.Row.of(MoveListOverlay.key(6), com.projecthero.mod.client.ironman.IronManHClient.moveLine(suitId),
+					com.projecthero.mod.client.ironman.IronManHClient.moveLineShift(suitId)));
+		}
 		return rows;
 	}
 
@@ -794,9 +796,8 @@ public final class IronManHud {
 		}
 		boolean shift = player.isShiftKeyDown();
 		if (kitKey.shift() == null) {
-			// v0.16.7 (user) Era I: the C key -- its tap move, and with Shift held the emergency EJECT
-			// v0.16.7 (user) Era II: its tap move (a utility moved off V), and with Shift held FOLD into the portable form
-			return ejectSlot(s, font, player, state, suitId, kitKey.tap(), i, slot, now, offline, shift);
+			// the C key: its tap move, and with Shift held the suit's Sneak+C move
+			return cSlot(s, font, player, state, suitId, kitKey.tap(), i, slot, now, offline, shift);
 		}
 		var shown = kitKey.get(shift);
 		var other = kitKey.get(!shift);
@@ -978,32 +979,17 @@ public final class IronManHud {
 
 	/** v0.17.7 round 2 (user): the game time this client started holding Shift+X on the Mk II, or -1. */
 	private static long mk2XHeldSince = -1L;
-	/** v0.17.7 Mk VII round (user): the game time this client started holding Shift+C on the Mk VII (Sentry Mode), or -1. */
-	private static long mk7ShiftCSince = -1L;
 
 	/**
-	 * v0.16.7 (user) Era I / II: the C key. Plain: the tap move (icon, cooldown sweep) like any kit key; a hold-C suit
-	 * (Hulkbuster / Mk VII) fills the cell while C is held. Shift held: EJECT (Era I, the Suit Crate icon, the cell filling
-	 * over the 3 s hold) or FOLD (Era II, the packed suit's icon), the word in small gold letters along the bottom of the cell.
+	 * v0.16.7 (user) Era I / II: the C key. Plain: the tap move (icon, cooldown sweep) like any kit key, the cell filling while C is held
+	 * toward the Reactor Overload. Shift held: the suit's own Sneak+C move (v0.18.11), an empty cell when it has none.
 	 */
-	private static MoveListOverlay.Row ejectSlot(VanillaHud.Stack s, Font font, Player player, TonyStarkState state, String suitId,
+	private static MoveListOverlay.Row cSlot(VanillaHud.Stack s, Font font, Player player, TonyStarkState state, String suitId,
 			com.projecthero.mod.ironman.ability.IronManComicKit.Move tap, int i, com.projecthero.mod.hero.AbilitySlot slot, long now,
 			boolean offline, boolean shift) {
 		String cdKey = suitId + "/" + tap.cooldownKey();
 		Long readyAt = state.abilityReadyAt.get(cdKey);
 		long left = readyAt == null ? 0 : Math.max(0, readyAt - now);
-		// v0.16.7 (user) Era II: Shift+C folds into the portable form (its packed item is the Shift icon)
-		// v0.17.7 Mk VI / Mk VII round: not the Mk VI / Mk VII any more (PortableDeploy.NO_SHIFT_C_FOLD)
-		com.projecthero.mod.ironman.suit.PortableForm fold = com.projecthero.mod.ironman.ability.era1.IronManEraOne.isEraOne(suitId)
-				|| !com.projecthero.mod.ironman.suit.PortableDeploy.foldsOnShiftC(suitId) ? null : com.projecthero.mod.ironman.suit.PortableForms.byId(suitId);
-		// v0.17.7 Mk VII round (user): the Mk VII's Shift + hold C is Sentry Mode (0.5 s) -- the cell fills while it is held
-		boolean mk7Sentry = com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.ownsShiftC(suitId);
-		boolean shiftCDown = mk7Sentry && shift && Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[5].isDown();
-		if (!shiftCDown) {
-			mk7ShiftCSince = -1L;
-		} else if (mk7ShiftCSince < 0L || mk7ShiftCSince > now) {
-			mk7ShiftCSince = now;
-		}
 		// v0.16.7 (user): the Hulkbuster / Silver Centurion C has a hold move -- the cell fills while C is held
 		boolean holdKey = tap.input() == com.projecthero.mod.ironman.ability.IronManComicKit.Input.HOLD;
 		boolean cDown = holdKey && !shift && Minecraft.getInstance().screen == null && ModKeyBindings.ABILITY_SLOTS[5].isDown();
@@ -1013,39 +999,20 @@ public final class IronManHud {
 			cHeldSince = now;
 		}
 		String key = VanillaHud.keyLabel(slot);
-		if (shift) {
-			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
-			VanillaHudExtras.icon(s, i, mk7Sentry ? new ItemStack(net.minecraft.world.item.Items.ARMOR_STAND)
-					: fold != null ? new ItemStack(fold.packedItem().get())
-					: attacheIcon ? com.projecthero.mod.ironman.item.StarkAttacheItem.display(suitId) : new ItemStack(IronManItems.SUIT_CRATE)); // v0.17.7: Mk V colours
-			VanillaHudExtras.iconSlot(s, i, key, true, true, 0f, 0, 0f, true);
-			// v0.17.7 (user): the Mk V's Shift+hold C is the suitcase / cloak picker (cloaked: the decloak), filling over the picker hold;
-			// Mk VI round: the Mk VI's is the suitcase / sentry picker
-			boolean mk5Pick = com.projecthero.mod.client.ironman.IronManMk5CPicker.hasPicker(suitId);
-			if (mk7Sentry) {
-				if (mk7ShiftCSince >= 0L) {
-					hold(s, i, Math.min(1f, (now - mk7ShiftCSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SENTRY_HOLD_TICKS));
-				}
-			} else if (mk5Pick) {
-				float p = com.projecthero.mod.client.ironman.IronManMk5CPicker.holdProgress();
-				if (p > 0f) {
-					hold(s, i, p);
-				}
-			} else if (fold == null && ejectHeldSince >= 0L) {
-				// v0.17.7 (user) round 2: the Mk III's attache fold fills over the Era II fold hold, the eject over 3 s
-				hold(s, i, Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.holdTicks(suitId)));
+		// v0.18.11 (user): the suit's own Sneak+C move
+		com.projecthero.mod.ironman.ability.IronManComicKit.Move sneakC = com.projecthero.mod.ironman.ability.IronManSneakC.move(suitId);
+		if (shift && sneakC != null) {
+			String sKey = suitId + "/" + sneakC.cooldownKey();
+			Long sAt = state.abilityReadyAt.get(sKey);
+			long sLeft = sAt == null ? 0 : Math.max(0, sAt - now);
+			VanillaHudExtras.icon(s, i, new ItemStack(sneakC.icon()));
+			VanillaHudExtras.iconSlot(s, i, key, !offline, true, sLeft > 0 ? cooldownFrac(sKey, sAt, now) : 0f, IronManUiLayout.ceilSecs(sLeft),
+					left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, false);
+			if (offline && sLeft <= 0) {
+				VanillaHudExtras.tint(s, i, 0x70500000);
 			}
-			// small (x0.6) so the word fits the 16 px cell
-			String e = Component.translatable(mk7Sentry ? "hud.projecthero.ironman.e2mk7.sentry_tag" : mk5Pick
-					? (com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player) ? "hud.projecthero.ironman.e1mk5.decloak_tag"
-							: "hud.projecthero.ironman.e1mk5.pick_tag")
-					: fold != null || attacheIcon ? "hud.projecthero.ironman.era2.fold" : "hud.projecthero.ironman.era1.eject").getString();
-			float sc = Math.min(0.6f, 16f / Math.max(1, font.width(e)));
-			s.g.pose().pushPose();
-			s.g.pose().translate(VanillaHudExtras.cellX(s, i) + 8f, VanillaHudExtras.cellY(s) + 11f, 220f);
-			s.g.pose().scale(sc, sc, 1f);
-			s.g.drawString(font, e, -font.width(e) / 2, 0, VanillaHud.GOLD, true);
-			s.g.pose().popPose();
+		} else if (shift) {
+			VanillaHudExtras.iconSlot(s, i, key, false, false, 0f, 0, 0f, false); // nothing on Shift+C in this suit
 		} else {
 			// v0.18.11 Era III: a count on the C cell (the suits the Legion Command leads)
 			long led = com.projecthero.mod.ironman.suit.EraThree.is(suitId) ? com.projecthero.mod.ironman.ability.era1.EraThreeCommon.lit(state, suitId, 6) : 0L;
@@ -1134,17 +1101,7 @@ public final class IronManHud {
 						? Component.translatable("hud.projecthero.ironman.era1.mk1_c_move", Component.translatable(tap.nameKey()),
 								Component.translatable("hud.projecthero.ironman.comic." + com.projecthero.mod.ironman.ability.era1.EraTwoMk8Moves.OVERLOAD_ID))
 				: Component.translatable(tap.nameKey());
-		// v0.17.7 (user): the Mk III's Shift+C folds it into a Stark attache case
-		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);
-		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
-				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move"
-						// v0.17.7 Mk VII round (user): the Mk VII's Shift+hold C = Sentry Mode
-						: mk7Sentry ? "hud.projecthero.ironman.e2mk7.sentry_move"
-						// v0.17.7 Mk VI round (user): the Mk VI's Shift+hold C picker (Suitcase / Sentry Mode)
-						: com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.ownsShiftC(suitId) ? "hud.projecthero.ironman.e2mk6.pick_move"
-						// v0.17.7 (user): the Mk V's Shift+hold C picker (Suitcase / Cloak)
-						: com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.ownsShiftC(suitId) ? "hud.projecthero.ironman.e1mk5.pick_move"
-						: attache ? "hud.projecthero.ironman.e1mk3.attache_move" : "hud.projecthero.ironman.era1.eject_move"),
+		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain, sneakC != null ? Component.translatable(sneakC.nameKey()) : null,
 				left > 0 ? Component.literal(IronManUiLayout.secs(left)) : null);
 	}
 
@@ -1161,28 +1118,6 @@ public final class IronManHud {
 		s.g.pose().scale(sc, sc, 1f);
 		s.g.drawString(font, word, -font.width(word) / 2, 0, VanillaHud.GOLD, true);
 		s.g.pose().popPose();
-	}
-
-	/** v0.16.7 (user): the game time this client started holding Shift+C on an Era I suit, or -1. */
-	private static long ejectHeldSince = -1L;
-
-	/**
-	 * v0.16.7 (user): while Shift+C is held on a worn Era I suit, a bar fills over {@code EraOneEject.HOLD_TICKS} (3 s),
-	 * centred low on the screen like the Miraculous take-off bar (the C box fills up too). The server times the real
-	 * eject; this only shows it.
-	 */
-	private static void ejectBar(GuiGraphics g, Font font, Player player, IronManSuit suit, long now) {
-		Minecraft mc = Minecraft.getInstance();
-		boolean holding = suit.eraOne() && mc.screen == null && ModKeyBindings.ABILITY_SLOTS[5].isDown() && player.isShiftKeyDown();
-		if (!holding) {
-			ejectHeldSince = -1L;
-			return;
-		}
-		if (ejectHeldSince < 0L || ejectHeldSince > now) {
-			ejectHeldSince = now;
-		}
-		float progress = Math.min(1f, (now - ejectHeldSince) / (float) com.projecthero.mod.ironman.ability.era1.EraOneEject.holdTicks(suit.id()));
-		// v0.16.7 (user): nothing above the hotbar -- the C box in the ability column shows the eject progress
 	}
 
 	/** v0.16.7 (user): the game time this client started holding plain C on a hold-C suit (Hulkbuster / Mk VII), or -1. */
