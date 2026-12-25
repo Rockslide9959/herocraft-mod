@@ -300,6 +300,9 @@ public class IronManSendKeyGameTests implements FabricGameTest {
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
 	public void theyGetInAnotherSuitHalfway(GameTestHelper h) {
-		brokenOff(h, false, t -> EraThreeTestKit.wear(t.friend(), EraThree.WRAITH), true);
+		brokenOff(h, false, t -> {
+			com.projecthero.mod.ironman.TonyStark.grant(t.friend()); // without the power the armour would come straight off again
+			EraThreeTestKit.wear(t.friend(), EraThree.WRAITH);
+		}, true);
 	}
 }

@@ -24,7 +24,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -253,7 +252,7 @@ public final class SentryLend {
 
 	/** Is this animal {@code owner}'s own? */
 	static boolean mine(ServerPlayer owner, LivingEntity pet) {
-		return pet instanceof TamableAnimal t && t.isTame() && owner.getUUID().equals(t.getOwnerUUID());
+		return PetBody.mine(owner, pet);
 	}
 
 	/** Sneak + right-click on a pet (public for the gametests). True when it was ours to answer: then it doesn't sit down or get up. */

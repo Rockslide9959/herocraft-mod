@@ -20,7 +20,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.level.ClipContext;
@@ -41,7 +40,6 @@ final class SentryPet {
 	/** Its head turns this far from its body; and so long before a shot it stops to turn round. */
 	static final float NECK = 30f;
 	private static final int TURN_TICKS = 10;
-	private static final double BESIDE = 1.35;
 	/** The dog is nowhere to be found (its chunk still loading, or it is gone for good): this long, then home. */
 	private static final int LOST_TICKS = 200;
 
@@ -60,12 +58,12 @@ final class SentryPet {
 		this.id = id;
 	}
 
-	/** Which pets can wear one at all. (Another kind needs its own layer on the client; the rest is the same.) */
+	/** Which pets can wear one at all ({@link PetBody}; the client's plates for each are in {@code PetArmorPlates}). */
 	static boolean kind(Entity e) {
-		return e instanceof Wolf;
+		return PetBody.of(e) != null;
 	}
 
-	static boolean fits(TamableAnimal pet) {
+	static boolean fits(LivingEntity pet) {
 		return pet.isAlive() && !pet.isRemoved() && !pet.isBaby() && pet.getScale() > 0.8f && pet.getScale() < 1.2f;
 	}
 
@@ -98,7 +96,7 @@ final class SentryPet {
 		switch (suit.lendStage()) {
 			case IronManSentryEntity.LEND_FLY -> fly(level, owner, pet, t);
 			case IronManSentryEntity.LEND_PARTS -> {
-				if (owner == null || !fits((TamableAnimal) pet)) {
+				if (owner == null || !fits(pet)) {
 					suit.lendDone();
 				} else {
 					if (suit.partsDocking()) {
@@ -162,7 +160,7 @@ final class SentryPet {
 		}
 		suit.noPhysics = true; // the last steps: down beside it
 		hold(pet);
-		if (spot.distanceTo(pet.position()) > BESIDE + 0.6) {
+		if (spot.distanceTo(pet.position()) > besideBy(pet) + 0.6) {
 			spot = beside(level, pet);
 		}
 		Vec3 step = spot.subtract(suit.position()).scale(0.3);
@@ -205,7 +203,7 @@ final class SentryPet {
 
 	private void worn(ServerLevel level, ServerPlayer owner, LivingEntity pet) {
 		suit.follow(pet);
-		if (suit.calledBack() || suit.integrity() <= 0f || pet instanceof TamableAnimal a && !suit.ownerId().equals(a.getOwnerUUID())) {
+		if (suit.calledBack() || suit.integrity() <= 0f || PetBody.lost(suit.ownerId(), pet)) {
 			end();
 			return;
 		}
@@ -241,6 +239,11 @@ final class SentryPet {
 		if (pet == null || foe.isRemoved() || foe.level() != pet.level()) {
 			foe = null;
 			turning = faced = false;
+			return;
+		}
+		if (PetBody.steered(pet)) { // its rider's to turn: only the emitters swing round
+			turning = false;
+			faced = true;
 			return;
 		}
 		if (!turning) {
@@ -302,7 +305,7 @@ final class SentryPet {
 	}
 
 	private static Vec3 shoulders(LivingEntity pet) {
-		return pet.position().add(0, 0.95, 0);
+		return PetBody.shoulders(pet);
 	}
 
 	private void shoot(ServerLevel level, ServerPlayer owner, LivingEntity pet, LivingEntity t) {
@@ -337,11 +340,16 @@ final class SentryPet {
 		}
 	}
 
+	private static double besideBy(LivingEntity pet) {
+		PetBody b = PetBody.of(pet);
+		return (b == null ? PetBody.WOLF : b).beside() * PetBody.size(pet);
+	}
+
 	/** Room for the suit to stand by the dog: its right side first, then round it; walled in, over it. */
 	private Vec3 beside(ServerLevel level, LivingEntity pet) {
 		for (int pass = 0; pass < 2; pass++) {
 			for (float turn : new float[] { 90f, -90f, 45f, -45f, 135f, -135f, 0f, 180f }) {
-				Vec3 at = pet.position().add(Vec3.directionFromRotation(0f, pet.getYRot() + turn).scale(BESIDE));
+				Vec3 at = pet.position().add(Vec3.directionFromRotation(0f, pet.getYRot() + turn).scale(besideBy(pet)));
 				var box = suit.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at.add(0, 0.05, 0)).deflate(0.02);
 				if (level.noCollision(suit, box) && (pass > 0 || !level.noCollision(suit, box.move(0, -1.1, 0)))) {
 					return at;
@@ -355,14 +363,16 @@ final class SentryPet {
 		boolean face = p.name().equals("FACE");
 		IronManSuitUpSounds.playOn(pet, 0.5, 0, face ? IronManSuitUpSounds.FACEPLATE_SHUT : p.name().equals("HELMET") ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.LOCK,
 				face ? 0.9f : 0.5f, 1.1f + p.start() * 0.006f);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + 0.5, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pet.getX(), pet.getY() + pet.getBbHeight() * 0.6, pet.getZ(), 2, 0.3, 0.2, 0.3, 0.03);
 	}
 
-	/** The wolf's own shake, as after a swim. */
+	/** The wolf's own shake, as after a swim; any other pet has something to say about it. */
 	private static void shake(ServerLevel level, LivingEntity pet) {
 		if (pet instanceof Wolf) {
 			level.broadcastEntityEvent(pet, (byte) 8);
 			level.playSound(null, pet.getX(), pet.getY(), pet.getZ(), SoundEvents.WOLF_SHAKE, SoundSource.NEUTRAL, 0.5f, 1.0f);
+		} else if (pet instanceof Mob m) {
+			m.playAmbientSound();
 		}
 	}
 }
