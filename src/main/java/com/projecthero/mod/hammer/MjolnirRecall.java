@@ -258,6 +258,10 @@ public final class MjolnirRecall {
 		if (loaded != null) {
 			return loaded.distanceTo(player);
 		}
+		FarReturn far = FarReturn.of(id); // v0.18.11: in the air over land nobody is near
+		if (far != null) {
+			return far.level() == player.level() ? Math.sqrt(player.distanceToSqr(far.pos())) : OTHER_DIMENSION_DISTANCE;
+		}
 		if (id == null) {
 			return UNREACHABLE;
 		}
@@ -308,6 +312,10 @@ public final class MjolnirRecall {
 		// 2. A loaded entity.
 		Entity loaded = findLoadedEntity(player, registry, weapon, hammerId);
 		if (loaded != null) {
+			if (leaveWaiting(player, loaded)) {
+				ThorFeedback.recallLeft(player, weapon);
+				return true;
+			}
 			double distance = loaded.distanceTo(player);
 			answerLoaded(player, registry, weapon, hammerId, loaded);
 			if (distance > FAR_DISTANCE) {
@@ -325,6 +333,20 @@ public final class MjolnirRecall {
 			return false;
 		}
 
+		// 2a. v0.18.11: already on its way through land nobody is near.
+		FarReturn far = FarReturn.of(hammerId);
+		if (far != null) {
+			if (!far.isFor(player)) { // for somebody else (a loan), or just being set down: it turns round
+				sendHome(player, weapon, far.take(), far.level(), far.pos());
+			} else if (far.waiting()) {
+				far.rest();
+				ThorFeedback.recallLeft(player, weapon);
+				return true;
+			}
+			ThorFeedback.recallStartedFar(player, weapon);
+			return true;
+		}
+
 		Optional<HammerRecord> maybeRecord = registry.record(hammerId);
 		// v0.17.7: a lent weapon answers its Super Soldier although it stays bound to (owned by) its Thor
 		if (maybeRecord.isEmpty() || (!lent && !maybeRecord.get().isOwnedBy(player.getUUID()))) {
@@ -338,9 +360,9 @@ public final class MjolnirRecall {
 		// whose removal somehow never got saved is retired as a ghost). Only step 6 ever has to rebuild one.
 
 		// 2b. Its recorded entity is loaded, just not in the caller's dimension.
-		ItemStack fromOtherDimension = takeLoadedEntityElsewhere(player, registry, hammerId, record);
-		if (fromOtherDimension != null) {
-			flyIn(player, weapon, restamp(fromOtherDimension, registry, hammerId));
+		FoundInWorld elsewhere = takeLoadedEntityElsewhere(player, registry, hammerId, record);
+		if (elsewhere != null) {
+			sendHome(player, weapon, restamp(elsewhere.stack(), registry, hammerId), elsewhere.level(), elsewhere.origin());
 			ThorFeedback.recallStartedFar(player, weapon);
 			return true;
 		}
@@ -382,7 +404,13 @@ public final class MjolnirRecall {
 		// MjolnirGuard the moment its chunk / container / owner is next seen.
 		ItemStack rebuilt = rebuildStack(record, weapon, registry.snapshot(hammerId).orElse(null),
 				registry.reconstruct(hammerId));
-		flyIn(player, weapon, rebuilt);
+		// v0.18.11: it sets off from where it was last seen, as far as that is known
+		ServerLevel recordLevel = player.getServer().getLevel(record.dimension());
+		if (recordLevel == null || BlockPos.ZERO.equals(record.lastPos())) {
+			flyIn(player, weapon, rebuilt);
+		} else {
+			sendHome(player, weapon, rebuilt, recordLevel, Vec3.atBottomCenterOf(record.lastPos()).add(0.0, 0.3, 0.0));
+		}
 		ThorFeedback.recallStartedFar(player, weapon);
 		return true;
 	}
@@ -437,6 +465,11 @@ public final class MjolnirRecall {
 			ItemStack stack = stackOf(loaded).copy();
 			clearBinding(stack, registry);
 			setStackOf(loaded, stack);
+			return true;
+		}
+		FarReturn far = FarReturn.of(hammerId); // v0.18.11
+		if (far != null) {
+			clearBinding(far.stack(), registry);
 			return true;
 		}
 
@@ -600,6 +633,19 @@ public final class MjolnirRecall {
 		}
 	}
 
+	/** v0.18.11: called again while it waits for a way in: it is left lying there. */
+	private static boolean leaveWaiting(ServerPlayer player, Entity loaded) {
+		if (loaded instanceof MjolnirEntity hammer && hammer.waitingOutside() && hammer.catchOwner() == player) {
+			hammer.leaveHere();
+			return true;
+		}
+		if (loaded instanceof StormbreakerEntity axe && axe.waitingOutside() && axe.catchOwner() == player) {
+			axe.leaveHere();
+			return true;
+		}
+		return false;
+	}
+
 	/**
 	 * A hammer explicitly bound to this player always answers, regardless of who last threw it. An
 	 * unbound hammer falls back to the transient per-entity {@code Projectile} owner (whoever most
@@ -730,7 +776,7 @@ public final class MjolnirRecall {
 	 * dimension, or in a lazy border chunk where it never ticks. Taken and discarded; the caller spawns
 	 * the moved stack.
 	 */
-	private static ItemStack takeLoadedEntityElsewhere(ServerPlayer player, MjolnirRegistry registry, UUID hammerId,
+	private static FoundInWorld takeLoadedEntityElsewhere(ServerPlayer player, MjolnirRegistry registry, UUID hammerId,
 			HammerRecord record) {
 		if (record.entityId().isEmpty()) {
 			return null;
@@ -744,7 +790,7 @@ public final class MjolnirRecall {
 		}
 		ItemStack taken = stackOf(entity).copy();
 		entity.discard();
-		return taken;
+		return new FoundInWorld(recordLevel, entity.position().add(0.0, 0.3, 0.0), taken);
 	}
 
 	/**
@@ -969,11 +1015,18 @@ public final class MjolnirRecall {
 		level.addFreshEntity(entity);
 	}
 
-	/**
-	 * Starts the visible return: the hammer appears well away from the player, high and behind them,
-	 * and flies the rest of the way under its own power. Deliberately not dropped into the inventory
-	 * -- crossing a dimension should still look like the hammer came to you.
-	 */
+	/** v0.18.11: it sets off from {@code origin}: as an entity where those tick, else as a {@link FarReturn}. */
+	private static void sendHome(ServerPlayer player, ThorWeapon weapon, ItemStack stack, ServerLevel from, Vec3 origin) {
+		if (from != player.serverLevel()) {
+			flyIn(player, weapon, stack);
+		} else if (from.isPositionEntityTicking(BlockPos.containing(origin))) {
+			spawnReturning(from, player, weapon, stack, origin);
+		} else {
+			FarReturn.start(player, weapon, stack, origin);
+		}
+	}
+
+	/** From another dimension, an ender chest, or nobody knows where: out of the sky. */
 	private static void flyIn(ServerPlayer player, ThorWeapon weapon, ItemStack stack) {
 		spawnReturning(player.serverLevel(), player, weapon, stack, arrivalPoint(player));
 	}
@@ -1008,15 +1061,15 @@ public final class MjolnirRecall {
 	 * from there -- the visible proof that the one real hammer moved rather than a second one appearing.
 	 */
 	private static void flyInFrom(ServerPlayer owner, ThorWeapon weapon, ServerLevel level, Vec3 origin, ItemStack stack) {
-		spawnReturning(level, owner, weapon, stack, origin);
+		sendHome(owner, weapon, stack, level, origin);
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, origin.x, origin.y, origin.z, 14, 0.3, 0.3, 0.3, 0.06);
 		level.playSound(null, origin.x, origin.y, origin.z, SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.6f, 0.8f);
 	}
 
 	/**
-	 * Picks somewhere clear to come in from: behind the player, high up, and nudged out of any
-	 * terrain it would otherwise start inside. It phases through blocks on the way home anyway, so
-	 * this is about the arrival <em>reading</em> well rather than about collision.
+	 * Picks somewhere clear to come in from: behind the player, high up. v0.18.11: under the open sky, over the land there -- from
+	 * there it has to find an open way in like any other return. With a roof over the whole world (the Nether) there is no outside,
+	 * so it starts in the open air the player can see.
 	 */
 	private static Vec3 arrivalPoint(ServerPlayer player) {
 		Vec3 look = player.getLookAngle();
@@ -1037,6 +1090,12 @@ public final class MjolnirRecall {
 		double minY = level.getMinBuildHeight() + 2.0;
 		double y = Math.max(minY, Math.min(maxY, candidate.y));
 		Vec3 clamped = new Vec3(candidate.x, y, candidate.z);
+
+		if (!level.dimensionType().hasCeiling()) {
+			int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(clamped).getX(),
+					BlockPos.containing(clamped).getZ());
+			return new Vec3(clamped.x, Math.max(clamped.y, top + 4.0), clamped.z);
+		}
 
 		// If the straight line from there to the player is blocked at the very start (it spawned
 		// inside a hill), pull it back toward the player until it is in open air.

@@ -240,7 +240,7 @@ public final class IronManTargetScanner {
 		// ---- name + distance (LOCK while the Mark III targeting holds it)
 		String dist = t("hud.projecthero.ironman.scan.dist", String.format(java.util.Locale.ROOT, "%.0f", player.distanceTo(t)));
 		String tag = locked != null ? t("hud.projecthero.ironman.scan.locked") : dist;
-		String name = IronManGui.fit(font, t.getName().getString(), inner - font.width(tag) - 6);
+		String name = IronManGui.fit(font, t.getDisplayName().getString(), inner - font.width(tag) - 6);
 		g.drawString(font, name, px, py, 0xFFFFFFFF, true);
 		g.drawString(font, tag, px + inner - font.width(tag), py, locked != null ? 0xFFFF5050 : IronManGui.TEXT_DIM, false);
 		py += 10;

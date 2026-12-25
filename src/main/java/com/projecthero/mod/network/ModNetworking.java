@@ -26,6 +26,7 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playS2C().register(StarkGantryMenuPayload.TYPE, StarkGantryMenuPayload.CODEC); // v0.15.4
 		PayloadTypeRegistry.playC2S().register(IronManWeaponWheelPayload.TYPE, IronManWeaponWheelPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.ironman.suit.flight.SuitFlightPayload.TYPE, com.projecthero.mod.ironman.suit.flight.SuitFlightPayload.CODEC); // v0.18.11: where a called suit's parts are
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.hammer.WeaponFlightPayload.TYPE, com.projecthero.mod.hammer.WeaponFlightPayload.CODEC); // v0.18.11: a Thor weapon far off or waiting outside
 		PayloadTypeRegistry.playC2S().register(AttacheFoldPayload.TYPE, AttacheFoldPayload.CODEC); // v0.17.7 (user): middle-click fold
 		PayloadTypeRegistry.playC2S().register(IronManBlueprintChoicePayload.TYPE, IronManBlueprintChoicePayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SpiderActionPayload.TYPE, SpiderActionPayload.CODEC);

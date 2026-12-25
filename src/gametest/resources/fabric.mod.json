@@ -117,6 +117,7 @@
       "com.projecthero.mod.gametest.PyrokinesisHoldGameTests",
       "com.projecthero.mod.gametest.V01415GameTests",
       "com.projecthero.mod.gametest.MjolnirRecallV01416GameTests",
+      "com.projecthero.mod.gametest.MjolnirOpenPathGameTests",
       "com.projecthero.mod.gametest.StormbreakerGameTests",
       "com.projecthero.mod.gametest.BifrostTravelGameTests",
       "com.projecthero.mod.gametest.BifrostChunkLoadGameTests",
@@ -288,6 +289,7 @@
       "com.projecthero.mod.gametest.IronManBlocksV01421GameTests",
       "com.projecthero.mod.gametest.StarkWorkbenchGameTests",
       "com.projecthero.mod.gametest.StarkWorkbenchFabricateGameTests",
+      "com.projecthero.mod.gametest.StarkWorkbenchRawGameTests",
       "com.projecthero.mod.gametest.IronManV01427PlatformGameTests",
       "com.projecthero.mod.gametest.IronManV01429CallGameTests",
       "com.projecthero.mod.gametest.WaterHoldGameTests",
@@ -523,6 +525,7 @@
       "com.projecthero.mod.gametest.MarsTrialsGameTests",
       "com.projecthero.mod.gametest.MarsFightersGameTests",
       "com.projecthero.mod.gametest.CommaMenuCosmeticsGameTests",
+      "com.projecthero.mod.gametest.HeroNamesGameTests",
       "com.projecthero.mod.gametest.SandwormGameTests",
       "com.projecthero.mod.gametest.FlightSpeedsGameTests",
       "com.projecthero.mod.gametest.SoundFilesGameTests"

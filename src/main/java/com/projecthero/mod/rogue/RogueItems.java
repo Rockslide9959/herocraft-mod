@@ -79,6 +79,12 @@ public final class RogueItems {
 		return false;
 	}
 
+	/** All four pieces on. Client-safe. */
+	public static boolean fullSet(net.minecraft.world.entity.LivingEntity e) {
+		return wornIn(e, net.minecraft.world.entity.EquipmentSlot.HEAD) && wornIn(e, net.minecraft.world.entity.EquipmentSlot.CHEST)
+				&& wornIn(e, net.minecraft.world.entity.EquipmentSlot.LEGS) && wornIn(e, net.minecraft.world.entity.EquipmentSlot.FEET);
+	}
+
 	public static void addToCreativeTab(CreativeModeTab.Output output) {
 		SUIT.forEach(output::accept);
 	}

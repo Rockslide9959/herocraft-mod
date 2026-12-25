@@ -906,3 +906,26 @@ Lang: `scratchpad/lang_v01420_bifrost.js`.
 ## v0.18.7 S tier: natural diamond armour
 
 Natural 20 armour / 8 toughness through the shared `combat/HeroNaturalArmour`; any armour item of this power is cosmetic (0 armour) apart from a +30% refill of its own meter. Per-power table: `docs/HERO_TOUGHNESS_REFERENCE.md` ("S tier: natural diamond armour, cosmetic suits").
+
+## v0.18.11 -- The way home is an open one (user)
+
+User: "Make the sentry mode armours and mjolnir acts the same way as the micro repeaters, it cant return to the player through blocks it must
+find an open path". Mjolnir and Stormbreaker share all of this; older sections that say a returning weapon "phases through terrain" are history.
+(Hammer Volley, an attack, still does; the scripted throws in `ThorThrown` are drawn by the client and are not covered.)
+
+- **`ironman/suit/flight/SoloFlight`**: one small body (`FlightSize.PART`) on the called armour's `FlightPlanner` (see "Real flight of called
+  armour" in `IRONMAN_REFERENCE.md`). Every step is swept against the real blocks before it is taken. In plain sight nothing is searched.
+- **`hammer/HomeFlight`**: one per entity. While the weapon is out it remembers the owner's steps, so a throw goes back the way it came at once,
+  without waiting for a search. Straight at the hand: the old speeds, both sides work it out for themselves. Round something: the server syncs each
+  tick's place (`DATA_GUIDE`) and the client flies through those.
+- **`hammer/FarReturn`**: where entities don't tick the weapon flies as numbers only, 5 blocks a tick (100 blocks a second) more than 160 blocks
+  out, and is an entity again within 90 blocks of any player. A recall of a weapon in unloaded land starts from where the registry last saw it.
+  More than 1,200 blocks away it leaves its place for real, then skips the empty sky to 1,000 blocks out. Another dimension, an ender chest or an
+  unknown place: it comes out of the sky near the owner (in the Nether out of the open air they can see).
+- **No way in**: it hangs at the best opening, still `RETURNING` (`waitingOutside`), and looks again every second. R then calls `leaveHere`: it
+  rests there, still theirs. A weapon walled in where it lies can't come either.
+- **Never lost or doubled**: owner dead, gone or in another dimension -> it rests where it is (`FarReturn` loads that land for a moment to set it
+  down). `FarReturn` holds one per weapon id and notes its place in `MjolnirRegistry` every second and when the server stops; after that a call
+  rebuilds it from there. Cleared in `ServerStateReset`.
+- **Sign**: `WeaponFlightPayload` -> `client/thor/WeaponFlightHud`: small icon and arrow, only when it waits (amber) or is over 48 blocks off (blue).
+- **Tests**: `MjolnirOpenPathGameTests`.
