@@ -1,0 +1,10 @@
+// node stills.js views|lineup out.png : the skin on the scaled player body, and beside a player and Hulkbuster I
+'use strict';
+const L = require('../../lib_concept_models.js'), C = require('./cine.js'), SC = require('./scenes.js'), { boxFaces } = require('./mesh.js'), fs = require('fs'); const [mode, out] = process.argv.slice(2), I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], K = 16 / 1.875;
+const boxes = (M, pose, k, at, yaw, metal) => { const m = L.Ry((yaw || 0) * L.DEG); return boxFaces(M, pose).map(q => ({ p: q.p.map(v => L.mv3(m, v.map(x => x * k)).map((x, i) => x + at[i])), n: L.mv3(m, q.n[0]), uv: q.uv, M: q.M, k: 1, metal, cut: 1 })); };
+const suit = (at, yaw, pose) => C.wholeFaces(L.aff(L.Ry((yaw || 0) * L.DEG), at), pose), man = (at, yaw) => boxes(SC.person(), SC.PSTAND, 0.5, at, yaw, 0), old = (at, yaw) => boxes(SC.hb1(), { arm_r: [0, 0, 2.5], arm_l: [0, 0, -2.5] }, K / 16, at, yaw, 0.7);
+const W = 420, H = 560, walk = { arm_r: [32, 0, 3], arm_l: [-32, 0, -3], leg_r: [-32, 0, 0], leg_l: [32, 0, 0] }, rest = { arm_r: [0, 0, 3], arm_l: [0, 0, -3] };
+const shots = mode === 'views' ? [['FRONT', 0, rest], ['SIDE', -90, rest], ['BACK', 180, rest], ['THREE-QUARTER', -35, rest], ['WALKING', -50, walk]] : [['FRONT', 0], ['THREE-QUARTER', -35], ['BACK', 180]];
+const w = mode === 'views' ? W : 820, cv = new L.Canvas(w * shots.length, H + 40, [24, 26, 32]); shots.forEach(([n, yaw, pose], i) => { const look = [0, 15, 0], cam = Object.assign(C.orbit(yaw, 5, mode === 'views' ? 78 : 96, look), { fov: 28 }); let F; if (mode === 'views') { const s = -Math.cos(yaw * L.DEG), c = Math.sin(yaw * L.DEG); F = suit([0, 0, 0], 0, pose); } else { const a = yaw * L.DEG, at = x => yaw === 180 ? [-x, 0, 0] : [x, 0, 0]; F = [...man(at(-15), 0), ...old(at(-2), 0), ...suit(at(14), 0, rest)]; }
+	const px = C.render(F, cam, w, H, { ss: 2, t: 0 }), q = Buffer.alloc(w * H * 4, 255); for (let j = 0; j < w * H; j++) for (let k = 0; k < 3; k++) q[j * 4 + k] = px[j * 3 + k]; cv.blit(q, w, H, i * w, 40); cv.text(n, i * w + w / 2, 12, 2, [240, 240, 235], { align: 'center' }); });
+cv.save(out); console.log(out);
