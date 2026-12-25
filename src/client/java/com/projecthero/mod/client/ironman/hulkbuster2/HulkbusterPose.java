@@ -62,6 +62,11 @@ public final class HulkbusterPose {
 		HipBend.pitch(m, w, 0.07f * go + breath * 0.5f + HulkbusterSwapView.rock(p, partial) * Mth.DEG_TO_RAD);
 	}
 
+	/** With a leg off, the whole suit leans on the other one ({@code pose} as PlayerRenderer has just turned it). */
+	public static void lean(Player p, com.mojang.blaze3d.vertex.PoseStack pose, float partial) {
+		HulkbusterSwapView.lean(p, pose, partial);
+	}
+
 	/** One move's pose ({@code t} ticks in, weight {@code w}). */
 	public static void apply(HumanoidModel<?> m, int anim, float t, float w, float age) {
 		float aimX = -Mth.HALF_PI + m.head.xRot, aimY = m.head.yRot;

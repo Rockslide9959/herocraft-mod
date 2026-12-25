@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 public record HulkbusterSwap(int part, long start) {
 	/** Real ticks from the call to the new part locking on, and when the old one lets go. */
 	public static final int TICKS = 76, DROP = 6;
-	/** The chest is mended where it is, by the repair pod (as long as its clip). */
+	/** The chest and the helmet are mended where they are, by the repair pod (as long as its clips). */
 	public static final int CHEST_TICKS = 112;
 	public static final HulkbusterSwap NONE = new HulkbusterSwap(-1, 0L);
 
@@ -18,7 +18,7 @@ public record HulkbusterSwap(int part, long start) {
 
 	/** Real ticks this one takes. */
 	public int ticks() {
-		return part == HulkbusterPlates.TORSO ? CHEST_TICKS : TICKS;
+		return part == HulkbusterPlates.TORSO || part == HulkbusterPlates.HEAD ? CHEST_TICKS : TICKS;
 	}
 
 	public boolean active() {

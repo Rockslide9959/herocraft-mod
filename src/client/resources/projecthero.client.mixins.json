@@ -112,6 +112,7 @@
 		"Hulkbuster2HandsMixin",
 		"Hulkbuster2InputMixin",
 		"Hulkbuster2CameraMixin",
+		"Hulkbuster2LeanMixin",
 		"QuirkEngineFovMixin",
 		"QuirkBodyTurnMixin",
 		"QuirkCameraShakeMixin",
