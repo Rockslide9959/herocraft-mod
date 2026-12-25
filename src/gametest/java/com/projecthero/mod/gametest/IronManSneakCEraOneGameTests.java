@@ -102,7 +102,7 @@ public class IronManSneakCEraOneGameTests implements FabricGameTest {
 		s.setNoAi(false);
 		s.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
 		s.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(0.0);
-		s.goalSelector.removeAllGoals(g -> true);
+		s.removeAllGoals(g -> true);
 		return s;
 	}
 
