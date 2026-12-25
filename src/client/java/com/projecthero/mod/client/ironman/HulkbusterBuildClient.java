@@ -213,7 +213,7 @@ public final class HulkbusterBuildClient {
 		Matrix4f m = new Matrix4f();
 		if (t < HulkbusterCallSchedule.LIMB_FLIGHT) {
 			float u = Math.max(0f, t / HulkbusterCallSchedule.LIMB_FLIGHT), e = 1f - (1f - u) * (1f - u) * (1f - u);
-			Vec3 hatch = f.pod.podAt(HulkbusterPlateSchedule.PART_LAUNCH).add(0, 1.3, 0).subtract(f.feet);
+			Vec3 hatch = f.pod.podAt(HulkbusterPlateSchedule.PART_LAUNCH, f.partial).add(0, 1.3, 0).subtract(f.feet);
 			Vector3f from = new Vector3f((float) hatch.x, (float) hatch.y, (float) hatch.z).sub(mid);
 			Vector3f ctrl = new Vector3f(from).add(off).mul(0.5f).add(new Vector3f(out).mul(1.6f)).add(0f, 0.7f, 0f);
 			off = from.mul((1f - e) * (1f - e)).add(ctrl.mul(2f * (1f - e) * e)).add(off.mul(e * e));

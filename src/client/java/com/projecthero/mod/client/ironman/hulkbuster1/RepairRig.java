@@ -208,7 +208,7 @@ public final class RepairRig {
 				}
 			}
 			Vector3f start = base.transformPosition(first[3], first[7], first[11], new Vector3f());
-			Vec3 real = j.pod.podAt(Math.min(j.pod.age(partial), RepairTime.START)).subtract(cam);
+			Vec3 real = j.pod.podAt(Math.min(j.pod.age(partial), RepairTime.START), partial).subtract(cam);
 			podBase = new Matrix4f().translation((float) (real.x - start.x) * off, (float) (real.y - start.y) * off, (float) (real.z - start.z) * off).mul(base);
 		}
 		List<WorkshopClip.Placed> all = j.track.play(t);

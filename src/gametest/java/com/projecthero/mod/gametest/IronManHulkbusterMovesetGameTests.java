@@ -734,6 +734,25 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		});
 	}
 
+	/** v0.18.11: a pod keeps up with a suit that flies off, and a repair cut short (suit off, death, log-out) costs no charge. */
+	@GameTest(template = EMPTY_STRUCTURE, skyAccess = true, timeoutTicks = 200)
+	public void aPodKeepsUpAndACutShortRepairIsFree(GameTestHelper h) {
+		ServerPlayer p = tony(h);
+		damageTo(p, IronManEnergy.maxIntegrity(HB) * 0.84f, HulkbusterParts.RARM);
+		h.assertTrue(EraTwoHulkbusterMoves.pressForTests(p, EraTwoHulkbusterMoves.UPLINK_ID), "V calls the pod");
+		HulkbusterPodEntity pod = HulkbusterPodEntity.activePart(p);
+		p.setPos(p.getX(), p.getY() + 60, p.getZ());
+		h.assertTrue(pod.podAt(HulkbusterPodEntity.PART_ARRIVE).distanceTo(p.position()) < 10, "it hovers beside the suit, 60 blocks up");
+		ItemStack c = chest(p);
+		p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		h.runAfterDelay(3, () -> {
+			h.assertTrue(HulkbusterPodEntity.activePart(p) == null, "the suit is off: the pod gives up");
+			h.assertTrue(HulkbusterParts.podCharges(c, h.getLevel().getGameTime()) == 3, "and no charge is lost");
+			leave(h, p);
+			h.succeed();
+		});
+	}
+
 	/** v0.18.11: both repair clips, played through: a closed box of machinery behind every plate that is off, four old plates off, four new ones on. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void theRepairClipsAreWhole(GameTestHelper h) {

@@ -67,7 +67,7 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 		}
 		float age = pod.age(partialTick);
 		Vec3 lerped = pod.getPosition(partialTick);
-		Vec3 exact = pod.podAt(age);
+		Vec3 exact = pod.podAt(age, partialTick);
 		poseStack.pushPose();
 		// on the clock, not the network position (smooth even when packets are late)
 		poseStack.translate(exact.x - lerped.x, exact.y - lerped.y, exact.z - lerped.z);
@@ -89,7 +89,7 @@ public class HulkbusterPodRenderer extends GeoEntityRenderer<HulkbusterPodEntity
 		if (target == null) {
 			return;
 		}
-		Vec3 hatch = pod.podAt(age).add(0, 1.2, 0);
+		Vec3 hatch = pod.podAt(age, partialTick).add(0, 1.2, 0);
 		VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(PLATE_TEX));
 		Minecraft mc = Minecraft.getInstance();
 		boolean selfFp = target == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
