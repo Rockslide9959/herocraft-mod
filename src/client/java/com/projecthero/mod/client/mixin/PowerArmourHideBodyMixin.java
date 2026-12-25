@@ -28,8 +28,7 @@ public abstract class PowerArmourHideBodyMixin<T extends LivingEntity> {
 			((PlayerModel<?>) (Object) this).setAllVisible(false);
 		}
 		if (entity instanceof Player player) {
-			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.slimLegs(player, (PlayerModel<?>) (Object) this); // v0.18.11
-			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.hideWearer(player, (PlayerModel<?>) (Object) this);
+			com.projecthero.mod.client.ironman.hulkbuster2.HulkbusterPose.hideWearer(player, (PlayerModel<?>) (Object) this); // v0.18.11
 		}
 	}
 }

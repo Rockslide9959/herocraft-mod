@@ -151,6 +151,7 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 	}
 
 	private static void home(ServerPlayer p) {
+		com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
 		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
 		p.setYHeadRot(180f);
 		p.setYBodyRot(180f);
@@ -656,8 +657,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				server(mc, p -> {
 					put(p, net.minecraft.world.level.block.Blocks.AIR, -9, 0, -30, 9, 14, 9);
 					put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -9, -1, -30, 9, -1, 9);
+					cmd(mc, "gamerule doTileDrops false");
 					home(p);
+					p.getInventory().clearContent();
 					wear(p);
+					p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(40)).forEach(e -> e.discard());
 					if (name.startsWith("W_")) {
 						String w;
 						try {
