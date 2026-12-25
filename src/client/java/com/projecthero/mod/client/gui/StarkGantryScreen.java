@@ -155,7 +155,7 @@ public final class StarkGantryScreen extends Screen {
 		g.fill(px, 19, px + pw, 20, IronManGui.alpha(IronManGui.CYAN_DIM, 0.6f));
 		String subKey = switch (view) {
 			case PICK -> "screen.projecthero.gantry.sub_pick";
-			case CHOICE -> "screen.projecthero.gantry.sub_choice";
+			case CHOICE -> walksOff() ? "screen.projecthero.gantry.sub_choice_walk" : "screen.projecthero.gantry.sub_choice";
 			case SWAP -> menu.canRemove() ? "screen.projecthero.gantry.sub_swap" : "screen.projecthero.gantry.sub_swap_pack";
 		};
 		int sy = 24;
@@ -367,5 +367,11 @@ public final class StarkGantryScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** v0.18.11: is he facing a strip Remove Suit would walk him along? */
+	private boolean walksOff() {
+		return minecraft != null && minecraft.player != null
+				&& com.projecthero.mod.ironman.gantry.StarkGantry.walksOff(minecraft.player, menu.centre());
 	}
 }

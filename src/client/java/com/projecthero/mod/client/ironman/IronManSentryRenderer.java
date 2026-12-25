@@ -19,8 +19,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * v0.15.9 Sentry Mode: the suit's real GeckoLib armour on an invisible, reusable client {@link ArmorStand} (the same trick
- * as {@code IronManDroneRenderer}), so the standing suit looks exactly like the worn one, lights included. Its back opens
- * as back panels swung open like doors ({@link IronManSentryClient#openDeg}, drawn by {@code SuperheroArmorRenderer}); every limb follows the
+ * as {@code IronManDroneRenderer}), so the standing suit looks exactly like the worn one, lights included. Its front opens
+ * plate by plate (v0.18.11, {@link SentryFrontPlates}, drawn by {@code SuperheroArmorRenderer}); every limb follows the
  * entity's eased pose channels ({@code IronManSentryEntity#animate}); a powered-down suit's lights are off.
  */
 public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
@@ -79,7 +79,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		}
 		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 		dispatcher.setRenderShadow(false);
-		IronManSentryClient.openDeg = sentry.openProgress(partialTick) * IronManSentryClient.OPEN_DEG;
+		SentryFrontPlates.begin(sentry, partialTick); // v0.18.11: the front opens
 		IronManSentryClient.dark = !powered;
 		IronManSentryClient.ghost = sentry.isInvisible();
 		IronManSentryClient.flash = sentry.pose(IronManSentryEntity.P_FLASH, partialTick);
@@ -87,7 +87,7 @@ public class IronManSentryRenderer extends EntityRenderer<IronManSentryEntity> {
 		try {
 			dispatcher.render(stand, 0.0, 0.0, 0.0, 0.0f, partialTick, pose, buffers, packedLight);
 		} finally {
-			IronManSentryClient.openDeg = 0f;
+			SentryFrontPlates.end(buffers);
 			IronManSentryClient.dark = false;
 			IronManSentryClient.ghost = false;
 			IronManSentryClient.flash = 0f;

@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.projecthero.mod.ironman.HulkbusterCallSchedule;
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.HulkbusterPlateSchedule;
 import com.projecthero.mod.ironman.HulkbusterShield;
@@ -698,6 +699,33 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		h.assertTrue(HulkbusterParts.podCharges(suit.stack(1), h.getLevel().getGameTime()) == 0, "every charge spent");
 		h.assertFalse(suit.wrecked(), "working again");
 		leave(h, p);
+		h.succeed();
+	}
+
+	/** v0.18.11: a new limb docks whole inside the old time: lined up, twisted home, clank, fist / stamp, all before the pod is done. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aNewLimbTwistsHomeAndIsStillWhenThePodIsDone(GameTestHelper h) {
+		for (int part = 0; part < HulkbusterParts.COUNT; part++) {
+			boolean limb = part >= HulkbusterParts.LARM;
+			h.assertTrue(HulkbusterCallSchedule.limb(part) == limb, "limb " + part);
+			if (limb) {
+				h.assertTrue(HulkbusterCallSchedule.partDone(part) - HulkbusterPlateSchedule.PART_LAUNCH >= HulkbusterCallSchedule.FIST_END, "the fist is done before the dock, part " + part);
+			}
+		}
+		float away = HulkbusterCallSchedule.limbAway(0), turn = HulkbusterCallSchedule.limbTurn(0);
+		for (float t = 0; t <= 60; t += 0.25f) {
+			float a = HulkbusterCallSchedule.limbAway(t), r = HulkbusterCallSchedule.limbTurn(t);
+			h.assertTrue(a <= away + 1e-4 && r <= turn + 1e-3 && away - a < 0.1f && turn - r < 8f, "it closes in without a jump at " + t);
+			away = a;
+			turn = r;
+			if (t >= HulkbusterCallSchedule.LIMB_LOCK) {
+				h.assertTrue(a == 0f && r < 1e-3, "home from the clank on, " + t);
+			} else {
+				h.assertTrue(HulkbusterCallSchedule.fist(t) == 0f && HulkbusterCallSchedule.forearmUp(t) == 0f && HulkbusterCallSchedule.legUp(t) == 0f, "nothing moves before it is on, " + t);
+			}
+		}
+		h.assertTrue(HulkbusterCallSchedule.fist(HulkbusterCallSchedule.FIST_SHUT) > 0.99f && HulkbusterCallSchedule.fist(HulkbusterCallSchedule.FIST_END) < 0.01f, "clenched, then open");
+		h.assertTrue(HulkbusterCallSchedule.legUp(HulkbusterCallSchedule.STAMP_LIFT) > 0.99f && HulkbusterCallSchedule.legUp(HulkbusterCallSchedule.STAMP) < 0.01f, "lifted, then stamped");
 		h.succeed();
 	}
 

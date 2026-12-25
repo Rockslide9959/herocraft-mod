@@ -11,6 +11,7 @@ import com.projecthero.mod.ironman.ui.IronManUiLayout;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -95,6 +96,7 @@ public final class IronManSentryClient {
 		EntityRendererRegistry.register(IronManEntityTypes.TIDAL_WALL, TidalWallRenderer::new); // v0.18.11: the Mk XIII Leviathan's wave
 		EntityRendererRegistry.register(IronManEntityTypes.ORBITAL_LANCE, OrbitalLanceRenderer::new); // v0.18.11: the Mk XIV Starbound's beam from the sky
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+		WorldRenderEvents.START.register(context -> turnView()); // v0.18.11: turning your back to the open suit
 		// v0.15.15: short-lived thruster jets (vanilla flames live ~1 s and settled on the ground as little fires)
 		IronManSentryEntity.thrusterSink = (type, at, v, life) -> {
 			Minecraft mc = Minecraft.getInstance();
@@ -209,7 +211,7 @@ public final class IronManSentryClient {
 					t = partner.v() + (t - partner.v()) * k;
 				}
 			}
-			out[i] = new IronManBraceletClient.Vert(axis == 0 ? cut : v.x(), v.y(), axis == 2 ? cut : v.z(), u, t);
+			out[i] = new IronManBraceletClient.Vert(axis == 0 ? cut : v.x(), axis == 1 ? cut : v.y(), axis == 2 ? cut : v.z(), u, t);
 		}
 		return out;
 	}
@@ -238,6 +240,12 @@ public final class IronManSentryClient {
 		return s != null && !s.isRemoved() && s.stepperId() == player.getId() && locked(s.stepKind()) ? s : null;
 	}
 
+	/** v0.18.11: stepping out of / into a suit that opens at the front (the Hulkbuster has its own climb). */
+	public static boolean steppingUpright(Player player) {
+		IronManSentryEntity s = stepping(player);
+		return s != null && !"mark_8".equals(s.suitId());
+	}
+
 	/** Player entity id -> the sentry walking them, rebuilt every client tick. */
 	private static final java.util.Map<Integer, IronManSentryEntity> STEPPERS = new java.util.HashMap<>();
 
@@ -245,7 +253,9 @@ public final class IronManSentryClient {
 	private static void tick() {
 		Minecraft mc = Minecraft.getInstance();
 		STEPPERS.clear();
+		clock++;
 		if (mc.level == null) {
+			CLOSED.clear();
 			return;
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
@@ -253,16 +263,70 @@ public final class IronManSentryClient {
 				continue;
 			}
 			STEPPERS.put(s.stepperId(), s);
+			if (s.stepKind() == IronManSentryEntity.STEP_WRAP && !"mark_8".equals(s.suitId())) {
+				CLOSED.put(s.stepperId(), clock);
+			}
 			if (mc.level.getEntity(s.stepperId()) instanceof LivingEntity le) {
 				// v0.16.7 (user): climbing out of a Hulkbuster's back they face away from it
 				float yaw = s.getYRot() + (s.stepKind() == IronManSentryEntity.STEP_CLIMB_OUT ? 180f : 0f);
+				if (s.stepKind() == IronManSentryEntity.STEP_IN && !"mark_8".equals(s.suitId())) {
+					yaw = Mth.approachDegrees(le.yBodyRot, yaw, 36f); // v0.18.11: turning round in front of it, not snapped
+				} else {
+					le.yBodyRotO = yaw;
+				}
 				le.yBodyRot = yaw;
-				le.yBodyRotO = yaw;
 				if (Math.abs(Mth.wrapDegrees(le.yHeadRot - yaw)) > 60f) {
 					le.yHeadRot = yaw + Mth.clamp(Mth.wrapDegrees(le.yHeadRot - yaw), -60f, 60f);
 				}
 			}
 		}
+	}
+
+	/** v0.18.11: player entity id -> the client tick a suit was last closing round them (cleared with the world). */
+	private static final java.util.Map<Integer, Long> CLOSED = new java.util.HashMap<>();
+	private static long clock;
+
+	/** v0.18.11: has a sentry suit just closed round {@code player}? Its pieces are worn whole at once then, not built on again. */
+	static boolean closedRound(Player player) {
+		Long at = CLOSED.get(player.getId());
+		return at != null && clock - at < 12;
+	}
+
+	private static long viewAt;
+
+	/** v0.18.11, every frame: the local player's own view eases round to the suit's facing while they turn to step back in. */
+	private static void turnView() {
+		long now = net.minecraft.Util.getMillis();
+		float dt = Mth.clamp((now - viewAt) / 1000f, 0f, 0.1f);
+		viewAt = now;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.isPaused()) {
+			return;
+		}
+		IronManSentryEntity s = stepping(mc.player);
+		if (s == null || "mark_8".equals(s.suitId()) || s.stepKind() == IronManSentryEntity.STEP_OUT) {
+			return;
+		}
+		float off = Mth.wrapDegrees(s.getYRot() - mc.player.getYRot());
+		if (Math.abs(off) > 0.5f) {
+			float by = Mth.clamp(off, -620f * dt, 620f * dt);
+			mc.player.setYRot(mc.player.getYRot() + by);
+			mc.player.yRotO += by;
+			mc.player.yHeadRot = mc.player.getYRot();
+		}
+	}
+
+	/** v0.18.11: the stepping player's arms: 1 = in the suit's own sleeves, 0 = their own. */
+	private static float inSleeves(IronManSentryEntity s, float partialTick) {
+		float age = s.stepAge(partialTick);
+		return switch (s.stepKind()) {
+			case IronManSentryEntity.STEP_WRAP -> 1f;
+			// out: one foot, the other, the arms last
+			case IronManSentryEntity.STEP_OUT -> 1f - Mth.clamp((age - 7f) / 10f, 0f, 1f);
+			// in: arms spread as they turn, into the sleeves as they step back
+			case IronManSentryEntity.STEP_IN -> Mth.clamp((age - 2f) / 8f, 0f, 1f);
+			default -> 0f;
+		};
 	}
 
 	/**
@@ -277,6 +341,25 @@ public final class IronManSentryClient {
 		}
 		if (HulkbusterClimbPose.climbing(s.stepKind())) {
 			HulkbusterClimbPose.apply(s, model); // v0.16.7 (user): climbing out of / into the Hulkbuster's back
+			return;
+		}
+		if (!"mark_8".equals(s.suitId())) {
+			// v0.18.11: their arms are IN the suit's arms -- exactly its pose -- for as long as they are in the sleeves
+			float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+			float k = inSleeves(s, pt);
+			model.rightArm.xRot = Mth.lerp(k, model.rightArm.xRot, s.pose(IronManSentryEntity.P_RARM_X, pt) * Mth.DEG_TO_RAD);
+			model.leftArm.xRot = Mth.lerp(k, model.leftArm.xRot, s.pose(IronManSentryEntity.P_LARM_X, pt) * Mth.DEG_TO_RAD);
+			model.rightArm.yRot *= 1f - k;
+			model.leftArm.yRot *= 1f - k;
+			model.rightArm.zRot = Mth.lerp(k, model.rightArm.zRot, s.pose(IronManSentryEntity.P_RARM_Z, pt) * Mth.DEG_TO_RAD);
+			model.leftArm.zRot = Mth.lerp(k, model.leftArm.zRot, s.pose(IronManSentryEntity.P_LARM_Z, pt) * Mth.DEG_TO_RAD);
+			if (s.stepKind() == IronManSentryEntity.STEP_WRAP) {
+				model.rightLeg.xRot = 0f;
+				model.leftLeg.xRot = 0f;
+				model.head.xRot = 0f;
+				model.head.yRot = 0f;
+				model.hat.copyFrom(model.head);
+			}
 			return;
 		}
 		float roll = OPEN_ARM_ROLL * Mth.DEG_TO_RAD;

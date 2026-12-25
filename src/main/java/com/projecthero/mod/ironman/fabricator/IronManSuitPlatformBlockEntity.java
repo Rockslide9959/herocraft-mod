@@ -727,6 +727,9 @@ public class IronManSuitPlatformBlockEntity extends BlockEntity
 	 * always holds the player's suit-up state, and that hold expires on its own, so this can never strand anyone.
 	 */
 	public static void releaseStrayFreeze(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.gantry.WalkOff.paced(player)) {
+			com.projecthero.mod.ironman.gantry.WalkOff.release(player); // v0.18.11: a walk-off's pace with no walk-off
+		}
 		if (isFrozen(player) && !com.projecthero.mod.ironman.ability.era1.EraOneAttache.unfolding(player)
 				&& !com.projecthero.mod.ironman.ability.era1.EraOneAttache.foldAnimating(player)) {
 			setFrozen(player, false);

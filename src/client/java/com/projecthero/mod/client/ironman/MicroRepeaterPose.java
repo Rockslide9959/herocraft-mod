@@ -46,7 +46,8 @@ import net.minecraft.world.phys.Vec3;
  * </ol>
  * <b>Bent / Straight</b> ({@link RepeaterPoseSettings}): every pose is written once with elbow / knee flex; Bent hands it to
  * {@link JointedLimbs} (the shared elbow / knee renderer), Straight folds the flex into the shoulder / hip angle so the hand or foot
- * ends up about where the bent limb puts it, and dips with a straight-legged splay instead of bent knees.
+ * ends up about where the bent limb puts it. Straight legs stay under the hips (v0.18.11, user: "i dont want the legs to be spread out
+ * like this"): the hips never dip and the outward leg angle is capped ({@link #LEG_OUT_GROUND} / {@link #LEG_OUT_AIR}).
  *
  * <p>Client-only per-player state (eased movement weights and the last timetable, for the fade-out after the call ends) is keyed by
  * entity id and cleared on disconnect ({@link #clear}).
@@ -85,6 +86,11 @@ public final class MicroRepeaterPose {
 	private static final float NECK_YAW = 1.1f, NECK_PITCH = 0.8f;
 	/** Straight limbs: share of the elbow / knee flex folded into the shoulder / hip angle. */
 	private static final float STRAIGHT_ELBOW = 0.55f, STRAIGHT_KNEE = 0.5f;
+
+	/** Straight limbs: the most a leg opens outward on the ground / in the air (rad); approached softly, so it never snaps. */
+	private static final float LEG_OUT_GROUND = 0.08f, LEG_OUT_AIR = 0.12f;
+	/** The most the head tips toward a shoulder, seen from the front (rad): looking far to the side and down reads as a broken neck. */
+	private static final float HEAD_LEAN = 0.26f;
 
 	private static final Map<Integer, Track> TRACKS = new HashMap<>();
 	/** Films / checks only: -1 = the call's seed picks the variations; 0..2 forces stand / run variant n (jump n % 2). */
@@ -361,8 +367,8 @@ public final class MicroRepeaterPose {
 						for (int s = -1; s <= 1; s += 2) {
 							arm(stance, s, -0.78f + 0.03f * b, -0.25f, 0.28f, 1.3f, sw);
 						}
-						leg(stance, 1, -0.12f, 0.18f, 0.2f, sw);
-						leg(stance, -1, 0.12f, 0.18f, 0.2f, sw);
+						leg(stance, 1, -0.12f, 0.08f, 0.2f, sw);
+						leg(stance, -1, 0.12f, 0.08f, 0.2f, sw);
 						add[TP] += 0.22f * sw;
 						add[DIP] += (1.3f + 0.15f * b) * sw;
 						add[HX] -= 0.2f * sw;
@@ -410,7 +416,7 @@ public final class MicroRepeaterPose {
 				} else { // spread
 					for (int s = -1; s <= 1; s += 2) {
 						arm(stance, s, -0.2f, 0f, 1.35f, 0.3f, jw);
-						leg(stance, s, 0.05f, 0.3f, 0.4f, jw);
+						leg(stance, s, 0.05f, 0.12f, 0.4f, jw);
 					}
 				}
 			}
@@ -423,13 +429,13 @@ public final class MicroRepeaterPose {
 				arm(stance, 1, -1.3f + 0.45f * Mth.sin(a * 0.33f), 0f, 0.85f + 0.2f * Mth.sin(a * 0.25f), 0.6f + 0.25f * Mth.sin(a * 0.4f), tumble);
 				arm(stance, -1, -1.3f + 0.45f * Mth.sin(a * 0.33f + 3.1f), 0f, 0.85f + 0.2f * Mth.sin(a * 0.25f + 2f),
 						0.6f + 0.25f * Mth.sin(a * 0.4f + 2.5f), tumble);
-				leg(stance, 1, 0.18f * Mth.sin(a * 0.35f), 0.15f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 1f), tumble);
-				leg(stance, -1, 0.18f * Mth.sin(a * 0.35f + 3f), 0.15f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 4f), tumble);
+				leg(stance, 1, 0.18f * Mth.sin(a * 0.35f), 0.12f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 1f), tumble);
+				leg(stance, -1, 0.18f * Mth.sin(a * 0.35f + 3f), 0.12f, 0.6f + 0.2f * Mth.sin(a * 0.35f + 4f), tumble);
 				add[TP] += 0.1f * Mth.sin(a * 0.2f) * tumble;
 				float flutter = 0.015f * Mth.sin(a * 0.9f);
 				for (int s = -1; s <= 1; s += 2) {
 					arm(stance, s, -0.35f + flutter * s, 0f, 1.45f, 0.45f, star);
-					leg(stance, s, 0.15f, 0.35f, 0.55f, star);
+					leg(stance, s, 0.15f, 0.12f, 0.55f, star);
 				}
 				add[TP] -= 0.15f * star;
 				add[HX] += 0.35f * star; // looking down at the ground rushing up
@@ -750,23 +756,25 @@ public final class MicroRepeaterPose {
 			if (!bent) {
 				v[RAX] -= rEl * STRAIGHT_ELBOW;
 				v[LAX] -= lEl * STRAIGHT_ELBOW;
-				v[RLX] += rKn * STRAIGHT_KNEE;
-				v[LLX] += lKn * STRAIGHT_KNEE;
+				float knee = STRAIGHT_KNEE * (1f - tr.stand); // standing, straight legs stay under the hips
+				v[RLX] += rKn * knee;
+				v[LLX] += lKn * knee;
 				rEl = lEl = rKn = lKn = 0f;
 			}
-			// the dip: the hips drop, the legs take it (bent knees, or a straight splay)
-			float dip = Mth.clamp(v[DIP], 0f, 3.5f);
+			// the dip: the hips drop and bent knees take it. Straight legs have nothing to give, so the hips stay up (they used to
+			// splay: acos is so steep near 1 that half a pixel opened each leg 17 degrees)
+			float dip = bent ? Mth.clamp(v[DIP], 0f, 3.5f) : 0f;
 			if (dip > 0.01f) {
 				float a = (float) Math.acos(1f - dip / 12f);
-				if (bent) {
-					v[RLX] -= a;
-					v[LLX] -= a;
-					rKn += 2f * a;
-					lKn += 2f * a;
-				} else {
-					v[RLZ] += a;
-					v[LLZ] -= a;
-				}
+				v[RLX] -= a;
+				v[LLX] -= a;
+				rKn += 2f * a;
+				lKn += 2f * a;
+			}
+			if (!bent) {
+				float most = Mth.lerp(Mth.clamp(tr.jump + tr.fall, 0f, 1f), LEG_OUT_GROUND, LEG_OUT_AIR);
+				v[RLZ] = Mth.lerp(g, v[RLZ], capOut(v[RLZ], most));
+				v[LLZ] = Mth.lerp(g, v[LLZ], -capOut(-v[LLZ], most));
 			}
 			ModelPart body = model.body, head = model.head, ra = model.rightArm, la = model.leftArm, rl = model.rightLeg, ll = model.leftLeg;
 			body.y += dip;
@@ -792,8 +800,8 @@ public final class MicroRepeaterPose {
 			la.xRot = v[LAX] + tp;
 			la.yRot = v[LAY] + ty;
 			la.zRot = v[LAZ] + trl;
-			head.xRot = v[HX] + tp * 0.4f;
 			head.yRot = v[HY] + ty * 0.3f;
+			head.xRot = Mth.lerp(g, v[HX] + tp * 0.4f, levelPitch(v[HX] + tp * 0.4f, head.yRot));
 			head.zRot = v[HZ] + trl * 0.5f;
 			rl.xRot = v[RLX];
 			rl.zRot = v[RLZ];
@@ -806,6 +814,22 @@ public final class MicroRepeaterPose {
 				joint(JointedLimbs.RIGHT_LEG, rKn > 0.002f ? new Quaternionf().rotationX(rKn) : null);
 				joint(JointedLimbs.LEFT_LEG, lKn > 0.002f ? new Quaternionf().rotationX(lKn) : null);
 			}
+		}
+
+		/** An outward leg angle eased into its cap (inward angles pass through). */
+		static float capOut(float out, float most) {
+			return out <= 0f ? out : most * (float) Math.tanh(out / most);
+		}
+
+		/**
+		 * Head pitch limited by how far the head is turned. Pitching a head that is turned sideways tips it toward the shoulder as
+		 * seen from the front (up to 42 degrees at the neck limits); this keeps that lean under {@link #HEAD_LEAN}. Smooth in both
+		 * angles, and a head facing forward keeps its whole pitch.
+		 */
+		static float levelPitch(float pitch, float yaw) {
+			float most = (float) Math.atan2(Math.tan(HEAD_LEAN), Math.abs(Mth.sin(yaw)));
+			float x = pitch / most;
+			return pitch / (float) Math.sqrt(Math.sqrt(1f + x * x * x * x));
 		}
 
 		void joint(int limb, Quaternionf q) {

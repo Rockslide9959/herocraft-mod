@@ -16,6 +16,7 @@ import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.item.IronManItems;
 import com.projecthero.mod.ironman.item.StarkAttacheItem;
 import com.projecthero.mod.ironman.item.SuitcaseContents;
+import com.projecthero.mod.ironman.suit.AttacheFilm;
 import com.projecthero.mod.ironman.suit.IronManSuitFx;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 import com.projecthero.mod.ironman.suit.PortableForm;
@@ -29,7 +30,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -51,27 +51,23 @@ import net.minecraft.world.phys.Vec3;
  * the Mk III back on over {@link #UNFOLD_TICKS}; sneaking, switching item, dying, logging out or changing dimension cancels it
  * and puts every piece back into the case.
  *
- * <h2>The animations (v0.17.7 user: "add an animation for the armour folding into the suitcase ... and folding back onto the
- * player's body, ... similar to ... iron man 2 for the mark5 suitcase suitup")</h2>
- * Both borrow the Era II portable framework's synced clock, per-texel build, body pose and prop pass through two VISUAL-ONLY
- * forms ({@link PortableForms#MK3_ATTACHE_FOLD} / {@link PortableForms#MK3_ATTACHE_UNFOLD}, {@link IronManSuitFx#STYLE_PORTABLE}):
+ * <h2>The animations (v0.18.11 user: "the suitcase suitups and suitdowns can be changed please and made better according to the
+ * video")</h2>
+ * After the Monaco suitcase suit of Iron Man 2; the staging and every number of it is {@link AttacheFilm}. Both ride the Era II
+ * portable framework's synced clock, body pose and prop pass through two VISUAL-ONLY forms
+ * ({@link PortableForms#MK3_ATTACHE_FOLD} / {@link PortableForms#MK3_ATTACHE_UNFOLD}, {@link IronManSuitFx#STYLE_PORTABLE}); the
+ * suit itself is drawn plate by plate (client {@code IronManPlates}), not texel by texel.
  * <ul>
- *   <li><b>Fold</b> (round 2: like the Era II folds) -- hold Shift+C for the fold hold ({@code PortableDeploy.FOLD_HOLD_TICKS},
- *       {@link EraOneEject#holdTicks}); letting go before that does nothing. Once it completes, {@link #beginFold} starts a
- *       {@link #FOLD_TICKS} animation that plays by itself (the keys no longer matter): the unfold's frames backwards -- the
- *       faceplate lifts, the helmet folds down into the neck, the hands and feet fold in, the arms and legs collapse toward the
- *       body, the torso shrinks into the arc reactor, the case's halves swing out of the torso sides and close in front of the
- *       chest, and the right hand takes it down to the side. The pieces stay worn (their texels vanishing) until the last tick,
- *       when {@link #fold} moves them all into the case at once; the clock runs {@link #FOLD_END_HOLD} longer so no viewer sees
- *       the suit flash back before the empty slots sync. Held still, abilities and armour slots locked; death, logout or a
- *       dimension change stops it with the suit still on ({@link #abortFold}).</li>
- *   <li><b>Unfold</b>, out from the chest -- the case is raised to the chest, pressed flat on it and split, its halves swing
- *       round the torso and sink in while the chest plate spreads from the arc reactor; the shoulders, arms and hands, hips,
- *       legs and feet follow, then the neck and helmet, and the faceplate snaps down last. Each piece leaves the case for its
- *       slot at its form frame ({@link PortableForm#pieceOnAt}: chest 13, legs + boots 22, helmet 38), so a piece is always in
- *       exactly one place -- the case or the body; a cancel takes the worn ones back off into the case (or, if the case has
- *       gone, a fresh case), so nothing is ever lost or duplicated. The player is held still and the suit's abilities are
- *       locked while it runs.</li>
+ *   <li><b>Fold</b> -- hold Shift+C for the fold hold ({@code PortableDeploy.FOLD_HOLD_TICKS}, {@link EraOneEject#holdTicks});
+ *       letting go before that does nothing. Once it completes, {@link #beginFold} starts a {@link #FOLD_TICKS} animation that
+ *       plays by itself. The pieces stay worn (their plates open and gone) until the last tick, when {@link #fold} moves them all
+ *       into the case at once; the clock runs {@link #FOLD_END_HOLD} longer so no viewer sees the suit flash back before the
+ *       empty slots sync. Held still, abilities and armour slots locked; death, logout or a dimension change stops it with the
+ *       suit still on ({@link #abortFold}).</li>
+ *   <li><b>Unfold</b> -- each piece leaves the case for its slot just before its first plate shows ({@link PortableForm#pieceOnAt}:
+ *       boots 14, chest 50, legs 54, helmet 60), so a piece is always in exactly one place -- the case or the body; a cancel takes
+ *       the worn ones back off into the case (or, if the case has gone, a fresh case), so nothing is ever lost or duplicated. The
+ *       player is held still and the suit's abilities are locked while it runs.</li>
  * </ul>
  *
  * <p>Only the suits in {@link #ATTACHE_FOLD} fold this way (the Mk I / Mk II keep the standing eject, the rest their Suit Crate).
@@ -84,10 +80,10 @@ public final class EraOneAttache {
 	 */
 	public static final Set<String> ATTACHE_FOLD = Set.of(EraOneMk3Moves.SUIT, EraOneMk5Moves.SUIT,
 			EraTwoMk6Moves.SUIT); // v0.17.7 Mk VI round (user): the Mk VI's picker "Suitcase" (its old briefcase fold is gone)
-	/** The unfold back onto the body (3 s) -- the unfold form's whole clock. */
-	public static final int UNFOLD_TICKS = 60;
-	/** v0.17.7 (user) round 2: the fold animation (3 s) that plays by itself once the Shift+C fold hold is done. */
-	public static final int FOLD_TICKS = 60;
+	/** The suit-up out of the case ({@link AttacheFilm}, v0.18.11) -- the unfold form's whole clock. */
+	public static final int UNFOLD_TICKS = AttacheFilm.UP_TOTAL;
+	/** The suit-down into the case ({@link AttacheFilm}), which plays by itself once the Shift+C fold hold is done. */
+	public static final int FOLD_TICKS = AttacheFilm.DOWN_TOTAL;
 	/** A finished fold's clock runs this much longer (the empty slots and the case in the hand sync meanwhile). */
 	public static final int FOLD_END_HOLD = 10;
 	/** The case's custom data: owner UUID + suit id. */
@@ -114,11 +110,7 @@ public final class EraOneAttache {
 	private static final Map<UUID, Unfold> UNFOLDING = new ConcurrentHashMap<>();
 	/** Players whose fold is playing (the Shift+C hold has completed): the game tick it started. */
 	private static final Map<UUID, Long> FOLDING = new ConcurrentHashMap<>();
-	private static final DustParticleOptions RED = new DustParticleOptions(new org.joml.Vector3f(0.8f, 0.08f, 0.06f), 1.0f);
-	private static final DustParticleOptions GOLD = new DustParticleOptions(new org.joml.Vector3f(1f, 0.78f, 0.2f), 1.0f);
 	/** v0.17.7 (user: "match the colours in the animation"): the Mk V's dust -- its gunmetal steel and red glow. */
-	private static final DustParticleOptions MK5_STEEL = new DustParticleOptions(new org.joml.Vector3f(0.36f, 0.45f, 0.55f), 1.0f);
-	private static final DustParticleOptions MK5_GLOW = new DustParticleOptions(new org.joml.Vector3f(0.84f, 0.12f, 0.07f), 1.0f);
 	private static final EquipmentSlot[] EQUIP = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 	private static boolean initialized;
 
@@ -387,37 +379,43 @@ public final class EraOneAttache {
 		}
 	}
 
-	/**
-	 * One tick of the fold animation ({@code age} 0 .. FOLD_TICKS; the frames count down from 60): sounds and sparks timed to
-	 * the plates -- faceplate up, the helmet folds into the neck, the hands / feet fold in, the limbs collapse toward the body,
-	 * the torso into the arc reactor, the case's halves close in front of the chest and the latches snap.
-	 */
+	/** One tick of the suit-down ({@code age} 0 .. FOLD_TICKS): sounds and sparks in step with {@link AttacheFilm}'s down timetable. */
 	private static void foldFx(ServerPlayer p, long age) {
 		ServerLevel level = p.serverLevel();
 		Vec3 at = p.position();
-		if (age == 1) {
-			IronManSounds.play(p, IronManSounds.SERVO, 0.7f, 1.3f);
-		} else if (age == 5) {
-			IronManSounds.play(p, IronManSounds.FACEPLATE_OPEN, 0.9f, 1.1f); // the faceplate lifts
-		} else if (age == 11 || age == 16) {
-			IronManSounds.play(p, IronManSounds.RELEASE, 0.7f, 1.2f); // the helmet folds down into the neck
-			IronManSounds.play(p, SoundEvents.PISTON_CONTRACT, 0.5f, 1.6f);
-		} else if (age == 26 || age == 30) {
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.7f, 1.45f); // the gauntlets open
-		} else if (age >= 22 && age <= 38 && age % 4 == 0) {
-			IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.6f, 1.2f + age / 120f); // arms / legs fold in
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.5f, 0.95f);
-		} else if (age >= 37 && age <= 46 && age % 3 == 1) {
-			IronManSounds.play(p, SoundEvents.PISTON_CONTRACT, 0.6f, 1.15f); // the torso shrinks into the chest
-		} else if (age == 44 || age == 47) {
-			IronManSounds.play(p, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.6f, 1.0f + (age - 44) * 0.1f); // the halves close
-		} else if (age == 49) {
-			IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 0.7f, 1.5f); // the latches snap
+		int t = (int) age;
+		switch (t) {
+			case AttacheFilm.DOWN_FACE -> IronManSounds.play(p, IronManSounds.FACEPLATE_OPEN, 0.9f, 1.05f);
+			case AttacheFilm.DOWN_HELMET, AttacheFilm.DOWN_HELMET + 4 -> { // the helmet folds back into the collar
+				IronManSounds.play(p, IronManSounds.RELEASE, 0.7f, 1.2f);
+				IronManSounds.play(p, SoundEvents.PISTON_CONTRACT, 0.5f, 1.7f);
+			}
+			case AttacheFilm.DOWN_REACTOR -> IronManSounds.play(p, IronManSounds.HUD_OFF, 0.7f, 0.7f); // the reactor runs down
+			case AttacheFilm.DOWN_SHOULDERS -> IronManSounds.play(p, IronManSounds.SERVO, 0.9f, 0.9f); // the shoulders flip up
+			case AttacheFilm.DOWN_PULL -> { // the chest unit comes off
+				IronManSounds.play(p, IronManSounds.RELEASE, 1.0f, 0.75f);
+				IronManSounds.play(p, IronManSounds.CLAMP, 0.7f, 0.8f);
+			}
+			case AttacheFilm.DOWN_FLOOR -> {
+				IronManSounds.play(p, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.8f, 0.7f);
+				IronManSounds.play(p, IronManSounds.CLAMP, 0.7f, 1.2f); // the boots let go
+			}
+			case AttacheFilm.DOWN_STEP + 4, AttacheFilm.DOWN_STEP + 6 -> IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.6f, 0.9f);
+			case AttacheFilm.DOWN_CLOSE -> IronManSounds.play(p, IronManSounds.SERVO, 0.8f, 1.4f);
+			case AttacheFilm.DOWN_SHUT - 1 -> {
+				IronManSounds.play(p, SoundEvents.IRON_TRAPDOOR_CLOSE, 1.0f, 1.2f);
+				IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 0.8f, 1.5f); // the latches snap
+			}
+			default -> {
+			}
 		}
-		if (age >= 6 && age <= 46 && age % 3 == 0) {
-			// sparks drifting in toward the chest
-			double h = 1.25 + 0.55 * (1.0 - age / 46.0) * ((age / 3) % 2 == 0 ? 1.0 : -1.4);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + h, at.z, 2, 0.25 * (1.0 - age / 60.0), 0.1, 0.25, 0.04);
+		if (t >= AttacheFilm.DOWN_PLATES && t < AttacheFilm.DOWN_PLATES + 14 && t % 2 == 1) {
+			// the plates open one after another, hands and feet first
+			IronManSounds.play(p, t % 4 == 1 ? IronManSounds.CLAMP : SoundEvents.ARMOR_EQUIP_IRON.value(), 0.5f, 1.55f - 0.03f * (t - AttacheFilm.DOWN_PLATES));
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.5 + 0.06 * (t - AttacheFilm.DOWN_PLATES), at.z, 2, 0.3, 0.2, 0.2, 0.04);
+		}
+		if (t >= AttacheFilm.DOWN_FRAME && t < AttacheFilm.DOWN_FRAME + 10 && t % 3 == 0) {
+			IronManSounds.play(p, SoundEvents.PISTON_CONTRACT, 0.45f, 1.5f); // the frame draws back up the arms
 		}
 	}
 
@@ -551,39 +549,50 @@ public final class EraOneAttache {
 				putOn(p, u, bit);
 			}
 		}
-		// v0.17.7 (user) round 2: out from the chest -- the case is pressed to the chest and split, the torso spreads from the
-		// arc reactor, then the arms and legs run out, the gauntlets and boots lock, the helmet rises and the faceplate seals
-		PortableForm.Beats b = form.beats();
-		if (t == b.dropTo()) {
-			IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 1.0f, 1.0f); // pressed to the chest: the latches spring
-		} else if (t == 12 || t == 14) {
-			IronManSounds.play(p, SoundEvents.IRON_TRAPDOOR_OPEN, 0.8f, 1.3f + (t - 12) * 0.1f); // it splits open
-			IronManSounds.play(p, SoundEvents.PISTON_EXTEND, 0.5f, 1.5f);
-		} else if (t == 17 || t == 21) {
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.9f, 0.85f); // the chest and back lock round the torso
-		} else if (t == 23 || t == 27) {
-			IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.7f, 1.2f); // the arms and legs run out
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.6f, 1.0f);
-		} else if (t == 31 || t == 34) {
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.9f, 1.4f); // the gauntlets close round the hands
-		} else if (t == 36 || t == 38) {
-			IronManSounds.play(p, IronManSounds.CLAMP, 0.8f, 1.1f); // the boots lock
-		} else if (t == 42 || t == 46) {
-			IronManSounds.play(p, IronManSounds.SERVO, 0.8f, 1.15f); // the helmet comes up from the neck
-		} else if (t == b.sealAt()) {
-			IronManSounds.play(p, IronManSounds.FACEPLATE_SEAL, 1.0f, 1.0f);
+		ServerLevel level = p.serverLevel();
+		Vec3 at = p.position();
+		double yaw = Math.toRadians(p.yBodyRot), fx = -Math.sin(yaw), fz = Math.cos(yaw);
+		switch (t) {
+			case AttacheFilm.UP_LAND -> { // the case hits the floor in front of him
+				IronManSounds.play(p, SoundEvents.IRON_TRAPDOOR_CLOSE, 1.0f, 0.7f);
+				level.sendParticles(ParticleTypes.CLOUD, at.x + fx * 0.6, at.y + 0.05, at.z + fz * 0.6, 6, 0.25, 0.0, 0.25, 0.01);
+			}
+			case AttacheFilm.UP_LAND + 2 -> {
+				IronManSounds.play(p, IronManSounds.CASE_UNFOLD, 1.0f, 1.1f); // and flips open
+				IronManSounds.play(p, SoundEvents.PISTON_EXTEND, 0.5f, 1.5f);
+			}
+			case AttacheFilm.UP_BOOT_R + 3, AttacheFilm.UP_BOOT_L + 3 -> { // a boot closes round each foot
+				IronManSounds.play(p, IronManSounds.CLAMP, 0.9f, 1.05f);
+				IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_IRON.value(), 0.7f, 0.9f);
+			}
+			case AttacheFilm.UP_GRAB -> IronManSounds.play(p, IronManSounds.CLAMP, 0.6f, 1.5f); // hands on the handles
+			case AttacheFilm.UP_LIFT -> IronManSounds.play(p, IronManSounds.SERVO, 1.0f, 0.8f);
+			case AttacheFilm.UP_CLAMP -> { // onto the chest
+				IronManSounds.play(p, IronManSounds.CLAMP, 1.0f, 0.7f);
+				IronManSounds.play(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.9f, 0.9f);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x + fx * 0.25, at.y + 1.25, at.z + fz * 0.25, 8, 0.15, 0.15, 0.15, 0.08);
+			}
+			case AttacheFilm.UP_CLAMP + 9 -> IronManSounds.play(p, IronManSounds.CLAMP, 0.9f, 0.9f); // the shoulders fall into place
+			case AttacheFilm.UP_REACTOR -> {
+				IronManSounds.play(p, IronManSounds.POWER_UP, 0.9f, 1.25f);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x + fx * 0.3, at.y + 1.3, at.z + fz * 0.3, 6, 0.05, 0.05, 0.05, 0.1);
+			}
+			case AttacheFilm.UP_HELMET, AttacheFilm.UP_HELMET + 4 -> IronManSounds.play(p, IronManSounds.SERVO, 0.8f, 1.25f); // from behind the neck
+			case AttacheFilm.UP_SEAL -> IronManSounds.play(p, IronManSounds.FACEPLATE_SEAL, 1.0f, 1.0f);
+			default -> {
+			}
 		}
-		if (t > b.dropTo() && t < 50 && t % 6 == 0) {
-			IronManSounds.play(p, IronManSounds.SERVO, 0.3f, 1.1f + p.getRandom().nextFloat() * 0.3f);
+		if (t > AttacheFilm.UP_FRAME && t < AttacheFilm.UP_FRAME + 11 && t % 2 == 0) {
+			IronManSounds.play(p, SoundEvents.PISTON_EXTEND, 0.4f, 1.4f + 0.04f * (t - AttacheFilm.UP_FRAME)); // the frame runs down the arms
 		}
-		if (t > 12 && t < 54 && t % 2 == 0) {
-			// sparks spreading out from the chest
-			ServerLevel level = p.serverLevel();
-			Vec3 at = p.position();
-			double spread = Math.min(1.0, (t - 12) / 30.0);
-			boolean mk5 = StarkAttacheItem.isMk5Suit(u.suitId);
-			level.sendParticles(t % 4 == 0 ? (mk5 ? MK5_GLOW : RED) : (mk5 ? MK5_STEEL : GOLD), at.x, at.y + 1.25, at.z, 2, 0.12 + 0.2 * spread, 0.1 + 0.6 * spread,
-					0.12 + 0.2 * spread, 0.0);
+		if (t >= AttacheFilm.UP_PLATES + 4 && t < AttacheFilm.UP_PLATES + 17) {
+			// the coloured plates land, chest first, outward and down: a click a tick, rising
+			int n = t - AttacheFilm.UP_PLATES - 4;
+			IronManSounds.play(p, n % 2 == 0 ? IronManSounds.CLAMP : SoundEvents.ARMOR_EQUIP_IRON.value(), 0.55f, 1.0f + 0.05f * n);
+			if (n % 2 == 0) {
+				double out = 0.1 + 0.03 * n;
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 1.25 - 0.06 * n, at.z, 2, out, 0.12, out, 0.04);
+			}
 		}
 		// v0.17.7 round 4 (user: "remove the unfolding percentage"): no "Unfolding... x%" on the action bar any more -- the
 		// animation shows the progress

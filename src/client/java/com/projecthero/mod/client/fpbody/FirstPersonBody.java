@@ -211,6 +211,9 @@ public final class FirstPersonBody {
 	 * lens.
 	 */
 	public static boolean companion(Entity entity, Entity self) {
+		if (entity instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity sentry && !"mark_8".equals(sentry.suitId())) {
+			return false; // v0.18.11: its front plates and faceplate are MEANT to pass the lens (SentryFrontPlates)
+		}
 		if (entity == self || entity instanceof net.minecraft.world.entity.player.Player || entity == self.getVehicle()) {
 			return false;
 		}

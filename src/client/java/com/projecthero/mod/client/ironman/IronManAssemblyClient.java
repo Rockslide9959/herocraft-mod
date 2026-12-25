@@ -199,6 +199,9 @@ public final class IronManAssemblyClient {
 				pose.translate(-hx, -hy, -hz);
 			}
 		}
+		if (IronManGantryBuild.sequence(player) != null) {
+			return true; // v0.18.11: the gantry moves plates (IronManGantryPlates), never whole bones
+		}
 		if (IronManPortableClient.active(player)) {
 			return true; // v0.16.7 (user) Era II: a portable form builds on texel by texel -- the bones stay put
 		}

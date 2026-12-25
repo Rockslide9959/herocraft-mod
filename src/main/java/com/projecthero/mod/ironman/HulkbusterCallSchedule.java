@@ -122,6 +122,61 @@ public final class HulkbusterCallSchedule {
 		return last + FLIGHT + BUILD + 6;
 	}
 
+	// ---------------- v0.18.11: a replacement arm / leg docks in one piece (approved from the film sheet, 6:56-7:12) ----------------
+
+	/** Ticks after it left the pod: in the air, twisting up to the socket, home with a clank. The dock still ends at {@link #partDone}. */
+	public static final int LIMB_FLIGHT = 16, LIMB_TWIST = 24, LIMB_LOCK = 28;
+	/** The fist: raised and clenched, open again, back down. A leg: lifted, and stamped down. */
+	public static final int FIST_SHUT = 33, FIST_OPEN = 37, FIST_END = 43, STAMP_LIFT = 34, STAMP = 38;
+	/** How far off the socket it stops to line up (blocks) and how far round it still has to turn (degrees). */
+	public static final float LIMB_AWAY = 0.85f, LIMB_TURN = 130f;
+
+	public static boolean limb(int piece) {
+		return piece == LA || piece == RA || piece == LL || piece == RL;
+	}
+
+	public static boolean arm(int piece) {
+		return piece == LA || piece == RA;
+	}
+
+	private static float ease(float x) {
+		x = Math.max(0f, Math.min(1f, x));
+		return x * x * (3f - 2f * x);
+	}
+
+	/** Blocks out from its socket once lined up: closes in while it twists, then rams home. */
+	public static float limbAway(float t) {
+		if (t >= LIMB_LOCK) {
+			return 0f;
+		}
+		if (t < LIMB_TWIST) {
+			return LIMB_AWAY - 0.45f * ease((t - LIMB_FLIGHT) / (LIMB_TWIST - LIMB_FLIGHT));
+		}
+		float k = (t - LIMB_TWIST) / (LIMB_LOCK - LIMB_TWIST);
+		return (LIMB_AWAY - 0.45f) * (1f - k * k);
+	}
+
+	/** Degrees left to twist about its own length. */
+	public static float limbTurn(float t) {
+		return LIMB_TURN * (1f - ease((t - LIMB_FLIGHT + 2) / (LIMB_TWIST - LIMB_FLIGHT + 2)));
+	}
+
+	/** 0 open .. 1 clenched. */
+	public static float fist(float t) {
+		return ease((t - LIMB_LOCK - 2) / (FIST_SHUT - LIMB_LOCK - 2)) * (1f - ease((t - FIST_OPEN) / 4f));
+	}
+
+	/** 0 hanging .. 1 forearm up in front of him. */
+	public static float forearmUp(float t) {
+		return ease((t - LIMB_LOCK) / 5f) * (1f - ease((t - FIST_OPEN - 1) / (FIST_END - FIST_OPEN - 1f)));
+	}
+
+	/** 0 planted .. 1 lifted, coming down fast. */
+	public static float legUp(float t) {
+		float k = Math.max(0f, Math.min(1f, (t - STAMP_LIFT) / (STAMP - STAMP_LIFT)));
+		return ease((t - LIMB_LOCK) / (STAMP_LIFT - LIMB_LOCK)) * (1f - k * k);
+	}
+
 	/** When piece {@code k}'s old self is ejected in a replacement (2.5 s after the call). */
 	public static final int EJECT_AT = 50;
 

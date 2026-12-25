@@ -42,7 +42,7 @@ public final class FirstPersonBodySequences {
 		// suitcase, the Mark 7 bracelet wrap and pod, Suit Platform, couriers locking on) and every suit-up body pose
 		FirstPersonBody.register(FirstPersonBodySequences::ironManSuiting);
 		// Stark Gantry suit-up / suit-down / swap (the wearer is held by a running sequence)
-		FirstPersonBody.register(p -> p == Minecraft.getInstance().player && GantryClient.locked());
+		FirstPersonBody.register(p -> p == Minecraft.getInstance().player && (GantryClient.locked() || GantryClient.walking()));
 		// Mark 8 Sentry Mode: stepping out of / walking into / being closed into the standing suit
 		FirstPersonBody.register(p -> IronManSentryClient.stepping(p) != null);
 
@@ -156,6 +156,10 @@ public final class FirstPersonBodySequences {
 			return false;
 		}
 		int kind = fx.poseKind();
+		if (fx.portable() && com.projecthero.mod.client.ironman.AttachePlates.film(com.projecthero.mod.ironman.suit.PortableForms.byPoseKind(kind))
+				&& com.projecthero.mod.ironman.suit.PortableForms.deployPose(kind)) {
+			return true; // v0.18.11: out of the attache -- to the end of the clock (the faceplate drops after the helmet is in its slot)
+		}
 		boolean down = kind == IronManSuitFx.POSE_SUIT_DOWN || kind == IronManSuitFx.POSE_CASE_DOWN
 				|| kind == IronManSuitFx.POSE_PLATFORM_OFF || kind == IronManSuitFx.POSE_MK5_DOWN
 				|| IronManSuitFx.removalPose(kind)

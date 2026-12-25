@@ -3,68 +3,40 @@ package com.projecthero.mod.ironman.gantry;
 import com.projecthero.mod.ironman.suit.IronManSuitPoses;
 
 /**
- * v0.15.4 (v0.15.5: staged build): the timetable of a Stark Gantry suit-up -- a pure function of the frame (ticks since
- * the sequence started) and the {@link Plan} (which pieces the suit has), so the server (which moves the real stacks),
- * the client renderer (lift, hatches, arms, the part in a clamp, the texel-by-texel build on the body), the wearer's pose
- * and the gametests all read the same numbers.
+ * The timetable of a Stark Gantry sequence, as pure functions of the ticks since it started: the server moves the real armour
+ * stacks and plays the sounds on it, the client draws the arms, the lifts and every plate of the suit from it.
  *
- * <p>v0.15.5, explicit user request: the suit goes on in <b>parts</b>, not whole pieces ({@link #STAGES}):
- * <ol>
- *   <li>the top half of the chest (no jacket layer) is carried on, the bottom half builds itself down from it, then the
- *       jacket layer builds on;</li>
- *   <li>the right gauntlet is carried on (no sleeve layer), the rest of the arm builds itself up from it, then the sleeve
- *       layer; the same for the left arm;</li>
- *   <li>the boots are carried on one at a time, right then left (no pant-leg layer; v0.15.6);</li>
- *   <li>the top half of the leggings is carried on, the bottom half builds itself down, then the pant-leg layer builds on
- *       (down the legs and over the boots);</li>
- *   <li>the helmet is carried on without its faceplate, and the faceplate is carried on last;</li>
- *   <li>v0.17.7, user request: the Mk IV Hydro's glass dome is carried on after the faceplate, over the sealed helmet
- *       ({@link #DOME}, only in a plan made with {@code dome}) -- and so lifted off first when the suit comes off.</li>
- * </ol>
- * v0.15.8, explicit user request: the carried parts go on to a fixed beat ({@link #PIECE_GAP} apart, a gauntlet / boot
- * pair {@link #PAIR_GAP} apart, riding the elevator side by side), the arms move faster ({@link #CARRY}), and each
- * build starts the moment its parent part is on and runs alongside the later carries at its own speed -- stages overlap.
+ * <p>v0.18.11 (user: "remake the gantry animations to match more what happens in the video"): the armour goes on as plates that
+ * close round him, several places at once, after the workshop gantries of the first Iron Man films.
  *
- * <p>A <b>carry</b> stage is the robotic arm work of v0.15.4 (elevator up, jaws close, carried round onto the body, clamps
- * lock, let go); a <b>build</b> stage has the part build itself on, texel by texel behind a hot seam (the arms stay back
- * at their ready hover -- they only ever fit parts). Stages of pieces the suit lacks are left out. The lead-in (lift, hatches, arm masts) and the outro are
- * mirror images ({@link #edge}), so taking a suit OFF is exactly this timetable played backwards ({@link #frame}).
+ * <h2>On ({@link Plan#up})</h2>
+ * <ul>
+ *   <li>{@link Plan#low}: the boots rise open out of the lift pad and close round his feet; both side arms bring an open leg shell
+ *       each, the shells close and the tool heads drive the bolts;</li>
+ *   <li>{@link Plan#chest}: the rear arm sets the spine of the suit on his back and a silver inner frame spreads from it over his
+ *       chest and arms; the reactor lights in it; he holds his arms out and the side arms run a ring up each one, the plates
+ *       closing behind it; the front lift pushes the chest plate home and the waist plates slide out under it;</li>
+ *   <li>{@link Plan#head}: two helmet halves close from the sides, the rear arm brings the faceplate over the top and it swings
+ *       down last (the Mk IV Hydro's glass dome after that).</li>
+ * </ul>
+ * <h2>Off (its own staging, not the reverse)</h2>
+ * the dome, the faceplate and the helmet halves; the rings draw the arms' plates off while the chest opens forward on the front
+ * lift; the inner frame draws back and the spine lifts off; the leg shells open and sink, the boots fall open; the lift comes
+ * down and he steps forward out of the boots, which the floor takes before it closes. In a swap he stays on the lift: the boots
+ * sink from under him and the next suit starts ({@code swap}).
  *
- * <p>The real armour stack of a piece moves floor -> slot at the fit of that piece's <b>first</b> carry stage (chest:
- * the chest top; feet: the boots; legs: the leggings top; head: the helmet) -- the later stages of a piece only reveal
- * more of what is already worn (the client hides the not-yet-built texels).
+ * <p>A piece's real stack is on the body from the tick its first plate shows until the tick its last plate is in the floor
+ * ({@link Plan#equipTick} / {@link Plan#removeTick}): the arms carry the worn piece's own plates, so nothing is ever drawn twice.
  */
 public final class GantryTimeline {
-	/** Lift + hatches + arms coming up, before the first stage (and the same, reversed, after the last). */
+	/** Lift + hatches + arms coming up before the work starts, and folding away after it. */
 	public static final int LEAD = 40;
 	public static final int OUTRO = 40;
-	/**
-	 * Ticks of an arm-carried part / a self-building part. (v0.15.8: briefly 20 for faster arms; the user asked for the
-	 * original speed back -- to keep the beat, an arm whose next part is due heads off for it the tick after its clamps
-	 * lock instead of holding and swinging back to its hover, see {@link Plan#end}.)
-	 */
-	public static final int CARRY = 30;
-	public static final int BUILD = 16;
-	/**
-	 * v0.15.8, user request: ticks between one carried part going on and the next (1 s). v0.15.9, user request: the second
-	 * gauntlet / boot of a pair too (was 0.2 s) -- every carried part is 1 s after the one before.
-	 * <p>v0.17.7, user request ("add a third arm to the gantry suitup so thats its a bit faster"): a third, rear arm
-	 * ({@link #ARM_BACK}) fed by its own rear lift takes the chest, leggings, helmet and dome, so two lifts feed three arms
-	 * and the parts go on half a second apart; a gauntlet / boot pair rides the front elevator together again, the second
-	 * part {@link #PAIR_GAP} after the first. A lift only starts a new cycle {@link #LIFT_CYCLE} after its last one, and an
-	 * arm only sets off once its last part is on.
-	 */
-	public static final int PIECE_GAP = 10;
-	public static final int PAIR_GAP = 8;
-	/** v0.17.7: ticks between two parts riding up the same lift (one elevator cycle: up, hand over, sink). */
-	public static final int LIFT_CYCLE = 20;
-	/** v0.17.7: the three robotic arms -- the two side masts and the rear mast. */
+	/** The three robotic arms -- the two side masts and the rear mast. */
 	public static final int ARM_RIGHT = 0;
 	public static final int ARM_LEFT = 1;
 	public static final int ARM_BACK = 2;
 	public static final int ARMS = 3;
-	/** v0.15.8: a gauntlet / boot pair rides up the elevator side by side -- each this far off its centre (blocks). */
-	public static final double PAIR_OFFSET = 0.2;
 	/** How high the centre lift raises the wearer (blocks). */
 	public static final float LIFT = 0.5f;
 
@@ -75,23 +47,10 @@ public final class GantryTimeline {
 	public static final int RISE_TO = 32;
 	public static final int UNFOLD_FROM = 30;
 	public static final int UNFOLD_TO = 40;
-
-	/** Fractions of a carry stage. */
-	public static final float REACH = 0.22f;
-	public static final float ELEVATOR_UP = 0.28f;
-	public static final float GRIP_CLOSE = 0.26f;
-	public static final float GRIP = 0.36f;
-	public static final float SINK_FROM = 0.40f;
-	public static final float SINK_TO = 0.70f;
-	public static final float FIT = 0.75f;
-	public static final float LET_GO = 0.88f;
-	/** A build stage's texels appear between these fractions of it (k = 0 .. 1 along the part). */
-	public static final float BUILD_FROM = 0.06f;
-	public static final float BUILD_TO = 0.90f;
 	/** Sneaking only cancels after this many ticks (a shift still held from the screen must not cancel it at once). */
 	public static final int CANCEL_GRACE = 10;
 
-	// ---------------- the stages ----------------
+	// ---------------- the parts a suit is sorted into (shared with the portable forms' timetables) ----------------
 
 	/** Rack slots (the Suit Platform's layout): 0 HEAD, 1 CHEST, 2 LEGS, 3 FEET. */
 	public static final int HEAD = 0;
@@ -138,54 +97,12 @@ public final class GantryTimeline {
 	/** The piece (rack slot) each stage belongs to (the pant layer: the leggings; it also covers the boots). */
 	private static final int[] PIECE = { CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, CHEST, FEET, FEET, LEGS, LEGS,
 			LEGS, HEAD, HEAD, HEAD };
-	/**
-	 * Which robotic arm carries a carried stage (true = the one on the wearer's right). v0.15.8: fixed for the gauntlets
-	 * and boots (each side's own arm); the chest, leggings, helmet, faceplate and dome go to whichever arm is free soonest
-	 * ({@link Plan#rightArm}) -- this is only their tie-break.
-	 */
-	private static final boolean[] RIGHT_ARM = { true, true, true, true, true, true, false, false, false, true, false, false,
-			false, false, true, false, true };
-
 	public static boolean carried(int stage) {
 		return CARRIED[stage];
 	}
 
 	public static int pieceOf(int stage) {
 		return PIECE[stage];
-	}
-
-	public static boolean rightArmCarries(int stage) {
-		return RIGHT_ARM[stage];
-	}
-
-	/**
-	 * v0.17.7: does the rear arm carry stage {@code s}? The parts that can be taken from behind -- the chest top (gripped
-	 * between the shoulder blades), the leggings top (at the small of the back), the helmet (at the back of the head) and
-	 * the Hydro's dome (at the crown). The gauntlets, boots and faceplate stay with the side arms.
-	 */
-	public static boolean backArmCarries(int s) {
-		return s == TORSO_TOP || s == THIGH_TOP || s == HELMET || s == DOME;
-	}
-
-	/**
-	 * v0.17.7: the order the carried parts go on in -- the rear arm's parts woven between the side arms' so all three work
-	 * at once: chest, gauntlets, leggings, boots, helmet, faceplate, dome. (The leggings top now goes on before the boots;
-	 * the pant layer still builds down over both.)
-	 */
-	private static final int[] FIT_ORDER = { TORSO_TOP, R_GAUNTLET, L_GAUNTLET, THIGH_TOP, R_BOOT, L_BOOT, HELMET, FACEPLATE, DOME };
-
-	private static boolean limb(int s) {
-		return s == R_GAUNTLET || s == L_GAUNTLET || s == R_BOOT || s == L_BOOT;
-	}
-
-	/** The stage that brings piece {@code rackSlot} onto the body -- the real stack moves at its fit. */
-	public static int firstStage(int rackSlot) {
-		return switch (rackSlot) {
-			case HEAD -> HELMET;
-			case CHEST -> TORSO_TOP;
-			case LEGS -> THIGH_TOP;
-			default -> R_BOOT;
-		};
 	}
 
 	/** Bit mask of the rack slots in {@code slots}. */
@@ -199,512 +116,399 @@ public final class GantryTimeline {
 		return m;
 	}
 
-	/** The stages of one sequence, each one's first frame, and the whole length. */
+	// ---------------- the plan ----------------
+
+	/** On, from {@link Plan#low}: the boots close, the leg shells are on, their bolts are in. */
+	public static final int BOOT_R = 7, BOOT_L = 9, LEG_GRIP = 9, LEG_FIT = 20, LEG_BOLT = 25, LEG_FREE = 29;
+	/** On, from {@link Plan#chest}. */
+	public static final int BACK_GRIP = 7, BACK_FIT = 16, FRAME = 15, REACTOR = 28;
+	public static final int RING_GRIP = 21, RING_HAND = 28, RING_SHOULDER = 43, RING_GONE = 51;
+	public static final int FRONT_UP = 40, FRONT_FIT = 49, WAIST = 49, CHEST_BOLT = 54;
+	/** On, from {@link Plan#head}. */
+	public static final int HELM_GRIP = 13, HELM_FIT = 22, FACE_GRIP = 8, FACE_SWING = 27, FACE_SHUT = 31;
+	/** On, from {@link Plan#domeAt}. */
+	public static final int DOME_GRIP = 7, DOME_FIT = 19;
+
+	/** Off, from {@link Plan#domeAt}. */
+	public static final int OFF_DOME_GRIP = 4, OFF_DOME_PAD = 14, OFF_DOME_SUNK = 19;
+	/** Off, from {@link Plan#head}. */
+	public static final int OFF_FACE_UP = 4, OFF_FACE_GRIP = 6, OFF_FACE_PAD = 19, OFF_HELM_GRIP = 5, OFF_HELM_HATCH = 14, OFF_HEAD = 24;
+	/** Off, from {@link Plan#chest}. */
+	public static final int OFF_RING_GRIP = 5, OFF_RING_HAND = 11, OFF_RING_SHOULDER = 17, OFF_RING_OFF = 28, OFF_RING_GONE = 35;
+	public static final int OFF_BOLT = 8, OFF_FRONT = 13, OFF_FRONT_OUT = 20, OFF_FRONT_SUNK = 29;
+	public static final int OFF_REACTOR = 29, OFF_FRAME = 28, OFF_BACK_GRIP = 33, OFF_BACK = 37, OFF_BACK_PAD = 44, OFF_CHEST = 49;
+	/** Off, from {@link Plan#low}. */
+	public static final int OFF_LEG_GRIP = 5, OFF_LEG = 9, OFF_LEG_HATCH = 16, OFF_LEGS = 21, OFF_BOOTS = 10;
+	/** Off, from {@link Plan#out}: he steps forward, the empty boots sink. */
+	public static final int OUT_STEP = 9, OUT_STEPPED = 19, OUT_SINK = 17, OUT_SUNK = 25;
+	/** How far forward he steps (blocks). */
+	public static final double STEP = 1.0;
+
+	/** When everything in one sequence happens. */
 	public static final class Plan {
-		private final int[] stages;
-		private final int[] begin;
-		/** v0.15.8: per entry -- which arm carries it (v0.17.7: {@link #ARM_RIGHT} / {@link #ARM_LEFT} / {@link #ARM_BACK}), and the frame its carry ends (cut short by that arm's next part). */
-		private final int[] arm;
-		private final int[] end;
-		private final int total;
 		private final int mask;
-		private final boolean dome;
+		private final boolean dome, up;
+		private final int low, chest, head, domeAt, out, total;
 
-		private Plan(int mask, boolean dome) {
+		private Plan(int mask, boolean dome, boolean up) {
 			this.mask = mask;
-			this.dome = dome;
-			boolean[] has = new boolean[STAGES];
-			for (int s = 0; s < STAGES; s++) {
-				has[s] = (mask & (1 << PIECE[s])) != 0 || s == PANTS && (mask & (1 << FEET)) != 0;
+			this.dome = dome && (mask & 1) != 0;
+			this.up = up;
+			boolean lows = (mask & (1 << LEGS | 1 << FEET)) != 0, chests = (mask & 1 << CHEST) != 0, heads = (mask & 1) != 0;
+			if (up) {
+				low = LEAD;
+				chest = lows ? low + 14 : LEAD;
+				head = chests ? chest + 42 : lows ? low + 32 : LEAD;
+				domeAt = head + 31;
+				out = this.dome ? head + 54 : heads ? head + 36 : chests ? chest + 58 : lows ? low + 32 : LEAD;
+			} else {
+				domeAt = LEAD;
+				head = this.dome ? domeAt + 14 : LEAD;
+				chest = heads ? head + 16 : LEAD;
+				low = chests ? chest + 38 : heads ? head + 24 : LEAD;
+				out = lows ? low + 22 : chests ? chest + 50 : heads ? head + 26 : LEAD;
 			}
-			// v0.17.7: the glass dome is a part of its own only for a domed helmet (the Mk IV Hydro)
-			has[DOME] &= dome;
-			// v0.15.8, user request: the carried parts go on to a fixed beat without waiting for the builds, which start the
-			// moment their parent part is on and run alongside the later carries at their own (unchanged) speed.
-			// v0.17.7, user request: three arms on two lifts -- each part fits PIECE_GAP after the one before (a pair's
-			// second part PAIR_GAP, riding up beside the first), but never before its lift's next cycle or before its arm
-			// has fitted its last part
-			int[] fit = new int[STAGES];
-			int[] be = new int[STAGES];
-			java.util.Arrays.fill(fit, -1);
-			int fitOffset = Math.round(CARRY * FIT);
-			int[] armOf = new int[STAGES];
-			int[] lastFit = new int[ARMS];
-			java.util.Arrays.fill(lastFit, Integer.MIN_VALUE / 2);
-			int liftFront = Integer.MIN_VALUE / 2; // the begin of each lift's last cycle
-			int liftRear = Integer.MIN_VALUE / 2;
-			int prev = -1;
-			for (int s : FIT_ORDER) {
-				if (!has[s] || !CARRIED[s]) {
-					continue;
-				}
-				boolean pair = (s == L_GAUNTLET && prev == R_GAUNTLET) || (s == L_BOOT && prev == R_BOOT);
-				int want = prev < 0 ? LEAD + fitOffset : fit[prev] + (pair ? PAIR_GAP : PIECE_GAP);
-				int a;
-				if (backArmCarries(s)) {
-					a = ARM_BACK;
-				} else if (limb(s)) {
-					a = RIGHT_ARM[s] ? ARM_RIGHT : ARM_LEFT;
-				} else {
-					// the faceplate: whichever side arm finished its last part longer ago (tie: its own side)
-					a = lastFit[ARM_RIGHT] == lastFit[ARM_LEFT] ? (RIGHT_ARM[s] ? ARM_RIGHT : ARM_LEFT)
-							: lastFit[ARM_RIGHT] < lastFit[ARM_LEFT] ? ARM_RIGHT : ARM_LEFT;
-				}
-				int f = Math.max(want, lastFit[a] + fitOffset + 1);
-				boolean rear = a == ARM_BACK;
-				if (!pair) {
-					f = Math.max(f, (rear ? liftRear : liftFront) + LIFT_CYCLE + fitOffset);
-				}
-				fit[s] = f;
-				be[s] = f - fitOffset;
-				armOf[s] = a;
-				lastFit[a] = f;
-				if (!pair) {
-					if (rear) {
-						liftRear = be[s];
-					} else {
-						liftFront = be[s];
-					}
-				}
-				prev = s;
-			}
-			for (int s = 0; s < STAGES; s++) {
-				if (!has[s] || CARRIED[s]) {
-					continue;
-				}
-				int from = switch (s) {
-					case TORSO_BOTTOM -> fit[TORSO_TOP];
-					case JACKET -> has[TORSO_BOTTOM] ? be[TORSO_BOTTOM] + BUILD : fit[TORSO_TOP];
-					case R_ARM -> fit[R_GAUNTLET];
-					case R_SLEEVE -> has[R_ARM] ? be[R_ARM] + BUILD : fit[R_GAUNTLET];
-					case L_ARM -> fit[L_GAUNTLET];
-					case L_SLEEVE -> has[L_ARM] ? be[L_ARM] + BUILD : fit[L_GAUNTLET];
-					case THIGH_BOTTOM -> fit[THIGH_TOP];
-					// the pant layer runs down the legs and over the boots: after both
-					default -> Math.max(has[THIGH_BOTTOM] ? be[THIGH_BOTTOM] + BUILD : fit[THIGH_TOP],
-							Math.max(fit[R_BOOT], fit[L_BOOT]));
-				};
-				be[s] = Math.max(LEAD, from);
-			}
-			int n = 0;
-			int end = LEAD;
-			int[] st = new int[STAGES];
-			int[] bg = new int[STAGES];
-			for (int s = 0; s < STAGES; s++) {
-				if (has[s]) {
-					st[n] = s;
-					bg[n] = be[s];
-					end = Math.max(end, be[s] + (CARRIED[s] ? CARRY : BUILD));
-					n++;
-				}
-			}
-			stages = java.util.Arrays.copyOf(st, n);
-			begin = java.util.Arrays.copyOf(bg, n);
-			total = end + OUTRO;
-			arm = new int[n];
-			this.end = new int[n];
-			for (int i = 0; i < n; i++) {
-				arm[i] = CARRIED[stages[i]] ? armOf[stages[i]] : -1;
-				this.end[i] = begin[i] + (CARRIED[stages[i]] ? CARRY : BUILD);
-			}
-			for (int i = 0; i < n; i++) {
-				if (!CARRIED[stages[i]]) {
-					continue;
-				}
-				for (int j = 0; j < n; j++) {
-					if (j != i && CARRIED[stages[j]] && arm[j] == arm[i] && begin[j] > begin[i] && begin[j] < this.end[i]) {
-						this.end[i] = begin[j]; // the arm sets off for its next part
-					}
-				}
-			}
+			total = out + OUTRO;
 		}
 
-		/** v0.15.8: does the right arm carry entry {@code i}? */
-		public boolean rightArm(int i) {
-			return arm[i] == ARM_RIGHT;
+		public int mask() { return mask; }
+		public boolean dome() { return dome; }
+		public boolean up() { return up; }
+		/** The first tick of the work on the boots and legs / the chest and arms / the helmet / the glass dome. */
+		public int low() { return low; }
+		public int chest() { return chest; }
+		public int head() { return head; }
+		public int domeAt() { return domeAt; }
+		/** The work is done: the gantry folds away from here ({@link #OUTRO} ticks). */
+		public int out() { return out; }
+		public int total() { return total; }
+
+		public boolean has(int rackSlot) {
+			return (mask & 1 << rackSlot) != 0;
 		}
 
-		/** v0.17.7: which arm carries entry {@code i} ({@link #ARM_RIGHT} / {@link #ARM_LEFT} / {@link #ARM_BACK}; -1 = a build). */
-		public int arm(int i) {
-			return arm[i];
-		}
-
-		/** v0.17.7: does carried entry {@code i} ride up the rear lift (the rear arm's part)? */
-		public boolean rear(int i) {
-			return arm[i] == ARM_BACK;
-		}
-
-		/** v0.15.8: the frame entry {@code i} ends -- for a carry, cut short if its arm has to set off for its next part. */
-		public int end(int i) {
-			return end[i];
-		}
-
-		/** v0.15.8: the same arm's carry that entry {@code i} cuts short (it starts from that arm's pose), or -1. */
-		public int cutFrom(int i) {
-			for (int j = 0; j < stages.length; j++) {
-				if (j != i && CARRIED[stages[j]] && arm[j] == arm[i] && end[j] == begin[i]
-						&& begin[j] + length(j) > begin[i]) {
-					return j;
-				}
-			}
-			return -1;
-		}
-
-		public int mask() {
-			return mask;
-		}
-
-		/** v0.17.7: was this plan made for a domed helmet (the glass dome is its own last part, {@link #DOME})? */
-		public boolean dome() {
-			return dome;
-		}
-
-		public int total() {
-			return total;
-		}
-
-		public int count() {
-			return stages.length;
-		}
-
-		public int stage(int i) {
-			return stages[i];
-		}
-
-		public int begin(int i) {
-			return begin[i];
-		}
-
-		public int length(int i) {
-			return CARRIED[stages[i]] ? CARRY : BUILD;
-		}
-
-		/** Index of stage {@code s} in this plan, or -1. */
-		public int indexOf(int s) {
-			for (int i = 0; i < stages.length; i++) {
-				if (stages[i] == s) {
-					return i;
-				}
-			}
-			return -1;
-		}
-
-		/** The plan entry frame {@code f} falls in, or -1 during the lead-in / outro. */
-		public int at(float f) {
-			if (stages.length == 0 || f < LEAD || f >= total - OUTRO) {
+		/** Putting on: the tick the real stack of {@code rackSlot} goes from the floor onto the body (-1: the suit has none). */
+		public int equipTick(int rackSlot) {
+			if (!up || !has(rackSlot)) {
 				return -1;
 			}
-			for (int i = stages.length - 1; i >= 0; i--) {
-				if (f >= begin[i]) {
-					return i;
-				}
-			}
-			return -1;
-		}
-
-		/** v0.15.8: the carried entry the right ({@code true}) / left arm is working at frame {@code f}, or -1. */
-		public int carrying(float f, boolean right) {
-			return carrying(f, right ? ARM_RIGHT : ARM_LEFT);
-		}
-
-		/** v0.17.7: the carried entry arm {@code a} is working at frame {@code f}, or -1. */
-		public int carrying(float f, int a) {
-			for (int i = 0; i < stages.length; i++) {
-				if (arm[i] == a && f >= begin[i] && f < end[i]) {
-					return i;
-				}
-			}
-			return -1;
-		}
-
-		/** v0.15.8: the entry of the other gauntlet / boot of entry {@code i}'s pair, or -1 (not a pair, or not in the plan). */
-		public int partner(int i) {
-			return switch (stages[i]) {
-				case R_GAUNTLET -> indexOf(L_GAUNTLET);
-				case L_GAUNTLET -> indexOf(R_GAUNTLET);
-				case R_BOOT -> indexOf(L_BOOT);
-				case L_BOOT -> indexOf(R_BOOT);
-				default -> -1;
+			return switch (rackSlot) {
+				case HEAD -> head + 1;
+				case CHEST -> chest;
+				case LEGS -> low + 2;
+				default -> low;
 			};
 		}
 
-		/**
-		 * v0.15.9: does entry {@code i}'s gauntlet / boot ride up the elevator together with its pair's other part? Only
-		 * when they go on less than one {@link #LIFT_CYCLE} apart (v0.15.9-v0.17.6 every part was 1 s apart and each rode up
-		 * alone; v0.17.7's three-arm beat has a pair ride up side by side again).
-		 */
-		public boolean ridesWithPartner(int i) {
-			int p = partner(i);
-			return p >= 0 && Math.abs(begin[p] - begin[i]) < LIFT_CYCLE;
-		}
-
-		/** v0.15.8: where entry {@code i}'s part sits across the elevator pad (blocks, + = the wearer's right). */
-		public double padX(int i) {
-			if (!ridesWithPartner(i)) {
-				return 0.0;
+		/** Taking off: the tick the stack of {@code rackSlot} goes from the body into the floor (-1: there is none). */
+		public int removeTick(int rackSlot, boolean swap) {
+			if (up || !has(rackSlot)) {
+				return -1;
 			}
-			return arm[i] == ARM_RIGHT ? PAIR_OFFSET : -PAIR_OFFSET;
+			return switch (rackSlot) {
+				case HEAD -> head + OFF_HEAD;
+				case CHEST -> chest + OFF_CHEST;
+				case LEGS -> low + OFF_LEGS;
+				default -> swap ? out - 1 : out + OUT_SUNK;
+			};
 		}
 
-		/** How far through plan entry {@code i} frame {@code f} is (0..1, clamped). */
-		public float frac(float f, int i) {
-			return clamp((f - begin[i]) / (float) length(i));
-		}
-
-		/** Frame at which carried entry {@code i}'s jaws have closed and it leaves the elevator. */
-		public int liftTick(int i) {
-			return begin[i] + Math.round(length(i) * GRIP);
-		}
-
-		/** Frame at which carried entry {@code i} reaches the body. */
-		public int fitTick(int i) {
-			return begin[i] + Math.round(length(i) * FIT);
-		}
-
-		public int letGoTick(int i) {
-			// v0.15.8: an arm that sets off for its next part lets go as it goes
-			return Math.min(begin[i] + Math.round(length(i) * LET_GO), Math.max(fitTick(i), end[i] - 1));
-		}
-
-		/** Frame at which the real stack of {@code rackSlot} goes onto the body (-1 if the suit has no such piece). */
-		public int equipTick(int rackSlot) {
-			int i = indexOf(firstStage(rackSlot));
-			return i < 0 ? -1 : fitTick(i);
-		}
-
-		/** Taking the suit off: the tick at which piece {@code rackSlot} comes off the body. */
-		public int removeTick(int rackSlot) {
-			int e = equipTick(rackSlot);
-			return e < 0 ? -1 : total - e;
-		}
-
-		/**
-		 * The frame at which a texel of stage {@code s} at build position {@code k} (0..1 along the part) is on the body:
-		 * a carried part all at its fit, a built part spread over its window. {@code Float.NaN} if the plan lacks it.
-		 */
-		public float appear(int s, float k) {
-			int i = indexOf(s);
-			if (i < 0) {
-				return Float.NaN;
-			}
-			if (CARRIED[s]) {
-				return fitTick(i);
-			}
-			return begin[i] + length(i) * (BUILD_FROM + (BUILD_TO - BUILD_FROM) * clamp(k));
+		/** The tick the faceplate shuts (on) / starts to open (off); -1 without a helmet. */
+		public int faceTick() {
+			return !has(HEAD) ? -1 : up ? head + FACE_SHUT : head;
 		}
 	}
 
-	/** Index: the rack-slot mask, + 16 for a domed helmet. */
-	private static final Plan[] PLANS = new Plan[32];
+	/** Index: the rack-slot mask, + 16 for a domed helmet, + 32 for taking off. */
+	private static final Plan[] PLANS = new Plan[64];
 
-	public static Plan plan(int mask) {
-		return plan(mask, false);
-	}
-
-	/** v0.17.7: the plan for {@code mask}; {@code dome} adds the glass dome as its own part after the faceplate. */
-	public static Plan plan(int mask, boolean dome) {
+	public static Plan plan(int mask, boolean dome, boolean up) {
 		mask &= 15;
-		int at = mask | (dome ? 16 : 0);
+		int at = mask | (dome ? 16 : 0) | (up ? 0 : 32);
 		Plan p = PLANS[at];
 		if (p == null) {
-			p = new Plan(mask, dome);
+			p = new Plan(mask, dome, up);
 			PLANS[at] = p;
 		}
 		return p;
 	}
 
-	public static Plan plan(int[] slots) {
-		return plan(maskOf(slots));
+	/** The plan for suit {@code suitId}'s pieces in {@code slots} (the Hydro's dome is a part of its own). */
+	public static Plan plan(int[] slots, String suitId, boolean up) {
+		return plan(maskOf(slots), hasDome(suitId), up);
 	}
 
-	/** v0.17.7: the plan for suit {@code suitId}'s pieces in {@code slots} (the Hydro's dome is a part of its own). */
-	public static Plan plan(int[] slots, String suitId) {
-		return plan(maskOf(slots), hasDome(suitId));
-	}
-
-	/** A whole suit (all four pieces): about 11 s (v0.15.8; it was 22 s one part after another). */
-	public static final Plan FULL = plan(15);
+	/** A whole suit going on / coming off. */
+	public static final Plan FULL = plan(15, false, true);
+	public static final Plan FULL_OFF = plan(15, false, false);
 
 	private GantryTimeline() {
 	}
 
-	/** The frame a sequence shows {@code t} ticks in: the timetable itself on, backwards off. */
-	public static float frame(boolean equip, float t, Plan plan) {
-		return equip ? t : plan.total() - t;
-	}
-
 	/**
-	 * v0.15.15, explicit user request: is the faceplate on the helmet at frame {@code f} of {@code plan}? The HUD and the
-	 * mob highlight live in the faceplate, so on a gantry they go dark the moment the arms lift it off (taking the suit
-	 * off) and come on the moment it is fitted (putting it on) -- not with the helmet. True when the plan has no helmet.
+	 * v0.15.15, explicit user request: is the faceplate on the helmet at tick {@code t}? The HUD and the mob highlight live in
+	 * the faceplate, so they come on as it shuts and go dark as it opens. True when the plan has no helmet.
 	 */
-	public static boolean faceplateOn(Plan plan, float f) {
-		float at = plan.appear(FACEPLATE, 0f);
-		return Float.isNaN(at) || f >= at;
+	public static boolean faceplateOn(Plan plan, float t) {
+		int at = plan.faceTick();
+		return at < 0 || (plan.up() ? t >= at : t < at);
 	}
 
-	// ---------------- the lead-in / outro (mirror images) ----------------
+	// ---------------- the floor, the lift, the masts ----------------
 
-	/** Frames into the lead-in, or out of the end of the outro -- whichever edge {@code f} is nearer. */
-	public static float edge(float f, Plan plan) {
-		return Math.min(f, plan.total() - f);
+	/** Ticks into the lead-in, or to go until the end -- whichever is nearer. */
+	private static float edge(float t, Plan plan) {
+		return Math.min(t, plan.total() - t);
 	}
 
-	/** Lift height above the floor top (blocks). */
-	public static float lift(float f, Plan plan) {
-		return LIFT * smooth(edge(f, plan) / LIFT_TO);
+	/** Lift height above the floor top (blocks). Taking a suit off it comes down first, so he can step out of the boots. */
+	public static float lift(float t, Plan plan) {
+		if (!plan.up() && t > plan.out()) {
+			return LIFT * (1f - smooth((t - plan.out()) / 8f));
+		}
+		return LIFT * smooth(edge(t, plan) / LIFT_TO);
 	}
 
 	/** Hatch panels: 0 shut .. 1 fully slid open. */
-	public static float hatch(float f, Plan plan) {
-		return smooth((edge(f, plan) - HATCH_FROM) / (float) (HATCH_TO - HATCH_FROM));
+	public static float hatch(float t, Plan plan) {
+		return smooth((edge(t, plan) - HATCH_FROM) / (float) (HATCH_TO - HATCH_FROM));
+	}
+
+	/** The front hatch: taking a suit off it shuts early, he steps out onto it. */
+	public static float frontHatch(float t, Plan plan) {
+		return !plan.up() && t > plan.out() ? 1f - smooth((t - plan.out()) / 8f) : hatch(t, plan);
 	}
 
 	/** Arm masts: 0 sunk in the floor .. 1 fully up. */
-	public static float rise(float f, Plan plan) {
-		return smooth((edge(f, plan) - RISE_FROM) / (float) (RISE_TO - RISE_FROM));
+	public static float rise(float t, Plan plan) {
+		return smooth((edge(t, plan) - RISE_FROM) / (float) (RISE_TO - RISE_FROM));
 	}
 
 	/** Arms: 0 folded upright .. 1 at the ready hover. */
-	public static float unfold(float f, Plan plan) {
-		return smooth((edge(f, plan) - UNFOLD_FROM) / (float) (UNFOLD_TO - UNFOLD_FROM));
+	public static float unfold(float t, Plan plan) {
+		return smooth((edge(t, plan) - UNFOLD_FROM) / (float) (UNFOLD_TO - UNFOLD_FROM));
 	}
 
-	/** The front elevator during a carry stage: 0 sunk .. 1 up at the floor (u = the stage fraction). */
-	public static float elevator(float u) {
-		if (u < SINK_FROM) {
-			return smooth(u / ELEVATOR_UP);
-		}
-		return 1f - smooth((u - SINK_FROM) / (SINK_TO - SINK_FROM));
+	/** How far forward of the lift he has stepped (blocks). */
+	public static double step(float t, Plan plan) {
+		return plan.up() || !plan.has(FEET) ? 0.0 : STEP * smooth((t - plan.out() - OUT_STEP) / (float) (OUT_STEPPED - OUT_STEP));
 	}
 
-	// ---------------- where each part is on the wearer ----------------
+	/** How far the empty boots have sunk into the pad (0..1); in a swap from under his feet, before the hand-over. */
+	public static float bootsSunk(float t, Plan plan, boolean swap) {
+		float from = swap ? plan.out() - 6 : plan.out() + OUT_SINK, to = swap ? plan.out() - 1 : plan.out() + OUT_SUNK;
+		return smooth((t - from) / (to - from));
+	}
 
-	/** The wearer's arm pose during a sequence: tilted forward / out (radians). */
-	public static final float ARM_X = -0.18f;
-	public static final float ARM_Z = 0.62f;
+	// ---------------- the parts' way between the floor and the body ----------------
 
-	/**
-	 * A point on the wearer's body for stage {@code s} at build position {@code k}, in the wearer's frame in blocks
-	 * (x: their right, y: up from the feet, z: forward is negative), on the part's front surface -- where a carried part
-	 * is gripped ({@code k} = 0.5) and where a build's leading edge is ({@code side} -1 / +1 picks the left / right
-	 * limb of a two-limb part).
-	 */
-	public static double[] partPoint(int s, float k, int side) {
-		k = clamp(k);
-		return switch (s) {
-			case TORSO_TOP -> px(0, 21, -2.6);
-			case TORSO_BOTTOM -> px(2.2 * side, 18 - 6 * k, -2.6);
-			case JACKET -> px(2.2 * side, 24 - 12 * k, -2.8);
-			case R_GAUNTLET -> arm(true, 7.5, -2.4);
-			case R_ARM -> arm(true, 5 - 7 * k, -2.4);
-			case R_SLEEVE -> arm(true, 10 - 12 * k, -2.6);
-			case L_GAUNTLET -> arm(false, 7.5, -2.4);
-			case L_ARM -> arm(false, 5 - 7 * k, -2.4);
-			case L_SLEEVE -> arm(false, 10 - 12 * k, -2.6);
-			case R_BOOT -> px(2, 2.2, -2.6);
-			case L_BOOT -> px(-2, 2.2, -2.6);
-			case THIGH_TOP -> px(0, 10, -2.6);
-			case THIGH_BOTTOM -> px(2 * side, 8 - 4 * k, -2.6);
-			case PANTS -> px(2 * side, 12 - 12 * k, -2.8);
-			case HELMET -> px(0, 28, -1);
-			case DOME -> px(0, 33, 0); // v0.17.7: gripped at the crown and lowered over the sealed helmet
-			default -> px(0, 28, -4.4); // the faceplate
+	/** What the arms and lifts carry: a leg shell, a helmet half (one a side), the chest front, the spine, the faceplate, the dome. */
+	public static final int C_LEG = 0, C_HELM = 1, C_FRONT = 2, C_BACK = 3, C_FACE = 4, C_DOME = 5;
+
+	private static final float SUNK = -2.4f;
+	/** {tick, out to its side, up, back} (blocks from its place on the body). */
+	private static final float[][][] ON = {
+			{ { 2, 0.86f, -1.7f, -0.28f }, { 8, 0.86f, -0.55f, -0.28f }, { 10, 0.86f, -0.55f, -0.28f }, { 16, 0.45f, 0.05f, -0.2f },
+					{ LEG_FIT, 0f, 0f, 0f } },
+			{ { 6, 0.8f, SUNK - 0.5f, -0.28f }, { 12, 0.8f, -1.8f, -0.28f }, { 14, 0.8f, -1.8f, -0.28f }, { 19, 0.42f, 0.02f, -0.04f },
+					{ HELM_FIT, 0f, 0f, 0f } },
+			{ { 27, 0f, SUNK, -0.84f }, { FRONT_UP, 0f, 0f, -0.84f }, { FRONT_UP + 1, 0f, 0f, -0.84f }, { FRONT_FIT, 0f, 0f, 0f } },
+			{ { 0, 0f, SUNK, 0.66f }, { 6, 0f, -1.2f, 0.66f }, { 8, 0f, -1.2f, 0.66f }, { 13, 0f, 0.04f, 0.42f }, { BACK_FIT, 0f, 0f, 0f } },
+			{ { 1, 0f, SUNK - 0.6f, 1.1f }, { 7, 0f, -2.15f, 1.1f }, { 9, 0f, -2.15f, 1.1f }, { 16, 0f, 0.45f, 1.1f }, { 22, 0f, 0.5f, 0.1f },
+					{ 26, 0f, 0f, 0f } },
+			{ { 0, 0f, SUNK - 0.6f, 0.78f }, { 5, 0f, -2.2f, 0.78f }, { 8, 0f, -2.2f, 0.78f }, { 14, 0f, 0.62f, 0.7f }, { 17, 0f, 0.5f, 0f },
+					{ DOME_FIT, 0f, 0f, 0f } } };
+	private static final float[][][] OFF = {
+			{ { OFF_LEG, 0f, 0f, 0f }, { 12, 0.45f, 0.05f, -0.2f }, { OFF_LEG_HATCH, 0.86f, -0.55f, -0.28f }, { OFF_LEGS, 0.86f, -1.7f, -0.28f } },
+			{ { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 9, 0.42f, 0.02f, -0.04f }, { OFF_HELM_HATCH, 0.8f, -1.8f, -0.28f }, { 20, 0.8f, SUNK - 0.5f, -0.28f } },
+			{ { OFF_FRONT, 0f, 0f, 0f }, { OFF_FRONT_OUT, 0f, 0f, -0.84f }, { OFF_FRONT_SUNK, 0f, SUNK, -0.84f } },
+			{ { OFF_BACK - 3, 0f, 0f, 0f }, { OFF_BACK, 0f, 0.04f, 0.42f }, { OFF_BACK_PAD, 0f, -1.2f, 0.66f }, { OFF_CHEST, 0f, SUNK, 0.66f } },
+			{ { OFF_FACE_GRIP, 0f, 0f, 0f }, { 8, 0f, 0.5f, 0.1f }, { 12, 0f, 0.45f, 1.1f }, { OFF_FACE_PAD, 0f, -2.15f, 1.1f },
+					{ OFF_HEAD, 0f, SUNK - 0.6f, 1.1f } },
+			{ { OFF_DOME_GRIP, 0f, 0f, 0f }, { 6, 0f, 0.5f, 0f }, { 8, 0f, 0.62f, 0.7f }, { OFF_DOME_PAD, 0f, -2.2f, 0.78f },
+					{ OFF_DOME_SUNK, 0f, SUNK - 0.6f, 0.78f } } };
+
+	private static int anchor(int c, Plan plan) {
+		return switch (c) {
+			case C_LEG -> plan.low();
+			case C_FRONT, C_BACK -> plan.chest();
+			case C_DOME -> plan.domeAt();
+			default -> plan.head();
 		};
 	}
 
 	/**
-	 * v0.17.7: where an arm grips carried stage {@code s}'s part, in the wearer's frame -- {@link #partPoint} (the front
-	 * surface) for the side arms, the back surface for the rear arm (between the shoulder blades, the small of the back,
-	 * the back of the head; the dome still at its crown).
+	 * Where part {@code c} is, {out to its side, up, back} in blocks from its place on the body (the wearer up on the lift); null
+	 * while it is under the floor.
 	 */
-	public static double[] gripPoint(int s, boolean back) {
-		if (!back) {
-			return partPoint(s, 0.5f, 0);
+	public static float[] carry(int c, float t, Plan plan) {
+		float[][] k = (plan.up() ? ON : OFF)[c];
+		float a = t - anchor(c, plan);
+		if (plan.up() ? a <= k[0][0] : a >= k[k.length - 1][0]) {
+			return null;
 		}
-		return switch (s) {
-			case TORSO_TOP -> px(0, 21, 2.6);
-			case THIGH_TOP -> px(0, 10, 2.6);
-			case HELMET -> px(0, 28, 4.4);
-			default -> partPoint(s, 0.5f, 0);
-		};
+		return at(k, a);
 	}
 
-	/** Model pixels (x toward the wearer's right) -> blocks. */
-	private static double[] px(double x, double y, double z) {
-		return new double[] { x / 16.0, y / 16.0, z / 16.0 };
+	private static float[] at(float[][] k, float a) {
+		if (a <= k[0][0]) {
+			return new float[] { k[0][1], k[0][2], k[0][3] };
+		}
+		for (int i = 0; i + 1 < k.length; i++) {
+			if (a < k[i + 1][0]) {
+				float u = smooth((a - k[i][0]) / (k[i + 1][0] - k[i][0]));
+				return new float[] { k[i][1] + (k[i + 1][1] - k[i][1]) * u, k[i][2] + (k[i + 1][2] - k[i][2]) * u,
+						k[i][3] + (k[i + 1][3] - k[i][3]) * u };
+			}
+		}
+		float[] l = k[k.length - 1];
+		return new float[] { l[1], l[2], l[3] };
 	}
 
-	/** A point {@code d} model pixels down the arm from the shoulder pivot, in the gantry pose. */
-	private static double[] arm(boolean right, double d, double z) {
-		double out = 5 + d * Math.sin(ARM_Z);
-		double y = 22 - d * Math.cos(ARM_Z) * Math.cos(ARM_X);
-		double fwd = z - d * Math.sin(-ARM_X);
-		return px(right ? out : -out, y, fwd);
+	/** The faceplate's swing: 0 = up over the brow, 1 = shut. */
+	public static float face(float t, Plan plan) {
+		float a = t - plan.head();
+		return plan.up() ? clamp((a - FACE_SWING) / (FACE_SHUT - FACE_SWING)) : 1f - clamp(a / OFF_FACE_UP);
 	}
 
-	/** The lowest point of carried stage {@code s}'s part above the feet (blocks) -- so it stands on the elevator pad. */
-	public static double partBottom(int s) {
-		return switch (s) {
-			case TORSO_TOP -> 18.0 / 16.0;
-			case R_GAUNTLET, L_GAUNTLET -> 0.80;
-			case R_BOOT, L_BOOT -> 0.0;
-			case THIGH_TOP -> 8.0 / 16.0;
-			default -> 24.0 / 16.0;
-		};
+	/** The arm ring: {how far along its way from the hatch to the arm (0..1), pixels down the arm from the shoulder}; null = stowed. */
+	public static float[] ring(float t, Plan plan) {
+		if (!plan.has(CHEST)) {
+			return null;
+		}
+		float a = t - plan.chest(), hand = 13.5f, shoulder = -0.5f;
+		if (plan.up()) {
+			if (a <= 15 || a >= RING_GONE) {
+				return null;
+			}
+			float way = a < RING_SHOULDER ? smooth((a - RING_GRIP) / (RING_HAND - RING_GRIP)) : 1f - smooth((a - RING_SHOULDER - 2) / (RING_GONE - RING_SHOULDER - 2));
+			return new float[] { way, a < RING_SHOULDER + 2 ? hand + (shoulder - hand) * clamp((a - RING_HAND) / (RING_SHOULDER - RING_HAND)) : shoulder };
+		}
+		if (a <= -1 || a >= OFF_RING_GONE) {
+			return null;
+		}
+		float way = a < OFF_RING_OFF ? smooth((a - OFF_RING_GRIP) / (OFF_RING_HAND - OFF_RING_GRIP)) : 1f - smooth((a - OFF_RING_OFF) / (OFF_RING_GONE - OFF_RING_OFF));
+		float d = a < OFF_RING_SHOULDER ? hand + (shoulder - hand) * smooth((a - OFF_RING_HAND) / (OFF_RING_SHOULDER - OFF_RING_HAND))
+				: shoulder + (hand - shoulder) * clamp((a - OFF_RING_SHOULDER - 1) / (OFF_RING_OFF - OFF_RING_SHOULDER - 1));
+		return new float[] { way, d };
+	}
+
+	/** The tick (from {@link Plan#chest}) the ring passes {@code d} pixels down the arm, doing its work. */
+	public static float ringAt(float d, Plan plan) {
+		float k = (13.5f - d) / 14f;
+		return plan.up() ? RING_HAND + k * (RING_SHOULDER - RING_HAND) : OFF_RING_OFF - k * (OFF_RING_OFF - OFF_RING_SHOULDER - 1);
+	}
+
+	/** A lift pad's top (blocks above the floor; -0.86 = sunk): the front one carries the chest plate, the rear one the rear arm's parts. */
+	public static double pad(boolean front, float t, Plan plan) {
+		double h = PAD_DOWN;
+		if (front) {
+			if (plan.has(CHEST)) {
+				float a = t - plan.chest();
+				float k = plan.up() ? smooth((a - 27) / (FRONT_UP - 27f)) * (1f - smooth((a - FRONT_FIT - 1) / 8f))
+						: smooth(a / 8f) * (1f - smooth((a - OFF_FRONT_OUT) / (float) (OFF_FRONT_SUNK - OFF_FRONT_OUT)));
+				h = PAD_DOWN + (FRONT_PAD_UP - PAD_DOWN) * k;
+			}
+			return h;
+		}
+		for (int c : new int[] { C_BACK, C_FACE, C_DOME }) {
+			if (!plan.has(c == C_BACK ? CHEST : HEAD) || c == C_DOME && !plan.dome()) {
+				continue;
+			}
+			float a = t - anchor(c, plan);
+			float[] w = plan.up() ? c == C_BACK ? new float[] { 0, 6, 9, 14 } : c == C_FACE ? new float[] { 1, 7, 10, 15 } : new float[] { 0, 5, 9, 14 }
+					: c == C_BACK ? new float[] { 37, 42, 44, 49 } : c == C_FACE ? new float[] { 12, 17, 19, 24 } : new float[] { 8, 12, 14, 19 };
+			h = Math.max(h, PAD_DOWN * (1f - smooth((a - w[0]) / (w[1] - w[0])) * (1f - smooth((a - w[2]) / (w[3] - w[2])))));
+		}
+		return h;
+	}
+
+	public static final double PAD_DOWN = -0.86;
+	/** The front pad's highest: at his hips, so it does not hide the chest plate its fork holds up. */
+	public static final double FRONT_PAD_UP = 0.8;
+
+	/** The front lift's two rams: how far they reach back toward him (0..1). */
+	public static float rams(float t, Plan plan) {
+		float a = t - plan.chest();
+		return plan.up() ? smooth((a - FRONT_UP - 1) / (float) (FRONT_FIT - FRONT_UP - 1)) * (1f - smooth((a - FRONT_FIT) / 4f))
+				: smooth((a - 8) / 4f) * (1f - smooth((a - OFF_FRONT) / (float) (OFF_FRONT_OUT - OFF_FRONT)));
+	}
+
+	// ---------------- the inner frame ----------------
+
+	/** How far band {@code row} of {@code rows} of the silver frame is out: the torso from the spine, then down the arms ({@code arm}). */
+	public static float frameOut(boolean arm, int row, float t, Plan plan) {
+		if (!plan.has(CHEST)) {
+			return 0f;
+		}
+		float a = t - plan.chest(), d = arm ? 4f + row * 2f : row * 1.6f;
+		return plan.up() ? smooth((a - FRAME - d) / 3f) : 1f - smooth((a - OFF_FRAME - (10f - d) * 0.8f) / 3f);
+	}
+
+	/** The chest reactor's light while the front plate is off it, 0..1.6 (over 1 = the flash as it starts). */
+	public static float reactor(float t, Plan plan) {
+		float a = t - plan.chest();
+		if (plan.up()) {
+			return a < REACTOR ? 0f : a < REACTOR + 2 ? 1.6f : Math.max(1f, 1.6f - (a - REACTOR - 2) * 0.1f);
+		}
+		return 1f - clamp((a - OFF_REACTOR) / 4f);
 	}
 
 	// ---------------- the wearer's body pose ----------------
 
-	/**
-	 * The wearer's pose at frame {@code f}, as {weight, key...} in {@link IronManSuitPoses}' key layout: arms held down
-	 * and out (clear of the arm masts at their sides), a slightly wide stance, and the head following the work. Eases in
-	 * over 10 frames and out over the last 10.
-	 */
-	public static float[] pose(float f, Plan plan) {
-		int total = plan.total();
-		float w = smooth(f / 10f) * smooth((total - f) / 10f);
-		float[] out = new float[1 + IronManSuitPoses.SIZE];
-		out[0] = w;
-		out[1 + IronManSuitPoses.RAX] = ARM_X;
-		out[1 + IronManSuitPoses.RAZ] = ARM_Z;
-		out[1 + IronManSuitPoses.LAX] = ARM_X;
-		out[1 + IronManSuitPoses.LAZ] = -ARM_Z;
-		out[1 + IronManSuitPoses.RLZ] = 0.10f;
-		out[1 + IronManSuitPoses.LLZ] = -0.10f;
-		// the head looks down at the part being worked on (chest a little, the boots most), straight ahead for the helmet
-		float head = 0.25f;
-		int i = plan.at(f);
-		if (i >= 0) {
-			head = headFor(plan.stage(i));
-			if (i + 1 < plan.count()) {
-				float u = plan.frac(f, i);
-				head += (headFor(plan.stage(i + 1)) - head) * smooth((u - 0.8f) / 0.2f);
-			}
-		} else if (f >= total - OUTRO) {
-			head = -0.05f;
+	/** The wearer's resting arm pose during a sequence: tilted forward / out (radians). */
+	public static final float ARM_X = -0.18f;
+	public static final float ARM_Z = 0.62f;
+	/** Held out for the rings: level, this far round from straight ahead. */
+	public static final float OUT_X = -1.5f;
+	public static final float OUT_Y = 0.8f;
+
+	/** How far (0..1) his arms are held out for the rings. */
+	public static float armsOut(float t, Plan plan) {
+		if (!plan.has(CHEST)) {
+			return 0f;
 		}
-		out[1 + IronManSuitPoses.HX] = head;
-		// a glance at the arm being built
-		if (i >= 0) {
-			int s = plan.stage(i);
-			if (s >= R_GAUNTLET && s <= R_SLEEVE) {
-				out[1 + IronManSuitPoses.HY] = 0.35f;
-			} else if (s >= L_GAUNTLET && s <= L_SLEEVE) {
-				out[1 + IronManSuitPoses.HY] = -0.35f;
-			}
-		}
-		return out;
+		float a = t - plan.chest();
+		return plan.up() ? smooth((a - 18) / 8f) * (1f - smooth((a - RING_SHOULDER - 3) / 8f))
+				: smooth(a / 9f) * (1f - smooth((a - OFF_RING_OFF - 1) / 7f));
 	}
 
-	private static float headFor(int s) {
-		return switch (s) {
-			case TORSO_TOP, TORSO_BOTTOM, JACKET -> 0.35f;
-			case R_GAUNTLET, R_ARM, R_SLEEVE, L_GAUNTLET, L_ARM, L_SLEEVE -> 0.30f;
-			case R_BOOT, L_BOOT, PANTS -> 0.55f;
-			case THIGH_TOP, THIGH_BOTTOM -> 0.45f;
-			default -> -0.05f;
-		};
+	/** A point {@code d} model pixels down the arm held out {@code round} from straight ahead ({@link #OUT_Y}), from the shoulder, in the wearer's frame (blocks; y from the feet). */
+	public static double[] armPoint(boolean right, double d, double round) {
+		double c = Math.sin(-OUT_X), x = 5 + d * c * Math.sin(round), y = 22 - d * Math.cos(OUT_X), z = -d * c * Math.cos(round);
+		return new double[] { (right ? x : -x) / 16.0, y / 16.0, z / 16.0 };
+	}
+
+	/** The wearer's pose at tick {@code t}, as {weight, key...} in {@link IronManSuitPoses}' key layout. */
+	public static float[] pose(float t, Plan plan) {
+		return pose(t, plan, OUT_Y);
+	}
+
+	/** The same with his arms held out {@code round} from straight ahead (his own view brings them nearer together). */
+	public static float[] pose(float t, Plan plan, float round) {
+		int total = plan.total();
+		// taking a suit off he is his own man again as he steps out
+		float w = smooth(t / 10f) * (plan.up() ? smooth((total - t) / 10f) : 1f - smooth((t - plan.out()) / 9f));
+		float[] out = new float[1 + IronManSuitPoses.SIZE];
+		out[0] = w;
+		float a = armsOut(t, plan);
+		out[1 + IronManSuitPoses.RAX] = ARM_X + (OUT_X - ARM_X) * a;
+		out[1 + IronManSuitPoses.LAX] = out[1 + IronManSuitPoses.RAX];
+		out[1 + IronManSuitPoses.RAY] = round * a;
+		out[1 + IronManSuitPoses.LAY] = -round * a;
+		out[1 + IronManSuitPoses.RAZ] = ARM_Z * (1f - a);
+		out[1 + IronManSuitPoses.LAZ] = -ARM_Z * (1f - a);
+		out[1 + IronManSuitPoses.RLZ] = 0.03f;
+		out[1 + IronManSuitPoses.LLZ] = -0.03f;
+		// the head follows the work: down at the boots, along one arm, straight ahead for the helmet
+		boolean lows = plan.has(LEGS) || plan.has(FEET);
+		float down = !lows ? 0f : plan.up() ? smooth((t - plan.low() + 6) / 8f) * (1f - smooth((t - plan.low() - 22) / 10f))
+				: smooth((t - plan.low()) / 8f) * (1f - smooth((t - plan.out()) / 8f));
+		float glance = !plan.has(CHEST) ? 0f : plan.up() ? smooth((t - plan.chest() - 28) / 5f) * (1f - smooth((t - plan.chest() - 40) / 6f))
+				: smooth((t - plan.chest() - 16) / 5f) * (1f - smooth((t - plan.chest() - 27) / 6f));
+		out[1 + IronManSuitPoses.HX] = 0.05f + 0.5f * down + 0.15f * glance;
+		out[1 + IronManSuitPoses.HY] = 0.4f * glance;
+		return out;
 	}
 
 	public static float smooth(float x) {
