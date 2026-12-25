@@ -139,6 +139,7 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.IronManComicState.clearSessionState();
 		com.projecthero.mod.ironman.ability.era1.IronManArmoury.clearSessionState(); // v0.17.7 unified Iron Man kit (UUID map: charge, vent, shield, tap)
 		com.projecthero.mod.ironman.ability.era1.EraThreeSentinel.clearSessionState(); // v0.18.11 Era III: charge, leap, challenge, the C hold (ids only)
+		com.projecthero.mod.ironman.suit.EmergencyExit.clearSessionState(); // v0.18.11: suits about to throw their wearer out
 		com.projecthero.mod.ironman.entity.SentryLend.clearSessionState(); // v0.18.11: suits lent to squad mates (entities)
 		com.projecthero.mod.ironman.entity.SentryCatch.clearSessionState(); // v0.18.11: catches waiting for their boots (ids only)
 		com.projecthero.mod.ironman.suit.EraThreeCall.clearSessionState(); // v0.18.11 Era III: C calls under way (ids only)

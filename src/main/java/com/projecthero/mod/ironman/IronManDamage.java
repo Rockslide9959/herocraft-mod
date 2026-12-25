@@ -62,6 +62,7 @@ public final class IronManDamage {
 			IronManIntegrity.forget(id);
 			HulkbusterShield.forget(id); // v0.16.7 (user)
 			com.projecthero.mod.ironman.ability.era1.EraOneEject.forget(id); // v0.16.7
+			com.projecthero.mod.ironman.suit.EmergencyExit.forget(id); // v0.18.11
 		});
 	}
 
@@ -194,6 +195,7 @@ public final class IronManDamage {
 				.translatable("message.projecthero.ironman.integrity_failed")
 				.withStyle(net.minecraft.ChatFormatting.RED), true);
 		com.projecthero.mod.ironman.IronManSuitTicker.onDisabled(player, suit);
+		com.projecthero.mod.ironman.suit.EmergencyExit.broke(player, suit); // v0.18.11: it throws them out
 	}
 
 	/**

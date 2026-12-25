@@ -139,7 +139,8 @@ public final class JarvisDialogue {
 		boolean crude = "mark_1".equals(suitId);
 		// strict priority: the first edge that may speak wins this evaluation
 		if (suit == null) {
-			if (wasAny && !anyWorn) {
+			boolean blownOut = prevSuit != null && IronManEnergy.integrity(player, prevSuit) <= 0f; // v0.18.11: nothing was stored, it threw them out
+			if (wasAny && !anyWorn && !blownOut) {
 				attempt(player, cur, Line.STORED, "mark_1".equals(prevSuit), now);
 			}
 			return;

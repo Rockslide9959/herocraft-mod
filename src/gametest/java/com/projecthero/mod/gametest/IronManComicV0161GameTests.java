@@ -191,8 +191,7 @@ public class IronManComicV0161GameTests implements FabricGameTest {
 		com.projecthero.mod.ironman.IronManFlight.setFlying(p, true);
 		IronManSuitTicker.tick(p);
 		h.assertFalse(com.projecthero.mod.ironman.IronManFlight.isFlying(p), "no flight");
-		MobEffectInstance slow = p.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-		h.assertTrue(slow != null && slow.getAmplifier() >= 3, "heavy Slowness");
+		h.assertFalse(p.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) || p.hasEffect(MobEffects.WEAKNESS), "v0.18.11: no dead weight, it comes off (IronManEmergencyExitGameTests)");
 		// v0.17.7 (user-approved moveset): the worn Hulkbuster has no whole-suit pod key any more -- a disabled Hulkbuster is a wreck,
 		// repaired by its pod from the Sentry (IronManHulkbusterVeronicaGameTests.thePodRepairsAWreckedSentry); nothing fires disabled
 		wear(p, "mark_8");

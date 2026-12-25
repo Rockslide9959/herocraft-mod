@@ -95,8 +95,8 @@ public final class IronManSuitUpManager {
 			return false;
 		}
 		// v0.16.7 (user): an Era I suit goes on only in a Stark Gantry (its arms fit it with receivePart directly)
-		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId)) {
-			return false;
+		if (com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId) || EmergencyExit.refuses(player, suitId)) {
+			return false; // v0.18.11: nor a suit at 0 integrity
 		}
 		// You can wear a suit you have developed OR simply have all four pieces of (creative, a gift, a Hall of Armor
 		// you inherited) -- physically having the armour is authorisation enough.
@@ -159,7 +159,7 @@ public final class IronManSuitUpManager {
 		IronManSuit suit = IronManSuits.byId(suitId);
 		// the Hulkbuster keeps its own suit-up (user: leave it untouched)
 		if (suit == null || !TonyStark.hasPower(player) || inTransition(player) || com.projecthero.mod.ironman.HulkbusterParts.SUIT_ID.equals(suitId)
-				|| com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId)) {
+				|| com.projecthero.mod.ironman.ability.era1.EraOneGantry.refuses(player, suitId) || EmergencyExit.refuses(player, suitId)) {
 			return false;
 		}
 		if (!TonyStark.hasBuilt(player, suitId) && TonyStark.techLevel(player) < suit.techLevel() && !hasAllFourPieces(player, suitId)) {

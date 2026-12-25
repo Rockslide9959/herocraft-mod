@@ -448,6 +448,9 @@ public final class EraOneAttache {
 		if (UNFOLDING.containsKey(player.getUUID()) || IronManSuitUpManager.inTransition(player)) {
 			return false;
 		}
+		if (com.projecthero.mod.ironman.suit.EmergencyExit.refuses(player, suitId, reference(c))) {
+			return false; // v0.18.11
+		}
 		NonNullList<ItemStack> slots = SuitcaseContents.read(c);
 		int mask = 0;
 		for (int bit = 0; bit < 4; bit++) {

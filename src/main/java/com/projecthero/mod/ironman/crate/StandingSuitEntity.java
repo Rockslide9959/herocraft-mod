@@ -444,6 +444,10 @@ public class StandingSuitEntity extends Entity {
 			tell(p, "message.projecthero.gantry.already_suited", ChatFormatting.GOLD);
 			return false;
 		}
+		if (integrity() <= 0f) { // v0.18.11: it would only throw them out again
+			tell(p, "message.projecthero.ironman.broken.iron", ChatFormatting.RED);
+			return false;
+		}
 		if (!p.startRiding(this, true)) {
 			return false;
 		}

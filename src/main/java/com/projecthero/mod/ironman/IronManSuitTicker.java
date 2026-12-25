@@ -167,10 +167,10 @@ public final class IronManSuitTicker {
 		if (depleted) {
 			// Suit is powered down: no active abilities run, targeting drops. Physical armour only.
 			shutDownAllSystems(player, s, suit);
-			tickIntegrityFailure(player, suitId, integrityFailed);
+			tickIntegrityFailure(player, suit, integrityFailed);
 			return;
 		}
-		tickIntegrityFailure(player, suitId, false);
+		tickIntegrityFailure(player, suit, false);
 		com.projecthero.mod.ironman.ability.IronManComicState.tick(player, suit); // v0.16.1: the comic kit's running moves
 
 		if (s.unibeamUntil != 0L) {
@@ -227,9 +227,13 @@ public final class IronManSuitTicker {
 	 * are gone too -- the wearer is slowed and weakened for as long as it stays at zero. Refreshed every
 	 * tick (rather than applied once) so it disappears on its own the instant integrity is repaired or
 	 * the suit comes off, without ever needing to touch an unrelated Slowness/Weakness the player picked
-	 * up from something else.
+	 * up from something else. v0.18.11: only for a part-worn Hulkbuster; every other suit throws its wearer out.
 	 */
-	private static void tickIntegrityFailure(ServerPlayer player, String suitId, boolean failed) {
+	private static void tickIntegrityFailure(ServerPlayer player, IronManSuit suit, boolean failed) {
+		if (!suit.hulkbuster()) {
+			com.projecthero.mod.ironman.suit.EmergencyExit.tick(player, suit, failed); // v0.18.11: nobody wears a dead suit any more
+			return;
+		}
 		if (!failed) {
 			return;
 		}

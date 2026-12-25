@@ -54,7 +54,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static final ArmorItem.Type[] TYPES = { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS };
 	private static float lockPitch = 0f;
 	private static String suit = "mark_11";
-	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly;
+	private static boolean createdWorld, pickerOnly, extras, sentryOnly, ordersOnly, cOnly, stepsOnly, catchOnly, lendOnly, exitOnly;
 	private static int waitTicks, inWorldTicks;
 	private static BlockPos base;
 	private static File out, rec;
@@ -76,6 +76,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			extras = lines.length > 2 && lines[2].trim().equals("extras");
 			stepsOnly = lines.length > 2 && lines[2].trim().equals("steps");
 			catchOnly = lines.length > 2 && lines[2].trim().equals("catch");
+			exitOnly = lines.length > 2 && lines[2].trim().equals("exit");
 			lendOnly = lines.length > 2 && lines[2].trim().equals("lend");
 			cOnly = lines.length > 2 && lines[2].trim().equals("ckey");
 			ordersOnly = lines.length > 2 && lines[2].trim().equals("orders");
@@ -1002,6 +1003,64 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 
 	private static ServerPlayer mock;
 
+	/** v0.18.11 emergency exit: a real hit takes the last integrity -- from the side, from the front, first person, and out of the air. */
+	private static void planExit(Minecraft mc) {
+		locked = false;
+		String[] names = { "side", "front", "first_person", "in_flight" };
+		for (int i = 0; i < names.length; i++) {
+			int k = i, t = 10 + i * 190;
+			at(t, () -> {
+				mc.options.setCameraType(k == 2 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+				follow = null;
+				if (k != 2) {
+					cam(k == 0 ? b(5.2, 1.7, 1.2) : k == 1 ? b(1.6, 1.8, -4.4) : b(9, 5, 2), k == 3 ? b(0, 4.5, 1) : b(0, 0.9, 0.8));
+				}
+				server(mc, p -> {
+					for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+						if (!(e instanceof ServerPlayer)) {
+							e.discard();
+						}
+					}
+					p.getInventory().clearContent();
+					p.setGameMode(GameType.SURVIVAL);
+					p.setHealth(20f);
+					wear(p);
+					Vec3 o = b(0, k == 3 ? 7 : 0, 0);
+					p.connection.teleport(o.x, o.y, o.z, 180f, 0f);
+					IronManEnergy.setIntegrity(p, suit, 4f);
+				});
+			});
+			at(t + 6, () -> {
+				if (k == 3) {
+					server(mc, p -> com.projecthero.mod.ironman.IronManFlight.setFlying(p, true));
+				}
+			});
+			at(t + 24, () -> record(names[k], 1000));
+			at(t + 40, () -> {
+				log(mc, names[k] + " before the hit");
+				server(mc, p -> {
+					p.invulnerableTime = 0;
+					p.hurt(p.damageSources().generic(), 14f);
+				});
+			});
+			at(t + 100, () -> log(mc, names[k] + " after"));
+			if (k == 0) { // iron gets it standing again
+				at(t + 110, () -> server(mc, p -> {
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof IronManSentryEntity s) {
+							System.out.println("[HARNESS] iron " + s.ironRepair(p, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
+						}
+					}
+				}));
+			}
+			at(t + 170, () -> rec = null);
+		}
+		at(10 + names.length * 190, () -> {
+			System.out.println("[HARNESS] done");
+			mc.stop();
+		});
+	}
+
 	/** A second player: a real player-list entry over an embedded channel (they stand where they are put). */
 	private static ServerPlayer mockPlayer(MinecraftServer srv, ServerLevel level) {
 		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "SquadMate"), false);
@@ -1464,6 +1523,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		int s = t - 120;
 		if (s == 0) {
+			if (exitOnly) {
+				planExit(mc);
+				return;
+			}
 			if (lendOnly) {
 				planLend(mc);
 				return;

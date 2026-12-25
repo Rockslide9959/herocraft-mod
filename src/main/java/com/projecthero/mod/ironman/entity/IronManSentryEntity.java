@@ -157,6 +157,9 @@ public class IronManSentryEntity extends Entity {
 	public static final int STEP_CATCH = 8;
 	/** v0.18.11: shut round a squad mate, who moves about freely in it; drawn on them, not here. */
 	public static final int STEP_LENT = 9;
+	/** v0.18.11: just blown open by a suit that broke ({@link #wreck}): the front plates go in order, three times as fast. Nobody is held. */
+	public static final int STEP_BLOWN = 10;
+	private static final int BLOWN_TICKS = 16;
 
 	/**
 	 * v0.16.7 (user) Hulkbuster fixes: a wrecked Hulkbuster (its integrity ran out while worn and it threw its pilot out,
@@ -1152,7 +1155,7 @@ public class IronManSentryEntity extends Entity {
 
 	private void setStepper(ServerPlayer p, int kind) {
 		getEntityData().set(STEPPER, p == null || kind == STEP_NONE ? -1 : p.getId());
-		getEntityData().set(STEP_KIND, (byte) (p == null ? STEP_NONE : kind));
+		getEntityData().set(STEP_KIND, (byte) (p == null && kind != STEP_BLOWN ? STEP_NONE : kind));
 	}
 
 	private void endAuto() {
@@ -1173,12 +1176,40 @@ public class IronManSentryEntity extends Entity {
 		if (!(player instanceof ServerPlayer sp)) {
 			return InteractionResult.PASS;
 		}
+		ItemStack held = sp.getItemInHand(hand);
+		if ((held.is(net.minecraft.world.item.Items.IRON_INGOT) || held.is(net.minecraft.world.item.Items.IRON_BLOCK)) && ironRepair(sp, held)) {
+			return InteractionResult.SUCCESS;
+		}
 		if (!isOwner(sp)) {
 			sp.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.not_yours")
 					.withStyle(ChatFormatting.RED), true);
 			return InteractionResult.CONSUME;
 		}
 		return use(sp, sp.isShiftKeyDown()) ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+	}
+
+	/** v0.18.11: a Sentry Mode suit at 0 integrity -- it can't be put on, called or sent until it is repaired. */
+	public boolean broken() {
+		return modeSentry() && !hulkbuster() && integrity() <= 0f;
+	}
+
+	/** v0.18.11: iron onto a broken Sentry Mode suit (owner or a squad mate), at the standing suit's rates. The rest is a Suit Platform's job. */
+	public boolean ironRepair(ServerPlayer p, ItemStack iron) {
+		ServerPlayer owner = level() instanceof ServerLevel sl ? owner(sl) : null;
+		if (!broken() || phase != PHASE_IDLE || !isOwner(p) && (owner == null || !com.projecthero.mod.squad.Squads.areAllies(owner, p))) {
+			return false;
+		}
+		float max = IronManEnergy.maxIntegrity(suitId());
+		setIntegrity(Math.min(max, iron.is(net.minecraft.world.item.Items.IRON_BLOCK) ? com.projecthero.mod.ironman.crate.StandingSuitEntity.BLOCK_REPAIR
+				: com.projecthero.mod.ironman.crate.StandingSuitEntity.INGOT_REPAIR));
+		if (!p.getAbilities().instabuild) {
+			iron.shrink(1);
+		}
+		((ServerLevel) level()).sendParticles(ParticleTypes.CRIT, getX(), getY() + 1.0, getZ(), 14, 0.3, 0.5, 0.3, 0.2);
+		level().playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.6f, 1.2f);
+		p.displayClientMessage(Component.translatable("message.projecthero.ironman.standing_suit.repaired", Math.round(integrity()), Math.round(max),
+				Math.round(100f * integrity() / Math.max(1f, max))).withStyle(ChatFormatting.AQUA), true);
+		return true;
 	}
 
 	/**
@@ -1193,6 +1224,18 @@ public class IronManSentryEntity extends Entity {
 		if (hulkbuster() && sneak && (wreckUntil > 0L || integrity() <= 0f)) {
 			// v0.17.7 (user): Shift + right-click an emptied Hulkbuster -- all 3 pod charges for 15% and up to 3 pieces, working again
 			return fieldRepair(owner);
+		}
+		if (broken()) { // v0.18.11: iron gets it going again; sneak + right-click takes it apart for a Suit Platform or a Gantry
+			if (sneak) {
+				for (ItemStack piece : packIntoCrate()) {
+					IronManSuitUpManager.giveBack(owner, piece);
+				}
+				IronManSounds.play(owner, IronManSounds.RELEASE, 0.8f, 0.8f);
+				com.projecthero.mod.ironman.suit.EmergencyExit.say(owner, "packed");
+				return true;
+			}
+			com.projecthero.mod.ironman.suit.EmergencyExit.say(owner, "iron");
+			return false;
 		}
 		if (wreckUntil > 0L) { // v0.16.7 (user): a wrecked Hulkbuster is down until it reboots
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_wreck.rebooting",
@@ -1282,7 +1325,7 @@ public class IronManSentryEntity extends Entity {
 			getEntityData().set(FIRING, false);
 		}
 		ServerPlayer owner = owner(level);
-		if (wreckUntil > 0L) {
+		if (wrecked()) {
 			tickWreck(level, owner);
 		}
 		switch (phase) {
@@ -1619,7 +1662,10 @@ public class IronManSentryEntity extends Entity {
 	public static IronManSentryEntity wreck(ServerPlayer player) {
 		String suitId = IronManArmor.wornSuitId(player);
 		IronManSuit suit = suitId == null ? null : IronManSuits.byId(suitId);
-		if (suit == null || !suit.hulkbuster() || !IronManArmor.wearingFullSuit(player, suitId)) {
+		// v0.18.11: every Sentry Mode suit leaves a wreck, not just the Hulkbuster (EmergencyExit throws its wearer clear)
+		boolean hb = suit != null && suit.hulkbuster();
+		if (suit == null || !hb && !com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suitId)
+				|| !IronManArmor.wearingFullSuit(player, suitId)) {
 			return null;
 		}
 		ServerLevel level = player.serverLevel();
@@ -1648,12 +1694,21 @@ public class IronManSentryEntity extends Entity {
 		s.setYHeadRot(yaw);
 		s.setDeltaMovement(player.getDeltaMovement().multiply(0.3, 0.5, 0.3));
 		s.setOpen(true);
-		s.wreckUntil = level.getGameTime() + WRECK_COOLDOWN_TICKS;
 		s.getEntityData().set(WRECKED, true);
+		if (hb) {
+			s.wreckUntil = level.getGameTime() + WRECK_COOLDOWN_TICKS;
+		} else {
+			s.reactor = energy;
+			s.setStepper(null, STEP_BLOWN);
+		}
 		level.addFreshEntity(s);
 		IronManEnergy.setIntegrity(player, suitId, 0f);
 		TonyStark.setActiveSuit(player, "");
 		player.inventoryMenu.broadcastChanges();
+		if (!hb) {
+			s.recordPosition(level);
+			return s;
+		}
 		// thrown out of the back
 		Vec3 back = s.forward().scale(-1.0);
 		var dims = player.getDimensions(net.minecraft.world.entity.Pose.STANDING);
@@ -1683,13 +1738,34 @@ public class IronManSentryEntity extends Entity {
 	/** The wreck smokes and sparks until it reboots. */
 	private void tickWreck(ServerLevel level, ServerPlayer owner) {
 		Vec3 back = forward().scale(-0.35);
-		if (tickCount % 3 == 0) {
+		if (tickCount % (hulkbuster() ? 3 : 9) == 0) { // v0.18.11: a smaller suit, a thinner smoke -- it has to be seen kneeling there
 			level.sendParticles(ParticleTypes.LARGE_SMOKE, getX() + back.x, getY() + 1.7, getZ() + back.z, 1, 0.2, 0.2, 0.2, 0.01);
-			level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1.2, getZ(), 2, 0.4, 0.5, 0.4, 0.01);
+			level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1.2, getZ(), hulkbuster() ? 2 : 1, 0.4, 0.5, 0.4, 0.01);
 		}
 		if (random.nextInt(14) == 0) {
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.0 + random.nextDouble(), getZ(), 8, 0.4, 0.3, 0.4, 0.2);
 			level.playSound(null, getX(), getY() + 1.2, getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.NEUTRAL, 0.2f, 1.8f);
+		}
+		if (!hulkbuster()) {
+			if (stepKind() == STEP_BLOWN) {
+				if (tickCount <= 8 && tickCount % 2 == 0) { // plate after plate
+					Vec3 front = position().add(forward().scale(0.4));
+					level.sendParticles(ParticleTypes.CRIT, front.x, front.y + 0.5 + tickCount * 0.17, front.z, 8, 0.25, 0.1, 0.25, 0.4);
+					level.playSound(null, getX(), getY(), getZ(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.9f, 0.7f + tickCount * 0.08f);
+				}
+				if (tickCount == 9) { // down on its knees
+					level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 0.6f);
+				}
+				if (tickCount > BLOWN_TICKS) {
+					setStepper(null, STEP_NONE);
+				}
+			}
+			if (integrity() > 0f) { // repaired: shut and up again
+				getEntityData().set(WRECKED, false);
+				setOpen(false);
+				IronManSounds.play(this, IronManSounds.POWER_UP, 0.8f, 1.0f);
+			}
+			return;
 		}
 		if (level.getGameTime() >= wreckUntil) {
 			wreckUntil = 0L;
@@ -2010,7 +2086,7 @@ public class IronManSentryEntity extends Entity {
 	public boolean canWrap(ServerPlayer p) {
 		// v0.16.7 (user): a Hulkbuster closes round another worn suit too (it is kept as the inner suit, HulkbusterInnerSuit)
 		boolean free = hulkbuster() ? !com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(p) : !IronManArmor.wearingAnyIronMan(p);
-		return p != null && p.isAlive() && p.level() == level() && TonyStark.hasPower(p)
+		return p != null && p.isAlive() && p.level() == level() && TonyStark.hasPower(p) && !broken()
 				&& free && !IronManSuitUpManager.inTransition(p);
 	}
 
@@ -4064,8 +4140,9 @@ public class IronManSentryEntity extends Entity {
 			plateOpening = open;
 			plateClock = 100;
 			// first seen standing open: already open; first seen stepping its owner out: opens from shut
-			java.util.Arrays.fill(plate, open && stepKind() != STEP_WRAP ? 1f : 0f);
-			if (open && stepKind() == STEP_WRAP) {
+			boolean fresh = stepKind() == STEP_WRAP || stepKind() == STEP_BLOWN;
+			java.util.Arrays.fill(plate, open && !fresh ? 1f : 0f);
+			if (open && fresh) {
 				plateClock = 0;
 			}
 		}
@@ -4074,7 +4151,7 @@ public class IronManSentryEntity extends Entity {
 			plateClock = 0;
 		}
 		System.arraycopy(plate, 0, plateO, 0, plate.length);
-		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
+		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : stepKind() == STEP_BLOWN ? 3 : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
 			for (int i = 0; i < plate.length; i++) {
 				plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
 			}
@@ -4208,7 +4285,20 @@ public class IronManSentryEntity extends Entity {
 		}
 		recoil *= 0.72f;
 		float breath = Mth.sin(t * 0.09f);
-		if (!powered()) {
+		if (wrecked() && !hulkbuster()) {
+			// v0.18.11: thrown open, then down on its knees with its arms hanging and its head on its chest
+			boolean down = stepKind() != STEP_BLOWN || tickCount > 5;
+			w[P_HEAD_X] = down ? 38f : -20f;
+			w[P_RARM_X] = down ? -14f : -50f;
+			w[P_LARM_X] = down ? -8f : -50f;
+			w[P_RARM_Z] = down ? 10f : 34f;
+			w[P_LARM_Z] = down ? -10f : -34f;
+			w[P_RLEG_X] = down ? 82f : 0f;
+			w[P_LLEG_X] = down ? 82f : 0f;
+			w[P_LEAN] = down ? 10f : -8f;
+			w[P_BOB] = down ? -0.6f : 0f;
+			flourish = 0;
+		} else if (!powered()) {
 			// slumped: head down, arms hanging forward, a forward stoop
 			w[P_HEAD_X] = 30f;
 			w[P_RARM_X] = 16f;
@@ -4378,7 +4468,7 @@ public class IronManSentryEntity extends Entity {
 		returning = post != null && tag.getBoolean("Returning");
 		int wreckLeft = tag.getInt("WreckTicks"); // v0.16.7 (user)
 		wreckUntil = wreckLeft > 0 ? level().getGameTime() + wreckLeft : 0L;
-		getEntityData().set(WRECKED, wreckLeft > 0);
+		getEntityData().set(WRECKED, wreckLeft > 0 || tag.getBoolean("Wrecked"));
 		lightPos = tag.contains("Light") ? BlockPos.of(tag.getLong("Light")) : null;
 		setPhase(PHASE_IDLE);
 		if (tag.contains("HomeDock")) {
@@ -4417,6 +4507,9 @@ public class IronManSentryEntity extends Entity {
 			tag.putDouble("PostX", post.x);
 			tag.putDouble("PostY", post.y);
 			tag.putDouble("PostZ", post.z);
+		}
+		if (wrecked() && !hulkbuster()) {
+			tag.putBoolean("Wrecked", true); // v0.18.11
 		}
 		if (wreckUntil > 0L) {
 			tag.putInt("WreckTicks", Math.max(1, wreckTicksLeft())); // v0.16.7 (user)

@@ -1491,7 +1491,7 @@ public class HeroPackGameTests implements FabricGameTest {
 	// future refactor takes.
 
 	@GameTest(template = EMPTY_STRUCTURE)
-	public void integrityFailureAppliesSlownessAndWeakness(GameTestHelper helper) {
+	public void integrityFailureIsNoDeadWeight(GameTestHelper helper) {
 		ServerPlayer player = survivalMockPlayer(helper);
 		com.projecthero.mod.ironman.TonyStark.grant(player);
 		giveFullSuit(player, "mark_iii");
@@ -1500,10 +1500,11 @@ public class HeroPackGameTests implements FabricGameTest {
 
 		com.projecthero.mod.ironman.IronManSuitTicker.tick(player);
 
-		helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN),
-				"a suit with failed integrity should slow its wearer");
-		helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS),
-				"a suit with failed integrity should weaken its wearer");
+		// v0.18.11: it throws them out instead (IronManEmergencyExitGameTests)
+		helper.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN),
+				"a suit with failed integrity no longer slows its wearer");
+		helper.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS),
+				"nor weakens them");
 		helper.succeed();
 	}
 

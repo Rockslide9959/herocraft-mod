@@ -5319,3 +5319,19 @@ that is over 96 blocks off). The same click again calls it back; the friend hold
 - Friend logs out, dies or changes dimension: the suit closes and flies back. Owner gone: it lets them out. Not saved mid-loan: a reload finds a
   standing sentry with all four pieces.
 - A real right-click reaches `UseEntityCallback` twice (with and without a hit point); only the second counts.
+
+### Emergency exit (v0.18.11)
+
+`suit/EmergencyExit`. A worn suit whose integrity runs out no longer stays on as dead weight (Slowness IV + Weakness II are gone, except on a
+part-worn Hulkbuster, which keeps its own wreck rules). `IronManDamage.onIntegrityFailed` marks it, the next suit tick throws the wearer out
+(`EraOneEject.launch`: backwards and up, fall-safe until they land). The hit that broke it lands as usual, so it saves nobody; a dead wearer keeps
+the suit on and drops it like any armour.
+
+- Sentry Mode suits (`MODE_SENTRY_SUITS`): `IronManSentryEntity.wreck` leaves the four stacks in a sentry at 0 integrity, `WRECKED`, front blown
+  open in plate order at triple speed (`STEP_BLOWN`), on its knees, sparking. Iron on it (owner or squad mate) gives 100 / 900 integrity and stands
+  it up; that works only at 0, the rest is a Suit Platform's job. Sneak + right-click packs the pieces.
+- Older suits: `EraOneEject.ejectSuit` (attache case, Suit Crate or standing suit).
+- No room, lava below, or nothing solid within 48 blocks below, or only part of a suit on: into the pack.
+- A suit at 0 is refused everywhere it could go on (sentry, standing suit, attache case, C from the pack). If one gets on another way it comes off
+  into the pack after 30 ticks; a Gantry floor repairs it before that.
+- Protocol Phoenix has been retired since v0.17.7, and a Totem simply works first: the wearer lives and is then thrown out.
