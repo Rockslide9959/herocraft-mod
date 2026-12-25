@@ -129,6 +129,10 @@ public final class IronManComicText {
 			// v0.16.7 (user) Era II: Shift+C (hold) folds the suit into its portable form instead of the eject
 			out.add(Component.translatable(suit.eraOne() ? "screen.projecthero.ironman_comic.move_line_c"
 					: "screen.projecthero.ironman_comic.move_line_c_fold", key, move(c.tap())));
+			IronManComicKit.Move sneakC = com.projecthero.mod.ironman.ability.IronManSneakC.move(suit.id()); // v0.18.11 (user)
+			if (sneakC != null) {
+				out.add(Component.translatable("screen.projecthero.ironman_comic.move_line_sneak_c", key, move(sneakC)));
+			}
 		}
 		return out;
 	}
