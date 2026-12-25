@@ -563,5 +563,7 @@ if (!ONLY) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify(report));
+// v0.18.11: no helmet crown hanging loose over the head
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'v01811', 'lay_crown.js')], { stdio: 'inherit' });
 // v0.17.7: the item icons follow the textures (cut from them, im_suit_icons.js)
 require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'im_suit_icons.js'), ...(ONLY ? ['--only', [...ONLY].join(',')] : [])], { stdio: 'inherit' });
