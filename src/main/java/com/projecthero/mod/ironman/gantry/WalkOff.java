@@ -26,9 +26,9 @@ public final class WalkOff {
 	public static final int STRIP = LAST - StarkGantry.HALF;
 
 	/** A stage's own clock: the jaws have hold, the part is loose, it is under the floor, the tile is shut. */
-	public static final int GRIP = 5, FREE = 8, DOWN = 17, END = 23;
+	public static final int GRIP = 6, FREE = 10, DOWN = 20, END = 28;
 	/** The fewest ticks between one stage and the next. */
-	public static final int GAP = 7;
+	public static final int GAP = 8;
 	/** The boots: clamped to the pad and opened over this many ticks (he may step out then); how long they take to sink; the end. */
 	public static final int BOOTS_LOOSE = 8, SINK = 9, BOOTS_END = 16;
 
@@ -154,12 +154,12 @@ public final class WalkOff {
 
 	/** How far (0..1) the arms of stage {@code s} are up out of the floor. */
 	public static float rise(float a) {
-		return GantryTimeline.smooth(a / 4f) * (1f - GantryTimeline.smooth((a - DOWN + 1) / 5f));
+		return GantryTimeline.smooth((a - 1f) / 4f) * (1f - GantryTimeline.smooth((a - DOWN + 1) / 4f));
 	}
 
-	/** How far (0..1) the panels over the tile of a stage are open. */
+	/** The panel over the tile of a stage: 0 shut .. 1 standing beside it ({@link GantryTimeline#slab}). */
 	public static float hatch(float a) {
-		return a < 0 ? 0f : GantryTimeline.smooth((a + 0.5f) / 2f) * (1f - GantryTimeline.smooth((a - END + 5) / 4f));
+		return a < 0 ? 0f : GantryTimeline.clamp(a / 4.5f) * (1f - GantryTimeline.clamp((a - END + 7) / 6f));
 	}
 
 	/** How far (0..1) the boots and their pad are down. */

@@ -9,44 +9,51 @@ import com.projecthero.mod.ironman.suit.IronManSuitPoses;
  * <p>v0.18.11 (user: "remake the gantry animations to match more what happens in the video"): the armour goes on as plates that
  * close round him, several places at once, after the workshop gantries of the first Iron Man films.
  *
+ * <p>v0.18.11 round 2 (user: "more of the floor opens up for arms to come out of and pieces to be grabbed from the open floor"): all
+ * eight tiles round the lift open ({@link #panel}) and the parts stand on trays in the pit; the four arms ({@link GantryArms}) take each
+ * one up out of it, and put it back there when the suit comes off.
+ *
  * <h2>On ({@link Plan#up})</h2>
  * <ul>
- *   <li>{@link Plan#low}: the boots rise open out of the lift pad and close round his feet; both side arms bring an open leg shell
- *       each, the shells close and the tool heads drive the bolts;</li>
+ *   <li>{@link Plan#low}: each side arm brings a boot, which closes round his foot, then an open leg shell; the shells close and the
+ *       tool heads drive the bolts;</li>
  *   <li>{@link Plan#chest}: the rear arm sets the spine of the suit on his back and a silver inner frame spreads from it over his
- *       chest and arms; the reactor lights in it; he holds his arms out and the side arms run a ring up each one, the plates
- *       closing behind it; the front lift pushes the chest plate home and the waist plates slide out under it;</li>
+ *       chest and arms; the reactor lights in it; he holds his arms out and the side arms run a ring up each one, laying the sleeve's
+ *       plates behind it; the front arm presses the chest plate home and the waist plates slide out under it;</li>
  *   <li>{@link Plan#head}: two helmet halves close from the sides, the rear arm brings the faceplate over the top and it swings
  *       down last (the Mk IV Hydro's glass dome after that).</li>
  * </ul>
  * <h2>Off (its own staging, not the reverse)</h2>
- * the dome, the faceplate and the helmet halves; the rings draw the arms' plates off while the chest opens forward on the front
- * lift; the inner frame draws back and the spine lifts off; the leg shells open and sink, the boots fall open; the lift comes
- * down and he steps forward out of the boots, which the floor takes before it closes. In a swap he stays on the lift: the boots
- * sink from under him and the next suit starts ({@code swap}).
+ * the dome, the faceplate and the helmet halves; the rings draw the arms' plates off while the front arm takes the chest plate; the
+ * inner frame draws back and the spine lifts off; the leg shells open and go down, the boots fall open; the lift comes down and he
+ * steps forward out of the boots, which the floor takes before it closes. In a swap he stays on the lift: the boots sink from under
+ * him and the next suit starts ({@code swap}).
  *
  * <p>A piece's real stack is on the body from the tick its first plate shows until the tick its last plate is in the floor
  * ({@link Plan#equipTick} / {@link Plan#removeTick}): the arms carry the worn piece's own plates, so nothing is ever drawn twice.
  */
 public final class GantryTimeline {
 	/** Lift + hatches + arms coming up before the work starts, and folding away after it. */
-	public static final int LEAD = 40;
-	public static final int OUTRO = 40;
-	/** The three robotic arms -- the two side masts and the rear mast. */
+	public static final int LEAD = 44;
+	public static final int OUTRO = 44;
+	/** The robotic arms -- the two side masts, the rear mast and (v0.18.11) the front one. */
 	public static final int ARM_RIGHT = 0;
 	public static final int ARM_LEFT = 1;
 	public static final int ARM_BACK = 2;
-	public static final int ARMS = 3;
+	public static final int ARM_FRONT = 3;
+	public static final int ARMS = 4;
 	/** How high the centre lift raises the wearer (blocks). */
 	public static final float LIFT = 0.5f;
 
 	public static final int LIFT_TO = 14;
 	public static final int HATCH_FROM = 3;
-	public static final int HATCH_TO = 15;
-	public static final int RISE_FROM = 14;
-	public static final int RISE_TO = 32;
-	public static final int UNFOLD_FROM = 30;
-	public static final int UNFOLD_TO = 40;
+	public static final int HATCH_TO = 27;
+	/** The panels go one after another round the ring, this far apart, each this long on its way. */
+	public static final float PANEL_GAP = 1.6f, PANEL_TICKS = 12.8f;
+	public static final int RISE_FROM = 24;
+	public static final int RISE_TO = 38;
+	public static final int UNFOLD_FROM = 35;
+	public static final int UNFOLD_TO = 44;
 	/** Sneaking only cancels after this many ticks (a shift still held from the screen must not cancel it at once). */
 	public static final int CANCEL_GRACE = 10;
 
@@ -118,29 +125,30 @@ public final class GantryTimeline {
 
 	// ---------------- the plan ----------------
 
-	/** On, from {@link Plan#low}: the boots close, the leg shells are on, their bolts are in. */
-	public static final int BOOT_R = 7, BOOT_L = 9, LEG_GRIP = 9, LEG_FIT = 20, LEG_BOLT = 25, LEG_FREE = 29;
+	/** On, from {@link Plan#low}: the boots, then the leg shells and their bolts. */
+	public static final int BOOT_GRIP = 8, BOOT_FIT = 21, BOOT_R = 26, BOOT_L = 28, BOOT_FREE = 24;
+	public static final int LEG_GRIP = 33, LEG_FIT = 47, LEG_BOLT = 53, LEG_FREE = 55;
 	/** On, from {@link Plan#chest}. */
-	public static final int BACK_GRIP = 7, BACK_FIT = 16, FRAME = 15, REACTOR = 28;
-	public static final int RING_GRIP = 21, RING_HAND = 28, RING_SHOULDER = 43, RING_GONE = 51;
-	public static final int FRONT_UP = 40, FRONT_FIT = 49, WAIST = 49, CHEST_BOLT = 54;
+	public static final int BACK_GRIP = 9, BACK_FIT = 21, FRAME = 20, REACTOR = 35;
+	public static final int RING_GRIP = 33, RING_HAND = 43, RING_SHOULDER = 61, RING_GONE = 71;
+	public static final int FRONT_GRIP = 37, FRONT_UP = 48, FRONT_FIT = 60, WAIST = 60, CHEST_BOLT = 66;
 	/** On, from {@link Plan#head}. */
-	public static final int HELM_GRIP = 13, HELM_FIT = 22, FACE_GRIP = 8, FACE_SWING = 27, FACE_SHUT = 31;
+	public static final int HELM_GRIP = 14, HELM_FIT = 28, FACE_GRIP = 9, FACE_SWING = 33, FACE_SHUT = 38;
 	/** On, from {@link Plan#domeAt}. */
-	public static final int DOME_GRIP = 7, DOME_FIT = 19;
+	public static final int DOME_GRIP = 8, DOME_FIT = 22;
 
 	/** Off, from {@link Plan#domeAt}. */
-	public static final int OFF_DOME_GRIP = 4, OFF_DOME_PAD = 14, OFF_DOME_SUNK = 19;
+	public static final int OFF_DOME_GRIP = 5, OFF_DOME_PAD = 19;
 	/** Off, from {@link Plan#head}. */
-	public static final int OFF_FACE_UP = 4, OFF_FACE_GRIP = 6, OFF_FACE_PAD = 19, OFF_HELM_GRIP = 5, OFF_HELM_HATCH = 14, OFF_HEAD = 24;
+	public static final int OFF_FACE_UP = 5, OFF_FACE_GRIP = 7, OFF_FACE_PAD = 24, OFF_HELM_GRIP = 6, OFF_HELM_HATCH = 21, OFF_HEAD = 25;
 	/** Off, from {@link Plan#chest}. */
-	public static final int OFF_RING_GRIP = 5, OFF_RING_HAND = 11, OFF_RING_SHOULDER = 17, OFF_RING_OFF = 28, OFF_RING_GONE = 35;
-	public static final int OFF_BOLT = 8, OFF_FRONT = 13, OFF_FRONT_OUT = 20, OFF_FRONT_SUNK = 29;
-	public static final int OFF_REACTOR = 29, OFF_FRAME = 28, OFF_BACK_GRIP = 33, OFF_BACK = 37, OFF_BACK_PAD = 44, OFF_CHEST = 49;
+	public static final int OFF_RING_GRIP = 8, OFF_RING_HAND = 17, OFF_RING_SHOULDER = 25, OFF_RING_OFF = 40, OFF_RING_GONE = 50;
+	public static final int OFF_BOLT = 9, OFF_FRONT = 16, OFF_FRONT_OUT = 24, OFF_FRONT_SUNK = 36;
+	public static final int OFF_REACTOR = 37, OFF_FRAME = 35, OFF_BACK_GRIP = 41, OFF_BACK = 47, OFF_BACK_PAD = 57, OFF_CHEST = 58;
 	/** Off, from {@link Plan#low}. */
-	public static final int OFF_LEG_GRIP = 5, OFF_LEG = 9, OFF_LEG_HATCH = 16, OFF_LEGS = 21, OFF_BOOTS = 10;
-	/** Off, from {@link Plan#out}: he steps forward, the empty boots sink. */
-	public static final int OUT_STEP = 9, OUT_STEPPED = 19, OUT_SINK = 17, OUT_SUNK = 25;
+	public static final int OFF_LEG_GRIP = 11, OFF_LEG = 14, OFF_LEG_HATCH = 29, OFF_LEGS = 30, OFF_BOOTS = 14;
+	/** Off, from {@link Plan#out}: the front arm folds, its panel shuts, he steps forward onto it, the empty boots sink. */
+	public static final int OUT_ARM = 11, OUT_PANEL = 6, OUT_SHUT = 18, OUT_STEP = 19, OUT_STEPPED = 31, OUT_SINK = 30, OUT_SUNK = 39;
 	/** How far forward he steps (blocks). */
 	public static final double STEP = 1.0;
 
@@ -157,16 +165,16 @@ public final class GantryTimeline {
 			boolean lows = (mask & (1 << LEGS | 1 << FEET)) != 0, chests = (mask & 1 << CHEST) != 0, heads = (mask & 1) != 0;
 			if (up) {
 				low = LEAD;
-				chest = lows ? low + 14 : LEAD;
-				head = chests ? chest + 42 : lows ? low + 32 : LEAD;
-				domeAt = head + 31;
-				out = this.dome ? head + 54 : heads ? head + 36 : chests ? chest + 58 : lows ? low + 32 : LEAD;
+				chest = lows ? low + 28 : LEAD;
+				head = chests ? chest + 62 : lows ? low + 55 : LEAD;
+				domeAt = head + 39;
+				out = this.dome ? domeAt + 28 : heads ? head + 42 : chests ? chest + 76 : lows ? low + 62 : LEAD;
 			} else {
 				domeAt = LEAD;
-				head = this.dome ? domeAt + 14 : LEAD;
-				chest = heads ? head + 16 : LEAD;
-				low = chests ? chest + 38 : heads ? head + 24 : LEAD;
-				out = lows ? low + 22 : chests ? chest + 50 : heads ? head + 26 : LEAD;
+				head = this.dome ? domeAt + 20 : LEAD;
+				chest = heads ? head + 20 : LEAD;
+				low = chests ? chest + 46 : heads ? head + 23 : LEAD;
+				out = lows ? low + 36 : chests ? chest + 64 : heads ? head + 32 : LEAD;
 			}
 			total = out + OUTRO;
 		}
@@ -193,10 +201,10 @@ public final class GantryTimeline {
 				return -1;
 			}
 			return switch (rackSlot) {
-				case HEAD -> head + 1;
-				case CHEST -> chest;
-				case LEGS -> low + 2;
-				default -> low;
+				case HEAD -> head + FACE_GRIP - 1;
+				case CHEST -> chest + BACK_GRIP - 1;
+				case LEGS -> low + LEG_GRIP - 1;
+				default -> low + BOOT_GRIP - 1;
 			};
 		}
 
@@ -269,14 +277,39 @@ public final class GantryTimeline {
 		return LIFT * smooth(edge(t, plan) / LIFT_TO);
 	}
 
-	/** Hatch panels: 0 shut .. 1 fully slid open. */
-	public static float hatch(float t, Plan plan) {
-		return smooth((edge(t, plan) - HATCH_FROM) / (float) (HATCH_TO - HATCH_FROM));
+	/** The tiles round the lift, in the order their panels go: {to his right, behind him} -- round the ring from behind. */
+	public static final int[][] RING = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, -1 }, { -1, 0 }, { -1, 1 } };
+	public static final int FRONT_PANEL = 4;
+
+	/** Panel {@code i} of {@link #RING}: 0 = shut flush .. 1 = standing at the edge of the pit. Taking a suit off the front one shuts early: he steps out onto it. */
+	public static float panel(int i, float t, Plan plan) {
+		if (!plan.up() && i == FRONT_PANEL && t > plan.out()) {
+			return 1f - clamp((t - plan.out() - OUT_PANEL) / (OUT_SHUT - OUT_PANEL));
+		}
+		return clamp((edge(t, plan) - HATCH_FROM - PANEL_GAP * i) / PANEL_TICKS);
 	}
 
-	/** The front hatch: taking a suit off it shuts early, he steps out onto it. */
+	/** Every panel: 0 all shut .. 1 the whole pit open. */
+	public static float hatch(float t, Plan plan) {
+		return clamp((edge(t, plan) - HATCH_FROM) / (float) (HATCH_TO - HATCH_FROM));
+	}
+
 	public static float frontHatch(float t, Plan plan) {
-		return !plan.up() && t > plan.out() ? 1f - smooth((t - plan.out()) / 8f) : hatch(t, plan);
+		return panel(FRONT_PANEL, t, plan);
+	}
+
+	/** Where a panel is on its way ({@link #panel}): {outward, up (blocks), tilt (degrees, its inner edge up)}. The whole slab unlocks and lifts first. */
+	public static float[] slab(float k) {
+		float up = smooth(k / 0.3f), out = smooth((k - 0.22f) / 0.68f);
+		return new float[] { 1.03f * out, 0.1f * up, 5f * up + 9f * smooth((k - 0.4f) / 0.6f) };
+	}
+
+	/** How far (0..1) the trays with the suit's parts are up from under the pit's floor; {@code swapOff} / {@code swapOn}: the two halves of a swap. */
+	public static float trays(float t, Plan plan, boolean swapOff, boolean swapOn) {
+		if (swapOn && t < plan.low() + BOOT_GRIP) {
+			return smooth((t - LEAD) / 6f);
+		}
+		return smooth((t - 6f) / 14f) * (swapOff ? 1f - smooth((t - plan.out() + 7f) / 6f) : 1f);
 	}
 
 	/** Arm masts: 0 sunk in the floor .. 1 fully up. */
@@ -287,6 +320,15 @@ public final class GantryTimeline {
 	/** Arms: 0 folded upright .. 1 at the ready hover. */
 	public static float unfold(float t, Plan plan) {
 		return smooth((edge(t, plan) - UNFOLD_FROM) / (float) (UNFOLD_TO - UNFOLD_FROM));
+	}
+
+	/** The front arm's own mast: taking a suit off it is down again before he steps out over it. */
+	public static float riseFront(float t, Plan plan) {
+		return !plan.up() && t > plan.out() ? 1f - smooth((t - plan.out() - 2) / (OUT_ARM - 2f)) : rise(t, plan);
+	}
+
+	public static float unfoldFront(float t, Plan plan) {
+		return !plan.up() && t > plan.out() ? 1f - smooth((t - plan.out()) / 5f) : unfold(t, plan);
 	}
 
 	/** How far forward of the lift he has stepped (blocks). */
@@ -302,35 +344,51 @@ public final class GantryTimeline {
 
 	// ---------------- the parts' way between the floor and the body ----------------
 
-	/** What the arms and lifts carry: a leg shell, a helmet half (one a side), the chest front, the spine, the faceplate, the dome. */
-	public static final int C_LEG = 0, C_HELM = 1, C_FRONT = 2, C_BACK = 3, C_FACE = 4, C_DOME = 5;
+	/** What the arms carry: a leg shell, a helmet half (one a side), the chest front, the spine, the faceplate, the dome, a boot. */
+	public static final int C_LEG = 0, C_HELM = 1, C_FRONT = 2, C_BACK = 3, C_FACE = 4, C_DOME = 5, C_BOOT = 6, CARRIES = 7;
 
-	private static final float SUNK = -2.4f;
+	/** The scale the game draws a player at: a point on the model is this much nearer his feet than its pixels say. */
+	public static final float BODY = 0.9375f;
+	/** The trays' tops (blocks from the floor's top): the pit is one block deep. */
+	public static final float TRAY = -0.86f;
+
+	/** The place of a part in the pit ({@code x}, {@code z}: its middle, blocks from the lift's; {@code bx, by, bz}: the same point and the bottom of it on the body, pixels), as a carry. */
+	private static float[] park(double x, double z, double bx, double by, double bz) {
+		return new float[] { (float) (x / BODY - bx / 16), (float) ((TRAY + 0.01 - LIFT) / BODY - by / 16), (float) (z / BODY - bz / 16) };
+	}
+
+	/** Per part: where it stands in the pit {out to its side, up, back} (blocks from its place on the body, the lift up). */
+	private static final float[][] PARK = {
+			park(0.92, -1.12, 2, 0, 0), park(0.92, 0.62, 3.5, 24, 0), park(0, -0.98, 0, 12, -2.5), park(0, 0.72, 0, 12, 2.5),
+			park(-0.62, 1.16, 0, 24, -4.5), park(0.6, 1.12, 0, 23.5, 0), park(1.2, 1.16, 2, 0, 0) };
+	/** The middle of the arm ring standing round its sleeve in the pit: out, up, back. */
+	public static final double RING_X = 0.94, RING_Y = -0.3, RING_Z = -0.5;
+
 	/** {tick, out to its side, up, back} (blocks from its place on the body). */
 	private static final float[][][] ON = {
-			{ { 2, 0.86f, -1.7f, -0.28f }, { 8, 0.86f, -0.55f, -0.28f }, { 10, 0.86f, -0.55f, -0.28f }, { 16, 0.45f, 0.05f, -0.2f },
-					{ LEG_FIT, 0f, 0f, 0f } },
-			{ { 6, 0.8f, SUNK - 0.5f, -0.28f }, { 12, 0.8f, -1.8f, -0.28f }, { 14, 0.8f, -1.8f, -0.28f }, { 19, 0.42f, 0.02f, -0.04f },
-					{ HELM_FIT, 0f, 0f, 0f } },
-			{ { 27, 0f, SUNK, -0.84f }, { FRONT_UP, 0f, 0f, -0.84f }, { FRONT_UP + 1, 0f, 0f, -0.84f }, { FRONT_FIT, 0f, 0f, 0f } },
-			{ { 0, 0f, SUNK, 0.66f }, { 6, 0f, -1.2f, 0.66f }, { 8, 0f, -1.2f, 0.66f }, { 13, 0f, 0.04f, 0.42f }, { BACK_FIT, 0f, 0f, 0f } },
-			{ { 1, 0f, SUNK - 0.6f, 1.1f }, { 7, 0f, -2.15f, 1.1f }, { 9, 0f, -2.15f, 1.1f }, { 16, 0f, 0.45f, 1.1f }, { 22, 0f, 0.5f, 0.1f },
-					{ 26, 0f, 0f, 0f } },
-			{ { 0, 0f, SUNK - 0.6f, 0.78f }, { 5, 0f, -2.2f, 0.78f }, { 8, 0f, -2.2f, 0.78f }, { 14, 0f, 0.62f, 0.7f }, { 17, 0f, 0.5f, 0f },
-					{ DOME_FIT, 0f, 0f, 0f } } };
+			{ pit(LEG_GRIP + 1, C_LEG), { 40, 0.78f, 0.06f, -0.5f }, { 44, 0.4f, 0.05f, -0.12f }, { LEG_FIT, 0f, 0f, 0f } },
+			{ pit(HELM_GRIP + 1, C_HELM), { 22, 0.74f, -0.05f, 0.3f }, { 26, 0.34f, 0.01f, 0f }, { HELM_FIT, 0f, 0f, 0f } },
+			{ pit(FRONT_GRIP + 1, C_FRONT), { FRONT_UP, 0f, 0f, -0.86f }, { FRONT_UP + 2, 0f, 0f, -0.84f }, { FRONT_FIT, 0f, 0f, 0f } },
+			{ pit(BACK_GRIP + 1, C_BACK), { 17, 0f, 0.04f, 0.5f }, { BACK_FIT, 0f, 0f, 0f } },
+			{ pit(FACE_GRIP + 1, C_FACE), { 21, -0.64f, -0.54f, 1.02f }, { 28, 0f, 0.42f, -0.02f }, { FACE_SWING, 0f, 0f, 0f } },
+			{ pit(DOME_GRIP + 1, C_DOME), { 15, 0.64f, -0.6f, 0.85f }, { 20, 0f, 0.5f, 0f }, { DOME_FIT, 0f, 0f, 0f } },
+			{ pit(BOOT_GRIP + 1, C_BOOT), { 14, 0.85f, 0.14f, 0.6f }, { 18, 0.42f, 0.07f, 0.08f }, { BOOT_FIT, 0f, 0f, 0f } } };
 	private static final float[][][] OFF = {
-			{ { OFF_LEG, 0f, 0f, 0f }, { 12, 0.45f, 0.05f, -0.2f }, { OFF_LEG_HATCH, 0.86f, -0.55f, -0.28f }, { OFF_LEGS, 0.86f, -1.7f, -0.28f } },
-			{ { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 9, 0.42f, 0.02f, -0.04f }, { OFF_HELM_HATCH, 0.8f, -1.8f, -0.28f }, { 20, 0.8f, SUNK - 0.5f, -0.28f } },
-			{ { OFF_FRONT, 0f, 0f, 0f }, { OFF_FRONT_OUT, 0f, 0f, -0.84f }, { OFF_FRONT_SUNK, 0f, SUNK, -0.84f } },
-			{ { OFF_BACK - 3, 0f, 0f, 0f }, { OFF_BACK, 0f, 0.04f, 0.42f }, { OFF_BACK_PAD, 0f, -1.2f, 0.66f }, { OFF_CHEST, 0f, SUNK, 0.66f } },
-			{ { OFF_FACE_GRIP, 0f, 0f, 0f }, { 8, 0f, 0.5f, 0.1f }, { 12, 0f, 0.45f, 1.1f }, { OFF_FACE_PAD, 0f, -2.15f, 1.1f },
-					{ OFF_HEAD, 0f, SUNK - 0.6f, 1.1f } },
-			{ { OFF_DOME_GRIP, 0f, 0f, 0f }, { 6, 0f, 0.5f, 0f }, { 8, 0f, 0.62f, 0.7f }, { OFF_DOME_PAD, 0f, -2.2f, 0.78f },
-					{ OFF_DOME_SUNK, 0f, SUNK - 0.6f, 0.78f } } };
+			{ { OFF_LEG, 0f, 0f, 0f }, { 18, 0.4f, 0.05f, -0.12f }, { 22, 0.78f, 0.06f, -0.5f }, pit(OFF_LEG_HATCH, C_LEG) },
+			{ { OFF_HELM_GRIP + 1, 0f, 0f, 0f }, { 10, 0.34f, 0.01f, 0f }, { 14, 0.74f, -0.05f, 0.3f }, pit(OFF_HELM_HATCH, C_HELM) },
+			{ { OFF_FRONT, 0f, 0f, 0f }, { OFF_FRONT_OUT, 0f, 0f, -0.86f }, pit(OFF_FRONT_SUNK, C_FRONT) },
+			{ { OFF_BACK - 4, 0f, 0f, 0f }, { OFF_BACK, 0f, 0.04f, 0.5f }, pit(OFF_BACK_PAD, C_BACK) },
+			{ { OFF_FACE_GRIP + 1, 0f, 0f, 0f }, { 11, 0f, 0.42f, -0.02f }, { 17, -0.64f, -0.54f, 1.02f }, pit(OFF_FACE_PAD, C_FACE) },
+			{ { OFF_DOME_GRIP + 1, 0f, 0f, 0f }, { 9, 0f, 0.5f, 0f }, { 14, 0.64f, -0.6f, 0.85f }, pit(OFF_DOME_PAD, C_DOME) },
+			{ { 0, 0f, 0f, 0f } } };
+
+	private static float[] pit(int tick, int c) {
+		return new float[] { tick, PARK[c][0], PARK[c][1], PARK[c][2] };
+	}
 
 	private static int anchor(int c, Plan plan) {
 		return switch (c) {
-			case C_LEG -> plan.low();
+			case C_LEG, C_BOOT -> plan.low();
 			case C_FRONT, C_BACK -> plan.chest();
 			case C_DOME -> plan.domeAt();
 			default -> plan.head();
@@ -338,54 +396,65 @@ public final class GantryTimeline {
 	}
 
 	/**
-	 * Where part {@code c} is, {out to its side, up, back} in blocks from its place on the body (the wearer up on the lift); null
-	 * while it is under the floor.
+	 * Where part {@code c} is, {out to its side, up, back} in blocks from its place on the body (the wearer up on the lift): in the
+	 * pit until an arm takes it, home on the body, or put back.
 	 */
 	public static float[] carry(int c, float t, Plan plan) {
-		float[][] k = (plan.up() ? ON : OFF)[c];
-		float a = t - anchor(c, plan);
-		if (plan.up() ? a <= k[0][0] : a >= k[k.length - 1][0]) {
-			return null;
-		}
-		return at(k, a);
+		return at((plan.up() ? ON : OFF)[c], t - anchor(c, plan));
 	}
 
+	/** Is part {@code c} standing on its tray in the pit? */
+	public static boolean stowed(int c, float t, Plan plan) {
+		float a = t - anchor(c, plan);
+		return plan.up() ? a <= ON[c][0][0] : c != C_BOOT && a >= OFF[c][OFF[c].length - 1][0];
+	}
+
+	/** Along the keys in one flowing movement: it only comes to rest at the ends and where two keys hold the same place. */
 	private static float[] at(float[][] k, float a) {
-		if (a <= k[0][0]) {
+		int n = k.length;
+		if (a <= k[0][0] || n == 1) {
 			return new float[] { k[0][1], k[0][2], k[0][3] };
 		}
-		for (int i = 0; i + 1 < k.length; i++) {
+		for (int i = 0; i + 1 < n; i++) {
 			if (a < k[i + 1][0]) {
-				float u = smooth((a - k[i][0]) / (k[i + 1][0] - k[i][0]));
-				return new float[] { k[i][1] + (k[i + 1][1] - k[i][1]) * u, k[i][2] + (k[i + 1][2] - k[i][2]) * u,
-						k[i][3] + (k[i + 1][3] - k[i][3]) * u };
+				float h = k[i + 1][0] - k[i][0], u = (a - k[i][0]) / h, u2 = u * u, u3 = u2 * u;
+				float[] out = new float[3];
+				for (int x = 0; x < 3; x++) {
+					out[x] = (2 * u3 - 3 * u2 + 1) * k[i][x + 1] + (u3 - 2 * u2 + u) * h * slope(k, i, x + 1) + (3 * u2 - 2 * u3) * k[i + 1][x + 1]
+							+ (u3 - u2) * h * slope(k, i + 1, x + 1);
+				}
+				return out;
 			}
 		}
-		float[] l = k[k.length - 1];
+		float[] l = k[n - 1];
 		return new float[] { l[1], l[2], l[3] };
 	}
 
-	/** The faceplate's swing: 0 = up over the brow, 1 = shut. */
-	public static float face(float t, Plan plan) {
-		float a = t - plan.head();
-		return plan.up() ? clamp((a - FACE_SWING) / (FACE_SHUT - FACE_SWING)) : 1f - clamp(a / OFF_FACE_UP);
+	/** The speed through key {@code i}: none at the ends or where it turns back, else between its two sides' (never overshooting). */
+	private static float slope(float[][] k, int i, int x) {
+		if (i == 0 || i == k.length - 1) {
+			return 0f;
+		}
+		float a = (k[i][x] - k[i - 1][x]) / (k[i][0] - k[i - 1][0]), b = (k[i + 1][x] - k[i][x]) / (k[i + 1][0] - k[i][0]);
+		return a * b <= 0f ? 0f : 2f * a * b / (a + b);
 	}
 
-	/** The arm ring: {how far along its way from the hatch to the arm (0..1), pixels down the arm from the shoulder}; null = stowed. */
+	/** The faceplate's swing: 0 = up over the brow, 1 = shut (it hangs shut in the pit and opens on its way up). */
+	public static float face(float t, Plan plan) {
+		float a = t - plan.head();
+		return plan.up() ? Math.max(1f - smooth((a - FACE_GRIP - 5) / 7f), clamp((a - FACE_SWING) / (FACE_SHUT - FACE_SWING)))
+				: Math.max(1f - clamp(a / OFF_FACE_UP), smooth((a - 14) / 7f));
+	}
+
+	/** The arm ring: {how far along its way from the pit to the arm (0..1), pixels down the arm from the shoulder}; null without a chestplate. */
 	public static float[] ring(float t, Plan plan) {
 		if (!plan.has(CHEST)) {
 			return null;
 		}
 		float a = t - plan.chest(), hand = 13.5f, shoulder = -0.5f;
 		if (plan.up()) {
-			if (a <= 15 || a >= RING_GONE) {
-				return null;
-			}
-			float way = a < RING_SHOULDER ? smooth((a - RING_GRIP) / (RING_HAND - RING_GRIP)) : 1f - smooth((a - RING_SHOULDER - 2) / (RING_GONE - RING_SHOULDER - 2));
-			return new float[] { way, a < RING_SHOULDER + 2 ? hand + (shoulder - hand) * clamp((a - RING_HAND) / (RING_SHOULDER - RING_HAND)) : shoulder };
-		}
-		if (a <= -1 || a >= OFF_RING_GONE) {
-			return null;
+			float way = a < RING_SHOULDER ? smooth((a - RING_GRIP) / (RING_HAND - RING_GRIP)) : 1f - smooth((a - RING_SHOULDER - 1) / (RING_GONE - RING_SHOULDER - 1));
+			return new float[] { way, hand + (shoulder - hand) * clamp((a - RING_HAND) / (RING_SHOULDER - RING_HAND)) };
 		}
 		float way = a < OFF_RING_OFF ? smooth((a - OFF_RING_GRIP) / (OFF_RING_HAND - OFF_RING_GRIP)) : 1f - smooth((a - OFF_RING_OFF) / (OFF_RING_GONE - OFF_RING_OFF));
 		float d = a < OFF_RING_SHOULDER ? hand + (shoulder - hand) * smooth((a - OFF_RING_HAND) / (OFF_RING_SHOULDER - OFF_RING_HAND))
@@ -393,45 +462,19 @@ public final class GantryTimeline {
 		return new float[] { way, d };
 	}
 
+	/** Is the sleeve in the ring rather than on his arm or standing in the pit? 0 = standing at full length in the pit, 1 = drawn together inside the ring, -1 = on the arm. */
+	public static float nested(float t, Plan plan) {
+		float a = t - plan.chest();
+		if (plan.up()) {
+			return a >= RING_SHOULDER ? -1f : smooth((a - RING_GRIP + 1) / 6f);
+		}
+		return a < OFF_RING_SHOULDER + 1 ? -1f : 1f - smooth((a - OFF_RING_GONE + 5) / 6f);
+	}
+
 	/** The tick (from {@link Plan#chest}) the ring passes {@code d} pixels down the arm, doing its work. */
 	public static float ringAt(float d, Plan plan) {
 		float k = (13.5f - d) / 14f;
 		return plan.up() ? RING_HAND + k * (RING_SHOULDER - RING_HAND) : OFF_RING_OFF - k * (OFF_RING_OFF - OFF_RING_SHOULDER - 1);
-	}
-
-	/** A lift pad's top (blocks above the floor; -0.86 = sunk): the front one carries the chest plate, the rear one the rear arm's parts. */
-	public static double pad(boolean front, float t, Plan plan) {
-		double h = PAD_DOWN;
-		if (front) {
-			if (plan.has(CHEST)) {
-				float a = t - plan.chest();
-				float k = plan.up() ? smooth((a - 27) / (FRONT_UP - 27f)) * (1f - smooth((a - FRONT_FIT - 1) / 8f))
-						: smooth(a / 8f) * (1f - smooth((a - OFF_FRONT_OUT) / (float) (OFF_FRONT_SUNK - OFF_FRONT_OUT)));
-				h = PAD_DOWN + (FRONT_PAD_UP - PAD_DOWN) * k;
-			}
-			return h;
-		}
-		for (int c : new int[] { C_BACK, C_FACE, C_DOME }) {
-			if (!plan.has(c == C_BACK ? CHEST : HEAD) || c == C_DOME && !plan.dome()) {
-				continue;
-			}
-			float a = t - anchor(c, plan);
-			float[] w = plan.up() ? c == C_BACK ? new float[] { 0, 6, 9, 14 } : c == C_FACE ? new float[] { 1, 7, 10, 15 } : new float[] { 0, 5, 9, 14 }
-					: c == C_BACK ? new float[] { 37, 42, 44, 49 } : c == C_FACE ? new float[] { 12, 17, 19, 24 } : new float[] { 8, 12, 14, 19 };
-			h = Math.max(h, PAD_DOWN * (1f - smooth((a - w[0]) / (w[1] - w[0])) * (1f - smooth((a - w[2]) / (w[3] - w[2])))));
-		}
-		return h;
-	}
-
-	public static final double PAD_DOWN = -0.86;
-	/** The front pad's highest: at his hips, so it does not hide the chest plate its fork holds up. */
-	public static final double FRONT_PAD_UP = 0.8;
-
-	/** The front lift's two rams: how far they reach back toward him (0..1). */
-	public static float rams(float t, Plan plan) {
-		float a = t - plan.chest();
-		return plan.up() ? smooth((a - FRONT_UP - 1) / (float) (FRONT_FIT - FRONT_UP - 1)) * (1f - smooth((a - FRONT_FIT) / 4f))
-				: smooth((a - 8) / 4f) * (1f - smooth((a - OFF_FRONT) / (float) (OFF_FRONT_OUT - OFF_FRONT)));
 	}
 
 	// ---------------- the inner frame ----------------
@@ -469,14 +512,16 @@ public final class GantryTimeline {
 			return 0f;
 		}
 		float a = t - plan.chest();
-		return plan.up() ? smooth((a - 18) / 8f) * (1f - smooth((a - RING_SHOULDER - 3) / 8f))
-				: smooth(a / 9f) * (1f - smooth((a - OFF_RING_OFF - 1) / 7f));
+		return plan.up() ? smooth((a - RING_HAND + 13) / 10f) * (1f - smooth((a - RING_SHOULDER - 5) / 9f))
+				: smooth((a - 2) / 11f) * (1f - smooth((a - OFF_RING_OFF - 4) / 9f));
 	}
 
-	/** A point {@code d} model pixels down the arm held out {@code round} from straight ahead ({@link #OUT_Y}), from the shoulder, in the wearer's frame (blocks; y from the feet). */
+	/** A point {@code d} model pixels down the middle of the arm held out {@code round} from straight ahead, in the wearer's frame (blocks as drawn; y from the feet). */
 	public static double[] armPoint(boolean right, double d, double round) {
-		double c = Math.sin(-OUT_X), x = 5 + d * c * Math.sin(round), y = 22 - d * Math.cos(OUT_X), z = -d * c * Math.cos(round);
-		return new double[] { (right ? x : -x) / 16.0, y / 16.0, z / 16.0 };
+		double s = right ? 1 : -1, c = Math.sin(-OUT_X);
+		// the arm's middle is a pixel outside its shoulder joint
+		double x = 5 + Math.cos(round) + d * c * Math.sin(round), y = 22 - d * Math.cos(OUT_X), z = Math.sin(round) - d * c * Math.cos(round);
+		return new double[] { s * x * BODY / 16, y * BODY / 16, z * BODY / 16 };
 	}
 
 	/** The wearer's pose at tick {@code t}, as {weight, key...} in {@link IronManSuitPoses}' key layout. */
@@ -502,10 +547,10 @@ public final class GantryTimeline {
 		out[1 + IronManSuitPoses.LLZ] = -0.03f;
 		// the head follows the work: down at the boots, along one arm, straight ahead for the helmet
 		boolean lows = plan.has(LEGS) || plan.has(FEET);
-		float down = !lows ? 0f : plan.up() ? smooth((t - plan.low() + 6) / 8f) * (1f - smooth((t - plan.low() - 22) / 10f))
+		float down = !lows ? 0f : plan.up() ? smooth((t - plan.low() + 6) / 8f) * (1f - smooth((t - plan.low() - LEG_FIT) / 12f))
 				: smooth((t - plan.low()) / 8f) * (1f - smooth((t - plan.out()) / 8f));
-		float glance = !plan.has(CHEST) ? 0f : plan.up() ? smooth((t - plan.chest() - 28) / 5f) * (1f - smooth((t - plan.chest() - 40) / 6f))
-				: smooth((t - plan.chest() - 16) / 5f) * (1f - smooth((t - plan.chest() - 27) / 6f));
+		float glance = !plan.has(CHEST) ? 0f : plan.up() ? smooth((t - plan.chest() - RING_HAND) / 6f) * (1f - smooth((t - plan.chest() - RING_HAND - 14) / 7f))
+				: smooth((t - plan.chest() - OFF_RING_SHOULDER + 1) / 6f) * (1f - smooth((t - plan.chest() - OFF_RING_OFF + 1) / 7f));
 		out[1 + IronManSuitPoses.HX] = 0.05f + 0.5f * down + 0.15f * glance;
 		out[1 + IronManSuitPoses.HY] = 0.4f * glance;
 		return out;
