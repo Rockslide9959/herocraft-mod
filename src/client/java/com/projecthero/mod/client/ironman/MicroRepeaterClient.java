@@ -41,6 +41,7 @@ import net.minecraft.core.Rotations;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
@@ -94,12 +95,12 @@ public final class MicroRepeaterClient {
 		// v0.18.11 (user): no words during a call, only the little suit and the arrow
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(SuitFlightHud::render);
 		// first person: the real body is drawn during the call, so your own arms / legs are seen building on
-		com.projecthero.mod.client.fpbody.FirstPersonBody.register(MicroRepeaterCall::receiving); // (v0.18.11: from the first part going on, not while waiting for them)
+		com.projecthero.mod.client.fpbody.FirstPersonBody.register(p -> MicroRepeaterCall.shown(p) != null && MicroRepeaterCall.shown(p).dock() >= 0); // (v0.18.11: from the first part going on, not while waiting for them)
 	}
 
 	/** v0.18.11: a suit is on its way to this player, in parts or whole. */
 	public static boolean calling(Player player) {
-		return MicroRepeaterCall.state(player) != null || SuitFlightClient.whole(player.getId()) != null;
+		return MicroRepeaterCall.shown(player) != null || SuitFlightClient.whole(player.getId()) != null;
 	}
 
 	public static void clear() {
@@ -108,6 +109,7 @@ public final class MicroRepeaterClient {
 		MODEL_ROT.clear();
 		stand = null;
 		SuitFlightClient.clear();
+		LentPartsClient.clear();
 		MicroRepeaterPose.clear();
 	}
 
@@ -617,12 +619,18 @@ public final class MicroRepeaterClient {
 
 	// ======================================================================== state helpers
 
-	private record Live(MicroRepeaterCall.State state, MicroRepeaterSchedule.Timing timing, float age, ResourceLocation tex,
+	record Live(MicroRepeaterCall.State state, MicroRepeaterSchedule.Timing timing, float age, ResourceLocation tex,
 			ResourceLocation glow, IronManSuit suit) {
 	}
 
-	private static Live live(Player player, float partial) {
-		MicroRepeaterCall.State st = MicroRepeaterCall.state(player);
+	/** Just a suit's look, for parts of it that aren't on their way to a player. */
+	static Live plain(IronManSuit suit) {
+		ResourceLocation tex = texture(suit);
+		return tex == null ? null : new Live(null, null, 0f, tex, com.projecthero.mod.ProjectHeroMod.id("textures/armor/" + set(suit) + "_glowmask.png"), suit);
+	}
+
+	private static Live live(Entity player, float partial) {
+		MicroRepeaterCall.State st = MicroRepeaterCall.shown(player);
 		if (st == null || player.level() == null) {
 			return null;
 		}
@@ -649,6 +657,9 @@ public final class MicroRepeaterClient {
 
 	/** Is part {@code p}'s slot already worn and showing (so the real armour draws it, not us)? */
 	private static boolean takenOver(Player player, Live l, Part p, float partial) {
+		if (IronManSentryClient.lent(player) != null) {
+			return true; // v0.18.11: a lent suit has shut: drawn as worn from here
+		}
 		boolean there = player.getItemBySlot(p.slot).getItem() instanceof IronManArmorItem;
 		long key = ((long) player.getId() << 3) | MicroRepeaterCall.bit(p.slot);
 		boolean worn = l.state().worn(p.slot);
@@ -698,8 +709,8 @@ public final class MicroRepeaterClient {
 		@Override
 		public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 				float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-			Live l = live(player, partialTick);
-			if (l == null) {
+			Live l = live(player, partialTick), off = LentPartsClient.leaving(player);
+			if (l == null && off == null) {
 				return;
 			}
 			PlayerModel<AbstractClientPlayer> model = getParentModel();
@@ -712,8 +723,16 @@ public final class MicroRepeaterClient {
 			// your own body in first person (FirstPersonBody): the head parts would close round the camera itself
 			boolean ownView = player == mc.player && mc.getCameraEntity() == player && mc.options.getCameraType().isFirstPerson();
 			for (Part p : MicroRepeaterSchedule.PARTS) {
-				if (l.age() < l.timing().arrive(p) || takenOver(player, l, p, partialTick)
-						|| ownView && (p == Part.HELMET || p == Part.FACEPLATE)) {
+				if (ownView && (p == Part.HELMET || p == Part.FACEPLATE)) {
+					continue;
+				}
+				if (off != null && LentPartsClient.held(player, p, partialTick)) {
+					pose.pushPose();
+					part(model, boneOf(p)).translateAndRotate(pose);
+					drawFolded(pose, buffers, light, off, p, slim, 0f);
+					pose.popPose();
+				}
+				if (l == null || l.age() < l.timing().arrive(p) || takenOver(player, l, p, partialTick)) {
 					continue;
 				}
 				ModelPart bone = part(model, boneOf(p));
@@ -740,13 +759,19 @@ public final class MicroRepeaterClient {
 	public static void renderFirstPersonArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
 			ModelPart arm, boolean right) {
 		float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-		Live l = live(player, partial);
-		if (l == null) {
+		Live l = live(player, partial), off = LentPartsClient.leaving(player);
+		if (l == null && off == null) {
 			return;
 		}
 		boolean slim = IronManSkinSuits.slim(player);
 		for (Part p : right ? new Part[] { Part.RIGHT_SHOULDER, Part.RIGHT_GAUNTLET } : new Part[] { Part.LEFT_SHOULDER, Part.LEFT_GAUNTLET }) {
-			if (l.age() < l.timing().arrive(p) || takenOver(player, l, p, partial)) {
+			if (off != null && LentPartsClient.held(player, p, partial)) {
+				pose.pushPose();
+				arm.translateAndRotate(pose);
+				drawFolded(pose, buffers, light, off, p, slim, 0f);
+				pose.popPose();
+			}
+			if (l == null || l.age() < l.timing().arrive(p) || takenOver(player, l, p, partial)) {
 				continue;
 			}
 			pose.pushPose();
@@ -759,11 +784,12 @@ public final class MicroRepeaterClient {
 	/** Hide the skin's outer layer under every part that has latched and is still ours to draw (PlayerModelMixin). */
 	public static void hideOverlays(Player player, PlayerModel<?> model) {
 		Live l = live(player, 0f);
-		if (l == null) {
+		boolean off = LentPartsClient.leaving(player) != null;
+		if (l == null && !off) {
 			return;
 		}
 		for (Part p : MicroRepeaterSchedule.PARTS) {
-			if (l.age() < l.timing().arrive(p)) {
+			if (!(off && LentPartsClient.held(player, p, 0f)) && (l == null || l.age() < l.timing().arrive(p))) {
 				continue;
 			}
 			switch (p) {
@@ -1142,23 +1168,26 @@ public final class MicroRepeaterClient {
 	}
 
 	/** The rotation a body facing {@code yaw} gives a bone turned by {@code bone}: the entity turn, the model flip, the bone. */
-	private static Quaternionf frameRot(float yaw, Quaternionf bone) {
+	static Quaternionf frameRot(float yaw, Quaternionf bone) {
 		return new Quaternionf().rotationY((float) Math.toRadians(180f - yaw)).rotateZ((float) Math.PI).mul(bone);
 	}
 
 	/** Part {@code p}'s panel centre on a rest-pose body (blocks, model space). */
-	private static Vec3 restPoint(Part p, boolean slim) {
+	static Vec3 restPoint(Part p, boolean slim) {
 		Bone bone = boneOf(p);
 		Vector3f l = faceCentre(p, box(bone, slim));
 		return new Vec3((bone.px + l.x) * PX, (bone.py + l.y) * PX, (bone.pz + l.z) * PX);
 	}
 
 	/** Where (and how turned) a part's panel is drawn in the world: position, rotation, scale and how folded (1 = flat). */
-	private record Frame(Vec3 pos, Quaternionf rot, float scale, float fold) {
+	record Frame(Vec3 pos, Quaternionf rot, float scale, float fold) {
 	}
 
 	/** Part {@code p}'s spot on {@code player} right now: the posed body from the last frame drawn, else the rest pose. */
-	private static Frame bodyFrame(Player player, Part p, float partial) {
+	static Frame bodyFrame(Entity who, Part p, float partial) {
+		if (!(who instanceof Player player)) {
+			return LentPartsClient.place(who, p, partial);
+		}
 		Vec3 feet = player.getPosition(partial);
 		float yaw = Mth.rotLerp(partial, ((net.minecraft.world.entity.LivingEntity) player).yBodyRotO,
 				((net.minecraft.world.entity.LivingEntity) player).yBodyRot);
@@ -1191,7 +1220,11 @@ public final class MicroRepeaterClient {
 	 * it comes away. In the air it lies along its way and tumbles when it has knocked into something. On its last stretch it is eased onto
 	 * its exact, moving place on the body.
 	 */
-	private static Frame partFrame(Player player, Live l, Part p, float partial) {
+	private static boolean slimOf(Entity who) {
+		return who instanceof Player p && IronManSkinSuits.slim(p);
+	}
+
+	private static Frame partFrame(Entity player, Live l, Part p, float partial) {
 		MicroRepeaterCall.State st = l.state();
 		float age = l.age(), out = age - l.timing().walk;
 		if (st.on(p) || out < 0) {
@@ -1202,7 +1235,7 @@ public final class MicroRepeaterClient {
 		if (f == null || f.held(i, partial)) {
 			return null; // still on the suit (drawLeft)
 		}
-		Frame fly = flying(f, p, partial, IronManSkinSuits.slim(player));
+		Frame fly = LentPartsClient.fromGiver(player.getId(), f.since(i, partial), flying(f, p, partial, slimOf(player)));
 		if (!f.docking(i) && !f.landed(i)) {
 			return fly;
 		}
@@ -1217,8 +1250,19 @@ public final class MicroRepeaterClient {
 		return new Frame(pos, new Quaternionf(fly.rot()).slerp(end.rot(), near), Mth.lerp(near, fly.scale(), end.scale()), 1f);
 	}
 
+	/** v0.18.11: a part that is home again, on nobody: unfolding on the suit's own standing shape. */
+	static void drawStanding(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, Live l, Part p, Vec3 feet, float yaw) {
+		Bone bone = boneOf(p);
+		Frame root = onSuit(feet, yaw, new Quaternionf(), Vec3.ZERO, new Vec3(bone.px * PX, bone.py * PX, bone.pz * PX));
+		pose.pushPose();
+		pose.translate(root.pos().x - cam.x, root.pos().y - cam.y, root.pos().z - cam.z);
+		pose.mulPose(root.rot());
+		drawPart(pose, buffers, LevelRenderer.getLightColor(level, BlockPos.containing(feet.add(0, 1, 0))), l, p, false);
+		pose.popPose();
+	}
+
 	/** Model point {@code m} of the suit standing at {@code feet}, tilted about its middle and given way by {@code give}. */
-	private static Frame onSuit(Vec3 feet, float yaw, Quaternionf tilt, Vec3 give, Vec3 m) {
+	static Frame onSuit(Vec3 feet, float yaw, Quaternionf tilt, Vec3 give, Vec3 m) {
 		Vec3 mid = feet.add(0, 1, 0), d = toWorld(feet, yaw, m, 1f).subtract(mid);
 		Vector3f v = tilt.transform(new Vector3f((float) d.x, (float) d.y, (float) d.z));
 		return new Frame(mid.add(give).add(v.x, v.y, v.z), new Quaternionf(tilt).mul(frameRot(yaw, new Quaternionf())), 1f, 0f);
@@ -1326,13 +1370,15 @@ public final class MicroRepeaterClient {
 		Vec3 cam = context.camera().getPosition();
 		PoseStack pose = context.matrixStack();
 		MultiBufferSource buffers = context.consumers();
-		for (AbstractClientPlayer player : level.players()) {
+		LentPartsClient.prepare(level, partial);
+		for (Entity player : level.entitiesForRendering()) {
 			Live l = live(player, partial);
 			if (l == null) {
 				continue;
 			}
 			MicroRepeaterCall.State st = l.state();
-			boolean slim = IronManSkinSuits.slim(player);
+			boolean slim = slimOf(player);
+			boolean worn = st.kind() == MicroRepeaterSchedule.KIND_WORN; // (coming off somebody: drawn on them)
 			// 1. the suit walking off its pad
 			if (l.age() < l.timing().walk && level.isLoaded(BlockPos.containing(st.origin()))) {
 				drawStand(pose, buffers, cam, l, partial);
@@ -1340,7 +1386,7 @@ public final class MicroRepeaterClient {
 			// 2. what is left of the suit while it comes apart
 			SuitFlightClient.Flight f = SuitFlightClient.of(player.getId());
 			Vec3 hull = f == null ? st.origin() : f.hull(partial);
-			if (l.age() >= l.timing().walk && hull != null && (f != null || !SuitFlightClient.heardSince(player.getId(), st.start()))
+			if (!worn && l.age() >= l.timing().walk && hull != null && (f != null || !SuitFlightClient.heardSince(player.getId(), st.start()))
 					&& level.isLoaded(BlockPos.containing(hull))) {
 				drawLeft(pose, buffers, level, cam, l, slim, f, hull, st.facingYaw(), partial);
 			}
@@ -1351,8 +1397,9 @@ public final class MicroRepeaterClient {
 					drawFlying(pose, buffers, level, cam, l, p, slim, fr);
 				}
 			}
+			LentPartsClient.landed(pose, buffers, level, cam, l, player, partial);
 			if (f != null && !st.allOn()) {
-				jets(pose, buffers, cam, f, partial);
+				jets(pose, buffers, cam, f, partial, worn);
 			}
 		}
 		// 4. suits on their way to somebody who isn't here
@@ -1367,19 +1414,20 @@ public final class MicroRepeaterClient {
 			}
 			Live l = new Live(null, null, 0f, tex, null, suit);
 			Vec3 hull = f.hull(partial);
-			if (hull != null) {
+			if (hull != null && !LentPartsClient.given(f.player)) {
 				drawLeft(pose, buffers, level, cam, l, false, f, hull, f.newest().yaw(), partial);
 			}
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				if (!f.landed(p.ordinal()) && !f.held(p.ordinal(), partial)) {
-					drawFlying(pose, buffers, level, cam, l, p, false, flying(f, p, partial, false));
+					drawFlying(pose, buffers, level, cam, l, p, false,
+							LentPartsClient.fromGiver(f.player, f.since(p.ordinal(), partial), flying(f, p, partial, false)));
 				}
 			}
-			jets(pose, buffers, cam, f, partial);
+			jets(pose, buffers, cam, f, partial, LentPartsClient.given(f.player));
 		}
 	}
 
-	private static void drawFlying(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, Live l, Part p, boolean slim,
+	static void drawFlying(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 cam, Live l, Part p, boolean slim,
 			Frame fr) {
 		double d = fr.pos().distanceToSqr(cam);
 		if (d < 0.7 * 0.7 || d > 160 * 160) {
@@ -1397,13 +1445,13 @@ public final class MicroRepeaterClient {
 	}
 
 	/** A small blue flame behind every part that is on the move. */
-	private static void jets(PoseStack pose, MultiBufferSource buffers, Vec3 cam, SuitFlightClient.Flight f, float partial) {
+	private static void jets(PoseStack pose, MultiBufferSource buffers, Vec3 cam, SuitFlightClient.Flight f, float partial, boolean worn) {
 		VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
 		for (Part p : MicroRepeaterSchedule.PARTS) {
 			int i = p.ordinal();
 			boolean held = f.held(i, partial);
 			float lit = held ? p.slot == EquipmentSlot.FEET && f.heldAt(i) != null ? Math.min(1f, f.gone(partial) / 5f) : 0f : smooth((f.since(i, partial) - 3f) / 4f);
-			if (f.landed(i) || lit <= 0f) {
+			if (f.landed(i) || lit <= 0f || held && worn) {
 				continue; // (what is left of the suit stands on its boot jets)
 			}
 			Vec3 at = (held ? f.heldAt(i).subtract(0, 0.12, 0) : f.pos(i, partial)).subtract(cam), v = held ? Vec3.ZERO : f.velocity(i, partial);

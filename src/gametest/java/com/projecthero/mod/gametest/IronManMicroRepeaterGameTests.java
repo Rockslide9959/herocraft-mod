@@ -215,7 +215,7 @@ public class IronManMicroRepeaterGameTests implements FabricGameTest {
 			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 320, "action-bar message fits: " + k);
 		}
 		for (String k : new String[] { "item.projecthero.micro_repeaters.tooltip", "item.projecthero.micro_repeaters.tooltip2",
-				"item.projecthero.micro_repeaters.tooltip3" }) {
+				"item.projecthero.micro_repeaters.tooltip3", "item.projecthero.micro_repeaters.tooltip4" }) {
 			h.assertTrue(IronManUiLayout.approxWidth(t(k)) <= 230, "short tooltip: " + k);
 		}
 		h.assertTrue(IronManUiLayout.approxWidth(t("screen.projecthero.suit_call.repeaters_mk6_only")) <= 120, "greyed card line fits");

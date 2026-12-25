@@ -12,8 +12,8 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import com.projecthero.mod.ProjectHeroMod;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -151,7 +151,7 @@ final class FlightPlanner {
 	// ------------------------------------------------------------------ the player
 
 	/** A place inside the player where a part's body fits (or just their middle). */
-	Vec3 inside(ServerPlayer p) {
+	Vec3 inside(Entity p) {
 		if (size.tall()) {
 			Vec3 v = size.centre(p.position());
 			for (double r : new double[] { 0, 0.3, 0.6, 1.0 }) { // (a player in the air can be where a standing suit just doesn't fit)
@@ -220,7 +220,7 @@ final class FlightPlanner {
 	// ------------------------------------------------------------------ every tick
 
 	/** {@code lead}: how far along {@link #route} the foremost part has got (a point index); {@code front}: where it is. */
-	void tick(ServerPlayer player, int lead, Vec3 front) {
+	void tick(Entity player, int lead, Vec3 front) {
 		long now = level.getGameTime();
 		Vec3 me = inside(player);
 		int had = crumbs.size(), was = epoch;
@@ -1086,7 +1086,7 @@ final class FlightPlanner {
 		return n;
 	}
 
-	static boolean sealed(ServerLevel level, FlightSize size, Vec3 from, ServerPlayer player, boolean smash) {
+	static boolean sealed(ServerLevel level, FlightSize size, Vec3 from, Entity player, boolean smash) {
 		WorldSnapshot s = new WorldSnapshot(level, smash, size);
 		WorldSnapshot.Copies copies = new WorldSnapshot.Copies();
 		int cx = Mth.floor(from.x) >> 4, cz = Mth.floor(from.z) >> 4;

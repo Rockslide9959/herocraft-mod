@@ -50,7 +50,13 @@ public abstract class ArmourLookLayerMixin {
 			float partial, float age, float yaw, float pitch, Operation<Void> original) {
 		var lent = com.projecthero.mod.client.ironman.IronManSentryClient.lent(entity);
 		if (lent == null) {
-			original.call(pose, buffers, light, entity, swing, swingAmount, partial, age, yaw, pitch);
+			boolean parts = com.projecthero.mod.client.ironman.IronManSentryClient.partsOver(entity); // (it is still coming on, or off, part by part)
+			com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent = parts ? entity : null;
+			try {
+				original.call(pose, buffers, light, entity, swing, swingAmount, partial, age, yaw, pitch);
+			} finally {
+				com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent = null;
+			}
 			return;
 		}
 		com.projecthero.mod.client.ironman.IronManSentryClient.drawingLent = entity;

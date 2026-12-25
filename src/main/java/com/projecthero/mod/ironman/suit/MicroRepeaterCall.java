@@ -91,7 +91,7 @@ public final class MicroRepeaterCall {
 	 */
 	public record State(String suitId, long start, long seed, int kind, Optional<BlockPos> platform, double ox, double oy, double oz,
 			float facingYaw, int equipped, int situation, boolean rush, int dock, List<Integer> landed) {
-		private static final List<Integer> NONE = java.util.Collections.nCopies(MicroRepeaterSchedule.COUNT, -1);
+		public static final List<Integer> NONE = java.util.Collections.nCopies(MicroRepeaterSchedule.COUNT, -1);
 		public static final Codec<State> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.STRING.fieldOf("suit").forGetter(State::suitId),
 				Codec.LONG.fieldOf("start").forGetter(State::start),
@@ -200,27 +200,32 @@ public final class MicroRepeaterCall {
 			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, sit, rush, dock, landed);
 		}
 
-		State withDock(int at) {
+		public State withDock(int at) {
 			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, situation, rush, at, landed);
 		}
 
-		State withLanded(MicroRepeaterSchedule.Part p, int age, boolean fast) {
+		public State withLanded(MicroRepeaterSchedule.Part p, int age, boolean fast) {
 			List<Integer> l = new ArrayList<>(landed);
 			l.set(p.ordinal(), age << 1 | (fast ? 1 : 0));
 			return new State(suitId, start, seed, kind, platform, ox, oy, oz, facingYaw, equipped, situation, rush, dock, l);
 		}
 	}
 
+	/** When the next part may start its last stretch, and since when its turn has been waited for. */
+	public static class Turn {
+		long nextAt, turnSince = -1;
+	}
+
 	/** What a running call needs beyond the synced {@link State}: its flight. Rebuilt never -- a call without one finishes at once. */
-	private static final class Run {
+	private static final class Run extends Turn {
 		SuitFlight flight;
 		/** The pad's middle: where the parts start if the suit's own place is walled in. */
 		Vec3 pad;
 		/** How the suit was moving when it was called. */
 		Vec3 drift = Vec3.ZERO;
-		/** When the next part may start its last stretch, and since when its turn has been waited for. */
-		long nextAt, turnSince = -1;
 		int stuckIn;
+		/** v0.18.11: whoever it is coming off, or null. */
+		net.minecraft.world.entity.LivingEntity wearer;
 	}
 
 	private static final java.util.Map<UUID, Run> RUNS = new java.util.HashMap<>();
@@ -253,6 +258,12 @@ public final class MicroRepeaterCall {
 
 	public static State state(net.minecraft.world.entity.player.Player player) {
 		return player.getAttached(ModAttachments.MICRO_REPEATER_CALL);
+	}
+
+	/** v0.18.11: whose parts are on their way to {@code e}, their own called suit's or a lent one's ({@code LentParts})? For the screen. */
+	public static State shown(net.minecraft.world.entity.Entity e) {
+		State own = e instanceof net.minecraft.world.entity.player.Player p ? state(p) : null;
+		return own != null ? own : e.getAttached(ModAttachments.LENT_PARTS);
 	}
 
 	/** Is a Micro-Repeaters call running for this player? (Both sides.) */
@@ -532,6 +543,11 @@ public final class MicroRepeaterCall {
 	 * and integrity come with it. False (nothing moved) if it cannot be called, cannot pay the distance's energy cost or has no way out.
 	 */
 	public static boolean callSentry(ServerPlayer player, IronManSentryEntity s) {
+		return callSentry(player, s, null);
+	}
+
+	/** v0.18.11: as above, but the suit is still on {@code wearer} (a squad mate or a dog) and comes off them, part by part. */
+	public static boolean callSentry(ServerPlayer player, IronManSentryEntity s, net.minecraft.world.entity.LivingEntity wearer) {
 		if (!StarkGear.hasRepeaters(player) || active(player) || IronManSuitUpManager.inTransition(player)
 				|| IronManArmor.wearingAnyIronMan(player) || !sentryCallable(player, s)) {
 			return false;
@@ -553,8 +569,10 @@ public final class MicroRepeaterCall {
 		while (taken.size() < 4) {
 			taken.add(ItemStack.EMPTY);
 		}
-		begin(player, suit, taken, energyFrac, integrity, feet, MicroRepeaterSchedule.KIND_SENTRY, Optional.empty(), feet, feet, yaw);
+		begin(player, suit, taken, energyFrac, integrity, feet,
+				wearer == null ? MicroRepeaterSchedule.KIND_SENTRY : MicroRepeaterSchedule.KIND_WORN, Optional.empty(), feet, feet, yaw);
 		RUNS.get(player.getUUID()).drift = drift;
+		RUNS.get(player.getUUID()).wearer = wearer;
 		return true;
 	}
 
@@ -647,6 +665,9 @@ public final class MicroRepeaterCall {
 				failSealed(player, st);
 				return;
 			}
+			if (run.wearer != null) {
+				com.projecthero.mod.ironman.entity.SentryLend.comesOff(run.wearer, player, st.suitId(), run.flight);
+			}
 			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, o.x, o.y + 1.0, o.z, 14, 0.3, 0.5, 0.3, 0.08);
 		}
 		if (run.flight != null && !st.allOn()) {
@@ -735,53 +756,57 @@ public final class MicroRepeaterCall {
 
 	// ---------------------------------------------------------------- v0.18.11: whose turn it is, and calling it off
 
+	/** Whose turn it is on {@code st}'s body: the situation's order, one after another, the faceplate last. Null while it is nobody's. */
+	public static Part nextPart(State st, int age, Turn turn, SuitFlight flight, java.util.function.Predicate<Part> ready) {
+		if (st == null || age < turn.nextAt) {
+			return null;
+		}
+		MicroRepeaterSchedule.Timing t = st.timing();
+		boolean falling = st.situation() == MicroRepeaterSchedule.FALLING;
+		boolean first = true;
+		for (Part p : MicroRepeaterSchedule.situationalOrder(st.situation(), st.seed())) {
+			if (st.on(p)) {
+				continue;
+			}
+			if (p == Part.FACEPLATE) {
+				for (Part o : MicroRepeaterSchedule.PARTS) {
+					if (o != p && !st.on(o)) {
+						return null;
+					}
+				}
+				if (age < t.done(Part.HELMET) + MicroRepeaterSchedule.FACEPLATE_AFTER_SHELL - 6) {
+					return null;
+				}
+			}
+			if (ready.test(p)) {
+				if (first || turn.turnSince >= 0 && age - turn.turnSince > 10) {
+					boolean flier = falling && (p.slot == EquipmentSlot.FEET || p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET);
+					turn.nextAt = age + (flier ? MicroRepeaterSchedule.RESCUE_GAP : falling ? MicroRepeaterSchedule.RUSH_GAP
+							: MicroRepeaterSchedule.ARRIVAL_GAP);
+					turn.turnSince = -1;
+					return p;
+				}
+				if (turn.turnSince < 0) {
+					turn.turnSince = age; // it isn't its turn yet: give the one before it half a second to turn up
+				}
+				return null;
+			}
+			if (flight != null && flight.held(p)) {
+				turn.turnSince = -1; // still on the suit: it goes on in its turn all the same, the others wait round the player for it
+				if (age - turn.nextAt < 60) {
+					return null;
+				}
+			}
+			first = false;
+		}
+		return null;
+	}
+
 	/** Which part goes on next: the situation's order among those that are there, one after another, the faceplate last. */
 	private record Turns(ServerPlayer player, Run run, int age) implements SuitFlight.Host {
 		@Override
 		public Part next(java.util.function.Predicate<Part> ready) {
-			State st = state(player);
-			if (st == null || age < run.nextAt) {
-				return null;
-			}
-			MicroRepeaterSchedule.Timing t = st.timing();
-			boolean falling = st.situation() == MicroRepeaterSchedule.FALLING;
-			boolean first = true;
-			for (Part p : MicroRepeaterSchedule.situationalOrder(st.situation(), st.seed())) {
-				if (st.on(p)) {
-					continue;
-				}
-				if (p == Part.FACEPLATE) {
-					for (Part o : MicroRepeaterSchedule.PARTS) {
-						if (o != p && !st.on(o)) {
-							return null;
-						}
-					}
-					if (age < t.done(Part.HELMET) + MicroRepeaterSchedule.FACEPLATE_AFTER_SHELL - 6) {
-						return null;
-					}
-				}
-				if (ready.test(p)) {
-					if (first || run.turnSince >= 0 && age - run.turnSince > 10) {
-						boolean flier = falling && (p.slot == EquipmentSlot.FEET || p == Part.RIGHT_GAUNTLET || p == Part.LEFT_GAUNTLET);
-						run.nextAt = age + (flier ? MicroRepeaterSchedule.RESCUE_GAP : falling ? MicroRepeaterSchedule.RUSH_GAP
-								: MicroRepeaterSchedule.ARRIVAL_GAP);
-						run.turnSince = -1;
-						return p;
-					}
-					if (run.turnSince < 0) {
-						run.turnSince = age; // it isn't its turn yet: give the one before it half a second to turn up
-					}
-					return null;
-				}
-				if (run.flight != null && run.flight.held(p)) {
-					run.turnSince = -1; // still on the suit: it goes on in its turn all the same, the others wait round the player for it
-					if (age - run.nextAt < 60) {
-						return null;
-					}
-				}
-				first = false;
-			}
-			return null;
+			return nextPart(state(player), age, run, run.flight, ready);
 		}
 
 		@Override
@@ -789,11 +814,15 @@ public final class MicroRepeaterCall {
 			State st = state(player);
 			ServerLevel level = player.serverLevel();
 			player.setAttached(ModAttachments.MICRO_REPEATER_CALL, st.withLanded(p, age, fast));
-			// the latch: a clank, a jolt of sparks at the body part
-			double y = player.getY() + partHeight(p) * player.getScale();
-			IronManSuitUpSounds.playAt(level, player.getX(), y, player.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), y, player.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
+			clank(level, player, partHeight(p) * player.getScale());
 		}
+	}
+
+	/** The latch: a clank, a jolt of sparks at the body part. */
+	public static void clank(ServerLevel level, net.minecraft.world.entity.Entity who, double up) {
+		double y = who.getY() + up;
+		IronManSuitUpSounds.playAt(level, who.getX(), y, who.getZ(), IronManSuitUpSounds.PIECE_HIT, 0.9f, 0.9f + level.random.nextFloat() * 0.3f);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, who.getX(), y, who.getZ(), 6, 0.2, 0.1, 0.2, 0.05);
 	}
 
 	/** The flight of this player's call, or null (the harness and gametests read it). */

@@ -259,6 +259,7 @@ public final class IronManSentryClient {
 		STEPPERS.clear();
 		CATCHES.clear();
 		LENT.clear();
+		OUT.clear();
 		clock++;
 		if (mc.level == null) {
 			CLOSED.clear();
@@ -268,6 +269,10 @@ public final class IronManSentryClient {
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e instanceof IronManSentryEntity s && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() >= 0) {
 				LENT.put(s.stepperId(), s);
+			}
+			if (e instanceof IronManSentryEntity s && (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
+					&& mc.player != null && mc.player.getUUID().equals(s.ownerId())) {
+				OUT.add(s);
 			}
 			if (e instanceof IronManSentryEntity s && s.catching() && s.stepperId() >= 0) {
 				CATCHES.put(s.stepperId(), s);
@@ -311,6 +316,11 @@ public final class IronManSentryClient {
 		return s != null && !s.isRemoved() && s.stepKind() == IronManSentryEntity.STEP_LENT && s.stepperId() == e.getId() ? s : null;
 	}
 
+	/** Do parts of a suit on its way to {@code e}, or off them, hide some of what they wear themself? */
+	public static boolean partsOver(Entity e) {
+		return LentPartsClient.coversAny(e);
+	}
+
 	/** What {@code e} is drawn wearing in {@code slot}: the lent suit's piece, else {@code own}. */
 	public static net.minecraft.world.item.ItemStack drawnPiece(Entity e, net.minecraft.world.entity.EquipmentSlot slot, net.minecraft.world.item.ItemStack own) {
 		IronManSentryEntity s = lent(e);
@@ -321,23 +331,76 @@ public final class IronManSentryClient {
 				}
 			}
 		}
-		return own;
+		return LentPartsClient.covers(e, slot) ? net.minecraft.world.item.ItemStack.EMPTY : own;
 	}
 
-	/** In a squad mate's suit: one small line over the hotbar -- the time and the integrity left, and how to get out. */
+	/**
+	 * In a squad mate's suit: one small line over the hotbar, which suit, its integrity and energy, and (standing) how to get out. For each
+	 * of your own suits somebody has: a small line in the bottom right corner, unless the sentry panel already shows that suit.
+	 */
 	private static void lentHud(GuiGraphics g) {
 		Minecraft mc = Minecraft.getInstance();
-		IronManSentryEntity s = mc.player == null || mc.options.hideGui ? null : lent(mc.player);
-		if (s == null) {
+		if (mc.player == null || mc.level == null || mc.options.hideGui) {
 			return;
 		}
-		float max = IronManEnergy.maxIntegrity(s.suitId());
-		int percent = max <= 0f ? 0 : Mth.ceil(100f * s.integrity() / max);
-		Component line = Component.translatable("hud.projecthero.ironman.lent", (s.lentTicks() + 19) / 20, percent);
-		int w = mc.font.width(line), x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 84;
-		g.fill(x - 4, y - 3, x + w + 4, y + 11, 0x8C050B12);
-		g.drawString(mc.font, line, x, y, percent > 25 ? IronManGui.CYAN : IronManGui.RED);
+		int y = g.guiHeight() - 84;
+		IronManSentryEntity in = lent(mc.player);
+		if (in != null) {
+			boolean grounded = mc.player.onGround() && !mc.player.getAbilities().flying;
+			hudLine(g, Component.translatable(grounded ? "hud.projecthero.ironman.lent" : "hud.projecthero.ironman.lent_air",
+					suitName(in), percent(in), in.lentCharge()), y, in);
+		}
+		y = g.guiHeight() - 11;
+		int lines = 0;
+		for (IronManSentryEntity s : OUT) {
+			if (lines < 3 && s != in && !s.isRemoved() && !(s.getId() == panelOf && mc.level.getGameTime() - panelAt < 3) && mc.level.getEntity(s.stepperId()) instanceof LivingEntity who) {
+				cornerLine(g, Component.translatable("hud.projecthero.ironman.lent_out", who.getDisplayName(), suitName(s), percent(s)), y, s);
+				y -= 12;
+				lines++;
+			}
+		}
 	}
+
+	private static Component suitName(IronManSentryEntity s) {
+		return s.suit() == null ? s.getDisplayName() : Component.translatable(s.suit().nameKey());
+	}
+
+	private static int percent(IronManSentryEntity s) {
+		float max = IronManEnergy.maxIntegrity(s.suitId());
+		return max <= 0f ? 0 : Mth.ceil(100f * s.integrity() / max);
+	}
+
+	/** Right of the hotbar, as small as it has to be to stay clear of it. */
+	private static void cornerLine(GuiGraphics g, Component line, int y, IronManSentryEntity s) {
+		Minecraft mc = Minecraft.getInstance();
+		int w = mc.font.width(line) + 6;
+		float k = Mth.clamp((g.guiWidth() / 2f - 97f) / w, 0.5f, 0.8f);
+		g.pose().pushPose();
+		g.pose().translate(g.guiWidth() - 2f, y, 0f);
+		g.pose().scale(k, k, 1f);
+		g.fill(-w, -2, 0, 10, 0x8C050B12);
+		g.drawString(mc.font, line, -w + 3, 0, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
+		g.pose().popPose();
+	}
+
+	/** The suit the sentry panel drew last, and when. */
+	private static int panelOf = -1;
+	private static long panelAt;
+
+	private static void hudLine(GuiGraphics g, Component line, int y, IronManSentryEntity s) {
+		Minecraft mc = Minecraft.getInstance();
+		int w = mc.font.width(line), most = g.guiWidth() - 16;
+		float k = Math.min(1f, most / (float) w); // a long dog's name or a small window: smaller, never off the screen
+		g.pose().pushPose();
+		g.pose().translate(g.guiWidth() / 2f, y, 0f);
+		g.pose().scale(k, k, 1f);
+		g.fill(-w / 2 - 4, -3, w - w / 2 + 4, 11, 0x8C050B12);
+		g.drawString(mc.font, line, -w / 2, 0, percent(s) > 25 ? IronManGui.CYAN : IronManGui.RED);
+		g.pose().popPose();
+	}
+
+	/** This player's own suits that a squad mate or a dog has on, rebuilt every client tick. */
+	private static final java.util.List<IronManSentryEntity> OUT = new java.util.ArrayList<>();
 
 	/** v0.18.11: player entity id -> the suit catching them out of the air, rebuilt every client tick. */
 	private static final java.util.Map<Integer, IronManSentryEntity> CATCHES = new java.util.HashMap<>();
@@ -647,9 +710,19 @@ public final class IronManSentryClient {
 		if (!s.powered()) {
 			head = Component.translatable("hud.projecthero.ironman.sentry_offline").getString();
 		}
+		boolean worn = (s.stepKind() == IronManSentryEntity.STEP_LENT || s.stepKind() == IronManSentryEntity.STEP_PET)
+				&& s.level().getEntity(s.stepperId()) instanceof LivingEntity;
+		if (worn) { // v0.18.11: a squad mate or a dog has it -- who, and which suit
+			String suitName = suitName(s).getString(), who = s.level().getEntity(s.stepperId()).getDisplayName().getString();
+			int room = w - 14 - font.width(": " + suitName);
+			head = (font.width(who) > room ? font.plainSubstrByWidth(who, Math.max(20, room - 4)) + "." : who) + ": " + suitName;
+			ef = s.lentCharge() / 100f;
+		}
+		panelOf = s.getId();
+		panelAt = s.level().getGameTime();
 		IronManGui.chip(g, font, x, y, w, head, s.powered() ? (s.autoDefending() ? IronManGui.ORANGE : IronManGui.CYAN) : IronManGui.RED);
 		y += 13;
-		if (s.eraThree()) { // v0.18.11 Era III: a parked suit runs on its real reactor
+		if (s.eraThree() || worn) { // v0.18.11 Era III: a parked suit runs on its real reactor
 			g.fill(x, y - 1, x + w, y + IronManUiLayout.GAUGE_ROW_H, 0x8C050B12);
 			IronManGui.gauge(g, font, x + 2, y, w - 4, Component.translatable("hud.projecthero.ironman.sentry_energy").getString(),
 					IronManGui.TEXT_DIM, Math.round(ef * 100f) + "%", IronManGui.TEXT, ef, ef > 0.25f ? IronManGui.CYAN : IronManGui.ORANGE);
