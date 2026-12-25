@@ -546,7 +546,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				p.getInventory().clearContent();
 				var st = TonyStark.state(p).copy();
 				st.mobHighlightOn = false; // no outlines round the pets
-				TonyStark.setState(p, st);
+				p.setAttached(com.projecthero.mod.attachment.ModAttachments.TONY_STARK_STATE, st);
 				base = p.blockPosition();
 			});
 		}

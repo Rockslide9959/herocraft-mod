@@ -9,8 +9,8 @@ import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.PetBody;
 import com.projecthero.mod.ironman.entity.PetClimb;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -23,7 +23,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -50,6 +50,9 @@ final class DogClimbClient {
 		Vec3 spot = Vec3.ZERO;
 		float yaw;
 		float hand, near, far;
+		/** The armour's picture, and how wide it is. */
+		net.minecraft.resources.ResourceLocation tex;
+		int size = WolfArmorPlates.TEX;
 		/** The dog's middle seen from there, the last time it was there to be seen. */
 		Vector3f dog = new Vector3f(-PetClimb.BESIDE, 0f, 0f);
 	}
@@ -73,6 +76,14 @@ final class DogClimbClient {
 
 	static float yaw() {
 		return drawing.yaw;
+	}
+
+	private static void pet(Climb c, LivingEntity e) {
+		PetBody b = PetBody.of(e);
+		if (c.rig.pet == null && b != null && b != PetBody.WOLF) {
+			c.rig.pet = new DogClimbRig.Pet(b, PetBody.size(e));
+			c.size = c.rig.pet.table.tex();
+		}
 	}
 
 	private static float clock(IronManSentryEntity s, float partial) {
@@ -103,10 +114,12 @@ final class DogClimbClient {
 			c.spot = new Vec3(s.lerpTargetX(), s.lerpTargetY(), s.lerpTargetZ()); // (the entity itself still glides there from the dog)
 			c.yaw = s.lerpTargetYRot();
 			Entity dog = mc.level.getEntity(s.stepperId());
-			if (dog != null) {
+			if (dog instanceof LivingEntity animal) {
+				pet(c, animal);
+				DogClimbRig.Pet pet = c.rig.pet;
 				Vector3f d = local(c, dog.position());
 				float side = d.x > 0f ? -1f : 1f;
-				c.hand = ground(s, c, d.x + side * 0.76f, d.z - 0.40f);
+				c.hand = ground(s, c, d.x + side * (pet == null ? 0.76f : pet.handSide), d.z - (pet == null ? 0.40f : pet.handFwd));
 				c.near = ground(s, c, side * 0.125f, 0f);
 				c.far = ground(s, c, side * -0.125f, 0f);
 			}
@@ -138,9 +151,11 @@ final class DogClimbClient {
 	}
 
 	/** Draws what is still on the dog and notes where every plate is. */
-	static void onDog(PoseStack pose, MultiBufferSource buffers, Wolf wolf, IronManSentryEntity s, net.minecraft.resources.ResourceLocation[] tex, int light, float partial,
+	static void onDog(PoseStack pose, MultiBufferSource buffers, LivingEntity wolf, IronManSentryEntity s, net.minecraft.resources.ResourceLocation[] tex, int light, float partial,
 			Bones bones) {
 		Climb c = CLIMBS.computeIfAbsent(s.getId(), k -> new Climb());
+		pet(c, wolf);
+		c.tex = tex[0];
 		c.cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 		float t = clock(s, partial);
 		c.dog = local(c, wolf.getPosition(partial));
@@ -149,7 +164,7 @@ final class DogClimbClient {
 			VertexConsumer vc = buffers.getBuffer(pass == 0 ? RenderType.entityCutoutNoCull(tex[0]) : RenderType.eyes(tex[1]));
 			for (int i = 0; i < c.bones.length; i++) {
 				DogClimbRig.Piece p = DogClimbRig.PIECES.get(i);
-				var plates = DogClimbRig.plates(p, left);
+				var plates = c.rig.worn(p, left);
 				pose.pushPose();
 				bones.bone(pose, plates.get(0), DogClimbRig.limb(p, left));
 				if (pass == 0) {
@@ -157,7 +172,7 @@ final class DogClimbClient {
 				}
 				if (t <= p.start() && !wolf.isInvisible()) {
 					for (WolfArmorPlates.Plate q : plates) {
-						IronManBoxes.draw(pose, vc, q.box(), WolfArmorPlates.TEX, WolfArmorPlates.TEX, pass == 0 ? light : LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+						IronManBoxes.draw(pose, vc, q.box(), c.size, c.size, pass == 0 ? light : LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 					}
 				}
 				pose.popPose();
@@ -196,7 +211,7 @@ final class DogClimbClient {
 				drawing = null;
 				pose.popPose();
 			}
-			plates(c, spot, pose, ctx.consumers(), s, light, left);
+			plates(c, spot, pose, ctx.consumers(), light, left);
 		}
 	}
 
@@ -214,17 +229,20 @@ final class DogClimbClient {
 			if (way <= 0f || way < 1f && c.bones[i] == null) {
 				continue;
 			}
-			WolfArmorPlates.Plate lead = DogClimbRig.plates(p, left).get(0);
+			WolfArmorPlates.Plate lead = c.rig.worn(p, left).get(0);
 			Matrix4f bone = way >= 1f ? null : new Matrix4f(back).translate((float) moved.x, (float) moved.y, (float) moved.z).mul(c.bones[i]);
-			c.rig.fly(p, lead.box(), bone, DogClimbRig.outside(lead));
+			c.rig.fly(p, lead.box(), bone, c.rig.out(p, left));
 			SUIT[i] = new Matrix4f(c.rig.suitSide);
 			DOG[i] = way >= 1f ? null : new Matrix4f(c.rig.dogSide);
 		}
 	}
 
 	/** The dog's side of the plates in the air. */
-	private static void plates(Climb c, Matrix4f spot, PoseStack pose, MultiBufferSource buffers, IronManSentryEntity s, int light, boolean left) {
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(ProjectHeroMod.id("textures/entity/ironman_wolf/" + s.suitId() + ".png")));
+	private static void plates(Climb c, Matrix4f spot, PoseStack pose, MultiBufferSource buffers, int light, boolean left) {
+		if (c.tex == null) {
+			return; // (never seen on it)
+		}
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(c.tex));
 		for (int i = 0; i < DOG.length; i++) {
 			if (DOG[i] == null) {
 				continue;
@@ -233,8 +251,8 @@ final class DogClimbClient {
 			pose.pushPose();
 			pose.last().pose().set(m);
 			pose.last().normal().set(new Matrix3f(m).invert().transpose());
-			for (WolfArmorPlates.Plate q : DogClimbRig.plates(DogClimbRig.PIECES.get(i), left)) {
-				IronManBoxes.draw(pose, vc, q.box(), WolfArmorPlates.TEX, WolfArmorPlates.TEX, light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+			for (WolfArmorPlates.Plate q : c.rig.worn(DogClimbRig.PIECES.get(i), left)) {
+				IronManBoxes.draw(pose, vc, q.box(), c.size, c.size, light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
 			}
 			pose.popPose();
 		}
