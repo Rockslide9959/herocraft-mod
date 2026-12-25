@@ -5,7 +5,7 @@ import java.util.List;
 import com.projecthero.mod.ironman.HulkbusterInnerSuit;
 import com.projecthero.mod.ironman.HulkbusterParts;
 import com.projecthero.mod.ironman.crate.HulkbusterOrbit;
-import com.projecthero.mod.ironman.item.IronManItems;
+import com.projecthero.mod.ironman.item.HulkbusterUplinkItem;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,27 +33,35 @@ public final class HulkbusterUplinkHud {
 	/** The panel's widest (gui px); the text wraps inside it. */
 	static final int MAX_W = 132;
 
-	/** The first live-looking Uplink in the pack (bound to a suit), or EMPTY. */
-	static ItemStack uplink(Player player) {
+	/** v0.18.11: the first live-looking Uplink (bound to a suit) of each Hulkbuster in the pack. */
+	static List<ItemStack> uplinks(Player player) {
+		java.util.Map<String, ItemStack> out = new java.util.TreeMap<>(java.util.Comparator.reverseOrder()); // mark_8, then hulkbuster_2
 		for (ItemStack s : player.getInventory().items) {
-			if (s.is(IronManItems.HULKBUSTER_UPLINK) && HulkbusterOrbit.linkOf(s) != null) {
+			if (HulkbusterUplinkItem.suitOf(s) != null && HulkbusterOrbit.linkOf(s) != null) {
 				CustomData d = s.get(DataComponents.CUSTOM_DATA);
 				if (d != null && d.copyTag().getInt(HulkbusterOrbit.VIEW_KEY) != HulkbusterOrbit.VIEW_UNLINKED) {
-					return s;
+					out.putIfAbsent(HulkbusterUplinkItem.suitOf(s), s);
 				}
 			}
 		}
-		return ItemStack.EMPTY;
+		return List.copyOf(out.values());
 	}
 
 	public static void render(GuiGraphics g, Font font, Player player) {
-		if (HulkbusterParts.wearing(player) || HulkbusterInnerSuit.wearingHulkbusterPiece(player)) {
+		if (HulkbusterParts.wearing(player) || HulkbusterInnerSuit.wearingHulkbusterPiece(player)
+				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterUplink.wearsPiece(player)) {
 			return;
 		}
-		ItemStack key = uplink(player);
-		if (key.isEmpty()) {
-			return;
+		int sw = g.guiWidth(), w = Math.min(MAX_W, sw / 3);
+		int y = SquadLocatorBarHud.clear(sw, sw - w - 4, effectsBottom(player) + 3, w); // v0.18.11: under the squad locator bar where they would meet
+		for (ItemStack key : uplinks(player)) {
+			y = panel(g, font, key, y) + 3;
 		}
+	}
+
+	/** One Uplink's panel at {@code y}; returns its bottom. */
+	private static int panel(GuiGraphics g, Font font, ItemStack key, int y) {
+		String suit = HulkbusterUplinkItem.suitOf(key);
 		CompoundTag tag = key.get(DataComponents.CUSTOM_DATA).copyTag();
 		boolean down = tag.getInt(HulkbusterOrbit.VIEW_KEY) == HulkbusterOrbit.VIEW_DOWN;
 		boolean called = tag.getBoolean(HulkbusterOrbit.HUD_CALLED_KEY);
@@ -62,7 +70,8 @@ public final class HulkbusterUplinkHud {
 
 		int sw = g.guiWidth();
 		int w = Math.min(MAX_W, sw / 3);
-		Component head = Component.translatable(down ? "hud.projecthero.ironman.uplink.deployed" : "hud.projecthero.ironman.uplink.ready");
+		Component head = Component.translatable(HulkbusterUplinkItem.lang(
+				down ? "hud.projecthero.ironman.uplink.deployed" : "hud.projecthero.ironman.uplink.ready", suit));
 		List<FormattedCharSequence> lines = font.split(head, w - 6);
 		boolean info = called && (pct >= 0 || pods >= 0);
 		Component stats = null;
@@ -74,7 +83,6 @@ public final class HulkbusterUplinkHud {
 		}
 		int h = 4 + lines.size() * 10 + (info ? Math.max(1, statLines.size()) * 10 : 0);
 		int x = sw - w - 4;
-		int y = SquadLocatorBarHud.clear(sw, x, effectsBottom(player) + 3, w); // v0.18.11: under the squad locator bar where they would meet
 		g.fill(x, y, x + w, y + h, 0x90101820);
 		g.fill(x, y, x + 1, y + h, IronManGui.CYAN_DIM);
 		int ty = y + 3;
@@ -96,6 +104,7 @@ public final class HulkbusterUplinkHud {
 				g.fill(cx + i * 8 + 1, sy + 1, cx + i * 8 + 6, sy + 6, on ? 0xFF0B3A48 : 0x80101010);
 			}
 		}
+		return y + h;
 	}
 
 	/** Where vanilla's status-effect icons end in the top-right corner (gui px from the top). */

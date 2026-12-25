@@ -458,6 +458,8 @@ public final class ProjectHeroJeiPlugin implements IModPlugin {
 						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_" + id + ".sentry"),
 						net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.call"));
 			}
+			registration.addItemStackInfo(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.HULKBUSTER_2_UPLINK),
+					net.minecraft.network.chat.Component.translatable("projecthero.jei.hulkbuster_2_uplink"));
 			registration.addItemStackInfo(java.util.List.of(new ItemStack(com.projecthero.mod.ironman.item.IronManItems.ARC_REACTOR_MK3),
 					new ItemStack(com.projecthero.mod.ironman.item.IronManItems.AI_CORE)),
 					net.minecraft.network.chat.Component.translatable("projecthero.jei.ironman_era3.parts"));

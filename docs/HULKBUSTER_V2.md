@@ -16,6 +16,7 @@ The last and biggest Sentry Age suit. It has its own id; `mark_8` (Hulkbuster I)
 | `HulkbusterBuild`, `HulkbusterAssembly` | The synced running suit-up / suit-down; the server's side: room, facing, danger, hovering |
 | `HulkbusterPlates`, `HulkbusterSwap` | Integrity per part, what a lost part costs, Veronica's spares |
 | `HulkbusterCall` | What happens when a called suit arrives |
+| `HulkbusterUplink` | Its Uplink: down from orbit, back up |
 | `HulkbusterWall` | The parked suit's job |
 | `ability/era1/EraThreeHulkbuster` | Its moves and its three own wheel weapons, numbers at the top |
 | `client/ironman/hulkbuster2/*` | Drawing, sounds, camera, cracks, footsteps, move poses, first-person arms |
@@ -113,8 +114,28 @@ ordinary parked suit, so a log-out, death or portal on the way just calls the tr
 
 It is too big for the Gantry, which says so.
 
+## Its Uplink (user, 2026-12-25: "the hulkbuster 2 doesnt get a uplink button")
+
+As the first Hulkbuster's (`HULKBUSTER_V0167.md`), with an Uplink of its own: `hulkbuster_2_uplink`, "Mk XV Hulkbuster V2 Uplink", icon from
+`scratchpad/v01811/hb2/uplink_icon.js` (Veronica the satellite). A whole V2 on a Suit Platform shows the **Uplink** button, a lost one **Re-link**.
+
+- `HulkbusterOrbit.Slot.suit` says which suit a slot is for (saved as `Suit`; missing = `mark_8`, so old worlds keep theirs). A key only opens a
+  slot of its own kind. Someone may own both, or several: `keyless` / Re-link go through them one at a time and name the suit.
+- **Right-click, suit in orbit**: the four pieces go from the slot onto the caller within one tick, then the approved suit-up runs
+  (`HulkbusterAssembly.startUp`): on the ground, falling, flying, in any dimension. No energy cost.
+- It stays in orbit, with a line saying why: no space 4 blocks high; no free slots for what is worn now; an Era I suit on (Gantry only); the first
+  Hulkbuster on; 0 integrity; another called suit on its way.
+- **Right-click in the suit** (standing on the ground): the suit-down, and on its last tick the pieces go up as they are. Cut short by a log-out, a death or
+  a teleport, the suit is simply still worn. Only the Uplink of the worn suit does it.
+- **Right-click, suit parked in a loaded place or whole in the pack**: straight back up. Lent out, far away or scattered: a line says so.
+- **In a platform** (right-click the pad, or shift-click): racked again, the Uplink used up, the slot closed.
+- H never calls it from orbit, as for the first one; H still calls it out of Sentry Mode. Sneak + right-click does nothing special (the first one is set down
+  standing where you look).
+- Neither Hulkbuster goes on over the other.
+
 ## Testing
 
 `node scratchpad/v01811/hb2/harness.js install`, `run/hb2film.flag` (see the head of `scratchpad/Hb2FilmHarness.v01811.java.txt`), `runClient`, `... remove`.
 Scenes: ground, air, water, low, tiny, stairs, rush, nether, kill, `moves/...`, `swap/<part>`, `parked`, `call/<blocks>[/fall|roof|again|die|nether]`.
-Gametests: `IronManHulkbusterV2GameTests`.
+`uplink/screen|ground|fall|nether|low|die|dieup|leave|leaveup`: the Uplink.
+Gametests: `IronManHulkbusterV2GameTests`, `IronManHulkbusterV2UplinkGameTests`.
