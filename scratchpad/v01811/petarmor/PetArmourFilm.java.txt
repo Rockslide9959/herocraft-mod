@@ -353,15 +353,18 @@ public final class PetArmourFilm implements ClientModInitializer {
 		});
 		String[] view = { "side", "behind", "eyes" };
 		for (int n = 0; n < 3; n++) {
-			int i = n, t = 190 + n * 330;
+			int i = n, t = 190 + n * 350;
 			at(t, () -> server(p -> {
 				Vec3 at = b(0, 0, -6);
 				p.stopRiding();
-				PETS.get(k).moveTo(at.x, at.y, at.z, 0f, 0f);
-				p.moveTo(at.x, at.y, at.z, 0f, 0f);
+				p.connection.teleport(at.x, at.y, at.z, 0f, 0f); // a real one, as /tp: the horse leaves the client's sight and comes back
+				PETS.get(k).teleportTo(at.x, at.y, at.z);
+				PETS.get(k).setYRot(0f);
+			}));
+			at(t + 14, () -> server(p -> {
 				System.out.println("[PETFILM] mounts " + p.startRiding(PETS.get(k), true) + " suit " + suit[0].stepKind() + " health " + PETS.get(k).getHealth());
 			}));
-			at(t + 12, () -> {
+			at(t + 20, () -> {
 				yaw = yawTo = 0f;
 				pitch = pitchTo = 4f;
 				steering = true;
@@ -406,7 +409,7 @@ public final class PetArmourFilm implements ClientModInitializer {
 				}));
 			}
 		}
-		at(190 + 660 + 480, PetArmourFilm::done);
+		at(190 + 700 + 480, PetArmourFilm::done);
 	}
 
 	private static Entity foe(ServerPlayer p, double x, double z) {
@@ -746,6 +749,16 @@ public final class PetArmourFilm implements ClientModInitializer {
 					}
 				}
 			});
+		}
+		if (plan.equals("fly") && t % 20 == 0) { // what the client itself sees
+			Entity v = mc.player.getVehicle();
+			StringBuilder s = new StringBuilder("[PETFILM] client ").append(t).append(" rides ").append(v == null ? "nothing" : v.getId() + (v.isRemoved() ? " REMOVED " + v.getRemovalReason() : "") + (mc.level.getEntity(v.getId()) == v ? "" : " NOT THE LEVEL'S") + " at " + v.position()).append(", me at ").append(mc.player.position());
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof LivingEntity l && com.projecthero.mod.ironman.entity.PetBody.of(l) != null || e instanceof IronManSentryEntity) {
+					s.append(" | ").append(e.getId()).append(' ').append(e.getType().toShortString()).append(" at ").append(e.position()).append(e.isInvisible() ? " invisible" : "").append(" ticks ").append(e.tickCount);
+				}
+			}
+			System.out.println(s);
 		}
 		if (steering && mc.player != null) {
 			yaw = net.minecraft.util.Mth.approach(yaw, yawTo, 4f);
