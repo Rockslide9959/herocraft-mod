@@ -210,6 +210,24 @@ public final class HulkbusterPose {
 		part.zRot = Mth.lerp(w, part.zRot, z);
 	}
 
+	/**
+	 * Nobody ever sees the wearer through a suit that is coming apart: with a part wrecked (its plates have holes) or changing, only the
+	 * head is still drawn, for an open faceplate, and not even that while the helmet itself is mended.
+	 */
+	public static void hideWearer(net.minecraft.world.entity.player.Player p, net.minecraft.client.model.PlayerModel<?> m) {
+		if (!com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.wearing(p)) {
+			return;
+		}
+		var swap = com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.swap(p);
+		if (!swap.active() && com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.of(p).broken() == 0) {
+			return;
+		}
+		boolean head = m.head.visible, hat = m.hat.visible, keep = swap.part() != com.projecthero.mod.ironman.hulkbuster2.HulkbusterPlates.HEAD;
+		m.setAllVisible(false);
+		m.head.visible = head && keep;
+		m.hat.visible = hat && keep;
+	}
+
 	/** The wearer's own legs are drawn this wide inside the V2. */
 	private static final float SLIM = 0.9f;
 

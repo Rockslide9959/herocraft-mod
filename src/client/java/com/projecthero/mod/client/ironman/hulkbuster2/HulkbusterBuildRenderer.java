@@ -310,34 +310,6 @@ public final class HulkbusterBuildRenderer {
 		}
 	}
 
-	/** The pilot's own limb (or, for the chest, the body) where it sits in the suit; {@code channel} as in {@link #pilot}. */
-	static void pilotLimb(AbstractClientPlayer p, HulkbusterClip.Frame f, Matrix4f base, int channel, MultiBufferSource buffers, int light) {
-		if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer renderer)) {
-			return;
-		}
-		PlayerModel<AbstractClientPlayer> m = renderer.getModel();
-		PoseStack pose = new PoseStack();
-		pose.last().pose().set(base).mul(matrix(HulkbusterClip.pilotFrame(f)));
-		pose.last().normal().set(new Matrix3f(base));
-		pose.scale(8f, 8f, 8f);
-		pose.translate(0f, 1.5f, 0f);
-		pose.scale(1f, -1f, 1f);
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture()));
-		int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
-		ModelPart[] parts = switch (channel) {
-			case 6 -> new ModelPart[] { m.head, m.hat };
-			case 9 -> new ModelPart[] { m.rightArm, m.rightSleeve };
-			case 12 -> new ModelPart[] { m.leftArm, m.leftSleeve };
-			case 15 -> new ModelPart[] { m.rightLeg, m.rightPants };
-			case 18 -> new ModelPart[] { m.leftLeg, m.leftPants };
-			default -> new ModelPart[] { m.body, m.jacket };
-		};
-		float x = channel == 9 ? -5f : channel == 12 ? 5f : channel == 15 ? -1.9f : channel == 18 ? 1.9f : 0f, y = channel == 9 || channel == 12 ? 2f : channel >= 15 ? 12f : 0f;
-		for (ModelPart part : parts) {
-			part(part, x, y, f.pilot, channel, pose, vc, light, overlay);
-		}
-	}
-
 	/** {@code kind}: 0 the skin faces, 1 the insides and machinery, 2 / 3 their lights. */
 	private static void pass(HulkbusterClip c, HulkbusterClip.Frame f, Matrix4f[] at, Matrix3f[] turn, VertexConsumer vc, int light, int kind,
 			boolean noHelmet) {
