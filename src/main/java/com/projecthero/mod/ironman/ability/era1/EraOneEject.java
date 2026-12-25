@@ -32,19 +32,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.16.7 (user) ERA I: the <b>emergency eject</b>. Hold Shift+C for {@link #HOLD_TICKS} (3 s; a bar fills on the HUD --
+ * v0.16.7 (user) ERA I: the <b>emergency eject</b>. Hold H (v0.18.11, user; it was Shift+C) for {@link #HOLD_TICKS} (3 s; a bar fills on the HUD --
  * {@code IronManHud}) in a worn Era I suit and the wearer SHOOTS OUT OF THE BACK of the armour ({@link #launch}: backwards
  * and a little up, fall-safe until they land), while the empty suit stands there on its own for a second and then folds
  * itself into a Suit Crate block ({@link SuitCrateFoldEntity} -> {@code ironman.crate.SuitCrateBlock}) holding the real
  * armour stacks, stamped with the suit's integrity and energy. It works on a wrecked (0 integrity), browned-out or
  * locked-out suit -- that is what it is for.
  *
- * <p>Server-authoritative: the Shift+C press stamps the start, the release (or letting go of Shift) cancels, and
+ * <p>Server-authoritative: the press ({@code IronManHKey}) stamps the start, the release cancels, and
  * {@link #tick} ejects once the hold has lasted. The press and launch maps are static per-world state -- cleared in
  * {@code ServerStateReset} and on disconnect.
  */
 public final class EraOneEject {
-	/** v0.16.7 (user): hold Shift+C this long. */
+	/** v0.16.7 (user): hold H this long. */
 	public static final int HOLD_TICKS = 60;
 	/** The launch out of the back: horizontal speed (backwards) and lift. */
 	public static final double LAUNCH_BACK = 0.85;
@@ -107,7 +107,7 @@ public final class EraOneEject {
 		LAUNCHED.remove(player);
 	}
 
-	/** Is this player holding Shift+C on an Era I suit right now (server)? */
+	/** Is this player holding H on an Era I suit right now (server)? */
 	public static boolean holding(ServerPlayer player) {
 		return HOLD_START.containsKey(player.getUUID());
 	}
@@ -125,7 +125,7 @@ public final class EraOneEject {
 	}
 
 	/**
-	 * How long Shift+C must be held on {@code suitId}: the eject's 3 s, or -- v0.17.7 (user) round 2, for a suit that folds
+	 * How long H must be held on {@code suitId}: the eject's 3 s, or -- v0.17.7 (user) round 2, for a suit that folds
 	 * into an attache case -- the Era II fold hold ({@link PortableDeploy#FOLD_HOLD_TICKS}); the fold animation then plays by
 	 * itself ({@link EraOneAttache#beginFold}).
 	 */
@@ -133,10 +133,10 @@ public final class EraOneEject {
 		return EraOneAttache.folds(suitId) ? PortableDeploy.FOLD_HOLD_TICKS : HOLD_TICKS;
 	}
 
-	/** A Shift+C edge on a worn Era I suit ({@link IronManEraOne#ejectKey}). */
+	/** An edge of the held H on a worn Era I suit ({@link IronManEraOne#ejectKey}). */
 	public static void key(ServerPlayer player, IronManSuit suit, boolean pressed) {
 		if (pressed && suit != null && EraOneMk5Cloak.ownsShiftC(suit.id())) {
-			// v0.17.7 (user): the Mk V's Shift+hold C is the client's suitcase / cloak picker (its choice arrives as a payload,
+			// v0.17.7 (user): the Mk V's hold is the client's suitcase / cloak picker (its choice arrives as a payload,
 			// EraOneMk5Cloak) -- no eject hold
 			return;
 		}
@@ -161,7 +161,7 @@ public final class EraOneEject {
 			return;
 		}
 		String worn = IronManArmor.wornSuitId(player);
-		if (!player.isAlive() || !player.isShiftKeyDown() || !IronManEraOne.isEraOne(worn) || IronManSuitUpManager.inTransition(player)) {
+		if (!player.isAlive() || !IronManEraOne.isEraOne(worn) || IronManSuitUpManager.inTransition(player)) {
 			HOLD_START.remove(player.getUUID());
 			return;
 		}

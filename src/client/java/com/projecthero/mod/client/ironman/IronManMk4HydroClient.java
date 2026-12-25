@@ -121,6 +121,9 @@ public final class IronManMk4HydroClient {
 		if (nn >= 2) {
 			for (int i = 0; i < 6; i++) {
 				int k = i % Math.min(nn, 4);
+				if (com.projecthero.mod.client.IronManFlightFxClient.lit(p, k, 1f) <= 0f) {
+					continue; // v0.18.11: that boot or gauntlet is still on its way
+				}
 				Vec3 at = np[k].add(nd[k].scale(0.2 + level.random.nextDouble() * 1.2));
 				level.addParticle(ParticleTypes.BUBBLE, at.x, at.y, at.z, nd[k].x * 0.3, nd[k].y * 0.3 + 0.02, nd[k].z * 0.3);
 			}

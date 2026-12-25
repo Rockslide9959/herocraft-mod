@@ -11,18 +11,19 @@ import com.projecthero.mod.ironman.entity.IronManSentryEntity;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * v0.17.7 (user: "Give the Mark 8 and Mark 9 Sentry Mode"): <b>Shift + hold C = Sentry Mode</b> on the Mk VIII Space
+ * v0.17.7 (user: "Give the Mark 8 and Mark 9 Sentry Mode"): <b>the Sentry Mode hold</b> (v0.18.11, user: on H now, timed from {@code IronManHKey};
+ * the class keeps its old name) on the Mk VIII Space
  * ({@code mark_vii}) and the Mk IX Inferno ({@code mark_9}), the same rule as the Mk VII's ({@link EraOneMk7Moves#shiftCKey}): the
- * press starts the hold, {@link #HOLD_TICKS} later with Shift still down the wearer steps out and the suit stands powered and lit as
+ * press starts the hold, {@link #HOLD_TICKS} later the wearer steps out and the suit stands powered and lit as
  * the shared three-mode sentry ({@link IronManSentryEntity}, Stay / Defense / Follow -- {@link EraOneMk7Moves#MODE_SENTRY_SUITS}); a
- * release before that does nothing. Plain C / hold C keep their own moves (Zero-G Field / Reactor Overload, Thermal Siphon).
+ * release before that does nothing. C keeps its own moves.
  *
  * <p>The Mk VII keeps its own hold state inside {@code EraOneMk7Moves}; {@link EraOneMk7Moves#ownsShiftC} / {@code shiftCKey} /
  * {@code holdingShiftC} route these two suits here, so {@code IronManAbilityManager}, the HUD's SENTRY cell and the I page treat all
  * three alike. The hold map is cleared by {@code ServerStateReset} and on logout / death.
  */
 public final class SentryShiftC {
-	/** The suits whose Shift + hold C is Sentry Mode through this class (the Mk VII has its own). */
+	/** The suits whose hold is Sentry Mode through this class (the Mk VII has its own). */
 	public static final Set<String> SUITS = plusEraThree(EraTwoMk8Moves.SUIT, "mark_9", EraTwoHulkbusterMoves.SUIT); // v0.17.7: + the Hulkbuster (its old hold-C sentry); v0.18.11: + every Era III suit
 
 	/** {@code ids} and every Era III suit. */
@@ -35,11 +36,7 @@ public final class SentryShiftC {
 	/** The hold: the Mk VII's (= the Mk V / Mk VI picker's, 0.5 s). */
 	public static final int HOLD_TICKS = EraOneMk7Moves.SENTRY_HOLD_TICKS;
 
-	/**
-	 * v0.17.7 (user: "Give shift+C an ability and make shift+holdC the climb out move with an animation"): on the Hulkbuster a Shift+C
-	 * released before this is the Palm Shockwave ({@link EraTwoHulkbusterMoves#palmShockwave}); held this long (0.9 s, a HUD fill) it
-	 * climbs you out of the back with the full animation.
-	 */
+	/** The Hulkbuster I: held this long (0.9 s, a HUD fill) you climb out of the back with the full animation. */
 	public static final int HB_CLIMB_HOLD_TICKS = 18;
 
 	private static final Map<UUID, Long> DOWN_AT = new ConcurrentHashMap<>();
@@ -67,23 +64,20 @@ public final class SentryShiftC {
 		DOWN_AT.clear();
 	}
 
-	/** Does Shift+C on {@code suitId} belong to this class? */
+	/** Does the Sentry Mode hold on {@code suitId} belong to this class? */
 	public static boolean owns(String suitId) {
 		return suitId != null && SUITS.contains(suitId);
 	}
 
-	/** Is Shift+C being held toward Sentry Mode right now (server)? */
+	/** Is H being held toward Sentry Mode right now (server)? */
 	public static boolean holding(ServerPlayer p) {
 		return DOWN_AT.containsKey(p.getUUID());
 	}
 
-	/** An edge of Shift+C on a worn Mk VIII / Mk IX (from {@code IronManAbilityManager} via {@link EraOneMk7Moves#shiftCKey}). */
+	/** An edge of the held key on a worn Mk VIII / Mk IX (from {@code IronManHKey} via {@link EraOneMk7Moves#shiftCKey}). */
 	public static void key(ServerPlayer p, boolean pressed) {
 		if (!pressed) {
-			Long at = DOWN_AT.remove(p.getUUID());
-			if (at != null && com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER.equals(IronManArmor.wornSuitId(p))) {
-				com.projecthero.mod.ironman.suit.IronManSuitUpManager.beginSuitDown(p, com.projecthero.mod.ironman.suit.EraThree.HULKBUSTER); // v0.18.11 Hulkbuster V2: a tap takes it apart where it stands
-			}
+			DOWN_AT.remove(p.getUUID());
 			return;
 		}
 		if (DOWN_AT.containsKey(p.getUUID()) || !owns(IronManArmor.wornSuitId(p)) || !p.isAlive()) {
@@ -92,7 +86,7 @@ public final class SentryShiftC {
 		DOWN_AT.put(p.getUUID(), p.level().getGameTime());
 	}
 
-	/** Per player tick ({@code IronManSuitTicker}): step out once the hold has lasted (Shift still down), else keep / drop it. */
+	/** Per player tick ({@code IronManSuitTicker}): step out once the hold has lasted (H still down), else keep / drop it. */
 	public static void tick(ServerPlayer p) {
 		tick(p, p.level().getGameTime());
 	}
@@ -103,7 +97,7 @@ public final class SentryShiftC {
 		if (at == null) {
 			return false;
 		}
-		if (!p.isAlive() || !p.isShiftKeyDown() || !owns(IronManArmor.wornSuitId(p))) {
+		if (!p.isAlive() || !owns(IronManArmor.wornSuitId(p))) {
 			DOWN_AT.remove(p.getUUID());
 			return false;
 		}
@@ -129,7 +123,7 @@ public final class SentryShiftC {
 		return at == null ? 0f : Math.min(1f, (p.level().getGameTime() - at) / (float) holdTicks(p));
 	}
 
-	/** Gametests: Shift+C held {@code holdTicks} (Shift down the whole time), then the tick runs. True when the sentry stepped out. */
+	/** Gametests: H held {@code holdTicks}, then the tick runs. True when the sentry stepped out. */
 	public static boolean holdForTests(ServerPlayer p, int holdTicks) {
 		DOWN_AT.remove(p.getUUID());
 		key(p, true);

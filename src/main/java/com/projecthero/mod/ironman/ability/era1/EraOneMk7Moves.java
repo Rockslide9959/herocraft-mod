@@ -267,7 +267,7 @@ public final class EraOneMk7Moves {
 		boolean cHeld;
 		long cDownAt;
 		boolean cOverloadDone;
-		/** Shift + C held down (Sentry Mode after {@link #SENTRY_HOLD_TICKS}); -1 = not. */
+		/** H held down (Sentry Mode after {@link #SENTRY_HOLD_TICKS}); -1 = not. */
 		long shiftCDownAt = -1L;
 	}
 
@@ -1064,14 +1064,14 @@ public final class EraOneMk7Moves {
 	}
 
 	/**
-	 * Does Shift+C on this suit belong to {@link #shiftCKey} (Sentry Mode), not a fold? v0.17.7 (user): the Mk VIII and Mk IX too
+	 * Is this suit's hold Sentry Mode ({@link #shiftCKey})? v0.17.7 (user): the Mk VIII and Mk IX too
 	 * ({@link SentryShiftC}).
 	 */
 	public static boolean ownsShiftC(String suitId) {
 		return SUIT.equals(suitId) || SentryShiftC.owns(suitId);
 	}
 
-	/** Is Shift+C being held toward Sentry Mode right now (server)? Its release must reach {@link #shiftCKey} too. */
+	/** Is H being held toward Sentry Mode right now (server)? Its release must reach {@link #shiftCKey} too. */
 	public static boolean holdingShiftC(ServerPlayer p) {
 		if (SentryShiftC.holding(p)) {
 			return true;
@@ -1081,9 +1081,8 @@ public final class EraOneMk7Moves {
 	}
 
 	/**
-	 * v0.17.7 Mk VII round (user: "Keep Sentry Mode, but on Shift + HOLD C"): an edge of Shift+C on the worn Mk VII (from
-	 * {@code IronManAbilityManager}). The press starts the hold; {@link #SENTRY_HOLD_TICKS} later, Shift still down, the suit steps
-	 * you out into Sentry Mode ({@link #tickShiftC}); a release before that does nothing.
+	 * An edge of the held H on a suit with Sentry Mode (v0.18.11, user: it was Shift + hold C; from {@code IronManHKey}). The press starts
+	 * the hold; {@link #SENTRY_HOLD_TICKS} later the suit steps you out ({@link #tickShiftC}); a release before that does nothing here.
 	 */
 	public static void shiftCKey(ServerPlayer p, boolean pressed) {
 		// v0.17.7 (user): the Mk VIII / Mk IX hold lives in SentryShiftC (the release always reaches both)
@@ -1100,7 +1099,7 @@ public final class EraOneMk7Moves {
 			return;
 		}
 		C7 s = state(p);
-		if (s.shiftCDownAt >= 0L || !working(p)) {
+		if (s.shiftCDownAt >= 0L || !wearing(p)) { // v0.18.11: a dead or wrecked suit lets you out too
 			return;
 		}
 		s.shiftCDownAt = p.level().getGameTime();
@@ -1110,7 +1109,7 @@ public final class EraOneMk7Moves {
 		if (s.shiftCDownAt < 0L) {
 			return;
 		}
-		if (!p.isShiftKeyDown()) {
+		if (!wearing(p)) {
 			s.shiftCDownAt = -1L;
 			return;
 		}
@@ -1120,7 +1119,7 @@ public final class EraOneMk7Moves {
 		}
 	}
 
-	/** Gametests: 0..1 of the Shift+C hold (for the HUD too, server side), 0 when not holding. */
+	/** Gametests: 0..1 of the hold (for the HUD too, server side), 0 when not holding. */
 	public static float shiftCProgress(ServerPlayer p) {
 		C7 s = peek(p);
 		return s == null || s.shiftCDownAt < 0L ? 0f : Math.min(1f, (p.level().getGameTime() - s.shiftCDownAt) / (float) SENTRY_HOLD_TICKS);
@@ -1175,7 +1174,7 @@ public final class EraOneMk7Moves {
 		return holdTicks >= OVERLOAD_HOLD_TICKS && tryOverload(p, mk7());
 	}
 
-	/** Gametests: Shift+C held {@code holdTicks} (Shift down the whole time), then the tick runs. True when the sentry stepped out. */
+	/** Gametests: H held {@code holdTicks}, then the tick runs. True when the sentry stepped out. */
 	public static boolean shiftCHoldForTests(ServerPlayer p, int holdTicks) {
 		C7 s = state(p);
 		s.shiftCDownAt = -1L;
@@ -1189,23 +1188,20 @@ public final class EraOneMk7Moves {
 	}
 
 	/**
-	 * Unsuited C / Sneak+C with one of your Centurion sentries within {@link #SENTRY_KEY_RANGE}: C cycles its mode (Stay -> Defense ->
-	 * Follow); Sneak+C calls it back -- close enough, it opens and you walk in; further, it comes to you in Follow. False (the key does
-	 * its usual thing) with no such sentry.
+	 * H with no suit on and one of your Mk VI-IX sentries within {@link #SENTRY_KEY_RANGE}: the nearest comes back ({@link #recall}).
+	 * False with no such sentry. (v0.18.11, user: its mode is changed with Sneak + right-click on it, no key does that any more.)
 	 */
 	public static boolean unsuitedC(ServerPlayer p) {
 		IronManSentryEntity sentry = nearestSentry(p);
-		if (sentry == null) {
-			return false;
+		return sentry != null && recall(p, sentry);
+	}
+
+	/** Close enough, {@code sentry} opens and you walk in; further away it comes to you in Follow. */
+	public static boolean recall(ServerPlayer p, IronManSentryEntity sentry) {
+		if (!sentry.recall(p)) {
+			sentry.setMode(IronManSentryEntity.FOLLOW);
+			say(p, "sentry_coming");
 		}
-		if (p.isShiftKeyDown()) {
-			if (!sentry.recall(p)) {
-				sentry.setMode(IronManSentryEntity.FOLLOW);
-				say(p, "sentry_coming");
-			}
-			return true;
-		}
-		sentry.cycleMode(p);
 		return true;
 	}
 
@@ -1251,16 +1247,15 @@ public final class EraOneMk7Moves {
 
 	static void tickPlayer(ServerPlayer p, C7 s) {
 		long now = p.level().getGameTime();
+		tickShiftC(p, s, now); // v0.18.11: before the check below, so a dead suit lets you out as well
 		if (!working(p)) {
 			EraOneMk4Moves.tickTractorForSuit(p, SUIT, false);
 			retract(p, s, false);
 			stopTriBeam(p, s);
 			s.cHeld = false;
-			s.shiftCDownAt = -1L;
 			s.dashLeft = 0;
 			return;
 		}
-		tickShiftC(p, s, now);
 		if (!wearing(p)) {
 			return; // stepped out into Sentry Mode just now
 		}

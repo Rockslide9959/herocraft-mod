@@ -96,7 +96,7 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 
 	/** The shared part: the hold, the powered three-mode sentry with the suit's integrity / energy, Stay / Follow / Defense, unsuited C. */
 	private static IronManSentryEntity stepOut(GameTestHelper h, ServerPlayer p, String suit) {
-		h.assertTrue(EraOneMk7Moves.ownsShiftC(suit) && SentryShiftC.owns(suit), suit + ": Shift+C is Sentry Mode");
+		h.assertTrue(EraOneMk7Moves.ownsShiftC(suit) && SentryShiftC.owns(suit), suit + ": holding H is Sentry Mode");
 		h.assertFalse(PortableDeploy.foldsOnShiftC(suit), suit + ": no portable fold any more");
 		h.assertTrue(EraOneMk7Moves.MODE_SENTRY_SUITS.contains(suit), suit + ": the three-mode sentry");
 		// plain C (no Shift) never steps out (it is the suit's own C move)
@@ -104,15 +104,13 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), false);
 		h.assertTrue(IronManArmor.wearingFullSuit(p, suit), suit + ": plain C keeps the suit on");
 		float integ = IronManEnergy.integrity(p, suit), energy = IronManEnergy.energy(p, suit);
-		p.setShiftKeyDown(true);
 		h.assertFalse(SentryShiftC.holdForTests(p, SentryShiftC.HOLD_TICKS - 2), suit + ": let go early: nothing");
 		h.assertTrue(IronManArmor.wearingFullSuit(p, suit), suit + ": still suited");
 		// through the real key path: the press starts the hold, the tick after the hold steps out
-		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), true);
+		com.projecthero.mod.ironman.ability.IronManHKey.press(p, false);
 		h.assertTrue(EraOneMk7Moves.holdingShiftC(p), suit + ": holding toward Sentry Mode");
-		h.assertTrue(SentryShiftC.tick(p, p.level().getGameTime() + SentryShiftC.HOLD_TICKS), suit + ": Shift + hold C (0.5 s): Sentry Mode");
-		AbilityRouter.handleInput(p, AbilitySlot.SLOT_6.number(), false);
-		p.setShiftKeyDown(false);
+		h.assertTrue(SentryShiftC.tick(p, p.level().getGameTime() + SentryShiftC.HOLD_TICKS), suit + ": hold H (0.5 s): Sentry Mode");
+		com.projecthero.mod.ironman.ability.IronManHKey.release(p, false);
 		h.assertFalse(IronManArmor.wearingAnyIronMan(p), suit + ": stepped out");
 		IronManSentryEntity s = sentry(h, p);
 		h.assertTrue(s.modeSentry() && !s.centurion() && s.powered() && suit.equals(s.suitId()), suit + ": a powered three-mode sentry");
@@ -123,10 +121,8 @@ public class IronManSentryMk89GameTests implements FabricGameTest {
 	}
 
 	private static void modes(GameTestHelper h, ServerPlayer p, IronManSentryEntity s, String suit) {
-		// the unsuited C cycles its mode
-		int m0 = s.mode();
-		h.assertTrue(EraOneMk7Moves.unsuitedC(p), suit + ": unsuited C reaches the sentry");
-		h.assertTrue(s.mode() != m0, suit + ": and cycles its mode");
+		// v0.18.11: H calls it (no key cycles its mode any more)
+		h.assertTrue(com.projecthero.mod.ironman.suit.IronManSuitCall.hOptions(p).stream().anyMatch(o -> suit.equals(o.suitId())), suit + ": on the hold-H list");
 		// Follow follows
 		s.setMode(IronManSentryEntity.FOLLOW);
 		BlockPos away = h.absolutePos(new BlockPos(6, 2, 6));
