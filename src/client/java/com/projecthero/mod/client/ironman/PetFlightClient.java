@@ -9,7 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projecthero.mod.client.IronManFlightFxClient;
-import com.projecthero.mod.client.render.BeamDraw;
+import com.projecthero.mod.client.darkseid.BeamDraw;
 import com.projecthero.mod.client.sound.IronManThrusterSoundInstance;
 import com.projecthero.mod.ironman.IronManFlightLook;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
