@@ -1013,7 +1013,19 @@ public final class IronManHud {
 			cHeldSince = now;
 		}
 		String key = VanillaHud.keyLabel(slot);
-		if (shift) {
+		// v0.18.11 (user): the suit's own Sneak+C move
+		com.projecthero.mod.ironman.ability.IronManComicKit.Move sneakC = com.projecthero.mod.ironman.ability.IronManSneakC.move(suitId);
+		if (shift && sneakC != null) {
+			String sKey = suitId + "/" + sneakC.cooldownKey();
+			Long sAt = state.abilityReadyAt.get(sKey);
+			long sLeft = sAt == null ? 0 : Math.max(0, sAt - now);
+			VanillaHudExtras.icon(s, i, new ItemStack(sneakC.icon()));
+			VanillaHudExtras.iconSlot(s, i, key, !offline, true, sLeft > 0 ? cooldownFrac(sKey, sAt, now) : 0f, IronManUiLayout.ceilSecs(sLeft),
+					left > 0 ? cooldownFrac(cdKey, readyAt, now) : 0f, false);
+			if (offline && sLeft <= 0) {
+				VanillaHudExtras.tint(s, i, 0x70500000);
+			}
+		} else if (shift) {
 			boolean attacheIcon = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId); // v0.17.7 (user) Mk III
 			VanillaHudExtras.icon(s, i, mk7Sentry ? new ItemStack(net.minecraft.world.item.Items.ARMOR_STAND)
 					: fold != null ? new ItemStack(fold.packedItem().get())
@@ -1136,7 +1148,7 @@ public final class IronManHud {
 				: Component.translatable(tap.nameKey());
 		// v0.17.7 (user): the Mk III's Shift+C folds it into a Stark attache case
 		boolean attache = com.projecthero.mod.ironman.ability.era1.EraOneAttache.folds(suitId);
-		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain,
+		return MoveListOverlay.Row.of(MoveListOverlay.key(slot), plain, sneakC != null ? Component.translatable(sneakC.nameKey()) :
 				Component.translatable(fold != null ? "hud.projecthero.ironman.era2.fold_move"
 						// v0.17.7 Mk VII round (user): the Mk VII's Shift+hold C = Sentry Mode
 						: mk7Sentry ? "hud.projecthero.ironman.e2mk7.sentry_move"
