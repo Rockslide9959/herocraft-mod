@@ -112,6 +112,12 @@ public final class MicroRepeaterPose {
 		long seed;
 		int situation;
 		float endAge = -1f;
+		/** The expected landings of the parts now coming on (call ages, -1 = not yet), and the age they were worked out at. */
+		final float[] guess = new float[MicroRepeaterSchedule.COUNT];
+		long guessAt = Long.MIN_VALUE;
+		/** How much the call has the body: 0 while the suit is still far off, 1 once its parts are round the player. */
+		float ready;
+		float readyT = Float.NaN;
 		float fallTime;
 		int lastShake = Integer.MIN_VALUE;
 		/** The watching head: spring position / velocity (yaw, pitch; model space, rad) and the time it was last stepped. */
@@ -162,7 +168,7 @@ public final class MicroRepeaterPose {
 			tr.start = st.start();
 			tr.seed = st.seed();
 			tr.situation = st.situation();
-			tr.timing = st.timing();
+			tr.timing = expecting(player, tr, st, now - st.start());
 		} else if (tr == null || tr.timing == null) {
 			return false;
 		}
@@ -176,7 +182,21 @@ public final class MicroRepeaterPose {
 		if (st == null && tr.endAge < 0f) {
 			tr.endAge = age;
 		}
-		float global = smooth(age / EASE_IN);
+		// v0.18.11: a suit on its way from far off changes nothing yet -- the body gets ready as the parts come close
+		SuitFlightClient.Flight fl = SuitFlightClient.of(player.getId());
+		boolean close = tr.endAge >= 0f || st != null && st.dock() >= 0;
+		if (!close && fl != null && !fl.waiting()) {
+			for (int i = 0; i < MicroRepeaterSchedule.COUNT && !close; i++) {
+				close = !fl.landed(i) && fl.pos(i, partial).distanceToSqr(player.position()) < 14 * 14;
+			}
+		}
+		float step = Float.isNaN(tr.readyT) ? 0f : Mth.clamp(age - tr.readyT, 0f, 3f);
+		tr.readyT = age;
+		tr.ready = Mth.clamp(tr.ready + (close ? step : -step) / (EASE_IN + 2f), 0f, 1f);
+		if (tr.ready <= 0f && tr.endAge < 0f) {
+			return false;
+		}
+		float global = smooth(tr.ready);
 		if (tr.endAge >= 0f) {
 			float out = 1f - smooth((age - tr.endAge) / FADE_OUT);
 			if (out <= 0.001f) {
@@ -193,6 +213,27 @@ public final class MicroRepeaterPose {
 		p.compute();
 		p.write();
 		return true;
+	}
+
+	/**
+	 * v0.18.11: when the parts that are about to go on will probably land -- from how far each still has to go and how fast it is coming --
+	 * so the body readies itself for them as it did when they came on a clock. Kept steady between ticks: a guess is only moved gently.
+	 */
+	private static MicroRepeaterSchedule.Timing expecting(Player player, Track tr, MicroRepeaterCall.State st, long age) {
+		SuitFlightClient.Flight f = SuitFlightClient.of(player.getId());
+		if (tr.guessAt != age) {
+			tr.guessAt = age;
+			for (int i = 0; i < tr.guess.length; i++) {
+				if (f == null || st.landed().get(i) >= 0 || !f.docking(i)) {
+					tr.guess[i] = -1f;
+					continue;
+				}
+				double d = f.pos(i, 0f).distanceTo(f.wearer(0f).add(0, player.getBbHeight() * 0.55, 0));
+				float at = age + (float) Math.max(1.0, (d - 0.4) / 0.45);
+				tr.guess[i] = tr.guess[i] < 0f ? at : tr.guess[i] + (at - tr.guess[i]) * 0.35f;
+			}
+		}
+		return st.timing().expecting(tr.guess);
 	}
 
 	/** Eases the movement weights toward what the player is doing right now. */
@@ -422,7 +463,7 @@ public final class MicroRepeaterPose {
 			}
 			// --- falling: tumble and flail, then spread out to catch the parts
 			if (fw > 0.001f) {
-				float spread = smooth((age - firstLaunch()) / 10f) * 0.75f + smooth(tr.fallTime / 30f) * 0.25f;
+				float spread = tr.ready * 0.75f + smooth(tr.fallTime / 30f) * 0.25f;
 				float tumble = (1f - spread) * fw, star = spread * fw;
 				// round 2: a slow, loose flail (half the swing, about 60 % of the speed of round 1), not a windmill
 				float a = age;
@@ -450,15 +491,6 @@ public final class MicroRepeaterPose {
 			}
 		}
 
-		/** The first launch tick of the call (the parts are in the air from then). */
-		float firstLaunch() {
-			float f = Float.MAX_VALUE;
-			for (Part p : MicroRepeaterSchedule.PARTS) {
-				f = Math.min(f, t.launch(p));
-			}
-			return f;
-		}
-
 		// ------------------------------------------------ anticipation: which part comes next
 
 		/** How much the watching head gives way this frame (the helmet bow takes the head over). */
@@ -468,7 +500,7 @@ public final class MicroRepeaterPose {
 			float limbs = 1f - 0.75f * tr.run; // running keeps its legs; arms still reach
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				float arrive = t.arrive(p);
-				float lead = Math.min(t.flight(p), t.rescued(p) ? LEAD_RESCUE : LEAD);
+				float lead = Math.min(t.approach(p), t.rescued(p) ? LEAD_RESCUE : LEAD);
 				if (age < arrive - lead || age > arrive + 8f) {
 					continue;
 				}
@@ -566,7 +598,7 @@ public final class MicroRepeaterPose {
 			float best = Float.MAX_VALUE;
 			for (Part p : MicroRepeaterSchedule.PARTS) {
 				float arrive = t.arrive(p);
-				if (age >= t.launch(p) && age < arrive - 2.5f && arrive < best) {
+				if (age < arrive - 2.5f && arrive < best && MicroRepeaterClient.flyingPos(player, p, partial) != null) {
 					best = arrive;
 					target = p;
 				}

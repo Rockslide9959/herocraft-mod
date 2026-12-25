@@ -444,11 +444,11 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		p.setShiftKeyDown(true);
 		h.assertTrue(HulkbusterParts.wearing(p), "Shift+C tap: still in the suit");
 		h.assertFalse(com.projecthero.mod.ironman.TonyStark.abilityReady(p, HB, EraTwoHulkbusterMoves.CLAP_ID), "the Palm Shockwave fired (on cooldown)");
-		// Shift + HOLD C (0.9 s) climbs out -- and the climb plays even with Shift still held
+		// HOLD H (0.9 s) climbs out -- and the climb plays even with Shift held
 		h.assertFalse(com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS - 2),
 				"a shorter hold does not climb out");
 		h.assertTrue(com.projecthero.mod.ironman.ability.era1.SentryShiftC.holdForTests(p, com.projecthero.mod.ironman.ability.era1.SentryShiftC.HB_CLIMB_HOLD_TICKS),
-				"Shift + hold C: climbing out");
+				"hold H: climbing out");
 		h.assertFalse(IronManArmor.wearingAnyIronMan(p), "the suit is off you");
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> left = h.getLevel().getEntities(IronManEntityTypes.SENTRY,
 				new AABB(p.position(), p.position()).inflate(5), x -> p.getUUID().equals(x.ownerId()));

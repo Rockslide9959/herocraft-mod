@@ -143,6 +143,9 @@ public final class IronManMk6Client {
 				if (self && !boot) {
 					continue; // first person: your own palms are in view -- only the boot jets below you
 				}
+				if (com.projecthero.mod.client.IronManFlightFxClient.lit(p, i, pt) <= 0f) {
+					continue; // v0.18.11: that boot or gauntlet is still on its way
+				}
 				Vec3 tip = np[i].add(nd[i].scale((boot ? 2.6 : 1.4) * flicker));
 				BeamDraw.segment(vc, pose, np[i], tip, cam, glow ? (boot ? 0.28f : 0.16f) : (boot ? 0.09f : 0.05f), 0.01f, glow ? FLAME : FLAME_CORE,
 						boot ? 0.9f : 0.75f, 0f);

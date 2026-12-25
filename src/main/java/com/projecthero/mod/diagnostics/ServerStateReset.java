@@ -150,14 +150,16 @@ public final class ServerStateReset {
 		com.projecthero.mod.ironman.ability.era1.EraTwoHulkbusterMoves.clearSessionState(); // v0.17.7: Hulkbuster moveset (grab, charge, slam, beam, C hold -- ids only)
 		com.projecthero.mod.ironman.ability.era1.EraOneMk5Stealth.clearSessionState(); // v0.16.7 (user): Mk V Active Camo / Silent Running / sleepers
 		com.projecthero.mod.ironman.ability.IronManComicRouter.clearSessionState();
+		com.projecthero.mod.ironman.ability.IronManHKey.clearSessionState(); // v0.18.11: held H
 		com.projecthero.mod.ironman.ability.IronManSneakC.clearSessionState(); // v0.18.11: held Sneak+C
 		com.projecthero.mod.ironman.ability.era1.EraOneMk34State.clearSessionState(); // v0.16.7 Era I: Mk III / Mk IV running moves, mines, charges, lamps
 		com.projecthero.mod.ironman.ability.era1.EraOneMk12State.clearSessionState(); // v0.16.7 Era I Mk I / Mk II running moves
 		com.projecthero.mod.ironman.ability.era1.EraOneMk2State.clearSessionState(); // v0.17.7 Mk II moveset: skates, searchlight lights, holograms
 		com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves.clearSessionState(); // v0.17.7 Mk VI moveset: beams, marks, overcharge, ram (UUIDs only)
+		com.projecthero.mod.ironman.ability.era1.sneakc.EraTwoSneakC.clearSessionState(); // v0.18.11 Sneak+C attacks in progress (UUIDs only)
 		com.projecthero.mod.ironman.ability.era1.EraOneMk1Smoke.clearSessionState(); // v0.17.7 round 2: Mk I Smoke Screen clouds (hide players)
 		com.projecthero.mod.ironman.IronManIntegrity.clearSessionState();
-		com.projecthero.mod.ironman.ability.era1.EraOneEject.clearSessionState(); // v0.16.7: the Shift+C eject holds + launches
+		com.projecthero.mod.ironman.ability.era1.EraOneEject.clearSessionState(); // v0.16.7: the eject holds + launches
 		com.projecthero.mod.ironman.ability.era1.EraOneAttache.clearSessionState(); // v0.17.7 (user): Mk III attache unfolds running
 		com.projecthero.mod.ironman.crate.CrateSuitUp.clearSessionState(); // v0.16.7 (user): who is suiting up from which Suit Crate
 		com.projecthero.mod.event.entity.CursedZombieSpawns.clearSessionState();
