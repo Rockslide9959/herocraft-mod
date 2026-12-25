@@ -3,6 +3,7 @@ package com.projecthero.mod.ironman.entity;
 import java.util.UUID;
 
 import com.projecthero.mod.ironman.IronManSounds;
+import com.projecthero.mod.ironman.IronManSuitUpSounds;
 import com.projecthero.mod.ironman.item.IronManArmorItem;
 import com.projecthero.mod.ironman.suit.IronManSuitUpManager;
 
@@ -293,7 +294,7 @@ public class IronManSuitPartEntity extends Entity {
 		}
 		if (launchPos == null) {
 			launchPos = position();
-			IronManSounds.play(this, IronManSounds.THRUSTER, 0.5f, 1.6f);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.THRUSTER, 0.6f, 1.2f);
 		}
 		Vec3 target = attachPoint(owner, part());
 		if (bow == null) {
@@ -363,16 +364,16 @@ public class IronManSuitPartEntity extends Entity {
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 2, 0.25, 0.15, 0.25, 0.04);
 			}
 			if (life == homeIndex * HOME_BUILD_TICKS + 1) {
-				IronManSounds.play(this, IronManSounds.SERVO, 0.6f, 0.9f + homeIndex * 0.08f);
+				IronManSuitUpSounds.play(this, IronManSuitUpSounds.ARM_SERVO, 0.6f, 0.9f + homeIndex * 0.08f);
 			}
 			if (life == (homeIndex + 1) * HOME_BUILD_TICKS) {
-				IronManSounds.play(this, IronManSounds.CLAMP, 0.7f, 1.0f);
+				IronManSuitUpSounds.play(this, IronManSuitUpSounds.LOCK, 0.7f, 1.0f);
 			}
 			return;
 		}
 		int flight = life - takeOff;
 		if (flight == 0 && homeIndex == 0) {
-			IronManSounds.play(this, IronManSounds.THRUSTER, 0.8f, 1.2f);
+			IronManSuitUpSounds.play(this, IronManSuitUpSounds.THRUSTER, 0.8f, 1.0f);
 		}
 		if (flight > MAX_LIFE) {
 			queueHome(level);
@@ -439,7 +440,7 @@ public class IronManSuitPartEntity extends Entity {
 				Vec3 c = Vec3.atBottomCenterOf(homeDock.above());
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y + 0.8, c.z, 10, 0.3, 0.5, 0.3, 0.05);
 				if (homeIndex == 0) {
-					IronManSounds.play(this, IronManSounds.CLAMP, 0.9f, 0.8f);
+					IronManSuitUpSounds.play(this, IronManSuitUpSounds.LOCK_HEAVY, 0.9f, 0.9f);
 				}
 				discard();
 				return;

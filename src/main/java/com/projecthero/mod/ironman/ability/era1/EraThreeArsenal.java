@@ -144,7 +144,8 @@ public final class EraThreeArsenal {
 	}
 
 	private static boolean darts(ServerPlayer p) {
-		List<LivingEntity> targets = EraOneMk34Access.frontTargets(p, DART_RANGE, DARTS);
+		List<LivingEntity> targets = EraOneMk34Access.frontTargets(p, DART_RANGE, 24).stream()
+				.filter(p::hasLineOfSight).limit(DARTS).toList(); // none wasted on somebody behind a wall
 		Vec3 look = p.getLookAngle(), right = EraOneMk34Access.rightOf(p, look);
 		for (int i = 0; i < DARTS; i++) {
 			Vec3 from = (i % 2 == 0 ? EraOneMk34Access.palm(p) : EraOneMk34Access.leftPalm(p));
@@ -213,6 +214,11 @@ public final class EraThreeArsenal {
 	}
 
 	/** A parked suit (the nearest that can fly) strafes the line; with none out, two of the armour's own drones do. */
+	private static Component suitName(String id) {
+		var suit = com.projecthero.mod.ironman.suit.IronManSuits.byId(id);
+		return suit == null ? Component.literal(id) : Component.translatable(suit.nameKey());
+	}
+
 	private static boolean airstrike(ServerPlayer p) {
 		LivingEntity t = EraOneMk34Access.target(p, STRIKE_RANGE);
 		Vec3 at = EraOneMk34Access.groundAt(p, t != null ? t.position() : EraOneMk34Access.aimPoint(p, STRIKE_RANGE));
@@ -226,7 +232,7 @@ public final class EraThreeArsenal {
 		}
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK4_SONAR, 14);
 		EraOneMk34Access.sound(p, IronManSounds.TARGET_LOCK, 1.0f, 0.8f);
-		p.displayClientMessage(suit != null ? Component.translatable("message.projecthero.ironman.e3mk15.strike_suit", suit.getDisplayName())
+		p.displayClientMessage(suit != null ? Component.translatable("message.projecthero.ironman.e3mk15.strike_suit", suitName(suit.suitId()))
 				: Component.translatable("message.projecthero.ironman.e3mk15.strike_drones"), true);
 		return true;
 	}

@@ -225,7 +225,7 @@ public final class IronManWeaponWheelScreen extends Screen {
 			}
 			int lines = 0;
 			for (FormattedCharSequence line : font.split(description(sector), textW)) {
-				if (lines++ >= 2) {
+				if (lines++ >= 4) { // narrow at GUI scales 3 and 4: wrapped, never cut mid-sentence
 					break;
 				}
 				g.drawCenteredString(font, line, cx, y, IronManGui.TEXT_DIM);

@@ -51,7 +51,7 @@ public final class IronManFaceplate {
 		// v0.14.21: the visor now swings (helmet_open / helmet_close clips) instead of popping -- every viewer gets the clock
 		com.projecthero.mod.ironman.suit.IronManSuitFx.faceplateMoved(player);
 		if (player.level() instanceof ServerLevel) {
-			IronManSounds.play(player, open ? IronManSounds.FACEPLATE_OPEN : IronManSounds.FACEPLATE_SEAL, 0.6f, 1.0f);
+			IronManSuitUpSounds.play(player, open ? IronManSuitUpSounds.FACEPLATE_OPEN : IronManSuitUpSounds.FACEPLATE_SHUT, 0.7f, 1.0f);
 		}
 		player.displayClientMessage(Component.translatable(open
 				? "message.projecthero.ironman.faceplate_open" : "message.projecthero.ironman.faceplate_closed"), true);
@@ -71,7 +71,7 @@ public final class IronManFaceplate {
 		player.setAttached(ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
 		com.projecthero.mod.ironman.suit.IronManSuitFx.faceplateMoved(player);
 		if (player.level() instanceof ServerLevel) {
-			IronManSounds.play(player, IronManSounds.FACEPLATE_SEAL, 0.6f, 1.0f);
+			IronManSuitUpSounds.play(player, IronManSuitUpSounds.FACEPLATE_SHUT, 0.7f, 1.0f);
 		}
 		return true;
 	}
