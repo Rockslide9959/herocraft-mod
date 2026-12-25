@@ -127,7 +127,15 @@ public final class IronManHud {
 			boolean glasses = com.projecthero.mod.ironman.gear.StarkGear.canCall(player); // v0.15.4: or the Colantotte Bracelets
 			// v0.15.7: no gear on -> no chip at all (it used to say "needs glasses"); the bracelets call the Mark 7
 			// v0.18.11: nor while a suit is on its way (the little suit and its arrow say it all)
-			if (glasses && !wearingAnyIronMan(player) && !com.projecthero.mod.client.ironman.MicroRepeaterClient.calling(player)) {
+			if (!wearingAnyIronMan(player) && com.projecthero.mod.client.ironman.IronManHClient.lentOut((net.minecraft.client.player.LocalPlayer) player)) {
+				// v0.18.11 (user): a squad mate or the dog has one of your suits -- both things H does about it
+				Component h = ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage();
+				for (String line : new String[] { "hud.projecthero.ironman.lent_call", "hud.projecthero.ironman.lent_home" }) {
+					String text = Component.translatable(line, h).getString();
+					IronManGui.chip(g, font, x, y, w, font.width(text) > w - 8 ? font.plainSubstrByWidth(text, w - 8) : text, IronManGui.CYAN);
+					y += 13;
+				}
+			} else if (glasses && !wearingAnyIronMan(player) && !com.projecthero.mod.client.ironman.MicroRepeaterClient.calling(player)) {
 				String call = Component.translatable("hud.projecthero.ironman.call_armor",
 						ModKeyBindings.POWER_SELECT.getTranslatedKeyMessage()).getString(); // v0.18.11: H calls
 				IronManGui.chip(g, font, x, y, w, call, IronManGui.CYAN);

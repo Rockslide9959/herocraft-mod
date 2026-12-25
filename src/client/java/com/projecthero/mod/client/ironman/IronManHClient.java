@@ -45,7 +45,9 @@ public final class IronManHClient {
 		/** No suit on, but one to call or put on. */
 		CALL,
 		/** No suit on, a Symbiote stacked on Tony Stark: Sneak + H, a tap is the Symbiote, a hold the power selector. */
-		SYMBIOTE_OR_WHEEL
+		SYMBIOTE_OR_WHEEL,
+		/** No suit on, a squad mate or the dog has one: Sneak + H, a tap sends it back to Sentry Mode, a hold is the power selector. */
+		RETURN_OR_WHEEL
 	}
 
 	/** The bar waits this long, so a quick tap never flashes it. */
@@ -78,6 +80,11 @@ public final class IronManHClient {
 		return p.getAttachedOrElse(ModAttachments.IRON_MAN_H_READY, false) && !IronManArmor.wearingAnyIronMan(p) && !ThorPowers.wieldsThorWeapon(p);
 	}
 
+	/** Does a squad mate or the dog have one of our suits? */
+	public static boolean lentOut(LocalPlayer p) {
+		return p.getAttachedOrElse(ModAttachments.IRON_MAN_LENT_OUT, false);
+	}
+
 	/** An H press (from {@code ProjectHeroModClient.handlePowerSelect}); true when it is ours. */
 	public static boolean press(Minecraft mc) {
 		LocalPlayer p = mc.player;
@@ -101,6 +108,10 @@ public final class IronManHClient {
 		}
 		if (!shift) {
 			start(Mode.CALL, false, null);
+			return true;
+		}
+		if (lentOut(p)) {
+			start(Mode.RETURN_OR_WHEEL, true, null);
 			return true;
 		}
 		if (Symbiote.stacked(p)) {
@@ -147,10 +158,17 @@ public final class IronManHClient {
 			if (mode == Mode.SYMBIOTE_OR_WHEEL && held >= IronManHKey.HOLD_TICKS) {
 				mode = Mode.IDLE;
 				ProjectHeroModClient.openPowerWheel(mc);
+			} else if (mode == Mode.RETURN_OR_WHEEL && held >= IronManHKey.HOLD_TICKS) {
+				end(IronManActionPayload.Action.H_CANCEL);
+				ProjectHeroModClient.openPowerWheel(mc);
 			}
 			return;
 		}
 		boolean tap = !chose && held < IronManHKey.HOLD_TICKS;
+		if (tap && sneak && mode != Mode.SYMBIOTE_OR_WHEEL && lentOut(p)) {
+			end(IronManActionPayload.Action.H_UP); // v0.18.11 (user): the suit somebody has goes back to Sentry Mode
+			return;
+		}
 		if (tap && sneak && Symbiote.stacked(p)) {
 			end(IronManActionPayload.Action.H_CANCEL);
 			ClientPlayNetworking.send(new SpiderActionPayload(SpiderActionPayload.Action.TOGGLE_SYMBIOTE));

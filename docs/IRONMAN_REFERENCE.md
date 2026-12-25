@@ -5336,8 +5336,17 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 
 `SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
 one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
-time limit and no cooldown. The same click again calls it back, and so does H: an Era III suit then comes to its owner (`recall` ->
-`standReady` -> `EraThreeCall.callSuit`), an older one flies home (one method for any key: `SentryLend.fetch(owner)`). What Micro-Repeaters change is
+time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
+you, pressing shift+H returns it to sentry mode off the friend"):
+- **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
+  catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
+  (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
+- **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
+  If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
+  true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
+- The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
+
+What Micro-Repeaters change is
 under **In pieces** below. A real right-click reaches `UseEntityCallback` twice; only the second counts.
 
 - **The four stacks never leave the sentry entity**, whoever has it. Nothing is ever put in or taken out of the wearer's slots, so there is
