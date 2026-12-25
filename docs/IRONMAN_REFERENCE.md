@@ -5455,6 +5455,10 @@ Package `ironman/suit/flight`. A called suit is no longer on a clock: it is real
   Under a roof (the Nether) the parts' own surroundings are looked at first: a suit in a closed hole is refused within seconds. After finding nothing that rests 30 s unless the player
   moves 12 blocks. With clear sky between, a rescue in a fall skips the search and dives straight at the player.
 - **No way in**: the parts wait at the best opening found (the fewest walls: a shut door before a roof. When the way behind a door runs on past the land looked at, `breach` looks further before it settles for the roof, or they waited over the player's head and flew all the way back once it opened) and go in as soon as one opens or the player moves. A suit shut in where it stands is refused.
+- **Long closed tunnels, doors that open and shut**: a search from the suit's end never ends at unknown land beside the way it came (`FlightPlanner.been`; that
+  sent suits back and forth for ever), so they stop at whatever is shut and take a short fresh look every half second (`fruitless`), moving up one door at a
+  time. Between two shut doors they wait (`neverGotOut` = really shut in where the suit stood). A part left behind a door waits up to 60 s for it (`cutOff`).
+  Checked on the closed 2,000-block course: `server.js run 81:1:1:course,0,1200` (parts) and `82:1:1:course,1,1200` (whole suit).
 - **Chunks**: radius-0 tickets just ahead, gone 2 s after they pass. A sentry needs ticking land, held by `EraThreeCall.escort`. Parts that hang about 2 s for land nobody has made yet climb over the build limit, where there can't be a block, and come down where the land is known.
   Only `getChunkNow` is used, so the server never waits for land: the suit does.
 - **Landings drive the suit-up**: `MicroRepeaterCall.State.landed` is stamped when a part touches its place on the body (`dock`). Each palm's jet, glow

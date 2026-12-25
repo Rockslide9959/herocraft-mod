@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule;
 import com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.Part;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -360,12 +361,12 @@ public final class SuitFlight {
 
 	/** Waiting outside: there is no way in right now, and they have got as near as they can. */
 	public boolean waiting() {
-		return plan.shut && plan.route.waiting && nearEnd();
+		return (plan.shut && plan.route.waiting || plan.held()) && nearEnd();
 	}
 
 	/** The suit can't get out of where it stood. */
 	public boolean shutIn() {
-		return plan.suitShut;
+		return plan.neverGotOut();
 	}
 
 	private boolean nearEnd() {
@@ -618,7 +619,7 @@ public final class SuitFlight {
 		if (b.state != FlightBody.BURST && (ticks + b.index) % 3 == 0) {
 			boolean d = toMe < (b.fast ? RESCUE_RANGE : SIGHT) && air.sweep(b.pos, me); // (a fall can't wait for a search when the sky between is clear)
 			if (d && !b.direct && !plan.route.complete && b.state == FlightBody.FOLLOW) {
-				plan.inSight(b.pos);
+				plan.inSight(b.pos, b.route == plan.route ? b.aim : -1);
 			}
 			b.direct = d;
 		}
@@ -835,7 +836,7 @@ public final class SuitFlight {
 			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
-		} else if (++b.away > 500) {
+		} else if (++b.away > (b.route.is(Math.min(b.aim, b.route.size() - 1), FlightRoute.FREE) /* (land that is slow to come) */ || plan.route.waiting || plan.held() || b.cutOff ? 1200 : 500)) {
 			b.away = 0;
 			b.reached = 0;
 			join(b, "got no further");
@@ -989,6 +990,7 @@ public final class SuitFlight {
 				PathSearch.Result r = b.search.join();
 				b.search = null;
 				b.dig = r.status() == PathSearch.Status.SEALED; // (shut in: something it may break its way out of?)
+				b.cutOff = !r.found(); // (a door shut behind the others: it waits for it a good while)
 				FlightRoute way = r.found() ? onto(b.pos, FlightPlanner.aloneRoute(b.searchSnap, r)) : null;
 				if (way != null) { // (one it can't get onto from here is no way: the count goes on, and the next look differs)
 					b.route = way;
@@ -1043,7 +1045,7 @@ public final class SuitFlight {
 			b.search = plan.alone(b.pos, nearest(plan.route, b.pos), b.lost % 80 >= 40, b.dig, s);
 			b.searchSnap = s[0];
 		}
-		if (b.lost > 300) {
+		if (b.lost > (b.cutOff ? 1200 : 300)) {
 			join(b, "lost its way");
 		}
 		return Vec3.ZERO;
@@ -1174,6 +1176,12 @@ public final class SuitFlight {
 				open.getCollisionShape(level, p).toAabbs().forEach(a -> panel.add(a.move(p).inflate(0.05)));
 			}
 		}
+		// off to the side of the shut door they are on, never sideways into its frame
+		BlockState shut = level.getBlockState(at);
+		Direction.Axis axis = shut.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock || !shut.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+				? Direction.Axis.Y : shut.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getAxis();
+		net.minecraft.world.phys.shapes.VoxelShape leaf = shut.getCollisionShape(level, at);
+		double mid = at.get(axis) + (leaf.isEmpty() ? 0.5 : (leaf.min(axis) + leaf.max(axis)) / 2);
 		boolean clear = true;
 		for (FlightBody o : bodies) {
 			if (o.state == FlightBody.LANDED) {
@@ -1183,8 +1191,8 @@ public final class SuitFlight {
 			for (AABB a : panel) {
 				if (a.intersects(me)) {
 					clear = false;
-					Vec3 off = o.pos.subtract(a.getCenter()).multiply(1, 0, 1);
-					o.vel = off.lengthSqr() < 1e-4 ? new Vec3(0, 0.15, 0) : off.normalize().scale(0.18);
+					o.vel = Vec3.ZERO.with(axis, o.pos.get(axis) < mid ? -0.25 : 0.25);
+					o.stun = Math.max(o.stun, 2);
 				}
 			}
 		}

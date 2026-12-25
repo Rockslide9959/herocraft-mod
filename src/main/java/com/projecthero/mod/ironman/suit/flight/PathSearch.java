@@ -41,6 +41,9 @@ public final class PathSearch {
 		public float greed = 1.12f;
 		/** Extra cost of a coarse (8-block) cell already tried on this trip, or null. */
 		public java.util.function.LongToDoubleFunction tried;
+		/** A cell to look out for, and whether it was among those reached (filled in; exact when the answer is SEALED). */
+		public long home;
+		public boolean homeReached;
 		/** Places (16 x 16 x 16, packed) they came through: unknown land beside those is only the way back, so EDGE never ends there. Or null. */
 		public java.util.Set<Long> been;
 		/** Filled with the unknown columns of 16 x 16 the search ran into ({@link FlightGrid#pack} of their x, 0, z), or null. */
@@ -504,6 +507,10 @@ public final class PathSearch {
 		if (rq.keep && status == Status.EDGE || rq.keepLimit && status == Status.LIMIT) {
 			before = Math.max(1, nodes);
 			rq.kept = this;
+		}
+		if (rq.home != 0L) {
+			int hx = FlightGrid.x(rq.home), hy = FlightGrid.y(rq.home), hz = FlightGrid.z(rq.home);
+			rq.homeReached = (page(hx, hy, hz).from[idx(hx, hy, hz)] & 64) != 0;
 		}
 		long[] path = trace(end);
 		int ex = FlightGrid.x(end), ey = FlightGrid.y(end), ez = FlightGrid.z(end);

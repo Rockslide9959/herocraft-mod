@@ -377,9 +377,6 @@ public final class LongCourse {
 
 	/** Move the doors to where they are at {@code clock}; the last one opens at {@code late} (negative = still shut). */
 	public static void doors(ServerLevel l, long clock, long late) {
-		if (l.getChunkSource().getChunkNow(O.getX() + 1900 >> 4, 0) == null) {
-			return;
-		}
 		for (int i = 0; i < DOORS.length; i++) {
 			row(l, 1800 + DOORS[i], ASIDE[i], rows(i, clock));
 		}

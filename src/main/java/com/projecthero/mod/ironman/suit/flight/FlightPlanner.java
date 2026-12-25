@@ -123,8 +123,11 @@ final class FlightPlanner {
 	private long retryAt, checkAt;
 	/** The player has no way to them right now, and the parts know it. */
 	boolean shut;
-	/** The suit itself can't get out. */
+	/** Nothing leads on from the end of the way: the suit can't get out, or something shut behind them on the way ({@link #neverGotOut}). */
 	boolean suitShut;
+	private final Vec3 start;
+	/** Where the suit stood is in the same closed place as they are now. */
+	private boolean homeToo;
 
 	/** Where the player has been since this flight began (places a body fits), and a count of the times they jumped away. */
 	final List<Vec3> crumbs = new ArrayList<>();
@@ -132,8 +135,11 @@ final class FlightPlanner {
 	private Vec3 lastSeen;
 	private final Long2IntOpenHashMap tried = new Long2IntOpenHashMap();
 	private int fruitless;
-	/** So many looks (two seconds apart) that led nowhere, and they may go back where they came from. */
-	private static final int PATIENCE = 8;
+	/** So many long looks that led nowhere, and they may go back where they came from. */
+	private static final int PATIENCE = 3;
+	/** In front of something shut only the near land is looked at (doors that open and shut again), with a long look every {@code REST_LEG} ticks. */
+	private static final int REST_LEG = 200;
+	private long wideLegAt, breachAt, breachRest;
 	/** Under a roof: a long look found no way that brings the parts nearer, so they feel their way from dead end to dead end until this near. */
 	private double lost = -1;
 	/** The player's side was asked from here already (and goes on for ever too). */
@@ -154,10 +160,21 @@ final class FlightPlanner {
 		this.air = air;
 		this.smash = smash;
 		this.roof = level.dimensionType().hasCeiling();
+		this.start = start;
 		route.add(start, 0);
 	}
 
 	// ------------------------------------------------------------------ the player
+
+	/** Shut in where the suit stood. (Between two doors half way there they wait for one to open.) */
+	boolean neverGotOut() {
+		return suitShut && homeToo;
+	}
+
+	/** Stopped by something shut on their own side of the way. */
+	boolean held() {
+		return fruitless > 1 || suitShut && !neverGotOut();
+	}
 
 	/** A place inside the player where a part's body fits (or just their middle). */
 	Vec3 inside(Entity p) {
@@ -293,7 +310,7 @@ final class FlightPlanner {
 					goalAt = now; // (asked once per stretch)
 					gather(Kind.GOAL, 0, now, me, sureCut(lead), 60);
 				} else if (!tailSky) {
-					gather(Kind.LEG, 0, now, me, route.size() - 1, 100);
+					gather(Kind.LEG, 0, now, me, route.size() - 1, fruitless > 0 && !roof ? 5 : 100);
 				}
 			}
 			case OPEN -> gather(Kind.LEG, 0, now, me, route.size() - 1, 200).toPlayer = true;
@@ -566,6 +583,8 @@ final class FlightPlanner {
 		rq.maxNanos = NANOS[g.stage];
 		if (g.kind == Kind.LEG) {
 			rq.starts = cells(g.snap, t);
+			long[] home = cells(g.snap, start);
+			rq.home = home.length > 0 ? home[0] : 0L;
 			Vec3 to = g.toPlayer ? me : goalPts.get(0);
 			target(rq, g.snap, to);
 			if (!roof && (shut || goal == Goal.SHUT && !meanwhile || fruitless <= PATIENCE)) {
@@ -621,11 +640,12 @@ final class FlightPlanner {
 		var out = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 		Vec3 tail = route.tail();
 		long last = Long.MIN_VALUE;
+		double last2 = fruitless > 0 ? 24 * 24 : 64 * 64; // (a near look ends 32 blocks off)
 		for (int i = 0; i < route.size(); i++) {
 			Vec3 p = route.at(i);
 			int x = Mth.floor(p.x) >> 4, y = Mth.floor(p.y) >> 4, z = Mth.floor(p.z) >> 4;
 			long k = FlightGrid.pack(x, y, z);
-			if (k == last || route.is(i, FlightRoute.FREE) || p.distanceToSqr(tail) < 64 * 64) {
+			if (k == last || route.is(i, FlightRoute.FREE) || p.distanceToSqr(tail) < last2) {
 				continue;
 			}
 			last = k;
@@ -767,7 +787,7 @@ final class FlightPlanner {
 			}
 			case SEALED -> {
 				if (shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5) {
-					if (smash && now - digAt > 100) { // (they may have dug down to something softer)
+					if (smash && now - digAt > 100 || due(now)) { // (they may have dug down to something softer, or a door on the way stands open now)
 						noWay(j, now, me);
 						return;
 					}
@@ -804,12 +824,17 @@ final class FlightPlanner {
 		}
 		Job s = sealed;
 		sealed = null;
-		if (shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5 || s == null) {
+		if (shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5 && !due(now) || s == null) {
 			checkAt = now + 20;
 			retryAt = s == null ? now + 20 : retryAt;
 			return;
 		}
 		again(Kind.BREACH, s, now, me);
+	}
+
+	/** Waiting at a shut door with more of them behind it: time to see whether the first is open now, and so to wait at the next one? */
+	private boolean due(long now) {
+		return now - breachAt > breachRest;
 	}
 
 	private void again(Kind kind, Job j, long now, Vec3 me) {
@@ -820,8 +845,20 @@ final class FlightPlanner {
 
 	/** No way in: the way there would be if walls could be flown through, up to the first wall. */
 	private void breach(Job j, PathSearch.Result r, long now, Vec3 me) {
-		// a way through fewer walls (a shut door) that runs on past the land looked at is the better place to wait: see where it goes first
-		if (j.rq.edge < PathSearch.WALL_COST && (!r.found() || j.rq.edge + PathSearch.DOOR_COST / 2 < r.cost())) {
+		boolean waits = shut && goal == Goal.JOINED && goalRoot.distanceTo(me) < 5;
+		if (waits) {
+			breachAt = now;
+			breachRest = Math.max(60, r.nanos() * 4 / 50_000_000L);
+			if (j.stage == 0 && r.status() != PathSearch.Status.TARGET) {
+				gather(Kind.BREACH, 1, now, me, j.cut, 5);
+				return;
+			}
+			if (r.status() != PathSearch.Status.TARGET) {
+				checkAt = now + 20; // waiting already, and nowhere better to
+				return;
+			}
+		} else if (j.rq.edge < PathSearch.WALL_COST && (!r.found() || j.rq.edge + PathSearch.DOOR_COST / 2 < r.cost())) {
+			// a way through fewer walls (a shut door) that runs on past the land looked at is the better place to wait: see where it goes first
 			if (j.stage == 0) {
 				gather(Kind.BREACH, 1, now, me, j.cut, 100);
 				return;
@@ -845,6 +882,11 @@ final class FlightPlanner {
 			List<Vec3> way = points(j.snap, outside, true);
 			boolean[] br = breaks(j.snap, outside, true);
 			if (r.status() == PathSearch.Status.TARGET) {
+				fruitless = 0;
+				if (waits && way.get(way.size() - 1).distanceTo(route.tail()) < 3) {
+					checkAt = now + 20; // still the same door
+					return;
+				}
 				FlightRoute n = cutTo(j.cut);
 				for (int i = 0; i < way.size(); i++) {
 					n.add(way.get(i), br[i] ? FlightRoute.BREAK : 0);
@@ -885,6 +927,9 @@ final class FlightPlanner {
 			gather(Kind.GOAL, 1, now, crumbs.get(crumbs.size() - 1), route.size() - 1, 100);
 			return;
 		}
+		if (r.found()) {
+			fruitless = 0;
+		}
 		switch (r.status()) {
 			case TARGET -> {
 				append(j.snap, r.path(), r.path().length);
@@ -902,6 +947,17 @@ final class FlightPlanner {
 				}
 			}
 			case EDGE, LIMIT -> {
+				if (!roof && j.stage == 0 && fruitless > 0) {
+					long[] p = r.path();
+					if (p.length > 4 && toTarget(j, p[0]) - toTarget(j, p[p.length - 1]) >= 1) { // it opened: go, before it shuts again
+						append(j.snap, p, r.status() == PathSearch.Status.EDGE ? p.length : p.length - 2);
+						return;
+					}
+					if (now - wideLegAt < REST_LEG) {
+						retryAt = now + 10;
+						return;
+					}
+				}
 				if (!roof && j.stage == 0) {
 					gather(Kind.LEG, 1, now, Vec3.ZERO, route.size() - 1, 100, j.snap.dig).toPlayer = j.toPlayer;
 					return;
@@ -937,10 +993,11 @@ final class FlightPlanner {
 					tried.addTo(FlightGrid.pack(FlightGrid.x(p[i]) >> 3, FlightGrid.y(p[i]) >> 3, FlightGrid.z(p[i]) >> 3), 1);
 				}
 				fruitless = n < 8 ? fruitless + 1 : 0;
+				wideLegAt = now;
 				retryAt = now + (fruitless > 2 ? 40 : 0);
 				if (goal == Goal.OPEN && !roof) {
 					goal = Goal.NONE;
-				} else if (!roof && fruitless > 0 && now - goalAt > 200) {
+				} else if (!roof && fruitless > 0 && now - goalAt > 2 * REST_LEG) {
 					goal = Goal.NONE; // stuck in front of something: has a way opened on the player's side?
 				} else if (roof && goal == Goal.OPEN) {
 					// near enough for the player's own search to reach us? then ask that way round
@@ -952,14 +1009,23 @@ final class FlightPlanner {
 				}
 			}
 			case SEALED -> {
+				long[] p = r.path();
+				homeToo = j.rq.homeReached || route.tail().distanceTo(start) < 2;
+				if (!roof && !homeToo && p.length > 4 && toTarget(j, p[0]) - toTarget(j, p[p.length - 1]) >= 1) {
+					append(j.snap, p, p.length); // shut further on as well, but a door has opened: up to the next one
+					return;
+				}
 				if (smash && !j.snap.dig) {
 					gather(Kind.LEG, 0, now, crumbs.get(crumbs.size() - 1), route.size() - 1, 20, true).toPlayer = j.toPlayer; // shut in by something soft?
 					return;
 				}
 				suitShut = true;
+				if (!neverGotOut()) {
+					fruitless = Math.max(1, fruitless); // between two shut doors: look often, at the blocks as they are now
+				}
 				copies.clear();
 				soft.clear();
-				retryAt = now + 40;
+				retryAt = now + (fruitless > 0 ? 10 : 40);
 				if (goal == Goal.OPEN) {
 					goal = Goal.NONE;
 				}
@@ -1025,6 +1091,7 @@ final class FlightPlanner {
 	}
 
 	private void finish(FlightRoute n, int crumb) {
+		fruitless = 0;
 		for (int i = Math.max(0, crumb); i < crumbs.size(); i++) {
 			n.add(crumbs.get(i), 0);
 		}
@@ -1161,11 +1228,24 @@ final class FlightPlanner {
 		replans++;
 	}
 
-	/** A part sees the player: from here the way is the straight line. */
 	void inSight(Vec3 from) {
+		inSight(from, -1);
+	}
+
+	/**
+	 * A part sees the player: from here the way is the straight line. {@code aim}: the point of the route it was flying to (-1 = none); the way
+	 * up to there stays, for the parts that come after it round the bends.
+	 */
+	void inSight(Vec3 from, int aim) {
 		job = null;
 		gather = null;
 		FlightRoute n = new FlightRoute();
+		for (int k = Math.min(aim, route.size() - 1); k >= Math.max(0, aim - 12); k--) {
+			if (air.sweep(route.at(k), from)) {
+				n = route.cut(k);
+				break;
+			}
+		}
 		n.add(from, 0);
 		finish(n, crumbs.size() - 1);
 	}

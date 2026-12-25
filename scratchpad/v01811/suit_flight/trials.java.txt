@@ -78,7 +78,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			var hit = o.findClosestBiome3d(h -> h.unwrapKey().map(k -> k.location().getPath().equals(b)).orElse(false), z.offset(r.nextInt(2000) - 1000, 40, r.nextInt(2000) - 1000), 4000, 64, 64);
 			if (hit != null) BIOMES.put(b, hit.getFirst());
 		}
-		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); TODO.add(new ArrayDeque<>(List.of(new Trial(Integer.parseInt(a[1]), "overworld", "course", "course", 2000, "stand", "")))); return; } // course,N,LATE[,open]: N % 3 == 1 is a whole suit
+		if (only.startsWith("course")) { String[] a = only.split(","); LongCourse.heldOpen = a.length > 3 && a[3].equals("open"); late = Long.parseLong(a[2]); if (a.length > 4) { suitAt = Integer.parseInt(a[4]); built = suitAt - 40; } TODO.add(new ArrayDeque<>(List.of(new Trial(Integer.parseInt(a[1]), "overworld", "course", "course", 2000, "stand", "")))); return; } // course,N,LATE[,open]: N % 3 == 1 is a whole suit
 		System.out.println("[SF] located in " + (System.nanoTime() - t0) / 1_000_000 + " ms: villages " + VILLAGES + " shafts " + SHAFTS + " biomes " + BIOMES);
 		String[] ps = { "surface", "cave", "cave", "tunnel", "door_open", "gap", "window", "door_shut", "cave", "surface", "water", "village", "mineshaft", "sky", "cave", "hole1", "soft", "soft", "soft" };
 		String[] ss = { "surface", "surface", "base", "cave", "surface", "tunnel" };
@@ -108,12 +108,12 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 
 	// ------------------------------------------------------------------ one trial after another
-	static long late; static int built;
+	static long late; static int built, suitAt = LongCourse.SUIT;
 	/** The 2,000-block closed course (long_course.java.txt), slice by slice as the land under it is there. */
 	static boolean course(Lane a) {
 		for (int k = 0; k < 12 && built < LongCourse.LENGTH; k++) { BlockPos b = LongCourse.O.offset(built, 0, 0); if (k == 0) for (int i = 0; i < 6; i++) a.hold(b.offset(i * 16, 0, 0), 3); if (!a.ready(b, 2)) return false; LongCourse.slice(a.l, built++, false); }
-		if (built < LongCourse.LENGTH) return false;
-		a.pAt = LongCourse.O.offset(LongCourse.PLAYER, 1, 0); a.sAt = LongCourse.O.offset(LongCourse.SUIT, 1, 0); return true;
+		if (built < LongCourse.LENGTH) return false; if (suitAt > 40) for (int y = -14; y <= 40; y++) for (int z = -18; z <= 18; z++) a.l.setBlock(LongCourse.O.offset(suitAt - 40, y, z), Blocks.BEDROCK.defaultBlockState(), 2);
+		a.pAt = LongCourse.O.offset(LongCourse.PLAYER, 1, 0); a.sAt = LongCourse.O.offset(suitAt, 1, 0); return true;
 	}
 
 	static final class Lane {
@@ -245,7 +245,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks;
 			}
-			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
@@ -271,7 +271,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
 				for (int y = b.getY(); y <= top; y++) set(new BlockPos(b.getX(), y, b.getZ()), Blocks.AIR.defaultBlockState());
 				openedAt = ticks; }
-			int limit = (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
+			int limit = t.p.equals("course") ? 9000 : (int) (1500 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
 			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
