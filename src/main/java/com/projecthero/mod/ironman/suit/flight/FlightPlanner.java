@@ -65,10 +65,16 @@ final class FlightPlanner {
 	/** Chunks copied a tick at most, and for how long at most (one always). */
 	private static final int COPIES = 40;
 	private static final long COPY_NANOS = 1_200_000L;
-	/** Half the side of the searched square, in chunks, for a first look, a wider one and the widest. */
-	private static final int[] STAGES = { 2, 5, 10 };
-	private static final int[] NODES = { 250_000, 1_200_000, 4_000_000 };
-	private static final long[] NANOS = { 2_000_000_000L, 6_000_000_000L, 20_000_000_000L };
+	/**
+	 * Half the side of the searched square, in chunks, for a first look, a wider one, a wide one, and one for a player deep in a cave whose
+	 * way out is far off. The last two load what isn't there yet.
+	 */
+	private static final int[] STAGES = { 2, 5, 10, 14 };
+	private static final int[] NODES = { 250_000, 1_200_000, 4_000_000, 7_000_000 };
+	private static final long[] NANOS = { 2_000_000_000L, 6_000_000_000L, 20_000_000_000L, 25_000_000_000L };
+	private static final int WIDE = 2, WIDEST = 3;
+	/** After a widest look found nothing, only quick ones for this long (unless the player moves on). */
+	private static final int REST = 600;
 	/** A long search under a roof covers this many chunks ahead. */
 	private static final int ROLL = 6;
 	private static final double MARGIN = 9.0;
@@ -89,6 +95,8 @@ final class FlightPlanner {
 	private Vec3 goalRoot = Vec3.ZERO;
 	private long goalAt;
 	private int goalCrumb;
+	private long wideAt = Long.MIN_VALUE / 2;
+	private Vec3 wideRoot = Vec3.ZERO;
 	private Job job;
 	private Gather gather;
 	private long retryAt, checkAt;
@@ -281,7 +289,7 @@ final class FlightPlanner {
 		g.cut = cut;
 		g.maxAge = maxAge;
 		g.snap = new WorldSnapshot(level, smash, size);
-		g.until = now + 60;
+		g.until = now + (kind == Kind.GOAL && stage >= WIDE ? 200 : 60);
 		Vec3 t = route.at(Math.min(cut, route.size() - 1));
 		int r = STAGES[stage];
 		int px = Mth.floor(me.x) >> 4, pz = Mth.floor(me.z) >> 4, tx = Mth.floor(t.x) >> 4, tz = Mth.floor(t.z) >> 4;
@@ -337,13 +345,15 @@ final class FlightPlanner {
 		Gather g = gather;
 		int before = copies.copied;
 		long t0 = System.nanoTime();
-		boolean wait = g.kind == Kind.LEG && now < g.until; // the suit's side: its land may still be loading
+		boolean wait = (g.kind == Kind.LEG || g.kind == Kind.GOAL && g.stage >= WIDE) && now < g.until; // land that may still be loading
 		while (g.next < g.todo.size() && copies.copied - before < COPIES && (copies.copied == before || System.nanoTime() - t0 < COPY_NANOS)) {
 			long c = g.todo.getLong(g.next);
 			int x = ChunkPos.getX(c), z = ChunkPos.getZ(c);
 			if (!g.snap.add(level, x, z, copies, g.maxAge)) {
 				if (wait) {
-					FlightTickets.want(level, x, z);
+					for (int i = g.next, n = 0; i < g.todo.size() && n < 24; i++, n++) { // (this one and the next few, so they load side by side)
+						FlightTickets.want(level, ChunkPos.getX(g.todo.getLong(i)), ChunkPos.getZ(g.todo.getLong(i)));
+					}
 					g.missing++;
 					if (g.missing < 40 || g.next == 0) {
 						return; // come back next tick for the same chunk
@@ -437,8 +447,11 @@ final class FlightPlanner {
 			return;
 		}
 		if (j.cut < route.size() && j.cut < lead) {
-			// the parts have flown past the point this was asked for: ask again from further on
-			return;
+			// the parts have flown past the point this was asked for
+			if (r.status() == PathSearch.Status.TARGET) {
+				return; // (and it leads just there: ask again from further on)
+			}
+			j = new Job(j.kind, j.result, j.snap, j.rq, j.stage, j.at, j.epoch, j.crumb, sureCut(lead), j.toPlayer);
 		}
 		if (j.kind == Kind.BREACH) {
 			breach(j, r, now, me);
@@ -478,17 +491,32 @@ final class FlightPlanner {
 					checkAt = now + 100;
 					return;
 				}
+				if (shut && goal == Goal.JOINED && j.stage > 0 && now - wideAt < REST && wideRoot.distanceTo(me) < 12) {
+					checkAt = now + Math.max(40, r.nanos() * 3 / 50_000_000L); // looked everywhere a moment ago: nothing new close by
+					return;
+				}
 				Vec3 t = route.at(Math.min(j.cut, route.size() - 1));
 				boolean near = Math.max(Math.abs(t.x - me.x), Math.abs(t.z - me.z)) < 150;
 				if (roof && !near) {
 					goal = Goal.OPEN;
 					shut = false;
-				} else if (j.stage < 2) {
-					gather(Kind.GOAL, j.stage + 1, now, me, j.cut, 100);
+				} else if (j.stage < (roof ? WIDE : WIDEST)) {
+					int top = air.top(Mth.floor(me.x), Mth.floor(me.z));
+					if (goal == Goal.NONE && tailSky && j.stage + 1 >= WIDE && top != Integer.MIN_VALUE) {
+						goalPts = List.of(new Vec3(Mth.floor(me.x) + 0.5, top + 1.5, Mth.floor(me.z) + 0.5)); // a long look: set off towards them meanwhile
+						goalBreak = new boolean[1];
+						goalRoot = me;
+						goalAt = now;
+						goalCrumb = j.crumb;
+						goal = Goal.SHUT;
+					}
+					gather(Kind.GOAL, j.stage + 1, now, me, j.cut, j.stage + 1 >= WIDE ? 400 : 100);
 				} else if (roof) {
 					goal = Goal.OPEN;
 					shut = false;
 				} else {
+					wideAt = now;
+					wideRoot = me;
 					again(Kind.BREACH, j, now, me);
 				}
 			}

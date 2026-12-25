@@ -96,6 +96,11 @@ public final class MicroRepeaterClient {
 		com.projecthero.mod.client.fpbody.FirstPersonBody.register(MicroRepeaterCall::receiving); // (v0.18.11: from the first part going on, not while waiting for them)
 	}
 
+	/** v0.18.11: a suit is on its way to this player, in parts or whole. */
+	public static boolean calling(Player player) {
+		return MicroRepeaterCall.state(player) != null || SuitFlightClient.whole(player.getId()) != null;
+	}
+
 	public static void clear() {
 		MODEL_POINTS.clear();
 		MODEL_POINTS_AT.clear();

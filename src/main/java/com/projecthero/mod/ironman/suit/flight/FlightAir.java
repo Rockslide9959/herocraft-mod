@@ -23,6 +23,8 @@ final class FlightAir {
 	/** Half the width and height of what flies. */
 	final double HW, HH;
 	private static final double EPS = 1.0e-5;
+	/** Lava counts as something solid. */
+	boolean hot;
 
 	private final ServerLevel level;
 	private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -51,6 +53,17 @@ final class FlightAir {
 	void rest() {
 		last = null;
 		lastX = Integer.MIN_VALUE;
+	}
+
+	/** Any lava touching the body here. */
+	boolean inLava(Vec3 p) {
+		for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(p.x - HW, p.y - HH, p.z - HW), BlockPos.containing(p.x + HW, p.y + HH, p.z + HW))) {
+			LevelChunk c = chunk(q.getX() >> 4, q.getZ() >> 4);
+			if (c != null && WorldSnapshot.kindOf(c.getBlockState(q)) == WorldSnapshot.K_LAVA) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Higher than anything can be built: nothing to run into there, whatever the land below. */
@@ -86,10 +99,10 @@ final class FlightAir {
 				for (int y = y0 - 1; y <= y1; y++) { // one lower: fences and walls stick up out of their block
 					BlockState s = c.getBlockState(at.set(x, y, z));
 					byte k = WorldSnapshot.kindOf(s);
-					if (WorldSnapshot.thin(k)) {
+					if (WorldSnapshot.thin(k) && !(hot && k == WorldSnapshot.K_LAVA)) {
 						continue;
 					}
-					if (k == WorldSnapshot.K_FULL) {
+					if (k == WorldSnapshot.K_FULL || k == WorldSnapshot.K_LAVA) {
 						if (y >= y0) {
 							return false;
 						}

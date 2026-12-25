@@ -37,6 +37,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	static boolean made; static int wait, seed, count, lanes; static String only = "";
 	static final List<Lane> LANES = new ArrayList<>();
 	static final ArrayDeque<ArrayDeque<Trial>> TODO = new ArrayDeque<>(); static final int SITE = 6; // calls at one generated place
+	static long cost; static int flying; static final TreeMap<Integer, List<Long>> COST = new TreeMap<>();
 	static int done; static PrintWriter log; static long begun, lastTick; static final long[] SLOW = new long[4];
 	static final List<BlockPos> VILLAGES = new ArrayList<>(), SHAFTS = new ArrayList<>(); static final Map<String, BlockPos> BIOMES = new LinkedHashMap<>();
 	static final String[] SUITS = { "mark_6", "mark_vii", "mark_9" };
@@ -99,7 +100,9 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		if (s.getPlayerList().getPlayers().isEmpty()) return;
 		if (log == null) { log = new PrintWriter(new FileWriter("sf_trials_" + seed + ".jsonl"), true); plan(s); begun = System.nanoTime(); for (int i = 0; i < lanes; i++) LANES.add(new Lane(i)); return; }
 		boolean any = false;
+		cost = 0; flying = 0;
 		for (Lane l : LANES) any |= l.tick(s);
+		if (flying > 0) COST.computeIfAbsent(flying, k -> new ArrayList<>()).add(cost); if (!any) COST.forEach((k, v) -> { Collections.sort(v); double sum = 0; for (long x : v) sum += x; System.out.printf(Locale.ROOT, "[SF] cost of %d calls at once: %d ticks, mean %.3f ms, median %.3f, 95%% %.3f, 99%% %.3f, worst %.1f%n", k, v.size(), sum / v.size() / 1e6, v.get(v.size() / 2) / 1e6, v.get(v.size() * 95 / 100) / 1e6, v.get(v.size() * 99 / 100) / 1e6, v.get(v.size() - 1) / 1e6); });
 		if (!any) { System.out.printf("[SF] ALL DONE %d trials in %d s%n", done, (System.nanoTime() - begun) / 1_000_000_000L); s.halt(false); new Thread(() -> { try { Thread.sleep(8000); } catch (Exception e) { } stop(0); }).start(); }
 	}
 
@@ -213,17 +216,17 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			move();
 			if (p.getY() < l.getMinBuildHeight() - 40) { end("player_fell_out"); return; } // (a real one is dead by now)
 			if (whole) { runWhole(); return; }
-			server = Thread.currentThread(); inside = System.nanoTime(); MicroRepeaterCall.tick(p); inside = 0;
+			server = Thread.currentThread(); long c0 = inside = System.nanoTime(); MicroRepeaterCall.tick(p); inside = 0; if (MicroRepeaterCall.flight(p) != null) { cost += System.nanoTime() - c0; flying++; }
 			TonyStarkTick();
 			SuitFlight f = MicroRepeaterCall.flight(p); if (f != null) fl = f;
 			if (f != null) watch(f);
 			var st = MicroRepeaterCall.state(p);
-			if (st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p)) { verdict = fl == null || last.isEmpty() ? "?" : flood(last.get(0).getCenter(), 3_000_000); note = "said it was shut in"; end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
+			if (st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p)) { verdict = fl == null || last.isEmpty() ? "?" : flood(last.get(0).getCenter(), 14_000_000); note = "said it was shut in"; end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
 			if (st == null || st.allOn()) { end(st == null && landedAt < 0 && !IronManArmor.wearingAnyIronMan(p) ? "GONE" : openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
 			if (bootsAt < 0 && st.worn(EquipmentSlot.FEET)) bootsAt = ticks;
 			if (f != null && f.waiting() && !f.docking()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
 			if (waitTicks == 160 && openedAt < 0) {
-				verdict = flood(p.position().add(0, 0.5, 0), 5_000_000);
+				verdict = flood(p.position().add(0, 0.5, 0), 14_000_000);
 				if (!verdict.equals("shut")) { note = f.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
 				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
 				// it is right to wait: now open a shaft from the player to the sky and see that it comes in
@@ -233,16 +236,16 @@ public final class SuitFlightHarness implements ClientModInitializer {
 			}
 			int limit = (int) (900 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
-			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 5_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
+			if (ticks > limit) { note = (f == null ? "no flight" : f.describe()); verdict = flood(p.position().add(0, 0.5, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
 		void TonyStarkTick() { }
 		void runWhole() {
-			server = Thread.currentThread(); inside = System.nanoTime(); boolean there = fl.tickWhole(p, fl.feet().distanceTo(p.position()) < 24 ? p.position() : null); inside = 0;
+			server = Thread.currentThread(); long c0 = inside = System.nanoTime(); boolean there = fl.tickWhole(p, fl.feet().distanceTo(p.position()) < 24 ? p.position() : null); inside = 0; cost += System.nanoTime() - c0; flying++;
 			watch(fl);
 			if (there) { end(openedAt >= 0 ? "arrived_after_opening" : waited ? "arrived_after_wait" : "arrived"); return; }
-			shutTicks = fl.shutIn() ? shutTicks + 1 : 0; if (shutTicks > 100) { verdict = flood(fl.feet().add(0, 1, 0), 3_000_000); note = "said it was shut in " + fl.describe(); end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
+			shutTicks += fl.shutIn() ? 1 : 0; if (shutTicks > 100) { verdict = flood(fl.feet().add(0, 1, 0), 14_000_000); note = "said it was shut in " + fl.describe(); end(verdict.equals("shut") ? "refused_late_ok" : verdict.startsWith("edge") || verdict.startsWith("goes") ? "refused_edge" : "GONE"); return; }
 			if (fl.waiting()) { waitTicks++; waited = true; maxShut = Math.max(maxShut, waitTicks); } else waitTicks = 0;
-			if (waitTicks == 160 && openedAt < 0) { verdict = flood(p.position().add(0, 1, 0), 5_000_000);
+			if (waitTicks == 160 && openedAt < 0) { verdict = flood(p.position().add(0, 1, 0), 14_000_000);
 				if (!verdict.equals("shut")) { note = fl.describe(); end(verdict.startsWith("edge") || verdict.startsWith("goes") ? "waits_edge" : "WAITS_BUT_OPEN"); return; }
 				if (l.dimensionType().hasCeiling() || t.p.equals("water")) { end("waits_right"); return; }
 				BlockPos b = p.blockPosition().offset(1, 0, 0); int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING, b.getX(), b.getZ());
@@ -250,7 +253,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 				openedAt = ticks; }
 			int limit = (int) (900 + startDist / 2.2 * 2.5) + (openedAt >= 0 ? openedAt : 0);
 			if (ticks > limit && ticks < limit * 3 && ticks % 200 != 0) return; if (ticks > limit && flown - flownBefore > 60 && ticks < limit * 3) { flownBefore = flown; return; }
-			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 5_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
+			if (ticks > limit) { note = fl.describe(); verdict = flood(p.position().add(0, 1, 0), 14_000_000); end(verdict.equals("shut") ? "SLOW_TO_SAY_SHUT" : verdict.startsWith("edge") ? "stuck_edge" : "STUCK"); }
 		}
 		void watch(SuitFlight f) {
 			if (firstAt < 0 && f.near(9)) firstAt = ticks;
@@ -301,7 +304,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		static AABB box(Vec3 c, double w, double h) { return new AABB(c.x - w, c.y - h, c.z - w, c.x + w, c.y + h, c.z + w).deflate(1e-5); }
 		int grown; int shutTicks;
 		boolean wall(AABB b) {
-			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null && ++grown < 250) { l.getChunkSource().addRegionTicket(HOLD, new ChunkPos(x >> 4, z >> 4), 0, id); ch = l.getChunk(x >> 4, z >> 4); } if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
+			for (int x = (int) Math.floor(b.minX); x <= Math.floor(b.maxX); x++) for (int y = (int) Math.floor(b.minY) - 1; y <= Math.floor(b.maxY); y++) for (int z = (int) Math.floor(b.minZ); z <= Math.floor(b.maxZ); z++) { BlockPos q = new BlockPos(x, y, z); var ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4); if (ch == null && ++grown < 500) { l.getChunkSource().addRegionTicket(HOLD, new ChunkPos(x >> 4, z >> 4), 0, id); ch = l.getChunk(x >> 4, z >> 4); } if (ch == null) { edge = true; return true; } BlockState s = ch.getBlockState(q); if (s.isAir()) continue;
 				if (s.getFluidState().is(FluidTags.LAVA) && y >= Math.floor(b.minY)) return true; if (s.is(BlockTags.LEAVES) || s.getBlock() instanceof TransparentBlock || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE)) continue;
 				for (AABB a : s.getCollisionShape(l, q).toAabbs()) if (a.move(q).intersects(b)) return true; }
 			return false;

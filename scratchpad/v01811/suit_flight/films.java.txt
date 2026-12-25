@@ -114,7 +114,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		for (var ty : new ArmorItem.Type[] { ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS }) { ItemStack k = new ItemStack(IronManItems.armor(suit, ty)); IronManEnergy.stampStack(k, IronManEnergy.capacity(suit), IronManEnergy.maxIntegrity(suit)); be.store(k); }
 	}
 	static void tony(ServerPlayer p) { TonyStark.grant(p); TonyStark.unlockTech(p, 99); com.projecthero.mod.ironman.gear.StarkGear.setGear(p, new ItemStack(IronManItems.MICRO_REPEATERS)); }
-	static void strip(ServerPlayer p) { for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor()) p.setItemSlot(e, ItemStack.EMPTY); p.getInventory().clearContent(); if (IronManFlight.isFlying(p)) IronManFlight.setFlying(p, false); p.setHealth(p.getMaxHealth()); }
+	static void strip(ServerPlayer p) { if (MicroRepeaterCall.active(p)) MicroRepeaterCall.finishNow(p); for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor()) p.setItemSlot(e, ItemStack.EMPTY); p.getInventory().clearContent(); if (IronManFlight.isFlying(p)) IronManFlight.setFlying(p, false); p.setHealth(p.getMaxHealth()); }
 	static int items(ServerPlayer p) { int n = 0; for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && p.getItemBySlot(e).getItem() instanceof IronManArmorItem) n++; for (ItemStack k : p.getInventory().items) if (k.getItem() instanceof IronManArmorItem) n++; for (ItemStack k : MicroRepeaterCall.inFlight(p)) if (!k.isEmpty()) n++;
 		for (ServerLevel l : p.getServer().getAllLevels()) for (Entity e : l.getAllEntities()) { if (e instanceof net.minecraft.world.entity.item.ItemEntity i && i.getItem().getItem() instanceof IronManArmorItem) n++; if (e instanceof IronManSentryEntity s) n += s.pieceCount(); }
 		if (home != null) for (ServerLevel l : p.getServer().getAllLevels()) if (l.dimension() == Level.OVERWORLD) { l.getChunk(home); if (l.getBlockEntity(home) instanceof IronManSuitPlatformBlockEntity be) for (ItemStack k : be.pieces()) if (!k.isEmpty()) n++; } return n; }
@@ -152,7 +152,8 @@ public final class SuitFlightHarness implements ClientModInitializer {
 	}
 	static String report() throws Exception { return sv(p -> { SuitFlight f = MicroRepeaterCall.flight(p); return f == null ? "-" : f.report(); }); }
 	/** Call the way the player does: the C key; if several suits make it open its list, the server gets the pick the list sends. */
-	static void pick(String suit) throws Exception { pressC(); if (st() == null) { cl(mc -> mc.setScreen(null)); sv(p -> { IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM); return null; }); ticks(4); say("picked from the list: call " + (st() != null)); } }
+	static void pick(String suit) throws Exception { pressC(); if (st() == null) { cl(mc -> mc.setScreen(null)); sv(p -> { IronManSuitCall.execute(p, suit, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM); return null; }); until(300, () -> st() != null); say("picked from the list: call " + (st() != null) + " screen says: " + overlay()); } }
+	static String overlay() { try { var f = net.minecraft.client.gui.Gui.class.getDeclaredField("overlayMessageString"); f.setAccessible(true); Object o = f.get(Minecraft.getInstance().gui); return o == null ? "-" : ((net.minecraft.network.chat.Component) o).getString(); } catch (Exception e) { return e.toString(); } }
 	static void waiting() throws Exception {
 		BlockPos[] at = new BlockPos[2];
 		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = house(l, dry(l, 420, 420)); at[1] = dry(l, 480, 470); rack(p, l, at[1], "mark_9"); home = at[1]; return null; });
@@ -166,7 +167,7 @@ public final class SuitFlightHarness implements ClientModInitializer {
 		BlockPos[] at = new BlockPos[2];
 		sv(p -> { ServerLevel l = p.serverLevel(); strip(p); at[0] = dry(l, 600, 420); at[1] = dry(l, 640, 440); rack(p, l, at[1], "mark_6"); home = at[1]; return null; });
 		go(at[0], 0); view(true, true); camPose = new double[] { 1.6, 1.5, 2.9, 150, 12 };
-		sv(p -> { p.teleportTo(p.serverLevel(), at[0].getX() + 0.5, at[0].getY() + 70, at[0].getZ() + 0.5, 0f, 0f); return null; }); ticks(6); pressC(); if (st() == null) pick("mark_6"); record("boots");
+		sv(p -> { p.teleportTo(p.serverLevel(), at[0].getX() + 0.5, at[0].getY() + 125, at[0].getZ() + 0.5, 0f, 0f); return null; }); ticks(14); pressC(); if (st() == null) pick("mark_6"); record("boots");
 		String was = ""; for (int i = 0; i < 260 && st() != null && !st().allOn(); i++) { var s = st(); var me = Minecraft.getInstance().player; String is = "boots " + s.on(Part.RIGHT_BOOT) + s.on(Part.LEFT_BOOT) + " gauntlets R" + s.on(Part.RIGHT_GAUNTLET) + " L" + s.on(Part.LEFT_GAUNTLET) + " palm R" + MicroRepeaterCall.palmOn(me, true) + " L" + MicroRepeaterCall.palmOn(me, false) + " vy " + (Math.abs(me.getDeltaMovement().y) < 0.12 ? "hover" : "moving"); if (!is.equals(was)) say("frame " + frame + " " + (was = is)); ticks(1); }
 		ticks(10); rec = null; say("boots done items " + sv(SuitFlightHarness::items) + " height left " + (Minecraft.getInstance().player.getY() - at[0].getY()));
 	}

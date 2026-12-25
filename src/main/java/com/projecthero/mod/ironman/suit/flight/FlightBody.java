@@ -34,6 +34,8 @@ final class FlightBody {
 	/** Ticks with no way of its own. */
 	int lost;
 	/** Ticks since it was last getting on along the others' way, and how far along it that was. */
+	/** The route {@link #reached} counts on. */
+	FlightRoute on;
 	int away, reached;
 	CompletableFuture<PathSearch.Result> search;
 	WorldSnapshot searchSnap;

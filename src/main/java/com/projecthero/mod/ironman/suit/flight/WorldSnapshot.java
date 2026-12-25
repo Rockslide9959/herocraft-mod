@@ -96,7 +96,7 @@ public final class WorldSnapshot implements FlightGrid, BlockGetter {
 		}
 		copies.copied++;
 		copies.kept.put(key, c);
-		if (copies.kept.size() > 900) {
+		if (copies.kept.size() > 1200) {
 			copies.kept.values().removeIf(k -> now - k.taken > maxAge);
 		}
 		chunks.put(key, c);

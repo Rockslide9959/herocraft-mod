@@ -89,10 +89,8 @@ public final class SuitFlight {
 		int cx = Mth.floor(feet.x) >> 4, cz = Mth.floor(feet.z) >> 4;
 		for (int x = -1; x <= 1; x++) {
 			for (int z = -1; z <= 1; z++) {
-				if (level.getChunkSource().getChunkNow(cx + x, cz + z) == null) {
-					FlightTickets.want(level, cx + x, cz + z);
-					all = false;
-				}
+				FlightTickets.want(level, cx + x, cz + z); // (all nine, every time: the first must not go again while the last is still coming)
+				all &= level.getChunkSource().getChunkNow(cx + x, cz + z) != null;
 			}
 		}
 		return all;
@@ -372,6 +370,7 @@ public final class SuitFlight {
 		Vec3 v = playerPos == null ? Vec3.ZERO : me.subtract(playerPos);
 		playerVel = v.lengthSqr() > 64 ? Vec3.ZERO : v;
 		playerPos = me;
+		air.hot = !player.isInLava(); // round it, unless that is where they are
 		int lead = 0;
 		FlightBody first = null;
 		double best = Double.MAX_VALUE;
@@ -485,7 +484,7 @@ public final class SuitFlight {
 		}
 		double toMe = b.pos.distanceTo(me);
 		if (b.state != FlightBody.BURST && (ticks + b.index) % 3 == 0) {
-			boolean d = toMe < SIGHT && air.sweep(b.pos, me);
+			boolean d = toMe < (b.fast ? RESCUE_RANGE : SIGHT) && air.sweep(b.pos, me); // (a fall can't wait for a search when the sky between is clear)
 			if (d && !b.direct && !plan.route.complete && b.state == FlightBody.FOLLOW) {
 				plan.inSight(b.pos);
 			}
@@ -569,7 +568,7 @@ public final class SuitFlight {
 			Vec3 at = b.pos.add(m);
 			if (!air.free(at)) {
 				if (air.loaded(at.x - air.HW, at.z - air.HW) && air.loaded(at.x + air.HW, at.z + air.HW) && air.loaded(at.x - air.HW, at.z + air.HW)
-						&& air.loaded(at.x + air.HW, at.z - air.HW)) {
+						&& air.loaded(at.x + air.HW, at.z - air.HW) && !air.inLava(at)) {
 					overlaps++; // (never seen: the move itself is swept)
 				} else {
 					starved++;
@@ -696,13 +695,16 @@ public final class SuitFlight {
 	}
 
 	private Vec3 follow(FlightBody b, ServerPlayer player, Vec3 me) {
-		if (b.lost == 0 && b.route == plan.route && (b.aim > b.reached || b.aim >= b.route.size() - 1 || !b.route.complete)) {
+		if (b.route != b.on || b.lost == 0 && b.route == plan.route && (b.aim > b.reached || b.aim >= b.route.size() - 1)) {
+			b.on = b.route;
 			b.reached = b.aim;
 			b.away = 0;
 		} else if (++b.away > 500) {
 			b.away = 0;
 			b.reached = 0;
 			join(b, "got no further");
+		} else if (b.away % 100 == 60 && b.lost == 0) {
+			b.rail = 80; // back and forth at the same bend: take it exactly
 		}
 		if (b.lost > 0) {
 			return lost(b, me);
