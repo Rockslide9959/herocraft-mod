@@ -137,6 +137,10 @@ public final class LentParts implements SuitFlight.Host {
 	}
 
 	/** Nothing gets through to them, or out of where it stood. */
+	boolean shutIn() {
+		return flight.shutIn();
+	}
+
 	boolean stuck() {
 		return flight.shutIn() || flight.waiting();
 	}

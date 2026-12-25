@@ -52,8 +52,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Outbound</b> -- flies straight (light gravity) for up to {@link #MAX_RANGE} blocks, passing through up to
  *   {@link #MAX_PIERCE} living things for {@link #DAMAGE} each; the first one hit also gets a lightning bolt. A
  *   block, the range limit or the last pierce turns it round.</li>
- *   <li><b>Returning</b> -- like a Loyalty trident: phases through terrain straight back to the thrower, no key
- *   needed, and lands in the empty main hand, else the inventory, else at their feet.</li>
+ *   <li><b>Returning</b> -- back to the thrower, no key needed: straight when nothing is in the way, else round it along an
+ *   open way, never through a block (v0.18.11, {@link com.projecthero.mod.hammer.HomeFlight}, shared with Mjolnir), and lands in the empty main hand, else the inventory, else at their feet.</li>
  * </ol>
  * The thrown stack rides on the entity ({@link #getItem}, saved by {@link ThrowableItemProjectile}) and the hand is
  * emptied on throw, so there is only ever one axe. Squad-safe through {@link ThorTargets#canAffect}, like Mjolnir.
@@ -85,6 +85,19 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			SynchedEntityData.defineId(StormbreakerEntity.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Integer> DATA_OWNER_ID =
 			SynchedEntityData.defineId(StormbreakerEntity.class, EntityDataSerializers.INT);
+
+	/** v0.18.11: where it is this tick on a way home that isn't the straight line. */
+	private static final EntityDataAccessor<org.joml.Vector3f> DATA_GUIDE =
+			SynchedEntityData.defineId(StormbreakerEntity.class, EntityDataSerializers.VECTOR3);
+	private final com.projecthero.mod.hammer.HomeFlight home = new com.projecthero.mod.hammer.HomeFlight(this);
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (DATA_GUIDE.equals(key) && home != null && level().isClientSide()) {
+			home.guide(this.entityData.get(DATA_GUIDE));
+		}
+	}
 
 	private static final String TAG_RETURNING = "Returning";
 	private static final String TAG_FLOWN = "Flown";
@@ -174,6 +187,7 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		builder.define(DATA_RESTING, false);
 		builder.define(DATA_PINNED, false);
 		builder.define(DATA_CATCH_HAND, ThorWeaponHands.HAND_NONE);
+		builder.define(DATA_GUIDE, com.projecthero.mod.hammer.HomeFlight.NO_GUIDE);
 	}
 
 	// ---------------- v0.16.1: pinned in the ground (Thunder Field) ----------------
@@ -308,9 +322,13 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		if (isReturning()) {
 			return;
 		}
+		if (isResting()) { // seen to stay put until its first tick on the way: its land may not be ticking yet
+			this.entityData.set(DATA_GUIDE, this.position().toVector3f());
+		}
 		setResting(false);
 		setReturning(true);
 		this.returnSpeed = RETURN_SPEED_MIN;
+		this.home.begin();
 		this.hasImpulse = true;
 		noteToRegistry();
 	}
@@ -351,6 +369,38 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		entity.recalled = true;
 		entity.beginReturn();
 		return entity;
+	}
+
+	/** v0.18.11: see {@code MjolnirEntity.comingHome}. */
+	public static StormbreakerEntity comingHome(Level level, Player owner, ItemStack stack, com.projecthero.mod.ironman.suit.flight.SoloFlight flight,
+			double speed, boolean recalled, InteractionHand from) {
+		StormbreakerEntity entity = createReturning(level, owner, stack, flight.pos());
+		entity.home.take(flight);
+		entity.returnSpeed = speed;
+		entity.recalled = recalled;
+		entity.thrownFrom = from;
+		return entity;
+	}
+
+	/** v0.18.11: it can't get in to its owner (or out to them) and waits there. Server. */
+	public boolean waitingOutside() {
+		return isReturning() && home.waiting();
+	}
+
+	/** v0.18.11: called again while it waits: it lies down where it is, still theirs. */
+	public void leaveHere() {
+		settleAsResting(Vec3.ZERO);
+	}
+
+	/** v0.18.11: for the tests and trials. */
+	public com.projecthero.mod.hammer.HomeFlight homeFlight() {
+		return home;
+	}
+
+	/** v0.18.11: its way home may lead past a portal; it doesn't go in. */
+	@Override
+	public boolean canUsePortal(boolean allowPassengers) {
+		return !isReturning() && super.canUsePortal(allowPassengers);
 	}
 
 	// ---------------- v0.15.3: resting ----------------
@@ -398,6 +448,10 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 	private void settleAsResting(Vec3 velocity) {
 		setReturning(false);
 		setResting(true);
+		if (!level().isClientSide()) {
+			this.home.end();
+			this.entityData.set(DATA_GUIDE, com.projecthero.mod.hammer.HomeFlight.NO_GUIDE);
+		}
 		this.recalled = false;
 		this.flown = 0.0;
 		this.pierced = 0;
@@ -461,6 +515,9 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			tickResting();
 			return;
 		}
+		if (!level().isClientSide() && !isReturning()) {
+			home.outbound(resolveOwner(), false); // v0.18.11: the owner's steps are its way back
+		}
 		if (tickPinned()) { // v0.16.1: stuck in a Thunder Field's ground
 			return;
 		}
@@ -472,11 +529,11 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 		} else if (!level().isClientSide()) {
 			flown += this.getDeltaMovement().length();
 			sweepPath();
-			if (!isReturning() && flown >= MAX_RANGE) {
+			if (!isReturning() && (flown >= MAX_RANGE || com.projecthero.mod.entity.MjolnirEntity.atTheEdge(this))) {
 				beginReturn();
 			}
 		}
-		// Terrain never stops the way home.
+		// (v0.18.11: its steps home are checked against the blocks before they are taken)
 		this.noPhysics = isReturning();
 
 		super.tick();
@@ -510,9 +567,27 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 					: owner.getMainArm().getOpposite();
 			target = target.add(new Vec3(-flat.z, 0.0, flat.x).scale(arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? 0.4 : -0.4));
 		}
+		if (server) {
+			if (!home.look(owner, target)) {
+				this.entityData.set(DATA_GUIDE, this.position().toVector3f());
+				return hold();
+			}
+			if (home.direct()) {
+				target = home.flight().target();
+			}
+		} else if (home.guided()) { // v0.18.11: round something, from guide to guide
+			Vec3 next = home.next();
+			if (next == null) {
+				return hold();
+			}
+			returnSpeed = Math.min(RETURN_SPEED_MAX, returnSpeed + RETURN_ACCELERATION);
+			this.setDeltaMovement(next.subtract(this.position()));
+			return true;
+		}
+		boolean direct = !server || home.direct();
 		Vec3 toTarget = target.subtract(this.position());
 		double distance = toTarget.length();
-		if (distance < CATCH_DISTANCE) {
+		if (distance < CATCH_DISTANCE && direct) {
 			if (server) {
 				catchBy(owner);
 				return false;
@@ -521,9 +596,42 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			return true;
 		}
 		returnSpeed = Math.min(RETURN_SPEED_MAX, returnSpeed + RETURN_ACCELERATION);
-		double speed = distance < 4.0 ? Math.min(returnSpeed, Math.max(0.6, distance * 0.6)) : returnSpeed;
-		this.setDeltaMovement(toTarget.scale(speed / distance));
+		double speed = distance < 4.0 && direct ? Math.min(returnSpeed, Math.max(0.6, distance * 0.6)) : returnSpeed;
+		if (!server) {
+			Vec3 step = toTarget.scale(speed / distance);
+			if (!home.clear(this.position(), this.position().add(step))) {
+				return hold(); // v0.18.11: the server's word on the way round is still coming
+			}
+			this.setDeltaMovement(step);
+			return true;
+		}
+		Vec3 next = home.fly(owner, speed);
+		if (home.waiting()) {
+			returnSpeed = RETURN_SPEED_MIN;
+		}
+		if (owner instanceof ServerPlayer sp && this.getItem().has(ModDataComponents.HAMMER_ID)
+				&& !((ServerLevel) level()).isPositionEntityTicking(net.minecraft.core.BlockPos.containing(next))) {
+			com.projecthero.mod.hammer.FarReturn.carryOn(sp, ThorWeapon.STORMBREAKER, this.getItem(), home.flight(), returnSpeed, recalled, thrownFrom);
+			this.discard();
+			return false;
+		}
+		this.entityData.set(DATA_GUIDE, home.direct() ? com.projecthero.mod.hammer.HomeFlight.NO_GUIDE : next.toVector3f());
+		Vec3 step = next.subtract(this.position());
+		if (step.lengthSqr() < 1.0E-6) {
+			return hold();
+		}
+		this.setDeltaMovement(step);
 		return true;
+	}
+
+	/** v0.18.11: it hangs where it is for this tick. */
+	private boolean hold() {
+		this.setDeltaMovement(Vec3.ZERO);
+		this.setOldPosAndRot();
+		if (this.tickCount % 12 == 0 && level() instanceof ServerLevel serverLevel) {
+			serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY(), this.getZ(), 1, 0.15, 0.15, 0.15, 0.0);
+		}
+		return false;
 	}
 
 	/** Lets the client keep simulating the same flight instead of snapping to every (slightly stale) update. */
@@ -534,7 +642,13 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			super.lerpTo(x, y, z, yRot, xRot, steps);
 			return;
 		}
-		if (this.distanceToSqr(x, y, z) < CORRECTION_TOLERANCE_SQR) {
+		if (this.distanceToSqr(x, y, z) < (home.guided() ? 8 * 8 : CORRECTION_TOLERANCE_SQR)) {
+			return;
+		}
+		if (isReturning() && (this.distanceToSqr(x, y, z) > 16 * 16 || !home.clear(this.position(), new Vec3(x, y, z)))) {
+			this.home.clearGuide(); // v0.18.11: far behind, or something solid in between: there at once, never drawn through it
+			this.setPos(x, y, z);
+			this.setOldPosAndRot();
 			return;
 		}
 		super.lerpTo(x, y, z, yRot, xRot, steps);
@@ -679,6 +793,7 @@ public class StormbreakerEntity extends ThrowableItemProjectile {
 			serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getEyeY() - 0.3, player.getZ(),
 					10, 0.3, 0.3, 0.3, 0.02);
 		}
+		this.home.end();
 		this.discard();
 	}
 

@@ -47,7 +47,7 @@ import net.minecraft.util.RandomSource;
  */
 public final class BeastMorph {
 	/** The whole transition, in ticks (0.5 s). */
-	public static final int TICKS = 10;
+	public static final int TICKS = com.projecthero.mod.beastboy.BeastBoyConfig.MORPH_TICKS;
 	/** Quick morphs: the share of the quick morph spent morphing in (and, at the end, out) when the whole animal shows. */
 	static final float QUICK_IN = 0.3f;
 

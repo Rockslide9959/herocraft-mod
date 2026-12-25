@@ -5333,6 +5333,23 @@ would kill its owner (it used to have no way to: the old rescue was never reache
 
 **Tests:** `IronManMidAirCatchGameTests`. **Films:** `docs/screenshots/v0.18.11/iron_man_sentry_age/mid_air_catch/` (harness mode `catch`).
 
+### Sentry trips go round blocks (v0.18.11)
+
+User: "it cant return to the player through blocks it must find an open path similar to the micro repeaters". `entity/SentryTrip` is one trip of a
+whole suit, to somebody or to a place (a `Marker` that is in no world), on the called suits' own `SuitFlight.whole`; `IronManSentryEntity.travel(who, spot)`
+ticks it and drops it as soon as something else moves the suit. It is used for: over to a friend or a dog, back home, Follow and Legion Command when
+the owner is more than 48 blocks off or something is in the way (no teleport any more), Defense's rescue, the way back to its post, the way to and from
+an Airstrike's line, and home to a Suit Platform.
+- **No way in:** it waits as near as it can get. Synced `waitingOutside()`: the panel says "Waits: no way in" and the little suit at the screen's left
+  edge is amber. To a friend or dog it waits until there is a way or it is called off (H onto you, Shift + H home). To a place it gives up after 10 s
+  and stands guard where it is, with a line in the action bar.
+- **The mid-air catch** only dives along a line its body fits through (`clearTo`); a wall in between turns it back into an ordinary flight.
+- **An Airstrike's run** keeps its set line, lifted up to 8 blocks over what stands in it; with no room there either it holds until the line is clear.
+- **A platform** more than 192 blocks off, or not loadable: it flies up into the open and is handed over there, as before.
+- Still through a body, never through the world: closing round a friend, the last step beside a dog, riding on the dog.
+- **Not covered:** the Hulkbuster (too big for the flight's body; its follow still teleports past 48 blocks) and the drop of the Hulkbuster V2.
+- The flight reckons a suit 7 cm shorter than it is, so its feet can be in the floor: `outOfTheFloor` lifts it, or gravity would take it through.
+
 ### Sending a suit to a friend or to your dog (v0.18.11)
 
 `SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or your own tamed adult wolf, with an empty main hand while
@@ -5355,7 +5372,7 @@ under **In pieces** below. A real right-click reaches `UseEntityCallback` twice;
 - Saved: where it stood (`LendHome*`) and, on a dog, whose (`LendPet`). A reload finds it on the same dog, or flying home from a friend.
 - Hits: `IronManDamage.onAllowDamage` -> `takeFor`: 1:1 off the suit's integrity; the hit that breaks it lets the rest through and ends it.
 - `keepUp` (end of every server tick) takes the suit after a wearer who teleported, once their chunk ticks, and holds its own chunk until then.
-  Farther than 96 blocks from home it doesn't fly bit by bit: it asks for the home chunk and comes down there.
+- Every trip, there and back, goes round blocks: see "Sentry trips go round blocks" below.
 
 **A friend** (`LentFlight`): fly over, open behind them, close (the step-in's own wrap), worn (`STEP_LENT`), open, walk out, fly home. Double-tap
 jump takes off and lands with the ordinary suit flight (`IRON_MAN_FLYING`), at `IronManSuit.flightCruiseFor(false)` and never more: the synced
