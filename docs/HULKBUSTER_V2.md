@@ -20,6 +20,25 @@ The last and biggest Sentry Age suit. It has its own id; `mark_8` (Hulkbuster I)
 | `ability/era1/EraThreeHulkbuster` | Its moves and its three own wheel weapons, numbers at the top |
 | `client/ironman/hulkbuster2/*` | Drawing, sounds, camera, cracks, footsteps, move poses, first-person arms |
 
+## Next to the other suits
+
+| | Hulkbuster I | Mk XI Sentinel | Mk XIV Legion | **Mk XV Hulkbuster V2** |
+|---|---|---|---|---|
+| Integrity | 1500 | 2000 | 1800 | **2600**, but in six parts |
+| Energy, regen a second | 1200, 2.5 | 2200, 3 | 2400, 3.5 | 2800, 3 |
+| Armour, toughness | see `mark_8` | 26, 5 | 27, 5 | 30, 6 |
+| Repulsor | 24 | 18 | 20 | 24 |
+| Melee | 24 | 9 | 9 | 26 |
+| Flight / sprint, blocks a second | 15 / 25 | 22 / 36 | 28 / 46 | 15 / 27 |
+
+What it pays for that: the slowest flight of its age, too tall for doors and caves, ten seconds to put on, no way through a Gantry, and parts that
+can be shot off.
+
+## The wearer is never seen
+
+Inside this suit the player's own body is not drawn at all (`HulkbusterPose.hideWearer`, user's rule 2026-12-25), only the head when the helmet is
+folded open. While an arm or a leg is changed its place is simply empty; the chest and the helmet stay on.
+
 ## Suit-up
 
 10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
@@ -55,7 +74,7 @@ Looking out level, the Cage and the Drop take the enemy nearest the crosshair: f
 | Each leg | 400 | 30% slower walk, 40% slower flight, 10% less damage; no Freight Train or Fault Line with none |
 
 They add up to the suit's 2600 integrity. A hit wears the part it struck; what that part can't take goes to the chest, then to the rest.
-A destroyed part stays on, wrecked. A platform's repair mends all of them alike; one works again from 25%. **Quick Shift+V**: Veronica flies in a
+The suit never mends itself (as Hulkbuster I). A destroyed part stays on, wrecked. A platform's repair mends all of them alike; one works again from 25%. **Quick Shift+V**: Veronica flies in a
 new one at half integrity (chest first, then arms, legs, head). Three spares, a minute each.
 
 Stored on the chestplate (`HULKBUSTER_PARTS`: six damages and a mask), always read against the suit's integrity, so whatever changes the

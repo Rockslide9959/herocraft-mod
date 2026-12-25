@@ -322,7 +322,7 @@ public final class IronManSuits {
 					.resistance(d.resistance())
 					.energy(d.energy(), 0f)
 					.energyRegen(d.regen())
-					.selfRepair(12.0f)
+					.selfRepair(EraThree.HULKBUSTER.equals(id) ? 0f : 12.0f) // a Hulkbuster never mends itself (user)
 					.waterBreathing()
 					.targeting()
 					.coloredGlow()
