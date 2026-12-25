@@ -73,9 +73,10 @@ final class HulkbusterRepairView {
 	}
 
 	/** {@code base}: the chest's own space (suit units, y up from the soles, facing -z); {@code dropped}: the same as it stood when a plate was let go. */
-	static void draw(AbstractClientPlayer p, float t, Matrix4f base, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
+	static void draw(AbstractClientPlayer p, float clock, Matrix4f base, ResourceLocation wrecked, ResourceLocation fresh, MultiBufferSource buffers, int light,
 			Matrix4f[] dropped, boolean inside) {
 		HulkbusterRepairClip c = HulkbusterRepairClip.chest();
+		float t = Mth.clamp(clock, 0f, c.length); // its first and last instant can fall just outside
 		Matrix4f[] at = c.at(t, base);
 		if (base.getScale(new Vector3f()).x > 1f) { // the small figure in the visor: just the state of the chest
 			dropped = new Matrix4f[PLATES.length];

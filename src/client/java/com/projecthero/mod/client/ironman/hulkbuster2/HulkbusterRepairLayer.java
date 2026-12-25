@@ -4,8 +4,6 @@ import org.joml.Matrix4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +19,7 @@ final class HulkbusterRepairLayer extends RenderLayer<AbstractClientPlayer, Play
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float limbSwing, float limbSwingAmount, float partial, float age,
 			float headYaw, float headPitch) {
-		if (p.isInvisible() || !HulkbusterSwapView.mending(p) || Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>) {
+		if (p.isInvisible() || !HulkbusterSwapView.mending(p)) {
 			return;
 		}
 		pose.pushPose();

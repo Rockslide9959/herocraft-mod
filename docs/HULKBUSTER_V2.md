@@ -39,6 +39,13 @@ can be shot off.
 Inside this suit the player's own body is not drawn at all (`HulkbusterPose.hideWearer`, user's rule 2026-12-25), only the head when the helmet is
 folded open. While an arm or a leg is changed its place is simply empty; the chest and the helmet stay on.
 
+## The chest is mended (quick Shift+V)
+
+The chest never comes off. A repair pod with jointed arms hooks on to the belt, undoes four wrecked plates, drops them, leaves only machinery to see,
+presses four new ones home, welds them, and the reactor lights: 5.6 s, walking or flying. The clip is baked by `scratchpad/v01811/hb2/repair.js`
+(`node repair.js bake`) into `assets/projecthero/hulkbuster_2/repair_chest.json`, read by `HulkbusterRepairClip` and drawn by `HulkbusterRepairView`.
+A spare is used up only once the new part is on: a log-out, a death or stepping out half way costs nothing.
+
 ## Suit-up
 
 10 seconds (200 ticks), 2.5 times as fast from the moment something attacks the wearer. The suit-down is the same film backwards, 1.5 times
@@ -57,6 +64,7 @@ built hovering. Sneak + hold H takes it off; hold H 0.5 s is Sentry Mode.
 | X | Freight Train, 20 blocks, carries whoever it hits | 24, a wall adds 20 | 50 | 9 s |
 | Shift+X | Fault Line: stomp, then the ground splits 14 blocks | 20, then 30 | 55 | 12 s |
 | C | **Broadside** (signature): feet bolted down, everything fires for 4 s | beam 11, palms 9, rockets 14 | 260 | 60 s |
+| Shift+C | Grab and Hurl, reach 6 (`sneakc/Mk15HulkbusterHurl`); something too big to lift is squeezed three times instead | 12, then 40, a wall adds 14, 26 to whoever they hit; squeeze 22 x3 | 55 | 12 s |
 | V | Jackhammer Arm, reach 5.5 | 7 every 0.2 s for 2 s | 26 | 8 s |
 | V | Containment Cage, 26 blocks | 14, held | 40 | 20 s |
 | V | Veronica Drop, 48 blocks, radius 5, 1.2 s warning | 42 in the middle, 25 round it | 60 | 26 s |
