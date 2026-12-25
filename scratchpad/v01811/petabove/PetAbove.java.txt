@@ -1,0 +1,452 @@
+package com.projecthero.mod.client.ironman;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * PREVIEW ONLY, not in the game yet (user: "the armour flies above the pet and then descend and opens up and closes and folds around the pet").
+ * A whole suit comes down on an animal from above, opens along its underside and folds shut round it. Only data and sums, no Minecraft and no
+ * drawing: {@link #TILES} says which panel of the suit carries which plates of the animal on its back, {@link #solve} gives a matrix for each.
+ * World frame: the animal's middle at the origin on the ground, y up, -z ahead, +x its right, blocks. Time in ticks; 0 = hovering, TICKS = shut.
+ *
+ * How a tile goes: the suit's shell already lies round the animal when it lands, so a panel hardly travels. It slides together (its quarters
+ * run over each other, nothing is scaled), turns over about its long middle line, and the animal's plate on its other side slides out to size.
+ */
+final class PetAbove {
+	static final float SIZE = 0.9375f, PX = 1f / 16f, TICKS = 86f, FLY_IN = 26f, JETS_OUT = 45f, LANDED = 47f, EYES = 86f;
+
+	enum Seg { TORSO, HEAD, UPPER_R, UPPER_L, FORE_R, FORE_L, THIGH_R, THIGH_L, SHIN_R, SHIN_L }
+
+	/** Another animal is another one of these: its plates by part and limb (0 right fore, 1 left fore, 2 right hind, 3 left hind; else -1), its bones, the fur inside a bone (px), where the suit's hips end up. */
+	interface Animal {
+		List<WolfArmorPlates.Plate> plates(String part, int limb);
+
+		Matrix4f bone(WolfArmorPlates.Plate p, int limb);
+
+		float[] fur(WolfArmorPlates.Plate p);
+
+		/** hips' height, hips' z (blocks) with the suit lying along the back. */
+		float[] land();
+	}
+
+	/** A turn of a panel while the suit is open: about axis {@code y} or {@code x} through a point of the suit at rest, {@code by} times the angle {@code key}. */
+	record Open(char axis, float px, float py, float pz, float[][] key, float by) {
+	}
+
+	/** A plate, or the piece of it that {@code cut} leaves: wall:-x (what sticks out of the fur there), in:z (level with the fur), half:-x, y:0:.5 (a stretch of it), past:-z (not in front of the fur). */
+	record Part(String part, int limb, int box, String cut) {
+	}
+
+	/** {@code r}: the panel on the suit at rest, px, x0 x1 y0 y1 z0 z1 with the face's own axis ignored. {@code n}, {@code v}: outward and the long middle line, on the suit; {@code dn}, {@code dv} the same on the plate's bone. {@code hu}, {@code hv}: the edge (-1..1) it stays joined by. {@code under}: no plate on its back, it slides in under {@code dog}. {@code first}: turns over before it swings. */
+	record Tile(String name, Seg seg, String n, String v, float[] r, List<Open> open, List<Part> dog, String dn, String dv, float hu, float hv, float start, float dur, boolean under, boolean first) {
+		Tile(String name, Seg seg, String n, String v, float[] r, List<Open> open, List<Part> dog, String dn, String dv, float hu, float hv, float start, float dur, boolean under) {
+			this(name, seg, n, v, r, open, dog, dn, dv, hu, hv, start, dur, under, false);
+		}
+	}
+
+	// ------------------------------------------------------------------ over time: tick, value (monotone curves)
+	private static final float[][] DOWN = { { 6, 0 }, { 16, 0.16f }, { 38, 0.86f }, { 47, 1 } }, PITCH = { { 9, 0 }, { 26, 48 }, { 41, 90 } }, HEAD = { { 9, 0 }, { 26, 40 }, { 42, 90 } };
+	private static final float[][] DOOR = { { 12, 0 }, { 31, 102 } }, SPLAY = { { 15, 0 }, { 32, 16 }, { 47, 16 }, { 54, 4 } }, LIMB_IN = { { 18, 0 }, { 34, 96 } };
+	private static final float[][] VISOR = { { 10, 0 }, { 26, 165 }, { 44, 176 } }, CHEEK = { { 20, 0 }, { 33, 12 }, { 50, 12 }, { 58, 3 } };
+	private static final float[][] SHOULDER_OUT = { { 16, 0 }, { 32, 1.4f }, { 47, 1.4f }, { 57, 0 } }, HIP_OUT = { { 12, 0 }, { 30, 3.4f }, { 47, 3.4f }, { 57, 2.9f } };
+	private static final float[][] HELM = { { 53, 0 }, { 67, 1 } };
+	private static final float[][] ARM_ROLL = { { -26, 6 }, { 0, 16 }, { 14, 16 }, { 32, 17 }, { 47, 14 }, { 56, 4 } }, LEG_ROLL = { { 0, 3 }, { 14, 4 }, { 32, 17 }, { 47, 14 }, { 56, 4 } };
+	private static final float[][] LEG_PITCH = { { -26, -34 }, { -6, -4 }, { 0, 0 }, { 10, 0 }, { 24, -14 }, { 42, 0 } }, ARM_PITCH = { { -26, -26 }, { -6, 4 }, { 0, 0 }, { 10, 0 }, { 24, 8 }, { 42, 0 } };
+	private static final float[][] FIT_Y = { { 46, 0 }, { 56, 1 } }, FIT_XZ = { { 49, 0 }, { 60, 1 } }, LEAN = { { -26, 24 }, { -8, -7 }, { 0, 0 } };
+	private static final float[][] LOOK = { { -18, 0 }, { -6, 34 }, { 14, 34 }, { 34, 0 }, { 87, 0 }, { 91, -13 }, { 96, 5 }, { 100, 0 } }, EYE = { { 85, 0 }, { 87, 1 }, { 88.5f, 0.55f }, { 91, 1 } };
+
+	static final List<Tile> TILES = new ArrayList<>();
+
+	private static void one(Tile t) {
+		TILES.add(t);
+	}
+
+	private static String swap(String s) {
+		StringBuilder o = new StringBuilder();
+		for (String w : s.split(" ")) {
+			String[] f = w.split(":");
+			o.append(o.isEmpty() ? "" : " ").append(f[0].equals("x") ? "x:" + (1 - Float.parseFloat(f[2])) + ":" + (1 - Float.parseFloat(f[1])) : w.replace("-x", "#").replace("+x", "-x").replace("#", "+x"));
+		}
+		return o.toString();
+	}
+
+	/** A tile and its mirror image on the left. */
+	private static void both(Tile t) {
+		one(t);
+		List<Open> o = t.open.stream().map(p -> new Open(p.axis, -p.px, p.py, p.pz, p.key, p.axis == 'y' ? -p.by : p.by)).toList();
+		List<Part> d = t.dog.stream().map(p -> new Part(p.part.replace("_R", "_L"), p.limb < 0 ? -1 : p.limb ^ 1, p.part.equals("HELMET") && p.box > 2 ? p.box + 2 : p.box, swap(p.cut))).toList();
+		float[] r = { -t.r[1], -t.r[0], t.r[2], t.r[3], t.r[4], t.r[5] };
+		one(new Tile(t.name.replace("_R", "_L"), Seg.valueOf(t.seg.name().replace("_R", "_L")), swap(t.n), swap(t.v), r, o, d, swap(t.dn), swap(t.dv), -t.hu, t.hv, t.start + 0.4f, t.dur, t.under, t.first));
+	}
+
+	private static float[] r(double x0, double x1, double y0, double y1, double z0, double z1) {
+		return new float[] { (float) x0, (float) x1, (float) y0, (float) y1, (float) z0, (float) z1 };
+	}
+
+	private static Part p(String part, int limb, int box, String cut) {
+		return new Part(part, limb, box, cut);
+	}
+
+	private static final List<Open> NONE = List.of();
+
+	static {
+		// ---- the back, front to rear: the suit's back lies on it. v = across, so each turns over like a shingle
+		float b = LANDED + 1.5f, d = 8f;
+		one(new Tile("BACK_A", Seg.TORSO, "+z", "+x", r(-9, 9, 21, 25, 0, 9), NONE, List.of(p("COLLAR", -1, 0, "wall:+z")), "+z", "-x", 0, 0, b + 3, d, false));
+		one(new Tile("BACK_B", Seg.TORSO, "+z", "+x", r(-9, 9, 18, 21, 0, 9), NONE, List.of(p("BACK_1", -1, 0, ""), p("BACK_1", -1, 1, "")), "+z", "-x", 0, 0, b, d, false));
+		one(new Tile("BACK_C", Seg.TORSO, "+z", "+x", r(-9, 9, 15, 18, 0, 9), NONE, List.of(p("BACK_2", -1, 0, ""), p("BACK_2", -1, 1, "")), "+z", "-x", 0, 0, b + 2, d, false));
+		one(new Tile("BACK_D", Seg.TORSO, "+z", "+x", r(-9, 9, 11, 15, 0, 9), NONE, List.of(p("BACK_3", -1, 2, ""), p("BACK_3", -1, 3, "")), "+z", "-x", 0, 0, b + 4, d, false));
+		one(new Tile("RUMP", Seg.TORSO, "-y", "+x", r(-9, 9, 11, 13, -9, 9), List.of(new Open('x', 0, 11.75f, 2.25f, LIMB_IN, -0.5f)), List.of(p("BACK_3", -1, 4, ""), p("BACK_3", -1, 1, "")), "+y", "-x", 0, 0, b + 9, d, false));
+		one(new Tile("NECK", Seg.TORSO, "+y", "+x", r(-9, 9, 23, 25, -9, 9), List.of(new Open('x', 0, 23.9f, 1.3f, LIMB_IN, -0.94f)), List.of(p("BACK_1", -1, 0, "")), "-z", "-x", 0, 0, b, d, true));
+		// ---- its sides, hinged at the back, on the flanks; its chest and belly, two doors hinged to the sides, round and under
+		Open side = new Open('y', 4.25f, 0, 2.25f, SPLAY, -1), door = new Open('y', 4.25f, 0, -2.25f, DOOR, -1);
+		List<Open> s = List.of(side), dr = List.of(side, door);
+		float f = b + 6;
+		both(new Tile("SIDE_A_R", Seg.TORSO, "+x", "+z", r(3.9, 9, 21, 25, -9, 9), s, List.of(p("COLLAR", -1, 0, "wall:-x in:z")), "-x", "+z", 0, 1, f + 2, d, false));
+		both(new Tile("SIDE_B_R", Seg.TORSO, "+x", "+z", r(3.9, 9, 18, 21, -9, 9), s, List.of(p("FLANK_R", -1, 2, "")), "-x", "+z", 0, 1, f, d, false));
+		both(new Tile("SIDE_C_R", Seg.TORSO, "+x", "+z", r(3.9, 9, 15, 18, -9, 9), s, List.of(p("FLANK_R", -1, 0, ""), p("FLANK_R", -1, 3, "y:0:.485")), "-x", "+z", 0, 1, f + 1, d, false));
+		both(new Tile("SIDE_D_R", Seg.TORSO, "+x", "+z", r(3.9, 9, 11, 15, -9, 9), s, List.of(p("FLANK_R", -1, 1, ""), p("FLANK_R", -1, 3, "y:.485:1")), "-x", "+z", 0, 1, f + 2.5f, d, false));
+		float u = f + 5;
+		both(new Tile("DOOR_A_R", Seg.TORSO, "-z", "-x", r(0, 9, 21, 25, -9, 0), dr, List.of(p("CHEST", -1, 0, "half:-x"), p("CHEST", -1, 1, "half:-x")), "-y", "-z", 0, -1, u + 2, d + 1, false));
+		both(new Tile("DOOR_B_R", Seg.TORSO, "-z", "-x", r(0, 9, 18, 21, -9, 0), dr, List.of(p("BACK_1", -1, 2, "half:-x"), p("BACK_1", -1, 3, "half:-x")), "-z", "+x", 0, -1, u, d + 1, false));
+		both(new Tile("DOOR_C_R", Seg.TORSO, "-z", "-x", r(0, 9, 15, 18, -9, 0), dr, List.of(p("BACK_2", -1, 2, "half:-x"), p("BACK_2", -1, 3, "half:-x")), "-z", "+x", 0, -1, u + 1, d + 1, false));
+		both(new Tile("DOOR_D_R", Seg.TORSO, "-z", "-x", r(0, 9, 11, 15, -9, 0), dr, List.of(p("BACK_3", -1, 0, "half:-x")), "-z", "+x", 0, -1, u + 2, d + 1, false));
+		// ---- the arms: shoulders, then a sleeve that shuts round the leg
+		float a = f + 3;
+		both(new Tile("ARM_TOP_R", Seg.UPPER_R, "+y", "+x", r(3.5, 9, 23, 25, -9, 9), NONE, List.of(p("EMITTER", 0, 0, ""), p("EMITTER", 0, 1, ""), p("EMITTER", 0, 2, "")), "-y", "+z", 0, 0, a + 4, d, false));
+		both(new Tile("ARM_OUT_R", Seg.UPPER_R, "+x", "+y", r(7, 9, 18.5, 25, -9, 9), NONE, List.of(p("SHOULDER_R", -1, 0, ""), p("SHOULDER_R", -1, 1, "")), "-x", "+z", 0, 1, a, d, false));
+		both(new Tile("ARM_FRONT_R", Seg.UPPER_R, "-z", "+y", r(3.5, 7, 18.5, 25, -9, 0), NONE, List.of(p("COLLAR", -1, 0, "wall:-z half:-x")), "-z", "+x", 0, 1, a + 3, d, false));
+		Open inF = new Open('y', 3.75f, 0, -2.25f, LIMB_IN, -1), inB = new Open('y', 3.75f, 0, 2.25f, LIMB_IN, 1);
+		Open uF = new Open('y', 3.75f, 0, -2.25f, LIMB_IN, -0.4f), uB = new Open('y', 3.75f, 0, 2.25f, LIMB_IN, 0.4f);
+		both(new Tile("ARM_EDGE_R", Seg.UPPER_R, "-z", "+y", r(7, 9, 18.5, 25, -9, 0), NONE, List.of(p("COLLAR", -1, 0, "wall:-y in:z in:x x:0:.17"), p("COLLAR", -1, 0, "wall:-y in:z in:x half:-x z:0:.13")), "-y", "+z", 0, 1, a + 2, d, false));
+		hidden("ARM_BACK_R", Seg.UPPER_R, "+z", r(3.5, 9, 18.5, 25, 0, 9), NONE, p("SHOULDER_R", -1, 0, ""), "-x", "+z", a - 1);
+		hidden("ARM_INF_R", Seg.UPPER_R, "-x", r(3.5, 5, 18.5, 25, -9, 0), List.of(uF), p("SHOULDER_R", -1, 0, ""), "-x", "+z", a - 1);
+		hidden("ARM_INB_R", Seg.UPPER_R, "-x", r(3.5, 5, 18.5, 25, 0, 9), List.of(uB), p("SHOULDER_R", -1, 0, ""), "-x", "+z", a - 1);
+		sleeve("FORE", Seg.FORE_R, 3.5, 9, 15.4, 18.5, List.of(inF), List.of(inB), "GUARD", 0, new int[] { 0, 1, 2 }, f + 7);
+		sleeve("HAND", Seg.FORE_R, 3.5, 9, 11, 15.4, List.of(inF), List.of(inB), "BOOT", 0, new int[] { 0, 1 }, f + 10);
+		hidden("PALM_R", Seg.FORE_R, "-y", r(3.5, 9, 11, 13, -9, 9), NONE, p("BOOT", 0, 1, ""), "+y", "+z", f + 10.5f);
+		// ---- the legs: thighs under the hip plates and round the tail, shins and boots round the hind legs
+		Open lF = new Open('y', -0.2f, 0, -2.25f, LIMB_IN, -1), lB = new Open('y', -0.2f, 0, 2.25f, LIMB_IN, 1);
+		hidden("THIGH_EDGE_R", Seg.THIGH_R, "+z", r(2.2, 9, 6, 13, 0, 9), NONE, p("FLANK_R", -1, 1, ""), "-x", "+z", f + 3);
+		hidden("THIGH_OUT_R", Seg.THIGH_R, "+x", r(3, 9, 6, 13, -9, 9), NONE, p("FLANK_R", -1, 1, ""), "-x", "+z", f + 3);
+		hidden("THIGH_FRONT_R", Seg.THIGH_R, "-z", r(-1, 9, 6, 13, -9, 0), NONE, p("FLANK_R", -1, 1, ""), "-x", "+z", f + 2);
+		hidden("THIGH_INF_R", Seg.THIGH_R, "-x", r(-1, 1, 6, 13, -9, 0), NONE, p("FLANK_R", -1, 1, ""), "-x", "+z", f + 2);
+		hidden("THIGH_INB_R", Seg.THIGH_R, "-x", r(-1, 1, 6, 13, 0, 9), NONE, p("FLANK_R", -1, 1, ""), "-x", "+z", f + 2);
+		hidden("THIGH_TOP_R", Seg.THIGH_R, "+y", r(-1, 9, 11, 13, -9, 9), NONE, p("BACK_3", -1, 2, "half:-x"), "+z", "-y", f);
+		for (int i = 0; i < 3; i++) { // the back of each thigh, in three lengths, one half of the tail's three rings
+			both(new Tile("THIGH_BACK" + i + "_R", Seg.THIGH_R, "+z", "+y", r(-1, 2.2, i == 2 ? 6 : 10 - i * 2, i == 0 ? 13 : 12 - i * 2, 0, 9), NONE, List.of(p("TAIL", -1, i, "half:-x")), "-x", "-y", 0, i == 0 ? 1 : 0, f + 6 + i * 1.5f, d + 1, false));
+		}
+		sleeve("SHIN", Seg.SHIN_R, -1, 9, 2.9, 6, List.of(lF), List.of(lB), "GUARD", 2, new int[] { 0, 1, 2 }, f + 8.5f);
+		sleeve("FOOT", Seg.SHIN_R, -1, 9, -1, 2.9, List.of(lF), List.of(lB), "BOOT", 2, new int[] { 0, 1 }, f + 11.5f);
+		hidden("SOLE_R", Seg.SHIN_R, "-y", r(-1, 9, -1, 1, -9, 9), NONE, p("BOOT", 2, 1, ""), "+y", "+z", f + 12);
+		// ---- the helmet: back of the head on top, sides, jaw, brow; the faceplate, up like a visor all the while, last
+		Open ck = new Open('y', 4.5f, 0, 4.5f, CHEEK, -1);
+		float h = f + 10;
+		one(new Tile("HEAD_BACK", Seg.HEAD, "+z", "+x", r(-9, 9, 23, 28, 0, 9), NONE, List.of(p("HELMET", -1, 0, "wall:-y z:.5:1"), p("HELMET", -1, 1, "z:.5:1")), "-y", "-x", 0, 0, h - 2, d, false));
+		one(new Tile("HEAD_CROWN", Seg.HEAD, "+z", "+x", r(-9, 9, 28, 33, 0, 9), NONE, List.of(p("HELMET", -1, 0, "wall:-y z:0:.5"), p("HELMET", -1, 1, "z:0:.5")), "-y", "-x", 0, 0, h + 1, d, false));
+		both(new Tile("HEAD_SIDE_R", Seg.HEAD, "+x", "+y", r(3, 9, 23, 33, 0, 9), List.of(ck), List.of(p("HELMET", -1, 0, "wall:-x in:y past:-z"), p("HELMET", -1, 3, ""), p("HELMET", -1, 4, "")), "-x", "-z", -1, 0, h + 2.5f, d, false));
+		both(new Tile("HEAD_JAW_R", Seg.HEAD, "+x", "+y", r(3, 9, 23, 33, -9, 0), List.of(ck), List.of(p("HELMET", -1, 0, "wall:+y half:-x"), p("HELMET", -1, 2, "half:-x")), "+y", "-z", -1, 0, h + 6, d, false));
+		both(new Tile("HEAD_BROW_R", Seg.HEAD, "+y", "+z", r(0, 9, 31, 33, -9, 9), NONE, List.of(p("HELMET", -1, 0, "wall:-z in:y half:-x y:0:.52"), p("HELMET", -1, 0, "wall:-z in:y x:0:.28 y:.52:1")), "-z", "-y", 0, 1, h + 5.5f, d, false));
+		one(new Tile("HEAD_NECK", Seg.HEAD, "-y", "+z", r(-9, 9, 23, 25, -9, 9), List.of(new Open('x', 0, 23.9f, 3.4f, LIMB_IN, 0.94f)), List.of(p("BACK_1", -1, 0, "")), "-z", "+y", 0, 0, b, d, true));
+		one(new Tile("FACE", Seg.HEAD, "-z", "+y", r(-9, 9, 23, 33, -9, 0), List.of(new Open('x', 0, 32.5f, -4.5f, VISOR, 1)), List.of(p("FACE", -1, 0, ""), p("FACE", -1, 1, "")), "-z", "-y", 0, 1, h + 5.5f, 16f, false, true));
+	}
+
+	/** A panel the animal has no plate for: it slides in under one it has. */
+	private static void hidden(String name, Seg seg, String n, float[] r, List<Open> o, Part host, String dn, String dv, float start) {
+		both(new Tile(name, seg, n, n.endsWith("y") ? "+z" : "+y", r, o, List.of(host), dn, dv, 0, 0, start, 9f, true));
+	}
+
+	/** The five walls of a length of arm or leg, shut round {@code part} of leg {@code limb}: outside, front, back, and the inside, a pair of doors. */
+	private static void sleeve(String name, Seg seg, double in, double out, double y0, double y1, List<Open> fr, List<Open> bk, String part, int limb, int[] boxes, float start) {
+		String[] side = { "OUT", "FRONT", "BACK", "INF", "INB" }, n = { "+x", "-z", "+z", "-x", "-x" }, dn = { "-x", "-z", "+z", "+x", "+x" };
+		String[] cut = { "wall:-x in:z", "wall:-z", "wall:+z", "wall:+x in:z half:-z", "wall:+x in:z half:+z" };
+		float[] late = { 0, 2.4f, 2.4f, 4.8f, 4.8f }; // the outside first, the doors on the inside last
+		for (int i = 0; i < 5; i++) {
+			List<Part> l = new ArrayList<>();
+			for (int b : boxes) {
+				l.add(p(part, limb, b, cut[i]));
+			}
+			float[] r = r(i == 0 ? in + 3 : in, i > 2 ? in + 1.5 : out, y0, y1, i == 2 || i == 4 ? 0 : -9, i == 1 || i == 3 ? 0 : 9);
+			both(new Tile(name + "_" + side[i] + "_R", seg, n[i], "+y", r, i == 3 ? fr : i == 4 ? bk : NONE, l, dn[i], "-y", 0, 1, start + late[i], 6.5f, false));
+		}
+	}
+
+	// ------------------------------------------------------------------ the sums
+
+	static float at(float[][] k, float t) {
+		int i = 0;
+		while (i < k.length - 2 && t >= k[i + 1][0]) {
+			i++;
+		}
+		float h = k[i + 1][0] - k[i][0], u = Math.max(0f, Math.min(1f, (t - k[i][0]) / h)), m0 = slope(k, i) * h, m1 = slope(k, i + 1) * h, u2 = u * u, u3 = u2 * u;
+		return (2 * u3 - 3 * u2 + 1) * k[i][1] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * k[i + 1][1] + (u3 - u2) * m1;
+	}
+
+	private static float slope(float[][] k, int i) {
+		if (i == 0 || i == k.length - 1) {
+			return 0f;
+		}
+		float l = (k[i][1] - k[i - 1][1]) / (k[i][0] - k[i - 1][0]), r = (k[i + 1][1] - k[i][1]) / (k[i + 1][0] - k[i][0]);
+		return l * r <= 0f ? 0f : 2f * l * r / (l + r);
+	}
+
+	static float smooth(float x) {
+		x = Math.max(0f, Math.min(1f, x));
+		return x * x * (3f - 2f * x);
+	}
+
+	private static float rad(float d) {
+		return (float) Math.toRadians(d);
+	}
+
+	/** Degrees the animal looks up, and sideways (its little shake at the end). */
+	static float lookUp(float t) {
+		return at(LOOK, t);
+	}
+
+	static float lookSide(float t) {
+		float s = (t - 94f) / 13f;
+		return s <= 0f || s >= 1f ? 0f : (float) (Math.sin(s * Math.PI * 4) * 11 * Math.sin(s * Math.PI));
+	}
+
+	static float eyes(float t) {
+		return at(EYE, t);
+	}
+
+	/** The suit's own eyes go out as its face opens; the jets. */
+	static float suitEyes(float t) {
+		return 1f - smooth((t - 8f) / 5f);
+	}
+
+	static float jets(float t) {
+		return 1f - smooth((t - JETS_OUT + 5f) / 5f);
+	}
+
+	static Vector3f axis(String s) {
+		float g = s.charAt(0) == '-' ? -1f : 1f;
+		return switch (s.charAt(1)) {
+			case 'x' -> new Vector3f(g, 0, 0);
+			case 'y' -> new Vector3f(0, g, 0);
+			default -> new Vector3f(0, 0, g);
+		};
+	}
+
+	/** What {@code cut} leaves of box {@code b} (px: x0 y0 z0 x1 y1 z1), or null. */
+	static float[] cut(IronManBoxes.Box b, float[] fur, String cut) {
+		float[] c = { b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1() }, o = c.clone();
+		for (String s : cut.isEmpty() ? new String[0] : cut.split(" ")) {
+			String[] w = s.split(":");
+			boolean lo = w[1].charAt(0) == '-', signed = lo || w[1].charAt(0) == '+';
+			int a = w[1].charAt(signed ? 1 : 0) - 'x';
+			if (w[0].equals("in")) {
+				o[a] = Math.max(o[a], fur[a]);
+				o[a + 3] = Math.min(o[a + 3], fur[a + 3]);
+			} else if (w[0].equals("wall")) {
+				if (lo ? c[a] > fur[a] - 0.02f : c[a + 3] < fur[a + 3] + 0.02f) {
+					return null; // nothing sticks out there
+				}
+				if (lo) {
+					o[a + 3] = Math.min(o[a + 3], fur[a]);
+				} else {
+					o[a] = Math.max(o[a], fur[a + 3]);
+				}
+			} else if (w[0].equals("past")) {
+				o[a] = Math.max(o[a], fur[a]);
+			} else if (w[0].equals("half")) {
+				float m = (c[a] + c[a + 3]) * 0.5f;
+				o[lo ? a + 3 : a] = m;
+			} else {
+				a = w[0].charAt(0) - 'x';
+				o[a] = Math.max(o[a], c[a] + (c[a + 3] - c[a]) * Float.parseFloat(w[1]));
+				o[a + 3] = Math.min(o[a + 3], c[a] + (c[a + 3] - c[a]) * Float.parseFloat(w[2]));
+			}
+		}
+		return o[0] < o[3] - 1e-3f && o[1] < o[4] - 1e-3f && o[2] < o[5] - 1e-3f ? o : null;
+	}
+
+	/** One tile at this moment. Matrices from its own flat space (blocks: x across, y along, z out of the face; the face at 0) to the world. */
+	static final class Now {
+		final Matrix4f suit = new Matrix4f(), dog = new Matrix4f();
+		/** the full size of the panel and of the plate, the size they have slid to, the thickness of the plate (blocks) */
+		float su, sv, du, dv, cu, cv, eu, ev, thick, way;
+		/** the panel's and the plate's middle on their face, px, in the suit's rest space and the plate's bone; and x, y, z of the flat space there */
+		final Vector3f smid = new Vector3f(), dmid = new Vector3f();
+		final Matrix3f sin = new Matrix3f(), din = new Matrix3f();
+	}
+
+	final Now[] now = new Now[TILES.size()];
+	final Matrix4f[] seg = new Matrix4f[Seg.values().length];
+	float t;
+
+	/** The suit's boxes at rest (outer layer), px, x0 y0 z0 x1 y1 z1. */
+	static float[] hull(Seg s) {
+		float g = 0.25f;
+		return switch (s) {
+			case TORSO -> new float[] { -4 - g, 12 - g, -2 - g, 4 + g, 24 + g, 2 + g };
+			case HEAD -> new float[] { -4.5f, 23.5f, -4.5f, 4.5f, 32.5f, 4.5f };
+			case UPPER_R, FORE_R -> new float[] { 4 - g, 12 - g, -2 - g, 8 + g, 24 + g, 2 + g };
+			case UPPER_L, FORE_L -> new float[] { -8 - g, 12 - g, -2 - g, -4 + g, 24 + g, 2 + g };
+			case THIGH_R, SHIN_R -> new float[] { 0.05f - g, -g, -2 - g, 4.05f + g, 12 + g, 2 + g };
+			default -> new float[] { -4.05f - g, -g, -2 - g, -0.05f + g, 12 + g, 2 + g };
+		};
+	}
+
+	/** The panel of a tile on the suit at rest: its rectangle cut to what there is, flat on its face. */
+	static float[] panel(Tile q) {
+		float[] h = hull(q.seg), o = new float[6];
+		for (int i = 0; i < 3; i++) {
+			o[i] = Math.max(h[i], q.r[i * 2]);
+			o[i + 3] = Math.min(h[i + 3], q.r[i * 2 + 1]);
+		}
+		int a = q.n.charAt(1) - 'x';
+		o[a] = o[a + 3] = q.n.charAt(0) == '-' ? h[a] : h[a + 3];
+		return o;
+	}
+
+	private static Matrix4f joint(Matrix4f from, float px, float py, float jx, float jy, float jz, float pitch, float roll) {
+		Vector3f p = from.transformPosition(new Vector3f(px, py, 0f));
+		return new Matrix4f().translation(p).rotateZ(rad(roll)).rotateX(rad(pitch)).scale(SIZE * PX).translate(-jx, -jy, -jz);
+	}
+
+	void solve(Animal on, float tick) {
+		t = tick;
+		float[] land = on.land();
+		float k = at(DOWN, t), in = Math.max(0f, -t / FLY_IN), far = in * in * (1.6f - 0.6f * in), hover = smooth((t + 8) / 8f) * (1f - smooth((t - 4) / 10f));
+		Vector3f hip = new Vector3f(1.1f * far, land[0] + 1.6f * (1f - k) + 1.5f * far + 0.025f * hover * (float) Math.sin(t * 0.35f), land[1] * smooth((t - 9) / 32f) + 3.4f * far);
+		seg[0] = new Matrix4f().translation(hip).rotateX(-rad(at(PITCH, t) + at(LEAN, t))).scale(SIZE * PX).translate(0, -12, 0);
+		float helm = at(HELM, t);
+		seg[1] = joint(seg[0], 0, 24, 0, 24, 0, -at(HEAD, t) + 42f * helm, 0);
+		WolfArmorPlates.Plate face = on.plates("FACE", -1).get(0); // the visor's hinge comes to where the animal's faceplate has its top edge
+		IronManBoxes.Box fb = face.box();
+		Vector3f brow = on.bone(face, -1).transformPosition(new Vector3f((fb.x0() + fb.x1()) / 2, fb.y0(), fb.z0()).mul(PX)).sub(seg[1].transformPosition(new Vector3f(0, 32.5f, -4.5f)));
+		seg[1].translateLocal(brow.mul(helm));
+		float fy = at(FIT_Y, t), fx = at(FIT_XZ, t);
+		for (int m = 0; m < 2; m++) {
+			float g = m == 0 ? 1f : -1f, ar = g * at(ARM_ROLL, t), lr = g * at(LEG_ROLL, t), so = g * at(SHOULDER_OUT, t), ho = g * at(HIP_OUT, t);
+			seg[2 + m] = joint(seg[0], g * 5 + so, 22, g * 5, 22, 0, at(ARM_PITCH, t), ar);
+			seg[2 + m].translateLocal(0, -2.8f * PX * fy, 0);
+			seg[4 + m] = joint(seg[2 + m], g * 6, 18.5f, g * 6, 18.5f, 0, at(ARM_PITCH, t) * 1.4f, ar * 0.6f);
+			seg[6 + m] = joint(seg[0], g * 2.05f + ho, 12, g * 2.05f, 12, 0, at(LEG_PITCH, t), lr);
+			seg[6 + m].translateLocal(0, -1.8f * PX * fy, 0);
+			seg[8 + m] = joint(seg[6 + m], g * 2.05f, 6, g * 2.05f, 6, 0, at(LEG_PITCH, t) * 1.7f, lr * 0.3f);
+			for (int l = 0; l < 2; l++) { // the sleeves settle over the paws: down first, then in
+				WolfArmorPlates.Plate paw = on.plates("BOOT", l * 2 + m).get(1);
+				float[] fur = on.fur(paw);
+				Vector3f to = on.bone(paw, l * 2 + m).transformPosition(new Vector3f((fur[0] + fur[3]) * PX / 2, fur[4] * PX, (fur[2] + fur[5]) * PX / 2));
+				Matrix4f s = seg[(l == 0 ? 4 : 8) + m];
+				Vector3f at = s.transformPosition(new Vector3f(l == 0 ? g * 6 : g * 2.05f, l == 0 ? 12 : 0, 0)), by = to.sub(at);
+				s.translateLocal(by.x * fx, (by.y + 0.055f) * fy, by.z * fx);
+			}
+		}
+		for (int i = 0; i < now.length; i++) {
+			now[i] = tile(TILES.get(i), on);
+		}
+	}
+
+	private static Matrix3f flat(Vector3f v, Vector3f n) {
+		return new Matrix3f(new Vector3f(v).cross(n), v, n);
+	}
+
+	private static float extent(float[] c, Vector3f a) {
+		return Math.abs(a.x) * (c[3] - c[0]) + Math.abs(a.y) * (c[4] - c[1]) + Math.abs(a.z) * (c[5] - c[2]);
+	}
+
+	private static Vector3f middle(float[] c) {
+		return new Vector3f((c[0] + c[3]) / 2, (c[1] + c[4]) / 2, (c[2] + c[5]) / 2);
+	}
+
+	private static float mix(float a, float b, float w) {
+		return a + (b - a) * w;
+	}
+
+	private Now tile(Tile q, Animal on) {
+		Now o = new Now();
+		// on the suit
+		float[] c = panel(q);
+		o.sin.set(flat(axis(q.v), axis(q.n)));
+		Vector3f col = new Vector3f();
+		o.su = extent(c, o.sin.getColumn(0, col)) * SIZE * PX;
+		o.sv = extent(c, o.sin.getColumn(1, col)) * SIZE * PX;
+		o.smid.set(middle(c));
+		Matrix4f m = new Matrix4f(seg[q.seg.ordinal()]);
+		for (Open p : q.open) {
+			m.translate(p.px, p.py, p.pz).rotate(rad(at(p.key, t)) * p.by, p.axis == 'y' ? 0 : 1, p.axis == 'y' ? 1 : 0, 0).translate(-p.px, -p.py, -p.pz);
+		}
+		Vector3f c0 = m.transformPosition(new Vector3f(o.smid));
+		Quaternionf q0 = new Quaternionf().setFromUnnormalized(new Matrix3f(m).mul(o.sin));
+		// on the animal
+		float[] a = null, main = null;
+		Matrix4f bone = null;
+		for (Part p : q.dog) {
+			WolfArmorPlates.Plate pl = on.plates(p.part, p.limb).get(p.box);
+			bone = on.bone(pl, p.limb);
+			float[] x = cut(pl.box(), on.fur(pl), p.cut);
+			if (x == null) {
+				continue;
+			}
+			if (a == null) {
+				a = x;
+				main = x.clone();
+			}
+			for (int i = 0; i < 3; i++) {
+				a[i] = Math.min(a[i], x[i]);
+				a[i + 3] = Math.max(a[i + 3], x[i + 3]);
+			}
+		}
+		Vector3f dn = axis(q.dn);
+		o.din.set(flat(axis(q.dv), dn));
+		o.du = extent(a, o.din.getColumn(0, col)) * PX;
+		o.dv = extent(a, o.din.getColumn(1, col)) * PX;
+		o.thick = extent(a, dn) * PX;
+		o.dmid.set(middle(a)).fma(extent(a, dn) / 2, dn);
+		Vector3f c1 = bone.transformPosition(new Vector3f(o.dmid).mul(PX));
+		Quaternionf q1 = new Quaternionf().setFromUnnormalized(new Matrix3f(bone).mul(o.din));
+		// on its way
+		float s = Math.max(0f, Math.min(1f, (t - q.start) / q.dur)), w = smooth(q.first ? (s - 0.45f) / 0.55f : s), turn = q.under ? 0f : (float) Math.PI * smooth(q.first ? (s - 0.05f) / 0.45f : (s - 0.12f) / 0.76f);
+		o.way = s;
+		float lay = (q.seg == Seg.HEAD ? 0.65f : 0.45f) * PX, half = q.under ? 0f : (o.thick + lay) / 2;
+		float mu = extent(main, o.din.getColumn(0, col)) * PX, mv = extent(main, o.din.getColumn(1, col)) * PX;
+		boolean home = !q.first && mu > o.su / 2 && mv > o.sv / 2; // fits inside the first plate, else it stays behind them all
+		if (!home) {
+			mu = o.du;
+			mv = o.dv;
+		}
+		float gu = Math.max(o.su / 2, Math.min(o.su, mu - 0.2f * PX)), gv = Math.max(o.sv / 2, Math.min(o.sv, mv - 0.2f * PX));
+		float slide = smooth(s / 0.6f), out = smooth((s - 0.4f) / 0.6f);
+		o.cu = mix(o.su, gu, slide);
+		o.cv = mix(o.sv, gv, slide);
+		o.eu = mix(Math.max(o.du / 2, Math.min(o.du, o.su - 0.3f * PX)), o.du, out);
+		o.ev = mix(Math.max(o.dv / 2, Math.min(o.dv, o.sv - 0.3f * PX)), o.dv, out);
+		Vector3f n0 = q0.transform(new Vector3f(0, 0, 1)), n1 = q1.transform(new Vector3f(0, 0, 1));
+		float eu1 = q.under ? gu : o.du, ev1 = q.under ? gv : o.dv, deep = q.under ? o.thick * 0.2f : half;
+		Vector3f h0 = new Vector3f(c0).fma(-half, n0).add(q0.transform(new Vector3f(q.hu * o.su / 2, q.hv * o.sv / 2, 0)));
+		Vector3f h1 = new Vector3f(c1).fma(-deep, n1).add(q1.transform(new Vector3f(q.hu * eu1 / 2, q.hv * ev1 / 2, 0)));
+		Quaternionf r = new Quaternionf(q0).slerp(q1, w);
+		float u = mix(o.su, eu1, w), v = mix(o.sv, ev1, q.first ? smooth(s / 0.45f) : w), lift = q.first ? 0f : (float) Math.sin(turn) * Math.max(o.cu, o.eu) * 0.5f;
+		Vector3f mid = new Vector3f(h0).lerp(h1, w).add(r.transform(new Vector3f(-q.hu * u / 2, -q.hv * v / 2, lift)));
+		if (q.first) { // swings on the edge of its first plate itself, which must not leave the brow
+			Vector3f in = middle(main).sub(o.dmid).mul(PX);
+			float fz = in.dot(o.din.getColumn(2, col)), z = turn / (float) Math.PI;
+			mid.set(c0).add(q0.transform(new Vector3f(q.hu * o.su / 2, q.hv * o.sv / 2, 0)));
+			mid.lerp(new Vector3f(c1).fma(fz, n1).add(q1.transform(new Vector3f(q.hu * eu1 / 2, q.hv * ev1 / 2, 0))), w);
+			mid.sub(r.transform(new Vector3f(q.hu * u / 2, q.hv * v / 2, half + fz * z)));
+		}
+		o.suit.translation(mid).rotate(r).rotateY(turn).translate(0, 0, half);
+		if (!q.under && !q.first) { // turned over: the panel goes home inside the first plate
+			Vector3f in = middle(main).sub(o.dmid).mul(PX);
+			float z = smooth((s - 0.72f) / 0.28f), fx = in.dot(o.din.getColumn(0, col)), fy = in.dot(o.din.getColumn(1, col)), fz = in.dot(o.din.getColumn(2, col));
+			float under = -fz - extent(main, dn) * PX / 2 + lay + 0.2f * PX; // just beneath its face
+			o.suit.translate(home ? -fx * z : 0, home ? fy * z : 0, (under - 2 * half) * z);
+		}
+		o.dog.translation(mid).rotate(r).rotateY(turn + (float) Math.PI).translate(0, 0, half);
+		if (q.first) {
+			o.suit.translate(0, 0, 0.5f * PX * smooth((s - 0.72f) / 0.28f));
+		}
+		return o;
+	}
+}
