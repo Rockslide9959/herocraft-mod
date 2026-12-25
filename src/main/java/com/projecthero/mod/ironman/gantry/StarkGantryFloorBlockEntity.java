@@ -145,6 +145,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private BlockPos swapPlatform;
 	/** CLIENT: is this taking-off the first half of a swap? */
 	private boolean swapSync;
+	private boolean swapInSync;
 	/**
 	 * v0.15.9: set for the one {@link #begin} that continues a swap -- the putting-on starts {@link GantryTimeline#LEAD}
 	 * frames in, with the floor already open, the lift up and the arms out, exactly where the taking-off left them.
@@ -248,11 +249,25 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		return level == null ? 0 : (int) (level.getGameTime() - start);
 	}
 
-	/** The world positions of the hatch tiles: wearer's right, left, front, and (v0.17.7, the rear arm + lift) behind. */
+	/** v0.18.11: the world positions of the eight tiles round the lift, in {@link GantryTimeline#RING}'s order. */
 	public BlockPos[] hatches() {
-		Direction f = facing();
-		return new BlockPos[] { worldPosition.relative(f.getClockWise()), worldPosition.relative(f.getCounterClockWise()),
-				worldPosition.relative(f), worldPosition.relative(f.getOpposite()) };
+		Direction f = facing(), r = f.getClockWise();
+		BlockPos[] out = new BlockPos[GantryTimeline.RING.length];
+		for (int i = 0; i < out.length; i++) {
+			int[] at = GantryTimeline.RING[i];
+			out[i] = worldPosition.relative(r, at[0]).relative(f, -at[1]);
+		}
+		return out;
+	}
+
+	/** CLIENT: the armour stand wearing the pieces that are in the pit (the renderer's own; kept here so it goes with the tile). */
+	public Object pitStand;
+	/** CLIENT: the last tick a wisp of mist rose out of the pit. */
+	public long pitMist;
+
+	/** CLIENT: is this putting-on the second half of a swap (it began at the end of its lead-in)? */
+	public boolean swappedIn() {
+		return swapInSync;
 	}
 
 	// ---------------- server tick ----------------
@@ -282,6 +297,13 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			for (int i = 1; i <= WalkOff.LAST; i++) {
 				if (sl.getBlockEntity(worldPosition.relative(d, i)) instanceof StarkGantryFloorBlockEntity n && n.running()
 						&& (i == 1 || n.mode == MODE_WALK)) {
+					return true;
+				}
+			}
+		}
+		for (int dx = -1; dx <= 1; dx += 2) { // the corners of a gantry's pit
+			for (int dz = -1; dz <= 1; dz += 2) {
+				if (sl.getBlockEntity(worldPosition.offset(dx, 0, dz)) instanceof StarkGantryFloorBlockEntity n && n.running() && n.mode != MODE_WALK) {
 					return true;
 				}
 			}
@@ -409,6 +431,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	private void begin(ServerPlayer player, int newMode, String suitId, List<Integer> order) {
 		ServerLevel sl = (ServerLevel) level;
 		int skip = continuing ? GantryTimeline.LEAD : 0;
+		swapInSync = continuing;
 		continuing = false;
 		mode = newMode;
 		start = sl.getGameTime() - skip;
@@ -495,7 +518,12 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		// lower the lift, fold the arms and shut the floor (the putting-on then skips its lead-in to match)
 		boolean swapping = mode == MODE_UNEQUIP && swapSuit != null;
 		if (!swapping && t == plan().total() - GantryTimeline.HATCH_FROM) {
-			setOpen(sl, false); // the panels are shut: the tiles close under them, or the open pits flash up when the panels go
+			for (BlockPos h : hatches()) {
+				setTile(sl, h, false); // the panels are shut: the tiles close under them (the lift's own when it is down, at the end)
+			}
+		}
+		if (!swapping && mode == MODE_UNEQUIP && t == plan().out() + GantryTimeline.OUT_SHUT) {
+			setTile(sl, hatches()[GantryTimeline.FRONT_PANEL], false); // he is about to step onto it
 		}
 		if (t >= plan().total() - (swapping ? GantryTimeline.LEAD : 0)) {
 			if (swapping) {
@@ -727,11 +755,21 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 	/** Pistons, hatches and servos: the floor opening and closing. */
 	private void tickSounds(ServerLevel sl, int t) {
 		int total = plan().total();
-		if (t == GantryTimeline.HATCH_FROM || t == total - GantryTimeline.HATCH_TO) {
-			sl.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.6f, 1.25f);
-		}
-		if (t == GantryTimeline.HATCH_TO || t == total - GantryTimeline.HATCH_FROM) {
-			sl.playSound(null, worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.6f, 1.1f);
+		boolean swapping = mode == MODE_UNEQUIP && swapSuit != null, steps = mode == MODE_UNEQUIP;
+		BlockPos[] ring = hatches();
+		for (int i = 0; i < ring.length; i++) {
+			int off = Math.round(GantryTimeline.PANEL_GAP * i);
+			if (t == GantryTimeline.HATCH_FROM + off) { // a panel unlocks and lifts, then slides
+				sl.playSound(null, ring[i], SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.5f, 0.6f + 0.02f * i);
+				if (i % 3 == 0) {
+					sl.playSound(null, ring[i], SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.45f, 0.8f + 0.04f * i);
+				}
+			}
+			// each one drops flush with a clunk
+			if (!swapping && t == (steps && i == GantryTimeline.FRONT_PANEL ? plan().out() + GantryTimeline.OUT_SHUT : total - GantryTimeline.HATCH_FROM - off)) {
+				sl.playSound(null, ring[i], SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.BLOCKS, 0.8f, 0.6f + 0.03f * i);
+				sl.playSound(null, ring[i], SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.45f, 0.55f + 0.02f * i);
+			}
 		}
 		if (t == GantryTimeline.RISE_FROM || t == total - GantryTimeline.RISE_TO) {
 			sl.playSound(null, worldPosition, IronManSounds.SERVO, SoundSource.BLOCKS, 0.9f, 0.75f);
@@ -758,6 +796,9 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			if (a == 0) {
 				IronManSounds.play(player, IronManSounds.SERVO, 0.5f, 1.3f);
 			}
+			if (a == GantryTimeline.BOOT_GRIP) {
+				grip(player);
+			}
 			if (a == GantryTimeline.BOOT_R || a == GantryTimeline.BOOT_L) {
 				lock(player, a == GantryTimeline.BOOT_R ? 0.9f : 0.96f);
 			}
@@ -776,7 +817,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		a = t - plan.chest();
 		if (plan.has(GantryTimeline.CHEST)) {
 			switch (a) {
-				case GantryTimeline.BACK_GRIP, GantryTimeline.RING_GRIP -> grip(player);
+				case GantryTimeline.BACK_GRIP, GantryTimeline.RING_GRIP, GantryTimeline.FRONT_GRIP -> grip(player);
 				case GantryTimeline.BACK_FIT -> {
 					lock(player, 0.8f);
 					bolt(player, 0.95f);
@@ -800,7 +841,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		a = t - plan.head();
 		if (plan.has(GantryTimeline.HEAD)) {
 			switch (a) {
-				case GantryTimeline.HELM_GRIP -> grip(player);
+				case GantryTimeline.FACE_GRIP, GantryTimeline.HELM_GRIP -> grip(player);
 				case GantryTimeline.HELM_FIT -> {
 					lock(player, 1.1f);
 					bolt(player, 1.35f);
@@ -902,6 +943,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 					IronManSounds.play(player, SoundEvents.FIRE_EXTINGUISH, 0.2f, 1.6f);
 				}
 				case GantryTimeline.OFF_FRONT_OUT -> IronManSounds.play(player, SoundEvents.PISTON_CONTRACT, 0.5f, 0.9f);
+				case GantryTimeline.OFF_FRONT_SUNK -> IronManSounds.play(player, IronManSounds.CLAMP, 0.45f, 0.8f);
 				case GantryTimeline.OFF_REACTOR -> IronManSounds.play(player, SoundEvents.BEACON_DEACTIVATE, 0.4f, 1.8f);
 				case GantryTimeline.OFF_BACK_GRIP -> bolt(player, 0.9f);
 				case GantryTimeline.OFF_BACK_PAD -> IronManSounds.play(player, IronManSounds.CLAMP, 0.5f, 0.75f);
@@ -1081,7 +1123,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		}
 	}
 
-	/** Open (or shut) this tile and its three hatch tiles. Shutting also shuts any stray open tile round the centre. */
+	/** Open (or shut) this tile and the eight round it. Shutting also shuts any stray open tile round the centre. */
 	private void setOpen(ServerLevel sl, boolean open) {
 		if (open) {
 			setTile(sl, worldPosition, true);
@@ -1173,6 +1215,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 			slots = tag.getIntArray("SeqSlots");
 			suit = tag.getString("SeqSuit");
 			swapSync = tag.getBoolean("SeqSwap");
+			swapInSync = tag.getBoolean("SeqSwapIn");
 			int[] at = tag.getIntArray("SeqWalk");
 			for (int i = 0; i < walkAt.length; i++) {
 				walkAt[i] = i < at.length ? at[i] : -1;
@@ -1214,6 +1257,7 @@ public class StarkGantryFloorBlockEntity extends BlockEntity {
 		tag.putIntArray("SeqSlots", slots);
 		tag.putString("SeqSuit", suit);
 		tag.putBoolean("SeqSwap", swapSuit != null);
+		tag.putBoolean("SeqSwapIn", swapInSync);
 		if (mode == MODE_WALK) {
 			tag.putIntArray("SeqWalk", walkAt.clone());
 			tag.putInt("SeqWalkOut", walkOut);

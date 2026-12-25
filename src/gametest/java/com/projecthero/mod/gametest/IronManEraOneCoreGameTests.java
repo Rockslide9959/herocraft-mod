@@ -400,7 +400,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		h.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void theGantryStillSuitsUpAnEraOneSuit(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		IronManGantryV0154GameTests.floor(h, CENTRE);
@@ -448,7 +448,7 @@ public class IronManEraOneCoreGameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 500)
 	public void theCrateOnlyOpensInAGantry(GameTestHelper h) {
 		ServerPlayer p = tony(h);
 		wear(p, "mark_1_v2");
