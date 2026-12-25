@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class IronManLentPartsGameTests implements FabricGameTest {
 	/** The friend is always there (the squad needs two); {@code dog} is null when it goes to them. */
-	private record Case(IronManLendGameTests.Pair t, Wolf dog, Vec3 home, GameTestHelper h) {
+	private record Case(IronManLendGameTests.Pair t, Wolf dog, Vec3 home, GameTestHelper h, boolean[] over) {
 		ServerPlayer owner() {
 			return t.owner();
 		}
@@ -62,7 +62,10 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 			return !suit().isRemoved() && suit().phase() == IronManSentryEntity.PHASE_IDLE && suit().stepKind() == IronManSentryEntity.STEP_NONE;
 		}
 
+		/** One last count, then clear up (a tick's checks run in no set order, so the count may still come after this). */
 		void end() {
+			four(this);
+			over[0] = true;
 			if (dog != null) {
 				dog.discard();
 			}
@@ -83,7 +86,7 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 			w.tame(t.owner());
 			h.getLevel().addFreshEntity(w);
 		}
-		Case c = new Case(t, w, t.suit().position(), h);
+		Case c = new Case(t, w, t.suit().position(), h, new boolean[1]);
 		h.onEachTick(() -> {
 			EraThreeTestKit.pump(h);
 			four(c);
@@ -108,6 +111,9 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 	}
 
 	private static void four(Case c) {
+		if (c.over[0]) {
+			return;
+		}
 		int n = armour(c.owner()) + armour(c.friend());
 		for (Entity e : com.google.common.collect.Lists.newArrayList(c.h.getLevel().getAllEntities())) {
 			if (e instanceof IronManSentryEntity s && c.owner().getUUID().equals(s.ownerId())) {
@@ -140,16 +146,18 @@ public class IronManLentPartsGameTests implements FabricGameTest {
 	/** On, one part after another, and home again the same way. */
 	private static void thereAndBack(GameTestHelper h, String suit, boolean dog) {
 		Case c = start(h, suit, dog);
-		int[] last = { 0 };
+		int[] last = { 0, 0 };
 		h.onEachTick(() -> {
 			int n = c.suit().partsForTests();
-			if (n >= 0) {
-				h.assertTrue(n == last[0] || n == last[0] + 1 || n == 0, "one at a time (" + last[0] + " -> " + n + ")");
+			if (n >= 0) { // they set off for the body in turn; two whose ways differ in length may touch it in the same tick
+				h.assertTrue(n == 0 || n >= last[0] && n <= last[0] + 2, "one after another (" + last[0] + " -> " + n + ")");
+				last[1] = n == 0 ? 0 : last[1] + (n > last[0] ? 1 : 0);
 				last[0] = n;
 			}
 		});
 		once(h, c::on, () -> {
 			h.assertTrue(last[0] == 12, "all twelve went on (" + last[0] + ")");
+			h.assertTrue(last[1] >= 10, "one after another, not at once (" + last[1] + " landings)");
 			later(h, 12, () -> {
 				h.assertTrue(c.on() && c.send(), "called back");
 				h.assertTrue(c.suit().stepKind() == IronManSentryEntity.STEP_PARTS_BACK && !c.on(), "it leaves them in parts");
