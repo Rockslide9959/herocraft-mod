@@ -9,6 +9,7 @@ import com.projecthero.mod.ironman.IronManArmor;
 import com.projecthero.mod.ironman.IronManFlight;
 import com.projecthero.mod.ironman.RepulsorBoots;
 import com.projecthero.mod.ironman.entity.IronManSentryEntity;
+import com.projecthero.mod.ironman.entity.SentryLend;
 import com.projecthero.mod.ironman.entity.LentFlight;
 import com.projecthero.mod.powerarmour.PowerArmour;
 import com.projecthero.mod.punisher.PunisherAbilityManager;
@@ -109,6 +110,9 @@ public final class DampenedTech {
 		if (!(s.getEntity() instanceof ServerPlayer dealer)) {
 			return false;
 		}
+		if (s.getDirectEntity() == dealer && victim != dealer && PowersOff.cuffed(dealer)) {
+			return true; // hands tied: guns and suit weapons too
+		}
 		boolean power = powerDamage(s) || s.getDirectEntity() != dealer && powerThing(s.getDirectEntity())
 				|| PowersOff.acting(dealer) && !weakened(dealer) && !PunisherAbilityManager.hasContext(dealer);
 		return power && (PowersOff.off(dealer) || DampenerFields.covers(victim));
@@ -131,6 +135,12 @@ public final class DampenedTech {
 					: direct != null && !ProjectHeroMod.MOD_ID.equals(BuiltInRegistries.ENTITY_TYPE.getKey(direct.getType()).getNamespace());
 			return plain ? amount : amount * WEAKENED;
 		}
-		return smallVillain(dealer) && DampenerFields.covers(dealer) ? amount * WEAKENED : amount;
+		// a pet in an Iron Man suit bites for half like the suit's own weapons
+		return (smallVillain(dealer) || dealer instanceof LivingEntity pet && SentryLend.onPet(pet) != null) && DampenerFields.covers(dealer) ? amount * WEAKENED : amount;
+	}
+
+	/** A shot from the shoulders of a pet's suit counts as its owner's hit, so it is the pet that has to be in a field (and never half of a half). */
+	public static float petShot(ServerPlayer owner, LivingEntity pet, float amount) {
+		return DampenerFields.covers(pet) && !(PowersOff.off(owner) && weakened(owner)) ? amount * WEAKENED : amount;
 	}
 }

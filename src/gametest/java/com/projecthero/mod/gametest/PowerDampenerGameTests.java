@@ -378,6 +378,30 @@ public class PowerDampenerGameTests implements FabricGameTest {
 		});
 	}
 
+	/** In cuffs a suit's weapons are off too, not only weakened. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "cuffs_suit")
+	public void cuffsStopASuitsWeapons(GameTestHelper helper) {
+		ServerPlayer p = tony(helper, "mark_6", 3.5, 3.5), by = mock(helper, 2.5, 5.5);
+		Zombie z = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(5.5, 2, 5.5));
+		helper.runAfterDelay(4, () -> {
+			helper.assertTrue(z.hurt(p.damageSources().indirectMagic(p, p), 1f), "free hands hit");
+			Cuffs.put(by, p);
+		});
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(PowersOff.cuffed(p) && IronManArmor.wearingFullSuit(p, "mark_6"), "cuffed, the suit stays on");
+			float was = z.getHealth();
+			press(p);
+			helper.assertFalse(z.hurt(p.damageSources().indirectMagic(p, p), 5f), "no suit weapons in cuffs");
+			helper.assertTrue(z.getHealth() == was, "unhurt");
+			Cuffs.off(p, false, null);
+		});
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(z.hurt(p.damageSources().indirectMagic(p, p), 1f), "and they work again");
+			leave(helper, p, by);
+			helper.succeed();
+		});
+	}
+
 	/** Small villains are halved, bosses and ordinary monsters aren't. */
 	@GameTest(template = EMPTY_STRUCTURE, batch = "dampener_villains")
 	public void smallVillainsAreHalvedAndBossesAreNot(GameTestHelper helper) {

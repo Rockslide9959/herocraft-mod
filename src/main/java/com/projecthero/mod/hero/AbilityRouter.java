@@ -56,6 +56,11 @@ public final class AbilityRouter {
 		if (pressed && keysLocked(player)) {
 			return;
 		}
+		// v0.18.11: in Power Cuffs no key does anything, a machine's (Iron Man suit, sent suit, Power Armour, the Punisher's kit) neither
+		if (pressed && com.projecthero.mod.dampener.PowersOff.cuffed(player)) {
+			PowerSuppression.refuse(player);
+			return;
+		}
 		AbilitySlot slot = AbilitySlot.byNumber(slotNumber);
 		// v0.18.11 (user): in a suit a squad mate sent, R is that suit's Repulsor Blast, whatever power they have (or none)
 		if (slot == AbilitySlot.SLOT_1 && com.projecthero.mod.ironman.entity.LentRepulsor.key(player, pressed)) {

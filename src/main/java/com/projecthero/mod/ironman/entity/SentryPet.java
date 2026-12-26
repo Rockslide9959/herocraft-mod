@@ -557,7 +557,7 @@ final class SentryPet {
 		Vec3 end = t.getBoundingBox().getCenter();
 		EraThreeCommon.sentryActing = true;
 		try {
-			if (EraOneMk34Access.hit(owner, t, PetBoost.shot(suit.suitId()))) { // the owner's hit: their credit, and a boss's threat goes to them
+			if (EraOneMk34Access.hit(owner, t, com.projecthero.mod.dampener.DampenedTech.petShot(owner, pet, PetBoost.shot(suit.suitId())))) { // the owner's hit: their credit, and a boss's threat goes to them
 				EraOneMk34Access.shove(t, shoulders(pet), 0.15, 0.05);
 			}
 		} finally {

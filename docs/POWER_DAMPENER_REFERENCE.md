@@ -63,7 +63,7 @@ running field) the clock stands still and breaking out takes five times as long.
 | | Rule |
 |---|---|
 | Iron Man suits (worn, lent, every Mark), Power Armour, Falcon's gear | stay on, can't fly, weapons at half damage |
-| Suits in Sentry Mode, on their own or on pets | half damage while inside; a follower walks instead of flying unless it is stuck; pets sink to the ground |
+| Suits in Sentry Mode, on their own or on pets | half damage while inside (a suited pet's bites and shoulder shots too); a follower walks instead of flying unless it is stuck; pets sink to the ground |
 | Suits that are called or sent, and their flying parts | pass through as always, so none is lost or stuck |
 | Repulsor Boots | don't fly |
 | Punisher's guns, plain weapons, bows, tools | unchanged |
