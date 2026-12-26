@@ -303,9 +303,9 @@ public final class HulkbusterShield {
 	}
 
 	/** Something is killing the pilot outright. True = no; the suit is spent instead. */
-	public static boolean refusesDeath(ServerPlayer p) {
+	public static boolean refusesDeath(ServerPlayer p, DamageSource source) {
 		Pilot s = PILOTS.get(p.getUUID());
-		if (s != null && s.absolute > 0 || p.connection == null) {
+		if (absolute(source) || s != null && s.absolute > 0 || p.connection == null) {
 			return false;
 		}
 		if (sealedIn(p) == null) {

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerPlayerHulkbusterDeathMixin {
 	@Inject(method = "die", at = @At("HEAD"), cancellable = true)
 	private void projecthero$suitDiesFirst(DamageSource source, CallbackInfo ci) {
-		if (HulkbusterShield.refusesDeath((ServerPlayer) (Object) this)) {
+		if (HulkbusterShield.refusesDeath((ServerPlayer) (Object) this, source)) {
 			ci.cancel();
 		}
 	}
