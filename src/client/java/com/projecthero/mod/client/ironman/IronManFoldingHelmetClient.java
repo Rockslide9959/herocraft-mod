@@ -79,7 +79,7 @@ public final class IronManFoldingHelmetClient {
 			return 1f;
 		}
 		float to = IronManFoldingHelmet.step(f, open);
-		if (to != f) {
+		if (to != f && (p == Minecraft.getInstance().player || !com.projecthero.mod.ironman.SuitCloak.hides(p))) { // a cloaked one folds unheard
 			sounds(p, f, to);
 		}
 		return to;

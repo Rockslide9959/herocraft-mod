@@ -248,7 +248,8 @@ public final class IronManTargetScanner {
 		// ---- health + armour, then the bar
 		float hp = t.getHealth();
 		float max = Math.max(1f, t.getMaxHealth());
-		double armour = t.getAttributes().hasAttribute(Attributes.ARMOR) ? t.getAttributeValue(Attributes.ARMOR) : 0.0;
+		double armour = t instanceof Player tp && com.projecthero.mod.ironman.SuitCloak.hides(tp) ? 0.0 // v0.18.11: a cloaked suit does not read
+				: t.getAttributes().hasAttribute(Attributes.ARMOR) ? t.getAttributeValue(Attributes.ARMOR) : 0.0;
 		String hpText = t("hud.projecthero.ironman.scan.hp_line", Math.round(hp), Math.round(max));
 		String arText = t("hud.projecthero.ironman.scan.armour", (int) Math.round(armour));
 		g.drawString(font, IronManGui.fit(font, hpText, inner - font.width(arText) - 6), px, py, IronManGui.TEXT, false);

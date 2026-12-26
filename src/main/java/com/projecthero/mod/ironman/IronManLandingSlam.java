@@ -130,6 +130,9 @@ public final class IronManLandingSlam {
 			e.hurtMarked = true;
 			n++;
 		}
+		if (SuitCloak.hides(player)) {
+			return n; // v0.18.11: it still hits, without the blast and the dust
+		}
 		level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.2, center.z, 2, 0.6, 0.1, 0.6, 0.0);
 		level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + 0.1, center.z, 24, RADIUS * 0.5, 0.05, RADIUS * 0.5, 0.08);
 		level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.3f);

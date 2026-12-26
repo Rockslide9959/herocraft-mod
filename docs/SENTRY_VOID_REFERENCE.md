@@ -18,7 +18,7 @@ way to beat the void is to make him lose control of the players body"). Films: `
 
 **The suit on H** (`SentrySuit`, client `SentrySuitUp`, `SentrySuitTextures`, `SentrySuitLayer`, `SentryCapeLayer`, `SentryFxRenderType`)
 - Tap H (acts on release) = suit on / off (`SentryActionPayload.SUIT`); held `H_HOLD_TICKS` (20) = Let It Out / Return. The HUD fills a bar meanwhile. Shift+H = the wheel.
-- State `suitOn`, `suitAuto` (came by itself with merging, goes with it), `suitChangedAt`. No items, no slots; worn armour is only hidden. Survives relog, dimension change and death.
+- State `suitOn`, `suitAuto` (came by itself with merging, goes with it), `suitChangedAt`. No items, no slots. No armour while the suit is on or as the Void (`TransformArmourLock` sources `sentry` and `the_void`, v0.18.11): it goes into the inventory and back on afterwards. Survives relog, dimension change and death.
 - 80 ticks up, 30 down. Every mote's path comes from its index and the start tick: no packets, no particles; fewer motes from afar. Landing order = `SentrySuitTextures.formAt`.
 - Drawn twice: the colour laid over (`DARK`), then the light added (`LIGHT`): adding gold to a bright sky only makes white. The cape turns from light to cloth along a line, never as a blend (gold into blue goes grey).
 - Both recipes are gone; the two items stay registered, out of the creative tab; their bonus never adds to his own suit's.
@@ -107,7 +107,7 @@ armour worn right now and the fade. Merged without the suit: the **Void suit** (
 or the fallback `void_form` with the head cleared) dissolves in over the bare wearer (his face and hair show; the hat layer is kept, jacket /
 sleeves / trousers layers hidden) and the black cape unrolls from the collar with the fade (`SentryCapeLayer.unfurl`); on return it fades
 away to his own skin. With the suit on: comics suit <-> Void suit as before. A never-merged state (`formChangedAt` 0) shows no fade.
-Armour is still drawn over it (it is a visual, not an item). First-person arm: the same textures.
+Armour can't be worn with it (v0.18.11, `TransformArmourLock`). First-person arm: the same textures.
 
 **The takeover's eyes:** no eye texels any more (`void_body.png` regenerated); `SentrySuitLayer.eyeSpecks` draws two full-bright specks 0.32 px
 wide at face pixels 2 and 5, row 4, just in front of the face, each with a 1.1 px / 0.55 px breathing halo (additive, in the head's frame).
