@@ -46,35 +46,40 @@ function show(r){
   for(let k=0;k<m.length;k++){if(!p[k]||!q[k]||m[k].k||p[k].k||q[k].k)continue;const u=m[k].v.map((v,d)=>v-p[k].v[d]),w=q[k].v.map((v,d)=>v-m[k].v[d]),U=Math.hypot(...u),V=Math.hypot(...w);
    turn[i]+=U<1||V<1?1:Math.acos(Math.max(-1,Math.min(1,u.reduce((o,v,d)=>o+v*w[d],0)/U/V)));c++}
   if(c)turn[i]/=c}
- const soft=turn.map((_,i)=>{let o=0,c=0;for(let k=Math.max(0,i-25);k<=Math.min(n-1,i+25);k++){o+=turn[k];c++}return o/c});
- const make=lim=>{const f=Array.from(soft,v=>v<lim);for(let i=0;i<n&&X[i].t<r.H+80;i++)f[i]=false;
-  for(let k=0;k<r.sec.length;k++){const b=X.map((x,i)=>i).filter(i=>X[i].t>=r.sec[k]&&X[i].t<(r.sec[k+1]||arr));if(!b.length)continue;const top=b.reduce((o,i)=>soft[i]>soft[o]?i:o,b[0]);for(const i of b)if(Math.abs(i-top)<=40)f[i]=false}
+ const at=X.map((x,i)=>{const p=X[Math.max(0,i-W)].p.map(k=>k.v),q=X[Math.min(n-1,i+W)].p.map(k=>k.v);return Math.max(...p.map((v,k)=>q[k]?Math.hypot(...v.map((c,d)=>c-q[k][d])):0))});
+ for(let i=0;i<n;i++)if(at[i]<3)turn[i]=0;                                    // hanging in front of a shut door is no obstacle flying
+ const sum=[0];for(let i=0;i<n;i++)sum.push(sum[i]+turn[i]);
+ // each section gets one stretch at normal speed, as long as the others', where its pieces turn most
+ const make=Q=>{const f=new Array(n).fill(true),want=Math.round(Q*20);for(let i=0;i<n&&X[i].t<r.H+70;i++)f[i]=false;
+  for(let k=0;k<r.sec.length;k++){let i0=X.findIndex(x=>x.t>=r.sec[k]),i1=r.sec[k+1]?X.findIndex(x=>x.t>=r.sec[k+1]):n;if(i0<0)continue;if(i1<0)i1=n;
+   let top=-1,from=i0;for(let i=i0;i+want<=i1;i++)if(sum[i+want]-sum[i]>top+1e-9){top=sum[i+want]-sum[i];from=i}
+   for(let i=top<0?i0:from;i<Math.min(i1,(top<0?i1:from+want));i++)f[i]=false}
   const runs=()=>{const o=[];for(let i=0;i<n;i++){const l=o[o.length-1];if(l&&l[2]===f[i])l[1]=i;else o.push([i,i,f[i]])}return o};
-  for(const [i,j,q] of runs())if(!q&&j-i<40)f.fill(true,i,j+1);          // no flicker: normal speed lasts 2 s or more,
-  for(const [i,j,q] of runs())if(q&&j-i<20*fast)f.fill(false,i,j+1);      // fast lasts a second on the screen or more
+  for(const [i,j,q] of runs())if(q&&j-i<13*fast)f.fill(false,i,j+1);          // fast lasts two thirds of a second on the screen or more
   const o=runs().map(([i,j,q])=>[i?X[i].t:a,j===n-1?arr:X[j+1].t,q?fast:1]);const l=o[o.length-1];if(l&&l[2]===1)l[1]=z;else o.push([arr,z,1]);return o};
- let lo=0,hi=4,best=make(4);const len=o=>o.reduce((q,[i,j,v])=>q+(j-i)/20/v,0);
- for(let q=0;q<24;q++){const m=(lo+hi)/2,o=make(m);if(len(o)>LEN)lo=m;else{hi=m;best=o}}
+ let lo=2,hi=60,best=make(2);const len=o=>o.reduce((q,[i,j,v])=>q+(j-i)/20/v,0);
+ for(let q=0;q<24;q++){const m=(lo+hi)/2,o=make(m);if(len(o)>LEN)hi=m;else{lo=m;best=o}}
  return best;
 }
 function label(r,job,t){
  if(!r.by)r.by=new Map(r.T.map(x=>[x.t,x]));let x=null;for(let q=0;q<12&&!x;q++)x=r.by.get(Math.floor(t)-q);
  const fin=r.at(r.ev.suited),best=Math.max(0,r.sec.filter(s=>s<=t).length-1);
  return{time:mmss(Math.max(0,(Math.min(t,fin||t)-r.H)/20)),left:t>=fin&&fin?0:x?Math.max(0,Math.round(2000-x.front)):2000,
-  name:r.stuck&&t>r.stuck+20?'Stuck here: being fixed':fin&&t>=fin?'Suited':r.ev.first&&t>=r.at(r.ev.first)?(job==='A'?'Going on, one at a time':'It opens and closes round the player'):`${best+1} of 10  ${NAMES[best]}`};
+  name:r.stuck&&t>r.stuck+20?'Stuck here: being fixed':fin&&t>=fin?'Suited':r.ev.first&&t>=r.at(r.ev.first)?(job==='A'?'Going on, one at a time':'It opens and closes round the player'):x&&x.w&&x.front>1808&&r.ev.door&&t<r.at(r.ev.door)?x.front>1970?'Waiting: the last door is still shut':'Waiting for a moving door':`${best+1} of 10  ${NAMES[best]}`};
 }
 async function main(){
  const [,,dir,job,out,title,mode]=process.argv,r=read(dir,job,mode==='plainstats');
  if(/stats/.test(mode)){console.log(r.E.join('\n'));console.log(stats(r).join('\n'));console.log('H -> suited',r.ev.suited?((r.at(r.ev.suited)-r.H)/20).toFixed(1)+' s':'never');return}
  const T=out+'_tmp';fs.mkdirSync(T,{recursive:true});fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf',T+'/f.ttf');
  const segs=mode==='show'?show(r):plan(r,mode==='cut'),raw=path.resolve(dir,job+'_'+(process.env.VIEW||'main')+'_raw.mp4'),f0=r.first[process.env.VIEW||'main'];
- const fin=r.at(r.ev.suited),parts=[];let last=null,dur=0;
+ const fin=r.at(r.ev.suited),parts=[],lx=r.T.find(x=>x.front>1962),lit=process.env.DARK&&lx?lx.t:null,litEnd=fin||1e9; // the player's room has a roof and few lamps: brighter on the film
+ let last=null,dur=0;
  const jobs=segs.map(([a,b,sp],k)=>async()=>{
   const cmd=[],esc=s=>s.replace(/\\/g,'').replace(/'/g,'').replace(/:/g,'\\:').replace(/%/g,'');const stepT=Math.max(2,Math.round(2*sp));let state=null;
   for(let t=a;t<b;t+=stepT){const l=label(r,job,t),s1=l.name,s2=`${l.left} blocks left     ${l.time}`;const at=((t-a)/20/sp).toFixed(3);if(state!==s1+s2){cmd.push(`${at} drawtext@a reinit 'text=${esc(s1)}', drawtext@b reinit 'text=${esc(s2)}';`);state=s1+s2}}
   fs.writeFileSync(`${T}/c${k}.txt`,cmd.join('\n'));
   const d=(id,x,y,s,txt)=>`drawtext@${id}=fontfile=f.ttf:fontsize=${s}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=14:x=${x}:y=${y}:text='${esc(txt)}'`;
-  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60','scale=out_color_matrix=bt709',`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode!=='uncut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
+  const vf=[`setpts=(PTS-STARTPTS)/${sp}`,'fps=60','scale=out_color_matrix=bt709',...(lit!=null&&lit<b?[`eq=gamma=1.8:contrast=1.35:brightness=0.06:saturation=1.3:enable='between(t,${Math.max(0,(lit-a)/20/sp).toFixed(3)},${((litEnd-a)/20/sp).toFixed(3)})'`]:[]),`sendcmd=f=c${k}.txt`,d('t',30,28,34,title),d('a',30,96,44,' '),d('b',30,176,44,' '),...(sp>1?[d('s','w-tw-30',28,44,sp+' x speed')]:mode!=='uncut'?[d('s','w-tw-30',28,34,'normal speed')]:[])].join(',');
   const from=(a*3-f0)/60,len=(b-a)*3/60;dur+=len/sp;
   await run(['-ss',Math.max(0,from).toFixed(4),'-t',len.toFixed(4),'-i',raw,'-vf',vf,'-an','-c:v','h264_nvenc','-preset','p6','-rc','vbr','-cq',process.env.CQ||'24','-b:v','0','-maxrate',process.env.MAX||'9M','-bufsize','18M','-pix_fmt','yuv420p','-video_track_timescale','60000',`p${k}.mp4`],T);
  });

@@ -561,10 +561,11 @@ public final class LongCourseFilm implements ClientModInitializer {
 			R.reach10 = n;
 			say("E at the last door n " + n);
 		}
-		if (R.doorAt < 0 && R.reach10 > 0 && n >= R.reach10 + 80) {
+		boolean waits = !wild && f != null && f.waiting() && R.front > 1808 && n >= R.bestAt + 120; // it sees the shut door from further back and waits there
+		if (R.doorAt < 0 && (waits || R.reach10 > 0 && n >= R.reach10 + 80)) {
 			R.doorAt = n;
 			l.playSound(null, BlockPos.containing(LongCourse.at(1800 + LongCourse.LATE, 2, 0)), net.minecraft.sounds.SoundEvents.PISTON_EXTEND, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.7f);
-			say("E last door opens n " + n);
+			say("E last door opens n " + n + " front " + String.format(Locale.ROOT, "%.1f", R.front));
 		}
 		boolean suited = IronManArmor.wearingFullSuit(p, suit);
 		if (!R.done && R.called && (suited && (whole || st == null || st.allOn()))) {
@@ -574,7 +575,7 @@ public final class LongCourseFilm implements ClientModInitializer {
 		}
 		boolean given = R.called && !R.done && f == null && (whole ? s == null || s.phase() == IronManSentryEntity.PHASE_IDLE : st == null);
 		String why = R.done && n > R.doneAt + 70 ? "done" : given && ++gone > 100 ? "the call was given up" : !R.called && n > 400 ? "never set off"
-				: n - R.bestAt > (!film ? 3600 : wild ? 1500 : 700) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
+				: n - R.bestAt > (!film ? 3600 : wild ? 1500 : 600) && R.called ? "no further for a long time" : n > 24000 ? "twenty minutes" : null;
 		if (why != null) {
 			R.ended = true;
 			say("E end n " + n + " " + why + " best x " + String.format(Locale.ROOT, "%.1f", R.best) + " front " + String.format(Locale.ROOT, "%.1f", R.front) + " suited " + suited
@@ -1050,6 +1051,9 @@ public final class LongCourseFilm implements ClientModInitializer {
 		Sink main = sink("main");
 		if (at <= main.last) {
 			return;
+		}
+		if (R.near && !wild && !job.equals("over") && !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) { // (the screen only: the player's room has a roof and few lamps)
+			mc.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1, 0, false, false, false));
 		}
 		main.take(mc, at);
 		if (R.near && !chase && !job.equals("over")) { // the last stretch: the same moment again, from the side and through the player's eyes
