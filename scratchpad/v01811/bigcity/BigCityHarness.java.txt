@@ -529,25 +529,38 @@ public final class BigCityHarness implements ClientModInitializer {
 				continue;
 			}
 			Model.Spot s = v.get(0);
-			Vec3 e = abs(l.toU(s.x(), s.z()), l.toV(s.x(), s.z()), l.level() + s.y() + 1.75);
+			Vec3 e = abs(l.toU(s.x(), s.z()), l.toV(s.x(), s.z()), l.level() + s.y() + 1.6);
 			String name = String.format("film_rooms_%02d_%s", n[0]++, type);
 			until(30, 900, () -> go(e, e.add(0, 0, 1)), BigCityHarness::drawn);
 			step(2, () -> {
-				Minecraft mc = Minecraft.getInstance();
-				double best = 0, dir = 0;
-				for (int i = 0; i < 24; i++) {
-					double a = i * Math.PI / 12;
-					double d = mc.level.clip(new ClipContext(e, e.add(Math.cos(a) * 20, -1.5, Math.sin(a) * 20), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getLocation().distanceTo(e);
-					if (d > best) {
-						best = d;
-						dir = a;
+				List<BlockPos> best = List.of();
+				double top = -1;
+				for (Model.Spot o : v) {
+					List<BlockPos> room = room(new BlockPos(plan.cx + l.toU(o.x(), o.z()), l.level() + o.y() + 1, plan.cz + l.toV(o.x(), o.z())));
+					Set<Object> things = new HashSet<>();
+					for (BlockPos q : room) {
+						things.add(Minecraft.getInstance().level.getBlockState(q.below()).getBlock());
+						things.add(Minecraft.getInstance().level.getBlockState(q.below(2)).getBlock());
+					}
+					double score = things.size() * 4 + Math.min(70, room.size()) * 0.4;
+					if (room.size() > 8 && score > top) {
+						top = score;
+						best = room;
 					}
 				}
+				if (best.isEmpty()) {
+					log("no room to film in " + type);
+					return;
+				}
+				double mx = best.stream().mapToInt(BlockPos::getX).average().orElse(0) + 0.5, mz = best.stream().mapToInt(BlockPos::getZ).average().orElse(0) + 0.5;
+				BlockPos corner = best.stream().max(Comparator.comparingDouble(q -> Math.hypot(q.getX() + 0.5 - mx, q.getZ() + 0.5 - mz))).orElseThrow();
+				Vec3 a = new Vec3(corner.getX() + 0.5, corner.getY() + 0.75, corner.getZ() + 0.5);
+				double dir = Math.atan2(mz - a.z, mx - a.x), far = Math.hypot(mz - a.z, mx - a.x);
 				List<Vec3[]> p = new ArrayList<>();
 				for (int i = 0; i < 90; i++) {
-					double t = i / 89.0, a = dir + (t - 0.5) * 1.1, go = Math.min(2.5, best * 0.3) * t;
-					Vec3 at = e.add(Math.cos(dir) * go, 0, Math.sin(dir) * go);
-					p.add(new Vec3[] {at, at.add(Math.cos(a) * 20, -2, Math.sin(a) * 20)});
+					double t = i / 89.0, w = dir + (t - 0.5) * 0.8, on = Math.min(1.6, far * 0.35) * t;
+					Vec3 at = a.add(Math.cos(dir) * on, 0, Math.sin(dir) * on);
+					p.add(new Vec3[] {at, at.add(Math.cos(w) * 10, -2.6, Math.sin(w) * 10)});
 				}
 				filmDir = new File(OUT, name);
 				frame = 0;
@@ -555,6 +568,27 @@ public final class BigCityHarness implements ClientModInitializer {
 				path = p;
 			});
 		}
+	}
+
+	/** The open cells at eye height around a spot, as far as walls, windows and doors let through. */
+	private static List<BlockPos> room(BlockPos from) {
+		var level = Minecraft.getInstance().level;
+		List<BlockPos> out = new ArrayList<>();
+		Set<BlockPos> seen = new HashSet<>(List.of(from));
+		java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(List.of(from));
+		while (!todo.isEmpty()) {
+			BlockPos q = todo.poll();
+			if (q.distManhattan(from) > 14 || !level.getBlockState(q).getCollisionShape(level, q).isEmpty() || level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) {
+				continue;
+			}
+			out.add(q);
+			for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				if (seen.add(q.relative(d))) {
+					todo.add(q.relative(d));
+				}
+			}
+		}
+		return out;
 	}
 
 	/** Do the depots really have their builders? Two minutes of daytime at each, then who is a Repair Worker. */
