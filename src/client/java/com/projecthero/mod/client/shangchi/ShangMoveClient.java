@@ -94,7 +94,7 @@ public final class ShangMoveClient {
 			double up = ledge(p, f);
 			// up over the edge: exactly high enough when there is one within reach
 			p.setDeltaMovement(v.x * 0.45 + f.x * 0.16, up > 0 ? Math.sqrt(0.17 * (up + 0.55)) + 0.06 : Mth.clamp(v.y * 0.4 + 0.42, 0.2, 0.85), v.z * 0.45 + f.z * 0.16);
-			vault = up > 0 ? 22 : 0;
+			vault = up > 0 ? 34 : 0;
 			over = f;
 		}
 	}
@@ -179,13 +179,13 @@ public final class ShangMoveClient {
 	private static int vault;
 	private static Vec3 over = Vec3.ZERO;
 
-	/** How far above his feet the top of the wall in front of him is, with room to stand on it (up to 4 blocks); 0 = no wall, or no top. */
+	/** How far above his feet the top of the wall in front of him is, with room to stand on it (up to 6 blocks); 0 = no wall, or no top. */
 	private static double ledge(LocalPlayer p, Vec3 f) {
 		var level = p.level();
 		if (level.noCollision(p, p.getBoundingBox().move(f.scale(0.6))) && level.noCollision(p, p.getBoundingBox().move(f.scale(0.6)).move(0, -0.6, 0))) {
 			return 0;
 		}
-		for (double y = 0.25; y <= 4; y += 0.25) {
+		for (double y = 0.25; y <= 6.5; y += 0.25) {
 			if (!level.noCollision(p, p.getBoundingBox().move(0, y, 0))) {
 				return 0; // a ceiling
 			}
@@ -202,7 +202,7 @@ public final class ShangMoveClient {
 			return;
 		}
 		vault--;
-		if (vault < 18 && p.onGround()) {
+		if (vault < 30 && p.onGround()) {
 			vault = 0;
 			return;
 		}
