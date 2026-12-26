@@ -54,6 +54,7 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 	private static final Map<Integer, List<Runnable>> AT = new HashMap<>();
 	private static File out, rec;
 	private static int recN, waitTicks, ticks;
+	private static long titleAt;
 	private static boolean created, locked = true;
 	private static float yaw = 180f, pitch;
 	private static BlockPos base;
@@ -65,11 +66,15 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Path flag = Path.of("mk12nano.flag");
-		if (!Files.exists(flag)) {
+		String given = System.getProperty("mk12film");
+		if (given == null && !Files.exists(flag)) {
+			System.out.println("[HARNESS] not armed: no -Dmk12film and no " + flag.toAbsolutePath() + ", closing");
+			ClientTickEvents.END_CLIENT_TICK.register(Minecraft::stop);
 			return;
 		}
+		System.out.println("[HARNESS] armed");
 		try {
-			String[] f = Files.readString(flag).trim().split("\\|");
+			String[] f = (given != null ? given : Files.readString(flag)).trim().split("\\|");
 			out = new File(f[0]);
 			only = f.length > 1 ? f[1] : "";
 		} catch (Exception e) {
@@ -542,7 +547,18 @@ public final class Mk12NanoFilm implements ClientModInitializer {
 		mc.options.pauseOnLostFocus = false;
 		if (mc.level == null || mc.player == null) {
 			waitTicks++;
-			if (!created && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+			if (mc.screen != null && mc.getOverlay() == null && titleAt == 0) {
+				titleAt = System.currentTimeMillis();
+			}
+			if (titleAt != 0 && System.currentTimeMillis() - titleAt > 60_000L) { // never leave a window standing
+				System.out.println("[HARNESS] no world 60 s after the title screen (screen " + mc.screen + ", overlay " + mc.getOverlay() + ", created " + created + "), closing");
+				mc.stop();
+				return;
+			}
+			if (waitTicks % 100 == 0) {
+				System.out.println("[HARNESS] waiting, screen " + mc.screen + ", overlay " + mc.getOverlay());
+			}
+			if (!created && mc.getOverlay() == null && mc.screen != null && waitTicks > 40 && titleAt != 0) {
 				created = true;
 				mc.execute(Mk12NanoFilm::createWorld);
 			}
