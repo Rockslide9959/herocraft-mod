@@ -1,8 +1,6 @@
 package com.projecthero.mod.client.fpbody;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.joml.Matrix4f;
@@ -103,6 +101,19 @@ public final class CullingBufferSource implements MultiBufferSource {
 		return c;
 	}
 
+	/** The real buffer, for a caller that leaves out what {@link #hides} names itself. Ask for no other one until it is filled. */
+	public VertexConsumer raw(RenderType type) {
+		flush();
+		return delegate.getBuffer(type);
+	}
+
+	/** Does a piece with this centre and normal (of any length) lie where nothing of the body is drawn from inside? */
+	public static boolean hides(float cx, float cy, float cz, float nx, float ny, float nz) {
+		return inHead(cx, cy, cz, nx, ny, nz);
+	}
+
+	private static final Vector3f SCRATCH = new Vector3f(); // render thread only
+
 	/** Pushes every held vertex through (call before the real source ends a batch, and when the body is done). */
 	public void flush() {
 		for (Culling c : open.values()) {
@@ -129,20 +140,20 @@ public final class CullingBufferSource implements MultiBufferSource {
 		if (neck != null) {
 			// the upright space above the shoulders, whatever the head is doing: a hood or collar rising behind the head,
 			// a helmet still sitting where the head was before it nodded down
-			Vector3f u = neck.transformPosition(cx, cy, cz, new Vector3f());
+			Vector3f u = neck.transformPosition(cx, cy, cz, SCRATCH);
 			if (Math.abs(u.x) < UPRIGHT_HALF_WIDTH && u.y > UPRIGHT_BOTTOM && u.y < UPRIGHT_TOP && u.z > UPRIGHT_BACK
 					&& u.z < UPRIGHT_FRONT) {
 				return true;
 			}
 		}
-		Vector3f v = inv.transformPosition(cx, cy, cz, new Vector3f());
+		Vector3f v = inv.transformPosition(cx, cy, cz, SCRATCH);
 		if (Math.abs(v.x) >= HALF_WIDTH || Math.abs(v.z) >= HALF_WIDTH || v.y <= TOP || v.y >= NECK_BELOW) {
 			return false;
 		}
 		if (v.y < NECK_ABOVE) {
 			return true;
 		}
-		Vector3f n = inv.transformDirection(nx, ny, nz, new Vector3f());
+		Vector3f n = inv.transformDirection(nx, ny, nz, SCRATCH);
 		float len = n.length();
 		return len > 1e-4f && n.y / len > 0.7f;
 	}
@@ -156,7 +167,9 @@ public final class CullingBufferSource implements MultiBufferSource {
 	/** One render type's consumer: collects quads, drops those in the head volume. */
 	private static final class Culling implements VertexConsumer {
 		final VertexConsumer out;
-		private final List<Vtx> quad = new ArrayList<>(4);
+		/** Reused for every quad: a body is thousands of vertices a frame. */
+		private final Vtx[] quad = { new Vtx(), new Vtx(), new Vtx(), new Vtx() };
+		private int held;
 		/** The vertex being written through the chained API (finished by the next addVertex or a flush). */
 		private Vtx cur;
 
@@ -166,9 +179,9 @@ public final class CullingBufferSource implements MultiBufferSource {
 
 		private void finishCurrent() {
 			if (cur != null) {
-				quad.add(cur);
+				held++;
 				cur = null;
-				if (quad.size() == 4) {
+				if (held == 4) {
 					emitQuad();
 				}
 			}
@@ -176,7 +189,8 @@ public final class CullingBufferSource implements MultiBufferSource {
 
 		private void emitQuad() {
 			float cx = 0f, cy = 0f, cz = 0f, nx = 0f, ny = 0f, nz = 0f;
-			for (Vtx v : quad) {
+			for (int i = 0; i < held; i++) {
+				Vtx v = quad[i];
 				cx += v.x;
 				cy += v.y;
 				cz += v.z;
@@ -184,18 +198,19 @@ public final class CullingBufferSource implements MultiBufferSource {
 				ny += v.ny;
 				nz += v.nz;
 			}
-			boolean drop = quad.size() == 4 && inHead(cx / 4f, cy / 4f, cz / 4f, nx, ny, nz);
+			boolean drop = held == 4 && inHead(cx / 4f, cy / 4f, cz / 4f, nx, ny, nz);
 			if (!drop) {
-				for (Vtx v : quad) {
+				for (int i = 0; i < held; i++) {
+					Vtx v = quad[i];
 					out.addVertex(v.x, v.y, v.z, v.color, v.u, v.v, v.overlay, v.light, v.nx, v.ny, v.nz);
 				}
 			}
-			quad.clear();
+			held = 0;
 		}
 
 		void flush() {
 			finishCurrent();
-			if (!quad.isEmpty()) {
+			if (held > 0) {
 				emitQuad(); // an incomplete quad (never expected) passes through as it came
 			}
 		}
@@ -203,10 +218,14 @@ public final class CullingBufferSource implements MultiBufferSource {
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			finishCurrent();
-			cur = new Vtx();
+			cur = quad[held];
 			cur.x = x;
 			cur.y = y;
 			cur.z = z;
+			cur.u = cur.v = cur.nx = cur.nz = 0f;
+			cur.ny = 1f;
+			cur.color = -1;
+			cur.overlay = cur.light = 0;
 			return this;
 		}
 
@@ -214,7 +233,7 @@ public final class CullingBufferSource implements MultiBufferSource {
 		public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny,
 				float nz) {
 			finishCurrent();
-			Vtx t = new Vtx();
+			Vtx t = quad[held];
 			t.x = x;
 			t.y = y;
 			t.z = z;

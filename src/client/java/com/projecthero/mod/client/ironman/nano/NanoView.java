@@ -3,8 +3,10 @@ package com.projecthero.mod.client.ironman.nano;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.armor.SuperheroArmorItem;
+import com.projecthero.mod.client.fpbody.CullingBufferSource;
 import com.projecthero.mod.client.fpbody.FirstPersonBody;
 import com.projecthero.mod.client.ironman.IronManBattleDamage;
 import com.projecthero.mod.client.ironman.IronManMk5CloakClient;
@@ -29,7 +31,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -46,7 +47,7 @@ import java.util.Map;
 /**
  * v0.18.11 Mk XII nanotech, the client's side of {@link NanoClip}: the unit on a player's chest, the suit growing out of it and running
  * back into it ({@link NanoPainter}), the wearer's pose, the view from inside, and the sounds ({@link NanoSounds}). Everything follows
- * the synced clip's clock, so every viewer sees the same moment and nothing has to be remembered but the last tick's time.
+ * the synced clip's clock, so every viewer sees the same moment. What is kept while a clip runs is in {@link NanoBody}.
  */
 public final class NanoView {
 	/** From here on the worn suit's own model draws: every plate is home and the eyes have caught. */
@@ -59,9 +60,12 @@ public final class NanoView {
 
 	/** Player id -> the clip's start and the time already heard. */
 	private static final Map<Integer, float[]> HEARD = new HashMap<>();
+	private static final ResourceLocation HALO = ProjectHeroMod.id("textures/misc/nano_halo.png");
 	private static final Map<ResourceLocation, int[]> PIXELS = new HashMap<>();
-	/** Player id -> their skin with holes where the nanotech covers it. */
-	private static final Map<Integer, Skin> SKINS = new HashMap<>();
+	/** Pictures that were not there yet, and when to look again (ms). */
+	private static final Map<ResourceLocation, Long> LATER = new HashMap<>();
+	/** Player id -> what is kept of their clip. */
+	private static final Map<Integer, NanoBody> BODIES = new HashMap<>();
 
 	private NanoView() {
 	}
@@ -80,8 +84,10 @@ public final class NanoView {
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
-			HEARD.clear();
-			c.execute(NanoView::forget);
+			c.execute(() -> {
+				HEARD.clear();
+				forget();
+			});
 		});
 		FirstPersonBody.register(p -> building(p, 0f));
 	}
@@ -103,13 +109,24 @@ public final class NanoView {
 	/** Is the worn armour's own model to stay undrawn, because the clip draws the suit? */
 	public static boolean hidesArmour(Player p) {
 		NanoClip c = NanoClip.of(p);
-		return c.active() && time(p, c, partial()) < (c.up() ? WORN_FROM : NanoClip.DOWN_END);
+		return c.active() && time(p, c, partial()) < (c.up() ? WORN_FROM : NanoClip.DOWN_END) && drawn(p, c);
 	}
 
 	/** Does the clip lie over this player's own skin right now, so that the skin shows wherever nothing covers it yet? */
 	public static boolean skinShows(Player p) {
 		NanoClip c = NanoClip.of(p);
-		return c.active() && !p.isInvisible() && !p.isSpectator() && unitShows(p) && (c.up() ? time(p, c, partial()) < WORN_FROM : !c.done());
+		return c.active() && !p.isInvisible() && !p.isSpectator() && unitShows(p) && (c.up() ? time(p, c, partial()) < WORN_FROM : !c.done())
+				&& drawn(p, c);
+	}
+
+	/** Suit-up: from the first moment, there is nothing to see yet. Suit-down: once its first moment is worked out; until then the worn suit stays. */
+	private static boolean drawn(Player p, NanoClip c) {
+		NanoBody b = BODIES.get(p.getId());
+		return c.up() ? b == null || !b.failed(key(c)) : b != null && b.ready(key(c));
+	}
+
+	private static long key(NanoClip c) {
+		return c.start() << 2 | c.kind();
 	}
 
 	/** Is the helmet not shut yet, or already gone (its display stays dark)? */
@@ -130,6 +147,9 @@ public final class NanoView {
 	private static void tick(Minecraft mc) {
 		if (mc.level == null) {
 			HEARD.clear();
+			if (!BODIES.isEmpty()) {
+				forget();
+			}
 			return;
 		}
 		if (mc.isPaused()) {
@@ -139,9 +159,12 @@ public final class NanoView {
 			NanoClip c = NanoClip.of(p);
 			if (!c.active()) {
 				HEARD.remove(p.getId());
-				Skin s = SKINS.remove(p.getId());
-				if (s != null) {
-					s.close();
+				NanoBody b = c.unit() ? BODIES.get(p.getId()) : BODIES.remove(p.getId());
+				if (b != null) {
+					b.rest();
+				}
+				if (c.unit() || p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof com.projecthero.mod.ironman.item.IronManArmorItem i && "mark_12".equals(i.suitId())) {
+					fetch(p); // reading a picture back makes the graphics card wait: long before the clip, not in its first frame
 				}
 				continue;
 			}
@@ -162,11 +185,11 @@ public final class NanoView {
 				was[1] = now;
 			}
 		}
-		SKINS.entrySet().removeIf(s -> {
-			if (mc.level.getEntity(s.getKey()) != null) {
+		BODIES.entrySet().removeIf(b -> {
+			if (mc.level.getEntity(b.getKey()) != null) {
 				return false;
 			}
-			s.getValue().close();
+			b.getValue().rest();
 			return true;
 		});
 		if (HEARD.size() > 64) {
@@ -177,7 +200,7 @@ public final class NanoView {
 	// ---------------------------------------------------------------- the body
 
 	private static final class Layer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-		private final NanoPainter painter = new NanoPainter();
+		private final NanoEye eye = new NanoEye();
 
 		Layer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 			super(parent);
@@ -190,33 +213,47 @@ public final class NanoView {
 				return;
 			}
 			NanoClip c = NanoClip.of(p);
-			PlayerModel<AbstractClientPlayer> model = getParentModel();
-			boolean clip = c.active();
+			boolean clip = c.active(), slim = IronManSkinSuits.slim(p);
 			float t = clip ? Math.min(time(p, c, partial), c.end()) : (p.tickCount + partial) / 20f;
 			if (clip && c.up() && t >= WORN_FROM) {
 				return;
 			}
 			Minecraft mc = Minecraft.getInstance();
-			boolean far = p != mc.player && p.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > FAR * FAR;
-			painter.begin(pose, model, IronManSkinSuits.slim(p), light, t, clip && !c.up(), far);
-			// over a worn chestplate the unit sits on the metal
-			double clear = !clip && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 0.85 : 0;
-			painter.overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
-			if (skinShows(p)) {
+			CullingBufferSource inside = buffers instanceof CullingBufferSource s ? s : null;
+			eye.look(pose, getParentModel());
+			NanoBody body = BODIES.computeIfAbsent(p.getId(), NanoBody::new);
+			int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
+			double clear = 0;
+			NanoMesh mesh;
+			ResourceLocation picture = WHITE;
+			if (clip) {
+				// small in the HUD, or far away: larger scales, no sides. In a menu the player is large
+				boolean far = eye.world ? p != mc.player && p.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > FAR * FAR : mc.screen == null;
 				int[] suit = pixels(IronManBattleDamage.firstPersonTexture(p, "mark_12", SUIT)), glow = pixels(GLOW);
-				painter.suit = suit == null ? NONE : suit;
-				painter.glow = glow == null ? NONE : glow;
-				painter.skin = pixels(p.getSkin().texture());
-				painter.shown = shown(p);
-				painter.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)));
-				if (painter.hot()) {
-					painter.halos(buffers.getBuffer(com.projecthero.mod.client.eyebeam.EyeBeamRenderType.ADD));
+				if (suit == null || glow == null) {
+					return;
 				}
+				mesh = body.now(key(c), eye, t, c.up() ? WORN_FROM : c.end(), !c.up(), slim, far, inside != null, suit, glow, pixels(p.getSkin().texture()), shown(p));
+				if (mesh == null) {
+					return;
+				}
+				picture = body.atlas(suit);
+			} else {
+				// over a worn chestplate the unit sits on the metal
+				clear = p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem ? 0.85 : 0;
+				mesh = body.unit(eye, t, clear, slim);
 			}
-			painter.unit(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), clear, !clip);
-			if (painter.unitLight > 0.02f) {
-				painter.unitGlow(buffers.getBuffer(RenderType.entityTranslucentEmissive(SOFT)), clear);
+			mesh.draw(buffer(buffers, inside, RenderType.entityCutoutNoCull(picture)), eye.pose, light, overlay, inside != null);
+			if (mesh.halos > 0 && eye.world) {
+				mesh.halos(buffer(buffers, inside, RenderType.eyes(HALO)), eye.pose, inside != null);
 			}
+			if (mesh.unitLight > 0.02f) {
+				mesh.unitGlow(buffers.getBuffer(RenderType.entityTranslucentEmissive(SOFT)), eye.pose[NanoRig.BODY], clear, overlay);
+			}
+		}
+
+		private static VertexConsumer buffer(MultiBufferSource buffers, @Nullable CullingBufferSource inside, RenderType type) {
+			return inside != null ? inside.raw(type) : buffers.getBuffer(type);
 		}
 
 		/** Which of the wearer's outer layers their skin settings show, in the order of {@code NanoRig.PARTS}. */
@@ -233,56 +270,6 @@ public final class NanoView {
 
 	// ---------------------------------------------------------------- the wearer's skin
 
-	private static final int[] NONE = new int[64 * 64];
-
-	/**
-	 * The wearer's skin for the game to draw as ever, lit and shadowed like any player's, with holes where the nanotech covers it (the
-	 * under-armour is drawn tighter than the body, which would show through it). Twice the resolution: a scale is half a pixel wide.
-	 */
-	private static final class Skin {
-		final ResourceLocation id;
-		final DynamicTexture texture = new DynamicTexture(128, 128, true);
-		long painted = Long.MIN_VALUE;
-		int[] from;
-
-		Skin(int player) {
-			id = ProjectHeroMod.id("nano/skin_" + player);
-			Minecraft.getInstance().getTextureManager().register(id, texture);
-		}
-
-		void paint(int[] skin, float t, boolean down, boolean slim) {
-			NativeImage image = texture.getPixels();
-			for (int y = 0; y < 128; y++) {
-				for (int x = 0; x < 128; x++) {
-					int c = skin[(y >> 1) * 64 + (x >> 1)];
-					image.setPixelRGBA(x, y, c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF);
-				}
-			}
-			for (NanoRig.Part p : NanoRig.PARTS) {
-				boolean arm = slim && (p.id() == NanoRig.RARM || p.id() == NanoRig.LARM);
-				for (int f = 0; f < 6; f++) {
-					boolean squeeze = arm && f != NanoRig.R && f != NanoRig.L;
-					int off = !arm ? p.texU(f, false) - p.bu() : f == NanoRig.R ? 0 : f == NanoRig.B ? 11 : f == NanoRig.L || f == NanoRig.D ? 7 : 4;
-					int w = (squeeze ? 3 : p.fw(f)) * 2, h = p.fh(f) * 2, v = p.texV(f, false) * 2, vo = p.texV(f, true) * 2;
-					int[][] cells = NanoRig.AT[p.id()][f];
-					for (int i = 0; i < w; i++) {
-						for (int j = 0; j < h; j++) {
-							if (!NanoPainter.bare(NanoRig.CELLS.get(cells[squeeze ? i * 4 / 3 : i][j]), t, down)) {
-								image.setPixelRGBA((p.bu() + off) * 2 + i, v + j, 0);
-								image.setPixelRGBA((p.ou() + off) * 2 + i, vo + j, 0);
-							}
-						}
-					}
-				}
-			}
-			texture.upload();
-		}
-
-		void close() {
-			Minecraft.getInstance().getTextureManager().release(id);
-		}
-	}
-
 	/** The skin the game is about to draw this player with: {@code own}, or its picture with holes while the clip runs. */
 	public static ResourceLocation skin(AbstractClientPlayer p, ResourceLocation own) {
 		if (!skinShows(p)) {
@@ -292,22 +279,25 @@ public final class NanoView {
 		if (skin == null) {
 			return own;
 		}
-		NanoClip c = NanoClip.of(p);
-		float t = Math.min(time(p, c, partial()), c.end());
-		long key = (long) (t * 60) << 1 | (c.up() ? 1 : 0);
-		Skin s = SKINS.computeIfAbsent(p.getId(), Skin::new);
-		if (s.painted != key || s.from != skin) {
-			s.painted = key;
-			s.from = skin;
-			s.paint(skin, t, !c.up(), IronManSkinSuits.slim(p));
-		}
-		return s.id;
+		return BODIES.computeIfAbsent(p.getId(), NanoBody::new).skin(skin, IronManSkinSuits.slim(p));
 	}
 
 	private static void forget() {
-		SKINS.values().forEach(Skin::close);
-		SKINS.clear();
+		BODIES.values().forEach(NanoBody::rest);
+		BODIES.clear();
 		PIXELS.clear();
+		LATER.clear();
+	}
+
+	/** Reads the pictures a clip of this player will need, one a tick. */
+	private static void fetch(AbstractClientPlayer p) {
+		ResourceLocation[] all = { SUIT, GLOW, IronManBattleDamage.firstPersonTexture(p, "mark_12", SUIT), p.getSkin().texture() };
+		for (ResourceLocation id : all) {
+			if (!PIXELS.containsKey(id) && Util.getMillis() >= LATER.getOrDefault(id, 0L)) {
+				pixels(id);
+				return;
+			}
+		}
 	}
 
 	/** A texture's colours as 64 x 64 ARGB, read back from the graphics card (skins and battered suits have no file); null while it isn't there yet. */
@@ -315,6 +305,15 @@ public final class NanoView {
 		int[] known = PIXELS.get(id);
 		if (known != null) {
 			return known;
+		}
+		long now = Util.getMillis();
+		if (now < LATER.getOrDefault(id, 0L)) {
+			return null;
+		}
+		LATER.put(id, now + 250L);
+		if (PIXELS.size() > 96) { // skins of players long gone
+			PIXELS.clear();
+			LATER.clear();
 		}
 		GlStateManager._bindTexture(Minecraft.getInstance().getTextureManager().getTexture(id).getId());
 		int w = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH), h = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
@@ -334,6 +333,7 @@ public final class NanoView {
 		if (!any) {
 			return null;
 		}
+		LATER.remove(id);
 		PIXELS.put(id, out);
 		return out;
 	}

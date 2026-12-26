@@ -3,7 +3,7 @@ allprojects { p -> p.afterEvaluate {
 	def type = p.buildscript.classLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
 	def dir = p.file('run/pack/run')
 	p.tasks.register('packGame', type) {
-		mods.setFrom(p.tasks.named('remapJar'), p.fileTree(p.file('run/pack/mods')) { include '*.jar' })
+		mods.setFrom(p.findProperty('nanojar') ? p.files(p.findProperty('nanojar')) : p.tasks.named('remapJar'), p.fileTree(p.file('run/pack/mods')) { include '*.jar' })
 		runDir.set(dir)
 		jvmArgs.addAll('-Xmx3G', '-Dmk12film=' + p.findProperty('mk12film'))
 		programArgs.addAll('--width', '854', '--height', '480')
