@@ -114,7 +114,8 @@ public final class ShazamWisdom {
 			ps.mulPose(ctx.camera().rotation());
 			ps.scale(0.025f, -0.025f, 0.025f);
 			Matrix4f m = ps.last().pose();
-			int armour = (int) Math.round(e.getAttributeValue(Attributes.ARMOR));
+			int armour = e instanceof net.minecraft.world.entity.player.Player ep && com.projecthero.mod.ironman.SuitCloak.hides(ep) ? 0 // v0.18.11: a cloaked suit does not read
+					: (int) Math.round(e.getAttributeValue(Attributes.ARMOR));
 			String top = "❤ " + Mth.ceil(e.getHealth()) + "/" + Mth.ceil(e.getMaxHealth()) + "   ⛨ " + armour;
 			Component weak = Component.translatable(weakness(e));
 			drawCentred(font, Component.literal(top), 0, 0xFFFF7070, m, buffers);

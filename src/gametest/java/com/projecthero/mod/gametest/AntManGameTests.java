@@ -159,7 +159,7 @@ public class AntManGameTests implements FabricGameTest {
 			helper.assertTrue(p.getMainHandItem().isEmpty() || !p.getMainHandItem().is(AntManItems.SCOTT_MINIATURE), "the miniature went on");
 			helper.assertTrue(AntManItems.suitWorn(p) == AntManState.SUIT_SCOTT, "the whole set is on");
 			helper.assertTrue(p.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() == 37, "the worn chestplate still has its wear");
-			boolean helmetSafe = p.getInventory().contains(new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET))
+			boolean helmetSafe = p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND_HELMET) == 1
 					|| !p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4),
 							e -> e.getItem().is(net.minecraft.world.item.Items.DIAMOND_HELMET)).isEmpty();
 			helper.assertTrue(helmetSafe, "the diamond helmet he had on is in his inventory or at his feet");

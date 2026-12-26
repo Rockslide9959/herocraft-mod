@@ -5772,3 +5772,16 @@ be crafted by hand; every part recipe still works by hand.
 | Mk XV Hulkbuster V2 | 62 | 48 | 29 | 2 | 5 | 5 | 4 | 14 | 2 | 5 | 1 Nether Star, 1 Netherite Ingot, 4 Echo Shard |
 
 **Tests:** `StarkWorkbenchRawGameTests` (every Mark and piece from raw against an independent by-hand count, and every awkward moment).
+
+### Nothing gives a cloaked suit away (v0.18.11, user)
+
+`ironman/SuitCloak.hides(player)` (either side) answers "is this worn suit hidden right now": the armour-only Cloak (Mk V, Mk XII), the
+Mk V's Active Camo and the Mk XII's Full Cloak, the last two not while an attack has broken them. Ask it in anything new that a worn suit shows or
+sounds. While it is true, other players get:
+
+* the account name everywhere (`HeroNames`), "No powers" on the squad screen and scanners (`HeroIdentity.shown`; `describe` is still the truth);
+* no armour value (client `CloakedSuitArmourValueMixin`: Jade, Cyborg; the target scanner and Shazam's Wisdom ask directly; `IronManScan.assess`);
+* none of the suit's own noises (`SuitCloak.INNER`, auto-feed, the arm blades, folding helmets, the flight whoosh): only the wearer hears them;
+* no hero landing pose, dust, ring or boom (the slam still hits), no Flight Boost gust, no ripple when hit, no faceplate nod.
+
+Kept on purpose: the shimmer when a cloak goes on or off, a move's own beam or blast, water dripping off a Full Cloak, his own arc reactor.

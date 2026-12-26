@@ -36,7 +36,7 @@ One tag only: GeckoLib's `GeoReplacedEntityRenderer` (the Hulk, the Symbiote mon
 
 | Worn or out | Name |
 |---|---|
-| Any Iron Man Mark, both Hulkbusters, a lent suit (`SentryLend.wornBy`, nothing in the armour slots) | Iron Man |
+| Any Iron Man Mark, both Hulkbusters, a lent suit (`SentryLend.wornBy`, nothing in the armour slots) | Iron Man; the own name while the suit is cloaked (`SuitCloak.hides`), and until the respawn for somebody killed cloaked |
 | Hulk (World Breaker, Gladiator) | Hulk |
 | Titan Shifter | Attack / Armoured / Female / Beast Titan |
 | Beast Boy as an animal | Beast Boy |

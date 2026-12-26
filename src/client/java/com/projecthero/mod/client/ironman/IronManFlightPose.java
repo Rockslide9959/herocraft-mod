@@ -261,7 +261,8 @@ public final class IronManFlightPose {
 			}
 			boolean grounded = player.onGround()
 					|| !level.noCollision(player, player.getBoundingBox().move(0.0, -0.5, 0.0));
-			if (a.shownKind != Kind.BOOTS && IronManFlightLook.isHardLanding(peakSpeed, peakDescent, grounded)) {
+			if (a.shownKind != Kind.BOOTS && !com.projecthero.mod.ironman.SuitCloak.hides(player) // v0.18.11: no hero landing in a cloaked suit
+					&& IronManFlightLook.isHardLanding(peakSpeed, peakDescent, grounded)) {
 				a.landStart = now;
 				a.landScale = 1f;
 				a.landRate = 1f;
