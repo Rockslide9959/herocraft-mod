@@ -119,6 +119,7 @@ public final class EraThreeWraith {
 	}
 
 	static void init() {
+		com.projecthero.mod.ironman.nano.NanoUnit.initialize();
 		EraOneMk3Moves.tap(BLINK_ID, (p, suit, m) -> backstab(p));
 		EraOneMk3Moves.tap(BLACKOUT_ID, (p, suit, m) -> blackout(p));
 		EraOneMk3Moves.tap(STEP_ID, (p, suit, m) -> ghostStep(p));
@@ -310,7 +311,7 @@ public final class EraThreeWraith {
 	}
 
 	/** The armour-only cloak ({@link EraOneMk5Cloak}) takes over: the Full Cloak ends without a word. */
-	static void endCloak(ServerPlayer p) {
+	public static void endCloak(ServerPlayer p) {
 		S s = PLAYERS.get(p.getUUID());
 		if (s != null && s.cloak) {
 			dropCloak(p, s);

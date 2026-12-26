@@ -24,14 +24,15 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * v0.17.7 (user) the <b>hold H</b> (v0.18.11; it was Shift + hold C) two-option picker -- options either side of the crosshair, the Moon Knight alter picker's
+ * v0.17.7 (user) the <b>hold H</b> (v0.18.11; it was Shift + hold C) picker -- options either side of the crosshair, the Moon Knight alter picker's
  * controls. Per suit ({@link #optionsFor}):
  * <ul>
  *   <li><b>Mk V Stealth</b>: Suitcase (left) / Cloak (right); while cloaked the same hold DECLOAKS straight away (no picker).</li>
  *   <li><b>Mk VI</b> (v0.17.7 Mk VI round, user): Suitcase (left, the Mk III / Mk V attache fold) / Sentry Mode (right, the Mk VII's
  *       powered Stay / Defense / Follow sentry with the Mk VI's guns).</li>
- *   <li><b>Mk XII</b> (v0.18.11, user): Sentry Mode (left) / Cloak (right); while cloaked the right one is Uncloak, so Sentry Mode stays in
- *       reach. A third {@link Option} in a suit's list goes above the crosshair (move the mouse up).</li>
+ *   <li><b>Mk XII</b> (v0.18.11, user): Sentry Mode (left) / Cloak (right) / Nanotech (up: the suit folds into its chest unit,
+ *       {@code NanoUnit}); while cloaked the right one is Uncloak. A third {@link Option} in a suit's list goes above the crosshair, over
+ *       the taller of the two side boxes.</li>
  * </ul>
  * <ol>
  *   <li>hold H for {@link EraOneMk5Cloak#PICK_HOLD_TICKS}: the picker opens and the camera holds still;</li>
@@ -66,8 +67,9 @@ public final class IronManMk5CPicker {
 			new Option(IronManActionPayload.Action.MK6_SUITCASE, "hud.projecthero.ironman.e2mk6.pick_suitcase"),
 			new Option(IronManActionPayload.Action.MK6_SENTRY, "hud.projecthero.ironman.e2mk6.pick_sentry"));
 	private static final Option MK12_SENTRY = new Option(IronManActionPayload.Action.MK12_SENTRY, "hud.projecthero.ironman.e2mk6.pick_sentry");
-	private static final List<Option> MK12 = List.of(MK12_SENTRY, CLOAK);
-	private static final List<Option> MK12_CLOAKED = List.of(MK12_SENTRY, UNCLOAK);
+	private static final Option MK12_NANO = new Option(IronManActionPayload.Action.MK12_NANOTECH, "hud.projecthero.ironman.e3mk12.pick_nanotech");
+	private static final List<Option> MK12 = List.of(MK12_SENTRY, CLOAK, MK12_NANO);
+	private static final List<Option> MK12_CLOAKED = List.of(MK12_SENTRY, UNCLOAK, MK12_NANO);
 
 	private static boolean wasDown;
 	private static int heldTicks;
@@ -215,14 +217,18 @@ public final class IronManMk5CPicker {
 		int kx = cx + (int) Math.round(cursorX * 0.5);
 		int ky = cy + (int) Math.round(cursorY * 0.5);
 		g.fill(kx - 1, ky - 1, kx + 2, ky + 4, argb(a, 0xFFFFFF));
-		int bottom = cy;
+		int bottom = cy, top = cy;
 		for (int i = 0; i < opened.size(); i++) {
 			Option o = opened.get(i);
 			float wait = o == CLOAK ? cloakWait(mc.player) : 0f;
 			Component desc = wait > 0f ? Component.translatable(o.key() + ".wait", String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(wait)))
 					: Component.translatable(o.key() + ".desc", (int) EraOneMk5Cloak.BREAK_DAMAGE);
 			int x = cx + (i == LEFT ? -OFFSET : i == RIGHT ? OFFSET : 0) - BOX_W / 2;
-			bottom = Math.max(bottom, option(g, font, x, i == TOP ? cy - OFFSET : cy, a, highlighted == i, Component.translatable(o.key()), desc, wait <= 0f));
+			Component title = Component.translatable(o.key());
+			int h = height(font, title, desc);
+			int y = i == TOP ? Math.max(2, top - 6 - h) : cy - h / 2; // the third one clears the taller side box
+			top = Math.min(top, y);
+			bottom = Math.max(bottom, option(g, font, x, y, a, highlighted == i, title, desc, wait <= 0f));
 		}
 		List<FormattedCharSequence> hint = font.split(Component.translatable("hud.projecthero.ironman.e1mk5.pick_hint"), OFFSET * 2 + BOX_W);
 		int hy = bottom + 6; // under the taller box, never over it
@@ -232,14 +238,18 @@ public final class IronManMk5CPicker {
 		}
 	}
 
-	/** One option box: a bold title and a wrapped grey line under it, vertically centred on {@code cy}. Returns its bottom edge. */
-	private static int option(GuiGraphics g, Font font, int x, int cy, int a, boolean lit, Component title, Component desc, boolean ready) {
+	private static int height(Font font, Component title, Component desc) {
+		int inner = BOX_W - PAD * 2;
+		return PAD * 2 + (font.split(title, inner).size() + font.split(desc, inner).size()) * (font.lineHeight + 1) + 2;
+	}
+
+	/** One option box: a bold title and a wrapped grey line under it, its top edge at {@code y}. Returns its bottom edge. */
+	private static int option(GuiGraphics g, Font font, int x, int y, int a, boolean lit, Component title, Component desc, boolean ready) {
 		int inner = BOX_W - PAD * 2;
 		List<FormattedCharSequence> t = font.split(title, inner);
 		List<FormattedCharSequence> d = font.split(desc, inner);
-		int h = PAD * 2 + t.size() * (font.lineHeight + 1) + 2 + d.size() * (font.lineHeight + 1);
-		int y = cy - h / 2;
-		g.fill(x, y, x + BOX_W, y + h, argb(Math.round(a * (lit ? 0.85f : 0.6f)), lit ? 0x1E2A34 : 0x0E1014));
+		int h = height(font, title, desc);
+		g.fill(x, y, x + BOX_W, y + h, argb(Math.round(a * (lit ? 0.94f : 0.88f)), lit ? 0x1E2A34 : 0x0E1014));
 		g.renderOutline(x, y, BOX_W, h, argb(a, lit ? 0x9FE8FF : 0x3A4450));
 		int ty = y + PAD;
 		for (FormattedCharSequence line : t) {

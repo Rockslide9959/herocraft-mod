@@ -620,6 +620,7 @@ public final class IronManSuitPage {
 			if (com.projecthero.mod.ironman.ability.era1.EraThreeWraith.SUIT.equals(id)) { // v0.18.11 (user): hold H is a choice, X the standing one's cloak
 				line(out, hold, Component.translatable(P + "move.mk5_cloak"), Component.translatable(P + "move.mk5_cloak.breaks",
 						(int) com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.BREAK_DAMAGE).getString(), P + "move.mk12_cloak.desc");
+				line(out, hold, Component.translatable(P + "move.mk12_nanotech"), free, P + "move.mk12_nanotech.desc");
 				line(out, Component.translatable(P + "move.unsuited", x).getString(), Component.translatable(P + "move.mk12_sentry_x"), free,
 						P + "move.mk12_sentry_x.desc");
 			}

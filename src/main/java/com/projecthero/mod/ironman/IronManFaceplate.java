@@ -50,6 +50,7 @@ public final class IronManFaceplate {
 		}
 		if (com.projecthero.mod.ironman.entity.HulkbusterPodEntity.building(player)
 				|| HulkbusterParts.wearing(player) && com.projecthero.mod.ironman.entity.HulkbusterPodEntity.activePart(player) != null
+				|| com.projecthero.mod.ironman.nano.NanoUnit.running(player)
 				|| com.projecthero.mod.ironman.hulkbuster2.HulkbusterBuild.of(player).active()) {
 			return false; // v0.18.11: a Hulkbuster is still going on round them, or coming off
 		}

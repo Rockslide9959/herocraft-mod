@@ -137,6 +137,7 @@ public final class IronManSuitCall {
 	/**
 	 * v0.18.11 (user: it was C): H tapped with no Iron Man suit on, the whole of it and in this order ({@code IronManHKey}):
 	 * <ol>
+	 *   <li>a Mk XII folded into your chest unit grows back on ({@code NanoUnit});</li>
 	 *   <li>falling, a parked Era III suit that can still reach you;</li>
 	 *   <li>a suit of yours that a squad mate or your dog has (the one sent last): off them and onto you ({@code SentryLend.takeBack});</li>
 	 *   <li>Micro-Repeaters worn: they own the call ({@link #repeaterKey});</li>
@@ -152,6 +153,9 @@ public final class IronManSuitCall {
 
 	/** {@link #tapH} up to the point where, with two or more suits parked, letting go of the key decides. */
 	public static void unarmouredC(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.nano.NanoUnit.unfold(player)) {
+			return; // v0.18.11 (user)
+		}
 		if (EraThreeCall.catchable(player) && EraThreeCall.key(player, true)) {
 			return;
 		}
@@ -192,7 +196,9 @@ public final class IronManSuitCall {
 			return;
 		}
 		List<IronManSuitListPayload.Option> options = hOptions(player);
-		if (options.isEmpty()) {
+		if (options.isEmpty() && com.projecthero.mod.ironman.nano.NanoUnit.has(player)) {
+			player.displayClientMessage(Component.translatable("message.projecthero.ironman.nanotech.tap").withStyle(ChatFormatting.AQUA), true);
+		} else if (options.isEmpty()) {
 			EraThreeCall.explain(player);
 		} else if (ServerPlayNetworking.canSend(player, IronManSuitListPayload.TYPE)) {
 			ServerPlayNetworking.send(player, new IronManSuitListPayload(options));
@@ -208,7 +214,7 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (EraThreeCall.onItsWay(player) || MicroRepeaterCall.active(player) || IronManSuitUpManager.inTransition(player)
-				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null) {
+				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null || com.projecthero.mod.ironman.nano.NanoUnit.has(player)) {
 			return true;
 		}
 		for (ItemStack s : player.getInventory().items) {
@@ -226,6 +232,9 @@ public final class IronManSuitCall {
 	 * has its own lines for that. (A suit shut in somewhere still counts; finding that out takes a search for the way.)
 	 */
 	public static boolean wouldCall(ServerPlayer player) {
+		if (com.projecthero.mod.ironman.nano.NanoUnit.ready(player)) {
+			return true;
+		}
 		if (!TonyStark.hasPower(player) || IronManArmor.wearingAnyIronMan(player) || EraThreeCall.coming(player)
 				|| com.projecthero.mod.ironman.entity.SentryLend.out(player) != null) {
 			return false;

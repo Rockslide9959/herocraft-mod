@@ -146,7 +146,8 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 			model.rightPants.visible = false;
 			return;
 		}
-		if (com.projecthero.mod.client.maxsteel.MaxSteelNano.skinShows(player)) {
+		if (com.projecthero.mod.client.maxsteel.MaxSteelNano.skinShows(player)
+				|| com.projecthero.mod.client.ironman.nano.NanoView.skinShows(player)) { // v0.18.11: the picture itself leaves out what is covered
 			return;
 		}
 		// Same reasoning for the Symbiote's chest -> limbs -> head reveal: the real armour is stowed and
