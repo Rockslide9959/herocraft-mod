@@ -18,6 +18,8 @@ public final class ShangState {
 	public boolean sealed;
 	/** V: {@link #IRON_FIST} or {@link #WIND}. */
 	public int style;
+	/** Which cutscenes of the Temple Master's fight they have seen (a bit each): those can be skipped. */
+	public int scenes;
 	/** The body clip playing ({@code ShangAnim}) and since when. */
 	public int anim;
 	public long animAt;
@@ -47,6 +49,7 @@ public final class ShangState {
 		t.putBoolean("rings", rings);
 		t.putBoolean("sealed", sealed);
 		t.putInt("style", style);
+		t.putInt("scenes", scenes);
 		t.putInt("anim", anim);
 		t.putLong("anim_at", animAt);
 		t.putInt("combo_step", comboStep);
@@ -68,6 +71,7 @@ public final class ShangState {
 		s.rings = t.contains("rings") ? t.getBoolean("rings") : s.hasPower; // (from before the rings had to be won: he keeps them)
 		s.sealed = t.getBoolean("sealed");
 		s.style = t.getInt("style");
+		s.scenes = t.getInt("scenes");
 		s.anim = t.getInt("anim");
 		s.animAt = t.getLong("anim_at");
 		s.comboStep = t.getInt("combo_step");

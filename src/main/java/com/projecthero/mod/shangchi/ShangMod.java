@@ -29,6 +29,8 @@ public final class ShangMod {
 		HeroToughness.registerTier("shang_chi", ShangChi::damageTaken);
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(ShangMoves::allowDamage);
 		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.ShangFlashPayload.TYPE, com.projecthero.mod.shangchi.network.ShangFlashPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.projecthero.mod.shangchi.network.MasterScenePayload.TYPE, com.projecthero.mod.shangchi.network.MasterScenePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE, com.projecthero.mod.shangchi.network.MasterSkipPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(ShangActionPayload.TYPE, ShangActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShangActionPayload.TYPE, (payload, context) -> context.server().execute(() -> {
 			ServerPlayer p = context.player();
@@ -45,6 +47,8 @@ public final class ShangMod {
 				RingConstructs.pick(p, payload.action());
 			}
 		}));
+		ServerPlayNetworking.registerGlobalReceiver(com.projecthero.mod.shangchi.network.MasterSkipPayload.TYPE,
+				(q, c) -> c.server().execute(() -> com.projecthero.mod.shangchi.temple.MasterScenes.skip(c.player(), q)));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
 			if (entity instanceof ServerPlayer p && ShangChi.hasPower(p)) {
 				ShangMoves.fought(p);

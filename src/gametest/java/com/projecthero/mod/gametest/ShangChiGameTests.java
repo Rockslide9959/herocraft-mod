@@ -27,6 +27,7 @@ import com.projecthero.mod.shangchi.temple.RingTempleBuilder;
 import com.projecthero.mod.shangchi.temple.RingTemplePiece;
 import com.projecthero.mod.shangchi.temple.RingTempleWorldgen;
 import com.projecthero.mod.shangchi.temple.MasterArena;
+import com.projecthero.mod.shangchi.temple.MasterScenes;
 import com.projecthero.mod.shangchi.temple.TempleMaster;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -631,6 +632,59 @@ public class ShangChiGameTests implements FabricGameTest {
 				level.setChunkForced(x, z, true);
 			}
 		}
+	}
+
+	/** A cutscene holds everyone, hurts nobody, waits its full length the first time, and can be skipped once it has been seen. */
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_scene", timeoutTicks = 500)
+	public void aCutsceneHoldsThemAndCanBeSkippedOnceSeen(GameTestHelper helper) {
+		BlockPos home = new BlockPos(helper.absolutePos(new BlockPos(4, 0, 4)).getX(), 160, helper.absolutePos(new BlockPos(4, 0, 4)).getZ());
+		var level = helper.getLevel();
+		keepRunning(level, home, 15);
+		java.util.List<BlockPos> floor = new java.util.ArrayList<>();
+		for (BlockPos b : BlockPos.betweenClosed(home.offset(-14, -1, -14), home.offset(14, -1, 14))) {
+			floor.add(b.immutable());
+			level.setBlock(b, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+		}
+		TempleMaster m = RingTempleWorldgen.MASTER.create(level);
+		m.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0, 0);
+		m.setPersistenceRequired();
+		level.addFreshEntity(m);
+		m.settle(home, 0, home.offset(0, 0, 10), home.offset(0, 0, -10));
+		ServerPlayer p = pupil(helper, 4.5, 3.5);
+		p.moveTo(home.getX() + 2.5, home.getY(), home.getZ() + 0.5, 0, 0);
+		p.setHealth(p.getMaxHealth());
+		MasterScenes.always = p.getUUID();
+		var skip = new com.projecthero.mod.shangchi.network.MasterSkipPayload(m.getId());
+		m.enter(p);
+		helper.runAfterDelay(6, () -> {
+			p.invulnerableTime = 0;
+			p.hurt(level.damageSources().generic(), 5);
+			helper.assertTrue(m.scene() && p.getHealth() == p.getMaxHealth(), "nothing hurts them in a cutscene");
+			p.moveTo(home.getX() + 9.5, home.getY(), home.getZ() + 0.5, 0, 0);
+			MasterScenes.skip(p, skip); // (not seen yet)
+		});
+		helper.runAfterDelay(12, () -> helper.assertTrue(m.scene() && m.phase() == 0 && p.distanceToSqr(m.middle()) < 16, "held in their place, and the first time it is not skipped"));
+		helper.runAfterDelay(240, () -> {
+			helper.assertTrue(m.phase() == 1 && !m.scene() && (ShangChi.peek(p).scenes & 2) != 0, "it is over, and seen");
+			ShangChi.sawScene(p, 2);
+			m.skipTo(2);
+		});
+		helper.runAfterDelay(250, () -> {
+			helper.assertTrue(m.scene() && m.changedBlocks() == 0, "the second one plays");
+			MasterScenes.skip(p, skip);
+		});
+		helper.runAfterDelay(260, () -> helper.assertTrue(m.phase() == 2 && m.changedBlocks() > 600, "skipped: the pillars stand at once: " + m.changedBlocks()));
+		helper.runAfterDelay(290, () -> {
+			helper.assertTrue(!m.scene(), "and he fights on");
+			MasterScenes.always = null;
+			m.fall(p);
+			m.discard();
+			p.discard();
+		});
+		helper.runAfterDelay(310, () -> {
+			floor.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 2));
+			helper.succeed();
+		});
 	}
 
 	/** The court he tears up is whole again, block for block, when the fight ends, and when he is simply gone. */

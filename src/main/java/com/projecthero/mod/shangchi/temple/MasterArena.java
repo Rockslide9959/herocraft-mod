@@ -271,7 +271,7 @@ public final class MasterArena {
 	}
 
 	/** How high the land is over the clearing. */
-	static int height(int x, int z) {
+	public static int height(int x, int z) {
 		double r = Math.sqrt(x * x + z * z), out = r - CLEARING - 1.2 * noise(x / 5.0, z / 5.0, 3);
 		if (out <= 0) {
 			return 0;
@@ -280,6 +280,15 @@ public final class MasterArena {
 		double far = Mth.clamp((out - 5) / 34, 0, 1) * (16 + 26 * noise(x / 17.0, z / 17.0, 5)) + 5 * noise(x / 6.0, z / 6.0, 7) * Mth.clamp(out / 10, 0, 1);
 		double peak = 78 * Math.pow(Math.max(0, 1 - Math.hypot(x * 0.8, z + 58) / 52), 0.9) + 40 * Math.pow(Math.max(0, 1 - Math.hypot(x + 50, z + 20) / 34), 1.1);
 		return Mth.floor(wall + Math.max(far, peak + 3 * noise(x / 3.0, z / 3.0, 9) * Math.min(1, peak / 10)));
+	}
+
+	/** Where the cliff in the north is, from the middle: the third cutscene throws somebody into it. */
+	public static double cliff() {
+		int z = -20;
+		while (z > -50 && !(height(-2, z) > 7 && height(0, z) > 7 && height(2, z) > 7)) {
+			z--;
+		}
+		return z + 1.2;
 	}
 
 	private static void land(ServerLevel l, BlockPos o, int x0, int x1, int z0, int z1) {
@@ -350,11 +359,15 @@ public final class MasterArena {
 		}
 	}
 
-	/** Columns {@code x0..x1} of piece {@code i}, made whole or taken away. */
-	private static void slice(ServerLevel l, BlockPos o, int i, int x0, int x1, boolean there) {
+	/** One block of a piece: from its top's middle. */
+	public interface Cell {
+		void at(int x, int y, int z, BlockState s);
+	}
+
+	/** Columns {@code x0..x1} of piece {@code i}, the grass on it too. The same on both sides. */
+	public static void cells(int i, int x0, int x1, Cell to) {
 		double r = PIECES[i][2];
-		int w = Mth.ceil(r) + 1, cx = (int) PIECES[i][0], cz = (int) PIECES[i][1], top = SKY - 1 + (int) PIECES[i][3];
-		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		int w = Mth.ceil(r) + 1;
 		for (int x = x0; x <= x1; x++) {
 			for (int z = -w; z <= w; z++) {
 				double d = Math.sqrt(x * x + z * z), t = d / r;
@@ -364,16 +377,29 @@ public final class MasterArena {
 				int depth = 2 + (int) ((1 - t * t) * r * 0.85 + 3 * noise(x / 2.5, z / 2.5 + i * 17, 43));
 				double n = noise(x / 4.0 + i * 13, z / 4.0, 45), g = hash(x + i * 91, z, 47);
 				for (int y = 0; y <= depth; y++) {
-					BlockState s = !there ? Blocks.AIR.defaultBlockState()
-							: (y == 0 ? n > 0.76 ? Blocks.COARSE_DIRT : n < 0.16 ? Blocks.STONE : Blocks.GRASS_BLOCK : y < 3 ? Blocks.DIRT
-									: hash(x * 3 + y, z * 5 - y, 49) < 0.03 ? Blocks.IRON_ORE : noise(x / 3.0, z / 3.0 + y * 0.4, 51) < 0.3 ? Blocks.ANDESITE : Blocks.STONE).defaultBlockState();
-					l.setBlock(m.set(o.getX() + cx + x, top - y, o.getZ() + cz + z), s, FLAGS);
+					to.at(x, -y, z, (y == 0 ? n > 0.76 ? Blocks.COARSE_DIRT : n < 0.16 ? Blocks.STONE : Blocks.GRASS_BLOCK : y < 3 ? Blocks.DIRT
+							: hash(x * 3 + y, z * 5 - y, 49) < 0.03 ? Blocks.IRON_ORE : noise(x / 3.0, z / 3.0 + y * 0.4, 51) < 0.3 ? Blocks.ANDESITE : Blocks.STONE).defaultBlockState());
 				}
-				if (!there || g < 0.12 && n >= 0.16 && n <= 0.76) {
-					l.setBlock(m.set(o.getX() + cx + x, top + 1, o.getZ() + cz + z), (there ? Blocks.SHORT_GRASS : Blocks.AIR).defaultBlockState(), FLAGS);
-				}
+				to.at(x, 1, z, (g < 0.12 && n >= 0.16 && n <= 0.76 ? Blocks.SHORT_GRASS : Blocks.AIR).defaultBlockState());
 			}
 		}
+	}
+
+	/** Columns {@code x0..x1} of piece {@code i}, made whole or taken away. */
+	private static void slice(ServerLevel l, BlockPos o, int i, int x0, int x1, boolean there) {
+		int cx = (int) PIECES[i][0], cz = (int) PIECES[i][1], top = SKY - 1 + (int) PIECES[i][3];
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		cells(i, x0, x1, (x, y, z, s) -> {
+			if (y < 1 || !there || !s.isAir()) {
+				l.setBlock(m.set(o.getX() + cx + x, top + y, o.getZ() + cz + z), there ? s : Blocks.AIR.defaultBlockState(), FLAGS);
+			}
+		});
+	}
+
+	/** Gone without a trace: everyone has just seen it break. */
+	public static void remove(ServerLevel l, int slot, int i) {
+		int w = Mth.ceil(PIECES[i][2]) + 1;
+		slice(l, origin(l, slot), i, -w, w, false);
 	}
 
 	/** Its ring has let go: piece {@code i} is gone, lumps of it fall. */
