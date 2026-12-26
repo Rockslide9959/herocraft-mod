@@ -11,8 +11,8 @@ import net.minecraft.world.entity.player.Player;
 /**
  * v0.18.11 (user: "Make it so that pressing H equips his suit please ... energy around him should glow as glowing particles appear around
  * him and fly on him building the suit on the player piece by piece"): the suit he makes out of his own light. A tap of H ({@link #toggle})
- * builds it or lets it go; it is a look and a flag in {@link SentryState#suitOn}, never an item: no armour slot is touched, worn armour stays
- * worn (hidden under it), and it survives logging out, other dimensions and dying. It gives what the old wearable Sentry Suit gives (slower Void, faster
+ * builds it or lets it go; it is a look and a flag in {@link SentryState#suitOn}, never an item: it uses no armour slot, armour goes into the
+ * inventory while it is on ({@code TransformArmourLock}), and it survives logging out, other dimensions and dying. It gives what the old wearable Sentry Suit gives (slower Void, faster
  * Sun; {@link Sentry#suitWorn}), never both.
  *
  * <p>Merged with the Void the Void suit appears by itself ({@link SentryState#suitAuto}, the round 3 rule: gone again when he returns, and it

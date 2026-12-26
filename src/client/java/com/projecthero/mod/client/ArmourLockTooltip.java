@@ -21,6 +21,7 @@ public final class ArmourLockTooltip {
 			com.projecthero.mod.bluebeetle.item.ScarabItem.class,
 			com.projecthero.mod.ghostrider.item.MephistoContractItem.class,
 			com.projecthero.mod.titanshifter.item.TitanSerumItem.class,
+			com.projecthero.mod.sentry.item.SentrySerumItem.class, // v0.18.11
 			com.projecthero.mod.powerarmour.item.PowerArmourFrameItem.class);
 
 	private ArmourLockTooltip() {

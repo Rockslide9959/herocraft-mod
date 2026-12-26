@@ -451,7 +451,7 @@ public final class DensityManipulationHandlers {
 
 			@Override
 			public void onToggleOff(AbilityContext ctx) {
-				setPhaseAbilities(ctx.player(), false);
+				endPhase(ctx.player());
 				MutationVisuals.stopIf(ctx.player(), "float_arms");
 			}
 
@@ -466,7 +466,7 @@ public final class DensityManipulationHandlers {
 				ctx.addResource("phase", -PHASE_DRAIN, MAX_PHASE);
 				if (ctx.resource("phase") <= 0.0f) {
 					ctx.setToggled(false);
-					setPhaseAbilities(p, false);
+					endPhase(p);
 					ctx.actionBar("message.projecthero.density.phase_out");
 					return;
 				}
@@ -486,7 +486,20 @@ public final class DensityManipulationHandlers {
 		};
 	}
 
+	/** The Phase is over. v0.18.11: in the middle of another power's flight that flight goes on, and he comes out of any block he is in. */
+	private static void endPhase(ServerPlayer p) {
+		if (com.projecthero.mod.flight.PhaseFlight.flying(p)) {
+			p.noPhysics = false;
+			com.projecthero.mod.flight.PhaseFlight.settle(p);
+		} else {
+			setPhaseAbilities(p, false);
+		}
+	}
+
 	private static void clampPhaseHeight(ServerPlayer p) {
+		if (com.projecthero.mod.flight.PhaseFlight.active(p)) {
+			return; // v0.18.11: on another power's flight he flies as high as that flight goes
+		}
 		double ground = groundYBelow(p);
 		if (Double.isNaN(ground)) {
 			return;

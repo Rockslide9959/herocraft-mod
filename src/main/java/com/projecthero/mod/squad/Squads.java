@@ -330,7 +330,7 @@ public final class Squads {
 					member.getAbsorptionAmount(),
 					member.getBlockX(), member.getBlockY(), member.getBlockZ(),
 					member.level().dimension().location().getPath(),
-					HeroIdentity.describe(member),
+					member == viewer ? HeroIdentity.describe(member) : HeroIdentity.shown(member),
 					id.equals(squad.leader()),
 					SquadKnockdown.ticksLeft(member), // v0.17.5: shown on the roster and the locator bar
 					com.projecthero.mod.hero.HeroNames.heroName(member))); // v0.18.11

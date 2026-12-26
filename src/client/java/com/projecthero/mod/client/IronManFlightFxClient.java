@@ -206,11 +206,13 @@ public final class IronManFlightFxClient {
 				continue;
 			}
 			// v0.16.7 (user): an invisible flier (the Mk V's Active Camo) shows nothing; v0.18.11: nor does one with only the armour cloaked
-			boolean hidden = player.isInvisible() || com.projecthero.mod.ironman.ability.era1.EraOneMk5Cloak.cloaked(player);
+			boolean hidden = player.isInvisible() || com.projecthero.mod.ironman.SuitCloak.hides(player);
 			if (a.evTakeoff && !hidden) {
 				takeoffBurst(level, player, a);
 			}
-			if (a.evHardLand) {
+			if (hidden && (a.evHardLand || a.evFallSoft)) {
+				// v0.18.11: a cloaked suit comes down without its thud, dust and ring
+			} else if (a.evHardLand) {
 				landingImpact(level, player);
 			} else if (a.evFallSoft) {
 				fallTouchdown(level, player, a.landScale); // v0.16.7 (user): a light fall landing
@@ -586,6 +588,9 @@ public final class IronManFlightFxClient {
 	}
 
 	private static void supersonicBoom(ClientLevel level, Player player, IronManFlightPose.Anim a, boolean hidden) {
+		if (player != Minecraft.getInstance().player && com.projecthero.mod.ironman.SuitCloak.hides(player)) {
+			return; // v0.18.11: only the wearer hears a cloaked suit break the sound barrier
+		}
 		Vec3 dir = travel(player, a);
 		Vec3 centre = player.position().add(bodyCentre(player, 1.0f)).add(dir.scale(0.8));
 		level.playLocalSound(centre.x, centre.y, centre.z, SONIC_BOOM, SoundSource.PLAYERS, 1.0f, 1.0f, false);

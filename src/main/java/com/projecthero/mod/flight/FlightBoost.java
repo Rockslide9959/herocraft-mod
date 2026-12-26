@@ -59,6 +59,9 @@ public final class FlightBoost {
 		p.setAttached(ModAttachments.FLIGHT_BOOSTING, true);
 		ServerLevel level = p.serverLevel();
 		Vec3 back = p.position().add(0, p.getBbHeight() * 0.5, 0).subtract(p.getLookAngle().scale(0.8));
+		if (com.projecthero.mod.ironman.SuitCloak.whisper(p, SoundEvents.WIND_CHARGE_BURST.value(), 0.9f, 0.6f)) {
+			return true; // v0.18.11: no burst off a cloaked Iron Man
+		}
 		level.sendParticles(ParticleTypes.GUST, back.x, back.y, back.z, 1, 0, 0, 0, 0);
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.9f, 0.6f);
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.7f, 0.7f);
