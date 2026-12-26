@@ -5,7 +5,6 @@ import java.util.List;
 import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 import com.projecthero.mod.ProjectHeroMod;
-import com.projecthero.mod.gear.GearTooltip;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -43,7 +42,7 @@ public class ViltrumiteArmorItem extends ArmorItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-		GearTooltip.add(tooltip, 4, regent ? "item.projecthero.regent_cuirass.hint" : "projecthero.gear.set.viltrumite.hint");
+		tooltip.add(Component.translatable(regent ? "item.projecthero.regent_cuirass.hint" : "projecthero.gear.set.viltrumite.hint").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable("projecthero.gear.set.viltrumite.bonus").withStyle(ChatFormatting.GOLD));
 	}
 }

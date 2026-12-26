@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import com.projecthero.mod.gear.GearTooltip;
 import com.projecthero.mod.squad.Squads;
 
 import net.minecraft.ChatFormatting;
@@ -81,7 +80,7 @@ public class ViltrumiteWeaponItem extends SwordItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-		GearTooltip.add(tooltip, 4, getDescriptionId() + ".hint");
+		tooltip.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable(getDescriptionId() + ".special").withStyle(ChatFormatting.GOLD));
 	}
 
@@ -190,7 +189,7 @@ public class ViltrumiteWeaponItem extends SwordItem {
 		Vec3 to = from.add(look.scale(reach));
 		for (LivingEntity e : near(p, 8)) {
 			AABB box = e.getBoundingBox().inflate(0.6);
-			if ((box.contains(from) || box.clip(from, to).isPresent()) && hurt(sl, p, e, damage)) {
+			if (facing(p, e) > 0 && (box.contains(from) || box.clip(from, to).isPresent()) && hurt(sl, p, e, damage)) {
 				hit.add(e);
 			}
 		}
