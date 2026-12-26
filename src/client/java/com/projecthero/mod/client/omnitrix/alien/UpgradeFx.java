@@ -1,5 +1,6 @@
 package com.projecthero.mod.client.omnitrix.alien;
 
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -61,8 +62,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * -- running down faster than across, its leading edge lit green, wobbling as it goes -- with sparks and drips, then the
  * circuits light up in a sweep from where he went in. Leaving, the coat peels back off the same way.
  *
- * <p>User: "please upgrade upgrades vfx aswell please". The Optic Beam and the Charged Beam are green energy tubes with a
- * white-hot core (the Charged Beam fat, with circuit rings racing down it and a double helix round it), Overload and the
+ * <p>User: "please upgrade upgrades vfx aswell please". The Optic Beam and the Charged Beam are eye beams in
+ * the shared look ({@link EyeBeamFx}; the Charged Beam fat, with circuit rings racing down it and a double helix round it), Overload and the
  * Circuit Jolt a crackling arc, Tech Grab / Circuit Lash / Stretch Grapple real liquid-metal tendrils (a black strand with the
  * circuit lines lit) -- the grab's coils binding the target for the stun, the lash a whip that cracks out and snaps back, the
  * grapple anchored where it struck -- EMP Burst a shockwave wall racing out to its 8-block edge with circuit lines cracking
@@ -712,8 +713,7 @@ public final class UpgradeFx {
 				continue;
 			}
 			switch (f.kind) {
-				case UpgradeKit.ANIM_CHARGED -> beam(pose, buffers, cam, owner instanceof Player cp ? beamFrom(cp, partial) : eye(owner, partial), f.end, t, f.life, 0.17f, true, time,
-						firstPersonView(owner) ? 1.2f : 4.5f);
+				case UpgradeKit.ANIM_CHARGED -> charged(pose, buffers, cam, owner, f.end, t, f.life, partial, time);
 				case UpgradeKit.ANIM_GRAB -> grab(level, pose, buffers, cam, owner, f, t, partial, time);
 				case UpgradeKit.ANIM_LASH -> lash(level, pose, buffers, cam, owner, f, t, partial, time);
 				case UpgradeKit.ANIM_GRAPPLE -> grapple(level, pose, buffers, cam, owner, f, t, partial, time);
@@ -726,7 +726,7 @@ public final class UpgradeFx {
 				case UpgradeKit.ANIM_GEYSER -> geyser(level, pose, buffers, cam, f, t, time);
 				case UpgradeKit.ANIM_SLIDE -> melt(level, pose, buffers, cam, f, t, time);
 				case UpgradeKit.ANIM_RISE -> rise(level, pose, buffers, cam, f, t, time);
-				case UpgradeKit.ANIM_ALLY_BEAM -> beam(pose, buffers, cam, allyChest(owner, partial), f.end, t, f.life, 0.06f, false, time);
+				case UpgradeKit.ANIM_ALLY_BEAM -> beam(pose, buffers, cam, allyChest(owner, partial), f.end, t, f.life, 0.06f, time);
 				default -> {
 				}
 			}
@@ -1491,16 +1491,50 @@ public final class UpgradeFx {
 
 	// ---------------------------------------------------------------- beams, arcs, the EMP
 
-	/**
-	 * A beam from {@code a} to {@code b} (world): a soft green outer tube, a bright green tube and a white-hot core, a flare at
-	 * each end; {@code big} (the Charged Beam) adds circuit rings racing down it and a double helix wound round it.
-	 */
-	private static void beam(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Vec3 a, Vec3 b, float t, int life, float r, boolean big, float time) {
-		beam(pose, buffers, cam, a, b, t, life, r, big, time, 4.5f);
+	/** His eye beams in the shared look (v0.18.11, {@link EyeBeamFx}), in his circuit green; the charged one is there at once. */
+	private static final EyeBeamFx.Style OPTIC = EyeBeamFx.coloured(GREEN), OPTIC_SHOT = OPTIC.timed(1.5f, 3f);
+
+	/** The Charged Beam: a fat eye beam with circuit rings racing down it and a double helix wound round it. */
+	private static void charged(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Entity owner, Vec3 b, float t, int life, float partial, float time) {
+		float k = 1f - Mth.clamp((t - life * 0.6f) / (life * 0.4f), 0f, 1f);
+		Vec3 a = eye(owner, partial), d = b.subtract(a);
+		float len = (float) d.length();
+		if (k <= 0.01f || len < 0.05f) {
+			return;
+		}
+		EyeBeamFx.from(owner, 1, owner, OPTIC_SHOT, new Vec3[] { a }, EyeBeamFx.SCREEN_TOP, EyeBeamFx.faceAt(b, d.normalize()), 2.6f, k);
+		float skip = firstPersonView(owner) ? Math.min(3f, len * 0.5f) : 0f; // in his own view they start further out, off the lens
+		float w = 0.17f * (0.55f + 0.45f * k);
+		Vec3 ra = a.subtract(cam);
+		VertexConsumer add = PyroDraw.additive(buffers);
+		pose.pushPose();
+		pose.translate(ra.x, ra.y, ra.z);
+		PyroDraw.alignY(pose, d);
+		for (float y = skip + (time * 0.9f) % 1.4f; y < len; y += 1.4f) {
+			pose.pushPose();
+			pose.translate(0, y, 0);
+			PyroDraw.band(pose, add, w * 1.6f, 0.04f, PyroDraw.dim(PALE, 0.7f * k), 0xFF000000);
+			pose.popPose();
+		}
+		pose.popPose();
+		Vec3 side = d.cross(new Vec3(0, 1, 0));
+		side = side.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : side.normalize();
+		Vec3 up = side.cross(d).normalize();
+		for (int h = 0; h < 2; h++) {
+			List<Vec3> pts = new ArrayList<>();
+			int n = Math.max(8, (int) (len * 4));
+			for (int i = 0; i <= n; i++) {
+				double s = Mth.lerp(i / (double) n, skip / len, 1.0);
+				double ang = s * len * 3.2 - time * 0.8 + h * Math.PI;
+				double rad = w * 1.7;
+				pts.add(ra.add(d.scale(s)).add(side.scale(Math.cos(ang) * rad)).add(up.scale(Math.sin(ang) * rad)));
+			}
+			PyroDraw.ribbon(pose, add, pts, s -> 0.05, s -> PyroDraw.dim(GREEN, 0.75f * k));
+		}
 	}
 
-	/** {@code muzzle}: the flare where it leaves him (small in his own first-person view, where that point is at the lens). */
-	private static void beam(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Vec3 a, Vec3 b, float t, int life, float r, boolean big, float time, float muzzle) {
+	/** A beam that does not leave his eye (an ally's, from the chest): a soft green tube with a white-hot core, a flare at each end. */
+	private static void beam(PoseStack pose, MultiBufferSource buffers, Vec3 cam, Vec3 a, Vec3 b, float t, int life, float r, float time) {
 		float k = t < 1.5f ? 0.6f + 0.4f * t / 1.5f : 1f - Mth.clamp((t - 1.5f) / (life - 1.5f), 0f, 1f);
 		if (k <= 0.01f) {
 			return;
@@ -1517,38 +1551,13 @@ public final class UpgradeFx {
 		Vec3 ra = a.subtract(cam);
 		pose.translate(ra.x, ra.y, ra.z);
 		PyroDraw.alignY(pose, d);
-		tube(pose, add, w * 2.6f, len, PyroDraw.dim(GREEN, (big ? 0.14f : 0.22f) * k));
-		tube(pose, add, w * 1.3f, len, PyroDraw.dim(GREEN, (big ? 0.5f : 0.7f) * k));
-		tube(pose, add, w * 0.42f, len, PyroDraw.dim(CORE, (big ? 0.8f : 0.95f) * k));
-		if (big) {
-			// circuit rings racing out along it
-			for (float y = (time * 0.9f) % 1.4f; y < len; y += 1.4f) {
-				pose.pushPose();
-				pose.translate(0, y, 0);
-				PyroDraw.band(pose, add, w * 1.6f, 0.04f, PyroDraw.dim(PALE, 0.7f * k), 0xFF000000);
-				pose.popPose();
-			}
-		}
+		tube(pose, add, w * 2.6f, len, PyroDraw.dim(GREEN, 0.22f * k));
+		tube(pose, add, w * 1.3f, len, PyroDraw.dim(GREEN, 0.7f * k));
+		tube(pose, add, w * 0.42f, len, PyroDraw.dim(CORE, 0.95f * k));
 		pose.popPose();
-		if (big) {
-			Vec3 side = d.cross(new Vec3(0, 1, 0));
-			side = side.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : side.normalize();
-			Vec3 up = side.cross(d).normalize();
-			for (int h = 0; h < 2; h++) {
-				List<Vec3> pts = new ArrayList<>();
-				int n = Math.max(8, (int) (len * 4));
-				for (int i = 0; i <= n; i++) {
-					double s = i / (double) n;
-					double ang = s * len * 3.2 - time * 0.8 + h * Math.PI;
-					double rad = w * 1.7;
-					pts.add(ra.add(d.scale(s)).add(side.scale(Math.cos(ang) * rad)).add(up.scale(Math.sin(ang) * rad)));
-				}
-				PyroDraw.ribbon(pose, add, pts, s -> 0.05, s -> PyroDraw.dim(GREEN, 0.75f * k));
-			}
-		}
-		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), ra, w * muzzle, PyroDraw.dim(GREEN, 0.8f * k));
-		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), b.subtract(cam), w * (big ? 9f : 6f), PyroDraw.dim(GREEN, 0.9f * k));
-		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), b.subtract(cam), w * (big ? 5f : 3.5f), PyroDraw.dim(CORE, 0.8f * k));
+		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), ra, w * 4.5f, PyroDraw.dim(GREEN, 0.8f * k));
+		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), b.subtract(cam), w * 6f, PyroDraw.dim(GREEN, 0.9f * k));
+		PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), b.subtract(cam), w * 3.5f, PyroDraw.dim(CORE, 0.8f * k));
 	}
 
 	/** Where the held beam leaves him: his eye, or just under the crosshair for his own first-person view. */
@@ -1573,22 +1582,18 @@ public final class UpgradeFx {
 		return hit != null ? hit.getLocation() : block.getType() == HitResult.Type.MISS ? to : block.getLocation();
 	}
 
-	/** v0.17.2 round 3: the Optic Beam, burning: it grows in, shimmers, pulses run down it, and it bites a ring where it lands. */
+	/** v0.17.2 round 3: the Optic Beam, burning (v0.18.11: in the shared eye-beam look), biting a ring where it lands. */
 	private static void heldBeam(Level level, PoseStack pose, MultiBufferSource buffers, Vec3 cam, Player pl, float partial, float time) {
-		Vec3 a = beamFrom(pl, partial), b = beamTo(level, pl, partial);
+		Vec3 a = eye(pl, partial), look = pl.getViewVector(partial);
+		EyeBeamFx.Hit hit = EyeBeamFx.ray(level, pl, pl.getEyePosition(partial), look, UpgradeKit.BEAM_RANGE, true);
+		Vec3 b = hit.pos();
 		Vec3 d = b.subtract(a);
-		float len = (float) d.length();
-		if (len < 0.05f) {
+		if (d.lengthSqr() < 0.0025) {
 			return;
 		}
-		float r = 0.085f + 0.01f * Mth.sin(time * 1.3f);
-		beam(pose, buffers, cam, a, b, 1.5f, 100, r, false, time, firstPersonView(pl) ? 1.2f : 4.5f);
+		EyeBeamFx.from(pl, 0, pl, OPTIC, new Vec3[] { a }, EyeBeamFx.SCREEN_TOP, hit, 1.15f, 1f);
 		VertexConsumer add = PyroDraw.additive(buffers);
 		Vec3 n = d.normalize();
-		// bright pulses racing away down it
-		for (float y = (time * 1.1f) % 2.4f; y < len; y += 2.4f) {
-			PyroDraw.glow(pose, PyroDraw.glowBuffer(buffers), a.add(n.scale(y)).subtract(cam), 0.3f, PyroDraw.dim(PALE, 0.6f));
-		}
 		pose.pushPose();
 		Vec3 end = b.subtract(cam);
 		pose.translate(end.x, end.y, end.z);

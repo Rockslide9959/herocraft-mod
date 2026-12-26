@@ -565,6 +565,9 @@ public class IronManSentryEntity extends Entity {
 		level.addFreshEntity(s);
 		s.recordPosition(level); // v0.17.7: recallable by the Micro-Repeaters from the moment it stands
 		TonyStark.setActiveSuit(player, "");
+		if (!s.hulkbuster()) {
+			com.projecthero.mod.ironman.HulkbusterInnerSuit.tick(player); // v0.18.11: out of a Hulkbuster V2 in what they wore under it
+		}
 		player.inventoryMenu.broadcastChanges();
 		if (s.hulkbuster()) {
 			IronManSounds.play(s, IronManSounds.RELEASE, 0.9f, 0.9f);
@@ -1392,6 +1395,16 @@ public class IronManSentryEntity extends Entity {
 		return com.projecthero.mod.ironman.crate.HulkbusterCrate.SUIT_ID.equals(suitId());
 	}
 
+	/** v0.18.11: either Hulkbuster, which closes round whatever else is worn. */
+	private boolean outer() {
+		return com.projecthero.mod.ironman.HulkbusterInnerSuit.outer(suitId());
+	}
+
+	/** v0.18.11: only somebody with no suit on is rescued or caught (a Hulkbuster V2 could close round another suit). */
+	private boolean canRescue(ServerPlayer p) {
+		return canWrap(p) && !IronManArmor.wearingAnyIronMan(p);
+	}
+
 	/** v0.16.7 (user): the synced tick of the Hulkbuster climb out / in (see {@link #stepKind}). */
 	public int climbTick() {
 		return getEntityData().get(STEP_TICK);
@@ -2209,7 +2222,7 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 		}
-		if (owner != null && mode == DEFENSIVE && !hulkbuster() && !isOpen() && canWrap(owner) && distanceTo(owner) <= RESCUE_RANGE
+		if (owner != null && mode == DEFENSIVE && !hulkbuster() && !isOpen() && canRescue(owner) && distanceTo(owner) <= RESCUE_RANGE
 				&& SentryCatch.deadly(owner) && SentryCatch.inTime(owner, distanceTo(owner))) {
 			beginCatch(owner); // v0.18.11: Defense does not let its owner fall to their death
 			owner.displayClientMessage(Component.translatable("message.projecthero.ironman.sentry.rescue")
@@ -2237,7 +2250,7 @@ public class IronManSentryEntity extends Entity {
 		if (mode == DEFENSIVE) {
 			if (owner.getHealth() > RESCUE_HEALTH) {
 				rescueArmed = true;
-			} else if (rescueArmed && canWrap(owner) && distanceTo(owner) <= RESCUE_RANGE) {
+			} else if (rescueArmed && canRescue(owner) && distanceTo(owner) <= RESCUE_RANGE) {
 				target = null;
 				callSide = new SentryCallSide();
 				setPhase(PHASE_RESCUE);
@@ -2345,6 +2358,9 @@ public class IronManSentryEntity extends Entity {
 		stepLastPos = owner.position();
 		stepStill = 0;
 		setPhase(PHASE_STEP_IN);
+		if (outer() && !hulkbuster()) { // v0.18.11: into the Hulkbuster V2 with the inner suit's helmet shut, no bare head in it
+			owner.setAttached(com.projecthero.mod.attachment.ModAttachments.IRON_MAN_FACEPLATE_OPEN, false);
+		}
 		getEntityData().set(BUSY, true);
 		setStepper(owner, STEP_APPROACH);
 		STEPPING.add(owner.getUUID());
@@ -2476,10 +2492,11 @@ public class IronManSentryEntity extends Entity {
 		setPhase(PHASE_IDLE);
 	}
 
-	/** Can the suit close around {@code p} right now? (Tony Stark, no other Iron Man armour on, no suit-up running.) */
+	/** Can the suit close around {@code p} right now? (Tony Stark, no other Iron Man armour on unless this is a Hulkbuster, no suit-up running.) */
 	public boolean canWrap(ServerPlayer p) {
 		// v0.16.7 (user): a Hulkbuster closes round another worn suit too (it is kept as the inner suit, HulkbusterInnerSuit)
-		boolean free = hulkbuster() ? !com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingHulkbusterPiece(p) : !IronManArmor.wearingAnyIronMan(p);
+		// v0.18.11 (user): the V2 as well; never one Hulkbuster inside the other
+		boolean free = p != null && (outer() ? !com.projecthero.mod.ironman.HulkbusterInnerSuit.wearingOuter(p) : !IronManArmor.wearingAnyIronMan(p));
 		return p != null && p.isAlive() && p.level() == level() && TonyStark.hasPower(p) && !broken()
 				&& free && !IronManSuitUpManager.inTransition(p);
 	}
@@ -2539,7 +2556,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void tickRescue(ServerLevel level, ServerPlayer owner) {
-		if (owner == null || !canWrap(owner) || phaseTicks > RESCUE_TIMEOUT) {
+		if (owner == null || !canRescue(owner) || phaseTicks > RESCUE_TIMEOUT) {
 			setOpen(false);
 			flying = false;
 			setPhase(PHASE_IDLE);
@@ -2691,7 +2708,7 @@ public class IronManSentryEntity extends Entity {
 	}
 
 	private void tickFlyOn(ServerLevel level, ServerPlayer owner) {
-		if (owner == null || !canWrap(owner)) { // gone, dead, in another suit: it comes down where it is
+		if (owner == null || !canRescue(owner)) { // gone, dead, in another suit: it comes down where it is
 			letOn(owner, ownerId);
 			setPhase(calledIn ? PHASE_ARRIVE : PHASE_IDLE);
 			return;
@@ -2758,7 +2775,7 @@ public class IronManSentryEntity extends Entity {
 	 */
 	private void tickCatch(ServerLevel level, ServerPlayer owner) {
 		boolean closing = stepKind() == STEP_CATCH;
-		if (owner == null || !canWrap(owner)) {
+		if (owner == null || !canRescue(owner)) {
 			endCatch(owner);
 			return;
 		}
@@ -3875,7 +3892,7 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (calledIn && !canWrap(owner)) {
+		if (calledIn && !canRescue(owner)) {
 			calledIn = false; // v0.18.11: they put another suit on -- it lands and stands as a sentry
 			setOpen(false);
 		}
@@ -5091,7 +5108,7 @@ public class IronManSentryEntity extends Entity {
 		climbedIn = false;
 		STEPPING.remove(owner.getUUID());
 		setStepper(null, STEP_NONE);
-		if (hulkbuster()) {
+		if (outer()) {
 			com.projecthero.mod.ironman.HulkbusterInnerSuit.stash(owner); // v0.16.7 (user): whatever they wear goes on underneath
 		}
 		ItemStack[] pieces = takeAll(true);
