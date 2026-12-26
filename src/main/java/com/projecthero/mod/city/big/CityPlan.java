@@ -53,6 +53,10 @@ public final class CityPlan {
 	int layout = LAYOUT;
 
 	// worked out from the above, never saved
+	volatile java.util.concurrent.CompletableFuture<StreetNet> streets;
+	/** The last count of the villagers in the loaded part, and when that was. */
+	volatile int counted;
+	volatile long countedAt = Long.MIN_VALUE;
 	private java.util.BitSet wet;
 	private byte[] surface;
 	private short[] lotAt;
@@ -246,6 +250,46 @@ public final class CityPlan {
 	public Road roadAt(int u, int v) {
 		int c = cell(u, v);
 		return c < 0 || roadAt[c] < 0 ? null : roads.get(roadAt[c]);
+	}
+
+	/** How many villagers a City of the usual size starts out with (set from the config). */
+	static volatile int people = 250;
+	private int[] quota;
+
+	/** How many of the City's villagers start out in this building. */
+	synchronized int villagers(int lot) {
+		if (quota == null) {
+			double[] share = new double[lots.size()];
+			double all = 0;
+			for (int i = 0; i < share.length; i++) {
+				share[i] = share(lots.get(i));
+				all += share[i];
+			}
+			double target = people * (size / 600.0) * (size / 600.0);
+			quota = new int[share.length];
+			double run = 0;
+			for (int i = 0; i < share.length; i++) { // running total, so that rounding never loses anyone
+				int before = (int) Math.floor(run + 0.5);
+				run += share[i] / Math.max(1, all) * target;
+				quota[i] = (int) Math.floor(run + 0.5) - before;
+			}
+		}
+		return lot < 0 || lot >= quota.length ? 0 : quota[lot];
+	}
+
+	private static double share(Lot l) {
+		String t = l.type();
+		if (t.startsWith("park") || t.startsWith("old/statue")) {
+			return 0;
+		}
+		return switch (t) {
+			case "plaza", "playground", "garden", "yard", "crops", "orchard", "pasture", "container_yard", "gas_station", "metro_station" -> 0;
+			case "midrise", "skyscraper" -> 5;
+			case "city_hall", "grand_hotel" -> 3;
+			case "house", "farmhouse", "villa", "university", "police_hq", "lab_tower" -> 2;
+			case "shop" -> 1.5;
+			default -> 1;
+		};
 	}
 
 	/** True where the plan keeps open water: a river, a lake's arm. Ponds inside the City are filled in. */

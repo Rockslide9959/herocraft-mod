@@ -3,7 +3,7 @@
     { "structure": "projecthero:city", "weight": 1 }
   ],
   "placement": {
-    "type": "minecraft:random_spread",
+    "type": "projecthero:old_city",
     "salt": 1621016024,
     "spacing": 160,
     "separation": 100,

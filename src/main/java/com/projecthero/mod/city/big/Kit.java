@@ -229,6 +229,20 @@ public class Kit {
 
 	// ---------------------------------------------------------------- marks
 
+	List<Model.Spot> marks(Model.Mark m) {
+		List<Model.Spot> out = new ArrayList<>();
+		for (Model.Spot s : spots) {
+			if (s.mark() == m) {
+				out.add(s);
+			}
+		}
+		return out;
+	}
+
+	void unmark(Model.Spot s) {
+		spots.remove(s);
+	}
+
 	public void mark(Model.Mark m, int x, int y, int z) {
 		mark(m, x, y, z, 0, 0, 0);
 	}
@@ -243,7 +257,12 @@ public class Kit {
 
 	// ---------------------------------------------------------------- done
 
+	/** The last touches before the model is made. */
+	void finish() {
+	}
+
 	public Model build() {
+		finish();
 		int top = below + above;
 		int layer = w * d;
 		boolean empty = true;

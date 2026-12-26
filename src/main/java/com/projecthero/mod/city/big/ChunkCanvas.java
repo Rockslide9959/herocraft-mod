@@ -26,7 +26,12 @@ public final class ChunkCanvas {
 	public final int v0;
 	public final int minY;
 	public final int height;
+	/** What a cell is to the repair system. */
+	static final byte GROUND = 0, ROAD = 1, BUILDING = 2;
 	final BlockState[] cells;
+	final byte[] kinds;
+	/** The kind of whatever is drawn from here on. */
+	byte pen = GROUND;
 	/** Per column: everything above this height (world y) that the City doesn't draw on is cleared; MAX_VALUE for "nothing". */
 	final int[] clearAbove = new int[256];
 	final List<WorldSpot> spots = new ArrayList<>();
@@ -41,6 +46,7 @@ public final class ChunkCanvas {
 		this.minY = minY;
 		this.height = height;
 		this.cells = new BlockState[256 * height];
+		this.kinds = new byte[256 * height];
 		java.util.Arrays.fill(clearAbove, Integer.MAX_VALUE);
 	}
 
@@ -63,6 +69,7 @@ public final class ChunkCanvas {
 		int i = idx(u, y, v);
 		if (i >= 0) {
 			cells[i] = s;
+			kinds[i] = pen;
 			if (!data.isEmpty()) {
 				data.remove(i);
 			}
@@ -142,7 +149,16 @@ public final class ChunkCanvas {
 				}
 			}
 		}
+		int people = m.spots(Model.Mark.VILLAGER).size();
+		int quota = people == 0 ? 0 : Math.min(people, plan.villagers(lotIndex));
+		int k = 0;
 		for (Model.Spot s : m.spots) {
+			if (s.mark() == Model.Mark.VILLAGER) { // so many of them, spread over the building
+				k++;
+				if (k * quota / people == (k - 1) * quota / people) {
+					continue;
+				}
+			}
 			spot(s.mark(), l.toU(s.x(), s.z()), l.level() + s.y(), l.toV(s.x(), s.z()), lotIndex);
 		}
 	}

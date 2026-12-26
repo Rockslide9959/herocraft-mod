@@ -1,22 +1,57 @@
 package com.projecthero.mod.city.big;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-
-/** Draws every new building of the big City. */
+/** Draws every new building of the big City: hands each lot to the class that knows its kind. */
 final class Architect {
 	private Architect() {
 	}
 
 	static Model build(Lot l) {
-		int h = l.floors() * 5 + 6;
-		Kit k = new Kit(l.w(), l.d(), 1, h, new Rng(l.seed()));
-		Block[] c = {Blocks.WHITE_WOOL, Blocks.LIGHT_GRAY_WOOL, Blocks.ORANGE_WOOL, Blocks.CYAN_WOOL, Blocks.BRICKS, Blocks.YELLOW_WOOL};
-		if (l.w() > 4 && l.d() > 4 && l.floors() > 1) {
-			k.fill(1, 0, 1, l.w() - 2, l.floors() * 5, l.d() - 2, c[Math.floorMod(l.type().hashCode(), c.length)]);
-		} else {
-			k.fill(0, 0, 0, l.w() - 1, 0, l.d() - 1, c[Math.floorMod(l.type().hashCode(), c.length)]);
-		}
-		return k.build();
+		return switch (l.type()) {
+			case "skyscraper" -> Towers.skyscraper(l);
+			case "midrise" -> Towers.midrise(l);
+			case "grand_hotel" -> Towers.hotel(l);
+			case "lab_tower" -> Towers.labTower(l);
+			case "lab" -> Towers.lab(l);
+			case "shop" -> Homes.shop(l);
+			case "oldhouse" -> Homes.oldhouse(l);
+			case "rowhouse" -> Homes.rowhouse(l);
+			case "house", "farmhouse" -> Homes.house(l);
+			case "villa" -> Homes.villa(l);
+			case "city_hall" -> Civic.cityHall(l);
+			case "police_hq" -> Civic.policeHq(l);
+			case "courthouse" -> Civic.courthouse(l);
+			case "university" -> Civic.university(l);
+			case "library" -> Civic.library(l);
+			case "museum" -> Civic.museum(l);
+			case "church" -> Civic.church(l);
+			case "town_inn" -> Civic.townInn(l);
+			case "theatre" -> Civic.theatre(l);
+			case "supermarket" -> Civic.supermarket(l);
+			case "school" -> Civic.school(l);
+			case "observatory" -> Civic.observatory(l);
+			case "power_plant" -> Works.powerPlant(l);
+			case "warehouse" -> Works.warehouse(l);
+			case "factory" -> Works.factory(l);
+			case "container_yard" -> Works.containerYard(l);
+			case "parking_garage" -> Works.parking(l);
+			case "gas_station" -> Works.gasStation(l);
+			case "gym" -> Works.gym(l);
+			case "diner" -> Works.diner(l);
+			case "plaza" -> Greens.plaza(l);
+			case "playground" -> Greens.playground(l);
+			case "garden" -> Greens.garden(l);
+			case "park_pond" -> Greens.parkPond(l);
+			case "park_sports" -> Greens.parkSports(l);
+			case "park_gardens" -> Greens.parkGardens(l);
+			case "park_stage" -> Greens.parkStage(l);
+			case "park_woods" -> Greens.parkWoods(l);
+			case "crops" -> Greens.crops(l);
+			case "orchard" -> Greens.orchard(l);
+			case "pasture" -> Greens.pasture(l);
+			case "barn" -> Greens.barn(l);
+			case "windmill" -> Greens.windmill(l);
+			case "metro_station" -> Greens.metro(l);
+			default -> Greens.yard(l);
+		};
 	}
 }

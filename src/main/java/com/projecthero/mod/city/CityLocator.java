@@ -92,6 +92,11 @@ public final class CityLocator {
 		});
 	}
 
+	/** v0.18.11: a chunk that was already loaded has just become part of a City ({@code /place}). */
+	public static void chunkJoined(ServerLevel level, ChunkPos chunk) {
+		chunks(level).add(chunk.toLong());
+	}
+
 	/** The {@code projecthero:city} structure, or null if this world has none (City part A not present). */
 	public static Structure structure(ServerLevel level) {
 		return level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(CITY_KEY);

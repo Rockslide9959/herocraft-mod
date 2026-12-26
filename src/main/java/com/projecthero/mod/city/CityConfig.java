@@ -22,6 +22,19 @@ public final class CityConfig {
 	public Firefighter firefighter = new Firefighter();
 	public Bank bank = new Bank();
 	public Bulletin bulletin = new Bulletin();
+	public BigCity bigCity = new BigCity();
+
+	/** v0.18.11 City v2: the 600 x 600 City. Changes only touch land nobody has explored yet. */
+	public static final class BigCity {
+		/** Big Cities in unexplored land. Off: v0.16.2's 240-block City, as before. */
+		public boolean enabled = true;
+		/** Blocks along one side, fields included (300-1200). Bigger means more districts. */
+		public int sizeBlocks = 600;
+		/** The map is split into squares this wide, with at most one City in each (about two in three have one). */
+		public int spacingBlocks = 3200;
+		/** How many villagers a new City starts out with (at 600 blocks; a smaller or larger one has its share). */
+		public int villagers = 250;
+	}
 
 	/** The self-repairing city (damage tracking, Repair Worker trips). */
 	public static final class Repair {

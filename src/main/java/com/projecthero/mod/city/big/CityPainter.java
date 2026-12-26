@@ -48,6 +48,7 @@ public final class CityPainter {
 				}
 			}
 		}
+		c.pen = ChunkCanvas.BUILDING;
 		Underground.paint(plan, c);
 		CityProps.paint(plan, c);
 		int[] near = plan.lotsNear(chunkX, chunkZ);
@@ -60,6 +61,7 @@ public final class CityPainter {
 	}
 
 	private static void column(CityPlan plan, ChunkCanvas c, int u, int v, int col, int natural) {
+		c.pen = ChunkCanvas.GROUND;
 		byte s = plan.surfaceAt(u, v);
 		double ground = plan.groundAt(u, v);
 		double wild = plan.wildness(u, v);
@@ -138,6 +140,7 @@ public final class CityPainter {
 		if (top.is(Blocks.DIRT_PATH) && wet) {
 			top = Blocks.SPRUCE_PLANKS.defaultBlockState();
 		}
+		c.pen = s == CityPlan.GREEN || s == CityPlan.BANDS ? ChunkCanvas.GROUND : ChunkCanvas.ROAD;
 		c.set(u, g, v, top);
 		if (half && step != null) {
 			c.set(u, g + 1, v, step.defaultBlockState());
@@ -193,6 +196,7 @@ public final class CityPainter {
 
 	/** A street over water: a deck, a beam under it, piers every 12 blocks and a railing on both sides. */
 	private static void bridge(ChunkCanvas c, Road r, int u, int v, int g, int bed) {
+		c.pen = ChunkCanvas.ROAD;
 		int along = r.alongX() ? u : v;
 		int side = (r.alongX() ? v : u) - r.c();
 		boolean big = r.kind() == Road.Kind.AVENUE || r.kind() == Road.Kind.STREET;
@@ -245,7 +249,7 @@ public final class CityPainter {
 		boolean road = s == CityPlan.COUNTRY;
 		if (road && top <= Terrain.SEA) {
 			// a plank causeway where the road meets water
-			int deck = Terrain.SEA + 1;
+			int deck = Math.max(Terrain.SEA + 1, (int) Math.floor(ground * (1 - wild) + (Terrain.SEA + 1) * wild + 0.5));
 			c.set(u, deck, v, Blocks.SPRUCE_PLANKS);
 			c.clearAbove[col] = deck;
 			return;
@@ -253,6 +257,7 @@ public final class CityPainter {
 		c.fill(u, top - 8, v, u, top - 4, v, STONE);
 		c.fill(u, top - 3, v, u, top - 1, v, DIRT);
 		boolean under = top < Terrain.SEA;
+		c.pen = road ? ChunkCanvas.ROAD : ChunkCanvas.GROUND;
 		c.set(u, top, v, road ? mix(u, v, 1, Blocks.DIRT_PATH, Blocks.DIRT_PATH, Blocks.COARSE_DIRT, Blocks.GRAVEL) : under ? mix(u, v, 3, Blocks.GRAVEL, Blocks.SAND, Blocks.DIRT) : GRASS);
 		if (under) {
 			c.fill(u, top + 1, v, u, Terrain.SEA, v, WATER);
