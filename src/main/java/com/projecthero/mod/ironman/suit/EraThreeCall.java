@@ -106,6 +106,12 @@ public final class EraThreeCall {
 		return TRIPS.containsKey(p.getUUID());
 	}
 
+	/** v0.18.11: is that one being fetched from land that is still loading? */
+	public static boolean onItsWay(ServerPlayer p, UUID sentry) {
+		Trip t = TRIPS.get(p.getUUID());
+		return t != null && t.sentry().equals(sentry);
+	}
+
 	// ------------------------------------------------------------------ the key
 
 	/** C with no Iron Man armour on (never sneaking). True when the call took the key. */
@@ -266,7 +272,7 @@ public final class EraThreeCall {
 	private static List<Parked> parked(ServerPlayer p) {
 		List<IronManSentryEntity> loaded = new ArrayList<>(p.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
 				s -> s.isOwner(p) && !s.isRemoved() && s.pieceCount() > 0 // (somebody has it: any suit)
-						&& (comes(p, s.suitId()) && s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || SentryLend.fetchable(s))));
+						&& (comes(p, s.suitId()) && (s.phase() == IronManSentryEntity.PHASE_IDLE && !s.busy() || s.homebound()) || SentryLend.fetchable(s))));
 		loaded.sort(Comparator.comparingInt(s -> s.tickCount));
 		List<Parked> out = new ArrayList<>();
 		for (IronManSentryEntity s : loaded) {
@@ -277,6 +283,9 @@ public final class EraThreeCall {
 			since.put(e.sentry(), e.since());
 			if (comes(p, e.suitId()) && e.dimension() == p.level().dimension() && p.serverLevel().getEntity(e.sentry()) == null) {
 				out.add(new Parked(null, e.sentry(), e.suitId(), e.pos(), Math.sqrt(e.pos().distSqr(p.blockPosition()))));
+			}
+			if (e.dock().isPresent()) {
+				since.put(e.sentry(), -1L); // v0.18.11: sent home: it turns round when picked, but any other comes first
 			}
 		}
 		// (not on record yet: only just parked; two of the same tick stay as sorted above, the one that has stood longer last)
@@ -471,7 +480,7 @@ public final class EraThreeCall {
 				return;
 			}
 			String why = refusal(s, t.distance());
-			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE) {
+			if (why != null || s.phase() != IronManSentryEntity.PHASE_IDLE && !s.homebound()) {
 				TRIPS.remove(p.getUUID());
 				sayRefusal(p, why == null ? "lost" : why, t.suitId(), t.distance());
 			} else if (heavy(t.suitId())) {

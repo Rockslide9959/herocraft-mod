@@ -720,6 +720,10 @@ public final class IronManSuitCall {
 			sendBack(player, suitId); // v0.14.27: carried pieces home to a platform
 			return;
 		}
+		if (source == IronManSuitListPayload.SOURCE_SEND_HOME) {
+			com.projecthero.mod.ironman.entity.SentrySendHome.send(player, suitId); // v0.18.11 (user): right-click on a suit in Sentry Mode
+			return;
+		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {
 			if (!(com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && MicroRepeaterCall.callable(suitId))) {
 				EraThreeCall.callSuit(player, suitId); // v0.18.11: picked off the hold-H list

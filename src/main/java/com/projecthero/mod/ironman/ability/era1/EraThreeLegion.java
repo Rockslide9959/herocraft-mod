@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
 import com.projecthero.mod.beamclash.BeamClash;
@@ -110,6 +111,9 @@ public final class EraThreeLegion {
 	}
 
 	static void init() {
+		// v0.18.11: they leave: suits off a platform set off for it at once, while the land they stand in is still loaded
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> release(handler.getPlayer(), handler.getPlayer().serverLevel()));
+		net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((p, from, to) -> release(p, from));
 		EraOneMk3Moves.tap(BLOW_ID, (p, suit, m) -> blow(p));
 		EraOneMk3Moves.tap(PARTY_ID, (p, suit, m) -> houseParty(p));
 		EraOneMk3Moves.tap(DASH_ID, (p, suit, m) -> dash(p));
@@ -123,6 +127,16 @@ public final class EraThreeLegion {
 
 	private static void noTarget(ServerPlayer p) {
 		p.displayClientMessage(Component.translatable("message.projecthero.ironman.comic.no_target"), true);
+	}
+
+	/** {@code p} is gone from {@code level}: their orders there are over. Public for the gametests. */
+	public static void release(ServerPlayer p, ServerLevel level) {
+		LegionCalls.forget(p.getUUID());
+		for (IronManSentryEntity s : level.getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
+				e -> !e.isRemoved() && e.fromDock() != null && e.isOwner(p))) {
+			s.setCommand(null);
+			s.goBackToRack(level, null);
+		}
 	}
 
 	private static boolean leading(ServerPlayer p) {
@@ -139,6 +153,11 @@ public final class EraThreeLegion {
 			out.add(s);
 		}
 		return out;
+	}
+
+	/** May this suit join a squad at all? */
+	static boolean mayJoin(String suitId) {
+		return JOINS.contains(suitId);
 	}
 
 	/** Could this suit take orders right now? */
@@ -365,23 +384,57 @@ public final class EraThreeLegion {
 
 	// ================================================================== C: Order
 
-	private static boolean order(ServerPlayer p) {
-		List<IronManSentryEntity> squad = squad(p, p.getUUID(), p.position());
-		if (squad.isEmpty()) {
+	/** The squad gets the order, those still on their racks too, and (v0.18.11, user) racked suits fill it up to three. False when there is nobody. */
+	private static boolean send(ServerPlayer p, List<IronManSentryEntity> squad, IntFunction<Command> order, String key, Object... args) {
+		boolean[] used = new boolean[SQUAD];
+		for (IronManSentryEntity s : squad) {
+			Command c = s.command();
+			int slot = c != null && c.by().equals(p.getUUID()) && c.slot() < SQUAD && !used[c.slot()] ? c.slot() : 0;
+			while (slot < SQUAD - 1 && used[slot]) {
+				slot++;
+			}
+			used[slot] = true;
+			s.setCommand(order.apply(slot));
+		}
+		LegionCalls.retask(p, order);
+		int waiting = LegionCalls.waiting(p), coming = waiting + LegionCalls.fill(p, SQUAD - squad.size() - waiting, order);
+		if (squad.isEmpty() && coming == 0) {
 			say(p, ChatFormatting.GOLD, "no_suits");
 			return false;
 		}
+		Object[] all = new Object[args.length + 1];
+		all[0] = squad.size() + coming;
+		System.arraycopy(args, 0, all, 1, args.length);
+		net.minecraft.network.chat.MutableComponent line = Component.translatable("message.projecthero.ironman.e3mk15." + key, all);
+		if (coming > 0) {
+			line.append(" ").append(Component.translatable("message.projecthero.ironman.e3mk15.called", coming));
+		}
+		p.displayClientMessage(line.withStyle(ChatFormatting.AQUA), true);
+		return true;
+	}
+
+	private static boolean order(ServerPlayer p) {
+		List<IronManSentryEntity> squad = squad(p, p.getUUID(), p.position());
 		LivingEntity t = EraOneMk34Access.target(p, ORDER_RANGE);
 		if (t != null && HeroTargets.canHarm(p, t)) {
-			attack(p, p.getUUID(), p.position(), t, false);
-			EraThreeMarks.show(p, List.of(t), 80, false);
-			say(p, ChatFormatting.AQUA, "attack", squad.size(), t.getDisplayName());
-		} else if (p.getXRot() <= ORDER_UP_PITCH) {
-			boolean together = squad.stream().allMatch(s -> s.command() != null && s.command().kind() == Kind.REGROUP);
-			for (int i = 0; i < squad.size(); i++) {
-				squad.get(i).setCommand(together ? null : new Command(Kind.REGROUP, p.getUUID(), null, null, i, 0L, null));
+			UUID id = t.getUUID();
+			if (!send(p, squad, i -> new Command(Kind.ATTACK, p.getUUID(), id, null, i, 0L, null), "attack", t.getDisplayName())) {
+				return false;
 			}
-			say(p, ChatFormatting.AQUA, together ? "stand_down" : "regroup", squad.size());
+			EraThreeMarks.show(p, List.of(t), 80, false);
+		} else if (p.getXRot() <= ORDER_UP_PITCH) {
+			boolean together = (!squad.isEmpty() || LegionCalls.waiting(p) > 0)
+					&& squad.stream().allMatch(s -> s.command() != null && s.command().by().equals(p.getUUID()) && s.command().kind() == Kind.REGROUP);
+			if (together) {
+				int n = squad.size() + LegionCalls.waiting(p);
+				LegionCalls.retask(p, null);
+				for (IronManSentryEntity s : squad) {
+					s.setCommand(null);
+				}
+				say(p, ChatFormatting.AQUA, "stand_down", n);
+			} else if (!send(p, squad, i -> new Command(Kind.REGROUP, p.getUUID(), null, null, i, 0L, null), "regroup")) {
+				return false;
+			}
 		} else {
 			Vec3 eye = p.getEyePosition();
 			BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(p.getLookAngle().scale(ORDER_RANGE)), ClipContext.Block.COLLIDER,
@@ -391,15 +444,17 @@ public final class EraThreeLegion {
 				return false;
 			}
 			Vec3 at = hit.getLocation().add(Vec3.atLowerCornerOf(hit.getDirection().getNormal()).scale(0.4));
-			for (int i = 0; i < squad.size(); i++) {
-				Vec3 spot = EraOneMk34Access.groundAt(p, line(p, p.position(), at, i).add(0, 0.5, 0));
+			Vec3 from = p.position();
+			if (!send(p, squad, i -> {
+				Vec3 spot = EraOneMk34Access.groundAt(p, line(p, from, at, i).add(0, 0.5, 0));
 				if (Math.abs(spot.y - at.y) > 4) {
 					spot = EraOneMk34Access.groundAt(p, at); // off a ledge or into a wall: all on the spot itself
 				}
-				squad.get(i).setCommand(new Command(Kind.HOLD, p.getUUID(), null, spot, i, 0L, null));
 				EraOneMk34Access.ring(p.serverLevel(), spot.add(0, 0.1, 0), 0.7, ParticleTypes.END_ROD, 14);
+				return new Command(Kind.HOLD, p.getUUID(), null, spot, i, 0L, null);
+			}, "hold")) {
+				return false;
 			}
-			say(p, ChatFormatting.AQUA, "hold", squad.size());
 		}
 		EraOneMk34Access.pose(p, IronManAbilityFx.MK5_SCAN, IronManAbilityFx.MK5_SCAN_TICKS);
 		p.playNotifySound(IronManSounds.SCAN_CHIRP, net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.0f);
@@ -415,10 +470,22 @@ public final class EraThreeLegion {
 	}
 
 	private static void tickPlayer(ServerPlayer p) {
-		if (p.tickCount % 10 != 0 || !EraThreeCommon.wearing(p, SUIT)) {
+		if (!EraThreeCommon.wearing(p, SUIT) || !leading(p)) {
+			LegionCalls.forget(p.getUUID());
+			if (p.tickCount % 10 == 0) {
+				LegionCalls.roster(p, List.of());
+			}
+			if (!EraThreeCommon.wearing(p, SUIT)) {
+				return;
+			}
+		}
+		LegionCalls.tick(p);
+		if (p.tickCount % 10 != 0) {
 			return;
 		}
-		int n = commanded(p, p.getUUID()).size();
+		List<IronManSentryEntity> led = commanded(p, p.getUUID());
+		LegionCalls.roster(p, led);
+		int n = led.size();
 		EraThreeCommon.flag(p, SUIT, 6, n > 0 ? (long) n : null);
 		if (n > 0 && p.tickCount % 20 == 0) {
 			IronManEraOne.payAmount(p, IronManSuits.byId(SUIT), COMMAND_COST * n);

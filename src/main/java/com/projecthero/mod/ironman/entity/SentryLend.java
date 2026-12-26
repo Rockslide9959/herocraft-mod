@@ -68,6 +68,7 @@ public final class SentryLend {
 			PetBoost.tick();
 			PetGuard.tick(server.overworld().getGameTime());
 			SentrySend.tick(server);
+			SentrySendHome.tick(server);
 			for (IronManSentryEntity s : LENT.values()) {
 				keepUp(s);
 				s.petLook();
@@ -92,6 +93,7 @@ public final class SentryLend {
 		DRIFTING.clear();
 		LentParts.clearSessionState();
 		SentrySend.clearSessionState();
+		SentrySendHome.clearSessionState();
 		PetBoost.clearSessionState();
 		PetGuard.clearSessionState();
 		LentRepulsor.clearSessionState();
