@@ -284,9 +284,14 @@ final class Mime {
 			return point(i < 5 ? ra : la, i < 5 ? -1 : 1, RingFlight.SLOT[i % 5], 0);
 		}
 
-		/** Beside that arm at that ring, in pixels from the arm's middle. */
-		Vec3 onArm(int i, double x, double z) {
-			return point(i < 5 ? ra : la, (i < 5 ? -1 : 1) + x, RingFlight.SLOT[i % 5], z);
+		/** In the middle of an arm (or past its hand), {@code y} pixels down from the shoulder. */
+		Vec3 along(boolean right, double y) {
+			return along(right, y, 0, 0);
+		}
+
+		/** Beside that. */
+		Vec3 along(boolean right, double y, double x, double z) {
+			return point(right ? ra : la, (right ? -1 : 1) + x, y, z);
 		}
 
 		/** The arm's own space (pixels) from where he stands. */
