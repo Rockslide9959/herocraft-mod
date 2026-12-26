@@ -36,8 +36,8 @@ public final class MaxSteelSuitArmor {
 	public static void equip(ServerPlayer player) {
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack current = player.getItemBySlot(slot);
-			if (current.getItem() instanceof MaxSteelArmorItem) {
-				continue; // already wearing this piece
+			if (current.getItem() instanceof MaxSteelArmorItem || com.projecthero.mod.space.suit.SpaceSuit.isPiece(current)) {
+				continue; // already wearing this piece (v0.18.11: a worn Space Suit piece stays)
 			}
 			if (!current.isEmpty()) {
 				ItemStack displaced = current.copy();

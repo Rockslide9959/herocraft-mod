@@ -71,7 +71,7 @@ public final class OmnitrixBody {
 		boolean any = false;
 		for (int i = 0; i < ARMOUR.length; i++) {
 			net.minecraft.world.item.ItemStack worn = p.getItemBySlot(ARMOUR[i]);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			p.setItemSlot(ARMOUR[i], net.minecraft.world.item.ItemStack.EMPTY);
@@ -116,7 +116,7 @@ public final class OmnitrixBody {
 	public static void keepArmourOff(ServerPlayer p) {
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR) {
 			net.minecraft.world.item.ItemStack worn = p.getItemBySlot(slot);
-			if (!worn.isEmpty()) {
+			if (!worn.isEmpty() && !com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) {
 				p.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
 				give(p, worn.copy());
 			}

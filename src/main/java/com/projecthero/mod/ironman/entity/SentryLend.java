@@ -1,6 +1,5 @@
 package com.projecthero.mod.ironman.entity;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -25,21 +24,18 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11: sneak + right-click a squad mate, or your own tamed wolf, with an empty hand while one of your suits stands in Sentry Mode
- * near by, and it goes to them. A squad mate is in it until it is called back, broken, or they step out; they can fly it at its cruise
+ * v0.18.11: Shift + hold H, or sneak + right-click a squad mate or your own tamed wolf with an empty hand, and the suit you wear, or else
+ * your closest one in Sentry Mode, goes to them ({@link SentrySend}). A squad mate is in it until it is called back, broken, or they step out; they can fly it at its cruise
  * speed ({@link LentFlight}) and nothing else. On a dog ({@link SentryPet}) it becomes its armour, and shoots. The four stacks never leave
  * the sentry entity ({@link IronManSentryEntity#PHASE_LEND}), whatever happens to anybody; what the wearer has on stays on underneath.
  */
 public final class SentryLend {
-	/** How far from the friend a suit can stand and still be sent. */
-	public static final double RANGE = 48.0;
 	/** The friend holds sneak this long, on the ground, to be let out. */
 	public static final int LEAVE_TICKS = 20;
 	/** It gives up on somebody it cannot get to (flying, falling, walled in) after this long. */
@@ -61,15 +57,17 @@ public final class SentryLend {
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			// one click arrives twice, first with the point it hit: only the second counts, or the suit would be called straight back
 			if (hit != null || world.isClientSide || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer owner)
+					|| entity instanceof net.minecraft.world.entity.animal.horse.AbstractHorse // (that click is its inventory; Shift + hold H sends it one)
 					|| !owner.isShiftKeyDown() || !owner.getMainHandItem().isEmpty()) {
 				return InteractionResult.PASS;
 			}
 			boolean ours = entity instanceof ServerPlayer friend ? use(owner, friend)
-					: entity instanceof TamableAnimal pet && SentryPet.kind(pet) && useOnPet(owner, pet);
+					: entity instanceof LivingEntity pet && SentryPet.kind(pet) && useOnPet(owner, pet);
 			return ours ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			LentParts.tickAll();
+			SentrySend.tick(server);
 			for (IronManSentryEntity s : LENT.values()) {
 				keepUp(s);
 				s.petLook();
@@ -93,6 +91,7 @@ public final class SentryLend {
 		LENT.clear();
 		DRIFTING.clear();
 		LentParts.clearSessionState();
+		SentrySend.clearSessionState();
 	}
 
 	/** Its wearer teleported: the suit goes after them, and its chunk stays loaded until it can. */
@@ -239,23 +238,26 @@ public final class SentryLend {
 			}
 			return false;
 		}
-		IronManSentryEntity best = nearest(owner, friend);
-		if (best == null) {
-			return false; // no suit of theirs near by: not our click
+		return click(owner, friend);
+	}
+
+	/** The short way of Shift + hold H, by its rules; only ours to answer while there is a suit that could go. */
+	private static boolean click(ServerPlayer owner, LivingEntity to) {
+		if (!IronManArmor.wearingAnyIronMan(owner) ? !SentrySend.any(owner) : !SentrySend.kind(IronManArmor.wornSuitId(owner))) {
+			return false;
 		}
-		if (!fits(friend)) {
-			say(owner, ChatFormatting.RED, "cant_wear", friend.getDisplayName());
-			return true;
-		}
-		best.lendTo(friend);
-		say(owner, ChatFormatting.GOLD, "sent", name(best), friend.getDisplayName());
-		say(friend, ChatFormatting.GOLD, "coming", owner.getDisplayName(), name(best));
+		SentrySend.send(owner, to);
 		return true;
 	}
 
+	/** Is this animal {@code owner}'s own? */
+	static boolean mine(ServerPlayer owner, LivingEntity pet) {
+		return PetBody.mine(owner, pet);
+	}
+
 	/** Sneak + right-click on a pet (public for the gametests). True when it was ours to answer: then it doesn't sit down or get up. */
-	public static boolean useOnPet(ServerPlayer owner, TamableAnimal pet) {
-		if (!TonyStark.hasPower(owner) || !pet.isTame() || !owner.getUUID().equals(pet.getOwnerUUID())) {
+	public static boolean useOnPet(ServerPlayer owner, LivingEntity pet) {
+		if (!TonyStark.hasPower(owner)) {
 			return false;
 		}
 		IronManSentryEntity already = sentTo(pet);
@@ -266,23 +268,7 @@ public final class SentryLend {
 			already.callBack();
 			return true;
 		}
-		IronManSentryEntity best = nearest(owner, pet);
-		if (best == null) {
-			return false;
-		}
-		if (!SentryPet.fits(pet)) {
-			say(owner, ChatFormatting.RED, "pet_small", pet.getDisplayName());
-			return true;
-		}
-		best.lendToPet(pet);
-		say(owner, ChatFormatting.GOLD, "sent", name(best), pet.getDisplayName());
-		return true;
-	}
-
-	private static IronManSentryEntity nearest(ServerPlayer owner, Entity to) {
-		List<? extends IronManSentryEntity> near = owner.serverLevel().getEntities(EntityTypeTest.forClass(IronManSentryEntity.class),
-				e -> !e.isRemoved() && e.isOwner(owner) && e.distanceTo(to) <= RANGE && e.canLend());
-		return near.stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(to))).orElse(null);
+		return mine(owner, pet) && click(owner, pet);
 	}
 
 	/** Can a suit close round {@code p} at all: their own size, on foot, not in another Iron Man suit? */

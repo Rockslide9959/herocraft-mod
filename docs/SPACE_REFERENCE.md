@@ -317,9 +317,10 @@ route. They go away beyond 128 blocks when nobody within 160 faces them. Dust st
 
 ### The gear (the section 5 leftovers)
 
-**v0.18.8:** the Space Suit (helmet, chestpiece, leggings, boots), Star Alloy and Crimsonite armour are for players without powers
-(`armor/PowerlessArmour`). A powered player who can't breathe in space (not on the `SpaceLifeSupport` immune list) gets their own
-20 s breath, Oxygen Tank emergency breaths (right-click), rocket / Zord cabins and Moon village Air Veils. `SpaceOxygen` and
+**v0.18.8:** Star Alloy and Crimsonite armour are for players without powers (`armor/PowerlessArmour`). **v0.18.11 (user):** the Space
+Suit is for everyone, also transformed (see its section). Without it, a powered player who can't breathe in space (not on the
+`SpaceLifeSupport` immune list) gets their own 20 s breath, Oxygen Tank emergency breaths (right-click), rocket / Zord cabins and Moon
+village Air Veils. `SpaceOxygen` and
 `SpaceSuit.tick` read the slots every tick, so a suit coming off mid-space is just "no suit" next tick.
 
 | Item | Recipe | Use |
@@ -424,12 +425,18 @@ back to if they log out inside.
 
 ## The Space Suit and the Oxygen Filler (v0.18.2)
 
-For players without powers. Code: `space/suit`, `space/filler`, `client/space/suit`. The numbers are constants in `SpaceSuit` and
+For everyone, with or without a power (v0.18.11). Code: `space/suit`, `space/filler`, `client/space/suit`. The numbers are constants in `SpaceSuit` and
 `OxygenFillerBlockEntity`.
 
 - **The suit**: the Space Helmet plus `space_suit_chestplate`, `_leggings`, `_boots`. Armour 2/6/5/2 (iron). All four on
   (`SpaceSuit.full`): a tank lasts 12 minutes instead of 4, a 5-minute reserve comes after the tanks (back in 20 s in air), no freezing.
   The reserve and the jet fuel live on the player (`STATE`, absent = full), not on the chestpiece, so worn armour isn't resent all the time.
+- **With powers** (v0.18.11): `TransformArmourLock` lets the four pieces (`SpaceSuit.isPiece`) stay on and go on in every transformation, and
+  every power that clears the armour slots itself skips them (Hulk, All Might, Omnitrix, Shazam, Silver Surfer, Ghost Rider, Doctor Fate,
+  Power Armour; a new one must too). Max Steel, Moon Knight and All Might put their costume only on the slots left free. The ring suit,
+  the Symbiote (both breathe in space anyway) and the Potara suit still take the slots and give the pieces back. A slot that holds a power's
+  own costume refuses the suit piece. `TransformArmourLock.coversSpaceSuit`: forms with a drawn-on costume or another body, where the
+  suit works but isn't drawn (no gas puffs either). Tests: `SpaceSuitPowersGameTests`.
 - **The jets** (chestpiece): `SpaceSuitClient.fly` moves the wearer, `JetPayload` reports which jets burn, the server keeps the fuel.
   While they burn, the server resets the fall distance and takes the client's real speed. Space: 0.6 blocks a tick at most, 15 s of
   steering or 10 s of braking. Low gravity: 0.2 up at most, 5 s. Recharge after 1 s: 6 s from a tank or in air, 20 s without. Off in

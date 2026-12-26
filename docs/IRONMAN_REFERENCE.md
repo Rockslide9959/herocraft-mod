@@ -5347,6 +5347,7 @@ whole suit, to somebody or to a place (a `Marker` that is in no world), on the c
 ticks it and drops it as soon as something else moves the suit. It is used for: over to a friend or a dog, back home, Follow and Legion Command when
 the owner is more than 48 blocks off or something is in the way (no teleport any more), Defense's rescue, the way back to its post, the way to and from
 an Airstrike's line, and home to a Suit Platform.
+- **No open way:** as a called suit it opens a door or breaks a few soft blocks, with its owner's rights (`SuitFlight.by`), whoever it goes to.
 - **No way in:** it waits as near as it can get. Synced `waitingOutside()`: the panel says "Waits: no way in" and the little suit at the screen's left
   edge is amber. To a friend or dog it waits until there is a way or it is called off (H onto you, Shift + H home). To a place it gives up after 10 s
   and stands guard where it is, with a line in the action bar.
@@ -5359,16 +5360,27 @@ an Airstrike's line, and home to a Suit Platform.
 
 ### Sending a suit to a friend or to your pet (v0.18.11)
 
-`SentryLend` + `IronManSentryEntity.PHASE_LEND`. Sneak + right-click a squad mate, or a grown pet of your own, with an empty main hand while
-one of your own Sentry Mode suits stands idle, whole and powered within 48 blocks of them (no key of its own; not the Hulkbuster). There is no
-time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
+`SentrySend` (who and which suit) + `SentryLend` + `IronManSentryEntity.PHASE_LEND`. **Shift + hold H** (0.8 s, `IronManHKey.SEND_TICKS`), or sneak +
+right-click them with an empty main hand (user: "you can send them a suit as long as they are within 100 blocks of you and it calls the closest suit
+in sentry mode to you, you shift and hold H"):
+- **Who:** a squad mate or your own pet within 100 blocks of you. Nearest the crosshair (7 degrees on top of their own size, through walls); out of a
+  suit and pointing at nobody, the animal you ride, else the closest one. The server picks every tick of the hold and syncs it to the sender alone
+  (`IRON_MAN_SEND_TO`); `SendSuitMarker` draws brackets, a filling ring, the name and the distance on them, at the screen's edge when out of view.
+  Letting go early calls it off.
+- **Which suit, wearing none:** the one in Sentry Mode closest to you (idle, whole, charged; not a Hulkbuster), however far off in the same
+  dimension. One in land that isn't loaded is loaded first (`Pending`, 8 s), and the next closest goes if it turns out unfit. Sending costs no energy.
+- **Wearing one** (user: "yes, make it fly straight to them please"): that one, only to somebody at the crosshair; else the hold takes the suit off as
+  always. Whole: its back opens, it slides off you forwards, shuts and flies (`LEND_SHED`); with Micro-Repeaters it leaves you part by part. Only a
+  suit that can stand in Sentry Mode, on the ground or in water; otherwise a line says why and it stays on. It never stood anywhere, so
+  `fromWorn` puts it next to you when it is sent home.
+There is no time limit and no cooldown. The way back, for any Mark, off a friend or a dog (user: "pressing H when the friend has the armour calls the suit onto
 you, pressing shift+H returns it to sentry mode off the friend"):
 - **Tap H, no suit on** (`SentryLend.takeBack`): the one sent last comes off them and onto its owner, before any parked suit (only a suit that can
   catch a fall goes first). `recall` -> `standReady` -> `EraThreeCall.bring`, or `partsToOwner` with Micro-Repeaters. Too little charge or shut in
   (`EraThreeCall.refuses`): a line says so and it stays on them. Hold H lists it with the others.
 - **Tap Shift + H**, in another suit or not (`SentryLend.sendHome`), or the same click again: off them and back to where it stood, its mode as it was.
   If that place never loads or has been built over, it stands guard where it came off. The synced `IRON_MAN_LENT_OUT` tells the client; while it is
-  true, Shift + hold H opens the power selector out of a suit (in one it still takes it off), and a stacked Symbiote waits for the key.
+  true, a second quick tap of Shift + H opens the power selector out of a suit, and a stacked Symbiote waits for the key.
 - The panel by the crosshair corner shows both keys instead of CALL ARMOUR while a suit is out.
 - CALL ARMOUR shows only while a tap of H would bring a suit in (`IronManSuitCall.wouldCall`, worked out on the server every 10 ticks, synced as
   `IRON_MAN_H_CALLS`), with or without Micro-Repeaters: not for a carried suit, one too low on charge or one already on its way.
@@ -5569,8 +5581,9 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |
-| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | (Sneak + H = power selector) |
+| No suit on, something to call or put on | the suit parked last comes, or a carried one goes on | 0.5 s: list of parked suits | 0.8 s: send the closest suit (Sneak + tap H = power selector) |
 | No suit on, nothing to call | power selector | power selector | power selector |
+| In a suit, pointing at a squad mate or your pet within 100 blocks | | | 0.8 s: this suit flies straight to them (Mk VI, VII, VIII, IX, Era III but the Hulkbusters) |
 | On a Stark Gantry floor (no Shift) | the Gantry menu | | |
 
 **Who gets H when several things want it** (first match wins):
@@ -5583,7 +5596,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 6. Everything else as before (other heroes, the mutation's Utility 1, the power selector).
 
 With a dormant Symbiote stacked on Tony Stark the Symbiote is on **Sneak + tap H** whenever plain H is Iron Man's: in a suit Sneak + hold H still
-takes it off, with no suit on Sneak + hold H opens the power selector.
+takes it off or sends it, with no suit on Sneak + hold H sends one and a second quick Sneak + tap opens the power selector.
 
 * **Server** `ability/IronManHKey` (every rule): the client sends edges only (`IronManActionPayload.H_DOWN / H_DOWN_SNEAK / H_UP / H_CANCEL`).
   A release before `HOLD_TICKS` is the tap; a release between that and a longer hold does nothing. Log-out and death end a hold. It drives

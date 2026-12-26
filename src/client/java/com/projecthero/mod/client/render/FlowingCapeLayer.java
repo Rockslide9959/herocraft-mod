@@ -57,7 +57,8 @@ public abstract class FlowingCapeLayer extends RenderLayer<AbstractClientPlayer,
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
 			float limbSwingAmount, float pt, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (player.isInvisible() || !wearsCape(player)) {
+		if (player.isInvisible() || !wearsCape(player)
+				|| com.projecthero.mod.client.space.suit.SpaceSuitRenderer.chestShows(player)) { // v0.18.11: the air pack takes the cape's place
 			return;
 		}
 		float shown = Mth.clamp(unfurl(player, pt), 0.0F, 1.0F);
