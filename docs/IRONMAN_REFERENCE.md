@@ -5592,6 +5592,7 @@ out and stuff yeah". This is the current key layout; older sections that say Shi
 | Hulkbuster I (`mark_8`) | helmet | 0.9 s: climb out (its own animation) | into the inventory |
 | Mk VI (`mark_2`) | helmet | 0.5 s: Suitcase / Sentry Mode choice | into the inventory |
 | Mk V | helmet | 0.5 s: Suitcase / Cloak choice (decloak while cloaked) | same as hold |
+| Mk XII | helmet | 0.5 s: Sentry Mode / Cloak choice (Uncloak while cloaked) | into the inventory |
 | Mk III | helmet | 1.5 s: folds into its case | same as hold |
 | Mk I, II | helmet | 3 s: emergency eject | same as hold |
 | Mk IV (sealed helmet) | power selector | 3 s: emergency eject | same as hold |

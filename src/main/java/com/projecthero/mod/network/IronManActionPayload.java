@@ -34,7 +34,9 @@ public record IronManActionPayload(Action action) implements CustomPacketPayload
 		H_DOWN,
 		H_DOWN_SNEAK,
 		H_UP,
-		H_CANCEL
+		H_CANCEL,
+		/** v0.18.11 (user): the Mk XII's hold-H choice, Sentry Mode (its Cloak is the Mk V's: {@link #MK5_CLOAK}, {@link #MK5_DECLOAK}). */
+		MK12_SENTRY
 	}
 
 	public static final CustomPacketPayload.Type<IronManActionPayload> TYPE =
