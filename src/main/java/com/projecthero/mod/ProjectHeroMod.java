@@ -195,6 +195,7 @@ public class ProjectHeroMod implements ModInitializer {
 		com.projecthero.mod.adamwarlock.AdamWarlockMod.initialize(); // v0.18.2: Adam Warlock -- the Birthing Pod, damage + cocoon death save, flight payload
 		com.projecthero.mod.asta.AstaMod.initialize(); // v0.18.7: Asta -- the Lost Grimoire Tower, the grimoire, the Devil, the swords
 		com.projecthero.mod.ghostgalleon.GhostGalleonMod.initialize(); // v0.18.7: Ghost Galleon Wreck (rare Tier 3 underwater dungeon)
+		com.projecthero.mod.shangchi.ShangMod.initialize(); // v0.18.11: Shang-Chi -- the Ten Rings
 		com.projecthero.mod.arthur.ArthurMod.initialize(); // v0.18.2: Arthur Pendragon -- Excalibur, the Sword in the Stone, damage
 		com.projecthero.mod.luffy.LuffyMod.initialize(); // v0.18.7: Luffy -- the Gum-Gum Fruit, the rubber body, seven Gears
 		com.projecthero.mod.rogue.RogueMod.initialize(); // v0.18.2: Rogue -- her suit, the steal list, damage, flight payload, her place in the Mutant pool

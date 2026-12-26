@@ -1,0 +1,573 @@
+package com.projecthero.mod.shangchi;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.power.AbilityHelpers;
+import com.projecthero.mod.mixin.FloatingTicksAccessor;
+import com.projecthero.mod.shangchi.rings.Ring;
+import com.projecthero.mod.shangchi.rings.RingHook;
+import com.projecthero.mod.shangchi.rings.RingPaths;
+import com.projecthero.mod.shangchi.rings.RingShape;
+import com.projecthero.mod.shangchi.rings.Rings;
+import com.projecthero.mod.shangchi.rings.RingsState;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11 Shang-Chi's Ring Wheel (hold V): what the ten rings make together, one thing at a time. Picking another one sends the rings
+ * straight from the old shape into the new; V puts it away. Stilts and the platform move him on his own client; the bridge and the ladder
+ * are solid for everyone ({@link #floors}, {@link #onLadder}).
+ */
+public final class RingConstructs {
+	/** The wheel, clockwise from the top. */
+	public static final int STILTS = 0, HOOK = 1, PLATFORM = 2, CAGE = 3, GIANT = 4, SAW = 5, GAUNTLETS = 6, BRIDGE = 7, LAUNCHER = 8, COUNT = 9;
+	public static final String[] IDS = { "stilts", "hook", "platform", "cage", "giant", "saw", "gauntlets", "bridge", "launcher" };
+
+	private static final class Out {
+		final Map<Integer, Long> hit = new HashMap<>();
+		double fall;
+		Entity caged;
+		boolean stomping;
+	}
+
+	private static final Map<UUID, Out> OUT = new ConcurrentHashMap<>();
+	/** Shot through a launcher: no fall damage until then. */
+	private static final Map<UUID, Long> LAUNCHED = new ConcurrentHashMap<>();
+
+	private RingConstructs() {
+	}
+
+	static void clearSessionState() {
+		OUT.clear();
+		LAUNCHED.clear();
+	}
+
+	static void forget(UUID id) {
+		OUT.remove(id);
+	}
+
+	static boolean launched(LivingEntity e) {
+		Long t = LAUNCHED.get(e.getUUID());
+		return t != null && t > e.level().getGameTime();
+	}
+
+	// ================================================================ the wheel
+
+	/** Picked on the wheel. Public for the tests. */
+	public static boolean pick(ServerPlayer p, int what) {
+		if (ShangChi.charging(p) || Rings.peek(p).shape(RingShape.DRAGON) != null) {
+			return false;
+		}
+		boolean ok = switch (what) {
+			case STILTS -> stilts(p);
+			case HOOK -> grapple(p);
+			case PLATFORM -> make(p, RingShape.PLATFORM, ShangTable.PLATFORM_TICKS, 10, p.position(), Vec3.ZERO, -1, 0f);
+			case CAGE -> cage(p);
+			case GIANT -> giant(p);
+			case SAW -> saw(p);
+			case GAUNTLETS -> make(p, RingShape.GAUNTLETS, ShangTable.GAUNTLET_TICKS, 10, Vec3.ZERO, Vec3.ZERO, -1, 0f);
+			case BRIDGE -> bridge(p);
+			case LAUNCHER -> launcher(p);
+			default -> false;
+		};
+		if (ok && what != HOOK) {
+			ShangChi.anim(p, ShangAnim.CALL);
+			ShangChi.sound(p, SoundEvents.CHAIN_BREAK, 1f, 0.8f + what * 0.05f);
+			ShangChi.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.6f, 0.7f);
+		}
+		return ok;
+	}
+
+	private static boolean make(ServerPlayer p, int kind, int ticks, int rings, Vec3 a, Vec3 b, int ent, float val) {
+		OUT.put(p.getUUID(), new Out());
+		long now = ShangChi.now(p);
+		List<Integer> r = Rings.gather(p, rings);
+		Rings.form(p, new RingShape(kind, now, ticks == 0 ? 0 : now + ticks, a, b, ent, val, r.size()), r, 0);
+		return true;
+	}
+
+	/** V: whatever is out comes home. */
+	static void putAway(ServerPlayer p) {
+		RingShape c = Rings.peek(p).construct();
+		if (c == null) {
+			return;
+		}
+		if (c.kind() == RingShape.STILTS || c.kind() == RingShape.PLATFORM) {
+			ShangChi.anim(p, ShangAnim.LAND);
+		}
+		OUT.remove(p.getUUID());
+		Rings.end(p, c.kind());
+		ShangChi.sound(p, SoundEvents.CHAIN_PLACE, 0.7f, 1.2f);
+	}
+
+	private static Out out(ServerPlayer p) {
+		return OUT.computeIfAbsent(p.getUUID(), k -> new Out());
+	}
+
+	// ================================================================ the tick
+
+	static void tick(ServerPlayer p) {
+		RingsState s = Rings.peek(p);
+		RingShape c = s.construct();
+		if (c == null) {
+			OUT.remove(p.getUUID());
+			return;
+		}
+		switch (c.kind()) {
+			case RingShape.STILTS, RingShape.PLATFORM -> {
+				if (p.isPassenger() || p.isSleeping() || p.isFallFlying()) {
+					putAway(p);
+				}
+			}
+			case RingShape.CAGE -> cageTick(p, c);
+			case RingShape.GIANT -> giantTick(p, c);
+			case RingShape.SAW -> sawTick(p, c);
+			case RingShape.BRIDGE, RingShape.LADDER -> floats(p, s);
+			case RingShape.LAUNCHER -> launcherTick(p, c, s);
+			default -> {
+			}
+		}
+	}
+
+	// ================================================================ stilts
+
+	private static boolean stilts(ServerPlayer p) {
+		return make(p, RingShape.STILTS, 0, 10, Vec3.ZERO, Vec3.ZERO, -1, (float) ShangTable.STILT_HEIGHT);
+	}
+
+	/** The ground (or the water too deep to stand in) under {@code at}, or null when there is none within {@code depth}. Client-safe. */
+	public static Vec3 groundUnder(Entity p, Vec3 at, double depth) {
+		BlockHitResult h = p.level().clip(new ClipContext(at, at.add(0, -depth, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		BlockHitResult w = p.level().clip(new ClipContext(at, at.add(0, -depth, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
+		boolean solid = h.getType() != HitResult.Type.MISS, any = w.getType() != HitResult.Type.MISS;
+		if (any && (!solid || w.getLocation().y - h.getLocation().y > 2.2 || p.level().getFluidState(w.getBlockPos()).is(net.minecraft.tags.FluidTags.LAVA))) {
+			return w.getLocation();
+		}
+		return solid ? h.getLocation() : null;
+	}
+
+	/** R on the stilts: one stack comes down on whatever is in front. */
+	static boolean stomp(ServerPlayer p) {
+		if (ShangChi.cooldown(p, ShangAbilityManager.STOMP) > 0) {
+			return false;
+		}
+		ShangChi.cool(p, ShangAbilityManager.STOMP, ShangTable.STOMP_CD);
+		ShangChi.anim(p, ShangAnim.STOMP);
+		out(p).stomping = true;
+		ShangMoves.later(p, ShangAnim.hit(ShangAnim.STOMP), () -> {
+			Vec3 at = groundUnder(p, p.position().add(RingPaths.flat(p).scale(1.6)).add(0, 0.5, 0), 16);
+			if (at == null) {
+				return;
+			}
+			ServerLevel level = p.serverLevel();
+			for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(at, at).inflate(4, 2.5, 4))) {
+				double d = e.position().subtract(at).horizontalDistance();
+				if (d < 4.2 && ShangChi.hit(p, e, ShangTable.STOMP * (d < 2 ? 1f : 0.7f))) {
+					ShangMoves.push(e, e.position().subtract(at), 0.8, 0.5);
+				}
+			}
+			var block = level.getBlockState(BlockPos.containing(at.add(0, -0.2, 0)));
+			if (!block.isAir()) {
+				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, block), at.x, at.y + 0.1, at.z, 60, 1.6, 0.1, 1.6, 0.2);
+			}
+			level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.1, at.z, 6, 0.6, 0.1, 0.6, 0);
+			ShangChi.sound(level, at, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.2f, 0.9f);
+			ShangChi.sound(level, at, SoundEvents.ANVIL_LAND, 0.5f, 0.7f);
+		});
+		return true;
+	}
+
+	// ================================================================ the grappling hook
+
+	/** The creature or item under the crosshair comes to him; a block pulls him to it. */
+	private static boolean grapple(ServerPlayer p) {
+		if (Rings.free(p) < ShangTable.CHAIN_NEED) {
+			Rings.recall(p, 0);
+			ShangChi.say(p, "no_rings", ShangTable.CHAIN_NEED);
+			return false;
+		}
+		LivingEntity e = ShangMoves.target(p, ShangTable.HOOK_RANGE);
+		if (e != null) {
+			ShangChi.anim(p, ShangAnim.HOOK);
+			ShangMoves.reel(p, e, 26);
+			return true;
+		}
+		ItemEntity item = item(p);
+		if (item != null) {
+			ShangChi.anim(p, ShangAnim.HOOK);
+			ShangMoves.reel(p, item, 30);
+			return true;
+		}
+		BlockHitResult h = RingHook.aimed(p, ShangTable.HOOK_RANGE);
+		if (h == null) {
+			ShangChi.say(p, "no_hook");
+			return false;
+		}
+		ShangMoves.hook(p, new RingHook.Hook(h.getLocation(), true));
+		return true;
+	}
+
+	private static ItemEntity item(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition(), end = Rings.stop(p, eye, eye.add(p.getLookAngle().scale(ShangTable.HOOK_RANGE)));
+		ItemEntity best = null;
+		double bd = Double.MAX_VALUE;
+		for (ItemEntity i : p.level().getEntitiesOfClass(ItemEntity.class, new AABB(eye, end).inflate(1))) {
+			if (i.getBoundingBox().inflate(0.5).clip(eye, end).isPresent() && i.distanceToSqr(eye) < bd) {
+				bd = i.distanceToSqr(eye);
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	/** The hooked thing comes along the chain (called every tick while a reel is out). */
+	static void reelTick(ServerPlayer p, RingShape s) {
+		Entity e = p.level().getEntity(s.ent());
+		long age = ShangChi.now(p) - s.at();
+		if (e == null || !e.isAlive() || e.level() != p.level() || e.distanceTo(p) > ShangTable.HOOK_RANGE + 8) {
+			Rings.end(p, RingShape.REEL);
+			return;
+		}
+		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.55, 0);
+		if (age >= s.val() && (!(e instanceof LivingEntity le) || ShangChi.canHold(p, le))) {
+			Vec3 to = p.position().add(RingPaths.flat(p).scale(1.7)).add(0, 0.2, 0).subtract(e.position());
+			double d = to.length();
+			if (d > 0.6) {
+				e.setDeltaMovement(to.normalize().scale(Math.min(1.7, 0.35 + d * 0.22)));
+			} else {
+				e.setDeltaMovement(Vec3.ZERO);
+				if (e instanceof ItemEntity it) {
+					it.setNoPickUpDelay();
+				}
+			}
+			e.fallDistance = 0;
+			e.hurtMarked = true;
+			e.hasImpulse = true;
+		}
+		Rings.update(p, s.at(mid, Vec3.ZERO));
+	}
+
+	// ================================================================ the cage
+
+	private static boolean cage(ServerPlayer p) {
+		LivingEntity e = ShangMoves.target(p, 18);
+		if (e == null) {
+			ShangChi.say(p, "no_target");
+			return false;
+		}
+		if (!ShangChi.canHold(p, e)) {
+			ShangChi.say(p, "too_strong");
+			return false;
+		}
+		Vec3 mid = e.position().add(0, e.getBbHeight() * 0.5, 0);
+		make(p, RingShape.CAGE, ShangTable.CAGE_TICKS, 10, mid, Vec3.ZERO, e.getId(), Math.max(e.getBbWidth() * 0.75f, e.getBbHeight() * 0.58f) + 0.3f);
+		out(p).caged = e;
+		return true;
+	}
+
+	private static void cageTick(ServerPlayer p, RingShape c) {
+		Entity x = out(p).caged;
+		long now = ShangChi.now(p);
+		if (!(x instanceof LivingEntity e) || !e.isAlive() || e.level() != p.level() || e.distanceTo(p) > 40 || !HeroTargets.canHarm(p, e)) {
+			putAway(p);
+			return;
+		}
+		if (now - c.at() < 5) {
+			return; // the rings are still closing round it
+		}
+		Vec3 feet = c.a().add(0, -e.getBbHeight() * 0.5, 0);
+		if (e instanceof ServerPlayer q) {
+			Vec3 d = feet.subtract(q.position());
+			if (d.lengthSqr() > 0.04) {
+				q.setDeltaMovement(d.scale(0.5));
+				q.hurtMarked = true;
+			}
+			q.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 5, 9, true, false, false));
+		} else {
+			e.setDeltaMovement(Vec3.ZERO);
+			e.setPos(feet);
+			e.fallDistance = 0;
+			if (e instanceof Mob m) {
+				m.getNavigation().stop();
+				m.setTarget(null);
+			}
+		}
+		if (now >= c.until() - 1) {
+			ShangChi.hit(p, e, ShangTable.CAGE_CRUSH);
+			ShangChi.sound(p.serverLevel(), c.a(), SoundEvents.CHAIN_BREAK, 1.3f, 0.6f);
+		}
+	}
+
+	/** Is this creature shut in somebody's cage? */
+	public static boolean caged(Entity e) {
+		for (Out o : OUT.values()) {
+			if (o.caged == e) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// ================================================================ the giant ring and the saw
+
+	/** Blocks across, half: the wheel and the saw. */
+	public static final double GIANT_RADIUS = 1.7, SAW_RADIUS = 1.1;
+
+	private static boolean giant(ServerPlayer p) {
+		Vec3 f = RingPaths.flat(p);
+		Vec3 at = groundUnder(p, p.position().add(f.scale(2.4)).add(0, 1.2, 0), 6);
+		at = (at == null ? p.position().add(f.scale(2.4)) : at).add(0, GIANT_RADIUS, 0);
+		return make(p, RingShape.GIANT, ShangTable.GIANT_TICKS, 10, at, f, -1, 0f);
+	}
+
+	private static void giantTick(ServerPlayer p, RingShape c) {
+		long age = ShangChi.now(p) - c.at();
+		if (age < 8) {
+			return; // it gathers itself
+		}
+		Out o = out(p);
+		double speed = Math.min(0.75, 0.25 + (age - 8) * 0.06);
+		// it can be steered a little: it leans to where he looks
+		Vec3 want = RingPaths.flat(p);
+		Vec3 dir = c.b().scale(0.93).add(want.scale(0.07)).normalize();
+		Vec3 next = c.a().add(dir.scale(speed));
+		Vec3 ground = groundUnder(p, next.add(0, 0.6, 0), 12);
+		double y = ground == null ? next.y - (o.fall = Math.min(1.2, o.fall + 0.08)) : ground.y + GIANT_RADIUS;
+		if (y < next.y - 0.35) {
+			o.fall = Math.min(1.2, o.fall + 0.08);
+			y = Math.max(y, next.y - o.fall);
+		} else {
+			o.fall = 0;
+			y = Math.min(y, next.y + 0.45);
+		}
+		next = new Vec3(next.x, y, next.z);
+		ServerLevel level = p.serverLevel();
+		Vec3 front = next.add(dir.scale(GIANT_RADIUS * 0.6));
+		if (!level.getBlockState(BlockPos.containing(front)).getCollisionShape(level, BlockPos.containing(front)).isEmpty() || next.distanceTo(p.position()) > 44) {
+			ShangChi.sound(level, next, SoundEvents.ANVIL_LAND, 0.8f, 0.8f);
+			putAway(p);
+			return;
+		}
+		Rings.update(p, c.at(next, dir));
+		Vec3 low = next.add(0, -GIANT_RADIUS + 0.1, 0);
+		if (age % 3 == 0) {
+			level.sendParticles(ParticleTypes.LAVA, low.x, low.y, low.z, 1, 0.1, 0, 0.1, 0);
+			ShangChi.sound(level, next, SoundEvents.CHAIN_STEP, 1f, 0.6f);
+		}
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(next, next).inflate(1.0, GIANT_RADIUS, 1.0))) {
+			if (o.hit.putIfAbsent(e.getId(), age) == null && ShangChi.hit(p, e, ShangTable.GIANT)) {
+				ShangMoves.push(e, dir.add(RingPaths.side(dir).scale(e.position().subtract(next).dot(RingPaths.side(dir)) > 0 ? 0.6 : -0.6)), 1.3, 0.5);
+				ShangChi.sound(level, next, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.2f, 0.6f);
+			}
+		}
+	}
+
+	private static boolean saw(ServerPlayer p) {
+		Vec3 at = p.getEyePosition().add(p.getLookAngle().scale(2.5));
+		return make(p, RingShape.SAW, ShangTable.SAW_TICKS, 10, at, p.getLookAngle(), -1, 0f);
+	}
+
+	private static void sawTick(ServerPlayer p, RingShape c) {
+		long age = ShangChi.now(p) - c.at();
+		if (age < 6) {
+			return;
+		}
+		// it goes where he looks
+		Vec3 eye = p.getEyePosition(), far = Rings.stop(p, eye, eye.add(p.getLookAngle().scale(14)));
+		LivingEntity aim = ShangMoves.target(p, 15);
+		Vec3 to = aim != null ? aim.getBoundingBox().getCenter() : far;
+		Vec3 d = to.subtract(c.a());
+		Vec3 next = d.length() < 0.9 ? to : c.a().add(d.normalize().scale(Math.min(0.9, 0.25 + d.length() * 0.2)));
+		Rings.update(p, c.at(next, p.getLookAngle()));
+		ServerLevel level = p.serverLevel();
+		Out o = out(p);
+		for (LivingEntity e : HeroTargets.harmable(level, p, new AABB(next, next).inflate(SAW_RADIUS + 0.2))) {
+			if (age - o.hit.getOrDefault(e.getId(), -99L) >= 5) {
+				o.hit.put(e.getId(), age);
+				if (ShangChi.hit(p, e, ShangTable.SAW)) {
+					Vec3 m = e.getBoundingBox().getCenter();
+					level.sendParticles(ParticleTypes.CRIT, m.x, m.y, m.z, 8, 0.2, 0.2, 0.2, 0.4);
+					ShangChi.sound(level, m, SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.8f, 1.4f);
+				}
+			}
+		}
+		if (AbilityHelpers.canGrief() && age % 2 == 0) {
+			for (BlockPos b : BlockPos.betweenClosed(BlockPos.containing(next.add(-1, -0.5, -1)), BlockPos.containing(next.add(1, 0.5, 1)))) {
+				if (level.getBlockState(b).is(BlockTags.LEAVES) && level.mayInteract(p, b)) {
+					level.destroyBlock(b, true, p);
+				}
+			}
+		}
+		if (age % 6 == 0) {
+			ShangChi.sound(level, next, SoundEvents.GRINDSTONE_USE, 0.35f, 1.8f);
+		}
+	}
+
+	// ================================================================ the gauntlets
+
+	/** On top of the punch's own share for the rings on his arms: with all ten on his fists it hits {@link ShangTable#GAUNTLETS} times as hard. */
+	static float fistBonus(ServerPlayer p) {
+		return Rings.peek(p).shape(RingShape.GAUNTLETS) == null ? 1f : ShangTable.GAUNTLETS / ShangChi.armWeight(Rings.onArms(p));
+	}
+
+	// ================================================================ the bridge and the ladder
+
+	/** Looking up at (or standing by) a wall makes a ladder up it, else a bridge the way he looks. */
+	private static boolean bridge(ServerPlayer p) {
+		Vec3 f = RingPaths.flat(p);
+		Vec3 chest = p.position().add(0, 1.0, 0);
+		BlockHitResult wall = p.level().clip(new ClipContext(chest, chest.add(f.scale(3.5)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		boolean ladder = p.getXRot() < -40 || p.getXRot() < 20 && wall.getType() == HitResult.Type.BLOCK && wall.getDirection().getAxis().isHorizontal();
+		OUT.put(p.getUUID(), new Out());
+		List<Integer> r = Rings.gather(p, 10);
+		long now = ShangChi.now(p);
+		int kind = ladder ? RingShape.LADDER : RingShape.BRIDGE;
+		Vec3 step, start, axis;
+		float radius;
+		if (ladder) {
+			Vec3 n = wall.getType() == HitResult.Type.BLOCK ? Vec3.atLowerCornerOf(wall.getDirection().getNormal()) : f.scale(-1);
+			start = (wall.getType() == HitResult.Type.BLOCK ? wall.getLocation().add(n.scale(0.16)) : chest.add(f.scale(1.0))).add(0, -0.55, 0);
+			step = new Vec3(0, 0.95, 0);
+			axis = n;
+			radius = 0.45f;
+		} else {
+			double slope = Math.max(-0.55, Math.min(0.55, -Math.tan(Math.toRadians(p.getXRot())) * 0.9));
+			if (Math.abs(p.getXRot()) < 12 || p.getXRot() > 25 && p.onGround()) {
+				slope = 0; // looking about level, or down at the gap in front of him
+			}
+			step = f.scale(1.35).add(0, slope, 0);
+			start = p.position().add(f.scale(1.0)).add(0, -0.06 + slope * 0.5, 0);
+			axis = new Vec3(0, 1, 0);
+			radius = 0.74f;
+		}
+		Rings.form(p, new RingShape(kind, now, now + ShangTable.BRIDGE_TICKS, start, step, -1, r.size(), r.size()), List.of(), 0);
+		for (int k = 0; k < r.size(); k++) {
+			Rings.place(p, r.get(k), k, ShangTable.BRIDGE_TICKS + 40, start.add(step.scale(k)), axis, radius);
+		}
+		return true;
+	}
+
+	/**
+	 * The tops of every bridge ring near {@code e} that it stands over (they never push from below): added to what it collides with. Both
+	 * sides.
+	 */
+	public static List<AABB> floors(Entity e, AABB near) {
+		Level level = e.level();
+		List<AABB> out = null;
+		for (Player p : level.players()) {
+			RingsState s = p.getAttachedOrElse(com.projecthero.mod.shangchi.data.ShangAttachments.RINGS, null);
+			if (s == null || s.shape(RingShape.BRIDGE) == null) {
+				continue;
+			}
+			for (int i = 0; i < RingsState.COUNT; i++) {
+				Ring r = s.ring(i);
+				if (r.mode() != Ring.PLACED || r.a().y < 0.9) {
+					continue;
+				}
+				double w = 0.7, top = r.b().y + 0.06;
+				AABB box = new AABB(r.b().x - w, top - 0.2, r.b().z - w, r.b().x + w, top, r.b().z + w);
+				if (e.getY() >= top - 0.62 && box.intersects(near.inflate(0.1, 0.7, 0.1)) && !(e.isShiftKeyDown() && e.getXRot() > 60)) {
+					(out == null ? out = new java.util.ArrayList<>() : out).add(box);
+				}
+			}
+		}
+		return out == null ? List.of() : out;
+	}
+
+	/** Beside a ring of somebody's ladder. Both sides. */
+	public static boolean onLadder(LivingEntity e) {
+		for (Player p : e.level().players()) {
+			RingsState s = p.getAttachedOrElse(com.projecthero.mod.shangchi.data.ShangAttachments.RINGS, null);
+			RingShape l = s == null ? null : s.shape(RingShape.LADDER);
+			if (l != null) {
+				Vec3 d = e.position().subtract(l.a());
+				if (d.y > -1.4 && d.y < l.b().y * (l.n() - 0.2) && d.x * d.x + d.z * d.z < 0.95) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Nobody who stands on the rings is "flying". */
+	private static void floats(ServerPlayer p, RingsState s) {
+		for (ServerPlayer q : p.serverLevel().players()) {
+			if (q.distanceToSqr(p) < 64 * 64 && onRings(q)) {
+				q.resetFallDistance();
+				((FloatingTicksAccessor) q.connection).projecthero$setFloatingTicks(0);
+			}
+		}
+	}
+
+	static boolean onRings(Player p) {
+		return !floors(p, p.getBoundingBox()).isEmpty() || onLadder(p);
+	}
+
+	// ================================================================ the launcher
+
+	private static boolean launcher(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		Vec3 dir = new Vec3(look.x, Math.max(0.25, look.y), look.z).normalize();
+		OUT.put(p.getUUID(), new Out());
+		List<Integer> r = Rings.gather(p, 6);
+		long now = ShangChi.now(p);
+		Vec3 start = p.position().add(0, 1.0, 0).add(RingPaths.flat(p).scale(2.2));
+		Rings.form(p, new RingShape(RingShape.LAUNCHER, now, now + ShangTable.LAUNCHER_TICKS, start, dir, -1, 0f, r.size()), List.of(), 0);
+		for (int k = 0; k < r.size(); k++) {
+			Rings.place(p, r.get(k), k * 2, ShangTable.LAUNCHER_TICKS + 40, start.add(dir.scale(k * 1.25)), dir, 1.15f - k * 0.05f);
+		}
+		return true;
+	}
+
+	private static void launcherTick(ServerPlayer p, RingShape c, RingsState s) {
+		long now = ShangChi.now(p);
+		if (now - c.at() < 12) {
+			return;
+		}
+		Out o = out(p);
+		AABB mouth = new AABB(c.a(), c.a()).inflate(1.0, 1.2, 1.0);
+		for (Entity e : p.level().getEntities((Entity) null, mouth, x -> x.isAlive() && !x.isSpectator() && !x.isPassenger() && (x instanceof LivingEntity || x instanceof ItemEntity))) {
+			if (now - o.hit.getOrDefault(e.getId(), -99L) < 20 || e instanceof LivingEntity le && ShangChi.isBoss(le)) {
+				continue;
+			}
+			o.hit.put(e.getId(), now);
+			Vec3 v = c.b().scale(2.7);
+			LAUNCHED.values().removeIf(t -> t < now);
+			LAUNCHED.put(e.getUUID(), now + 200);
+			e.setPos(c.a().add(c.b().scale(0.4)).add(0, -e.getBbHeight() * 0.5, 0));
+			if (e instanceof ServerPlayer q) {
+				q.connection.teleport(q.getX(), q.getY(), q.getZ(), q.getYRot(), q.getXRot());
+				AbilityHelpers.launchSelf(q, v);
+			} else {
+				e.setDeltaMovement(v);
+				e.hurtMarked = true;
+			}
+			ShangChi.sound(p.serverLevel(), c.a(), SoundEvents.TRIDENT_RIPTIDE_2.value(), 1f, 1.2f);
+			ShangChi.sound(p.serverLevel(), c.a(), SoundEvents.BREEZE_SHOOT, 1f, 0.8f);
+			p.serverLevel().sendParticles(ParticleTypes.GUST, c.a().x, c.a().y, c.a().z, 2, 0.3, 0.3, 0.3, 0);
+		}
+	}
+}

@@ -904,6 +904,15 @@ public final class HeroPackGuide {
 		return chapters().get(doomArmourChapterIndex());
 	}
 
+	/** v0.18.11 Shang-Chi and the Ten Rings: right after Doom's Armour, last so no index moves. */
+	public static int shangChiChapterIndex() {
+		return doomArmourChapterIndex() + 1;
+	}
+
+	public static Chapter shangChiChapter() {
+		return chapters().get(shangChiChapterIndex());
+	}
+
 	public static Chapter antManChapter() {
 		return chapters().get(antManChapterIndex());
 	}
@@ -3445,6 +3454,8 @@ public final class HeroPackGuide {
 		out.add(AntManGuide.chapter());
 		// v0.18.11: Doom's Armour (doomArmourChapterIndex), after Ant-Man so no index moves; filed under Marvel
 		out.add(DoomArmourGuide.chapter());
+		// v0.18.11: Shang-Chi (shangChiChapterIndex), after Doom's Armour so no index moves; filed under Marvel
+		out.add(ShangChiGuide.chapter());
 		out.set(rebalanceAt, rebalanceChapter(out));
 		return out;
 	}
@@ -3590,6 +3601,9 @@ public final class HeroPackGuide {
 		}
 		if (chapterIndex == astaChapterIndex()) {
 			return "projecthero:five_leaf_grimoire"; // v0.18.7
+		}
+		if (chapterIndex == shangChiChapterIndex()) {
+			return "projecthero:ten_rings"; // v0.18.11
 		}
 		if (chapterIndex == doomArmourChapterIndex()) {
 			return "projecthero:mask_of_doom"; // v0.18.11
@@ -3780,6 +3794,7 @@ public final class HeroPackGuide {
 		link(marvel, "projecthero.guide.ant_man", antManChapterIndex()); // v0.18.11 (a Secondary power)
 		link(marvel, "projecthero.guide.black_panther", CH_BLACK_PANTHER); // v0.17.3
 		link(marvel, "projecthero.guide.doom_armour", doomArmourChapterIndex()); // v0.18.11
+		link(marvel, "projecthero.guide.shang_chi", shangChiChapterIndex()); // v0.18.11
 		link(marvel, "projecthero.guide.vision", CH_VISION); // v0.17.3
 		link(marvel, "projecthero.guide.sentry", CH_SENTRY); // v0.17.5
 		link(marvel, "projecthero.guide.adam_warlock", adamWarlockChapterIndex()); // v0.18.2

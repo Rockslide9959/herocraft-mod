@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 public final class TransformArmourLockSources {
 	/** Guidebook chapter title keys that get the armour line (the Miraculous heroes' pages are added by Kwami in HeroPackGuide). */
 	public static final Set<String> GUIDE_PAGES = Set.of(
-			"projecthero.guide.nova", "projecthero.guide.doctor_fate", "projecthero.guide.doom_armour", "projecthero.guide.dino_charge", "projecthero.guide.max_steel",
+			"projecthero.guide.nova", "projecthero.guide.doctor_fate", "projecthero.guide.doom_armour", "projecthero.guide.shang_chi", "projecthero.guide.dino_charge", "projecthero.guide.max_steel",
 			"projecthero.guide.shazam", "projecthero.guide.green_lantern", "projecthero.guide.symbiote", "projecthero.guide.omnitrix",
 			"projecthero.guide.moon_knight", "projecthero.guide.black_panther", "projecthero.guide.titan_shifter", "projecthero.guide.saiyan",
 			"projecthero.guide.hulk", "projecthero.guide.ghost_rider", "projecthero.guide.blue_beetle", "projecthero.guide.all_might",
@@ -62,6 +62,8 @@ public final class TransformArmourLockSources {
 		// v0.18.7 (user: "When in the Arthur form players shouldnt be able to equip armour if the Arthur uniform is turned on"): only
 		// with the uniform on (N); with it off the form wears armour as usual. Its Guidebook line is the form section's own text.
 		TransformArmourLock.register("arthur", com.projecthero.mod.arthur.Arthur::uniformShows);
+		// v0.18.11: Shang-Chi's jacket is drawn on his body and the Ten Rings sit on his bare forearms
+		TransformArmourLock.register("shang_chi", com.projecthero.mod.shangchi.ShangChi::hasPower);
 		// v0.18.7 (user: "Power Rangers should have resistance 1 and diamond level Armour when transformed and be unable to equip other
 		// armour"): the Rangers have been their own power since the rework (no longer Miraculous::transformed), so they need their own
 		// entry. Morphed covers riding a Zord and the Megazord (both need the morph). The suit is a render layer, not armour items.

@@ -508,6 +508,7 @@ public final class HeroCommand {
 			case "rogue" -> com.projecthero.mod.rogue.Rogue.revoke(target); // v0.18.2: Rogue
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.revoke(target); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.revoke(target); // v0.18.2
+			case "shang_chi" -> com.projecthero.mod.shangchi.ShangChi.revoke(target); // v0.18.11
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.revoke(target); // v0.18.2
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.revoke(target); // v0.18.7
 			case "asta" -> com.projecthero.mod.asta.Asta.revoke(target); // v0.18.7

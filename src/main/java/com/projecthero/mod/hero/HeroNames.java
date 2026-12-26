@@ -233,6 +233,7 @@ public final class HeroNames {
 		});
 
 		// ---- a look on the player's own body
+		suit("shang_chi", com.projecthero.mod.shangchi.ShangChi::hasPower); // v0.18.11: always in his jacket
 		suit("arthur", p -> !ReleaseGate.hidesHero("arthur") && com.projecthero.mod.arthur.Arthur.uniformShows(p));
 		suit("asta", p -> !ReleaseGate.hidesHero("asta") && com.projecthero.mod.asta.Asta.form(p) != com.projecthero.mod.asta.AstaForm.BASE);
 		suit("luffy", p -> !ReleaseGate.hidesHero("luffy") && com.projecthero.mod.luffy.Luffy.gear(p) != com.projecthero.mod.luffy.LuffyGear.BASE);

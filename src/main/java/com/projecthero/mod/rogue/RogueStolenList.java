@@ -392,6 +392,10 @@ final class RogueStolenList {
 			send(p, new SpinFxPayload(SpinFxPayload.GOLDEN_LINE, -1, hand(p), end, 10, true, new int[0]));
 			sound(p, SoundEvents.CROSSBOW_SHOOT, 1.3f);
 		}, up(0.35)));
+		hero("shang_chi", 0xFF8A2A, 5, ray(24, 0.7, true, 16, (p, end) -> {
+			light(p, hand(p), end, 0xFF8A2A, 0.6f);
+			sound(p, SoundEvents.CHAIN_BREAK, 1.3f);
+		}, up(0.25)));
 		hero("arthur", 0xFFE27A, 8, ray(32, 1.4, true, 26, (p, end) -> {
 			light(p, hand(p), end, 0xFFE27A, 1.1f);
 			sound(p, SoundEvents.TRIDENT_RIPTIDE_3.value(), 0.7f);

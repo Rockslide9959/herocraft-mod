@@ -1,0 +1,277 @@
+package com.projecthero.mod.shangchi;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.projecthero.mod.combat.HeroTargets;
+import com.projecthero.mod.hero.HeroTiers;
+import com.projecthero.mod.hero.power.AbilityHelpers;
+import com.projecthero.mod.hero.power.PowerToggles;
+import com.projecthero.mod.shangchi.data.ShangAttachments;
+import com.projecthero.mod.shangchi.data.ShangState;
+import com.projecthero.mod.shangchi.rings.Rings;
+
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * v0.18.11 Shang-Chi and the Ten Rings: the server-side API of the power (docs/SHANG_CHI_DESIGN.md). The rings themselves are
+ * {@link Rings}, the moves {@link ShangMoves}, what the Ring Wheel makes {@link RingConstructs}, the numbers {@link ShangTable}.
+ */
+public final class ShangChi {
+	public static final String KEY = "shang_chi";
+	/** The rings' ember orange. */
+	public static final int EMBER = 0xFF8A2A;
+
+	private static final ResourceLocation HEALTH_ID = PowerToggles.id("shang_chi_health"), ARMOUR_ID = PowerToggles.id("shang_chi_armour"),
+			TOUGHNESS_ID = PowerToggles.id("shang_chi_toughness"), SPEED_ID = PowerToggles.id("shang_chi_speed");
+	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
+
+	private ShangChi() {
+	}
+
+	public static void clearSessionState() {
+		LAST_MESSAGE.clear();
+		Rings.clearSessionState();
+		ShangMoves.clearSessionState();
+		RingConstructs.clearSessionState();
+	}
+
+	static void forget(UUID id) {
+		LAST_MESSAGE.remove(id);
+		Rings.forget(id);
+		ShangMoves.forget(id);
+		RingConstructs.forget(id);
+	}
+
+	// ---------------------------------------------------------------- state
+
+	public static ShangState peek(Player p) {
+		return p.getAttachedOrElse(ShangAttachments.STATE, null);
+	}
+
+	public static ShangState state(ServerPlayer p) {
+		return p.getAttachedOrCreate(ShangAttachments.STATE);
+	}
+
+	static void edit(ServerPlayer p, java.util.function.Consumer<ShangState> change) {
+		ShangState n = state(p).copy();
+		change.accept(n);
+		p.setAttached(ShangAttachments.STATE, n);
+	}
+
+	public static boolean hasPower(Player p) {
+		ShangState s = peek(p);
+		return s != null && s.hasPower;
+	}
+
+	/** V: the Wind style (else the Iron Fist). Client-safe. */
+	public static boolean wind(Player p) {
+		ShangState s = peek(p);
+		return s != null && s.style == ShangState.WIND;
+	}
+
+	static long now(Player p) {
+		return p.level().getGameTime();
+	}
+
+	/** Shift+X: running through the air. Client-safe. */
+	public static boolean stepping(Player p) {
+		ShangState s = peek(p);
+		return s != null && s.hasPower && s.stepsUntil > now(p);
+	}
+
+	/** Z held. Client-safe. */
+	public static boolean charging(Player p) {
+		ShangState s = peek(p);
+		return s != null && s.hasPower && s.palmStart > 0L;
+	}
+
+	public static int cooldown(Player p, String id) {
+		ShangState s = peek(p);
+		Long at = s == null ? null : s.readyAt.get(id);
+		return at == null ? 0 : (int) Math.max(0L, at - now(p));
+	}
+
+	static void cool(ServerPlayer p, String id, int ticks) {
+		edit(p, s -> s.readyAt.put(id, now(p) + ticks));
+	}
+
+	public static void clearCooldowns(ServerPlayer p) {
+		if (hasPower(p)) {
+			edit(p, s -> s.readyAt.clear());
+		}
+	}
+
+	/** Plays clip {@code id} on him. */
+	static void anim(ServerPlayer p, int id) {
+		edit(p, s -> {
+			s.anim = id;
+			s.animAt = now(p);
+			s.foughtAt = now(p);
+		});
+	}
+
+	static void stopAnim(ServerPlayer p, int id) {
+		if (state(p).anim == id) {
+			edit(p, s -> s.anim = ShangAnim.NONE);
+		}
+	}
+
+	static void say(ServerPlayer p, String key, Object... args) {
+		long now = now(p);
+		Long last = LAST_MESSAGE.get(p.getUUID());
+		if (last == null || now - last >= 10 || now < last) {
+			LAST_MESSAGE.put(p.getUUID(), now);
+			p.displayClientMessage(Component.translatable("message.projecthero.shang_chi." + key, args).withStyle(ChatFormatting.GRAY), true);
+		}
+	}
+
+	static void sound(ServerPlayer p, SoundEvent s, float volume, float pitch) {
+		sound(p.serverLevel(), p.position(), s, volume, pitch);
+	}
+
+	static void sound(ServerLevel level, Vec3 at, SoundEvent s, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, s, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	// ---------------------------------------------------------------- hits
+
+	/** Too big to grab, cage or throw: a boss, or 150+ health. */
+	public static boolean isBoss(LivingEntity e) {
+		return e.getType().is(ConventionalEntityTypeTags.BOSSES) || e.getMaxHealth() >= 150f;
+	}
+
+	/** May be held, pulled or thrown (never a boss; players only while the server lets powers hold them). */
+	public static boolean canHold(ServerPlayer p, LivingEntity e) {
+		return HeroTargets.canHarm(p, e) && !isBoss(e) && AbilityHelpers.isValidGrabTarget(e, p);
+	}
+
+	/** A punch's share: all ten rings on his arms hit in full, bare arms {@link ShangTable#EMPTY_ARMS}. Public for the tests. */
+	public static float armWeight(int onArms) {
+		return ShangTable.EMPTY_ARMS + (1f - ShangTable.EMPTY_ARMS) * onArms / 10f;
+	}
+
+	/** One of his blows or rings lands ({@code amount} before the style). */
+	public static boolean hit(ServerPlayer p, LivingEntity e, float amount) {
+		if (e == null || !HeroTargets.canHarm(p, e)) {
+			return false;
+		}
+		float dmg = wind(p) ? amount : amount * ShangTable.FIST_DAMAGE;
+		return AbilityHelpers.hurtBurst(p, e, p.damageSources().playerAttack(p), Math.min(60f, dmg));
+	}
+
+	// ---------------------------------------------------------------- the power
+
+	/** The Ten Rings put on, or the command. False if he already is Shang-Chi (or someone else is: unique powers). */
+	public static boolean grant(ServerPlayer p) {
+		if (hasPower(p) || com.projecthero.mod.hero.ReleaseGate.hidesHero(KEY) || com.projecthero.mod.hero.UniquePowers.refuse(p, KEY)) {
+			return false;
+		}
+		HeroTiers.claimPrimary(p, KEY);
+		ShangState s = new ShangState();
+		s.hasPower = true;
+		p.setAttached(ShangAttachments.STATE, s);
+		Rings.reset(p);
+		reconcile(p);
+		p.setHealth(p.getMaxHealth());
+		anim(p, ShangAnim.CALL);
+		sound(p, SoundEvents.BEACON_ACTIVATE, 0.5f, 0.7f);
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.translatable("message.projecthero.shang_chi.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.translatable("message.projecthero.shang_chi.subtitle").withStyle(ChatFormatting.RED)));
+		p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.acquired").withStyle(ChatFormatting.GOLD), false);
+		return true;
+	}
+
+	public static void revoke(ServerPlayer p) {
+		clearTransient(p);
+		p.setAttached(ShangAttachments.STATE, new ShangState());
+		reconcile(p);
+		forget(p.getUUID());
+	}
+
+	/** Death, a new world, leaving: every move ends and all ten rings are on his arms. */
+	public static void clearTransient(ServerPlayer p) {
+		ShangMoves.forget(p.getUUID());
+		RingConstructs.forget(p.getUUID());
+		Rings.reset(p);
+		if (hasPower(p)) {
+			edit(p, s -> {
+				s.anim = ShangAnim.NONE;
+				s.palmStart = 0L;
+				s.counterUntil = 0L;
+				s.stepsUntil = 0L;
+				s.comboStep = 0;
+			});
+		}
+	}
+
+	public static void onPlayerJoin(ServerPlayer p) {
+		if (hasPower(p)) {
+			clearTransient(p);
+			reconcile(p);
+		}
+	}
+
+	public static void reconcile(ServerPlayer p) {
+		if (hasPower(p)) {
+			PowerToggles.modifier(p, Attributes.MAX_HEALTH, HEALTH_ID, ShangTable.HEALTH, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(p, Attributes.ARMOR, ARMOUR_ID, ShangTable.ARMOUR, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(p, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, ShangTable.TOUGHNESS, AttributeModifier.Operation.ADD_VALUE);
+			PowerToggles.modifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID, wind(p) ? ShangTable.WIND_SPEED : 0.1, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+		} else {
+			PowerToggles.clearModifier(p, Attributes.MAX_HEALTH, HEALTH_ID);
+			PowerToggles.clearModifier(p, Attributes.ARMOR, ARMOUR_ID);
+			PowerToggles.clearModifier(p, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID);
+			PowerToggles.clearModifier(p, Attributes.MOVEMENT_SPEED, SPEED_ID);
+		}
+		if (p.getHealth() > p.getMaxHealth()) {
+			p.setHealth(p.getMaxHealth());
+		}
+	}
+
+	/** V tapped: the other style. */
+	static void switchStyle(ServerPlayer p) {
+		edit(p, s -> {
+			s.style = s.style == ShangState.WIND ? ShangState.IRON_FIST : ShangState.WIND;
+			s.comboStep = 0;
+		});
+		anim(p, ShangAnim.CALL);
+		reconcile(p);
+		sound(p, SoundEvents.CHAIN_PLACE, 0.7f, wind(p) ? 1.7f : 0.9f);
+		p.displayClientMessage(Component.translatable("message.projecthero.shang_chi.style." + (wind(p) ? "wind" : "fist"))
+				.withStyle(wind(p) ? ChatFormatting.AQUA : ChatFormatting.GOLD), true);
+	}
+
+	/** Every server tick for every player ({@code AbilityRouter.serverTick}). */
+	public static void tick(ServerPlayer p) {
+		if (!hasPower(p)) {
+			return;
+		}
+		if (!p.isAlive() || p.isSpectator()) {
+			if (Rings.onArms(p) < 10) {
+				clearTransient(p);
+			}
+			return;
+		}
+		ShangMoves.tick(p);
+		RingConstructs.tick(p);
+		Rings.tick(p);
+	}
+}
