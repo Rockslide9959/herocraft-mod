@@ -39,11 +39,14 @@ dealt, 30% less taken, every 90 s. No move breaks a block.
 | Natural armour | 20 / 8 | 20 / 8 |
 | Fist | 13 | 15 |
 | Combo, damage a second with its cooldown | 59 in 3.9 s = 15.1 (Relentless 17.4) | 66 in 3.9 s = 16.9 (sun-powered 19.4) |
-| Hardest ordinary blow | 26, with full Momentum 41.6 | 44 charged |
-| Ultimate | 70 + 30, 75 s | 120, 90 s |
+| Hardest ordinary blow | Slam 30; 50 at most with every bonus (would be 69) | 44 charged, 50.6 sun-powered |
+| Ultimate | 70 + 30, 75 s; 100 at most with every bonus (would be 161) | 120, 90 s (never sun-powered: it spends the sun) |
 | Flight cruise / sprint / boost (b/s) | 20 / 55 / 75, full Momentum 20 / 71.5 / 97.5 | 20 / 65 / 100 |
 | Healing | 2.9 a second after 5 s of calm, 0.25 in a fight | 0.4 always |
 | Ranged | none | Heat Vision, Freeze Breath |
+
+Momentum (x1.6), Relentless (x1.15) and Last Stand (x1.25) multiply, x2.3 together, so `VpTable.blow` limits a blow: `SKYFALL_MAX` 100, `BLOW_MAX` 50.
+The Skyfall wave gets no Momentum (43 at most).
 
 A boss (300+ health) loses at most 8% of its health to a blow and is never carried or launched. Ordinary Viltrumites (250) can be carried, by this
 power's own rule (`VpMoves.canHold`); the shared limit is 200.

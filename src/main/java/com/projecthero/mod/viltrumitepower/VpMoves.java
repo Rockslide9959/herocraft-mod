@@ -249,7 +249,7 @@ public final class VpMoves {
 
 	/** One blow: {@code amount} times his state and the Momentum {@code power}; a boss never loses more than its share. */
 	static boolean strike(ServerPlayer p, LivingEntity e, float amount, float power) {
-		float dmg = amount * power * ViltrumitePower.damageFactor(p);
+		float dmg = VpTable.blow(amount, power * ViltrumitePower.damageFactor(p));
 		if (isBoss(e)) {
 			dmg = Math.min(dmg, e.getMaxHealth() * VpTable.BOSS_CAP);
 		}

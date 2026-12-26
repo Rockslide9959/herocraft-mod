@@ -50,8 +50,18 @@ public final class VpTable {
 	/** The most of a boss's full health one blow takes. */
 	public static final float BOSS_CAP = 0.08f;
 	public static final float BOSS_HEALTH = 300;
+	/**
+	 * The most one blow does with every bonus on it, so he never out-hits Superman: Skyfall 100 against his Solar Flare's 120 (the same
+	 * damage for each second of cooldown), everything else 50 against his sun-powered charged punch's 50.6.
+	 */
+	public static final float BLOW_MAX = 50, SKYFALL_MAX = 100;
 
 	private VpTable() {
+	}
+
+	/** One blow with all its bonuses, never past its limit. */
+	public static float blow(float amount, float bonus) {
+		return Math.min(amount * bonus, amount >= SKYFALL ? SKYFALL_MAX : BLOW_MAX);
 	}
 
 	/** What a blow gets from the bar: 1 empty .. 1.6 full. */

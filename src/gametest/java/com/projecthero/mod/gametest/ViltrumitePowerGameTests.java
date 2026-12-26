@@ -111,6 +111,19 @@ public class ViltrumitePowerGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	/** User-approved numbers, but every bonus at once never takes him past Superman. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void noBlowBeatsSupermans(GameTestHelper helper) {
+		float all = VpTable.momentumFactor(VpTable.MOMENTUM_MAX) * VpTable.RELENTLESS_DAMAGE * VpTable.LAST_STAND_DAMAGE;
+		helper.assertTrue(VpTable.blow(VpTable.SKYFALL, 1) == 70 && VpTable.blow(VpTable.SKYFALL, all) == 100, "Skyfall 70, 100 at most");
+		helper.assertTrue(VpTable.blow(VpTable.SKYFALL, all) <= com.projecthero.mod.kryptonian.KryptonianConfig.FLARE_DAMAGE, "under the Solar Flare");
+		float best = com.projecthero.mod.kryptonian.KryptonianConfig.CHARGED_MAX_DAMAGE * com.projecthero.mod.kryptonian.KryptonianConfig.SUN_POWER;
+		for (float hit : new float[] { VpTable.COMBO[3], VpTable.HAMMER, VpTable.SLAM, VpTable.THROW, VpTable.SKYFALL_WAVE }) {
+			helper.assertTrue(VpTable.blow(hit, 1) == hit && VpTable.blow(hit, all) <= best, hit + " stays under his charged punch");
+		}
+		helper.succeed();
+	}
+
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
 	public void theFirstBlowLands(GameTestHelper helper) {
 		ServerPlayer p = mock(helper);

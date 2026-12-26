@@ -19362,7 +19362,7 @@
   "projecthero.guide.viltrumite.passive_head": "Always on",
   "projecthero.guide.viltrumite.passive_text": "8 more hearts, hard fists, faster on foot, no fall damage, and three quarters of every hit is shrugged off. You can breathe in space. Double-tap jump to fly. After 5 seconds out of a fight your wounds close quickly. You can wear any armour with it.",
   "projecthero.guide.viltrumite.momentum_head": "Momentum",
-  "projecthero.guide.viltrumite.momentum_text": "Long, fast flight fills the bar above your keys. The fuller it is, the faster you fly, and your next hit takes all of it for up to 60% more damage. It drains when you slow down.",
+  "projecthero.guide.viltrumite.momentum_text": "Long, fast flight fills the bar above your keys. The fuller it is, the faster you fly, and your next hit takes all of it for up to 60% more damage. It drains when you slow down. With every bonus together, one hit does at most 50 damage, and Skyfall at most 100.",
   "projecthero.guide.viltrumite.last_stand_head": "Last Stand",
   "projecthero.guide.viltrumite.last_stand_text": "When you fall below a quarter of your health, you hit 25% harder and take 30% less for 8 seconds. Once every 90 seconds.",
   "projecthero.guide.viltrumite.controls": "Moves",
