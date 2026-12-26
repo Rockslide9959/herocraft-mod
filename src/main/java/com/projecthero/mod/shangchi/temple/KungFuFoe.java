@@ -414,6 +414,16 @@ public abstract class KungFuFoe extends PathfinderMob implements Trial {
 	private void guard() {
 		for (UUID id : List.copyOf(fighters)) {
 			ServerPlayer p = getServer().getPlayerList().getPlayer(id);
+			if (p != null && MasterTrial.of(p) instanceof Trial t && t != this) { // in another fight by now: not ours any more
+				fighters.remove(id);
+				outside.remove(id);
+				bar.removePlayer(p);
+				if (fighters.isEmpty()) {
+					stand(WAITING, 0);
+					return;
+				}
+				continue;
+			}
 			if (p == null || p.level() != level() || !p.isAlive() || p.isSpectator() || p.isCreative()) {
 				leave(id, p, null);
 				continue;

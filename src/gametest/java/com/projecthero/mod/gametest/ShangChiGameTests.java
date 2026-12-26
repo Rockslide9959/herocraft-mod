@@ -431,24 +431,31 @@ public class ShangChiGameTests implements FabricGameTest {
 	}
 
 	/** A deadly blow: alive, healed, at the gate, everything still there. */
-	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 300)
 	public void losingCostsNothing(GameTestHelper helper) {
 		TempleMaster m = master(helper);
 		ServerPlayer p = pupil(helper, 4.5, 3.5);
 		p.getInventory().setItem(5, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
 		m.enter(p);
-		p.setHealth(1f);
-		p.hurt(p.damageSources().mobAttack(m), 500f);
-		helper.assertTrue(p.isAlive() && p.getHealth() == p.getMaxHealth(), "healed: " + p.getHealth());
-		helper.assertTrue(p.getInventory().getItem(5).getCount() == 7, "nothing lost");
-		helper.assertTrue(p.blockPosition().closerThan(helper.absolutePos(new BlockPos(1, 2, 1)), 1.8), "outside the gate");
-		helper.assertFalse(MasterTrial.in(p), "out of the trial");
-		helper.assertFalse(PowerSuppression.isSuppressed(p), "with their powers back");
-		helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits for the next");
-		leave(helper, m, p);
+		boolean[] done = { false };
+		helper.onEachTick(() -> {
+			if (done[0] || m.scene()) { // (nothing hurts anybody while he only shows himself)
+				return;
+			}
+			done[0] = true;
+			p.setHealth(1f);
+			p.hurt(p.damageSources().mobAttack(m), 500f);
+			helper.assertTrue(p.isAlive() && p.getHealth() == p.getMaxHealth(), "healed: " + p.getHealth());
+			helper.assertTrue(p.getInventory().getItem(5).getCount() == 7, "nothing lost");
+			helper.assertTrue(p.blockPosition().closerThan(helper.absolutePos(new BlockPos(1, 2, 1)), 1.8), "outside the gate");
+			helper.assertFalse(MasterTrial.in(p), "out of the trial");
+			helper.assertFalse(PowerSuppression.isSuppressed(p), "with their powers back");
+			helper.assertTrue(m.mode() == TempleMaster.WAITING && m.getHealth() == m.getMaxHealth(), "and he waits for the next");
+			leave(helper, m, p);
+		});
 	}
 
-	/** The whole of it: the temple, the clearing, the sky, the last piece. Beaten, the one who asked gets the rings, once, everyone is home again and he rests. */
+	/** The whole of it: the temple, the clearing, the sky, the last piece. Beaten, everyone who fought gets the rings, once, everyone is home again and he rests. */
 	@GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "shang_master_win", timeoutTicks = 1200)
 	public void winningGivesTheRingsOnce(GameTestHelper helper) {
 		TempleMaster m = master(helper);
@@ -520,7 +527,8 @@ public class ShangChiGameTests implements FabricGameTest {
 			helper.assertTrue(step[0] == 9, "how far they are: " + step[0] + ", phase " + m.fighting().phase());
 			helper.assertTrue(m.isAlive() && m.mode() == TempleMaster.RESTING && m.gave(), "he yields, mode " + m.mode());
 			helper.assertTrue(a.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "the rings for the one who asked");
-			helper.assertFalse(b.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "and only them");
+			helper.assertTrue(b.getInventory().countItem(TenRingsItem.TEN_RINGS) == 1, "and for who fought beside them");
+			helper.assertFalse(c.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS)), "not for who only watched");
 			helper.assertFalse(MasterTrial.in(a) || MasterTrial.in(b), "the trial is over");
 			for (ServerPlayer p : new ServerPlayer[] { a, b }) {
 				helper.assertTrue(!MasterArena.inside(p) && p.position().distanceTo(gate) < 4, "home at the gate: " + p.position().distanceTo(gate));

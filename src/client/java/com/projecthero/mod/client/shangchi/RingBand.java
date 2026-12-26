@@ -1,5 +1,7 @@
 package com.projecthero.mod.client.shangchi;
 
+import java.util.function.DoubleFunction;
+
 import com.projecthero.mod.shangchi.rings.EnergyRing;
 
 import net.minecraft.util.Mth;
@@ -27,14 +29,19 @@ final class RingBand {
 	 * @param half   half the band's height
 	 */
 	static void draw(RingFire.Brush g, RingInk ink, Vec3 middle, Vec3 axis, double radius, double half, int n, double t, int way, double start, float closed, float strong) {
+		Vec3[] plane = EnergyRing.plane(axis);
+		draw(g, ink, a -> EnergyRing.at(middle, plane, radius, a), middle, radius, axis.normalize().scale(half), n, t, way, start, closed, strong);
+	}
+
+	/** The same along any closed way ({@code line}: the point at an angle); {@code up}: half its height, {@code radius}: how far it reaches from its middle. */
+	static void draw(RingFire.Brush g, RingInk ink, DoubleFunction<Vec3> line, Vec3 middle, double radius, Vec3 up, int n, double t, int way, double start, float closed, float strong) {
 		double off = middle.distanceTo(g.eye());
 		if (closed <= 0.01f || strong <= 0.01f || n <= 0 || off > 160 + radius) {
 			return;
 		}
 		boolean far = off > 48 + radius;
 		int seg = far ? 32 : radius > 5 ? 96 : 64;
-		Vec3[] plane = EnergyRing.plane(axis);
-		Vec3 up = axis.normalize().scale(half);
+		float core = (float) Math.max(0.012, up.length() * 0.16);
 		double gap = ALL / n, trail = gap * closed * (closed > 0.98f ? 1.04 : 1), lead = angle(0, n, t, way, start);
 		float join = Mth.clamp((closed - 0.8f) / 0.2f, 0, 1);
 		Vec3 last = null;
@@ -43,11 +50,12 @@ final class RingBand {
 			double a = i * ALL / seg, u = Math.min(1, Mth.positiveModulo(way * (lead - a), gap) / trail);
 			float open = (float) Math.pow(1 - u, 1.15), full = n > 1 ? 0.6f + 0.4f * (float) Math.pow(1 - u, 2.2) : 0.36f + 0.64f * (float) Math.pow(1 - u, 2.2);
 			float k = Mth.lerp(join, open, full) * strong * (0.78f + 0.22f * RingFire.noise((i % seg) * 0.7 - way * t * 1.9, 17));
-			Vec3 p = EnergyRing.at(middle, plane, radius, a);
+			Vec3 p = line.apply(a);
 			if (last != null) {
 				strip(g, ink, last, p, up, was, k, 0.86f, 0.95f);
 				if (!far) {
 					strip(g, ink, last, p, up.scale(2.7), was, k, 0.5f, 0.3f);
+					RingFire.line(g, last, p, core, core, ink.at(0.95f, 0.9f * was), ink.at(0.95f, 0.9f * k)); // it is seen edge-on too
 				}
 			}
 			last = p;
@@ -55,7 +63,7 @@ final class RingBand {
 		}
 		float dot = (float) Mth.clamp(0.16 + off * 0.012, 0.2, 1.1);
 		for (int i = 0; i < n; i++) { // the small rings stay bright points in it
-			RingFire.glow(g, EnergyRing.at(middle, plane, radius, angle(i, n, t, way, start)), dot, ink.at(0.95f, 0.85f * strong), ink.at(0.5f, 0));
+			RingFire.glow(g, line.apply(angle(i, n, t, way, start)), dot, ink.at(0.95f, 0.85f * strong), ink.at(0.5f, 0));
 		}
 	}
 
@@ -69,6 +77,13 @@ final class RingBand {
 			v(g, b.add(o), eb);
 			v(g, a.add(o), ea);
 		}
+	}
+
+	static void quad(RingFire.Brush g, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int ab, int cd) {
+		v(g, a, ab);
+		v(g, b, cd);
+		v(g, c, cd);
+		v(g, d, ab);
 	}
 
 	private static void v(RingFire.Brush g, Vec3 p, int c) {

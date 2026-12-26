@@ -20,11 +20,12 @@ public final class EnergyRing {
 	private EnergyRing() {
 	}
 
-	/** How far round they are after {@code t} ticks, in radians: slowly at first, then full speed. */
+	/** How far round they are after {@code t} ticks, in radians: slowly at first, then full speed, the laps a little uneven so that no ring ever seems to stand still. */
 	public static double turned(double t) {
 		t = Math.max(0, t);
 		double k = Math.min(t, CLOSE), more = Math.max(0, t - CLOSE);
-		return SLOW * t + (FAST - SLOW) * (k * k * k / (3 * CLOSE * CLOSE) + more);
+		double a = SLOW * t + (FAST - SLOW) * (k * k * k / (3 * CLOSE * CLOSE) + more);
+		return a + 0.4 * Math.sin(a * 0.37);
 	}
 
 	/** 0 = only the rings, 1 = one closed band. */

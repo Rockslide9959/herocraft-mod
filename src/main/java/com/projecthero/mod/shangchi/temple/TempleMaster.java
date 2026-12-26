@@ -480,10 +480,9 @@ public class TempleMaster extends KungFuFoe {
 	@Override
 	protected void concede() {
 		List<ServerPlayer> all = present();
-		ServerPlayer to = winner(all);
-		boolean gives = to != null && !ShangChi.hasRings(to);
+		List<ServerPlayer> get = all.stream().filter(p -> !ShangChi.hasRings(p) && !p.getInventory().contains(new ItemStack(TenRingsItem.TEN_RINGS))).toList(); // everyone who fought
 		for (ServerPlayer p : all) {
-			say(p, p != to ? "beaten" : gives ? "give" : "spar");
+			say(p, get.contains(p) ? "give" : "spar");
 			p.giveExperiencePoints(200);
 		}
 		won = true;
@@ -495,9 +494,9 @@ public class TempleMaster extends KungFuFoe {
 		teleportTo(m.x, m.y, m.z);
 		MasterScenes.begin(this, MasterScenes.VICTORY, all);
 		sound(SoundEvents.BELL_BLOCK, 1.6f, 0.8f);
-		if (gives) {
+		for (ServerPlayer p : get) {
 			ItemStack rings = new ItemStack(TenRingsItem.TEN_RINGS);
-			if (!to.getInventory().add(rings)) {
+			if (!p.getInventory().add(rings)) {
 				net.minecraft.world.entity.item.ItemEntity drop;
 				if (realm && other != null) { // no room: they wait at the gate, where everyone comes back to
 					Vec3 g = Vec3.atBottomCenterOf(other.gate());
@@ -505,14 +504,14 @@ public class TempleMaster extends KungFuFoe {
 					drop.setUnlimitedLifetime();
 					other.level().addFreshEntity(drop);
 				} else {
-					drop = to.drop(rings, false);
+					drop = p.drop(rings, false);
 				}
 				if (drop != null) {
 					drop.setNoPickUpDelay();
-					drop.setTarget(to.getUUID());
+					drop.setTarget(p.getUUID());
 				}
 			}
-			level().playSound(null, to.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, getSoundSource(), 0.8f, 1f);
+			level().playSound(null, p.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, getSoundSource(), 0.8f, 1f);
 		}
 	}
 

@@ -117,7 +117,7 @@ tinted). The engraving always shows the colour (`ring_ink`), and active only add
 
 - `TempleMaster` is the boss and the trial in one: who fights, who asked, and the way home all live in the entity. `MasterTrial` only keeps
   a map from player to master (for the packet filter, the death hook and the block rules); `ServerStateReset` clears it through `ShangChi`.
-- Right-click tells the rules, right-click again starts. More people can join. The rings go to whoever asked.
+- Right-click tells the rules, right-click again starts. More people can join. Everyone who fought and has no rings yet gets them.
 - Only who has the kung fu may fight. In there it is the base kit: his own rings are sealed, other powers, suits and gadgets are off
   (`PowerSuppression.suppress` every tick; `MasterTrial.blocksPayload` lets only Shang-Chi's own packets through).
 - Nothing can be lost: `ALLOW_DEATH` in a phase before every other power's, so no totem and no "cheat death" is spent. Healed, at the gate.
