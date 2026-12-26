@@ -57,6 +57,10 @@ public final class AbilityRouter {
 			return;
 		}
 		AbilitySlot slot = AbilitySlot.byNumber(slotNumber);
+		// v0.18.11 (user): in a suit a squad mate sent, R is that suit's Repulsor Blast, whatever power they have (or none)
+		if (slot == AbilitySlot.SLOT_1 && com.projecthero.mod.ironman.entity.LentRepulsor.key(player, pressed)) {
+			return;
+		}
 		// v0.18.11 (user): X at your own standing Mk XII cloaks / uncloaks it, whatever other power has X
 		if (pressed && slot == AbilitySlot.SLOT_3 && com.projecthero.mod.ironman.ability.era1.EraThreeWraith.sentryKey(player, true)) {
 			return;

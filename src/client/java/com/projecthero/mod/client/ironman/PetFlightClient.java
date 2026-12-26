@@ -56,6 +56,7 @@ public final class PetFlightClient {
 
 	public static void initialize() {
 		PetFlight.climb = () -> Minecraft.getInstance().options.keyJump.isDown() && Minecraft.getInstance().screen == null;
+		PetFlight.sprint = () -> Minecraft.getInstance().options.keySprint.isDown() && Minecraft.getInstance().screen == null;
 		ClientTickEvents.END_CLIENT_TICK.register(PetFlightClient::tick);
 		WorldRenderEvents.AFTER_ENTITIES.register(PetFlightClient::jets);
 	}

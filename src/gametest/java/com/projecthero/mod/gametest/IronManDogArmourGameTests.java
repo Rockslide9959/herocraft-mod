@@ -207,7 +207,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 			t.suit.setIntegrity(5f);
 			float hp = t.dog.getHealth();
 			IronManDamage.onAllowDamage(t.dog, h.getLevel().damageSources().generic(), 8f);
-			h.assertTrue(t.suit.integrity() == 0f && t.dog.getHealth() < hp && t.dog.getHealth() > hp - 5f, "the rest of the hit lands");
+			h.assertTrue(t.suit.integrity() == 0f && t.dog.getHealth() == hp, "and the rest of the hit goes nowhere");
 			h.succeedWhen(() -> {
 				h.assertTrue(SentryLend.onPet(t.dog) == null && t.suit.phase() == IronManSentryEntity.PHASE_IDLE, "and it is off the dog");
 				four(t);
@@ -314,7 +314,7 @@ public class IronManDogArmourGameTests implements FabricGameTest {
 					int shots = t.suit.shotCounter();
 					float each = shots == 0 ? 0f : lost(husk) / shots;
 					h.assertTrue(shots >= 3 && shots <= 4, "a shot every second and a half, sitting too (" + shots + " in five)");
-					h.assertTrue(each > 2.5f && each < 6.5f, "about four damage each (" + each + ")");
+					h.assertTrue(Math.abs(each - com.projecthero.mod.ironman.entity.PetBoost.shot(t.suit.suitId())) < 1f, "half its Mark's Repulsor Blast each (" + each + ")");
 					h.assertTrue(husk.getLastHurtByMob() == t.owner, "the owner's hit");
 					h.assertTrue(t.suit.reactorCharge() < energy, "for some of its energy");
 					h.assertTrue(villager.getHealth() == villager.getMaxHealth() && pig.getHealth() == pig.getMaxHealth()

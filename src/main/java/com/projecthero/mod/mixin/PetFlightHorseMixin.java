@@ -25,7 +25,7 @@ public abstract class PetFlightHorseMixin {
 
 	@Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
 	private void projecthero$petFlightLands(float distance, float multiplier, DamageSource source, CallbackInfoReturnable<Boolean> cir) {
-		if (PetFlight.softLanding((AbstractHorse) (Object) this)) {
+		if (PetFlight.softLanding((AbstractHorse) (Object) this, distance, multiplier, source)) {
 			cir.setReturnValue(false);
 		}
 	}
