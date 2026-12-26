@@ -344,13 +344,13 @@ public final class GhostfreakKit extends AlienKit {
 		// v0.18.7: and one who is knocked down in a squad (a knocked body is nobody's to drive; Ghostfreak's usual cooldown)
 		com.projecthero.mod.squad.SquadKnockdown.KNOCKED_DOWN.register(GhostfreakKit::releaseVictim);
 		// and while possessed, their own hands do nothing (the client already takes no keys; this is the server's word on it)
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
 				&& possessorOf(sp) != null ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseItemCallback.EVENT.register((player, level, hand) -> !level.isClientSide() && player instanceof ServerPlayer sp && possessorOf(sp) != null
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, level, hand) -> !level.isClientSide() && player instanceof ServerPlayer sp && possessorOf(sp) != null
 				? InteractionResultHolder.fail(player.getItemInHand(hand)) : InteractionResultHolder.pass(player.getItemInHand(hand)));
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
 				&& possessorOf(sp) != null ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> !level.isClientSide() && player instanceof ServerPlayer sp
 				&& possessorOf(sp) != null ? InteractionResult.FAIL : InteractionResult.PASS);
 	}
 

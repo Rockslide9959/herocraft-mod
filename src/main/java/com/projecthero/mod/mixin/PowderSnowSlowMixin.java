@@ -35,7 +35,7 @@ public abstract class PowderSnowSlowMixin {
 		if (!state.is(Blocks.POWDER_SNOW)) {
 			return;
 		}
-		if ((Entity) (Object) this instanceof Player player && CryokinesisHandlers.active(player)) {
+		if ((Entity) (Object) this instanceof Player player && CryokinesisHandlers.active(player) && !com.projecthero.mod.dampener.PowersOff.off(player)) {
 			ci.cancel();
 		}
 	}

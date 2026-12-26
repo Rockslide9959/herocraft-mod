@@ -162,13 +162,13 @@ public final class HeroToughness {
 	public static void initialize() {
 		registerNaturalArmour();
 		ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(Event.DEFAULT_PHASE, CUT_PHASE);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(CUT_PHASE, (entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(CUT_PHASE, (entity, source, amount) -> {
 			if (!(entity instanceof Player p) || TIERS.isEmpty() || REISSUING.get()) {
 				return true;
 			}
 			return cut(entity, source, amount, takenFactor(p));
 		});
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && fallImmune(p)) {
 				p.resetFallDistance();
 				return false;

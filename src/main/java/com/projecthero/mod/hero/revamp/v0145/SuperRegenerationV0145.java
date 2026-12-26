@@ -24,11 +24,11 @@ public final class SuperRegenerationV0145 {
 		MutationVisuals.registerFlag(SuperRegenerationHandlers.VEINS_FLAG, SuperRegenerationHandlers::regenerating);
 
 		// Revive charges: a lethal hit spends a ready charge -- checked before any Totem of Undying.
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && SuperRegenerationHandlers.tryRevive(p, source)));
 
 		// 1 s of damage immunity after a revive (/kill and the void excepted).
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && SuperRegenerationHandlers.immune(p)
 					&& !source.is(DamageTypes.GENERIC_KILL) && !source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
 				return false;

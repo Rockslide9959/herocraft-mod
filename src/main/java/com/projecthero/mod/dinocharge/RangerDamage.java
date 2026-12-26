@@ -20,7 +20,7 @@ public final class RangerDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(RangerDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(RangerDamage::allowDamage);
 	}
 
 	public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {

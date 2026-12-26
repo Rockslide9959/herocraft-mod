@@ -147,7 +147,11 @@ public final class HulkbusterBuildRenderer {
 		pose.pushPose();
 		Matrix4f base = place(pose, w);
 		if (!f.closed && !p.isInvisible()) {
-			pilot(p, f, pose, buffers, lit, inside);
+			ItemStack[] inner = w.inner(p);
+			pilot(p, f, pose, buffers, lit, inside, inner);
+			if (inner != null) {
+				innerSuit(p, inner, f, pose, buffers, lit, inside, partial);
+			}
 		}
 		pose.popPose();
 		suit(p, c, w, f, t, base, buffers, lit, inside);
@@ -202,8 +206,14 @@ public final class HulkbusterBuildRenderer {
 		}
 	}
 
-	/** The pilot in their own skin, at their own size, exactly where the clip has them. */
-	private static void pilot(AbstractClientPlayer p, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light, boolean headless) {
+	/** An Iron Man piece fits as closely as the skin's outer layer (hair, sleeves), which would show through it. */
+	private static boolean covered(ItemStack[] inner, int slot) {
+		return inner != null && inner[slot].getItem() instanceof IronManArmorItem;
+	}
+
+	/** The pilot in their own skin, at their own size, exactly where the clip has them; {@code inner} (or null) = the suit over it. */
+	private static void pilot(AbstractClientPlayer p, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light, boolean headless,
+			ItemStack[] inner) {
 		EntityRenderer<? super AbstractClientPlayer> r = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
 		if (!(r instanceof PlayerRenderer renderer)) {
 			return;
@@ -219,27 +229,98 @@ public final class HulkbusterBuildRenderer {
 		// v: which three of the pilot channels turn the part
 		if (!headless) {
 			part(m.head, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
-			part(m.hat, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
+			if (!covered(inner, 0)) {
+				part(m.hat, 0f, 0f, f.pilot, 6, pose, vc, light, overlay);
+			}
 		}
 		part(m.body, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
-		part(m.jacket, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.jacket, 0f, 0f, f.pilot, -1, pose, vc, light, overlay);
+		}
 		part(m.rightArm, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
-		part(m.rightSleeve, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.rightSleeve, -5f, 2f, f.pilot, 9, pose, vc, light, overlay);
+		}
 		part(m.leftArm, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
-		part(m.leftSleeve, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
-		part(m.rightLeg, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
-		part(m.rightPants, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
-		part(m.leftLeg, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
-		part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
+		if (!covered(inner, 1)) {
+			part(m.leftSleeve, 5f, 2f, f.pilot, 12, pose, vc, light, overlay);
+		}
+		// the suits' inner leg plates sit just inside a player's leg: under one, the legs are a touch narrower, clear of both sides
+		boolean plated = covered(inner, 2) && covered(inner, 3);
+		float apart = plated ? 2f : 1.9f, wide = plated ? 0.95f : 1f;
+		part(m.rightLeg, -apart, 12f, wide, f.pilot, 15, pose, vc, light, overlay);
+		if (!covered(inner, 2)) {
+			part(m.rightPants, -1.9f, 12f, f.pilot, 15, pose, vc, light, overlay);
+		}
+		part(m.leftLeg, apart, 12f, wide, f.pilot, 18, pose, vc, light, overlay);
+		if (!covered(inner, 2)) {
+			part(m.leftPants, 1.9f, 12f, f.pilot, 18, pose, vc, light, overlay);
+		}
 		pose.popPose();
 	}
 
+	private static net.minecraft.world.entity.decoration.ArmorStand stand;
+	/** One model pixel, in blocks. */
+	private static final double STAND_PIXEL = 1 / 16.0;
+
+	/** What the pilot wears under the suit, on them: an unseen armour stand of their size in their pose. */
+	private static void innerSuit(AbstractClientPlayer p, ItemStack[] inner, HulkbusterClip.Frame f, PoseStack pose, MultiBufferSource buffers, int light,
+			boolean headless, float partial) {
+		if (stand == null || stand.level() != p.level()) {
+			stand = new net.minecraft.world.entity.decoration.ArmorStand(p.level(), 0, 0, 0);
+			stand.setInvisible(true); // only the armour shows
+			stand.setNoBasePlate(true);
+			stand.setShowArms(true);
+			stand.setNoGravity(true);
+		}
+		stand.setYRot(180f);
+		stand.yRotO = stand.yBodyRot = stand.yBodyRotO = stand.yHeadRot = stand.yHeadRotO = 180f;
+		stand.tickCount = p.tickCount;
+		stand.setHeadPose(turned(f, 6));
+		stand.setRightArmPose(turned(f, 9));
+		stand.setLeftArmPose(turned(f, 12));
+		stand.setRightLegPose(turned(f, 15));
+		stand.setLeftLegPose(turned(f, 18));
+		pose.pushPose();
+		pose.last().pose().mul(matrix(HulkbusterClip.pilotFrame(f)));
+		pose.scale(-8f, 8f, 8f); // an entity's own space is not mirrored
+		var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+		dispatcher.setRenderShadow(false);
+		try {
+			// an armour stand's head sits a pixel lower than a player's: the helmet on its own, put right
+			for (int pass = headless ? 1 : 0; pass < 2; pass++) {
+				stand.setItemSlot(EquipmentSlot.HEAD, pass == 0 ? inner[0] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.CHEST, pass == 1 ? inner[1] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.LEGS, pass == 1 ? inner[2] : ItemStack.EMPTY);
+				stand.setItemSlot(EquipmentSlot.FEET, pass == 1 ? inner[3] : ItemStack.EMPTY);
+				dispatcher.render(stand, 0.0, pass == 0 ? STAND_PIXEL : 0.0, 0.0, 0f, partial, pose, buffers, light);
+			}
+		} finally {
+			dispatcher.setRenderShadow(true);
+			pose.popPose();
+		}
+	}
+
+	private static net.minecraft.core.Rotations turned(HulkbusterClip.Frame f, int at) {
+		return new net.minecraft.core.Rotations(f.pilot[at], f.pilot[at + 1], f.pilot[at + 2]);
+	}
+
+	/** A world was left. */
+	static void clear() {
+		stand = null;
+	}
+
 	private static void part(ModelPart part, float x, float y, float[] channels, int at, PoseStack pose, VertexConsumer vc, int light, int overlay) {
+		part(part, x, y, 1f, channels, at, pose, vc, light, overlay);
+	}
+
+	private static void part(ModelPart part, float x, float y, float wide, float[] channels, int at, PoseStack pose, VertexConsumer vc, int light, int overlay) {
 		var was = part.storePose();
 		boolean visible = part.visible, skip = part.skipDraw;
 		part.setPos(x, y, 0f);
 		part.setRotation(at < 0 ? 0f : channels[at] * Mth.DEG_TO_RAD, at < 0 ? 0f : channels[at + 1] * Mth.DEG_TO_RAD, at < 0 ? 0f : channels[at + 2] * Mth.DEG_TO_RAD);
-		part.xScale = part.yScale = part.zScale = 1f;
+		part.xScale = wide;
+		part.yScale = part.zScale = 1f;
 		part.visible = true;
 		part.skipDraw = false;
 		part.render(pose, vc, light, overlay);

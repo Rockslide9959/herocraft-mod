@@ -52,15 +52,15 @@ public final class GhostRiderDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(GhostRiderDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(GhostRiderDamage::allowDamage);
 		// v0.18.7 (user): at night the full Spirit can't die -- a pillar of hellfire, then he reforms (GhostRider#hellfirePillar); by day
 		// the Half Spirit and the human die like anyone (and the squad knockdown, later in ALLOW_DEATH, still applies)
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !GhostRider.hellfirePillar(p, source));
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p) || !GhostRider.hellfirePillar(p, source));
 		// v0.18.7 (user): the Half Spirit is A tier -- 60% less damage (the Chain Guard halves what is left)
 		com.projecthero.mod.combat.HeroToughness.registerTier(GhostRider.KEY, p -> GhostRider.halfSpirit(p) && !GhostRider.inPillar(p)
 				? com.projecthero.mod.combat.HeroToughness.A_TIER_FACTOR * (GhostRider.guardUp(p) ? GhostRiderConfig.GUARD_FACTOR : 1f) : 1.0);
 		// v0.16.5 (user): "make ghost riders punches set enemies on fire" -- any hand-to-hand hit while he is transformed
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (blocked || taken <= 0f || !(source.getEntity() instanceof ServerPlayer gr) || source.getDirectEntity() != gr || gr == entity
 					|| !source.is(DamageTypes.PLAYER_ATTACK) || !GhostRider.transformed(gr) || entity.fireImmune()) {
 				return;
@@ -72,7 +72,7 @@ public final class GhostRiderDamage {
 			}
 		});
 		// v0.18.7: in the hellfire pillar he can't act -- no punches either
-		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) ->
 				!level.isClientSide() && GhostRider.inPillar(player) ? net.minecraft.world.InteractionResult.FAIL
 						: net.minecraft.world.InteractionResult.PASS);
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

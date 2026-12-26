@@ -344,7 +344,7 @@ public final class SwampfireKit extends AlienKit {
 		});
 		// v0.17.2 revamp, Reassembly: runs before the Omnitrix failsafe (an early phase), so lethal damage makes him mulch first
 		ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(EARLY, (entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(EARLY, (entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && Aliens.kit(ID) instanceof SwampfireKit k && k.isSwampfire(p)) {
 				return !k.reassemble(p, source);
 			}

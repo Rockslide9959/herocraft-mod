@@ -369,6 +369,7 @@ public final class IronManSentryClient {
 			boolean grounded = mc.player.onGround() && !mc.player.getAbilities().flying;
 			hudLine(g, Component.translatable(grounded ? "hud.projecthero.ironman.lent" : "hud.projecthero.ironman.lent_air",
 					suitName(in), percent(in), in.lentCharge()), y, in);
+			blastLine(g, y - 14, in);
 		}
 		int under = com.projecthero.mod.client.gui.IronManHud.underBlock(); // in a suit the keys have that corner: under the suit block then
 		y = under >= 0 ? under + 4 : g.guiHeight() - 11;
@@ -387,6 +388,23 @@ public final class IronManSentryClient {
 				lines++;
 			}
 		}
+	}
+
+	/** v0.18.11 (user: "players should be able to use repulsor blast if they are given the suit"): its key, and the bar under it fills while it cools down. */
+	private static void blastLine(GuiGraphics g, int y, IronManSentryEntity in) {
+		var spec = com.projecthero.mod.ironman.ability.era1.ArmourySpec.of(in.suitId());
+		Minecraft mc = Minecraft.getInstance();
+		if (spec == null) {
+			return;
+		}
+		long left = mc.player.getAttachedOrElse(com.projecthero.mod.attachment.ModAttachments.LENT_BLAST, 0L) - mc.level.getGameTime();
+		float done = left <= 0 || left > 200 ? 1f : 1f - Math.min(1f, left / (float) Math.max(1, spec.repulsorCooldown()));
+		boolean can = in.integrity() > 0f && in.lentCharge() * IronManEnergy.capacity(in.suitId()) / 100f >= spec.repulsorEnergy();
+		Component line = Component.translatable("hud.projecthero.ironman.lent_blast", com.projecthero.mod.client.ModKeyBindings.ABILITY_SLOTS[0].getTranslatedKeyMessage());
+		int w = Math.min(mc.font.width(line), g.guiWidth() - 16), x = g.guiWidth() / 2 - w / 2;
+		g.fill(x - 4, y - 3, x + w + 4, y + 11, 0x8C050B12);
+		g.drawString(mc.font, line, x, y, !can ? IronManGui.RED : done < 1f ? 0xFF7C93A3 : IronManGui.CYAN);
+		g.fill(x - 4, y + 10, x - 4 + Math.round((w + 8) * done), y + 11, can ? IronManGui.CYAN : IronManGui.RED);
 	}
 
 	private static Component suitName(IronManSentryEntity s) {

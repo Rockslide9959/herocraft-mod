@@ -616,7 +616,7 @@ public final class EnergyAbsorptionHandlers {
 		com.projecthero.mod.hero.PowerPassives.registerTick(KEY, EnergyAbsorptionHandlers::passiveTick);
 
 		// Melee while Absorption Mode is on or while Empowered: the blow carries the stored element.
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hitResult) -> {
 			if (world.isClientSide() || !(player instanceof ServerPlayer sp) || !(entity instanceof LivingEntity le)
 					|| !BatchCFx.ownsQuick(sp, KEY)) {
 				return InteractionResult.PASS;
@@ -868,7 +868,7 @@ public final class EnergyAbsorptionHandlers {
 
 	private static void registerRedstoneInteractions() {
 		// Right-click redstone dust: harvest it for a flat 5 energy.
-		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, world, hand, hitResult) -> {
 			if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp)
 					|| !ExperimentalPowers.owns(sp, power()) || !canAbsorb(sp)) {
 				return InteractionResult.PASS;
@@ -891,7 +891,7 @@ public final class EnergyAbsorptionHandlers {
 		});
 
 		// Sneak + use a Redstone Block (40) or Redstone Dust (5) in hand: burn it for energy.
-		UseItemCallback.EVENT.register((player, world, hand) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ITEM.register((player, world, hand) -> {
 			var stack = player.getItemInHand(hand);
 			if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
 					|| !(stack.is(Items.REDSTONE_BLOCK) || stack.is(Items.REDSTONE)) || !(player instanceof ServerPlayer sp)

@@ -20,7 +20,7 @@ public abstract class SaiyanNoFallMixin {
 	@Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
 	private void projecthero$saiyanNoFall(float distance, float multiplier, DamageSource source, CallbackInfoReturnable<Boolean> cir) {
 		Player self = (Player) (Object) this;
-		if (Saiyan.hasPower(self)) {
+		if (Saiyan.hasPower(self) && !com.projecthero.mod.dampener.PowersOff.off(self)) {
 			self.resetFallDistance();
 			cir.setReturnValue(false);
 		}

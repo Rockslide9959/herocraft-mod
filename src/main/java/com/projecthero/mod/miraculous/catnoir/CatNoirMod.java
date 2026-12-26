@@ -33,7 +33,7 @@ public final class CatNoirMod {
 		PayloadTypeRegistry.playS2C().register(CataclysmFxPayload.TYPE, CataclysmFxPayload.CODEC);
 
 		// Cat Reflexes: the next hits slip past (the sidestep is in tryDodge)
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && CatNoir.active(p) && CatNoir.reflexesLeft(p) > 0) {
 				return !CatNoirAbilities.tryDodge(p, source);
 			}
@@ -41,7 +41,7 @@ public final class CatNoirMod {
 		});
 
 		// CATACLYSM: one touch
-		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK_BLOCK.register((player, level, hand, pos, direction) -> {
 			if (hand != InteractionHand.MAIN_HAND || !CatNoir.charged(player)) {
 				return InteractionResult.PASS;
 			}
@@ -50,7 +50,7 @@ public final class CatNoirMod {
 			}
 			return InteractionResult.SUCCESS;
 		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (hand != InteractionHand.MAIN_HAND || !CatNoir.charged(player)) {
 				return InteractionResult.PASS;
 			}
@@ -59,7 +59,7 @@ public final class CatNoirMod {
 			}
 			return InteractionResult.SUCCESS;
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, entity, hit) -> {
 			if (!CatNoir.charged(player)) {
 				return InteractionResult.PASS;
 			}

@@ -23,7 +23,7 @@ public final class EngineMod {
 		EngineSounds.initialize();
 		QuirkKits.register(Quirk.ENGINE, new EngineKit());
 		EngineMeter.register(); // v0.17.1 framework: Engine Heat bands + pacing
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp) || !carryGesture(sp)) {
 				return InteractionResult.PASS;
 			}
@@ -33,7 +33,7 @@ public final class EngineMod {
 			}
 			return entity instanceof LivingEntity le && EngineMoves.carry(sp, le) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_BLOCK.register((player, level, hand, hit) -> {
 			if (!level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp && carryGesture(sp)
 					&& EngineMoves.carried(sp) != null) {
 				EngineMoves.setDown(sp);

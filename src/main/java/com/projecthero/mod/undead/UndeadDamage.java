@@ -27,8 +27,8 @@ public final class UndeadDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(UndeadDamage::allowDamage);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(UndeadDamage::allowDeath);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(UndeadDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register(UndeadDamage::allowDeath);
 	}
 
 	static void clearSessionState() {

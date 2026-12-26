@@ -107,7 +107,7 @@ public final class SpiderSense {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(SpiderSense::onAllowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(SpiderSense::onAllowDamage);
 	}
 
 	/** Record a threatening mob for the red danger glow -- per-viewer only, sent below in {@link #serverTick}. */

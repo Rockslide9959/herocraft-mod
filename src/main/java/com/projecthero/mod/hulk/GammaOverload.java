@@ -122,7 +122,7 @@ public final class GammaOverload {
 
 	public static void initialize() {
 		ServerTickEvents.END_SERVER_TICK.register(GammaOverload::tick);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayer player)) {
 				return true;
 			}

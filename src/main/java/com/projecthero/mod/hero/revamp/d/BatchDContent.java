@@ -58,14 +58,14 @@ public final class BatchDContent {
 			}
 		});
 		// Dying takes the blade with it before vanilla drops (or keepInventory keeps) the inventory.
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) -> {
 			if (entity instanceof Player p) {
 				HardLightBladeItem.purge(p);
 			}
 			return true;
 		});
 		// No hanging the blade in an item frame, dressing an armour stand or handing it to an allay.
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+		com.projecthero.mod.dampener.PowerHooks.USE_ENTITY.register((player, world, hand, entity, hit) -> {
 			if (HardLightBladeItem.isBlade(player.getItemInHand(hand))
 					&& (entity instanceof net.minecraft.world.entity.decoration.ItemFrame
 							|| entity instanceof net.minecraft.world.entity.decoration.ArmorStand

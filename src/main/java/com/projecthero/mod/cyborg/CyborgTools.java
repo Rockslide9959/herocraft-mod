@@ -195,6 +195,9 @@ public final class CyborgTools {
 
 	/** How fast his bare hand digs {@code state} with the Drill / Saw out (0 = no tool out that helps). */
 	public static float destroySpeed(Player p, BlockState state) {
+		if (com.projecthero.mod.dampener.PowersOff.off(p)) { // v0.18.11: powers off
+			return 0f;
+		}
 		float best = 0f;
 		if (out(p, DRILL)) {
 			best = Math.max(PICKAXE.getDestroySpeed(state), SHOVEL.getDestroySpeed(state));
@@ -206,6 +209,9 @@ public final class CyborgTools {
 
 	/** Whether the Drill / Saw out harvests {@code state} like the netherite tools would. */
 	public static boolean harvests(Player p, BlockState state) {
+		if (com.projecthero.mod.dampener.PowersOff.off(p)) { // v0.18.11: powers off
+			return false;
+		}
 		if (out(p, DRILL)) {
 			return PICKAXE.isCorrectToolForDrops(state) || SHOVEL.isCorrectToolForDrops(state);
 		}

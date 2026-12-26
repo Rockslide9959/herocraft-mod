@@ -48,7 +48,7 @@ public final class BlueBeetleDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(BlueBeetleDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(BlueBeetleDamage::allowDamage);
 	}
 
 	static void clearSessionState() {

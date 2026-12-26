@@ -2,6 +2,7 @@ package com.projecthero.mod.city;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
@@ -24,7 +25,14 @@ public final class City {
 	public static final String REPAIR_RULE_NAME = "projectheroCityRepair";
 	public static GameRules.Key<GameRules.BooleanValue> REPAIR_RULE;
 
+	private static long lastTickNanos;
+
 	private City() {
+	}
+
+	/** How long damage tracking and repairs took in the last server tick. */
+	public static long lastTickNanos() {
+		return lastTickNanos;
 	}
 
 	public static void initialize() {
@@ -33,9 +41,13 @@ public final class City {
 		CityLocator.initialize();
 		REPAIR_RULE = GameRuleRegistry.register(REPAIR_RULE_NAME, GameRules.Category.UPDATES, GameRuleFactory.createBooleanRule(true));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			long start = System.nanoTime();
 			CityDamageTracker.tick(server);
 			CityRepair.tick(server);
+			lastTickNanos = System.nanoTime() - start;
 		});
+		// a blast still being worked through is written down before the world is saved
+		ServerLifecycleEvents.SERVER_STOPPING.register(CityDamageTracker::flushAll);
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof Villager v) {
 				CityRepair.onVillagerLoad(v, level);
@@ -51,6 +63,8 @@ public final class City {
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof Villager v && CityCops.isCop(v)) {
 				CityCops.forget(v);
+			} else if (entity instanceof Villager v && v.level() instanceof ServerLevel level) {
+				CityRepair.onVillagerDeath(v, level);
 			}
 		});
 		com.projecthero.mod.crime.Crimes.addListener(CityCops::onCrimeBegin);

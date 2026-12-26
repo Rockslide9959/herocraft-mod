@@ -28,8 +28,8 @@ public final class AdamWarlockDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(AdamWarlockDamage::allowDamage);
-		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(AdamWarlockDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p) || adminKill(source) || !AdamWarlock.cheatDeath(p, source));
 	}
 

@@ -72,7 +72,7 @@ public final class SuperSpeedV0145 {
 					SuperSpeedTimeSlow.onDisconnect(handler.getPlayer());
 				});
 
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			// Time Slow: the full-speed caster can keep hitting slowed victims at the normal cadence
 			SuperSpeedTimeSlow.onIncomingDamage(entity, source);
 			// Phase: a phasing speedster can't deal damage (their own immunity lives in HeroDamageRules)
@@ -98,7 +98,7 @@ public final class SuperSpeedV0145 {
 				SuperSpeedHandlers.clearExhaustion(sp);
 			}
 		});
-		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, level, hand, target, hit) ->
 				SuperSpeedHandlers.phasing(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 		ServerLifecycleEvents.SERVER_STOPPING.register(SuperSpeedTimeSlow::onServerStopping);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

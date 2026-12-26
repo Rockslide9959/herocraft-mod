@@ -351,6 +351,13 @@ public abstract class CrimeEvent extends EventInstance {
 		onCrookDown(level, crook, killer);
 	}
 
+	/** v0.18.11: a crook in Power Cuffs is out of it like one put down, and no longer this crime's to vanish. */
+	public void arrested(ServerLevel level, Mob crook, ServerPlayer by) {
+		addContribution(by.getUUID(), KILL_CREDIT);
+		disown(crook.getUUID());
+		onCrookDown(level, crook, by);
+	}
+
 	/** The helper who did the most, or {@code null}. */
 	public UUID topHelper() {
 		UUID best = null;

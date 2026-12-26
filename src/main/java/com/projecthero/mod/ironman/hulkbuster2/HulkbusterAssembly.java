@@ -315,7 +315,7 @@ public final class HulkbusterAssembly {
 		r.doneAt = now;
 		giveBackFlight(p, r);
 		if (b.up()) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.suit_online",
+			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hulkbuster_2.online",
 					Component.translatable("projecthero.ironman.suit." + SUIT + ".name")).withStyle(ChatFormatting.AQUA), true);
 			if (b.air() && !p.isInWater() && Double.isNaN(groundUnder(p.serverLevel(), p.position()))) {
 				IronManFlight.setFlying(p, true);
@@ -332,6 +332,7 @@ public final class HulkbusterAssembly {
 		if (!IronManArmor.wearingAnyIronMan(p)) {
 			TonyStark.setActiveSuit(p, "");
 		}
+		com.projecthero.mod.ironman.HulkbusterInnerSuit.tick(p); // back in what they wore under it, the moment it is off
 		p.containerMenu.broadcastChanges();
 		return true;
 	}

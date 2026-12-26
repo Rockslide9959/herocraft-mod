@@ -28,7 +28,7 @@ public final class DoomArmourDamage {
 
 	static void initialize() {
 		HeroNaturalArmour.register(DoomArmour.KEY, DoomArmour::worn);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(HeroToughness.CUT_PHASE, DoomArmourDamage::allow);
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(HeroToughness.CUT_PHASE, DoomArmourDamage::allow);
 	}
 
 	/** The share of {@code source}'s hit he still takes with the armour on. */

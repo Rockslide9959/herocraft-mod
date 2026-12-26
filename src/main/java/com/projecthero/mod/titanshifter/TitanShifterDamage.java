@@ -18,7 +18,7 @@ public final class TitanShifterDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && TitanFormEntity.isOwnerRider(p)) {
 				TitanFormEntity f = (TitanFormEntity) p.getVehicle();
 				if (source.getEntity() instanceof Mob && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {

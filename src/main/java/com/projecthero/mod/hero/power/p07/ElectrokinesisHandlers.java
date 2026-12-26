@@ -629,7 +629,7 @@ public final class ElectrokinesisHandlers {
 		}));
 
 		// Charged Mode reactive backlash: hitting a charged hero jolts *them* for 3 and staggers them.
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer sp && chargedModeActive(sp) && source.getEntity() instanceof LivingEntity) {
 				sp.setHealth(Math.max(1.0f, sp.getHealth() - 3.0f));
 				sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, true, true));
@@ -640,7 +640,7 @@ public final class ElectrokinesisHandlers {
 		});
 
 		// Charged melee: a bonus jolt and a static stack on every punch.
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+		com.projecthero.mod.dampener.PowerHooks.ATTACK.register((player, world, hand, entity, hitResult) -> {
 			if (!world.isClientSide() && player instanceof ServerPlayer sp && chargedModeActive(sp)
 					&& entity instanceof LivingEntity le) {
 				com.projecthero.mod.hero.power.MutationDamage.hurt(sp, le, AbilityHelpers.kinetic(sp), 3.0f);

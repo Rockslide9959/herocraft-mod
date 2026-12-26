@@ -26,8 +26,8 @@ public final class RavenDamage {
 	}
 
 	public static void initialize() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(RavenDamage::allowDamage);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, dealt, blocked) -> {
+		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register(RavenDamage::allowDamage);
+		com.projecthero.mod.dampener.PowerHooks.AFTER.register((entity, source, base, dealt, blocked) -> {
 			if (dealt > 0f && entity instanceof ServerPlayer p && Raven.hasPower(p)) {
 				Raven.onHurt(p, dealt);
 				RavenSpells.onHurt(p, source, dealt);
