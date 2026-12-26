@@ -14,11 +14,11 @@ else{
  rep('p.setYRot(180f);\n\t\tp.yRotO = 180f;','p.setYRot(lockYaw);\n\t\tp.yRotO = lockYaw;');
  for(const k of ['yBodyRot','yBodyRotO','yHeadRot','yHeadRotO'])rep('p.'+k+' = 180f;','p.'+k+' = lockYaw;');
  rep('private static float lockPitch = 0f;','private static float lockPitch = 0f, lockYaw = 180f;\n\tprivate static float baseRate = 20f;');
- rep('j[0].equals("case") ?','j[0].equals("call") ? call(mc, t, j[1], v) : j[0].equals("case") ?');
+ rep('j[0].equals("case") ?','j[0].equals("call") ? j[1].startsWith("fly") ? fly(mc, t, j[1].substring(3), v) : call(mc, t, j[1], v) : j[0].equals("case") ?');
  rep('server(mc, p -> p.server.tickRateManager().setTickRate(rate));','mc.options.renderDistance().set(10);\n\t\t\t\tmc.options.simulationDistance().set(6);\n\t\t\t\tmc.options.entityDistanceScaling().set(1.0);');
  rep('subLast = at;\n','if (subLast < 0) {\n\t\t\tsubFirst = at;\n\t\t}\n\t\tsubLast = at;\n\t\trecN = (int) (at - subFirst);\n\t\tprobe(recN);\n');rep('private static long subLast = -1;','private static long subLast = -1, subFirst;');
  const i=h.lastIndexOf('\tprivate static void createWorld()');
- h=h.slice(0,i)+fs.readFileSync(S+'/call.java.txt','utf8').replace(/\r\n/g,'\n')+'\n'+fs.readFileSync(S+'/probe.java.txt','utf8').replace(/\r\n/g,'\n')+'\n'+h.slice(i);
+ h=h.slice(0,i)+fs.readFileSync(S+'/call.java.txt','utf8').replace(/\r\n/g,'\n')+'\n'+fs.readFileSync(S+'/fly.java.txt','utf8').replace(/\r\n/g,'\n')+'\n'+fs.readFileSync(S+'/probe.java.txt','utf8').replace(/\r\n/g,'\n')+'\n'+h.slice(i);
  fs.writeFileSync(files.H,h);
  fs.writeFileSync(files.M,rd('SuitUpFilmCamMixin.v01811.java.txt').replace(/SuitUpFilm/g,'CallFilm').replace(/suitUpFilm/g,'callFilm'));
  fs.writeFileSync(files.F,rd('SuitUpFilmFrameMixin.v01811.java.txt').replace(/SuitUpFilm/g,'CallFilm').replace(/suitUpFilm/g,'callFilm'));

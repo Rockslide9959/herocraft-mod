@@ -10,7 +10,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.projecthero.mod.hero.power.AbilityHelpers;
-import com.projecthero.mod.hero.power.p04.SuperSpeedTimeSlow;
 import com.projecthero.mod.kryptonian.data.KryptonianState;
 
 import net.minecraft.ChatFormatting;
@@ -32,7 +31,6 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>R</b>: tap for a four-blow combo ending in an uppercut; hold for a charged punch. The two never both fire: a tap is
  *       read when the key comes up, a hold once it has been down {@link KryptonianConfig#CHARGE_TAP_TICKS} ticks.</li>
  *   <li><b>In flight</b>: R a flying punch, C fast passes through everything near.</li>
- *   <li><b>V held</b>: Super Speed, the shared per-dimension time slow ({@link SuperSpeedTimeSlow}) for 5 s. A tap is X-Ray Vision.</li>
  *   <li><b>Holding someone</b> (Shift+V): R pummels, G burns its face, X flies it up and slams it down. The first blow starts a
  *       clock ({@link KryptonianConfig#GRAB_FIGHT_TICKS}); a held player can also tap Sneak to break out at any time.</li>
  * </ul>
@@ -78,9 +76,8 @@ public final class KryptonianMoves {
 	}
 
 	private static final Map<UUID, Combo> COMBOS = new ConcurrentHashMap<>();
-	/** Game time R / V went down, while it is still an open question whether it is a tap or a hold. */
+	/** Game time R went down, while it is still an open question whether it is a tap or a hold. */
 	private static final Map<UUID, Long> PUNCH_HELD = new ConcurrentHashMap<>();
-	private static final Map<UUID, Long> SIGHT_HELD = new ConcurrentHashMap<>();
 	private static final Map<UUID, FlyPunch> FLY_PUNCHES = new ConcurrentHashMap<>();
 	private static final Map<UUID, Passes> PASSES = new ConcurrentHashMap<>();
 
@@ -90,7 +87,6 @@ public final class KryptonianMoves {
 	static void clearSessionState() {
 		COMBOS.clear();
 		PUNCH_HELD.clear();
-		SIGHT_HELD.clear();
 		FLY_PUNCHES.clear();
 		PASSES.clear();
 	}
@@ -100,14 +96,9 @@ public final class KryptonianMoves {
 		UUID id = p.getUUID();
 		COMBOS.remove(id);
 		PUNCH_HELD.remove(id);
-		SIGHT_HELD.remove(id);
 		FLY_PUNCHES.remove(id);
 		PASSES.remove(id);
 		KryptonianState s = Kryptonian.state(p);
-		if (s.superSpeedEnds != 0L) {
-			endSuperSpeed(p);
-		}
-		s = Kryptonian.state(p);
 		if (s.chargeKind != KryptonianState.CHARGE_NONE) {
 			setCharge(p, KryptonianState.CHARGE_NONE);
 		}
@@ -119,7 +110,6 @@ public final class KryptonianMoves {
 			case KryptonianAbilities.CHARGED_PUNCH -> PUNCH_HELD.containsKey(u);
 			case KryptonianAbilities.FLYING_PUNCH -> FLY_PUNCHES.containsKey(u);
 			case KryptonianAbilities.AIR_PASSES -> PASSES.containsKey(u);
-			case KryptonianAbilities.SUPER_SPEED -> Kryptonian.state(p).superSpeedEnds != 0L;
 			case KryptonianAbilities.PUMMEL -> g != null && g.pummelling;
 			case KryptonianAbilities.FACE_BLAST -> faceBlasting(g);
 			case KryptonianAbilities.CARRY_SLAM -> g != null && g.slam != 0;
@@ -130,7 +120,7 @@ public final class KryptonianMoves {
 	/** A move is flying his body: no other key does anything until it is over. */
 	static boolean busy(ServerPlayer p) {
 		KryptonianAbilities.Grab g = KryptonianAbilities.grab(p);
-		return FLY_PUNCHES.containsKey(p.getUUID()) || PASSES.containsKey(p.getUUID()) || g != null && g.slam != 0;
+		return SonicUppercut.running(p) || FLY_PUNCHES.containsKey(p.getUUID()) || PASSES.containsKey(p.getUUID()) || g != null && g.slam != 0;
 	}
 
 	private static ServerLevel level(ServerPlayer p) {
@@ -575,49 +565,6 @@ public final class KryptonianMoves {
 		endLunge(p, ps.dir);
 	}
 
-	// ---------------------------------------------------------------- V: tap (X-Ray Vision) or hold (Super Speed)
-
-	static void pressSight(ServerPlayer p) {
-		SIGHT_HELD.put(p.getUUID(), p.level().getGameTime());
-		setCharge(p, KryptonianState.CHARGE_SUPER_SPEED);
-	}
-
-	static void releaseSight(ServerPlayer p) {
-		if (SIGHT_HELD.remove(p.getUUID()) != null) {
-			setCharge(p, KryptonianState.CHARGE_NONE);
-			KryptonianAbilities.xray(p);
-		}
-	}
-
-	/** The world around him crawls (the shared time slow: his whole dimension, never two at once) while he moves as always. */
-	static void superSpeed(ServerPlayer p) {
-		if (SuperSpeedTimeSlow.isCasting(p) || !Kryptonian.canAct(p)) {
-			return;
-		}
-		if (SuperSpeedTimeSlow.takenFor(p)) {
-			p.displayClientMessage(Component.translatable("message.projecthero.speed.time_taken"), true); // costs nothing
-			return;
-		}
-		if (!KryptonianAbilities.begin(p, KryptonianAbilities.SUPER_SPEED, KryptonianConfig.SUPER_SPEED_COST)) {
-			return;
-		}
-		SuperSpeedTimeSlow.start(p, KryptonianConfig.SUPER_SPEED_TICKS);
-		KryptonianState n = Kryptonian.state(p).copy();
-		n.superSpeedEnds = p.level().getGameTime() + KryptonianConfig.SUPER_SPEED_TICKS;
-		Kryptonian.save(p, n);
-		KryptonianAbilities.cooldown(p, KryptonianAbilities.SUPER_SPEED, KryptonianConfig.SUPER_SPEED_TICKS + KryptonianConfig.SUPER_SPEED_COOLDOWN);
-		ServerLevel level = level(p);
-		KryptonianCombat.ring(level, ParticleTypes.CLOUD, p.position().add(0, 0.2, 0), 1.6, 20);
-		p.displayClientMessage(Component.translatable("message.projecthero.kryptonian.super_speed").withStyle(ChatFormatting.AQUA), true);
-	}
-
-	private static void endSuperSpeed(ServerPlayer p) {
-		KryptonianState n = Kryptonian.state(p).copy();
-		n.superSpeedEnds = 0L;
-		Kryptonian.save(p, n);
-		SuperSpeedTimeSlow.end(p, false);
-	}
-
 	// ---------------------------------------------------------------- holding someone: R, G, X
 
 	static boolean faceBlasting(KryptonianAbilities.Grab g) {
@@ -826,12 +773,6 @@ public final class KryptonianMoves {
 		if (punch != null) {
 			tickPunchHeld(p, punch, now);
 		}
-		Long sight = SIGHT_HELD.get(id);
-		if (sight != null && now - sight >= KryptonianConfig.SUPER_SPEED_HOLD_TICKS) {
-			SIGHT_HELD.remove(id); // it was a hold: letting go will not flick X-Ray Vision
-			setCharge(p, KryptonianState.CHARGE_NONE);
-			superSpeed(p);
-		}
 		Combo c = COMBOS.get(id);
 		if (c != null) {
 			tickCombo(p, c, now);
@@ -846,8 +787,7 @@ public final class KryptonianMoves {
 		}
 		// synced flags nothing stands behind any more (a reload, a carried player who logged out) never linger
 		KryptonianState s = Kryptonian.state(p);
-		if (s.chargeKind != KryptonianState.CHARGE_NONE && !PUNCH_HELD.containsKey(id) && !SIGHT_HELD.containsKey(id)
-				&& !KryptonianFeats.winding(id)) {
+		if (s.chargeKind != KryptonianState.CHARGE_NONE && !PUNCH_HELD.containsKey(id)) {
 			setCharge(p, KryptonianState.CHARGE_NONE);
 		}
 		if (s.heldId >= 0 && KryptonianAbilities.grab(p) == null && !KryptonianFeats.hasChunk(p)) {
@@ -855,9 +795,6 @@ public final class KryptonianMoves {
 			if (s.animId == KryptonianState.ANIM_CARRY_UP || s.animId == KryptonianState.ANIM_CARRY_DOWN) {
 				Kryptonian.setAnim(p, KryptonianState.ANIM_NONE);
 			}
-		}
-		if (s.superSpeedEnds != 0L && !SuperSpeedTimeSlow.isCasting(p)) {
-			endSuperSpeed(p);
 		}
 	}
 }

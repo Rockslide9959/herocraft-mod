@@ -1,12 +1,12 @@
 package com.projecthero.mod.gametest;
 
 import com.projecthero.mod.hero.AbilitySlot;
-import com.projecthero.mod.hero.power.p04.SuperSpeedTimeSlow;
 import com.projecthero.mod.kryptonian.Kryptonian;
 import com.projecthero.mod.kryptonian.KryptonianAbilities;
 import com.projecthero.mod.kryptonian.KryptonianAbilityManager;
 import com.projecthero.mod.kryptonian.KryptonianConfig;
 import com.projecthero.mod.kryptonian.KryptonianFlight;
+import com.projecthero.mod.kryptonian.data.KryptonianState;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 
@@ -23,8 +23,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.11, the Superman revamp: tap or hold on R and V (never both), the combo, the air moves, what he does to someone he holds and
- * how it ends, and Super Speed's one-slow rule. Keys go in through {@link KryptonianAbilityManager#handle}, as in the game; mock
+ * v0.18.11, the Superman revamp: tap or hold on R (never both), the combo, the air moves, what he does to someone he holds and
+ * how it ends, and the Sonic Uppercut. Keys go in through {@link KryptonianAbilityManager#handle}, as in the game; mock
  * players do not move themselves, so the lunges are checked by what they hit and spend, not by distance.
  */
 public class KryptonianMovesV01811GameTests implements FabricGameTest {
@@ -211,24 +211,97 @@ public class KryptonianMovesV01811GameTests implements FabricGameTest {
 		});
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE, batch = "kryptonianSuperSpeed", timeoutTicks = 200)
-	public void holdingVSlowsTheWorldAndItAlwaysEnds(GameTestHelper helper) {
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void vSwitchesXRayOnThePress(GameTestHelper helper) {
 		ServerPlayer p = hero(helper);
-		SuperSpeedTimeSlow.testRadius = 3.0;
 		KryptonianAbilityManager.handle(p, V, true);
-		helper.runAfterDelay(KryptonianConfig.SUPER_SPEED_HOLD_TICKS + 2, () -> {
+		helper.assertTrue(Kryptonian.xrayActive(p), "on as the key goes down");
+		helper.runAfterDelay(15, () -> {
+			helper.assertTrue(Kryptonian.xrayActive(p), "holding it changes nothing");
 			KryptonianAbilityManager.handle(p, V, false);
-			helper.assertTrue(SuperSpeedTimeSlow.isCasting(p), "held: the world slows");
-			helper.assertFalse(Kryptonian.xrayActive(p), "and the hold never flicks X-Ray Vision");
-			helper.assertTrue(Math.abs(spent(p) - KryptonianConfig.SUPER_SPEED_COST) < 0.01f, "paid, " + spent(p));
-			ServerPlayer other = helper.makeMockServerPlayerInLevel();
-			helper.assertTrue(SuperSpeedTimeSlow.takenFor(other), "one slow per dimension");
-			Kryptonian.clearTransient(p); // he dies or logs out
-			helper.assertFalse(SuperSpeedTimeSlow.anyActive(), "the world is back to normal at once");
-			helper.assertTrue(Kryptonian.cooldownRemaining(p, KryptonianAbilities.SUPER_SPEED) > 0, "the cooldown stands");
-			SuperSpeedTimeSlow.testRadius = 0.0;
+			helper.assertTrue(Kryptonian.xrayActive(p), "nor does letting go");
+			tap(p, V);
+			helper.assertFalse(Kryptonian.xrayActive(p), "the next press switches it off");
+			helper.assertTrue(spent(p) < 0.01f, "free, " + spent(p));
 			helper.succeed();
 		});
+	}
+
+	private static void uppercut(ServerPlayer p) {
+		p.setShiftKeyDown(true);
+		tap(p, X);
+		p.setShiftKeyDown(false);
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theUppercutScoopsAndHitsOnce(GameTestHelper helper) {
+		ServerPlayer p = hero(helper);
+		LivingEntity golem = golem(helper, p, 1.8);
+		float before = golem.getHealth();
+		uppercut(p);
+		helper.assertTrue(Math.abs(spent(p) - KryptonianConfig.SONIC_COST) < 0.01f, "paid, " + spent(p));
+		helper.runAfterDelay(4, () -> {
+			helper.assertTrue(KryptonianAbilities.isCarried(golem), "scooped up");
+			helper.assertTrue(Kryptonian.state(p).scoop.ids().contains(golem.getId()), "every client knows");
+			helper.assertTrue(golem.getHealth() == before, "no damage on the way");
+			helper.assertTrue(helper.getLevel().noBlockCollision(golem, golem.getBoundingBox().deflate(1.0e-3)), "never inside a block");
+		});
+		helper.runAfterDelay(30, () -> {
+			float lost = before - golem.getHealth();
+			helper.assertTrue(lost > KryptonianConfig.SONIC_DAMAGE - 1f && lost < KryptonianConfig.SONIC_DAMAGE * 1.15f + 0.5f, "one blow, lost " + lost);
+			helper.assertFalse(KryptonianAbilities.isCarried(golem) || KryptonianAbilities.running(p, KryptonianAbilities.SONIC_UPPERCUT), "let go");
+			helper.assertTrue(Kryptonian.state(p).scoop.ids().isEmpty(), "nothing left in the state");
+			helper.assertTrue(Kryptonian.isFlying(p), "it leaves him flying");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+	public void theUppercutNeverCarriesABoss(GameTestHelper helper) {
+		ServerPlayer p = hero(helper);
+		LivingEntity boss = golem(helper, p, 1.8);
+		boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
+		boss.setHealth(400f);
+		Vec3 stood = boss.position();
+		uppercut(p);
+		helper.runAfterDelay(4, () -> {
+			helper.assertFalse(KryptonianAbilities.isCarried(boss), "not carried");
+			helper.assertTrue(boss.getHealth() < 400f, "hit in passing");
+		});
+		helper.runAfterDelay(30, () -> {
+			helper.assertTrue(400f - boss.getHealth() <= 32.5f, "one capped blow, lost " + (400f - boss.getHealth()));
+			helper.assertTrue(boss.position().distanceTo(stood) < 1.0, "it stands its ground");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
+	public void anUppercutCutShortFreesEveryone(GameTestHelper helper) {
+		ServerPlayer p = hero(helper);
+		LivingEntity golem = golem(helper, p, 1.8);
+		uppercut(p);
+		helper.runAfterDelay(4, () -> {
+			helper.assertTrue(KryptonianAbilities.isCarried(golem), "scooped up");
+			Kryptonian.clearTransient(p); // he dies or logs out
+			helper.assertFalse(KryptonianAbilities.isCarried(golem) || KryptonianAbilities.running(p, KryptonianAbilities.SONIC_UPPERCUT), "let go");
+			helper.assertTrue(Kryptonian.state(p).scoop.ids().isEmpty(), "nothing left in the state");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anOldSaveLosesTheRemovedMoves(GameTestHelper helper) {
+		ServerPlayer p = hero(helper);
+		KryptonianState old = Kryptonian.state(p).copy();
+		for (String id : new String[] { "sky_launch", "moonshot", "super_speed", KryptonianAbilities.SUPER_DASH }) {
+			old.abilityReadyAt.put(id, 1234L);
+		}
+		var ops = net.minecraft.nbt.NbtOps.INSTANCE;
+		KryptonianState now = KryptonianState.CODEC.parse(ops, KryptonianState.CODEC.encodeStart(ops, old).getOrThrow()).getOrThrow();
+		helper.assertTrue(now.hasPower && now.solar == old.solar, "it loads");
+		helper.assertTrue(now.abilityReadyAt.size() == old.abilityReadyAt.size() - 3 && now.abilityReadyAt.containsKey(KryptonianAbilities.SUPER_DASH),
+				"only the removed moves are dropped, " + now.abilityReadyAt);
+		helper.succeed();
 	}
 
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 60)
@@ -247,12 +320,9 @@ public class KryptonianMovesV01811GameTests implements FabricGameTest {
 			helper.assertTrue(golem.getHealth() == before, "no blow, blast or slam without Solar Energy");
 			helper.assertFalse(KryptonianAbilities.running(p, KryptonianAbilities.CARRY_SLAM) || Kryptonian.heatVisionActive(p), "nothing starts");
 			KryptonianAbilities.setDown(p);
-			KryptonianAbilityManager.handle(p, V, true);
-			helper.runAfterDelay(12, () -> {
-				helper.assertFalse(SuperSpeedTimeSlow.isCasting(p), "nor Super Speed");
-				KryptonianAbilityManager.handle(p, V, false);
-				helper.succeed();
-			});
+			uppercut(p);
+			helper.assertFalse(KryptonianAbilities.running(p, KryptonianAbilities.SONIC_UPPERCUT), "nor the Sonic Uppercut");
+			helper.succeed();
 		});
 	}
 }

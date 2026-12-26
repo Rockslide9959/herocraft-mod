@@ -39,7 +39,7 @@ public final class KryptonianConfig {
 	// ---------------------------------------------------------------- solar energy
 	public static final float SOLAR_MAX = 100.0f;
 
-	// ---- v0.18.11: sun power -- above this much Solar Energy he glows and everything he does hits harder; up high by day he fills up fast
+	// ---- v0.18.11: sun power -- above this much Solar Energy everything he does hits harder; up high by day he fills up fast
 	public static final float SUN_POWER_SOLAR = 75.0f;
 	public static final float SUN_POWER = 1.15f;
 	public static final double HIGH_SUN_Y = 200.0;
@@ -75,14 +75,6 @@ public final class KryptonianConfig {
 	public static final double CHUNK_RADIUS = 4.0;
 	public static final double CHUNK_KNOCKBACK = 1.6;
 
-	// ---- v0.18.11: Shift+X held = Moonshot
-	public static final int MOON_HOLD_TICKS = 8;
-	public static final int MOON_CHARGE_TICKS = 3 * S;
-	public static final int MOON_CLIMB_TICKS = 28;
-	public static final double MOON_CLIMB_SPEED = 3.5;
-	public static final double MOON_ARRIVAL_HEIGHT = 60.0;
-	public static final float MOON_COST = 30.0f;
-	public static final int MOON_COOLDOWN = 60 * S;
 	/** Per second: in direct sunlight (daytime, open sky, not raining). */
 	public static final float SOLAR_SUN_PER_SECOND = 6.0f; // v0.14.18: every rate +50% (was 4)
 	/** Per second: daytime without direct sun (rain, shade, indoors near the surface). */
@@ -137,7 +129,7 @@ public final class KryptonianConfig {
 	//   R  Punch 5          Shift+R  Thunderclap 5
 	//   G  Heat Vision 1/s  Shift+G  Ground Pound 10
 	//   Z  Freeze Breath 1/s Shift+Z SOLAR FLARE (a full 100)
-	//   X  Super Dash 3 / Flight Boost   Shift+X  Sky Launch 3
+	//   X  Super Dash 3 / Flight Boost   Shift+X  Sonic Uppercut 6
 	//   C  Super-Speed Barrage 5          Shift+C  Meteor Strike 10
 	//   V  X-Ray Vision (toggle, free)    Shift+V  Pick Up / Set Down (free)
 
@@ -192,13 +184,6 @@ public final class KryptonianConfig {
 	public static final int PASSES_MAX_TICKS = 5 * S;
 	public static final float PASSES_COST = 10.0f;
 	public static final int PASSES_COOLDOWN = 10 * S;
-
-	// ---------------------------------------------------------------- V (hold): Super Speed (v0.18.11)
-	public static final int SUPER_SPEED_HOLD_TICKS = 8;
-	public static final int SUPER_SPEED_TICKS = 5 * S;
-	public static final float SUPER_SPEED_COST = 25.0f;
-	/** Counted from when it ends. */
-	public static final int SUPER_SPEED_COOLDOWN = 45 * S;
 
 	// ---------------------------------------------------------------- G: Heat Vision (held)
 	public static final double HEAT_RANGE = 32.0;
@@ -276,12 +261,26 @@ public final class KryptonianConfig {
 	public static final float DASH_COST = 3.0f;
 	public static final int DASH_COOLDOWN = 3 * S;
 
-	// ---------------------------------------------------------------- Shift+X: Sky Launch
-	public static final double LAUNCH_HEIGHT = 40.0;
-	public static final float LAUNCH_WAVE_DAMAGE = 8.0f;
-	public static final double LAUNCH_WAVE_RADIUS = 4.0;
-	public static final float LAUNCH_COST = 3.0f;
-	public static final int LAUNCH_COOLDOWN = 6 * S;
+	// ---------------------------------------------------------------- Shift+X: Sonic Uppercut (v0.18.11, in Sky Launch's place)
+	public static final double SONIC_DISTANCE = 24.0;
+	public static final double SONIC_SPEED = 2.2;
+	/** The longest it may last (a safety net; 24 blocks at 2.2 b/t is 11 ticks). */
+	public static final int SONIC_MAX_TICKS = 18;
+	/** How far round him (and 1.8 blocks ahead) he scoops creatures up, and how many ride along; more than that are hit in passing. */
+	public static final double SONIC_REACH = 1.1;
+	public static final int SONIC_MAX_CARRIED = 8;
+	/** Caught this far behind its place by a wall it is knocked loose; this far from him it was teleported away. */
+	public static final double SONIC_LOOSE_DISTANCE = 3.0;
+	public static final double SONIC_LOST_DISTANCE = 12.0;
+	/** The blow: once to everyone, bosses included (capped, in passing); the launch along the uppercut, and the lift of a level one. */
+	public static final float SONIC_DAMAGE = 26.0f;
+	public static final double SONIC_LAUNCH = 1.7;
+	public static final double SONIC_LIFT = 0.6;
+	/** The shockwave at the end, for whoever was not hit yet. */
+	public static final float SONIC_WAVE_DAMAGE = 10.0f;
+	public static final double SONIC_WAVE_RADIUS = 4.5;
+	public static final float SONIC_COST = 6.0f;
+	public static final int SONIC_COOLDOWN = 8 * S;
 
 	// ---------------------------------------------------------------- C: Super-Speed Barrage (v0.14.16)
 	/** Everything in this cone in front of him takes the flurry. */

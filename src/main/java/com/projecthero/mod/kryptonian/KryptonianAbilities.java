@@ -48,11 +48,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  *   R        Punch combo (5; hold: charged) Shift+R  Thunderclap (5)
  *   G        Heat Vision (hold, 1/s)       Shift+G  Ground Pound (10)
  *   Z        Freeze Breath (hold, 1/s)     Shift+Z  SOLAR FLARE (a full 100, then powerless 30 s)
- *   X        Super Dash (3) / Flight Boost Shift+X  Sky Launch (3)
+ *   X        Super Dash (3) / Flight Boost Shift+X  Sonic Uppercut (6)
  *   C        Super-Speed Barrage (5)       Shift+C  Meteor Strike (10)
  *   V        X-Ray Vision (toggle, free)   Shift+V  Pick Up / Set Down (free; V or attack throws)
  * </pre>
- * v0.18.11: the combo, the held punch, the air moves, Super Speed and the moves on a held creature live in {@link KryptonianMoves}.
+ * v0.18.11: the combo, the held punch, the air moves and the moves on a held creature live in {@link KryptonianMoves}.
  */
 public final class KryptonianAbilities {
 	public static final String PUNCH = "punch";
@@ -62,18 +62,18 @@ public final class KryptonianAbilities {
 	public static final String GROUND_SLAM = "ground_slam";
 	public static final String SOLAR_FLARE = "solar_flare";
 	public static final String SUPER_DASH = "super_dash";
-	public static final String SKY_LAUNCH = "sky_launch";
+	/** v0.18.11 ({@link SonicUppercut}); Sky Launch before. */
+	public static final String SONIC_UPPERCUT = "sonic_uppercut";
 	public static final String XRAY = "xray_vision";
 	public static final String SUPER_GRAB = "super_grab";
 	/** v0.14.16: C. */
 	public static final String BARRAGE = "barrage";
 	/** v0.14.16: Shift+C. */
 	public static final String METEOR_STRIKE = "meteor_strike";
-	/** v0.18.11 ({@link KryptonianMoves}): R held; R and C in flight; V held; R / G / X / V while holding someone. */
+	/** v0.18.11 ({@link KryptonianMoves}): R held; R and C in flight; R / G / X / V while holding someone. */
 	public static final String CHARGED_PUNCH = "charged_punch";
 	public static final String FLYING_PUNCH = "flying_punch";
 	public static final String AIR_PASSES = "air_passes";
-	public static final String SUPER_SPEED = "super_speed";
 	public static final String PUMMEL = "pummel";
 	public static final String FACE_BLAST = "face_blast";
 	public static final String CARRY_SLAM = "carry_slam";
@@ -83,7 +83,6 @@ public final class KryptonianAbilities {
 	public static final String GROUND_CHUNK = "ground_chunk";
 	public static final String CHUNK_THROW = "chunk_throw";
 	public static final String CHUNK_DROP = "chunk_drop";
-	public static final String MOONSHOT = "moonshot";
 	public static final String HURL = "hurl";
 	public static final String SET_DOWN = "set_down";
 
@@ -109,9 +108,6 @@ public final class KryptonianAbilities {
 			this.wasFlying = wasFlying;
 			this.last = from;
 		}
-	}
-
-	private record Launch(long start, double startY) {
 	}
 
 	/** A creature in his hands, and (v0.18.11) the beating it is getting ({@link KryptonianMoves}). */
@@ -179,7 +175,6 @@ public final class KryptonianAbilities {
 	private static final Map<UUID, Long> SLAM = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> FLARE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Dash> DASH = new ConcurrentHashMap<>();
-	private static final Map<UUID, Launch> LAUNCH = new ConcurrentHashMap<>();
 	private static final Map<UUID, Grab> GRAB = new ConcurrentHashMap<>();
 	/** Entity id -> who threw it (the impact is checked every tick from the thrower's tick). */
 	private static final Map<Integer, Thrown> THROWN = new ConcurrentHashMap<>();
@@ -199,7 +194,6 @@ public final class KryptonianAbilities {
 		SLAM.clear();
 		FLARE.clear();
 		DASH.clear();
-		LAUNCH.clear();
 		GRAB.clear();
 		THROWN.clear();
 		BARRAGES.clear();
@@ -207,6 +201,7 @@ public final class KryptonianAbilities {
 		SAFE_LANDING.clear();
 		KryptonianMoves.clearSessionState();
 		KryptonianFeats.clearSessionState();
+		SonicUppercut.clearSessionState();
 	}
 
 	/** Ends every running move of this player (a held creature is let go safely, the beams / breath stop). */
@@ -215,11 +210,11 @@ public final class KryptonianAbilities {
 		SLAM.remove(id);
 		FLARE.remove(id);
 		DASH.remove(id);
-		LAUNCH.remove(id);
 		BARRAGES.remove(id);
 		if (STRIKES.remove(id) != null && Kryptonian.state(player).animId == KryptonianState.ANIM_METEOR) {
 			Kryptonian.setAnim(player, KryptonianState.ANIM_NONE);
 		}
+		SonicUppercut.clear(player);
 		KryptonianFeats.clear(player);
 		KryptonianMoves.clear(player);
 		Grab g = GRAB.remove(id);
@@ -249,11 +244,11 @@ public final class KryptonianAbilities {
 			case GROUND_SLAM -> SLAM.containsKey(u);
 			case SOLAR_FLARE -> FLARE.containsKey(u);
 			case SUPER_DASH -> DASH.containsKey(u);
-			case SKY_LAUNCH -> LAUNCH.containsKey(u);
+			case SONIC_UPPERCUT -> SonicUppercut.running(player);
 			case SUPER_GRAB -> GRAB.containsKey(u);
 			case BARRAGE -> BARRAGES.containsKey(u);
 			case METEOR_STRIKE -> STRIKES.containsKey(u);
-			case HEAT_SWEEP, GROUND_CHUNK, MOONSHOT -> KryptonianFeats.running(player, id);
+			case HEAT_SWEEP, GROUND_CHUNK -> KryptonianFeats.running(player, id);
 			default -> KryptonianMoves.running(player, id, GRAB.get(u));
 		};
 	}
@@ -284,10 +279,13 @@ public final class KryptonianAbilities {
 
 	/** v0.14.16: is this entity being carried by any Kryptonian? (Carried things cannot hurt anyone.) */
 	public static boolean isCarried(Entity e) {
-		if (GRAB.isEmpty() || e == null) {
+		if (e == null) {
 			return false;
 		}
 		int id = e.getId();
+		if (SonicUppercut.carries(id)) {
+			return true;
+		}
 		for (Grab g : GRAB.values()) {
 			if (g.entityId() == id) {
 				return true;
@@ -819,44 +817,6 @@ public final class KryptonianAbilities {
 		}
 	}
 
-	// ---------------------------------------------------------------- Shift+X: Sky Launch
-
-	public static void skyLaunch(ServerPlayer p) {
-		if (LAUNCH.containsKey(p.getUUID()) || !begin(p, SKY_LAUNCH, KryptonianConfig.LAUNCH_COST)) {
-			return;
-		}
-		cooldown(p, SKY_LAUNCH, KryptonianConfig.LAUNCH_COOLDOWN);
-		KryptonianFlight.stop(p, false);
-		ServerLevel level = level(p);
-		Vec3 at = p.position();
-		Set<Integer> skip = new HashSet<>();
-		LivingEntity carried = held(p);
-		if (carried != null) {
-			skip.add(carried.getId());
-		}
-		KryptonianCombat.radial(p, at, KryptonianConfig.LAUNCH_WAVE_RADIUS, KryptonianConfig.LAUNCH_WAVE_DAMAGE, 1.0, 0.8, skip);
-		KryptonianCombat.ring(level, ParticleTypes.CLOUD, at.add(0, 0.2, 0), 2.0, 24);
-		level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.2, at.z, 1, 0.0, 0.0, 0.0, 0.0);
-		level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 2.0f, 0.5f);
-		level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8f, 1.6f);
-		AbilityHelpers.launchSelf(p, new Vec3(0.0, Kryptonian.verticalSpeedForHeight(KryptonianConfig.LAUNCH_HEIGHT), 0.0));
-		LAUNCH.put(p.getUUID(), new Launch(level.getGameTime(), p.getY()));
-	}
-
-	private static void tickLaunch(ServerPlayer p, Launch l, long now) {
-		long age = now - l.start();
-		ServerLevel level = level(p);
-		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() - 0.2, p.getZ(), 2, 0.2, 0.2, 0.2, 0.01);
-		boolean apex = age > 6 && (p.getY() >= l.startY() + KryptonianConfig.LAUNCH_HEIGHT - 1.0 || p.getDeltaMovement().y <= 0.05);
-		if (apex || age > 80) {
-			LAUNCH.remove(p.getUUID());
-			if (Kryptonian.empowered(p) && Kryptonian.solar(p) > 0f) {
-				KryptonianFlight.start(p); // hovers at the top, ready to fly
-				AbilityHelpers.launchSelf(p, Vec3.ZERO);
-			}
-		}
-	}
-
 	// ---------------------------------------------------------------- C: Super-Speed Barrage (v0.14.16)
 
 	/**
@@ -1184,6 +1144,7 @@ public final class KryptonianAbilities {
 
 	/** v0.18.11: this entity is leaving (logout, another dimension): whoever carries it lets go first. {@code now}: it as it is now. */
 	static void releaseVictim(int entityId, Entity now) {
+		SonicUppercut.forget(entityId);
 		for (var it = GRAB.entrySet().iterator(); it.hasNext();) {
 			var en = it.next();
 			if (en.getValue().entityId() == entityId) {
@@ -1407,10 +1368,7 @@ public final class KryptonianAbilities {
 		if (d != null) {
 			tickDash(p, d, now);
 		}
-		Launch l = LAUNCH.get(id);
-		if (l != null) {
-			tickLaunch(p, l, now);
-		}
+		SonicUppercut.tick(p, now);
 		Barrage br = BARRAGES.get(id);
 		if (br != null) {
 			tickBarrage(p, br, now);

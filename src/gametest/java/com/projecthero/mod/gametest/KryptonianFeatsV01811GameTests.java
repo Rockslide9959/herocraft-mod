@@ -6,7 +6,6 @@ import com.projecthero.mod.kryptonian.Kryptonian;
 import com.projecthero.mod.kryptonian.KryptonianAbilities;
 import com.projecthero.mod.kryptonian.KryptonianAbilityManager;
 import com.projecthero.mod.kryptonian.KryptonianConfig;
-import com.projecthero.mod.kryptonian.data.KryptonianState;
 import com.projecthero.mod.kryptonian.entity.KryptonianChunkEntity;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -23,9 +22,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** v0.18.11, the second half of the Superman revamp: gust or breath, the ice, the heat sweep, the chunk of ground, sun power, the Moonshot. */
+/** v0.18.11, the second half of the Superman revamp: gust or breath, the ice, the heat sweep, the chunk of ground, sun power. */
 public class KryptonianFeatsV01811GameTests implements FabricGameTest {
-	private static final AbilitySlot R = AbilitySlot.SLOT_1, G = AbilitySlot.SLOT_2, X = AbilitySlot.SLOT_3, Z = AbilitySlot.SLOT_4, V = AbilitySlot.SLOT_5;
+	private static final AbilitySlot R = AbilitySlot.SLOT_1, G = AbilitySlot.SLOT_2, Z = AbilitySlot.SLOT_4, V = AbilitySlot.SLOT_5;
 
 	private static ServerPlayer hero(GameTestHelper helper) {
 		for (int x = 0; x <= 6; x++) {
@@ -169,21 +168,5 @@ public class KryptonianFeatsV01811GameTests implements FabricGameTest {
 		helper.assertFalse(Kryptonian.sunPowered(p), "exactly 75 is not above 75");
 		helper.assertFalse(Kryptonian.highSun(p), "no fast refill on the ground");
 		helper.succeed();
-	}
-
-	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-	public void lettingGoOfAMoonshotCostsNothing(GameTestHelper helper) {
-		ServerPlayer p = hero(helper);
-		p.setShiftKeyDown(true);
-		KryptonianAbilityManager.handle(p, X, true);
-		helper.runAfterDelay(KryptonianConfig.MOON_HOLD_TICKS + 8, () -> {
-			KryptonianAbilityManager.handle(p, X, false);
-			helper.assertFalse(KryptonianAbilities.running(p, KryptonianAbilities.MOONSHOT), "let go early: no launch");
-			helper.assertFalse(KryptonianAbilities.running(p, KryptonianAbilities.SKY_LAUNCH), "and no Sky Launch either");
-			helper.assertTrue(spent(p) < 0.01f, "nothing spent, " + spent(p));
-			helper.assertTrue(Kryptonian.state(p).chargeKind == KryptonianState.CHARGE_NONE, "no charge left behind");
-			p.setShiftKeyDown(false);
-			helper.succeed();
-		});
 	}
 }

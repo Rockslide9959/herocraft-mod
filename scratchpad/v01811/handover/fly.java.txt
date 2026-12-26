@@ -1,0 +1,185 @@
+	private static ServerPlayer mate;
+
+	private static ServerPlayer mate(ServerPlayer p) {
+		if (mate == null || mate.isRemoved()) {
+			var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Friend");
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+			mate = new ServerPlayer(p.server, p.serverLevel(), profile, cookie.clientInformation());
+			var con = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(con);
+			p.server.getPlayerList().placeNewPlayer(con, mate, cookie);
+			mate.setGameMode(GameType.SURVIVAL);
+			var m = com.projecthero.mod.squad.SquadManager.get(p.server);
+			var squad = m.create("film", p.getUUID());
+			m.addMember(squad, mate.getUUID());
+		}
+		return mate;
+	}
+
+	/** v0.18.11: a suit flying on to somebody who goes on moving, with the real keys: away / toward / turn / jump / friend; views side, front, back, fp. */
+	private static int fly(Minecraft mc, int t0, String scene, String v) {
+		boolean friend = scene.equals("friend"), toward = !scene.equals("away");
+		String tag = "fly_" + scene + "_" + v, id = scene.equals("jump") || scene.equals("far") ? com.projecthero.mod.ironman.ability.era1.EraOneMk7Moves.SUIT : "mark_11";
+		boolean far = scene.equals("far"), dog = scene.equals("dog"), shed = dog || scene.equals("shed");
+		int t = t0;
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			locked = true;
+			suit = id;
+			rate(mc, 20f);
+			server(mc, p -> {
+				for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+					if (!(e instanceof ServerPlayer)) {
+						e.discard();
+					}
+				}
+				TonyStark.unlockTech(p, 99);
+				p.getInventory().clearContent();
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, ItemStack.EMPTY);
+				home(p);
+				wear(p);
+			});
+		});
+		at(t + 12, () -> {
+			locked = false;
+			if (shed) {
+				return; // still in it
+			}
+			server(mc, p -> System.out.println("[HARNESS] deploy " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
+		});
+		at(t + 90, () -> {
+			locked = true;
+			server(mc, p -> {
+				home(p);
+				if (dog) {
+					var w = net.minecraft.world.entity.EntityType.WOLF.create(p.serverLevel());
+					w.moveTo(base.getX() + 3.0, base.getY(), base.getZ() - 3.5, 180f, 0f);
+					w.setNoAi(true);
+					w.tame(p);
+					p.serverLevel().addFreshEntity(w);
+				} else if (shed) {
+					mate(p).moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 34.5, 0f, 0f);
+				}
+				if (friend) {
+					p.connection.teleport(base.getX() + 6.5, base.getY(), base.getZ() + 3.5, 120f, 0f);
+					mate(p).moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180f, 0f);
+				}
+				for (var e : p.serverLevel().getAllEntities()) {
+					if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+						Vec3 at = b(toward ? 3 : -3, 0, toward ? -24 : 10);
+						s.moveTo(at.x, at.y, at.z, 0f, 0f);
+						s.setYHeadRot(0f);
+					}
+				}
+			});
+		});
+		if (far) { // everybody else stays: the player goes 1,000 blocks away, its land unloads
+			at(t + 96, () -> {
+				locked = false;
+				server(mc, p -> {
+					base = base.offset(0, 0, 1000);
+					home(p);
+				});
+			});
+			t += 160;
+		}
+		int go = t + 112, end = go + (far ? 720 : 110);
+		boolean fp = v.equals("fp");
+		at(go - 6, () -> {
+			mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			mc.options.hideGui = !fp;
+			mc.options.fov().set(fp ? 80 : 60);
+			Vec3 off = switch (v) {
+				case "front" -> new Vec3(1.8, 1.9, -5.2);
+				case "back" -> new Vec3(-2.0, 2.2, 5.4);
+				default -> new Vec3(5.6, 1.7, -0.6);
+			};
+			follow = fp ? null : () -> {
+				net.minecraft.world.entity.Entity who = mc.player;
+				for (var e : mc.level.players()) {
+					if (friend && e != mc.player) {
+						who = e;
+					}
+				}
+				if (dog) {
+					for (var e : mc.level.entitiesForRendering()) {
+						who = e instanceof net.minecraft.world.entity.animal.Wolf ? e : who;
+					}
+				}
+				Vec3 p = who.getPosition(pt(mc));
+				return new Vec3[] { p.add(off), p.add(0, 1.1, 0) };
+			};
+			rate(mc, far ? 20f : rate);
+		});
+		at(go - 2, () -> record(tag, 1000));
+		at(go, () -> server(mc, p -> {
+			if (shed) {
+				com.projecthero.mod.ironman.entity.SentrySend.send(p, dog ? p.serverLevel().getEntities(net.minecraft.world.entity.EntityType.WOLF, x -> true).get(0) : mate(p));
+				System.out.println("[HARNESS] shed, worn=" + com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p));
+			} else if (friend) {
+				System.out.println("[HARNESS] sent " + com.projecthero.mod.ironman.entity.SentryLend.use(p, mate(p)));
+			} else {
+				com.projecthero.mod.ironman.suit.IronManSuitCall.tapH(p);
+			}
+		}));
+		int[] near = { -1 };
+		float[] yaw = { 180f };
+		double[] last = new double[1], slow = { 9 };
+		boolean[] done = { false };
+		for (int i = go - 6; i < end; i++) {
+			int k = i - go;
+			at(i, () -> {
+				var me = mc.player;
+				var s = seen(mc);
+				if (near[0] < 0 && s != null && s.stepKind() == com.projecthero.mod.ironman.entity.IronManSentryEntity.STEP_FLY_ON) {
+					near[0] = k;
+					System.out.println("[HARNESS] TIME " + tag + " beside them from " + k);
+				}
+				if (scene.equals("turn") && near[0] >= 0 && k >= near[0] + 8) {
+					yaw[0] = Math.max(0f, yaw[0] - 30f); // right round, half way through
+				}
+				if (far && near[0] < 0) {
+					return; // standing till it is there
+				}
+				if (!friend) {
+					locked = false;
+					me.setYRot(yaw[0]);
+					me.setXRot(fp ? 8f : 0f);
+					mc.options.keyUp.setDown(true);
+					mc.options.keySprint.setDown(true);
+					mc.options.keyJump.setDown(scene.equals("jump"));
+					double sp = me.getDeltaMovement().horizontalDistance();
+					if (k > 8 && !scene.equals("turn")) {
+						slow[0] = Math.min(slow[0], sp);
+					}
+				} else {
+					server(mc, p -> {
+						ServerPlayer m = mate(p);
+						m.setSprinting(true);
+						m.moveTo(m.getX(), m.getY(), m.getZ() - 0.28, 180f, 0f);
+						m.setYHeadRot(180f);
+					});
+				}
+				if (!done[0] && !friend && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(me, id)) {
+					done[0] = true;
+					System.out.println("[HARNESS] TIME " + tag + " on at " + k + ", slowest " + slow[0] + " sprint=" + me.isSprinting());
+				}
+			});
+		}
+		at(end, () -> {
+			rec = null;
+			for (var key : new net.minecraft.client.KeyMapping[] { mc.options.keyUp, mc.options.keySprint, mc.options.keyJump }) {
+				key.setDown(false);
+			}
+			locked = true;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN);
+		});
+		return end + 4;
+	}
