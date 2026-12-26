@@ -472,6 +472,7 @@
       "com.projecthero.mod.gametest.DoctorDoomGameTests",
       "com.projecthero.mod.gametest.DoctorDoomRevampGameTests",
       "com.projecthero.mod.gametest.DoomArmourGameTests",
+      "com.projecthero.mod.gametest.ShangChiGameTests",
       "com.projecthero.mod.gametest.BehemothV0172GameTests",
       "com.projecthero.mod.gametest.KryptoniteToolGameTests",
       "com.projecthero.mod.gametest.SupervillainModelGameTests",

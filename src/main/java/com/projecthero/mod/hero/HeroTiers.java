@@ -78,6 +78,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.rogue.Rogue.hasPower(player) // v0.18.2: Rogue
 				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player) // v0.18.2: Adam Warlock
 				|| com.projecthero.mod.gambit.Gambit.hasPower(player) // v0.18.2: Gambit
+				|| com.projecthero.mod.shangchi.ShangChi.hasPower(player) // v0.18.11: Shang-Chi
 				|| com.projecthero.mod.arthur.Arthur.hasPower(player) // v0.18.2: Arthur Pendragon
 				|| com.projecthero.mod.luffy.Luffy.hasPower(player) // v0.18.7: Luffy (the Gum-Gum Fruit)
 				|| com.projecthero.mod.asta.Asta.hasPower(player) // v0.18.7: Asta
@@ -146,6 +147,7 @@ public final class HeroTiers {
 			"rogue", // v0.18.2: Rogue
 			"adam_warlock", // v0.18.2: Adam Warlock
 			"gambit", // v0.18.2: Gambit
+			"shang_chi", // v0.18.11: Shang-Chi (the Ten Rings)
 			"arthur", // v0.18.2: Arthur Pendragon
 			"luffy", // v0.18.7: Luffy (the Gum-Gum Fruit)
 			"asta", // v0.18.7: Asta (the five-leaf grimoire)
@@ -198,6 +200,7 @@ public final class HeroTiers {
 			case "rogue" -> com.projecthero.mod.rogue.Rogue.hasPower(player); // v0.18.2: Rogue
 			case "adam_warlock" -> com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(player); // v0.18.2
 			case "gambit" -> com.projecthero.mod.gambit.Gambit.hasPower(player); // v0.18.2
+			case "shang_chi" -> com.projecthero.mod.shangchi.ShangChi.hasPower(player); // v0.18.11
 			case "arthur" -> com.projecthero.mod.arthur.Arthur.hasPower(player); // v0.18.2
 			case "luffy" -> com.projecthero.mod.luffy.Luffy.hasPower(player); // v0.18.7
 			case "asta" -> com.projecthero.mod.asta.Asta.hasPower(player); // v0.18.7
@@ -361,6 +364,11 @@ public final class HeroTiers {
 			case "doctor_fate" -> { // v0.17.3
 				if (com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 					com.projecthero.mod.doctorfate.DoctorFate.revoke(player);
+				}
+			}
+			case "shang_chi" -> { // v0.18.11
+				if (com.projecthero.mod.shangchi.ShangChi.hasPower(player)) {
+					com.projecthero.mod.shangchi.ShangChi.revoke(player);
 				}
 			}
 			case "arthur" -> { // v0.18.2
@@ -763,6 +771,9 @@ public final class HeroTiers {
 
 		if (!excludeHeroKeys.contains("doctor_fate") && com.projecthero.mod.doctorfate.DoctorFate.hasPower(player)) {
 			return true; // v0.17.3
+		}
+		if (!excludeHeroKeys.contains("shang_chi") && com.projecthero.mod.shangchi.ShangChi.hasPower(player)) {
+			return true; // v0.18.11
 		}
 		if (!excludeHeroKeys.contains("arthur") && com.projecthero.mod.arthur.Arthur.hasPower(player)) {
 			return true; // v0.18.2
