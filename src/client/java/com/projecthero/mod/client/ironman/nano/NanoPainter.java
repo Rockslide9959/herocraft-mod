@@ -55,7 +55,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 	private float metal, shine;
 	/** The soft red light round everything hot: one round light each (x, y, z, how strong), collected by {@link #draw}, drawn by {@link #halos}. */
 	private static final int HALOS = 1200;
-	private static final float HALO = 2.5f / 16f;
+	private static final float HALO = 2.5f / 16f, SUIT_HALO = .45f; // the plates have many hot pieces side by side
 	private final float[] halo = new float[HALOS * 4];
 	private int hots;
 	private float haloGain;
@@ -161,7 +161,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 		}
 		float hot = Math.min(1f, Math.max(er, Math.max(eg, eb)) * 1.6f), keep = 1f - hot;
 		if (haloGain > 0f && world && !far && er > .04f && hots < HALOS) {
-			float a1 = Math.min(.17f, er * l * 128f * 1.0f * haloGain); // its light times its size in skin pixels
+			float a1 = haloGain * Math.min(.17f, er * l * 128f); // its light times its size in skin pixels
 			if (a1 > .008f) {
 				int o = hots++ * 4;
 				halo[o] = (X[a] + X[c]) / 2 + ex * .075f;
@@ -422,14 +422,14 @@ final class NanoPainter implements NanoUndersuit.Sink {
 						b *= dk;
 					}
 					metal = lamp ? 0 : .12f * (float) (1 - set);
-					haloGain = lamp ? 1 - worn() : 1f; // the worn suit has no such light
+					haloGain = SUIT_HALO * (lamp ? 1 - worn() : 1f); // the worn suit has no such light
 					block(q, f, cu + (u0 - cu) * m, cv + (w0 - cv) * m, cu + (u1 - cu) * m, cv + (w1 - cv) * m, lo, h0, h1, h2, h3, 0, !still || ou, r, gg, b, er, eg, eb);
 				}
 			}
 			if (seam > .02 && g >= p.len() * .999 && !far) { // the joints glow while the plate seats
 				float er = (float) (seam * .95), eg = (float) (seam * .035), eb = (float) (seam * .03);
 				metal = 0;
-				haloGain = 1f;
+				haloGain = SUIT_HALO;
 				for (int k = 0; k < 4; k++) {
 					boolean hor = k < 2;
 					int n = hor ? p.u1() - p.u0() : p.v1() - p.v0();
@@ -470,7 +470,7 @@ final class NanoPainter implements NanoUndersuit.Sink {
 			int x = ou ? o : texel(p, c.f, c.u, c.v, false);
 			double fin = ou ? p.outer() : .05;
 			float r = lin(x >> 16), g = lin(x >> 8), b = lin(x), er = 0, eg = 0, eb = 0;
-			haloGain = 1 - worn();
+			haloGain = SUIT_HALO * (1 - worn());
 			if (lamp(p, c.f, (int) c.u, (int) c.v, ou)) {
 				r *= .13f;
 				g *= .08f;
