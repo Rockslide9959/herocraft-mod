@@ -190,6 +190,7 @@ final class SupplyTargetDefaults {
 		C("hulk", ModAttachments.HULK_STATE, com.projecthero.mod.hulk.data.HulkState::copy, s -> s.abilityReadyAt);
 		C("iron_man", ModAttachments.TONY_STARK_STATE, com.projecthero.mod.ironman.data.TonyStarkState::copy, s -> s.abilityReadyAt);
 		C("kryptonian", ModAttachments.KRYPTONIAN_STATE, com.projecthero.mod.kryptonian.data.KryptonianState::copy, s -> s.abilityReadyAt);
+		C("viltrumite", com.projecthero.mod.viltrumitepower.data.VpAttachments.STATE, com.projecthero.mod.viltrumitepower.data.VpState::copy, s -> s.readyAt); // v0.18.11
 		C("max_steel", ModAttachments.MAX_STEEL_STATE, com.projecthero.mod.maxsteel.data.MaxSteelState::copy, s -> s.abilityReadyAt);
 		C("miraculous", ModAttachments.MIRACULOUS_STATE, com.projecthero.mod.miraculous.data.MiraculousState::copy, s -> s.abilityReadyAt);
 		C("moon_knight", ModAttachments.MOON_KNIGHT_STATE, com.projecthero.mod.moonknight.data.MoonKnightState::copy, s -> s.abilityReadyAt);
