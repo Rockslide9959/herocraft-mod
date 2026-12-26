@@ -65,6 +65,7 @@ public final class HeroTiers {
 				|| com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(player) // v0.17.1
 				|| com.projecthero.mod.bluebeetle.BlueBeetle.hasPower(player)
 				|| com.projecthero.mod.blackpanther.BlackPanther.hasPower(player) // v0.17.3
+				|| com.projecthero.mod.doomarmour.DoomArmour.hasPower(player) // v0.18.11
 				|| com.projecthero.mod.undead.Undead.hasPower(player) // v0.17.3
 				|| com.projecthero.mod.saiyan.Saiyan.hasPower(player) // v0.17.3
 				|| com.projecthero.mod.spin.Spin.hasPower(player) // v0.17.3: the Spin (the Spin)
@@ -132,6 +133,7 @@ public final class HeroTiers {
 			"silver_surfer", // v0.17.1 (v0.17.5: "falcon" left -- the Falcon gear is a Secondary power, see Falcon.POWER_CLASS)
 			"speed_force_speedster", // v0.17.1: the DC Flash (the plain Speedster's upgrade)
 			"black_panther", // v0.17.3
+			"doctor_doom", // v0.18.11: Doom's Armour
 			"undead", // v0.17.3: Undead Unluck
 			"saiyan", // v0.17.3
 			"spin", // v0.17.3: the Spin (the Spin)
@@ -183,6 +185,7 @@ public final class HeroTiers {
 			case "speed_force_speedster" -> com.projecthero.mod.speedforce.SpeedForceSpeedster.hasPower(player); // v0.17.1
 			case "blue_beetle" -> com.projecthero.mod.bluebeetle.BlueBeetle.hasPower(player);
 			case "black_panther" -> com.projecthero.mod.blackpanther.BlackPanther.hasPower(player); // v0.17.3
+			case "doctor_doom" -> com.projecthero.mod.doomarmour.DoomArmour.hasPower(player); // v0.18.11
 			case "undead" -> com.projecthero.mod.undead.Undead.hasPower(player); // v0.17.3
 			case "saiyan" -> com.projecthero.mod.saiyan.Saiyan.hasPower(player); // v0.17.3
 			case "spin" -> com.projecthero.mod.spin.Spin.hasPower(player); // v0.17.3
@@ -394,6 +397,11 @@ public final class HeroTiers {
 			case "sentry" -> { // v0.17.5
 				if (com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 					com.projecthero.mod.sentry.Sentry.revoke(player);
+				}
+			}
+			case "doctor_doom" -> { // v0.18.11
+				if (com.projecthero.mod.doomarmour.DoomArmour.hasPower(player)) {
+					com.projecthero.mod.doomarmour.DoomArmour.revoke(player);
 				}
 			}
 			case "black_panther" -> {
@@ -779,6 +787,9 @@ public final class HeroTiers {
 		}
 		if (!excludeHeroKeys.contains("sentry") && com.projecthero.mod.sentry.Sentry.hasPower(player)) {
 			return true; // v0.17.5
+		}
+		if (!excludeHeroKeys.contains("doctor_doom") && com.projecthero.mod.doomarmour.DoomArmour.hasPower(player)) {
+			return true; // v0.18.11
 		}
 		if (!excludeHeroKeys.contains("black_panther") && com.projecthero.mod.blackpanther.BlackPanther.hasPower(player)) {
 			return true; // v0.17.3

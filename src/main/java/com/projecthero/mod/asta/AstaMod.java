@@ -91,7 +91,8 @@ public final class AstaMod {
 	private static void registerAntiMagic() {
 		AntiMagic.registerCaster(e -> e instanceof Player p && (com.projecthero.mod.doctorfate.DoctorFate.hasPower(p)
 				|| com.projecthero.mod.raven.Raven.hasPower(p) || com.projecthero.mod.shazam.Shazam.hasPower(p)
-				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(p)));
+				|| com.projecthero.mod.adamwarlock.AdamWarlock.hasPower(p)
+				|| com.projecthero.mod.doomarmour.DoomArmour.worn(p) && com.projecthero.mod.doomarmour.DoomArmour.sorcery(p)));
 		AntiMagic.registerCaster(e -> e instanceof FallenMage || e instanceof ArchivistBoss || e instanceof CursedGrimoire
 				|| e instanceof GrimoireDevil || e instanceof com.projecthero.mod.doctordoom.entity.DoctorDoomEntity);
 		AntiMagic.registerMagicProjectile(e -> e instanceof AstaSpellProjectile

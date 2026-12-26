@@ -84,6 +84,7 @@ public abstract class PlayerModelMixin<T extends LivingEntity> {
 				|| com.projecthero.mod.client.dinocharge.RangerClient.hidesSkinOverlay(player) // v0.18.7
 				|| com.projecthero.mod.client.quirk.QuirkClient.hidesSkinOverlay(player)
 				|| com.projecthero.mod.client.blackpanther.BlackPantherRender.hidesSkinOverlay(player) // v0.17.3
+				|| com.projecthero.mod.client.doomarmour.DoomArmourRender.hidesSkinOverlay(player) // v0.18.11 Doom's Armour
 				|| com.projecthero.mod.client.bluebeetle.BlueBeetleRender.hidesSkinOverlay(player)
 				|| com.projecthero.mod.client.falcon.FalconRender.hidesSkinOverlay(player) // v0.17.1
 				|| com.projecthero.mod.client.antman.AntManRender.hidesSkinOverlay(player) // v0.18.11

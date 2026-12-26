@@ -3407,7 +3407,14 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (settle(spot, spot.add(Vec3.directionFromRotation(0f, lendHomeYaw).scale(4.0)))) {
+		if (Math.abs(Mth.wrapDegrees(getYRot() - lendHomeYaw)) > 3f) { // the way it stood first, then down
+			setDeltaMovement(Vec3.ZERO);
+			setYRot(Mth.approachDegrees(getYRot(), lendHomeYaw, 22f));
+			setYHeadRot(getYRot());
+			setYBodyRot(getYRot());
+			return;
+		}
+		if (settle(spot, null)) {
 			flying = false;
 			setNoGravity(false);
 			setDeltaMovement(Vec3.ZERO);
@@ -5157,8 +5164,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: ticks spent in the current {@link #stepKind}. */
 	public float stepAge(float partialTick) {
-		// a new step is known (its data comes in between two ticks) before the first tick that counts it: that frame is its very start
-		return stepKind() == stepAgeKind ? stepAge + partialTick : 0f;
+		return stepKind() == stepAgeKind ? stepAge + partialTick : 0f; // (a new kind can be there a few frames before the tick that starts its clock)
 	}
 
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */
