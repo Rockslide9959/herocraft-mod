@@ -1,0 +1,525 @@
+package com.projecthero.mod.client;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.projecthero.mod.vision.Vision;
+import com.projecthero.mod.vision.VisionAbilityManager;
+import com.projecthero.mod.vision.VisionFlight;
+import com.projecthero.mod.vision.VisionMoves;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TEMP-HARNESS (not shipped), v0.18.11: run/visionshots.flag holds "look" (stills of the skin, cape and collar, wide and slim, and the
+ * flight film) or "moves" (every move through its real key, from the side and first person, then the HUD, move list and Guidebook).
+ * Frames: run/screenshots/vis_*.
+ */
+public final class VisionHarness {
+	private static boolean createdWorld;
+	private static int waitTicks;
+	private static int inWorldTicks;
+	private static int t0 = -1;
+	private static final Map<Integer, Runnable> AT = new HashMap<>();
+	private static String recording;
+	private static int recFrame;
+	private static int recUntil;
+	private static Vec3 origin;
+	private static boolean walk;
+
+	/** Skins by player UUID (read by VisionHarnessSkinMixin). */
+	public static final Map<UUID, PlayerSkin> SKINS = new HashMap<>();
+	/** Camera: orbit round {@link #focus} (or the local player when null). */
+	public static volatile Float orbitYaw;
+	public static volatile Vec3 focus;
+	public static volatile float orbitHeight = 0.2f;
+	public static volatile float orbitRadius = 2.6f;
+	public static volatile float lookHeight = 1.0f;
+
+	private VisionHarness() {
+	}
+
+	public static void init() {
+		if (!Files.exists(Path.of("visionshots.flag"))) {
+			return;
+		}
+		ClientTickEvents.END_CLIENT_TICK.register(VisionHarness::tick);
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] WATCHDOG timeout");
+			Runtime.getRuntime().halt(3);
+		}, "vision-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static UUID uuidFor(String path) {
+		for (long i = 1; i < 20000; i++) {
+			UUID u = new UUID(0x5A5A0000L, i);
+			if (DefaultPlayerSkin.get(u).texture().getPath().contains(path)) {
+				return u;
+			}
+		}
+		throw new IllegalStateException("no uuid for " + path);
+	}
+
+	private static void server(Minecraft mc, java.util.function.Consumer<MinecraftServer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				try {
+					fn.accept(srv);
+				} catch (Throwable e) {
+					System.out.println("[HARNESS] error: " + e);
+					e.printStackTrace();
+				}
+			});
+		}
+	}
+
+	private static ServerPlayer me(MinecraftServer srv) {
+		return srv.getPlayerList().getPlayer(Minecraft.getInstance().player.getUUID());
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.merge(t, r, (a, b) -> () -> {
+			a.run();
+			b.run();
+		});
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (waitTicks % 100 == 0 && !createdWorld && mc.getOverlay() == null && !(mc.screen instanceof TitleScreen)) {
+				mc.options.onboardAccessibility = false;
+				mc.setScreen(new TitleScreen());
+			}
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(VisionHarness::createWorld);
+			}
+			return;
+		}
+		inWorldTicks++;
+		if (inWorldTicks == 100) {
+			mc.options.hideGui = true;
+			mc.options.fov().set(70);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.options.bobView().set(false);
+			mc.options.fovEffectScale().set(0.0);
+			SKINS.put(mc.player.getUUID(), DefaultPlayerSkin.get(uuidFor("wide/steve")));
+			t0 = inWorldTicks;
+			script(mc);
+		}
+		if (t0 >= 0) {
+			Runnable r = AT.remove(inWorldTicks - t0);
+			if (r != null) {
+				r.run();
+			}
+			if (walk) {
+				mc.options.keyUp.setDown(true);
+			}
+			if (recording != null) {
+				Screenshot.grab(mc.gameDirectory, String.format("vis_%s_%03d.png", recording, recFrame++), mc.getMainRenderTarget(), c -> {
+				});
+				if (inWorldTicks - t0 >= recUntil) {
+					System.out.println("[HARNESS] recorded " + recording + " frames=" + recFrame);
+					recording = null;
+				}
+			}
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		LevelSettings settings = new LevelSettings("VIS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false,
+				Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+						.getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+
+	private static void record(int start, String name, int ticks) {
+		at(start, () -> {
+			recording = name;
+			recFrame = 0;
+			recUntil = start + ticks;
+		});
+	}
+
+	private static void shot(int t, String name) {
+		at(t, () -> Screenshot.grab(Minecraft.getInstance().gameDirectory, "vis_still_" + name + ".png",
+				Minecraft.getInstance().getMainRenderTarget(), c -> {
+				}));
+	}
+
+	private static void cam(int t, Vec3 at, Float yaw, float height, float radius, float look) {
+		at(t, () -> {
+			focus = at;
+			orbitYaw = yaw;
+			orbitHeight = height;
+			orbitRadius = radius;
+			lookHeight = look;
+		});
+	}
+
+	private static ServerPlayer fake(ServerLevel level, UUID id, String name, Vec3 at) {
+		GameProfile profile = new GameProfile(id, name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer f = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+		Connection conn = new Connection(PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(conn);
+		level.getServer().getPlayerList().placeNewPlayer(conn, f, cookie);
+		f.setGameMode(GameType.CREATIVE);
+		f.teleportTo(level, at.x, at.y, at.z, 0f, 0f);
+		return f;
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw) {
+		place(p, at, yaw, 0f);
+	}
+
+	private static void place(ServerPlayer p, Vec3 at, float yaw, float pitch) {
+		p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, pitch);
+		p.setYHeadRot(yaw);
+		p.yBodyRot = yaw;
+		p.yBodyRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+
+	private static Mob target(ServerLevel level, Vec3 at) {
+		Mob m = EntityType.HUSK.create(level);
+		m.moveTo(at.x, at.y, at.z, 180f, 0f);
+		m.setNoAi(true);
+		m.setPersistenceRequired();
+		m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+		m.setHealth(1000f);
+		level.addFreshEntity(m);
+		return m;
+	}
+
+	private static final double SPACING = 8.0;
+
+	private static void fill(ServerLevel level, Vec3 o, int x0, int x1, int y0, int y1, int z0, int z1,
+			net.minecraft.world.level.block.state.BlockState st) {
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					level.setBlockAndUpdate(BlockPos.containing(o.add(x, y, z)), st);
+				}
+			}
+		}
+	}
+
+	private static final net.minecraft.client.KeyMapping[] K = ModKeyBindings.ABILITY_SLOTS;
+	private static Mob husk;
+	private static Mob husk2;
+	private static net.minecraft.world.entity.animal.Wolf wolf;
+
+	private static void down(net.minecraft.client.KeyMapping k, boolean on) {
+		k.setDown(on);
+		if (on) {
+			net.minecraft.client.KeyMapping.click(k.getDefaultKey());
+		}
+	}
+
+	/** Presses a key (with Shift) for so long. */
+	private static void press(int t, net.minecraft.client.KeyMapping k, boolean shift, int hold) {
+		Minecraft mc = Minecraft.getInstance();
+		if (shift) {
+			at(t - 4, () -> mc.options.keyShift.setDown(true));
+			at(t + hold + 2, () -> mc.options.keyShift.setDown(false));
+		}
+		at(t, () -> down(k, true));
+		at(t + hold, () -> down(k, false));
+	}
+
+	private static void look(float yaw, float pitch) {
+		var p = Minecraft.getInstance().player;
+		p.setYRot(yaw);
+		p.yRotO = yaw;
+		p.setYHeadRot(yaw);
+		p.yHeadRotO = yaw;
+		p.setXRot(pitch);
+		p.xRotO = pitch;
+	}
+
+	private static void rules(MinecraftServer srv, ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, srv);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, srv);
+		p.setGameMode(GameType.CREATIVE);
+		System.out.println("[HARNESS] granted=" + Vision.grant(p));
+	}
+
+	private static void script(Minecraft mc) {
+		origin = new Vec3(Math.floor(mc.player.getX()) + 0.5, mc.player.getY(), Math.floor(mc.player.getZ()) + 0.5);
+		at(5, () -> server(mc, srv -> rules(srv, me(srv))));
+		String mode;
+		try {
+			mode = Files.readString(Path.of("visionshots.flag")).trim();
+		} catch (java.io.IOException e) {
+			mode = "look";
+		}
+		int t = mode.equals("moves") ? moves(mc, 60) : looks(mc, 60);
+		at(t + 10, () -> {
+			System.out.println("[HARNESS] DONE");
+			Minecraft.getInstance().stop();
+		});
+	}
+
+	private static int looks(Minecraft mc, int t) {
+		String[] who = { "wide", "slim" };
+		for (int i = 0; i < 2; i++) {
+			String w = who[i];
+			PlayerSkin skin = DefaultPlayerSkin.get(uuidFor(i == 0 ? "wide/steve" : "slim/alex"));
+			at(t, () -> SKINS.put(mc.player.getUUID(), skin));
+			at(t, () -> server(mc, srv -> place(me(srv), origin, 0f)));
+			t += 20;
+			String[] sides = { "front", "right", "back", "left", "quarter", "quarterback", "top" };
+			float[] yaws = { 0f, 270f, 180f, 90f, 35f, 215f, 200f };
+			for (int s = 0; s < sides.length; s++) {
+				cam(t, origin, yaws[s], s == 6 ? 2.0f : 0.3f, s == 6 ? 1.6f : 2.4f, s == 6 ? 1.5f : 1.0f);
+				shot(t + 3, w + "_" + sides[s]);
+				t += 5;
+			}
+			// the head against the collar
+			float[][] heads = { { 0, -85 }, { 0, 80 }, { 48, 0 }, { -48, -40 }, { 48, 40 } };
+			String[] names = { "up", "down", "turned", "turned_up", "turned_down" };
+			for (int h = 0; h < heads.length; h++) {
+				float[] a = heads[h];
+				at(t, () -> look(a[0], a[1]));
+				cam(t, origin, 235f, 0.7f, 1.5f, 1.5f);
+				shot(t + 5, w + "_head_" + names[h]);
+				cam(t + 6, origin, 60f, 0.3f, 1.5f, 1.5f);
+				shot(t + 9, w + "_head_" + names[h] + "_front");
+				t += 11;
+			}
+			at(t, () -> {
+				look(0f, 0f);
+				mc.options.keyShift.setDown(true);
+			});
+			cam(t, origin, 250f, 0.4f, 2.4f, 0.9f);
+			shot(t + 10, w + "_crouch");
+			at(t + 11, () -> mc.options.keyShift.setDown(false));
+			t += 16;
+		}
+		// the hologram building and draining, and the diamond body (slim, then wide in the moves run)
+		cam(t, origin, 215f, 0.4f, 2.4f, 1.0f);
+		at(t, () -> server(mc, srv -> Vision.toggleHologram(me(srv))));
+		shot(t + 7, "hologram_building");
+		shot(t + 22, "hologram_on");
+		at(t + 24, () -> server(mc, srv -> Vision.toggleHologram(me(srv))));
+		shot(t + 33, "hologram_draining");
+		t += 50;
+		at(t, () -> server(mc, srv -> Vision.toggleDensity(me(srv))));
+		cam(t, origin, 35f, 0.3f, 2.4f, 1.0f);
+		shot(t + 24, "diamond_front");
+		cam(t + 25, origin, 215f, 0.3f, 2.4f, 1.0f);
+		shot(t + 28, "diamond_back");
+		at(t + 30, () -> server(mc, srv -> Vision.toggleDensity(me(srv))));
+		t += 50;
+		at(t, () -> server(mc, srv -> {
+			place(me(srv), origin.add(0, 6, 0), 0f);
+			VisionFlight.start(me(srv));
+		}));
+		cam(t, null, 270f, 0.4f, 3.4f, 1.0f);
+		record(t + 6, "flight", 90);
+		at(t + 16, () -> walk = true);
+		shot(t + 45, "fly_side");
+		cam(t + 46, null, 215f, 1.2f, 3.4f, 1.0f);
+		shot(t + 60, "fly_behind");
+		cam(t + 61, null, 35f, 0.6f, 3.4f, 1.0f);
+		shot(t + 75, "fly_front");
+		at(t + 96, () -> {
+			walk = false;
+			mc.options.keyUp.setDown(false);
+		});
+		return t + 98;
+	}
+
+	/** The state before a move: him at the origin, the husk so far in front of him, everything ready. */
+	private static void ready(int t, double up, double distance, float pitch) {
+		Minecraft mc = Minecraft.getInstance();
+		at(t, () -> server(mc, srv -> {
+			ServerPlayer p = me(srv);
+			VisionFlight.stop(p);
+			for (Mob m : new Mob[] { husk, husk2 }) {
+				if (m != null) {
+					m.discard();
+				}
+			}
+			husk = target(p.serverLevel(), origin.add(0, 0, distance));
+			husk2 = null;
+			place(p, origin.add(0, up, 0), 0f, pitch);
+			Vision.clearCooldowns(p);
+			Vision.setEnergy(p, 100f);
+		}));
+		at(t + 3, () -> look(0f, pitch));
+	}
+
+	private static void report(int t, String name) {
+		Minecraft mc = Minecraft.getInstance();
+		at(t, () -> server(mc, srv -> System.out.println("[HARNESS] " + name + ": husk " + (husk == null ? "-" : husk.getHealth() + " at y+"
+				+ String.format("%.2f", husk.getY() - origin.y)) + ", energy " + Vision.energy(me(srv)) + ", at " + me(srv).position().subtract(origin))));
+	}
+
+	private static int film(int t, String name, int ticks) {
+		record(t, name, ticks);
+		report(t + ticks, name);
+		return t + ticks + 3;
+	}
+
+	private static int moves(Minecraft mc, int t) {
+		for (int view = 0; view < 2; view++) {
+			boolean fp = view == 1;
+			String v = fp ? "fp_" : "tp_";
+			at(t, () -> {
+				orbitYaw = fp ? null : 270f;
+				mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+			});
+			Vec3 mid = origin.add(0, 0, 2.5);
+			t += 5;
+			ready(t, 0, 7, 3f);
+			cam(t, origin.add(0, 0, 3), 285f, 0.8f, 6f, 1.1f);
+			press(t + 14, K[0], false, 2);
+			press(t + 26, K[0], false, 2);
+			t = film(t + 10, v + "a_quick_shot", 28);
+			ready(t, 0, 7, 3f);
+			press(t + 14, K[0], false, 26);
+			t = film(t + 10, v + "b_beam", 40);
+			ready(t, 0, 7, 3f);
+			press(t + 14, K[0], true, 48);
+			t = film(t + 10, v + "c_solar_lance", 66);
+			ready(t, 0, 2.2, 5f);
+			cam(t, mid.add(0, 0, -1.4), 290f, 0.5f, 4.2f, 1.1f);
+			press(t + 14, K[1], false, 2);
+			press(t + 27, K[1], false, 2);
+			press(t + 40, K[1], false, 2);
+			t = film(t + 10, v + "d_density_combo", 62);
+			ready(t, 0, 2.2, 5f);
+			at(t, () -> server(mc, srv -> husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100)));
+			press(t + 14, K[1], true, 2);
+			press(t + 44, K[1], false, 2);
+			t = film(t + 10, v + "e_phase_strike_throw", 70);
+			ready(t, 0, 2.2, 5f);
+			at(t, () -> server(mc, srv -> husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100)));
+			press(t + 14, K[1], true, 2);
+			press(t + 40, K[0], false, 2);
+			t = film(t + 10, v + "f_phase_strike_blast", 54);
+			ready(t, 0, 5, 5f);
+			at(t, () -> server(mc, srv -> {
+				husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+				husk.setHealth(100f);
+				husk.setNoAi(false);
+				husk2 = target(me(srv).serverLevel(), origin.add(1.5, 0, 9));
+				husk2.setHealth(60f);
+			}));
+			cam(t, origin.add(0, 0, 5), 285f, 1.4f, 8f, 1.0f);
+			press(t + 8, K[3], false, 2);
+			at(t + 90, () -> server(mc, srv -> System.out.println("[HARNESS] mind control: husk2 health " + husk2.getHealth() + ", controlled "
+					+ (VisionMoves.controlled(me(srv)) == husk))));
+			t = film(t + 4, v + "g_mind_control", 90);
+			ready(t, 0, 8, 3f);
+			cam(t, origin.add(0, 0, 4), 285f, 1.4f, 8f, 1.2f);
+			press(t + 14, K[3], true, 2);
+			t = film(t + 10, v + "h_unleashed", 95);
+			ready(t, 0, 5, 0f);
+			cam(t, origin.add(0, 0, 5), 270f, 1.0f, 9f, 1.0f);
+			press(t + 14, K[2], false, 2);
+			t = film(t + 10, v + "i_phase_dash", 26);
+			ready(t, 0, 9, 3f);
+			press(t + 14, K[2], true, 2);
+			t = film(t + 10, v + "j_density_dive", 36);
+			ready(t, 0, 5, 5f);
+			cam(t, origin.add(0, 0, 3), 285f, 0.8f, 5.5f, 0.8f);
+			press(t + 14, K[5], false, 2);
+			t = film(t + 10, v + "k_entomb", 125);
+			ready(t, 0, 3, 5f);
+			cam(t, origin.add(0, 2, 0), 315f, 0.8f, 6.5f, 0.5f);
+			press(t + 14, K[5], true, 2);
+			at(t + 40, () -> server(mc, srv -> place(me(srv), origin.add(0, 9, 0), 0f, 20f)));
+			press(t + 76, K[5], true, 2);
+			t = film(t + 10, v + "l_diamond_quake", 74);
+			ready(t + 4, 0, 4, 5f);
+			at(t + 4, () -> server(mc, srv -> {
+				ServerPlayer p = me(srv);
+				wolf = EntityType.WOLF.create(p.serverLevel());
+				wolf.moveTo(origin.x + 1.4, origin.y, origin.z + 1.2, 0f, 0f);
+				wolf.tame(p);
+				wolf.setOrderedToSit(true);
+				p.serverLevel().addFreshEntity(wolf);
+			}));
+			cam(t, origin.add(0.7, 0, 0.6), 20f, 0.8f, 4.6f, 1.0f);
+			press(t + 18, K[4], false, 2);
+			at(t + 40, () -> server(mc, srv -> {
+				float before = wolf.getHealth();
+				boolean hurt = wolf.hurt(wolf.damageSources().mobAttack(husk), 5f);
+				System.out.println("[HARNESS] veil: pet hurt " + hurt + ", health " + before + " -> " + wolf.getHealth());
+			}));
+			t = film(t + 14, v + "m_phase_veil", 76);
+			at(t, () -> server(mc, srv -> wolf.discard()));
+			ready(t, 0, 3, 5f);
+			cam(t, origin, 30f, 0.4f, 3f, 1.0f);
+			press(t + 14, K[4], true, 2);
+			press(t + 44, K[4], true, 2);
+			t = film(t + 10, v + "n_intangibility", 44);
+			press(t + 14, ModKeyBindings.POWER_SELECT, false, 2);
+			press(t + 52, ModKeyBindings.POWER_SELECT, false, 2);
+			t = film(t + 10, v + "o_hologram", 66);
+			t += 6;
+		}
+		at(t, () -> mc.options.hideGui = false);
+		shot(t + 6, "hud");
+		at(t + 7, () -> com.projecthero.mod.client.vision.VisionHud.forceShift = true);
+		shot(t + 10, "hud_shift");
+		at(t + 11, () -> {
+			com.projecthero.mod.client.vision.VisionHud.forceShift = false;
+			com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = true;
+		});
+		shot(t + 16, "move_list");
+		at(t + 17, () -> com.projecthero.mod.client.gui.MoveListOverlay.forceHeld = false);
+		press(t + 26, ModKeyBindings.POWER_SELECT, true, 2);
+		shot(t + 36, "shift_h_selector");
+		at(t + 38, () -> mc.setScreen(null));
+		return t + 40;
+	}
+}

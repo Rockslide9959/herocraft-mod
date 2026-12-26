@@ -57,9 +57,9 @@ public final class Vision {
 	/** The Mind Stone's gold-yellow (the beams, the HUD meter). */
 	public static final int GOLD = 0xFFD23C;
 	public static final int GOLD_DARK = 0xC89A1E;
-	/** The suit's maroon and green (sparks, dust). */
-	public static final int MAROON = 0x8A3A47;
-	public static final int GREEN = 0x4F8A72;
+	/** The skin's red and green (sparks, dust). */
+	public static final int MAROON = 0xB0060C;
+	public static final int GREEN = 0x20CD01;
 
 	private static final Map<UUID, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_TICK = new ConcurrentHashMap<>();

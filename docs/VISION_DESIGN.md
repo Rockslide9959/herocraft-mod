@@ -9,23 +9,20 @@ Drawn from the MCU (Avengers: Age of Ultron, Captain America: Civil War, Avenger
 **Marvel** section. House key rules: H = power selector only, no N, X = movement, V = utility/mode, the rest attacks. Flight is
 **double-tap Space** like Starfire, Raven, Shazam and Doctor Fate.
 
-## The skin (borrowed -- licence to check)
+## The look (v0.18.11)
 
-- "Vision" by **Doctor_Aurus** on PlanetMinecraft: https://www.planetminecraft.com/skin/vision-4192664/ (wide / Steve model,
-  tagged Avengers: Age of Ultron). Original kept untouched in `docs/reference/vision/vision_doctor_aurus.png`, see `SOURCE.txt`.
-- **No licence is stated on the page: ask the author / credit them before a public release.**
-- `scratchpad/vision/make_vision_suit.js` builds, into `textures/entity/vision/`:
-  - `suit.png` (wide arms) and `suit_slim.png` (3-px arms: each 4-wide arm face drops the middle column most like its
-    neighbour, the Shazam suit's method, so bands and seams still line up);
-  - the painted cape taken off: it is only on the outer layer (jacket back, the back edges of the jacket sides, the jacket's
-    top and bottom faces, the backs, back edges and tops of both trouser legs). Those texels are cleared, so the suit's own
-    green-and-maroon back (the base layer, which has no cape on it) shows;
-  - `cape.png`, the real cape's cloth (64x48, the `FlowingCapeLayer` layout): the skin's mustard gold, darker toward the
-    shoulders and lighter toward the hem, with the darker fold the painted cape had down its middle and a deeper gold edge.
-- **The head is part of the suit** (Vision's face is the synthezoid's: maroon and green with the Mind Stone on the brow).
-  The suit layer draws the whole body, head and hat layer included, a hair over the wearer's skin; the wearer's own outer layer
-  is hidden while it shows (`PlayerModelMixin`, the Doctor Fate rule). The cape is `VisionCapeLayer` on the shared Superman
-  cloth (full length: the painted cape reached the ankles).
+- Skin: the user's pick, "Vision (Classic)" (`docs/reference/vision/vision_classic_user.png`, slim arms, never modified; `SOURCE.txt`).
+- `scratchpad/vision/make_vision_suit.js` builds `textures/entity/vision/`:
+  - `suit_slim.png` and `suit.png` (wide: the middle column of each arm face twice). The painted cape and collar are off both layers:
+    each cape gold on the head, arms and shoulders became the green of the same step, the back was painted in from the front's bands,
+    the backs of the legs mirror their fronts. The script fails if a cape texel or a hole is left.
+  - `suit_glow*.png`: the Mind Stone on the brow and the eyes.
+  - `cape.png` and `collar.png`: our own design. Gold pleats, a stepped green border with a gold line, green lining.
+- `VisionCapeLayer`: the cape on the shared cloth (`CapeFabrics.VISION`).
+- `VisionCollarLayer`: the standing collar. Its inside stays outside the circle the head's corners sweep; it turns 0.25x with the head
+  and tips back when he looks up. The hologram sinks it with the cape.
+- `suit_diamond.png` (`make_diamond.js`): the facets of Diamond Density. `VisionVeilLayer`: the Phase Veil's gold shell on everyone covered.
+- The suit draws head and all a hair over the wearer's skin; the wearer's own outer layer is hidden meanwhile.
 
 ## Getting it -- the Cradle
 
@@ -95,7 +92,7 @@ Density is too heavy to fly: turning it on drops him out of the sky, and flight 
   moves.
 - **Intangible look**: the suit gets a flickering gold-white ghost shell (an additive copy just outside it) and drifts golden
   sparks; with the hologram up only the sparks show.
-- **Diamond Density look**: the suit is drawn darker and heavier-grey, with stone dust at his feet.
+- **Diamond Density look**: pale cut facets over the whole suit and the first-person arm, with stone dust at his feet.
 - **Phasing** is the shared `flight/PhaseFlight` since v0.18.11 (`docs/PHASE_FLIGHT_REFERENCE.md`); it used to be sideways only and
   could not be switched off inside a block.
 - **Phasing sight**: with his head inside a wall he sees normally -- no in-wall block texture over the screen

@@ -29,6 +29,7 @@ public final class VisionClient {
 				helper.register(new VisionSuitLayer(playerRenderer));
 				helper.register(new VisionCollarLayer(playerRenderer)); // v0.18.11
 			}
+			helper.register(new VisionVeilLayer<>(entityRenderer));
 		});
 		FlowingCapeLayer.register(VisionCapeLayer::new);
 		HudRenderCallback.EVENT.register(VisionHud::render);
