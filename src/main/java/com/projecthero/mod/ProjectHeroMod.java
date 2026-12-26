@@ -653,6 +653,7 @@ public class ProjectHeroMod implements ModInitializer {
 				com.projecthero.mod.titanshifter.TitanShifter::onServerStopping);
 
 		LOGGER.info("ProjectHero is assembling!");
+		com.projecthero.mod.diagnostics.StartupRegistrations.record(); // v0.18.11: keep this last
 	}
 
 	/**
