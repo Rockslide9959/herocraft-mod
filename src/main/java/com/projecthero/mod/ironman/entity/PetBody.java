@@ -11,6 +11,7 @@ import com.projecthero.mod.mixin.OcelotAccessor;
 
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -117,7 +118,9 @@ public enum PetBody {
 			if (player instanceof ServerPlayer p && !p.isSpectator() && fedKind(entity) && ((Animal) entity).isFood(p.getItemInHand(hand))) {
 				keep(p, (LivingEntity) entity);
 			}
-			return InteractionResult.PASS;
+			// nobody gets on while a suit is climbing off over its back
+			return entity instanceof LivingEntity pet && of(pet) != null && of(pet).onBack() && !player.isSpectator() && player.getVehicle() != pet && PetClimbs.holds(pet)
+					? InteractionResult.FAIL : InteractionResult.PASS;
 		});
 	}
 
@@ -194,7 +197,7 @@ public enum PetBody {
 
 	/** The same for one getting on or off by itself: close up. */
 	public double climbSide() {
-		return width + (onBack ? 0.65 : 0.5);
+		return width + (onBack ? 0.65 : 0.75);
 	}
 
 	/** The top of its back over its feet, and half the width of its body. */
@@ -215,19 +218,39 @@ public enum PetBody {
 		return emitterForward;
 	}
 
-	/** Where the hand goes that a suit gets up on: on the ground beside it, or ({@link #onBack}) on its back. */
-	public double handSide() {
-		return onBack ? width * 0.55 : this == WOLF ? 0.76 : width + 0.5;
+	/** Where on a mount's back ({@link #onBack}) the hand goes that a suit gets up on. */
+	double handSide() {
+		return width * 0.55;
 	}
 
-	public double handFwd() {
-		return onBack ? mid - 0.25 : this == WOLF ? 0.4 : 0.3;
+	double handFwd() {
+		return mid - 0.25;
 	}
 
 	/** The shoulder emitters of {@code pet}, in the world. */
 	public static Vec3 shoulders(LivingEntity pet) {
 		PetBody b = of(pet);
 		return pet.position().add(0, (b == null ? WOLF : b).emitterUp * size(pet), 0);
+	}
+
+	/** Vanilla's camel lying down and getting up (CamelAnimation): seconds, and by how many pixels its body is lower. */
+	private static final float[][] LIES_DOWN = { { 0f, 0f }, { 1.3f, 0f }, { 1.8f, 6f }, { 2f, 19.9f } },
+			GETS_UP = { { 0f, 19.9f }, { 0.7f, 19.9f }, { 1.4f, 12.76f }, { 1.8f, 10.1f }, { 2.3f, 2.9f }, { 2.6f, 0f } };
+
+	/** How much lower {@code pet}'s back is right now than standing: a camel's, sitting or on its way (both sides). */
+	public static float low(LivingEntity pet, float partial) {
+		if (!(pet instanceof Camel c)) {
+			return 0f;
+		}
+		float[][] keys = c.isCamelSitting() ? LIES_DOWN : GETS_UP;
+		float s = (c.getPoseTime() + partial) / 20f, px = keys[keys.length - 1][1];
+		for (int i = 1; i < keys.length; i++) {
+			if (s < keys[i][0]) {
+				px = Mth.clampedLerp(keys[i - 1][1], keys[i][1], (s - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]));
+				break;
+			}
+		}
+		return px / 16f * size(pet);
 	}
 
 	/** Where one of a flying suit's twelve parts goes on {@code pet}, from its feet. */

@@ -108,7 +108,7 @@ public class WolfArmorLayer extends RenderLayer<Wolf, WolfModel<Wolf>> {
 	private void draw(PoseStack pose, VertexConsumer vc, Wolf wolf, IronManSentryEntity suit, int light, float partialTick, boolean glow) {
 		WolfModelAccessor m = (WolfModelAccessor) getParentModel();
 		int kind = suit.stepKind();
-		boolean moving = kind != IronManSentryEntity.STEP_PET, off = kind == IronManSentryEntity.STEP_PET_OFF;
+		boolean off = kind == IronManSentryEntity.STEP_PET_OFF, moving = off || kind == IronManSentryEntity.STEP_PET_ON;
 		float age = suit.stepAge(partialTick);
 		for (PetPlates.Part part : PetPlates.PARTS) {
 			float on = moving ? PetPlates.on(part, age, off) : 1f;

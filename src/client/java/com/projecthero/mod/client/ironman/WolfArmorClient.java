@@ -29,6 +29,8 @@ import net.minecraft.world.phys.Vec3;
 public final class WolfArmorClient {
 	/** Wolf entity id -> the suit on it (or going on / off); rebuilt every tick from the suits themselves. */
 	private static final Map<Integer, IronManSentryEntity> WORN = new HashMap<>();
+	/** The animals that had a whole suit on at the last tick. */
+	private static final java.util.Set<Integer> WHOLE = new java.util.HashSet<>();
 	/** Suit entity id -> yaw, pitch, recoil, unfolded (0..1): this tick's and the last one's; then ticks without a target. */
 	private static final Map<Integer, float[]> AIM = new HashMap<>();
 	private static final Map<Integer, Integer> SHOTS = new HashMap<>();
@@ -55,6 +57,7 @@ public final class WolfArmorClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WolfArmorClient::tick);
 		PetFlightClient.initialize();
+		com.projecthero.mod.ironman.entity.PetClimbs.clientHolds = pet -> on(pet) != null && DogClimbClient.climbing(on(pet));
 		com.projecthero.mod.ironman.IronManHighlight.armouredPet = e -> e instanceof LivingEntity pet && on(pet) != null;
 		WorldRenderEvents.AFTER_ENTITIES.register(WolfArmorClient::drawBolts);
 		WorldRenderEvents.AFTER_ENTITIES.register(DogClimbClient::render);
@@ -62,6 +65,7 @@ public final class WolfArmorClient {
 
 	private static void tick(Minecraft mc) {
 		WORN.clear();
+		WHOLE.clear();
 		DogClimbClient.tick(mc);
 		if (mc.level == null) {
 			AIM.clear();
@@ -73,6 +77,9 @@ public final class WolfArmorClient {
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e instanceof IronManSentryEntity s && s.onPet() && !s.isRemoved()) {
 				WORN.put(s.stepperId(), s);
+				if (s.stepKind() == IronManSentryEntity.STEP_PET) {
+					WHOLE.add(s.stepperId());
+				}
 				if (mc.level.getEntity(s.stepperId()) instanceof LivingEntity wolf) {
 					aimTick(wolf, s);
 				}
@@ -86,7 +93,11 @@ public final class WolfArmorClient {
 
 	public static IronManSentryEntity on(LivingEntity wolf) {
 		IronManSentryEntity s = WORN.isEmpty() ? null : WORN.get(wolf.getId());
-		return s != null && s.onPet() && s.stepperId() == wolf.getId() ? s : null;
+		if (s == null || s.onPet() && s.stepperId() == wolf.getId()) {
+			return s;
+		}
+		// it has just been taken off in parts, and those aren't on this screen yet: whole for the few frames until they are
+		return WHOLE.contains(wolf.getId()) && !s.isRemoved() && !LentPartsClient.showing(wolf) ? s : null;
 	}
 
 	private static void aimTick(LivingEntity wolf, IronManSentryEntity s) {

@@ -198,17 +198,18 @@ public class IronManMidAirCatchGameTests implements FabricGameTest {
 		h.assertTrue(!SentryCatch.rushed(p, s.distanceTo(p)), "time for an unhurried one");
 		IronManSuitCall.unarmouredC(p);
 		h.assertTrue("catching".equals(EraThreeCall.takeLastSaid(p)), "and it says so");
-		boolean[] on = new boolean[1];
+		boolean[] on = new boolean[2];
 		h.onEachTick(() -> {
 			if (p.isRemoved() || on[0]) {
 				return;
 			}
 			on[0] = IronManArmor.wearingFullSuit(p, EraThree.SENTINEL);
-			h.assertTrue(on[0] || s.catching(), "it never gives the catch up");
+			on[1] |= s.catching(); // (called this tick, it sets out on its next)
+			h.assertTrue(on[0] || !on[1] || s.catching(), "once diving it never gives the catch up");
 			fall(p);
 		});
 		h.succeedWhen(() -> {
-			h.assertTrue(on[0] && !p.onGround(), "caught in the air");
+			h.assertTrue(on[0] && on[1] && !p.onGround(), "caught in the air");
 			p.serverLevel().removeBlock(under, false);
 			leave(h, p);
 		});

@@ -115,15 +115,21 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 			if (!label.isEmpty()) {
 				var font = Minecraft.getInstance().font;
 				g.pose().pushPose();
-				int w = font.width(label);
+				String[] rows = label.split("\n");
+				int w = 0;
+				for (String row : rows) {
+					w = Math.max(w, font.width(row));
+				}
 				if (sendOnly) { // bottom left, clear of names and bars
-					g.pose().translate(8 + w / 2f, g.guiHeight() - 62, 400);
+					g.pose().translate(8 + w / 2f, g.guiHeight() - 82 - 11 * (rows.length - 1), 400);
 				} else {
 					g.pose().translate(g.guiWidth() / 2f, 26, 400);
 					g.pose().scale(1.6f, 1.6f, 1f);
 				}
-				g.fill(-w / 2 - 5, -4, w / 2 + 5, 12, 0xB0000000);
-				g.drawString(font, label, -w / 2, 0, 0xFFFFFF);
+				g.fill(-w / 2 - 5, -4, w / 2 + 5, 1 + 11 * rows.length, 0xB0000000);
+				for (int i = 0; i < rows.length; i++) {
+					g.drawString(font, rows[i], -w / 2, 11 * i, 0xFFFFFF);
+				}
 				g.pose().popPose();
 			}
 		});
@@ -1398,6 +1404,10 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		var conn = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
 		new io.netty.channel.embedded.EmbeddedChannel(conn);
 		srv.getPlayerList().placeNewPlayer(conn, sp, cookie);
+		if (sp.serverLevel() != level) { // (a new player always starts in the overworld)
+			sp.teleportTo(level, 0.5, 70, 0.5, 0f, 0f);
+			sp.hasChangedDimension();
+		}
 		sp.setGameMode(GameType.SURVIVAL);
 		return sp;
 	}
@@ -1669,6 +1679,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 		}
 		mc.options.fov().set(70);
 		int t = 60;
+		if (only.contains("far")) {
+			at(planFar(mc, t), () -> {
+				System.out.println("[HARNESS] done");
+				mc.stop();
+			});
+			return;
+		}
 		for (int v = 0; v < 2; v++) { // you send it to a squad mate: without, then with Micro-Repeaters, from every side
 			boolean gear = v == 1;
 			if (!only.contains(gear ? "geared" : "plain") || only.contains("nofriend")) {
@@ -1963,7 +1980,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				boolean pet = c.equals("dog"), sealed = c.equals("sealed"), far = c.equals("cave") || c.equals("nether");
 				int s = t;
 				if (c.equals("nether")) {
-					at(s, () -> cmd(mc, "execute in minecraft:the_nether run tp @s 0 70 0"));
+					at(s, () -> server(mc, p -> p.teleportTo(p.server.getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 70, 0.5, 180f, 0f)));
 					s += 200;
 				}
 				at(s, () -> server(mc, p -> {
@@ -1976,9 +1993,22 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					}
 					tripAt = null;
 					if (far) {
-						BlockPos hole = hole(p.serverLevel(), c.equals("nether") ? new BlockPos(0, 60, 0) : base.below(35), c.equals("cave") ? 0 : 1);
-						BlockPos me = c.equals("nether") ? hole(p.serverLevel(), hole.offset(30, 0, 20), 2) : base;
-						System.out.println("[HARNESS] trip " + c + " friend " + hole + " you " + me);
+						BlockPos hole = c.equals("cave") ? cave(p.serverLevel()) : hole(p.serverLevel(), new BlockPos(0, 60, 0), 1);
+						p.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+						if (c.equals("cave")) { // (to see it by; in the Nether it turns the fog pink)
+							p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 100000, 0, false, false, false));
+						}
+						mc.execute(() -> mc.options.gamma().set(1.0));
+						BlockPos me = base;
+						for (int k = 0; c.equals("nether") && k < 16; k++) { // somewhere 40 to 95 blocks from them
+							double a = k * Math.PI / 4, r = k < 8 ? 65 : 50;
+							me = hole(p.serverLevel(), hole.offset((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)), 0);
+							double d = Math.sqrt(me.distSqr(hole));
+							if (d > 40 && d < 95 && p.serverLevel().getBlockState(me.below()).isSolid() && p.serverLevel().getBlockState(me).isAir()) {
+								break;
+							}
+						}
+						System.out.println("[HARNESS] trip " + c + " in " + p.serverLevel().dimension().location() + " friend " + hole + " you " + me);
 						if (c.equals("nether")) {
 							base = me;
 							p.connection.teleport(me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
@@ -2016,7 +2046,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				begin(mc, r, "trip_" + c, sealed, far ? () -> bySuit(mc) : () -> new Vec3[] { b(8.5, 6.5, -17), b(1.0, 0.8, -6.5) });
 				at(r + 10, () -> server(mc, p -> {
 					label = pet ? "Sent to your dog: round the house, in at the door" : sealed ? "Your friend is in a sealed stone room" : c.equals("house") ? "Sent to your friend: round the house, in at the door"
-							: c.equals("cave") ? "Your friend is in a cave below you" : "In the Nether";
+							: c.equals("cave") ? "Your friend is in a cave below you" : "In the Nether, " + (int) p.position().distanceTo(tripAt) + " blocks apart";
 					IronManSentryEntity n = trip(p);
 					boolean ok = pet ? com.projecthero.mod.ironman.entity.SentryLend.useOnPet(p, hound) : com.projecthero.mod.ironman.entity.SentryLend.use(p, mock);
 					System.out.println("[HARNESS] trip " + c + " sent " + ok + " from " + (n == null ? null : n.position()) + " dist " + (n == null ? 0 : n.position().distanceTo(tripAt)));
@@ -2055,9 +2085,6 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				cut(mc, r + len, "trip_" + c);
 				t = r + len + 20;
 			}
-		}
-		if (only.contains("far")) {
-			t = planFar(mc, t);
 		}
 		if (only.contains("fight")) {
 			for (int i = 0; i < 4; i++) {
@@ -2141,6 +2168,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 	private static int planFar(Minecraft mc, int t) {
 		net.minecraft.client.KeyMapping hKey = com.projecthero.mod.client.ModKeyBindings.POWER_SELECT;
 		mc.options.renderDistance().set(16);
+		mc.options.broadcastOptions(); // (the server sends what the client asked for when it joined)
 		for (String kind : new String[] { "plain", "geared", "dog" }) {
 			for (String a : new String[] { "eyes", "suit", "there" }) {
 				if (only.contains("only") && !only.contains("only" + kind) || only.contains("view") && !only.contains("view" + a)) {
@@ -2151,6 +2179,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				at(t, () -> server(mc, p -> {
 					ServerLevel level = p.serverLevel();
 					p.setGameMode(GameType.SURVIVAL);
+					p.setInvisible(false);
 					if (mock == null) {
 						mock = mockPlayer(p.server, level);
 						squadUp(p, mock);
@@ -2181,13 +2210,16 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					if (eyes) {
 						go(p, 0, 0, 180f, 0f);
 					} else {
-						p.setGameMode(GameType.SPECTATOR);
+						p.setGameMode(GameType.CREATIVE); // (a spectator counts as gone, and the suit would turn back)
+						p.getAbilities().flying = true;
+						p.onUpdateAbilities();
+						p.setInvisible(true);
 						Vec3 q = behind ? farSuit : farTo;
-						p.connection.teleport(q.x, q.y + 8, q.z, 0f, 0f);
+						p.connection.teleport(q.x, q.y + 14, q.z, 0f, 0f);
 					}
 					System.out.println("[HARNESS] far " + kind + " " + a + " to " + farTo + " (" + farTo.distanceTo(b(0, 0, 0)) + ") suit " + farSuit + " (" + farSuit.distanceTo(b(0, 0, 0)) + ")");
 				}));
-				int r = t + 160; // (the land comes in)
+				int r = t + (t < 100 ? 500 : 200); // (the land comes in)
 				if (eyes) {
 					for (int i = r - 40; i < r + 900; i++) {
 						at(i, () -> {
@@ -2212,7 +2244,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					Vec3 eye = farTo.add(side.scale(pet ? 2.6 : 3.4)).add(side.z * 2.4, pet ? 1.6 : 2.0, -side.x * 2.4);
 					return new Vec3[] { eye, farTo.add(0, pet ? 0.5 : 1.0, 0) };
 				});
-				String line = who + ": 95 blocks away. Your suit: " + 260 + " blocks away, " + with;
+				String line = who + ": 95 blocks from you\nYour suit: 260 blocks from you\n" + (gear ? "With" : "Without") + " Micro-Repeaters";
 				at(r + 2, () -> label = line);
 				if (eyes) {
 					at(r + 40, () -> label = "Hold Shift + H");
@@ -2252,13 +2284,13 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 						}
 						int time = (farOn < 0 ? n : farOn) - farSent;
 						if (!on || n - farOn < 60) {
-							label = String.format(java.util.Locale.ROOT, on ? who + " has it: %2$.1f s" : "%1$.0f blocks to go, %2$.1f s, " + with, q.distanceTo(farTo), time / 20.0);
+							label = String.format(java.util.Locale.ROOT, on ? who + " has it: %2$.1f s" : "%1$.0f blocks to go\n%2$.1f s\n" + (gear ? "With" : "Without") + " Micro-Repeaters", q.distanceTo(farTo), time / 20.0);
 						}
 						if (farOn >= 0 && n - farOn == 70) {
 							rec = null;
 						}
 						if (behind && farOn < 0 && n % 4 == 0) {
-							p.connection.teleport(q.x, q.y + 6, q.z, 0f, 0f);
+							p.connection.teleport(q.x, q.y + 14, q.z, 0f, 0f);
 						}
 						if (partsAt == null && !x.noPhysics && !p.serverLevel().noCollision(x, x.getBoundingBox().deflate(0.1))) {
 							System.out.println("[HARNESS] IN A BLOCK far t" + n + " " + q);
@@ -2298,7 +2330,7 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 
 	private static Vec3[] bySuit(Minecraft mc) {
 		for (var e : mc.level.entitiesForRendering()) {
-			if (e instanceof IronManSentryEntity s) {
+			if (e instanceof IronManSentryEntity s && s.stepKind() == 0) {
 				Vec3 q = s.getPosition(mc.getTimer().getGameTimeDeltaPartialTick(true)).add(0, 1.2, 0);
 				Vec3 back = Vec3.directionFromRotation(0f, s.getYRot()).scale(-3.2).add(0, 0.8, 0);
 				var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(q, q.add(back), net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
@@ -2307,7 +2339,8 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 				return new Vec3[] { eased, q };
 			}
 		}
-		return null;
+		Vec3 at = tripAt; // on them (or going on): in front of them
+		return at == null ? null : new Vec3[] { at.add(0.9, 1.5, -2.3), at.add(0, 1.0, 0) };
 	}
 
 	/** Planks, 7 by 7 and 4 high round (0, -8), its door on the side away from you; or all stone with no way in. */
@@ -2321,6 +2354,42 @@ public final class EraThreeFilmHarness implements ClientModInitializer {
 					level.setBlock(base.offset(x, y, z), solid ? wall : y == -1 ? level.getBlockState(base.offset(x, y, z)) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
 				}
 			}
+		}
+	}
+
+	/** A room under you, and a winding tunnel from it up into the open. */
+	private static BlockPos cave(ServerLevel level) {
+		int[][] way = { { 10, 2, 2 }, { 10, -6, 10 }, { 2, -6, 14 }, { -4, -12, 8 }, { -4, -14, 0 } };
+		for (int pass = 0; pass < 2; pass++) {
+			for (int i = 0; i + 1 < way.length; i++) {
+				for (int k = 0; k <= 24; k++) {
+					double f = k / 24.0;
+					BlockPos q = base.offset((int) Math.round(way[i][0] + (way[i + 1][0] - way[i][0]) * f), (int) Math.round(way[i][1] + (way[i + 1][1] - way[i][1]) * f),
+							(int) Math.round(way[i][2] + (way[i + 1][2] - way[i][2]) * f));
+					dig(level, q, pass == 0 ? 2 : 1, pass == 0, k % 8 == 4);
+				}
+			}
+			dig(level, base.offset(-4, -14, -3), pass == 0 ? 4 : 3, pass == 0, false);
+		}
+		return base.offset(-4, -14, -3);
+	}
+
+	private static void dig(ServerLevel level, BlockPos q, int r, boolean shell, boolean lamp) {
+		var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+		for (int x = -r; x <= r; x++) {
+			for (int z = -r; z <= r; z++) {
+				for (int y = shell ? -1 : 0; y <= (shell ? 3 : 2); y++) {
+					BlockPos at = q.offset(x, y, z);
+					if (!shell) {
+						level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+					} else if (at.getY() < base.getY() - 1) {
+						level.setBlock(at, stone, 18);
+					}
+				}
+			}
+		}
+		if (!shell && lamp) {
+			level.setBlock(q.below(), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState(), 18);
 		}
 	}
 

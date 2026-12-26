@@ -51,7 +51,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 		super(parent);
 		this.kind = kind;
 		this.table = PetArmorPlates.of(kind);
-		this.outfit = new DogClimbRig.Outfit((name, limb) -> table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals(name) && (limb < 0 || limb(p) == limb)).findFirst().orElseThrow()));
+		this.outfit = new DogClimbRig.Outfit((name, limb) -> table.of(PetPlates.PARTS.stream().filter(p -> p.name().equals(name) && (limb < 0 || limb(p) == limb)).findFirst().orElseThrow()), kind.onBack());
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
@@ -123,7 +123,7 @@ final class PetArmorLayer<T extends LivingEntity, M extends EntityModel<T>> exte
 
 	private void draw(PoseStack pose, VertexConsumer vc, T pet, IronManSentryEntity suit, int light, float partialTick, boolean glow) {
 		int step = suit.stepKind();
-		boolean moving = step != IronManSentryEntity.STEP_PET, off = step == IronManSentryEntity.STEP_PET_OFF;
+		boolean off = step == IronManSentryEntity.STEP_PET_OFF, moving = off || step == IronManSentryEntity.STEP_PET_ON;
 		float age = suit.stepAge(partialTick);
 		for (PetPlates.Part part : PetPlates.PARTS) {
 			float on = moving ? PetPlates.on(part, age, off) : 1f;

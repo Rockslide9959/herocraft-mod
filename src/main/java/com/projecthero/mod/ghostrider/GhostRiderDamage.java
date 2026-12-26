@@ -192,14 +192,10 @@ public final class GhostRiderDamage {
 			return false; // v0.18.7: no fall damage, host or Rider
 		}
 		if (GhostRiderChain.guardStops(player, source)) {
-			return false; // v0.18.11 Chain Guard: a shot from the front, in any form
+			return false; // v0.18.11 Chain Guard: a shot from the front
 		}
 		if (!GhostRider.transformed(player)) {
-			if (GhostRider.guardUp(player)) {
-				reissue(player, source, amount * GhostRiderConfig.GUARD_FACTOR);
-				return false;
-			}
-			return true; // the host: only fire, falls and the guard (above)
+			return true; // the host: only fire and falls (above)
 		}
 		if (source.is(DamageTypeTags.IS_DROWNING)) {
 			return false;
@@ -231,7 +227,7 @@ public final class GhostRiderDamage {
 	/** The share of a hit that still reaches a Ghost Rider (1 = untouched): for the tests. */
 	public static float takenFactor(ServerPlayer player) {
 		if (!GhostRider.hasPower(player) || !GhostRider.transformed(player)) {
-			return GhostRider.guardUp(player) ? GhostRiderConfig.GUARD_FACTOR : 1f;
+			return 1f;
 		}
 		if (GhostRider.halfSpirit(player)) {
 			return com.projecthero.mod.combat.HeroToughness.takenFactor(player); // v0.18.7: the A tier

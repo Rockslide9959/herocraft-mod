@@ -3189,8 +3189,13 @@ public class IronManSentryEntity extends Entity {
 
 	private void showCharge() {
 		if (tickCount % 20 == 0 || getEntityData().get(STEP_TICK) == 0) {
-			getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+			chargeNow();
 		}
+	}
+
+	/** What its wearer's screen shows of the charge, from this tick on (so it never starts at 0). */
+	void chargeNow() {
+		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
 	}
 
 	/**
@@ -3357,7 +3362,7 @@ public class IronManSentryEntity extends Entity {
 	private void shutRound(ServerPlayer friend) {
 		noPhysics = true;
 		moveTo(friend.getX(), friend.getY(), friend.getZ(), friend.getYRot(), 0f);
-		getEntityData().set(STEP_TICK, Mth.ceil(100f * reactorCharge() / Math.max(1f, IronManEnergy.capacity(suitId()))));
+		chargeNow();
 		setStepper(friend, STEP_LENT);
 		friend.setAttached(com.projecthero.mod.attachment.ModAttachments.LENT_SUIT, suitId());
 		IronManSounds.play(friend, IronManSounds.POWER_UP, 0.9f, 1.0f);
@@ -3407,7 +3412,14 @@ public class IronManSentryEntity extends Entity {
 			}
 			return;
 		}
-		if (settle(spot, spot.add(Vec3.directionFromRotation(0f, lendHomeYaw).scale(4.0)))) {
+		if (Math.abs(Mth.wrapDegrees(getYRot() - lendHomeYaw)) > 3f) { // the way it stood first, then down
+			setDeltaMovement(Vec3.ZERO);
+			setYRot(Mth.approachDegrees(getYRot(), lendHomeYaw, 22f));
+			setYHeadRot(getYRot());
+			setYBodyRot(getYRot());
+			return;
+		}
+		if (settle(spot, null)) {
 			flying = false;
 			setNoGravity(false);
 			setDeltaMovement(Vec3.ZERO);
@@ -5157,7 +5169,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: ticks spent in the current {@link #stepKind}. */
 	public float stepAge(float partialTick) {
-		return stepAge + partialTick;
+		return stepKind() == stepAgeKind ? stepAge + partialTick : 0f; // (a new kind can be there a few frames before the tick that starts its clock)
 	}
 
 	/** v0.15.15: boot + palm thrusters, following the flight lean (client). */
