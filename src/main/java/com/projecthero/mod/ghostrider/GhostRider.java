@@ -840,7 +840,7 @@ public final class GhostRider {
 		boolean moved = false;
 		for (net.minecraft.world.entity.EquipmentSlot slot : ARMOUR_SLOTS) {
 			net.minecraft.world.item.ItemStack worn = player.getItemBySlot(slot);
-			if (worn.isEmpty()) {
+			if (worn.isEmpty() || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) { // v0.18.11: the Space Suit stays on
 				continue;
 			}
 			player.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);

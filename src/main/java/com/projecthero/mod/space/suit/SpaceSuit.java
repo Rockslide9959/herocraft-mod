@@ -32,7 +32,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * v0.18.2: the Space Suit, for players without powers. The old Space Helmet is its head; the rest is the chestpiece (air pack and
+ * v0.18.2: the Space Suit. v0.18.11 (user: "make it so that anyone can wear the space suits please even if you have powers"): for
+ * everyone, also while a power is active ({@link #isPiece}). The old Space Helmet is its head; the rest is the chestpiece (air pack and
  * jetpack), the leggings and the magnetic boots.
  *
  * <ul>
@@ -119,6 +120,11 @@ public final class SpaceSuit {
 	}
 
 	// ---------------------------------------------------------------- what is worn
+
+	/** v0.18.11: one of the four pieces. No power and no transformation takes these off ({@code TransformArmourLock}). */
+	public static boolean isPiece(ItemStack s) {
+		return s.is(SpaceItems.SPACE_HELMET) || s.is(CHESTPLATE) || s.is(LEGGINGS) || s.is(BOOTS);
+	}
 
 	public static boolean chest(LivingEntity e) {
 		return e.getItemBySlot(EquipmentSlot.CHEST).is(CHESTPLATE);

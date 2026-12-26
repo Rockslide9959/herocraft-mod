@@ -19,6 +19,7 @@ import com.projecthero.mod.ironman.ability.era1.EraTwoMk6Moves;
 import com.projecthero.mod.ironman.ability.era1.IronManEraOne;
 import com.projecthero.mod.ironman.ability.era1.SentryShiftC;
 import com.projecthero.mod.ironman.entity.SentryLend;
+import com.projecthero.mod.ironman.entity.SentrySend;
 import com.projecthero.mod.ironman.suit.EraThreeCall;
 import com.projecthero.mod.ironman.suit.IronManSuit;
 import com.projecthero.mod.ironman.suit.IronManSuitCall;
@@ -46,20 +47,26 @@ import net.minecraft.server.level.ServerPlayer;
  *   <tr><td>Mk III</td><td>helmet</td><td>1.5 s: folds into its case</td><td>the same</td></tr>
  *   <tr><td>Mk I, II</td><td>helmet</td><td>3 s: emergency eject</td><td>the same</td></tr>
  *   <tr><td>Mk IV (sealed helmet)</td><td>power selector</td><td>3 s: emergency eject</td><td>the same</td></tr>
- *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td>(power selector)</td></tr>
+ *   <tr><td>No suit on, something to call or put on</td><td>call the suit parked last / put a carried one on</td><td>0.5 s: list of parked suits</td><td><b>tap</b>: power selector; hold: as below</td></tr>
  *   <tr><td>One of your suits is on a squad mate or your dog</td><td>no suit on: off them and onto you</td><td>no suit on: the list</td><td><b>tap</b>, in a suit or not:
  *       off them, back to Sentry Mode; hold: as above</td></tr>
+ *   <tr><td>A squad mate or a pet of yours within 100 blocks</td><td></td><td></td><td>0.8 s: a suit flies to them ({@link SentrySend}). No suit on:
+ *       the closest in Sentry Mode, to whoever is nearest the crosshair, else nearest you. In one: that one, only to somebody at the crosshair</td></tr>
  *   <tr><td>No suit on, nothing to call</td><td colspan="3">power selector</td></tr>
  * </table>
  *
  * <p><b>Who gets H when several things want it</b> (first match): Power Armour / the Symbiote suit over a Primary / Falcon gear / the Ant-Man
  * suit while they own the keys; a mutation's Alt + H; the Stark Gantry floor (plain H); the worn Iron Man suit; a suit to call or put on
  * (plain H, not while wielding Thor's hammer); everything else as before. With a dormant Symbiote stacked on Tony Stark, the Symbiote is on
- * Sneak + tap H whenever plain H is Iron Man's, except while a suit is lent out (it gets the key back once that is home).
+ * Sneak + tap H whenever plain H is Iron Man's, except while a suit is lent out (it gets the key back once that is home). While either has
+ * Sneak + tap H, a second tap straight after it opens the power selector.
  */
 public final class IronManHKey {
 	/** A release before this is a tap; the step-out, take-off and list holds go off at it. */
 	public static final int HOLD_TICKS = SentryShiftC.HOLD_TICKS;
+	/** v0.18.11: Shift + H sends a suit once held this long; let go after {@link #SEND_TAP} and before that, it was called off. */
+	public static final int SEND_TICKS = 16;
+	public static final int SEND_TAP = 7;
 	/** How often "H has something to call" is worked out again for the client. */
 	private static final int READY_EVERY = 5;
 
@@ -68,6 +75,8 @@ public final class IronManHKey {
 		final boolean sneak;
 		final boolean worn;
 		boolean done;
+		/** Sneak + H: pointed at somebody at some time during this press. */
+		boolean aimed;
 
 		Press(long at, boolean sneak, boolean worn) {
 			this.at = at;
@@ -102,6 +111,7 @@ public final class IronManHKey {
 	/** Log-out or death in the middle of a hold: nothing goes off. */
 	public static void forget(ServerPlayer p) {
 		DOWN.remove(p.getUUID());
+		SentrySend.show(p, null);
 		endHolds(p);
 	}
 
@@ -144,6 +154,9 @@ public final class IronManHKey {
 
 	public static void press(ServerPlayer p, boolean sneak) {
 		release(p, true); // a press whose release never came
+		if (sneak) {
+			com.projecthero.mod.hero.SaddleShift.markUsed(p); // this Shift is not for getting off the mount
+		}
 		if (!TonyStark.hasPower(p) || !p.isAlive() || p.isSpectator() || AbilityRouter.keysLocked(p) || takenOver(p)) {
 			return;
 		}
@@ -181,6 +194,7 @@ public final class IronManHKey {
 	/** As {@link #release(ServerPlayer, boolean)} at game time {@code now} (gametests). */
 	public static void release(ServerPlayer p, boolean cancelled, long now) {
 		Press press = DOWN.remove(p.getUUID());
+		SentrySend.show(p, null);
 		endHolds(p);
 		if (press == null || press.done || cancelled || now - press.at >= HOLD_TICKS || !p.isAlive()
 				|| press.worn != IronManArmor.wearingAnyIronMan(p)) {
@@ -191,9 +205,15 @@ public final class IronManHKey {
 		}
 		if (press.worn) {
 			IronManFaceplate.toggle(p);
-		} else {
+		} else if (!press.sneak) {
 			IronManSuitCall.tapH(p);
 		}
+	}
+
+	/** Does Sneak + hold H send a suit: with none on, or in one whose hold is timed here (not Era I's eject, not the Mk V's choice). */
+	private static boolean sends(ServerPlayer p, boolean worn) {
+		String suitId = worn ? IronManArmor.wornSuitId(p) : null;
+		return !worn || suitId != null && storesOnSneak(suitId) && !picks(suitId, true);
 	}
 
 	private static void endHolds(ServerPlayer p) {
@@ -224,17 +244,30 @@ public final class IronManHKey {
 		}
 		if (press.worn != IronManArmor.wearingAnyIronMan(p) || takenOver(p)) {
 			press.done = true; // stepped out, or the suit went on or off some other way: this press is used up
+			SentrySend.show(p, null);
 			endHolds(p);
 			return;
+		}
+		if (press.sneak && sends(p, press.worn)) {
+			net.minecraft.world.entity.LivingEntity to = SentrySend.aim(p, !press.worn);
+			press.aimed |= to != null;
+			if (!press.worn || press.aimed) {
+				if (now - press.at >= SEND_TICKS) {
+					press.done = true;
+					SentrySend.show(p, null);
+					if (to != null || !press.worn) { // (looked away at the last moment: nothing happens)
+						SentrySend.send(p, to);
+					}
+				}
+				return;
+			}
 		}
 		if (now - press.at < HOLD_TICKS) {
 			return;
 		}
 		if (!press.worn) {
 			press.done = true;
-			if (!press.sneak) { // (with Sneak the client opens the power selector)
-				IronManSuitCall.openHList(p);
-			}
+			IronManSuitCall.openHList(p);
 			return;
 		}
 		String suitId = IronManArmor.wornSuitId(p);

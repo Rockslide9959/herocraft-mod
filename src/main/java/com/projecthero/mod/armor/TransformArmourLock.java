@@ -46,6 +46,10 @@ import net.minecraft.world.item.ItemStack;
  * next tick by {@link #tick}. An action-bar line says why.</li>
  * <li><b>Not blocked:</b> anything that isn't an {@link ArmorItem} (elytra, carved pumpkins, mob heads), the Potara Earring ({@link #lockable}) and the power's own
  * costume pieces when they are real armour stacks ({@link Source#ownCostume}).</li>
+ * <li><b>The Space Suit</b> (v0.18.11, user: "anyone can wear the space suits please even if you have powers"): stays on and can be put on
+ * in every transformation. Only a slot that already holds the power's own costume piece refuses it. The powers that clear the slots
+ * themselves skip its pieces too ({@code SpaceSuit.isPiece}). Where the form has its own look or body it works but isn't drawn
+ * ({@link #coversSpaceSuit}). Green Lantern's ring suit, the Symbiote and the Potara suit still take the slots and give the pieces back.</li>
  * </ul>
  *
  * <p>The server decides; the client is told whether the local player is locked ({@link ArmourLockPayload}) so its own prediction of a
@@ -134,6 +138,9 @@ public final class TransformArmourLock {
 		if (!lockable(stack)) {
 			return false;
 		}
+		if (com.projecthero.mod.space.suit.SpaceSuit.isPiece(stack)) {
+			return costumeInTheWay(p, stack);
+		}
 		if (p.level().isClientSide) {
 			return clientLocked && isLocalPlayer(p) && !anyOwnCostume(stack);
 		}
@@ -150,6 +157,32 @@ public final class TransformArmourLock {
 		return !stack.isEmpty() && stack.getItem() instanceof ArmorItem
 				&& !(stack.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraEarringItem)
 				&& !(stack.getItem() instanceof com.projecthero.mod.saiyan.potara.PotaraSuitItem); // v0.18.5: the fusion's suit is the fusion's own
+	}
+
+	/** Transformed, and the slot this Space Suit piece goes in holds the power's own costume (or the Potara Earring). Either side. */
+	private static boolean costumeInTheWay(Player p, ItemStack piece) {
+		ItemStack worn = p.getItemBySlot(((ArmorItem) piece.getItem()).getEquipmentSlot());
+		return !worn.isEmpty() && locked(p) && (anyOwnCostume(worn) || !lockable(worn) && worn.getItem() instanceof ArmorItem);
+	}
+
+	/** The transformations the Space Suit is drawn on: an ordinary body, with their costume only in the slots the suit leaves free. */
+	private static final Set<String> SUIT_SHOWS = Set.of("max_steel", "moon_knight", "all_might");
+
+	/**
+	 * v0.18.11: the form has a costume drawn over the body or another body altogether (Nova, the Miraculous, the Hulk, an alien...), so a
+	 * worn Space Suit does its job but isn't drawn. Client-safe: every state read here is synced to the viewers.
+	 */
+	public static boolean coversSpaceSuit(Player p) {
+		for (Source s : SOURCES) {
+			try {
+				if (!SUIT_SHOWS.contains(s.id()) && s.transformed().test(p)) {
+					return true;
+				}
+			} catch (RuntimeException e) {
+				// a power's state that isn't ready yet never hides anything
+			}
+		}
+		return false;
 	}
 
 	/** Client side: any power's own costume (the client doesn't know which power the server picked). */
@@ -173,6 +206,12 @@ public final class TransformArmourLock {
 			resync(p);
 			return;
 		}
+		if (com.projecthero.mod.space.suit.SpaceSuit.isPiece(stack)) {
+			p.displayClientMessage(Component.translatable("message.projecthero.armour_lock.slot_taken", powerName(activeSource(p)))
+					.withStyle(ChatFormatting.RED), true);
+			resync(p);
+			return;
+		}
 		refused(p);
 	}
 
@@ -191,8 +230,11 @@ public final class TransformArmourLock {
 	}
 
 	private static Component message(Source s) {
-		Component power = Component.translatable("projecthero.armour_lock.power." + (s == null ? "generic" : s.id()));
-		return Component.translatable("message.projecthero.armour_lock.refused", power).withStyle(ChatFormatting.RED);
+		return Component.translatable("message.projecthero.armour_lock.refused", powerName(s)).withStyle(ChatFormatting.RED);
+	}
+
+	private static Component powerName(Source s) {
+		return Component.translatable("projecthero.armour_lock.power." + (s == null ? "generic" : s.id()));
 	}
 
 	/**
@@ -220,7 +262,7 @@ public final class TransformArmourLock {
 		int dropped = 0;
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack worn = p.getItemBySlot(slot);
-			if (!lockable(worn) || s.ownCostume().test(worn)) {
+			if (!lockable(worn) || s.ownCostume().test(worn) || com.projecthero.mod.space.suit.SpaceSuit.isPiece(worn)) {
 				continue;
 			}
 			p.setItemSlot(slot, ItemStack.EMPTY);
