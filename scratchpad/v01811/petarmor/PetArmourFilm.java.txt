@@ -491,7 +491,11 @@ public final class PetArmourFilm implements ClientModInitializer {
 			CAM[i] += (WANT[i] - CAM[i]) * k;
 		}
 		Vec3 look = b(-CAM[2], CAM[1], -12);
-		return new Vec3[] { look.add(new Vec3(0.42, 0.24, 0.87).scale(CAM[0])), look };
+		String kind = plan.equals("above") && job >= 0 && job < kinds.length ? kinds[job] : "";
+		if (kind.endsWith("+ai") && animal != null && Minecraft.getInstance().level.getEntity(animal.getId()) instanceof Entity a) { // after it
+			look = a.getPosition(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)).add(-CAM[2], CAM[1], 0);
+		}
+		return new Vec3[] { look.add(new Vec3(0.42, kind.endsWith("+bumpy") ? 0.62 : 0.24, 0.87).scale(CAM[0])), look };
 	}
 
 	private static void suitsFrame(Minecraft mc) {

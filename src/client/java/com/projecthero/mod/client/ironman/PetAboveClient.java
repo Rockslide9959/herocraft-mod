@@ -159,7 +159,7 @@ final class PetAboveClient {
 		}
 		if (w.skins.isEmpty()) {
 			for (PetAboveRig.Tile q : w.rig.tiles) {
-				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize));
+				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize, q.face && kind != PetBody.PARROT && kind != PetBody.ALLAY && kind != PetBody.AXOLOTL));
 			}
 		}
 	}
@@ -409,18 +409,28 @@ final class PetAboveClient {
 		return out;
 	}
 
-	private static Skin skin(PetAboveRig.Group g, int tex) {
+	/** {@code snout}: the part of a visor furthest forward is a sleeve the snout comes out of, open in front (worn, its front is inside the fur). */
+	private static Skin skin(PetAboveRig.Group g, int tex, boolean snout) {
 		List<Face> outside = new ArrayList<>(), inside = new ArrayList<>();
+		float front = 99f;
+		for (PetAboveRig.Piece piece : g.pieces) {
+			front = Math.min(front, piece.plate().box().z0());
+		}
 		for (PetAboveRig.Piece piece : g.pieces) {
 			IronManBoxes.Box b = piece.plate().box();
 			float[] c = piece.box(), in = { c[0] + 0.03f, c[1] + 0.03f, c[2] + 0.03f, c[3] - 0.03f, c[4] - 0.03f, c[5] - 0.03f };
+			boolean open = snout && b.z0() == front;
 			for (Face f : faces(new float[] { b.x0(), b.y0(), b.z0(), b.x1(), b.y1(), b.z1() }, b, tex)) {
 				List<float[]> p = clip(List.of(f.v()), c);
-				if (p != null) {
+				if (p != null && !(open && Math.abs(f.n().z) > 0.5f)) {
 					outside.add(new Face(p.toArray(new float[0][]), f.n()));
 				}
 			}
-			inside.addAll(faces(in, b, tex));
+			for (Face f : faces(in, b, tex)) {
+				if (!(open && Math.abs(f.n().z) > 0.5f)) {
+					inside.add(f);
+				}
+			}
 		}
 		return new Skin(outside, inside);
 	}
