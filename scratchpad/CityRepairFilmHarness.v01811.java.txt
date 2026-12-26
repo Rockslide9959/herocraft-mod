@@ -1,0 +1,379 @@
+// TEMP-HARNESS copy (v0.18.11 City v2: builders repair a crater through a street and a house, in a real City).
+//   node scratchpad/ghostrider_harness_v01811.js install CityRepairFilmHarness CityRepairFilmCamMixin
+//   write run/cityfilm.flag = "<absolute out dir>" (second line: "big" = the big-attack measurement instead of the film)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/ghostrider_harness_v01811.js remove CityRepairFilmHarness CityRepairFilmCamMixin
+//   node scratchpad/superman_film_v01811.js <out dir> <dest dir>
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.city.City;
+import com.projecthero.mod.city.CityArea;
+import com.projecthero.mod.city.CityBlueprint;
+import com.projecthero.mod.city.CityDamageTracker;
+import com.projecthero.mod.city.CityLocator;
+import com.projecthero.mod.city.CityRepair;
+import com.projecthero.mod.city.CityWorldgen;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
+
+/** TEMP-HARNESS (not shipped). Enabled by run/cityfilm.flag = "<out dir>". */
+public final class CityRepairFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camRel;
+	public static volatile double camY = 1.0;
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld, big;
+	private static int waitTicks, t, step, stepTicks, frames;
+	private static File out, rec;
+	private static volatile BlockPos crater;
+	private static volatile boolean found, done;
+	private static final java.util.Map<BlockPos, BlockState> WHOLE = new java.util.LinkedHashMap<>();
+	private static long tickStart;
+	private static double worstTick, worstCity, sumCity;
+	private static int measured;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("cityfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			big = lines.length > 1 && lines[1].trim().equals("big");
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		rec = new File(out, "city_repair");
+		rec.mkdirs();
+		ClientTickEvents.END_CLIENT_TICK.register(CityRepairFilmHarness::tick);
+		ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			double ms = (System.nanoTime() - tickStart) / 1e6;
+			double city = City.lastTickNanos() / 1e6;
+			worstTick = Math.max(worstTick, ms);
+			worstCity = Math.max(worstCity, city);
+			sumCity += city;
+			measured++;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(840_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			System.out.println("[HARNESS] watchdog");
+			Runtime.getRuntime().halt(3);
+		}, "cityfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	private static void server(Minecraft mc, Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(out, name + ".png", mc.getMainRenderTarget(), m -> {
+		});
+		System.out.println("[HARNESS] shot " + name);
+	}
+
+	private static void log(String s) {
+		System.out.println("[HARNESS] " + s);
+	}
+
+	private static void goToCity(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(3000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		p.server.setDifficulty(Difficulty.PEACEFUL, true);
+		p.setGameMode(GameType.SPECTATOR);
+		BlockPos city = level.findNearestMapStructure(CityWorldgen.CITY_TAG, BlockPos.ZERO, 100, false);
+		log("city at " + city);
+		if (city == null) {
+			Runtime.getRuntime().halt(4);
+		}
+		p.teleportTo(level, city.getX() + 7, 140, city.getZ() + 7, 0f, 60f);
+		found = true;
+	}
+
+	/** A building with a street in front; the crater goes on the line between them. */
+	private static void pickSpot(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		CityArea city = CityLocator.cityAround(level, new BlockPos(p.getBlockX(), 70, p.getBlockZ()));
+		log("city area " + (city == null ? null : city.id() + " " + city.bounds() + " pieces " + city.pieces().size()));
+		StructurePiece house = null;
+		for (String want : new String[] {"apartment_tower", "office_skyscraper", "daily_bulletin", "hospital"}) {
+			for (StructurePiece piece : city.pieces()) {
+				if (house == null && String.valueOf(CityBlueprint.templateId(piece)).contains(want)) {
+					house = piece;
+				}
+			}
+		}
+		var b = house.getBoundingBox();
+		BlockPos mid = b.getCenter();
+		int x = Math.max(b.minX(), Math.min(b.maxX(), p.getBlockX())), z = Math.max(b.minZ(), Math.min(b.maxZ(), p.getBlockZ()));
+		// the side nearest to an avenue: push out from the wall to where the City says "road"
+		BlockPos best = null;
+		double bestD = 1e9;
+		for (int dx = -4; dx <= b.getXSpan() + 4; dx++) {
+			for (int dz = -4; dz <= b.getZSpan() + 4; dz++) {
+				BlockPos q = new BlockPos(b.minX() + dx, b.minY(), b.minZ() + dz);
+				if (b.isInside(q)) {
+					continue;
+				}
+				for (int dy = -3; dy <= 3; dy++) {
+					var part = city.layout().at(level, q.above(dy));
+					if (part != null && part.kind() == com.projecthero.mod.city.CityLayout.Kind.ROAD
+							&& part.state().getBlock().getDescriptionId().contains("concrete")) {
+						double d = q.distSqr(new BlockPos(mid.getX(), b.minY(), mid.getZ()));
+						if (d < bestD) {
+							bestD = d;
+							best = q.above(dy);
+						}
+					}
+				}
+			}
+		}
+		if (best == null) {
+			best = new BlockPos(x, b.minY(), z);
+		}
+		crater = best;
+		log("house " + CityBlueprint.templateId(house) + " " + b + " crater " + crater);
+		Vec3 look = Vec3.atCenterOf(crater).add(0, 1, 0);
+		Vec3 cam = null;
+		double score = -1e9;
+		for (int a = 0; a < 48; a++) {
+			for (int h = 9; h <= 21; h += 4) {
+				double ang = a * Math.PI / 24;
+				Vec3 c = look.add(Math.cos(ang) * 22, h, Math.sin(ang) * 22);
+				double open = 0;
+				for (int k = -8; k <= 8; k += 4) {
+					Vec3 to = look.add(Math.cos(ang + 1.57) * k, 0.5, Math.sin(ang + 1.57) * k);
+					open += level.clip(new ClipContext(c, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS ? 10 : 0;
+				}
+				// look at the house, from the street
+				Vec3 toHouse = new Vec3(mid.getX() - look.x, 0, mid.getZ() - look.z).normalize();
+				open += -8 * (toHouse.x * Math.cos(ang) + toHouse.z * Math.sin(ang)) + (h == 13 ? 2 : 0);
+				if (open > score) {
+					score = open;
+					cam = c;
+				}
+			}
+		}
+		camLook = look;
+		camPos = cam;
+		p.teleportTo(level, cam.x, cam.y - 1.6, cam.z, 0f, 0f);
+	}
+
+	private static void remember(ServerPlayer p) {
+		int r = big ? 40 : 18;
+		for (BlockPos q : BlockPos.betweenClosed(crater.offset(-r, -20, -r), crater.offset(r, 40, r))) {
+			BlockState s = p.serverLevel().getBlockState(q);
+			if (!CityDamageTracker.airish(s) && s.getBlock() != net.minecraft.world.level.block.Blocks.SHORT_GRASS) {
+				WHOLE.put(q.immutable(), s);
+			}
+		}
+		log("remembered " + WHOLE.size());
+	}
+
+	private static void blast(ServerPlayer p, int n) {
+		ServerLevel level = p.serverLevel();
+		if (big) {
+			double a = n * 2.399963, r = Math.sqrt(n) * 4.2;
+			int x = crater.getX() + (int) (Math.cos(a) * r), z = crater.getZ() + (int) (Math.sin(a) * r);
+			int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+			level.explode(null, x, Math.min(y, crater.getY() + 3) - 1, z, 11f, true, Level.ExplosionInteraction.TNT);
+		} else {
+			double[][] at = {{0, 0, 0}, {3, -2, 1}, {-3, -2, -1}, {1, -4, -3}, {-1, -3, 3}, {0, 1, 0}, {0, -5, 0}};
+			double[] d = at[n];
+			level.explode(null, crater.getX() + d[0], crater.getY() + d[1], crater.getZ() + d[2], 6.5f, false, Level.ExplosionInteraction.TNT);
+		}
+	}
+
+	private static volatile String state = "";
+	private static volatile int left = -1;
+
+	private static void look(ServerPlayer p) {
+		CityArea city = CityLocator.cityAround(p.serverLevel(), crater);
+		CityRepair.Stats s = CityRepair.stats(p.serverLevel(), city);
+		left = s.blocksLeft() + CityDamageTracker.waiting(p.serverLevel());
+		state = "ground " + s.groundLeft() + " road " + s.roadLeft() + " building " + s.buildingLeft() + " areas " + s.areasLeft() + " builders "
+				+ s.buildersAlive() + "/" + s.buildersWanted() + " at work " + s.atWork().size() + " rebuilt " + s.blocksRebuilt() + " finished "
+				+ s.repairsFinished();
+	}
+
+	private static void compare(ServerPlayer p) {
+		int wrong = 0;
+		java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+		for (var e : WHOLE.entrySet()) {
+			BlockState now = p.serverLevel().getBlockState(e.getKey());
+			if (!now.is(e.getValue().getBlock())) {
+				wrong++;
+				kinds.merge(e.getValue().getBlock().getName().getString() + " -> " + now.getBlock().getName().getString(), 1, Integer::sum);
+			}
+		}
+		log("compare: " + wrong + " of " + WHOLE.size() + " differ " + kinds);
+	}
+
+	private static void next() {
+		step++;
+		stepTicks = 0;
+	}
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(CityRepairFilmHarness::createWorld);
+			}
+			return;
+		}
+		t++;
+		stepTicks++;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+			mc.options.fov().set(70);
+			mc.options.gamma().set(1.0);
+			mc.options.hideGui = true;
+			mc.options.renderDistance().set(big ? 5 : 6); // (the street has to be in the picture)
+			mc.options.simulationDistance().set(6);
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.resizeDisplay();
+			server(mc, CityRepairFilmHarness::goToCity);
+		}
+		if (t % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		switch (step) {
+			case 0 -> {
+				if (found && stepTicks > 500) {
+					server(mc, CityRepairFilmHarness::pickSpot);
+					next();
+				}
+			}
+			case 1 -> {
+				if (stepTicks == 200) {
+					server(mc, CityRepairFilmHarness::remember);
+				} else if (stepTicks == 260) {
+					shot(mc, "before");
+					worstTick = worstCity = sumCity = 0;
+					measured = 0;
+					next();
+				}
+			}
+			case 2 -> {
+				int blasts = big ? 60 : 7;
+				if (stepTicks >= 20 && (stepTicks - 20) % (big ? 1 : 6) == 0 && (stepTicks - 20) / (big ? 1 : 6) < blasts) {
+					int n = (stepTicks - 20) / (big ? 1 : 6);
+					server(mc, p -> blast(p, n));
+				}
+				if (stepTicks == 120) {
+					server(mc, CityRepairFilmHarness::look);
+				}
+				if (stepTicks == 130) {
+					shot(mc, "damage");
+					log("after the blast: " + state + String.format("; worst tick %.1f ms, worst city part %.2f ms", worstTick, worstCity));
+					worstTick = worstCity = sumCity = 0;
+					measured = 0;
+					next();
+				}
+			}
+			case 3 -> {
+				if (stepTicks % 20 == 0) {
+					server(mc, CityRepairFilmHarness::look);
+				}
+				if (stepTicks % 200 == 0) {
+					log(stepTicks + ": " + state + String.format("; worst tick %.1f ms, city part worst %.2f avg %.3f ms", worstTick, worstCity,
+							sumCity / Math.max(1, measured)));
+					worstTick = worstCity = sumCity = 0;
+					measured = 0;
+				}
+				if (left == 0 && stepTicks > 100 && !done) {
+					done = true;
+					log("all repaired after " + stepTicks + " ticks");
+					server(mc, CityRepairFilmHarness::compare);
+					stepTicks = 0;
+					next();
+				}
+			}
+			default -> {
+				if (stepTicks == 100) {
+					shot(mc, "after");
+				}
+				if (stepTicks == 130) {
+					log("done");
+					Runtime.getRuntime().halt(0);
+				}
+			}
+		}
+		boolean film = !big && (step == 2 && stepTicks % 2 == 0 || step >= 3 && t % 12 == 0);
+		if (film) {
+			Screenshot.grab(rec, String.format("f%04d.png", frames++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("CITYFILM_" + System.currentTimeMillis() % 100000, GameType.SPECTATOR, false, Difficulty.PEACEFUL,
+				true, rules, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, true, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),
+				mc.screen);
+	}
+}
