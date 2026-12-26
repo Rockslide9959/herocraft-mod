@@ -388,6 +388,7 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
 			float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
 		if (entity instanceof Player player) {
 			com.projecthero.mod.client.kryptonian.KryptonianPose.apply(player, (HumanoidModel<?>) (Object) this);
+			com.projecthero.mod.client.eyebeam.EyeBeamFx.pose(player, (HumanoidModel<?>) (Object) this); // v0.18.11: every other eye beam
 		}
 	}
 

@@ -24,8 +24,8 @@ import org.joml.Vector3f;
  */
 public final class AdamWarlockBeamRenderer {
 	/** The Soul Gem: green with a pale-green core, soul sparks. */
-	public static final EyeBeamFx.Style SOUL = new EyeBeamFx.Style(0x14B048, 0x2FE06A, 0x9CFFB8, 0xF0FFF4, 0.13f, 0.042f,
-			new DustParticleOptions(new Vector3f(0.2f, 0.9f, 0.4f), 0.8f), ParticleTypes.SOUL, 3f, 4f);
+	public static final EyeBeamFx.Style SOUL = EyeBeamFx.Style.solid(0x22E068, EyeBeamFx.Look.of(0x22E068, 0x9CFFC0, 0x04100A, 0x14B850, 0xC0FFD4,
+			new DustParticleOptions(new Vector3f(0.2f, 0.9f, 0.4f), 0.9f), new DustParticleOptions(new Vector3f(0.6f, 1f, 0.75f), 0.6f), ParticleTypes.SOUL, true));
 
 	private AdamWarlockBeamRenderer() {
 	}

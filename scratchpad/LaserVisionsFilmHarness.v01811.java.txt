@@ -1,0 +1,704 @@
+// TEMP-HARNESS copy (v0.18.11: every eye beam in the solid Heat Vision look).
+//   node scratchpad/ghostrider_harness_v01811.js install LaserVisionsFilmHarness LaserVisionsFilmCamMixin
+//   write run/lvfilm.flag = "<absolute out dir>" (second line, optional: a regex of the beams to film; "perf" = the frame-time check)
+//   node scratchpad/low_graphics_options.js run/options.txt ; ./gradlew runClient
+//   node scratchpad/ghostrider_harness_v01811.js remove LaserVisionsFilmHarness LaserVisionsFilmCamMixin
+//   node scratchpad/laser_visions_film_v01811.js <before dir> <after dir> <dest dir>
+
+package com.projecthero.mod.client;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.projecthero.mod.adamwarlock.data.AdamWarlockAttachments;
+import com.projecthero.mod.adamwarlock.data.AdamWarlockState;
+import com.projecthero.mod.attachment.ModAttachments;
+import com.projecthero.mod.hero.visual.MutationVisualState;
+import com.projecthero.mod.kryptonian.data.KryptonianState;
+import com.projecthero.mod.network.LaserBeamPayload;
+import com.projecthero.mod.omnitrix.Omnitrix;
+import com.projecthero.mod.omnitrix.alien.Aliens;
+import com.projecthero.mod.sentry.data.SentryAttachments;
+import com.projecthero.mod.sentry.data.SentryState;
+import com.projecthero.mod.starfire.data.StarfireState;
+import com.projecthero.mod.vision.data.VisionAttachments;
+import com.projecthero.mod.vision.data.VisionState;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * TEMP-HARNESS (not shipped). One clip per eye beam, every tick a frame: beside the shooter, his face, first person. Heroes' beams are
+ * switched on client-side (the synced state each renderer reads), bosses' by their synced data on the client copy, aliens' for real.
+ */
+public final class LaserVisionsFilmHarness implements ClientModInitializer {
+	public static volatile Vec3 camPos, camLook;
+	private static boolean createdWorld;
+	private static int waitTicks, inWorldTicks, cursor;
+	private static BlockPos base;
+	private static File out;
+	private static String only;
+	private static final Map<Integer, List<Runnable>> AT = new java.util.HashMap<>();
+	private static File rec;
+	private static int recN;
+	private static String beam = "";
+	private static boolean on;
+	private static long onSince;
+	private static float yaw, pitch = 5f;
+	private static Mob boss;
+	private static int bossId = -1;
+	private static long perfNanos, perfLast;
+	private static int perfFrames;
+
+	@Override
+	public void onInitializeClient() {
+		Path flag = Path.of("lvfilm.flag");
+		if (!Files.exists(flag)) {
+			return;
+		}
+		try {
+			String[] lines = Files.readString(flag).trim().split("\\R");
+			out = new File(lines[0].trim());
+			only = lines.length > 1 && !lines[1].isBlank() ? lines[1].trim() : null;
+		} catch (Exception e) {
+			out = new File(".");
+		}
+		out.mkdirs();
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> apply(mc));
+		ClientTickEvents.END_CLIENT_TICK.register(LaserVisionsFilmHarness::tick);
+		WorldRenderEvents.LAST.register(c -> {
+			long n = System.nanoTime();
+			if (perfLast != 0) {
+				perfNanos += n - perfLast;
+				perfFrames++;
+			}
+			perfLast = n;
+		});
+		Thread wd = new Thread(() -> {
+			try {
+				Thread.sleep(480_000L);
+			} catch (InterruptedException e) {
+				return;
+			}
+			Runtime.getRuntime().halt(3);
+		}, "lvfilm-watchdog");
+		wd.setDaemon(true);
+		wd.start();
+	}
+
+	// ---------------------------------------------------------------- helpers
+
+	private static void server(Consumer<ServerPlayer> fn) {
+		MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+		if (srv != null) {
+			srv.execute(() -> {
+				if (!srv.getPlayerList().getPlayers().isEmpty()) {
+					try {
+						fn.accept(srv.getPlayerList().getPlayers().get(0));
+					} catch (Throwable e) {
+						System.out.println("[HARNESS] error: " + e);
+						e.printStackTrace();
+					}
+				}
+			});
+		}
+	}
+
+	private static void at(int t, Runnable r) {
+		AT.computeIfAbsent(t, k -> new ArrayList<>()).add(r);
+	}
+
+	private static Vec3 spot(double x, double y, double z) {
+		return new Vec3(base.getX() + 0.5 + x, base.getY() + y, base.getZ() + 0.5 + z);
+	}
+
+	private static void cam(Vec3 pos, Vec3 look) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = true;
+		camPos = pos;
+		camLook = look;
+	}
+
+	private static void view(CameraType type) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.setCameraType(type);
+		mc.options.hideGui = type != CameraType.FIRST_PERSON;
+		camPos = camLook = null;
+	}
+
+	private static void fill(ServerPlayer p, int x0, int y0, int z0, int x1, int y1, int z1, Block b) {
+		for (BlockPos q : BlockPos.betweenClosed(base.offset(x0, y0, z0), base.offset(x1, y1, z1))) {
+			p.serverLevel().setBlock(q, b.defaultBlockState(), 2 | 16);
+		}
+	}
+
+	private static void stage(ServerPlayer p) {
+		ServerLevel level = p.serverLevel();
+		level.setDayTime(6000L);
+		level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_DOFIRETICK).set(false, p.server);
+		level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false, p.server);
+		p.server.setDifficulty(Difficulty.EASY, true);
+		p.setGameMode(GameType.CREATIVE);
+		p.getInventory().clearContent();
+		base = p.blockPosition();
+		set(p);
+	}
+
+	/** A paved yard, a stone wall 9 blocks ahead (+z). */
+	private static void set(ServerPlayer p) {
+		fill(p, -14, 0, -8, 14, 12, 14, Blocks.AIR);
+		fill(p, -14, -1, -8, 14, -1, 14, Blocks.SMOOTH_STONE);
+		fill(p, -10, 0, 9, 10, 8, 9, Blocks.STONE_BRICKS);
+		p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f);
+	}
+
+	// ---------------------------------------------------------------- switching a beam on
+
+	private static void clearState() {
+		var p = Minecraft.getInstance().player;
+		p.removeAttached(ModAttachments.KRYPTONIAN_STATE);
+		p.removeAttached(ModAttachments.MUTATION_VISUALS);
+		p.removeAttached(SentryAttachments.STATE);
+		p.removeAttached(ModAttachments.STARFIRE_STATE);
+		p.removeAttached(VisionAttachments.STATE);
+		p.removeAttached(AdamWarlockAttachments.STATE);
+	}
+
+	/** The state this client shows, re-asserted every tick in case a sync lands. */
+	private static void apply(Minecraft mc) {
+		var p = mc.player;
+		if (p == null || mc.level == null || base == null) {
+			return;
+		}
+		if (beam.startsWith("laser_") && !beam.equals("laser_boss") || beam.equals("laser")) {
+			String a = switch (beam) {
+				case "laser" -> "p02.beam";
+				case "laser_maximum" -> "p02.max";
+				case "laser_pierce" -> "p02.pierce";
+				case "laser_sweep" -> "p02.sweep";
+				case "laser_recoil" -> "p02.recoil";
+				default -> "p02.ignite";
+			};
+			p.setAttached(ModAttachments.MUTATION_VISUALS, on ? new MutationVisualState(a, onSince, List.of(), Map.of()) : MutationVisualState.EMPTY);
+			return;
+		}
+		switch (beam) {
+			case "superman" -> {
+				KryptonianState s = new KryptonianState();
+				s.hasPower = true;
+				s.heatVision = on;
+				p.setAttached(ModAttachments.KRYPTONIAN_STATE, s);
+			}
+			case "sentry", "sentry_hot" -> {
+				SentryState s = new SentryState();
+				s.hasPower = true;
+				s.beamStart = on ? onSince - (beam.equals("sentry") ? 0 : 400) : 0L;
+				p.setAttached(SentryAttachments.STATE, s);
+			}
+			case "starfire" -> {
+				StarfireState s = new StarfireState();
+				s.hasPower = true;
+				s.beams = on;
+				p.setAttached(ModAttachments.STARFIRE_STATE, s);
+			}
+			case "vision", "vision_unleashed" -> {
+				VisionState s = new VisionState();
+				s.hasPower = true;
+				s.beam = on && beam.equals("vision");
+				s.unleash = on && !beam.equals("vision");
+				s.unleashStart = onSince;
+				p.setAttached(VisionAttachments.STATE, s);
+			}
+			case "adam_warlock" -> {
+				AdamWarlockState s = new AdamWarlockState();
+				s.hasPower = true;
+				s.beam = on;
+				p.setAttached(AdamWarlockAttachments.STATE, s);
+			}
+			default -> boss(mc);
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> void data(Entity e, Class<?> owner, String field, T value) {
+		try {
+			var f = owner.getDeclaredField(field);
+			f.setAccessible(true);
+			e.getEntityData().set((EntityDataAccessor<T>) f.get(null), value);
+		} catch (ReflectiveOperationException x) {
+			System.out.println("[HARNESS] error: " + x);
+		}
+	}
+
+	/** Bosses: the synced beam data on this client's copy. */
+	private static void boss(Minecraft mc) {
+		Entity e = bossId < 0 ? null : mc.level.getEntity(bossId);
+		if (e == null) {
+			return;
+		}
+		if (e instanceof LivingEntity l) {
+			l.setYRot(0f);
+			l.yRotO = 0f;
+			l.yBodyRot = l.yBodyRotO = l.yHeadRot = l.yHeadRotO = 0f;
+		}
+		long t = mc.level.getGameTime() - onSince;
+		Vec3 end = spot(-2.5 + 0.08 * t, 0.9, 9 - 0.001);
+		Vector3f v = new Vector3f((float) end.x, (float) end.y, (float) end.z);
+		if (e instanceof com.projecthero.mod.doomsday.entity.DoomsdayEntity d) {
+			var c = com.projecthero.mod.doomsday.entity.DoomsdayEntity.class;
+			data(e, c, "DATA_BEAM", on ? v : new Vector3f());
+			data(e, c, "DATA_ACTION", on ? com.projecthero.mod.doomsday.entity.DoomsdayEntity.ACTION_HEAT : com.projecthero.mod.doomsday.entity.DoomsdayEntity.ACTION_NONE);
+			if (on) {
+				d.actionStartTick = d.tickCount - com.projecthero.mod.doomsday.entity.DoomsdayEntity.HEAT_CHARGE - 5;
+			}
+		} else if (e instanceof com.projecthero.mod.sentinel.entity.MasterMoldEntity) {
+			var c = com.projecthero.mod.sentinel.entity.MasterMoldEntity.class;
+			data(e, c, "DATA_BEAM_TARGET", v);
+			data(e, c, "DATA_BEAM", (byte) (!on ? 0 : t < 14 ? 1 : 2));
+		} else if (e instanceof com.projecthero.mod.space.ares.AresColossusEntity) {
+			var c = com.projecthero.mod.space.ares.AresColossusEntity.class;
+			data(e, c, "DATA_ACTION", on ? (byte) 2 : (byte) 0);
+			data(e, c, "DATA_BEAM", on ? v : new Vector3f());
+		} else if (e instanceof com.projecthero.mod.darkseid.entity.DarkseidEntity && beam.equals("darkseid_sweep")) {
+			data(e, com.projecthero.mod.darkseid.entity.DarkseidEntity.class, "DATA_SWEEP_YAW", on ? net.minecraft.util.Mth.wrapDegrees(-40f + 1.5f * t) : Float.NaN);
+		}
+	}
+
+	private static void turnOn(boolean v) {
+		Minecraft mc = Minecraft.getInstance();
+		if (v && !on) {
+			onSince = mc.level.getGameTime();
+		}
+		on = v;
+		apply(mc);
+	}
+
+	private static void spawn(EntityType<?> type, double z, Consumer<Mob> then) {
+		bossId = -1;
+		server(p -> {
+			Mob m = (Mob) type.create(p.serverLevel());
+			Vec3 at = spot(0, 0, z);
+			m.moveTo(at.x, at.y, at.z, 0f, 0f);
+			m.setYBodyRot(0f);
+			m.setYHeadRot(0f);
+			m.setNoAi(true);
+			m.setSilent(true);
+			m.setPersistenceRequired();
+			p.serverLevel().addFreshEntity(m);
+			boss = m;
+			bossId = m.getId();
+			if (then != null) {
+				then.accept(m);
+			}
+			System.out.println("[HARNESS] " + type.toShortString() + " " + m.getBbWidth() + " x " + m.getBbHeight());
+		});
+	}
+
+	private static void despawn() {
+		bossId = -1;
+		server(p -> {
+			if (boss != null) {
+				boss.discard();
+				boss = null;
+			}
+			p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(160)).forEach(Entity::discard);
+		});
+	}
+
+	// ---------------------------------------------------------------- the clips
+
+	private static boolean skip(String name) {
+		return only != null && !name.matches(only);
+	}
+
+	/** A hero's or alien's beam: 0-32 beside him (on at 4, off at 26), 34-50 his face, 52-84 first person (on at 56, off at 78). */
+	private static void hero(String name, String key, Runnable setup, Runnable start, Runnable stop, int warm) {
+		if (skip(name)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			clearState();
+			beam = key;
+			on = false;
+			yaw = 0f;
+			pitch = 5f;
+			server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f));
+			if (setup != null) {
+				setup.run();
+			}
+		});
+		int r = s + (setup == null ? 8 : 34);
+		at(r, () -> {
+			var p = Minecraft.getInstance().player;
+			float k = p.getScale() * (p.getEyeHeight() / 1.62f) / p.getScale();
+			cam(spot(6.0, 2.2, 5.5), spot(0, 1.2 * k, 4.2));
+			record(name);
+		});
+		Runnable go = start != null ? start : () -> turnOn(true), end = stop != null ? stop : () -> turnOn(false);
+		at(r + 4 - warm, go);
+		for (int i = 0; i <= 20; i++) {
+			float y = 14f * net.minecraft.util.Mth.sin(i / 20f * net.minecraft.util.Mth.TWO_PI);
+			at(r + 5 + i, () -> yaw = y);
+			at(r + 57 + i, () -> yaw = y);
+		}
+		at(r + 26, end);
+		at(r + 33, () -> {
+			float h = Minecraft.getInstance().player.getEyeHeight();
+			cam(spot(-1.25, h + 0.12, 2.1), spot(0.1, h - 0.05, 0.3));
+		});
+		at(r + 35 - warm, go);
+		at(r + 48, end);
+		at(r + 52, () -> view(CameraType.FIRST_PERSON));
+		at(name.equals("eye_guy_chest") ? r + 42 : r + 56 - warm, go); // his chest eye cannot start again while it still charges
+		at(r + 78, end);
+		at(r + 84, () -> rec = null);
+		cursor = r + 86;
+	}
+
+	/** A boss's beam: 0-32 beside it, 34-60 from where it aims. */
+	private static void bossClip(String name, EntityType<?> type, double z, float camH, float camD, Runnable start, Runnable stop) {
+		if (skip(name)) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			clearState();
+			beam = name;
+			on = false;
+			view(CameraType.THIRD_PERSON_BACK);
+			server(p -> p.connection.teleport(base.getX() + 0.5 - 12, base.getY(), base.getZ() - 7.0, 0f, 5f));
+			spawn(type, z, null);
+		});
+		int r = s + 45;
+		at(r, () -> {
+			cam(spot(camD, camH, 5.0), spot(0, camH * 0.5, 3.5));
+			record(name);
+		});
+		Runnable go = start != null ? start : () -> turnOn(true), end = stop != null ? stop : () -> turnOn(false);
+		at(r + 4, go);
+		at(r + 40, end);
+		at(r + 50, () -> cam(spot(-3.5, 1.9, 8.2), spot(0, camH * 0.72, z)));
+		at(r + 52, go);
+		at(r + 82, end);
+		at(r + 90, () -> {
+			rec = null;
+			despawn();
+		});
+		cursor = r + 96;
+	}
+
+	private static void record(String name) {
+		rec = new File(out, name);
+		rec.mkdirs();
+		recN = 0;
+		Minecraft.getInstance().particleEngine.setLevel(Minecraft.getInstance().level);
+	}
+
+	private static Runnable alien(String id) {
+		return () -> server(p -> {
+			if (Omnitrix.state(p).transformed()) {
+				if (id.equals(Omnitrix.state(p).active)) {
+					return;
+				}
+				Omnitrix.revert(p, Omnitrix.Reason.SHIFT_V);
+			}
+			Omnitrix.grant(p);
+			var watch = Omnitrix.state(p).copy(); // his alien's watch: Jetray is on the Recalibrated one
+			if (Aliens.byId(id).recalibrated()) {
+				watch.timers.put(Omnitrix.RECAL, 1L);
+			} else {
+				watch.timers.remove(Omnitrix.RECAL);
+			}
+			Omnitrix.save(p, watch);
+			Aliens.discover(p, id, true);
+			Omnitrix.setRecharge(p, 0);
+			Omnitrix.select(p, id);
+			System.out.println("[HARNESS] " + id + " transform=" + Omnitrix.transform(p) + " as " + Omnitrix.state(p).active);
+			Omnitrix.setTimeLeft(p, 20 * 170);
+		});
+	}
+
+	private static void rested(ServerPlayer p) {
+		var n = Omnitrix.state(p).copy();
+		n.timers.clear();
+		Omnitrix.save(p, n);
+		Omnitrix.setTimeLeft(p, 20 * 170);
+	}
+
+	private static Runnable held(Consumer<ServerPlayer> fn) {
+		return () -> server(p -> {
+			rested(p);
+			fn.accept(p);
+		});
+	}
+
+	/** A key for real: tap, shift-tap, or down / up. */
+	private static void key(int slot, boolean shift, boolean down, boolean up) {
+		server(p -> {
+			p.setYRot(yaw);
+			p.setXRot(pitch);
+			p.setShiftKeyDown(shift);
+			if (down) {
+				rested(p);
+				com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, true);
+			}
+			if (up) {
+				com.projecthero.mod.hero.AbilityRouter.handleInput(p, slot, false);
+			}
+			p.setShiftKeyDown(false);
+		});
+	}
+
+	private static com.projecthero.mod.omnitrix.alien.eyeguy.EyeGuyKit eyeGuy() {
+		return (com.projecthero.mod.omnitrix.alien.eyeguy.EyeGuyKit) Aliens.kit("eye_guy");
+	}
+
+	/** Fires a sent beam from the husk's eyes every {@code every} ticks for {@code ticks}, as the Laser Vision boss does. */
+	private static void sent(int kind, int every, int refresh, int ticks) {
+		int now = inWorldTicks - 140;
+		for (int i = 0; i < ticks; i += every) {
+			double x = -2.5 + 0.1 * i;
+			at(now + 1 + i, () -> server(p -> {
+				Vec3 from = boss == null ? spot(0, 1.74, 0) : boss.getEyePosition();
+				ServerPlayNetworking.send(p, new LaserBeamPayload(from, spot(x, 0.9, 9 - 0.001), kind, refresh));
+			}));
+		}
+	}
+
+	private static void plan() {
+		cursor = 2;
+		if ("perf".equals(only)) {
+			perf();
+			return;
+		}
+		hero("superman", "superman", null, null, null, 0);
+		hero("laser", "laser", null, null, null, 0);
+		hero("laser_maximum", "laser_maximum", null, null, null, 0);
+		hero("laser_pierce", "laser_pierce", null, null, null, 0);
+		hero("laser_sweep", "laser_sweep", null, null, null, 0);
+		hero("laser_recoil", "laser_recoil", null, null, null, 0);
+		hero("laser_ignite", "laser_ignite", null, null, null, 0);
+		hero("sentry", "sentry", null, null, null, 0);
+		hero("sentry_hot", "sentry_hot", null, null, null, 0);
+		hero("starfire", "starfire", null, null, null, 0);
+		hero("vision", "vision", null, null, null, 0);
+		hero("vision_unleashed", "vision_unleashed", null, null, null, 0);
+		hero("adam_warlock", "adam_warlock", null, null, null, 0);
+		hero("eye_guy_laser", "alien", alien("eye_guy"), () -> key(1, false, true, true), () -> {
+		}, 1);
+		hero("eye_guy_sweep", "alien", alien("eye_guy"), held(p -> eyeGuy().startSweep(p)), () -> server(p -> eyeGuy().endSweep(p)), 1);
+		hero("eye_guy_volley", "alien", alien("eye_guy"), () -> key(1, true, true, true), () -> {
+		}, 1);
+		hero("eye_guy_freeze", "alien", alien("eye_guy"), () -> key(2, false, true, true), () -> {
+		}, 1);
+		hero("eye_guy_fire", "alien", alien("eye_guy"), () -> key(2, true, true, true), () -> {
+		}, 1);
+		hero("eye_guy_thermal", "alien", alien("eye_guy"), held(p -> eyeGuy().startThermal(p)), () -> server(p -> eyeGuy().endThermal(p)), 1);
+		hero("eye_guy_chest", "alien", alien("eye_guy"), () -> key(4, false, true, true), () -> {
+		}, 30);
+		hero("upgrade", "alien", alien("upgrade"), () -> key(1, false, true, false), () -> key(1, false, false, true), 1);
+		hero("upgrade_charged", "alien", alien("upgrade"), () -> key(4, false, true, false), () -> key(4, false, false, true), 30);
+		hero("jetray", "alien", alien("jetray"), () -> key(1, false, true, true), () -> {
+		}, 1);
+		bossClip("laser_boss", EntityType.HUSK, 0, 2.4f, 6.5f, () -> sent(LaserBeamPayload.KIND_BEAM, 3, 3, 34), () -> {
+		});
+		bossClip("doomsday", com.projecthero.mod.doomsday.entity.DoomsdayEntityTypes.DOOMSDAY, 0, 3.4f, 8f, null, null);
+		bossClip("master_mold", com.projecthero.mod.sentinel.entity.SentinelEntityTypes.MASTER_MOLD, -2, 5.5f, 11f, null, null);
+		bossClip("ares_colossus", com.projecthero.mod.space.mob.SpaceMobs.ARES_COLOSSUS, -3, 7.5f, 14f, null, null);
+		bossClip("darkseid_sweep", com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID, 0, 4.5f, 9f, null, null);
+		bossClip("darkseid_beams", com.projecthero.mod.darkseid.entity.DarkseidEntityTypes.DARKSEID, 0, 4.5f, 9f, () -> server(p -> {
+			var h = EntityType.HUSK.create(p.serverLevel());
+			Vec3 q = spot(-2, 0, 8);
+			h.moveTo(q.x, q.y, q.z, 180f, 0f);
+			h.setNoAi(true);
+			h.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+			h.setHealth(1000);
+			p.serverLevel().addFreshEntity(h);
+			Vec3 eyes = boss.getEyePosition();
+			for (int sg = -1; sg <= 1; sg += 2) {
+				com.projecthero.mod.darkseid.entity.OmegaBeamEntity.fire(p.serverLevel(), boss, eyes.add(0.22 * sg, 0, 0.5), new Vec3(0.55 * sg, 0.2, 1), h, 1f, 0.9, 14, 60, 3);
+			}
+		}), () -> {
+		});
+		galactus();
+		at(cursor, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	private static void galactus() {
+		if (skip("galactus")) {
+			return;
+		}
+		int s = cursor;
+		at(s, () -> {
+			clearState();
+			beam = "galactus";
+			view(CameraType.THIRD_PERSON_BACK);
+			server(p -> p.connection.teleport(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0f, 5f));
+			spawn(com.projecthero.mod.galactus.entity.GalactusEntityTypes.GALACTUS, -40, m -> m.setNoAi(false));
+		});
+		int r = s + 60;
+		at(r, () -> {
+			float h = boss == null ? 60 : boss.getBbHeight();
+			cam(spot(h * 1.5, h * 0.8, 14), spot(0, h * 0.62, -22));
+			record("galactus");
+			server(p -> ((com.projecthero.mod.galactus.entity.GalactusEntity) boss).startMove(p.serverLevel(),
+					com.projecthero.mod.galactus.entity.GalactusEntity.Move.EYE_BEAM, p));
+		});
+		at(r + 110, () -> {
+			rec = null;
+			despawn();
+		});
+		cursor = r + 116;
+	}
+
+	/** Frame time with 0 / 2 / 6 / 12 beams on screen (server-sent beams from a row of husks, each sweeping the wall), and Superman's own. */
+	private static void perf() {
+		int s = cursor;
+		at(s, () -> {
+			beam = "perf";
+			cam(spot(9, 3.5, -3), spot(-1, 1.2, 6));
+		});
+		int[] counts = { 0, 2, 6, 12, 0, 12 };
+		s += 60;
+		for (int c : counts) {
+			int start = s;
+			for (int i = 0; i < 100; i += 2) {
+				int k = i;
+				at(start + i, () -> server(p -> {
+					for (int b = 0; b < c; b++) {
+						ServerPlayNetworking.send(p, new LaserBeamPayload(spot(-6 + b, 1.7, 0), spot(-6 + b + 1.5 * Math.sin(k * 0.1), 1.2, 9 - 0.001),
+								LaserBeamPayload.KIND_BEAM, LaserBeamPayload.REFRESH_TICKS));
+					}
+				}));
+			}
+			at(start + 30, () -> {
+				perfNanos = 0;
+				perfFrames = 0;
+			});
+			at(start + 98, () -> {
+				System.out.printf("[HARNESS] perf %d beams: %.2f ms a frame (%d frames)%n", c, perfNanos / 1.0e6 / Math.max(1, perfFrames), perfFrames);
+				Screenshot.grab(out, "perf_" + c + ".png", Minecraft.getInstance().getMainRenderTarget(), m -> {
+				});
+			});
+			s += 104;
+		}
+		at(s + 5, () -> {
+			System.out.println("[HARNESS] done");
+			Runtime.getRuntime().halt(0);
+		});
+	}
+
+	// ---------------------------------------------------------------- the clock
+
+	private static void tick(Minecraft mc) {
+		mc.options.pauseOnLostFocus = false;
+		if (mc.level == null || mc.player == null) {
+			waitTicks++;
+			if (!createdWorld && mc.getOverlay() == null && mc.screen instanceof TitleScreen && waitTicks > 40) {
+				createdWorld = true;
+				mc.execute(LaserVisionsFilmHarness::createWorld);
+			}
+			return;
+		}
+		int t = ++inWorldTicks;
+		if (t == 20) {
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 854, 480);
+		}
+		if (t == 40) {
+			mc.options.fov().set(70);
+			mc.options.framerateLimit().set(260);
+			mc.options.enableVsync().set(false);
+			mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+			mc.options.bobView().set(false);
+			mc.options.guiScale().set(2);
+			mc.options.renderDistance().set(8);
+			server(LaserVisionsFilmHarness::stage);
+		}
+		if (t < 140 || base == null) {
+			return;
+		}
+		int s = t - 140;
+		if (s == 0) {
+			plan();
+			System.out.println("[HARNESS] " + cursor + " ticks");
+		}
+		if (s % 10 == 0) {
+			mc.gui.getChat().clearMessages(false);
+			mc.getToasts().clear();
+		}
+		if (mc.screen != null) {
+			mc.setScreen(null);
+		}
+		List<Runnable> todo = AT.remove(s);
+		if (todo != null) {
+			todo.forEach(Runnable::run);
+		}
+		var p = mc.player;
+		p.yRotO = p.getYRot();
+		p.xRotO = p.getXRot();
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		p.yHeadRotO = p.yHeadRot;
+		p.yBodyRotO = p.yBodyRot;
+		p.yHeadRot = yaw;
+		p.yBodyRot = yaw * 0.5f;
+		apply(mc);
+		if (rec != null) {
+			Screenshot.grab(rec, String.format("f%04d.png", recN++), mc.getMainRenderTarget(), m -> {
+			});
+		}
+	}
+
+	private static void createWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		GameRules rules = new GameRules();
+		rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+		LevelSettings settings = new LevelSettings("LASERS_" + System.currentTimeMillis() % 100000, GameType.CREATIVE, false, Difficulty.EASY, true, rules,
+				WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel(settings.levelName(), settings, new WorldOptions(424242L, false, false),
+				reg -> reg.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+				mc.screen);
+	}
+}

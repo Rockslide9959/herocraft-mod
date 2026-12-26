@@ -30,6 +30,9 @@ public record LaserBeamPayload(Vec3 start, Vec3 end, int kind, int ticks) implem
 	/** Kryptonian Heat Vision: drawn by {@code KryptonianBeamRenderer} in its own style. */
 	public static final int KIND_HEAT_VISION = 6;
 
+	/** Galactus: a giant pair of Power Cosmic beams (v0.18.11). */
+	public static final int KIND_COSMIC = 7;
+
 	/** Lifetime of a held beam's per-tick refresh: long enough to bridge one late packet, short enough to stop crisply. */
 	public static final int REFRESH_TICKS = 3;
 

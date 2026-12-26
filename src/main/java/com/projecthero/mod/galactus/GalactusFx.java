@@ -1,5 +1,8 @@
 package com.projecthero.mod.galactus;
 
+import com.projecthero.mod.hero.power.p02.LaserBeams;
+import com.projecthero.mod.network.LaserBeamPayload;
+import net.minecraft.world.entity.Entity;
 import org.joml.Vector3f;
 
 import com.projecthero.mod.frostgiant.FrostFx;
@@ -39,6 +42,11 @@ public final class GalactusFx {
 		double len = a.distanceTo(b);
 		// never more than ~120 points a call, however long the line
 		FrostFx.line(level, particle, a, b, Math.max(step, len / 120.0), true);
+	}
+
+	/** v0.18.11: his eye beams, drawn by every client near them as a giant pair of solid beams (the shared eye-beam look). */
+	public static void eyeBeam(ServerLevel level, Entity from, Vec3 eyes, Vec3 to, int ticks) {
+		LaserBeams.send(level, from, eyes, to, LaserBeamPayload.KIND_COSMIC, ticks);
 	}
 
 	public static void shake(ServerLevel level, Vec3 at, float intensity, int ticks, double radius) {

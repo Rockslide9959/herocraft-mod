@@ -120,8 +120,8 @@ public final class DoomsdayRenderer extends HumanoidMobRenderer<DoomsdayEntity, 
 				hit = com.projecthero.mod.client.eyebeam.EyeBeamFx.Hit.at(target); // a creature in the way: the server aimed at it
 			}
 		}
-		com.projecthero.mod.client.eyebeam.EyeBeamFx.twinFrom(origin, eyeWorld.add(off), eyeWorld.subtract(off), hit,
-				com.projecthero.mod.client.eyebeam.EyeBeamFx.DOOMSDAY, 2.6f * Math.max(1f, e.getScale() * 0.6f), 1f);
+		com.projecthero.mod.client.eyebeam.EyeBeamFx.from(e, 0, e, com.projecthero.mod.client.eyebeam.EyeBeamFx.DOOMSDAY,
+				new Vec3[] { eyeWorld.add(off), eyeWorld.subtract(off) }, null, hit, 2.2f * Math.max(1f, e.getScale() * 0.6f), 1f);
 	}
 
 	private void phantomPane(DoomsdayEntity e, float elapsed, PoseStack pose, MultiBufferSource buffers) {

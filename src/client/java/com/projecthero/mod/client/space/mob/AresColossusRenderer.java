@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projecthero.mod.ProjectHeroMod;
 import com.projecthero.mod.client.beamclash.BeamClashClient;
-import com.projecthero.mod.client.darkseid.BeamDraw;
+import com.projecthero.mod.client.eyebeam.EyeBeamFx;
 import com.projecthero.mod.space.ares.AresColossusEntity;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -23,7 +23,7 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 /**
  * v0.17.7 space phase 3: the Ares Colossus through GeckoLib ({@code geo/ares_colossus.geo.json}, built at
  * {@link AresColossusEntity#MODEL_HEIGHT} and scaled to its 9-block hit-box), its glowmask (eye, core, crystal seams) full-bright,
- * and the Crystal Beam: a red ribbon from the eye to the synced end point -- skipped while a beam clash draws it
+ * and the Crystal Beam: a solid red beam ({@link EyeBeamFx#ARES}) from the eye to the synced end point -- skipped while a beam clash draws it
  * ({@link BeamClashClient#hides}).
  */
 public class AresColossusRenderer extends GeoEntityRenderer<AresColossusEntity> {
@@ -79,23 +79,14 @@ public class AresColossusRenderer extends GeoEntityRenderer<AresColossusEntity> 
 		super.render(e, yaw, partialTick, pose, buffers, light);
 		Vec3 end = e.beamEnd();
 		if (end != null && !BeamClashClient.hides(e)) {
-			beam(e, end, partialTick, pose, buffers);
+			beam(e, end, partialTick);
 		}
 	}
 
-	private void beam(AresColossusEntity e, Vec3 end, float partialTick, PoseStack pose, MultiBufferSource buffers) {
-		Vec3 at = new Vec3(Mth.lerp(partialTick, e.xo, e.getX()), Mth.lerp(partialTick, e.yo, e.getY()), Mth.lerp(partialTick, e.zo, e.getZ()));
+	/** v0.18.11: the shared eye-beam look, one beam from the crystal in his head. */
+	private static void beam(AresColossusEntity e, Vec3 end, float partialTick) {
 		float bodyYaw = Mth.lerp(partialTick, e.yBodyRotO, e.yBodyRot) * Mth.DEG_TO_RAD;
-		Vec3 eye = new Vec3(-Mth.sin(bodyYaw) * 1.1, AresColossusEntity.HEIGHT * 0.86, Mth.cos(bodyYaw) * 1.1);
-		Vec3 to = end.subtract(at);
-		Vec3 cam = entityRenderDispatcher.camera.getPosition().subtract(at);
-		float t = e.tickCount + partialTick;
-		float pulse = 0.85f + 0.15f * Mth.sin(t * 1.3f);
-		PoseStack.Pose last = pose.last();
-		VertexConsumer glow = buffers.getBuffer(RenderType.debugQuads());
-		BeamDraw.segment(glow, last, eye, to, cam, 0.55f * pulse, 0.75f * pulse, 0xFF2A18, 0.45f, 0.35f);
-		VertexConsumer core = buffers.getBuffer(RenderType.lightning());
-		BeamDraw.segment(core, last, eye, to, cam, 0.22f, 0.3f, 0xFF4A30, 0.95f, 0.9f);
-		BeamDraw.segment(core, last, eye, to, cam, 0.08f, 0.12f, 0xFFE0D0, 1.0f, 1.0f);
+		Vec3 eye = e.getPosition(partialTick).add(-Mth.sin(bodyYaw) * 1.1, AresColossusEntity.HEIGHT * 0.86, Mth.cos(bodyYaw) * 1.1);
+		EyeBeamFx.from(e, 0, e, EyeBeamFx.ARES, new Vec3[] { eye }, null, EyeBeamFx.faceAt(end, end.subtract(eye).normalize()), 5f, 1f);
 	}
 }
