@@ -197,7 +197,7 @@ public final class IronManSuitUpManager {
 			}
 		}
 		if (giant) {
-			com.projecthero.mod.ironman.HulkbusterInnerSuit.stash(player); // v0.18.11: whatever they wear stays on underneath
+			com.projecthero.mod.ironman.HulkbusterInnerSuit.stashUnseen(player); // v0.18.11: whatever they wear stays on underneath
 		}
 		TonyStark.setActiveSuit(player, suitId);
 		for (int bit = 0; bit < 4; bit++) {

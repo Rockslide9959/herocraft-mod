@@ -116,6 +116,15 @@ public final class HulkbusterInnerSuit {
 	 * already there (should not happen) is merged: what it holds stays, anything worn on top goes to the pack.
 	 */
 	public static void stash(ServerPlayer p) {
+		stashUnseen(p);
+		p.inventoryMenu.broadcastChanges();
+	}
+
+	/**
+	 * The same, for a suit-up that is about to start: the clients are not told of the empty slots yet. The caller starts the suit-up and
+	 * only then sends the slots, or the wearer would stand there in their own clothes for a moment.
+	 */
+	public static void stashUnseen(ServerPlayer p) {
 		String worn = IronManArmor.wornSuitId(p);
 		IronManSuit suit = worn == null || outer(worn) ? null : IronManSuits.byId(worn);
 		if (suit != null) {
@@ -153,7 +162,6 @@ public final class HulkbusterInnerSuit {
 		if (suit != null) {
 			TonyStark.setActiveSuit(p, "");
 		}
-		p.inventoryMenu.broadcastChanges();
 	}
 
 	/** Every player tick: put the inner suit back on once no Hulkbuster piece is worn (and no build is running). */

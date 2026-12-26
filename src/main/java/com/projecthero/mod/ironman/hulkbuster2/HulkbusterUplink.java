@@ -89,7 +89,7 @@ public final class HulkbusterUplink {
 			return false;
 		}
 		float integrity = slot.integrity, energy = slot.energy();
-		HulkbusterInnerSuit.stash(p); // whatever they wear stays on underneath
+		HulkbusterInnerSuit.stashUnseen(p); // whatever they wear stays on underneath
 		for (ItemStack piece : HulkbusterOrbit.get(p.getServer()).takeDown(slot)) {
 			IronManEnergy.stampStack(piece, energy, integrity);
 			if (!IronManSuitUpManager.wearClosed(p, piece) && !piece.isEmpty()) {
@@ -98,8 +98,8 @@ public final class HulkbusterUplink {
 		}
 		IronManEnergy.setEnergy(p, slot.suit, energy);
 		IronManEnergy.setIntegrity(p, slot.suit, integrity);
-		p.inventoryMenu.broadcastChanges();
 		HulkbusterAssembly.startUp(p);
+		p.inventoryMenu.broadcastChanges(); // after the suit-up has begun, so that nobody sees the wearer without either suit
 		return true;
 	}
 
