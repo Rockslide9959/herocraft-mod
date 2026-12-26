@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * whoever is in a whole, working Hulkbuster (I or V2) is sealed in. Every kind of damage is the suit's, on the parts it lands on
  * ({@link HulkbusterAim}, {@link HulkbusterHealth}); only the void and /kill still reach the pilot.
  * <ul>
- *   <li>ordinary hits come through {@link IronManDamage}: both suits take them whole: their armour is what is being worn down, so
+ *   <li>ordinary hits come through {@link IronManDamage}: both suits take them whole. Their armour is what is being worn down, so
  *   neither armour points nor Resistance make a hit smaller (only a brace or a shield does), with the usual half second between hits. (With the
  *   V2's armour counted as well Doomsday took half an hour over somebody standing still.)</li>
  *   <li>whatever sets the pilot's health itself ({@link #refusesHealth}) or kills outright ({@link #refusesDeath}) is caught at the door and

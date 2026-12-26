@@ -61,7 +61,8 @@ public class HulkbusterBalanceGameTests implements FabricGameTest {
 							boolean edge = Math.abs(b.getX() - c.getX()) == HALF || Math.abs(b.getZ() - c.getZ()) == HALF;
 							level.setBlock(b, b.getY() < c.getY() || edge ? Blocks.BEDROCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
 						}
-						f.p = EraThreeTestKit.suited(h, suit);
+						f.p = survivor(h);
+						EraThreeTestKit.wear(f.p, suit);
 						f.p.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
 						fights.add(f);
 					}
@@ -117,6 +118,33 @@ public class HulkbusterBalanceGameTests implements FabricGameTest {
 				h.succeed();
 			}
 		});
+	}
+
+	/** A real survival player: vanilla's mock always answers isCreative() true, and Darkseid ignores creative players. */
+	private static ServerPlayer survivor(GameTestHelper h) {
+		ServerLevel level = h.getLevel();
+		level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+				new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "pilot"), false);
+		ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+			@Override
+			public boolean isSpectator() {
+				return false;
+			}
+
+			@Override
+			public boolean isCreative() {
+				return false;
+			}
+		};
+		var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
+		p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		com.projecthero.mod.ironman.TonyStark.grant(p);
+		p.getInventory().clearContent();
+		BlackPantherGameTests.noSpawnProtection(p);
+		return p;
 	}
 
 	private static void spawn(ServerLevel level, Fight f) {

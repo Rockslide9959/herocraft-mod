@@ -2347,7 +2347,6 @@
   "hud.projecthero.ironman.hb_core.call.v": "%s: Veronica, new chest",
   "hud.projecthero.ironman.hb_core.call.shift_v": "Shift+%s: Veronica, new chest",
   "hud.projecthero.ironman.hb_core.no_pods": "No pods: next one in %s s",
-  "message.projecthero.ironman.hb_core.critical": "The chest is broken: the suit gives out in %s s",
   "hud.projecthero.ironman.hb_piece.chest": "CHEST",
   "hud.projecthero.ironman.hb_piece.back": "BACK",
   "hud.projecthero.ironman.hb_piece.right_shoulder": "R. SHOULDER",

@@ -64,6 +64,14 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 		HulkbusterHealth.commit(p, HulkbusterHealth.strike(s, part, s.left(part)));
 	}
 
+	/** The V2 throws its pilot out on the next suit tick (nothing changes slots inside a hit); the Hulkbuster I at once. */
+	private static boolean thrownOut(ServerPlayer p, String suit) {
+		if (EraThree.HULKBUSTER.equals(suit)) {
+			com.projecthero.mod.ironman.suit.EmergencyExit.tick(p, com.projecthero.mod.ironman.suit.IronManSuits.byId(suit), true);
+		}
+		return !IronManArmor.wearingAnyIronMan(p);
+	}
+
 	/** Every kind of damage there is, the mod's own too: the suit pays, the pilot doesn't. Only the void and /kill are left. */
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void everyKindOfDamageIsTheSuits(GameTestHelper h) {
@@ -109,7 +117,7 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 			h.assertTrue(p.getTicksFrozen() == 0, suit + ": no frost inside");
 			sums(h, p, suit, "after that");
 			p.die(p.damageSources().generic());
-			h.assertTrue(p.getHealth() == hp && p.isAlive() && !IronManArmor.wearingAnyIronMan(p), suit + ": a killing move spends the suit, not the pilot");
+			h.assertTrue(p.getHealth() == hp && p.isAlive() && thrownOut(p, suit), suit + ": a killing move spends the suit, not the pilot");
 			p.hurt(p.damageSources().generic(), 15f);
 			h.assertTrue(p.getHealth() == hp, suit + ": and they are safe for a moment");
 			leave(h, p);
@@ -125,7 +133,7 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 			IronManEnergy.setIntegrity(p, suit, 10f);
 			float hp = p.getHealth();
 			p.hurt(p.damageSources().generic(), 5000f);
-			h.assertTrue(p.getHealth() == hp && !IronManArmor.wearingAnyIronMan(p), suit + ": thrown out unhurt, " + p.getHealth());
+			h.assertTrue(p.getHealth() == hp && thrownOut(p, suit) && p.getHealth() == hp, suit + ": thrown out unhurt, " + p.getHealth());
 			leave(h, p);
 			ServerPlayer q = suited(h, suit);
 			q.hurt(q.damageSources().fellOutOfWorld(), 4f);
@@ -248,7 +256,7 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 			chest(p).set(ModDataComponents.HULKBUSTER_CORE, p.level().getGameTime());
 			float hp = p.getHealth();
 			HulkbusterCore.tick(p);
-			h.assertTrue(!IronManArmor.wearingAnyIronMan(p) && p.getHealth() == hp, suit + ": thrown out unhurt");
+			h.assertTrue(thrownOut(p, suit) && p.getHealth() == hp, suit + ": thrown out unhurt");
 			leave(h, p);
 		}
 		h.succeed();
@@ -269,7 +277,10 @@ public class IronManHulkbusterHealthGameTests implements FabricGameTest {
 			HulkbusterShield.forget(p.getUUID());
 			ServerPlayer other = h.makeMockServerPlayerInLevel();
 			float before = IronManEnergy.integrity(p, suit);
+			boolean pvp = p.server.isPvpAllowed();
+			p.server.setPvpAllowed(true); // (off on the test server)
 			p.hurt(p.damageSources().playerAttack(other), 20f);
+			p.server.setPvpAllowed(pvp);
 			h.assertTrue(IronManEnergy.integrity(p, suit) < before && p.getHealth() == p.getMaxHealth(), suit + ": another player's blow is the suit's too");
 			leave(h, other);
 			m.discard();

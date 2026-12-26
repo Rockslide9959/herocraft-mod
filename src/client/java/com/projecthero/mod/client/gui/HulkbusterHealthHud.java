@@ -222,24 +222,26 @@ public final class HulkbusterHealthHud {
 		Font font = mc.font;
 		boolean held = HulkbusterCore.held(p);
 		boolean blink = held || p.level().getGameTime() % (left < 100 ? 6 : 12) < (left < 100 ? 4 : 9);
-		int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 22, c = held ? NEW : blink ? RED : 0xFFB02020;
+		int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 11, c = held ? NEW : blink ? RED : 0xFFB02020;
 		if (!held) { // a red breath round the edge of the view
 			int a = Math.round((left < 100 ? 70 : 40) * (0.6f + 0.4f * Mth.sin((p.level().getGameTime() + partial) * (left < 100 ? 0.7f : 0.35f)))) << 24;
 			g.fillGradient(0, 0, g.guiWidth(), g.guiHeight() / 5, a | 0xE02020, 0x00E02020);
 			g.fillGradient(0, g.guiHeight() * 4 / 5, g.guiWidth(), g.guiHeight(), 0x00E02020, a | 0xE02020);
 		}
-		centred(g, font, Component.translatable("hud.projecthero.ironman.hb_core." + (held ? "held" : "critical")).getString(), cx, y, c);
-		String secs = String.valueOf((left + 19) / 20);
+		// "REACTOR CRITICAL 14" on one line, the bar, the key: all of it between the crosshair and vanilla's action-bar line
+		String what = Component.translatable("hud.projecthero.ironman.hb_core." + (held ? "held" : "critical")).getString(), secs = String.valueOf((left + 19) / 20);
+		int x = cx - (font.width(what) + 6 + font.width(secs) * 2) / 2;
+		g.drawString(font, what, x, y + 4, c, true);
 		g.pose().pushPose();
-		g.pose().translate(cx, y + 12, 0);
+		g.pose().translate(x + font.width(what) + 6, y, 0);
 		g.pose().scale(2f, 2f, 1f);
-		g.drawString(font, secs, -font.width(secs) / 2, 0, c, true);
+		g.drawString(font, secs, 0, 0, c, true);
 		g.pose().popPose();
 		int w = 140, n = Math.round((w - 2) * Mth.clamp((left - (held ? 0f : partial)) / HulkbusterCore.TICKS, 0f, 1f));
-		g.fill(cx - w / 2, y + 32, cx + w / 2, y + 37, 0xFF060A10);
-		g.fill(cx - w / 2 + 1, y + 33, cx - w / 2 + 1 + n, y + 36, c);
+		g.fill(cx - w / 2, y + 18, cx + w / 2, y + 23, 0xFF060A10);
+		g.fill(cx - w / 2 + 1, y + 19, cx - w / 2 + 1 + n, y + 22, c);
 		if (!held) {
-			centred(g, font, help(p).getString(), cx, y + 41, 0xFFFFC24A);
+			centred(g, font, help(p).getString(), cx, y + 26, 0xFFFFC24A);
 		}
 	}
 

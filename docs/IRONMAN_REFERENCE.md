@@ -5910,3 +5910,14 @@ the player inside the hulkbuster doesnt take damage and make the hulkbuster armo
   suit the hearts it would have taken, an outright kill empties it. Poison, wither, hunger and frost don't stick; slowness and stuns do.
 - A sealed hit still counts as landed: `AFTER_DAMAGE`, thorns, aggro. Moves that measure what they took use `HulkbusterShield.vitality`.
   **New moves that drain or measure health must use it too.**
+
+**How long they last** (`scratchpad/HulkbusterBalance.v01811.java.txt`: pilot standing still, no moves, 3 fights each, Normal, seconds until the suit
+is gone; "with V" = Veronica called whenever she can be):
+
+| | Hulkbuster I before | Hulkbuster I now | with V before | with V now | V2 before (pilot dies) | V2 now | V2 with V now |
+|---|---|---|---|---|---|---|---|
+| Doomsday | 280 | 235 | 462 | 381 | 28 | 224 | 372 |
+| Darkseid | 87 | 57 | 99 | 71 | 14 | 80 | 127 |
+| Pillagers (14, with a ravager) | 150 | 112 | 194 | 192 | 11 | 153 | 177 (1 fight) |
+
+The Hulkbuster I lasts a little less than before because a broken chest now starts the countdown while the limbs still have health.

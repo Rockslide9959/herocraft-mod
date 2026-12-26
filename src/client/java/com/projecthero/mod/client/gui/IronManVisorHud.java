@@ -252,10 +252,10 @@ public final class IronManVisorHud {
 		int rowH = stacked ? IronManUiLayout.VISOR_ROW_H + 9 : IronManUiLayout.VISOR_ROW_H;
 
 		List<FormattedCharSequence> noteLines = flowTags(font, notes, infoW);
-		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts, Veronica's pods and the sum. On a narrow screen with a lot of boss
+		// v0.18.11 (user): a bar for each of the Hulkbuster's six parts, Veronica's pods (the sum is the Hull note under them). On a narrow screen with a lot of boss
 		// bars the panel starts under them.
 		int partsGap = parts && infoX + HulkbusterHealthHud.W > sw / 2 - 93 ? Math.max(0, 19 * bossBars + 2 - (y0 + (name == null ? 2 : IronManUiLayout.VISOR_ROWS_TOP) + 2 + rows.size() * rowH)) : 0;
-		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 25 : 0;
+		int partsH = parts ? partsGap + HulkbusterHealthHud.H + 15 : 0;
 		if (parts) {
 			infoW = Math.max(infoW, HulkbusterHealthHud.W + 1);
 		}
@@ -324,10 +324,6 @@ public final class IronManVisorHud {
 			int py = y + partsGap + 1;
 			HulkbusterHealthHud.worn(g, font, player, infoX - 1, py);
 			hulkbusterPods(g, font, player, infoX + 3, py + HulkbusterHealthHud.H + 3, infoW - 3, now);
-			com.projecthero.mod.ironman.HulkbusterHealth.State hull = com.projecthero.mod.ironman.HulkbusterHealth.of(player);
-			if (hull != null) {
-				g.drawString(font, Math.round(hull.sum()) + " / " + Math.round(hull.max()), infoX + 3, py + HulkbusterHealthHud.H + 14, IronManGui.TEXT_DIM, true);
-			}
 			y += partsH;
 		}
 

@@ -9,9 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -97,10 +95,6 @@ public final class HulkbusterCore {
 		}
 		if (had == null || had != end) {
 			chest.set(ModDataComponents.HULKBUSTER_CORE, end);
-		}
-		if (had == null) {
-			p.displayClientMessage(Component.translatable("message.projecthero.ironman.hb_core.critical", TICKS / 20)
-					.withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
 		}
 		if (end < 0) {
 			return;

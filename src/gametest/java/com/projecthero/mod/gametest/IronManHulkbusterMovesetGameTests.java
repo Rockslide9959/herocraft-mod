@@ -146,8 +146,9 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		return lang.get(key).getAsString();
 	}
 
-	private static DamageSource from(GameTestHelper h, Vec3 at) {
-		return new DamageSource(h.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.GENERIC), at);
+	/** An anvil from over the top. */
+	private static DamageSource onTheHead(GameTestHelper h) {
+		return new DamageSource(h.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.FALLING_ANVIL));
 	}
 
 	// ------------------------------------------------------------------ the table
@@ -581,10 +582,10 @@ public class IronManHulkbusterMovesetGameTests implements FabricGameTest {
 		float max = IronManEnergy.maxIntegrity(HB);
 		h.assertTrue(HulkbusterParts.brokenPieces(chest(p)) == 0, "a fresh suit has every piece");
 		h.assertTrue(max == 1500f, "the pool is 1500 (user: \"increase armour integrity to 1.5k\")");
-		h.assertTrue(HulkbusterShield.take(p, hb(), from(h, p.position().add(0, HulkbusterParts.SUIT_HEIGHT * 1.2, 0.2)), 100f), "the suit soaks it");
+		h.assertTrue(HulkbusterShield.take(p, hb(), onTheHead(h), 100f), "the suit soaks it");
 		h.assertTrue(HulkbusterParts.brokenPieces(chest(p)) == 0 && near(HulkbusterHealth.of(p).left(HulkbusterParts.HEAD), 80f), "the head has 80 of 180 left");
 		HulkbusterShield.forget(p.getUUID());
-		h.assertTrue(HulkbusterShield.take(p, hb(), from(h, p.position().add(0, HulkbusterParts.SUIT_HEIGHT * 1.2, 0.2)), 140f), "the suit soaks it");
+		h.assertTrue(HulkbusterShield.take(p, hb(), onTheHead(h), 140f), "the suit soaks it");
 		h.assertTrue(HulkbusterParts.brokenPieces(chest(p)) == 1 << HulkbusterParts.HEAD, "the head broke, nothing else");
 		h.assertTrue(near(HulkbusterHealth.of(p).left(HulkbusterParts.TORSO), 420f), "what it could not take went to the chest");
 		h.assertTrue(near(IronManEnergy.integrity(p, HB), max - 240f) && near(HulkbusterHealth.of(p).sum(), max - 240f), "the sum lost the 100 + 140");

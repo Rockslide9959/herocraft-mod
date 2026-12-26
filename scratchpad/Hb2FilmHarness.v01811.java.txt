@@ -1317,11 +1317,11 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 			lockYaw = 180f;
 			lockPitch = 4f;
 			mc.options.guiScale().set(a.length > 3 ? Integer.parseInt(a[3].substring(3)) : 3);
-			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+			GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, a.length > 3 && a[3].equals("gui4") ? 960 : 720);
 			mc.resizeDisplay();
 			view(mc, v.equals("ahead") ? "third" : v);
 			if (v.equals("ahead")) {
-				follow = () -> new Vec3[] { b(-3.4, 2.2, -5.2), b(0.3, 1.6, 0) };
+				follow = () -> new Vec3[] { suit(a[1]) ? b(-2.4, 2.1, -3.9) : b(-1.8, 1.7, -2.9), b(suit(a[1]) ? 0.4 : 0.3, suit(a[1]) ? 1.45 : 1.1, 0) };
 			}
 			server(mc, p -> {
 				p.serverLevel().getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(base).inflate(60), e -> !(e instanceof net.minecraft.world.entity.player.Player)).forEach(e -> e.discard());
@@ -1329,9 +1329,12 @@ public final class Hb2FilmHarness implements ClientModInitializer {
 				put(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK, -16, -1, -30, 16, -1, 16);
 				home(p);
 				p.getInventory().clearContent();
+				for (EquipmentSlot slot : SLOTS) {
+					p.setItemSlot(slot, ItemStack.EMPTY); // out of the suit first: inside it his health can't be set
+				}
+				p.setHealth(17f);
 				wear(p);
 				com.projecthero.mod.ironman.HulkbusterParts.setPods(p.getItemBySlot(EquipmentSlot.CHEST), 3, p.level().getGameTime());
-				p.setHealth(17f);
 				p.getFoodData().setFoodLevel(14);
 			});
 		});
