@@ -82,9 +82,9 @@ public final class CityBuilderArms extends RenderLayer<Villager, VillagerModel<V
 		ItemStack block = carried(v, getParentModel().attackTime);
 		if (!block.isEmpty()) {
 			pose.pushPose();
-			pose.translate(0, 7 / 16f, -11 / 16f);
+			pose.translate(0, 7 / 16f, -10 / 16f);
 			pose.mulPose(Axis.XP.rotationDegrees(180));
-			pose.scale(1.1f, 1.1f, 1.1f);
+			pose.scale(0.5625f, 0.5625f, 0.5625f);
 			items.renderItem(v, block, ItemDisplayContext.NONE, false, pose, buffers, light);
 			pose.popPose();
 			return;

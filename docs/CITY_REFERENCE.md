@@ -330,7 +330,7 @@ that would hang in the air go last.
 **The crew (`CityRepair.plan`, once a second).**
 
 - An area is worked once it and its neighbours were quiet for `repairDelayTicks` (600, 30 s).
-- Worst areas first, one builder each before anyone gets a second, 4 an area at most, any number of areas at once.
+- Worst first: each builder goes to the area with the most left to do per builder there, 4 an area at most.
 - Up to `roundTheClockBlocks` (40) broken blocks, builders come by day (0-12000). From there on, day and night.
 - A City keeps one builder for every 50 blocks it is wide (`buildersFor`: about 5 today, 12 at 600), or `builders`. The
   depot hires a missing one every `hireDelayTicks` (a day), or `hireDelayDamagedTicks` (2 min) while something is broken.

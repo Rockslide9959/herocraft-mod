@@ -40,6 +40,7 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -55,6 +56,7 @@ import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -410,21 +412,27 @@ public final class CityRepair {
 		int crew = Math.min(MAX_PER_AREA * open.size(), 1 + pending / 100);
 		int most = buildersFor(city) * 2;
 		int started = 0;
-		for (int round = 1; round <= MAX_PER_AREA; round++) { // one builder everywhere before anyone gets a second
+		while (!free.isEmpty()) { // each builder goes where the most is left to do for every builder there
+			CitySavedData.DamageArea worst = null;
+			double share = 0;
 			for (CitySavedData.DamageArea a : open) {
 				int here = 0;
 				for (Job j : jobs) {
 					here += j.chunk == a.chunk && j.worker != null ? 1 : 0;
 				}
-				if (here >= round || a.size() < (round - 1) * 60 || free.isEmpty()) {
-					continue;
+				if (here < MAX_PER_AREA && a.size() >= here * 60 && a.size() / (here + 1.0) > share) {
+					share = a.size() / (here + 1.0);
+					worst = a;
 				}
-				Vec3 at = Vec3.atCenterOf(focus(a));
-				Villager v = free.stream().min(Comparator.comparingDouble(w -> w.distanceToSqr(at))).orElseThrow();
-				free.remove(v);
-				start(level, jobs, new Job(rec.id, v.getUUID(), a.chunk), v);
-				started++;
 			}
+			if (worst == null) {
+				break;
+			}
+			Vec3 at = Vec3.atCenterOf(focus(worst));
+			Villager v = free.stream().min(Comparator.comparingDouble(w -> w.distanceToSqr(at))).orElseThrow();
+			free.remove(v);
+			start(level, jobs, new Job(rec.id, v.getUUID(), worst.chunk), v);
+			started++;
 		}
 		if (free.isEmpty() && cfg.reliefBuilders && jobs.size() < Math.min(crew, most) && now - rec.lastRelief >= cfg.reliefEveryTicks) {
 			rec.lastRelief = now;
@@ -1434,9 +1442,20 @@ public final class CityRepair {
 	}
 
 	private static Optional<BlockPos> bench(ServerLevel level, CityArea city, PoiManager.Occupancy occupancy) {
-		int radius = Math.max(city.bounds().getXSpan(), city.bounds().getZSpan());
-		return level.getPoiManager().findAll(h -> h.is(CityBlocks.REPAIR_BENCH_POI), city::contains, city.bounds().getCenter(), radius, occupancy)
-				.filter(level::isLoaded).findFirst();
+		// loaded chunks only: asking about the others reads them from the disk
+		BoundingBox b = city.bounds();
+		for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+			for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+				if (level.hasChunk(cx, cz)) {
+					Optional<BlockPos> found = level.getPoiManager().getInChunk(h -> h.is(CityBlocks.REPAIR_BENCH_POI), new ChunkPos(cx, cz), occupancy)
+							.map(PoiRecord::getPos).filter(city::contains).findFirst();
+					if (found.isPresent()) {
+						return found;
+					}
+				}
+			}
+		}
+		return Optional.empty();
 	}
 
 	private static BlockPos spotBeside(ServerLevel level, BlockPos b) {

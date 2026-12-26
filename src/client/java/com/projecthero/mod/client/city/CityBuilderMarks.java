@@ -78,8 +78,11 @@ public final class CityBuilderMarks {
 			pose.translate(at.x - cam.x, y - cam.y, at.z - cam.z);
 			pose.mulPose(ctx.camera().rotation());
 			pose.scale(0.03f, -0.03f, 0.03f);
-			mc.font.drawInBatch(text, -mc.font.width(text) / 2f, 0, stuck ? 0xFFFF7A6A : 0xFFA8F09A, false, pose.last().pose(), ctx.consumers(),
-					Font.DisplayMode.NORMAL, 0xA0000000, LightTexture.FULL_BRIGHT);
+			int colour = stuck ? 0xFFFF7A6A : 0xFFA8F09A;
+			float x = -mc.font.width(text) / 2f;
+			// the plate first, then the words on top of it (as vanilla name tags do)
+			mc.font.drawInBatch(text, x, 0, 0x20FFFFFF, false, pose.last().pose(), ctx.consumers(), Font.DisplayMode.SEE_THROUGH, 0xA0000000, LightTexture.FULL_BRIGHT);
+			mc.font.drawInBatch(text, x, 0, colour, false, pose.last().pose(), ctx.consumers(), Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
 			pose.popPose();
 		}
 	}
