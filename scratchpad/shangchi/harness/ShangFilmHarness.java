@@ -511,7 +511,7 @@ public final class ShangFilmHarness implements ClientModInitializer {
 			}
 		}
 		clip("arena_mountain", 100, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(3); }), when(3, () -> every = () -> look(-19, 15, 19, 0, 6, -20)));
-		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> look(-34, 15, 34, 0, -4, 0)));
+		clip("arena_sky", 200, () -> { mc.options.renderDistance().set(8); field(0); raise.run(); }, srv(2, p -> { MASTER[0].enter(p); MASTER[0].skipTo(4); }), when(3, () -> every = () -> { look(-34, 15, 34, 0, -4, 0); if (ticks % 4 == 0) { server(p -> { var f = MASTER[0].fighting(); System.out.println("[HARNESS] me " + p.position() + " " + p.level().dimension().location().getPath() + " he " + f.position() + " mode " + f.mode() + " phase " + f.phase() + " mid " + f.middle() + " in " + f.inCourt(p.position()) + " hp " + p.getHealth()); }); } }));
 		clip("temple_gate", 6, () -> { field(0); raise.run(); fixed(9, 5, 14, 0, 4, 32); });
 		clip("temple_over", 6, () -> { field(0); raise.run(); fixed(-17, 17, 24, 2, 0, 50); });
 		clip("temple_court", 6, () -> { field(0); raise.run(); fixed(-11, 6, 34, 1, 3, 58); });
