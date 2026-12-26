@@ -166,7 +166,11 @@ public final class HeroToughness {
 			if (!(entity instanceof Player p) || TIERS.isEmpty() || REISSUING.get()) {
 				return true;
 			}
-			return cut(entity, source, amount, takenFactor(p));
+			float taken = takenFactor(p);
+			if (com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.struck(source) && com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(p)) {
+				taken = Math.min(1f, taken * com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem.VERSUS_POWER); // v0.18.11
+			}
+			return cut(entity, source, amount, taken);
 		});
 		com.projecthero.mod.dampener.PowerHooks.DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && fallImmune(p)) {

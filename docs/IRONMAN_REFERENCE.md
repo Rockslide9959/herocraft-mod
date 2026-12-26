@@ -5821,3 +5821,62 @@ sounds. While it is true, other players get:
 * no hero landing pose, dust, ring or boom (the slam still hits), no Flight Boost gust, no ripple when hit, no faceplate nod.
 
 Kept on purpose: the shimmer when a cloak goes on or off, a move's own beam or blast, water dripping off a Full Cloak, his own arc reactor.
+
+### Send a parked suit home (v0.18.11, user)
+
+Call Armour menu, right-click on a suit in Sentry Mode (`SOURCE_SEND_HOME` -> `entity/SentrySendHome.send`). Shift + right-click pins such a card
+to compare; every other card keeps its plain right-click. The hint line changes with the card under the mouse.
+
+* It takes off and really flies (`SuitFlight`, `PHASE_HOME`) to a Suit Platform of yours in the same dimension: its own old one
+  (`IronManPlatformReturn.homeOf`) if it has room, else the nearest that fits, bound ones before unclaimed. No charge is taken.
+  Platforms another suit is flying to, or that the return queue has promised, are skipped (`SentrySendHome.takes`).
+* Charge, integrity and the very same pieces arrive. Land nobody loads: the usual tickets, on both ends.
+* `StarkSentryRegistry.Entry.dock` = where it is going. `wakeHomebound` picks up suits that were in the air when the server stopped.
+* Platform full or gone on the way: another one, else it stands guard beside it (`send_home.taken`) and stays listed.
+* A call while it flies home turns it round. Refusals: `message.projecthero.ironman.send_home.*`.
+* The Micro-Repeaters' own picker leaves out suits too empty to be called, so those are sent home without the Repeaters on.
+
+**Tests:** `IronManSendHomeGameTests`.
+
+The flight itself (`SuitFlight.follow`): in open sky a suit aims as far ahead as it can see, never at a point behind the hill its way goes over
+(`FlightAir.blocked`). It used to press itself against such a hillside for several seconds.
+
+### Mk XIV: suits off their Suit Platforms (v0.18.11, user)
+
+C (the order) fills an incomplete squad (three at most): parked suits near you first, then whole racked ones (Mk VI to IX, XI to XIII, never a
+second Legion) with the most charge and integrity, from any distance in the dimension (`ability/era1/LegionCalls`).
+
+* C looking up: call in and gather. C on an enemy or the ground: those with you go at once, the late ones join in as they arrive. C looking up with
+  all of them gathered: dismissed.
+* Same cost as any call (3% to 30%); a racked suit needs that plus 6% charge, and 25% integrity.
+* The pieces stay on the rack until its land has loaded and the suit lifts off, in one tick. It knows its platform (`fromDock`).
+* Dismissed, Legion off, dead, logged out, another dimension, below 6% charge or 10% integrity: a suit off a platform flies home and racks itself
+  (`goBackToRack`, through `SentrySendHome`), also after a server stop. One you had parked goes back to its post.
+* Fighting (`entity/SentryFight`): your target, then who hit you, then who hit it, then the nearest enemy. It flies from firing place to firing
+  place round the target, each with room, a clear line, out of your line of fire and off its squad mates; it holds fire with a friend, pet or
+  villager in the way. Bosses take its hits through the shared threat table like yours.
+* HUD: a line per suit under the wearer's own bars: on its way / with you / fighting / holding, its charge as the bar, red when it is nearly broken.
+
+**Tests:** `IronManLegionCallGameTests`, `IronManLegionGameTests`.
+
+### Mk XIII Starbound: called through dimensions (v0.18.11, user)
+
+Hold H with no suit on and pick it: its card says "other dimension", the hint line names the dimension, the way and the price
+(`SOURCE_ABROAD` -> `suit/StarboundCall`). Parked or whole on a Suit Platform. With only this one to call, a tap on H opens the list, so the price
+is always seen first. One in this dimension goes before it. Every other Mark still can't cross.
+
+* **Price:** 35% for each dimension it passes into + the usual call cost, 85% at most, taken when it sets off. Overworld to Nether is one, Nether to
+  space is two (through the Overworld).
+* **Ways** (`suit/StarboundRoute`): in and out of the Nether by a portal that stands there and already leads to another one. All else (space, Moon,
+  Mars, Icy Moon, the End, Viltrum) by the sky: it climbs out of sight and comes down out of the other sky, off its owner. Event places are closed,
+  locked dimensions answer with their own line.
+* **Finding portals** (`suit/PortalScan`): the points of interest within 1024 blocks, nearest ring first. Loaded land is asked, saved land is read
+  from disk off the main thread. No chunk is loaded, no portal made, no block broken.
+* **The flight** (`entity/SentryCross`, `PHASE_CROSS`): normal path finding to the portal, waits in it until the land on the other side ticks, then
+  `changeDimension`; from there an ordinary call (`comeDown`). A portal gone or shut in: the next best, three tries.
+* **Broken off** (owner gone, dead, suited or in yet another dimension, no way, server stopped): it flies down to the nearest place to stand
+  (`Settling`, saved), else hangs in the air; it stays listed and can be called again. In space it stays where it is.
+* A crash between two saves could leave it in two places: the copy the record doesn't name goes (`staleCopy`).
+* Lines: `message.projecthero.ironman.starbound_call.*`.
+
+**Tests:** `IronManStarboundCallGameTests`.

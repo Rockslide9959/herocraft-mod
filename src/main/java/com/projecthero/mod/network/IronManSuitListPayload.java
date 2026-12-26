@@ -17,7 +17,11 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record IronManSuitListPayload(List<Option> options) implements CustomPacketPayload {
 	/** 0 = a bound Suit Platform (possibly in an unloaded chunk), 1 = fully in the player's inventory. */
-	public record Option(String suitId, int source, float energyFrac, float integrityFrac, int distance) {
+	public record Option(String suitId, int source, float energyFrac, float integrityFrac, int distance, int cost, String from, int way) {
+		/** v0.18.11: {@code cost} (percent), {@code from} (dimension) and {@code way} are only used by {@link #SOURCE_ABROAD}. */
+		public Option(String suitId, int source, float energyFrac, float integrityFrac, int distance) {
+			this(suitId, source, energyFrac, integrityFrac, distance, 0, "", 0);
+		}
 	}
 
 	public static final int SOURCE_PLATFORM = 0;
@@ -26,6 +30,10 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 	public static final int SOURCE_SEND_BACK = 2;
 	/** v0.17.7 (user, Micro-Repeaters picker only): a suit of yours standing in Sentry Mode -- picking it calls it back. */
 	public static final int SOURCE_SENTRY = 3;
+	/** v0.18.11 (user; the client's answer only, never listed): right-click on a {@link #SOURCE_SENTRY} card -- it flies home to a Suit Platform. */
+	public static final int SOURCE_SEND_HOME = 4;
+	/** v0.18.11 (user): the Mk XIII in another dimension. {@code way}: 0 = through the sky, 1 = through a Nether portal, 2 = both. */
+	public static final int SOURCE_ABROAD = 5;
 
 	public static final CustomPacketPayload.Type<IronManSuitListPayload> TYPE =
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "iron_man_suit_list"));
@@ -41,6 +49,9 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 			buf.writeFloat(o.energyFrac());
 			buf.writeFloat(o.integrityFrac());
 			buf.writeVarInt(o.distance());
+			buf.writeVarInt(o.cost());
+			buf.writeUtf(o.from());
+			buf.writeVarInt(o.way());
 		}
 	}
 
@@ -48,7 +59,8 @@ public record IronManSuitListPayload(List<Option> options) implements CustomPack
 		int n = buf.readVarInt();
 		java.util.ArrayList<Option> out = new java.util.ArrayList<>(n);
 		for (int i = 0; i < n; i++) {
-			out.add(new Option(buf.readUtf(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readVarInt()));
+			out.add(new Option(buf.readUtf(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(),
+					buf.readVarInt()));
 		}
 		return new IronManSuitListPayload(out);
 	}

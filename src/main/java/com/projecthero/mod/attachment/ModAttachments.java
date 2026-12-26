@@ -257,6 +257,11 @@ public final class ModAttachments {
 			ProjectHeroMod.id("iron_man_lent_parts"),
 			builder -> builder.syncWith(com.projecthero.mod.ironman.suit.MicroRepeaterCall.State.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** v0.18.11: the suits a Mk XIV wearer leads, for their own HUD (absent = none): {@code ironman.ability.era1.LegionCalls}. */
+	public static final AttachmentType<com.projecthero.mod.ironman.ability.era1.LegionCalls.Roster> LEGION_ROSTER = AttachmentRegistry.create(
+			ProjectHeroMod.id("iron_man_legion_roster"),
+			builder -> builder.syncWith(com.projecthero.mod.ironman.ability.era1.LegionCalls.Roster.STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
 	/** v0.18.11: who Shift + H, held right now, is about to send a suit to (synced to the sender only; absent = nobody). */
 	public static final AttachmentType<com.projecthero.mod.ironman.entity.SentrySend.To> IRON_MAN_SEND_TO = AttachmentRegistry.create(
 			ProjectHeroMod.id("iron_man_send_to"),

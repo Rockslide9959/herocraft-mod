@@ -218,6 +218,179 @@ public class ViltrumGearGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
+	// ---------------------------------------------------------------- against Viltrumites
+
+	private static float loss(LivingEntity e, net.minecraft.world.damagesource.DamageSource s, float damage) {
+		e.setHealth(e.getMaxHealth());
+		e.invulnerableTime = 0;
+		e.hurt(s, damage);
+		return e.getMaxHealth() - e.getHealth();
+	}
+
+	private static LivingEntity viltrumite(GameTestHelper helper, ViltrumKind k) {
+		if (k.boss()) {
+			return boss(helper, k);
+		}
+		ViltrumiteEntity v = ViltrumiteMod.VILTRUMITE.create(helper.getLevel());
+		v.moveTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)), 0, 0);
+		v.setNoAi(true);
+		helper.getLevel().addFreshEntity(v);
+		return v;
+	}
+
+	/** What a full swing of {@code i} does, and how many a second (1 and 4 are a player's own). */
+	private static double attribute(Item i, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> a, double base) {
+		double[] sum = { base };
+		new ItemStack(i).getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY)
+				.forEach(EquipmentSlot.MAINHAND, (h, m) -> sum[0] += h.equals(a) ? m.amount() : 0);
+		return sum[0];
+	}
+
+	/** Every rank and boss, every weapon, with and without a power. Prints the hits to kill (docs/VILTRUMITE_GEAR_REFERENCE.md has the table). */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void viltrumiteWeaponsAreTheBestAgainstViltrumites(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(2.5, 2, 2.5));
+		var sources = helper.getLevel().damageSources();
+		var dmg = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+		var spd = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
+		for (ViltrumKind k : ViltrumKind.values()) {
+			LivingEntity e = viltrumite(helper, k);
+			for (boolean powered : new boolean[] { false, true }) {
+				p.setItemSlot(EquipmentSlot.CHEST, powered ? new ItemStack(ViltrumGear.CHESTPLATE) : ItemStack.EMPTY); // counts as powered here
+				helper.assertTrue(ViltrumiteEntity.powered(p) == powered, "precondition: powered " + powered);
+				double bestOther = 0, worstOurs = 1e9;
+				StringBuilder line = new StringBuilder();
+				for (Item i : List.of(Items.NETHERITE_SWORD, com.projecthero.mod.gear.GearItems.VIBRANIUM_BLADE, com.projecthero.mod.gear.GearItems.CELESTIAL_WARHAMMER,
+						ViltrumGear.WAR_BLADE, ViltrumGear.GAUNTLET, ViltrumGear.SPEAR, ViltrumGear.BRAID_BLADE, ViltrumGear.CONQUESTS_GAUNTLET)) {
+					float d = (float) attribute(i, dmg, 1);
+					double rate = attribute(i, spd, 4);
+					float plain = loss(e, sources.playerAttack(p), d);
+					var swing = sources.playerAttack(p);
+					i.getAttackDamageBonus(e, d, swing);
+					float now = loss(e, swing, d);
+					if (i instanceof ViltrumiteWeaponItem) {
+						float want = d * (k.boss() ? ViltrumiteEntity.PLATING_DAMAGE_NAMED : ViltrumiteEntity.PLATING_DAMAGE);
+						helper.assertTrue(Math.abs(now - want) < 0.05, k + " " + i + ": " + now + " instead of " + want);
+						worstOurs = Math.min(worstOurs, now * rate);
+					} else {
+						helper.assertTrue(Math.abs(now - plain) < 0.01, i + " gets nothing extra");
+						bestOther = Math.max(bestOther, now * rate);
+					}
+					line.append(String.format(java.util.Locale.ROOT, " | %s %d>%d (%.0fs)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath(),
+							(int) Math.ceil(e.getMaxHealth() / plain), (int) Math.ceil(e.getMaxHealth() / now), e.getMaxHealth() / now / rate));
+				}
+				ProjectHeroMod.LOGGER.info("[viltrum hits] {} {}{}", k, powered ? "powered" : "powerless", line);
+				helper.assertTrue(worstOurs > bestOther * 1.5, k + " powered " + powered + ": the weakest of ours " + worstOurs + " a second, the best other weapon " + bestOther);
+			}
+			e.discard();
+		}
+		helper.succeed();
+	}
+
+	/** The extra belongs to the weapon's own blows: not to a power used while holding it, and not to anything but Viltrumites. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void onlyTheWeaponsOwnBlowsGetTheExtra(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ServerPlayer p = player(helper, new Vec3(4.5, 2, 2.4));
+		p.setYRot(0);
+		p.setYHeadRot(0);
+		p.setXRot(0);
+		p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ViltrumGear.WAR_BLADE));
+		LivingEntity v = viltrumite(helper, ViltrumKind.REGULAR);
+		float fist = loss(v, l.damageSources().playerAttack(p), 20);
+		helper.assertTrue(fist < 5, "a power's blow while holding the blade stays a powerless one, got " + fist);
+		// a real swing, through vanilla's own attack
+		p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(9);
+		v.setHealth(v.getMaxHealth());
+		v.invulnerableTime = 0;
+		float charge = p.getAttackStrengthScale(0.5f), want = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+				* (0.2f + charge * charge * 0.8f) * ViltrumiteEntity.PLATING_DAMAGE;
+		p.attack(v);
+		float swing = v.getMaxHealth() - v.getHealth();
+		helper.assertTrue(Math.abs(swing - want) < 0.1, "a swing does " + swing + " instead of " + want);
+		// and the special
+		v.setHealth(v.getMaxHealth());
+		v.invulnerableTime = 0;
+		((ViltrumiteWeaponItem) ViltrumGear.WAR_BLADE).strike(p, 1f);
+		float special = v.getMaxHealth() - v.getHealth();
+		helper.assertTrue(Math.abs(special - ViltrumiteWeaponItem.Special.CLEAVE.maxDamage * ViltrumiteEntity.PLATING_DAMAGE) < 0.1, "the special does " + special);
+		v.discard();
+		Husk husk = EntityType.HUSK.create(l);
+		husk.moveTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)), 0, 0);
+		husk.setNoAi(true);
+		l.addFreshEntity(husk);
+		float plain = loss(husk, l.damageSources().playerAttack(p), 8);
+		var s = l.damageSources().playerAttack(p);
+		ViltrumGear.WAR_BLADE.getAttackDamageBonus(husk, 8, s);
+		helper.assertTrue(loss(husk, s, 8) == plain, "nothing extra against a husk");
+		husk.discard();
+		helper.succeed();
+	}
+
+	/** The cap on one blow still holds, and players with the Viltrumite power take three times what another weapon does. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theCapHoldsAndThePowerFeelsIt(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ServerPlayer p = player(helper, new Vec3(2.5, 2, 2.5));
+		ViltrumiteBossEntity b = boss(helper, ViltrumKind.CONQUEST);
+		var s = l.damageSources().playerAttack(p);
+		ViltrumGear.WAR_BLADE.getAttackDamageBonus(b, 9, s);
+		float most = loss(b, s, 5000);
+		helper.assertTrue(most <= b.getMaxHealth() * ViltrumKind.CONQUEST.hitCap + 0.1, "never more than the cap, got " + most);
+		b.discard();
+		ServerPlayer t = player(helper, new Vec3(5.5, 2, 5.5));
+		t.getAbilities().invulnerable = false;
+		try { // a fresh mock player is spawn-protected
+			var spawn = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+			spawn.setAccessible(true);
+			spawn.setInt(t, 0);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		com.projecthero.mod.viltrumitepower.ViltrumitePower.grant(t);
+		if (com.projecthero.mod.viltrumitepower.ViltrumitePower.hasPower(t) && !com.projecthero.mod.viltrumitepower.ViltrumitePower.awakening(t)) {
+			boolean pvp = l.getServer().isPvpAllowed();
+			l.getServer().setPvpAllowed(true); // off on the test server
+			float other = loss(t, l.damageSources().playerAttack(p), 8);
+			s = l.damageSources().playerAttack(p);
+			ViltrumGear.WAR_BLADE.getAttackDamageBonus(t, 8, s);
+			float ours = loss(t, s, 8);
+			l.getServer().setPvpAllowed(pvp);
+			ProjectHeroMod.LOGGER.info("[viltrum hits] player with the power: {} from another weapon, {} from ours, of {}", other, ours, t.getMaxHealth());
+			helper.assertTrue(other > 0 && Math.abs(ours - other * ViltrumiteWeaponItem.VERSUS_POWER) < 0.1, "three times: " + other + " and " + ours);
+		} else {
+			helper.fail("the power wasn't granted, or he is still awakening");
+		}
+		com.projecthero.mod.viltrumitepower.ViltrumitePower.revoke(t);
+		t.discard();
+		p.discard();
+		helper.succeed();
+	}
+
+	/** On Earth the last blow brings Thragg to his knees for his scene; a weapon that ignores his armour must not kill him past it. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "viltrum_thragg_falls_v01811")
+	public void theLastBlowStillStartsThraggsScene(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ServerPlayer p = player(helper, new Vec3(2.5, 2, 2.5));
+		ViltrumState st = ViltrumState.get(l);
+		UUID was = st.thraggId;
+		ViltrumiteBossEntity t = boss(helper, ViltrumKind.THRAGG);
+		try {
+			st.thraggId = t.getUUID();
+			t.setHealth(10); // 9 damage: only the weapon's extra makes this the last blow
+			var s = l.damageSources().playerAttack(p);
+			ViltrumGear.WAR_BLADE.getAttackDamageBonus(t, 9, s);
+			t.hurt(s, 9);
+			helper.assertTrue(t.isAlive() && t.getHealth() == 1f, "he kneels instead of dying, health " + t.getHealth());
+			helper.assertTrue(count(p, ViltrumGear.REGENT_CUIRASS) == 0, "and nothing is handed out yet");
+		} finally {
+			st.thraggId = was;
+			t.discard();
+			p.discard();
+		}
+		helper.succeed();
+	}
+
 	// ---------------------------------------------------------------- rewards
 
 	@GameTest(template = EMPTY_STRUCTURE)

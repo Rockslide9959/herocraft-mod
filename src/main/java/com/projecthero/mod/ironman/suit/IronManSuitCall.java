@@ -222,7 +222,7 @@ public final class IronManSuitCall {
 				return true;
 			}
 		}
-		return EraThreeCall.anyParked(player)
+		return EraThreeCall.anyParked(player) || StarboundCall.option(player) != null // v0.18.11: the Mk XIII, from another dimension
 				|| com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player) && !repeaterCandidates(player).isEmpty();
 	}
 
@@ -240,7 +240,7 @@ public final class IronManSuitCall {
 			return false;
 		}
 		if (!com.projecthero.mod.ironman.gear.StarkGear.hasRepeaters(player)) {
-			return EraThreeCall.anyCanCome(player);
+			return EraThreeCall.anyCanCome(player) || StarboundCall.canCome(player);
 		}
 		List<com.projecthero.mod.ironman.entity.IronManSentryEntity> near = MicroRepeaterCall.sentries(player);
 		if (!near.isEmpty()) {
@@ -718,6 +718,14 @@ public final class IronManSuitCall {
 		IronManSuit suit = IronManSuits.byId(suitId);
 		if (source == IronManSuitListPayload.SOURCE_SEND_BACK) {
 			sendBack(player, suitId); // v0.14.27: carried pieces home to a platform
+			return;
+		}
+		if (source == IronManSuitListPayload.SOURCE_SEND_HOME) {
+			com.projecthero.mod.ironman.entity.SentrySendHome.send(player, suitId); // v0.18.11 (user): right-click on a suit in Sentry Mode
+			return;
+		}
+		if (source == IronManSuitListPayload.SOURCE_ABROAD) {
+			StarboundCall.call(player); // v0.18.11 (user): the Mk XIII, through dimensions
 			return;
 		}
 		if (source == IronManSuitListPayload.SOURCE_SENTRY) {

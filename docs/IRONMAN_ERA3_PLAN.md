@@ -157,7 +157,7 @@ Era III sits about 10-15% above the Mk VII and stays under the Hulkbuster's sing
 - Weakness: costs 2 energy/s per commanded suit. Weakest armour bonus of its class when alone (no passive).
 - **Sentry job, field commander:** fights beside you (repulsor 20 every 1.5 s) and commands up to 3 parked suits within 48.
 - **Which suits can join:** any Mk VI, VII, VIII, IX, XI, XII, XIII standing in Sentry Mode, powered, in a loaded chunk, yours.
-  Nearest three. Never a second Legion. It never loads chunks and never commands other players' suits.
+  Nearest three. Never a second Legion. It never commands other players' suits. v0.18.11 (user): it also calls racked suits off your Suit Platforms, see "Mk XIV: suits off their Suit Platforms" in IRONMAN_REFERENCE.md.
 
 ## Sentry Mode rules (all five)
 
@@ -230,7 +230,8 @@ All four are in, with their own numbers, held back by `ReleaseGate.SENTRY_AGE`. 
     (`EraThreeWraith.shaded`); bosses and mobs already on them do.
   - Hidden in either cloak: plates, glow, gauntlet, jets, boost rings, trails, arm blades. Tony's own chest reactor DOES show
     in the armour-only cloak, Mk V and Mk XII (user: "Yes, show it"; `EraOneMk5Cloak.ownReactorShows`); nothing shows in Full Cloak.
-- **Mk XIII Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): no height limit and hazard immune, like the Mk VIII. The lance stops at a roof's edge.
+- **Mk XIII Starbound** (`EraThreeStarbound`, `OrbitalLanceEntity`): the only Mark that comes when called from another dimension (see IRONMAN_REFERENCE.md).
+  It has no height limit and is hazard immune, like the Mk VIII. The lance stops at a roof's edge.
   The parked suit comes down while its owner stands within 4 blocks of its post, so it can be used. Unmarked enemies are shot within 24 blocks of the post.
 - **Mk XIV Legion Command** (`EraThreeLegion`): the order lives on each suit (`IronManSentryEntity.command`), is never saved, and overrides its own mode.
   - Look up + C gathers the suits; a second time sends them back to their posts. Changing a suit's mode by hand also ends its order.
