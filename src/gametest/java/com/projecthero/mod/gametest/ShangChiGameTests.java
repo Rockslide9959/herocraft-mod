@@ -598,7 +598,6 @@ public class ShangChiGameTests implements FabricGameTest {
 		});
 		int stones = 80; // (they stand up with his first dragon, not with the change)
 		helper.runAfterDelay(2L * change + stones, () -> {
-			System.out.println("SHANGDBG phase " + m.phase() + " changed " + m.changedBlocks() + " mode " + m.mode());
 			helper.assertTrue(m.phase() == 4 && m.changedBlocks() > 20, "the stones stand: " + m.changedBlocks());
 			m.leave(p.getUUID(), p, "left");
 			helper.assertTrue(wrong.get() == 0, "left: every block back, wrong: " + wrong.get());
