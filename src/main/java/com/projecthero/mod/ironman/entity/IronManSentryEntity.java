@@ -390,6 +390,7 @@ public class IronManSentryEntity extends Entity {
 	private double homeSpeed;
 	/** v0.18.11 mid-air catch: from the owner to where the suit was when it began, and how long its dive takes. */
 	private Vec3 catchFrom = Vec3.ZERO;
+	private double catchStartY;
 	private int catchLength;
 	private boolean catchRush;
 	/** v0.18.11 Era III: called with C -- it lands with its back to its owner, opens and they walk in; its mode is kept for later. */
@@ -1803,10 +1804,10 @@ public class IronManSentryEntity extends Entity {
 		if (SentryPlates.clicks(t)) {
 			plateClick(1.0f + t * 0.02f);
 		}
-		if (t == SentryPlates.FACE_DROP_TICK) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_DROP : SentryPlates.FACE_DROP_TICK)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, IronManSuitUpSounds.SLIDE, 0.5f, 1.2f);
 		}
-		if (t == SentryPlates.CLOSE_TICKS) {
+		if (t == (catching() ? SentryPlates.CATCH_FACE_SHUT : SentryPlates.CLOSE_TICKS)) {
 			IronManSuitUpSounds.playOn(this, 1.6, 0, back() ? IronManSuitUpSounds.LOCK_HEAVY : IronManSuitUpSounds.FACEPLATE_SHUT, 1.0f, 1.0f); // from behind: the nape plate
 		}
 	}
@@ -2547,6 +2548,7 @@ public class IronManSentryEntity extends Entity {
 		returning = false;
 		clearLight();
 		catchFrom = position().subtract(owner.position());
+		catchStartY = getY();
 		catchRush = SentryCatch.rushed(owner, catchFrom.length());
 		catchLength = SentryCatch.diveTicks(catchFrom.length(), catchRush);
 		getEntityData().set(STEP_TICK, catchRush ? -catchLength : catchLength);
@@ -2580,7 +2582,7 @@ public class IronManSentryEntity extends Entity {
 				return;
 			}
 			float k = SentryCatch.ease(phaseTicks / (float) catchLength);
-			Vec3 at = owner.position().add(catchFrom.scale(1f - k));
+			Vec3 at = SentryCatch.divePlace(owner.position(), catchFrom, catchStartY, k);
 			if (at.distanceToSqr(owner.position()) > 2.25 && !clearTo(at)) { // a wall came between: round it, the ordinary way
 				endCatch(owner);
 				return;
@@ -2661,6 +2663,7 @@ public class IronManSentryEntity extends Entity {
 
 	/** Client: where the suit started its dive, from its owner (kept from the first frame of it). */
 	private Vec3 diveFrom = Vec3.ZERO;
+	private double diveStartY;
 
 	/**
 	 * Client: where to draw a catching suit from its owner's own drawn position -- both sides run the same sum, so nothing lags a
@@ -2674,7 +2677,13 @@ public class IronManSentryEntity extends Entity {
 		Vec3 fwd = forward();
 		// "behind" in a body pitched forward by this much
 		Vec3 back = fwd.scale(-Mth.cos(pitch)).add(0, Mth.sin(pitch), 0).scale(0.95 * near);
-		return closing ? back : diveFrom.scale(1f - SentryCatch.ease(age / (float) Math.max(1, catchTicks()))).add(back);
+		if (closing) {
+			return back;
+		}
+		Entity who = level().getEntity(stepperId());
+		Vec3 at = who == null ? Vec3.ZERO : who.getPosition(partialTick);
+		return SentryCatch.divePlace(at, diveFrom, who == null ? diveFrom.y : diveStartY, SentryCatch.ease(age / (float) Math.max(1, catchTicks())))
+				.subtract(at).add(back);
 	}
 
 	@Override
@@ -5107,7 +5116,7 @@ public class IronManSentryEntity extends Entity {
 		System.arraycopy(plate, 0, plateO, 0, plate.length);
 		for (int pass = catching() ? SentryCatch.plateSpeed(catchRushed()) : stepKind() == STEP_BLOWN ? 3 : 1; pass > 0; pass--) { // in a mid-air catch the same plates go at double speed
 			for (int i = 0; i < plate.length; i++) {
-				plate[i] = SentryPlates.step(i, plate[i], open, plateClock);
+				plate[i] = catching() ? SentryPlates.stepCatch(i, plate[i], open, plateClock) : SentryPlates.step(i, plate[i], open, plateClock);
 			}
 			plateClock++;
 		}
@@ -5115,6 +5124,7 @@ public class IronManSentryEntity extends Entity {
 		if (kind == STEP_DIVE && stepAgeKind != STEP_DIVE) {
 			Entity who = level().getEntity(stepperId());
 			diveFrom = who == null ? Vec3.ZERO : position().subtract(who.position());
+			diveStartY = getY();
 		}
 		stepAge = kind == stepAgeKind ? stepAge + 1 : 0;
 		stepAgeKind = kind;
