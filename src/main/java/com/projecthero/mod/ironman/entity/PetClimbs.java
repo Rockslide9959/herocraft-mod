@@ -21,16 +21,16 @@ public final class PetClimbs {
 		return true;
 	}
 
-	/** From the client: is this the animal a suit it can see is climbing off? */
+	/** From the client: is this the animal a suit it can see is climbing off, or coming down on? */
 	public static Predicate<LivingEntity> clientHolds = pet -> false;
 
-	/** Is a suit climbing off {@code pet} right now? It stands still for that, whoever is in the saddle (both sides). */
+	/** Is a suit climbing off {@code pet} right now, or folding itself round it from above? It stands still for that, whoever is in the saddle (both sides). */
 	public static boolean holds(LivingEntity pet) {
 		if (pet.level().isClientSide()) {
 			return clientHolds.test(pet);
 		}
 		IronManSentryEntity suit = SentryLend.onPet(pet);
-		return suit != null && suit.risingOffPet();
+		return suit != null && (suit.risingOffPet() || suit.overPet());
 	}
 
 	/** Instead of a ridden mount's own tick, from the mixin: it stays where it is, and turns with nobody (nor to look at something: its body follows its head). */
