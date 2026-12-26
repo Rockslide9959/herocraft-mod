@@ -284,6 +284,7 @@ public final class BigCityHarness implements ClientModInitializer {
 			case "repair" -> repair();
 			case "film" -> films(j[1], j[2]);
 			case "rooms" -> rooms();
+			case "top" -> top(j[1]);
 			case "builders" -> builders();
 			default -> log("unknown job " + j[0]);
 		}
@@ -567,6 +568,33 @@ public final class BigCityHarness implements ClientModInitializer {
 				filmT0 = System.nanoTime();
 				path = p;
 			});
+		}
+	}
+
+	/** Four looks across the highest furnished floor of a building. */
+	private static void top(String type) {
+		time(4500);
+		distance(8);
+		Lot l = plan.lots.stream().filter(x -> x.type().equals(type)).findFirst().orElseThrow();
+		Model m = Models.of(l);
+		int y = 0;
+		for (int h = m.lowest(); h <= m.highest(); h++) {
+			int things = 0;
+			for (int z = 0; z < m.d; z++) {
+				for (int x = 0; x < m.w; x++) {
+					BlockState s = m.at(x, h, z, 0);
+					things += s != null && s.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock ? 1 : 0;
+				}
+			}
+			y = things > 6 ? h : y;
+		}
+		int floor = y;
+		log("top floor of " + type + " at " + floor + " of " + m.highest());
+		for (int k = 0; k < 4; k++) {
+			double x = k % 2 == 0 ? 3 : m.w - 4, z = k < 2 ? 3 : m.d - 4;
+			Vec3 a = abs(l.toU((int) x, (int) z), l.toV((int) x, (int) z), l.level() + floor + 2.3);
+			Vec3 b = abs(l.toU(m.w - 1 - (int) x, m.d - 1 - (int) z), l.toV(m.w - 1 - (int) x, m.d - 1 - (int) z), l.level() + floor - 1);
+			view("top_" + type + "_" + k, a, b);
 		}
 	}
 

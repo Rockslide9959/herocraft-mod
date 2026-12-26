@@ -653,5 +653,9 @@ Harness: `scratchpad/v01811/bigcity` (`client.sh`, `pack.sh` for the finished ja
 - Server cost without a window (`CityProfileGameTests.java.txt`, `prof.sh`; middle 17 x 17 chunks awake, 4 processor cores, low
   priority): 94 villagers cost about 9 ms a tick, 0.09 ms each. A third of that is looking for a bed or a job. After five
   minutes 40 of the 94 had no bed and 38 no job, though the City has far more of both: part 3 (homes and jobs) should give them out.
+- Speed with the modpack's mods, one normal build slot, other builds running beside both (2026-12-27, server ms a tick after a
+  minute there, slowest twentieth in brackets): new City street 13.9 (31.8), over the City 9.8 (18.9), roof height 8.4 (13.2),
+  wild 7.7 (9.7). The 240-block City: 16.0 (25.5), 11.5 (15.1), 13.7 (31.9), wild 7.5 (9.5). The first seconds in new land
+  are slower in both (27 and 45 in the street), because the land is being made. The 44 ms seen once at roof height did not come back.
 - `BigCityPlacer.chunk` loads the land around first: a scarecrow's pumpkin at a chunk's edge looks for a snow golem beside it
   and brought the server down when that land was not loaded (`/place` only, never natural Cities).

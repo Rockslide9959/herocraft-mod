@@ -73,8 +73,10 @@ final class CityWriter {
 		people(c, level);
 	}
 
-	private static void people(ChunkCanvas c, WorldGenLevel level) {
+	/** On the villagers that come with the buildings, so that a later version can tell them from anybody a player brought. */
+	static final String FOUNDER_TAG = "projecthero_city_founder";
 
+	private static void people(ChunkCanvas c, WorldGenLevel level) {
 		for (ChunkCanvas.WorldSpot s : c.spots) {
 			Entity e = switch (s.mark()) {
 				case VILLAGER -> EntityType.VILLAGER.create(level.getLevel());
@@ -95,6 +97,7 @@ final class CityWriter {
 					v.setVillagerData(v.getVillagerData().setProfession(com.projecthero.mod.city.CityBlocks.REPAIR_WORKER));
 					v.setVillagerXp(1);
 				}
+				v.addTag(FOUNDER_TAG);
 				v.setPersistenceRequired();
 			} else if (e instanceof IronGolem g) {
 				g.finalizeSpawn(level, level.getCurrentDifficultyAt(e.blockPosition()), MobSpawnType.STRUCTURE, null);
