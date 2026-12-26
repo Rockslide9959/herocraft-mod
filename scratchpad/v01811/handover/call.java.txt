@@ -1,0 +1,281 @@
+	public static boolean noCard = true;
+	private static final BlockPos[] PAD = new BlockPos[1];
+
+	private static void rate(Minecraft mc, float r) {
+		server(mc, p -> p.server.tickRateManager().setTickRate(r));
+	}
+
+	private static com.projecthero.mod.ironman.entity.IronManSentryEntity seen(Minecraft mc) {
+		com.projecthero.mod.ironman.entity.IronManSentryEntity best = null;
+		for (var e : mc.level.entitiesForRendering()) {
+			if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s && s.distanceTo(mc.player) < 60 && !s.isRemoved()) {
+				best = s;
+			}
+		}
+		return best;
+	}
+
+	private static float pt(Minecraft mc) {
+		return mc.getTimer().getGameTimeDeltaPartialTick(true);
+	}
+
+	private static void tapC(Minecraft mc, int t, String what) {
+		at(t, () -> server(mc, p -> com.projecthero.mod.ironman.suit.IronManSuitCall.tapH(p)));
+		at(t + 2, () -> {
+			server(mc, p -> {
+				var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+				System.out.println("[HARNESS] tapped C " + what + " said=" + com.projecthero.mod.ironman.suit.EraThreeCall.takeLastSaid(p)
+						+ (st == null ? "" : " repeaters kind=" + st.kind() + " total=" + st.timing().total()));
+			});
+		});
+	}
+
+	/** One take: scene near / far / fall (no repeaters), mrpad / mrsentry / mrera3 (with). */
+	private static int call(Minecraft mc, int t0, String scene, String v) {
+		boolean mr = scene.startsWith("mr"), far = scene.equals("far"), fall = scene.startsWith("fall"), pad = scene.equals("mrpad");
+		String id = switch (scene) {
+			case "far" -> "mark_14";
+			case "wraith" -> "mark_12";
+			case "legion" -> "mark_15";
+			case "mrpad" -> "mark_2";
+			case "mrsentry", "mrstraight" -> "mark_6";
+			default -> "mark_11";
+		};
+		String tag = scene + "_" + v;
+		double[] park = pad ? new double[] { 4, -11 } : scene.startsWith("mrs") ? new double[] { -5, -13 } : new double[] { -7, -19 };
+		int t = t0;
+		at(t, () -> {
+			mc.setScreen(null);
+			follow = null;
+			camPos = camLook = null;
+			lockYaw = 180f;
+			lockPitch = 0f;
+			locked = true;
+			suit = id;
+			com.projecthero.mod.client.ironman.RepeaterPoseSettings.setBent(!scene.equals("mrstraight"));
+			rate(mc, 20f);
+			server(mc, p -> {
+				com.projecthero.mod.ironman.suit.MicroRepeaterCall.finishNow(p);
+				p.resetFallDistance();
+				p.setHealth(p.getMaxHealth());
+				for (var e : com.google.common.collect.Lists.newArrayList(p.serverLevel().getAllEntities())) {
+					if (!(e instanceof ServerPlayer)) {
+						e.discard();
+					}
+				}
+				if (PAD[0] != null) {
+					if (p.serverLevel().getBlockEntity(PAD[0]) instanceof com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlockEntity be) {
+						be.takeAllPieces();
+					}
+					p.serverLevel().removeBlock(PAD[0], false);
+					PAD[0] = null;
+				}
+				com.projecthero.mod.ironman.IronManFlight.setFlying(p, false);
+				TonyStark.unlockTech(p, 99);
+				p.getInventory().clearContent();
+				for (EquipmentSlot s : SLOTS) {
+					p.setItemSlot(s, ItemStack.EMPTY);
+				}
+				com.projecthero.mod.ironman.gear.StarkGear.setGear(p, mr ? new ItemStack(IronManItems.MICRO_REPEATERS) : ItemStack.EMPTY);
+				home(p);
+				if (pad) {
+					TonyStark.setActiveSuit(p, "");
+					PAD[0] = base.offset(4, 0, -11);
+					rack(p, PAD[0], id);
+				} else {
+					wear(p);
+				}
+			});
+		});
+		if (pad) {
+			at(t + 4, () -> server(mc, p -> {
+				var st = p.serverLevel().getBlockState(PAD[0]);
+				p.serverLevel().setBlockAndUpdate(PAD[0], st.setValue(com.projecthero.mod.ironman.fabricator.IronManSuitPlatformBlock.FACING, net.minecraft.core.Direction.SOUTH));
+			}));
+			t += 40;
+		} else {
+			at(t + 12, () -> {
+				locked = false;
+				server(mc, p -> System.out.println("[HARNESS] deploy " + com.projecthero.mod.ironman.entity.IronManSentryEntity.deploy(p)));
+			});
+			at(t + 90, () -> {
+				locked = true;
+				server(mc, p -> {
+					home(p);
+					for (var e : p.serverLevel().getAllEntities()) {
+						if (e instanceof com.projecthero.mod.ironman.entity.IronManSentryEntity s) {
+							Vec3 at = far ? b(0, 0, 3) : fall ? b(-4, 0, -4) : b(park[0], 0, park[1]);
+							float yaw = (float) Math.toDegrees(Math.atan2(at.x - p.getX(), p.getZ() - at.z));
+							s.moveTo(at.x, at.y, at.z, yaw, 0f);
+							s.setYHeadRot(yaw);
+							s.setYBodyRot(yaw);
+							System.out.println("[HARNESS] parked phase=" + s.phase() + " bare=" + !com.projecthero.mod.ironman.IronManArmor.wearingAnyIronMan(p));
+						}
+					}
+				});
+			});
+			t += 100;
+			if (far) {
+				at(t, () -> server(mc, p -> {
+					base = base.offset(0, 0, 300);
+					home(p);
+				}));
+				t += 70;
+			}
+		}
+		int go = t + 12; // the camera is set, then C
+		at(t, () -> {
+			angle(mc, scene, v, park, inWorldTicks + 12);
+			if (fall) {
+				locked = false;
+				server(mc, p -> p.connection.teleport(base.getX() + 6.5, base.getY() + (scene.equals("fallhigh") ? 170 : 95), base.getZ() - 5.5, 180f, 0f));
+			}
+		});
+		if (fall) {
+			go = t + 20;
+			at(t + 2, () -> rate(mc, rate));
+			at(t + 6, () -> record(tag, 1000));
+		} else if (far && !v.equals("wide")) {
+			at(go + 78, () -> rate(mc, rate));
+			at(go + 92, () -> record(tag, 1000));
+		} else {
+			at(t + 1, () -> rate(mc, rate));
+			at(t + 2, () -> record(tag, 1000));
+		}
+		if (pad) { // C opens the list for a racked suit: this is its card's pick
+			at(go, () -> server(mc, p -> {
+				com.projecthero.mod.ironman.suit.IronManSuitCall.execute(p, id, com.projecthero.mod.network.IronManSuitListPayload.SOURCE_PLATFORM);
+				var st = com.projecthero.mod.ironman.suit.MicroRepeaterCall.state(p);
+				System.out.println("[HARNESS] picked " + tag + (st == null ? " NOTHING" : " repeaters kind=" + st.kind() + " total=" + st.timing().total()));
+			}));
+		} else {
+			tapC(mc, go, tag);
+		}
+		int end = go + (fall ? 78 : far ? 236 : mr ? 210 : 116);
+		boolean[] on = { false };
+		for (int i = go + 5; i < end; i++) {
+			int k = i;
+			at(i, () -> server(mc, p -> {
+				if (!on[0] && com.projecthero.mod.ironman.IronManArmor.wearingFullSuit(p, id)) {
+					on[0] = true;
+					System.out.println("[HARNESS] SUITED " + tag);
+				}
+			}));
+		}
+		int g = go;
+		boolean[] logged = { false, false };
+		for (int i = go + 5; i < end; i++) {
+			int k = i;
+			at(i, () -> {
+				if (!logged[1] && seen(mc) != null && far) {
+					logged[1] = true;
+					System.out.println("[HARNESS] TIME " + tag + " in sight at " + (k - g) + " " + seen(mc).position().subtract(mc.player.position()));
+				}
+				if (!logged[0] && on[0]) {
+					logged[0] = true;
+					System.out.println("[HARNESS] TIME " + tag + " fully on at " + (k - g) + " ticks");
+				}
+			});
+		}
+		at(end, () -> {
+			rec = null;
+			System.out.println("[HARNESS] take " + tag + " frames " + recN + " on=" + on[0]);
+		});
+		return end + 4;
+	}
+
+	private static void angle(Minecraft mc, String scene, String v, double[] park, int goAt) {
+		boolean fp = v.equals("fp"), fall = scene.startsWith("fall"), mr = scene.startsWith("mr"), far = scene.equals("far");
+		mc.options.setCameraType(fp ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+		mc.options.hideGui = !fp;
+		mc.options.fov().set(fp ? 80 : v.equals("wide") ? 42 : 60);
+		lockPitch = 0f;
+		follow = null;
+		if (fp) {
+			if (mr) {
+				lockPitch = 12f;
+			}
+			if (far) { // turn to it as it shows up, then hold
+				float[] turn = { 0f, 180f };
+				boolean[] found = { false };
+				for (int i = 1; i < 300; i++) {
+					AT.computeIfAbsent(inWorldTicks - 120 + i, k -> new ArrayList<>()).add(() -> {
+						var s = seen(mc);
+						if (rec == null || s == null && !found[0]) {
+							return;
+						}
+						if (!found[0]) {
+							found[0] = true;
+							turn[1] = (float) Math.toDegrees(Math.atan2(mc.player.getX() - s.getX(), s.getZ() - mc.player.getZ()));
+						}
+						lockYaw = net.minecraft.util.Mth.approachDegrees(lockYaw, turn[1], 14f);
+						lockPitch = turn[0]++ < 14 ? Math.max(-22f, lockPitch - 3f) : Math.min(0f, lockPitch + 1.5f);
+					});
+				}
+			}
+			return;
+		}
+		if (fall) {
+			Vec3 off = switch (v) {
+				case "front" -> new Vec3(1.2, 0.4, -5.2);
+				case "back" -> new Vec3(-1.6, 1.6, 6.0);
+				case "side" -> new Vec3(5.6, 0.3, -1.6);
+				default -> new Vec3(13, 3, 6);
+			};
+			boolean wide = v.equals("wide");
+			follow = () -> {
+				Vec3 p = mc.player.getPosition(pt(mc));
+				Vec3 look = p.add(0, 0.9, 0);
+				var s = wide ? seen(mc) : null;
+				if (s != null) {
+					look = look.lerp(s.getPosition(pt(mc)), 0.35);
+				}
+				return new Vec3[] { new Vec3(p.x + off.x, Math.max(base.getY() + 1.2, p.y + off.y), p.z + off.z), look };
+			};
+			return;
+		}
+		if (v.equals("wide") && far) {
+			Vec3 pos0 = b(4, 2.4, -7), look0 = b(0, 2.2, 0);
+			Vec3[] target = new Vec3[1];
+			float[] since = new float[1];
+			follow = () -> {
+				var s = seen(mc);
+				float now = inWorldTicks + pt(mc);
+				if (target[0] == null && s != null) {
+					Vec3 d = s.position().subtract(b(0, 0, 0)).multiply(1, 0, 1);
+					target[0] = d;
+					since[0] = now;
+				}
+				if (target[0] == null) {
+					return new Vec3[] { pos0, look0 };
+				}
+				Vec3 d = target[0].normalize(), side = new Vec3(-d.z, 0, d.x);
+				if (side.dot(pos0.subtract(b(0, 0, 0))) < 0) {
+					side = side.scale(-1);
+				}
+				float e = com.projecthero.mod.ironman.entity.SentryCatch.ease((now - since[0]) / 10f);
+				Vec3 pos = b(0, 2.2, 0).add(side.scale(23)).add(d.scale(8)), look = b(0, 5.5, 0).add(d.scale(9));
+				float in = com.projecthero.mod.ironman.entity.SentryCatch.ease((now - since[0] - 34) / 26f); // then in close for the landing
+				pos = pos.lerp(b(0, 2.2, 0).add(side.scale(6)), in);
+				look = look.lerp(b(0, 1.4, 0.4), in);
+				return new Vec3[] { pos0.lerp(pos, e), look0.lerp(look, e) };
+			};
+			return;
+		}
+		if (v.equals("wide")) { // both in the picture, then in on the player
+			Vec3 p0 = b(mr ? 18 : 17, 4.2, park[1] * 0.45), l0 = b(park[0] * 0.4, 1.8, park[1] * 0.45);
+			Vec3 p1 = mr ? b(6.8, 2.3, -5) : b(6, 1.9, -3), l1 = mr ? b(0.3, 1.2, -0.7) : b(0, 1.3, 0.4);
+			float from = goAt + (mr ? 34 : 24), over = mr ? 26 : 20;
+			follow = () -> {
+				float e = com.projecthero.mod.ironman.entity.SentryCatch.ease((inWorldTicks + pt(mc) - from) / over);
+				return new Vec3[] { p0.lerp(p1, e), l0.lerp(l1, e) };
+			};
+			return;
+		}
+		switch (v) {
+			case "front" -> cam(b(mr ? -1.7 : 1.7, 1.75, -4.3), b(0, 1.1, 0));
+			case "back" -> cam(b(mr ? -2.0 : 2.4, 2.3, mr ? 3.8 : 5.4), b(0, 1.15, 0));
+			case "side" -> cam(b(mr ? 4.0 : 5.0, 1.6, 0.3), b(0, 1.15, mr ? -0.3 : 0.5));
+			default -> cam(b(mr ? 11 : 14, 4.5, park[1] * 0.5), b(park[0] * 0.5, 1.8, park[1] * 0.5));
+		}
+	}
