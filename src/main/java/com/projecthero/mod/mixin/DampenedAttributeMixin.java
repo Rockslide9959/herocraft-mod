@@ -37,7 +37,7 @@ public abstract class DampenedAttributeMixin implements DampenedAttribute {
 		return projecthero$dampened && !all.isEmpty() ? all.stream().filter(m -> !DampenedAttribute.isPower(m.id())).toList() : all;
 	}
 
-	@ModifyReturnValue(method = "getModifiers", at = @At("RETURN"))
+	@ModifyReturnValue(method = "getModifiers()Ljava/util/Set;", at = @At("RETURN"))
 	private Set<AttributeModifier> projecthero$sentWithoutPowers(Set<AttributeModifier> all) {
 		return projecthero$dampened && !all.isEmpty() ? all.stream().filter(m -> !DampenedAttribute.isPower(m.id())).collect(Collectors.toUnmodifiableSet()) : all;
 	}

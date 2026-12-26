@@ -77,6 +77,7 @@ values and version.
 | `projecthero_ares_colossus.json` | `space/ares/AresConfig` | 1 | 1 introduce (v0.17.7 space phase 3: the Ares Colossus -- `stats` (2000 health, armour 14 / 4 with the core open, arena radius, reset time), `attacks` (slam, shockwave, beam, stomp, Raider waves) and `phases` (66% / 33% thresholds, core multiplier, frenzy) are all balance; loaded by `AresPhase3.initialize`) | No. New in v0.17.7 and versioned from the start. |
 | `projecthero_eclipse_toad.json` | `space/eclipsetoad/EclipseToadConfig` | 1 | 1 introduce (v0.18.2 the Eclipse Toad: `stats` (2500 health, +35% per extra fighter, 66% / 33% phases, arena, reset time), `attacks` and `swallow` are all balance; loaded by `EclipseToads.initialize`) | No. New in v0.18.2 and versioned from the start. |
 | `projecthero_sandworm.json` | `space/mars/worm/SandwormConfig` | 1 | 1 introduce (v0.18.2 the Sandworm: `stats` (1800 health, +35% per extra fighter, 60% / 25% phases, arena), `attacks` and `noise` are all balance; loaded by `MarsWorm.initialize`) | No. New in v0.18.2 and versioned from the start. |
+| `projecthero_dampener.json` | `dampener/DampenerConfig` | 1 | 1 introduce (v0.18.11 Power Dampener and Power Cuffs: `machine`, `cuffs`, `arrests`, all balance; the server settings are game rules) | No. New in v0.18.11 and versioned from the start. |
 
 The audit compared the `public ... = <default>` lines in `git log -p` of each config class against its migration
 steps. The Oathbreaker has no config file: its numbers are code constants, so they can't go stale.

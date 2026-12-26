@@ -182,10 +182,6 @@
       "required": false
     },
     {
-      "id": "projecthero:mask_of_doom",
-      "required": false
-    },
-    {
       "id": "projecthero:ultimate_nullifier",
       "required": false
     },
@@ -223,6 +219,38 @@
     },
     {
       "id": "projecthero:ten_rings",
+      "required": false
+    },
+    {
+      "id": "projecthero:panther_habit",
+      "required": false
+    },
+    {
+      "id": "projecthero:red_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:black_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:blue_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:green_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:pink_energem",
+      "required": false
+    },
+    {
+      "id": "projecthero:hank_pym_ant_man_miniature",
+      "required": false
+    },
+    {
+      "id": "projecthero:scott_lang_ant_man_miniature",
       "required": false
     }
   ]

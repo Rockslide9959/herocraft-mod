@@ -150,6 +150,9 @@ public final class PowersOff {
 		HELD.put(p.getUUID(), held);
 		held.falling = !p.onGround() && !p.isInWater() && !p.isPassenger() && !(p.isCreative() && p.getAbilities().flying);
 		TrialsGuard.toBase(p); // every form ends through its own way out, stowed armour comes back
+		if (com.projecthero.mod.antman.AntMan.size(p) != com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL) {
+			com.projecthero.mod.antman.AntMan.setSize(p, com.projecthero.mod.antman.data.AntManState.SIZE_NORMAL);
+		}
 		DampenedTech.ground(p);
 		PowerSuppression.suppress(p, 5);
 		// the hidden effects a power keeps on its player
