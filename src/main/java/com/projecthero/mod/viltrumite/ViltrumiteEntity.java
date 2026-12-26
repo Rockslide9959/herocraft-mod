@@ -104,6 +104,8 @@ public class ViltrumiteEntity extends Monster {
 	 */
 	protected final BossThreat threat = new BossThreat(this).range(64).filter(ViltrumiteEntity::validTarget).holdWhile(() -> act != Act.NONE);
 	private int lastHurtTick = -1000;
+	/** v0.18.11: health each player has taken off it (what counts as having fought it, {@link ViltrumRewards}). */
+	protected final java.util.Map<UUID, Float> dealt = new java.util.HashMap<>();
 	/** Where it patrols when it has no one to fight (its outpost's core), and how far. */
 	protected BlockPos home;
 	protected int patrolRadius = 24;
@@ -1485,9 +1487,11 @@ public class ViltrumiteEntity extends Monster {
 		if (act == Act.STAGGER) {
 			amount *= STAGGER_DAMAGE;
 		}
+		float before = getHealth();
 		boolean hurt = super.hurt(source, amount);
 		if (hurt) {
 			lastHurtTick = tickCount;
+			credit(source.getEntity(), before - Math.max(0, getHealth()));
 			if (source.getEntity() instanceof LivingEntity attacker && validTarget(attacker)) {
 				threat.record(source, amount); // damage is threat; acquire() switches when someone clearly out-threatens the target
 				if (getTarget() == null) {
@@ -1496,6 +1500,32 @@ public class ViltrumiteEntity extends Monster {
 			}
 		}
 		return hurt;
+	}
+
+	/** v0.18.11: {@code who} took {@code health} off it. */
+	protected void credit(Entity who, float health) {
+		if (who instanceof Player p && health > 0) {
+			dealt.merge(p.getUUID(), health, Float::sum);
+		}
+	}
+
+	/** The players who dealt at least {@code share} of its max health. */
+	public java.util.Set<UUID> damagers(float share) {
+		java.util.Set<UUID> out = new java.util.LinkedHashSet<>();
+		dealt.forEach((u, d) -> {
+			if (d >= getMaxHealth() * share) {
+				out.add(u);
+			}
+		});
+		return out;
+	}
+
+	/** v0.18.11: an outpost keeps sending soldiers, but only the first ones carry Plating. */
+	@Override
+	protected void dropFromLootTable(DamageSource source, boolean byPlayer) {
+		if (!byPlayer || !(level() instanceof ServerLevel sl) || ViltrumRewards.crewDrops(sl, outpost)) {
+			super.dropFromLootTable(source, byPlayer);
+		}
 	}
 
 	public int lastHurtTick() {

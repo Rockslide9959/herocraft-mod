@@ -1,0 +1,323 @@
+package com.projecthero.mod.viltrumite;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.projecthero.mod.ProjectHeroMod;
+import com.projecthero.mod.space.viltrum.ViltrumItems;
+import com.projecthero.mod.viltrumite.gear.ViltrumGear;
+import com.projecthero.mod.viltrumite.gear.ViltrumiteSet;
+import com.projecthero.mod.viltrumite.gear.ViltrumiteWeaponItem;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
+
+/** v0.18.11: Viltrumite Plating gear (recipes, repair, set bonus, specials) and the invasion's rewards (everyone who fought, nobody else). */
+public class ViltrumGearGameTests implements FabricGameTest {
+
+	private static ServerPlayer player(GameTestHelper helper, Vec3 rel) {
+		ServerPlayer p = helper.makeMockServerPlayerInLevel();
+		p.getAbilities().instabuild = false; // creative inventories swallow what doesn't fit
+		p.getAbilities().invulnerable = true;
+		p.getInventory().clearContent();
+		p.setPos(helper.absoluteVec(rel));
+		return p;
+	}
+
+	private static int count(ServerPlayer p, Item i) {
+		return p.getInventory().countItem(i);
+	}
+
+	private static ItemStack craft(GameTestHelper helper, int w, String... rows) {
+		List<ItemStack> in = new java.util.ArrayList<>();
+		for (String r : rows) {
+			for (char c : r.toCharArray()) {
+				in.add(c == 'P' ? new ItemStack(ViltrumItems.VILTRUMITE_PLATING) : c == 'N' ? new ItemStack(Items.NETHERITE_INGOT)
+						: c == 'B' ? new ItemStack(Items.BLAZE_ROD) : ItemStack.EMPTY);
+			}
+		}
+		CraftingInput grid = CraftingInput.of(w, rows.length, in);
+		ServerLevel l = helper.getLevel();
+		return l.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, l).map(r -> r.value().assemble(grid, l.registryAccess()))
+				.orElse(ItemStack.EMPTY);
+	}
+
+	private static ViltrumiteBossEntity boss(GameTestHelper helper, ViltrumKind k) {
+		helper.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
+		ViltrumiteBossEntity b = ViltrumiteMod.boss(k).create(helper.getLevel());
+		b.moveTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)), 0, 0);
+		b.setNoAi(true);
+		b.setPersistenceRequired();
+		helper.getLevel().addFreshEntity(b);
+		return b;
+	}
+
+	private static void kill(GameTestHelper helper, LivingEntity e, ServerPlayer by) {
+		for (int i = 0; i < 60 && e.isAlive(); i++) {
+			e.invulnerableTime = 0;
+			e.setHealth(1);
+			e.hurt(helper.getLevel().damageSources().playerAttack(by), 1000);
+		}
+		helper.assertTrue(!e.isAlive(), e.getType().toShortString() + " should be dead");
+	}
+
+	// ---------------------------------------------------------------- crafting
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void platingCraftsTheWholeSetAndThreeWeapons(GameTestHelper helper) {
+		helper.assertTrue(craft(helper, 3, "PPP", "PNP").is(ViltrumGear.HELMET), "helmet");
+		helper.assertTrue(craft(helper, 3, "PNP", "PPP", "PPP").is(ViltrumGear.CHESTPLATE), "chestplate");
+		helper.assertTrue(craft(helper, 3, "PPP", "PNP", "P P").is(ViltrumGear.LEGGINGS), "leggings");
+		helper.assertTrue(craft(helper, 3, "PPP", "PNP", " PP").is(ViltrumGear.GAUNTLET), "gauntlet");
+		helper.assertTrue(craft(helper, 3, "PNP", "P P").is(ViltrumGear.BOOTS), "boots");
+		helper.assertTrue(craft(helper, 3, " PP", "PPP", "NP ").is(ViltrumGear.WAR_BLADE), "war blade");
+		helper.assertTrue(craft(helper, 3, " PP", "PNP", "B  ").is(ViltrumGear.SPEAR), "spear");
+		// no two recipes may share a pattern: every craftable item must come out of its own
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (Item i : List.of(ViltrumGear.HELMET, ViltrumGear.CHESTPLATE, ViltrumGear.LEGGINGS, ViltrumGear.BOOTS, ViltrumGear.WAR_BLADE, ViltrumGear.GAUNTLET,
+				ViltrumGear.SPEAR)) {
+			var r = helper.getLevel().getServer().getRecipeManager().byKey(BuiltInRegistries.ITEM.getKey(i)).orElse(null);
+			helper.assertTrue(r != null && r.value().getResultItem(helper.getLevel().registryAccess()).is(i), "a recipe for " + i);
+			StringBuilder b = new StringBuilder();
+			var shaped = (net.minecraft.world.item.crafting.ShapedRecipe) r.value();
+			b.append(shaped.getWidth()).append('x').append(shaped.getHeight());
+			shaped.getIngredients().forEach(g -> b.append(g.isEmpty() ? '_' : BuiltInRegistries.ITEM.getKey(g.getItems()[0].getItem()).getPath().charAt(0)));
+			helper.assertTrue(seen.add(b.toString()), i + " shares its pattern with another recipe");
+			helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(ProjectHeroMod.id("recipes/" + BuiltInRegistries.ITEM.getKey(i).getPath())) != null,
+					"the recipe book learns " + i);
+		}
+		for (Item won : List.of(ViltrumGear.REGENT_CUIRASS, ViltrumGear.BRAID_BLADE, ViltrumGear.CONQUESTS_GAUNTLET)) {
+			helper.assertTrue(helper.getLevel().getServer().getRecipeManager().getRecipes().stream()
+					.noneMatch(r -> r.value().getResultItem(helper.getLevel().registryAccess()).is(won)), won + " is only won");
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everythingIsRepairedWithPlatingAndBeatsNetherite(GameTestHelper helper) {
+		ItemStack plate = new ItemStack(ViltrumItems.VILTRUMITE_PLATING);
+		List<Item> all = new java.util.ArrayList<>(ViltrumGear.armour());
+		all.addAll(ViltrumGear.weapons());
+		for (Item i : all) {
+			ItemStack s = new ItemStack(i);
+			helper.assertTrue(i.isValidRepairItem(s, plate) && !i.isValidRepairItem(s, new ItemStack(Items.IRON_INGOT)), i + " is repaired with Plating");
+			helper.assertTrue(s.isDamageableItem() && s.isEnchantable(), i + " wears and takes enchantments");
+		}
+		helper.assertTrue(new ItemStack(ViltrumGear.CHESTPLATE).getMaxDamage() > new ItemStack(Items.NETHERITE_CHESTPLATE).getMaxDamage(), "lasts longer than netherite");
+		helper.assertTrue(ViltrumGear.MATERIAL.value().toughness() > 3f && ViltrumGear.MATERIAL.value().toughness() < 4f, "between netherite and Celestial");
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- set bonus
+
+	private static void dress(ServerPlayer p, Item chest) {
+		p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ViltrumGear.HELMET));
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chest));
+		p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ViltrumGear.LEGGINGS));
+		p.setItemSlot(EquipmentSlot.FEET, new ItemStack(ViltrumGear.BOOTS));
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void theFullSetHealsOnlyWhenCalm(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(4.5, 2, 4.5));
+		helper.assertTrue(ViltrumiteSet.healing(p) == 0, "nothing without the set");
+		dress(p, ViltrumGear.CHESTPLATE);
+		helper.assertTrue(ViltrumiteSet.healing(p) == ViltrumiteSet.HEAL, "the set heals");
+		p.setHealth(10);
+		helper.assertTrue(ViltrumiteSet.pulse(p) == ViltrumiteSet.HEAL && p.getHealth() == 10 + ViltrumiteSet.HEAL, "by " + ViltrumiteSet.HEAL);
+		ViltrumiteSet.hurt(p);
+		helper.assertTrue(ViltrumiteSet.healing(p) == 0, "not right after a hit");
+		ServerPlayer q = player(helper, new Vec3(2.5, 2, 2.5));
+		dress(q, ViltrumGear.REGENT_CUIRASS);
+		helper.assertTrue(ViltrumiteSet.healing(q) == ViltrumiteSet.HEAL * 2, "the Regent's Cuirass counts as the chestplate and doubles it");
+		q.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+		helper.assertTrue(ViltrumiteSet.healing(q) == 0, "three pieces do nothing");
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- specials
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everySpecialHitsInFrontAndSparesPets(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ServerPlayer p = player(helper, new Vec3(4.5, 2, 2.0));
+		p.setYRot(0);
+		p.setYHeadRot(0);
+		p.setXRot(10);
+		for (Item i : ViltrumGear.weapons()) {
+			Husk front = EntityType.HUSK.create(l), behind = EntityType.HUSK.create(l);
+			front.moveTo(helper.absoluteVec(new Vec3(4.5, 2, 4.4)), 0, 0);
+			behind.moveTo(helper.absoluteVec(new Vec3(4.5, 2, 1.1)), 0, 0);
+			net.minecraft.world.entity.animal.Wolf wolf = EntityType.WOLF.create(l);
+			wolf.moveTo(helper.absoluteVec(new Vec3(5.3, 2, 4.0)), 0, 0);
+			wolf.setTame(true, true);
+			wolf.setOwnerUUID(p.getUUID());
+			for (var e : List.of(front, behind, wolf)) {
+				e.setNoAi(true);
+				l.addFreshEntity(e);
+			}
+			front.setHealth(front.getMaxHealth());
+			float wolfWas = wolf.getHealth();
+			p.setPos(helper.absoluteVec(new Vec3(4.5, 2, 2.0)));
+			List<LivingEntity> hit = ((ViltrumiteWeaponItem) i).strike(p, 1f);
+			helper.assertTrue(hit.contains(front) && front.getHealth() < front.getMaxHealth(), i + " hits what is in front, got " + hit);
+			helper.assertTrue(!hit.contains(behind), i + " leaves what is behind alone");
+			helper.assertTrue(!hit.contains(wolf) && wolf.getHealth() == wolfWas, i + " spares your own wolf");
+			front.discard();
+			behind.discard();
+			wolf.discard();
+		}
+		helper.succeed();
+	}
+
+	// ---------------------------------------------------------------- rewards
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void everyoneWhoFoughtABossGetsTheirOwnShare(GameTestHelper helper) {
+		ServerPlayer killer = player(helper, new Vec3(2.5, 2, 2.5)), helped = player(helper, new Vec3(6.5, 2, 2.5)), poked = player(helper, new Vec3(2.5, 2, 6.5)),
+				watched = player(helper, new Vec3(6.5, 2, 6.5));
+		ViltrumiteBossEntity b = boss(helper, ViltrumKind.CONQUEST);
+		b.credit(killer, b.getMaxHealth() * 0.4f);
+		b.credit(helped, b.getMaxHealth() * 0.05f);
+		b.credit(poked, b.getMaxHealth() * 0.005f);
+		kill(helper, b, killer);
+		for (ServerPlayer p : List.of(killer, helped)) {
+			helper.assertTrue(count(p, ViltrumGear.CONQUESTS_GAUNTLET) == 1, "his gauntlet for each fighter");
+			helper.assertTrue(count(p, ViltrumGear.TROPHIES.get(ViltrumKind.CONQUEST).asItem()) == 1, "his trophy for each fighter");
+			helper.assertTrue(count(p, ViltrumItems.COORDINATE_FRAGMENT) == 1, "a fragment for each fighter");
+			helper.assertTrue(count(p, ViltrumItems.VILTRUMITE_PLATING) >= 9, "a full share of Plating, got " + count(p, ViltrumItems.VILTRUMITE_PLATING));
+		}
+		for (ServerPlayer p : List.of(poked, watched)) {
+			helper.assertTrue(p.getInventory().isEmpty(), "nothing for someone who didn't really fight");
+		}
+		helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, b.getBoundingBox().inflate(6), e -> e.getItem().is(ViltrumItems.VILTRUMITE_PLATING)).isEmpty(),
+				"and nothing lies on the ground");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void spoilsWaitForTheDeadAndSurviveASave(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ServerPlayer p = player(helper, new Vec3(4.5, 2, 4.5));
+		p.setHealth(0);
+		ViltrumRewards.give(l.getServer(), p.getUUID(), List.of(new ItemStack(ViltrumItems.VILTRUMITE_PLATING, 7)), null);
+		ViltrumState st = ViltrumState.get(l);
+		helper.assertTrue(p.getInventory().isEmpty() && st.pending.containsKey(p.getUUID()), "kept while dead");
+		ViltrumState back = ViltrumState.load(st.save(new net.minecraft.nbt.CompoundTag(), l.registryAccess()), l.registryAccess());
+		List<ItemStack> saved = back.pending.get(p.getUUID());
+		helper.assertTrue(saved != null && saved.size() == 1 && saved.get(0).getCount() == 7, "and saved with the world");
+		p.setHealth(20);
+		ViltrumRewards.deliver(l.getServer(), p.getUUID());
+		helper.assertTrue(count(p, ViltrumItems.VILTRUMITE_PLATING) == 7 && !st.pending.containsKey(p.getUUID()), "handed over once alive");
+		// full inventory: at their feet, and only theirs
+		for (int i = 0; i < 36; i++) {
+			p.getInventory().setItem(i, new ItemStack(Items.STONE, 64));
+		}
+		ViltrumRewards.give(l.getServer(), p.getUUID(), List.of(new ItemStack(ViltrumGear.WAR_BLADE)), null);
+		List<ItemEntity> feet = l.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(3), e -> e.getItem().is(ViltrumGear.WAR_BLADE));
+		helper.assertTrue(feet.size() == 1, "a full inventory drops it at their feet, got " + feet.size());
+		feet.forEach(ItemEntity::discard);
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void anOutpostPaysItsHelpersAndItsSoldiersRunOut(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		ViltrumState st = ViltrumState.get(l);
+		ServerPlayer a = player(helper, new Vec3(2.5, 2, 2.5)), b = player(helper, new Vec3(6.5, 2, 2.5)), c = player(helper, new Vec3(2.5, 2, 6.5));
+		ViltrumState.Outpost o = new ViltrumState.Outpost();
+		o.id = UUID.randomUUID();
+		o.core = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+		st.outposts.add(o);
+		try {
+			int gave = 0;
+			for (int i = 0; i < ViltrumRewards.CREW_WITH_LOOT + 10; i++) {
+				gave += ViltrumRewards.crewDrops(l, o.id) ? 1 : 0;
+			}
+			helper.assertTrue(gave == ViltrumRewards.CREW_WITH_LOOT, "only the first " + ViltrumRewards.CREW_WITH_LOOT + " soldiers carry Plating, got " + gave);
+			helper.assertTrue(ViltrumRewards.crewDrops(l, null), "a Viltrumite without an outpost always does");
+			ViltrumRewards.helped(l, o.id, List.of(a.getUUID(), b.getUUID()));
+			ViltrumRewards.cache(l, o);
+		} finally {
+			st.outposts.remove(o);
+		}
+		helper.assertTrue(count(a, ViltrumItems.VILTRUMITE_PLATING) >= 3 && count(b, ViltrumItems.VILTRUMITE_PLATING) >= 3, "a cache for each helper");
+		helper.assertTrue(c.getInventory().isEmpty(), "none for a bystander");
+		ViltrumRewards.cache(l, o);
+		helper.assertTrue(o.helpers.isEmpty(), "and it pays once");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void thraggIsTheBestAndHisArenaPaysThePrizesOnce(GameTestHelper helper) {
+		ServerPlayer p = player(helper, new Vec3(2.5, 2, 2.5));
+		int before = 0;
+		for (int round = 0; round < 2; round++) {
+			ViltrumiteBossEntity t = boss(helper, ViltrumKind.THRAGG);
+			t.setArena(t.blockPosition());
+			t.credit(p, t.getMaxHealth());
+			t.dropFromLootTable(helper.getLevel().damageSources().playerAttack(p), true);
+			t.discard();
+			helper.assertTrue(count(p, ViltrumGear.REGENT_CUIRASS) == 1 && count(p, ViltrumGear.TROPHIES.get(ViltrumKind.THRAGG).asItem()) == 1,
+					"cuirass and trophy once, round " + round);
+			helper.assertTrue(count(p, ViltrumItems.VILTRUMITE_PLATING) - before >= 18, "Plating every time");
+			before = count(p, ViltrumItems.VILTRUMITE_PLATING);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void laterBossesPayMoreAndEveryTableWorks(GameTestHelper helper) {
+		ServerLevel l = helper.getLevel();
+		float last = 0;
+		for (ViltrumKind k : List.of(ViltrumKind.SCOUT, ViltrumKind.KREGG, ViltrumKind.THULA, ViltrumKind.CONQUEST, ViltrumKind.THRAGG)) {
+			ViltrumiteBossEntity b = boss(helper, k);
+			LootTable table = l.getServer().reloadableRegistries().getLootTable(b.getLootTable());
+			float plates = 0;
+			for (int i = 0; i < 60; i++) {
+				for (ItemStack s : table.getRandomItems(new LootParams.Builder(l).withParameter(LootContextParams.THIS_ENTITY, b)
+						.withParameter(LootContextParams.ORIGIN, b.position()).withParameter(LootContextParams.DAMAGE_SOURCE, l.damageSources().generic())
+						.create(LootContextParamSets.ENTITY))) {
+					plates += s.is(ViltrumItems.VILTRUMITE_PLATING) ? s.getCount() / 60f : 0;
+				}
+			}
+			helper.assertTrue(plates > last, k + " gives more Plating than the one before: " + plates + " vs " + last);
+			last = plates;
+			b.discard();
+		}
+		for (String id : List.of("chests/viltrumite_cache", "chests/viltrumite_cache_fortified")) {
+			LootTable t = l.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ProjectHeroMod.id(id)));
+			helper.assertTrue(t != LootTable.EMPTY, id + " exists");
+		}
+		for (Block b : ViltrumGear.TROPHIES.values()) {
+			helper.assertTrue(l.getServer().reloadableRegistries().getLootTable(b.getLootTable()) != LootTable.EMPTY, b + " drops itself");
+		}
+		for (String a : List.of("viltrum_scout", "viltrum_outpost", "viltrum_named", "viltrum_thragg", "viltrum_armour")) {
+			helper.assertTrue(l.getServer().getAdvancements().get(ProjectHeroMod.id(a)) != null, "advancement " + a);
+		}
+		helper.succeed();
+	}
+}
