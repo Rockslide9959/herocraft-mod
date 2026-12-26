@@ -187,7 +187,7 @@ public class PowerlessArmourGameTests implements FabricGameTest {
 				wear(p, set);
 				p.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(17);
 				h.assertTrue(PowerlessArmour.tick(p) == 4, "all four come off");
-				List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4), e -> !e.getItem().is(Items.COBBLESTONE));
+				List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4), e -> java.util.Arrays.stream(set).anyMatch(e.getItem()::is)); // a grant may drop things of its own
 				h.assertTrue(drops.size() == 4 - free, "creative " + creative + ", " + free + " free: " + drops.size() + " dropped");
 				for (Item i : set) {
 					int n = count(p, i) + (int) drops.stream().filter(e -> e.getItem().is(i)).count();
