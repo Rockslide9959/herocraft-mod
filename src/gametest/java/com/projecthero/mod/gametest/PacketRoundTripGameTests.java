@@ -64,6 +64,12 @@ import net.minecraft.world.phys.Vec3;
  * ordinary, negative and very full, and must use up exactly its own bytes. New ones are found by themselves.
  */
 public class PacketRoundTripGameTests implements FabricGameTest {
+	/** Payloads whose arrays always have one length (one place for each part of the suit). */
+	private static final Map<String, Integer> FIXED_ARRAYS = Map.of("suit_flight", 3 * com.projecthero.mod.ironman.suit.MicroRepeaterSchedule.COUNT);
+	private static int fixedArrays;
+	/** How long a very full list is. Synced attachments travel as NBT, which the game itself reads up to 2 MB: 5000 big entries never fit. */
+	private static int most = Fill.FULL.size;
+
 	/** How a value is filled in. */
 	private enum Fill {
 		EMPTY(0), SMALL(2), NEGATIVE(1), FULL(5000);
@@ -141,7 +147,7 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 		Class<?> c = raw(type);
 		boolean empty = fill == Fill.EMPTY, negative = fill == Fill.NEGATIVE, full = fill == Fill.FULL;
 		// a full list holds small things
-		int size = depth > 2 ? Math.min(2, fill.size) : fill.size;
+		int size = depth > 2 ? Math.min(2, fill.size) : Math.min(most, fill.size);
 		Fill inner = full ? Fill.SMALL : fill;
 		if (c == int.class || c == Integer.class) {
 			return empty ? 0 : negative ? -1 : full ? Integer.MAX_VALUE : 3;
@@ -191,8 +197,9 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 			Object[] all = c.getEnumConstants();
 			return all[empty ? 0 : all.length - 1];
 		} else if (c.isArray()) {
-			Object a = Array.newInstance(c.getComponentType(), size);
-			for (int i = 0; i < size; i++) {
+			int length = fixedArrays > 0 ? fixedArrays : size;
+			Object a = Array.newInstance(c.getComponentType(), length);
+			for (int i = 0; i < length; i++) {
 				Array.set(a, i, value(c.getComponentType(), inner, depth + 1));
 			}
 			return a;
@@ -307,7 +314,8 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 			try {
 				codec.encode(buf, value);
 			} catch (RuntimeException e) {
-				return fill == Fill.SMALL || fill == Fill.EMPTY ? fill + ": cannot be written: " + e : null;
+				// (vanilla's own item codec has no empty stack; what uses it never sends one)
+				return fill == Fill.SMALL || fill == Fill.EMPTY && !String.valueOf(e.getMessage()).contains("Empty ItemStack not allowed") ? fill + ": cannot be written: " + e : null;
 			}
 			int written = buf.readableBytes();
 			try {
@@ -353,6 +361,7 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 			}
 			int built = 0;
 			String why = "";
+			fixedArrays = FIXED_ARRAYS.getOrDefault(e.getKey().getPath(), 0);
 			for (Fill fill : Fill.values()) {
 				try {
 					Object v = c.isRecord() ? record(c, fill, 0) : state(c, fill, 0);
@@ -369,6 +378,7 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 				wrong.add(e.getKey() + ": never tested, " + why);
 			}
 		}
+		fixedArrays = 0;
 		report(helper, "payloads", wrong, all.size(), 250);
 	}
 
@@ -386,6 +396,7 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 				}
 			}
 		}
+		most = 1000;
 		List<String> wrong = new ArrayList<>();
 		int checked = 0;
 		for (ResourceLocation id : new TreeSet<>(AttachmentRegistryImpl.getSyncableAttachments())) {
@@ -420,6 +431,7 @@ public class PacketRoundTripGameTests implements FabricGameTest {
 				wrong.add(id + ": never tested, " + why);
 			}
 		}
+		most = Fill.FULL.size;
 		report(helper, "synced attachments", wrong, checked, 150);
 	}
 

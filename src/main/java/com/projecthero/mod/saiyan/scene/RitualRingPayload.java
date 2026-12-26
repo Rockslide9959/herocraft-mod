@@ -17,8 +17,9 @@ public record RitualRingPayload(BlockPos beacon, int ticks, int[] helpers) imple
 	public static final StreamCodec<RegistryFriendlyByteBuf, RitualRingPayload> CODEC = StreamCodec.of((buf, p) -> {
 		buf.writeBlockPos(p.beacon);
 		buf.writeVarInt(p.ticks);
-		buf.writeVarInt(p.helpers.length);
-		for (int id : p.helpers) {
+		int count = Math.min(p.helpers.length, 64); // no more than is read back
+		buf.writeVarInt(count);
+		for (int id : java.util.Arrays.copyOf(p.helpers, count)) {
 			buf.writeVarInt(id);
 		}
 	}, buf -> {

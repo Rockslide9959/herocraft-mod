@@ -31,8 +31,9 @@ public record TimeStopPayload(int casterId, String dimension, long end, double r
 		buf.writeDouble(p.x);
 		buf.writeDouble(p.y);
 		buf.writeDouble(p.z);
-		buf.writeVarInt(p.mobile.size());
-		for (int m : p.mobile) {
+		int count = Math.min(p.mobile.size(), 4096); // no more than is read back
+		buf.writeVarInt(count);
+		for (int m : p.mobile.stream().limit(count).toList()) {
 			buf.writeVarInt(m);
 		}
 	}, buf -> {

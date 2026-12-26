@@ -50,8 +50,9 @@ public final class ViltrumNet {
 			b.writeVarInt(p.stage);
 			b.writeFloat(p.day);
 			b.writeFloat(p.pressure);
-			b.writeVarInt(p.zones.size());
-			for (Zone z : p.zones) {
+			int count = Math.min(p.zones.size(), 64); // no more than is read back
+			b.writeVarInt(count);
+			for (Zone z : p.zones.stream().limit(count).toList()) {
 				b.writeVarInt(z.x);
 				b.writeVarInt(z.y);
 				b.writeVarInt(z.z);

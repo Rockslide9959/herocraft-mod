@@ -21,8 +21,9 @@ public record PotaraSyncPayload(List<Entry> fusions) implements CustomPacketPayl
 			new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ProjectHeroMod.MOD_ID, "potara_sync"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, PotaraSyncPayload> CODEC = StreamCodec.of((buf, p) -> {
-		buf.writeVarInt(p.fusions.size());
-		for (Entry e : p.fusions) {
+		int count = Math.min(p.fusions.size(), 256); // no more than is read back
+		buf.writeVarInt(count);
+		for (Entry e : p.fusions.stream().limit(count).toList()) {
 			buf.writeUUID(e.controller);
 			buf.writeUUID(e.partner);
 			buf.writeUtf(e.name, 64);

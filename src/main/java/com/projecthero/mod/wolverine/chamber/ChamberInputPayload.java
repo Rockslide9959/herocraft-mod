@@ -17,7 +17,7 @@ public record ChamberInputPayload(boolean begin, BlockPos pos, int ms, int[] pre
 		buf.writeBoolean(p.begin);
 		buf.writeBlockPos(p.pos);
 		buf.writeInt(p.ms);
-		buf.writeVarIntArray(p.presses);
+		buf.writeVarIntArray(p.presses.length <= 256 ? p.presses : java.util.Arrays.copyOf(p.presses, 256)); // no more than is read back
 	}, buf -> new ChamberInputPayload(buf.readBoolean(), buf.readBlockPos(), buf.readInt(), buf.readVarIntArray(256)));
 
 	@Override

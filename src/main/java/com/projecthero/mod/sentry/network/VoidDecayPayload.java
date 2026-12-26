@@ -19,8 +19,9 @@ public record VoidDecayPayload(int ticks, long[] positions) implements CustomPac
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, VoidDecayPayload> CODEC = StreamCodec.of((buf, p) -> {
 		buf.writeVarInt(p.ticks);
-		buf.writeVarInt(p.positions.length);
-		for (long l : p.positions) {
+		int count = Math.min(p.positions.length, MAX_BATCH); // no more than is read back
+		buf.writeVarInt(count);
+		for (long l : java.util.Arrays.copyOf(p.positions, count)) {
 			buf.writeLong(l);
 		}
 	}, buf -> {
