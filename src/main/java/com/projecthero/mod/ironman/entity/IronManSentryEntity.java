@@ -3189,6 +3189,17 @@ public class IronManSentryEntity extends Entity {
 		setYHeadRot(yaw);
 	}
 
+	/** Whole and in the air already: off it goes, with nothing to close and no coming down first. */
+	void homeFromTheAir() {
+		lendDone();
+		if (lendStage == LEND_BACK && phase == PHASE_LEND) {
+			phaseTicks = SentryPlates.CLOSE_TICKS + 2;
+			flying = true;
+			setNoGravity(true);
+			setDeltaMovement(Vec3.ZERO);
+		}
+	}
+
 	void landed() {
 		flying = false;
 		setDeltaMovement(Vec3.ZERO);

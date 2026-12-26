@@ -271,7 +271,7 @@ final class SentryPet {
 		if (c == (int) PetAbove.LANDED) {
 			IronManSuitUpSounds.playOn(pet, 0.5, 0, IronManSuitUpSounds.LOCK_HEAVY, 0.7f, 1.0f);
 			IronManSounds.play(suit, IronManSounds.POD_LAND, 0.35f, 1.5f);
-			level.sendParticles(ParticleTypes.CLOUD, pet.getX(), pet.getY() + 0.1, pet.getZ(), 8, 0.35, 0.02, 0.35, 0.03);
+			level.sendParticles(ParticleTypes.CLOUD, pet.getX(), pet.getY() + 0.1, pet.getZ(), pet.getBbWidth() > 1f ? 10 : 4, pet.getBbWidth() * 0.6, 0.02, pet.getBbWidth() * 0.6, 0.03);
 		}
 		if (c > PetAbove.LANDED && c < PetAbove.FACE && c % 3 == 0) { // panel after panel turns over and shuts
 			boolean shut = c > 55;
@@ -309,7 +309,7 @@ final class SentryPet {
 			IronManSuitUpSounds.playOn(suit, 0.5, 0, IronManSuitUpSounds.THRUSTER, 0.6f, 1.2f);
 		}
 		if (c <= 0f) {
-			suit.lendDone(); // whole, in the air where it began: from here it flies as ever
+			suit.homeFromTheAir(); // whole, where it began
 		}
 	}
 

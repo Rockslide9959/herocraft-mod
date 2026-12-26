@@ -42,8 +42,7 @@ import software.bernie.geckolib.cache.object.GeoQuad;
  * every quad of it cut into the rig's panels and their strips, so it wears its own texture, damage and lights, and the animal's plates on the back of them.
  */
 final class PetAboveClient {
-	private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-	private static final int DARK = 0xFF23272C;
+	private static final int DARK = 0xFF50565E;
 	private static final float PX = 1f / 16f;
 
 	/** One suit over one animal. */
@@ -160,7 +159,7 @@ final class PetAboveClient {
 		}
 		if (w.skins.isEmpty()) {
 			for (PetAboveRig.Tile q : w.rig.tiles) {
-				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize));
+				w.skins.add(q.under ? new Skin(List.of(), List.of()) : skin(q.dog, texSize, q.face));
 			}
 		}
 	}
@@ -314,17 +313,19 @@ final class PetAboveClient {
 				if (faces.isEmpty()) {
 					continue;
 				}
-				boolean wall = true;
+				boolean[] wide = new boolean[3];
 				float best = -9f;
-				int side = 0;
+				int side = -1;
 				for (int a = 0; a < 3; a++) {
 					float half = (h[a + 3] - h[a]) / 2, off = ((b[a] + b[a + 3]) - (h[a] + h[a + 3])) / 2 / half;
-					wall &= b[a + 3] - b[a] > half * 1.3f;
-					if (Math.abs(off) > best) {
+					wide[a] = b[a + 3] - b[a] > half * 1.3f;
+					if (Math.abs(off) > best && panel(w, s, off < 0f ? a : a + 3)) {
 						best = Math.abs(off);
 						side = off < 0f ? a : a + 3;
 					}
 				}
+				// round the whole block, or (a band round a limb) round it one way
+				boolean wall = wide[0] && wide[2] && (wide[1] || b[4] - b[1] > 1.2f || !panel(w, s, b[1] + b[4] < h[1] + h[4] ? 1 : 4));
 				for (int i = 0; i < faces.size(); i++) {
 					Vector3f n = normals.get(i);
 					int f = side;
@@ -332,11 +333,24 @@ final class PetAboveClient {
 						int a = Math.abs(n.x) > 0.7f ? 0 : Math.abs(n.y) > 0.7f ? 1 : 2;
 						f = n.get(a) < 0f ? a : a + 3;
 					}
+					if (f < 0) {
+						continue;
+					}
 					deal(w, s, h, f, faces.get(i), n, out);
 				}
 			}
 		}
 		return out;
+	}
+
+	/** Is there a panel on that side of the block? */
+	private static boolean panel(Show w, PetAboveRig.Seg s, int side) {
+		for (PetAboveRig.Tile q : w.rig.tiles) {
+			if (q.seg == s && (side < 3 ? q.n.get(side) < -0.5f : q.n.get(side - 3) > 0.5f)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** One face onto the panels on side {@code f} (0..2 low x y z, 3..5 high) of block {@code s}. */
@@ -395,7 +409,7 @@ final class PetAboveClient {
 		return out;
 	}
 
-	private static Skin skin(PetAboveRig.Group g, int tex) {
+	private static Skin skin(PetAboveRig.Group g, int tex, boolean face) {
 		List<Face> outside = new ArrayList<>(), inside = new ArrayList<>();
 		for (PetAboveRig.Piece piece : g.pieces) {
 			IronManBoxes.Box b = piece.plate().box();
@@ -407,6 +421,10 @@ final class PetAboveClient {
 				}
 			}
 			inside.addAll(faces(in, b, tex));
+		}
+		if (face) { // some have holes for the eyes, which are the helmet's: no back behind them
+			outside.removeIf(f -> f.n().z > 0.5f);
+			inside.removeIf(f -> f.n().z > 0.5f);
 		}
 		return new Skin(outside, inside);
 	}
@@ -495,11 +513,11 @@ final class PetAboveClient {
 			return;
 		}
 		for (int pass = 0; pass < (s.powered() ? 3 : 2); pass++) {
-			VertexConsumer vc = buffers.getBuffer(pass == 2 ? RenderType.eyes(w.texture[1]) : RenderType.entityCutoutNoCull(pass == 0 ? w.texture[0] : WHITE));
+			VertexConsumer vc = buffers.getBuffer(pass == 2 ? RenderType.eyes(w.texture[1]) : RenderType.entityCutoutNoCull(w.texture[0]));
 			for (int i = 0; i < w.rig.now.length; i++) {
 				PetAboveRig.Tile q = w.rig.tiles.get(i);
 				PetAboveRig.Now o = w.rig.now[i];
-				float bright = q.face ? PetAbove.eyes(w.clock) : PetAboveRig.smooth((o.way - 0.6f) / 0.4f);
+				float bright = q.face || q.name.startsWith("HELMET") ? PetAbove.eyes(w.clock) : PetAboveRig.smooth((o.way - 0.6f) / 0.4f);
 				if (q.under || pass == 1 && o.way >= 1f || pass == 2 && bright <= 0.02f) {
 					continue;
 				}

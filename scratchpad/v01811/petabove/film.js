@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const FF = 'C:/Users/ethan/AppData/Local/Medal/recorder-2643.3040.1/ffmpeg7.exe', [out, slowly, ...dirs] = process.argv.slice(2), T = path.resolve(out) + '_tmp', COLS = 9;
 fs.mkdirSync(T, { recursive: true }); fs.copyFileSync('C:/Windows/Fonts/segoeuib.ttf', T + '/f.ttf');
-const MARK = { mark_vii: 'Mark VII', mark_11: 'Mark XI', mark_12: 'Mark XII', mark_14: 'Mark XIV', mark_15: 'Mark XV', mark_9: 'Mark IX', mark_6: 'Mark VI', mark_2: 'Mark II' };
+const MARK = { mark_2: 'Mark VI', mark_6: 'Mark VII', mark_vii: 'Mark VIII', mark_9: 'Mark IX', mark_11: 'Mark XI', mark_12: 'Mark XII', mark_14: 'Mark XIII', mark_15: 'Mark XIV' };
 const NOTE = { ride: 'with a rider', sit: 'sitting', low: 'under a low roof', back: 'called back half way', gone: 'the animal goes half way' };
 const run = a => new Promise((r, j) => cp.execFile(FF, ['-nostdin', '-y', '-v', 'error', ...a], { cwd: T, maxBuffer: 1e8 }, (e, o, s) => e ? j(new Error(s || e)) : r()));
 (async () => {
