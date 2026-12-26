@@ -15,6 +15,9 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -97,6 +100,8 @@ public final class CityRepair {
 	private static final int MAX_SCAFFOLD = 40;
 	/** A builder getting no nearer to its work spot for this long clambers over to it. */
 	private static final int NO_PROGRESS_TICKS = 100;
+	/** How long a stuck builder waves for help, and how long the one who comes says so. */
+	private static final int STUCK_MARK_TICKS = 60, TAKE_OVER_MARK_TICKS = 50;
 	/** Buildings: this many layers are open at once, so a builder needn't run round the house for every row. */
 	private static final int OPEN_LAYERS = 2;
 	/** Searches for a work spot in one tick, all builders together (one costs up to half a millisecond). */
@@ -107,6 +112,8 @@ public final class CityRepair {
 	private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<List<Job>>> JOBS = new ConcurrentHashMap<>();
 	/** Relieved builders, resting until this game time. */
 	private static final Map<UUID, Long> RESTING = new ConcurrentHashMap<>();
+	/** Builders called in by a stuck teammate this tick. */
+	private static final List<Job> JOINING = new ArrayList<>();
 	private static int searches;
 
 	private CityRepair() {
@@ -115,7 +122,7 @@ public final class CityRepair {
 	// ---------------------------------------------------------------- the job
 
 	enum Phase {
-		WALK, BUILD, CLIMB, DESCEND
+		WALK, BUILD, CLIMB, DESCEND, STUCK
 	}
 
 	/** One builder at work in one area (or a self-repair run when {@code worker} is null). */
@@ -141,6 +148,10 @@ public final class CityRepair {
 		int noProgress;
 		boolean resume;
 		int scaffoldsPlaced;
+		/** The spot it took over from a stuck teammate (it isn't handed on again). */
+		BlockPos tookOver;
+		/** Stuck, and a teammate has its spot: it goes back to the street. */
+		boolean relieved;
 
 		Job(long cityId, UUID worker, long chunk) {
 			this.cityId = cityId;
@@ -210,6 +221,10 @@ public final class CityRepair {
 				for (List<Job> jobs : cities.values()) {
 					jobs.removeIf(job -> !tickJob(level, job));
 				}
+				for (Job j : JOINING) {
+					cities.computeIfAbsent(j.cityId, k -> new ArrayList<>()).add(j);
+				}
+				JOINING.clear();
 				cities.values().removeIf(List::isEmpty);
 			}
 			if (server.getTickCount() % 20 == 0) {
@@ -395,7 +410,9 @@ public final class CityRepair {
 	}
 
 	private static void start(ServerLevel level, List<Job> jobs, Job job, Villager worker) {
-		jobs.add(job);
+		if (jobs != null) {
+			jobs.add(job);
+		}
 		if (worker != null) {
 			if (worker.isSleeping()) {
 				worker.stopSleeping();
@@ -578,6 +595,9 @@ public final class CityRepair {
 		if (v != null && job.phase == Phase.DESCEND) {
 			return descend(level, job, data, v);
 		}
+		if (v != null && job.phase == Phase.STUCK) {
+			return waitForHelp(level, job, rec, v, now);
+		}
 		if (v != null && job.phaseTicks % 20 == 0) {
 			boolean night = cfg.workHoursOnly && !isWorkHours(level) && rec.pendingBlocks() < cfg.roundTheClockBlocks;
 			boolean danger = (area == null || now - area.lastDamage <= DANGER_PATIENCE) && danger(level, v.blockPosition());
@@ -591,6 +611,13 @@ public final class CityRepair {
 		if (job.idle > STUCK_TICKS && v != null) {
 			area.stuck++;
 			RESTING.put(job.worker, now + 600);
+			if (job.scaffold.isEmpty()) {
+				callForHelp(level, job, v);
+				job.relieved = true;
+				return true;
+			}
+			mark(v, CityBuilderMarkPayload.STUCK, STUCK_MARK_TICKS);
+			handOver(level, job, v);
 			return stop(job);
 		}
 		if (job.cooldown > 0 && --job.cooldown > 0) {
@@ -639,6 +666,8 @@ public final class CityRepair {
 					did |= build(level, city, data, rec, area, job, v, now);
 					job.target = area.size() == 0 || area.count(kind) == 0 ? null : pick(level, job, rec, area, v, now);
 				}
+				// the next block of the street or the house in its arms (earth goes in by the shovel)
+				carry(v, job.target == null || kind == CityLayout.Kind.GROUND ? null : CityDamageTracker.wanted(level, data, city, job.target));
 				if (did) {
 					v.swing(InteractionHand.MAIN_HAND, true);
 					level.playSound(null, v.blockPosition(), kind == CityLayout.Kind.GROUND ? SoundEvents.SHOVEL_FLATTEN : SoundEvents.ANVIL_PLACE,
@@ -650,6 +679,110 @@ public final class CityRepair {
 			}
 		}
 		return true;
+	}
+
+	// ---------------------------------------------------------------- stuck builders (user: like the video)
+
+	private static void mark(Villager v, int kind, int ticks) {
+		CityBuilderMarkPayload p = new CityBuilderMarkPayload(v.getId(), kind, ticks);
+		PlayerLookup.tracking(v).forEach(player -> ServerPlayNetworking.send(player, p));
+	}
+
+	/** It stops where it is and waves; a teammate takes over its spot. */
+	private static void callForHelp(ServerLevel level, Job job, Villager v) {
+		mark(v, CityBuilderMarkPayload.STUCK, STUCK_MARK_TICKS);
+		carry(v, null);
+		freeze(v, job);
+		job.relieved = handOver(level, job, v);
+		setPhase(job, Phase.STUCK);
+	}
+
+	/** Tests: this builder is stuck now. True if a teammate took over its spot. */
+	public static boolean stuckForTest(ServerLevel level, Villager v) {
+		Job job = jobOf(level, v.getUUID());
+		if (job == null || job.target == null) {
+			return false;
+		}
+		callForHelp(level, job, v);
+		return job.relieved;
+	}
+
+	/** Gives {@code job}'s spot to the nearest teammate: one at work in the same area, or one with nothing to do. */
+	private static boolean handOver(ServerLevel level, Job job, Villager v) {
+		BlockPos spot = job.target;
+		if (spot == null || spot.equals(job.tookOver)) {
+			return false;
+		}
+		CityArea city = CityLocator.byId(level, job.cityId);
+		List<Job> jobs = jobs(level, job.cityId);
+		Villager best = null;
+		Job bestJob = null;
+		double bestDist = Double.MAX_VALUE;
+		for (Villager mate : city == null ? List.<Villager>of() : workers(level, city)) {
+			Job j = jobOf(level, mate.getUUID());
+			boolean can = mate != v && JOINING.stream().noneMatch(x -> mate.getUUID().equals(x.worker)) && (j == null ? RESTING.getOrDefault(mate.getUUID(), 0L) <= level.getGameTime() && !mate.isPassenger()
+					: j.chunk == job.chunk && j.scaffold.isEmpty() && (j.phase == Phase.WALK || j.phase == Phase.BUILD));
+			double d = mate.distanceToSqr(Vec3.atCenterOf(spot));
+			if (can && d < bestDist && d < 64 * 64) {
+				best = mate;
+				bestJob = j;
+				bestDist = d;
+			}
+		}
+		if (best == null) {
+			return false;
+		}
+		if (bestJob == null) {
+			bestJob = new Job(job.cityId, best.getUUID(), job.chunk);
+			JOINING.add(bestJob); // (the list of jobs is being worked through right now)
+			start(level, null, bestJob, best);
+		}
+		unfreeze(best);
+		job.target = null;
+		bestJob.target = bestJob.tookOver = spot;
+		bestJob.stand = null;
+		bestJob.reach = REACH;
+		bestJob.fromHere = 0;
+		setPhase(bestJob, Phase.WALK);
+		mark(best, CityBuilderMarkPayload.TAKES_OVER, TAKE_OVER_MARK_TICKS);
+		return true;
+	}
+
+	/** A stuck builder's turn: it waves for three seconds, then stands on the street again. */
+	private static boolean waitForHelp(ServerLevel level, Job job, CitySavedData.CityRecord rec, Villager v, long now) {
+		hold(v, job);
+		if (job.phaseTicks < STUCK_MARK_TICKS) {
+			return true;
+		}
+		BlockPos to = job.relieved ? street(level, rec, v) : job.stand;
+		if (to != null) {
+			puff(level, v);
+			v.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+			v.fallDistance = 0f;
+			job.hold = v.position();
+			puff(level, v);
+		}
+		if (job.relieved) {
+			RESTING.merge(job.worker, now + 200, Math::max);
+			return stop(job);
+		}
+		if (job.stand == null || job.target == null) {
+			unfreeze(v);
+			setPhase(job, Phase.WALK);
+			return true;
+		}
+		arrive(v, job); // nobody could come: it clambers over by itself
+		return true;
+	}
+
+	/** The nearest safe spot in the open air. */
+	private static BlockPos street(ServerLevel level, CitySavedData.CityRecord rec, Villager v) {
+		BlockPos p = rimSpot(level, rec, v.blockPosition(), v.position(), null);
+		return p != null ? p : liftSpot(level, v.blockPosition(), rec);
+	}
+
+	private static void puff(ServerLevel level, Villager v) {
+		level.sendParticles(ParticleTypes.CLOUD, v.getX(), v.getY() + 0.8, v.getZ(), 14, 0.35, 0.6, 0.35, 0.02);
 	}
 
 	private static boolean stop(Job job) {
@@ -953,25 +1086,32 @@ public final class CityRepair {
 			job.noProgress++;
 		}
 		boolean stuck = job.noProgress > NO_PROGRESS_TICKS || job.phaseTicks > CityConfig.repair().reachTimeoutTicks;
-		if (there || safeHere || stuck) {
-			if (stuck) { // (or fallen somewhere awkward): clamber over to the work spot
-				level.sendParticles(ParticleTypes.CLOUD, v.getX(), v.getY() + 0.3, v.getZ(), 6, 0.3, 0.2, 0.3, 0.02);
-				v.teleportTo(spot.x, spot.y, spot.z);
-				v.fallDistance = 0f;
-			} else if (!safeHere) {
+		if (stuck && !there && !safeHere) {
+			callForHelp(level, job, v);
+			return;
+		}
+		if (there || safeHere) {
+			if (!safeHere) {
 				v.setPos(spot.x, spot.y, spot.z); // only the spot's centre is sure to be in reach
 			}
-			freeze(v, job);
-			job.fromHere = 0;
-			job.cooldown = 4;
-			setPhase(job, job.reach <= REACH && !inReach(v, job.target, REACH) && high(v, job.target) ? Phase.CLIMB : Phase.BUILD);
+			arrive(v, job);
 			return;
+		}
+		if (job.phaseTicks % 20 == 1) {
+			carry(v, CityDamageTracker.wanted(level, CitySavedData.get(level), CityLocator.byId(level, job.cityId), job.target));
 		}
 		job.idle = Math.min(job.idle, STUCK_TICKS / 2); // a long way to walk isn't being stuck
 		if (job.phaseTicks % 10 == 1) {
 			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(stand, 0.65f, 0));
 			v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(job.target));
 		}
+	}
+
+	private static void arrive(Villager v, Job job) {
+		freeze(v, job);
+		job.fromHere = 0;
+		job.cooldown = 4;
+		setPhase(job, job.reach <= REACH && !inReach(v, job.target, REACH) && high(v, job.target) ? Phase.CLIMB : Phase.BUILD);
 	}
 
 	private static void climb(ServerLevel level, Job job, CitySavedData data, CitySavedData.CityRecord rec, CitySavedData.DamageArea area, Villager v,
@@ -1116,7 +1256,17 @@ public final class CityRepair {
 		}
 	}
 
+	/** Puts the block it is about to place in its other hand (the client draws it in both arms), or nothing. */
+	private static void carry(Villager v, BlockState state) {
+		Item item = state == null || CityDamageTracker.isGround(state) ? Items.AIR : restored(state).getBlock().asItem();
+		if (!v.getOffhandItem().is(item)) {
+			v.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(item));
+			v.setDropChance(EquipmentSlot.OFFHAND, 0f);
+		}
+	}
+
 	private static void putToolAway(Villager v) {
+		carry(v, null);
 		ItemStack held = v.getMainHandItem();
 		if (held.is(Items.MACE) || held.is(Items.IRON_SHOVEL) || held.is(Items.IRON_PICKAXE)) {
 			v.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -1293,9 +1443,13 @@ public final class CityRepair {
 
 	/** Entity load: a worker frozen by a job that no longer exists (server restart) gets its AI back. */
 	static void onVillagerLoad(Villager v, ServerLevel level) {
-		if (v.getTags().contains(FROZEN_TAG) && jobOf(level, v.getUUID()) == null) {
-			unfreeze(v);
-			putToolAway(v);
+		if (jobOf(level, v.getUUID()) == null) {
+			if (v.getTags().contains(FROZEN_TAG)) {
+				unfreeze(v);
+				putToolAway(v);
+			} else if (isBuilder(v)) {
+				putToolAway(v);
+			}
 		}
 	}
 
@@ -1329,5 +1483,6 @@ public final class CityRepair {
 	public static void clearSessionState() {
 		JOBS.clear();
 		RESTING.clear();
+		JOINING.clear();
 	}
 }

@@ -412,6 +412,8 @@
 		"ItemInHandLayerGunMixin",
 		"ItemInHandRendererGunMixin",
 		"GuiGunCrosshairMixin",
+		"CityBuilderItemMixin",
+		"CityVillagerArmsMixin",
 		"CityVillagerSwingMixin",
 		"RenaRougeFirstPersonArmMixin",
 		"RenaRougeFluteHandMixin",

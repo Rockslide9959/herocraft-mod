@@ -55,6 +55,7 @@ final class CityOldHoles {
 		// column -> the height its surface should have
 		Long2IntOpenHashMap holes = new Long2IntOpenHashMap();
 		int queued = 0;
+		Long2IntOpenHashMap heights = new Long2IntOpenHashMap(); // the street's columns looked up so far
 		CitySavedData.DamageArea area = data.city(city.id()).areas.get(cp.toLong());
 		if (area != null) {
 			for (long p : area.layers.values().stream().flatMapToLong(s -> s.longStream()).toArray()) {
@@ -71,7 +72,7 @@ final class CityOldHoles {
 				if (road == null || roadY(level, road, x, z) != Integer.MIN_VALUE) {
 					continue;
 				}
-				int y = heightAround(level, layout, x, z);
+				int y = heightAround(level, layout, heights, x, z);
 				BlockPos at = new BlockPos(x, y, z);
 				if (y == Integer.MIN_VALUE || floor(level, x, z) >= y || !empty(level, x, z, y)
 						|| !data.addDamage(city.id(), at, now, CityLayout.Kind.ROAD, road)) {
@@ -128,14 +129,17 @@ final class CityOldHoles {
 	}
 
 	/** The street's height at a gap, from the street that is left around it (nearer counts for more), or MIN_VALUE. */
-	private static int heightAround(ServerLevel level, TemplateCityLayout layout, int x, int z) {
+	private static int heightAround(ServerLevel level, TemplateCityLayout layout, Long2IntOpenHashMap heights, int x, int z) {
 		double sum = 0, weight = 0;
 		int found = 0;
 		for (int dx = -LOOK_AROUND; dx <= LOOK_AROUND; dx++) {
 			for (int dz = -LOOK_AROUND; dz <= LOOK_AROUND; dz++) {
-				BlockState road = dx == 0 && dz == 0 ? null : road(level, layout, x + dx, z + dz);
-				int y = road == null ? Integer.MIN_VALUE : roadY(level, road, x + dx, z + dz);
-				if (y != Integer.MIN_VALUE) {
+				int px = x + dx, pz = z + dz;
+				int y = heights.computeIfAbsent(ChunkPos.asLong(px, pz), k -> {
+					BlockState road = road(level, layout, px, pz);
+					return road == null ? Integer.MIN_VALUE : roadY(level, road, px, pz);
+				});
+				if (y != Integer.MIN_VALUE && (dx != 0 || dz != 0)) {
 					double w = 1.0 / (dx * dx + dz * dz);
 					sum += y * w;
 					weight += w;
