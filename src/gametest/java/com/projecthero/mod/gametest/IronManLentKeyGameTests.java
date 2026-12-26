@@ -231,7 +231,7 @@ public class IronManLentKeyGameTests implements FabricGameTest {
 		});
 	}
 
-	/** Held, Shift + H is the power selector (or takes the worn suit off): theirs stays on them. H and then Shift + H: the last one counts. */
+	/** Held, Shift + H is the power selector (or sends the worn suit): theirs stays on them. H and then Shift + H: the last one counts. */
 	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 900)
 	public void aHoldLeavesItAlone(GameTestHelper h) {
 		sent(h, EraThree.SENTINEL, false, false, c -> {
