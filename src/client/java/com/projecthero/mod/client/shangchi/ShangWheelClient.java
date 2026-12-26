@@ -42,7 +42,7 @@ public final class ShangWheelClient {
 		if (awaitRelease && !down && mc.screen == null) {
 			awaitRelease = false;
 		}
-		if (mc.screen != null || awaitRelease || !down || Screen.hasShiftDown() || mc.player == null || !ownsKeys(mc.player)) {
+		if (mc.screen != null || awaitRelease || !down || Screen.hasShiftDown() || mc.player == null || !ownsKeys(mc.player) || !ShangChi.ringed(mc.player)) {
 			held = 0;
 			if (mc.screen == null && !down) {
 				opened = false;

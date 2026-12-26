@@ -1,17 +1,38 @@
 package com.projecthero.mod.shangchi;
 
+import com.projecthero.mod.supersoldier.SuperSoldierConfig;
+
 /**
- * v0.18.11 Shang-Chi: every number of the power. Damage sits in the A-tier bands (regular 15-24, area 11-18, strong 22-28, ultimate up to
- * 60); punches are the full number with all ten rings on his arms and {@link #EMPTY_ARMS} of it with none.
+ * v0.18.11 Shang-Chi: every number of the power. What he is made of is the Super Soldier's (user: "Shang chi on base should be as powerful
+ * as a super soldier"), read from {@link SuperSoldierConfig} so the two never drift apart, and the rings add nothing to it. The moves: the
+ * martial artist's ({@code BASE_*}) next to the Super Soldier's, the rings' in the A-tier bands (regular 15-24, area 11-18, strong 22-28,
+ * ultimate up to 60); ring punches are the full number with all ten on his arms and {@link #EMPTY_ARMS} of it with none.
  */
 public final class ShangTable {
 	public static final int S = 20;
 
-	// passives
-	public static final double HEALTH = 20.0, ARMOUR = 20.0, TOUGHNESS = 8.0;
+	// what he is made of, rings or not
+	public static final double HEALTH = SuperSoldierConfig.HEALTH_BONUS;
+	public static final float DAMAGE_TAKEN = SuperSoldierConfig.DAMAGE_TAKEN_FACTOR;
+	/** All four pieces of his outfit on: this much less again, on top of the armour itself. */
+	public static final float OUTFIT_CUT = 0.15f;
 	public static final float EMPTY_ARMS = 0.55f;
 	public static final float FIST_DAMAGE = 1.15f;
-	public static final double WIND_SPEED = 0.25;
+	/** The Super Soldier's 0.5 lies between his two styles. */
+	public static final double FIST_SPEED = SuperSoldierConfig.SPEED_BONUS - 0.1, WIND_SPEED = SuperSoldierConfig.SPEED_BONUS + 0.1;
+
+	// ---- the martial artist's own moves (no rings): combo, chain punches, sweep, crescent kick, shoulder throw
+	public static final float[] BASE_COMBO = { 5f, 6f, 8f, 10f };
+	public static final float FLURRY = 2f, SWEEP = 8f, CRESCENT = 12f, TOSS = 15f;
+	public static final double SWEEP_REACH = 3.4, CRESCENT_REACH = 3.8, TOSS_REACH = 3.8;
+	public static final int FLURRY_GAP = 3, FLURRY_TICKS = 40, SWEEP_CD = 5 * S, CRESCENT_CD = 5 * S, TOSS_CD = 8 * S;
+	// Iron Palm (held), Hundred Fists
+	public static final float IRON_MIN = 8f, IRON_MAX = 22f, HUNDRED = 3f, HUNDRED_LAST = 20f;
+	public static final int IRON_FULL = 26, IRON_CD = 12 * S, HUNDRED_HITS = 10, HUNDRED_GAP = 3, HUNDRED_CD = 90 * S;
+	public static final double IRON_REACH = 4.6, HUNDRED_REACH = 4.2;
+	// dash, flying kick, counter, guard
+	public static final float BASE_DASH = 5f, FLYING = 12f, BASE_COUNTER = 14f, GUARD_CUT = 0.6f;
+	public static final int FLYING_CD = 7 * S, GUARD_TICKS = 6 * S, GUARD_CD = 5 * S;
 
 	// R: the combo (reach, damage per hit) and the ring shots
 	public static final float[] COMBO = { 13f, 15f, 18f, 21f };

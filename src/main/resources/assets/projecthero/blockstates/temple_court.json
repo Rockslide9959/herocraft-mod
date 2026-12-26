@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "risen=false": {
+      "model": "projecthero:block/temple_court"
+    },
+    "risen=true": {
+      "model": "minecraft:block/polished_andesite"
+    }
+  }
+}

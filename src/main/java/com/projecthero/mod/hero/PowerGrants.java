@@ -102,7 +102,7 @@ public final class PowerGrants {
 			"vision", // v0.17.3: only the Mind Stone in the Synthezoid Cradle
 			"adam_warlock", // v0.18.2: only the Sovereign Birthing Pod
 			"gambit", // v0.18.2: only the X-Gene
-			"shang_chi", // v0.18.11: only the Ten Rings (the bamboo temple's guardian)
+			"shang_chi", // v0.18.11: only the martial artist's three lessons (his dojo)
 			"viltrumite", // v0.18.11: only Viltrumite Blood (Thragg)
 			"arthur", // v0.18.2: only the Sword in the Stone
 			"luffy", // v0.18.7: only the Gum-Gum Fruit (shipwrecks, buried treasure, big bosses)

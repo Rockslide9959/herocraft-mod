@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "projecthero:martial_dojo",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1811010102,
+    "spacing": 32,
+    "separation": 12,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 12
+    }
+  }
+}

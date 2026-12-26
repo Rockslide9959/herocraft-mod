@@ -12,6 +12,10 @@ public final class ShangState {
 	public static final int IRON_FIST = 0, WIND = 1;
 
 	public boolean hasPower;
+	/** The Ten Rings are his (the temple master's prize). Without them: the martial artist's kit. */
+	public boolean rings;
+	/** The rings hold still: he is in the temple master's court. */
+	public boolean sealed;
 	/** V: {@link #IRON_FIST} or {@link #WIND}. */
 	public int style;
 	/** The body clip playing ({@code ShangAnim}) and since when. */
@@ -40,6 +44,8 @@ public final class ShangState {
 	public CompoundTag toTag() {
 		CompoundTag t = new CompoundTag();
 		t.putBoolean("has_power", hasPower);
+		t.putBoolean("rings", rings);
+		t.putBoolean("sealed", sealed);
 		t.putInt("style", style);
 		t.putInt("anim", anim);
 		t.putLong("anim_at", animAt);
@@ -59,6 +65,8 @@ public final class ShangState {
 	public static ShangState fromTag(CompoundTag t) {
 		ShangState s = new ShangState();
 		s.hasPower = t.getBoolean("has_power");
+		s.rings = t.contains("rings") ? t.getBoolean("rings") : s.hasPower; // (from before the rings had to be won: he keeps them)
+		s.sealed = t.getBoolean("sealed");
 		s.style = t.getInt("style");
 		s.anim = t.getInt("anim");
 		s.animAt = t.getLong("anim_at");
